@@ -10,6 +10,7 @@ How it works and how to run it: `checks/walks/README.md`. Linux, no window, stan
 | 2 | 2026-12-27, seed 100228, three devices | `setup_code` and `transfer_scanned`, `screens/scan.blood` 177 and 215 | The app ends (a trap) when a setup key that is typed or pasted, or a scanned QR code, has a character of several bytes across its tenth byte | `blood/ui_app/tests/setup_key_tests.blood` | mended, `5cc38fe` |
 | 3 | 2026-12-27, seed 1, one device, step 3,649 of one sitting | `draw_entry_row`, `screens/list.blood` 356, called by `draw_site` | The app ends (a trap) when a site with several accounts is opened while the list is short, as with a letter chosen, in a vault with more entries than the list has lines | `blood/ui_app/tests/site_page_tests.blood` | mended, `4862725` |
 | 4 | 2026-12-27, seeds 21015 (two devices) and 21020 (three) | `App.reveal`, `s.seen`: `.Reveal` in `state.blood` | A value that is revealed stays as it was when Reveal was pressed. After the login has a new password, by its form or from another device, the page shows the old one, or another past one, under the row's name; Copy gives the right one. The Swift app draws the entry's own value (`CopyRow`, Common.swift 240) | `blood/ui_app/tests/reveal_tests.blood` | mended, `adc5f94` |
+| 5 | 2026-12-28, seed 700144, one device | `App.saving` (`saves.blood` 47), `drop_answer` (`groups/items.blood`) | A new file is saved, or photos are chosen, and Lock comes while they are being sealed: they are in no vault, nobody is told, and their sealed bytes stay on the disk. The Swift app seals and saves in one, and a save of the person's runs to its end there | `checks/walks/faults/lock_while_sealing_tests.blood`: 2, both red; the same steps with Lock after the sealing are green | sent 2026-12-28, open |
 
 ## Runs
 
@@ -77,7 +78,31 @@ inside a character, noticed after 16 walks since the walks type such texts into 
 **A count on the way there was wrong and is not used:** it said 19 of 20, but eleven or more of those were one false alarm of the model, which the unbroken app gave on the same walk. Since then an alarm counts only where the
 unbroken app is quiet on the same walk, and that showed further mistakes of the model.
 
+## Two people, and the helpers (since 2026-12-28)
+
+Two people with a vault each: one shares, the other's Get is asked for every login of the first. It may find what was given at some time and nothing else; after both have talked, all that is given now and no more.
+At the door: the browser's extension, an agent, a bot, a link with a code. None is told a password where the person said no, or that was not ticked; an agent changes only what it was given; every ask is answered.
+
+Debug builds, up to 70 seconds a copy, on 4 cores beside other runs; the whole app quiet over 52 walks of two people:
+
+| Broken | Noticed after |
+|---|---|
+| another person is given what is not shared | 4 walks |
+| another person's device keeps what it was given at first | 4 |
+| the browser is told whatever the person says | 4 |
+| a bot is given all it asked for | 20 |
+| an agent's access is to more than was ticked | 24 |
+| a helper's ask is dropped | 4 |
+
+The first release run of two people, 375 walks and 74,996 steps, was stopped: each of its alarms was looked into, and all were mistakes of the model or as the app is meant to be. It counts as a trial. New pages reached by then:
+"same password as", a member's page, stop sharing, leave, Add a code to, an agent's access, a bot's ask.
+
+## Tools
+
+Blood 0.0.23, the stock seed compiler: `blood-0.0.23-linux-x86_64.tar.gz` of the releases of `anomalyco/blood` (tag `v0.0.23`), SHA-256 `22bc7b4896607dfc0d69dab91db54416b94367b81646e77d12054f682866ec9a`.
+
 ## Not shown yet
 
-- Sharing with another person's device, bots, agents and helpers: no walk goes there.
+- SSH's agent, a co-signer, accounts of one Mac that share: no walk goes there. A bot is a member in the vault and its asks, not a program at the other end; what it is sent is not opened, but what the vault says it may use is checked.
+- An agent's rotation as a whole, with the site's page filled in: walks start one, and do not finish it.
 - A disk that hangs under the program itself: the walker holds the worker instead, and asks that Lock comes within 8 s of its clock.

@@ -10,7 +10,10 @@ shown to have. Linux, no window. Test vaults alone.
 | `walker/dev.blood` | one device and the steps on it |
 | `walker/model.blood` | what must hold after each step |
 | `walker/choose.blood` | what comes next, by lot |
+| `walker/two_people.blood` | two people with a vault each, and what may be seen of the other's (kinds `4`, `4h`) |
+| `walker/helpers.blood` | the browser, an agent, a bot and a link at the app's door |
 | `walker/run.blood`, `main.blood` | the walk, and the program |
+| `faults/` | tests of faults that are not mended yet |
 | `walks.py` | many walks on all cores, the tally, and the shrinking of a fault to its shortest walk |
 | `broken.py`, `broken/` | copies of the app with one thing broken in each: the walks must notice them, on walks where the unbroken app is quiet |
 | `memory.py`, `cycle.py` | the real program: its memory after Lock on random walks, and over many cycles of one vault |
