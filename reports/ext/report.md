@@ -1,15 +1,15 @@
 # AutoFill and the browser extensions: where they stand
 
-27 December 2026. An experiment: nothing ships, no cryptographer has reviewed it. Released app: `3f6bfc16`. **All of this ran on Linux x86-64; nothing ran on a Mac.**
+27 December 2026. An experiment: nothing ships, no cryptographer has reviewed it. Released app: `3f6bfc16`. **All numbers here are of Linux x86-64;** what a Mac has seen is under Open. Work stopped on 28 December and goes on on the 30th.
 Compiler: the fork's 0.0.23. Toolkit `a350b25c`. Sizes in bytes.
 
 ## In short
 - **Chrome works against the Blood app.** The released app's own browser test passes on all 172 of its made-up sites, with a real Chromium, our extension, the real
   native host and a real Blood vault: codes from a second device, a member's codes, an agent's sign-ins and cards among them.
-- **It found three faults in our port,** and reading beside it found two more. All five are mended in `patches/ui_app.patch`.
-- **AutoFill** passes its 60 checks through C, and now can share one library with the app. It has not been on a Mac.
+- **It found three faults in our port,** and reading beside it found two more. All five are mended on main.
+- **AutoFill** passes its 60 checks through C, and now can share one library with the app. AutoFill itself has not run on a Mac.
 - **The two helpers are 60 and 54 % smaller** and the native host is as fast (`vulti-mcp` was not timed).
-- **Not on main yet:** the four patches. They wait for the turn of those folders.
+- **All of it is on main** (`82185b0`, `70af218`), the patches too.
 
 ## Chrome (`checks/ext/chrome`)
 | Run | Result |
@@ -19,7 +19,7 @@ Compiler: the fork's 0.0.23. Toolkit `a350b25c`. Sizes in bytes.
 | Ours, vault locked, the sites that a locked vault can serve | **122 of 122** |
 | Ours with nothing between Chromium and the native host, judged by the sites alone (54 sites; before the last rebase) | 54 of 54 |
 | Broken copies | 9 of 9 caught |
-| The app's fast tests with the patches | 533 of 533; with the fourth, on main at `5bd6786`, 557 of 557 |
+| The app's fast tests with the patches, on main at `5bd6786` | 557 of 557 |
 
 What was changed in the released test, and nothing else: the extension and the app behind it; a real QR code where theirs is a drawing that nothing can read; the
 sites wait until the vault is there and the agent has its yes; and the **next** 2FA code counts as right too. With two seconds left the extension fills that one, which
@@ -84,16 +84,18 @@ Against the released Rust relay: 600 sessions, 14,704 messages and lines, **0 di
 relayed secret, 0 left. Not run: the comparisons with the Swift ones, which need a Mac (`mac.md`, 4). The rules for downloads: the crates of the lock files, from crates.io.
 
 ## Open
-0. `patches/fill-wipe.patch` as well: AutoFill, on the Mac too, left one unwiped copy of a short password in memory.
-1. The Mac: `mac.md`. It needs two profiles from the owner.
-2. The patches on main, by whoever has the turn. All four apply to `5bd6786`.
+1. **The Mac** (`mac.md`). Seen there on 28 December, by the Mac agent, in scratch copies: the one library builds (18,322,816 bytes), loads under the hardened signature, and the app unlocks,
+   saves and locks from it; the app reads `words.pack`; Safari's extension compiles and signs (355,245 bytes), its 3 tests pass, its socket is made and refuses a stranger.
+   **Not seen:** AutoFill at all, Safari or Chrome with a person, whether the one library starts slower, and whether AutoFill may read the app's `words.pack`.
+2. **From the owner:** development profiles on team 243DQ8379V: two for the Mac (`mac.md`), and for a real iPhone `org.vulti.blood.autofill` and `.share`.
 3. AutoFill has no icon of its own; whether System Settings shows one is for the Mac to say.
 4. Firefox: its manifest is the app's; not run in a Firefox.
-5. Passkeys in a browser are the system's, as in the released app: the extension has none.
+5. **iPhone** (`ios.md`): Apple's compiler has not seen it; the app does not embed it yet and still has stand-in keys; codes that need another device are missing.
+6. Passkeys in a browser are the system's, as in the released app: the extension has none.
 
 ## Again
 ```sh
-export BLOOD_SRC=… BLOOD_STD_STORE=…                                   # with the patches in
+export BLOOD_SRC=… BLOOD_STD_STORE=…
 mac/ext/plugins.sh --browser V/extension PLUG                          # V: vultisig/vulti at 3f6bfc16
 checks/ext/chrome/build.sh OUT && python3 checks/ext/chrome/run.py V OUT --extension PLUG/browser --jobs 5          # 3 minutes
 python3 checks/ext/chrome/run.py V OUT --locked --kind login --kind 2fa --kind change --kind reset --kind otp-setup --jobs 5

@@ -12,11 +12,11 @@ const HANDS: u64 = 3
 pub const FROM: u64 = 1 << 41
 
 pub fn is_ours(j: ui_shell.jobs.Job) -> bool {
-    j is .Code { .. } || j is .Pixels { .. } || j is .Page { .. } || j is .Photo { .. } || j is .Read { .. } || j is .Png { .. } || j is .Jpeg { .. } || j is .Fetch { .. } || j is .BreachRange { .. } || j is .Camera || j is .CameraStop { .. }
+    j is .Code { .. } || j is .Pixels { .. } || j is .Page { .. } || j is .Photo { .. } || j is .Read { .. } || j is .Png { .. } || j is .Jpeg { .. } || j is .Fetch { .. } || j is .BreachRange { .. } || j is .Camera || j is .Join { .. } || j is .CameraStop { .. }
 }
 
 pub struct Hands { line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.Shared<std.sync.Mutex<Desk>>, eye: std.sync.Shared<std.sync.Mutex<app.camera_win.Seen>>, all: Vec<std.sys.Thread<()>> }
-pub fn begin(bell: i32) -> Hands needs { std.sys.Threads, std.os.Libc, std.sys.Clock, app.device.Codecs, app.camera_win.Mf } {
+pub fn begin(bell: i32) -> Hands needs { std.sys.Threads, std.os.Libc, std.sys.Clock, app.device.Codecs, app.camera_win.Mf, app.wifi_win.Wlan } {
     let line = std.sync.Shared.new<std.sync.Channel<Asked>>(std.sync.Channel.new<Asked>(0))
     let desk = std.sync.Shared.new_mutex<Desk>(Desk {})
     let eye = std.sync.Shared.new_mutex<app.camera_win.Seen>(app.camera_win.Seen.new())
@@ -68,7 +68,7 @@ pub fn leave(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.Shar
     std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| d.left.push(n))
 }
 
-fn work(move h: Hand) needs { std.os.Libc, std.sys.Threads, std.sys.Clock, app.device.Codecs, app.camera_win.Mf } {
+fn work(move h: Hand) needs { std.os.Libc, std.sys.Threads, std.sys.Clock, app.device.Codecs, app.camera_win.Mf, app.wifi_win.Wlan } {
     let Hand { line, desk, eye, bell } = move h
     loop {
         let next: Option<Asked> = .None
@@ -105,7 +105,7 @@ fn bytes_or(move b: Option<Vec<u8>>, move no: ui_shell.jobs.Answer) -> ui_shell.
 fn pixels_or_no(move p: Option<ui_shell.picture.Pixels>) -> ui_shell.jobs.Answer { match move p { .Some(pixels) => .Pixels { pixels }, .None => .No } }
 
 /// `ui_shell.jobs.done` for these.
-pub fn done(move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer needs { ui_shell.picture.Images, ui_shell.fetch.Web } {
+pub fn done(move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer needs { ui_shell.picture.Images, ui_shell.fetch.Web, app.wifi_win.Wlan } {
     match move job {
         .Code { image } => { let b = move image; defer b.zeroize(); bytes_or(ui_shell.picture.Images.code(b), .No) }
         .Pixels { image, side } => { let b = move image; defer b.zeroize(); pixels_or_no(ui_shell.picture.Images.pixels(b, side)) }
@@ -114,6 +114,11 @@ pub fn done(move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer needs { ui_shel
         .Read { image, barcodes } => { let b = move image; defer b.zeroize(); match move ui_shell.picture.Images.read(b, barcodes) { .Some(read) => .Read { read: move read }, .None => .No } }
         .Png { pixels } => { let p = move pixels; defer p.wipe(); bytes_or(ui_shell.picture.png(p), .No) }
         .Jpeg { pixels } => { let p = move pixels; defer p.wipe(); bytes_or(ui_shell.picture.jpeg(p), .No) }
+        .Join { ssid, password } => {
+            let p = move password
+            defer std.text.zeroize(mut p)
+            match app.wifi_win.join(ssid, p) { .None => .Yes, .Some(why) => .Text { text: if why.0.contains("{0}") { "${why.0}\n${why.1}" } else { why.0 } } }
+        }
         .Fetch { url, accept, most } => bytes_or(ui_shell.fetch.page(url, accept, most, .None), .Failed)
         .BreachRange { prefix } => bytes_or(ui_shell.fetch.breach_range(prefix, .None), .Failed)
         j => { app.host.spent(move j); .Failed }

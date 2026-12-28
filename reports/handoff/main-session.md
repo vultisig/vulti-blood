@@ -1007,3 +1007,24 @@ vault drops (tell the member, or show it to the owner for review: my advice the 
 losses in the released Rust core's merge; a private word to the QUIC library's author; `--exports` test; GitHub's
 artifact host; the app id takeover; devices (arm64 Android phone, Wear OS ABI, Windows 11 PC); Lock as the Mac sleeps;
 difference 17. Findings about the released app are with the owner in chat, in no file.
+
+### After the sessions reported in (2026-12-28 07:05 UTC): all stopped, all pushed
+
+- **Screens A:** fault 5 on main (`e5cde205`, fast 569 of 569; slow.sh not run on it). The look branch is merged on
+  `vulti-wip/a-next` `974d08cd`, green on Linux by itself, not yet built with fault 5. Page:
+  `reports/handoff/ui/screens-a-2026-12-28.md`.
+- **Windows, FIRST on Wednesday:** last run RED. With roster.json held the app neither locked nor ended (the test
+  password still in memory after 107 s): perhaps a real fault. x86-64-v2 costs 6 % in the middle row and up to 2.5
+  times when typing in search: not accepted as it is. Patch for A (Join, Paste, Take Photo, keys) in
+  `windows/ui_shell/patches/`. Order at the top of `reports/windows/plan.md`.
+- **Mac:** 105, 106 and the retake of the Swift pictures UNFINISHED, no figures. Branch
+  `vulti-wip/mac-memory-search` `6991fe7e` not looked over. Seen: Blood's Sort menu lacks the "Sort" heading line.
+- **Fork:** `reports/fork/targets.md` (iOS first; the core's cases have not run on iOS: entry text
+  `reports/fork/ios-core.md` on `vulti-wip/targets`). AES block not yet on all-0.0.25 / all-0.0.23.
+- **Android:** AutoFill and passkeys on the emulators. Not done: secure's points, the toolkit's whole suite (no merge
+  of `vulti/ui-android`), decisions 63 and 67, pkg_ocr; phone.patch still too near the released look (decision 61).
+- **Walks:** 5,575 walks more, fault 5 not walked again after its mend; one alarm not judged (seed 900750).
+- **Fuzzing:** 1,276,516,154 inputs, 29.93 core hours, 64 targets, no fault open.
+- **iroh:** stage 1 done but for the 15 app calls. **Wear OS:** arm64 passes on 0.0.25; armv7 waits for the fork.
+- **Render, secure, library, extensions, ledger:** stopped; what is next is in their own pages.
+- **For the owner, new:** Linux's keyring session code (`linux/ui_shell/shell/agreed.blood`) for the cryptographer.

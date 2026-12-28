@@ -1,7 +1,7 @@
 #!/bin/sh
 # The programs that run.py works, into a new folder: chrome-app (the Blood app's side, chrome_app.blood) and the two helpers as they are in blood/helpers.
 #   BLOOD_SRC=… BLOOD_STD_STORE=… build.sh <new folder> [script that breaks <folder>/ws/app ...]        about 90 s
-# Needs reports/ext/patches on main: without them the codes on a page and the logins shared with a device fail, as they should.
+# Needs main at 82185b0 or later: before it the codes on a page and the logins shared with a device fail, as they should.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(git -C "$here" rev-parse --show-toplevel); out=${1:?a new folder}; shift
 [ ! -e "$out" ] || { echo "build: $out is there already" >&2; exit 1; }

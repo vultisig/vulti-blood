@@ -20,7 +20,7 @@
 | **Typing into Blood's own fields** | upstream lays Android's `EditText` over a field, which keeps the password as a Java `String` that nobody can wipe. Now the View itself is what the keyboard writes to: each piece goes on as it comes, nothing is kept in Java. A secret field says "password, learn nothing" |
 | `Surface.send_with` | a message from outside the tree: jobs, the clock, the size |
 | `View.within` | the room that bars and keyboard leave, for a screen that asks for the window's size |
-| Symbols | upstream draws Apple's symbol names as a letter or a dot. Now a name is looked up among the app's drawables; the shapes are those of today's app (`symbols.py`), 110 of them |
+| Symbols | upstream draws Apple's symbol names as a letter or a dot. Now a name is looked up among the app's drawables; the shapes are those of today's app (`symbols.py`), 112 of them |
 | A revealed secret | was asterisks. Now it is put into the frame's text for one present and wiped, as in the toolkit's desktop window |
 | `setInitialSnapshot` | where the app's files are and its language, before the first frame |
 
@@ -65,9 +65,15 @@
 | The watch (Wear OS), and it helping to unlock over Bluetooth | not begun here |
 | Widgets | the released app has none |
 
-**The look:** `android/ui_shell/phone.patch` changes the shared screens to the released app's, from its `Theme.kt` and screens. Its words are Android's by `core/os.blood`. Done by eye, on the Android 14 emulator: home, the list, Settings, the forms (login, card), a login's and a passkey's page, the Delete question, menus where the finger was, signs before what + adds. Built and not looked at: an item's and a file's page. Not yet: joining, sharing and backup, where the Mac still shows through, and the app's icon.
+**The look, and decision 61:** the look is the Blood Mac app's, on every platform; here only the phone's layout and Android's manners are its own. `android/ui_shell/phone.patch` was made toward the released Android app's look, further than that decision allows. To be sorted:
 
-**Android's own ways, seen there:** a row held for 0.4 s opens its menu (Share, Add to decoy; a file's "Move to" and a folder's menu are built); a label is changed on the login's page and saved at once, one of a person's own words too; Back closes a menu, a question, a form, a page. Settings' AutoFill row opens Android's page for it.
+| Stays: layout for a phone, and manners | Goes when the Mac's look lands |
+|---|---|
+| Forms as full pages, no sheets; pages without room for the Mac's window buttons; rows and signs a finger can hit; menus where the finger was, a held row's menu; switches to press by the whole row; Back | Material's type sizes and colours, outlined fields with their names on the edge, 28-round questions, 52 by 32 switches, rounds with letters, the +, the order of sections, the note's bar |
+
+**Android's own ways, seen on the Android 14 emulator:** a row held for 0.4 s opens its menu; a label is changed on the login's page and saved at once, one of a person's own words too; Back closes a menu, a question, a form, a page; Settings' AutoFill row opens Android's page; a card typed in and saved; a note written, kept over a lock. The app has its icon. Not seen: a file's page, a folder made and its menu, sharing, backup, joining in this patch.
+
+**Mended:** plain fields that the screens draw themselves (a card's bank, its expiry, notes) took the keys and opened no keyboard, so what was typed was lost. A swipe that begins on a field no longer opens the keyboard.
 
 **Only a real phone shows:** speed against the released app, smoothness, finger and face, StrongBox and TEE, the camera, other keyboards, TalkBack by ear, and what a phone does to an app in the background.
 
@@ -77,6 +83,17 @@
 |---|---|
 | **A revealed secret in the renderer's caches** | the text atlas and the table of widths keep each character that was shown, not their order; the copy of a frame's text is freed unwiped. `UI_RUN_SECRET` is honoured on the Mac, not on Android. Before any real vault |
 | Paste by holding a finger on a field | today by the keyboard's own paste alone |
+
+## Next, from Wednesday 30 December
+
+1. The secure session's review of `vulti/ui-android` at 32b743bd, before any real vault: wipe the frame's text in the renderer; no key and no pixels kept for a secret run; a late piece of typing must not reach another field; restart the keyboard per field, not per kind; no composition in a secret field; wipe the byte arrays; `FLAG_SECURE` (the shell sets it where the app is not debuggable; the toolkit's examples do not). Also its eighth, a keyboard that deletes without end hangs the view, and two searches of memory and of the saved state. None of it is done.
+2. The toolkit branch: ui-all is merged in at e83a66ea and Android's own tests pass; the whole suite has not been run on it. Then it can be merged.
+3. Decision 61: the table above; one switch "this is a phone" together with iOS.
+4. Decision 63: nothing left at a crash (`reports/crash/switch-off.md`), measured with a marked secret.
+5. Decision 67: open what the released app 26.7 to 26.9 stored, under its own names; an upgrade test on the emulator.
+6. `pkg_ocr` for arm64: size, and the app's sample card on the emulator. Then "Scan card" and "Scan ID".
+7. Cards into a form in split screen, `vulti.org/c` links, a second agreement key in StrongBox, the ask for half a code in the background, paste by holding a finger, a large preview of files, accessibility, the watch.
+8. A phone, for speed and the rest that no emulator shows.
 
 ## Tests of Android's own part
 
