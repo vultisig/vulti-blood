@@ -39,7 +39,7 @@ pub fn World.choose(mut w: World) -> str {
             w.stock.push("A\tadd\tamber.example\tada\tabc123\tweak on purpose")
             w.stock.push(w.add_line("A"))
             // The same password at two sites: Password health says of each whose it is too.
-            if w.lot.once(3) { w.stock.push("A\tadd\tcopper.example\tbob\tabc123\tthe same again"); w.stock.push("A\tpage\thealth"); w.stock.push("A\tpress\tSame password as\t0") }
+            if w.lot.once(3) { w.stock.push("A\tadd\tcopper.example\tbob\tabc123\tthe same again"); w.stock.push("A\tlook\t0"); w.stock.push("A\tpress\tAlso used on 1 other logins\t0") }
             w.stock.push("A\tcode\t${w.lot.below(2)}\tJBSWY3DPEHPK3PXP")
             w.stock.push("A\titem\tcard\tThing\tAda\t4111111111111111\t12/30\t123")
             for x in ["Edit", "Scan card", "Save"] { w.stock.push("A\tpress\t$x\t0") }
@@ -62,7 +62,7 @@ pub fn World.choose(mut w: World) -> str {
         // What is shared, by kind and one by one.
         let t = w.devs[i].w.s
         if t.screen == .Unlocked && t.sheet == .None && t.path.is_empty() && w.lot.once(4) { return "$me\tlook\t${w.lot.below(4)}" }
-        if t.screen == .Unlocked && t.sheet == .None && w.lot.once(12) { return "$me\tpage\tsharing" }
+        if t.screen == .Unlocked && t.sheet == .None && w.lot.once(12) { return "$me\tpage\tsharing\t${if w.lot.once(3) { "" } else { "${w.lot.below(3)}" }}" }
         if t.screen == .Unlocked && t.sheet == .None && !t.path.is_empty() && w.lot.once(3) { for p in pressables(w.devs[i].w) { if p.0 == "Shared" { return "$me\tpress\tShared\t${p.1}" } } }
     } else if n > 1 {
         if w.lot.once(6) { return "W\tpass\t${1 + w.lot.below(12)}" }
@@ -97,6 +97,12 @@ pub fn World.choose(mut w: World) -> str {
     if s.sheet == (app.Sheet.System { sheet: .BotAsk }) || s.sheet == (app.Sheet.System { sheet: .AgentAccess }) {
         if w.lot.once(2) { return "$me\tpress\t${w.one_of(["All", "Allow", "Allow"])}\t0" }
     }
+    // The pages of what is shared: into them, and not only past them.
+    if there && !form && s.path.len() > 1 && s.path[1] is .Sharing { .. } && w.lot.once(2) {
+        let p = pressables(w.devs[i].w)
+        if !p.is_empty() { let x = p[w.lot.below(p.len())].clone(); return "$me\tpress\t${x.0}\t${x.1}" }
+    }
+    if there && !form && screen == "unlocked" && !app.shares.state(s.open).members.is_empty() && w.lot.once(12) { return "$me\tpage\tsharing\t${if w.lot.once(3) { "" } else { "${w.lot.below(3)}" }}" }
     let busy = w.devs[i].w.s.system.grant.is_some()
     if !w.apart && w.lot.once(if busy { 5 } else { 9 }) { let l = w.helper_line(there, form, busy); if !l.is_empty() { return "$me\t$l" } }
     if there && screen == "unlocked" {
@@ -110,7 +116,7 @@ pub fn World.choose(mut w: World) -> str {
         // The page of an entry: what is copied and shown, at any second of the minute.
         if !form && !s.path.is_empty() && s.path[s.path.len() - 1] is .Entry { .. } && w.lot.once(5) {
             let all: Vec<(str, u64)> = []
-            for p in pressables(w.devs[i].w) { if p.0.starts_with("Copy") || p.0 == "Reveal" || p.0 == "Restore" || p.0 == "Retire" || p.0 == "Remove code" || p.0.starts_with("Password history") { all.push((p.0.clone(), p.1)) } }
+            for p in pressables(w.devs[i].w) { if p.0.starts_with("Copy") || p.0 == "Reveal" || p.0 == "Restore" || p.0 == "Retire" || p.0 == "Remove code" || p.0.starts_with("Also used on") || p.0.starts_with("Password history") { all.push((p.0.clone(), p.1)) } }
             if !all.is_empty() { let x = all[w.lot.below(all.len())].clone(); return "$me\tpress\t${x.0}\t${x.1}" }
         }
         if !form && w.lot.once(28) { return "$me\tcode\t${w.lot.below(20)}\t${if w.lot.once(4) { w.nasty() } else { w.one_of(["JBSWY3DPEHPK3PXP", "GEZDGNBVGY3TQOJQ", "KRSXG5CTMVRXEZLU"]) }}" }

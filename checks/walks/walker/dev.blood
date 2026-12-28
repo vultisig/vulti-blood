@@ -289,7 +289,13 @@ fn step(mut w: app.walk.Walk, a: [str], with: str, held: bool, mut form: Form) -
                 w.s.path = []
                 match at(a, 1) {
                     "health" => w.send(.Health), "files" => w.send(.Items { msg: .Files { on: true } }), "settings" => w.send(.Settings)
-                    "sharing" => { w.s.path = [.Settings]; w.send(.Sharing { msg: .Page { page: .Share } }) }
+                    "sharing" => {
+                        w.s.path = [.Settings]
+                        w.send(.Sharing { msg: .Page { page: .Share } })
+                        // One of those it is shared with, a bot among them.
+                        let all = app.shares.state(w.s.open).members
+                        if !all.is_empty() && !at(a, 2).is_empty() { w.send(.Sharing { msg: .Page { page: .Member { id: all[(std.num.parse_u64(at(a, 2)) ?? 0) % all.len()].id.clone() } } }) }
+                    }
                     "codes" => w.send(.Items { msg: .Ask { sheet: .ImportCodes } }), "activity" => w.send(.Items { msg: .Page { page: .Activity } })
                     _ => ()
                 }

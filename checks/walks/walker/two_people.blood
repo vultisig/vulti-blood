@@ -32,7 +32,8 @@ fn Dev.gives(d: Dev) -> Vec<str> {
 /// After each look at an open vault: what it gives now was given, with the password it has now.
 fn World.note_given(mut w: World, i: u64) {
     let now = w.devs[i].gives()
-    for f in w.devs[i].last { if now.contains(f.id) && !w.gave.contains(f.password) { w.gave.push(f.password.clone()) } }
+    // What it holds now, not at the last look.
+    for f in w.devs[i].facts() { if now.contains(f.id) && !w.gave.contains(f.password) { w.gave.push(f.password.clone()) } }
 }
 
 /// The other's device is asked for each login of `i`'s. `whole`: they have just talked, and all that is given has to be there and no more.
@@ -40,21 +41,22 @@ fn World.leaks(mut w: World, i: u64, whole: bool) -> Option<str> {
     let j = 1 - i
     let now = if whole { w.devs[i].gives() } else { [] }
     let asked: Vec<str> = []
-    for f in w.devs[i].last {
+    let mine = if w.devs[i].w.s.open.there() { w.devs[i].facts() } else { w.devs[i].last.clone() }
+    for f in mine {
         if f.login.is_empty() || f.password.is_empty() { continue }
         let q = f.login[..f.login.find("|") ?? 0].clone()
         // `many` puts sites into the vault as no form writes them.
         if q.is_empty() || asked.contains(q) || app.quick.query(q) != q { continue }
         asked.push(q.clone())
         let there = w.devs[j].finds_shared(q)
-        for g in w.devs[i].last {
+        for g in mine {
             if g.password.is_empty() || !there.contains(g.password) { continue }
             if !w.gave.contains(g.password) { return .Some("LEAK: ${letter(j)} finds ${flat(g.login)} of ${letter(i)}, which was never given") }
             let given = false
-            for h in w.devs[i].last { if h.password == g.password && now.contains(h.id) { given = true } }
+            for h in mine { if h.password == g.password && now.contains(h.id) { given = true } }
             if whole && !given { return .Some("LEAK: ${letter(j)} finds ${flat(g.login)} of ${letter(i)} still, which is given no more") }
         }
-        if whole { for g in w.devs[i].last { if g.login == f.login && now.contains(g.id) && !g.password.is_empty() && !w.devs[i].retired(g.id) && !there.contains(g.password) { return .Some("${letter(i)} gives ${flat(g.login)}, and ${letter(j)} does not find it") } } }
+        if whole { for g in mine { if g.login == f.login && now.contains(g.id) && !g.password.is_empty() && !w.devs[i].retired(g.id) && !there.contains(g.password) { return .Some("${letter(i)} gives ${flat(g.login)}, and ${letter(j)} does not find it") } } }
     }
     .None
 }
@@ -63,6 +65,8 @@ fn Dev.retired(d: Dev, id: str) -> bool { if d.w.s.open.at(id) is .Some(k) { d.w
 /// `i` shows its share code, the other scans it, and `i` says Share.
 fn World.share(mut w: World, i: u64) -> str needs { std.sys.Fs, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let j = 1 - i
+    // Over a network that is ill something may be missing after it, and both may say so.
+    let ill = w.net_ill()
     if !w.apart || !w.devs[i].up || !w.devs[j].up || w.devs[i].holds() || w.devs[j].holds() { return "not two people" }
     for k in [i, j] { let _ = w.devs[k].act(["home"], "", w.net, w.dice); w.devs[k].w.send(.Done) }
     if !w.devs[i].w.s.open.there() { let _ = w.devs[i].act(["open"], w.codes[i], w.net, w.dice) }
@@ -89,10 +93,23 @@ fn World.share(mut w: World, i: u64) -> str needs { std.sys.Fs, std.os.Libc, std
     // What the other saved for this one is here now; whoever saved it knows it.
     w.turn_to(j)
     let left: Vec<Owed> = []
-    for o in std.mem.replace(mut w.model.owed, []) { if !w.devs[i].turned_up(o.password) { left.push(o.clone()) } else if !w.gave.contains(o.password) { w.gave.push(o.password.clone()) } }
+    for o in std.mem.replace(mut w.model.owed, []) { if w.not_its(i, o) { w.model.count("not taken from the other") } else if !w.devs[i].turned_up(o.password) { left.push(o.clone()) } else if !w.gave.contains(o.password) { w.gave.push(o.password.clone()) } }
     w.model.owed = left
-    if w.leaks(i, true) is .Some(x) { return "FAULT $x" }
+    if w.leaks(i, !ill && !w.net_ill()) is .Some(x) { return "FAULT $x" }
     let n = w.devs[i].gives().len()
     w.model.count(if n == 0 { "shared nothing" } else if n < w.devs[i].last.len() { "shared some" } else { "shared all" })
     ""
+}
+
+fn World.net_ill(w: World) -> bool { std.sync.Shared.with_mutex<Net, bool>(w.net, |mut n: Net| -> bool { let away = false; for s in n.seen { if s.away { away = true } }; !(n.ill is .None) || away }) }
+
+/// By the rule of docs/APP-PROTOCOL.md, "The owner taking in a member's saves": one that would change a login which is not shared with them is not taken.
+fn World.not_its(w: World, i: u64, o: Owed) -> bool {
+    let site = o.site.lower()
+    let given = w.devs[i].gives()
+    for f in w.devs[i].facts() {
+        let k = f.login.find("|") ?? { continue }
+        if !o.site.is_empty() && !given.contains(f.id) && site.contains(f.login[..k].lower()) && f.login[k + 1..].trim() == o.user.trim() { return true }
+    }
+    false
 }

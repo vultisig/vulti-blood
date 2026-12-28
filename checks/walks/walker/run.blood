@@ -151,7 +151,10 @@ fn World.settle(mut w: World) -> str needs { std.sys.Fs, std.os.Libc, std.tasks.
         }
         // What one saved for the other, or for their own, is with one of them.
         if !w.apart { for o in w.model.owed { if !w.devs[0].turned_up(o.password) { return "FAULT LOST: a login saved while locked is nowhere" } }; return "" }
-        for i in 0..2u64 { let r = w.share(i); if r.starts_with("FAULT") { return r }; if !r.is_empty() { return "FAULT ${letter(i)} cannot share at the end: $r" } }
+        for i in 0..2u64 { let r = w.share(i); if r.starts_with("FAULT") { return r }
+            // Who was removed is told so by the first scan, and can be let in again by the next.
+            if !r.is_empty() { r = w.share(i); if r.starts_with("FAULT") { return r } }
+            if !r.is_empty() { return "FAULT ${letter(i)} cannot share at the end: $r" } }
         for i in 0..2u64 { w.turn_to(i); if !w.model.owed.is_empty() { return "FAULT LOST: a login saved while ${letter(i)} was locked is with neither" } }
         return ""
     }
@@ -327,7 +330,7 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
             let locked = !w.devs[i].w.s.open.there()
             let r = w.devs[i].act(step, "", w.net, w.dice)
             // Said to be saved: from then on it is owed.
-            if locked && r.is_empty() && w.devs[i].at_rest() && w.devs[i].w.s.sheet == .None && w.devs[i].w.s.error.is_empty() && w.devs[i].trouble().0 != DEAD && !at(step, 3).is_empty() { w.model.owed.push(Owed { password: at(step, 3), on: w.devs[i].n }) }
+            if locked && r.is_empty() && w.devs[i].at_rest() && w.devs[i].w.s.sheet == .None && w.devs[i].w.s.error.is_empty() && w.devs[i].trouble().0 != DEAD && !at(step, 3).is_empty() { w.model.owed.push(Owed { password: at(step, 3), on: w.devs[i].n, site: at(step, 1), user: at(step, 2) }) }
             r
         }
         // Of a login that was deleted anywhere nothing is promised: of a change and a deletion the later one stays, by the clocks they were made at.

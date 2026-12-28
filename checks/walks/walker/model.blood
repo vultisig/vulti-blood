@@ -11,7 +11,7 @@ namespace app.walks
 /// An entry over the whole walk: every content it ever had, oldest first, and whether somebody deleted it.
 pub struct Life { id: str, sums: Vec<str> = [], gone: bool = false, what: str = "" }
 /// A login that was saved on a locked device: it has to turn up.
-pub struct Owed { password: str, on: u8 }
+pub struct Owed { password: str, on: u8, site: str = "", user: str = "" }
 /// A password that was typed into a login and saved, and the form closed: it is the login's, or one of its past ones, as long as the login is there.
 pub struct Kept { id: str, password: str }
 
