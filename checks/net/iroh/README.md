@@ -78,3 +78,20 @@ four stream methods and three event variants against the existing bquic source, 
 builds the adapter and node package with a synthetic connection in place
 of bquic. The temporary copy is retained for inspection. No real QUIC
 connection, endpoint or relay runs. See [the adapter report](../../../reports/net/iroh/node.md#stream-adapter).
+
+## Check the real stream dependencies on Linux
+
+Activate the 0.0.25 fork with its own std store, set TMPDIR and
+BLOOD_CACHE_DIR outside the checkout, then run the following with a
+local Blood checkout containing f81cf33e.
+
+```sh
+bash checks/net/iroh/stream/check-source.sh /path/to/blood
+```
+
+This runs an offline `blood check` of the stream package against the
+repository's actual bquic, node, TLS and ML-KEM packages. It stages
+a temporary workspace and redirects bquic's test-only `verify` dependency
+to the copy from the pinned compiler revision. It uses no stand-in
+connection. The workspace path is printed and retained. The check does
+not build, link or execute a transport.

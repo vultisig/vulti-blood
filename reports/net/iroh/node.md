@@ -515,3 +515,34 @@ results in both debug and release, one job at a time.
 
 Both suites continue to use synthetic data. Real transport ownership,
 connection setup and stream classification are outside these tests.
+
+### Real bquic source check
+
+The adapter now passes an offline source check against the repository's
+actual bquic dependency graph on Linux. See the [repeatable source
+check](../../../checks/net/iroh/README.md#check-the-real-stream-dependencies-on-linux).
+This supersedes the source-check gap above. Building or linking a
+transport, executing real QUIC calls, connecting to an endpoint and
+running app and platform checks remain unverified.
+
+The initial attempt with unchanged workspace metadata reported
+
+    error: package.lock: external dependency 'verify' in package 'bquic' (blood/net/iroh/quic/package.blood) needs blood pkg lock
+
+The offline lock command reported an unavailable Git mirror. Following
+the local staging approach, the disposable bquic manifest resolves its
+test-only `verify` dependency from the fork's local f81cf33e archive.
+A recursive comparison confirmed identical node, stream, TLS, ML-KEM
+and QUIC source files, apart from that one test-dependency line in the
+temporary manifest. No repository dependency or adapter change was
+needed. With one compiler job, `blood check blood/net/iroh/stream/
+--all-errors` exited 0.
+
+    blood 0.0.25 (store vintage #e480e909)
+    ok: check
+
+For a negative control only the adapter in a separate temporary copy
+was changed. Replacing its call to `finish` with `finish_missing`
+made the same source check exit 1 with one definition refused.
+
+    [check] rejected dot_call: no method `.finish_missing` on `bquic.Connection` (iroh_stream.Binding.finish) at blood/net/iroh/stream/stream.blood:50:5 (expr 20)
