@@ -1,0 +1,177 @@
+/// Handles local to one road instance. No worker calls or waits under a lease.
+namespace iroh_node
+
+@derive(Copy)
+priv struct Entry {
+    id: u64 = 0
+    parent: u64 = 0
+    node: Option<Node> = .None
+    stream: Option<Ticket> = .None
+    stop: bool = false
+}
+
+priv linear struct Registry { issued: u64 = 0, entries: Vec<Entry> = [] }
+priv const REGISTRY: std.hot.BoxKey<Registry> = std.hot.box_key<Registry>()
+
+pub fn app_open() -> u64 {
+    match std.hot.try_box_new_shared<Registry>(Registry {}) {
+        .Ok(b) => b,
+        .Err(back) => { let Registry { .. } = move back; 0 },
+    }
+}
+
+priv fn claim(b: u64) -> Option<(std.hot.BoxLease<Registry>, Registry)> needs { std.sys.Clock } {
+    while b != 0 {
+        match std.hot.try_box_lease<Registry>(b, REGISTRY) {
+            .Claimed { value } => return .Some(move value),
+            .Invalid => break,
+            .Busy => std.sys.Clock.sleep(std.time.nanos(20_000)),
+        }
+    }
+    .None
+}
+
+priv fn find(r: Registry, h: u64) -> Entry {
+    for e in r.entries { if e.id == h { return e } }
+    Entry {}
+}
+
+priv fn lookup(b: u64, h: u64) -> Entry needs { std.sys.Clock } {
+    let .Some((lease, r)) = claim(b) else { return Entry {} }
+    let result = find(r, h)
+    std.hot.box_restore(move lease, move r)
+    result
+}
+
+priv fn insert(mut r: Registry, value: Entry) -> u64 {
+    if r.issued == std.u64.MAX { return 0 }
+    r.issued += 1
+    r.entries.push(Entry { id: r.issued, ..value })
+    r.issued
+}
+
+/// Transfer ownership of an already started node on success only.
+pub fn app_attach(b: u64, n: Node) -> u64 needs { std.sys.Clock } {
+    let .Some((lease, r)) = claim(b) else { return 0 }
+    let h = insert(mut r, Entry { node: .Some(n) })
+    std.hot.box_restore(move lease, move r)
+    h
+}
+
+pub fn app_node(b: u64, h: u64) -> Option<Node> needs { std.sys.Clock } { lookup(b, h).node }
+
+pub fn app_stream(b: u64, h: u64) -> Option<Ticket> needs { std.sys.Clock } {
+    let e = lookup(b, h)
+    if e.stop { .None } else { e.stream }
+}
+
+pub fn app_stopper(b: u64) -> u64 needs { std.sys.Clock } {
+    let .Some((lease, r)) = claim(b) else { return 0 }
+    let h = insert(mut r, Entry { stop: true })
+    std.hot.box_restore(move lease, move r)
+    h
+}
+
+priv fn remove_handle(b: u64, h: u64, stop_only: bool) needs { Worker, std.sys.Clock } {
+    let .Some((lease, r)) = claim(b) else { return }
+    let e = find(r, h)
+    if e.id != 0 && (!stop_only || e.stop) {
+        let i = 0u64
+        while i < r.entries.len() {
+            if r.entries[i].id == h || r.entries[i].parent == h {
+                let _ = r.entries.swap_remove(i) ?? break
+            } else { i += 1 }
+        }
+    }
+    std.hot.box_restore(move lease, move r)
+    if stop_only && !e.stop { return }
+    if e.node is .Some(n) { shut(n) }
+    if e.stream is .Some(id) { disconnect(id) }
+}
+
+pub fn app_cancel(b: u64, stop: u64) needs { Worker, std.sys.Clock } { remove_handle(b, stop, true) }
+pub fn app_end(b: u64, h: u64) needs { Worker, std.sys.Clock } { remove_handle(b, h, false) }
+
+pub fn app_close(b: u64) needs { Worker, std.sys.Clock } {
+    let .Some((lease, r)) = claim(b) else { return }
+    std.hot.box_retire(move lease)
+    let Registry { entries, .. } = move r
+    for e in entries { if e.node is .Some(n) { shut(n) } }
+}
+
+priv fn app_kind(kind: u8) -> Option<Kind> {
+    if kind == 0 { return .Some(.Qr) }
+    if kind == 1 { return .Some(.Sync) }
+    .None
+}
+
+/// Publish only while the node and (for dials) its cancellation token
+/// are still present. Ending the token after publication spares the stream.
+priv fn publish_stream(b: u64, parent: u64, id: Ticket, stop: u64) -> u64 needs { std.sys.Clock } {
+    let .Some((lease, r)) = claim(b) else { return 0 }
+    let allowed = stop == 0
+    for e in mut r.entries {
+        if e.id == stop && e.stop && e.stream == .Some(id) {
+            e.stream = .None
+            e.parent = 0
+            allowed = true
+            break
+        }
+    }
+    let h = 0u64
+    if allowed && find(r, parent).node.is_some() {
+        h = insert(mut r, Entry { parent, stream: .Some(id) })
+    }
+    std.hot.box_restore(move lease, move r)
+    h
+}
+
+pub fn app_accept(b: u64, node: u64, kind: u8) -> u64 needs { Worker, std.sys.Clock } {
+    let .Some(k) = app_kind(kind) else { return 0 }
+    let .Some(n) = app_node(b, node) else { return 0 }
+    let .Ready { id } = n.accept_for(std.u64.MAX, k) else { return 0 }
+    let h = publish_stream(b, node, id, 0)
+    if h == 0 { disconnect(id) }
+    h
+}
+
+priv fn arm(b: u64, node: u64, stop: u64, id: Ticket) -> bool needs { std.sys.Clock } {
+    let .Some((lease, r)) = claim(b) else { return false }
+    let armed = false
+    if find(r, node).node.is_some() {
+        for e in mut r.entries {
+            if e.id == stop && e.stop && e.stream.is_none() {
+                e.stream = .Some(id)
+                e.parent = node
+                armed = true
+                break
+            }
+        }
+    }
+    std.hot.box_restore(move lease, move r)
+    armed
+}
+
+pub fn app_dial(b: u64, node: u64, address: str, kind: u8, limit: u64, stop: u64) -> u64 needs { Worker, std.sys.Clock } {
+    let timer = std.time.Timer.start()
+    let .Some(k) = app_kind(kind) else { return 0 }
+    let .Some(n) = app_node(b, node) else { return 0 }
+    let .Some(id) = n.dial(k) else { return 0 }
+    if !arm(b, node, stop, id) { disconnect(id); return 0 }
+    let h = 0u64
+    if Worker.begin(id, address) {
+        let ns = if limit > std.u64.MAX / 1_000_000 { std.u64.MAX } else { limit * 1_000_000 }
+        let spent = timer.elapsed_ns()
+        if id.wait_connected(if spent >= ns { 0u64 } else { ns - spent }) is .Ready { .. } {
+            h = publish_stream(b, node, id, stop)
+        }
+    }
+    if h == 0 { app_cancel(b, stop); disconnect(id) }
+    h
+}
+
+/// A stopper never doubles as a stream handle, even while armed.
+fn dial_pending(b: u64, stop: u64) -> bool needs { std.sys.Clock } {
+    let e = lookup(b, stop)
+    e.stop && e.stream.is_some()
+}

@@ -100,3 +100,47 @@ unique targets. The mutation runs above predate the adapter.
 Pending on Mac after app integration is authorized are the shim comparison
 and app checks for both stream kinds, direct and relayed paths, cancellation,
 network changes and shutdown. No live or platform parity claim is made.
+
+## Road contract check
+
+The held `Second` interface has 16 methods counting `there()`. The
+standalone test service declares the 14 that take and return no key
+material. `node-contract.py` compares their declarations with the held
+source read-only. The patch is never applied. The test layer has no
+fields and uses a synthetic worker. This checks declarations and selected
+call sequences in isolation. It does not compile the app or the full
+service.
+
+| Methods | What runs here |
+| --- | --- |
+| `there`, `address` | Test-only answers for availability and a synthetic address, empty after end. |
+| `open`, `close`, `end` | Typed registry lease, retirement, and disposal of nodes and their streams. |
+| `changed` | Dispatch to the synthetic worker for a live node. |
+| `stopper`, `cancel`, `dial` | Cancellation before and during a dial, conversion of milliseconds to nanoseconds with saturation, and handoff of a connected ticket to a separate stream handle. |
+| `accept` | Kind selection, waiting and node end. |
+| `read`, `write`, `finish`, `is_direct` | Resolve app handles and dispatch synthetic stream operations. |
+| `key`, `start` | Excluded. Tests attach a synthetic node directly. |
+
+The registry issues monotonically increasing handles local to one open
+instance. A caller must pair each handle with its own instance. Stream
+handles and stop tokens are separate. After a successful dial the caller
+ends the token without ending the stream. Ending the parent node removes
+its streams and pending dials, then releases the registry lease before
+worker cleanup. The worker must tolerate cancellation arriving immediately
+before a pending dial reaches it. An attached node belongs exclusively to
+one registry. The fixture deliberately omits real discovery, endpoint
+identity, transport configuration, network change effects and I/O.
+
+On disposable copies the signature checker caught all three edits to the
+test declarations (32-bit dial deadline, immutable read buffer and renamed
+end method). Each was rejected with exit status 1. The unmodified set of
+14 passed. This is a source comparison only.
+
+The standalone Linux suite including the contract fixture ran on 0.0.25
+(f81cf33e, one job). Debug and release each reported
+
+    ok listed=0 picked=22 executed=22 passed=22 failed=0 skipped=0 refused=0
+
+All four added tests run against the stateless fixture. These checks do
+not measure speed, live transport behavior or Mac parity. The concrete
+worker and the two excluded methods remain outstanding.

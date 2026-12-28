@@ -52,11 +52,13 @@ Run the following from the repository root.
 
 ```sh
 (cd blood/net/iroh/node && blood test && blood test --release)
+python3 checks/net/iroh/node-contract.py
 python3 checks/net/iroh/node-broken.py
 ```
 
 The cases use node handles, connection tickets, waiters and a synthetic
 worker. The worker adapter disposes of streams on `shut`. For the contract
 see [node lifecycle](../../../reports/net/iroh/node.md).
-No app calls, packets, sockets, relays, key material or vaults
-are needed. The tests do not establish compatibility with a live endpoint.
+The contract script checks 14 non-key declarations against the held road
+interface without applying it. No app build, packets, sockets, relays,
+key material or vaults are needed. The tests do not establish compatibility with a live endpoint.
