@@ -1,0 +1,106 @@
+namespace watch_view
+
+fn sample(screen: watch_layout.WearScreen) -> Model {
+    Model {
+        bounds: ui.android.ViewBounds { width: 192.0, height: 192.0, round: true }
+        screen, revision: 7, title: if screen == .Ask { "Help?" } else { "" }, version: "1.0"
+    }
+}
+
+test "geometry uses actual edge and size events, including a chin" {
+    let m = Model {}
+    let ev = ui.engine.HostEvent { kind: ui.android.EV_EDGES, mods: 0, a: 1000, b: 1, t_ns: 0 }
+    let data: [u8; 64] = [0u8; 64]
+    std.bytes.store_u32_le_slice(mut data, 44u64, 640u32)
+    assert observe(mut m, ev, data)
+    assert viewport(m.bounds).is_none()
+    assert observe(mut m, ui.engine.HostEvent { kind: ui.engine.EV_RESIZE, a: 3200, b: 3072, ..ev }, [])
+    let .Some(v) = viewport(m.bounds) else { assert false; return }
+    assert std.f32.abs(v.origin.y + v.height - 152.0) < 0.01
+    assert std.f32.abs(v.origin.x + v.width / 2.0 - 100.0) < 0.01
+    assert observe(mut m, ui.engine.HostEvent { b: 0, ..ev }, data)
+    let .Some(r) = viewport(m.bounds) else { assert false; return }
+    assert r.width == 200.0 && r.height == 152.0
+}
+
+test "invitation replies are one-shot and stale requests are discarded" {
+    let m = sample(.Ask)
+    let reply = Action { revision: 7, choice: .Accept }
+    receive(mut m, Action { revision: 6, choice: .Accept })
+    assert take(mut m).is_none()
+    receive(mut m, reply)
+    assert take(mut m) == .Some(reply)
+    receive(mut m, reply)
+    assert take(mut m).is_none()
+    let old = sample(.Ask)
+    receive(mut old, reply)
+    old.revision = 8
+    assert take(mut old).is_none()
+    let changed = sample(.Ask)
+    receive(mut changed, reply)
+    changed.screen = .NoWristSensor
+    assert take(mut changed).is_none()
+    let small = sample(.Ask)
+    small.bounds.width = 48.0
+    receive(mut small, reply)
+    assert take(mut small).is_none()
+    let empty = sample(.Ask)
+    empty.title = ""
+    receive(mut empty, reply)
+    assert take(mut empty).is_none()
+}
+
+test "status screens have no decision controls" {
+    for status in [watch_layout.WearScreen.Ready, .Unlocked, .CodeSent, .NoWristSensor] {
+        let m = sample(status)
+        let scene = ui.Scene.open<Action>(64, 192.0, 192.0)
+        let shell = ui.FakeShell {}
+        let _ = scene.step_with(m, mut shell, ui.OutlineText {}, draw)
+        assert scene.pick(.Control, 58.0, 114.0).is_none()
+        assert scene.pick(.Control, 134.0, 114.0).is_none()
+        receive(mut m, Action { revision: 7, choice: .Accept })
+        assert take(mut m).is_none()
+    }
+}
+
+test "invitation centers route through the toolkit to separate decisions" {
+    for choice in [Choice.Cancel, .Accept] {
+        let m = sample(.Ask)
+        let scene = ui.Scene.open<Action>(64, 192.0, 192.0)
+        let shell = ui.FakeShell {}
+        let _ = scene.step_with(m, mut shell, ui.OutlineText {}, draw)
+        let x = if choice == .Cancel { 58.0f32 } else { 134.0f32 }
+        assert scene.pick(.Control, x, 114.0).is_some()
+        assert scene.pick(.Control, 96.0, 114.0).is_none()
+        scene.input_with(mut m, .Down { x, y: 114.0 }, draw, on)
+        assert take(mut m).is_none()
+        scene.input_with(mut m, .Up { x, y: 114.0 }, draw, on)
+        assert take(mut m) == .Some(Action { revision: 7, choice })
+    }
+}
+
+test "a compact watch stacks controls and exposes scrolling at the center" {
+    let m = sample(.Ask)
+    m.bounds.width = 160.0
+    m.bounds.height = 160.0
+    let scene = ui.Scene.open<Action>(64, 160.0, 160.0)
+    let shell = ui.FakeShell {}
+    let _ = scene.step_with(m, mut shell, ui.OutlineText {}, draw)
+    let .Some(range) = scene.scroll_range(80.0, 80.0) else { assert false; return }
+    assert range.most > 50.0
+    assert scene.pick(.Control, 80.0, 88.0).is_some()
+    assert scene.pick(.Control, 80.0, 151.0).is_none()
+}
+
+test "changing the invitation between press and release sends no decision" {
+    let m = sample(.Ask)
+    let scene = ui.Scene.open<Action>(64, 192.0, 192.0)
+    let shell = ui.FakeShell {}
+    let _ = scene.step_with(m, mut shell, ui.OutlineText {}, draw)
+    scene.input_with(mut m, .Down { x: 134.0, y: 114.0 }, draw, on)
+    m.revision = 8
+    scene.invalidate()
+    let _ = scene.step_with(m, mut shell, ui.OutlineText {}, draw)
+    scene.input_with(mut m, .Up { x: 134.0, y: 114.0 }, draw, on)
+    assert take(mut m).is_none()
+}
