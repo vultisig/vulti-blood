@@ -261,3 +261,9 @@ Not known here: the exact thickness CoreGraphics gives a coloured ink (four step
 5. Ink of the red words again: 0.98 or more in the dark.
 
 Linux: 2,272 tests, 1 fails (the known C23 one); ten broken copies, all caught. The glyph code is type-checked against stubs (`mac/ui-probes/render/check-ahead.sh`), not run.
+
+## 5m. Where this stands (28 December; work resumes on Wednesday 30 December)
+
+- **Waits for the Mac (106):** section 5l on `vulti/ui-text` `2224d653`. Everything is pushed; nothing merges before that run. Open above all: is the first opening of a page 7.68 ms or less.
+- **Also for the Mac, before the signs can be mended:** one symbol (`plus`, 13 pt, 2x) drawn three ways: a SwiftUI `Image`, `NSImage drawInRect:` as the toolkit does, and the same with `CGContextSetShouldSmoothFonts` on. The ink's box and sum of each.
+- **Next, none of it begun:** 1. signs (most are about 1 pt smaller than Swift's; perhaps the thickening that letters now have, not proven); 2. switches (36 pt wide for Swift's 37, paler, no soft shadow); 3. sideways scrolling. After these: the search field's focus and glass, sheets, caret and dots, Back's dark ring, the specks in the red shield.
