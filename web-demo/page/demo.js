@@ -1,7 +1,7 @@
 // The page: the devices' frames, the visitor's fingers and keys, and a path of a few steps that nobody has to take.
-import { around } from './around.js?v=c6334720'
-import { samples } from './samples.js?v=c6334720'
-import { programs } from './programs.js?v=c6334720'
+import { around } from './around.js?v=8343cdf5'
+import { samples } from './samples.js?v=8343cdf5'
+import { programs } from './programs.js?v=8343cdf5'
 const EV = { move: 3, down: 4, up: 5, scroll: 6, key: 7, blur: 12 }
 
 const $ = id => document.getElementById(id)
@@ -53,7 +53,7 @@ function fresh(id) {
 async function open() {
   const mine = ++run
   try {
-    worker ||= new Worker('worker.js?v=c6334720', { type: 'module' })
+    worker ||= new Worker('worker.js?v=8343cdf5', { type: 'module' })
     worker.onerror = e => { worker = null; for (const [, not] of asked.values()) not(Error(e.message || 'the worker could not start')); asked.clear() }
     worker.onmessage = ({ data: m }) => {
       const d = all[m.key]
@@ -670,7 +670,11 @@ const STEPS = [
     async show(l) { for (const x of LOGINS.slice(Math.min(1, l.entries))) await login(l, x); await until(() => all.phone.entries >= 2) } },
   { title: 'Search', at: 'phone', say: 'On the phone type a few letters into <b>Search</b>.',
     done: s => s.searched,
-    async show(l, p) { front('phone'); await write(p, 'Search', 'amb'); await sleep(900) } },
+    async show(l, p) {
+      front('phone')
+      if (!named(p, 'Search', FIELD) && named(p, 'Search', PRESS)) await press(p, 'Search')
+      await write(p, 'Search', 'amb'); await sleep(900)
+    } },
   { title: 'Lock, then Get', at: 'laptop', say: 'Press <b>Lock</b> on the laptop. While locked it still finds one login at a time: type <b>amber</b> and press <b>Get</b>.',
     done: s => s.got,
     async show(l) { if (l.open) { while (named(l, 'Back', PRESS)) await press(l, 'Back'); await press(l, 'Lock') } await until(() => !l.open); await sleep(1200); await write(l, 'Site, App or File', 'amber'); await press(l, 'Get'); await until(() => seen.got) } },
@@ -693,7 +697,12 @@ const STEPS = [
       if (!all.phone2) await second(true)
       const n = all.phone2
       while (named(l, 'Back', PRESS)) await press(l, 'Back')
-      if (!named(l, 'Add device', PRESS)) await press(l, 'Settings')
+      if (!named(l, 'Add device', PRESS)) {
+        if (!named(l, 'Settings', PRESS) && named(l, 'More', PRESS)) await press(l, 'More')
+        await press(l, 'Settings')
+        // Older demo modules leave the compact menu above Settings.
+        if (named(l, 'Settings', PRESS)?.role === 69) await l.step(EV.key, 0, 27)
+      }
       await press(l, 'Add device'); await until(() => l.code && has(l, 'Scan with your other device'))
       if (p.open) { await p.lock(); await until(() => ready(p)) }
       await sleep(600); await hold([l, p]); await until(() => l.code && has(l, 'Now scan with the new device'))
