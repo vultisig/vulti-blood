@@ -1,0 +1,7 @@
+/// Staged only in the disposable bquic package. Stream fields are private.
+/// This constructs two stream identifiers without creating a connection.
+namespace bquic
+
+pub fn smoke_stream(server: bool) -> Stream {
+    Stream { id: if server { 1u64 } else { 0u64 } }
+}

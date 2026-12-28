@@ -1,0 +1,31 @@
+/// Only identifiers, event values and local queues. No real connection.
+namespace iroh_smoke
+
+priv fn check() -> u8 needs { std.sys.Clock } {
+    let a = bquic.smoke_stream(false)
+    let b = bquic.smoke_stream(true)
+    if a.id() != 0 || b.id() != 1 || a.dir() != .Bidi || b.initiator() != .Server { return 1 }
+    let n = iroh_node.Node.open(2)
+    defer { let _ = n.end() }
+    let .Some(p) = iroh_node.Pump.open(n, 2, 4, 8) else { return 2 }
+    defer p.stop()
+    let routes = iroh_stream.Routes.new(p)
+    let opened = bquic.Event.Opened { stream: b }
+    let .Opened { stream } = opened else { return 3 }
+    let .Some(incoming) = routes.incoming(n, .Sync, stream) else { return 4 }
+    if routes.incoming(n, .Qr, stream).is_some() || !routes.has(incoming) { return 5 }
+    if n.accept_for(0, .Sync) != (.Ready { id: incoming }) { return 6 }
+    let .Some(outgoing) = n.dial(.Qr) else { return 7 }
+    if !p.register(outgoing) || !outgoing.connected() || !routes.bind(outgoing, a) { return 8 }
+    if !p.write_all(outgoing, [1u8, 2], 0) || !p.finish(outgoing) { return 9 }
+    let .Send { batch } = p.next_work(2, 0) else { return 10 }
+    if batch.ticket() != outgoing || batch.data != [1, 2] || !p.complete(batch, 2) { return 11 }
+    let .Finish { id } = p.next_work(2, 0) else { return 12 }
+    if id != outgoing || !routes.remove(id) || routes.has(id) || !incoming.ready() { return 13 }
+    if !routes.remove(incoming) || incoming.ready() || routes.has(incoming) { return 14 }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } { check() }
+}

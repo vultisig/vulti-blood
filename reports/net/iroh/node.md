@@ -546,3 +546,21 @@ was changed. Replacing its call to `finish` with `finish_missing`
 made the same source check exit 1 with one definition refused.
 
     [check] rejected dot_call: no method `.finish_missing` on `bquic.Connection` (iroh_stream.Binding.finish) at blood/net/iroh/stream/stream.blood:50:5 (expr 20)
+
+### Real stream types in a linked Linux executable
+
+The [offline smoke test](../../../checks/net/iroh/README.md#link-and-run-the-offline-stream-smoke-test)
+builds and runs against the real source graph with one extra helper
+in the temporary bquic namespace. It constructs only stream identifiers
+0 and 1, without a connection. The first compile rejected the test's
+unparenthesized enum comparison. Parenthesizing the variant fixed it.
+
+On Linux x86-64, Blood 0.0.25 with store #e480e909 built and linked the
+development executable with symbols (2,701,880 bytes). The initial run
+and repeat both exited 0. The symbol table included bquic's Stream.id,
+Stream.dir and Stream.initiator, and the adapter's Routes.bind,
+Routes.incoming and Routes.remove. The program exercised an Opened
+event, incoming registration, an outgoing route, local dispatch and
+finish, and ticket teardown. This supersedes the link gap for those
+paths. It does not link or exercise connection I/O, endpoints, crypto,
+a real transport worker or the app.

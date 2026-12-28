@@ -95,3 +95,19 @@ a temporary workspace and redirects bquic's test-only `verify` dependency
 to the copy from the pinned compiler revision. It uses no stand-in
 connection. The workspace path is printed and retained. The check does
 not build, link or execute a transport.
+
+## Link and run the offline stream smoke test
+
+Use the same local toolchain and paths as the source check.
+
+```sh
+bash checks/net/iroh/stream/check-source.sh /path/to/blood --smoke
+```
+
+This optional mode compiles a Linux development executable with debug
+symbols. It adds a fixture helper to the staged bquic namespace because
+stream identifier fields are private. It uses the real stream and event
+types, registers incoming and outgoing routes, dispatches two local
+bytes, requests finish and tears down both tickets. There is no connection,
+socket, identity or packet exchange. The staged binary is `iroh-smoke`
+in the printed workspace.
