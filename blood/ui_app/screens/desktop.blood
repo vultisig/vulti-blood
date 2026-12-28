@@ -5,11 +5,11 @@ namespace app
 /// The code's text, or a picture of it. A picture goes the way of one that was chosen: with no code in it an emergency key is looked for.
 fn paste_code(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link, app.host.Host, key_shares.Vc } fails { app.call.Fault } {
     if s.screen != .Scanning || s.is_reading() { return }
-    match move app.host.Host.now(.Pasted) {
+    match move app.host.Host.now(.Pasted { window: s.items.eye.window }) {
         .Text { text } => {
             let t = move text
             defer std.text.zeroize(mut t)
-            let code = vault.text.own(t.trim())
+            let code = vault.text.own(std.text.trim_view(t))
             defer std.text.zeroize(mut code)
             if code.is_empty() { s.error = s.t("No code on the clipboard") } else { code_seen(mut s, code)? }
         }

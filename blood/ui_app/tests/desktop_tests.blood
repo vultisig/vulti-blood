@@ -25,8 +25,11 @@ test "Paste on the Scan page: on Linux and Windows alone; a code's text, a pictu
             assert has(seen(mut w), "AXButton Paste") == there && has(seen(mut w), "AXButton Choose image")
             assert app.layout.everywhere(mut w) == ""
             if !there { w.s.close(); continue }
+            w.s.items.eye.window = 23
+            let before = asked(table, "paste 23")
             assert w.press("Paste") == ""
             app.work(mut w.s)
+            assert asked(table, "paste 23") == before + 1
             assert w.s.error == "No code on the clipboard" && w.s.screen == .Scanning
             w.s.error = ""
             on_clipboard(table, " \n ")
@@ -42,8 +45,10 @@ test "Paste on the Scan page: on Linux and Windows alone; a code's text, a pictu
             assert asked(table, "code") == n + 1 && w.s.is_reading() && w.s.error.is_empty()
             // While it is read there is no other.
             on_clipboard(table, "made-up words")
+            let pastes = asked(table, "paste 23")
             w.send(.Items { msg: .PasteCode })
             for _ in 0..2 { app.work(mut w.s) }
+            assert asked(table, "paste 23") == pastes
             assert w.s.screen == .Scanning && asked(table, "code") == n + 1
             w.s.forget_image()
             w.send(.Items { msg: .PasteCode })
