@@ -1,0 +1,19 @@
+namespace phone_motion_tests
+
+test "disabled Android animators snap both surfaces and restore independently" {
+    let phone = ui.android.Surface.new<u32>(16, .Dark)
+    let sheet = ui.android.Surface.new<u8>(16, .Light)
+    phone_motion(mut phone.inner.window, true)
+    assert phone.inner.window.motion.pref == .Instant
+    assert phone.inner.window.motion.spring(.Alpha).is_none()
+    assert phone.inner.window.motion.spring(.Scroll).is_none()
+    assert sheet.inner.window.motion.pref == .Full
+    phone_motion(mut sheet.inner.window, true)
+    assert sheet.inner.window.motion.pref == .Instant
+    phone_motion(mut phone.inner.window, false)
+    assert phone.inner.window.motion.pref == .Full
+    assert phone.inner.window.motion.spring(.Scroll).is_some()
+    assert sheet.inner.window.motion.pref == .Instant
+    phone_motion(mut sheet.inner.window, false)
+    assert sheet.inner.window.motion.pref == .Full
+}

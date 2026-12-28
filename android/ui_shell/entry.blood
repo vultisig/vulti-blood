@@ -165,7 +165,7 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
 @export("blood_android_event")
 pub fn droid_event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 {
     let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns: now }
-    let .Some(at) = std.hot.try_with_box_mut<Droid, u64>(h, |mut d: Droid| -> u64 { d.kept }) else { return provide { ui.WindowHost, std.sys.Host, std.os.Libc, key_shares.Os, app.phone.Java } { sheet_event(h, ev, text) } ?? 0 }
+    let .Some(at) = std.hot.try_with_box_mut<Droid, u64>(h, |mut d: Droid| -> u64 { d.kept }) else { return provide { ui.WindowHost, std.sys.Host, std.os.Libc, key_shares.Os, app.phone.Java } { sheet_event(h, ev, text, still) } ?? 0 }
     provide { ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.phone.Java } {
         std.hot.with_box_mut<Kept, u32>(at, |mut k: Kept| -> u32 {
             let folder = k.folder.clone()
@@ -201,10 +201,19 @@ fn held(mut d: Droid, at: Finger, now: u64) needs { app.phone.Java, ui.WindowHos
 /// One message from outside the tree, and those it sends on.
 fn say_to(mut d: Droid, move m: Msg) { d.view.inner.send_with(mut d.front, move m, { mut f, move m, mut c => on(mut f.s, move m, mut c) }) }
 
+/// BloodView reports whether Android has disabled animators. In that case
+/// even scroll and fade should settle immediately. Leave unchanged scenes
+/// alone because prefer() also resets the hover-only paint optimization.
+fn phone_motion<M>(mut scene: ui.Scene<M>, disabled: bool) {
+    let pref: ui.MotionPref = if disabled { .Instant } else { .Full }
+    if scene.motion.pref != pref { scene.prefer(pref) }
+}
+
 fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) -> u32 needs { app.phone.Java, ui.WindowHost, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     d.front.s.now = app.device.Now.seconds()
     if ev.kind == END { d.front.s.end_app(); return 0 }
-    if d.front.s.still != still { d.front.s.still = still }
+    phone_motion(mut d.view.inner.window, still)
+    d.front.s.still = still
     if ev.kind == ui.android.EV_EXTERNAL {
         match ev.a {
             app.phone.RANG => d.front.s.rang = true
