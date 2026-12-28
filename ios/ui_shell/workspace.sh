@@ -6,6 +6,21 @@ set -eu
 # vulti/ui-ios.
 PIN=1137f818ee1494694910052c954876118d981875
 here=$(cd "$(dirname "$0")" && pwd) to=${1:?the folder to make}; root=$here/../..
+# Select the host before changing the output folder. A working tree may
+# have different package dependencies from the default iOS revision.
+if [ -n "${UI_TREE:-}" ]; then
+    UI_TREE=$(cd "$UI_TREE" && pwd)
+    test -f "$UI_TREE/pkg/ui/ios/BloodView.m" || { echo "UI_TREE lacks BloodView.m" >&2; exit 1; }
+    BLOOD_SRC=$UI_TREE
+    UI_REV=HEAD
+fi
+: "${BLOOD_SRC:?a local copy of the fork}"
+UI_REV=$(git -C "$BLOOD_SRC" rev-parse --verify "${UI_REV:-$PIN}^{commit}")
+git -C "$BLOOD_SRC" cat-file -e "$UI_REV:pkg/ui/ios/BloodView.m" 2>/dev/null || {
+    echo "UI_REV $UI_REV lacks BloodView.m" >&2
+    exit 1
+}
+export BLOOD_SRC UI_REV
 # The stand-ins of core/, not the Mac's: VB_FOR is what the app's own script asks.
 # The shared screens already have the red palette. VB_LOOK can apply an optional
 # palette patch to this workspace alone, with paths relative to the repository.
@@ -19,8 +34,14 @@ for p in $patches; do
     [ -f "$p" ] || continue
     sed 's#\([ab]\)/blood/ui_app/#\1/#' "$p" > "$to/$(basename "$p")"; set -- "$@" "$to/$(basename "$p")"
 done
-VB_FOR=ios UI_REV=${UI_REV:-$PIN} "$root/blood/ui_app/workspace.sh" "$to" "$@"; to=$(cd "$to" && pwd)
-if [ -n "${UI_TREE:-}" ]; then rm -rf "$to/pkg/ui"; cp -R "$UI_TREE/pkg/ui" "$to/pkg/ui"; fi
+VB_FOR=ios "$root/blood/ui_app/workspace.sh" "$to" "$@"; to=$(cd "$to" && pwd)
+if [ -n "${UI_TREE:-}" ]; then
+    for package in ui color gpu motion; do
+        [ -d "$to/pkg/$package" ] || continue
+        rm -rf "$to/pkg/$package"
+        cp -R "$UI_TREE/pkg/$package" "$to/pkg/$package"
+    done
+fi
 python3 - "$to/app/package.blood" "$here/package.blood" <<'P'
 import re, sys
 had = open(sys.argv[1]).read(); mine = open(sys.argv[2]).read()

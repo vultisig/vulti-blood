@@ -15,8 +15,14 @@ EXPERIMENT, for test vaults alone: nothing ships, no cryptographer has read any 
 ```sh
 export BLOOD_SRC=<vultisig/blood with vulti/ui-ios> BLOOD_STD_STORE=<its std>
 ios/ui_shell/workspace.sh $W && cd $W
-blood test app                                                     # 3 tests
+blood test app                                                     # 4 tests
 blood build app.phone_walk.main --release -o walk && ./walk $PWD/folder $S/first.txt $S/again.txt      # S=ios/ui_shell/scripts, whole paths
 ```
 
 `first.txt`: a fresh install, a vault with a picture key and a code, a login saved, the background, which locks it. `again.txt`: started again, opened with the picture key, the login read.
+
+### Testing the iOS toolkit checkout
+
+Set `UI_REV` to a commit in `BLOOD_SRC` or use `UI_TREE` to select a working checkout. With `UI_TREE`, the checkout supplies the revision and the local copies of UI, color, GPU and motion where present. Keep the standard library store compatible with that revision.
+
+With `BLOOD_SRC` and `BLOOD_STD_STORE` set, run `sh ios/ui_shell/check/toolkit.sh /path/to/clean-ios-checkout /new/scratch-folder` to compare the pinned and working copies and check rejection of a desktop toolkit.
