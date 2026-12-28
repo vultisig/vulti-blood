@@ -4,6 +4,7 @@
 # or UI_TREE=1 takes the checkout as it lies there.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd) to=${1:?the folder to make}; root=$here/../..
+. "$here/toolkit.sh"
 "$root/blood/ui_app/workspace.sh" "$to"; to=$(cd "$to" && pwd); ui=$to/pkg/ui
 if [ -n "${UI_TREE:-}" ]; then rm -rf "$ui"; cp -R "$BLOOD_SRC/pkg/ui" "$ui"; fi
 sed -i 's#"pkg/ui/app",#"pkg/ui/app", "pkg/ui/android",#' "$to/workspace.blood"
