@@ -3,7 +3,7 @@
 namespace app
 
 pub struct WifiJoin {
-    /// Whether the system can. None: not asked yet.
+    /// Whether the system can. None: no answer yet.
     can: Option<bool> = .None
     /// Which Join it is: the answer to one that was forgotten is not shown.
     turn: u64 = 0
@@ -15,9 +15,16 @@ pub struct WifiJoin {
     line: str = ""
 }
 
-/// Each turn: the system is asked once, and what was said of a found network goes with it.
+/// Ask until the system answers. Forget the result of a Join when its Get card goes away.
 fn join_turn(mut s: App) needs { app.host.Host } {
-    if s.items.wifi.can is .None { s.items.wifi.can = .Some(s.words.os.desktop() && app.host.Host.now(.Joins).yes()) }
+    if s.items.wifi.can is .None {
+        // Linux checks the service on a worker and rings the bell when it has an answer.
+        let answer = if s.words.os.desktop() { app.host.Host.now(.Joins) } else { app.host.Said.No }
+        if !(answer is .Failed) {
+            s.items.wifi.can = .Some(answer.yes())
+            if answer.yes() { s.version += 1 }
+        }
+    }
     if !s.items.wifi.line.is_empty() && s.items.wifi.of.is_empty() && !s.found_wifi() { forget_join(mut s) }
 }
 
