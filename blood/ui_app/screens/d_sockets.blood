@@ -111,11 +111,11 @@ const SSH_DOOR: u64 = 99
 /// A socket, and the one helper that may come in there: its program in the app's bundle, and its identifier.
 pub struct Place { pub from: From, pub path: str, pub executable: str, pub identifier: str }
 
-/// The two helpers of the app in macOS's folders. `home`: the person's; `programs`: the bundle's Contents/MacOS. The
-/// helpers look for the sockets there (blood/helpers/relay/place.blood). None for a home that is no folder.
-pub fn places(home: str, programs: str) -> Vec<Place> {
-    if !home.starts_with("/") || !programs.starts_with("/") { return [] }
-    let at = app.own_name.folder(home)
+/// The two helpers of the app. `at`: the folder this program was given, whose sockets they are: its own (`app.own_name.folder`), where the helpers look
+/// (blood/helpers/relay/place.blood), or a test's. Never the first for the second: a socket that lies there is replaced. `programs`: the bundle's
+/// Contents/MacOS. None for what is no folder.
+pub fn places(at: str, programs: str) -> Vec<Place> {
+    if !at.starts_with("/") || !programs.starts_with("/") { return [] }
     [
         Place { from: .Browser, path: "$at/browser.sock", executable: "$programs/vulti-native-host", identifier: "org.vulti.blood.native-host" }
         Place { from: .Agent, path: "$at/agent.sock", executable: "$programs/vulti-mcp", identifier: "org.vulti.blood.mcp" }
@@ -123,9 +123,10 @@ pub fn places(home: str, programs: str) -> Vec<Place> {
 }
 
 /// Where the Safari extension comes in (`startSafari`, BrowserService.swift 74 to 89): the app group's folder, which its sandbox lets it reach. `inside`: the
-/// bundle's Contents. It is no helper that a browser started, so an agent's fill is not answered there. None in a build with no app group.
-pub fn safari(group: str, inside: str) -> Option<Place> {
-    if !group.starts_with("/") || !inside.starts_with("/") { return .None }
+/// bundle's Contents. It is no helper that a browser started, so an agent's fill is not answered there. None in a build with no app group, and none over a
+/// test's folder (`at`, where `own` is the app's): the group's is the real app's.
+pub fn safari(at: str, own: str, group: str, inside: str) -> Option<Place> {
+    if at != own || !group.starts_with("/") || !inside.starts_with("/") { return .None }
     .Some(Place { from: .Safari, path: "$group/safari.sock", executable: "$inside/PlugIns/VultiSafari.appex/Contents/MacOS/VultiSafari", identifier: app.own_name.SAFARI.clone() })
 }
 

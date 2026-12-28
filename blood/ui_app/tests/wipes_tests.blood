@@ -206,6 +206,7 @@ const CASES: [str; 42] = ["found when it is there", "made here", "Put.Add", "Put
 @timeout(ms: 120000)
 test "a wipe leaves nothing of what it was given in this process's memory" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        app.wipe_copies_tests.searches()
         let stage = app.backup_tests.stage()?
         let kept = secret(0)
         let left_: Vec<str> = []
@@ -227,7 +228,7 @@ test "a wipe leaves nothing of what it was given in this process's memory" {
                 stage.w.s.open = std.mem.replace(mut l.open, app.session.Open.none())
             } else { provide { app.device.Memory(stage.f) } { wiped(k.to_u8(), stage.f) } }
             // After each: the next one's blocks would lie over what this one left.
-            let n = left(CASES.len()) ?? { std.sys.Stdio.eprintln("not looked at: no /proc here"); stage.end(); return }
+            let n = left(CASES.len()) ?? { assert false; return }
             // The search finds what is there.
             assert n[0] >= 60 && !kept.is_empty()
             if n[k] >= BLOCK { left_.push("${CASES[k]}: ${n[k]}") }

@@ -156,7 +156,9 @@ the person's no is a yes~app/screens/d_agent.blood~s/if w.0 == 1 { "1" } else { 
 more is shown as at risk before the report~app/screens/d_agent.blood~s/\&\& says_risk(s.system.messages\[0\].1) { break }/\&\& false { break }/~a question waits
 the agent is told a login's password as its notes~app/core/agent_host.blood~s/^        word(mut b, e.notes)$/        word(mut b, e.password)/~an agent asks for access
 an agent's access is not said~app/screens/list.blood~s/^        app.system.draw_banner(s, mut v, c)$//~way to stop it
-the agent's door takes the browser's helper~app/screens/d_sockets.blood~s|programs/vulti-mcp|programs/vulti-native-host|~helpers' places
+the agent's door takes the browser's helper~app/screens/d_sockets.blood~s|programs/vulti-mcp|programs/vulti-native-host|~the doors are in the folder
+the doors of a test's folder are the real app's~app/screens/d_sockets.blood~s|^    if !at.starts_with("/") .*$|    let at = app.own_name.folder(at)|~the doors are in the folder
+a test's folder takes the real Safari door~app/screens/d_sockets.blood~s/if at != own || !group/if !group/~the doors are in the folder
 an SSH signature with nobody asked~app/screens/d_ssh.blood~s/if !app.device.Keys.person(reason) { return .Signed { n, signature: \[\] } }//~a key made on this Mac
 another device's signature with nobody asked~app/screens/d_ssh.blood~/let no: SshAnswer = .Cosigned/,+1s/if !app.device.Keys.person(reason) { return no }//~two devices sign together
 the asker's person is not asked~app/screens/d_ssh.blood~/let no: SshAnswer = .Begun/,+1s/if !app.device.Keys.person(reason) { return no }//~two devices sign together

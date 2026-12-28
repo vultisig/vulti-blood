@@ -239,17 +239,20 @@ test "the SSH agent's socket comes and goes; any program of this account is let 
     }
 }
 
-test "the helpers' places are the experiment's own, and none without a home" {
-    let p = app.doors.places("/Users/a", "/A/Vulti Blood.app/Contents/MacOS")
-    assert p.len() == 2 && p[0].from == .Browser && p[1].from == .Agent
-    assert p[0].path == "${app.own_name.folder("/Users/a")}/browser.sock" && p[0].executable == "/A/Vulti Blood.app/Contents/MacOS/vulti-native-host" && p[0].identifier == "org.vulti.blood.native-host"
-    assert p[1].path == "${app.own_name.folder("/Users/a")}/agent.sock" && p[1].executable == "/A/Vulti Blood.app/Contents/MacOS/vulti-mcp" && p[1].identifier == "org.vulti.blood.mcp"
-    assert app.doors.places("", "/A").is_empty() && app.doors.places("/Users/a", "").is_empty()
-    let .Some(s) = app.doors.safari("/Users/a/Library/Group Containers/T.x", "/A/Vulti Blood.app/Contents") else { assert false; return }
+test "the doors are in the folder the program was given: the experiment's own, or a test's, and then none in the app's" {
+    let own = app.own_name.folder("/Users/a")
+    for at in [own.clone(), "/tmp/test"] {
+        let p = app.doors.places(at, "/A/Vulti Blood.app/Contents/MacOS")
+        assert p.len() == 2 && p[0].from == .Browser && p[1].from == .Agent
+        assert p[0].path == "$at/browser.sock" && p[0].executable == "/A/Vulti Blood.app/Contents/MacOS/vulti-native-host" && p[0].identifier == "org.vulti.blood.native-host"
+        assert p[1].path == "$at/agent.sock" && p[1].executable == "/A/Vulti Blood.app/Contents/MacOS/vulti-mcp" && p[1].identifier == "org.vulti.blood.mcp"
+    }
+    assert app.doors.places("", "/A").is_empty() && app.doors.places(own, "").is_empty()
+    let .Some(s) = app.doors.safari(own, own, "/Users/a/Library/Group Containers/T.x", "/A/Vulti Blood.app/Contents") else { assert false; return }
     assert s.from == .Safari && s.path == "/Users/a/Library/Group Containers/T.x/safari.sock" && s.identifier == app.own_name.SAFARI
     assert s.executable == "/A/Vulti Blood.app/Contents/PlugIns/VultiSafari.appex/Contents/MacOS/VultiSafari"
-    // Without an app group there is no folder that both can reach.
-    assert app.doors.safari("", "/A").is_none() && app.doors.safari("/G", "").is_none()
+    // Without an app group there is no folder that both can reach; and the group's is not a test's.
+    assert app.doors.safari(own, own, "", "/A").is_none() && app.doors.safari(own, own, "/G", "").is_none() && app.doors.safari("/tmp/test", own, "/G", "/A").is_none()
 }
 
 test "a socket that another process answers on is left alone: its helpers go on, ours are said to be taken, and ending takes nothing away" {

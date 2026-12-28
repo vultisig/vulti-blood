@@ -40,13 +40,15 @@ test "a wipe of a copy is noticed, and the app's own wipes make none" {
 
 /// How often mark `n` is in this process's memory (app.wipes_tests).
 fn marks(n: u64) -> u64 needs { std.os.Libc, std.sys.Fs } { let all = app.wipes_tests.left(4) ?? { return 0 }; all[n] }
-fn no_search() -> bool needs { std.os.Libc, std.sys.Fs, std.sys.Stdio } { if app.wipes_tests.left(1).is_some() { return false }; std.sys.Stdio.eprintln("not looked at: no /proc here"); true }
+/// Skipped, and counted as that: nothing was looked at. (A Mac's own way for one's own memory would be `mach_vm_region` with `mach_vm_read_overwrite`,
+/// as ui_secure/left.c has it for another process.)
+fn searches() needs { std.os.Libc, std.sys.Fs, std.test.Asserts } { if app.wipes_tests.left(1).is_none() { std.test.skip("no /proc here: this process's memory cannot be searched") } }
 
 test "a network's join code and the look whether there is one, and the save of an item, leave no copy in memory" {
     let b = app.items_tests.bench()?
     defer b.end()
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
-        if no_search() { return }
+        searches()
         let w = app.items_tests.opened()?
         // This test's own copy goes too, or it is found below.
         let fields: Vec<(str, str)> = [("ssid", "Attic"), ("password", app.wipes_tests.secret(1))]
@@ -90,7 +92,7 @@ test "a note that is open at Lock leaves none of its text in memory" {
     let b = app.items_tests.bench()?
     defer b.end()
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
-        if no_search() { return }
+        searches()
         let w = app.items_tests.opened()?
         let e = app.items_tests.note("0c04", "Trip", "")
         e.notes = app.wipes_tests.secret(2)
