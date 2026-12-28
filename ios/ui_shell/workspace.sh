@@ -7,9 +7,9 @@ set -eu
 PIN=1137f818ee1494694910052c954876118d981875
 here=$(cd "$(dirname "$0")" && pwd) to=${1:?the folder to make}; root=$here/../..
 # The stand-ins of core/, not the Mac's: VB_FOR is what the app's own script asks.
-# The look: the owner's red for every Blood app, a patch of screens/look.blood that goes onto the workspace's copy alone.
-# VB_LOOK=<another patch of blood/ui_app/screens/look.blood>, or VB_LOOK=none for the screens as the repository has them.
-look=${VB_LOOK:-$root/reports/handoff/ios/red-look-1/red-palette.patch}
+# The shared screens already have the red palette. VB_LOOK can apply an optional
+# palette patch to this workspace alone, with paths relative to the repository.
+look=${VB_LOOK:-none}
 mkdir -p "$to"
 if [ "$look" = none ]; then set --; else sed 's#\([ab]\)/blood/ui_app/#\1/#' "$look" > "$to/look.patch"; set -- "$to/look.patch"; fi
 # What a phone needs of blood/ui_app and is not there yet: patches for the coordinating session, written against the repository's root, in their order, onto
