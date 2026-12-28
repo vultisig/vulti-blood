@@ -1,0 +1,153 @@
+// Main-thread decoration only. Blood owns text, hit testing and the accessibility tree.
+// A borrowed object is used only within the current UIKit/AppKit draw callback.
+namespace apple_glass
+
+@derive(Copy)
+@repr(transparent) pub struct Object { priv raw: u64 }
+
+pub extern service Kit {
+    @objc("title") priv fn title(w: Object) -> Object
+    @objc("stringWithUTF8String:") priv fn text(c: objc.ObjcClass, s: std.ffi.CStr) -> Object
+    @objc("isEqualToString:") priv fn equal(s: Object, t: Object) -> bool
+    @objc("sharedApplication") priv fn shared(c: objc.ObjcClass) -> Object
+    @objc("windows") priv fn windows(a: Object) -> Object
+    @objc("count") priv fn count(a: Object) -> u64
+    @objc("objectAtIndex:") priv fn at(a: Object, i: u64) -> Object
+    @objc("rootViewController") priv fn controller(w: Object) -> Option<Object>
+    @objc("viewIfLoaded") priv fn loaded(c: Object) -> Option<Object>
+    @objc("contentView") priv fn content(w: Object) -> Option<Object>
+    @objc("subviews") priv fn children(v: Object) -> Object
+    @objc("superview") priv fn parent(v: Object) -> Option<Object>
+    @objc("isKindOfClass:") priv fn kind(v: Object, c: objc.ObjcClass) -> bool
+    @objc("isFlipped") priv fn flipped(v: Object) -> bool
+    @objc("respondsToSelector:") priv fn responds(c: objc.ObjcClass, sel: objc.ObjcSel) -> bool
+    @objc("effectWithStyle:") priv fn regular(c: objc.ObjcClass, style: i64) -> Option<Object>
+    @objc("alloc") priv fn alloc(c: objc.ObjcClass) -> Object
+    @objc("initWithEffect:") priv fn effect(v: Object, e: Object) -> Option<Object>
+    @objc("new") priv fn make(c: objc.ObjcClass) -> Option<Object>
+    @objc("release") priv fn release(v: Object)
+    @objc("setUserInteractionEnabled:") priv fn input(v: Object, on: bool)
+    @objc("setClipsToBounds:") priv fn clip(v: Object, on: bool)
+    @objc("layer") priv fn layer(v: Object) -> Object
+    @objc("setCornerRadius:") priv fn radius(v: Object, r: f64)
+    @objc("setFrame:") priv fn frame(v: Object, move rect: objc.CgRect)
+    @objc("insertSubview:belowSubview:") priv fn below(p: Object, v: Object, metal: Object)
+    @objc("addSubview:positioned:relativeTo:") priv fn under(p: Object, v: Object, order: i64, metal: Object)
+    @objc("removeFromSuperview") priv fn remove(v: Object)
+    @objc("systemBackgroundColor") priv fn background(c: objc.ObjcClass) -> Object
+    @objc("setBackgroundColor:") priv fn color(v: Object, c: Object)
+    priv fn get(metal: Object, key: objc.ObjcSel) -> Option<Object> = "objc_getAssociatedObject"
+    priv fn keep(metal: Object, key: objc.ObjcSel, v: Option<Object>, policy: u64) = "objc_setAssociatedObject"
+}
+
+// Neither the frontmost window nor the key window is necessarily the app's
+// surface. In particular never put glass in the app-switcher privacy window.
+fn surface(phone: bool) -> Option<Object> needs { Kit, objc.Runtime } {
+    let .Some(app) = objc.Runtime.get_class(if phone { c"UIApplication" } else { c"NSApplication" }) else { return .None }
+    let .Some(cls) = objc.Runtime.get_class(if phone { c"BloodView" } else { c"UiMetalView" }) else { return .None }
+    let wins = Kit.windows(Kit.shared(app))
+    for i in 0..Kit.count(wins) {
+        let w = Kit.at(wins, i)
+        if phone {
+            if Kit.controller(w) is .Some(c) {
+                if Kit.loaded(c) is .Some(v) { if Kit.kind(v, cls) { return .Some(v) } }
+            }
+        } else if Kit.content(w) is .Some(root) {
+            let .Some(strings) = objc.Runtime.get_class(c"NSString") else { return .None }
+            if !Kit.equal(Kit.title(w), Kit.text(strings, c"Vulti")) { continue }
+            let children = Kit.children(root)
+            for j in 0..Kit.count(children) {
+                let v = Kit.at(children, j)
+                if Kit.kind(v, cls) { return .Some(v) }
+            }
+        }
+    }
+    .None
+}
+
+fn create(phone: bool, base: bool) -> Option<Object> needs { Kit, objc.Runtime } {
+    if !phone {
+        let .Some(cls) = objc.Runtime.get_class(c"NSGlassEffectView") else { return .None }
+        return Kit.make(cls)
+    }
+    if base {
+        let .Some(view) = objc.Runtime.get_class(c"UIView") else { return .None }
+        let .Some(color) = objc.Runtime.get_class(c"UIColor") else { return .None }
+        let .Some(v) = Kit.make(view) else { return .None }
+        Kit.color(v, Kit.background(color))
+        return .Some(v)
+    }
+    let .Some(cls) = objc.Runtime.get_class(c"UIGlassEffect") else { return .None }
+    let .Some(view) = objc.Runtime.get_class(c"UIVisualEffectView") else { return .None }
+    if !Kit.responds(cls, objc.Runtime.sel_register(c"effectWithStyle:")) { return .None }
+    let .Some(effect) = Kit.regular(cls, 0) else { return .None }
+    Kit.effect(Kit.alloc(view), effect)
+}
+
+fn clear(metal: Object, key: objc.ObjcSel) needs { Kit } {
+    if Kit.get(metal, key) is .Some(v) {
+        Kit.remove(v)
+        Kit.keep(metal, key, .None, 1)
+    }
+}
+
+fn place(metal: Object, parent: Object, key: objc.ObjcSel, phone: bool, base: bool, x: f32, y: f32, w: f32, h: f32) -> bool needs { Kit, objc.Runtime } {
+    if w <= 0.0 { clear(metal, key); return true }
+    let frame = objc.CgRect.new(x.to_f64(), y.to_f64(), w.to_f64(), h.to_f64())
+    if Kit.get(metal, key) is .Some(old) {
+        if Kit.parent(old) is .Some(owner) {
+            if owner.raw == parent.raw { Kit.frame(old, frame); return true }
+        }
+        clear(metal, key)
+    }
+    let .Some(v) = create(phone, base) else { return false }
+    Kit.frame(v, frame)
+    if phone {
+        Kit.input(v, false)
+        if !base { Kit.clip(v, true); Kit.radius(Kit.layer(v), 18.0) }
+        Kit.below(parent, v, metal)
+    } else {
+        Kit.radius(v, 18.0)
+        Kit.under(parent, v, -1, metal)
+    }
+    // OBJC_ASSOCIATION_RETAIN_NONATOMIC. The surface owns the slot until
+    // removal. Balance the +1 from new or alloc/init immediately.
+    Kit.keep(metal, key, .Some(v), 1)
+    Kit.release(v)
+    true
+}
+
+pub struct Bar {
+    pub left: f32
+    pub top: f32
+    pub width: f32
+    pub height: f32
+    pub lock_x: f32
+    pub lock_w: f32
+    pub tools_x: f32
+    pub tools_w: f32
+    pub search_x: f32
+    pub search_w: f32
+}
+
+pub fn sync(phone: bool, bar: Option<Bar>) -> bool needs { Kit, objc.Runtime } {
+    let .Some(m) = surface(phone) else { return false }
+    let base = objc.Runtime.sel_register(c"vultiGlassBase")
+    let lock = objc.Runtime.sel_register(c"vultiGlassLock")
+    let tools = objc.Runtime.sel_register(c"vultiGlassTools")
+    let search = objc.Runtime.sel_register(c"vultiGlassSearch")
+    if Kit.parent(m) is .Some(p) { if bar is .Some(b) {
+        let y = if phone || Kit.flipped(p) { b.top + 8.0 } else { b.height - b.top - 44.0 }
+        if (!phone || place(m, p, base, true, true, b.left, b.top, b.width, 52.0)) &&
+            place(m, p, lock, phone, false, b.left + b.lock_x, y, b.lock_w, 36.0) &&
+            place(m, p, tools, phone, false, b.left + b.tools_x, y, b.tools_w, 36.0) &&
+            place(m, p, search, phone, false, b.left + b.search_x, y, b.search_w, 36.0) {
+            return true
+        }
+    } }
+    clear(m, search)
+    clear(m, tools)
+    clear(m, lock)
+    clear(m, base)
+    false
+}

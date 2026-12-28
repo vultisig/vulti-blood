@@ -1,0 +1,32 @@
+namespace apple_glass
+
+test "regular toolbar reserves the trailing inset and the six point tools pad" {
+    let .Some(b) = plan(0.0, 0.0, 800.0, 760.0, 96.0, 70.0, 80.0, 172.0, 301.0, false) else { assert false; return }
+    assert b.search_x == 491.0
+    assert b.tools_x == 301.0
+    assert b.lock_x == 96.0
+}
+
+test "phone applies safe area once and preserves the four point gap" {
+    let .Some(b) = plan(12.0, 59.0, 390.0, 800.0, 84.0, 36.0, 0.0, 36.0, 36.0, true) else { assert false; return }
+    assert b.left + b.tools_x == 318.0
+    assert b.search_x == 346.0
+    assert b.top == 59.0
+}
+
+test "expanded search drops stale group and follows the measured lock" {
+    let .Some(b) = plan(0.0, 16.0, 390.0, 800.0, 84.0, 36.0, 0.0, 0.0, 258.0, true) else { assert false; return }
+    assert b.tools_w == 0.0
+    assert b.search_x == 124.0
+    assert b.search_x + b.search_w == 382.0
+}
+
+test "an oversized translation falls back to Blood" {
+    assert plan(0.0, 0.0, 460.0, 600.0, 96.0, 280.0, 90.0, 36.0, 36.0, true).is_none()
+}
+
+test "wide translated lock still leaves the trailing inset in expanded search" {
+    let .Some(b) = plan(0.0, 0.0, 500.0, 700.0, 96.0, 95.0, 0.0, 0.0, 289.0, true) else { assert false; return }
+    assert b.search_x == 203.0
+    assert b.search_x + b.search_w == 492.0
+}

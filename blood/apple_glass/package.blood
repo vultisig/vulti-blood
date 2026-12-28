@@ -1,0 +1,40 @@
+Package {
+    name: "apple_glass"
+    deps: [Dep { name: "objc", allow_ffi: true }]
+    ffi: Ffi {
+        symbols: [
+            "addSubview:positioned:relativeTo:"
+            "alloc"
+            "contentView"
+            "count"
+            "effectWithStyle:"
+            "initWithEffect:"
+            "insertSubview:belowSubview:"
+            "isFlipped"
+            "isKindOfClass:"
+            "layer"
+            "new"
+            "objc_getAssociatedObject"
+            "objc_setAssociatedObject"
+            "objectAtIndex:"
+            "release"
+            "removeFromSuperview"
+            "respondsToSelector:"
+            "rootViewController"
+            "setBackgroundColor:"
+            "setClipsToBounds:"
+            "setCornerRadius:"
+            "setFrame:"
+            "setUserInteractionEnabled:"
+            "sharedApplication"
+            "subviews"
+            "superview"
+            "systemBackgroundColor"
+            "viewIfLoaded"
+            "title"
+            "stringWithUTF8String:"
+            "isEqualToString:"
+            "windows"
+        ]
+    }
+}
