@@ -1,0 +1,21 @@
+namespace mock
+test "native glass preferred" {
+    provide { Fake(0) } {
+        let .Some(m) = mac_material() else { assert false; return }
+        let .Some(i) = phone_effect() else { assert false; return }
+        assert m.raw == 1 && i.raw == 1
+    }
+}
+test "missing class or selector or nil allocation falls back to system material" {
+    for mode in [1u64, 2, 3] {
+        provide { Fake(mode) } {
+            let .Some(m) = mac_material() else { assert false; return }
+            let .Some(i) = phone_effect() else { assert false; return }
+            assert m.raw == 2 && i.raw == 2
+        }
+    }
+}
+test "missing backing or all effects fails closed" {
+    provide { Fake(4) } { assert mac_material().is_none() }
+    provide { Fake(5) } { assert mac_material().is_none() && phone_effect().is_none() }
+}

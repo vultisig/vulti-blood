@@ -1,0 +1,20 @@
+#!/bin/sh
+# Run the two effect factories with synthetic selector lookup and allocation.
+# No platform library, window, renderer or real user data is involved.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
+out=$(mktemp -d "${1:-${TMPDIR:-/tmp}}/apple-glass.XXXXXXXX")
+trap 'rm -rf "$out"' EXIT
+mkdir "$out/mock"
+cd "$out/mock"
+echo 'Package { name: "mock", src: ".", caps: [] }' > package.blood
+cp "$here/material_tests.blood" .
+# Replace the runtime handles and C string literals at the binding boundary.
+{
+    cat "$here/fake.blood"
+    sed -n '/^fn mac_material(/,/^}/p; /^fn phone_effect(/,/^}/p' "$here/../../blood/apple_glass/views.blood" |
+        sed 's/{ Kit, objc.Runtime }/{ Kit }/g; s/objc.Runtime\./Kit./g; s/(c"/("/g'
+} > api.blood
+blood test
+blood test --release

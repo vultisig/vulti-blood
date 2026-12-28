@@ -42,3 +42,8 @@ test builds with generated fixtures before accepting the visual change.
 * Test VoiceOver, Reduce Transparency and a pre-26 OS. Verify one accessible
   action per control, rounded clipping and material contrast on older systems. Measure frame time and
   memory against the baseline.
+
+From the repository root, run `checks/apple-glass/test.sh [scratch-parent]` for synthetic
+effect selection in debug and release. The check extracts both factories
+and substitutes Blood test bindings for Objective-C lookup and dispatch.
+It covers missing classes, selectors, allocation and layer failures.

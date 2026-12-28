@@ -1,0 +1,49 @@
+namespace mock
+@derive(Copy)
+struct Object { raw: u64 }
+service Kit {
+    fn get_class(name: str) -> Option<str>
+    fn sel_register(name: str) -> str
+    fn instances_respond(c: str, sel: str) -> bool
+    fn responds(c: str, sel: str) -> bool
+    fn make(c: str) -> Option<Object>
+    fn regular(c: str, style: i64) -> Option<Object>
+    fn material(v: Object, value: i64)
+    fn blend(v: Object, mode: i64)
+    fn backing(v: Object, on: bool)
+    fn layer(v: Object) -> Option<Object>
+    fn radius(v: Object, r: f64)
+    fn mask(v: Object, on: bool)
+    fn release(v: Object)
+}
+// 0 available, 1 missing class, 2 missing selector, 3 nil allocation,
+// 4 missing backing layer, 5 no effects. Handles 1 and 2 identify glass
+// and fallback. Only the fallback backing layer (3) should be clipped.
+layer Fake(mode: u64): Kit {
+    fn get_class(name: str) -> Option<str> {
+        if mode == 5 || (mode == 1 && name.contains("Glass")) { return .None }
+        .Some(name.clone())
+    }
+    fn sel_register(name: str) -> str { name.clone() }
+    fn instances_respond(c: str, sel: str) -> bool { c == "NSGlassEffectView" && sel == "setCornerRadius:" && mode != 2 }
+    fn responds(c: str, sel: str) -> bool { sel == "effectWithStyle:" && (c == "UIBlurEffect" || mode != 2) }
+    fn make(c: str) -> Option<Object> {
+        if c == "NSVisualEffectView" { return .Some(Object { raw: 2 }) }
+        assert c == "NSGlassEffectView"
+        if mode >= 3 { return .None }
+        .Some(Object { raw: 1 })
+    }
+    fn regular(c: str, style: i64) -> Option<Object> {
+        if c == "UIBlurEffect" { assert style == 6; return .Some(Object { raw: 2 }) }
+        assert c == "UIGlassEffect" && style == 0
+        if mode >= 3 { return .None }
+        .Some(Object { raw: 1 })
+    }
+    fn material(v: Object, value: i64) { assert v.raw == 2 && value == 10 }
+    fn blend(v: Object, mode: i64) { assert v.raw == 2 && mode == 1 }
+    fn backing(v: Object, on: bool) { assert v.raw == 2 && on }
+    fn layer(v: Object) -> Option<Object> { assert v.raw == 2; if mode == 4 { return .None }; .Some(Object { raw: 3 }) }
+    fn radius(v: Object, r: f64) { assert v.raw != 2 && r == 18.0 }
+    fn mask(v: Object, on: bool) { assert v.raw == 3 && on }
+    fn release(v: Object) { assert mode == 4 && v.raw == 2 }
+}
