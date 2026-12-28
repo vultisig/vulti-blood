@@ -9,7 +9,7 @@ pub const RING: str = "vulti-blood"
 
 struct Out { n: u64, answer: ui_shell.jobs.Answer }
 /// What waits for an answer. `left`: nobody wants it any more, and it is wiped when it comes.
-pub struct Desk { last: u64 = 0, came: Vec<Out> = [], left: Vec<u64> = [] }
+pub struct Desk { last: u64 = 0, came: Vec<Out> = [], left: Vec<u64> = [], checking_wifi: bool = false, wifi: Option<bool> = .None }
 
 /// What is asked, and by which number.
 pub struct Asked { n: u64, job: ui_shell.jobs.Job }
@@ -50,7 +50,16 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.S
         let n = std.sync.Shared.with_mutex<Desk, u64>(desk, |mut d: Desk| -> u64 { d.last += 1; d.last })
         let one: Option<Asked> = .Some(Asked { n, job: move job })
         let went = false
-        line.with({ c => if move std.mem.replace(mut one, .None) is .Some(x) { match move c.try_send(move x) { .Ok(_) => went = true, .Err(_) => () } } })
+        line.with({ c =>
+            if move std.mem.replace(mut one, .None) is .Some(x) {
+                match move c.try_send(move x) {
+                    .Ok(_) => went = true
+                    .Err(reason) => match move reason {
+                        .Full { item } | .Closed { item } => app.host.spent(move item.job)
+                    }
+                }
+            }
+        })
         if went { n } else { 0 }
     }
     fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> { taken(desk, ticket) }
@@ -78,7 +87,8 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.S
                 .Some(text) => .Text { text: move text }
                 .None => pasted_picture(window)
             }
-            .Joins | .CameraShot { .. } => .No
+            .Joins => can_join(desk)
+            .CameraShot { .. } => .No
             .Exchange | .CameraSettings | .SafariSettings { .. } | .Phone { .. } | .PhonePhoto | .OpenAtLogin { .. } | .CameraSees { .. } | .CameraView { .. } => .No
             .Remind { oldest, now, body } => { app.remind_linux.keep(at.own, oldest, body); app.remind_linux.look(at.own, at.buses, shown, now); .Yes }
             // Files in the app's own folder: nothing secret, and a link in it is not followed out of it.
@@ -115,9 +125,28 @@ pub fn size(n: u64) -> str {
 
 // ------------------------------------------------------------------ what waits, each on a thread of its own
 
+/// One of the desk's threads checks NetworkManager. A slow bus must not hold up the window.
+fn check_join(desk: std.sync.Shared<std.sync.Mutex<Desk>>, at: linux_shell.ask.Buses, bell: Option<ui_shell.bell.Bell>) needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
+    let first = std.sync.Shared.with_mutex<Desk, bool>(desk, |mut d: Desk| -> bool { !std.mem.replace(mut d.checking_wifi, true) })
+    if !first { return }
+    let on = linux_shell.wifi.there(at)
+    std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| { d.wifi = .Some(on) })
+    ui_shell.bell.ring(bell)
+}
+
+fn can_join(desk: std.sync.Shared<std.sync.Mutex<Desk>>) -> app.host.Said {
+    let on = std.sync.Shared.with_mutex<Desk, Option<bool>>(desk, |mut d: Desk| -> Option<bool> { d.wifi })
+    if on is .Some(there) { yes(there) } else { .Failed }
+}
+
+fn join_answer(move why: Option<str>) -> ui_shell.jobs.Answer {
+    match move why { .None => .Yes, .Some(text) => .Text { text: move text } }
+}
+
 /// Until there will be no more.
 pub fn work(move h: Hand) needs { std.sys.Fs, std.os.Libc, std.sys.Net, std.sys.Clock } {
     let Hand { line, desk, bell, root, data, buses } = move h
+    check_join(desk, buses, bell)
     loop {
         let next: Option<Asked> = .None
         line.with({ c => next = match move try c.recv() { .Ok(x) => .Some(move x), .Err(_) => .None } })
@@ -186,8 +215,14 @@ fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.B
         .Look { .. } | .Camera | .CameraStop { .. } | .Fetch { .. } | .BreachRange { .. } => .Failed
         // Not on Linux: the system's AutoFill and its list, Safari, a photo library, Touch ID (`Keys.person` asks polkit), a share menu.
         .List { passkeys, logins } => { app.host.spent(.List { passkeys: move passkeys, logins: move logins }); .Failed }
+        .Join { ssid, password } => {
+            let name = move ssid
+            defer std.text.zeroize(mut name)
+            let p = move password
+            defer std.text.zeroize(mut p)
+            join_answer(linux_shell.wifi.join(at, name, p))
+        }
         // Apple's own way for logins from app to app.
-        .Join { ssid: _, password } => { let p = move password; std.text.zeroize(mut p); .Failed }
         .Exchange { token } => { let b = move token; b.zeroize(); .Failed }
         .Share { what, at: _ } => { what.wipe(); .Failed }
         .ListAdd { .. } | .ListPick { .. } | .ListClear | .SafariOn { .. } | .AutofillSettings | .Photos { .. } | .Touch { .. } => .Failed

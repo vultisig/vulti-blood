@@ -1,0 +1,17 @@
+namespace app.host_linux
+
+test "Linux Join is pending until the desk has an answer" {
+    let desk = std.sync.Shared.new_mutex<Desk>(Desk {})
+    defer std.sync.Shared.release_mutex<Desk>(move desk)
+    assert can_join(desk) is .Failed
+    for on in [false, true] {
+        std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| { d.wifi = .Some(on) })
+        assert can_join(desk).yes() == on
+    }
+}
+
+test "Linux Join reports success or passes on the service's explanation" {
+    assert join_answer(.None) is .Yes
+    let answer = join_answer(.Some("No Wi-Fi adapter"))
+    assert answer is .Text { text } && text == "No Wi-Fi adapter"
+}
