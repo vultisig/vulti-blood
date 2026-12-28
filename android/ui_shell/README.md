@@ -23,6 +23,8 @@ android/ui_shell/emulator/f16.py libapp.so libemu.so  # for the emulator alone
 WORDS=<vulti>/i18n/words android/ui_shell/apk.sh libapp.so vulti-blood.apk
 ```
 
+Use the same exported toolkit settings for assembly and packaging. Both use the Android commit `ee1454ea` by default. For another Android-capable commit, export its full hash as `UI_REV` and use the matching compiler and std store. For local edits, `UI_TREE=1` takes precedence. It uses the checkout's `pkg/ui`, including Java, with dependencies from that checkout's HEAD.
+
 ### Check the Android workspace on Linux
 
 Use Blood 0.0.23, a local toolkit clone in `BLOOD_SRC` and its matching `BLOOD_STD_STORE`. The check needs no Android SDK. It verifies that all shared test sources survived assembly and that camera handles occur once, then runs `blood check app`. A test file keeps the desktop window type, menu builder and bundle language loader. The library uses the Android entry.
@@ -31,5 +33,6 @@ Use Blood 0.0.23, a local toolkit clone in `BLOOD_SRC` and its matching `BLOOD_S
 export UI_REV=ee1454eaf861a7956f04b145400d20c8ee45ae11
 W=$(mktemp -d)
 android/ui_shell/workspace.sh "$W"
+android/ui_shell/tests/toolkit.sh "$W"  # compare Java sources without building an APK
 android/ui_shell/tests/workspace.sh "$W"
 ```
