@@ -20,3 +20,20 @@ three status images the shield spans 175–241 and 159–239. Tests use
 synthetic text measurements and a two-point tolerance for status ink.
 Stacking and scrolling on very small viewports are proposed behavior.
 Rendering, localization, VoiceOver, and interaction need watchOS checks.
+
+## Wear OS round screens
+
+The Wear experiment leaves the Kotlin app and its wrist checks in place
+(`reports/wear/plan.md`). Pass the physical display diameter and system
+insets in dp to `round_view`. Measure the localized `wear_title` at the
+returned width and pass its wrapped height to `wear_home`. Translate the
+drawing and hit targets by the viewport origin. Clip to that viewport
+and scroll vertically up to `content_height - height`. Return no view if
+a full decision target cannot fit. The sensor-unavailable state offers
+no action. The host alone decides when an invitation can be displayed.
+
+The 384 × 384 screenshot in `reports/wear/wear-os-4.png` shows the
+unavailable sensor. For that fixture the assumed density is 2 px/dp.
+The 44 dp shield and spacing approximate the image. Compact diameter,
+chin, wrapped text and invitation tests are synthetic. Actual font
+measurement, TalkBack, scrolling and touch remain device checks.

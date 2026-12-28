@@ -1,0 +1,45 @@
+namespace watch_layout
+
+test "Wear OS 4 no wrist sensor status has no invitation controls" {
+    // reports/wear/wear-os-4.png, 384 pixels. Synthetic 2 px/dp and 20 dp line.
+    let .Some(v) = round_view(192.0, Insets {}) else { assert false; return }
+    assert wear_title(.NoWristSensor) == "No wrist sensor"
+    for screen in [WearScreen.NoWristSensor, .Ready, .Unlocked, .CodeSent] {
+        let .Some(box) = wear_home(screen, v, 20.0) else { assert false; return }
+        let .Some(icon) = box.shield else { assert false; return }
+        let .Some(version) = box.version else { assert false; return }
+        assert box.buttons.is_none() && box.content_height == v.height
+        assert std.f32.abs(v.origin.x + box.label.x - 96.0) < 0.1
+        assert std.f32.abs(v.origin.y + icon.y - 70.0) < 1.5
+        assert std.f32.abs(v.origin.y + box.label.y - 112.0) < 1.5
+        assert std.f32.abs(v.origin.y + version.y - 139.0) < 1.5
+    }
+}
+
+test "round invitation always fits a whole target, including after scrolling" {
+    for diameter in [96.0f32, 160.0, 192.0, 224.0] {
+        let .Some(v) = round_view(diameter, Insets {}) else { assert false; return }
+        let r = diameter / 2.0
+        for x in [v.origin.x, v.origin.x + v.width] {
+            for y in [v.origin.y, v.origin.y + v.height] {
+                assert (x - r) * (x - r) + (y - r) * (y - r) <= r * r
+            }
+        }
+        let .Some(box) = wear_home(.Ask, v, 100.0) else { assert false; return }
+        let .Some(b) = box.buttons else { assert false; return }
+        assert b.cancel.x >= 28.0 && b.accept.x + 28.0 <= v.width
+        assert b.accept.y + 28.0 == box.content_height && v.height >= DIAMETER
+        if diameter < 192.0 { assert b.cancel.y + 76.0 == b.accept.y }
+        else { assert b.cancel.x + 76.0 == b.accept.x && b.cancel.y == b.accept.y }
+    }
+}
+
+test "round clipping respects chin and asymmetric insets and rejects impossible surfaces" {
+    let .Some(v) = round_view(192.0, Insets { left: 40.0, bottom: 48.0 }) else { assert false; return }
+    assert v.origin.x == 40.0 && v.origin.y < 30.0
+    assert std.f32.abs(v.origin.y + v.height - 144.0) < 0.01
+    assert round_view(192.0, Insets { right: -1.0 }).is_none()
+    assert round_view(192.0, Insets { bottom: 120.0 }).is_none()
+    assert round_view(72.0, Insets {}).is_none()
+    assert wear_home(.Ask, v, 0.0).is_none()
+}

@@ -1,0 +1,65 @@
+// Round Wear OS screens in dp. The host chooses the state; this package
+// cannot check the wrist sensor or grant permission to help a phone.
+namespace watch_layout
+
+@derive(Copy, Eq) pub enum WearScreen { Ask, Ready, Unlocked, CodeSent, NoWristSensor }
+
+pub fn wear_title(screen: WearScreen) -> str {
+    match screen {
+        .Ask => title(.Ask)
+        .Ready => title(.Ready)
+        .Unlocked => title(.Unlocked)
+        .CodeSent => title(.CodeSent)
+        .NoWristSensor => "No wrist sensor"
+    }
+}
+
+pub struct Insets {
+    left: f32 = 0.0
+    right: f32 = 0.0
+    top: f32 = 0.0
+    bottom: f32 = 0.0
+}
+
+pub struct Viewport {
+    origin: Point
+    width: f32
+    height: f32
+}
+
+pub const WEAR_SHIELD: f32 = 44.0
+
+/// Intersect the inscribed square with the actual system insets. In
+/// particular a chin reduces the bottom alone. Measure words at this width.
+pub fn round_view(diameter: f32, edges: Insets) -> Option<Viewport> {
+    if !(diameter > 0.0 && std.f32.is_finite(diameter)) { return .None }
+    for edge in [edges.left, edges.right, edges.top, edges.bottom] {
+        if !(edge >= 0.0 && edge < diameter) { return .None }
+    }
+    // Round (1 - 1/sqrt(2))/2 up, keeping all four corners inside.
+    let rim = diameter * 0.14645
+    let x = std.num.max(rim, edges.left)
+    let y = std.num.max(rim, edges.top)
+    let width = diameter - x - std.num.max(rim, edges.right)
+    let height = diameter - y - std.num.max(rim, edges.bottom)
+    if width < DIAMETER || height < DIAMETER { return .None }
+    .Some(Viewport { origin: Point { x, y }, width, height })
+}
+
+/// All coordinates relative to the viewport. Scroll vertically inside it.
+pub fn wear_home(screen: WearScreen, view: Viewport, text_height: f32) -> Option<Home> {
+    if !(text_height > 0.0 && std.f32.is_finite(text_height)) { return .None }
+    if !(view.height >= DIAMETER && view.width >= DIAMETER) { return .None }
+    if screen == .Ask { return home(.Ask, view.width, view.height, text_height) }
+    // 44 dp shield, 10 dp gap, title, 12 dp gap, 12 dp version.
+    let block = text_height + 78.0
+    let full = std.num.max(view.height, block)
+    let top = (full - block) / 2.0
+    let x = view.width / 2.0
+    .Some(Home {
+        label: Point { x, y: top + 54.0 + text_height / 2.0 },
+        shield: .Some(Point { x, y: top + WEAR_SHIELD / 2.0 }),
+        version: .Some(Point { x, y: top + block - 6.0 }),
+        buttons: .None, content_height: full
+    })
+}
