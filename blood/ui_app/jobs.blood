@@ -97,7 +97,8 @@ fn Entering.end(e: Entering) { match e { .Key { share } => app.call.end(share), 
 
 /// `App`: it belongs to neither, and always lands: a helper waits for what comes of it.
 @derive(Copy, Eq) pub enum Span { Run, Vault, App }
-pub struct Running { id: u64, span: Span, what: str }
+/// `keeps`: what comes of it goes into the vault, for the person: Lock waits for it as for a save, and says so where it cannot (`App.halfway`).
+pub struct Running { id: u64, span: Span, what: str, keeps: bool = false }
 
 /// The thread, or threads, that run jobs.
 pub service Worker {
@@ -113,10 +114,20 @@ pub service Worker {
 /// The name `is_running` asks by.
 pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } | .Again => "quick", .Save { .. } => "save", .Close { .. } => "close", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .HideIn { .. } => "hide", .Png { .. } => "png", .Open { .. } => "open", .Enter { .. } => "open", .End { .. } => "end", .Items { .. } => "items", .Get { .. } => "get", .Keep { .. } => "keep", .Sharing { .. } => "sharing", .System { .. } => "system", .OwnKeys { .. } => "keys" } }
 
+/// The first half of a change that the person made: files are sealed before their entries are saved, imported codes placed, a backup's records merged.
+/// Every other job of the open vault reads, or writes what is made anew at the next unlock.
+fn Job.keeps(j: Job) -> bool { match j { .Items { job } => app.items.keeps(job), .Sharing { job } => job is .Merge { .. }, _ => false } }
+fn App.job_halfway(s: App) -> bool { for r in s.running { if r.keeps { return true } }; false }
+/// Such a job, or before it the system, which makes the photos plain one after another.
+pub fn App.halfway(s: App) -> bool {
+    for a in s.asks { if a.wanted is .Some(w) { if w is .Items { wanted } { if app.items.keeps_after(wanted, s.items.many) { return true } } } }
+    s.job_halfway()
+}
+
 /// Starts `job` after this turn. Its number.
 pub fn App.start(mut s: App, span: Span, move job: Job) -> u64 {
     s.last_job += 1
-    s.running.push(Running { id: s.last_job, span, what: job.what() })
+    s.running.push(Running { id: s.last_job, span, what: job.what(), keeps: span == .Vault && job.keeps() })
     s.jobs.push((s.last_job, move job))
     s.last_job
 }
@@ -125,6 +136,7 @@ pub fn App.is_running(s: App, what: str) -> bool { for r in s.running { if r.wha
 
 /// Nobody waits for these any more.
 fn App.forget(mut s: App, span: Span) {
+    for r in s.running { if r.span == span && r.keeps { s.dropped.push(r.id) } }
     s.running.retain { r => r.span != span }
     for a in mut s.asks {
         if a.span != span { continue }
@@ -240,7 +252,7 @@ pub fn App.end_app(mut s: App) needs { app.device.Disk, app.device.Keys, app.dev
     s.settle()
     s.lock()
     s.settle()
-    if s.saving() { s.wait_out(); s.give_up_save() }
+    if s.saving() || !s.dropped.is_empty() { s.wait_out(); s.give_up_save() }
     s.close()
     for t in move std.mem.replace(mut s.left_asks, []) { app.host.Host.leave(t) }
     look_gone(mut s)
@@ -277,6 +289,7 @@ fn App.gather(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.B
         let wanted = false
         for r in s.running { if r.id == id { wanted = true } }
         s.running.retain { r => r.id != id }
+        if s.dropped.contains(id) { s.dropped.retain { d => d != id }; app.items.undo(answer) }
         if !wanted {
             // Its check was kept for a run the person has left. A newer run's stays: that is let go of as it ends.
             if answer.kept() && !s.open.there() && s.screen == .Locked && !s.running.any({ r => r.span == .Run }) { app.device.Keys.let_go() }

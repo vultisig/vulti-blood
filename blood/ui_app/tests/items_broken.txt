@@ -210,3 +210,8 @@ nothing says that the disk is waited for~app/saves.blood~s/^pub fn App.disk_wait
 what is half written stays~app/core/device.blood~s/^            std.os.unlink_quiet("$f\/$n")$//~what a program left half written
 what another program is writing goes~app/core/device.blood~s/^const RECENT: i64 = 5$/const RECENT: i64 = 0/~what a program left half written
 a save that the last program did not end is not told~app/core/stored.blood~s/if f\[5\.\.\] == leaf { return true }//~what a program left half written
+Lock does not wait for a file that is being sealed~app/jobs.blood~s/^fn App.job_halfway(s: App) -> bool {.*$/fn App.job_halfway(_s: App) -> bool { false }/~Lock comes while
+Lock does not wait for the system to make a photo plain~app/groups/items.blood~s/.Kept { .. } => true, .Plain/.Kept { .. } => false, .Plain/~a card is saved with its photo, and codes
+codes that are being placed go at Lock~app/groups/items.blood~s/.PlaceCodes { save, .. } => save, _/_/~a card is saved with its photo, and codes
+what Lock cuts off is not told~app/work.blood~s/^    if cut { s.error = s.t(UNSAVED_LOCK) }$//~a file that takes too long
+what Lock cuts off stays in blobs~app/jobs.blood~s/ app.items.undo(answer) }/ }/~a file that takes too long

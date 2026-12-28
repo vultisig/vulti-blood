@@ -44,7 +44,7 @@ pub layer Two(move own: str, move group: str): app.device.Disk needs { std.sys.F
     }
     fn half_made(now: u64) -> Vec<str> {
         let all: Vec<str> = []
-        if !own.is_empty() { all.push(own.clone()); all.push("$own/slots"); if group.is_empty() { all.push("$own/main") } }
+        if !own.is_empty() { all.push(own.clone()); all.push("$own/slots"); all.push("$own/blobs"); if group.is_empty() { all.push("$own/main") } }
         if !group.is_empty() { all.push(group.clone()) }
         app.device.half_made_in(all, now)
     }

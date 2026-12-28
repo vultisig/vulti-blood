@@ -57,6 +57,7 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     for todo in move std.mem.replace(mut s.todo, []) {
         // The vault is being saved: this, and what comes after it, once that is done.
         // Or this device's keys are not found yet.
+        if todo is .Lock && s.halfway() && !s.lock_late() { waits.push(move todo); continue }
         if s.own.wait || (s.saving() && !(waits.is_empty() && todo.beside()) && !(todo is .Lock && s.lock_late())) { waits.push(move todo); continue }
         // One that comes over a save: what stood before it is there for it, a note that was left among them.
         if todo is .Lock && s.saving() { let later = std.mem.replace(mut s.todo, []); s.todo = std.mem.replace(mut waits, []); for d in move later { s.todo.push(move d) } }
@@ -260,9 +261,12 @@ pub fn App.lock(mut s: App) needs { app.device.Disk, app.device.Keys, app.device
     // Neither waits for ever: Lock means locked.
     s.give_up_at = since + LATEST
     if s.saving() { s.late_since = s.now }
+    // What the person gave the vault and is not in it yet is told: its first half is still out (`App.halfway`).
+    let cut = s.halfway()
     // A copied password stays its 60 seconds, as in the Swift app.
     s.close()
     s.rest()
+    if cut { s.error = s.t(UNSAVED_LOCK) }
 }
 
 /// How long macOS is kept from sleeping, in turns of 5 milliseconds, while a job still has the vault's keys: 10 seconds.

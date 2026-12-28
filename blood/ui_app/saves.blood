@@ -166,11 +166,11 @@ pub fn App.settle(mut s: App) needs { app.device.Disk, app.device.Keys, app.devi
 }
 /// With what is left of it.
 fn App.settle_on(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
-    while s.saving() && s.patience > 0 {
+    while (s.saving() || s.job_halfway()) && s.patience > 0 {
         s.patience -= 1
         s.hand_out()
         s.gather()
-        if s.saving() { try { std.tasks.sleep(std.time.Duration { ns: 2000000 })? } catch { std.tasks.Cancelled { .. } => () } }
+        if s.saving() || s.job_halfway() { try { std.tasks.sleep(std.time.Duration { ns: 2000000 })? } catch { std.tasks.Cancelled { .. } => () } }
     }
 }
 
@@ -182,12 +182,15 @@ const SAY_AFTER: u64 = 2
 /// The save that is out is refused, whatever its disk does, so that it ends and the vault with it. What the person changed in it is told (`App.saved`).
 fn App.bound(mut s: App) needs { Worker } {
     if s.open.there() { s.late_since = 0; s.give_up_at = 0; return }
-    if !s.saving() && !Worker.stuck() { s.late_since = 0; s.give_up_at = 0; s.fit_height(); return }
+    if !s.saving() && s.dropped.is_empty() && !Worker.stuck() { s.late_since = 0; s.give_up_at = 0; s.fit_height(); return }
     if s.late_since == 0 { s.late_since = s.now }
     if s.give_up_at != 0 && s.now >= s.give_up_at { s.give_up_at = 0; s.refuse_save() }
     s.fit_height()
 }
-fn App.refuse_save(mut s: App) needs { Worker } { for r in s.running { if r.what == "save" || r.what == "close" { Worker.give_up(r.id) } } }
+fn App.refuse_save(mut s: App) needs { Worker } {
+    for r in s.running { if r.what == "save" || r.what == "close" { Worker.give_up(r.id) } }
+    for id in s.dropped { Worker.give_up(id) }
+}
 
 /// The disk has not come back to what is being saved, or was saved when that was given up; since a moment.
 pub fn App.disk_waits(s: App) -> bool { !s.open.there() && s.late_since != 0 && s.now >= s.late_since + SAY_AFTER }
@@ -197,13 +200,13 @@ fn App.wait_out(mut s: App) needs { app.device.Disk, app.device.Keys, app.device
     for _ in 0..(LATEST - 2 * LOCK_WAITS) * 200 {
         s.hand_out()
         s.gather()
-        if !s.saving() { return }
+        if !s.saving() && s.dropped.is_empty() { return }
         try { std.tasks.sleep(std.time.Duration { ns: 5000000 })? } catch { std.tasks.Cancelled { .. } => return }
     }
 }
 /// Refuses it, and waits the moment until nothing of the vault is left.
 fn App.give_up_save(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
-    if !s.saving() { return }
+    if !s.saving() && s.dropped.is_empty() { return }
     s.refuse_save()
     for _ in 0..400 {
         s.hand_out()

@@ -414,6 +414,8 @@ pub struct App {
     lock_from: u64 = 0
     /// When a save that Lock came over is given up. 0: none is out.
     give_up_at: u64 = 0
+    /// Jobs that Lock came over, whose answers are to be undone (`app.items.undo`).
+    dropped: Vec<u64> = []
     /// Since when the disk is waited for, while no vault is open. 0: it is not.
     late_since: u64 = 0
     /// The first turn: what the last program left is looked at.

@@ -8,14 +8,14 @@ namespace app.patient
 
 /// Shared by the window's thread, which gives up, and the jobs' threads.
 pub struct Late {
-    /// The job that is given up. 0: none was.
-    job: u64 = 0
-    /// Its last call into the system has not come back.
-    out: bool = false
+    /// The jobs that are given up.
+    jobs: Vec<u64> = []
+    /// How many of them have a call in the system that has not come back.
+    out: u64 = 0
 }
 pub fn late() -> std.sync.Shared<std.sync.Mutex<Late>> { std.sync.Shared.new_mutex<Late>(Late {}) }
-pub fn is_out(l: std.sync.Shared<std.sync.Mutex<Late>>) -> bool { l.with_mutex { mut x => x.out } }
-pub fn give_up(l: std.sync.Shared<std.sync.Mutex<Late>>, job: u64) { l.with_mutex { mut x => x.job = job } }
+pub fn is_out(l: std.sync.Shared<std.sync.Mutex<Late>>) -> bool { l.with_mutex { mut x => x.out != 0 } }
+pub fn give_up(l: std.sync.Shared<std.sync.Mutex<Late>>, job: u64) { l.with_mutex { mut x => if !x.jobs.contains(job) { x.jobs.push(job) } } }
 
 enum Call {
     Read { name: str }
@@ -41,6 +41,8 @@ struct State {
     back: u64 = 0
     /// This job is refused everything.
     over: bool = false
+    /// And its last call is still out: counted in `Late.out`.
+    away: bool = false
 }
 pub fn Desk.new() -> Desk { Desk { calls: std.sync.Channel.new<(u64, Call)>(0), said: std.sync.Channel.new<(u64, Said)>(0), state: std.sync.Shared.new_mutex<State>(State {}) } }
 pub fn Desk.close(d: Desk) { std.sync.Channel.close(d.calls) }
@@ -66,7 +68,7 @@ const LOOK: u64 = 100000000
 
 fn ask(d: Desk, l: std.sync.Shared<std.sync.Mutex<Late>>, move call: Call) -> Said {
     let job = d.state.with_mutex { mut s => s.job }
-    let gone = l.with_mutex { mut x => x.job == job && job != 0 }
+    let gone = l.with_mutex { mut x => x.jobs.contains(job) }
     let n = d.state.with_mutex { mut s => if gone { s.over = true }; if s.over { 0 } else { s.asked += 1; s.asked } }
     if n == 0 { return .Never }
     if (move d.calls.try_send(move (n, move call))) is .Err(_) { return .Never }
@@ -76,10 +78,10 @@ fn ask(d: Desk, l: std.sync.Shared<std.sync.Mutex<Late>>, move call: Call) -> Sa
             .Ok((k, a)) => if k == n { return move a },
             .Err(.Closed) => return .Never,
             .Err(.Timeout) => {
-                let given = l.with_mutex { mut x => x.job == job && job != 0 }
+                let given = l.with_mutex { mut x => x.jobs.contains(job) }
                 if !given { continue }
                 // It may have come back in this moment: then its answer lies there, and is taken.
-                let out = d.state.with_mutex { mut s => s.over = true; if s.back < n { l.with_mutex { mut x => x.out = true }; true } else { false } }
+                let out = d.state.with_mutex { mut s => s.over = true; if s.back < n { s.away = true; l.with_mutex { mut x => x.out += 1 }; true } else { false } }
                 if out { return .Never }
             }
         }
@@ -164,7 +166,7 @@ fn plain(d: Desk, l: std.sync.Shared<std.sync.Mutex<Late>>, n: u64, move call: C
 
 /// The call `n` came back. Whether the job that made it was given up.
 fn came(d: Desk, l: std.sync.Shared<std.sync.Mutex<Late>>, n: u64, move said: Said) -> bool {
-    let over = d.state.with_mutex { mut s => s.back = n; if s.over { l.with_mutex { mut x => x.out = false } }; s.over }
+    let over = d.state.with_mutex { mut s => s.back = n; let was = s.away; if was { s.away = false; l.with_mutex { mut x => x.out -= 1 } }; s.over }
     let _ = d.said.try_send(move (n, move said))
     over
 }

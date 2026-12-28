@@ -197,7 +197,7 @@ pub layer Folder(move root: str): Disk needs { std.sys.Fs, std.os.Libc } {
         let at = std.sys.FileTime.At { value: std.time.Timestamp { ns: newest } }
         for n in names { let _ = try std.sys.Fs.set_times("$root/$n", at, at) }
     }
-    fn half_made(now: u64) -> Vec<str> { half_made_in([root.clone(), "$root/slots", "$root/main"], now) }
+    fn half_made(now: u64) -> Vec<str> { half_made_in([root.clone(), "$root/slots", "$root/main", "$root/blobs"], now) }
     fn given(path: str) -> Given { given_there(path) }
     fn given_bytes(path: str, most: u64) -> Option<Vec<u8>> { given_whole(path, most) }
     fn changed(name: str) -> u64 {
