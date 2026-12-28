@@ -1,0 +1,962 @@
+# Offline node lifecycle
+
+This is one component for the app-facing calls still open in
+[stage 1](stage-1.md). It does not turn iroh on. The two integration patches
+stay held. No Rust dependency or application package was added.
+
+## Contract with the transport worker
+
+A stateless caller can keep a copy of a `Node`. It refers to one connection
+book via a typed `std.hot` handle. A ticket is internal to that node. Its
+serial never wraps or goes to a second stream. Only the worker owns the
+actual transport resources. No network identities, payloads or keys enter
+the book.
+
+1. Create a node with a connection limit chosen by the caller. A zero limit
+   or exhausted handle store gives a closed node. Check `live()`.
+2. For an outbound stream reserve a ticket via `dial(kind)`. Give the ticket
+   to the worker. The worker calls `connected()` once the stream is usable.
+   A late result after cancellation cannot claim a replacement stream.
+   Wait using `wait_connected(ns)`.
+3. For an incoming stream the worker calls `incoming(kind)` after setup.
+   If no ticket is available the worker must discard that stream.
+   `accept_for(ns, kind)` takes the oldest unclaimed stream of that kind.
+   QR and sync can each queue up to 16 streams within the common limit.
+   Accept never takes a dial.
+4. A zero budget polls once. Expiry or task cancellation returns
+   `Interrupted`. It does not close the ticket. A caller abandoning a dial
+   must still close it. A waiter woken by another ticket's transition
+   checks its own state and the remaining monotonic budget.
+5. `close()` retires one ticket. `end()` retires the node, wakes waiters
+   and returns every remaining ticket for disposal. Only the winning
+   close or end owns cleanup for each ticket. Calls after end observe
+   closed state. Never perform I/O or callbacks while holding the book.
+
+The booking and acceptance scans are linear in outstanding streams. The
+limit bounds metadata per node. The flag is shared by all waiters, so a
+busy node can wake unrelated callers. No throughput claim is made.
+
+## Using the worker adapter
+
+Supply a `Worker` to `start(limit)` and use `shut(n)` for cleanup. The
+adapter owns the low-level close and end calls in this mode. A failed
+launch also runs shutdown so the worker can reclaim partial state.
+`network_changed(n)` only dispatches for a live node.
+
+`connect(n, peer, kind, ns)` counts time spent starting the dial against
+its wait budget and discards a failed or interrupted dial. For asynchronous
+use, `begin` returns a ticket for `wait_connected` and `disconnect`.
+The latter also disposes of an open stream. Only open tickets dispatch
+`read`, `write`, `direct` and `finish`. Finish gives the worker five seconds
+and permanently closes the write side, leaving reads available.
+
+The worker must copy any peer or buffer data it needs after a callback
+returns. It must serialize stream operations, check for stale tickets and
+reject operations racing a close or stop. Callbacks run outside the book
+lease. The fake worker counts calls and uses synthetic bytes only.
+
+## Scope of the checks
+
+See [offline node tests](../../../checks/net/iroh/README.md#offline-node-tests).
+Cases include out-of-order closure, queue order, cross-node isolation,
+1,024 slot reuses, 64 shutdown races, task cancellation, multiple waiters
+and late completions. The negative harness changes disposable source
+copies and requires tests to execute and fail. A compiler rejection does
+not count as detection.
+
+Still pending are the exact app interface, address handling, a concrete
+transport worker, socket and relay management, real stream I/O and
+cross-platform tests. These cases do not
+exercise a network, an app, a vault or cryptography.
+
+## Local Linux x86-64 results
+
+At the lifecycle-only checkpoint c7bd5ea3, Blood 0.0.23 with the e83a66ea std store and Blood 0.0.25 from f81cf33e
+with its own store each ran the standalone package in debug and release.
+All four runs gave the following line.
+
+    ok listed=0 picked=12 executed=12 passed=12 failed=0 skipped=0 refused=0
+
+The cloud 0.0.25 executable differs in SHA-256 from the earlier compiler
+report. These are local package test results only. The compiler hash gate
+is still outstanding.
+
+On 0.0.23 the harness caught seven of seven broken copies. Out of 12 tests,
+the wrong arrival order failed two, a repeated dial completion one,
+a missed change notification four, a missed shutdown wake three,
+ignored cancellation one, expiry reported as shutdown three and the
+wrong connection bound one. No compiler refusal counted toward the total.
+
+With the worker adapter, a standalone copy on 0.0.25 (f81cf33e, one job)
+gave this result in both debug and release.
+
+    ok listed=0 picked=18 executed=18 passed=18 failed=0 skipped=0 refused=0
+
+The six added tests cover queue isolation and limits, half-close and
+dispatch, expired dial cleanup and shutdown, refused launches, refused
+dials and excessive read counts. All seven mutation edits still have
+unique targets. The mutation runs above predate the adapter.
+
+Pending on Mac after app integration is authorized are the shim comparison
+and app checks for both stream kinds, direct and relayed paths, cancellation,
+network changes and shutdown. No live or platform parity claim is made.
+
+## Road contract check
+
+The held `Second` interface has 16 methods counting `there()`. The
+standalone test service declares the 14 that take and return no key
+material. `node-contract.py` compares their declarations with the held
+source read-only. The patch is never applied. The test layer has no
+fields and uses a synthetic worker. This checks declarations and selected
+call sequences in isolation. It does not compile the app or the full
+service.
+
+| Methods | What runs here |
+| --- | --- |
+| `there`, `address` | Test-only answers for availability and a synthetic address, empty after end. |
+| `open`, `close`, `end` | Typed registry lease, retirement, and disposal of nodes and their streams. |
+| `changed` | Dispatch to the synthetic worker for a live node. |
+| `stopper`, `cancel`, `dial` | Cancellation before and during a dial, conversion of milliseconds to nanoseconds with saturation, and handoff of a connected ticket to a separate stream handle. |
+| `accept` | Kind selection, waiting and node end. |
+| `read`, `write`, `finish`, `is_direct` | Resolve app handles and dispatch synthetic stream operations. |
+| `key`, `start` | Excluded. Tests attach a synthetic node directly. |
+
+The registry issues monotonically increasing handles local to one open
+instance. A caller must pair each handle with its own instance. Stream
+handles and stop tokens are separate. After a successful dial the caller
+ends the token without ending the stream. Ending the parent node removes
+its streams and pending dials, then releases the registry lease before
+worker cleanup. The worker must tolerate cancellation arriving immediately
+before a pending dial reaches it. An attached node belongs exclusively to
+one registry. The fixture deliberately omits real discovery, endpoint
+identity, transport configuration, network change effects and I/O.
+
+On disposable copies the signature checker caught all three edits to the
+test declarations (32-bit dial deadline, immutable read buffer and renamed
+end method). Each was rejected with exit status 1. The unmodified set of
+14 passed. This is a source comparison only.
+
+The standalone Linux suite including the contract fixture ran on 0.0.25
+(f81cf33e, one job). Debug and release each reported
+
+    ok listed=0 picked=22 executed=22 passed=22 failed=0 skipped=0 refused=0
+
+All four added tests run against the stateless fixture. These checks do
+not measure speed, live transport behavior or Mac parity. The concrete
+worker and the two excluded methods remain outstanding.
+
+## App stream dispatch and in-memory I/O
+
+The stream methods in `io.blood` now resolve the app handle and call the
+worker outside the registry lease. A read maps an absent or stale stream
+to -1, a worker EOF to 0 and data to its count. A write forwards the
+worker's all-or-failure answer. Finish closes only the write side.
+
+The existing fake worker can echo up to eight synthetic bytes per ticket
+for these checks. It copies on write and rejects an overflow as a whole.
+The tests change the source after writing, drain eight bytes in reads of
+3, 3 and 2, verify the untouched output suffix and EOF, then check the
+error on a retired handle. Two other streams are interleaved and closed
+with unread bytes. The fake must have no streams left and exactly two
+discards after repeated shutdown. This bounded test echo exercises neither
+a real worker's blocking behavior nor network flow control.
+
+At 1dfdea03 a regression check for attaching the same node twice failed
+on Linux, with the following output.
+
+    2 != 0
+    listed=0 picked=23 executed=23 passed=22 failed=1 skipped=0 refused=0
+
+A second handle to the same node could leave a stale registration on
+retirement. Attachment now refuses closed nodes and duplicates in the same
+registry. Callers still own the obligation to transfer a fresh node once,
+without racing another attachment or close.
+
+After the fix and the two echo cases, the Linux standalone package on
+0.0.25 (f81cf33e, one job) reported the same result in debug and release.
+
+    ok listed=0 picked=25 executed=25 passed=25 failed=0 skipped=0 refused=0
+
+The declaration comparison again accepted all 14 non-key signatures.
+
+## Worker boundary review
+
+**Lifetime.** Registry removal wins before worker disposal. A callback
+that already copied a ticket can race a later disconnect. The concrete
+worker must serialize lookup, registration and removal in its own stream
+table. Check liveness during admission, including a dial cancelled between
+arming its stopper and reaching the worker. Never create a stream for an
+already discarded ticket. An incoming offer can wake an accept caller
+before the worker returns from `incoming`. Register the returned ticket
+before allowing I/O dispatch to proceed. Release table locks before any
+blocking transport operation. Handle shutdown without waiting for a
+blocked caller to give up a lock.
+
+**Dispatch.** A caller may finish while a prior write is still queued.
+Order that write before the half-close, reject later writes, and allow
+the read side to drain. Keep end, cancel and stop independent of full
+data queues. An interrupted read or write must return on stream disposal.
+The current echo only answers synchronously. Test the real worker with a
+blocked reader, blocked writer and concurrent end, then verify that no
+task, buffer or stream remains.
+
+**Backpressure.** The node limits outstanding tickets and the two incoming
+queues. It does not limit transport bytes or unarmed cancellation tokens.
+End every unused stopper. Bound buffered bytes per stream and across the
+worker, reserve capacity for shutdown notifications, and make the worker
+deliver all accepted write bytes in order or report failure. Verify
+partial transport progress, slow readers, peer EOF after an unread
+suffix, saturation of both incoming queues and recovery after pressure
+drops. The eight-byte echo limit is a test fixture only.
+
+**Remaining integration.** Supply a concrete worker with the existing
+transport APIs, its event loop, peer and relay selection, a changing
+address snapshot and network-change handling. Keep endpoint setup
+outside this package. After the held interface is released for integration,
+bind the stateless service, run the road comparison with deliberately
+broken copies, then the Mac harness and app checks for both stream kinds,
+direct and relayed paths, network changes, cancellation and shutdown.
+Live transport, app compatibility and performance remain unverified.
+
+### Deadline regression
+
+At 622d7216 dispatch could exhaust a positive dial budget and turn it
+into an immediate poll, accepting a late success. The fake worker delayed
+completion for 5 ms on a 1 ms budget. The direct and app paths both failed
+their new tests on the old code. The app path returned handle 3.
+
+    3 != 0
+    listed=0 picked=27 executed=27 passed=25 failed=2 skipped=0 refused=0
+
+Both paths now distinguish an explicit zero-time poll from an expired
+positive budget, including elapsed dispatch time. The app checks the
+budget again after claiming the registry for publication. The regression
+tests verify disposal and immediate reuse of the one available slot.
+
+The fixed package on Linux, 0.0.25 (f81cf33e) with one job, reported
+the same result in debug and release. Each run started with anonymous
+memory below 9 GiB.
+
+    ok listed=0 picked=27 executed=27 passed=27 failed=0 skipped=0 refused=0
+
+## Bounded outbound dispatch
+
+`Outbox` is owned by one worker. It has explicit stream, per-stream byte
+and aggregate byte limits. Register each validated ticket once and
+serialize all queue access with the worker's stream table. Each offer
+copies the entire input or leaves the queue unchanged. `Full` can clear
+when another write progresses. `TooLarge` needs smaller submissions.
+`Closed` indicates a missing or sealed stream.
+
+A dispatch copies a prefix and assigns it a sequence number. Release
+the worker lock before passing the bytes to the transport. At most one
+batch per stream may be pending. Complete it on the same outbox with the
+actual byte count. A zero-byte completion permits retry after a writable
+notification. A partial completion preserves the suffix ahead of newer
+bytes. The queue charges dispatched bytes until acknowledged. It rejects
+duplicate, stale and oversized acknowledgments. The worker must discard
+the stream on a fatal error and release its batch copy.
+
+Seal prevents new writes without using data capacity. Take the finish
+request once after all data has drained. Discard immediately releases
+the queue's byte charges even with a dispatch outstanding. The byte
+limits measure queued payload, excluding deque allocation overhead,
+caller buffers and the bounded dispatch copies. Do not retain old batches
+after completion or cancellation.
+
+The synthetic echo now uses the package queue. Its four stream slots,
+eight bytes per stream and twelve bytes total are fixture settings. Real
+transport limits, byte chunking for large writes, writable notifications,
+fair scheduling, cancellation of blocked tasks and inbound byte limits
+remain worker responsibilities. No endpoint or relay runs in these tests.
+
+### Linux results
+
+Initial compile attempts refused the new tests for a borrowed deque byte,
+a fallible removal and an untyped empty vector. The two intermediate
+reports were
+
+    listed=0 picked=29 executed=27 passed=27 failed=0 skipped=0 refused=2
+    listed=0 picked=30 executed=17 passed=17 failed=0 skipped=0 refused=13
+
+After correcting these, the standalone package on 0.0.25 (f81cf33e, one
+job) gave this result in both debug and release.
+
+    ok listed=0 picked=30 executed=30 passed=30 failed=0 skipped=0 refused=0
+
+The three new tests cover stalled and partial writes, duplicate and stale
+acknowledgments, oversize refusal, isolation, shutdown under pressure and
+aggregate capacity recovery through the app-facing calls. All 14 selected
+non-key signatures still passed the source comparison.
+
+## Inbound buffering and round-robin dispatch
+
+`Inbox` has its own stream count and per-stream and aggregate byte
+budgets. Call `allowance` before a transport read. A zero allowance
+means wait for a consumer. A missing allowance means a closed receive
+side. Retain any input rejected after an unlock and retry when room is
+available. Never discard it silently. A worker can record peer EOF at
+capacity. Polling drains the buffered suffix before reporting `End`.
+`Pending` needs a wake or timeout. Discard reclaims queued bytes and
+makes subsequent reads report `Closed`.
+
+`Outbox.next_batch` grants one byte quantum at a time in round-robin
+order across eligible streams. A pending dispatch or explicitly paused
+stream is skipped. Pause a stream when the transport blocks and resume
+it on a writable event. No eligible stream returns no batch after a
+single pass. The cursor tracks the next slot through removal. The worker
+still handles finish and discard independently from data readiness.
+
+Three added tests exercise a slow reader, aggregate pressure, EOF while
+full, stale reads, blocked writers, interleaved completions and removal.
+Two tasks sharing a mutex each made 64 one-byte exchanges on different
+streams beside an unread full stream. The fake echo routes app reads
+through both queues. The fixture can drain synchronously. Real worker
+wakeups, blocked I/O cancellation, transport event integration and
+throughput measurements remain outstanding. Queue fairness applies to
+eligible writes. Receive budgets do not reserve capacity for every stream.
+
+The integrated Linux standalone package on 0.0.25 (f81cf33e) gave the
+following result in both debug and release. Each run used one job and
+started below 11 GiB anonymous memory.
+
+    ok listed=0 picked=33 executed=33 passed=33 failed=0 skipped=0 refused=0
+
+The source comparison again matched all 14 selected non-key signatures.
+
+## Blocking queue operations
+
+`Pump` owns one node's inbox and outbox behind a typed shared handle.
+Registration checks the ticket against that node while holding the
+worker lease. Never call the pump with a node lease held. Close the
+ticket before the worker's discard callback, and retain the original
+pump and ticket in callbacks. Stopping the worker retires its handle
+and signals every registered waiter. A replacement worker must receive
+a new pump.
+
+A read waits for data, EOF or closure. A producer can wait for room
+on either side. Dispatch waits for eligible data. Each waiter shares
+the change flag under the same lease used to observe a blocked queue.
+It then releases the lease before parking. A change rotates the flag
+and signals the old one after the lease is restored. Waiters recheck
+the queue against their original monotonic budget. Zero polls once.
+Timeout or cancellation returns pending on read, full on offer and no
+batch on dispatch. A timer bounds parking, not the duration of a
+scheduler stall.
+
+A zero-byte completion pauses its ticket. Arm a writable notification
+after recording that completion, with an immediate readiness recheck
+to avoid losing an edge. A later writable callback resumes dispatch.
+A producer blocked on a full queue wakes on actual byte progress or
+discard. Callback code must never wait for room on the same thread
+that needs to drain the queue. Use zero-time offers there and preserve
+the refused data for retry.
+
+This primitive is tested standalone. The concrete worker still needs
+to connect the pump to its event loop, register incoming tickets before
+the first app read, propagate half-close after pending writes, chunk
+oversized writes, terminate blocked transport operations and join its
+tasks. The fake app service still uses the synchronous queue fixture.
+No socket, relay or real app is exercised.
+
+The four additional cases observe actual waiter enrollment before
+triggering callbacks. They check input, EOF and space notifications,
+zero progress followed by writable and successful completion, discard
+and stop, stale callbacks, zero polls and cancellation. On Linux with
+0.0.25 (f81cf33e, one job), debug and release both reported
+
+    ok listed=0 picked=37 executed=37 passed=37 failed=0 skipped=0 refused=0
+
+The source comparison still matched the 14 selected non-key declarations.
+
+## Pump integration through app handles
+
+The `PumpFixture` test layer now implements the worker callbacks for an
+already configured synthetic node. The app handle functions perform the
+dial, stream reads and writes, half-close and shutdown. Tests drive the
+transport side explicitly. The synchronous echo fixture remains for its
+existing failure cases.
+
+`Pump.write_all` reserves one writer per ticket across chunks. Under the
+queue lease it admits at most the remaining per-stream and aggregate
+capacity, then releases the lease before waiting. Other tickets can
+continue. A partial timeout removes both queues for that ticket. The
+worker must close the broken transport stream, because a prefix may
+already have reached the peer. A timeout before any data was accepted
+releases the writer reservation.
+
+`Pump.finish` queues a half-close. It prevents a new writer from starting
+but lets the reserved writer finish submitting its chunks. A worker
+driving `next_work` sees exactly one finish request once every byte has
+been acknowledged. It must perform the actual transport half-close and
+handle its completion or timeout. The read half remains open. Use
+`next_work` for a worker handling both data and finish events.
+`next_batch` alone only sees data.
+
+These tests use a synthetic node and a bounded wait in the worker
+fixture. The production event loop, incoming transport admission, real
+half-close callbacks and failure handling, endpoint setup, held app
+binding, Mac checks and performance comparisons remain outstanding.
+
+The new integration checks send eight bytes through a three-byte queue
+with a two-byte dispatch quantum. They request finish while the writer
+is blocked, drain and verify all bytes, observe one finish, then read
+through peer EOF. Further cases close the app while a writer is parked,
+reject a late completion and prevent retry after a partial timeout.
+Debug and release each reported the following result on standalone
+Linux 0.0.25 (f81cf33e, one job).
+
+    ok listed=0 picked=40 executed=40 passed=40 failed=0 skipped=0 refused=0
+
+The comparison of 14 non-key declarations also passed.
+
+## Stream adapter
+
+The separate `iroh_stream` package calls the existing Blood QUIC
+connection's `write`, `writable`, `read` and `finish` methods. A binding
+associates one pump ticket with an already established stream. Its owner
+must route work to the matching connection and stream and serialize
+transport callbacks with removal. The adapter neither constructs nor
+owns a connection.
+
+On outbound work the owner calls `send` with the original dispatch.
+After a short write only the accepted prefix is acknowledged. Continue
+until zero progress, then wait for the stream's writable event. A stale
+or replayed dispatch is rejected before writing. Pass the finish event
+to `finish` once all bytes have drained.
+
+On readable events the single input producer checks available inbox room
+before consuming bytes. Retry while progress continues. On a full inbox
+schedule a retry when the consumer drains it, even without another
+readable event. Only a separate task may block on `receive_room`.
+The final payload enters the inbox before EOF. A terminal error closes
+the ticket and discards queues. The transport owner must dispose of the
+underlying stream.
+
+The [isolated harness](../../../checks/net/iroh/README.md#isolated-stream-adapter)
+compares the four method declarations with the repository source, then
+executes the adapter against a synthetic linear connection. The first
+compile rejected construction of a linear fixture outside its namespace.
+
+    listed=0 picked=3 executed=0 passed=0 failed=0 skipped=0 refused=3
+
+Moving construction into the fixture package resolved the refusal.
+The three tests cover short writes, a zero-progress pause and resume,
+stale completion rejection, one finish, bounded reads, EOF and reset.
+Both Linux 0.0.25 runs (debug and release, one job) gave
+
+    ok listed=0 picked=3 executed=3 passed=3 failed=0 skipped=0 refused=0
+
+This is a declaration check and synthetic execution. Compilation against
+the actual bquic dependency graph, a real connection owner and event
+routing, live and platform checks and the held app integration remain
+outstanding.
+
+The updated node package also passed all 40 tests separately in debug
+and release. Both runs reported
+
+    ok listed=0 picked=40 executed=40 passed=40 failed=0 skipped=0 refused=0
+
+### Per-connection event routing
+
+`Routes` maps tickets to established streams on one connection. Use
+one table per connection because different connections may reuse the
+same stream number. The worker must choose the owning table by ticket
+before consuming outbound work. Only register each ticket on one
+connection. The table rejects duplicate local tickets and stream numbers.
+On removal the ticket closes and its pump buffers are discarded.
+
+A `Readable` event marks the stream for an input turn. The mark survives
+a full inbox. Retry after a consumer wake without waiting for another
+transport edge. Input advances by one quantum per call and rotates to
+the next eligible stream. A `Writable` event checks actual capacity
+before resuming the matching ticket. A `Closed` event retires only
+that connection's routes. Other events go back to the caller.
+
+The synthetic harness compares three event variants in addition to
+the four methods. The two added tests exercise the same stream number
+on independent connections, duplicate rejection, retained readability
+after backpressure, routing of send and finish, and a writable wake.
+The first build needed an explicit result type for an enum branch.
+
+    listed=0 picked=5 executed=4 passed=4 failed=0 skipped=0 refused=2
+
+After the type annotation, debug and release on Linux 0.0.25 each gave
+
+    ok listed=0 picked=5 executed=5 passed=5 failed=0 skipped=0 refused=0
+
+The node package was unchanged from the separate 40-test run above.
+The worker owner, mapping of new incoming streams, live callback and
+connection disposal checks and a build with the real dependency graph
+are still pending. No live transport or app parity claim is made.
+
+### Incoming stream publication
+
+For an established incoming stream whose kind is known, call
+`Routes.incoming`. The node reserves a slot against both the total
+limit and the per-kind queue limit, without exposing a ticket to an
+acceptor. The worker registers its pump and route before publishing
+the ticket and waking waiters. A rejected registration frees the slot.
+A shutdown that wins before publication prevents the late offer.
+The owner must still dispose of a rejected transport stream. The
+lower-level `Node.incoming` only offers a ticket and is suitable for
+the standalone lifecycle fixtures.
+
+The node test checks the 16-slot limit including reservations, absence
+of an early notification, exactly one successful publication and
+rejection after shutdown. The adapter test checks rollback at pump
+capacity, duplicate rejection and data buffered before app acceptance.
+
+Separate node and stream runs on Linux 0.0.25 reported the following
+results in both debug and release, one job at a time.
+
+    ok listed=0 picked=41 executed=41 passed=41 failed=0 skipped=0 refused=0
+    ok listed=0 picked=6 executed=6 passed=6 failed=0 skipped=0 refused=0
+
+Both suites continue to use synthetic data. Real transport ownership,
+connection setup and stream classification are outside these tests.
+
+### Real bquic source check
+
+The adapter now passes an offline source check against the repository's
+actual bquic dependency graph on Linux. See the [repeatable source
+check](../../../checks/net/iroh/README.md#check-the-real-stream-dependencies-on-linux).
+This supersedes the source-check gap above. Building or linking a
+transport, executing real QUIC calls, connecting to an endpoint and
+running app and platform checks remain unverified.
+
+The initial attempt with unchanged workspace metadata reported
+
+    error: package.lock: external dependency 'verify' in package 'bquic' (blood/net/iroh/quic/package.blood) needs blood pkg lock
+
+The offline lock command reported an unavailable Git mirror. Following
+the local staging approach, the disposable bquic manifest resolves its
+test-only `verify` dependency from the fork's local f81cf33e archive.
+A recursive comparison confirmed identical node, stream, TLS, ML-KEM
+and QUIC source files, apart from that one test-dependency line in the
+temporary manifest. No repository dependency or adapter change was
+needed. With one compiler job, `blood check blood/net/iroh/stream/
+--all-errors` exited 0.
+
+    blood 0.0.25 (store vintage #e480e909)
+    ok: check
+
+For a negative control only the adapter in a separate temporary copy
+was changed. Replacing its call to `finish` with `finish_missing`
+made the same source check exit 1 with one definition refused.
+
+    [check] rejected dot_call: no method `.finish_missing` on `bquic.Connection` (iroh_stream.Binding.finish) at blood/net/iroh/stream/stream.blood:50:5 (expr 20)
+
+### Real stream types in a linked Linux executable
+
+The [offline smoke test](../../../checks/net/iroh/README.md#link-and-run-the-offline-stream-smoke-test)
+builds and runs against the real source graph with one extra helper
+in the temporary bquic namespace. It constructs only stream identifiers
+0 and 1, without a connection. The first compile rejected the test's
+unparenthesized enum comparison. Parenthesizing the variant fixed it.
+
+On Linux x86-64, Blood 0.0.25 with store #e480e909 built and linked the
+development executable with symbols (2,701,880 bytes). The initial run
+and repeat both exited 0. The symbol table included bquic's Stream.id,
+Stream.dir and Stream.initiator, and the adapter's Routes.bind,
+Routes.incoming and Routes.remove. The program exercised an Opened
+event, incoming registration, an outgoing route, local dispatch and
+finish, and ticket teardown. This supersedes the link gap for those
+paths. It does not link or exercise connection I/O, endpoints, crypto,
+a real transport worker or the app.
+
+### Outgoing stream publication
+
+For a pending dial register the ticket with its pump at worker start,
+then pass the selected bidirectional stream to `Routes.outgoing`.
+This inserts the route before publishing dial success. If a concurrent
+close wins, registration removes the unpublished route. On refusal
+the owner still needs to dispose of the transport stream and release
+any pending ticket it owns. A duplicate must not retire a successful
+earlier route. `Routes.bind` remains available for an already open ticket.
+All three route admission paths reject unidirectional streams.
+
+The additional synthetic test exercises missing pump registration,
+a wrong direction, duplicate stream and ticket rejection, cancellation,
+and immediate output after publication. On Linux 0.0.25, both debug
+and release reported
+
+    ok listed=0 picked=7 executed=7 passed=7 failed=0 skipped=0 refused=0
+
+The real dependency source check passed again. The revised development
+smoke executable now uses `Routes.outgoing` for its pending ticket,
+built and linked successfully, and exited 0 on both the initial and
+repeat runs. Its symbol table includes `Routes.outgoing`. No connection
+or network traffic was involved. The 41 node tests were unchanged.
+
+### Bounded worker turns
+
+`Driver.drive` coordinates stream events for the worker's list of
+linear peers. Create each peer with the same driver and use one pump
+per worker. Each pass selects one outbound quantum by ticket, polls
+one connection event per peer and gives each connection an input
+turn. Input keeps its per-stream round-robin cursor. The worker never
+parks while holding the connections.
+
+Handle the result before mutating the peer list.
+
+- `Owner` returns an event and its peer index. This includes stream
+  opening and connection closure. Closure has already retired local
+  routes. A peer can be detached before closure to retire its routes
+  and hand the connection back for disposal.
+- `Unrouted` hands back the original work. Its dispatch can still
+  be charged. Route it or dispose of the failed stream explicitly.
+- `Failed` identifies a connection needing owner attention.
+- `Backpressure` needs a consumer or another external event. `Idle`
+  means no more stream work is currently available. `Budget` yields
+  control to the owner. `Stopped` signals a retired pump.
+
+The owner still needs to handle connection setup and stream
+classification, deadlines, packet I/O, disposal and external wake
+sources. The driver only orchestrates stream work.
+
+The real graph passed the source check on 0.0.25. The isolated
+harness now compares five connection methods including `event`, and
+four event variants. The new tests exercise two peers with the same
+stream number, retained input under pressure, peer closure, balanced
+event delivery, paused writes, failed and unrouted work. Both debug
+and release with synthetic linear connections reported
+
+    ok listed=0 picked=10 executed=10 passed=10 failed=0 skipped=0 refused=0
+
+No actual connection was created. The earlier linked identifier smoke
+did not execute this event loop. The node package was unchanged.
+
+### App calls through the driver
+
+The stateless `iroh_stream.PumpWorker` layer now supplies the existing
+`iroh_node.Worker` interface. The `Owner` service provides the node to
+pump lookup, launch, asynchronous dial scheduling, network-change and
+path information, stream cleanup and stop. Lookup must remain valid
+through shutdown. A cancelled dial may disappear between pump registration
+and owner dispatch. The owner must validate it before resource creation.
+Use `Routes.outgoing` to publish success. The transport still owns
+completion of a queued half-close, including the five-second deadline.
+
+An owner can arm a pump signal before driving the connection loop. If
+the driver returns idle, a write or consumer wake between its last check
+and parking stays visible. Always consume the linear signal, using a
+zero-duration wait when proceeding immediately. Integrating transport
+readiness, deadlines and this notification with the host poller remains
+the concrete owner's responsibility.
+
+The synthetic owner tests drive the app handle API through this layer,
+the pump, the driver and a synthetic connection. They cover an initially
+blocked writer, a writable event, half-close after drain, retained input
+through backpressure, EOF, four refused dials before success, peer closure
+and node shutdown. The node suite adds a check for a notification in
+the gap between polling and waiting. These tests still use no endpoint
+or identity and do not enable the held app binding.
+
+Linux 0.0.25 with one job gave the following results for the node and
+stream packages, each in both debug and release.
+
+    ok listed=0 picked=42 executed=42 passed=42 failed=0 skipped=0 refused=0
+    ok listed=0 picked=12 executed=12 passed=12 failed=0 skipped=0 refused=0
+
+The stream package passed the real dependency source check, and all
+14 selected non-key app declarations matched. No live I/O was tested.
+
+### Bounded transport owner queue
+
+`QueuedOwner(hub)` supplies the node registry and asynchronous control
+callbacks required by `PumpWorker`. Both layers can be provided in each
+task with a copy of the same hub handle. The hub limits node count, queue
+slots and peer string length. Each node has a separate pump and pending
+dial queue. Retained peer addresses are copied before the callback returns.
+Use deployment-specific limits. The small limits in the tests are fixtures.
+
+Arm the node's pump before polling `Hub.next` and the driver. A dial
+command transfers the pending request to the task responsible for that
+node. Recheck `Pump.registered` before starting work. Complete a successful
+dial through `Routes.outgoing` and update the direct-path flag through
+`Pump.path` on actual path changes. Registration can race cancellation.
+The route publication check remains necessary.
+
+A cancellation removes a queued request before dispatch. For work already
+handed off, a refresh with the retirement flag asks the owner to cancel
+stale attempts and call `Routes.sweep` on each connection. It returns the
+stream numbers that need transport cleanup. Network changes and retirement
+signals are coalesced outside dial capacity. Refreshes and dials alternate
+when both are ready. Stop invalidates the pump, releases waiters and
+removes the node. Close the app's nodes before closing the hub.
+
+One new test forks an app dial and wakes the worker to claim its queued
+request. The synthetic connection then completes a write, a read and a
+route sweep. The other test checks node and peer length limits, cancellation
+before dispatch, coalescing, fairness and reuse after node shutdown.
+The first source check refused the borrowed limits record with
+`moved_read_param`. Marking the numeric record copyable resolved it.
+
+The concrete task launcher, connection establishment, system event polling,
+network path monitoring and endpoint disposal still require runtime wiring.
+These tests use only synthetic addresses and connections.
+
+Linux 0.0.25 with one compiler job reported the following results in
+both debug and release. The actual dependency graph passed the stream
+source check, and 14 selected non-key signatures matched.
+
+    ok listed=0 picked=42 executed=42 passed=42 failed=0 skipped=0 refused=0
+    ok listed=0 picked=14 executed=14 passed=14 failed=0 skipped=0 refused=0
+
+## Bounded transport task
+
+A structured task can call `Hub.claim` once per launched node and consume
+the resulting linear `Runner` with `run(idle_ns)`. The caller owns the task
+scope and join. The task arms the pump before checking commands, polls
+each peer, then gives the driver a bounded number of passes. A dial that
+arrives before a queued retirement refresh can still reclaim a retired
+peer's slot. Failed admissions return queue capacity before waking the
+caller. The runner retires the node and disposes of its connections on
+shutdown, idle timeout, cancellation while parked or unrouted output.
+
+The offline `Transport` layer supplies prepared peers only. It uses one
+connection per stream and rejects requests without a ready connection.
+The runtime still needs asynchronous connection establishment, incoming
+stream admission, external timer and network wakeups, endpoint disposal
+and a task scope wired into node startup. The runner has no socket access.
+
+The new tests fork a worker, reject an unavailable peer, reuse a single
+slot for two app dials, check one-byte reads, refuse a duplicate worker,
+close the app and join the task. A separate test checks zero budget and
+idle shutdown. An initial run passed 15 of 16 tests because the fixture
+reused a stopper consumed by the failed dial. The retry now uses a valid
+stopper.
+
+Linux Blood 0.0.25 (store #e480e909) passed the offline real bquic source
+check. The contract gate matched 14 of 16 signatures with key and start
+excluded. The synthetic stream tests reported the same result in debug
+and release with a single compiler job.
+
+    ok listed=0 picked=16 executed=16 passed=16 failed=0 skipped=0 refused=0
+
+## Cancellation during sustained work
+
+A cancelled native task scope previously left the runner processing more
+events while every turn was busy. The zero-time wait used for busy turns
+cannot distinguish cancellation from a poll that found nothing. The
+runner now checks `std.tasks.scope_cancelled()` before each bounded turn.
+This lets an in-progress turn finish before the normal shutdown path
+retires the node and disposes of peers. Callbacks must remain nonblocking.
+This check applies to native task scopes. It always returns false outside
+a scope and under the BIR VM.
+
+The synthetic regression replenishes a connection's event queue on every
+turn, cancels on turn three and checks disposal on that same turn. It also
+checks ticket retirement and hub closure. The compiler refused the first
+fixture's call to `scope_token()` outside a lexical scope. The test now
+passes that scope's token to the transport layer.
+
+Linux Blood 0.0.25 (store #e480e909), one job, passed the offline real
+bquic source check. Native debug and release each reported the following.
+
+    ok listed=0 picked=17 executed=17 passed=17 failed=0 skipped=0 refused=0
+
+## Incoming admission for prepared peers
+
+A nonblocking `Transport.incoming(node)` can now supply one established
+connection, bidirectional stream and owner-selected kind. The runner checks
+for a live node and a free peer slot after processing a command. It takes
+at most one offer per turn. The existing `Routes.incoming` registers the
+queues and route before publishing the ticket to `app_accept`. Rejected
+peers are detached and disposed of immediately. The runner's admitted
+count includes both incoming and outgoing peers.
+
+The synthetic test offers an invalid unidirectional stream, then Sync and
+QR on separate connections through a single slot. It checks both reads,
+disposal before the next offer, three disposals in total, two successful
+admissions and closure on app shutdown. The owner still needs to bound
+its own queue and wake the pump when a prepared peer becomes available.
+Production connection establishment, stream classification and multiple
+streams per connection remain outside this step.
+
+Linux Blood 0.0.25 (store #e480e909) passed the offline real bquic source
+check. Single-job synthetic debug and release each reported the following.
+
+    ok listed=0 picked=18 executed=18 passed=18 failed=0 skipped=0 refused=0
+
+## Two-app offline loopback
+
+The transport now receives the outgoing ticket's kind in `prepared` and
+can flush connection output after each driver turn before the runner
+parks. In particular, a finish without payload can reach the other side
+without waiting for another local app call. A flush callback may request
+another immediate turn when it still has runnable work.
+
+The initial synthetic loopback used two app registries, two nodes and two
+worker tasks. The backpressure test below extends this exchange.
+Only the dial creates an incoming offer. The peer wakes on that
+offer, accepts the supplied Sync kind and reads three bytes across a
+two-byte queue. The dialer finishes, the accepting app observes EOF,
+then writes two reply bytes and finishes. The dialer reads the reply and
+EOF. Both tasks join, both connections are released and the hub closes.
+The fixture keeps an empty, still-open input distinct from EOF. The first
+version granted eight bytes of capacity per direction for one exchange.
+
+This exercises the app calls and worker path with an in-memory substitute
+for the connection. It does not exercise real connection establishment,
+network routing, endpoint timers or real app startup.
+
+Linux Blood 0.0.25 (store #e480e909) passed the offline real bquic source
+check. Synthetic debug and release each passed with one compiler job.
+
+    ok listed=0 picked=19 executed=19 passed=19 failed=0 skipped=0 refused=0
+
+## Reclaiming a peer after its last route disappears
+
+A writable failure could remove a route inside the driver while the
+runner still held the connection. With one slot, the next offer never
+reached the app. The regression now accepts a QR peer, triggers its
+writable failure, then accepts and reads a Sync peer and a replacement
+QR peer. It also checks disposal of the initial invalid offer. The
+runner drops peers with no routes before flushing or parking.
+
+An early fixture attempted the failure before the app accepted the
+ticket. The corrected regression signals readiness after accept. It
+reproduced the stalled slot on the previous runner (18/19) and passed
+after the fix (19/19 native debug on Linux Blood 0.0.25).
+
+## Unchanged QUIC buffers in the two-app loopback
+
+The isolated gate now stages four existing bquic files unchanged.
+`stream.blood` supplies stream identifiers and direction checks for all
+tests. The two-app fixture uses client bidirectional stream 0, queues
+bytes in `send_buffer.blood`, takes one-byte ranges from the ring in
+`byte_range.blood`, and delivers them to `reassembly.blood` for ordered
+reads. The fixture acknowledges delivered ranges locally. Only synthetic
+application bytes enter the buffers.
+
+The connection, offer delivery, acknowledgements, event queue and EOF
+remain synthetic. A full connection is outside this offline boundary.
+`blood/net/iroh/quic/connection.blood` exposes `Connection.client` at
+line 267 with a seed and handshake setup. Its private `new_connection`
+at line 311 requires a handshake and initial keys. There is no public
+constructor for a key-free established connection. This test does not
+run protocol packets, TLS, identities, sockets or an endpoint.
+
+The first stage refused a lane literal across a package boundary. A
+fixture-local constructor keeps its fields private.
+
+Both staged copies of all four files matched the checked-in source byte
+for byte. Linux Blood 0.0.25 (store #e480e909) passed the full offline
+source graph check. The contract gate matched 14 of 16 signatures,
+excluding key and start. Debug and release each reported the following.
+
+    ok listed=0 picked=19 executed=19 passed=19 failed=0 skipped=0 refused=0
+
+## End-to-end backpressure in the offline fixture
+
+The current loopback grants one byte of transport credit per direction.
+The receiver returns credit only after its worker has copied that byte
+into the two-byte app queue. The peer sees a writable event and can then
+retry. The test forks one 300-byte app write, delays reading until three
+bytes have crossed and only two credits have returned, then drains the
+request one byte at a time. This checks progress after a full receiving
+queue and ordered data past the 256-byte ring boundary. The same two
+runners carry the half-close, reply and final EOF. The fixture checks
+the total bytes delivered in each direction and both connection releases.
+
+These are application-level flow and lifecycle checks on synthetic peers.
+The credit notifications and wakeups replace real transport scheduling.
+This step changes the fixture and tests only. It makes no claim about
+real QUIC congestion control, handshake, relay or device behavior.
+
+Linux Blood 0.0.25 (store #e480e909), one compiler job, passed 19/19
+native debug and 19/19 release. Two additional focused runs with
+`blood test iroh_stream -k 'loopback sends'` each passed 1/1.
+
+## Pending dial preparation
+
+`Runner.run_pending` adds a nonblocking `DialPreparation` service. The
+existing `Runner.run` and `Transport` API stay available through an
+immediate adapter. Pending attempts and attached peers share the per-node
+stream limit. The worker keeps the already bounded peer address and polls
+each retained ticket at most once per turn. Waiting alone does not keep
+the worker busy. The provider starts work on the first poll, calls
+`Pump.wake_owner` when a result is available and returns either a ready
+peer or a refusal on a later poll.
+
+A waiting attempt receives one cancellation callback when the app
+retires the ticket or the worker exits. Returning a terminal result ends
+the provider's responsibility for that attempt. The runner rechecks the
+ticket before publishing a ready peer and disposes of late connections.
+The app still owns its dial deadline. Transport-specific timeouts and
+connection setup remain the provider's responsibility.
+
+The app test signals readiness during the check before parking. It
+cancels one waiting attempt, cancels another during its ready callback,
+then succeeds and reads on the same single slot. A separate zero-idle
+test checks that an unavailable provider reaches parking after the first
+command and one idle turn, then receives exactly one cleanup callback.
+No endpoint, credentials or wire data are involved.
+
+Linux Blood 0.0.25 (store #e480e909), one job, passed the offline
+real bquic source graph check and the 14 selected app signatures.
+Key and start remain excluded. Native debug and release each reported
+the following.
+
+    ok listed=0 picked=21 executed=21 passed=21 failed=0 skipped=0 refused=0
+
+## Provider deadlines and shutdown
+
+`Runner.run_timed` accepts a `ProviderTimer` layer together with
+`DialPreparation` and `Transport`. The existing runner entry points
+supply a layer with no deadlines. The provider reports its earliest
+absolute monotonic timestamp in `std.sys.Clock.now()` nanoseconds. It
+must wake the pump when another task installs an earlier deadline, and
+consume all work due through the supplied time on `expire`. Callbacks
+must remain nonblocking. The runner suppresses repeated, already
+serviced timestamps until the provider disarms or advances the timer.
+
+The worker arms its signal before sampling deadlines. It checks for due
+work on busy turns too, then prunes cancelled attempts before polling.
+It samples again after the transport callbacks and parks until the
+earlier of the provider deadline and remaining node idle allowance.
+Idle shutdown wins a tie. A timer wake alone does not extend idle life.
+If a positive timed wait ends without a wake or any clock progress, the
+runner tears down once instead of repeatedly polling a frozen clock.
+
+Synthetic checks cover overdue and saturated timestamps, idle cutoff
+arithmetic, a pending dial that expires while the node stays live, a
+stale alarm offered after expiry, shutdown before a future deadline,
+and stopped clock cleanup. The expiry test leaves the timestamp armed
+and bounds callback counts to detect spinning. The provider rejects the
+expired dial. No connection is fabricated on expiry. These checks exercise
+the scheduler without connecting it to live QUIC recovery or endpoints.
+
+Linux Blood 0.0.25 (store #e480e909), one job, passed the offline
+bquic source graph check and the 14 selected app signatures. Key and
+start remain excluded. Native debug and release each reported this result.
+
+    ok listed=0 picked=25 executed=25 passed=25 failed=0 skipped=0 refused=0
+
+## Earlier deadline from a second task
+
+One offline app opens a QR connection while a Sync dial waits on the
+same two-slot node. Once the worker has sampled its long deadline after
+the pending poll, another task publishes an earlier deadline and calls
+`Pump.wake_owner` outside the shared lease. On expiry the synthetic
+provider updates `Pump.path` for the active ticket. The test repeats
+this sequence and checks `app_is_direct` from the app side for a change
+from false to true and back to false. The worker must respond within
+two seconds per update, before its ten-second idle cutoff.
+
+The provider records the deadline sample before the worker's wait.
+This covers the armed-to-park interval as well as a worker already
+asleep. The app closes while the other dial still waits. The test joins
+both tasks, verifies one admitted peer, one disposal and one preparation
+cancellation, and rejects a path update on the retired ticket. All path
+changes come from synthetic callbacks. Actual network path detection
+and connection establishment remain unwired.
+
+Linux Blood 0.0.25 (store #e480e909) passed 26/26 native tests in both
+debug and release. Three focused debug repetitions each passed 1/1.
+In a separate disposable workspace, removing only the second task's
+wake caused the path-update wait assertion to fail (0/1, no refusals).
+The contract check matched 14/16 signatures with key and start excluded.
+The production runner and source graph are unchanged from 380e6971.

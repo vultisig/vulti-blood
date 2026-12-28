@@ -1,0 +1,291 @@
+/// No endpoint or socket. A test can opt into bounded in-memory echo.
+namespace iroh_node
+
+priv struct Counts {
+    echo: bool = false
+    streams: Outbox = Outbox.new(4, 8, 12)
+    inbound: Inbox = Inbox.new(4, 8, 12)
+    launches: u64 = 0
+    stops: u64 = 0
+    starts: u64 = 0
+    closes: u64 = 0
+    changes: u64 = 0
+    reads: u64 = 0
+    written: u64 = 0
+    finishes: u64 = 0
+}
+
+priv layer Fake(counts: std.sync.Shared<std.sync.Mutex<Counts>>, immediate: bool, refuse: bool): Worker needs { std.sys.Clock } {
+    fn launch(_n: Node) -> bool {
+        counts.with_mutex({ mut c => c.launches += 1 })
+        !refuse
+    }
+    fn begin(id: Ticket, peer: str) -> bool {
+        let registered = counts.with_mutex({ mut c => {
+            c.starts += 1
+            !c.echo || (c.streams.register(id) && c.inbound.register(id))
+        } })
+        if !registered { return false }
+        // Simulate a descheduled caller resuming after a positive deadline.
+        if peer == "late" { std.sys.Clock.sleep(std.time.nanos(5_000_000)) }
+        !peer.is_empty() && (!immediate || id.connected())
+    }
+    fn changed(_n: Node) { counts.with_mutex({ mut c => c.changes += 1 }) }
+    fn read(id: Ticket, mut into: [u8], _ns: u64) -> Option<u64> {
+        let echo = counts.with_mutex({ mut c => { c.reads += 1; c.echo } })
+        if echo {
+            // Keep the borrowed output buffer outside the lock.
+            let available = into.len
+            let (ok, chunk) = counts.with_mutex({ mut c =>
+                let room = c.inbound.allowance(id) ?? 0
+                if c.streams.dispatch(id, std.num.min(available, room)) is .Some(batch) {
+                    let copied = c.inbound.receive(id, batch.data) == .Accepted
+                    let _ = c.streams.complete(batch, if copied { batch.data.len() } else { 0u64 })
+                }
+                if c.streams.drained(id) { let _ = c.inbound.eof(id) }
+                let empty: Vec<u8> = []
+                match c.inbound.poll_read(id, available) {
+                    .Data { bytes } => (true, bytes),
+                    .End => (true, empty),
+                    .Pending | .Closed => (available == 0, empty),
+                }
+            })
+            if !ok { return .None }
+            for i in 0..chunk.len() { into[i] = chunk[i] }
+            return .Some(chunk.len())
+        }
+        if into.len == 0 { return .Some(0) }
+        // A deliberately broken worker answer for the single-byte fixture.
+        if into.len == 1 { return .Some(2) }
+        into[0] = 1
+        .Some(1)
+    }
+    fn write(id: Ticket, bytes: [u8], _ns: u64) -> bool {
+        counts.with_mutex({ mut c =>
+            let ok = !c.echo || c.streams.offer(id, bytes) == .Accepted
+            if ok { c.written += bytes.len }
+            ok
+        })
+    }
+    fn finish(id: Ticket, ns: u64) -> bool {
+        counts.with_mutex({ mut c => {
+            c.finishes += 1
+            if c.echo { let _ = c.streams.seal(id) }
+        } })
+        ns == 5_000_000_000
+    }
+    fn direct(id: Ticket) -> bool { id.kind() == .Sync }
+    fn discard(id: Ticket) {
+        counts.with_mutex({ mut c => {
+            c.closes += 1
+            if c.echo { let _ = c.streams.discard(id); let _ = c.inbound.discard(id) }
+        } })
+    }
+    fn stop(_n: Node) { counts.with_mutex({ mut c => c.stops += 1 }) }
+}
+
+test "the adapter dispatches an open stream and keeps its read half after finish" {
+    let counts = std.sync.Shared.new_mutex<Counts>(Counts {})
+    defer counts.release_mutex()
+    provide { std.sys.Host, Fake(counts, true, false) } {
+        let n = start(3)
+        defer shut(n)
+        let .Ready { id } = connect(n, "test.invalid", .Sync, 0) else { assert false; return }
+        assert direct(id) && write(id, [1u8, 2, 3], 0)
+        assert finish(id) && !finish(id)
+        assert !write(id, [4u8], 0)
+        let buffer: Vec<u8> = [0, 0]
+        assert read(id, mut buffer, 0) == .Some(1) && buffer == [1, 0]
+        disconnect(id)
+        disconnect(id)
+        assert !direct(id) && read(id, mut buffer, 0).is_none()
+        network_changed(n)
+        shut(n)
+        shut(n)
+        network_changed(n)
+        assert counts.with_mutex({ mut c => c.launches == 1 && c.starts == 1 && c.closes == 1 && c.finishes == 1 && c.changes == 1 && c.stops == 1 && c.reads == 1 && c.written == 3 })
+    }
+}
+
+test "an expired dial is discarded and shutdown collects pending, accepted and unclaimed streams" {
+    let counts = std.sync.Shared.new_mutex<Counts>(Counts {})
+    defer counts.release_mutex()
+    provide { std.sys.Host, Fake(counts, false, false) } {
+        let n = start(3)
+        defer shut(n)
+        assert connect(n, "test.invalid", .Qr, 0) is .Interrupted
+        let .Some(delayed) = begin(n, "test.invalid", .Sync) else { assert false; return }
+        assert !write(delayed, [1u8], 0) && !finish(delayed)
+        assert n.incoming(.Qr).is_some() && n.incoming(.Sync).is_some()
+        let .Ready { id } = n.accept_for(0, .Qr) else { assert false; return }
+        assert !direct(id)
+        shut(n)
+        assert !delayed.connected() && !id.ready()
+        assert connect(n, "test.invalid", .Qr, 0) is .Closed
+        assert counts.with_mutex({ mut c => c.starts == 2 && c.closes == 4 && c.stops == 1 && c.finishes == 0 && c.written == 0 })
+    }
+}
+
+test "launch refusal retires the node, a zero limit starts no worker" {
+    let counts = std.sync.Shared.new_mutex<Counts>(Counts {})
+    defer counts.release_mutex()
+    provide { std.sys.Host, Fake(counts, false, true) } {
+        let n = start(1)
+        assert !n.live() && !start(0).live()
+        shut(n)
+        assert counts.with_mutex({ mut c => c.launches == 1 && c.stops == 1 })
+    }
+}
+
+test "a refused worker start of a dial releases its place for the next one" {
+    let counts = std.sync.Shared.new_mutex<Counts>(Counts {})
+    defer counts.release_mutex()
+    provide { std.sys.Host, Fake(counts, true, false) } {
+        let n = start(1)
+        defer shut(n)
+        assert begin(n, "", .Qr).is_none()
+        let .Some(id) = begin(n, "test.invalid", .Sync) else { assert false; return }
+        assert id.ready()
+        disconnect(id)
+        assert counts.with_mutex({ mut c => c.starts == 2 && c.closes == 2 })
+    }
+}
+
+test "the worker cannot return more bytes than its buffer held" {
+    let counts = std.sync.Shared.new_mutex<Counts>(Counts {})
+    defer counts.release_mutex()
+    provide { std.sys.Host, Fake(counts, true, false) } {
+        let n = start(1)
+        defer shut(n)
+        let .Ready { id } = connect(n, "test.invalid", .Qr, 0) else { assert false; return }
+        let buffer: Vec<u8> = [0]
+        assert read(id, mut buffer, 0).is_none()
+        assert buffer == [0] && counts.with_mutex({ mut c => c.reads == 1 })
+    }
+}
+
+test "a registry rejects closed nodes and duplicate ownership of an attached node" {
+    let counts = std.sync.Shared.new_mutex<Counts>(Counts {})
+    defer counts.release_mutex()
+    provide { std.sys.Host, Fake(counts, true, false) } {
+        let b = app_open()
+        defer app_close(b)
+        let n = start(1)
+        let h = app_attach(b, n)
+        assert h != 0
+        assert app_attach(b, n) == 0
+        assert app_attach(b, Node.open(0)) == 0
+        app_end(b, h)
+        assert app_attach(b, n) == 0
+        assert counts.with_mutex({ mut c => c.launches == 1 && c.stops == 1 })
+    }
+}
+
+test "app echo drains partial reads after finish and rejects overflow without a partial write" {
+    let counts = std.sync.Shared.new_mutex<Counts>(Counts { echo: true })
+    defer counts.release_mutex()
+    provide { std.sys.Host, Fake(counts, true, false) } {
+        let b = app_open()
+        defer app_close(b)
+        let h = app_attach(b, start(1))
+        let token = app_stopper(b)
+        let c = app_dial(b, h, "test.invalid", 1, 100, token)
+        app_end(b, token)
+        assert app_is_direct(b, c)
+        let data: Vec<u8> = [0, 1, 2, 3, 4, 5, 6]
+        assert app_write(b, c, data)
+        data[0] = 9
+        assert !app_write(b, c, [8u8, 9])
+        assert app_write(b, c, [7u8])
+        app_finish(b, c)
+        app_finish(b, c)
+        assert !app_write(b, c, [9u8])
+        let out: Vec<u8> = [9, 9, 9]
+        assert app_read(b, c, mut out) == 3 && out == [0, 1, 2]
+        assert app_read(b, c, mut out) == 3 && out == [3, 4, 5]
+        assert app_read(b, c, mut out) == 2 && out == [6, 7, 5]
+        assert app_read(b, c, mut out) == 0 && out == [6, 7, 5]
+        app_end(b, c)
+        assert app_read(b, c, mut out) == -1 && out == [6, 7, 5]
+        assert counts.with_mutex({ mut c => c.streams.is_empty() && c.written == 8 && c.finishes == 1 && c.closes == 1 })
+    }
+}
+
+test "wrong handles stay inert and closing a registry discards queued bytes on every stream" {
+    let counts = std.sync.Shared.new_mutex<Counts>(Counts { echo: true })
+    defer counts.release_mutex()
+    provide { std.sys.Host, Fake(counts, true, false) } {
+        let b = app_open()
+        defer app_close(b)
+        let h = app_attach(b, start(2))
+        let stop = app_stopper(b)
+        let a = app_dial(b, h, "test.invalid", 0, 100, stop)
+        let other = app_dial(b, h, "test.invalid", 1, 100, app_stopper(b))
+        let out: Vec<u8> = [0]
+        assert !app_write(b, stop, [1u8]) && app_read(b, h, mut out) == -1
+        app_finish(b, h)
+        app_changed(b, a)
+        app_cancel(b, h)
+        assert app_write(b, a, [1u8, 2]) && app_write(b, other, [3u8, 4])
+        assert app_read(b, other, mut out) == 1 && out == [3]
+        assert app_read(b, a, mut out) == 1 && out == [1]
+        app_close(b)
+        app_close(b)
+        app_end(b, h)
+        app_finish(b, a)
+        assert !app_write(b, other, [9u8]) && app_read(b, a, mut out) == -1
+        assert counts.with_mutex({ mut c => c.streams.is_empty() && c.stops == 1 && c.written == 4 && c.reads == 2 && c.changes == 0 && c.finishes == 0 && c.closes == 2 })
+    }
+}
+
+test "a late ready dial cannot turn an expired positive deadline into a poll" {
+    let counts = std.sync.Shared.new_mutex<Counts>(Counts { echo: true })
+    defer counts.release_mutex()
+    provide { std.sys.Host, Fake(counts, true, false) } {
+        let n = start(1)
+        defer shut(n)
+        let result = connect(n, "late", .Sync, 1_000_000)
+        assert result is .Interrupted
+        assert counts.with_mutex({ mut c => c.streams.is_empty() && c.closes == 1 })
+        let .Ready { id } = connect(n, "test.invalid", .Qr, 0) else { assert false; return }
+        disconnect(id)
+    }
+}
+
+test "the app must discard a late success and cannot publish its stream handle" {
+    let counts = std.sync.Shared.new_mutex<Counts>(Counts { echo: true })
+    defer counts.release_mutex()
+    provide { std.sys.Host, Fake(counts, true, false) } {
+        let b = app_open()
+        defer app_close(b)
+        let h = app_attach(b, start(1))
+        let token = app_stopper(b)
+        let result = app_dial(b, h, "late", 0, 1, token)
+        assert result == 0
+        app_end(b, token)
+        assert counts.with_mutex({ mut c => c.streams.is_empty() && c.closes == 1 })
+        assert app_dial(b, h, "test.invalid", 0, 0, app_stopper(b)) != 0
+    }
+}
+
+test "the app worker recovers from aggregate pressure after another stream drains" {
+    let counts = std.sync.Shared.new_mutex<Counts>(Counts { echo: true })
+    defer counts.release_mutex()
+    provide { std.sys.Host, Fake(counts, true, false) } {
+        let b = app_open()
+        defer app_close(b)
+        let h = app_attach(b, start(2))
+        let a = app_dial(b, h, "test.invalid", 0, 0, app_stopper(b))
+        let other = app_dial(b, h, "test.invalid", 1, 0, app_stopper(b))
+        assert app_write(b, a, [1u8, 2, 3, 4, 5, 6, 7, 8])
+        assert app_write(b, other, [9u8, 10, 11, 12])
+        assert !app_write(b, other, [13u8, 14])
+        app_finish(b, a)
+        let out: Vec<u8> = [0, 0]
+        assert app_read(b, a, mut out) == 2 && out == [1, 2]
+        assert app_write(b, other, [13u8, 14])
+        assert counts.with_mutex({ mut c => c.streams.used() == 12 })
+        app_close(b)
+        assert counts.with_mutex({ mut c => c.inbound.used() == 0 && c.streams.used() == 0 && c.streams.is_empty() && c.closes == 2 })
+    }
+}

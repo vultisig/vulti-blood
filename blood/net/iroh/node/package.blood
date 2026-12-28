@@ -1,0 +1,6 @@
+/// Node-local connection bookkeeping for iroh, independent of the relay and QUIC.
+Package {
+    name: "iroh_node"
+    caps: [.Clock]
+    test_caps: [.Clock, .Scheduler]
+}

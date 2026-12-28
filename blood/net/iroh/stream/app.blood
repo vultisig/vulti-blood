@@ -1,0 +1,55 @@
+/// The owner maps node handles to pumps and schedules connection work.
+/// Keep the map entry through stop, even after node retirement. Never hold
+/// the owner's map lock across a queue wait or transport operation.
+namespace iroh_stream
+
+pub service Owner {
+    fn launch(n: iroh_node.Node) -> bool
+    fn pump(n: iroh_node.Node) -> Option<iroh_node.Pump>
+    fn begin(id: iroh_node.Ticket, peer: str) -> bool
+    fn changed(n: iroh_node.Node)
+    fn direct(id: iroh_node.Ticket) -> bool
+    fn discard(id: iroh_node.Ticket)
+    fn stop(n: iroh_node.Node)
+}
+
+/// Stateless worker for the app-facing service. A dial result is published
+/// by Routes.outgoing after registration. The owner copies a retained peer
+/// address before returning from begin.
+pub layer PumpWorker: iroh_node.Worker needs { Owner, std.sys.Clock } {
+    fn launch(n: iroh_node.Node) -> bool { Owner.launch(n) }
+    fn begin(id: iroh_node.Ticket, peer: str) -> bool {
+        let .Some(p) = Owner.pump(id.node()) else { return false }
+        p.register(id) && Owner.begin(id, peer)
+    }
+    fn changed(n: iroh_node.Node) { Owner.changed(n) }
+    fn read(id: iroh_node.Ticket, mut into: [u8], ns: u64) -> Option<u64> {
+        let .Some(p) = Owner.pump(id.node()) else { return .None }
+        if into.len == 0 { return .Some(0) }
+        match p.read(id, into.len, ns) {
+            .Data { bytes } => {
+                for i in 0..bytes.len() { into[i] = bytes[i] }
+                .Some(bytes.len())
+            },
+            .End => .Some(0),
+            .Pending | .Closed => .None,
+        }
+    }
+    fn write(id: iroh_node.Ticket, bytes: [u8], ns: u64) -> bool {
+        let .Some(p) = Owner.pump(id.node()) else { return false }
+        p.write_all(id, bytes, ns)
+    }
+    fn finish(id: iroh_node.Ticket, _ns: u64) -> bool {
+        let .Some(p) = Owner.pump(id.node()) else { return false }
+        p.finish(id)
+    }
+    fn direct(id: iroh_node.Ticket) -> bool { Owner.direct(id) }
+    fn discard(id: iroh_node.Ticket) {
+        if Owner.pump(id.node()) is .Some(p) { let _ = p.discard(id) }
+        Owner.discard(id)
+    }
+    fn stop(n: iroh_node.Node) {
+        if Owner.pump(n) is .Some(p) { p.stop() }
+        Owner.stop(n)
+    }
+}

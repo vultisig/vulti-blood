@@ -44,3 +44,73 @@ no subprotocol         -> 400
 2026-12-27, upstream's Blood 0.0.23, x86-64, libllvm, over `blood/net/tls`: **574 of 574 of bquic's own tests, 0 refused**, 24 s. In 4 of its test files a value is bound to a name before it is changed, as 0.0.23 wants it (9 definitions were refused); what they check is the same. Not run: the other back end, its programs against other QUICs.
 
 The numbers above are from before raw keys. Since then (`reports/net/iroh/stage-1.md`): 589 of 589, `live.sh BLOOD_TOOL RUST` with the real iroh 7 of 7 (run it by `checks/net/tailcat-peer/loopback.sh`), `relay-live.sh BLOOD_TOOL RUST RELAY` 8 of 8, `relay-tls.sh` 12 of 12 and `relay-lost.sh` 12 of 12 (the same three arguments, by loopback.sh too), `broken.py BLOOD DB W` 68 of 68 in 2 minutes, `exporter/run.sh BLOOD_TOOL RUST GO` 24 of 24, and `speed.py`.
+
+## Offline node tests
+
+The connection book in `blood/net/iroh/node` is standalone. Use a Blood 0.0.25 environment with its matching std store and a cache outside the checkout.
+Run the following from the repository root.
+
+```sh
+(cd blood/net/iroh/node && blood test && blood test --release)
+python3 checks/net/iroh/node-contract.py
+python3 checks/net/iroh/node-broken.py
+```
+
+The cases use node handles, connection tickets, waiters and a synthetic
+worker. The worker adapter disposes of streams on `shut`. For the contract
+see [node lifecycle](../../../reports/net/iroh/node.md).
+The contract script checks 14 non-key declarations against the held road
+interface without applying it. No app build, packets, sockets, relays,
+key material or vaults are needed. The tests do not establish compatibility with a live endpoint.
+
+## Isolated stream adapter
+
+Run with the 0.0.25 compiler and matching store, with TMPDIR and
+BLOOD_CACHE_DIR outside the checkout.
+
+```sh
+bash checks/net/iroh/stream/run.sh
+bash checks/net/iroh/stream/run.sh --release
+```
+
+Each run creates and prints a fresh temporary workspace. It compares the
+five connection methods and four event variants against the existing
+bquic source. The synthetic connection uses the real stream identifiers.
+The two-app loopback moves application bytes through the unmodified
+bquic send buffer, byte ranges and reassembly code. Offers, delivery,
+acknowledgements and EOF are simulated. The temporary copy is retained
+for inspection. No real QUIC connection, endpoint or relay runs.
+See [the adapter report](../../../reports/net/iroh/node.md#two-app-offline-loopback).
+
+## Check the real stream dependencies on Linux
+
+Activate the 0.0.25 fork with its own std store, set TMPDIR and
+BLOOD_CACHE_DIR outside the checkout, then run the following with a
+local Blood checkout containing f81cf33e.
+
+```sh
+bash checks/net/iroh/stream/check-source.sh /path/to/blood
+```
+
+This runs an offline `blood check` of the stream package against the
+repository's actual bquic, node, TLS and ML-KEM packages. It stages
+a temporary workspace and redirects bquic's test-only `verify` dependency
+to the copy from the pinned compiler revision. It uses no stand-in
+connection. The workspace path is printed and retained. The check does
+not build, link or execute a transport.
+
+## Link and run the offline stream smoke test
+
+Use the same local toolchain and paths as the source check.
+
+```sh
+bash checks/net/iroh/stream/check-source.sh /path/to/blood --smoke
+```
+
+This optional mode compiles a Linux development executable with debug
+symbols. It adds a fixture helper to the staged bquic namespace because
+stream identifier fields are private. It uses the real stream and event
+types, registers incoming and outgoing routes, dispatches two local
+bytes, requests finish and tears down both tickets. There is no connection,
+socket, identity or packet exchange. The staged binary is `iroh-smoke`
+in the printed workspace.

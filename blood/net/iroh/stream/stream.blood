@@ -1,0 +1,245 @@
+/// One established bidirectional stream on a worker-owned connection.
+/// The owner routes events by connection and stream, and serializes calls
+/// with removal. No endpoint construction or packet processing here.
+namespace iroh_stream
+
+pub struct Binding {
+    priv pump: iroh_node.Pump
+    priv id: iroh_node.Ticket
+    priv stream: bquic.Stream
+    priv finished: bool = false
+    priv ended: bool = false
+}
+
+@derive(Copy, Eq)
+pub enum Step { Progress, Blocked, Full, Finished, Stale, Failed }
+
+pub fn Binding.new(pump: iroh_node.Pump, id: iroh_node.Ticket, stream: bquic.Stream) -> Binding {
+    Binding { pump, id, stream }
+}
+
+/// A terminal stream failure wakes both sides. The connection owner still
+/// disposes its stream resources before removing this binding.
+pub fn Binding.failed(x: Binding) -> Step needs { std.sys.Clock } {
+    let _ = x.id.close()
+    let _ = x.pump.discard(x.id)
+    .Failed
+}
+
+/// A short write leaves the suffix charged to this stream. Retry until
+/// zero progress, then wait for a Writable event on this same stream.
+pub fn Binding.send(x: Binding, mut c: bquic.Connection, batch: iroh_node.Dispatch) -> Step needs { std.sys.Clock } {
+    if x.finished || batch.ticket() != x.id || !x.pump.current(batch) { return .Stale }
+    let sent = c.write(x.stream, batch.data) catch { _ => return x.failed() }
+    if sent > batch.data.len() { return x.failed() }
+    if !x.pump.complete(batch, sent) { return .Stale }
+    if sent == 0 { .Blocked } else { .Progress }
+}
+
+pub fn Binding.writable(x: Binding, mut c: bquic.Connection) -> Step needs { std.sys.Clock } {
+    if x.finished || !x.id.ready() { return .Stale }
+    let room = c.writable(x.stream) catch { _ => return x.failed() }
+    if room == 0 { return .Blocked }
+    if x.pump.writable(x.id) { .Progress } else { .Stale }
+}
+
+/// Called only for the matching Finish event returned by Pump.next_work.
+pub fn Binding.finish(mut x: Binding, mut c: bquic.Connection, id: iroh_node.Ticket) -> Step needs { std.sys.Clock } {
+    if id != x.id || x.finished || !id.ready() { return .Stale }
+    x.finished = true
+    c.finish(x.stream)
+    .Finished
+}
+
+/// One inbound producer per pump. A consumer can only increase the room
+/// between the snapshot and receive. Retry Full after a consumer drains,
+/// even if the transport has not posted another Readable event.
+pub fn Binding.readable(mut x: Binding, mut c: bquic.Connection, quantum: u64) -> Step needs { std.sys.Clock } {
+    if x.ended { return .Finished }
+    let .Some(room) = x.pump.receive_room(x.id, 0) else { return .Stale }
+    let limit = std.num.min(room, quantum)
+    if limit == 0 { return .Full }
+    let part = std.bytes.Bytes.new()
+    let answer = c.read(x.stream, mut part, limit) catch { _ => return x.failed() }
+    if answer.len != part.len() || answer.len > limit { return x.failed() }
+    if answer.len != 0 {
+        let admitted = x.pump.receive(x.id, part.view_of(), 0)
+        if admitted == .Closed { return .Stale }
+        if admitted != .Accepted { return x.failed() }
+    }
+    if answer.fin {
+        x.ended = true
+        if !x.pump.eof(x.id) { return .Stale }
+        return .Finished
+    }
+    if answer.len == 0 { .Blocked } else { .Progress }
+}
+
+/// One table per connection, owned by the event loop. A stream identifier
+/// is meaningful only on that connection. Tickets select outgoing work.
+priv struct Route { binding: Binding, readable: bool = false }
+
+pub struct Routes {
+    priv pump: iroh_node.Pump
+    priv entries: Vec<Route> = []
+    priv cursor: u64 = 0
+    priv closed: bool = false
+}
+
+pub fn Routes.new(pump: iroh_node.Pump) -> Routes { Routes { pump } }
+
+pub fn Routes.bind(mut r: Routes, id: iroh_node.Ticket, stream: bquic.Stream) -> bool needs { std.sys.Clock } {
+    if r.closed || stream.dir() != .Bidi || !id.ready() || r.pump.receive_room(id, 0).is_none() { return false }
+    for entry in r.entries {
+        if entry.binding.id == id || entry.binding.stream == stream { return false }
+    }
+    r.entries.push(Route { binding: Binding.new(r.pump, id, stream) })
+    true
+}
+
+fn Routes.empty(r: Routes) -> bool { r.entries.is_empty() }
+
+pub fn Routes.has(r: Routes, id: iroh_node.Ticket) -> bool {
+    for entry in r.entries { if entry.binding.id == id { return true } }
+    false
+}
+
+pub fn Routes.remove(mut r: Routes, id: iroh_node.Ticket) -> bool needs { std.sys.Clock } {
+    for i in 0..r.entries.len() {
+        if r.entries[i].binding.id == id {
+            let _ = r.entries.swap_remove(i) ?? return false
+            if r.cursor >= r.entries.len() { r.cursor = 0 }
+            let _ = id.close()
+            let _ = r.pump.discard(id)
+            return true
+        }
+    }
+    false
+}
+
+/// Pass other events back to the connection owner. A readable edge stays
+/// latched until a zero-byte read or EOF. Never spin on a full inbox.
+pub fn Routes.event(mut r: Routes, mut c: bquic.Connection, event: bquic.Event) -> bool needs { std.sys.Clock } {
+    match event {
+        .Readable { stream } => {
+            for entry in mut r.entries {
+                if entry.binding.stream == stream {
+                    entry.readable = !entry.binding.ended
+                    return true
+                }
+            }
+        },
+        .Writable { stream } => {
+            for i in 0..r.entries.len() {
+                if r.entries[i].binding.stream == stream {
+                    let id = r.entries[i].binding.id
+                    let result = r.entries[i].binding.writable(mut c)
+                    if result == .Failed { let _ = r.remove(id) }
+                    return true
+                }
+            }
+        },
+        .Closed { .. } => {
+            r.retire()
+            return true
+        },
+        _ => {},
+    }
+    false
+}
+
+/// Advance at most one quantum per call. A full lane stays eligible for
+/// the next consumer wake while other readable streams still get a turn.
+pub fn Routes.input(mut r: Routes, mut c: bquic.Connection, quantum: u64) -> Step needs { std.sys.Clock } {
+    let count = r.entries.len()
+    let result = Step.Blocked
+    for turn in 0..count {
+        let i = r.cursor
+        r.cursor = if i + 1 == count { 0u64 } else { i + 1 }
+        if !r.entries[i].readable { continue }
+        let answer = r.entries[i].binding.readable(mut c, quantum)
+        if answer == .Full { result = .Full; continue }
+        r.entries[i].readable = answer == .Progress
+        if answer == .Blocked { continue }
+        if answer == .Failed || answer == .Stale {
+            let id = r.entries[i].binding.id
+            let _ = r.remove(id)
+        }
+        return answer
+    }
+    result
+}
+
+/// Select the owning connection via has() before handing it the work.
+pub fn Routes.output(mut r: Routes, mut c: bquic.Connection, work: iroh_node.TransportWork) -> Step needs { std.sys.Clock } {
+    let ticket = match work {
+        .Send { batch } => batch.ticket(),
+        .Finish { id } => id,
+        .Idle | .Stopped => return .Blocked,
+    }
+    for i in 0..r.entries.len() {
+        if r.entries[i].binding.id != ticket { continue }
+        let result: Step = match work {
+            .Send { batch } => r.entries[i].binding.send(mut c, batch),
+            .Finish { id } => r.entries[i].binding.finish(mut c, id),
+            .Idle | .Stopped => .Blocked,
+        }
+        if result == .Failed { let _ = r.remove(ticket) }
+        return result
+    }
+    .Stale
+}
+
+/// Called after the owner has selected the kind of an established incoming
+/// stream. Do not expose a ticket until its route and queues are usable.
+pub fn Routes.incoming(mut r: Routes, owner: iroh_node.Node, kind: iroh_node.Kind, stream: bquic.Stream) -> Option<iroh_node.Ticket> needs { std.sys.Clock } {
+    if r.closed || stream.dir() != .Bidi { return .None }
+    for entry in r.entries { if entry.binding.stream == stream { return .None } }
+    let .Some(id) = owner.reserve_incoming(kind) else { return .None }
+    if !r.pump.register(id) { let _ = id.close(); return .None }
+    r.entries.push(Route { binding: Binding.new(r.pump, id, stream) })
+    if !id.offer_incoming() { let _ = r.remove(id); return .None }
+    .Some(id)
+}
+
+/// The worker registered this pending dial on its pump at begin. Install
+/// the transport binding before waking the app. On refusal the owner
+/// disposes of the unbound transport stream and any pending dial state.
+pub fn Routes.outgoing(mut r: Routes, id: iroh_node.Ticket, stream: bquic.Stream) -> bool needs { std.sys.Clock } {
+    if r.closed || stream.dir() != .Bidi || r.pump.receive_room(id, 0).is_none() { return false }
+    for entry in r.entries {
+        if entry.binding.id == id || entry.binding.stream == stream { return false }
+    }
+    r.entries.push(Route { binding: Binding.new(r.pump, id, stream) })
+    if id.connected() { return true }
+    // Cancellation or a duplicate completion. Remove only this attempted
+    // binding. The owner of the original ticket is responsible for cleanup.
+    let last = r.entries.len() - 1
+    let _ = r.entries.swap_remove(last) ?? return false
+    false
+}
+
+
+/// Retire this connection's tickets only. A peer can be detached before
+/// the connection has emitted its own Closed event.
+fn Routes.retire(mut r: Routes) needs { std.sys.Clock } {
+    r.closed = true
+    for entry in r.entries { let _ = entry.binding.failed() }
+    r.entries = []
+    r.cursor = 0
+}
+
+/// On a coalesced retirement notification, return the obsolete stream
+/// identifiers to the connection owner for transport-specific disposal.
+pub fn Routes.sweep(mut r: Routes) -> Vec<bquic.Stream> needs { std.sys.Clock } {
+    let removed: Vec<bquic.Stream> = []
+    let i = 0u64
+    while i < r.entries.len() {
+        let id = r.entries[i].binding.id
+        if r.pump.registered(id) { i += 1; continue }
+        let stream = r.entries[i].binding.stream
+        if !r.remove(id) { break }
+        removed.push(stream)
+    }
+    removed
+}

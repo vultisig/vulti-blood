@@ -1,0 +1,259 @@
+namespace iroh_node
+
+priv const WAIT_NS: u64 = 5_000_000_000
+
+/// Observe actual waiter enrollment instead of relying on scheduling delays.
+priv fn enrolled(p: Pump) -> bool needs { std.sys.Clock } {
+    let timer = std.time.Timer.start()
+    while timer.elapsed_ns() < 2_000_000_000 {
+        if p.sleeping() != 0 { return true }
+        std.sys.Clock.sleep(std.time.nanos(100_000))
+    }
+    false
+}
+
+test "incoming data and EOF release parked readers and a read releases a blocked producer" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let n = Node.open(1)
+        defer { let _ = n.end() }
+        let .Some(p) = Pump.open(n, 1, 1, 1) else { assert false; return }
+        defer p.stop()
+        let .Some(id) = n.dial() else { assert false; return }
+        assert p.register(id)
+        scope {
+            let reader = fork { p.read(id, 1, WAIT_NS) }
+            let waiting = enrolled(p)
+            let sent = p.receive(id, [1u8], 0)
+            let data = std.tasks.Task.join_ok(move reader)
+            assert waiting && sent == .Accepted
+            assert match data { .Data { bytes } => bytes == [1], _ => false }
+        }
+        assert p.receive(id, [2u8], 0) == .Accepted
+        scope {
+            let producer = fork { p.receive(id, [3u8], WAIT_NS) }
+            let waiting = enrolled(p)
+            let data = p.read(id, 1, 0)
+            let sent = std.tasks.Task.join_ok(move producer)
+            assert waiting && sent == .Accepted
+            assert match data { .Data { bytes } => bytes == [2], _ => false }
+        }
+        assert match p.read(id, 1, 0) { .Data { bytes } => bytes == [3], _ => false }
+        scope {
+            let reader = fork { p.read(id, 1, WAIT_NS) }
+            let waiting = enrolled(p)
+            let ended = p.eof(id)
+            let answer = std.tasks.Task.join_ok(move reader)
+            assert waiting && ended && answer is .End
+        }
+        assert p.sleeping() == 0
+    }
+}
+
+test "writable and progress callbacks unblock dispatch and writes exactly once" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let n = Node.open(1)
+        defer { let _ = n.end() }
+        let .Some(p) = Pump.open(n, 1, 1, 1) else { assert false; return }
+        defer p.stop()
+        let .Some(id) = n.dial() else { assert false; return }
+        assert p.register(id) && p.write(id, [7u8], 0) == .Accepted
+        let .Some(batch) = p.next_batch(1, 0) else { assert false; return }
+        assert p.complete(batch, 0) && !p.complete(batch, 1)
+        let next = scope {
+            let dispatch = fork { p.next_batch(1, WAIT_NS) }
+            let waiting = enrolled(p)
+            let resumed = p.writable(id)
+            let answer = std.tasks.Task.join_ok(move dispatch)
+            assert waiting && resumed
+            answer
+        }
+        let .Some(retry) = next else { assert false; return }
+        assert retry.data == [7]
+        scope {
+            let writer = fork { p.write(id, [8u8], WAIT_NS) }
+            let waiting = enrolled(p)
+            let ack = p.complete(retry, 1)
+            let answer = std.tasks.Task.join_ok(move writer)
+            assert waiting && ack && answer == .Accepted
+        }
+        let .Some(last) = p.next_batch(1, 0) else { assert false; return }
+        assert last.data == [8] && p.sleeping() == 0
+        assert id.close() && p.discard(id)
+        assert !p.complete(last, 1) && !p.register(id) && !p.writable(id)
+    }
+}
+
+test "discard and shutdown wake blocked operations and invalidate callbacks" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let n = Node.open(2)
+        defer { let _ = n.end() }
+        let .Some(p) = Pump.open(n, 2, 1, 1) else { assert false; return }
+        defer p.stop()
+        let .Some(a) = n.dial() else { assert false; return }
+        let .Some(b) = n.dial() else { assert false; return }
+        assert p.register(a) && p.register(b) && !p.register(a)
+        scope {
+            let reader = fork { p.read(a, 1, WAIT_NS) }
+            let waiting = enrolled(p)
+            let closed = a.close() && p.discard(a)
+            let answer = std.tasks.Task.join_ok(move reader)
+            assert waiting && closed && answer is .Closed
+        }
+        assert p.write(b, [1u8], 0) == .Accepted
+        let .Some(batch) = p.next_batch(1, 0) else { assert false; return }
+        scope {
+            let writer = fork { p.write(b, [2u8], WAIT_NS) }
+            let waiting = enrolled(p)
+            p.stop()
+            let answer = std.tasks.Task.join_ok(move writer)
+            assert waiting && answer == .Closed
+        }
+        assert !p.complete(batch, 1) && !p.writable(b) && !p.register(b)
+        assert p.receive(b, [4u8], 0) == .Closed && p.read(b, 1, 0) is .Closed
+    }
+}
+
+test "cancellation and zero polls leave no waiting queue references" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let n = Node.open(1)
+        defer { let _ = n.end() }
+        let .Some(p) = Pump.open(n, 1, 1, 1) else { assert false; return }
+        defer p.stop()
+        let .Some(id) = n.dial() else { assert false; return }
+        assert p.register(id) && p.read(id, 1, 0) is .Pending
+        assert p.next_batch(1, 0).is_none()
+        scope {
+            std.tasks.scope_token().cancel()
+            let timer = std.time.Timer.start()
+            assert p.read(id, 1, WAIT_NS) is .Pending
+            assert p.next_batch(1, WAIT_NS).is_none()
+            assert timer.elapsed_ns() < 4_000_000_000
+        }
+        assert p.sleeping() == 0 && p.receive(id, [1u8], 0) == .Accepted
+    }
+}
+
+/// Preconfigured synthetic node. The tests supply the transport callbacks.
+/// Cap waits so a missing notification fails the test instead of hanging.
+priv layer PumpFixture(p: Pump): Worker needs { std.sys.Clock } {
+    fn launch(_n: Node) -> bool { true }
+    fn begin(id: Ticket, _peer: str) -> bool { p.register(id) && id.connected() }
+    fn changed(_n: Node) {}
+    fn read(id: Ticket, mut into: [u8], ns: u64) -> Option<u64> {
+        if into.len == 0 { return .Some(0) }
+        match p.read(id, into.len, std.num.min(ns, WAIT_NS)) {
+            .Data { bytes } => {
+                for i in 0..bytes.len() { into[i] = bytes[i] }
+                .Some(bytes.len())
+            },
+            .End => .Some(0),
+            .Pending | .Closed => .None,
+        }
+    }
+    fn write(id: Ticket, bytes: [u8], ns: u64) -> bool {
+        p.write_all(id, bytes, std.num.min(ns, WAIT_NS))
+    }
+    fn finish(id: Ticket, _ns: u64) -> bool { p.finish(id) }
+    fn direct(_id: Ticket) -> bool { false }
+    fn discard(id: Ticket) { let _ = p.discard(id) }
+    fn stop(_n: Node) { p.stop() }
+}
+
+test "app finish during a blocked write follows every chunk and leaves reads open" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let n = Node.open(1)
+        let .Some(p) = Pump.open(n, 1, 3, 3) else { assert false; return }
+        let b = app_open()
+        defer { provide { PumpFixture(p) } { app_close(b) } }
+        let h = app_attach(b, n)
+        let c = provide { PumpFixture(p) } { app_dial(b, h, "test.invalid", 0, 0, app_stopper(b)) }
+        let .Some(id) = app_stream(b, c) else { assert false; return }
+        let sent: Vec<u8> = []
+        scope {
+            let writer = fork {
+                provide { PumpFixture(p) } { app_write(b, c, [1u8, 2, 3, 4, 5, 6, 7, 8]) }
+            }
+            let waiting = enrolled(p)
+            provide { PumpFixture(p) } { app_finish(b, c) }
+            let ended = false
+            for turn in 0..10 {
+                match p.next_work(2, WAIT_NS) {
+                    .Send { batch } => {
+                        for byte in batch.data { sent.push(byte) }
+                        let _ = p.complete(batch, batch.data.len())
+                    },
+                    .Finish { id: done } => { ended = done == id; break },
+                    .Idle | .Stopped => break,
+                }
+            }
+            let ok = std.tasks.Task.join_ok(move writer)
+            assert waiting && ok && ended
+        }
+        assert sent == [1, 2, 3, 4, 5, 6, 7, 8] && p.next_work(1, 0) is .Idle
+        assert p.receive(id, [9u8, 10], 0) == .Accepted && p.eof(id)
+        provide { PumpFixture(p) } {
+            assert !app_write(b, c, [11u8])
+            let out: Vec<u8> = [0, 0]
+            assert app_read(b, c, mut out) == 2 && out == [9, 10]
+            assert app_read(b, c, mut out) == 0
+            app_close(b)
+        }
+        assert p.next_work(1, 0) is .Stopped
+    }
+}
+
+test "app close wakes a blocked chunk writer and rejects a late completion" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let n = Node.open(1)
+        let .Some(p) = Pump.open(n, 1, 1, 1) else { assert false; return }
+        let b = app_open()
+        let h = app_attach(b, n)
+        let c = provide { PumpFixture(p) } { app_dial(b, h, "test.invalid", 1, 0, app_stopper(b)) }
+        scope {
+            let writer = fork { provide { PumpFixture(p) } { app_write(b, c, [1u8, 2]) } }
+            let waiting = enrolled(p)
+            let first = p.next_work(1, 0)
+            provide { PumpFixture(p) } { app_close(b) }
+            let ok = std.tasks.Task.join_ok(move writer)
+            assert waiting && !ok && !n.live()
+            assert match first { .Send { batch } => !p.complete(batch, 1), _ => false }
+        }
+    }
+}
+
+test "a partial timeout closes both queues so the prefix cannot be retried" {
+    provide { std.sys.Host } {
+        let n = Node.open(1)
+        defer { let _ = n.end() }
+        let .Some(p) = Pump.open(n, 1, 1, 1) else { assert false; return }
+        defer p.stop()
+        let .Some(id) = n.dial() else { assert false; return }
+        assert p.register(id)
+        assert !p.write_all(id, [1u8, 2], 0) && !p.write_all(id, [1u8], 0)
+        assert p.next_work(1, 0) is .Idle && p.read(id, 1, 0) is .Closed
+        assert !p.finish(id)
+    }
+}
+
+test "a worker armed before polling sees app writes and shutdown without a missed wake" {
+    provide { std.sys.Host } {
+        let n = Node.open(1)
+        defer { let _ = n.end() }
+        let .Some(p) = Pump.open(n, 1, 2, 2) else { assert false; return }
+        defer p.stop()
+        let .Some(id) = n.dial() else { assert false; return }
+        assert p.register(id)
+        let .Some(wake) = p.arm() else { assert false; return }
+        let idle = p.next_work(1, 0) is .Idle
+        let wrote = p.write_all(id, [1u8], 0)
+        let changed = wake.wait(0)
+        assert idle && wrote && changed && p.sleeping() == 0
+        let .Some(skipped) = p.arm() else { assert false; return }
+        let quiet = skipped.wait(0)
+        assert !quiet && p.sleeping() == 0
+        let .Some(stopping) = p.arm() else { assert false; return }
+        p.stop()
+        let stopped = stopping.wait(0)
+        assert stopped
+    }
+}

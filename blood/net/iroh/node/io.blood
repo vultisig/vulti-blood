@@ -1,0 +1,27 @@
+/// The stream calls have no app-level deadline. Dispatch without a registry
+/// lease so node shutdown can interrupt the worker while a caller is waiting.
+namespace iroh_node
+
+pub fn app_changed(b: u64, node: u64) needs { Worker, std.sys.Clock } {
+    if app_node(b, node) is .Some(n) { network_changed(n) }
+}
+
+pub fn app_read(b: u64, conn: u64, mut into: [u8]) -> i64 needs { Worker, std.sys.Clock } {
+    let .Some(id) = app_stream(b, conn) else { return -1 }
+    let .Some(n) = read(id, mut into, std.u64.MAX) else { return -1 }
+    n.to_i64()
+}
+
+pub fn app_write(b: u64, conn: u64, data: [u8]) -> bool needs { Worker, std.sys.Clock } {
+    let .Some(id) = app_stream(b, conn) else { return false }
+    write(id, data, std.u64.MAX)
+}
+
+pub fn app_finish(b: u64, conn: u64) needs { Worker, std.sys.Clock } {
+    if app_stream(b, conn) is .Some(id) { let _ = finish(id) }
+}
+
+pub fn app_is_direct(b: u64, conn: u64) -> bool needs { Worker, std.sys.Clock } {
+    let .Some(id) = app_stream(b, conn) else { return false }
+    direct(id)
+}

@@ -1,0 +1,249 @@
+/// Owned by the worker. Serialize calls on this queue, then dispatch the
+/// returned bytes without holding the queue lock or a node lease.
+namespace iroh_node
+
+@derive(Copy, Eq)
+pub enum Admission { Accepted, Full, TooLarge, Closed }
+
+pub struct Dispatch {
+    priv id: Ticket
+    priv serial: u64
+    pub data: Vec<u8>
+}
+
+priv struct Lane {
+    id: Ticket
+    bytes: std.VecDeque<u8> = std.VecDeque.new()
+    serial: u64 = 0
+    in_flight: u64 = 0
+    sealed: bool = false
+    sent_finish: bool = false
+    paused: bool = false
+    direct: bool = false
+    writing: bool = false
+    closing: bool = false
+}
+
+pub struct Outbox {
+    priv streams: u64
+    priv per_stream: u64
+    priv total: u64
+    priv used: u64 = 0
+    priv serial: u64 = 0
+    priv lanes: Vec<Lane> = []
+    priv cursor: u64 = 0
+}
+
+pub fn Outbox.new(streams: u64, per_stream: u64, total: u64) -> Outbox {
+    Outbox { streams, per_stream, total }
+}
+
+pub fn Outbox.used(q: Outbox) -> u64 { q.used }
+pub fn Outbox.is_empty(q: Outbox) -> bool { q.lanes.is_empty() }
+
+/// The worker validates the ticket under its stream-table lock first.
+pub fn Outbox.register(mut q: Outbox, id: Ticket) -> bool {
+    if q.lanes.len() >= q.streams { return false }
+    for lane in q.lanes { if lane.id == id { return false } }
+    q.lanes.push(Lane { id })
+    true
+}
+
+/// Never enqueue a prefix on refusal. Full can be retried after progress.
+/// TooLarge cannot fit even in an empty queue.
+pub fn Outbox.offer(mut q: Outbox, id: Ticket, data: [u8]) -> Admission {
+    for lane in mut q.lanes {
+        if lane.id == id {
+            if lane.sealed { return .Closed }
+            if data.len > q.per_stream || data.len > q.total { return .TooLarge }
+            if data.len > q.per_stream - lane.bytes.len() || data.len > q.total - q.used { return .Full }
+            for byte in data { lane.bytes.push_back(byte) }
+            q.used += data.len
+            return .Accepted
+        }
+    }
+    .Closed
+}
+
+/// At most one outstanding dispatch per ticket. Charge its bytes against
+/// both limits until acknowledged. Other tickets may still make progress.
+pub fn Outbox.dispatch(mut q: Outbox, id: Ticket, limit: u64) -> Option<Dispatch> {
+    if limit == 0 || q.serial == std.u64.MAX { return .None }
+    for lane in mut q.lanes {
+        if lane.id == id && !lane.paused && lane.in_flight == 0 && lane.bytes.len() != 0 {
+            let n = std.num.min(limit, lane.bytes.len())
+            let data: Vec<u8> = []
+            for i in 0..n {
+                let .Some(byte) = lane.bytes.get(i) else { return .None }
+                data.push(byte.to_owned())
+            }
+            q.serial += 1
+            lane.serial = q.serial
+            lane.in_flight = n
+            return .Some(Dispatch { id, serial: q.serial, data })
+        }
+    }
+    .None
+}
+
+/// A short write consumes only the acknowledged prefix. Zero releases
+/// the dispatch for retry once the transport is writable again.
+pub fn Outbox.complete(mut q: Outbox, batch: Dispatch, sent: u64) -> bool {
+    for lane in mut q.lanes {
+        if lane.id == batch.id && lane.serial == batch.serial && lane.in_flight != 0 {
+            if sent > lane.in_flight { return false }
+            for i in 0..sent { let _ = lane.bytes.pop_front() ?? break }
+            lane.in_flight = 0
+            q.used -= sent
+            if lane.bytes.len() == 0 { lane.bytes = std.VecDeque.new() }
+            return true
+        }
+    }
+    false
+}
+
+/// Control state never competes with data for byte capacity.
+pub fn Outbox.seal(mut q: Outbox, id: Ticket) -> bool {
+    for lane in mut q.lanes {
+        if lane.id == id && !lane.sealed { lane.sealed = true; return true }
+    }
+    false
+}
+
+pub fn Outbox.take_finish(mut q: Outbox, id: Ticket) -> bool {
+    for lane in mut q.lanes {
+        if lane.id == id && lane.sealed && !lane.sent_finish && lane.bytes.len() == 0 {
+            lane.sent_finish = true
+            return true
+        }
+    }
+    false
+}
+
+pub fn Outbox.discard(mut q: Outbox, id: Ticket) -> bool {
+    for i in 0..q.lanes.len() {
+        if q.lanes[i].id == id {
+            let lane = q.lanes.swap_remove(i) ?? return false
+            // swap_remove moved the old last lane into this slot.
+            if q.cursor == q.lanes.len() { q.cursor = if i < q.lanes.len() { i } else { 0 } }
+            q.used -= lane.bytes.len()
+            return true
+        }
+    }
+    false
+}
+
+pub fn Outbox.drained(q: Outbox, id: Ticket) -> bool {
+    for lane in q.lanes { if lane.id == id { return lane.sealed && lane.bytes.len() == 0 } }
+    false
+}
+
+pub fn Dispatch.ticket(batch: Dispatch) -> Ticket { batch.id }
+
+/// Stop dispatching a blocked transport until its writable notification.
+/// A pause never prevents a completion, seal or discard.
+pub fn Outbox.pause(mut q: Outbox, id: Ticket, paused: bool) -> bool {
+    for lane in mut q.lanes {
+        if lane.id == id { lane.paused = paused; return true }
+    }
+    false
+}
+
+/// Grant at most one quantum per turn. Skip empty, blocked and busy streams
+/// without spinning if every stream is waiting for an event.
+pub fn Outbox.next_batch(mut q: Outbox, quantum: u64) -> Option<Dispatch> {
+    if quantum == 0 { return .None }
+    let count = q.lanes.len()
+    for step in 0..count {
+        let i = q.cursor
+        q.cursor = if i + 1 == count { 0u64 } else { i + 1 }
+        if !q.lanes[i].paused && q.lanes[i].in_flight == 0 && q.lanes[i].bytes.len() != 0 {
+            let id = q.lanes[i].id
+            return q.dispatch(id, quantum)
+        }
+    }
+    .None
+}
+
+/// Remaining receive capacity for a transport read. Check again on offer
+/// after any unlock. Admission is always all or nothing.
+fn Outbox.room(q: Outbox, id: Ticket) -> Option<u64> {
+    for lane in q.lanes {
+        if lane.id == id && !lane.sealed {
+            return .Some(std.num.min(q.total - q.used, q.per_stream - lane.bytes.len()))
+        }
+    }
+    .None
+}
+
+fn Outbox.contains_ticket(q: Outbox, id: Ticket) -> bool {
+    for lane in q.lanes { if lane.id == id { return true } }
+    false
+}
+
+/// Serialize app writes on a ticket across chunks, without retaining a
+/// borrowed buffer in the queue or holding its lease while waiting.
+fn Outbox.reserve_writer(mut q: Outbox, id: Ticket) -> Admission {
+    for lane in mut q.lanes {
+        if lane.id == id {
+            if lane.sealed || lane.closing { return .Closed }
+            if lane.writing { return .Full }
+            lane.writing = true
+            return .Accepted
+        }
+    }
+    .Closed
+}
+
+fn Outbox.release_writer(mut q: Outbox, id: Ticket) {
+    for lane in mut q.lanes {
+        if lane.id == id {
+            lane.writing = false
+            if lane.closing { lane.sealed = true }
+            break
+        }
+    }
+}
+
+fn Outbox.request_finish(mut q: Outbox, id: Ticket) -> bool {
+    for lane in mut q.lanes {
+        if lane.id == id && !lane.sealed && !lane.closing {
+            lane.closing = true
+            if !lane.writing { lane.sealed = true }
+            return true
+        }
+    }
+    false
+}
+
+fn Outbox.next_finish(mut q: Outbox) -> Option<Ticket> {
+    for lane in mut q.lanes {
+        if lane.sealed && !lane.sent_finish && lane.bytes.len() == 0 {
+            lane.sent_finish = true
+            return .Some(lane.id)
+        }
+    }
+    .None
+}
+
+/// A delayed transport callback must not replay an acknowledged batch.
+fn Outbox.current(q: Outbox, batch: Dispatch) -> bool {
+    for lane in q.lanes {
+        if lane.id == batch.id {
+            return lane.serial == batch.serial && lane.in_flight != 0 && lane.in_flight == batch.data.len()
+        }
+    }
+    false
+}
+
+fn Outbox.set_direct(mut q: Outbox, id: Ticket, direct: bool) -> bool {
+    for lane in mut q.lanes {
+        if lane.id == id { lane.direct = direct; return true }
+    }
+    false
+}
+
+fn Outbox.is_direct(q: Outbox, id: Ticket) -> bool {
+    for lane in q.lanes { if lane.id == id { return lane.direct } }
+    false
+}

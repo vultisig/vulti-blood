@@ -1,0 +1,51 @@
+namespace iroh_node
+
+test "dispatch charges partial and stalled writes until completion and closes in order" {
+    provide { std.sys.Host } {
+        let n = Node.open(2)
+        defer { let _ = n.end() }
+        let .Some(a) = n.dial() else { assert false; return }
+        let .Some(b) = n.dial() else { assert false; return }
+        let q = Outbox.new(2, 4, 6)
+        assert q.register(a) && !q.register(a) && q.register(b)
+        assert q.offer(a, [1u8, 2, 3, 4, 5]) == .TooLarge
+        assert q.offer(a, [1u8, 2, 3, 4]) == .Accepted
+        assert q.offer(a, [5u8]) == .Full
+        assert q.offer(b, [6u8, 7]) == .Accepted
+        let .Some(first) = q.dispatch(a, 3) else { assert false; return }
+        assert first.data == [1, 2, 3] && q.dispatch(a, 3).is_none()
+        assert q.offer(b, [8u8]) == .Full && q.used() == 6
+        assert q.seal(a) && !q.take_finish(a) && q.offer(a, [9u8]) == .Closed
+        assert !q.complete(first, 4) && q.used() == 6
+        let .Some(other) = q.dispatch(b, 9) else { assert false; return }
+        assert other.data == [6, 7] && q.complete(other, 0) && q.used() == 6
+        assert q.complete(first, 2) && !q.complete(first, 1)
+        assert q.offer(b, [8u8, 9]) == .Accepted && !q.take_finish(a)
+        let .Some(last) = q.dispatch(a, 9) else { assert false; return }
+        assert last.data == [3, 4] && !q.complete(first, 2)
+        assert q.complete(last, 2) && q.take_finish(a) && !q.take_finish(a)
+        let .Some(retry) = q.dispatch(b, 4) else { assert false; return }
+        assert retry.data == [6, 7, 8, 9] && !q.complete(other, 1)
+        assert q.discard(b) && !q.complete(retry, 4) && q.used() == 0
+        assert q.discard(a) && q.is_empty()
+    }
+}
+
+test "a full outbox admits control operations and reclaims capacity on discard" {
+    provide { std.sys.Host } {
+        let n = Node.open(2)
+        defer { let _ = n.end() }
+        let .Some(a) = n.dial() else { assert false; return }
+        let .Some(b) = n.dial() else { assert false; return }
+        let q = Outbox.new(1, 8, 2)
+        assert q.register(a) && !q.register(b)
+        assert q.offer(a, [1u8, 2, 3]) == .TooLarge
+        assert q.offer(a, [1u8, 2]) == .Accepted && q.dispatch(a, 0).is_none()
+        let .Some(old) = q.dispatch(a, 2) else { assert false; return }
+        assert q.seal(a) && q.discard(a) && !q.discard(a)
+        assert q.register(b) && q.offer(b, [4u8, 5]) == .Accepted
+        let .Some(newer) = q.dispatch(b, 2) else { assert false; return }
+        assert !q.complete(old, 2) && q.used() == 2
+        assert q.complete(newer, 2) && q.seal(b) && q.take_finish(b)
+    }
+}

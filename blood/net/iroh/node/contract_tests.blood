@@ -1,0 +1,162 @@
+/// Non-key subset of the app contract. Check with checks/net/iroh/node-contract.py.
+namespace iroh_node
+
+priv shareable service Contract {
+    fn there() -> bool;
+    fn open() -> u64;
+    fn close(b: u64);
+    fn address(b: u64, node: u64) -> str;
+    fn changed(b: u64, node: u64);
+    fn dial(b: u64, node: u64, address: str, kind: u8, limit: u64, stop: u64) -> u64;
+    fn accept(b: u64, node: u64, kind: u8) -> u64;
+    fn read(b: u64, conn: u64, mut into: [u8]) -> i64;
+    fn write(b: u64, conn: u64, data: [u8]) -> bool;
+    fn finish(b: u64, conn: u64);
+    fn is_direct(b: u64, conn: u64) -> bool;
+    fn stopper(b: u64) -> u64;
+    fn cancel(b: u64, stop: u64);
+    fn end(b: u64, h: u64);
+}
+
+/// No real addresses. "wait" simulates a worker that never completes.
+priv layer Sample: Worker needs { std.sys.Clock } {
+    fn launch(_n: Node) -> bool { true }
+    fn begin(id: Ticket, peer: str) -> bool { peer == "wait" || id.connected() }
+    fn changed(_n: Node) {}
+    fn read(_id: Ticket, mut into: [u8], _ns: u64) -> Option<u64> {
+        if into.len == 0 { return .Some(0) }
+        into[0] = 42
+        .Some(1)
+    }
+    fn write(_id: Ticket, _bytes: [u8], _ns: u64) -> bool { true }
+    fn finish(_id: Ticket, _ns: u64) -> bool { true }
+    fn direct(id: Ticket) -> bool { id.kind() == .Sync }
+    fn discard(_id: Ticket) {}
+    fn stop(_n: Node) {}
+}
+
+priv layer Fixture: Contract needs { std.sys.Clock } {
+    fn there() -> bool { true }
+    fn open() -> u64 { app_open() }
+    fn close(b: u64) { provide { Sample } { app_close(b) } }
+    fn address(b: u64, node: u64) -> str {
+        if app_node(b, node).is_some() { "test.invalid" } else { "" }
+    }
+    fn changed(b: u64, node: u64) {
+        provide { Sample } { app_changed(b, node) }
+    }
+    fn dial(b: u64, node: u64, address: str, kind: u8, limit: u64, stop: u64) -> u64 {
+        provide { Sample } { app_dial(b, node, address, kind, limit, stop) }
+    }
+    fn accept(b: u64, node: u64, kind: u8) -> u64 {
+        provide { Sample } { app_accept(b, node, kind) }
+    }
+    fn read(b: u64, conn: u64, mut into: [u8]) -> i64 {
+        provide { Sample } { app_read(b, conn, mut into) }
+    }
+    fn write(b: u64, conn: u64, data: [u8]) -> bool {
+        provide { Sample } { app_write(b, conn, data) }
+    }
+    fn finish(b: u64, conn: u64) {
+        provide { Sample } { app_finish(b, conn) }
+    }
+    fn is_direct(b: u64, conn: u64) -> bool {
+        provide { Sample } { app_is_direct(b, conn) }
+    }
+    fn stopper(b: u64) -> u64 { app_stopper(b) }
+    fn cancel(b: u64, stop: u64) { provide { Sample } { app_cancel(b, stop) } }
+    fn end(b: u64, h: u64) { provide { Sample } { app_end(b, h) } }
+}
+
+test "app handles keep an established stream when the caller ends its stopper" {
+    provide { std.sys.Host, Fixture } {
+        assert Contract.there()
+        let b = Contract.open()
+        defer Contract.close(b)
+        let n = Node.open(2)
+        let h = app_attach(b, n)
+        assert h != 0 && Contract.address(b, h) == "test.invalid"
+        Contract.changed(b, h)
+        let token = Contract.stopper(b)
+        let c = Contract.dial(b, h, "test.invalid", 1, std.u64.MAX, token)
+        assert c != 0 && c != token
+        Contract.end(b, token)
+        Contract.cancel(b, c)
+        assert Contract.is_direct(b, c) && Contract.write(b, c, [1u8])
+        Contract.finish(b, c)
+        assert !Contract.write(b, c, [2u8])
+        let buf: Vec<u8> = [0]
+        assert Contract.read(b, c, mut buf) == 1 && buf == [42]
+        Contract.end(b, h)
+        assert !n.live() && Contract.read(b, c, mut buf) == -1
+        assert Contract.address(b, h).is_empty()
+        Contract.close(b)
+        assert Contract.stopper(b) == 0 && Contract.accept(b, h, 0) == 0
+    }
+}
+
+test "cancel before dial, expired dial and wrong kind leave the node usable" {
+    provide { std.sys.Host, Fixture } {
+        let b = Contract.open()
+        defer Contract.close(b)
+        let n = Node.open(1)
+        let h = app_attach(b, n)
+        let token = Contract.stopper(b)
+        Contract.cancel(b, token)
+        assert Contract.dial(b, h, "test.invalid", 0, 200, token) == 0
+        assert Contract.dial(b, h, "wait", 0, 0, Contract.stopper(b)) == 0
+        assert n.incoming(.Qr).is_some() && Contract.accept(b, h, 2) == 0
+        let c = Contract.accept(b, h, 0)
+        assert c != 0 && !Contract.is_direct(b, c)
+        Contract.end(b, c)
+        assert !Contract.write(b, c, [0u8]) && n.live()
+        Contract.close(b)
+        assert !n.live()
+    }
+}
+
+test "a stopper cancels an already pending dial from a second task" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Fixture } {
+        let b = Contract.open()
+        defer Contract.close(b)
+        let n = Node.open(1)
+        let h = app_attach(b, n)
+        let token = Contract.stopper(b)
+        scope {
+            let dial = fork { Contract.dial(b, h, "wait", 0, 10000, token) }
+            let timer = std.time.Timer.start()
+            while !dial_pending(b, token) && timer.elapsed_ns() < 3_000_000_000 {
+                std.sys.Clock.sleep(std.time.nanos(100_000))
+            }
+            let pending = dial_pending(b, token)
+            let hidden = app_stream(b, token).is_none()
+            Contract.cancel(b, token)
+            let result = std.tasks.Task.join_ok(move dial)
+            assert pending && hidden && result == 0 && timer.elapsed_ns() < 8_000_000_000
+        }
+        assert n.incoming().is_some()
+    }
+}
+
+test "ending one node releases its accept caller and preserves a sibling" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Fixture } {
+        let b = Contract.open()
+        defer Contract.close(b)
+        let h = app_attach(b, Node.open(1))
+        let other = Node.open(1)
+        let sibling = app_attach(b, other)
+        scope {
+            let accept = fork { Contract.accept(b, h, 1) }
+            Contract.end(b, h)
+            let result = std.tasks.Task.join_ok(move accept)
+            assert result == 0
+        }
+        assert other.incoming(.Sync).is_some()
+        let c = Contract.accept(b, sibling, 1)
+        assert Contract.is_direct(b, c)
+        Contract.end(b, h)
+        assert Contract.write(b, c, [1u8])
+        Contract.close(b)
+        assert !other.live() && !Contract.is_direct(b, c)
+    }
+}

@@ -1,0 +1,91 @@
+namespace iroh_node
+
+test "a slow reader cannot hide peer EOF or consume a sibling's reserved room" {
+    provide { std.sys.Host } {
+        let n = Node.open(2)
+        defer { let _ = n.end() }
+        let .Some(a) = n.dial() else { assert false; return }
+        let .Some(b) = n.dial() else { assert false; return }
+        let inbox = Inbox.new(2, 4, 6)
+        assert inbox.register(a) && inbox.register(b)
+        assert inbox.poll_read(a, 3) is .Pending
+        assert inbox.receive(a, [1u8, 2, 3, 4]) == .Accepted
+        assert inbox.allowance(a) == .Some(0) && inbox.allowance(b) == .Some(2)
+        assert inbox.receive(a, [5u8]) == .Full
+        assert inbox.receive(b, [6u8, 7, 8]) == .Full && inbox.used() == 4
+        assert inbox.receive(b, [6u8, 7]) == .Accepted && inbox.used() == 6
+        assert inbox.eof(a) && !inbox.eof(a) && inbox.allowance(a).is_none()
+        assert inbox.receive(a, [9u8]) == .Closed && inbox.poll_read(a, 0) is .Pending
+        let .Data { bytes: first } = inbox.poll_read(b, 2) else { assert false; return }
+        assert first == [6, 7] && inbox.allowance(b) == .Some(2)
+        let .Data { bytes: prefix } = inbox.poll_read(a, 1) else { assert false; return }
+        let .Data { bytes: suffix } = inbox.poll_read(a, 9) else { assert false; return }
+        assert prefix == [1] && suffix == [2, 3, 4] && inbox.poll_read(a, 1) is .End
+        assert inbox.discard(a) && inbox.poll_read(a, 1) is .Closed
+        assert inbox.receive(b, [9u8]) == .Accepted && inbox.discard(b) && inbox.used() == 0
+    }
+}
+
+test "round robin skips a blocked writer and a pending completion and survives removal" {
+    provide { std.sys.Host } {
+        let n = Node.open(3)
+        defer { let _ = n.end() }
+        let .Some(a) = n.dial() else { assert false; return }
+        let .Some(b) = n.dial() else { assert false; return }
+        let .Some(c) = n.dial() else { assert false; return }
+        let q = Outbox.new(3, 4, 12)
+        for id in [a, b, c] {
+            assert q.register(id) && q.offer(id, [1u8, 2, 3, 4]) == .Accepted
+        }
+        let .Some(first) = q.next_batch(1) else { assert false; return }
+        assert first.ticket() == a && q.pause(b, true)
+        let .Some(other) = q.next_batch(1) else { assert false; return }
+        assert other.ticket() == c && q.next_batch(1).is_none()
+        assert q.complete(first, 1) && q.complete(other, 1) && q.pause(b, false)
+        for id in [a, b, c, a, b, c] {
+            let .Some(batch) = q.next_batch(1) else { assert false; return }
+            assert batch.ticket() == id && batch.data.len() == 1 && q.complete(batch, 1)
+        }
+        assert q.discard(a) && q.discard(b)
+        let .Some(last) = q.next_batch(4) else { assert false; return }
+        assert last.ticket() == c && last.data == [4] && q.complete(last, 1)
+        assert q.next_batch(1).is_none()
+    }
+}
+
+priv fn exchange(mut inbox: Inbox, id: Ticket, value: u8) -> bool {
+    if inbox.receive(id, [value]) != .Accepted { return false }
+    let .Data { bytes } = inbox.poll_read(id, 1) else { return false }
+    bytes == [value]
+}
+
+test "two concurrent consumers progress beside a full unread stream" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let n = Node.open(3)
+        defer { let _ = n.end() }
+        let .Some(a) = n.dial() else { assert false; return }
+        let .Some(b) = n.dial() else { assert false; return }
+        let .Some(c) = n.dial() else { assert false; return }
+        let inbox = Inbox.new(3, 2, 4)
+        assert inbox.register(a) && inbox.register(b) && inbox.register(c)
+        assert inbox.receive(a, [1u8, 2]) == .Accepted
+        let shared = std.sync.Mutex.new<Inbox>(move inbox)
+        let ok = scope {
+            let left = fork {
+                let passed = true
+                for i in 0..64 { if !shared.with({ mut q => exchange(mut q, b, 3) }) { passed = false } }
+                passed
+            }
+            let right = fork {
+                let passed = true
+                for i in 0..64 { if !shared.with({ mut q => exchange(mut q, c, 4) }) { passed = false } }
+                passed
+            }
+            let first = std.tasks.Task.join_ok(move left)
+            let second = std.tasks.Task.join_ok(move right)
+            first && second
+        }
+        let final_queue = std.sync.Mutex.into_inner<Inbox>(move shared)
+        assert ok && final_queue.used() == 2 && final_queue.discard(a) && final_queue.used() == 0
+    }
+}

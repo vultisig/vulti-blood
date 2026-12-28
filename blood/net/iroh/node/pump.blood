@@ -1,0 +1,331 @@
+/// One queue pair per worker. Callbacks carry the original Pump and Ticket.
+/// Stop retires the handle before waking callers. Never park with a lease.
+namespace iroh_node
+
+@derive(Copy)
+pub struct Pump { priv raw: u64 }
+
+priv linear struct Queues {
+    owner: Node
+    incoming: Inbox
+    outgoing: Outbox
+    sleeping: u64 = 0
+    changed: std.sync.Shared<std.sync.WaitFlag>
+}
+
+priv const QUEUES: std.hot.BoxKey<Queues> = std.hot.box_key<Queues>()
+
+pub fn Pump.open(owner: Node, streams: u64, each: u64, total: u64) -> Option<Pump> needs { std.sys.Clock } {
+    if !owner.live() || streams == 0 || each == 0 || total == 0 { return .None }
+    let q = Queues {
+        owner,
+        incoming: Inbox.new(streams, each, total),
+        outgoing: Outbox.new(streams, each, total),
+        changed: std.sync.Shared.new<std.sync.WaitFlag>(std.sync.WaitFlag.new())
+    }
+    match std.hot.try_box_new_shared<Queues>(move q) {
+        .Ok(raw) => .Some(Pump { raw }),
+        .Err(back) => { let Queues { changed, .. } = move back; changed.release(); .None },
+    }
+}
+
+priv fn Pump.take(p: Pump) -> Option<(std.hot.BoxLease<Queues>, Queues)> needs { std.sys.Clock } {
+    loop {
+        match std.hot.try_box_lease<Queues>(p.raw, QUEUES) {
+            .Claimed { value } => return .Some(move value),
+            .Invalid => return .None,
+            .Busy => std.sys.Clock.sleep(std.time.nanos(20_000)),
+        }
+    }
+}
+
+priv fn notify(move flag: std.sync.Shared<std.sync.WaitFlag>) {
+    flag.with({ f => f.notify_all() })
+    flag.release()
+}
+
+priv fn release_queue(move lease: std.hot.BoxLease<Queues>, move q: Queues, wake: bool) {
+    if wake && q.sleeping != 0 {
+        let old = std.mem.replace(mut q.changed, std.sync.Shared.new<std.sync.WaitFlag>(std.sync.WaitFlag.new()))
+        std.hot.box_restore(move lease, move q)
+        notify(move old)
+    } else { std.hot.box_restore(move lease, move q) }
+}
+
+/// Enroll under the same lease as the caller's empty/full observation.
+priv fn Pump.park(p: Pump, move lease: std.hot.BoxLease<Queues>, move q: Queues, timer: std.time.Timer, ns: u64) -> bool needs { std.sys.Clock } {
+    let spent = timer.elapsed_ns()
+    if spent >= ns { std.hot.box_restore(move lease, move q); return false }
+    let signal = p.enroll(move lease, move q)
+    signal.wait(ns - spent)
+}
+
+/// Arm before driving the worker. A change between its final empty check
+/// and parking remains visible. Consume with wait(0) to skip parking.
+pub linear struct PumpSignal {
+    priv pump: Pump
+    priv flag: std.sync.Shared<std.sync.WaitFlag>
+}
+
+priv fn Pump.enroll(p: Pump, move lease: std.hot.BoxLease<Queues>, move q: Queues) -> PumpSignal {
+    let flag = q.changed.share()
+    q.sleeping += 1
+    std.hot.box_restore(move lease, move q)
+    PumpSignal { pump: p, flag: move flag }
+}
+
+pub fn Pump.arm(p: Pump) -> Option<PumpSignal> needs { std.sys.Clock } {
+    let .Some((lease, q)) = p.take() else { return .None }
+    .Some(p.enroll(move lease, move q))
+}
+
+pub fn PumpSignal.wait(move signal: PumpSignal, ns: u64) -> bool needs { std.sys.Clock } {
+    let PumpSignal { pump, flag } = move signal
+    let changed = flag.with({ f => f.wait_cancel(.Some(ns)) })
+    flag.release()
+    let .Some((another, current)) = pump.take() else { return true }
+    current.sleeping -= 1
+    std.hot.box_restore(move another, move current)
+    changed
+}
+
+fn Pump.sleeping(p: Pump) -> u64 needs { std.sys.Clock } {
+    let .Some((lease, q)) = p.take() else { return 0 }
+    let count = q.sleeping
+    std.hot.box_restore(move lease, move q)
+    count
+}
+
+/// Validate while holding the worker lease. If the ticket is concurrently
+/// closed, its discard callback must either follow registration or find
+/// that the ticket already disappeared from the node.
+pub fn Pump.register(p: Pump, id: Ticket) -> bool needs { std.sys.Clock } {
+    let .Some((lease, q)) = p.take() else { return false }
+    let ok = id.present(q.owner) && q.outgoing.register(id)
+    if ok && !q.incoming.register(id) { let _ = q.outgoing.discard(id); ok = false }
+    std.hot.box_restore(move lease, move q)
+    ok
+}
+
+pub fn Pump.discard(p: Pump, id: Ticket) -> bool needs { std.sys.Clock } {
+    let .Some((lease, q)) = p.take() else { return false }
+    let removed = q.outgoing.discard(id)
+    let _ = q.incoming.discard(id)
+    release_queue(move lease, move q, removed)
+    removed
+}
+
+pub fn Pump.stop(p: Pump) needs { std.sys.Clock } {
+    let .Some((lease, q)) = p.take() else { return }
+    std.hot.box_retire(move lease)
+    let Queues { changed, .. } = move q
+    notify(move changed)
+}
+
+pub fn Pump.read(p: Pump, id: Ticket, limit: u64, ns: u64) -> Received needs { std.sys.Clock } {
+    let timer = std.time.Timer.start()
+    loop {
+        let .Some((lease, q)) = p.take() else { return .Closed }
+        let result = q.incoming.poll_read(id, limit)
+        if limit == 0 || !(result is .Pending) {
+            let wake = result is .Data { .. }
+            release_queue(move lease, move q, wake)
+            return result
+        }
+        if !p.park(move lease, move q, timer, ns) { return .Pending }
+    }
+}
+
+/// Both directions wait for space without holding the queue lock. A full
+/// result means the budget expired or the caller was cancelled.
+priv fn Pump.offer(p: Pump, id: Ticket, data: [u8], inbound: bool, ns: u64) -> Admission needs { std.sys.Clock } {
+    let timer = std.time.Timer.start()
+    loop {
+        let .Some((lease, q)) = p.take() else { return .Closed }
+        let result = if inbound {
+            q.incoming.receive(id, data)
+        } else {
+            let admission = q.outgoing.reserve_writer(id)
+            if admission == .Accepted {
+                let result = q.outgoing.offer(id, data)
+                q.outgoing.release_writer(id)
+                result
+            } else { admission }
+        }
+        if result != .Full {
+            release_queue(move lease, move q, result == .Accepted && data.len != 0)
+            return result
+        }
+        if !p.park(move lease, move q, timer, ns) { return .Full }
+    }
+}
+
+pub fn Pump.write(p: Pump, id: Ticket, data: [u8], ns: u64) -> Admission needs { std.sys.Clock } {
+    p.offer(id, data, false, ns)
+}
+
+pub fn Pump.receive(p: Pump, id: Ticket, data: [u8], ns: u64) -> Admission needs { std.sys.Clock } {
+    p.offer(id, data, true, ns)
+}
+
+pub fn Pump.eof(p: Pump, id: Ticket) -> bool needs { std.sys.Clock } {
+    let .Some((lease, q)) = p.take() else { return false }
+    let ok = q.incoming.eof(id)
+    release_queue(move lease, move q, ok)
+    ok
+}
+
+pub fn Pump.next_batch(p: Pump, limit: u64, ns: u64) -> Option<Dispatch> needs { std.sys.Clock } {
+    let timer = std.time.Timer.start()
+    while limit != 0 {
+        let .Some((lease, q)) = p.take() else { return .None }
+        if q.outgoing.next_batch(limit) is .Some(batch) {
+            std.hot.box_restore(move lease, move q)
+            return .Some(batch)
+        }
+        if !p.park(move lease, move q, timer, ns) { return .None }
+    }
+    .None
+}
+
+/// Zero progress waits for a writable callback, avoiding a busy retry.
+pub fn Pump.complete(p: Pump, batch: Dispatch, sent: u64) -> bool needs { std.sys.Clock } {
+    let .Some((lease, q)) = p.take() else { return false }
+    let ok = q.outgoing.complete(batch, sent)
+    if ok && sent == 0 { let _ = q.outgoing.pause(batch.ticket(), true) }
+    release_queue(move lease, move q, ok && sent > 0)
+    ok
+}
+
+pub fn Pump.writable(p: Pump, id: Ticket) -> bool needs { std.sys.Clock } {
+    let .Some((lease, q)) = p.take() else { return false }
+    let ok = q.outgoing.pause(id, false)
+    release_queue(move lease, move q, ok)
+    ok
+}
+
+/// Keep one write's chunks contiguous. On partial failure the stream is
+/// unusable. Never allow a retry to silently duplicate the committed prefix.
+pub fn Pump.write_all(p: Pump, id: Ticket, data: [u8], ns: u64) -> bool needs { std.sys.Clock } {
+    let timer = std.time.Timer.start()
+    let offset = 0u64
+    let reserved = false
+    loop {
+        let .Some((lease, q)) = p.take() else { return false }
+        if !reserved {
+            let answer = q.outgoing.reserve_writer(id)
+            if answer == .Closed { std.hot.box_restore(move lease, move q); return false }
+            reserved = answer == .Accepted
+        }
+        if reserved {
+            let .Some(room) = q.outgoing.room(id) else { std.hot.box_restore(move lease, move q); return false }
+            let count = std.num.min(room, data.len - offset)
+            if count != 0 {
+                let _ = q.outgoing.offer(id, data[offset..offset + count])
+                offset += count
+            }
+            if offset == data.len {
+                q.outgoing.release_writer(id)
+                release_queue(move lease, move q, true)
+                return true
+            }
+            if count != 0 {
+                release_queue(move lease, move q, true)
+                continue
+            }
+        }
+        if !p.park(move lease, move q, timer, ns) {
+            if reserved {
+                let .Some((back, state)) = p.take() else { return false }
+                if offset != 0 {
+                    let _ = state.outgoing.discard(id)
+                    let _ = state.incoming.discard(id)
+                } else { state.outgoing.release_writer(id) }
+                release_queue(move back, move state, true)
+            }
+            return false
+        }
+    }
+}
+
+/// Finish is queued, not sent by the application thread. An earlier
+/// reserved write can still submit the rest of its chunks.
+pub fn Pump.finish(p: Pump, id: Ticket) -> bool needs { std.sys.Clock } {
+    let .Some((lease, q)) = p.take() else { return false }
+    let ok = q.outgoing.request_finish(id)
+    release_queue(move lease, move q, ok)
+    ok
+}
+
+pub enum TransportWork { Send { batch: Dispatch }, Finish { id: Ticket }, Idle, Stopped }
+
+/// Observe finish and data in one wait so a final half-close can wake
+/// the transport even when no more data will be sent.
+pub fn Pump.next_work(p: Pump, limit: u64, ns: u64) -> TransportWork needs { std.sys.Clock } {
+    let timer = std.time.Timer.start()
+    loop {
+        let .Some((lease, q)) = p.take() else { return .Stopped }
+        if q.outgoing.next_finish() is .Some(id) {
+            std.hot.box_restore(move lease, move q)
+            return .Finish { id }
+        }
+        if q.outgoing.next_batch(limit) is .Some(batch) {
+            std.hot.box_restore(move lease, move q)
+            return .Send { batch }
+        }
+        if limit == 0 { std.hot.box_restore(move lease, move q); return .Idle }
+        if !p.park(move lease, move q, timer, ns) { return .Idle }
+    }
+}
+
+/// One transport owner serializes calls to its connection. Never call a
+/// connection method under a pump lease.
+pub fn Pump.current(p: Pump, batch: Dispatch) -> bool needs { std.sys.Clock } {
+    let .Some((lease, q)) = p.take() else { return false }
+    let ok = q.outgoing.current(batch)
+    std.hot.box_restore(move lease, move q)
+    ok
+}
+
+/// Use a zero timeout on the event loop. Only a separate input task may
+/// wait here while another thread delivers data to the application.
+pub fn Pump.receive_room(p: Pump, id: Ticket, ns: u64) -> Option<u64> needs { std.sys.Clock } {
+    let timer = std.time.Timer.start()
+    loop {
+        let .Some((lease, q)) = p.take() else { return .None }
+        let room = q.incoming.allowance(id)
+        if room != .Some(0) {
+            std.hot.box_restore(move lease, move q)
+            return room
+        }
+        if !p.park(move lease, move q, timer, ns) { return .Some(0) }
+    }
+}
+
+/// The transport control queue shares the same wake as stream work.
+/// Publish the control change before calling this method.
+pub fn Pump.wake_owner(p: Pump) needs { std.sys.Clock } {
+    let .Some((lease, q)) = p.take() else { return }
+    release_queue(move lease, move q, true)
+}
+
+pub fn Pump.registered(p: Pump, id: Ticket) -> bool needs { std.sys.Clock } {
+    let .Some((lease, q)) = p.take() else { return false }
+    let live = q.outgoing.contains_ticket(id) && id.present(q.owner)
+    std.hot.box_restore(move lease, move q)
+    live
+}
+
+pub fn Pump.path(p: Pump, id: Ticket, direct: bool) -> bool needs { std.sys.Clock } {
+    let .Some((lease, q)) = p.take() else { return false }
+    let ok = q.outgoing.set_direct(id, direct)
+    std.hot.box_restore(move lease, move q)
+    ok
+}
+
+pub fn Pump.is_direct(p: Pump, id: Ticket) -> bool needs { std.sys.Clock } {
+    let .Some((lease, q)) = p.take() else { return false }
+    let direct = q.outgoing.is_direct(id)
+    std.hot.box_restore(move lease, move q)
+    direct
+}

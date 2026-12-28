@@ -1,0 +1,86 @@
+/// Application operations on a preconfigured worker. No socket, endpoint
+/// configuration, key material or transport implementation in this layer.
+namespace iroh_node
+
+/// Worker callbacks run with no handle lease held. The implementation must
+/// reject stale tickets in its own stream table too, since a concurrent end
+/// can retire a ticket after validation. begin queues work without waiting.
+/// No callback may keep a view of the caller's address or buffers.
+pub service Worker {
+    fn launch(n: Node) -> bool
+    fn begin(id: Ticket, peer: str) -> bool
+    fn changed(n: Node)
+    fn read(id: Ticket, mut into: [u8], ns: u64) -> Option<u64>
+    fn write(id: Ticket, bytes: [u8], ns: u64) -> bool
+    fn finish(id: Ticket, ns: u64) -> bool
+    fn direct(id: Ticket) -> bool
+    fn discard(id: Ticket)
+    fn stop(n: Node)
+}
+
+/// On failure, retire the handle and let the worker release partial state.
+pub fn start(limit: u64) -> Node needs { Worker, std.sys.Clock } {
+    let n = Node.open(limit)
+    if n.live() && !Worker.launch(n) { shut(n) }
+    n
+}
+
+pub fn network_changed(n: Node) needs { Worker, std.sys.Clock } {
+    if n.live() { Worker.changed(n) }
+}
+
+/// The asynchronous form. A caller cancelling a pending dial uses disconnect.
+pub fn begin(n: Node, peer: str, kind: Kind) -> Option<Ticket> needs { Worker, std.sys.Clock } {
+    let .Some(id) = n.dial(kind) else { return .None }
+    if Worker.begin(id, peer) { return .Some(id) }
+    disconnect(id)
+    .None
+}
+
+pub fn connect(n: Node, peer: str, kind: Kind, ns: u64) -> Outcome needs { Worker, std.sys.Clock } {
+    let timer = std.time.Timer.start()
+    let .Some(id) = begin(n, peer, kind) else { return .Closed }
+    let result = id.dial_result(timer, ns)
+    if !(result is .Ready { .. }) { disconnect(id) }
+    result
+}
+
+/// An explicit zero polls once. An exhausted positive budget must not
+/// turn into that poll, even if the worker completed during dispatch.
+fn Ticket.dial_result(id: Ticket, timer: std.time.Timer, ns: u64) -> Outcome needs { std.sys.Clock } {
+    if ns == 0 { return id.wait_connected(0) }
+    let spent = timer.elapsed_ns()
+    if spent >= ns { return .Interrupted }
+    let result = id.wait_connected(ns - spent)
+    if result is .Ready { .. } && timer.elapsed_ns() >= ns { return .Interrupted }
+    result
+}
+
+pub fn read(id: Ticket, mut into: [u8], ns: u64) -> Option<u64> needs { Worker, std.sys.Clock } {
+    if !id.ready() { return .None }
+    let .Some(count) = Worker.read(id, mut into, ns) else { return .None }
+    if count <= into.len { .Some(count) } else { .None }
+}
+
+pub fn write(id: Ticket, bytes: [u8], ns: u64) -> bool needs { Worker, std.sys.Clock } {
+    id.writable(false) && Worker.write(id, bytes, ns)
+}
+
+/// The worker owns completion after this call, even on timeout.
+pub fn finish(id: Ticket) -> bool needs { Worker, std.sys.Clock } {
+    id.writable(true) && Worker.finish(id, 5_000_000_000)
+}
+
+pub fn direct(id: Ticket) -> bool needs { Worker, std.sys.Clock } {
+    id.ready() && Worker.direct(id)
+}
+
+pub fn disconnect(id: Ticket) needs { Worker, std.sys.Clock } {
+    if id.close() { Worker.discard(id) }
+}
+
+pub fn shut(n: Node) needs { Worker, std.sys.Clock } {
+    let .Some(left) = n.retire() else { return }
+    for id in left { Worker.discard(id) }
+    Worker.stop(n)
+}
