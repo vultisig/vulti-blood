@@ -12,25 +12,38 @@ fn item_symbol(kind: str) -> str {
 @overflow(wrap)
 fn mix(a: u64, b: u64) -> u64 { (a ^ b) * 1099511628211 + (a >> 29) }
 
-fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+fn lock_width(s: App, mut v: ui.View<Msg>) -> f32 {
+    if s.w < 400.0 { 36.0 } else { v.measure_text(s.t("Lock"), app.look.font(app.look.BODY, ui.FACE_MEDIUM)) + 41.0 }
+}
+
+fn bar_widths(s: App, lock: f32) -> (f32, f32) {
+    if s.search_alone() { return (0.0, std.num.max(s.w - s.bar_left() - 8.0 - lock - (if s.w < 400.0 { 4.0 } else { 12.0 }), 80.0)) }
+    let filter = s.shown.filter && s.sort != list_model.RETIRED
+    let tools: f32 = if s.menus_one() { 36.0 } else if s.items.files { 94.5 } else if filter { 172.0 } else { 134.0 }
+    let find: f32 = if s.items.files || !filter { 325.0 } else { 301.0 }
+    (tools, if s.search_shut() { 36.0 } else { std.num.max(std.num.min(s.w - 452.0, find), 150.0) })
+}
+
+fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
     v.col("list", ui.Box.fill()) { mut v =>
         // Clear of the window's own buttons, which are over what is drawn. The places are the system's own toolbar's (list.tsv).
         let tight = s.w < 400.0
         let filter = s.shown.filter && s.sort != list_model.RETIRED
-        let find: f32 = if s.items.files || !filter { 325.0 } else { 301.0 }
+        let lock = lock_width(s, mut v)
+        let widths = bar_widths(s, lock)
         v.row("top", ui.Box { h: .Fixed { pt: 52.0 }, gap: if tight { 4.0 } else { 12.0 }, align: .Center, pad: ui.Insets { left: s.bar_left(), top: 0.0, right: 8.0, bottom: 0.0 } }) { mut v =>
-            lock_button(s, mut v, tight, c)
-            if s.search_alone() { search_field(s, mut v, std.num.max(s.w - s.bar_left() - 8.0 - if tight { 40.0 } else { 82.0 }, 80.0), c); return }
+            lock_button(s, mut v, tight, c, native, lock)
+            if s.search_alone() { search_field(s, mut v, widths.1, c, native); return }
             if !tight {
                 app.look.say(mut v, "name", "Vulti Blood", 15.0, ui.FACE_SEMIBOLD, bar_ink(s, c))
                 v.describe_heading()
             }
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
             if s.menus_one() {
-                bar_button(s, mut v, "more", s.t("More"), "chevron.right.2", app.look.plain(s.dark, c.raised, 0.51), c, .Menu { which: MENU_MORE }, true)
+                bar_button(s, mut v, "more", s.t("More"), "chevron.right.2", app.look.plain(s.dark, c.raised, 0.51), c, .Menu { which: MENU_MORE }, true, true, native)
                 menu_hears(s, mut v, MENU_MORE)
             } else {
-                v.row("set", ui.Box { w: .Hug, pad: ui.Insets { left: 0.0, top: 0.0, right: 6.0, bottom: 0.0 } }) { mut v => v.row("tools", ui.Box { style: v.style(glass(c)), w: .Hug, h: .Fixed { pt: 36.0 }, align: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 3.0, bottom: 0.0 } }) { mut v =>
+                v.row("set", ui.Box { w: .Hug, pad: ui.Insets { left: 0.0, top: 0.0, right: 6.0, bottom: 0.0 } }) { mut v => v.row("tools", ui.Box { style: v.style(bar_style(c, native)), w: .Hug, h: .Fixed { pt: 36.0 }, align: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 3.0, bottom: 0.0 } }) { mut v =>
                     if !s.items.files {
                         app.look.icon_as(mut v, "sort", s.t("Sort"), "arrow.up.arrow.down", c.primary, .PopUpButton, .Menu { which: MENU_SORT }, "", 39.5, 17.0, 0u8, 36.0); menu_hears(s, mut v, MENU_SORT)
                         if filter { app.look.icon_as(mut v, "kind", s.t("Show"), "line.3.horizontal.decrease.circle", c.primary, .PopUpButton, .Menu { which: MENU_KIND }, "", 34.0, 17.0, 0u8, 36.0); menu_hears(s, mut v, MENU_KIND) }
@@ -39,7 +52,7 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                     app.look.icon_as(mut v, "settings", s.t("Settings"), "gearshape", c.primary, .Button, .Settings, "", 31.0, 17.0, 0u8, 36.0)
                 } }
             }
-            if s.search_shut() { bar_button(s, mut v, "find", s.t("Search"), "magnifyingglass", app.look.plain(s.dark, c.raised, 0.68), c, .Find) } else { search_field(s, mut v, std.num.max(std.num.min(s.w - 452.0, find), 150.0), c) }
+            if s.search_shut() { bar_button(s, mut v, "find", s.t("Search"), "magnifyingglass", app.look.plain(s.dark, c.raised, 0.68), c, .Find, false, true, native) } else { search_field(s, mut v, widths.1, c, native) }
         }
         v.stack("mid", ui.Box.fill()) { mut v =>
             v.col("in", ui.Box.fill()) { mut v =>
@@ -78,12 +91,10 @@ fn bare_button(s: App, mut v: ui.View<Msg>, key: str, en: str, pt: f32, c: app.l
 }
 
 /// `tight`: the sign alone.
-fn lock_button(s: App, mut v: ui.View<Msg>, tight: bool, c: app.look.Ink) {
+fn lock_button(s: App, mut v: ui.View<Msg>, tight: bool, c: app.look.Ink, native: bool, wide: f32) {
     let t = s.t("Lock")
-    let wide = v.measure_text(t, app.look.font(app.look.BODY, ui.FACE_MEDIUM)) + 41.0
-    if tight { wide = 36.0 }
     v.stack("lock", ui.Box.fixed(wide, 36.0)) { mut v =>
-        let st = v.style(ui.Style { color: .Some(ui.Color.clear()), hover_bg: .Some(c.raised), pressed_bg: .Some(app.look.bar_press(c)), ..glass(c) })
+        let st = v.style(ui.Style { color: .Some(ui.Color.clear()), hover_bg: .Some(c.raised), pressed_bg: .Some(app.look.bar_press(c)), ..bar_style(c, native) })
         v.button_box("do", t, .Fill, .Fill, st, .Lock)
         v.row("face", ui.Box { h: .Fill, align: .Center, justify: if tight { .Center } else { .Start }, pad: ui.Insets { left: if tight { 0.0 } else { 8.0 }, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
             app.look.symbol(mut v, "s", "lock", 17.0, c.primary)
@@ -93,9 +104,9 @@ fn lock_button(s: App, mut v: ui.View<Msg>, tight: bool, c: app.look.Ink) {
 }
 
 /// `.searchable`: the magnifier, the words, and what empties it.
-fn search_field(s: App, mut v: ui.View<Msg>, wide: f32, c: app.look.Ink) {
+fn search_field(s: App, mut v: ui.View<Msg>, wide: f32, c: app.look.Ink, native: bool) {
     let empty = s.fields[SEARCH].value.is_empty()
-    let round = v.style(ui.Style { pad: ui.Insets { left: 10.0, top: 0.0, right: 10.0, bottom: 0.0 }, bg: .Some(if s.finding && !s.dark { app.look.plain(false, c.raised, 0.016) } else { c.raised }), ..glass(c) })
+    let round = v.style(ui.Style { pad: ui.Insets { left: 10.0, top: 0.0, right: 10.0, bottom: 0.0 }, bg: .Some(if native { ui.Color.clear() } else if s.finding && !s.dark { app.look.plain(false, c.raised, 0.016) } else { c.raised }), ..bar_style(c, native) })
     v.stack("find", ui.Box.fixed(wide, 36.0)) { mut v => v.row("in", ui.Box { style: round, w: .Fill, h: .Fill, align: .Center }) { mut v =>
         app.look.symbol(mut v, "sign", "magnifyingglass", app.look.BODY, app.look.plain(s.dark, c.raised, if s.dark { 0.55 } else { 0.5 }))
         let st = v.style(ui.Style { caret_ink: .Some(app.look.system_blue()), selection_ink: .Some(app.look.selected(c)), pad: ui.Insets { left: 6.6, top: 0.0, right: 8.0, bottom: 0.0 }, bg: .Some(ui.Color.clear()), border_w: 0.0, color: .Some(if empty { app.look.plain(s.dark, c.raised, if s.dark { 0.55 } else { 0.5 }) } else { c.word }), font: app.look.font(app.look.BODY, if empty { ui.FACE_MEDIUM } else { ui.FACE_REGULAR }) })

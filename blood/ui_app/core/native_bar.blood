@@ -1,0 +1,4 @@
+// Headless walks and platforms without an Apple window keep the Blood fill.
+namespace app
+
+fn native_bar(_s: App, mut _v: ui.View<Msg>, _phone: bool, _edge: ui.Insets) -> bool needs { std.os.Libc, std.Unsafe } { false }

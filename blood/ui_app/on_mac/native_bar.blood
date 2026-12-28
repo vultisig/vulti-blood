@@ -1,0 +1,14 @@
+// Shared by the AppKit and UIKit window callbacks only.
+namespace app
+
+fn native_bar(s: App, mut v: ui.View<Msg>, phone: bool, edge: ui.Insets) -> bool needs { std.os.Libc, std.Unsafe } {
+    let bar = Option<apple_glass.Bar>.None
+    if s.screen == .Unlocked && (s.path.is_empty() || s.sheet_page().is_some()) && s.h >= s.bar_high() {
+        let lock = lock_width(s, mut v)
+        let title = if s.w < 400.0 || s.search_alone() { 0.0 } else { v.measure_text("Vulti Blood", app.look.font(15.0, ui.FACE_SEMIBOLD)) }
+        let widths = bar_widths(s, lock)
+        let y = edge.top + s.waits_high() + s.software_high() + s.trouble_high()
+        bar = apple_glass.plan(edge.left, y, s.w, s.tall, s.bar_left(), lock, title, widths.0, widths.1, s.menus_one())
+    }
+    provide { apple_glass.Kit, objc.Runtime } { apple_glass.sync(phone, bar) }
+}

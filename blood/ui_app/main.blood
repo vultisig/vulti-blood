@@ -166,7 +166,7 @@ fn put_plain(mut s: App, w: ui.Window) needs { ui.WindowHost } {
 }
 
 /// The main window and the menus. STAND-IN: images still come from `Panels` too.
-fn window(bell: Option<ui_shell.bell.Bell>, front: Option<view std.sync.Shared<std.sync.Mutex<app.doors.Table>>>, support: str) -> u8 needs { app.notices.Notices, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+fn window(bell: Option<ui_shell.bell.Bell>, front: Option<view std.sync.Shared<std.sync.Mutex<app.doors.Table>>>, support: str) -> u8 needs { std.Unsafe, app.notices.Notices, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let r = ui.app.Runner.open<Win, Msg>()
     defer r.close()
     let s = App.new(words())
@@ -211,7 +211,7 @@ fn window(bell: Option<ui_shell.bell.Bell>, front: Option<view std.sync.Shared<s
         if bell is .Some(b) { sh.fd(b.fd(), .Rang) }
         if s.polls() || (bell is .None && s.waits()) { sh.every("link", std.time.Duration { ns: if s.running.is_empty() || bell.is_some() { 100000000 } else { 15000000 } }, .Tick) }
     }, { id, s, mut v =>
-        match id { .Main => draw(s, mut v), .Help => app.system.draw_help_window(s, mut v) }
+        match id { .Main => { let native = native_bar(s, mut v, false, ui.Insets {}); draw_bar(s, mut v, native) }, .Help => app.system.draw_help_window(s, mut v) }
         // A date that the system has not written yet: the turn after this frame asks for it.
         if app.dates.wants(s.words.book) { ui_shell.bell.ring(bell) }
     }, { mut s, move m, mut c => s.now = app.device.Now.seconds(); on(mut s, move m, mut c) }) {

@@ -44,6 +44,19 @@ python3 "$here/direct.py" "$to/app/mac"
 (cd "$here" && find . -name '*.blood' ! -path './on_mac/*' | tar -cf - -T -) | tar -xf - -C "$to/app"
 # What only a Mac can link, in the place of its stand-in. VB_FOR=macos on another system: to compile it alone.
 case ${VB_FOR:-$(uname -s)} in macos|Darwin) cp "$here"/on_mac/*.blood "$to/app/core/" ;; esac
+# Both Apple hosts use Blood's Objective-C bindings. Leave other assemblies alone.
+case ${VB_FOR:-$(uname -s)} in macos|Darwin|ios)
+    cp "$here/on_mac/native_bar.blood" "$to/app/core/"
+    mkdir -p "$to/apple_glass"
+    cp "$here"/../apple_glass/*.blood "$to/apple_glass/"
+    ui_deps="$ui_deps\"apple_glass\", "
+    sed -i.was '/^    deps: \[$/a\
+        Dep { name: "apple_glass", allow_ffi: true }\
+        Dep { name: "objc", allow_ffi: true }
+' "$to/app/package.blood"
+    rm "$to/app/package.blood.was"
+    ;;
+esac
 # The Mac's services: a package of its own, with the helpers' door in it. What macOS calls back in it (`@c_fn`) is a
 # root of any program that has the package: here each is said to be for a Mac alone, or nothing builds on Linux.
 mkdir -p "$to/shell"

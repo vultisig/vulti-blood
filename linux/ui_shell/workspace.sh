@@ -16,7 +16,7 @@ else
     git -C "$BLOOD_SRC" cat-file -e "$UI_REV:$services" 2>/dev/null || { echo "UI_REV $UI_REV lacks linux services" >&2; exit 1; }
 fi
 export UI_REV
-sh "$root/blood/ui_app/workspace.sh" "$to"; to=$(cd "$to" && pwd)
+VB_FOR=linux sh "$root/blood/ui_app/workspace.sh" "$to"; to=$(cd "$to" && pwd)
 if [ -n "${UI_TREE:-}" ]; then rm -rf "$to/pkg/ui"; cp -R "$BLOOD_SRC/pkg/ui" "$to/pkg/ui"; fi
 # What the shared files still lack, sent to those who own them; one that is there already is left out.
 apply() { # PATCH FOLDER STRIP

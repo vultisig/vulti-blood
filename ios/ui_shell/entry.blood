@@ -158,9 +158,21 @@ fn opened(begun: [u8]) -> u64 needs { std.sys.Fs, std.sys.Random, std.os.Libc, s
 
 @export("blood_ios_event")
 pub fn phone_event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 {
-    provide { ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { event(h, kind, mods, a, b, now, still, text) }
+    provide { ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        provide { std.Unsafe } {
+            event_drawing(h, kind, mods, a, b, now, still, text) { f, mut v =>
+                let native = native_bar(f.s, mut v, true, f.edge)
+                paint_phone(f, mut v, native)
+            }
+        }
+    }
 }
 fn event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
+    event_drawing(h, kind, mods, a, b, now, still, text, picture_of)
+}
+
+@inline
+fn event_drawing(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8], paint: |Front, mut ui.View<Msg>| -> ()) -> u32 needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
     let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns: now }
     let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
     std.hot.with_box_mut<Kept, u32>(at, |mut k: Kept| -> u32 {
@@ -168,7 +180,7 @@ fn event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, te
         if kind == ui.ios.EV_EXTERNAL && (a == PICTURE || a == CHOSEN) { chosen(folder, a, text) }
         provide { app.device.Folder(folder.clone()), app.device.Guarded(k.keys), app.device.Nowhere, app.device.Png, app.device.Tray(folder.clone()), app.device.Wall, OnPhone(folder.clone(), k.table, k.version.clone()), app.link.Shelf("$folder/link", "This device") } {
         provide { Lanes(k.jobs, k.answers, k.late), Told(k.told) } {
-            std.hot.with_box_mut<Phone, u32>(h, |mut d: Phone| -> u32 { turn(mut d, h, ev, text, still, bell) })
+            std.hot.with_box_mut<Phone, u32>(h, |mut d: Phone| -> u32 { turn(mut d, h, ev, text, still, bell, paint) })
         } }
     })
 }
@@ -176,7 +188,8 @@ fn event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, te
 /// One message from outside the tree, and those it sends on.
 fn say_to(mut d: Phone, move m: Msg) { d.view.send_with(mut d.front, move m, { mut f, move m, mut c => on(mut f.s, move m, mut c) }) }
 
-fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, bell: Option<ui_shell.bell.Bell>) -> u32 needs { ui.WindowHost, app.notices.Notices, std.os.Libc, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+@inline
+fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, bell: Option<ui_shell.bell.Bell>, paint: |Front, mut ui.View<Msg>| -> ()) -> u32 needs { ui.WindowHost, app.notices.Notices, std.os.Libc, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     d.front.s.now = app.device.Now.seconds()
     if ev.kind == END { d.front.s.end_app(); return 0 }
     if d.front.s.still != still { d.front.s.still = still }
@@ -209,7 +222,7 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
             say_to(mut d, .Now { at })
         }
         pictures(mut d.front.s, h)
-        d.view.frame_with(d.front, h, picture_of)
+        d.view.frame_with(d.front, h, paint)
         d.view.show_typing(h)
     }
     // While the event is under way, for the clipboard is asked for by the view.
@@ -248,14 +261,28 @@ fn sized(mut d: Phone) {
 fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> { let k = move c; f.said = true; on(mut f.s, move m, mut k); move k }
 
 /// The app inside the bars, the cutout and the keyboard; behind them its colour, a sheet's dim, or the home screen's grid.
-fn picture_of(f: Front, mut v: ui.View<Msg>) {
+fn picture_of(f: Front, mut v: ui.View<Msg>) { paint_phone(f, mut v, false) }
+
+fn paint_phone(f: Front, mut v: ui.View<Msg>, native: bool) {
     let c = app.look.ink(f.s.dark)
     let pad = ui.Insets { left: f.edge.left, top: f.edge.top, right: f.edge.right, bottom: f.edge.bottom }
-    v.stack("phone", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(c.surface) }) }) { mut v =>
+    v.stack("phone", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(if native { ui.Color.clear() } else { c.surface }) }) }) { mut v =>
+        if native {
+            let fill = v.style(ui.Style { bg: .Some(c.surface) })
+            v.col("safe", ui.Box.fill()) { mut v =>
+                v.rect("top", ui.Box { style: fill, w: .Fill, h: .Fixed { pt: pad.top } })
+                v.row("sides", ui.Box.fill()) { mut v =>
+                    v.rect("left", ui.Box { style: fill, h: .Fill, w: .Fixed { pt: pad.left } })
+                    v.spacer("center", .Fill, .Fill)
+                    v.rect("right", ui.Box { style: fill, h: .Fill, w: .Fixed { pt: pad.right } })
+                }
+                v.rect("bottom", ui.Box { style: fill, w: .Fill, h: .Fixed { pt: pad.bottom } })
+            }
+        }
         v.stack("in", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { pad }) }) { mut v =>
             // What a screen takes for the window's height is what the keyboard leaves. The root keeps the whole surface.
             v.within(ui.Size { w: std.num.max(f.w - f.edge.left - f.edge.right, 0.0), h: std.num.max(f.h - f.edge.top - f.edge.bottom, 0.0) })
-            draw(f.s, mut v)
+            draw_bar(f.s, mut v, native)
             v.within(ui.Size { w: f.w, h: f.h })
         }
         under_bars(f, mut v, c)

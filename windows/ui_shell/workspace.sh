@@ -15,7 +15,7 @@ else
     git -C "$BLOOD_SRC" cat-file -e "$UI_REV:$services" 2>/dev/null || { echo "UI_REV $UI_REV lacks windows services" >&2; exit 1; }
 fi
 export UI_REV
-"$root/blood/ui_app/workspace.sh" "$to" >&2; to=$(cd "$to" && pwd)
+VB_FOR=windows "$root/blood/ui_app/workspace.sh" "$to" >&2; to=$(cd "$to" && pwd)
 if [ -n "${UI_TREE:-}" ]; then rm -rf "$to/pkg/ui"; cp -R "$BLOOD_SRC/pkg/ui" "$to/pkg/ui"; fi
 # Join, Paste, Take Photo and the desktop shortcuts now come from the shared workspace.
 cp "$here"/*.blood "$to/app/core/"
