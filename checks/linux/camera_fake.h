@@ -13,12 +13,41 @@
 #include <linux/videodev2.h>
 
 static unsigned char picture[2][12] = {{1}, {2,3,4,5,6,7,8,9,10,11}};
-static int opened, mapped, queued, running, allocated, node;
+static _Thread_local int opened, mapped, queued, running, allocated, node;
+static _Thread_local unsigned polls;
+static _Thread_local uint64_t route = 1;
+static _Thread_local uint32_t side, stride;
+static _Thread_local unsigned char frames[2][128 * 1024];
+
+// Only camera.sh links these test controls. A blank frame precedes the QR.
+// Release all fixture bytes on inspection and reset the ordered node trace.
+uint64_t vulti_camera_fixture(uint64_t width, uint64_t row, const uint8_t *bytes, uint64_t n) {
+    assert(!opened && !side && bytes && width && width <= 256 && row >= width * 2);
+    assert(n <= sizeof(frames[0]) && row <= n && width * row == n);
+    side = width;
+    stride = row;
+    memset(frames[0], 128, n);
+    memcpy(frames[1], bytes, n);
+    return 1;
+}
+uint64_t vulti_camera_route(void) {
+    assert(!opened && !running && !mapped && !allocated && !queued);
+    memset(frames, 0, sizeof(frames));
+    side = stride = 0;
+    uint64_t result = route;
+    route = 1;
+    return result;
+}
+static size_t frame_length(void) { return side ? side * stride : 12; }
+static void *image_at(int index) { return side ? frames[index] : picture[index]; }
+
 static int fake_open(const char *name, int flags) {
     assert(!opened && !mapped && !queued && !running && !allocated);
     assert(flags == (O_RDWR | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW));
     assert(!strncmp(name, "/dev/video", 10) && strlen(name) == 11);
     node = name[10] - '0';
+    polls = 0;
+    route = route * 10 + node;
     if (node == 1) { errno = EACCES; return -1; }
     opened = 1;
     return 0; // zero is a valid descriptor
@@ -41,8 +70,8 @@ static int fake_ioctl(int fd, unsigned long op, void *arg) {
         struct v4l2_format *f = arg;
         struct v4l2_pix_format *p = &f->fmt.pix;
         assert(f->type == V4L2_BUF_TYPE_VIDEO_CAPTURE && p->pixelformat == V4L2_PIX_FMT_YUYV);
-        p->width = p->height = 2;
-        p->bytesperline = 6;
+        p->width = p->height = side ? side : 2;
+        p->bytesperline = side ? stride : 6;
         p->colorspace = V4L2_COLORSPACE_REC709;
         if (node == 3) p->quantization = V4L2_QUANTIZATION_FULL_RANGE;
         if (node == 4) p->pixelformat = V4L2_PIX_FMT_MJPEG;
@@ -60,7 +89,7 @@ static int fake_ioctl(int fd, unsigned long op, void *arg) {
     case VIDIOC_QUERYBUF: {
         struct v4l2_buffer *b = arg;
         assert(allocated && b->index < 2);
-        b->length = 12;
+        b->length = frame_length();
         b->m.offset = 4096 * b->index;
         return 0;
     }
@@ -77,7 +106,11 @@ static int fake_ioctl(int fd, unsigned long op, void *arg) {
         if (node == 7) { errno = EAGAIN; return -1; }
         b->index = node == 8 ? 999 : 1;
         b->bytesused = node == 9 ? 13 : 10;
-        queued = 1;
+        if (side && node == 0) {
+            b->index = polls - 1;
+            b->bytesused = frame_length();
+        }
+        queued &= ~(1 << (b->index & 1));
         return 0;
     }
     case VIDIOC_STREAMOFF: assert(running && (node != 0 || queued == 3)); running = queued = 0; return 0;
@@ -86,19 +119,21 @@ static int fake_ioctl(int fd, unsigned long op, void *arg) {
 }
 static int fake_poll(struct pollfd *fd, nfds_t n, int ms) {
     assert(running && !fd->fd && n == 1 && ms == 50 && fd->events == POLLIN);
+    // Do not let a regression turn a failed scan or endless retry into a hung test.
+    if (++polls > (node == 0 ? 2u : 40u)) { fd->revents = POLLHUP; return 1; }
     if (node == 6) { errno = EINTR; return -1; }
     fd->revents = POLLIN;
     return 1;
 }
 static void *fake_mmap(void *addr, size_t n, int prot, int flags, int fd, off_t off) {
-    assert(!addr && n == 12 && prot == (PROT_READ | PROT_WRITE) && flags == MAP_SHARED && !fd);
+    assert(!addr && n == frame_length() && prot == (PROT_READ | PROT_WRITE) && flags == MAP_SHARED && !fd);
     assert(off == 0 || off == 4096);
     if (node == 5 && off) return MAP_FAILED;
     mapped |= 1 << (off / 4096);
-    return picture[off / 4096];
+    return image_at(off / 4096);
 }
 static int fake_munmap(void *addr, size_t n) {
-    assert(!running && n == 12 && mapped && addr == picture[mapped == 3]);
+    assert(!running && n == frame_length() && mapped && addr == image_at(mapped == 3));
     mapped = mapped == 3 ? 1 : 0;
     return 0;
 }
