@@ -217,7 +217,7 @@ fn step(mut w: app.walk.Walk, a: [str], with: str, held: bool, mut form: Form) -
     // Nobody comes to a form or a row under a help card.
     let made_up = false
     for x in ["add", "edit", "item", "look", "many", "note", "more", "dropped", "folder", "row", "code", "page", "move", "codes", "uncode"] { if x == at(a, 0) { made_up = true } }
-    if made_up { w.draw(); for x in pressables(w) { if x.0 == "Got it" { return "a help card lies over it" } } }
+    if made_up { w.draw(); for x in pressables(w) { if x.0 == "Got it" { return "a help card lies over it" } }; if w.s.menu != 0 { return "a menu lies over it" } }
     let said = match at(a, 0) {
         "press" => { if at(a, 1) == "Save" { form = Form.of(w.s) }; press(mut w, at(a, 1), std.num.parse_u64(at(a, 2)) ?? 0) }
         // By a part of its text, as the scripts of blood/ui_app do.

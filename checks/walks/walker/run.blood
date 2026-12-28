@@ -137,6 +137,12 @@ fn World.settle(mut w: World) -> str needs { std.sys.Fs, std.os.Libc, std.tasks.
     for p in order.clone() {
         defer n += 1
         let r = w.unlock(p.0, p.1)
+        // Another device may ask for its half of a code: that lies over the screen until the person has answered.
+        for _ in 0..3 {
+            if r.starts_with("FAULT") || (w.devs[p.0].w.s.open.there() && w.devs[p.1].w.s.open.there()) { break }
+            for i in [p.0, p.1] { let _ = w.devs[i].act(["home"], "", w.net, w.dice); w.devs[i].w.send(.Done); let _ = w.devs[i].act(["lock"], "", w.net, w.dice) }
+            r = w.unlock(p.0, p.1)
+        }
         if r.starts_with("FAULT") { return r }
         if !w.devs[p.0].w.s.open.there() || !w.devs[p.1].w.s.open.there() { return "FAULT ${letter(p.0)} and ${letter(p.1)} do not open one another at the end: $r ${w.devs[p.0].state()}, ${w.devs[p.1].state()}" }
         let r = w.rounds(20, 1)
@@ -192,7 +198,7 @@ fn World.look(mut w: World, i: u64, step: [str]) -> Option<str> {
     let (mode, _) = w.devs[i].trouble()
     // Dead, it only thinks that it goes on.
     if mode == DEAD { return .None }
-    if there && w.devs[i].w.s.open.stored.decoy { w.devs[i].held_there = false; return .None }
+    if there && w.devs[i].w.s.open.stored.decoy { w.devs[i].strays = true; w.devs[i].held_there = false; return .None }
     if !there || w.ended { w.devs[i].held_there = false; return .None }
     let now = w.devs[i].facts()
     let opened = !w.devs[i].held_there
@@ -210,7 +216,7 @@ fn World.look(mut w: World, i: u64, step: [str]) -> Option<str> {
         let last = w.devs[i].last.clone()
         // An import of codes says how many logins it changed or made.
         if a_codes(step) && w.devs.len() == 1 && !opened && !w.devs[i].noted { if w.devs[i].w.s.items.codes.done is .Some(n) { let k: u64 = 0; for f in now { if has(last, f.id) is .Some(j) { if last[j].sum != f.sum { k += 1 } } else { k += 1 } }; if k != n { return .Some("${letter(i)}: Import codes says $n, and $k came in") } } }
-        for x in [if w.devs.len() > 1 { Option<str>.None } else { w.devs[i].placed() }, if opened || w.devs.len() > 1 { Option<str>.None } else { w.devs[i].saved_as_typed(w.devs[i].form, last) }, w.devs[i].shown_wrong(step), w.devs[i].list_wrong(), if w.devs.len() == 1 { w.devs[i].blobs_wrong() } else { .None }] { if x is .Some(t) { return .Some("${letter(i)}: $t") } }
+        for x in [if w.devs.len() > 1 { Option<str>.None } else { w.devs[i].placed() }, if opened || w.devs.len() > 1 || w.devs[i].noted { Option<str>.None } else { w.devs[i].saved_as_typed(w.devs[i].form, last) }, w.devs[i].shown_wrong(step), w.devs[i].list_wrong(), if w.devs.len() == 1 { w.devs[i].blobs_wrong() } else { .None }] { if x is .Some(t) { return .Some("${letter(i)}: $t") } }
     }
     w.devs[i].form = Form {}
     w.devs[i].last = now.clone()
@@ -229,6 +235,8 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
     if a.len() < 2 { return "no step" }
     let step = a[1..].to_vec()
     if a[0] == "W" {
+        let had: Vec<u64> = []
+        for d in w.devs { had.push(d.trouble().1) }
         let r = match a[1] {
             "setup" => { for d in w.devs { d.furnish() }; w.setup() }
             "settle" => return w.settle()
@@ -243,6 +251,8 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
             _ => return "no such step"
         }
         if r.starts_with("FAULT") { return r }
+        // What came from another device and was refused by the disk: the person is told, and it comes again.
+        for i in 0..w.devs.len() { if w.devs[i].trouble().1 != had[i] && (!w.devs[i].w.s.error.is_empty() || !w.devs[i].at_rest()) { w.devs[i].loose = true } }
         for i in 0..w.devs.len() { if w.look(i, []) is .Some(x) { return "FAULT $x" } }
         return r
     }

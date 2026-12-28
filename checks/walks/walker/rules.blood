@@ -33,6 +33,9 @@ fn Form.of(s: app.App) -> Form {
     f
 }
 
+/// Whether this entry is as it was at the last look: what came for it from another device in the step was not there when Copy was pressed.
+fn Dev.same_as_before(d: Dev, id: str) -> bool { let i = has(d.last, id) ?? { return false }; for f in d.facts() { if f.id == id { return f.sum == d.last[i].sum } }; false }
+
 /// The form was saved, and closed without an error: the entry has what stood in it. `last`: what there was before.
 pub fn Dev.saved_as_typed(d: Dev, f: Form, last: [Fact]) -> Option<str> {
     let s = d.w.s
@@ -101,10 +104,10 @@ pub fn Dev.shown_wrong(d: Dev, step: [str]) -> Option<str> {
     if !s.open.there() { return .None }
     if !step.is_empty() && step[0] == "press" && at(step, 1).starts_with("Copy") && s.copies != d.copies && !s.copied.is_empty() {
         let cut = s.copied.find("/") ?? s.copied.len()
-        if s.open.at(s.copied[..cut]) is .Some(i) {
+        if d.same_as_before(s.copied[..cut]) { if s.open.at(s.copied[..cut]) is .Some(i) {
             let key = s.copied[std.num.min(cut + 1, s.copied.len())..]
             if own(s.open.contents.entries[i], key, s.now) is .Some(want) { if cell(s.clip) != want && !(key == "code" && s.open.stored.roster.len() > 1) { return .Some("Copy of $key gave something else") } }
-        }
+        } }
     }
     let .Some(i) = s.page_entry() else { return .None }
     let e = s.open.contents.entries[i]
