@@ -1,0 +1,137 @@
+namespace app
+
+@derive(Copy, Eq) enum Turn { None, Hello, Linked }
+@derive(Copy, Eq) enum Screen { Locked, Unlocked, Setup }
+enum Do { Lock }
+struct Open { there_: bool = true }
+fn Open.there(o: Open) -> bool { o.there_ }
+struct Flow { turn: Turn = .None }
+fn Flow.on(f: Flow) -> bool { f.turn != .None }
+struct Sharing { setup: Flow = Flow {}, adding: Flow = Flow {}, renaming: Flow = Flow {}, share: Flow = Flow {}, joining: Flow = Flow {} }
+struct Ssh { shown: Option<u64> = .None }
+struct Bots { shown: Vec<u64> = [] }
+struct System { asking: Option<u64> = .None, ssh: Ssh = Ssh {}, bots: Bots = Bots {}, export: Flow = Flow {} }
+
+pub struct App {
+    open: Open = Open {}
+    screen: Screen = .Unlocked
+    todo: Vec<Do> = []
+    flow: Flow = Flow {}
+    sharing: Sharing = Sharing {}
+    system: System = System {}
+    finish: bool = false
+    held: bool = false
+    locks: u64 = 0
+    drops: u64 = 0
+    stops: u64 = 0
+    turns: u64 = 0
+}
+struct Front { s: App = App {}, presence: Presence = .Visible }
+
+fn App.drop_found(mut s: App) { s.drops += 1 }
+fn App.stop(mut s: App) { s.stops += 1 }
+fn App.rest(mut s: App) { s.screen = .Locked }
+
+// A worker can finish a flow mid-turn. A simulated save can hold a queued lock.
+fn work(mut s: App) {
+    s.turns += 1
+    if s.finish {
+        s.flow.turn = .Linked
+        s.sharing = Sharing {}
+        s.system = System {}
+        s.finish = false
+    }
+    if s.held { return }
+    for d in move std.mem.replace(mut s.todo, []) {
+        if d is .Lock { s.locks += 1; s.open.there_ = false; s.screen = .Locked }
+    }
+}
+
+test "background locks once and only once across duplicate notices" {
+    let f = Front {}
+    f.visible(false)
+    f.advance()
+    assert f.s.locks == 1 && f.s.turns == 1
+    f.visible(false)
+    f.advance()
+    assert f.s.locks == 1 && f.s.drops == 0
+    f.visible(true)
+    f.visible(false)
+    f.advance()
+    assert f.s.drops == 1
+}
+
+test "a pair ending on a worker answer locks without another frame" {
+    let f = Front {}
+    f.s.flow.turn = .Hello
+    f.visible(false)
+    f.advance()
+    assert f.s.locks == 0 && f.presence == .Deferred
+    f.s.finish = true
+    f.advance()
+    assert f.s.locks == 1 && f.presence == .Hidden
+    assert f.s.turns == 3
+}
+
+test "sharing and prompts defer until the final exception clears" {
+    let f = Front {}
+    f.s.sharing.share.turn = .Hello
+    f.visible(false)
+    f.advance()
+    assert f.s.locks == 0
+    f.s.system.asking = .Some(1)
+    f.s.sharing.share.turn = .None
+    f.advance()
+    assert f.s.locks == 0
+    f.s.system.ssh.shown = .Some(1)
+    f.s.system.asking = .None
+    f.advance()
+    assert f.s.locks == 0
+    f.s.system.bots.shown = [1]
+    f.s.system.ssh.shown = .None
+    f.advance()
+    assert f.s.locks == 0
+    f.s.finish = true
+    f.advance()
+    assert f.s.locks == 1
+}
+
+test "returning before the flow ends cancels the deferred lock" {
+    let f = Front {}
+    f.s.sharing.joining.turn = .Hello
+    f.visible(false)
+    f.advance()
+    f.visible(true)
+    f.s.finish = true
+    f.advance()
+    assert f.s.open.there() && f.s.locks == 0
+    f.visible(false)
+    f.advance()
+    assert f.s.locks == 1
+}
+
+test "a queued lock survives return and is never duplicated" {
+    let f = Front {}
+    f.s.held = true
+    f.s.todo.push(.Lock)
+    f.visible(false)
+    f.advance()
+    assert f.s.todo.len() == 1
+    f.visible(true)
+    f.s.held = false
+    f.advance()
+    assert f.s.locks == 1
+}
+
+test "a hidden setup stops after the last prompt clears" {
+    let f = Front {}
+    f.s.open.there_ = false
+    f.s.screen = .Setup
+    f.s.system.asking = .Some(1)
+    f.visible(false)
+    f.advance()
+    assert f.s.stops == 0
+    f.s.finish = true
+    f.advance()
+    assert f.s.stops == 1 && f.s.screen == .Locked && f.s.locks == 0
+}
