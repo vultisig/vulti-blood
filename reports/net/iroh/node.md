@@ -368,3 +368,44 @@ and stop, stale callbacks, zero polls and cancellation. On Linux with
     ok listed=0 picked=37 executed=37 passed=37 failed=0 skipped=0 refused=0
 
 The source comparison still matched the 14 selected non-key declarations.
+
+## Pump integration through app handles
+
+The `PumpFixture` test layer now implements the worker callbacks for an
+already configured synthetic node. The app handle functions perform the
+dial, stream reads and writes, half-close and shutdown. Tests drive the
+transport side explicitly. The synchronous echo fixture remains for its
+existing failure cases.
+
+`Pump.write_all` reserves one writer per ticket across chunks. Under the
+queue lease it admits at most the remaining per-stream and aggregate
+capacity, then releases the lease before waiting. Other tickets can
+continue. A partial timeout removes both queues for that ticket. The
+worker must close the broken transport stream, because a prefix may
+already have reached the peer. A timeout before any data was accepted
+releases the writer reservation.
+
+`Pump.finish` queues a half-close. It prevents a new writer from starting
+but lets the reserved writer finish submitting its chunks. A worker
+driving `next_work` sees exactly one finish request once every byte has
+been acknowledged. It must perform the actual transport half-close and
+handle its completion or timeout. The read half remains open. Use
+`next_work` for a worker handling both data and finish events.
+`next_batch` alone only sees data.
+
+These tests use a synthetic node and a bounded wait in the worker
+fixture. The production event loop, incoming transport admission, real
+half-close callbacks and failure handling, endpoint setup, held app
+binding, Mac checks and performance comparisons remain outstanding.
+
+The new integration checks send eight bytes through a three-byte queue
+with a two-byte dispatch quantum. They request finish while the writer
+is blocked, drain and verify all bytes, observe one finish, then read
+through peer EOF. Further cases close the app while a writer is parked,
+reject a late completion and prevent retry after a partial timeout.
+Debug and release each reported the following result on standalone
+Linux 0.0.25 (f81cf33e, one job).
+
+    ok listed=0 picked=40 executed=40 passed=40 failed=0 skipped=0 refused=0
+
+The comparison of 14 non-key declarations also passed.

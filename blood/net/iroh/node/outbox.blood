@@ -19,6 +19,8 @@ priv struct Lane {
     sealed: bool = false
     sent_finish: bool = false
     paused: bool = false
+    writing: bool = false
+    closing: bool = false
 }
 
 pub struct Outbox {
@@ -176,4 +178,49 @@ fn Outbox.room(q: Outbox, id: Ticket) -> Option<u64> {
 fn Outbox.contains_ticket(q: Outbox, id: Ticket) -> bool {
     for lane in q.lanes { if lane.id == id { return true } }
     false
+}
+
+/// Serialize app writes on a ticket across chunks, without retaining a
+/// borrowed buffer in the queue or holding its lease while waiting.
+fn Outbox.reserve_writer(mut q: Outbox, id: Ticket) -> Admission {
+    for lane in mut q.lanes {
+        if lane.id == id {
+            if lane.sealed || lane.closing { return .Closed }
+            if lane.writing { return .Full }
+            lane.writing = true
+            return .Accepted
+        }
+    }
+    .Closed
+}
+
+fn Outbox.release_writer(mut q: Outbox, id: Ticket) {
+    for lane in mut q.lanes {
+        if lane.id == id {
+            lane.writing = false
+            if lane.closing { lane.sealed = true }
+            break
+        }
+    }
+}
+
+fn Outbox.request_finish(mut q: Outbox, id: Ticket) -> bool {
+    for lane in mut q.lanes {
+        if lane.id == id && !lane.sealed && !lane.closing {
+            lane.closing = true
+            if !lane.writing { lane.sealed = true }
+            return true
+        }
+    }
+    false
+}
+
+fn Outbox.next_finish(mut q: Outbox) -> Option<Ticket> {
+    for lane in mut q.lanes {
+        if lane.sealed && !lane.sent_finish && lane.bytes.len() == 0 {
+            lane.sent_finish = true
+            return .Some(lane.id)
+        }
+    }
+    .None
 }
