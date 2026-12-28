@@ -288,7 +288,10 @@ fn tell_cards(s: App, how: [u8]) needs { app.phone.Java } {
         // A title of the person's own says nothing of the number; of one that is under eight digits the last four would be most of it.
         let last = if k.number.len() < 8 || k.title.contains(k.number[k.number.len() - 4..]) { "" } else { k.number[k.number.len() - 4..].clone() }
         out.push(if last.is_empty() { k.title.clone() } else { s.words.with("{0} ending {1}", [k.title.clone(), last]) })
-        for t in [k.number, k.expiry, k.cvv, k.holder] { out.push(vault.text.own(t)) }
+        out.push(vault.text.own(k.number))
+        out.push(vault.text.own(k.expiry))
+        out.push(vault.text.own(k.cvv))
+        out.push(vault.text.own(k.holder))
     } }
     let b = app.phone.frame(out)
     app.phone.cards_are(b)
