@@ -82,8 +82,12 @@ pub enum Msg {
     GetDown
     GetUp { on: bool }
     GetHeld { n: u64 }
-    /// The field that is typed in, of those that draw their own caret.
+    /// The field that has the focus: one of `App.typed`, or `PLAIN` and more one of `App.fields`.
     Typing { at: Option<u64> }
+    /// The sign at the end of the Get field empties it (Common.swift:555).
+    NoGet
+    /// The search is emptied.
+    NoSearch
     /// "Show QR" of the network that Get found.
     ShowFound
     DropPhoto { at: u64 }
@@ -327,10 +331,12 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .ShareMember => { s.todo.push(.Items { work: .ShareMember }); return }
         .CloseMember => { s.todo.push(.Items { work: .CloseMember }); return }
         .AskOwner => { s.todo.push(.Items { work: .AskOwner }); return }
-        .Typing { at } => { s.items.typing = at; return }
+        .Typing { at } => { s.items.typing = if at == .Some(app.SEARCH) { .None } else { at }; if at == .Some(app.SEARCH) { s.finding = true } else if at.is_none() { s.finding = false }; return }
+        .NoSearch => { s.finding = false; if s.open.there() { s.fields[app.SEARCH].set(""); s.anew(); if s.sharing.with_me_on { app.fit_with_me(mut s) } }; return }
+        .NoGet => { app.empty(mut s.fields[app.GET]); s.drop_found(); return }
         .GetDown => { s.items.pressing = true; s.items.press += 1; c.after(std.time.Duration { ns: 500000000 }, .Items { msg: .GetHeld { n: s.items.press } }); return }
-        .GetUp { on } => { if std.mem.replace(mut s.items.pressing, false) && on { app.get_pressed(mut s, false) }; return }
-        .GetHeld { n } => { if n == s.items.press && std.mem.replace(mut s.items.pressing, false) { app.get_pressed(mut s, true) }; return }
+        .GetUp { on } => { if std.mem.replace(mut s.items.pressing, false) && on { app.get_pressed(mut s, false); app.back_to_get(mut s, mut c) }; return }
+        .GetHeld { n } => { if n == s.items.press && std.mem.replace(mut s.items.pressing, false) { app.get_pressed(mut s, true); app.back_to_get(mut s, mut c) }; return }
         .ShowFound => { if !s.open.there() && s.sheet == .None && s.found_wifi() { s.sheet = .Items { sheet: .WifiCode { id: "" } } }; return }
         _ => ()
     }
@@ -380,7 +386,7 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .OpenPlace { at } => s.items.codes.open = if s.items.codes.open == .Some(at) { .None } else { .Some(at) },
         .PlaceCode { at, id } => app.choose_place(mut s, at, id),
         .ToEdit { at } => s.items.covered.retain { x => x != at },
-        .ShowCode { .. } | .CloseCode | .CopyCode | .ShareMember | .CloseMember | .AskOwner | .GetDown | .GetUp { .. } | .GetHeld { .. } | .ShowFound | .Typing { .. } => ()
+        .ShowCode { .. } | .CloseCode | .CopyCode | .ShareMember | .CloseMember | .AskOwner | .GetDown | .GetUp { .. } | .GetHeld { .. } | .ShowFound | .NoSearch | .Typing { .. } | .NoGet => ()
     }
 }
 
@@ -679,8 +685,8 @@ pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink
     match t {
         .NewFolder { .. } => app.draw_folder_name(s, mut v, s.t("New Folder"), "Create", c)
         .Rename { .. } => app.draw_folder_name(s, mut v, s.t("Rename Folder"), "Rename", c)
-        .AskFolder { path } => app.draw_ask_folder(s, mut v, path, c)
-        .AskPasskey { id } => app.draw_ask_passkey(s, mut v, id, c)
+        .AskFolder { path } => app.draw_asked_now(s, mut v, c)
+        .AskPasskey { id } => app.draw_asked_now(s, mut v, c)
         .Move { id } => app.draw_move_to(s, mut v, id, c)
         .File { id } => app.draw_file_form(s, mut v, id, c)
         .AddCode => app.draw_link_code(s, mut v, c)
@@ -728,10 +734,13 @@ pub fn shell<Win>(s: app.App, mut sh: ui.app.Shell<Win, app.Msg>) {
     if !s.window { return }
     sh.accept_files()
     app.row_shell(s, mut sh)
+    app.menu_shell(s, mut sh)
+    app.ask_shell(s, mut sh)
     app.day_shell(s, mut sh)
 }
 /// What the system told: a file opened, a link, a drop. A link or a path is not for a log.
 pub fn heard_system(mut s: app.App, ev: ui.SystemEvent, mut _c: ui.Cmds<app.Msg>) {
+    if ev is .AlertText { text } { if s.sheet == .AskVault || s.sheet == .AskLabel { s.fields[app.WORD] = ui.TextField { value: text.clone() } } }
     if ev is .OpenLink { link } { app.setup_link(mut s, link) }
     if ev is .DatePicked { slot, day } { app.day_picked(mut s, slot, day) }
     if ev is .OpenFile { path } { app.files_given(mut s, [path.clone()]) }

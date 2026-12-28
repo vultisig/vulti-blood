@@ -56,6 +56,8 @@ pub fn share_fit(mut s: App, anew: bool) {
     let _ = l.scroll_to(was)
     s.sharing.share_list = .Some(move l)
 }
+/// This many rows are all drawn, and scroll with their page.
+const SHARE_WHOLE: u64 = 200
 /// Between the window's top row and its foot, less the margins and the section's own.
 fn App.share_high(s: App) -> f32 { std.num.max(s.page_high() - 52.0 - 36.0 - 4.0 - 44.0 - 65.0, 2.0 * SHARE_ROW) }
 
@@ -64,38 +66,39 @@ fn App.share_high(s: App) -> f32 { std.num.max(s.page_high() - 52.0 - 36.0 - 4.0
 /// A switch with a line under its label. Off for good (`on: false` in `live`), it says so and is no button.
 fn switch_row(s: App, mut v: ui.View<Msg>, key: str, one: str, two: str, on: bool, live: bool, c: app.look.Ink, move msg: Msg) {
     if two.is_empty() {
-        v.stack(key, ui.Box { h: .Fixed { pt: 36.0 }, style: v.style(ui.Style { opacity: if live { 1.0 } else { 0.4 } }) }) { mut v =>
+        v.stack(key, ui.Box { h: .Fixed { pt: SWITCH_ROW } }) { mut v =>
             if !live { v.describe(ui.DISABLED, "") }
-            toggle(s, mut v, "t", one, on, if live { move msg } else { .Tick })
+            toggle(s, mut v, "t", one, on, if live { move msg } else { .Tick }, live)
         }
         return
     }
     v.stack(key, ui.Box { h: .Fixed { pt: TWO_LINES } }) { mut v =>
         let said = if two.is_empty() { one.clone() } else { "$one, $two" }
-        v.row("words", ui.Box { h: .Fill, align: .Center }) { mut v => v.decorative(); two_lines_or_one(mut v, one, two, s.room(70.0), if live { c.text } else { c.soft }, c) }
-        share_switch(s, mut v, said, on, live, move msg)
+        v.row("words", ui.Box { h: .Fill, align: .Center }) { mut v => v.decorative(); two_lines_or_one(mut v, one, two, s.room(70.0), if live { c.word } else { c.dim }, c) }
+        share_switch(s, mut v, said, on, live, move msg, true)
     }
 }
 fn two_lines_or_one(mut v: ui.View<Msg>, one: str, two: str, room: f32, ink: ui.Color, c: app.look.Ink) {
     v.col("text", ui.Box { gap: 2.0 }) { mut v =>
         app.look.say(mut v, "one", app.look.fit(mut v, one, app.look.font(app.look.BODY, ui.FACE_REGULAR), room), app.look.BODY, ui.FACE_REGULAR, ink)
         v.decorative()
-        if !two.is_empty() { app.look.say(mut v, "two", app.look.fit(mut v, two, app.look.font(app.look.SMALL, ui.FACE_REGULAR), room), app.look.SMALL, ui.FACE_REGULAR, c.soft); v.decorative() }
+        if !two.is_empty() { app.look.say(mut v, "two", app.look.fit(mut v, two, app.look.font(app.look.SMALL, ui.FACE_REGULAR), room), app.look.SMALL, ui.FACE_REGULAR, c.dim); v.decorative() }
     }
 }
 
 /// The switch itself, as a form's (`toggle`): pressed on the whole row. Its label is only heard: the row says it. One that cannot be turned is
 /// drawn paler, and a press does nothing.
-fn share_switch(s: App, mut v: ui.View<Msg>, said: str, on: bool, live: bool, move msg: Msg) {
+fn share_switch(s: App, mut v: ui.View<Msg>, said: str, on: bool, live: bool, move msg: Msg, first: bool = false) {
     let c = app.look.ink(s.dark)
-    v.stack("switch", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { opacity: if live { 1.0 } else { 0.4 } }) }) { mut v =>
+    v.stack("switch", ui.Box { w: .Fill, h: .Fill }) { mut v =>
         if !live { v.describe(ui.DISABLED, "") }
         // Clear on the button itself: a colour round it does not reach its text.
         v.button_box("on", said, .Fill, .Fill, v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), radius: 6.0 }), if live { move msg } else { .Tick })
         v.describe_switch(on)
-        v.row("face", ui.Box { h: .Fill, align: .Center, justify: .End }) { mut v =>
+        // `first`: beside the first of two lines, as a `Toggle` in a form.
+        v.row("face", ui.Box { h: .Fill, align: if first { ui.Align.Start } else { ui.Align.Center }, justify: .End, pad: ui.Insets { left: 0.0, top: if first { 10.0 } else { 0.0 }, right: 0.0, bottom: 0.0 } }) { mut v =>
             v.decorative()
-            switch_face(mut v, on, c)
+            switch_face(mut v, on, c, live)
         }
     }
 }
@@ -122,7 +125,6 @@ fn App.share_summary(s: App) -> str {
 }
 
 pub fn settings_share(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    apart(mut v, "before share")
     app.look.section(mut v, "share", "", c) { mut v => opens(mut v, "open", "person.2", s.t("Sharing"), s.share_summary(), c, .Sharing { msg: .Page { page: .Share } }) }
 }
 
@@ -131,7 +133,7 @@ pub fn settings_share(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 /// "What they get": Everything, and a switch for each kind with "<n> of <m> shared", each row opening that kind's list.
 fn share_choice(s: App, mut v: ui.View<Msg>, member: str, title: str, live: bool, c: app.look.Ink) {
     let state = s.share_state(member)
-    v.col("choice", ui.Box { gap: 6.0 }) { mut v =>
+    v.col("choice", ui.Box { gap: 10.0 }) { mut v =>
         app.look.section(mut v, "s", title, c) { mut v =>
             let all = app.shares.everything(state)
             switch_row(s, mut v, "all", s.t("Everything"), "", all, live, c, .Sharing { msg: .Give { member: member.clone(), give: .Everything { on: !all } } })
@@ -140,15 +142,17 @@ fn share_choice(s: App, mut v: ui.View<Msg>, member: str, title: str, live: bool
                 if s.sharing.given is .Some(g) { g.kinds.for_each { (id: str, kind: str) -> () => if kind == k.kind { m += 1; if g.gets(member, id) { n += 1 } } } }
                 let count = if s.sharing.given.is_none() { "" } else if m == 0 { s.t("None yet") } else { s.words.with("{0} of {1} shared", ["$n", "$m"]) }
                 let on = app.shares.is_on(state, k.kind)
-                app.look.rule(mut v, "r${k.kind}", c)
+                row_rule(mut v, "r${k.kind}", c)
                 v.row(k.kind, ui.Box { h: .Fixed { pt: if count.is_empty() { 36.0 } else { TWO_LINES } }, align: .Center }) { mut v =>
                     v.col("open", ui.Box {}) { mut v => opens(mut v, "in", "", s.t(k.many), count, c, .Sharing { msg: .Page { page: .ShareKind { kind: k.kind.clone(), member: member.clone() } } }) }
-                    v.col("turn", ui.Box { w: .Fixed { pt: 62.0 } }) { mut v => share_switch(s, mut v, s.t(k.many), on, live, .Sharing { msg: .Give { member: member.clone(), give: .Kind { kind: k.kind.clone(), on: !on } } }) }
+                    v.col("turn", ui.Box { w: .Fixed { pt: 44.0 } }) { mut v => share_switch(s, mut v, s.t(k.many), on, live, .Sharing { msg: .Give { member: member.clone(), give: .Kind { kind: k.kind.clone(), on: !on } } }) }
                 }
             }
         }
+        v.col("said", ui.Box { gap: 6.0 }) { mut v =>
         footer(mut v, "without", s.t("Cards go without their CVV and PIN, and SSH keys without the private key. One-time codes stay with you. Photos on a card or ID are not shared."), c)
         footer(mut v, "can", s.t("They can look up, update and add to logins and notes, and only look at the rest. They can't unlock or see anything else."), c)
+        }
     }
 }
 
@@ -156,18 +160,26 @@ pub fn draw_share(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let state = app.shares.state(s.open)
     let own = false
     for m in state.members { if m.own { own = true } }
-    over(s, mut v, s.t("Sharing"), c, { mut v => app.system.help_button(s, mut v, .Sharing, c) }) { mut v =>
+    over(s, mut v, s.t("Sharing"), c, { _v => () }) { mut v =>
         if !s.error.is_empty() { app.look.wrap(mut v, "error", s.error, app.look.CALLOUT, c.error) }
         app.look.section(mut v, "code", "", c) { mut v => row_button(s, mut v, "show", "Show share code", .Link, !s.sharing.busy, c, .Sharing { msg: .ShareCode }) }
         app.look.section(mut v, "with", s.t("Shared with"), c) { mut v =>
-            if state.members.is_empty() { words_row(mut v, "none", s.t("Not shared with anyone yet"), c.soft) }
+            if state.members.is_empty() { words_row(mut v, "none", s.t("Not shared with anyone yet"), c.dim) }
             for i in 0..state.members.len() {
                 let m = state.members[i]
-                v.col_ix(i, ui.Box {}) { mut v => if i > 0 { app.look.rule(mut v, "r", c) }; opens(mut v, "m", "", m.name, s.member_line(m), c, .Sharing { msg: .Page { page: .Member { id: m.id.clone() } } }) }
+                v.col_ix(i, ui.Box {}) { mut v => if i > 0 { row_rule(mut v, "r", c) }; opens(mut v, "m", "", m.name, s.member_line(m), c, .Sharing { msg: .Page { page: .Member { id: m.id.clone() } } }) }
             }
         }
         app.system.accounts_section(s, mut v, state, c)
         share_choice(s, mut v, "", s.t(if own { "What they get by default" } else { "What they get" }), true, c)
+    }
+}
+
+/// One of them with its switch, and the line under it but for the last.
+fn given_row(s: App, mut v: ui.View<Msg>, i: u64, r: ShareRow, on: bool, live: bool, last: bool, member: str, c: app.look.Ink) {
+    v.col_ix(i, ui.Box { h: .Fixed { pt: r.high() } }) { mut v =>
+        switch_row(s, mut v, "r", r.one, r.two, on, live, c, .Sharing { msg: .Give { member: member.clone(), give: .Entry { id: r.id.clone(), on: !on } } })
+        if !last { row_rule(mut v, "r", c) }
     }
 }
 
@@ -183,7 +195,9 @@ pub fn draw_share_kind(s: App, mut v: ui.View<Msg>, kind: str, member: str, c: a
         let all = s.sharing.share_rows
         if whole && live && !all.is_empty() { footer(mut v, "off", s.words.with("Turn off {0} to choose one by one", [title.clone()]), c) }
         app.look.section(mut v, "rows", "", c) { mut v =>
-            if all.is_empty() { words_row(mut v, "none", s.t("None yet"), c.soft); return }
+            if all.is_empty() { words_row(mut v, "none", s.t("None yet"), c.dim); return }
+            // The page scrolls with them; of very many only those in sight are drawn, in a list of its own.
+            if all.len() <= SHARE_WHOLE { v.col("lines", ui.Box {}) { mut v => for i in 0..all.len() { given_row(s, mut v, i, all[i], whole || state.ids.contains(all[i].id), live && !whole, i + 1 == all.len(), member, c) } }; return }
             let .Some(l) = s.sharing.share_list else { return }
             let at = l.shown()
             let h: f32 = 0.0
@@ -191,13 +205,7 @@ pub fn draw_share_kind(s: App, mut v: ui.View<Msg>, kind: str, member: str, c: a
             h = std.num.min(s.share_high(), h)
             v.col("lines", ui.Box { h: .Fixed { pt: h } }) { mut v =>
                 v.list("list", ui.Box { h: .Fixed { pt: h } }, at) { mut v =>
-                    for i in at.first..std.num.min(at.end, all.len()) {
-                        let on = whole || state.ids.contains(all[i].id)
-                        v.col_ix(i, ui.Box { h: .Fixed { pt: all[i].high() } }) { mut v =>
-                            switch_row(s, mut v, "r", all[i].one, all[i].two, on, live && !whole, c, .Sharing { msg: .Give { member: member.clone(), give: .Entry { id: all[i].id.clone(), on: !on } } })
-                            if i + 1 < all.len() { app.look.rule(mut v, "r", c) }
-                        }
-                    }
+                    for i in at.first..std.num.min(at.end, all.len()) { given_row(s, mut v, i, all[i], whole || state.ids.contains(all[i].id), live && !whole, i + 1 == all.len(), member, c) }
                 }
             }
             v.on_input { move e => match e.kind { .Wheel { dy, .. } => ui.Reply.Send(.Sharing { msg: .ShareWheel { dy } }), .RevealRow { row } => ui.Reply.Send(.Sharing { msg: .ShareRow { row } }), _ => ui.Reply.Pass } }
@@ -223,9 +231,9 @@ pub fn draw_member(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
     }
 }
 
-pub fn draw_ask_remove(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
+fn ask_remove(s: App, id: str) -> AskBox {
     let name = if member_of(s, id) is .Some(m) { m.name.clone() } else { "" }
-    question(s, mut v, s.words.with("Stop sharing with {0}?", [name]), s.t("Their device deletes what you shared next time it connects to an unlocked device of yours. Anything they copied or saved stays, files too, so change those passwords if it matters."), "Remove", true, c, .Sharing { msg: .Remove })
+    AskBox { title: s.words.with("Stop sharing with {0}?", [name]), text: s.t("Their device deletes what you shared next time it connects to an unlocked device of yours. Anything they copied or saved stays, files too, so change those passwords if it matters."), go: "Remove", on: true, msg: .Sharing { msg: .Remove } }
 }
 
 // ------------------------------------------------- on an entry's page and row

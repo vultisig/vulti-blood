@@ -18,17 +18,9 @@ fn App.file_size(s: App, bytes: u64) -> str {
 
 /// Passwords | Files (`ModeSwitch`): two segments, the one that is on in gold.
 fn mode_switch(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    let back = v.style(ui.Style { bg: .Some(c.raised), radius: 6.0, pad: ui.Insets.all(1.0) })
-    v.row("mode", ui.Box { style: back, w: .Fixed { pt: 53.0 }, h: .Fixed { pt: 24.0 } }) { mut v =>
-        for (key, name, sign, on) in [("passwords", "Passwords", "key.fill", !s.items.files), ("files", "Files", "folder.fill", s.items.files)] {
-            v.stack(key, ui.Box { w: .Fixed { pt: 25.5 }, h: .Fill }) { mut v =>
-                let st = v.style(ui.Style { radius: 5.0, bg: .Some(if on { c.primary } else { ui.Color.clear() }), color: .Some(ui.Color.clear()), pressed_bg: .Some(c.primary.with_alpha(0.3)) })
-                v.button_box("do", s.t(name), .Fill, .Fill, st, .Items { msg: .Files { on: key == "files" } })
-                v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
-                v.describe_role(.RadioButton)
-                v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "s", sign, 12.0, if on { c.on_primary } else { c.soft }) }
-            }
-        }
+    segments(mut v, "mode", 26.5, 2, c) { mut v, i, wide =>
+        let on = s.items.files == (i == 1)
+        segment(mut v, i, wide, s.t(if i == 1 { "Files" } else { "Passwords" }), on, false, c, .Items { msg: .Files { on: i == 1 } }) { mut v => app.look.symbol(mut v, "s", if i == 1 { "folder.fill" } else { "key.fill" }, app.look.BODY, if on { c.on_picked } else { c.word }) }
     }
 }
 
@@ -48,7 +40,7 @@ fn files_where(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             v.no_tab_stop()
         }
         let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), s.room(130.0))
-        app.look.say(mut v, "name", short, app.look.BODY, ui.FACE_SEMIBOLD, c.text)
+        app.look.say(mut v, "name", short, app.look.BODY, ui.FACE_BOLD, c.word)
         v.describe_heading()
     }
 }
@@ -60,15 +52,15 @@ fn explorer(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         app.look.section(mut v, "rows", "", c) { mut v =>
             let t = s.items.tree
             if t.folders.is_empty() && t.files.is_empty() {
-                plain_row(mut v, "none", s.t(if t.found { "None found" } else if s.items.folder.is_empty() { "No files yet" } else { "This folder is empty" }), "", c)
+                v.row("none", ui.Box { min_h: PLAIN_ROW, align: .Center }) { mut v => app.look.say(mut v, "label", s.t(if t.found { "None found" } else if s.items.folder.is_empty() { "No files yet" } else { "This folder is empty" }), app.look.BODY, ui.FACE_REGULAR, c.dim) }
             }
             for n in 0..std.num.min(t.folders.len(), FILES_MOST) {
-                if n > 0 { app.look.rule(mut v, "over-folder-${t.folders[n].0}", c) }
+                if n > 0 { row_rule(mut v, "over-folder-${t.folders[n].0}", c) }
                 folder_row(s, mut v, n, c)
             }
             for n in 0..std.num.min(t.files.len(), FILES_MOST) {
                 if t.files[n] >= s.open.contents.entries.len() { continue }
-                if n > 0 || !t.folders.is_empty() { app.look.rule(mut v, "over-file-${s.open.contents.entries[t.files[n]].id}", c) }
+                if n > 0 || !t.folders.is_empty() { row_rule(mut v, "over-file-${s.open.contents.entries[t.files[n]].id}", c) }
                 file_row(s, mut v, t.files[n], c)
             }
         }
@@ -82,14 +74,14 @@ fn folder_row(s: App, mut v: ui.View<Msg>, n: u64, c: app.look.Ink) {
     // By its path and a file by its id, never by its place: a drag stays with the row it began on when the list changes.
     v.row("folder-$path", ui.Box { h: .Fixed { pt: PLAIN_ROW }, gap: 4.0, align: .Center }) { mut v =>
         menu_row(s, mut v, "open", "$name, $count", PLAIN_ROW, c, .Folder { path: path.clone() }, .Items { msg: .Folder { path: path.clone() } }) { mut v =>
-            app.look.symbol(mut v, "sign", "folder.fill", 14.0, c.primary)
+            sign_at(mut v, "folder.fill", 22.0, c.primary)
             let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.room(220.0))
             app.look.say(mut v, "name", short, app.look.BODY, ui.FACE_REGULAR, c.text)
             v.decorative()
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-            app.look.say(mut v, "count", count, app.look.SMALL, ui.FACE_REGULAR, c.soft)
+            app.look.say(mut v, "count", count, app.look.SMALL, ui.FACE_REGULAR, c.dim)
             v.decorative()
-            app.look.symbol(mut v, "chevron", "chevron.right", 10.0, c.soft)
+            app.look.go(mut v, c, 8.0)
         }
     }
 }
@@ -99,11 +91,17 @@ fn file_row(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
     let (sign, one, two) = if e.file is .Some(f) { ("doc", f.label.clone(), s.file_summary(f)) } else if e.item is .Some(it) { let t = app.listing.item_title(it, s.words); (item_symbol(it.kind).clone(), t.0, t.1) } else { return }
     v.row("file-${e.id}", ui.Box { h: .Fixed { pt: ROW }, gap: 4.0, align: .Center }) { mut v =>
         menu_row(s, mut v, "open", "$one, $two", ROW, c, .Entry { id: e.id.clone() }, .Open { id: e.id.clone() }) { mut v =>
-            app.look.symbol(mut v, "sign", sign, 14.0, c.soft)
+            sign_at(mut v, sign, if e.file is .Some(_) { 0.0 } else { 22.0 }, c.dim)
             two_lines(mut v, one, two, s.room(130.0), c)
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+            app.look.go(mut v, c)
         }
     }
+}
+
+/// A row's sign, in the middle of `wide` (`.frame(width: 22)`); 0: as wide as it is.
+fn sign_at(mut v: ui.View<Msg>, sign: str, wide: f32, c: ui.Color) {
+    v.row("sign", ui.Box { w: if wide > 0.0 { ui.Sizing.Fixed { pt: wide } } else { ui.Sizing.Hug }, h: .Hug, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "s", sign, app.look.BODY, c) }
 }
 
 fn draw_folder_name(s: App, mut v: ui.View<Msg>, title: str, go: str, c: app.look.Ink) {
@@ -114,12 +112,12 @@ fn draw_folder_name(s: App, mut v: ui.View<Msg>, title: str, go: str, c: app.loo
 }
 
 /// Delete folder “Taxes”? What is in it moves up; nothing is deleted.
-fn draw_ask_folder(s: App, mut v: ui.View<Msg>, path: str, c: app.look.Ink) {
+fn ask_folder(s: App, path: str) -> AskBox {
     let n: u64 = 0
     for f in s.items.tree.folders { if f.0 == path { n = f.1 } }
     let up = app.b.parent(path)
     let to = if up.is_empty() { s.t("Files") } else { app.b.leaf(up) }
-    question(s, mut v, s.words.with("Delete folder “{0}”?", [app.b.leaf(path)]), if n == 0 { s.t("It is empty.") } else { s.words.count(n, "Its {0} items move to {1}. Nothing is deleted.", [to]) }, "Delete Folder", true, c, .Items { msg: .Go })
+    AskBox { title: s.words.with("Delete folder “{0}”?", [app.b.leaf(path)]), text: if n == 0 { s.t("It is empty.") } else { s.words.count(n, "Its {0} items move to {1}. Nothing is deleted.", [to]) }, go: "Delete Folder", on: true, msg: .Items { msg: .Go } }
 }
 
 /// Move to: the top, then every folder by its path; the one it is in cannot be picked.
@@ -136,13 +134,4 @@ fn draw_move_to(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
                 }
             }
     }
-}
-
-/// The + menu of the Files side (`VaultList.addMenu`): File and New Folder now; New Note comes with its
-/// screen.
-fn files_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    menu_item(mut v, "file", s.t("File"), false, c, .Items { msg: .PickFile })
-    menu_item(mut v, "photos", s.t("Choose from Photos"), false, c, .Items { msg: .PickPhotos })
-    menu_item(mut v, "note", s.t("New Note"), false, c, .Items { msg: .Note { msg: .New } })
-    menu_item(mut v, "folder", s.t("New Folder"), false, c, .Items { msg: .Ask { sheet: .NewFolder { inside: s.items.folder.clone() } } })
 }

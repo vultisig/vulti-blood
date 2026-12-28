@@ -323,6 +323,13 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             e.retired_at = if on { s.now } else { 0 }
             s.change_one(e.twin(), .Nothing)
         }
+        .Relabel { id, label } => {
+            let .Some(i) = s.entry(id) else { return }
+            let e = s.open.contents.entries[i].twin()
+            defer e.wipe()
+            e.label = label
+            s.change_one(e.twin(), .Nothing)
+        }
         .Decoy { id, on } => {
             let .Some(i) = s.entry(id) else { return }
             // Never a file; of a retired login Settings decides (`setDecoy`, `decoyFixed`, AppModel.swift:3185, 3233).

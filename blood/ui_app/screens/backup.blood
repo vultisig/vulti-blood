@@ -24,8 +24,8 @@ pub fn file_size(n: u64) -> str {
 /// `SettingText`: a row's title with a line under it.
 fn setting_text(mut v: ui.View<Msg>, title: str, detail: str, link: bool, c: app.look.Ink) {
     v.col("text", ui.Box { gap: 2.0 }) { mut v =>
-        app.look.wrap(mut v, "title", title, app.look.BODY, if link { c.primary } else { c.text })
-        if !detail.is_empty() { app.look.wrap(mut v, "detail", detail, CAPTION, c.soft) }
+        app.look.wrap(mut v, "title", title, app.look.BODY, if link { c.primary } else { c.word })
+        if !detail.is_empty() { app.look.wrap(mut v, "detail", detail, CAPTION, c.dim) }
     }
 }
 
@@ -36,13 +36,15 @@ pub const CAPTION: f32 = 10.0
 fn opens(mut v: ui.View<Msg>, key: str, sign: str, title: str, detail: str, c: app.look.Ink, move msg: Msg) {
     // Two lines or one, ten over and under them.
     v.stack(key, ui.Box { h: .Fixed { pt: if detail.is_empty() { 36.0 } else { TWO_LINES } } }) { mut v =>
-        let st = v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
+        let st = v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(app.look.row_press(c)) })
         v.button_box("do", if detail.is_empty() { title.clone() } else { "$title, $detail" }, .Fill, .Fill, st, move msg)
-        v.row("face", ui.Box { h: .Fill, gap: 10.0, align: .Center }) { mut v =>
+        v.row("face", ui.Box { h: .Fill, align: .Center }) { mut v =>
             v.decorative()
-            if !sign.is_empty() { app.look.symbol(mut v, "sign", sign, 14.0, c.primary) }
-            two_lines(mut v, title, detail, 460.0, c)
-            app.look.symbol(mut v, "chevron", "chevron.right", 10.0, c.soft)
+            // Beside the first of two lines.
+            if !sign.is_empty() { v.col("mark", ui.Box { w: .Hug, h: .Fixed { pt: if detail.is_empty() { 16.0 } else { 31.0 } } }) { mut v => v.row("in", ui.Box { w: .Hug, h: .Fixed { pt: 16.0 }, align: .Center }) { mut v => app.look.row_sign(mut v, sign, app.look.BODY, c.word) } } }
+            if detail.is_empty() { app.look.say(mut v, "one", title, app.look.BODY, ui.FACE_REGULAR, c.word); v.decorative() } else { two_lines(mut v, title, detail, 460.0, c) }
+            v.spacer("rest", .Fill, .Fixed { pt: 1.0 })
+            app.look.go(mut v, c)
         }
     }
 }
@@ -51,21 +53,31 @@ fn opens(mut v: ui.View<Msg>, key: str, sign: str, title: str, detail: str, c: a
 const TWO_LINES: f32 = 51.0
 
 /// A button in a form, at the row's left: the Mac's, 24 high, its words on a pale ground, 12 beside them.
-fn row_button(s: App, mut v: ui.View<Msg>, key: str, en: str, face: app.look.Face, on: bool, c: app.look.Ink, move msg: Msg) {
+fn row_button(s: App, mut v: ui.View<Msg>, key: str, en: str, face: app.look.Face, on: bool, c: app.look.Ink, move msg: Msg, sign: str = "") {
+    v.row(key, ui.Box { h: .Fixed { pt: 44.0 }, align: .Center }) { mut v => form_button(mut v, "b", s.t(en), face, on, c, move msg, sign) }
+}
+
+/// The button itself, with a symbol before its words where it has one.
+fn form_button(mut v: ui.View<Msg>, key: str, label: str, face: app.look.Face, on: bool, c: app.look.Ink, move msg: Msg, sign: str = "") {
     let ink = if face == .Danger { c.error } else { c.primary }
-    v.row(key, ui.Box { h: .Fixed { pt: 44.0 }, align: .Center }) { mut v =>
-        let st = v.style(ui.Style { radius: 6.0, font: ui.Font.aligned(app.look.BODY, ui.FACE_REGULAR, .Center), color: .Some(ink), bg: .Some(c.primary.with_alpha(0.07)), opacity: if on { 1.0 } else { 0.4 }, hover_bg: .Some(ink.with_alpha(0.12)), pressed_bg: .Some(ink.with_alpha(0.2)), pad: ui.Insets.xy(12.0, (24.0 - app.look.BODY * 1.2) / 2.0) })
-        if on { v.button_box("b", s.t(en), .Hug, .Fixed { pt: 24.0 }, st, move msg) }
-        else {
-            v.text_box("b", s.t(en), .Hug, .Fixed { pt: 24.0 }, st)
-            v.describe(ui.DISABLED, "")
-            v.describe_role(.Button)
+    let ground = if face == .Danger { ui.Color.over_srgb(c.box, c.error, 0.053) } else { c.pale }
+    let clear = ui.Color.clear()
+    let sign_w: f32 = if sign.is_empty() { 0.0 } else { app.look.row_sign_wide(sign, app.look.BODY) }
+    let wide = v.measure_text(label, app.look.font(app.look.BODY, ui.FACE_REGULAR)) + 24.0 + sign_w
+    v.stack(key, ui.Box.fixed(wide, 24.0)) { mut v =>
+        if on { v.button_box("do", label, .Fill, .Fill, v.style(ui.Style { radius: 6.0, color: .Some(clear), bg: .Some(ground), hover_bg: .Some(ground), pressed_bg: .Some(ui.Color.over_srgb(ground, ink, 0.095)) }), move msg) }
+        else { v.rect("bg", ui.Box { style: v.style(ui.Style { radius: 6.0, bg: .Some(ground) }), w: .Fill, h: .Fill }) }
+        v.row("face", ui.Box { style: v.style(ui.Style { opacity: if on { 1.0 } else { 0.4 } }), h: .Fill, align: .Center, pad: ui.Insets.xy(12.0, 0.0) }) { mut v =>
+            if on { v.decorative() }
+            if !sign.is_empty() { app.look.row_sign(mut v, sign, app.look.BODY, ink) }
+            app.look.say(mut v, "t", label, app.look.BODY, ui.FACE_REGULAR, ink)
+            if on { v.decorative() } else { v.describe(ui.DISABLED, ""); v.describe_role(.Button) }
         }
     }
 }
 
 /// What a box is for, under it: in line with the box's words.
-fn footer(mut v: ui.View<Msg>, key: str, text: str, c: app.look.Ink) { v.col(key, ui.Box { pad: ui.Insets.xy(10.0, 0.0) }) { mut v => app.look.wrap(mut v, "t", text, app.look.SMALL, c.soft) } }
+fn footer(mut v: ui.View<Msg>, key: str, text: str, c: app.look.Ink) { v.col(key, ui.Box { pad: ui.Insets.xy(10.0, 0.0) }) { mut v => app.look.wrap(mut v, "t", text, app.look.SUB, c.note) } }
 
 /// Twenty more over a box that comes after such a line and has no heading: 30 in all.
 fn apart(mut v: ui.View<Msg>, key: str) { v.spacer(key, .Fixed { pt: 1.0 }, .Fixed { pt: 10.0 }) }
@@ -103,27 +115,27 @@ pub fn draw_backup(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         app.look.section(mut v, "export", "", c) { mut v =>
             if s.sharing.file_count > 0 {
                 switch_row(s, mut v, "files", s.t("Include files"), s.words.count(s.sharing.file_count, "{0} files, {1}", [file_size(s.sharing.file_bytes)]), s.sharing.with_files, true, c, .Sharing { msg: .WithFiles })
-                app.look.rule(mut v, "r files", c)
+                row_rule(mut v, "r files", c)
             }
             if alone {
-                words_row(mut v, "last", s.last_backup(k), c.soft)
-                app.look.rule(mut v, "r last", c)
+                words_row(mut v, "last", s.last_backup(k), c.dim)
+                row_rule(mut v, "r last", c)
                 if k.auto is .Some(a) {
-                    words_row(mut v, "to", s.words.with("Backs up to “{0}” after every change, replacing the last backup.", [s.kept_folder()]), c.soft)
-                    app.look.rule(mut v, "r to", c)
-                    if s.sharing.auto_failed { words_row(mut v, "failed", s.t("Automatic backup failed. Choose the folder again."), c.review); app.look.rule(mut v, "r failed", c) }
+                    words_row(mut v, "to", s.words.with("Backs up to “{0}” after every change, replacing the last backup.", [s.kept_folder()]), c.dim)
+                    row_rule(mut v, "r to", c)
+                    if s.sharing.auto_failed { words_row(mut v, "failed", s.t("Automatic backup failed. Choose the folder again."), c.review); row_rule(mut v, "r failed", c) }
                     row_button(s, mut v, "change", "Change backup folder…", .Link, on, c, .Sharing { msg: .AutoFolder })
-                    app.look.rule(mut v, "r change", c)
+                    row_rule(mut v, "r change", c)
                     row_button(s, mut v, "stop", "Stop automatic backup", .Link, on, c, .Sharing { msg: .AutoStop })
                 } else { row_button(s, mut v, "auto", "Back up automatically…", .Link, on, c, .Sharing { msg: .AutoFolder }) }
-                app.look.rule(mut v, "r auto", c)
+                row_rule(mut v, "r auto", c)
             }
             row_button(s, mut v, "save", "Save encrypted backup…", .Link, on, c, .Sharing { msg: .Backup })
-            app.look.rule(mut v, "r save", c)
+            row_rule(mut v, "r save", c)
             row_button(s, mut v, "restore", "Restore from backup…", .Link, on, c, .Sharing { msg: .Restore })
-            app.look.rule(mut v, "r restore", c)
+            row_rule(mut v, "r restore", c)
             row_button(s, mut v, "csv", "Export passwords as CSV…", .Link, on, c, .Sharing { msg: .AskCsv })
-            if !s.sharing.said.is_empty() { app.look.rule(mut v, "r csv", c); words_row(mut v, "said", s.sharing.said, c.soft) }
+            if !s.sharing.said.is_empty() { row_rule(mut v, "r csv", c); words_row(mut v, "said", s.sharing.said, c.dim) }
         }
         footer(mut v, "what", s.t("A backup is encrypted. It opens only in this vault, unlocked with two of your devices. Restoring adds what is missing and never undoes a newer change."), c)
         apart(mut v, "before keys")
@@ -141,12 +153,12 @@ pub fn App.banners_height(s: App) -> f32 {
     h
 }
 
-/// 10 round the text and the buttons, 10 between them, and 8 under it all.
+/// 10 round the text and the buttons, 10 between them, and 10 under it all.
 fn App.banner_height(s: App, line: str) -> f32 {
-    // About 6.6 points a character at 13: two lines on a narrow window, three on the smallest.
-    let across = std.num.max(s.column() - 68.0, 120.0)
-    let lines = (line.len().to_f32() * 6.6 / across).to_u64() + 1
-    lines.to_f32() * 19.0 + 70.0
+    // About 6.9 points a character at 13: two lines on a narrow window, three on the smallest.
+    let across = std.num.max(s.column() - 50.0, 120.0)
+    let lines = (line.len().to_f32() * 6.9 / across).to_u64() + 1
+    lines.to_f32() * 16.0 + 64.0
 }
 
 fn App.due_line(s: App) -> str {
@@ -158,23 +170,23 @@ fn App.due_line(s: App) -> str {
 
 pub fn draw_banners(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     for d in s.lost_devices() {
-        v.col("lost${d.id}", ui.Box { h: .Fixed { pt: s.banner_height(s.lost_line(d)) }, pad: ui.Insets { left: 16.0, top: 0.0, right: 16.0, bottom: 8.0 } }) { mut v =>
-            let st = v.style(ui.Style { bg: .Some(c.high), radius: 10.0, pad: ui.Insets.xy(12.0, 4.0) })
+        v.col("lost${d.id}", ui.Box { h: .Fixed { pt: s.banner_height(s.lost_line(d)) }, pad: ui.Insets { left: 16.0, top: 0.0, right: 16.0, bottom: 10.0 } }) { mut v =>
+            let st = v.style(ui.Style { bg: .Some(c.box), corners: .Squircle, radius: app.look.BOX_ROUND, pad: ui.Insets.xy(10.0, 4.0) })
             v.col("in", ui.Box { style: st, h: .Fill }) { mut v => lost_card(s, mut v, d, c) }
         }
     }
     if !s.backup_due() { return }
     let line = s.due_line()
-    v.col("due", ui.Box { h: .Fixed { pt: s.banner_height(line) }, pad: ui.Insets { left: 16.0, top: 0.0, right: 16.0, bottom: 8.0 } }) { mut v =>
-        let st = v.style(ui.Style { bg: .Some(c.high), radius: 10.0, pad: ui.Insets.xy(12.0, 10.0) })
-        v.col("in", ui.Box { style: st, h: .Fill, gap: 10.0 }) { mut v =>
-            v.row("why", ui.Box { gap: 8.0 }) { mut v =>
-                app.look.symbol(mut v, "s", "externaldrive.badge.exclamationmark", 13.0, c.review)
+    v.col("due", ui.Box { h: .Fixed { pt: s.banner_height(line) }, pad: ui.Insets { left: 16.0, top: 0.0, right: 16.0, bottom: 10.0 } }) { mut v =>
+        v.col("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), corners: .Squircle, radius: app.look.BOX_ROUND, pad: ui.Insets.all(10.0) }), h: .Fill, gap: 10.0 }) { mut v =>
+            v.row("why", ui.Box { gap: 11.0 }) { mut v =>
+                // The sign's own picture stands a little low.
+                v.row("sign", ui.Box { w: .Fixed { pt: 17.5 }, h: .Fixed { pt: 16.0 }, align: .Center, justify: .Center, pad: ui.Insets { left: 0.0, top: 2.5, right: 0.0, bottom: 0.0 } }) { mut v => app.look.symbol(mut v, "s", "externaldrive.badge.exclamationmark", app.look.BODY, c.review) }
                 app.look.wrap(mut v, "t", line, app.look.BODY, c.review)
             }
             v.row("do", ui.Box { gap: 16.0 }) { mut v =>
-                say_button(s, mut v, "save", "Back up", .Link, !s.sharing.busy, c, .Sharing { msg: .Backup })
-                say_button(s, mut v, "not", "Not now", .Link, true, c, .Sharing { msg: .NotNow })
+                form_button(mut v, "save", s.t("Back up"), .Link, !s.sharing.busy, c, .Sharing { msg: .Backup })
+                form_button(mut v, "not", s.t("Not now"), .Link, true, c, .Sharing { msg: .NotNow })
             }
         }
     }
@@ -182,20 +194,20 @@ pub fn draw_banners(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 
 // ----------------------------------------------------------------- sheets
 
-pub fn draw_ask_csv(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    question(s, mut v, s.t("Export every password in plain text?"), s.t("The CSV is not encrypted: anyone who gets the file can read every password in it. Delete it as soon as the other app has imported it."), "Export CSV", true, c, .Sharing { msg: .Csv })
+fn ask_csv(s: App) -> AskBox {
+    AskBox { title: s.t("Export every password in plain text?"), text: s.t("The CSV is not encrypted: anyone who gets the file can read every password in it. Delete it as soon as the other app has imported it."), go: "Export CSV", on: true, msg: .Sharing { msg: .Csv } }
 }
 
-pub fn draw_csv_saved(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+fn ask_csv_saved(s: App) -> AskBox {
     let name = if s.sharing.csv is .Some(f) { f.0.clone() } else { "" }
-    question_with(s, mut v, s.t("CSV saved"), s.words.with("{0} holds every password in plain text. Delete it as soon as the other app has imported it.", [name]), ("Keep", .Sharing { msg: .KeepCsv }), "Move CSV to Trash", !s.sharing.busy, c, .Sharing { msg: .TrashCsv }) { _v => () }
+    AskBox { title: s.t("CSV saved"), text: s.words.with("{0} holds every password in plain text. Delete it as soon as the other app has imported it.", [name]), no: .Some(("Keep", .Sharing { msg: .KeepCsv })), go: "Move CSV to Trash", on: !s.sharing.busy, msg: .Sharing { msg: .TrashCsv } }
 }
 
 fn logins(s: App, n: u64) -> str { s.words.count(n, "{0} logins", []) }
 
 pub fn draw_import(s: App, mut v: ui.View<Msg>, p: app.bring.Plan, c: app.look.Ink) {
     let on = p.count > 0 && !s.sharing.busy
-    sheet(s, mut v, s.t("Import passwords"), 0.0, c, { mut v =>
+    sheet(s, mut v, s.t("Import passwords"), 485.0, c, { mut v =>
         if s.sharing.imported.is_some() { say_button(s, mut v, "go", "Done", .Filled, true, c, .Cancel) } else { sheet_buttons(s, mut v, "Import", on, c, .Sharing { msg: .Import }) }
     }) { mut v =>
         if s.sharing.imported is .Some(n) {
@@ -205,32 +217,31 @@ pub fn draw_import(s: App, mut v: ui.View<Msg>, p: app.bring.Plan, c: app.look.I
             }
             if p.exchanged { return }
             app.look.section(mut v, "file", "", c) { mut v =>
-                if s.sharing.file_gone { app.look.say(mut v, "gone", s.t("Moved to the Trash"), app.look.BODY, ui.FACE_REGULAR, c.soft) }
+                if s.sharing.file_gone { app.look.say(mut v, "gone", s.t("Moved to the Trash"), app.look.BODY, ui.FACE_REGULAR, c.dim) }
                 else { row_button(s, mut v, "trash", "Move CSV to Trash", .Danger, !s.sharing.busy, c, .Sharing { msg: .TrashImport }) }
             }
             footer(mut v, "why", "${s.words.with("{0} holds every password in plain text.", [p.source.clone()])} ${s.t(if s.sharing.file_gone { "Empty the Trash too." } else { "Delete it now that the logins are in Vulti." })}".trim(), c)
             return
         }
-        v.col("in", ui.Box { gap: 14.0 }) { mut v =>
-            app.look.section(mut v, "sum", if p.exchanged { s.words.with("From {0}", [if p.source.is_empty() { s.t("Another app") } else { p.source.clone() }]) } else { p.source.clone() }, c) { mut v =>
-                plain_row(mut v, "new", s.t("New"), logins(s, p.count), c)
-                if p.duplicates > 0 { plain_row(mut v, "have", s.t("Already in Vulti"), "${p.duplicates}", c) }
-                if p.repeated > 0 { plain_row(mut v, "twice", s.t("Repeated in the file"), "${p.repeated}", c) }
-                if p.unusable > 0 { plain_row(mut v, "empty", s.t("Empty rows skipped"), "${p.unusable}", c) }
-                if p.skipped > 0 { plain_row(mut v, "other", s.t("Passkeys and other items skipped"), "${p.skipped}", c) }
+        app.look.section_at(mut v, "sum", if p.exchanged { s.words.with("From {0}", [if p.source.is_empty() { s.t("Another app") } else { p.source.clone() }]) } else { p.source.clone() }, 0.0, c) { mut v =>
+            plain_row(mut v, "new", s.t("New"), logins(s, p.count), c)
+            for (key, name, n) in [("have", "Already in Vulti", p.duplicates), ("twice", "Repeated in the file", p.repeated), ("empty", "Empty rows skipped", p.unusable), ("other", "Passkeys and other items skipped", p.skipped)] {
+                if n > 0 { row_rule(mut v, "r$key", c); plain_row(mut v, key, s.t(name), "$n", c) }
             }
-            if p.no_passwords { app.look.wrap(mut v, "none", s.t("No row of this file has a password. If it should have them, export it again."), app.look.SMALL, c.error) }
-            if p.count > 0 {
-                app.look.section(mut v, "list", s.t("To import"), c) { mut v =>
-                    for i in 0..p.listed.len() {
-                        v.col_ix(i, ui.Box { gap: 2.0, pad: ui.Insets.xy(0.0, 5.0) }) { mut v =>
-                            let host = if p.listed[i].0.is_empty() { s.t("Note") } else { p.listed[i].0.clone() }
-                            app.look.say(mut v, "h", app.look.fit(mut v, host, app.look.font(app.look.BODY, ui.FACE_REGULAR), 330.0), app.look.BODY, ui.FACE_REGULAR, c.text)
-                            if !p.listed[i].1.is_empty() { app.look.say(mut v, "u", app.look.fit(mut v, p.listed[i].1, app.look.font(CAPTION, ui.FACE_REGULAR), 330.0), CAPTION, ui.FACE_REGULAR, c.soft) }
-                        }
+        }
+        if p.no_passwords { v.row("none", ui.Box { pad: ui.Insets.xy(10.0, 0.0) }) { mut v => app.look.wrap(mut v, "t", s.t("No row of this file has a password. If it should have them, export it again."), app.look.SUB, c.error) } }
+        if p.count > 0 {
+            app.look.section(mut v, "list", s.t("To import"), c) { mut v =>
+                for i in 0..p.listed.len() {
+                    if i > 0 { row_rule(mut v, "r$i", c) }
+                    let host = if p.listed[i].0.is_empty() { s.t("Note") } else { p.listed[i].0.clone() }
+                    let who = p.listed[i].1
+                    v.col_ix(i, ui.Box { h: .Fixed { pt: if who.is_empty() { PLAIN_ROW } else { TWO_LINES } }, gap: 2.0, justify: .Center }) { mut v =>
+                        app.look.say(mut v, "h", app.look.fit(mut v, host, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.sheet_wide() - 60.0), app.look.BODY, ui.FACE_REGULAR, c.word)
+                        if !who.is_empty() { app.look.say(mut v, "u", app.look.fit(mut v, who, app.look.font(app.look.SMALL, ui.FACE_REGULAR), s.sheet_wide() - 60.0), app.look.SMALL, ui.FACE_REGULAR, c.dim) }
                     }
-                    if p.count > p.listed.len() { app.look.say(mut v, "more", s.words.with("and {0} more", ["${p.count - p.listed.len()}"]), app.look.BODY, ui.FACE_REGULAR, c.soft) }
                 }
+                if p.count > p.listed.len() { row_rule(mut v, "rmore", c); words_row(mut v, "more", s.words.with("and {0} more", ["${p.count - p.listed.len()}"]), c.dim) }
             }
         }
     }

@@ -32,19 +32,19 @@ pub fn settings_devices(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let lost = s.lost_devices()
     app.look.section(mut v, "devices", s.t("This vault"), c) { mut v =>
         v.row("name", ui.Box { h: .Fixed { pt: 36.0 }, gap: 10.0, align: .Center }) { mut v =>
-            app.look.say(mut v, "label", s.t("Name"), app.look.BODY, ui.FACE_REGULAR, c.text)
+            app.look.say(mut v, "label", s.t("Name"), app.look.BODY, ui.FACE_REGULAR, c.word)
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-            app.look.say(mut v, "value", app.look.fit(mut v, s.open.stored.name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.column() - 150.0), app.look.BODY, ui.FACE_REGULAR, c.soft)
+            app.look.say(mut v, "value", app.look.fit(mut v, s.open.stored.name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.column() - 150.0), app.look.BODY, ui.FACE_REGULAR, c.dim)
             say_button(s, mut v, "edit", "Edit", .Link, true, c, .Sharing { msg: .Page { page: .Rename } })
         }
         for d in s.device_rows() {
             let when = if d.this { s.t("This device") } else if d.synced_at is .Some(at) { s.words.with("Synced {0}", [app.devices.ago(s.words, at, s.now)]) } else { s.t("Not synced yet") }
-            app.look.rule(mut v, "r${d.id}", c)
+            row_rule(mut v, "r${d.id}", c)
             v.row("d${d.id}", ui.Box { min_h: 36.0, gap: 10.0, align: .Center }) { mut v =>
-                app.look.say(mut v, "label", app.look.fit(mut v, d.name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.column() - 190.0), app.look.BODY, ui.FACE_REGULAR, c.text)
+                app.look.say(mut v, "label", app.look.fit(mut v, d.name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.column() - 190.0), app.look.BODY, ui.FACE_REGULAR, c.word)
                 v.decorative()
                 v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-                app.look.say(mut v, "value", when, app.look.BODY, ui.FACE_REGULAR, c.soft)
+                app.look.say(mut v, "value", when, app.look.BODY, ui.FACE_REGULAR, c.dim)
                 v.decorative()
             }
             v.describe_combined()
@@ -52,9 +52,9 @@ pub fn settings_devices(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             for l in lost { if l.id == d.id { lost_card(s, mut v, l, c) } }
         }
         app.system.cosigner_rows(s, mut v, c)
-        app.look.rule(mut v, "rk", c)
+        row_rule(mut v, "rk", c)
         plain_row(mut v, "keys", s.t("Key storage"), s.t(if s.sharing.enclave { "Secure Enclave" } else { "Software" }), c)
-        app.look.rule(mut v, "ra", c)
+        row_rule(mut v, "ra", c)
         opens(mut v, "activity", "clock.arrow.circlepath", s.t("Activity"), s.t("Unlocks, Gets and changes, on each device"), c, .Items { msg: .Page { page: .Activity } })
     }
     app.look.section(mut v, "add", "", c) { mut v => v.row("row", ui.Box { h: .Fixed { pt: 52.0 }, align: .Center }) { mut v =>
@@ -75,8 +75,7 @@ pub fn draw_rename(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let ready = s.name_ok(NAME) && s.names_same()
     // In the sheet of Settings: in the middle of that.
     scroll_middle(mut v, "page", 28.0, 24.0, { mut v =>
-        app.look.badge(mut v, "pencil", c)
-        app.look.guide(mut v, s.t("Rename vault"), if s.open.stored.one_device() { "" } else { s.t(if s.open.stored.roster.len() == 2 { "Needs your other device" } else { "Needs both other devices" }) }, c)
+        app.look.badged(mut v, "pencil", s.t("Rename vault"), if s.open.stored.one_device() { "" } else { s.t(if s.open.stored.roster.len() == 2 { "Needs your other device" } else { "Needs both other devices" }) }, c)
         v.col("fields", ui.Box { gap: 14.0, max_w: 400.0 }) { mut v =>
             secret(s, mut v, NAME, s.t("New name"), "key", 60.0, false, true, c)
             secret(s, mut v, AGAIN, s.t("New name again"), "key", 60.0, false, true, c)
@@ -165,10 +164,10 @@ fn link_status(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         v.col("face", ui.Box { h: .Fill, gap: 1.0, align: .Center, justify: .Center }) { mut v =>
             v.row("to", ui.Box { w: .Hug, gap: 6.0, align: .Center }) { mut v =>
                 v.rect("dot", ui.Box { style: v.style(ui.Style { bg: .Some(if s.sharing.linked.is_empty() { c.soft } else { c.green }), radius: 4.0 }), w: .Fixed { pt: 8.0 }, h: .Fixed { pt: 8.0 } })
-                app.look.say(mut v, "t", app.look.fit(mut v, to, app.look.font(app.look.SMALL - 1.0, ui.FACE_REGULAR), s.w - 48.0), app.look.SMALL - 1.0, ui.FACE_REGULAR, c.text)
+                app.look.say(mut v, "t", app.look.fit(mut v, to, app.look.font(app.look.SMALL, ui.FACE_REGULAR), s.w - 48.0), app.look.SMALL, ui.FACE_REGULAR, c.text)
                 v.decorative()
             }
-            if !at.is_empty() { app.look.say(mut v, "at", at, app.look.SMALL - 1.0, ui.FACE_REGULAR, c.soft); v.decorative() }
+            if !at.is_empty() { app.look.say(mut v, "at", at, app.look.SMALL, ui.FACE_REGULAR, c.soft); v.decorative() }
         }
     }
 }

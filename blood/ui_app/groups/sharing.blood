@@ -413,7 +413,7 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
     if m is .ChooseImage { if (s.screen == .Scanning || s.screen == .KeyOpen || (s.screen is .CheckKey { code: false }) || (s.screen == .EmergencyPicture && s.picture.is_none() && !s.hiding)) && s.no_panel() { if s.menu == app.MENU_UPLOAD { s.menu = 0 }; s.todo.push(.Sharing { work: .ChooseImage }) }; return }
     if m is .Refresh { yes } { if s.screen is .Sharing { screen } { if screen is .RefreshAsk { .. } { s.todo.push(.Sharing { work: .Refresh { yes } }) } }; return }
     if m is .LinkCode { if s.open.there() && s.screen == .Unlocked && !s.by_key && s.sheet == .None { s.todo.push(.Sharing { work: .LinkCode }) }; return }
-    if m is .KeyForm { picture } { if s.offers_picture() && s.screen == .EmergencyForm && !s.is_running("seal") { s.sharing.pics.as_picture = picture; s.typed[app.PHRASE].wipe(); s.typed[app.PHRASE_AGAIN].wipe(); if !picture { c.focus(s.field_id(app.PHRASE)) } }; return }
+    if m is .KeyForm { picture } { if s.offers_picture() && s.screen == .EmergencyForm && !s.is_running("seal") { s.sharing.pics.as_picture = picture; s.typed[app.PHRASE].wipe(); s.typed[app.PHRASE_AGAIN].wipe(); if !picture { s.enter(app.PHRASE, mut c) } }; return }
     if m is .KeyDrag { held, far } { app.key_dragged(mut s, held, far); return }
     if m is .OtherPicture { if s.can_change_picture() && !s.hiding { s.drop_picture(); s.picture_error = "" }; return }
     if m is .GoOn { if s.screen == (app.Screen.Sharing { screen: .RootAsk }) { s.todo.push(.Sharing { work: .GoOn }) }; return }
@@ -433,7 +433,7 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
             if page is .Share { app.system.list_accounts(mut s) }
             if page is .Member { id } { app.system.bot_page(mut s, id) }
             if page == .Backup { s.sharing.said = ""; begin(mut s, .Count) }
-            if page == .Rename { s.error = ""; for at in [app.NAME, app.AGAIN] { s.typed[at].wipe() }; c.focus(s.field_id(app.NAME)) }
+            if page == .Rename { s.error = ""; for at in [app.NAME, app.AGAIN] { s.typed[at].wipe() }; s.enter(app.NAME, mut c) }
         }
         .WithFiles => s.sharing.with_files = !s.sharing.with_files,
         .Backup => { s.sharing.said = ""; begin(mut s, .Backup) }
@@ -977,7 +977,7 @@ pub fn waits(s: app.App) -> bool { s.sharing.auto_at.is_some() || s.sharing.setu
 
 pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) { match p { .Backup => app.draw_backup(s, mut v, c), .Rename => app.draw_rename(s, mut v, c), .Share => app.draw_share(s, mut v, c), .ShareKind { kind, member } => app.draw_share_kind(s, mut v, kind, member, c), .Member { id } => app.draw_member(s, mut v, id, c) } }
 pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink) {
-    match t { .AskCsv => app.draw_ask_csv(s, mut v, c), .CsvSaved => app.draw_csv_saved(s, mut v, c), .Import => if s.sharing.plan is .Some(p) { app.draw_import(s, mut v, p, c) }, .Inbox => app.draw_inbox(s, mut v, c), .AskRemove { id } => app.draw_ask_remove(s, mut v, id, c), .AskLeave => app.draw_ask_leave(s, mut v, c) }
+    match t { .AskCsv => app.draw_asked_now(s, mut v, c), .CsvSaved => app.draw_asked_now(s, mut v, c), .Import => if s.sharing.plan is .Some(p) { app.draw_import(s, mut v, p, c) }, .Inbox => app.draw_inbox(s, mut v, c), .AskRemove { id } => app.draw_asked_now(s, mut v, c), .AskLeave => app.draw_asked_now(s, mut v, c) }
 }
 pub fn draw_screen(s: app.App, mut v: ui.View<app.Msg>, t: Screen, c: app.look.Ink) {
     v.key(.Escape, ui.Mods {}, .Done)

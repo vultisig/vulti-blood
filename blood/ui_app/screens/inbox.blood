@@ -101,19 +101,21 @@ pub fn App.inbox_opened(mut s: App, move got: Option<Inbox>, locked: bool) {
 // ---------------------------------------------------------------- the tray
 
 /// `InboxButton`, `side` wide and high.
-fn inbox_button(s: App, mut v: ui.View<Msg>, side: f32, ink: ui.Color, c: app.look.Ink) {
+fn inbox_button(s: App, mut v: ui.View<Msg>, side: f32, pt: f32, ink: ui.Color, c: app.look.Ink) {
     let n = s.sharing.unsynced + s.sharing.news
     v.stack("inbox", ui.Box.fixed(side, side)) { mut v =>
-        let st = v.style(ui.Style { radius: 6.0, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(ink.with_alpha(0.12)), pressed_bg: .Some(ink.with_alpha(0.2)) })
+        let st = v.style(ui.Style { radius: 6.0, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()) })
         v.button_box("do", if n > 0 { s.words.with("Inbox, {0} pending", ["$n"]) } else { s.t("Inbox") }, .Fill, .Fill, st, .Sharing { msg: .Inbox })
-        v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+        v.row("face", ui.Box { style: app.look.face_of(mut v), h: .Fill, align: .Center, justify: .Center }) { mut v =>
             v.decorative()
-            app.look.symbol(mut v, "icon", if n > 0 { "tray.full" } else { "tray" }, side * 0.43, ink)
+            app.look.symbol_as(mut v, "icon", if n > 0 { "tray.full" } else { "tray" }, pt, 1u8, ink)
         }
         if n > 0 {
-            v.row("count", ui.Box { h: .Fill, align: .Start, justify: .End }) { mut v =>
+            v.row("count", ui.Box { h: .Fill, align: .Start, justify: .End, pad: ui.Insets { left: 0.0, top: 4.0, right: 2.0, bottom: 0.0 } }) { mut v =>
                 v.decorative()
-                app.look.mark(mut v, "n", if n > 99 { "99+" } else { "$n" }, "", 9.0, ui.FACE_BOLD, ui.Insets.xy(4.0, 1.5), c.primary, c.on_primary)
+                v.row("n", ui.Box { style: v.style(ui.Style { corners: .Capsule, bg: .Some(c.primary), pad: ui.Insets.xy(5.0, 0.0) }), w: .Hug, min_w: 18.0, h: .Fixed { pt: 18.0 }, align: .Center, justify: .Center }) { mut v =>
+                    app.look.say(mut v, "t", if n > 99 { "99+" } else { "$n" }, app.look.SMALL, ui.FACE_BOLD, c.on_primary)
+                }
             }
         }
     }
@@ -121,7 +123,7 @@ fn inbox_button(s: App, mut v: ui.View<Msg>, side: f32, ink: ui.Color, c: app.lo
 
 /// On the locked home: over it, at the top right (RootView.swift 944-954).
 fn inbox_corner(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    v.row("corner", ui.Box { h: .Fixed { pt: 50.0 }, align: .Start, justify: .End, pad: ui.Insets { left: 0.0, top: 6.0, right: 10.0, bottom: 0.0 } }) { mut v => inbox_button(s, mut v, 44.0, c.soft, c) }
+    v.row("corner", ui.Box { h: .Fixed { pt: s.title_bar() + 50.0 }, align: .Start, justify: .End, pad: ui.Insets { left: 0.0, top: s.title_bar() + 6.0, right: 10.0, bottom: 0.0 } }) { mut v => inbox_button(s, mut v, 44.0, 19.0, c.soft, c) }
 }
 
 /// While the way does not say how it goes nothing is said of it: no empty brackets.
@@ -132,7 +134,7 @@ fn synced_line(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let a = s.sharing.auto
     let there = s.sharing.unsynced == 0 && !a.synced_said.is_empty()
     if !there && s.h < 500.0 { return }
-    v.row("synced", ui.Box { h: .Fixed { pt: 24.0 }, align: .Center, justify: .Center }) { mut v =>
+    v.row("synced", ui.Box { h: .Fixed { pt: 32.0 }, align: .Center, justify: .Center }) { mut v =>
         if there { app.look.hint(mut v, "t", bracketed("${s.words.with("Synced {0}", [a.synced_said.clone()])} (${if a.synced_way.is_empty() { "" } else { s.t(a.synced_way) }})"), c) }
     }
 }

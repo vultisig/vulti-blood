@@ -81,6 +81,8 @@ pub fn Screen.kind(s: Screen) -> str {
     SetupKey
     AskDelete { id: str }
     AskVault
+    /// A label of the user's own, over a login's page or its form (`LabelPicker`).
+    AskLabel
     Items { sheet: app.items.Sheet }
     Sharing { sheet: app.sharing.Sheet }
     System { sheet: app.system.Sheet }
@@ -177,6 +179,8 @@ pub enum Msg {
     // Menus the app draws.
     Menu { which: u8 }
     MenuClosed
+    /// The pointer came to a button that opens a menu: where that would be; of a field with choices, that of field `at`.
+    MenuAt { x: f32, y: f32, which: u8, at: u64 = 0 }
     // Forms.
     Add
     AddItem { kind: str }
@@ -186,6 +190,8 @@ pub enum Msg {
     Quick
     Alone
     ToSetupKey
+    OwnLabel
+    UseLabel
     AddKey
     NoCode
     Label { label: str }
@@ -244,6 +250,7 @@ pub enum Do {
     SaveLogin
     SaveItem
     Retire { id: str, on: bool }
+    Relabel { id: str, label: str }
     Decoy { id: str, on: bool }
     DecoyRetired { on: bool }
     Delete { id: str }
@@ -273,6 +280,8 @@ pub const MENU_KIND: u8 = 3
 pub const MENU_LABEL: u8 = 4
 pub const MENU_CHOICE: u8 = 5
 pub const MENU_WAYS: u8 = 11
+/// » of a narrow window: what else the bar has.
+pub const MENU_MORE: u8 = 12
 /// Of `Upload a picture`, on the picture key's screen.
 pub const MENU_UPLOAD: u8 = 10
 pub const MENU_FACTOR: u8 = 6
@@ -291,6 +300,9 @@ pub struct App {
     factor: str = ""
     /// The screen the cursor was last put in the first field of.
     begun: u8 = 0
+    /// The sheet whose first field had the cursor put in it: its number, and whether it is the setup key's, which lies over a form.
+    begun_sheet: u64 = 0
+    begun_key: bool = false
     /// The code of the key screen fills the window (`FullScreenOnTap`).
     big: bool = false
     /// The uses of the entry whose page is up, by its id.
@@ -404,6 +416,11 @@ pub struct App {
     copied: str = ""
     /// The main window is declared.
     window: bool = true
+    /// The system has the menus: there is a window of its. And where one opens.
+    real: bool = false
+    menu_at: app.MenuPlace = app.MenuPlace {}
+    /// The search was opened in a bar that has no room for it.
+    finding: bool = false
     /// The system asks for less motion.
     still: bool = false
     /// The window is to ask how long nobody has touched anything.
@@ -649,12 +666,14 @@ pub const ROW: f32 = 51.0
 /// A heading: 30 over it, 16, and 10 under it.
 pub const HEAD: f32 = 56.0
 /// Under the list: how the vault was opened, and Add device.
-pub const FOOT: f32 = 34.0
+pub const FOOT: f32 = 40.0
 pub const TILE: f32 = 60.0
 /// The column of the grouped form, and what is left beside it at the least.
 pub const COLUMN: f32 = 704.0
 const ASIDE: f32 = 20.0
 const PILLS: f32 = 44.0
+/// The same with a (?) in it, which is 32 high.
+const PILLS_HELP: f32 = 51.5
 const HEALTH: f32 = 36.0
 const GAP: f32 = 10.0
 
@@ -674,14 +693,17 @@ fn App.sheet_page(s: App) -> Option<f32> {
     })
 }
 /// The room of the page that is shown.
-pub fn App.page_wide(s: App) -> f32 { if s.sheet_page().is_some() { std.num.min(470.0, s.w - 16.0) } else { s.w } }
+pub fn App.page_wide(s: App) -> f32 { if s.sheet_page().is_some() { std.num.min(470.0, s.w) } else { s.w } }
 pub fn App.page_high(s: App) -> f32 { if s.sheet_page() is .Some(h) { std.num.min(h, s.h - 16.0) } else { s.h } }
 
 /// Where the bar begins, clear of the window's own three buttons, whose centres are at 26, 49 and 72.
 fn App.bar_left(s: App) -> f32 { if s.w < 400.0 { 84.0 } else { 96.0 } }
-/// The bar at the top of the window; with a line of its own for the search where the window has no room for it beside the menus.
-pub fn App.bar_high(s: App) -> f32 { if s.search_apart() { 96.0 } else { 52.0 } }
-fn App.search_apart(s: App) -> bool { s.w < 640.0 }
+/// The bar at the top of the window. As the system's own: where it has no room the search is a sign alone until it is pressed, and then the menus are one, ».
+pub fn App.bar_high(_s: App) -> f32 { 52.0 }
+fn App.search_shut(s: App) -> bool { s.w < 640.0 && !s.finding && s.fields[SEARCH].value.is_empty() }
+/// The search has the whole of the bar.
+fn App.search_alone(s: App) -> bool { s.w < 640.0 && !s.search_shut() }
+fn App.menus_one(s: App) -> bool { s.w < 540.0 }
 
 /// How many letter tiles stand beside one another.
 pub fn App.tiles_across(s: App) -> u64 { std.num.max(s.column() / TILE, 1.0).to_u64() }
@@ -699,16 +721,24 @@ fn App.high_at(s: App, i: u64) -> f32 { s.height_of(s.lines[i]) + if is_row(s.li
 fn is_row(l: app.listing.Line) -> bool { match l { .Entry { .. } | .Site { .. } | .More { .. } => true, _ => false } }
 
 /// Between the bar and the foot.
-pub fn App.list_height(s: App) -> f32 { std.num.max(s.h - s.bar_high() - FOOT, ROW) }
+pub fn App.list_height(s: App) -> f32 { std.num.max(s.h - s.bar_high() - s.foot_high(), ROW) }
 
-/// "with me" has a line of its own under the pills where they leave it no room.
-fn App.pills_two(s: App) -> bool { s.sharing.ship.is_some() && !s.items.files && s.column() < 380.0 }
-fn App.pills_high(s: App) -> f32 { if s.pills_two() { PILLS + 38.0 } else if s.items.files && !s.items.folder.is_empty() { PILLS + 4.0 } else { PILLS } }
+/// "with me" has a line of its own under the pills where they leave it no room, and in the smallest window the switch of the two sides too.
+fn App.pills_two(s: App) -> bool { !s.items.files && (s.pills_tight() || (s.sharing.ship.is_some() && s.column() < 380.0)) }
+fn App.pills_tight(s: App) -> bool { s.column() < 300.0 }
+/// Their row alone: a (?) is higher than the segments, and is gone once it was read; the arrow back from a folder is 28.
+fn App.pills_one(s: App) -> f32 {
+    if s.items.files { return if s.items.folder.is_empty() { PILLS } else { PILLS + 4.0 } }
+    if app.system.has_help(s, if s.pill_on(app.listing.ALL) { .Vault } else if s.pill_on(app.listing.DECOY) { .Decoy } else { .Sharing }) { PILLS_HELP } else { PILLS }
+}
+fn App.pills_high(s: App) -> f32 { s.pills_one() + s.decoy_line_high() + if s.pills_two() { 38.0 } else { 0.0 } }
+/// The bar at the foot: 6 over and under one line, or the two of a linked vault.
+pub fn App.foot_high(s: App) -> f32 { if s.by_key || s.sharing.linked_said.is_empty() { 25.0 } else { FOOT } }
 
 /// Twenty under the bar, the pills, what is to be known, and Password health.
-fn App.top_high(s: App) -> f32 { ASIDE + s.pills_high() + GAP + s.over_list() + HEALTH }
+fn App.top_high(s: App) -> f32 { ASIDE + s.pills_high() + GAP + s.over_list() + if s.shows_health() { HEALTH } else { -GAP } }
 /// The same over the files and over another person's logins, which have a list of their own: it scrolls where three rows would not be left.
-fn App.fixed_high(s: App) -> f32 { std.num.min(ASIDE + s.pills_high() + GAP + s.over_list(), std.num.max(s.h - s.bar_high() - FOOT - 3.0 * ROW, ROW)) }
+fn App.fixed_high(s: App) -> f32 { std.num.min(ASIDE + s.pills_high() + GAP + s.over_list(), std.num.max(s.h - s.bar_high() - s.foot_high() - 3.0 * ROW, ROW)) }
 
 /// How high the lines over the list are together.
 pub fn App.over_list(s: App) -> f32 {
@@ -864,6 +894,7 @@ pub fn App.can_save(s: App) -> bool {
         .Item { .. } => !s.keeping() && s.item_can_save(),
         .SetupKey => !s.typed[KEY].is_empty()
         .AskVault => s.fields[WORD].value == "DELETE"
+        .AskLabel => !(vault.clean_label(s.fields[WORD].value) ?? "").is_empty()
         _ => true
     }
 }
@@ -949,7 +980,40 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     // A page may be opened with nothing else changed.
     if !s.path.is_empty() { if s.path[s.path.len() - 1] is .Entry { id } { if !(if s.uses is .Some(u) { u.0 == id } else { false }) { s.count_uses() } } }
     let (here, at) = s.first_field()
-    if here != s.begun { s.begun = here; if here != 0 { c.focus(s.field_id(at)) } }
+    if here != s.begun { s.begun = here; if here != 0 { s.enter(at, mut c) } }
+    let (no, key) = (s.sheet_no, s.sheet == .SetupKey)
+    let fresh = no != 0 && (no != s.begun_sheet || (key && !s.begun_key))
+    s.begun_sheet = no
+    s.begun_key = key
+    if fresh { begin_sheet(mut s, mut c) }
+}
+
+/// A window of a Mac opens with the cursor in its first field, and what is in it selected.
+fn begin_sheet(mut s: App, mut c: ui.Cmds<Msg>) {
+    let rows = s.base().child("sheet").child("in").child("mid").child("panel").child(s.rows_key())
+    if s.sheet == .SetupKey { s.enter(KEY, mut c); return }
+    let titled = false
+    if s.sheet is .Item { kind, .. } {
+        let kinds = item.KINDS
+        let .Some(k) = item.kind(kinds, kind) else { return }
+        titled = k.titled
+        if !titled {
+            if k.fields.len() > 0 && !k.fields[0].date && k.fields[0].choices.is_empty() && !s.items.covered.contains(ITEM) { s.enter(ITEM, mut c) }
+            return
+        }
+    }
+    if titled { s.fields[SITE].select_all(); c.focus(rows.child("title").child("rows").child("f$SITE").child("in")); return }
+    if s.sheet is .Login { .. } {
+        let at = if s.edits_found() { USER } else { SITE }
+        s.fields[at].select_all()
+        c.focus(rows.child("main").child("s").child("rows").child("f$at").child("in"))
+        return
+    }
+    if s.sheet is .Items { sheet } {
+        let box = match sheet { .NewFolder { .. } | .Rename { .. } => "name", .File { .. } => "label", _ => { return } }
+        s.items.name.select_all()
+        c.focus(rows.child(box).child("rows").child("named").child("in"))
+    }
 }
 
 /// The toolkit keeps by its id how far a page is scrolled, and has no word to put it back. So each page and each sheet that is
@@ -1038,7 +1102,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         } },
         .Erase { at } => if at < TYPED { s.typed[at].back() },
         .All { at } => if at < TYPED { s.typed[at].all = true },
-        .Eye { at } => if at < TYPED { s.typed[at].shown = !s.typed[at].shown; c.focus(s.field_id(at)) },
+        .Eye { at } => if at < TYPED { s.typed[at].shown = !s.typed[at].shown; s.enter(at, mut c) },
         .Next { at } => next(mut s, at, mut c),
         .Edit { at, change } => {
             if at >= FIELDS { return }
@@ -1076,7 +1140,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Settle { record, how } => s.todo.push(.Settle { record: move record, how: move how })
         .Up => { s.up() }
         .PageDone => { while !s.path.is_empty() { s.up() } }
-        .Find => { s.path = []; c.focus(s.search_id()) }
+        .Find => { s.path = []; s.finding = true; c.focus(s.search_id()) }
         .Escape => {
             if s.menu != 0 { s.menu = 0 }
             else if s.sheet != .None { cancel(mut s) }
@@ -1089,6 +1153,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             if s.menu == MENU_KIND && s.open.there() { s.ways = try { app.listing.ways(s.open.index)? } catch { app.call.Fault { .. } => [] } }
         }
         .MenuClosed => s.menu = 0,
+        .MenuAt { x, y, which, at } => s.menu_at = app.MenuPlace { x, y, which, at },
         .UploadPhoto => { s.menu = 0; if s.screen == .EmergencyPicture && s.picture.is_none() && !s.hiding && s.asks.is_empty() { s.ask(.Run, .Photos { most: 1 }, .Way { wanted: .Photo }) } }
 
         .Add => { s.menu = 0; if s.open.there() { s.close_form(); s.sheet = .Login { id: "" } } else { add_locked(mut s) } }
@@ -1099,9 +1164,15 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Quick => s.quick = !s.quick,
         .Alone => { let t = std.mem.replace(mut s.totp, .None); if move t is .Some(x) { let y = x; y.alone = !y.alone; s.totp = .Some(y) } }
         .ToSetupKey => { s.code_error = ""; s.typed[KEY].wipe(); s.under = std.mem.replace(mut s.sheet, .SetupKey) }
+        .OwnLabel => { s.menu = 0; if s.sheet is .Login { .. } || (s.sheet == .None && s.page_entry().is_some()) { s.fields[WORD] = ui.TextField {}; s.under = std.mem.replace(mut s.sheet, .AskLabel) } }
+        .UseLabel => if s.sheet == .AskLabel && s.can_save() {
+            let label = vault.clean_label(s.fields[WORD].value) ?? ""
+            s.sheet = std.mem.replace(mut s.under, .None)
+            set_label(mut s, label)
+        }
         .AddKey => if s.sheet == .SetupKey { s.todo.push(.AddKey) },
         .NoCode => { if std.mem.replace(mut s.totp, .None) is .Some(t) { let x = t; std.text.zeroize(mut x.secret) } }
-        .Label { label } => { s.menu = 0; s.label = label }
+        .Label { label } => set_label(mut s, label),
         .Factor { method } => { s.menu = 0; s.factor = method }
         .Choose { at } => if at < TYPED { s.choosing = at; s.menu = MENU_CHOICE },
         .Chosen { value } => { s.menu = 0; if s.choosing < TYPED { let _ = s.typed[s.choosing].set(value) } }
@@ -1197,7 +1268,8 @@ fn App.base(s: App) -> ui.Id { if s.has_edge() { ui.key("root").child("foot").ch
 
 /// The + over the list.
 pub fn App.plus_id(s: App) -> ui.Id { s.base().child("list").child("mid").child("adding").child("add").child("do") }
-pub fn App.search_id(s: App) -> ui.Id { s.base().child("list").child(if s.search_apart() { "bar" } else { "top" }).child("q") }
+pub fn App.get_id(s: App) -> ui.Id { s.base().child("page").child("mid").child("block").child("get").child("field").child("site") }
+pub fn App.search_id(s: App) -> ui.Id { s.base().child("list").child("top").child("find").child("in").child("q") }
 
 /// Whether a field took what was typed or pasted, for the form's line of what went wrong.
 fn App.took(mut s: App, whole: bool) {
@@ -1232,6 +1304,11 @@ fn App.up(mut s: App) {
     s.hide()
 }
 
+/// A button of the Swift app does not take the focus from the field: back to it as the pointer lets go of Get.
+fn back_to_get(mut s: App, mut c: ui.Cmds<Msg>) {
+    if s.screen == .Locked && s.sheet == .None && !s.fields[GET].value.is_empty() { s.items.typing = .Some(PLAIN + GET); c.focus(s.get_id()) }
+}
+
 /// Get; `decoy`: it was held.
 fn get_pressed(mut s: App, decoy: bool) {
     if s.screen != .Locked || !s.gets() || s.got.is_some() || s.fields[GET].value.trim().is_empty() { return }
@@ -1239,9 +1316,18 @@ fn get_pressed(mut s: App, decoy: bool) {
     s.todo.push(if decoy { .Items { work: .GetDecoy } } else { .Get })
 }
 
+/// The form's label, or that of the login whose page it is.
+fn set_label(mut s: App, label: str) {
+    s.menu = 0
+    if s.sheet is .Login { .. } { s.label = label.clone(); return }
+    let .Some(i) = s.page_entry() else { return }
+    if s.open.contents.entries[i].label != label { s.todo.push(.Relabel { id: s.open.contents.entries[i].id.clone(), label: label.clone() }) }
+}
+
 fn cancel(mut s: App) {
     if s.items.eye.sheet().is_some() { eye_close(mut s); return }
     s.items.unread = 0
+    if s.sheet == .AskLabel { s.sheet = std.mem.replace(mut s.under, .None); return }
     if s.sheet == .SetupKey {
         s.typed[KEY].wipe()
         s.sheet = std.mem.replace(mut s.under, .None)
@@ -1249,13 +1335,16 @@ fn cancel(mut s: App) {
     else { s.close_form() }
 }
 
+/// Puts the person in a field. The toolkit says nothing to a field that the app chose, so its ring is lit here.
+pub fn App.enter(mut s: App, at: u64, mut c: ui.Cmds<Msg>) { s.items.typing = .Some(at); c.focus(s.field_id(at)) }
+
 /// Return in a field: the next one, or the screen's button.
 fn next(mut s: App, at: u64, mut c: ui.Cmds<Msg>) {
-    if at == NAME && s.screen == (Screen.VaultName { create: true }) { c.focus(s.field_id(AGAIN)) }
-    else if at == PHRASE && s.screen == .EmergencyForm { c.focus(s.field_id(PHRASE_AGAIN)) }
-    else if at == PHRASE && (s.screen is .EmergencyOpen(_)) { c.focus(s.field_id(NAME)) }
+    if at == NAME && s.screen == (Screen.VaultName { create: true }) { s.enter(AGAIN, mut c) }
+    else if at == PHRASE && s.screen == .EmergencyForm { s.enter(PHRASE_AGAIN, mut c) }
+    else if at == PHRASE && (s.screen is .EmergencyOpen(_)) { s.enter(NAME, mut c) }
     // VaultViews.swift:2075, 2077
-    else if s.screen == .Unlocked && at == NAME { c.focus(s.field_id(AGAIN)) }
+    else if s.screen == .Unlocked && at == NAME { s.enter(AGAIN, mut c) }
     else if s.screen == .Unlocked && at == AGAIN { turned(mut s, .Sharing { msg: .Rename }, mut c) }
     else if app.system.key_next(mut s, at, mut c) { }
     else if at == NOTES { let _ = s.typed[NOTES].push("\n") }

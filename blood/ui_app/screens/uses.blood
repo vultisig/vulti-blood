@@ -7,15 +7,15 @@ fn use_section(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, c: app.look.In
         if there { if s.uses is .Some(x) {
             let u = x.1
             let counted = u.total > 0 && !u.line.is_empty()
-            v.col("counts", ui.Box { gap: 4.0, pad: ui.Insets.xy(0.0, 9.0) }) { mut v =>
-                app.look.wrap(mut v, "line", if counted { app.b.ready(s.words, u.line) } else { s.t("Not used yet") }, app.look.BODY, if counted { c.text } else { c.soft })
-                app.look.wrap(mut v, "recent", if u.recent == 0 { s.t("None in the last 90 days") } else { s.words.with("{0} in the last 90 days", ["${u.recent}"]) }, app.look.CALLOUT, c.soft)
+            v.col("counts", ui.Box { gap: 4.0, pad: ui.Insets { left: 0.0, top: 10.0, right: 0.0, bottom: 10.0 } }) { mut v =>
+                app.look.wrap(mut v, "line", if counted { app.b.ready(s.words, u.line) } else { s.t("Not used yet") }, app.look.BODY, if counted { c.text } else { c.dim })
+                app.look.wrap(mut v, "recent", if u.recent == 0 { s.t("None in the last 90 days") } else { s.words.with("{0} in the last 90 days", ["${u.recent}"]) }, app.look.CALLOUT, c.dim)
                 let none: Vec<u32> = [0u32; 12].to_vec()
                 bars(s, mut v, if counted { u.months } else { none }, c)
             }
-            app.look.rule(mut v, "r", c)
+            row_rule(mut v, "r", c)
         } }
-        app.look.wrap(mut v, "added", s.added_and_used(e), app.look.BODY, c.soft)
+        v.row("dates", ui.Box { h: .Fixed { pt: PLAIN_ROW }, align: .Center }) { mut v => app.look.wrap(mut v, "added", s.added_and_used(e), app.look.BODY, c.dim) }
     }
 }
 

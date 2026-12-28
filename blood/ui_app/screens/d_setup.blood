@@ -76,39 +76,87 @@ fn copy_prompt(mut s: app.App, mut c: ui.Cmds<app.Msg>) {
     c.after(std.time.Duration { ns: app.COPIED_FOR * 1000000000 }, .CopiedOver { n: s.copies })
 }
 
-fn step(mut v: ui.View<app.Msg>, n: u64, text: str, c: app.look.Ink) {
-    v.row("step$n", ui.Box { gap: 10.0, pad: ui.Insets.xy(0.0, 6.0) }) { mut v =>
-        app.look.say(mut v, "n", "$n", app.look.CALLOUT, ui.FACE_SEMIBOLD, c.primary)
-        app.look.wrap(mut v, "t", text, app.look.BODY, c.text)
-    }
-}
-
 pub fn draw_setup(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     // The helper that an agent runs is a computer's.
     if !s.words.os.computer() { return }
     let k = s.system.setup.which
     let far = k == .Remote
-    let foot = s.t(if far {
-        "A bot on its own server gets the passwords and notes of the logins you allow it, for the time you pick or always, and nothing else. It never holds a 2FA secret: it asks your devices for a code, which you send or decline. Remove it under Sharing to stop it."
-    } else {
-        "For an agent on this Mac. Chat websites (chatgpt.com, grok.com, Kimi, DeepSeek) cannot run it; their models can, through a tool like these. No tool gives the agent a password: the Vulti extension fills them in on each site, where an agent that reads the page can see them. Every new password waits under pending saves until the agent says the site took it."
-    })
-    app.titled(mut v, "setup", s.t("Let an agent change them"), foot, c) { mut v =>
-        let names: Vec<str> = []
-        let at: u64 = 0
-        for i in 0..SETUPS.len() { names.push(SETUPS[i].name()); if SETUPS[i] == k { at = i } }
-        v.col("which", ui.Box { gap: 6.0, pad: ui.Insets.xy(0.0, 8.0) }) { mut v =>
-            app.look.say(mut v, "t", s.t("Agent"), app.look.BODY, ui.FACE_REGULAR, c.text)
-            ui.kit.segments(mut v, "agent", names, at, s.room(0.0), app.look.theme(s.dark)) { i => .System { msg: .Setup { which: SETUPS[i] } } }
+    app.titled_over(mut v, "agents", s.t("Let an agent change them"), s.t(if far { "A bot on its own server gets the passwords and notes of the logins you allow it, for the time you pick or always, and nothing else. It never holds a 2FA secret: it asks your devices for a code, which you send or decline. Remove it under Sharing to stop it." } else { "For an agent on this Mac. Chat websites (chatgpt.com, grok.com, Kimi, DeepSeek) cannot run it; their models can, through a tool like these. No tool gives the agent a password: the Vulti extension fills them in on each site, where an agent that reads the page can see them. Every new password waits under pending saves until the agent says the site took it." }), 0.0, c) { mut v =>
+        let font = app.look.font_at(app.look.BODY, ui.FACE_REGULAR, .Center)
+        let widest: f32 = 0.0
+        for n in SETUPS { widest = std.num.max(widest, v.measure_text(n.name(), font)) }
+        let label = v.measure_text(s.t("Agent"), app.look.font(app.look.BODY, ui.FACE_REGULAR))
+        let each = std.f32.ceil(widest * 2.0) / 2.0 + 21.0
+        // Where there is no room for the four beside the word they stand under it, over the whole row.
+        let under = each * 4.0 + label + 10.0 > s.room(0.0)
+        let wides: Vec<f32> = [each, each, each, each]
+        if under { wides = shares(mut v, s, font) }
+        if under {
+            v.col("which", ui.Box { gap: 8.0, pad: ui.Insets.xy(0.0, 10.0) }) { mut v => app.look.say(mut v, "t", s.t("Agent"), app.look.BODY, ui.FACE_REGULAR, c.word); agent_pick(s, mut v, wides, c) }
+        } else {
+            v.row("which", ui.Box { h: .Fixed { pt: 40.0 }, align: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: 4.0 } }) { mut v =>
+                app.look.say(mut v, "t", s.t("Agent"), app.look.BODY, ui.FACE_REGULAR, c.word)
+                v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+                agent_pick(s, mut v, wides, c)
+            }
         }
-        step(mut v, 1, s.t(if far { "Copy this to the bot (Grok bot, Muse, Dot, or any bot on its own server). It installs Vulti's agent from the latest release, joins, then changes them." } else { "Copy this to your agent. It installs Vulti's MCP server, then changes them." }), c)
-        let box = v.style(ui.Style { bg: .Some(c.surface), radius: 8.0, pad: ui.Insets.all(12.0) })
-        v.col("prompt", ui.Box { style: box, w: .Fill }) { mut v => app.look.wrap(mut v, "t", k.prompt(s.system.setup.helper), app.look.CALLOUT, c.text) }
-        let done = s.copied == COPIED
-        v.row("copy", ui.Box { w: .Fill, justify: .End, pad: ui.Insets.xy(0.0, 6.0) }) { mut v => app.look.button(mut v, "b", s.t(if done { "Copied" } else { "Copy prompt" }), .Filled, true, c, .System { msg: .CopyPrompt }) }
+        app.row_rule(mut v, "r1", c)
+        step(mut v, "one", "1", s.t(if far { "Copy this to the bot (Grok bot, Muse, Dot, or any bot on its own server). It installs Vulti's agent from the latest release, joins, then changes them." } else { "Copy this to your agent. It installs Vulti's MCP server, then changes them." }), c)
+        app.row_rule(mut v, "r2", c)
+        v.col("prompt", ui.Box { gap: 8.0, align: .End, pad: ui.Insets.xy(0.0, 10.0) }) { mut v =>
+            v.row("box", ui.Box { style: v.style(ui.Style { bg: .Some(app.look.mixed(c.box, c.primary, if s.dark { 0.06 } else { 0.07 })), radius: 8.0, pad: ui.Insets.all(12.0) }) }) { mut v => app.look.wrap(mut v, "t", k.prompt(s.system.setup.helper), app.look.CALLOUT, c.word) }
+            let done = s.copied == COPIED
+            app.look.button(mut v, "copy", s.t(if done { "Copied" } else { "Copy prompt" }), .Filled, true, if done { app.look.Ink { primary: c.green, ..c } } else { c }, .System { msg: .CopyPrompt }, if done { "checkmark" } else { "doc.on.doc" })
+        }
+        app.row_rule(mut v, "r3", c)
+        step(mut v, "two", "2", s.t(if far { "Share the logins it may change: mark them Shared, or turn on Logins in Sharing. A new bot is on Ask first: it sees which passwords need changing, never the passwords, until you allow it. Then Show share code, Copy code, and send the code to the bot. Keep the code open, and Share when Vulti asks." } else { "Keep Vulti unlocked. When Vulti asks which logins the agent may change, pick them, and Allow." }), c)
         if far {
-            step(mut v, 2, s.t("Share the logins it may change: mark them Shared, or turn on Logins in Sharing. A new bot is on Ask first: it sees which passwords need changing, never the passwords, until you allow it. Then Show share code, Copy code, and send the code to the bot. Keep the code open, and Share when Vulti asks."), c)
-            step(mut v, 3, s.t("When the bot asks to change passwords, untick any you want to keep, and Allow. Each new password waits under pending saves until you Update it."), c)
-        } else { step(mut v, 2, s.t("Keep Vulti unlocked. When Vulti asks which logins the agent may change, pick them, and Allow."), c) }
+            app.row_rule(mut v, "r4", c)
+            step(mut v, "three", "3", s.t("When the bot asks to change passwords, untick any you want to keep, and Allow. Each new password waits under pending saves until you Update it."), c)
+        }
+    }
+}
+
+/// The four of `Picker` with `.segmented`.
+fn agent_pick(s: app.App, mut v: ui.View<app.Msg>, wides: [f32], c: app.look.Ink) {
+    let all: f32 = 0.0
+    let now: u64 = 0
+    for i in 0..SETUPS.len() { if SETUPS[i] == s.system.setup.which { now = i } }
+    for w in wides { all += w }
+    v.row("pick", ui.Box { style: v.style(ui.Style { bg: .Some(c.track), radius: 6.0 }), w: .Fixed { pt: all }, h: .Fixed { pt: 24.0 } }) { mut v => for i in 0..wides.len() {
+        let name = SETUPS[i].name()
+        let on = i == now
+        app.segment(mut v, i, wides[i], name, on, i > 0 && !on && now + 1 != i, c, .System { msg: .Setup { which: SETUPS[i] } }) { mut v =>
+            app.look.say(mut v, "t", app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), wides[i] - 6.0), app.look.BODY, ui.FACE_REGULAR, if on { c.on_picked } else { c.word })
+            v.decorative()
+        }
+    } }
+}
+
+/// How AppKit shares a row among segments that are not all as wide as the widest: each has its words, 10 on both sides and, but for the first, a line, and those that need less than
+/// an even share of the rest have that share.
+fn shares(mut v: ui.View<app.Msg>, s: app.App, font: ui.Font) -> Vec<f32> {
+    let wants: Vec<f32> = []
+    for n in SETUPS { wants.push(std.f32.ceil(v.measure_text(n.name(), font) * 2.0) / 2.0 + if wants.is_empty() { 20.0 } else { 21.0 }) }
+    let own: Vec<bool> = [false, false, false, false]
+    // From edge to edge of what is in the box.
+    let rest = s.room(0.0) + 4.0
+    let left: f32 = 4.0
+    for _ in 0..4u64 {
+        let even = rest / std.num.max(left, 1.0)
+        let more = false
+        for i in 0..4u64 { if !own[i] && wants[i] > even && left > 1.0 { own[i] = true; rest -= wants[i]; left -= 1.0; more = true; break } }
+        if !more { break }
+    }
+    let out: Vec<f32> = []
+    for i in 0..4u64 { out.push(if own[i] { wants[i] } else { std.num.max(rest / left, 24.0) }) }
+    out
+}
+
+/// A `Label` with a number for its sign.
+fn step(mut v: ui.View<app.Msg>, key: str, n: str, text: str, c: app.look.Ink) {
+    v.row(key, ui.Box { min_h: app.PLAIN_ROW, gap: 10.0, align: .Center }) { mut v =>
+        v.row("n", ui.Box { w: .Fixed { pt: 16.0 }, align: .Center, justify: .Center }) { mut v => app.look.say(mut v, "t", n, app.look.CALLOUT, ui.FACE_SEMIBOLD, c.primary) }
+        v.col("words", ui.Box { pad: ui.Insets.xy(0.0, 10.0) }) { mut v => app.look.wrap(mut v, "t", text, app.look.BODY, c.word) }
     }
 }

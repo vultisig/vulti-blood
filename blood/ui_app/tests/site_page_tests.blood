@@ -7,6 +7,9 @@ namespace app.site_page_tests
 
 const T0: u64 = 1766700000
 
+/// The row of an account: by its username first (`SiteAccountsPage`).
+fn of(w: app.walk.Walk, name: str) -> Option<app.walk.Node> { for n in w.tree() { if app.walk.pressed(n.role) && n.text.starts_with(name) { return .Some(n.clone()) } }; .None }
+
 /// A hundred logins, and two of one site after them.
 fn opened() needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
     let b = app.items_tests.bench()?
@@ -21,13 +24,13 @@ fn opened() needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm
         assert w.press("zebra.example, 2 accounts") == ""
         w.settle()
         let t = app.screens_tests.seen(mut w)
-        assert w.s.path == [app.Page.Site { name: "zebra.example" }] && app.screens_tests.has(t, "AXButton zebra.example, ada") && app.screens_tests.has(t, "AXButton zebra.example, bob")
+        assert w.s.path == [app.Page.Site { name: "zebra.example" }] && t.contains("AXButton ada, ") && t.contains("AXButton bob, ")
         // Its rows are one box: one under the other, as wide as the page's column, with a line under each but the last. No line of the list has a say in it.
         for (ww, hh) in [(1000.0f32, 700.0f32), (460.0, 600.0)] {
             w.resize(ww, hh)
-            let (a, b) = (w.frame("zebra.example, ada") ?? { assert false; return }, w.frame("zebra.example, bob") ?? { assert false; return })
+            let (a, b) = (of(w, "ada, ") ?? { assert false; return }, of(w, "bob, ") ?? { assert false; return })
             let (up, down) = if a.y < b.y { (a, b) } else { (b, a) }
-            assert up.h == app.ROW + 1.0 && down.h == app.ROW && down.y == up.y + up.h && up.x == down.x && up.w == down.w && up.w > ww.min(704.0) - 60.0
+            assert up.h == app.ACCOUNT + 1.0 && down.h == app.ACCOUNT && down.y == up.y + up.h && up.x == down.x && up.w == down.w && up.w > ww.min(704.0) - 60.0
         }
         w.s.end_app()
     }

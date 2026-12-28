@@ -247,7 +247,7 @@ pub fn accounts_section(s: app.App, mut v: ui.View<app.Msg>, state: mac.sharing.
                 app.say_button(s, mut v, "share", "Share", .Link, true, c, .System { msg: .Account { msg: .Share { id: a.id } } })
             }
         }
-        if all.is_empty() { app.look.wrap(mut v, "none", s.t("No other account on this device has opened Vulti"), app.look.BODY, c.soft) }
+        if all.is_empty() { app.words_row(mut v, "none", s.t("No other account on this device has opened Vulti"), c.dim) }
     }
 }
 

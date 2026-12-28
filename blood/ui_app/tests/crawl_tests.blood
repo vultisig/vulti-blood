@@ -44,7 +44,7 @@ fn of_page(p: app.Page) -> str {
 fn of_sheet(x: app.Sheet) -> str {
     match x {
         .None => "", .Login { id } => if id.is_empty() { "form login" } else { "form login, edit" }, .Item { id, kind } => "form $kind${if id.is_empty() { "" } else { ", edit" }}"
-        .SetupKey => "sheet setup key", .AskDelete { .. } => "sheet delete", .AskVault => "sheet delete vault"
+        .SetupKey => "sheet setup key", .AskDelete { .. } => "sheet delete", .AskVault => "sheet delete vault", .AskLabel => "sheet own label"
         .Items { sheet } => match sheet {
             .NewFolder { .. } => "sheet new folder", .Rename { .. } => "sheet rename folder", .AskFolder { .. } => "sheet delete folder", .AskPasskey { .. } => "sheet remove passkey", .Move { .. } => "sheet move"
             .File { .. } => "form file", .ImportCodes => "sheet import codes", .AddCode => "sheet add code", .Gallery { .. } => "sheet photos", .WifiCode { .. } => "sheet Wi-Fi code"
@@ -54,11 +54,11 @@ fn of_sheet(x: app.Sheet) -> str {
     }
 }
 /// All that there is to come to. The screens in place of the list are the setups' and other devices': their own tests press through them.
-const PLACES: [str; 52] = [
+const PLACES: [str; 53] = [
     "page entry", "page site", "page settings", "page health", "page held", "page reused", "page weak", "page reused with", "page activity", "page new note", "page backup", "page rename", "page sharing"
     "page sharing a kind", "page member", "page docs", "page a subject of the docs", "page privacy", "page terms", "page bot, always", "page bot, lent", "page new emergency key"
     "form login", "form login, edit", "form card", "form card, edit", "form identity", "form identity, edit", "form wifi", "form wifi, edit", "form secret", "form secret, edit", "form ssh", "form file"
-    "sheet setup key", "sheet delete", "sheet delete vault", "sheet new folder", "sheet rename folder", "sheet delete folder", "sheet remove passkey", "sheet move", "sheet import codes", "sheet add code", "sheet photos", "sheet Wi-Fi code"
+    "sheet setup key", "sheet delete", "sheet delete vault", "sheet own label", "sheet new folder", "sheet rename folder", "sheet delete folder", "sheet remove passkey", "sheet move", "sheet import codes", "sheet add code", "sheet photos", "sheet Wi-Fi code"
     "sheet stop sharing", "sheet CSV", "sheet leave", "sheet CSV saved", "sheet import", "sheet inbox"
 ]
 
