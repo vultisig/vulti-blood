@@ -10,7 +10,7 @@ How it works and how to run it: `checks/walks/README.md`. Linux, no window, stan
 | 2 | 2026-12-27, seed 100228, three devices | `setup_code` and `transfer_scanned`, `screens/scan.blood` 177 and 215 | The app ends (a trap) when a setup key that is typed or pasted, or a scanned QR code, has a character of several bytes across its tenth byte | `blood/ui_app/tests/setup_key_tests.blood` | mended, `5cc38fe` |
 | 3 | 2026-12-27, seed 1, one device, step 3,649 of one sitting | `draw_entry_row`, `screens/list.blood` 356, called by `draw_site` | The app ends (a trap) when a site with several accounts is opened while the list is short, as with a letter chosen, in a vault with more entries than the list has lines | `blood/ui_app/tests/site_page_tests.blood` | mended, `4862725` |
 | 4 | 2026-12-27, seeds 21015 (two devices) and 21020 (three) | `App.reveal`, `s.seen`: `.Reveal` in `state.blood` | A value that is revealed stays as it was when Reveal was pressed. After the login has a new password, by its form or from another device, the page shows the old one, or another past one, under the row's name; Copy gives the right one. The Swift app draws the entry's own value (`CopyRow`, Common.swift 240) | `blood/ui_app/tests/reveal_tests.blood` | mended, `adc5f94` |
-| 5 | 2026-12-28, seed 700144, one device | `App.saving` (`saves.blood` 47), `drop_answer` (`groups/items.blood`) | A new file is saved, or photos are chosen, and Lock comes while they are being sealed: they are in no vault, nobody is told, and their sealed bytes stay on the disk. The Swift app seals and saves in one, and a save of the person's runs to its end there | `checks/walks/faults/lock_while_sealing_tests.blood`: 2, both red; the same steps with Lock after the sealing are green | sent 2026-12-28, open |
+| 5 | 2026-12-28, seed 700144, one device | `App.saving` (`saves.blood` 47), `drop_answer` (`groups/items.blood`) | A new file is saved, or photos are chosen, and Lock comes while they are being sealed: they are in no vault, nobody is told, and their sealed bytes stay on the disk. The Swift app seals and saves in one, and a save of the person's runs to its end there | `blood/ui_app/tests/lock_while_sealing_tests.blood`: the first 2, both red; the same steps with Lock after the sealing are green | mended, `e5cde20`, by the screens sessions; not walked again yet |
 
 ## Runs
 
@@ -24,6 +24,11 @@ A state is the screen, the pages over it, the sheet and the menu. About 200 step
 
 | 2026-12-27, two hours on 3 cores | main `3163f4a2` with mends 1 to 3 | 3,115 | 629,013 | 205 | 931 | 0; four signatures, all looked into: two of the model's, one by design as in the Swift app, one below |
 | 2026-12-27 to 28, 1 h 52 min on 4 cores | main of that evening with the mend for fault 4 | 7,515 | 1,515,369 | 317 | 1,593 | 0; nine signatures, all looked into: mistakes of the model or its steps, or as the app is meant to be |
+| 2026-12-28, 1 h 52 min on 3 cores | main before fault 5 was mended | 4,740 | 957,312 | 241 | 1,158 | 1 (fault 5) |
+| 2026-12-28, 50 minutes on 1 core, with two people and the helpers | the same | 835 | 168,367 | 220 | 935 | none proven; three alarms, below |
+
+Of the three alarms of the last run two are the model's mistake, not mended yet: "an agent changed what it was not given" (seeds 900019 and 900555, one device with faults). No agent had any access there; the disk was dead, the model
+does not look then, and it took the person's own edit for the agent's. The third is **not judged**: seed 900750, two people, "B gives `plain 45`, and A does not find it". The site there is a text with a space in it, which is no host.
 
 The two-hour run of 3,115 walks reached 36 of the 54 pages, forms and sheets that a state can name. Not reached: reused, "same password as", a member's page, a bot's two pages, a file's form, a folder's rename and deletion, Remove a passkey, Add a code to,
 photos, stop sharing, leave, import, an agent's two sheets, a bot's ask, a co-signer.
@@ -100,6 +105,15 @@ The first release run of two people, 375 walks and 74,996 steps, was stopped: ea
 ## Tools
 
 Blood 0.0.23, the stock seed compiler: `blood-0.0.23-linux-x86_64.tar.gz` of the releases of `anomalyco/blood` (tag `v0.0.23`), SHA-256 `22bc7b4896607dfc0d69dab91db54416b94367b81646e77d12054f682866ec9a`.
+
+## Next (work rests until 2026-12-30)
+
+1. Judge seed 900750 (`walker many 900750 1 200 4`, with the walker of `308a98c`).
+2. `World.given_only`: hold an agent's step against what the vault held just before it, not against the last look.
+3. Walk main with fault 5 mended, seed 700144 first, then at volume with two people and helpers: 835 walks are few.
+4. All broken copies in one pass again: the 32 old ones have not been walked since two people and the helpers came in.
+5. A bot's two pages, Remove a passkey, a co-signer, the SSH agent, an agent's rotation to its end.
+6. How much of the growth in one long sitting is the app's own.
 
 ## Not shown yet
 

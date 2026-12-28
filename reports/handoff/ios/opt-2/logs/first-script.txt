@@ -1,0 +1,77 @@
+drive: press Got it: done
+drive: press Add vault: done
+drive: press This computer, a picture key and a QR code. Use the code or the key each time you open the vault: done
+drive: press Vault name: done
+drive: type: done
+drive: press Vault name again: done
+drive: type: done
+drive: press Create vault: done
+drive: until Passphrase: done
+drive: press Passphrase: done
+drive: type: done
+drive: press Repeat passphrase: done
+drive: type: done
+drive: press Make code: done
+drive: until Next: done
+drive: press Save to Files: done
+drive: wait 500: done
+drive: press Next: done
+drive: picture: done
+drive: until Check both: done
+drive: press Save to Files: done
+drive: wait 1500: done
+drive: press Check both: done
+drive: until Choose image: done
+drive: choose Emergency code.png: done
+drive: until Passphrase: done
+drive: press Passphrase: done
+drive: type: done
+drive: press Check: done
+drive: until Check your picture key: done
+drive: choose Picture.png: done
+drive: until Back up your vault: done
+drive: press Not now: done
+drive: until Add a second device: done
+drive: press Not now: done
+drive: until Filling in browsers: done
+drive: press Got it: done
+drive: until Lock: done
+drive: press Add: done
+drive: press Login: done
+drive: press Site: done
+drive: type: done
+drive: press Username: done
+drive: type: done
+drive: press Password: done
+drive: type: done
+drive: press Save: done
+drive: until amber.example, lamp: done
+drive:   room 402 by 874 in a window of 402 by 874, at 3x; inside 0 62 0 34 (left top right bottom)
+drive:   170 64 61 12 "software key"
+drive:   96 86 75 36 "Lock" button
+drive:   183 95 32 18 "Vulti"
+drive:   290 90 28 28 "Sort" button
+drive:   324 90 28 28 "Inbox" button
+drive:   358 90 28 28 "Settings" button
+drive:   20 134 362 36 "Search"
+drive:   32 204 85 24 "phone one" button
+drive:   117 204 64 24 "shared" button
+drive:   180 204 59 24 "decoy" button
+drive:   252 202 28 28 "Help: Your vault" button
+drive:   320 205 26 22 "Passwords" button
+drive:   346 205 26 22 "Files" button
+drive:   57 258 313 31 "No backup yet. Your keys don't hold your passwords; a backup does."
+drive:   32 299 66 26 "Back up" button
+drive:   114 299 67 26 "Not now" button
+drive:   20 356 362 36 "Password health" button
+drive:   55 422 44 16 "Recent"
+drive:   20 448 362 51 "amber.example, lamp" button
+drive:   30 529 9 16 "A"
+drive:   20 555 362 51 "amber.example, lamp" button
+drive:   326 730 56 56 "Add" button
+drive:   109 816 114 13 "Opened with your key"
+drive:   231 810 85 26 "Add device" button
+drive: tree: done
+drive: out away: done
+drive: until Unlock: done
+drive: end

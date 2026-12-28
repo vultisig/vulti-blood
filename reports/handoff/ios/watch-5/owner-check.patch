@@ -1,0 +1,24 @@
+--- vulti-watch/apple/Shared/Core/DeviceKeys.swift	2026-12-27 21:36:52
++++ vulti-watch-pair/apple/Shared/Core/DeviceKeys.swift	2026-12-27 23:49:24
+@@ -29,6 +29,13 @@
+ /// Biometrics or device passcode (LAPolicy.deviceOwnerAuthentication).
+ struct DeviceOwnerAuthenticator: Authenticator {
+     func authenticate(reason: String) async throws -> AuthGrant {
++        #if targetEnvironment(simulator)
++        // TEST COPY (watch-5), simulator builds only: no owner check, so no system sheet.
++        // A grant with no context, as the app's own tests use. The quick key of this simulator is already the
++        // app's own software key (the released loader's fallback), so no key operation asks either.
++        Log.net("auth: TEST COPY: owner check skipped (\(reason))")
++        return AuthGrant(context: nil)
++        #else
+         let ctx = LAContext()
+         do {
+             guard try await ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) else {
+@@ -42,6 +49,7 @@
+         // valid, key operations fail rather than prompting once per site.
+         ctx.interactionNotAllowed = true
+         return AuthGrant(context: ctx)
++        #endif
+     }
+ }
+ 

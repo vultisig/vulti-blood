@@ -3,6 +3,7 @@
 #   BLOOD_SRC         a clone of vultisig/blood that has workspace.sh's PIN      BLOOD_STD_STORE   made from that commit: blood build --std-store FOLDER
 #   WORDS             i18n/words of vultisig/vulti at 3f6bfc16; without it the app speaks English
 #   VB_DEBUG=1        not stripped, with every name in it
+#   VB_METALLIB       1: the build fails if the shaders cannot be compiled here. 0: they are left for the app's first start. Unset: compiled where this Mac can.
 #   sim: signed for this Mac alone, with drive.m in it. device: NOT signed; it cannot be installed like that.
 set -eu
 die() { echo "build: $*" >&2; exit 1; }
@@ -35,6 +36,17 @@ small="-Wl,-x -Wl,-deduplicate -Wl,-no_function_starts"; [ -z "${VB_DEBUG:-}" ] 
 (cd "$o" && cc -fobjc-arc -Wl,-dead_strip $small $objects libapp.a -framework UIKit -framework Foundation -framework Metal -framework QuartzCore -framework CoreText -framework CoreGraphics \
     -framework ImageIO -framework UniformTypeIdentifiers -framework CoreVideo -framework IOSurface -o "$app/vulti-blood")
 [ -z "${WORDS:-}" ] || cp -R "$WORDS" "$app/words"
+# The shaders, compiled here and not at the first start after an install, which they made some 0.6 s longer (reports/handoff/ios/opt-2.md). From the same
+# text the host has in it, by the toolkit's script; the host finds the file by that text's hash, and compiles the text itself without it.
+why=
+case "${VB_METALLIB:-}" in
+    0) why="VB_METALLIB=0" ;;
+    *) if [ ! -f "$ui/ios/build-metallib.sh" ]; then why="this toolkit has no ios/build-metallib.sh"; else
+           set +e; made=$(sh "$ui/ios/build-metallib.sh" "$kind" 17.4 "$app"); rc=$?; set -e
+           case $rc in 0) echo "build: $(basename "$made"), $(wc -c < "$made" | tr -d ' ') bytes" ;; 3) why="this Mac has no Metal toolchain" ;; *) die "the shaders did not compile" ;; esac
+       fi ;;
+esac
+[ -z "$why" ] || { [ "${VB_METALLIB:-}" != 1 ] || die "VB_METALLIB=1, and $why"; echo "build: the shaders will be compiled at the app's first start: $why"; }
 cat > "$app/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

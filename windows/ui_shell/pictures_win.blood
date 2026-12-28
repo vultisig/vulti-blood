@@ -9,6 +9,8 @@ pub shareable extern service Codecs {
     fn first_page(b: [u8], side: u64) -> u64 = "vp_page"
     fn web(url: [u8], headers: [u8], most: u64, moved: u32) -> u64 = "vp_web"
     fn stop() = "vp_stop"
+    fn board(mut out: [u64]) -> i32 = "vp_board"
+    fn shot(camera: u64) -> u64 = "vk_shot"
     fn why() -> u32 = "vp_why"
     fn about(at: u64, mut out: [u64]) = "vp_about"
     fn take(at: u64, mut out: [u8]) = "vp_take"
@@ -47,6 +49,17 @@ pub layer Wic: ui_shell.picture.Images needs { Codecs } {
     }
     fn page(pdf: [u8], side: u64) -> Option<ui_shell.picture.Pixels> { as_pixels(Codecs.first_page(pdf, side)) }
 }
+
+/// `Now.Pasted`: a password that this app or another copied may lie there, so it is asked only when the person presses Paste.
+pub fn pasted() -> app.host.Said needs { Codecs } {
+    let at: [u64; 1] = [0]
+    let kind = Codecs.board(mut at)
+    let .Some(b) = move as_file(at[0]) else { return .No }
+    if kind == 2 { return .Photo { bytes: move b } }
+    defer b.zeroize()
+    if move vault.text.of_bytes(b) is .Some(t) { .Text { text: move t } } else { .No }
+}
+pub fn shot(camera: ui_shell.camera.Running) -> app.host.Said needs { Codecs } { match move as_file(Codecs.shot(camera.number())) { .Some(bytes) => .Photo { bytes }, .None => .No } }
 
 /// Those of a drop and of the clipboard, which are looked at on the thread that asks.
 pub layer Shown: Pictures needs { Codecs } {

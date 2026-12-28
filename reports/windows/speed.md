@@ -1,5 +1,7 @@
 # The core's speed on a real Windows, beside the Rust
 
+**Since 2026-12-28 the app is built for x86-64-v2; its numbers, those of v3 beside it and of arm64 are at the top of `plan.md` (run 52204769884).** The table below is of x86-64-v3.
+
 2026-12-27, run 52166626770 of `.github/workflows/windows.yml`, GitHub's `windows-2025`, x64. `mac/differential/examples/speed.rs`: the released app's crates built there by MSVC, and the Blood library that is built on Linux. The median of 21 rounds, or of 5 where one is slow; in microseconds.
 
 **89 rows. Blood is faster in 83, the same in 1, slower in 5. The middle row takes 0.48 of the Rust's time.**

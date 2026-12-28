@@ -135,6 +135,28 @@ uint64_t vp_file(const uint8_t *px, uint64_t n, uint32_t w, uint32_t h, uint32_t
     })
 }
 
+// ---- What lies on the clipboard. 1: text, UTF-8; 2: a picture, as a file. The answer is the caller's to take. SECRET, both.
+static HANDLE on_board(UINT f, SIZE_T *n) { HANDLE h = GetClipboardData(f); *n = h ? GlobalSize(h) : 0; return *n ? h : NULL; }
+int32_t vp_board(uint64_t *out, uint64_t one) {
+    if (one != 1) return 0; *out = 0; bool open = false; for (int i = 0; i < 10 && !(open = OpenClipboard(NULL)); i++) Sleep(10); if (!open) return 0;
+    SIZE_T n = 0; int32_t kind = 0; UINT png = RegisterClipboardFormatW(L"PNG"); HANDLE h = on_board(CF_UNICODETEXT, &n);
+    if (h) {
+        const wchar_t *w = GlobalLock(h); size_t k = 0; if (w) { while (k < n / 2 && w[k]) k++; int m = k && k < 1u << 20 ? WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, w, (int)k, NULL, 0, NULL, NULL) : 0;
+            uint8_t *b = m > 0 ? malloc((size_t)m) : NULL; if (b) { WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, w, (int)k, (char *)b, m, NULL, NULL); *out = given(b, (uint64_t)m, 0, 0); kind = *out ? 1 : 0; } GlobalUnlock(h); }
+    } else if ((h = on_board(png, &n))) {
+        const uint8_t *p = GlobalLock(h); uint8_t *b = p && n < 1u << 28 ? malloc(n) : NULL; if (b) { memcpy(b, p, n); *out = given(b, n, 0, 0); kind = *out ? 2 : 0; } if (p) GlobalUnlock(h);
+    } else if ((h = on_board(CF_DIB, &n)) && n >= sizeof(BITMAPINFOHEADER) && n < 1u << 28) {
+        // A bitmap's file is this with 14 bytes before it.
+        const BITMAPINFOHEADER *p = GlobalLock(h); uint8_t *b = p ? malloc(n + 14) : NULL;
+        if (b) {
+            uint32_t colours = p->biClrUsed ? p->biClrUsed : p->biBitCount <= 8 ? 1u << p->biBitCount : 0, at = 14u + p->biSize + colours * 4u + (p->biSize == 40 && p->biCompression == BI_BITFIELDS ? 12u : 0u); uint32_t all = (uint32_t)n + 14u;
+            memset(b, 0, 14); b[0] = 'B'; b[1] = 'M'; memcpy(b + 2, &all, 4); memcpy(b + 10, &at, 4); memcpy(b + 14, p, n); *out = given(b, n + 14, 0, 0); kind = *out ? 2 : 0;
+        }
+        if (p) GlobalUnlock(h);
+    }
+    CloseClipboard(); return kind;
+}
+
 // ---- A PDF.
 static const IID READER = { 0x433A0B5F, 0xC007, 0x4788, { 0x90, 0xF2, 0x08, 0x14, 0x3D, 0x92, 0x25, 0x99 } }, HOW = { 0x3C98056F, 0xB7CF, 0x4C29, { 0x9A, 0x04, 0x52, 0xD9, 0x02, 0x67, 0xF4, 0x25 } },
     RANDOM = { 0x905A0FE1, 0xBC53, 0x11DF, { 0x8C, 0x49, 0x00, 0x1E, 0x4F, 0xC6, 0x86, 0xDA } };   // the SDK's, which are in none of its libraries

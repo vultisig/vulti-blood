@@ -13,7 +13,7 @@
     <package android:name="app.vanadium.browser"/><package android:name="com.android.chrome"/><package android:name="com.chrome.beta"/><package android:name="org.mozilla.firefox"/><package android:name="com.brave.browser"/>
     <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
   </queries>
-  <application android:label="Vulti Blood" android:allowBackup="false" android:fullBackupContent="false" android:extractNativeLibs="false" android:theme="@android:style/Theme.Material.NoActionBar">
+  <application android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:label="Vulti Blood" android:allowBackup="false" android:fullBackupContent="false" android:extractNativeLibs="false" android:theme="@android:style/Theme.Material.NoActionBar">
     <activity android:name=".Main" android:exported="true" android:launchMode="singleTask" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize"
         android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|fontScale|density">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>

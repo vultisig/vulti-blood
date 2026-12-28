@@ -1,0 +1,12 @@
+23:54  up 3 days, 17:22, 4 users, load averages: 92.93 62.74 43.16
+base     fresh n=10  process->GPU ms: 875 [836..1235] | shaders+first pipeline ms: 575 [549..825] | pictures: 2 kinds | load 23.9..92.9
+lib      fresh n=10  process->GPU ms: 468 [449..587] | shaders+first pipeline ms: 172 [161..208] | pictures: 1 kinds | load 28.0..87.2
+absent   fresh n=10  process->GPU ms: 862 [835..1233] | shaders+first pipeline ms: 572 [548..849] | pictures: 1 kinds | load 26.6..83.2
+pictures over all variants: 2 kinds; load now (56.85595703125, 54.12646484375, 43.23388671875)
+base     cold n=10  process->GPU ms: 288 [277..300] | shaders+first pipeline ms: 3 [2..3] | pictures: 1 kinds | load 32.2..56.9
+lib      cold n=10  process->GPU ms: 284 [269..297] | shaders+first pipeline ms: 2 [2..3] | pictures: 1 kinds | load 26.9..50.8
+absent   cold n=10  process->GPU ms: 288 [271..301] | shaders+first pipeline ms: 3 [2..3] | pictures: 1 kinds | load 22.3..38.6
+pictures over all variants: 1 kinds; load now (18.5673828125, 42.240234375, 39.80908203125)
+23:59  up 3 days, 17:27, 4 users, load averages: 18.57 42.24 39.81
+
+[exited with code 0]

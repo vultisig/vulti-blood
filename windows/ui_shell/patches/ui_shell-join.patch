@@ -1,0 +1,22 @@
+diff --git a/blood/ui_shell/jobs.blood b/blood/ui_shell/jobs.blood
+index 0e531d27..92b8fef8 100644
+--- a/blood/ui_shell/jobs.blood
++++ b/blood/ui_shell/jobs.blood
+@@ -53,6 +53,9 @@ pub enum Job {
+     /// What another app exported, for a token of `ui_shell.exchange.came`, which is wiped here: Bytes, the frame of mac/ui-shell/keys/Exchange.swift (SECRET), or
+     /// Failed. The token is spent either way.
+     Exchange { token: Vec<u8> }
++    /// Joins a Wi-Fi network; no password: an open one. Yes once it is connected; else Text, why not: words of the app's tables, and after a line feed what stands
++    /// in for their {0}, if anything does. Up to twenty seconds. `password` is wiped here. Where `Now.Joins` says so; never on a Mac.
++    Join { ssid: str, password: str }
+     /// Touch ID or the password: Allowed or No.
+     Touch { reason: str }
+     /// May the app notify? Yes: macOS has an answer, whichever it is.
+@@ -168,6 +171,7 @@ fn done(move job: Job, gone: ui_shell.wait.Semaphore, bell: Option<ui_shell.bell
+         .Fetch { url, accept, most } => match move ui_shell.fetch.page(url, accept, most, .Some(gone)) { .Some(bytes) => .Bytes { bytes: move bytes }, .None => .Failed }
+         .Exchange { token } => match move ui_shell.exchange.buy(move token) { .Some(bytes) => .Bytes { bytes: move bytes }, .None => .Failed }
+         .BreachRange { prefix } => match move ui_shell.fetch.breach_range(prefix, .Some(gone)) { .Some(bytes) => .Bytes { bytes: move bytes }, .None => .Failed }
++        .Join { ssid: _, password } => { let p = move password; std.text.zeroize(mut p); .No }
+         .Touch { reason } => match Person.touch(reason) { .Some(grant) => .Allowed { grant }, .None => .No }
+         .AskToNotify => yes(ui_shell.reminder.Notices.ask())
+         .SafariOn { extension } => match ui_shell.open.Elsewhere.safari_on(extension) { .Some(on) => yes(on), .None => .Unknown }

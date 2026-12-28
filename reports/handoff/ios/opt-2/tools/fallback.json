@@ -1,0 +1,159 @@
+{
+ "lib": {
+  "runs": [
+   {
+    "Metal: begun on another thread": 303.44,
+    "beside: the device": 325.05,
+    "Metal: the shaders' file looked for": 326.0,
+    "Metal: the first pipeline, from the file": 592.77,
+    "beside: the shaders and the first pipeline": 592.79,
+    "Metal: the device": 592.81,
+    "Metal: the queue": 592.83,
+    "beside: a page's other pipelines": 614.94,
+    "the first font": 632.15,
+    "first frame: laid out": 639.91,
+    "first frame: its letters": 665.36,
+    "first frame: a picture to draw into": 667.11,
+    "first frame: the other pipelines": 667.21,
+    "first frame: handed over": 667.4,
+    "first frame: drawn by the GPU": 677.51
+   }
+  ],
+  "shots": [
+   "df161df3a96202f5a71fff40d6123e6deb0540b6ef0c9efdf4025aeb8a75e4e8"
+  ],
+  "load": [
+   171.22412109375
+  ]
+ },
+ "garbage": {
+  "runs": [
+   {
+    "Metal: begun on another thread": 352.63,
+    "beside: the device": 379.5,
+    "Metal: the shaders' file looked for": 380.64,
+    "beside: the shaders and the first pipeline": 1294.96,
+    "Metal: the device": 1295.03,
+    "Metal: the queue": 1295.06,
+    "beside: a page's other pipelines": 1314.97,
+    "the first font": 1357.55,
+    "first frame: laid out": 1364.85,
+    "first frame: its letters": 1390.71,
+    "first frame: a picture to draw into": 1392.62,
+    "first frame: the other pipelines": 1392.72,
+    "first frame: handed over": 1392.94,
+    "first frame: drawn by the GPU": 1405.51
+   }
+  ],
+  "shots": [
+   "df161df3a96202f5a71fff40d6123e6deb0540b6ef0c9efdf4025aeb8a75e4e8"
+  ],
+  "load": [
+   160.9560546875
+  ]
+ },
+ "half": {
+  "runs": [
+   {
+    "Metal: begun on another thread": 337.69,
+    "beside: the device": 360.21,
+    "Metal: the shaders' file looked for": 361.17,
+    "beside: the shaders and the first pipeline": 1274.11,
+    "Metal: the device": 1274.15,
+    "Metal: the queue": 1274.17,
+    "beside: a page's other pipelines": 1296.07,
+    "the first font": 1312.53,
+    "first frame: laid out": 1321.31,
+    "first frame: its letters": 1347.77,
+    "first frame: a picture to draw into": 1349.5,
+    "first frame: the other pipelines": 1349.62,
+    "first frame: handed over": 1349.81,
+    "first frame: drawn by the GPU": 1360.26
+   }
+  ],
+  "shots": [
+   "df161df3a96202f5a71fff40d6123e6deb0540b6ef0c9efdf4025aeb8a75e4e8"
+  ],
+  "load": [
+   142.28564453125
+  ]
+ },
+ "mac": {
+  "runs": [
+   {
+    "Metal: begun on another thread": 296.8,
+    "beside: the device": 317.0,
+    "Metal: the shaders' file looked for": 317.94,
+    "beside: the shaders and the first pipeline": 1126.08,
+    "Metal: the device": 1126.12,
+    "Metal: the queue": 1126.18,
+    "beside: a page's other pipelines": 1148.25,
+    "the first font": 1163.05,
+    "first frame: laid out": 1169.54,
+    "first frame: its letters": 1192.69,
+    "first frame: a picture to draw into": 1194.57,
+    "first frame: the other pipelines": 1194.66,
+    "first frame: handed over": 1194.85,
+    "first frame: drawn by the GPU": 1206.72
+   }
+  ],
+  "shots": [
+   "df161df3a96202f5a71fff40d6123e6deb0540b6ef0c9efdf4025aeb8a75e4e8"
+  ],
+  "load": [
+   133.2138671875
+  ]
+ },
+ "empty": {
+  "runs": [
+   {
+    "Metal: begun on another thread": 300.66,
+    "beside: the device": 321.77,
+    "Metal: the shaders' file looked for": 322.67,
+    "beside: the shaders and the first pipeline": 1153.14,
+    "Metal: the device": 1153.19,
+    "Metal: the queue": 1153.2,
+    "beside: a page's other pipelines": 1173.55,
+    "the first font": 1189.82,
+    "first frame: laid out": 1196.45,
+    "first frame: its letters": 1216.46,
+    "first frame: a picture to draw into": 1217.81,
+    "first frame: the other pipelines": 1217.88,
+    "first frame: handed over": 1218.01,
+    "first frame: drawn by the GPU": 1226.94
+   }
+  ],
+  "shots": [
+   "df161df3a96202f5a71fff40d6123e6deb0540b6ef0c9efdf4025aeb8a75e4e8"
+  ],
+  "load": [
+   116.88671875
+  ]
+ },
+ "absent": {
+  "runs": [
+   {
+    "Metal: begun on another thread": 335.48,
+    "beside: the device": 358.02,
+    "Metal: the shaders' file looked for": 358.95,
+    "beside: the shaders and the first pipeline": 1262.66,
+    "Metal: the device": 1262.7,
+    "Metal: the queue": 1262.72,
+    "beside: a page's other pipelines": 1281.99,
+    "the first font": 1298.21,
+    "first frame: laid out": 1305.67,
+    "first frame: its letters": 1329.77,
+    "first frame: a picture to draw into": 1331.35,
+    "first frame: the other pipelines": 1331.44,
+    "first frame: handed over": 1331.64,
+    "first frame: drawn by the GPU": 1341.49
+   }
+  ],
+  "shots": [
+   "df161df3a96202f5a71fff40d6123e6deb0540b6ef0c9efdf4025aeb8a75e4e8"
+  ],
+  "load": [
+   108.6474609375
+  ]
+ }
+}

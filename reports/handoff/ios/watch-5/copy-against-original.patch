@@ -1,0 +1,1044 @@
+diff -ruN -x .git -x xcuserdata -x *.xcuserstate vulti-watch/apple/Shared/Core/DeviceKeys.swift vulti-watch-pair/apple/Shared/Core/DeviceKeys.swift
+--- vulti-watch/apple/Shared/Core/DeviceKeys.swift	2026-12-27 21:36:52
++++ vulti-watch-pair/apple/Shared/Core/DeviceKeys.swift	2026-12-27 23:49:24
+@@ -29,6 +29,13 @@
+ /// Biometrics or device passcode (LAPolicy.deviceOwnerAuthentication).
+ struct DeviceOwnerAuthenticator: Authenticator {
+     func authenticate(reason: String) async throws -> AuthGrant {
++        #if targetEnvironment(simulator)
++        // TEST COPY (watch-5), simulator builds only: no owner check, so no system sheet.
++        // A grant with no context, as the app's own tests use. The quick key of this simulator is already the
++        // app's own software key (the released loader's fallback), so no key operation asks either.
++        Log.net("auth: TEST COPY: owner check skipped (\(reason))")
++        return AuthGrant(context: nil)
++        #else
+         let ctx = LAContext()
+         do {
+             guard try await ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) else {
+@@ -42,6 +49,7 @@
+         // valid, key operations fail rather than prompting once per site.
+         ctx.interactionNotAllowed = true
+         return AuthGrant(context: ctx)
++        #endif
+     }
+ }
+ 
+diff -ruN -x .git -x xcuserdata -x *.xcuserstate vulti-watch/apple/Vulti.xcodeproj/project.pbxproj vulti-watch-pair/apple/Vulti.xcodeproj/project.pbxproj
+--- vulti-watch/apple/Vulti.xcodeproj/project.pbxproj	2026-12-27 21:46:47
++++ vulti-watch-pair/apple/Vulti.xcodeproj/project.pbxproj	2026-12-27 23:44:59
+@@ -166,7 +166,7 @@
+ 		3C89E677D296FB9DF5C4D4D1 /* DroppedFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 305CA8C5B7A09C693E89DA7C /* DroppedFiles.swift */; };
+ 		3DDA2DB683477DCE6052AFFB /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD4FF1740FD948F5C93DBB88 /* Haptics.swift */; };
+ 		3DF7462B0D6EC107555CAF30 /* HealthModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B0227D6631B268EAC9D150D /* HealthModel.swift */; };
+-		3E40486CE43B84CF01EEE2EA /* words in Resources */ = {isa = PBXBuildFile; fileRef = 0B3109CC56553392ACF25727 /* words */; };
++		3E40486CE43B84CF01EEE2EA /* words in Resources */ = {isa = PBXBuildFile; fileRef = B100D0000000000000000003 /* words */; };
+ 		3E47A1942307261A581B56DA /* AddDevice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21C46CA2CAA3C0BB9BEE74BE /* AddDevice.swift */; };
+ 		3EB0C27348D02FE8B405E335 /* GetThrottle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39CD10885D84E97E2A227713 /* GetThrottle.swift */; };
+ 		3F6CF58DE82ED8EFB152424A /* UnlockedDevice.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C3FBA2576366A5EFF9A33C /* UnlockedDevice.swift */; };
+@@ -787,6 +787,7 @@
+ 		0AAD16B1F1E8633979929423 /* JoinStepsTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JoinStepsTest.swift; sourceTree = "<group>"; };
+ 		0B0227D6631B268EAC9D150D /* HealthModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthModel.swift; sourceTree = "<group>"; };
+ 		0B3109CC56553392ACF25727 /* words */ = {isa = PBXFileReference; lastKnownFileType = folder; name = words; path = ../i18n/words; sourceTree = SOURCE_ROOT; };
++		B100D0000000000000000003 /* words */ = {isa = PBXFileReference; lastKnownFileType = folder; name = words; path = ../bindings/blood/words; sourceTree = SOURCE_ROOT; };
+ 		0C28A764918BD151AB26F7A6 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+ 		0DB3F6EFD8F6DC053A0026AF /* DeviceRadio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceRadio.swift; sourceTree = "<group>"; };
+ 		0E85EC71A12AD378A1FDCF06 /* CosignOwner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CosignOwner.swift; sourceTree = "<group>"; };
+@@ -1293,6 +1294,7 @@
+ 			children = (
+ 				C6A6BEFBC81BE95DB6088131 /* core.json */,
+ 				0B3109CC56553392ACF25727 /* words */,
++				B100D0000000000000000003 /* words */,
+ 			);
+ 			path = i18n;
+ 			sourceTree = "<group>";
+diff -ruN -x .git -x xcuserdata -x *.xcuserstate vulti-watch/apple/project.yml vulti-watch-pair/apple/project.yml
+--- vulti-watch/apple/project.yml	2026-12-27 21:46:47
++++ vulti-watch-pair/apple/project.yml	2026-12-27 23:44:59
+@@ -270,7 +270,7 @@
+       - path: Privacy/PrivacyInfo.xcprivacy
+         buildPhase: resources
+       # The app's text in ten languages (i18n/README.md; Shared/Core/Words.swift).
+-      - path: ../i18n/words
++      - path: ../bindings/blood/words
+         type: folder
+         buildPhase: resources
+       - path: ../i18n/core.json
+diff -ruN -x .git -x xcuserdata -x *.xcuserstate vulti-watch/bindings/blood/words/de.json vulti-watch-pair/bindings/blood/words/de.json
+--- vulti-watch/bindings/blood/words/de.json	1970-01-01 04:00:00
++++ vulti-watch-pair/bindings/blood/words/de.json	2026-12-27 23:44:59
+@@ -0,0 +1,51 @@
++{
++ "Add again on {0}": "Auf {0} erneut hinzufügen",
++ "Add on your iPhone": "Auf deinem iPhone hinzufügen",
++ "Added": "Hinzugefügt",
++ "Apple Watch": "Apple Watch",
++ "Be a co-signer": "Hilfsgerät werden",
++ "Cancel": "Abbrechen",
++ "Cancelled": "Abgebrochen",
++ "Code sent": "Code gesendet",
++ "Connection closed": "Verbindung geschlossen",
++ "Couldn't save": "Sichern nicht möglich",
++ "Denied": "Verweigert",
++ "Frame too large ({0} bytes)": "Frame zu groß ({0} Bytes)",
++ "Help {0} unlock?": "{0} beim Entsperren helfen?",
++ "Malformed message: {0}": "Fehlerhafte Nachricht: {0}",
++ "Mismatch: {0}": "Keine Übereinstimmung: {0}",
++ "No answer": "Keine Antwort",
++ "No other device found": "Kein anderes Gerät gefunden",
++ "Not added": "Nicht hinzugefügt",
++ "Open Vulti on {0}": "Öffne Vulti auf {0}",
++ "Other device": "Anderes Gerät",
++ "Other device: {0}": "Anderes Gerät: {0}",
++ "Ready": "Bereit",
++ "Secure Enclave": "Secure Enclave",
++ "Set a passcode": "Code festlegen",
++ "Software": "Software",
++ "Stop": "Beenden",
++ "Stop being a co-signer": "Nicht mehr als Hilfsgerät dienen",
++ "Stop helping {0}?": "{0} nicht mehr helfen?",
++ "This device's key changed on {0}, so your other devices no longer recognise it. Add it again with Add device.": "Der Schlüssel dieses Geräts hat sich am {0} geändert, daher erkennen deine anderen Geräte es nicht mehr. Füge es mit „Gerät hinzufügen“ erneut hinzu.",
++ "This device's key changed on {0}, so your other devices no longer recognise it. Unlock here and scan the code with another device to refresh it.": "Der Schlüssel dieses Geräts hat sich am {0} geändert, daher erkennen deine anderen Geräte es nicht mehr. Entsperre hier und scanne den Code mit einem anderen Gerät, um den Schlüssel zu erneuern.",
++ "This device's key changed, so your other devices no longer recognise it. Add it again with Add device.": "Der Schlüssel dieses Geräts hat sich geändert, daher erkennen deine anderen Geräte es nicht mehr. Füge es mit „Gerät hinzufügen“ erneut hinzu.",
++ "This device's key changed, so your other devices no longer recognise it. Unlock here and scan the code with another device to refresh it.": "Der Schlüssel dieses Geräts hat sich geändert, daher erkennen deine anderen Geräte es nicht mehr. Entsperre hier und scanne den Code mit einem anderen Gerät, um den Schlüssel zu erneuern.",
++ "This device's key is missing, so your other devices can't reach it. Make a new key, then add this device again with Add device.": "Der Schlüssel dieses Geräts fehlt, daher können deine anderen Geräte es nicht erreichen. Erstelle einen neuen Schlüssel und füge dieses Gerät dann mit „Gerät hinzufügen“ erneut hinzu.",
++ "Timed out": "Zeitüberschreitung",
++ "Too far from {0}": "Zu weit entfernt von {0}",
++ "Try again on {0}": "Versuche es erneut auf {0}",
++ "Unexpected: {0}": "Unerwartet: {0}",
++ "Unlocked": "Entsperrt",
++ "Vault": "Tresor",
++ "Version {0}": "Version {0}",
++ "Watch locked": "Uhr gesperrt",
++ "Wi-Fi": "WLAN",
++ "direct": "direkt",
++ "local": "lokal",
++ "name": "Name",
++ "relay": "Relay",
++ "unknown": "unbekannt",
++ "your iPhone": "deinem iPhone",
++ "{0} did not confirm the key change. Bring it back with Add device": "{0} hat die Schlüsseländerung nicht bestätigt. Nimm das Gerät mit „Gerät hinzufügen“ wieder auf"
++}
+diff -ruN -x .git -x xcuserdata -x *.xcuserstate vulti-watch/bindings/blood/words/en.json vulti-watch-pair/bindings/blood/words/en.json
+--- vulti-watch/bindings/blood/words/en.json	1970-01-01 04:00:00
++++ vulti-watch-pair/bindings/blood/words/en.json	2026-12-27 23:44:59
+@@ -0,0 +1 @@
++{}
+diff -ruN -x .git -x xcuserdata -x *.xcuserstate vulti-watch/bindings/blood/words/es.json vulti-watch-pair/bindings/blood/words/es.json
+--- vulti-watch/bindings/blood/words/es.json	1970-01-01 04:00:00
++++ vulti-watch-pair/bindings/blood/words/es.json	2026-12-27 23:44:59
+@@ -0,0 +1,51 @@
++{
++ "Add again on {0}": "Vuelve a añadirlo en {0}",
++ "Add on your iPhone": "Añádelo en tu iPhone",
++ "Added": "Añadido",
++ "Apple Watch": "Apple Watch",
++ "Be a co-signer": "Ser cofirmante",
++ "Cancel": "Cancelar",
++ "Cancelled": "Cancelado",
++ "Code sent": "Código enviado",
++ "Connection closed": "Conexión cerrada",
++ "Couldn't save": "No se pudo guardar",
++ "Denied": "Denegado",
++ "Frame too large ({0} bytes)": "Trama demasiado grande ({0} bytes)",
++ "Help {0} unlock?": "¿Ayudar a {0} a desbloquear?",
++ "Malformed message: {0}": "Mensaje con formato incorrecto: {0}",
++ "Mismatch: {0}": "No coincide: {0}",
++ "No answer": "Sin respuesta",
++ "No other device found": "No se ha encontrado ningún otro dispositivo",
++ "Not added": "No se ha añadido",
++ "Open Vulti on {0}": "Abre Vulti en {0}",
++ "Other device": "Otro dispositivo",
++ "Other device: {0}": "Otro dispositivo: {0}",
++ "Ready": "Listo",
++ "Secure Enclave": "Secure Enclave",
++ "Set a passcode": "Configura un código",
++ "Software": "Software",
++ "Stop": "Dejar",
++ "Stop being a co-signer": "Dejar de ser cofirmante",
++ "Stop helping {0}?": "¿Dejar de ayudar a {0}?",
++ "This device's key changed on {0}, so your other devices no longer recognise it. Add it again with Add device.": "La clave de este dispositivo cambió ({0}), así que tus otros dispositivos ya no lo reconocen. Vuelve a añadirlo con Añadir dispositivo.",
++ "This device's key changed on {0}, so your other devices no longer recognise it. Unlock here and scan the code with another device to refresh it.": "La clave de este dispositivo cambió ({0}), así que tus otros dispositivos ya no lo reconocen. Desbloquea aquí y escanea el código con otro dispositivo para renovarla.",
++ "This device's key changed, so your other devices no longer recognise it. Add it again with Add device.": "La clave de este dispositivo cambió, así que tus otros dispositivos ya no lo reconocen. Vuelve a añadirlo con Añadir dispositivo.",
++ "This device's key changed, so your other devices no longer recognise it. Unlock here and scan the code with another device to refresh it.": "La clave de este dispositivo cambió, así que tus otros dispositivos ya no lo reconocen. Desbloquea aquí y escanea el código con otro dispositivo para renovarla.",
++ "This device's key is missing, so your other devices can't reach it. Make a new key, then add this device again with Add device.": "Falta la clave de este dispositivo, así que tus otros dispositivos no pueden conectarse a él. Crea una clave nueva y vuelve a añadir este dispositivo con Añadir dispositivo.",
++ "Timed out": "Se agotó el tiempo",
++ "Too far from {0}": "Demasiado lejos de {0}",
++ "Try again on {0}": "Reintenta en {0}",
++ "Unexpected: {0}": "Inesperado: {0}",
++ "Unlocked": "Desbloqueado",
++ "Vault": "Bóveda",
++ "Version {0}": "Versión {0}",
++ "Watch locked": "Reloj bloqueado",
++ "Wi-Fi": "Wi-Fi",
++ "direct": "directo",
++ "local": "local",
++ "name": "nombre",
++ "relay": "retransmisión",
++ "unknown": "desconocido",
++ "your iPhone": "tu iPhone",
++ "{0} did not confirm the key change. Bring it back with Add device": "{0} no ha confirmado el cambio de llave. Vuelve a añadirlo con Añadir dispositivo"
++}
+diff -ruN -x .git -x xcuserdata -x *.xcuserstate vulti-watch/bindings/blood/words/fr.json vulti-watch-pair/bindings/blood/words/fr.json
+--- vulti-watch/bindings/blood/words/fr.json	1970-01-01 04:00:00
++++ vulti-watch-pair/bindings/blood/words/fr.json	2026-12-27 23:44:59
+@@ -0,0 +1,51 @@
++{
++ "Add again on {0}": "Ajoutez-la de nouveau sur {0}",
++ "Add on your iPhone": "Ajoutez sur votre iPhone",
++ "Added": "Ajouté",
++ "Apple Watch": "Apple Watch",
++ "Be a co-signer": "Devenir cosignataire",
++ "Cancel": "Annuler",
++ "Cancelled": "Annulé",
++ "Code sent": "Code envoyé",
++ "Connection closed": "Connexion fermée",
++ "Couldn't save": "Enregistrement impossible",
++ "Denied": "Refusé",
++ "Frame too large ({0} bytes)": "Trame trop grande ({0} octets)",
++ "Help {0} unlock?": "Aider {0} à déverrouiller ?",
++ "Malformed message: {0}": "Message mal formé : {0}",
++ "Mismatch: {0}": "Non-concordance : {0}",
++ "No answer": "Pas de réponse",
++ "No other device found": "Aucun autre appareil trouvé",
++ "Not added": "Non ajouté",
++ "Open Vulti on {0}": "Ouvrez Vulti sur {0}",
++ "Other device": "Autre appareil",
++ "Other device: {0}": "Autre appareil : {0}",
++ "Ready": "Prêt",
++ "Secure Enclave": "Secure Enclave",
++ "Set a passcode": "Définissez un code",
++ "Software": "Logiciel",
++ "Stop": "Arrêter",
++ "Stop being a co-signer": "Ne plus être cosignataire",
++ "Stop helping {0}?": "Ne plus aider {0} ?",
++ "This device's key changed on {0}, so your other devices no longer recognise it. Add it again with Add device.": "La clé de cet appareil a changé le {0} : vos autres appareils ne le reconnaissent plus. Ajoutez-le de nouveau avec Ajouter un appareil.",
++ "This device's key changed on {0}, so your other devices no longer recognise it. Unlock here and scan the code with another device to refresh it.": "La clé de cet appareil a changé le {0} : vos autres appareils ne le reconnaissent plus. Déverrouillez ici et scannez le code avec un autre appareil pour l’actualiser.",
++ "This device's key changed, so your other devices no longer recognise it. Add it again with Add device.": "La clé de cet appareil a changé : vos autres appareils ne le reconnaissent plus. Ajoutez-le de nouveau avec Ajouter un appareil.",
++ "This device's key changed, so your other devices no longer recognise it. Unlock here and scan the code with another device to refresh it.": "La clé de cet appareil a changé : vos autres appareils ne le reconnaissent plus. Déverrouillez ici et scannez le code avec un autre appareil pour l’actualiser.",
++ "This device's key is missing, so your other devices can't reach it. Make a new key, then add this device again with Add device.": "La clé de cet appareil est manquante : vos autres appareils ne peuvent pas le joindre. Créez une nouvelle clé, puis ajoutez de nouveau cet appareil avec Ajouter un appareil.",
++ "Timed out": "Délai dépassé",
++ "Too far from {0}": "Trop loin de {0}",
++ "Try again on {0}": "Réessayez sur {0}",
++ "Unexpected: {0}": "Inattendu : {0}",
++ "Unlocked": "Déverrouillé",
++ "Vault": "Coffre",
++ "Version {0}": "Version {0}",
++ "Watch locked": "Montre verrouillée",
++ "Wi-Fi": "Wi-Fi",
++ "direct": "directe",
++ "local": "locale",
++ "name": "nom",
++ "relay": "relais",
++ "unknown": "inconnu",
++ "your iPhone": "votre iPhone",
++ "{0} did not confirm the key change. Bring it back with Add device": "{0} n’a pas confirmé le changement de clé. Réintégrez-le avec Ajouter un appareil"
++}
+diff -ruN -x .git -x xcuserdata -x *.xcuserstate vulti-watch/bindings/blood/words/it.json vulti-watch-pair/bindings/blood/words/it.json
+--- vulti-watch/bindings/blood/words/it.json	1970-01-01 04:00:00
++++ vulti-watch-pair/bindings/blood/words/it.json	2026-12-27 23:44:59
+@@ -0,0 +1,51 @@
++{
++ "Add again on {0}": "Aggiungi di nuovo su {0}",
++ "Add on your iPhone": "Aggiungi sul tuo iPhone",
++ "Added": "Aggiunto",
++ "Apple Watch": "Apple Watch",
++ "Be a co-signer": "Diventa cofirmatario",
++ "Cancel": "Annulla",
++ "Cancelled": "Annullato",
++ "Code sent": "Codice inviato",
++ "Connection closed": "Connessione chiusa",
++ "Couldn't save": "Impossibile salvare",
++ "Denied": "Negato",
++ "Frame too large ({0} bytes)": "Frame troppo grande ({0} byte)",
++ "Help {0} unlock?": "Aiutare {0} a sbloccare?",
++ "Malformed message: {0}": "Messaggio non valido: {0}",
++ "Mismatch: {0}": "Non corrisponde: {0}",
++ "No answer": "Nessuna risposta",
++ "No other device found": "Nessun altro dispositivo trovato",
++ "Not added": "Non aggiunto",
++ "Open Vulti on {0}": "Apri Vulti su {0}",
++ "Other device": "Altro dispositivo",
++ "Other device: {0}": "Altro dispositivo: {0}",
++ "Ready": "Pronto",
++ "Secure Enclave": "Secure Enclave",
++ "Set a passcode": "Imposta un codice",
++ "Software": "Software",
++ "Stop": "Interrompi",
++ "Stop being a co-signer": "Non essere più cofirmatario",
++ "Stop helping {0}?": "Smettere di aiutare {0}?",
++ "This device's key changed on {0}, so your other devices no longer recognise it. Add it again with Add device.": "La chiave di questo dispositivo è cambiata (data: {0}), quindi gli altri tuoi dispositivi non lo riconoscono più. Aggiungilo di nuovo con Aggiungi dispositivo.",
++ "This device's key changed on {0}, so your other devices no longer recognise it. Unlock here and scan the code with another device to refresh it.": "La chiave di questo dispositivo è cambiata (data: {0}), quindi gli altri tuoi dispositivi non lo riconoscono più. Sblocca qui e scansiona il codice con un altro dispositivo per aggiornarla.",
++ "This device's key changed, so your other devices no longer recognise it. Add it again with Add device.": "La chiave di questo dispositivo è cambiata, quindi gli altri tuoi dispositivi non lo riconoscono più. Aggiungilo di nuovo con Aggiungi dispositivo.",
++ "This device's key changed, so your other devices no longer recognise it. Unlock here and scan the code with another device to refresh it.": "La chiave di questo dispositivo è cambiata, quindi gli altri tuoi dispositivi non lo riconoscono più. Sblocca qui e scansiona il codice con un altro dispositivo per aggiornarla.",
++ "This device's key is missing, so your other devices can't reach it. Make a new key, then add this device again with Add device.": "La chiave di questo dispositivo manca, quindi gli altri tuoi dispositivi non possono raggiungerlo. Crea una nuova chiave, poi aggiungi di nuovo questo dispositivo con Aggiungi dispositivo.",
++ "Timed out": "Tempo scaduto",
++ "Too far from {0}": "Troppo lontano da {0}",
++ "Try again on {0}": "Riprova su {0}",
++ "Unexpected: {0}": "Imprevisto: {0}",
++ "Unlocked": "Sbloccato",
++ "Vault": "Cassaforte",
++ "Version {0}": "Versione {0}",
++ "Watch locked": "Orologio bloccato",
++ "Wi-Fi": "Wi-Fi",
++ "direct": "diretta",
++ "local": "locale",
++ "name": "nome",
++ "relay": "relay",
++ "unknown": "sconosciuto",
++ "your iPhone": "il tuo iPhone",
++ "{0} did not confirm the key change. Bring it back with Add device": "{0} non ha confermato il cambio di chiave. Riaggiungilo con Aggiungi dispositivo"
++}
+diff -ruN -x .git -x xcuserdata -x *.xcuserstate vulti-watch/bindings/blood/words/ja.json vulti-watch-pair/bindings/blood/words/ja.json
+--- vulti-watch/bindings/blood/words/ja.json	1970-01-01 04:00:00
++++ vulti-watch-pair/bindings/blood/words/ja.json	2026-12-27 23:44:59
+@@ -0,0 +1,51 @@
++{
++ "Add again on {0}": "{0}でもう一度追加してください",
++ "Add on your iPhone": "iPhoneで追加してください",
++ "Added": "追加済み",
++ "Apple Watch": "Apple Watch",
++ "Be a co-signer": "共同承認する",
++ "Cancel": "キャンセル",
++ "Cancelled": "キャンセルしました",
++ "Code sent": "コードを送信しました",
++ "Connection closed": "接続が閉じられました",
++ "Couldn't save": "保存できませんでした",
++ "Denied": "拒否されました",
++ "Frame too large ({0} bytes)": "フレームが大きすぎます（{0}バイト）",
++ "Help {0} unlock?": "{0}のロック解除に協力しますか？",
++ "Malformed message: {0}": "不正な形式のメッセージ: {0}",
++ "Mismatch: {0}": "不一致: {0}",
++ "No answer": "応答なし",
++ "No other device found": "ほかのデバイスが見つかりません",
++ "Not added": "追加されませんでした",
++ "Open Vulti on {0}": "{0}でVultiを開いてください",
++ "Other device": "もう一方のデバイス",
++ "Other device: {0}": "もう一方のデバイス: {0}",
++ "Ready": "準備完了",
++ "Secure Enclave": "Secure Enclave",
++ "Set a passcode": "パスコードを設定してください",
++ "Software": "ソフトウェア",
++ "Stop": "やめる",
++ "Stop being a co-signer": "共同承認をやめる",
++ "Stop helping {0}?": "{0}への協力をやめますか？",
++ "This device's key changed on {0}, so your other devices no longer recognise it. Add it again with Add device.": "このデバイスのキーが{0}に変わったため、ほかのデバイスから認識されなくなりました。「デバイスを追加」でもう一度追加してください。",
++ "This device's key changed on {0}, so your other devices no longer recognise it. Unlock here and scan the code with another device to refresh it.": "このデバイスのキーが{0}に変わったため、ほかのデバイスから認識されなくなりました。ここで「ロック解除」を押し、別のデバイスでコードをスキャンしてキーを更新してください。",
++ "This device's key changed, so your other devices no longer recognise it. Add it again with Add device.": "このデバイスのキーが変わったため、ほかのデバイスから認識されなくなりました。「デバイスを追加」でもう一度追加してください。",
++ "This device's key changed, so your other devices no longer recognise it. Unlock here and scan the code with another device to refresh it.": "このデバイスのキーが変わったため、ほかのデバイスから認識されなくなりました。ここで「ロック解除」を押し、別のデバイスでコードをスキャンしてキーを更新してください。",
++ "This device's key is missing, so your other devices can't reach it. Make a new key, then add this device again with Add device.": "このデバイスのキーがないため、ほかのデバイスから接続できません。新しいキーを作成してから、「デバイスを追加」でこのデバイスをもう一度追加してください。",
++ "Timed out": "タイムアウトしました",
++ "Too far from {0}": "{0}から離れすぎています",
++ "Try again on {0}": "{0}でもう一度お試しください",
++ "Unexpected: {0}": "予期しない応答: {0}",
++ "Unlocked": "ロックを解除しました",
++ "Vault": "保管庫",
++ "Version {0}": "バージョン{0}",
++ "Watch locked": "ウォッチがロックされています",
++ "Wi-Fi": "Wi-Fi",
++ "direct": "直接",
++ "local": "ローカル",
++ "name": "名義",
++ "relay": "リレー",
++ "unknown": "不明",
++ "your iPhone": "iPhone",
++ "{0} did not confirm the key change. Bring it back with Add device": "{0}はキーの変更を確認していません。このデバイスを「デバイスを追加」で戻してください"
++}
+diff -ruN -x .git -x xcuserdata -x *.xcuserstate vulti-watch/bindings/blood/words/ko.json vulti-watch-pair/bindings/blood/words/ko.json
+--- vulti-watch/bindings/blood/words/ko.json	1970-01-01 04:00:00
++++ vulti-watch-pair/bindings/blood/words/ko.json	2026-12-27 23:44:59
+@@ -0,0 +1,51 @@
++{
++ "Add again on {0}": "{0}에서 다시 추가하세요",
++ "Add on your iPhone": "iPhone에서 추가하세요",
++ "Added": "추가됨",
++ "Apple Watch": "Apple Watch",
++ "Be a co-signer": "공동 승인하기",
++ "Cancel": "취소",
++ "Cancelled": "취소됨",
++ "Code sent": "코드 보냄",
++ "Connection closed": "연결이 닫혔습니다",
++ "Couldn't save": "저장할 수 없음",
++ "Denied": "거부됨",
++ "Frame too large ({0} bytes)": "프레임이 너무 큽니다({0}바이트)",
++ "Help {0} unlock?": "{0}의 잠금 해제를 도울까요?",
++ "Malformed message: {0}": "잘못된 형식의 메시지: {0}",
++ "Mismatch: {0}": "불일치: {0}",
++ "No answer": "응답 없음",
++ "No other device found": "다른 기기를 찾을 수 없습니다",
++ "Not added": "추가되지 않음",
++ "Open Vulti on {0}": "{0}에서 Vulti를 여세요",
++ "Other device": "다른 기기",
++ "Other device: {0}": "다른 기기: {0}",
++ "Ready": "준비됨",
++ "Secure Enclave": "Secure Enclave",
++ "Set a passcode": "암호를 설정하세요",
++ "Software": "소프트웨어",
++ "Stop": "중단",
++ "Stop being a co-signer": "공동 승인 중단",
++ "Stop helping {0}?": "{0} 돕기를 중단할까요?",
++ "This device's key changed on {0}, so your other devices no longer recognise it. Add it again with Add device.": "이 기기의 키가 {0}에 변경되어 다른 기기가 더 이상 이 기기를 인식하지 못합니다. ‘기기 추가’로 다시 추가하세요.",
++ "This device's key changed on {0}, so your other devices no longer recognise it. Unlock here and scan the code with another device to refresh it.": "이 기기의 키가 {0}에 변경되어 다른 기기가 더 이상 이 기기를 인식하지 못합니다. 여기서 잠금 해제를 누르고 다른 기기로 코드를 스캔하여 키를 갱신하세요.",
++ "This device's key changed, so your other devices no longer recognise it. Add it again with Add device.": "이 기기의 키가 변경되어 다른 기기가 더 이상 이 기기를 인식하지 못합니다. ‘기기 추가’로 다시 추가하세요.",
++ "This device's key changed, so your other devices no longer recognise it. Unlock here and scan the code with another device to refresh it.": "이 기기의 키가 변경되어 다른 기기가 더 이상 이 기기를 인식하지 못합니다. 여기서 잠금 해제를 누르고 다른 기기로 코드를 스캔하여 키를 갱신하세요.",
++ "This device's key is missing, so your other devices can't reach it. Make a new key, then add this device again with Add device.": "이 기기의 키가 없어 다른 기기가 이 기기에 연결할 수 없습니다. 새 키를 만든 다음 ‘기기 추가’로 이 기기를 다시 추가하세요.",
++ "Timed out": "시간이 초과되었습니다",
++ "Too far from {0}": "{0}에서 너무 멉니다",
++ "Try again on {0}": "{0}에서 다시 시도하세요",
++ "Unexpected: {0}": "예기치 않음: {0}",
++ "Unlocked": "잠금 해제됨",
++ "Vault": "보관함",
++ "Version {0}": "버전 {0}",
++ "Watch locked": "워치가 잠겨 있음",
++ "Wi-Fi": "Wi-Fi",
++ "direct": "직접",
++ "local": "로컬",
++ "name": "이름",
++ "relay": "릴레이",
++ "unknown": "알 수 없음",
++ "your iPhone": "iPhone",
++ "{0} did not confirm the key change. Bring it back with Add device": "{0}에서 키 변경을 확인하지 않았습니다. ‘기기 추가’로 이 기기를 다시 추가하세요"
++}
+diff -ruN -x .git -x xcuserdata -x *.xcuserstate vulti-watch/bindings/blood/words/nl.json vulti-watch-pair/bindings/blood/words/nl.json
+--- vulti-watch/bindings/blood/words/nl.json	1970-01-01 04:00:00
++++ vulti-watch-pair/bindings/blood/words/nl.json	2026-12-27 23:44:59
+@@ -0,0 +1,51 @@
++{
++ "Add again on {0}": "Voeg opnieuw toe op {0}",
++ "Add on your iPhone": "Voeg toe op je iPhone",
++ "Added": "Toegevoegd",
++ "Apple Watch": "Apple Watch",
++ "Be a co-signer": "Word hulpapparaat",
++ "Cancel": "Annuleer",
++ "Cancelled": "Geannuleerd",
++ "Code sent": "Code verstuurd",
++ "Connection closed": "Verbinding gesloten",
++ "Couldn't save": "Bewaren mislukt",
++ "Denied": "Geweigerd",
++ "Frame too large ({0} bytes)": "Frame te groot ({0} bytes)",
++ "Help {0} unlock?": "{0} helpen ontgrendelen?",
++ "Malformed message: {0}": "Ongeldig bericht: {0}",
++ "Mismatch: {0}": "Komt niet overeen: {0}",
++ "No answer": "Geen antwoord",
++ "No other device found": "Geen ander apparaat gevonden",
++ "Not added": "Niet toegevoegd",
++ "Open Vulti on {0}": "Open Vulti op {0}",
++ "Other device": "Ander apparaat",
++ "Other device: {0}": "Ander apparaat: {0}",
++ "Ready": "Klaar",
++ "Secure Enclave": "Secure Enclave",
++ "Set a passcode": "Stel een toegangscode in",
++ "Software": "Software",
++ "Stop": "Stop",
++ "Stop being a co-signer": "Stop als hulpapparaat",
++ "Stop helping {0}?": "{0} niet meer helpen?",
++ "This device's key changed on {0}, so your other devices no longer recognise it. Add it again with Add device.": "De sleutel van dit apparaat is op {0} gewijzigd, dus je andere apparaten herkennen het niet meer. Voeg het opnieuw toe met ‘Voeg apparaat toe’.",
++ "This device's key changed on {0}, so your other devices no longer recognise it. Unlock here and scan the code with another device to refresh it.": "De sleutel van dit apparaat is op {0} gewijzigd, dus je andere apparaten herkennen het niet meer. Ontgrendel hier en scan de code met een ander apparaat om de sleutel te vernieuwen.",
++ "This device's key changed, so your other devices no longer recognise it. Add it again with Add device.": "De sleutel van dit apparaat is gewijzigd, dus je andere apparaten herkennen het niet meer. Voeg het opnieuw toe met ‘Voeg apparaat toe’.",
++ "This device's key changed, so your other devices no longer recognise it. Unlock here and scan the code with another device to refresh it.": "De sleutel van dit apparaat is gewijzigd, dus je andere apparaten herkennen het niet meer. Ontgrendel hier en scan de code met een ander apparaat om de sleutel te vernieuwen.",
++ "This device's key is missing, so your other devices can't reach it. Make a new key, then add this device again with Add device.": "De sleutel van dit apparaat ontbreekt, dus je andere apparaten kunnen het niet bereiken. Maak een nieuwe sleutel en voeg dit apparaat dan opnieuw toe met ‘Voeg apparaat toe’.",
++ "Timed out": "Time-out",
++ "Too far from {0}": "Te ver van {0}",
++ "Try again on {0}": "Probeer opnieuw op {0}",
++ "Unexpected: {0}": "Onverwacht: {0}",
++ "Unlocked": "Ontgrendeld",
++ "Vault": "Kluis",
++ "Version {0}": "Versie {0}",
++ "Watch locked": "Horloge vergrendeld",
++ "Wi-Fi": "Wifi",
++ "direct": "direct",
++ "local": "lokaal",
++ "name": "naam",
++ "relay": "relay",
++ "unknown": "onbekend",
++ "your iPhone": "je iPhone",
++ "{0} did not confirm the key change. Bring it back with Add device": "{0} heeft de sleutelwijziging niet bevestigd. Voeg het apparaat weer toe met ‘Voeg apparaat toe’"
++}
+diff -ruN -x .git -x xcuserdata -x *.xcuserstate vulti-watch/bindings/blood/words/pl.json vulti-watch-pair/bindings/blood/words/pl.json
+--- vulti-watch/bindings/blood/words/pl.json	1970-01-01 04:00:00
++++ vulti-watch-pair/bindings/blood/words/pl.json	2026-12-27 23:44:59
+@@ -0,0 +1,51 @@
++{
++ "Add again on {0}": "Dodaj ponownie na {0}",
++ "Add on your iPhone": "Dodaj na iPhonie",
++ "Added": "Dodano",
++ "Apple Watch": "Apple Watch",
++ "Be a co-signer": "Zostań urządzeniem pomocniczym",
++ "Cancel": "Anuluj",
++ "Cancelled": "Anulowano",
++ "Code sent": "Wysłano kod",
++ "Connection closed": "Połączenie zamknięte",
++ "Couldn't save": "Nie udało się zapisać",
++ "Denied": "Odmówiono",
++ "Frame too large ({0} bytes)": "Ramka zbyt duża (bajty: {0})",
++ "Help {0} unlock?": "Pomagać odblokować {0}?",
++ "Malformed message: {0}": "Nieprawidłowa wiadomość: {0}",
++ "Mismatch: {0}": "Niezgodność: {0}",
++ "No answer": "Brak odpowiedzi",
++ "No other device found": "Nie znaleziono innego urządzenia",
++ "Not added": "Nie dodano",
++ "Open Vulti on {0}": "Otwórz Vulti na {0}",
++ "Other device": "Drugie urządzenie",
++ "Other device: {0}": "Drugie urządzenie: {0}",
++ "Ready": "Gotowe",
++ "Secure Enclave": "Secure Enclave",
++ "Set a passcode": "Ustaw kod",
++ "Software": "Oprogramowanie",
++ "Stop": "Przestań",
++ "Stop being a co-signer": "Przestań być urządzeniem pomocniczym",
++ "Stop helping {0}?": "Przestać pomagać: {0}?",
++ "This device's key changed on {0}, so your other devices no longer recognise it. Add it again with Add device.": "Klucz tego urządzenia zmienił się {0}, więc inne Twoje urządzenia już go nie rozpoznają. Dodaj je ponownie za pomocą Dodaj urządzenie.",
++ "This device's key changed on {0}, so your other devices no longer recognise it. Unlock here and scan the code with another device to refresh it.": "Klucz tego urządzenia zmienił się {0}, więc inne Twoje urządzenia już go nie rozpoznają. Odblokuj tutaj i zeskanuj kod innym urządzeniem, aby go odświeżyć.",
++ "This device's key changed, so your other devices no longer recognise it. Add it again with Add device.": "Klucz tego urządzenia się zmienił, więc inne Twoje urządzenia już go nie rozpoznają. Dodaj je ponownie za pomocą Dodaj urządzenie.",
++ "This device's key changed, so your other devices no longer recognise it. Unlock here and scan the code with another device to refresh it.": "Klucz tego urządzenia się zmienił, więc inne Twoje urządzenia już go nie rozpoznają. Odblokuj tutaj i zeskanuj kod innym urządzeniem, aby go odświeżyć.",
++ "This device's key is missing, so your other devices can't reach it. Make a new key, then add this device again with Add device.": "Brakuje klucza tego urządzenia, więc inne Twoje urządzenia nie mogą się z nim połączyć. Utwórz nowy klucz, a potem dodaj to urządzenie ponownie za pomocą Dodaj urządzenie.",
++ "Timed out": "Przekroczono czas",
++ "Too far from {0}": "Za daleko: {0}",
++ "Try again on {0}": "Spróbuj ponownie na {0}",
++ "Unexpected: {0}": "Nieoczekiwane: {0}",
++ "Unlocked": "Odblokowano",
++ "Vault": "Sejf",
++ "Version {0}": "Wersja {0}",
++ "Watch locked": "Zegarek zablokowany",
++ "Wi-Fi": "Wi-Fi",
++ "direct": "bezpośrednio",
++ "local": "lokalnie",
++ "name": "imię i nazwisko",
++ "relay": "przekaźnik",
++ "unknown": "nieznany",
++ "your iPhone": "iPhone",
++ "{0} did not confirm the key change. Bring it back with Add device": "Zmiana klucza nie została potwierdzona: {0}. Przywróć to urządzenie za pomocą Dodaj urządzenie"
++}
+diff -ruN -x .git -x xcuserdata -x *.xcuserstate vulti-watch/bindings/blood/words/pt-BR.json vulti-watch-pair/bindings/blood/words/pt-BR.json
+--- vulti-watch/bindings/blood/words/pt-BR.json	1970-01-01 04:00:00
++++ vulti-watch-pair/bindings/blood/words/pt-BR.json	2026-12-27 23:44:59
+@@ -0,0 +1,51 @@
++{
++ "Add again on {0}": "Adicione novamente em {0}",
++ "Add on your iPhone": "Adicione no seu iPhone",
++ "Added": "Adicionado",
++ "Apple Watch": "Apple Watch",
++ "Be a co-signer": "Ser cossignatário",
++ "Cancel": "Cancelar",
++ "Cancelled": "Cancelado",
++ "Code sent": "Código enviado",
++ "Connection closed": "Conexão encerrada",
++ "Couldn't save": "Não foi possível salvar",
++ "Denied": "Negado",
++ "Frame too large ({0} bytes)": "Quadro grande demais ({0} bytes)",
++ "Help {0} unlock?": "Ajudar {0} a desbloquear?",
++ "Malformed message: {0}": "Mensagem malformada: {0}",
++ "Mismatch: {0}": "Não corresponde: {0}",
++ "No answer": "Sem resposta",
++ "No other device found": "Nenhum outro dispositivo encontrado",
++ "Not added": "Não foi adicionado",
++ "Open Vulti on {0}": "Abra o Vulti em {0}",
++ "Other device": "Outro dispositivo",
++ "Other device: {0}": "Outro dispositivo: {0}",
++ "Ready": "Pronto",
++ "Secure Enclave": "Secure Enclave",
++ "Set a passcode": "Defina um código",
++ "Software": "Software",
++ "Stop": "Parar",
++ "Stop being a co-signer": "Deixar de ser cossignatário",
++ "Stop helping {0}?": "Parar de ajudar {0}?",
++ "This device's key changed on {0}, so your other devices no longer recognise it. Add it again with Add device.": "A chave deste dispositivo mudou em {0}, por isso seus outros dispositivos não o reconhecem mais. Adicione-o novamente com Adicionar dispositivo.",
++ "This device's key changed on {0}, so your other devices no longer recognise it. Unlock here and scan the code with another device to refresh it.": "A chave deste dispositivo mudou em {0}, por isso seus outros dispositivos não o reconhecem mais. Desbloqueie aqui e escaneie o código com outro dispositivo para renová-la.",
++ "This device's key changed, so your other devices no longer recognise it. Add it again with Add device.": "A chave deste dispositivo mudou, por isso seus outros dispositivos não o reconhecem mais. Adicione-o novamente com Adicionar dispositivo.",
++ "This device's key changed, so your other devices no longer recognise it. Unlock here and scan the code with another device to refresh it.": "A chave deste dispositivo mudou, por isso seus outros dispositivos não o reconhecem mais. Desbloqueie aqui e escaneie o código com outro dispositivo para renová-la.",
++ "This device's key is missing, so your other devices can't reach it. Make a new key, then add this device again with Add device.": "A chave deste dispositivo está faltando, por isso seus outros dispositivos não conseguem acessá-lo. Crie uma nova chave e adicione este dispositivo novamente com Adicionar dispositivo.",
++ "Timed out": "Tempo esgotado",
++ "Too far from {0}": "Longe demais de {0}",
++ "Try again on {0}": "Tente novamente em {0}",
++ "Unexpected: {0}": "Inesperado: {0}",
++ "Unlocked": "Desbloqueado",
++ "Vault": "Cofre",
++ "Version {0}": "Versão {0}",
++ "Watch locked": "Relógio bloqueado",
++ "Wi-Fi": "Wi-Fi",
++ "direct": "direta",
++ "local": "local",
++ "name": "nome",
++ "relay": "retransmissão",
++ "unknown": "desconhecido",
++ "your iPhone": "seu iPhone",
++ "{0} did not confirm the key change. Bring it back with Add device": "{0} não confirmou a troca de chave. Inclua-o novamente com Adicionar dispositivo"
++}
+diff -ruN -x .git -x xcuserdata -x *.xcuserstate vulti-watch/bindings/blood/words/zh-Hans.json vulti-watch-pair/bindings/blood/words/zh-Hans.json
+--- vulti-watch/bindings/blood/words/zh-Hans.json	1970-01-01 04:00:00
++++ vulti-watch-pair/bindings/blood/words/zh-Hans.json	2026-12-27 23:44:59
+@@ -0,0 +1,51 @@
++{
++ "Add again on {0}": "请在 {0} 上重新添加",
++ "Add on your iPhone": "在 iPhone 上添加",
++ "Added": "已添加",
++ "Apple Watch": "Apple Watch",
++ "Be a co-signer": "用作辅助设备",
++ "Cancel": "取消",
++ "Cancelled": "已取消",
++ "Code sent": "已发送验证码",
++ "Connection closed": "连接已关闭",
++ "Couldn't save": "无法存储",
++ "Denied": "已被拒绝",
++ "Frame too large ({0} bytes)": "帧过大（{0} 字节）",
++ "Help {0} unlock?": "要协助 {0} 解锁吗？",
++ "Malformed message: {0}": "消息格式错误：{0}",
++ "Mismatch: {0}": "不匹配：{0}",
++ "No answer": "没有回应",
++ "No other device found": "未找到其他设备",
++ "Not added": "未添加",
++ "Open Vulti on {0}": "请在 {0} 上打开 Vulti",
++ "Other device": "另一台设备",
++ "Other device: {0}": "另一台设备：{0}",
++ "Ready": "就绪",
++ "Secure Enclave": "安全隔区",
++ "Set a passcode": "设置密码",
++ "Software": "软件",
++ "Stop": "停止",
++ "Stop being a co-signer": "不再用作辅助设备",
++ "Stop helping {0}?": "要停止协助 {0} 吗？",
++ "This device's key changed on {0}, so your other devices no longer recognise it. Add it again with Add device.": "此设备的密钥已于 {0} 更改，因此你的其他设备不再识别它。请使用“添加设备”重新添加。",
++ "This device's key changed on {0}, so your other devices no longer recognise it. Unlock here and scan the code with another device to refresh it.": "此设备的密钥已于 {0} 更改，因此你的其他设备不再识别它。请在此解锁，并用另一台设备扫描二维码以刷新密钥。",
++ "This device's key changed, so your other devices no longer recognise it. Add it again with Add device.": "此设备的密钥已更改，因此你的其他设备不再识别它。请使用“添加设备”重新添加。",
++ "This device's key changed, so your other devices no longer recognise it. Unlock here and scan the code with another device to refresh it.": "此设备的密钥已更改，因此你的其他设备不再识别它。请在此解锁，并用另一台设备扫描二维码以刷新密钥。",
++ "This device's key is missing, so your other devices can't reach it. Make a new key, then add this device again with Add device.": "此设备的密钥缺失，因此你的其他设备无法连接它。请创建新密钥，然后使用“添加设备”重新添加此设备。",
++ "Timed out": "已超时",
++ "Too far from {0}": "离 {0} 太远",
++ "Try again on {0}": "请在 {0} 上重试",
++ "Unexpected: {0}": "意外内容：{0}",
++ "Unlocked": "已解锁",
++ "Vault": "保险库",
++ "Version {0}": "版本 {0}",
++ "Watch locked": "手表已锁定",
++ "Wi-Fi": "Wi-Fi",
++ "direct": "直连",
++ "local": "本地",
++ "name": "姓名",
++ "relay": "中继",
++ "unknown": "未知",
++ "your iPhone": "你的 iPhone",
++ "{0} did not confirm the key change. Bring it back with Add device": "{0} 未确认密钥更改。请使用“添加设备”重新加入该设备"
++}
+diff -ruN -x .git -x xcuserdata -x *.xcuserstate vulti-watch/bindings/blood/words-watch.json vulti-watch-pair/bindings/blood/words-watch.json
+--- vulti-watch/bindings/blood/words-watch.json	1970-01-01 04:00:00
++++ vulti-watch-pair/bindings/blood/words-watch.json	2026-12-27 23:44:59
+@@ -0,0 +1,420 @@
++{
++ "written_by": "watch/words-watch-local.py",
++ "swift_files": [
++  "apple/PhoneWatch/DeviceRadio.swift",
++  "apple/PhoneWatch/SystemLink.swift",
++  "apple/Shared/Core/Async.swift",
++  "apple/Shared/Core/Connection.swift",
++  "apple/Shared/Core/CosignLink.swift",
++  "apple/Shared/Core/CosignWatch.swift",
++  "apple/Shared/Core/Cosigner.swift",
++  "apple/Shared/Core/Identity.swift",
++  "apple/Shared/Core/TotpWire.swift",
++  "apple/Shared/Core/Wire.swift",
++  "apple/Shared/Core/Words.swift",
++  "apple/Watch/VultiWatchApp.swift",
++  "apple/Watch/WatchHome.swift",
++  "apple/Watch/WatchModel.swift",
++  "bindings/blood/vulti_ffi.swift"
++ ],
++ "kept_keys": 49,
++ "ready_family_kept": false,
++ "languages": {
++  "de": {
++   "entries": 49,
++   "of": 1665,
++   "bytes": 3314,
++   "of_bytes": 127854,
++   "sha256": "374946fd9cef5185"
++  },
++  "en": {
++   "entries": 0,
++   "of": 63,
++   "bytes": 3,
++   "of_bytes": 7504,
++   "sha256": "ca3d163bab055381"
++  },
++  "es": {
++   "entries": 49,
++   "of": 1665,
++   "bytes": 3171,
++   "of_bytes": 125560,
++   "sha256": "8430f0ed06d83fbb"
++  },
++  "fr": {
++   "entries": 49,
++   "of": 1665,
++   "bytes": 3137,
++   "of_bytes": 129014,
++   "sha256": "0ecb4b02a1b5fec8"
++  },
++  "it": {
++   "entries": 49,
++   "of": 1665,
++   "bytes": 3225,
++   "of_bytes": 124408,
++   "sha256": "3b4c065b5436772f"
++  },
++  "ja": {
++   "entries": 49,
++   "of": 1665,
++   "bytes": 3876,
++   "of_bytes": 143921,
++   "sha256": "121cb220d3e884d1"
++  },
++  "ko": {
++   "entries": 49,
++   "of": 1665,
++   "bytes": 3416,
++   "of_bytes": 131108,
++   "sha256": "fe5720b4a4190c59"
++  },
++  "nl": {
++   "entries": 49,
++   "of": 1665,
++   "bytes": 3154,
++   "of_bytes": 123441,
++   "sha256": "0b19d4ee3cd7e518"
++  },
++  "pl": {
++   "entries": 49,
++   "of": 1665,
++   "bytes": 3218,
++   "of_bytes": 125343,
++   "sha256": "cdbcc22cf4f6fe69"
++  },
++  "pt-BR": {
++   "entries": 49,
++   "of": 1665,
++   "bytes": 3189,
++   "of_bytes": 123799,
++   "sha256": "d4db3e54da888c2f"
++  },
++  "zh-Hans": {
++   "entries": 49,
++   "of": 1665,
++   "bytes": 2980,
++   "of_bytes": 115887,
++   "sha256": "ad181831e07dce53"
++  }
++ },
++ "unresolved": [],
++ "ready_family_needed_by": [],
++ "own": [
++  "apple/Watch/WatchModel.swift:185: `say(...)` is this file's own func say, not the lookup",
++  "apple/Watch/WatchModel.swift:186: `say(...)` is this file's own func say, not the lookup",
++  "apple/Watch/WatchModel.swift:187: `say(...)` is this file's own func say, not the lookup"
++ ],
++ "notes": [
++  "apple/Watch/WatchModel.swift:166: declares a value named `shown`",
++  "apple/Watch/WatchModel.swift:173: `shown` here is the value this file declares",
++  "apple/Watch/WatchModel.swift:204: declares its own `func say`",
++  "bindings/blood/vulti_ffi.swift:2406: declares a value named `shown`",
++  "bindings/blood/vulti_ffi.swift:2414: `shown` here is the value this file declares",
++  "bindings/blood/vulti_ffi.swift:3105: declares a value named `shown`",
++  "bindings/blood/vulti_ffi.swift:3110: `shown` here is the value this file declares",
++  "bindings/blood/vulti_ffi.swift:3135: declares a value named `shown`",
++  "bindings/blood/vulti_ffi.swift:3140: `shown` here is the value this file declares",
++  "bindings/blood/vulti_ffi.swift:3326: declares a value named `shown`",
++  "bindings/blood/vulti_ffi.swift:3331: `shown` here is the value this file declares",
++  "bindings/blood/vulti_ffi.swift:8580: `shown` here is the value this file declares"
++ ],
++ "keys": {
++  "Add again on {0}": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Watch/WatchModel.swift:186: tr(...)"
++   ]
++  },
++  "Add on your iPhone": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Watch/WatchModel.swift:119: tr(...)"
++   ]
++  },
++  "Added": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Watch/WatchHome.swift:20: tr(...)"
++   ]
++  },
++  "Apple Watch": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Watch/WatchModel.swift:144: a literal that is a key of the lists (no lookup seen; kept by caution)"
++   ]
++  },
++  "Be a co-signer": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Watch/WatchHome.swift:15: tr(...)"
++   ]
++  },
++  "Cancel": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Watch/WatchHome.swift:103: tr(...)"
++   ]
++  },
++  "Cancelled": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Shared/Core/Wire.swift:213: tr(...)"
++   ]
++  },
++  "Code sent": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Watch/WatchModel.swift:182: tr(...)"
++   ]
++  },
++  "Connection closed": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Shared/Core/Wire.swift:211: tr(...)"
++   ]
++  },
++  "Couldn't save": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Watch/WatchModel.swift:149: tr(...)"
++   ]
++  },
++  "Denied": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Shared/Core/Wire.swift:214: tr(...)"
++   ]
++  },
++  "Frame too large ({0} bytes)": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Shared/Core/Wire.swift:208: tr(...)"
++   ]
++  },
++  "Help {0} unlock?": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Watch/WatchHome.swift:15: tr(...)"
++   ]
++  },
++  "Malformed message: {0}": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Shared/Core/Wire.swift:207: tr(...)"
++   ]
++  },
++  "Mismatch: {0}": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Shared/Core/Wire.swift:216: tr(...)"
++   ]
++  },
++  "No answer": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Shared/Core/Async.swift:224: tr(...)"
++   ]
++  },
++  "No other device found": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Shared/Core/Wire.swift:215: tr(...)"
++   ]
++  },
++  "Not added": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Watch/WatchModel.swift:149: tr(...)"
++   ]
++  },
++  "Open Vulti on {0}": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Watch/WatchModel.swift:112: tr(...)"
++   ]
++  },
++  "Other device": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Shared/Core/Identity.swift:496: shown(...)",
++    "apple/Shared/Core/Identity.swift:498: tr(...)"
++   ]
++  },
++  "Other device: {0}": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Shared/Core/Wire.swift:210: tr(...)"
++   ]
++  },
++  "Ready": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Watch/WatchModel.swift:120: tr(...)"
++   ]
++  },
++  "Secure Enclave": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Shared/Core/Identity.swift:169: a raw value marked // shown"
++   ]
++  },
++  "Set a passcode": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Watch/WatchModel.swift:118: tr(...)"
++   ]
++  },
++  "Software": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Shared/Core/Identity.swift:170: a raw value marked // shown"
++   ]
++  },
++  "Stop": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Watch/WatchHome.swift:27: tr(...)"
++   ]
++  },
++  "Stop being a co-signer": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Watch/WatchHome.swift:72: tr(...)"
++   ]
++  },
++  "Stop helping {0}?": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Watch/WatchHome.swift:27: tr(...)"
++   ]
++  },
++  "This device's key changed on {0}, so your other devices no longer recognise it. Add it again with Add device.": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Shared/Core/Identity.swift:407: tr(...)"
++   ]
++  },
++  "This device's key changed on {0}, so your other devices no longer recognise it. Unlock here and scan the code with another device to refresh it.": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Shared/Core/Identity.swift:404: tr(...)"
++   ]
++  },
++  "This device's key changed, so your other devices no longer recognise it. Add it again with Add device.": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Shared/Core/Identity.swift:408: tr(...)"
++   ]
++  },
++  "This device's key changed, so your other devices no longer recognise it. Unlock here and scan the code with another device to refresh it.": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Shared/Core/Identity.swift:405: tr(...)"
++   ]
++  },
++  "This device's key is missing, so your other devices can't reach it. Make a new key, then add this device again with Add device.": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Shared/Core/Identity.swift:412: tr(...)"
++   ]
++  },
++  "Timed out": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Shared/Core/Wire.swift:212: tr(...)"
++   ]
++  },
++  "Too far from {0}": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Watch/WatchModel.swift:185: tr(...)"
++   ]
++  },
++  "Try again on {0}": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Watch/WatchModel.swift:149: tr(...)"
++   ]
++  },
++  "Unexpected: {0}": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Shared/Core/Wire.swift:209: tr(...)"
++   ]
++  },
++  "Unlocked": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Watch/WatchModel.swift:181: tr(...)"
++   ]
++  },
++  "Vault": {
++   "kind": "text",
++   "needed_by": [
++    "bindings/blood/vulti_ffi.swift:1142: a literal that is a key of the lists (no lookup seen; kept by caution)"
++   ]
++  },
++  "Version {0}": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Watch/WatchHome.swift:44: tr(...)"
++   ]
++  },
++  "Watch locked": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Watch/WatchModel.swift:187: tr(...)"
++   ]
++  },
++  "Wi-Fi": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Shared/Core/Connection.swift:40: a literal that is a key of the lists (no lookup seen; kept by caution)"
++   ]
++  },
++  "direct": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Shared/Core/Connection.swift:44: shown(...)"
++   ]
++  },
++  "local": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Shared/Core/Connection.swift:44: shown(...)"
++   ]
++  },
++  "name": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Shared/Core/Cosigner.swift:273: a literal that is a key of the lists (no lookup seen; kept by caution)"
++   ]
++  },
++  "relay": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Shared/Core/Connection.swift:44: shown(...)"
++   ]
++  },
++  "unknown": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Shared/Core/Identity.swift:429: a literal that is a key of the lists (no lookup seen; kept by caution)"
++   ]
++  },
++  "your iPhone": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Watch/WatchModel.swift:112: tr(...)",
++    "apple/Watch/WatchModel.swift:114: tr(...)"
++   ]
++  },
++  "{0} did not confirm the key change. Bring it back with Add device": {
++   "kind": "text",
++   "needed_by": [
++    "apple/Shared/Core/Async.swift:219: tr(...)"
++   ]
++  }
++ }
++}

@@ -1,0 +1,5 @@
+build-metallib.sh: no Metal toolchain (pretended)
+build: the shaders will be compiled at the app's first start: this Mac has no Metal toolchain
+build: __getdirentries64 is in it (reports/ios/ui-plan.md)
+made: /private/tmp/claude-501/s/190793729218/scratchpad/ios-opt2/nm-unset/Vulti Blood Screens.app (org.vulti.blood)
+10554192 bytes, stripped
