@@ -46,6 +46,8 @@ then `zsh scripts/shots/watch.sh` in each. Report the four pairs, and whether th
 
 Report: `reports/handoff/ios/watch-1.md`.
 
+**A6. The device's library, with the fork's 0.0.25** (`vulti/all-0.0.25` at f81cf33e, whole on Linux by the fork session's word: `../fork/fork-0.0.25.md`). Build that compiler as `../fork/fork-0.0.25/setup.sh` does. Then, unsigned: `VB_BLOOD=0.0.25 mac/blood-ffi/build.sh --target watchos-arm64 -o <scratch>`, and a trial link against the watchOS SDK as `../handoff/ios/watch-1.md` did for the simulator. The same for `watchos-sim-arm64`, and A2 again on a quiet Mac. Nobody has linked or run either with 0.0.25.
+
 ## Entry B. The owner's older watch. NOT YET
 
 Waits for three things: the fork's `watchos-arm64_32`; the watch paired with Xcode; the owner's word for new identifiers.
