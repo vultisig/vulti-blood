@@ -9,7 +9,11 @@ namespace app
 /// `said`: a message came, and a round of work follows it. `sized`: the room is another.
 /// `woken`: when the view will be told to look again, in milliseconds since the phone started; 0: it was not asked. `touched`: when a person last
 /// did something, by the same clock. `lit`: the screen was asked to stay on. `eye`: where the camera's picture was put last. `away`: the app is not in front.
-struct Front { s: App, said: bool = false, sized: bool = false, woken: u64 = 0, touched: u64 = 0, lit: bool = false, eye: Option<ui.Rect> = .None, away: bool = false, edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0 }
+struct Front { s: App, said: bool = false, sized: bool = false, woken: u64 = 0, touched: u64 = 0, lit: bool = false, eye: Option<ui.Rect> = .None, away: bool = false, edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0, finger: Option<Finger> = .None }
+/// A finger that is down and has not moved: where, and since when.
+@derive(Copy) struct Finger { a: i32, b: i32, since: u64 }
+/// `ViewConfiguration.getLongPressTimeout`
+const HOLD_MS: u64 = 400
 struct Droid { front: Front, view: ui.android.Surface<Msg>, kept: u64 }
 /// What the layers hold from one event to the next.
 struct Kept {
@@ -160,6 +164,16 @@ fn hear(mut k: Kept, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) -
     }
 }
 
+/// A finger was held on something: what a mouse's right button does. Where that opened a menu, the finger's own press is given up, and the phone ticks.
+fn held(mut d: Droid, at: Finger, now: u64) needs { app.phone.Java, ui.WindowHost } {
+    if d.front.s.items.rows.menu.is_some() { return }
+    let right = 1u32 << ui.engine.BUTTON_SHIFT
+    for kind in [ui.engine.EV_DOWN, ui.engine.EV_UP] { ui.android.route_text_with(mut d.view.inner.window, mut d.front, ui.engine.HostEvent { kind, mods: right, a: at.a, b: at.b, t_ns: now }, [], picture_of, heard) }
+    if d.front.s.items.rows.menu.is_none() { return }
+    ui.android.route_text_with(mut d.view.inner.window, mut d.front, ui.engine.HostEvent { kind: ui.engine.EV_BLUR, mods: ui.engine.BLUR_POINTER, a: 0, b: 0, t_ns: now }, [], picture_of, heard)
+    app.phone.tick_felt()
+}
+
 /// One message from outside the tree, and those it sends on.
 fn say_to(mut d: Droid, move m: Msg) { d.view.inner.send_with(mut d.front, move m, { mut f, move m, mut c => on(mut f.s, move m, mut c) }) }
 
@@ -177,7 +191,14 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
     } else {
         if ev.kind == ui.engine.EV_RESIZE { d.front.w = ev.a.to_f32() / 16.0; d.front.h = ev.b.to_f32() / 16.0; d.front.sized = true }
         if ev.kind != ui.engine.EV_TICK && ev.kind != ui.engine.EV_RESIZE && ev.kind != ui.android.EV_TEXT_SCALE { d.front.touched = app.phone.since_start_ms() }
+        // What a finger does. The view says SCROLL or MOVE only once it has gone further than a tap may.
+        if ev.kind == ui.engine.EV_DOWN {
+            // An open menu stays where it opened.
+            if d.front.s.menu == 0 && d.front.s.items.rows.menu.is_none() { d.front.s.touch_x = ev.a.to_f32() / 16.0 - d.front.edge.left; d.front.s.touch_y = ev.b.to_f32() / 16.0 - d.front.edge.top }
+            d.front.finger = .Some(Finger { a: ev.a, b: ev.b, since: app.phone.since_start_ms() })
+        } else if ev.kind == ui.engine.EV_UP || ev.kind == ui.engine.EV_MOVE || ev.kind == ui.engine.EV_SCROLL || ev.kind == ui.engine.EV_BLUR || ev.kind == ui.android.EV_PINCH { d.front.finger = .None }
         ui.android.route_text_with(mut d.view.inner.window, mut d.front, ev, text, picture_of, heard)
+        if ev.kind == ui.engine.EV_TICK && d.front.finger is .Some(at) { if app.phone.since_start_ms() - at.since >= HOLD_MS { d.front.finger = .None; held(mut d, at, ev.t_ns) } }
     }
     // What does not come from the tree is said right before a frame, and never between two events: it makes the tree stale, and a letter that
     // comes before the next one would be put into the text of before (two of three were lost in fast typing).
@@ -201,7 +222,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
         let (at, round): (Option<ui.Rect>, f32) = match d.view.inner.window.surface(app.host.CAMERA_SLOT) { .Some(p) => if p.visible && !p.leaving { (.Some(p.rect), p.radii.tl) } else { (.None, 0.0) }, .None => (.None, 0.0) }
         if at != d.front.eye { d.front.eye = at; app.phone.place(if at is .Some(r) { .Some((r, round)) } else { .None }) }
     }
-    if !d.front.away && (d.front.said || d.front.sized || !d.front.s.todo.is_empty() || d.front.s.rang) { r = r | ui.android.REQ_WANTS_FRAME }
+    if !d.front.away && (d.front.finger.is_some() || d.front.said || d.front.sized || !d.front.s.todo.is_empty() || d.front.s.rang) { r = r | ui.android.REQ_WANTS_FRAME }
     // Answers ring. What does not is looked at now and then, and nothing else wakes a phone on which nothing moves.
     else {
         let ms: u64 = if d.front.s.polls() { 100 } else if d.front.s.ticks() || d.front.s.looks() { 1000 } else if d.front.s.open.there() { app.autolock.LOOK * 1000 } else { 0 }
@@ -210,7 +231,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
     }
     let lit = d.front.s.in_flow() || !(d.front.s.screen is .Locked | .Unlocked)
     if lit != d.front.lit { d.front.lit = lit; app.phone.awake(lit) }
-    if d.front.s.menu != 0 || d.front.s.asked_over() || d.front.s.sheet != .None || (d.front.s.screen != .Locked && (d.front.s.screen != .Unlocked || !d.front.s.path.is_empty())) { r = r | ui.android.REQ_BACK }
+    if d.front.s.menu != 0 || d.front.s.items.rows.menu.is_some() || d.front.s.asked_over() || d.front.s.sheet != .None || (d.front.s.screen != .Locked && (d.front.s.screen != .Unlocked || !d.front.s.path.is_empty())) { r = r | ui.android.REQ_BACK }
     r
 }
 

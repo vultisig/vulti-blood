@@ -48,6 +48,7 @@ const OVER: i32 = 44
 const HANDED: i32 = 45
 const LENT: i32 = 46
 const CARDS_ARE: i32 = 47
+const FELT: i32 = 48
 
 /// What `EV_EXTERNAL` says: an answer is there; the time asked for by `wake` is over; the app is no longer in front; it is again.
 pub const RANG: i32 = 1
@@ -92,6 +93,8 @@ pub fn wake(ms: u64) needs { Java } { let _ = asked(WAKE, big(ms), []) }
 pub fn wake_sheet(ms: u64) needs { Java } { let _ = asked(WAKE, big(ms), [1]) }
 /// The screen stays on, or no more.
 pub fn awake(on: bool) needs { Java } { let _ = asked(AWAKE, [if on { 1 } else { 0 }], []) }
+/// The short knock under a finger that was held long enough.
+pub fn tick_felt() needs { Java } { let _ = asked(FELT, [], []) }
 // ---- the sheet over another app (sheet.blood)
 
 /// The answer to the call of Java's that this thread is in.
@@ -354,6 +357,7 @@ fn started(move job: ui_shell.jobs.Job, root: str) -> u64 needs { Java, std.sys.
         // Five digits of the hash are all that ever leaves the phone.
         .BreachRange { prefix } => { let b = std.bytes.of_str(prefix); if b.len() != 5 || b.any({ c => !((c >= 48 && c <= 57) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102)) }) { return 0 }; begin(14, [], move b) }
         .AskToNotify => begin(15, [], [])
+        .AutofillSettings => begin(19, [], [])
         .Camera => begin(17, [], [])
         .CameraStop { .. } => begin(18, [], [])
         .Code { image } => begin(16, big(CODE_SIDE), move image)

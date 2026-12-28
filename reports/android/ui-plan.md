@@ -20,7 +20,7 @@
 | **Typing into Blood's own fields** | upstream lays Android's `EditText` over a field, which keeps the password as a Java `String` that nobody can wipe. Now the View itself is what the keyboard writes to: each piece goes on as it comes, nothing is kept in Java. A secret field says "password, learn nothing" |
 | `Surface.send_with` | a message from outside the tree: jobs, the clock, the size |
 | `View.within` | the room that bars and keyboard leave, for a screen that asks for the window's size |
-| Symbols | upstream draws Apple's symbol names as a letter or a dot. Now a name is looked up among the app's drawables; the shapes are those of today's app (`symbols.py`), 91 of them |
+| Symbols | upstream draws Apple's symbol names as a letter or a dot. Now a name is looked up among the app's drawables; the shapes are those of today's app (`symbols.py`), 110 of them |
 | A revealed secret | was asterisks. Now it is put into the frame's text for one present and wiped, as in the toolkit's desktop window |
 | `setInitialSnapshot` | where the app's files are and its language, before the first frame |
 
@@ -65,7 +65,9 @@
 | The watch (Wear OS), and it helping to unlock over Bluetooth | not begun here |
 | Widgets | the released app has none |
 
-**The look:** `android/ui_shell/phone.patch` changes the shared screens to the released app's: Material's type sizes, bars of 64, rows of 72 with their rounds, cards, segments, the + and the foot, from `Theme.kt` and `VaultList.kt` and beside the pictures of `docs/store/assets/play`. The words are Android's by `core/os.blood`. Done by eye so far: home, the list, a login's page, Settings. Still the Mac's: menus open at a corner, forms and sheets, a page's first row (the released app has a round and the site's name in it).
+**The look:** `android/ui_shell/phone.patch` changes the shared screens to the released app's, from its `Theme.kt` and screens. Its words are Android's by `core/os.blood`. Done by eye, on the Android 14 emulator: home, the list, Settings, the forms (login, card), a login's and a passkey's page, the Delete question, menus where the finger was, signs before what + adds. Built and not looked at: an item's and a file's page. Not yet: joining, sharing and backup, where the Mac still shows through, and the app's icon.
+
+**Android's own ways, seen there:** a row held for 0.4 s opens its menu (Share, Add to decoy; a file's "Move to" and a folder's menu are built); a label is changed on the login's page and saved at once, one of a person's own words too; Back closes a menu, a question, a form, a page. Settings' AutoFill row opens Android's page for it.
 
 **Only a real phone shows:** speed against the released app, smoothness, finger and face, StrongBox and TEE, the camera, other keyboards, TalkBack by ear, and what a phone does to an app in the background.
 
