@@ -51,3 +51,39 @@ test "text scale updates only the watch title without changing bounds" {
     assert m.title_size == 20.0 && watch_view.viewport(m.bounds).is_none()
     assert !observe(mut m, mut raw, ev, curve)
 }
+
+test "a press survives unchanged edges but not a layout change before release" {
+    for change in 0..3 {
+        let .Some(m) = move fixture([2]) else { assert false; return }
+        m.title = "Help?"
+        let raw = ui.android.ViewBounds {}
+        let ev = ui.engine.HostEvent { kind: ui.engine.EV_RESIZE, mods: 0, a: 3072, b: 3072, t_ns: 0 }
+        assert observe(mut m, mut raw, ev, [])
+        let scene = ui.Scene.open<watch_view.Action>(64, 192.0, 192.0)
+        let shell = ui.FakeShell {}
+        let _ = scene.step_with(m, mut shell, ui.OutlineText {}, watch_view.draw)
+        assert scene.pick(.Control, 134.0, 114.0).is_some()
+        let down = ui.engine.HostEvent { kind: ui.engine.EV_DOWN, a: 2144, b: 1824, t_ns: 100, ..ev }
+        ui.android.route_with(mut scene, mut m, down, watch_view.draw, watch_view.on)
+        if change == 2 {
+            let curve: [u8; 404] = [0u8; 404]
+            std.bytes.store_u32_le_slice(mut curve, 64u64, 0x41a00000u32)
+            let scale = ui.engine.HostEvent { kind: ui.android.EV_TEXT_SCALE, a: 1250, b: 0, t_ns: 200, ..ev }
+            observe_layout(mut scene, mut m, mut raw, scale, curve)
+            assert m.title_size == 20.0
+        } else {
+            let data: [u8; 64] = [0u8; 64]
+            // The right cutout removes 80 points, including the old hit target.
+            if change == 1 { std.bytes.store_u32_le_slice(mut data, 40u64, 1280u32) }
+            let edge = ui.engine.HostEvent { kind: ui.android.EV_EDGES, a: 1000, b: 0, t_ns: 200, ..ev }
+            observe_layout(mut scene, mut m, mut raw, edge, data)
+            let .Some(area) = watch_view.viewport(m.bounds) else { assert false; return }
+            if change == 1 { assert area.width == 112.0 }
+        }
+        let up = ui.engine.HostEvent { kind: ui.engine.EV_UP, t_ns: 300, ..down }
+        ui.android.route_with(mut scene, mut m, up, watch_view.draw, watch_view.on)
+        if change == 0 {
+            assert watch_view.take(mut m) == .Some(watch_view.Action { revision: 1, choice: .Accept })
+        } else { assert watch_view.take(mut m).is_none() }
+    }
+}
