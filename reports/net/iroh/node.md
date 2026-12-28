@@ -323,3 +323,48 @@ started below 11 GiB anonymous memory.
     ok listed=0 picked=33 executed=33 passed=33 failed=0 skipped=0 refused=0
 
 The source comparison again matched all 14 selected non-key signatures.
+
+## Blocking queue operations
+
+`Pump` owns one node's inbox and outbox behind a typed shared handle.
+Registration checks the ticket against that node while holding the
+worker lease. Never call the pump with a node lease held. Close the
+ticket before the worker's discard callback, and retain the original
+pump and ticket in callbacks. Stopping the worker retires its handle
+and signals every registered waiter. A replacement worker must receive
+a new pump.
+
+A read waits for data, EOF or closure. A producer can wait for room
+on either side. Dispatch waits for eligible data. Each waiter shares
+the change flag under the same lease used to observe a blocked queue.
+It then releases the lease before parking. A change rotates the flag
+and signals the old one after the lease is restored. Waiters recheck
+the queue against their original monotonic budget. Zero polls once.
+Timeout or cancellation returns pending on read, full on offer and no
+batch on dispatch. A timer bounds parking, not the duration of a
+scheduler stall.
+
+A zero-byte completion pauses its ticket. Arm a writable notification
+after recording that completion, with an immediate readiness recheck
+to avoid losing an edge. A later writable callback resumes dispatch.
+A producer blocked on a full queue wakes on actual byte progress or
+discard. Callback code must never wait for room on the same thread
+that needs to drain the queue. Use zero-time offers there and preserve
+the refused data for retry.
+
+This primitive is tested standalone. The concrete worker still needs
+to connect the pump to its event loop, register incoming tickets before
+the first app read, propagate half-close after pending writes, chunk
+oversized writes, terminate blocked transport operations and join its
+tasks. The fake app service still uses the synchronous queue fixture.
+No socket, relay or real app is exercised.
+
+The four additional cases observe actual waiter enrollment before
+triggering callbacks. They check input, EOF and space notifications,
+zero progress followed by writable and successful completion, discard
+and stop, stale callbacks, zero polls and cancellation. On Linux with
+0.0.25 (f81cf33e, one job), debug and release both reported
+
+    ok listed=0 picked=37 executed=37 passed=37 failed=0 skipped=0 refused=0
+
+The source comparison still matched the 14 selected non-key declarations.

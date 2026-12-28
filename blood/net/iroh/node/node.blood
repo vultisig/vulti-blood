@@ -238,3 +238,14 @@ fn Ticket.writable(id: Ticket, finish: bool) -> bool needs { std.sys.Clock } {
     std.hot.box_restore(move lease, move b)
     found
 }
+
+/// Admission for a node's worker, including pending and unclaimed streams.
+/// The node lease is never held across a worker call.
+fn Ticket.present(id: Ticket, owner: Node) -> bool needs { std.sys.Clock } {
+    if owner != id.owner { return false }
+    let .Some((lease, b)) = owner.take() else { return false }
+    let found = false
+    for s in b.slots { if s.id == id { found = true; break } }
+    std.hot.box_restore(move lease, move b)
+    found
+}
