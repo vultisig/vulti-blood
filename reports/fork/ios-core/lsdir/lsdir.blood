@@ -1,0 +1,17 @@
+/// Prints one directory's entries, sorted, with their kinds, then what the build knows of its target.
+namespace lsdir
+
+pub fn main() -> u8 {
+    let path = provide { std.sys.SystemEnv } { std.os.args().get(0) ?? "." }
+    let names: std.Vec<str> = []
+    let code: i32 = try {
+        provide { std.os.Libc } {
+            for e in std.os.list_dir(path)? { names.push("${e.name} ${e.kind is .File} ${e.kind is .Dir} ${e.kind is .Symlink}") }
+        }
+        0
+    } catch { std.os.Errno { code } => code }
+    names.sort()
+    names.push("error $code, arm64 ${std.os.host_cpu() is .Aarch64}, app ${std.os.apple_app()}, mode at ${std.sys.stat_layout().mode_at}\n")
+    provide { std.sys.SystemStdio } { let _ = try std.sys.Stdio.write_out(std.text.join(names, "\n")); () }
+    0
+}

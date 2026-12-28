@@ -1,0 +1,1348 @@
+diff --git a/compiler/asm/native/gap.blood b/compiler/asm/native/gap.blood
+index 101f71148..dfaa6e529 100644
+--- a/compiler/asm/native/gap.blood
++++ b/compiler/asm/native/gap.blood
+@@ -256,6 +256,7 @@ pub fn NativeGap.text(g: NativeGap, on: LlvmTarget) -> str {
+     let prefix = match target_profile(on).arch {
+         .X86_64 => "x64"
+         .Aarch64 => "arm64"
++        .Arm => "arm"
+         .Wasm32 => "wasm32"
+     }
+     match g {
+diff --git a/compiler/codegen/abi.blood b/compiler/codegen/abi.blood
+index 3edb262c0..4e29d9e47 100644
+--- a/compiler/codegen/abi.blood
++++ b/compiler/codegen/abi.blood
+@@ -6,6 +6,7 @@ namespace compiler;
+ @derive(std.Eq, std.Ord, std.Hash, std.Show, bind.Pack, Copy)
+ pub enum CAbi {
+     Aapcs64,
++    Aapcs32,
+     SysV64,
+     Win64,
+     Wasm32,
+@@ -18,12 +19,13 @@ pub fn c_abi(t: LlvmTarget) -> CAbi {
+ }
+ 
+ /// The pointer width a C ABI lays its records out at: 4 bytes on Wasm32, 8 bytes on 64-bit targets.
+-pub fn c_abi_ptr(a: CAbi) -> PtrWidth { if a is CAbi.Wasm32 { PtrWidth.B32 } else { PtrWidth.B64 } }
++pub fn c_abi_ptr(a: CAbi) -> PtrWidth { if a is CAbi.Wasm32 || a is CAbi.Aapcs32 { PtrWidth.B32 } else { PtrWidth.B64 } }
+ 
+ /// The ABI's name, for a refusal that says which convention was asked for.
+ pub fn c_abi_name(a: CAbi) -> str {
+     match a {
+         CAbi.Aapcs64 => "Aapcs64"
++        CAbi.Aapcs32 => "Aapcs32"
+         CAbi.SysV64 => "SysV64"
+         CAbi.Win64 => "Win64"
+         CAbi.Wasm32 => "Wasm32"
+diff --git a/compiler/codegen/simd_target.blood b/compiler/codegen/simd_target.blood
+index eb5e3fdf8..06bed414d 100644
+--- a/compiler/codegen/simd_target.blood
++++ b/compiler/codegen/simd_target.blood
+@@ -1137,9 +1137,11 @@ pub const TARGET_FEATURE_ALL_MASK: u16 = 0x000Fu16
+ /// answers `false` to each, so std built by an older one falls back to asking the system.
+ pub const TARGET_FACT_X86_64: u16 = 0x0100u16
+ pub const TARGET_FACT_AARCH64: u16 = 0x0200u16
++/// Any 32-bit ARM.
++pub const TARGET_FACT_ARM: u16 = 0x0400u16
+ /// An Apple target other than macOS: only the public functions of its SDK may be named there.
+ pub const TARGET_FACT_APPLE_APP: u16 = 0x1000u16
+-pub const TARGET_FACT_ALL_MASK: u16 = 0x1300u16
++pub const TARGET_FACT_ALL_MASK: u16 = 0x1700u16
+ 
+ /// The `TARGET_FACT_*` bits that hold for `target`.
+ pub fn target_facts(target: LlvmTarget) -> u16 {
+@@ -1147,6 +1149,7 @@ pub fn target_facts(target: LlvmTarget) -> u16 {
+     let cpu: u16 = match p.arch {
+         TargetArch.X86_64 => TARGET_FACT_X86_64,
+         TargetArch.Aarch64 => TARGET_FACT_AARCH64,
++        TargetArch.Arm => TARGET_FACT_ARM,
+         TargetArch.Wasm32 => 0u16,
+     }
+     if p.is_apple_app() { cpu | TARGET_FACT_APPLE_APP } else { cpu }
+diff --git a/compiler/codegen/target_contract.blood b/compiler/codegen/target_contract.blood
+index f5bc38a4f..463999f90 100644
+--- a/compiler/codegen/target_contract.blood
++++ b/compiler/codegen/target_contract.blood
+@@ -31,6 +31,7 @@ pub enum TargetId {
+     Aarch64WatchosSimulator,
+     Aarch64Android,
+     X86_64Android,
++    Armv7Android,
+ }
+ 
+ /// The C library family providing POSIX runtime symbols.
+@@ -152,7 +153,7 @@ priv fn windows_spec(id: TargetId, target: LlvmTarget) -> TargetSpec {
+ }
+ 
+ /// Declarative table of all 21 supported target specifications, projected from `TARGET_PROFILES`.
+-pub const TARGET_SPECS: [TargetSpec; 21] = [
++pub const TARGET_SPECS: [TargetSpec; 22] = [
+     posix_spec(TargetId.Aarch64MacOs, LlvmTarget.Aarch64MacOs, PosixLibc.Darwin, TlsDialect.Default),
+     posix_spec(TargetId.X86_64MacOs, LlvmTarget.X86_64MacOs, PosixLibc.Darwin, TlsDialect.Default),
+     posix_spec(TargetId.X86_64LinuxGnu, LlvmTarget.X86_64Linux, PosixLibc.Gnu, TlsDialect.Default),
+@@ -174,6 +175,7 @@ pub const TARGET_SPECS: [TargetSpec; 21] = [
+     posix_spec(TargetId.Aarch64WatchosSimulator, LlvmTarget.Aarch64WatchosSimulator, PosixLibc.Darwin, TlsDialect.Default),
+     posix_spec(TargetId.Aarch64Android, LlvmTarget.Aarch64Android, PosixLibc.Bionic, TlsDialect.Default),
+     posix_spec(TargetId.X86_64Android, LlvmTarget.X86_64Android, PosixLibc.Bionic, TlsDialect.Default),
++    posix_spec(TargetId.Armv7Android, LlvmTarget.Armv7Android, PosixLibc.Bionic, TlsDialect.Default),
+ ]
+ 
+ @budget(max_heap_allocs: 0)
+@@ -200,6 +202,7 @@ priv fn target_id_index(id: TargetId) -> u64 {
+         TargetId.Aarch64WatchosSimulator => 18u64,
+         TargetId.Aarch64Android => 19u64,
+         TargetId.X86_64Android => 20u64,
++        TargetId.Armv7Android => 21u64,
+     }
+ }
+ 
+@@ -235,6 +238,7 @@ pub fn compiler.target_id_from_parsed(pt: ParsedTarget) -> Option<TargetId> {
+         (LlvmTarget.Aarch64WatchosSimulator, ParsedEnv.Darwin) => .Some(TargetId.Aarch64WatchosSimulator),
+         (LlvmTarget.Aarch64Android, ParsedEnv.Android) => .Some(TargetId.Aarch64Android),
+         (LlvmTarget.X86_64Android, ParsedEnv.Android) => .Some(TargetId.X86_64Android),
++        (LlvmTarget.Armv7Android, ParsedEnv.Android) => .Some(TargetId.Armv7Android),
+         _ => .None,
+     }
+ }
+@@ -271,6 +275,7 @@ pub fn compiler.target_spec_for_llvm(t: LlvmTarget) -> TargetSpec {
+         LlvmTarget.Aarch64WatchosSimulator => TargetId.Aarch64WatchosSimulator,
+         LlvmTarget.Aarch64Android => TargetId.Aarch64Android,
+         LlvmTarget.X86_64Android => TargetId.X86_64Android,
++        LlvmTarget.Armv7Android => TargetId.Armv7Android,
+     }
+     target_spec(id)
+ }
+diff --git a/compiler/codegen/target_profile.blood b/compiler/codegen/target_profile.blood
+index e67781318..fa1ba87c9 100644
+--- a/compiler/codegen/target_profile.blood
++++ b/compiler/codegen/target_profile.blood
+@@ -203,12 +203,14 @@ pub enum LlvmTarget {
+     Aarch64WatchosSimulator,
+     Aarch64Android,
+     X86_64Android,
++    Armv7Android,
+ }
+ 
+ /// The instruction set a target's emitted code runs on.
+ @derive(std.Eq, std.Ord, std.Hash, std.Show, bind.Pack, Copy)
+ pub enum TargetArch {
+     Aarch64,
++    Arm,
+     X86_64,
+     Wasm32,
+ }
+@@ -217,6 +219,7 @@ pub enum TargetArch {
+ pub fn TargetArch.llvm_name(a: TargetArch) -> str {
+     match a {
+         TargetArch.Aarch64 => "aarch64",
++        TargetArch.Arm => "arm",
+         TargetArch.X86_64 => "x86_64",
+         TargetArch.Wasm32 => "wasm32",
+     }
+@@ -366,7 +369,7 @@ priv fn android_profile(target: LlvmTarget, base: TargetProfile) -> TargetProfil
+     TargetProfile { target, os: TargetOsKind.Android, errno: ErrnoKind.BionicErrno, ..base }
+ }
+ 
+-pub const TARGET_PROFILES: [TargetProfile; 19] = [
++pub const TARGET_PROFILES: [TargetProfile; 20] = [
+     apple_arm64_profile(LlvmTarget.Aarch64MacOs, TargetOsKind.MacOs),
+     TargetProfile { target: LlvmTarget.X86_64MacOs, arch: TargetArch.X86_64, c_abi: CAbi.SysV64, ..apple_arm64_profile(LlvmTarget.Aarch64MacOs, TargetOsKind.MacOs) },
+     linux_profile(LlvmTarget.X86_64Linux, TargetArch.X86_64, CAbi.SysV64, CNarrowIntExt.SignZeroExt, CBoolExt.ZeroExt),
+@@ -386,6 +389,7 @@ pub const TARGET_PROFILES: [TargetProfile; 19] = [
+     apple_arm64_profile(LlvmTarget.Aarch64WatchosSimulator, TargetOsKind.WatchOsSimulator),
+     android_profile(LlvmTarget.Aarch64Android, linux_profile(LlvmTarget.Aarch64Linux, TargetArch.Aarch64, CAbi.Aapcs64, CNarrowIntExt.None, CBoolExt.None)),
+     android_profile(LlvmTarget.X86_64Android, linux_profile(LlvmTarget.X86_64Linux, TargetArch.X86_64, CAbi.SysV64, CNarrowIntExt.SignZeroExt, CBoolExt.ZeroExt)),
++    TargetProfile { target: LlvmTarget.Armv7Android, arch: TargetArch.Arm, os: TargetOsKind.Android, ptr_width: PtrWidth.B32, c_abi: CAbi.Aapcs32, c_narrow_int_ext: CNarrowIntExt.SignZeroExt, c_bool_ext: CBoolExt.ZeroExt, obj_format: ObjFormat.Elf, weak_strategy: WeakStrategy.ElfComdat, blame_section: BlameSection.DotBloodBlame, errno: ErrnoKind.BionicErrno, endian: Endian.Little },
+ ]
+ 
+ /// The zero-based index of `t` in `TARGET_PROFILES`.
+@@ -411,6 +415,7 @@ priv fn target_profile_index(t: LlvmTarget) -> u64 {
+         LlvmTarget.Aarch64WatchosSimulator => 16u64,
+         LlvmTarget.Aarch64Android => 17u64,
+         LlvmTarget.X86_64Android => 18u64,
++        LlvmTarget.Armv7Android => 19u64,
+     }
+ }
+ 
+@@ -442,6 +447,7 @@ priv fn target_names(t: LlvmTarget) -> (str, str) {
+             ("watchos-sim-arm64", "arm64-apple-watchos10.4-simulator"),
+         LlvmTarget.Aarch64Android => ("android-arm64", "aarch64-unknown-linux-android28"),
+         LlvmTarget.X86_64Android => ("android-x64", "x86_64-unknown-linux-android28"),
++        LlvmTarget.Armv7Android => ("android-armv7", "armv7-unknown-linux-android28"),
+     }
+ }
+ 
+@@ -655,6 +661,8 @@ priv fn triple_vendor_is_distro(part: str) -> bool {
+ priv fn triple_arch_named(part: str) -> Option<TargetArch> {
+     if part == "aarch64" || part == "arm64" {
+         .Some(TargetArch.Aarch64)
++    } else if part == "armv7" || part == "armv7a" || part == "arm" {
++        .Some(TargetArch.Arm)
+     } else if part == "x86_64" || part == "amd64" {
+         .Some(TargetArch.X86_64)
+     } else if part == "wasm32" {
+diff --git a/compiler/drive/profile/sample/validate.blood b/compiler/drive/profile/sample/validate.blood
+index a1e92e85b..82e238610 100644
+--- a/compiler/drive/profile/sample/validate.blood
++++ b/compiler/drive/profile/sample/validate.blood
+@@ -336,6 +336,7 @@ pub fn prof_sample_fmt_io_error(tool: str, err: std.sys.IoError) -> str {
+ priv fn psamp_host_atos_arch() -> str {
+     match std.os.host_cpu() {
+         std.os.CpuArch.Aarch64 => "arm64"
++        std.os.CpuArch.Armv7 => "armv7"
+         std.os.CpuArch.X86_64 => "x86_64"
+     }
+ }
+diff --git a/compiler/drive/profile/static.blood b/compiler/drive/profile/static.blood
+index ff0515a49..425fdfd07 100644
+--- a/compiler/drive/profile/static.blood
++++ b/compiler/drive/profile/static.blood
+@@ -171,6 +171,7 @@ pub fn prof_static_target_info(target_triple: str) -> ProfStaticTargetInfo {
+             let ta = blood.drive_core.Target.arch(pt)
+             let arch = match ta {
+                 compiler.TargetArch.Aarch64 => ProfArch.Aarch64
++                compiler.TargetArch.Arm => ProfArch.Other
+                 compiler.TargetArch.X86_64 => ProfArch.X86_64
+                 compiler.TargetArch.Wasm32 => ProfArch.Other
+             }
+diff --git a/compiler/drive/profile/stats.blood b/compiler/drive/profile/stats.blood
+index 96b1c2d88..303a645f2 100644
+--- a/compiler/drive/profile/stats.blood
++++ b/compiler/drive/profile/stats.blood
+@@ -3,10 +3,10 @@ namespace blood.drive;
+ 
+ priv fn prof_detect_cpu_for(target_os: u8, cpu: std.os.CpuArch) -> Option<str> {
+     if target_os == 1u8 {
+-        return Option.Some(match cpu { std.os.CpuArch.Aarch64 => "apple-arm64", std.os.CpuArch.X86_64 => "darwin-x86_64" })
++        return Option.Some(match cpu { std.os.CpuArch.Aarch64 => "apple-arm64", std.os.CpuArch.Armv7 => "apple-armv7", std.os.CpuArch.X86_64 => "darwin-x86_64" })
+     }
+     if target_os == 2u8 {
+-        return Option.Some(match cpu { std.os.CpuArch.Aarch64 => "windows-arm64", std.os.CpuArch.X86_64 => "windows-x86_64" })
++        return Option.Some(match cpu { std.os.CpuArch.Aarch64 => "windows-arm64", std.os.CpuArch.Armv7 => "windows-armv7", std.os.CpuArch.X86_64 => "windows-x86_64" })
+     }
+     if target_os == 3u8 { return Option.Some("wasm32") }
+     Option.None
+@@ -27,7 +27,7 @@ priv fn prof_detect_cpu() -> str needs { std.os.Libc } {
+         else if t == "" && vendor != "" { break }
+     }
+     let sfx = if hyp { "-kvm" } else { "" }
+-    if vendor == "amd" && fam == 25 && model >= 16 { "zen4$sfx" } else if vendor == "amd" && fam == 25 { "zen3$sfx" } else if vendor != "" { "${vendor}-f${fam}m${model}$sfx" } else { match std.os.host_cpu() { std.os.CpuArch.X86_64 => "x86_64$sfx", std.os.CpuArch.Aarch64 => "aarch64$sfx" } }
++    if vendor == "amd" && fam == 25 && model >= 16 { "zen4$sfx" } else if vendor == "amd" && fam == 25 { "zen3$sfx" } else if vendor != "" { "${vendor}-f${fam}m${model}$sfx" } else { match std.os.host_cpu() { std.os.CpuArch.X86_64 => "x86_64$sfx", std.os.CpuArch.Aarch64 => "aarch64$sfx", std.os.CpuArch.Armv7 => "armv7$sfx" } }
+ }
+ 
+ /// Extracts an optional output checksum from child stdout (`ROW ...`, `ck=`, `checksum=`, or
+diff --git a/compiler/drive_core/target.blood b/compiler/drive_core/target.blood
+index e7ce7809e..2f2dfff1f 100644
+--- a/compiler/drive_core/target.blood
++++ b/compiler/drive_core/target.blood
+@@ -55,6 +55,8 @@ pub const WASM32_WASI: Target = Target { parsed: compiler.ParsedTarget { target:
+ pub const ANDROID_ARM64: Target = Target { parsed: compiler.ParsedTarget { target: compiler.LlvmTarget.Aarch64Android, env: compiler.ParsedEnv.Android } }
+ /// Intel Android (emulators, Chromebooks), API 28+ (Bionic libc).
+ pub const ANDROID_X64: Target = Target { parsed: compiler.ParsedTarget { target: compiler.LlvmTarget.X86_64Android, env: compiler.ParsedEnv.Android } }
++/// ARMv7 Android, API 28+ (Bionic libc).
++pub const ANDROID_ARMV7: Target = Target { parsed: compiler.ParsedTarget { target: compiler.LlvmTarget.Armv7Android, env: compiler.ParsedEnv.Android } }
+ 
+ /// Why `Target.parse` rejected its text: it names no target Blood builds for.
+ @derive(std.Eq, std.Show)
+diff --git a/compiler/drive_core/toolchain/elf_deplibs.blood b/compiler/drive_core/toolchain/elf_deplibs.blood
+index 405bd20bc..4459dcefd 100644
+--- a/compiler/drive_core/toolchain/elf_deplibs.blood
++++ b/compiler/drive_core/toolchain/elf_deplibs.blood
+@@ -184,6 +184,8 @@ priv fn elf64_push_deplibs_obj_checked(
+     bytes: [u8], mut out: Vec<str>, mut seen: Set<str>,
+ ) -> Result<(), str> {
+     let .Some(file) = binfmt.parse_elf64(bytes) else {
++        // A 32-bit ARM object: Blood writes no dependent-library section into one.
++        if has_elf_magic(bytes) && bytes.len >= 52u64 && bytes[4] == 1u8 && bytes[5] == 1u8 && bytes[6] == 1u8 { return .Ok(()) }
+         if has_elf_magic(bytes) { return .Err("malformed or unsupported ELF header") }
+         return .Ok(())
+     }
+@@ -357,6 +359,9 @@ priv fn elf64_push_deplibs_fd_obj(
+     if !elf_deplibs_read_exact(fd, base, probe_len, mut scratch) { return .Io }
+     let hv = scratch.view_of()
+     if !has_elf_magic(hv) { return .Ok }
++    if len >= 52u64 && hv[4] == 1u8 && hv[5] == 1u8 && hv[6] == 1u8 {
++        return .Ok
++    }
+     if len < 64u64 || hv[4] != binfmt.ELF_CLASS64 || hv[5] != binfmt.ELF_DATA_2LSB || hv[6] != binfmt.ELF_VERSION_CURRENT {
+         return elf_fd_bad_hdr()
+     }
+diff --git a/compiler/drive_core/toolchain/link_toolchain.blood b/compiler/drive_core/toolchain/link_toolchain.blood
+index 5fc1c2fb6..aae4eb356 100644
+--- a/compiler/drive_core/toolchain/link_toolchain.blood
++++ b/compiler/drive_core/toolchain/link_toolchain.blood
+@@ -853,6 +853,7 @@ priv fn low_line_elf_output_contradicts(after: str, arch: compiler.TargetArch) -
+             || after.contains("armelf")
+             || after.contains("arm output")
+             || (after.contains("i386") && !after.contains("x86-64"))
++        .Arm => after.contains("elf64-") || after.contains("x86-64") || after.contains("i386") || after.contains("aarch64")
+         .Wasm32 => false
+     }
+ }
+diff --git a/compiler/drive_core/toolchain/musl.blood b/compiler/drive_core/toolchain/musl.blood
+index 7710e8d3f..6d6e01624 100644
+--- a/compiler/drive_core/toolchain/musl.blood
++++ b/compiler/drive_core/toolchain/musl.blood
+@@ -270,7 +270,7 @@ priv fn target_elf_machine(t: Target) -> Option<u16> {
+     match t.arch() {
+         .X86_64 => .Some(binfmt.EM_X86_64)
+         .Aarch64 => .Some(binfmt.EM_AARCH64)
+-        .Wasm32 => .None
++        .Arm | .Wasm32 => .None
+     }
+ }
+ 
+diff --git a/compiler/drive_core/toolchain/win_lld.blood b/compiler/drive_core/toolchain/win_lld.blood
+index d445f8b99..8d2aa9a0c 100644
+--- a/compiler/drive_core/toolchain/win_lld.blood
++++ b/compiler/drive_core/toolchain/win_lld.blood
+@@ -363,7 +363,7 @@ priv fn win_target_cpu_arch(target: Target) -> Option<std.os.CpuArch> {
+     match target.arch() {
+         compiler.TargetArch.Aarch64 => .Some(std.os.CpuArch.Aarch64)
+         compiler.TargetArch.X86_64 => .Some(std.os.CpuArch.X86_64)
+-        compiler.TargetArch.Wasm32 => .None
++        compiler.TargetArch.Arm | compiler.TargetArch.Wasm32 => .None
+     }
+ }
+ 
+@@ -595,6 +595,7 @@ priv fn win_lld_lib_arg(lib: str) -> str {
+ priv fn win_lld_machine_flag(target: Target) -> Option<str> {
+     match win_target_cpu_arch(target) {
+         .Some(std.os.CpuArch.Aarch64) => .Some("/MACHINE:ARM64")
++        .Some(std.os.CpuArch.Armv7) => .Some("/MACHINE:ARM")
+         .Some(std.os.CpuArch.X86_64) => .Some("/MACHINE:X64")
+         .None => .None
+     }
+diff --git a/compiler/emit/cc/probe.blood b/compiler/emit/cc/probe.blood
+index cb50f093b..cf9f6f322 100644
+--- a/compiler/emit/cc/probe.blood
++++ b/compiler/emit/cc/probe.blood
+@@ -309,6 +309,7 @@ priv fn cc_cross_arch_cpu_override_ok(target: str, ov: str) -> bool {
+     let Option.Some { value: pt } = cc_target_resolved(target) else { return false }
+     match pt.arch() {
+         compiler.TargetArch.Aarch64 => cc_arm64_cpu_override_ok(ov),
++        compiler.TargetArch.Arm => true,
+         compiler.TargetArch.X86_64 => cc_x86_64_cpu_override_ok(ov),
+         compiler.TargetArch.Wasm32 => emit_cc_cpu_flag_for(target, ov) is .Some(flag) && emit_wasm_feature_attr(flag) is .Some(_),
+     }
+@@ -408,6 +409,7 @@ priv fn cc_probe_native_cpu(cc_path: str, host: blood.drive_core.Target) -> Opti
+     if std.text.trim(cc_path) == "" { return Option<NativeCpuSpec>.None }
+     let flag: str = match host.arch() {
+         compiler.TargetArch.Aarch64 => "-mcpu=native",
++        compiler.TargetArch.Arm => return Option<NativeCpuSpec>.None,
+         compiler.TargetArch.X86_64 => "-march=native",
+         compiler.TargetArch.Wasm32 => return Option<NativeCpuSpec>.None,
+     }
+diff --git a/compiler/emit/libllvm/load.blood b/compiler/emit/libllvm/load.blood
+index 3a7612dab..847630222 100644
+--- a/compiler/emit/libllvm/load.blood
++++ b/compiler/emit/libllvm/load.blood
+@@ -34,12 +34,13 @@ priv struct LibllvmLoadedState {
+ 
+ /// LLVM target backend architectures Blood registers in-process before `PoolTasks` fan-out.
+ @derive(Copy)
+-priv enum LlvmArch { X86, AArch64, WebAssembly }
++priv enum LlvmArch { X86, AArch64, Arm, WebAssembly }
+ 
+ priv fn libllvm_arch_name(a: LlvmArch) -> str {
+     match a {
+         LlvmArch.X86 => "X86"
+         LlvmArch.AArch64 => "AArch64"
++        LlvmArch.Arm => "ARM"
+         LlvmArch.WebAssembly => "WebAssembly"
+     }
+ }
+@@ -48,7 +49,8 @@ priv fn libllvm_arch_bit(a: LlvmArch) -> u32 {
+     match a {
+         LlvmArch.X86 => 1u32
+         LlvmArch.AArch64 => 2u32
+-        LlvmArch.WebAssembly => 4u32
++        LlvmArch.Arm => 4u32
++        LlvmArch.WebAssembly => 8u32
+     }
+ }
+ 
+@@ -59,6 +61,7 @@ priv fn libllvm_arch_for(triple: str, target_os: std.os.Os, win_proc_arch: str,
+     let parts = triple.split("-")
+     let head: str = if parts.len() > 0u64 { parts[0].clone() } else { "" }
+     if head.starts_with("aarch64") || head.starts_with("arm64") { return LlvmArch.AArch64 }
++    if head.starts_with("armv7") || head.starts_with("armv8l") || head == "arm" { return LlvmArch.Arm }
+     if head.starts_with("x86_64") || head.starts_with("i686") || head.starts_with("i386") { return LlvmArch.X86 }
+     if head.starts_with("wasm32") || head.starts_with("wasm64") { return LlvmArch.WebAssembly }
+     if target_os == std.os.Os.Windows {
+@@ -66,6 +69,7 @@ priv fn libllvm_arch_for(triple: str, target_os: std.os.Os, win_proc_arch: str,
+     } else {
+         match host_cpu {
+             std.os.CpuArch.Aarch64 => LlvmArch.AArch64
++            std.os.CpuArch.Armv7 => LlvmArch.Arm
+             std.os.CpuArch.X86_64 => LlvmArch.X86
+         }
+     }
+diff --git a/compiler/llvm/crypto/sha256.blood b/compiler/llvm/crypto/sha256.blood
+index 415fa0814..aae13a312 100644
+--- a/compiler/llvm/crypto/sha256.blood
++++ b/compiler/llvm/crypto/sha256.blood
+@@ -170,6 +170,7 @@ priv fn sha256_plan(target: LlvmTarget, isa: SimdIsa, attrs: TargetCpuAttrs) ->
+         LlvmTarget.Wasm32Unknown | LlvmTarget.Wasm32Wasi => {
+             if isa is .WasmSimd128 && crypto.wasm_simd128 { ("@__blood_sha256_wasm_v128", .WasmV128) } else { ("@__blood_sha256_scalar", .Scalar) }
+         }
++        LlvmTarget.Armv7Android => ("@__blood_sha256_scalar", .Scalar)
+     }
+ }
+ 
+diff --git a/compiler/llvm/ffi/caggregate.blood b/compiler/llvm/ffi/caggregate.blood
+index 715fc0160..28d61f3a4 100644
+--- a/compiler/llvm/ffi/caggregate.blood
++++ b/compiler/llvm/ffi/caggregate.blood
+@@ -9,7 +9,7 @@ pub fn c_slice_size_ty(a: CAbi) -> str { if c_abi_ptr(a) is PtrWidth.B32 { "i32"
+ /// the SysV integer and vector registers a register-passed record takes, which [[c_sig_abi]]
+ /// charges against what the signature has left. `sse_mask` retains their order for native
+ /// consumers (bit zero is the first *occupied* eightbyte), without parsing LLVM spelling.
+-pub struct CAgg { pass: CPass, ty: str, ret: str, arg: str, size: u64, align: u64, regs: u64, skip: u64 = 0, gprs: u64 = 0, sses: u64 = 0, sse_mask: u64 = 0, arg_align: u64 = 0 }
++pub struct CAgg { pass: CPass, ty: str, ret: str, arg: str, size: u64, align: u64, regs: u64, skip: u64 = 0, gprs: u64 = 0, sses: u64 = 0, sse_mask: u64 = 0, arg_align: u64 = 0, ret_memory: bool = false }
+ 
+ /// A record that crosses as nothing: no argument, a `void` result.
+ priv fn zero_sized_agg(l: TypeLayout) -> CAgg {
+@@ -56,12 +56,33 @@ pub fn c_aggregate_abi_with(m: BirModule, mut memo: EmitMemo, abi: CAbi, def: u3
+     let tname = c_agg_type_name(m, mut memo, def)?
+     match abi {
+         CAbi.Aapcs64 => aapcs_agg(m, mut memo.abi, def, l, hfa, aapcs_align)
++        CAbi.Aapcs32 => aapcs32_agg(l)
+         CAbi.SysV64 => sysv_agg(m, mut memo.abi, def, tname, l)
+         CAbi.Win64 => win64_agg(l)
+         CAbi.Wasm32 => wasm32_agg(m, mut memo.abi, def, tname, l, is_struct)
+     }
+ }
+ 
++/// AAPCS32 aggregate coercion: clang passes every non-empty record as an integer array
++/// (`[N x i32]` aligned at most 4, `[N x i64]` for 8-byte-aligned records), independent of size.
++/// Records larger than one word return through `sret`, while one-word records return `i8`/`i16`/`i32`.
++priv fn aapcs32_agg(l: TypeLayout) -> CAgg {
++    let size = l.size
++    if size == 0 { return zero_sized_agg(l) }
++    let (ty, chunk): (str, u64) = if l.align > 4 {
++        ("[${(size + 7u64) / 8u64} x i64]", 8u64)
++    } else {
++        ("[${(size + 3u64) / 4u64} x i32]", 4u64)
++    }
++    let regs: u64 = if l.align > 4 { ((size + 7u64) / 8u64) * 8u64 } else { ((size + 3u64) / 4u64) * 4u64 }
++    if size > 4 {
++        let ret: str = "void"
++        return CAgg { pass: CPass.Scalar, ty: ty.clone(), ret, arg: ty, size, align: l.align, regs, ret_memory: true }
++    }
++    let ret: str = if size == 1 { "i8" } else if size == 2 { "i16" } else { "i32" }
++    CAgg { pass: CPass.Scalar, ty: ty.clone(), ret, arg: ty, size, align: l.align, regs }
++}
++
+ /// A record passed as a caller copy the callee reads in place through `byval`, whose copy sits at
+ /// `floor` or the record's own alignment, whichever is larger: SysV64 keeps every stack argument on
+ /// an 8-byte boundary (`char[24]` is `byval([24 x i8]) align 8`, clang-23).
+@@ -207,6 +228,9 @@ pub fn win64_agg(l: TypeLayout) -> CAgg {
+ /// Whether a record's argument is a pointer to its bytes rather than its registers.
+ pub fn c_in_memory(a: CAgg) -> bool { a.pass is CPass.Memory || a.pass is CPass.ByVal }
+ 
++/// Whether a record's result is written through a hidden `sret` pointer instead of registers.
++pub fn c_ret_in_memory(a: CAgg) -> bool { c_in_memory(a) || a.ret_memory }
++
+ /// What one C parameter takes from SysV64's argument registers, read left to right: `Gpr` integer
+ /// registers (a pointer, an integer, a slice's two words), one `Sse` vector register (a float), a
+ /// record `def` [[c_slots_abi]] classifies against what is left, or `Free`, a parameter that is no
+@@ -235,7 +259,7 @@ pub fn c_slots_abi_with(m: BirModule, mut memo: EmitMemo, t: LlvmTarget, ret: Op
+     let ret_agg: Option<CAgg> = match ret { .Some(def) => Option.Some(c_aggregate(m, mut memo, t, def)?), .None => Option<CAgg>.None }
+     let gpr: u64 = 6
+     let sse: u64 = 8
+-    if ret_agg is .Some(r) && c_in_memory(r) { gpr = 5 }
++    if ret_agg is .Some(r) && c_ret_in_memory(r) { gpr = 5 }
+     gpr = if gpr > lead { gpr - lead } else { 0 }
+     let out: Vec<Option<CAgg>> = Vec.new()
+     for s in slots {
+@@ -325,6 +349,7 @@ pub fn c_agg_scratch(mut out: str, fe: FnEmitter, mut slots: CallSlots, c: FnCtx
+ /// the `align 8` the attribute promises of its pointer holds.
+ pub fn c_agg_scratch_of(mut out: str, fe: FnEmitter, mut slots: CallSlots, m: BirModule, mut memo: EmitMemo, def: u32, a: CAgg, ret: bool) fails { BodyGap } {
+     let stk_al: u64 = if a.align > 8 { a.align } else { 8u64 }
++    if ret && a.ret_memory { return }
+     match a.pass {
+         CPass.Hfa | CPass.ZeroSized => ()
+         CPass.ByVal => if !ret && a.align < a.arg_align { c_scratch(mut out, fe, mut slots, "[${a.size} x i8]", a.arg_align) }
+@@ -388,6 +413,10 @@ pub fn c_allocas(mut out: str, fe: FnEmitter, mut slots: CallSlots, c: FnCtx, m:
+ 
+ pub fn c_ret_storage(mut fe: FnEmitter, c: FnCtx, m: BirModule, mut memo: EmitMemo, mut s: CSite, dst: u32, def: u32) -> str fails { BodyGap } {
+     let a = c_aggregate(m,mut memo,c.target,def)?
++    if c_ret_in_memory(a) {
++        c_operand(mut s,"ptr",render_sret_arg(c_agg_type_name(m, mut memo, def)?, a.align, SretAccess.Writable, ""),"%areg_$dst")
++        return ""
++    }
+     match a.pass {
+         CPass.Hfa | CPass.ZeroSized => ""
+         CPass.Memory | CPass.ByVal => { c_operand(mut s,"ptr",render_sret_arg(c_agg_type_name(m, mut memo, def)?, a.align, SretAccess.Writable, ""),"%areg_$dst"); "" }
+@@ -404,7 +433,11 @@ pub fn c_agg_result(mut out: str, mut fe: FnEmitter, c: FnCtx, m: BirModule, mut
+         let (slot_ty, slot_al): (str, u64) = reg_alloca_ty_align(m, mut memo, body_reg_ty(c, dst))
+         push_ir_store(mut out, fe, slot_ty, "zeroinitializer", dptr, slot_al)
+     }
+-    let n = if c_in_memory(a) || a.pass is CPass.ZeroSized { 0 } else { fresh_tmp(mut fe) }
++    let n = if c_ret_in_memory(a) || a.pass is CPass.ZeroSized { 0 } else { fresh_tmp(mut fe) }
++    if c_ret_in_memory(a) && !(a.pass is CPass.ZeroSized) {
++        inst_ir1(mut out, fe, "  call void ~0", callee)
++        return
++    }
+     match a.pass {
+         CPass.ZeroSized => inst_ir1(mut out, fe, "  call void ~0", callee)
+         CPass.Hfa => {
+diff --git a/compiler/llvm/ffi/ccall.blood b/compiler/llvm/ffi/ccall.blood
+index f0bf99dbf..a08ae76b0 100644
+--- a/compiler/llvm/ffi/ccall.blood
++++ b/compiler/llvm/ffi/ccall.blood
+@@ -836,13 +836,17 @@ priv fn c_emit_call_inst(mut out: str, mut fe: FnEmitter, mut memo: EmitMemo, ct
+                 let w: str = if meta.ret_bool { "%cbraw_$call_id" } else { "%cszr_$call_id" }
+                 match word {
+                     CB32Word.Size => emit_ir2(mut out, fe, "  ~0 = call i32 ~1\n", call_id, w, callee)
+-                    CB32Word.Ptr => emit_ir2(mut out, fe, "  %cszp_~n = call ptr ~1\n  ~0 = ptrtoint ptr %cszp_~n to i32\n", call_id, w, callee)
++                    CB32Word.Ptr | CB32Word.Map => emit_ir2(mut out, fe, "  %cszp_~n = call ptr ~1\n  ~0 = ptrtoint ptr %cszp_~n to i32\n", call_id, w, callee)
+                 }
+                 if meta.ret_bool {
+                     emit_ir2(mut out, fe, "  ~1 = icmp ne i32 ~0, 0\n", call_id, w, res)
+                 } else {
+                     let widen: str = if word is CB32Word.Size && is_signed_int(scalar) { "sext" } else { "zext" }
+-                    emit_ir3(mut out, fe, "  ~2 = ~0 i32 ~1 to i64\n", call_id, widen, w, res)
++                    if word is CB32Word.Map {
++                        emit_ir2(mut out, fe, "  %cszf_~n = icmp eq i32 ~0, -1\n  %cszw_~n = zext i32 ~0 to i64\n  ~1 = select i1 %cszf_~n, i64 -1, i64 %cszw_~n\n", call_id, w, res)
++                    } else {
++                        emit_ir3(mut out, fe, "  ~2 = ~0 i32 ~1 to i64\n", call_id, widen, w, res)
++                    }
+                 }
+             } else if meta.ret_bool {
+                 emit_ir4(mut out, fe, "  %cbraw_~n = call ~0~1 ~2\n  ~3 = icmp ne ~1 %cbraw_~n, 0\n", call_id, attr, llvm_scalar(scalar), callee, res)
+diff --git a/compiler/llvm/ffi/trampoline_emit.blood b/compiler/llvm/ffi/trampoline_emit.blood
+index 408800361..855b2033c 100644
+--- a/compiler/llvm/ffi/trampoline_emit.blood
++++ b/compiler/llvm/ffi/trampoline_emit.blood
+@@ -314,7 +314,7 @@ pub fn trampoline_for(mut rows: Vec<EmitRow>, m: BirModule, mut memo: EmitMemo,
+     let pal = ptr_bytes(pw)
+     if m.uses_arena { head.push("  %cb_base_p = ${rt_tls_addr_call(rt_mode, target, "@__blood_arena_base")}\n  %cb_base_in = load ptr, ptr %cb_base_p, align $pal\n  %cb_arena_owned = icmp eq ptr %cb_base_in, null\n") }
+     let TrampParams { c_params: params, args, backs, regions, body, post_disjoint } = tramp_lower_params(mut t, mut traps, m, mut memo, f, abi, cb, .Callback { ctx_mode, hide_ctx: cb.captures > 0 || is_fallible })?
+-    let c_sret: bool = match cb.ret { CRet.StructVal { def } => c_in_memory(c_aggregate(m, mut memo, target, def)?), _ => false }
++    let c_sret: bool = match cb.ret { CRet.StructVal { def } => c_ret_in_memory(c_aggregate(m, mut memo, target, def)?), _ => false }
+     let sret = if c_sret { TrampSret.Indirect } else { TrampSret.Direct }
+     let (rt, ext) = tramp_lower_ret(m, mut memo, target, cb.ret, sret, mut params, mut regions, "unsupported callback result")?
+     let ctx_val: str = match ctx_mode { CbCtxMode.CtxParam { index } => "%p$index", CbCtxMode.Tls => "%ctx" }
+@@ -713,7 +713,8 @@ priv fn tramp_pow2_alloc_bytes(bytes: u64) -> Option<u64> {
+ /// Exact LLVM `DataLayout::getTypeAllocSize` in bytes for a register-passed [[CAgg]] carrier `a.ty`.
+ priv fn tramp_carrier_alloc_size(a: CAgg, ptr_sz: u64) -> u64 fails { BodyGap } {
+     match a.pass {
+-        CPass.Hfa | CPass.Scalar => a.size
++        CPass.Hfa => a.size
++        CPass.Scalar => if a.regs > a.size { a.regs } else { a.size }
+         CPass.Word => 8u64
+         CPass.Wide | CPass.Pair => 16u64
+         CPass.Eightbytes => {
+@@ -806,6 +807,17 @@ priv fn tramp_reg_cover(ty: str, size: u64, ptr_sz: u64) -> u64 {
+ priv fn tramp_c_struct_ret(mut body: str, mut t: Tramp, m: BirModule, mut memo: EmitMemo, def: u32, vp: str) -> Option<str> fails { BodyGap } {
+     let target = t.target
+     let a = c_aggregate(m, mut memo, target, def)?
++    if c_ret_in_memory(a) && !(a.pass is CPass.ZeroSized) {
++        body.push("  call void @llvm.memcpy.p0.p0.i64(ptr nonnull align ${a.align} %sret, ptr nonnull align ${a.align} $vp, i64 ${a.size}, i1 false)\n")
++        return Option<str>.None
++    }
++    if a.pass is CPass.Scalar && a.ty.starts_with("[") {
++        let ra: u64 = if a.align > 8 { a.align } else { 8u64 }
++        let rsz: u64 = if a.size > 4 { a.size } else { 4u64 }
++        tramp_alloca(mut t, "%rpair", a.ret, rsz, ra)?
++        body.push("  store ${a.ret} zeroinitializer, ptr %rpair, align $ra\n  call void @llvm.memcpy.p0.p0.i64(ptr nonnull align $ra %rpair, ptr nonnull align ${a.align} $vp, i64 ${a.size}, i1 false)\n  %rs = load ${a.ret}, ptr %rpair, align $ra\n")
++        return Option<str>.Some("%rs")
++    }
+     match a.pass {
+         CPass.ZeroSized => Option<str>.None
+         CPass.Hfa | CPass.Word => { body.push("  %rs = load ${a.ret}, ptr $vp, align ${a.align}\n"); Option<str>.Some("%rs") }
+diff --git a/compiler/llvm/ir.blood b/compiler/llvm/ir.blood
+index a1fa9f898..53ccc8e7b 100644
+--- a/compiler/llvm/ir.blood
++++ b/compiler/llvm/ir.blood
+@@ -1079,6 +1079,7 @@ pub fn shard_layout(target: LlvmTarget) -> str {
+         LlvmTarget.X86_64Linux | LlvmTarget.X86_64Android => "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-f80:128-n8:16:32:64-S128",
+         LlvmTarget.X86_64MacOs => "e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-f80:128-n8:16:32:64-S128",
+         LlvmTarget.Aarch64Linux | LlvmTarget.Aarch64Android => "e-m:e-i8:8:32-i16:16:32-i64:64-i128:128-n32:64-S128",
++        LlvmTarget.Armv7Android => "e-m:e-p:32:32-Fi8-i64:64-v128:64:128-a:0:32-n32-S64",
+         LlvmTarget.X86_64Windows => "e-m:w-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128",
+         LlvmTarget.Aarch64Windows => "e-m:w-p270:32:32-p271:32:32-p272:64:64-p:64:64-i32:32-i64:64-i128:128-n32:64-S128-Fn32",
+         LlvmTarget.Wasm32Unknown | LlvmTarget.Wasm32Wasi => "e-m:e-p:32:32-p10:8:8-p20:8:8-i64:64-i128:128-n32:64-S128-ni:1:10:20",
+diff --git a/compiler/llvm/ir/preamble.blood b/compiler/llvm/ir/preamble.blood
+index 19b5de209..2e82cbaf0 100644
+--- a/compiler/llvm/ir/preamble.blood
++++ b/compiler/llvm/ir/preamble.blood
+@@ -356,7 +356,12 @@ pub struct CB32Narrow { ptrs: Vec<u64>, trunc: Vec<u64>, size: Vec<u64>, saturat
+ 
+ /// The C word a narrowed 64-bit result comes back as on a 32-bit target.
+ @derive(Copy)
+-pub enum CB32Word { Size, Ptr }
++pub enum CB32Word {
++    Size,
++    Ptr,
++    /// `mmap`'s address: widened as an address, but its `MAP_FAILED` stays all ones.
++    Map,
++}
+ 
+ /// How one raw `i64` operand meets the 32-bit C ABI.
+ @derive(Copy)
+@@ -383,9 +388,36 @@ pub fn c_b32_narrow(symbol: str, n: u64) -> Option<CB32Narrow> {
+     if symbol == "memset" && n == 3 { return c_b32([0], [1], [2], [], .Some(CB32Word.Ptr)) }
+     if symbol == "strlen" && n == 1 { return c_b32([0], [], [], [], .Some(CB32Word.Size)) }
+     if symbol == "snprintf" && n >= 3 { return c_b32([0, 2], [], [1], [], .None) }
++    if symbol == "dlsym" && n == 2 { return c_b32([0], [], [], [], .Some(CB32Word.Ptr)) }
++    if symbol == "dlerror" && n == 0 { return c_b32([], [], [], [], .Some(CB32Word.Ptr)) }
++    if symbol == "mmap" && n == 6 { return c_b32([0], [5], [1], [], .Some(CB32Word.Map)) }
++    if symbol == "munmap" && n == 2 { return c_b32([0], [], [1], [], .None) }
++    // `long syscall(long, ...)`: every argument is one register, and 32-bit ARM would take two for an `i64`.
++    if symbol == "syscall" && n >= 1 {
++        let all: Vec<u64> = []
++        for i in 0..n { all.push(i) }
++        return c_b32([], move all, [], [], .Some(CB32Word.Size))
++    }
++    // The other functions that answer a `ssize_t`; their lengths come from slices, narrow already.
++    if c_b32_answers_ssize(symbol) { return c_b32([], [], [], [], .Some(CB32Word.Size)) }
++    if symbol == "sysconf" && n == 1 { return c_b32([], [], [], [], .Some(CB32Word.Size)) }
++    if symbol == "getauxval" && n == 1 { return c_b32([], [0], [], [], .Some(CB32Word.Ptr)) }
++    if symbol == "sched_getaffinity" && n == 3 { return c_b32([2], [], [1], [], .None) }
++    if (symbol == "pthread_attr_setstacksize" || symbol == "pthread_attr_setguardsize") && n == 2 { return c_b32([], [], [1], [], .None) }
++    if symbol == "pthread_self" && n == 0 { return c_b32([], [], [], [], .Some(CB32Word.Ptr)) }
++    if symbol == "pthread_getcpuclockid" && n == 2 { return c_b32([0], [], [], [], .None) }
++    if (symbol == "mprotect" || symbol == "madvise") && n == 3 { return c_b32([0], [], [1], [], .None) }
+     .None
+ }
+ 
++priv fn c_b32_answers_ssize(symbol: str) -> bool {
++    match symbol {
++        "pread" | "pwrite" | "pread64" | "pwrite64" | "readlink" | "readlinkat" | "recv" | "recvfrom"
++        | "recvmsg" | "send" | "sendto" | "sendmsg" | "readv" | "writev" | "sendfile64" | "getrandom" => true
++        _ => false
++    }
++}
++
+ /// How operand `i` narrows under `nw`, or `None` when it keeps its own type.
+ pub fn c_b32_arg(nw: CB32Narrow, i: u64) -> Option<CB32Arg> {
+     for t in nw.ptrs { if t == i { return .Some(CB32Arg.Ptr) } }
+@@ -447,7 +479,7 @@ priv fn c_b32_abi(move ext: RtCSig, sig: CSignature, pw: PtrWidth) -> RtCSig {
+     let ret: str = if c_b32_ret_word(nw, sig) is .Some(word) && ext_ret[r_lo..r_hi] == "i64" {
+         let r: str = ""
+         r.push(ext_ret[0..r_lo])
+-        r.push(if word is CB32Word.Ptr { "ptr" } else { "i32" })
++        r.push(if word is CB32Word.Size { "i32" } else { "ptr" })
+         r.push(ext_ret[r_hi..ext_ret.len()])
+         r
+     } else { ext_ret }
+diff --git a/compiler/llvm/ir/unit_consts.blood b/compiler/llvm/ir/unit_consts.blood
+index 3daf6cb32..5e6c3c30c 100644
+--- a/compiler/llvm/ir/unit_consts.blood
++++ b/compiler/llvm/ir/unit_consts.blood
+@@ -127,7 +127,7 @@ priv fn const_rows_in_linkage(input: ConstUnitInput, m: BirModule, mut memo: Emi
+ /// `zeroinitializer` to avoid expanding zero tables in mirrored shards.
+ priv fn render_typed_int_array_const(bytes: Vec<u8>, ty: u32, types: Vec<BirTypeNode>, target: LlvmTarget) -> Option<(str, str)> {
+     match target_profile(target).arch {
+-        TargetArch.Aarch64 | TargetArch.X86_64 | TargetArch.Wasm32 => ()
++        TargetArch.Aarch64 | TargetArch.Arm | TargetArch.X86_64 | TargetArch.Wasm32 => ()
+     }
+     let nbytes = bytes.len()
+     if nbytes == 0u64 || nbytes > CONST_MIRROR_MAX_BYTES || ty.to_u64() >= types.len() { return .None }
+diff --git a/compiler/llvm/llvm_body.blood b/compiler/llvm/llvm_body.blood
+index b88f5471a..a76f86ff2 100644
+--- a/compiler/llvm/llvm_body.blood
++++ b/compiler/llvm/llvm_body.blood
+@@ -11,7 +11,7 @@ pub fn body_reg_ty(c: FnCtx, r: u32) -> u32 { c.f.reg_types[r.to_u64()] }
+ /// is cold or counted and skips leaf mirroring.
+ priv fn emit_frame_address(mut e: Emit, mut fe: FnEmitter, target: LlvmTarget, dst_ssa: str) {
+     match target_profile(target).arch {
+-        .X86_64 | .Aarch64 => {
++        .X86_64 | .Aarch64 | .Arm => {
+             let n = fresh_tmp(mut fe)
+             let fa_ir = "  %fa_~n = call ptr @llvm.frameaddress.p0(i32 0)\n"
+             fe.traps.sites.push(decl_row("@llvm.frameaddress.p0", DECL_FRAMEADDRESS.clone()))
+@@ -256,7 +256,7 @@ pub fn push_scalar_op(mut e: Emit, mut fe: FnEmitter, c: FnCtx, m: BirModule, op
+                         fe.traps.sites.push(decl_row("@llvm.aarch64.isb", "declare void @llvm.aarch64.isb(i32) nounwind"))
+                         inst_push(mut e.out, fe, "  call void @llvm.aarch64.isb(i32 15)")
+                     }
+-                    .Wasm32 => ()
++                    .Arm | .Wasm32 => ()
+                 }
+                 let t = llvm_ty(m, mut e.memo, ty)
+                 emit_ir3(mut e.out, fe, "  ~0 = select i1 true, ~1 ~2, ~1 ~2\n", 0, d, t, s)
+diff --git a/compiler/llvm/llvm_crash_unwind.blood b/compiler/llvm/llvm_crash_unwind.blood
+index 634ccd999..f75d58c39 100644
+--- a/compiler/llvm/llvm_crash_unwind.blood
++++ b/compiler/llvm/llvm_crash_unwind.blood
+@@ -81,6 +81,14 @@ priv fn posix_crash_target_layout(target: LlvmTarget) -> Option<CrashTargetLayou
+             fp_off: 120, sp_off: 160, pc_off: 168, lr_off: .None, ret_sub: 1, map_anon: 32,
+             ss_disable: 2,
+         })
++        // 32-bit Bionic: `struct sigaction` is handler, mask, flags, restorer; `ucontext_t` has its
++        // `sigcontext` at 20, so r11 is at 76, sp at 84, lr at 88 and pc at 92.
++        LlvmTarget.Armv7Android => .Some(CrashTargetLayout {
++            sigbus: 7, sig_unblock: 1, sa_size: 16, sa_handler_off: 0, sa_flags_off: 8, sa_flags: LINUX_SA_FLAGS,
++            st_size_off: 8, st_flags_off: 4, si_addr_off: 12, mc_ptr_off: .None,
++            fp_off: 76, sp_off: 84, pc_off: 92, lr_off: .Some(88), ret_sub: 4, map_anon: 32,
++            ss_disable: 2,
++        })
+         LlvmTarget.X86_64Windows
+         | LlvmTarget.Aarch64Windows
+         | LlvmTarget.Wasm32Unknown
+@@ -105,7 +113,7 @@ pub fn crash_target_layout(target: LlvmTarget) -> CrashTargetLayout {
+         .Some(layout) => layout
+         .None => {
+             let ret_sub: u64 = match target_profile(target).arch {
+-                TargetArch.Aarch64 => 4
++                TargetArch.Aarch64 | TargetArch.Arm => 4
+                 TargetArch.X86_64 | TargetArch.Wasm32 => 1
+             }
+             CrashTargetLayout {
+diff --git a/compiler/llvm/llvm_rt_glue.blood b/compiler/llvm/llvm_rt_glue.blood
+index f980c85b7..23f5f87d9 100644
+--- a/compiler/llvm/llvm_rt_glue.blood
++++ b/compiler/llvm/llvm_rt_glue.blood
+@@ -531,14 +531,20 @@ pub fn push_runtime_op(mut out: str, mut fe: FnEmitter, c: FnCtx, m: BirModule,
+                 }
+             } else {
+                 push_c_decls(mut fe.traps.sites, ["syscall"], c.target)
+-                let nr = if c.target is LlvmTarget.Aarch64Linux | LlvmTarget.Aarch64Android { "98" } else { "202" }
++                let nr = if c.target is LlvmTarget.Aarch64Linux | LlvmTarget.Aarch64Android { "98" } else if c.target is LlvmTarget.Armv7Android { "240" } else { "202" }
++                // `long syscall(long, ...)`: the address and the number are one 32-bit register each on ARM.
++                let w: str = if c.target is LlvmTarget.Armv7Android { "i32" } else { "i64" }
++                let at: str = if w == "i32" {
++                    emit_ir1(mut out, fe, "  %pka_~n = trunc i64 ~0 to i32\n", n, a)
++                    "%pka_$n"
++                } else { a.clone() }
+                 match park_op {
+                     ParkOp.Wait => {
+                         let er = expected ?? fail BodyGap { reason: "park wait missing expected" }
+-                        emit_ir3(mut out, fe, "  %pkr_~n = call i64 (i64, ...) @syscall(i64 ~0, i64 ~1, i32 128, i32 ~2, i64 0, i64 0, i32 0)\n", n, nr, a, reg_ssa(fe, er))
++                        emit_ir3(mut out, fe, "  %pkr_~n = call $w ($w, ...) @syscall($w ~0, $w ~1, i32 128, i32 ~2, $w 0, $w 0, i32 0)\n", n, nr, at, reg_ssa(fe, er))
+                     }
+-                    ParkOp.WakeOne => emit_ir2(mut out, fe, "  %pkr_~n = call i64 (i64, ...) @syscall(i64 ~0, i64 ~1, i32 129, i32 1, i64 0, i64 0, i32 0)\n", n, nr, a)
+-                    ParkOp.WakeAll => emit_ir2(mut out, fe, "  %pkr_~n = call i64 (i64, ...) @syscall(i64 ~0, i64 ~1, i32 129, i32 2147483647, i64 0, i64 0, i32 0)\n", n, nr, a)
++                    ParkOp.WakeOne => emit_ir2(mut out, fe, "  %pkr_~n = call $w ($w, ...) @syscall($w ~0, $w ~1, i32 129, i32 1, $w 0, $w 0, i32 0)\n", n, nr, at)
++                    ParkOp.WakeAll => emit_ir2(mut out, fe, "  %pkr_~n = call $w ($w, ...) @syscall($w ~0, $w ~1, i32 129, i32 2147483647, $w 0, $w 0, i32 0)\n", n, nr, at)
+                 }
+             }
+         }
+@@ -573,6 +579,7 @@ priv fn volatile_width_ok(arch: TargetArch, w: AtomWidth) -> bool {
+         .U8 | .U16 | .U32 => true
+         .U64 => match arch {
+             .Aarch64 | .X86_64 | .Wasm32 => true
++            .Arm => false
+         }
+     }
+ }
+diff --git a/compiler/llvm/llvm_unit.blood b/compiler/llvm/llvm_unit.blood
+index 4d8b84019..6e8dd2047 100644
+--- a/compiler/llvm/llvm_unit.blood
++++ b/compiler/llvm/llvm_unit.blood
+@@ -43,7 +43,9 @@ priv fn target_uses_mmap_arena(target: LlvmTarget) -> bool {
+ 
+ /// IR statements freeing a non-null per-thread arena block `ptr_reg` on `target`.
+ pub fn arena_block_free_ir(ptr_reg: str, target: LlvmTarget) -> str {
+-    if target_uses_mmap_arena(target) {
++    if target_uses_mmap_arena(target) && target_ptr_width(target) is PtrWidth.B32 {
++        "  %abf_raw = getelementptr i8, ptr ${ptr_reg}, i32 -${ARENA_MMAP_HDR_BYTES}\n  %abf_tot = load i64, ptr %abf_raw, align 8\n  %abf_tot32 = trunc i64 %abf_tot to i32\n  %abf_um = call i32 @munmap(ptr %abf_raw, i32 %abf_tot32)\n"
++    } else if target_uses_mmap_arena(target) {
+         "  %abf_raw = getelementptr inbounds i8, ptr ${ptr_reg}, i64 -${ARENA_MMAP_HDR_BYTES}\n  %abf_tot = load i64, ptr %abf_raw, align 8\n  %abf_raw_i = ptrtoint ptr %abf_raw to i64\n  %abf_um = call i32 @munmap(i64 %abf_raw_i, i64 %abf_tot)\n"
+     } else {
+         let free_fn: str = if target_is_windows(target) { "@_aligned_free" } else { "@free" }
+diff --git a/compiler/llvm/llvm_unit_entry.blood b/compiler/llvm/llvm_unit_entry.blood
+index 175bc9d76..cd60b5dde 100644
+--- a/compiler/llvm/llvm_unit_entry.blood
++++ b/compiler/llvm/llvm_unit_entry.blood
+@@ -56,6 +56,8 @@ priv fn entry_test_done_open_flags(target: LlvmTarget) -> Option<i32> {
+             .Some(std.os.O_WRONLY | LINUX_O_CREAT | LINUX_O_EXCL | LINUX_O_CLOEXEC | std.os.o_nofollow_for(true, .X86_64))
+         .Aarch64Linux | .Aarch64Android =>
+             .Some(std.os.O_WRONLY | LINUX_O_CREAT | LINUX_O_EXCL | LINUX_O_CLOEXEC | std.os.o_nofollow_for(true, .Aarch64))
++        .Armv7Android =>
++            .Some(std.os.O_WRONLY | LINUX_O_CREAT | LINUX_O_EXCL | LINUX_O_CLOEXEC | std.os.o_nofollow_for(true, .Armv7))
+         .X86_64Windows | .Aarch64Windows | .Wasm32Unknown | .Wasm32Wasi => .None
+     }
+ }
+@@ -801,7 +803,13 @@ priv fn push_entry_arena_setup(mut out: str, mut traps: TrapSiteTable, oom_blame
+     } else if target_uses_mmap_arena(target) {
+         let max_cap: u64 = std.u64.MAX - ARENA_MMAP_HDR_BYTES
+         // Anonymous `mmap` pages arrive zero-filled, so skip touching the trailing chain tail.
+-        out.push("  %ab_base_p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_arena_base)\n  %ab_wm_p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_arena_wm)\n  %cap_v = load i64, ptr @__blood_arena_cap, align 8\n  %has_cap = icmp uge i64 %cap_v, ${std.rt.ARENA_TAIL_BYTES}\n  br i1 %has_cap, label %arena_alloc, label %arena_done\narena_alloc:\n  %ab_ovf = icmp ugt i64 %cap_v, ${max_cap}\n  br i1 %ab_ovf, label %arena_fail, label %arena_map\narena_map:\n  %ab_tot = add nuw i64 %cap_v, ${ARENA_MMAP_HDR_BYTES}\n  %ab_raw_i = call i64 @mmap(i64 0, i64 %ab_tot, i32 ${ARENA_MMAP_PROT_RW}, i32 ${ARENA_MMAP_FLAGS_LINUX}, i32 -1, i64 0)\n  %ma_bad_hi = icmp eq i64 %ab_raw_i, -1\n  %ma_bad_lo = icmp eq i64 %ab_raw_i, 0\n  %ma_bad = or i1 %ma_bad_hi, %ma_bad_lo\n  br i1 %ma_bad, label %arena_fail, label %arena_ok\narena_fail:\n  call void @__blood_trap_arena_out_of_memory(ptr $site) #1\n  unreachable\narena_ok:\n  %ab_raw = inttoptr i64 %ab_raw_i to ptr\n  store i64 %ab_tot, ptr %ab_raw, align 8\n  %ab_new = getelementptr inbounds i8, ptr %ab_raw, i64 ${ARENA_MMAP_HDR_BYTES}\n  store ptr %ab_new, ptr %ab_base_p, align 8\n  store i64 0, ptr %ab_wm_p, align 8\n  br label %arena_done\narena_done:\n")
++        // On 32-bit ARM the prototype has C's own words, and `MAP_FAILED` is widened to all ones.
++        let map_call: str = if target_ptr_width(target) is PtrWidth.B32 {
++            "%ab_tot32 = trunc i64 %ab_tot to i32\n  %ab_raw_p = call ptr @mmap(ptr null, i32 %ab_tot32, i32 ${ARENA_MMAP_PROT_RW}, i32 ${ARENA_MMAP_FLAGS_LINUX}, i32 -1, i32 0)\n  %ab_raw_w = ptrtoint ptr %ab_raw_p to i32\n  %ab_raw_f = icmp eq i32 %ab_raw_w, -1\n  %ab_raw_z = zext i32 %ab_raw_w to i64\n  %ab_raw_i = select i1 %ab_raw_f, i64 -1, i64 %ab_raw_z\n"
++        } else {
++            "%ab_raw_i = call i64 @mmap(i64 0, i64 %ab_tot, i32 ${ARENA_MMAP_PROT_RW}, i32 ${ARENA_MMAP_FLAGS_LINUX}, i32 -1, i64 0)\n"
++        }
++        out.push("  %ab_base_p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_arena_base)\n  %ab_wm_p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_arena_wm)\n  %cap_v = load i64, ptr @__blood_arena_cap, align 8\n  %has_cap = icmp uge i64 %cap_v, ${std.rt.ARENA_TAIL_BYTES}\n  br i1 %has_cap, label %arena_alloc, label %arena_done\narena_alloc:\n  %ab_ovf = icmp ugt i64 %cap_v, ${max_cap}\n  br i1 %ab_ovf, label %arena_fail, label %arena_map\narena_map:\n  %ab_tot = add nuw i64 %cap_v, ${ARENA_MMAP_HDR_BYTES}\n  ${map_call}  %ma_bad_hi = icmp eq i64 %ab_raw_i, -1\n  %ma_bad_lo = icmp eq i64 %ab_raw_i, 0\n  %ma_bad = or i1 %ma_bad_hi, %ma_bad_lo\n  br i1 %ma_bad, label %arena_fail, label %arena_ok\narena_fail:\n  call void @__blood_trap_arena_out_of_memory(ptr $site) #1\n  unreachable\narena_ok:\n  %ab_raw = inttoptr i64 %ab_raw_i to ptr\n  store i64 %ab_tot, ptr %ab_raw, align 8\n  %ab_new = getelementptr inbounds i8, ptr %ab_raw, i64 ${ARENA_MMAP_HDR_BYTES}\n  store ptr %ab_new, ptr %ab_base_p, align 8\n  store i64 0, ptr %ab_wm_p, align 8\n  br label %arena_done\narena_done:\n")
+     } else {
+         let pal = ptr_bytes(target_ptr_width(target))
+         let pm_call: str = if pal == 4 {
+diff --git a/compiler/llvm/loop_idioms.blood b/compiler/llvm/loop_idioms.blood
+index 841d95221..cb94bd302 100644
+--- a/compiler/llvm/loop_idioms.blood
++++ b/compiler/llvm/loop_idioms.blood
+@@ -200,7 +200,7 @@ priv struct IdiomBody {
+ /// Exhaustive little-endian check over `TargetArch` so adding a big-endian target forces a choice.
+ priv fn target_is_little_endian(target: LlvmTarget) -> bool {
+     match target_profile(target).arch {
+-        TargetArch.Aarch64 | TargetArch.X86_64 | TargetArch.Wasm32 => true
++        TargetArch.Aarch64 | TargetArch.Arm | TargetArch.X86_64 | TargetArch.Wasm32 => true
+     }
+ }
+ 
+diff --git a/compiler/llvm/runtime/export_frame.blood b/compiler/llvm/runtime/export_frame.blood
+index 3987a8591..c505c1c91 100644
+--- a/compiler/llvm/runtime/export_frame.blood
++++ b/compiler/llvm/runtime/export_frame.blood
+@@ -588,6 +588,11 @@ priv fn push_futex_syscall_wake_all(mut out: str, target: LlvmTarget, nr: str) {
+     } else {
+         DECL_FUTEX_SYSCALL_LINE
+     }
++    if target_ptr_width(target) is PtrWidth.B32 {
++        out.push(base_c_decl_line("syscall", PtrWidth.B32))
++        out.push("\ndefine internal void @__blood_futex_wake_all(i64 %a) cold noinline #0 {\nentry:\n  %w = trunc i64 %a to i32\n  %r = call i32 (i32, ...) @syscall(i32 $nr, i32 %w, i32 129, i32 2147483647, i32 0, i32 0, i32 0)\n  ret void\n}\n\n")
++        return
++    }
+     out.push(decl)
+     out.push("\ndefine internal void @__blood_futex_wake_all(i64 %a) cold noinline #0 {\nentry:\n  %r = call i64 (i64, ...) @syscall(i64 $nr, i64 %a, i32 129, i32 2147483647, i64 0, i64 0, i32 0)\n  ret void\n}\n\n")
+ }
+@@ -628,6 +633,7 @@ priv fn write_mutex_unwind(mut out: str, link: str, target: LlvmTarget) {
+         }
+         .Aarch64Linux | .Aarch64Android => push_futex_syscall_wake_all(mut out, target, "98")
+         .X86_64Linux | .X86_64Android => push_futex_syscall_wake_all(mut out, target, "202")
++        .Armv7Android => push_futex_syscall_wake_all(mut out, target, "240")
+     }
+     let head_w = std.sync.TLS_HELD_MUTEX / 8u64
+     let depth_w = std.sync.TLS_EXPORT_DEPTH / 8u64
+diff --git a/compiler/llvm/runtime/libc.blood b/compiler/llvm/runtime/libc.blood
+index 1d98fff94..3d3954036 100644
+--- a/compiler/llvm/runtime/libc.blood
++++ b/compiler/llvm/runtime/libc.blood
+@@ -41,9 +41,23 @@ pub fn target_errno_fn(t: LlvmTarget) -> str {
+ /// 64-bit-inode `struct stat` (arm64 macOS exports only the unsuffixed names). Returns `None`
+ /// when no rewrite applies (zero allocation on the hot path). // kaizen:allow-compat
+ pub fn target_c_symbol_alias(t: LlvmTarget, symbol: str) -> Option<str> {
+-    if (t is LlvmTarget.Aarch64Android | LlvmTarget.X86_64Android) && symbol == "__errno_location" {
++    if target_profile(t).os is TargetOsKind.Android && symbol == "__errno_location" {
+         return Option.Some("__errno")
+     }
++    if t is .Armv7Android {
++        // 32-bit Bionic: `off_t` and `rlim_t` are 32 bits, and std passes 64.
++        return match symbol {
++            "lseek" => .Some("lseek64")
++            "pread" => .Some("pread64")
++            "pwrite" => .Some("pwrite64")
++            "ftruncate" => .Some("ftruncate64")
++            "posix_fallocate" => .Some("posix_fallocate64")
++            "sendfile" => .Some("sendfile64")
++            "getrlimit" => .Some("getrlimit64")
++            "setrlimit" => .Some("setrlimit64")
++            _ => .None
++        }
++    }
+     if t is .X86_64MacOs {
+         return match symbol {
+             "stat" => .Some("stat$$INODE64")
+@@ -202,7 +216,7 @@ pub fn extern_c_sig(m: BirModule, mut memo: EmitMemo, t: LlvmTarget, sig: CSigna
+         CRet.StructVal { def } => {
+             let ra: Option<CAgg> = sa.ret.clone()
+             match ra {
+-                Option.Some(a) => if c_in_memory(a) {
++                Option.Some(a) => if c_ret_in_memory(a) {
+                     params.push(render_sret_arg(c_agg_type_name(m, mut memo, def)?, a.align, SretAccess.Writable, ""))
+                     "void"
+                 } else { a.ret.clone() }
+diff --git a/compiler/llvm/runtime/sigs.blood b/compiler/llvm/runtime/sigs.blood
+index 1c6950d5d..b8e15a0be 100644
+--- a/compiler/llvm/runtime/sigs.blood
++++ b/compiler/llvm/runtime/sigs.blood
+@@ -117,11 +117,8 @@ priv fn resolve_c_rt_sigs(ptr: PtrWidth) -> Vec<RtCSig> {
+ 
+ /// Canonical runtime C prototypes (single source of truth for libc & Blood C runtime imports),
+ /// kept strictly sorted in byte order by `sym` for O(log N) binary search.
+-/// Only the 13 symbols whose declarations differ by width (`c_b32_narrow` minus `free`, which is
+-/// `void(ptr)` on both widths) use `RtCTy.Size` / `RtCTy.AddrPtr` so B64 and
+-/// B32 declarations stay byte-identical across all existing targets; other `i64` slots (e.g.
+-/// `pread`, `mmap`, `sysconf`, `getauxval`) remain `RtCTy.I64` until a follow-up aligns them with
+-/// `TargetProfile` / `c_b32_narrow`.
++/// The symbols `c_b32_narrow` narrows (minus `free`, `void(ptr)` on both widths) use `RtCTy.Size` /
++/// `RtCTy.AddrPtr`, so a 32-bit declaration has C's own widths and the 64-bit one stays `i64`.
+ /// A symbol `std.os.Libc` binds in two forms (a `str` and a `std.ffi.CStr` path) needs its row here:
+ /// the forms lower to different `extern_declaration`s, and one shard cannot declare a symbol twice.
+ priv const C_RT_SIG_SPECS: [RtCSigSpec; 121] = [
+@@ -183,7 +180,7 @@ priv const C_RT_SIG_SPECS: [RtCSigSpec; 121] = [
+     rt_c("fprintf", RtCTy.I32, [RtCTy.Ptr, RtCTy.PtrNoCapReadOnly, RtCTy.VarArgs]),
+     rt_c("free", RtCTy.Void, [RtCTy.Ptr]),
+     rt_c("fstat", RtCTy.I32, [RtCTy.I32, RtCTy.Ptr]),
+-    rt_c("getauxval", RtCTy.I64, [RtCTy.I64]),
++    rt_c("getauxval", RtCTy.AddrPtr, [RtCTy.Size]),
+     rt_c("getdents64", RtCTy.I64, [RtCTy.I32, RtCTy.Ptr, RtCTy.I64]),
+     rt_c("getenv", RtCTy.Ptr, [RtCTy.PtrNoCapReadOnly]),
+     rt_c("getpagesize", RtCTy.I32, []),
+@@ -193,7 +190,7 @@ priv const C_RT_SIG_SPECS: [RtCSigSpec; 121] = [
+     rt_c("kill", RtCTy.I32, [RtCTy.I32, RtCTy.I32]),
+     rt_c("kqueue", RtCTy.I32, []),
+     rt_c_attr("longjmp", RtCTy.Void, [RtCTy.Ptr, RtCTy.I32], " noreturn nounwind"),
+-    rt_c("madvise", RtCTy.I32, [RtCTy.I64, RtCTy.I64, RtCTy.I32]),
++    rt_c("madvise", RtCTy.I32, [RtCTy.AddrPtr, RtCTy.Size, RtCTy.I32]),
+     rt_c("malloc", RtCTy.NoAliasPtr, [RtCTy.Size]),
+     rt_c_attr("memchr", RtCTy.Ptr, [RtCTy.PtrReadOnly, RtCTy.I32, RtCTy.Size], " nounwind readonly"),
+     rt_c_attr("memcmp", RtCTy.I32, [RtCTy.PtrNoCapReadOnly, RtCTy.PtrNoCapReadOnly, RtCTy.Size], " nounwind readonly"),
+@@ -201,9 +198,9 @@ priv const C_RT_SIG_SPECS: [RtCSigSpec; 121] = [
+     rt_c("memmove", RtCTy.Ptr, [RtCTy.Ptr, RtCTy.PtrNoCapReadOnly, RtCTy.Size]),
+     rt_c("memset", RtCTy.Ptr, [RtCTy.Ptr, RtCTy.I32, RtCTy.Size]),
+     rt_c("mkdir", RtCTy.I32, [RtCTy.PtrNoCapReadOnly, RtCTy.I32]),
+-    rt_c("mmap", RtCTy.I64, [RtCTy.I64, RtCTy.I64, RtCTy.I32, RtCTy.I32, RtCTy.I32, RtCTy.I64]),
+-    rt_c("mprotect", RtCTy.I32, [RtCTy.I64, RtCTy.I64, RtCTy.I32]),
+-    rt_c("munmap", RtCTy.I32, [RtCTy.I64, RtCTy.I64]),
++    rt_c("mmap", RtCTy.AddrPtr, [RtCTy.AddrPtr, RtCTy.Size, RtCTy.I32, RtCTy.I32, RtCTy.I32, RtCTy.Size]),
++    rt_c("mprotect", RtCTy.I32, [RtCTy.AddrPtr, RtCTy.Size, RtCTy.I32]),
++    rt_c("munmap", RtCTy.I32, [RtCTy.AddrPtr, RtCTy.Size]),
+     rt_c("open", RtCTy.I32, [RtCTy.PtrNoCapReadOnly, RtCTy.I32, RtCTy.VarArgs]),
+     rt_c("os_sync_wait_on_address", .I32, [.Ptr, .I64, .I64, .I32]),
+     rt_c("os_sync_wake_by_address_all", .I32, [.Ptr, .I64, .I32]),
+@@ -227,7 +224,7 @@ priv const C_RT_SIG_SPECS: [RtCSigSpec; 121] = [
+     rt_c("read", RtCTy.Size, [RtCTy.I32, RtCTy.Ptr, RtCTy.Size]),
+     rt_c("realloc", RtCTy.AddrPtr, [RtCTy.AddrPtr, RtCTy.Size]),
+     rt_c("rename", RtCTy.I32, [RtCTy.PtrNoCapReadOnly, RtCTy.PtrNoCapReadOnly]),
+-    rt_c("sched_getaffinity", RtCTy.I32, [RtCTy.I32, RtCTy.I64, RtCTy.I64]),
++    rt_c("sched_getaffinity", RtCTy.I32, [RtCTy.I32, RtCTy.Size, RtCTy.AddrPtr]),
+     rt_c("sched_yield", RtCTy.I32, []),
+     rt_c("sigaction", RtCTy.I32, [RtCTy.I32, RtCTy.Ptr, RtCTy.Ptr]),
+     rt_c("sigaltstack", RtCTy.I32, [RtCTy.Ptr, RtCTy.Ptr]),
+@@ -238,8 +235,8 @@ priv const C_RT_SIG_SPECS: [RtCSigSpec; 121] = [
+     rt_c("strtod", RtCTy.Double, [RtCTy.Ptr, RtCTy.Ptr]),
+     rt_c("strtoll", RtCTy.I64, [RtCTy.Ptr, RtCTy.Ptr, RtCTy.I32]),
+     rt_c("strtoull", RtCTy.I64, [RtCTy.Ptr, RtCTy.Ptr, RtCTy.I32]),
+-    rt_c("syscall", RtCTy.I64, [RtCTy.I64, RtCTy.VarArgs]),
+-    rt_c("sysconf", RtCTy.I64, [RtCTy.I32]),
++    rt_c("syscall", RtCTy.Size, [RtCTy.Size, RtCTy.VarArgs]),
++    rt_c("sysconf", RtCTy.Size, [RtCTy.I32]),
+     rt_c("tcgetattr", RtCTy.I32, [RtCTy.I32, RtCTy.Ptr]),
+     rt_c("tcsetattr", RtCTy.I32, [RtCTy.I32, RtCTy.I32, RtCTy.Ptr]),
+     rt_c("unlink", RtCTy.I32, [RtCTy.PtrNoCapReadOnly]),
+@@ -630,6 +627,7 @@ pub fn target_setjmp_abi(t: LlvmTarget) -> TargetSetjmpAbi {
+         | LlvmTarget.X86_64Linux
+         | LlvmTarget.Aarch64Android
+         | LlvmTarget.X86_64Android
++        | LlvmTarget.Armv7Android
+         | LlvmTarget.Aarch64MacOs
+         | LlvmTarget.X86_64MacOs
+         | LlvmTarget.Aarch64Ios
+diff --git a/compiler/llvm/simd/movemask.blood b/compiler/llvm/simd/movemask.blood
+index 2e4843b73..6e53b3702 100644
+--- a/compiler/llvm/simd/movemask.blood
++++ b/compiler/llvm/simd/movemask.blood
+@@ -67,6 +67,7 @@ priv fn target_is_le_neon(t: LlvmTarget) -> bool {
+         | LlvmTarget.Aarch64Xros | LlvmTarget.Aarch64XrosSimulator
+         | LlvmTarget.Aarch64Watchos | LlvmTarget.Aarch64WatchosSimulator => true
+         LlvmTarget.X86_64MacOs | LlvmTarget.X86_64Linux | LlvmTarget.X86_64Android | LlvmTarget.X86_64Windows
++        | LlvmTarget.Armv7Android
+         | LlvmTarget.Wasm32Unknown | LlvmTarget.Wasm32Wasi => false
+     }
+ }
+diff --git a/compiler/llvm/unit/export.blood b/compiler/llvm/unit/export.blood
+index 29410bbf2..367dcf1d5 100644
+--- a/compiler/llvm/unit/export.blood
++++ b/compiler/llvm/unit/export.blood
+@@ -1180,7 +1180,7 @@ priv fn emit_export_wrapper_plan_at(m: BirModule, mut e: Emit, target: LlvmTarge
+     let pw = target_ptr_width(target)
+     let sa = export_c_abi(m, mut e.memo, target, plan)?
+     let sret: ExportSret = match sa.ret {
+-        Option.Some(ra) => if c_in_memory(ra) { ExportSret.InMemory } else { ExportSret.Direct }
++        Option.Some(ra) => if c_ret_in_memory(ra) { ExportSret.InMemory } else { ExportSret.Direct }
+         Option.None => ExportSret.Direct
+     }
+     let emit_cx = ExportEmitCtx { m, target, f, abi, plan, syms, sret }
+diff --git a/pkg/objc/class_builder.blood b/pkg/objc/class_builder.blood
+index a74a402c3..06b8fdd90 100644
+--- a/pkg/objc/class_builder.blood
++++ b/pkg/objc/class_builder.blood
+@@ -66,6 +66,7 @@ pub const ENC_CSTR: str = "*"
+ pub fn enc_bool(arch: std.os.CpuArch) -> str {
+     match arch {
+         std.os.CpuArch.Aarch64 => "B"
++        std.os.CpuArch.Armv7 => "B"
+         std.os.CpuArch.X86_64 => "c"
+     }
+ }
+diff --git a/std/os/fd.blood b/std/os/fd.blood
+index 44560e492..7b7999c4c 100644
+--- a/std/os/fd.blood
++++ b/std/os/fd.blood
+@@ -92,7 +92,7 @@ priv fn dents_buf_addr(mut buf: [u8]) -> u64 = @intrinsic("rt_slice_ptr");
+ /// One Linux directory read, including on glibc versions without a `getdents64` wrapper.
+ pub fn std.os.getdents64(fd: i32, mut buf: [u8]) -> i64 needs { std.os.FdAtSys } fails { std.os.Errno } {
+     if !std.os.linux() { fail std.os.Errno { code: std.os.ENOSYS } }
+-    let nr: i64 = match std.os.host_cpu() { std.os.CpuArch.Aarch64 => 61, std.os.CpuArch.X86_64 => 217 }
++    let nr: i64 = match std.os.host_cpu() { std.os.CpuArch.Aarch64 => 61, std.os.CpuArch.X86_64 | std.os.CpuArch.Armv7 => 217 }
+     let raw_count = buf.len()
+     if raw_count == 0 { fail std.os.Errno { code: std.os.EINVAL } }
+     // Linux getdents64 takes an unsigned int count; clamp to INT_MAX like glibc so a >= 4 GiB slice never truncates to 0.
+diff --git a/std/os/fd/dir.blood b/std/os/fd/dir.blood
+index 3a1958275..faf634401 100644
+--- a/std/os/fd/dir.blood
++++ b/std/os/fd/dir.blood
+@@ -9,7 +9,7 @@ pub fn std.os.o_nofollow_for(is_linux: bool, arch: std.os.CpuArch) -> i32 {
+         256
+     } else {
+         match arch {
+-            std.os.CpuArch.Aarch64 => 32768,
++            std.os.CpuArch.Aarch64 | std.os.CpuArch.Armv7 => 32768,
+             std.os.CpuArch.X86_64 => 131072,
+         }
+     }
+@@ -28,7 +28,7 @@ pub fn std.os.o_directory_for(is_linux: bool, arch: std.os.CpuArch) -> i32 {
+         1048576
+     } else {
+         match arch {
+-            std.os.CpuArch.Aarch64 => 16384,
++            std.os.CpuArch.Aarch64 | std.os.CpuArch.Armv7 => 16384,
+             std.os.CpuArch.X86_64 => 65536,
+         }
+     }
+diff --git a/std/os/fd/statx.blood b/std/os/fd/statx.blood
+index ea1c621c8..e96a0b145 100644
+--- a/std/os/fd/statx.blood
++++ b/std/os/fd/statx.blood
+@@ -80,11 +80,11 @@ pub const std.os.STATX_LITE: u32 = std.os.STATX_TYPE | std.os.STATX_NLINK | std.
+ pub const std.os.STATX_LITE_MTIME: u32 = std.os.STATX_LITE | std.os.STATX_MTIME;
+ 
+ priv fn nr_statx() -> i64 {
+-    match std.os.host_cpu() { std.os.CpuArch.Aarch64 => 291i64, std.os.CpuArch.X86_64 => 332i64 }
++    match std.os.host_cpu() { std.os.CpuArch.Aarch64 => 291i64, std.os.CpuArch.X86_64 => 332i64, std.os.CpuArch.Armv7 => 397i64 }
+ }
+ 
+ priv fn nr_fstatfs() -> i64 {
+-    match std.os.host_cpu() { std.os.CpuArch.Aarch64 => 44i64, std.os.CpuArch.X86_64 => 138i64 }
++    match std.os.host_cpu() { std.os.CpuArch.Aarch64 => 44i64, std.os.CpuArch.X86_64 => 138i64, std.os.CpuArch.Armv7 => 100i64 }
+ }
+ 
+ priv fn std.os.fstatfs_once(nr: i64, raw: i64, mut sfs: LinuxStatfsBuf) fails { std.os.Errno } {
+diff --git a/std/os/net.blood b/std/os/net.blood
+index 03f6e2b04..25e0b345c 100644
+--- a/std/os/net.blood
++++ b/std/os/net.blood
+@@ -589,6 +589,7 @@ priv fn accept4_nr_for(arch: std.os.CpuArch) -> i64 {
+     match arch {
+         std.os.CpuArch.Aarch64 => 242,
+         std.os.CpuArch.X86_64 => 288,
++        std.os.CpuArch.Armv7 => 366,
+     }
+ }
+ 
+diff --git a/std/os/poll.blood b/std/os/poll.blood
+index 91fb692b9..aebac8c8a 100644
+--- a/std/os/poll.blood
++++ b/std/os/poll.blood
+@@ -157,6 +157,7 @@ priv fn clamp_kevent_rc(rc: i32, limit: u64) -> u64 {
+ pub enum std.os.CpuArch {
+     X86_64,
+     Aarch64,
++    Armv7,
+ }
+ 
+ /// `struct utsname` room for both kernels' shapes: Linux writes six 65-byte fields (390
+@@ -178,6 +179,7 @@ pub shareable extern service std.os.UnameSys {
+ /// ways, so its reader takes this one table.
+ pub const std.os.MACHINE_X86_64: [str; 2] = ["x86_64", "amd64"];
+ pub const std.os.MACHINE_AARCH64: [str; 2] = ["aarch64", "arm64"];
++pub const std.os.MACHINE_ARMV7: [str; 2] = ["armv7", "armv8"];
+ 
+ /// The CPU `machine` names: `x86_64` or `amd64`, and `aarch64` or `arm64`. `None` for a CPU
+ /// std has no record shape for.
+@@ -186,6 +188,8 @@ pub fn std.os.machine_arch(machine: str) -> Option<std.os.CpuArch> {
+         Option<std.os.CpuArch>.Some(std.os.CpuArch.X86_64)
+     } else if machine_named(machine, std.os.MACHINE_AARCH64) {
+         Option<std.os.CpuArch>.Some(std.os.CpuArch.Aarch64)
++    } else if machine_named(machine, std.os.MACHINE_ARMV7) {
++        Option<std.os.CpuArch>.Some(std.os.CpuArch.Armv7)
+     } else {
+         Option<std.os.CpuArch>.None
+     }
+@@ -210,6 +214,7 @@ pub fn std.os.uts_arch(name: std.os.UtsName) -> Option<std.os.CpuArch> {
+ priv fn cpu_arch_of_word(word: u64) -> Option<std.os.CpuArch> {
+     if word == 1 { .Some(.X86_64) }
+     else if word == 2 { .Some(.Aarch64) }
++    else if word == 3 { .Some(.Armv7) }
+     else { .None }
+ }
+ 
+@@ -236,6 +241,7 @@ priv fn std.rt.uts_arch_word(name: std.os.UtsName) -> u64 {
+     let at = if std.os.linux() { 260 } else { 1024 }
+     if std.rt.uts_named(name, at, std.os.MACHINE_X86_64) { 1 }
+     else if std.rt.uts_named(name, at, std.os.MACHINE_AARCH64) { 2 }
++    else if std.rt.uts_named(name, at, std.os.MACHINE_ARMV7) { 3 }
+     else { 0 }
+ }
+ 
+@@ -244,14 +250,15 @@ priv fn std.rt.uts_arch_word(name: std.os.UtsName) -> u64 {
+ /// where the compiler does not know the fact.
+ priv fn std.rt.target_has(mask: u16) -> bool = @intrinsic("cpu_has")
+ 
+-/// The CPU this program was built for, as a constant: `1` for x86-64, `2` for AArch64. `0` is no
+-/// answer (WebAssembly, the VM, or a compiler too old to know): ask the system then.
++/// The CPU this program was built for, as a constant: `1` for x86-64, `2` for AArch64, `3` for
++/// 32-bit ARM. `0` is no answer (WebAssembly, the VM, or a compiler too old to know): ask the system then.
+ ///
+ /// `uname(2)` names the kernel's CPU. That is another one than the program's where the system
+ /// translates programs, as an x86-64 Android does with arm64 libraries.
+ priv fn std.rt.target_cpu_word() -> u64 {
+     if std.rt.target_has(0x0100u16) { 1 }
+     else if std.rt.target_has(0x0200u16) { 2 }
++    else if std.rt.target_has(0x0400u16) { 3 }
+     else { 0 }
+ }
+ 
+@@ -332,7 +339,7 @@ pub fn std.os.host_cpu() -> std.os.CpuArch {
+     if cpu_arch_of_word(std.rt.host_cpu_word()) is .Some(arch) { return arch }
+     match std.os.uname_arch_raw() {
+         Option.Some(arch) => {
+-            std.rt.set_host_cpu_word(if arch is std.os.CpuArch.Aarch64 { 2 } else { 1 });
++            std.rt.set_host_cpu_word(if arch is std.os.CpuArch.Aarch64 { 2 } else if arch is std.os.CpuArch.Armv7 { 3 } else { 1 });
+             arch
+         },
+         Option.None => std.os.CpuArch.X86_64,
+@@ -376,7 +383,7 @@ pub struct std.os.EpollLayout {
+ pub fn std.os.epoll_layout(arch: std.os.CpuArch) -> std.os.EpollLayout {
+     match arch {
+         std.os.CpuArch.X86_64 => std.os.EpollLayout { stride: 3, data_at: 1 },
+-        std.os.CpuArch.Aarch64 => std.os.EpollLayout { stride: 4, data_at: 2 },
++        std.os.CpuArch.Aarch64 | std.os.CpuArch.Armv7 => std.os.EpollLayout { stride: 4, data_at: 2 },
+     }
+ }
+ 
+@@ -495,7 +502,7 @@ pub fn std.os.ep_entry_for(arch: std.os.CpuArch, events: u32, data: u64) -> std.
+     let hi: u32 = (data >> 32).to_u32();
+     let words: [u32; 4] = match arch {
+         std.os.CpuArch.X86_64 => [events, lo, hi, 0],
+-        std.os.CpuArch.Aarch64 => [events, 0, lo, hi],
++        std.os.CpuArch.Aarch64 | std.os.CpuArch.Armv7 => [events, 0, lo, hi],
+     };
+     std.os.EpollEntry { words }
+ }
+diff --git a/std/perf.blood b/std/perf.blood
+index f11f55970..eb164ffb6 100644
+--- a/std/perf.blood
++++ b/std/perf.blood
+@@ -86,6 +86,7 @@ priv const AMD_ZEN4_DISPATCH_WIDTH: u8 = 6u8;
+ priv const PERF_FLAG_FD_CLOEXEC: u64 = 8u64;
+ priv const SYS_PERF_EVENT_OPEN_X86_64: i64 = 298i64;
+ priv const SYS_PERF_EVENT_OPEN_AARCH64: i64 = 241i64;
++priv const SYS_PERF_EVENT_OPEN_ARM: i64 = 364i64;
+ priv const SLOT_NONE: u8 = 255u8;
+ 
+ /// `getrusage(2)` constants shared by LP64 Linux (x86_64, aarch64) and macOS (arm64, x86_64).
+@@ -772,7 +773,7 @@ priv fn perf_open_event(config: u64, group_fd: i32, read_format: u64) -> i32 {
+ @overflow(trap)
+ priv fn perf_open_typed(kind: u32, config: u64, group_fd: i32, read_format: u64, flags: u64) -> i32 {
+     if !std.os.linux() { return -1i32 }
+-    let nr: i64 = match std.os.host_cpu() { std.os.CpuArch.X86_64 => SYS_PERF_EVENT_OPEN_X86_64, std.os.CpuArch.Aarch64 => SYS_PERF_EVENT_OPEN_AARCH64 }
++    let nr: i64 = match std.os.host_cpu() { std.os.CpuArch.X86_64 => SYS_PERF_EVENT_OPEN_X86_64, std.os.CpuArch.Aarch64 => SYS_PERF_EVENT_OPEN_AARCH64, std.os.CpuArch.Armv7 => SYS_PERF_EVENT_OPEN_ARM }
+     let attr: PerfEventAttr = PerfEventAttr { kind, size: PERF_ATTR_SIZE_VER0, config, sample_period: 0u64, sample_type: 0u64, read_format, flags, wakeup_events: 0u32, bp_type: 0u32, config1: 0u64 }
+     let rc: i64 = provide { PerfSys } {
+         PerfSys.perf_event_open(nr, mut attr, 0i64, -1i64, group_fd.to_i64(), PERF_FLAG_FD_CLOEXEC)
+@@ -1742,7 +1743,7 @@ priv fn perf_sampler_open(pid: i32, freq_hz: u64, ring_pages: u64) -> Option<std
+     let data_bytes: u64 = match mul_checked_u64(pages, pg_u) { .Some(value) => value, .None => return .None }
+     let total: u64 = match mul_checked_u64(pages + 1u64, pg_u) { .Some(value) => value, .None => return .None }
+     let freq: u64 = perf_clamp_freq(freq_hz)
+-    let nr: i64 = match std.os.host_cpu() { std.os.CpuArch.X86_64 => SYS_PERF_EVENT_OPEN_X86_64, std.os.CpuArch.Aarch64 => SYS_PERF_EVENT_OPEN_AARCH64 }
++    let nr: i64 = match std.os.host_cpu() { std.os.CpuArch.X86_64 => SYS_PERF_EVENT_OPEN_X86_64, std.os.CpuArch.Aarch64 => SYS_PERF_EVENT_OPEN_AARCH64, std.os.CpuArch.Armv7 => SYS_PERF_EVENT_OPEN_ARM }
+     let attr: PerfEventAttr = PerfEventAttr { kind: PERF_TYPE_HARDWARE, size: PERF_ATTR_SIZE_VER0, config: PERF_COUNT_HW_CPU_CYCLES, sample_period: freq, sample_type: PERF_SAMPLE_IP | PERF_SAMPLE_CALLCHAIN, read_format: 0u64, flags: PERF_ATTR_SAMPLE_FLAGS, wakeup_events: PERF_WAKEUP_WATERMARK, bp_type: 0u32, config1: 0u64 }
+     let rc: i64 = provide { PerfSys } { PerfSys.perf_event_open(nr, mut attr, pid.to_i64(), -1i64, -1i64, PERF_FLAG_FD_CLOEXEC) }
+     if rc < 0i64 || rc > 2147483647i64 { return .None }
+diff --git a/std/rt/futex.blood b/std/rt/futex.blood
+index afd01dca7..512d2d9f4 100644
+--- a/std/rt/futex.blood
++++ b/std/rt/futex.blood
+@@ -89,6 +89,7 @@ pub struct WaitBudget { priv rem: u64, priv last_now: u64, priv stalled_retries:
+ pub fn linux_futex_nr(arch: std.os.CpuArch) -> i64 {
+     match arch {
+         std.os.CpuArch.Aarch64 => 98i64,
++        std.os.CpuArch.Armv7 => 240i64,
+         std.os.CpuArch.X86_64 => 202i64,
+     }
+ }
+@@ -102,11 +103,13 @@ pub fn linux_futex_nr_opt(arch: Option<std.os.CpuArch>) -> Option<i64> {
+     }
+ }
+ 
+-/// Maps a cached `std.rt.host_cpu_word()` (`1` = `x86_64`, `2` = `aarch64`) to Linux `SYS_futex`.
++/// Maps a cached `std.rt.host_cpu_word()` (`1` = `x86_64`, `2` = `aarch64`, `3` = `armv7`) to Linux `SYS_futex`.
+ /// Any other value (including `0` uncached) returns `None`.
+ pub fn linux_futex_nr_from_word(word: u64) -> Option<i64> {
+     if word == 2u64 {
+         Option<i64>.Some(98i64)
++    } else if word == 3u64 {
++        Option<i64>.Some(240i64)
+     } else if word == 1u64 {
+         Option<i64>.Some(202i64)
+     } else {
+@@ -369,7 +372,7 @@ priv fn fallback_sleep_ns(ns: u64) {
+         let ms: u32 = win_wait_chunk_ms(clamped);
+         provide { WinKernelSys } { WinKernelSys.sleep_ms(ms) }
+     } else if std.os.target_os() != 3u8 {
+-        let req: std.os.Timespec = std.os.Timespec { sec: 0i64, nsec: clamped.to_i64() };
++        let req: std.os.Timespec = std.rt.timespec_for_c(std.os.Timespec { sec: 0i64, nsec: clamped.to_i64() });
+         let rem: std.os.Timespec = std.os.Timespec { sec: 0i64, nsec: 0i64 };
+         let rc: i32 = provide { WaitSys } { WaitSys.nanosleep(mut req, mut rem) };
+         if rc == -1i32 && rt_posix_errno(0i32) != std.os.EINTR {
+@@ -401,7 +404,7 @@ priv fn native_wait_once(addr: u64, expected: u32, chunk_ns: u64) -> WaitOutcome
+         };
+         let sec: i64 = (chunk_ns / 1_000_000_000u64).to_i64();
+         let nsec: i64 = (chunk_ns % 1_000_000_000u64).to_i64();
+-        let ts: std.os.Timespec = std.os.Timespec { sec, nsec };
++        let ts: std.os.Timespec = std.rt.timespec_for_c(std.os.Timespec { sec, nsec });
+         let rc: i64 = provide { WaitSys } {
+             WaitSys.futex_wait(nr, addr, FUTEX_WAIT_PRIVATE, expected, mut ts, 0u64, 0u32)
+         };
+diff --git a/std/rt/sync.blood b/std/rt/sync.blood
+index f3143256e..331e2c398 100644
+--- a/std/rt/sync.blood
++++ b/std/rt/sync.blood
+@@ -3557,7 +3557,8 @@ priv fn thread_look(clock: u64) -> (u64, bool) {
+     if os == 0u8 {
+         let ts = std.os.Timespec { sec: 0, nsec: 0 };
+         let rc: i32 = provide { std.rt.RtSys } { std.rt.RtSys.clock_gettime(clock.to_u32().to_i32(), mut ts) };
+-        (if rc != 0 { 0u64 } else { ts.sec.to_u64() * 1_000_000_000u64 + ts.nsec.to_u64() }, false)
++        let (sec, nsec) = std.rt.timespec_fields(ts);
++        (if rc != 0 { 0u64 } else { sec.to_u64() * 1_000_000_000u64 + nsec.to_u64() }, false)
+     } else if os == 1u8 {
+         let info = ThreadBasicInfo {};
+         let words: u32 = DARWIN_THREAD_BASIC_INFO_WORDS;
+diff --git a/std/rt/sys.blood b/std/rt/sys.blood
+index cb43a1f41..fe88cf362 100644
+--- a/std/rt/sys.blood
++++ b/std/rt/sys.blood
+@@ -6,6 +6,36 @@
+ /// below before native emission, so one Blood body serves every target.
+ namespace std.rt;
+ 
++/// Whether this is a 32-bit Linux or Android, by the two words of a function value: a fact of the
++/// target the compile-time evaluator may read too, which [[std.os.host_cpu]] is not.
++@inline
++priv fn linux_words_32() -> bool { std.os.target() is .Linux && std.mem.size_of<fn()>() == 8u64 }
++
++/// Decodes a `clock_gettime` result. On 32-bit Android Bionic `struct timespec` is two
++/// 32-bit `long`s, so C writes `tv_sec` and `tv_nsec` packed into the low and high halves of
++/// Blood's first 64-bit field. 64-bit targets read the two fields directly.
++pub fn std.rt.timespec_fields(ts: std.os.Timespec) -> (i64, i64) {
++    if linux_words_32() {
++        let raw: u64 = ts.sec.to_u64()
++        let sec: i64 = (raw & 0xffffffffu64).to_u32().to_i32().to_i64()
++        let nsec: i64 = ((raw >> 32u64) & 0xffffffffu64).to_u32().to_i32().to_i64()
++        (sec, nsec)
++    } else {
++        (ts.sec, ts.nsec)
++    }
++}
++
++/// `ts` as a C call reads it: on 32-bit Android the two 32-bit words of [[std.rt.timespec_fields]].
++/// A second count past 32 bits is cut to the longest wait the word holds.
++pub fn std.rt.timespec_for_c(ts: std.os.Timespec) -> std.os.Timespec {
++    if linux_words_32() {
++        let sec: i64 = if ts.sec > 2147483647i64 { 2147483647i64 } else { ts.sec }
++        std.os.Timespec { sec: (sec & 0xffff_ffffi64) | ((ts.nsec & 0xffff_ffffi64) << 32i64), nsec: 0i64 }
++    } else {
++        ts
++    }
++}
++
+ /// `CLOCK_REALTIME`, whose reading is wall-clock nanoseconds since the Unix epoch.
+ pub const std.rt.CLOCK_REALTIME: i32 = 0;
+ 
+@@ -72,11 +102,12 @@ pub fn std.rt.proc_cpu_ns() -> u64 {
+     }
+     let ts = std.os.Timespec { sec: 0, nsec: 0 }
+     let rc = provide { std.rt.RtSys } { std.rt.RtSys.clock_gettime(clock, mut ts) }
+-    if rc != 0 || ts.sec < 0 || ts.nsec < 0 { return 0 }
+-    let sec = ts.sec.to_u64()
++    let (sec_i, nsec_i) = std.rt.timespec_fields(ts)
++    if rc != 0 || sec_i < 0 || nsec_i < 0 { return 0 }
++    let sec = sec_i.to_u64()
+     if sec > std.u64.MAX / 1_000_000_000 { return std.u64.MAX }
+     let base = sec * 1_000_000_000
+-    let nsec = ts.nsec.to_u64()
++    let nsec = nsec_i.to_u64()
+     if base > std.u64.MAX - nsec { std.u64.MAX } else { base + nsec }
+ }
+ 
+@@ -121,7 +152,8 @@ priv fn rt_clock_ns(clock: i32) -> i64 {
+         if rc != 0 {
+             0
+         } else {
+-            ts.sec.wrapping_mul(1000000000).wrapping_add(ts.nsec)
++            let (sec, nsec) = std.rt.timespec_fields(ts)
++            sec.wrapping_mul(1000000000).wrapping_add(nsec)
+         }
+     }
+ }
+diff --git a/std/rt/win32.blood b/std/rt/win32.blood
+index a6e30d0ef..6548f1edf 100644
+--- a/std/rt/win32.blood
++++ b/std/rt/win32.blood
+@@ -53,7 +53,7 @@ pub const WIN_PROCESSOR_ARCH_AMD64: u16 = 9u16;
+ pub const WIN_PROCESSOR_ARCH_ARM64: u16 = 12u16;
+ 
+ /// Maps Win32 `SYSTEM_INFO.wProcessorArchitecture` (`9` AMD64, `12` ARM64) to
+-/// `std.rt.host_cpu_word`'s encoding (`1` X86_64, `2` Aarch64, `0` unknown).
++/// `std.rt.host_cpu_word`'s encoding (`1` X86_64, `2` Aarch64, `3` Armv7, `0` unknown).
+ pub fn std.rt.win_proc_arch_word(w_arch: u16) -> u64 {
+     if w_arch == WIN_PROCESSOR_ARCH_ARM64 {
+         2u64
+diff --git a/std/sys/caps.blood b/std/sys/caps.blood
+index 72a7d5dab..ed6b9bed3 100644
+--- a/std/sys/caps.blood
++++ b/std/sys/caps.blood
+@@ -227,6 +227,7 @@ priv fn probe_uring_flags(flags: u32) -> std.sys.CapState {
+ priv fn linux_membarrier_nr() -> Option<i64> {
+     match std.os.host_arch_raw() {
+         .Some(std.os.CpuArch.Aarch64) => Option.Some(283i64),
++        .Some(std.os.CpuArch.Armv7) => Option.Some(389i64),
+         .Some(std.os.CpuArch.X86_64) => Option.Some(324i64),
+         .None => Option.None,
+     }
+diff --git a/std/sys/fs/os.blood b/std/sys/fs/os.blood
+index dcbaccb0b..69d35606b 100644
+--- a/std/sys/fs/os.blood
++++ b/std/sys/fs/os.blood
+@@ -453,12 +453,17 @@ pub fn std.os.exchange(from: str, to: str) needs { std.os.Libc } fails { std.os.
+ priv fn linux_renameat2_nr() -> i64 fails { std.os.Errno } {
+     match std.rt.host_cpu_word() {
+         2 => 276,
++        3 => 382,
+         1 => 316,
+         _ => match std.os.host_arch_raw() {
+             .Some(.Aarch64) => {
+                 std.rt.set_host_cpu_word(2)
+                 276
+             },
++            .Some(.Armv7) => {
++                std.rt.set_host_cpu_word(3)
++                382
++            },
+             .Some(.X86_64) => {
+                 std.rt.set_host_cpu_word(1)
+                 316
+diff --git a/std/sys/fs/stat.blood b/std/sys/fs/stat.blood
+index 72ca8f52f..4907a39d2 100644
+--- a/std/sys/fs/stat.blood
++++ b/std/sys/fs/stat.blood
+@@ -92,6 +92,7 @@ pub fn std.sys.linux_stat_layout(arch: std.os.CpuArch) -> std.sys.StatLayout {
+     match arch {
+         std.os.CpuArch.X86_64 => std.sys.StatLayout { dev_mask: 0xffffffffffffffffu64, rdev_at: 5, rdev_mask: 0xffffffffffffffffu64, mode_at: 3, mode_shift: 0, nlink_at: 2, nlink_shift: 0, nlink_mask: 0xffffffffffffffffu64, size_at: 6, blocks_at: 8, atime_at: 9, mtime_at: 11, ctime_at: 13, ino_at: 1, uid_at: 3, uid_shift: 32, gid_at: 4, gid_shift: 0, flags_at: 0, flags_shift: 0, birth_at: Option.None },
+         std.os.CpuArch.Aarch64 => std.sys.StatLayout { dev_mask: 0xffffffffffffffffu64, rdev_at: 4, rdev_mask: 0xffffffffffffffffu64, mode_at: 2, mode_shift: 0, nlink_at: 2, nlink_shift: 32, nlink_mask: 0xffffffffu64, size_at: 6, blocks_at: 8, atime_at: 9, mtime_at: 11, ctime_at: 13, ino_at: 1, uid_at: 3, uid_shift: 0, gid_at: 3, gid_shift: 32, flags_at: 0, flags_shift: 0, birth_at: Option.None },
++        std.os.CpuArch.Armv7 => std.sys.StatLayout { dev_mask: 0xffffffffffffffffu64, rdev_at: 4, rdev_mask: 0xffffffffffffffffu64, mode_at: 2, mode_shift: 0, nlink_at: 2, nlink_shift: 32, nlink_mask: 0xffffffffu64, size_at: 6, blocks_at: 8, atime_at: 9, mtime_at: 10, ctime_at: 11, ino_at: 12, uid_at: 3, uid_shift: 0, gid_at: 3, gid_shift: 32, flags_at: 0, flags_shift: 0, birth_at: Option.None },
+     }
+ }
+ 
+@@ -200,6 +201,11 @@ pub fn std.sys.stat_timespec_wasi(st: std.sys.CStat, at: u64) -> std.os.Timespec
+ fn stat_timespec_at(st: std.sys.CStat, at: u64) -> std.os.Timespec {
+     if std.os.target() is .Wasm {
+         std.sys.stat_timespec_wasi(st, at)
++    } else if std.os.host_cpu() is std.os.CpuArch.Armv7 {
++        let raw: u64 = st.words[at].to_u64()
++        let sec: i64 = (raw & 0xffffffffu64).to_u32().to_i32().to_i64()
++        let nsec: i64 = ((raw >> 32u64) & 0xffffffffu64).to_u32().to_i32().to_i64()
++        std.os.Timespec { sec, nsec }
+     } else {
+         std.os.Timespec { sec: st.words[at], nsec: st.words[at + 1] }
+     }
