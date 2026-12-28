@@ -18,6 +18,7 @@ struct Kept {
     table: std.sync.Shared<std.sync.Mutex<app.host.Table>>
     jobs: std.sync.Shared<std.sync.Channel<(u64, Job)>>
     answers: std.sync.Shared<std.sync.Channel<(u64, Answer)>>
+    late: std.sync.Shared<std.sync.Mutex<app.patient.Late>>
     threads: Vec<std.sys.Thread<()>>
     /// Rung for each answer, and never closed. main.m waits on it (`vulti_ios_bell`).
     bell: Option<ui_shell.bell.Bell>
@@ -30,24 +31,26 @@ layer Told(told: std.sync.Shared<std.sync.Mutex<Vec<ui_shell.lock_on.Event>>>): 
     }
 }
 /// What a thread for jobs is given, and lets go of.
-struct Hand { folder: str, keys: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, jobs: std.sync.Shared<std.sync.Channel<(u64, Job)>>, answers: std.sync.Shared<std.sync.Channel<(u64, Answer)>>, bell: Option<ui_shell.bell.Bell> }
+struct Hand { folder: str, late: std.sync.Shared<std.sync.Mutex<app.patient.Late>>, keys: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, jobs: std.sync.Shared<std.sync.Channel<(u64, Job)>>, answers: std.sync.Shared<std.sync.Channel<(u64, Answer)>>, bell: Option<ui_shell.bell.Bell> }
 
 /// `app.Threads`, over channels that the threads hold too.
-layer Lanes(jobs: std.sync.Shared<std.sync.Channel<(u64, Job)>>, answers: std.sync.Shared<std.sync.Channel<(u64, Answer)>>): Worker {
+layer Lanes(jobs: std.sync.Shared<std.sync.Channel<(u64, Job)>>, answers: std.sync.Shared<std.sync.Channel<(u64, Answer)>>, late: std.sync.Shared<std.sync.Mutex<app.patient.Late>>): Worker {
     fn start(id: u64, move job: Job) {
         let one: Option<(u64, Job)> = .Some((id, move job))
         jobs.with({ c => if move std.mem.replace(mut one, .None) is .Some(x) { match move c.try_send(move x) { .Ok(_) => (), .Err(_) => () } } })
     }
+    fn give_up(id: u64) { app.patient.give_up(late, id) }
+    fn stuck() -> bool { app.patient.is_out(late) }
     fn take() -> Option<(u64, Answer)> { answers.with({ c => match move c.try_recv() { .Ok(a) => .Some(move a), .Err(_) => .None } }) }
 }
 
 /// Jobs till there will be none. As on the desktop, a job asks nothing of the system.
 fn hand(move a: Hand) needs { std.sys.Fs, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os } {
-    let Hand { folder, keys, jobs, answers, bell } = move a
+    let Hand { folder, late, keys, jobs, answers, bell } = move a
     provide { key_shares.System, app.device.Folder(folder), app.device.Guarded(keys), app.host.Quiet } {
-        jobs.with({ j => answers.with({ a => serve(j, a, bell) }) })
+        jobs.with({ j => answers.with({ a => serve_with(j, a, bell, late) }) })
     }
-    std.sync.Shared.release_mutex<app.device.Soft>(move keys)
+    std.sync.Shared.release_mutex<app.patient.Late>(move late); std.sync.Shared.release_mutex<app.device.Soft>(move keys)
     let_go(move jobs, move answers)
 }
 fn let_go(move jobs: std.sync.Shared<std.sync.Channel<(u64, Job)>>, move answers: std.sync.Shared<std.sync.Channel<(u64, Answer)>>) {
@@ -121,13 +124,14 @@ fn opened(begun: [u8]) -> u64 needs { std.sys.Fs, std.sys.Random, std.os.Libc, s
     let keys = std.sync.Shared.new_mutex<app.device.Soft>(move k)
     let jobs = std.sync.Shared.new<std.sync.Channel<(u64, Job)>>(std.sync.Channel.new<(u64, Job)>(0))
     let answers = std.sync.Shared.new<std.sync.Channel<(u64, Answer)>>(std.sync.Channel.new<(u64, Answer)>(0))
+    let late = app.patient.late()
     let bell = ui_shell.bell.Bell.new()
     let threads = Vec.new_linear<std.sys.Thread<()>>()
     provide { std.sys.Threads.Live } {
         for _ in 0..THREADS {
-            match move std.sys.Thread.spawn(Hand { folder: folder.clone(), keys: keys.share(), jobs: jobs.share(), answers: answers.share(), bell }, std.sys.Thread.Options { name: .Some("vulti-job") }, { move a => hand(move a) }) {
+            match move std.sys.Thread.spawn(Hand { folder: folder.clone(), late: late.share(), keys: keys.share(), jobs: jobs.share(), answers: answers.share(), bell }, std.sys.Thread.Options { name: .Some("vulti-job") }, { move a => hand(move a) }) {
                 .Ok(t) => threads.push_linear(move t),
-                .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; let Hand { keys, jobs, answers, .. } = move arg; std.sync.Shared.release_mutex<app.device.Soft>(move keys); let_go(move jobs, move answers) },
+                .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; let Hand { keys, late, jobs, answers, .. } = move arg; std.sync.Shared.release_mutex<app.patient.Late>(move late); std.sync.Shared.release_mutex<app.device.Soft>(move keys); let_go(move jobs, move answers) },
             }
         }
     }
@@ -136,7 +140,7 @@ fn opened(begun: [u8]) -> u64 needs { std.sys.Fs, std.sys.Random, std.os.Libc, s
         version: if line.len() == 5 { line[4].clone() } else { "" }
         keys: move keys
         table: std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
-        jobs: move jobs, answers: move answers, threads: move threads, bell
+        jobs: move jobs, answers: move answers, late: move late, threads: move threads, bell
         told: std.sync.Shared.new_mutex<Vec<ui_shell.lock_on.Event>>([])
     }) { .Ok(at) => at, .Err(back) => { ended(move back); return 0 } }
     let s = App.new(words(line[1], line[2]))
@@ -163,7 +167,7 @@ fn event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, te
         let (folder, bell) = (k.folder.clone(), k.bell)
         if kind == ui.ios.EV_EXTERNAL && (a == PICTURE || a == CHOSEN) { chosen(folder, a, text) }
         provide { app.device.Folder(folder.clone()), app.device.Guarded(k.keys), app.device.Nowhere, app.device.Png, app.device.Tray(folder.clone()), app.device.Wall, OnPhone(folder.clone(), k.table, k.version.clone()), app.link.Shelf("$folder/link", "This device") } {
-        provide { Lanes(k.jobs, k.answers), Told(k.told) } {
+        provide { Lanes(k.jobs, k.answers, k.late), Told(k.told) } {
             std.hot.with_box_mut<Phone, u32>(h, |mut d: Phone| -> u32 { turn(mut d, h, ev, text, still, bell) })
         } }
     })
@@ -370,12 +374,12 @@ fn busy(h: u64) -> bool {
 }
 
 fn ended(move k: Kept) {
-    let Kept { folder: _, version: _, keys, table, jobs, answers, threads, bell: _, told } = move k
+    let Kept { folder: _, version: _, keys, table, jobs, answers, late, threads, bell: _, told } = move k
     // The threads end what they are at, and then find nothing more.
     jobs.with({ j => std.sync.Channel.close(j) })
     Vec.drain_with(move threads) { move t => std.sys.Thread.join(move t) }
     std.sync.Shared.with_mutex<app.device.Soft, ()>(keys, |mut s: app.device.Soft| s.key.wipe())
-    std.sync.Shared.release_mutex<app.device.Soft>(move keys)
+    std.sync.Shared.release_mutex<app.patient.Late>(move late); std.sync.Shared.release_mutex<app.device.Soft>(move keys)
     std.sync.Shared.release_mutex<app.host.Table>(move table)
     std.sync.Shared.release_mutex<Vec<ui_shell.lock_on.Event>>(move told)
     let_go(move jobs, move answers)

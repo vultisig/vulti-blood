@@ -26,3 +26,5 @@ blood build app.phone_walk.main --release -o walk && ./walk $PWD/folder $S/first
 Set `UI_REV` to a commit in `BLOOD_SRC` or use `UI_TREE` to select a working checkout. With `UI_TREE`, the checkout supplies the revision and the local copies of UI, color, GPU and motion where present. Keep the standard library store compatible with that revision.
 
 With `BLOOD_SRC` and `BLOOD_STD_STORE` set, run `sh ios/ui_shell/check/toolkit.sh /path/to/clean-ios-checkout /new/scratch-folder` to compare the pinned and working copies and check rejection of a desktop toolkit.
+
+Run `sh android/ui_shell/tests/worker.sh /tmp ios` from the repository root to exercise the iOS worker with a synthetic stalled read. This checks refusal of the waiting job, cleanup and recovery through the shared disk adapter. It does not test native backgrounding or termination. Thread teardown still waits for outstanding disk calls to return.

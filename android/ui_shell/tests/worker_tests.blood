@@ -25,7 +25,7 @@ fn wait() -> Option<(u64, Answer)> needs { Worker, std.tasks.Tasks } {
     .None
 }
 
-test "android worker can refuse a stalled disk and finish a dry job" {
+test "phone worker can refuse a stalled disk and finish a dry job" {
     provide { std.tasks.PoolTasks } {
         let late = app.patient.late()
         let gate = std.sync.Shared.new_mutex<Gate>(Gate {})
