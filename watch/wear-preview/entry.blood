@@ -64,7 +64,7 @@ fn discard(mut m: watch_view.Model) -> bool {
 
 fn turn(mut p: Preview, handle: u64, ev: ui.engine.HostEvent, data: [u8], reduced: bool) -> u32 needs { ui.WindowHost } {
     p.surface.inner.window.prefer(if reduced { .Instant } else { .Full })
-    if observe(mut p.model, mut p.raw, ev, data) { p.surface.inner.window.invalidate() }
+    observe_layout(mut p.surface.inner.window, mut p.model, mut p.raw, ev, data)
     if ev.kind == ui.android.EV_ACCESS {
         p.reading = p.surface.reader_enabled(ev)
         p.projection = []

@@ -49,7 +49,9 @@ The lifecycle check compiles the actual Activity with recording JVM
 stand-ins for Android, the library loader and BloodView. It also checks
 the manifest. The fixture check exercises the actual screen selection and
 decision handler, edge and resize events, and the Android font curve
-with the shared Blood model, without JNI.
+with the shared Blood model, without JNI. It also presses a decision before
+a cutout or text-size change and releases it before the next frame. Only
+an unchanged layout should deliver the tap.
 
 The workspace stages the manifest, Java sources, Vulti shield drawable and
 native sources. The expected native library name is `libwatch_preview.so`.
