@@ -1,0 +1,28 @@
+scene	measure	before: median (least to most)	after: median (least to most)	runs
+push	work median	0.558 (0.418 to 0.591)	0.554 (0.427 to 0.585)	9/9
+push	work p99	1.012 (0.732 to 8.409)	1.011 (0.769 to 13.623)	9/9
+push	work most	2.020 (0.949 to 16.531)	2.115 (1.360 to 16.829)	9/9
+push	submit median	0.256 (0.200 to 0.267)	0.256 (0.214 to 0.272)	9/9
+push	submit p99	0.828 (0.348 to 8.238)	0.825 (0.345 to 13.555)	9/9
+push	submit most	1.230 (0.402 to 16.375)	1.296 (0.965 to 16.743)	9/9
+push	over 8.3 ms	6.000 (0.000 to 12.000)	5.000 (0.000 to 13.000)	9/9
+push	over 16.7 ms	0.000 (0.000 to 1.000)	0.000 (0.000 to 1.000)	9/9
+push	lost	0.000 (0.000 to 0.000)	0.000 (0.000 to 0.000)	9/9
+rows	work median	0.370 (0.231 to 0.388)	0.365 (0.280 to 0.885)	9/9
+rows	work p99	8.053 (0.855 to 9.459)	1.146 (0.862 to 16.599)	9/9
+rows	work most	9.334 (1.028 to 16.719)	1.258 (1.172 to 16.859)	9/9
+rows	submit median	0.245 (0.153 to 0.256)	0.240 (0.179 to 0.768)	9/9
+rows	submit p99	7.897 (0.729 to 9.374)	0.920 (0.323 to 16.571)	9/9
+rows	submit most	9.189 (0.768 to 16.659)	1.131 (0.467 to 16.661)	9/9
+rows	over 8.3 ms	7.000 (0.000 to 21.000)	2.000 (0.000 to 29.000)	9/9
+rows	over 16.7 ms	0.000 (0.000 to 1.000)	0.000 (0.000 to 3.000)	9/9
+rows	lost	0.000 (0.000 to 0.000)	0.000 (0.000 to 0.000)	9/9
+letters	work median	0.635 (0.565 to 0.884)	0.622 (0.561 to 0.647)	9/9
+letters	work p99	0.993 (0.935 to 9.506)	1.029 (0.893 to 16.332)	9/9
+letters	work most	1.213 (1.018 to 16.579)	1.158 (0.951 to 16.884)	9/9
+letters	submit median	0.274 (0.245 to 0.503)	0.271 (0.239 to 0.282)	9/9
+letters	submit p99	0.807 (0.564 to 9.326)	0.797 (0.466 to 15.956)	9/9
+letters	submit most	0.963 (0.647 to 16.320)	0.920 (0.531 to 16.644)	9/9
+letters	over 8.3 ms	2.000 (1.000 to 16.000)	4.000 (0.000 to 20.000)	9/9
+letters	over 16.7 ms	0.000 (0.000 to 1.000)	0.000 (0.000 to 2.000)	9/9
+letters	lost	0.000 (0.000 to 0.000)	0.000 (0.000 to 0.000)	9/9

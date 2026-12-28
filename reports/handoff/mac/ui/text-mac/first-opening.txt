@@ -1,0 +1,7 @@
+(3.7939453125, 3.630859375, 3.78759765625) idle 358
+update	before 0.406 (quarter 0.338, 0.479)	after 0.398 (quarter 0.309, 0.471)
+draw	before 0.328 (quarter 0.300, 0.375)	after 0.317 (quarter 0.298, 0.368)
+layout	before 1.395 (quarter 1.314, 1.440)	after 1.459 (quarter 1.341, 1.502)
+encode	before 0.048 (quarter 0.044, 0.052)	after 0.049 (quarter 0.045, 0.055)
+submit	before 5.501 (quarter 4.583, 5.870)	after 6.023 (quarter 5.881, 6.181)
+all	before 7.679 (quarter 6.661, 8.026)	after 8.291 (quarter 8.183, 8.472)

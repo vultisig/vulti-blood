@@ -1,0 +1,23 @@
+cause	rows before	rows after	states with it, after	states where it is the only thing left, after
+comparison: said by accessibility or by the count of pieces, nothing seen	629	502	107	0
+signs and words in buttons 0.5 to 4 pt off in place or size	415	401	81	9
+comparison: stand-in for the system alert	355	375	18	15
+comparison: other measuring (signs in toolbar, tags, places within 2)	427	373	98	9
+comparison: scrolled by another amount	326	308	19	10
+comparison: other data	323	296	40	8
+comparison: help already read in the reference	215	217	10	0
+ink colour 3 to 5 off	221	171	95	3
+toolkit: switch 1 pt narrower and paler	149	149	23	0
+toolkit: no sideways scrolling	102	100	4	4
+words 0.5 to 1.5 pt off in place or size	172	98	49	1
+focus and glass of the search field	77	77	17	0
+ink colour more than 5 off	73	75	64	29
+grounds of rows and boxes 3 to 4 off	72	72	49	1
+open	54	54	16	0
+comparison: reference of another state	40	40	4	3
+toolkit: a sheet is in the same window	39	37	31	28
+caret, focus or dots of a field	39	37	13	6
+comparison: words cut in pieces at other gaps	0	16	3	0
+open: Save	6	5	2	0
+strict if every comparison cause were gone: 111 of 316
+strict if every cause but the comparison were gone: 165 of 316

@@ -1,0 +1,4 @@
+  fail cases=1: blood failure: assert failed in vulti_app:app.doors_tests.a socket that another process answers on is left alone: its helpers go on, ours are said to be taken, and ending takes nothing away#11ab44fcce90 (app/tests/d_doors_tests.blood:289)
+listed=0 picked=559 executed=559 passed=558 failed=1 skipped=0 refused=0
+489 lines went well, 0 did not:
+walk rc 0

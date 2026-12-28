@@ -1,0 +1,7 @@
+query-v2 test scope=reaching
+ui.mac_text_tests.a sign's soft edge comes out of the linear blend as AppKit makes it (depth 0, Direct) native
+  fail cases=1: blood failure: assert failed in ui:ui.mac_text_tests.a sign's soft edge comes out of the linear blend as AppKit makes it#12336726cc7a (pkg/ui/mac_text_tests.blood:51)
+1 != 0
+
+  rerun: blood test 'ui.mac_text_tests.a sign'\''s soft edge comes out of the linear blend as AppKit makes it' --engine native
+listed=0 picked=3 executed=3 passed=2 failed=1 skipped=0 refused=0

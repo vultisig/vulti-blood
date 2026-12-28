@@ -1830,6 +1830,32 @@ Frameworks form.
 the patch (copies while shown: 5 with, 7 to 8 without, but the two programs also differ in form).
 A bundle for the owner in the usual form: 16,778,063 bytes, signed, verifies, not started.
 
+**103, the toolkit's text** (Mac, 28 Dec; `21d224eb` beside `e83a66ea`, the look branch merged with main):
+`ui/text-mac.md` and folder (the built shader library with its sha256, `sign-test.diff`, ink and speed tables).
+**NOT GOOD for the pin as committed; the drawing itself is right.** In the way: (1) `21d224eb` carries the OLD shader
+library; the new one is built (`shaders.metallib` 112,457 bytes, sha256 `7afb796a...ad861a`, in the folder, not
+committed by the Mac); (2) `mac_smoke_tests` 7 of 9 (9 of 9 at `e83a66ea`): `color_emoji` expects no new glyphs when
+a colour changes, which the stroke weights now cause; the trim cap "vertical off tg=17 bg=19" (letters grow one pixel
+at the top); (3) `mac_text_tests` 2 of 3: `pkg/ui/mac_sign_test.cc` lines 11 and 12 do not compile on a Mac (`pow`,
+`abs`: "declaration conflicts with target of using declaration already in scope"; mended by `sign-test.diff`);
+(4) **the first frame of a login's page opened for the first time: 7.68 then 8.29 ms** (14 starts each, quartiles do
+not overlap; all in submit): by the letter of decision 40 that keeps it out: the coordinator's or the owner's call.
+INK, Blood over Swift, before then after: words light 0.877 then 0.998, dark 0.779 then 0.991; red words 0.845 then
+0.978 and 0.818 then 0.943 (four stroke weights only; with 32 in scratch 0.997); signs 0.896 then 0.951 and 1.140
+then 1.007. Later lines now stand where the Swift's do.
+THE STRICT MEASURE, states of 79, before then after: 900 light 0 then 1; 900 dark 13 then 16; 460 light 0 then 2; 460
+dark 33 then 34; rows 1,704 then 1,583; 285 then 227; 1,548 then 1,433; 197 then 160. **Of the 3,403 rows left, 2,127
+are the COMPARISON's (other data, scrolling, stand-in alerts in the Swift pictures): exact cannot be shown until the
+Swift pictures are taken anew with the same data and scrolling** (the Mac does that next). The toolkit's: signs and
+words in buttons 401 (thin signs the largest to the eye); switches 149; no sideways scrolling 100; words 0.5 to 1.5
+pt off 98; the search field's focus and glass 77; a sheet in the same window 37; caret and password dots 37; the dark
+glass ring of Back 32. The screens', probably: 54 (health's weak page, sharing's rows, two secret-form labels, the
+list by label) and 5 for Save in an empty secret form. Seen, not measured: pale specks in the big red shield's fill
+(before this commit too).
+Other speed: scrolling the list 0.929 then 0.916 ms a frame; memory 283 then 282 MB; start to first frame 235 then
+242 ms (ranges overlap). Pulls 240 of 240, clicks 400 of 400; `sysprobe check` 74 and 0 twice; fast tests 559 run, 1
+failed (the look branch's base, before the doors mend); walks 489 and 0. Load 5 to 6 in the frame turns.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
