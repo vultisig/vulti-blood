@@ -1,0 +1,26 @@
+namespace app.hands_win
+
+test "Windows leave takes a ready camera or returns a late one for stop exactly once" {
+    let desk = std.sync.Shared.new_mutex<Desk>(Desk {})
+    defer std.sync.Shared.release_mutex<Desk>(move desk)
+    let .Some(camera) = ui_shell.camera.Running.numbered(5) else { assert false; return }
+    assert delivered(desk, FROM + 1, .Camera { camera }).is_none()
+    assert take_answer(desk, FROM + 1, true) is .Some(.Camera { .. })
+    assert answer(desk, FROM + 1).is_none()
+    assert take_answer(desk, FROM + 2, true).is_none()
+    assert take_answer(desk, FROM + 2, true).is_none()
+    assert take_answer(desk, 0, true).is_none()
+    assert desk.with_mutex({ mut d => d.left.len() == 1 })
+    assert delivered(desk, FROM + 2, .Camera { camera }) is .Some(.Camera { .. })
+    assert desk.with_mutex({ mut d => d.came.is_empty() && d.left.is_empty() })
+}
+
+test "Windows polling does not cancel or consume another request" {
+    let desk = std.sync.Shared.new_mutex<Desk>(Desk {})
+    defer std.sync.Shared.release_mutex<Desk>(move desk)
+    assert answer(desk, FROM + 1).is_none()
+    assert delivered(desk, FROM + 1, .Yes).is_none()
+    assert answer(desk, FROM + 2).is_none()
+    assert answer(desk, FROM + 1) is .Some(.Yes)
+    assert answer(desk, FROM + 1).is_none()
+}

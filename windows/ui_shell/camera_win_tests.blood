@@ -1,0 +1,31 @@
+namespace app.camera_win
+
+test "Windows camera hands over one code and rearms only for another transfer" {
+    let s = Seen { at: 17 }
+    assert !offer(mut s, 17, "")
+    assert offer(mut s, 17, "one")
+    assert !offer(mut s, 17, "two")
+    assert receive(mut s, 18, false) is .No
+    let .Text { text } = move receive(mut s, 17, true) else { assert false; return }
+    assert text == "one"
+    assert s.text.is_none()
+    assert receive(mut s, 17, true) is .No
+    assert offer(mut s, 17, "two")
+    assert receive(mut s, 17, false) is .Text { .. }
+    assert !ready(s, 17)
+    assert !offer(mut s, 17, "three")
+    assert s.text.is_none()
+}
+
+test "Windows camera ignores stale scans and preserves an unread indicator" {
+    let s = Seen { at: 9 }
+    assert !offer(mut s, 8, "old")
+    assert offer(mut s, 9, "fIdO:/sample")
+    assert s.text.is_none()
+    assert !offer(mut s, 9, "new")
+    assert receive(mut s, 9, false) is .Yes
+    assert ready(s, 9)
+    s.end = true
+    assert !offer(mut s, 9, "late")
+    assert receive(mut s, 9, false) is .No
+}

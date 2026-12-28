@@ -54,7 +54,7 @@ layer FirstFrame(want: Want, move reader: zxing.Reader, request: std.sync.Shared
 
 // An absent or incompatible node can be a metadata device. Do not switch cameras
 // after permission denial, streaming failure or cancellation.
-fn first_available(nodes: [u64]) -> End needs { V4l2, Viewer } {
+pub fn first_available(nodes: [u64]) -> End needs { V4l2, Viewer } {
     if nodes.len() > 10 { return .Failed }
     let reason: End = .Missing
     for node in nodes {

@@ -1,0 +1,16 @@
+--- a/blood/ui_shell/wait.blood
++++ b/blood/ui_shell/wait.blood
+@@ -7,1 +7,2 @@
+ @repr(transparent) pub struct Queue { priv raw: u64 }
++pub fn numbered(n: u64) -> (Semaphore, Queue) { (Semaphore { raw: n }, Queue { raw: n }) }
+--- a/blood/ui_shell/camera.blood
++++ b/blood/ui_shell/camera.blood
+@@ -263,1 +263,8 @@
+ pub struct Running { priv session: ui_shell.cf.Ref, priv output: ui_shell.cf.Ref, priv delegate: ui_shell.cf.Ref, priv box: u64, priv frames: ui_shell.wait.Queue, priv came: ui_shell.wait.Semaphore, priv noted: ui_shell.wait.Semaphore }
++/// A desktop ticket. No system object is ever accessed through this value.
++pub fn Running.numbered(n: u64) -> Option<Running> {
++    let r = ui_shell.cf.at_address(n)?
++    let (s, q) = ui_shell.wait.numbered(n)
++    .Some(Running { session: r, output: r, delegate: r, box: n, frames: q, came: s, noted: s })
++}
++pub fn Running.number(r: Running) -> u64 { r.box }

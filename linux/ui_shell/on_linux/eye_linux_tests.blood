@@ -1,0 +1,82 @@
+// Invoke the viewer with synthetic pixels directly. No V4L2 service or device.
+namespace app.host_linux
+
+test "Linux camera transfer rearms, filters passkey codes and rejects stale tickets" {
+    let desk = std.sync.Shared.new_mutex<Desk>(Desk { eye: Feed { ticket: 42, started: true } })
+    defer std.sync.Shared.release_mutex<Desk>(move desk)
+    defer stop_cameras(desk)
+    assert !offer(desk, 41, "old")
+    assert offer(desk, 42, "FIDO:/fixture")
+    assert sees(desk, 41, false) is .No
+    assert sees(desk, 42, false) is .Yes
+    assert offer(desk, 42, "first")
+    assert !offer(desk, 42, "duplicate")
+    for again in [true, false] {
+        let .Text { text } = move sees(desk, 42, again) else { assert false; return }
+        let t = move text
+        defer std.text.zeroize(mut t)
+        assert t == (if again { "first" } else { "second" })
+        assert sees(desk, 42, again) is .No
+        assert offer(desk, 42, "second") == again
+    }
+}
+
+test "Linux camera first frame announces one ticket and shutter consumes it once" {
+    let desk = std.sync.Shared.new_mutex<Desk>(Desk { eye: Feed { ticket: 17 } })
+    defer std.sync.Shared.release_mutex<Desk>(move desk)
+    defer stop_cameras(desk)
+    let f = app.camera_linux.Format { w: 2, h: 1, stride: 4, range: .Limited601 }
+    provide { std.sys.Clock.Live, std.os.Libc, Live(desk, 17, .None, zxing.Reader.new()) } {
+        app.camera_linux.Viewer.receive(f, [16, 128, 235, 128])
+        let .Some(.Camera { camera }) = move taken(desk, 17) else { assert false; return }
+        assert camera.number() == 17
+        stop_camera(desk, 5)
+        assert !app.camera_linux.Viewer.cancelled()
+        assert shot(desk, 5) is .No
+        let .Photo { bytes } = move shot(desk, 17) else { assert false; return }
+        let png = move bytes
+        defer png.zeroize()
+        let picture = image.decode(png, image.Caps.default())?
+        defer picture.pixels.zeroize()
+        assert picture.w == 2 && picture.h == 1 && picture.pixels[0] == 0 && picture.pixels[4] == 255
+        assert app.camera_linux.Viewer.cancelled()
+        assert shot(desk, 17) is .No
+        app.camera_linux.Viewer.receive(f, [16, 128, 235, 128])
+        assert taken(desk, 17).is_none()
+    }
+}
+
+test "Linux camera leaves before or after delivery and cannot send after window close" {
+    for early in [true, false] {
+        let desk = std.sync.Shared.new_mutex<Desk>(Desk { eye: Feed { ticket: 17 } })
+        defer std.sync.Shared.release_mutex<Desk>(move desk)
+        let f = app.camera_linux.Format { w: 2, h: 1, stride: 4, range: .Limited601 }
+        provide { std.sys.Clock.Live, std.os.Libc, Live(desk, 17, .None, zxing.Reader.new()) } {
+            if early { assert taken(desk, 17, true).is_none() }
+            app.camera_linux.Viewer.receive(f, [16, 128, 235, 128])
+            if !early {
+                let .Some(answer) = move taken(desk, 17, true) else { assert false; return }
+                end_answer(desk, move answer)
+            }
+            assert app.camera_linux.Viewer.cancelled()
+            assert !offer(desk, 17, "stale")
+            assert shot(desk, 17) is .No
+            stop_cameras(desk)
+            assert !offer(desk, 17, "closed")
+        }
+    }
+}
+
+test "Linux camera disconnect invalidates an uncollected ticket without duplicating one already taken" {
+    for taken_first in [true, false] {
+        let desk = std.sync.Shared.new_mutex<Desk>(Desk { eye: Feed { ticket: 9, started: true } })
+        defer std.sync.Shared.release_mutex<Desk>(move desk)
+        let .Some(camera) = ui_shell.camera.Running.numbered(9) else { assert false; return }
+        desk.with_mutex { mut d => d.came.push(Out { n: 9, answer: .Camera { camera } }) }
+        if taken_first { assert taken(desk, 9) is .Some(.Camera { .. }) }
+        desk.with_mutex { mut d => finished_camera(mut d, 9, true) }
+        if !taken_first { assert taken(desk, 9) is .Some(.Failed) }
+        assert taken(desk, 9).is_none()
+        assert !offer(desk, 9, "late")
+    }
+}
