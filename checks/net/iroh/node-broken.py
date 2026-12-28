@@ -13,6 +13,8 @@ CASES = [
     ("a dial is accepted twice", "&& s.state is .Dialling", "&& !(s.state is .Queued)"),
     ("an incoming stream wakes nobody", "signal(move old)", "old.release()"),
     ("end leaves waiters asleep", "signal(move changed)", "changed.release()"),
+    ("cancellation is ignored", "f.wait_cancel(.Some(ns))", "f.wait_timeout(ns)"),
+    ("expiry looks like shutdown", "return .Interrupted", "return .Closed"),
     ("the configured bound slips", "b.slots.len() >= b.limit", "b.slots.len() > b.limit"),
 ]
 

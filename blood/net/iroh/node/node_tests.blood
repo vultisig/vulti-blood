@@ -142,3 +142,82 @@ test "a heavily reused slot never revives the first ticket" {
         }
     }
 }
+
+test "zero time polls do not lose a later accept or cancel another dial" {
+    provide { std.sys.Host } {
+        let n = Node.open(2)
+        defer { let _ = n.end() }
+        let .Some(out) = n.dial() else { assert false; return }
+        assert n.accept_for(0) is .Interrupted
+        assert out.wait_connected(0) is .Interrupted
+        let .Some(peer) = n.incoming() else { assert false; return }
+        assert out.wait_connected(0) is .Interrupted
+        assert n.accept_for(0) == .Ready { id: peer }
+        assert out.connected() && out.wait_connected(0) == .Ready { id: out }
+        assert out.close() && out.wait_connected(0) is .Closed
+        let _ = n.end()
+        assert n.accept_for(0) is .Closed
+    }
+}
+
+test "each dial waiter observes its own result even if another dial finishes first" {
+    provide { std.sys.Host } {
+        let n = Node.open(2)
+        defer { let _ = n.end() }
+        let .Some(first) = n.dial() else { assert false; return }
+        let .Some(second) = n.dial() else { assert false; return }
+        let wake = dial_waiter(first)
+        assert second.connected()
+        let noticed = wake.wait(0)
+        assert noticed && first.wait_connected(0) is .Interrupted
+        let wake2 = dial_waiter(first)
+        assert first.close()
+        let noticed2 = wake2.wait(0)
+        assert noticed2 && first.wait_connected(0) is .Closed
+        assert second.wait_connected(0) == .Ready { id: second }
+    }
+}
+
+fn dial_waiter(id: Ticket) -> Wake needs { std.sys.Clock } {
+    match id.poll() {
+        .Waiting { wake } => move wake,
+        .Ready { .. } | .Closed => { assert false; Wake { flag: std.sync.Shared.new<std.sync.WaitFlag>(std.sync.WaitFlag.new()) } },
+    }
+}
+
+test "a cancelled scope interrupts a parked call and leaves the node usable" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let n = Node.open(1)
+        defer { let _ = n.end() }
+        let wake = waiting(n)
+        scope {
+            std.tasks.scope_token().cancel()
+            let timer = std.time.Timer.start()
+            let result = n.accept_for(5_000_000_000)
+            assert result is .Interrupted && timer.elapsed_ns() < 4_000_000_000
+        }
+        let offered = n.incoming()
+        let signalled = wake.wait(0)
+        assert signalled && offered.is_some() && accepted(n) == offered
+    }
+}
+
+test "a worker completing a dial or ending the whole node releases a waiting caller" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let n = Node.open(2)
+        let .Some(dial) = n.dial() else { assert false; return }
+        scope {
+            let worker = fork { dial.connected() }
+            let result = dial.wait_connected(2_000_000_000)
+            let connected = std.tasks.Task.join_ok(move worker)
+            assert connected && result == .Ready { id: dial }
+        }
+        let .Some(other) = n.dial() else { assert false; return }
+        scope {
+            let worker = fork { n.end() }
+            let result = other.wait_connected(2_000_000_000)
+            let left = std.tasks.Task.join_ok(move worker)
+            assert result is .Closed && left.len() == 2
+        }
+    }
+}

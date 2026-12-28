@@ -58,6 +58,16 @@ priv fn signal(move event: std.sync.Shared<std.sync.WaitFlag>) {
     event.release()
 }
 
+/// Rotate the flag while the update is still exclusive. Only notify after
+/// restoring the book so every waiter can immediately check its own ticket.
+priv fn publish(move lease: std.hot.BoxLease<Book>, move b: Book, changed: bool) {
+    if changed {
+        let old = std.mem.replace(mut b.changed, std.sync.Shared.new<std.sync.WaitFlag>(std.sync.WaitFlag.new()))
+        std.hot.box_restore(move lease, move b)
+        signal(move old)
+    } else { std.hot.box_restore(move lease, move b) }
+}
+
 priv fn Node.add(n: Node, from_peer: bool) -> Option<Ticket> needs { std.sys.Clock } {
     let .Some((lease, b)) = n.take() else { return .None }
     if b.slots.len() >= b.limit || b.issued == std.u64.MAX {
@@ -67,11 +77,7 @@ priv fn Node.add(n: Node, from_peer: bool) -> Option<Ticket> needs { std.sys.Clo
     b.issued += 1
     let id = Ticket { owner: n, serial: b.issued }
     b.slots.push(Slot { id, state: if from_peer { .Queued } else { .Dialling } })
-    if from_peer {
-        let old = std.mem.replace(mut b.changed, std.sync.Shared.new<std.sync.WaitFlag>(std.sync.WaitFlag.new()))
-        std.hot.box_restore(move lease, move b)
-        signal(move old)
-    } else { std.hot.box_restore(move lease, move b) }
+    publish(move lease, move b, from_peer)
     .Some(id)
 }
 
@@ -86,7 +92,7 @@ pub fn Ticket.connected(id: Ticket) -> bool needs { std.sys.Clock } {
     for s in mut b.slots {
         if s.id == id && s.state is .Dialling { s.state = .Open; found = true; break }
     }
-    std.hot.box_restore(move lease, move b)
+    publish(move lease, move b, found)
     found
 }
 
@@ -106,17 +112,17 @@ pub fn Ticket.close(id: Ticket) -> bool needs { std.sys.Clock } {
     for i in 0..b.slots.len() {
         if b.slots[i].id == id { let _ = b.slots.swap_remove(i) ?? break; found = true; break }
     }
-    std.hot.box_restore(move lease, move b)
+    publish(move lease, move b, found)
     found
 }
 
 pub linear struct Wake { priv flag: std.sync.Shared<std.sync.WaitFlag> }
-pub linear enum Accept { Closed, Ready { id: Ticket }, Waiting { wake: Wake } }
+pub linear enum Poll { Closed, Ready { id: Ticket }, Waiting { wake: Wake } }
 
-/// After any wake, call accept again. A second waiter may have taken the
+/// After any wake, poll again. A second waiter may have taken the
 /// stream. A zero timeout lets a caller drop its wait without parking.
 pub fn Wake.wait(move w: Wake, ns: u64) -> bool {
-    let changed = w.flag.with({ f => f.wait_timeout(ns) })
+    let changed = w.flag.with({ f => f.wait_cancel(.Some(ns)) })
     let Wake { flag } = move w
     flag.release()
     changed
@@ -124,13 +130,13 @@ pub fn Wake.wait(move w: Wake, ns: u64) -> bool {
 
 /// Choose in arrival order even after swap_remove. Record the wait under
 /// the same lease as the empty check, so an offer or end cannot be missed.
-pub fn Node.accept(n: Node) -> Accept needs { std.sys.Clock } {
+pub fn Node.accept(n: Node) -> Poll needs { std.sys.Clock } {
     let .Some((lease, b)) = n.take() else { return .Closed }
     let first = b.slots.len()
     for i in 0..b.slots.len() {
         if b.slots[i].state is .Queued && (first == b.slots.len() || b.slots[i].id.serial < b.slots[first].id.serial) { first = i }
     }
-    let result: Accept = if first < b.slots.len() {
+    let result: Poll = if first < b.slots.len() {
         b.slots[first].state = .Open
         .Ready { id: b.slots[first].id }
     } else { .Waiting { wake: Wake { flag: b.changed.share() } } }
@@ -149,3 +155,48 @@ pub fn Node.end(n: Node) -> Vec<Ticket> needs { std.sys.Clock } {
     signal(move changed)
     left
 }
+
+/// Dials that have not yet completed wait on the current change flag. The
+/// worker does not hand out a queued incoming ticket before its acceptance.
+pub fn Ticket.poll(id: Ticket) -> Poll needs { std.sys.Clock } {
+    let .Some((lease, b)) = id.owner.take() else { return .Closed }
+    for s in b.slots {
+        if s.id == id {
+            let result: Poll = match s.state {
+                .Open => .Ready { id },
+                .Dialling => .Waiting { wake: Wake { flag: b.changed.share() } },
+                .Queued => .Closed,
+            }
+            std.hot.box_restore(move lease, move b)
+            return move result
+        }
+    }
+    std.hot.box_restore(move lease, move b)
+    .Closed
+}
+
+@derive(Copy, Eq)
+pub enum Outcome { Closed, Interrupted, Ready { id: Ticket } }
+
+/// Use the original budget across spurious wakes and competing waiters.
+/// Scope cancellation and expiry interrupt the caller only. The owner of
+/// a dial still calls close when abandoning it, even after a timeout.
+priv fn wait_for(n: Node, dial: Option<Ticket>, ns: u64) -> Outcome needs { std.sys.Clock } {
+    let timer = std.time.Timer.start()
+    loop {
+        let result = match dial { .None => n.accept(), .Some(id) => id.poll() }
+        match move result {
+            .Closed => return .Closed,
+            .Ready { id } => return .Ready { id },
+            .Waiting { wake } => {
+                let spent = timer.elapsed_ns()
+                let left = if spent >= ns { 0u64 } else { ns - spent }
+                let changed = wake.wait(left)
+                if !changed || left == 0 { return .Interrupted }
+            },
+        }
+    }
+}
+
+pub fn Node.accept_for(n: Node, ns: u64) -> Outcome needs { std.sys.Clock } { wait_for(n, .None, ns) }
+pub fn Ticket.wait_connected(id: Ticket, ns: u64) -> Outcome needs { std.sys.Clock } { wait_for(id.owner, .Some(id), ns) }
