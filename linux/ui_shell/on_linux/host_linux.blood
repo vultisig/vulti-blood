@@ -101,9 +101,10 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.S
 }
 
 fn taken(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, leaving: bool = false) -> Option<ui_shell.jobs.Answer> {
+    if n == 0 { return .None }
     std.sync.Shared.with_mutex<Desk, Option<ui_shell.jobs.Answer>>(desk, |mut d: Desk| -> Option<ui_shell.jobs.Answer> {
         for i in 0..d.came.len() { if d.came[i].n == n { return try { let Out { answer, .. } = d.came.remove(i)?; .Some(move answer) } catch { _ => .None } } }
-        if leaving { d.left.push(n) }
+        if leaving && !d.left.contains(n) { d.left.push(n) }
         .None
     })
 }
