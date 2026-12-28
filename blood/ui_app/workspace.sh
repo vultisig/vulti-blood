@@ -25,8 +25,10 @@ modules="genpass totp usage health psl sites item idscan list_model password_imp
 files="blob/blob blob/cryp xchacha/xchacha vaults/vaults vaults/text vaults/tables vaults/cryp vaults/base32"
 git -C "$root" archive "$rev" $(for m in $modules; do echo "blood/$m"; done; for f in $files; do echo "blood/$f.blood"; done) | tar -xf - -C "$to/ports"
 find "$to/ports" \( -name '*_tests.blood' -o -name package.blood -o -name 'seam*.blood' -o -name '*_seam.blood' \) -exec rm {} +
-python3 "$root/mac/blood-ffi/gather.py" "$to/ports/blood" "$to/app"
+python3 "$root/mac/blood-ffi/gather.py" "$to/ports/blood" "$to/app" --app
 cp "$root"/mac/blood-ffi/*.blood "$to/app/mac/"
+# They name those copies too.
+sed -i.was -e 's/\([^a-z_.]\)item\.text\./\1vault.text./g' "$to"/app/mac/*.blood; rm "$to"/app/mac/*.was
 python3 "$here/direct.py" "$to/app/mac"
 (cd "$here" && find . -name '*.blood' ! -path './on_mac/*' | tar -cf - -T -) | tar -xf - -C "$to/app"
 # What only a Mac can link, in the place of its stand-in. VB_FOR=macos on another system: to compile it alone.
@@ -43,6 +45,9 @@ if [ "$(uname -s)" = Darwin ]; then
     # One module, one object: the exports' class is found by its name alone, and an archive gives only the objects that something asks for.
     xcrun swiftc -swift-version 5 -O -wmo -parse-as-library -target arm64-apple-macos15.0 -sdk "$(xcrun --show-sdk-path)" -module-name VultiKeys \
         -emit-library -static "$root/mac/ui-shell/keys/DeviceKeys.swift" "$root/mac/ui-shell/keys/Exchange.swift" -o "$to/shell/ui_keys/vendor/lib/libvulti_keys.a"
+    # The tests' driver, for every program that does not say it wants none (on_mac/by_words.blood).
+    xcrun clang -Oz -target arm64-apple-macos15.0 -c "$root/mac/ui-shell/keys/driver.c" -o "$to/driver.o"
+    xcrun ar rs "$to/shell/ui_keys/vendor/lib/libvulti_keys.a" "$to/driver.o" 2> /dev/null; rm "$to/driver.o"
 fi
 python3 - "$to/shell/ui_shell" <<'P'
 import re, sys
@@ -68,5 +73,9 @@ for h in agent; do
     mkdir -p "$to/app/$h"
     (cd "$here/../helpers/$h" && ls *.blood | grep -v -e seam -e _tests -e '^package' | xargs tar -cf -) | tar -xf - -C "$to/app/$h"
 done
+# Its reader of JSON is the one that all of them have here (gather.py --app).
+rm "$to/app/agent/sjson.blood"; sed -i.was -e 's/agent\.sjson/sjson/g' -e 's/\([^A-Za-z_.]\)sjson\([.]\)/\1key_shares.sjson\2/g' -e 's/^namespace sjson$/namespace key_shares.sjson/' "$to"/app/agent/*.blood; rm "$to"/app/agent/*.was
 for p in "$@"; do patch -s -d "$to/app" -p1 < "$p"; done
+# One small sort in the place of std's, which is made anew for each of the app's 125 calls: half a megabyte.
+python3 "$here/tidy.py" "$to/app"
 echo 'Workspace { members: ["pkg/abi", "pkg/verify", "pkg/image", "pkg/ui", "pkg/ui/app", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens", "pkg/objc", "pkg/cbor", "shell/ui_shell", "shell/ui_keys", "blood/xchacha", "blood/mlkem", "blood/pkg_zxing", "blood/net/*", "app"] }' > "$to/workspace.blood"

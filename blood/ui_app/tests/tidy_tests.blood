@@ -1,0 +1,40 @@
+// tidy.by against std's sort_by, whose place it takes (tidy.py leaves the tests alone): the same answer, equal items in their order too.
+namespace app.tidy_tests
+
+@overflow(wrap)
+fn numbers(n: u64, kind: u64) -> Vec<(u64, u64)> {
+    let out: Vec<(u64, u64)> = []
+    let x: u64 = 88172645463325252
+    for i in 0..n {
+        x = x ^ (x << 13); x = x ^ (x >> 7); x = x ^ (x << 17)
+        // Any; few, so that many are equal; in order; in order but for some; the other way about.
+        out.push((match kind { 0 => x, 1 => x % 5, 2 => i / 3, 3 => if x % 9 == 0 { x % n } else { i }, _ => n - i }, i))
+    }
+    out
+}
+
+test "tidy.by gives what std's sort_by gives, equal items in their order" {
+    for kind in 0..5u64 {
+        for n in 0..300u64 {
+            let a = numbers(n, kind)
+            let b = a.clone()
+            std.slice.sort_by(mut a, |x, y| x.0.cmp(y.0))
+            tidy.by(mut b, |x, y| x.0.cmp(y.0))
+            assert a == b
+        }
+        for n in [1023u64, 1024, 1025, 5000] {
+            let a = numbers(n, kind)
+            let b = a.clone()
+            std.slice.sort_by(mut a, |x, y| x.0.cmp(y.0))
+            tidy.by(mut b, |x, y| x.0.cmp(y.0))
+            assert a == b
+        }
+    }
+}
+
+test "tidy.by moves items that own memory" {
+    let all: Vec<str> = []
+    for i in 0..500u64 { all.push("a name long enough for memory of its own ${(i * 7919) % 500 + 1000}") }
+    tidy.by(mut all, |a, b| std.text.cmp(a, b))
+    for i in 0..500u64 { assert all[i] == "a name long enough for memory of its own ${i + 1000}" }
+}

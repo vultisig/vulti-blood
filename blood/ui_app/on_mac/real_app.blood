@@ -1,6 +1,6 @@
 // The app as a person starts it, in the place of core/real_app.blood in a Mac's workspace: its files in its own folder and the app group's, its keys in the
 // keychain and the Secure Enclave, other devices by the network. All of its names are core/own_name's. Compiled, not run: it needs a Mac.
-// `vulti-ui window FOLDER` stays the same app over a test folder, with test keys.
+// `vulti-ui window FOLDER` is the same app over a test folder, with test keys, in the program that has the driver (by_words.blood).
 namespace app
 
 const USAGE: str = "Vulti Blood Screens, in its bundle | vulti-ui walk FOLDER SCRIPT... | window FOLDER | plain FILE"
@@ -8,7 +8,7 @@ const USAGE: str = "Vulti Blood Screens, in its bundle | vulti-ui walk FOLDER SC
 fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe } {
     let at = try { std.os.self_path()? } catch { _ => "" }
     // Outside a bundle the keychain and the group's folder would be another program's to give.
-    if !at.contains(".app/Contents/MacOS/") { say(USAGE); return 2 }
+    if !at.contains(".app/Contents/MacOS/") { say(ALONE); return 2 }
     let home = std.sys.Env.var("HOME") ?? ""
     if home.is_empty() { say("no home folder"); return 3 }
     provide {
@@ -36,18 +36,13 @@ fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
             let changes = ui_shell.notice.watch(ui_shell.notice.NETWORK)
             defer { if move changes is .Some(w) { w.end() } }
             o.changes = if changes is .Some(w) { w.fd() } else { -1 }
-            match move (try open_road(move o)) {
-                .Ok(way) => {
-                    let r = move way
-                    let logged = std.sync.Shared.new_mutex<str>("")
-                    defer std.sync.Shared.release_mutex<str>(move logged)
-                    let code = provide { app.link.Real(r, held, store, logged) } { on_threads(own, bell, all) }
-                    r.close()
-                    code
-                }
-                // It opens all the same, with no other device in reach.
-                .Err(_) => { say("no network"); provide { app.link.Shelf("", called) } { on_threads(own, bell, all) } }
-            }
+            // Without a way it opens all the same, with no other device in reach. One `provide` for both: two would be two of the window and of all it calls.
+            let way: Option<road.Road> = match move (try open_road(move o)) { .Ok(r) => .Some(move r), .Err(_) => { say("no network"); .None } }
+            let logged = std.sync.Shared.new_mutex<str>("")
+            defer std.sync.Shared.release_mutex<str>(move logged)
+            let code = provide { app.link.Either(way, held, store, "", called, logged) } { on_threads(own, bell, all) }
+            if move way is .Some(w) { w.close() }
+            code
         } }
     }
 }

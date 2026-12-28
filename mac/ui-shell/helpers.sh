@@ -24,6 +24,8 @@ cd "$src" && blood check
 [ "$folder" != "Vulti Blood" ] || blood test
 if [ "$(uname -s)" != Darwin ] && [ -z "${HELPERS_HERE:-}" ]; then echo "checked for the folder $folder; the programs need a Mac"; exit 0; fi
 # Small rather than fast: they pass messages on, and are in the bundle for that alone (reports/ui/shell-size-start.md).
-blood build mcp.main --release --opt z -o "$out/vulti-mcp"
-blood build native_host.main --release --opt z -o "$out/vulti-native-host"
+# The last link is link/clang's; the compiler's own back end stays the usual one.
+export BLOOD_RELEASE_CC=libllvm BLOOD_CC="$here/link/clang" BLOOD_DIRECT_LD=0
+blood build mcp.main --release --opt z --lto full -o "$out/vulti-mcp"
+blood build native_host.main --release --opt z --lto full -o "$out/vulti-native-host"
 echo "built $out/vulti-mcp and $out/vulti-native-host for the folder $folder"

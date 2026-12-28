@@ -37,7 +37,16 @@ cd "$ws"
 case $for in
 ir) blood build app.main --release --target macos-arm64 --emit ir -o "$out/ir"
     grep -lq 'vulti_fill_open' "$out"/ir/*.ll && grep -hq 'define.*vulti_app_main' "$out"/ir/*.ll && echo "one: compiled for arm64 macOS, the app's main and AutoFill's calls in it; not linked" ;;
-mac) blood build app.one --release --emit cdylib --rt-prefix vulti_fill --emit-header "$out/vulti_fill.h" -o "$out/libvulti_blood.dylib"
+mac) # What ships has no tests' driver (mac/ui-shell/keys/no_driver.c).
+    python3 -I - app/core/by_words.blood <<'P'
+import sys
+p = sys.argv[1]; t = open(p).read(); mark = '\n@target(os: "macos")\n@c_fn("vulti_app_driver")\n'
+if t.count(mark) != 1 or not t[t.index(mark):].count("\n}\n") == 1 or not t.endswith("\n}\n"): sys.exit("one: by_words.blood is not as expected")
+open(p, "w").write(t[:t.index(mark)])
+P
+    xcrun clang -Oz -target arm64-apple-macos15.0 -c "$root/mac/ui-shell/keys/no_driver.c" -o "$ws/driver.o"
+    ar rs shell/ui_keys/vendor/lib/libvulti_keys.a "$ws/driver.o" 2> /dev/null
+    blood build app.one --release --emit cdylib --rt-prefix vulti_fill --emit-header "$out/vulti_fill.h" -o "$out/libvulti_blood.dylib"
     install_name_tool -id @rpath/libvulti_blood.dylib "$out/libvulti_blood.dylib"
     xcrun clang -arch arm64 -mmacosx-version-min=15.0 -Oz "$here/main.c" "$out/libvulti_blood.dylib" -Wl,-rpath,@executable_path/../Frameworks -Wl,-dead_strip -o "$out/vulti-app"
     ls -l "$out/libvulti_blood.dylib" "$out/vulti-app" ;;

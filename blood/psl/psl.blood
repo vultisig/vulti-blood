@@ -56,20 +56,17 @@ fn suffix_start(b: [u8]) -> u64 {
 
 /// The marks of `name`, whose bytes from the last to the first made `h`; 0: no rule has it.
 fn marks_of(h: u64, name: [u8]) -> u32 {
-    let mixed = h ^ (h >> 29)
-    let tag = ((mixed >> 40) & 1023).to_u32()
-    let i = mixed & (SLOTS.len() - 1)
-    loop {
-        let s = SLOTS[i]
-        if s == 0 { return 0 }
-        if (s >> 4) & 1023 == tag && is_at((s >> 14).to_u64(), name) { return s & 15 }
-        i = (i + 1) & (SLOTS.len() - 1)
-    }
-}
-
-/// Whether the name at `at` in NAMES is `name`, whole.
-fn is_at(at: u64, name: [u8]) -> bool {
     let all: [u8] = NAMES
-    let end = at + name.len()
-    end < all.len() && all[end] == '\n' && std.bytes.eq(all[at..end], name)
+    let i = (h ^ (h >> 29)) & (STARTS.len() - 2)
+    let at = STARTS[i].to_u64()
+    let end = STARTS[i + 1].to_u64()
+    while at < end {
+        // From one name to the next by its length alone.
+        let marks: u32 = 1
+        if all[at] < 16 { marks = all[at].to_u32(); at = at + 1 }
+        let n = all[at].to_u64() - 16
+        if n == name.len() && std.bytes.eq(all[at + 1..at + 1 + n], name) { return marks }
+        at = at + 1 + n
+    }
+    0
 }

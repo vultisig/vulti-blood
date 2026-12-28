@@ -6,6 +6,7 @@
 #     --name NAME          "Vulti Blood"; the app is FOLDER/NAME.app
 #     --id ID              org.vulti.blood
 #     --screens            **for the app of blood/ui_app, always**: its own name and id (blood/ui_app/core/own_name.blood); it starts in no other bundle
+#     --driver             with --screens PROGRAM has to be the one that ships (app.sh): one with the tests' driver in it is refused. This takes that one too, for a test
 #     --version V --build N   26.6 and 1
 #     --helper FILE        a program for Contents/MacOS (vulti-mcp, vulti-native-host); may be given again
 #     --words FOLDER       i18n/words, packed into Resources/words.pack (blood/i18n/pack.py), with en.json as it is; --core FILE is taken and not copied: nothing reads it
@@ -25,7 +26,7 @@
 # It installs nothing, registers nothing with Launch Services, asks Apple for nothing, and refuses the real app's names.
 set -eu
 die() { echo "bundle: $*" >&2; exit 1; }
-name="Vulti Blood"; id=org.vulti.blood; version=26.6; build=1; team=243DQ8379V; sign=-; dosign=1; claim=0; exports=; files=; screens=0
+name="Vulti Blood"; id=org.vulti.blood; version=26.6; build=1; team=243DQ8379V; sign=-; dosign=1; claim=0; exports=; files=; screens=0; driver=0
 exe= out= words= core= extension= icon= profile=
 lists=$(mktemp -d); trap 'rm -rf "$lists"' EXIT; : > "$lists/helpers"; : > "$lists/plugins"; : > "$lists/libraries"
 while [ $# -gt 0 ]; do
@@ -35,6 +36,7 @@ while [ $# -gt 0 ]; do
         --exports) exports=1; shift; continue ;;
         --files) files=1; shift; continue ;;
         --no-files) files=0; shift; continue ;;
+        --driver) driver=1; shift; continue ;;
         --screens) screens=1; name=$("$(dirname "$0")/own-name.sh" NAME); id=$("$(dirname "$0")/own-name.sh" ID); shift; continue ;;
         --exe|--out|--name|--id|--version|--build|--helper|--words|--core|--extension|--icon|--plugin|--library|--team|--sign|--profile) [ $# -ge 2 ] || die "$1 needs a value" ;;
         *) die "unknown option $1" ;;
@@ -49,6 +51,12 @@ while [ $# -gt 0 ]; do
 done
 here=$(cd "$(dirname "$0")" && pwd)
 [ -f "$exe" ] || die "--exe: no such program"
+if [ $screens = 1 ] && [ $driver = 0 ]; then
+    while read -r f; do [ -z "$f" ] || ! LC_ALL=C grep -qa "walk FOLDER SCRIPT" "$f" || die "$f has the tests' driver in it: app.sh makes the one that ships (or say --driver)"; done <<X
+$exe
+$(cat "$lists/libraries")
+X
+fi
 [ -n "$out" ] || die "--out is needed"
 # The experiment's identity only (reports/handoff/mac/APP-IDENTITY.md).
 case "$id" in org.vulti.blood|org.vulti.blood.*) ;; *) die "id $id is not the experiment's" ;; esac

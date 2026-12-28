@@ -16,7 +16,7 @@ open(sys.argv[1], "w").write(mine.replace("@DEPS@", deps).replace("@SYMBOLS@", s
 P
 # The look of a phone: Material's sizes, bars and rows, as the Kotlin app has them. It fails here when the screens it changes are others.
 patch -d "$to/app" -p1 -s < "$here/phone.patch"
-cp "$here/entry.blood" "$to/app/main.blood"; cp "$here/sheet_host.blood" "$to/app/"; cp "$here/phone.blood" "$here/this_os.blood" "$here/sheet.blood" "$here/passkeys.blood" "$to/app/core/"; rm -f "$to/app/core/real_app.blood" "$to/app/core/watched.blood"     # what only the window's loop calls
+cp "$here/entry.blood" "$to/app/main.blood"; cp "$here/sheet_host.blood" "$to/app/"; cp "$here/phone.blood" "$here/this_os.blood" "$here/sheet.blood" "$here/passkeys.blood" "$to/app/core/"; rm -f "$to/app/core/real_app.blood" "$to/app/core/by_words.blood" "$to/app/core/watched.blood"     # what only the window's loop calls
 # The shell's name for a running camera holds what macOS gives. A phone has one camera at a time, and it needs no name.
 (cd "$root/blood/ui_shell"; sed 's/no_camera/of_the_phone/; /^}/q' camera_tests.blood > "$to/shell/ui_shell/camera_phone.blood"
  sed -n '1,/^pub fn nothing/p' cf_tests.blood > "$to/shell/ui_shell/cf_phone.blood"
