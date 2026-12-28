@@ -222,7 +222,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
         if ui.android.Edges.decode(text) is .Some(e) { d.front.edge = e.combined(); d.front.sized = true }
     } else {
         if ev.kind == ui.engine.EV_RESIZE { d.front.w = ev.a.to_f32() / 16.0; d.front.h = ev.b.to_f32() / 16.0; d.front.sized = true }
-        if ev.kind != ui.engine.EV_TICK && ev.kind != ui.engine.EV_RESIZE && ev.kind != ui.android.EV_TEXT_SCALE { d.front.touched = app.phone.since_start_ms() }
+        if person_input(d.front.presence, ev) { d.front.touched = app.phone.since_start_ms() }
         // What a finger does. The view says SCROLL or MOVE only once it has gone further than a tap may.
         if ev.kind == ui.engine.EV_DOWN {
             // An open menu stays where it opened.
@@ -274,6 +274,21 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
 /// Android sends one HIDDEN. A pairing, share, sync or prompt can finish
 /// after it, with no further visibility event and no frame on the way.
 @derive(Copy, Eq) enum Presence { Visible, Deferred, Hidden }
+
+/// Window focus, keyboard layout and accessibility service notifications
+/// can arrive with nobody present. Only direct input renews the idle timer.
+fn person_input(presence: Presence, ev: ui.engine.HostEvent) -> bool {
+    if presence != .Visible { return false }
+    let k = ev.kind
+    // BloodView sends (-16, -16) on hover exit and momentum after finger up.
+    if k == ui.engine.EV_MOVE { return ev.a != -16 || ev.b != -16 }
+    if k == ui.engine.EV_SCROLL { return (ev.mods & ui.engine.WHEEL_MOMENTUM_MASK) == 0 && (ev.a != 0 || ev.b != 0) }
+    k == ui.engine.EV_DOWN || k == ui.engine.EV_UP || k == ui.android.EV_PINCH || k == ui.android.EV_BACK
+        || k == ui.engine.EV_KEY || k == ui.engine.EV_KEY_UP || k == ui.engine.EV_TEXT
+        || k == ui.engine.EV_PREEDIT || k == ui.engine.EV_COMMIT || k == ui.engine.EV_SELECT
+        || k == ui.android.EV_EDIT || k == ui.android.EV_SUBMIT
+        || k == ui.engine.EV_A11Y_ACTION || k == ui.android.EV_ACCESS_ACTION
+}
 
 fn Front.visible(mut f: Front, shown: bool) {
     if shown { f.presence = .Visible }
