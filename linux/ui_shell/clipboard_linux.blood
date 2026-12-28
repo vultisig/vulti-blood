@@ -1,0 +1,12 @@
+// Selected by workspace.sh for a Linux host with binary clipboard reads.
+namespace app.host_linux
+
+// One transfer, up to the same 4 MiB limit as the Wayland and X11 selection readers.
+fn pasted_picture(window: u64) -> app.host.Said needs { Opener } {
+    if window == 0 { return .No }
+    let image = std.Vec.zeroed_u8(4 * 1024 * 1024)
+    let n = Opener.png(window, mut image)
+    if n == 0 || n > image.len() { image.zeroize(); return .No }
+    image.truncate(n)
+    .Photo { bytes: move image }
+}

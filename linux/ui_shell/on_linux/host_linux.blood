@@ -39,7 +39,10 @@ fn yes(b: bool) -> app.host.Said { if b { .Yes } else { .No } }
 pub fn on_its_own(move t: std.sys.Thread<()>) { match move std.hot.try_box_new_shared<std.sys.Thread<()>>(move t) { .Ok(_) => (), .Err(back) => std.sys.Thread.join(move back) } }
 
 /// The toolkit's Linux host starts the desktop's opener (system_linux.inc): links of three kinds and whole paths, nothing else.
-pub shareable extern service Opener { priv fn open_with(what: [u8]) -> u64 = "blood_linux_open_with_desktop" }
+pub shareable extern service Opener {
+    priv fn open_with(what: [u8]) -> u64 = "blood_linux_open_with_desktop"
+    priv fn png(window: u64, mut out: [u8]) -> u64 = "blood_linux_clipboard_png"
+}
 fn opened(what: str) -> bool needs { Opener } { Opener.open_with(std.bytes.of_str(what)) == 1 }
 
 pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.Shared<std.sync.Mutex<Desk>>, move at: Places, table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, shown: std.sync.Shared<std.sync.Mutex<u32>>): app.host.Host needs { std.sys.Fs, std.os.Libc, std.sys.Env, std.sys.Clock, std.sys.Net, Opener, ui.WindowHost } {
@@ -70,10 +73,10 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.S
             .When { at: t, now } => { let d = (now + offset(now)) / 86400 - (t + offset(t)) / 86400; if d == 0 { .Text { text: "today" } } else if d == 1 { .Text { text: "yesterday" } } else { .No } }
             .Size { bytes } => .Text { text: size(bytes) }
             .Version => { let v = try { std.sys.Fs.read_text("${at.res}/version")?.trim().clone() } catch { _ => "" }; if v.is_empty() { .No } else { .Text { text: v } } }
-            // Ask the main window only on Paste. Wayland and X11 offer text here, not pictures.
+            // Ask the main window only on Paste. Prefer text when both are offered.
             .Pasted { window } => match move ui.engine.host_clipboard_read(window) {
                 .Some(text) => .Text { text: move text }
-                .None => .No
+                .None => pasted_picture(window)
             }
             .Joins | .CameraShot { .. } => .No
             .Exchange | .CameraSettings | .SafariSettings { .. } | .Phone { .. } | .PhonePhoto | .OpenAtLogin { .. } | .CameraSees { .. } | .CameraView { .. } => .No
