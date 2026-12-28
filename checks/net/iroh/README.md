@@ -62,3 +62,19 @@ see [node lifecycle](../../../reports/net/iroh/node.md).
 The contract script checks 14 non-key declarations against the held road
 interface without applying it. No app build, packets, sockets, relays,
 key material or vaults are needed. The tests do not establish compatibility with a live endpoint.
+
+## Isolated stream adapter
+
+Run with the 0.0.25 compiler and matching store, with TMPDIR and
+BLOOD_CACHE_DIR outside the checkout.
+
+```sh
+bash checks/net/iroh/stream/run.sh
+bash checks/net/iroh/stream/run.sh --release
+```
+
+Each run creates and prints a fresh temporary workspace. It compares the
+four stream method declarations against the existing bquic source, then
+builds the adapter and node package with a synthetic connection in place
+of bquic. The temporary copy is retained for inspection. No real QUIC
+connection, endpoint or relay runs. See [the adapter report](../../../reports/net/iroh/node.md#stream-adapter).

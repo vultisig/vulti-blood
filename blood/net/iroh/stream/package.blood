@@ -1,0 +1,9 @@
+/// Offline stream adapter. Fs is inherited from the existing bquic package.
+Package {
+    name: "iroh_stream"
+    caps: [.Clock, .Fs]
+    deps: [
+        Dep { name: "iroh_node", source: .Path { path: "../node" }, caps: [.Clock] }
+        Dep { name: "bquic", source: .Path { path: "../quic" }, caps: [.Fs], allow_ffi: true }
+    ]
+}

@@ -224,3 +224,13 @@ fn Outbox.next_finish(mut q: Outbox) -> Option<Ticket> {
     }
     .None
 }
+
+/// A delayed transport callback must not replay an acknowledged batch.
+fn Outbox.current(q: Outbox, batch: Dispatch) -> bool {
+    for lane in q.lanes {
+        if lane.id == batch.id {
+            return lane.serial == batch.serial && lane.in_flight != 0 && lane.in_flight == batch.data.len()
+        }
+    }
+    false
+}

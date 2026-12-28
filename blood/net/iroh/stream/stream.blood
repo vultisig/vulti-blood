@@ -1,0 +1,76 @@
+/// One established bidirectional stream on a worker-owned connection.
+/// The owner routes events by connection and stream, and serializes calls
+/// with removal. No endpoint construction or packet processing here.
+namespace iroh_stream
+
+pub struct Binding {
+    priv pump: iroh_node.Pump
+    priv id: iroh_node.Ticket
+    priv stream: bquic.Stream
+    priv finished: bool = false
+    priv ended: bool = false
+}
+
+@derive(Copy, Eq)
+pub enum Step { Progress, Blocked, Full, Finished, Stale, Failed }
+
+pub fn Binding.new(pump: iroh_node.Pump, id: iroh_node.Ticket, stream: bquic.Stream) -> Binding {
+    Binding { pump, id, stream }
+}
+
+/// A terminal stream failure wakes both sides. The connection owner still
+/// disposes its stream resources before removing this binding.
+pub fn Binding.failed(x: Binding) -> Step needs { std.sys.Clock } {
+    let _ = x.id.close()
+    let _ = x.pump.discard(x.id)
+    .Failed
+}
+
+/// A short write leaves the suffix charged to this stream. Retry until
+/// zero progress, then wait for a Writable event on this same stream.
+pub fn Binding.send(x: Binding, mut c: bquic.Connection, batch: iroh_node.Dispatch) -> Step needs { std.sys.Clock } {
+    if x.finished || batch.ticket() != x.id || !x.pump.current(batch) { return .Stale }
+    let sent = c.write(x.stream, batch.data) catch { _ => return x.failed() }
+    if sent > batch.data.len() { return x.failed() }
+    if !x.pump.complete(batch, sent) { return .Stale }
+    if sent == 0 { .Blocked } else { .Progress }
+}
+
+pub fn Binding.writable(x: Binding, mut c: bquic.Connection) -> Step needs { std.sys.Clock } {
+    if x.finished || !x.id.ready() { return .Stale }
+    let room = c.writable(x.stream) catch { _ => return x.failed() }
+    if room == 0 { return .Blocked }
+    if x.pump.writable(x.id) { .Progress } else { .Stale }
+}
+
+/// Called only for the matching Finish event returned by Pump.next_work.
+pub fn Binding.finish(mut x: Binding, mut c: bquic.Connection, id: iroh_node.Ticket) -> Step needs { std.sys.Clock } {
+    if id != x.id || x.finished || !id.ready() { return .Stale }
+    x.finished = true
+    c.finish(x.stream)
+    .Finished
+}
+
+/// One inbound producer per pump. A consumer can only increase the room
+/// between the snapshot and receive. Retry Full after a consumer drains,
+/// even if the transport has not posted another Readable event.
+pub fn Binding.readable(mut x: Binding, mut c: bquic.Connection, quantum: u64) -> Step needs { std.sys.Clock } {
+    if x.ended { return .Finished }
+    let .Some(room) = x.pump.receive_room(x.id, 0) else { return .Stale }
+    let limit = std.num.min(room, quantum)
+    if limit == 0 { return .Full }
+    let part = std.bytes.Bytes.new()
+    let answer = c.read(x.stream, mut part, limit) catch { _ => return x.failed() }
+    if answer.len != part.len() || answer.len > limit { return x.failed() }
+    if answer.len != 0 {
+        let admitted = x.pump.receive(x.id, part.view_of(), 0)
+        if admitted == .Closed { return .Stale }
+        if admitted != .Accepted { return x.failed() }
+    }
+    if answer.fin {
+        x.ended = true
+        if !x.pump.eof(x.id) { return .Stale }
+        return .Finished
+    }
+    if answer.len == 0 { .Blocked } else { .Progress }
+}

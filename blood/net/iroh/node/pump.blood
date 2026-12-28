@@ -255,3 +255,27 @@ pub fn Pump.next_work(p: Pump, limit: u64, ns: u64) -> TransportWork needs { std
         if !p.park(move lease, move q, timer, ns) { return .Idle }
     }
 }
+
+/// One transport owner serializes calls to its connection. Never call a
+/// connection method under a pump lease.
+pub fn Pump.current(p: Pump, batch: Dispatch) -> bool needs { std.sys.Clock } {
+    let .Some((lease, q)) = p.take() else { return false }
+    let ok = q.outgoing.current(batch)
+    std.hot.box_restore(move lease, move q)
+    ok
+}
+
+/// Use a zero timeout on the event loop. Only a separate input task may
+/// wait here while another thread delivers data to the application.
+pub fn Pump.receive_room(p: Pump, id: Ticket, ns: u64) -> Option<u64> needs { std.sys.Clock } {
+    let timer = std.time.Timer.start()
+    loop {
+        let .Some((lease, q)) = p.take() else { return .None }
+        let room = q.incoming.allowance(id)
+        if room != .Some(0) {
+            std.hot.box_restore(move lease, move q)
+            return room
+        }
+        if !p.park(move lease, move q, timer, ns) { return .Some(0) }
+    }
+}

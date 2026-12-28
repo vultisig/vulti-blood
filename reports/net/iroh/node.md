@@ -409,3 +409,50 @@ Linux 0.0.25 (f81cf33e, one job).
     ok listed=0 picked=40 executed=40 passed=40 failed=0 skipped=0 refused=0
 
 The comparison of 14 non-key declarations also passed.
+
+## Stream adapter
+
+The separate `iroh_stream` package calls the existing Blood QUIC
+connection's `write`, `writable`, `read` and `finish` methods. A binding
+associates one pump ticket with an already established stream. Its owner
+must route work to the matching connection and stream and serialize
+transport callbacks with removal. The adapter neither constructs nor
+owns a connection.
+
+On outbound work the owner calls `send` with the original dispatch.
+After a short write only the accepted prefix is acknowledged. Continue
+until zero progress, then wait for the stream's writable event. A stale
+or replayed dispatch is rejected before writing. Pass the finish event
+to `finish` once all bytes have drained.
+
+On readable events the single input producer checks available inbox room
+before consuming bytes. Retry while progress continues. On a full inbox
+schedule a retry when the consumer drains it, even without another
+readable event. Only a separate task may block on `receive_room`.
+The final payload enters the inbox before EOF. A terminal error closes
+the ticket and discards queues. The transport owner must dispose of the
+underlying stream.
+
+The [isolated harness](../../../checks/net/iroh/README.md#isolated-stream-adapter)
+compares the four method declarations with the repository source, then
+executes the adapter against a synthetic linear connection. The first
+compile rejected construction of a linear fixture outside its namespace.
+
+    listed=0 picked=3 executed=0 passed=0 failed=0 skipped=0 refused=3
+
+Moving construction into the fixture package resolved the refusal.
+The three tests cover short writes, a zero-progress pause and resume,
+stale completion rejection, one finish, bounded reads, EOF and reset.
+Both Linux 0.0.25 runs (debug and release, one job) gave
+
+    ok listed=0 picked=3 executed=3 passed=3 failed=0 skipped=0 refused=0
+
+This is a declaration check and synthetic execution. Compilation against
+the actual bquic dependency graph, a real connection owner and event
+routing, live and platform checks and the held app integration remain
+outstanding.
+
+The updated node package also passed all 40 tests separately in debug
+and release. Both runs reported
+
+    ok listed=0 picked=40 executed=40 passed=40 failed=0 skipped=0 refused=0

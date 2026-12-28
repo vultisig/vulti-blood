@@ -1,0 +1,69 @@
+namespace iroh_stream
+
+test "short and blocked writes resume on writable without replaying a batch" {
+    provide { std.sys.Host } {
+        let n = iroh_node.Node.open(1)
+        defer { let _ = n.end() }
+        let .Some(p) = iroh_node.Pump.open(n, 1, 4, 4) else { assert false; return }
+        defer p.stop()
+        let .Some(id) = n.dial() else { assert false; return }
+        assert p.register(id) && id.connected()
+        let binding = Binding.new(p, id, bquic.Stream { id: 1 })
+        let c = bquic.synthetic(move [], 2, false)
+        defer c.release()
+        assert p.write_all(id, [1u8, 2, 3, 4], 0) && p.finish(id)
+        let .Send { batch: first } = p.next_work(4, 0) else { assert false; return }
+        assert binding.send(mut c, first) == .Progress && c.sent == [1, 2]
+        assert binding.send(mut c, first) == .Stale
+        let .Send { batch: second } = p.next_work(4, 0) else { assert false; return }
+        assert binding.send(mut c, second) == .Blocked && p.next_work(4, 0) is .Idle
+        assert binding.writable(mut c) == .Blocked
+        c.allow(2)
+        assert binding.writable(mut c) == .Progress
+        let .Send { batch: last } = p.next_work(4, 0) else { assert false; return }
+        assert binding.send(mut c, last) == .Progress && c.sent == [1, 2, 3, 4]
+        let .Finish { id: done } = p.next_work(4, 0) else { assert false; return }
+        assert binding.finish(mut c, done) == .Finished
+        assert binding.finish(mut c, done) == .Stale && c.finishes == 1
+    }
+}
+
+test "a full inbound queue leaves transport bytes unread until a consumer frees space" {
+    provide { std.sys.Host } {
+        let n = iroh_node.Node.open(1)
+        defer { let _ = n.end() }
+        let .Some(p) = iroh_node.Pump.open(n, 1, 2, 2) else { assert false; return }
+        defer p.stop()
+        let .Some(id) = n.dial() else { assert false; return }
+        assert p.register(id) && id.connected()
+        let binding = Binding.new(p, id, bquic.Stream { id: 1 })
+        let c = bquic.synthetic(move [1, 2, 3], 0, false)
+        defer c.release()
+        assert binding.readable(mut c, 8) == .Progress
+        assert binding.readable(mut c, 8) == .Full && c.offset == 2 && c.reads == 1
+        let .Data { bytes: first } = p.read(id, 1, 0) else { assert false; return }
+        assert first == [1] && binding.readable(mut c, 8) == .Finished
+        let .Data { bytes: last } = p.read(id, 8, 0) else { assert false; return }
+        assert last == [2, 3] && p.read(id, 1, 0) is .End
+        assert binding.readable(mut c, 1) == .Finished && c.reads == 2
+    }
+}
+
+test "transport failures retire the ticket and discard all pending data" {
+    provide { std.sys.Host } {
+        let n = iroh_node.Node.open(1)
+        defer { let _ = n.end() }
+        let .Some(p) = iroh_node.Pump.open(n, 1, 2, 2) else { assert false; return }
+        defer p.stop()
+        let .Some(id) = n.dial() else { assert false; return }
+        assert p.register(id) && id.connected()
+        let binding = Binding.new(p, id, bquic.Stream { id: 1 })
+        let c = bquic.synthetic(move [], 0, true)
+        defer c.release()
+        assert p.write_all(id, [1u8], 0)
+        let .Send { batch } = p.next_work(1, 0) else { assert false; return }
+        assert binding.readable(mut c, 1) == .Failed
+        assert binding.send(mut c, batch) == .Stale && !id.ready()
+        assert p.read(id, 1, 0) is .Closed && n.dial().is_some()
+    }
+}
