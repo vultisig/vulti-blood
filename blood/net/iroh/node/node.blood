@@ -19,7 +19,7 @@ pub struct Ticket { priv owner: Node, priv serial: u64, priv kind: Kind }
 
 pub fn Ticket.kind(id: Ticket) -> Kind { id.kind }
 
-priv enum State { Dialling, Queued, Open }
+priv enum State { Dialling, Preparing, Queued, Open }
 priv struct Slot { id: Ticket, state: State, write_closed: bool = false }
 
 priv linear struct Book {
@@ -76,7 +76,7 @@ priv fn publish(move lease: std.hot.BoxLease<Book>, move b: Book, changed: bool)
     } else { std.hot.box_restore(move lease, move b) }
 }
 
-priv fn Node.add(n: Node, from_peer: bool, kind: Kind) -> Option<Ticket> needs { std.sys.Clock } {
+priv fn Node.add(n: Node, from_peer: bool, kind: Kind, preparing: bool = false) -> Option<Ticket> needs { std.sys.Clock } {
     let .Some((lease, b)) = n.take() else { return .None }
     if b.slots.len() >= b.limit || b.issued == std.u64.MAX {
         std.hot.box_restore(move lease, move b)
@@ -85,7 +85,7 @@ priv fn Node.add(n: Node, from_peer: bool, kind: Kind) -> Option<Ticket> needs {
     if from_peer {
         let queued = 0u64
         for slot in b.slots {
-            if slot.id.kind == kind && slot.state is .Queued { queued += 1 }
+            if slot.id.kind == kind && (slot.state is .Queued || slot.state is .Preparing) { queued += 1 }
         }
         if queued >= WAITING_PER_KIND {
             std.hot.box_restore(move lease, move b)
@@ -94,8 +94,8 @@ priv fn Node.add(n: Node, from_peer: bool, kind: Kind) -> Option<Ticket> needs {
     }
     b.issued += 1
     let id = Ticket { owner: n, serial: b.issued, kind }
-    b.slots.push(Slot { id, state: if from_peer { .Queued } else { .Dialling } })
-    publish(move lease, move b, from_peer)
+    b.slots.push(Slot { id, state: if preparing { .Preparing } else if from_peer { .Queued } else { .Dialling } })
+    publish(move lease, move b, from_peer && !preparing)
     .Some(id)
 }
 
@@ -187,7 +187,7 @@ pub fn Ticket.poll(id: Ticket) -> Poll needs { std.sys.Clock } {
             let result: Poll = match s.state {
                 .Open => .Ready { id },
                 .Dialling => .Waiting { wake: Wake { flag: b.changed.share() } },
-                .Queued => .Closed,
+                .Preparing | .Queued => .Closed,
             }
             std.hot.box_restore(move lease, move b)
             return move result
@@ -247,5 +247,25 @@ fn Ticket.present(id: Ticket, owner: Node) -> bool needs { std.sys.Clock } {
     let found = false
     for s in b.slots { if s.id == id { found = true; break } }
     std.hot.box_restore(move lease, move b)
+    found
+}
+
+/// Reserve queue capacity without waking an acceptor. The worker must
+/// register both its pump and transport route before calling offer_incoming.
+pub fn Node.reserve_incoming(n: Node, kind: Kind) -> Option<Ticket> needs { std.sys.Clock } {
+    n.add(true, kind, true)
+}
+
+pub fn Ticket.offer_incoming(id: Ticket) -> bool needs { std.sys.Clock } {
+    let .Some((lease, b)) = id.owner.take() else { return false }
+    let found = false
+    for slot in mut b.slots {
+        if slot.id == id && slot.state is .Preparing {
+            slot.state = .Queued
+            found = true
+            break
+        }
+    }
+    publish(move lease, move b, found)
     found
 }

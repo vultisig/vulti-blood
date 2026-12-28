@@ -120,3 +120,28 @@ test "outgoing work routes by ticket and only writable resumes a paused send" {
         assert c.sent == [3] && c.finishes == 1
     }
 }
+
+test "incoming registration publishes a usable route and rolls back when the pump is full" {
+    provide { std.sys.Host } {
+        let n = iroh_node.Node.open(2)
+        defer { let _ = n.end() }
+        let .Some(p) = iroh_node.Pump.open(n, 1, 2, 2) else { assert false; return }
+        defer p.stop()
+        let r = Routes.new(p)
+        let stream = bquic.Stream { id: 1 }
+        let .Some(id) = r.incoming(n, .Sync, stream) else { assert false; return }
+        assert !id.ready() && r.has(id)
+        assert r.incoming(n, .Qr, stream).is_none()
+        assert r.incoming(n, .Qr, bquic.Stream { id: 2 }).is_none()
+        assert n.accept_for(0, .Qr) is .Interrupted
+        let .Some(spare) = n.dial() else { assert false; return }
+        assert spare.close()
+        let c = bquic.synthetic(move [9], 0, false)
+        defer c.release()
+        assert r.event(mut c, .Readable { stream }) && r.input(mut c, 2) == .Finished
+        assert n.accept_for(0, .Sync) == .Ready { id }
+        let .Data { bytes } = p.read(id, 2, 0) else { assert false; return }
+        assert bytes == [9] && p.read(id, 2, 0) is .End
+        assert r.remove(id) && !id.ready()
+    }
+}

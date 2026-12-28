@@ -190,3 +190,15 @@ pub fn Routes.output(mut r: Routes, mut c: bquic.Connection, work: iroh_node.Tra
     }
     .Stale
 }
+
+/// Called after the owner has selected the kind of an established incoming
+/// stream. Do not expose a ticket until its route and queues are usable.
+pub fn Routes.incoming(mut r: Routes, owner: iroh_node.Node, kind: iroh_node.Kind, stream: bquic.Stream) -> Option<iroh_node.Ticket> needs { std.sys.Clock } {
+    if r.closed { return .None }
+    for entry in r.entries { if entry.binding.stream == stream { return .None } }
+    let .Some(id) = owner.reserve_incoming(kind) else { return .None }
+    if !r.pump.register(id) { let _ = id.close(); return .None }
+    r.entries.push(Route { binding: Binding.new(r.pump, id, stream) })
+    if !id.offer_incoming() { let _ = r.remove(id); return .None }
+    .Some(id)
+}

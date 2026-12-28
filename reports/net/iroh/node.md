@@ -489,3 +489,29 @@ The node package was unchanged from the separate 40-test run above.
 The worker owner, mapping of new incoming streams, live callback and
 connection disposal checks and a build with the real dependency graph
 are still pending. No live transport or app parity claim is made.
+
+### Incoming stream publication
+
+For an established incoming stream whose kind is known, call
+`Routes.incoming`. The node reserves a slot against both the total
+limit and the per-kind queue limit, without exposing a ticket to an
+acceptor. The worker registers its pump and route before publishing
+the ticket and waking waiters. A rejected registration frees the slot.
+A shutdown that wins before publication prevents the late offer.
+The owner must still dispose of a rejected transport stream. The
+lower-level `Node.incoming` only offers a ticket and is suitable for
+the standalone lifecycle fixtures.
+
+The node test checks the 16-slot limit including reservations, absence
+of an early notification, exactly one successful publication and
+rejection after shutdown. The adapter test checks rollback at pump
+capacity, duplicate rejection and data buffered before app acceptance.
+
+Separate node and stream runs on Linux 0.0.25 reported the following
+results in both debug and release, one job at a time.
+
+    ok listed=0 picked=41 executed=41 passed=41 failed=0 skipped=0 refused=0
+    ok listed=0 picked=6 executed=6 passed=6 failed=0 skipped=0 refused=0
+
+Both suites continue to use synthetic data. Real transport ownership,
+connection setup and stream classification are outside these tests.

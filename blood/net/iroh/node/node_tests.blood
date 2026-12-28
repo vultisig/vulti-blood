@@ -247,3 +247,22 @@ test "QR and sync queue 16 apiece and an accepted stream frees one waiting place
         assert sync[0].ready()
     }
 }
+
+test "incoming reservation stays invisible until publication and counts toward the queue limit" {
+    provide { std.sys.Host } {
+        let n = Node.open(20)
+        defer { let _ = n.end() }
+        let .Some(id) = n.reserve_incoming(.Qr) else { assert false; return }
+        let wake = waiting(n)
+        for i in 0..15 { assert n.reserve_incoming(.Qr).is_some() }
+        assert !wake.wait(0) && n.incoming(.Qr).is_none()
+        assert n.accept_for(0, .Qr) is .Interrupted && !id.connected()
+        let subscribed = waiting(n)
+        assert id.offer_incoming() && !id.offer_incoming()
+        let notified = subscribed.wait(0)
+        assert notified && n.accept_for(0, .Qr) == .Ready { id }
+        let .Some(late) = n.reserve_incoming(.Qr) else { assert false; return }
+        let _ = n.end()
+        assert !late.offer_incoming()
+    }
+}
