@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+          package="org.vulti.watchpreview">
+    <uses-sdk android:minSdkVersion="28" />
+    <uses-feature android:name="android.hardware.type.watch" />
+    <application android:label="Watch UI Preview" android:allowBackup="false"
+                 android:theme="@android:style/Theme.Material.NoActionBar">
+        <activity android:name=".PreviewActivity" android:exported="false"
+                  android:excludeFromRecents="true" />
+    </application>
+</manifest>
