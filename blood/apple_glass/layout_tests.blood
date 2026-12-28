@@ -66,3 +66,13 @@ test "native detail controls align to the Swift centers at both Mac widths" {
     assert small.search_x + small.search_w / 2.0 == 431.5
     assert note.search_x + note.search_w / 2.0 == 434.0
 }
+
+test "compact Mac centers match list-small and expanding search restores the text gap" {
+    let .Some(b) = plan(0.0, 0.0, 460.0, 640.0, 96.0, 70.0, 80.0, 36.0, 36.0, true) else { assert false; return }
+    assert b.lock_x + b.lock_w / 2.0 == 131.0
+    assert b.tools_x + b.tools_w / 2.0 == 389.0
+    // Swift's AX search center is 433.75. Blood rounds to a half-point at 2x.
+    assert b.search_x + b.search_w / 2.0 == 434.0
+    let .Some(open) = plan(0.0, 0.0, 460.0, 640.0, 96.0, 70.0, 0.0, 0.0, 274.0, true) else { assert false; return }
+    assert open.search_x == 178.0 && open.search_x + open.search_w == 452.0
+}
