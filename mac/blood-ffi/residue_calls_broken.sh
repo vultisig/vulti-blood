@@ -15,7 +15,7 @@ while read -r fn file edit; do
       else echo "NOT BUILT $fn"; tail -3 "$d/log"; fi > "$t/$fn.said"; rm -rf "${d:?}" ) &
     [ $((n % ${JOBS:-3})) -ne 0 ] || wait
 done <<L
-new_login imports s/^    defer [a-z.]*cover_[a-z]*()$//;s/vault.text.of_bytes(password)/text(password)/
+new_login imports /^pub fn vb_mac_new_login(/,/^}/s/^    defer [a-z.]*cover_[a-z]*()$//
 normalize_vault_name slots s/^    defer [a-z.]*cover_[a-z]*()$//;s/^    std.text.zeroize(mut n)$//
 vault_slot_derive_finish slots s/^    defer [a-z.]*cover_[a-z]*()$//;s/^    defer std.text.zeroize(mut [a-z]*)$//
 qr_with_vault pairing_calls

@@ -44,6 +44,11 @@ Instructions for one call, x86-64, own back end (callgrind, 1,000 calls), beside
 
 `deviceId` and `epoch` stay over the Rust's 100: 115 are the lease, 110 the guard, the rest the export. `splitQr` never had a wipe of the stack; it copies the offer once, to the caller, no longer three times, so two wipes of copies went with the copies.
 
+## `newLogin` (2026-12-28)
+
+1.23 of the Rust's time on a Mac, 1.81 on Windows. Here 0.82, now 0.60 to 0.75 (1.37 µs, now 1.0 to 1.6; 20,000 instructions, now 11,000), so about a quarter less; the Mac has to measure it. The site was cleaned twice, and the password and the notes are written where they stay now.
+The wipe of the stack after it is 3 KB, not 8. That is by the search, not by a proof: with 1 KB `residue_calls` finds the password, with 3 KB nothing, both back ends. An entry takes over a kilobyte in the call's own frame.
+
 ## Calls that wipe what they were given (2026-12-27)
 
 µs, Linux, own back end / clang. `totpFromSecret` 0.94 to 0.95 / 0.85 to 0.89 of the Rust's time, `normalizeVaultName` 0.69 to 0.78 / 0.75 to 0.78, `newLogin` 0.76 / 0.76, `parseOtpauth` 0.80 / 0.77. `siteLabels`, once 1.11, is 0.93 to 0.94 / 0.85 to 0.88: a site in ASCII is made small once, not twice.

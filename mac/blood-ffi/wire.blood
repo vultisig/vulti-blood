@@ -352,6 +352,18 @@ fn overwrite_little() -> u64 {
 @inline(always)
 pub fn cover_little() { let _ = overwrite_little().black_box() }
 
+/// The same for one whose frame has an entry in it, over a kilobyte by itself.
+@inline(never)
+fn overwrite_frame() -> u64 {
+    let below: [u8; 3072] = [0; 3072]
+    std.mem.volatile_zero(mut below)
+    let at: u64 = 1536
+    below[at.black_box() % 3072].to_u64().black_box()
+}
+
+@inline(always)
+pub fn cover_frame() { let _ = overwrite_frame().black_box() }
+
 /// `b` as text into `to`, which is empty: a short one is not moved on its way, as one that is given back is.
 /// False when it is no text. In one push: into an empty text `push_utf8` gives the copy that it makes; into one that
 /// has room it frees that copy as it is, and a text that grows leaves the shorter one behind (residue_calls.c).

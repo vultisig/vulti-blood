@@ -370,17 +370,17 @@ pub fn vb_mac_import_not_in(existing: [u8], fresh: [u8], mut out: [u8]) -> i32 {
 /// `new_login`: the code is a frame, as `Entry.totp`.
 @export("vb_mac_new_login")
 pub fn vb_mac_new_login(site: [u8], username: [u8], password: [u8], notes: [u8], quick: u64, code: [u8], page: [u8], now: u64, mut out: [u8]) -> i32 {
-    defer mac.wire.cover_some()
+    defer mac.wire.cover_frame()
     provide { std.sys.Random.Live } { new_login_(site, username, password, notes, quick, code, page, now, mut out) }
 }
 
 @inline(never)
 fn new_login_(site: [u8], username: [u8], password: [u8], notes: [u8], quick: u64, code: [u8], page: [u8], now: u64, mut out: [u8]) -> i32 needs { std.sys.Random } {
-    let (.Some(s), .Some(u), .Some(p), .Some(m), .Some(a)) = (text(site), text(username), vault.text.of_bytes(password), vault.text.of_bytes(notes), text(page)) else { return NONE }
+    let (.Some(s), .Some(u), .Some(a)) = (text(site), text(username), text(page)) else { return NONE }
     let e = vault.entry.Entry {}
-    e.password = p
-    e.notes = m
     defer mac.wire.wipe(mut e)
+    // Written where they stay: a short one that is given back leaves itself on the stack.
+    if !mac.wire.fill(mut e.password, password) || !mac.wire.fill(mut e.notes, notes) { return NONE }
     let i = mac.wire.In.new(code)
     let .Some(has) = i.flag() else { return NONE }
     if has {
@@ -389,10 +389,9 @@ fn new_login_(site: [u8], username: [u8], password: [u8], notes: [u8], quick: u6
     }
     if !i.done() || quick > 1 { return NONE }
     let clean = password_import.sites.clean(s)
-    let blank: [u8; 16] = [0; 16]
-    let made = password_import.new_login(s, site_of(clean), u, now, blank)
-    e.host = made.host.clone()
-    e.username = made.username.clone()
+    // `password_import.new_login`, whose id is drawn below, without a second `clean`.
+    e.host = password_import.text.own(password_import.sites.without_www(clean, site_of(clean)))
+    e.username = password_import.text.own(password_import.text.trim(u))
     e.quick = quick == 1
     e.created_at = now
     e.updated_at = now
@@ -401,8 +400,6 @@ fn new_login_(site: [u8], username: [u8], password: [u8], notes: [u8], quick: u6
     std.text.zeroize(mut a)
     std.text.zeroize(mut u)
     std.text.zeroize(mut clean)
-    std.text.zeroize(mut made.host)
-    std.text.zeroize(mut made.username)
     let b = std.bytes.Bytes.with_capacity(mac.wire.room_of(e) + 32)
     defer b.zeroize()
     // Asked before the id is drawn, which is 32 long.
