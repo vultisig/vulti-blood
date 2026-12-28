@@ -23,10 +23,12 @@ pub enum Errand {
     Named { query: str }
     Ask { site: str, by: Caller }
     Link { site: str, by: Caller }
+    /// A passkey: a new one, or a signature with the one that was picked.
+    Passkey { wish: Wish }
 }
 /// SECRET.
-pub struct Brought { asked: bool = false, found: Vec<app.quick.Found> = [], linked: str = "", says: Option<Says> = .None, links: Option<(Vec<u8>, str)> = .None }
-pub fn Brought.wipe(mut b: Brought) { app.quick.wipe(mut b.found) }
+pub struct Brought { asked: bool = false, found: Vec<app.quick.Found> = [], linked: str = "", says: Option<Says> = .None, links: Option<(Vec<u8>, str)> = .None, exists: bool = false, key: Option<vault.entry.Passkey> = .None }
+pub fn Brought.wipe(mut b: Brought) { app.quick.wipe(mut b.found); if std.mem.replace(mut b.key, .None) is .Some(k) { let x = k; x.private_key.zeroize() } }
 
 /// What the form takes. `boxes`: a row of one-character fields.
 @derive(Copy, Eq) pub struct Takes { user: bool = false, password: bool = false, code: bool = false, boxes: u64 = 0 }
@@ -34,7 +36,8 @@ pub fn Brought.wipe(mut b: Brought) { app.quick.wipe(mut b.found) }
 /// A login for the form. SECRET.
 pub struct Given { username: str, password: str, code: str, account: str, recent: bool }
 /// `Logins`: for the form. `one`: the person chose it out of a list, and no other is offered. `Add`: the app's own form, with this page.
-pub enum Over { Nothing, Logins { all: Vec<Given>, one: bool }, Add { site: str, page: str } }
+/// `Passkey`: the browser's answer. `Failed`: there is none to give, which is not the person's no.
+pub enum Over { Nothing, Failed, Logins { all: Vec<Given>, one: bool }, Add { site: str, page: str }, Passkey { json: str } }
 pub fn Over.wipe(mut o: Over) { if move std.mem.replace(mut o, .Nothing) is .Logins { all: given, .. } { let all = move given; for g in mut all { std.text.zeroize(mut g.password); std.text.zeroize(mut g.code); std.text.zeroize(mut g.username) } } }
 
 /// What is drawn. `Quiet`: nothing yet, only the system's own check of the person.
@@ -52,6 +55,7 @@ pub struct Sheet {
     again: bool
     /// The address that was shared.
     address: str
+    wish: Option<Wish> = .None
     step: Step = .Quiet
     errand: Option<Errand> = .None
     busy: bool = false
@@ -61,6 +65,7 @@ pub struct Sheet {
     /// They were chosen, and are not all the site's.
     chosen: bool = false
     problem: str = ""
+    none: bool = false
     copied: str = ""
     over: Option<Over> = .None
     /// The words of the links, and what they were sealed in: kept by the process, so that a form can be answered without the key.
@@ -87,6 +92,12 @@ pub fn Sheet.open(lines: [str], move words: app.words.Words) -> Option<Sheet> {
         let address = provide { mac.files.List } { match sites.from_text(lines[1]) { .Some(a) => a.to_owned(), .None => "" } }
         let site = app.browse.site(address) ?? ""
         return .Some(Sheet { flow: Flow.open(.Login { site: site.clone() }, words), takes: Takes { user: true, password: true, code: true }, site, by: .None, page: "", again: false, address })
+    }
+    if lines[0] == "make" || lines[0] == "sign" {
+        // Its origin, the page's words, the browser's hash, and of a sign-in the one that was picked.
+        if lines.len() != 5 { return .None }
+        let w = wish_of(lines[0] == "make", lines[1], lines[2], unb64(lines[3]) ?? [], lines[4])?
+        return .Some(Sheet { flow: Flow.open(.Login { site: "" }, words), takes: Takes {}, site: w.rp_id.clone(), by: .None, page: "", again: false, address: "", wish: .Some(w) })
     }
     if lines[0] != "fill" || lines.len() != 9 { return .None }
     let takes = Takes { user: lines[7].contains("u"), password: lines[7].contains("p"), code: lines[7].contains("c"), boxes: if lines[7].split("/").len() == 2 { std.num.parse_u64(lines[7].split("/")[1]) ?? 0 } else { 0 } }
@@ -115,6 +126,13 @@ fn Sheet.whose(s: Sheet) -> str { if s.by is .Some(b) { b.label.clone() } else {
 
 /// What needs no picture: whether there is anything, the limit on lookups, and the first errand.
 pub fn begin(mut s: Sheet, now: u64) needs { app.device.Disk, app.host.Host, key_shares.Vc } {
+    if s.wish is .Some(w) {
+        if !app.stored.has_main() { s.over = .Some(.Failed); return }
+        if !w.make { if limited(mut s, now) is .Some(why) { s.step = .Says { text: why }; return } }
+        s.busy = true
+        s.errand = .Some(.Passkey { wish: w.clone() })
+        return
+    }
     if !s.address.is_empty() || (s.site.is_empty() && s.by.is_none()) {
         if s.site.is_empty() { s.step = .Says { text: s.t(NO_SITE) } }
         else if !app.stored.has_main() { s.step = .Says { text: s.t("No vault on this device") } }
@@ -140,7 +158,8 @@ pub fn tap(mut s: Sheet, move m: Tap, now: u64) needs { app.device.Disk, app.dev
     if s.over.is_some() { return }
     match move m {
         .Look => ()
-        .Close => s.over = .Some(.Nothing)
+        // "None found" of a passkey is not the person's no.
+        .Close => s.over = .Some(if s.none { .Failed } else { .Nothing })
         .Type { change } => { let _ = s.flow.typed.apply_change(change) }
         .Get => {
             if s.busy { return }
@@ -182,6 +201,17 @@ pub fn landed(mut s: Sheet, move got: Brought, was: Errand, now: u64) needs { ap
     match was {
         .Ask { site, .. } => { let a = g.says ?? Says.Unreachable; if a == .Listed { go_on(mut s, a, site, now) } else { s.says = .Some(a) } }
         .Link { .. } => hand_over(mut s, now)
+        .Passkey { wish } => {
+            if !g.asked { s.over = .Some(.Nothing); return }
+            if g.exists { s.step = .Says { text: s.t("Already saved in Vulti") }; return }
+            if !wish.make { app.throttle.record(g.key.is_some()) }
+            let .Some(k) = g.key else {
+                if wish.make { s.over = .Some(.Failed) } else { s.none = true; s.step = .Says { text: s.t("None found") } }
+                return
+            }
+            s.over = .Some(if answer_of(wish, k) is .Some(json) { .Passkey { json } } else { .Failed })
+            if wish.make { list_one(Key { rp_id: k.rp_id.clone(), credential_id: k.credential_id.clone(), user_handle: k.user_handle.clone(), user_name: k.user_name.clone() }) }
+        }
         .Named { .. } => {
             if !g.asked { return }
             app.throttle.record(!g.found.is_empty())
@@ -495,6 +525,16 @@ pub fn do_errand(e: Errand, words: app.words.Words, links: Option<(Vec<u8>, str)
                 b.linked = if linked.is_empty() { PAGE } else { linked.clone() }
                 b.found = found_at(if linked.is_empty() { page.clone() } else { linked }, now, "fill")
             } else if !guess.is_empty() { b.found = found_at(guess, now) }
+        }
+        .Passkey { wish } => {
+            // `app.fill`'s own: one check, and the new one kept for the next unlock and in this device's store.
+            let t: Task = if wish.make { .Make { rp_id: wish.rp_id.clone(), user_name: wish.user_name.clone(), user_handle: wish.user_handle.clone(), excluded: wish.ids.clone() } } else { .Keys { rp_id: wish.rp_id.clone(), allow: wish.ids.clone() } }
+            let g = run(move t, words, now)
+            b.asked = g.asked
+            b.exists = g.exists
+            b.key = std.mem.replace(mut g.made, .None)
+            if !wish.make && !g.keys.is_empty() { b.key = .Some(g.keys[0].clone()) }
+            g.wipe()
         }
         .Ask { site, by } => b.says = .Some(ask(site, by))
         .Link { site, by } => b.links = link(links, by, site, now)

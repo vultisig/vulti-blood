@@ -37,7 +37,14 @@ public final class FormTest {
         is("a page by http", Form.page(Arrays.asList(on("shop.example", "http", true), own)), null);
         is("a page that names no site", Form.page(Arrays.asList(on(null, "https", true), own)), null);
         is("no field", Form.page(Collections.emptyList()), null);
+        for (String t : new String[] {"04/28", "4/2028", "04-28", "0428", " 04 / 28 "}) is(t, Arrays.toString(Form.monthYear(t)), "[4, 28]");
+        for (String t : new String[] {"", "13/28", "00/28", "04/2", "April 28", "04/28/2030"}) is("no expiry: " + t, Form.monthYear(t), null);
+        is("a month by its number", Form.choice(new String[] {"Month", "1", "2", "3", "4"}, "04", 4, 0), 4);
+        is("a month by its number and name", Form.choice(new String[] {"MM", "03 - March", "04 - April"}, "04", 4, 0), 2);
+        is("a year of four digits", Form.choice(new String[] {"2026", "2027", "2028"}, "2028", 0, 28), 2);
+        is("a year of two", Form.choice(new String[] {"YY", "27", "28"}, "2028", 0, 28), 2);
+        is("no such choice", Form.choice(new String[] {"Visa", "Mastercard"}, "04", 4, 0), -1);
         System.out.println(good + " good, " + bad + " bad");
-        System.exit(bad == 0 && good == 29 ? 0 : 1);
+        System.exit(bad == 0 && good == 45 ? 0 : 1);
     }
 }

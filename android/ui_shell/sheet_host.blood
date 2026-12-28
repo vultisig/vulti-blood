@@ -16,6 +16,7 @@ const SERVES: u32 = 2
 const ASK: u32 = 3
 const RUN: u32 = 4
 const FORGET: u32 = 5
+const LISTS: u32 = 6
 
 fn seconds() -> u64 needs { std.sys.Clock } { (std.sys.Clock.wall().ns / 1000000000).to_u64() }
 
@@ -25,8 +26,9 @@ enum Deed {
     Land { was: app.fill.Errand, got: app.fill.Brought }
     Taps { taps: Vec<app.fill.Tap> }
     Known { by: app.fill.Caller, page: str }
+    Offered { origin: str, json: str }
 }
-struct Did { got: app.fill.Brought = app.fill.Brought {}, main: bool = false, known: str = "" }
+struct Did { got: app.fill.Brought = app.fill.Brought {}, main: bool = false, known: str = "", keys: Vec<app.fill.Key> = [] }
 
 /// All that one errand or one message of a sheet is done over: a table and keys of its own, for as long as it takes. `s`: `Sheet.none()` where it is about none.
 fn over_phone(folder: str, waits: bool, mut s: app.fill.Sheet, move d: Deed) -> Did needs { std.sys.Fs, std.sys.Clock, std.os.Libc, key_shares.Os, app.phone.Java } {
@@ -52,6 +54,7 @@ fn over_phone(folder: str, waits: bool, mut s: app.fill.Sheet, move d: Deed) -> 
                 .Run { errand, words } => done.got = app.fill.do_errand(errand, words, app.phone.links(), now)
                 .Land { was, got } => app.fill.landed(mut s, move got, was, now)
                 .Taps { taps } => { for m in move taps { app.fill.tap(mut s, move m, now) }; app.fill.look(mut s, now) }
+                .Offered { origin, json } => done.keys = app.fill.offered(origin, json)
                 .Known { by, page } => { done.main = app.stored.has_main(); done.known = if by.package.is_empty() { "" } else { app.fill.known(by, page, app.phone.links()) } }
             }
         }
@@ -87,6 +90,15 @@ pub fn phone_call(what: u32, n: u64, text: [u8]) -> u64 {
             app.phone.give(app.phone.frame([if d.main { "1" } else { "" }, d.known, guess, if served { page } else { "-" }]))
             return 1
         }
+        if what == LISTS && a.len() == 3 {
+            // The passkeys for a page: of each its id, its name and its site.
+            let none = app.fill.Sheet.none()
+            let d = over_phone(a[0], false, mut none, .Offered { origin: a[1].clone(), json: a[2].clone() })
+            let out: Vec<str> = []
+            for k in d.keys { out.push(passkey.base64url(k.credential_id)); out.push(k.user_name.clone()); out.push(k.rp_id.clone()) }
+            app.phone.give(app.phone.frame(out))
+            return 1
+        }
         if what == ASK && a.len() >= 4 { return first(a) }
         0
     }
@@ -111,10 +123,12 @@ fn lay(n: u64) -> u64 {
     std.hot.box_new<Lying>(Lying { sheet: move sheet, view: ui.android.Surface.new<app.fill.Tap>(1024, app.look.theme(false)), look: Showing {}, folder })
 }
 
-/// What goes back: `0`; `L`, whether it is the only one there can be, and the logins, five parts each; or `A`, a site and a page.
+/// What goes back: `0`, the person's no; `X`, it cannot be; `P` and a passkey's answer; `L`, whether it is the only one there can be, and the logins, five parts each; or `A`, a site and a page.
 fn told_of(o: app.fill.Over) -> Vec<u8> {
     match o {
         .Nothing => app.phone.frame(["0"])
+        .Failed => app.phone.frame(["X"])
+        .Passkey { json } => app.phone.frame(["P", json.clone()])
         .Add { site, page } => app.phone.frame(["A", site.clone(), page.clone()])
         .Logins { all, one } => {
             let x: Vec<str> = ["L", if one { "1" } else { "" }]

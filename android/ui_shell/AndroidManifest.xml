@@ -29,6 +29,13 @@
       <intent-filter><action android:name="android.intent.action.SEND"/><action android:name="android.intent.action.SEND_MULTIPLE"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="*/*"/></intent-filter>
       <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><data android:scheme="content" android:mimeType="*/*"/></intent-filter>
     </activity>
+    <!-- Passkeys, from Android 14 on. -->
+    <activity android:name=".PasskeyActivity" android:exported="false" android:excludeFromRecents="true" android:noHistory="true" android:theme="@style/Over" android:windowSoftInputMode="adjustResize"
+        android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|fontScale|density"/>
+    <service android:name=".Passkeys" android:exported="true" android:label="Vulti" android:permission="android.permission.BIND_CREDENTIAL_PROVIDER_SERVICE">
+      <intent-filter><action android:name="android.service.credentials.CredentialProviderService"/></intent-filter>
+      <meta-data android:name="android.credentials.provider" android:resource="@xml/passkeys"/>
+    </service>
     <service android:name=".Fill" android:exported="true" android:label="Vulti" android:permission="android.permission.BIND_AUTOFILL_SERVICE">
       <intent-filter><action android:name="android.service.autofill.AutofillService"/></intent-filter>
       <meta-data android:name="android.autofill" android:resource="@xml/autofill"/>

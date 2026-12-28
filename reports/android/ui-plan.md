@@ -60,8 +60,8 @@
 | Save from a form | **seen**: Android asks, and the app's own form opens with the site, the name and the password |
 | Share sheet: Get or a new login for a page; files, "Open with" | **seen**: a login to copy from, the form with the page's address, one file into its form, two kept for the next unlock. The files stay in memory |
 | `otpauth:` links | **seen**, waiting for the unlock. `vulti.org/c` links: built, not seen |
-| Cards into a form (`CardFill.kt`) | not begun: it needs the open vault |
-| Passkeys for other apps (Credential Manager, Android 14) | not begun; the core of it is there (`app.fill`) |
+| Cards into a form (`CardFill.kt`) | built, not seen: only while a vault is open beside the page, in split screen, as in the released app. Which field gets what is tested on the JVM |
+| Passkeys for browsers (Credential Manager, Android 14) | **seen** on an Android 14 emulator, with an app that asks as a browser does: made, listed, signed in with, and the signature found good by OpenSSL. Another site's page, a page by http and an app that is no listed browser are offered nothing. Without AndroidX: its formats alone. A real browser: phone |
 | The watch (Wear OS), and it helping to unlock over Bluetooth | not begun here |
 | Widgets | the released app has none |
 
@@ -78,13 +78,17 @@
 
 ## Tests of Android's own part
 
-`android/ui_shell/tests/test.sh`, on Linux: the sheet over other apps on `blood/ui_app`'s test vault, with the released app's own cases for which app may have which site's logins, 7 tests; and the rules of forms on the JVM, 29 checks. `broken.sh` spoils 11 rules one by one, and all 11 are seen.
+`android/ui_shell/tests/test.sh`, on Linux: the sheet over other apps on `blood/ui_app`'s test vault, with the released app's own cases for which app may have which site's logins and what a page may ask of a passkey, 10 tests; and the rules of forms on the JVM, 45 checks. `broken.sh` spoils 16 rules one by one, and all 16 are seen.
 
 ## Faults found on the way
 
 - Blood's `std` asks the running kernel, not the target, how `struct stat` is laid out. On an x86-64 emulator that translates arm64 every file then reads as no file. A phone is not affected. Told to the fork's session; `uname.c` stands in.
 
 - **Mine, mended:** letters typed quickly were lost (`te` of `test phrase nine lamps`), because the entry sent the app a message between two keystrokes, which made the tree stale. Such messages now go in only right before a frame; the toolkit has a test for it.
+
+## Downloaded for it
+
+Android 14's emulator image, `x86_64-34_r04.zip` from dl.google.com, SHA-256 b57f6386…9cb2b3 (its SHA-1 is Google's own); and AndroidX's `credentials-1.6.0.aar`, which the released app uses, SHA-256 90519225…c3cf227, only to read its formats: none of it is in the app.
 
 ## How it is run here
 

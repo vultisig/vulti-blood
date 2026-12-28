@@ -93,10 +93,77 @@ fn taps(mut s: app.fill.Sheet, move m: app.fill.Tap, now: u64) needs { app.devic
 fn end_of(s: app.fill.Sheet) -> str {
     let .Some(o) = s.over else { return "-" }
     match o {
-        .Nothing => "nothing", .Add { site, page } => "add $site $page"
+        .Nothing => "nothing", .Failed => "failed", .Passkey { .. } => "a passkey", .Add { site, page } => "add $site $page"
         .Logins { all, one } => { let out = if one { "one" } else { "all" }; for g in all { out = "$out | ${g.username} ${g.password} ${if g.code.is_empty() { "-" } else { "code" }}" }; out }
     }
 }
+// ------------------------------------------------------------- passkeys
+
+test "over another app: which page may use a site's passkeys" {
+    assert app.fill.may_use("shop.example", "https://login.shop.example") && app.fill.may_use("login.shop.example", "https://login.shop.example:443") && app.fill.may_use("Shop.Example", "https://shop.example")
+    for (rp, origin) in [("login.shop.example", "https://shop.example"), ("shop.example", "https://evilshop.example"), ("shop.example", "http://shop.example"), ("co.uk", "https://bank.co.uk"), ("other.example", "https://shop.example"), ("shop.example", ""), ("", "https://shop.example")] { assert !app.fill.may_use(rp, origin) }
+}
+const NEW: str = "{\"rp\":{\"id\":\"Shop.Example\",\"name\":\"Shop\"},\"user\":{\"id\":\"Bwg\",\"name\":\"bob@shop\",\"displayName\":\"Bob\"},\"challenge\":\"AQIDBA\",\"pubKeyCredParams\":[{\"type\":\"public-key\",\"alg\":-8},{\"type\":\"public-key\",\"alg\":-7}],\"excludeCredentials\":[{\"type\":\"public-key\",\"id\":\"CQk\"}]}"
+const IN: str = "{\"rpId\":\"login.shop.example\",\"challenge\":\"BQ\",\"allowCredentials\":[{\"type\":\"public-key\",\"id\":\"CQk\"}]}"
+fn read_new(json: str, origin: str = "https://shop.example") -> Option<app.fill.Wish> { app.fill.wish_of(true, origin, json, [], "") }
+test "over another app: what a page asks of a passkey" {
+    let w = read_new(NEW) ?? { assert false; return }
+    assert w.rp_id == "shop.example" && w.user_handle == [7, 8] && w.user_name == "bob@shop" && w.challenge == [1, 2, 3, 4] && w.ids == [[9, 9]] && w.hash.is_empty()
+    // No kind of key that is made here; the page's own host where it names no site; its words are never another site's.
+    assert read_new(NEW.replace("\"alg\":-7", "\"alg\":-257")).is_none()
+    assert (read_new(NEW.replace("\"id\":\"Shop.Example\",", ""), "https://www.shop.example") ?? w).rp_id == "www.shop.example"
+    assert read_new(NEW, "https://evil.example").is_none() && read_new(NEW, "").is_none()
+    for t in ["", "[]", "{}", NEW.replace("\"id\":\"Bwg\"", "\"id\":\"\""), NEW.replace("Bwg", "B!g"), NEW.replace("\"challenge\"", "\"x\"")] { assert read_new(t).is_none() }
+    let at = "https://login.shop.example"
+    let g = app.fill.wish_of(false, at, IN, std.Vec.zeroed_u8(32), "CQk") ?? { assert false; return }
+    assert g.rp_id == "login.shop.example" && g.challenge == [5] && g.ids == [[9, 9]] && g.hash.len() == 32
+    // One that the page does not take, none, and another page.
+    assert app.fill.wish_of(false, at, IN, [], "CQo").is_none() && app.fill.wish_of(false, at, IN, [], "").is_none() && app.fill.wish_of(false, "https://shop.example", IN, [], "CQk").is_none()
+}
+
+fn b64(json: str, key: str) -> Vec<u8> { let d = key_shares.sjson.Doc.parse_text(std.bytes.of_str(json), key_shares.sjson.Limits {}) ?? { return [] }; let o = d.root(); let v = o.get(key) ?? { return [] }; std.enc.base64_decode_vec(std.bytes.of_str(v.own() ?? ""), .UrlNoPad) ?? [] }
+fn inner(json: str) -> str { let at = json.find("\"response\":") ?? 0; let to = json.find(",\"clientExtensionResults\"") ?? json.len(); json[at + 11..to].clone() }
+
+fn over_pages(person: std.sync.Shared<std.sync.Mutex<app.d_work_tests.Person>>, heard: std.sync.Shared<std.sync.Mutex<Vec<str>>>) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc } {
+    let (page, now) = ("https://shop.example", T0 + 200)
+    let sites: Vec<(str, Vec<u8>)> = []
+    provide { Web(sites, heard) } {
+        // Made after one check, at once in the list, and its answer has all that a page reads.
+        let s = starts(["make", page.clone(), NEW, "", ""], now)
+        assert app.d_work_tests.asked(person) == "Save a passkey for shop.example"
+        let made = if s.over is .Some(.Passkey { json }) { json.clone() } else { "" }
+        let r = inner(made)
+        assert made.contains("\"type\":\"public-key\"") && made.contains("\"rk\":true") && r.contains("\"publicKeyAlgorithm\":-7")
+        assert std.text.from_utf8_lossy(b64(r, "clientDataJSON")) == "{\"challenge\":\"AQIDBA\",\"crossOrigin\":false,\"origin\":\"https://shop.example\",\"type\":\"webauthn.create\"}"
+        assert b64(r, "publicKey").len() == 91 && b64(r, "authenticatorData").len() > 37 && b64(r, "attestationObject").len() > b64(r, "authenticatorData").len()
+        let id = b64(made, "id")
+        let seen = app.fill.offered(page, "{\"rpId\":\"shop.example\",\"challenge\":\"BQ\"}")
+        assert seen.len() == 1 && seen[0].credential_id == id && seen[0].user_name == "bob@shop" && seen[0].user_handle == [7, 8]
+        // Not for a page of another site, nor where the page takes others alone.
+        assert app.fill.offered("https://evil.example", "{\"rpId\":\"shop.example\",\"challenge\":\"BQ\"}").is_empty() && app.fill.offered(page, "{\"allowCredentials\":[{\"id\":\"CQk\"}]}").is_empty()
+        // The account has it: not made twice.
+        let name = passkey.base64url(id)
+        let s = starts(["make", page.clone(), NEW.replace("CQk", name), "", ""], now)
+        assert end_of(s) == "-" && s.title() == "Already saved in Vulti"
+        taps(mut s, .Close, now)
+        assert end_of(s) == "nothing"
+        // It signs in after a check of its own.
+        let _ = app.d_work_tests.asked(person)
+        let s = starts(["sign", page.clone(), "{\"challenge\":\"BQ\"}", "", name.clone()], now)
+        assert app.d_work_tests.asked(person) == "Sign in to shop.example"
+        let done = if s.over is .Some(.Passkey { json }) { json.clone() } else { "" }
+        let r = inner(done)
+        assert b64(done, "rawId") == id && b64(r, "userHandle") == [7, 8] && b64(r, "authenticatorData").len() == 37 && b64(r, "signature").len() > 60
+        assert std.text.from_utf8_lossy(b64(r, "clientDataJSON")).contains("webauthn.get")
+        // One that is not here: said, and it is no person's no.
+        let s = starts(["sign", page.clone(), "{\"challenge\":\"BQ\"}", "", "CQk"], now)
+        assert s.title() == "None found" && end_of(s) == "-"
+        taps(mut s, .Close, now)
+        assert end_of(s) == "failed"
+        assert app.fill.Sheet.open(["sign", "https://evil.example", "{\"rpId\":\"shop.example\",\"challenge\":\"BQ\"}", "", name.clone()], app.words.Words.english()).is_none()
+    }
+}
+
 /// A day goes by, and the lookups may be as many again.
 fn later(b: std.sync.Shared<std.sync.Mutex<app.throttle_tests.Bench>>) { std.sync.Shared.with_mutex<app.throttle_tests.Bench, ()>(b, |mut x: app.throttle_tests.Bench| { x.boot += 86400.0 }) }
 fn sheet_says(s: app.fill.Sheet) -> str { "${s.title()} | ${if s.busy { "busy" } else { "still" }} | ${s.held.len()}" }
@@ -198,10 +265,12 @@ fn person_refuses(heard: std.sync.Shared<std.sync.Mutex<Vec<str>>>) needs { app.
     provide { Web(sites, heard) } {
         assert end_of(starts(line("bank.com", "", "", "up/0"), T0 + 200)) == "nothing"
         assert end_of(starts(line("", REAL, "bank.com", "up/0"), T0 + 200)) == "nothing"
+        assert end_of(starts(["make", "https://shop.example", NEW, "", ""], T0 + 200)) == "nothing" && app.fill.listed_here().is_empty()
+        assert end_of(starts(["sign", "https://shop.example", "{\"challenge\":\"BQ\"}", "", "CQk"], T0 + 200)) == "nothing"
     }
 }
 
-fn play_sheet(says: bool) needs { std.sys.Fs, std.os.Libc, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+fn play_sheet(says: bool, keys: bool = false) needs { std.sys.Fs, std.os.Libc, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     let k = app.core_tests.soft()?
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     let person = std.sync.Shared.new_mutex<app.d_work_tests.Person>(app.d_work_tests.Person { says: true, asked: [] })
@@ -213,10 +282,11 @@ fn play_sheet(says: bool) needs { std.sys.Fs, std.os.Libc, key_shares.Vc, std.sy
         app.call.end(u)
         let _ = app.d_work_tests.asked(person)
         std.sync.Shared.with_mutex<app.d_work_tests.Person, ()>(person, |mut p: app.d_work_tests.Person| { p.says = says })
-        if says { over_forms(person, heard, b) } else { person_refuses(heard) }
+        if keys { over_pages(person, heard) } else if says { over_forms(person, heard, b) } else { person_refuses(heard) }
         s.close()
     }
 }
 
 test "over another app: what goes back to a browser's form, to an app's and for a shared page" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play_sheet(true)? } }
 test "over another app: the person's no gives nothing" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play_sheet(false)? } }
+test "over another app: a passkey is made, listed and used" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play_sheet(true, true)? } }

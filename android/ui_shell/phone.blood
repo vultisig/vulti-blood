@@ -47,6 +47,7 @@ const BESIDE: i32 = 43
 const OVER: i32 = 44
 const HANDED: i32 = 45
 const LENT: i32 = 46
+const CARDS_ARE: i32 = 47
 
 /// What `EV_EXTERNAL` says: an answer is there; the time asked for by `wake` is over; the app is no longer in front; it is again.
 pub const RANG: i32 = 1
@@ -56,6 +57,8 @@ pub const SHOWN: i32 = 4
 /// Something came from elsewhere (`handed`); an errand of the sheet's is done, and its answer's number is the text.
 pub const HANDS: i32 = 5
 pub const DONE: i32 = 6
+/// A card's form is somewhere: `cards_are` answers.
+pub const CARDS: i32 = 7
 
 /// SECRET, some of it: the caller wipes it. None: no.
 fn asked(what: i32, a: [u8], b: [u8]) -> Option<Vec<u8>> needs { Java } {
@@ -101,6 +104,8 @@ pub fn links() -> Option<(Vec<u8>, str)> needs { Java } {
     .Some((b[4..4 + n].to_vec(), std.text.from_utf8_lossy(b[4 + n..])))
 }
 pub fn keep_links(l: (Vec<u8>, str)) needs { Java } { let b = big4(l.0.len()); b.push_bytes(l.0); b.push_bytes(std.bytes.of_str(l.1)); let _ = asked(LINKS, b, []) }
+/// SECRET: the caller wipes it.
+pub fn cards_are(b: [u8]) needs { Java } { let _ = asked(CARDS_ARE, [], b) }
 /// What a host says of its apps. Empty: it has no such file. None: no answer.
 pub fn site_file(host: str) -> Option<Vec<u8>> needs { Java } { asked(FILE, std.bytes.of_str(host), []) }
 /// `n` to `blood_phone_call` (RUN) on a thread that may wait, and its answer to the sheet's view as `DONE`.
@@ -270,7 +275,7 @@ pub fn place(at: Option<(ui.Rect, f32)>) needs { Java } {
 pub layer Handset(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, desk: std.sync.Shared<std.sync.Mutex<Desk>>): app.host.Host needs { Java, std.sys.Fs, std.os.Libc } {
     fn start(move job: ui_shell.jobs.Job) -> u64 {
         let codes = job is .Code { .. }
-        let n = started(move job)
+        let n = started(move job, root)
         if codes && n != 0 { std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| d.codes.push(n)) }
         n
     }
@@ -328,7 +333,7 @@ fn begin(what: u8, move a: Vec<u8>, move b: Vec<u8>) -> u64 needs { Java } {
     (len4(n, 0) << 32) | len4(n, 4)
 }
 
-fn started(move job: ui_shell.jobs.Job) -> u64 needs { Java } {
+fn started(move job: ui_shell.jobs.Job, root: str) -> u64 needs { Java, std.sys.Fs, std.os.Libc } {
     match move job {
         .Open { ask, most } => begin(1, big(most), std.bytes.of_str(match ask.kind { .Image => "image/*", _ => "" }))
         .Save { name, bytes } => begin(2, std.bytes.of_str(name), move bytes)
@@ -352,6 +357,14 @@ fn started(move job: ui_shell.jobs.Job) -> u64 needs { Java } {
         .Camera => begin(17, [], [])
         .CameraStop { .. } => begin(18, [], [])
         .Code { image } => begin(16, big(CODE_SIDE), move image)
+        .List { passkeys, .. } => {
+            // Which passkeys Android's sheet may show; what has a code is of no use to it.
+            let all: Vec<app.fill.Key> = []
+            for k in passkeys { all.push(app.fill.Key { rp_id: k.site.clone(), credential_id: k.id.clone(), user_handle: k.handle.clone(), user_name: k.user.clone() }) }
+            provide { app.device.Folder(root.clone()) } { app.fill.list_these(all) }
+            0
+        }
+        .ListClear => { provide { app.device.Folder(root.clone()) } { app.device.Disk.remove(app.fill.LIST) }; 0 }
         x => { app.host.spent(move x); 0 }
     }
 }

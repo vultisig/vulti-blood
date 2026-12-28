@@ -11,6 +11,7 @@ import android.text.InputType;
 import android.util.Pair;
 import android.view.View;
 import android.view.autofill.AutofillId;
+import android.view.autofill.AutofillValue;
 
 import java.net.IDN;
 import java.security.MessageDigest;
@@ -48,8 +49,11 @@ final class Form {
     List<AutofillId> user = new ArrayList<>(), password = new ArrayList<>(), code = new ArrayList<>(), boxes = new ArrayList<>();
     /** What was typed, to save. */
     String typedUser = "", typedPassword = "";
-    /** It asks for a card's number. */
-    boolean card;
+    /** A card's fields by their kind (NUMBER and the rest). */
+    final Map<Integer, List<ViewNode>> cards = new HashMap<>();
+    /** It asks for a card's number, and for no password. */
+    boolean card() { return cards.containsKey(NUMBER) && password.isEmpty(); }
+    AutofillId[] cardIds() { List<AutofillId> all = new ArrayList<>(); for (List<ViewNode> l : cards.values()) for (ViewNode n : l) all.add(n.getAutofillId()); return all.toArray(new AutofillId[0]); }
     private boolean hinted;
 
     /** An app that no site is linked to is offered a login on a sign-in form only: many have a field for an address or a code. */
@@ -97,7 +101,7 @@ final class Form {
             if (n.getVisibility() == View.VISIBLE) {
                 // A card's fields first, of any kind: the name of a security code reads like a code's.
                 int card = card(n);
-                if (card != 0) { if (card == NUMBER) this.card = true; }
+                if (card != 0) cards.computeIfAbsent(card, k -> new ArrayList<>()).add(n);
                 else if (n.getAutofillType() == View.AUTOFILL_TYPE_TEXT) (isCode(n) ? codes : isPassword(n) ? passwords : isUser(n) ? users : text).add(n);
             }
         }
@@ -151,7 +155,7 @@ final class Form {
         return (n.getInputType() & InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT && (way == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS || way == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS);
     }
 
-    // A card's fields (CardFill.kt). Only the number's matters yet: with one, no login is offered.
+    // A card's fields (CardFill.kt).
     static final int NUMBER = 1, CVV = 2, MONTH = 3, YEAR = 4, EXPIRY = 5, HOLDER = 6;
     private static final Object[][] BY_HINT = {{"creditcardnumber", NUMBER}, {"cc-number", NUMBER}, {"creditcardsecuritycode", CVV}, {"cc-csc", CVV}, {"creditcardexpirationmonth", MONTH}, {"cc-exp-month", MONTH},
         {"creditcardexpirationyear", YEAR}, {"cc-exp-year", YEAR}, {"creditcardexpirationdate", EXPIRY}, {"cc-exp", EXPIRY}, {"cc-name", HOLDER}, {"creditcardholdername", HOLDER}};
@@ -170,6 +174,58 @@ final class Form {
         for (Object[] x : BY_HINT) if (h.contains(x[0])) return (Integer) x[1];
         for (Object[] x : BY_NAME) for (String s : names) if (((Pattern) x[0]).matcher(s).find()) return (Integer) x[1];
         return 0;
+    }
+
+    private static final Pattern EXPIRY_IS = Pattern.compile("^\\s*(\\d{1,2})\\s*[/\\-. ]?\\s*(\\d{2}|\\d{4})\\s*$");
+    /** Month and year of two digits out of "MM/YY", "MM/YYYY", "MM-YY" or "MMYY"; null: it is none. */
+    static int[] monthYear(String t) {
+        java.util.regex.Matcher m = EXPIRY_IS.matcher(t);
+        if (!m.find()) return null;
+        int month = Integer.parseInt(m.group(1));
+        return month >= 1 && month <= 12 ? new int[] {month, Integer.parseInt(m.group(2)) % 100} : null;
+    }
+    /** Which choice of a list says it; -1: none. `month` or `year`: 0 where it is not about one. */
+    static int choice(CharSequence[] all, String text, int month, int year) {
+        for (int i = 0; all != null && i < all.length; i++) {
+            String o = all[i].toString().trim();
+            int n = o.matches("\\d{1,9}") ? Integer.parseInt(o) : -1;
+            if (o.equals(text) || (month > 0 && n == month) || (year > 0 && n >= 0 && n % 100 == year && (o.length() == 2 || o.length() == 4)) || (month > 0 && o.startsWith(String.format("%02d", month)))) return i;
+        }
+        return -1;
+    }
+    private static AutofillValue value(ViewNode n, String text, int month, int year) {
+        switch (n.getAutofillType()) {
+            case View.AUTOFILL_TYPE_TEXT: return AutofillValue.forText(text);
+            case View.AUTOFILL_TYPE_LIST: { int i = choice(n.getAutofillOptions(), text, month, year); return i < 0 ? null : AutofillValue.forList(i); }
+            case View.AUTOFILL_TYPE_DATE: {
+                if (month == 0 || year == 0) return null;
+                java.util.Calendar c = java.util.Calendar.getInstance();
+                c.clear();
+                c.set(2000 + year, month - 1, 1);
+                return AutofillValue.forDate(c.getTimeInMillis());
+            }
+            default: return null;
+        }
+    }
+    /** What one card puts in these fields. */
+    Map<AutofillId, AutofillValue> with(String number, String expiry, String cvv, String holder) {
+        Map<AutofillId, AutofillValue> out = new java.util.LinkedHashMap<>();
+        int[] my = monthYear(expiry);
+        int m = my == null ? 0 : my[0], y = my == null ? 0 : my[1];
+        for (Map.Entry<Integer, List<ViewNode>> e : cards.entrySet()) for (ViewNode n : e.getValue()) {
+            AutofillValue v = null;
+            switch (e.getKey()) {
+                case NUMBER: if (!number.isEmpty()) v = value(n, number, 0, 0); break;
+                case CVV: if (!cvv.isBlank()) v = value(n, cvv.trim(), 0, 0); break;
+                case HOLDER: if (!holder.isBlank()) v = value(n, holder.trim(), 0, 0); break;
+                case EXPIRY: if (my != null) v = value(n, String.format("%02d/%02d", m, y), m, y); break;
+                case MONTH: if (my != null) v = value(n, String.format("%02d", m), m, 0); break;
+                case YEAR: if (my != null) v = value(n, most(n) >= 1 && most(n) <= 3 ? String.format("%02d", y) : String.valueOf(2000 + y), 0, y); break;
+                default:
+            }
+            if (v != null) out.put(n.getAutofillId(), v);
+        }
+        return out;
     }
 
     // ------------------------------------------------------------- whose it is
@@ -228,9 +284,11 @@ final class Form {
 
     /** Every certificate of it is on the list where it has several at once; else one it has or had. */
     static boolean listed(Context c, String name) {
+        try { return listed(name, c.getPackageManager().getPackageInfo(name, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo); } catch (Exception e) { return false; }
+    }
+    static boolean listed(String name, SigningInfo s) {
         Set<String> right = BROWSERS.get(name);
         try {
-            SigningInfo s = c.getPackageManager().getPackageInfo(name, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo;
             if (right == null || s == null) return false;
             if (s.hasMultipleSigners()) { for (Signature x : s.getApkContentsSigners()) if (!right.contains(sha(x))) return false; return true; }
             for (Signature x : s.getSigningCertificateHistory()) if (right.contains(sha(x))) return true;

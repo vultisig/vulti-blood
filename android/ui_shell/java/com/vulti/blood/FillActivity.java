@@ -22,7 +22,7 @@ import org.bloodlang.ui.BloodView;
  * has to be asked or shown is Blood's sheet (sheet.blood).
  */
 public class FillActivity extends Activity {
-    static final String PICK = "pick";
+    static final String PICK = "pick", CARDS = "cards";
     private Form form;
     private boolean started;
     boolean elsewhere;
@@ -37,8 +37,9 @@ public class FillActivity extends Activity {
         // Made anew by Android: what was asked for is over.
         if (state != null) { finish(); return; }
         if (elsewhere = elsewhere()) return;
-        if (asks() == null) finish();
+        if (!cards() && asks() == null) finish();
     }
+    private boolean cards() { return getIntent().getBooleanExtra(CARDS, false); }
 
     /** It is for the app itself, and this one is only the way to it. */
     boolean elsewhere() { return false; }
@@ -59,6 +60,7 @@ public class FillActivity extends Activity {
         started = true;
         Phone.over(this);
         String[] a = asks();
+        if (cards()) { Phone.beside(() -> { String[] all = Phone.checked(Phone.words(this, "Fill a card")[0]) ? Phone.cards(true) : new String[0]; runOnUiThread(() -> { carded(all); finish(); }); }); return; }
         Phone.beside(() -> {
             long n = Phone.sheet(this, a);
             byte[] end = n == 0 ? Phone.given() : null;
@@ -78,7 +80,7 @@ public class FillActivity extends Activity {
     }
 
     /** The parts of `told_of` (sheet_host.blood). */
-    final void over(String[] a) {
+    void over(String[] a) {
         if (isFinishing()) return;
         if (a.length > 0 && a[0].equals("L")) filled(a);
         else if (a.length == 3 && a[0].equals("A")) startActivity(Phone.saving(this, a[1], "", "", a[2]));
@@ -99,6 +101,15 @@ public class FillActivity extends Activity {
             back = r.build();
         }
         setResult(RESULT_OK, new Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, back));
+    }
+
+    /** Of each its name, number, expiry, code and holder, out of the open vault; there may be none any more. */
+    private void carded(String[] a) {
+        if (isFinishing() || form == null) return;
+        FillResponse.Builder r = new FillResponse.Builder();
+        boolean any = false;
+        for (int i = 0; i + 5 <= a.length; i += 5) { Dataset d = Fill.card(this, form, a[i], a[i + 1], a[i + 2], a[i + 3], a[i + 4]); if (d != null) { r.addDataset(d); any = true; } }
+        if (any) setResult(RESULT_OK, new Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, r.build()));
     }
 
     static boolean dark(Activity a) { return (a.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES; }

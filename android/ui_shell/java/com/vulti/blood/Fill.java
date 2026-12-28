@@ -24,6 +24,7 @@ import android.widget.RemoteViews;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -45,21 +46,28 @@ public final class Fill extends AutofillService {
 
     private FillResponse answer(AssistStructure s) {
         Form f = Form.of(this, s);
-        // A card's form is not served yet: the app does while a vault is open.
-        if ((f.card && f.password.isEmpty()) || f.ids().length == 0 || (f.site.isEmpty() && f.app.isEmpty())) return null;
+        // A card only while a vault is open here, beside the page: what a locked phone has to hand holds none whole.
+        if (f.card()) return Phone.cards(false).length == 0 ? null : opens(f.cardIds(), Phone.words(this, "Vulti: fill a card")[0], new Intent(this, FillActivity.class).putExtra(FillActivity.CARDS, true)).build();
+        if (f.ids().length == 0 || (f.site.isEmpty() && f.app.isEmpty())) return null;
         String[] is = Phone.serves(this, f);
         if (is == null || is[3].equals("-") || (f.site.isEmpty() && !f.signIn() && is[1].isEmpty())) return null;
         SaveInfo save = saves(f);
         if (is[0].isEmpty()) return null;
         String name = !f.site.isEmpty() ? f.site : !is[3].isEmpty() ? is[3] : f.label;
-        RemoteViews row = row(this, Phone.words(this, f.user.isEmpty() && f.password.isEmpty() ? "Vulti: code for {0}" : "Vulti: Get {0}")[0].replace("{0}", name), false);
-        // Mutable: Android puts the form into it, which FillActivity reads again.
-        IntentSender open = PendingIntent.getActivity(this, codes.getAndIncrement(), new Intent(this, FillActivity.class), PendingIntent.FLAG_CANCEL_CURRENT | PendingIntent.FLAG_MUTABLE).getIntentSender();
-        FillResponse.Builder out = new FillResponse.Builder();
-        if (Build.VERSION.SDK_INT >= 33) out.setAuthentication(f.ids(), open, new Presentations.Builder().setMenuPresentation(row).build());
-        else out.setAuthentication(f.ids(), open, row);
+        FillResponse.Builder out = opens(f.ids(), Phone.words(this, f.user.isEmpty() && f.password.isEmpty() ? "Vulti: code for {0}" : "Vulti: Get {0}")[0].replace("{0}", name), new Intent(this, FillActivity.class));
         if (save != null) out.setSaveInfo(save);
         return out.build();
+    }
+
+    /** One row, which opens Vulti over the page. */
+    private FillResponse.Builder opens(AutofillId[] ids, String said, Intent i) {
+        RemoteViews row = row(this, said, false);
+        // Mutable: Android puts the form into it, which FillActivity reads again.
+        IntentSender open = PendingIntent.getActivity(this, codes.getAndIncrement(), i, PendingIntent.FLAG_CANCEL_CURRENT | PendingIntent.FLAG_MUTABLE).getIntentSender();
+        FillResponse.Builder out = new FillResponse.Builder();
+        if (Build.VERSION.SDK_INT >= 33) out.setAuthentication(ids, open, new Presentations.Builder().setMenuPresentation(row).build());
+        else out.setAuthentication(ids, open, row);
+        return out;
     }
 
     /** With a code alone there is nothing to save. */
@@ -110,6 +118,16 @@ public final class Fill extends AutofillService {
             if (Build.VERSION.SDK_INT >= 33) b.setField(ids.get(k), new Field.Builder().setValue(AutofillValue.forText(values.get(k))).build());
             else b.setValue(ids.get(k), AutofillValue.forText(values.get(k)));
         }
+        return b.build();
+    }
+
+    /** One card; null: nothing here takes any of it. */
+    static Dataset card(Context c, Form f, String name, String number, String expiry, String cvv, String holder) {
+        Map<AutofillId, AutofillValue> all = f.with(number, expiry, cvv, holder);
+        if (all.isEmpty()) return null;
+        RemoteViews row = row(c, name, false);
+        Dataset.Builder b = Build.VERSION.SDK_INT >= 33 ? new Dataset.Builder(new Presentations.Builder().setMenuPresentation(row).build()) : new Dataset.Builder(row);
+        for (Map.Entry<AutofillId, AutofillValue> e : all.entrySet()) if (Build.VERSION.SDK_INT >= 33) b.setField(e.getKey(), new Field.Builder().setValue(e.getValue()).build()); else b.setValue(e.getKey(), e.getValue());
         return b.build();
     }
 

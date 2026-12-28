@@ -57,14 +57,14 @@ final class Phone {
 
     // What `ask` is asked. phone.blood: `Op`.
     private static final int KEYS = 1, AGREE = 2, SIGN = 3, PERSON = 4, QUICK = 5, SITE = 7, MAIL = 8, WHEN = 9, SIZE = 10, NUMBER = 11, NAME = 12, REMIND = 13, VERSION = 14,
-            WAKE = 16, RING = 17, SETTINGS = 18, START = 20, ANSWER = 21, LEAVE = 22, AWAKE = 23, ASSET = 24, FRAME = 25, PLACE = 26, PASSKEY = 27, FINISH = 28, ANNOUNCE = 30, LOOK = 31, NEXT = 32, END = 33, CHANGES = 34, GIVE = 40, LINKS = 41, FILE_OF = 42, BESIDE = 43, OVER = 44, HANDED = 45, LENT = 46;
+            WAKE = 16, RING = 17, SETTINGS = 18, START = 20, ANSWER = 21, LEAVE = 22, AWAKE = 23, ASSET = 24, FRAME = 25, PLACE = 26, PASSKEY = 27, FINISH = 28, ANNOUNCE = 30, LOOK = 31, NEXT = 32, END = 33, CHANGES = 34, GIVE = 40, LINKS = 41, FILE_OF = 42, BESIDE = 43, OVER = 44, HANDED = 45, LENT = 46, CARDS_ARE = 47;
     // The jobs of START. phone.blood: `start`.
     private static final int OPEN = 1, SAVE = 2, FOLDER = 3, PHOTOS = 4, SHARE = 5, PIXELS = 6, PAGE = 7, PNG = 8, JPEG = 9, PHOTO = 10, WRITE = 11, WHERE = 12, FETCH = 13, RANGE = 14, NOTIFY = 15, CODE = 16, CAMERA = 17, CAMERA_STOP = 18;
     // What an answer begins with. phone.blood: `answered`.
     static final byte NO = 2, FAILED = 4, CAMERA_IS = 13;
     private static final byte YES = 1, CANCELLED = 3, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, BYTES = 10, PIXELS_ARE = 11, PHOTOS_ARE = 12;
     /** Events for the view (`EV_EXTERNAL`). phone.blood has them too. */
-    static final int RANG = 1, WOKE = 2, HIDDEN = 3, SHOWN = 4, HANDS = 5, DONE = 6;
+    static final int RANG = 1, WOKE = 2, HIDDEN = 3, SHOWN = 4, HANDS = 5, DONE = 6, CARDS = 7;
 
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static final ExecutorService beside = Executors.newCachedThreadPool();
@@ -147,6 +147,7 @@ final class Phone {
                 }
                 case OVER: { FillActivity o = over; String[] p = parts(b); main.post(() -> { if (o != null) o.over(p); }); return yes(true); }
                 case HANDED: { byte[] had = handed; handed = null; return had; }
+                case CARDS_ARE: cards.offer(b.clone()); return yes(true);
                 case LENT: { byte[] f = lent.get(read(a).getLong()); return f == null ? null : b.length == 0 ? ByteBuffer.allocate(8).putLong(f.length == 0 && tooLong.contains(read(a).getLong()) ? Long.MAX_VALUE : f.length).array() : tooLong.contains(read(a).getLong()) ? null : f.clone(); }
                 case START: return start(a[0], Arrays.copyOfRange(a, 1, a.length), b.clone());
                 case ANSWER: return answer(read(a).getLong());
@@ -188,7 +189,7 @@ final class Phone {
     // ------------------------------------------------------------- over another app
 
     // What `blood` is asked. sheet_host.blood has the same numbers.
-    private static final int SAY = 1, SERVES = 2, ASK = 3, RUN = 4, FORGET = 5;
+    private static final int SAY = 1, SERVES = 2, ASK = 3, RUN = 4, FORGET = 5, LISTS = 6;
     /** To Blood, never on the main thread; what there is to say of it is in `given`, on the same thread. phone.c. */
     private static native long blood(int what, long n, byte[] a);
     private static final ThreadLocal<byte[]> given = new ThreadLocal<>();
@@ -247,6 +248,8 @@ final class Phone {
         String[] p = blood(SERVES, 0, frame(folder(c), f.app, f.signers, f.past, f.page, "")) == 0 ? null : parts(given());
         return p == null || p.length != 4 ? null : p;
     }
+    /** The passkeys for a page, before any check: of each its id, its name and its site. */
+    static String[] offered(Context c, String origin, String json) { ready(c); return blood(LISTS, 0, frame(folder(c), origin, json)) == 0 ? new String[0] : parts(given()); }
     /** 0: it is over, and `given` has its end. */
     static long sheet(FillActivity a, String[] lines) {
         ready(a);
@@ -266,6 +269,17 @@ final class Phone {
         handed = mine;
         main.postDelayed(() -> { if (handed == mine) { handed = null; wipe(mine); } }, 300_000);
     }
+
+    /** What the open vault has for a card's form: `all` of it, SECRET, or only whether it has any. Nothing where none is open, or the app is busy for 3 seconds. */
+    private static final java.util.concurrent.ArrayBlockingQueue<byte[]> cards = new java.util.concurrent.ArrayBlockingQueue<>(1);
+    static synchronized String[] cards(boolean all) {
+        BloodView v = view;
+        byte[] old = cards.poll();
+        wipe(old);
+        if (v == null || !v.postEvent(CARDS, new byte[] {(byte) (all ? 1 : 0)})) return new String[0];
+        try { byte[] b = cards.poll(3, java.util.concurrent.TimeUnit.SECONDS); return b == null ? new String[0] : parts(b); } catch (InterruptedException e) { return new String[0]; }
+    }
+    static boolean checked(String title) { try { return person(title); } catch (InterruptedException e) { return false; } }
 
     /** Files of other apps, by number, for as long as the app may read them. In memory alone. SECRET. */
     private static final java.util.concurrent.ConcurrentHashMap<Long, byte[]> lent = new java.util.concurrent.ConcurrentHashMap<>();

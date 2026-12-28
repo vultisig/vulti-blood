@@ -168,7 +168,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
     if ev.kind == END { d.front.s.end_app(); return 0 }
     if d.front.s.still != still { d.front.s.still = still }
     if ev.kind == ui.android.EV_EXTERNAL {
-        match ev.a { app.phone.RANG => d.front.s.rang = true, app.phone.WOKE => d.front.woken = 0, app.phone.HIDDEN => { d.front.away = true; hidden(mut d.front.s) }, app.phone.SHOWN => d.front.away = false, app.phone.HANDS => hand_in(mut d.front.s), _ => () }
+        match ev.a { app.phone.RANG => d.front.s.rang = true, app.phone.WOKE => d.front.woken = 0, app.phone.HIDDEN => { d.front.away = true; hidden(mut d.front.s) }, app.phone.SHOWN => d.front.away = false, app.phone.HANDS => hand_in(mut d.front.s), app.phone.CARDS => tell_cards(d.front.s, text), _ => () }
         d.front.said = true
         // Out of sight no frame comes, and a pair, a share or a sync goes on: its work is done here.
         if d.front.away { d.front.s.rang = false; work(mut d.front.s) }
@@ -246,6 +246,25 @@ fn form_of(mut s: App, a: [str]) {
     s.fields[SITE].set(if a[4].is_empty() { a[1].clone() } else { a[4].clone() })
     s.fields[USER].set(a[2].clone())
     let _ = s.typed[PASSWORD].set(vault.text.own(a[3]))
+}
+
+/// For a card's form in another app, while a vault is open here (CardFill.kt): of each card its name, number, expiry, code and holder; or, where `how` is
+/// 0 and nobody was asked yet, only that there is one. Of a decoy vault nothing.
+fn tell_cards(s: App, how: [u8]) needs { app.phone.Java } {
+    let all = if s.open.there() && !s.open.stored.decoy { app.browser.cards_of(s.open.contents.entries, s.words) } else { [] }
+    let out: Vec<str> = []
+    if how.len() == 1 && how[0] == 0 { if !all.is_empty() { out.push("1") } }
+    else { for k in all {
+        // A title of the person's own says nothing of the number; of one that is under eight digits the last four would be most of it.
+        let last = if k.number.len() < 8 || k.title.contains(k.number[k.number.len() - 4..]) { "" } else { k.number[k.number.len() - 4..].clone() }
+        out.push(if last.is_empty() { k.title.clone() } else { s.words.with("{0} ending {1}", [k.title.clone(), last]) })
+        for t in [k.number, k.expiry, k.cvv, k.holder] { out.push(vault.text.own(t)) }
+    } }
+    let b = app.phone.frame(out)
+    app.phone.cards_are(b)
+    b.zeroize()
+    for t in mut out { std.text.zeroize(mut t) }
+    app.browser.wipe_cards(mut all)
 }
 
 /// What was copied and is no secret, onto the clipboard; a secret goes by the toolkit (`copied`).
