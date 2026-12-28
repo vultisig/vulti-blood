@@ -16,6 +16,11 @@ for method in read write writable finish; do
     grep -F "pub fn Connection.$method(" quic/fixture.blood > fake
     cmp api fake
 done
+for variant in Readable Writable Closed; do
+    grep -F "    $variant {" "$root/blood/net/iroh/quic/connection.blood" > api
+    grep -F "    $variant {" quic/fixture.blood > fake
+    cmp api fake
+done
 printf 'Package { name: "bquic", caps: [] }\n' >quic/package.blood
 printf 'Workspace { toolchain: "0.0.25", members: ["node", "quic", "stream"] }\n' >workspace.blood
 export BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 BLOOD_JOBS=1

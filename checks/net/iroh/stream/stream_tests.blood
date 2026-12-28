@@ -67,3 +67,56 @@ test "transport failures retire the ticket and discard all pending data" {
         assert p.read(id, 1, 0) is .Closed && n.dial().is_some()
     }
 }
+
+test "routing retains a readable edge across backpressure and isolates connection shutdown" {
+    provide { std.sys.Host } {
+        let n = iroh_node.Node.open(2)
+        defer { let _ = n.end() }
+        let .Some(p) = iroh_node.Pump.open(n, 2, 1, 2) else { assert false; return }
+        defer p.stop()
+        let .Some(id) = n.dial() else { assert false; return }
+        let .Some(other) = n.dial() else { assert false; return }
+        assert p.register(id) && id.connected() && p.register(other) && other.connected()
+        let stream = bquic.Stream { id: 1 }
+        let r = Routes.new(p)
+        let sibling = Routes.new(p)
+        assert r.bind(id, stream) && !r.bind(other, stream) && sibling.bind(other, stream)
+        let c = bquic.synthetic(move [7, 8], 0, false)
+        defer c.release()
+        assert !r.event(mut c, .Connected)
+        assert !r.event(mut c, .Readable { stream: bquic.Stream { id: 2 } })
+        assert r.event(mut c, .Readable { stream })
+        assert r.input(mut c, 4) == .Progress && r.input(mut c, 4) == .Full
+        let .Data { bytes: first } = p.read(id, 1, 0) else { assert false; return }
+        assert first == [7] && r.input(mut c, 4) == .Finished
+        let .Data { bytes: second } = p.read(id, 1, 0) else { assert false; return }
+        assert second == [8] && p.read(id, 1, 0) is .End
+        assert r.event(mut c, .Closed { cause: .Test })
+        assert !r.has(id) && !id.ready() && !r.bind(other, stream)
+        assert sibling.has(other) && other.ready() && p.write_all(other, [9u8], 0)
+        assert sibling.remove(other) && !sibling.remove(other)
+    }
+}
+
+test "outgoing work routes by ticket and only writable resumes a paused send" {
+    provide { std.sys.Host } {
+        let n = iroh_node.Node.open(1)
+        defer { let _ = n.end() }
+        let .Some(p) = iroh_node.Pump.open(n, 1, 1, 1) else { assert false; return }
+        defer p.stop()
+        let .Some(id) = n.dial() else { assert false; return }
+        assert p.register(id) && id.connected()
+        let r = Routes.new(p)
+        let stream = bquic.Stream { id: 1 }
+        let c = bquic.synthetic(move [], 0, false)
+        defer c.release()
+        assert r.bind(id, stream) && !r.bind(id, bquic.Stream { id: 2 })
+        assert p.write_all(id, [3u8], 0) && p.finish(id)
+        assert r.output(mut c, p.next_work(1, 0)) == .Blocked
+        c.allow(1)
+        assert r.event(mut c, .Writable { stream })
+        assert r.output(mut c, p.next_work(1, 0)) == .Progress
+        assert r.output(mut c, p.next_work(1, 0)) == .Finished
+        assert c.sent == [3] && c.finishes == 1
+    }
+}

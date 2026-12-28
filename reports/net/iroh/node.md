@@ -456,3 +456,36 @@ The updated node package also passed all 40 tests separately in debug
 and release. Both runs reported
 
     ok listed=0 picked=40 executed=40 passed=40 failed=0 skipped=0 refused=0
+
+### Per-connection event routing
+
+`Routes` maps tickets to established streams on one connection. Use
+one table per connection because different connections may reuse the
+same stream number. The worker must choose the owning table by ticket
+before consuming outbound work. Only register each ticket on one
+connection. The table rejects duplicate local tickets and stream numbers.
+On removal the ticket closes and its pump buffers are discarded.
+
+A `Readable` event marks the stream for an input turn. The mark survives
+a full inbox. Retry after a consumer wake without waiting for another
+transport edge. Input advances by one quantum per call and rotates to
+the next eligible stream. A `Writable` event checks actual capacity
+before resuming the matching ticket. A `Closed` event retires only
+that connection's routes. Other events go back to the caller.
+
+The synthetic harness compares three event variants in addition to
+the four methods. The two added tests exercise the same stream number
+on independent connections, duplicate rejection, retained readability
+after backpressure, routing of send and finish, and a writable wake.
+The first build needed an explicit result type for an enum branch.
+
+    listed=0 picked=5 executed=4 passed=4 failed=0 skipped=0 refused=2
+
+After the type annotation, debug and release on Linux 0.0.25 each gave
+
+    ok listed=0 picked=5 executed=5 passed=5 failed=0 skipped=0 refused=0
+
+The node package was unchanged from the separate 40-test run above.
+The worker owner, mapping of new incoming streams, live callback and
+connection disposal checks and a build with the real dependency graph
+are still pending. No live transport or app parity claim is made.

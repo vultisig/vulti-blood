@@ -74,3 +74,119 @@ pub fn Binding.readable(mut x: Binding, mut c: bquic.Connection, quantum: u64) -
     }
     if answer.len == 0 { .Blocked } else { .Progress }
 }
+
+/// One table per connection, owned by the event loop. A stream identifier
+/// is meaningful only on that connection. Tickets select outgoing work.
+priv struct Route { binding: Binding, readable: bool = false }
+
+pub struct Routes {
+    priv pump: iroh_node.Pump
+    priv entries: Vec<Route> = []
+    priv cursor: u64 = 0
+    priv closed: bool = false
+}
+
+pub fn Routes.new(pump: iroh_node.Pump) -> Routes { Routes { pump } }
+
+pub fn Routes.bind(mut r: Routes, id: iroh_node.Ticket, stream: bquic.Stream) -> bool needs { std.sys.Clock } {
+    if r.closed || !id.ready() || r.pump.receive_room(id, 0).is_none() { return false }
+    for entry in r.entries {
+        if entry.binding.id == id || entry.binding.stream == stream { return false }
+    }
+    r.entries.push(Route { binding: Binding.new(r.pump, id, stream) })
+    true
+}
+
+pub fn Routes.has(r: Routes, id: iroh_node.Ticket) -> bool {
+    for entry in r.entries { if entry.binding.id == id { return true } }
+    false
+}
+
+pub fn Routes.remove(mut r: Routes, id: iroh_node.Ticket) -> bool needs { std.sys.Clock } {
+    for i in 0..r.entries.len() {
+        if r.entries[i].binding.id == id {
+            let _ = r.entries.swap_remove(i) ?? return false
+            if r.cursor >= r.entries.len() { r.cursor = 0 }
+            let _ = id.close()
+            let _ = r.pump.discard(id)
+            return true
+        }
+    }
+    false
+}
+
+/// Pass other events back to the connection owner. A readable edge stays
+/// latched until a zero-byte read or EOF. Never spin on a full inbox.
+pub fn Routes.event(mut r: Routes, mut c: bquic.Connection, event: bquic.Event) -> bool needs { std.sys.Clock } {
+    match event {
+        .Readable { stream } => {
+            for entry in mut r.entries {
+                if entry.binding.stream == stream {
+                    entry.readable = !entry.binding.ended
+                    return true
+                }
+            }
+        },
+        .Writable { stream } => {
+            for i in 0..r.entries.len() {
+                if r.entries[i].binding.stream == stream {
+                    let id = r.entries[i].binding.id
+                    let result = r.entries[i].binding.writable(mut c)
+                    if result == .Failed { let _ = r.remove(id) }
+                    return true
+                }
+            }
+        },
+        .Closed { .. } => {
+            r.closed = true
+            for entry in r.entries { let _ = entry.binding.failed() }
+            r.entries = []
+            r.cursor = 0
+            return true
+        },
+        _ => {},
+    }
+    false
+}
+
+/// Advance at most one quantum per call. A full lane stays eligible for
+/// the next consumer wake while other readable streams still get a turn.
+pub fn Routes.input(mut r: Routes, mut c: bquic.Connection, quantum: u64) -> Step needs { std.sys.Clock } {
+    let count = r.entries.len()
+    let result = Step.Blocked
+    for turn in 0..count {
+        let i = r.cursor
+        r.cursor = if i + 1 == count { 0u64 } else { i + 1 }
+        if !r.entries[i].readable { continue }
+        let answer = r.entries[i].binding.readable(mut c, quantum)
+        if answer == .Full { result = .Full; continue }
+        r.entries[i].readable = answer == .Progress
+        if answer == .Blocked { continue }
+        if answer == .Failed || answer == .Stale {
+            let id = r.entries[i].binding.id
+            let _ = r.remove(id)
+        }
+        return answer
+    }
+    result
+}
+
+/// Select the owning connection via has() before handing it the work.
+pub fn Routes.output(mut r: Routes, mut c: bquic.Connection, work: iroh_node.TransportWork) -> Step needs { std.sys.Clock } {
+    let ticket = match work {
+        .Send { batch } => batch.ticket(),
+        .Finish { id } => id,
+        .Idle | .Stopped => return .Blocked,
+    }
+    for i in 0..r.entries.len() {
+        if r.entries[i].binding.id != ticket { continue }
+        let result: Step = match work {
+            .Send { batch } => r.entries[i].binding.send(mut c, batch),
+            .Finish { id } => r.entries[i].binding.finish(mut c, id),
+            .Idle | .Stopped => .Blocked,
+        }
+        if result == .Failed { let _ = r.remove(ticket) }
+        return result
+    }
+    .Stale
+}

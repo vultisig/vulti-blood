@@ -52,3 +52,11 @@ pub fn synthetic(move input: Vec<u8>, room: u64, broken: bool) -> Connection {
     Connection { input: move input, room, broken }
 }
 pub fn Connection.allow(mut c: Connection, room: u64) { c.room = room }
+
+pub enum CloseCause { Test }
+pub enum Event {
+    Connected
+    Readable { stream: Stream }
+    Writable { stream: Stream }
+    Closed { cause: CloseCause }
+}
