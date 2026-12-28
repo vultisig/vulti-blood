@@ -2,25 +2,31 @@ namespace watch_view
 
 fn sample(screen: watch_layout.WearScreen) -> Model {
     Model {
-        bounds: ui.android.ViewBounds { width: 192.0, height: 192.0, round: true }
+        bounds: Bounds { width: 192.0, height: 192.0, round: true }
         screen, revision: 7, title: if screen == .Ask { "Help?" } else { "" }, version: "1.0"
     }
 }
 
-test "geometry uses actual edge and size events, including a chin" {
-    let m = Model {}
-    let ev = ui.engine.HostEvent { kind: ui.android.EV_EDGES, mods: 0, a: 1000, b: 1, t_ns: 0 }
-    let data: [u8; 64] = [0u8; 64]
-    std.bytes.store_u32_le_slice(mut data, 44u64, 640u32)
-    assert observe(mut m, ev, data)
-    assert viewport(m.bounds).is_none()
-    assert observe(mut m, ui.engine.HostEvent { kind: ui.engine.EV_RESIZE, a: 3200, b: 3072, ..ev }, [])
-    let .Some(v) = viewport(m.bounds) else { assert false; return }
-    assert std.f32.abs(v.origin.y + v.height - 152.0) < 0.01
-    assert std.f32.abs(v.origin.x + v.width / 2.0 - 100.0) < 0.01
-    assert observe(mut m, ui.engine.HostEvent { b: 0, ..ev }, data)
-    let .Some(r) = viewport(m.bounds) else { assert false; return }
-    assert r.width == 200.0 && r.height == 152.0
+test "rectangular watch keeps the clock and safe edges clear of both actions" {
+    let m = sample(.Ask)
+    m.bounds = Bounds {
+        width: 198.0, height: 242.0
+        insets: ui.Insets { left: 10.0, top: 30.0, right: 10.0, bottom: 12.0 }
+    }
+    let .Some(area) = viewport(m.bounds) else { assert false; return }
+    assert area.origin.x == 10.0 && area.origin.y == 30.0
+    assert area.width == 178.0 && area.height == 200.0
+    let scene = ui.Scene.open<Action>(64, 198.0, 242.0)
+    let shell = ui.FakeShell {}
+    let _ = scene.step_with(m, mut shell, ui.OutlineText {}, draw)
+    assert scene.pick(.Control, 61.0, 148.0).is_some()
+    assert scene.pick(.Control, 137.0, 148.0).is_some()
+    assert scene.pick(.Control, 99.0, 148.0).is_none()
+    assert scene.pick(.Control, 61.0, 20.0).is_none()
+    assert scene.pick(.Control, 137.0, 235.0).is_none()
+    scene.input_with(mut m, .Down { x: 61.0, y: 148.0 }, draw, on)
+    scene.input_with(mut m, .Up { x: 61.0, y: 148.0 }, draw, on)
+    assert take(mut m) == .Some(Action { revision: 7, choice: .Cancel })
 }
 
 test "invitation replies are one-shot and stale requests are discarded" {

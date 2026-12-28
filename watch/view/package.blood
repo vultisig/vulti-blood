@@ -4,6 +4,5 @@ Package {
     deps: [
         Dep { name: "watch_layout" },
         Dep { name: "ui", allow_ffi: true },
-        Dep { name: "ui.android", allow_ffi: true },
     ]
 }

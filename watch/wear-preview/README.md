@@ -24,6 +24,10 @@ performs a live action. The lifecycle checks control presentation only.
 A paired host remains responsible for every authorization decision,
 including wrist presence, screen lock, eligibility and proximity.
 
+The Wear host adapts Android size, roundness, insets and font-scale events
+to the shared view in `geometry.blood`. The Activity keeps focus on BloodView
+for rotary input. The preview workspace stages the Android shield drawable.
+
 ## Linux checks
 
 Use the matching Blood 0.0.25 compiler, std store and local toolkit clone.
@@ -44,7 +48,8 @@ sh "$P/tests/fixtures.sh" "$F"
 The lifecycle check compiles the actual Activity with recording JVM
 stand-ins for Android, the library loader and BloodView. It also checks
 the manifest. The fixture check exercises the actual screen selection and
-decision handler with the shared Blood model, without JNI.
+decision handler, edge and resize events, and the Android font curve
+with the shared Blood model, without JNI.
 
 The workspace stages the manifest, Java sources, Vulti shield drawable and
 native sources. The expected native library name is `libwatch_preview.so`.
