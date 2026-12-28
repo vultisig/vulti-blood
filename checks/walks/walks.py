@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Walks on all cores, and what came of them.
-  walks.py run <walker> <folder> [--minutes M] [--steps N] [--from SEED] [--jobs J] [--mix 1,1h,2,2h,3,3h]
+  walks.py run <walker> <folder> [--minutes M] [--steps N] [--from SEED] [--jobs J] [--mix 1,1h,2,2h,3,3h,4,4h]
   walks.py shrink <walker> <file of lines> [<out>]      the shortest walk with the same fault
   walks.py stay <walker> <out.tsv> [--steps N] [--every N] [--devices 1]    one long walk: memory, handles, threads and time per step as it goes
   walks.py table <folder>                               what a run has reached, and every fault by its signature
-A walk is `kind` (devices, h: with faults of disk and network) and `seed`. A program that traps, or says nothing for a minute, is a fault too: its
+A walk is `kind` (devices, 4: two people with a vault each, who share; h: with faults of disk and network) and `seed`. A program that traps, or says nothing for a minute, is a fault too: its
 walk is made again line by line to learn the last one. Faults of one signature are kept once, with how often and the first seeds."""
 import argparse, collections, concurrent.futures as cf, json, os, re, subprocess, sys, tempfile, threading, time
 from pathlib import Path
@@ -158,7 +158,7 @@ def stay(a):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(); q = p.add_subparsers(dest="what", required=True)
     r = q.add_parser("run"); r.add_argument("walker"); r.add_argument("folder"); r.add_argument("--minutes", type=float, default=1); r.add_argument("--steps", type=int, default=200)
-    r.add_argument("--from", dest="seed", type=int, default=1); r.add_argument("--jobs", type=int, default=os.cpu_count()); r.add_argument("--mix", default="1,1h,2,2h,3,3h")
+    r.add_argument("--from", dest="seed", type=int, default=1); r.add_argument("--jobs", type=int, default=os.cpu_count()); r.add_argument("--mix", default="1,1h,2,2h,3,3h,4,4h")
     s = q.add_parser("shrink"); s.add_argument("walker"); s.add_argument("file"); s.add_argument("out", nargs="?"); s.add_argument("--jobs", type=int, default=4)
     y = q.add_parser("stay"); y.add_argument("walker"); y.add_argument("out"); y.add_argument("--steps", type=int, default=20000); y.add_argument("--every", type=int, default=1000); y.add_argument("--devices", default="1"); y.add_argument("--from", dest="seed", type=int, default=1)
     q.add_parser("table").add_argument("folder")

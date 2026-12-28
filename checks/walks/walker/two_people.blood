@@ -1,0 +1,98 @@
+/// Two people, each with a vault of their own on a device of their own, and what one shares with the other: a walk of kind 4.
+/// The rule above all: what the other person's device can find of the owner's is what the owner gave it at some time, and never anything else.
+namespace app.walks
+
+/// Get as the locked home does it, over what is on this device's disk: the passwords of what another person shared. Its answer names no id.
+fn Dev.finds_shared(d: Dev, q: str) -> Vec<str> {
+    let out: Vec<str> = []
+    provide { app.device.Memory(d.files), app.device.Guarded(d.keys) } {
+        let _ = app.device.Keys.person("")
+        let all = try { app.quick.find(q)? } catch { _ => [] }
+        app.device.Keys.done()
+        for f in all { if f.shared && !f.password.is_empty() { out.push(f.password.clone()) } }
+        app.quick.wipe(mut all)
+    }
+    out
+}
+
+/// What the open vault of this device gives to all its members together: the logins' ids, reckoned here and not asked of the app: Logins is on in Sharing,
+/// or it is Shared by itself, and it is not retired. A member with a choice of its own has that in the place of the vault's.
+fn Dev.gives(d: Dev) -> Vec<str> {
+    let out: Vec<str> = []
+    let o = d.w.s.open
+    if !o.there() || o.stored.decoy { return out }
+    let s = app.shares.state(o)
+    for m in s.members { for e in o.contents.entries {
+        if e.deleted || e.retired_at != 0 || e.item.is_some() || e.file.is_some() || out.contains(e.id) { continue }
+        if (if m.own { m.own_all || m.own_ids.contains(e.id) } else { s.all || s.ids.contains(e.id) }) { out.push(e.id.clone()) }
+    } }
+    out
+}
+
+/// After each look at an open vault: what it gives now was given, with the password it has now.
+fn World.note_given(mut w: World, i: u64) {
+    let now = w.devs[i].gives()
+    for f in w.devs[i].last { if now.contains(f.id) && !w.gave.contains(f.password) { w.gave.push(f.password.clone()) } }
+}
+
+/// The other's device is asked for each login of `i`'s. `whole`: they have just talked, and all that is given has to be there and no more.
+fn World.leaks(mut w: World, i: u64, whole: bool) -> Option<str> {
+    let j = 1 - i
+    let now = if whole { w.devs[i].gives() } else { [] }
+    let asked: Vec<str> = []
+    for f in w.devs[i].last {
+        if f.login.is_empty() || f.password.is_empty() { continue }
+        let q = f.login[..f.login.find("|") ?? 0].clone()
+        // `many` puts sites into the vault as no form writes them.
+        if q.is_empty() || asked.contains(q) || app.quick.query(q) != q { continue }
+        asked.push(q.clone())
+        let there = w.devs[j].finds_shared(q)
+        for g in w.devs[i].last {
+            if g.password.is_empty() || !there.contains(g.password) { continue }
+            if !w.gave.contains(g.password) { return .Some("LEAK: ${letter(j)} finds ${flat(g.login)} of ${letter(i)}, which was never given") }
+            let given = false
+            for h in w.devs[i].last { if h.password == g.password && now.contains(h.id) { given = true } }
+            if whole && !given { return .Some("LEAK: ${letter(j)} finds ${flat(g.login)} of ${letter(i)} still, which is given no more") }
+        }
+        if whole { for g in w.devs[i].last { if g.login == f.login && now.contains(g.id) && !g.password.is_empty() && !w.devs[i].retired(g.id) && !there.contains(g.password) { return .Some("${letter(i)} gives ${flat(g.login)}, and ${letter(j)} does not find it") } } }
+    }
+    .None
+}
+fn Dev.retired(d: Dev, id: str) -> bool { if d.w.s.open.at(id) is .Some(k) { d.w.s.open.contents.entries[k].retired_at != 0 } else { true } }
+
+/// `i` shows its share code, the other scans it, and `i` says Share.
+fn World.share(mut w: World, i: u64) -> str needs { std.sys.Fs, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    let j = 1 - i
+    if !w.apart || !w.devs[i].up || !w.devs[j].up || w.devs[i].holds() || w.devs[j].holds() { return "not two people" }
+    for k in [i, j] { let _ = w.devs[k].act(["home"], "", w.net, w.dice); w.devs[k].w.send(.Done) }
+    if !w.devs[i].w.s.open.there() { let _ = w.devs[i].act(["open"], w.codes[i], w.net, w.dice) }
+    if !w.devs[i].w.s.open.there() || w.devs[i].w.s.open.stored.decoy || w.devs[i].w.s.screen != .Unlocked { return "no vault to share" }
+    if w.devs[j].w.s.open.there() { let _ = w.devs[j].act(["lock"], "", w.net, w.dice) }
+    w.devs[i].w.s.path = [.Settings, .Sharing { page: .Share }]
+    let r = w.devs[i].act(["button", "Show share code"], "", w.net, w.dice)
+    if !r.is_empty() { return "share code: $r" }
+    let code = w.devs[i].w.s.shown_code()
+    if code.is_empty() { return "no share code: ${w.devs[i].state()}" }
+    let r = w.devs[j].act(["button", "Scan"], "", w.net, w.dice)
+    if !r.is_empty() { return "Scan: $r" }
+    let _ = w.devs[j].act(["scan"], code, w.net, w.dice)
+    let r = w.rounds(4, 0)
+    if !r.is_empty() { return r }
+    if w.devs[i].w.s.screen.kind() == "shareask" { let _ = w.devs[i].act(["button", "Share"], "", w.net, w.dice) }
+    let r = w.rounds(14, 0)
+    if !r.is_empty() { return r }
+    let ends = "${w.devs[i].state()}, ${w.devs[j].state()}"
+    let well = !(w.devs[j].w.s.screen is .Failed { .. }) && !(w.devs[i].w.s.screen is .Failed { .. }) && app.shares.state(w.devs[i].w.s.open).members.len() > 0
+    for k in [i, j] { w.devs[k].w.send(.Done); let _ = w.devs[k].act(["turn"], "", w.net, w.dice) }
+    for k in [i, j] { if w.look(k, []) is .Some(x) { return "FAULT $x" } }
+    if !well || w.devs[i].trouble().0 != GOOD || w.devs[j].trouble().0 != GOOD { return "it did not come to an end: $ends" }
+    // What the other saved for this one is here now.
+    w.turn_to(j)
+    let left: Vec<Owed> = []
+    for o in std.mem.replace(mut w.model.owed, []) { if !w.devs[i].turned_up(o.password) { left.push(o.clone()) } }
+    w.model.owed = left
+    if w.leaks(i, true) is .Some(x) { return "FAULT $x" }
+    let n = w.devs[i].gives().len()
+    w.model.count(if n == 0 { "shared nothing" } else if n < w.devs[i].last.len() { "shared some" } else { "shared all" })
+    ""
+}

@@ -279,6 +279,7 @@ fn step(mut w: app.walk.Walk, a: [str], with: str, held: bool, mut form: Form) -
                 w.s.path = []
                 match at(a, 1) {
                     "health" => w.send(.Health), "files" => w.send(.Items { msg: .Files { on: true } }), "settings" => w.send(.Settings)
+                    "sharing" => { w.s.path = [.Settings]; w.send(.Sharing { msg: .Page { page: .Share } }) }
                     "codes" => w.send(.Items { msg: .Ask { sheet: .ImportCodes } }), "activity" => w.send(.Items { msg: .Page { page: .Activity } })
                     _ => ()
                 }

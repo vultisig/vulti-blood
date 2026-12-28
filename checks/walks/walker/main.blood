@@ -1,5 +1,5 @@
 /// The program.
-///   walker many FROM COUNT STEPS DEVICES [harsh]    walks by their seeds, one after another; a fault is written out, with its lines
+///   walker many FROM COUNT STEPS DEVICES [harsh]    (DEVICES 4: two people, each with a vault) walks by their seeds, one after another; a fault is written out, with its lines
 ///   walker one SEED STEPS DEVICES [harsh]           one walk, each line said before it is done
 ///   walker again FILE                               the lines of a file, the first of them "seed<tab>SEED<tab>DEVICES"
 /// Exit 0: no fault. 1: a fault. A trap ends the program: the last line said is the one.
@@ -12,8 +12,10 @@ struct Tally { walks: u64 = 0, steps: u64 = 0, did: u64 = 0, faults: u64 = 0, st
 
 /// One walk. Its fault, or "". `lines`: these, and nothing drawn.
 fn walk(seed: u64, steps: u64, devices: u64, harsh: bool, lines: [str], loud: bool, mut t: Tally) -> str needs { std.sys.Stdio, std.sys.Clock, std.sys.Fs, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf } {
-    let w = try { World.new(seed, std.num.min(std.num.max(devices, 1), 3))? } catch { e => return "no world: ${e.why}" }
+    let w = try { World.new(seed, if devices == 4 { 2 } else { std.num.min(std.num.max(devices, 1), 3) })? } catch { e => return "no world: ${e.why}" }
     w.harsh = harsh
+    // 4: two people.
+    w.apart = devices == 4
     let done: Vec<str> = []
     let fault = ""
     let n: u64 = if lines.is_empty() { steps + 2 } else { lines.len() }

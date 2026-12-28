@@ -44,6 +44,7 @@ pub fn World.choose(mut w: World) -> str {
             w.stock.push("A\tfolder\tBox 1")
             w.stock.push("A\tdropped\ttext")
             w.stock.push("A\tnote\tNbstock slow heron")
+            if w.apart { w.stock.push("A\tlook\t${w.lot.below(3)}"); w.stock.push("A\tpress\tShared\t0"); w.stock.push("W\tshare\tA"); let l = w.add_line("B"); w.stock.push(l); w.stock.push("B\tlook\t0"); w.stock.push("B\tpress\tShared\t0"); if w.lot.once(2) { w.stock.push("W\tshare\tB") } }
             for _ in 0..2 { w.stock.push("A\tmove\t${w.lot.below(4)}\t${1 + w.lot.below(2)}") }
             if w.lot.once(3) { w.stock.push("A\tcodes"); w.stock.push("A\thome") }
         }
@@ -52,7 +53,16 @@ pub fn World.choose(mut w: World) -> str {
     let n = w.devs.len()
     let i = w.lot.below(n)
     let me = letter(i)
-    if n > 1 {
+    if w.apart {
+        if w.lot.once(8) { return "W\tpass\t${1 + w.lot.below(9)}" }
+        if w.lot.once(18) { return "W\tshare\t$me" }
+        if w.harsh && w.lot.once(25) { return "W\till\t${w.one_of(["drop", "double", "swap", "break", "vanish"])}\t${w.lot.below(12)}" }
+        // What is shared, by kind and one by one.
+        let t = w.devs[i].w.s
+        if t.screen == .Unlocked && t.sheet == .None && t.path.is_empty() && w.lot.once(4) { return "$me\tlook\t${w.lot.below(4)}" }
+        if t.screen == .Unlocked && t.sheet == .None && w.lot.once(12) { return "$me\tpage\tsharing" }
+        if t.screen == .Unlocked && t.sheet == .None && !t.path.is_empty() && w.lot.once(3) { for p in pressables(w.devs[i].w) { if p.0 == "Shared" { return "$me\tpress\tShared\t${p.1}" } } }
+    } else if n > 1 {
         if w.lot.once(6) { return "W\tpass\t${1 + w.lot.below(12)}" }
         // Two that are closed open one another now and then, or nothing would ever be shared.
         if w.lot.once(14) { let j = (i + 1 + w.lot.below(n - 1)) % n; return "W\tunlock\t$me\t${letter(j)}" }
@@ -78,7 +88,7 @@ pub fn World.choose(mut w: World) -> str {
     let s = w.devs[i].w.s
     let (there, screen, form) = (s.open.there(), s.screen.kind(), s.sheet != .None)
     if !there && screen == "locked" && !form && s.has_main {
-        if n == 1 && w.lot.once(3) { return if w.lot.once(9) { "$me\topen\tsome other name" } else { "$me\topen" } }
+        if w.single() && w.lot.once(3) { return if w.lot.once(9) { "$me\topen\tsome other name" } else { "$me\topen" } }
         if w.lot.once(8) { return w.add_line(me) }
     }
     if there && screen == "unlocked" {

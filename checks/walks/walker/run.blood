@@ -14,7 +14,13 @@ pub struct World {
     dice: std.sync.Shared<std.sync.Mutex<Dice>>
     /// What the walk itself draws by.
     lot: Dice
-    code: str = ""
+    /// Two people (two_people.blood): each device has a vault of its own, and `codes` opens it. `gave`: the ids that were ever given to the other.
+    apart: bool = false
+    /// The model of the one whose device is not being looked at, and whose `model` is.
+    other: Model = Model {}
+    whose: u64 = 0
+    codes: Vec<str> = []
+    gave: Vec<str> = []
     model: Model = Model {}
     /// The vault was deleted, or its key changed, by hand: what it held is no promise any more.
     ended: bool = false
@@ -60,6 +66,17 @@ fn World.rounds(mut w: World, n: u64, seconds: u64) -> str needs { std.sys.Fs, s
     ""
 }
 
+/// Each device has its vault to itself: what happens to it, happens here.
+pub fn World.single(w: World) -> bool { w.apart || w.devs.len() == 1 }
+
+/// `model` is that of the person whose device `i` is.
+pub fn World.turn_to(mut w: World, i: u64) {
+    if !w.apart || w.whose == i { return }
+    let m = std.mem.replace(mut w.model, Model {})
+    w.model = std.mem.replace(mut w.other, m)
+    w.whose = i
+}
+
 /// One after the other shows its code and is let in by the next.
 fn World.unlock(mut w: World, x: u64, y: u64) -> str needs { std.sys.Fs, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     if x == y || !w.devs[x].up || !w.devs[y].up { return "not two" }
@@ -78,8 +95,8 @@ fn World.unlock(mut w: World, x: u64, y: u64) -> str needs { std.sys.Fs, std.os.
 /// A vault on all the devices there are, by their screens.
 fn World.setup(mut w: World) -> str needs { std.sys.Fs, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     for i in 0..w.devs.len() { let r = w.devs[i].start(w.net, w.dice); if !r.is_empty() { return "FAULT start: $r" } }
-    if w.devs.len() == 1 {
-        w.code = try { w.devs[0].alone(w.dice)? } catch { e => return "FAULT no vault: ${e.why}" }
+    if w.single() {
+        for d in mut w.devs { let c = try { d.alone(w.dice)? } catch { e => return "FAULT no vault: ${e.why}" }; w.codes.push(c) }
         return w.rounds(2, 0)
     }
     let n = w.devs.len()
@@ -121,13 +138,19 @@ fn World.settle(mut w: World) -> str needs { std.sys.Fs, std.os.Libc, std.tasks.
     if !r.is_empty() { return r }
     // Where the vault was deleted by hand there is none to open.
     for d in w.devs { if !d.w.s.has_main { return "" } }
-    if w.devs.len() == 1 {
-        let r = w.devs[0].act(["open"], w.code, w.net, w.dice)
-        if !r.is_empty() { return "FAULT the vault does not open at the end: $r" }
-        if !w.devs[0].w.s.open.there() { return "FAULT the vault does not open at the end: ${w.devs[0].state()}" }
-        if w.look(0, []) is .Some(x) { return "FAULT $x" }
-        if w.devs[0].missing(w.model.kept) is .Some(x) { return "FAULT LOST: a password that was saved is nowhere: $x" }
-        for o in w.model.owed { if !w.devs[0].turned_up(o.password) { return "FAULT LOST: a login saved while locked is nowhere" } }
+    if w.single() {
+        for i in 0..w.devs.len() {
+            let r = w.devs[i].act(["open"], w.codes[i], w.net, w.dice)
+            if !r.is_empty() { return "FAULT the vault does not open at the end: $r" }
+            if !w.devs[i].w.s.open.there() { return "FAULT the vault does not open at the end: ${w.devs[i].state()}" }
+            if w.look(i, []) is .Some(x) { return "FAULT $x" }
+            w.turn_to(i)
+            if w.devs[i].missing(w.model.kept) is .Some(x) { return "FAULT LOST: a password that was saved is nowhere: $x" }
+        }
+        // What one saved for the other, or for their own, is with one of them.
+        if !w.apart { for o in w.model.owed { if !w.devs[0].turned_up(o.password) { return "FAULT LOST: a login saved while locked is nowhere" } }; return "" }
+        for i in 0..2u64 { let r = w.share(i); if r.starts_with("FAULT") { return r }; if !r.is_empty() { return "FAULT ${letter(i)} cannot share at the end: $r" } }
+        for i in 0..2u64 { w.turn_to(i); if !w.model.owed.is_empty() { return "FAULT LOST: a login saved while ${letter(i)} was locked is with neither" } }
         return ""
     }
     let order: Vec<(u64, u64)> = if w.devs.len() == 2 { [(0, 1)] } else { [(0, 1), (1, 2), (2, 0), (0, 1)] }
@@ -189,6 +212,7 @@ fn a_codes(step: [str]) -> bool { !step.is_empty() && step[0] == "codes" }
 
 /// What the model says of a device now, after `step` of its own (empty: of another's).
 fn World.look(mut w: World, i: u64, step: [str]) -> Option<str> {
+    w.turn_to(i)
     if w.locks(i) is .Some(x) { return .Some(x) }
     if !w.devs[i].up || w.devs[i].holds() || !w.devs[i].at_rest() { return .None }
     let x = w.devs[i].wrong(w.devs[i].was_open && !w.devs[i].w.s.open.there())
@@ -203,20 +227,25 @@ fn World.look(mut w: World, i: u64, step: [str]) -> Option<str> {
     let now = w.devs[i].facts()
     let opened = !w.devs[i].held_there
     // The first time there is nothing to hold it against but what others have.
-    let y = w.model.looked(if opened { w.devs[i].held.clone() } else { w.devs[i].last.clone() }, now, step, w.devs[i].noted, opened, w.devs.len() == 1 && !w.devs[i].loose, w.devs[i].half, w.devs[i].n)
+    let y = w.model.looked(if opened { w.devs[i].held.clone() } else { w.devs[i].last.clone() }, now, step, w.devs[i].noted, opened, w.single() && !w.devs[i].loose, w.devs[i].half, w.devs[i].n)
     w.devs[i].half = false
     if !y.is_empty() { return .Some("${letter(i)}: $y") }
     w.devs[i].held_there = true
+    if w.apart {
+        w.note_given(i)
+        // Not at every step: each question is a Get of its own.
+        if step.is_empty() || w.model.checks % 9 == 0 { if w.leaks(i, false) is .Some(x) { return .Some(x) } }
+    }
     // What was written into notes is there, once each, as long as no note was deleted or emptied.
-    if w.devs.len() == 1 && !w.devs[i].loose && !w.devs[i].w.s.items.note.on() {
+    if w.single() && !w.devs[i].loose && !w.devs[i].w.s.items.note.on() {
         for t in w.model.written { let n: u64 = 0; for e in w.devs[i].w.s.open.contents.entries { if !e.deleted && e.notes.contains(t) { n += 1 } }; if n != 1 { return .Some("${letter(i)}: what was written into a note is there $n times: ${flat(t)}") } }
     }
     // The rules of forms, Copy, lists and files. Not where a write was refused and the person was told.
     if !w.devs[i].loose {
         let last = w.devs[i].last.clone()
         // An import of codes says how many logins it changed or made.
-        if a_codes(step) && w.devs.len() == 1 && !opened && !w.devs[i].noted { if w.devs[i].w.s.items.codes.done is .Some(n) { let k: u64 = 0; for f in now { if has(last, f.id) is .Some(j) { if last[j].sum != f.sum { k += 1 } } else { k += 1 } }; if k != n { return .Some("${letter(i)}: Import codes says $n, and $k came in") } } }
-        for x in [if w.devs.len() > 1 { Option<str>.None } else { w.devs[i].placed() }, if opened || w.devs.len() > 1 || w.devs[i].noted { Option<str>.None } else { w.devs[i].saved_as_typed(w.devs[i].form, last) }, w.devs[i].shown_wrong(step), w.devs[i].list_wrong(), if w.devs.len() == 1 { w.devs[i].blobs_wrong() } else { .None }] { if x is .Some(t) { return .Some("${letter(i)}: $t") } }
+        if a_codes(step) && w.single() && !opened && !w.devs[i].noted { if w.devs[i].w.s.items.codes.done is .Some(n) { let k: u64 = 0; for f in now { if has(last, f.id) is .Some(j) { if last[j].sum != f.sum { k += 1 } } else { k += 1 } }; if k != n { return .Some("${letter(i)}: Import codes says $n, and $k came in") } } }
+        for x in [if !w.single() { Option<str>.None } else { w.devs[i].placed() }, if opened || !w.single() || w.devs[i].noted { Option<str>.None } else { w.devs[i].saved_as_typed(w.devs[i].form, last) }, w.devs[i].shown_wrong(step), w.devs[i].list_wrong(), if w.single() { w.devs[i].blobs_wrong() } else { .None }] { if x is .Some(t) { return .Some("${letter(i)}: $t") } }
     }
     w.devs[i].form = Form {}
     w.devs[i].last = now.clone()
@@ -242,6 +271,7 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
             "settle" => return w.settle()
             "pass" => w.rounds(std.num.min(std.num.parse_u64(at(a, 2)) ?? 1, 120), 1)
             "unlock" => { let (.Some(x), .Some(y)) = (w.by(at(a, 2)), w.by(at(a, 3))) else { return "no such device" }; w.unlock(x, y) }
+            "share" => { let .Some(x) = w.by(at(a, 2)) else { return "no such device" }; w.share(x) }
             "ill" => {
                 let ill: Ill = match at(a, 2) { "drop" => .Drop, "double" => .Double, "swap" => .Swap, "break" => .Break, "vanish" => .Vanish, _ => return "no such illness" }
                 let k = std.num.parse_u64(at(a, 3)) ?? 0
@@ -262,6 +292,7 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
     let (_, refused) = w.devs[i].trouble()
     let full = w.devs[i].trouble().0 == FULL
     // Those taken off in the form go with its Save.
+    w.turn_to(i)
     if w.devs[i].up { if w.devs[i].w.s.sheet is .Item { .. } { for p in w.devs[i].w.s.items.photos_gone { w.model.meant.push(p.clone()) } } }
     w.devs[i].noted = w.devs[i].w.s.items.note.on()
     w.devs[i].copies = w.devs[i].w.s.copies
@@ -284,7 +315,7 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
         "near" => { std.sync.Shared.with_mutex<Net, ()>(w.net, |mut n: Net| { let k = n.at(w.devs[i].name); n.seen[k].away = false }); return "" }
         _ if !w.devs[i].up => return "it is down"
         "scan" => { let .Some(j) = w.by(at(a, 2)) else { return "no such device" }; let code = w.devs[j].w.s.shown_code(); w.devs[i].act(["scan"], code, w.net, w.dice) }
-        "open" => { if w.devs[i].holds() { return "the worker is held" }; w.devs[i].act(step, w.code, w.net, w.dice) }
+        "open" => { if w.devs[i].holds() { return "the worker is held" }; w.devs[i].act(step, if i < w.codes.len() { w.codes[i].clone() } else { "" }, w.net, w.dice) }
         "add" => {
             let locked = !w.devs[i].w.s.open.there()
             let r = w.devs[i].act(step, "", w.net, w.dice)
@@ -321,7 +352,7 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
     // Written since, with nothing in the way: a lock writes all there is.
     if a[1] == "lock" && w.devs[i].trouble() == (GOOD, refused) && w.devs[i].at_rest() { w.devs[i].loose = false }
     // Retire and Restore, on a login's page: it is retired after the one, and not after the other.
-    if a[1] == "press" && (at(a, 2) == "Restore" || at(a, 2) == "Retire") && !turned.is_empty() && w.devs.len() == 1 && said.is_empty() && w.devs[i].trouble() == (GOOD, refused) && w.devs[i].at_rest() && !w.devs[i].holds() && w.devs[i].w.s.error.is_empty() {
+    if a[1] == "press" && (at(a, 2) == "Restore" || at(a, 2) == "Retire") && !turned.is_empty() && w.single() && said.is_empty() && w.devs[i].trouble() == (GOOD, refused) && w.devs[i].at_rest() && !w.devs[i].holds() && w.devs[i].w.s.error.is_empty() {
         if w.devs[i].w.s.open.at(turned) is .Some(k) { if (w.devs[i].w.s.open.contents.entries[k].retired_at != 0) != (at(a, 2) == "Retire") { return "FAULT ${letter(i)}: ${at(a, 2)} was pressed, and it did not" } }
     }
     // What Delete was said to is gone, where nothing stood in its way. A save that waited for it may be there in its place, with what that says.
