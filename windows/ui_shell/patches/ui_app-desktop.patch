@@ -1,0 +1,728 @@
+diff --git a/blood/ui_app/core/host.blood b/blood/ui_app/core/host.blood
+index 857db4d2..5f5bfbcd 100644
+--- a/blood/ui_app/core/host.blood
++++ b/blood/ui_app/core/host.blood
+@@ -39,6 +39,12 @@ pub enum Now {
+     Time { at: i64 }
+     /// "today" or "yesterday" by the calendar here, or No: neither.
+     When { at: i64, now: i64 }
++    /// What lies on the clipboard, for the Scan page's Paste: Text, else a picture as a file of one (Photo), else No. Both may be SECRET. Asked where `Os.desktop`.
++    Pasted
++    /// The running camera's picture as it is now, as a file of one: Photo, or No. Asked where `Os.desktop`.
++    CameraShot { camera: ui_shell.camera.Running }
++    /// Whether this computer can be told to join a Wi-Fi network (`ui_shell.jobs.Job.Join`): asked where `Os.desktop`.
++    Joins
+     /// This computer's name, and the person's.
+     Device
+     Person
+@@ -147,7 +153,8 @@ pub layer Told(table: std.sync.Shared<std.sync.Mutex<Table>>): Host {
+         if ask is .CameraView { camera, .. } { let on = camera.is_some(); std.sync.Shared.with_mutex<Table, ()>(table, |mut t: Table| t.asked.push(if on { "camera view" } else { "camera view out" })) }
+         if ask is .CameraSees { on, .. } { return in_view(table, on) }
+         if ask is .Phone { on } { std.sync.Shared.with_mutex<Table, ()>(table, |mut t: Table| t.phones.push(on)) }
+-        if ask is .PhonePhoto { return from_phone(table) }
++        if ask is .PhonePhoto || ask is .CameraShot { .. } { return from_phone(table) }
++        if ask is .Pasted { return pasted(table) }
+         .Yes
+     }
+ }
+@@ -180,13 +187,15 @@ fn in_view(table: std.sync.Shared<std.sync.Mutex<Table>>, on: bool) -> Said {
+         if x == "passkey" { .Yes } else { .Text { text: x } }
+     })
+ }
++/// What is held up to a camera is on the clipboard too, or else a photo.
++fn pasted(table: std.sync.Shared<std.sync.Mutex<Table>>) -> Said { let t = in_view(table, false); if t is .No { from_phone(table) } else { t } }
+ pub fn Table.new() -> Table { Table {} }
+ 
+ fn name(j: ui_shell.jobs.Job) -> str {
+     match j {
+         .Open { .. } => "open", .Folder { .. } => "folder", .Save { .. } => "save", .Trash { .. } => "trash", .Write { .. } => "write", .Where { .. } => "where"
+         .Code { .. } => "code", .Pixels { .. } => "pixels", .Page { .. } => "page", .Photo { .. } => "photo", .Read { .. } => "read", .Photos { .. } => "photos"
+-        .Touch { .. } => "touch", .Look { .. } => "look", .Png { .. } => "png", .Jpeg { .. } => "jpeg", .Camera => "camera", .CameraStop { .. } => "camera stop"
++        .Touch { .. } => "touch", .Join { .. } => "join", .Look { .. } => "look", .Png { .. } => "png", .Jpeg { .. } => "jpeg", .Camera => "camera", .CameraStop { .. } => "camera stop"
+         .Fetch { .. } => "fetch", .BreachRange { .. } => "breach", .Exchange { .. } => "exchange", .AskToNotify => "notify", .SafariOn { .. } => "safari", .AutofillSettings => "autofill"
+         .Share { .. } => "share", .List { .. } => "list", .ListAdd { .. } => "list add", .ListPick { .. } => "list pick", .ListClear => "list clear"
+     }
+@@ -248,6 +257,9 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
+             .InstallExtension => if app.extension.install("$root/bundle/BrowserExtension", root) == .Some(true) { .Yes } else { .No }
+             .Item { account } => try { .Text { text: std.sys.Fs.read_text("$root/items/$account")? } } catch { _ => .No }
+             .SetItem { account, text } => if (try { std.sys.Fs.make_dir_all("$root/items")?; std.os.save_atomic("$root/items/$account", std.bytes.of_str(text))?; true } catch { _ => false }) { .Yes } else { .Failed }
++            .Pasted => pasted(table)
++            .CameraShot { .. } => from_phone(table)
++            .Joins => if (try { std.sys.Fs.exists("$root/joins")? } catch { _ => false }) { .Yes } else { .No }
+             .Boot => .Text { text: "${((std.num.parse_f64((try { std.sys.Fs.read_text("/proc/uptime")? } catch { _ => "" }).split(" ")[0]) ?? 0.0) * 1000000000.0).to_u64()}" }
+             .Number { n, .. } => .Text { text: "$n" }
+             .Device => .Text { text: "This device" }
+@@ -279,6 +291,7 @@ pub fn spent(move j: ui_shell.jobs.Job) {
+         .Png { pixels } => { let p = move pixels; p.wipe() }
+         .Share { what, at: _ } => what.wipe()
+         .Exchange { token } => { let b = move token; b.zeroize() }
++        .Join { ssid: _, password } => { let p = move password; std.text.zeroize(mut p) }
+         .Jpeg { pixels } => { let p = move pixels; p.wipe() }
+         .Open { .. } | .Folder { .. } | .Trash { .. } | .Where { .. } | .Photos { .. } | .Look { .. } | .Camera | .CameraStop { .. } | .Fetch { .. } | .BreachRange { .. } | .Touch { .. } => ()
+         .AskToNotify | .SafariOn { .. } | .AutofillSettings | .ListAdd { .. } | .ListPick { .. } | .ListClear => ()
+@@ -337,6 +350,8 @@ fn by_itself(root: str, move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer nee
+         .Photos { .. } | .Camera | .CameraStop { .. } | .Touch { .. } | .AutofillSettings => .Failed
+         // `<root>/web/vulti.org/help.json` for a page of the web, for a test; no file, no reply.
+         .Fetch { url, accept, most } => match move provide { ui_shell.fetch.Web.Folder("$root/web") } { ui_shell.fetch.page(url, accept, most, .None) } { .Some(bytes) => .Bytes { bytes: move bytes }, .None => .Failed }
++        // Every network is joined at once but one named "away".
++        .Join { ssid, password } => { let p = move password; std.text.zeroize(mut p); if ssid == "away" { .Text { text: "it did not connect ({0})\n1168" } } else { .Yes } }
+         // What another app exported lies in the folder's file `exported`, and is there once.
+         .Exchange { token } => {
+             let t = move token
+diff --git a/blood/ui_app/core/os.blood b/blood/ui_app/core/os.blood
+index 13b19381..1d68853c 100644
+--- a/blood/ui_app/core/os.blood
++++ b/blood/ui_app/core/os.blood
+@@ -13,6 +13,10 @@ pub fn Os.computer(o: Os) -> bool { !o.phone() }
+ /// The SSH agent, and a key made in this device's hardware for it.
+ pub fn Os.agent(o: Os) -> bool { o == .Mac }
+ 
++/// The released desktop app's own, which no Mac or phone of ours has: Join on a Wi-Fi network (where the system can: `Now.Joins`), Paste on the Scan page, Take
++/// Photo with the computer's camera, and Ctrl with N, L and a comma.
++pub fn Os.desktop(o: Os) -> bool { o == .Linux || o == .Windows }
++
+ /// The text is not shown there: its screen leaves it out.
+ const NONE: str = "-"
+ /// It is the same as on a Mac.
+diff --git a/blood/ui_app/groups/items.blood b/blood/ui_app/groups/items.blood
+index 0896295c..3bbf03ef 100644
+--- a/blood/ui_app/groups/items.blood
++++ b/blood/ui_app/groups/items.blood
+@@ -36,6 +36,8 @@ namespace app.items
+     Gallery { id: str, at: u64 }
+     /// A network's join code (`WifiQRSheet`).
+     WifiCode { id: str }
++    /// The camera, for a photo to keep (screens/desktop.blood).
++    TakePhoto
+ }
+ 
+ pub enum Msg {
+@@ -86,6 +88,8 @@ pub enum Msg {
+     Typing { at: Option<u64> }
+     /// "Show QR" of the network that Get found.
+     ShowFound
++    /// Join a network: an entry's, or "" the one that Get found.
++    Join { id: str }
+     DropPhoto { at: u64 }
+     ShowCode { share: bool }
+     CloseCode
+@@ -96,6 +100,10 @@ pub enum Msg {
+     Gallery { at: u64 }
+     Step { forth: bool }
+     PickPhotos
++    TakePhoto
++    Shutter
++    /// The Scan page's: the code on the clipboard.
++    PasteCode
+     PickCodes
+     OpenPlace { at: u64 }
+     PlaceCode { at: u64, id: str }
+@@ -183,6 +191,8 @@ pub enum Do {
+     CloseCode
+     CodePicked
+     CameraSettings
++    Shutter
++    PasteCode
+     GetDecoy
+     /// The camera is to be ended, or its next code looked for.
+     Eye
+@@ -315,6 +325,8 @@ pub struct State {
+     style: genpass.PasswordStyle = genpass.PasswordStyle {}
+     /// Its question (`App.unask`).
+     look_ask: u64 = 0
++    /// Screens/join.blood.
++    wifi: app.WifiJoin = app.WifiJoin {}
+ }
+ 
+ /// One message: changes the state alone. No file, no key, nothing slow; no index that was not looked at.
+@@ -331,6 +343,8 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
+         .GetDown => { s.items.pressing = true; s.items.press += 1; c.after(std.time.Duration { ns: 500000000 }, .Items { msg: .GetHeld { n: s.items.press } }); return }
+         .GetUp { on } => { if std.mem.replace(mut s.items.pressing, false) && on { app.get_pressed(mut s, false) }; return }
+         .GetHeld { n } => { if n == s.items.press && std.mem.replace(mut s.items.pressing, false) { app.get_pressed(mut s, true) }; return }
++        .Join { id } => { app.join_wifi(mut s, id); return }
++        .PasteCode => { if s.screen == .Scanning && !s.is_reading() { s.todo.push(.Items { work: .PasteCode }) }; return }
+         .ShowFound => { if !s.open.there() && s.sheet == .None && s.found_wifi() { s.sheet = .Items { sheet: .WifiCode { id: "" } } }; return }
+         _ => ()
+     }
+@@ -376,11 +390,13 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
+         .Gallery { at } => app.open_gallery(mut s, at),
+         .Step { forth } => app.step_gallery(mut s, forth),
+         .PickPhotos => { s.menu = 0; app.pick_photos(mut s) }
++        .TakePhoto => app.take_photo(mut s),
++        .Shutter => if s.items.eye.to == .Shot { s.todo.push(.Items { work: .Shutter }) },
+         .PickCodes => app.pick_codes(mut s),
+         .OpenPlace { at } => s.items.codes.open = if s.items.codes.open == .Some(at) { .None } else { .Some(at) },
+         .PlaceCode { at, id } => app.choose_place(mut s, at, id),
+         .ToEdit { at } => s.items.covered.retain { x => x != at },
+-        .ShowCode { .. } | .CloseCode | .CopyCode | .ShareMember | .CloseMember | .AskOwner | .GetDown | .GetUp { .. } | .GetHeld { .. } | .ShowFound | .Typing { .. } => ()
++        .ShowCode { .. } | .CloseCode | .CopyCode | .ShareMember | .CloseMember | .AskOwner | .GetDown | .GetUp { .. } | .GetHeld { .. } | .ShowFound | .Join { .. } | .PasteCode | .Typing { .. } => ()
+     }
+ }
+ 
+@@ -412,6 +428,8 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
+         .CodePicked => app.code_picked(mut s),
+         .GetDecoy => s.look_up(true),
+         .CameraSettings => { let _ = app.host.Host.now(.CameraSettings) }
++        .Shutter => app.shutter(mut s)?,
++        .PasteCode => app.paste_code(mut s)?,
+         // `App.hear` of this turn does it.
+         .Eye => (),
+         .ShareMember => app.send_member_code(mut s),
+@@ -657,12 +675,14 @@ pub fn close(mut s: app.App) {
+     app.eye_close(mut s)
+     let eye = move std.mem.replace(mut s.items.eye, app.Eye {})
+     let phone = s.items.phone
++    app.forget_join(mut s)
++    let wifi = move std.mem.replace(mut s.items.wifi, app.WifiJoin {})
+     // Whatever is still asked is of a vault that is gone.
+     let turn = s.items.scan_turn + 1
+     // What waits for a vault still does.
+     let drops = move std.mem.replace(mut s.items.drops, app.Drops {})
+     let day = s.items.day_size
+-    s.items = State { drops: move drops, day_size: day, photos_made: made, split: move split, scans: move scans, asked: move asked, asks: move asks, member, aside, pictures: app.Pictures { gone: move gone }, scan_turn: turn, eye: move eye, phone }
++    s.items = State { drops: move drops, day_size: day, photos_made: made, split: move split, scans: move scans, asked: move asked, asks: move asks, member, aside, pictures: app.Pictures { gone: move gone }, scan_turn: turn, eye: move eye, phone, wifi: move wifi }
+ }
+ 
+ pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) {
+@@ -687,6 +707,7 @@ pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink
+         .ImportCodes => app.draw_import_codes(s, mut v, c)
+         .Gallery { at, .. } => app.draw_gallery(s, mut v, at)
+         .WifiCode { id } => app.draw_wifi_code(s, mut v, id, c)
++        .TakePhoto => app.draw_take_photo(s, mut v, c)
+     }
+ }
+ 
+@@ -714,11 +735,13 @@ pub enum Wanted {
+     Plain
+     /// The camera, or why there is none.
+     Camera { turn: u64 }
++    /// How a Join went.
++    Joined { turn: u64 }
+ }
+ 
+ /// The answer to it. Its bytes are this function's to wipe.
+ pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+-    match w { .Nothing => app.host.wipe(move a), .Camera { turn } => app.camera_came(mut s, turn, move a), .File => app.file_picked(mut s, move a)?, .Saved => app.file_out(mut s, move a)?, .Looked => app.looked(mut s, move a)?, .Codes => app.codes_picked(mut s, move a)?, .Picture { what, turn } => app.picture_chosen(mut s, what, turn, move a), .Scanned { what, turn } => app.scanned(mut s, what, turn, move a), .Kept { turn } => app.photo_kept(mut s, turn, move a)?, .NotePicture { step } => app.note_picture_came(mut s, step, move a)?, .Drawn { key, kind } => app.picture_made(mut s, move key, kind, move a), .Photos => app.photos_picked(mut s, move a)?, .Plain => app.photo_plain(mut s, move a)? }
++    match w { .Nothing => app.host.wipe(move a), .Camera { turn } => app.camera_came(mut s, turn, move a), .Joined { turn } => app.joined_wifi(mut s, turn, move a), .File => app.file_picked(mut s, move a)?, .Saved => app.file_out(mut s, move a)?, .Looked => app.looked(mut s, move a)?, .Codes => app.codes_picked(mut s, move a)?, .Picture { what, turn } => app.picture_chosen(mut s, what, turn, move a), .Scanned { what, turn } => app.scanned(mut s, what, turn, move a), .Kept { turn } => app.photo_kept(mut s, turn, move a)?, .NotePicture { step } => app.note_picture_came(mut s, step, move a)?, .Drawn { key, kind } => app.picture_made(mut s, move key, kind, move a), .Photos => app.photos_picked(mut s, move a)?, .Plain => app.photo_plain(mut s, move a)? }
+ }
+ 
+ // What the main window gives each group (main.blood): each turn, and where the system tells something.
+diff --git a/blood/ui_app/jobs.blood b/blood/ui_app/jobs.blood
+index 7c7fd599..f5bfe8fc 100644
+--- a/blood/ui_app/jobs.blood
++++ b/blood/ui_app/jobs.blood
+@@ -181,6 +181,7 @@ pub fn App.unask(mut s: App, n: u64) {
+ fn App.hear(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+     look_page(mut s)
+     eye_turn(mut s)
++    join_turn(mut s)
+     phone_turn(mut s)
+     app.exchange.turn(mut s)
+     for t in move std.mem.replace(mut s.left_asks, []) { app.host.Host.leave(t) }
+diff --git a/blood/ui_app/screens/camera.blood b/blood/ui_app/screens/camera.blood
+index 28a393fe..b7485f99 100644
+--- a/blood/ui_app/screens/camera.blood
++++ b/blood/ui_app/screens/camera.blood
+@@ -14,6 +14,8 @@ namespace app
+     /// The pages of the camera alone (screens/way_in.blood): another device's code, or an emergency key's (`.Scanning`); a key's
+     /// that is checked, restores a vault or stands in for a lost device (`.CheckScan`).
+     Way
++    /// Take Photo: no code is read (screens/desktop.blood).
++    Shot
+ }
+ 
+ /// Why there is no picture (`notAllowed` of the Swift).
+@@ -87,6 +89,7 @@ fn eye_turn(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link,
+     // What Get found has gone, and its sheet with it.
+     if s.sheet == (Sheet.Items { sheet: .WifiCode { id: "" } }) && !s.found_wifi() { s.close_form() }
+     if s.items.eye.sheet() is .Some(what) { if !s.scans(what) { eye_close(mut s) } }
++    if s.items.eye.to == .Shot && s.sheet != (Sheet.Items { sheet: .TakePhoto }) { eye_close(mut s) }
+     for c in std.mem.replace(mut s.items.eye.ending, []) {
+         if s.items.eye.camera.is_none() { let _ = app.host.Host.now(.CameraView { camera: .None, window: s.items.eye.window }) }
+         s.ask(.App, .CameraStop { camera: c }, .Items { wanted: .Nothing })
+@@ -110,7 +113,7 @@ fn eye_turn(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link,
+ 
+ fn eye_code(mut s: App, text: str) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
+     match s.items.eye.to {
+-        .Nothing => ()
++        .Nothing | .Shot => ()
+         .Form { what } => code_scanned(mut s, what, text)
+         // The first one ends it, as the Swift's camera gives one code (`delivered`).
+         .Way => { eye_close(mut s); if (try code_seen(mut s, text)) is .Err(e) { s.trouble(e) } }
+diff --git a/blood/ui_app/screens/desktop.blood b/blood/ui_app/screens/desktop.blood
+new file mode 100644
+index 00000000..6879a12b
+--- /dev/null
++++ b/blood/ui_app/screens/desktop.blood
+@@ -0,0 +1,52 @@
++// Two things that the released desktop app has and the Mac app has not (`Os.desktop`): Paste on the Scan page (`scanClipboard`, desktop DesktopModel.kt), and Take
++// Photo with the computer's camera (`startPhoto`, `takePhoto`), from + where the files are.
++namespace app
++
++/// The code's text, or a picture of it. A picture goes the way of one that was chosen: with no code in it an emergency key is looked for.
++fn paste_code(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link, app.host.Host, key_shares.Vc } fails { app.call.Fault } {
++    if s.screen != .Scanning || s.is_reading() { return }
++    match move app.host.Host.now(.Pasted) {
++        .Text { text } => {
++            let t = move text
++            defer std.text.zeroize(mut t)
++            let code = vault.text.own(t.trim())
++            defer std.text.zeroize(mut code)
++            if code.is_empty() { s.error = s.t("No code on the clipboard") } else { code_seen(mut s, code)? }
++        }
++        .Photo { bytes } => look_at(mut s, move bytes),
++        _ => s.error = s.t("No code on the clipboard"),
++    }
++}
++
++fn take_photo(mut s: App) {
++    s.menu = 0
++    if !s.open.there() || !s.words.os.desktop() || s.items.picking || s.items.busy || !s.items.raw.is_empty() { return }
++    s.close_form()
++    s.sheet = .Items { sheet: .TakePhoto }
++    eye_open(mut s, .Shot)
++}
++
++/// The picture as it is now, made plain as every photo is; then the form for one, as for a file that was chosen.
++fn shutter(mut s: App) needs { app.host.Host } fails { app.call.Fault } {
++    let .Some(camera) = s.items.eye.camera else { return }
++    if s.items.eye.to != .Shot { return }
++    let shot = move app.host.Host.now(.CameraShot { camera })
++    s.close_form()
++    s.sheet = .None
++    if move shot is .Photo { bytes } {
++        s.items.many = false
++        s.items.missed = 0
++        s.items.raw = [move bytes]
++        next_photo(mut s)?
++    } else { s.error = s.t("The photo could not be taken") }
++}
++
++fn draw_take_photo(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
++    let on = s.items.eye.camera.is_some()
++    let w = std.num.min(420.0, s.sheet_wide() - 48.0)
++    sheet(s, mut v, s.t("Take Photo"), 0.0, c, { mut v =>
++        return_key(mut v, on, .Items { msg: .Shutter })
++        say_button(s, mut v, "no", "Cancel", .Pale, true, c, .Cancel)
++        say_button(s, mut v, "go", "Take Photo", .Filled, on, c, .Items { msg: .Shutter })
++    }) { mut v => v.col("eye", ui.Box { align: .Center }) { mut v => draw_eye(s, mut v, w, w * 0.75, 12.0) } }
++}
+diff --git a/blood/ui_app/screens/entry.blood b/blood/ui_app/screens/entry.blood
+index 977981af..3c5d2ff3 100644
+--- a/blood/ui_app/screens/entry.blood
++++ b/blood/ui_app/screens/entry.blood
+@@ -383,6 +383,10 @@ fn draw_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+             return
+         }
+         v.key(.Char { ch: 102 }, ui.Mods { cmd: true }, .Find)
++        if s.words.os.desktop() {
++            // A sheet's shade keeps these from what is typed in it.
++            for k in [(110u32, Msg.Add), (108, .Lock), (44, .Settings)] { v.key(.Char { ch: k.0 }, ui.Mods { cmd: true }, k.1.clone()) }
++        }
+         v.key(.Escape, ui.Mods {}, .Escape)
+         if s.path.is_empty() || s.sheet_page().is_some() { draw_list(s, mut v, c) }
+         if s.sheet_page().is_some() {
+diff --git a/blood/ui_app/screens/folders.blood b/blood/ui_app/screens/folders.blood
+index 3123772e..7d878613 100644
+--- a/blood/ui_app/screens/folders.blood
++++ b/blood/ui_app/screens/folders.blood
+@@ -143,6 +143,7 @@ fn draw_move_to(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
+ fn files_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+     menu_item(mut v, "file", s.t("File"), false, c, .Items { msg: .PickFile })
+     menu_item(mut v, "photos", s.t("Choose from Photos"), false, c, .Items { msg: .PickPhotos })
++    if s.words.os.desktop() { menu_item(mut v, "take", s.t("Take Photo"), false, c, .Items { msg: .TakePhoto }) }
+     menu_item(mut v, "note", s.t("New Note"), false, c, .Items { msg: .Note { msg: .New } })
+     menu_item(mut v, "folder", s.t("New Folder"), false, c, .Items { msg: .Ask { sheet: .NewFolder { inside: s.items.folder.clone() } } })
+ }
+diff --git a/blood/ui_app/screens/items.blood b/blood/ui_app/screens/items.blood
+index 21c221b9..e12dcc76 100644
+--- a/blood/ui_app/screens/items.blood
++++ b/blood/ui_app/screens/items.blood
+@@ -78,6 +78,7 @@ fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.
+         if it.kind == item.WIFI && !(it.fields.get_cloned("ssid") ?? "").is_empty() {
+             titled(mut v, "wifi", "", s.t("Another device joins the network by scanning it with its camera."), c) { mut v =>
+                 do_row(s, mut v, "show", "qrcode", s.t("Show QR"), app.look.BODY, c, .Items { msg: .Ask { sheet: .WifiCode { id: e.id.clone() } } })
++                draw_join(s, mut v, e.id, c)
+             }
+         }
+         if !e.notes.is_empty() { app.look.section(mut v, "notes", s.t(if it.kind == item.NOTE { "Text" } else { "Notes" }), c) { mut v => app.look.wrap(mut v, "n", e.notes, app.look.BODY, c.text) } }
+diff --git a/blood/ui_app/screens/join.blood b/blood/ui_app/screens/join.blood
+new file mode 100644
+index 00000000..20ac17ee
+--- /dev/null
++++ b/blood/ui_app/screens/join.blood
+@@ -0,0 +1,73 @@
++// Join, on a Wi-Fi network's page and on the card of one that Get found: the released desktop app's alone (`WifiButtons`, desktop ui/Common.kt; `joinWifi`,
++// DesktopModel.kt). It stands under Show QR, where the system says that it can (`Os.desktop`, `Now.Joins`). One at a time; the line under it says how it went.
++namespace app
++
++pub struct WifiJoin {
++    /// Whether the system can. None: not asked yet.
++    can: Option<bool> = .None
++    /// Which Join it is: the answer to one that was forgotten is not shown.
++    turn: u64 = 0
++    under_way: bool = false
++    /// The entry's, or "" what Get found: its line stands there alone.
++    of: str = ""
++    /// The network's name, and what is said: "" for nothing. Both go with the vault, or with what was found.
++    ssid: str = ""
++    line: str = ""
++}
++
++/// Each turn: the system is asked once, and what was said of a found network goes with it.
++fn join_turn(mut s: App) needs { app.host.Host } {
++    if s.items.wifi.can is .None { s.items.wifi.can = .Some(s.words.os.desktop() && app.host.Host.now(.Joins).yes()) }
++    if !s.items.wifi.line.is_empty() && s.items.wifi.of.is_empty() && !s.found_wifi() { forget_join(mut s) }
++}
++
++fn forget_join(mut s: App) {
++    s.items.wifi.turn += 1
++    s.items.wifi.under_way = false
++    s.items.wifi.of = ""
++    std.text.zeroize(mut s.items.wifi.ssid)
++    s.items.wifi.ssid = ""
++    std.text.zeroize(mut s.items.wifi.line)
++    s.items.wifi.line = ""
++}
++
++fn join_wifi(mut s: App, id: str) {
++    if s.items.wifi.can != .Some(true) || s.items.wifi.under_way || (!id.is_empty() && !s.open.there()) { return }
++    let .Some(it) = s.wifi_of(id) else { return }
++    let ssid = it.fields.get_cloned("ssid") ?? ""
++    if ssid.is_empty() { wipe_item(move it); return }
++    forget_join(mut s)
++    s.items.wifi.of = id.clone()
++    s.items.wifi.under_way = true
++    s.items.wifi.line = s.words.with("Joining {0}…", [ssid.clone()])
++    let password = field_of(it, "password")
++    wipe_item(move it)
++    s.items.wifi.ssid = ssid.clone()
++    // Not of the vault's span: one that ends after a Lock is not shown, by its turn.
++    s.ask(.App, .Join { ssid, password }, .Items { wanted: .Joined { turn: s.items.wifi.turn } })
++}
++
++fn joined_wifi(mut s: App, turn: u64, move a: ui_shell.jobs.Answer) needs { app.host.Host } {
++    if turn != s.items.wifi.turn { app.host.wipe(move a); return }
++    s.items.wifi.under_way = false
++    let name = s.items.wifi.ssid.clone()
++    s.items.wifi.line = match move a {
++        .Yes => s.words.with("Joined {0}", [name])
++        .Text { text } => {
++            let two = text.split("\n")
++            let why = if two.len() == 2 { s.words.with(two[0], [two[1].clone()]) } else { s.t(two[0]) }
++            s.words.with("Couldn't join {0}: {1}", [name, why])
++        }
++        x => { app.host.wipe(move x); s.words.with("Couldn't join {0}: {1}", [name, s.t("failed")]) }
++    }
++}
++
++fn draw_join(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
++    if s.items.wifi.can != .Some(true) { return }
++    let mine = s.items.wifi.of == id
++    v.col("join", ui.Box { gap: 2.0 }) { mut v =>
++        if s.items.wifi.under_way { v.row("busy", ui.Box { h: .Fixed { pt: LINE }, align: .Center }) { mut v => app.look.button(mut v, "b", s.t("Join"), .Link, false, c, .Items { msg: .Join { id: id.clone() } }) } }
++        else { do_row(s, mut v, "go", "wifi", s.t("Join"), app.look.BODY, c, .Items { msg: .Join { id: id.clone() } }) }
++        if mine && !s.items.wifi.line.is_empty() { v.row("said", ui.Box { pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: 8.0 } }) { mut v => app.look.wrap(mut v, "line", s.items.wifi.line, app.look.SMALL, c.soft) } }
++    }
++}
+diff --git a/blood/ui_app/screens/way_in.blood b/blood/ui_app/screens/way_in.blood
+index 707da752..a05f6e68 100644
+--- a/blood/ui_app/screens/way_in.blood
++++ b/blood/ui_app/screens/way_in.blood
+@@ -175,7 +175,7 @@ fn found_card(s: App, mut v: ui.View<Msg>, f: app.quick.Found, c: app.look.Ink)
+         if f.owner_code { owner_code_row(s, mut v, f, c) }
+         if !f.notes.is_empty() { copy_row(s, mut v, "", "notes", s.t("Notes"), f.notes, false, c) }
+         // RootView.swift 1509 to 1529.
+-        if f.kind == item.WIFI { do_row(s, mut v, "qr", "qrcode", s.t("Show QR"), app.look.BODY, c, .Items { msg: .ShowFound }) }
++        if f.kind == item.WIFI { do_row(s, mut v, "qr", "qrcode", s.t("Show QR"), app.look.BODY, c, .Items { msg: .ShowFound }); draw_join(s, mut v, "", c) }
+     }
+ }
+ 
+@@ -527,6 +527,7 @@ fn check_buttons(s: App, mut v: ui.View<Msg>, picture: bool, c: app.look.Ink) {
+ 
+ fn scanning_buttons(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+     say_button(s, mut v, "choose", "Choose image", .Link, !s.is_reading(), c, .Sharing { msg: .ChooseImage })
++    if s.words.os.desktop() { say_button(s, mut v, "paste", "Paste", .Link, !s.is_reading(), c, .Items { msg: .PasteCode }) }
+     say_button(s, mut v, "other", "Cancel", .Secondary, true, c, .Done)
+ }
+ 
+diff --git a/blood/ui_app/tests/desktop_keys_tests.blood b/blood/ui_app/tests/desktop_keys_tests.blood
+new file mode 100644
+index 00000000..90d6be33
+--- /dev/null
++++ b/blood/ui_app/tests/desktop_keys_tests.blood
+@@ -0,0 +1,39 @@
++/// The released desktop app's keys (`Os.desktop`): a new login, Lock and Settings by Ctrl with N, L and a comma; none of them on a Mac or a phone.
++namespace app.desktop_keys_tests
++
++const T0: u64 = 1766700000
++
++test "Ctrl with N, L and a comma, on Linux and Windows alone, and not over a sheet" {
++    let b = app.items_tests.bench()?
++    defer b.end()
++    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
++    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
++    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
++        for (os, there) in [(app.os.Os.Mac, false), (.Ios, false), (.Android, false), (.Linux, true), (.Windows, true)] {
++            let w = app.items_tests.opened()?
++            w.s.words.os = os
++            w.draw()
++            w.scene.input_with(mut w.s, .Key { key: .Char { ch: 44 }, mods: ui.Mods { cmd: true } }, app.draw, app.walk.on)
++            assert (w.s.path.len() == 1) == there
++            w.s.path = []
++            w.draw()
++            w.scene.input_with(mut w.s, .Key { key: .Char { ch: 110 }, mods: ui.Mods { cmd: true } }, app.draw, app.walk.on)
++            assert (w.s.sheet == (app.Sheet.Login { id: "" })) == there
++            if there {
++                // What is typed stays.
++                w.s.fields[app.SITE].set("mine.example")
++                w.draw()
++                for ch in [110u32, 44] { w.scene.input_with(mut w.s, .Key { key: .Char { ch }, mods: ui.Mods { cmd: true } }, app.draw, app.walk.on) }
++                assert w.s.fields[app.SITE].value == "mine.example" && w.s.path.is_empty()
++                w.send(.Cancel)
++            }
++            w.draw()
++            w.s.todo = []
++            w.scene.input_with(mut w.s, .Key { key: .Char { ch: 108 }, mods: ui.Mods { cmd: true } }, app.draw, app.walk.on)
++            let locks = false
++            for t in w.s.todo { if t is .Lock { locks = true } }
++            assert locks == there
++            w.s.close()
++        }
++    }
++}
+diff --git a/blood/ui_app/tests/desktop_tests.blood b/blood/ui_app/tests/desktop_tests.blood
+new file mode 100644
+index 00000000..61c2f75b
+--- /dev/null
++++ b/blood/ui_app/tests/desktop_tests.blood
+@@ -0,0 +1,103 @@
++/// What the released desktop app has and the Mac app has not (screens/desktop.blood): Paste on the Scan page, and Take Photo.
++namespace app.desktop_tests
++
++const T0: u64 = 1766700000
++
++fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
++fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
++fn on_clipboard(t: std.sync.Shared<std.sync.Mutex<app.host.Table>>, text: str) { std.sync.Shared.with_mutex<app.host.Table, ()>(t, |mut t: app.host.Table| t.in_view.push(text.clone())) }
++fn picture(t: std.sync.Shared<std.sync.Mutex<app.host.Table>>, n: u8) { std.sync.Shared.with_mutex<app.host.Table, ()>(t, |mut t: app.host.Table| t.phone.push([0xFF, 0xD8, n, 0xFF, 0xD9])) }
++fn says(t: std.sync.Shared<std.sync.Mutex<app.host.Table>>, move a: ui_shell.jobs.Answer) { std.sync.Shared.with_mutex<app.host.Table, ()>(t, |mut t: app.host.Table| t.say.push(move a)) }
++fn asked(t: std.sync.Shared<std.sync.Mutex<app.host.Table>>, what: str) -> u64 { std.sync.Shared.with_mutex<app.host.Table, u64>(t, |mut t: app.host.Table| -> u64 { let n: u64 = 0; for x in t.asked { if x == what { n += 1 } }; n }) }
++
++test "Paste on the Scan page: on Linux and Windows alone; a code's text, a picture of one, and nothing" {
++    let b = app.items_tests.bench()?
++    defer b.end()
++    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
++    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
++    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
++        for (os, there) in [(app.os.Os.Mac, false), (.Ios, false), (.Android, false), (.Linux, true), (.Windows, true)] {
++            let s = app.App.new(app.words.Words.english())
++            s.screen = .Locked
++            s.words.os = os
++            let w = app.walk.Walk.new(move s, "")
++            w.s.screen = .Scanning
++            assert has(seen(mut w), "AXButton Paste") == there && has(seen(mut w), "AXButton Choose image")
++            assert app.layout.everywhere(mut w) == ""
++            if !there { w.s.close(); continue }
++            assert w.press("Paste") == ""
++            app.work(mut w.s)
++            assert w.s.error == "No code on the clipboard" && w.s.screen == .Scanning
++            w.s.error = ""
++            on_clipboard(table, " \n ")
++            assert w.press("Paste") == ""
++            app.work(mut w.s)
++            assert w.s.error == "No code on the clipboard" && w.s.screen == .Scanning
++            w.s.error = ""
++            // A picture is looked at as one that was chosen.
++            let n = asked(table, "code")
++            picture(table, 7)
++            assert w.press("Paste") == ""
++            for _ in 0..2 { app.work(mut w.s) }
++            assert asked(table, "code") == n + 1 && w.s.is_reading() && w.s.error.is_empty()
++            // While it is read there is no other.
++            on_clipboard(table, "made-up words")
++            w.send(.Items { msg: .PasteCode })
++            for _ in 0..2 { app.work(mut w.s) }
++            assert w.s.screen == .Scanning && asked(table, "code") == n + 1
++            w.s.forget_image()
++            w.send(.Items { msg: .PasteCode })
++            for _ in 0..3 { app.work(mut w.s) }
++            assert w.s.screen.kind() == "failed" && seen(mut w).contains("Not a Vulti code")
++            w.s.close()
++        }
++    }
++}
++
++test "Take Photo: on Linux and Windows alone; the camera's sheet, the photo's form, and no camera left running" {
++    let b = app.items_tests.bench()?
++    defer b.end()
++    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
++    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
++    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
++        for (os, there) in [(app.os.Os.Mac, false), (.Ios, false), (.Android, false), (.Linux, true), (.Windows, true)] {
++            let w = app.items_tests.opened()?
++            w.s.words.os = os
++            app.work(mut w.s)
++            w.s.items.files = true
++            w.send(.Menu { which: app.MENU_ADD })
++            assert seen(mut w).contains("Take Photo") == there && seen(mut w).contains("Choose from Photos")
++            if !there {
++                w.send(.Items { msg: .TakePhoto })
++                assert w.s.sheet == .None && w.s.items.eye.to == .Nothing
++                w.s.close()
++                continue
++            }
++            let ends = asked(table, "camera stop")
++            // Cancel, then the photo.
++            for how in ["Cancel", "Take Photo"] {
++                says(table, .Camera { camera: ui_shell.camera.no_camera() })
++                w.send(.Items { msg: .TakePhoto })
++                assert w.s.sheet == (app.Sheet.Items { sheet: .TakePhoto }) && app.layout.everywhere(mut w) == ""
++                // Before the camera is there nothing can be taken.
++                w.send(.Items { msg: .Shutter })
++                for _ in 0..3 { app.work(mut w.s) }
++                assert w.s.items.eye.camera.is_some() && w.s.sheet == (app.Sheet.Items { sheet: .TakePhoto })
++                // A code that is held up is not read.
++                on_clipboard(table, "otpauth://totp/Lamp:ada?secret=JBSWY3DPEHPK3PXP&issuer=Lamp")
++                app.work(mut w.s)
++                assert w.s.totp.is_none() && w.s.sheet == (app.Sheet.Items { sheet: .TakePhoto })
++                if how == "Cancel" { w.send(.Cancel) } else {
++                    picture(table, 9)
++                    says(table, .Bytes { bytes: [0xFF, 0xD8, 9, 0xFF, 0xD9] })
++                    w.send(.Items { msg: .Shutter })
++                }
++                for _ in 0..5 { app.work(mut w.s) }
++                assert w.s.items.eye.camera.is_none() && w.s.items.eye.ending.is_empty()
++                assert w.s.sheet == (if how == "Cancel" { app.Sheet.None } else { .Items { sheet: .File { id: "" } } })
++            }
++            assert w.s.items.draft == [0xFF, 0xD8, 9, 0xFF, 0xD9] && asked(table, "camera stop") == ends + 2
++            w.s.close()
++        }
++    }
++}
+diff --git a/blood/ui_app/tests/join_tests.blood b/blood/ui_app/tests/join_tests.blood
+new file mode 100644
+index 00000000..b6572fe7
+--- /dev/null
++++ b/blood/ui_app/tests/join_tests.blood
+@@ -0,0 +1,107 @@
++/// Join on a Wi-Fi network: only where the system can, what goes to it, what is said after it, and what is forgotten.
++namespace app.join_tests
++
++const T0: u64 = 1766700000
++
++fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
++fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
++fn turns(mut w: app.walk.Walk) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } { for _ in 0..3 { app.work(mut w.s) } }
++fn joins(t: std.sync.Shared<std.sync.Mutex<app.host.Table>>) -> u64 { std.sync.Shared.with_mutex<app.host.Table, u64>(t, |mut t: app.host.Table| -> u64 { let n: u64 = 0; for x in t.asked { if x == "join" { n += 1 } }; n }) }
++fn says(t: std.sync.Shared<std.sync.Mutex<app.host.Table>>, move a: ui_shell.jobs.Answer) { std.sync.Shared.with_mutex<app.host.Table, ()>(t, |mut t: app.host.Table| t.say.push(move a)) }
++/// "network, password" of the job that waits to be started; "" for none.
++fn waits(s: app.App) -> str { for a in s.asks { if a.job is .Some(j) { if j is .Join { ssid, password } { return "$ssid, $password" } } }; "" }
++
++/// As if the app had been started there.
++fn system(mut w: app.walk.Walk, os: app.os.Os) { w.s.words.os = os; w.s.items.wifi.can = .None }
++fn with_networks(mut w: app.walk.Walk) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
++    w.s.open.save_all([app.items_tests.made("0c05", "wifi", "", [("ssid", "Test net"), ("password", "made up; words")]), app.items_tests.made("0c06", "wifi", "", [("ssid", "Open net")]), app.items_tests.made("0c07", "wifi", "No name", [("password", "x")])], T0 + 6)?
++    w.s.fill()
++}
++
++test "Join is on a network's page where the system can, and nowhere else" {
++    let b = app.items_tests.bench()?
++    defer b.end()
++    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
++    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
++    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
++        for (os, there) in [(app.os.Os.Mac, false), (.Ios, false), (.Android, false), (.Linux, true), (.Windows, true)] {
++            let w = app.items_tests.opened()?
++            system(mut w, os)
++            with_networks(mut w)?
++            turns(mut w)
++            w.send(.Open { id: "0c05" })
++            assert has(seen(mut w), "AXButton Join") == there && has(seen(mut w), "AXButton Show QR")
++            // Sent all the same, as by a key: nothing is asked.
++            if !there { w.send(.Items { msg: .Join { id: "0c05" } }); assert waits(w.s) == "" && !w.s.items.wifi.under_way }
++            w.s.path = []
++            w.send(.Open { id: "0c07" })
++            assert !has(seen(mut w), "AXButton Join")
++            w.s.close()
++        }
++    }
++}
++
++test "what a Join asks for, one at a time, and what is said of it" {
++    let b = app.items_tests.bench()?
++    defer b.end()
++    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
++    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
++    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
++        let w = app.items_tests.opened()?
++        system(mut w, .Windows)
++        with_networks(mut w)?
++        turns(mut w)
++        w.send(.Open { id: "0c05" })
++        w.send(.Items { msg: .Join { id: "0c05" } })
++        assert waits(w.s) == "Test net, made up; words" && w.s.items.wifi.under_way
++        turns(mut w)
++        assert joins(table) == 1 && has(seen(mut w), "AXStaticText Joining Test net…") && !seen(mut w).contains("made up")
++        // Another one waits until it has ended.
++        w.send(.Items { msg: .Join { id: "0c06" } })
++        assert waits(w.s) == ""
++        assert app.layout.everywhere(mut w) == ""
++        w.s.path = []
++        app.forget_join(mut w.s)
++        for (n, line) in [(0u64, "Joined Open net"), (1, "Couldn't join Open net: it did not connect (1168)"), (2, "Couldn't join Open net: it did not connect in time"), (3, "Couldn't join Open net: failed")] {
++            w.s.path = []
++            w.send(.Open { id: "0c06" })
++            w.send(.Items { msg: .Join { id: "0c06" } })
++            assert waits(w.s) == "Open net, "
++            says(table, match n { 0 => .Yes, 1 => .Text { text: "it did not connect ({0})\n1168" }, 2 => .Text { text: "it did not connect in time" }, _ => .Failed })
++            turns(mut w)
++            assert has(seen(mut w), "AXStaticText $line") && !w.s.items.wifi.under_way
++            assert app.layout.everywhere(mut w) == ""
++        }
++        // Of the other network nothing is said.
++        w.s.path = []
++        w.send(.Open { id: "0c05" })
++        assert !seen(mut w).contains("Open net")
++        w.s.close()
++        assert w.s.items.wifi.line.is_empty() && w.s.items.wifi.ssid.is_empty()
++    }
++}
++
++test "a Lock forgets a Join that is under way: its answer says nothing, and another can begin" {
++    let b = app.items_tests.bench()?
++    defer b.end()
++    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
++    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
++    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
++        let w = app.items_tests.opened()?
++        system(mut w, .Linux)
++        with_networks(mut w)?
++        turns(mut w)
++        w.send(.Open { id: "0c05" })
++        w.send(.Items { msg: .Join { id: "0c05" } })
++        let turn = w.s.items.wifi.turn
++        w.s.close()
++        assert !w.s.items.wifi.under_way && w.s.items.wifi.ssid.is_empty() && w.s.items.wifi.line.is_empty()
++        app.joined_wifi(mut w.s, turn, .Yes)
++        assert w.s.items.wifi.line.is_empty()
++        // Locked, an entry's network cannot be joined.
++        w.send(.Items { msg: .Join { id: "0c05" } })
++        assert !w.s.items.wifi.under_way
++        // The next one is another: the old answer, come late, does not end it.
++        assert w.s.items.wifi.turn > turn && w.s.items.wifi.can == .Some(true)
++    }
++}
+diff --git a/blood/ui_app/work_items.blood b/blood/ui_app/work_items.blood
+index 1c52b617..a7b5b064 100644
+--- a/blood/ui_app/work_items.blood
++++ b/blood/ui_app/work_items.blood
+@@ -413,7 +413,7 @@ fn items_go(mut s: App) {
+         .AddCode => return,
+         .Gallery { .. } => return,
+         .Move { .. } => return,
+-        .WifiCode { .. } => return,
++        .WifiCode { .. } | .TakePhoto => return,
+     }
+     s.close_form()
+     s.fill()

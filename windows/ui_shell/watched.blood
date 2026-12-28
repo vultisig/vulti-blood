@@ -23,7 +23,7 @@ fn watched(bell: Option<ui_shell.bell.Bell>, folder: str) -> u8 needs { std.sys.
     }
     let code = provide { app.host.Win32, app.browsers_win.Registry } {
         let told = app.host.Win32.lock_watch(raw) == 1
-        let code = provide { app.device.Codecs, app.camera_win.Mf, std.sys.Threads.Live } {
+        let code = provide { app.device.Codecs, app.camera_win.Mf, app.wifi_win.Wlan, std.sys.Threads.Live } {
             let hands = app.hands_win.begin(raw)
             let code = provide { app.host.Windows(folder.clone(), table, panels, raw, if there { programs.replace("\\", "/") } else { "" }, hands.line, hands.desk, hands.eye) } {
                 if told { provide { Session } { window(bell, .Some(d), folder.replace("\\", "/")) } } else { provide { app.notices.Silent } { window(bell, .Some(d), folder.replace("\\", "/")) } }

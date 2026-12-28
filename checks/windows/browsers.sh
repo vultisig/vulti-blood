@@ -19,5 +19,5 @@ for b in chrome edge firefox; do
     tail -n +$((n + 1)) "$t/said" | tr -d '\r' > "$t/$b"; cat "$t/$b"; ok "$b: the extension's word came to the app, as a browser's" grep -q '^heard browser+ .*"agent-fill".*"localhost"' "$t/$b"
 done
 kill $app 2>/dev/null; wait $app 2>/dev/null
-for b in 'Google\Chrome' 'Microsoft\Edge' 'BraveSoftware\Brave-Browser' Chromium Mozilla; do reg delete "HKCU\\Software\\$b\\NativeMessagingHosts\\$HOST" /f > /dev/null; done; sleep 2; rm -rf "$D"
+for b in 'Google\Chrome' 'Microsoft\Edge' 'BraveSoftware\Brave-Browser' Chromium Mozilla; do reg delete "HKCU\\Software\\$b\\NativeMessagingHosts\\$HOST" /f > /dev/null; done; sleep 1; powershell -NoProfile -c "Get-Process vulti-native-host,vulti-mcp,vulti -ErrorAction SilentlyContinue | Stop-Process -Force"; for _ in 1 2 3 4 5 6 7 8; do rm -rf "$D" 2> /dev/null; [ -e "$D" ] || break; sleep 1; done
 good=$(grep -c '^ok ' "$t/lines") bad=$(grep -c '^FAIL' "$t/lines"); echo "$good good, $bad bad"; [ "$bad" = 0 ] && [ "$good" = 14 ]

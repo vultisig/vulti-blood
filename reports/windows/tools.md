@@ -17,6 +17,8 @@ All run on Linux and none goes into the app, except that 100 lines of our own st
 | Kotlin's compiler, to run the released app's own `Reminder.kt` (`checks/windows/reminder.sh`) | repo1.maven.org, kotlin-compiler-embeddable, kotlin-stdlib, kotlin-script-runtime, kotlin-daemon-embeddable | 2.4.21, as the released app's build | `ef19419c765e7ac8404465fa026ca8fc4dbb8a822de0fc79aa53c8dce29f1d02`, `bd8250210584cb659847dce9cda660f8e9906e5def7fbebcea93dc6dcb6a88a3`, `a658cf5902a1525a06c264a5e42b437e97a6679ddeef8ca641246f270cf6a013`, `7b3ef24674e5bcffcadfc4e43202ea314194939ecbcdd90a4770b2f1b04e0d07` |
 | what it needs beside | the same: kotlinx-coroutines-core-jvm 1.8.0, annotations 13.0, kotlin-reflect 1.6.10 | | `9860906a1937490bf5f3b06d2f0e10ef451e65b95b269f22daf68a3d1f5065c5`, `ace2a10dc8e2d5fd34925ecac03e4988b2c0f851650c94b8cef49ba1bd111478`, `3277ac102ae17aad10a55abec75ff5696c8d109790396434b496e75087854203` |
 
+For arm64: microsoft.windows.sdk.cpp.arm64 10.0.26100.1742, api.nuget.org, `03e50505ec93d0f7dbcf46bf7c7ae5e47eaf921d015e05c68ad397d36a896343`.
+
 SHA-256 of the downloads other than the seed are what was received; their pages give none to compare with.
 
 **Not to be had here:** Microsoft's own download hosts (`aka.ms`, `download.visualstudio.microsoft.com`) are refused by this environment, so Visual Studio's C runtime (`msvcrt.lib`, `vcruntime.lib`) is not used. `windows/pkg/toolchain/start.c` stands in for the few parts a Blood program needs. On a Windows machine with Visual Studio its own are linked, as upstream does.

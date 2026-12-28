@@ -4,6 +4,8 @@ Wine is not Windows. Each entry says what to run and what must be seen.
 
 ## Seen on a real Windows
 
+**The newest run, 52204769884 of 2026-12-28, x64 and arm64, and what failed in it: the top of `plan.md`.** Below is an older one.
+
 By `.github/workflows/windows.yml` (decision 68), on GitHub's `windows-2025`, x64, no TPM, no person. Run 52166626770, 2026-12-27, commit `56199204`: **every step passed.**
 
 | Entry | What | Result |

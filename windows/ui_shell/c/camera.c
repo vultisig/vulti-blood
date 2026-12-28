@@ -143,5 +143,12 @@ void vk_show(uint64_t at) {
     if (e->px && e->shown != e->seq && (b = malloc((size_t)e->w * e->h * 4u))) { w = e->w; h = e->h; const uint32_t *s = (const uint32_t *)e->px; uint32_t *d = (uint32_t *)b; for (uint32_t y = 0; y < h; y++, s += w, d += w) for (uint32_t x = 0; x < w; x++) d[x] = s[w - 1u - x]; e->shown = e->seq; }
     ReleaseSRWLockShared(&e->one); if (!b) return; size_t n = (size_t)w * h * 4u; blood_ui_upload_external_pixels(e->window, SLOT, b, n, w, h, w * 4u, 1); SecureZeroMemory(b, n); free(b);   // 1: blue first
 }
+// Its picture as it is now, as a PNG (pictures.c's to take), not mirrored. 0: none.
+extern uint64_t vp_file(const uint8_t *px, uint64_t n, uint32_t w, uint32_t h, uint32_t quality);
+uint64_t vk_shot(uint64_t at) {
+    Eye *e = (Eye *)(uintptr_t)at; uint8_t *b = NULL; uint32_t w = 0, h = 0; AcquireSRWLockShared(&e->one); size_t n = (size_t)e->w * e->h * 4u;
+    if (e->px && (b = malloc(n))) { w = e->w; h = e->h; for (size_t i = 0; i < n; i += 4) { b[i] = e->px[i + 2]; b[i + 1] = e->px[i + 1]; b[i + 2] = e->px[i]; b[i + 3] = 255; } }
+    ReleaseSRWLockShared(&e->one); if (!b) return 0; uint64_t r = vp_file(b, n, w, h, 0); SecureZeroMemory(b, n); free(b); return r;
+}
 // Ends it. Waits, but not for ever: a camera that hangs in its driver keeps its thread and what that needs, and is let go there.
 void vk_close(uint64_t at) { Eye *e = (Eye *)(uintptr_t)at; InterlockedExchange(&e->stop, 1); WaitForSingleObject(e->thread, CLOSE_MS); let_go(e); }

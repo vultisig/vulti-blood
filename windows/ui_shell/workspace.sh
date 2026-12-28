@@ -5,6 +5,14 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd) to=${1:?the folder to make}; root=$(cd "$here/../.." && pwd)
 "$root/blood/ui_app/workspace.sh" "$to" >&2; to=$(cd "$to" && pwd)
 if [ -n "${UI_TREE:-}" ]; then rm -rf "$to/pkg/ui"; cp -R "$BLOOD_SRC/pkg/ui" "$to/pkg/ui"; fi
+# What the shared screens are asked for and have not yet: a patch that is there already is passed over.
+apply() {
+    if patch -s -f --dry-run -d "$2" "-p$3" < "$1" > /dev/null 2>&1; then patch -s -d "$2" "-p$3" < "$1"
+    elif patch -s -f -R --dry-run -d "$2" "-p$3" < "$1" > /dev/null 2>&1; then echo "$1 is there already" >&2
+    else echo "$1 fits no more" >&2; exit 1; fi
+}
+for p in "$here"/patches/ui_app-*.patch; do apply "$p" "$to/app" 3; done
+for p in "$here"/patches/ui_shell-*.patch; do apply "$p" "$to/shell/ui_shell" 3; done
 cp "$here"/*.blood "$to/app/core/"
 # Three calls of POSIX in core/ that std has not on Windows (win.blood says what stands in; reports/windows/plan.md asks core/'s owner for a seam).
 sed -i 's/std\.os\.save_atomic(/app.win.save_atomic(/g; s/std\.os\.rmdir(/app.win.rmdir(/g; s/if mode != 384 { std\.os\.fchmod(fd\.borrow()\.raw_fd(), mode)? }; /let _ = mode; /' "$to"/app/core/*.blood
