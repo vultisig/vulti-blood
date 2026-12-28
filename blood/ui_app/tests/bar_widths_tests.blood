@@ -37,3 +37,28 @@ test "compact More closes when Settings opens over the list" {
     assert s.path[0] is .Settings
     assert s.w == 460.0
 }
+
+test "toolbar placement reserves Mac window buttons only on desktop" {
+    let s = App.new(app.words.Words.english())
+    for w in [390.0f32, 460.0, 900.0] {
+        s.w = w
+        s.words.os = .Mac
+        assert s.bar_left() == (if w < 400.0 { 84.0 } else { 96.0 })
+        for os in [app.os.Os.Ios, app.os.Os.Android] {
+            s.words.os = os
+            assert s.bar_left() == 4.0
+        }
+    }
+}
+
+test "toolbar leaves exactly one material under native controls" {
+    for dark in [true, false] {
+        let c = app.look.ink(dark)
+        let native = bar_style(c, true)
+        let fallback = bar_style(c, false)
+        let .Some(clear) = native.bg else { assert false; return }
+        let .Some(fill) = fallback.bg else { assert false; return }
+        assert clear.a == 0.0 && native.border_w == 0.0 && native.shadow_blur == 0.0
+        assert fill.a > 0.0 && fallback.border_w > 0.0
+    }
+}

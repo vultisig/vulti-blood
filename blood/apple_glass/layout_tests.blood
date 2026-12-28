@@ -34,8 +34,8 @@ test "wide translated lock still leaves the trailing inset in expanded search" {
 test "detail uses measured Edit width and a separate Open site control" {
     let .Some(b) = page(12.0, 59.0, 390.0, 720.0, 4.0, 36.0, 57.5) else { assert false; return }
     assert b.left + b.lock_x == 16.0 && b.lock_w == 36.0
-    assert b.tools_x == 280.0 && b.search_x == 324.5
-    assert b.tools_x + b.tools_w + 8.5 == b.search_x
+    assert b.tools_x == 280.5 && b.search_x == 324.5
+    assert b.tools_x + b.tools_w + 8.0 == b.search_x
     assert b.search_x + b.search_w == b.width - 8.0
 }
 
@@ -51,4 +51,18 @@ test "navigation drops obsolete slots and right aligns either single tool" {
 test "page falls back when a long translation would overlap Back" {
     assert page(0.0, 0.0, 320.0, 600.0, 4.0, 36.0, 200.0).is_none()
     assert page(0.0, 0.0, 460.0, 48.0, 96.0, 0.0, 0.0).is_none()
+}
+
+// Centers of the Swift AX frames in login.tsv, login-small.tsv and
+// note-small.tsv. Edit's 49 point AX frame includes four points per side.
+test "native detail controls align to the Swift centers at both Mac widths" {
+    let .Some(wide) = page(0.0, 0.0, 900.0, 650.0, 96.0, 36.0, 41.0) else { assert false; return }
+    let .Some(small) = page(0.0, 0.0, 460.0, 650.0, 96.0, 36.0, 41.0) else { assert false; return }
+    let .Some(note) = page(0.0, 0.0, 460.0, 650.0, 96.0, 0.0, 36.0) else { assert false; return }
+    assert wide.lock_x + wide.lock_w / 2.0 == 114.0
+    assert wide.tools_x + wide.tools_w / 2.0 == 825.0
+    assert wide.search_x + wide.search_w / 2.0 == 871.5
+    assert small.tools_x + small.tools_w / 2.0 == 385.0
+    assert small.search_x + small.search_w / 2.0 == 431.5
+    assert note.search_x + note.search_w / 2.0 == 434.0
 }

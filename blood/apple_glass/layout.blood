@@ -13,13 +13,13 @@ pub fn plan(left: f32, top: f32, width: f32, height: f32, lock_x: f32, lock_w: f
 }
 
 /// The full-width page row has a fixed Back button, a shrinking title,
-/// and zero to two trailing buttons separated by 8.5 logical points.
+/// and zero to two trailing buttons separated by 8.0 logical points.
 /// A zero width retires that slot when navigating away from a longer row.
 pub fn page(left: f32, top: f32, width: f32, height: f32, back: f32, first: f32, last: f32) -> Option<Bar> {
     if !(width > 0.0 && height >= 52.0 && back >= 0.0 && first >= 0.0 && last >= 0.0) { return .None }
     let end = width - 8.0
     let last_x = end - last
-    let first_x = last_x - first - (if first > 0.0 && last > 0.0 { 8.5 } else { 0.0 })
+    let first_x = last_x - first - (if first > 0.0 && last > 0.0 { 8.0 } else { 0.0 })
     // Back, three row gaps and the shortest title permitted by over().
     if first_x < back + 36.0 + 36.0 + 14.0 { return .None }
     .Some(Bar {

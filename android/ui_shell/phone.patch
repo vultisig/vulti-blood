@@ -58,13 +58,6 @@ index 707da75..b9db06d 100644
 +    if s.words.os.phone() { return .None }
      if s.path.is_empty() || !(s.path[0] == .Settings || s.path[0] is .Sharing { .. } || s.path[0] is .System { .. }) { return .None }
      // The emergency key's form is a screen of its own (`model.screen`), wherever it was asked for.
-@@ -704,5 +708,5 @@
-
- /// Where the bar begins, clear of the window's own three buttons, whose centres are at 26, 49 and 72.
--fn App.bar_left(s: App) -> f32 { if s.w < 400.0 { 84.0 } else { 96.0 } }
-+fn App.bar_left(_s: App) -> f32 { 4.0 }
- /// The bar at the top of the window. As the system's own: where it has no room the search is a sign alone until it is pressed, and then the menus are one, ».
- pub fn App.bar_high(_s: App) -> f32 { 52.0 }
 @@ -1149,5 +1153,5 @@
          .Find => { s.path = []; s.finding = true; c.focus(s.search_id()) }
          .Escape => {

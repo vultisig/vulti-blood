@@ -703,7 +703,7 @@ pub fn App.page_wide(s: App) -> f32 { if s.sheet_page().is_some() { std.num.min(
 pub fn App.page_high(s: App) -> f32 { if s.sheet_page() is .Some(h) { std.num.min(h, s.h - 16.0) } else { s.h } }
 
 /// Where the bar begins, clear of the window's own three buttons, whose centres are at 26, 49 and 72.
-fn App.bar_left(s: App) -> f32 { if s.w < 400.0 { 84.0 } else { 96.0 } }
+fn App.bar_left(s: App) -> f32 { if s.words.os.phone() { 4.0 } else if s.w < 400.0 { 84.0 } else { 96.0 } }
 /// The bar at the top of the window. As the system's own: where it has no room the search is a sign alone until it is pressed, and then the menus are one, ».
 pub fn App.bar_high(_s: App) -> f32 { 52.0 }
 fn App.search_shut(s: App) -> bool { s.w < 640.0 && !s.finding && s.fields[SEARCH].value.is_empty() }
