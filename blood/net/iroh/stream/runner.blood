@@ -1,0 +1,92 @@
+namespace iroh_stream
+
+pub linear struct ReadyPeer {
+    pub connection: bquic.Connection
+    pub stream: bquic.Stream
+}
+
+/// One stream per connection. Callbacks must never block. The owner
+/// supplies already prepared peers and wakes the pump for external work.
+pub service Transport {
+    fn prepared(peer: str) -> Option<ReadyPeer>
+    fn poll(mut connection: bquic.Connection, changed: bool)
+    fn event(mut connection: bquic.Connection, event: bquic.Event) -> bool
+    fn dispose(move connection: bquic.Connection)
+}
+
+priv fn drop_peer(mut peers: Vec<Peer>, index: u64) needs { Transport, std.sys.Clock } {
+    let peer = peers.swap_remove(index) ?? return
+    Transport.dispose(peer.detach())
+}
+
+priv fn sweep_peers(mut peers: Vec<Peer>) needs { Transport, std.sys.Clock } {
+    let i = 0u64
+    while i < peers.len() {
+        if peers[i].routes.sweep().is_empty() { i += 1 }
+        else { drop_peer(mut peers, i) }
+    }
+}
+
+/// Run in the caller's structured task scope. Register the wakeup before
+/// inspecting either queue so a simultaneous dial or shutdown is observed.
+/// A long idle timeout or cancellation shuts the node down conservatively.
+pub fn Runner.run(move runner: Runner, idle_ns: u64) -> u64 needs { Transport, std.sys.Clock } {
+    let Runner { hub, node, pump, slots, quantum, passes } = move runner
+    let driver = Driver.new(pump)
+    let peers = Vec.new_linear<Peer>()
+    let admitted = 0u64
+    loop {
+        let .Some(signal) = pump.arm() else { break }
+        let busy = true
+        let changed = false
+        let done = false
+        match hub.next(node) {
+            .Stopped => done = true,
+            .Idle => busy = false,
+            .Refresh { network, retired } => {
+                changed = network
+                if retired {
+                    sweep_peers(mut peers)
+                }
+            },
+            .Dial { id, peer } => {
+                // A dial can precede its coalesced retirement refresh.
+                if peers.len() == slots { sweep_peers(mut peers) }
+                let ok = false
+                if peers.len() < slots && pump.registered(id) {
+                    if Transport.prepared(peer) is .Some(ready) {
+                        let ReadyPeer { connection, stream } = move ready
+                        let candidate = driver.peer(move connection)
+                        if candidate.routes.outgoing(id, stream) {
+                            peers.push_linear(move candidate)
+                            admitted += 1
+                            ok = true
+                        } else { Transport.dispose(candidate.detach()) }
+                    }
+                }
+                // Restore capacity before waking a caller that may retry.
+                if !ok { let _ = pump.discard(id); let _ = id.close() }
+            },
+        }
+        if !done {
+            for i in 0..peers.len() { Transport.poll(mut peers[i].connection, changed) }
+            match driver.drive(mut peers, quantum, passes) {
+                .Stopped | .Unrouted { .. } => done = true,
+                .Budget => busy = true,
+                .Idle | .Backpressure => {},
+                .Failed { index } => { drop_peer(mut peers, index); busy = true },
+                .Owner { index, event } => {
+                    if !Transport.event(mut peers[index].connection, event) || event is .Closed { .. } {
+                        drop_peer(mut peers, index)
+                    }
+                    busy = true
+                },
+            }
+        }
+        let woke = signal.wait(if busy || done { 0u64 } else { idle_ns })
+        if done || (!busy && !woke) { break }
+    }
+    provide { QueuedOwner(hub), PumpWorker } { iroh_node.shut(node) }
+    peers.drain_with { move peer => Transport.dispose(peer.detach()) }
+    admitted
+}

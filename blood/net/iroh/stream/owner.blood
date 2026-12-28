@@ -20,6 +20,7 @@ priv struct HostedNode {
     changed: bool = false
     sweep: bool = false
     prefer_dial: bool = false
+    launched: bool = false
 }
 
 priv linear struct Control { limits: Limits, nodes: Vec<HostedNode> = [] }
@@ -157,4 +158,32 @@ pub layer QueuedOwner(h: Hub): Owner needs { std.sys.Clock } {
         }
         std.hot.box_restore(move lease, move c)
     }
+}
+
+/// Claim exactly one task per node before forking. A claimed runner owns
+/// shutdown even when its caller cancels before the first turn.
+pub linear struct Runner {
+    priv hub: Hub
+    priv node: iroh_node.Node
+    priv pump: iroh_node.Pump
+    priv slots: u64
+    priv quantum: u64
+    priv passes: u64
+}
+
+pub fn Hub.claim(h: Hub, n: iroh_node.Node, quantum: u64, passes: u64) -> Option<Runner> needs { std.sys.Clock } {
+    if quantum == 0 || passes == 0 { return .None }
+    let .Some((lease, c)) = h.take() else { return .None }
+    let selected: Option<iroh_node.Pump> = .None
+    let slots = c.limits.streams
+    for entry in mut c.nodes {
+        if entry.node == n && !entry.launched {
+            entry.launched = true
+            selected = .Some(entry.pump)
+            break
+        }
+    }
+    std.hot.box_restore(move lease, move c)
+    let .Some(pump) = selected else { return .None }
+    .Some(Runner { hub: h, node: n, pump, slots, quantum, passes })
 }

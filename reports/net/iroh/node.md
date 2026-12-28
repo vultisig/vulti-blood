@@ -703,3 +703,34 @@ source check, and 14 selected non-key signatures matched.
 
     ok listed=0 picked=42 executed=42 passed=42 failed=0 skipped=0 refused=0
     ok listed=0 picked=14 executed=14 passed=14 failed=0 skipped=0 refused=0
+
+## Bounded transport task
+
+A structured task can call `Hub.claim` once per launched node and consume
+the resulting linear `Runner` with `run(idle_ns)`. The caller owns the task
+scope and join. The task arms the pump before checking commands, polls
+each peer, then gives the driver a bounded number of passes. A dial that
+arrives before a queued retirement refresh can still reclaim a retired
+peer's slot. Failed admissions return queue capacity before waking the
+caller. The runner retires the node and disposes of its connections on
+shutdown, idle timeout, cancellation while parked or unrouted output.
+
+The offline `Transport` layer supplies prepared peers only. It uses one
+connection per stream and rejects requests without a ready connection.
+The runtime still needs asynchronous connection establishment, incoming
+stream admission, external timer and network wakeups, endpoint disposal
+and a task scope wired into node startup. The runner has no socket access.
+
+The new tests fork a worker, reject an unavailable peer, reuse a single
+slot for two app dials, check one-byte reads, refuse a duplicate worker,
+close the app and join the task. A separate test checks zero budget and
+idle shutdown. An initial run passed 15 of 16 tests because the fixture
+reused a stopper consumed by the failed dial. The retry now uses a valid
+stopper.
+
+Linux Blood 0.0.25 (store #e480e909) passed the offline real bquic source
+check. The contract gate matched 14 of 16 signatures with key and start
+excluded. The synthetic stream tests reported the same result in debug
+and release with a single compiler job.
+
+    ok listed=0 picked=16 executed=16 passed=16 failed=0 skipped=0 refused=0

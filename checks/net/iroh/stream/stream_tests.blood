@@ -460,3 +460,66 @@ test "queued owner bounds launches and peer bytes and coalesces cancellation wit
         assert hub.close()
     }
 }
+
+priv layer PreparedFixture: Transport {
+    fn prepared(peer: str) -> Option<ReadyPeer> {
+        if peer != "test.invalid" { return .None }
+        let connection = bquic.synthetic(move [7, 8], 3, false)
+        let stream = bquic.Stream { id: 1 }
+        connection.post(.Connected)
+        connection.post(.Readable { stream })
+        .Some(ReadyPeer { connection: move connection, stream })
+    }
+    fn poll(mut connection: bquic.Connection, changed: bool) {
+        if changed { connection.allow(4) }
+    }
+    fn event(mut connection: bquic.Connection, event: bquic.Event) -> bool { event is .Connected }
+    fn dispose(move connection: bquic.Connection) { connection.release() }
+}
+
+test "one runner admits prepared peers and wakes on app shutdown" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 1, per_stream: 2, total: 2, peer_bytes: 16 }) else { assert false; return }
+        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(1) }
+        let b = iroh_node.app_open()
+        let h = iroh_node.app_attach(b, n)
+        scope {
+            let task = fork {
+                provide { PreparedFixture } {
+                    match hub.claim(n, 1, 1) {
+                        .Some(runner) => runner.run(5_000_000_000),
+                        .None => 0u64,
+                    }
+                }
+            }
+            provide { QueuedOwner(hub), PumpWorker, PreparedFixture } {
+                let token = iroh_node.app_stopper(b)
+                assert iroh_node.app_dial(b, h, "bad", 1, 3000, iroh_node.app_stopper(b)) == 0
+                for i in 0..2 {
+                    let conn = iroh_node.app_dial(b, h, "test.invalid", 1, 3000, token)
+                    assert conn != 0
+                    if hub.claim(n, 1, 1) is .Some(duplicate) { let _ = duplicate.run(0); assert false }
+                    let out: Vec<u8> = [0]
+                    assert iroh_node.app_read(b, conn, mut out) == 1 && out == [7]
+                    assert iroh_node.app_read(b, conn, mut out) == 1 && out == [8]
+                    if i == 0 { iroh_node.app_end(b, conn) }
+                }
+                iroh_node.app_end(b, token)
+                iroh_node.app_close(b)
+            }
+            assert std.tasks.Task.join_ok(move task) == 2
+        }
+        assert !n.live() && hub.close()
+    }
+}
+
+test "idle runner retires its node and releases capacity" {
+    provide { std.sys.Host, PreparedFixture } {
+        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 1, per_stream: 2, total: 2, peer_bytes: 16 }) else { assert false; return }
+        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(1) }
+        if hub.claim(n, 0, 1) is .Some(invalid) { let _ = invalid.run(0); assert false }
+        let .Some(runner) = hub.claim(n, 1, 1) else { assert false; return }
+        assert runner.run(0) == 0
+        assert !n.live() && hub.close()
+    }
+}
