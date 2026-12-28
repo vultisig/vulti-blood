@@ -46,4 +46,4 @@ test builds with generated fixtures before accepting the visual change.
 From the repository root, run `checks/apple-glass/test.sh [scratch-parent]` for synthetic
 effect selection in debug and release. The check extracts both factories
 and substitutes Blood test bindings for Objective-C lookup and dispatch.
-It covers missing classes, selectors, allocation and layer failures.
+It covers missing classes, selectors, allocation and layer failures, plus attachment to the wrong container.

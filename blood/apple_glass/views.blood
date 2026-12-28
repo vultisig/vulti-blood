@@ -119,6 +119,11 @@ fn create(phone: bool, base: bool) -> Option<Object> needs { Kit, objc.Runtime }
     Kit.effect(Kit.alloc(view), effect)
 }
 
+fn attached(view: Object, parent: Object) -> bool needs { Kit } {
+    let .Some(owner) = Kit.parent(view) else { return false }
+    owner.raw == parent.raw
+}
+
 fn clear(metal: Object, key: objc.ObjcSel) needs { Kit } {
     if Kit.get(metal, key) is .Some(v) {
         Kit.remove(v)
@@ -130,9 +135,7 @@ fn place(metal: Object, parent: Object, key: objc.ObjcSel, phone: bool, base: bo
     if w <= 0.0 { clear(metal, key); return true }
     let frame = objc.CgRect.new(x.to_f64(), y.to_f64(), w.to_f64(), h.to_f64())
     if Kit.get(metal, key) is .Some(old) {
-        if Kit.parent(old) is .Some(owner) {
-            if owner.raw == parent.raw { Kit.frame(old, frame); return true }
-        }
+        if attached(old, parent) { Kit.frame(old, frame); return true }
         clear(metal, key)
     }
     let .Some(v) = create(phone, base) else { return false }
@@ -147,6 +150,13 @@ fn place(metal: Object, parent: Object, key: objc.ObjcSel, phone: bool, base: bo
         Kit.below(parent, v, metal)
     } else {
         Kit.under(parent, v, -1, metal)
+    }
+    // Insertion returns void. Keep the Blood fill unless the native
+    // view actually joined this surface's container.
+    if !attached(v, parent) {
+        Kit.remove(v)
+        Kit.release(v)
+        return false
     }
     // OBJC_ASSOCIATION_RETAIN_NONATOMIC. The surface owns the slot until
     // removal. Balance the +1 from new or alloc/init immediately.

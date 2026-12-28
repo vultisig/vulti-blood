@@ -1,5 +1,5 @@
 #!/bin/sh
-# Run the two effect factories with synthetic selector lookup and allocation.
+# Check attachment and the two effect factories with synthetic selector lookup and allocation.
 # No platform library, window, renderer or real user data is involved.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -13,7 +13,7 @@ cp "$here/material_tests.blood" .
 # Replace the runtime handles and C string literals at the binding boundary.
 {
     cat "$here/fake.blood"
-    sed -n '/^fn mac_material(/,/^}/p; /^fn phone_effect(/,/^}/p' "$here/../../blood/apple_glass/views.blood" |
+    sed -n '/^fn mac_material(/,/^}/p; /^fn phone_effect(/,/^}/p; /^fn attached(/,/^}/p' "$here/../../blood/apple_glass/views.blood" |
         sed 's/{ Kit, objc.Runtime }/{ Kit }/g; s/objc.Runtime\./Kit./g; s/(c"/("/g'
 } > api.blood
 blood test

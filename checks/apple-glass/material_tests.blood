@@ -19,3 +19,12 @@ test "missing backing or all effects fails closed" {
     provide { Fake(4) } { assert mac_material().is_none() }
     provide { Fake(5) } { assert mac_material().is_none() && phone_effect().is_none() }
 }
+
+test "native fill requires attachment to the current container" {
+    provide { Fake(0) } {
+        let parent = Object { raw: 9 }
+        assert attached(Object { raw: 1 }, parent)
+        assert !attached(Object { raw: 0 }, parent)
+        assert !attached(Object { raw: 1 }, Object { raw: 8 })
+    }
+}

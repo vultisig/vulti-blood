@@ -2,6 +2,7 @@ namespace mock
 @derive(Copy)
 struct Object { raw: u64 }
 service Kit {
+    fn parent(v: Object) -> Option<Object>
     fn get_class(name: str) -> Option<str>
     fn sel_register(name: str) -> str
     fn instances_respond(c: str, sel: str) -> bool
@@ -20,6 +21,10 @@ service Kit {
 // 4 missing backing layer, 5 no effects. Handles 1 and 2 identify glass
 // and fallback. Only the fallback backing layer (3) should be clipped.
 layer Fake(mode: u64): Kit {
+    fn parent(v: Object) -> Option<Object> {
+        if v.raw == 0 { return .None }
+        .Some(Object { raw: 9 })
+    }
     fn get_class(name: str) -> Option<str> {
         if mode == 5 || (mode == 1 && name.contains("Glass")) { return .None }
         .Some(name.clone())
