@@ -63,7 +63,7 @@ The Mac library's calls beside the Rust, the same sources built by both compiler
 - **Nothing that was faster than the Rust is slower than it now.** Rows over 1.00 were so before: `HiddenPicture.hide` 1.11 to 1.14, `EmergencyKey.fromPicture` 1.02 to 1.07, `sealEmergencyKey` about 1.00.
 - **One row is slower because of 0.0.25: `siteLabels`, built-in back end, 1.06 before and 1.11 now,** five rounds each, spreads apart. The five other rows that looked slower in two rounds (`totpCode`, `QuickStore.toBytes` twice, a session's end, `SecureSession`) are the same in five.
 - Views of a list are faster: 0.72 to 0.66, 0.57 to 0.52 with the built-in back end.
-- These are the sources of 27 December, noon. `siteLabels` was written anew after that (0.93 to 0.94 on 0.0.23).
+- These are the sources of 27 December, noon. `siteLabels` was written anew after that. Today's, three rounds: 0.85 on 0.0.23 and 0.86 on 0.0.25 with the built-in back end, 0.86 and 0.87 with clang (`res-E/site-labels-anew.txt`). So no row is left that 0.0.25 makes slower than the Rust.
 ## To run it on another machine
 
 `reports/fork/fork-0.0.25/`. Linux x86-64 with clang 18, valgrind, Rust, git and python3; about 40 GB of disk, and **not two compiler builds or test files at once in 16 GB: each takes up to 7 GB**.
