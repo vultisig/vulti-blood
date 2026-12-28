@@ -1,0 +1,40 @@
+drive: until Unlock: done
+drive: press Unlock: done
+drive: until Choose your key: done
+drive: choose Picture.png: done
+drive: until Open: done
+drive: press Vault name: done
+drive: type: done
+drive: press Open: done
+drive: until amber.example, lamp: done
+drive: press amber.example, lamp: done
+drive:   room 402 by 874 in a window of 402 by 874, at 3x; inside 0 62 0 34 (left top right bottom)
+drive:   170 64 61 12 "software key"
+drive:   96 86 36 36 "Back" button
+drive:   142 95 109 18 "amber.example"
+drive:   308 90 28 28 "Open site" button
+drive:   346 91 40 26 "Edit" button
+drive:   30 161 62 16 "Username"
+drive:   317 161 29 16 "lamp"
+drive:   356 155 16 28 "Copy username" button
+drive:   30 199 58 16 "Password"
+drive:   236 199 80 16 "••••••••••"
+drive:   326 193 20 28 "Reveal" button
+drive:   356 193 16 28 "Copy password" button
+drive:   30 246 33 16 "Label"
+drive:   322 246 50 16 "No label"
+drive:   54 292 318 14 "No one-time code"
+drive:   30 316 342 36 "Change password on site" button
+drive:   30 362 342 26 "After changing it on the site, Edit this login to save the new password."
+drive:   30 418 24 16 "Use"
+drive:   30 453 342 16 "Used once"
+drive:   30 472 342 14 "1 in the last 90 days"
+drive:   30 491 342 46 "Uses per month, last 12 months: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1"
+drive:   30 547 342 16 "Added 27 Dec 2026 · Last used today 19:50"
+drive:   30 572 342 36 "Shared" button
+drive:   30 618 342 36 "Show in decoy" button
+drive:   30 664 342 13 "The decoy vault opens when any other vault name is typed."
+drive:   20 687 53 26 "Retire" button
+drive:   326 687 56 26 "Delete" button
+drive: tree: done
+drive: end

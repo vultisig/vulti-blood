@@ -1,0 +1,4 @@
+build: blood-ui-shaders-1f2770bd744bf797bd1c733aa650a32f0db518af95315165f34d74476ff1a45b.metallib, 110905 bytes
+build: __getdirentries64 is in it (reports/ios/ui-plan.md)
+made: /private/tmp/claude-501/s/190793729218/scratchpad/ios-opt2/m-lib/Vulti Blood Screens.app (org.vulti.blood)
+10570608 bytes, stripped

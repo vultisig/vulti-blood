@@ -1,0 +1,40 @@
+diff -ru a/pkg/ui/mac/metal_mac.m b/pkg/ui/mac/metal_mac.m
+--- a/pkg/ui/mac/metal_mac.m	2026-12-27 23:58:02
++++ b/pkg/ui/mac/metal_mac.m	2026-12-27 23:58:03
+@@ -5591,6 +5591,7 @@
+             START_STEP("beside: the device");
+             e->queue = [e->device newCommandQueue];
+             e->ok = e->queue && open_ui_pipelines(e->device, &e->pipelines, &e->metallib, diag, sizeof(diag));
++            START_STEP("beside: the shaders and the first pipeline"); /* OPT-2 MEASUREMENT ONLY */
+             const bool ok = e->ok;
+             dispatch_group_leave(e->base);
+             if (ok) {
+@@ -7113,6 +7114,7 @@
+         (void)waited;
+ #endif
+         [cb addCompletedHandler:^(id<MTLCommandBuffer> _Nonnull done) {
++            if (!use_offscreen) START_STEP("first frame: drawn by the GPU"); /* OPT-2 MEASUREMENT ONLY */
+             if (done.status != MTLCommandBufferStatusCompleted) {
+                 if (astate) atomic_store(&astate->lost, true);
+                 if (cb_flags != 0u && astate) {
+diff -ru a/pkg/ui/mac/start_mac.h b/pkg/ui/mac/start_mac.h
+--- a/pkg/ui/mac/start_mac.h	2026-12-27 23:58:02
++++ b/pkg/ui/mac/start_mac.h	2026-12-27 23:58:03
+@@ -3,7 +3,7 @@
+ // stderr when it was done, in milliseconds since the kernel made the process: "start 38.21 a window".
+ // Each step is said once, for the first window. Without the variable a step costs one comparison.
+ #include <TargetConditionals.h>
+-#if TARGET_OS_OSX
++#if 1 /* OPT-2 MEASUREMENT ONLY: was TARGET_OS_OSX */
+ #include <stdatomic.h>
+ #include <stdbool.h>
+ #include <stdint.h>
+@@ -37,7 +37,7 @@
+ }
+ 
+ static inline void start_say(const char *step) {
+-    fprintf(stderr, "start %.2f %s\n", (double)(start_now_us() - g_start_us) / 1000.0, step);
++    fprintf(stderr, "start %.2f %s\n", (double)(start_now_us() - g_start_us) / 1000.0, step); fflush(stderr); /* OPT-2 MEASUREMENT ONLY */
+ }
+ 
+ // For steps of the UI thread.

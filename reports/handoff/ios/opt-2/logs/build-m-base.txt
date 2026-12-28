@@ -1,0 +1,4 @@
+build: the shaders will be compiled at the app's first start: VB_METALLIB=0
+build: __getdirentries64 is in it (reports/ios/ui-plan.md)
+made: /private/tmp/claude-501/s/190793729218/scratchpad/ios-opt2/m-base/Vulti Blood Screens.app (org.vulti.blood)
+10554128 bytes, stripped

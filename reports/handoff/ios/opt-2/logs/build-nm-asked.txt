@@ -1,0 +1,2 @@
+build-metallib.sh: no Metal toolchain (pretended)
+build: VB_METALLIB=1, and this Mac has no Metal toolchain
