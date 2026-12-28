@@ -221,3 +221,29 @@ test "a worker completing a dial or ending the whole node releases a waiting cal
         }
     }
 }
+
+test "QR and sync queue 16 apiece and an accepted stream frees one waiting place" {
+    provide { std.sys.Host } {
+        let n = Node.open(40)
+        defer { let _ = n.end() }
+        let qr: Vec<Ticket> = []
+        let sync: Vec<Ticket> = []
+        for i in 0..16 {
+            let .Some(a) = n.incoming(.Qr) else { assert false; return }
+            let .Some(b) = n.incoming(.Sync) else { assert false; return }
+            qr.push(a)
+            sync.push(b)
+        }
+        assert n.incoming(.Qr).is_none() && n.incoming(.Sync).is_none()
+        assert n.accept_for(0, .Sync) == .Ready { id: sync[0] }
+        assert n.incoming(.Qr).is_none()
+        let .Some(last) = n.incoming(.Sync) else { assert false; return }
+        assert n.incoming(.Sync).is_none()
+        assert qr[7].close() && n.incoming(.Qr).is_some()
+        for i in 1..16 { assert n.accept_for(0, .Sync) == .Ready { id: sync[i] } }
+        assert n.accept_for(0, .Sync) == .Ready { id: last }
+        assert n.accept_for(0, .Sync) is .Interrupted
+        assert n.accept_for(0, .Qr) == .Ready { id: qr[0] }
+        assert sync[0].ready()
+    }
+}

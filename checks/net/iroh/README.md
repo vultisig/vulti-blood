@@ -47,7 +47,7 @@ The numbers above are from before raw keys. Since then (`reports/net/iroh/stage-
 
 ## Offline node tests
 
-The connection book in `blood/net/iroh/node` is standalone. Use a Blood 0.0.23 environment with its matching std store and a cache outside the checkout.
+The connection book in `blood/net/iroh/node` is standalone. Use a Blood 0.0.25 environment with its matching std store and a cache outside the checkout.
 Run the following from the repository root.
 
 ```sh
@@ -55,7 +55,8 @@ Run the following from the repository root.
 python3 checks/net/iroh/node-broken.py
 ```
 
-The cases use node handles, connection tickets and waiters only. The worker
-must keep its own transport state and dispose of the streams returned by
-`Node.end`. No app calls, packets, sockets, relays, key material or vaults
+The cases use node handles, connection tickets, waiters and a synthetic
+worker. The worker adapter disposes of streams on `shut`. For the contract
+see [node lifecycle](../../../reports/net/iroh/node.md).
+No app calls, packets, sockets, relays, key material or vaults
 are needed. The tests do not establish compatibility with a live endpoint.

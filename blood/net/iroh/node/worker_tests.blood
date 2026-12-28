@@ -1,0 +1,124 @@
+/// No endpoint or socket. Each effect records only lengths and counts.
+namespace iroh_node
+
+priv struct Counts {
+    launches: u64 = 0
+    stops: u64 = 0
+    starts: u64 = 0
+    closes: u64 = 0
+    changes: u64 = 0
+    reads: u64 = 0
+    written: u64 = 0
+    finishes: u64 = 0
+}
+
+priv layer Fake(counts: std.sync.Shared<std.sync.Mutex<Counts>>, immediate: bool, refuse: bool): Worker needs { std.sys.Clock } {
+    fn launch(_n: Node) -> bool {
+        counts.with_mutex({ mut c => c.launches += 1 })
+        !refuse
+    }
+    fn begin(id: Ticket, peer: str) -> bool {
+        counts.with_mutex({ mut c => c.starts += 1 })
+        !peer.is_empty() && (!immediate || id.connected())
+    }
+    fn changed(_n: Node) { counts.with_mutex({ mut c => c.changes += 1 }) }
+    fn read(_id: Ticket, mut into: [u8], _ns: u64) -> Option<u64> {
+        counts.with_mutex({ mut c => c.reads += 1 })
+        if into.len == 0 { return .Some(0) }
+        // A deliberately broken worker answer for the single-byte fixture.
+        if into.len == 1 { return .Some(2) }
+        into[0] = 1
+        .Some(1)
+    }
+    fn write(_id: Ticket, bytes: [u8], _ns: u64) -> bool {
+        counts.with_mutex({ mut c => c.written += bytes.len })
+        true
+    }
+    fn finish(_id: Ticket, ns: u64) -> bool {
+        counts.with_mutex({ mut c => c.finishes += 1 })
+        ns == 5_000_000_000
+    }
+    fn direct(id: Ticket) -> bool { id.kind() == .Sync }
+    fn discard(_id: Ticket) { counts.with_mutex({ mut c => c.closes += 1 }) }
+    fn stop(_n: Node) { counts.with_mutex({ mut c => c.stops += 1 }) }
+}
+
+test "the adapter dispatches an open stream and keeps its read half after finish" {
+    let counts = std.sync.Shared.new_mutex<Counts>(Counts {})
+    defer counts.release_mutex()
+    provide { std.sys.Host, Fake(counts, true, false) } {
+        let n = start(3)
+        defer shut(n)
+        let .Ready { id } = connect(n, "test.invalid", .Sync, 0) else { assert false; return }
+        assert direct(id) && write(id, [1u8, 2, 3], 0)
+        assert finish(id) && !finish(id)
+        assert !write(id, [4u8], 0)
+        let buffer: Vec<u8> = [0, 0]
+        assert read(id, mut buffer, 0) == .Some(1) && buffer == [1, 0]
+        disconnect(id)
+        disconnect(id)
+        assert !direct(id) && read(id, mut buffer, 0).is_none()
+        network_changed(n)
+        shut(n)
+        shut(n)
+        network_changed(n)
+        assert counts.with_mutex({ mut c => c.launches == 1 && c.starts == 1 && c.closes == 1 && c.finishes == 1 && c.changes == 1 && c.stops == 1 && c.reads == 1 && c.written == 3 })
+    }
+}
+
+test "an expired dial is discarded and shutdown collects pending, accepted and unclaimed streams" {
+    let counts = std.sync.Shared.new_mutex<Counts>(Counts {})
+    defer counts.release_mutex()
+    provide { std.sys.Host, Fake(counts, false, false) } {
+        let n = start(3)
+        defer shut(n)
+        assert connect(n, "test.invalid", .Qr, 0) is .Interrupted
+        let .Some(delayed) = begin(n, "test.invalid", .Sync) else { assert false; return }
+        assert !write(delayed, [1u8], 0) && !finish(delayed)
+        assert n.incoming(.Qr).is_some() && n.incoming(.Sync).is_some()
+        let .Ready { id } = n.accept_for(0, .Qr) else { assert false; return }
+        assert !direct(id)
+        shut(n)
+        assert !delayed.connected() && !id.ready()
+        assert connect(n, "test.invalid", .Qr, 0) is .Closed
+        assert counts.with_mutex({ mut c => c.starts == 2 && c.closes == 4 && c.stops == 1 && c.finishes == 0 && c.written == 0 })
+    }
+}
+
+test "launch refusal retires the node, a zero limit starts no worker" {
+    let counts = std.sync.Shared.new_mutex<Counts>(Counts {})
+    defer counts.release_mutex()
+    provide { std.sys.Host, Fake(counts, false, true) } {
+        let n = start(1)
+        assert !n.live() && !start(0).live()
+        shut(n)
+        assert counts.with_mutex({ mut c => c.launches == 1 && c.stops == 1 })
+    }
+}
+
+test "a refused worker start of a dial releases its place for the next one" {
+    let counts = std.sync.Shared.new_mutex<Counts>(Counts {})
+    defer counts.release_mutex()
+    provide { std.sys.Host, Fake(counts, true, false) } {
+        let n = start(1)
+        defer shut(n)
+        assert begin(n, "", .Qr).is_none()
+        let .Some(id) = begin(n, "test.invalid", .Sync) else { assert false; return }
+        assert id.ready()
+        disconnect(id)
+        assert counts.with_mutex({ mut c => c.starts == 2 && c.closes == 2 })
+    }
+}
+
+test "the worker cannot return more bytes than its buffer held" {
+    let counts = std.sync.Shared.new_mutex<Counts>(Counts {})
+    defer counts.release_mutex()
+    provide { std.sys.Host, Fake(counts, true, false) } {
+        let n = start(1)
+        defer shut(n)
+        let .Ready { id } = connect(n, "test.invalid", .Qr, 0) else { assert false; return }
+        let buffer: Vec<u8> = [0]
+        assert read(id, mut buffer, 0).is_none()
+        assert buffer == [0] && counts.with_mutex({ mut c => c.reads == 1 })
+    }
+}
