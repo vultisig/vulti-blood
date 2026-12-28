@@ -1,0 +1,51 @@
+namespace app.camera_linux
+
+test "YUYV rejects invalid dimensions, short rows and overflowing strides" {
+    let b: [u8] = [16, 128, 235, 128]
+    for (w, h, stride) in [(0u64, 1u64, 0u64), (2, 0, 4), (1, 1, 4), (2, 1, 3), (2, 2, 4), (2, 2, 18446744073709551615u64), (18446744073709551615u64, 2, 8), (4096, 4096, 8192)] {
+        assert frame(b, w, h, stride, .Limited601).is_none()
+    }
+    assert frame(b[0..3], 2, 1, 4, .Limited601).is_none()
+}
+
+test "YUYV respects shared chroma, the negotiated colour matrix and row padding" {
+    let b: [u8] = [16, 128, 235, 128, 77, 99, 81, 90, 81, 240]
+    let .Some(a) = move frame(b, 2, 2, 6, .Limited601) else { assert false; return }
+    defer a.pixels.zeroize()
+    assert a.w == 2 && a.h == 2 && a.pixels.len() == 16
+    assert a.pixels == [0u8,0,0,255, 255,255,255,255, 255,0,0,255, 255,0,0,255]
+    let .Some(c) = move frame(b, 2, 2, 6, .Limited709) else { assert false; return }
+    defer c.pixels.zeroize()
+    assert c.pixels[9] == 24 && c.pixels[13] == 24
+}
+
+test "a padded synthetic Linux camera frame reaches the desktop QR reader and PNG decoder" {
+    let .Some(q) = move zxing.write.compact("scan-fixture", .M) else { assert false; return }
+    defer q.wipe()
+    let w = (q.n + 8) * 6
+    let stride = 2 * w + 16
+    let b = std.Vec.filled(stride * w, 128u8)
+    defer b.zeroize()
+    for y in 0..w {
+        for x in 0..w {
+            let dark = x >= 24 && x < w - 24 && y >= 24 && y < w - 24 && q.at(x / 6 - 4, y / 6 - 4)
+            b[y * stride + x * 2] = if dark { 16 } else { 235 }
+        }
+    }
+    let .Some(text) = move scan(zxing.Reader.new(), b, w, w, stride, .Limited601) else { assert false; return }
+    let t = move text
+    defer std.text.zeroize(mut t)
+    assert t == "scan-fixture"
+    let .Some(png) = move photo(b, w, w, stride, .Limited601) else { assert false; return }
+    defer png.zeroize()
+    let pixels = image.decode(png, image.Caps.default())?
+    defer pixels.pixels.zeroize()
+    assert pixels.w.to_u64() == w && pixels.h.to_u64() == w
+    for y in 0..w {
+        for x in 0..w {
+            let i = (y * w + x) * 4
+            let expected: u8 = if b[y * stride + x * 2] == 16 { 0 } else { 255 }
+            assert pixels.pixels[i] == expected && pixels.pixels[i + 1] == expected && pixels.pixels[i + 2] == expected && pixels.pixels[i + 3] == 255
+        }
+    }
+}

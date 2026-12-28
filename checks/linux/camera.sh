@@ -1,0 +1,32 @@
+#!/bin/sh
+# Exercise the camera frame path alone, without opening a device or starting the desktop.
+# BLOOD_SRC points to the local toolkit checkout matching the active compiler.
+set -eu
+: "${BLOOD_SRC:?a local Blood toolkit checkout}"
+root=$(cd "$(dirname "$0")/../.." && pwd)
+base=${TMPDIR:-$root/target}
+mkdir -p "$base"
+scratch=$(mktemp -d "$base/camera.XXXXXX")
+to=$scratch/ws
+trap 'rm -rf "$scratch"' EXIT
+mkdir -p "$to/app" "$to/pkg"
+cp "$root"/linux/ui_shell/on_linux/camera_linux*.blood "$to/app/"
+cp -R "$root/blood/pkg_zxing" "$to/pkg/zxing"
+cp -R "$BLOOD_SRC/pkg/image" "$BLOOD_SRC/pkg/verify" "$to/pkg/"
+echo 'Workspace { members: ["pkg/verify", "pkg/image", "pkg/zxing", "app"] }' > "$to/workspace.blood"
+echo 'Package { name: "app", deps: [Dep { name: "image" }, Dep { name: "zxing", allow_ffi: true }] }' > "$to/app/package.blood"
+cd "$to" && export BLOOD_JOBS=1
+case ${1:-} in
+    '') blood test app ;;
+    --broken)
+        # A duplicate luma sample for the second pixel must break the black/white pair.
+        sed -i 's/data\[i + 2\]/data[i]/' app/camera_linux.blood
+        if blood test app -k 'YUYV respects' > "$scratch/log" 2>&1; then
+            echo 'The broken frame reader passed' >&2
+            exit 1
+        fi
+        grep -q 'YUYV respects' "$scratch/log"
+        grep 'executed=1 passed=0 failed=1 .*refused=0' "$scratch/log"
+        ;;
+    *) echo "usage: $0 [--broken]" >&2; exit 2 ;;
+esac
