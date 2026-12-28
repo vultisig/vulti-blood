@@ -1,0 +1,33 @@
+// keys-port.exe accounts NAME WORD...      windows/ui_shell/accounts_win.blood by itself, on the shared folder NAME. checks/windows/accounts.sh asks it as two
+// accounts. Words, one after the other: me | name ID | read PATH | owner PATH | names PATH | write PATH TEXT | big PATH BYTES | many PATH N | remove PATH |
+// folder PATH. "." is the shared folder itself.
+namespace app.accounts_probe
+
+pub fn run(name: str, words: [str]) -> u8 needs { std.sys.Stdio, std.sys.Random, app.accounts_win.Shared } {
+    if !app.accounts_win.begin(name) { app.say("no accounts here"); return 3 }
+    provide { app.accounts_win.Live } {
+        let i: u64 = 0
+        while i < words.len() {
+            let word = words[i].clone()
+            if word == "me" { app.say("${ui_shell.shared.Folder.me()}"); i += 1; continue }
+            if i + 1 >= words.len() { return 2 }
+            let path = if words[i + 1] == "." { "" } else { words[i + 1].clone() }
+            let more = if i + 2 < words.len() { words[i + 2].clone() } else { "" }
+            i += 2
+            if word == "name" { app.say(ui_shell.shared.Folder.name_of((std.num.parse_u64(path) ?? 0).to_u32()) ?? "nobody") }
+            else if word == "read" {
+                if ui_shell.shared.Folder.read(path, 1 << 20) is .Some(f) { app.say(if f.bytes.len() > 100 { "${f.owner} ${f.bytes.len()} bytes" } else { "${f.owner} ${std.text.from_utf8_lossy(f.bytes)}" }) } else { app.say("nothing") }
+            }
+            else if word == "owner" { app.say(if ui_shell.shared.Folder.owner(path, 1 << 20) is .Some(o) { "$o" } else { "nobody" }) }
+            else if word == "names" { let all = ui_shell.shared.Folder.names(path); app.say(if all.len() > 20 { "${all.len()} names, ${all[0]} to ${all[all.len() - 1]}" } else { one_line(all) }) }
+            else if word == "write" { i += 1; app.say(if ui_shell.shared.Folder.write(path, std.bytes.of_str(more)) { "written" } else { "not written" }) }
+            else if word == "big" { i += 1; let b = std.Vec.zeroed_u8(std.num.parse_u64(more) ?? 0); app.say(if ui_shell.shared.Folder.write(path, b) { "written" } else { "not written" }) }
+            else if word == "many" { i += 1; let good: u64 = 0; for n in 0..(std.num.parse_u64(more) ?? 0) { if ui_shell.shared.Folder.write("$path/${1000 + n}.bin", std.bytes.of_str("$n")) { good += 1 } }; app.say("$good written") }
+            else if word == "remove" { app.say(if ui_shell.shared.Folder.remove(path) { "gone" } else { "not gone" }) }
+            else if word == "folder" { app.say(if ui_shell.shared.Folder.remove_folder(path) { "gone" } else { "not gone" }) }
+            else { return 2 }
+        }
+        0
+    }
+}
+fn one_line(all: [str]) -> str { let s = ""; for a in all { if !s.is_empty() { s.push(" ") }; s.push(a) }; s }

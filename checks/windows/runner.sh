@@ -1,6 +1,6 @@
 #!/bin/bash
 # runner.sh PROGRAMS STEP      on a real Windows, in Git Bash: one of the checks of reports/windows/needs-windows.md. PROGRAMS: runner-build.sh's folder.
-#   keys | port | door | walk | installer | browsers | toolkit | fault | window     what each says is in its lines
+#   keys | port | door | accounts | walk | installer | browsers | toolkit | fault | window     what each says is in its lines
 #   rust                       builds the released app's crates here (mac/differential), for the two below
 #   cases                      the core's cases, 24 groups, two seeds, answered by the Rust of this machine. They are piped, never written to a file.
 #   speed                      the app's calls, Blood beside the Rust
@@ -11,6 +11,7 @@ case $step in
 keys) bad=0; for w in make again off; do echo "== $w"; "$p/cng.exe" $w | tr -d '\r' | tee "$t/$w" || bad=1; say "keys, $w: $(tail -1 "$t/$w")"; done; exit $bad ;;
 port) bad=0; mkdir "$t/k"; for w in make again off; do echo "== $w"; "$p/keys-port.exe" $w "$(cygpath -m "$t/k")" | tr -d '\r' | tee "$t/$w" || bad=1; say "the port of the keys, $w: $(tail -1 "$t/$w")"; done; exit $bad ;;
 door) bash "$here/door.sh" "$p" | tee "$t/said"; r=$?; say "the helpers' door: $(tail -1 "$t/said")"; exit $r ;;
+accounts) bash "$here/accounts.sh" "$p" | tee "$t/said"; r=$?; say "the accounts of one PC: $(tail -1 "$t/said")"; exit $r ;;
 walk) bash "$root/blood/ui_app/walk.sh" "$p/vulti.exe" "$t/walk" > "$t/said" 2>&1; r=$?; cat "$t/said"; say "walk: $(head -1 "$t/said")"
     [ $r = 0 ] && grep -q ', 0 did not' "$t/said" || { grep -L '^ok ' "$t"/walk/log/*.txt | head -3 | xargs -r head -20; exit 1; } ;;
 installer) NATIVE=1 bash "$here/installer.sh" "$p/setup-0.0.1.exe" "$p/setup-0.0.2.exe" | tee "$t/said"; r=$?; say "installer: $(tail -1 "$t/said")"; exit $r ;;
