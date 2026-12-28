@@ -9,12 +9,16 @@ mkdir -p "$base"
 scratch=$(mktemp -d "$base/camera.XXXXXX")
 to=$scratch/ws
 trap 'rm -rf "$scratch"' EXIT
+"${CC:-cc}" -std=c17 -Wall -Wextra -Wshadow -Werror -I"$root/linux/ui_shell" "$root/checks/linux/camera_boundary.c" -o "$scratch/boundary"
+"$scratch/boundary"
 mkdir -p "$to/app" "$to/pkg"
 cp "$root"/linux/ui_shell/on_linux/camera_linux*.blood "$to/app/"
+cp "$root/checks/linux/camera_driver_tests.blood" "$to/app/"
+cat "$root/checks/linux/camera_fake.h" "$root/linux/ui_shell/camera_linux.c" > "$to/app/camera_linux.c"
 cp -R "$root/blood/pkg_zxing" "$to/pkg/zxing"
 cp -R "$BLOOD_SRC/pkg/image" "$BLOOD_SRC/pkg/verify" "$to/pkg/"
 echo 'Workspace { members: ["pkg/verify", "pkg/image", "pkg/zxing", "app"] }' > "$to/workspace.blood"
-echo 'Package { name: "app", deps: [Dep { name: "image" }, Dep { name: "zxing", allow_ffi: true }] }' > "$to/app/package.blood"
+echo 'Package { name: "app", ffi: Ffi { symbols: ["vulti_camera_*"], linux: Link { c_sources: ["camera_linux.c"] } }, deps: [Dep { name: "image" }, Dep { name: "zxing", allow_ffi: true }] }' > "$to/app/package.blood"
 cd "$to" && export BLOOD_JOBS=1
 case ${1:-} in
     '') blood test app ;;

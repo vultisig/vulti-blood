@@ -1,0 +1,110 @@
+// Included ahead of camera_linux.c in the isolated test package only.
+#define _GNU_SOURCE
+#include <assert.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <stdint.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <sys/mman.h>
+#include <time.h>
+#include <unistd.h>
+#include <linux/videodev2.h>
+
+static unsigned char picture[2][12] = {{1}, {2,3,4,5,6,7,8,9,10,11}};
+static int opened, mapped, queued, running, allocated, node;
+static int fake_open(const char *name, int flags) {
+    assert(!opened && !mapped && !queued && !running && !allocated);
+    assert(flags == (O_RDWR | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW));
+    assert(!strncmp(name, "/dev/video", 10) && strlen(name) == 11);
+    node = name[10] - '0';
+    if (node == 1) { errno = EACCES; return -1; }
+    opened = 1;
+    return 0; // zero is a valid descriptor
+}
+static int fake_close(int fd) {
+    assert(opened && !fd && !mapped && !running && !allocated && !queued);
+    opened = 0;
+    return 0;
+}
+static int fake_ioctl(int fd, unsigned long op, void *arg) {
+    assert(!fd && opened);
+    switch (op) {
+    case VIDIOC_QUERYCAP: {
+        struct v4l2_capability *c = arg;
+        c->capabilities = V4L2_CAP_DEVICE_CAPS | V4L2_CAP_VIDEO_CAPTURE | V4L2_CAP_STREAMING;
+        if (node != 2) c->device_caps = V4L2_CAP_VIDEO_CAPTURE | V4L2_CAP_STREAMING;
+        return 0;
+    }
+    case VIDIOC_S_FMT: {
+        struct v4l2_format *f = arg;
+        struct v4l2_pix_format *p = &f->fmt.pix;
+        assert(f->type == V4L2_BUF_TYPE_VIDEO_CAPTURE && p->pixelformat == V4L2_PIX_FMT_YUYV);
+        p->width = p->height = 2;
+        p->bytesperline = 6;
+        p->colorspace = V4L2_COLORSPACE_REC709;
+        if (node == 3) p->quantization = V4L2_QUANTIZATION_FULL_RANGE;
+        if (node == 4) p->pixelformat = V4L2_PIX_FMT_MJPEG;
+        return 0;
+    }
+    case VIDIOC_REQBUFS: {
+        struct v4l2_requestbuffers *r = arg;
+        assert(!mapped && !running && r->memory == V4L2_MEMORY_MMAP);
+        if (r->count) {
+            assert(!allocated && r->count == 4);
+            allocated = r->count = 2;
+        } else { assert(allocated); allocated = queued = 0; }
+        return 0;
+    }
+    case VIDIOC_QUERYBUF: {
+        struct v4l2_buffer *b = arg;
+        assert(allocated && b->index < 2);
+        b->length = 12;
+        b->m.offset = 4096 * b->index;
+        return 0;
+    }
+    case VIDIOC_QBUF: {
+        struct v4l2_buffer *b = arg;
+        assert(b->index < 2 && (mapped & (1 << b->index)) && !(queued & (1 << b->index)));
+        queued |= 1 << b->index;
+        return 0;
+    }
+    case VIDIOC_STREAMON: assert(!running && queued == 3); running = 1; return 0;
+    case VIDIOC_DQBUF: {
+        struct v4l2_buffer *b = arg;
+        assert(running && queued == 3);
+        if (node == 7) { errno = EAGAIN; return -1; }
+        b->index = node == 8 ? 999 : 1;
+        b->bytesused = node == 9 ? 13 : 10;
+        queued = 1;
+        return 0;
+    }
+    case VIDIOC_STREAMOFF: assert(running && (node != 0 || queued == 3)); running = queued = 0; return 0;
+    default: assert(0); return -1;
+    }
+}
+static int fake_poll(struct pollfd *fd, nfds_t n, int ms) {
+    assert(running && !fd->fd && n == 1 && ms == 50 && fd->events == POLLIN);
+    if (node == 6) { errno = EINTR; return -1; }
+    fd->revents = POLLIN;
+    return 1;
+}
+static void *fake_mmap(void *addr, size_t n, int prot, int flags, int fd, off_t off) {
+    assert(!addr && n == 12 && prot == (PROT_READ | PROT_WRITE) && flags == MAP_SHARED && !fd);
+    assert(off == 0 || off == 4096);
+    if (node == 5 && off) return MAP_FAILED;
+    mapped |= 1 << (off / 4096);
+    return picture[off / 4096];
+}
+static int fake_munmap(void *addr, size_t n) {
+    assert(!running && n == 12 && mapped && addr == picture[mapped == 3]);
+    mapped = mapped == 3 ? 1 : 0;
+    return 0;
+}
+#define open fake_open
+#define close fake_close
+#define ioctl fake_ioctl
+#define poll fake_poll
+#define mmap fake_mmap
+#define munmap fake_munmap
