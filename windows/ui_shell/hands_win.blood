@@ -1,0 +1,120 @@
+// What waits on Windows, each on a thread beside the window, as linux/ui_shell's: pictures, codes, a PDF's page, the web, the camera. The panels have a thread of their
+// own in c/system.c.
+namespace app.hands_win
+
+pub struct Asked { n: u64, job: ui_shell.jobs.Job }
+struct Out { n: u64, answer: ui_shell.jobs.Answer }
+/// `left`: nobody wants it any more, and it is wiped when it comes.
+pub struct Desk { last: u64 = 0, came: Vec<Out> = [], left: Vec<u64> = [], eyes: Vec<app.camera_win.Watcher> = [] }
+pub struct Hand { line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.Shared<std.sync.Mutex<Desk>>, eye: std.sync.Shared<std.sync.Mutex<app.camera_win.Seen>>, bell: i32 }
+const HANDS: u64 = 3
+/// Beside the numbers of the panels (host_win.blood) and of the app's stand-in.
+pub const FROM: u64 = 1 << 41
+
+pub fn is_ours(j: ui_shell.jobs.Job) -> bool {
+    j is .Code { .. } || j is .Pixels { .. } || j is .Page { .. } || j is .Photo { .. } || j is .Read { .. } || j is .Png { .. } || j is .Jpeg { .. } || j is .Fetch { .. } || j is .BreachRange { .. } || j is .Camera || j is .CameraStop { .. }
+}
+
+pub struct Hands { line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.Shared<std.sync.Mutex<Desk>>, eye: std.sync.Shared<std.sync.Mutex<app.camera_win.Seen>>, all: Vec<std.sys.Thread<()>> }
+pub fn begin(bell: i32) -> Hands needs { std.sys.Threads, std.os.Libc, std.sys.Clock, app.device.Codecs, app.camera_win.Mf } {
+    let line = std.sync.Shared.new<std.sync.Channel<Asked>>(std.sync.Channel.new<Asked>(0))
+    let desk = std.sync.Shared.new_mutex<Desk>(Desk {})
+    let eye = std.sync.Shared.new_mutex<app.camera_win.Seen>(app.camera_win.Seen.new())
+    let all: Vec<std.sys.Thread<()>> = []
+    for _ in 0..HANDS {
+        match move std.sys.Thread.spawn(Hand { line: line.share(), desk: desk.share(), eye: eye.share(), bell }, std.sys.Thread.Options { name: .Some("vulti-hand") }, { move h => work(move h) }) {
+            .Ok(t) => all.push(move t)
+            .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; let Hand { line, desk, eye, .. } = move arg; let_go(move line, move desk); std.sync.Shared.release_mutex<app.camera_win.Seen>(move eye) }
+        }
+    }
+    Hands { line: move line, desk: move desk, eye: move eye, all: move all }
+}
+/// Waits for what is under way, and wipes what nobody took.
+pub fn end(move h: Hands) needs { std.sys.Threads, app.camera_win.Mf } {
+    let Hands { line, desk, eye, all } = move h
+    line.with({ c => std.sync.Channel.close(c) })
+    for t in move all { std.sys.Thread.join(move t) }
+    for w in move std.sync.Shared.with_mutex<Desk, Vec<app.camera_win.Watcher>>(desk, |mut d: Desk| -> Vec<app.camera_win.Watcher> { std.mem.replace(mut d.eyes, []) }) { app.camera_win.stop(eye, w) }
+    std.sync.Shared.release_mutex<app.camera_win.Seen>(move eye)
+    std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| for o in move std.mem.replace(mut d.came, []) { let Out { answer, .. } = move o; app.host.plain(move answer) })
+    let_go(move line, move desk)
+}
+fn let_go(move line: std.sync.Shared<std.sync.Channel<Asked>>, move desk: std.sync.Shared<std.sync.Mutex<Desk>>) {
+    std.sync.Shared.release_with<std.sync.Channel<Asked>>(move line, |move c| std.sync.Channel.release(move c))
+    std.sync.Shared.release_mutex<Desk>(move desk)
+}
+
+pub fn start(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.Shared<std.sync.Mutex<Desk>>, move job: ui_shell.jobs.Job) -> u64 {
+    let n = std.sync.Shared.with_mutex<Desk, u64>(desk, |mut d: Desk| -> u64 { d.last += 1; FROM + d.last })
+    let one: Option<Asked> = .Some(Asked { n, job: move job })
+    let went = false
+    line.with({ c => if move std.mem.replace(mut one, .None) is .Some(x) { match move c.try_send(move x) { .Ok(_) => went = true, .Err(_) => () } } })
+    if went { n } else { 0 }
+}
+pub fn answer(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64) -> Option<ui_shell.jobs.Answer> {
+    std.sync.Shared.with_mutex<Desk, Option<ui_shell.jobs.Answer>>(desk, |mut d: Desk| -> Option<ui_shell.jobs.Answer> {
+        for i in 0..d.came.len() { if d.came[i].n == n { return try { let Out { answer, .. } = d.came.remove(i)?; .Some(move answer) } catch { _ => .None } } }
+        .None
+    })
+}
+/// What nobody wants: wiped, and a camera is ended, beside the window.
+pub fn drop(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.Shared<std.sync.Mutex<Desk>>, move a: ui_shell.jobs.Answer) {
+    if a is .Camera { camera } { leave(line, desk, start(line, desk, .CameraStop { camera })) }
+    app.host.plain(move a)
+}
+pub fn leave(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64) {
+    if move answer(desk, n) is .Some(a) { drop(line, desk, move a); return }
+    std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| d.left.push(n))
+}
+
+fn work(move h: Hand) needs { std.os.Libc, std.sys.Threads, std.sys.Clock, app.device.Codecs, app.camera_win.Mf } {
+    let Hand { line, desk, eye, bell } = move h
+    loop {
+        let next: Option<Asked> = .None
+        line.with({ c => next = match move try c.recv() { .Ok(x) => .Some(move x), .Err(_) => .None } })
+        let .Some(asked) = move next else { break }
+        let Asked { n, job } = move asked
+        let a: ui_shell.jobs.Answer = .Yes
+        if job is .Camera {
+            let (went, watcher) = move app.camera_win.open(eye, bell)
+            a = went
+            let one = move watcher
+            std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| { if move std.mem.replace(mut one, .None) is .Some(w) { d.eyes.push(move w) } })
+        } else if job is .CameraStop { camera } {
+            let of = camera.number()
+            let one = std.sync.Shared.with_mutex<Desk, Option<app.camera_win.Watcher>>(desk, |mut d: Desk| -> Option<app.camera_win.Watcher> {
+                for i in 0..d.eyes.len() { if d.eyes[i].of == of { return try { .Some(d.eyes.remove(i)?) } catch { _ => .None } } }
+                .None
+            })
+            if one is .Some(w) { app.camera_win.stop(eye, w) }
+        } else { a = provide { app.device.Wic, app.device.Http } { done(move job) } }
+        let late = std.sync.Shared.with_mutex<Desk, Option<ui_shell.jobs.Answer>>(desk, |mut d: Desk| -> Option<ui_shell.jobs.Answer> {
+            if d.left.contains(n) { d.left.retain { x => x != n }; return .Some(std.mem.replace(mut a, .Failed)) }
+            d.came.push(Out { n, answer: std.mem.replace(mut a, .Failed) })
+            .None
+        })
+        if move late is .Some(x) { drop(line, desk, move x) }
+        ui_shell.bell.rung(bell)
+    }
+    let_go(move line, move desk)
+    std.sync.Shared.release_mutex<app.camera_win.Seen>(move eye)
+}
+
+fn bytes_or(move b: Option<Vec<u8>>, move no: ui_shell.jobs.Answer) -> ui_shell.jobs.Answer { match move b { .Some(bytes) => .Bytes { bytes }, .None => no } }
+fn pixels_or_no(move p: Option<ui_shell.picture.Pixels>) -> ui_shell.jobs.Answer { match move p { .Some(pixels) => .Pixels { pixels }, .None => .No } }
+
+/// `ui_shell.jobs.done` for these.
+pub fn done(move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer needs { ui_shell.picture.Images, ui_shell.fetch.Web } {
+    match move job {
+        .Code { image } => { let b = move image; defer b.zeroize(); bytes_or(ui_shell.picture.Images.code(b), .No) }
+        .Pixels { image, side } => { let b = move image; defer b.zeroize(); pixels_or_no(ui_shell.picture.Images.pixels(b, side)) }
+        .Page { pdf, side } => { let b = move pdf; defer b.zeroize(); pixels_or_no(ui_shell.picture.Images.page(b, side)) }
+        .Photo { image, most } => { let b = move image; defer b.zeroize(); match move ui_shell.picture.photo(b, most) { .Clean { jpeg } => .Bytes { bytes: move jpeg }, .TooLarge => .TooLarge { path: "" }, .NotAnImage => .No } }
+        .Read { image, barcodes } => { let b = move image; defer b.zeroize(); match move ui_shell.picture.Images.read(b, barcodes) { .Some(read) => .Read { read: move read }, .None => .No } }
+        .Png { pixels } => { let p = move pixels; defer p.wipe(); bytes_or(ui_shell.picture.png(p), .No) }
+        .Jpeg { pixels } => { let p = move pixels; defer p.wipe(); bytes_or(ui_shell.picture.jpeg(p), .No) }
+        .Fetch { url, accept, most } => bytes_or(ui_shell.fetch.page(url, accept, most, .None), .Failed)
+        .BreachRange { prefix } => bytes_or(ui_shell.fetch.breach_range(prefix, .None), .Failed)
+        j => { app.host.spent(move j); .Failed }
+    }
+}

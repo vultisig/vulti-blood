@@ -1,0 +1,112 @@
+// keys-port.exe pictures WORD...      windows/ui_shell/pictures_win.blood and hands_win.blood by themselves; checks/windows/pictures.sh and web.sh say what each
+// must give. Words, one after the other: at FILE SIDE X,Y;X,Y | page FILE SIDE X,Y;X,Y | code FILE | photo FILE MOST | licence FILE | again FILE | hidden | camera |
+// web URL ACCEPT MOST | range PREFIX
+namespace app.pictures_probe
+
+fn hex(b: u8) -> str { let s = "0123456789abcdef"; let (h, l) = ((b / 16).to_u64(), (b % 16).to_u64()); "${s[h..h + 1]}${s[l..l + 1]}" }
+fn dots(p: ui_shell.picture.Pixels, at: str) -> str {
+    let out = "${p.width}x${p.height}"
+    for one in at.split(";") {
+        let xy = one.split(",")
+        let i = 4 * ((std.num.parse_u64(xy[1]) ?? 0) * p.width + (std.num.parse_u64(xy[0]) ?? 0))
+        if i + 4 > p.rgba.len() { out.push(" outside"); continue }
+        out.push(" ${hex(p.rgba[i])}${hex(p.rgba[i + 1])}${hex(p.rgba[i + 2])}")
+        if p.rgba[i + 3] != 255 { out.push("!") }
+    }
+    out
+}
+fn holds(b: [u8], what: str) -> bool { let w = std.bytes.of_str(what); if b.len() < w.len() { return false }; for i in 0..b.len() - w.len() + 1 { if std.bytes.eq(b[i..i + w.len()], w) { return true } }; false }
+fn most_apart(a: [u8], b: [u8]) -> u64 { if a.len() != b.len() { return 256 }; let m: u64 = 0; for i in 0..a.len() { let d = if a[i] > b[i] { a[i] - b[i] } else { b[i] - a[i] }; if d.to_u64() > m { m = d.to_u64() } }; m }
+fn n(t: str) -> u64 { std.num.parse_u64(t) ?? 0 }
+fn told(a: ui_shell.jobs.Answer) -> str {
+    match a {
+        .Bytes { bytes } => if bytes.len() > 300 { "${bytes.len()} bytes" } else { std.text.from_utf8_lossy(bytes) }
+        .Pixels { pixels } => "${pixels.width}x${pixels.height}"
+        .Read { read } => "barcode ${read.barcode ?? "none"}"
+        .TooLarge { .. } => "too large"
+        .No => "no"
+        .Failed => "failed"
+        _ => "else"
+    }
+}
+
+pub fn run(words: [str]) -> u8 needs { std.sys.Fs, std.sys.Stdio, app.device.Codecs, app.camera_win.Mf, std.sys.Threads, std.os.Libc, std.sys.Clock, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    provide { app.device.Wic, app.device.Http } {
+        let i: u64 = 0
+        while i < words.len() {
+            let word = words[i].clone()
+            i += 1
+            if word == "hidden" { app.say(hidden()); continue }
+            if word == "camera" { app.say(camera()); continue }
+            let a = words[i].clone()
+            i += 1
+            if word == "range" { app.say(told(app.hands_win.done(.BreachRange { prefix: a }))); continue }
+            if word == "web" { app.say(told(app.hands_win.done(.Fetch { url: a, accept: words[i].clone(), most: n(words[i + 1]) }))); i += 2; continue }
+            let b = try { std.sys.Fs.read(a)? } catch { _ => { app.say("no file $a"); return 2 } }
+            if word == "at" || word == "page" {
+                match move app.hands_win.done(if word == "at" { ui_shell.jobs.Job.Pixels { image: b, side: n(words[i]) } } else { ui_shell.jobs.Job.Page { pdf: b, side: n(words[i]) } }) {
+                    .Pixels { pixels } => app.say(dots(pixels, words[i + 1]))
+                    x => app.say(told(x))
+                }
+                i += 2
+            }
+            else if word == "code" { app.say(told(app.hands_win.done(.Code { image: b }))) }
+            else if word == "licence" { app.say(told(app.hands_win.done(.Read { image: b, barcodes: true }))) }
+            else if word == "photo" {
+                match move app.hands_win.done(.Photo { image: b, most: n(words[i]) }) {
+                    .Bytes { bytes } => app.say("${told(app.hands_win.done(.Pixels { image: bytes.clone(), side: 5000 }))}, ${if bytes.len() <= n(words[i]) { "fits" } else { "TOO LONG" }}, ${if holds(bytes, "the maker") || holds(bytes, "Exif") { "TELLS" } else { "tells nothing" }}")
+                    x => app.say(told(x))
+                }
+                i += 1
+            }
+            else if word == "again" {
+                let .Some(p) = move ui_shell.picture.Images.pixels(b, 5000) else { app.say("no"); continue }
+                let png = ui_shell.picture.png(p) ?? []
+                let q = ui_shell.picture.Images.pixels(png, 5000)
+                app.say(if q is .Some(x) { "apart by at most ${most_apart(p.rgba, x.rgba)}" } else { "no" })
+            }
+            else { return 2 }
+        }
+        0
+    }
+}
+
+/// A key hidden in a picture of the gallery, sent as a JPEG as the app sends it, and found in what comes back; and as a PNG.
+fn hidden() -> str needs { ui_shell.picture.Images, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    let key: [u8; 16] = [7, 1, 9, 200, 3, 4, 5, 6, 77, 8, 255, 0, 11, 12, 13, 14]
+    let out = ""
+    for g in 1..2 {
+        let p = app.keys.gallery(g, 512) catch { _ => return "no gallery" }
+        let h = move picture.hidden.hide(p.rgba, p.width, p.height, key) ?? { return "not hidden" }
+        let x = ui_shell.picture.Pixels { width: h.width, height: h.height, rgba: h.rgba.clone() }
+        for file in [ui_shell.picture.jpeg(x) ?? [], ui_shell.picture.png(x) ?? []] {
+            let back = move ui_shell.picture.Images.pixels(file, 4096) ?? { return "no picture" }
+            out.push(if picture.hidden.find(back.rgba, back.width, back.height) == .Some(key) { "found " } else { "LOST " })
+        }
+    }
+    out.trim().clone()
+}
+
+/// Opened twice, the second while the first one runs; what each saw within three seconds, and how it ended.
+fn camera() -> str needs { app.camera_win.Mf, std.sys.Threads, std.os.Libc, std.sys.Clock } {
+    let eye = std.sync.Shared.new_mutex<app.camera_win.Seen>(app.camera_win.Seen.new())
+    let out = ""
+    for _ in 0..2 {
+        let (a, w) = move app.camera_win.open(eye, 0)
+        match move a {
+            .Camera { camera } => {
+                let saw = "nothing"
+                for _ in 0..60 {
+                    match move app.camera_win.sees(eye, camera.number(), false) { .Text { text } => { saw = text.clone(); break }, _ => std.sys.Clock.sleep(std.time.Duration { ns: 50000000 }) }
+                }
+                out.push("saw $saw; ")
+                if app.camera_win.sees(eye, camera.number(), false) is .Text { .. } { out.push("TWICE; ") }
+            }
+            .No => out.push("not allowed; ")
+            _ => out.push("none; ")
+        }
+        if w is .Some(x) { app.camera_win.stop(eye, x) }
+    }
+    std.sync.Shared.release_mutex<app.camera_win.Seen>(move eye)
+    out.trim().clone()
+}

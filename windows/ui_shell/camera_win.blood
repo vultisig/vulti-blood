@@ -1,0 +1,91 @@
+// The camera on Windows: c/camera.c runs it, a thread beside it looks for codes in what it sees (ZXing's port, the desktop app's tries), and the window shows its
+// picture. One camera runs at a time, as in the released app: another waits until the one before has ended.
+namespace app.camera_win
+
+pub shareable extern service Mf {
+    fn open(bell: i32, mut went: [i32]) -> u64 = "vk_open"
+    fn look(at: u64, ms: u32, mut size: [u32], mut out: [u8]) -> i64 = "vk_look"
+    fn view(at: u64, window: u64) -> i32 = "vk_view"
+    fn blank(window: u64) = "vk_blank"
+    fn show(at: u64) = "vk_show"
+    fn close(at: u64) = "vk_close"
+}
+const NOT_ALLOWED: i32 = 1
+
+/// What the camera that runs has seen. SECRET: `text`.
+pub struct Seen { at: u64 = 0, text: Option<str> = .None, passkey: bool = false, end: bool = false, busy: bool = false }
+pub fn Seen.new() -> Seen { Seen {} }
+struct Post { eye: std.sync.Shared<std.sync.Mutex<Seen>>, at: u64, bell: i32 }
+/// `thread`: the box of its thread, which `stop` empties.
+@derive(Copy) pub struct Watcher { of: u64, thread: u64 }
+
+/// On a thread that may wait. Camera, No (not allowed) or Failed.
+pub fn open(eye: std.sync.Shared<std.sync.Mutex<Seen>>, bell: i32) -> (ui_shell.jobs.Answer, Option<Watcher>) needs { Mf, std.sys.Threads, std.os.Libc, std.sys.Clock } {
+    // The one before is ended by the window's next turn, and that may still be under way.
+    let mine = false
+    for _ in 0..200 {
+        mine = std.sync.Shared.with_mutex<Seen, bool>(eye, |mut s: Seen| -> bool { if s.busy { false } else { s.busy = true; true } })
+        if mine { break }
+        std.sys.Clock.sleep(std.time.Duration { ns: 25000000 })
+    }
+    if !mine { return (.Failed, .None) }
+    let went: [i32; 1] = [0]
+    let at = Mf.open(bell, mut went)
+    let run = ui_shell.camera.Running.numbered(at) ?? { free(eye); return (if went[0] == NOT_ALLOWED { ui_shell.jobs.Answer.No } else { .Failed }, .None) }
+    std.sync.Shared.with_mutex<Seen, ()>(eye, |mut s: Seen| { s.at = at; s.text = .None; s.passkey = false; s.end = false })
+    match move std.sys.Thread.spawn(Post { eye: eye.share(), at, bell }, std.sys.Thread.Options { name: .Some("vulti-eye") }, { move p => watch(move p) }) {
+        .Ok(t) => match move std.hot.try_box_new_shared<std.sys.Thread<()>>(move t) {
+            .Ok(thread) => (.Camera { camera: run }, .Some(Watcher { of: at, thread }))
+            .Err(back) => { std.sync.Shared.with_mutex<Seen, ()>(eye, |mut s: Seen| s.end = true); std.sys.Thread.join(move back); Mf.close(at); free(eye); (.Failed, .None) }
+        }
+        .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; let Post { eye: e, .. } = move arg; std.sync.Shared.release_mutex<Seen>(move e); Mf.close(at); free(eye); (.Failed, .None) }
+    }
+}
+fn free(eye: std.sync.Shared<std.sync.Mutex<Seen>>) { std.sync.Shared.with_mutex<Seen, ()>(eye, |mut s: Seen| { if move std.mem.replace(mut s.text, .None) is .Some(t) { let x = t; std.text.zeroize(mut x) }; s.at = 0; s.busy = false }) }
+
+/// Its picture is out of the window already.
+pub fn stop(eye: std.sync.Shared<std.sync.Mutex<Seen>>, w: Watcher) needs { Mf, std.sys.Threads } {
+    std.sync.Shared.with_mutex<Seen, ()>(eye, |mut s: Seen| s.end = true)
+    if move std.hot.try_box_take<std.sys.Thread<()>>(w.thread) is .Some(t) { std.sys.Thread.join(move t) }
+    Mf.close(w.of)
+    free(eye)
+}
+
+/// Five looks a second at most, as the Mac's. After a code no more, until it was told and the next is asked for (`again`).
+fn watch(move p: Post) needs { Mf, std.os.Libc, std.sys.Clock } {
+    let Post { eye, at, bell } = move p
+    let r = zxing.Reader.new()
+    let room: Vec<u8> = []
+    while !std.sync.Shared.with_mutex<Seen, bool>(eye, |mut s: Seen| -> bool { s.end }) {
+        std.sys.Clock.sleep(std.time.Duration { ns: 120000000 })
+        if std.sync.Shared.with_mutex<Seen, bool>(eye, |mut s: Seen| -> bool { s.text.is_some() }) { continue }
+        let size: [u32; 2] = [0; 2]
+        let n = Mf.look(at, 80, mut size, mut room)
+        if n > room.len().to_i64() { room.zeroize(); room = std.Vec.zeroed_u8(n.to_u64()); n = Mf.look(at, 0, mut size, mut room) }
+        if n <= 0 || n > room.len().to_i64() { continue }
+        let found = r.desktop(room[0..n.to_u64()], size[0].to_u64(), size[1].to_u64())
+        if move found is .Some(t) {
+            let one: Option<str> = .Some(move t)
+            std.sync.Shared.with_mutex<Seen, ()>(eye, |mut s: Seen| {
+                if move std.mem.replace(mut one, .None) is .Some(x) { let y = x; if ui_shell.camera.is_passkey_code(std.bytes.of_str(y)) { std.text.zeroize(mut y); s.passkey = true } else { s.text = .Some(move y) } }
+            })
+            ui_shell.bell.rung(bell)
+        }
+    }
+    room.zeroize()
+    std.sync.Shared.release_mutex<Seen>(move eye)
+}
+
+/// `CameraSees`, on the window's thread: it shows the newest picture too. The first code is told once; `on`: then the next is looked for.
+pub fn sees(eye: std.sync.Shared<std.sync.Mutex<Seen>>, of: u64, on: bool) -> app.host.Said needs { Mf } {
+    if of == 0 || std.sync.Shared.with_mutex<Seen, u64>(eye, |mut s: Seen| -> u64 { s.at }) != of { return .No }
+    Mf.show(of)
+    std.sync.Shared.with_mutex<Seen, app.host.Said>(eye, |mut s: Seen| -> app.host.Said {
+        if s.passkey { s.passkey = false; return .Yes }
+        if s.text is .Some(t) { if !t.is_empty() { let out = vault.text.own(t); if on { if move std.mem.replace(mut s.text, .None) is .Some(x) { let y = x; std.text.zeroize(mut y) } } else { if move std.mem.replace(mut s.text, .Some("")) is .Some(x) { let y = x; std.text.zeroize(mut y) } }; return .Text { text: move out } } }
+        .No
+    })
+}
+
+/// `CameraView`, on the window's thread.
+pub fn view(camera: Option<ui_shell.camera.Running>, window: u64) -> bool needs { Mf } { if camera is .Some(c) { Mf.view(c.number(), window) == 1 } else { Mf.blank(window); true } }

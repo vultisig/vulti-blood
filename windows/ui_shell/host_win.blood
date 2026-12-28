@@ -1,6 +1,6 @@
 // What the app asks of the system, answered by Windows: links, the panels, the Recycle Bin, dates, sizes and names in the person's own way. In a Windows
-// workspace alone, around `app.host.Desk`, which still answers for what is not written yet: a camera, a picture's words, a PDF
-// (reports/windows/plan.md). c/system.c does the calls.
+// workspace alone, around `app.host.Desk`, which still answers for the rest
+// (reports/windows/plan.md). c/system.c does the calls; what takes long is hands_win.blood's.
 namespace app.host
 
 pub shareable extern service Win32 {
@@ -59,22 +59,23 @@ fn slashes(path: str) -> str { path.replace("\\", "/") }
 /// A panel's number begins here, so that it is told from one of `Desk`'s.
 const FROM: u64 = 1 << 40
 
-pub layer Windows(root: str, table: std.sync.Shared<std.sync.Mutex<Table>>, panels: std.sync.Shared<std.sync.Mutex<Panels>>, bell: i32, programs: str): Host needs { std.sys.Fs, std.os.Libc, Win32, app.browsers_win.Registry } {
+pub layer Windows(root: str, table: std.sync.Shared<std.sync.Mutex<Table>>, panels: std.sync.Shared<std.sync.Mutex<Panels>>, bell: i32, programs: str, line: std.sync.Shared<std.sync.Channel<app.hands_win.Asked>>, desk: std.sync.Shared<std.sync.Mutex<app.hands_win.Desk>>, eye: std.sync.Shared<std.sync.Mutex<app.camera_win.Seen>>): Host needs { app.camera_win.Mf, std.sys.Fs, std.os.Libc, Win32, app.browsers_win.Registry } {
     fn start(move job: ui_shell.jobs.Job) -> u64 {
         match move job {
             .Open { ask, most } => shown(panels, Win32.panel(match ask.kind { .Any | .Codes => 0, .Folder => 1, .Image => 2, .Csv => 3 }, std.bytes.of_str(ask.message), std.bytes.of_str(ask.button), [], std.bytes.of_str(ask.folder), bell), ask.kind == .Folder, most, .None)
             .Folder { ask } => shown(panels, Win32.panel(1, std.bytes.of_str(ask.message), std.bytes.of_str(ask.button), [], std.bytes.of_str(ask.folder), bell), true, 0, .None)
             .Save { name, bytes } => shown(panels, Win32.panel(SAVE_PANEL, [], [], std.bytes.of_str(name), [], bell), false, 0, .Some(move bytes))
             .Trash { path } => put_by(table, if count(TRASH, path, 0) >= 0 { .Yes } else { .No })
-            j => by_desk(root, table, move j)
+            j => if app.hands_win.is_ours(j) { app.hands_win.start(line, desk, move j) } else { by_desk(root, table, move j) }
         }
     }
-    fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> { if ticket < FROM { taken(table, ticket) } else { from_panel(panels, ticket) } }
+    fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> { if ticket >= app.hands_win.FROM { app.hands_win.answer(desk, ticket) } else if ticket < FROM { taken(table, ticket) } else { from_panel(panels, ticket) } }
     fn leave(ticket: u64) {
+        if ticket >= app.hands_win.FROM { app.hands_win.leave(line, desk, ticket); return }
         if ticket < FROM { if move taken(table, ticket) is .Some(a) { plain(move a) }; return }
         if move closed(panels, ticket) is .Some(p) { let q = p; Win32.panel_leave(q.window); if move std.mem.replace(mut q.bytes, .None) is .Some(b) { let c = b; c.zeroize() } }
     }
-    fn end(move a: ui_shell.jobs.Answer) { plain(move a) }
+    fn end(move a: ui_shell.jobs.Answer) { app.hands_win.drop(line, desk, move a) }
     fn now(ask: Now) -> Said {
         match ask {
             .Site { url } => said_yes(may_open(url) && !url.lower().starts_with("mailto:") && asked(OPEN, url, 0).is_some())
@@ -83,6 +84,8 @@ pub layer Windows(root: str, table: std.sync.Shared<std.sync.Mutex<Table>>, pane
             .Has { app: which } => said_yes(app.browsers_win.has(which))
             .InstallExtension => said_yes(!programs.is_empty() && app.browsers_win.install("$programs/extension", slashes(root), "$programs/vulti-native-host.exe"))
             .Finder { path } => said_yes(asked(REVEAL, path, 0).is_some())
+            .CameraSees { camera, on } => app.camera_win.sees(eye, camera.number(), on)
+            .CameraView { camera, window } => said_yes(app.camera_win.view(camera, window))
             .CameraSettings => said_yes(asked(OPEN, "ms-settings:privacy-webcam", 0).is_some())
             .Day { at } => text_of(asked(DAY, "", at))
             .DayAndTime { at } => text_of(asked(DAY_TIME, "", at))
