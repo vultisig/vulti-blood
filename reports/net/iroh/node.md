@@ -144,3 +144,37 @@ The standalone Linux suite including the contract fixture ran on 0.0.25
 All four added tests run against the stateless fixture. These checks do
 not measure speed, live transport behavior or Mac parity. The concrete
 worker and the two excluded methods remain outstanding.
+
+## App stream dispatch and in-memory I/O
+
+The stream methods in `io.blood` now resolve the app handle and call the
+worker outside the registry lease. A read maps an absent or stale stream
+to -1, a worker EOF to 0 and data to its count. A write forwards the
+worker's all-or-failure answer. Finish closes only the write side.
+
+The existing fake worker can echo up to eight synthetic bytes per ticket
+for these checks. It copies on write and rejects an overflow as a whole.
+The tests change the source after writing, drain eight bytes in reads of
+3, 3 and 2, verify the untouched output suffix and EOF, then check the
+error on a retired handle. Two other streams are interleaved and closed
+with unread bytes. The fake must have no streams left and exactly two
+discards after repeated shutdown. This bounded test echo exercises neither
+a real worker's blocking behavior nor network flow control.
+
+At 1dfdea03 a regression check for attaching the same node twice failed
+on Linux, with the following output.
+
+    2 != 0
+    listed=0 picked=23 executed=23 passed=22 failed=1 skipped=0 refused=0
+
+A second handle to the same node could leave a stale registration on
+retirement. Attachment now refuses closed nodes and duplicates in the same
+registry. Callers still own the obligation to transfer a fresh node once,
+without racing another attachment or close.
+
+After the fix and the two echo cases, the Linux standalone package on
+0.0.25 (f81cf33e, one job) reported the same result in debug and release.
+
+    ok listed=0 picked=25 executed=25 passed=25 failed=0 skipped=0 refused=0
+
+The declaration comparison again accepted all 14 non-key signatures.

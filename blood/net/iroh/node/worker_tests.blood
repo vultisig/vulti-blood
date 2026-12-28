@@ -1,7 +1,15 @@
-/// No endpoint or socket. Each effect records only lengths and counts.
+/// No endpoint or socket. A test can opt into bounded in-memory echo.
 namespace iroh_node
 
+priv struct Echo {
+    id: Ticket
+    bytes: Vec<u8> = []
+    finished: bool = false
+}
+
 priv struct Counts {
+    echo: bool = false
+    streams: Vec<Echo> = []
     launches: u64 = 0
     stops: u64 = 0
     starts: u64 = 0
@@ -18,28 +26,75 @@ priv layer Fake(counts: std.sync.Shared<std.sync.Mutex<Counts>>, immediate: bool
         !refuse
     }
     fn begin(id: Ticket, peer: str) -> bool {
-        counts.with_mutex({ mut c => c.starts += 1 })
+        counts.with_mutex({ mut c => {
+            c.starts += 1
+            if c.echo { c.streams.push(Echo { id }) }
+        } })
         !peer.is_empty() && (!immediate || id.connected())
     }
     fn changed(_n: Node) { counts.with_mutex({ mut c => c.changes += 1 }) }
-    fn read(_id: Ticket, mut into: [u8], _ns: u64) -> Option<u64> {
-        counts.with_mutex({ mut c => c.reads += 1 })
+    fn read(id: Ticket, mut into: [u8], _ns: u64) -> Option<u64> {
+        let echo = counts.with_mutex({ mut c => { c.reads += 1; c.echo } })
+        if echo {
+            // Keep the borrowed output buffer outside the lock.
+            let available = into.len
+            let (ok, chunk) = counts.with_mutex({ mut c =>
+                let ok = false
+                let part: Vec<u8> = []
+                for stream in mut c.streams {
+                    if stream.id == id {
+                        let n = std.num.min(available, stream.bytes.len())
+                        ok = n > 0 || stream.finished || available == 0
+                        let tail: Vec<u8> = []
+                        for i in 0..stream.bytes.len() {
+                            if i < n { part.push(stream.bytes[i]) } else { tail.push(stream.bytes[i]) }
+                        }
+                        stream.bytes = tail
+                        break
+                    }
+                }
+                (ok, part)
+            })
+            if !ok { return .None }
+            for i in 0..chunk.len() { into[i] = chunk[i] }
+            return .Some(chunk.len())
+        }
         if into.len == 0 { return .Some(0) }
         // A deliberately broken worker answer for the single-byte fixture.
         if into.len == 1 { return .Some(2) }
         into[0] = 1
         .Some(1)
     }
-    fn write(_id: Ticket, bytes: [u8], _ns: u64) -> bool {
-        counts.with_mutex({ mut c => c.written += bytes.len })
-        true
+    fn write(id: Ticket, bytes: [u8], _ns: u64) -> bool {
+        counts.with_mutex({ mut c =>
+            let ok = !c.echo
+            for stream in mut c.streams {
+                if stream.id == id && !stream.finished && bytes.len <= 8 - stream.bytes.len() {
+                    for byte in bytes { stream.bytes.push(byte) }
+                    ok = true
+                    break
+                }
+            }
+            if ok { c.written += bytes.len }
+            ok
+        })
     }
-    fn finish(_id: Ticket, ns: u64) -> bool {
-        counts.with_mutex({ mut c => c.finishes += 1 })
+    fn finish(id: Ticket, ns: u64) -> bool {
+        counts.with_mutex({ mut c => {
+            c.finishes += 1
+            for stream in mut c.streams { if stream.id == id { stream.finished = true } }
+        } })
         ns == 5_000_000_000
     }
     fn direct(id: Ticket) -> bool { id.kind() == .Sync }
-    fn discard(_id: Ticket) { counts.with_mutex({ mut c => c.closes += 1 }) }
+    fn discard(id: Ticket) {
+        counts.with_mutex({ mut c => {
+            c.closes += 1
+            for i in 0..c.streams.len() {
+                if c.streams[i].id == id { let _ = c.streams.swap_remove(i) ?? break; break }
+            }
+        } })
+    }
     fn stop(_n: Node) { counts.with_mutex({ mut c => c.stops += 1 }) }
 }
 
@@ -120,5 +175,79 @@ test "the worker cannot return more bytes than its buffer held" {
         let buffer: Vec<u8> = [0]
         assert read(id, mut buffer, 0).is_none()
         assert buffer == [0] && counts.with_mutex({ mut c => c.reads == 1 })
+    }
+}
+
+test "a registry rejects closed nodes and duplicate ownership of an attached node" {
+    let counts = std.sync.Shared.new_mutex<Counts>(Counts {})
+    defer counts.release_mutex()
+    provide { std.sys.Host, Fake(counts, true, false) } {
+        let b = app_open()
+        defer app_close(b)
+        let n = start(1)
+        let h = app_attach(b, n)
+        assert h != 0
+        assert app_attach(b, n) == 0
+        assert app_attach(b, Node.open(0)) == 0
+        app_end(b, h)
+        assert app_attach(b, n) == 0
+        assert counts.with_mutex({ mut c => c.launches == 1 && c.stops == 1 })
+    }
+}
+
+test "app echo drains partial reads after finish and rejects overflow without a partial write" {
+    let counts = std.sync.Shared.new_mutex<Counts>(Counts { echo: true })
+    defer counts.release_mutex()
+    provide { std.sys.Host, Fake(counts, true, false) } {
+        let b = app_open()
+        defer app_close(b)
+        let h = app_attach(b, start(1))
+        let token = app_stopper(b)
+        let c = app_dial(b, h, "test.invalid", 1, 100, token)
+        app_end(b, token)
+        assert app_is_direct(b, c)
+        let data: Vec<u8> = [0, 1, 2, 3, 4, 5, 6]
+        assert app_write(b, c, data)
+        data[0] = 9
+        assert !app_write(b, c, [8u8, 9])
+        assert app_write(b, c, [7u8])
+        app_finish(b, c)
+        app_finish(b, c)
+        assert !app_write(b, c, [9u8])
+        let out: Vec<u8> = [9, 9, 9]
+        assert app_read(b, c, mut out) == 3 && out == [0, 1, 2]
+        assert app_read(b, c, mut out) == 3 && out == [3, 4, 5]
+        assert app_read(b, c, mut out) == 2 && out == [6, 7, 5]
+        assert app_read(b, c, mut out) == 0 && out == [6, 7, 5]
+        app_end(b, c)
+        assert app_read(b, c, mut out) == -1 && out == [6, 7, 5]
+        assert counts.with_mutex({ mut c => c.streams.is_empty() && c.written == 8 && c.finishes == 1 && c.closes == 1 })
+    }
+}
+
+test "wrong handles stay inert and closing a registry discards queued bytes on every stream" {
+    let counts = std.sync.Shared.new_mutex<Counts>(Counts { echo: true })
+    defer counts.release_mutex()
+    provide { std.sys.Host, Fake(counts, true, false) } {
+        let b = app_open()
+        defer app_close(b)
+        let h = app_attach(b, start(2))
+        let stop = app_stopper(b)
+        let a = app_dial(b, h, "test.invalid", 0, 100, stop)
+        let other = app_dial(b, h, "test.invalid", 1, 100, app_stopper(b))
+        let out: Vec<u8> = [0]
+        assert !app_write(b, stop, [1u8]) && app_read(b, h, mut out) == -1
+        app_finish(b, h)
+        app_changed(b, a)
+        app_cancel(b, h)
+        assert app_write(b, a, [1u8, 2]) && app_write(b, other, [3u8, 4])
+        assert app_read(b, other, mut out) == 1 && out == [3]
+        assert app_read(b, a, mut out) == 1 && out == [1]
+        app_close(b)
+        app_close(b)
+        app_end(b, h)
+        app_finish(b, a)
+        assert !app_write(b, other, [9u8]) && app_read(b, a, mut out) == -1
+        assert counts.with_mutex({ mut c => c.streams.is_empty() && c.stops == 1 && c.written == 4 && c.reads == 2 && c.changes == 0 && c.finishes == 0 && c.closes == 2 })
     }
 }

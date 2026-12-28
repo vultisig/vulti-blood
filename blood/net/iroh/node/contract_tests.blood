@@ -43,7 +43,7 @@ priv layer Fixture: Contract needs { std.sys.Clock } {
         if app_node(b, node).is_some() { "test.invalid" } else { "" }
     }
     fn changed(b: u64, node: u64) {
-        if app_node(b, node) is .Some(n) { provide { Sample } { network_changed(n) } }
+        provide { Sample } { app_changed(b, node) }
     }
     fn dial(b: u64, node: u64, address: str, kind: u8, limit: u64, stop: u64) -> u64 {
         provide { Sample } { app_dial(b, node, address, kind, limit, stop) }
@@ -52,20 +52,16 @@ priv layer Fixture: Contract needs { std.sys.Clock } {
         provide { Sample } { app_accept(b, node, kind) }
     }
     fn read(b: u64, conn: u64, mut into: [u8]) -> i64 {
-        let .Some(id) = app_stream(b, conn) else { return -1 }
-        let got = provide { Sample } { iroh_node.read(id, mut into, std.u64.MAX) }
-        match got { .Some(n) => n.to_i64(), .None => -1 }
+        provide { Sample } { app_read(b, conn, mut into) }
     }
     fn write(b: u64, conn: u64, data: [u8]) -> bool {
-        let .Some(id) = app_stream(b, conn) else { return false }
-        provide { Sample } { iroh_node.write(id, data, std.u64.MAX) }
+        provide { Sample } { app_write(b, conn, data) }
     }
     fn finish(b: u64, conn: u64) {
-        if app_stream(b, conn) is .Some(id) { provide { Sample } { let _ = iroh_node.finish(id) } }
+        provide { Sample } { app_finish(b, conn) }
     }
     fn is_direct(b: u64, conn: u64) -> bool {
-        let .Some(id) = app_stream(b, conn) else { return false }
-        provide { Sample } { direct(id) }
+        provide { Sample } { app_is_direct(b, conn) }
     }
     fn stopper(b: u64) -> u64 { app_stopper(b) }
     fn cancel(b: u64, stop: u64) { provide { Sample } { app_cancel(b, stop) } }

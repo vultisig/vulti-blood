@@ -52,8 +52,11 @@ priv fn insert(mut r: Registry, value: Entry) -> u64 {
 
 /// Transfer ownership of an already started node on success only.
 pub fn app_attach(b: u64, n: Node) -> u64 needs { std.sys.Clock } {
+    if !n.live() { return 0 }
     let .Some((lease, r)) = claim(b) else { return 0 }
-    let h = insert(mut r, Entry { node: .Some(n) })
+    let duplicate = false
+    for e in r.entries { if e.node == .Some(n) { duplicate = true; break } }
+    let h = if duplicate { 0u64 } else { insert(mut r, Entry { node: .Some(n) }) }
     std.hot.box_restore(move lease, move r)
     h
 }
