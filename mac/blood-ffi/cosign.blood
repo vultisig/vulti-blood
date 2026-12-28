@@ -94,6 +94,12 @@ fn an_id(id: u8, mut out: [u8]) -> i32 {
 
 @export("vb_mac_next_cosigner_id")
 pub fn vb_mac_next_cosigner_id(h: u64, mut out: [u8]) -> i32 {
+    defer mac.wire.cover_some()
+    next_cosigner_id_(h, mut out)
+}
+
+@inline(never)
+fn next_cosigner_id_(h: u64, mut out: [u8]) -> i32 {
     let b: [u8; 1024] = [0; 1024]
     let n = std.hot.try_with_box<mac.key.Key, i32>(h, |k| {
         try { an_id(cosign.next_id(k.one[0].share.public)?, mut b) } catch { e => mac.key.failed(e, mut b) }
@@ -237,6 +243,12 @@ fn share_without_cosigner_(h: u64, id: u64, mut out: [u8]) -> i32 {
 
 @export("vb_mac_share_cosigners")
 pub fn vb_mac_share_cosigners(h: u64, mut out: [u8]) -> i32 {
+    defer mac.wire.cover_some()
+    share_cosigners_(h, mut out)
+}
+
+@inline(never)
+fn share_cosigners_(h: u64, mut out: [u8]) -> i32 {
     let b = std.bytes.Bytes.new()
     let there = std.hot.try_with_box<mac.key.Key, bool>(h, |k| {
         let ids = k.one[0].share.public.cosigners.keys()

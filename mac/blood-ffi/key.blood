@@ -20,8 +20,7 @@ const OTHER: u8 = 3
 pub const BAD_JSON: str = "the JSON does not read"
 
 /// A share and what is kept with it, in a block of its own: an object that is lent is moved to the stack and back
-/// whole (std.hot), and so nothing of these goes there, only their address. What reads public parts alone needs
-/// no wipe of the stack after it.
+/// whole (std.hot), and so nothing of these goes there, only their address.
 pub linear struct Key { one: Vec<Kept> }
 
 pub linear struct Kept {
@@ -135,9 +134,14 @@ pub fn public_json(share: key_shares.s384.KeyShare) -> std.bytes.Bytes {
 
 /// What `body` puts in a frame of the share `h`. The frame is in `out` when the
 /// object is lent no more, and wiped: `room` for all of it at once when it holds
-/// secrets.
-@inline(never)
+/// secrets. The stack is written over after each: `body` may go a way whose code nobody read.
 fn of_key(h: u64, body: |Key, mut std.bytes.Bytes|, mut out: [u8]) -> i32 {
+    defer mac.wire.cover_some()
+    of_key_(h, body, mut out)
+}
+
+@inline(never)
+fn of_key_(h: u64, body: |Key, mut std.bytes.Bytes|, mut out: [u8]) -> i32 {
     let b = std.bytes.Bytes.new()
     let there = std.hot.try_with_box<Key, bool>(h, |k| { body(k, mut b); true })
     let n = if there.is_none() { mac.held.CLOSED } else { mac.wire.put(b, mut out) }
@@ -147,7 +151,9 @@ fn of_key(h: u64, body: |Key, mut std.bytes.Bytes|, mut out: [u8]) -> i32 {
 
 const KEY: std.hot.BoxKey<Key> = std.hot.box_key<Key>()
 
-/// A number of the share `h`, for the calls that read one: `body` cannot trap, so the lease is a plain one.
+/// A number of the share `h`, for `device_id` and `epoch`: `body` cannot trap, so the lease is a plain one, and there is
+/// no wipe of the stack after it, as the machine code loads nothing else of the share (reports/mac/speed.md). To read
+/// again for any other use.
 @inline
 fn number_of(h: u64, body: |Key| -> u32) -> Option<u32> {
     match std.hot.try_box_lease<Key>(h, KEY) {

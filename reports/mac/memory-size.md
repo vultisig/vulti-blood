@@ -7,7 +7,7 @@
 MB more than the process had with the slot's bytes read. Each side in a process of its own, two runs within 1 MB. The core alone: Swift's own copies are the same on both sides and are not in it.
 `speed memory make <file> 10000`, then `speed memory rust|blood <file>` (`mac/differential/examples/speed.rs`). "Peak" is the most within that step.
 
-| | Rust | Blood, main at `7cd5c25b` | Blood, branch `vulti-wip/packed-log` |
+| | Rust | Blood, main at `7cd5c25b` | Blood, on main since `f8f9e39b` |
 |---|--:|--:|--:|
 | the log read | 31 (peak 60) | 36 | **21** |
 | the first reconcile, its answer held | 117 | 151 | 131 |
@@ -24,11 +24,11 @@ That is what the process holds. What is in use is less: glibc keeps what is free
 | locked, the log still open | 81 | not measured | **61** |
 | all ended | 5 | 13 | 13 |
 
-On Linux the branch holds 10 MB more than the Rust at rest and is level with it after a save and locked, while it uses a quarter to a third less. Which of the two a Mac shows is to be measured there; there it was the data in use that was more than the Rust's (`reports/handoff/mac/speed-mac-4.md`).
+On Linux the branch holds 10 MB more than the Rust at rest and is level with it after a save and locked, while it uses a quarter to a third less. **On a Mac it is under the Rust in all four columns** (MB of footprint, Rust / before / now): at rest 122 / 139 / **109**, after a save 180 / 214 / **162**, locked 180 / 212 / **160**, the most in the first reconcile 193 / 212 / **155**. In use it is still over it at rest (63, Rust 56) and locked (42, Rust 34), of which 17 are the pool's threads.
 
 What the branch changes; the answers and the bytes written are the same:
 
-- `blood/sync/held.blood`: a log holds each record as its bytes and not as their hex text: 15 MB for 30. A text that is no lowercase hex of whole bytes, which only a damaged log has, is kept as it is. No call on the log is slower.
+- `blood/sync/held.blood`: a log holds each record as its bytes and not as their hex text: 15 MB for 30. A text that is no lowercase hex of whole bytes, which only a damaged log has, is kept as it is. **It costs time beside the version before it, on a Mac:** `VaultLog.fromBytes` 4.7 ms (3.3), `toBytes` 4.6 (4.0), the end of a session 1.29 (1.13). All stay under the Rust: 0.96, 0.36, 0.75 (`reports/handoff/mac/speed-mac-6.md`).
 - `blood/sync/reconcile.blood`: the lists of all entries are made at their size. An entry is 1.2 KB before its texts, so a list that doubles took 19.5 MB where 11.5 do, and left as many behind on its way.
 - `blood/vault/session.blood`, `trim_opened`: nothing is done when no record goes, and those that stay are moved, not copied, when some do; a list that was more than twice as long is made anew. This is in the place of `trim-opened.patch`.
 - `mac/blood-ffi`: a first reconcile opens 1,024 records at a time, read where the log has them.
