@@ -1,0 +1,147 @@
+/// Presentation only. The host owns eligibility, identity, and the paired session.
+namespace watch_view
+
+@derive(Copy, Eq) pub enum Choice { Cancel, Accept }
+@derive(Copy, Eq) pub struct Action { revision: u64, choice: Choice }
+
+/// The host supplies localized public text. For an invitation the host must
+/// supply a nonempty question naming the phone and a fresh nonzero revision.
+pub struct Model {
+    bounds: ui.android.ViewBounds = ui.android.ViewBounds {}
+    screen: watch_layout.WearScreen = .Ready
+    revision: u64 = 0
+    title: str = ""
+    version: str = ""
+    cancel: str = "Cancel"
+    accept: str = "Accept"
+    title_size: f32 = 16.0
+    pending: Option<Action> = .None
+    spent: bool = false
+}
+
+pub fn viewport(b: ui.android.ViewBounds) -> Option<watch_layout.Viewport> {
+    let e = b.insets
+    let w = b.width
+    let h = b.height
+    if !std.f32.is_finite(w) || !std.f32.is_finite(h) { return .None }
+    for edge in [e.left, e.right, e.top, e.bottom] {
+        if !std.f32.is_finite(edge) || edge < 0.0 { return .None }
+    }
+    if b.round {
+        let d = std.num.min(w, h)
+        let x = (w - d) / 2.0
+        let y = (h - d) / 2.0
+        let edges = watch_layout.Insets {
+            left: std.num.max(e.left - x, 0.0), right: std.num.max(e.right - x, 0.0)
+            top: std.num.max(e.top - y, 0.0), bottom: std.num.max(e.bottom - y, 0.0)
+        }
+        let .Some(v) = watch_layout.round_view(d, edges) else { return .None }
+        return .Some(watch_layout.Viewport {
+            origin: watch_layout.Point { x: x + v.origin.x, y: y + v.origin.y }
+            width: v.width, height: v.height
+        })
+    }
+    let width = w - e.left - e.right
+    let height = h - e.top - e.bottom
+    if width < watch_layout.DIAMETER || height < watch_layout.DIAMETER { return .None }
+    .Some(watch_layout.Viewport { origin: watch_layout.Point { x: e.left, y: e.top }, width, height })
+}
+
+/// Observe geometry before routing the same resize to the toolkit.
+pub fn observe(mut m: Model, ev: ui.engine.HostEvent, data: [u8]) -> bool {
+    if ev.kind == ui.android.EV_TEXT_SCALE {
+        let size = ui.android.scaled_size(data, 16.0)
+        if !std.f32.is_finite(size) || size <= 0.0 || size == m.title_size { return false }
+        m.title_size = size
+        return true
+    }
+    m.bounds.update(ev, data)
+}
+
+fn asking(m: Model) -> bool {
+    m.screen == .Ask && m.revision != 0 && !m.spent && !m.title.trim().is_empty() &&
+        !m.cancel.trim().is_empty() && !m.accept.trim().is_empty()
+}
+
+/// A request is never authorization. The native host must still recheck the
+/// active invitation, foreground, wrist, lock and proximity before acting.
+pub fn receive(mut m: Model, action: Action) {
+    if !asking(m) || action.revision != m.revision || viewport(m.bounds).is_none() { return }
+    m.pending = .Some(action)
+    m.spent = true
+}
+
+pub fn take(mut m: Model) -> Option<Action> {
+    let .Some(a) = std.mem.replace(mut m.pending, .None) else { return .None }
+    if m.screen != .Ask || a.revision != m.revision || viewport(m.bounds).is_none() { return .None }
+    .Some(a)
+}
+
+pub fn on(mut m: Model, move action: Action, move cmds: ui.Cmds<Action>) -> ui.Cmds<Action> {
+    receive(mut m, action)
+    move cmds
+}
+
+fn button(mut v: ui.View<Action>, m: Model, choice: Choice) {
+    let yes = choice == .Accept
+    let size = ui.Sizing.Fixed { pt: watch_layout.DIAMETER }
+    let bg = ui.Color.from_rgb(if yes { 0x16653A } else { 0x882F35 }, 1.0)
+    let style = v.style(ui.Style {
+        font: ui.Font.aligned(26.0, ui.FACE_SEMIBOLD, .Center)
+        radius: watch_layout.DIAMETER / 2.0, bg: .Some(bg)
+        pressed_bg: .Some(bg.with_alpha(0.7)), color: .Some(ui.Color.from_rgb(0xFFFFFF, 1.0))
+    })
+    v.button_box(if yes { "accept" } else { "cancel" }, if yes { "✓" } else { "×" },
+        size, size, style, Action { revision: m.revision, choice })
+    v.describe_name(if yes { m.accept } else { m.cancel })
+}
+
+fn decisions(mut v: ui.View<Action>, m: Model) {
+    button(mut v, m, .Cancel)
+    button(mut v, m, .Accept)
+}
+
+fn content(mut v: ui.View<Action>, m: Model, area: watch_layout.Viewport) {
+    if m.screen == .Ask && !asking(m) { return }
+    if !std.f32.is_finite(m.title_size) || m.title_size <= 0.0 { return }
+    // The toolkit measures the real wrapped title. Geometry supplies the
+    // minimum line, button arrangement and status spacing.
+    let line = m.title_size * 1.25
+    let .Some(home) = watch_layout.wear_home(m.screen, area, line) else { return }
+    let white = ui.Color.from_rgb(0xFFFFFF, 1.0)
+    let title = if m.title.is_empty() { watch_layout.wear_title(m.screen) } else { m.title.clone() }
+    let font = ui.Font { line_height: line, trim_line_height: false, ..ui.Font.aligned(m.title_size, ui.FACE_SEMIBOLD, .Center) }
+    let style = v.style(ui.Style { font, color: .Some(white) })
+    v.col("content", ui.Box { w: .Fill, min_h: area.height, align: .Center, justify: .Center }) { mut v =>
+        if home.shield.is_some() {
+            v.system_symbol("shield", "lock.shield.fill", watch_layout.WEAR_SHIELD, watch_layout.WEAR_SHIELD, 0u8, ui.IconTint.Color { color: white })
+            v.spacer("above", .Fill, .Fixed { pt: 10.0 })
+        }
+        v.text_box("title", title, .Fill, .Hug, style)
+        if home.buttons is .Some(pair) {
+            v.spacer("below", .Fill, .Fixed { pt: 16.0 })
+            if pair.cancel.y == pair.accept.y {
+                v.row("choices-${m.revision}", ui.Box { w: .Hug, gap: 20.0 }) { mut v => decisions(mut v, m) }
+            } else {
+                v.col("choices-${m.revision}", ui.Box { w: .Hug, gap: 20.0 }) { mut v => decisions(mut v, m) }
+            }
+        } else {
+            v.spacer("below", .Fill, .Fixed { pt: 12.0 })
+            let small = v.style(ui.Style { font: ui.Font.aligned(10.0, ui.FACE_REGULAR, .Center), color: .Some(white.with_alpha(0.7)) })
+            v.text_box("version", m.version, .Fill, .Fixed { pt: 12.0 }, small)
+        }
+    }
+}
+
+pub fn draw(m: Model, mut v: ui.View<Action>) {
+    let .Some(area) = viewport(m.bounds) else { return }
+    let pad = ui.Insets {
+        left: area.origin.x, top: area.origin.y
+        right: m.bounds.width - area.origin.x - area.width
+        bottom: m.bounds.height - area.origin.y - area.height
+    }
+    let style = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0, 1.0)), pad })
+    v.stack("watch", ui.Box { w: .Fill, h: .Fill, style }) { mut v =>
+        v.scroll("page-${m.revision}", ui.Box.fill()) { mut v => content(mut v, m, area) }
+    }
+}
