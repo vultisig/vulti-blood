@@ -1,0 +1,19 @@
+#!/bin/sh
+# BLOOD_CC for build.sh. Only intercept the executable link.
+set -eu
+out= previous=
+for arg in "$@"; do
+    case "$arg" in
+        -c|-E|-S|-fsyntax-only|--version|-v|-dumpversion|-print*|-shared|-dynamiclib|-bundle|-###)
+            exec clang "$@" ;;
+    esac
+    if [ "$previous" = -o ]; then out=$arg; fi
+    previous=$arg
+done
+[ -n "$out" ] || exec clang "$@"
+for variant in driver no_driver; do
+    clang --ld-path="$LLD" "$@" "$PAIR/$variant.o" -Wl,--gc-sections,--emit-relocs,--no-relax,--strip-debug \
+        "-Wl,-Map,$PAIR/$variant.map" -o "$PAIR/$variant"
+done
+# Give Blood its own copy in case it strips the linker's records.
+cp "$PAIR/driver" "$out"
