@@ -1,0 +1,145 @@
+// One of the desk workers owns the V4L2 stream. Only its numeric ticket crosses
+// into the shared screens. No camera call or frame conversion holds the desk lock.
+namespace app.host_linux
+
+struct Sample { f: app.camera_linux.Format, bytes: Vec<u8> }
+struct Feed {
+    ticket: u64 = 0
+    started: bool = false
+    stopping: bool = false
+    next: u64 = 0
+    frame: Option<Sample> = .None
+    code: Option<str> = .None
+    pause: bool = false
+}
+
+fn forget_sample(move sample: Option<Sample>) {
+    if move sample is .Some(x) { let Sample { bytes, .. } = move x; let raw = move bytes; raw.zeroize() }
+}
+
+fn Feed.stop(mut feed: Feed) {
+    feed.stopping = true
+    forget_sample(std.mem.replace(mut feed.frame, .None))
+    if move std.mem.replace(mut feed.code, .None) is .Some(text) { let t = move text; std.text.zeroize(mut t) }
+}
+
+fn stop_camera(desk: std.sync.Shared<std.sync.Mutex<Desk>>, ticket: u64) {
+    desk.with_mutex { mut d => if d.eye.ticket == ticket { d.eye.stop() } }
+}
+
+pub fn stop_cameras(desk: std.sync.Shared<std.sync.Mutex<Desk>>) {
+    desk.with_mutex { mut d => d.closing = true; d.eye.stop() }
+}
+
+fn end_answer(desk: std.sync.Shared<std.sync.Mutex<Desk>>, move a: ui_shell.jobs.Answer) {
+    if a is .Camera { camera } { stop_camera(desk, camera.number()) }
+    app.host.plain(move a)
+}
+
+fn watching(d: Desk, n: u64) -> bool {
+    n != 0 && d.eye.ticket == n && !d.eye.stopping && !d.closing && !d.left.contains(n)
+}
+
+/// Move the code once. Transfer asks for another one, other sheets stop after the first.
+fn sees(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, again: bool) -> app.host.Said {
+    let found = desk.with_mutex(|mut d: Desk| -> Option<str> {
+        if !watching(d, n) || d.eye.code.is_none() { return .None }
+        d.eye.pause = !again
+        std.mem.replace(mut d.eye.code, .None)
+    })
+    let .Some(text) = move found else { return .No }
+    let bytes = std.bytes.of_str(text)
+    defer bytes.zeroize()
+    if ui_shell.camera.is_passkey_code(bytes) {
+        let t = move text
+        std.text.zeroize(mut t)
+        desk.with_mutex { mut d => if watching(d, n) { d.eye.pause = false } }
+        return .Yes
+    }
+    .Text { text: move text }
+}
+
+fn shot(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64) -> app.host.Said {
+    let sample = desk.with_mutex(|mut d: Desk| -> Option<Sample> {
+        if !watching(d, n) { return .None }
+        let frame = std.mem.replace(mut d.eye.frame, .None)
+        d.eye.stop()
+        move frame
+    })
+    let .Some(x) = move sample else { return .No }
+    let Sample { f, bytes } = move x
+    let raw = move bytes
+    defer raw.zeroize()
+    match move app.camera_linux.photo(raw, f.w, f.h, f.stride, f.range) {
+        .Some(png) => .Photo { bytes: move png }
+        .None => .No
+    }
+}
+
+fn offer(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, move text: str) -> bool {
+    let found: Option<str> = .Some(move text)
+    desk.with_mutex { mut d =>
+        if watching(d, n) && !d.eye.pause && d.eye.code.is_none() {
+            d.eye.code = std.mem.replace(mut found, .None)
+        }
+    }
+    if move found is .Some(old) { let t = move old; std.text.zeroize(mut t); return false }
+    true
+}
+
+layer Live(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, bell: Option<ui_shell.bell.Bell>, move reader: zxing.Reader): app.camera_linux.Viewer needs { std.os.Libc, std.sys.Clock } {
+    fn cancelled() -> bool { desk.with_mutex({ mut d => !watching(d, n) }) }
+    fn receive(f: app.camera_linux.Format, bytes: [u8]) {
+        let now = std.sys.Clock.now()
+        // At most five samples per second. Frames are borrowed from the session.
+        if !desk.with_mutex({ mut d => watching(d, n) && now >= d.eye.next }) { return }
+        let raw = std.Vec.zeroed_u8(bytes.len())
+        let _ = std.slice.copy_bytes(mut raw, bytes)
+        let frame: Option<Sample> = .Some(Sample { f, bytes: move raw })
+        let (first, read) = desk.with_mutex(|mut d: Desk| -> (bool, bool) {
+            if !watching(d, n) { return (false, false) }
+            let first = !d.eye.started
+            if first {
+                let .Some(camera) = ui_shell.camera.Running.numbered(n) else { d.eye.stop(); return (false, false) }
+                d.eye.started = true
+                d.came.push(Out { n, answer: .Camera { camera } })
+            }
+            d.eye.next = now + 200000000
+            frame = std.mem.replace(mut d.eye.frame, std.mem.replace(mut frame, .None))
+            (first, !d.eye.pause && d.eye.code.is_none())
+        })
+        forget_sample(move frame)
+        if first { ui_shell.bell.ring(bell) }
+        if read {
+            if move app.camera_linux.scan(reader, bytes, f.w, f.h, f.stride, f.range) is .Some(t) {
+                if offer(desk, n, move t) { ui_shell.bell.ring(bell) }
+            }
+        }
+    }
+}
+
+// Do not hand out a ticket if its device was unplugged before the window
+// took the answer. A ticket already collected must never get a second answer.
+fn finished_camera(mut d: Desk, n: u64, mine: bool) {
+    let opened = mine && d.eye.started
+    if mine { d.eye.stop(); d.eye = Feed {} }
+    if d.left.contains(n) { d.left.retain { x => x != n }; return }
+    if opened {
+        for out in mut d.came { if out.n == n { out.answer = .Failed; return } }
+    } else if !d.closing { d.came.push(Out { n, answer: .Failed }) }
+}
+
+fn watch_camera(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, bell: Option<ui_shell.bell.Bell>) needs { app.camera_linux.V4l2, std.os.Libc, std.sys.Clock } {
+    let mine = desk.with_mutex(|mut d: Desk| -> bool {
+        if d.closing || d.left.contains(n) || d.eye.ticket != 0 { return false }
+        d.eye = Feed { ticket: n }
+        true
+    })
+    if mine {
+        let _ = provide { Live(desk, n, bell, zxing.Reader.new()) } {
+            app.camera_linux.first_available([0,1,2,3,4,5,6,7,8,9])
+        }
+    }
+    desk.with_mutex { mut d => finished_camera(mut d, n, mine) }
+    ui_shell.bell.ring(bell)
+}

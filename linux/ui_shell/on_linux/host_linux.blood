@@ -9,7 +9,7 @@ pub const RING: str = "vulti-blood"
 
 struct Out { n: u64, answer: ui_shell.jobs.Answer }
 /// What waits for an answer. `left`: nobody wants it any more, and it is wiped when it comes.
-pub struct Desk { last: u64 = 0, came: Vec<Out> = [], left: Vec<u64> = [], checking_wifi: bool = false, wifi: Option<bool> = .None }
+pub struct Desk { eye: Feed = Feed {}, closing: bool = false, last: u64 = 0, came: Vec<Out> = [], left: Vec<u64> = [], checking_wifi: bool = false, wifi: Option<bool> = .None }
 
 /// What is asked, and by which number.
 pub struct Asked { n: u64, job: ui_shell.jobs.Job }
@@ -47,6 +47,8 @@ fn opened(what: str) -> bool needs { Opener } { Opener.open_with(std.bytes.of_st
 
 pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.Shared<std.sync.Mutex<Desk>>, move at: Places, table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, shown: std.sync.Shared<std.sync.Mutex<u32>>): app.host.Host needs { std.sys.Fs, std.os.Libc, std.sys.Env, std.sys.Clock, std.sys.Net, Opener, ui.WindowHost } {
     fn start(move job: ui_shell.jobs.Job) -> u64 {
+        // A queued stop must not wait for a portal dialog or a free worker.
+        if job is .CameraStop { camera } { stop_camera(desk, camera.number()) }
         let n = std.sync.Shared.with_mutex<Desk, u64>(desk, |mut d: Desk| -> u64 { d.last += 1; d.last })
         let one: Option<Asked> = .Some(Asked { n, job: move job })
         let went = false
@@ -64,10 +66,9 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.S
     }
     fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> { taken(desk, ticket) }
     fn leave(ticket: u64) {
-        if move taken(desk, ticket) is .Some(a) { app.host.plain(move a); return }
-        std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| d.left.push(ticket))
+        if move taken(desk, ticket, true) is .Some(a) { end_answer(desk, move a) }
     }
-    fn end(move a: ui_shell.jobs.Answer) { app.host.plain(move a) }
+    fn end(move a: ui_shell.jobs.Answer) { end_answer(desk, move a) }
     fn now(ask: app.host.Now) -> app.host.Said {
         match ask {
             .Site { url } => yes((url.lower().starts_with("https://") || url.lower().starts_with("http://")) && opened(url))
@@ -88,8 +89,9 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.S
                 .None => pasted_picture(window)
             }
             .Joins => can_join(desk)
-            .CameraShot { .. } => .No
-            .Exchange | .CameraSettings | .SafariSettings { .. } | .Phone { .. } | .PhonePhoto | .OpenAtLogin { .. } | .CameraSees { .. } | .CameraView { .. } => .No
+            .CameraShot { camera } => shot(desk, camera.number())
+            .CameraSees { camera, on } => sees(desk, camera.number(), on)
+            .Exchange | .CameraSettings | .SafariSettings { .. } | .Phone { .. } | .PhonePhoto | .OpenAtLogin { .. } | .CameraView { .. } => .No
             .Remind { oldest, now, body } => { app.remind_linux.keep(at.own, oldest, body); app.remind_linux.look(at.own, at.buses, shown, now); .Yes }
             // Files in the app's own folder: nothing secret, and a link in it is not followed out of it.
             .Flag { .. } | .SetFlag { .. } | .Kept { .. } | .Keep { .. } | .Item { .. } | .SetItem { .. } | .Boot | .LookCopy { .. } | .LookGone | .InstallExtension | .Has { .. } | .SiteIn { .. } =>
@@ -98,9 +100,10 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.S
     }
 }
 
-fn taken(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64) -> Option<ui_shell.jobs.Answer> {
+fn taken(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, leaving: bool = false) -> Option<ui_shell.jobs.Answer> {
     std.sync.Shared.with_mutex<Desk, Option<ui_shell.jobs.Answer>>(desk, |mut d: Desk| -> Option<ui_shell.jobs.Answer> {
         for i in 0..d.came.len() { if d.came[i].n == n { return try { let Out { answer, .. } = d.came.remove(i)?; .Some(move answer) } catch { _ => .None } } }
+        if leaving { d.left.push(n) }
         .None
     })
 }
@@ -144,7 +147,7 @@ fn join_answer(move why: Option<str>) -> ui_shell.jobs.Answer {
 }
 
 /// Until there will be no more.
-pub fn work(move h: Hand) needs { std.sys.Fs, std.os.Libc, std.sys.Net, std.sys.Clock } {
+pub fn work(move h: Hand) needs { app.camera_linux.V4l2, std.sys.Fs, std.os.Libc, std.sys.Net, std.sys.Clock } {
     let Hand { line, desk, bell, root, data, buses } = move h
     check_join(desk, buses, bell)
     loop {
@@ -152,6 +155,7 @@ pub fn work(move h: Hand) needs { std.sys.Fs, std.os.Libc, std.sys.Net, std.sys.
         line.with({ c => next = match move try c.recv() { .Ok(x) => .Some(move x), .Err(_) => .None } })
         let .Some(asked) = move next else { break }
         let Asked { n, job } = move asked
+        if job is .Camera { watch_camera(desk, n, bell); continue }
         let a = done(move job, root, data, buses)
         let late = std.sync.Shared.with_mutex<Desk, Option<ui_shell.jobs.Answer>>(desk, |mut d: Desk| -> Option<ui_shell.jobs.Answer> {
             if d.left.contains(n) { d.left.retain { x => x != n }; return .Some(std.mem.replace(mut a, .Failed)) }
@@ -212,7 +216,8 @@ fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.B
         .Png { pixels } => app.host.by_itself(root, .Png { pixels: move pixels })
         .Jpeg { pixels } => app.host.by_itself(root, .Jpeg { pixels: move pixels })
         .Write { bookmark, name, bytes } => app.host.by_itself(root, .Write { bookmark: move bookmark, name, bytes: move bytes })
-        .Look { .. } | .Camera | .CameraStop { .. } | .Fetch { .. } | .BreachRange { .. } => .Failed
+        .CameraStop { .. } => .Yes
+        .Look { .. } | .Camera | .Fetch { .. } | .BreachRange { .. } => .Failed
         // Not on Linux: the system's AutoFill and its list, Safari, a photo library, Touch ID (`Keys.person` asks polkit), a share menu.
         .List { passkeys, logins } => { app.host.spent(.List { passkeys: move passkeys, logins: move logins }); .Failed }
         .Join { ssid, password } => {

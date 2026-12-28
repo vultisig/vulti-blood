@@ -58,7 +58,7 @@ layer Desktop(heard: std.sync.Shared<std.sync.Mutex<Heard>>): app.notices.Notice
 }
 
 fn watched(bell: Option<ui_shell.bell.Bell>, folder: str) -> u8 needs { std.sys.Net, std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
-    provide { Look, app.once_linux.Again, app.host_linux.Opener, app.doors_linux.Kernel, std.sys.Threads.Live } {
+    provide { app.camera_linux.V4l2, Look, app.once_linux.Again, app.host_linux.Opener, app.doors_linux.Kernel, std.sys.Threads.Live } {
         let at = app.host_linux.places()
         // The look is asked before the window opens, so that it does not open light and turn dark.
         if move linux_shell.ask.bus(at.buses, .Session) is .Some(b) { let c = move b; tell_look(linux_shell.portal.dark(mut c)); c.close() }
@@ -95,6 +95,7 @@ fn watched(bell: Option<ui_shell.bell.Bell>, folder: str) -> u8 needs { std.sys.
             }
         }
         let code = provide { app.host_linux.Linux(line, desk, app.host_linux.Places { own: own.clone(), res: at.res.clone(), home: at.home.clone(), data: at.data.clone(), buses: at.buses.clone() }, table, shown), Desktop(heard) } { window(bell, .Some(d), sockets) }
+        app.host_linux.stop_cameras(desk)
         app.doors.stop(d)
         // It ends at once, for `stop` wakes it; the app does not wait longer than three seconds for it all the same.
         for _ in 0..300 { if std.sync.Shared.with_mutex<bool, bool>(ended, |mut e: bool| -> bool { e }) { break }; std.sys.Clock.sleep(std.time.Duration { ns: 10000000 }) }

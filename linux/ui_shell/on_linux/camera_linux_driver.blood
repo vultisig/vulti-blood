@@ -1,6 +1,6 @@
 namespace app.camera_linux
 
-pub extern service V4l2 {
+pub shareable extern service V4l2 {
     priv fn open(index: u64) -> u64 = "vulti_camera_open"
     priv fn format(mut out: [u64]) -> u64 = "vulti_camera_format"
     priv fn buffers(count: u64) -> u64 = "vulti_camera_buffers"
