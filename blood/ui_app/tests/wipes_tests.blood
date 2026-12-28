@@ -1,6 +1,6 @@
 /// Whether a wipe wipes. Each case has a secret with a mark of its own at its end, is handed to what has to wipe it, and
 /// the memory of this whole process is searched for the marks afterwards: a wipe of a copy leaves the first one there, and
-/// no reading of the wiped value can tell. Linux: the search reads /proc/self/mem.
+/// no reading of the wiped value can tell. Linux: the search reads /proc/self/mem; a Mac: `Mach`.
 ///
 /// Of texts of more than 23 bytes, which have a block of their own. A shorter one lies in its struct, and its copies on the
 /// stack are `cover_stack`'s matter.
@@ -30,24 +30,63 @@ fn secret(n: u8) -> str needs { std.sys.Random } {
 }
 fn bytes(n: u8) -> std.bytes.Bytes needs { std.sys.Random } { let s = secret(n); let b = std.bytes.Bytes.with_capacity(LONG); b.push_str(s); std.text.zeroize(mut s); b }
 
+/// How a Mac's program reads its own memory, as ui_secure/left.c reads another's. For one's own no right is asked, no signature and no password.
+@target(os: "macos")
+pub extern service Mach {
+    /// What `mach_task_self()` is.
+    priv fn me() -> u32 = "task_self_trap"
+    priv fn next(task: u32, mut at: u64, mut size: u64, kind: i32, @ptr mut info: [u32], mut words: u32, mut object: u32) -> i32 = "mach_vm_region"
+    priv fn copy(task: u32, at: u64, size: u64, @ptr mut into: [u8], mut got: u64) -> i32 = "mach_vm_read_overwrite"
+}
+/// `VM_REGION_BASIC_INFO_64`; that is as many words long, and the first says what may be done there: 1 is read, 2 write.
+const BASIC: i32 = 9
+
+/// The memory this process can write to, from and to. None: it cannot be read here.
+fn writable() -> Option<Vec<(u64, u64)>> needs { std.sys.Fs, Mach } {
+    // One large block from the start: one that grew would lie over what a wipe has left.
+    let all: Vec<(u64, u64)> = Vec.with_capacity(4096)
+    if std.os.target() is .MacOs {
+        let (at, size, words, object) = (0u64, 0u64, 9u32, 0u32)
+        let info: [u32; 9] = [0; 9]
+        while Mach.next(Mach.me(), mut at, mut size, BASIC, mut info, mut words, mut object) == 0 {
+            if info[0] & 3 == 3 { all.push((at, at + size)) }
+            at += size
+        }
+    } else {
+        let maps = try { std.sys.Fs.read("/proc/self/maps")? } catch { std.sys.IoError { .. } => return .None }
+        for line in std.text.from_utf8_lossy(maps).split("\n") {
+            let w = line.split(" ")
+            if w.len() < 2 || !w[1].starts_with("rw") || line.contains("[v") { continue }
+            let ends = w[0].split("-")
+            all.push((hex(ends[0]), hex(ends[1])))
+        }
+    }
+    if all.is_empty() { .None } else { .Some(move all) }
+}
+/// What lies from `at` on: how many bytes came. `f`: /proc/self/mem, where there is one.
+fn lies(f: i32, at: u64, mut into: [u8]) -> u64 needs { std.os.Libc, Mach } {
+    if std.os.target() is .MacOs {
+        let got = 0u64
+        let size = into.len()
+        return if Mach.copy(Mach.me(), at, size, mut into, mut got) == 0 { got } else { 0 }
+    }
+    try { std.os.Libc.pread(f, mut into, at.to_i64())?.to_u64() } catch { std.os.Errno { .. } => 0 }
+}
+
 /// How often each mark is in the memory this process can write to, in UTF-8 or in UTF-16. None: it cannot be read here.
-fn left(cases: u64) -> Option<Vec<u64>> needs { std.os.Libc, std.sys.Fs } {
-    let maps = try { std.sys.Fs.read("/proc/self/maps")? } catch { std.sys.IoError { .. } => return .None }
-    let f = try { std.os.Libc.open("/proc/self/mem", 0, 0)? } catch { std.os.Errno { .. } => return .None }
+fn left(cases: u64) -> Option<Vec<u64>> needs { std.os.Libc, std.sys.Fs, Mach } {
+    let .Some(all) = writable() else { return .None }
+    let f = if std.os.target() is .MacOs { 0 } else { try { std.os.Libc.open("/proc/self/mem", 0, 0)? } catch { std.os.Errno { .. } => return .None } }
     let count: Vec<u64> = []
     for _ in 0..cases { count.push(0) }
     let room = 65536u64
     let b: [u8; 65536] = [0; 65536]
-    for line in std.text.from_utf8_lossy(maps).split("\n") {
-        let w = line.split(" ")
-        if w.len() < 2 || !w[1].starts_with("rw") || line.contains("[v") { continue }
-        let ends = w[0].split("-")
-        let (from, to) = (hex(ends[0]), hex(ends[1]))
+    for (from, to) in all {
         let at = from
         while at < to {
-            let n = try { std.os.Libc.pread(f, mut b[0..if to - at < room { to - at } else { room }], at.to_i64())? } catch { std.os.Errno { .. } => 0i64 }
-            if n <= 11 { break }
-            let got = n.to_u64()
+            let got = lies(f, at, mut b[0..if to - at < room { to - at } else { room }])
+            // One place that cannot be read is no reason to leave out what comes after it.
+            if got <= 11 { at += room; continue }
             for i in 0..got - 10 {
                 if b[i] != MARK[0] - OFF { continue }
                 let w = if b[i + 1] == 0 { 2u64 } else { 1 }
@@ -205,7 +244,7 @@ const CASES: [str; 42] = ["found when it is there", "made here", "Put.Add", "Put
 
 @timeout(ms: 120000)
 test "a wipe leaves nothing of what it was given in this process's memory" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.wipes_tests.Mach, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         app.wipe_copies_tests.searches()
         let stage = app.backup_tests.stage()?
         let kept = secret(0)
