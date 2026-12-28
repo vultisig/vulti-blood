@@ -159,8 +159,9 @@ fn forget(n: u64) {
 // ------------------------------------------------------------- drawn
 
 /// An event of the sheet's view; None: `h` is no sheet.
-fn sheet_event(h: u64, ev: ui.engine.HostEvent, text: [u8]) -> Option<u32> needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.os.Libc, key_shares.Os, app.phone.Java } {
+fn sheet_event(h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) -> Option<u32> needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.os.Libc, key_shares.Os, app.phone.Java } {
     let .Some(d) = std.hot.try_box_take<Lying>(h) else { return .None }
+    phone_motion(mut d.view.inner.window, still)
     let r = sheet_turn(mut d, h, ev, text)
     if move std.hot.try_box_put<Lying>(h, move d) is .Some(lost) { let x = lost; x.sheet.wipe() }
     .Some(r)

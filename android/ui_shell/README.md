@@ -27,6 +27,13 @@ Use the same exported toolkit settings for assembly and packaging. Both use the 
 
 ### Check the Android workspace on Linux
 
+Android reports disabled animations when the view attaches or regains focus.
+The app and AutoFill sheet then snap to their final positions, including
+fades and scrolling. Re-enabling animations restores the toolkit defaults.
+With Blood 0.0.25 and a workspace `$W` assembled using Android toolkit
+`4e5b53af`, run `sh android/ui_shell/tests/motion.sh "$W" [scratch-parent]`
+to check both headless surfaces on Linux.
+
 Run `android/ui_shell/tests/background.sh [scratch-parent]` to check background locking with synthetic worker and app state. Pairing, sharing, sync or a pending prompt can defer locking. If the last exception clears in the background, the same event applies the usual lock or cleanup. Returning first cancels only the deferral. A Lock already queued behind a save stays queued.
 
 Run `android/ui_shell/tests/worker.sh [scratch-parent]` with the configured Blood compiler and std store to exercise a stalled disk on Linux. The test supplies a synthetic read and a disk-free cleanup job, and checks that the worker can refuse the read while the disk is still busy. If the Blood cache is under the temporary directory, pass a separate scratch parent.
