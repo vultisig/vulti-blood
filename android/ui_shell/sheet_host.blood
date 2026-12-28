@@ -75,7 +75,7 @@ pub fn phone_call(what: u32, n: u64, text: [u8]) -> u64 {
         let a = app.phone.parts(text)
         if what == SAY && a.len() >= 2 {
             // Texts in the person's language: the first part, and then each with one name in it or none.
-            let (w, out): (app.words.Words, Vec<str>) = (words(a[0]), [])
+            let (w, out): (app.words.Words, Vec<str>) = (phone_words(a[0]), [])
             for i in 1..a.len() { out.push(w.t(a[i])) }
             app.phone.give(app.phone.frame(out))
             return 1
@@ -107,7 +107,7 @@ fn some(s: str) -> Vec<str> { let out: Vec<str> = []; for x in s.split(",") { if
 
 /// `a`: the folder, the languages, `dark` or `light`, and `Sheet.open`'s lines. 0: it is over, and `give` had its end; or the sheet, to be drawn.
 fn first(a: Vec<str>) -> u64 needs { std.sys.Fs, std.sys.Clock, std.os.Libc, key_shares.Os, app.phone.Java } {
-    let .Some(made) = app.fill.Sheet.open(a[3..], words(a[1])) else { return 0 }
+    let .Some(made) = app.fill.Sheet.open(a[3..], phone_words(a[1])) else { return 0 }
     let s = move made
     s.flow.dark = a[2] == "dark"
     s.links = app.phone.links()

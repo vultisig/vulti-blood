@@ -79,7 +79,7 @@ fn App.ticks(s: App) -> bool {
 }
 
 /// `person`: their languages, best first, with commas between. The app holds words.pack and, for English's few plurals, en.json (apk.sh).
-fn words(person: str) -> app.words.Words needs { app.phone.Java } {
+fn phone_words(person: str) -> app.words.Words needs { app.phone.Java } {
     let language = app.words.pick(person.replace(",", "\n"))
     let .Some(b) = app.phone.asset(if language == "en" { "words/en.json" } else { "words.pack" }) else { return app.words.Words.english() }
     app.words.Words.read(language, b) ?? app.words.Words.english()
@@ -100,7 +100,7 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
         let keys = std.sync.Shared.new_mutex<app.phone.Held>(app.phone.Held {})
         let jobs = std.sync.Shared.new<std.sync.Channel<(u64, Job)>>(std.sync.Channel.new<(u64, Job)>(0))
         let answers = std.sync.Shared.new<std.sync.Channel<(u64, Answer)>>(std.sync.Channel.new<(u64, Answer)>(0))
-        let words_ = words(line[1])
+        let words_ = phone_words(line[1])
         std.sync.Shared.with_mutex<app.phone.Held, ()>(keys, |mut h: app.phone.Held| { h.why = words_.t("Update quick access") })
         let desk = std.sync.Shared.new_mutex<app.phone.Desk>(app.phone.Desk { mark: app.phone.since_start_ms() })
         let threads = Vec.new_linear<std.sys.Thread<()>>()
