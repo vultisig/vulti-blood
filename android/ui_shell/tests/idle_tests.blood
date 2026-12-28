@@ -1,0 +1,45 @@
+namespace app
+
+fn notice(kind: u32) -> ui.engine.HostEvent {
+    ui.engine.HostEvent { kind, a: 1, b: 0, mods: 0, t_ns: 0 }
+}
+
+test "host updates cannot postpone an idle lock" {
+    let touched: u64 = 0
+    // 269 and 270 are editor ready and dismiss on .25, unknown on .23.
+    for kind in [ui.engine.EV_TICK, ui.engine.EV_RESIZE, ui.engine.EV_BLUR, ui.engine.EV_FOCUS, ui.android.EV_TEXT_SCALE, ui.android.EV_IME, ui.android.EV_EDITOR_HEIGHT, 269u32, 270u32, ui.android.EV_ACCESS, 999u32] {
+        if person_input(.Visible, notice(kind)) { touched = app.autolock.AFTER }
+    }
+    let idle = app.autolock.AFTER + 1 - touched
+    assert app.autolock.due(idle, false, false)
+    assert !app.autolock.due(idle, true, false)
+    assert !app.autolock.due(idle, false, true)
+    assert app.autolock.due(idle + app.autolock.ASK, false, true)
+}
+
+test "direct input counts including editor and TalkBack actions" {
+    for k in [ui.engine.EV_DOWN, ui.engine.EV_UP, ui.engine.EV_MOVE, ui.engine.EV_SCROLL, ui.android.EV_BACK, ui.android.EV_PINCH, ui.engine.EV_KEY, ui.engine.EV_KEY_UP, ui.engine.EV_TEXT, ui.engine.EV_PREEDIT, ui.engine.EV_COMMIT, ui.engine.EV_SELECT, ui.android.EV_EDIT, ui.android.EV_SUBMIT, ui.engine.EV_A11Y_ACTION, ui.android.EV_ACCESS_ACTION] {
+        assert person_input(.Visible, notice(k))
+    }
+}
+
+test "late input while out of sight cannot renew activity" {
+    assert !person_input(.Hidden, notice(ui.engine.EV_UP))
+    assert !person_input(.Deferred, notice(ui.android.EV_EDIT))
+}
+
+test "hover exit and fling tails are not user input" {
+    let ev = notice(ui.engine.EV_MOVE)
+    ev.a = -16
+    ev.b = -16
+    assert !person_input(.Visible, ev)
+    ev.kind = ui.engine.EV_SCROLL
+    ev.a = 0
+    ev.mods = ui.engine.WHEEL_PRECISE | (ui.engine.WHEEL_PHASE_CHANGED << ui.engine.WHEEL_PHASE_SHIFT)
+    assert person_input(.Visible, ev)
+    ev.mods = ui.engine.WHEEL_PRECISE | (ui.engine.WHEEL_PHASE_CHANGED << ui.engine.WHEEL_MOMENTUM_SHIFT)
+    assert !person_input(.Visible, ev)
+    ev.b = 0
+    ev.mods = 0
+    assert !person_input(.Visible, ev)
+}
