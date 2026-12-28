@@ -128,6 +128,12 @@ The engine makes no call to the system: no sockets, no clock, no C. bquic's "not
 
 The clang back end; loss, delay and bad networks beside iroh; more than one change of keys, and one that we begin; wipes in freed memory; constant time; hostile input beyond what is above; a public relay; a proxy; a relay that is silent for more than 15 s, live. The AES for header protection is still bquic's copy of upstream's: the fork has a public one since today (`vulti/aes-block-0.0.23`), to be taken once it is on the branch all use.
 
+## Where it stands, 28 December
+
+Whole and pushed: the QUIC with iroh's keys, the relay by HTTP and HTTPS, both logins, coming back to a lost relay. **Not begun: the 15 calls; so the app cannot use it yet, and stage 1 is not done.** Paused until 30 December.
+
+To go on: the calls are `road.second.Second` in `../iroh-back/road.patch`, with `stand.blood` there as the example; all state behind the handle of `open`, as in `libtailcat/direct.blood`. `checks/net/iroh/tool/tool.blood` has the loop of one connection over one relay, on one thread; it is to become several of each. `checks/net/iroh/README.md` says how to run every check.
+
 ## Next
 
 1. The 15 calls the app's road wants (`../iroh-back.md`): sockets, threads, several connections, the choice of a home relay among iroh's as iroh makes it, a peer on another relay.
