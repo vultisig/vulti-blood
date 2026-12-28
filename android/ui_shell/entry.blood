@@ -217,16 +217,17 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
     if ev.kind == ui.android.EV_EXTERNAL {
         match ev.a {
             app.phone.RANG => d.front.s.rang = true
-            app.phone.WOKE => d.front.woken = 0
             app.phone.HIDDEN => d.front.visible(false)
             app.phone.SHOWN => d.front.visible(true)
             app.phone.HANDS => hand_in(mut d.front.s)
             app.phone.CARDS => tell_cards(d.front.s, text)
             _ => ()
         }
-        d.front.said = true
-        // Out of sight no frame comes, and a pair, a share or a sync goes on: its work is done here.
-        if d.front.presence != .Visible { d.front.s.rang = false; d.front.advance() }
+        if ev.a != app.phone.WOKE || app.phone.woke(mut d.front.woken, text) {
+            d.front.said = true
+            // Out of sight no frame comes, and a pair, a share or a sync goes on: its work is done here.
+            if d.front.presence != .Visible { d.front.s.rang = false; d.front.advance() }
+        }
     } else if ev.kind == ui.android.EV_EDGES {
         if ui.android.Edges.decode(text) is .Some(e) { d.front.edge = e.combined(); d.front.sized = true }
     } else {
@@ -272,7 +273,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
     else {
         let ms: u64 = if d.front.s.polls() { 100 } else if d.front.s.ticks() || d.front.s.looks() { 1000 } else if d.front.s.open.there() { app.autolock.LOOK * 1000 } else { 0 }
         let now_ms = app.phone.since_start_ms()
-        if ms != 0 && (d.front.woken == 0 || d.front.woken > now_ms + ms) { d.front.woken = now_ms + ms; app.phone.wake(ms) }
+        app.phone.wake(mut d.front.woken, now_ms, ms)
     }
     let lit = d.front.s.in_flow() || !(d.front.s.screen is .Locked | .Unlocked)
     if lit != d.front.lit { d.front.lit = lit; app.phone.awake(lit) }

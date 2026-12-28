@@ -87,8 +87,25 @@ pub fn ring() needs { Java } { let _ = asked(RING, [], []) }
 pub fn called() -> str needs { Java } { std.text.from_utf8_lossy(asked(NAME, [], []) ?? []) }
 /// A file that was packed with the app.
 pub fn asset(name: str) -> Option<Vec<u8>> needs { Java } { asked(ASSET, std.bytes.of_str(name), []) }
-/// And `WOKE` after so many milliseconds.
-pub fn wake(ms: u64) needs { Java } { let _ = asked(WAKE, big(ms), []) }
+/// Keep the earliest accepted deadline. A faster poll can overtake an
+/// idle check that Android has already queued, so echo the deadline back.
+pub fn wake(mut woken: u64, now: u64, ms: u64) needs { Java } {
+    if ms == 0 { return }
+    let due = now + ms
+    if woken != 0 && woken <= due { return }
+    let packet = big(ms)
+    packet.push_bytes(big(due))
+    if asked(WAKE, packet, []).is_some() { woken = due }
+}
+/// A superseded callback must not clear the current poll or advance work.
+pub fn woke(mut woken: u64, stamp: [u8]) -> bool {
+    if woken == 0 || stamp.len() != 8 { return false }
+    let due: u64 = 0
+    for x in stamp { due = (due << 8) | x.to_u64() }
+    if due != woken { return false }
+    woken = 0
+    true
+}
 /// The same for the sheet over another app.
 pub fn wake_sheet(ms: u64) -> bool needs { Java } { asked(WAKE, big(ms), [1]).is_some() }
 /// The screen stays on, or no more.
