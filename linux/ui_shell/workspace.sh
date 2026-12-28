@@ -4,6 +4,18 @@
 # vulti/ui-linux (UI_REV names the commit; UI_TREE=1 takes the toolkit as it lies there), and BLOOD_STD_STORE, its own std.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd) to=${1:?the folder to make}; root=$here/../..
+# Select this host's services before gathering the shared toolkit dependencies.
+: "${BLOOD_SRC:?a local copy of the fork}"
+services=pkg/ui/linux/system_linux.inc
+if [ -n "${UI_TREE:-}" ]; then
+    UI_REV=HEAD
+    test -f "$BLOOD_SRC/$services" || { echo "UI_TREE lacks linux services" >&2; exit 1; }
+else
+    UI_REV=${UI_REV:-027f9d954aa46ae1d4b598279e7c45c3db557631}
+    UI_REV=$(git -C "$BLOOD_SRC" rev-parse --verify "$UI_REV^{commit}")
+    git -C "$BLOOD_SRC" cat-file -e "$UI_REV:$services" 2>/dev/null || { echo "UI_REV $UI_REV lacks linux services" >&2; exit 1; }
+fi
+export UI_REV
 sh "$root/blood/ui_app/workspace.sh" "$to"; to=$(cd "$to" && pwd)
 if [ -n "${UI_TREE:-}" ]; then rm -rf "$to/pkg/ui"; cp -R "$BLOOD_SRC/pkg/ui" "$to/pkg/ui"; fi
 # What the shared files still lack, sent to those who own them; one that is there already is left out.

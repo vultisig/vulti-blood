@@ -3,6 +3,18 @@
 # Needs what blood/ui_app/workspace.sh needs (BLOOD_SRC, BLOOD_STD_STORE). UI_REV: the toolkit's commit; UI_TREE=1: the checkout as it lies there.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd) to=${1:?the folder to make}; root=$(cd "$here/../.." && pwd)
+# Select this host's services before gathering the shared toolkit dependencies.
+: "${BLOOD_SRC:?a local copy of the fork}"
+services=pkg/ui/win/system_win.inc
+if [ -n "${UI_TREE:-}" ]; then
+    UI_REV=HEAD
+    test -f "$BLOOD_SRC/$services" || { echo "UI_TREE lacks windows services" >&2; exit 1; }
+else
+    UI_REV=${UI_REV:-8dce7591522532dcca8d48fdf7be5f4c1a06170b}
+    UI_REV=$(git -C "$BLOOD_SRC" rev-parse --verify "$UI_REV^{commit}")
+    git -C "$BLOOD_SRC" cat-file -e "$UI_REV:$services" 2>/dev/null || { echo "UI_REV $UI_REV lacks windows services" >&2; exit 1; }
+fi
+export UI_REV
 "$root/blood/ui_app/workspace.sh" "$to" >&2; to=$(cd "$to" && pwd)
 if [ -n "${UI_TREE:-}" ]; then rm -rf "$to/pkg/ui"; cp -R "$BLOOD_SRC/pkg/ui" "$to/pkg/ui"; fi
 # Join, Paste, Take Photo and the desktop shortcuts now come from the shared workspace.
