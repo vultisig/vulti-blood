@@ -18,7 +18,7 @@ What was wrong by it or has changed since: `loginsCsv` was 1.25, not 1.01 (names
 
 ## Three calls without a wipe of the stack, with the proof of each (2026-12-28)
 
-A wipe may go only where the optimised code provably loads no secret. READ, call by call, in three builds: x86-64 on both back ends, arm64 (Linux) on Blood's own. Each load that is not from the call's own frame or the runtime's guard (thread data) is here. Not read: the Mac's own object, which cannot be linked here, and compiler 0.0.23.
+A wipe may go only where the optimised code provably loads no secret. READ, call by call, in three builds: x86-64 on both back ends, arm64 (Linux) on Blood's own. Each load that is not from the call's own frame or the runtime's guard (thread data) is here. **The compiler of all three: 0.0.22.** The apps ship by the fork's 0.0.25, which is not read yet, nor the Mac's own object. `mac/blood-ffi/loads.sh <library>` reads it again in any build, x86-64 and arm64, both the function C calls and the one the app calls, and fails where a call loads more: that call then gets its wipe back.
 
 | Call | What it loads or hands on | x86-64 own, clang | arm64 |
 |---|---|---|---|
