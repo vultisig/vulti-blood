@@ -33,13 +33,62 @@ priv fn sweep_peers(mut peers: Vec<Peer>) needs { Transport, std.sys.Clock } {
     }
 }
 
+pub linear enum Preparation {
+    Waiting
+    Refused
+    Ready { peer: ReadyPeer }
+}
+
+/// Poll once per ticket per turn without blocking. Start work on first,
+/// then wake the pump when a result is available. Waiting retains owner
+/// state until cancel or a terminal poll. Never retain the borrowed address.
+pub service DialPreparation {
+    fn poll(id: iroh_node.Ticket, address: str, first: bool) -> Preparation
+    fn cancel(id: iroh_node.Ticket)
+}
+
+priv layer Immediate: DialPreparation needs { Transport } {
+    fn poll(id: iroh_node.Ticket, address: str, first: bool) -> Preparation {
+        let .Some(peer) = Transport.prepared(address, id.kind()) else { return .Refused }
+        .Ready { peer: move peer }
+    }
+    fn cancel(id: iroh_node.Ticket) {}
+}
+
+priv struct Attempt {
+    id: iroh_node.Ticket
+    address: str
+    started: bool = false
+}
+
+priv fn reject(pump: iroh_node.Pump, id: iroh_node.Ticket) needs { std.sys.Clock } {
+    // Restore capacity before waking a caller that may retry.
+    let _ = pump.discard(id)
+    let _ = id.close()
+}
+
+priv fn prune(mut pending: Vec<Attempt>, pump: iroh_node.Pump) needs { std.sys.Clock, DialPreparation } {
+    let i = 0u64
+    while i < pending.len() {
+        if pump.registered(pending[i].id) { i += 1; continue }
+        let stale = pending.swap_remove(i) ?? break
+        if stale.started { DialPreparation.cancel(stale.id) }
+    }
+}
+
+/// Existing transports with immediately prepared peers use this entry.
+pub fn Runner.run(move runner: Runner, idle_ns: u64) -> u64 needs { Transport, std.sys.Clock } {
+    provide { Immediate } { runner.run_pending(idle_ns) }
+}
+
 /// Run in the caller's structured task scope. Register the wakeup before
 /// inspecting either queue so a simultaneous dial or shutdown is observed.
 /// A long idle timeout or cancellation shuts the node down conservatively.
-pub fn Runner.run(move runner: Runner, idle_ns: u64) -> u64 needs { Transport, std.sys.Clock } {
+pub fn Runner.run_pending(move runner: Runner, idle_ns: u64) -> u64 needs { Transport, DialPreparation, std.sys.Clock } {
     let Runner { hub, node, pump, slots, quantum, passes } = move runner
     let driver = Driver.new(pump)
     let peers = Vec.new_linear<Peer>()
+    let pending: Vec<Attempt> = []
     let admitted = 0u64
     loop {
         // A zero-time wait cannot distinguish cancellation from a normal
@@ -60,27 +109,43 @@ pub fn Runner.run(move runner: Runner, idle_ns: u64) -> u64 needs { Transport, s
             },
             .Dial { id, peer } => {
                 // A dial can precede its coalesced retirement refresh.
-                if peers.len() == slots { sweep_peers(mut peers) }
-                let ok = false
-                if peers.len() < slots && pump.registered(id) {
-                    if Transport.prepared(peer, id.kind()) is .Some(ready) {
-                        let ReadyPeer { connection, stream } = move ready
-                        let candidate = driver.peer(move connection)
-                        if candidate.routes.outgoing(id, stream) {
-                            peers.push_linear(move candidate)
-                            admitted += 1
-                            ok = true
-                        } else { Transport.dispose(candidate.detach()) }
-                    }
+                if peers.len() + pending.len() >= slots {
+                    prune(mut pending, pump)
+                    sweep_peers(mut peers)
                 }
-                // Restore capacity before waking a caller that may retry.
-                if !ok { let _ = pump.discard(id); let _ = id.close() }
+                if peers.len() + pending.len() < slots && pump.registered(id) {
+                    pending.push(Attempt { id, address: move peer })
+                } else { reject(pump, id) }
             },
         }
         if !done {
+            prune(mut pending, pump)
+            let index = 0u64
+            while index < pending.len() {
+                let id = pending[index].id
+                let first = !pending[index].started
+                pending[index].started = true
+                match DialPreparation.poll(id, pending[index].address, first) {
+                    .Waiting => { index += 1; continue },
+                    .Refused => reject(pump, id),
+                    .Ready { peer } => {
+                        let ReadyPeer { connection, stream } = move peer
+                        let candidate = driver.peer(move connection)
+                        // Cancellation can race the callback itself.
+                        if pump.registered(id) && candidate.routes.outgoing(id, stream) {
+                            peers.push_linear(move candidate)
+                            admitted += 1
+                        } else {
+                            Transport.dispose(candidate.detach())
+                            reject(pump, id)
+                        }
+                    },
+                }
+                let _ = pending.swap_remove(index) ?? break
+            }
             // Admit at most one incoming stream per turn after commands.
             // Keep the transport source backpressured while all slots are full.
-            if peers.len() < slots && node.live() {
+            if peers.len() + pending.len() < slots && node.live() {
                 if Transport.incoming(node) is .Some((kind, ready)) {
                     let ReadyPeer { connection, stream } = move ready
                     let candidate = driver.peer(move connection)
@@ -123,6 +188,7 @@ pub fn Runner.run(move runner: Runner, idle_ns: u64) -> u64 needs { Transport, s
         if done || (!busy && !woke) { break }
     }
     provide { QueuedOwner(hub), PumpWorker } { iroh_node.shut(node) }
+    for item in pending { if item.started { DialPreparation.cancel(item.id) } }
     peers.drain_with { move peer => Transport.dispose(peer.detach()) }
     admitted
 }

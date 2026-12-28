@@ -765,3 +765,95 @@ test "loopback sends app dial to app accept and exchanges bytes across a half-cl
         assert !a.live() && !b.live() && hub.close()
     }
 }
+
+priv struct Attempts {
+    token: u64 = 0
+    started: u64 = 0
+    polls: u64 = 0
+    cancelled: u64 = 0
+    turn: u64 = 0
+}
+
+/// The second poll happens on an idle turn. Signal completion from inside
+/// that poll to exercise the race between testing readiness and parking.
+priv layer DeferredPeers(state: std.sync.Shared<std.sync.Mutex<Attempts>>, hub: Hub, app: u64, pump: iroh_node.Pump): DialPreparation needs { std.sys.Clock } {
+    fn poll(id: iroh_node.Ticket, address: str, first: bool) -> Preparation {
+        let (turn, stop) = state.with_mutex({ mut s =>
+            if first { s.started += 1; s.turn = 0 }
+            s.turn += 1
+            s.polls += 1
+            (s.turn, s.token)
+        })
+        if turn == 1 || address == "never" { return .Waiting }
+        if turn == 2 { pump.wake_owner(); return .Waiting }
+        assert turn == 3 && id.kind() == .Sync
+        if address == "cancel" || address == "late" {
+            provide { QueuedOwner(hub), PumpWorker } { iroh_node.app_cancel(app, stop) }
+            if address == "cancel" { return .Waiting }
+        }
+        let connection = bquic.synthetic(move [7], 1, false)
+        let stream = bquic.sample(0)
+        connection.post(.Readable { stream })
+        .Ready { peer: ReadyPeer { connection: move connection, stream } }
+    }
+    fn cancel(id: iroh_node.Ticket) {
+        state.with_mutex({ mut s => s.cancelled += 1 })
+    }
+}
+
+test "pending app dial cancels waiting and late results then reuses its only slot" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 1, per_stream: 2, total: 2, peer_bytes: 16 }) else { assert false; return }
+        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(1) }
+        let .Some(p) = hub.pump(n) else { assert false; return }
+        let b = iroh_node.app_open()
+        let h = iroh_node.app_attach(b, n)
+        let counts = std.sync.Shared.new_mutex<Attempts>(Attempts {})
+        defer counts.release_mutex()
+        scope {
+            let task = fork {
+                provide { PreparedFixture, DeferredPeers(counts, hub, b, p) } {
+                    match hub.claim(n, 1, 1) {
+                        .Some(runner) => runner.run_pending(5_000_000_000),
+                        .None => 0u64,
+                    }
+                }
+            }
+            provide { QueuedOwner(hub), PumpWorker } {
+                for address in ["cancel", "late", "ready"] {
+                    let token = iroh_node.app_stopper(b)
+                    counts.with_mutex({ mut s => s.token = token })
+                    let conn = iroh_node.app_dial(b, h, address, 1, 3000, token)
+                    if address == "ready" {
+                        assert conn != 0
+                        let out: Vec<u8> = [0]
+                        assert iroh_node.app_read(b, conn, mut out) == 1 && out == [7]
+                        iroh_node.app_end(b, token)
+                    } else { assert conn == 0 }
+                }
+                iroh_node.app_close(b)
+            }
+            assert std.tasks.Task.join_ok(move task) == 1
+        }
+        assert counts.with_mutex({ mut s => s.started == 3 && s.polls == 9 && s.cancelled == 1 })
+        assert !n.live() && hub.close()
+    }
+}
+
+test "never ready dial parks and releases preparation exactly once on shutdown" {
+    provide { std.sys.Host } {
+        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 1, per_stream: 2, total: 2, peer_bytes: 16 }) else { assert false; return }
+        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(1) }
+        let .Some(p) = hub.pump(n) else { assert false; return }
+        let counts = std.sync.Shared.new_mutex<Attempts>(Attempts {})
+        defer counts.release_mutex()
+        let pending = provide { QueuedOwner(hub), PumpWorker } { iroh_node.begin(n, "never", .Sync) }
+        let .Some(id) = pending else { assert false; return }
+        let .Some(runner) = hub.claim(n, 1, 1) else { assert false; return }
+        provide { PreparedFixture, DeferredPeers(counts, hub, 0, p) } {
+            assert runner.run_pending(0) == 0
+        }
+        assert counts.with_mutex({ mut s => s.started == 1 && s.polls == 2 && s.cancelled == 1 })
+        assert !p.registered(id) && !n.live() && hub.close()
+    }
+}

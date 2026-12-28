@@ -869,3 +869,35 @@ real QUIC congestion control, handshake, relay or device behavior.
 Linux Blood 0.0.25 (store #e480e909), one compiler job, passed 19/19
 native debug and 19/19 release. Two additional focused runs with
 `blood test iroh_stream -k 'loopback sends'` each passed 1/1.
+
+## Pending dial preparation
+
+`Runner.run_pending` adds a nonblocking `DialPreparation` service. The
+existing `Runner.run` and `Transport` API stay available through an
+immediate adapter. Pending attempts and attached peers share the per-node
+stream limit. The worker keeps the already bounded peer address and polls
+each retained ticket at most once per turn. Waiting alone does not keep
+the worker busy. The provider starts work on the first poll, calls
+`Pump.wake_owner` when a result is available and returns either a ready
+peer or a refusal on a later poll.
+
+A waiting attempt receives one cancellation callback when the app
+retires the ticket or the worker exits. Returning a terminal result ends
+the provider's responsibility for that attempt. The runner rechecks the
+ticket before publishing a ready peer and disposes of late connections.
+The app still owns its dial deadline. Transport-specific timeouts and
+connection setup remain the provider's responsibility.
+
+The app test signals readiness during the check before parking. It
+cancels one waiting attempt, cancels another during its ready callback,
+then succeeds and reads on the same single slot. A separate zero-idle
+test checks that an unavailable provider reaches parking after the first
+command and one idle turn, then receives exactly one cleanup callback.
+No endpoint, credentials or wire data are involved.
+
+Linux Blood 0.0.25 (store #e480e909), one job, passed the offline
+real bquic source graph check and the 14 selected app signatures.
+Key and start remain excluded. Native debug and release each reported
+the following.
+
+    ok listed=0 picked=21 executed=21 passed=21 failed=0 skipped=0 refused=0
