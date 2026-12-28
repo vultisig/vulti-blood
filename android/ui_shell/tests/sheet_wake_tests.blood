@@ -1,0 +1,36 @@
+namespace app
+
+test "a burst of frames posts one wake until the callback arrives" {
+    let w = SheetWake.Idle
+    let posts: u64 = 0
+    for _ in 0..48 {
+        if w.request(false, true, true) { posts += 1 }
+    }
+    assert posts == 1 && w == .Pending
+    assert !w.request(false, false, true)
+    assert !w.request(true, false, true)
+    assert w == .Idle
+    assert w.request(false, true, true)
+}
+
+test "a late callback cannot restart a finished sheet" {
+    let w = SheetWake.Idle
+    assert !w.request(false, true, false)
+    assert w.request(false, true, true)
+    w = .Finished
+    assert !w.request(true, false, true)
+    assert !w.request(false, true, true)
+    assert w == .Finished
+}
+
+test "a pause in waiting reuses a scheduled wake without holding up a second sheet" {
+    let first = SheetWake.Idle
+    let second = SheetWake.Idle
+    assert first.request(false, true, true)
+    assert !first.request(false, true, false)
+    assert !first.request(false, true, true)
+    assert second.request(false, true, true)
+    assert !first.request(true, false, false)
+    assert first.request(false, true, true)
+    assert !second.request(false, true, true)
+}

@@ -90,7 +90,7 @@ pub fn asset(name: str) -> Option<Vec<u8>> needs { Java } { asked(ASSET, std.byt
 /// And `WOKE` after so many milliseconds.
 pub fn wake(ms: u64) needs { Java } { let _ = asked(WAKE, big(ms), []) }
 /// The same for the sheet over another app.
-pub fn wake_sheet(ms: u64) needs { Java } { let _ = asked(WAKE, big(ms), [1]) }
+pub fn wake_sheet(ms: u64) -> bool needs { Java } { asked(WAKE, big(ms), [1]).is_some() }
 /// The screen stays on, or no more.
 pub fn awake(on: bool) needs { Java } { let _ = asked(AWAKE, [if on { 1 } else { 0 }], []) }
 /// The short knock under a finger that was held long enough.
