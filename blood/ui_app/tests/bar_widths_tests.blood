@@ -23,3 +23,17 @@ test "expanded search beside the lock icon uses the compact gap" {
     assert widths.0 == 0.0
     assert s.bar_left() + 36.0 + 4.0 + widths.1 == s.w - 8.0
 }
+
+test "compact More closes when Settings opens over the list" {
+    let s = App.new(app.words.Words.english())
+    s.w = 460.0
+    s.screen = .Unlocked
+    let c = ui.Cmds.new<Msg>()
+    on(mut s, .Menu { which: MENU_MORE }, mut c)
+    assert s.menu == MENU_MORE
+    on(mut s, .Settings, mut c)
+    assert s.menu == 0
+    assert s.path.len() == 1
+    assert s.path[0] is .Settings
+    assert s.w == 460.0
+}
