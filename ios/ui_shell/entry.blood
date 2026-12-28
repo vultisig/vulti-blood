@@ -194,10 +194,18 @@ fn event_drawing(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: 
 /// One message from outside the tree, and those it sends on.
 fn say_to(mut d: Phone, move m: Msg) { d.view.send_with(mut d.front, move m, { mut f, move m, mut c => on(mut f.s, move m, mut c) }) }
 
+/// BloodView supplies UIAccessibilityIsReduceMotionEnabled on each event.
+/// Match the Mac window preference without invalidating stationary frames.
+pub fn phone_motion<M>(mut scene: ui.Scene<M>, reduce: bool) {
+    let pref: ui.MotionPref = if reduce { .Reduced } else { .Full }
+    if scene.motion.pref != pref { scene.prefer(pref) }
+}
+
 fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, bell: Option<ui_shell.bell.Bell>) -> u32 needs { BarMaterial, ui.WindowHost, app.notices.Notices, std.os.Libc, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     d.front.s.now = app.device.Now.seconds()
     if ev.kind == END { d.front.s.end_app(); return 0 }
-    if d.front.s.still != still { d.front.s.still = still }
+    phone_motion(mut d.view.window, still)
+    d.front.s.still = still
     if ev.kind == ui.ios.EV_EXTERNAL {
         match ev.a {
             // As `.Look` of the desktop's loop: what was drawn for the other look is drawn again.

@@ -70,3 +70,14 @@ test "backgrounding defers the lock during pairing but not once linked" {
         assert r.close()
     }
 }
+
+test "Reduce Motion snaps geometry and restores the iOS scene preference" {
+    let phone = ui.ios.Surface.new<u8>(16, .Light)
+    app.phone_motion(mut phone.window, true)
+    assert phone.window.motion.pref == .Reduced
+    assert phone.window.motion.spring(.X).is_none()
+    assert phone.window.motion.spring(.Scroll).is_some()
+    app.phone_motion(mut phone.window, false)
+    assert phone.window.motion.pref == .Full
+    assert phone.window.motion.spring(.X).is_some()
+}
