@@ -5,6 +5,19 @@
 **The goal (decision 27): the first Mac build, the app's screens over Blood with no Rust core linked.** One Blood library (`mac/blood-ffi`) answers the calls; one generated Swift file
 (`mac/swift/DropIn/vulti_ffi.swift`) takes the place of UniFFI's, so that no other Swift file changes. Each call is compared with vulti-ffi on two seeds and two back ends: 0 wrong, 0 traps, and caught when it is broken on purpose.
 
+
+## On hold until 30 December 2026 (written 28 December)
+
+Two branches, neither on main. Work goes on from them, in this order.
+
+1. **`vulti-wip/proven-wipes`, `931f9e81`.** No wipe of the stack after `deviceId`, `epoch` and `newPqIdentitySeed`, whose machine code loads no secret; more freed texts wiped (the locked store's search words first); `residue_calls` with a process for each call and freed blocks held; `splitQr` with one copy; -3 is `notHeld` in Swift and Kotlin. It takes the place of `wear-calls` and `alone-calls`.
+   - Ran on 0.0.22: 24 parts, two seeds, both back ends, 7,095,718 cases, 0 wrong; four parts again after the last change; the search of memory clean.
+   - **Missing:** `mac/blood-ffi/loads.sh` over a library built by 0.0.25, x86-64 and arm64 (if it fails for a call, that call gets its wipe back), and the app's tests and gate (`push.sh`, `slow.sh`) on the merged tree. Both need vultisig/blood, which the library's session may not read. **For the owner: who runs them.**
+2. **`vulti-wip/new-login`, `00f305d3`, on top of it.** `newLogin` about a quarter faster here (0.60 to 0.75 of the Rust, was 0.82); a Mac had 1.23 before and has not measured it.
+   - **Not to land as it is:** its wipe is 3 KB in the place of 8 by the search alone. Either the call's deepest use of the stack is measured first, or `cover_some` goes back in `vb_mac_new_login`; the rest of the change does not depend on it.
+
+Also open: `HiddenPicture.hide`, 1.08 to 1.10 on a Mac (`step7/picture-speed.patch`, with the ports' session); the whole speed table and all broken copies again on main as it is since `f8f9e39b`; Blood's pool takes 1 MB for each worker thread (a wish for the runtime).
+
 ## For the Mac session
 
 **The app runs on it** (`../handoff/mac/first-build-attempt-2.md`, 329 exports): vault made, saved, locked, unlocked, a login added, the list, a second device paired, both in step; no trap, nothing wrong. 161 of its 221 features were not tried yet.
