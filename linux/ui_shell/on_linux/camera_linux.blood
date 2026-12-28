@@ -19,10 +19,14 @@ fn pixel(mut out: [u8], at: u64, value: u8, red: i32, green: i32, blue: i32) {
     out[at + 3] = 255
 }
 
+fn valid_size(w: u64, h: u64) -> bool {
+    w > 0 && h > 0 && w <= 4096 && h <= 4096 && w % 2 == 0 && w * h <= 4096 * 2160
+}
+
 /// Up to a DCI 4K frame. Validate before multiplying by the driver-provided stride.
 /// Drivers need not include the padding of the last row in bytesused.
 fn frame(data: [u8], w: u64, h: u64, stride: u64, range: Range) -> Option<image.Image> {
-    if w == 0 || h == 0 || w > 4096 || h > 4096 || w % 2 != 0 || w * h > 4096 * 2160 { return .None }
+    if !valid_size(w, h) { return .None }
     let row = w * 2
     if stride < row || data.len() < row || h - 1 > (data.len() - row) / stride { return .None }
     let out = std.Vec.zeroed_u8(w * h * 4)
