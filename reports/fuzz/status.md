@@ -2,9 +2,9 @@
 
 An experiment: nothing ships, no cryptographer has reviewed it. Linux x86-64, 4 cores, clang 18. How: `checks/fuzz/README.md`. Entry points: `surfaces.md`.
 
-**One fault, in the port alone: the QR reader stops on a picture** (`zxing.find.points`, desktop, "every code in a picture"). Where three corners make a grid whose points run off to infinity, the row's middle points reach
+**One fault, in the port alone, now mended: the QR reader stopped on a picture** (`zxing.find.points`, desktop, "every code in a picture"). Where three corners make a grid whose points run off to infinity, the row's middle points reach
 `Matrix.at` as 2^63-1 and `y * row` overflows: `trap: integer_overflow` at `bits.blood:69`. ZXing answers "no code": Java's ints stop at 2^31-1 and wrap. Smallest input so far: `checks/fuzz/found/modules/far-point` (177 bytes), run by
-`checks/fuzz/found.sh`, **red today**. With Java's arithmetic (32 bits, saturated, then wrapping) in a copy it is green, 5,528 of the fuzzer's pictures by six calls (33,168 answers) are ZXing's, and 47,602 further inputs find nothing more. The port itself is not changed: it is the packages session's.
+`checks/fuzz/found.sh`. **Mended by the packages session in `a9b6e79f3`** with Java's 32-bit steps: the input was red before and is green now, and 5,528 of the fuzzer's pictures by six calls (33,168 answers) are ZXing's.
 
 Apart from that: no crash, trap, hang or memory fault, and no difference from the Rust, in 983 million inputs and 22.6 core hours. That is little for the crypto targets, which take some 100 to 1,700 a second.
 Four parsers of `blood/net` take a little more than the originals do; none of it matters by what I can see (below).
@@ -109,7 +109,7 @@ Of the ten stops two are the QR reader's one fault; eight were the harness's own
   `relaymap.Fetch` does (900 KB of one-byte chunks at once: 4.7 s), but its caller hands it 16 KB at a time. A CSV of commas alone takes Blood 28 times the Rust's time, 0.29 s a MB; files of logins take less than the Rust's.
 
 - **The QR and barcode reader** (`pkg_zxing`) beside ZXing 3.5.3 (`pkg/compare.sh`, with `checks/packages/zxing`'s own reader): the port as it is, 1,165 pictures by all six of the app's calls, 6,990 answers the same; then the fault above, on pictures
-  found later. In 20 of the 5,528 pictures tried on the mended copy the licence's call read a text, so PDF417 in a picture is hardly reached. One clean code the port draws and does not read, the original does not read either.
+  found later. In 20 of the 5,528 pictures tried on the mended port the licence's call read a text, so PDF417 in a picture is hardly reached. One clean code the port draws and does not read, the original does not read either.
 
 ## Looser than the original
 
