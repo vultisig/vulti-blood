@@ -1,0 +1,3 @@
+#!/bin/sh
+# sb PROFILE command...: the command, unable to open the owner's folders
+p=$1; shift; exec /usr/bin/sandbox-exec -D HOME="$HOME" -f "SCRATCH/mac3/e107/$p.sb" "$@"

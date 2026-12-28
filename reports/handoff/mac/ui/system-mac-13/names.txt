@@ -1,0 +1,27 @@
+== fw/Frame Probe 107.app (dk: signed again without the hardened runtime)
+Vulti Blood: 0
+org.vulti: 0
+com.vulti: 0
+blood.screens: 0
+_vultiblood: 0
+_vbuitest: 0
+== dk/Frame Probe 107.app (dk: signed again without the hardened runtime)
+Vulti Blood: 0
+org.vulti: 0
+com.vulti: 0
+blood.screens: 0
+_vultiblood: 0
+_vbuitest: 0
+== its own names in the library
+   1 /Users/Shared/Frame Probe 107
+   1 Frame Probe 107
+   1 Frame Probe 107, in its bundle | vulti-ui walk FOLDER SCRIPT... | window FOLDER | plain FILE
+   1 _fprobe107._tcp
+   1 _fprobe107n._tcp
+   3 test.frameprobe107
+   1 test.frameprobe107.host
+   1 test.frameprobe107.mcp
+   1 test.frameprobe107.native-host
+   1 test.frameprobe107.netkey
+   2 test.frameprobe107.safari
+   2 test.frameprobe107.shared

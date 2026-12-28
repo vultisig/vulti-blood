@@ -1801,6 +1801,25 @@ and signs, not run in Safari.
 and clicks 0 of 200 with the helper taking the keys (31 and 14 had them taken mid-press), 0 and 0 without; the swiped
 page solid in 160 stills; the badge on the way back cut by 0 points (was 2 to 4).
 
+**104 (a), (b), (c)** (Mac, 28 Dec 00:05 to 00:55 UTC; main `ffdeffed`, pin `e83a66ea`): `ui/system-mac-13.md` and folder.
+Every started program was a renamed copy ("Frame Probe 107", `test.frameprobe107`; the owner's names occur 0 times
+in it) in a macOS sandbox that refuses the owner's app folder, group and settings; the owner's app folder had the
+same 22 names and times before and after.
+(a) **The mend works on the Mac.** `window FOLDER` without `VULTI_ARGS`: the test folder 5 of 5; with another folder
+in `VULTI_ARGS`: the argument's folder 5 of 5, the other untouched; `VULTI_ARGS` alone 5 of 5; `walk` 5 of 5; no
+argument: its own empty folder, "Add vault", 5 of 5; an empty argument, a tab, or `setenv` made to fail: starts
+nothing 20 of 20, exit 64, "vulti: an argument that is empty or has a tab in it" (the same words when `setenv`
+fails: the wrong reason). No `window` start asked the keychain. **NOT covered by the mend: in a bundle `window FOLDER`
+still makes `agent.sock` and `browser.sock` in the app's REAL folder and replaces ones already there, 15 of 15
+(`watched.blood`)**: so `window FOLDER` must never be tried with a bundle that has the owner's names.
+(b) **Fast tests 559 run, 0 failed**; `d_doors_tests` 7 of 7. Five lines of the test log say "not looked at: no /proc
+here": those memory searches do not look on a Mac, yet pass. Walks 489 well, 0 not, in one program and in the
+Frameworks form.
+(c) The short-texts wipe: copies of a made-up password and note (18 bytes each) 2 s after Lock: with the patch 0 of
+120 locks; WITHOUT `ae5d0355` also 0 of 120: the Mac run did not bring the fault out in either, so it does not prove
+the patch (copies while shown: 5 with, 7 to 8 without, but the two programs also differ in form).
+A bundle for the owner in the usual form: 16,778,063 bytes, signed, verifies, not started.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another

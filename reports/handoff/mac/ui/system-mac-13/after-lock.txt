@@ -1,0 +1,27 @@
+04:15:10 new process 0 done, 10 locks, 0 with a copy left
+04:18:41 new process 1 done, 20 locks, 0 with a copy left
+04:22:11 new process 2 done, 30 locks, 0 with a copy left
+04:25:37 new process 3 done, 40 locks, 0 with a copy left
+04:29:05 new process 4 done, 50 locks, 0 with a copy left
+04:32:31 new process 5 done, 60 locks, 0 with a copy left
+04:35:59 new process 6 done, 70 locks, 0 with a copy left
+04:39:23 new process 7 done, 80 locks, 0 with a copy left
+04:42:53 new process 8 done, 90 locks, 0 with a copy left
+04:46:24 new process 9 done, 100 locks, 0 with a copy left
+04:49:56 new process 10 done, 110 locks, 0 with a copy left
+04:53:25 new process 11 done, 120 locks, 0 with a copy left
+SUM new: 120 locks in 12 processes; with a password left 0, with a note left 0; still there 12 s after 0; programs that ended 0; while open: password 5 to 5, note 13 to 19; by kind {'look': 0, 'cancel': 0, 'save': 0}
+   NOT THERE =Settings
+04:15:59 old process 0 done, 10 locks, 0 with a copy left
+04:19:30 old process 1 done, 20 locks, 0 with a copy left
+04:22:57 old process 2 done, 30 locks, 0 with a copy left
+04:26:22 old process 3 done, 40 locks, 0 with a copy left
+04:29:52 old process 4 done, 50 locks, 0 with a copy left
+04:33:18 old process 5 done, 60 locks, 0 with a copy left
+04:36:48 old process 6 done, 70 locks, 0 with a copy left
+04:40:18 old process 7 done, 80 locks, 0 with a copy left
+04:43:46 old process 8 done, 90 locks, 0 with a copy left
+04:47:21 old process 9 done, 100 locks, 0 with a copy left
+04:50:48 old process 10 done, 110 locks, 0 with a copy left
+04:54:08 old process 11 done, 120 locks, 0 with a copy left
+SUM old: 120 locks in 12 processes; with a password left 0, with a note left 0; still there 12 s after 0; programs that ended 0; while open: password 7 to 8, note 13 to 19; by kind {'look': 0, 'cancel': 0, 'save': 0}

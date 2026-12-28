@@ -1,0 +1,14 @@
+gathered 182 files, 225 copies left out
+331 functions of the core, called as Blood; 172 wait for an object in use
+workspace rc 0
+ok: built app.main -> SCRATCH/mac3/e107/vulti-f
+app rc 0
+Vulti Blood: 0
+org.vulti: 0
+com.vulti: 0
+489 lines went well, 0 did not:
+walk, one program: rc 0
+489 lines went well, 0 did not:
+walk, Frameworks form: rc 0
+ 4:11  up 3 days, 21:39, 4 users, load averages: 5.45 6.87 6.35
+WALKSDONE

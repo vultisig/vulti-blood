@@ -1,0 +1,44 @@
+windows: 
+  NSWindow #62899 640x760 at 544,243 sheet 0 "Vulti" level 0 look NSAppearanceNameDarkAqua
+1280x1520 of 640x760
+04:09:00 N1: runs True; "Add vault" True, "Unlock" False; words ['VULTI', 'Scan', 'Add vault', 'Version 26.6 (1)']
+    TEST folder: nothing
+    its OWN folder: {'mkdir': ['Frame Probe 107'], 'write': ['agent.sock.lock', 'browser.sock.lock'], 'read': ['Frame Probe 107', 'no-vault', 'slots'], 'unlink': ['ssh-device', 'ssh-keys.json']}
+    its OWN group: {'read': ['blobs.keep', 'codes-out.json', 'membership.json', 'remind-off', 'roster.count', 'roster.json', 'updated.json', 'vault.bin'], 'unlink': ['ssh-root.bin']}
+    keychain: {'keychain': ['add service test.frameprobe107', 'add service test.frameprobe107.shared', 'look service test.frameprobe107', 'look service test.frameprobe107.shared']}
+    OWNER: nothing
+    elsewhere: {'mkdir': ['/Users/Shared/Frame Probe 107', '/Users/Shared/Frame Probe 107/people'], 'read': ['/Users/Shared/Frame Probe 107', '/Users/Shared/Frame Probe 107/people'], 'write': ['/Users/Shared/Frame Probe 107/people/.501.json.4862395577734854467.tmp'], 'rename': ['/Users/Shared/Frame Probe 107/people/501.json']}
+    its own folder holds: ['agent.sock', 'agent.sock.lock', 'browser.sock', 'browser.sock.lock']
+04:09:03 N2: runs True; "Add vault" True, "Unlock" False; words ['VULTI', 'Scan', 'Add vault', 'Version 26.6 (1)']
+    TEST folder: nothing
+    its OWN folder: {'mkdir': ['Frame Probe 107'], 'write': ['agent.sock.lock', 'browser.sock.lock'], 'read': ['Frame Probe 107', 'no-vault', 'slots'], 'unlink': ['ssh-device', 'ssh-keys.json']}
+    its OWN group: {'read': ['blobs.keep', 'codes-out.json', 'membership.json', 'remind-off', 'roster.count', 'roster.json', 'updated.json', 'vault.bin'], 'unlink': ['ssh-root.bin']}
+    keychain: {'keychain': ['look service test.frameprobe107', 'look service test.frameprobe107.shared']}
+    OWNER: nothing
+    elsewhere: {'read': ['/Users/Shared/Frame Probe 107/people/501.json']}
+    its own folder holds: ['agent.sock', 'agent.sock.lock', 'browser.sock', 'browser.sock.lock']
+04:09:07 N3: runs True; "Add vault" True, "Unlock" False; words ['VULTI', 'Scan', 'Add vault', 'Version 26.6 (1)']
+    TEST folder: nothing
+    its OWN folder: {'mkdir': ['Frame Probe 107'], 'write': ['agent.sock.lock', 'browser.sock.lock'], 'read': ['Frame Probe 107', 'no-vault', 'slots'], 'unlink': ['ssh-device', 'ssh-keys.json']}
+    its OWN group: {'read': ['blobs.keep', 'codes-out.json', 'membership.json', 'remind-off', 'roster.count', 'roster.json', 'updated.json', 'vault.bin'], 'unlink': ['ssh-root.bin']}
+    keychain: {'keychain': ['look service test.frameprobe107', 'look service test.frameprobe107.shared']}
+    OWNER: nothing
+    elsewhere: {'read': ['/Users/Shared/Frame Probe 107/people/501.json']}
+    its own folder holds: ['agent.sock', 'agent.sock.lock', 'browser.sock', 'browser.sock.lock']
+04:09:10 N4: runs True; "Add vault" True, "Unlock" False; words ['VULTI', 'Scan', 'Add vault', 'Version 26.6 (1)']
+    TEST folder: nothing
+    its OWN folder: {'mkdir': ['Frame Probe 107'], 'write': ['agent.sock.lock', 'browser.sock.lock'], 'read': ['Frame Probe 107', 'no-vault', 'slots'], 'unlink': ['ssh-device', 'ssh-keys.json']}
+    its OWN group: {'read': ['blobs.keep', 'codes-out.json', 'membership.json', 'remind-off', 'roster.count', 'roster.json', 'updated.json', 'vault.bin'], 'unlink': ['ssh-root.bin']}
+    keychain: {'keychain': ['look service test.frameprobe107', 'look service test.frameprobe107.shared']}
+    OWNER: nothing
+    elsewhere: {'read': ['/Users/Shared/Frame Probe 107/people/501.json']}
+    its own folder holds: ['agent.sock', 'agent.sock.lock', 'browser.sock', 'browser.sock.lock']
+04:09:13 N5: runs True; "Add vault" True, "Unlock" False; words ['VULTI', 'Scan', 'Add vault', 'Version 26.6 (1)']
+    TEST folder: nothing
+    its OWN folder: {'mkdir': ['Frame Probe 107'], 'write': ['agent.sock.lock', 'browser.sock.lock'], 'read': ['Frame Probe 107', 'no-vault', 'slots'], 'unlink': ['ssh-device', 'ssh-keys.json']}
+    its OWN group: {'read': ['blobs.keep', 'codes-out.json', 'membership.json', 'remind-off', 'roster.count', 'roster.json', 'updated.json', 'vault.bin'], 'unlink': ['ssh-root.bin']}
+    keychain: {'keychain': ['look service test.frameprobe107', 'look service test.frameprobe107.shared']}
+    OWNER: nothing
+    elsewhere: {'read': ['/Users/Shared/Frame Probe 107/people/501.json']}
+    its own folder holds: ['agent.sock', 'agent.sock.lock', 'browser.sock', 'browser.sock.lock']
+SUM normal start, its own empty folder: 5 of 5
