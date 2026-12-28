@@ -82,6 +82,21 @@ The first call in a thread costs about 0.5 million once, for Blood's runtime.
 
 The Rust library is the released one with all 337 calls; Blood with all of them is 4,959,728. The app: `wear/app.sh` puts the library into the released APK, nothing else in it changes.
 
+## Again on the fork's 0.0.25 (2026-12-28)
+
+The fork at `f81cf33e`, its compiler `901550667b71c4a2` as on `../fork/fork-0.0.25.md`, through clang as before; the library of main 5597cc9. **Its first run on arm64, all under qemu as above. Nothing differs from the Rust, and no call got slower than on 0.0.23.**
+
+| | Result |
+|---|---|
+| The library's cases, two seeds, made anew | 503,836, 0 wrong, 0 traps |
+| Rust phone, Blood watch | 60 rounds, 3,360 checks, 0 wrong |
+| The recorded calls | with every call 2,663, 0 wrong; the watch's library 1,107 of its 22, 0 wrong |
+| Instructions over the app's tests, beside the Rust | 0.45, as before; `cosignUnlock` 0.35 |
+| Over 1.00 still | `deviceId`, `epoch` (3,600 against 100), `splitQr` 1.25, `newPqIdentitySeed` 1.31; `vaultPublicKey` now 0.95 |
+| Size, stripped | the watch's library 1,501,976, with every call 4,899,256 |
+
+Compiler and library changed together, so what is smaller or faster is not laid to either. The broken cores and Wear OS 4 were not run again. The numbers in the rest of this page are 0.0.23's.
+
 ## Not run, not checked
 
 - **Any watch.** So no time, no battery, no Bluetooth, no StrongBox, no wrist sensor; no joining and no unlock in the app itself.
