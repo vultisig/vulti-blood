@@ -11,8 +11,11 @@ pub service Transport {
     /// Transfer one established peer with its owner-selected kind. Leave
     /// additional peers queued at the source until the next free slot.
     fn incoming(node: iroh_node.Node) -> Option<(iroh_node.Kind, ReadyPeer)>
-    fn prepared(peer: str) -> Option<ReadyPeer>
+    fn prepared(peer: str, kind: iroh_node.Kind) -> Option<ReadyPeer>
     fn poll(mut connection: bquic.Connection, changed: bool)
+    /// Hand newly produced bytes and half-close to the transport before
+    /// parking. Return true only when more immediate work is available.
+    fn flush(mut connection: bquic.Connection) -> bool
     fn event(mut connection: bquic.Connection, event: bquic.Event) -> bool
     fn dispose(move connection: bquic.Connection)
 }
@@ -60,7 +63,7 @@ pub fn Runner.run(move runner: Runner, idle_ns: u64) -> u64 needs { Transport, s
                 if peers.len() == slots { sweep_peers(mut peers) }
                 let ok = false
                 if peers.len() < slots && pump.registered(id) {
-                    if Transport.prepared(peer) is .Some(ready) {
+                    if Transport.prepared(peer, id.kind()) is .Some(ready) {
                         let ReadyPeer { connection, stream } = move ready
                         let candidate = driver.peer(move connection)
                         if candidate.routes.outgoing(id, stream) {
@@ -100,6 +103,11 @@ pub fn Runner.run(move runner: Runner, idle_ns: u64) -> u64 needs { Transport, s
                     }
                     busy = true
                 },
+            }
+            if !done {
+                for i in 0..peers.len() {
+                    if Transport.flush(mut peers[i].connection) { busy = true }
+                }
             }
         }
         let woke = signal.wait(if busy || done { 0u64 } else { idle_ns })

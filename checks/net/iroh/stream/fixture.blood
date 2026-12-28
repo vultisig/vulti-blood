@@ -12,6 +12,7 @@ pub struct Closed {}
 pub struct Read { pub len: u64, pub fin: bool }
 pub linear struct Connection {
     pub input: Vec<u8> = []
+    pub input_closed: bool = true
     pub offset: u64 = 0
     pub sent: Vec<u8> = []
     pub room: u64 = 0
@@ -43,7 +44,7 @@ pub fn Connection.read(mut c: Connection, s: Stream, mut out: std.bytes.Bytes, m
     let count = std.num.min(c.input.len() - c.offset, max)
     for i in 0..count { out.push_byte(c.input[c.offset + i]) }
     c.offset += count
-    Read { len: count, fin: c.offset == c.input.len() }
+    Read { len: count, fin: c.input_closed && c.offset == c.input.len() }
 }
 
 pub fn Connection.finish(mut c: Connection, s: Stream) {

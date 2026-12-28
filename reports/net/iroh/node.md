@@ -779,3 +779,29 @@ Linux Blood 0.0.25 (store #e480e909) passed the offline real bquic source
 check. Single-job synthetic debug and release each reported the following.
 
     ok listed=0 picked=18 executed=18 passed=18 failed=0 skipped=0 refused=0
+
+## Two-app offline loopback
+
+The transport now receives the outgoing ticket's kind in `prepared` and
+can flush connection output after each driver turn before the runner
+parks. In particular, a finish without payload can reach the other side
+without waiting for another local app call. A flush callback may request
+another immediate turn when it still has runnable work.
+
+The synthetic loopback uses two app registries, two nodes and two worker
+tasks. Only the dial creates an incoming offer. The peer wakes on that
+offer, accepts the supplied Sync kind and reads three bytes across a
+two-byte queue. The dialer finishes, the accepting app observes EOF,
+then writes two reply bytes and finishes. The dialer reads the reply and
+EOF. Both tasks join, both connections are released and the hub closes.
+The fixture keeps an empty, still-open input distinct from EOF. Each
+direction has eight bytes of synthetic capacity for this one exchange.
+
+This exercises the app calls and worker path with an in-memory substitute
+for the connection. It does not exercise real connection establishment,
+network routing, endpoint timers or real app startup.
+
+Linux Blood 0.0.25 (store #e480e909) passed the offline real bquic source
+check. Synthetic debug and release each passed with one compiler job.
+
+    ok listed=0 picked=19 executed=19 passed=19 failed=0 skipped=0 refused=0
