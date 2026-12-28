@@ -2,7 +2,10 @@
 namespace bquic
 
 @derive(Copy, Eq)
-pub struct Stream { pub id: u64 }
+pub struct Stream { pub id: u64, pub direction: Dir = .Bidi }
+@derive(Copy, Eq)
+pub enum Dir { Bidi, Uni }
+pub fn Stream.dir(s: Stream) -> Dir { s.direction }
 pub struct StreamStopped { pub code: u64 }
 pub struct StreamReset { pub code: u64 }
 pub struct Closed {}

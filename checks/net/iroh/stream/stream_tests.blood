@@ -145,3 +145,29 @@ test "incoming registration publishes a usable route and rolls back when the pum
         assert r.remove(id) && !id.ready()
     }
 }
+
+test "outgoing admission publishes once and cancellation cannot leave a route behind" {
+    provide { std.sys.Host } {
+        let n = iroh_node.Node.open(2)
+        defer { let _ = n.end() }
+        let .Some(p) = iroh_node.Pump.open(n, 2, 1, 2) else { assert false; return }
+        defer p.stop()
+        let .Some(id) = n.dial() else { assert false; return }
+        let .Some(cancelled) = n.dial() else { assert false; return }
+        let r = Routes.new(p)
+        let stream = bquic.Stream { id: 1 }
+        assert !r.outgoing(id, stream) && !id.ready() && !r.has(id)
+        assert p.register(id) && p.register(cancelled)
+        assert !r.outgoing(id, bquic.Stream { id: 2, direction: .Uni }) && !id.ready()
+        assert r.outgoing(id, stream) && id.ready() && r.has(id)
+        assert !r.outgoing(id, stream) && r.has(id)
+        assert !r.outgoing(cancelled, stream) && !cancelled.ready()
+        assert cancelled.close()
+        assert !r.outgoing(cancelled, bquic.Stream { id: 3 }) && !r.has(cancelled)
+        assert p.discard(cancelled) && r.incoming(n, .Qr, bquic.Stream { id: 2, direction: .Uni }).is_none()
+        let c = bquic.synthetic(move [], 1, false)
+        defer c.release()
+        assert p.write_all(id, [7u8], 0) && r.output(mut c, p.next_work(1, 0)) == .Progress
+        assert c.sent == [7] && r.remove(id)
+    }
+}

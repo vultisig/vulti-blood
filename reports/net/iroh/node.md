@@ -564,3 +564,27 @@ event, incoming registration, an outgoing route, local dispatch and
 finish, and ticket teardown. This supersedes the link gap for those
 paths. It does not link or exercise connection I/O, endpoints, crypto,
 a real transport worker or the app.
+
+### Outgoing stream publication
+
+For a pending dial register the ticket with its pump at worker start,
+then pass the selected bidirectional stream to `Routes.outgoing`.
+This inserts the route before publishing dial success. If a concurrent
+close wins, registration removes the unpublished route. On refusal
+the owner still needs to dispose of the transport stream and release
+any pending ticket it owns. A duplicate must not retire a successful
+earlier route. `Routes.bind` remains available for an already open ticket.
+All three route admission paths reject unidirectional streams.
+
+The additional synthetic test exercises missing pump registration,
+a wrong direction, duplicate stream and ticket rejection, cancellation,
+and immediate output after publication. On Linux 0.0.25, both debug
+and release reported
+
+    ok listed=0 picked=7 executed=7 passed=7 failed=0 skipped=0 refused=0
+
+The real dependency source check passed again. The revised development
+smoke executable now uses `Routes.outgoing` for its pending ticket,
+built and linked successfully, and exited 0 on both the initial and
+repeat runs. Its symbol table includes `Routes.outgoing`. No connection
+or network traffic was involved. The 41 node tests were unchanged.

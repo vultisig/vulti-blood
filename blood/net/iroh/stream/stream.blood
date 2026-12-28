@@ -89,7 +89,7 @@ pub struct Routes {
 pub fn Routes.new(pump: iroh_node.Pump) -> Routes { Routes { pump } }
 
 pub fn Routes.bind(mut r: Routes, id: iroh_node.Ticket, stream: bquic.Stream) -> bool needs { std.sys.Clock } {
-    if r.closed || !id.ready() || r.pump.receive_room(id, 0).is_none() { return false }
+    if r.closed || stream.dir() != .Bidi || !id.ready() || r.pump.receive_room(id, 0).is_none() { return false }
     for entry in r.entries {
         if entry.binding.id == id || entry.binding.stream == stream { return false }
     }
@@ -194,11 +194,28 @@ pub fn Routes.output(mut r: Routes, mut c: bquic.Connection, work: iroh_node.Tra
 /// Called after the owner has selected the kind of an established incoming
 /// stream. Do not expose a ticket until its route and queues are usable.
 pub fn Routes.incoming(mut r: Routes, owner: iroh_node.Node, kind: iroh_node.Kind, stream: bquic.Stream) -> Option<iroh_node.Ticket> needs { std.sys.Clock } {
-    if r.closed { return .None }
+    if r.closed || stream.dir() != .Bidi { return .None }
     for entry in r.entries { if entry.binding.stream == stream { return .None } }
     let .Some(id) = owner.reserve_incoming(kind) else { return .None }
     if !r.pump.register(id) { let _ = id.close(); return .None }
     r.entries.push(Route { binding: Binding.new(r.pump, id, stream) })
     if !id.offer_incoming() { let _ = r.remove(id); return .None }
     .Some(id)
+}
+
+/// The worker registered this pending dial on its pump at begin. Install
+/// the transport binding before waking the app. On refusal the owner
+/// disposes of the unbound transport stream and any pending dial state.
+pub fn Routes.outgoing(mut r: Routes, id: iroh_node.Ticket, stream: bquic.Stream) -> bool needs { std.sys.Clock } {
+    if r.closed || stream.dir() != .Bidi || r.pump.receive_room(id, 0).is_none() { return false }
+    for entry in r.entries {
+        if entry.binding.id == id || entry.binding.stream == stream { return false }
+    }
+    r.entries.push(Route { binding: Binding.new(r.pump, id, stream) })
+    if id.connected() { return true }
+    // Cancellation or a duplicate completion. Remove only this attempted
+    // binding. The owner of the original ticket is responsible for cleanup.
+    let last = r.entries.len() - 1
+    let _ = r.entries.swap_remove(last) ?? return false
+    false
 }
