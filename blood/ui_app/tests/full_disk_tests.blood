@@ -131,13 +131,28 @@ test "while a Lock waits for a save no other save begins: it comes in the turn a
 }
 
 /// A disk whose write of one file waits until it is let go, and then goes through or is refused, and so for every file after it.
-struct Gate { at: str, held: bool = true, reached: bool = false, refuses: bool = false }
+/// With on_read, the first open of the named file waits instead (as when Windows holds a batch oplock).
+struct Gate { at: str, held: bool = true, reached: bool = false, refuses: bool = false, on_read: bool = false, repeated: bool = false }
 layer Stuck(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, gate: std.sync.Shared<std.sync.Mutex<Gate>>): app.device.Disk needs { std.tasks.Tasks } {
     fn changed(_name: str) -> u64 { 0 }
-    fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Memory(files) } { app.device.Disk.read(name) } }
+    fn read(name: str) -> Option<Vec<u8>> {
+        // A second open would hang the window too. Record it and return so the test can report a failure.
+        let wait = gate.with_mutex(|mut g: Gate| -> bool {
+            if !g.on_read || !g.held || g.at != name { return false }
+            if g.reached { g.repeated = true; return false }
+            g.reached = true
+            true
+        })
+        if wait {
+            while gate.with_mutex({ mut g => g.held }) {
+                try { std.tasks.sleep(std.time.Duration { ns: 1000000 })? } catch { std.tasks.Cancelled { .. } => return .None }
+            }
+        }
+        provide { app.device.Memory(files) } { app.device.Disk.read(name) }
+    }
     fn write(name: str, bytes: [u8]) -> bool {
         loop {
-            let (wait, no) = gate.with_mutex(|mut g: Gate| -> (bool, bool) { if g.held && name.starts_with(g.at) { g.reached = true }; (g.held && g.reached, !g.held && g.refuses) })
+            let (wait, no) = gate.with_mutex(|mut g: Gate| -> (bool, bool) { if !g.on_read && g.held && name.starts_with(g.at) { g.reached = true }; (!g.on_read && g.held && g.reached, !g.held && g.refuses) })
             if no { return false }
             if !wait { break }
             try { std.tasks.sleep(std.time.Duration { ns: 1000000 })? } catch { std.tasks.Cancelled { .. } => return false }
@@ -253,10 +268,10 @@ test "a save that the disk refused, and room again before Lock: Lock writes it, 
 
 /// As `stuck`, but the disk does not come back at `at`, with the program's own two threads and their disks'. What the person is told, and when; nothing of the
 /// vault is left; an unlock waits; and once the disk is back, it opens. Whether the save came as far as that file.
-fn never(at: str, way: Way) -> bool needs { std.sys.Stdio, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+fn never(at: str, way: Way, on_read: bool = false) -> bool needs { std.sys.Stdio, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
     let b = app.items_tests.bench()?
     defer b.end()
-    let gate = std.sync.Shared.new_mutex<Gate>(Gate { at: "nothing yet" })
+    let gate = std.sync.Shared.new_mutex<Gate>(Gate { at: "nothing yet", on_read })
     defer std.sync.Shared.release_mutex<Gate>(move gate)
     let late = app.patient.late()
     defer std.sync.Shared.release_mutex<app.patient.Late>(move late)
@@ -300,6 +315,7 @@ fn never(at: str, way: Way) -> bool needs { std.sys.Stdio, key_shares.Vc, std.sy
                         for _ in 0..50 { if way == .Quit { break }; app.work(mut w.s); nap() }
                         assert gate.with_mutex { mut g => g.held } && app.patient.is_out(late)
                         assert !w.s.saving() && !w.s.open.there()
+                        if on_read { assert !w.s.sharing.auto.on }
                         for h in keys { assert mac.patient.state(h) == .Gone }
                         if way != .Quit { assert w.s.error == "Could not save the vault" }
                     }
@@ -318,6 +334,7 @@ fn never(at: str, way: Way) -> bool needs { std.sys.Stdio, key_shares.Vc, std.sy
                         for _ in 0..5000 { app.work(mut w.s); if w.s.none_out() && !app.patient.is_out(late) && !w.s.is_running("quick") { break }; nap() }
                         app.work(mut w.s)
                         assert w.s.none_out() && !w.s.is_running("quick") && w.s.error.is_empty() && !app.screens_tests.seen(mut w).contains(WAITS)
+                        if on_read { assert w.s.sharing.auto.on }
                     }
                 }
                 gate.with_mutex { mut g => g.held = false }
@@ -329,6 +346,7 @@ fn never(at: str, way: Way) -> bool needs { std.sys.Stdio, key_shares.Vc, std.sy
         }
         std.sync.Channel.release(move jobs)
         std.sync.Channel.release(move answers)
+        assert !gate.with_mutex({ mut g => g.repeated })
         // Whole, with the login or as it was before it.
         let o = app.saves_tests.again("blood test one", code)?
         assert o.contents.entries.len() > 0
@@ -336,6 +354,14 @@ fn never(at: str, way: Way) -> bool needs { std.sys.Stdio, key_shares.Vc, std.sy
     }
     came
 }
+
+@timeout(ms: 120000)
+test "Lock over a held roster read: the locked window does not reopen it before the disk answers" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        assert never("main/roster.json", .Pressed, true)?
+    }
+}
+
 const WAITS: str = "Waiting for this device's disk to finish saving…"
 
 @timeout(ms: 120000)
