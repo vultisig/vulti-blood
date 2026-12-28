@@ -36,6 +36,11 @@ to check both headless surfaces on Linux.
 
 Run `android/ui_shell/tests/background.sh [scratch-parent]` to check background locking with synthetic worker and app state. Pairing, sharing, sync or a pending prompt can defer locking. If the last exception clears in the background, the same event applies the usual lock or cleanup. Returning first cancels only the deferral. A Lock already queued behind a save stays queued.
 
+Run `android/ui_shell/tests/sheet-wake.sh [scratch-parent]` to check that
+waiting AutoFill sheets schedule at most one wake per sheet, even during
+a burst of frames. The test uses synthetic events and a recording JVM
+handler with no Android SDK or credentials.
+
 Run `android/ui_shell/tests/worker.sh [scratch-parent]` with the configured Blood compiler and std store to exercise a stalled disk on Linux. The test supplies a synthetic read and a disk-free cleanup job, and checks that the worker can refuse the read while the disk is still busy. If the Blood cache is under the temporary directory, pass a separate scratch parent.
 
 Use Blood 0.0.23, a local toolkit clone in `BLOOD_SRC` and its matching `BLOOD_STD_STORE`. The check needs no Android SDK. It verifies that all shared test sources survived assembly and that camera handles occur once, then runs `blood check app`. A test file keeps the desktop window type, menu builder and bundle language loader. The library uses the Android entry.
