@@ -3,6 +3,7 @@ namespace watch_preview
 
 struct Preview {
     model: watch_view.Model
+    raw: ui.android.ViewBounds = ui.android.ViewBounds {}
     surface: ui.android.Surface<watch_view.Action>
     reading: bool = false
     projection: Vec<u8> = []
@@ -63,7 +64,7 @@ fn discard(mut m: watch_view.Model) -> bool {
 
 fn turn(mut p: Preview, handle: u64, ev: ui.engine.HostEvent, data: [u8], reduced: bool) -> u32 needs { ui.WindowHost } {
     p.surface.inner.window.prefer(if reduced { .Instant } else { .Full })
-    if watch_view.observe(mut p.model, ev, data) { p.surface.inner.window.invalidate() }
+    if observe(mut p.model, mut p.raw, ev, data) { p.surface.inner.window.invalidate() }
     if ev.kind == ui.android.EV_ACCESS {
         p.reading = p.surface.reader_enabled(ev)
         p.projection = []

@@ -4,10 +4,20 @@ namespace watch_view
 @derive(Copy, Eq) pub enum Choice { Cancel, Accept }
 @derive(Copy, Eq) pub struct Action { revision: u64, choice: Choice }
 
+/// The full display and its safe area in logical points, in one coordinate
+/// system. Only circular displays need an inscribed square.
+@derive(Copy)
+pub struct Bounds {
+    width: f32 = 0.0
+    height: f32 = 0.0
+    round: bool = false
+    insets: ui.Insets = ui.Insets {}
+}
+
 /// The host supplies localized public text. For an invitation the host must
 /// supply a nonempty question naming the phone and a fresh nonzero revision.
 pub struct Model {
-    bounds: ui.android.ViewBounds = ui.android.ViewBounds {}
+    bounds: Bounds = Bounds {}
     screen: watch_layout.WearScreen = .Ready
     revision: u64 = 0
     title: str = ""
@@ -19,7 +29,7 @@ pub struct Model {
     spent: bool = false
 }
 
-pub fn viewport(b: ui.android.ViewBounds) -> Option<watch_layout.Viewport> {
+pub fn viewport(b: Bounds) -> Option<watch_layout.Viewport> {
     let e = b.insets
     let w = b.width
     let h = b.height
@@ -45,17 +55,6 @@ pub fn viewport(b: ui.android.ViewBounds) -> Option<watch_layout.Viewport> {
     let height = h - e.top - e.bottom
     if width < watch_layout.DIAMETER || height < watch_layout.DIAMETER { return .None }
     .Some(watch_layout.Viewport { origin: watch_layout.Point { x: e.left, y: e.top }, width, height })
-}
-
-/// Observe geometry before routing the same resize to the toolkit.
-pub fn observe(mut m: Model, ev: ui.engine.HostEvent, data: [u8]) -> bool {
-    if ev.kind == ui.android.EV_TEXT_SCALE {
-        let size = ui.android.scaled_size(data, 16.0)
-        if !std.f32.is_finite(size) || size <= 0.0 || size == m.title_size { return false }
-        m.title_size = size
-        return true
-    }
-    m.bounds.update(ev, data)
 }
 
 fn asking(m: Model) -> bool {

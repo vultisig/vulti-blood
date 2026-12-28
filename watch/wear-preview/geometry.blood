@@ -1,0 +1,19 @@
+/// The Wear host decodes Android wire events before routing the resize to
+/// the scene. Keep its inset and size events in either order.
+namespace watch_preview
+
+fn observe(mut m: watch_view.Model, mut raw: ui.android.ViewBounds, ev: ui.engine.HostEvent, data: [u8]) -> bool {
+    if ev.kind == ui.android.EV_TEXT_SCALE {
+        let size = ui.android.scaled_size(data, 16.0)
+        if !std.f32.is_finite(size) || size <= 0.0 || size == m.title_size { return false }
+        m.title_size = size
+        return true
+    }
+    if !raw.update(ev, data) { return false }
+    let e = raw.insets
+    m.bounds = watch_view.Bounds {
+        width: raw.width, height: raw.height, round: raw.round
+        insets: ui.Insets { left: e.left, top: e.top, right: e.right, bottom: e.bottom }
+    }
+    true
+}
