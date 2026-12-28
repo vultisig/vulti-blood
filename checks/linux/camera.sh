@@ -42,5 +42,15 @@ case ${1:-} in
         grep -q 'camera session attempts all releases' "$scratch/log"
         grep 'executed=1 passed=0 failed=1 .*refused=0' "$scratch/log"
         ;;
-    *) echo "usage: $0 [--broken|--broken-stop]" >&2; exit 2 ;;
+    --broken-handoff)
+        # A cancellation arriving between decode and teardown must suppress the result.
+        sed -i 's/if !stopped \&\& reason == .Stopped/if reason == .Stopped/' app/camera_linux_capture.blood
+        if blood test app -k 'Linux scan hands off' > "$scratch/log" 2>&1; then
+            echo 'The broken camera handoff passed' >&2
+            exit 1
+        fi
+        grep -q 'Linux scan hands off' "$scratch/log"
+        grep 'executed=1 passed=0 failed=1 .*refused=0' "$scratch/log"
+        ;;
+    *) echo "usage: $0 [--broken|--broken-stop|--broken-handoff]" >&2; exit 2 ;;
 esac

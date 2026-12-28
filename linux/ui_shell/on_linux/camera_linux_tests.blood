@@ -19,19 +19,26 @@ test "YUYV respects shared chroma, the negotiated colour matrix and row padding"
     assert c.pixels[9] == 24 && c.pixels[13] == 24
 }
 
-test "a padded synthetic Linux camera frame reaches the desktop QR reader and PNG decoder" {
-    let .Some(q) = move zxing.write.compact("scan-fixture", .M) else { assert false; return }
+fn qr_frame() -> (Format, Vec<u8>) {
+    let .Some(q) = move zxing.write.compact("scan-fixture", .M) else { assert false; return (Format { w: 0, h: 0, stride: 0, range: .Limited601 }, []) }
     defer q.wipe()
     let w = (q.n + 8) * 6
     let stride = 2 * w + 16
     let b = std.Vec.filled(stride * w, 128u8)
-    defer b.zeroize()
     for y in 0..w {
         for x in 0..w {
             let dark = x >= 24 && x < w - 24 && y >= 24 && y < w - 24 && q.at(x / 6 - 4, y / 6 - 4)
             b[y * stride + x * 2] = if dark { 16 } else { 235 }
         }
     }
+    (Format { w, h: w, stride, range: .Limited601 }, move b)
+}
+
+test "a padded synthetic Linux camera frame reaches the desktop QR reader and PNG decoder" {
+    let (f, b) = move qr_frame()
+    defer b.zeroize()
+    let w = f.w
+    let stride = f.stride
     let .Some(text) = move scan(zxing.Reader.new(), b, w, w, stride, .Limited601) else { assert false; return }
     let t = move text
     defer std.text.zeroize(mut t)
@@ -47,5 +54,33 @@ test "a padded synthetic Linux camera frame reaches the desktop QR reader and PN
             let expected: u8 = if b[y * stride + x * 2] == 16 { 0 } else { 255 }
             assert pixels.pixels[i] == expected && pixels.pixels[i + 1] == expected && pixels.pixels[i + 2] == expected && pixels.pixels[i + 3] == 255
         }
+    }
+}
+
+test "Linux scan hands off one result only after teardown and drops late results" {
+    let (f, bytes) = move qr_frame()
+    defer bytes.zeroize()
+    for outcome in 0..3 {
+        let request = std.sync.Shared.new_mutex<Request>(Request {})
+        defer std.sync.Shared.release_mutex<Request>(move request)
+        provide { FirstFrame(.Code, zxing.Reader.new(), request) } {
+            Viewer.receive(f, [])
+            assert !Viewer.cancelled()
+            Viewer.receive(f, bytes)
+            assert Viewer.cancelled()
+        }
+        if outcome == 1 { cancel(request) }
+        let ended: End = if outcome == 2 { .Failed } else { .Stopped }
+        let result = finish(request, ended)
+        if outcome == 0 {
+            let .Code { text } = move result else { assert false; return }
+            let t = move text
+            defer std.text.zeroize(mut t)
+            assert t == "scan-fixture"
+        } else {
+            let .Ended { reason } = move result else { assert false; return }
+            assert reason == ended
+        }
+        assert finish(request, .Stopped) is .Ended { reason: .Stopped }
     }
 }

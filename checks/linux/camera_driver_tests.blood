@@ -25,3 +25,43 @@ test "V4L2 bridge negotiates frames and releases synthetic descriptors" {
         assert Viewer.cancelled()
     }
 }
+
+test "Linux photo request skips incompatible devices and closes before returning a PNG" {
+    let request = std.sync.Shared.new_mutex<Request>(Request {})
+    defer std.sync.Shared.release_mutex<Request>(move request)
+    let result = provide { V4l2 } { capture_one(request, .Photo, [2, 3, 4, 0]) }
+    let .Photo { png } = move result else { assert false; return }
+    let bytes = move png
+    defer bytes.zeroize()
+    let pixels = image.decode(bytes, image.Caps.default())?
+    defer pixels.pixels.zeroize()
+    assert pixels.w == 2 && pixels.h == 2
+    let again = provide { V4l2 } { capture_one(request, .Photo, [0]) }
+    assert again is .Ended { reason: .Stopped }
+}
+
+test "Linux camera selection stops on denial, timeout, failure and cancellation" {
+    for (node, expected) in [(1u64, End.Denied), (5, .Failed), (6, .Stalled), (9, .Failed)] {
+        let request = std.sync.Shared.new_mutex<Request>(Request {})
+        defer std.sync.Shared.release_mutex<Request>(move request)
+        let result = provide { V4l2 } { capture_one(request, .Photo, [node, 0]) }
+        let .Ended { reason } = move result else { assert false; return }
+        assert reason == expected
+    }
+    let request = std.sync.Shared.new_mutex<Request>(Request {})
+    defer std.sync.Shared.release_mutex<Request>(move request)
+    cancel(request)
+    let result = provide { V4l2 } { capture_one(request, .Code, [1, 0]) }
+    assert result is .Ended { reason: .Stopped }
+}
+
+test "Linux camera selection reports metadata-only and unsupported nodes separately" {
+    let missing = std.sync.Shared.new_mutex<Request>(Request {})
+    defer std.sync.Shared.release_mutex<Request>(move missing)
+    let unsupported = std.sync.Shared.new_mutex<Request>(Request {})
+    defer std.sync.Shared.release_mutex<Request>(move unsupported)
+    provide { V4l2 } {
+        assert capture_one(missing, .Code, [2]) is .Ended { reason: .Missing }
+        assert capture_one(unsupported, .Code, [4, 2]) is .Ended { reason: .Unsupported }
+    }
+}
