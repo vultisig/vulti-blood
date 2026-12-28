@@ -1,0 +1,92 @@
+/// Standalone watch presentation fixture. No paired session or live decisions.
+namespace watch_preview
+
+struct Preview {
+    model: watch_view.Model
+    surface: ui.android.Surface<watch_view.Action>
+    reading: bool = false
+    projection: Vec<u8> = []
+}
+
+extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_view" }
+
+@export("JNI_OnLoad")
+pub fn load(vm: u64, _reserved: u64) -> i32 {
+    provide { Bridge } { Bridge.register(vm) }
+}
+
+/// The Activity creates a fresh view for each fixture. Only this byte is read.
+fn fixture(data: [u8]) -> Option<watch_view.Model> {
+    if data.len() != 1 { return .None }
+    let screen: watch_layout.WearScreen = match data[0] {
+        1 => .Ready
+        2 => .Ask
+        3 => .Unlocked
+        4 => .CodeSent
+        5 => .NoWristSensor
+        _ => return .None
+    }
+    .Some(watch_view.Model {
+        screen, revision: 1, version: "Preview"
+        title: if screen == .Ask { "Help Test Phone unlock?" } else { "" }
+    })
+}
+
+@export("blood_android_open")
+pub fn open(data: [u8]) -> u64 {
+    let .Some(model) = move fixture(data) else { return 0 }
+    std.hot.box_new<Preview>(Preview { model: move model, surface: ui.android.Surface.new<watch_view.Action>(128, .Dark) })
+}
+
+@export("blood_android_close")
+pub fn close(handle: u64) -> bool { std.hot.try_box_drop<Preview>(handle) }
+
+@export("blood_android_snapshot")
+pub fn snapshot(_handle: u64, mut _out: [u8]) -> u64 { 0 }
+
+@export("blood_android_reader")
+pub fn reader(handle: u64, mut out: [u8]) -> u64 {
+    let .Some(bytes) = move std.hot.try_with_box_mut<Preview, Vec<u8>>(handle, |mut p: Preview| -> Vec<u8> {
+        p.projection.clone()
+    }) else { return 0 }
+    if bytes.len() <= out.len() { let _ = std.slice.copy_bytes(mut out, bytes) }
+    bytes.len()
+}
+
+/// Both buttons leave the synthetic question. Neither can grant an action.
+fn discard(mut m: watch_view.Model) -> bool {
+    if watch_view.take(mut m).is_none() { return false }
+    m.screen = .Ready
+    m.title = ""
+    true
+}
+
+fn turn(mut p: Preview, handle: u64, ev: ui.engine.HostEvent, data: [u8], reduced: bool) -> u32 needs { ui.WindowHost } {
+    p.surface.inner.window.prefer(if reduced { .Instant } else { .Full })
+    if watch_view.observe(mut p.model, ev, data) { p.surface.inner.window.invalidate() }
+    if ev.kind == ui.android.EV_ACCESS {
+        p.reading = p.surface.reader_enabled(ev)
+        p.projection = []
+        p.surface.inner.window.invalidate()
+    } else if ev.kind == ui.android.EV_ACCESS_ACTION {
+        let _ = p.surface.scroll_page(ev)
+    } else if ev.kind != ui.android.EV_EDGES && ev.kind != ui.android.EV_EXTERNAL {
+        ui.android.route_with(mut p.surface.inner.window, mut p.model, ev, watch_view.draw, watch_view.on)
+    }
+    if discard(mut p.model) { p.surface.inner.window.invalidate() }
+    if ev.kind == ui.engine.EV_TICK {
+        p.surface.frame_with(p.model, handle, watch_view.draw)
+        if p.reading { p.projection = p.surface.project_reader([]) }
+    }
+    p.surface.requests(0, false)
+}
+
+@export("blood_android_event")
+pub fn event(handle: u64, kind: u32, mods: u32, a: i32, b: i32, ns: u64, reduced: bool, data: [u8]) -> u32 {
+    let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns: ns }
+    provide { ui.WindowHost } {
+        std.hot.try_with_box_mut<Preview, u32>(handle, |mut p: Preview| -> u32 {
+            turn(mut p, handle, ev, data, reduced)
+        }) ?? 0
+    }
+}

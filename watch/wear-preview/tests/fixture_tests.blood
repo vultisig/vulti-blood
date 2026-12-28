@@ -1,0 +1,25 @@
+namespace watch_preview
+
+test "only five synthetic fixtures are accepted" {
+    assert fixture([]).is_none()
+    assert fixture([0]).is_none()
+    assert fixture([6]).is_none()
+    assert fixture([2, 1]).is_none()
+    let states = [watch_layout.WearScreen.Ready, .Ask, .Unlocked, .CodeSent, .NoWristSensor]
+    for i in 0u64..5u64 {
+        let .Some(m) = move fixture([(i + 1).to_u8()]) else { assert false; return }
+        assert m.screen == states[i] && m.pending.is_none()
+    }
+}
+
+test "both preview decisions return to Ready with nothing left for the host" {
+    for choice in [watch_view.Choice.Cancel, .Accept] {
+        let .Some(m) = move fixture([2]) else { assert false; return }
+        m.bounds = ui.android.ViewBounds { width: 192.0, height: 192.0, round: true }
+        let revision = m.revision
+        watch_view.receive(mut m, watch_view.Action { revision, choice })
+        assert discard(mut m)
+        assert m.screen == .Ready && m.title.is_empty()
+        assert watch_view.take(mut m).is_none() && !discard(mut m)
+    }
+}
