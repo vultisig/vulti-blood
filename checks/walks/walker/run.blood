@@ -21,6 +21,8 @@ pub struct World {
     whose: u64 = 0
     codes: Vec<str> = []
     gave: Vec<str> = []
+    /// What was ticked when Allow was said to a bot: the ask, and the logins.
+    allowed: Vec<(str, Vec<str>)> = []
     model: Model = Model {}
     /// The vault was deleted, or its key changed, by hand: what it held is no promise any more.
     ended: bool = false
@@ -303,6 +305,11 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
     // The photos of the card or ID that goes: they are files, and go with it.
     let its: Vec<str> = []
     if w.devs[i].up && (a[1] == "key" || a[1] == "press") { if w.devs[i].w.s.sheet is .AskDelete { id } { if a[1] == "key" || at(a, 2) == "Delete" { w.model.asked = true; if a[1] == "press" { doomed = id.clone(); for f in w.devs[i].facts() { if f.id == doomed { had = f.sum.clone() } } }; w.model.meant.push(id.clone()); if w.devs[i].w.s.open.at(id) is .Some(k) { if w.devs[i].w.s.open.contents.entries[k].item is .Some(it) { its = app.photo_ids(it); for p in its { w.model.meant.push(p.clone()) } } }; let gone = id.clone(); w.model.kept.retain { k => k.id != gone } } } }
+    let had_yes = (w.allowed.len(), w.devs[i].granted.len())
+    if w.devs[i].up { w.note_yes(i, step) }
+    if w.allowed.len() > had_yes.0 { w.model.count("allowed to a bot") }
+    if w.devs[i].granted.len() > had_yes.1 { w.model.count("allowed to an agent") }
+    let before = w.devs[i].last.clone()
     let said = match a[1] {
         "kill" => { if !w.devs[i].up { return "it is down" }; w.devs[i].kill(w.net, w.dice); w.devs[i].held_there = false; return "" }
         "quit" => { if !w.devs[i].up { return "it is down" }; w.devs[i].quit(w.net, w.dice); w.devs[i].held_there = false; return "" }
@@ -367,6 +374,12 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
     // Edited by hand, a note says something else.
     if w.devs[i].noted && (a[1] == "type" || a[1] == "paste" || a[1] == "key" || a[1] == "press") { w.model.written = [] }
     if may_delete(step) || a[1] == "kill" || a[1] == "row" || a[1] == "free" { w.model.written = [] }
+    let saved: Vec<str> = []
+    w.devs[i].news = []
+    if w.devs[i].heard(mut saved) is .Some(x) { return "FAULT ${letter(i)}: $x" }
+    if !w.devs[i].w.s.open.stored.decoy && w.devs[i].trouble().0 != DEAD { for p in saved { w.model.owed.push(Owed { password: p.clone(), on: w.devs[i].n }) } }
+    for x in w.devs[i].news.clone() { w.model.count(x) }
+    if w.given_only(i, step, before) is .Some(x) { return "FAULT $x" }
     if w.look(i, step) is .Some(x) { return "FAULT $x" }
     if a[1] == "press" && at(a, 2) == "Delete vault" && !w.devs[i].w.s.has_main { w.ended = true }
     said

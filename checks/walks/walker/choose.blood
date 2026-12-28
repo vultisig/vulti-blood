@@ -38,6 +38,8 @@ pub fn World.choose(mut w: World) -> str {
         if w.lot.once(2) {
             w.stock.push("A\tadd\tamber.example\tada\tabc123\tweak on purpose")
             w.stock.push(w.add_line("A"))
+            // The same password at two sites: Password health says of each whose it is too.
+            if w.lot.once(3) { w.stock.push("A\tadd\tcopper.example\tbob\tabc123\tthe same again"); w.stock.push("A\tpage\thealth"); w.stock.push("A\tpress\tSame password as\t0") }
             w.stock.push("A\tcode\t${w.lot.below(2)}\tJBSWY3DPEHPK3PXP")
             w.stock.push("A\titem\tcard\tThing\tAda\t4111111111111111\t12/30\t123")
             for x in ["Edit", "Scan card", "Save"] { w.stock.push("A\tpress\t$x\t0") }
@@ -91,6 +93,12 @@ pub fn World.choose(mut w: World) -> str {
         if w.single() && w.lot.once(3) { return if w.lot.once(9) { "$me\topen\tsome other name" } else { "$me\topen" } }
         if w.lot.once(8) { return w.add_line(me) }
     }
+    // A helper's question: mostly it is said yes to, once there are ticks and it has been up for a moment.
+    if s.sheet == (app.Sheet.System { sheet: .BotAsk }) || s.sheet == (app.Sheet.System { sheet: .AgentAccess }) {
+        if w.lot.once(2) { return "$me\tpress\t${w.one_of(["All", "Allow", "Allow"])}\t0" }
+    }
+    let busy = w.devs[i].w.s.system.grant.is_some()
+    if !w.apart && w.lot.once(if busy { 5 } else { 9 }) { let l = w.helper_line(there, form, busy); if !l.is_empty() { return "$me\t$l" } }
     if there && screen == "unlocked" {
         // Some vaults are large, with several logins of one site: a list has other ways then.
         if !form && s.open.contents.entries.len() < 60 && w.lot.once(160) { return "$me\tmany\t${40 + w.lot.below(160)}" }
@@ -157,3 +165,35 @@ fn is_secret(w: app.walk.Walk, k: u64) -> bool {
 }
 
 fn World.add_line(mut w: World, me: str) -> str { "$me\tadd\t${w.one_of(SITES)}\t${w.one_of(USERS)}\t${w.secret()}\tnote ${w.lot.below(100)}" }
+
+const PAGES: [str; 8] = ["amber.example", "bridge.example", "copper.example", "www.amber.example", "delta.example", "none.example", "ember.co.uk", "garnet"]
+
+/// What a helper may ask at any time: the extension, an agent, a bot, a link to a new code.
+fn World.helper_line(mut w: World, there: bool, form: bool, busy: bool) -> str {
+    let yes = if w.lot.once(4) { "no" } else { "yes" }
+    let page = w.one_of(PAGES)
+    w.made += 1
+    let n = w.made
+    // Once it may, an agent works.
+    match if there && busy && !w.lot.once(3) { 11 } else { w.lot.below(16) } {
+        0 | 1 => "browser\t$yes\t{\"type\":\"query\",\"host\":\"$page\"}"
+        2 => "browser\t$yes\t{\"type\":\"find\",\"query\":\"${page[..3]}\"}"
+        3 => "browser\t$yes\t{\"type\":\"cards\",\"host\":\"$page\"}"
+        4 | 5 => "browser\t$yes\t{\"type\":\"save\",\"host\":\"$page\",\"username\":\"${w.one_of(["ada", "eve", "web$n"])}\",\"password\":\"${MARK}w$n-lamp\"}"
+        6 => "browser\t$yes\t{\"type\":\"edit\",\"host\":\"$page\",\"username\":\"ada\",\"password\":\"${MARK}e$n-lamp\"}"
+        7 => "browser\t$yes\t${w.one_of(["{\"type\":\"status\"}", "{\"type\":\"generate\"}", "{\"type\":\"nope\"}", "{", "", "{\"type\":\"query\",\"host\":[1]}", "{\"type\":\"code-ask-status\"}"])}"
+        8 => "link\t${w.one_of(["otpauth://totp/Lamp:ada?secret=JBSWY3DPEHPK3PXP&issuer=Lamp", "otpauth://totp/x", "otpauth://", "otpauth:é漢"])}"
+        9 | 10 => if there && !form { "agent\tyes\t${tool("request_access", "\"reason\":\"tidy up\"")}" } else { "" }
+        11 | 12 => {
+            let id = "\"login_id\":\"${if w.lot.once(4) { "@" } else { "%" }}${w.lot.below(6)}\""
+            let t = match w.lot.below(10) {
+                0 | 1 => tool("list_logins", ""), 2 => tool("set_label", "$id,\"label\":\"work\""), 3 => tool("note", "$id,\"add\":\"line $n\""), 4 => tool("retire", id)
+                5 | 6 => tool("start_rotation", id), 7 => tool("list_pending", ""), 8 => tool("set_username", "$id,\"username\":\"agent$n\""), _ => w.one_of([tool("end_session", ""), "{", "{\"id\":1}", tool("x", "")])
+            }
+            "agent\tyes\t$t"
+        }
+        13 => if there && !form { "bot\t${w.one_of(["all", "all", "some"])}" } else { "" }
+        _ => if there { "botask\tb$n\t${w.one_of(["use", "use", "change"])}\t@${w.lot.below(6)}\t@${w.lot.below(6)}" } else { "" }
+    }
+}
+fn tool(name: str, args: str) -> str { "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/call\",\"params\":{\"name\":\"vulti_$name\",\"arguments\":{$args}}}" }

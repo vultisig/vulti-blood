@@ -22,6 +22,11 @@ COPIES = [
     # Between two people.
     ("another person is given what is not shared", "core/share.blood", "    let logins = app.shares.member_logins(", "    p.state.all = true\n    let logins = app.shares.member_logins(", ("4",), "never given"),
     ("another person's device keeps what it was given at first", "core/member.blood", "    app.quick.entries_into(STORE, p.entries, marks)?\n", "    if was.is_none() { app.quick.entries_into(STORE, p.entries, marks)? }\n", ("4",), ""),
+    # What helpers are told.
+    ("the browser is told whatever the person says", "core/device.blood", "s.mine = s.yes; s.yes })", "s.mine = true; true })", ("1",), "said no"),
+    ("a bot is given all it asked for", "screens/d_bots.blood", "for l in a.logins { if s.system.bots.ticked.contains(l.id) { ids.push(l.id.clone()) } }", "for l in a.logins { ids.push(l.id.clone()) }", ("1",), "not ticked"),
+    ("an agent's access is to more than was ticked", "screens/d_agent.blood", "for id in w.1 { app.agents.word(mut b, id) }", "for id in w.1 { app.agents.word(mut b, id) }\n                for e in s.open.contents.entries { app.agents.word(mut b, e.id) }", ("1",), "not given"),
+    ("a helper's ask is dropped", "screens/d_work.blood", "                .Err(b) => give(s, a.n, move b)\n", "                .Err(b) => { let x = move b; x.zeroize() }\n", ("1",), "never answered"),
     # Between devices.
     ("what a linked device sends is not taken in", "flow.blood", "        let _ = app.call.checked(256, |mut out| mac.log.vb_mac_vault_log_apply(s.open.stored.log, s.open.stored.vault, d, mut out))?\n", "", ("2", "3"), ""),
     ("the saves of a locked device are taken and dropped", "core/auto.blood", "if c.member.is_empty() { app.session.add(s.open.stored.log, c.item[8..])? }", "if c.member.is_empty() { }", ("2", "3"), "LOST"),

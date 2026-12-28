@@ -42,6 +42,12 @@ pub struct Dev {
     real: bool = false
     /// Something was being deleted while the disk was ill.
     half: bool = false
+    /// The helpers' door, the asks at it that are not answered, and the logins that an agent was given (helpers.blood).
+    door: std.sync.Shared<std.sync.Mutex<app.doors.Table>>
+    waits: Vec<Waiting> = []
+    granted: Vec<str> = []
+    /// What the helpers were answered in this step, for the tally.
+    news: Vec<str> = []
 }
 
 /// What one entry of the vault says, without what the app changes by itself. `sum` is over all a person put in it.
@@ -72,12 +78,16 @@ pub fn Dev.new(n: u8, name: str) -> Dev fails { app.call.Fault } {
         paper: std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
         waiting: std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
         table: std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+        door: app.doors.desk()
     }
 }
 
 pub fn Dev.end(move d: Dev) {
-    let Dev { w, files, t, keys, paper, waiting, table, .. } = move d
+    let Dev { w, files, t, keys, paper, waiting, table, door, .. } = move d
     w.s.close()
+    app.system.end_agents(mut w.s)
+    app.system.close_front(mut w.s)
+    app.doors.end(move door)
     std.sync.Shared.release_mutex<app.device.Files>(move files)
     std.sync.Shared.release_mutex<Trouble>(move t)
     std.sync.Shared.release_mutex<app.device.Soft>(move keys)
@@ -478,7 +488,7 @@ fn edit(mut w: app.walk.Walk, n: u64, password: str, mut form: Form) -> str {
     if r.is_empty() { "" } else { w.send(.Cancel); "Save: $r" }
 }
 
-fn step_in(mut d: Dev, a: [str], with: str, held: bool) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } { provide { Slow(d.waiting, d.t) } { let f = Form {}; let r = step(mut d.w, a, with, held, mut f); d.form = f; r } }
+fn step_in(mut d: Dev, a: [str], with: str, held: bool) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } { provide { Slow(d.waiting, d.t) } { if a[0] == "browser" || a[0] == "agent" || a[0] == "link" || a[0] == "bot" || a[0] == "botask" { return d.helper(a, held) }; let f = Form {}; let r = step(mut d.w, a, with, held, mut f); d.form = f; r } }
 fn end_in(mut d: Dev, bye: bool) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } { provide { Slow(d.waiting, d.t) } { if bye { d.w.s.say_bye() }; d.w.s.end_app(); app.device.Keys.let_go(); app.device.Keys.done() } }
 
 /// The step on this device, with all it stands on.
@@ -496,6 +506,7 @@ pub fn Dev.start(mut d: Dev, net: std.sync.Shared<std.sync.Mutex<Net>>, dice: st
     let s = app.App.new(app.words.Words.english())
     provide { Bad(d.files, d.t), Hands(d.t) } { s.now = app.device.Now.seconds(); s.load() }
     app.system.seen_help(mut s)
+    let _ = app.system.open_front(mut s, d.door)
     d.w = app.walk.Walk.new(move s, "")
     d.up = true
     d.act(["turn"], "", net, dice)
@@ -512,6 +523,11 @@ pub fn Dev.kill(mut d: Dev, net: std.sync.Shared<std.sync.Mutex<Net>>, dice: std
     provide { Lot(dice), Lots(dice), app.host.Quiet, Bad(d.files, d.t), app.device.Guarded(d.keys), app.device.Scrap(d.paper), Air(net, "nobody", d.t), app.device.Png, app.device.Tray("none"), Hands(d.t) } {
         end_in(mut d, false)
     }
+    app.system.end_agents(mut d.w.s)
+    app.system.close_front(mut d.w.s)
+    // Nobody hears an answer any more; and an agent asks for its access anew.
+    d.waits = []
+    d.granted = []
     d.up = false
 }
 
@@ -523,6 +539,11 @@ pub fn Dev.quit(mut d: Dev, net: std.sync.Shared<std.sync.Mutex<Net>>, dice: std
         end_in(mut d, true)
     }
     std.sync.Shared.with_mutex<Net, ()>(net, |mut n: Net| n.gone(d.name, true))
+    app.system.end_agents(mut d.w.s)
+    app.system.close_front(mut d.w.s)
+    // Nobody hears an answer any more; and an agent asks for its access anew.
+    d.waits = []
+    d.granted = []
     d.up = false
 }
 
