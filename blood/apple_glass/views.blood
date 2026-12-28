@@ -30,7 +30,11 @@ pub extern service Kit {
     @objc("release") priv fn release(v: Object)
     @objc("setUserInteractionEnabled:") priv fn input(v: Object, on: bool)
     @objc("setClipsToBounds:") priv fn clip(v: Object, on: bool)
-    @objc("layer") priv fn layer(v: Object) -> Object
+    @objc("layer") priv fn layer(v: Object) -> Option<Object>
+    @objc("setWantsLayer:") priv fn backing(v: Object, on: bool)
+    @objc("setMasksToBounds:") priv fn mask(v: Object, on: bool)
+    @objc("setMaterial:") priv fn material(v: Object, material: i64)
+    @objc("setBlendingMode:") priv fn blend(v: Object, mode: i64)
     @objc("setCornerRadius:") priv fn radius(v: Object, r: f64)
     @objc("setFrame:") priv fn frame(v: Object, move rect: objc.CgRect)
     @objc("insertSubview:belowSubview:") priv fn below(p: Object, v: Object, metal: Object)
@@ -67,12 +71,42 @@ fn surface(phone: bool) -> Option<Object> needs { Kit, objc.Runtime } {
     .None
 }
 
-fn create(phone: bool, base: bool) -> Option<Object> needs { Kit, objc.Runtime } {
-    if !phone {
-        let .Some(cls) = objc.Runtime.get_class(c"NSGlassEffectView") else { return .None }
-        if !Kit.instances_respond(cls, objc.Runtime.sel_register(c"setCornerRadius:")) { return .None }
-        return Kit.make(cls)
+// Both paths return a retained view. The older material uses the
+// backing layer for clipping because NSVisualEffectView has no radius.
+fn mac_material() -> Option<Object> needs { Kit, objc.Runtime } {
+    if objc.Runtime.get_class(c"NSGlassEffectView") is .Some(glass) {
+        if Kit.instances_respond(glass, objc.Runtime.sel_register(c"setCornerRadius:")) {
+            if Kit.make(glass) is .Some(v) {
+                Kit.radius(v, 18.0)
+                return .Some(v)
+            }
+        }
     }
+    let .Some(cls) = objc.Runtime.get_class(c"NSVisualEffectView") else { return .None }
+    let .Some(v) = Kit.make(cls) else { return .None }
+    Kit.material(v, 10) // NSVisualEffectMaterialHeaderView
+    Kit.blend(v, 1) // NSVisualEffectBlendingModeWithinWindow
+    Kit.backing(v, true)
+    let .Some(backing) = Kit.layer(v) else { Kit.release(v); return .None }
+    Kit.radius(backing, 18.0)
+    Kit.mask(backing, true)
+    .Some(v)
+}
+
+fn phone_effect() -> Option<Object> needs { Kit, objc.Runtime } {
+    let make = objc.Runtime.sel_register(c"effectWithStyle:")
+    if objc.Runtime.get_class(c"UIGlassEffect") is .Some(glass) {
+        if Kit.responds(glass, make) {
+            if Kit.regular(glass, 0) is .Some(effect) { return .Some(effect) }
+        }
+    }
+    let .Some(blur) = objc.Runtime.get_class(c"UIBlurEffect") else { return .None }
+    if !Kit.responds(blur, make) { return .None }
+    Kit.regular(blur, 6) // UIBlurEffectStyleSystemUltraThinMaterial
+}
+
+fn create(phone: bool, base: bool) -> Option<Object> needs { Kit, objc.Runtime } {
+    if !phone { return mac_material() }
     if base {
         let .Some(view) = objc.Runtime.get_class(c"UIView") else { return .None }
         let .Some(color) = objc.Runtime.get_class(c"UIColor") else { return .None }
@@ -80,10 +114,8 @@ fn create(phone: bool, base: bool) -> Option<Object> needs { Kit, objc.Runtime }
         Kit.color(v, Kit.background(color))
         return .Some(v)
     }
-    let .Some(cls) = objc.Runtime.get_class(c"UIGlassEffect") else { return .None }
     let .Some(view) = objc.Runtime.get_class(c"UIVisualEffectView") else { return .None }
-    if !Kit.responds(cls, objc.Runtime.sel_register(c"effectWithStyle:")) { return .None }
-    let .Some(effect) = Kit.regular(cls, 0) else { return .None }
+    let .Some(effect) = phone_effect() else { return .None }
     Kit.effect(Kit.alloc(view), effect)
 }
 
@@ -107,10 +139,13 @@ fn place(metal: Object, parent: Object, key: objc.ObjcSel, phone: bool, base: bo
     Kit.frame(v, frame)
     if phone {
         Kit.input(v, false)
-        if !base { Kit.clip(v, true); Kit.radius(Kit.layer(v), 18.0) }
+        if !base {
+            let .Some(backing) = Kit.layer(v) else { Kit.release(v); return false }
+            Kit.clip(v, true)
+            Kit.radius(backing, 18.0)
+        }
         Kit.below(parent, v, metal)
     } else {
-        Kit.radius(v, 18.0)
         Kit.under(parent, v, -1, metal)
     }
     // OBJC_ASSOCIATION_RETAIN_NONATOMIC. The surface owns the slot until

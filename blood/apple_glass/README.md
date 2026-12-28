@@ -7,9 +7,12 @@ Blood measures the localized labels, draws the content and owns
 the actions and accessibility tree. The package uses the existing Blood objc
 bindings and system frameworks. There are no new third-party runtime packages.
 
-The app keeps its normal fill for walks and other platforms. If a class or
-effect is missing, a view cannot be attached or a translation overflows, the
-host removes its regions and the app uses the same fallback. The live layout
+Older systems use native materials. AppKit provides a clipped header material
+through NSVisualEffectView. UIKit provides system ultra-thin material through
+UIBlurEffect. A missing glass selector or failed glass allocation also tries
+this path. If both effects are unavailable, a view cannot be attached or a
+translation overflows, the host removes the native regions and Blood draws
+its normal fill. Walks and other platforms always use that fill. The live layout
 leaves only the toolbar band transparent. The list body, banners, phone safe
 areas, menus, Settings panel and dimming layer remain in the Metal pass.
 
@@ -37,5 +40,5 @@ test builds with generated fixtures before accepting the visual change.
   resizing, backgrounding and the app-switcher cover. Switch between the list
   and other screens and check for stale views.
 * Test VoiceOver, Reduce Transparency and a pre-26 OS. Verify one accessible
-  action per control and the older-system fallback. Measure frame time and
+  action per control, rounded clipping and material contrast on older systems. Measure frame time and
   memory against the baseline.
