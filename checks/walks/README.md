@@ -13,7 +13,6 @@ shown to have. Linux, no window. Test vaults alone.
 | `walker/two_people.blood` | two people with a vault each, and what may be seen of the other's (kinds `4`, `4h`) |
 | `walker/helpers.blood` | the browser, an agent, a bot and a link at the app's door |
 | `walker/run.blood`, `main.blood` | the walk, and the program |
-| `faults/` | tests of faults that are not mended yet |
 | `walks.py` | many walks on all cores, the tally, and the shrinking of a fault to its shortest walk |
 | `broken.py`, `broken/` | copies of the app with one thing broken in each: the walks must notice them, on walks where the unbroken app is quiet |
 | `memory.py`, `cycle.py` | the real program: its memory after Lock on random walks, and over many cycles of one vault |
@@ -27,7 +26,7 @@ $OUT again FILE                                  # the lines of a walk, each sai
 ```
 
 A walk is its seed: every random byte of the app, every time of day and every choice comes out of it, and the same program does the same again.
-A fault goes to its session as a test of its own, red before; those that were found are in `blood/ui_app/tests`: `full_disk`, `setup_key`, `site_page` and `reveal`.
+A fault goes to its session as a test of its own, red before; those that were found are in `blood/ui_app/tests`: `full_disk`, `setup_key`, `site_page`, `reveal` and `lock_while_sealing`. What is next: `reports/walks/README.md`.
 
 What a walk cannot reach: what macOS draws itself (panels, the Trash, Quick Look, Photos, Touch ID, the camera, the menu bar and a row's right button),
 the real network, the browser's extension and AutoFill's sheet as programs, and time as a person feels it. The panels are answered by a stand-in.
