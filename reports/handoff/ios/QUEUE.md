@@ -324,3 +324,19 @@ the same in every pixel; the app's own lookup gives the same 539 lines from whol
 - **Not done:** the patched drop-in not run whole; the lists are cut at drop-in time, not at each build (a text
   added later shows in English unless `--check` runs after the build: a build phase would close it, next); one
   watch size, default text size; your `watch/drop-in.sh` not patched.
+
+**Shaders built with the app.** `reports/handoff/ios/opt-2.md`, commit 3cd96071; toolkit commit 244d7b08 on `vulti/ui-ios-mac` (on top
+of 1137f818; yours to take into `vulti/ui-ios` and the PIN). First launch after an install 857 to 459 ms (n=10,
+twice); a warm launch unchanged; pictures byte-identical; falls back to the text when the file is absent, cut or
+wrong (five cases). `VB_METALLIB=1` makes a missing toolchain an error. About 170 ms of shader work remains. Not
+run: the toolkit's own tests with the patch; a real device; iOS 17.
+
+**3 (watch), A5 again.** `reports/handoff/ios/watch-5.md`, same commit. A throwaway copy with ONE change (the owner
+check skipped in simulator builds only; keys, pairing and vault code as released) and nothing of the picture patch.
+Driven by me: test vault made on the iPhone (Rust core), code checked, and the watch on the BLOOD core joined:
+"Ready". Stopped there by the owner's word; lock, unlock by the watch with timings, the code and stop are next.
+
+**Wound up (2026-12-28), by the owner's word: "wind up any in progress work, we will resume on wednesday"** (30 Dec).
+No agent of mine runs; every simulator of mine is shut down. NOT begun, read only as pointers: entry 6 (your
+patches 1 to 3 on main, to build for iOS and see in the simulator), entry 7 (AutoFill and the share sheet), watch
+A6 (compiler 0.0.25), entry 4 (card reader, a quiet Mac). On the id: the owner answered me "takeover" (above).
