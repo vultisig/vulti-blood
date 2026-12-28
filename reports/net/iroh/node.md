@@ -178,3 +178,63 @@ After the fix and the two echo cases, the Linux standalone package on
     ok listed=0 picked=25 executed=25 passed=25 failed=0 skipped=0 refused=0
 
 The declaration comparison again accepted all 14 non-key signatures.
+
+## Worker boundary review
+
+**Lifetime.** Registry removal wins before worker disposal. A callback
+that already copied a ticket can race a later disconnect. The concrete
+worker must serialize lookup, registration and removal in its own stream
+table. Check liveness during admission, including a dial cancelled between
+arming its stopper and reaching the worker. Never create a stream for an
+already discarded ticket. An incoming offer can wake an accept caller
+before the worker returns from `incoming`. Register the returned ticket
+before allowing I/O dispatch to proceed. Release table locks before any
+blocking transport operation. Handle shutdown without waiting for a
+blocked caller to give up a lock.
+
+**Dispatch.** A caller may finish while a prior write is still queued.
+Order that write before the half-close, reject later writes, and allow
+the read side to drain. Keep end, cancel and stop independent of full
+data queues. An interrupted read or write must return on stream disposal.
+The current echo only answers synchronously. Test the real worker with a
+blocked reader, blocked writer and concurrent end, then verify that no
+task, buffer or stream remains.
+
+**Backpressure.** The node limits outstanding tickets and the two incoming
+queues. It does not limit transport bytes or unarmed cancellation tokens.
+End every unused stopper. Bound buffered bytes per stream and across the
+worker, reserve capacity for shutdown notifications, and make the worker
+deliver all accepted write bytes in order or report failure. Verify
+partial transport progress, slow readers, peer EOF after an unread
+suffix, saturation of both incoming queues and recovery after pressure
+drops. The eight-byte echo limit is a test fixture only.
+
+**Remaining integration.** Supply a concrete worker with the existing
+transport APIs, its event loop, peer and relay selection, a changing
+address snapshot and network-change handling. Keep endpoint setup
+outside this package. After the held interface is released for integration,
+bind the stateless service, run the road comparison with deliberately
+broken copies, then the Mac harness and app checks for both stream kinds,
+direct and relayed paths, network changes, cancellation and shutdown.
+Live transport, app compatibility and performance remain unverified.
+
+### Deadline regression
+
+At 622d7216 dispatch could exhaust a positive dial budget and turn it
+into an immediate poll, accepting a late success. The fake worker delayed
+completion for 5 ms on a 1 ms budget. The direct and app paths both failed
+their new tests on the old code. The app path returned handle 3.
+
+    3 != 0
+    listed=0 picked=27 executed=27 passed=25 failed=2 skipped=0 refused=0
+
+Both paths now distinguish an explicit zero-time poll from an expired
+positive budget, including elapsed dispatch time. The app checks the
+budget again after claiming the registry for publication. The regression
+tests verify disposal and immediate reuse of the one available slot.
+
+The fixed package on Linux, 0.0.25 (f81cf33e) with one job, reported
+the same result in debug and release. Each run started with anonymous
+memory below 9 GiB.
+
+    ok listed=0 picked=27 executed=27 passed=27 failed=0 skipped=0 refused=0

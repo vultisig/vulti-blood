@@ -40,9 +40,19 @@ pub fn begin(n: Node, peer: str, kind: Kind) -> Option<Ticket> needs { Worker, s
 pub fn connect(n: Node, peer: str, kind: Kind, ns: u64) -> Outcome needs { Worker, std.sys.Clock } {
     let timer = std.time.Timer.start()
     let .Some(id) = begin(n, peer, kind) else { return .Closed }
-    let spent = timer.elapsed_ns()
-    let result = id.wait_connected(if spent >= ns { 0u64 } else { ns - spent })
+    let result = id.dial_result(timer, ns)
     if !(result is .Ready { .. }) { disconnect(id) }
+    result
+}
+
+/// An explicit zero polls once. An exhausted positive budget must not
+/// turn into that poll, even if the worker completed during dispatch.
+fn Ticket.dial_result(id: Ticket, timer: std.time.Timer, ns: u64) -> Outcome needs { std.sys.Clock } {
+    if ns == 0 { return id.wait_connected(0) }
+    let spent = timer.elapsed_ns()
+    if spent >= ns { return .Interrupted }
+    let result = id.wait_connected(ns - spent)
+    if result is .Ready { .. } && timer.elapsed_ns() >= ns { return .Interrupted }
     result
 }
 

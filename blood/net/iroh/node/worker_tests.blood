@@ -30,6 +30,8 @@ priv layer Fake(counts: std.sync.Shared<std.sync.Mutex<Counts>>, immediate: bool
             c.starts += 1
             if c.echo { c.streams.push(Echo { id }) }
         } })
+        // Simulate a descheduled caller resuming after a positive deadline.
+        if peer == "late" { std.sys.Clock.sleep(std.time.nanos(5_000_000)) }
         !peer.is_empty() && (!immediate || id.connected())
     }
     fn changed(_n: Node) { counts.with_mutex({ mut c => c.changes += 1 }) }
@@ -249,5 +251,35 @@ test "wrong handles stay inert and closing a registry discards queued bytes on e
         app_finish(b, a)
         assert !app_write(b, other, [9u8]) && app_read(b, a, mut out) == -1
         assert counts.with_mutex({ mut c => c.streams.is_empty() && c.stops == 1 && c.written == 4 && c.reads == 2 && c.changes == 0 && c.finishes == 0 && c.closes == 2 })
+    }
+}
+
+test "a late ready dial cannot turn an expired positive deadline into a poll" {
+    let counts = std.sync.Shared.new_mutex<Counts>(Counts { echo: true })
+    defer counts.release_mutex()
+    provide { std.sys.Host, Fake(counts, true, false) } {
+        let n = start(1)
+        defer shut(n)
+        let result = connect(n, "late", .Sync, 1_000_000)
+        assert result is .Interrupted
+        assert counts.with_mutex({ mut c => c.streams.is_empty() && c.closes == 1 })
+        let .Ready { id } = connect(n, "test.invalid", .Qr, 0) else { assert false; return }
+        disconnect(id)
+    }
+}
+
+test "the app must discard a late success and cannot publish its stream handle" {
+    let counts = std.sync.Shared.new_mutex<Counts>(Counts { echo: true })
+    defer counts.release_mutex()
+    provide { std.sys.Host, Fake(counts, true, false) } {
+        let b = app_open()
+        defer app_close(b)
+        let h = app_attach(b, start(1))
+        let token = app_stopper(b)
+        let result = app_dial(b, h, "late", 0, 1, token)
+        assert result == 0
+        app_end(b, token)
+        assert counts.with_mutex({ mut c => c.streams.is_empty() && c.closes == 1 })
+        assert app_dial(b, h, "test.invalid", 0, 0, app_stopper(b)) != 0
     }
 }

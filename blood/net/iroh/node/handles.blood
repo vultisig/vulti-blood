@@ -110,8 +110,15 @@ priv fn app_kind(kind: u8) -> Option<Kind> {
 
 /// Publish only while the node and (for dials) its cancellation token
 /// are still present. Ending the token after publication spares the stream.
-priv fn publish_stream(b: u64, parent: u64, id: Ticket, stop: u64) -> u64 needs { std.sys.Clock } {
+priv fn publish_stream(b: u64, parent: u64, id: Ticket, stop: u64, deadline: Option<(std.time.Timer, u64)> = .None) -> u64 needs { std.sys.Clock } {
     let .Some((lease, r)) = claim(b) else { return 0 }
+    // The registry lease itself can have been contended.
+    if deadline is .Some((timer, ns)) {
+        if ns != 0 && timer.elapsed_ns() >= ns {
+            std.hot.box_restore(move lease, move r)
+            return 0
+        }
+    }
     let allowed = stop == 0
     for e in mut r.entries {
         if e.id == stop && e.stop && e.stream == .Some(id) {
@@ -164,9 +171,8 @@ pub fn app_dial(b: u64, node: u64, address: str, kind: u8, limit: u64, stop: u64
     let h = 0u64
     if Worker.begin(id, address) {
         let ns = if limit > std.u64.MAX / 1_000_000 { std.u64.MAX } else { limit * 1_000_000 }
-        let spent = timer.elapsed_ns()
-        if id.wait_connected(if spent >= ns { 0u64 } else { ns - spent }) is .Ready { .. } {
-            h = publish_stream(b, node, id, stop)
+        if id.dial_result(timer, ns) is .Ready { .. } {
+            h = publish_stream(b, node, id, stop, .Some((timer, ns)))
         }
     }
     if h == 0 { app_cancel(b, stop); disconnect(id) }
