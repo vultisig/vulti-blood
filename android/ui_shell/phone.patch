@@ -1,8 +1,8 @@
 diff --git a/jobs.blood b/jobs.blood
-index 3250662..1db6ac4 100644
+index 7c7fd59..6532bb7 100644
 --- a/jobs.blood
 +++ b/jobs.blood
-@@ -370,7 +370,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
+@@ -378,7 +378,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
          }
          // What `.Quick` does when nothing changed.
          .Again => { app.stored.agent_again(); app.stored.stores_again(); app.places.even(); .Done }
@@ -11,7 +11,7 @@ index 3250662..1db6ac4 100644
              let w = move work
              defer w.wipe()
              // The order in which these files come after a round (`app.places.AFTER`) is the same when the stores are made anew, and when they need not be.
-@@ -385,7 +385,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
+@@ -393,7 +393,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
              let i = mac.wire.In.new(w.entries)
              for _ in 0..i.count(8) ?? 0 { all.push(i.entry() ?? { break }) }
              .Rebuilt { list: app.fill.listing(all), of }
@@ -64,6 +64,70 @@ index ba0d7d4..c95c662 100644
      }) { mut v =>
          if s.sharing.imported is .Some(n) {
              v.row("done", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+diff --git a/screens/d_note.blood b/screens/d_note.blood
+index 7cda43a..6c8e162 100644
+--- a/screens/d_note.blood
++++ b/screens/d_note.blood
+@@ -441,31 +441,31 @@ fn draw_note(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+     let name = { let x = t.with_bytes(|b| app.note_text.title_of(b)) ?? ""; if x.is_empty() { s.t("Note") } else { x } }
+     v.col("note", ui.Box.fill()) { mut v =>
+         for t in TOOLS { if t.3 != 0 { v.key(.Char { ch: t.3 }, ui.Mods { cmd: true, shift: t.4 }, .Items { msg: .Note { msg: .Tool { tool: t.0 } } }) } }
+-        v.row("top", ui.Box { h: .Fixed { pt: 52.0 }, gap: 8.0, align: .Center, pad: ui.Insets { left: 84.0, top: 8.0, right: 16.0, bottom: 0.0 } }) { mut v =>
+-            app.look.icon(mut v, "back", s.t("Back"), "chevron.left", c.primary, .Up)
+-            app.look.say(mut v, "name", app.look.fit(mut v, name, app.look.font(15.0, ui.FACE_SEMIBOLD), std.num.max(s.w - 360.0, 80.0)), 15.0, ui.FACE_SEMIBOLD, c.text)
+-            v.describe_heading()
++        v.row("top", ui.Box { h: .Fixed { pt: 64.0 }, align: .Center, pad: ui.Insets.xy(4.0, 0.0) }) { mut v =>
++            app.look.icon(mut v, "back", s.t("Back"), "chevron.left", c.text, .Up)
++            v.describe_name(s.words.with("{0}, {1}", [s.t("Back"), name]))
+             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+-            if s.page_entry().is_some() { app.look.menu_icon(mut v, "more", s.t("More"), "ellipsis.circle", c.primary, .Items { msg: .Note { msg: .More } }) }
++            if s.page_entry().is_some() { app.look.menu_icon(mut v, "more", s.t("More"), "ellipsis", c.soft, .Items { msg: .Note { msg: .More } }) }
+         }
+-        draw_tools(s, mut v, c)
+         v.scroll("text", ui.Box.fill()) { mut v =>
+-            // The text begins 28 and 20 points in, and 5 more that AppKit leaves beside each line.
+-            let st = v.style(ui.Style { pad: ui.Insets.xy(33.0, 20.0) })
+-            v.rich_editor("in", s.t("Text"), t, ui.RichSpec { width: s.w, min_h: std.num.max(s.h - 98.0, 0.0), base: ui.RichBase { size: 14.0, ink: c.text }, style: st, caret: .Some(c.primary) }, |move change| .Items { msg: .Note { msg: .Change { change: move change } } })
++            let clear = ui.Color.clear()
++            let st = v.style(ui.Style { pad: ui.Insets.xy(16.0, 8.0), bg: .Some(clear), hover_bg: .Some(clear), pressed_bg: .Some(clear), border_w: 0.0 })
++            v.rich_editor("in", s.t("Text"), t, ui.RichSpec { width: s.w, min_h: std.num.max(s.h - 113.0, 0.0), base: ui.RichBase { size: app.look.BODY, ink: c.text }, style: st, caret: .Some(c.primary) }, |move change| .Items { msg: .Note { msg: .Change { change: move change } } })
+         }
++        app.look.rule(mut v, "line", c)
++        draw_tools(s, mut v, c)
+     }
+ }
+ 
+-/// `NoteFormatBar`: twelve of 40 by 34, 2 between them; narrower where the window is, which the Swift scrolls.
++/// `NoteFormatBar`: twelve side by side, 48 high. The toolkit scrolls nothing sideways, so where there is no room for 44 each they are narrower.
+ fn draw_tools(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+-    let w = std.num.min((s.w - 32.0 - 22.0) / 12.0, 40.0)
+-    v.row("tools", ui.Box { gap: 2.0, pad: ui.Insets.xy(16.0, 6.0) }) { mut v =>
++    let w = std.num.min((s.w - 8.0) / 12.0, 44.0)
++    v.row("tools", ui.Box { w: .Fill, h: .Fixed { pt: 48.0 }, pad: ui.Insets.xy(4.0, 0.0) }) { mut v =>
+         for t in TOOLS {
+-            v.stack(t.1, ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: 34.0 } }) { mut v =>
+-                let st = v.style(ui.Style { radius: 6.0, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.12)), pressed_bg: .Some(c.primary.with_alpha(0.2)) })
++            v.stack(t.1, ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: 48.0 } }) { mut v =>
++                let st = v.style(ui.Style { corners: .Circle, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), pressed_bg: .Some(c.primary.with_alpha(0.12)) })
+                 v.button_box("do", s.t(t.1), .Fill, .Fill, st, .Items { msg: .Note { msg: .Tool { tool: t.0 } } })
+-                v.row("face", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "sign", t.2, app.look.BODY, c.primary) }
++                v.row("face", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "sign", t.2, 19.0, c.primary) }
+             }
+         }
+     }
+diff --git a/screens/d_rowmenu.blood b/screens/d_rowmenu.blood
+index 7d0322c..afc238e 100644
+--- a/screens/d_rowmenu.blood
++++ b/screens/d_rowmenu.blood
+@@ -153,7 +153,7 @@ fn menu_row(s: App, mut v: ui.View<Msg>, key: str, said: str, h: f32, c: app.loo
+                 .Start | .Cancel => .Some(Msg.Items { msg: .Row { msg: .End } })
+             } }
+         }
+-        v.row("face", ui.Box { h: .Fill, gap: 10.0, align: .Center }) { mut v => body(mut v) }
++        v.row("face", ui.Box { h: .Fill, gap: 16.0, align: .Center, pad: ui.Insets.xy(16.0, 0.0) }) { mut v => body(mut v) }
+     }
+     row_hears(mut v, of, if of is .Folder { path } { .Some(path.clone()) } else { .None })
+ }
 diff --git a/screens/devices.blood b/screens/devices.blood
 index e18b4a2..1cb8a27 100644
 --- a/screens/devices.blood
@@ -87,7 +151,7 @@ index e18b4a2..1cb8a27 100644
                  v.decorative()
                  v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
 diff --git a/screens/entry.blood b/screens/entry.blood
-index efedda6..8fe7e9c 100644
+index 977981a..201edc7 100644
 --- a/screens/entry.blood
 +++ b/screens/entry.blood
 @@ -10,18 +10,18 @@ fn over(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink, tools: |mut ui
@@ -310,7 +374,7 @@ index efedda6..8fe7e9c 100644
 +/// The one field a question has.
 +fn asked_field(s: App, mut v: ui.View<Msg>, label: str, c: app.look.Ink) {
 +    outlined(mut v, "asked", label, !s.fields[WORD].value.is_empty(), app.look.Ink { surface: c.high, ..c }) { mut v =>
-+        v.text_field("f$WORD", label, s.fields[WORD], ui.FieldSpec { style: edge_text(mut v, c), h: .Fixed { pt: LINE } }) { move change => .Edit { at: WORD, change: move change } }
++        v.text_field("f$WORD", label, s.fields[WORD], ui.FieldSpec { style: edge_text(mut v, s.fields[WORD].value.is_empty(), c), h: .Fixed { pt: LINE } }) { move change => .Edit { at: WORD, change: move change } }
 +    }
  }
  
@@ -449,7 +513,7 @@ index 2d5f844..dbca015 100644
      if !s.factor.is_empty() { app.look.rule(mut v, "l", c); plain(s, mut v, FACTOR, s.t(factor_asks(s.factor)), c) }
  }
 diff --git a/screens/fields.blood b/screens/fields.blood
-index 77e1ea3..6d27cc9 100644
+index 77e1ea3..6937f10 100644
 --- a/screens/fields.blood
 +++ b/screens/fields.blood
 @@ -4,7 +4,7 @@ namespace app
@@ -504,7 +568,7 @@ index 77e1ea3..6d27cc9 100644
              if t.cell is .Some(cell) {
 -                let inner = v.style(ui.Style { caret_ink: .Some(c.primary), bg: .Some(ui.Color.clear()), border_w: 0.0, color: .Some(c.text), font: ui.Font.sized(pt, ui.FACE_MONO), text_align: if page { .None } else { .Some(.Right) } })
 -                v.secret_field("in", if page { prompt } else { hint }, cell, t.shown, ui.FieldSpec { style: inner }) { move change => .Secret { at, change: move change } }
-+                let inner = v.style(ui.Style { caret_ink: .Some(c.primary), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets.xy(0.0, 6.0), color: .Some(c.text), font: ui.Font.sized(pt, if t.is_empty() { ui.FACE_REGULAR } else { ui.FACE_MONO }) })
++                let inner = v.style(ui.Style { caret_ink: .Some(c.primary), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets.xy(0.0, 6.0), color: .Some(if t.is_empty() { c.soft } else { c.text }), font: ui.Font.sized(pt, if t.is_empty() { ui.FACE_REGULAR } else { ui.FACE_MONO }) })
 +                v.secret_field("in", prompt, cell, t.shown, ui.FieldSpec { style: inner }) { move change => .Secret { at, change: move change } }
                  if !page { v.describe_name(prompt) }
                  // Here, since a key comes to the field that has the focus and not to what is round it.
@@ -563,12 +627,12 @@ index 77e1ea3..6d27cc9 100644
 -        row_name(mut v, label, c)
 -        v.text_field("in", "", s.fields[at], ui.FieldSpec { style: right_text(mut v, c) }) { move change => .Edit { at, change: move change } }
 +    outlined(mut v, "f$at", label, !s.fields[at].value.is_empty(), c) { mut v =>
-+        v.text_field("in", label, s.fields[at], ui.FieldSpec { style: edge_text(mut v, c), h: .Fixed { pt: LINE } }) { move change => .Edit { at, change: move change } }
++        v.text_field("in", label, s.fields[at], ui.FieldSpec { style: edge_text(mut v, s.fields[at].value.is_empty(), c), h: .Fixed { pt: LINE } }) { move change => .Edit { at, change: move change } }
          v.describe_name(label)
      }
  }
  
-+fn edge_text(mut v: ui.View<Msg>, c: app.look.Ink) -> ui.StyleId { v.style(ui.Style { caret_ink: .Some(c.primary), bg: .Some(ui.Color.clear()), border_w: 1.0, border: .Some(c.line), radius: 4.0, pad: ui.Insets.xy(16.0, 16.0), color: .Some(c.text), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) }) }
++fn edge_text(mut v: ui.View<Msg>, empty: bool, c: app.look.Ink) -> ui.StyleId { v.style(ui.Style { caret_ink: .Some(c.primary), bg: .Some(ui.Color.clear()), border_w: 1.0, border: .Some(c.line), radius: 4.0, pad: ui.Insets.xy(16.0, 16.0), color: .Some(if empty { c.soft } else { c.text }), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) }) }
 +
  /// What is typed in a form's field, at the right as on a Mac.
  fn right_text(mut v: ui.View<Msg>, c: app.look.Ink) -> ui.StyleId { v.style(ui.Style { caret_ink: .Some(c.primary), bg: .Some(ui.Color.clear()), border_w: 0.0, color: .Some(c.text), font: ui.Font.aligned(app.look.BODY, ui.FACE_REGULAR, .Right) }) }
@@ -579,7 +643,7 @@ index 77e1ea3..6d27cc9 100644
 -        row_name(mut v, label, c)
 -        v.text_field("in", "", s.items.name, ui.FieldSpec { style: right_text(mut v, c) }) { move change => .Items { msg: .Name { change: move change } } }
 +    outlined(mut v, "named", label, !s.items.name.value.is_empty(), c) { mut v =>
-+        v.text_field("in", label, s.items.name, ui.FieldSpec { style: edge_text(mut v, c), h: .Fixed { pt: LINE } }) { move change => .Items { msg: .Name { change: move change } } }
++        v.text_field("in", label, s.items.name, ui.FieldSpec { style: edge_text(mut v, s.items.name.value.is_empty(), c), h: .Fixed { pt: LINE } }) { move change => .Items { msg: .Name { change: move change } } }
          v.describe_name(label)
      }
  }
@@ -649,7 +713,7 @@ index 362221a..4009174 100644
          delete_row(s, mut v, c)
      }
 diff --git a/screens/folders.blood b/screens/folders.blood
-index 3123772..0895c1a 100644
+index 3123772..d326a1a 100644
 --- a/screens/folders.blood
 +++ b/screens/folders.blood
 @@ -18,15 +18,15 @@ fn App.file_size(s: App, bytes: u64) -> str {
@@ -673,7 +737,61 @@ index 3123772..0895c1a 100644
              }
          }
      }
-@@ -126,7 +126,7 @@ fn draw_ask_folder(s: App, mut v: ui.View<Msg>, path: str, c: app.look.Ink) {
+@@ -55,20 +55,17 @@ fn files_where(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+ 
+ /// The Files side, in place of the list's lines.
+ fn explorer(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+-    let side = s.side()
+-    v.scroll("files", ui.Box { h: .Fill, pad: ui.Insets { left: side, top: 0.0, right: side, bottom: 84.0 } }) { mut v =>
+-        app.look.section(mut v, "rows", "", c) { mut v =>
++    v.scroll("files", ui.Box { h: .Fill }) { mut v =>
++        v.col("rows", ui.Box { pad: ui.Insets { left: 4.0, top: 0.0, right: 4.0, bottom: 88.0 } }) { mut v =>
+             let t = s.items.tree
+             if t.folders.is_empty() && t.files.is_empty() {
+-                plain_row(mut v, "none", s.t(if t.found { "None found" } else if s.items.folder.is_empty() { "No files yet" } else { "This folder is empty" }), "", c)
++                v.row("none", ui.Box { justify: .Center, pad: ui.Insets { left: 0.0, top: 48.0, right: 0.0, bottom: 0.0 } }) { mut v => app.look.say(mut v, "t", s.t(if t.found { "None found" } else if s.items.folder.is_empty() { "No files yet" } else { "This folder is empty" }), app.look.BODY, ui.FACE_REGULAR, c.soft) }
+             }
+             for n in 0..std.num.min(t.folders.len(), FILES_MOST) {
+-                if n > 0 { app.look.rule(mut v, "over-folder-${t.folders[n].0}", c) }
+                 folder_row(s, mut v, n, c)
+             }
+             for n in 0..std.num.min(t.files.len(), FILES_MOST) {
+                 if t.files[n] >= s.open.contents.entries.len() { continue }
+-                if n > 0 || !t.folders.is_empty() { app.look.rule(mut v, "over-file-${s.open.contents.entries[t.files[n]].id}", c) }
+                 file_row(s, mut v, t.files[n], c)
+             }
+         }
+@@ -80,16 +77,16 @@ fn folder_row(s: App, mut v: ui.View<Msg>, n: u64, c: app.look.Ink) {
+     let name = app.b.leaf(path)
+     let count = s.words.count(held, "{0} items", [])
+     // By its path and a file by its id, never by its place: a drag stays with the row it began on when the list changes.
+-    v.row("folder-$path", ui.Box { h: .Fixed { pt: PLAIN_ROW }, gap: 4.0, align: .Center }) { mut v =>
++    v.row("folder-$path", ui.Box { h: .Fixed { pt: PLAIN_ROW }, align: .Center }) { mut v =>
+         menu_row(s, mut v, "open", "$name, $count", PLAIN_ROW, c, .Folder { path: path.clone() }, .Items { msg: .Folder { path: path.clone() } }) { mut v =>
+-            app.look.symbol(mut v, "sign", "folder.fill", 14.0, c.primary)
+-            let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.room(220.0))
++            v.row("round", ui.Box { w: .Fixed { pt: 40.0 }, h: .Fixed { pt: 40.0 }, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "sign", "folder.fill", 22.0, c.primary) }
++            let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.room(180.0))
+             app.look.say(mut v, "name", short, app.look.BODY, ui.FACE_REGULAR, c.text)
+             v.decorative()
+             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+             app.look.say(mut v, "count", count, app.look.SMALL, ui.FACE_REGULAR, c.soft)
+             v.decorative()
+-            app.look.symbol(mut v, "chevron", "chevron.right", 10.0, c.soft)
++            app.look.symbol(mut v, "chevron", "chevron.right", 19.0, c.soft)
+         }
+     }
+ }
+@@ -99,7 +96,7 @@ fn file_row(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
+     let (sign, one, two) = if e.file is .Some(f) { ("doc", f.label.clone(), s.file_summary(f)) } else if e.item is .Some(it) { let t = app.listing.item_title(it, s.words); (item_symbol(it.kind).clone(), t.0, t.1) } else { return }
+     v.row("file-${e.id}", ui.Box { h: .Fixed { pt: ROW }, gap: 4.0, align: .Center }) { mut v =>
+         menu_row(s, mut v, "open", "$one, $two", ROW, c, .Entry { id: e.id.clone() }, .Open { id: e.id.clone() }) { mut v =>
+-            app.look.symbol(mut v, "sign", sign, 14.0, c.soft)
++            if e.file is .Some(_) { round_of(mut v, "", sign, c) } else { v.row("round", ui.Box { w: .Fixed { pt: 40.0 }, h: .Fixed { pt: 40.0 }, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "sign", sign, 21.0, c.primary) } }
+             two_lines(mut v, one, two, s.room(130.0), c)
+             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+         }
+@@ -126,11 +123,11 @@ fn draw_ask_folder(s: App, mut v: ui.View<Msg>, path: str, c: app.look.Ink) {
  fn draw_move_to(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
      let here: Option<str> = if s.entry(id) is .Some(i) { folder_of(s.open.contents.entries[i]) } else { .None }
      // A folder is pressed and that is all: there is no other button than Cancel.
@@ -682,7 +800,12 @@ index 3123772..0895c1a 100644
              for n in 0..s.items.tree.all.len() + 1 {
                  let path = if n == 0 { "" } else { s.items.tree.all[n - 1].clone() }
                  let name = if n == 0 { s.t("Files") } else { path.clone() }
-@@ -141,8 +141,9 @@ fn draw_move_to(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
+-                v.row_ix(n, ui.Box { h: .Fixed { pt: 36.0 }, align: .Center }) { mut v =>
++                v.row_ix(n, ui.Box { h: .Fixed { pt: 48.0 }, align: .Center }) { mut v =>
+                     app.look.button(mut v, "to", name, .Link, here != .Some(path.clone()), c, .Items { msg: .MoveTo { id: id.clone(), folder: path } })
+                     v.describe_role(.MenuItem)
+                 }
+@@ -141,8 +138,9 @@ fn draw_move_to(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
  /// The + menu of the Files side (`VaultList.addMenu`): File and New Folder now; New Note comes with its
  /// screen.
  fn files_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
@@ -813,7 +936,7 @@ index 21c221b..a7ecd37 100644
              if !text.is_empty() { app.look.code(mut v, text, s.t("Vulti code"), std.num.max(std.num.min(296.0, s.h - 280.0), 120.0), c) }
              let name = it.fields.get_cloned("ssid") ?? ""
 diff --git a/screens/list.blood b/screens/list.blood
-index a462f18..c4df49e 100644
+index a462f18..27bbabc 100644
 --- a/screens/list.blood
 +++ b/screens/list.blood
 @@ -12,26 +12,27 @@ fn item_symbol(kind: str) -> str {
@@ -844,7 +967,7 @@ index a462f18..c4df49e 100644
 +                lock_button(s, mut v, false, c)
 +                v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
 +                if !s.items.files {
-+                    if s.shown.filter && s.sort != list_model.RETIRED { app.look.menu_icon(mut v, "kind", s.t("Show"), "line.3.horizontal.decrease.circle", c.soft, .Menu { which: MENU_KIND }) }
++                    if s.shown.filter && s.sort != list_model.RETIRED { app.look.button(mut v, "kind", s.t(if s.kind.to_u64() < KIND_NAMES.len() { KIND_NAMES[s.kind.to_u64()] } else { "All" }), .Link, true, c, .Menu { which: MENU_KIND }); v.describe_role(.PopUpButton) }
 +                    app.look.menu_icon(mut v, "sort", s.t("Sort"), "arrow.up.arrow.down", c.soft, .Menu { which: MENU_SORT })
 +                }
 +                inbox_button(s, mut v, 44.0, c.soft, c)
@@ -1582,7 +1705,7 @@ index 707da75..b9db06d 100644
  }
  
 diff --git a/state.blood b/state.blood
-index 999b7e3..de8cd04 100644
+index f1b6a65..a688a77 100644
 --- a/state.blood
 +++ b/state.blood
 @@ -81,6 +81,7 @@ pub fn Screen.kind(s: Screen) -> str {
@@ -1612,7 +1735,7 @@ index 999b7e3..de8cd04 100644
      Decoy { id: str, on: bool }
      DecoyRetired { on: bool }
      Delete { id: str }
-@@ -415,6 +421,9 @@ pub struct App {
+@@ -421,6 +427,9 @@ pub struct App {
      /// How many times more a Lock looks whether what is being saved is done (`App.settle`).
      patience: u64 = 0
      touched_at: u64 = 0
@@ -1622,7 +1745,7 @@ index 999b7e3..de8cd04 100644
      /// The vault was locked: the toolkit is to forget the pictures it holds.
      forget_pictures: bool = false
      /// And the texts of the frames before the lock screen, once the state has none of them (`on`).
-@@ -639,24 +648,26 @@ pub const HELD: str = "This can't be edited here. It is kept as it is."
+@@ -645,24 +654,26 @@ pub const HELD: str = "This can't be edited here. It is kept as it is."
  pub const UNFIT: str = "This can't be shown or copied here. It is stored whole."
  
  /// A row of two lines, and the line under it where another follows (reports/handoff/mac/ui/reference-mac.md).
@@ -1657,7 +1780,7 @@ index 999b7e3..de8cd04 100644
      if s.path.is_empty() || !(s.path[0] == .Settings || s.path[0] is .Sharing { .. } || s.path[0] is .System { .. }) { return .None }
      // The emergency key's form is a screen of its own (`model.screen`), wherever it was asked for.
      if s.path[s.path.len() - 1] is .System { page: .KeyForm { .. } } { return .None }
-@@ -672,10 +683,10 @@ pub fn App.page_wide(s: App) -> f32 { if s.sheet_page().is_some() { std.num.min(
+@@ -678,10 +689,10 @@ pub fn App.page_wide(s: App) -> f32 { if s.sheet_page().is_some() { std.num.min(
  pub fn App.page_high(s: App) -> f32 { if s.sheet_page() is .Some(h) { std.num.min(h, s.h - 16.0) } else { s.h } }
  
  /// Where the bar begins, clear of the window's own three buttons, whose centres are at 26, 49 and 72.
@@ -1671,7 +1794,7 @@ index 999b7e3..de8cd04 100644
  
  /// How many letter tiles stand beside one another.
  pub fn App.tiles_across(s: App) -> u64 { std.num.max(s.column() / TILE, 1.0).to_u64() }
-@@ -689,7 +700,7 @@ fn App.height_of(s: App, l: app.listing.Line) -> f32 {
+@@ -695,7 +706,7 @@ fn App.height_of(s: App, l: app.listing.Line) -> f32 {
      }
  }
  /// The same with the line between it and the next of its box.
@@ -1680,7 +1803,7 @@ index 999b7e3..de8cd04 100644
  fn is_row(l: app.listing.Line) -> bool { match l { .Entry { .. } | .Site { .. } | .More { .. } => true, _ => false } }
  
  /// Between the bar and the foot.
-@@ -700,9 +711,9 @@ fn App.pills_two(s: App) -> bool { s.sharing.ship.is_some() && !s.items.files &&
+@@ -706,9 +717,9 @@ fn App.pills_two(s: App) -> bool { s.sharing.ship.is_some() && !s.items.files &&
  fn App.pills_high(s: App) -> f32 { if s.pills_two() { PILLS + 38.0 } else if s.items.files && !s.items.folder.is_empty() { PILLS + 4.0 } else { PILLS } }
  
  /// Twenty under the bar, the pills, what is to be known, and Password health.
@@ -1692,7 +1815,7 @@ index 999b7e3..de8cd04 100644
  
  /// How high the lines over the list are together.
  pub fn App.over_list(s: App) -> f32 {
-@@ -858,6 +869,7 @@ pub fn App.can_save(s: App) -> bool {
+@@ -864,6 +875,7 @@ pub fn App.can_save(s: App) -> bool {
          .Item { .. } => !s.keeping() && s.item_can_save(),
          .SetupKey => !s.typed[KEY].is_empty()
          .AskVault => s.fields[WORD].value == "DELETE"
@@ -1700,7 +1823,7 @@ index 999b7e3..de8cd04 100644
          _ => true
      }
  }
-@@ -1072,7 +1084,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
+@@ -1078,7 +1090,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
          .PageDone => { while !s.path.is_empty() { s.up() } }
          .Find => { s.path = []; c.focus(s.search_id()) }
          .Escape => {
@@ -1709,7 +1832,7 @@ index 999b7e3..de8cd04 100644
              else if s.sheet != .None { cancel(mut s) }
              else if !s.path.is_empty() { s.up() }
              else if !s.fields[SEARCH].value.is_empty() { s.fields[SEARCH].set(""); s.anew() }
-@@ -1082,7 +1094,10 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
+@@ -1088,7 +1100,10 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
              s.menu = if s.menu == which { 0 } else { which }
              if s.menu == MENU_KIND && s.open.there() { s.ways = try { app.listing.ways(s.open.index)? } catch { app.call.Fault { .. } => [] } }
          }
@@ -1721,7 +1844,7 @@ index 999b7e3..de8cd04 100644
          .UploadPhoto => { s.menu = 0; if s.screen == .EmergencyPicture && s.picture.is_none() && !s.hiding && s.asks.is_empty() { s.ask(.Run, .Photos { most: 1 }, .Way { wanted: .Photo }) } }
  
          .Add => { s.menu = 0; if s.open.there() { s.close_form(); s.sheet = .Login { id: "" } } else { add_locked(mut s) } }
-@@ -1095,7 +1110,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
+@@ -1101,7 +1116,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
          .ToSetupKey => { s.code_error = ""; s.typed[KEY].wipe(); s.under = std.mem.replace(mut s.sheet, .SetupKey) }
          .AddKey => if s.sheet == .SetupKey { s.todo.push(.AddKey) },
          .NoCode => { if std.mem.replace(mut s.totp, .None) is .Some(t) { let x = t; std.text.zeroize(mut x.secret) } }
@@ -1730,7 +1853,7 @@ index 999b7e3..de8cd04 100644
          .Factor { method } => { s.menu = 0; s.factor = method }
          .Choose { at } => if at < TYPED { s.choosing = at; s.menu = MENU_CHOICE },
          .Chosen { value } => { s.menu = 0; if s.choosing < TYPED { let _ = s.typed[s.choosing].set(value) } }
-@@ -1233,12 +1248,21 @@ fn get_pressed(mut s: App, decoy: bool) {
+@@ -1239,12 +1254,21 @@ fn get_pressed(mut s: App, decoy: bool) {
      s.todo.push(if decoy { .Items { work: .GetDecoy } } else { .Get })
  }
  
@@ -1753,10 +1876,10 @@ index 999b7e3..de8cd04 100644
      else { s.close_form() }
  }
 diff --git a/work.blood b/work.blood
-index cf5c03b..90077cd 100644
+index b559bea..16bdf91 100644
 --- a/work.blood
 +++ b/work.blood
-@@ -314,6 +314,13 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
+@@ -323,6 +323,13 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
              e.retired_at = if on { s.now } else { 0 }
              s.change_one(e.twin(), .Nothing)
          }

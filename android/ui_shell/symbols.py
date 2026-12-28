@@ -20,6 +20,8 @@ SAME = {
     "Warning": "exclamationmark.triangle exclamationmark.triangle.fill", "Phone": "iphone", "Computer": "laptopcomputer laptopcomputer.and.iphone desktopcomputer", "Delete": "trash trash.fill"}
 OWN = {     # on a grid of 24
     "book": "M18,2H6c-1.1,0 -2,0.9 -2,2v16c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V4c0,-1.1 -0.9,-2 -2,-2zM6,4h5v8l-2.5,-1.5L6,12V4z",
+    "tablecells": "M20,4H4c-1.1,0 -2,0.9 -2,2v12c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V6c0,-1.1 -0.9,-2 -2,-2zM8,18H4v-3h4v3zM8,13H4v-3h4v3zM14,18h-4v-3h4v3zM14,13h-4v-3h4v3zM20,18h-4v-3h4v3zM20,13h-4v-3h4v3z",
+    "ellipsis": "M6,10a2,2 0 1,0 0,4a2,2 0 1,0 0,-4zM12,10a2,2 0 1,0 0,4a2,2 0 1,0 0,-4zM18,10a2,2 0 1,0 0,4a2,2 0 1,0 0,-4z",
     "minus": "M19,13H5v-2h14v2z", "chevron.down": "M7.41,8.59L12,13.17l4.59,-4.58L18,10l-6,6 -6,-6z", "chevron.up": "M7.41,15.41L12,10.83l4.59,4.58L18,14l-6,-6 -6,6z",
     "chevron.up.chevron.down": "M12,5.83L15.17,9l1.41,-1.41L12,3 7.41,7.59 8.83,9 12,5.83zM12,18.17L8.83,15l-1.41,1.41L12,21l4.59,-4.59L15.17,15 12,18.17z",
     "circle.fill": "M12,4a8,8 0 1,0 0,16a8,8 0 1,0 0,-16z", "square.and.arrow.up": "M11,16h2V7.83l2.59,2.58L17,9l-5,-5 -5,5 1.41,1.41L11,7.83zM5,18h14v2H5z",
