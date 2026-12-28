@@ -143,6 +143,9 @@ CASES = [ # name, file, old, new, tests that must fail
  ("text: the pitch of a run read from the tracking", "pkg/ui/ui_clips.h", "(lane1 >> 19u) & 0xFFFu", "(lane1 >> 8u) & 0xFFFu", "pkg/ui/mac_text_tests.blood"),
  ("text: close lines get no more room", "pkg/ui/ui_clips.h", "return fmaxf(h, fminf(lines * line_h + 0.5f, 1e7f));", "(void)lines; return h;", "pkg/ui/mac_text_tests.blood"),
  ("text: later lines at the face's own height", "pkg/ui/mac/metal_mac.m", "if (pitch > 0.0f) by = tr->rect[1] + frame_h - first_y + (float)(first + li) * pitch;", "", "pkg/ui/mac_text_tests.blood"),
+ ("ahead: another letter found", "pkg/ui/mac/glyph_ahead.h", "if (g->glyph == glyph && g->bin == (bin & 3u)) return g;", "if (g->bin == (bin & 3u)) return g;", "pkg/ui/mac_text_tests.blood"),
+ ("ahead: every weight of a fade is made", "pkg/ui/mac/glyph_ahead.h", "pass < 2u && p->sets < UI_AHEAD_SETS;", "pass < 2u;", "pkg/ui/mac_text_tests.blood"),
+ ("ahead: the next page's red is not thought of", "pkg/ui/mac/glyph_ahead.h", "(uint32_t)(pass == 0u ? p->seen[i] : p->weights)", "(uint32_t)p->seen[i]", "pkg/ui/mac_text_tests.blood"),
  ("signs: blended in linear light", "pkg/ui/mac/shaders.metal.inc", "return tint * (txb_sign_coverage(tex.a, tint) * clip_cov);", "return tint * (tex.a * clip_cov);", "pkg/ui/mac_text_tests.blood"),
  ("signs: always taken to be on a dark ground", "pkg/ui/mac/shaders.metal.inc", "0.7152f, 0.0722f))), 0u);", "0.7152f, 0.0722f))), 2u);", "pkg/ui/mac_text_tests.blood"),
 ]

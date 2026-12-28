@@ -242,3 +242,22 @@ Blood's own words have the same ink in both looks (508 and 506), so text already
 Linux: whole suite 2,272 tests run, 3 fail: the known C23 one, and two that ask for the rebuilt shader library (point 1). Seven broken copies, seven caught.
 
 Not known here: the exact thickness CoreGraphics gives a coloured ink (four steps; black, white and grays are exact, red should be within 3%), and whether `kCGImageAlphaOnly` with smoothing gives the thickness AppKit has. The first test answers both.
+
+## 5l. After your run of 5k (`vulti/ui-text` `2224d653`; about 15 minutes)
+
+| Yours | Done |
+|---|---|
+| Old shader library | Yours is committed; `--check` passes. The shaders have not changed since: no rebuild |
+| `color_emoji` | The **test**: another ink may upload the ten letters again, emoji never |
+| Trim cap | The **test**: a letter may be one pixel taller at its top, as Swift's is; the other way still counts as a fault |
+| `mac_sign_test.cc` | Your diff |
+| First opening 7.68 → 8.29 ms | Once the window has been quiet for 50 ms, a thread rasters letters and digits of the faces and weights in use; a frame takes them from there |
+| Red 6 % short in the dark | Eight weights in place of four |
+
+1. `mac_smoke_tests`, 9 of 9 wanted; `mac_text_tests`, 3 of 3. New line `glyph_ahead: rasters in the frame=0, without it=…, same pixels=yes`. If a few are left, send the number: SF then has another form of a letter there.
+2. First opening of a login's page, e83a66ea and this in turns, 14 each. Wanted: 7.68 or less. The list must have been open for a second. If it is not reached, send `submit` and where Instruments sees the time: that glyphs are the cause is still a guess of ours.
+3. Start to the first frame, 6 each: your 8 ms were not settled. The thread begins after the first frame, so it should not touch it.
+4. Scrolling (work a frame, 95th percentile) in the first three seconds after the start, when the thread works, and memory with the list open: at most about 2 MB more.
+5. Ink of the red words again: 0.98 or more in the dark.
+
+Linux: 2,272 tests, 1 fails (the known C23 one); ten broken copies, all caught. The glyph code is type-checked against stubs (`mac/ui-probes/render/check-ahead.sh`), not run.
