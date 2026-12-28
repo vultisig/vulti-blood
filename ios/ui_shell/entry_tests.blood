@@ -41,3 +41,32 @@ test "a folder that cannot be is refused, and a window that is gone answers noth
         assert app.opened([0xFF, 0xFE]) == 0
     }
 }
+
+// Check the actual queue before a frame consumes the notice. No peer or key picture is needed.
+fn lock_waiting(h: u64) -> bool {
+    let at = std.hot.with_box_mut<app.Phone, u64>(h, |mut d: app.Phone| -> u64 { d.kept })
+    std.hot.with_box_mut<app.Kept, bool>(at, |mut k: app.Kept| -> bool {
+        std.sync.Shared.with_mutex<Vec<ui_shell.lock_on.Event>, bool>(k.told, |mut t: Vec<ui_shell.lock_on.Event>| -> bool {
+            t.len() == 1 && t[0] is .ScreenLocked
+        })
+    })
+}
+
+test "backgrounding defers the lock during pairing but not once linked" {
+    provide { ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let dir = std.r#test.TempDir.with_prefix("phone")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let r = app.phone_walk.Rig.open(dir.join("test")?)
+        assert r.h != 0
+        std.hot.with_box_mut<app.Phone, ()>(r.h, |mut d: app.Phone| { d.front.s.flow.turn = .Hello })
+        assert app.phone_busy(r.h)
+        app.phone_left(r.h)
+        assert !lock_waiting(r.h)
+        std.hot.with_box_mut<app.Phone, ()>(r.h, |mut d: app.Phone| { d.front.s.flow.turn = .Linked })
+        assert !app.phone_busy(r.h)
+        app.phone_left(r.h)
+        assert lock_waiting(r.h)
+        std.hot.with_box_mut<app.Phone, ()>(r.h, |mut d: app.Phone| { d.front.s.flow.turn = .None })
+        assert r.close()
+    }
+}
