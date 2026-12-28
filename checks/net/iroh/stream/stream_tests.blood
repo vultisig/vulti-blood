@@ -462,6 +462,7 @@ test "queued owner bounds launches and peer bytes and coalesces cancellation wit
 }
 
 priv layer PreparedFixture: Transport {
+    fn incoming(node: iroh_node.Node) -> Option<(iroh_node.Kind, ReadyPeer)> { .None }
     fn prepared(peer: str) -> Option<ReadyPeer> {
         if peer != "test.invalid" { return .None }
         let connection = bquic.synthetic(move [7, 8], 3, false)
@@ -527,6 +528,7 @@ test "idle runner retires its node and releases capacity" {
 /// Replenish the event queue on every turn. Bound even a broken runner's
 /// work so a regression fails an assertion instead of hanging the suite.
 priv layer AlwaysBusy(token: std.tasks.CancelToken): Transport needs { std.tasks.Tasks } {
+    fn incoming(node: iroh_node.Node) -> Option<(iroh_node.Kind, ReadyPeer)> { .None }
     fn prepared(peer: str) -> Option<ReadyPeer> {
         let connection = bquic.synthetic(move [], 0, false)
         connection.post(.Connected)
@@ -561,5 +563,66 @@ test "cancelled busy runner disposes the peer before another turn" {
             }
         }
         assert !n.live() && !p.registered(id) && hub.close()
+    }
+}
+
+priv struct Offers { taken: u64 = 0, disposed: u64 = 0 }
+
+priv layer InboundFixture(counts: std.sync.Shared<std.sync.Mutex<Offers>>): Transport {
+    fn prepared(peer: str) -> Option<ReadyPeer> { .None }
+    fn incoming(node: iroh_node.Node) -> Option<(iroh_node.Kind, ReadyPeer)> {
+        let index = counts.with_mutex({ mut c =>
+            // The runner owns only one slot and must release it before
+            // asking for a replacement, including after a refused stream.
+            assert c.taken == c.disposed
+            if c.taken == 3 { 0u64 } else { c.taken += 1; c.taken }
+        })
+        if index == 0 { return .None }
+        let stream = bquic.Stream { id: 1, direction: if index == 1 { bquic.Dir.Uni } else { bquic.Dir.Bidi } }
+        let kind = if index == 2 { iroh_node.Kind.Sync } else { iroh_node.Kind.Qr }
+        let connection = bquic.synthetic(move [9], 1, false)
+        connection.post(.Readable { stream })
+        .Some((kind, ReadyPeer { connection: move connection, stream }))
+    }
+    fn poll(mut connection: bquic.Connection, changed: bool) {}
+    fn event(mut connection: bquic.Connection, event: bquic.Event) -> bool { false }
+    fn dispose(move connection: bquic.Connection) {
+        connection.release()
+        counts.with_mutex({ mut c => c.disposed += 1 })
+    }
+}
+
+test "runner rejects unidirectional offers and admits two incoming kinds through one slot" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 1, per_stream: 2, total: 2, peer_bytes: 16 }) else { assert false; return }
+        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(1) }
+        let b = iroh_node.app_open()
+        let h = iroh_node.app_attach(b, n)
+        scope {
+            let task = fork {
+                let counts = std.sync.Shared.new_mutex<Offers>(Offers {})
+                defer counts.release_mutex()
+                let admitted = provide { InboundFixture(counts) } {
+                    match hub.claim(n, 1, 1) {
+                        .Some(runner) => runner.run(5_000_000_000),
+                        .None => 0u64,
+                    }
+                }
+                admitted == 2 && counts.with_mutex({ mut c => c.taken == 3 && c.disposed == 3 })
+            }
+            provide { QueuedOwner(hub), PumpWorker } {
+                for i in 0..2 {
+                    let kind = if i == 0 { 1u8 } else { 0u8 }
+                    let conn = iroh_node.app_accept(b, h, kind)
+                    assert conn != 0
+                    let out: Vec<u8> = [0]
+                    assert iroh_node.app_read(b, conn, mut out) == 1 && out == [9]
+                    if i == 0 { iroh_node.app_end(b, conn) }
+                }
+                iroh_node.app_close(b)
+            }
+            assert std.tasks.Task.join_ok(move task)
+        }
+        assert !n.live() && hub.close()
     }
 }

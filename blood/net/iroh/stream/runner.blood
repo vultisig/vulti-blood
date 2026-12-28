@@ -8,6 +8,9 @@ pub linear struct ReadyPeer {
 /// One stream per connection. Callbacks must never block. The owner
 /// supplies already prepared peers and wakes the pump for external work.
 pub service Transport {
+    /// Transfer one established peer with its owner-selected kind. Leave
+    /// additional peers queued at the source until the next free slot.
+    fn incoming(node: iroh_node.Node) -> Option<(iroh_node.Kind, ReadyPeer)>
     fn prepared(peer: str) -> Option<ReadyPeer>
     fn poll(mut connection: bquic.Connection, changed: bool)
     fn event(mut connection: bquic.Connection, event: bquic.Event) -> bool
@@ -72,6 +75,19 @@ pub fn Runner.run(move runner: Runner, idle_ns: u64) -> u64 needs { Transport, s
             },
         }
         if !done {
+            // Admit at most one incoming stream per turn after commands.
+            // Keep the transport source backpressured while all slots are full.
+            if peers.len() < slots && node.live() {
+                if Transport.incoming(node) is .Some((kind, ready)) {
+                    let ReadyPeer { connection, stream } = move ready
+                    let candidate = driver.peer(move connection)
+                    if candidate.routes.incoming(node, kind, stream).is_some() {
+                        peers.push_linear(move candidate)
+                        admitted += 1
+                    } else { Transport.dispose(candidate.detach()) }
+                    busy = true
+                }
+            }
             for i in 0..peers.len() { Transport.poll(mut peers[i].connection, changed) }
             match driver.drive(mut peers, quantum, passes) {
                 .Stopped | .Unrouted { .. } => done = true,

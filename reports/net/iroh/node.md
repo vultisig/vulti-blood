@@ -756,3 +756,26 @@ Linux Blood 0.0.25 (store #e480e909), one job, passed the offline real
 bquic source check. Native debug and release each reported the following.
 
     ok listed=0 picked=17 executed=17 passed=17 failed=0 skipped=0 refused=0
+
+## Incoming admission for prepared peers
+
+A nonblocking `Transport.incoming(node)` can now supply one established
+connection, bidirectional stream and owner-selected kind. The runner checks
+for a live node and a free peer slot after processing a command. It takes
+at most one offer per turn. The existing `Routes.incoming` registers the
+queues and route before publishing the ticket to `app_accept`. Rejected
+peers are detached and disposed of immediately. The runner's admitted
+count includes both incoming and outgoing peers.
+
+The synthetic test offers an invalid unidirectional stream, then Sync and
+QR on separate connections through a single slot. It checks both reads,
+disposal before the next offer, three disposals in total, two successful
+admissions and closure on app shutdown. The owner still needs to bound
+its own queue and wake the pump when a prepared peer becomes available.
+Production connection establishment, stream classification and multiple
+streams per connection remain outside this step.
+
+Linux Blood 0.0.25 (store #e480e909) passed the offline real bquic source
+check. Single-job synthetic debug and release each reported the following.
+
+    ok listed=0 picked=18 executed=18 passed=18 failed=0 skipped=0 refused=0
