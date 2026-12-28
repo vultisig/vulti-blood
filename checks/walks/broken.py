@@ -13,7 +13,7 @@ COPIES = [
     ("a save while locked is not written, and said to be", "core/inbox.blood", 'if !app.device.Disk.write("$at.bin", item) { fail app.stored.unwritten() }', "", ("1", "2"), "LOST"),
     ("Lock leaves what was typed", "state.blood", "    for t in mut s.typed { t.wipe() }\n", "", ("1",), "secret"),
     ("Lock leaves the page that was open", "state.blood", "    s.path = []\n    s.menu = 0\n    s.letter = \"\"\n", "    s.menu = 0\n    s.letter = \"\"\n", ("1",), "page"),
-    ("an edit keeps the old password", "work.blood", "        e.password = vault.text.own(password)\n", "        e.password = vault.text.own(before.password)\n", ("1", "2"), "LOST"),
+    ("an edit keeps the old password", "work.blood", "        e.password = vault.text.own(password)\n", "        e.password = vault.text.own(before.password)\n", ("1", "2"), "password"),
     ("opening a page changes the login", "state.blood", "            s.use_now(id)\n            s.hide()\n            s.path.push(.Entry { id })", "            s.use_now(id)\n            s.hide()\n            s.todo.push(.Retire { id: id.clone(), on: true })\n            s.path.push(.Entry { id })", ("1",), "looks"),
     ("Delete takes the wrong one", "state.blood", "s.todo.push(.Delete { id: i }); s.sheet = .None; s.up()", "let other = if s.open.contents.entries.len() > 1 && s.open.contents.entries[0].id == i { s.open.contents.entries[1].id.clone() } else { s.open.contents.entries[0].id.clone() }; s.todo.push(.Delete { id: other }); s.sheet = .None; s.up()", ("1",), "Delete was said"),
     ("a text is cut inside a character", "screens/scan.blood", "    let link = is_setup_link(t)\n", "    let link = t.len() >= 10 && t[0..10] == \"otpauth://\"\n", ("1", "2"), "TRAP"),
@@ -26,7 +26,8 @@ COPIES = [
 ]
 # Those of the screens sessions, each a patch from the top of the repository: any fault said counts.
 for f in sorted((here / "broken").glob("*/*.patch")):
-    if f.stem != "04-list-stale": COPIES.append((f"{f.parent.name}/{f.stem}", f, "", "", ("1", "2", "1h"), ""))
+    # 04: above, for main as it is. 20: it shows in the memory alone, and memory.py is for that.
+    if f.stem not in ("04-list-stale", "20-note-after-lock"): COPIES.append((f"{f.parent.name}/{f.stem}", f, "", "", ("1", "2", "1h"), ""))
 bad = 0; out.mkdir(parents=True, exist_ok=True)
 subprocess.run([here / "build.sh", ws, out / "none", "--check"], check=True, stdout=subprocess.DEVNULL)
 # The unbroken app beside each: a fault that it says of the same walk is the model's own, and no broken copy is noticed by it.
