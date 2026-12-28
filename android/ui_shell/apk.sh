@@ -8,7 +8,12 @@ bt=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -n 1) pf=$(ls -d "$ANDROID_HOME"
 src=$(find "$here/java" -name '*.java')
 # APP_ID=...: another name, to have two side by side. TEST_KEYS=1: keys that lie open in a file, for a test vault that was made elsewhere.
 [ -z "${TEST_KEYS:-}" ] || src="$(printf '%s\n' $src | grep -v /DeviceKeys.java) $here/emulator/keys/DeviceKeys.java"
-javac -nowarn -source 17 -target 17 -cp "$pf/android.jar" -d "$w/c" $src $(find "$BLOOD_SRC/pkg/ui/android/java" -name '*.java')
+# TEST_BROWSER=package:sha256: one more browser that AutoFill serves, in a test build alone, as the app's own debug build has it.
+if [ -n "${TEST_BROWSER:-}" ]; then
+    sed "s/Map.of(/new java.util.HashMap<>(Map.of(/; s/\(319b04\"))\);/\1) {{ put(\"${TEST_BROWSER%%:*}\", Set.of(\"${TEST_BROWSER##*:}\")); }};/" "$here/java/com/vulti/blood/Form.java" > "$w/Form.java"
+    src="$(printf '%s\n' $src | grep -v /Form.java) $w/Form.java"
+fi
+javac -nowarn -encoding UTF-8 -source 17 -target 17 -cp "$pf/android.jar" -d "$w/c" $src $(find "$BLOOD_SRC/pkg/ui/android/java" -name '*.java')
 "$bt/d8" --release --lib "$pf/android.jar" --min-api 31 --output "$w" $(find "$w/c" -name '*.class')
 "$(ls "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin/llvm-strip)" --strip-unneeded -o "$w/lib/$abi/libapp.so" "$so"
 "$bt/aapt2" compile --dir "$here/res" -o "$w/res.zip"

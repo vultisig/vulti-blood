@@ -53,7 +53,6 @@ mac	55	linux	part	blood/ui_app/tests/screens_tests.blood	test "adding: nothing t
 mac	56	linux	part	blood/ui_app/tests/ways_tests.blood	test "a store that takes longer than a moment is told over the list, and no more when it is made"	Preparing line only; "Syncing with your other device" not asserted
 mac	57	linux	yes	blood/ui_app/tests/link_code_tests.blood	test "the foot's line: one way said once, else each its own, and none where it is not known"	
 mac	58	linux	yes	blood/ui_app/tests/screens_tests.blood	test "a save that is refused says so in the form, which keeps what was typed; a row out of view is reached"	
-mac	60	linux	yes	blood/ui_app/pair.sh	both "$R/unlockA.txt" "$R/unlockB.txt"	unlockB edits a password, both sides compare it
 mac	61	linux	part	blood/ui_app/walk.sh	run main "$R/login.txt" "$R/items.txt" "$R/get.txt" "$here/scripts/got.txt" "$R/edit.txt" "$R/look.txt" "$R/decoy.txt"	edit.txt presses Delete twice; nothing asserts the login is gone
 mac	63	linux	yes	blood/ui_app/walk.sh	run reopen first.txt "$R/again.txt" "$R/delete.txt"	again.txt compares the notes after reopening
 mac	64	linux	part	blood/ui_app/tests/whole_tests.blood	test "a login, opened in its form and saved as it is: every field is byte for byte what was stored"	addresses kept through the form; typing one and Get by it not tested
@@ -171,7 +170,6 @@ mac	186	linux	part	blood/ui_app/tests/d_fill_tests.blood	the browser saves, edit
 mac	187	linux	part	blood/ui_app/tests/d_work_tests.blood	the popup's asks while the vault is open: each after one check	Password and options; filling the field not run
 mac	188	linux	part	blood/ui_app/tests/d_work_tests.blood	the popup's asks while the vault is open: each after one check	Cards given to the page; no page filled
 mac	189	linux	part	blood/ui_app/tests/d_ways_tests.blood	a page's 2FA field while both devices are locked	App side; member asking owner in asks_tests; no page
-mac	190	linux	part	blood/ui_app/tests/d_work_tests.blood	the popup's save, edit, 2FA code and use of a login	Setup key text; a QR image from a page not decoded here
 mac	191	linux	part	blood/ui_app/tests/d_work_tests.blood	the popup's save, edit, 2FA code and use of a login	App side only
 mac	193	linux	part	blood/ui_app/helpers-check.py	"a script on the socket gets nothing"	Refusal by path on Linux; macOS signatures not testable
 mac	194	linux	part	blood/ui_app/tests/d_settings_tests.blood	Settings and the steps for each browser at every size of the window	Row shown; opening System Settings not pressed
@@ -367,7 +365,6 @@ mac	179	mac	part	reports/handoff/mac/ui/parity-mac.md	- secret-new and ssh-new i
 mac	180	mac	part	reports/handoff/mac/ui/screens-mac-2.md	| `account-door` | 2 of 2 | "came in: ssh-add (zsh)"	probe of the socket only; no signing
 mac	182	looks	no	reports/handoff/mac/ui/parity-mac.md	**Missing:** Help: Unlocking on home-no-vault; Copy prompt	"Filling in browsers" help in Settings
 mac	182	mac	part	reports/handoff/mac/ui/screens-mac-3.md	| Settings | the Safari row has a "Settings" button where the Swift has help	rows seen in Settings; steps not opened
-mac	193	mac	part	reports/handoff/mac/ui/shell-mac.md	- **Caller checks: right in all five.** One let in, four refused.	shell probe, not the app with its helpers
 mac	208	looks	no	reports/handoff/mac/ui/parity-mac.md	| health | yes | 22.73 | 22.84 | 23.00 | 23.23 | 54 | 19.5: text "Reused and weak password	
 mac	208	mac	yes	reports/handoff/mac/ui/screens-mac-3/walk-items.txt	AXButton Reused, 2 logins · 1 passwords	walk
 mac	212	looks	no	reports/handoff/mac/ui/parity-mac.md	| activity | yes | 2.96 | 23.59 | 5.03 | 23.64 | 24 | 14.5: text "Activity", ink right edg	
@@ -420,7 +417,6 @@ android	59	built	part	reports/android/ui-plan.md	unlocking with the emergency co
 android	59	linux	part	reports/android/ui-plan.md	unlocking with the emergency code, the list, scrolling it, a login's page	a login's page seen on the emulator
 mac	65	built	part	blood/ui_app/screens/list.blood	menu_item(mut v, "none", s.t("No label"), s.label.is_empty()	no label of one's own can be given
 mac	62	built	part	blood/ui_app/screens/list.blood	if e.retired_at != 0 { said.push(	the list row says 'Retired' to a screen reader, shows no tag
-mac	192	built	no	mac/ui-shell/extensions/Safari.m	and its socket is its own (safari-probe.sock).	a probe only; the app opens no Safari socket
 mac	20	built	yes	blood/ui_app/tests/camera_tests.blood	test "why there is no picture: not allowed, with the way to the settings	camera stubbed on Linux
 mac	4	built	yes	blood/ui_app/tests/camera_tests.blood	test "a key's check has the camera on a page of its own	camera stubbed on Linux
 mac	8	built	yes	blood/ui_app/tests/camera_tests.blood	test "the Scan page has the camera while it is up	camera stubbed on Linux
@@ -742,7 +738,6 @@ windows	168	built	part	reports/windows/plan.md	**links**, the screens unchanged;
 windows	169	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	171	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	179	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	182	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	208	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	209	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	210	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
@@ -1181,14 +1176,9 @@ linux	218	built	part	reports/linux/plan.md	The other rows are the shared screens
 linux	219	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
 linux	220	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
 linux	221	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
-windows	14	built	part	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	no camera on Windows yet
-windows	19	built	part	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	no camera on Windows yet
 windows	40	built	part	reports/windows/plan.md	| Files dropped on the window | **seen under Wine**: a file and a folder dragged by OLE	drop code there; drop on the locked home not tried
-windows	92	built	part	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	no codes/text from photos yet
-windows	101	built	part	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	no PDF preview
 windows	104	built	part	reports/windows/plan.md	| Files dropped on the window | **seen under Wine**: a file and a folder dragged by OLE	files and folders on the open vault; Open With not said
 windows	127	built	part	reports/windows/plan.md	| A file dragged out | none | not planned: the released app has none here |	no drag out
-windows	149	built	no	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	not begun on Windows
 windows	170	built	yes	reports/windows/plan.md	| The daily reminder | the tray message, once a day after 10:00.	says "on this Mac"
 windows	104	linux	part	reports/windows/plan.md	the folder came into the vault with the one inside it	drop seen under Wine; not Windows
 windows	170	linux	part	checks/windows/reminder.sh	# reminder.sh VULTI N      when the daily reminder is shown	rule against Reminder.kt under Wine; not Windows
@@ -1213,7 +1203,6 @@ chrome	190	linux	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in rang
 chrome	201	linux	part	checks/ext/chrome/blood_app.mjs	const got = await this.tool("check_signin", { login_id:	agent asks, fills and checks in real Chromium
 chrome	202	linux	part	checks/ext/chrome/blood_app.mjs	const got = await this.tool("check_signin", { login_id:	agent asks, fills and checks in real Chromium
 safari	192	linux	part	blood/ext/safari/safari_tests.blood	test "a message goes out whole and its answer comes back	socket framing only; no Safari, no popup
-safari	192	built	part	reports/ext/mac.md	Nothing here has run on a Mac: the Mac's sources were compiled on Linux	compiled to the linker only; door patch not on main
 wear	16	linux	part	reports/wear/linux.md	| The released app's own engine tests, part `cosign`	engine tests 151/151 on Blood, Linux x86; app not run
 wear	16	built	part	reports/wear/linux.md	**On arm64-v8a the watch's 22 calls answer as the Rust does	arm64 core only; not run on a watch; no armv7
 wear	173	linux	part	reports/wear/linux.md	| The released app's own engine tests, part `cosign`	engine tests 151/151 on Blood, Linux x86; app not run
@@ -1440,34 +1429,21 @@ android	170	built	part	reports/android/ui-plan.md	| Reminder at 10:00 for saves 
 android	211	built	part	reports/android/ui-plan.md	| Breach check, help pages from the web | built, not run	built, not run
 android	90	built	no	reports/android/ui-plan.md	| Reading a card or an ID by camera (PaddleOCR on ONNX Runtime)	card/ID/licence reading not begun
 android	92	built	no	reports/android/ui-plan.md	| Reading a card or an ID by camera (PaddleOCR on ONNX Runtime)	card/ID/licence reading not begun
-android	83	built	no	reports/android/ui-plan.md	not begun. Kotlin or Java shells round the Blood core	otpauth links, passkeys for other apps and Open with: not begun
-android	86	built	no	reports/android/ui-plan.md	not begun. Kotlin or Java shells round the Blood core	otpauth links, passkeys for other apps and Open with: not begun
-android	87	built	no	reports/android/ui-plan.md	not begun. Kotlin or Java shells round the Blood core	otpauth links, passkeys for other apps and Open with: not begun
-android	104	built	no	reports/android/ui-plan.md	not begun. Kotlin or Java shells round the Blood core	otpauth links, passkeys for other apps and Open with: not begun
 android	16	built	no	reports/android/ui-plan.md	| The watch (Wear OS), and it helping to unlock over Bluetooth	not begun
 android	174	built	no	reports/android/ui-plan.md	| The watch (Wear OS), and it helping to unlock over Bluetooth	not begun
 android	214	built	no	reports/decisions.md	skip iroh for now and just focus on tailcat parity (direct and	iroh is parked
-android	194	built	no	reports/android/ui-plan.md	not begun. Kotlin or Java shells round the Blood core	AutoFill not begun
 android	15	built	part	reports/android/ui-plan.md	| Picture key: drawn pictures, or a picture of one	both only begin on the emulator
 android	126	built	part	reports/android/ui-plan.md	| Picture key: drawn pictures, or a picture of one	both only begin on the emulator
-android	AND-1	built	no	reports/android/ui-plan.md	not begun. Kotlin or Java shells round the Blood core	share sheet and vulti.org links not begun
-android	AND-2	built	no	reports/android/ui-plan.md	not begun. Kotlin or Java shells round the Blood core	share sheet and vulti.org links not begun
-android	AND-7	built	no	reports/android/ui-plan.md	not begun. Kotlin or Java shells round the Blood core	share sheet and vulti.org links not begun
 android	AND-3	built	no	reports/android/ui-plan.md	| The watch (Wear OS), and it helping to unlock over Bluetooth	watch not begun
 android	AND-8	built	no	reports/android/ui-plan.md	| The watch (Wear OS), and it helping to unlock over Bluetooth	watch not begun
 android	AND-5	built	no	reports/android/ui-plan.md	| Reading a card or an ID by camera (PaddleOCR on ONNX Runtime)	card/ID reading not begun
 android	AND-9	built	no	android/ui_shell/phone.blood	.Finder { .. } | .SiteIn { .. } | .OpenAtLogin { .. } | .InstallExtension	PhonePhoto answers No
 android	AND-11	built	yes	android/ui_shell/java/com/vulti/blood/Main.java	getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);	not in debuggable builds; not seen on a phone
 android	AND-12	built	part	android/ui_shell/java/com/vulti/blood/Main.java	if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);	door built; not seen
-windows	183	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and native host in the installer; no browser registration or browser run
-windows	184	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and native host in the installer; no browser registration or browser run
 windows	185	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and native host in the installer; no browser registration or browser run
 windows	186	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and native host in the installer; no browser registration or browser run
 windows	187	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and native host in the installer; no browser registration or browser run
 windows	188	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and native host in the installer; no browser registration or browser run
-windows	189	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and native host in the installer; no browser registration or browser run
-windows	190	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and native host in the installer; no browser registration or browser run
-windows	191	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and native host in the installer; no browser registration or browser run
 windows	193	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	caller checked by process and place; no report file of the real-Windows run
 windows	198	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and vulti-mcp.exe built; no agent run reported
 windows	199	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and vulti-mcp.exe built; no agent run reported
@@ -1532,8 +1508,48 @@ autofill	72	linux	part	ios/ext/check/sheet_test.c	// A generated one is shown, a
 autofill	72	built	part	ios/ext/sheet.blood	.Add => if what == REVEAL { s.reveal = !s.reveal } else if what == GENERATE {	in the iOS share sheet; never compiled by Apple
 mac	51	mac	yes	reports/handoff/mac/ui/system-mac-11.md	- **The site's page does not crash**: 10 of 10 with 4 accounts, 10 of 10 with 2	site page opened under its letter in the Blood app
 mac	51	looks	no	reports/handoff/mac/ui/system-mac-11.md	The page is still two plain lines a row, without the Swift page	box width matches; no head, discs or dates
-mac	22	mac	part	reports/handoff/mac/ui/system-mac-11.md	**FAULT: if the save was stuck before the	Lock works; an edit under a stuck save is lost silently, 4 of 4
 mac	59	linux	part	reports/walks/README.md	| 4 | 2026-12-27, seeds 21015 (two devices) and 21020 (three) |	open fault: revealed value stays old after password changes; mend not applied
 linux	59	linux	part	reports/walks/README.md	| 4 | 2026-12-27, seeds 21015 (two devices) and 21020 (three) |	open fault: revealed value stays old after password changes; mend not applied
 mac	59	built	part	reports/walks/README.md	| open; a mend is proposed in `checks/walks/mends/reveal.patch`	a revealed value stays old after the password changes
-mac	60	built	part	reports/handoff/mac/ui/system-mac-11.md	**FAULT: if the save was stuck before the vault's own file, the edit is lost without a word**	disk that does not answer: the edit is lost, nothing said
+windows	14	built	part	reports/windows/plan.md	| Accounts of one PC, camera, codes in photos, PDF, Wi-Fi | not begun |	no camera on Windows yet
+windows	19	built	part	reports/windows/plan.md	| Accounts of one PC, camera, codes in photos, PDF, Wi-Fi | not begun |	no camera on Windows yet
+windows	92	built	part	reports/windows/plan.md	| Accounts of one PC, camera, codes in photos, PDF, Wi-Fi | not begun |	no codes/text from photos yet
+windows	101	built	part	reports/windows/plan.md	| Accounts of one PC, camera, codes in photos, PDF, Wi-Fi | not begun |	no PDF preview
+windows	149	built	no	reports/windows/plan.md	| Accounts of one PC, camera, codes in photos, PDF, Wi-Fi | not begun |	accounts of one PC not begun on Windows
+android	83	built	yes	reports/android/ui-plan.md	| `otpauth:` links | **seen**, waiting for the unlock.	link seen on emulator, waiting for the unlock
+android	86	built	no	reports/android/ui-plan.md	| Passkeys for other apps (Credential Manager, Android 14) | not begun;	passkeys for other apps not begun; only the core is there
+android	87	built	no	reports/android/ui-plan.md	| Passkeys for other apps (Credential Manager, Android 14) | not begun;	passkeys for other apps not begun; only the core is there
+android	104	built	part	reports/android/ui-plan.md	| Share sheet: Get or a new login for a page; files, "Open with" | **seen**	share sheet and Open with seen on emulator; drop on list not said
+android	194	built	part	reports/android/ui-plan.md	| AutoFill in browsers | **seen**, with a form that tells Android	AutoFill service seen; a row that turns it on is not said
+android	AND-1	built	yes	reports/android/ui-plan.md	| Share sheet: Get or a new login for a page; files, "Open with" | **seen**	seen on emulator
+android	AND-2	built	yes	reports/android/ui-plan.md	| Share sheet: Get or a new login for a page; files, "Open with" | **seen**	seen on emulator
+android	AND-7	built	yes	reports/android/ui-plan.md	| `otpauth:` links | **seen**, waiting for the unlock.	vulti.org/c links built, not seen
+android	AND-1	linux	yes	android/ui_shell/tests/sheet_tests.blood	test "over another app: what goes back to a browser's form, to an app's and for a shared page"	shared page: Get and Copy, on stand-ins
+android	AND-2	linux	yes	android/ui_shell/tests/sheet_tests.blood	test "over another app: what goes back to a browser's form, to an app's and for a shared page"	shared page: Add gives the site and address, on stand-ins
+android	195	built	yes	reports/android/ui-plan.md	| AutoFill in browsers | **seen**, with a form that tells Android	emulator, stand-in form; no real browser or phone
+android	195	linux	yes	android/ui_shell/tests/sheet_tests.blood	test "over another app: what goes back to a browser's form, to an app's and for a shared page"	sheet's answers on stand-ins; no Android
+android	197	built	yes	reports/android/ui-plan.md	| Codes: one field, a row of boxes, half a code that another device completes	built; not seen on emulator
+android	197	linux	part	android/ui_shell/tests/sheet_tests.blood	test "over another app: what goes back to a browser's form, to an app's and for a shared page"	code fields on stand-ins; no second device answers
+autofill	AF-1	built	yes	reports/android/ui-plan.md	| AutoFill in apps, by the site's own word (`AppLinks.kt`) | **seen**	emulator, not a phone
+autofill	AF-1	linux	yes	android/ui_shell/tests/sheet_tests.blood	test "over another app: an app is known by its certificate, and gets the site it was linked to last"	site check and link rules; site stood in
+autofill	AF-2	built	yes	android/ui_shell/tests/sheet_tests.blood	// "Another login…" searches all the same.	shared sheet code; not seen on emulator
+autofill	AF-2	linux	part	android/ui_shell/tests/sheet_tests.blood	test "over another app: what goes back to a browser's form, to an app's and for a shared page"	only that the chooser opens; no other login picked through it
+autofill	AF-3	built	yes	reports/android/ui-plan.md	| Codes: one field, a row of boxes, half a code that another device completes	tested on Linux, not seen
+autofill	AF-3	linux	part	android/ui_shell/tests/sheet_tests.blood	test "over another app: what goes back to a browser's form, to an app's and for a shared page"	fit of code to boxes; filling the boxes is Java, not in this test
+windows	182	built	yes	reports/windows/plan.md	| The browsers: the extension's folders, the manifests, the registry;	folders, manifests, registry, pages
+windows	182	mac	part	reports/windows/plan.md	| The browsers: the extension's folders, the manifests, the registry;	real Windows: browsers loaded extension; steps sheet and page opening not run
+windows	183	built	part	reports/windows/plan.md	| The browsers: the extension's folders, the manifests, the registry;	registered; heard by a test socket, not yet with the app window
+windows	184	built	part	reports/windows/plan.md	| The browsers: the extension's folders, the manifests, the registry;	registered; heard by a test socket, not yet with the app window
+windows	189	built	part	reports/windows/plan.md	| The browsers: the extension's folders, the manifests, the registry;	registered; heard by a test socket, not yet with the app window
+windows	190	built	part	reports/windows/plan.md	| The browsers: the extension's folders, the manifests, the registry;	registered; heard by a test socket, not yet with the app window
+windows	191	built	part	reports/windows/plan.md	| The browsers: the extension's folders, the manifests, the registry;	registered; heard by a test socket, not yet with the app window
+windows	193	mac	part	reports/windows/plan.md	| The helpers' door, and the helpers for browsers and agents | **on a real Windows	real Windows: caller check; not with the app window
+windows	198	mac	part	reports/windows/plan.md	| The helpers' door, and the helpers for browsers and agents | **on a real Windows	real Windows: agent helper heard; no agent run
+mac	22	mac	part	reports/handoff/mac/ui/system-mac-12.md	- **(a) If the disk never answers, the vault stays open in memory behind the locked home**	Lock keeps the edit 16/16; on a disk that never answers the vault stays open in memory
+mac	60	built	yes	reports/handoff/mac/ui/system-mac-12.md	- **(a) The edit survives Lock over a stuck save: 16 of 16**	the lost edit is mended; still lost if the disk never answers and the app is stopped
+mac	60	linux	yes	blood/ui_app/tests/full_disk_tests.blood	test "a save that hangs at any of its files, and Lock over it: the login is on the disk once that answers	
+mac	192	built	part	reports/ext/report.md	| The app opened no socket for Safari's extension (row 192) | it does |	app has the Safari socket; extension never run in Safari
+mac	192	mac	part	reports/handoff/mac/ui/system-mac-12.md	With a stand-in program in the extension's place it answered	socket answered a stand-in; no Safari, appex not in the bundle
+mac	193	mac	part	reports/handoff/mac/ui/system-mac-12.md	The same program under another identifier and path got no answer.	Safari socket only, stand-in caller
+safari	192	built	part	reports/ext/report.md	| The app opened no socket for Safari's extension (row 192) | it does |	class and app socket on main; never run in Safari
+mac	190	linux	part	blood/ui_app/tests/core_tests.blood	test "a code on a page is read at any place and size, beside other things; no code is found where there is none"	page QR decoded from made pictures; not taken from a browser

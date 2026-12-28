@@ -12,7 +12,7 @@ By `.github/workflows/windows.yml` (decision 68), on GitHub's `windows-2025`, x6
 | 2 | The app's scripts | **489 lines went well, 0 did not** |
 | 3 | The toolkit's own test | **13 groups of 13**, with the two that Wine cannot do |
 | 4 | The window | it draws: 10,111 colours on the screen. **The picture was not looked at by me**: this session's network refuses the host where GitHub keeps it (`first-page`, seven days) |
-| 7 | Dumps | Windows told to keep a dump of every program that fails: the control left one for each of three faults, **the app's answer left none** |
+| 7 | Dumps | Windows told to keep a dump of every program that fails: the control left one for each of three faults, **the app's answer left none**. In that run only `CrashDumps` was looked at, for a variable was misnamed; run 52189459499 looks at the error reports' folders too, and passes |
 | 8, in part | The calls of the key store, software provider | 27 checks of 27: made, found by another process, deleted; 200 of 200 shared values, 200 of 200 signatures; not given out as numbers or PKCS 8; DPAPI. Shared values come little end first |
 | 9 | The installer, silent | **26 of 26** |
 | 8, in part | **The port of the keys** (`keys_win.blood`), software provider | **27 checks of 27**: made, the same identity in another process, deleted; 50 of 50 shared values against Blood's own arithmetic, all refused before the person is asked; 50 of 50 signatures; a vault with no keys is told so and nothing is made; a damaged file is not taken for a missing one. The person is a stand-in: **Windows Hello says that it cannot ask there** |

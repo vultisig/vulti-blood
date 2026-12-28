@@ -1,6 +1,6 @@
 #!/bin/sh
 # The slow tests, which push.sh does not run: those that hide a key in a picture, or hold values at the edge of what fits. Whoever has pushed under
-# blood/ runs it on what is on main then, and says what it said (CONTRIBUTING.md). About twelve minutes on 4 idle cores.
+# blood/ runs it on what is on main then, and says what it said (CONTRIBUTING.md). About fifteen minutes on 4 idle cores.
 #   slow.sh <a workspace of its own; it is made anew>        VB_MADE=1: it is there already, and tested as it is
 # All of them in one release program, one after another: hiding a key in a picture uses every core by itself, and with four side by side (until
 # 2026-12-27) the longest took 140 of its 180 seconds on an idle machine, so that on a busy one it failed and passed alone. Now the longest takes 84.
@@ -42,9 +42,16 @@ sys.exit(1 if bad else 0)
 P
 end=$?
 [ $end -le 1 ] || exit $end
-# Whether the disk tells a session of the vault from one of its decoy, with one device and with two: some five minutes, on a release program.
-rm -rf "$ws.eye" "$ws.eye.devices"
-if blood build app.main --release -o "$ws.eye" > "$ws.eye.said" 2>&1 && "$here/devices.sh" "$ws.eye" "$ws.eye.devices" > "$ws.eye.said" 2>&1 && python3 "$here/../ui_secure/app/onlooker.py" "$ws.eye" "$ws.eye.devices" > "$ws.eye.said" 2>&1; then echo "slow: onlooker: $(tail -1 "$ws.eye.said")"
-else echo "FAILED    onlooker.py, or what it needs:"; tail -12 "$ws.eye.said"; end=1; fi
-rm -rf "$ws.eye" "$ws.eye.devices"
+# On a release program with its symbols. Whether the disk tells a session of the vault from one of its decoy, with one device and with two (some five
+# minutes); the walks; and whether a secret stays in memory after any of their steps, on the stack too (ui_secure/app/steps.py, two minutes).
+rm -rf "$ws.eye" "$ws.eye.devices" "$ws.eye.walk"
+look() { # what it is called, then the command: its last line, or all of it when it fails
+    said=$1; shift
+    if "$@" > "$ws.eye.said" 2>&1; then echo "slow: $said: $(tail -1 "$ws.eye.said")"; else echo "FAILED    $said:"; tail -14 "$ws.eye.said"; end=1; return 1; fi
+}
+if look "the program" blood build app.main --release --symbols -o "$ws.eye"; then
+    if look "devices.sh" "$here/devices.sh" "$ws.eye" "$ws.eye.devices"; then look "onlooker.py" python3 "$here/../ui_secure/app/onlooker.py" "$ws.eye" "$ws.eye.devices" || :; fi
+    if look "walk.sh" "$here/walk.sh" "$ws.eye" "$ws.eye.walk"; then look "steps.py" python3 "$here/../ui_secure/app/steps.py" "$ws.eye" "$ws.eye.walk" || :; fi
+fi
+rm -rf "$ws.eye" "$ws.eye.devices" "$ws.eye.walk"
 exit $end

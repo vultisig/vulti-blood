@@ -20,8 +20,9 @@ The released app says the same of itself: "nothing in platform/windows has run o
 | Files dropped on the window | **seen under Wine**: a file and a folder dragged by OLE from another program; the folder came into the vault with the one inside it (`screens/dropped-wine.png`). An unlocked vault and its files' list alone; the other screens that take a drop were not tried |
 | The daily reminder | the tray message, once a day after 10:00. **When it shows: 120,000 made-up times in six time zones as the released app's own `Reminder.kt`, 0 wrong; 6 broken copies of 6 caught** (`checks/windows/reminder.sh`). Seen under Wine from the app itself (`screens/reminder-wine.png`), and in a program of its own that a click on the message brings the window back. |
 | The helpers' door, and the helpers for browsers and agents | **on a real Windows, 27 checks of 27** (`checks/windows/door.sh`), by themselves and not yet with the app's window or a real browser: the browser's and the agents' helper are heard, another program and one of the same name elsewhere are not; a browser under Program Files is known by the pipe it made, one in the account's folder is not; 1 MiB and more; 80 strangers; 20 at once. In the installer |
-| Browsers' registration (registry, manifests, the extension's folder), accounts, camera, codes in photos, PDF, Wi-Fi | not begun |
-| Installer, by NSIS, 5.5 MB, unsigned | `windows/pkg/`; under Wine 31 checks of 31, on a real Windows 26 of 26 before the helpers were in it: on, over itself, over an older one, off, the vault's folder untouched; it does not replace an app that runs |
+| The browsers: the extension's folders, the manifests, the registry; which are here, their extensions page | **on a real Windows (run 52189459499), 14 checks of 14** (`checks/windows/browsers.sh`): real Chrome, Edge and Firefox each loaded the extension, and its word on a page with a password field came to the app's socket as a browser's. The app behind the socket was a test's, not the window. Opening the extensions page, and Brave and Vivaldi, were not tried: neither is there |
+| Accounts of one PC, camera, codes in photos, PDF, Wi-Fi | not begun |
+| Installer, by NSIS, 5.5 MB, unsigned | `windows/pkg/`; 33 checks of 33, under Wine and on a real Windows: on, over itself, over an older one, off, the vault's folder untouched; it does not replace an app that runs |
 | arm64 | not begun; the target is upstream's, cross-compile only |
 
 ## The bar: the released Windows app against the 221 rows
@@ -79,7 +80,7 @@ Branch `vulti/ui-windows`, from the app's pinned `a350b25c`.
 | Links | `ShellExecute` after a check of the target | the same |
 | Reminder | a tray message | the same |
 | Helpers' door | AF_UNIX socket in `%LOCALAPPDATA%\Vulti`, the caller checked by its process and file | the same, in the experiment's folder. Blood's std has no such sockets on Windows, so `c/door.c` and `helpers/line.c` have them; `doors_win.blood` decides who comes in. Unlike there, a socket that another running app answers at is left alone. The MCP helper does not start its own newer file after an update: Windows does not let a running file be replaced |
-| Browsers | five registry keys and two manifest files | the same |
+| Browsers | five registry keys and two manifest files | the same, under the experiment's own host name; the uninstaller takes the entries away. Vivaldi and Arc have none of their own there |
 | Accounts on one PC | `C:\Users\Public\Vulti` with its own rights | the same |
 | Camera, codes and text in pictures | Media Foundation; ZXing | Media Foundation; the packages session's ports |
 | Wi-Fi Join | WLAN API | the same |
@@ -101,7 +102,7 @@ Nothing there was changed. The Windows workspace replaces these on its way; a se
 
 1. Done: tools, links, walks, first window, core's cases, installer.
 2. Done: drops, what a secret leaves in the renderer, the reminder. Written: keys and Hello.
-3. Done: the helpers' door. Next: browsers, accounts, camera, Wi-Fi.
+3. Done: the helpers' door. and the browsers. Next: accounts, camera, Wi-Fi.
 4. The table of rows, each with how it was seen; the released app beside it needs a real Windows.
 5. arm64.
 

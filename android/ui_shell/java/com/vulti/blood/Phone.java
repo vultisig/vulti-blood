@@ -57,14 +57,14 @@ final class Phone {
 
     // What `ask` is asked. phone.blood: `Op`.
     private static final int KEYS = 1, AGREE = 2, SIGN = 3, PERSON = 4, QUICK = 5, SITE = 7, MAIL = 8, WHEN = 9, SIZE = 10, NUMBER = 11, NAME = 12, REMIND = 13, VERSION = 14,
-            WAKE = 16, RING = 17, SETTINGS = 18, START = 20, ANSWER = 21, LEAVE = 22, AWAKE = 23, ASSET = 24, FRAME = 25, PLACE = 26, PASSKEY = 27, FINISH = 28, ANNOUNCE = 30, LOOK = 31, NEXT = 32, END = 33, CHANGES = 34;
+            WAKE = 16, RING = 17, SETTINGS = 18, START = 20, ANSWER = 21, LEAVE = 22, AWAKE = 23, ASSET = 24, FRAME = 25, PLACE = 26, PASSKEY = 27, FINISH = 28, ANNOUNCE = 30, LOOK = 31, NEXT = 32, END = 33, CHANGES = 34, GIVE = 40, LINKS = 41, FILE_OF = 42, BESIDE = 43, OVER = 44, HANDED = 45, LENT = 46;
     // The jobs of START. phone.blood: `start`.
     private static final int OPEN = 1, SAVE = 2, FOLDER = 3, PHOTOS = 4, SHARE = 5, PIXELS = 6, PAGE = 7, PNG = 8, JPEG = 9, PHOTO = 10, WRITE = 11, WHERE = 12, FETCH = 13, RANGE = 14, NOTIFY = 15, CODE = 16, CAMERA = 17, CAMERA_STOP = 18;
     // What an answer begins with. phone.blood: `answered`.
     static final byte NO = 2, FAILED = 4, CAMERA_IS = 13;
     private static final byte YES = 1, CANCELLED = 3, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, BYTES = 10, PIXELS_ARE = 11, PHOTOS_ARE = 12;
     /** Events for the view (`EV_EXTERNAL`). phone.blood has them too. */
-    static final int RANG = 1, WOKE = 2, HIDDEN = 3, SHOWN = 4;
+    static final int RANG = 1, WOKE = 2, HIDDEN = 3, SHOWN = 4, HANDS = 5, DONE = 6;
 
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static final ExecutorService beside = Executors.newCachedThreadPool();
@@ -104,7 +104,12 @@ final class Phone {
                 }
                 case REMIND: Reminder.set(app, read(a).getLong(), text(b)); return yes(true);
                 case VERSION: return bytes(app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionName);
-                case WAKE: main.postDelayed(() -> tell(WOKE), read(a).getLong()); return yes(true);
+                case WAKE: {
+                    // Whoever asks is woken: the app's own view, or the sheet over another app.
+                    BloodView v = b.length > 0 ? drawn : view;
+                    main.postDelayed(() -> { if (v != null) v.postEvent(WOKE, null); }, read(a).getLong());
+                    return yes(true);
+                }
                 case RING: tell(RANG); return yes(true);
                 case SETTINGS: return yes(go(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.getPackageName(), null))));
                 case AWAKE: { Main m = front; if (m == null) return null; boolean on = a[0] != 0; main.post(() -> m.awake(on)); return yes(true); }
@@ -131,6 +136,18 @@ final class Phone {
                 case NEXT: return Nearby.next(read(a).getLong());
                 case END: Nearby.end(read(a).getLong()); return yes(true);
                 case CHANGES: return ByteBuffer.allocate(4).putInt(Nearby.changes(app)).array();
+                case GIVE: given.set(a.clone()); return yes(true);
+                case LINKS: if (a.length > 0) links = a.clone(); return links;
+                case FILE_OF: return siteFile(text(a));
+                case BESIDE: {
+                    long n = read(a).getLong();
+                    BloodView v = drawn;
+                    beside.execute(() -> { long got = blood(RUN, n, null); if (v == null || !v.postEvent(DONE, ByteBuffer.allocate(8).putLong(got).array())) blood(FORGET, got, null); });
+                    return yes(true);
+                }
+                case OVER: { FillActivity o = over; String[] p = parts(b); main.post(() -> { if (o != null) o.over(p); }); return yes(true); }
+                case HANDED: { byte[] had = handed; handed = null; return had; }
+                case LENT: { byte[] f = lent.get(read(a).getLong()); return f == null ? null : b.length == 0 ? ByteBuffer.allocate(8).putLong(f.length == 0 && tooLong.contains(read(a).getLong()) ? Long.MAX_VALUE : f.length).array() : tooLong.contains(read(a).getLong()) ? null : f.clone(); }
                 case START: return start(a[0], Arrays.copyOfRange(a, 1, a.length), b.clone());
                 case ANSWER: return answer(read(a).getLong());
                 case LEAVE: leave(read(a).getLong()); return yes(true);
@@ -148,23 +165,148 @@ final class Phone {
     private static boolean person(String title) throws InterruptedException {
         if (Looper.getMainLooper().isCurrentThread()) return false;
         int allowed = BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
-        Main m = front;
+        FillActivity o = over;
+        Activity m = o != null ? o : front;
         if (m == null || app.getSystemService(BiometricManager.class).canAuthenticate(allowed) != BiometricManager.BIOMETRIC_SUCCESS) return false;
         boolean[] ok = {false};
-        CountDownLatch over = new CountDownLatch(1);
+        CountDownLatch said = new CountDownLatch(1);
         main.post(() -> {
             // An Activity that is stopped would have it cancelled without a word.
-            if (m.isFinishing() || !m.shown) { over.countDown(); return; }
+            if (m.isFinishing() || (m instanceof Main && !((Main) m).shown)) { said.countDown(); return; }
             try {
                 new BiometricPrompt.Builder(m).setTitle(title).setAllowedAuthenticators(allowed).setConfirmationRequired(false).build()
                     .authenticate(new CancellationSignal(), m.getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
-                        @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { ok[0] = true; over.countDown(); }
-                        @Override public void onAuthenticationError(int code, CharSequence said) { over.countDown(); }
+                        @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { ok[0] = true; said.countDown(); }
+                        @Override public void onAuthenticationError(int code, CharSequence why) { said.countDown(); }
                     });
-            } catch (RuntimeException e) { over.countDown(); }
+            } catch (RuntimeException e) { said.countDown(); }
         });
-        over.await();
+        said.await();
         return ok[0];
+    }
+
+    // ------------------------------------------------------------- over another app
+
+    // What `blood` is asked. sheet_host.blood has the same numbers.
+    private static final int SAY = 1, SERVES = 2, ASK = 3, RUN = 4, FORGET = 5;
+    /** To Blood, never on the main thread; what there is to say of it is in `given`, on the same thread. phone.c. */
+    private static native long blood(int what, long n, byte[] a);
+    private static final ThreadLocal<byte[]> given = new ThreadLocal<>();
+    static byte[] given() { byte[] b = given.get(); given.remove(); return b == null ? new byte[0] : b; }
+
+    private static volatile FillActivity over;
+    private static volatile BloodView drawn;
+    /** `app.fill`'s links of apps, for as long as the process lives. */
+    private static volatile byte[] links;
+    /** What came for the app: a login, a link or files, the last one, until the app takes it. SECRET. */
+    private static volatile byte[] handed;
+    private static final HashMap<String, String[]> said = new HashMap<>();
+
+    static void beside(Runnable r) { beside.execute(r); }
+    static void over(FillActivity a) { over = a; }
+    static void draws(FillActivity a, BloodView v) { if (over == a) drawn = v; }
+    static void under(FillActivity a) { if (over == a) { over = null; drawn = null; } }
+    static void forget(long n) { blood(FORGET, n, null); }
+
+    private static synchronized void ready(Context c) { if (app == null) app = c.getApplicationContext(); System.loadLibrary("app"); }
+    private static String folder(Context c) { return c.getNoBackupFilesDir().getPath(); }
+    private static String tongues(Context c) { return c.getResources().getConfiguration().getLocales().toLanguageTags(); }
+
+    private static byte[] frame(String... all) {
+        byte[][] each = new byte[all.length][];
+        int n = 0;
+        for (int i = 0; i < all.length; i++) { each[i] = bytes(all[i]); n += 4 + each[i].length; }
+        ByteBuffer out = ByteBuffer.allocate(n);
+        for (byte[] b : each) { out.putInt(b.length).put(b); wipe(b); }
+        return out.array();
+    }
+    /** `b` is wiped. */
+    static String[] parts(byte[] b) {
+        ArrayList<String> out = new ArrayList<>();
+        ByteBuffer r = read(b);
+        while (r.remaining() >= 4) { int n = r.getInt(); out.add(new String(b, r.position(), n, StandardCharsets.UTF_8)); r.position(r.position() + n); }
+        wipe(b);
+        return out.toArray(new String[0]);
+    }
+
+    /** The app's words in the person's language. */
+    static String[] words(Context c, String... of) {
+        String key = tongues(c) + "\n" + String.join("\n", of);
+        synchronized (said) { String[] had = said.get(key); if (had != null) return had; }
+        ready(c);
+        String[] a = new String[of.length + 1];
+        a[0] = tongues(c);
+        System.arraycopy(of, 0, a, 1, of.length);
+        String[] got = blood(SAY, 0, frame(a)) == 0 ? of : parts(given());
+        synchronized (said) { said.put(key, got); }
+        return got;
+    }
+    /** Whether there is a vault ("1" or ""), the site an app is linked to, the site its name says, and the page it shows: "-", where that is not one site's. */
+    static String[] serves(Context c, Form f) {
+        ready(c);
+        String[] p = blood(SERVES, 0, frame(folder(c), f.app, f.signers, f.past, f.page, "")) == 0 ? null : parts(given());
+        return p == null || p.length != 4 ? null : p;
+    }
+    /** 0: it is over, and `given` has its end. */
+    static long sheet(FillActivity a, String[] lines) {
+        ready(a);
+        String[] all = new String[lines.length + 3];
+        all[0] = folder(a);
+        all[1] = tongues(a);
+        all[2] = FillActivity.dark(a) ? "dark" : "light";
+        System.arraycopy(lines, 0, all, 3, lines.length);
+        return blood(ASK, 0, frame(all));
+    }
+    /** The app itself, with a login for its form. What it is stays here: another app may start Main too. */
+    static Intent saving(Context c, String site, String user, String password, String page) { hand("login", site, user, password, page); return toMain(c); }
+    static Intent toMain(Context c) { return new Intent(c, Main.class).putExtra("handed", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); }
+    static void hand(String... parts) {
+        wipe(handed);
+        byte[] mine = frame(parts);
+        handed = mine;
+        main.postDelayed(() -> { if (handed == mine) { handed = null; wipe(mine); } }, 300_000);
+    }
+
+    /** Files of other apps, by number, for as long as the app may read them. In memory alone. SECRET. */
+    private static final java.util.concurrent.ConcurrentHashMap<Long, byte[]> lent = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Set<Long> tooLong = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** At most this many at once (`SHARE_LIMIT`), and of one as much as any vault takes. */
+    private static final int FILES = 20;
+    private static final long FILE_MOST = 256L << 20;
+    static synchronized boolean files(Context c, List<Uri> all) {
+        ready(c);
+        ArrayList<String> out = new ArrayList<>();
+        ArrayList<Long> mine = new ArrayList<>();
+        out.add("files");
+        for (Uri u : all.subList(0, Math.min(FILES, all.size()))) try {
+            byte[] b = whole(u, FILE_MOST);
+            String name = called(u).replace('/', '_');
+            long n = ++last;
+            if (b == null) tooLong.add(n);
+            lent.put(n, b == null ? new byte[0] : b);
+            mine.add(n);
+            out.add("/lent/" + n + "/" + (name.isBlank() ? "file" : name));
+        } catch (Exception | OutOfMemoryError e) { /* this one cannot be read; the others may */ }
+        if (mine.isEmpty()) return false;
+        hand(out.toArray(new String[0]));
+        main.postDelayed(() -> { for (long n : mine) { wipe(lent.remove(n)); tooLong.remove(n); } }, 600_000);
+        return true;
+    }
+
+    /** AppLinks.kt: empty, it has none; null: no answer. Nothing says which app or login it is about. */
+    private static byte[] siteFile(String host) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL("https://" + host + "/.well-known/assetlinks.json").openConnection();
+        try {
+            c.setConnectTimeout(4_000);
+            c.setReadTimeout(4_000);
+            c.setUseCaches(false);
+            c.setInstanceFollowRedirects(false);
+            c.setRequestProperty("User-Agent", "Vulti");
+            int code = c.getResponseCode();
+            if (code >= 300 && code < 500) return new byte[0];
+            if (code != 200) return null;
+            return whole(c.getInputStream(), 1 << 20, System.nanoTime() + 12_000_000_000L);
+        } finally { c.disconnect(); }
     }
 
     private static boolean go(Intent i) {

@@ -1,0 +1,109 @@
+package com.vulti.blood;
+
+import android.app.Activity;
+import android.app.assist.AssistStructure;
+import android.content.Intent;
+import android.content.res.Configuration;
+import android.os.Bundle;
+import android.os.Parcelable;
+import android.service.autofill.Dataset;
+import android.service.autofill.FillResponse;
+import android.view.WindowManager;
+import android.view.autofill.AutofillManager;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.bloodlang.ui.BloodView;
+
+/**
+ * Over the app that has the form, or that shared a page. The person's check comes at once, and mostly the logins go back without a thing drawn; what
+ * has to be asked or shown is Blood's sheet (sheet.blood).
+ */
+public class FillActivity extends Activity {
+    static final String PICK = "pick";
+    private Form form;
+    private boolean started;
+    boolean elsewhere;
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        getWindow().setDecorFitsSystemWindows(false);
+        getWindow().setStatusBarColor(0);
+        getWindow().setNavigationBarColor(0);
+        setResult(RESULT_CANCELED);
+        // Made anew by Android: what was asked for is over.
+        if (state != null) { finish(); return; }
+        if (elsewhere = elsewhere()) return;
+        if (asks() == null) finish();
+    }
+
+    /** It is for the app itself, and this one is only the way to it. */
+    boolean elsewhere() { return false; }
+
+    /** What the sheet is opened with (`Sheet.open`); null: nothing. */
+    String[] asks() {
+        AssistStructure s = getIntent().getParcelableExtra(AutofillManager.EXTRA_ASSIST_STRUCTURE);
+        if (s == null) return null;
+        if (form == null) form = Form.of(this, s);
+        if (form.site.isEmpty() && form.app.isEmpty()) return null;
+        return new String[] {"fill", form.site, form.app, form.label, form.signers, form.past, form.page, form.takes(), getIntent().getBooleanExtra(PICK, false) ? "pick" : ""};
+    }
+
+    /** The system's check of the person needs an Activity that is in front. */
+    @Override protected void onResume() {
+        super.onResume();
+        if (started || isFinishing() || elsewhere) return;
+        started = true;
+        Phone.over(this);
+        String[] a = asks();
+        Phone.beside(() -> {
+            long n = Phone.sheet(this, a);
+            byte[] end = n == 0 ? Phone.given() : null;
+            runOnUiThread(() -> { if (n == 0) over(Phone.parts(end)); else draw(n); });
+        });
+    }
+
+    private void draw(long n) {
+        if (isFinishing() || isDestroyed()) { Phone.forget(n); return; }
+        BloodView v = new BloodView(this, BloodView.Blending.SRGB, BloodView.SurfaceMode.TRANSLUCENT);
+        v.setId(2);
+        v.setInitialSnapshot(("sheet\n" + Long.toUnsignedString(n)).getBytes(StandardCharsets.UTF_8));
+        v.setDarkStatusBarIcons(!dark(this));
+        v.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        setContentView(v);
+        Phone.draws(this, v);
+    }
+
+    /** The parts of `told_of` (sheet_host.blood). */
+    final void over(String[] a) {
+        if (isFinishing()) return;
+        if (a.length > 0 && a[0].equals("L")) filled(a);
+        else if (a.length == 3 && a[0].equals("A")) startActivity(Phone.saving(this, a[1], "", "", a[2]));
+        finish();
+    }
+
+    private void filled(String[] a) {
+        List<Dataset> all = new ArrayList<>();
+        for (int i = 2; i + 5 <= a.length; i += 5) { Dataset d = Fill.filled(this, form, a[i], a[i + 1], a[i + 2], a[i + 3], !a[i + 4].isEmpty()); if (d != null) all.add(d); }
+        if (all.isEmpty()) return;
+        Parcelable back;
+        // "Another login…" was a row, and one row is its answer.
+        if (getIntent().getBooleanExtra(PICK, false)) back = all.get(0);
+        else {
+            FillResponse.Builder r = new FillResponse.Builder();
+            for (Dataset d : all) r.addDataset(d);
+            if (a[1].isEmpty() && !form.app.isEmpty() && form.page.isEmpty()) r.addDataset(Fill.another(this, form));
+            back = r.build();
+        }
+        setResult(RESULT_OK, new Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, back));
+    }
+
+    static boolean dark(Activity a) { return (a.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES; }
+
+    /** Left for another app: nobody waits for it any more. */
+    @Override protected void onStop() { super.onStop(); if (!isChangingConfigurations()) finish(); }
+    @Override protected void onDestroy() { Phone.under(this); super.onDestroy(); }
+}

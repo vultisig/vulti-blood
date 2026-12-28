@@ -330,7 +330,7 @@ fn settled(mut s: app.App, n: u64, w: app.browser.Want, mut seen: app.browse.See
 fn one_on(s: app.App, at: str, username: str) -> Option<vault.entry.Entry> {
     if !s.open.there() { return .None }
     let all = app.browser.logins_on(at, if username.is_empty() { .None } else { .Some(username.clone()) }, s.open.contents.entries)
-    if all.is_empty() { .None } else { .Some(s.open.contents.entries[all[0]].clone()) }
+    if all.is_empty() { .None } else { .Some(s.open.contents.entries[all[0]].twin()) }
 }
 
 /// A changed password goes into the login's history (`EntryList.edited`).

@@ -4,7 +4,7 @@
 
 ## Shown by building, not by reading
 
-- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat, code reader, in one library of 12.9 MB stripped, 7.1 MB compressed. Another entry stands in the place of the desktop's window loop (`entry.blood`), and `phone.blood` with five Java files is all that is Android's own beside the toolkit.
+- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat, code reader, in one library of 12.9 MB stripped, 7.1 MB compressed. Another entry stands in the place of the desktop's window loop (`entry.blood`), and `phone.blood`, the sheet over other apps (`sheet.blood`) and the Java are all that is Android's own beside the toolkit.
 - **Seen on the emulator** (27 December). From a fresh install: the first-run help, home, the choice of a setup, a vault's name and a passphrase typed on Android's keyboard into secret fields, the eye, Back, and the emergency code made by the core. Then, with a test vault of 200 logins that the app's own scripts had made on Linux: the locked home, unlocking with the emergency code, the list, scrolling it, a login's page.
 - The library opens the app, takes a size and steps frames on arm64 with Android 12's C library under qemu, without a trap.
 
@@ -54,7 +54,14 @@
 | Unlocking with another device, sync, sharing, bots | the same road, built; not seen |
 | iroh | goes (decision 58) |
 | **What Android starts by itself** | |
-| AutoFill in browsers and apps, passkeys for other apps (Credential Manager), share sheet, `otpauth:` and `vulti.org/c` links, "Open with" | not begun. Kotlin or Java shells round the Blood core; the parked layer (`bindings.md`) serves them |
+| AutoFill in browsers | **seen**, with a form that tells Android what a browser tells it (the emulator's WebView does not run): "Vulti: Get login9.example", one check, and the logins are in the list under the field, with nothing of Vulti's drawn between. A page by http gets nothing. A real browser: phone |
+| AutoFill in apps, by the site's own word (`AppLinks.kt`) | **seen**: the first search by the app's name, the login picked, the site asked, "Fill in …?" as no site could be reached here, both fields filled. The site's file, another signer, links kept and used again: tested on Linux |
+| Codes: one field, a row of boxes, half a code that another device completes | tested on Linux, not seen. The ask for the other half goes out only while Vulti runs: the released app sends it from the background |
+| Save from a form | **seen**: Android asks, and the app's own form opens with the site, the name and the password |
+| Share sheet: Get or a new login for a page; files, "Open with" | **seen**: a login to copy from, the form with the page's address, one file into its form, two kept for the next unlock. The files stay in memory |
+| `otpauth:` links | **seen**, waiting for the unlock. `vulti.org/c` links: built, not seen |
+| Cards into a form (`CardFill.kt`) | not begun: it needs the open vault |
+| Passkeys for other apps (Credential Manager, Android 14) | not begun; the core of it is there (`app.fill`) |
 | The watch (Wear OS), and it helping to unlock over Bluetooth | not begun here |
 | Widgets | the released app has none |
 
@@ -68,6 +75,10 @@
 |---|---|
 | **A revealed secret in the renderer's caches** | the text atlas and the table of widths keep each character that was shown, not their order; the copy of a frame's text is freed unwiped. `UI_RUN_SECRET` is honoured on the Mac, not on Android. Before any real vault |
 | Paste by holding a finger on a field | today by the keyboard's own paste alone |
+
+## Tests of Android's own part
+
+`android/ui_shell/tests/test.sh`, on Linux: the sheet over other apps on `blood/ui_app`'s test vault, with the released app's own cases for which app may have which site's logins, 7 tests; and the rules of forms on the JVM, 29 checks. `broken.sh` spoils 11 rules one by one, and all 11 are seen.
 
 ## Faults found on the way
 

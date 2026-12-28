@@ -1,5 +1,6 @@
 // From Blood to Phone.java, on any thread. The answer is kept here for the thread that asked until it takes it, and every copy of what was
 // asked and answered is wiped: the arrays of Java's that carried it, and the one here.
+#include <android/log.h>
 #include <jni.h>
 #include <pthread.h>
 #include <stdint.h>
@@ -16,6 +17,7 @@ static pthread_key_t here;
 static _Thread_local uint8_t *kept;
 static _Thread_local uint64_t kept_len;
 
+static void wipe(void *p, uint64_t n) { volatile uint8_t *b = p; while (n--) *b++ = 0; }
 static void gone(void *unused) { (void)unused; (*vm)->DetachCurrentThread(vm); }
 
 static JNIEnv *env_of(void) {
@@ -25,6 +27,24 @@ static JNIEnv *env_of(void) {
     if ((*vm)->AttachCurrentThread(vm, &env, NULL) != JNI_OK) return NULL;
     pthread_setspecific(here, env);     // it is let go when the thread ends
     return env;
+}
+
+// From Phone.java to Blood (sheet_host.blood), on a thread that is not the main one. The copy of `a` here is wiped.
+extern int32_t blood_last_trap_code(void);
+extern const char *blood_last_trap_msg(void);
+extern uint64_t vulti_phone_call(uint32_t what, uint64_t n, const uint8_t *a, uint64_t an);
+static jlong blood(JNIEnv *env, jclass unused, jint what, jlong n, jbyteArray a) {
+    (void)unused;
+    jsize len = a ? (*env)->GetArrayLength(env, a) : 0;
+    uint8_t *b = malloc(len ? (size_t)len : 1);
+    if (!b) return 0;
+    if (len) (*env)->GetByteArrayRegion(env, a, 0, len, (jbyte *)b);
+    uint64_t r = vulti_phone_call((uint32_t)what, (uint64_t)n, b, (uint64_t)len);
+    wipe(b, (uint64_t)len);
+    free(b);
+    // A trap ends the call and not the app: 0 is its answer, and what it was is said as the toolkit's host says it.
+    if (blood_last_trap_code()) { const char *m = blood_last_trap_msg(); __android_log_print(ANDROID_LOG_ERROR, "Vulti", "%s", m ? m : "trap"); }
+    return (jlong)r;
 }
 
 // In JNI_OnLoad, where the app's own classes are found.
@@ -37,10 +57,10 @@ HIDDEN int32_t vulti_phone_load(uint64_t java) {
     ask = (*env)->GetStaticMethodID(env, c, "ask", "(I[B[B)[B");
     if (!ask) { (*env)->ExceptionClear(env); return -1; }
     phone = (*env)->NewGlobalRef(env, c);
-    return 0;
+    const JNINativeMethod call = {"blood", "(IJ[B)J", (void *)blood};
+    return (*env)->RegisterNatives(env, c, &call, 1) == JNI_OK ? 0 : -1;
 }
 
-static void wipe(void *p, uint64_t n) { volatile uint8_t *b = p; while (n--) *b++ = 0; }
 static void wipe_java(JNIEnv *env, jbyteArray a, jsize n) {
     static const jbyte zeros[4096];
     for (jsize at = 0; at < n; at += 4096) (*env)->SetByteArrayRegion(env, a, at, n - at < 4096 ? n - at : 4096, zeros);

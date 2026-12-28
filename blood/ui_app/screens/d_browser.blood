@@ -496,9 +496,7 @@ pub fn moved(to: str, from: str) -> Option<str> { let t = sites.clean(to); if t 
 
 // A field in a block of its own, which `wipe_cards` can wipe.
 fn own_of(it: vault.entry.Item, k: str) -> str {
-    let t = it.fields.get_cloned(k) ?? ""
-    defer std.text.zeroize(mut t)
-    vault.text.own(t)
+    app.field_of(it, k)
 }
 
 /// The open vault's cards that have a number (`BrowserCard.of`).

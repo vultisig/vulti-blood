@@ -254,7 +254,8 @@ test "the helpers' places are the experiment's own, and none without a home" {
 
 test "a socket that another process answers on is left alone: its helpers go on, ours are said to be taken, and ending takes nothing away" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks } {
-        let dir = std.r#test.TempDir.with_prefix("doors")?
+        // Not in the system's own place for such folders: a socket's path may have 103 bytes on a Mac, and with that one it has more.
+        let dir = std.r#test.TempDir.new_in("/tmp", "d")?
         defer dir.close_quiet()
         let path = "${dir.path()}/own/b.sock"
         let seen = std.sync.Shared.new_mutex<Seen>(Seen { lets: [], asked: 0 })
