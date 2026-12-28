@@ -1,0 +1,144 @@
+namespace iroh_node
+
+fn waiting(n: Node) -> Wake needs { std.sys.Clock } {
+    match n.accept() {
+        .Waiting { wake } => move wake,
+        .Closed | .Ready { .. } => { assert false; Wake { flag: std.sync.Shared.new<std.sync.WaitFlag>(std.sync.WaitFlag.new()) } },
+    }
+}
+
+fn accepted(n: Node) -> Option<Ticket> needs { std.sys.Clock } {
+    match n.accept() {
+        .Waiting { wake } => { let _ = wake.wait(0); assert false; .None },
+        .Ready { id } => .Some(id),
+        .Closed => .None,
+    }
+}
+
+test "a pending accept ends when the node ends and a stale handle stays closed" {
+    provide { std.sys.Host } {
+        let n = Node.open(2)
+        assert n.live()
+        let wake = waiting(n)
+        assert n.end().is_empty()
+        let changed = wake.wait(0)
+        assert changed
+        assert !n.live() && accepted(n).is_none()
+        let other = Node.open(2)
+        defer { let _ = other.end() }
+        assert other.live() && n.incoming().is_none()
+        assert n.end().is_empty() && other.live()
+    }
+}
+
+test "accept order survives cancellation and completing a dial cannot feed accept" {
+    provide { std.sys.Host } {
+        let n = Node.open(4)
+        defer { let _ = n.end() }
+        let .Some(a) = n.incoming() else { assert false; return }
+        let .Some(b) = n.incoming() else { assert false; return }
+        let .Some(out) = n.dial() else { assert false; return }
+        let .Some(c) = n.incoming() else { assert false; return }
+        assert !b.ready() && !b.connected() && !out.ready()
+        assert n.dial().is_none() && n.incoming().is_none()
+        assert a.close() && !a.close()
+        assert out.connected() && !out.connected() && out.ready()
+        assert accepted(n) == .Some(b) && b.ready()
+        assert accepted(n) == .Some(c) && c.ready()
+        let wake = waiting(n)
+        let changed = wake.wait(0)
+        assert !changed
+    }
+}
+
+test "a late dial result cannot claim a reused slot, even at another node" {
+    provide { std.sys.Host } {
+        let a = Node.open(1)
+        let b = Node.open(1)
+        defer { let _ = a.end(); let _ = b.end() }
+        let .Some(first) = a.dial() else { assert false; return }
+        let .Some(other) = b.dial() else { assert false; return }
+        assert first != other && first.close()
+        let .Some(next) = a.dial() else { assert false; return }
+        assert next != first && !first.connected() && !first.close()
+        assert next.connected() && other.connected()
+        assert a.end() == [next]
+        assert !next.ready() && !next.close() && other.ready()
+    }
+}
+
+test "end cancels exactly the pending, queued and open streams once" {
+    provide { std.sys.Host } {
+        let n = Node.open(3)
+        defer { let _ = n.end() }
+        let .Some(pending) = n.dial() else { assert false; return }
+        let .Some(opened) = n.incoming() else { assert false; return }
+        let .Some(queued) = n.incoming() else { assert false; return }
+        assert accepted(n) == .Some(opened)
+        assert n.end() == [pending, opened, queued]
+        assert n.end().is_empty() && !pending.connected()
+        assert !opened.ready() && !queued.close() && n.dial().is_none()
+        assert accepted(n).is_none()
+        assert !Node.open(0).live()
+    }
+}
+
+test "all registered waiters learn of a new stream and only one takes it" {
+    provide { std.sys.Host } {
+        let n = Node.open(1)
+        defer { let _ = n.end() }
+        let a = waiting(n)
+        let b = waiting(n)
+        let offered = n.incoming()
+        let first = a.wait(0)
+        let second = b.wait(0)
+        assert first && second && offered.is_some() && accepted(n) == offered
+        let c = waiting(n)
+        let timed = c.wait(0)
+        assert !timed
+    }
+}
+
+test "close racing the worker shutdown leaves just one owner" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        for i in 0..64 {
+            let n = Node.open(1)
+            let .Some(id) = n.dial() else { assert false; return }
+            scope {
+                let t = fork { id.close() }
+                let left = n.end()
+                let closed = std.tasks.Task.join_ok(move t)
+                assert (closed && left.is_empty()) || (!closed && left == [id])
+            }
+            assert !id.connected() && !id.close()
+        }
+    }
+}
+
+test "an end on another worker wakes a registered accept" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let n = Node.open(1)
+        let wake = waiting(n)
+        scope {
+            let t = fork { n.end() }
+            let changed = wake.wait(2_000_000_000)
+            let left = std.tasks.Task.join_ok(move t)
+            assert changed && left.is_empty()
+        }
+        assert accepted(n).is_none()
+    }
+}
+
+test "a heavily reused slot never revives the first ticket" {
+    provide { std.sys.Host } {
+        let n = Node.open(1)
+        defer { let _ = n.end() }
+        let .Some(first) = n.dial() else { assert false; return }
+        assert first.close()
+        for i in 0..1024 {
+            let .Some(next) = n.incoming() else { assert false; return }
+            assert accepted(n) == .Some(next)
+            assert !first.ready() && !first.close() && next.close()
+        }
+    }
+}
