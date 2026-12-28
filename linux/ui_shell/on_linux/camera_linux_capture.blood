@@ -1,0 +1,86 @@
+// One Scan or Take Photo request. Each worker owns its camera until teardown.
+// The window can cancel through the shared request even during decode.
+namespace app.camera_linux
+
+@derive(Copy) pub enum Want { Code, Photo }
+pub enum Captured { Code { text: str }, Photo { png: Vec<u8> }, Ended { reason: End } }
+
+/// The recipient must wipe a code or photo it does not consume.
+pub fn discard(move result: Captured) {
+    match move result {
+        .Code { text } => { let s = move text; std.text.zeroize(mut s) }
+        .Photo { png } => { let bytes = move png; bytes.zeroize() }
+        .Ended { .. } => ()
+    }
+}
+
+pub struct Request { stopped: bool = false, pending: Option<Captured> = .None }
+
+/// One fresh request per worker. Cancellation is permanent and never waits for the decoder.
+pub fn cancel(request: std.sync.Shared<std.sync.Mutex<Request>>) {
+    request.with_mutex { mut r => r.stopped = true }
+}
+
+fn ready(request: std.sync.Shared<std.sync.Mutex<Request>>) -> bool {
+    request.with_mutex({ mut r => r.stopped || r.pending.is_some() })
+}
+
+fn read_frame(want: Want, reader: zxing.Reader, f: Format, bytes: [u8]) -> Option<Captured> {
+    match want {
+        .Code => {
+            let .Some(text) = move scan(reader, bytes, f.w, f.h, f.stride, f.range) else { return .None }
+            .Some(.Code { text: move text })
+        }
+        .Photo => {
+            let .Some(png) = move photo(bytes, f.w, f.h, f.stride, f.range) else { return .Some(.Ended { reason: .Failed }) }
+            .Some(.Photo { png: move png })
+        }
+    }
+}
+
+layer FirstFrame(want: Want, move reader: zxing.Reader, request: std.sync.Shared<std.sync.Mutex<Request>>): Viewer {
+    fn cancelled() -> bool { ready(request) }
+    fn receive(f: Format, bytes: [u8]) {
+        if ready(request) { return }
+        // The driver already has its buffer back. Never hold the window's mutex while decoding.
+        let found = read_frame(want, reader, f, bytes)
+        if found.is_none() { return }
+        request.with_mutex { mut r =>
+            if !r.stopped && r.pending.is_none() { r.pending = std.mem.replace(mut found, .None) }
+        }
+        if move found is .Some(unused) { discard(move unused) }
+    }
+}
+
+// An absent or incompatible node can be a metadata device. Do not switch cameras
+// after permission denial, streaming failure or cancellation.
+fn first_available(nodes: [u64]) -> End needs { V4l2, Viewer } {
+    if nodes.len() > 10 { return .Failed }
+    let reason: End = .Missing
+    for node in nodes {
+        match run_device(node) {
+            .Missing => ()
+            .Unsupported => reason = .Unsupported
+            other => return other
+        }
+    }
+    reason
+}
+
+fn finish(request: std.sync.Shared<std.sync.Mutex<Request>>, reason: End) -> Captured {
+    let (stopped, pending) = request.with_mutex(|mut r: Request| -> (bool, Option<Captured>) {
+        (std.mem.replace(mut r.stopped, true), std.mem.replace(mut r.pending, .None))
+    })
+    if move pending is .Some(result) {
+        if !stopped && reason == .Stopped { return move result }
+        discard(move result)
+    }
+    .Ended { reason }
+}
+
+/// Run on a dedicated thread with an ordered list of allowed video node numbers.
+/// A result is delivered only after closing the camera successfully.
+pub fn capture_one(request: std.sync.Shared<std.sync.Mutex<Request>>, want: Want, nodes: [u64]) -> Captured needs { V4l2 } {
+    let ended = provide { FirstFrame(want, zxing.Reader.new(), request) } { first_available(nodes) }
+    finish(request, ended)
+}
