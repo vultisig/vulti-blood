@@ -1,6 +1,7 @@
 // The page, by a mouse and a keyboard in Chromium: each press is a point on a canvas, each letter a key.
 //   BROWSER=webkit or firefox for another one; without Chromium there is no swipe and no clipboard check, and Firefox has no phone.
 //   NODE_PATH=<where playwright is> node web-demo/test.cjs [folder for pictures]; ONLY=three,later for some visits
+// BROWSER_PATH selects a locally installed executable for the chosen browser.
 // Counts every request the page makes, and says how long things take. Exit 1 if anything is not as it should be.
 const fs = require('fs'), http = require('http'), path = require('path'), playwright = require('playwright')
 const HERE = path.join(__dirname, 'page'), OUT = process.argv[2]
@@ -164,11 +165,20 @@ async function byReader(t) {
   at = await where(); check('after "Hold up to the code" the place is in the phone', !at.body && await p.evaluate(() => document.getElementById('phone').contains(document.activeElement)), `${at.tag} ${at.name}`)
   if (cdp) { const { nodes } = await cdp.send('Accessibility.getFullAXTree'); check('one button to add a phone is told', nodes.filter(n => !n.ignored && n.role?.value === 'button' && /^(Add a phone|.*Phone 2: add)$/.test(n.name?.value || '')).length === 1) }
   for (const d of ['phone', 'laptop']) { await press(d, 'Saved on my other device'); await until(d, 'Nothing here yet') }
-  await press('laptop', /^Add$/); await press('laptop', 'Login'); await press('laptop', 'Site'); await p.keyboard.type('reader.example'); await p.waitForTimeout(400)
+  await press('laptop', /^Add$/); await press('laptop', 'Login'); await press('laptop', 'Site'); await p.keyboard.type('reader.example')
+  await p.waitForFunction(() => {
+    const d = demo.all.laptop
+    return document.activeElement === d.pen && d.pen.value === 'reader.example' && d.said.nodes.some(n => n.id === d.focus?.id && n.value === d.pen.value)
+  }, null, { timeout: 15000 })
   at = await where(); check('a plain field says its name and its text', at.name.startsWith('Site') && at.value === 'reader.example' && at.type === 'text', JSON.stringify(at))
   if (cdp) { const h = await heard('textbox', 'Site'); check('Chromium tells a reader the field, its text, that it is focused, and the way out', h?.value === 'reader.example' && h.focused === true && /Escape, then Tab/.test(h.description || ''), JSON.stringify(h)) }
   const quick = p.locator('#laptop .reader [role=switch]', { hasText: 'Quick access' }), was = await quick.getAttribute('aria-checked')
-  await press('laptop', 'Quick access'); check('a switch says its state, and that it changed', ['true', 'false'].includes(was) && await quick.getAttribute('aria-checked') !== was, `${was} to ${await quick.getAttribute('aria-checked')}`)
+  await press('laptop', 'Quick access')
+  // Wait for the worker to publish the changed state before reading the accessibility tree.
+  const expected = was === 'true' ? 'false' : 'true'
+  await p.waitForFunction(() => !demo.all.laptop.pressed, null, { timeout: 15000 })
+  const changed = await quick.getAttribute('aria-checked')
+  check('a switch says its state, and that it changed', ['true', 'false'].includes(was) && changed === expected, `${was} to ${changed}`)
   if (cdp) { const h = await heard('switch', 'Quick access'); check('Chromium tells a reader that it is a switch, and how it stands', String(h?.checked) === await quick.getAttribute('aria-checked'), JSON.stringify(h)) }
   await press('laptop', 'Username'); await p.keyboard.type('ada'); await press('laptop', 'Generate password'); await press('laptop', /^Save$/); await until('phone', 'reader.example'); await p.waitForTimeout(500)
   if (cdp) { const { nodes } = await cdp.send('Accessibility.getFullAXTree'); check('no secret in Chromium\'s tree', !JSON.stringify(nodes).includes('"Read"')) ; check('the watch\'s box is not told', !nodes.some(n => !n.ignored && n.role?.value === 'textbox' && /watch/i.test(n.name?.value || ''))) }
@@ -344,7 +354,7 @@ const make = require('./vaults.cjs')({ check, save, holdUp }), round = require('
 ;(async () => {
   const server = http.createServer((q, r) => { const f = process.env.WASM && q.url.startsWith('/demo.wasm') ? process.env.WASM : path.join(HERE, path.normalize(q.url.split('?')[0])); if ((!f.startsWith(HERE) && f !== process.env.WASM) || !fs.existsSync(f)) { r.statusCode = 404; return r.end() }; r.setHeader('content-type', TYPES[path.extname(f)] || 'text/plain'); r.end(fs.readFileSync(f)) })
   await new Promise(r => server.listen(0, '127.0.0.1', r))
-  const base = 'http://127.0.0.1:' + server.address().port, NAME = process.env.BROWSER || 'chromium', browser = await playwright[NAME].launch()
+  const base = 'http://127.0.0.1:' + server.address().port, NAME = process.env.BROWSER || 'chromium', browser = await playwright[NAME].launch({ executablePath: process.env.BROWSER_PATH || undefined })
   console.log(NAME, browser.version())
   const s = require('child_process').spawnSync('python3', [path.join(__dirname, 'stamp.py'), '--check'], { encoding: 'utf8' }); check('the page says which build it is', s.status === 0, s.stdout.trim())
   const wide = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }
@@ -363,7 +373,12 @@ const make = require('./vaults.cjs')({ check, save, holdUp }), round = require('
     ...NAME === 'firefox' ? [] : [() => visit(browser, base, 'guide-phone', touch, t => guided({ ...t, phone: true })),
     () => visit(browser, base, 'finger', touch, byFinger)],
   ]
-  if (process.env.ONLY) all.splice(0, all.length, ...all.filter(x => process.env.ONLY.split(',').some(n => x.called === n || String(x).includes(`'${n}'`))))
+  if (process.env.ONLY) {
+    const names = process.env.ONLY.split(',')
+    const matches = (x, n) => x.called ? x.called === n : String(x).includes(`'${n}'`)
+    for (const name of names) check('selected visit exists', !!name && all.some(x => matches(x, name)), name)
+    all.splice(0, all.length, ...all.filter(x => names.some(n => matches(x, n))))
+  }
   // At most five at a time: each has a thread that computes, and this machine has four.
   const run = async (list, wide) => { const left = [...list]; await Promise.all(Array.from({ length: wide }, async () => { while (left.length) await left.shift()() })) }
   if (process.env.LONG !== 'only' && !process.env.SAME && process.env.KEYS !== 'only') await run(all, 5)
