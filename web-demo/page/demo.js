@@ -1,7 +1,7 @@
 // The page: the devices' frames, the visitor's fingers and keys, and a path of a few steps that nobody has to take.
-import { around } from './around.js?v=b10de1d3'
-import { samples } from './samples.js?v=b10de1d3'
-import { programs } from './programs.js?v=b10de1d3'
+import { around } from './around.js?v=c6334720'
+import { samples } from './samples.js?v=c6334720'
+import { programs } from './programs.js?v=c6334720'
 const EV = { move: 3, down: 4, up: 5, scroll: 6, key: 7, blur: 12 }
 
 const $ = id => document.getElementById(id)
@@ -53,7 +53,7 @@ function fresh(id) {
 async function open() {
   const mine = ++run
   try {
-    worker ||= new Worker('worker.js?v=b10de1d3', { type: 'module' })
+    worker ||= new Worker('worker.js?v=c6334720', { type: 'module' })
     worker.onerror = e => { worker = null; for (const [, not] of asked.values()) not(Error(e.message || 'the worker could not start')); asked.clear() }
     worker.onmessage = ({ data: m }) => {
       const d = all[m.key]

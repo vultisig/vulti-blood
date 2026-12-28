@@ -30,6 +30,8 @@ const LOCK = 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3', KEY = 'M9 15a4 4 0 1 
 const ROUND = 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', SHIELD = 'M12 3l8 3v5c0 5-3.500 8.500-8 10-4.500-1.500-8-5-8-10V6z', PERSON = 'M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4 20c0-4 3.500-6 8-6s8 2 8 6z'
 const DOC = 'M6 3h8l4 4v14H6zM14 3v4h4', DISK = 'M4 6h16v12H4zM7 15h.01M11 15h6'
 const SHAPES = {
+  'chevron.right.2': 'M4 5l7 7-7 7M13 5l7 7-7 7',
+  'wand.and.stars.inverse': 'M3 19L15 7l2 2L5 21zM12 10l2 2M9 3v4M7 5h4M19 12v6M16 15h6M19 2v4M17 4h4',
   'chevron.right': 'M9 5l7 7-7 7', 'chevron.left': 'M15 5l-7 7 7 7', 'chevron.down': 'M5 9l7 7 7-7', 'chevron.up': 'M5 15l7-7 7 7', 'chevron.up.chevron.down': 'M8 9l4-4 4 4M8 15l4 4 4-4',
   'plus': 'M12 5v14M5 12h14', 'minus': 'M5 12h14', 'xmark': 'M6 6l12 12M18 6L6 18', 'checkmark': 'M5 13l4.500 4.500L19 7', 'arrow.down': 'M12 4v16M6 14l6 6 6-6', 'arrow.up.arrow.down': 'M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4',
   'xmark.circle.fill': ['f' + ROUND, 'wM8.500 8.500l7 7M15.500 8.500l-7 7'], 'checkmark.circle.fill': ['f' + ROUND, 'wM7.500 12.500l3 3 6-6.500'], 'exclamationmark.circle.fill': ['f' + ROUND, 'wM12 7v6M12 16.500v.01'], 'questionmark.circle.fill': ['f' + ROUND, 'wM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.400-1 .8-1 1.700M12 16.800v.01'],
