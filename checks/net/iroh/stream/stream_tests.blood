@@ -973,3 +973,141 @@ test "frozen monotonic clock does not spin or claim a future deadline expired" {
         assert !id.ready() && !n.live() && hub.close()
     }
 }
+
+/// One ready stream and one blocked dial on the same node. The task
+/// publishing earlier deadlines holds no lease when it wakes the runner.
+priv struct PathSchedule {
+    active: Option<iroh_node.Ticket> = .None
+    blocked: Option<iroh_node.Ticket> = .None
+    polls: u64 = 0
+    armed: bool = false
+    due: u64 = std.u64.MAX
+    fired: u64 = 0
+    cancelled: u64 = 0
+    disposed: u64 = 0
+}
+
+priv layer PathDials(state: std.sync.Shared<std.sync.Mutex<PathSchedule>>): DialPreparation {
+    fn poll(id: iroh_node.Ticket, address: str, first: bool) -> Preparation {
+        if address == "active" {
+            assert first
+            state.with_mutex({ mut s => s.active = .Some(id) })
+            .Ready { peer: loop_peer() }
+        } else {
+            assert address == "blocked"
+            state.with_mutex({ mut s => {
+                if first { s.blocked = .Some(id) }
+                assert s.blocked == .Some(id)
+                s.polls += 1
+                assert s.polls <= 20
+            } })
+            .Waiting
+        }
+    }
+    fn cancel(id: iroh_node.Ticket) {
+        state.with_mutex({ mut s => {
+            assert s.blocked == .Some(id)
+            s.cancelled += 1
+        } })
+    }
+}
+
+priv layer PathTransport(state: std.sync.Shared<std.sync.Mutex<PathSchedule>>): Transport {
+    fn incoming(node: iroh_node.Node) -> Option<(iroh_node.Kind, ReadyPeer)> { .None }
+    fn prepared(peer: str, kind: iroh_node.Kind) -> Option<ReadyPeer> { .None }
+    fn poll(mut connection: bquic.Connection, changed: bool) {}
+    fn flush(mut connection: bquic.Connection) -> bool { false }
+    fn event(mut connection: bquic.Connection, event: bquic.Event) -> bool { false }
+    fn dispose(move connection: bquic.Connection) {
+        connection.release()
+        state.with_mutex({ mut s => s.disposed += 1 })
+    }
+}
+
+priv layer PathTimer(state: std.sync.Shared<std.sync.Mutex<PathSchedule>>, pump: iroh_node.Pump): ProviderTimer needs { std.sys.Clock } {
+    fn deadline(node: iroh_node.Node) -> Option<u64> {
+        state.with_mutex({ mut s =>
+            // The first blocked poll runs on the dial command. After
+            // the second poll the runner samples before its idle wait.
+            if s.polls >= 2 && s.due == std.u64.MAX { s.armed = true }
+            .Some(s.due)
+        })
+    }
+    fn expire(node: iroh_node.Node, now: u64) {
+        let (ticket, direct) = state.with_mutex({ mut s =>
+            assert s.due <= now && s.fired < 2
+            (s.active, s.fired == 0)
+        })
+        let .Some(id) = ticket else { assert false; return }
+        assert id.node() == node && pump.path(id, direct)
+        state.with_mutex({ mut s => {
+            s.fired += 1
+            s.due = std.u64.MAX
+        } })
+    }
+}
+
+priv fn await_path_wait(state: std.sync.Shared<std.sync.Mutex<PathSchedule>>, fired: u64) -> bool needs { std.sys.Clock } {
+    let timer = std.time.Timer.start()
+    while timer.elapsed_ns() < 2_000_000_000 {
+        if state.with_mutex({ mut s => s.armed && s.fired == fired }) { return true }
+        std.sys.Clock.sleep(std.time.nanos(50_000))
+    }
+    false
+}
+
+test "a second task advances parked deadlines and switches the active path while another app dial waits" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 2, per_stream: 2, total: 4, peer_bytes: 16 }) else { assert false; return }
+        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(2) }
+        let .Some(p) = hub.pump(n) else { assert false; return }
+        let b = iroh_node.app_open()
+        let h = iroh_node.app_attach(b, n)
+        let state = std.sync.Shared.new_mutex<PathSchedule>(PathSchedule {})
+        defer state.release_mutex()
+        scope {
+            let task = fork {
+                provide { PathTransport(state), PathTimer(state, p), PathDials(state) } {
+                    match hub.claim(n, 1, 1) {
+                        .Some(runner) => runner.run_timed(10_000_000_000),
+                        .None => 0u64,
+                    }
+                }
+            }
+            let token = iroh_node.app_stopper(b)
+            let conn = provide { QueuedOwner(hub), PumpWorker } {
+                iroh_node.app_dial(b, h, "active", 0, 3000, token)
+            }
+            assert conn != 0
+            let wait_token = iroh_node.app_stopper(b)
+            let waiting = fork {
+                provide { QueuedOwner(hub), PumpWorker } {
+                    iroh_node.app_dial(b, h, "blocked", 1, 15000, wait_token)
+                }
+            }
+            provide { QueuedOwner(hub), PumpWorker } {
+                assert await_path_wait(state, 0)
+                assert !iroh_node.app_is_direct(b, conn)
+                for step in 0..2 {
+                    let due = std.sys.Clock.now().saturating_add(2_000_000)
+                    state.with_mutex({ mut s => {
+                        assert s.armed && s.due == std.u64.MAX
+                        s.armed = false
+                        s.due = due
+                    } })
+                    p.wake_owner()
+                    assert await_path_wait(state, step + 1)
+                    assert iroh_node.app_is_direct(b, conn) == (step == 0)
+                }
+                assert state.with_mutex({ mut s => s.cancelled == 0 && s.disposed == 0 })
+                iroh_node.app_close(b)
+                assert !iroh_node.app_is_direct(b, conn)
+            }
+            assert std.tasks.Task.join_ok(move waiting) == 0
+            assert std.tasks.Task.join_ok(move task) == 1
+        }
+        assert state.with_mutex({ mut s => s.fired == 2 && s.cancelled == 1 && s.disposed == 1 })
+        let .Some(id) = state.with_mutex({ mut s => s.active }) else { assert false; return }
+        assert !p.path(id, true) && !n.live() && hub.close()
+    }
+}

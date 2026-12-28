@@ -934,3 +934,29 @@ bquic source graph check and the 14 selected app signatures. Key and
 start remain excluded. Native debug and release each reported this result.
 
     ok listed=0 picked=25 executed=25 passed=25 failed=0 skipped=0 refused=0
+
+## Earlier deadline from a second task
+
+One offline app opens a QR connection while a Sync dial waits on the
+same two-slot node. Once the worker has sampled its long deadline after
+the pending poll, another task publishes an earlier deadline and calls
+`Pump.wake_owner` outside the shared lease. On expiry the synthetic
+provider updates `Pump.path` for the active ticket. The test repeats
+this sequence and checks `app_is_direct` from the app side for a change
+from false to true and back to false. The worker must respond within
+two seconds per update, before its ten-second idle cutoff.
+
+The provider records the deadline sample before the worker's wait.
+This covers the armed-to-park interval as well as a worker already
+asleep. The app closes while the other dial still waits. The test joins
+both tasks, verifies one admitted peer, one disposal and one preparation
+cancellation, and rejects a path update on the retired ticket. All path
+changes come from synthetic callbacks. Actual network path detection
+and connection establishment remain unwired.
+
+Linux Blood 0.0.25 (store #e480e909) passed 26/26 native tests in both
+debug and release. Three focused debug repetitions each passed 1/1.
+In a separate disposable workspace, removing only the second task's
+wake caused the path-update wait assertion to fail (0/1, no refusals).
+The contract check matched 14/16 signatures with key and start excluded.
+The production runner and source graph are unchanged from 380e6971.
