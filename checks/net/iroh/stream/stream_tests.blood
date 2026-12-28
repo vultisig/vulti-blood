@@ -171,3 +171,97 @@ test "outgoing admission publishes once and cancellation cannot leave a route be
         assert c.sent == [7] && r.remove(id)
     }
 }
+
+priv fn release_peers(move peers: Vec<Peer>) needs { std.sys.Clock } {
+    peers.drain_with { move peer => peer.detach().release() }
+}
+
+test "driver handles a readable edge and output across peers and resumes on consumer progress" {
+    provide { std.sys.Host } {
+        let n = iroh_node.Node.open(2)
+        defer { let _ = n.end() }
+        let .Some(p) = iroh_node.Pump.open(n, 2, 2, 4) else { assert false; return }
+        defer p.stop()
+        let d = Driver.new(p)
+        let peers = Vec.new_linear<Peer>()
+        defer release_peers(move peers)
+        peers.push_linear(d.peer(bquic.synthetic(move [1, 2, 3], 0, false)))
+        peers.push_linear(d.peer(bquic.synthetic(move [4], 2, false)))
+        let stream = bquic.Stream { id: 1 }
+        let .Some(a) = peers[0].routes.incoming(n, .Qr, stream) else { assert false; return }
+        let .Some(b) = n.dial(.Sync) else { assert false; return }
+        assert p.register(b) && peers[1].routes.outgoing(b, stream)
+        assert n.accept_for(0, .Qr) == .Ready { id: a }
+        peers[0].connection.post(.Readable { stream })
+        peers[1].connection.post(.Readable { stream })
+        assert p.write_all(b, [5u8, 6], 0) && p.finish(b)
+        assert d.drive(mut peers, 1, 1) is .Budget
+        assert peers[0].connection.reads == 1 && peers[1].connection.reads == 1
+        assert d.drive(mut peers, 1, 8) is .Backpressure
+        assert peers[0].connection.sent.is_empty() && peers[1].connection.sent == [5, 6]
+        assert peers[1].connection.finishes == 1
+        let .Data { bytes: first } = p.read(a, 2, 0) else { assert false; return }
+        assert first == [1, 2] && d.drive(mut peers, 1, 3) is .Idle
+        let .Data { bytes: last } = p.read(a, 2, 0) else { assert false; return }
+        assert last == [3] && p.read(a, 1, 0) is .End
+        let .Data { bytes: sibling } = p.read(b, 1, 0) else { assert false; return }
+        assert sibling == [4] && p.read(b, 1, 0) is .End
+        peers[0].connection.post(.Closed { cause: .Test })
+        let .Owner { index, event } = d.drive(mut peers, 1, 2) else { assert false; return }
+        assert index == 0 && event is .Closed { .. } && !a.ready() && b.ready()
+        p.stop()
+        assert d.drive(mut peers, 1, 1) is .Stopped
+    }
+}
+
+test "owner events rotate across peers and a paused writer waits without spinning" {
+    provide { std.sys.Host } {
+        let n = iroh_node.Node.open(1)
+        defer { let _ = n.end() }
+        let .Some(p) = iroh_node.Pump.open(n, 1, 1, 1) else { assert false; return }
+        defer p.stop()
+        let d = Driver.new(p)
+        let peers = Vec.new_linear<Peer>()
+        defer release_peers(move peers)
+        peers.push_linear(d.peer(bquic.synthetic(move [], 0, false)))
+        peers.push_linear(d.peer(bquic.synthetic(move [], 0, false)))
+        let stream = bquic.Stream { id: 1 }
+        peers[0].connection.post(.Connected)
+        peers[0].connection.post(.Connected)
+        peers[1].connection.post(.Opened { stream })
+        let .Owner { index: first, .. } = d.drive(mut peers, 1, 1) else { assert false; return }
+        let .Owner { index: next, event } = d.drive(mut peers, 1, 1) else { assert false; return }
+        assert first == 0 && next == 1 && event is .Opened { .. }
+        let .Some(id) = peers[1].routes.incoming(n, .Sync, stream) else { assert false; return }
+        assert n.accept_for(0, .Sync) == .Ready { id }
+        assert p.write_all(id, [7u8], 0)
+        assert d.drive(mut peers, 1, 8) is .Owner { .. }
+        assert d.drive(mut peers, 1, 8) is .Idle
+        peers[1].connection.allow(1)
+        peers[1].connection.post(.Writable { stream })
+        assert d.drive(mut peers, 1, 8) is .Idle
+        assert peers[1].connection.sent == [7]
+    }
+}
+
+test "unrouted work returns to the owner and stream failure leaves no live ticket" {
+    provide { std.sys.Host } {
+        let n = iroh_node.Node.open(1)
+        defer { let _ = n.end() }
+        let .Some(p) = iroh_node.Pump.open(n, 1, 1, 1) else { assert false; return }
+        defer p.stop()
+        let d = Driver.new(p)
+        let peers = Vec.new_linear<Peer>()
+        defer release_peers(move peers)
+        let .Some(id) = n.dial() else { assert false; return }
+        assert p.register(id) && id.connected() && p.write_all(id, [1u8], 0)
+        let .Unrouted { work } = d.drive(mut peers, 1, 1) else { assert false; return }
+        let .Send { batch } = work else { assert false; return }
+        assert batch.ticket() == id && p.current(batch)
+        peers.push_linear(d.peer(bquic.synthetic(move [], 0, true)))
+        assert peers[0].routes.bind(id, bquic.Stream { id: 1 })
+        assert p.complete(batch, 0) && p.writable(id)
+        assert d.drive(mut peers, 1, 1) is .Failed { .. }
+        assert !id.ready() && !peers[0].routes.has(id)
+    }
+}

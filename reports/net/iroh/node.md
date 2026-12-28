@@ -588,3 +588,41 @@ smoke executable now uses `Routes.outgoing` for its pending ticket,
 built and linked successfully, and exited 0 on both the initial and
 repeat runs. Its symbol table includes `Routes.outgoing`. No connection
 or network traffic was involved. The 41 node tests were unchanged.
+
+### Bounded worker turns
+
+`Driver.drive` coordinates stream events for the worker's list of
+linear peers. Create each peer with the same driver and use one pump
+per worker. Each pass selects one outbound quantum by ticket, polls
+one connection event per peer and gives each connection an input
+turn. Input keeps its per-stream round-robin cursor. The worker never
+parks while holding the connections.
+
+Handle the result before mutating the peer list.
+
+- `Owner` returns an event and its peer index. This includes stream
+  opening and connection closure. Closure has already retired local
+  routes. A peer can be detached before closure to retire its routes
+  and hand the connection back for disposal.
+- `Unrouted` hands back the original work. Its dispatch can still
+  be charged. Route it or dispose of the failed stream explicitly.
+- `Failed` identifies a connection needing owner attention.
+- `Backpressure` needs a consumer or another external event. `Idle`
+  means no more stream work is currently available. `Budget` yields
+  control to the owner. `Stopped` signals a retired pump.
+
+The owner still needs to handle connection setup and stream
+classification, deadlines, packet I/O, disposal and external wake
+sources. The driver only orchestrates stream work.
+
+The real graph passed the source check on 0.0.25. The isolated
+harness now compares five connection methods including `event`, and
+four event variants. The new tests exercise two peers with the same
+stream number, retained input under pressure, peer closure, balanced
+event delivery, paused writes, failed and unrouted work. Both debug
+and release with synthetic linear connections reported
+
+    ok listed=0 picked=10 executed=10 passed=10 failed=0 skipped=0 refused=0
+
+No actual connection was created. The earlier linked identifier smoke
+did not execute this event loop. The node package was unchanged.

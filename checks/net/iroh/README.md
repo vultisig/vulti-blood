@@ -74,7 +74,7 @@ bash checks/net/iroh/stream/run.sh --release
 ```
 
 Each run creates and prints a fresh temporary workspace. It compares the
-four stream methods and three event variants against the existing bquic source, then
+five connection methods and four event variants against the existing bquic source, then
 builds the adapter and node package with a synthetic connection in place
 of bquic. The temporary copy is retained for inspection. No real QUIC
 connection, endpoint or relay runs. See [the adapter report](../../../reports/net/iroh/node.md#stream-adapter).

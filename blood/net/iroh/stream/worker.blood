@@ -1,0 +1,85 @@
+/// Stream work for a single worker. Its caller owns the linear peer list,
+/// drives connection timers and handles events outside of stream I/O.
+namespace iroh_stream
+
+pub linear struct Peer {
+    pub connection: bquic.Connection
+    pub routes: Routes
+}
+
+pub struct Driver {
+    priv pump: iroh_node.Pump
+    priv cursor: u64 = 0
+}
+
+pub enum Turn {
+    Idle
+    Backpressure
+    Budget
+    Stopped
+    Owner { index: u64, event: bquic.Event }
+    Unrouted { work: iroh_node.TransportWork }
+    Failed { index: u64 }
+}
+
+pub fn Driver.new(pump: iroh_node.Pump) -> Driver { Driver { pump } }
+
+pub fn Driver.peer(d: Driver, move c: bquic.Connection) -> Peer {
+    Peer { connection: move c, routes: Routes.new(d.pump) }
+}
+
+/// Let the owner dispose of the real connection after waking its callers.
+pub fn Peer.detach(move peer: Peer) -> bquic.Connection needs { std.sys.Clock } {
+    let Peer { connection, routes } = move peer
+    routes.retire()
+    move connection
+}
+
+/// A pass grants one output quantum across the worker, then at most one
+/// event and one input quantum per connection. Never park the event loop.
+/// On Owner the caller must handle the returned event before resuming.
+/// Indices are valid only while the caller keeps the peer list unchanged.
+pub fn Driver.drive(mut d: Driver, mut peers: Vec<Peer>, quantum: u64, passes: u64) -> Turn needs { std.sys.Clock } {
+    if quantum == 0 { return .Budget }
+    for pass in 0..passes {
+        let progress = false
+        let full = false
+        let work = d.pump.next_work(quantum, 0)
+        let target: Option<iroh_node.Ticket> = match work {
+            .Send { batch } => .Some(batch.ticket()),
+            .Finish { id } => .Some(id),
+            .Idle => .None,
+            .Stopped => return .Stopped,
+        }
+        if target is .Some(id) {
+            let found = false
+            for i in 0..peers.len() {
+                if peers[i].routes.has(id) {
+                    let result = peers[i].routes.output(mut peers[i].connection, work)
+                    if result == .Failed { return .Failed { index: i } }
+                    found = true
+                    progress = true
+                    break
+                }
+            }
+            if !found { return .Unrouted { work } }
+        }
+        let count = peers.len()
+        if d.cursor >= count { d.cursor = 0 }
+        for step in 0..count {
+            let i = d.cursor
+            d.cursor = if i + 1 == count { 0u64 } else { i + 1 }
+            if peers[i].connection.event() is .Some(event) {
+                let handled = peers[i].routes.event(mut peers[i].connection, event)
+                if !handled || event is .Closed { .. } { return .Owner { index: i, event } }
+                progress = true
+            }
+            let read = peers[i].routes.input(mut peers[i].connection, quantum)
+            if read == .Failed { return .Failed { index: i } }
+            if read == .Full { full = true }
+            if read == .Progress || read == .Finished { progress = true }
+        }
+        if !progress { return if full { Turn.Backpressure } else { Turn.Idle } }
+    }
+    .Budget
+}

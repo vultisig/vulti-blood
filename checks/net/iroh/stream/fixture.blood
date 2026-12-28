@@ -18,6 +18,7 @@ pub linear struct Connection {
     pub finishes: u64 = 0
     pub reads: u64 = 0
     pub broken: bool = false
+    events: std.VecDeque<Event> = std.VecDeque.new()
 }
 
 pub fn Connection.write(mut c: Connection, s: Stream, data: [u8]) -> u64 fails { StreamStopped, Closed } {
@@ -59,7 +60,14 @@ pub fn Connection.allow(mut c: Connection, room: u64) { c.room = room }
 pub enum CloseCause { Test }
 pub enum Event {
     Connected
+    Opened { stream: Stream }
     Readable { stream: Stream }
     Writable { stream: Stream }
     Closed { cause: CloseCause }
+}
+
+
+pub fn Connection.post(mut c: Connection, move event: Event) { c.events.push_back(move event) }
+pub fn Connection.event(mut c: Connection) -> Option<Event> {
+    c.events.pop_front()
 }

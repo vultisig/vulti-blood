@@ -16,7 +16,10 @@ for method in read write writable finish; do
     grep -F "pub fn Connection.$method(" quic/fixture.blood > fake
     cmp api fake
 done
-for variant in Readable Writable Closed; do
+grep -F 'pub fn Connection.event(' "$root/blood/net/iroh/quic/connection.blood" > api
+grep -F 'pub fn Connection.event(' quic/fixture.blood > fake
+cmp api fake
+for variant in Opened Readable Writable Closed; do
     grep -F "    $variant {" "$root/blood/net/iroh/quic/connection.blood" > api
     grep -F "    $variant {" quic/fixture.blood > fake
     cmp api fake

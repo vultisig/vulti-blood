@@ -138,10 +138,7 @@ pub fn Routes.event(mut r: Routes, mut c: bquic.Connection, event: bquic.Event) 
             }
         },
         .Closed { .. } => {
-            r.closed = true
-            for entry in r.entries { let _ = entry.binding.failed() }
-            r.entries = []
-            r.cursor = 0
+            r.retire()
             return true
         },
         _ => {},
@@ -218,4 +215,14 @@ pub fn Routes.outgoing(mut r: Routes, id: iroh_node.Ticket, stream: bquic.Stream
     let last = r.entries.len() - 1
     let _ = r.entries.swap_remove(last) ?? return false
     false
+}
+
+
+/// Retire this connection's tickets only. A peer can be detached before
+/// the connection has emitted its own Closed event.
+fn Routes.retire(mut r: Routes) needs { std.sys.Clock } {
+    r.closed = true
+    for entry in r.entries { let _ = entry.binding.failed() }
+    r.entries = []
+    r.cursor = 0
 }
