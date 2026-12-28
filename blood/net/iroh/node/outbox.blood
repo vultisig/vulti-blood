@@ -19,6 +19,7 @@ priv struct Lane {
     sealed: bool = false
     sent_finish: bool = false
     paused: bool = false
+    direct: bool = false
     writing: bool = false
     closing: bool = false
 }
@@ -232,5 +233,17 @@ fn Outbox.current(q: Outbox, batch: Dispatch) -> bool {
             return lane.serial == batch.serial && lane.in_flight != 0 && lane.in_flight == batch.data.len()
         }
     }
+    false
+}
+
+fn Outbox.set_direct(mut q: Outbox, id: Ticket, direct: bool) -> bool {
+    for lane in mut q.lanes {
+        if lane.id == id { lane.direct = direct; return true }
+    }
+    false
+}
+
+fn Outbox.is_direct(q: Outbox, id: Ticket) -> bool {
+    for lane in q.lanes { if lane.id == id { return lane.direct } }
     false
 }

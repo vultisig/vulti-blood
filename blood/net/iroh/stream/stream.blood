@@ -226,3 +226,18 @@ fn Routes.retire(mut r: Routes) needs { std.sys.Clock } {
     r.entries = []
     r.cursor = 0
 }
+
+/// On a coalesced retirement notification, return the obsolete stream
+/// identifiers to the connection owner for transport-specific disposal.
+pub fn Routes.sweep(mut r: Routes) -> Vec<bquic.Stream> needs { std.sys.Clock } {
+    let removed: Vec<bquic.Stream> = []
+    let i = 0u64
+    while i < r.entries.len() {
+        let id = r.entries[i].binding.id
+        if r.pump.registered(id) { i += 1; continue }
+        let stream = r.entries[i].binding.stream
+        if !r.remove(id) { break }
+        removed.push(stream)
+    }
+    removed
+}

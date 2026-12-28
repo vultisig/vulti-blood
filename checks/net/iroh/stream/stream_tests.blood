@@ -384,3 +384,79 @@ test "app dial refusal frees pump registration and remote closure invalidates th
         assert state.with_mutex({ mut s => s.drops == 4 && s.stops == 1 })
     }
 }
+
+test "queued owner wakes a worker to admit an app dial and sweeps retired routes" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 2, per_stream: 4, total: 8, peer_bytes: 16 }) else { assert false; return }
+        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(2) }
+        let b = iroh_node.app_open()
+        let h = iroh_node.app_attach(b, n)
+        let .Some(p) = hub.pump(n) else { assert false; return }
+        let d = Driver.new(p)
+        let peers = Vec.new_linear<Peer>()
+        defer release_peers(move peers)
+        peers.push_linear(d.peer(bquic.synthetic(move [4, 5], 4, false)))
+        let stream = bquic.Stream { id: 1 }
+        let token = iroh_node.app_stopper(b)
+        let .Some(signal) = p.arm() else { assert false; return }
+        let conn = scope {
+            let dial = fork {
+                provide { QueuedOwner(hub), PumpWorker } {
+                    iroh_node.app_dial(b, h, "test.invalid", 1, 5000, token)
+                }
+            }
+            let changed = signal.wait(3_000_000_000)
+            let offered = match hub.next(n) {
+                .Dial { id, peer } => peer == "test.invalid" && p.registered(id) && peers[0].routes.outgoing(id, stream) && p.path(id, true),
+                _ => false,
+            }
+            let result = std.tasks.Task.join_ok(move dial)
+            assert changed && offered
+            result
+        }
+        provide { QueuedOwner(hub), PumpWorker } {
+            iroh_node.app_end(b, token)
+            assert conn != 0 && iroh_node.app_is_direct(b, conn)
+            assert iroh_node.app_write(b, conn, [1u8, 2, 3])
+            peers[0].connection.post(.Readable { stream })
+            assert d.drive(mut peers, 3, 4) is .Idle && peers[0].connection.sent == [1, 2, 3]
+            let out: Vec<u8> = [0, 0]
+            assert iroh_node.app_read(b, conn, mut out) == 2 && out == [4, 5]
+            iroh_node.app_end(b, conn)
+            assert hub.next(n) is .Refresh { retired: true, .. }
+            assert peers[0].routes.sweep() == [stream] && peers[0].routes.sweep().is_empty()
+            iroh_node.app_close(b)
+        }
+        assert hub.next(n) is .Stopped && p.next_work(1, 0) is .Stopped
+        assert hub.close() && hub.close()
+    }
+}
+
+test "queued owner bounds launches and peer bytes and coalesces cancellation without starvation" {
+    provide { std.sys.Host } {
+        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 2, per_stream: 1, total: 2, peer_bytes: 4 }) else { assert false; return }
+        provide { QueuedOwner(hub), PumpWorker } {
+            let n = iroh_node.start(2)
+            assert n.live() && !hub.close() && !iroh_node.start(2).live()
+            assert iroh_node.begin(n, "12345", .Qr).is_none()
+            let .Some(a) = iroh_node.begin(n, "a", .Qr) else { assert false; return }
+            let .Some(b) = iroh_node.begin(n, "b", .Sync) else { assert false; return }
+            assert iroh_node.begin(n, "c", .Qr).is_none()
+            iroh_node.disconnect(a)
+            iroh_node.network_changed(n)
+            iroh_node.network_changed(n)
+            assert hub.next(n) is .Refresh { network: true, retired: true }
+            iroh_node.network_changed(n)
+            let .Dial { id, peer } = hub.next(n) else { assert false; return }
+            assert id == b && peer == "b"
+            assert hub.next(n) is .Refresh { network: true, retired: false }
+            assert hub.next(n) is .Idle
+            iroh_node.shut(n)
+            assert hub.next(n) is .Stopped
+            let replacement = iroh_node.start(1)
+            assert replacement.live() && hub.next(replacement) is .Idle
+            iroh_node.shut(replacement)
+        }
+        assert hub.close()
+    }
+}

@@ -1,0 +1,160 @@
+/// Local control plane for transport tasks. No endpoint or thread is
+/// started here. The driver consumes commands outside the registry lease.
+namespace iroh_stream
+
+@derive(Copy)
+pub struct Limits {
+    pub nodes: u64
+    pub streams: u64
+    pub per_stream: u64
+    pub total: u64
+    pub peer_bytes: u64
+}
+
+priv struct Request { id: iroh_node.Ticket, peer: str }
+
+priv struct HostedNode {
+    node: iroh_node.Node
+    pump: iroh_node.Pump
+    pending: Vec<Request> = []
+    changed: bool = false
+    sweep: bool = false
+    prefer_dial: bool = false
+}
+
+priv linear struct Control { limits: Limits, nodes: Vec<HostedNode> = [] }
+priv const CONTROL: std.hot.BoxKey<Control> = std.hot.box_key<Control>()
+
+@derive(Copy)
+pub struct Hub { priv raw: u64 }
+
+pub enum Command {
+    Idle
+    Stopped
+    Dial { id: iroh_node.Ticket, peer: str }
+    Refresh { network: bool, retired: bool }
+}
+
+pub fn Hub.open(limits: Limits) -> Option<Hub> {
+    if limits.nodes == 0 || limits.streams == 0 || limits.peer_bytes == 0 ||
+        limits.per_stream == 0 || limits.total == 0 { return .None }
+    match std.hot.try_box_new_shared<Control>(Control { limits }) {
+        .Ok(raw) => .Some(Hub { raw }),
+        .Err(back) => { let Control { .. } = move back; .None },
+    }
+}
+
+priv fn Hub.take(h: Hub) -> Option<(std.hot.BoxLease<Control>, Control)> needs { std.sys.Clock } {
+    loop {
+        match std.hot.try_box_lease<Control>(h.raw, CONTROL) {
+            .Claimed { value } => return .Some(move value),
+            .Invalid => return .None,
+            .Busy => std.sys.Clock.sleep(std.time.nanos(20_000)),
+        }
+    }
+}
+
+/// Close the app's nodes first. Refuse to strand a live pump.
+pub fn Hub.close(h: Hub) -> bool needs { std.sys.Clock } {
+    let .Some((lease, c)) = h.take() else { return true }
+    if !c.nodes.is_empty() { std.hot.box_restore(move lease, move c); return false }
+    std.hot.box_retire(move lease)
+    let Control { .. } = move c
+    true
+}
+
+pub fn Hub.pump(h: Hub, n: iroh_node.Node) -> Option<iroh_node.Pump> needs { std.sys.Clock } {
+    let .Some((lease, c)) = h.take() else { return .None }
+    let result: Option<iroh_node.Pump> = .None
+    for entry in c.nodes { if entry.node == n { result = .Some(entry.pump); break } }
+    std.hot.box_restore(move lease, move c)
+    result
+}
+
+/// Coalesce changes independently of dial capacity. Alternate between
+/// ready control updates and dials so neither can starve the other.
+pub fn Hub.next(h: Hub, n: iroh_node.Node) -> Command needs { std.sys.Clock } {
+    let .Some((lease, c)) = h.take() else { return .Stopped }
+    let result = Command.Stopped
+    for entry in mut c.nodes {
+        if entry.node != n { continue }
+        result = .Idle
+        if (entry.sweep || entry.changed) && (!entry.prefer_dial || entry.pending.is_empty()) {
+            result = .Refresh { network: entry.changed, retired: entry.sweep }
+            entry.sweep = false
+            entry.changed = false
+            entry.prefer_dial = true
+        } else if !entry.pending.is_empty() {
+            let item = entry.pending.remove(0) ?? break
+            result = .Dial { id: item.id, peer: item.peer }
+            entry.prefer_dial = false
+        }
+        break
+    }
+    std.hot.box_restore(move lease, move c)
+    result
+}
+
+priv fn Hub.update(h: Hub, n: iroh_node.Node, drop_id: Option<iroh_node.Ticket>) needs { std.sys.Clock } {
+    let .Some((lease, c)) = h.take() else { return }
+    let wake: Option<iroh_node.Pump> = .None
+    for entry in mut c.nodes {
+        if entry.node != n { continue }
+        if drop_id is .Some(id) {
+            entry.pending.retain({ item => item.id != id })
+            entry.sweep = true
+        } else { entry.changed = true }
+        wake = .Some(entry.pump)
+        break
+    }
+    std.hot.box_restore(move lease, move c)
+    if wake is .Some(p) { p.wake_owner() }
+}
+
+pub layer QueuedOwner(h: Hub): Owner needs { std.sys.Clock } {
+    fn launch(n: iroh_node.Node) -> bool {
+        let .Some((lease, c)) = h.take() else { return false }
+        let available = c.nodes.len() < c.limits.nodes
+        for entry in c.nodes { if entry.node == n { available = false; break } }
+        let ok = false
+        if available {
+            if iroh_node.Pump.open(n, c.limits.streams, c.limits.per_stream, c.limits.total) is .Some(p) {
+                c.nodes.push(HostedNode { node: n, pump: p })
+                ok = true
+            }
+        }
+        std.hot.box_restore(move lease, move c)
+        ok
+    }
+    fn pump(n: iroh_node.Node) -> Option<iroh_node.Pump> { h.pump(n) }
+    fn begin(id: iroh_node.Ticket, peer: str) -> bool {
+        let .Some((lease, c)) = h.take() else { return false }
+        let wake: Option<iroh_node.Pump> = .None
+        if !peer.is_empty() && peer.len() <= c.limits.peer_bytes {
+            for entry in mut c.nodes {
+                if entry.node != id.node() { continue }
+                if entry.pending.len() < c.limits.streams && entry.pump.registered(id) {
+                    entry.pending.push(Request { id, peer: peer.clone() })
+                    wake = .Some(entry.pump)
+                }
+                break
+            }
+        }
+        std.hot.box_restore(move lease, move c)
+        if wake is .Some(p) { p.wake_owner(); return true }
+        false
+    }
+    fn changed(n: iroh_node.Node) { h.update(n, .None) }
+    fn direct(id: iroh_node.Ticket) -> bool {
+        let .Some(p) = h.pump(id.node()) else { return false }
+        p.is_direct(id)
+    }
+    fn discard(id: iroh_node.Ticket) { h.update(id.node(), .Some(id)) }
+    fn stop(n: iroh_node.Node) {
+        let .Some((lease, c)) = h.take() else { return }
+        for i in 0..c.nodes.len() {
+            if c.nodes[i].node == n { let _ = c.nodes.swap_remove(i) ?? break; break }
+        }
+        std.hot.box_restore(move lease, move c)
+    }
+}

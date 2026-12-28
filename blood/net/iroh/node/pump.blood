@@ -301,3 +301,31 @@ pub fn Pump.receive_room(p: Pump, id: Ticket, ns: u64) -> Option<u64> needs { st
         if !p.park(move lease, move q, timer, ns) { return .Some(0) }
     }
 }
+
+/// The transport control queue shares the same wake as stream work.
+/// Publish the control change before calling this method.
+pub fn Pump.wake_owner(p: Pump) needs { std.sys.Clock } {
+    let .Some((lease, q)) = p.take() else { return }
+    release_queue(move lease, move q, true)
+}
+
+pub fn Pump.registered(p: Pump, id: Ticket) -> bool needs { std.sys.Clock } {
+    let .Some((lease, q)) = p.take() else { return false }
+    let live = q.outgoing.contains_ticket(id) && id.present(q.owner)
+    std.hot.box_restore(move lease, move q)
+    live
+}
+
+pub fn Pump.path(p: Pump, id: Ticket, direct: bool) -> bool needs { std.sys.Clock } {
+    let .Some((lease, q)) = p.take() else { return false }
+    let ok = q.outgoing.set_direct(id, direct)
+    std.hot.box_restore(move lease, move q)
+    ok
+}
+
+pub fn Pump.is_direct(p: Pump, id: Ticket) -> bool needs { std.sys.Clock } {
+    let .Some((lease, q)) = p.take() else { return false }
+    let direct = q.outgoing.is_direct(id)
+    std.hot.box_restore(move lease, move q)
+    direct
+}

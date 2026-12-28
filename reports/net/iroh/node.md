@@ -661,3 +661,45 @@ stream packages, each in both debug and release.
 
 The stream package passed the real dependency source check, and all
 14 selected non-key app declarations matched. No live I/O was tested.
+
+### Bounded transport owner queue
+
+`QueuedOwner(hub)` supplies the node registry and asynchronous control
+callbacks required by `PumpWorker`. Both layers can be provided in each
+task with a copy of the same hub handle. The hub limits node count, queue
+slots and peer string length. Each node has a separate pump and pending
+dial queue. Retained peer addresses are copied before the callback returns.
+Use deployment-specific limits. The small limits in the tests are fixtures.
+
+Arm the node's pump before polling `Hub.next` and the driver. A dial
+command transfers the pending request to the task responsible for that
+node. Recheck `Pump.registered` before starting work. Complete a successful
+dial through `Routes.outgoing` and update the direct-path flag through
+`Pump.path` on actual path changes. Registration can race cancellation.
+The route publication check remains necessary.
+
+A cancellation removes a queued request before dispatch. For work already
+handed off, a refresh with the retirement flag asks the owner to cancel
+stale attempts and call `Routes.sweep` on each connection. It returns the
+stream numbers that need transport cleanup. Network changes and retirement
+signals are coalesced outside dial capacity. Refreshes and dials alternate
+when both are ready. Stop invalidates the pump, releases waiters and
+removes the node. Close the app's nodes before closing the hub.
+
+One new test forks an app dial and wakes the worker to claim its queued
+request. The synthetic connection then completes a write, a read and a
+route sweep. The other test checks node and peer length limits, cancellation
+before dispatch, coalescing, fairness and reuse after node shutdown.
+The first source check refused the borrowed limits record with
+`moved_read_param`. Marking the numeric record copyable resolved it.
+
+The concrete task launcher, connection establishment, system event polling,
+network path monitoring and endpoint disposal still require runtime wiring.
+These tests use only synthetic addresses and connections.
+
+Linux 0.0.25 with one compiler job reported the following results in
+both debug and release. The actual dependency graph passed the stream
+source check, and 14 selected non-key signatures matched.
+
+    ok listed=0 picked=42 executed=42 passed=42 failed=0 skipped=0 refused=0
+    ok listed=0 picked=14 executed=14 passed=14 failed=0 skipped=0 refused=0
