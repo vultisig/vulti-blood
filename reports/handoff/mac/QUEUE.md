@@ -1866,6 +1866,22 @@ Other speed: scrolling the list 0.929 then 0.916 ms a frame; memory 283 then 282
 242 ms (ranges overlap). Pulls 240 of 240, clicks 400 of 400; `sysprobe check` 74 and 0 twice; fast tests 559 run, 1
 failed (the look branch's base, before the doors mend); walks 489 and 0. Load 5 to 6 in the frame turns.
 
+**The Mac stopped on 28 Dec, about 10:55 +04; it goes on on Wednesday 30 Dec** (the owner's order: "wind up any in
+progress work, we will resume on wednesday"; the three agents ran out of the week's allowance in mid-work). NOTHING
+of 105, 106 or the new Swift pictures is finished and no report of them exists; what is said here is from the agents'
+last lines and their scratch, not checked by the lead:
+- **105** (a disk that never answers; the doors; memory searches): runs were made (the scratch holds the series of the
+  disk that never answers, Quit, unlock while waiting, the doors, times) but no figures were handed over. PUSHED, not
+  looked over: branch **`vulti-wip/mac-memory-search`** `6991fe7e` (one commit over main `e495cc51`, five files under
+  `blood/ui_app`: `tests/wipes_tests.blood`, `wipe_copies_tests.blood`, `camera_tests.blood`, `decoy_tests.blood`,
+  `package.blood`: the five searches look on a Mac through `mach_vm_region` and `mach_vm_read_overwrite`). Whether each
+  test fails when its wipe is taken out was not handed over.
+- **106** (`vulti/ui-text` `2224d653`): built and in its timed turns when it stopped; no figure, no GOOD or NOT GOOD.
+- **The Swift pictures anew from one recipe** (the Mac's own step after 103, for exactness): under way; one difference
+  seen on the way: **Blood's Sort menu lacks the Swift's "Sort" heading line.**
+The three test programs the agents left running were stopped by pid; the owner's app was not touched. On Wednesday
+the three agents go on where they stopped, then the queue in order.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
