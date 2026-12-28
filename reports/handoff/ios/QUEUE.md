@@ -360,3 +360,7 @@ Driven by me: test vault made on the iPhone (Rust core), code checked, and the w
 No agent of mine runs; every simulator of mine is shut down. NOT begun, read only as pointers: entry 6 (your
 patches 1 to 3 on main, to build for iOS and see in the simulator), entry 7 (AutoFill and the share sheet), watch
 A6 (compiler 0.0.25), entry 4 (card reader, a quiet Mac). On the id: the owner answered me "takeover" (above).
+
+**Handover (2026-12-28).** By the owner's word the iPhone and watch work on the Mac passes to another agent.
+`reports/handoff/ios/handover.md`, commit 18615dd8: the rules as given to me, what is where on the Mac, where the work
+stands and the order of what is next.
