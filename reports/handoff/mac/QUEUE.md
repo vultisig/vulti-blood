@@ -975,6 +975,13 @@ the shader); later lines stand at the run's own pitch. Say: the strict measure b
 and 460), frame times and the first frame of a page with coloured text (it stays out if slower: decision 40), lost
 pulls and clicks. After 101 and 102.
 
+**104. After A's push 1 (2026-12-28).** Main `bedc968c` or later. (a) 101 (c) once more: one-args.diff alone did
+not close the hole (`window FOLDER` without VULTI_ARGS would still have opened the real folder), so
+`mac/ext/one/main.c` now hands its arguments to the library and starts nothing if it cannot: see it on a Mac, in
+scratch, in the Frameworks form. (b) `d_doors_tests:284` was the test's own fault (its socket lay in $TMPDIR, over a
+socket path's 104 bytes on a Mac): see it green. (c) the short texts (secure's patch, `ae5d0355`): the leftover after
+Lock, as system-mac-11 searched memory, should be 0. With 103, not before it.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
