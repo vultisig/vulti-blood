@@ -1,0 +1,161 @@
+segments {'__TEXT': 14009848, '__DATA_CONST': 58776, '__DATA': 27396, 'zero fill': 13624}
+   __TEXT __text 10888076
+   __TEXT __const 757978
+   __TEXT __cstring 687110
+   __TEXT __objc_methname 26313
+   __TEXT __blood_blame 530465
+   __TEXT __unwind_info 127400
+   __TEXT __eh_frame 955016
+   __DATA_CONST __const 49312
+part                                                      code   unwind    traps     data        all     %
+app: state and work                                    2241692   156164   181716    13847    2593419  18.4
+std: the rest                                          1350116   134232   180272   105269    1769889  12.6
+app: screens                                           1414064    83248    71472    39832    1608616  11.4
+pkg/ui (Blood)                                          868944    85140   142380      190    1096654   7.8
+core: its calls for the app (mac/blood-ffi)             606664    67312    64172     6362     744510   5.3
+pkg/image                                               503916    23552    66535    10556     604559   4.3
+pkg/ui, the C of the Mac (window, Metal, text)          313020     7988        0   224794     545802   3.9
+Blood's runtime and type glue                           299256   140992     3346    11266     454860   3.2
+std: crypto                                             303252    11376    16220    31908     362756   2.6
+std.rt (the runtime's Blood half)                       261272    38864    24712     1647     326495   2.3
+net: tls                                                240688    17744    21151     8448     288031   2.0
+core: key_shares                                        183592    15864    14253    70988     284697   2.0
+core: vault                                             202012    17092    21603    10026     250733   1.8
+core: agent                                             183156    15272    16160     8272     222860   1.6
+core: picture                                           175088    11776    32157      730     219751   1.6
+net: libtailcat                                         158096    11440    20101     3861     193498   1.4
+core: psl                                                 1024      224      345   159295     160888   1.1
+ui_shell (Mac services)                                 121144    14620    21788     2424     159976   1.1
+core: sync                                              127360     8392    15515     1592     152859   1.1
+linker (stubs, unwind index, selectors)                      0   127400        0    16396     143796   1.0
+trap records of functions with no symbol                     0        0   135301        0     135301   1.0
+padding                                                 115828        0        0     8732     124560   0.9
+core: quick                                              97324     9688    11927     1897     120836   0.9
+net, near: road                                          94080     5240    11103      210     110633   0.8
+core: idscan                                             68652     5296     8871     7348      90167   0.6
+texts and constants that nothing names                       0        0        0    79900      79900   0.6
+pkg/cbor                                                 71552     1772     5479        0      78803   0.6
+app: walk driver (test scripts)                          70924     2632     3598     1084      78238   0.6
+core: health                                             29248     1936     4956    37096      73236   0.5
+app: not placed by name                                  58360     7088     6750      242      72440   0.5
+core: tidy                                               57036     4400     7333        0      68769   0.5
+core: code_import                                        45600     4408     8740     6000      64748   0.5
+core: actlog                                             46344     4904     5722      847      57817   0.4
+net: tcp6                                                42712     4888     9741        0      57341   0.4
+core: sshroot                                            33664     4440     2627      482      41213   0.3
+core: mlkem                                              35028     1272     2004      710      39014   0.3
+core: pairing                                            31632     3568     2285      170      37655   0.3
+core: password_import                                    28068     2560     4498      321      35447   0.3
+core: sites                                              26048     2552     3342      291      32233   0.2
+net: relaymap                                            27972     1616     1395      291      31274   0.2
+net: wireguard                                           23616     2544     4847       91      31098   0.2
+core: device                                             26160     2168     2464      288      31080   0.2
+net: tailcat                                             22420     3112     3972       72      29576   0.2
+core: login_page                                         20120     1712     3256     1237      26325   0.2
+net: tcaddr                                              24908      568      499       26      26001   0.2
+core: list_model                                         12584     1880     3188     7869      25521   0.2
+core: genpass                                             5392      368      592    16421      22773   0.2
+core: csv                                                17752     1440     2197      794      22183   0.2
+net: derp                                                18608     1128     1321      196      21253   0.2
+core: emergency                                          16732     1960     1596      180      20468   0.1
+core: totp                                               18012     1184      935       20      20151   0.1
+core: item                                               16040     1952     1938       58      19988   0.1
+core: passkey                                            16016     1264     2155      288      19723   0.1
+net, near: nearby_apple                                  14584     1788     2793        0      19165   0.1
+ui_keys with CryptoKit glue                              15464     1112      284      212      17072   0.1
+net: disco                                               12812     1548     2033       34      16427   0.1
+core: vaults                                              8668      904     1590     4960      16122   0.1
+core: usage                                              12980      760     1717       10      15467   0.1
+texts and constants of several parts                         0        0     4584     9788      14372   0.1
+core: seal                                                9792     1712     1465       80      13049   0.1
+core: behind                                              7796      768     1085        0       9649   0.1
+net: secure                                               8276      872      501        0       9649   0.1
+net: nacl                                                 7688      848      857        0       9393   0.1
+core: unlock                                              7508      536      230      227       8501   0.1
+objc                                                      2832     1000      877        0       4709   0.0
+core: share                                               3352      232      220      226       4030   0.0
+core: groups                                                 0        0     3044        0       3044   0.0
+core: xchacha                                             1744      288       68        0       2100   0.0
+core: blob                                                1472      176      237      129       2014   0.0
+pkg/objc                                                     0        0      443        0        443   0.0
+net, near: nearby                                          320       80        0        0        400   0.0
+sum 14096020
+groups [('app', 4352713), ('core', 2979621), ('std', 2132645), ('pkg/ui (Blood)', 1096654), ('net', 713541), ('pkg/image', 604559), ('pkg/ui, the C of the Mac (window, Metal, text)', 545802), ("Blood's runtime and type glue", 454860), ("std.rt (the runtime's Blood half)", 326495), ('ui_shell (Mac services)', 159976), ('linker (stubs, unwind index, selectors)', 143796), ('trap records of functions with no symbol', 135301), ('net, near', 130198), ('padding', 124560), ('texts and constants that nothing names', 79900), ('pkg/cbor', 78803), ('ui_keys with CryptoKit glue', 17072), ('texts and constants of several parts', 14372), ('objc', 4709), ('pkg/objc', 443)]
+tables of 1,000 bytes or more 639246
+   166446 shaders: compiled 110,607 and their source
+   159295 public suffix list
+   107432 curve and cipher tables
+   97324 std: numbers, letters of Unicode, deflate
+   52736 word lists (health, generator)
+   24728 letters of text.ends_word, carried in six ports
+   9000 others of 1,000 bytes or more: app: screens
+   6251 others of 1,000 bytes or more: texts and constants that nothing names
+   6208 pictures (decoders)
+   3216 others of 1,000 bytes or more: app: state and work
+   2472 others of 1,000 bytes or more: core: list_model
+   2109 others of 1,000 bytes or more: core: agent
+   1024 others of 1,000 bytes or more: texts and constants of several parts
+   1005 others of 1,000 bytes or more: net: libtailcat
+largest
+151099 __cstring core: psl literal string: askvoll.noaure.nocharter.aerokiloapps.ionsupdate.infotaka.hyogo.jp!yawara.ibaraki.jpbro
+127400 __unwind_info linker (stubs, unwind index, selectors) compact unwind info
+110607 __const pkg/ui, the C of the Mac (window, Metal, text) _ui_metallib
+55839 __const pkg/ui, the C of the Mac (window, Metal, text) _ui_shaders_msl
+32768 __const core: health _qconst_val_94184376b1f177377d454f4bc3b10dbd
+24576 __const std: crypto _qconst_val_ae19078382bc6ceefdcb8b0f2b602902
+24576 __const core: key_shares _qconst_val_4a1b06aedc3a89ab05a414176b590d11
+20228 __text app: state and work _blood$vulti_app_app.App.poll_flow_d231c1ab403b5cd04698eac74b6728d4b91c$ead65ffec06a470ce2e777410acf8831
+19940 __text app: screens _blood$vulti_app_app.draw_item$181e4c2f3e239db9c381488a43766ee5
+19776 __text std: crypto _blood$std.crypto.sha512_compress_pairs$f444cc2b61f63850e45e10da4a93e144
+19516 __text pkg/cbor _blood$cbor_cbor.doc_parse_general$4ce0b6b4041480061e94a45a944c3165
+19260 __text app: walk driver (test scripts) _blood$vulti_app_app.walk.Walk.run_line_1d8180d90cd9fd39ae6c0fb71b6cb57$b327bc6aa854b94bb45f9f88c779393e
+19200 __const core: key_shares _qconst_val_cf11bb8009786aa8a8f6c83e139847fb
+19160 __text app: walk driver (test scripts) _blood$vulti_app_app.walk.Walk.run_line_1a222b84e0b11cf174aedd6de734368$8668ef15a6469e150322782a511c1710
+19008 __text app: state and work _blood$vulti_app_app.run__c0371ef936af7b739722661d5405a20f13c67a5653add$0f49360ac1559e8a8cad99eee6148318
+18944 __text app: screens _blood$vulti_app_app.draw_detail$c0116ee6c538fe9e5fe39aee51464ecd
+18880 __text app: screens _blood$vulti_app_app.draw_form$41fde871c6c83d2db07282c1bed02342
+18240 __text app: state and work _blood$vulti_app_app.items.run_1ff622ad690f7a6a02213af2b097594bb7afe135$552a43d617e46c8acc72979f7a8730a1
+18176 __text app: state and work _blood$vulti_app_app.App.land_a23aaa1e151db9121039df24fbcc661fceed2b3cd$e9b34ef8c8af46c1ad0cbb1f40f8a092
+17600 __text app: screens _blood$vulti_app_app.draw_health$7f56e3663e4831fc5b7408160708e673
+one name, several bodies: 991 names, 3355 bodies, 2968504 bytes; beyond the largest of each 1580692
+   55264 49 56544 vulti_app_tidy.by
+   37520 10 50984 vulti_app_app.window
+   34212 14 36900 std.merge_idx
+   26156 14 45416 vulti_app_app.walk.Walk.run_line
+   25344 13 27648 std.sort_by_stack
+   22268 13 24540 std.btree_split_node
+   20668 5 26316 std.btree_rebalance_after_remove
+   20332 31 21100 std.hot.try_box_lease_scoped
+   19456 13 21280 std.btree_finish_split
+   17900 13 19564 std.btree_upsert
+   17400 13 18872 std.sort_runs_u8_small
+   17016 32 17720 std.hot.try_box_lease
+   16640 4 30400 vulti_app_app.App.hear
+   15708 33 16432 std.remove_in_bounds
+   15452 6 34460 vulti_app_app.run_
+   14916 5 21636 vulti_app_app.one
+   12976 27 13616 vulti_app_mac.held.hold
+   10784 14 11680 std.insertion_sort_idx
+   10716 33 11292 std.hot.box_alloc_and_publish_tag
+   9960 13 10792 std.merge_u8_by
+   9948 23 10780 std.hot.try_with_box_mut
+   9856 3 14848 vulti_app_app.auto.turn
+   9408 4 16128 vulti_app_app.sharing.work
+   9384 16 10500 std.Vec.contains
+   8928 13 10400 vulti_app_app.device_keys.Real
+one source file carried in several ports: 24 functions, beyond the largest of each 27964
+   4224 8 text.trim ['code_import', 'health', 'password_import', 'vault', 'login_page', 'idscan', 'list_model', 'vaults']
+   3584 5 text.ends_word ['list_model', 'idscan', 'vault', 'vaults', 'code_import']
+   2944 2 login_page.parse ['sync', 'csv']
+   2404 4 text.lower ['idscan', 'password_import', 'vault', 'code_import']
+   2352 3 sites.read_ipv4 ['passkey', 'password_import', 'vault']
+   1920 3 sites.read_groups ['passkey', 'password_import', 'vault']
+   1408 2 login_page.kept_query ['sync', 'csv']
+   1388 3 sites.trim ['password_import', 'passkey', 'vault']
+   1344 2 sites.show_ipv6 ['passkey', 'vault']
+   1024 2 login_page.Parts.text ['sync', 'csv']
+   768 2 text.trim_spaces ['vault', 'totp']
+   768 2 sites.ipv4 ['passkey', 'vault']
+   616 4 text.own ['code_import', 'list_model', 'password_import', 'vault']
+   576 2 text.next_word ['vault', 'idscan']
+   448 2 sites.lowercase ['vault', 'passkey']

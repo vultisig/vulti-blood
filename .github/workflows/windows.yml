@@ -1,4 +1,4 @@
-# The Windows app on a real Windows (decision 68). Built on Linux, as it is built by hand, then run on windows-2025. No secrets, nothing signed, published or
+# The Windows app on a real Windows (decision 68). Built on Linux, as it is built by hand, then run on windows-2025 and, for ARM processors, on windows-11-arm. No secrets, nothing signed, published or
 # released; test vaults and made-up keys alone, and no file with one leaves the machine. Not here, for want of a TPM, a camera and a person: Windows Hello, the
 # TPM's keys, Wi-Fi. What each step says: checks/windows/runner.sh.
 name: windows
@@ -7,18 +7,18 @@ on:
     branches: [main]
     paths: ["windows/**", "checks/windows/**", ".github/workflows/windows.yml"]
   workflow_dispatch:
+    inputs: { only: { description: "the steps to run, by runner.sh's names; empty: all", default: "" } }
 permissions:
   contents: read
 concurrency:
   group: windows-${{ github.ref }}
   cancel-in-progress: true
-env:
-  VULTI: 3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8   # the released app's source, for its licence's text alone
 jobs:
   build:
+    strategy: { fail-fast: false, matrix: { arch: [x64, arm64] } }
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    env: { WIN: /opt/win }
+    env: { WIN: /opt/win, ARCH: "${{ matrix.arch }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with: { persist-credentials: false }
@@ -45,39 +45,53 @@ jobs:
             /opt/win/fork
             /opt/win/std-ui
           key: windows-tools-${{ hashFiles('windows/pkg/toolchain/get.sh') }}
-      - name: The font of symbols, the licence
+      - name: The font of symbols
         run: |
           python3 -m venv /opt/win/py
           printf '%s\n' 'fonttools==4.61.1 --hash=sha256:10d88e55330e092940584774ee5e8a6971b01fc2f4d3466a1d6c158230880796' 'skia-pathops==0.9.0 --hash=sha256:6a844c95984b60bc4c24de5a4c6eac51a040403e2f0ca42330695f9b1352e6ed' > /tmp/r.txt
           /opt/win/py/bin/pip install -q --require-hashes --only-binary :all: -r /tmp/r.txt
           PATH=/opt/win/py/bin:$PATH python windows/ui_shell/symbols.py android/ui_shell/res/drawable /opt/win/symbols.otf
-          curl -fsSL -o /opt/win/LICENSE "https://raw.githubusercontent.com/vultisig/vulti/$VULTI/LICENSE"
+      - name: The released app's browser extension
+        run: |
+          git init -q /tmp/vulti && cd /tmp/vulti && git remote add origin https://github.com/vultisig/vulti
+          for i in 1 2 3 4; do git fetch -q --depth 1 --filter=blob:none origin 3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8 && break; sleep 15; done
+          git checkout -q FETCH_HEAD -- extension
       - name: The programs
         run: checks/windows/runner-build.sh "$RUNNER_TEMP/out"
-        env: { LICENSE: /opt/win/LICENSE, SYMBOLS: /opt/win/symbols.otf }
+        env: { LICENSE: "${{ github.workspace }}/LICENSE", EXTENSION: /tmp/vulti/extension, SYMBOLS: /opt/win/symbols.otf }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
-        with: { name: programs, path: "${{ runner.temp }}/out", retention-days: 1, if-no-files-found: error }
+        with: { name: "programs-${{ matrix.arch }}", path: "${{ runner.temp }}/out", retention-days: 1, if-no-files-found: error }
   windows:
     needs: build
-    runs-on: windows-2025
+    if: "!cancelled()"
+    strategy: { fail-fast: false, matrix: { include: [{ arch: x64, os: windows-2025, rust: "D:/rust" }, { arch: arm64, os: windows-11-arm, rust: "C:/rust" }] } }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     defaults: { run: { shell: bash } }
-    env: { P: programs, RUST: "D:/rust" }
+    env: { P: programs, RUST: "${{ matrix.rust }}", ONLY: "${{ inputs.only }}" }
     steps:
       - run: git config --global core.autocrlf false && git config --global core.longpaths true
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with: { persist-credentials: false }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8.0.2
-        with: { name: programs, path: programs }
+        with: { name: "programs-${{ matrix.arch }}", path: programs }
       - { name: The keys' calls, if: "!cancelled()", run: 'checks/windows/runner.sh $P keys' }
+      - { name: The port of the keys, if: "!cancelled()", run: 'checks/windows/runner.sh $P port' }
+      - { name: The helpers' door, if: "!cancelled()", run: 'checks/windows/runner.sh $P door' }
+      - { name: The accounts of one PC, if: "!cancelled()", run: 'checks/windows/runner.sh $P accounts' }
+      - { name: "Pictures, codes in photos, PDF", if: "!cancelled()", run: 'checks/windows/runner.sh $P pictures' }
+      - { name: A page of the web, if: "!cancelled()", run: 'checks/windows/runner.sh $P web' }
       - { name: The app's scripts, if: "!cancelled()", run: 'checks/windows/runner.sh $P walk' }
       - { name: The installer, if: "!cancelled()", run: 'checks/windows/runner.sh $P installer' }
+      - { name: The browsers, if: "!cancelled()", run: 'checks/windows/runner.sh $P browsers' }
+      - { name: A login filled by the app itself, if: "!cancelled()", run: 'checks/windows/runner.sh $P fill' }
+      - { name: A disk that never answers, if: "!cancelled()", run: 'checks/windows/runner.sh $P never' }
       - { name: A fault leaves no dump, if: "!cancelled()", run: 'checks/windows/runner.sh $P fault' }
       - { name: The toolkit's own test, if: "!cancelled()", run: 'checks/windows/runner.sh $P toolkit' }
       - { name: The window, if: "!cancelled()", run: 'checks/windows/runner.sh $P window' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
         if: "!cancelled()"
-        with: { name: first-page, path: programs/pictures, retention-days: 7, if-no-files-found: ignore }
+        with: { name: "first-page-${{ matrix.arch }}", path: programs/pictures, retention-days: 7, if-no-files-found: ignore }
       - { name: The released app's crates, id: rust, if: "!cancelled()", run: 'checks/windows/runner.sh $P rust' }
       - { name: The core's cases against the Rust, if: "!cancelled() && steps.rust.outcome == 'success'", run: 'checks/windows/runner.sh $P cases' }
       - { name: Speed beside the Rust, if: "!cancelled() && steps.rust.outcome == 'success'", run: 'checks/windows/runner.sh $P speed' }

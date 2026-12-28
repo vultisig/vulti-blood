@@ -1,0 +1,40 @@
+/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip: warning: changes being made to the file will invalidate the code signature in: SCRATCH/e94/i18n/Vulti Blood Pull.app/Contents/MacOS/vulti-blood
+/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip: warning: changes being made to the file will invalidate the code signature in: SCRATCH/e94/i18n/Vulti Blood Pull.app/Contents/MacOS/vulti-mcp
+/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip: warning: changes being made to the file will invalidate the code signature in: SCRATCH/e94/i18n/Vulti Blood Pull.app/Contents/MacOS/vulti-native-host
+SCRATCH/e94/i18n/Vulti Blood Pull.app/Contents/MacOS/vulti-mcp: replacing existing signature
+SCRATCH/e94/i18n/Vulti Blood Pull.app/Contents/MacOS/vulti-native-host: replacing existing signature
+SCRATCH/e94/i18n/Vulti Blood Pull.app: replacing existing signature
+the signature is whole: yes
+the identifier is org.vulti.blood.pull: yes
+hardened runtime: yes
+the team is TEAM-ID: yes
+no name of the real app: yes
+app: SCRATCH/e94/i18n/Vulti Blood Pull.app
+bundle rc 0
+files        8, bytes 16609547
+15684688 Contents/MacOS/vulti-blood
+355216 Contents/MacOS/vulti-mcp
+338352 Contents/MacOS/vulti-native-host
+217540 Contents/Resources/words.pack
+7504 Contents/Resources/words/en.json
+3422 Contents/_CodeSignature/CodeResources
+2817 Contents/Info.plist
+8 Contents/PkgInfo
+the same of entry 90's (read only)
+15618912 Contents/MacOS/vulti-blood
+355216 Contents/MacOS/vulti-mcp
+338352 Contents/MacOS/vulti-native-host
+146557 Contents/Resources/words/ja.json
+133502 Contents/Resources/words/ko.json
+131181 Contents/Resources/words/fr.json
+130075 Contents/Resources/words/de.json
+127691 Contents/Resources/words/es.json
+127430 Contents/Resources/words/pl.json
+126627 Contents/Resources/words/it.json
+125967 Contents/Resources/words/pt-BR.json
+125536 Contents/Resources/words/nl.json
+117974 Contents/Resources/words/zh-Hans.json
+7504 Contents/Resources/words/en.json
+5532 Contents/_CodeSignature/CodeResources
+2832 Contents/Info.plist
+8 Contents/PkgInfo

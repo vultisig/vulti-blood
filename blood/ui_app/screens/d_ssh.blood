@@ -376,7 +376,9 @@ fn keep_ssh(mut s: app.App) needs { app.device.Disk, app.device.Keys, key_shares
     let root = app.ssh.has_root(s.open.stored.share)
     s.system.ssh.can_two = several && root
     s.system.ssh.needs_change = several && !root
-    if s.open.stored.decoy || !s.has_main { return }
+    // The decoy has nothing for the agent, and writes what the main vault would (`app.ssh.keep`).
+    if s.open.stored.decoy { if s.has_main { app.stored.root_again() }; return }
+    if !s.has_main { return }
     // Not written: tried again with the next change. The list that is there stays.
     if !app.ssh.keep(s.open) { s.system.ssh.of = 0 }
 }
@@ -522,9 +524,9 @@ pub fn draw_ssh_form(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) -> bo
     }
     // A locked form makes no key (ItemViews.swift:190).
     if !id.is_empty() || !s.open.there() { return false }
-    app.titled(mut v, "here", "", s.t("Made in this Mac and never leaves it: Touch ID each time ssh or git uses it. Or paste a key below to keep it in the vault."), c) { mut v =>
+    if s.words.os.agent() { app.titled(mut v, "here", "", s.t("Made in this Mac and never leaves it: Touch ID each time ssh or git uses it. Or paste a key below to keep it in the vault."), c) { mut v =>
         app.do_row(s, mut v, "make", "touchid", s.t("New key on this Mac"), app.look.BODY, c, .System { msg: .SshNew { two: false } })
-    }
+    } }
     if s.system.ssh.can_two {
         app.titled(mut v, "two", "", s.t("No device holds this key: two of your devices sign with it together, and each asks you first."), c) { mut v =>
             app.do_row(s, mut v, "make", "key.horizontal", s.t("New key for two devices"), app.look.BODY, c, .System { msg: .SshNew { two: true } })
@@ -540,6 +542,7 @@ fn config_lines(s: app.App) -> str { "Host *\n  IdentityAgent \"${s.system.ssh.p
 
 /// Settings, SSH agent (VaultViews.swift 2115 to 2143).
 pub fn draw_ssh_settings(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    if !s.words.os.agent() { return }
     app.look.section(mut v, "ssh", s.t("SSH agent"), c) { mut v =>
         told_press(mut v, "on", "", s.t("SSH agent"), s.t("ssh and git sign with your SSH keys through Vulti. Vulti stays in the menu bar and opens at login."), c.text, .Some(s.system.ssh.on), c, .System { msg: .SshAgent { on: !s.system.ssh.on } })
         if !s.system.ssh.on { return }

@@ -1,6 +1,6 @@
 # The Wear OS app on the Blood core: the plan
 
-2026-12-27, for decisions 54, 58 and 65. An experiment: nothing ships, no cryptographer has read the ports. App: `vultisig/vulti` 3f6bfc16, `android/watch`. **No watch has run any of it.** Results: `linux.md`, once there are some.
+2026-12-27, for decisions 54, 58 and 65. An experiment: nothing ships, no cryptographer has read the ports. App: `vultisig/vulti` 3f6bfc16, `android/watch`. **No watch has run any of it.** Results: `linux.md`. For a real watch: `watch-entry.md`.
 
 **In short:** the watch keeps no vault. Its Kotlin, screens included, stays byte for byte. Only `libvulti_ffi.so` is exchanged, for one with UniFFI's 773 symbols over the Blood core (`android/bindings`, made for the phone). arm64-v8a needs nothing new in the compiler. **armeabi-v7a waits for a target in our fork** (`vulti/android-armv7`, begun after 0.0.25 is whole; `../fork/armv7.md`).
 
@@ -70,27 +70,43 @@ The released app, built here with its own Gradle files, unsigned: APK 15,436,495
 | JNA, arm64-v8a / armeabi-v7a | 165,992 / 116,344 | 40,044 / 42,002 |
 | resources, profiles, a graphics library, other | 155,650 | 78,483 |
 
-**With Blood, arm64-v8a: 1,513,072 bytes, deflated 770,156** (79 % and 75 % less than the Rust). With all 337 calls it is 4,956,848 and 2,614,926. Not quite like for like: the Rust library is the one released, with every call in it.
+**With Blood, arm64-v8a: 1,513,200 bytes, deflated 770,126** (79 % and 75 % less than the Rust). With all 337 calls it is 4,959,728 bytes. Not quite like for like: the Rust library is the one released, with every call in it.
 
 ## What is run, and where
 
 | | arm64-v8a | armeabi-v7a |
 |---|---|---|
 | Android's own linker and C library | Android 13, out of Google's Wear OS 4 image | Android 13, out of Google's generic system image, which has both widths |
-| run by | qemu-user | qemu-user, processor `max` for that C library, which is built for ARMv8; `cortex-a7` for a static program, so that no newer instruction hides |
+| run by | qemu-user | qemu-user, processor `max` for that C library, which is built for ARMv8; `cortex-a7` for a static program, so that no newer instruction hides. Once with `uname` saying `armv7l`, once `aarch64`, as the fork session asks |
 | the Rust library, loaded so | loads, one call answers | loads, one call answers |
-| the Blood core | loads; 377,174 of the library's cases so far, 0 wrong | after the fork |
+| the Blood core | **passes** (`linux.md`) | after the fork |
 
 Tools and their hashes: `linux.md`.
 
 ## The order
 
+**1 to 3 are done for arm64-v8a**, 5 as far as it goes without a watch.
+
 1. The released app, built and measured; the calls it reaches, by R8's own account.
 2. arm64-v8a: the library; the released engine's co-signer and watch tests on it (Linux); the watch's calls against the Rust, both on arm64 under qemu; broken copies; a watch and a phone across the two cores.
-3. The app itself with the Blood library, and an emulator of Wear OS if one starts here without `/dev/kvm`.
+3. The app itself with the Blood library, on Google's emulator of Wear OS 4.
 4. armeabi-v7a, when the fork has the target: the same, and then
    - **lengths at the C boundary**: `size_t` is 32 bits there. The Apple Watch's fault (a length in half of a 64-bit register) cannot come in that form, since ARMv7 has no such register; what can is an export that expects 64 bits and takes the next argument for its upper half, which goes wrong at every call and not now and then;
    - **constant time**: the machine code read again for the watch's secret paths. 64-bit arithmetic is made of pairs of 32 there, 64-bit division is a library call whose time depends on its numbers.
 5. Speed and size for each ABI against the Rust for the same ABI, and an entry for the owner with what a real watch has to run.
 
 **Speed cannot be measured here.** Times under qemu say nothing about a watch. Instructions counted there are a hint, and will be called that.
+
+## Where it stands, 28 December
+
+**arm64-v8a:** whole as far as it goes without a watch, on the fork's 0.0.25 (`linux.md`). **armeabi-v7a:** nothing of Blood is built.
+
+To go on:
+
+1. **armeabi-v7a**, when the fork session names a commit of `vulti/android-armv7` (after iOS, android-arm64, Windows and the watch simulator). `wear/lib.sh`, `checks/wear/arm.sh`, `play.sh` and `broken.sh` take that ABI already; with Blood they were never run for it. The Rust's figures for it are in `linux.md`.
+2. **Four calls over the Rust:** `deviceId` and `epoch` (may they go without the stack's wipe? asked of the coordinating session), `splitQr`, `newPqIdentitySeed`.
+3. **A real watch:** `watch-entry.md`.
+4. **Not begun:** the machine code read for constant time, and the search for secrets left in memory, for the watch's library on either ABI.
+5. The last 4 of the engine's 151 checks on the emulated Wear OS 4, where both cores stop at the same check, cause not found.
+
+The work folder (`/opt/wear`: images, recorded calls, builds) is on this session's machine alone and may be gone; `linux.md` has the sources, hashes and most of the commands to make it again.

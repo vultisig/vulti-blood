@@ -1,0 +1,6 @@
+tests rc 0
+
+ok listed=0 picked=559 executed=559 passed=559 failed=0 skipped=0 refused=0
+ 4:08  up 3 days, 21:36, 4 users, load averages: 8.02 8.15 6.61
+not looked at (no /proc on a Mac): 5
+app/tests/d_doors_tests.blood by itself: picked=7 executed=7 passed=7 failed=0

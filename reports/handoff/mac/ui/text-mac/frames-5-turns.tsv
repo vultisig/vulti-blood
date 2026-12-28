@@ -1,0 +1,37 @@
+scene	measure	before: median (least to most)	after: median (least to most)	runs
+push	work median	0.510 (0.287 to 0.586)	0.561 (0.226 to 0.593)	5/5
+push	work p99	0.975 (0.745 to 5.103)	9.228 (1.048 to 16.425)	5/5
+push	work most	1.854 (1.090 to 16.647)	16.563 (2.030 to 16.648)	5/5
+push	submit median	0.237 (0.134 to 0.273)	0.256 (0.093 to 0.279)	5/5
+push	submit p99	0.719 (0.331 to 4.835)	8.918 (0.726 to 16.142)	5/5
+push	submit most	1.380 (0.743 to 16.353)	16.268 (1.238 to 16.462)	5/5
+push	over 8.3 ms	2.000 (0.000 to 11.000)	15.000 (3.000 to 18.000)	5/5
+push	over 16.7 ms	0.000 (0.000 to 2.000)	0.000 (0.000 to 1.000)	5/5
+push	lost	0.000 (0.000 to 0.000)	0.000 (0.000 to 0.000)	5/5
+pages	work median	0.337 (0.288 to 0.358)	0.349 (0.320 to 0.353)	5/5
+pages	work p99	0.979 (0.862 to 8.229)	0.963 (0.915 to 1.053)	5/5
+pages	work most	1.132 (1.022 to 16.359)	1.092 (1.052 to 1.138)	5/5
+pages	submit median	0.236 (0.201 to 0.242)	0.245 (0.222 to 0.249)	5/5
+pages	submit p99	0.843 (0.308 to 8.147)	0.826 (0.325 to 0.921)	5/5
+pages	submit most	1.001 (0.330 to 16.234)	0.922 (0.373 to 0.966)	5/5
+pages	over 8.3 ms	1.000 (0.000 to 16.000)	1.000 (0.000 to 2.000)	5/5
+pages	over 16.7 ms	0.000 (0.000 to 3.000)	0.000 (0.000 to 0.000)	5/5
+pages	lost	0.000 (0.000 to 0.000)	0.000 (0.000 to 0.000)	5/5
+rows	work median	0.346 (0.248 to 0.388)	0.370 (0.348 to 0.377)	5/5
+rows	work p99	1.088 (0.948 to 9.911)	1.075 (0.997 to 9.288)	5/5
+rows	work most	1.269 (1.236 to 16.645)	1.215 (1.180 to 16.511)	5/5
+rows	submit median	0.224 (0.157 to 0.259)	0.246 (0.229 to 0.250)	5/5
+rows	submit p99	0.910 (0.349 to 9.874)	0.824 (0.360 to 9.120)	5/5
+rows	submit most	0.948 (0.495 to 16.522)	0.881 (0.549 to 16.393)	5/5
+rows	over 8.3 ms	3.000 (0.000 to 12.000)	1.000 (0.000 to 13.000)	5/5
+rows	over 16.7 ms	0.000 (0.000 to 1.000)	0.000 (0.000 to 1.000)	5/5
+rows	lost	0.000 (0.000 to 0.000)	0.000 (0.000 to 0.000)	5/5
+letters	work median	0.602 (0.208 to 0.637)	0.647 (0.602 to 0.917)	5/5
+letters	work p99	1.013 (0.875 to 16.573)	1.001 (0.887 to 9.446)	5/5
+letters	work most	1.427 (1.002 to 16.728)	1.053 (0.962 to 16.576)	5/5
+letters	submit median	0.261 (0.099 to 0.280)	0.284 (0.260 to 0.553)	5/5
+letters	submit p99	0.824 (0.513 to 16.474)	0.651 (0.462 to 8.992)	5/5
+letters	submit most	0.911 (0.626 to 16.625)	0.838 (0.516 to 16.272)	5/5
+letters	over 8.3 ms	3.000 (1.000 to 26.000)	3.000 (0.000 to 18.000)	5/5
+letters	over 16.7 ms	0.000 (0.000 to 2.000)	0.000 (0.000 to 3.000)	5/5
+letters	lost	0.000 (0.000 to 0.000)	0.000 (0.000 to 0.000)	5/5

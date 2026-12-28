@@ -548,6 +548,26 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
 }
 
 /// The answer of one nobody waits for any more: secrets wiped, the core's objects ended.
+/// See `app.Job.keeps`.
+pub fn keeps(j: Job) -> bool {
+    match j { .SealFile { .. } | .SealMany { .. } | .SealNotePicture { .. } | .SealPhotos { .. } | .SealGiven { .. } | .SealHeld { .. } => true, .PlaceCodes { save, .. } => save, _ => false }
+}
+
+/// The same of what the system is asked for. A photo that was picked alone comes to a form, which nobody has saved yet.
+pub fn keeps_after(w: Wanted, many: bool) -> bool { match w { .Kept { .. } => true, .Plain => many, .NotePicture { step } => step > 0, _ => false } }
+
+/// Lock came first: no entry will name what was sealed, so nobody would ever take it away.
+pub fn undo(a: app.Answer) needs { app.device.Disk } {
+    if a is .Items { answer } {
+        match answer {
+            .FileSealed { file, .. } => app.blobs.remove(file.blob),
+            .ManySealed { files, .. } | .NotePictureSealed { files, .. } | .PhotosSealed { files, .. } => for f in files { app.blobs.remove(f.blob) },
+            .GivenSealed { sealed } => for f in sealed.files { app.blobs.remove(f.blob) },
+            _ => (),
+        }
+    }
+}
+
 pub fn drop_answer(move a: Answer) {
     match move a {
         .Report { .. } | .NotOut { .. } | .CodesPlaced { .. } => (),

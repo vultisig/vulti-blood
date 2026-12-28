@@ -1,0 +1,18 @@
+from ship import *
+import sys
+a=App('B','b1'); print('pid',a.p.pid); time.sleep(2.5)
+def show(t): print('##',t,'\n  ',' | '.join(f'{r[:3]}:{x[:70]}' for r,x in a.words()[1:45]))
+def do(*c,w=1.2): print('>',*[str(x).replace(E,'SCRATCH/mac3/e104') for x in c],'->',a.c(*c).split(': ',1)[-1]); time.sleep(w)
+show('at start'); do('click','=Unlock'); show('unlock'); do('drop','320','300',f'{E}/pic.png',w=4); show('dropped')
+do('click','Vault name'); do('type','blood test one'); do('click','=Open',w=5); show('opened')
+if len(sys.argv)>1: exec(open(sys.argv[1]).read())
+print('end',a.end()); print(open(f'{E}/b1.log').read()[:600])
+do('click','Search~0~TextField'); do('type','amber',w=1.5); show('search amber'); print('  picture', a.c('shot',f'{E}/list.png'))
+do('click','amber.example, Recent~0~Button',w=1.5); show('item open')
+do('click','=Edit',w=1.5); show('edit'); do('click','Notes~0~Text'); do('type','kept by the shipped program',w=.8); show('typed'); do('click','=Save',w=3); show('saved')
+do('click','Search~0~TextField'); do('type','amber',w=1.5); do('click','amber.example, Recent~0~Button',w=1.5)
+print('  the note kept by the run before, after a new start and unlock:', [x for r,x in a.words() if 'shipped' in x])
+do('click','=Back',w=1); do('click','=Lock',w=2); show('locked')
+do('click','=Unlock',w=1.2); do('drop','320','300',f'{E}/pic.png',w=4); do('click','Vault name'); do('type','blood test one'); do('click','=Open',w=5)
+do('click','Search~0~TextField'); do('type','amber',w=1.5); do('click','amber.example, Recent~0~Button',w=1.5)
+print('  after Lock and Unlock in one run:', [x for r,x in a.words() if 'shipped' in x])

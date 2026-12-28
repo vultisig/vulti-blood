@@ -151,7 +151,7 @@ pub fn spaced(number: str) -> str {
         if i > 0 && (if amex { i == 4 || i == 10 } else { i % 4 == 0 }) { out.push_byte(' ') }
         out.push_byte(d[i])
     }
-    out.to_str() ?? ""
+    vault.text.of_bytes(out) ?? ""
 }
 
 pub fn luhn(d: [u8]) -> bool {

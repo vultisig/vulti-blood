@@ -1,0 +1,111 @@
+diff -ru DEV/blood-fork-wt/all-0.0.23/compiler/emit/shard/plan/buckets.blood cc/compiler/emit/shard/plan/buckets.blood
+--- DEV/blood-fork-wt/all-0.0.23/compiler/emit/shard/plan/buckets.blood	2026-12-26 13:10:35
++++ cc/compiler/emit/shard/plan/buckets.blood	2026-12-28 02:00:53
+@@ -544,6 +544,40 @@
+     if label.starts_with("@blood$") { emit_fn_is_std_tail(label[7..label.len]) } else { emit_fn_is_std_tail(label) }
+ }
+ 
++/// Packages whose units a Release plan keeps in buckets of their own, so that their machine code depends on
++/// their own source alone. A trial: the names are written in.
++priv const EMIT_FN_APART: [str; 13] = [
++    "std.crypto.", "mlkem", "vulti_app_blob.", "vulti_app_cosign", "vulti_app_key_shares.", "vulti_app_passkey.", "vulti_app_picture.",
++    "vulti_app_seal.", "vulti_app_sshroot.", "vulti_app_vault.kdf", "vulti_app_vault.pqid", "vulti_app_vault.seal", "vulti_app_xchacha",
++]
++
++priv fn emit_fn_is_apart_tail(s: str) -> bool {
++    for p in EMIT_FN_APART { if s.starts_with(p) { return true } }
++    if s.starts_with("priv.") {
++        let rest = s[5..s.len]
++        if (try rest.find(".")).ok() is .Some(d) {
++            for p in EMIT_FN_APART { if rest[d + 1..rest.len].starts_with(p) { return true } }
++        }
++    }
++    false
++}
++
++/// Whether `label` (public, `@blood$`-prefixed, or `priv.<stem>.<ns>.<item>`) is of a package kept apart.
++priv fn emit_fn_is_apart_label(label: str) -> bool {
++    if label.starts_with("@blood$") { emit_fn_is_apart_tail(label[7..label.len]) } else { emit_fn_is_apart_tail(label) }
++}
++
++priv fn emit_fn_apart_units(units: [DirectFnUnit], label_by_id: Map<blood.link.UnitId, str>) -> std.BitSet {
++    let out: std.BitSet = std.BitSet.new()
++    for i in 0..units.len {
++        if label_by_id.get_view(units[i].id) is .Some(lbl) && emit_fn_is_apart_label(lbl) {
++            if out.is_empty() { out = std.BitSet.with_capacity(units.len) }
++            let _ = out.set(i)
++        }
++    }
++    out
++}
++
+ /// Which `std`-labeled units `emit_fn_std_units` selects:
+ /// - `Monomorphic`: non-generic `std` units absent from `insts` (feeds `ShardClass.StdArchive`).
+ /// - `Instantiated`: monomorphized generic `std` units present in `insts` (feeds `ShardClass.StdMono`).
+diff -ru DEV/blood-fork-wt/all-0.0.23/compiler/emit/shard/plan.blood cc/compiler/emit/shard/plan.blood
+--- DEV/blood-fork-wt/all-0.0.23/compiler/emit/shard/plan.blood	2026-12-26 13:10:35
++++ cc/compiler/emit/shard/plan.blood	2026-12-28 02:00:12
+@@ -111,6 +111,11 @@
+     }
+     let use_rel = purpose is blood.drive_core.EmitPurpose.Release && hints is Option.Some
+     let eligible = emit_colocate_eligible(units, dep.rt_callee_ids)
++    // Units of the packages kept apart: each keeps its own key, so no caller pulls it into another
++    // bucket, and all go to `Hub` buckets, which nothing else shares and whose numbers the rest of the program does not move.
++    let apart: std.BitSet = if use_rel && !lto_classes { emit_fn_apart_units(units, dep.label_by_id) } else { std.BitSet.new() }
++    let has_apart = !apart.is_empty()
++    if has_apart { eligible.difference_with(apart) }
+     let (is_std, n_std) = emit_fn_std_units(units, insts, dep.label_by_id, .Monomorphic)
+     let has_std = n_std > 0u64; let n_non_std = units.len - n_std
+     let u_wops: Vec<u64> = []; let non_std_wops: u64 = 0u64; let anchors: Vec<u64> = []; let rel_parent: Vec<u64> = []
+@@ -173,6 +178,7 @@
+         }
+         _ => { anchors = emit_fn_anchors(units, anchor_eligible, is_std) }
+     }
++    if has_apart { for j in 0..units.len { if apart.get(anchors[j]) != apart.get(j) { anchors[j] = j } } }
+     let k: u32 = if n_body == 0u64 { 0u32 } else if use_rel { emit_release_shard_count(n_body, body_wops) } else { emit_fn_shard_count(n_body, purpose) }
+     let is_cold: std.BitSet = if use_rel && k >= 8u32 { emit_fn_cold_units(units, anchors, dep.label_by_id) } else { std.BitSet.new() }
+     if !is_cold.is_empty() {
+@@ -183,6 +189,7 @@
+         } else if has_std {
+             is_cold.difference_with(is_std)
+         }
++        if has_apart { is_cold.difference_with(apart) }
+     }
+     let k_cold: u32 = if !is_cold.is_empty() {
+         if use_lto_classes {
+@@ -262,7 +269,7 @@
+     let bucket_w: Vec<u64> = Vec.filled(k.to_u64(), 0u64); let bucket_wo: Vec<u64> = Vec.filled(k.to_u64(), 0u64)
+     for j in 0..units.len {
+         let ki = keys_id[j].to_u64()
+-        let cls: ShardClass = if use_lto_classes { u_class[j] } else if has_std && is_std.get(j) { ShardClass.StdArchive } else { ShardClass.Body }
++        let cls: ShardClass = if use_lto_classes { u_class[j] } else if has_apart && apart.get(j) { ShardClass.Hub } else if has_std && is_std.get(j) { ShardClass.StdArchive } else { ShardClass.Body }
+         let ck = if use_lto_classes { emit_fn_shard_class_ord(cls) * nk + ki } else { ki }
+         let p = pieces_by_key[ck]
+         let rep = if p > 1u32 { if use_rel { emit_cohort_rep(units, anchor_eligible, rel_parent, keys_id.view_of(), pn, pb_w, pw, j, per, mut path) } else { j } } else { anchors[j] }
+@@ -276,7 +283,7 @@
+                 prim.push(pb); split_rep.push(rep)
+             }
+             ShardClass.Hub => {
+-                let pb = if p > 1u32 { compiler.shard_index("${uniq_keys[ki]}/${compiler.shard_index(units[rep].fname, p)}", EMIT_FN_HUB_SHARD_COUNT) } else { prim_by_key[ck] }
++                let pb = if p > 1u32 { compiler.shard_index("${uniq_keys[ki]}/${compiler.shard_index(units[rep].fname, p)}", EMIT_FN_HUB_SHARD_COUNT) } else if use_lto_classes { prim_by_key[ck] } else { compiler.shard_index(uniq_keys[ki], EMIT_FN_HUB_SHARD_COUNT) }
+                 prim.push(pb); split_rep.push(rep)
+             }
+             ShardClass.Body => {
+@@ -295,7 +302,7 @@
+     let slots: Vec<Vec<u8>> = if n_body == 0u64 { [] } else { emit_fn_split_slots_in(k, bucket_w, bucket_wo, use_rel, local_max_b) }
+     let (stamps, save_stamps) = if want_save { emit_plan_stamps_resolve(dep, table, units, workers, move cached_stamps) } else { (emit_row_stamps(dep, units, workers), Option<CachedPlanStamps>.None) }
+     let local_bu: u64 = local_max_b.to_u64()
+-    let hub_bu: u64 = if use_lto_classes && has_hub { EMIT_FN_HUB_SHARD_COUNT.to_u64() } else { 0u64 }
++    let hub_bu: u64 = if has_apart || (use_lto_classes && has_hub) { EMIT_FN_HUB_SHARD_COUNT.to_u64() } else { 0u64 }
+     let mono_bu: u64 = if use_lto_classes && has_std_mono { EMIT_FN_STD_MONO_SHARD_COUNT.to_u64() } else { 0u64 }
+     let std_bu: u64 = if has_std { EMIT_FN_STD_SHARD_COUNT.to_u64() } else { 0u64 }
+     let hub_off: u64 = local_bu
+@@ -308,7 +315,7 @@
+     let counts: Vec<u64> = Vec.filled(max_bu, 0u64)
+     for i in 0..n_units {
+         let pb = prim[i]
+-        let cls: ShardClass = if use_lto_classes { u_class[i] } else if has_std && is_std.get(i) { ShardClass.StdArchive } else { ShardClass.Body }
++        let cls: ShardClass = if use_lto_classes { u_class[i] } else if has_apart && apart.get(i) { ShardClass.Hub } else if has_std && is_std.get(i) { ShardClass.StdArchive } else { ShardClass.Body }
+         match cls {
+             ShardClass.StdArchive => {
+                 let sl = std_off + pb.to_u64()

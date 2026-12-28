@@ -1,0 +1,18 @@
+wait	locked	8
+press	Unlock
+wait	keyopen	3
+drop	picture.png
+wait	emergencyopen	20
+type	Vault name	blood test one
+press	Open
+wait	unlocked	10
+nav	add
+type	#0	localhost
+type	#1	ada@mail.example
+type	#2	Test-1!amber lamp
+press	Save
+waitentries	1	8
+waitquick	10
+press	Lock
+wait	locked	5
+end

@@ -1,18 +1,20 @@
 #!/bin/sh
 # The bundle's two extensions, small: VultiAutoFill.appex over the app's own library (one/build.sh) with no copy of the core or of the translations, and
 # VultiSafari.appex with the browser files that the app installs for the other browsers too. For mac/ui-shell/bundle.sh --plugin.
-#   BLOOD_STD_STORE=… plugins.sh --browser EXTENSION [--one FOLDER --profile AUTOFILL.provisionprofile] --sign CERTIFICATE OUT
+#   BLOOD_STD_STORE=… plugins.sh --browser EXTENSION [--one FOLDER --profile AUTOFILL.provisionprofile] --sign CERTIFICATE [--exports] OUT
 #     --browser   the folder extension/ of vultisig/vulti
 #     --one       what one/build.sh made with "mac"; without it, or without a profile for the id, AutoFill is left out: macOS would not start it
+#     --exports   with bundle.sh --exports, for the owner's bundle alone: AutoFill's says that its app takes what other apps export
 #     OUT         a new folder
 # The ids are those of blood/ui_app/core/own_name.blood: <ID>.safari and <ID>.autofill, the team 243DQ8379V. Installs and registers nothing.
 # Elsewhere than on a Mac: Safari's library is made and tested, the browser files are made, and the Objective-C is read over hand-written shapes.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(git -C "$here" rev-parse --show-toplevel); shell=$root/mac/ui-shell
-one= profile= sign= browser= out=
+one= profile= sign= browser= out= exports=
 while [ $# -gt 0 ]; do
     case "$1" in
         --one) one=$(cd "${2:?}" && pwd); shift 2 ;; --profile) profile=${2:?}; shift 2 ;; --sign) sign=${2:?}; shift 2 ;; --browser) browser=${2:?}; shift 2 ;;
+        --exports) exports='<key>SupportsCredentialExchange</key><true/><key>SupportedCredentialExchangeVersions</key><array><string>1.0</string></array>'; shift ;;
         --*) echo "plugins: unknown option $1" >&2; exit 1 ;; *) out=$1; shift ;;
     esac
 done
@@ -84,5 +86,5 @@ case "$has" in "$team.$id.autofill"|"$team.*") ;; *) echo "plugins: the profile 
 x=$out/VultiAutoFill.appex; mkdir -p "$x/Contents/MacOS"; cp "$profile" "$x/Contents/embedded.provisionprofile"
 clang "$shell/extensions/AutoFill.m" -I "$one" "$one/libvulti_blood.dylib" -Wl,-rpath,@executable_path/../../../../Frameworks -framework AppKit -framework Foundation -framework AuthenticationServices -o "$x/Contents/MacOS/VultiAutoFill"
 info VultiAutoFill "$id.autofill" com.apple.authentication-services-credential-provider-ui VultiAutoFill \
-    '<key>NSExtensionAttributes</key><dict><key>ASCredentialProviderExtensionCapabilities</key><dict><key>ProvidesPasswords</key><true/><key>ProvidesPasskeys</key><true/><key>ProvidesOneTimeCodes</key><true/></dict></dict>' > "$x/Contents/Info.plist"
+    '<key>NSExtensionAttributes</key><dict><key>ASCredentialProviderExtensionCapabilities</key><dict><key>ProvidesPasswords</key><true/><key>ProvidesPasskeys</key><true/><key>ProvidesOneTimeCodes</key><true/>'"$exports"'</dict></dict>' > "$x/Contents/Info.plist"
 finish VultiAutoFill VultiAutoFill "<key>com.apple.application-identifier</key><string>$team.$id.autofill</string><key>com.apple.developer.team-identifier</key><string>$team</string><key>keychain-access-groups</key><array><string>$group</string></array><key>com.apple.developer.authentication-services.autofill-credential-provider</key><true/>"

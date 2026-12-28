@@ -100,3 +100,19 @@ left in doubt, so there was no probe of a single one.
 ## Not searched
 The C and Objective-C hosts, Swift, macOS's own copies, registers and swap. Requests of agents, ssh and bots, and the sharing of vaults, by a walk: only their sources.
 Threads: the walk runs its jobs one after another.
+
+## Where it stands on 2026-12-28, and what is next
+In `main`, by A: `onlooker.patch` (what the disk tells of the vault or its decoy) and `short-texts.patch` (short secrets inline on the stack; one stayed after Lock in about 1 run of 40).
+In the gate: `app/onlooker.py`, one device in `push.sh`, both in `slow.sh`; `app/steps.py` in `slow.sh`, now with a third count, `inline.c`. `freed.c` follows the frame pointers and keeps
+each program it looked into: `app/tests_freed.py` names no place in the app's fast tests any more. All of it on Linux.
+
+New code: a field of an item by `app.field_of(it, key)`, not `get_cloned`; an entry by `twin()`, not `.clone()`; a secret out of bytes by `vault.text.of_bytes` or `In.secret()`.
+
+Next, in this order:
+1. The Android toolkit (`vulti/ui-android`): seven points were told to its session (the frame's text freed unwiped, runs marked secret kept in the atlas, late pieces from the keyboard, no
+   FLAG_SECURE in the toolkit); read again once they are written.
+2. `inline.c` where the walk does not go: sharing, a second device, import, agents, ssh and bots; and over the app's own tests as `tests_freed.py` does it.
+3. `onlooker.py`: saves made while locked, members. Read and not run: when the list of members or shared codes changes, `roster.json` is written after the round, by the vault alone.
+   `onlooker_broken.py` was not run again since the two devices wait for each other.
+4. The compiler copies an enum's unused room as it is, old stack and all; clearing it in a move to the heap would end that whole kind. For the fork, if it is wanted.
+5. On a Mac: whether access times and file numbers behave as `onlooker.py` takes them to; and the runs of part 11 in `reports/handoff/mac/ui/secure.md`.

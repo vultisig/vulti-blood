@@ -1,0 +1,70 @@
+== push
+frames 638 lost 0 unchanged 0 intervals 635 (display)
+over-8.3ms 109 over-16.7ms 6
+interval 8.333 16.680 27.534
+judder 0.000 12.165 19.002
+latency 24.435 35.036 39.347
+work 0.512 11.427 11.894
+update 0.004 0.022 0.027
+draw 0.024 0.077 0.120
+layout 0.052 0.236 0.434
+encode 0.015 0.062 0.069
+submit 0.233 11.233 11.662
+gpu 0.594 0.824 1.464
+allocations: most in a frame 6, frames with any 2
+== pages
+frames 561 lost 0 unchanged 0 intervals 557 (display)
+over-8.3ms 1 over-16.7ms 0
+interval 8.333 8.333 16.667
+judder 0.000 0.000 0.005
+latency 24.553 24.906 24.913
+work 0.274 0.577 0.981
+update 0.005 0.043 0.059
+draw 0.000 0.033 0.053
+layout 0.049 0.345 0.593
+encode 0.027 0.053 0.067
+submit 0.190 0.338 0.438
+gpu 0.656 0.724 0.748
+allocations: most in a frame 4, frames with any 1
+== sheet
+frames 411 lost 1 unchanged 0 intervals 405 (display)
+over-8.3ms 165 over-16.7ms 13
+interval 8.333 25.000 375.760
+judder 3.004 15.685 37.446
+latency 17.051 40.597 43.273
+work 0.446 11.608 14.513
+update 0.006 0.067 0.106
+draw 0.000 0.055 0.137
+layout 0.069 0.509 0.700
+encode 0.043 0.057 0.070
+submit 0.296 11.534 14.369
+gpu 0.890 1.026 2.458
+allocations: most in a frame 3, frames with any 1
+== rows
+frames 553 lost 0 unchanged 0 intervals 552 (display)
+over-8.3ms 230 over-16.7ms 11
+interval 8.333 23.109 30.791
+judder 3.248 15.224 21.037
+latency 16.557 38.922 42.827
+work 2.228 11.283 14.778
+update 0.002 0.018 0.053
+draw 0.000 0.016 0.059
+layout 0.021 0.191 0.699
+encode 0.011 0.048 0.064
+submit 2.202 11.209 14.667
+gpu 0.707 0.807 0.853
+allocations: most in a frame 4, frames with any 1
+== lock
+frames 437 lost 0 unchanged 0 intervals 428 (display)
+over-8.3ms 194 over-16.7ms 8
+interval 8.347 23.546 30.465
+judder 2.931 12.862 22.132
+latency 13.602 36.758 38.493
+work 0.299 10.646 11.304
+update 0.006 0.042 0.111
+draw 0.000 0.024 0.058
+layout 0.028 0.305 0.544
+encode 0.012 0.043 0.060
+submit 0.208 10.547 11.211
+gpu 0.642 0.761 0.765
+allocations: most in a frame 0, frames with any 0

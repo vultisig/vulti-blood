@@ -1,0 +1,62 @@
+// What names the settings, the keys or the lock of a system, and where it must not stand (core/os.blood). The sweep of all screens looks for it on each system
+// (a11y_tests.blood, `look`), and so does names.py in the sources.
+namespace app.os_names
+
+pub const ALL: [app.os.Os; 5] = [app.os.Os.Mac, app.os.Os.Ios, app.os.Os.Android, app.os.Os.Linux, app.os.Os.Windows]
+
+fn strange(o: app.os.Os) -> Vec<str> {
+    match o {
+        .Mac => ["Windows Hello", "Ctrl+", "this phone", "your fingerprint", "Fingerprint", "Turn on Camera in Settings"]
+        .Ios => ["Touch ID", "this Mac", "System Settings", "menu bar", "macOS", "Finder", "Trash", "Safari's toolbar", "⌘", "Windows Hello", "Ctrl+", "ingerprint", "this computer"]
+        .Android => ["Touch ID", "Face ID", "this Mac", "System Settings", "menu bar", "macOS", "Finder", "Trash", "Safari", "eychain", "⌘", "Windows Hello", "Ctrl+", "your iPhone", "In Passwords", "this computer"]
+        .Linux => ["Touch ID", "Face ID", "this Mac", "System Settings", "menu bar", "macOS", "Finder", "Safari", "eychain", "⌘", "Windows Hello", "ingerprint", "your iPhone", "In Passwords", "this phone"]
+        .Windows => ["Touch ID", "Face ID", "this Mac", "System Settings", "menu bar", "macOS", "Finder", "Safari", "eychain", "⌘", "ingerprint", "your iPhone", "In Passwords", "this phone"]
+    }
+}
+
+/// The first of them that `text` has.
+pub fn found(o: app.os.Os, text: str) -> Option<str> { for x in strange(o) { if text.contains(x) { return .Some(x.clone()) } }; .None }
+
+/// What the page that is up says of another system, on each of the five. The page is the Mac's again after it.
+pub fn on_each(mut w: app.walk.Walk) -> Vec<str> {
+    let out: Vec<str> = []
+    for o in ALL {
+        w.s.words.os = o
+        w.draw()
+        for n in w.tree() { if found(o, n.text) is .Some(x) { out.push("on $o it names '$x': ${n.text}") } }
+    }
+    w.s.words.os = .Mac
+    w.draw()
+    out
+}
+
+test "each system's words: its own check, settings and keys, in the person's language; the Mac's as they were" {
+    let w = app.words.Words.read("de", std.bytes.of_str("{\"Windows Hello\":\"Windows Hello\",\"your password\":\"dein Passwort\",\"Settings › General › AutoFill & Passwords\":\"Einstellungen › AutoFill\",\"Click or ⌘⇧L\":\"Klick oder ⌘⇧L\",\"{0} passwords saved on this computer haven't synced yet. Open Vulti near your other devices to sync them.\":{\"one\":\"{0} auf diesem Computer\",\"other\":\"{0} auf diesem Computer!\"}}")) ?? { assert false; return }
+    let unsynced = "{0} passwords saved on this Mac haven't synced yet. Open Vulti near your other devices to sync them."
+    for (o, check, keys, wait) in [(app.os.Os.Mac, "Touch ID", "Klick oder ⌘⇧L", "2 passwords saved on this Mac"), (.Ios, "Face ID", "Klick oder ⌘⇧L", "2 passwords saved on this phone"), (.Android, "Fingerprint", "Klick oder Ctrl+Shift+L", "2 passwords saved on this phone")
+        (.Linux, "dein Passwort", "Klick oder Ctrl+Shift+L", "2 auf diesem Computer!"), (.Windows, "Windows Hello", "Klick oder Ctrl+Shift+L", "2 auf diesem Computer!")] {
+        w.os = o
+        assert w.check() == check && w.t("Click or ⌘⇧L") == keys && w.count(2, unsynced, []).starts_with(wait) && w.t("Unlock") == "Unlock"
+    }
+    w.os = .Ios
+    assert w.t("System Settings › General › AutoFill & Passwords") == "Einstellungen › AutoFill"
+}
+
+test "every help sheet and its pictures, on each system: none names another's settings, lock or keys; browsers where there are no apps to fill" {
+    let w = app.words.Words.english()
+    let c = app.look.ink(false)
+    for o in ALL {
+        w.os = o
+        for t in app.system.TOPICS {
+            // The sheet of the browsers' extension is reached on a computer alone.
+            if t == .Chrome && o.phone() { continue }
+            for (text, picture) in t.panels(w) {
+                assert found(o, text) == .None
+                for m in picture.drawn(w, c, false).marks { if m is .Text { text, .. } { assert found(o, text) == .None } }
+            }
+        }
+        let fill = app.system.Topic.Autofill.panels(w)
+        let first = match o { .Mac => "Turn on Vulti in System Settings › ", .Ios => "Turn on Vulti in Settings › ", .Android => "Choose Vulti as your autofill service in Settings.", _ => "Add the Vulti extension in Chrome, " }
+        assert fill[0].0.starts_with(first) && app.system.Topic.Importing.panels(w).len() == if o.apple() { 2 } else { 1 }
+    }
+}

@@ -1,0 +1,15 @@
+// In the place of blood/helpers/mcp/update.blood: on Windows the file of a program that runs cannot be replaced, and one program cannot take another's place in
+// its process. The installer asks for the clients to be closed; so there is nothing here to hand over.
+namespace mcp
+
+@derive(Copy, Eq) pub struct Stamp { inode: u64, modified: i64 }
+pub service Update {
+    fn stamp() -> Option<Stamp>
+    fn exec(handed: std.os.Fd) -> bool
+}
+pub layer File(move path: str): Update {
+    fn stamp() -> Option<Stamp> { .None }
+    fn exec(_handed: std.os.Fd) -> bool { false }
+}
+pub struct Before { pub from: Vec<i32>, pub seen: bool }
+pub fn before() -> Before { Before { from: [], seen: false } }

@@ -1,0 +1,4 @@
+// In the place of blood/ui_app/core/this_os.blood: the screens say Android's words, and leave out what a phone has not (core/os.blood).
+namespace app.this_os
+
+pub const OS: app.os.Os = .Android

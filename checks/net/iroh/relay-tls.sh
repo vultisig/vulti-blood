@@ -34,9 +34,9 @@ pair "Blood dials Blood" "$b" serve 1 0 30 $u,$CA -- "$b" dial 2 1 0 16777216 $u
 pair "Blood dials iroh"  env RELAY=$u "$r" serve 1 0 2 -- "$b" dial 2 1 0 16777216 $u,$CA
 pair "iroh dials Blood"  "$b" serve 1 0 30 $u,$CA -- env RELAY=$u "$r" dial 2 1 0
 pair "iroh dials iroh"   env RELAY=$u "$r" serve 1 0 2 -- env RELAY=$u "$r" dial 2 1 0
-# The relay knows itself as localhost: version 3's signature is for another URL, whatever TLS says of the address. iroh gets in here,
-# by a signature over a secret that TLS exports, which knows no URL and which we don't have.
-refused "by its address, Blood" "Denied" "$b" dial 2 1 0 16 $i,$CA
+# The relay knows itself as localhost and gets another URL here: only the login by what TLS exports, which has no URL, gets in.
+pair "Blood dials Blood, by the relay's address" "$b" serve 1 0 30 $i,$CA -- "$b" dial 2 1 0 65536 $i,$CA
+pair "iroh dials Blood, by the relay's address"  "$b" serve 1 0 30 $i,$CA -- env RELAY=$i "$r" dial 2 1 0
 for c in "other 3351 another name" "old 3352 an old certificate" "self 3353 an unknown root"; do
     set -- $c; port=$2; shift 2; what="$*"
     refused "$what, Blood" "BadCertificate" "$b" dial 2 1 0 16 https://localhost:$port,$CA

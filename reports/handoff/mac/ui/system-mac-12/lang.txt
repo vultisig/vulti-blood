@@ -1,0 +1,10 @@
+== de
+  the locked home: ['Software-Schlüssel', 'VULTI', 'Website, App, Datei', 'Abrufen', 'Hilfe: Im gesperrten Zustand', 'Entsperren', 'Scannen', 'Benötigt deinen Schlüssel', 'Hilfe: Entsperren', 'Version 26.6 (1)', 'Eingang']
+  the pack's own word for Unlock: Entsperren ; on the page: True
+  after Unlock: ['Software-Schlüssel', 'Sperren', 'Vulti', 'Eingang', 'Einstellungen', 'Suchen', 'Hilfe: Dein Tresor', 'Noch kein Backup. Deine Schlüssel enthalten deine Passwörter nicht; ein Backup schon.', 'Backup erstellen', 'Nicht jetzt', 'Passwortsicherheit', 'Zuletzt verwendet', 'ivykeys.example, ada@example.com, Passkey', 'reuse.example, carl', 'amber.example, ada@mail.example', 'TestNet, WLAN', 'Test Bank Visa •• 1111, Karte', 'A', 'aldergrove-bank.example, ada.example', 'amber.example, ada@mail.example', 'Mit deinem Schlüssel geöffnet', 'Gerät hinzufügen']
+  English texts left that the language has a word for: none
+== ja
+  the locked home: ['ソフトウェアキー', 'VULTI', 'サイト、アプリ、ファイル', '取得', 'ヘルプ: ロック中', 'ロック解除', 'スキャン', 'キーが必要です', 'ヘルプ: ロック解除', 'バージョン26.6 (1)', '受信トレイ']
+  the pack's own word for Unlock: ロック解除 ; on the page: True
+  after Unlock: ['ソフトウェアキー', 'ロック', 'Vulti', '受信トレイ', '設定', '検索', 'ヘルプ: あなたの保管庫', 'バックアップがまだありません。キーにパスワードは入っていません。入っているのはバックアップです。', 'バックアップ', '今はしない', 'パスワードの安全性', '最近使用', 'ivykeys.example, ada@example.com, パスキー', 'reuse.example, carl', 'amber.example, ada@mail.example', 'TestNet, Wi-Fi', 'Test Bank Visa •• 1111, カード', 'A', 'aldergrove-bank.example, ada.example', 'amber.example, ada@mail.example', 'キーで開きました', 'デバイスを追加']
+  English texts left that the language has a word for: none

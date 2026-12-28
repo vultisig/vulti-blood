@@ -25,7 +25,8 @@ checks/fuzz/run.sh WORK -j 4 -s 300                              # all of them, 
 checks/fuzz/tally.py WORK
 checks/fuzz/keep.sh WORK                                         # the smallest corpus that reaches as much, into corpus/
 FZ=sync target/fuzz/core WORK/found/sync/crash-...               # one input again
+checks/fuzz/found.sh                                            # every fault found, again: red until mended
 checks/fuzz/broken.sh core WORK/seeds 45                             # planted faults, broken.txt
 ```
 
-A finding goes to the coordinating session by message with its smallest input (`-minimize_crash=1`), and becomes a test here only once it is known to be Blood's alone.
+A finding goes to the coordinating session by message with its smallest input (`-minimize_crash=1`), and becomes a test in `found/` only once it is known to be Blood's alone.

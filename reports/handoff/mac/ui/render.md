@@ -221,3 +221,49 @@ Compare with `d07d9792` where it says "before". No figure below was measured by 
 - **The badge in `pages`, on the way back:** whole all the way, in 8 pictures. It followed the list, which itself was still off to the left; now it goes straight to where it will stand.
 - `sheet` and `lock` once: 6 late frames as in `d07d9792`, and **no** run of frames whose handing over takes 8 to 9 ms.
 - `mac_smoke_tests`: 9 of 9.
+
+## 5k. Strokes, signs, line pitch (`vulti/ui-text`, on `vulti/ui-all` e83a66ea; about 20 minutes)
+
+**The cause of the thin strokes is not the blend.** Measured in your pictures, `health`, same words, share of full ink summed over a word:
+
+| | Swift ÷ Blood, light | dark |
+|---|---|---|
+| 13 pt regular, black or white and their quiet grays | 1.18 | 1.35 |
+| red | 1.22 | 1.26 |
+| 13 pt semibold | 1.14 | 1.26 |
+
+Blood's own words have the same ink in both looks (508 and 506), so text already was blended as AppKit does. Swift covers pixels beside the stroke that Blood leaves empty: CoreGraphics' font smoothing, which thickens a glyph, more for a lighter ink. Blood had it off. It is on now (`47d7dd7f`). **Signs** were blended in linear light, as you said; mended in the shader (second commit).
+
+1. The shader changed: `sh pkg/ui/mac/build-metallib.sh`, then commit the two files it makes (`shaders.metallib`, `shaders_metallib.inc`) on a branch of yours from `vulti/ui-text` and name it. Without them the program compiles its shaders at every start; measure nothing before this.
+2. `mac_smoke_tests`. New lines: `text_weight: light= quiet= dark=` (send the three numbers, also if it passes) and `line_pitch`. Red before: for the first let `ui_metal_test_set_font_smoothing` set `false` whatever it is given (the ratios are then 1.00); for the second delete the line `if (pitch > 0.0f) by = …` for the second.
+3. `parity-mac-2` again on the app at `2d29ce84` with this branch: rows left of "strokes of words and signs" and of the later lines. If the first line of a wrapped text has moved, say so: it must not.
+4. Cost, this branch against e83a66ea, one after the other, three times each: `./ui-frames --seconds 6 push pages rows letters` (`work`, `submit`, late frames) and the start to the first frame. Expected: nothing per frame that can be measured. A page with accent-coloured or button text rasters those letters once more, on its first frame only. **If any of it is slower beyond the scatter, it does not go in.**
+
+Linux: whole suite 2,272 tests run, 3 fail: the known C23 one, and two that ask for the rebuilt shader library (point 1). Seven broken copies, seven caught.
+
+Not known here: the exact thickness CoreGraphics gives a coloured ink (four steps; black, white and grays are exact, red should be within 3%), and whether `kCGImageAlphaOnly` with smoothing gives the thickness AppKit has. The first test answers both.
+
+## 5l. After your run of 5k (`vulti/ui-text` `2224d653`; about 15 minutes)
+
+| Yours | Done |
+|---|---|
+| Old shader library | Yours is committed; `--check` passes. The shaders have not changed since: no rebuild |
+| `color_emoji` | The **test**: another ink may upload the ten letters again, emoji never |
+| Trim cap | The **test**: a letter may be one pixel taller at its top, as Swift's is; the other way still counts as a fault |
+| `mac_sign_test.cc` | Your diff |
+| First opening 7.68 → 8.29 ms | Once the window has been quiet for 50 ms, a thread rasters letters and digits of the faces and weights in use; a frame takes them from there |
+| Red 6 % short in the dark | Eight weights in place of four |
+
+1. `mac_smoke_tests`, 9 of 9 wanted; `mac_text_tests`, 3 of 3. New line `glyph_ahead: rasters in the frame=0, without it=…, same pixels=yes`. If a few are left, send the number: SF then has another form of a letter there.
+2. First opening of a login's page, e83a66ea and this in turns, 14 each. Wanted: 7.68 or less. The list must have been open for a second. If it is not reached, send `submit` and where Instruments sees the time: that glyphs are the cause is still a guess of ours.
+3. Start to the first frame, 6 each: your 8 ms were not settled. The thread begins after the first frame, so it should not touch it.
+4. Scrolling (work a frame, 95th percentile) in the first three seconds after the start, when the thread works, and memory with the list open: at most about 2 MB more.
+5. Ink of the red words again: 0.98 or more in the dark.
+
+Linux: 2,272 tests, 1 fails (the known C23 one); ten broken copies, all caught. The glyph code is type-checked against stubs (`mac/ui-probes/render/check-ahead.sh`), not run.
+
+## 5m. Where this stands (28 December; work resumes on Wednesday 30 December)
+
+- **Waits for the Mac (106):** section 5l on `vulti/ui-text` `2224d653`. Everything is pushed; nothing merges before that run. Open above all: is the first opening of a page 7.68 ms or less.
+- **Also for the Mac, before the signs can be mended:** one symbol (`plus`, 13 pt, 2x) drawn three ways: a SwiftUI `Image`, `NSImage drawInRect:` as the toolkit does, and the same with `CGContextSetShouldSmoothFonts` on. The ink's box and sum of each.
+- **Next, none of it begun:** 1. signs (most are about 1 pt smaller than Swift's; perhaps the thickening that letters now have, not proven); 2. switches (36 pt wide for Swift's 37, paler, no soft shadow); 3. sideways scrolling. After these: the search field's focus and glass, sheets, caret and dots, Back's dark ring, the specks in the red shield.

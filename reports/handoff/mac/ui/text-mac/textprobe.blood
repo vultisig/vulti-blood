@@ -1,0 +1,49 @@
+/// Words in three sizes and four weights on the app's own grounds: what the ink of the toolkit's text is measured in.
+/// `VULTI_DARK=1` for the dark look.
+namespace ui.textprobe
+
+@derive(Eq, Show, Copy) pub enum Msg { None }
+@derive(Copy) pub struct Probe { dark: bool }
+
+fn rgb(c: u32) -> ui.Color { ui.Color.from_rgb(c, 1.0) }
+fn words() -> [str; 6] { ["Password", "Settings", "Unlock", "Emergency", "fernmail", "oakshop 42"] }
+fn sizes() -> [f32; 3] { [11.0, 13.0, 17.0] }
+
+priv fn probe_draw(s: Probe, mut v: ui.View<Msg>) {
+    let ground = rgb(if s.dark { 0x190F10 } else { 0xF7EEEF })
+    let word = rgb(if s.dark { 0xDBD9DA } else { 0x252425 })
+    let red = rgb(if s.dark { 0xFF4A55 } else { 0xB3122A })
+    let page = v.style(ui.Style { bg: .Some(ground), pad: ui.Insets { left: 20.0, top: 40.0, right: 20.0, bottom: 0.0 } })
+    v.col("root", ui.Box { style: page, w: .Fill, h: .Fill }) { mut v =>
+        for i in 0u64..3u64 {
+            for f in 0u64..4u64 { line(mut v, "r${i * 4u64 + f}", sizes()[i], f.to_u8(), word) }
+        }
+        line(mut v, "a0", 13.0, 0u8, red)
+        line(mut v, "a1", 13.0, 2u8, red)
+        let st = v.style(ui.Style { font: ui.Font { line_height: 16.0, trim_line_height: false, ..ui.Font.sized(13.0, 0u8) }, color: .Some(word) })
+        v.text_box("para", "Hx one two three four five six seven eight nine ten eleven Hx one two three four five six seven eight nine ten eleven Hx one two three four five six seven eight nine ten", .Fixed { pt: 260.0 }, .Hug, st)
+    }
+}
+
+fn line(mut v: ui.View<Msg>, key: str, pt: f32, face: u8, c: ui.Color) {
+    let st = v.style(ui.Style { font: ui.Font.sized(pt, face), color: .Some(c) })
+    v.row(key, ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, align: .Center }) { mut v =>
+        for j in 0u64..6u64 {
+            v.row("w${j}", ui.Box { w: .Fixed { pt: 140.0 }, h: .Fixed { pt: 24.0 }, align: .Center }) { mut v => v.text("t", words()[j], st) }
+        }
+    }
+}
+
+priv fn probe_on(mut s: Probe, move msg: Msg, mut cmds: ui.Cmds<Msg>) { }
+
+priv fn shell_of(s: Probe, mut sh: ui.app.Shell<ui.app.Main, Msg>) { sh.window(ui.app.MAIN, "Text", 900.0, 652.0) }
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, ui.WindowHost } {
+        let s = Probe { dark: std.sys.Env.var("VULTI_DARK").is_some() }
+        let r = ui.app.Runner.open<ui.app.Main, Msg>()
+        defer r.close()
+        while r.next(mut s, shell_of, |_, s, mut v| { probe_draw(s, mut v) }, probe_on) { if !r.is_open(ui.app.MAIN) { return 1u8 } }
+        0u8
+    }
+}

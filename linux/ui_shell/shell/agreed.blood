@@ -1,0 +1,271 @@
+/// The key that a program and the system's keyring agree on, and what goes between them under it: `dh-ietf1024-sha256-aes128-cbc-pkcs7` of the Secret Service
+/// (0.2), as libsecret does it (egg/egg-dh, egg-hkdf; secret-session.c). The algorithm is the keyring's, not ours to choose: it keeps a secret from whoever
+/// reads the bus and no more, for neither side proves who it is. It protects nothing that is stored.
+///
+/// RFC 2409's second group (1,024 bits, generator 2), HKDF-SHA256 with no salt and no name over the shared number written in 128 bytes, AES-128 in CBC with
+/// PKCS #7. Written here because `std.crypto` has no block decryption. No table is read by a secret and no branch is taken on one, but for whether the
+/// padding was right, which is told to nobody.
+namespace linux_shell.agreed
+
+pub const NAME: str = "dh-ietf1024-sha256-aes128-cbc-pkcs7"
+pub const SIZE: u64 = 128
+const N: u64 = 16
+
+/// The prime, its lowest 64 bits first. Its lowest limb is 2^64 - 1, so that -m^-1 mod 2^64, which Montgomery's way asks for, is 1.
+const PRIME: [u64; 16] = [
+    0xFFFFFFFFFFFFFFFF, 0x49286651ECE65381, 0xAE9F24117C4B1FE6, 0xEE386BFB5A899FA5, 0x0BFF5CB6F406B7ED, 0xF44C42E9A637ED6B, 0xE485B576625E7EC6, 0x4FE1356D6D51C245,
+    0x302B0A6DF25F1437, 0xEF9519B3CD3A431B, 0x514A08798E3404DD, 0x020BBEA63B139B22, 0x29024E088A67CC74, 0xC4C6628B80DC1CD1, 0xC90FDAA22168C234, 0xFFFFFFFFFFFFFFFF
+]
+
+fn wipe(mut a: [u64; 16]) { std.mem.volatile_zero_slice(mut a) }
+
+@inline(always)
+@overflow(wrap)
+fn mac(acc: u64, x: u64, y: u64, c: u64) -> (u64, u64) {
+    let w = std.u64.mul_wide(x, y)
+    let (s1, c1) = std.u64.carrying_add(w.lo, acc, false)
+    let (s2, c2) = std.u64.carrying_add(s1, c, false)
+    let (h1, _) = std.u64.carrying_add(w.hi, 0, c1)
+    let (h2, _) = std.u64.carrying_add(h1, 0, c2)
+    (s2, h2)
+}
+
+/// `t` (and `top` above it) less the prime if it is not smaller.
+@overflow(wrap)
+fn reduced(mut t: [u64; 16], top: u64) {
+    let d: [u64; 16] = [0; 16]
+    let borrow = false
+    for i in 0..N { let (x, b) = std.u64.borrowing_sub(t[i], PRIME[i], borrow); d[i] = x; borrow = b }
+    let (_, under) = std.u64.borrowing_sub(top, 0, borrow)
+    let keep = std.crypto.ct_mask_u64(if under { 1 } else { 0 })
+    for i in 0..N { t[i] = (t[i] & keep) | (d[i] & ~keep) }
+    wipe(mut d)
+}
+
+/// a * b / 2^1024 mod the prime, into `out`.
+@overflow(wrap)
+fn mul(a: [u64; 16], b: [u64; 16], mut out: [u64; 16]) {
+    let t: [u64; 16] = [0; 16]
+    let (t16, t17): (u64, u64) = (0, 0)
+    for i in 0..N {
+        let c: u64 = 0
+        for j in 0..N { let (lo, hi) = mac(t[j], a[j], b[i], c); t[j] = lo; c = hi }
+        let (s, over) = std.u64.carrying_add(t16, c, false)
+        t16 = s
+        t17 = if over { 1 } else { 0 }
+        let m = t[0]
+        let (_, h) = mac(t[0], m, PRIME[0], 0)
+        c = h
+        for j in 1..N { let (lo, hi) = mac(t[j], m, PRIME[j], c); t[j - 1] = lo; c = hi }
+        let (s2, over2) = std.u64.carrying_add(t16, c, false)
+        t[15] = s2
+        t16 = t17 + (if over2 { 1 } else { 0 })
+    }
+    reduced(mut t, t16)
+    for i in 0..N { out[i] = t[i] }
+    wipe(mut t)
+}
+
+fn limbs(b: [u8], mut out: [u64; 16]) { for i in 0..N { let v: u64 = 0; for k in 0u64..8 { v = (v << 8) | b[SIZE - 8 * (i + 1) + k].to_u64() }; out[i] = v } }
+fn octets(a: [u64; 16], mut out: [u8; 128]) { for i in 0..N { for k in 0u64..8 { out[SIZE - 8 * (i + 1) + k] = ((a[i] >> (56 - 8 * k).to_u32()) & 0xFF).to_u8() } } }
+
+/// base ^ secret mod the prime. Both of 128 bytes, the highest first.
+@overflow(wrap)
+fn power(base: [u8], secret: [u8], mut out: [u8; 128]) {
+    // 2^1024 mod the prime is 2^1024 less the prime; doubled 1,024 times it is the number that brings another into Montgomery's form.
+    let one: [u64; 16] = [0; 16]
+    let borrow = false
+    for i in 0..N { let (x, b) = std.u64.borrowing_sub(0, PRIME[i], borrow); one[i] = x; borrow = b }
+    let square = one
+    for _ in 0u64..1024 {
+        let up: u64 = 0
+        for i in 0..N { let x = square[i]; square[i] = (x << 1) | up; up = x >> 63 }
+        reduced(mut square, up)
+    }
+    let b: [u64; 16] = [0; 16]
+    let plain: [u64; 16] = [0; 16]
+    limbs(base, mut plain)
+    mul(plain, square, mut b)
+    let r = one
+    let t: [u64; 16] = [0; 16]
+    for i in 0u64..1024 {
+        mul(r, r, mut t)
+        mul(t, b, mut r)
+        let bit = ((secret[i / 8] >> (7 - i % 8).to_u8()) & 1).to_u64()
+        let take = std.crypto.ct_mask_u64(bit)
+        for k in 0..N { r[k] = (r[k] & take) | (t[k] & ~take) }
+    }
+    let unit: [u64; 16] = [0; 16]
+    unit[0] = 1
+    mul(r, unit, mut t)
+    octets(t, mut out)
+    wipe(mut r)
+    wipe(mut t)
+    wipe(mut b)
+    wipe(mut plain)
+}
+
+/// What is said to the other side: 2 ^ secret. `secret`: 128 random bytes.
+pub fn public(secret: [u8]) -> Vec<u8> {
+    let two: [u8; 128] = [0; 128]
+    two[127] = 2
+    let out: [u8; 128] = [0; 128]
+    power(two, secret, mut out)
+    out.to_vec()
+}
+
+/// SECRET, 16 bytes in `key`. False: what the other side sent is no number of the group, or one that says the key to everybody (0, 1, the prime less 1).
+pub fn key(theirs: [u8], secret: [u8], mut key: [u8; 16]) -> bool {
+    let b = theirs
+    while b.len() > SIZE && b[0] == 0 { b = b[1..] }
+    if b.is_empty() || b.len() > SIZE || secret.len() != SIZE { return false }
+    let whole: [u8; 128] = [0; 128]
+    for i in 0..b.len() { whole[SIZE - b.len() + i] = b[i] }
+    // 1 < whole < prime - 1, seen by everybody.
+    let l: [u64; 16] = [0; 16]
+    limbs(whole, mut l)
+    let small = l[0] < 2
+    for i in 1..N { if l[i] != 0 { small = false } }
+    let less = false
+    let last = PRIME
+    last[0] -= 1
+    let i = N
+    while i > 0 { i -= 1; if l[i] != last[i] { less = l[i] < last[i]; break } }
+    if small || !less { return false }
+    let shared: [u8; 128] = [0; 128]
+    defer std.mem.volatile_zero_slice(mut shared)
+    power(whole, secret, mut shared)
+    let salt: [u8; 32] = [0; 32]
+    let prk: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero_slice(mut prk)
+    std.crypto.hkdf_sha256_extract_into(salt, shared, mut prk)
+    try { std.crypto.hkdf_sha256_expand_into(prk, [], mut key)?; true } catch { _ => false }
+}
+
+// ------------------------------------------------------------------ AES-128 (FIPS 197), a byte at a time: a key and a hundred bytes, no more
+
+@inline(always)
+@overflow(wrap)
+fn twice(x: u8) -> u8 { (x << 1) ^ ((0 - (x >> 7)) & 0x1B) }
+@overflow(wrap)
+fn times(a: u8, b: u8) -> u8 {
+    let (r, x): (u8, u8) = (0, a)
+    for i in 0u8..8 { r = r ^ (x & (0 - ((b >> i) & 1))); x = twice(x) }
+    r
+}
+/// x^254: the inverse, and 0 for 0.
+fn inverse(x: u8) -> u8 {
+    let x2 = times(x, x)
+    let x3 = times(x2, x)
+    let x6 = times(x3, x3)
+    let x12 = times(x6, x6)
+    let x15 = times(x12, x3)
+    let x30 = times(x15, x15)
+    let x60 = times(x30, x30)
+    let x120 = times(x60, x60)
+    let x126 = times(x120, x6)
+    let x252 = times(x126, x126)
+    times(x252, x2)
+}
+@overflow(wrap)
+fn turned(x: u8, n: u8) -> u8 { (x << n) | (x >> (8 - n)) }
+fn sub(x: u8) -> u8 { let i = inverse(x); i ^ turned(i, 1) ^ turned(i, 2) ^ turned(i, 3) ^ turned(i, 4) ^ 0x63 }
+fn unsub(y: u8) -> u8 { inverse(turned(y, 1) ^ turned(y, 3) ^ turned(y, 6) ^ 0x05) }
+
+fn schedule(key: [u8; 16], mut w: [u8; 176]) {
+    for i in 0u64..16 { w[i] = key[i] }
+    let round: u8 = 1
+    for i in 4u64..44 {
+        let t: [u8; 4] = [w[4 * i - 4], w[4 * i - 3], w[4 * i - 2], w[4 * i - 1]]
+        if i % 4 == 0 { let first = t[0]; t[0] = sub(t[1]) ^ round; t[1] = sub(t[2]); t[2] = sub(t[3]); t[3] = sub(first); round = twice(round) }
+        for k in 0u64..4 { w[4 * i + k] = w[4 * i - 16 + k] ^ t[k] }
+        std.mem.volatile_zero_slice(mut t)
+    }
+}
+fn add(mut s: [u8; 16], w: [u8; 176], r: u64) { for i in 0u64..16 { s[i] = s[i] ^ w[16 * r + i] } }
+
+fn lock_block(mut s: [u8; 16], w: [u8; 176]) {
+    add(mut s, w, 0)
+    for r in 1u64..11 {
+        let t: [u8; 16] = [0; 16]
+        // Row k moves k columns to the left.
+        for c in 0u64..4 { for k in 0u64..4 { t[4 * c + k] = sub(s[4 * ((c + k) % 4) + k]) } }
+        for c in 0u64..4 {
+            let (a, b, d, e) = (t[4 * c], t[4 * c + 1], t[4 * c + 2], t[4 * c + 3])
+            if r == 10 { s[4 * c] = a; s[4 * c + 1] = b; s[4 * c + 2] = d; s[4 * c + 3] = e; continue }
+            let all = a ^ b ^ d ^ e
+            s[4 * c] = a ^ all ^ twice(a ^ b)
+            s[4 * c + 1] = b ^ all ^ twice(b ^ d)
+            s[4 * c + 2] = d ^ all ^ twice(d ^ e)
+            s[4 * c + 3] = e ^ all ^ twice(e ^ a)
+        }
+        add(mut s, w, r)
+        std.mem.volatile_zero_slice(mut t)
+    }
+}
+fn open_block(mut s: [u8; 16], w: [u8; 176]) {
+    add(mut s, w, 10)
+    let r: u64 = 10
+    while r > 0 {
+        r -= 1
+        let t: [u8; 16] = [0; 16]
+        for c in 0u64..4 { for k in 0u64..4 { t[4 * ((c + k) % 4) + k] = unsub(s[4 * c + k]) } }
+        add(mut t, w, r)
+        for c in 0u64..4 {
+            let (a, b, d, e) = (t[4 * c], t[4 * c + 1], t[4 * c + 2], t[4 * c + 3])
+            if r == 0 { s[4 * c] = a; s[4 * c + 1] = b; s[4 * c + 2] = d; s[4 * c + 3] = e; continue }
+            // 14, 11, 13 and 9 times, by doubling.
+            let u = twice(twice(a ^ d))
+            let v = twice(twice(b ^ e))
+            let (a1, b1, d1, e1) = (a ^ u, b ^ v, d ^ u, e ^ v)
+            let all = a1 ^ b1 ^ d1 ^ e1
+            s[4 * c] = a1 ^ all ^ twice(a1 ^ b1)
+            s[4 * c + 1] = b1 ^ all ^ twice(b1 ^ d1)
+            s[4 * c + 2] = d1 ^ all ^ twice(d1 ^ e1)
+            s[4 * c + 3] = e1 ^ all ^ twice(e1 ^ a1)
+        }
+        std.mem.volatile_zero_slice(mut t)
+    }
+}
+
+/// `iv`: 16 random bytes, said beside it.
+pub fn lock(key: [u8; 16], iv: [u8], plain: [u8]) -> Vec<u8> requires iv.len() == 16 {
+    let w: [u8; 176] = [0; 176]
+    schedule(key, mut w)
+    let whole = plain.len() / 16 * 16 + 16
+    let out: Vec<u8> = std.Vec.zeroed_u8(whole)
+    let s: [u8; 16] = [0; 16]
+    for i in 0u64..16 { s[i] = iv[i] }
+    let pad = (whole - plain.len()).to_u8()
+    for at in 0..whole / 16 {
+        for i in 0u64..16 { let n = 16 * at + i; s[i] = s[i] ^ (if n < plain.len() { plain[n] } else { pad }) }
+        lock_block(mut s, w)
+        for i in 0u64..16 { out[16 * at + i] = s[i] }
+    }
+    std.mem.volatile_zero_slice(mut w)
+    out
+}
+
+/// SECRET. None: it was not made with this key, or not whole.
+pub fn unlock(key: [u8; 16], iv: [u8], b: [u8]) -> Option<Vec<u8>> {
+    if iv.len() != 16 || b.is_empty() || b.len() % 16 != 0 { return .None }
+    let w: [u8; 176] = [0; 176]
+    schedule(key, mut w)
+    let out: Vec<u8> = std.Vec.zeroed_u8(b.len())
+    let s: [u8; 16] = [0; 16]
+    for at in 0..b.len() / 16 {
+        for i in 0u64..16 { s[i] = b[16 * at + i] }
+        open_block(mut s, w)
+        for i in 0u64..16 { out[16 * at + i] = s[i] ^ (if at == 0 { iv[i] } else { b[16 * at - 16 + i] }) }
+    }
+    std.mem.volatile_zero_slice(mut s)
+    std.mem.volatile_zero_slice(mut w)
+    let pad = out[out.len() - 1].to_u64()
+    let well = pad >= 1 && pad <= 16
+    if well { for i in 0..pad { if out[out.len() - 1 - i].to_u64() != pad { well = false } } }
+    if !well { out.zeroize(); return .None }
+    // In a place of its own: what is cut off a longer one would stay in it.
+    let whole = out[0..out.len() - pad].to_vec()
+    out.zeroize()
+    .Some(move whole)
+}

@@ -19,10 +19,12 @@ pub enum Job {
     /// The key of `key` (a picture key) hidden in a gallery's picture.
     Hide { key: u64, gallery: u64 }
     Quick { work: app.quick.Work }
+    /// The same files written again as they are, of the decoy.
+    Again
     /// A change of the open vault, which is lent (saves.blood). SECRET.
     Save { open: app.session.Open, all: Vec<vault.entry.Entry>, notes: Vec<app.shares.Done>, now: u64, then: Then }
-    /// Lock: the vault is this job's, to write and to end.
-    Close { open: app.session.Open }
+    /// Lock: the vault is this job's, to write and to end. `unsaved`: it has a change of the person's that the disk refused.
+    Close { open: app.session.Open, unsaved: bool }
     /// The code's text of a key share, under a passphrase. `spare`: none in a vault on two devices.
     /// `decoy`: not 0, the epoch of a code that opens nothing.
     Seal { share: u64, spare: Vec<u8>, passphrase: str, name: str, decoy: u32 }
@@ -65,7 +67,8 @@ pub enum Answer {
     Done
     /// `read`: `contents` and its `index` are what the vault holds now. SECRET.
     Saved { of: u64, read: bool, contents: app.session.Contents, frames: Frames, index: u64, kept: app.session.Kept, fault: Option<app.call.Fault>, then: Then }
-    Closed
+    /// `lost`: that change was refused once more, and is gone with the vault.
+    Closed { lost: bool }
     /// Get's store is new; and so the list that the system shows is to be.
     Rebuilt { list: ui_shell.jobs.Job, of: Vec<u8> }
     Refused { fault: app.call.Fault }
@@ -94,22 +97,37 @@ fn Entering.end(e: Entering) { match e { .Key { share } => app.call.end(share), 
 
 /// `App`: it belongs to neither, and always lands: a helper waits for what comes of it.
 @derive(Copy, Eq) pub enum Span { Run, Vault, App }
-pub struct Running { id: u64, span: Span, what: str }
+/// `keeps`: what comes of it goes into the vault, for the person: Lock waits for it as for a save, and says so where it cannot (`App.halfway`).
+pub struct Running { id: u64, span: Span, what: str, keeps: bool = false }
 
 /// The thread, or threads, that run jobs.
 pub service Worker {
     fn start(id: u64, move job: Job);
     /// An answer that is there, never waited for.
     fn take() -> Option<(u64, Answer)>;
+    /// The disk is to refuse this job everything from here on, also what it is waiting for (`app.patient`).
+    fn give_up(_id: u64) { }
+    /// What the disk was asked for by a job that was given up has not come back.
+    fn stuck() -> bool { false }
 }
 
 /// The name `is_running` asks by.
-pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } => "quick", .Save { .. } => "save", .Close { .. } => "close", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .HideIn { .. } => "hide", .Png { .. } => "png", .Open { .. } => "open", .Enter { .. } => "open", .End { .. } => "end", .Items { .. } => "items", .Get { .. } => "get", .Keep { .. } => "keep", .Sharing { .. } => "sharing", .System { .. } => "system", .OwnKeys { .. } => "keys" } }
+pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } | .Again => "quick", .Save { .. } => "save", .Close { .. } => "close", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .HideIn { .. } => "hide", .Png { .. } => "png", .Open { .. } => "open", .Enter { .. } => "open", .End { .. } => "end", .Items { .. } => "items", .Get { .. } => "get", .Keep { .. } => "keep", .Sharing { .. } => "sharing", .System { .. } => "system", .OwnKeys { .. } => "keys" } }
+
+/// The first half of a change that the person made: files are sealed before their entries are saved, imported codes placed, a backup's records merged.
+/// Every other job of the open vault reads, or writes what is made anew at the next unlock.
+fn Job.keeps(j: Job) -> bool { match j { .Items { job } => app.items.keeps(job), .Sharing { job } => job is .Merge { .. }, _ => false } }
+fn App.job_halfway(s: App) -> bool { for r in s.running { if r.keeps { return true } }; false }
+/// Such a job, or before it the system, which makes the photos plain one after another.
+pub fn App.halfway(s: App) -> bool {
+    for a in s.asks { if a.wanted is .Some(w) { if w is .Items { wanted } { if app.items.keeps_after(wanted, s.items.many) { return true } } } }
+    s.job_halfway()
+}
 
 /// Starts `job` after this turn. Its number.
 pub fn App.start(mut s: App, span: Span, move job: Job) -> u64 {
     s.last_job += 1
-    s.running.push(Running { id: s.last_job, span, what: job.what() })
+    s.running.push(Running { id: s.last_job, span, what: job.what(), keeps: span == .Vault && job.keeps() })
     s.jobs.push((s.last_job, move job))
     s.last_job
 }
@@ -118,6 +136,7 @@ pub fn App.is_running(s: App, what: str) -> bool { for r in s.running { if r.wha
 
 /// Nobody waits for these any more.
 fn App.forget(mut s: App, span: Span) {
+    for r in s.running { if r.span == span && r.keeps { s.dropped.push(r.id) } }
     s.running.retain { r => r.span != span }
     for a in mut s.asks {
         if a.span != span { continue }
@@ -233,6 +252,7 @@ pub fn App.end_app(mut s: App) needs { app.device.Disk, app.device.Keys, app.dev
     s.settle()
     s.lock()
     s.settle()
+    if s.saving() || !s.dropped.is_empty() { s.wait_out(); s.give_up_save() }
     s.close()
     for t in move std.mem.replace(mut s.left_asks, []) { app.host.Host.leave(t) }
     look_gone(mut s)
@@ -244,9 +264,13 @@ pub fn App.end_app(mut s: App) needs { app.device.Disk, app.device.Keys, app.dev
 pub fn App.old_waits(s: App) -> bool { !(s.old.opens.is_empty() && s.old.alones.is_empty() && s.old.numbers.is_empty() && s.old.contents.is_empty()) }
 
 fn App.hand_out(mut s: App) needs { Worker } {
-    if s.old_waits() { let _ = s.start(.App, .End { old: std.mem.replace(mut s.old, Old {}) }) }
+    // Not while a save is out: it has the vault on loan, and would find it ended in the middle of its work. What opens the vault stays in the core until then.
+    if s.old_waits() && !s.saving() { let _ = s.start(.App, .End { old: std.mem.replace(mut s.old, Old {}) }) }
+    let stuck = Worker.stuck()
     for j in move std.mem.replace(mut s.jobs, []) {
         let (id, job) = move j
+        // What a disk that does not answer still has could go over what these write.
+        if stuck && !(job is .End { .. }) { s.jobs.push((id, move job)); continue }
         s.out += 1
         Worker.start(id, move job)
     }
@@ -265,6 +289,7 @@ fn App.gather(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.B
         let wanted = false
         for r in s.running { if r.id == id { wanted = true } }
         s.running.retain { r => r.id != id }
+        if s.dropped.contains(id) { s.dropped.retain { d => d != id }; app.items.undo(answer) }
         if !wanted {
             // Its check was kept for a run the person has left. A newer run's stays: that is let go of as it ends.
             if answer.kept() && !s.open.there() && s.screen == .Locked && !s.running.any({ r => r.span == .Run }) { app.device.Keys.let_go() }
@@ -286,7 +311,8 @@ fn App.land(mut s: App, move a: Answer) needs { app.device.Disk, app.device.Keys
         .Entered { open, came, then } => entered(mut s, move open, move came, then)?,
         .Declined => { s.stop(); s.rest() }
         .NoVault { key, name } => { let picture = s.scanned.is_empty(); s.stop(); s.offer_restore(move name, key, picture) }
-        .Done | .Closed => (),
+        .Done => (),
+        .Closed { lost } => if lost { s.error = s.t(UNSAVED_LOCK) }
         .Rebuilt { list, of } => { s.quick_had = of.clone(); s.ask(.App, move list, .System { wanted: .Nothing }) }
         .Saved { of, read, contents, frames, index, kept, fault, then } => s.saved(of, read, move contents, move frames, index, move kept, fault, then)?,
         .Refused { fault } => if s.hiding { s.hiding = false; s.picture_error = s.said(fault) } else { fail fault },
@@ -308,7 +334,7 @@ fn drop_answer(move a: Answer) {
         .Entered { open, then, .. } => { let o = move open; o.end(); then.end() }
         .NoVault { key, name } => { let n = move name; std.text.zeroize(mut n); app.call.end(key) }
         .Rebuilt { list, .. } => app.host.spent(move list),
-        .Done | .Closed | .Declined | .Kept { .. } | .OwnKeys { .. } => (),
+        .Done | .Closed { .. } | .Declined | .Kept { .. } | .OwnKeys { .. } => (),
         .Saved { contents, frames, index, .. } => { let (c, x) = (move contents, move frames); c.wipe(); x.wipe(); app.call.end(index) }
         .Got { found, .. } => if move found is .Some(all) { let x = move all; app.quick.wipe(mut x) }
         .Refused { .. } => (),
@@ -354,14 +380,17 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
         }
         .End { old } => { let o = move old; o.end(); .Done }
         .Save { open, all, notes, now, then } => run_save(move open, move all, notes, now, move then)
-        .Close { open } => {
+        .Close { open, unsaved } => {
             let o = move open
+            let lost = false
             // Recent alone is not on the disk yet, if anything (`saveRecent`): changes are since they were made. After one that the disk refused it is
             // tried once more; a disk that refuses this too holds nothing open.
-            if !o.stored.recent_is_kept() { try { o.stored.save()? } catch { _ => () } }
+            if !o.stored.recent_is_kept() { try { o.stored.save()? } catch { _ => lost = unsaved } }
             o.end()
-            .Closed
+            .Closed { lost }
         }
+        // What `.Quick` does when nothing changed.
+        .Again => { app.stored.agent_again(); app.stored.stores_again(); app.places.even(); .Done }
         .Quick { work } => {
             let w = move work
             defer w.wipe()
@@ -471,6 +500,14 @@ pub layer Threads(jobs: view std.sync.Channel<(u64, Job)>, answers: view std.syn
 
 pub const THREADS: u64 = 2
 
+/// `Threads`, for a `serve_with` that has the same `late`: a job can be given up.
+pub layer Bounded(jobs: view std.sync.Channel<(u64, Job)>, answers: view std.sync.Channel<(u64, Answer)>, late: view std.sync.Shared<std.sync.Mutex<app.patient.Late>>): Worker {
+    fn start(id: u64, move job: Job) { provide { Threads(jobs, answers) } { Worker.start(id, move job) } }
+    fn take() -> Option<(u64, Answer)> { provide { Threads(jobs, answers) } { Worker.take() } }
+    fn give_up(id: u64) { app.patient.give_up(late, id) }
+    fn stuck() -> bool { app.patient.is_out(late) }
+}
+
 /// `bell`: rung for each answer, so that the window waits and does not ask.
 pub fn serve(jobs: std.sync.Channel<(u64, Job)>, answers: std.sync.Channel<(u64, Answer)>, bell: Option<ui_shell.bell.Bell>) needs { std.os.Libc, app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     loop {
@@ -479,3 +516,26 @@ pub fn serve(jobs: std.sync.Channel<(u64, Job)>, answers: std.sync.Channel<(u64,
         ui_shell.bell.ring(bell)
     }
 }
+
+/// `serve`, whose disk has a thread of its own (`app.patient`). After `jobs` is closed it ends only once the disk has answered: `end_now` before that.
+pub fn serve_with(jobs: std.sync.Channel<(u64, Job)>, answers: std.sync.Channel<(u64, Answer)>, bell: Option<ui_shell.bell.Bell>, late: std.sync.Shared<std.sync.Mutex<app.patient.Late>>) needs { std.os.Libc, app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    let d = app.patient.Desk.new()
+    scope {
+        let disk = fork { app.patient.serve(d, late) }
+        provide { app.patient.Asked(d, late) } {
+            loop {
+                let (id, job) = try { jobs.recv()? } catch { _ => break }
+                d.begins(id, job is .End { .. })
+                match move answers.try_send(move (id, run(move job))) { .Ok(_) => (), .Err(_) => () }
+                ui_shell.bell.ring(bell)
+            }
+        }
+        d.close()
+        std.tasks.Task.join_ok(move disk)
+    }
+    d.release()
+}
+
+/// After `end_app`, before the threads are waited for: one whose disk does not answer never ends. Nothing of a vault is left by then (`give_up_save`), and
+/// the next start says that the last change was not saved (`App.load`).
+pub fn end_now(late: std.sync.Shared<std.sync.Mutex<app.patient.Late>>, code: u8) needs { app.leave.C } { if app.patient.is_out(late) { app.leave.now(code) } }

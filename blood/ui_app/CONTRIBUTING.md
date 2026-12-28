@@ -15,6 +15,16 @@ For the screen sessions. The app as it is: `reports/ui/screens-plan.md`. The rul
 A shared file that lacks something: tell session A (or the coordinator) what you need, or add a line yourself in a commit of its own, rebased, with nothing renamed, reordered or reformatted.
 Most of the time you need not: **your `groups/` file is wired in already.** The emergency key's screens (`way_in`) stay with A.
 
+## A text or a step that differs by system
+
+The screens are written in the released Mac app's English, and `core/os.blood` is the one place where another system says something else: `ROWS` has the Mac's
+text and what iOS, Android, Linux and Windows say instead, in the released apps' words, which have translations. `s.t`, `with` and `count` ask it; a screen does
+nothing. How the person is checked is `words.check()` in a sentence and `t("Touch ID")` under a picture.
+What a system has not at all (the SSH agent, Safari's extension, other accounts) its screen leaves out: `s.words.os.agent()`, `.apple()`, `.phone()`, `.computer()`.
+Which system it is: `core/this_os.blood`, one line, which each system's workspace replaces by its own.
+`names.py` (first in `push.sh`) refuses a text that names something of a Mac's and has no row. The sweep of all screens draws each page on all five systems and
+looks for another's names (`tests/os_names.blood`); a page the sweep has not asks `app.os_names.on_each(mut w)`.
+
 ## The shape
 
 - `on(state, message)` changes state, and nothing else. It opens no file, uses no key, calls nothing slow.

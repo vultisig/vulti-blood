@@ -22,7 +22,7 @@ for f in glob.glob(str(ws / "app/tests/*.blood")):
         s = re.sub(r'(?<!test )r#".*?"#|(?<!test )"(?:[^"\\\n]|\\.)*"', lambda m: re.sub(PASSWORDS, lambda x: x[0] + TAIL, m[0]), s)
     for k in ("JBSWY3DPEHPK3PXP", "GEZDGNBVGY3TQOJQ"): s = re.sub(rf"\b{k}\b", k + k, s)
     if s != old: Path(f).write_text(s)
-subprocess.run([shutil.which("clang-23") or "clang", "-std=c2x", "-O2", "-shared", "-fPIC", here / "freed.c", "-o", so, "-ldl"], check=True)
+subprocess.run([shutil.which("clang-23") or "clang", "-std=c2x", "-O2", "-fno-omit-frame-pointer", "-shared", "-fPIC", here / "freed.c", "-o", so, "-ldl"], check=True)
 OWN = re.compile(r"\w*_tests\.|device\.(Memory|Files|Png|Scrap)|walk\.|host\.(Table|Told|in_view)|helpers_app|a11y\w*\.|measures|layout\.|filer\.(Clerk|open_in|choose_in)|entry\.report")
 bad = 0
 for k in sys.argv[2:] or WORDS:

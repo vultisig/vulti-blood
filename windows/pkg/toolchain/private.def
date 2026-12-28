@@ -13,3 +13,4 @@ wcsstr
 __C_specific_handler
 longjmp
 _setjmp == __intrinsic_setjmp
+_setjmpex == __intrinsic_setjmpex

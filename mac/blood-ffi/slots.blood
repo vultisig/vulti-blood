@@ -63,6 +63,8 @@ pub layer Asking(state: std.sync.Shared<std.sync.Mutex<Peers>>): quick.DeviceKey
         std.sync.Shared.with_mutex<Peers, ()>(state, |mut p: Peers| { for b in peer { p.points.push(b) } })
         stand_in(peer, mut to)
     }
+    fn known(_input: [u8], _dst: [u8], mut _peer: [u8]) -> bool { false }
+    fn hashed(_input: [u8], _dst: [u8], _peer: [u8]) {}
 }
 
 /// A point as the app's key takes it: X9.63, 65 bytes. False when it is none.
@@ -152,6 +154,8 @@ pub layer Told(answers: [u8], state: std.sync.Shared<std.sync.Mutex<Next>>): qui
         true
     }
     fn ecdh(_peer: [u8], mut _to: [u8]) fails { quick.Error } { fail .DeviceKey }
+    fn known(_input: [u8], _dst: [u8], mut _peer: [u8]) -> bool { false }
+    fn hashed(_input: [u8], _dst: [u8], _peer: [u8]) {}
 }
 
 /// What vulti-ffi's `VultiError` is for an error of blood/quick, with error.rs's words.

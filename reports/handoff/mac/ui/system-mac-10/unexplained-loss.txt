@@ -1,0 +1,32 @@
+dk ev drag win 58891 of 58891 at 320,474
+dk ev UP win 58891 of 58891 at 320,474
+dk pull: 0 real mouse events came in it
+dk J pull flick kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 2, bent 0 (0 points) | real 0 idle 14 | window 544,243 640x760 from-row 320,330 to-row 320,286 | the same at the release
+dk ev DOWN win 58891 of 58891 at 320,430
+dk ev drag win 58891 of 58891 at 320,474
+dk ev UP win 58891 of 58891 at 320,474
+dk pull: 0 real mouse events came in it
+dk J pull flick kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 2, bent 0 (0 points) | real 0 idle 0 | window 544,243 640x760 from-row 320,330 to-row 320,286 | the same at the release
+dk ev DOWN win 58891 of 58891 at 320,430
+dk ev drag win 58891 of 58891 at 320,474
+dk ev UP win 58891 of 58891 at 320,474
+dk pull: 0 real mouse events came in it
+dk J pull flick kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 2, bent 0 (0 points) | real 0 idle 0 | window 544,243 640x760 from-row 320,330 to-row 320,286 | the same at the release
+dk ev DOWN win 58891 of 58891 at 320,430
+dk ev drag win 58891 of 58891 at 320,474
+dk ev UP win 58891 of 58891 at 320,474
+dk pull: 0 real mouse events came in it
+dk J pull flick kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 2, bent 0 (0 points) | real 0 idle 0 | window 544,243 640x760 from-row 320,330 to-row 320,286 | the same at the release
+dk ev DOWN win 58891 of 58891 at 320,430
+dk ev drag win 58891 of 58891 at 320,474
+dk ev UP win 58891 of 58891 at 320,474
+dk pull: 0 real mouse events came in it
+dk J pull flick LOST | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 2, bent 0 (0 points) | real 0 idle 0 | window 544,243 640x760 from-row 320,330 to-row 320,286 | the same at the release
+dk ev DOWN win 58891 of 58891 at 320,430
+dk pull: 0 real mouse events came in it
+dk ev drag win 58891 of 58891 at 320,511
+dk ev UP win 58891 of 58891 at 320,511
+dk J pull burst LOST | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 2, bent 0 (0 points) | real 0 idle 0 | window 544,243 640x760 from-row 320,330 to-row 320,249 | the same at the release
+dk ev DOWN win 58891 of 58891 at 320,430
+dk ev drag win 58891 of 58891 at 320,511
+dk ev UP win 58891 of 58891 at 320,511

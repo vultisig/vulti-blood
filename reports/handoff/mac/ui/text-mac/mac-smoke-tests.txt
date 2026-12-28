@@ -1,0 +1,16 @@
+query-v2 test scope=reaching
+ui.mac_smoke_tests.macOS Metal centers RUN_TRIM_CAP text on cap height within 1 px and caps explicit-pt SF Symbol scale (depth 0, Direct) native
+  fail cases=1: blood failure: assert failed in ui:ui.mac_smoke_tests.macOS Metal centers RUN_TRIM_CAP text on cap height within 1 px and caps explicit-pt SF Symbol scale#6a94b6cc815a (pkg/ui/mac_smoke_tests.blood:197)
+2 != 0
+
+blood failure: assert failed in ui:ui.mac_smoke_tests.macOS Metal centers RUN_TRIM_CAP text on cap height within 1 px and caps explicit-pt SF Symbol scale#6a94b6cc815a (pkg/ui/mac_smoke_tests.blood:197)
+2 != 0
+
+  rerun: blood test 'ui.mac_smoke_tests.macOS Metal centers RUN_TRIM_CAP text on cap height within 1 px and caps explicit-pt SF Symbol scale' --engine native
+ui.mac_smoke_tests.the headless Mac host renders fonts, an uploaded image and moving strokes, and keeps, replaces, drops and fires hotkeys, through real Metal into a checked PNG (depth 0, Direct) native
+  fail cases=1: blood failure: assert failed in ui:ui.mac_smoke_tests.the headless Mac host renders fonts, an uploaded image and moving strokes, and keeps, replaces, drops and fires hotkeys, through real Metal into a checked PNG#6e8dbb724126 (pkg/ui/mac_smoke_tests.blood:84)
+
+blood failure: assert failed in ui:ui.mac_smoke_tests.the headless Mac host renders fonts, an uploaded image and moving strokes, and keeps, replaces, drops and fires hotkeys, through real Metal into a checked PNG#6e8dbb724126 (pkg/ui/mac_smoke_tests.blood:84)
+
+  rerun: blood test 'ui.mac_smoke_tests.the headless Mac host renders fonts, an uploaded image and moving strokes, and keeps, replaces, drops and fires hotkeys, through real Metal into a checked PNG' --engine native
+listed=0 picked=9 executed=9 passed=7 failed=2 skipped=0 refused=0

@@ -102,23 +102,26 @@ fn App.ticks(s: App) -> bool {
 }
 
 /// The window on this thread, and the jobs on others until it closes.
-fn beside(folder: str, bell: Option<ui_shell.bell.Bell>) -> u8 needs { std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+fn beside(folder: str, bell: Option<ui_shell.bell.Bell>) -> u8 needs { app.leave.C, std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let jobs = std.sync.Channel.new<(u64, Job)>(0)
     let answers = std.sync.Channel.new<(u64, Answer)>(0)
+    let late = app.patient.late()
     let code: u8 = 0
     // None: too many files are open. Then it is asked again and again, as `App.waits` says.
 
     scope {
         // A job asks nothing of the system: that is the window's thread's (`App.ask`, `Host.now`).
-        let one = fork { provide { app.host.Quiet } { serve(jobs, answers, bell) } }
-        let two = fork { provide { app.host.Quiet } { serve(jobs, answers, bell) } }
-        code = provide { app.Threads(jobs, answers) } { watched(bell, folder) }
+        let one = fork { provide { app.host.Quiet } { serve_with(jobs, answers, bell, late) } }
+        let two = fork { provide { app.host.Quiet } { serve_with(jobs, answers, bell, late) } }
+        code = provide { app.Bounded(jobs, answers, late) } { watched(bell, folder) }
+        end_now(late, code)
         std.sync.Channel.close(jobs)
         std.tasks.Task.join_ok(move one)
         std.tasks.Task.join_ok(move two)
     }
     std.sync.Channel.release(move jobs)
     std.sync.Channel.release(move answers)
+    std.sync.Shared.release_mutex<app.patient.Late>(move late)
     code
 }
 
@@ -242,7 +245,7 @@ fn window(bell: Option<ui_shell.bell.Bell>, front: Option<view std.sync.Shared<s
 }
 
 pub fn main() -> u8 {
-    provide { ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+    provide { app.leave.C, ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
         let a = std.os.args()
         if a.len() == 2 && a[0] == "plain" {
             let p = try { app.keys.gallery(1, 512)? } catch { _ => return 5 }
@@ -295,22 +298,25 @@ pub fn main() -> u8 {
     }
 }
 
-fn go(walks: bool, folder: str, scripts: [str], given: u64, bell: Option<ui_shell.bell.Bell>) -> u8 needs { std.Unsafe, std.sys.Poll, app.device.Board, app.device.Disk, app.device.Keys, app.device.Now, app.device.Panels, app.device.Pictures, app.host.Host, app.link.Link, key_shares.Vc, picture.Libm, picture.Libmf, std.os.Libc, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Random, std.sys.Stdio, std.tasks.Tasks, ui.WindowHost } {
+fn go(walks: bool, folder: str, scripts: [str], given: u64, bell: Option<ui_shell.bell.Bell>) -> u8 needs { app.leave.C, std.Unsafe, std.sys.Poll, app.device.Board, app.device.Disk, app.device.Keys, app.device.Now, app.device.Panels, app.device.Pictures, app.host.Host, app.link.Link, key_shares.Vc, picture.Libm, picture.Libmf, std.os.Libc, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Random, std.sys.Stdio, std.tasks.Tasks, ui.WindowHost } {
     if walks && std.sys.Env.var("VULTI_THREADS").is_some() {
         // As `beside`, without the window: for compare.sh, whose times are to be those of the app.
         let jobs = std.sync.Channel.new<(u64, Job)>(0)
         let answers = std.sync.Channel.new<(u64, Answer)>(0)
+        let late = app.patient.late()
         let code: u8 = 0
         scope {
-            let one = fork { provide { app.host.Quiet } { serve(jobs, answers, .None) } }
-            let two = fork { provide { app.host.Quiet } { serve(jobs, answers, .None) } }
-            code = provide { app.Threads(jobs, answers) } { walk(folder, scripts, true) }
+            let one = fork { provide { app.host.Quiet } { serve_with(jobs, answers, .None, late) } }
+            let two = fork { provide { app.host.Quiet } { serve_with(jobs, answers, .None, late) } }
+            code = provide { app.Bounded(jobs, answers, late) } { walk(folder, scripts, true) }
+            end_now(late, code)
             std.sync.Channel.close(jobs)
             std.tasks.Task.join_ok(move one)
             std.tasks.Task.join_ok(move two)
         }
         std.sync.Channel.release(move jobs)
         std.sync.Channel.release(move answers)
+        std.sync.Shared.release_mutex<app.patient.Late>(move late)
         code
     } else if walks {
         let waiting = std.sync.Shared.new_mutex<Vec<(u64, Job)>>([])

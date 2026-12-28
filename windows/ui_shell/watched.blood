@@ -8,14 +8,35 @@ fn watched(bell: Option<ui_shell.bell.Bell>, folder: str) -> u8 needs { std.sys.
     let panels = std.sync.Shared.new_mutex<app.host.Panels>(app.host.Panels.new())
     defer std.sync.Shared.release_mutex<app.host.Panels>(move panels)
     defer std.sync.Shared.with_mutex<app.host.Panels, ()>(panels, |mut p: app.host.Panels| p.wipe())
-    provide { app.host.Win32 } {
+    // The helpers' sockets, on a thread of their own. Without the helpers beside the program no door is opened.
+    let d = app.doors.desk()
+    defer app.doors.end(move d)
+    let programs = std.path.parent(try { std.os.self_path()? } catch { _ => "" }) ?? ""
+    let there = try { std.sys.Fs.exists("$programs\\vulti-native-host.exe")? } catch { _ => false }
+    let doors: Option<std.sys.Thread<()>> = if !there { .None } else {
+        provide { std.sys.Threads.Live, app.doors_win.Sockets } {
+            match move std.sys.Thread.spawn(app.doors_win.Post { d: d.share(), places: app.doors_win.places(folder, programs) }, std.sys.Thread.Options { name: .Some("vulti-doors") }, { move p => app.doors_win.run(move p) }) {
+                .Ok(t) => .Some(move t)
+                .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; let app.doors_win.Post { d, .. } = move arg; app.doors_win.let_go(move d); .None }
+            }
+        }
+    }
+    let code = provide { app.host.Win32, app.browsers_win.Registry } {
         let told = app.host.Win32.lock_watch(raw) == 1
-        let code = provide { app.host.Windows(folder.clone(), table, panels, raw) } {
-            if told { provide { Session } { window(bell, .None, "") } } else { provide { app.notices.Silent } { window(bell, .None, "") } }
+        let code = provide { app.device.Codecs, app.camera_win.Mf, std.sys.Threads.Live } {
+            let hands = app.hands_win.begin(raw)
+            let code = provide { app.host.Windows(folder.clone(), table, panels, raw, if there { programs.replace("\\", "/") } else { "" }, hands.line, hands.desk, hands.eye) } {
+                if told { provide { Session } { window(bell, .Some(d), folder.replace("\\", "/")) } } else { provide { app.notices.Silent } { window(bell, .Some(d), folder.replace("\\", "/")) } }
+            }
+            app.hands_win.end(move hands)
+            code
         }
         app.host.Win32.lock_end()
         code
     }
+    app.doors.stop(d)
+    match move doors { .Some(t) => std.sys.Thread.join(move t), .None => () }
+    code
 }
 
 /// The session locks, another account comes, the computer sleeps: c/system.c. Windows waits with the last until this is asked again and finds nothing more.

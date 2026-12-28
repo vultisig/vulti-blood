@@ -1,0 +1,8 @@
+// In the place of blood/helpers/relay/plain.blood on Windows, whose C calls are POSIX's: to wait a moment. To run another program is for the tests of the other
+// systems alone (`open_app`); the app itself is started by `Line.start` (place.blood).
+namespace relay
+
+pub shareable extern service Plain { priv fn wait(ms: u32) = "vl_wait" }
+
+pub fn wait_a_moment(us: u32) needs { Plain } { Plain.wait(us / 1000) }
+fn ran(_program: str, _words: [str]) -> bool needs { std.sys.ProcSys, Plain } { false }

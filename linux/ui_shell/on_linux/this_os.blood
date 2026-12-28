@@ -1,0 +1,4 @@
+// Which system this is, for the words and the rows of the screens (blood/ui_app/core/os.blood).
+namespace app.this_os
+
+pub const OS: app.os.Os = .Linux

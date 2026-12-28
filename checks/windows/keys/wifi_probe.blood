@@ -1,0 +1,21 @@
+// keys-port.exe wifi FILE      the profile (wifi_win.blood) of each line of FILE: a name, a password and its kind, the first two in hex. checks/windows/wifi.sh
+// keys-port.exe wifi           whether there is an adapter, and what a Join says here. Only for a machine without one.
+namespace app.wifi_probe
+
+fn hex_of(t: str) -> str { let b = std.Vec.zeroed_u8(t.len() / 2); let _ = std.enc.hex_decode(t, mut b) catch { _ => return "" }; std.text.from_utf8_lossy(b) }
+pub fn run(file: Option<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio, app.wifi_win.Wlan } {
+    let .Some(f) = file else {
+        let there = app.wifi_win.Wlan.there() == 1
+        app.say("adapter: $there")
+        if !there { if app.wifi_win.join("vulti-test", "nothing of anybody's") is .Some(why) { app.say(why.0) } else { app.say("joined") } }
+        return 0
+    }
+    let t = try { std.sys.Fs.read_text(f)? } catch { _ => return 2 }
+    for l in t.split("\n") {
+        let p = l.split("\t")
+        if p.len() != 3 { continue }
+        let x = app.wifi_win.xml(hex_of(p[0]), hex_of(p[1]), p[2])
+        app.say(std.enc.hex_str(x))
+    }
+    0
+}

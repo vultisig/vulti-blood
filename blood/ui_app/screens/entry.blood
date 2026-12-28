@@ -12,7 +12,8 @@ fn over(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink, tools: |mut ui
         let bar = if sheet { v.style(ui.Style { bg: .Some(c.raised) }) } else { ui.StyleId.none() }
         v.row("top", ui.Box { style: bar, h: .Fixed { pt: if sheet { SHEET_TOP - 1.0 } else { 52.0 } }, gap: 10.0, align: .Center, pad: ui.Insets { left: if sheet { if s.path.len() > 1 { 12.0 } else { 48.0 } } else { s.bar_left() }, top: 0.0, right: 16.0, bottom: 0.0 } }) { mut v =>
             if !sheet || s.path.len() > 1 { app.look.round(mut v, "back", s.t("Back"), "chevron.left", c, .Up) }
-            let short = app.look.fit(mut v, title, app.look.font(15.0, ui.FACE_SEMIBOLD), std.num.max(s.page_wide() - if sheet { 110.0 } else { 360.0 }, 80.0))
+            // Beside the name a computer's page has its tools in words; a phone's has the way back and two signs.
+            let short = app.look.fit(mut v, title, app.look.font(15.0, ui.FACE_SEMIBOLD), std.num.max(s.page_wide() - if sheet { 110.0 } else if s.words.os.phone() { 190.0 } else { 360.0 }, 80.0))
             app.look.say(mut v, "name", short, 15.0, ui.FACE_SEMIBOLD, c.text)
             v.describe_heading()
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
@@ -39,7 +40,8 @@ fn copy_row(s: App, mut v: ui.View<Msg>, id: str, key: str, label: str, value: s
         let masked = hidden && s.reveal != key
         let face = if hidden { ui.FACE_MONO } else { ui.FACE_REGULAR }
         let room = s.column() - 230.0
-        let text = if masked { mask.clone() } else { app.look.fit(mut v, value, app.look.font(app.look.BODY, face), room) }
+        // A revealed one is not made here at all: a short text lies in the value itself, and what a move leaves on the stack no wipe finds.
+        let text = if hidden { mask.clone() } else { app.look.fit(mut v, value, app.look.font(app.look.BODY, face), room) }
         // A revealed one is drawn by the toolkit out of its store, and wiped after the frame.
         if hidden && !masked { if s.seen is .Some(cell) { v.secret_lines("value", label, cell, ui.SecretEditorSpec { width: room, font: ui.Font.sized(app.look.BODY, face), style: v.style(ui.Style { color: .Some(c.soft), bg: .Some(ui.Color.clear()), border_w: 0.0 }), min_rows: 1u64, hug: true }, true) } }
         else { app.look.say(mut v, "value", text, app.look.BODY, face, c.soft) }
@@ -113,11 +115,12 @@ fn draw_detail(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
 
 fn draw_site(s: App, mut v: ui.View<Msg>, name: str, c: app.look.Ink) {
     over(s, mut v, name, c, { _v => () }) { mut v =>
-        app.look.section(mut v, "logins", "", c) { mut v =>
+        // One box, as the list's: each row has its part of it.
+        v.col("logins", ui.Box {}) { mut v =>
             // As the core has them now: a login that went is gone from here too.
             for g in s.shown.sites {
                 if g.1 != name { continue }
-                for r in g.2 { draw_entry_row(s, mut v, r.to_u64(), false, r.to_u64(), false, c) }
+                for k in 0..g.2.len() { draw_entry_row(s, mut v, g.2[k].to_u64(), false, g.2[k].to_u64(), false, c, Edge { boxed: true, first: k == 0, last: k + 1 == g.2.len() }) }
             }
         }
     }
@@ -344,6 +347,7 @@ pub fn draw(s: App, mut v: ui.View<Msg>) {
     v.stack("root", ui.Box { style: v.style(ui.Style { bg: .Some(c.surface), color: .Some(c.text) }), w: .Fill, h: .Fill }) { mut v =>
         if s.has_edge() {
             v.col("foot", ui.Box.fill()) { mut v =>
+                if s.disk_waits() { draw_waits(s, mut v, c) }
                 if s.own.software { draw_software(s, mut v, c) }
                 if !s.own.trouble.is_empty() { draw_trouble(s, mut v, c) }
                 v.stack("over", ui.Box { w: .Fill, h: .Fill }) { mut v => draw_all(s, mut v, c) }

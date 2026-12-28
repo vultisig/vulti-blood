@@ -4,6 +4,7 @@
 Unicode true
 !define NAME "Vulti Blood Screens"
 !define ID "org.vulti.blood.screens"
+!define HOST "com.vulti.blood.screens.host"
 !define KEEP "Software\Microsoft\Windows\CurrentVersion\Uninstall\${ID}"
 Name "${NAME}"
 OutFile "${OUT}"
@@ -45,6 +46,13 @@ FunctionEnd
 !insertmacro CLOSED "un."
 
 Function .onInit
+!ifdef ARM64
+    ${IfNot} ${IsNativeARM64}
+        MessageBox MB_OK|MB_ICONSTOP "This is ${NAME} for PCs with an ARM processor. This PC needs the other one." /SD IDOK
+        SetErrorLevel 2
+        Quit
+    ${EndIf}
+!endif
     ${IfNot} ${RunningX64}
     ${OrIfNot} ${AtLeastBuild} 17134
         MessageBox MB_OK|MB_ICONSTOP "${NAME} needs 64-bit Windows 10, version 1803, or newer." /SD IDOK
@@ -53,11 +61,33 @@ Function .onInit
     ${EndIf}
 FunctionEnd
 
+; A browser or an agent may have its helper open: Windows lets a running program's file be renamed, though not replaced. What was put aside goes now, or with the
+; next restart; one that is still open from the time before stays under its name till then.
+!macro ASIDE f
+    Delete "$INSTDIR\${f}.1.old"
+    Delete "$INSTDIR\${f}.2.old"
+    Delete "$INSTDIR\${f}"
+    ${If} ${FileExists} "$INSTDIR\${f}"
+        Rename "$INSTDIR\${f}" "$INSTDIR\${f}.1.old"
+        Rename "$INSTDIR\${f}" "$INSTDIR\${f}.2.old"
+    ${EndIf}
+    ${If} ${FileExists} "$INSTDIR\${f}.*.old"
+        Delete /REBOOTOK "$INSTDIR\${f}.1.old"
+        Delete /REBOOTOK "$INSTDIR\${f}.2.old"
+    ${EndIf}
+!macroend
+
 Section
     Call Closed
     SetOutPath "$INSTDIR"
     File "${FROM}/vulti.exe"
     File "${FROM}/symbols.otf"
+    !insertmacro ASIDE "vulti-native-host.exe"
+    !insertmacro ASIDE "vulti-mcp.exe"
+    File "${FROM}/vulti-native-host.exe"
+    File "${FROM}/vulti-mcp.exe"
+    RMDir /r "$INSTDIR\extension"
+    File /r "${FROM}/extension"
     File "${FROM}/LICENSE.txt"
     File "${ICON}"
     WriteUninstaller "$INSTDIR\uninstall.exe"
@@ -82,6 +112,15 @@ Section "Uninstall"
     Call un.Closed
     Delete "$INSTDIR\vulti.exe"
     Delete "$INSTDIR\symbols.otf"
+    !insertmacro ASIDE "vulti-native-host.exe"
+    !insertmacro ASIDE "vulti-mcp.exe"
+    RMDir /r "$INSTDIR\extension"
+    ; What the app told the browsers (windows/ui_shell/browsers_win.blood): the program that it names is gone.
+    DeleteRegKey HKCU "Software\Google\Chrome\NativeMessagingHosts\${HOST}"
+    DeleteRegKey HKCU "Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\${HOST}"
+    DeleteRegKey HKCU "Software\Microsoft\Edge\NativeMessagingHosts\${HOST}"
+    DeleteRegKey HKCU "Software\Chromium\NativeMessagingHosts\${HOST}"
+    DeleteRegKey HKCU "Software\Mozilla\NativeMessagingHosts\${HOST}"
     Delete "$INSTDIR\LICENSE.txt"
     Delete "$INSTDIR\vulti.ico"
     Delete "$INSTDIR\uninstall.exe"

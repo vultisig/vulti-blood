@@ -1,0 +1,133 @@
+diff --git a/blood/ui_app/core/net_identity.blood b/blood/ui_app/core/net_identity.blood
+index 843efd6f..3f03df27 100644
+--- a/blood/ui_app/core/net_identity.blood
++++ b/blood/ui_app/core/net_identity.blood
+@@ -64,4 +64,4 @@ pub layer Paper(move folder: str): ui_shell.keychain.Items needs { std.sys.Fs, s
+     fn remove(q: ui_shell.keychain.Query) -> i32 { try { std.os.unlink("$folder/${q.account}")?; ui_shell.keychain.OK } catch { _ => ui_shell.keychain.NOT_FOUND } }
+ }
+ /// The store of that program: not the Swift app's own name, so that a Mac's real item is never touched.
+-pub fn test_store() -> ui_shell.keychain.Store { ui_shell.keychain.Store { service: "org.vulti.blood.test" } }
++pub fn test_store() -> ui_shell.keychain.Store { ui_shell.keychain.Store { service: "test.frameprobe107.netkey" } }
+diff --git a/blood/ui_app/core/own_name.blood b/blood/ui_app/core/own_name.blood
+index 1d390161..2a52959b 100644
+--- a/blood/ui_app/core/own_name.blood
++++ b/blood/ui_app/core/own_name.blood
+@@ -6,14 +6,14 @@
+ // first one, these lines become "Vulti Blood", "org.vulti.blood", "org.vulti.blood.shared", "org.vulti.blood.safari", "/Users/Shared/Vulti Blood" and "com.vulti.blood.host", and nothing else changes.
+ namespace app.own_name
+ 
+-pub const NAME: str = "Vulti Blood Screens"
+-pub const ID: str = "org.vulti.blood.screens"
+-pub const SHARED: str = "org.vulti.blood.screens.shared"
++pub const NAME: str = "Frame Probe 107"
++pub const ID: str = "test.frameprobe107"
++pub const SHARED: str = "test.frameprobe107.shared"
+ /// The extension in Safari.
+-pub const SAFARI: str = "org.vulti.blood.screens.safari"
++pub const SAFARI: str = "test.frameprobe107.safari"
+ /// Where this Mac's accounts share (`ui_shell.shared`); every account can write there. The released app's is /Users/Shared/Vulti.
+-pub const ACCOUNTS: str = "/Users/Shared/Vulti Blood Screens"
+-pub const HOST: str = "com.vulti.blood.screens.host"
++pub const ACCOUNTS: str = "/Users/Shared/Frame Probe 107"
++pub const HOST: str = "test.frameprobe107.host"
+ 
+ /// Its folder in ~/Library/Application Support.
+ pub fn folder(home: str) -> str { "$home/Library/Application Support/$NAME" }
+diff --git a/blood/ui_app/core/way_out.blood b/blood/ui_app/core/way_out.blood
+index 15f4dba2..9d3d083e 100644
+--- a/blood/ui_app/core/way_out.blood
++++ b/blood/ui_app/core/way_out.blood
+@@ -3,11 +3,11 @@
+ namespace app
+ 
+ /// The experiment's own service, which the bundle names in NSBonjourServices (reports/handoff/mac/APP-IDENTITY.md): it never meets a released app.
+-pub const NEARBY: str = "_vultiblood._tcp"
++pub const NEARBY: str = "_fprobe107n._tcp"
+ 
+ /// Of a program over a test folder (walks, pair.sh, trio.sh, `window FOLDER`): the apps that a person runs on this network neither see it nor are looked for by it.
+ /// The bundle names it too, for a test folder's window in a bundle.
+-pub const TESTS: str = "_vbuitest._tcp"
++pub const TESTS: str = "_fprobe107._tcp"
+ 
+ /// What a program over a test folder has of the local network. `kind`, `port`: as VULTI_KIND and VULTI_PORT say, for a test beside another app on purpose. Without
+ /// them the tests' own type and any free port, for a person's app may want 47823.
+@@ -26,7 +26,7 @@ pub fn by_proxy(mut o: road.Options) needs { std.sys.Env } {
+ /// Both ways, by the local network and by tailcat, directly or by a relay. `identity`: SECRET, "" for a new one.
+ pub fn way_out(called: str, bell: i32, identity: str) -> road.Options {
+     road.Options {
+-        name: called.clone(), bell, local: true, tailcat: true, relay_only: false, reads_map: true,
+-        kind: NEARBY.clone(), port: 47823, identity: vault.text.own(identity), area: "", roots: "",
++        name: called.clone(), bell, local: false, tailcat: false, relay_only: false, reads_map: false,
++        kind: NEARBY.clone(), port: 0, identity: vault.text.own(identity), area: "", roots: "",
+     }
+ }
+diff --git a/blood/ui_app/main.blood b/blood/ui_app/main.blood
+index d4e69a60..743c6017 100644
+--- a/blood/ui_app/main.blood
++++ b/blood/ui_app/main.blood
+@@ -185,7 +185,7 @@ fn window(bell: Option<ui_shell.bell.Bell>, front: Option<view std.sync.Shared<s
+             // VultiMacApp.swift:38; the first size is the system's choice there.
+             sh.window_with(Win.Main, "Vulti", ui.app.WindowSpec {
+                 kind: .Standard { initial_size: ui.app.Size.new(640.0, 760.0), min: .Some(ui.app.Size.new(460.0, 600.0)), toolbar: .Unified {} }
+-                theme: app.look.theme(s.dark), motion: if s.still { .Reduced } else { .Full }, capacity: 4096, screen_share_private: true
++                theme: app.look.theme(s.dark), motion: if s.still { .Reduced } else { .Full }, capacity: 4096, screen_share_private: false
+             })
+             sh.remember_frame("main")
+             sh.on_change { info => .Size { info } }
+diff --git a/blood/ui_app/on_mac/real_app.blood b/blood/ui_app/on_mac/real_app.blood
+index 2bf2ded9..d440fd6d 100644
+--- a/blood/ui_app/on_mac/real_app.blood
++++ b/blood/ui_app/on_mac/real_app.blood
+@@ -3,7 +3,7 @@
+ // `vulti-ui window FOLDER` stays the same app over a test folder, with test keys.
+ namespace app
+ 
+-const USAGE: str = "Vulti Blood Screens, in its bundle | vulti-ui walk FOLDER SCRIPT... | window FOLDER | plain FILE"
++const USAGE: str = "Frame Probe 107, in its bundle | vulti-ui walk FOLDER SCRIPT... | window FOLDER | plain FILE"
+ 
+ fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe } {
+     let at = try { std.os.self_path()? } catch { _ => "" }
+diff --git a/blood/ui_app/screens/d_sockets.blood b/blood/ui_app/screens/d_sockets.blood
+index 012fdd33..fed65f11 100644
+--- a/blood/ui_app/screens/d_sockets.blood
++++ b/blood/ui_app/screens/d_sockets.blood
+@@ -117,8 +117,8 @@ pub fn places(home: str, programs: str) -> Vec<Place> {
+     if !home.starts_with("/") || !programs.starts_with("/") { return [] }
+     let at = app.own_name.folder(home)
+     [
+-        Place { from: .Browser, path: "$at/browser.sock", executable: "$programs/vulti-native-host", identifier: "org.vulti.blood.native-host" }
+-        Place { from: .Agent, path: "$at/agent.sock", executable: "$programs/vulti-mcp", identifier: "org.vulti.blood.mcp" }
++        Place { from: .Browser, path: "$at/browser.sock", executable: "$programs/vulti-native-host", identifier: "test.frameprobe107.native-host" }
++        Place { from: .Agent, path: "$at/agent.sock", executable: "$programs/vulti-mcp", identifier: "test.frameprobe107.mcp" }
+     ]
+ }
+ 
+diff --git a/mac/ui-shell/bundle.sh b/mac/ui-shell/bundle.sh
+index 07f160a9..01c8c584 100755
+--- a/mac/ui-shell/bundle.sh
++++ b/mac/ui-shell/bundle.sh
+@@ -51,8 +51,8 @@ here=$(cd "$(dirname "$0")" && pwd)
+ [ -f "$exe" ] || die "--exe: no such program"
+ [ -n "$out" ] || die "--out is needed"
+ # The experiment's identity only (reports/handoff/mac/APP-IDENTITY.md).
+-case "$id" in org.vulti.blood|org.vulti.blood.*) ;; *) die "id $id is not the experiment's" ;; esac
+-case "$name" in "Vulti Blood"|"Vulti Blood "*) ;; *) die "the name must begin with Vulti Blood" ;; esac
++case "$id" in test.frameprobe107) ;; *) die "id $id is not the experiment's" ;; esac
++case "$name" in "Frame Probe 107") ;; *) die "the name must begin with Vulti Blood" ;; esac
+ case "$name$version$build$team" in *[!A-Za-z0-9.\ ]*) die "a name, version or team has a character that is not allowed" ;; esac
+ [ "$team" != 5BP27CHH4Y ] || die "that is the real app's team"
+ elsewhere() { case "$1/" in /Applications/*|"${HOME:-/nowhere}/Applications/"*) die "not in an Applications folder" ;; esac; }
+@@ -126,10 +126,10 @@ cat > "$c/Info.plist" <<P
+     <key>CFBundleVersion</key><string>$build</string>
+     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+     <key>LSMinimumSystemVersion</key><string>15.0</string>
+-    <key>NSBonjourServices</key><array><string>_vultiblood._tcp</string><string>_vbuitest._tcp</string></array>
+-    <key>NSCameraUsageDescription</key><string>Vulti Blood scans the code on your other device.</string>
++    <key>NSBonjourServices</key><array><string>_fprobe107n._tcp</string><string>_fprobe107._tcp</string></array>
++    <key>NSCameraUsageDescription</key><string>Frame Probe scans the code on your other device.</string>
+     <key>NSHighResolutionCapable</key><true/>
+-    <key>NSLocalNetworkUsageDescription</key><string>Vulti Blood talks to your phones on this network.</string>
++    <key>NSLocalNetworkUsageDescription</key><string>Frame Probe talks to your phones on this network.</string>
+     <key>NSPrincipalClass</key><string>NSApplication</string>
+     <key>VultiAppGroup</key><string>$group</string>
+     <key>VultiSharedKeychainGroup</key><string>$group</string>

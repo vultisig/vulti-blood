@@ -1,5 +1,6 @@
 # broken.py OUT [WHICH...]: copies of the port with one thing wrong, four at a time; the checks must
-# catch each. Needs `read.sh OUT N 600` for N of 1 to 4 and `data.sh OUT 1 30000`, `draw.sh OUT 1 3000` run before.
+# catch each. Needs `read.sh OUT N 600` for N of 1 to 4 and `data.sh OUT 1 30000`, `draw.sh OUT 1 3000`, and near.py's pictures
+# in OUT/near-1 with the original's answers, run before.
 import os, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 here = os.path.dirname(os.path.abspath(__file__)); src = here + "/../../../blood/pkg_zxing"; out = os.path.abspath(sys.argv[1])
@@ -40,6 +41,7 @@ B = [("bits.blood", "if p[i] > hi[i]", "if hi[i] < p[i]", "a comparison the othe
  ("write.blood", "if c.c < 256 { c.c } else { 63 }", "if c.c < 255 { c.c } else { 63 }", "the last letter of Latin-1"),
  ("write.blood", "if p < least {\n            least = p", "if p <= least {\n            least = p", "of two masks as good, the first"),
  ("write.blood", "    let all = woven(o.b, v, level)\n    o.b.zeroize()", "    let all = woven(o.b, v, level)", "a code's bytes not wiped"),
+ ("find.blood", "std.num.clamp(v.to_i64(), -0x8000_0000, 0x7fff_ffff)", "v.to_i64()", "a grid that runs to infinity (a trap)"),
  ("bits.blood", "{ l.px.zeroize() }", "{ }", "the brightness not wiped"),
  ("seam.blood", "s.zeroize(); n } else { NONE }", "n } else { NONE }", "the text given back not wiped")]
 def one(k):
@@ -49,7 +51,7 @@ def one(k):
     r = subprocess.run(["blood", "build", ".", "--emit", "cdylib", "--release", "-o", lib], cwd=d, capture_output=True, text=True)
     if r.returncode: return k, what, "NOT BUILT " + (r.stdout + r.stderr)[-300:]
     by = []; env = {**os.environ, "PYTHONPATH": here, "PYTHONDONTWRITEBYTECODE": "1"}; P = lambda s, *a: [sys.executable, f"{here}/{s}", *a]
-    for name, c in (("codes drawn", P("draw.py", "check", lib, out + "/draw-1", out + "/draw-1.answers")), ("data", P("data.py", "check", lib, out + "/data-1", out + "/data-1.answers")), ("pictures", P("read.py", lib, out + "/pictures-1")), *[("pictures", P("read.py", lib, f"{out}/pictures-{n}")) for n in (2, 3, 4)], ("hostile sizes", P("hostile.py", lib, "1", "1500")), ("memory", P("left.py", lib, out + "/pictures-1", "0", "60"))):
+    for name, c in (("codes drawn", P("draw.py", "check", lib, out + "/draw-1", out + "/draw-1.answers")), ("data", P("data.py", "check", lib, out + "/data-1", out + "/data-1.answers")), ("pictures", P("read.py", lib, out + "/pictures-1")), *[("pictures", P("read.py", lib, f"{out}/{n}")) for n in ("near-1", "pictures-2", "pictures-3", "pictures-4")], ("hostile sizes", P("hostile.py", lib, "1", "1500")), ("memory", P("left.py", lib, out + "/pictures-1", "0", "60"))):
         if subprocess.run(c, env=env, capture_output=True).returncode: by.append(name); break
     shutil.rmtree(d); return k, what, "caught by the " + by[0] if by else "not caught"
 which = [int(v) - 1 for v in sys.argv[2:]] or range(len(B))

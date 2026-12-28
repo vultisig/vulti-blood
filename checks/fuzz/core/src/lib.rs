@@ -17,7 +17,7 @@ const NOW: u64 = 1_800_000_000;
 
 /// What a target keeps between inputs, on both sides.
 #[derive(Default)]
-struct Fixed { v: Option<log::V>, logs: Vec<Vec<u8>>, w: Option<activity::World>, u: Option<Arc<UnlockedVault>>, shares: Vec<Arc<KeyShare>>, key: Option<([u8; 32], Vec<u8>)>, soft: Option<Arc<SoftwareDeviceKey>>, author: Vec<u8>, head: Vec<u8> }
+struct Fixed { slot: Option<(Arc<VaultSlot>, Vec<u8>)>, v: Option<log::V>, logs: Vec<Vec<u8>>, w: Option<activity::World>, u: Option<Arc<UnlockedVault>>, shares: Vec<Arc<KeyShare>>, key: Option<([u8; 32], Vec<u8>)>, soft: Option<Arc<SoftwareDeviceKey>>, author: Vec<u8>, head: Vec<u8> }
 
 thread_local! { static FIXED: RefCell<Fixed> = RefCell::default(); }
 
@@ -143,6 +143,25 @@ const TARGETS: &[Target] = &[
         activity::open_backup(&a, &activity::forged(w, &f.head, &body, Some(activity::hexed(&activity::mac(&f.author, &[body.as_bytes()])))));
         activity::open_backup(&a, b);
     }, |r| FIXED.with_borrow(|f| { let v = sessions::text(&f.w.as_ref().unwrap().v.to_bytes().unwrap()); format!("{{\"created_at\":7,\"vault\":{v},\"log\":{{\"records\":{{}},\"retired\":{{}}}},\"with_files\":true,\"blobs\":[{{\"id\":\"{}\",\"size\":9}}]}}", "ab".repeat(32)).into_bytes() })),
+    // The second device's piece of an unlock, and the public shares beside it: either is the input's.
+    ("unlock", |f| f.v = Some(log::a_vault(20)), |f, b| {
+        let v = f.v.as_ref().unwrap(); let mut c = Cut(b); let which = c.byte(); let m = c.rest().to_vec();
+        let (mut public, mut parts) = (v.shares.clone(), v.partials.clone());
+        match which % 4 { 0 => public = m, 1 => parts[1] = m, 2 => parts.push(m), _ => parts = vec![m] }
+        let got = v.v.unlock(public.clone(), parts.clone());
+        case("vault_unlock", &[&public, &sessions::list(&parts)], &[object(20)], sessions::made(&got, 90));
+        if let Ok(u) = &got { activity::tag(90, u); }
+    }, |r| { let n = r.below(4) as u8; FIXED.with_borrow(|f| { let v = f.v.as_ref().unwrap(); let mut o = vec![n]; o.extend(if n == 0 { &v.shares } else { &v.partials[r.below(2) as usize] }); o }) }),
+    // A slot's file as it lies on the disk, and one that opens on anything.
+    ("slot", |f| { let mut key = [7; 32]; key[0] = 1; f.slot = slots::slot(1, key, Some("main"), &[]); fresh(); }, |f, b| {
+        let (s, _) = f.slot.as_ref().unwrap();
+        slots::open(1, s, b); slots::seal(1, s, b);
+        let mut c = Cut(b); let (x, y) = (c.next().to_vec(), c.next().to_vec()); slots::seal_log(1, s, &x, &y, c.rest());
+        fresh(); case("vault_slot_seal", &[b"a state"], &[object(1)], slots::blob(&s.seal(b"a state".to_vec())));
+        let mut sealed = s.seal(b"a state".to_vec()).unwrap(); fresh();
+        for t in b.chunks_exact(3).take(3) { let at = (t[0] as usize) << 8 | t[1] as usize; let n = sealed.len(); sealed[at % n] ^= t[2]; }
+        slots::open(1, s, &sealed);
+    }, |r| { let n = r.below(400) as usize; (0..n).map(|_| r.next() as u8).collect() }),
     // -------------------------------------------- the pairing handshake, by whoever saw the code or answers first
     ("handshake", nothing, |_, b| {
         let mut c = Cut(b); let which = c.byte();

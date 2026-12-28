@@ -121,7 +121,7 @@ test "what is put in the decoy and taken out again leaves no copy of a password 
     let b = app.items_tests.bench()?
     defer b.end()
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
-        if app.wipe_copies_tests.no_search() { return }
+        app.wipe_copies_tests.searches()
         let w = app.items_tests.opened()?
         let given: Vec<vault.entry.Entry> = [app.core_tests.login("secret.example", "ada", app.wipes_tests.secret(1), "", T0 + 5)?]
         w.s.open.save_all(given, T0 + 6)?

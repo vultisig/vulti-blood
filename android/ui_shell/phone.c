@@ -1,0 +1,106 @@
+// From Blood to Phone.java, on any thread. The answer is kept here for the thread that asked until it takes it, and every copy of what was
+// asked and answered is wiped: the arrays of Java's that carried it, and the one here.
+#include <android/log.h>
+#include <jni.h>
+#include <pthread.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#define HIDDEN __attribute__((visibility("hidden")))
+
+static JavaVM *vm;
+static jclass phone;
+static jmethodID ask;
+static pthread_key_t here;
+static _Thread_local uint8_t *kept;
+static _Thread_local uint64_t kept_len;
+
+static void wipe(void *p, uint64_t n) { volatile uint8_t *b = p; while (n--) *b++ = 0; }
+static void gone(void *unused) { (void)unused; (*vm)->DetachCurrentThread(vm); }
+
+static JNIEnv *env_of(void) {
+    JNIEnv *env = NULL;
+    if (!vm) return NULL;
+    if ((*vm)->GetEnv(vm, (void **)&env, JNI_VERSION_1_6) == JNI_OK) return env;
+    if ((*vm)->AttachCurrentThread(vm, &env, NULL) != JNI_OK) return NULL;
+    pthread_setspecific(here, env);     // it is let go when the thread ends
+    return env;
+}
+
+// From Phone.java to Blood (sheet_host.blood), on a thread that is not the main one. The copy of `a` here is wiped.
+extern int32_t blood_last_trap_code(void);
+extern const char *blood_last_trap_msg(void);
+extern uint64_t vulti_phone_call(uint32_t what, uint64_t n, const uint8_t *a, uint64_t an);
+static jlong blood(JNIEnv *env, jclass unused, jint what, jlong n, jbyteArray a) {
+    (void)unused;
+    jsize len = a ? (*env)->GetArrayLength(env, a) : 0;
+    uint8_t *b = malloc(len ? (size_t)len : 1);
+    if (!b) return 0;
+    if (len) (*env)->GetByteArrayRegion(env, a, 0, len, (jbyte *)b);
+    uint64_t r = vulti_phone_call((uint32_t)what, (uint64_t)n, b, (uint64_t)len);
+    wipe(b, (uint64_t)len);
+    free(b);
+    // A trap ends the call and not the app: 0 is its answer, and what it was is said as the toolkit's host says it.
+    if (blood_last_trap_code()) { const char *m = blood_last_trap_msg(); __android_log_print(ANDROID_LOG_ERROR, "Vulti", "%s", m ? m : "trap"); }
+    return (jlong)r;
+}
+
+// In JNI_OnLoad, where the app's own classes are found.
+HIDDEN int32_t vulti_phone_load(uint64_t java) {
+    vm = (JavaVM *)(uintptr_t)java;
+    JNIEnv *env = NULL;
+    if ((*vm)->GetEnv(vm, (void **)&env, JNI_VERSION_1_6) != JNI_OK || pthread_key_create(&here, gone)) return -1;
+    jclass c = (*env)->FindClass(env, "com/vulti/blood/Phone");
+    if (!c) { (*env)->ExceptionClear(env); return -1; }
+    ask = (*env)->GetStaticMethodID(env, c, "ask", "(I[B[B)[B");
+    if (!ask) { (*env)->ExceptionClear(env); return -1; }
+    phone = (*env)->NewGlobalRef(env, c);
+    const JNINativeMethod call = {"blood", "(IJ[B)J", (void *)blood};
+    return (*env)->RegisterNatives(env, c, &call, 1) == JNI_OK ? 0 : -1;
+}
+
+static void wipe_java(JNIEnv *env, jbyteArray a, jsize n) {
+    static const jbyte zeros[4096];
+    for (jsize at = 0; at < n; at += 4096) (*env)->SetByteArrayRegion(env, a, at, n - at < 4096 ? n - at : 4096, zeros);
+}
+static void drop(void) { if (kept) { wipe(kept, kept_len); free(kept); } kept = NULL; kept_len = 0; }
+
+// The answer's length, or -1 for none.
+HIDDEN int64_t vulti_phone_ask(int32_t what, const uint8_t *a, uint64_t an, const uint8_t *b, uint64_t bn) {
+    drop();
+    JNIEnv *env = phone ? env_of() : NULL;
+    if (!env || an > INT32_MAX || bn > INT32_MAX || (*env)->PushLocalFrame(env, 4) != JNI_OK) return -1;
+    int64_t out = -1;
+    jbyteArray ja = (*env)->NewByteArray(env, (jsize)an), jb = ja ? (*env)->NewByteArray(env, (jsize)bn) : NULL;
+    if (ja && jb) {
+        if (an) (*env)->SetByteArrayRegion(env, ja, 0, (jsize)an, (const jbyte *)a);
+        if (bn) (*env)->SetByteArrayRegion(env, jb, 0, (jsize)bn, (const jbyte *)b);
+        jbyteArray r = (*env)->CallStaticObjectMethod(env, phone, ask, (jint)what, ja, jb);
+        if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); r = NULL; }
+        wipe_java(env, ja, (jsize)an);
+        wipe_java(env, jb, (jsize)bn);
+        if (r) {
+            jsize n = (*env)->GetArrayLength(env, r);
+            kept = malloc(n ? (size_t)n : 1);
+            if (kept) { (*env)->GetByteArrayRegion(env, r, 0, n, (jbyte *)kept); kept_len = (uint64_t)n; out = n; }
+            wipe_java(env, r, n);
+        }
+    }
+    if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+    (*env)->PopLocalFrame(env, NULL);
+    return out;
+}
+
+// Into `out`, which has room for all of it; and it is wiped here.
+HIDDEN void vulti_phone_take(uint8_t *out, uint64_t n) {
+    if (kept && n >= kept_len && kept_len) memcpy(out, kept, kept_len);
+    drop();
+}
+
+// Nanoseconds since the phone started, sleep counted.
+HIDDEN uint64_t vulti_phone_boot(void) {
+    struct timespec t;
+    return clock_gettime(CLOCK_BOOTTIME, &t) ? 0 : (uint64_t)t.tv_sec * 1000000000u + (uint64_t)t.tv_nsec;
+}

@@ -202,7 +202,11 @@ fn node(d: [u8]) -> i32 needs { std.sys.Random } {
             if !any { break }
         }
         while s.accept(tailcat.QR_PORT) is .Some(i) { let b = std.bytes.Bytes.new(); let _ = s.read(i, mut b, 65536) }
-        if s.next() is .Some(t) { if t + 60_000 < now { return 3 } }
+        // What was due is done: a caller that sleeps until `next` does not go round and round.
+        s.poll(now, wall(now), mut ws.up)
+        c.poll(now, wall(now), mut wc.up)
+        if s.next() is .Some(t) { if t <= now { return 3 } }
+        if c.next() is .Some(t) { if t <= now { return 4 } }
         now = now + 5
     }
     1
@@ -347,7 +351,8 @@ pub fn fz_tcaddr(d: [u8]) -> i32 {
     let a = try { tcaddr.decode(d)? } catch { _ => return 1 }
     let t = tcaddr.encode(a)
     let b = try { tcaddr.decode(std.bytes.of_str(t))? } catch { _ => return 2 }
-    if a != b || tcaddr.encode(b) != t { return 3 }
+    // As tailcat's, a text leaves out what a reader fills in, a relay's name beside its host: so the texts are compared.
+    if a.server != b.server || a.disco != b.disco || a.psk != b.psk || a.regions.len() != b.regions.len() || tcaddr.encode(b) != t { return 3 }
     1
 }
 
@@ -372,6 +377,8 @@ pub fn fz_fetch(d: [u8]) -> i32 {
     two.start(mut tx)
     let at: u64 = 0
     while at < d.len() { let n = std.num.min(1 + d[at].to_u64() % 7, d.len() - at); two.receive(d[at..at + n]); at = at + n }
+    // A line past the limit is refused only if it was seen unfinished: how it was cut then matters.
+    if d.len() > 16000 { return 1 }
     if one.done() != two.done() { return 2 }
     one.ended()
     two.ended()
@@ -445,10 +452,10 @@ pub fn fz_tls(d: [u8]) -> i32 {
             0 => rx.push_bytes(x.b),
             // A server hello that is right, once; the client's share follows its group and length.
             1 => if !told { told = true; rx.push_bytes(held) },
-            2 | 3 | 4 => if x.b.len() > 0 { k.seal(.Handshake, x.b, mut rx) },
-            5 => if x.b.len() > 0 { k.seal(.Alert, x.b, mut rx) },
-            6 => if x.b.len() > 0 { k.seal(.ApplicationData, x.b, mut rx) },
-            _ => if x.b.len() > 0 { tls.push_plain_record(.Handshake, 0x0303, x.b, mut rx) },
+            2 | 3 | 4 => if x.b.len() > 0 { k.seal(.Handshake, x.b[..std.num.min(x.b.len(), 16384)], mut rx) },
+            5 => if x.b.len() > 0 { k.seal(.Alert, x.b[..std.num.min(x.b.len(), 16384)], mut rx) },
+            6 => if x.b.len() > 0 { k.seal(.ApplicationData, x.b[..std.num.min(x.b.len(), 16384)], mut rx) },
+            _ => if x.b.len() > 0 { tls.push_plain_record(.Handshake, 0x0303, x.b[..std.num.min(x.b.len(), 16384)], mut rx) },
         }
         step(mut state, mut rx, mut tx)
         if state is .Open { .. } { return 4 }
@@ -565,6 +572,8 @@ pub fn fz_proxy(d: [u8]) -> i32 {
 pub fn fz_dbus(d: [u8]) -> i32 {
     let _ = try { let _ = net_fuzz.wire.length(d)?; true } catch { _ => false }
     let m = try { net_fuzz.wire.unpack(d)? } catch { _ => return 1 }
+    // A path that is none, or was sent as a plain text, is read, and cannot be written: reports/fuzz/status.md.
+    if !m.path.is_empty() && !net_fuzz.wire.good_path(m.path) { return 1 }
     let a = net_fuzz.wire.pack(m)
     let n = try { net_fuzz.wire.unpack(a)? } catch { _ => return 2 }
     if !std.bytes.eq(net_fuzz.wire.pack(n), a) { return 3 }

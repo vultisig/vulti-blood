@@ -1,0 +1,98 @@
+diff --git a/compiler/llvm/llvm_metadata_tests.blood b/compiler/llvm/llvm_metadata_tests.blood
+index d4a09edd8..5fe0f78fd 100644
+--- a/compiler/llvm/llvm_metadata_tests.blood
++++ b/compiler/llvm/llvm_metadata_tests.blood
+@@ -1845,7 +1845,7 @@ test "push_unit_attr_rows promotes None to Tables on line-table modes and UnitIn
+     assert prof_none.starts_with("attributes #0 = { nounwind uwtable \"frame-pointer\"=\"all\" ")
+ 
+     let lines_foreign = unit_attr0_for(UnitUnwind.Foreign, LocateMode.Lines)
+-    assert lines_foreign.starts_with("attributes #0 = { uwtable \"frame-pointer\"=\"non-leaf\" ")
++    assert lines_foreign.starts_with("attributes #0 = { uwtable(sync) \"frame-pointer\"=\"non-leaf\" ")
+     assert !lines_foreign.contains("nounwind")
+ 
+     let lines_tables = unit_attr0_for(UnitUnwind.Tables, LocateMode.Lines)
+diff --git a/compiler/llvm/llvm_r2_ssot_tests.blood b/compiler/llvm/llvm_r2_ssot_tests.blood
+index 20ab0dba7..b4174473e 100644
+--- a/compiler/llvm/llvm_r2_ssot_tests.blood
++++ b/compiler/llvm/llvm_r2_ssot_tests.blood
+@@ -57,7 +57,7 @@ test "r2 ssot: UNIT_ATTRS constants and unit_attrs_for keep exact bytes" {
+     let tail = "\"frame-pointer\"=\"non-leaf\" \"less-precise-fpmad\"=\"false\" \"no-infs-fp-math\"=\"false\" \"no-nans-fp-math\"=\"false\" \"unsafe-fp-math\"=\"false\" }\nattributes #1 = { cold noreturn nounwind }\n"
+     assert UNIT_ATTRS == "attributes #0 = { nounwind ${tail}"
+     assert UNIT_ATTRS_UNWIND == "attributes #0 = { nounwind uwtable ${tail}"
+-    assert UNIT_ATTRS_FOREIGN == "attributes #0 = { uwtable ${tail}"
++    assert UNIT_ATTRS_FOREIGN == "attributes #0 = { uwtable(sync) ${tail}"
+     assert unit_attrs(UnitUnwind.None) == UNIT_ATTRS
+     assert unit_attrs(UnitUnwind.Tables) == UNIT_ATTRS_UNWIND
+     assert unit_attrs(UnitUnwind.Foreign) == UNIT_ATTRS_FOREIGN
+@@ -66,12 +66,12 @@ test "r2 ssot: UNIT_ATTRS constants and unit_attrs_for keep exact bytes" {
+     let cpu_tail = "\"frame-pointer\"=\"non-leaf\" \"less-precise-fpmad\"=\"false\" \"no-infs-fp-math\"=\"false\" \"no-nans-fp-math\"=\"false\" \"unsafe-fp-math\"=\"false\" \"target-cpu\"=\"x86-64-v3\" \"target-features\"=\"+avx2,-fma\" }\nattributes #1 = { cold noreturn nounwind }\n"
+     assert unit_attrs_for(UnitUnwind.None, LlvmTarget.Wasm32Unknown, cpu) == "attributes #0 = { nounwind ${cpu_tail}"
+     assert unit_attrs_for(UnitUnwind.Tables, LlvmTarget.Wasm32Unknown, cpu) == "attributes #0 = { nounwind uwtable ${cpu_tail}"
+-    assert unit_attrs_for(UnitUnwind.Foreign, LlvmTarget.Wasm32Unknown, cpu) == "attributes #0 = { uwtable ${cpu_tail}"
++    assert unit_attrs_for(UnitUnwind.Foreign, LlvmTarget.Wasm32Unknown, cpu) == "attributes #0 = { uwtable(sync) ${cpu_tail}"
+     let nix_tail = "\"frame-pointer\"=\"non-leaf\" \"less-precise-fpmad\"=\"false\" \"no-infs-fp-math\"=\"false\" \"no-nans-fp-math\"=\"false\" \"unsafe-fp-math\"=\"false\" \"probe-stack\"=\"inline-asm\" \"stack-probe-size\"=\"4096\" \"warn-stack-size\"=\"16777216\" \"target-cpu\"=\"x86-64-v3\" \"target-features\"=\"+avx2,-fma\" }\nattributes #1 = { cold noreturn nounwind }\n"
+     let win_tail = "\"frame-pointer\"=\"non-leaf\" \"less-precise-fpmad\"=\"false\" \"no-infs-fp-math\"=\"false\" \"no-nans-fp-math\"=\"false\" \"unsafe-fp-math\"=\"false\" \"stack-probe-size\"=\"4096\" \"warn-stack-size\"=\"16777216\" \"target-cpu\"=\"x86-64-v3\" \"target-features\"=\"+avx2,-fma\" }\nattributes #1 = { cold noreturn nounwind }\n"
+     assert unit_attrs_for(UnitUnwind.None, LlvmTarget.X86_64Linux, cpu) == "attributes #0 = { nounwind ${nix_tail}"
+     assert unit_attrs_for(UnitUnwind.Tables, LlvmTarget.X86_64Windows, cpu) == "attributes #0 = { nounwind uwtable ${win_tail}"
+-    assert unit_attrs_for(UnitUnwind.Foreign, LlvmTarget.Aarch64MacOs, cpu) == "attributes #0 = { uwtable ${nix_tail}"
++    assert unit_attrs_for(UnitUnwind.Foreign, LlvmTarget.Aarch64MacOs, cpu) == "attributes #0 = { uwtable(sync) ${nix_tail}"
+ }
+ 
+ test "r2 ssot: RT_LO_BITS derives from std.Variants and rt_need_hi_sym covers RT_HI_COUNT" {
+diff --git a/compiler/llvm/llvm_rt_sigs_tests.blood b/compiler/llvm/llvm_rt_sigs_tests.blood
+index ea13dc3fa..c56a85775 100644
+--- a/compiler/llvm/llvm_rt_sigs_tests.blood
++++ b/compiler/llvm/llvm_rt_sigs_tests.blood
+@@ -75,7 +75,7 @@ test "attribute set #0 keeps non-leaf frame pointers and writes unwind tables on
+     assert unit_unwind_for(LlvmTarget.X86_64Linux, false, RtMode.HostExport) == UnitUnwind.None && unit_unwind_for(LlvmTarget.X86_64Windows, false, RtMode.HostExport) == UnitUnwind.Tables
+     assert UNIT_ATTRS_UNWIND.starts_with("attributes #0 = { nounwind uwtable \"frame-pointer\"=\"non-leaf\" ")
+     assert std.text.count(UNIT_ATTRS_UNWIND, "uwtable") == 1
+-    assert UNIT_ATTRS_FOREIGN.starts_with("attributes #0 = { uwtable \"frame-pointer\"=\"non-leaf\" ")
++    assert UNIT_ATTRS_FOREIGN.starts_with("attributes #0 = { uwtable(sync) \"frame-pointer\"=\"non-leaf\" ")
+     assert UNIT_ATTRS_FOREIGN.contains("}\nattributes #1 = { cold noreturn nounwind }\n")
+     let sj_x64 = target_setjmp_abi(LlvmTarget.X86_64Windows)
+     assert sj_x64.setjmp_sym == "_setjmp" && sj_x64.longjmp_sym == "longjmp" && sj_x64.jmp_buf_ty == "[256 x i8]" && sj_x64.jmp_buf_align == 16
+diff --git a/compiler/llvm/objc_ir_tests.blood b/compiler/llvm/objc_ir_tests.blood
+index 0b7106e5f..625f0bd4e 100644
+--- a/compiler/llvm/objc_ir_tests.blood
++++ b/compiler/llvm/objc_ir_tests.blood
+@@ -1928,7 +1928,7 @@ test "a Darwin objc runtime defines the blood_objc_try guards with Clang's @catc
+             assert ir.contains("declare void @objc_end_catch()\n") && ir.contains("declare ptr @objc_begin_catch(ptr)\n")
+             assert ir.contains("declare i32 @__objc_personality_v0(...)")
+             assert ir.contains("@OBJC_EHTYPE_id = external global { ptr, ptr, ptr }")
+-            assert ir.contains("attributes #0 = { uwtable ") && !ir.contains("attributes #0 = { nounwind")
++            assert ir.contains("attributes #0 = { uwtable(sync) ") && !ir.contains("attributes #0 = { nounwind")
+             // A foreign exception never reaches objc_retain: only the @catch (id) branch retains.
+             assert ir.contains("br i1 %is_objc, label %objc, label %end")
+             // The selector helpers send from inside their own catch-everything pads; under
+@@ -1990,7 +1990,7 @@ test "a Darwin objc runtime defines the blood_objc_try guards with Clang's @catc
+     }
+     assert found_default
+     assert plain_host.contains("define $OBJC_EXPORT_PERS_DEF")
+-    assert plain_host.contains("attributes #0 = { uwtable ") && !plain_host.contains("attributes #0 = { nounwind")
++    assert plain_host.contains("attributes #0 = { uwtable(sync) ") && !plain_host.contains("attributes #0 = { nounwind")
+     assert !plain_host.contains("@__objc_personality_v0") && !plain_host.contains("objc_")
+ }
+ 
+@@ -2037,7 +2037,7 @@ test "a Darwin --dylib's library metadata carries its own hidden guards and imag
+     assert meta.contains("keep_trap:\n")
+     assert std.text.count(meta, "!llvm.module.flags = ") == 1
+     assert meta.contains("Objective-C Image Info Section")
+-    assert std.text.count(meta, "attributes #0 = { uwtable ") == 1
++    assert std.text.count(meta, "attributes #0 = { uwtable(sync) ") == 1
+ }
+ 
+ test "every blood_objc_try guard and objc_exception_throw are Darwin-only objc bindings" {
+diff --git a/compiler/llvm/runtime/sigs.blood b/compiler/llvm/runtime/sigs.blood
+index e728e96aa..c76e05f9f 100644
+--- a/compiler/llvm/runtime/sigs.blood
++++ b/compiler/llvm/runtime/sigs.blood
+@@ -490,7 +490,7 @@ pub fn unit_unwind_for(target: LlvmTarget, apple_objc: bool, mode: RtMode) -> Un
+ 
+ /// The leading `attributes #0` words for `u`.
+ pub fn unit_unwind_words(u: UnitUnwind) -> str {
+-    match u { UnitUnwind.None => "nounwind", UnitUnwind.Tables => "nounwind uwtable", UnitUnwind.Foreign => "uwtable" }
++    match u { UnitUnwind.None => "nounwind", UnitUnwind.Tables => "nounwind uwtable", UnitUnwind.Foreign => "uwtable(sync)" }
+ }
+ 
+ /// Trailing `"target-cpu"` / `"target-features"` fragment for `attributes #0`, or `""` when empty.

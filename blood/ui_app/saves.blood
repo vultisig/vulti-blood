@@ -38,6 +38,11 @@ pub enum Then {
     Sharing { then: app.sharing.After }
 }
 
+/// What the locked home says when a change of the person's is not on the disk.
+const UNSAVED_LOCK: str = "Could not save the vault"
+/// Whether it is a change that the person made, and not what the app does by itself.
+fn Then.by_person(t: Then) -> bool { match t { .Told { .. } | .First { .. } | .TakenIn { .. } => false, _ => true } }
+
 /// A change is being saved, or a vault that was locked is still being closed.
 pub fn App.saving(s: App) -> bool { s.is_running("save") || s.is_running("close") }
 
@@ -98,6 +103,8 @@ fn run_save(move open: app.session.Open, move all: Vec<vault.entry.Entry>, notes
 /// the form goes on as an edit of it, or another try would make a second one.
 fn App.saved(mut s: App, of: u64, read: bool, move contents: app.session.Contents, move frames: Frames, index: u64, move kept: app.session.Kept, fault: Option<app.call.Fault>, then: Then) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let (c, x) = (move contents, move frames)
+    // It came after Lock, as the released app's does: what the person changed and the disk has not is told.
+    if !s.open.there() && fault.is_some() && then.by_person() { s.error = s.t(UNSAVED_LOCK) }
     if !s.open.there() || s.open.unlocked != of { if then is .Told { n } { app.system.saved(mut s, n, fault) }; x.wipe(); s.old.contents.push(move c); s.let_go(index); return }
     s.open.keep_kept(move kept)
     // What was shared of the uses may not be there: looked at again.
@@ -131,6 +138,10 @@ fn App.saved(mut s: App, of: u64, read: bool, move contents: app.session.Content
         .Decoy => if fault.is_none() { s.note([app.shares.Done { kind: actlog.activity.DECOY.clone(), count: s.open.contents.decoy_count() }]) }
         .Sharing { then } => app.sharing.saved(mut s, then.clone(), fault.is_none())
     }
+    // A save writes the whole vault: one that went well has what those before it were refused.
+    if fault.is_none() { s.unsaved = false } else if then.by_person() { s.unsaved = true }
+    // What was refused is tried with the next change, not in the next turn: at once it would be refused again, for ever.
+    if fault.is_some() { s.own_uses.seen = s.open.version }
     s.fill()
     s.landed = true
     // The copies for the health report and for Get are the next turns'.
@@ -143,12 +154,65 @@ fn App.catch_up(mut s: App) {
     if s.open.there() && s.open.behind && !s.saving() && s.now != s.behind_at { s.behind_at = s.now; s.change([], .Nothing) }
 }
 
-/// Until nothing is being saved. For Lock and the end of the app: everything else waits its turn.
+/// How long a Lock waits for a save, in seconds, and in looks of 2 milliseconds. At 10,000 logins a save takes one second. A disk that does not answer may
+/// not keep the vault open: the Swift's `lock` waits for nothing at all.
+const LOCK_WAITS: u64 = 3
+const LOOKS: u64 = LOCK_WAITS * 500
+
+/// Until nothing is being saved, or the patience of this Lock is at its end. For Lock and the end of the app: everything else waits its turn.
 pub fn App.settle(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
-    while s.saving() {
+    s.patience = LOOKS
+    s.settle_on()
+}
+/// With what is left of it.
+fn App.settle_on(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    while (s.saving() || s.job_halfway()) && s.patience > 0 {
+        s.patience -= 1
         s.hand_out()
         s.gather()
-        if s.saving() { try { std.tasks.sleep(std.time.Duration { ns: 2000000 })? } catch { std.tasks.Cancelled { .. } => () } }
+        if s.saving() || s.job_halfway() { try { std.tasks.sleep(std.time.Duration { ns: 2000000 })? } catch { std.tasks.Cancelled { .. } => () } }
+    }
+}
+
+/// Seconds after Lock that a save may still take, with the vault open behind the locked home: as long as the Mac is kept from sleeping for it (`LAST`).
+const LATEST: u64 = 10
+/// And seconds until the locked screens say that something is still being saved: a save that is only slow is nobody's trouble.
+const SAY_AFTER: u64 = 2
+
+/// The save that is out is refused, whatever its disk does, so that it ends and the vault with it. What the person changed in it is told (`App.saved`).
+fn App.bound(mut s: App) needs { Worker } {
+    if s.open.there() { s.late_since = 0; s.give_up_at = 0; return }
+    if !s.saving() && s.dropped.is_empty() && !Worker.stuck() { s.late_since = 0; s.give_up_at = 0; s.fit_height(); return }
+    if s.late_since == 0 { s.late_since = s.now }
+    if s.give_up_at != 0 && s.now >= s.give_up_at { s.give_up_at = 0; s.refuse_save() }
+    s.fit_height()
+}
+fn App.refuse_save(mut s: App) needs { Worker } {
+    for r in s.running { if r.what == "save" || r.what == "close" { Worker.give_up(r.id) } }
+    for id in s.dropped { Worker.give_up(id) }
+}
+
+/// The disk has not come back to what is being saved, or was saved when that was given up; since a moment.
+pub fn App.disk_waits(s: App) -> bool { !s.open.there() && s.late_since != 0 && s.now >= s.late_since + SAY_AFTER }
+
+/// What is left of `LATEST`, where no turn comes any more. In steps of 5 milliseconds.
+fn App.wait_out(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    for _ in 0..(LATEST - 2 * LOCK_WAITS) * 200 {
+        s.hand_out()
+        s.gather()
+        if !s.saving() && s.dropped.is_empty() { return }
+        try { std.tasks.sleep(std.time.Duration { ns: 5000000 })? } catch { std.tasks.Cancelled { .. } => return }
+    }
+}
+/// Refuses it, and waits the moment until nothing of the vault is left.
+fn App.give_up_save(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    if !s.saving() && s.dropped.is_empty() { return }
+    s.refuse_save()
+    for _ in 0..400 {
+        s.hand_out()
+        s.gather()
+        if !s.saving() && !s.old_waits() && s.out == 0 { return }
+        try { std.tasks.sleep(std.time.Duration { ns: 5000000 })? } catch { std.tasks.Cancelled { .. } => return }
     }
 }
 
@@ -159,5 +223,5 @@ fn Do.beside(d: Do) -> bool {
 
 /// The same of an answer.
 fn Answer.beside(a: Answer) -> bool {
-    match a { .Saved { .. } | .Closed | .Got { .. } | .Hidden { .. } | .Sealed { .. } | .Rebuilt { .. } | .Done | .OwnKeys { .. } => true, _ => false }
+    match a { .Saved { .. } | .Closed { .. } | .Got { .. } | .Hidden { .. } | .Sealed { .. } | .Rebuilt { .. } | .Done | .OwnKeys { .. } => true, _ => false }
 }

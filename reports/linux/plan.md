@@ -2,21 +2,25 @@
 
 2026-12-27. Decision 60: the released Linux desktop app is the bar for features and speed. Decision 61: the look is the Blood Mac app's, not the released Linux app's. An EXPERIMENT for test vaults: nothing ships, no cryptographer has read the ports.
 
-**State, 2026-12-27: the app runs from its package; most rows are still owed.** In a clean Ubuntu 24.04 the `.deb` installs, and the installed app makes a one-device vault, opens it, keeps a login and copies it, driven by hand-like clicks and keys in a software-drawn window. Of the 197 owed rows 24 have been looked at in the running app: 13 work, 11 in part (`rows.tsv`, each with its test and what stood in for a real desktop). The other rows are the shared screens' and have not been tried here.
+**State, 2026-12-28: the app runs from its package; most rows are still owed.** In a clean Ubuntu 24.04 the `.deb` installs, and the installed app makes a one-device vault, opens it, keeps a login and copies it, driven by hand-like clicks and keys in a software-drawn window. Of the 197 owed rows 24 have been looked at in the running app: 13 work, 11 in part (`rows.tsv`, each with its test and what stood in for a real desktop). The other rows are the shared screens' and have not been tried here.
 
 | Check, all in `checks/linux/` | Result |
 |---|---|
-| `vault.py`: a vault made and used by hand | X11 20 scene checks and Wayland 21, all pass; 6 of 6 of one scene from the installed package |
+| `vault.py`: a vault made and used by hand | 26 of 26 on each of X11 and Wayland, five of them over a disk that never answers; 6 of 6 of one scene from the installed package of 27 December |
 | `once.py`: one app for an account, links handed over | 10 of 10, X11 |
 | `reminder.py`: the daily reminder | 11 of 11, X11 |
-| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11. "Started by a browser" is only tried where no browser started it |
+| `doors.py`: who may come in by the helpers' sockets, and a helper that starts the app | 10 of 10, X11. "Started by a browser" is only tried where no browser started it |
 | `host.py`: the toolkit's window: secret copies, drops, idle time | 27 of 27 on each of X11 and Wayland (there with sanitizers) |
 | `a11y.py`: screen readers | 25 of 25; 11 of 11 copies broken on purpose are seen |
-| `services.py`: keyring, session, notices, portal | 33 of 33, by an earlier build |
+| The toolkit's own `linux_shell_tests` | 57 of 58; the one that fails does so on `vulti/ui-all` 93b6799b too |
+| `services.py`: keyring, session, notices, portal, Wi-Fi | keyring 13 of 13 (1,200 sessions, each with a key of its own), its plain way 3 of 3, Wi-Fi Join 11 of 11 before a stand-in, the others 23 of 23 |
+| `keyring_broken.py` | 6 copies broken on purpose, each seen |
+| `blood/ui_app/walk.sh`, `never.py` with this program | 489 lines, none wrong; three saves over a disk that never answers: the vault is gone from memory after 12 to 13 s |
+| `linux/ui_shell/old_pc.sh` | no instruction of AVX in the app, the helpers and libwgpu_native.so |
 | `package-deb.sh`, `package-rpm.sh` | 14 of 14 and 10 of 10. The .rpm by rpm on Ubuntu, without its dependencies: Fedora's servers are out of this machine's reach |
 
-**Not done, and not to be read as done:** the comparison with the released app in time, memory and disk (nothing measured yet; packages here: 7.6 MB against 80.2 MB); broken copies for every check but `a11y.py`; a real polkit question, real logind, a real portal dialog, a real graphics card.
-**Owed in the app:** TPM keys (the keyring alone today); the network's identity in the keyring (a file of the app's folder today); other pictures than the app's own PNG, photos of codes, camera; PDF; the web (help pages, breach check); browsers' registration; accounts of one computer; Wi-Fi Join; the keys Ctrl+N, F, L and comma; the words "Touch ID", "this Mac" and Safari's rows (the shared seam for platform words); the crash switches of `reports/crash/switch-off.md`, which must not hide a helper's program file from the check at the sockets.
+**Not done, and not to be read as done:** the comparison with the released app in time, memory and disk (nothing measured yet; packages here: 7.6 MB against 80.2 MB); broken copies for every check but `a11y.py` and the keyring's; Wi-Fi Join before a real NetworkManager; a run on a PC without AVX; a real polkit question, real logind, a real portal dialog, a real graphics card.
+**Owed in the app:** TPM keys (the keyring alone today); the network's identity in the keyring (a file of the app's folder today); other pictures than the app's own PNG, photos of codes, camera; PDF; the web (help pages, breach check); browsers' registration; accounts of one computer; Wi-Fi Join's button (its half here is done: `linux_shell.wifi`); the keys Ctrl+N, F, L and comma; the crash switches of `reports/crash/switch-off.md`, which must not hide a helper's program file from the check at the sockets.
 
 ## The bar: the released Linux app against the 221 rows
 
@@ -85,6 +89,10 @@ D-Bus: a Blood package of its own, `linux/ui_shell/dbus`; not compared with dbus
 The keyring by the Secret Service over D-Bus, the TPM by its device file: no libsecret, no tpm2-tss. **Key handling is not changed**: the same keys, kept as the released app keeps them. Whether the Blood app may read what the released app stored is the owner's question; until it is answered the app uses names and folders of its own, as the Mac's does.
 
 **One foreign library ships:** `libwgpu_native.so`, 6.0 MB stripped, which the toolkit draws through (decision 62; MIT or Apache-2.0, its crates' licences in `linux/pkg/files/copyright`). Still to be costed: a renderer of our own over Vulkan, and a smaller build of this one (it has Vulkan and OpenGL in it).
+
+## Any PC
+
+Blood builds for processors with AVX2 unless told otherwise, and such a program ends at once on one without. `linux/ui_shell/build.sh` builds the app and its helpers for x86-64-v2 in a cache of its own; `old_pc.sh` reads the finished programs, and `linux/pkg/build.sh` packs none that it refuses. What this costs in speed is not measured.
 
 ## Packages
 

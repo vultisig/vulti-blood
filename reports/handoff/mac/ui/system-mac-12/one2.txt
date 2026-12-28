@@ -1,0 +1,21 @@
+ok: built vulti_app -> SCRATCH/e103/one2/libvulti_blood.dylib
+/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/install_name_tool: warning: changes being made to the file will invalidate the code signature in: SCRATCH/e103/one2/libvulti_blood.dylib
+-rwxr-xr-x@ 1 dev  wheel  18411537 Dec 28 02:51 SCRATCH/e103/one2/libvulti_blood.dylib
+-rwxr-xr-x@ 1 dev  wheel     33448 Dec 28 02:51 SCRATCH/e103/one2/vulti-app
+one rc 0
+/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip: warning: changes being made to the file will invalidate the code signature in: SCRATCH/e103/fw2/Vulti Blood Stuck.app/Contents/Frameworks/libvulti_blood.dylib
+SCRATCH/e103/fw2/Vulti Blood Stuck.app/Contents/Frameworks/libvulti_blood.dylib: replacing existing signature
+SCRATCH/e103/fw2/Vulti Blood Stuck.app: replacing existing signature
+the signature is whole: yes
+the identifier is org.vulti.blood.stuck: yes
+hardened runtime: yes
+the team is 243DQ8379V: yes
+no name of the real app: yes
+app: SCRATCH/e103/fw2/Vulti Blood Stuck.app
+bundle rc 0
+-- hardened, whole, as bundle.sh made it
+rc 0
+SCRATCH/e103/log/plain.png: PNG image data, 512 x 512, 8-bit/color RGB, non-interlaced
+SCRATCH/e103/fw-dk/Vulti Blood Stuck.app/Contents/Frameworks/libvulti_blood.dylib: replacing existing signature
+SCRATCH/e103/fw-dk/Vulti Blood Stuck.app: replacing existing signature
+SCRATCH/e103/fw-dk/Vulti Blood Stuck.app/Contents/PlugIns/VultiSafari.appex/Contents/MacOS/VultiSafari: replacing existing signature

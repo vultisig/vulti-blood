@@ -1,0 +1,33 @@
+diff --git a/blood/ui_app/core/fill.blood b/blood/ui_app/core/fill.blood
+index 5e29198..2368d47 100644
+--- a/blood/ui_app/core/fill.blood
++++ b/blood/ui_app/core/fill.blood
+@@ -202,7 +202,7 @@ fn Flow.begin(mut f: Flow, move t: Task, now: u64) needs { app.device.Disk, app.
+ }
+ 
+ fn Flow.pick(mut f: Flow, i: u64, now: u64) needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
+-    let l = if f.found is .Some(all) { if i < all.len() { all[i].clone() } else { return } } else { return }
++    let l = if f.found is .Some(all) { if i < all.len() { all[i].twin() } else { return } } else { return }
+     defer l.wipe()
+     let half = if l.totp is .Some(t) { t.piece != 0 } else { false }
+     let _ = note_use(l, f.page(), now)
+diff --git a/blood/ui_app/core/quick.blood b/blood/ui_app/core/quick.blood
+index 3731506..d0c32ab 100644
+--- a/blood/ui_app/core/quick.blood
++++ b/blood/ui_app/core/quick.blood
+@@ -31,6 +31,15 @@ pub fn Found.wipe(mut f: Found) {
+     if std.mem.replace(mut f.at, .None) is .Some(r) { let x = r; app.session.wipe_file(mut x) }
+ }
+ 
++/// One of its own: `clone` of a text of up to 23 bytes lies in the value itself, where no wipe reaches what a move leaves (reports/ui/secure-wipes.md).
++pub fn Found.twin(f: Found) -> Found {
++    let fields: Vec<(str, str)> = []
++    for p in f.fields { fields.push((p.0.clone(), vault.text.own(p.1))) }
++    Found {
++        site: f.site.clone(), username: vault.text.own(f.username), password: vault.text.own(f.password), totp: if f.totp is .Some(t) { .Some(t.twin()) } else { .None }
++        file: f.file.clone(), notes: vault.text.own(f.notes), recent: f.recent, owner_code: f.owner_code, kind: f.kind.clone(), fields, shared: f.shared, id: f.id.clone(), at: f.at.clone()
++    }
++}
+ pub fn wipe(mut all: Vec<Found>) { for f in mut all { f.wipe() }; all = [] }
+ 
+ fn read(mut i: mac.wire.In) -> Option<Found> {

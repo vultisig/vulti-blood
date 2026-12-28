@@ -1,0 +1,10 @@
+built f23 own, library 2a7bf29676155801
+built f23 clang, library 5e7a72be61e38f4c
+built f25 own, library c854047720a97a3c
+built f25 clang, library 2abe5059a83e84fd
+| Row | f23, own | f25, own | f23, clang | f25, clang | |
+|---|---|---|---|---|---|
+| siteLabels | 0.85 | 0.86 | 0.86 | 0.87 |  |
+| open one letter: a view and siteLabels of its 51 rows, 1000 logins | 0.67 | 0.62 | 0.65 | 0.61 |  |
+| open one letter: a view and siteLabels of its 634 rows, 10000 logins | 0.54 | 0.50 | 0.55 | 0.50 |  |
+end

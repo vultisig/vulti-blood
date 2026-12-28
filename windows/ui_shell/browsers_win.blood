@@ -1,0 +1,47 @@
+// The browsers on Windows: which are here, their extensions page, the extension put where they can load it, and which program may answer it
+// (WindowsPlatform.kt `registerBrowserHost`, NativeHost.kt): a manifest beside the vault and, for each browser, its path in the account's registry. The entries
+// are harmless where a browser is not here, and make one that is installed later work at once.
+namespace app.browsers_win
+
+pub shareable extern service Registry {
+    fn browser(exe: [u8], page: [u8]) -> i32 = "vw_browser"
+    fn point(key: [u8], file: [u8]) -> i32 = "vw_point"
+}
+
+/// The screens' name of a browser (`ui_shell.open.BROWSERS`), its program, and where in the registry its hosts are listed; "": it reads another's.
+const BROWSERS: [(str, str, str); 6] = [
+    ("com.google.Chrome", "chrome.exe", "Google\\Chrome"), ("com.brave.Browser", "brave.exe", "BraveSoftware\\Brave-Browser"), ("com.microsoft.edgemac", "msedge.exe", "Microsoft\\Edge")
+    ("com.vivaldi.Vivaldi", "vivaldi.exe", ""), ("org.chromium.Chromium", "chromium.exe", "Chromium"), ("org.mozilla.firefox", "firefox.exe", "Mozilla")
+]
+fn exe_of(id: str) -> str { for b in BROWSERS { if b.0 == id { return b.1.clone() } }; "" }
+
+pub fn has(id: str) -> bool needs { Registry } { let e = exe_of(id); !e.is_empty() && Registry.browser(std.bytes.of_str(e), []) == 1 }
+/// `page` in that browser, which alone knows such an address: nothing else than the pages that the screens name.
+pub fn open(id: str, page: str) -> bool needs { Registry } {
+    let e = exe_of(id)
+    let named = false
+    for b in ui_shell.open.BROWSERS { if b.page == page { named = true } }
+    !e.is_empty() && named && Registry.browser(std.bytes.of_str(e), std.bytes.of_str(page)) == 1
+}
+
+/// `from`: the extension beside the program. `folder`: the app's own. `helper`: the program that may answer it. True: an older copy of it was replaced.
+pub fn install(from: str, folder: str, helper: str) -> bool needs { std.sys.Fs, std.os.Libc, Registry } {
+    let replaced = app.extension.install(from, folder) == .Some(true)
+    let manifest = try { std.sys.Fs.read("$from/manifest.json")? } catch { _ => return replaced }
+    let path = helper.replace("/", "\\")
+    let id = app.extension.chrome_id(manifest) ?? ""
+    let (chromium, firefox) = ("$folder/${app.own_name.HOST}.json", "$folder/${app.own_name.HOST}.firefox.json")
+    let c = !id.is_empty() && put(chromium, app.extension.host_file(path, id, false))
+    let f = put(firefox, app.extension.host_file(path, app.extension.FIREFOX_ID, true))
+    for b in BROWSERS {
+        if b.2.is_empty() { continue }
+        let mozilla = b.2 == "Mozilla"
+        if (if mozilla { f } else { c }) { let _ = Registry.point(std.bytes.of_str("Software\\${b.2}\\NativeMessagingHosts\\${app.own_name.HOST}"), std.bytes.of_str((if mozilla { firefox } else { chromium }).replace("/", "\\"))) }
+    }
+    replaced
+}
+/// There, and as it is to be.
+fn put(path: str, bytes: [u8]) -> bool needs { std.sys.Fs, std.os.Libc } {
+    if (try std.sys.Fs.read(path)) is .Ok(had) { if std.bytes.eq(had, bytes) { return true } }
+    (try app.win.save_atomic(path, bytes)) is .Ok(_)
+}

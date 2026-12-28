@@ -66,7 +66,7 @@ fn App.keys_found(mut s: App, make: bool, found: app.device.Loaded, known: Known
 
 /// The window's height without the line over every screen, which each of them takes as all there is.
 fn App.fit_height(mut s: App) {
-    let h = s.tall - s.trouble_high() - s.software_high()
+    let h = s.tall - s.trouble_high() - s.software_high() - s.waits_high()
     if h == s.h { return }
     s.h = h
     if s.open.there() { s.lay_out() }
@@ -90,4 +90,17 @@ fn draw_trouble(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 fn App.software_high(s: App) -> f32 { if s.own.software { 16.0 } else { 0.0 } }
 fn draw_software(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.row("software", ui.Box { h: .Fixed { pt: 16.0 }, justify: .Center, pad: ui.Insets { left: 0.0, top: 2.0, right: 0.0, bottom: 0.0 } }) { mut v => app.look.say(mut v, "t", s.t("software key"), 10.0, ui.FACE_REGULAR, c.review) }
+}
+
+/// Over every screen of a locked device: its last save is not done, or was given up and the disk has not answered yet. An unlock waits for it.
+fn App.waits_high(s: App) -> f32 { if s.disk_waits() { 34.0 + lines_high(waits_text(s), s.w - 32.0, app.look.CALLOUT) + 10.0 } else { 0.0 } }
+/// The Swift app says nothing here, so this text is in no table yet: a language without it has the word that all have.
+fn waits_text(s: App) -> str {
+    let said = s.t("Waiting for this device's disk to finish saving…")
+    if said.starts_with("Waiting for this") && !s.words.is_english() { s.t("Working…") } else { said }
+}
+fn draw_waits(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    v.col("disk", ui.Box { style: v.style(ui.Style { bg: .Some(c.high) }), h: .Fixed { pt: s.waits_high() }, align: .Center, pad: ui.Insets { left: 16.0, top: 34.0, right: 16.0, bottom: 10.0 } }) { mut v =>
+        app.look.middle(mut v, "t", waits_text(s), app.look.CALLOUT, ui.FACE_REGULAR, c.soft)
+    }
 }

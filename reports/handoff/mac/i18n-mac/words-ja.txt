@@ -1,0 +1,161 @@
+dk macOS says for this program: ja
+dk AXUnknown [0 0 640 760] 
+dk  AXStaticText [283 2 74 12] ソフトウェアキー
+dk  AXScrollArea [0 16 640 744] 
+dk   AXHeading [284 138 72 31] VULTI
+dk   AXTextField [80 478 336 60] サイト、アプリ、ファイル
+dk   AXButton [434 499 80 18] 取得
+dk   AXPopUpButton [426 548 96 60] 追加
+dk   AXButton [532 494 28 28] ヘルプ: ロック中
+dk   AXButton [184 628 130 44] ロック解除
+dk   AXButton [326 628 130 44] スキャン
+dk   AXStaticText [262 699 84 14] キーが必要です
+dk   AXButton [350 692 28 28] ヘルプ: ロック解除
+dk   AXStaticText [301 740 37 12] バージョン26.6 (1)
+dk  AXButton [586 22 44 44] 受信トレイ
+dk NOT FOUND OK
+dk AXUnknown [0 0 640 760] 
+dk  AXStaticText [283 2 74 12] ソフトウェアキー
+dk  AXScrollArea [0 16 640 744] 
+dk   AXHeading [284 138 72 31] VULTI
+dk   AXTextField [80 478 336 60] サイト、アプリ、ファイル
+dk   AXButton [434 499 80 18] 取得
+dk   AXPopUpButton [426 548 96 60] 追加
+dk   AXButton [532 494 28 28] ヘルプ: ロック中
+dk   AXButton [184 628 130 44] ロック解除
+dk   AXButton [326 628 130 44] スキャン
+dk   AXStaticText [262 699 84 14] キーが必要です
+dk   AXButton [350 692 28 28] ヘルプ: ロック解除
+dk   AXStaticText [301 740 37 12] バージョン26.6 (1)
+dk  AXButton [586 22 44 44] 受信トレイ
+dk == locked home
+dk mark home 248913.945 window seen 0
+dk drop slow at 320,300 on UiMetalView: entered yes yes yes yes yes yes yes yes yes yes yes yes yes, at the end yes, taken
+dk AXUnknown [0 0 640 760] 
+dk  AXStaticText [283 2 74 12] ソフトウェアキー
+dk  AXScrollArea [0 16 640 744] 
+dk   AXHeading [60 320 520 20] 緊急キー
+dk   AXStaticText [60 346 520 14] あなたの保管庫名
+dk   AXTextField [168 401 296 34] 保管庫名
+dk   AXButton [474 404 28 28] 表示
+dk   AXButton [208 495 224 18] 開く
+dk   AXButton [200 540 240 44] キャンセル
+dk == open
+dk AXUnknown [0 0 640 760] 
+dk  AXStaticText [283 2 74 12] ソフトウェアキー
+dk  AXButton [96 24 82 36] ロック
+dk  AXHeading [190 33 32 18] Vulti
+dk  AXPopUpButton [269 28 28 28] 並べ替え
+dk  AXPopUpButton [303 28 28 28] 表示
+dk  AXButton [337 28 28 28] 受信トレイ
+dk  AXButton [371 28 28 28] 設定
+dk  AXTextField [419 24 213 36] 検索
+dk  AXList [0 68 640 658] 
+dk   AXRow [0 68 640 218] 
+dk    AXRadioButton [32 98 107 24] blood test one
+dk    AXRadioButton [139 98 46 24] 共有
+dk    AXRadioButton [185 98 57 24] おとり
+dk    AXButton [255 96 28 28] ヘルプ: あなたの保管庫
+dk    AXRadioButton [558 99 26 22] パスワード
+dk    AXRadioButton [584 99 26 22] ファイル
+dk    AXStaticText [57 152 551 31] バックアップがまだありません。キーにパスワードは入っていません。入っているのはバックアップです。
+dk    AXButton [32 193 88 26] バックアップ
+dk    AXButton [136 193 76 26] 今はしない
+dk    AXButton [20 250 600 36] パスワードの安全性
+dk   AXRow [0 286 640 56] 
+dk    AXHeading [55 316 48 15] 最近使用
+dk   AXRow [0 342 640 52] 
+dk    AXButton [20 342 600 52] reuse.example, carl
+dk   AXRow [0 394 640 52] 
+dk    AXButton [20 394 600 52] amber.example, ada@mail.example
+dk   AXRow [0 446 640 52] 
+dk    AXButton [20 446 600 52] TestNet, Wi-Fi
+dk   AXRow [0 498 640 51] 
+dk    AXButton [20 498 600 51] Test Bank Visa •• 1111, カード
+dk   AXRow [0 549 640 56] 
+dk    AXHeading [30 579 9 15] A
+dk   AXRow [0 605 640 51] 
+dk    AXButton [20 605 600 51] amber.example, ada@mail.example
+dk   AXRow [0 656 640 56] 
+dk    AXHeading [30 686 9 15] R
+dk   AXRow [0 712 640 51] 
+dk    AXButton [20 712 600 51] reuse.example, carl
+dk   AXRow [0 763 640 56] 
+dk    AXHeading [30 793 8 15] T
+dk   AXRow [0 819 640 52] 
+dk    AXButton [20 819 600 52] Test Bank Visa •• 1111, カード
+dk   AXRow [0 871 640 52] 
+dk   AXRow [0 923 640 52] 
+dk  AXPopUpButton [564 650 56 56] 追加
+dk  AXStaticText [237 737 81 13] キーで開きました
+dk  AXButton [326 730 100 26] デバイスを追加
+dk drop slow at 320,400 on UiMetalView: entered yes yes yes yes yes yes yes yes yes yes yes yes yes, at the end yes, taken
+dk == files
+dk AXUnknown [0 0 640 760] 
+dk  AXStaticText [283 2 74 12] ソフトウェアキー
+dk  AXButton [96 24 82 36] ロック
+dk  AXHeading [190 33 32 18] Vulti
+dk  AXPopUpButton [269 28 28 28] 並べ替え
+dk  AXPopUpButton [303 28 28 28] 表示
+dk  AXButton [337 28 28 28] 受信トレイ
+dk  AXButton [371 28 28 28] 設定
+dk  AXTextField [419 24 213 36] 検索
+dk  AXScrollArea [0 68 640 182] 
+dk   AXHeading [30 102 48 15] ファイル
+dk   AXRadioButton [558 99 26 22] パスワード
+dk   AXRadioButton [584 99 26 22] ファイル
+dk   AXStaticText [57 152 551 31] バックアップがまだありません。キーにパスワードは入っていません。入っているのはバックアップです。
+dk   AXButton [32 193 88 26] バックアップ
+dk   AXButton [136 193 76 26] 今はしない
+dk  AXScrollArea [0 250 640 476] 
+dk   AXButton [30 250 580 36] Alpha, 3件の項目
+dk   AXButton [30 287 580 36] Beta, 1件の項目
+dk  AXPopUpButton [564 650 56 56] 追加
+dk  AXStaticText [237 737 81 13] キーで開きました
+dk  AXButton [326 730 100 26] デバイスを追加
+dk == settings
+dk AXUnknown [0 0 640 760] 
+dk  AXStaticText [283 2 74 12] ソフトウェアキー
+dk  AXGroup [85 82 470 612] 設定
+dk   AXHeading [133 97 28 18] 設定
+dk   AXScrollArea [85 130 470 503] 
+dk    AXCheckBox [115 150 410 36] 未同期のパスワードを通知
+dk    AXHeading [115 216 48 15] 自動入力
+dk    AXButton [115 241 410 50] Safariとアプリ, システム設定 › 一般 › 自動入力とパスワードでVultiをオンにします。
+dk    AXStaticText [141 302 336 15] Safari機能拡張
+dk    AXStaticText [141 319 336 26] Safariのツールバーから取得、検索、保存ができます。ダウンロードは不要です。
+dk    AXButton [485 310 40 26] 追加
+dk    AXStaticText [141 365 289 15] Chrome、Edge、Brave、Arc、Firefox
+dk    AXStaticText [141 382 289 26] このMacからVultiの拡張機能を追加します。ダウンロードは不要です。入力のたびにTouch IDで確認します。
+dk    AXButton [438 373 51 26] Brave
+dk    AXButton [497 372 28 28] ヘルプ: Chrome、Edge、Brave、Arc、FirefoxでVultiを使う
+dk    AXHeading [115 448 101 15] SSHエージェント
+dk    AXCheckBox [115 473 410 63] SSHエージェント, sshとgitは、Vulti経由であなたのSSHキーを使って署名します。Vultiはメニューバーに常駐し、ログイン時に開きます。
+dk    AXHeading [115 567 108 15] パスワードの安全性
+dk    AXCheckBox [115 592 410 36] 漏えいしたパスワードを確認
+dk    AXStaticText [115 638 410 26] 各パスワードのSHA-1ハッシュの先頭5文字だけをHave I Been Pwnedに送信し、残りはこのデバイスで照合します。パスワード自体は送信しません。
+dk    AXButton [115 694 410 51] 共有, オフ
+dk    AXHeading [115 775 36 15] おとり
+dk    AXCheckBox [115 800 410 51] アーカイブ済みのログイン情報をおとりに使用, おとり保管庫には、アーカイブ済みのログイン情報もすべて表示されます。
+dk    AXHeading [115 881 60 15] この保管庫
+dk    AXStaticText [115 917 24 15] 名前
+dk    AXStaticText [388 917 87 15] blood test one
+dk    AXButton [485 911 40 26] 編集
+dk    AXStaticText [115 943 410 36] This device, このデバイス
+dk    AXStaticText [115 991 84 15] キーの保存場所
+dk    AXStaticText [453 991 72 15] ソフトウェア
+dk    AXButton [115 1017 410 51] アクティビティ, 各デバイスでのロック解除、取得、変更
+dk    AXButton [115 1092 108 24] デバイスを追加
+dk    AXButton [497 1090 28 28] ヘルプ: デバイスの交換
+dk    AXStaticText [115 1140 410 26] 2台目のデバイスを追加します。必要なのは新しいデバイスだけです。現在のコードとキーは使えなくなります。
+dk    AXButton [115 1196 410 51] バックアップとエクスポート, 暗号化バックアップ、CSV、緊急キー
+dk    AXButton [115 1257 88 26] 保管庫を削除
+dk    AXStaticText [115 1293 410 26] これはこの保管庫の唯一のデバイスです。取り戻すには、バックアップに加えてコードとキーが必要で、ほかに方法はありません。
+dk    AXHeading [115 1349 108 15] このアプリについて
+dk    AXButton [115 1375 410 36] ドキュメント
+dk    AXButton [115 1411 410 36] プライバシー
+dk    AXButton [115 1447 410 36] 利用規約
+dk    AXStaticText [115 1493 60 15] バージョン
+dk    AXStaticText [479 1493 46 15] 26.6 (1)
+dk   AXButton [469 652 66 24] 完了
+dk mark settings 248939.258 window seen 0

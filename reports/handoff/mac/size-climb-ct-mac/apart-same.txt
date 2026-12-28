@@ -1,0 +1,23 @@
+in A 893 in B 899 in both 886 the same 884 only in A 7 only in B 13
+  differs _blood$vulti_app_key_shares.s384.dkg_finalize_from
+  differs _blood$vulti_app_key_shares.s384.reshare_finalize
+  gone _blood$vulti_app_key_shares.sed.Dealt.release
+  gone _blood$vulti_app_seal.Scalar.wipe
+  gone _blood$vulti_app_seal.Poly.constant
+  gone _blood$std.crypto.HmacSha256.finish
+  gone _blood$vulti_app_key_shares.s384.dkg_finalize
+  gone _blood$vulti_app_key_shares.sed.Points.keys
+  gone _blood$vulti_app_key_shares.s384.KeyShare.has_root
+  new _blood$vulti_app_seal.coeff
+  new _blood$vulti_app_key_shares.p384.times
+  new _blood$std.crypto.Wipe_for_array_32_u8_5f9b2eb0cadad3ff18a87ec322497872
+  new _blood$std.crypto.Sha256.is_wiped
+  new _blood$std.crypto.Sha256.new
+  new _blood$vulti_app_key_shares.sjson.finite
+  new _blood$vulti_app_key_shares.sjson.node
+  new _blood$vulti_app_key_shares.c256.times_base
+  new _blood$vulti_app_key_shares.sjson.Doc.is_message
+  new _blood$vulti_app_key_shares.sjson.Doc.is_value
+  new _blood$vulti_app_key_shares.sjson.Val.whole
+  new _blood$vulti_app_sshroot.ssh.ed25519_blob
+  new _blood$std.crypto.Secret.from_mut_0f1284514137e8cec23bc61338b8e68d98d49

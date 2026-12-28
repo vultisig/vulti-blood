@@ -78,6 +78,7 @@ priv fn srv_wipe_flight(mut f: ServerFlight) {
     zeroize_bytes(mut f.client_hs_secret)
     zeroize_bytes(mut f.read_secret)
     zeroize_bytes(mut f.write_secret)
+    zeroize_bytes(mut f.exporter)
     zeroize_buffer(mut f.inbox)
 }
 
@@ -262,14 +263,18 @@ priv fn srv_start_flight(hello: ServerHello, client_msg: [u8], move ch: ServerCl
     let read_secret: [u8; 48] = [0; 48]
     let write_secret: [u8; 48] = [0; 48]
     hs_traffic(schedule, transcript, .Application, mut read_secret, mut write_secret)
+    // VULTI PATCH: exporter.blood.
+    let exporter: [u8; 48] = [0; 48]
+    exporter_master(schedule, transcript, mut exporter)
     hs_wipe_schedule(mut schedule)
     hs_disarm_schedule(move schedule)
     let flight = ServerFlight {
-        suite, group, transcript, read, client_hs_secret, read_secret, write_secret,
+        suite, group, transcript, read, client_hs_secret, read_secret, write_secret, exporter,
         inbox: std.bytes.Bytes.new(), idle: 0, alpn: ch.alpn, early_data: ch.early_data, early_left: if ch.early_data { RECORD_MAX_PLAIN } else { 0 },
     }
     zeroize_bytes(mut read_secret)
     zeroize_bytes(mut write_secret)
+    zeroize_bytes(mut exporter)
     zeroize_bytes(mut client_hs_secret)
     flight
 }
@@ -497,7 +502,7 @@ priv fn srv_establish(mut flight: ServerFlight) -> ServerProgress {
     let write = HalfConn.from_secret(flight.suite, flight.write_secret[0..n])
     let state: TrafficState = TrafficState {
         suite: flight.suite, role: ConnectionRole.Server, read, write,
-        read_secret: flight.read_secret, write_secret: flight.write_secret,
+        read_secret: flight.read_secret, write_secret: flight.write_secret, exporter: flight.exporter,
         inbox: std.bytes.Bytes.new(), peer_closed: false, idle: 0,
     }
     let peer = ServerPeer { suite: flight.suite, group: flight.group, alpn: std.mem.replace<Option<str>>(mut flight.alpn, Option.None) }

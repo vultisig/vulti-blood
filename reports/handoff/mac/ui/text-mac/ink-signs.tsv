@@ -1,0 +1,28 @@
+light	signs	shield (word)	0.726	0.933
+light	signs	clock (word)	0.750	0.894
+light	signs	key (quiet)	0.914	0.909
+light	signs	ID card (quiet)	1.045	1.039
+light	signs	Wi-Fi (quiet)	0.996	0.993
+light	signs	card (quiet)	0.943	0.940
+light	signs	mean	0.896	0.951
+light	words	Password health	0.848	0.997
+light	words	Recent	0.889	1.003
+light	words	Test API	0.853	0.998
+light	words	Secret key	0.838	0.994
+light	words	ada@example.com	0.839	0.994
+light	words	ivykeys.example	0.841	0.997
+light	words	mean	0.851	0.997
+dark	signs	shield (word)	1.167	0.924
+dark	signs	clock (word)	1.063	0.897
+dark	signs	key (quiet)	1.155	1.022
+dark	signs	ID card (quiet)	1.235	1.136
+dark	signs	Wi-Fi (quiet)	1.126	1.054
+dark	signs	card (quiet)	1.094	1.008
+dark	signs	mean	1.140	1.007
+dark	words	Password health	0.735	0.992
+dark	words	Recent	0.801	1.003
+dark	words	Test API	0.743	0.992
+dark	words	Secret key	0.667	0.986
+dark	words	ada@example.com	0.669	0.987
+dark	words	ivykeys.example	0.724	0.991
+dark	words	mean	0.723	0.992

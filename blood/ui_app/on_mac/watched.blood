@@ -29,11 +29,15 @@ fn watched(bell: Option<ui_shell.bell.Bell>, folder: str) -> u8 needs { std.sys.
         // Outside a bundle there are no helpers whose names could be checked, so no door is opened.
         let d = app.doors.desk()
         defer app.doors.end(move d)
-        let support = app.own_name.folder(home)
-        let ended = if inside.is_empty() { Option<ui_shell.wait.Semaphore>.None } else { app.doors_mac.serve(d, app.doors.places(home, "$inside/MacOS")) }
+        // All in the folder that this program was given, which over a test's vault is not the app's own.
+        let doors = app.doors.places(folder, "$inside/MacOS")
+        // Safari's, where the bundle has that extension.
+        let (real, group) = app.keys_mac.folders(home)
+        if app.doors.safari(folder, real, group, inside) is .Some(p) { if (try std.sys.Fs.exists(p.executable)) is .Ok(yes) { if yes { doors.push(p) } } }
+        let ended = if inside.is_empty() { Option<ui_shell.wait.Semaphore>.None } else { app.doors_mac.serve(d, move doors) }
         // Before the first window. Without it no export comes in, and nothing else changes.
         let _ = ui_shell.exchange.listen(b)
-        let code = told(b, d, support)
+        let code = told(b, d, folder)
         app.doors.stop(d)
         // It ends at once, for `stop` wakes it; the app does not wait longer than three seconds for it all the same.
         if ended is .Some(e) { let _ = e.wait(3000) }

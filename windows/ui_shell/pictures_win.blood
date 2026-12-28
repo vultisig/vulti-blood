@@ -1,0 +1,71 @@
+// Pictures, a PDF's page and the web on Windows, by c/pictures.c: WIC in the place of Core Image, Windows.Data.Pdf in that of PDFKit, WinHTTP in that of
+// NSURLSession; and the codes in a picture by ZXing's port (blood/pkg_zxing), as in the released app (QrCodes.kt).
+namespace app.device
+
+pub shareable extern service Codecs {
+    fn decoded(b: [u8], side: u64) -> u64 = "vp_pixels"
+    fn long(b: [u8]) -> u64 = "vp_longest"
+    fn file(rgba: [u8], w: u32, h: u32, quality: u32) -> u64 = "vp_file"
+    fn first_page(b: [u8], side: u64) -> u64 = "vp_page"
+    fn web(url: [u8], headers: [u8], most: u64, moved: u32) -> u64 = "vp_web"
+    fn stop() = "vp_stop"
+    fn why() -> u32 = "vp_why"
+    fn about(at: u64, mut out: [u64]) = "vp_about"
+    fn take(at: u64, mut out: [u8]) = "vp_take"
+}
+
+/// What a call left, and its size. SECRET, as what it was made of.
+fn taken(at: u64) -> Option<(Vec<u8>, u64, u64)> needs { Codecs } {
+    if at == 0 { return .None }
+    let a: [u64; 3] = [0; 3]
+    Codecs.about(at, mut a)
+    let b = std.Vec.zeroed_u8(a[0])
+    Codecs.take(at, mut b)
+    .Some((move b, a[1], a[2]))
+}
+fn as_pixels(at: u64) -> Option<ui_shell.picture.Pixels> needs { Codecs } { match move taken(at) { .Some(t) => { let (rgba, width, height) = move t; .Some(ui_shell.picture.Pixels { width, height, rgba }) }, .None => .None } }
+fn as_file(at: u64) -> Option<Vec<u8>> needs { Codecs } { match move taken(at) { .Some(t) => { let (b, _, _) = move t; .Some(b) }, .None => .None } }
+
+pub layer Wic: ui_shell.picture.Images needs { Codecs } {
+    fn pixels(image: [u8], side: u64) -> Option<ui_shell.picture.Pixels> { as_pixels(Codecs.decoded(image, side)) }
+    fn longest(image: [u8]) -> Option<u64> { let n = Codecs.long(image); if n == 0 { .None } else { .Some(n) } }
+    fn jpeg(p: ui_shell.picture.Pixels, quality: f64) -> Option<Vec<u8>> { as_file(Codecs.file(p.rgba, p.width.to_u32(), p.height.to_u32(), (quality * 100.0 + 0.5).to_u32())) }
+    fn png(p: ui_shell.picture.Pixels) -> Option<Vec<u8>> { as_file(Codecs.file(p.rgba, p.width.to_u32(), p.height.to_u32(), 0)) }
+    fn code(image: [u8]) -> Option<Vec<u8>> {
+        // The most the camera of a phone gives, not made smaller: a code on a page may be small.
+        let p = as_pixels(Codecs.decoded(image, 8192))?
+        defer p.wipe()
+        let q = app.keys.Pixels { width: p.width, height: p.height, rgba: std.mem.replace(mut p.rgba, []) }
+        defer q.rgba.zeroize()
+        on_a_page(mut q)
+    }
+    /// The barcode on the back of a licence. Windows' own reader of words is not asked: the released app has none here either.
+    fn read(image: [u8], barcodes: bool) -> Option<ui_shell.picture.Read> {
+        let p = as_pixels(Codecs.decoded(image, 8192))?
+        defer p.wipe()
+        .Some(ui_shell.picture.Read { lines: [], barcode: if barcodes { zxing.Reader.new().licence(p.rgba, p.width, p.height) } else { .None } })
+    }
+    fn page(pdf: [u8], side: u64) -> Option<ui_shell.picture.Pixels> { as_pixels(Codecs.first_page(pdf, side)) }
+}
+
+/// Those of a drop and of the clipboard, which are looked at on the thread that asks.
+pub layer Shown: Pictures needs { Codecs } {
+    fn code_in(bytes: [u8]) -> Option<str> {
+        let t = provide { Wic } { ui_shell.picture.Images.code(bytes) }?
+        defer t.zeroize()
+        .Some(pairing.unlink_qr(std.text.from_utf8_slice(t) ?? "").to_owned())
+    }
+    fn pixels(bytes: [u8]) -> Option<app.keys.Pixels> {
+        let p = as_pixels(Codecs.decoded(bytes, ui_shell.picture.MOST_PIXELS))?
+        .Some(app.keys.Pixels { width: p.width, height: p.height, rgba: std.mem.replace(mut p.rgba, []) })
+    }
+}
+
+/// The rules of what may be asked are `ui_shell.fetch`'s. `gone`: nobody ends one here; it ends by itself within a minute.
+pub layer Http: ui_shell.fetch.Web needs { Codecs } {
+    fn get(r: ui_shell.fetch.Request, _gone: Option<ui_shell.wait.Semaphore>) -> Option<Vec<u8>> {
+        let h = ""
+        for x in r.headers { if !h.is_empty() { h.push("\r\n") }; h.push("${x.0}: ${x.1}") }
+        as_file(Codecs.web(std.bytes.of_str(r.url), std.bytes.of_str(h), r.most, if r.redirects { 1 } else { 0 }))
+    }
+}

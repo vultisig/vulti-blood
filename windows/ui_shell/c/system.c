@@ -106,6 +106,24 @@ int64_t vw_say(uint32_t what, const uint8_t *text, uint64_t n, int64_t a, uint8_
     free(t); return r;
 }
 
+// ---- The browsers
+
+// Whether the program `exe` is registered as an app here, for this account or for all; with `page` it is started with that. 1: yes.
+int32_t vw_browser(const uint8_t *exe, uint64_t n, const uint8_t *page, uint64_t pn) {
+    wchar_t *e = wide(exe, n), *g = wide(page, pn), key[200], path[600]; bool there = false; if (!e || !g || lstrlenW(e) > 60) { free(e); free(g); return 0; }
+    wcscpy_s(key, 200, L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\"); wcscat_s(key, 200, e);
+    for (int i = 0; i < 2 && !there; i++) { DWORD k = sizeof(path); there = !RegGetValueW(i ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER, key, NULL, RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, NULL, path, &k) && *path; }
+    if (there) { PathUnquoteSpacesW(path); there = GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES; }
+    if (there && *g) there = (INT_PTR)ShellExecuteW(NULL, L"open", path, g, NULL, SW_SHOWNORMAL) > 32;
+    free(e); free(g); return there;
+}
+// The key of this account's registry says `file`, unless it does. 1: it does.
+int32_t vw_point(const uint8_t *key, uint64_t n, const uint8_t *file, uint64_t fn) {
+    wchar_t *k = wide(key, n), *f = wide(file, fn), was[600]; DWORD m = sizeof(was); bool ok = k && f;
+    if (ok && (RegGetValueW(HKEY_CURRENT_USER, k, NULL, RRF_RT_REG_SZ, NULL, was, &m) || wcscmp(was, f))) ok = !RegSetKeyValueW(HKEY_CURRENT_USER, k, NULL, REG_SZ, f, (DWORD)((wcslen(f) + 1) * sizeof(*f)));
+    free(k); free(f); return ok;
+}
+
 // ---- The panels. Each on a thread of its own, since the window goes on drawing; the bell rings when the person has answered.
 
 enum { ANY = 0, FOLDER, IMAGE, CSV, SAVE };

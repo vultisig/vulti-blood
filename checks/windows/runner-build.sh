@@ -1,24 +1,33 @@
 #!/bin/bash
-# runner-build.sh OUT      on Linux: every program that checks/windows/runner.sh starts on a real Windows, into OUT. After windows/pkg/toolchain/get.sh. WIN: the tools.
-# LICENSE: the text for the installer. SYMBOLS: windows/ui_shell/symbols.py's font.
+# runner-build.sh OUT   ARCH=x64 or arm64.       on Linux: every program that checks/windows/runner.sh starts on a real Windows, into OUT. After windows/pkg/toolchain/get.sh. WIN: the tools.
+# LICENSE: the text for the installer. EXTENSION: the released app's folder extension/. SYMBOLS: windows/ui_shell/symbols.py's font.
 set -eu; here=$(cd "$(dirname "$0")" && pwd) root=$(cd "$(dirname "$0")/../.." && pwd); export WIN=${WIN:-/opt/win}; mkdir -p "$1"; out=$(cd "$1" && pwd) W=$WIN
 export BLOOD_CC=$root/windows/pkg/toolchain/cc.sh BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_JOBS=${BLOOD_JOBS:-4}; t=$(mktemp -d)
-c() { "$BLOOD_CC" --target=x86_64-pc-windows-msvc -O2 -fms-runtime-lib=dll -Wno-everything "$@"; }
+# For any PC that Windows 10 and 11 run on: what Blood builds for by itself needs AVX2, which many a cheaper one has not.
+export ARCH=${ARCH:-x64}; if [ $ARCH = x64 ]; then T=x86_64-pc-windows-msvc crt=crt; export BLOOD_CPU=${BLOOD_CPU:-x86-64-v2}; else T=aarch64-pc-windows-msvc crt=crt-arm64; unset BLOOD_CPU; fi
+c() { "$BLOOD_CC" --target=$T -O2 -fms-runtime-lib=dll -Wno-everything "$@"; }
 LIBS="-luser32 -lole32 -loleaut32 -lshell32 -lshlwapi -lsecur32 -lwtsapi32 -luuid -ladvapi32 -lncrypt -lbcrypt -lcrypt32 -lkernel32 -llegacy_stdio_definitions -lmsvcrt -lucrt -lvcruntime"
-link() { "$BLOOD_CC" --target=x86_64-pc-windows-msvc -fms-runtime-lib=dll -fuse-ld=lld -Wl,/NODEFAULTLIB:libcmt "$@" $LIBS; }
+link() { "$BLOOD_CC" --target=$T -fms-runtime-lib=dll -fuse-ld=lld -Wl,/NODEFAULTLIB:libcmt "$@" $LIBS; }
 # The app.
 (export PATH=$W/seed:$PATH BLOOD_STD_STORE=$W/std-ui BLOOD_CACHE_DIR=$W/cache/stock BLOOD_SRC=$W/src-ui UI_REV=$(git -C "$W/src-ui" rev-parse HEAD)
  "$root/windows/ui_shell/workspace.sh" "$t/ws" > "$t/ws.log" 2>&1 || { tail -20 "$t/ws.log"; exit 1; }
- cd "$t/ws" && blood build app.main --target windows-x64 -o "$out/vulti.exe" > "$t/app.log" 2>&1 || { grep -v '^warning' "$t/app.log" | head -40; exit 1; })
+ cd "$t/ws" && blood build app.main --target "windows-$ARCH" -o "$out/vulti.exe" > "$t/app.log" 2>&1 || { grep -v '^warning' "$t/app.log" | head -40; exit 1; }
+ bash "$here/keys/build.sh" "$t/ws" "$out/keys-port.exe" > "$t/app.log" 2>&1 || { grep -v '^warning' "$t/app.log" | head -40; exit 1; })
+# The helpers: the installer's, and the same that go where a test's variables say.
+(export PATH=$W/seed:$PATH BLOOD_STD_STORE=$W/std-ui BLOOD_CACHE_DIR=$W/cache/stock; "$root/windows/ui_shell/helpers.sh" "$out/helpers"; IN_THE_APP=false "$root/windows/ui_shell/helpers.sh" "$out/test-helpers")
+[ $ARCH = arm64 ] || for x in vulti.exe helpers/vulti-native-host.exe helpers/vulti-mcp.exe; do n=$("$W/mingw/bin/llvm-objdump" -d --no-show-raw-insn "$out/$x" | grep -cE '\b[yz]mm[0-9]' || true); [ "$n" = 0 ] || [ "$BLOOD_CPU" = x86-64-v3 ] || { echo "$x needs AVX: $n places"; exit 1; }; done
 cp "$SYMBOLS" "$out/symbols.otf"; cp "$root/windows/pkg/vulti.ico" "$out/"
-for v in 0.0.1 0.0.2; do "$root/windows/pkg/installer.sh" "$out/vulti.exe" "$SYMBOLS" "$out/setup-$v.exe" $v > /dev/null; done
+python3 "$root/mac/ui-shell/extension/own.py" make "$EXTENSION" "$out/extension"
+for v in 0.0.1 0.0.2; do HELPERS=$out/helpers "$root/windows/pkg/installer.sh" "$out/vulti.exe" "$SYMBOLS" "$out/setup-$v.exe" $v > /dev/null; done
 # The core, its test, and what the speed table links: the library, the calls by name, the names of the C library that Windows' has not.
 mkdir -p "$t/bin"; ln -s "$W/fork/blood" "$t/bin/blood"
 (export PATH=$t/bin:$PATH BLOOD_STD_STORE=$W/fork/std-store BLOOD_CACHE_DIR=$W/cache/fork; "$here/core.sh" build "$t/core" > "$t/core.log" 2>&1 || { tail -30 "$t/core.log"; exit 1; })
 cp "$t/core/test.exe" "$out/"; cp "$t/core/libvulti_blood.a" "$out/vulti_blood.lib"
+# The same for PCs with AVX2, for the table of speed alone.
+[ $ARCH = arm64 ] || (export PATH=$t/bin:$PATH BLOOD_STD_STORE=$W/fork/std-store BLOOD_CACHE_DIR=$W/cache/fork-v3 BLOOD_CPU=x86-64-v3; "$here/core.sh" build "$t/core3" > "$t/core.log" 2>&1 || { tail -30 "$t/core.log"; exit 1; }; cp "$t/core3/libvulti_blood.a" "$out/vulti_blood_v3.lib")
 sed 's/^#include "vb_mac.h"/&\n#include <stddef.h>\nint32_t blood_thread_enter(void); int32_t vulti_blood_thread_enter(void) { return blood_thread_enter(); } int malloc_trim(size_t n) { (void)n; return 0; }/' "$root/mac/differential/speed/shim.c" > "$t/shim.c"
 c -I"$t/core" -c "$t/shim.c" -o "$t/shim.o"; c -c "$root/windows/ui_shell/c/posix.c" -o "$t/posix.o"
-"$W/mingw/bin/llvm-lib" "/out:$out/speed_shim.lib" "$t/shim.o" "$t/posix.o" "$t/core/hypotf.obj" "$W/crt/bcryptprimitives.lib"
+"$W/mingw/bin/llvm-lib" "/out:$out/speed_shim.lib" "$t/shim.o" "$t/posix.o" "$t/core/hypotf.obj" "$W/$crt/bcryptprimitives.lib"
 # The toolkit's own test, and the small programs.
 ui=$W/src-ui/pkg/ui; mkdir "$t/smoke"; for f in linux/wayland_stubs win/d3d12_win win/text_win win/shell_win win/uia_win win/smoke_shell_win; do
     (cd "$ui" && c -std=c23 -DWIN32_LEAN_AND_MEAN -DNOMINMAX -DUNICODE -D_UNICODE -DCOBJMACROS -I. -Iwin -Imac -c -o "$t/smoke/$(basename $f).o" $f.c); done
@@ -26,5 +35,5 @@ link "$t"/smoke/*.o -o "$out/smoke.exe" -ld3d12 -ldxgi -ldwrite -ldcomp -ldwmapi
 cp "$root/windows/ui_shell/c/system.c" "$t/"
 c -I"$t" -c "$here/reminder.c" -o "$t/r.o"; link "$t/r.o" -o "$out/reminder.exe"
 c -c "$here/fault.c" -o "$t/f.o"; link "$t/f.o" -o "$out/fault-control.exe"; c -DWITH -c "$here/fault.c" -o "$t/f.o"; link "$t/f.o" -o "$out/fault.exe"
-c -c "$here/cng.c" -o "$t/k.o"; link "$t/k.o" -o "$out/cng.exe"
+c -c "$here/cng.c" -o "$t/k.o"; link "$t/k.o" -o "$out/cng.exe"; c -c "$here/caller.c" -o "$t/c.o"; link "$t/c.o" -o "$out/caller.exe" -lws2_32; c -c "$here/as.c" -o "$t/as.o"; link "$t/as.o" -o "$out/as.exe"; c -c "$here/signs.c" -o "$t/signs.o"; link "$t/signs.o" -o "$out/signs.exe" -lversion; c -c "$here/hang.c" -o "$t/h.o"; link "$t/h.o" -o "$out/hang.exe"
 ls -l "$out"

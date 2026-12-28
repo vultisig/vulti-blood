@@ -9,7 +9,7 @@ fn App.item_shown(s: App, kind: str, f: item.Field, x: str) -> str {
     if f.date { return app.b.readable(x, s.words.language) }
     if f.choices.contains(x) { return s.t(x) }
     if kind == item.CARD && f.key == "number" { return app.b.spaced(x) }
-    x.clone()
+    vault.text.own(x)
 }
 
 /// What Reveal puts in the store: a card's number in its groups, anything else as it is
@@ -44,7 +44,7 @@ fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.
                 titled(mut v, "kind", "", app.system.ssh_says(s, it), c) { mut v =>
                     let first = true
                     for f in k.fields {
-                        let x = it.fields.get_cloned(f.key) ?? ""
+                        let x = field_of(it, f.key)
                         defer std.text.zeroize(mut x)
                         if x.is_empty() { continue }
                         let shown = s.item_shown(it.kind, f, x)
@@ -69,7 +69,7 @@ fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.
             app.look.section(mut v, "other", s.t("Other fields"), c) { mut v =>
                 for key in other {
                     if key != other[0] { app.look.rule(mut v, "r-$key", c) }
-                    let x = it.fields.get_cloned(key) ?? ""
+                    let x = field_of(it, key)
                     copy_row(s, mut v, e.id, key, key, x, true, c)
                     std.text.zeroize(mut x)
                 }

@@ -43,7 +43,7 @@ pub unsafe extern "C" fn vh_agent_take(out: *mut u8, cap: u64) {
 fn stop(why: &str) -> ! { eprintln!("FINDING {}: {why}", TARGET.get().unwrap()); std::process::abort() }
 
 thread_local! {
-    /// What a reply might hold before the line came, and the line.
+    /// What a reply might hold before the line came, and all lines so far: what they brought themselves may come back.
     static BEFORE: RefCell<(Vec<String>, Vec<u8>)> = const { RefCell::new((vec![], vec![])) };
 }
 /// The made-up secrets in it: `pw~` or `pp~`, then twelve hex digits.
@@ -66,8 +66,9 @@ fn mcp(b: &[u8]) {
     let mut w = World::new(seed, size);
     let mut lines: Vec<Vec<u8>> = b.get(2..).unwrap_or_default().split(|c| *c == b'\n').take(40).map(Into::into).collect();
     lines.reverse();
-    w.script = Some(Box::new(move |w: &mut World| { w.happens(); let l = lines.pop(); BEFORE.set((w.may_show(), l.clone().unwrap_or_default())); l }));
+    w.script = Some(Box::new(move |w: &mut World| { w.happens(); let l = lines.pop(); BEFORE.with_borrow_mut(|b| { b.0 = w.may_show(); b.1.extend(l.iter().flatten()); b.1.push(b'\n'); }); l }));
     WORLD.with(|x| *x.borrow_mut() = Some(w));
+    BEFORE.take();
     let dir = format!("/dev/shm/vb-fuzz-{}", std::process::id());
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir(&dir).unwrap();

@@ -2,8 +2,8 @@
 """linux/ui_shell's services against the desktop's own programs, on a bus of its own.    services.py PROBE [part ...]
 PROBE: linux/ui_shell/probe, built. Real here: dbus-daemon, GNOME Keyring's daemon, libsecret's secret-tool, xdg-desktop-portal with its GTK dialogs, polkitd
 with its password check. Stand-ins (python3-dbusmock): logind, the notification service, the screen saver. Test words alone."""
-import os, subprocess as sp, sys, tempfile, time, shutil, signal, dbus, dbusmock
-probe, parts = os.path.abspath(sys.argv[1]), sys.argv[2:] or ["keyring", "lock", "notice", "portal"]
+import os, subprocess as sp, sys, tempfile, time, shutil, signal, dbus, dbus.lowlevel, dbusmock
+probe, parts = os.path.abspath(sys.argv[1]), sys.argv[2:] or ["keyring", "plain", "wifi", "lock", "notice", "portal"]
 T = tempfile.mkdtemp(prefix="vsvc"); os.chmod(T, 0o700); kids = []; bad = 0
 env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY", "XDG_SESSION_ID")}
 env.update(HOME=T, XDG_RUNTIME_DIR=T, XDG_DATA_HOME=T + "/data", DBUS_SESSION_BUS_ADDRESS=f"unix:path={T}/bus", DBUS_SYSTEM_BUS_ADDRESS=f"unix:path={T}/system")
@@ -36,6 +36,14 @@ def keyring():
     ok("nothing is there yet", p("keyring", "get", "a") == "missing", p("keyring", "get", "a"))
     ok("a secret is kept and read", (p("keyring", "put", "a", "test-word-1"), p("keyring", "get", "a")) == ("kept", "there test-word-1"), p("keyring", "get", "a"))
     st = lambda *a, **k: go("secret-tool", *a, **k)
+    # What a program that reads the bus sees: the agreed way asked for, and neither secret. The same watch does see what is sent plainly.
+    w = start("dbus-monitor", "--session", "--monitor"); time.sleep(0.3); p("keyring", "put", "seen", "Unseen-word-1"); p("keyring", "get", "seen"); m = dbus.lowlevel.SignalMessage("/x", "x.y", "Z"); m.append(dbus.ByteArray(b"Seen-word-2")); session.send_message(m); session.flush(); time.sleep(0.3); w.terminate(); saw = w.stdout.read()
+    hexed = lambda s: " ".join(f"{c:02x}" for c in s.encode()); ok("nobody on the bus sees a secret", "dh-ietf1024-sha256-aes128-cbc-pkcs7" in saw and "Seen-word-2" in saw and "Unseen-word-1" not in saw and hexed("Unseen-word-1") not in " ".join(saw.split()) and saw.count("CreateItem") >= 1, saw[-300:])
+    # One session in 256 has a shared number that begins with a zero byte: many sessions, each read right.
+    from concurrent.futures import ThreadPoolExecutor
+    t = time.time(); n = 1200
+    with ThreadPoolExecutor(4) as x: good = sum(x.map(lambda i: p("keyring", "get", "seen") == "there Unseen-word-1", range(n)))
+    ok(f"{n} sessions, each with a key of its own", good == n, good); print(f"      {1000 * (time.time() - t) / n * 4:.1f} ms each, the program's start with it"); p("keyring", "drop", "seen")
     ok("libsecret reads it", st("lookup", "app", "vulti-test", "name", "a") == "test-word-1", st("lookup", "app", "vulti-test", "name", "a"))
     ok("written again, there is one", p("keyring", "put", "a", "test-word-2") == "kept" and st("search", "--all", "app", "vulti-test").count("secret =") == 1 and p("keyring", "get", "a") == "there test-word-2", st("search", "--all", "app", "vulti-test"))
     st("store", "--label=Vulti", "app", "vulti-test", "name", "b", "xdg:schema", "org.vulti.Desktop", stdin="from libsecret")
@@ -50,7 +58,36 @@ def keyring():
     r = go(probe, "keyring", "get", "b", timeout=20)
     ok("a locked keyring that nobody opens is not a missing key", r not in ("missing",) and "from libsecret" not in r, r); e.kill()
 
+def plain():
+    """A service that knows no other way than the plain one, and one that refuses for another reason."""
+    m = dbus.Interface(mock("session", "org.freedesktop.secrets", "/org/freedesktop/secrets", "org.freedesktop.Secret.Service"), "org.freedesktop.DBus.Mock")
+    S = "org.freedesktop.Secret.Service"; m.AddMethod(S, "SearchItems", "a{ss}", "aoao", "ret = ([dbus.ObjectPath('/i')], [])"); m.AddObject("/i", "org.freedesktop.Secret.Item", {}, [("GetSecret", "o", "(oayays)", "ret = (dbus.ObjectPath('/s'), dbus.ByteArray(b''), dbus.ByteArray(b'plain-word'), 'text/plain')")])
+    how = lambda e: m.AddMethod(S, "OpenSession", "sv", "vo", f"if args[0] != 'plain': raise dbus.exceptions.DBusException('no', name='{e}')\nret = (dbus.String('', variant_level=1), dbus.ObjectPath('/s'))")
+    how("org.freedesktop.DBus.Error.NotSupported"); ok("a service that does not know the way is spoken to plainly", p("keyring", "get", "a") == "there plain-word", p("keyring", "get", "a"))
+    how("org.freedesktop.DBus.Error.AccessDenied"); ok("any other refusal is one: nothing goes plainly", p("keyring", "get", "a") == "no keyring", p("keyring", "get", "a"))
+    m.AddMethod(S, "OpenSession", "sv", "vo", "ret = (dbus.ByteArray(b'\\x01', variant_level=1), dbus.ObjectPath('/s'))"); ok("a service that would make the key 1 is refused", p("keyring", "get", "a") == "no keyring", p("keyring", "get", "a"))
+
 def mock(bus, name, path, iface): start("/usr/bin/python3.12", "-m", "dbusmock", "--" + bus, name, path, iface); time.sleep(0.8); return (session if bus == "session" else system).get_object(name, path)
+
+def wifi():
+    """Join, before a stand-in for NetworkManager. The real one has not been asked: no radio is here."""
+    ok("no NetworkManager: no Join", p("wifi") == "false" and p("wifi", "Amber", "x") == "NetworkManager is not available", p("wifi", "Amber", "x"))
+    N = "org.freedesktop.NetworkManager"; R = "/org/freedesktop/NetworkManager"; root = mock("system", N, R, N); m = dbus.Interface(root, "org.freedesktop.DBus.Mock"); S = N + ".Settings"
+    m.AddMethod(N, "GetDevices", "", "ao", f"ret = [dbus.ObjectPath('{R}/Devices/1')]"); m.AddObject(R + "/Devices/1", N + ".Device", {"DeviceType": dbus.UInt32(1)}, [])
+    ok("NetworkManager is there", p("wifi") == "true"); ok("a cable alone: no adapter", p("wifi", "Amber", "x") == "No Wi-Fi adapter")
+    m.AddMethod(N, "GetDevices", "", "ao", f"ret = [dbus.ObjectPath('{R}/Devices/1'), dbus.ObjectPath('{R}/gone'), dbus.ObjectPath('{R}/Devices/2')]"); m.AddObject(R + "/Devices/2", N + ".Device", {"DeviceType": dbus.UInt32(2)}, [])
+    m.AddObject(R + "/Settings", S, {}, [("GetConnectionByUuid", "s", "o", "raise dbus.exceptions.DBusException('no', name='org.freedesktop.NetworkManager.Settings.InvalidConnection')"), ("AddConnection", "a{sa{sv}}", "o", f"ret = dbus.ObjectPath('{R}/Settings/9')")])
+    m.AddObject(R + "/Settings/9", S + ".Connection", {}, [("Update", "a{sa{sv}}", "", ""), ("Delete", "", "", "")]); s, c = (dbus.Interface(system.get_object(N, R + x), "org.freedesktop.DBus.Mock") for x in ("/Settings", "/Settings/9"))
+    m.AddObject(R + "/Active/3", N + ".Connection.Active", {"State": dbus.UInt32(2)}, []); active = dbus.Interface(system.get_object(N, R + "/Active/3"), "org.freedesktop.DBus.Mock"); m.AddMethod(N, "ActivateConnection", "ooo", "o", f"ret = dbus.ObjectPath('{R}/Active/3')")
+    last = lambda o, f: [x for x in o.GetCalls() if x[1] == f][-1][2]; count = lambda o, f: len([x for x in o.GetCalls() if x[1] == f])
+    r = p("wifi", "Amber né", "test-pass-9"); ok("joined", r == "joined", r); got = last(s, "AddConnection")[0]; ok("on the radio, not the cable", str(last(m, "ActivateConnection")[1]) == R + "/Devices/2")
+    ok("what NetworkManager is given", bytes(got["802-11-wireless"]["ssid"]).decode() == "Amber né" and got["802-11-wireless-security"] == {"key-mgmt": "wpa-psk", "psk": "test-pass-9"} and got["connection"]["id"] == "Amber né" and set(got) == {"connection", "802-11-wireless", "802-11-wireless-security", "ipv4", "ipv6"})
+    p("wifi", "Open", ""); bare = last(s, "AddConnection")[0]; ok("without a password it is open", "802-11-wireless-security" not in bare and "security" not in bare["802-11-wireless"])
+    s.AddMethod(S, "GetConnectionByUuid", "s", "o", f"ret = dbus.ObjectPath('{R}/Settings/9')"); n = count(s, "AddConnection"); r = p("wifi", "Amber né", "another-one")
+    ok("a second time, with another password: its own is changed, none is added or deleted", r == "joined" and last(c, "Update")[0]["802-11-wireless-security"]["psk"] == "another-one" and n == count(s, "AddConnection") and not count(c, "Delete") and last(s, "GetConnectionByUuid")[0] == got["connection"]["uuid"], r)
+    active.UpdateProperties(N + ".Connection.Active", {"State": dbus.UInt32(4)}); ok("a wrong password: it says it did not connect", p("wifi", "Amber né", "test-pass-9") == "it did not connect")
+    active.UpdateProperties(N + ".Connection.Active", {"State": dbus.UInt32(1)}); q = start(probe, "wifi", "Amber né", "test-pass-9"); time.sleep(1.5); active.UpdateProperties(N + ".Connection.Active", {"State": dbus.UInt32(2)}); ok("it waits while it connects", line(q) == "joined")
+    m.AddMethod(N, "ActivateConnection", "ooo", "o", "raise dbus.exceptions.DBusException('Insufficient privileges', name='org.freedesktop.NetworkManager.PermissionDenied')"); ok("refused: NetworkManager's own words", p("wifi", "Amber né", "test-pass-9") == "Insufficient privileges")
 
 def lock():
     q = start(probe, "lock", "system"); ok("without logind it listens all the same", line(q) == "listening"); q.kill()

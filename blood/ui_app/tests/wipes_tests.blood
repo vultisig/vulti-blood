@@ -94,10 +94,10 @@ const CASES: [str; 42] = ["found when it is there", "made here", "Put.Add", "Put
 @inline(never) fn wiped(k: u8, files: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc, std.sys.Random } {
     match k {
         1 => { let s = secret(k); std.text.zeroize(mut s) }
-        2 => { let p = app.browse.Put.Add { site: "", username: "", password: secret(k) }; p.wipe() }
+        2 => { let p = app.browse.Put.Add { site: "", username: "", password: secret(k), shared: false }; p.wipe() }
         3 => { let p = app.browse.Put.Edit { site: "", before: "", username: "", password: secret(k) }; p.wipe() }
         4 => { let p = app.browse.Put.Code { site: "", username: "", code: totp(k) }; p.wipe() }
-        5 => { let l = app.browse.Look { what: .Put, query: "", reason: "", put: .Some(.Add { site: "", username: "", password: secret(k) }) }; l.wipe() }
+        5 => { let l = app.browse.Look { what: .Put, query: "", reason: "", put: .Some(.Add { site: "", username: "", password: secret(k), shared: false }) }; l.wipe() }
         6 => { let e = app.fill.End.Password { username: "", password: secret(k) }; e.wipe() }
         7 => { let e = app.fill.End.Code { code: secret(k) }; e.wipe() }
         8 => { let all: Vec<app.quick.Found> = []; all.push(found(k)); all.push(found(k)); app.quick.wipe(mut all) }
@@ -206,6 +206,7 @@ const CASES: [str; 42] = ["found when it is there", "made here", "Put.Add", "Put
 @timeout(ms: 120000)
 test "a wipe leaves nothing of what it was given in this process's memory" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        app.wipe_copies_tests.searches()
         let stage = app.backup_tests.stage()?
         let kept = secret(0)
         let left_: Vec<str> = []
@@ -227,7 +228,7 @@ test "a wipe leaves nothing of what it was given in this process's memory" {
                 stage.w.s.open = std.mem.replace(mut l.open, app.session.Open.none())
             } else { provide { app.device.Memory(stage.f) } { wiped(k.to_u8(), stage.f) } }
             // After each: the next one's blocks would lie over what this one left.
-            let n = left(CASES.len()) ?? { std.sys.Stdio.eprintln("not looked at: no /proc here"); stage.end(); return }
+            let n = left(CASES.len()) ?? { assert false; return }
             // The search finds what is there.
             assert n[0] >= 60 && !kept.is_empty()
             if n[k] >= BLOCK { left_.push("${CASES[k]}: ${n[k]}") }

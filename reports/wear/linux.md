@@ -13,15 +13,23 @@
 | The library's cases for the watch's functions (cosign, pairing, key, log), two seeds, answers from `vulti-ffi`, on arm64 | **502,857 cases, 0 wrong, 0 traps** |
 | A phone and a second device on the Rust, the watch on Blood (`checks/watch/talk`: joining, a key change, unlocks, refusals), both cores on arm64 | 60 rounds, 3,360 checks of 30 kinds, 0 wrong; the same with the Rust in the watch's place |
 | Broken arm64 cores | 3 of 3 caught: `cosign_unlock` 2,992 cases wrong, `secure_session_open` 399, `key_share_to_bytes` 4,498. All 36 for the watch's functions were caught on x86-64 (`../watch/linux.md`), not repeated here |
+| Broken copies of what this work adds (`wear/`) | 2 of 2 caught by the played calls: the last co-signer's id answered with the first, 159 wrong; `epoch` left out of the list, 80 wrong |
 | The released `armeabi-v7a` Rust library under Android 13's 32-bit linker and C library | loads; 1,406 recorded calls of the 22, 0 wrong. So the ground for the Blood one is ready |
 
 **So the conversation ran in three mixes:** Rust with Rust, Rust phone with Blood watch, Blood with Blood.
 
-The cases and the talk ran on the library before 31d57d9 (`vaultPublicKey` without a square root); the played calls on both.
+All of it on arm64 ran twice, on the library before 31d57d9 (`vaultPublicKey` without a square root) and on it; the broken cores before it only.
 
-## On Wear OS 4 itself: not finished
+## On Wear OS 4 itself, emulated
 
-Google's x86-64 image of Wear OS 4 translates `arm64-v8a` and boots here without `/dev/kvm`, in 17 minutes, with Android's own multiplier for slow machines (`ro.hw_timeout_multiplier`), without which its watchdog restarts it for ever. `checks/wear/ondevice.sh` makes an app of the released engine's 151 checks for it. **Neither that app nor the watch app has run there yet.**
+Google's x86-64 image of Wear OS 4 translates `arm64-v8a`. It boots here without `/dev/kvm`, far slower than a watch, with Android's own multiplier for slow machines (`ro.hw_timeout_multiplier` 50; without it the watchdog restarts it for ever).
+
+| | Result |
+|---|---|
+| **The released watch app with the Blood library** (`wear/app.sh`, 4.34 MB) | installs as `arm64-v8a`, starts, makes its identity with a seed from the Blood core and seals it by the Keystore, then says what the released app says there: "No wrist sensor" ([picture](wear-os-4.png)). **No further:** without that sensor a release build helps nobody, and there was no phone |
+| The released engine's 151 checks on Android's runtime, through JNA (`ondevice.sh`, `ondevice/`), without Android's screens | **Blood: 147 passed, none failed, then it waited in vain at the 148th ("over the open link").** The Rust stops at the same check with 146 passed and one failed ("back in reach, it helps again"), which Blood passed |
+
+So the last 4 checks ran on neither core there; on Linux all 151 pass on both. Why both stop at that check was not found; I take it for a time limit of the engine that so slow a machine misses, and have not shown it. In that copy of the tests alone, how long they wait for something was made 20 times longer; the engine's own limits are the released ones.
 
 ## Work for each call, arm64-v8a
 
@@ -58,7 +66,7 @@ Google's x86-64 image of Wear OS 4 translates `arm64-v8a` and boots here without
 - `deviceId`, `epoch`: 4,100 instructions against 100. Nearly all of it is the wipe of the stack after a call that touches a key share. Leaving it out is a question of secrets, so for the library's session and the owner, not done here.
 - `splitQr` and `newPqIdentitySeed` (once in a watch's life): about 1,500 and 1,000 more, the way through the layer in C and its wipes.
 - `vaultPublicKey` is even (1.02).
-- `cosignerFirstId`, `cosignerLastId` were at 16: the watch's library now remembers the two constants (`wear/same.c`) and is even.
+- `cosignerFirstId`, `cosignerLastId` are at 16 in the library with every call: the watch's now remembers the two constants (`wear/same.c`) and is even.
 - By decision 54 those four rows are **not done**. Beside one unlock (7.2 million) they are not to be seen.
 
 The first call in a thread costs about 0.5 million once, for Blood's runtime.
@@ -74,9 +82,24 @@ The first call in a thread costs about 0.5 million once, for Blood's runtime.
 
 The Rust library is the released one with all 337 calls; Blood with all of them is 4,959,728. The app: `wear/app.sh` puts the library into the released APK, nothing else in it changes.
 
-## Not run
+## Again on the fork's 0.0.25 (2026-12-28)
 
-- **Any watch.** So no time, no battery, no Bluetooth, no Keystore or StrongBox, no wrist sensor.
+The fork at `f81cf33e`, its compiler `901550667b71c4a2` as on `../fork/fork-0.0.25.md`, through clang as before; the library of main 5597cc9. **Its first run on arm64, all under qemu as above. Nothing differs from the Rust, and no call got slower than on 0.0.23.**
+
+| | Result |
+|---|---|
+| The library's cases, two seeds, made anew | 503,836, 0 wrong, 0 traps |
+| Rust phone, Blood watch | 60 rounds, 3,360 checks, 0 wrong |
+| The recorded calls | with every call 2,663, 0 wrong; the watch's library 1,107 of its 22, 0 wrong |
+| Instructions over the app's tests, beside the Rust | 0.45, as before; `cosignUnlock` 0.35 |
+| Over 1.00 still | `deviceId`, `epoch` (3,600 against 100), `splitQr` 1.25, `newPqIdentitySeed` 1.31; `vaultPublicKey` now 0.95 |
+| Size, stripped | the watch's library 1,501,976, with every call 4,899,256 |
+
+Compiler and library changed together, so what is smaller or faster is not laid to either. The broken cores and Wear OS 4 were not run again. The numbers in the rest of this page are 0.0.23's.
+
+## Not run, not checked
+
+- **Any watch.** So no time, no battery, no Bluetooth, no StrongBox, no wrist sensor; no joining and no unlock in the app itself.
 - armeabi-v7a on Blood, at all. No machine code was read for constant time, on either ABI, in this work.
 - The search for secrets left in memory, for the arm64 build or for this layer in C as the watch has it.
 - The fork's own end-to-end tests: stopped here after 42 minutes at 10 GB of memory. The compiler was built by its script; its hash is not compared with another machine's.

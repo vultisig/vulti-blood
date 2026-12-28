@@ -91,7 +91,10 @@ static void play(const uint8_t *p, size_t len) {
             if (given_len) stop("fewer random bytes taken", FN[op].name, r, want, got);
             continue;
         }
-        int makes = made(r, want, &from); if (from < 0) from += want;
+        /* These give back what was sealed: a text that looks like the mark of an object is a text. */
+        static const char *texts[] = {"vault_slot_open", "open_file", "secure_session_open", "unpack_sync", "pack_summary", "pack_delta", "ssh_agent_request"};
+        int makes = 1; for (size_t i = 0; i < sizeof texts / sizeof *texts; i++) if (!strcmp(FN[op].name, texts[i])) makes = 0;
+        makes = makes ? made(r, want, &from) : (from = 1, 0); if (from < 0) from += want;
         if (got != want) stop("another length", FN[op].name, r, want, got);
         if (want > 0) {
             if (memcmp(out, r, makes ? from : want) || (makes && memcmp(out + from + 8 * makes, r + from + 8 * makes, want - from - 8 * makes))) stop("another answer", FN[op].name, r, want, got);

@@ -26,7 +26,7 @@ fn read(mut r: linux_shell.keyring.Ring, name: str) -> Had needs { std.os.Libc, 
     }
 }
 /// A new one, kept before it is used. None: the keyring did not take it.
-fn make(mut r: linux_shell.keyring.Ring, name: str, p256: bool) -> Option<Vec<u8>> needs { std.os.Libc, std.sys.Net, std.sys.Clock, key_shares.Vc } {
+fn make(mut r: linux_shell.keyring.Ring, name: str, p256: bool) -> Option<Vec<u8>> needs { std.os.Libc, std.sys.Net, std.sys.Clock, std.sys.Random, key_shares.Vc } {
     let out: Vec<u8> = std.Vec.zeroed_u8(32)
     let raw: [u8; 256] = [0; 256]
     defer std.mem.volatile_zero_slice(mut raw)
@@ -45,7 +45,7 @@ fn make(mut r: linux_shell.keyring.Ring, name: str, p256: bool) -> Option<Vec<u8
 }
 
 /// The three of them. The identity is never made anew where a vault's other devices know it by the one that is gone.
-fn load(at: linux_shell.ask.Buses, vault_here: bool) -> Result<app.device.Soft, app.device.Loaded> needs { std.os.Libc, std.sys.Net, std.sys.Clock, key_shares.Vc } {
+fn load(at: linux_shell.ask.Buses, vault_here: bool) -> Result<app.device.Soft, app.device.Loaded> needs { std.os.Libc, std.sys.Net, std.sys.Clock, std.sys.Random, key_shares.Vc } {
     let .Some(r) = move linux_shell.keyring.open(at, app.host_linux.RING) else { return .Err(.Unavailable { status: 0 }) }
     let names = [QUICK, IDENTITY, SEED]
     let missing: Vec<str> = []
@@ -71,7 +71,7 @@ fn load(at: linux_shell.ask.Buses, vault_here: bool) -> Result<app.device.Soft, 
 }
 
 /// `mine`: one for each thread, whether its own check stands.
-pub layer Real(move at: linux_shell.ask.Buses, all: std.sync.Shared<std.sync.Mutex<All>>, mine: std.sync.Shared<std.sync.Mutex<bool>>): app.device.Keys needs { std.os.Libc, std.sys.Net, std.sys.Clock, std.sys.Fs, key_shares.Vc } {
+pub layer Real(move at: linux_shell.ask.Buses, all: std.sync.Shared<std.sync.Mutex<All>>, mine: std.sync.Shared<std.sync.Mutex<bool>>): app.device.Keys needs { std.os.Libc, std.sys.Net, std.sys.Clock, std.sys.Fs, std.sys.Random, key_shares.Vc } {
     fn begin(vault_here: bool) -> app.device.Loaded {
         if std.sync.Shared.with_mutex<All, bool>(all, |mut a: All| -> bool { a.soft.is_some() }) { return .Ready }
         match move load(at, vault_here) {

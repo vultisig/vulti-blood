@@ -32,9 +32,8 @@
 "normalize_login_url 0",
 "normalize_login_url 1",
 "open_site_url 0",
-/* Copies of the ports: a QR's own text when the address is put behind it (blood/vaults), a question asked of an open
+/* Copies of the ports: a question asked of an open
  * vault (blood/quick), a new login's site, name and page (blood/password_import). */
-"qr_with_tailcat 0",
 "quick_find_in_entries_ranked 2",
 "new_login 0",
 "new_login 1",
@@ -43,3 +42,22 @@
 "unlocked_vault_resolve 0",
 "folder_path 0",
 "quick_store_upsert_begin 0",
+/* Found once freed blocks are held for the look; the calls before had written over them. An event's kind, its site and its name; words searched for; a
+ * site; a login's site and the name it had; a passkey's site, its user's handle and names; a folder; what a session is for. "freed": in a block that was freed, and not on the stack. */
+"activity_event 0 freed",
+"activity_event 1 freed",
+"activity_event 2 freed",
+"activity_box_record 0 freed",
+"quick_store_find_begin 0 freed",
+"quick_store_find_with_files_begin 0 freed",
+"quick_store_passkeys_begin 0 freed",
+"quick_store_upsert_edit_begin 0 freed",
+"quick_store_upsert_edit_begin 1 freed",
+"passkey_create 0 freed",
+"passkey_create 1 freed",
+"passkey_create 2 freed",
+"passkey_create 3 freed",
+"entry_index_files_in 0 freed",
+"setup_session_new 0 freed",
+"setup_session_two_devices 0 freed",
+"setup_session_one_device 0 freed",

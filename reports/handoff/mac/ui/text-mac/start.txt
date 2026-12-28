@@ -1,0 +1,5 @@
+(4.05517578125, 3.7138671875, 3.8896484375) idle 64
+handed over	before 176.6 (160.4 to 189.9) ms	after 183.6 (175.7 to 187.3) ms
+shown	before 234.6 (215.3 to 251.2) ms	after 242.3 (238.5 to 246.4) ms
+work of the first frame	before 17.0 (16.6 to 17.5) ms	after 16.9 (16.8 to 17.4) ms
+of it submit	before 16.3 (16.0 to 16.7) ms	after 16.2 (16.2 to 16.7) ms

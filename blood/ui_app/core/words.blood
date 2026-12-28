@@ -30,8 +30,11 @@ pub struct Words {
     many: std.Map<str, str>
     /// The dates the system has written so far (`app.dates`); 0: none, and `Words.day` has its own way.
     book: u64 = 0
+    /// Whose words and steps they are (`app.os`): this program's system, but in a test of another's.
+    os: app.os.Os = app.this_os.OS
 }
 
+pub fn Words.is_english(w: Words) -> bool { w.language == "en" || w.language.starts_with("en_") || w.language.starts_with("en-") }
 pub fn Words.english() -> Words { Words { one: std.Map.new(), many: std.Map.new() } }
 
 fn le32(b: [u8], at: u64) -> u64 { b[at].to_u64() | (b[at + 1].to_u64() << 8) | (b[at + 2].to_u64() << 16) | (b[at + 3].to_u64() << 24) }
@@ -112,7 +115,12 @@ pub fn Words.read(language: str, json: [u8]) -> Option<Words> {
 
 fn plain(en: str) -> view str { en[0..en.find("||") ?? en.len()] }
 
+/// `en` is the Mac's text; what is said is this system's (`app.os`).
 pub fn Words.t(w: Words, en: str) -> str {
+    if w.os != .Mac { return w.os.keys(w.stands(w.os.says(en))) }
+    w.stands(en)
+}
+fn Words.stands(w: Words, en: str) -> str {
     if w.one.get_view(en) is .Some(t) { if !t.is_empty() { return t.to_owned() } }
     plain(en).clone()
 }
@@ -136,6 +144,8 @@ fn put(text: str, values: [str]) -> str {
     out
 }
 
+/// How this system checks the person, as a name in a sentence. Under a picture it is `t("Touch ID")`.
+pub fn Words.check(w: Words) -> str { if w.os == .Linux { w.stands("your password") } else { w.t("Touch ID") } }
 pub fn Words.with(w: Words, en: str, values: [str]) -> str { put(w.t(en), values) }
 
 /// The plural form for whole numbers (CLDR), as Words.swift has them.
@@ -149,7 +159,8 @@ fn form(language: str, n: u64) -> str {
 }
 
 /// A count: {0} is `n`, {1} on are `values`.
-pub fn Words.count(w: Words, n: u64, en: str, values: [str]) -> str {
+pub fn Words.count(w: Words, n: u64, mac: str, values: [str]) -> str {
+    let en = w.os.says(mac)
     let all: Vec<str> = ["$n"]
     for i in 0..values.len() { all.push(values[i].clone()) }
     let t = w.many.get_view("$en|${form(w.language, n)}")

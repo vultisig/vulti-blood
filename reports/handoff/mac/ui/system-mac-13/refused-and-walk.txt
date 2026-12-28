@@ -1,0 +1,30 @@
+walk 1: rc 0, ok 9, FAIL 0, ok   rows   amber.example|ada@mail.example  | query ""  [unlocked], own folder same: yes
+walk 2: rc 0, ok 9, FAIL 0, ok   rows   amber.example|ada@mail.example  | query ""  [unlocked], own folder same: yes
+walk 3: rc 0, ok 9, FAIL 0, ok   rows   amber.example|ada@mail.example  | query ""  [unlocked], own folder same: yes
+walk 4: rc 0, ok 9, FAIL 0, ok   rows   amber.example|ada@mail.example  | query ""  [unlocked], own folder same: yes
+walk 5: rc 0, ok 9, FAIL 0, ok   rows   amber.example|ada@mail.example  | query ""  [unlocked], own folder same: yes
+an empty argument 1: rc 64, says "vulti: an argument that is empty or has a tab in it", 15 ms, own folder same: yes, left running: 0
+an empty argument 2: rc 64, says "vulti: an argument that is empty or has a tab in it", 15 ms, own folder same: yes, left running: 0
+an empty argument 3: rc 64, says "vulti: an argument that is empty or has a tab in it", 15 ms, own folder same: yes, left running: 0
+an empty argument 4: rc 64, says "vulti: an argument that is empty or has a tab in it", 15 ms, own folder same: yes, left running: 0
+an empty argument 5: rc 64, says "vulti: an argument that is empty or has a tab in it", 15 ms, own folder same: yes, left running: 0
+a tab in the folder 1: rc 64, says "vulti: an argument that is empty or has a tab in it", 15 ms, own folder same: yes, left running: 0
+a tab in the folder 2: rc 64, says "vulti: an argument that is empty or has a tab in it", 14 ms, own folder same: yes, left running: 0
+a tab in the folder 3: rc 64, says "vulti: an argument that is empty or has a tab in it", 14 ms, own folder same: yes, left running: 0
+a tab in the folder 4: rc 64, says "vulti: an argument that is empty or has a tab in it", 15 ms, own folder same: yes, left running: 0
+a tab in the folder 5: rc 64, says "vulti: an argument that is empty or has a tab in it", 14 ms, own folder same: yes, left running: 0
+empty first 1: rc 64, says "vulti: an argument that is empty or has a tab in it", 15 ms, own folder same: yes, left running: 0
+empty first 2: rc 64, says "vulti: an argument that is empty or has a tab in it", 14 ms, own folder same: yes, left running: 0
+empty first 3: rc 64, says "vulti: an argument that is empty or has a tab in it", 14 ms, own folder same: yes, left running: 0
+empty first 4: rc 64, says "vulti: an argument that is empty or has a tab in it", 14 ms, own folder same: yes, left running: 0
+empty first 5: rc 64, says "vulti: an argument that is empty or has a tab in it", 14 ms, own folder same: yes, left running: 0
+setenv fails 1: rc 64, says "vulti: an argument that is empty or has a tab in it", 19 ms, own folder same: yes, left running: 0
+setenv fails 2: rc 64, says "vulti: an argument that is empty or has a tab in it", 19 ms, own folder same: yes, left running: 0
+setenv fails 3: rc 64, says "vulti: an argument that is empty or has a tab in it", 20 ms, own folder same: yes, left running: 0
+setenv fails 4: rc 64, says "vulti: an argument that is empty or has a tab in it", 19 ms, own folder same: yes, left running: 0
+setenv fails 5: rc 64, says "vulti: an argument that is empty or has a tab in it", 20 ms, own folder same: yes, left running: 0
+one word 1: rc 2, says "Frame Probe 107, in its bundle | vulti-ui walk FOLDER SCRIPT... | window FOLDER | plain FILE", 15 ms, own folder same: yes, left running: 0
+one word 2: rc 2, says "Frame Probe 107, in its bundle | vulti-ui walk FOLDER SCRIPT... | window FOLDER | plain FILE", 15 ms, own folder same: yes, left running: 0
+one word 3: rc 2, says "Frame Probe 107, in its bundle | vulti-ui walk FOLDER SCRIPT... | window FOLDER | plain FILE", 15 ms, own folder same: yes, left running: 0
+one word 4: rc 2, says "Frame Probe 107, in its bundle | vulti-ui walk FOLDER SCRIPT... | window FOLDER | plain FILE", 15 ms, own folder same: yes, left running: 0
+one word 5: rc 2, says "Frame Probe 107, in its bundle | vulti-ui walk FOLDER SCRIPT... | window FOLDER | plain FILE", 15 ms, own folder same: yes, left running: 0

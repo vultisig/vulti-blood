@@ -39,3 +39,27 @@ test "a notice hears of itself alone" {
     assert linux_shell.notice.meaning(note("NotificationClosed", 4), 4) == .Some(.Closed)
     assert linux_shell.notice.meaning(note("ActionInvoked", 5), 4).is_none() && linux_shell.notice.meaning(note("ActionInvoked", 0), 0).is_none()
 }
+
+/// Numbers of Python's `pow` and `hmac`, the cipher's of OpenSSL. The shared number begins with a zero byte, which one side in 256 meets.
+test "a key is agreed on, and what goes under it is OpenSSL's" {
+    let mine = std.enc.hex_decode_vec("a170b33839263059f28c105d1fb17c2390c192cfd3ac94af0f21ddb66cad4a268d116ece1738f7d93d9c172411e20b8f6b0d549b6f03675a1600a35a099950d836f675cc81e74ef5e8e25d940ed904759531985d5d9dc9f81818e811892f902bd23f0824128b2f330c5c7fd0a6a3a4506513270e269e0d37f2a74de452e6b438")?
+    assert std.enc.hex_str(linux_shell.agreed.public(mine)) == "2abccedec482d6b4b5f9e4ad659d68ee553247e7d7343da3d0304feaea50a03fe212a4fb493b4993dba09297d079ec5e70de9f8e578a84fdc5ee2c97db9e694ceac13b1200b7ae1d515ed5fddd62c399daf6ca045b7cdf0923c54d9834939315530bb84093717c62fff08e37fa22e00c3682c14c369bb406f9b50cc912877d68"
+    let key: [u8; 16] = [0; 16]
+    assert linux_shell.agreed.key(std.enc.hex_decode_vec("58fc703cca9b4975114147994e2ea3bd8122f47106689755b558aa65f5c95d92b8472cc2d2fbd66a955778248786faa3ef31c0c059f6f66aa6fa6975b3d6988b885a417883cb5cda325a9d044366f9438c0bb1cd138de993750db8d5bd607259147cdbc829d79222661350f0bcaf168656a7b6175a3ef7e8b5900f406839335d")?, mine, mut key)
+    assert std.enc.hex_str(key) == "412a7e9e03471bf8be6df84bbcc61374"
+    let iv = std.enc.hex_decode_vec("000102030405060708090a0b0c0d0e0f")?
+    let under = linux_shell.agreed.lock(key, iv, std.bytes.of_str("hunter2, a test word of thirty-nine byt"))
+    assert std.enc.hex_str(under) == "26ea9489fe5276fbc1b755a5f4860d3a574662881712ad1b485f2b6349c7df88617a728417bdb5072ca72706ef2b7c8a"
+    assert std.text.from_utf8_lossy(linux_shell.agreed.unlock(key, iv, under) ?? []) == "hunter2, a test word of thirty-nine byt"
+    // Of every length, and what was changed on the way.
+    for n in 0u64..50 { let b: Vec<u8> = std.Vec.zeroed_u8(n); let u = linux_shell.agreed.lock(key, iv, b); assert u.len() == n / 16 * 16 + 16 && linux_shell.agreed.unlock(key, iv, u) == .Some(b) }
+    assert linux_shell.agreed.unlock(key, iv, under[0..32]).is_none() && linux_shell.agreed.unlock(key, iv, under[0..33]).is_none() && linux_shell.agreed.unlock(key, iv, []).is_none() && linux_shell.agreed.unlock(key, [], under).is_none()
+}
+test "a number that would say the key to everybody is refused" {
+    let mine: Vec<u8> = std.Vec.zeroed_u8(128)
+    mine[127] = 5
+    let key: [u8; 16] = [0; 16]
+    let prime = "ffffffffffffffffc90fdaa22168c234c4c6628b80dc1cd129024e088a67cc74020bbea63b139b22514a08798e3404ddef9519b3cd3a431b302b0a6df25f14374fe1356d6d51c245e485b576625e7ec6f44c42e9a637ed6b0bff5cb6f406b7edee386bfb5a899fa5ae9f24117c4b1fe649286651ece65381ffffffffffffffff"
+    for bad in ["00", "01", "${prime[0..255]}e", prime.clone(), "01$prime"] { assert !linux_shell.agreed.key(std.enc.hex_decode_vec(bad)?, mine, mut key) }
+    assert !linux_shell.agreed.key([], mine, mut key) && linux_shell.agreed.key([2], mine, mut key) && linux_shell.agreed.key(std.enc.hex_decode_vec("${prime[0..255]}d")?, mine, mut key)
+}

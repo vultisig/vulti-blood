@@ -1,11 +1,10 @@
 #!/bin/sh
 # The app and AutoFill's rules as one library, and the app's program over it.
 #   BLOOD_SRC=… BLOOD_STD_STORE=… build.sh <new folder> mac|linux|ir
-#     mac    on a Mac: libvulti_blood.dylib, vulti-app (needs it in ../Frameworks) and vulti_fill.h, for autofill.sh and bundle.sh
-#     linux  the same over the stand-ins of mac/ui-shell/extensions/fill, and fill-test and walk-app: check.sh runs them. A library has no arguments
-#            there, so this app reads them from VULTI_ARGS, parted by tabs
+#     mac    on a Mac: libvulti_blood.dylib, vulti-app (needs it in ../Frameworks) and vulti_fill.h, for ../plugins.sh and bundle.sh
+#     linux  the same over the stand-ins of mac/ui-shell/extensions/fill, and fill-test and walk-app: to be run by hand (reports/ext/report.md)
+#     A library does not see its program's arguments, on neither: this app reads them from VULTI_ARGS, parted by tabs, where main.c lays them
 #     ir     elsewhere than on a Mac: the Mac's sources compiled for arm64 up to Apple's linker
-#   PATCHES="a.patch b.patch"   of blood/ui_app, from the repository's root (reports/ext/patches, until they are on main)
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(git -C "$here" rev-parse --show-toplevel); fill=$root/mac/ui-shell/extensions/fill
 out=${1:?a new folder}; for=${2:?mac, linux or ir}
@@ -15,7 +14,6 @@ export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 case "$(blood --version)" in "blood 0.0.23 "*) ;; *) echo "one: needs blood 0.0.23" >&2; exit 1 ;; esac
 case $for in linux) ;; *) export VB_FOR=macos ;; esac
 "$root/blood/ui_app/workspace.sh" "$ws" > /dev/null
-for p in ${PATCHES:-}; do patch -s -d "$ws/app" -p3 < "$p"; done
 cp "$fill/fill_ext.blood" "$here/one.blood" "$ws/app/"
 if [ $for = linux ]; then cp "$fill/fill_stand.blood" "$fill/fill_stock.blood" "$ws/app/"; else cp "$fill/fill_mac.blood" "$ws/app/"; fi
 python3 -I - "$ws/app" "$fill/lib.sh" "$for" <<'P'
@@ -30,7 +28,7 @@ f.write_text(t.replace("provide { SYSTEM }", "provide { " + (stand if which == "
 f = app / "package.blood"; t = f.read_text(); n = t.replace('symbols: ["vc_*"', 'symbols: ["vc_*", "vulti_fill_*", "vulti_app_main"')
 if n == t: sys.exit("one: the app's package.blood is not as expected")
 f.write_text(n)
-if which == "linux":
+if which in ("linux", "mac"):
     f = app / "main.blood"; t = f.read_text(); old = "        let a = std.os.args()\n"
     if t.count(old) != 1: sys.exit("one: the app's main is not as expected")
     f.write_text(t.replace(old, '        let a: Vec<str> = []\n        for x in (std.sys.Env.var("VULTI_ARGS") ?? "").split("\\t") { if !x.is_empty() { a.push(x.clone()) } }\n'))

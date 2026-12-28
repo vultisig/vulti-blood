@@ -70,6 +70,8 @@ pub fn note_seen(s: app.stored.Stored, now: u64) needs { app.device.Disk } {
         let moved = false
         change() { mut m =>
             if number(m, "seen") == 0 || number(m, "from") == 0 || number(m, "seen") > now { return false }
+            // A month before the save, as the main vault's says it (`have`), or the two would not fit together. The tags reach further back then: they claim no less.
+            if number(m, "from") + TAGS_REACH == number(m, "seen") { m.set_num("from", now - TAGS_REACH) }
             m.set_num("seen", now)
             m.drop("news")
             m.drop("newsAt")

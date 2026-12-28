@@ -1,0 +1,7 @@
+== freed: held 20 s at activity.bin, Lock; the password in memory
+  open 3 in 995 MB
+  Lock: pressed
+  locked after 2.38 s; only the list, as always
+  the locked home says beside its usual words: nothing
+  held, locked home: 3 in 1010 MB
+   ['820106952.302 let go'] 0 in 939 MB

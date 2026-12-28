@@ -13,9 +13,8 @@ fn App.item_begins(mut s: App) {
     for f in 0..k.fields.len() {
         let at = ITEM + f
         if at >= TYPED { break }
-        let was = it.fields.get_cloned(k.fields[f].key) ?? ""
-        defer std.text.zeroize(mut was)
-        if k.fields[f].secret && k.fields[f].multiline && !was.is_empty() { s.items.covered.push(at) }
+        let some = if it.fields.get_view(k.fields[f].key) is .Some(v) { !v.is_empty() } else { false }
+        if k.fields[f].secret && k.fields[f].multiline && some { s.items.covered.push(at) }
     }
     app.system.ssh_begins(mut s)
 }
@@ -73,7 +72,7 @@ fn App.item_can_save(s: App) -> bool {
         if app.b.day_of(x).is_some() { continue }
         let was = ""
         defer std.text.zeroize(mut was)
-        if s.entry(id) is .Some(i) { if s.open.contents.entries[i].item is .Some(it) { was = it.fields.get_cloned(k.fields[f].key) ?? "" } }
+        if s.entry(id) is .Some(i) { if s.open.contents.entries[i].item is .Some(it) { was = field_of(it, k.fields[f].key) } }
         if x != was { return false }
     }
     any
@@ -124,7 +123,7 @@ fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.ca
     if !k.types.is_empty() { it.fields.insert("type", s.items.kind_type.clone()) }
     // The network of a card is told by its number, unless it was chosen.
     if kind == item.CARD && it.fields.get_cloned("network").is_none() {
-        let number = it.fields.get_cloned("number") ?? ""
+        let number = field_of(it, "number")
         defer std.text.zeroize(mut number)
         if item.card_network(number) is .Some(n) { it.fields.insert("network", n) }
     }

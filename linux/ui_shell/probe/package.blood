@@ -3,6 +3,6 @@ Package {
     name: "linux_probe"
     entry: "linux_probe.main"
     caps: [.Net, .Clock, .Env, .Fs, .Scheduler, .Process, .Stdio, .Random]
-    deps: [Dep { name: "dbus", caps: [.Net, .Clock, .Env, .Scheduler], allow_ffi: true }, Dep { name: "linux_shell", caps: [.Net, .Clock, .Env, .Fs, .Scheduler, .Process, .Stdio], allow_ffi: true }]
+    deps: [Dep { name: "dbus", caps: [.Net, .Clock, .Env, .Scheduler], allow_ffi: true }, Dep { name: "linux_shell", caps: [.Net, .Clock, .Env, .Fs, .Scheduler, .Process, .Stdio, .Random], allow_ffi: true }]
     ffi: Ffi { symbols: ["poll"] }
 }

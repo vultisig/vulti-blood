@@ -1,0 +1,660 @@
+package com.vulti.blood;
+
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Context;
+import android.content.Intent;
+import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.ColorSpace;
+import android.graphics.ImageDecoder;
+import android.graphics.pdf.PdfRenderer;
+import android.hardware.biometrics.BiometricManager;
+import android.hardware.biometrics.BiometricPrompt;
+import android.net.Uri;
+import android.os.Build;
+import android.os.CancellationSignal;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.ParcelFileDescriptor;
+import android.provider.DocumentsContract;
+import android.provider.OpenableColumns;
+import android.provider.Settings;
+import android.system.Os;
+import android.system.OsConstants;
+import android.text.format.DateUtils;
+import android.text.format.Formatter;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.text.DateFormat;
+import java.text.NumberFormat;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import org.bloodlang.ui.BloodView;
+
+/**
+ * What Blood asks of the phone: {@link #ask} answers at once, or takes a job whose answer is fetched once {@link #RANG} was told to
+ * the view. phone.c calls it, from any thread, and phone.blood has the same numbers. Bytes that came in are wiped by phone.c after the
+ * call, so what is kept is a copy, wiped here. Nothing here writes a log.
+ */
+final class Phone {
+    private Phone() {}
+
+    // What `ask` is asked. phone.blood: `Op`.
+    private static final int KEYS = 1, AGREE = 2, SIGN = 3, PERSON = 4, QUICK = 5, SITE = 7, MAIL = 8, WHEN = 9, SIZE = 10, NUMBER = 11, NAME = 12, REMIND = 13, VERSION = 14,
+            WAKE = 16, RING = 17, SETTINGS = 18, START = 20, ANSWER = 21, LEAVE = 22, AWAKE = 23, ASSET = 24, FRAME = 25, PLACE = 26, PASSKEY = 27, FINISH = 28, ANNOUNCE = 30, LOOK = 31, NEXT = 32, END = 33, CHANGES = 34, GIVE = 40, LINKS = 41, FILE_OF = 42, BESIDE = 43, OVER = 44, HANDED = 45, LENT = 46, CARDS_ARE = 47, FELT = 48;
+    // The jobs of START. phone.blood: `start`.
+    private static final int OPEN = 1, SAVE = 2, FOLDER = 3, PHOTOS = 4, SHARE = 5, PIXELS = 6, PAGE = 7, PNG = 8, JPEG = 9, PHOTO = 10, WRITE = 11, WHERE = 12, FETCH = 13, RANGE = 14, NOTIFY = 15, CODE = 16, CAMERA = 17, CAMERA_STOP = 18, AUTOFILL = 19;
+    // What an answer begins with. phone.blood: `answered`.
+    static final byte NO = 2, FAILED = 4, CAMERA_IS = 13;
+    private static final byte YES = 1, CANCELLED = 3, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, BYTES = 10, PIXELS_ARE = 11, PHOTOS_ARE = 12;
+    /** Events for the view (`EV_EXTERNAL`). phone.blood has them too. */
+    static final int RANG = 1, WOKE = 2, HIDDEN = 3, SHOWN = 4, HANDS = 5, DONE = 6, CARDS = 7;
+
+    private static final Handler main = new Handler(Looper.getMainLooper());
+    private static final ExecutorService beside = Executors.newCachedThreadPool();
+    private static volatile Context app;
+    private static volatile Main front;
+    private static volatile BloodView view;
+
+    /** Before the view is made: Blood asks for its words as it begins. */
+    static void begin(Main a) { app = a.getApplicationContext(); front = a; }
+    static void shows(BloodView v) { view = v; }
+    static void end(Main a) { if (front == a) { front = null; view = null; } }
+    static void tell(int what) { BloodView v = view; if (v != null) v.postEvent(what, null); }
+
+    private static String text(byte[] b) { return new String(b, StandardCharsets.UTF_8); }
+    private static byte[] bytes(String s) { return s == null ? null : s.getBytes(StandardCharsets.UTF_8); }
+    private static byte[] yes(boolean b) { return b ? new byte[0] : null; }
+    private static void wipe(byte[] b) { if (b != null) Arrays.fill(b, (byte) 0); }
+    private static ByteBuffer read(byte[] b) { return ByteBuffer.wrap(b); }
+
+    /** Null: no, or it could not. Called by phone.c. */
+    static byte[] ask(int what, byte[] a, byte[] b) {
+        try {
+            switch (what) {
+                case KEYS: return DeviceKeys.begin(app, a[0] != 0, b);
+                case AGREE: return DeviceKeys.agree(a);
+                case SIGN: return DeviceKeys.sign(a);
+                case QUICK: return DeviceKeys.quietly();
+                case PERSON: return yes(person(text(a)));
+                case SITE: return yes(go(new Intent(Intent.ACTION_VIEW, Uri.parse(text(a))).addCategory(Intent.CATEGORY_BROWSABLE)));
+                case MAIL: return yes(go(new Intent(Intent.ACTION_SENDTO, Uri.parse(text(a)))));
+                case WHEN: { ByteBuffer r = read(a); return bytes(when(r.get(), r.getLong(), r.getLong())); }
+                case SIZE: return bytes(Formatter.formatShortFileSize(app, read(a).getLong()));
+                case NUMBER: return bytes(NumberFormat.getIntegerInstance(b.length == 0 ? Locale.getDefault() : Locale.forLanguageTag(text(b))).format(read(a).getLong()));
+                case NAME: {
+                    String said = Settings.Global.getString(app.getContentResolver(), Settings.Global.DEVICE_NAME);
+                    return bytes(said == null || said.isBlank() ? Build.MODEL : said);
+                }
+                case REMIND: Reminder.set(app, read(a).getLong(), text(b)); return yes(true);
+                case VERSION: return bytes(app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionName);
+                case WAKE: {
+                    // Whoever asks is woken: the app's own view, or the sheet over another app.
+                    BloodView v = b.length > 0 ? drawn : view;
+                    main.postDelayed(() -> { if (v != null) v.postEvent(WOKE, null); }, read(a).getLong());
+                    return yes(true);
+                }
+                case RING: tell(RANG); return yes(true);
+                case SETTINGS: return yes(go(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.getPackageName(), null))));
+                case AWAKE: { Main m = front; if (m == null) return null; boolean on = a[0] != 0; main.post(() -> m.awake(on)); return yes(true); }
+                case FELT: { Main m = front; if (m != null) main.post(() -> m.getWindow().getDecorView().performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)); return yes(true); }
+                case ASSET: try (InputStream in = app.getAssets().open(text(a))) { return whole(in, 16 << 20, Long.MAX_VALUE); }
+                case FRAME: return Eye.frame(read(a).getLong());
+                case FINISH: Eye.finish(read(a).getLong()); return yes(true);
+                case PLACE: {
+                    ByteBuffer r = read(a);
+                    int x = r.getInt(), y = r.getInt(), w = r.getInt(), h = r.getInt(), round = r.getInt();
+                    float k = app.getResources().getDisplayMetrics().density / 16;
+                    main.post(() -> Eye.place(Math.round(x * k), Math.round(y * k), Math.round(w * k), Math.round(h * k), round * k));
+                    return yes(true);
+                }
+                // To whoever makes passkeys here, as the camera app does; with nobody for it, the camera app itself (QrScanner.kt).
+                case PASSKEY: return yes(go(new Intent(Intent.ACTION_VIEW, Uri.parse(text(a)))) || go(new Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)));
+                case ANNOUNCE: {
+                    ByteBuffer r = read(a);
+                    int port = r.getShort() & 0xffff;
+                    byte[] name = new byte[r.getShort()], kind = new byte[r.remaining() - name.length];
+                    r.get(name).get(kind);
+                    return ByteBuffer.allocate(8).putLong(Nearby.announce(app, text(name), text(kind), port, b)).array();
+                }
+                case LOOK: return ByteBuffer.allocate(8).putLong(Nearby.look(app, text(a))).array();
+                case NEXT: return Nearby.next(read(a).getLong());
+                case END: Nearby.end(read(a).getLong()); return yes(true);
+                case CHANGES: return ByteBuffer.allocate(4).putInt(Nearby.changes(app)).array();
+                case GIVE: given.set(a.clone()); return yes(true);
+                case LINKS: if (a.length > 0) links = a.clone(); return links;
+                case FILE_OF: return siteFile(text(a));
+                case BESIDE: {
+                    long n = read(a).getLong();
+                    BloodView v = drawn;
+                    beside.execute(() -> { long got = blood(RUN, n, null); if (v == null || !v.postEvent(DONE, ByteBuffer.allocate(8).putLong(got).array())) blood(FORGET, got, null); });
+                    return yes(true);
+                }
+                case OVER: { FillActivity o = over; String[] p = parts(b); main.post(() -> { if (o != null) o.over(p); }); return yes(true); }
+                case HANDED: { byte[] had = handed; handed = null; return had; }
+                case CARDS_ARE: cards.offer(b.clone()); return yes(true);
+                case LENT: { byte[] f = lent.get(read(a).getLong()); return f == null ? null : b.length == 0 ? ByteBuffer.allocate(8).putLong(f.length == 0 && tooLong.contains(read(a).getLong()) ? Long.MAX_VALUE : f.length).array() : tooLong.contains(read(a).getLong()) ? null : f.clone(); }
+                case START: return start(a[0], Arrays.copyOfRange(a, 1, a.length), b.clone());
+                case ANSWER: return answer(read(a).getLong());
+                case LEAVE: leave(read(a).getLong()); return yes(true);
+                default: return null;
+            }
+        } catch (Exception e) { return null; }
+    }
+
+    // ------------------------------------------------------------- the person
+
+    /**
+     * A strong biometric or the phone's own lock, as the app's Biometrics.kt asks: a face passes without a tap, and no CryptoObject, for the
+     * quick key opens for some seconds after it. Waits; never on the main thread. A finger that did not match may try again.
+     */
+    private static boolean person(String title) throws InterruptedException {
+        if (Looper.getMainLooper().isCurrentThread()) return false;
+        int allowed = BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
+        FillActivity o = over;
+        Activity m = o != null ? o : front;
+        if (m == null || app.getSystemService(BiometricManager.class).canAuthenticate(allowed) != BiometricManager.BIOMETRIC_SUCCESS) return false;
+        boolean[] ok = {false};
+        CountDownLatch said = new CountDownLatch(1);
+        main.post(() -> {
+            // An Activity that is stopped would have it cancelled without a word.
+            if (m.isFinishing() || (m instanceof Main && !((Main) m).shown)) { said.countDown(); return; }
+            try {
+                new BiometricPrompt.Builder(m).setTitle(title).setAllowedAuthenticators(allowed).setConfirmationRequired(false).build()
+                    .authenticate(new CancellationSignal(), m.getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
+                        @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { ok[0] = true; said.countDown(); }
+                        @Override public void onAuthenticationError(int code, CharSequence why) { said.countDown(); }
+                    });
+            } catch (RuntimeException e) { said.countDown(); }
+        });
+        said.await();
+        return ok[0];
+    }
+
+    // ------------------------------------------------------------- over another app
+
+    // What `blood` is asked. sheet_host.blood has the same numbers.
+    private static final int SAY = 1, SERVES = 2, ASK = 3, RUN = 4, FORGET = 5, LISTS = 6;
+    /** To Blood, never on the main thread; what there is to say of it is in `given`, on the same thread. phone.c. */
+    private static native long blood(int what, long n, byte[] a);
+    private static final ThreadLocal<byte[]> given = new ThreadLocal<>();
+    static byte[] given() { byte[] b = given.get(); given.remove(); return b == null ? new byte[0] : b; }
+
+    private static volatile FillActivity over;
+    private static volatile BloodView drawn;
+    /** `app.fill`'s links of apps, for as long as the process lives. */
+    private static volatile byte[] links;
+    /** What came for the app: a login, a link or files, the last one, until the app takes it. SECRET. */
+    private static volatile byte[] handed;
+    private static final HashMap<String, String[]> said = new HashMap<>();
+
+    static void beside(Runnable r) { beside.execute(r); }
+    static void over(FillActivity a) { over = a; }
+    static void draws(FillActivity a, BloodView v) { if (over == a) drawn = v; }
+    static void under(FillActivity a) { if (over == a) { over = null; drawn = null; } }
+    static void forget(long n) { blood(FORGET, n, null); }
+
+    private static synchronized void ready(Context c) { if (app == null) app = c.getApplicationContext(); System.loadLibrary("app"); }
+    private static String folder(Context c) { return c.getNoBackupFilesDir().getPath(); }
+    private static String tongues(Context c) { return c.getResources().getConfiguration().getLocales().toLanguageTags(); }
+
+    private static byte[] frame(String... all) {
+        byte[][] each = new byte[all.length][];
+        int n = 0;
+        for (int i = 0; i < all.length; i++) { each[i] = bytes(all[i]); n += 4 + each[i].length; }
+        ByteBuffer out = ByteBuffer.allocate(n);
+        for (byte[] b : each) { out.putInt(b.length).put(b); wipe(b); }
+        return out.array();
+    }
+    /** `b` is wiped. */
+    static String[] parts(byte[] b) {
+        ArrayList<String> out = new ArrayList<>();
+        ByteBuffer r = read(b);
+        while (r.remaining() >= 4) { int n = r.getInt(); out.add(new String(b, r.position(), n, StandardCharsets.UTF_8)); r.position(r.position() + n); }
+        wipe(b);
+        return out.toArray(new String[0]);
+    }
+
+    /** The app's words in the person's language. */
+    static String[] words(Context c, String... of) {
+        String key = tongues(c) + "\n" + String.join("\n", of);
+        synchronized (said) { String[] had = said.get(key); if (had != null) return had; }
+        ready(c);
+        String[] a = new String[of.length + 1];
+        a[0] = tongues(c);
+        System.arraycopy(of, 0, a, 1, of.length);
+        String[] got = blood(SAY, 0, frame(a)) == 0 ? of : parts(given());
+        synchronized (said) { said.put(key, got); }
+        return got;
+    }
+    /** Whether there is a vault ("1" or ""), the site an app is linked to, the site its name says, and the page it shows: "-", where that is not one site's. */
+    static String[] serves(Context c, Form f) {
+        ready(c);
+        String[] p = blood(SERVES, 0, frame(folder(c), f.app, f.signers, f.past, f.page, "")) == 0 ? null : parts(given());
+        return p == null || p.length != 4 ? null : p;
+    }
+    /** The passkeys for a page, before any check: of each its id, its name and its site. */
+    static String[] offered(Context c, String origin, String json) { ready(c); return blood(LISTS, 0, frame(folder(c), origin, json)) == 0 ? new String[0] : parts(given()); }
+    /** 0: it is over, and `given` has its end. */
+    static long sheet(FillActivity a, String[] lines) {
+        ready(a);
+        String[] all = new String[lines.length + 3];
+        all[0] = folder(a);
+        all[1] = tongues(a);
+        all[2] = FillActivity.dark(a) ? "dark" : "light";
+        System.arraycopy(lines, 0, all, 3, lines.length);
+        return blood(ASK, 0, frame(all));
+    }
+    /** The app itself, with a login for its form. What it is stays here: another app may start Main too. */
+    static Intent saving(Context c, String site, String user, String password, String page) { hand("login", site, user, password, page); return toMain(c); }
+    static Intent toMain(Context c) { return new Intent(c, Main.class).putExtra("handed", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); }
+    static void hand(String... parts) {
+        wipe(handed);
+        byte[] mine = frame(parts);
+        handed = mine;
+        main.postDelayed(() -> { if (handed == mine) { handed = null; wipe(mine); } }, 300_000);
+    }
+
+    /** What the open vault has for a card's form: `all` of it, SECRET, or only whether it has any. Nothing where none is open, or the app is busy for 3 seconds. */
+    private static final java.util.concurrent.ArrayBlockingQueue<byte[]> cards = new java.util.concurrent.ArrayBlockingQueue<>(1);
+    static synchronized String[] cards(boolean all) {
+        BloodView v = view;
+        byte[] old = cards.poll();
+        wipe(old);
+        if (v == null || !v.postEvent(CARDS, new byte[] {(byte) (all ? 1 : 0)})) return new String[0];
+        try { byte[] b = cards.poll(3, java.util.concurrent.TimeUnit.SECONDS); return b == null ? new String[0] : parts(b); } catch (InterruptedException e) { return new String[0]; }
+    }
+    static boolean checked(String title) { try { return person(title); } catch (InterruptedException e) { return false; } }
+
+    /** Files of other apps, by number, for as long as the app may read them. In memory alone. SECRET. */
+    private static final java.util.concurrent.ConcurrentHashMap<Long, byte[]> lent = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Set<Long> tooLong = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** At most this many at once (`SHARE_LIMIT`), and of one as much as any vault takes. */
+    private static final int FILES = 20;
+    private static final long FILE_MOST = 256L << 20;
+    static synchronized boolean files(Context c, List<Uri> all) {
+        ready(c);
+        ArrayList<String> out = new ArrayList<>();
+        ArrayList<Long> mine = new ArrayList<>();
+        out.add("files");
+        for (Uri u : all.subList(0, Math.min(FILES, all.size()))) try {
+            byte[] b = whole(u, FILE_MOST);
+            String name = called(u).replace('/', '_');
+            long n = ++last;
+            if (b == null) tooLong.add(n);
+            lent.put(n, b == null ? new byte[0] : b);
+            mine.add(n);
+            out.add("/lent/" + n + "/" + (name.isBlank() ? "file" : name));
+        } catch (Exception | OutOfMemoryError e) { /* this one cannot be read; the others may */ }
+        if (mine.isEmpty()) return false;
+        hand(out.toArray(new String[0]));
+        main.postDelayed(() -> { for (long n : mine) { wipe(lent.remove(n)); tooLong.remove(n); } }, 600_000);
+        return true;
+    }
+
+    /** AppLinks.kt: empty, it has none; null: no answer. Nothing says which app or login it is about. */
+    private static byte[] siteFile(String host) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL("https://" + host + "/.well-known/assetlinks.json").openConnection();
+        try {
+            c.setConnectTimeout(4_000);
+            c.setReadTimeout(4_000);
+            c.setUseCaches(false);
+            c.setInstanceFollowRedirects(false);
+            c.setRequestProperty("User-Agent", "Vulti");
+            int code = c.getResponseCode();
+            if (code >= 300 && code < 500) return new byte[0];
+            if (code != 200) return null;
+            return whole(c.getInputStream(), 1 << 20, System.nanoTime() + 12_000_000_000L);
+        } finally { c.disconnect(); }
+    }
+
+    private static boolean go(Intent i) {
+        Main m = front;
+        if (m == null) return false;
+        try { m.startActivity(i); return true; } catch (ActivityNotFoundException | SecurityException e) { return false; }
+    }
+
+    /** As the app's screens say them. 0: how long ago; 1: the day; 2: day and time; 3: the time; 4: today or yesterday. */
+    private static String when(byte how, long at, long now) {
+        Date d = new Date(at * 1000);
+        switch (how) {
+            case 0: return DateUtils.getRelativeTimeSpanString(at * 1000, now * 1000, DateUtils.MINUTE_IN_MILLIS).toString();
+            case 1: return DateFormat.getDateInstance(DateFormat.MEDIUM).format(d);
+            case 2: return DateUtils.formatDateTime(app, at * 1000, DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME | DateUtils.FORMAT_ABBREV_MONTH);
+            case 3: return android.text.format.DateFormat.getTimeFormat(app).format(d);
+            default:
+                java.time.ZoneId here = java.time.ZoneId.systemDefault();
+                java.time.LocalDate day = java.time.Instant.ofEpochSecond(at).atZone(here).toLocalDate(), today = java.time.Instant.ofEpochSecond(now).atZone(here).toLocalDate();
+                return day.equals(today) ? "today" : day.equals(today.minusDays(1)) ? "yesterday" : null;
+        }
+    }
+
+    // ------------------------------------------------------------- jobs
+
+    private static final HashMap<Long, byte[]> came = new HashMap<>();
+    private static final ArrayList<Long> left = new ArrayList<>();
+    private static long last;
+    /** A dialog of the system's is in front, that the person was sent to: leaving the app for it does not lock (`inSystemDialog`). */
+    static volatile boolean away;
+
+    private static synchronized byte[] answer(long n) { return came.remove(n); }
+    private static synchronized void leave(long n) { byte[] had = came.remove(n); if (had == null) left.add(n); else wipe(had); }
+    private static void done(long n, byte[] a) {
+        synchronized (Phone.class) { if (left.remove(n)) { wipe(a); return; } came.put(n, a); }
+        tell(RANG);
+    }
+    private static byte[] said(byte what) { return new byte[] {what}; }
+    /** `what`, the length of `name`, `name`, and the rest: `b`, which is wiped here. */
+    private static byte[] said(byte what, String name, byte[] b) {
+        byte[] n = bytes(name);
+        byte[] out = ByteBuffer.allocate(5 + n.length + b.length).put(what).putInt(n.length).put(n).put(b).array();
+        wipe(b);
+        return out;
+    }
+
+    private interface Work { byte[] done() throws Exception; }
+
+    private static byte[] start(byte what, byte[] a, byte[] b) {
+        long n;
+        synchronized (Phone.class) { n = ++last; }
+        switch (what) {
+            case OPEN: pick(n, new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(b.length == 0 ? "*/*" : text(b)), read(a).getLong()); break;
+            case SAVE: {
+                String name = text(a), kind = java.net.URLConnection.guessContentTypeFromName(name);
+                send(n, new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(kind == null ? "application/octet-stream" : kind).putExtra(Intent.EXTRA_TITLE, name), i -> {
+                    try {
+                        if (i == null || i.getData() == null) return said(CANCELLED);
+                        write(i.getData(), b);
+                        return said(SAVED, called(i.getData()), new byte[0]);
+                    } finally { wipe(b); }
+                });
+                break;
+            }
+            case FOLDER: send(n, new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), i -> {
+                if (i == null || i.getData() == null) return said(CANCELLED);
+                Uri u = i.getData();
+                // Past this run of the app too: a backup goes there after every change.
+                app.getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                return said(FOLDER_IS, folder(u), bytes(u.toString()));
+            }); break;
+            case PHOTOS: photos(n, (int) Math.min(read(a).getLong(), 100)); break;
+            case SHARE:
+                done(n, said(go(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text(b)), null)) ? YES : FAILED));
+                wipe(b);
+                break;
+            case CAMERA: {
+                Main m = front;
+                if (m == null) { done(n, said(FAILED)); break; }
+                main.post(() -> m.leaveForCamera(() -> Eye.open(m, came -> done(n, said(came)))));
+                break;
+            }
+            // Android's own question whether Vulti is to fill; once it does, on Android 14 the page where passkeys are turned on as well.
+            case AUTOFILL: {
+                Uri me = Uri.parse("package:" + app.getPackageName());
+                android.view.autofill.AutofillManager m = app.getSystemService(android.view.autofill.AutofillManager.class);
+                boolean on = m != null && m.hasEnabledAutofillServices();
+                Intent page = !on ? new Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, me) : Build.VERSION.SDK_INT >= 34 ? new Intent(Settings.ACTION_CREDENTIAL_PROVIDER, me) : null;
+                done(n, said((page != null && go(page)) || go(new Intent(Settings.ACTION_SETTINGS)) ? YES : FAILED));
+                break;
+            }
+            case CAMERA_STOP: main.post(Eye::stop); done(n, said(YES)); break;
+            case NOTIFY: { Main m = front; if (m != null) main.post(m::askToNotify); done(n, said(YES)); break; }
+            default: beside.execute(() -> {
+                byte[] out;
+                try { out = work(what, a, b); } catch (Exception | OutOfMemoryError e) { out = said(what == PIXELS || what == CODE || what == PAGE || what == PHOTO || what == WRITE || what == WHERE ? NO : FAILED); }
+                wipe(a);
+                wipe(b);
+                done(n, out);
+            });
+        }
+        return ByteBuffer.allocate(8).putLong(n).array();
+    }
+
+    private static byte[] work(byte what, byte[] a, byte[] b) throws Exception {
+        switch (what) {
+            case CODE:
+            case PIXELS: return plain(image(b, (int) read(a).getLong()));
+            case PAGE: return plain(page(b, (int) read(a).getLong()));
+            case PNG:
+            case JPEG: {
+                ByteBuffer r = read(a);
+                Bitmap m = Bitmap.createBitmap(r.getInt(), r.getInt(), Bitmap.Config.ARGB_8888);
+                m.copyPixelsFromBuffer(ByteBuffer.wrap(b));
+                byte[] out = packed(m, what == PNG ? Bitmap.CompressFormat.PNG : Bitmap.CompressFormat.JPEG, 90);
+                m.eraseColor(0);
+                m.recycle();
+                return said(BYTES, "", out);
+            }
+            case PHOTO: {
+                // PhotoPrep.clean: smaller by a quarter until it fits. What compress writes says nothing but the picture and its colours.
+                long most = read(a).getLong();
+                for (int side = 4096; side >= 256; side = side * 3 / 4) {
+                    Bitmap m = image(b, side);
+                    byte[] j = packed(m, Bitmap.CompressFormat.JPEG, 85);
+                    m.recycle();
+                    if (j.length <= most) return said(BYTES, "", j);
+                    wipe(j);
+                }
+                return said(TOO_LARGE);
+            }
+            case WRITE: {
+                ByteBuffer r = read(a);
+                byte[] tree = new byte[r.getInt()], name = new byte[r.remaining() - tree.length];
+                r.get(tree).get(name);
+                replace(Uri.parse(text(tree)), text(name), b);
+                return said(YES);
+            }
+            case WHERE: return said(TEXT, folder(Uri.parse(text(b))), new byte[0]);
+            case FETCH: { ByteBuffer r = read(a); long most = r.getLong(); byte[] accept = new byte[r.remaining()]; r.get(accept); return said(BYTES, "", web(text(b), most, true, accept.length == 0 ? null : new String[] {"Accept", text(accept)})); }
+            case RANGE: return said(BYTES, "", web("https://api.pwnedpasswords.com/range/" + text(b), 1 << 20, false, "Add-Padding", "true", "User-Agent", "Vulti"));
+            default: return said(FAILED);
+        }
+    }
+
+    // ------------------------------------------------------------- pictures
+
+    /** PictureCodec.rgba: any image, upright, sRGB, its longest side at most `side`. */
+    private static Bitmap image(byte[] b, int side) throws IOException {
+        return ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(b)), (d, info, s) -> {
+            d.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+            d.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB));
+            int w = info.getSize().getWidth(), h = info.getSize().getHeight(), most = Math.max(w, h);
+            if (side > 0 && most > side) d.setTargetSize(Math.max(1, (int) (w * (double) side / most)), Math.max(1, (int) (h * (double) side / most)));
+        });
+    }
+
+    /** Width, height and the pixels over white, as the other devices draw them. The bitmap ends here. */
+    private static byte[] plain(Bitmap m) {
+        Bitmap argb = m.getConfig() == Bitmap.Config.ARGB_8888 ? m : m.copy(Bitmap.Config.ARGB_8888, false);
+        int w = argb.getWidth(), h = argb.getHeight();
+        byte[] out = new byte[9 + w * h * 4];
+        ByteBuffer.wrap(out).put(PIXELS_ARE).putInt(w).putInt(h);
+        int[] row = new int[w];
+        int at = 9;
+        for (int y = 0; y < h; y++) {
+            argb.getPixels(row, 0, w, 0, y, w, 1);
+            for (int p : row) {
+                int a = p >>> 24, gone = 255 * (255 - a);
+                out[at++] = (byte) (((p >> 16 & 255) * a + gone) / 255);
+                out[at++] = (byte) (((p >> 8 & 255) * a + gone) / 255);
+                out[at++] = (byte) (((p & 255) * a + gone) / 255);
+                out[at++] = -1;
+            }
+        }
+        Arrays.fill(row, 0);
+        if (argb != m) argb.recycle();
+        m.recycle();
+        return out;
+    }
+
+    private static byte[] packed(Bitmap m, Bitmap.CompressFormat how, int quality) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        m.compress(how, quality, out);
+        return out.toByteArray();
+    }
+
+    /** A PDF's first page, from memory alone (Preview.kt). */
+    private static Bitmap page(byte[] b, int side) throws Exception {
+        java.io.FileDescriptor fd = Os.memfd_create("vulti-page", OsConstants.MFD_CLOEXEC);
+        ParcelFileDescriptor file;
+        try {
+            for (int at = 0; at < b.length; ) at += Os.write(fd, b, at, b.length - at);
+            Os.lseek(fd, 0, OsConstants.SEEK_SET);
+            file = ParcelFileDescriptor.dup(fd);
+        } finally { Os.close(fd); }
+        try (PdfRenderer r = new PdfRenderer(file); PdfRenderer.Page p = r.openPage(0)) {
+            double k = side / (double) Math.max(p.getWidth(), p.getHeight());
+            Bitmap m = Bitmap.createBitmap(Math.max(1, (int) (p.getWidth() * k)), Math.max(1, (int) (p.getHeight() * k)), Bitmap.Config.ARGB_8888);
+            p.render(m, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+            return m;
+        }
+    }
+
+    // ------------------------------------------------------------- files
+
+    private interface Then { byte[] of(Intent i) throws Exception; }
+    private static final HashMap<Integer, Runnable1> waiting = new HashMap<>();
+    private interface Runnable1 { void of(Intent i); }
+    private static int asked = 100;
+
+    /** Another app's screen for the person, and what is made of its answer, beside the main thread. */
+    private static void send(long n, Intent i, Then then) {
+        main.post(() -> {
+            Main m = front;
+            int code = ++asked & 0x7fff;
+            if (m == null) { done(n, said(FAILED)); return; }
+            waiting.put(code, got -> beside.execute(() -> {
+                byte[] out;
+                try { out = then.of(got); } catch (Exception | OutOfMemoryError e) { out = said(FAILED); }
+                done(n, out);
+            }));
+            away = true;
+            try { m.startActivityForResult(i, code); } catch (ActivityNotFoundException | SecurityException e) { away = false; waiting.remove(code); done(n, said(FAILED)); }
+        });
+    }
+    static void back(int code, int result, Intent i) {
+        away = false;
+        Runnable1 r = waiting.remove(code);
+        if (r != null) r.of(result == Activity.RESULT_OK ? i : null);
+    }
+
+    private static void pick(long n, Intent how, long most) {
+        send(n, how, i -> {
+            if (i == null || i.getData() == null) return said(CANCELLED);
+            byte[] b = whole(i.getData(), most);
+            return b == null ? said(TOO_LARGE, called(i.getData()), new byte[0]) : said(FILE, called(i.getData()), b);
+        });
+    }
+
+    /** The system's photo picker: it needs no permission, and gives what is chosen alone. */
+    private static void photos(long n, int most) {
+        Intent how = Build.VERSION.SDK_INT >= 33 ? new Intent("android.provider.action.PICK_IMAGES").setType("image/*") : new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");
+        if (most > 1) { if (Build.VERSION.SDK_INT >= 33) how.putExtra("android.provider.extra.PICK_IMAGES_MAX", most); else how.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true); }
+        send(n, how, i -> {
+            List<Uri> all = new ArrayList<>();
+            if (i != null && i.getClipData() != null) for (int k = 0; k < i.getClipData().getItemCount() && k < most; k++) all.add(i.getClipData().getItemAt(k).getUri());
+            else if (i != null && i.getData() != null) all.add(i.getData());
+            List<byte[]> files = new ArrayList<>();
+            int size = 5, missed = 0;
+            for (Uri u : all) {
+                byte[] b = null;
+                try { b = whole(u, 256 << 20); } catch (IOException | RuntimeException e) { /* counted */ }
+                if (b == null) missed++; else { files.add(b); size += 4 + b.length; }
+            }
+            ByteBuffer out = ByteBuffer.allocate(size).put(PHOTOS_ARE).putInt(missed);
+            for (byte[] b : files) { out.putInt(b.length).put(b); wipe(b); }
+            return out.array();
+        });
+    }
+
+    /** Null: it is longer than `most`. */
+    private static byte[] whole(Uri u, long most) throws IOException {
+        try (InputStream in = app.getContentResolver().openInputStream(u)) { if (in == null) throw new IOException(); return whole(in, most, Long.MAX_VALUE); }
+    }
+    private static byte[] whole(InputStream in, long most, long until) throws IOException {
+        byte[] all = new byte[1 << 16];
+        int n = 0;
+        while (true) {
+            int k = in.read(all, n, all.length - n);
+            if (k < 0) break;
+            n += k;
+            if (System.nanoTime() > until) { wipe(all); throw new IOException(); }
+            if (n > most) { wipe(all); return null; }
+            if (n == all.length) { byte[] more = Arrays.copyOf(all, (int) Math.min(n * 2L, Integer.MAX_VALUE - 8)); wipe(all); all = more; }
+        }
+        byte[] out = Arrays.copyOf(all, n);
+        wipe(all);
+        return out;
+    }
+
+    private static void write(Uri u, byte[] b) throws IOException {
+        try (OutputStream out = app.getContentResolver().openOutputStream(u, "wt")) { if (out == null) throw new IOException(); out.write(b); }
+    }
+
+    private static String called(Uri u) {
+        try (Cursor c = app.getContentResolver().query(u, new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst() && c.getString(0) != null) return c.getString(0);
+        } catch (RuntimeException e) { /* it has none to say */ }
+        return "";
+    }
+
+    private static Uri top(Uri tree) { return DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree)); }
+    private static String folder(Uri tree) throws IOException { String s = called(top(tree)); if (s.isEmpty()) throw new IOException(); return s; }
+
+    /** Over the file of that name in the folder: a new one whole beside it first, so that a write that fails leaves the old one. */
+    private static void replace(Uri tree, String name, byte[] b) throws Exception {
+        android.content.ContentResolver r = app.getContentResolver();
+        Uri had = null;
+        try (Cursor c = r.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree)),
+                new String[] {DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME}, null, null, null)) {
+            while (c != null && c.moveToNext()) if (name.equals(c.getString(1))) had = DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0));
+        }
+        Uri part = DocumentsContract.createDocument(r, top(tree), "application/octet-stream", name + ".part");
+        if (part == null) throw new IOException();
+        try { write(part, b); } catch (IOException | RuntimeException e) { DocumentsContract.deleteDocument(r, part); throw e; }
+        if (had != null) DocumentsContract.deleteDocument(r, had);
+        DocumentsContract.renameDocument(r, part, name);
+    }
+
+    // ------------------------------------------------------------- the web
+
+    /** A whole reply with status 200, at most `most` long: no cache, no cookies, and by https alone (blood/ui_shell/fetch.blood). */
+    private static byte[] web(String at, long most, boolean redirects, String... headers) throws IOException {
+        long until = System.nanoTime() + 60_000_000_000L;
+        for (int hop = 0; hop < 10; hop++) {
+            URL u = new URL(at);
+            if (!u.getProtocol().equals("https") || u.getUserInfo() != null || u.getHost().isEmpty()) throw new IOException();
+            HttpURLConnection c = (HttpURLConnection) u.openConnection();
+            try {
+                c.setConnectTimeout(15_000);
+                c.setReadTimeout(15_000);
+                c.setUseCaches(false);
+                c.setInstanceFollowRedirects(false);
+                for (int i = 0; headers != null && i + 1 < headers.length; i += 2) c.setRequestProperty(headers[i], headers[i + 1]);
+                int code = c.getResponseCode();
+                if (redirects && code >= 301 && code <= 308 && c.getHeaderField("Location") != null) { at = new URL(u, c.getHeaderField("Location")).toString(); continue; }
+                if (code != 200 || c.getContentLengthLong() > most) throw new IOException();
+                byte[] b = whole(c.getInputStream(), most, until);
+                if (b == null) throw new IOException();
+                return b;
+            } finally { c.disconnect(); }
+        }
+        throw new IOException();
+    }
+}

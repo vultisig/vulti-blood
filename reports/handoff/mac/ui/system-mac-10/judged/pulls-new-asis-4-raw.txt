@@ -1,0 +1,34 @@
+dk NOT FOUND Got it
+dk NOT FOUND Got it
+dk COUNT Alpha, 3 items; Beta, 1 items; loose rows 30, drop rows 0
+dk J pull slow kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 0, bent 0 (0 points) | real 0 idle 108 | window 544,243 640x760 from-row 320,330 to-row 320,249 | the same at the release
+dk J pull slow kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 0, bent 0 (0 points) | real 0 idle 110 | window 544,243 640x760 from-row 320,330 to-row 320,249 | the same at the release
+dk J pull slow kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 0, bent 0 (0 points) | real 0 idle 112 | window 544,243 640x760 from-row 320,330 to-row 320,249 | the same at the release
+dk J pull slow kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 0, bent 0 (0 points) | real 0 idle 114 | window 544,243 640x760 from-row 320,330 to-row 320,249 | the same at the release
+dk J pull slow kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 0, bent 0 (0 points) | real 0 idle 116 | window 544,243 640x760 from-row 320,330 to-row 320,249 | the same at the release
+dk J pull slow kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 0, bent 0 (0 points) | real 0 idle 118 | window 544,243 640x760 from-row 320,330 to-row 320,249 | the same at the release
+dk J pull slow kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 0, bent 0 (0 points) | real 0 idle 120 | window 544,243 640x760 from-row 320,330 to-row 320,249 | the same at the release
+dk J pull slow kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 0, bent 0 (0 points) | real 0 idle 122 | window 544,243 640x760 from-row 320,330 to-row 320,249 | the same at the release
+dk J pull slow kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 0, bent 0 (0 points) | real 0 idle 124 | window 544,243 640x760 from-row 320,330 to-row 320,249 | the same at the release
+dk J pull slow kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 0, bent 0 (0 points) | real 0 idle 127 | window 544,243 640x760 from-row 320,330 to-row 320,249 | the same at the release
+dk J pull flick kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 0, bent 0 (0 points) | real 0 idle 129 | window 544,243 640x760 from-row 320,330 to-row 320,286 | the same at the release
+dk J pull flick kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 0, bent 0 (0 points) | real 0 idle 131 | window 544,243 640x760 from-row 320,330 to-row 320,286 | the same at the release
+dk J pull flick kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 0, bent 0 (0 points) | real 0 idle 133 | window 544,243 640x760 from-row 320,330 to-row 320,286 | the same at the release
+dk J pull flick kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 0, bent 0 (0 points) | real 0 idle 135 | window 544,243 640x760 from-row 320,330 to-row 320,286 | the same at the release
+dk J pull flick kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 0, bent 0 (0 points) | real 0 idle 137 | window 544,243 640x760 from-row 320,330 to-row 320,286 | the same at the release
+dk J pull flick kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 0, bent 0 (0 points) | real 0 idle 139 | window 544,243 640x760 from-row 320,330 to-row 320,286 | the same at the release
+dk J pull flick kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 0, bent 0 (0 points) | real 0 idle 141 | window 544,243 640x760 from-row 320,330 to-row 320,286 | the same at the release
+dk J pull flick kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 0, bent 0 (0 points) | real 0 idle 143 | window 544,243 640x760 from-row 320,330 to-row 320,286 | the same at the release
+dk J pull flick kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 0, bent 0 (0 points) | real 0 idle 145 | window 544,243 640x760 from-row 320,330 to-row 320,286 | the same at the release
+dk J pull flick kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 0, bent 0 (0 points) | real 0 idle 147 | window 544,243 640x760 from-row 320,330 to-row 320,286 | the same at the release
+dk J pull burst kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 0, bent 0 (0 points) | real 0 idle 149 | window 544,243 640x760 from-row 320,330 to-row 320,249 | the same at the release
+dk J pull burst kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 0, bent 0 (0 points) | real 0 idle 151 | window 544,243 640x760 from-row 320,330 to-row 320,249 | the same at the release
+dk J pull burst kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 0, bent 0 (0 points) | real 0 idle 153 | window 544,243 640x760 from-row 320,330 to-row 320,249 | the same at the release
+dk J pull burst kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 0, bent 0 (0 points) | real 0 idle 155 | window 544,243 640x760 from-row 320,330 to-row 320,249 | the same at the release
+dk J pull burst kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 0, bent 0 (0 points) | real 0 idle 158 | window 544,243 640x760 from-row 320,330 to-row 320,249 | the same at the release
+dk J pull burst kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 0, bent 0 (0 points) | real 0 idle 160 | window 544,243 640x760 from-row 320,330 to-row 320,249 | the same at the release
+dk J pull burst kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 0, bent 0 (0 points) | real 0 idle 162 | window 544,243 640x760 from-row 320,330 to-row 320,249 | the same at the release
+dk J pull burst kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 0, bent 0 (0 points) | real 0 idle 164 | window 544,243 640x760 from-row 320,330 to-row 320,249 | the same at the release
+dk J pull burst kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 0, bent 0 (0 points) | real 0 idle 166 | window 544,243 640x760 from-row 320,330 to-row 320,249 | the same at the release
+dk J pull burst kept | press taken 1, key 0 active 0, resigned in it 0, released yes, in the run 0, bent 0 (0 points) | real 0 idle 168 | window 544,243 640x760 from-row 320,330 to-row 320,249 | the same at the release
+dk COUNT Alpha, 23 items; Beta, 11 items; loose rows 0, drop rows 0

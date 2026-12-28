@@ -3,7 +3,7 @@
 For the queue. Nothing here has run on a Mac: the Mac's sources were compiled on Linux for arm64 up to Apple's linker, and the Objective-C was read over hand-written
 shapes. An experiment; test vaults only. **Never the released app, its ids (`org.vulti.app*`, `org.vulti.mac`, `org.vulti.shared`) or team 5BP27CHH4Y.**
 
-Needs first: patches 1 to 5 of `reports/ext/patches` on main, and the toolkit and std as for the app.
+Needs first: the four patches of `reports/ext/patches` on main, and the toolkit and std as for the app.
 
 ## From the owner, once
 Two development profiles on team **243DQ8379V**, each with the app group and keychain group `243DQ8379V.org.vulti.blood.screens.shared`:
@@ -33,7 +33,7 @@ loads a library only into a program of the same team. Send the linker's words if
 | 1 | sizes: `find OUT/*.app -type f -exec stat -f '%z %N' {} + \| sort -rn` | the whole, the library, both `.appex`, both helpers |
 | 2 | the same app the plain way (`bundle.sh --exe <blood build app.main>`): its start to the first frame, five times each, at a load under 2 | both medians. **If the library's start is slower by more than 10 ms the plain way stays** |
 | 3 | `otool -L` of `VultiAutoFill`; `codesign --verify --deep --strict` | the library by `@rpath`, no Swift library of ours; whole |
-| 4 | `harness-helpers/build.sh OUT2 relays`, then `mcp pending`, `mcp twice`, `mcp late`, `mcp update 50 1`, `host sizes`, `host sessions 300 1`, `mcp sessions 300 1` | mismatches: 0 each. The helpers changed (patch 3) and the Swift ones cannot be built on Linux |
+| 4 | `harness-helpers/build.sh OUT2 relays`, then `mcp pending`, `mcp twice`, `mcp late`, `mcp update 50 1`, `host sizes`, `host sessions 300 1`, `mcp sessions 300 1` | mismatches: 0 each. The helpers changed (`helpers.patch`) and the Swift ones cannot be built on Linux |
 | 5 | `mac/ui-shell/helpers-check.py` as before | the same as before |
 | 6 | `ls` of `~/Library/Group Containers/243DQ8379V.org.vulti.blood.screens.shared` while the app runs | `safari.sock` is there, mode 0600; a script that connects to it gets nothing |
 

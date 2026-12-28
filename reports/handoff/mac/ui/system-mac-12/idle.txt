@@ -1,0 +1,41 @@
+== id-activity.bin-1: retire, the rename to activity.bin held 60 s, then idle
+  the save is out, the list, as always
+   _NSSwiftProcessInfo: the clock moved 901 s
+  locked 23.3 s after the told idle; the save still held: True
+  the home says: nothing new
+  after the disk answered the home says: nothing new
+  files changed since before the edit: ['main/activity.bin', 'main/main.log', 'main/roster.json', 'slots/198d1d6244646d36b33071f47a69d3c9db5a00d81b6eab8ec18a65d8240ced91', 'slots/bb83919cdbff0f098dfdf9997b3b0b59cd8b595cc909fb31d2e29bee841f09b5'] alive True
+  unlocked: True ; rows of the entry in the list: 0 (0: it is retired)
+  THE EDIT IS THERE
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+== id-roster.json-1: retire, the rename to roster.json held 60 s, then idle
+  the save is out, the list, as always
+   _NSSwiftProcessInfo: the clock moved 901 s
+  locked 22.5 s after the told idle; the save still held: True
+  the home says: nothing new
+  after the disk answered the home says: nothing new
+  files changed since before the edit: ['main/activity.bin', 'main/main.log', 'main/roster.json', 'slots/198d1d6244646d36b33071f47a69d3c9db5a00d81b6eab8ec18a65d8240ced91', 'slots/bb83919cdbff0f098dfdf9997b3b0b59cd8b595cc909fb31d2e29bee841f09b5'] alive True
+  unlocked: True ; rows of the entry in the list: 0 (0: it is retired)
+  THE EDIT IS THERE
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+== id-slots-1: edit, the rename to slots/ held 60 s, then idle
+  the save is out, new words: none
+   _NSSwiftProcessInfo: the clock moved 901 s
+  locked 20.2 s after the told idle; the save still held: True
+  the home says: nothing new
+  after the disk answered the home says: nothing new
+  files changed since before the edit: ['main/main.log', 'main/roster.json', 'slots/bb83919cdbff0f098dfdf9997b3b0b59cd8b595cc909fb31d2e29bee841f09b5'] alive True
+  unlocked; row ['amber.example, ada-edited', 'amber.example, ada-edited'] page ['ada-edited', 'Retire']
+  THE EDIT IS THERE
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+== id-main.log-1: edit, the rename to main.log held 60 s, then idle
+  the save is out, new words: none
+   _NSSwiftProcessInfo: the clock moved 901 s
+  locked 20.5 s after the told idle; the save still held: True
+  the home says: nothing new
+  after the disk answered the home says: nothing new
+  files changed since before the edit: ['main/main.log', 'main/roster.json', 'slots/bb83919cdbff0f098dfdf9997b3b0b59cd8b595cc909fb31d2e29bee841f09b5'] alive True
+  unlocked; row ['amber.example, ada-edited', 'amber.example, ada-edited'] page ['ada-edited', 'Retire']
+  THE EDIT IS THERE
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+SUM [('idle("activity.bin",1,"retire")', True), ('idle("roster.json",1,"retire")', True), ('idle("slots/",1,"edit")', True), ('idle("main.log",1,"edit")', True)]

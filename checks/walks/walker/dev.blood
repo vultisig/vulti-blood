@@ -26,6 +26,14 @@ pub struct Dev {
     /// It was open, vault or decoy, when it was last looked at.
     was_open: bool = false
     noted: bool = false
+    /// It ended while something may have been on its way: a file's sealed bytes are written before its entry, as in the Swift app, and may be alone then.
+    strays: bool = false
+    /// How many copies there were before the step (`App.copies`): the mark of an older one stays for a while.
+    copies: u64 = 0
+    /// The form that this step saved.
+    form: Form = Form {}
+    /// Since when a Lock waits while the worker is held, as over a disk that never answers; 0: none does.
+    lock_at: u64 = 0
     /// How many writes were refused when the walk last drew by it (choose.blood).
     refusals: u64 = 0
     /// A write was refused, or the program killed, since then: what was on its way may be there or not.
@@ -34,6 +42,12 @@ pub struct Dev {
     real: bool = false
     /// Something was being deleted while the disk was ill.
     half: bool = false
+    /// The helpers' door, the asks at it that are not answered, and the logins that an agent was given (helpers.blood).
+    door: std.sync.Shared<std.sync.Mutex<app.doors.Table>>
+    waits: Vec<Waiting> = []
+    granted: Vec<str> = []
+    /// What the helpers were answered in this step, for the tally.
+    news: Vec<str> = []
 }
 
 /// What one entry of the vault says, without what the app changes by itself. `sum` is over all a person put in it.
@@ -64,12 +78,16 @@ pub fn Dev.new(n: u8, name: str) -> Dev fails { app.call.Fault } {
         paper: std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
         waiting: std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
         table: std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+        door: app.doors.desk()
     }
 }
 
 pub fn Dev.end(move d: Dev) {
-    let Dev { w, files, t, keys, paper, waiting, table, .. } = move d
+    let Dev { w, files, t, keys, paper, waiting, table, door, .. } = move d
     w.s.close()
+    app.system.end_agents(mut w.s)
+    app.system.close_front(mut w.s)
+    app.doors.end(move door)
     std.sync.Shared.release_mutex<app.device.Files>(move files)
     std.sync.Shared.release_mutex<Trouble>(move t)
     std.sync.Shared.release_mutex<app.device.Soft>(move keys)
@@ -203,9 +221,15 @@ fn field(mut w: app.walk.Walk, n: u64, text: str) { let _ = w.type_into("#$n", t
 fn at(a: [str], i: u64) -> str { if i < a.len() { a[i].clone() } else { "" } }
 
 /// One step. "": done. What begins with FAULT is one. `with`: what another device's screen shows, or a code that is kept.
-fn step(mut w: app.walk.Walk, a: [str], with: str, held: bool) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+fn step(mut w: app.walk.Walk, a: [str], with: str, held: bool, mut form: Form) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    // As the window does it before each message.
+    w.s.now = app.device.Now.seconds()
+    // Nobody comes to a form or a row under a help card.
+    let made_up = false
+    for x in ["add", "edit", "item", "look", "many", "note", "more", "dropped", "folder", "row", "code", "page", "move", "codes", "uncode"] { if x == at(a, 0) { made_up = true } }
+    if made_up { w.draw(); for x in pressables(w) { if x.0 == "Got it" { return "a help card lies over it" } }; if w.s.menu != 0 { return "a menu lies over it" } }
     let said = match at(a, 0) {
-        "press" => press(mut w, at(a, 1), std.num.parse_u64(at(a, 2)) ?? 0)
+        "press" => { if at(a, 1) == "Save" { form = Form.of(w.s) }; press(mut w, at(a, 1), std.num.parse_u64(at(a, 2)) ?? 0) }
         // By a part of its text, as the scripts of blood/ui_app do.
         "button" => w.press(at(a, 1))
         "type" => w.type_into("#${at(a, 1)}", at(a, 2))
@@ -221,6 +245,7 @@ fn step(mut w: app.walk.Walk, a: [str], with: str, held: bool) -> str needs { ap
                 out.push("\n    ${e.id[..6]} ${flat(e.host)} | ${flat(e.username)} | ${flat(e.password)}${if e.deleted { " DELETED" } else { "" }}${if e.retired_at > 0 { " retired" } else { "" }} made ${e.created_at} changed ${e.updated_at}")
                 for h in e.password_history { out.push(" < ${flat(h.password)}") }
             }
+            for e in w.s.open.contents.entries { if app.is_note(e) || e.file.is_some() { out.push("\n    ${e.id[..6]} text ${flat(e.notes)}${if e.file is .Some(f) { " file ${f.name} in \"${f.folder}\"" } else { "" }}") } }
             for p in w.s.open.contents.pending { out.push("\n    waits: ${flat(p.host)} | ${flat(p.username)} | ${flat(p.password)}, for ${p.matches.len()}") }
             out
         }
@@ -239,21 +264,162 @@ fn step(mut w: app.walk.Walk, a: [str], with: str, held: bool) -> str needs { ap
                 w.draw()
                 if !(w.s.sheet is .Login { .. }) { "no form" } else {
                     field(mut w, 0, at(a, 1)); field(mut w, 1, at(a, 2)); field(mut w, 2, at(a, 3)); field(mut w, 3, at(a, 4))
+                    form = Form.of(w.s)
                     let r = press(mut w, "Save", 0)
                     if r.is_empty() { "" } else { w.send(.Cancel); "Save: $r" }
                 }
             }
         }
         // which, password: Edit of one login of the list, its new password, Save.
-        "edit" => edit(mut w, std.num.parse_u64(at(a, 1)) ?? 0, at(a, 2))
+        "edit" => edit(mut w, std.num.parse_u64(at(a, 1)) ?? 0, at(a, 2), mut form)
         "item" => {
             if w.s.sheet != .None || w.s.screen != .Unlocked { "no list" } else {
                 w.s.path = []
                 w.send(.AddItem { kind: at(a, 1) })
                 w.draw()
                 for i in 2..std.num.max(a.len(), 2) { field(mut w, i - 2, at(a, i)) }
-                let r = press(mut w, "Save", 0)
+                form = Form.of(w.s)
+                    let r = press(mut w, "Save", 0)
                 if r.is_empty() { "" } else { w.send(.Cancel); "Save: $r" }
+            }
+        }
+        // One of the pages that hang on the list.
+        "page" => {
+            if w.s.screen != .Unlocked || w.s.sheet != .None { "no list" } else {
+                w.s.path = []
+                match at(a, 1) {
+                    "health" => w.send(.Health), "files" => w.send(.Items { msg: .Files { on: true } }), "settings" => w.send(.Settings)
+                    "sharing" => {
+                        w.s.path = [.Settings]
+                        w.send(.Sharing { msg: .Page { page: .Share } })
+                        // One of those it is shared with, a bot among them.
+                        let all = app.shares.state(w.s.open).members
+                        if !all.is_empty() && !at(a, 2).is_empty() { w.send(.Sharing { msg: .Page { page: .Member { id: all[(std.num.parse_u64(at(a, 2)) ?? 0) % all.len()].id.clone() } } }) }
+                    }
+                    "codes" => w.send(.Items { msg: .Ask { sheet: .ImportCodes } }), "activity" => w.send(.Items { msg: .Page { page: .Activity } })
+                    _ => ()
+                }
+                ""
+            }
+        }
+        // A setup key into the form of one login.
+        "code" => {
+            let all: Vec<str> = []
+            for e in w.s.open.contents.entries { if app.agents.is_login(e) { all.push(e.id.clone()) } }
+            if w.s.screen != .Unlocked || w.s.sheet != .None || all.is_empty() { "no login" } else {
+                w.s.path = []
+                w.send(.Open { id: all[(std.num.parse_u64(at(a, 1)) ?? 0) % all.len()].clone() })
+                w.draw()
+                if !press(mut w, "Edit", 0).is_empty() || !press(mut w, "Enter setup key", 0).is_empty() { w.send(.Cancel); "no setup key here" } else {
+                    field(mut w, 0, at(a, 2))
+                    let _ = press(mut w, "Add", 0)
+                    let _ = go(mut w, held)
+                    form = Form.of(w.s)
+                    let r = press(mut w, "Save", 0)
+                    if r.is_empty() { "" } else { w.send(.Cancel); w.send(.Cancel); "Save: $r" }
+                }
+            }
+        }
+        // The code of a login that has one, out again.
+        "uncode" => {
+            let id = ""
+            for e in w.s.open.contents.entries { if app.agents.is_login(e) && e.totp.is_some() { id = e.id.clone() } }
+            if w.s.screen != .Unlocked || w.s.sheet != .None || id.is_empty() { "no code" } else {
+                w.s.path = []
+                w.send(.Open { id })
+                w.draw()
+                if !press(mut w, "Edit", 0).is_empty() || !press(mut w, "Remove code", 0).is_empty() { w.send(.Cancel); "no such button" } else {
+                    form = Form.of(w.s)
+                    let r = press(mut w, "Save", 0)
+                    if r.is_empty() { "" } else { w.send(.Cancel); "Save: $r" }
+                }
+            }
+        }
+        // A new note with this text, left at once: it is saved when it is left.
+        "note" => {
+            if w.s.screen != .Unlocked || w.s.sheet != .None || w.s.saving() { "no list" } else {
+                w.s.path = []
+                w.send(.Items { msg: .Note { msg: .New } })
+                w.draw()
+                w.scene.input_with(mut w.s, .Commit { text: at(a, 1), composed: true }, app.draw, app.walk.on)
+                if w.s.items.note.with_text().is_empty() { "it takes no text" } else {
+                    // Typing stops, and it is saved; then a word more, and it is left.
+                    w.send(.Items { msg: .Note { msg: .Still { stamp: w.s.items.note.stamp } } })
+                    let _ = go(mut w, held)
+                    w.scene.input_with(mut w.s, .Commit { text: " more", composed: true }, app.draw, app.walk.on)
+                    w.send(.PageDone)
+                    ""
+                }
+            }
+        }
+        // A note that is there, opened, and more written at its end; or all of it taken out.
+        "more" => {
+            let all: Vec<str> = []
+            for e in w.s.open.contents.entries { if app.is_note(e) && !e.deleted { all.push(e.id.clone()) } }
+            if all.is_empty() || w.s.screen != .Unlocked || w.s.sheet != .None || w.s.saving() { "no note" } else {
+                w.s.path = []
+                w.send(.Open { id: all[(std.num.parse_u64(at(a, 1)) ?? 0) % all.len()].clone() })
+                w.draw()
+                if at(a, 2).is_empty() { let _ = key(mut w, "cmd a"); let _ = key(mut w, "back"); if w.s.items.note.with_text().is_empty() { form.emptied = w.s.items.note.id.clone() } }
+                else { let _ = key(mut w, "cmd down"); w.scene.input_with(mut w.s, .Commit { text: at(a, 2), composed: true }, app.draw, app.walk.on) }
+                let took = w.s.items.note.with_text().contains(at(a, 2))
+                w.send(.PageDone)
+                if took { "" } else { "it takes no text" }
+            }
+        }
+        // One of the files and notes into one of the folders, or out of all.
+        "move" => {
+            let all: Vec<str> = []
+            for e in w.s.open.contents.entries { if !e.deleted && app.folder_of(e).is_some() { all.push(e.id.clone()) } }
+            if w.s.screen != .Unlocked || w.s.sheet != .None || w.s.saving() || all.is_empty() { "nothing to move" } else {
+                w.s.path = []
+                let k = (std.num.parse_u64(at(a, 2)) ?? 0) % (w.s.items.tree.all.len() + 1)
+                let to = if k == 0 { "" } else { w.s.items.tree.all[k - 1].clone() }
+                let id = all[(std.num.parse_u64(at(a, 1)) ?? 0) % all.len()].clone()
+                form.moved = .Some((id.clone(), to.clone()))
+                w.send(.Items { msg: .MoveTo { id: id, folder: to } })
+                ""
+            }
+        }
+        // Import codes, from the file of the panel, to its last button.
+        "codes" => {
+            if w.s.screen != .Unlocked || w.s.sheet != .None || w.s.saving() { "no list" } else {
+                w.s.path = []
+                w.send(.Items { msg: .Ask { sheet: .ImportCodes } })
+                w.send(.Items { msg: .PickCodes })
+                let _ = go(mut w, held)
+                w.draw()
+                for p in pressables(w) { if p.0.starts_with("Import") || p.0.starts_with("Add ") || p.0 == "Add" || p.0 == "Save" { let _ = press(mut w, p.0, p.1); break } }
+                ""
+            }
+        }
+        // Files dropped on the list.
+        "dropped" => { if w.s.screen != .Unlocked || w.s.sheet != .None { "no list" } else { w.send(.Items { msg: .Dropped { paths: [if at(a, 1) == "picture" { "/tmp/picture.png" } else { "/tmp/notes.txt" }] } }); let _ = go(mut w, held); if w.s.sheet == (app.Sheet.Items { sheet: .File { id: "" } }) { press(mut w, "Save", 0) } else { "" } } }
+        "folder" => {
+            if w.s.screen != .Unlocked || w.s.sheet != .None { "no list" } else {
+                w.s.path = []
+                w.send(.Items { msg: .Files { on: true } })
+                w.send(.Items { msg: .Ask { sheet: .NewFolder { inside: "" } } })
+                w.draw()
+                field(mut w, 0, at(a, 1))
+                w.send(.Items { msg: .Go })
+                if w.s.sheet == .None { "" } else { w.send(.Cancel); "no folder" }
+            }
+        }
+        // The menu of a row by the right button, which is not in the tree: entry or folder so and so, its line so and so.
+        "row" => {
+            if w.s.screen != .Unlocked || w.s.sheet != .None || w.s.menu != 0 { "no list" } else {
+                let (n, k) = (std.num.parse_u64(at(a, 2)) ?? 0, std.num.parse_u64(at(a, 3)) ?? 0)
+                let of: Option<app.RowOf> = if at(a, 1) == "folder" { if w.s.items.tree.all.is_empty() { .None } else { .Some(.Folder { path: w.s.items.tree.all[n % w.s.items.tree.all.len()].clone() }) } }
+                    else if w.s.open.contents.entries.is_empty() { .None } else { .Some(.Entry { id: w.s.open.contents.entries[n % w.s.open.contents.entries.len()].id.clone() }) }
+                if of is .None { "nothing there" } else {
+                    let x = of ?? { return "nothing there" }
+                    w.send(.Items { msg: .Row { msg: .Open { of: x, x: 60.0, y: 160.0 } } })
+                    let all: Vec<app.Msg> = []
+                    for c in app.row_choices(w.s) { if c.on { if c.msg is .Some(m) { all.push(m.clone()) }; for d in c.more { if d.on { if d.msg is .Some(m) { all.push(m.clone()) } } } } }
+                    w.send(.Items { msg: .Row { msg: .Gone } })
+                    if all.is_empty() { "an empty menu" } else { w.send(all[k % all.len()].clone()); "" }
+                }
             }
         }
         // So many logins in one save, two and three of some sites: as an import does it.
@@ -313,7 +479,7 @@ fn home(mut w: app.walk.Walk) {
     }
 }
 
-fn edit(mut w: app.walk.Walk, n: u64, password: str) -> str {
+fn edit(mut w: app.walk.Walk, n: u64, password: str, mut form: Form) -> str {
     if w.s.screen != .Unlocked || w.s.sheet != .None { return "no list" }
     let all: Vec<str> = []
     for e in w.s.open.contents.entries { if app.agents.is_login(e) { all.push(e.id.clone()) } }
@@ -323,17 +489,18 @@ fn edit(mut w: app.walk.Walk, n: u64, password: str) -> str {
     w.draw()
     if !press(mut w, "Edit", 0).is_empty() { return "no Edit" }
     field(mut w, 2, password)
-    let r = press(mut w, "Save", 0)
+    form = Form.of(w.s)
+                    let r = press(mut w, "Save", 0)
     if r.is_empty() { "" } else { w.send(.Cancel); "Save: $r" }
 }
 
-fn step_in(mut d: Dev, a: [str], with: str, held: bool) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } { provide { Slow(d.waiting, d.t) } { step(mut d.w, a, with, held) } }
+fn step_in(mut d: Dev, a: [str], with: str, held: bool) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } { provide { Slow(d.waiting, d.t) } { if a[0] == "browser" || a[0] == "agent" || a[0] == "link" || a[0] == "bot" || a[0] == "botask" { return d.helper(a, held) }; let f = Form {}; let r = step(mut d.w, a, with, held, mut f); d.form = f; r } }
 fn end_in(mut d: Dev, bye: bool) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } { provide { Slow(d.waiting, d.t) } { if bye { d.w.s.say_bye() }; d.w.s.end_app(); app.device.Keys.let_go(); app.device.Keys.done() } }
 
 /// The step on this device, with all it stands on.
 pub fn Dev.act(mut d: Dev, a: [str], with: str, net: std.sync.Shared<std.sync.Mutex<Net>>, dice: std.sync.Shared<std.sync.Mutex<Dice>>) -> str needs { std.sys.Fs, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let held = d.holds()
-    provide { Lot(dice), Lots(dice), app.filer.Clerk(d.files), Bad(d.files, d.t), app.device.Guarded(d.keys), app.device.Scrap(d.paper), Air(net, d.name.clone(), d.t), app.device.Png, app.device.Tray("none"), Hands(d.t) } {
+    provide { Lot(dice), Lots(dice), Panels(d.files, d.table), Bad(d.files, d.t), app.device.Guarded(d.keys), app.device.Scrap(d.paper), Air(net, d.name.clone(), d.t), app.device.Png, app.device.Tray("none"), Hands(d.t) } {
         step_in(mut d, a, with, held)
     }
 }
@@ -345,6 +512,7 @@ pub fn Dev.start(mut d: Dev, net: std.sync.Shared<std.sync.Mutex<Net>>, dice: st
     let s = app.App.new(app.words.Words.english())
     provide { Bad(d.files, d.t), Hands(d.t) } { s.now = app.device.Now.seconds(); s.load() }
     app.system.seen_help(mut s)
+    let _ = app.system.open_front(mut s, d.door)
     d.w = app.walk.Walk.new(move s, "")
     d.up = true
     d.act(["turn"], "", net, dice)
@@ -354,22 +522,34 @@ pub fn Dev.start(mut d: Dev, net: std.sync.Shared<std.sync.Mutex<Net>>, dice: st
 pub fn Dev.kill(mut d: Dev, net: std.sync.Shared<std.sync.Mutex<Net>>, dice: std.sync.Shared<std.sync.Mutex<Dice>>) needs { std.sys.Fs, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     d.mode(DEAD, 0)
     d.hold(false)
+    d.strays = true
     std.sync.Shared.with_mutex<Net, ()>(net, |mut n: Net| n.gone(d.name, true))
     // What jobs were out is ended, so that this program does not grow: a real one ends with its memory.
     d.w.s.close()
     provide { Lot(dice), Lots(dice), app.host.Quiet, Bad(d.files, d.t), app.device.Guarded(d.keys), app.device.Scrap(d.paper), Air(net, "nobody", d.t), app.device.Png, app.device.Tray("none"), Hands(d.t) } {
         end_in(mut d, false)
     }
+    app.system.end_agents(mut d.w.s)
+    app.system.close_front(mut d.w.s)
+    // Nobody hears an answer any more; and an agent asks for its access anew.
+    d.waits = []
+    d.granted = []
     d.up = false
 }
 
 /// The app is told to end, as by Quit.
 pub fn Dev.quit(mut d: Dev, net: std.sync.Shared<std.sync.Mutex<Net>>, dice: std.sync.Shared<std.sync.Mutex<Dice>>) needs { std.sys.Fs, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     d.hold(false)
+    d.strays = true
     provide { Lot(dice), Lots(dice), app.host.Quiet, Bad(d.files, d.t), app.device.Guarded(d.keys), app.device.Scrap(d.paper), Air(net, d.name.clone(), d.t), app.device.Png, app.device.Tray("none"), Hands(d.t) } {
         end_in(mut d, true)
     }
     std.sync.Shared.with_mutex<Net, ()>(net, |mut n: Net| n.gone(d.name, true))
+    app.system.end_agents(mut d.w.s)
+    app.system.close_front(mut d.w.s)
+    // Nobody hears an answer any more; and an agent asks for its access anew.
+    d.waits = []
+    d.granted = []
     d.up = false
 }
 
@@ -397,6 +577,7 @@ pub fn Dev.facts(d: Dev) -> Vec<Fact> {
         if e.deleted { continue }
         let x = e.twin()
         x.updated_at = 0
+        x.created_at = 0
         let f = app.session.frame(x)
         out.push(Fact { id: e.id.clone(), sum: std.enc.hex_str(std.crypto.sha256(f)[..8]), at: e.updated_at, what: if e.item is .Some(it) { "${it.kind} ${flat(it.title)}" } else if e.file is .Some(_) { "file" } else { flat(e.host) }, login: if e.item.is_none() && e.file.is_none() { "${e.host}|${e.username}" } else { "" }, password: e.password.clone() })
         f.zeroize()

@@ -1,0 +1,33 @@
+SCRATCH/e11/bin-fork/blood
+blood 0.0.23 (#a6b7e1c4, store vintage #ce5d0f30)
+== vb
+gathered 181 files, 225 copies left out
+331 functions of the core, called as Blood; 172 wait for an object in use
+workspace rc 0
+total 128
+-rw-r--r--@ 1 dev  wheel  61880 Dec 28 00:11 libvulti_keys.a
+ok: built app.main -> SCRATCH/e101/vulti-vb
+app rc 0
+== vb-look
+gathered 181 files, 225 copies left out
+331 functions of the core, called as Blood; 172 wait for an object in use
+workspace rc 0
+total 128
+-rw-r--r--@ 1 dev  wheel  61880 Dec 28 00:12 libvulti_keys.a
+ok: built app.main -> SCRATCH/e101/vulti-vb-look
+app rc 0
+/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip: warning: changes being made to the file will invalidate the code signature in: SCRATCH/e101/look/Vulti Blood Site.app/Contents/MacOS/vulti-blood
+SCRATCH/e101/look/Vulti Blood Site.app: replacing existing signature
+the signature is whole: yes
+the identifier is org.vulti.blood.site: yes
+hardened runtime: yes
+the team is 243DQ8379V: yes
+no name of the real app: yes
+app: SCRATCH/e101/look/Vulti Blood Site.app
+bundle rc 0
+ok: check
+ok: built mcp.main -> SCRATCH/e101/helpers/vulti-mcp
+ok: built native_host.main -> SCRATCH/e101/helpers/vulti-native-host
+built SCRATCH/e101/helpers/vulti-mcp and SCRATCH/e101/helpers/vulti-native-host for the folder Vulti Blood Screens
+helpers rc 0
+ 0:13  up 3 days, 17:40, 4 users, load averages: 8.45 10.89 21.14

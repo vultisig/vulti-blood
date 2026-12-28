@@ -208,7 +208,7 @@ pub fn draw_import(s: App, mut v: ui.View<Msg>, p: app.bring.Plan, c: app.look.I
                 if s.sharing.file_gone { app.look.say(mut v, "gone", s.t("Moved to the Trash"), app.look.BODY, ui.FACE_REGULAR, c.soft) }
                 else { row_button(s, mut v, "trash", "Move CSV to Trash", .Danger, !s.sharing.busy, c, .Sharing { msg: .TrashImport }) }
             }
-            footer(mut v, "why", "${s.words.with("{0} holds every password in plain text.", [p.source.clone()])} ${s.t(if s.sharing.file_gone { "Empty the Trash too." } else { "Delete it now that the logins are in Vulti." })}", c)
+            footer(mut v, "why", "${s.words.with("{0} holds every password in plain text.", [p.source.clone()])} ${s.t(if s.sharing.file_gone { "Empty the Trash too." } else { "Delete it now that the logins are in Vulti." })}".trim(), c)
             return
         }
         v.col("in", ui.Box { gap: 14.0 }) { mut v =>

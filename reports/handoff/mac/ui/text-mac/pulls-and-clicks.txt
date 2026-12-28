@@ -1,0 +1,59 @@
+04:53:34 raw pull pulls 1
+pulls-pull-asis-1-raw
+   pull slow {'kept': 10, 'key at the press': 0}
+   pull flick {'kept': 10, 'key at the press': 0}
+   pull burst {'kept': 10, 'key at the press': 0}
+  idle after 12 s, load 3.70 5.09 5.44
+04:55:08 raw pull pulls 2
+pulls-pull-asis-2-raw
+   pull slow {'kept': 10, 'key at the press': 0}
+   pull flick {'kept': 10, 'key at the press': 0}
+   pull burst {'kept': 10, 'key at the press': 0}
+  idle after 104 s, load 4.07 4.85 5.30
+04:56:40 raw pull pulls 3
+pulls-pull-asis-3-raw
+   pull slow {'kept': 10, 'key at the press': 0}
+   pull flick {'kept': 10, 'key at the press': 0}
+   pull burst {'kept': 10, 'key at the press': 0}
+  idle after 196 s, load 3.57 4.48 5.11
+04:58:12 real pull taps 1
+taps-pull-front-1-real
+   tap-held {'kept': 89, 'kept with a resign': 11, 'key at the press': 66}
+   tap-together {'kept': 100, 'key at the press': 66}
+  idle after 388 s, load 3.67 4.10 4.82
+05:01:24 real pull pulls 1
+pulls-pull-front-1-real
+   pull slow {'kept': 6, 'kept with a resign': 4, 'key at the press': 3}
+   pull flick {'kept': 8, 'kept with a resign': 2, 'key at the press': 8}
+   pull burst {'kept': 10, 'key at the press': 9}
+  idle after 480 s, load 4.11 4.10 4.74
+05:02:56 real pull pulls 2
+pulls-pull-front-2-real
+   pull slow {'kept': 4, 'kept with a resign': 6, 'key at the press': 5}
+   pull flick {'kept': 8, 'kept with a resign': 2, 'key at the press': 8}
+   pull burst {'kept': 10, 'key at the press': 7}
+  idle after 573 s, load 3.27 3.81 4.56
+05:04:29 real pull pulls 3
+pulls-pull-front-3-real
+   pull slow {'kept': 4, 'kept with a resign': 6, 'key at the press': 8}
+   pull flick {'kept': 7, 'kept with a resign': 3, 'key at the press': 8}
+   pull burst {'kept': 10, 'key at the press': 5}
+  idle after 665 s, load 3.14 3.64 4.41
+05:06:01 real pull pulls 4
+pulls-pull-front-4-real
+   pull slow {'kept': 3, 'kept with a resign': 7, 'key at the press': 6}
+   pull flick {'kept': 10, 'key at the press': 6}
+   pull burst {'kept': 10, 'key at the press': 8}
+  idle after 758 s, load 3.84 3.74 4.38
+05:07:34 raw pull pulls 4
+pulls-pull-asis-4-raw
+   pull slow {'kept': 10, 'key at the press': 0}
+   pull flick {'kept': 10, 'key at the press': 0}
+   pull burst {'kept': 10, 'key at the press': 0}
+  idle after 850 s, load 4.04 3.85 4.35
+05:09:06 raw pull taps 1
+taps-pull-asis-1-raw
+   tap-held {'kept': 100, 'key at the press': 0}
+   tap-together {'kept': 100, 'key at the press': 0}
+  idle after 1043 s, load 3.20 3.56 4.12
+05:12:19 all done

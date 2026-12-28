@@ -5,7 +5,7 @@ With TEXT only the copies with it in their name."""
 import concurrent.futures, os, pathlib, queue, shutil, subprocess, sys
 blood, db, w = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3])
 ONLY = sys.argv[4] if len(sys.argv) > 4 else ""
-PARTS = {"bquic/tls": "bquic/tls/raw_key_tests.blood", "relay": "relay/relay_tests.blood", "bquic": "bquic/raw_endpoint_tests.blood", "relay/stay": "relay/stay_tests.blood", "link": "link/link_tests.blood"}
+PARTS = {"bquic/tls": "bquic/tls/raw_key_tests.blood", "relay": "relay/relay_tests.blood", "bquic": "bquic/raw_endpoint_tests.blood", "relay/stay": "relay/stay_tests.blood", "link": "link/link_tests.blood", "net/tls": "net/tls/exporter_tests.blood"}
 RANDOM = [
     ("a connection's seed comes from the endpoint's", "endpoint_receive.blood", "if !is_raw { secrets.seed = make_secret(mut e) } else if !(take_random(mut e, mut secrets.seed) && take_random(mut e, mut secrets.fresh))", "secrets.seed = make_secret(mut e)\n    if is_raw && !take_random(mut e, mut secrets.fresh)"),
     ("a client is taken without any", "endpoint.blood", "    if e.random.len() < 32 { return false }\n", "    if e.random.len() < 32 { return true }\n"),
@@ -13,6 +13,8 @@ RANDOM = [
     ("the same bytes for all", "endpoint.blood", "    e.random.truncate(at)\n", ""),
 ]
 RELAY = [
+    ("the login signs the second half", "client.blood", "ed25519_sign_bytes(both[..16])", "ed25519_sign_bytes(both[16..])"),
+    ("the login shows the first half", "client.blood", "login.push_bytes(both[16..])", "login.push_bytes(both[..16])"),
     ("version 3 signs no URL", "client.blood", "if version is .V3 { .Some(c.url.canonical()) } else { .None }", ".None"),
     ("version 2 signs the URL", "client.blood", "if version is .V3 {", "if version is .V3 | .V2 {"),
     ("version 3 alone is offered", "frames.blood", '"iroh-relay-v3, iroh-relay-v2, iroh-relay-v1"', '"iroh-relay-v3"'),
@@ -64,6 +66,8 @@ STAY = [
     ("any number of packets waits", "held.blood", "if h.packets.len() < HELD_MOST {", "if true {"),
 ]
 LINK = [
+    ("the login isn't by TLS", "link.blood", "if some { .Some(exported) } else { .None }", ".None"),
+    ("exported for nobody in particular", "link.blood", "LOGIN_LABEL, l.client.id(),", 'LOGIN_LABEL, b"",'),
     ("http to anywhere", "link.blood", "if !url.is_local() { fail .NoTls }", ""),
     ("the client's bytes for TLS too", "link.blood", "random[32..])", "random[..96])"),
     ("TLS's bytes for the client too", "link.blood", "random[..32])", "random[32..64])"),
@@ -77,6 +81,12 @@ TIMERS = [
     ("a slow way is probed as any", "iroh_timers.blood", "if rtt.smoothed.ns > SLOW_RTT_NS {", "if false {"),
     ("no heartbeat", "iroh_timers.blood", "if !c.is_iroh || !c.connected { return .None }", "if !c.is_iroh || c.connected { return .None }"),
     ("a heartbeat before there is a connection", "iroh_timers.blood", "if !c.is_iroh || !c.connected {", "if !c.is_iroh {"),
+]
+EXPORT = [
+    ("the context itself, not its hash", "exporter.blood", "hash_into(hash, context, mut digest[0..n])", "hash_into(hash, \"\", mut digest[0..n])"),
+    ("another word than exporter", "exporter.blood", '"exporter", digest', '"exported", digest'),
+    ("the label left out", "exporter.blood", "derive_secret(hash, master, label,", 'derive_secret(hash, master, "a",'),
+    ("one step too few", "exporter.blood", "hkdf_expand_label(hash, secret[0..n],", "hkdf_expand_label(hash, master,"),
 ]
 def run(part, w, db):
     r = subprocess.run([blood, "--db", db, "test", "--release", PARTS[part]], cwd=w, capture_output=True, text=True, timeout=200, env=dict(os.environ, BLOOD_JOBS="1", BLOOD_CACHE_DIR=db + ".cache"))
@@ -102,7 +112,7 @@ def one(part, name, file, old, new):
         ran = "executed=" in out and "refused=0" in out
         return (code and ran, f"{'caught' if code and ran else 'MISSED' if ran else 'NOT BUILT'}: {name}: {out.strip().splitlines()[-1][:110]}")
     finally: copies.put((c, d))
-ALL = (("bquic/tls", CASES), ("bquic", RANDOM + TIMERS), ("relay", RELAY), ("relay/stay", STAY), ("link", LINK))
+ALL = (("bquic/tls", CASES), ("bquic", RANDOM + TIMERS), ("relay", RELAY), ("relay/stay", STAY), ("link", LINK), ("net/tls", EXPORT))
 work = [(p, None, None, None, None) for p, _ in ALL] + [(p, *c) for p, cs in ALL for c in cs if ONLY in c[0]]
 with concurrent.futures.ThreadPoolExecutor(4) as pool: got = list(pool.map(lambda a: one(*a), work))
 for _, text in got: print(text)

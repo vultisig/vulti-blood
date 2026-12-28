@@ -1,0 +1,151 @@
+== first start sheet
+  AXWindow Vulti
+  AXGroup How Vulti works
+  AXHeading How Vulti works
+  AXStaticText Your vault lives on 3 devices, or on 2 and an emergency key. Each holds one key piece.
+  AXStaticText Any 2 pieces together unlock it. One alone can't, so a lost device is safe.
+  AXStaticText To unlock, scan your other device's code, then Touch ID.
+  AXButton Got it
+== locked home
+  AXWindow Vulti
+  AXStaticText software key
+  AXHeading VULTI
+  AXTextField Site, App or File
+  AXButton Get
+  AXPopUpButton Add
+  AXButton Help: While locked
+  AXButton Unlock
+  AXButton Scan
+  AXStaticText Needs your key
+  AXButton Help: Unlocking
+  AXStaticText Version 26.6 (1)
+  AXButton Inbox
+== locked home > Help: While locked
+  AXWindow Vulti
+  AXGroup While locked
+  AXHeading While locked
+  AXStaticText Get finds a login without unlocking, with just Touch ID.
+  AXStaticText Add saves now. It joins the vault at the next unlock.
+  AXButton Got it
+== locked home > Help: Unlocking
+  AXWindow Vulti
+  AXGroup Unlocking
+  AXHeading Unlocking
+  AXStaticText Unlock, type your vault name, then Touch ID. A code appears.
+  AXStaticText Scan it with another device. Changes sync while both are open.
+  AXButton Got it
+== list
+  AXWindow Vulti
+  AXStaticText software key
+  AXButton Lock
+  AXHeading Vulti
+  AXPopUpButton Sort
+  AXPopUpButton Show
+  AXButton Inbox
+  AXButton Settings
+  AXTextField Search
+  AXRadioButton blood test one / 1
+  AXRadioButton shared / 0
+  AXRadioButton decoy / 0
+  AXButton Help: Your vault
+  AXRadioButton Passwords / 1
+  AXRadioButton Files / 0
+  AXStaticText No backup yet. Your keys don't hold your passwords; a backup does.
+  AXButton Back up
+  AXButton Not now
+  AXButton Password health
+  AXHeading Recent
+  AXButton ivykeys.example, ada@example.com, Passkey
+  AXButton reuse.example, carl
+  AXButton amber.example, ada@mail.example
+  AXButton TestNet, Wi-Fi
+  AXButton Test Bank Visa •• 1111, Card
+  AXHeading A
+  AXButton aldergrove-bank.example, ada.example
+  AXButton amber.example, ada@mail.example
+  AXHeading B
+  AXButton briargames.example, ada_plays
+  AXHeading C
+  AXButton cedarclub.example, ada
+  AXHeading F
+  AXPopUpButton Add
+  AXStaticText Opened with your key
+  AXButton Add device
+  AXButton fernmail.example, ada@example.com
+  AXHeading H
+  AXButton harbour.example, 2 accounts
+  AXHeading I
+  AXHeading L
+  AXButton larktravel.example, ada@example.com
+  AXHeading M
+  AXButton mossvideo.example, ada
+  AXHeading O
+  AXButton oakshop.example, ada@example.com
+  AXHeading P
+  AXButton pineforum.example, ada
+  AXHeading R
+  AXButton reedmusic.example, ada
+  AXHeading T
+  AXHeading W
+  AXButton willownews.example, ada.reader
+== list > Help: Your vault
+  AXWindow Vulti
+  AXGroup Your vault
+  AXHeading Your vault
+  AXStaticText Changes sync with your other device while both are open.
+  AXStaticText Logins added while locked join the vault here.
+  AXButton Got it
+== Settings
+  AXWindow Vulti
+  AXStaticText software key
+  AXGroup Settings
+  AXHeading Settings
+  AXCheckBox Remind me about unsynced passwords / 1
+  AXHeading AutoFill
+  AXButton Safari and apps, Turn on Vulti in System Settings › General › AutoFill & Passwords.
+  AXStaticText Safari extension
+  AXStaticText Get, Search and Save from Safari's toolbar. Nothing to download.
+  AXButton Add
+  AXStaticText Chrome, Edge, Brave, Arc and Firefox
+  AXStaticText Add the Vulti extension from this Mac, nothing to download. Each fill asks for Touch ID.
+  AXButton Brave
+  AXButton Help: Vulti in Chrome, Edge, Brave, Arc and Firefox
+  AXHeading SSH agent
+  AXCheckBox SSH agent, ssh and git sign with your SSH keys through Vulti. Vulti stays in the menu bar and opens at login. / 0
+  AXHeading Password health
+  AXCheckBox Check for breached passwords / 0
+  AXStaticText Sends Have I Been Pwned the first 5 characters of each password's SHA-1 hash, never the password, and compares the rest here.
+  AXButton Sharing, Off
+  AXHeading Decoy
+  AXCheckBox Use retired logins as decoy, The decoy vault also shows every retired login. / 1
+  AXHeading This vault
+  AXStaticText Name
+  AXStaticText blood test one
+  AXButton Edit
+  AXStaticText This device, This device
+  AXStaticText Key storage
+  AXStaticText Software
+  AXButton Activity, Unlocks, Gets and changes, on each device
+  AXButton Add device
+  AXButton Help: Replacing a device
+  AXStaticText Adds a second device. Needs only the new one. Your code and key stop working.
+  AXButton Backup and export, Encrypted backup, CSV, emergency key
+  AXButton Delete vault
+  AXStaticText This is the vault's only device. Only a backup and the code and the key bring it back.
+  AXHeading About
+  AXButton Docs
+  AXButton Privacy
+  AXButton Terms
+  AXStaticText Version
+  AXStaticText 26.6 (1)
+  AXButton Done
+== Settings > Help: Vulti in Chrome, Edge, Brave, Arc and Firefox
+  AXWindow Vulti
+  AXGroup Vulti in Chrome, Edge, Brave, Arc and Firefox
+  AXHeading Vulti in Chrome, Edge, Brave, Arc and Firefox
+  AXStaticText In Settings, AutoFill, click your browser for its steps: nothing to download. Its button sits in the toolbar.
+  AXStaticText On a login page, click it or press ⌘⇧L, then Touch ID. That site only.
+  AXStaticText After you sign in, it offers to save the login to Vulti.
+  AXButton Got it
+== Settings > Help: Replacing a device
+  (nothing opened: pressed)

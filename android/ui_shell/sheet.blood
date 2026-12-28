@@ -1,0 +1,709 @@
+// What Vulti shows over another app: AutoFill's sheet (FillActivity.kt), a page's address that was shared (ShareActivity.kt), and what comes before
+// either has to be drawn. The rules are `app.fill`'s; here is what a phone does otherwise: every login of the page's site goes back at once, for the
+// person to choose among under the field; an app is no site, and gets a site's logins once the site or the person says so (AppLinks.kt).
+//
+//     let s = Sheet.open(line, words)     `line`: from FillActivity.java
+//     begin(mut s, now)                   what there is to do first
+//     s.errand                            then `do_errand` on a thread that may wait for the person, and `landed`
+//     s.over                              what goes back to Java, once; none of it was drawn, mostly
+namespace app.fill
+
+/// The app a form is in: its package, its name, and the SHA-256 of its certificates in small hex digits. `past`: those it had before.
+@derive(Eq) pub struct Caller { package: str, label: str, signers: Vec<str>, past: Vec<str> }
+/// "This app gets this site's logins." `site`: as `site_key`.
+@derive(Eq) pub struct AppLink { package: str, signers: Vec<str>, site: str }
+
+/// What a site's own file says of an app.
+@derive(Copy, Eq) pub enum Says { Listed, OtherSigner, NotListed, Unreachable }
+
+pub enum Errand {
+    Site { site: str }
+    /// The site an app is linked to, or `page`'s, or what its name says.
+    OfApp { by: Caller, page: str, guess: str, pick: bool }
+    Named { query: str }
+    Ask { site: str, by: Caller }
+    Link { site: str, by: Caller }
+    /// A passkey: a new one, or a signature with the one that was picked.
+    Passkey { wish: Wish }
+}
+/// SECRET.
+pub struct Brought { asked: bool = false, found: Vec<app.quick.Found> = [], linked: str = "", says: Option<Says> = .None, links: Option<(Vec<u8>, str)> = .None, exists: bool = false, key: Option<vault.entry.Passkey> = .None }
+pub fn Brought.wipe(mut b: Brought) { app.quick.wipe(mut b.found); if std.mem.replace(mut b.key, .None) is .Some(k) { let x = k; x.private_key.zeroize() } }
+
+/// What the form takes. `boxes`: a row of one-character fields.
+@derive(Copy, Eq) pub struct Takes { user: bool = false, password: bool = false, code: bool = false, boxes: u64 = 0 }
+
+/// A login for the form. SECRET.
+pub struct Given { username: str, password: str, code: str, account: str, recent: bool }
+/// `Logins`: for the form. `one`: the person chose it out of a list, and no other is offered. `Add`: the app's own form, with this page.
+/// `Passkey`: the browser's answer. `Failed`: there is none to give, which is not the person's no.
+pub enum Over { Nothing, Failed, Logins { all: Vec<Given>, one: bool }, Add { site: str, page: str }, Passkey { json: str } }
+pub fn Over.wipe(mut o: Over) { if move std.mem.replace(mut o, .Nothing) is .Logins { all: given, .. } { let all = move given; for g in mut all { std.text.zeroize(mut g.password); std.text.zeroize(mut g.code); std.text.zeroize(mut g.username) } } }
+
+/// What is drawn. `Quiet`: nothing yet, only the system's own check of the person.
+@derive(Eq) pub enum Step { Quiet, Search, Pieces, Wait, Check { site: str }, Says { text: str }, Choose, Found }
+
+pub struct Sheet {
+    flow: Flow
+    takes: Takes
+    /// The page's, of a browser; "" in an app.
+    site: str
+    by: Option<Caller>
+    /// What an app shows of the web.
+    page: str
+    /// "Another login…": the search, whatever the app is linked to.
+    again: bool
+    /// The address that was shared.
+    address: str
+    wish: Option<Wish> = .None
+    step: Step = .Quiet
+    errand: Option<Errand> = .None
+    busy: bool = false
+    says: Option<Says> = .None
+    /// SECRET. What waits for the site's word, or the person's.
+    held: Vec<app.quick.Found> = []
+    /// They were chosen, and are not all the site's.
+    chosen: bool = false
+    problem: str = ""
+    none: bool = false
+    copied: str = ""
+    over: Option<Over> = .None
+    /// The words of the links, and what they were sealed in: kept by the process, so that a form can be answered without the key.
+    links: Option<(Vec<u8>, str)> = .None
+    /// SECRET. For the clipboard, once.
+    copy: str = ""
+}
+pub fn Sheet.wipe(mut s: Sheet) { s.flow.wipe(); app.quick.wipe(mut s.held); if std.mem.replace(mut s.over, .None) is .Some(o) { let x = o; x.wipe() }; std.text.zeroize(mut s.copy) }
+
+@derive(Copy, Eq) pub enum Piece { Username, Password, Code }
+/// `Look`: something changed that nobody pressed.
+pub enum Tap { Look, Type { change: ui.FieldChange }, Get, Pick { i: u64 }, Fill, Copy { i: u64, part: Piece }, Add, Close }
+
+/// In the place of one that is looked at.
+pub fn Sheet.none() -> Sheet { Sheet { flow: Flow { ask: .Login { site: "" }, words: app.words.Words.english() }, takes: Takes {}, site: "", by: .None, page: "", again: false, address: "" } }
+
+const NO_SITE: str = "Vulti works with a web page's address."
+
+/// `lines`: "fill" or "share"; for a share the text; else the page's site, the app's package, name, certificates and those before them (with commas
+/// between), the page it shows, what the form takes (`upc/0`: a user name, a password, a code, and how many boxes of one character), and `pick`.
+pub fn Sheet.open(lines: [str], move words: app.words.Words) -> Option<Sheet> {
+    if lines.len() < 2 { return .None }
+    if lines[0] == "share" {
+        let address = provide { mac.files.List } { match sites.from_text(lines[1]) { .Some(a) => a.to_owned(), .None => "" } }
+        let site = app.browse.site(address) ?? ""
+        return .Some(Sheet { flow: Flow.open(.Login { site: site.clone() }, words), takes: Takes { user: true, password: true, code: true }, site, by: .None, page: "", again: false, address })
+    }
+    if lines[0] == "make" || lines[0] == "sign" {
+        // Its origin, the page's words, the browser's hash, and of a sign-in the one that was picked.
+        if lines.len() != 5 { return .None }
+        let w = wish_of(lines[0] == "make", lines[1], lines[2], unb64(lines[3]) ?? [], lines[4])?
+        return .Some(Sheet { flow: Flow.open(.Login { site: "" }, words), takes: Takes {}, site: w.rp_id.clone(), by: .None, page: "", again: false, address: "", wish: .Some(w) })
+    }
+    if lines[0] != "fill" || lines.len() != 9 { return .None }
+    let takes = Takes { user: lines[7].contains("u"), password: lines[7].contains("p"), code: lines[7].contains("c"), boxes: if lines[7].split("/").len() == 2 { std.num.parse_u64(lines[7].split("/")[1]) ?? 0 } else { 0 } }
+    let by: Option<Caller> = if lines[2].is_empty() { .None } else { .Some(Caller { package: lines[2].clone(), label: lines[3].clone(), signers: listed(lines[4]), past: listed(lines[5]) }) }
+    let site = lines[1].clone()
+    let only_code = !takes.user && !takes.password
+    let f = Flow.open(if only_code { .Code { site: site.clone() } } else { .Login { site: site.clone() } }, words)
+    .Some(Sheet { flow: f, takes, site, by, page: one_page(lines[6])?, again: lines[8] == "pick", address: "" })
+}
+/// The first of these hosts, where they are all of one site; None: they are not. "": the app's own fields.
+pub fn one_page(hosts: str) -> Option<str> {
+    let (first, key) = ("", "")
+    for h in hosts.split(",") {
+        let k = site_key(h)
+        if first.is_empty() { first = h.clone(); key = move k } else if k != key { return .None }
+    }
+    .Some(first)
+}
+fn listed(s: str) -> Vec<str> { let out: Vec<str> = []; for x in s.split(",") { if !x.is_empty() { out.push(x.clone()) } }; out }
+fn Sheet.t(s: Sheet, x: str) -> str { s.flow.words.t(x) }
+fn Sheet.with(s: Sheet, x: str, a: str) -> str { s.flow.words.with(x, [a.clone()]) }
+/// Whom the search is for.
+fn Sheet.whose(s: Sheet) -> str { if s.by is .Some(b) { b.label.clone() } else { s.site.clone() } }
+
+// ------------------------------------------------------------- the order of things
+
+/// What needs no picture: whether there is anything, the limit on lookups, and the first errand.
+pub fn begin(mut s: Sheet, now: u64) needs { app.device.Disk, app.host.Host, key_shares.Vc } {
+    if s.wish is .Some(w) {
+        if !app.stored.has_main() { s.over = .Some(.Failed); return }
+        if !w.make { if limited(mut s, now) is .Some(why) { s.step = .Says { text: why }; return } }
+        s.busy = true
+        s.errand = .Some(.Passkey { wish: w.clone() })
+        return
+    }
+    if !s.address.is_empty() || (s.site.is_empty() && s.by.is_none()) {
+        if s.site.is_empty() { s.step = .Says { text: s.t(NO_SITE) } }
+        else if !app.stored.has_main() { s.step = .Says { text: s.t("No vault on this device") } }
+        else { s.step = .Choose }
+        return
+    }
+    look_up(mut s, now)
+}
+fn look_up(mut s: Sheet, now: u64) needs { app.device.Disk, app.host.Host, key_shares.Vc } {
+    if limited(mut s, now) is .Some(why) { s.step = .Says { text: why }; return }
+    s.busy = true
+    s.errand = .Some(if s.by is .Some(b) { .OfApp { by: b.clone(), page: s.page.clone(), guess: name_guess(b.package), pick: s.again } } else { .Site { site: s.site.clone() } })
+}
+/// Refused before the person is asked.
+fn limited(mut s: Sheet, now: u64) -> Option<str> needs { app.device.Disk, app.host.Host, key_shares.Vc } {
+    let wait = app.throttle.check()
+    if wait == 0 { return .None }
+    if app.throttle.should_log_refusal() { let _ = app.lockbox.record("get_refused", "", "", [], now) }
+    .Some(app.throttle.said(s.flow.words, wait))
+}
+
+pub fn tap(mut s: Sheet, move m: Tap, now: u64) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc } {
+    if s.over.is_some() { return }
+    match move m {
+        .Look => ()
+        // "None found" of a passkey is not the person's no.
+        .Close => s.over = .Some(if s.none { .Failed } else { .Nothing })
+        .Type { change } => { let _ = s.flow.typed.apply_change(change) }
+        .Get => {
+            if s.busy { return }
+            if s.step == .Choose { look_up(mut s, now); return }
+            if s.step != .Search || s.flow.typed.value.trim().is_empty() { return }
+            s.problem = limited(mut s, now) ?? ""
+            if !s.problem.is_empty() { return }
+            s.busy = true
+            s.errand = .Some(.Named { query: s.flow.typed.value.clone() })
+        }
+        .Pick { i } => {
+            if s.busy || i >= s.held.len() { return }
+            let one = s.held[i].clone()
+            app.quick.wipe(mut s.held)
+            s.held = [one]
+            if s.step == .Pieces { ask_back(mut s, now); return }
+            s.chosen = true
+            settle(mut s, now)
+        }
+        // "Fill anyway". A site that gave no answer is asked again next time.
+        .Fill => if s.step is .Check { site } { if s.says is .Some(a) { let at = site.clone(); go_on(mut s, a, at, now) } }
+        .Copy { i, part } => if i < s.held.len() {
+            std.text.zeroize(mut s.copy)
+            let l = s.held[i]
+            s.copy = match part { .Username => vault.text.own(l.username), .Password => vault.text.own(l.password), .Code => code_of(l, now) }
+            s.copied = s.t(match part { .Username => "Username copied. It leaves the clipboard after a minute.", .Password => "Password copied. It leaves the clipboard after a minute.", .Code => "One-time code copied. It leaves the clipboard after a minute." })
+        }
+        .Add => if s.step == .Choose { s.over = .Some(.Add { site: s.site.clone(), page: login_page.normalize_login_url(s.address, s.site) ?? "" }) }
+    }
+}
+
+/// The answer of an errand.
+pub fn landed(mut s: Sheet, move got: Brought, was: Errand, now: u64) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc } {
+    let g = move got
+    defer g.wipe()
+    s.busy = false
+    if s.over.is_some() { return }
+    if move std.mem.replace(mut g.links, .None) is .Some(l) { s.links = .Some(l) }
+    match was {
+        .Ask { site, .. } => { let a = g.says ?? Says.Unreachable; if a == .Listed { go_on(mut s, a, site, now) } else { s.says = .Some(a) } }
+        .Link { .. } => hand_over(mut s, now)
+        .Passkey { wish } => {
+            if !g.asked { s.over = .Some(.Nothing); return }
+            if g.exists { s.step = .Says { text: s.t("Already saved in Vulti") }; return }
+            if !wish.make { app.throttle.record(g.key.is_some()) }
+            let .Some(k) = g.key else {
+                if wish.make { s.over = .Some(.Failed) } else { s.none = true; s.step = .Says { text: s.t("None found") } }
+                return
+            }
+            s.over = .Some(if answer_of(wish, k) is .Some(json) { .Passkey { json } } else { .Failed })
+            if wish.make { list_one(Key { rp_id: k.rp_id.clone(), credential_id: k.credential_id.clone(), user_handle: k.user_handle.clone(), user_name: k.user_name.clone() }) }
+        }
+        .Named { .. } => {
+            if !g.asked { return }
+            app.throttle.record(!g.found.is_empty())
+            app.quick.wipe(mut s.held)
+            s.held = s.fitting(std.mem.replace(mut g.found, []))
+            s.flow.found = .Some([])
+        }
+        .Site { .. } => {
+            if !g.asked { if s.address.is_empty() { s.over = .Some(.Nothing) }; return }
+            app.throttle.record(!g.found.is_empty())
+            if !s.address.is_empty() {
+                for l in move std.mem.replace(mut g.found, []) { if !l.password.is_empty() || l.totp.is_some() { s.held.push(l) } else { let x = l; x.wipe() } }
+                s.step = if s.held.is_empty() { .Says { text: s.t("None found") } } else { .Found }
+                return
+            }
+            of_site(mut s, std.mem.replace(mut g.found, []), now)
+        }
+        .OfApp { guess, .. } => {
+            if !g.asked { s.over = .Some(.Nothing); return }
+            app.throttle.record(!g.found.is_empty())
+            if g.linked.is_empty() {
+                // A first search by the app's name, already in the list.
+                s.flow.typed.set(guess.clone())
+                s.held = s.fitting(std.mem.replace(mut g.found, []))
+                if !guess.is_empty() { s.flow.found = .Some([]) }
+                s.step = .Search
+                return
+            }
+            of_app(mut s, std.mem.replace(mut g.found, []), g.linked, guess, now)
+        }
+    }
+}
+
+/// The browser's page: all that fits goes back at once; what has this phone's half of a code alone waits for the other half; else the search.
+fn of_site(mut s: Sheet, move all: Vec<app.quick.Found>, now: u64) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc } {
+    let halves = s.halves(all)
+    s.held = s.fitting(move all)
+    if !s.held.is_empty() { hand_over(mut s, now); return }
+    if !halves.is_empty() { s.held = move halves; ask_back(mut s, now); return }
+    s.flow.typed.set("")
+    s.step = .Search
+}
+/// `at`: "" for the page it shows, which no link names yet; else the site it is linked to.
+fn of_app(mut s: Sheet, move all: Vec<app.quick.Found>, linked: str, guess: str, now: u64) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc } {
+    let halves = s.halves(all)
+    s.held = s.fitting(move all)
+    if s.held.is_empty() {
+        if halves.is_empty() {
+            if !s.page.is_empty() { s.step = .Says { text: s.t("None found") }; return }
+            s.flow.typed.set(guess.clone())
+            s.step = .Search
+            return
+        }
+        s.held = move halves
+    }
+    if linked == PAGE { settle(mut s, now) } else { hand_over(mut s, now) }
+}
+const PAGE: str = "\n"
+
+/// Before a site's login goes to an app for the first time, the site is asked (`confirm`). In a browser there is nothing to ask.
+fn settle(mut s: Sheet, now: u64) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc } {
+    let .Some(by) = s.by else { hand_over(mut s, now); return }
+    let who = by.clone()
+    let site = if s.page.is_empty() { s.held[0].site.clone() } else { s.page.clone() }
+    // Settled before for this site: only linked again, as the last one.
+    if s.links is .Some(l) { if site_for(links_of(l.1), who, site).is_some() { go_on(mut s, .Listed, site, now); return } }
+    s.step = .Check { site: site.clone() }
+    s.says = .None
+    s.busy = true
+    s.errand = .Some(.Ask { site, by: who })
+}
+fn go_on(mut s: Sheet, a: Says, site: str, now: u64) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc } {
+    if a == .Unreachable { hand_over(mut s, now); return }
+    let .Some(by) = s.by else { return }
+    s.busy = true
+    s.errand = .Some(.Link { site: site.clone(), by: by.clone() })
+}
+
+/// What `held` has goes to the form; or, of a half alone, to the other device first.
+fn hand_over(mut s: Sheet, now: u64) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc } {
+    let all: Vec<Given> = []
+    let sent = 0u64
+    let one = s.held.len() == 1
+    for l in s.held {
+        let code = if s.takes.code || s.takes.boxes > 0 { code_of(l, now) } else { "" }
+        if !s.fits(l, code) { continue }
+        // Recent has the one that was filled; among several nobody knows which. Each half goes to the vault's other devices.
+        if one { let _ = if s.by.is_none() || !s.page.is_empty() { note_use(l, s.flow.page(), now) } else { used(l.site, l.username, now) } }
+        if l.totp is .Some(t) { if t.piece != 0 && !t.fixed && sent < MOST_HALVES { sent += 1; let _ = leave_piece(l, false, now) } }
+        let account = if l.totp is .Some(t) { if t.account.is_empty() { t.issuer.clone() } else { t.account.clone() } } else { "" }
+        all.push(Given { username: vault.text.own(l.username), password: vault.text.own(l.password), code, account, recent: l.recent })
+    }
+    if all.is_empty() { ask_back(mut s, now); return }
+    app.quick.wipe(mut s.held)
+    s.over = .Some(.Logins { all, one: s.chosen })
+}
+/// `MAX_FILL_PIECES`
+const MOST_HALVES: u64 = 3
+
+/// The other device is asked for the code: `Flow` waits for it.
+fn ask_back(mut s: Sheet, now: u64) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc } {
+    if s.held.len() > 1 { s.step = .Pieces; return }
+    if s.held.is_empty() { s.over = .Some(.Nothing); return }
+    let at = s.held[0].site.clone()
+    s.flow.ask = .Code { site: at }
+    s.flow.begun = true
+    s.flow.found = .Some(std.mem.replace(mut s.held, []))
+    s.flow.pick(0, now)
+    s.step = .Wait
+    look(mut s, now)
+}
+/// Every 400 ms while it waits.
+pub fn look(mut s: Sheet, now: u64) needs { app.device.Disk, app.host.Host, key_shares.Vc } {
+    if s.step != .Wait || s.over.is_some() { return }
+    turn(mut s.flow, now)
+    let user = if s.flow.waiting is .Some(w) { w.username.clone() } else { "" }
+    if std.mem.replace(mut s.flow.end, .None) is .Some(e) {
+        let x = e
+        defer x.wipe()
+        s.over = .Some(if x is .Code { code } { .Logins { all: [Given { username: user, password: "", code: vault.text.own(code), account: "", recent: false }], one: true } } else { .Nothing })
+    }
+}
+pub fn Sheet.waits(s: Sheet) -> bool { s.step == .Wait && s.over.is_none() && s.flow.waits() }
+
+// ------------------------------------------------------------- the picture
+
+/// A dialog of Material's, over the page of the app that is behind it.
+pub fn draw_sheet(s: Sheet, wide: f32, now: u64, mut v: ui.View<Tap>) {
+    let c = app.look.ink(s.flow.dark)
+    v.col("over", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center, pad: ui.Insets.all(24.0) }) { mut v =>
+        v.key(.Escape, ui.Mods {}, .Close)
+        let st = v.style(ui.Style { bg: .Some(c.high), radius: 28.0, pad: ui.Insets.all(24.0) })
+        v.col("panel", ui.Box { style: st, w: .Fixed { pt: std.num.min(560.0, std.num.max(280.0, wide - 48.0)) }, gap: 16.0 }) { mut v =>
+            v.describe_dialog()
+            let title = s.title()
+            v.describe_name(title)
+            v.text_box("title", title, .Fill, .Hug, v.style(ui.Style { font: app.look.font(24.0, ui.FACE_REGULAR), color: .Some(c.text) }))
+            v.describe_heading()
+            v.col("body", ui.Box { gap: 8.0 }) { mut v => body(s, mut v, c, now) }
+            v.row("foot", ui.Box { gap: 8.0, align: .Center, justify: .End, pad: ui.Insets { left: 0.0, top: 8.0, right: 0.0, bottom: 0.0 } }) { mut v => foot_of(s, mut v, c) }
+        }
+    }
+}
+
+fn Sheet.title(s: Sheet) -> str {
+    match s.step {
+        .Quiet => "Vulti"
+        .Search => if s.by is .Some(b) { s.with("Choose a login for {0}", b.label.clone()) } else { s.with("None found for {0}", s.site.clone()) }
+        .Pieces => s.with("2FA code for {0}", if s.site.is_empty() { s.whose() } else { s.site.clone() })
+        .Wait => s.t("Send the code from your other device")
+        .Check { .. } => { let who = s.whose(); match s.says { .None => s.with("Checking {0}", who), .Some(a) => if a == .OtherSigner { s.t("This may be a fake app") } else { s.with("Fill in {0}?", who) } } }
+        .Says { text } => if s.address.is_empty() && !s.site.is_empty() || s.by.is_some() { text.clone() } else { "Vulti" }
+        .Choose | .Found => s.site.clone()
+    }
+}
+
+fn plain(mut v: ui.View<Tap>, key: str, text: str, ink: ui.Color) { app.look.wrap(mut v, key, text, app.look.CALLOUT, ink) }
+fn word(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink, key: str, text: str, on: bool, move m: Tap) { app.look.button(mut v, key, s.t(text), .Link, on, c, move m) }
+fn body(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink, now: u64) {
+    match s.step {
+        .Quiet => ()
+        .Says { text } => if text != s.title() { plain(mut v, "text", text, c.soft) }
+        .Choose => plain(mut v, "text", s.t("Get finds the login saved for this site. New login saves one for it."), c.soft)
+        .Search => {
+            plain(mut v, "intro", if s.by.is_some() { s.t("The one you pick is filled here, and its site's logins are offered in this app from now on.") } else { s.with("Saved under another site? Look for it; the one you pick is filled here, and {0} is added to it as an alternate site.", s.site.clone()) }, c.soft)
+            v.row("ask", ui.Box {}) { mut v =>
+                v.key(.Enter, ui.Mods {}, .Get)
+                let st = v.style(ui.Style { caret_ink: .Some(c.primary), pad: ui.Insets.xy(16.0, 16.0), radius: 4.0, bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) })
+                v.text_field("site", s.t("Site or name, e.g. northbank"), s.flow.typed, ui.FieldSpec { style: st, h: .Fixed { pt: 56.0 } }) { move change => .Type { change: move change } }
+            }
+            if !s.problem.is_empty() { plain(mut v, "problem", s.problem, c.error) }
+            if s.busy { ui.kit.spinner(mut v, "busy", 20.0, c.primary) }
+            else if s.flow.found.is_some() && s.held.is_empty() { plain(mut v, "nothing", s.t("None found. Try the site's name, e.g. northbank."), c.soft) }
+            choices(s, mut v, c, true)
+        }
+        .Pieces => choices(s, mut v, c, false)
+        .Wait => if s.flow.waiting is .Some(w) {
+            plain(mut v, "who", if w.username.is_empty() { w.site.clone() } else { "${w.site} · ${w.username}" }, c.soft)
+            if w.declined { plain(mut v, "no", s.t("Declined on your other device."), c.text) }
+            else if w.late || w.id.is_empty() { plain(mut v, "late", s.t("No code came. Open Vulti on your other device, press Show code there and type it in."), c.text) }
+            else {
+                plain(mut v, "1", s.t("On your other device, press Share."), c.text)
+                plain(mut v, "2", s.t("The code is filled in here."), c.text)
+                plain(mut v, "wait", s.t("Waiting for the code…"), c.soft)
+            }
+        }
+        .Check { site } => {
+            let key = site_key(site)
+            let at = if key.is_empty() { site.clone() } else { key }
+            match s.says {
+                .None | .Some(.Listed) => v.row("ask", ui.Box { gap: 12.0, align: .Center }) { mut v =>
+                    ui.kit.spinner(mut v, "busy", 20.0, c.primary)
+                    app.look.wrap(mut v, "asking", s.with("Asking {0} if this is its app…", at), app.look.CALLOUT, c.soft)
+                }
+                .Some(.OtherSigner) => plain(mut v, "says", s.with("{0} has an app with this name, but this copy was signed by someone else. It could be made to steal your password.", at), c.soft)
+                .Some(.NotListed) => plain(mut v, "says", s.with("{0} doesn't say this is its app. Many real apps are missing from their site's list. Fill only if you trust where you got the app.", at), c.soft)
+                .Some(.Unreachable) => plain(mut v, "says", s.with("{0} couldn't be reached to check that this is its app. Fill only if you trust where you got the app.", at), c.soft)
+            }
+            if s.by is .Some(b) { app.look.wrap(mut v, "package", b.package, app.look.SMALL, c.soft) }
+        }
+        .Found => {
+            v.scroll("all", ui.Box { h: .Fixed { pt: std.num.min(320.0, height_of(s)) } }) { mut v =>
+                for i in 0..s.held.len() { v.col_ix(i, ui.Box {}) { mut v =>
+                    let l = s.held[i]
+                    if i > 0 { app.look.rule(mut v, "rule", c) }
+                    if l.recent { app.look.say(mut v, "recent", s.t("Recent"), app.look.SMALL, ui.FACE_MEDIUM, c.primary) }
+                    if !l.username.is_empty() { value(mut v, "u", s.t("Username"), l.username, s.t("Copy username"), c, .Copy { i, part: .Username }) }
+                    if !l.password.is_empty() { value(mut v, "p", s.t("Password"), "••••••••••", s.t("Copy password"), c, .Copy { i, part: .Password }) }
+                    if has_code(l) && !code_of(l, now).is_empty() { value(mut v, "c", s.t("One-time code"), "••••••", s.t("Copy one-time code"), c, .Copy { i, part: .Code }) }
+                } }
+            }
+            app.look.wrap(mut v, "copied", if s.copied.is_empty() { s.t("A copy leaves the clipboard after a minute.") } else { s.copied.clone() }, app.look.SMALL, c.soft)
+        }
+    }
+}
+fn height_of(s: Sheet) -> f32 { let h: f32 = 0.0; for l in s.held { h += 18.0 + (if l.username.is_empty() { 0.0 } else { 52.0 }) + (if l.password.is_empty() { 0.0 } else { 52.0 }) + (if has_code(l) { 52.0 } else { 0.0 }) }; h }
+fn value(mut v: ui.View<Tap>, key: str, label: str, shown: str, copy: str, c: app.look.Ink, move msg: Tap) {
+    v.row(key, ui.Box { h: .Fixed { pt: 52.0 }, align: .Center }) { mut v =>
+        v.col("words", ui.Box { w: .Fill }) { mut v =>
+            app.look.say(mut v, "l", label, app.look.SMALL, ui.FACE_MEDIUM, c.soft)
+            app.look.say(mut v, "v", app.look.fit(mut v, shown, app.look.font(app.look.BODY, ui.FACE_REGULAR), 210.0), app.look.BODY, ui.FACE_REGULAR, c.text)
+        }
+        app.look.copy(mut v, copy, false, c, move msg)
+    }
+}
+
+/// The logins to pick from, as many as fit, and the rest by scrolling. `sites`: with the site of each.
+fn choices(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink, sites: bool) {
+    if s.held.is_empty() { return }
+    let high: f32 = if sites { 72.0 } else { 56.0 }
+    v.scroll("rows", ui.Box { h: .Fixed { pt: std.num.min(240.0, high * s.held.len().to_f32()) } }) { mut v =>
+        for i in 0..s.held.len() {
+            let l = s.held[i]
+            let name = if l.username.is_empty() { s.t("(no username)") } else { l.username.clone() }
+            v.stack_ix(i, ui.Box { h: .Fixed { pt: high } }) { mut v =>
+                let st = v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
+                v.button_box("do", if sites { "$name, ${l.site}" } else { name.clone() }, .Fill, .Fill, st, .Pick { i })
+                v.col("face", ui.Box { h: .Fill, justify: .Center, pad: ui.Insets.xy(16.0, 0.0) }) { mut v =>
+                    v.decorative()
+                    app.look.say(mut v, "one", app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), 260.0), app.look.BODY, ui.FACE_REGULAR, c.text)
+                    if sites { app.look.say(mut v, "two", app.look.fit(mut v, l.site, app.look.font(app.look.CALLOUT, ui.FACE_REGULAR), 260.0), app.look.CALLOUT, ui.FACE_REGULAR, c.soft) }
+                }
+            }
+        }
+    }
+}
+
+fn foot_of(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink) {
+    match s.step {
+        .Quiet => ()
+        .Says { .. } => word(s, mut v, c, "ok", if s.address.is_empty() && s.site.is_empty() && s.by.is_none() { "Close" } else { "Done" }, true, .Close)
+        .Found => word(s, mut v, c, "ok", "Done", true, .Close)
+        .Choose => { word(s, mut v, c, "new", "New login", true, .Add); word(s, mut v, c, "cancel", "Cancel", true, .Close); word(s, mut v, c, "get", "Get", !s.busy, .Get) }
+        .Search => { word(s, mut v, c, "cancel", "Cancel", true, .Close); word(s, mut v, c, "get", "Get", !s.busy && !s.flow.typed.value.trim().is_empty(), .Get) }
+        .Pieces => word(s, mut v, c, "cancel", "Cancel", true, .Close)
+        .Wait => word(s, mut v, c, "cancel", if s.flow.waits() && !(if s.flow.waiting is .Some(w) { w.late } else { false }) { "Cancel" } else { "OK" }, true, .Close)
+        .Check { .. } => { word(s, mut v, c, "cancel", "Cancel", true, .Close); if s.says.is_some() { word(s, mut v, c, "fill", "Fill anyway", !s.busy, .Fill) } }
+    }
+}
+
+// ------------------------------------------------------------- what fits
+
+fn code_of(l: app.quick.Found, now: u64) -> str {
+    let .Some(t) = l.totp else { return "" }
+    if t.piece != 0 && !t.fixed { return "" }
+    if app.code_now(t, now) is .Some(c) { c.text.clone() } else { "" }
+}
+/// Whether any field of the form gets something (`FormParser.dataset`).
+fn Sheet.fits(s: Sheet, l: app.quick.Found, code: str) -> bool {
+    (!l.password.is_empty() && (s.takes.user || s.takes.password)) || (!code.is_empty() && (s.takes.code || code.len() == s.takes.boxes))
+}
+fn Sheet.fitting(s: Sheet, move all: Vec<app.quick.Found>) -> Vec<app.quick.Found> {
+    let out: Vec<app.quick.Found> = []
+    for l in move all {
+        // Whether it has one, and not the code: the moment for that is when it is filled.
+        let code = if l.totp is .Some(t) { if (t.piece != 0 && !t.fixed) || t.secret.is_empty() { "" } else { std.text.repeat("0", t.digits.to_u64()) } } else { "" }
+        if s.fits(l, code) { out.push(l) } else { let x = l; x.wipe() }
+    }
+    out
+}
+/// On a field for a code: those of which this phone has a half alone.
+fn Sheet.halves(s: Sheet, all: [app.quick.Found]) -> Vec<app.quick.Found> {
+    let out: Vec<app.quick.Found> = []
+    if !s.takes.code && s.takes.boxes == 0 { return out }
+    for l in all { if l.totp is .Some(t) { if t.piece != 0 && !t.fixed { out.push(l.clone()) } } }
+    out
+}
+
+// ------------------------------------------------------------- on another thread
+
+/// One check of the person for each that looks for something, and its texts.
+pub fn do_errand(e: Errand, words: app.words.Words, links: Option<(Vec<u8>, str)>, now: u64) -> Brought needs { app.device.Disk, app.device.Keys, app.phone.Java, key_shares.Vc } {
+    let b = Brought {}
+    match e {
+        .Site { site } => {
+            if !app.device.Keys.person(words.with("Get {0}", [site.clone()])) { return b }
+            b.asked = true
+            b.found = found_at(site, now, "fill")
+        }
+        .Named { query } => {
+            if !app.device.Keys.person(words.with("Get {0}", [query.trim().clone()])) { return b }
+            b.asked = true
+            if app.browse.site(query) is .Some(host) { b.found = found_at(host, now) }
+        }
+        .OfApp { by, page, guess, pick } => {
+            if !app.device.Keys.person(words.with("Get {0}", [if page.is_empty() { by.label.clone() } else { page.clone() }])) { return b }
+            b.asked = true
+            b.links = opened(links)
+            let linked = if pick { "" } else if b.links is .Some(l) { site_for(links_of(l.1), by, page) ?? "" } else { "" }
+            if !linked.is_empty() || !page.is_empty() {
+                b.linked = if linked.is_empty() { PAGE } else { linked.clone() }
+                b.found = found_at(if linked.is_empty() { page.clone() } else { linked }, now, "fill")
+            } else if !guess.is_empty() { b.found = found_at(guess, now) }
+        }
+        .Passkey { wish } => {
+            // `app.fill`'s own: one check, and the new one kept for the next unlock and in this device's store.
+            let t: Task = if wish.make { .Make { rp_id: wish.rp_id.clone(), user_name: wish.user_name.clone(), user_handle: wish.user_handle.clone(), excluded: wish.ids.clone() } } else { .Keys { rp_id: wish.rp_id.clone(), allow: wish.ids.clone() } }
+            let g = run(move t, words, now)
+            b.asked = g.asked
+            b.exists = g.exists
+            b.key = std.mem.replace(mut g.made, .None)
+            if !wish.make && !g.keys.is_empty() { b.key = .Some(g.keys[0].clone()) }
+            g.wipe()
+        }
+        .Ask { site, by } => b.says = .Some(ask(site, by))
+        .Link { site, by } => b.links = link(links, by, site, now)
+    }
+    b
+}
+fn found_at(host: str, now: u64, why: str = "get") -> Vec<app.quick.Found> needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
+    let all = find(host) ?? []
+    note(why, host, all, now)
+    all
+}
+
+// ------------------------------------------------------------- which app is whose (AppLinks.kt)
+
+const LINKS: str = "app-links.bin"
+const KEPT: u64 = 60
+/// `LOCKED_RECENT_PAD`
+const PAD: u64 = 2048
+
+/// The site by which an app is known: the login's own site. "": it names none.
+fn site_key(host: str) -> str { provide { mac.files.List } { if sites.typed_host(host) is .Some(h) { sites.rules.site_of_login(h) ?? "" } else { "" } } }
+
+/// The same app: the same certificates, or one that its present certificate took the place of.
+fn AppLink.is_for(l: AppLink, by: Caller) -> bool {
+    if l.package != by.package || l.signers.is_empty() { return false }
+    let same = l.signers.len() == by.signers.len()
+    for x in l.signers { if !by.signers.contains(x) { same = false } }
+    same || (l.signers.len() == 1 && by.signers.len() == 1 && by.past.contains(l.signers[0]))
+}
+/// `page`: the site it shows; "": the one linked last.
+fn site_for(all: [AppLink], by: Caller, page: str) -> Option<str> {
+    let key = if page.is_empty() { "" } else { site_key(page) }
+    if !page.is_empty() && key.is_empty() { return .None }
+    for l in all { if l.is_for(by) && (key.is_empty() || l.site == key) { return .Some(l.site.clone()) } }
+    .None
+}
+/// `[["package",["signer"],"site"]]`
+fn links_of(text: str) -> Vec<AppLink> {
+    let out: Vec<AppLink> = []
+    let d = key_shares.sjson.Doc.parse_text(std.bytes.of_str(text), key_shares.sjson.Limits {}) ?? { return out }
+    let r = d.root()
+    if !r.is_array() { return out }
+    let it = r.elems()
+    while it.next(r) is .Some(x) {
+        if !x.is_array() { continue }
+        let (at, i): (AppLink, u64) = (AppLink { package: "", signers: [], site: "" }, 0)
+        let part = x.elems()
+        while part.next(x) is .Some(y) {
+            if i == 0 && y.is_str() { at.package = y.own() ?? "" }
+            if i == 1 && y.is_array() { let c = y.elems(); while c.next(y) is .Some(z) { if z.is_str() { at.signers.push(z.own() ?? "") } } }
+            if i == 2 && y.is_str() { at.site = y.own() ?? "" }
+            i += 1
+        }
+        if !at.package.is_empty() && !at.site.is_empty() { out.push(at) }
+    }
+    out
+}
+fn text_of(all: [AppLink]) -> str {
+    let b = std.bytes.Bytes.new()
+    b.push_str("[")
+    for i in 0..all.len() {
+        b.push_str(if i == 0 { "[" } else { ",[" })
+        std.json.push_str(mut b, all[i].package)
+        b.push_str(",[")
+        for k in 0..all[i].signers.len() { if k > 0 { b.push_str(",") }; std.json.push_str(mut b, all[i].signers[k]) }
+        b.push_str("],")
+        std.json.push_str(mut b, all[i].site)
+        b.push_str("]")
+    }
+    b.push_str("]")
+    b.into_str() ?? "[]"
+}
+
+/// The links, without the key where the process has them already. None: the key was not to be had.
+fn opened(had: Option<(Vec<u8>, str)>) -> Option<(Vec<u8>, str)> needs { app.device.Disk, app.device.Keys } {
+    let sealed = app.device.Disk.read(LINKS) ?? { return .Some(([], "[]")) }
+    if had is .Some(h) { if h.0 == sealed { return .Some((h.0.clone(), h.1.clone())) } }
+    let own = app.device.Keys.public()
+    if own.is_empty() { return .None }
+    let p = try { app.call.checked(256, |mut out| mac.pairing.vb_mac_open_unsynced_note_begin(own, sealed, mut out))? } catch { _ => return .Some((sealed, "[]")) }
+    if p.len() < 66 { return .Some((sealed, "[]")) }
+    let x: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut x)
+    if !app.device.Keys.ecdh(p.view_of()[p.len() - 65..], mut x) { return .None }
+    // Not readable: the next link starts them again.
+    let n = try { app.call.checked(65536, |mut out| mac.pairing.vb_mac_open_unsynced_note_finish(own, sealed, x, mut out))? } catch { _ => return .Some((sealed, "[]")) }
+    let i = mac.wire.In.new(n.view_of()[1..])
+    let (_, text, kind) = (i.text() ?? "", i.text() ?? "", i.text() ?? "")
+    .Some((sealed, if kind == "app-links" { text } else { "[]" }))
+}
+/// One more, in front; an earlier one of the same app and site goes.
+fn link(had: Option<(Vec<u8>, str)>, by: Caller, site: str, now: u64) -> Option<(Vec<u8>, str)> needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
+    let key = site_key(site)
+    let own = app.device.Keys.public()
+    let .Some(was) = had else { return .None }
+    if key.is_empty() || own.is_empty() { return .Some((was.0.clone(), was.1.clone())) }
+    let all: Vec<AppLink> = [AppLink { package: by.package.clone(), signers: by.signers.clone(), site: key.clone() }]
+    for l in links_of(was.1) { if !(l.package == by.package && l.site == key) && all.len() < KEPT { all.push(l.clone()) } }
+    let text = text_of(all)
+    let b = std.bytes.Bytes.new()
+    mac.wire.put_text(mut b, "")
+    mac.wire.put_text(mut b, "$text${std.text.repeat(" ", (PAD - text.len() % PAD) % PAD)}")
+    mac.wire.put_text(mut b, "app-links")
+    b.push_u64_le(now)
+    mac.wire.put_text(mut b, "")
+    let sealed = app.inbox.sealed_note(own, b) ?? { return .Some((was.0.clone(), was.1.clone())) }
+    if !app.device.Disk.write(LINKS, sealed) { return .Some((was.0.clone(), was.1.clone())) }
+    .Some((sealed, text))
+}
+/// Whether the app is linked already, as far as the process knows without the key: a form that is not plainly a sign-in is answered then.
+pub fn known(by: Caller, page: str, links: Option<(Vec<u8>, str)>) -> str needs { app.device.Disk } {
+    let .Some(l) = links else { return "" }
+    if (app.device.Disk.read(LINKS) ?? []) != l.0 { return "" }
+    site_for(links_of(l.1), by, page) ?? ""
+}
+
+/// `https://<host>/.well-known/assetlinks.json` of the site and nobody else; "include" statements are not followed.
+fn ask(site: str, by: Caller) -> Says needs { app.phone.Java } {
+    let best: Option<Says> = .None
+    for h in hosts(site) {
+        let a: Says = match app.phone.site_file(h) { .Some(b) => if b.is_empty() { .NotListed } else { read(b, by) }, .None => .Unreachable }
+        if a == .Listed { return a }
+        // Another certificate outweighs all; a host that gave no answer, one that has no file.
+        if best.is_none() || a == .OtherSigner || (a == .Unreachable && best == .Some(.NotListed)) { best = .Some(a) }
+    }
+    best ?? .NotListed
+}
+/// Its registrable domain, that domain's www, and the host the login is saved for. None for an address or a local name.
+pub fn hosts(site: str) -> Vec<str> {
+    let host = (provide { mac.files.List } { sites.typed_host(site) }) ?? { return [] }
+    let key = site_key(host)
+    if !key.contains(".") || key.contains(":") || std.bytes.of_str(key).all({ c => c == '.' || (c >= '0' && c <= '9') }) { return [] }
+    let out: Vec<str> = [key.clone(), "www.$key"]
+    if !out.contains(host) { out.push(host) }
+    out
+}
+pub fn read(file: [u8], by: Caller) -> Says {
+    if by.signers.is_empty() { return .NotListed }
+    let d = key_shares.sjson.Doc.parse_text(file, key_shares.sjson.Limits {}) ?? { return .NotListed }
+    let r = d.root()
+    if !r.is_array() { return .NotListed }
+    let (other, it) = (false, r.elems())
+    while it.next(r) is .Some(x) {
+        if !x.is_object() { continue }
+        let (fit, rel) = (false, x.get("relation") ?? continue)
+        if !rel.is_array() { continue }
+        let each = rel.elems()
+        while each.next(rel) is .Some(y) { if y.is_str() { let t = y.own() ?? ""; if t == "delegate_permission/common.get_login_creds" || t == "delegate_permission/common.handle_all_urls" { fit = true } } }
+        let t = x.get("target") ?? continue
+        if !fit || !t.is_object() || (text(t, "namespace") ?? "") != "android_app" || (text(t, "package_name") ?? "") != by.package { continue }
+        let certs: Vec<str> = []
+        if t.get("sha256_cert_fingerprints") is .Some(all) { if all.is_array() { let c = all.elems(); while c.next(all) is .Some(z) { if z.is_str() { certs.push((z.own() ?? "").replace(":", "").lower()) } } } }
+        let whole = true
+        for x in by.signers { if !certs.contains(x) { whole = false } }
+        if whole { return .Listed }
+        other = true
+    }
+    if other { .OtherSigner } else { .NotListed }
+}
+
+/// The parts of a package's name that name its owner's domain, last first: `com.netflix.x` is netflix, com.
+fn owner(package: str) -> Vec<str> {
+    let p = package.lower().split(".")
+    if p.len() < 2 || p[0] == "android" || (p[0] == "com" && p[1] == "android") || (p[0] == "io" && p[1] == "github") { return [] }
+    let of_all: Vec<str> = ["com", "co", "net", "org", "gov", "edu", "ac"]
+    let two = p[0].len() == 2 && p.len() > 2 && of_all.contains(p[1])
+    if two { [p[2].clone(), p[1].clone(), p[0].clone()] } else { [p[1].clone(), p[0].clone()] }
+}
+/// What to look for first. It gives the app nothing by itself.
+pub fn name_guess(package: str) -> str { let o = owner(package); if o.is_empty() || app.browse.site(o[0]).is_none() { "" } else { o[0].clone() } }
+/// The site of a login that is saved from an app, for the person to check.
+pub fn site_guess(package: str) -> str { let o = owner(package); if o.is_empty() { return "" }; let all = o[0].clone(); for i in 1..o.len() { all = "$all.${o[i]}" }; (provide { mac.files.List } { sites.typed_host(all) }) ?? "" }

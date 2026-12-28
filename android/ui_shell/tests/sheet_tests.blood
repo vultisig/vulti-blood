@@ -1,0 +1,292 @@
+/// The sheet over another app: which site's logins an app may have (the app's own tests of AppLinks.kt, android/engine-test/AppFillTests.kt), what goes
+/// back to a form, and when a site is asked.
+namespace app.d_fill_tests
+
+const REAL: str = "abababababababababababababababababababababababababababababababab"
+const FAKE: str = "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+fn by(signers: Vec<str>, past: Vec<str> = [], package: str = "com.shop.app") -> app.fill.Caller { app.fill.Caller { package: package.clone(), label: "Shop", signers: signers.clone(), past: past.clone() } }
+fn colons(hex: str) -> str { let b = ""; for i in 0..32u64 { b = if i == 0 { hex[0..2].upper() } else { "$b:${hex[2 * i..2 * i + 2].upper()}" } }; b }
+fn file(cert: str, package: str = "com.shop.app", relation: str = "delegate_permission/common.get_login_creds", kind: str = "android_app") -> Vec<u8> {
+    std.bytes.of_str("[{\"relation\":[\"$relation\"],\"target\":{\"namespace\":\"$kind\",\"package_name\":\"$package\",\"sha256_cert_fingerprints\":[\"${colons(cert)}\"]}}]")
+}
+
+/// `says`: a host's file; one that is not there gives no answer. `heard`: who was asked.
+layer Web(says: Vec<(str, Vec<u8>)>, heard: std.sync.Shared<std.sync.Mutex<Vec<str>>>): app.phone.Java {
+    fn file(host: str) -> Option<Vec<u8>> {
+        std.sync.Shared.with_mutex<Vec<str>, ()>(heard, |mut h: Vec<str>| h.push(host.clone()))
+        for x in says { if x.0 == host { return .Some(x.1.clone()) } }
+        .None
+    }
+}
+
+test "over another app: what a site's file says of an app" {
+    let real = by([REAL])
+    assert app.fill.read(file(REAL), real) == .Listed
+    assert app.fill.read(file(REAL, "com.shop.app", "delegate_permission/common.handle_all_urls"), real) == .Listed
+    // Signed by someone else; and of several signers every one must be there.
+    assert app.fill.read(file(REAL), by([FAKE])) == .OtherSigner
+    assert app.fill.read(file(REAL), by([REAL, FAKE])) == .OtherSigner
+    assert app.fill.read(file(REAL), by([REAL], [], "com.other.app")) == .NotListed
+    assert app.fill.read(file(REAL, "com.shop.app", "delegate_permission/common.get_login_creds", "web"), real) == .NotListed
+    assert app.fill.read(file(REAL, "com.shop.app", "delegate_permission/common.share_location"), real) == .NotListed
+    assert app.fill.read(file(REAL), by([])) == .NotListed
+    for t in ["", "{}", "<html>", "[1,null,{\"relation\":3}]", std.text.repeat("[", 100000)] { assert app.fill.read(std.bytes.of_str(t), real) == .NotListed }
+}
+
+test "over another app: only the login's own site is asked" {
+    assert app.fill.hosts("login.shop.example") == ["shop.example", "www.shop.example", "login.shop.example"]
+    for t in ["192.168.1.4", "localhost", "[::1]", ""] { assert app.fill.hosts(t).is_empty() }
+}
+
+/// What the site says in the end, and whom it asked.
+fn asked_of(says: Vec<(str, Vec<u8>)>, who: app.fill.Caller) -> (app.fill.Says, Vec<str>) {
+    let heard = std.sync.Shared.new_mutex<Vec<str>>([])
+    let a = provide { Web(says, heard) } { app.fill.ask("shop.example", who) }
+    let h = std.sync.Shared.with_mutex<Vec<str>, Vec<str>>(heard, |mut h: Vec<str>| -> Vec<str> { h.clone() })
+    std.sync.Shared.release_mutex<Vec<str>>(move heard)
+    (a, h)
+}
+test "over another app: no answer, no file and another signer are told apart" {
+    let none: Vec<u8> = []
+    assert asked_of([("shop.example", none.clone()), ("www.shop.example", file(REAL))], by([REAL])) == (.Listed, ["shop.example", "www.shop.example"])
+    assert asked_of([], by([REAL])).0 == .Unreachable
+    assert asked_of([("shop.example", none.clone())], by([REAL])).0 == .Unreachable
+    assert asked_of([("shop.example", none.clone()), ("www.shop.example", none.clone())], by([REAL])).0 == .NotListed
+    assert asked_of([("shop.example", file(REAL))], by([FAKE])).0 == .OtherSigner
+}
+
+test "over another app: what an app's name says" {
+    for (package, guess, site) in [("com.netflix.mediaclient", "netflix", "netflix.com"), ("au.com.northbank.bank", "northbank", "northbank.com.au"), ("de.bahn.navigator", "bahn", "bahn.de"), ("com.android.vending", "", ""), ("io.github.someone.app", "", "")] {
+        assert app.fill.name_guess(package) == guess
+        assert app.fill.site_guess(package) == site
+    }
+    assert app.fill.site_guess("com.my_app.x") == ""
+}
+
+test "over another app: an app is known by its certificate, and gets the site it was linked to last" {
+    let one = app.fill.AppLink { package: "com.shop.app", signers: [REAL], site: "shop.example" }
+    assert one.is_for(by([REAL])) && !one.is_for(by([FAKE])) && !one.is_for(by([REAL], [], "com.other.app"))
+    // One that it had before counts; one signer more does not.
+    assert one.is_for(by([FAKE], [REAL])) && !one.is_for(by([FAKE, REAL]))
+    let two = [app.fill.AppLink { package: "com.shop.app", signers: [REAL], site: "pay.example" }, one.clone()]
+    let real = by([REAL])
+    assert app.fill.site_for(two, real, "") == .Some("pay.example")
+    assert app.fill.site_for(two, real, "www.shop.example") == .Some("shop.example")
+    assert app.fill.site_for(two, real, "evil.example").is_none() && app.fill.site_for(two, by([FAKE]), "").is_none()
+    assert app.fill.links_of(app.fill.text_of(two)) == two
+    assert app.fill.one_page("a.shop.example,shop.example") == .Some("a.shop.example")
+    assert app.fill.one_page("shop.example,evil.example").is_none() && app.fill.one_page("") == .Some("")
+}
+
+// ------------------------------------------------------------- over the vault of d_fill_tests
+
+fn line(site: str, who: str, page: str, takes: str, again: bool = false) -> Vec<str> { ["fill", site.clone(), if who.is_empty() { "" } else { "com.acme.app" }, "Shop", who.clone(), "", page.clone(), takes.clone(), if again { "pick" } else { "" }] }
+/// Until nothing is to be done but by the person.
+fn runs(mut s: app.fill.Sheet, now: u64) needs { app.device.Disk, app.device.Keys, app.host.Host, app.phone.Java, key_shares.Vc } {
+    for _ in 0..6 {
+        let e: app.fill.Errand = match move std.mem.replace(mut s.errand, .None) { .Some(e) => move e, .None => return }
+        app.fill.landed(mut s, app.fill.do_errand(e, app.words.Words.english(), s.links, now), e, now)
+    }
+}
+fn starts(lines: Vec<str>, now: u64) -> app.fill.Sheet needs { app.device.Disk, app.device.Keys, app.host.Host, app.phone.Java, key_shares.Vc } { let s = app.fill.Sheet.open(lines, app.words.Words.english()) ?? app.fill.Sheet.none(); app.fill.begin(mut s, now); runs(mut s, now); s }
+fn taps(mut s: app.fill.Sheet, move m: app.fill.Tap, now: u64) needs { app.device.Disk, app.device.Keys, app.host.Host, app.phone.Java, key_shares.Vc } { app.fill.tap(mut s, move m, now); runs(mut s, now) }
+fn end_of(s: app.fill.Sheet) -> str {
+    let .Some(o) = s.over else { return "-" }
+    match o {
+        .Nothing => "nothing", .Failed => "failed", .Passkey { .. } => "a passkey", .Add { site, page } => "add $site $page"
+        .Logins { all, one } => { let out = if one { "one" } else { "all" }; for g in all { out = "$out | ${g.username} ${g.password} ${if g.code.is_empty() { "-" } else { "code" }}" }; out }
+    }
+}
+// ------------------------------------------------------------- passkeys
+
+test "over another app: which page may use a site's passkeys" {
+    assert app.fill.may_use("shop.example", "https://login.shop.example") && app.fill.may_use("login.shop.example", "https://login.shop.example:443") && app.fill.may_use("Shop.Example", "https://shop.example")
+    for (rp, origin) in [("login.shop.example", "https://shop.example"), ("shop.example", "https://evilshop.example"), ("shop.example", "http://shop.example"), ("co.uk", "https://bank.co.uk"), ("other.example", "https://shop.example"), ("shop.example", ""), ("", "https://shop.example")] { assert !app.fill.may_use(rp, origin) }
+}
+const NEW: str = "{\"rp\":{\"id\":\"Shop.Example\",\"name\":\"Shop\"},\"user\":{\"id\":\"Bwg\",\"name\":\"bob@shop\",\"displayName\":\"Bob\"},\"challenge\":\"AQIDBA\",\"pubKeyCredParams\":[{\"type\":\"public-key\",\"alg\":-8},{\"type\":\"public-key\",\"alg\":-7}],\"excludeCredentials\":[{\"type\":\"public-key\",\"id\":\"CQk\"}]}"
+const IN: str = "{\"rpId\":\"login.shop.example\",\"challenge\":\"BQ\",\"allowCredentials\":[{\"type\":\"public-key\",\"id\":\"CQk\"}]}"
+fn read_new(json: str, origin: str = "https://shop.example") -> Option<app.fill.Wish> { app.fill.wish_of(true, origin, json, [], "") }
+test "over another app: what a page asks of a passkey" {
+    let w = read_new(NEW) ?? { assert false; return }
+    assert w.rp_id == "shop.example" && w.user_handle == [7, 8] && w.user_name == "bob@shop" && w.challenge == [1, 2, 3, 4] && w.ids == [[9, 9]] && w.hash.is_empty()
+    // No kind of key that is made here; the page's own host where it names no site; its words are never another site's.
+    assert read_new(NEW.replace("\"alg\":-7", "\"alg\":-257")).is_none()
+    assert (read_new(NEW.replace("\"id\":\"Shop.Example\",", ""), "https://www.shop.example") ?? w).rp_id == "www.shop.example"
+    assert read_new(NEW, "https://evil.example").is_none() && read_new(NEW, "").is_none()
+    for t in ["", "[]", "{}", NEW.replace("\"id\":\"Bwg\"", "\"id\":\"\""), NEW.replace("Bwg", "B!g"), NEW.replace("\"challenge\"", "\"x\"")] { assert read_new(t).is_none() }
+    let at = "https://login.shop.example"
+    let g = app.fill.wish_of(false, at, IN, std.Vec.zeroed_u8(32), "CQk") ?? { assert false; return }
+    assert g.rp_id == "login.shop.example" && g.challenge == [5] && g.ids == [[9, 9]] && g.hash.len() == 32
+    // One that the page does not take, none, and another page.
+    assert app.fill.wish_of(false, at, IN, [], "CQo").is_none() && app.fill.wish_of(false, at, IN, [], "").is_none() && app.fill.wish_of(false, "https://shop.example", IN, [], "CQk").is_none()
+}
+
+fn b64(json: str, key: str) -> Vec<u8> { let d = key_shares.sjson.Doc.parse_text(std.bytes.of_str(json), key_shares.sjson.Limits {}) ?? { return [] }; let o = d.root(); let v = o.get(key) ?? { return [] }; std.enc.base64_decode_vec(std.bytes.of_str(v.own() ?? ""), .UrlNoPad) ?? [] }
+fn inner(json: str) -> str { let at = json.find("\"response\":") ?? 0; let to = json.find(",\"clientExtensionResults\"") ?? json.len(); json[at + 11..to].clone() }
+
+fn over_pages(person: std.sync.Shared<std.sync.Mutex<app.d_work_tests.Person>>, heard: std.sync.Shared<std.sync.Mutex<Vec<str>>>) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc } {
+    let (page, now) = ("https://shop.example", T0 + 200)
+    let sites: Vec<(str, Vec<u8>)> = []
+    provide { Web(sites, heard) } {
+        // Made after one check, at once in the list, and its answer has all that a page reads.
+        let s = starts(["make", page.clone(), NEW, "", ""], now)
+        assert app.d_work_tests.asked(person) == "Save a passkey for shop.example"
+        let made = if s.over is .Some(.Passkey { json }) { json.clone() } else { "" }
+        let r = inner(made)
+        assert made.contains("\"type\":\"public-key\"") && made.contains("\"rk\":true") && r.contains("\"publicKeyAlgorithm\":-7")
+        assert std.text.from_utf8_lossy(b64(r, "clientDataJSON")) == "{\"challenge\":\"AQIDBA\",\"crossOrigin\":false,\"origin\":\"https://shop.example\",\"type\":\"webauthn.create\"}"
+        assert b64(r, "publicKey").len() == 91 && b64(r, "authenticatorData").len() > 37 && b64(r, "attestationObject").len() > b64(r, "authenticatorData").len()
+        let id = b64(made, "id")
+        let seen = app.fill.offered(page, "{\"rpId\":\"shop.example\",\"challenge\":\"BQ\"}")
+        assert seen.len() == 1 && seen[0].credential_id == id && seen[0].user_name == "bob@shop" && seen[0].user_handle == [7, 8]
+        // Not for a page of another site, nor where the page takes others alone.
+        assert app.fill.offered("https://evil.example", "{\"rpId\":\"shop.example\",\"challenge\":\"BQ\"}").is_empty() && app.fill.offered(page, "{\"allowCredentials\":[{\"id\":\"CQk\"}]}").is_empty()
+        // The account has it: not made twice.
+        let name = passkey.base64url(id)
+        let s = starts(["make", page.clone(), NEW.replace("CQk", name), "", ""], now)
+        assert end_of(s) == "-" && s.title() == "Already saved in Vulti"
+        taps(mut s, .Close, now)
+        assert end_of(s) == "nothing"
+        // It signs in after a check of its own.
+        let _ = app.d_work_tests.asked(person)
+        let s = starts(["sign", page.clone(), "{\"challenge\":\"BQ\"}", "", name.clone()], now)
+        assert app.d_work_tests.asked(person) == "Sign in to shop.example"
+        let done = if s.over is .Some(.Passkey { json }) { json.clone() } else { "" }
+        let r = inner(done)
+        assert b64(done, "rawId") == id && b64(r, "userHandle") == [7, 8] && b64(r, "authenticatorData").len() == 37 && b64(r, "signature").len() > 60
+        assert std.text.from_utf8_lossy(b64(r, "clientDataJSON")).contains("webauthn.get")
+        // One that is not here: said, and it is no person's no.
+        let s = starts(["sign", page.clone(), "{\"challenge\":\"BQ\"}", "", "CQk"], now)
+        assert s.title() == "None found" && end_of(s) == "-"
+        taps(mut s, .Close, now)
+        assert end_of(s) == "failed"
+        assert app.fill.Sheet.open(["sign", "https://evil.example", "{\"rpId\":\"shop.example\",\"challenge\":\"BQ\"}", "", name.clone()], app.words.Words.english()).is_none()
+    }
+}
+
+/// A day goes by, and the lookups may be as many again.
+fn later(b: std.sync.Shared<std.sync.Mutex<app.throttle_tests.Bench>>) { std.sync.Shared.with_mutex<app.throttle_tests.Bench, ()>(b, |mut x: app.throttle_tests.Bench| { x.boot += 86400.0 }) }
+fn sheet_says(s: app.fill.Sheet) -> str { "${s.title()} | ${if s.busy { "busy" } else { "still" }} | ${s.held.len()}" }
+
+fn over_forms(person: std.sync.Shared<std.sync.Mutex<app.d_work_tests.Person>>, heard: std.sync.Shared<std.sync.Mutex<Vec<str>>>, b: std.sync.Shared<std.sync.Mutex<app.throttle_tests.Bench>>) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc } {
+    let none: Vec<u8> = []
+    let sites: Vec<(str, Vec<u8>)> = [("elsewhere.example", file(REAL, "com.acme.app")), ("bank.com", none.clone()), ("www.bank.com", none.clone())]
+    let now = T0 + 200
+    provide { Web(sites, heard) } {
+        // A browser's page: one check, and all of its logins go back with nothing drawn.
+        let s = starts(line("www.bank.com", "", "", "up/0"), now)
+        assert end_of(s) == "all | ada $SECRET - | bob other pass 99 -" && app.d_work_tests.asked(person) == "Get www.bank.com"
+        s.wipe()
+        // A code's field: those with a code, and no password in it.
+        let s = starts(line("otp.example", "", "", "c/0"), now)
+        assert end_of(s) == "all | ann otp.example pass code" && app.d_work_tests.asked(person) == "Get otp.example"
+        s.wipe()
+        assert end_of(starts(line("otp.example", "", "", "/6"), now)) == "all | ann otp.example pass code"
+        // Four boxes for a code of six: nothing here fits, and the person may look elsewhere.
+        assert sheet_says(starts(line("otp.example", "", "", "/4"), now)) == "None found for otp.example | still | 0"
+        assert sheet_says(starts(line("bank.com", "", "", "c/0"), now)) == "None found for bank.com | still | 0"
+        // The half of a code alone: the other device is asked, and nothing goes back before.
+        let s = starts(line("half.example", "", "", "c/0"), now)
+        assert s.step == .Wait && s.waits() && end_of(s) == "-" && s.title() == "Send the code from your other device"
+        s.wipe()
+        // With a password beside it, the login goes back without a code: a half is none.
+        assert end_of(starts(line("half.example", "", "", "upc/0"), now)) == "all | ann half.example pass -"
+        later(b)
+        // None: the search; what is picked there is the only one that goes back.
+        let s = starts(line("nowhere.example", "", "", "up/0"), now)
+        assert sheet_says(s) == "None found for nowhere.example | still | 0"
+        s.flow.typed.set("elsewhere")
+        let _ = app.d_work_tests.asked(person)
+        taps(mut s, .Get, now)
+        assert s.held.len() == 1 && end_of(s) == "-" && app.d_work_tests.asked(person) == "Get elsewhere"
+        taps(mut s, .Pick { i: 3 }, now)
+        assert end_of(s) == "-"
+        taps(mut s, .Pick { i: 0 }, now)
+        assert end_of(s) == "one | eve eve pass 1 -"
+        s.wipe()
+        // No browser's page ever asked a site about an app.
+        assert std.sync.Shared.with_mutex<Vec<str>, u64>(heard, |mut h: Vec<str>| -> u64 { h.len() }) == 0
+
+        later(b)
+        // An app of elsewhere's name, which the site lists: its login once it is picked, and from then on at once.
+        let s = starts(line("", REAL, "", "up/0"), now)
+        assert sheet_says(s) == "Choose a login for Shop | still | 0"
+        s.flow.typed.set("elsewhere")
+        taps(mut s, .Get, now)
+        taps(mut s, .Pick { i: 0 }, now)
+        assert end_of(s) == "one | eve eve pass 1 -"
+        let links = s.links.clone()
+        s.wipe()
+        assert app.fill.known(by([REAL], [], "com.acme.app"), "", links) == "elsewhere.example" && app.fill.known(by([FAKE], [], "com.acme.app"), "", links) == ""
+        let s = starts(line("", REAL, "", "up/0"), now)
+        assert end_of(s) == "all | eve eve pass 1 -"
+        s.wipe()
+        later(b)
+        // "Another login…" searches all the same.
+        assert sheet_says(starts(line("", REAL, "", "up/0", true), now)) == "Choose a login for Shop | still | 0"
+        // The same name signed by another: it gets nothing unasked, and the person is told.
+        let s = starts(line("", FAKE, "", "up/0"), now)
+        assert sheet_says(s) == "Choose a login for Shop | still | 0"
+        s.flow.typed.set("elsewhere")
+        taps(mut s, .Get, now)
+        taps(mut s, .Pick { i: 0 }, now)
+        assert end_of(s) == "-" && s.title() == "This may be a fake app"
+        taps(mut s, .Close, now)
+        assert end_of(s) == "nothing"
+        s.wipe()
+        later(b)
+        // An app that shows bank.com's page: that site's logins alone, and only after the person's word, for the site does not list it.
+        let s = starts(line("", REAL, "www.bank.com", "up/0"), now)
+        assert end_of(s) == "-" && s.title() == "Fill in Shop?"
+        taps(mut s, .Fill, now)
+        assert end_of(s) == "all | ada $SECRET - | bob other pass 99 -"
+        s.wipe()
+        assert end_of(starts(line("", REAL, "bank.com", "up/0"), now)) == "all | ada $SECRET - | bob other pass 99 -"
+        // And one that shows pages of two sites is no sheet at all.
+        assert app.fill.Sheet.open(line("", REAL, "bank.com,elsewhere.example", "up/0"), app.words.Words.english()).is_none()
+
+        later(b)
+        // A page that was shared.
+        let s = starts(["share", "Look: https://www.bank.com/a/b?q=1 now"], now)
+        assert s.step == .Choose && s.title() == "bank.com"
+        taps(mut s, .Get, now)
+        assert s.step == .Found && s.held.len() == 2 && end_of(s) == "-"
+        taps(mut s, .Copy { i: 1, part: .Password }, now)
+        assert s.copy == "other pass 99" && s.copied == "Password copied. It leaves the clipboard after a minute."
+        s.wipe()
+        let s = starts(["share", "https://www.bank.com/a/b?q=1"], now)
+        taps(mut s, .Add, now)
+        assert end_of(s) == "add bank.com https://www.bank.com/a/b"
+        assert sheet_says(starts(["share", "no page"], now)) == "Vulti | still | 0"
+    }
+}
+fn person_refuses(heard: std.sync.Shared<std.sync.Mutex<Vec<str>>>) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc } {
+    let sites: Vec<(str, Vec<u8>)> = []
+    provide { Web(sites, heard) } {
+        assert end_of(starts(line("bank.com", "", "", "up/0"), T0 + 200)) == "nothing"
+        assert end_of(starts(line("", REAL, "bank.com", "up/0"), T0 + 200)) == "nothing"
+        assert end_of(starts(["make", "https://shop.example", NEW, "", ""], T0 + 200)) == "nothing" && app.fill.listed_here().is_empty()
+        assert end_of(starts(["sign", "https://shop.example", "{\"challenge\":\"BQ\"}", "", "CQk"], T0 + 200)) == "nothing"
+    }
+}
+
+fn play_sheet(says: bool, keys: bool = false) needs { std.sys.Fs, std.os.Libc, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    let person = std.sync.Shared.new_mutex<app.d_work_tests.Person>(app.d_work_tests.Person { says: true, asked: [] })
+    let b = std.sync.Shared.new_mutex<app.throttle_tests.Bench>(app.throttle_tests.Bench { items: std.Map.new(), boot: 1000.0 })
+    let heard = std.sync.Shared.new_mutex<Vec<str>>([])
+    defer { std.sync.Shared.release_mutex<app.device.Files>(move files); std.sync.Shared.release_mutex<app.d_work_tests.Person>(move person); std.sync.Shared.release_mutex<app.throttle_tests.Bench>(move b); std.sync.Shared.release_mutex<Vec<str>>(move heard) }
+    provide { app.throttle_tests.Mine(b), app.device.Memory(files), app.d_work_tests.Watched(k, person) } {
+        let (s, u) = stocked()?
+        app.call.end(u)
+        let _ = app.d_work_tests.asked(person)
+        std.sync.Shared.with_mutex<app.d_work_tests.Person, ()>(person, |mut p: app.d_work_tests.Person| { p.says = says })
+        if keys { over_pages(person, heard) } else if says { over_forms(person, heard, b) } else { person_refuses(heard) }
+        s.close()
+    }
+}
+
+test "over another app: what goes back to a browser's form, to an app's and for a shared page" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play_sheet(true)? } }
+test "over another app: the person's no gives nothing" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play_sheet(false)? } }
+test "over another app: a passkey is made, listed and used" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play_sheet(true, true)? } }

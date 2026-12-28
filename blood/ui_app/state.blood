@@ -408,6 +408,20 @@ pub struct App {
     still: bool = false
     /// The window is to ask how long nobody has touched anything.
     look_idle: bool = false
+    /// A change of the person's was refused by the disk, and no save went well since.
+    unsaved: bool = false
+    /// Since when a Lock waits for a save, in Unix seconds. 0: none does.
+    lock_from: u64 = 0
+    /// When a save that Lock came over is given up. 0: none is out.
+    give_up_at: u64 = 0
+    /// Jobs that Lock came over, whose answers are to be undone (`app.items.undo`).
+    dropped: Vec<u64> = []
+    /// Since when the disk is waited for, while no vault is open. 0: it is not.
+    late_since: u64 = 0
+    /// The first turn: what the last program left is looked at.
+    look_back: bool = false
+    /// How many times more a Lock looks whether what is being saved is done (`App.settle`).
+    patience: u64 = 0
     touched_at: u64 = 0
     /// The vault was locked: the toolkit is to forget the pictures it holds.
     forget_pictures: bool = false
@@ -539,6 +553,8 @@ pub fn App.clear_fields(mut s: App) {
 
 /// The vault is closed: `Lock` and the end of the app.
 pub fn App.close(mut s: App) {
+    s.lock_from = 0
+    s.unsaved = false
     s.forget_pictures = true
     s.forget_drawn = true
     s.let_key = true
@@ -723,6 +739,7 @@ pub fn App.fill(mut s: App) {
     s.lay_out()
     std.text.zeroize(mut query)
     s.count_uses()
+    s.reveal_again()
     app.items.filled(mut s)
     app.sharing.filled(mut s)
     app.system.filled(mut s)
@@ -761,6 +778,16 @@ fn App.used(s: App) -> std.Map<str, u64> {
     let m = s.open.stored.recent.clone()
     for u in s.open.contents.recent { if (m.lookup(u.0) ?? 0) < u.1 { m.insert(u.0.clone(), u.1) } }
     m
+}
+
+/// What is revealed is the entry's as it is now, as `CopyRow` draws its value (Common.swift:240): the login may have changed since, by its form or on
+/// another device. The store takes the new text in the place of the old one, which is wiped. With the entry gone nothing is revealed.
+fn App.reveal_again(mut s: App) {
+    if s.reveal.is_empty() { return }
+    let .Some(i) = s.page_entry() else { s.hide(); return }
+    let t = s.value_shown(s.open.contents.entries[i], s.reveal)
+    defer std.text.zeroize(mut t)
+    if s.seen is .Some(cell) { if t.is_empty() || !app.typed.holds(cell, t) { s.hide() } }
 }
 
 fn App.lay_out(mut s: App) {
@@ -844,8 +871,12 @@ pub fn App.can_save(s: App) -> bool {
 }
 
 /// Every entry's own field by the name the detail gives it. The caller wipes it.
+/// A field of an item, in a block of its own; empty where it has none. `get_cloned` lays a short one into the value itself, and each move of that leaves it
+/// on the stack, from where whatever is built there next may carry it into a block that nobody wipes.
+pub fn field_of(it: vault.entry.Item, key: str) -> str { if it.fields.get_view(key) is .Some(v) { vault.text.own(v) } else { "" } }
+
 pub fn App.value(s: App, e: vault.entry.Entry, key: str) -> str {
-    if key == "username" { return e.username.clone() }
+    if key == "username" { return vault.text.own(e.username) }
     if key == "password" { return vault.text.own(e.password) }
     if key == "site" { return e.host.clone() }
     if key == "code" {
@@ -856,7 +887,7 @@ pub fn App.value(s: App, e: vault.entry.Entry, key: str) -> str {
         let n = std.num.parse_u64(key[5..]) ?? 0
         return if n < e.password_history.len() { vault.text.own(e.password_history[n].password) } else { "" }
     }
-    if e.item is .Some(it) { return it.fields.get_cloned(key) ?? "" }
+    if e.item is .Some(it) { return field_of(it, key) }
     ""
 }
 
@@ -869,7 +900,7 @@ pub fn code_now(t: vault.entry.Totp, now: u64) -> Option<Code> {
     let r = try { app.call.checked(256, |mut out| mac.vb_mac_totp_code(b, now, mut out))? } catch { _ => return .None }
     defer r.zeroize()
     let i = mac.wire.In.new(r.view_of()[1..])
-    .Some(Code { text: i.text()?, period: i.u32()?, left: i.u32()? })
+    .Some(Code { text: i.secret()?, period: i.u32()?, left: i.u32()? })
 }
 
 // --------------------------------------------------------------- messages
@@ -1161,7 +1192,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
 }
 
 /// Whether something stands over or under every screen: who may sign, or what is wrong with this device's keys.
-fn App.has_edge(s: App) -> bool { app.system.has_foot(s) || s.own.software || !s.own.trouble.is_empty() }
+fn App.has_edge(s: App) -> bool { app.system.has_foot(s) || s.disk_waits() || s.own.software || !s.own.trouble.is_empty() }
 
 /// What the screens lie in: one box more then (`draw` in screens/entry.blood).
 fn App.base(s: App) -> ui.Id { if s.has_edge() { ui.key("root").child("foot").child("over") } else { ui.key("root") } }
@@ -1273,7 +1304,7 @@ fn fill_form(mut s: App, e: vault.entry.Entry) {
     if e.item is .Some(it) {
         let kinds = item.KINDS
         if item.kind(kinds, it.kind) is .Some(k) {
-            for f in 0..k.fields.len() { if ITEM + f < TYPED { let x = it.fields.get_cloned(k.fields[f].key) ?? ""; let _ = s.typed[ITEM + f].set(x); std.text.zeroize(mut x) } }
+            for f in 0..k.fields.len() { if ITEM + f < TYPED { let x = field_of(it, k.fields[f].key); let _ = s.typed[ITEM + f].set(x); std.text.zeroize(mut x) } }
         }
         s.fields[SITE].set(it.title)
         s.sheet = .Item { id: e.id.clone(), kind: it.kind.clone() }

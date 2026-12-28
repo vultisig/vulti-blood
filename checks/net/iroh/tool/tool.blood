@@ -2,6 +2,7 @@
 //                                          connection ends
 //   iroh_try dial KEY SERVER PORT SIZE     opens a stream, sends that byte and SIZE more, and wants them back
 //   iroh_try beat KEY SERVER PORT N        sends N bytes one by one, the next 100 ms after the last came back, and tells the longest wait
+//   iroh_try export PORT CA.pem            holds what our TLS exports against what the TLS server there says of its own
 // With RELAY as one more argument, a URL such as http://127.0.0.1:3340 or https://localhost:3343,CA.pem, both go through that relay
 // and nothing else, and PORT counts for nothing. CA.pem has the only roots its certificate may come from. A relay that is lost is
 // dialled again.
@@ -26,6 +27,8 @@ pub fn main() -> u8 {
                 serve(seed_of(a[1])?, if a.len() == 5 { a[4].clone() } else { "" }, std.num.parse_u64(a[2])?.to_u16(), std.num.parse_u64(a[3])?)?
             } else if (a.len() == 5 || a.len() == 6) && (a[0] == "dial" || a[0] == "beat") {
                 dial(a[0] == "beat", seed_of(a[1])?, if a.len() == 6 { a[5].clone() } else { "" }, std.crypto.ed25519_public(seed_of(a[2])?), std.num.parse_u64(a[3])?.to_u16(), std.num.parse_u64(a[4])?)?
+            } else if a.len() == 3 && a[0] == "export" {
+                compare_exports(std.num.parse_u64(a[1])?.to_u16(), a[2])?
             } else {
                 std.sys.Stdio.eprintln("iroh_try serve KEY PORT SECONDS [RELAY] | dial KEY SERVER PORT SIZE [RELAY] | beat KEY SERVER PORT N [RELAY]")
                 return 2
@@ -469,4 +472,52 @@ fn echo(mut c: bquic.Connection, mut x: Echo) -> u64 {
         x.fin = r.fin
         if r.len == 0 && !r.fin { return moved }
     }
+}
+
+/// See `exporter/main.go`.
+fn compare_exports(port: u16, ca: str) needs { std.sys.Net, std.sys.Clock, std.sys.Random, std.sys.Fs, std.sys.Stdio } fails { Oops, std.sys.IoError, std.os.Errno } {
+    let roots = tls.TrustStore.from_pem(std.sys.Fs.read(ca)?.view_of()) catch { _ => fail Oops { why: "no roots" } }
+    let bytes = std.sys.Random.bytes(96)?
+    let random: [u8; 96] = [0; 96]
+    let _ = std.slice.copy_bytes(mut random, bytes.view_of())
+    let fd = std.sys.Net.connect(std.sys.SocketAddr.localhost(port), .None)?
+    defer std.sys.Net.close_quiet(move fd)
+    let c = secure.Channel.new("localhost", "", false, move roots, random, std.sys.Clock.wall()) catch { _ => fail Oops { why: "no TLS" } }
+    let (wire, plain, raw) = (std.bytes.Bytes.new(), std.bytes.Bytes.new(), std.bytes.Bytes.new())
+    defer c.close(mut wire)
+    let early: [u8; 32] = [7; 32]
+    if c.export("EXPORTER-test", b"", mut early) || early != [7; 32] { fail Oops { why: "exported before there was a connection" } }
+    c.start(mut wire) catch { _ => fail Oops { why: "no start" } }
+    let ours = ""
+    let ended = false
+    while !ended {
+        while !wire.is_empty() { wire.consume(std.sys.Net.send_vectored2(fd, wire.view_of(), b"")?) }
+        raw.clear()
+        if std.sys.Net.recv_upto(fd, mut raw, 65_536)? == 0 { break }
+        // Only what came before the end counts, and the server ends it at once.
+        for b in raw.view_of() {
+            c.receive([b], mut plain, mut wire) catch { _ => { ended = true } }
+            if ours == "" && c.ready() { ours = exports(c) }
+            if ended { break }
+        }
+    }
+    let theirs = std.text.from_utf8_lossy(plain.view_of())
+    let at = theirs.find("\n") catch { _ => fail Oops { why: "it said nothing" } }
+    if theirs[at + 1..] != ours || ours.split("\n").len() != 7 { fail Oops { why: "the exports differ" } }
+    let gone: [u8; 32] = [7; 32]
+    if !ended || c.export("EXPORTER-test", b"", mut gone) || gone != [7; 32] { fail Oops { why: "exported after the end" } }
+    say("6 exports are the same, ${theirs[..at]}")
+}
+
+fn exports(c: secure.Channel) -> str {
+    let count: [u8; 300] = [0; 300]
+    for i in 0..300 { count[i] = (i & 0xff).to_u8() }
+    let out = ""
+    let cases: Vec<(str, Vec<u8>, u64)> = [("EXPORTER-test", [], 32), ("EXPORTER-test", [], 32), ("iroh-relay handshake v1", count[..32].to_vec(), 32), ("a", count.to_vec(), 1), ("x".repeat(249), std.bytes.of_str("ctx"), 500), ("EXPORTER-long", [], 8160)]
+    for (label, context, n) in cases {
+        let b: Vec<u8> = Vec.filled(n, 0u8)
+        if !c.export(label, context.view_of(), mut b.view_of_mut()) { return "" }
+        out.push("${std.enc.hex_str(b.view_of())}\n")
+    }
+    out
 }

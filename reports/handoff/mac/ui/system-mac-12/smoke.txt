@@ -1,0 +1,7 @@
+blood 0.0.23 (#219fa5d2, store vintage #ce5d0f30)
+frames rc 0
+swipe rc 0
+noact frames rc 0
+noact swipe rc 0
+sys rc 0
+ok listed=0 picked=9 executed=9 passed=9 failed=0 skipped=0 refused=0

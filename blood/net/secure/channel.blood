@@ -112,6 +112,12 @@ pub fn Channel.verdict(mut c: Channel, yes: bool, mut plain: std.bytes.Bytes, mu
 /// The relay's own key, if its certificates tell it (derpkey.blood). None before `ready`.
 pub fn Channel.relay_key(c: Channel) -> Option<[u8; 32]> { if c.ready() { c.relay } else { .None } }
 
+/// Bytes that both ends of this connection can make and nobody else (`tls.Session.export`). False before `ready` and after the end.
+/// The caller wipes `out`.
+pub fn Channel.export(c: Channel, label: str, context: [u8], mut out: [u8]) -> bool requires label.len >= 1 && label.len <= 249 && out.len <= 8160 {
+    match c.phase { .Open { session } => session.export(label, context, mut out), _ => false }
+}
+
 pub fn Channel.ready(c: Channel) -> bool { c.phase is .Open { .. } }
 
 /// The first words. Once, when the connection to the relay is open.

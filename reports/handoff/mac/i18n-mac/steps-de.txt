@@ -1,0 +1,36 @@
+wait	3
+tree
+click	Verstanden
+wait	1
+tree
+say	locked home
+mark	home
+wait	4
+click	Entsperren
+wait	1.5
+drop	slow	320,300	SCRATCH/e94/w0/picture.png
+wait	4
+tree
+focus	Tresorname
+wait	0.5
+type	blood test one
+wait	0.5
+click	Öffnen
+wait	4
+click	Verstanden
+wait	1
+say	open
+tree
+click	Dateien
+wait	1
+drop	slow	320,400	SCRATCH/e94/files/Alpha	SCRATCH/e94/files/Beta
+wait	5
+say	files
+tree
+click	Einstellungen
+wait	2
+say	settings
+tree
+mark	settings
+wait	4
+quit

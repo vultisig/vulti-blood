@@ -930,6 +930,83 @@ The fork session starts the 32-bit ARM target for Wear OS from it. Small; do it 
 `bindgen/runtime/VBRuntime.swift` and `bindgen/tests/swift` compile and that `trapWords` fails nothing. If the whole
 does not run, at least `swiftc -typecheck bindgen/runtime/VBRuntime.swift`. Any error whole, in the report. Small.
 
+**100. Main for the next bundle (2026-12-27, 20:00 UTC).** Use main at `ae4b75f2` or later (B's setup-key mend and
+the fork's `joined-1` with the packed log of entry 87 land next; then secure's onlooker patch and the upgrade patches).
+New since entry 97, none seen on a Mac: a crash on a site's page with several accounts (choose a letter, press the
+site; needs more entries than the short list has lines): mended; Lock on a full or silent disk (locks over the save
+after 3 s; also idle and sleep); the picture key page's gallery fills by itself; platform words (`core/os.blood`; the
+Mac's texts must be unchanged: say if one moved); Apple Passwords' "Export to app" (rows 116, 118: `Exchange.swift`
+must compile, `workspace.sh` does it; do NOT build with `--exports` until the owner says so: it puts the app into the
+person's Passwords menu). Please check on the bundle: the site page's rows (box, corners, arrow) beside the released
+app; Lock with the disk full (a small disk image). Entry 99 is done, thank you. From the second agent's `crash-1.md`:
+crash handlers must run on their own stack, and no value may go into an exception's reason or a fatalError message
+(the unified log keeps them): for the shell's list. The id takeover (`reports/handoff/ui/own-name-takeover.patch`,
+all six names) is NOT applied: say when your measuring allows it and what should become of the first app's keychain
+items and group.
+
+**101. Lock over a stuck save, again; toolkit; size branch (2026-12-27).** On main `139c4ff6` or later (A's mend
+`d6dfbcfe`: the vault is ended only once no save is out):
+(a) repeat system-mac-11's held rename at activity.bin, roster.json, main.log and the slot, Lock pressed meanwhile:
+the edit must be there after the disk answers. Also the three not run last time: Lock as the Mac sleeps, idle lock
+over a stuck save, a disk that never answers (what stays in memory, and what the next unlock does).
+(b) disk full: edit, Save, Cancel, Lock: the locked home must say "Could not save the vault".
+(c) a new bundle: words.pack, Contents/Frameworks and the Safari socket are new in bundle.sh and the app; none has run
+on a Mac. Still not `--exports`.
+(d) toolkit `vulti/ui-all` `e83a66ea` (badge mend and the merge of ui-motion-2) has not run on a Mac: lost pulls and
+clicks and the swiped page as in system-mac-10; say good or not, and A pins it.
+(e) the size branch stays off the gate until the changed cryptography's machine code is checked for constant time
+(your check); D1 (the walks' driver out of the shipped program) is wanted: start it, walks and tests. C1 is with the
+fork's session.
+(f) memory-size.md says "No call on the log is slower"; against main your own table says newLogin 1.23 and
+HiddenPicture.hide 1.10: please correct the page.
+
+**102. The size branch may go to the gate (2026-12-27).** Your constant-time check is accepted as evidence (not a
+proof; the cryptographer's list gets the two places not constant time in base and tip alike, and what was not judged).
+When D1 has started and passed, bring `vulti-wip/mac-size` up to main (a merge, never a replaced branch), say its tip
+here, and screens A takes it through push.sh and slow.sh on Linux in its turn. After it lands, repeat the function
+comparison on the new main once, so the record says what ships.
+
+**103. The toolkit's text, for exactness (2026-12-27).** `vulti/ui-text` `21d224eb` on `vulti/ui-all` `e83a66ea`;
+never on a Mac; the CoreText part of metal_mac.m has not been compiled. Steps in `ui/render.md` section 5k (about 20
+minutes): first `sh pkg/ui/mac/build-metallib.sh` and commit the shader library. The render session measured your own
+pictures: Blood's words already blend as AppKit does; Swift's carry 1.18 times the ink in light and 1.35 in dark:
+macOS' font smoothing, now switched on in four weights by ink colour; signs were blended in linear light (mended in
+the shader); later lines stand at the run's own pitch. Say: the strict measure before and after (light and dark, 900
+and 460), frame times and the first frame of a page with coloured text (it stays out if slower: decision 40), lost
+pulls and clicks. After 101 and 102.
+
+**104. After A's push 1 (2026-12-28).** Main `bedc968c` or later. (a) 101 (c) once more: one-args.diff alone did
+not close the hole (`window FOLDER` without VULTI_ARGS would still have opened the real folder), so
+`mac/ext/one/main.c` now hands its arguments to the library and starts nothing if it cannot: see it on a Mac, in
+scratch, in the Frameworks form. (b) `d_doors_tests:284` was the test's own fault (its socket lay in $TMPDIR, over a
+socket path's 104 bytes on a Mac): see it green. (c) the short texts (secure's patch, `ae5d0355`): the leftover after
+Lock, as system-mac-11 searched memory, should be 0. With 103, not before it.
+
+**105. A disk that never answers; the doors (2026-12-28).** Main `125dd071` or later (A's push 2.5). (a) system-mac-12's
+disk that never answers, again: 10 s after Lock the save is given up, the vault wiped, the locked home says "Could not
+save the vault"; after 2 s every locked screen says "Waiting for this device's disk to finish saving…"; half-made
+files go at the next start and the person is told once. Search memory as you did (open / after Lock at 2, 15, 30 s).
+Also: unlock while it waits; Sleep and Quit with a save out; times of an ordinary save and Lock against 104's bundle
+(a second thread now makes the disk's calls: nothing may be slower). (b) the doors: `window FOLDER` in a bundle must
+make agent.sock and browser.sock in FOLDER, none in the real folder, and no Safari door over a test's folder.
+(c) five memory searches now say skipped on a Mac; a Mac way exists (mach_vm_region with mach_vm_read_overwrite, as
+ui_secure/left.c): if it is small, write it on a branch.
+
+**106. The toolkit's text, second run (2026-12-28).** `vulti/ui-text` `2224d653`; steps in `ui/render.md`
+section 5l (about 15 minutes). Your shader library and sign-test.diff are in; both smoke tests were mended as tests
+(another ink may raster its letters again; a letter may be one pixel taller at its top, as Swift's is). New: once the
+window has been quiet for 50 ms a background thread rasters the letters and digits of the faces and inks in use
+(a fixed list, never the app's text), so a page's first frame should beat `e83a66ea` (7.68 ms), not only match it:
+measure that as in text-mac.md, and memory. Red words have eight weights now. Say GOOD for the pin or not.
+For the signs (401 rows, about 1 pt smaller than Swift's): draw one symbol (plus, 13 pt, 2x) three ways: as a SwiftUI
+Image, by NSImage drawInRect as the toolkit does, and by NSImage with font smoothing on in the context; send the ink
+box and the sum of each.
+
+**107. WIND UP: work resumes on Wednesday 30 December (the owner's word, 2026-12-28).** Finish what is running,
+push its report, start nothing new. Open entries (96, 105, 106) wait for Wednesday unless already running. Leave the
+look branch and the size branch as they are, pushed. Nothing of the owner's Mac is left changed: scratch folders and
+test programs ended.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
@@ -1548,6 +1625,251 @@ Control: the same test against the parent commit's `VBRuntime.swift` fails 11 of
 `BLOOD_STD_STORE` set, a scratch HOME so that the static step took it too); the pinned 0.0.22 was not used. Not run:
 Android (no NDK set), `bench`; `mac/swift/DropIn/vulti_ffi.swift` and `mac/swift/Sources/VultiBlood/VBRuntime.swift`
 are changed by the commit but not built by this script.
+
+**94, 97, 93** (Mac, 27 Dec night; main `274ccd4a`): `ui/system-mac-10.md`, `i18n-mac.md`, `size-mac.md` and folders.
+94: **YES, move ui-all to `e7ba34a6`.** `sysprobe check` on it: 74 ok, 0 failed, twice. With a helper of the Mac's own
+that really takes the keys (120 pulls, 200 clicks a toolkit): `93b6799b` lost 39 pulls and 8 clicks, EVERY one with a
+`windowDidResignKey:` between press and release, none without; `e7ba34a6` lost 0 and 0 (30 pulls and 10 clicks kept
+through a resign). With only the resign and become-key messages sent: old lost 42 pulls and 26 clicks, new kept 43
+and 22, lost none. With nothing taking the keys: pulls lost 2 of 120 (old) and 1 of 120 (new), clicks 0 of 200 each:
+the stand-in's fault (macOS gave its posted events another place). One loss unexplained: a pull on `e7ba34a6`, no
+resign, program stalled at a load of 108, not seen again in 360 pulls. Events were posted by the program, not a hand.
+97: **`bundle.sh --screens` works, no mend.** Bundle 16,609,547 bytes in 8 files (was 17,620,896; 1,011,349 less);
+`words.pack` 217,540 where ten JSON files were 1,292,540. On screen in German and Japanese (locked home, Settings,
+plurals right; pictures in the folder), set by `AppleLanguages` in the scratch copy's own settings. Load of one
+language 224 to 248 microseconds from the pack, 263 to 286 from JSON (load 9.3). `checks/i18n/run.sh` exit 0, five
+broken copies caught. Not covered: the app's own call for the language list; the other eight languages on screen.
+93: the program is 15,757,286 bytes; `__TEXT` 15,424,108. By part: the app 5,050,121 (32.6 %: state and work
+3,189,053, screens 1,720,546, the walk's test driver 75,326); the core's ports 3,064,903 (19.8 %); Blood's std
+2,701,756 (17.4 %; cryptography 362,823); `pkg/ui` 1,657,505 (10.7 %: Blood 1,111,599, the Mac's C with Metal and text
+545,906); network 838,464 (5.4 %: tailcat 701,204, near by 137,260); Blood's runtime 794,702 (5.1 %); `pkg/image`
+609,566 (3.9 %); `ui_shell`, cbor, `ui_keys` 248,593; linker, trap records, padding 544,670. By kind: code 12,042,252;
+unwind 1,164,788; trap records 1,305,881; data 997,359. Tables 703,702 (suffix list 216,311, shaders 166,446, curves
+and ciphers 107,432, word lists 52,736). Generic copies: 1,103 names with several bodies, 2,627,668 bytes beyond the
+largest of each (a ceiling; std's sort 654,408 in 684 bodies). No iroh symbols. `vulti-mcp` 355,216 and
+`vulti-native-host` 338,352: 94 and 96 % Blood's runtime and std. The 20 largest symbols are in the report.
+**The owner (27 Dec about 19:10 UTC): "spool up an agent and hillclimb a binary size optimisation for mac app".** Begun
+on branch `vulti-wip/mac-size` (the Mac pushes it as it grows): build and link settings, stripping, dead code, tables,
+duplicate code; no cryptography, behaviour or look changed; a step that slows the owner's paths by over 3 % is not
+kept; toolkit and compiler steps come as measured diffs.
+
+**87, 88** (Mac, 27 Dec evening and night, ON A BUSY MAC: load up to 160, the two idle minutes mostly not kept: trust
+the ratios more than the milliseconds): `speed-mac-6.md`, `ui/render-mac-7.md` and folders.
+87, the library at `ede56c9a` through a local clone, no patches (331 functions, 9,261,968 bytes); main is `d01d1af4`
+measured again tonight. MEMORY at 10,000, MB of footprint over the start, medians of 3, Rust / main / branch: at rest
+122 / 139 / **109**; after a save's reconcile 180 / 214 / **162**; locked 180 / 212 / **160**; peak of the first
+reconcile 193 / 212 / **155**. After a reconcile and when locked the footprint follows what is HELD (locking frees
+21 MB on the branch, the footprint falls 1.5); at rest between the two; with `MallocLargeCache=0` it follows what is
+IN USE: branch 57 / 58 / 37, Rust 62 / 77 / 42. In use less the start: branch 63 / 63 / 42, main 81 / 92 / 59, Rust
+56 / 71 / 34. TIMES, main ms / branch ms / branch over Rust: unlock and first reconcile 166 / 161 / 0.04; one save
+102 / 103 / 0.32; `entryIndex` of the new list 9.6 / 5.7 / **0.65** (main 1.15); `EntryIndex.init` 14.0 / 11.9 /
+**0.80** (main 1.05); `VaultLog.fromBytes` 3.3 / **4.7** / 0.96; `VaultLog.toBytes` 4.0 / 4.6 / 0.36; lock 1.13 /
+1.29 / 0.75. **`memory-size.md` says "No call on the log is slower": `fromBytes`, `toBytes` and the end of a session
+ARE slower than main** (still under the Rust). Over 1.05 of the Rust, 2 of 89: `newLogin` 1.23 (main 1.22),
+`HiddenPicture.hide` 1.10 (main 1.08); neither from this branch.
+88, toolkit `3406e069`: compiles with no error or warning, `mac_smoke_tests` 9 of 9. **GOOD for ui-all.** (1) the
+swiped page stays solid: 0 of 160 stills in 4 films (old 25 and 28 of 40). (2) the badge on the way back: NOT GOOD to
+the letter: still cut at the left by 2 to 4 of about 40 points for about 0.07 s in three whole ways back (was 5 to 18
+points for twice as long); the new unit test allows 11.9 points and does not catch it. (3) `pause` counts right:
+10 / 11 / 11 twice, as counted from the frames. Late frames: `sheet` 6 and `lock` 6 in three of four undisturbed
+runs (10 and 6 in the fourth); the 150-odd slow hand-overs of `4c2c2f58` are gone.
+
+**100** (Mac, 27 Dec night; main `42f902fa`, toolkit `93b6799b`, a renamed scratch copy, made-up vaults):
+`ui/system-mac-11.md` and folder.
+(1) The site's page: no crash, 10 of 10 with 4 accounts (a vault of 83 entries) and 10 of 10 with 2. Measures, points,
+Swift then Blood, light and dark alike: box x and width 98 and 704 (small 20 and 420): the same; row height 62 / 51
+and a 1 pt line; corner's straight edge begins 13 to 14.5 in / 8.5 in (radius 10); arrow 5.5 x 9 at 10.5 from the
+edge, pale / 5 x 7.5 at 14, darker; first box from the top 158 / 88. The head, Recent, All, discs and dates are still
+missing. (2) Lock with the disk FULL: it locks: by hand in 0.02 to 0.03 s 5 of 5 (HFS+ and APFS images), by idle 2 of
+2 (the program's idle clock moved on 901 s). Save says "Error / not written"; Lock and the locked home say nothing;
+the vault whole every time; the edit lost; after Cancel the login's page shows the new name that the disk does not
+have. With one rename of the save held 9 s, Lock came over the save after 2.2 to 2.9 s, 6 of 6.
+**FAULT: when the save is stuck at `activity.bin` or `roster.json` (written before the slot), the edit is LOST
+SILENTLY, 4 of 4, though the disk answered later; stuck at the slot or `main.log` it is saved, 2 of 2.** This
+contradicts `work.blood`'s "What is not written then is Recent alone". Cause not looked for. (3) The Mac's texts: none
+moved (locked home, list, Settings, 7 of 10 help sheets, beside entry 97's build); in the source none removed, 11
+added. (4) `Exchange.swift` compiles through `workspace.sh` (0, nothing printed); `--exports` not used. (5) The
+picture key's gallery is full about 0.4 s after the press, 3 of 3. (6) A bundle for the owner: 16,883,503 bytes,
+program 15,958,624, signed as before, verifies, NOT started (the owner still uses the copy of entry 90). Not run: Lock
+as the Mac sleeps; idle lock over a stuck save; a disk that never answers.
+The id takeover: the question is with the owner (asked 27 Dec about 20:10 UTC), no answer yet.
+
+**The size climb of the Mac app** (Mac, 27 Dec night, the owner's order; base main `9ae045b2`, toolkit `93b6799b`;
+load 4 to 10 nearly all the time): `size-climb-mac.md` and folder (ledger, link maps before and after, three diffs),
+branch `vulti-wip/mac-size` pushed at `50fe1aa8`, seven commits. **Signed bundle 16,790,362 to 15,083,274 bytes
+(-10.2 %); the program 15,865,488 to 14,229,360 (-10.3 %); zipped 8,712,040 to 7,814,459 (-10.3 %).**
+Kept: (1) link flags (no function starts, no exported names, small Objective-C stubs) 65,408, `4c2bf864`; (2) one
+network layer in place of two 886,464, `4cb3b38b`; (3) one small stable sort for the app's `sort_by` 558,144,
+`2a53d389`; (4) one JSON reader for nine copies, one text reader for three 65,664, `721e12be`; (5) the suffix list
+without its 64 KB index 65,664, `3176bdf2`; (6) the two helpers with `--lto full` 65,744, `de738f8b`; (7) the small
+sort returns early on a list in order, 0 bytes, for speed (a cleared search at 10,000 was 9.3 % slower after step 3,
+now +0.3 %), `50fe1aa8`. Build with the new `mac/ui-shell/app.sh`, then `bundle.sh --exe`.
+**BEFORE MERGING: some of the cryptography's MACHINE CODE changed though none of its source did**: of 896 crypto
+functions 755 are the same instruction for instruction, 123 differ, 18 are gone by name (24 new); it begins with step
+2 and grows with step 3 (likely LLVM grouping and inlining otherwise; not traced); a control build of a small app
+commit had all 896 the same. A vault of the base opens with the programs of steps 2, 3, 5, 7; all walks pass. **The
+new machine code was NOT checked for constant time (`ct-test` not run).**
+Speed, final against base, medians: unlock +2.3 % at 1,000 and +1.2 % at 10,000 (cycles -0.1 and +0.2 %); list and
+search -2.4 to +2.1 %; cold start 3 to 6 % faster; open -8.1 and +2.6 %; save +0.8 and -1.3 %. Walks 489 well, 0 not,
+before and after; app tests 516 run / 515 passed, then 518 / 517 (two new; the one failing fails in the base: the
+socket path in `app.doors_tests`); slow tests 11 and 0; `psl` and `health` 34 of 34. The core's other tests not run.
+Refused: `--opt z`/`s`/`2` for the whole program (4,926,640 / 1,852,960 / 525,248: recompiles the cryptography, not
+timed); `--strip-blame` (1,296,864: a trap no longer says where; changes crypto code); `-no_compact_unwind` (131,328);
+`--lto full` for the program (911,280 LARGER). Diffs, gain on top: **C1, the compiler's `uwtable(sync)`: 1,034,208
+less**, 897 of 903 crypto functions the same, 242 of 243 selected compiler tests pass (the one fails without it too);
+C2, C1 and `minsize` for the app's package: 771,552 more but list steps 1.5 to 5 % slower at 10,000: advised against;
+D1, the walks' test driver out of the shipped program: 1,469,568 less as linked, built, never started.
+Open for the coordinator and the owner: a constant-time check before the merge; C1 into the compiler; D1.
+
+**101(e), the constant-time check of the size branch** (Mac, 28 Dec; base `9ae045b2`, tip `50fe1aa8`):
+`size-climb-ct-mac.md` and folder (`functions.tsv` with all 165 functions one by one, traces, `apart.diff`).
+**Verdict: SAFE TO MERGE as it is, as far as constant time goes: evidence by reading and tracing, not a proof.** No
+secret-handling function of the tip has a branch, division or table lookup on a secret that the base did not have.
+Differs / gone / new by name: 123 / 18 / 24; of them handling a secret 47 / 10 / 11; JSON a share may pass through
+10 / 2 / 4; picture code 30 / 4 / 3; public data only 36 / 2 / 6. The differences are what is put in line, how far
+loops are unrolled and how copies are made. Read: 68 secret-handling functions, every new branch, division and
+indexed access and what it is computed from. Traced: 24 operations of both linked programs single-stepped with 4
+made-up secrets each (ML-KEM, ML-DSA, P-256, P-384, FROST, share dealing, seal, AES-GCM, TLS, NaCl): data-dependent
+places are in the same functions in both (public-seed sampling, ML-DSA's rejection sampling, the signature's packing);
+102 of 102 paired runs give the same answer. The fork's `ct-test` is a design with no code to run; ctgrind, Valgrind
+and binsec need x86-64 Linux and build each port alone, so they would not see this. Looked worrying, cleared:
+`mlkem.decaps_internal` (branches 6 to 15: hash-state flags and fill length), `seal3.ready_one` (4 to 10: a copy's
+length), `s384.Dealt.release` (0 to 5: the number of shares), `sed.key_share_of` (42 to 50: JSON shape),
+`gcm_open_hw` (accept or refuse after the whole tag is compared). Not constant time in base and tip alike: a share
+written as JSON decimal digits, and the JSON readers. Cause: steps 2 and 3 about equally (63 and 73 functions).
+Building the cryptography apart: no build setting exists; a two-file compiler change (`apart.diff`) makes 884 of 886
+the same between base and tip at +65,664 bytes, but does not bring back today's base code (409 of 777): not advised
+for this merge. NOT judged: picture code (37) and JSON readers (16) branch by branch; cryptography outside the list
+of 896 (`tls`, `wireguard`, `nacl`, `secure`, `emergency`, `pairing`, `quick`: traced or read in part only).
+
+**The look branch STANDS at `2d29ce84`** (Mac, 28 Dec; `vulti-wip/mac-parity`, pushed; on main `351817e8`; 51 commits of
+its own, 66 files, +2045 and -971, all under `blood/ui_app`): `ui/parity-mac-2.md`, `ui/parity-mac-2/` (312 pictures
+after the mends, `differences.tsv` with `owner` and `mended at`). **All 15 worst differences are mended** (the Get
+field keeps its place; the 2 pt ring; magnifier and clear sign; grey placeholders; disabled filled buttons readable;
+choose and upload as quiet words with a sign; Unlock, Scan, Add vault with signs, semibold, in place; the Swift's
+mark and letter spacing; symbols at the Swift's size; the backup notice's box and buttons; passkey sign and both tags
+at the row's end; the site's accounts with head and rows; "Let an agent change them"; the + menu; a login's dates and
+boxes). Colours are the red palette of the newest Swift source.
+**By the strict measure (0.5 pt, 2 of 255) NO light state is exact yet**: states within it, before then after: 900
+light 0 then 0; 900 dark 0 then 13; 460 light 0 then 0; 460 dark 0 then 33 (dark compares colours only). Within 1 pt
+and 12 of 255: 9, 20, 3, 34. Rows of difference: 900 light 6,608 then 1,705; 900 dark 2,104 then 286; 460 light 6,393
+then 1,548; 460 dark 1,936 then 197. Nearly all that is left is the TOOLKIT's: (1) words and signs drawn with thinner,
+paler strokes: glyph coverage blended in linear light where AppKit does not: the largest cause; (2) later lines of a
+text up to 1 pt high each (the line height from the run's pitch, `mac/metal_mac.m` about 3946, and into the
+frame-cache key); (3) the agent prompt's box 180 high for 165; (4) no sideways scrolling (narrow note tools squeezed);
+(5) sheets drawn inside the window (a narrow one 460 wide for 470); smaller: capsule ends, hidden-password dots, the
+glass ring in the dark, menus opening on release.
+Tests at the head: fast 559 run, 1 failed (the same `d_doors_tests.blood:284` as before: 505 and 1); walks 489 well,
+0 not; slow 12 and 0. Outside `screens/`: `work.blood` has a new `Relabel` job (a label of one's own, through
+`change_one`), `core/listing.blood` one line, `walk.blood` scrolls to a control before pressing it. Three commits are
+large (`bd9049c4`, `1098957b`, `e0c3b00f`); some small ones were tested together as one tree. Linux may break: tests
+with heights, widths or wraps from the Mac's fonts (`measures_tests`, `own_keys_tests`, `pills_tests`,
+`site_page_tests`, `a11y_spec`), `screens/signs.blood` (measured from SF Symbols), the native menus of
+`screens/menus.blood`. Open: the empty Secret key form's Save (Swift enabled, ours disabled); Password health 6 for
+the Swift's 5 (likely the test vault's dates); input states' reds not measured (Swift pictures of them are amber).
+
+**A bundle for the owner from the look branch** (Mac, 28 Dec): `ui/parity-bundle-mac.md` and three pictures. Branch
+`2d29ce84` and main `e86c8f17` merge without conflict (in a scratch clone only); the pin after the merge is
+`e7ba34a6`. Fast tests 559 run, 1 failed (the known `d_doors_tests` one); walks 489 well, 0 not. Bundle 16,958,767
+bytes, program 16,336,720, signed as before, verifies, not started. The branch changes no stored format, folder,
+keychain name or settings key (by reading; a made-up vault written by entry 90's program opens with all 4 entries).
+**One visible fault, not mended: while Settings is open the list behind it is drawn wider (704 pt becomes 860):
+`App.column` in `state.blood` takes the sheet's width and the list behind uses the same measure**; the branch's own
+`parity-mac-2/settings-light.png` shows it; main has the same function (main not pictured).
+
+**D1: the tests' driver out of the program that ships** (Mac, 28 Dec; entry 101 e): `size-climb-mac-2.md` and folder;
+`vulti-wip/mac-size` pushed at `311e7f57` (`e42fac8c` merges main `2449c738`, four conflicts resolved: `core/link.blood`,
+`main.blood`, `on_mac/real_app.blood`, `workspace.sh`; then D1 as one commit, 16 files). **Signed bundle 13,578,671
+bytes** (the climb's end 15,083,274; after the merge with the driver 15,056,159); program 12,991,984; zipped
+6,983,352. D1 alone: 1,477,488 less.
+What is tested is what ships: ONE compile, TWO links: `app.sh --driver` links both programs from the same object
+files; they part at one C name, `vulti_app_words` (`no_driver.c` in the shipped one, `driver.c` in the other). The
+new `mac/ui-shell/same.py` runs inside `app.sh --driver` and fails on any difference: **17,106 of 17,106 functions
+of the shipped program the same, 0 different** (2,124,413 instructions bit for bit, 290,640 with an address that
+leads to the same thing); 1,392 functions (1,282,700 bytes) only in the driver program. Not proved by it: the walks
+run over stand-in keys, so 718 functions have a sibling from the same source that ships, compiled for the real
+keychain and Enclave, which no walk runs (so before D1 too).
+The shipped program: starts with no argument as before (the locked home; no macOS question); with a small scratch
+patch for stand-in keys: unlock, list, search, open, edit, save, lock, unlock again, the saved note there after a new
+start. Given `window FOLDER`, `walk`, `plain`, `qr` or `--help` it says "Vulti Blood Screens: it starts in its
+bundle, with nothing said to it", ends with 2, writes nothing. Walks 489 well, 0 not; tests 560 of 561 (the known
+`doors_tests` one), slow 12 of 12. Unlock 113.1 then 110.6 ms at 1,000, 323.1 then 322.0 at 10,000; start to first
+frame 134.9 / 134.3 ms. `app.sh` ships by default, `--driver` makes both; `bundle.sh --screens` refuses a program
+with the driver unless `--driver`; `mac/ext/one/build.sh mac` leaves it out too (16,626,609 to 14,791,169). The
+commit also touches `android/ui_shell/workspace.sh`, `ios/ui_shell/workspace.sh`, `checks/windows/keys/build.sh`
+(small fixes so that they still build). `push.sh` needs no change (a plain `blood build app.main` keeps the driver).
+Not run: an unlock with the real keys (Touch ID); `push.sh`, `onlooker.py`, the Linux gate. For the coordinator: should
+a Mac release require `app.sh --driver` and the walks on `vulti-ui-driver`; the same cut for Linux and Windows?
+
+**101 (a) to (d)** (Mac, 28 Dec; main `351817e8`, pin `e7ba34a6`; `e83a66ea` for d): `ui/system-mac-12.md` and folder.
+(a) **The edit now survives Lock over a stuck save: 16 of 16** (4 each at `activity.bin`, `roster.json`, `main.log`,
+the slot; Lock 0.4 s after; locked after 2.1 to 3.1 s). While it waits the app shows only the usual list: no word
+that it is saving or that Lock was pressed; the locked home says nothing. Idle lock over a stuck save: locked while
+the save was held, the edit there 4 of 4. **A disk that never answers (4 runs): the vault STAYS OPEN IN MEMORY behind
+the locked home until the disk answers or the program ends**: copies of a made-up password in the program's memory:
+open 3; a normal Lock 0; Lock over the stuck save after 2, 30 and 90 s: 3; once the disk had answered: 0. Unlock in
+the same program waits on the picture-key page without a word and goes on when the disk answers, the edit there (2 of
+2). After the program is stopped and started again the vault is whole, **the edit is lost and nobody is told, 4 of
+4**; the save's half-made file stays in the vault folder, also after the next save (no made-up name or password
+readable in it). Limit: one rename held, not a disk hung in every call. Lock as the Mac sleeps: left to the owner.
+(b) Disk full, edit, Save, OK, Cancel, Lock: the locked home says "Error" / "Could not save the vault" / "OK", 6 of 6
+(HFS+ and APFS); locks in 0.03 to 0.04 s; the edit lost, the vault whole.
+(c) A bundle for the owner: 16,728,719 bytes, signed, verifies, not started. No file is new beside last night's: it
+has NO `Contents/Frameworks` and NO Safari socket: those need `--library` and `--plugin`. Tried in a scratch copy:
+German and Japanese from `words.pack`; Frameworks holds `libvulti_blood.dylib` (18,322,816 bytes), loaded also under
+the hardened signature; **FAULT in the Frameworks form: on a Mac the program does not see its arguments, so `window
+FOLDER` would open the app's real folder and keys instead of the test ones** (a normal start has none; one line in
+`one-args.diff`); `safari.sock` (mode 600) is made in the copy's own group folder only when `VultiSafari.appex` is in
+the bundle, answers a stand-in, refuses the same program under another identifier and path; the real `.appex` builds
+and signs, not run in Safari.
+(d) **`e83a66ea` is GOOD for the pin.** `sysprobe check` 74 ok, 0 failed, twice; smoke 9 of 9; pulls lost 0 of 120
+and clicks 0 of 200 with the helper taking the keys (31 and 14 had them taken mid-press), 0 and 0 without; the swiped
+page solid in 160 stills; the badge on the way back cut by 0 points (was 2 to 4).
+
+**104 (a), (b), (c)** (Mac, 28 Dec 00:05 to 00:55 UTC; main `ffdeffed`, pin `e83a66ea`): `ui/system-mac-13.md` and folder.
+Every started program was a renamed copy ("Frame Probe 107", `test.frameprobe107`; the owner's names occur 0 times
+in it) in a macOS sandbox that refuses the owner's app folder, group and settings; the owner's app folder had the
+same 22 names and times before and after.
+(a) **The mend works on the Mac.** `window FOLDER` without `VULTI_ARGS`: the test folder 5 of 5; with another folder
+in `VULTI_ARGS`: the argument's folder 5 of 5, the other untouched; `VULTI_ARGS` alone 5 of 5; `walk` 5 of 5; no
+argument: its own empty folder, "Add vault", 5 of 5; an empty argument, a tab, or `setenv` made to fail: starts
+nothing 20 of 20, exit 64, "vulti: an argument that is empty or has a tab in it" (the same words when `setenv`
+fails: the wrong reason). No `window` start asked the keychain. **NOT covered by the mend: in a bundle `window FOLDER`
+still makes `agent.sock` and `browser.sock` in the app's REAL folder and replaces ones already there, 15 of 15
+(`watched.blood`)**: so `window FOLDER` must never be tried with a bundle that has the owner's names.
+(b) **Fast tests 559 run, 0 failed**; `d_doors_tests` 7 of 7. Five lines of the test log say "not looked at: no /proc
+here": those memory searches do not look on a Mac, yet pass. Walks 489 well, 0 not, in one program and in the
+Frameworks form.
+(c) The short-texts wipe: copies of a made-up password and note (18 bytes each) 2 s after Lock: with the patch 0 of
+120 locks; WITHOUT `ae5d0355` also 0 of 120: the Mac run did not bring the fault out in either, so it does not prove
+the patch (copies while shown: 5 with, 7 to 8 without, but the two programs also differ in form).
+A bundle for the owner in the usual form: 16,778,063 bytes, signed, verifies, not started.
+
+**103, the toolkit's text** (Mac, 28 Dec; `21d224eb` beside `e83a66ea`, the look branch merged with main):
+`ui/text-mac.md` and folder (the built shader library with its sha256, `sign-test.diff`, ink and speed tables).
+**NOT GOOD for the pin as committed; the drawing itself is right.** In the way: (1) `21d224eb` carries the OLD shader
+library; the new one is built (`shaders.metallib` 112,457 bytes, sha256 `7afb796a...ad861a`, in the folder, not
+committed by the Mac); (2) `mac_smoke_tests` 7 of 9 (9 of 9 at `e83a66ea`): `color_emoji` expects no new glyphs when
+a colour changes, which the stroke weights now cause; the trim cap "vertical off tg=17 bg=19" (letters grow one pixel
+at the top); (3) `mac_text_tests` 2 of 3: `pkg/ui/mac_sign_test.cc` lines 11 and 12 do not compile on a Mac (`pow`,
+`abs`: "declaration conflicts with target of using declaration already in scope"; mended by `sign-test.diff`);
+(4) **the first frame of a login's page opened for the first time: 7.68 then 8.29 ms** (14 starts each, quartiles do
+not overlap; all in submit): by the letter of decision 40 that keeps it out: the coordinator's or the owner's call.
+INK, Blood over Swift, before then after: words light 0.877 then 0.998, dark 0.779 then 0.991; red words 0.845 then
+0.978 and 0.818 then 0.943 (four stroke weights only; with 32 in scratch 0.997); signs 0.896 then 0.951 and 1.140
+then 1.007. Later lines now stand where the Swift's do.
+THE STRICT MEASURE, states of 79, before then after: 900 light 0 then 1; 900 dark 13 then 16; 460 light 0 then 2; 460
+dark 33 then 34; rows 1,704 then 1,583; 285 then 227; 1,548 then 1,433; 197 then 160. **Of the 3,403 rows left, 2,127
+are the COMPARISON's (other data, scrolling, stand-in alerts in the Swift pictures): exact cannot be shown until the
+Swift pictures are taken anew with the same data and scrolling** (the Mac does that next). The toolkit's: signs and
+words in buttons 401 (thin signs the largest to the eye); switches 149; no sideways scrolling 100; words 0.5 to 1.5
+pt off 98; the search field's focus and glass 77; a sheet in the same window 37; caret and password dots 37; the dark
+glass ring of Back 32. The screens', probably: 54 (health's weak page, sharing's rows, two secret-form labels, the
+list by label) and 5 for Save in an empty secret form. Seen, not measured: pale specks in the big red shield's fill
+(before this commit too).
+Other speed: scrolling the list 0.929 then 0.916 ms a frame; memory 283 then 282 MB; start to first frame 235 then
+242 ms (ranges overlap). Pulls 240 of 240, clicks 400 of 400; `sysprobe check` 74 and 0 twice; fast tests 559 run, 1
+failed (the look branch's base, before the doors mend); walks 489 and 0. Load 5 to 6 in the frame turns.
 
 ## Needs the owner
 

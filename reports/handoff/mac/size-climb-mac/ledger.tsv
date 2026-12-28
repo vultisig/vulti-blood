@@ -1,0 +1,32 @@
+step	what	bytes before	bytes after	kept	why not	speed	commit
+base	main at 9ae045b2, toolkit 93b6799b: signed bundle	-	16790362	-		reference	9ae045b2
+1a	link: -no_function_starts (program, signed)	15864640	15832112	yes, in 1		none: no code changes	4c2bf864
+1b	link: -objc_stubs_small (program, signed)	15864640	15848224	yes, in 1		one more load for each Objective-C call	4c2bf864
+1c	link: -no_exported_symbols (program, signed)	15864640	15853408	yes, in 1		none: no code changes	4c2bf864
+1	1a, 1b and 1c, helpers too: signed bundle	16790362	16724954	yes		see the report: all of them together	4c2bf864
+-	full strip for strip -x, alone; after step 1 nothing	15864640	15857344	no	nothing more after step 1		
+-	link: -no_data_in_code_info, -no_uuid, -no_source_version, -merge_zero_fill_sections, -dead_strip_dylibs, -no_eh_labels; codesign --pagesize 16384	15864640	15864640	no	gains nothing		
+-	link: -no_compact_unwind	15864640	15733312	no	Objective-C exceptions must be able to pass through the program's frames		
+-	link: -segalign 0x1000, with two of step 1	15864640	15803408	no	arm64 pages are 16 KB		
+-	build: --strip-blame	15864640	14436448	no	recompiles the crypto, and a trap no longer says where; cannot go with --symbols: for the lead to decide	not measured	
+-	build: --opt 2	15864640	15339392	no	recompiles the crypto	not measured	
+-	build: --opt s	15864640	14011680	no	recompiles the crypto; about 2x slower where it computes (known from the iOS work)	not measured here	
+-	build: --opt z	15864640	10938000	no	the same	not measured here	
+-	build: --lto full (as linked)	15939141	16850421	no	larger		
+2	one network layer in the place of two: signed bundle	16724954	15838490	yes		see the report: all of them together	4cb3b38b
+-	one layer for the jobs' two ways (threads, inline)	-	-	no	the compiler refuses it (worker_violation)		
+3	one small stable sort for the app's own sort_by: signed bundle	15838490	15280346	yes		sort alone: 10 to 1,000 items 14 to 26 % faster, 10,000 in random order 19 % slower; a cleared search at 10,000 logins 9 % slower, mended by step 7	2a53d389
+-	the same for .sort() (as linked)	14425541	14425541	no	gains nothing		
+4	one JSON reader and one text reader for nine and three copies: signed bundle	15280346	15214682	yes		see the report: all of them together	721e12be
+-	sync's copy of login_page joined with the port's	-	-	no	the two have grown apart: not the same source		
+5	suffix list: 2,048 buckets in the place of a 64 KB index: signed bundle	15214682	15149018	yes		one lookup 30 ns for 20 ns; see the report: all of them together	3176bdf2
+-	helpers: --lto thin (both, signed, ad hoc)	688352	671600	no	--lto full gives more		
+-	helpers: --strip-blame (both, signed, ad hoc)	688352	589520	no	a trap no longer says where: goes with the lead's decision on --strip-blame		
+6	helpers: --lto full: signed bundle	15149018	15083274	yes		start and end 1.94 ms for 1.95	de738f8b
+7	the small sort leaves a list that is in order after one pass: signed bundle	15083274	15083274	yes	no gain in bytes: it takes back what step 3 cost	cleared search at 10,000 logins +0.3 % against the base, was +9.3 %	50fe1aa8
+-	words.pack without the 596 of 1,701 keys that no source has as a text	217540	-	no	not built: a key made at run time would silently be English		
+D1	the walks' driver out of the shipped program, on top of all (as linked)	14293445	12823877	proposal	the tested program would no longer be the shipped one; never started	not measured	size-climb-mac/app-no-driver.diff
+C1	compiler: uwtable(sync), on the base (signed)	15864640	14748352	proposal	a compiler change	not measured	size-climb-mac/compiler-1-unwind.diff
+C1	the same on top of all (signed)	14228512	13194304	proposal	a compiler change	not measured	size-climb-mac/compiler-1-unwind.diff
+C2	compiler: C1 and minsize for the app's own package, on top of all (signed)	14228512	12422752	proposal	slower lists	10,000 logins: list steps 1.5 to 5 % slower than the base (measured before step 7)	size-climb-mac/compiler-2-small.diff
+-	--strip-blame on top of all (signed)	14228512	12931648	no	as above	not measured	

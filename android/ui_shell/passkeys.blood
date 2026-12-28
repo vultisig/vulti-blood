@@ -1,0 +1,139 @@
+// Passkeys for the browsers on this phone, through Android's Credential Manager (Android 14): Passkeys.kt and WebAuthn.kt of the released app over
+// `app.fill`'s own keys. What a browser sends is the page's own words, and so is read as such; the origin is Android's word, for a browser that Form.java
+// knows by its certificate.
+namespace app.fill
+
+/// `navigator.credentials.create()` or `get()`, and what the person picked of the list (`ids` then has it alone).
+pub struct Wish { make: bool, origin: str, rp_id: str, challenge: Vec<u8>, hash: Vec<u8>, ids: Vec<Vec<u8>>, user_name: str = "", user_handle: Vec<u8> = [] }
+
+/// The only kind of key there is here.
+const ES256: f64 = -7.0
+
+fn unb64(t: str) -> Option<Vec<u8>> {
+    let to = t.len()
+    while to > 0 && t.byte(to - 1) == '=' { to -= 1 }
+    try { .Some(std.enc.base64_decode_vec(std.bytes.of_str(t[0..to].clone()), .UrlNoPad)?) } catch { _ => .None }
+}
+fn host_of(origin: str) -> Option<str> { if origin.starts_with("https://") { provide { mac.files.List } { sites.typed_host(origin) } } else { .None } }
+
+/// The site may be used from this page: the page's host is it, or lies under it, and it is a site of its own ("co.uk" is none).
+pub fn may_use(rp_id: str, origin: str) -> bool {
+    let rp = rp_id.lower()
+    let .Some(host) = host_of(origin) else { return false }
+    let key = site_key(rp)
+    !key.is_empty() && key == site_key(host) && (host == rp || host.ends_with(".$rp"))
+}
+
+/// Ids of a list of descriptors. None: one of them is none.
+fn ids_of(v: Option<key_shares.sjson.Val>) -> Option<Vec<Vec<u8>>> {
+    let out: Vec<Vec<u8>> = []
+    let .Some(all) = v else { return .Some(out) }
+    if !all.is_array() { return .Some(out) }
+    let it = all.elems()
+    while it.next(all) is .Some(d) { if d.is_object() { if text(d, "id") is .Some(id) { out.push(unb64(id)?) } } }
+    .Some(out)
+}
+
+/// `hash`: the browser's own, of client data that it writes itself; empty: there is none. `picked`: what the person chose of the list.
+pub fn wish_of(make: bool, origin: str, json: str, hash: [u8], picked: str) -> Option<Wish> {
+    let d = key_shares.sjson.Doc.parse_text(std.bytes.of_str(json), key_shares.sjson.Limits {})?
+    let o = d.root()
+    if !o.is_object() { return .None }
+    let challenge = unb64(text(o, "challenge")?)?
+    let said: Option<str> = .None
+    if !make { said = text(o, "rpId") } else if o.get("rp") is .Some(r) { if r.is_object() { said = text(r, "id") } }
+    let rp = said ?? host_of(origin)?
+    let w = Wish { make, origin: origin.clone(), rp_id: rp.lower(), challenge, hash: if hash.len() == 32 { hash.to_vec() } else { [] }, ids: [] }
+    if !may_use(w.rp_id, origin) { return .None }
+    if !make {
+        let one = unb64(picked)?
+        let allow = ids_of(o.get("allowCredentials"))?
+        if one.is_empty() || (!allow.is_empty() && !allow.contains(one)) { return .None }
+        w.ids = [one]
+        return .Some(w)
+    }
+    let user = o.get("user")?
+    if !user.is_object() { return .None }
+    w.user_handle = unb64(text(user, "id")?)?
+    if w.user_handle.is_empty() || w.user_handle.len() > 64 { return .None }
+    let name = text(user, "name") ?? ""
+    w.user_name = if name.trim().is_empty() { text(user, "displayName") ?? "" } else { name }
+    w.ids = ids_of(o.get("excludeCredentials"))?
+    // None said means the defaults, and ES256 is one.
+    if o.get("pubKeyCredParams") is .Some(all) { if all.is_array() && all.len() > 0 {
+        let (ours, it) = (false, all.elems())
+        while it.next(all) is .Some(p) { if p.is_object() { if p.get("alg") is .Some(a) { if a.is_number() && a.as_f64() == .Some(ES256) && (text(p, "type") ?? "public-key") == "public-key" { ours = true } } } }
+        if !ours { return .None }
+    } }
+    .Some(w)
+}
+
+/// What the browser gets for the new key, or for the signature.
+fn answer_of(w: Wish, k: vault.entry.Passkey) -> Option<str> {
+    let data = passkey.client_data_json(if w.make { "webauthn.create" } else { "webauthn.get" }, w.challenge, w.origin)
+    let hash = if w.hash.is_empty() { std.crypto.sha256(std.bytes.of_str(data)).to_vec() } else { w.hash.clone() }
+    let b = key_frame(k)
+    defer b.zeroize()
+    let r = try { app.call.checked(4096, |mut out| if w.make { mac.passkeys.vb_mac_passkey_register(b, hash, mut out) } else { mac.passkeys.vb_mac_passkey_assert(b, hash, mut out) })? } catch { _ => return .None }
+    let i = mac.wire.In.new(r.view_of()[1..])
+    let id = passkey.base64url(i.bytes()?)
+    let inner = if w.make {
+        let (object, auth, _, spki) = (i.bytes()?, i.bytes()?, i.bytes()?, i.bytes()?)
+        "\"attestationObject\":\"${passkey.base64url(object)}\",\"authenticatorData\":\"${passkey.base64url(auth)}\",\"publicKey\":\"${passkey.base64url(spki)}\",\"publicKeyAlgorithm\":-7,\"transports\":[\"hybrid\",\"internal\"]"
+    } else {
+        let (user, auth, signature) = (i.bytes()?, i.bytes()?, i.bytes()?)
+        "\"authenticatorData\":\"${passkey.base64url(auth)}\",\"signature\":\"${passkey.base64url(signature)}\",\"userHandle\":\"${passkey.base64url(user)}\""
+    }
+    let more = if w.make { "{\"credProps\":{\"rk\":true}}" } else { "{}" }
+    .Some("{\"id\":\"$id\",\"rawId\":\"$id\",\"type\":\"public-key\",\"authenticatorAttachment\":\"platform\",\"response\":{\"clientDataJSON\":\"${passkey.base64url(std.bytes.of_str(data))}\",$inner},\"clientExtensionResults\":$more}")
+}
+
+// ------------------------------------------------------------- the list that is shown before any check
+
+/// The main vault's passkeys, without their keys: site, id, user, name. The released app's file.
+pub const LIST: str = "passkeys.json"
+
+pub fn listed_here() -> Vec<Key> needs { app.device.Disk } {
+    let out: Vec<Key> = []
+    if !app.stored.has_main() { return out }
+    let b = app.device.Disk.read(LIST) ?? { return out }
+    let d = key_shares.sjson.Doc.parse_text(b, key_shares.sjson.Limits {}) ?? { return out }
+    let r = d.root()
+    if !r.is_array() { return out }
+    let it = r.elems()
+    while it.next(r) is .Some(x) {
+        if !x.is_object() { continue }
+        let (.Some(rp_id), .Some(id), .Some(user), .Some(user_name)) = (text(x, "rp"), text(x, "id"), text(x, "user"), text(x, "name")) else { continue }
+        out.push(Key { rp_id, credential_id: std.enc.base64_decode_vec(std.bytes.of_str(id), .Standard) ?? continue, user_handle: std.enc.base64_decode_vec(std.bytes.of_str(user), .Standard) ?? continue, user_name })
+    }
+    out
+}
+pub fn list_these(all: [Key]) needs { app.device.Disk } {
+    if all.is_empty() { app.device.Disk.remove(LIST); return }
+    let b = std.bytes.Bytes.new()
+    for i in 0..all.len() {
+        b.push_str(if i == 0 { "[" } else { "," })
+        b.push_str("{\"rp\":")
+        std.json.push_str(mut b, all[i].rp_id)
+        b.push_str(",\"id\":\"${std.enc.base64_str(all[i].credential_id, .Standard)}\",\"user\":\"${std.enc.base64_str(all[i].user_handle, .Standard)}\",\"name\":")
+        std.json.push_str(mut b, all[i].user_name)
+        b.push_str("}")
+    }
+    b.push_str("]")
+    let _ = app.device.Disk.write(LIST, b)
+}
+/// One more, made while the vault was locked; in the place of one with its id.
+fn list_one(k: Key) needs { app.device.Disk } { let all = listed_here(); all.retain { x => x.credential_id != k.credential_id }; all.push(k.clone()); list_these(all) }
+
+/// For a page's sign-in: those of its site that it takes. The page's words are looked at here for the list alone, and again when one is picked.
+pub fn offered(origin: str, json: str) -> Vec<Key> needs { app.device.Disk } {
+    let out: Vec<Key> = []
+    let d = key_shares.sjson.Doc.parse_text(std.bytes.of_str(json), key_shares.sjson.Limits {}) ?? { return out }
+    let o = d.root()
+    if !o.is_object() { return out }
+    let rp = (text(o, "rpId") ?? host_of(origin) ?? { return out }).lower()
+    if !may_use(rp, origin) { return out }
+    let allow = ids_of(o.get("allowCredentials")) ?? { return out }
+    for k in listed_here() { if k.rp_id == rp && (allow.is_empty() || allow.contains(k.credential_id)) { out.push(k.clone()) } }
+    out
+}

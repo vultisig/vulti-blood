@@ -1,0 +1,139 @@
+/// The helpers at the app's door, as the sockets lay their messages there: the browser's extension, an AI agent, and a bot that this vault shares with.
+/// Whatever they ask, they are told what the person said yes to, and no more; and every ask is answered.
+namespace app.walks
+
+/// An ask that was laid at the door and is not answered yet. `yes`: what the person says to the check. `host`: the page of a browser's `query`.
+pub struct Waiting { n: u64, agent: bool, yes: bool, message: str, host: str = "" }
+
+/// A bot's key: of no device of ours.
+const BOT_KEY: u8 = 77
+
+fn quoted(t: str) -> str { t.replace("\\", "\\\\").replace("\"", "\\\"") }
+fn between(t: str, a: str, b: str) -> str {
+    let i = t.find(a) ?? { return "" }
+    let from = i + a.len()
+    let j = t.find_from(b, from) ?? { return "" }
+    t[from..j].clone()
+}
+/// The last two labels of a host: pages of one owner.
+fn owner_of(host: str) -> str { let p = host.split("."); if p.len() < 2 { host.clone() } else { "${p[p.len() - 2]}.${p[p.len() - 1]}" } }
+
+fn Dev.says(d: Dev, yes: bool) { std.sync.Shared.with_mutex<app.device.Soft, ()>(d.keys, |mut s: app.device.Soft| { s.yes = yes }) }
+
+/// `@3` in a message is the id of the third login, and `%3` that of the third an agent was given, so that a walk says the same on every run.
+fn Dev.filled(d: Dev, t: str) -> str {
+    let all: Vec<str> = []
+    for e in d.w.s.open.contents.entries { if app.agents.is_login(e) { all.push(e.id.clone()) } }
+    let out = t.clone()
+    for k in 0..6u64 { out = out.replace("%$k", if d.granted.is_empty() { "none" } else { d.granted[k % d.granted.len()].clone() }) }
+    for k in 0..6u64 { out = out.replace("@$k", if all.is_empty() { "none" } else { all[k * 7 % all.len()].clone() }) }
+    out
+}
+
+/// A step of a helper's: "browser yes MESSAGE", "agent yes MESSAGE", "link TEXT", "bot all", "botask ID PURPOSE @0 @1".
+fn Dev.helper(mut d: Dev, a: [str], held: bool) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    if held { return "the worker is held" }
+    match a[0] {
+        "link" => { app.setup_link(mut d.w.s, at(a, 1)); let _ = go(mut d.w, held); "" }
+        "bot" => {
+            let s = d.w.s
+            if s.screen != .Unlocked || !s.open.there() || s.open.stored.decoy || !d.at_rest() { return "no vault for a bot" }
+            let r = app.shares.state(s.open)
+            if r.place("bot").is_some() { return "it is there" }
+            let bot = fresh(BOT_KEY) catch { _ => return "no key" }
+            r.all = r.all || at(a, 1) == "all"
+            r.members.push(mac.sharing.Member { id: "bot", name: "Helper", kind: "phone", key: bot.public.clone(), agent: true, ask: true, added_at: d.w.s.now })
+            let e = app.shares.record(r, d.w.s.now) catch { _ => return "no record" }
+            d.w.s.change_one(move e, .Nothing)
+            let _ = go(mut d.w, held)
+            ""
+        }
+        "botask" => {
+            let s = d.w.s
+            if !s.open.there() || s.open.stored.decoy { return "nobody answers a bot" }
+            let r = app.shares.state(s.open)
+            let k = r.place("bot") ?? { return "no bot" }
+            let ids: Vec<str> = []
+            for i in 3..a.len() { ids.push("\"${d.filled(a[i])}\"") }
+            let m = "{\"t\":\"share_hello\",\"login_asks\":[{\"id\":\"${at(a, 1)}\",\"logins\":[${std.text.join(ids, ",")}],\"purpose\":\"${at(a, 2)}\",\"reason\":\"pay the bill\",\"agent\":\"Helper\"}]}"
+            let said = app.link.read(std.bytes.of_str(m)) catch { _ => return "it is no message" }
+            let way = app.system.open_bot(mut d.w.s, "bot", r.members[k].key)
+            app.system.bot_hello(mut d.w.s, way, "bot", said)
+            let _ = go(mut d.w, held)
+            ""
+        }
+        _ => {
+            if d.w.s.system.front == 0 { return "no door" }
+            let m = d.filled(at(a, 2))
+            let yes = at(a, 1) != "no"
+            d.says(yes)
+            let agent = a[0] == "agent"
+            let n = app.doors.lay(d.door, if agent { .Agent } else { .Browser }, !agent, std.bytes.Bytes.from_vec(std.bytes.of_str(m)))
+            d.waits.push(Waiting { n, agent, yes, message: m.clone(), host: if m.contains("\"type\":\"query\"") { between(m, "\"host\":\"", "\"") } else { "" } })
+            let _ = go(mut d.w, held)
+            d.says(true)
+            ""
+        }
+    }
+}
+
+/// The answers that have come, after any step. What was said to be saved goes into `saved`.
+fn Dev.heard(mut d: Dev, mut saved: Vec<str>) -> Option<str> {
+    let left: Vec<Waiting> = []
+    let wrong: Option<str> = .None
+    for w in std.mem.replace(mut d.waits, []) {
+        let .Some(b) = app.doors.answer_of(d.door, w.n) else { left.push(w.clone()); continue }
+        if wrong.is_some() { continue }
+        let t = std.text.from_utf8_lossy(b)
+        let secret = t.contains(MARK) || t.contains("abc123")
+        let ok = t.starts_with("{\"ok\":true")
+        d.news.push(if w.agent { "agent ${if t.contains("isError\":true") || t.contains("\"error\"") { "refused" } else { between(w.message, "vulti_", "\"") }}" } else { "browser ${between(w.message, "\"type\":\"", "\"")} ${if ok && secret { "told" } else if ok { "ok" } else { "refused" }}" })
+        if w.agent { if secret { wrong = .Some("an agent is told a password") }; continue }
+        // What it brought itself it may hear again.
+        if !w.yes && secret && !w.message.contains(MARK) { wrong = .Some("the browser is told a password, and the person said no: ${flat(w.message)}"); continue }
+        let writes = w.message.contains("\"type\":\"save\"") || w.message.contains("\"type\":\"edit\"")
+        if !w.yes && ok && writes { wrong = .Some("the browser's save is done, and the person said no"); continue }
+        if ok && writes { saved.push(between(w.message, "\"password\":\"", "\"")) }
+        if w.yes && !w.host.is_empty() {
+            for f in d.last {
+                if f.password.len() < 6 || !t.contains("\"password\":\"${quoted(f.password)}\"") { continue }
+                // Two may have the same one: then one of them must be of this site.
+                let its = false
+                for g in d.last { if g.password == f.password && g.login.contains("|") { if owner_of(g.login[..g.login.find("|") ?? 0].clone()) == owner_of(w.host) { its = true } } }
+                if !its { wrong = .Some("the page ${w.host} is told the password of ${flat(f.login)}") }
+            }
+        }
+    }
+    if wrong.is_none() && !left.is_empty() && !d.holds() && d.at_rest() && d.w.s.system.asking.is_none() && !d.w.s.saving() {
+        wrong = .Some("an ask of ${if left[0].agent { "an agent" } else { "the browser" }} is never answered: ${flat(left[0].message)}")
+    }
+    d.waits = left
+    wrong
+}
+
+/// Before a press: what the person is about to say yes to on a helper's sheet.
+fn World.note_yes(mut w: World, i: u64, step: [str]) {
+    let s = w.devs[i].w.s
+    if !(step[0] == "key" || (step[0] == "press" && at(step, 1) == "Allow")) { return }
+    if s.sheet == (app.Sheet.System { sheet: .BotAsk }) {
+        let ids: Vec<str> = []
+        for e in s.open.contents.entries { if s.system.bots.ticked.contains(e.id) { ids.push(e.id.clone()) } }
+        w.allowed.push((s.system.bots.shown.clone(), ids))
+    }
+    if s.sheet == (app.Sheet.System { sheet: .AgentAccess }) { for e in s.open.contents.entries { if s.system.chosen.contains(e.id) { w.devs[i].granted.push(e.id.clone()) } } }
+}
+
+/// What the vault says that a bot may use now was allowed on its sheet, login by login; and what an agent's own step changed, the person had given it.
+fn World.given_only(mut w: World, i: u64, step: [str], before: [Fact]) -> Option<str> {
+    let d = w.devs[i]
+    if !d.w.s.open.there() || d.w.s.open.stored.decoy || !d.at_rest() { return .None }
+    for m in app.shares.state(d.w.s.open).members { for g in m.grants {
+        let given = false
+        for a in w.allowed { if a.0 == g.id { given = true; for id in g.ids { if !a.1.contains(id) { return .Some("${letter(i)}: a bot may use ${id}, which was not ticked") } } } }
+        if !given { return .Some("${letter(i)}: a bot has an access that nobody allowed: ${g.id}") }
+    } }
+    if w.single() && step[0] == "agent" {
+        for f in d.facts() { if has(before, f.id) is .Some(j) { if before[j].sum != f.sum && !d.granted.contains(f.id) { return .Some("${letter(i)}: an agent changed ${f.what} ${f.id[..6]}, which it was not given") } } }
+    }
+    .None
+}

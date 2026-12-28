@@ -95,7 +95,7 @@ cost)
 freed)
     # No block may go back to the allocator with a piece of the tests' word in it. What such a test frees itself is found too.
     command -v clang-23 >/dev/null || cc23=clang
-    ${cc23:-clang-23} -std=c2x -O2 -Wall -Wextra -Werror -shared -fPIC "$here/freed.c" -o "$work/freed.so" -ldl
+    ${cc23:-clang-23} -std=c2x -O2 -Wall -Wextra -Werror -fno-omit-frame-pointer -shared -fPIC "$here/freed.c" -o "$work/freed.so" -ldl
     word=$(python3 -c 'import re,sys; print("".join("%02x" % int(x) for x in re.findall(r"(\d+)u8", re.search(r"const HIDDEN.*?= \[(.*?)\]", open(sys.argv[1]).read(), re.S)[1])))' "$BLOOD_SRC/pkg/ui/secret_residue_tests.blood")
     cd "$BLOOD_SRC"; bad=0
     for t in ${FREED_OF:-freed_tests}; do

@@ -1,0 +1,57 @@
+wait	3
+tree
+click	Got it
+wait	1
+click	Unlock
+wait	1.5
+drop	slow	320,300	SCRATCH/e94/w0/picture.png
+wait	4
+focus	Vault name
+wait	0.5
+type	blood test one
+wait	0.5
+click	Open
+wait	4
+click	Got it
+wait	1
+click	Files
+wait	1
+drop	slow	320,400	SCRATCH/e94/files/Alpha	SCRATCH/e94/files/Beta	SCRATCH/e94/files/l/loose11.txt	SCRATCH/e94/files/l/loose12.txt	SCRATCH/e94/files/l/loose13.txt	SCRATCH/e94/files/l/loose14.txt	SCRATCH/e94/files/l/loose15.txt	SCRATCH/e94/files/l/loose16.txt	SCRATCH/e94/files/l/loose17.txt	SCRATCH/e94/files/l/loose18.txt	SCRATCH/e94/files/l/loose19.txt	SCRATCH/e94/files/l/loose20.txt	SCRATCH/e94/files/l/loose21.txt	SCRATCH/e94/files/l/loose22.txt	SCRATCH/e94/files/l/loose23.txt	SCRATCH/e94/files/l/loose24.txt	SCRATCH/e94/files/l/loose25.txt	SCRATCH/e94/files/l/loose26.txt	SCRATCH/e94/files/l/loose27.txt	SCRATCH/e94/files/l/loose28.txt	SCRATCH/e94/files/l/loose29.txt	SCRATCH/e94/files/l/loose30.txt	SCRATCH/e94/files/l/loose31.txt	SCRATCH/e94/files/l/loose32.txt	SCRATCH/e94/files/l/loose33.txt	SCRATCH/e94/files/l/loose34.txt	SCRATCH/e94/files/l/loose35.txt	SCRATCH/e94/files/l/loose36.txt	SCRATCH/e94/files/l/loose37.txt	SCRATCH/e94/files/l/loose38.txt	SCRATCH/e94/files/l/loose39.txt	SCRATCH/e94/files/l/loose40.txt
+wait	6
+say	start
+count
+mark	ready
+wait	2
+judge	slow	@loose	@Alpha
+judge	slow	@loose	@Alpha
+judge	slow	@loose	@Alpha
+judge	slow	@loose	@Alpha
+judge	slow	@loose	@Alpha
+judge	slow	@loose	@Alpha
+judge	slow	@loose	@Alpha
+judge	slow	@loose	@Alpha
+judge	slow	@loose	@Alpha
+judge	slow	@loose	@Alpha
+judge	flick	@loose	@Beta
+judge	flick	@loose	@Beta
+judge	flick	@loose	@Beta
+judge	flick	@loose	@Beta
+judge	flick	@loose	@Beta
+judge	flick	@loose	@Beta
+judge	flick	@loose	@Beta
+judge	flick	@loose	@Beta
+judge	flick	@loose	@Beta
+judge	flick	@loose	@Beta
+judge	burst	@loose	@Alpha
+judge	burst	@loose	@Alpha
+judge	burst	@loose	@Alpha
+judge	burst	@loose	@Alpha
+judge	burst	@loose	@Alpha
+judge	burst	@loose	@Alpha
+judge	burst	@loose	@Alpha
+judge	burst	@loose	@Alpha
+judge	burst	@loose	@Alpha
+judge	burst	@loose	@Alpha
+wait	1
+count
+quit

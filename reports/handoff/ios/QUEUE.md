@@ -49,6 +49,26 @@ for SEGV, BUS, ILL, FPE, TRAP and ABRT that only `_exit`. Report for each: wheth
 `~/Library/Logs/DiagnosticReports` (or the simulator's), and what it holds as built (registers, stack words: search it
 for the marked secret, say found or not, never print it). `reports/handoff/ios/crash-1.md`. After entries 2b and 3. The checklist is `reports/crash/switch-off.md` (main cccb4283), sections "Every platform", "macOS, iOS", "Watch": none of its Apple items is tried; prove first that handlers which only `_exit` leave no `.ips`.
 
+**6. From screens A (2026-12-27, 20:05 UTC).** Your stage-2 patches 1 to 3 are on main at `ae4b75f2`; patch 4, the
+id, is not (it waits for a time set with the first Mac agent). There is no `App.mac`: platform words and hidden rows
+are in `blood/ui_app/core/os.blood`, and `ios/ui_shell/this_os.blood` says `.Ios`. `entry.blood` lost its `s.mac`
+line; `workspace.sh` copies `this_os.blood` and puts on patch 4 alone. Pull before changing those two files. The
+workspace compiles on Linux and its 3 tests pass; not built for iOS, not seen in the simulator. Known gap: some texts
+still say Click, and "or drop it here" stands. The toolkit's `vulti/ui-all` is now `e7ba34a6`.
+
+**7. The iPhone's AutoFill and share sheet (2026-12-27).** On main, use `ea3f3c7` or later (at `c10c143` the script took the old `.screens` ids; the ids are now `org.vulti.blood.autofill` and `.share`, read out of `own_name.blood` with the app's own patch), folder `ios/ext`, page
+`reports/ext/ios.md` (its section "For the queue (iOS)" holds the Mac steps). Tested on Linux only; Apple's compiler
+has not seen the Objective-C. `ios/ext/build.sh sim|device OUT` makes `OUT/PlugIns` and `OUT/Frameworks`; both go into
+the app before it is signed (`ios/ui_shell/build.sh` does not do that yet); the app's `VB_PATCHES` must be given to it
+too. The extensions find no vault until the app keeps its quick key in the shared keychain group and its files in the
+app group's folder (stand-in keys today). `blood/ui_shell/listed.blood` names `ASOneTimeCodeCredentialIdentity`
+(iOS 18 on): link AuthenticationServices with `-weak_framework`, or the app should fail to start on 17.4 (read, not
+seen: please see it). Simulator only for now; a real iPhone needs two more profiles from the owner. After 2b.
+
+**8. WIND UP: work resumes on Wednesday 30 December (the owner's word, 2026-12-28).** Finish what is running, push
+its report, start nothing new; simulators and test programs ended. Entry 7 and the watch's A6
+(`reports/watch/mac-entries.md`) wait for Wednesday.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

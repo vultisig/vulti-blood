@@ -1,0 +1,51 @@
+== fu-1: disk full; edit, Save, OK, Cancel, Lock
+  filled: [Errno 28] No space left on device , free by statvfs 0 ; a new file of ['1 bytes: No space left on device', '4096 bytes: No space left on device', '60000 bytes: No space left on device']
+  after Save, new words: ['Error', 'not written', 'OK']
+  after Cancel the page: ['ada-edited', 'Retire']
+  Lock: pressed
+  locked after None s
+  THE HOME SAYS beside its usual words: ['Error', 'Could not save the vault', 'OK']
+  10 s later: ['Error', 'Could not save the vault', 'OK']
+  files changed: []
+  room again, free 18149376
+  files changed since before the edit: [] alive True
+   press =Unlock -> NOT FOUND
+   NOT THERE Vault name
+   click Vault name~0~TextField -> NOT FOUND
+   press =Open -> NOT FOUND
+   NOT THERE =Settings
+   NOT THERE =Settings
+  unlocked; row [] page []
+  THE EDIT IS LOST
+   press =Back -> NOT FOUND
+  Lock: NOT FOUND
+  Lock again after None s; the home now: ['Error', 'Could not save the vault', 'OK']
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+== fu-2: disk full; edit, Save, OK, Cancel, Lock
+  filled: [Errno 28] No space left on device , free by statvfs 0 ; a new file of ['1 bytes: No space left on device', '4096 bytes: No space left on device', '60000 bytes: No space left on device']
+  after Save, new words: ['Error', 'not written', 'OK']
+  after Cancel the page: ['ada-edited', 'Retire']
+  Lock: pressed
+  locked after 0.03 s
+  THE HOME SAYS beside its usual words: ['Error', 'Could not save the vault', 'OK']
+  10 s later: ['Error', 'Could not save the vault', 'OK']
+  files changed: []
+  room again, free 18149376
+  files changed since before the edit: [] alive True
+   press =Unlock -> NOT FOUND
+   NOT THERE Vault name
+   click Vault name~0~TextField -> NOT FOUND
+   press =Open -> NOT FOUND
+   NOT THERE =Settings
+   NOT THERE =Settings
+  unlocked; row [] page []
+  THE EDIT IS LOST
+   press =Back -> NOT FOUND
+  Lock: NOT FOUND
+  Lock again after None s; the home now: ['Error', 'Could not save the vault', 'OK']
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+== fu-3: disk full; edit, Save, OK, Cancel, Lock
+  filled: [Errno 28] No space left on device , free by statvfs 0 ; a new file of ['1 bytes: No space left on device', '4096 bytes: No space left on device', '60000 bytes: No space left on device']
+  after Save, new words: ['Error', 'not written', 'OK']
+  after Cancel the page: ['ada-edited', 'Retire']
+  Lock: pressed

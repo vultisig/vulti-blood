@@ -1,0 +1,5 @@
+. SCRATCH/e94/env.sh
+W=DEV/Vulti/vulti/i18n/words; cd $E/cwd
+$E/vb-pull/mac/ui-shell/bundle.sh --screens --exe $E/vulti-old --out $E/i18n --sign SIGNING-ID --words $W --helper $E/vulti-mcp --helper $E/vulti-native-host; echo "bundle rc $?"
+A="$E/i18n/Vulti Blood Pull.app"; echo "files $(find "$A" -type f | wc -l), bytes $(find "$A" -type f -exec stat -f %z {} + | awk '{s+=$1}END{print s}')"; find "$A" -type f -exec stat -f '%z %N' {} + | sed "s|$A/||" | sort -rn
+O="$M/e90/owner/Vulti Blood Screens.app"; echo "the same of entry 90's (read only)"; find "$O" -type f -exec stat -f '%z %N' {} + | sed "s|$O/||" | sort -rn
