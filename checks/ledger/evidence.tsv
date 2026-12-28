@@ -1007,7 +1007,7 @@ linux	127	mac	part	reports/linux/rows.tsv	Save the key image: file, drag out, or
 linux	140	mac	yes	reports/linux/rows.tsv	Any other valid name opens the decoy vault; it looks like a real one	real app under X11/Wayland; services partly stood in
 linux	170	mac	part	reports/linux/rows.tsv	Remind me about unsynced passwords (daily at 10:00, once a save is 12 hours old)	real app under X11/Wayland; services partly stood in
 linux	193	linux	part	checks/linux/doors.py	ok("a copy of the helper elsewhere is not"	running app; account and program file, no signatures
-linux	193	mac	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	no browser ever started the helper
+linux	193	mac	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets, and a helper that starts the app | 10 of 10, X11.	no browser ever started the helper
 linux	1	built	yes	reports/linux/rows.tsv	How Vulti works sheet on the first start	run in the Linux app
 linux	2	built	part	reports/linux/rows.tsv	Choose how many devices the vault gets: one, two or three (three recommended)	run in the Linux app
 linux	3	built	yes	reports/linux/rows.tsv	Name the vault, typed twice, with a warning that the name can't be recovered	run in the Linux app
@@ -1227,26 +1227,26 @@ mac	198	built	yes	reports/ui/screens-d.md	- Password health, "Let an agent chang
 mac	198	linux	yes	blood/ui_app/tests/d_setup_tests.blood	test "the health page: an agent is chosen, its text is there and copied whole	
 mac	116	linux	yes	blood/ui_app/tests/exchange_tests.blood	test "an export while the vault is locked: only the token waits	exchange stood in
 mac	118	linux	yes	blood/ui_app/tests/exchange_tests.blood	test "an export from another app: shown, imported in one save	exchange stood in; Swift file never compiled
-linux	183	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; browsers not registered
-linux	184	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; browsers not registered
-linux	185	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; browsers not registered
-linux	186	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; browsers not registered
-linux	187	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; browsers not registered
-linux	188	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; browsers not registered
-linux	189	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; browsers not registered
-linux	190	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; browsers not registered
-linux	191	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; browsers not registered
-linux	193	built	yes	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there, caller checked
-linux	198	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; agent tools not tried on Linux
-linux	199	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; agent tools not tried on Linux
-linux	200	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; agent tools not tried on Linux
-linux	201	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; agent tools not tried on Linux
-linux	202	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; agent tools not tried on Linux
-linux	203	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; agent tools not tried on Linux
-linux	204	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; agent tools not tried on Linux
-linux	205	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; agent tools not tried on Linux
-linux	206	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; agent tools not tried on Linux
-linux	207	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; agent tools not tried on Linux
+linux	183	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets, and a helper that starts the app | 10 of 10, X11.	helpers' door there; browsers not registered
+linux	184	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets, and a helper that starts the app | 10 of 10, X11.	helpers' door there; browsers not registered
+linux	185	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets, and a helper that starts the app | 10 of 10, X11.	helpers' door there; browsers not registered
+linux	186	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets, and a helper that starts the app | 10 of 10, X11.	helpers' door there; browsers not registered
+linux	187	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets, and a helper that starts the app | 10 of 10, X11.	helpers' door there; browsers not registered
+linux	188	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets, and a helper that starts the app | 10 of 10, X11.	helpers' door there; browsers not registered
+linux	189	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets, and a helper that starts the app | 10 of 10, X11.	helpers' door there; browsers not registered
+linux	190	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets, and a helper that starts the app | 10 of 10, X11.	helpers' door there; browsers not registered
+linux	191	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets, and a helper that starts the app | 10 of 10, X11.	helpers' door there; browsers not registered
+linux	193	built	yes	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets, and a helper that starts the app | 10 of 10, X11.	helpers' door there, caller checked
+linux	198	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets, and a helper that starts the app | 10 of 10, X11.	helpers' door there; agent tools not tried on Linux
+linux	199	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets, and a helper that starts the app | 10 of 10, X11.	helpers' door there; agent tools not tried on Linux
+linux	200	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets, and a helper that starts the app | 10 of 10, X11.	helpers' door there; agent tools not tried on Linux
+linux	201	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets, and a helper that starts the app | 10 of 10, X11.	helpers' door there; agent tools not tried on Linux
+linux	202	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets, and a helper that starts the app | 10 of 10, X11.	helpers' door there; agent tools not tried on Linux
+linux	203	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets, and a helper that starts the app | 10 of 10, X11.	helpers' door there; agent tools not tried on Linux
+linux	204	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets, and a helper that starts the app | 10 of 10, X11.	helpers' door there; agent tools not tried on Linux
+linux	205	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets, and a helper that starts the app | 10 of 10, X11.	helpers' door there; agent tools not tried on Linux
+linux	206	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets, and a helper that starts the app | 10 of 10, X11.	helpers' door there; agent tools not tried on Linux
+linux	207	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets, and a helper that starts the app | 10 of 10, X11.	helpers' door there; agent tools not tried on Linux
 mac	22	linux	yes	blood/ui_app/tests/full_disk_tests.blood	test "a disk that refuses: the vault locks and is wiped, by Lock, by time, as the Mac sleeps and as the app quits"	replaces walks fault 1: locks on a refusing disk; a hung save is locked over after 3 s
 mac	22	built	yes	blood/ui_app/saves.blood	/// How long a Lock waits for a save, in seconds, and in looks of 2 milliseconds.	mended on main; full or hung disk not yet tried on a Mac
 mac	51	linux	yes	blood/ui_app/tests/site_page_tests.blood	test "a site with two accounts, under its letter, is opened"	site page opened under a letter, rows asserted; with the list test in screens_tests
@@ -1510,15 +1510,15 @@ mac	51	mac	yes	reports/handoff/mac/ui/system-mac-11.md	- **The site's page does 
 mac	51	looks	no	reports/handoff/mac/ui/system-mac-11.md	The page is still two plain lines a row, without the Swift page	box width matches; no head, discs or dates
 mac	59	linux	part	reports/walks/README.md	| 4 | 2026-12-27, seeds 21015 (two devices) and 21020 (three) |	open fault: revealed value stays old after password changes; mend not applied
 linux	59	linux	part	reports/walks/README.md	| 4 | 2026-12-27, seeds 21015 (two devices) and 21020 (three) |	open fault: revealed value stays old after password changes; mend not applied
-mac	59	built	part	reports/walks/README.md	| open; a mend is proposed in `checks/walks/mends/reveal.patch`	a revealed value stays old after the password changes
+mac	59	built	yes	reports/walks/README.md	| `blood/ui_app/tests/reveal_tests.blood` | mended, `adc5f94` |	the stale revealed value is mended
 windows	14	built	part	reports/windows/plan.md	| Accounts of one PC, camera, codes in photos, PDF, Wi-Fi | not begun |	no camera on Windows yet
 windows	19	built	part	reports/windows/plan.md	| Accounts of one PC, camera, codes in photos, PDF, Wi-Fi | not begun |	no camera on Windows yet
 windows	92	built	part	reports/windows/plan.md	| Accounts of one PC, camera, codes in photos, PDF, Wi-Fi | not begun |	no codes/text from photos yet
 windows	101	built	part	reports/windows/plan.md	| Accounts of one PC, camera, codes in photos, PDF, Wi-Fi | not begun |	no PDF preview
 windows	149	built	no	reports/windows/plan.md	| Accounts of one PC, camera, codes in photos, PDF, Wi-Fi | not begun |	accounts of one PC not begun on Windows
 android	83	built	yes	reports/android/ui-plan.md	| `otpauth:` links | **seen**, waiting for the unlock.	link seen on emulator, waiting for the unlock
-android	86	built	no	reports/android/ui-plan.md	| Passkeys for other apps (Credential Manager, Android 14) | not begun;	passkeys for other apps not begun; only the core is there
-android	87	built	no	reports/android/ui-plan.md	| Passkeys for other apps (Credential Manager, Android 14) | not begun;	passkeys for other apps not begun; only the core is there
+android	86	built	yes	reports/android/ui-plan.md	| Passkeys for browsers (Credential Manager, Android 14) | **seen** on an Android 14 emulator	made and signed in with on an emulator
+android	87	built	yes	reports/android/ui-plan.md	| Passkeys for browsers (Credential Manager, Android 14) | **seen** on an Android 14 emulator	made and signed in with on an emulator
 android	104	built	part	reports/android/ui-plan.md	| Share sheet: Get or a new login for a page; files, "Open with" | **seen**	share sheet and Open with seen on emulator; drop on list not said
 android	194	built	part	reports/android/ui-plan.md	| AutoFill in browsers | **seen**, with a form that tells Android	AutoFill service seen; a row that turns it on is not said
 android	AND-1	built	yes	reports/android/ui-plan.md	| Share sheet: Get or a new login for a page; files, "Open with" | **seen**	seen on emulator
