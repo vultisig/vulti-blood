@@ -39,6 +39,12 @@ pub enum Now {
     Time { at: i64 }
     /// "today" or "yesterday" by the calendar here, or No: neither.
     When { at: i64, now: i64 }
+    /// What lies on the clipboard, for the Scan page's Paste: Text, else a picture as a file of one (Photo), else No. Both may be SECRET. Asked where `Os.desktop`.
+    Pasted
+    /// The running camera's picture as it is now, as a file of one: Photo, or No. Asked where `Os.desktop`.
+    CameraShot { camera: ui_shell.camera.Running }
+    /// Whether this computer can be told to join a Wi-Fi network (`ui_shell.jobs.Job.Join`): asked where `Os.desktop`.
+    Joins
     /// This computer's name, and the person's.
     Device
     Person
@@ -147,7 +153,8 @@ pub layer Told(table: std.sync.Shared<std.sync.Mutex<Table>>): Host {
         if ask is .CameraView { camera, .. } { let on = camera.is_some(); std.sync.Shared.with_mutex<Table, ()>(table, |mut t: Table| t.asked.push(if on { "camera view" } else { "camera view out" })) }
         if ask is .CameraSees { on, .. } { return in_view(table, on) }
         if ask is .Phone { on } { std.sync.Shared.with_mutex<Table, ()>(table, |mut t: Table| t.phones.push(on)) }
-        if ask is .PhonePhoto { return from_phone(table) }
+        if ask is .PhonePhoto || ask is .CameraShot { .. } { return from_phone(table) }
+        if ask is .Pasted { return pasted(table) }
         .Yes
     }
 }
@@ -180,13 +187,15 @@ fn in_view(table: std.sync.Shared<std.sync.Mutex<Table>>, on: bool) -> Said {
         if x == "passkey" { .Yes } else { .Text { text: x } }
     })
 }
+/// What is held up to a camera is on the clipboard too, or else a photo.
+fn pasted(table: std.sync.Shared<std.sync.Mutex<Table>>) -> Said { let t = in_view(table, false); if t is .No { from_phone(table) } else { t } }
 pub fn Table.new() -> Table { Table {} }
 
 fn name(j: ui_shell.jobs.Job) -> str {
     match j {
         .Open { .. } => "open", .Folder { .. } => "folder", .Save { .. } => "save", .Trash { .. } => "trash", .Write { .. } => "write", .Where { .. } => "where"
         .Code { .. } => "code", .Pixels { .. } => "pixels", .Page { .. } => "page", .Photo { .. } => "photo", .Read { .. } => "read", .Photos { .. } => "photos"
-        .Touch { .. } => "touch", .Look { .. } => "look", .Png { .. } => "png", .Jpeg { .. } => "jpeg", .Camera => "camera", .CameraStop { .. } => "camera stop"
+        .Touch { .. } => "touch", .Join { .. } => "join", .Look { .. } => "look", .Png { .. } => "png", .Jpeg { .. } => "jpeg", .Camera => "camera", .CameraStop { .. } => "camera stop"
         .Fetch { .. } => "fetch", .BreachRange { .. } => "breach", .Exchange { .. } => "exchange", .AskToNotify => "notify", .SafariOn { .. } => "safari", .AutofillSettings => "autofill"
         .Share { .. } => "share", .List { .. } => "list", .ListAdd { .. } => "list add", .ListPick { .. } => "list pick", .ListClear => "list clear"
     }
@@ -248,6 +257,9 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
             .InstallExtension => if app.extension.install("$root/bundle/BrowserExtension", root) == .Some(true) { .Yes } else { .No }
             .Item { account } => try { .Text { text: std.sys.Fs.read_text("$root/items/$account")? } } catch { _ => .No }
             .SetItem { account, text } => if (try { std.sys.Fs.make_dir_all("$root/items")?; std.os.save_atomic("$root/items/$account", std.bytes.of_str(text))?; true } catch { _ => false }) { .Yes } else { .Failed }
+            .Pasted => pasted(table)
+            .CameraShot { .. } => from_phone(table)
+            .Joins => if (try { std.sys.Fs.exists("$root/joins")? } catch { _ => false }) { .Yes } else { .No }
             .Boot => .Text { text: "${((std.num.parse_f64((try { std.sys.Fs.read_text("/proc/uptime")? } catch { _ => "" }).split(" ")[0]) ?? 0.0) * 1000000000.0).to_u64()}" }
             .Number { n, .. } => .Text { text: "$n" }
             .Device => .Text { text: "This device" }
@@ -279,6 +291,7 @@ pub fn spent(move j: ui_shell.jobs.Job) {
         .Png { pixels } => { let p = move pixels; p.wipe() }
         .Share { what, at: _ } => what.wipe()
         .Exchange { token } => { let b = move token; b.zeroize() }
+        .Join { ssid: _, password } => { let p = move password; std.text.zeroize(mut p) }
         .Jpeg { pixels } => { let p = move pixels; p.wipe() }
         .Open { .. } | .Folder { .. } | .Trash { .. } | .Where { .. } | .Photos { .. } | .Look { .. } | .Camera | .CameraStop { .. } | .Fetch { .. } | .BreachRange { .. } | .Touch { .. } => ()
         .AskToNotify | .SafariOn { .. } | .AutofillSettings | .ListAdd { .. } | .ListPick { .. } | .ListClear => ()
@@ -337,6 +350,8 @@ fn by_itself(root: str, move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer nee
         .Photos { .. } | .Camera | .CameraStop { .. } | .Touch { .. } | .AutofillSettings => .Failed
         // `<root>/web/vulti.org/help.json` for a page of the web, for a test; no file, no reply.
         .Fetch { url, accept, most } => match move provide { ui_shell.fetch.Web.Folder("$root/web") } { ui_shell.fetch.page(url, accept, most, .None) } { .Some(bytes) => .Bytes { bytes: move bytes }, .None => .Failed }
+        // Every network is joined at once but one named "away".
+        .Join { ssid, password } => { let p = move password; std.text.zeroize(mut p); if ssid == "away" { .Text { text: "it did not connect ({0})\n1168" } } else { .Yes } }
         // What another app exported lies in the folder's file `exported`, and is there once.
         .Exchange { token } => {
             let t = move token

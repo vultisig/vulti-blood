@@ -52,6 +52,7 @@ pub fn menu_choices(s: App) -> Vec<Choice> {
                 out.push(line_of_menu("note", s.t("New Note"), .Items { msg: .Note { msg: .New } }, "note.text"))
                 out.push(line_of_menu("file", s.t("File"), .Items { msg: .PickFile }, "doc"))
                 out.push(line_of_menu("photos", s.t("Choose from Photos"), .Items { msg: .PickPhotos }, "photo"))
+                if s.words.os.desktop() { out.push(line_of_menu("take", s.t("Take Photo"), .Items { msg: .TakePhoto }, "camera")) }
                 out.push(line_of_menu("folder", s.t("New Folder"), .Items { msg: .Ask { sheet: .NewFolder { inside: s.items.folder.clone() } } }, "folder.badge.plus", false, true))
                 return out
             }

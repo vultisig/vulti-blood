@@ -14,6 +14,8 @@ namespace app
     /// The pages of the camera alone (screens/way_in.blood): another device's code, or an emergency key's (`.Scanning`); a key's
     /// that is checked, restores a vault or stands in for a lost device (`.CheckScan`).
     Way
+    /// Take Photo: no code is read (screens/desktop.blood).
+    Shot
 }
 
 /// Why there is no picture (`notAllowed` of the Swift).
@@ -87,6 +89,7 @@ fn eye_turn(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link,
     // What Get found has gone, and its sheet with it.
     if s.sheet == (Sheet.Items { sheet: .WifiCode { id: "" } }) && !s.found_wifi() { s.close_form() }
     if s.items.eye.sheet() is .Some(what) { if !s.scans(what) { eye_close(mut s) } }
+    if s.items.eye.to == .Shot && s.sheet != (Sheet.Items { sheet: .TakePhoto }) { eye_close(mut s) }
     for c in std.mem.replace(mut s.items.eye.ending, []) {
         if s.items.eye.camera.is_none() { let _ = app.host.Host.now(.CameraView { camera: .None, window: s.items.eye.window }) }
         s.ask(.App, .CameraStop { camera: c }, .Items { wanted: .Nothing })
@@ -110,7 +113,7 @@ fn eye_turn(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link,
 
 fn eye_code(mut s: App, text: str) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
     match s.items.eye.to {
-        .Nothing => ()
+        .Nothing | .Shot => ()
         .Form { what } => code_scanned(mut s, what, text)
         // The first one ends it, as the Swift's camera gives one code (`delivered`).
         .Way => { eye_close(mut s); if (try code_seen(mut s, text)) is .Err(e) { s.trouble(e) } }

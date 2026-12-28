@@ -1,0 +1,107 @@
+/// Join on a Wi-Fi network: only where the system can, what goes to it, what is said after it, and what is forgotten.
+namespace app.join_tests
+
+const T0: u64 = 1766700000
+
+fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
+fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
+fn turns(mut w: app.walk.Walk) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } { for _ in 0..3 { app.work(mut w.s) } }
+fn joins(t: std.sync.Shared<std.sync.Mutex<app.host.Table>>) -> u64 { std.sync.Shared.with_mutex<app.host.Table, u64>(t, |mut t: app.host.Table| -> u64 { let n: u64 = 0; for x in t.asked { if x == "join" { n += 1 } }; n }) }
+fn says(t: std.sync.Shared<std.sync.Mutex<app.host.Table>>, move a: ui_shell.jobs.Answer) { std.sync.Shared.with_mutex<app.host.Table, ()>(t, |mut t: app.host.Table| t.say.push(move a)) }
+/// "network, password" of the job that waits to be started; "" for none.
+fn waits(s: app.App) -> str { for a in s.asks { if a.job is .Some(j) { if j is .Join { ssid, password } { return "$ssid, $password" } } }; "" }
+
+/// As if the app had been started there.
+fn system(mut w: app.walk.Walk, os: app.os.Os) { w.s.words.os = os; w.s.items.wifi.can = .None }
+fn with_networks(mut w: app.walk.Walk) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    w.s.open.save_all([app.items_tests.made("0c05", "wifi", "", [("ssid", "Test net"), ("password", "made up; words")]), app.items_tests.made("0c06", "wifi", "", [("ssid", "Open net")]), app.items_tests.made("0c07", "wifi", "No name", [("password", "x")])], T0 + 6)?
+    w.s.fill()
+}
+
+test "Join is on a network's page where the system can, and nowhere else" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        for (os, there) in [(app.os.Os.Mac, false), (.Ios, false), (.Android, false), (.Linux, true), (.Windows, true)] {
+            let w = app.items_tests.opened()?
+            system(mut w, os)
+            with_networks(mut w)?
+            turns(mut w)
+            w.send(.Open { id: "0c05" })
+            assert has(seen(mut w), "AXButton Join") == there && has(seen(mut w), "AXButton Show QR")
+            // Sent all the same, as by a key: nothing is asked.
+            if !there { w.send(.Items { msg: .Join { id: "0c05" } }); assert waits(w.s) == "" && !w.s.items.wifi.under_way }
+            w.s.path = []
+            w.send(.Open { id: "0c07" })
+            assert !has(seen(mut w), "AXButton Join")
+            w.s.close()
+        }
+    }
+}
+
+test "what a Join asks for, one at a time, and what is said of it" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        system(mut w, .Windows)
+        with_networks(mut w)?
+        turns(mut w)
+        w.send(.Open { id: "0c05" })
+        w.send(.Items { msg: .Join { id: "0c05" } })
+        assert waits(w.s) == "Test net, made up; words" && w.s.items.wifi.under_way
+        turns(mut w)
+        assert joins(table) == 1 && has(seen(mut w), "AXStaticText Joining Test net…") && !seen(mut w).contains("made up")
+        // Another one waits until it has ended.
+        w.send(.Items { msg: .Join { id: "0c06" } })
+        assert waits(w.s) == ""
+        assert app.layout.everywhere(mut w) == ""
+        w.s.path = []
+        app.forget_join(mut w.s)
+        for (n, line) in [(0u64, "Joined Open net"), (1, "Couldn't join Open net: it did not connect (1168)"), (2, "Couldn't join Open net: it did not connect in time"), (3, "Couldn't join Open net: failed")] {
+            w.s.path = []
+            w.send(.Open { id: "0c06" })
+            w.send(.Items { msg: .Join { id: "0c06" } })
+            assert waits(w.s) == "Open net, "
+            says(table, match n { 0 => .Yes, 1 => .Text { text: "it did not connect ({0})\n1168" }, 2 => .Text { text: "it did not connect in time" }, _ => .Failed })
+            turns(mut w)
+            assert has(seen(mut w), "AXStaticText $line") && !w.s.items.wifi.under_way
+            assert app.layout.everywhere(mut w) == ""
+        }
+        // Of the other network nothing is said.
+        w.s.path = []
+        w.send(.Open { id: "0c05" })
+        assert !seen(mut w).contains("Open net")
+        w.s.close()
+        assert w.s.items.wifi.line.is_empty() && w.s.items.wifi.ssid.is_empty()
+    }
+}
+
+test "a Lock forgets a Join that is under way: its answer says nothing, and another can begin" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        system(mut w, .Linux)
+        with_networks(mut w)?
+        turns(mut w)
+        w.send(.Open { id: "0c05" })
+        w.send(.Items { msg: .Join { id: "0c05" } })
+        let turn = w.s.items.wifi.turn
+        w.s.close()
+        assert !w.s.items.wifi.under_way && w.s.items.wifi.ssid.is_empty() && w.s.items.wifi.line.is_empty()
+        app.joined_wifi(mut w.s, turn, .Yes)
+        assert w.s.items.wifi.line.is_empty()
+        // Locked, an entry's network cannot be joined.
+        w.send(.Items { msg: .Join { id: "0c05" } })
+        assert !w.s.items.wifi.under_way
+        // The next one is another: the old answer, come late, does not end it.
+        assert w.s.items.wifi.turn > turn && w.s.items.wifi.can == .Some(true)
+    }
+}

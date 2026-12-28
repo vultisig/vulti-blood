@@ -215,3 +215,17 @@ Lock does not wait for the system to make a photo plain~app/groups/items.blood~s
 codes that are being placed go at Lock~app/groups/items.blood~s/.PlaceCodes { save, .. } => save, _/_/~a card is saved with its photo, and codes
 what Lock cuts off is not told~app/work.blood~s/^    if cut { s.error = s.t(UNSAVED_LOCK) }$//~a file that takes too long
 what Lock cuts off stays in blobs~app/jobs.blood~s/ app.items.undo(answer) }/ }/~a file that takes too long
+join: Join is offered where the system has none~app/core/os.blood~s/^pub fn Os.desktop(o: Os) -> bool { .* }$/pub fn Os.desktop(o: Os) -> bool { true }/~Join is on a network
+join: a Join is sent though it is not offered~app/screens/join.blood~s/if s.items.wifi.can != .Some(true) || /if /~Join is on a network
+join: the password does not go with it~app/screens/join.blood~s/field_of(it, "password")/field_of(it, "pass")/~what a Join asks for
+join: a second one begins over the first~app/screens/join.blood~s/ || s.items.wifi.under_way || / || /~what a Join asks for
+join: what is said stands on another network's page~app/screens/join.blood~s/let mine = s.items.wifi.of == id/let mine = true/~what a Join asks for
+join: why it did not connect is left out~app/screens/join.blood~s/if two.len() == 2 {/if false {/~what a Join asks for
+join: a Lock leaves the network's name~app/groups/items.blood~s/^    app.forget_join(mut s)$//~a Lock forgets a Join
+join: a forgotten one still says how it went~app/screens/join.blood~s/if turn != s.items.wifi.turn {/if false {/~a Lock forgets a Join
+keys: a Mac has the desktop's keys~app/core/os.blood~s/^pub fn Os.desktop(o: Os) -> bool { .* }$/pub fn Os.desktop(o: Os) -> bool { true }/~Ctrl with N, L and a comma
+keys: Ctrl with L does not lock~app/screens/entry.blood~s/(108, .Lock), //~Ctrl with N, L and a comma
+paste: a Mac has Paste~app/core/os.blood~s/^pub fn Os.desktop(o: Os) -> bool { .* }$/pub fn Os.desktop(o: Os) -> bool { true }/~Paste on the Scan page
+paste: a picture on the clipboard is not looked at~app/screens/desktop.blood~s/^        .Photo { bytes } => look_at(mut s, move bytes),$//~Paste on the Scan page
+photo: a code that is held up closes the camera~app/screens/camera.blood~s/^        .Nothing | .Shot => ()$/        .Nothing => ()\n        .Shot => eye_close(mut s)/~Take Photo:
+photo: a Mac takes one~app/screens/desktop.blood~s/ || !s.words.os.desktop() || / || /~Take Photo:

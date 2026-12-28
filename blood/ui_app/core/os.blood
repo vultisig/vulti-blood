@@ -15,6 +15,9 @@ pub fn Os.agent(o: Os) -> bool { o == .Mac }
 
 /// The window has the system's own menus and questions. Of the toolkit's windows the Mac's alone has: elsewhere the app draws them, or nothing would open.
 pub fn Os.menus(o: Os) -> bool { o == .Mac }
+/// The released desktop app's own, which no Mac or phone of ours has: Join on a Wi-Fi network (where the system can: `Now.Joins`), Paste on the Scan page, Take
+/// Photo with the computer's camera, and Ctrl with N, L and a comma.
+pub fn Os.desktop(o: Os) -> bool { o == .Linux || o == .Windows }
 
 /// The text is not shown there: its screen leaves it out.
 const NONE: str = "-"

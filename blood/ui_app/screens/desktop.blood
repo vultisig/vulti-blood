@@ -1,0 +1,52 @@
+// Two things that the released desktop app has and the Mac app has not (`Os.desktop`): Paste on the Scan page (`scanClipboard`, desktop DesktopModel.kt), and Take
+// Photo with the computer's camera (`startPhoto`, `takePhoto`), from + where the files are.
+namespace app
+
+/// The code's text, or a picture of it. A picture goes the way of one that was chosen: with no code in it an emergency key is looked for.
+fn paste_code(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link, app.host.Host, key_shares.Vc } fails { app.call.Fault } {
+    if s.screen != .Scanning || s.is_reading() { return }
+    match move app.host.Host.now(.Pasted) {
+        .Text { text } => {
+            let t = move text
+            defer std.text.zeroize(mut t)
+            let code = vault.text.own(t.trim())
+            defer std.text.zeroize(mut code)
+            if code.is_empty() { s.error = s.t("No code on the clipboard") } else { code_seen(mut s, code)? }
+        }
+        .Photo { bytes } => look_at(mut s, move bytes),
+        _ => s.error = s.t("No code on the clipboard"),
+    }
+}
+
+fn take_photo(mut s: App) {
+    s.menu = 0
+    if !s.open.there() || !s.words.os.desktop() || s.items.picking || s.items.busy || !s.items.raw.is_empty() { return }
+    s.close_form()
+    s.sheet = .Items { sheet: .TakePhoto }
+    eye_open(mut s, .Shot)
+}
+
+/// The picture as it is now, made plain as every photo is; then the form for one, as for a file that was chosen.
+fn shutter(mut s: App) needs { app.host.Host } fails { app.call.Fault } {
+    let .Some(camera) = s.items.eye.camera else { return }
+    if s.items.eye.to != .Shot { return }
+    let shot = move app.host.Host.now(.CameraShot { camera })
+    s.close_form()
+    s.sheet = .None
+    if move shot is .Photo { bytes } {
+        s.items.many = false
+        s.items.missed = 0
+        s.items.raw = [move bytes]
+        next_photo(mut s)?
+    } else { s.error = s.t("The photo could not be taken") }
+}
+
+fn draw_take_photo(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let on = s.items.eye.camera.is_some()
+    let w = std.num.min(420.0, s.sheet_wide() - 48.0)
+    sheet(s, mut v, s.t("Take Photo"), 0.0, c, { mut v =>
+        return_key(mut v, on, .Items { msg: .Shutter })
+        say_button(s, mut v, "no", "Cancel", .Pale, true, c, .Cancel)
+        say_button(s, mut v, "go", "Take Photo", .Filled, on, c, .Items { msg: .Shutter })
+    }) { mut v => v.col("eye", ui.Box { align: .Center }) { mut v => draw_eye(s, mut v, w, w * 0.75, 12.0) } }
+}

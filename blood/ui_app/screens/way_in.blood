@@ -281,7 +281,7 @@ fn found_card(s: App, mut v: ui.View<Msg>, f: app.quick.Found, c: app.look.Ink) 
         }
         if f.owner_code { if n > 0 { app.look.card_rule(mut v, "ownerline", c) }; n += 1; v.col("ownerbox", ui.Box { pad: ui.Insets.xy(18.0, 6.0) }) { mut v => owner_code_row(s, mut v, f, c) } }
         // RootView.swift 1509 to 1529.
-        if f.kind == item.WIFI { app.look.card_rule(mut v, "qrline", c); v.col("qrbox", ui.Box { pad: ui.Insets.xy(18.0, 0.0) }) { mut v => do_row(s, mut v, "qr", "qrcode", s.t("Show QR"), app.look.BODY, c, .Items { msg: .ShowFound }) } }
+        if f.kind == item.WIFI { app.look.card_rule(mut v, "qrline", c); v.col("qrbox", ui.Box { pad: ui.Insets.xy(18.0, 0.0) }) { mut v => do_row(s, mut v, "qr", "qrcode", s.t("Show QR"), app.look.BODY, c, .Items { msg: .ShowFound }); draw_join(s, mut v, "", c) } }
     }
 }
 
@@ -673,6 +673,7 @@ fn upload_word(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 
 fn scanning_buttons(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     choose_image(s, mut v, "Choose image", !s.is_reading(), c)
+    if s.words.os.desktop() { say_button(s, mut v, "paste", "Paste", .Link, !s.is_reading(), c, .Items { msg: .PasteCode }) }
     say_button(s, mut v, "other", "Cancel", .Secondary, true, c, .Done)
 }
 

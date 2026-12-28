@@ -1,0 +1,39 @@
+/// The released desktop app's keys (`Os.desktop`): a new login, Lock and Settings by Ctrl with N, L and a comma; none of them on a Mac or a phone.
+namespace app.desktop_keys_tests
+
+const T0: u64 = 1766700000
+
+test "Ctrl with N, L and a comma, on Linux and Windows alone, and not over a sheet" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        for (os, there) in [(app.os.Os.Mac, false), (.Ios, false), (.Android, false), (.Linux, true), (.Windows, true)] {
+            let w = app.items_tests.opened()?
+            w.s.words.os = os
+            w.draw()
+            w.scene.input_with(mut w.s, .Key { key: .Char { ch: 44 }, mods: ui.Mods { cmd: true } }, app.draw, app.walk.on)
+            assert (w.s.path.len() == 1) == there
+            w.s.path = []
+            w.draw()
+            w.scene.input_with(mut w.s, .Key { key: .Char { ch: 110 }, mods: ui.Mods { cmd: true } }, app.draw, app.walk.on)
+            assert (w.s.sheet == (app.Sheet.Login { id: "" })) == there
+            if there {
+                // What is typed stays.
+                w.s.fields[app.SITE].set("mine.example")
+                w.draw()
+                for ch in [110u32, 44] { w.scene.input_with(mut w.s, .Key { key: .Char { ch }, mods: ui.Mods { cmd: true } }, app.draw, app.walk.on) }
+                assert w.s.fields[app.SITE].value == "mine.example" && w.s.path.is_empty()
+                w.send(.Cancel)
+            }
+            w.draw()
+            w.s.todo = []
+            w.scene.input_with(mut w.s, .Key { key: .Char { ch: 108 }, mods: ui.Mods { cmd: true } }, app.draw, app.walk.on)
+            let locks = false
+            for t in w.s.todo { if t is .Lock { locks = true } }
+            assert locks == there
+            w.s.close()
+        }
+    }
+}

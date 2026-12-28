@@ -1,0 +1,73 @@
+// Join, on a Wi-Fi network's page and on the card of one that Get found: the released desktop app's alone (`WifiButtons`, desktop ui/Common.kt; `joinWifi`,
+// DesktopModel.kt). It stands under Show QR, where the system says that it can (`Os.desktop`, `Now.Joins`). One at a time; the line under it says how it went.
+namespace app
+
+pub struct WifiJoin {
+    /// Whether the system can. None: not asked yet.
+    can: Option<bool> = .None
+    /// Which Join it is: the answer to one that was forgotten is not shown.
+    turn: u64 = 0
+    under_way: bool = false
+    /// The entry's, or "" what Get found: its line stands there alone.
+    of: str = ""
+    /// The network's name, and what is said: "" for nothing. Both go with the vault, or with what was found.
+    ssid: str = ""
+    line: str = ""
+}
+
+/// Each turn: the system is asked once, and what was said of a found network goes with it.
+fn join_turn(mut s: App) needs { app.host.Host } {
+    if s.items.wifi.can is .None { s.items.wifi.can = .Some(s.words.os.desktop() && app.host.Host.now(.Joins).yes()) }
+    if !s.items.wifi.line.is_empty() && s.items.wifi.of.is_empty() && !s.found_wifi() { forget_join(mut s) }
+}
+
+fn forget_join(mut s: App) {
+    s.items.wifi.turn += 1
+    s.items.wifi.under_way = false
+    s.items.wifi.of = ""
+    std.text.zeroize(mut s.items.wifi.ssid)
+    s.items.wifi.ssid = ""
+    std.text.zeroize(mut s.items.wifi.line)
+    s.items.wifi.line = ""
+}
+
+fn join_wifi(mut s: App, id: str) {
+    if s.items.wifi.can != .Some(true) || s.items.wifi.under_way || (!id.is_empty() && !s.open.there()) { return }
+    let .Some(it) = s.wifi_of(id) else { return }
+    let ssid = it.fields.get_cloned("ssid") ?? ""
+    if ssid.is_empty() { wipe_item(move it); return }
+    forget_join(mut s)
+    s.items.wifi.of = id.clone()
+    s.items.wifi.under_way = true
+    s.items.wifi.line = s.words.with("Joining {0}…", [ssid.clone()])
+    let password = field_of(it, "password")
+    wipe_item(move it)
+    s.items.wifi.ssid = ssid.clone()
+    // Not of the vault's span: one that ends after a Lock is not shown, by its turn.
+    s.ask(.App, .Join { ssid, password }, .Items { wanted: .Joined { turn: s.items.wifi.turn } })
+}
+
+fn joined_wifi(mut s: App, turn: u64, move a: ui_shell.jobs.Answer) needs { app.host.Host } {
+    if turn != s.items.wifi.turn { app.host.wipe(move a); return }
+    s.items.wifi.under_way = false
+    let name = s.items.wifi.ssid.clone()
+    s.items.wifi.line = match move a {
+        .Yes => s.words.with("Joined {0}", [name])
+        .Text { text } => {
+            let two = text.split("\n")
+            let why = if two.len() == 2 { s.words.with(two[0], [two[1].clone()]) } else { s.t(two[0]) }
+            s.words.with("Couldn't join {0}: {1}", [name, why])
+        }
+        x => { app.host.wipe(move x); s.words.with("Couldn't join {0}: {1}", [name, s.t("failed")]) }
+    }
+}
+
+fn draw_join(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
+    if s.items.wifi.can != .Some(true) { return }
+    let mine = s.items.wifi.of == id
+    v.col("join", ui.Box { gap: 2.0 }) { mut v =>
+        if s.items.wifi.under_way { v.row("busy", ui.Box { h: .Fixed { pt: LINE }, align: .Center }) { mut v => app.look.button(mut v, "b", s.t("Join"), .Link, false, c, .Items { msg: .Join { id: id.clone() } }) } }
+        else { do_row(s, mut v, "go", "wifi", s.t("Join"), app.look.BODY, c, .Items { msg: .Join { id: id.clone() } }) }
+        if mine && !s.items.wifi.line.is_empty() { v.row("said", ui.Box { pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: 8.0 } }) { mut v => app.look.wrap(mut v, "line", s.items.wifi.line, app.look.SMALL, c.soft) } }
+    }
+}

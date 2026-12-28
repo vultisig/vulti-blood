@@ -36,6 +36,8 @@ namespace app.items
     Gallery { id: str, at: u64 }
     /// A network's join code (`WifiQRSheet`).
     WifiCode { id: str }
+    /// The camera, for a photo to keep (screens/desktop.blood).
+    TakePhoto
 }
 
 pub enum Msg {
@@ -90,6 +92,8 @@ pub enum Msg {
     NoSearch
     /// "Show QR" of the network that Get found.
     ShowFound
+    /// Join a network: an entry's, or "" the one that Get found.
+    Join { id: str }
     DropPhoto { at: u64 }
     ShowCode { share: bool }
     CloseCode
@@ -100,6 +104,10 @@ pub enum Msg {
     Gallery { at: u64 }
     Step { forth: bool }
     PickPhotos
+    TakePhoto
+    Shutter
+    /// The Scan page's: the code on the clipboard.
+    PasteCode
     PickCodes
     OpenPlace { at: u64 }
     PlaceCode { at: u64, id: str }
@@ -187,6 +195,8 @@ pub enum Do {
     CloseCode
     CodePicked
     CameraSettings
+    Shutter
+    PasteCode
     GetDecoy
     /// The camera is to be ended, or its next code looked for.
     Eye
@@ -319,6 +329,8 @@ pub struct State {
     style: genpass.PasswordStyle = genpass.PasswordStyle {}
     /// Its question (`App.unask`).
     look_ask: u64 = 0
+    /// Screens/join.blood.
+    wifi: app.WifiJoin = app.WifiJoin {}
 }
 
 /// One message: changes the state alone. No file, no key, nothing slow; no index that was not looked at.
@@ -337,6 +349,8 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .GetDown => { s.items.pressing = true; s.items.press += 1; c.after(std.time.Duration { ns: 500000000 }, .Items { msg: .GetHeld { n: s.items.press } }); return }
         .GetUp { on } => { if std.mem.replace(mut s.items.pressing, false) && on { app.get_pressed(mut s, false); app.back_to_get(mut s, mut c) }; return }
         .GetHeld { n } => { if n == s.items.press && std.mem.replace(mut s.items.pressing, false) { app.get_pressed(mut s, true); app.back_to_get(mut s, mut c) }; return }
+        .Join { id } => { app.join_wifi(mut s, id); return }
+        .PasteCode => { if s.screen == .Scanning && !s.is_reading() { s.todo.push(.Items { work: .PasteCode }) }; return }
         .ShowFound => { if !s.open.there() && s.sheet == .None && s.found_wifi() { s.sheet = .Items { sheet: .WifiCode { id: "" } } }; return }
         _ => ()
     }
@@ -382,11 +396,13 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .Gallery { at } => app.open_gallery(mut s, at),
         .Step { forth } => app.step_gallery(mut s, forth),
         .PickPhotos => { s.menu = 0; app.pick_photos(mut s) }
+        .TakePhoto => app.take_photo(mut s),
+        .Shutter => if s.items.eye.to == .Shot { s.todo.push(.Items { work: .Shutter }) },
         .PickCodes => app.pick_codes(mut s),
         .OpenPlace { at } => s.items.codes.open = if s.items.codes.open == .Some(at) { .None } else { .Some(at) },
         .PlaceCode { at, id } => app.choose_place(mut s, at, id),
         .ToEdit { at } => s.items.covered.retain { x => x != at },
-        .ShowCode { .. } | .CloseCode | .CopyCode | .ShareMember | .CloseMember | .AskOwner | .GetDown | .GetUp { .. } | .GetHeld { .. } | .ShowFound | .NoSearch | .Typing { .. } | .NoGet => ()
+        .ShowCode { .. } | .CloseCode | .CopyCode | .ShareMember | .CloseMember | .AskOwner | .GetDown | .GetUp { .. } | .GetHeld { .. } | .ShowFound | .Join { .. } | .PasteCode | .NoSearch | .Typing { .. } | .NoGet => ()
     }
 }
 
@@ -418,6 +434,8 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .CodePicked => app.code_picked(mut s),
         .GetDecoy => s.look_up(true),
         .CameraSettings => { let _ = app.host.Host.now(.CameraSettings) }
+        .Shutter => app.shutter(mut s)?,
+        .PasteCode => app.paste_code(mut s)?,
         // `App.hear` of this turn does it.
         .Eye => (),
         .ShareMember => app.send_member_code(mut s),
@@ -683,12 +701,14 @@ pub fn close(mut s: app.App) {
     app.eye_close(mut s)
     let eye = move std.mem.replace(mut s.items.eye, app.Eye {})
     let phone = s.items.phone
+    app.forget_join(mut s)
+    let wifi = move std.mem.replace(mut s.items.wifi, app.WifiJoin {})
     // Whatever is still asked is of a vault that is gone.
     let turn = s.items.scan_turn + 1
     // What waits for a vault still does.
     let drops = move std.mem.replace(mut s.items.drops, app.Drops {})
     let day = s.items.day_size
-    s.items = State { drops: move drops, day_size: day, photos_made: made, split: move split, scans: move scans, asked: move asked, asks: move asks, member, aside, pictures: app.Pictures { gone: move gone }, scan_turn: turn, eye: move eye, phone }
+    s.items = State { drops: move drops, day_size: day, photos_made: made, split: move split, scans: move scans, asked: move asked, asks: move asks, member, aside, pictures: app.Pictures { gone: move gone }, scan_turn: turn, eye: move eye, phone, wifi: move wifi }
 }
 
 pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) {
@@ -713,6 +733,7 @@ pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink
         .ImportCodes => app.draw_import_codes(s, mut v, c)
         .Gallery { at, .. } => app.draw_gallery(s, mut v, at)
         .WifiCode { id } => app.draw_wifi_code(s, mut v, id, c)
+        .TakePhoto => app.draw_take_photo(s, mut v, c)
     }
 }
 
@@ -740,11 +761,13 @@ pub enum Wanted {
     Plain
     /// The camera, or why there is none.
     Camera { turn: u64 }
+    /// How a Join went.
+    Joined { turn: u64 }
 }
 
 /// The answer to it. Its bytes are this function's to wipe.
 pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
-    match w { .Nothing => app.host.wipe(move a), .Camera { turn } => app.camera_came(mut s, turn, move a), .File => app.file_picked(mut s, move a)?, .Saved => app.file_out(mut s, move a)?, .Looked => app.looked(mut s, move a)?, .Codes => app.codes_picked(mut s, move a)?, .Picture { what, turn } => app.picture_chosen(mut s, what, turn, move a), .Scanned { what, turn } => app.scanned(mut s, what, turn, move a), .Kept { turn } => app.photo_kept(mut s, turn, move a)?, .NotePicture { step } => app.note_picture_came(mut s, step, move a)?, .Drawn { key, kind } => app.picture_made(mut s, move key, kind, move a), .Photos => app.photos_picked(mut s, move a)?, .Plain => app.photo_plain(mut s, move a)? }
+    match w { .Nothing => app.host.wipe(move a), .Camera { turn } => app.camera_came(mut s, turn, move a), .Joined { turn } => app.joined_wifi(mut s, turn, move a), .File => app.file_picked(mut s, move a)?, .Saved => app.file_out(mut s, move a)?, .Looked => app.looked(mut s, move a)?, .Codes => app.codes_picked(mut s, move a)?, .Picture { what, turn } => app.picture_chosen(mut s, what, turn, move a), .Scanned { what, turn } => app.scanned(mut s, what, turn, move a), .Kept { turn } => app.photo_kept(mut s, turn, move a)?, .NotePicture { step } => app.note_picture_came(mut s, step, move a)?, .Drawn { key, kind } => app.picture_made(mut s, move key, kind, move a), .Photos => app.photos_picked(mut s, move a)?, .Plain => app.photo_plain(mut s, move a)? }
 }
 
 // What the main window gives each group (main.blood): each turn, and where the system tells something.
