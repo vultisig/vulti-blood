@@ -78,6 +78,7 @@ fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.
         if it.kind == item.WIFI && !(it.fields.get_cloned("ssid") ?? "").is_empty() {
             titled(mut v, "wifi", "", s.t("Another device joins the network by scanning it with its camera."), c) { mut v =>
                 do_row(s, mut v, "show", "qrcode", s.t("Show QR"), app.look.BODY, c, .Items { msg: .Ask { sheet: .WifiCode { id: e.id.clone() } } })
+                draw_join(s, mut v, e.id, c)
             }
         }
         if !e.notes.is_empty() { app.look.section(mut v, "notes", s.t(if it.kind == item.NOTE { "Text" } else { "Notes" }), c) { mut v => note_text(mut v, e.notes, c) } }

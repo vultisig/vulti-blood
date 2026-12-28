@@ -1,0 +1,103 @@
+/// What the released desktop app has and the Mac app has not (screens/desktop.blood): Paste on the Scan page, and Take Photo.
+namespace app.desktop_tests
+
+const T0: u64 = 1766700000
+
+fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
+fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
+fn on_clipboard(t: std.sync.Shared<std.sync.Mutex<app.host.Table>>, text: str) { std.sync.Shared.with_mutex<app.host.Table, ()>(t, |mut t: app.host.Table| t.in_view.push(text.clone())) }
+fn picture(t: std.sync.Shared<std.sync.Mutex<app.host.Table>>, n: u8) { std.sync.Shared.with_mutex<app.host.Table, ()>(t, |mut t: app.host.Table| t.phone.push([0xFF, 0xD8, n, 0xFF, 0xD9])) }
+fn says(t: std.sync.Shared<std.sync.Mutex<app.host.Table>>, move a: ui_shell.jobs.Answer) { std.sync.Shared.with_mutex<app.host.Table, ()>(t, |mut t: app.host.Table| t.say.push(move a)) }
+fn asked(t: std.sync.Shared<std.sync.Mutex<app.host.Table>>, what: str) -> u64 { std.sync.Shared.with_mutex<app.host.Table, u64>(t, |mut t: app.host.Table| -> u64 { let n: u64 = 0; for x in t.asked { if x == what { n += 1 } }; n }) }
+
+test "Paste on the Scan page: on Linux and Windows alone; a code's text, a picture of one, and nothing" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        for (os, there) in [(app.os.Os.Mac, false), (.Ios, false), (.Android, false), (.Linux, true), (.Windows, true)] {
+            let s = app.App.new(app.words.Words.english())
+            s.screen = .Locked
+            s.words.os = os
+            let w = app.walk.Walk.new(move s, "")
+            w.s.screen = .Scanning
+            assert has(seen(mut w), "AXButton Paste") == there && has(seen(mut w), "AXButton Choose image")
+            assert app.layout.everywhere(mut w) == ""
+            if !there { w.s.close(); continue }
+            assert w.press("Paste") == ""
+            app.work(mut w.s)
+            assert w.s.error == "No code on the clipboard" && w.s.screen == .Scanning
+            w.s.error = ""
+            on_clipboard(table, " \n ")
+            assert w.press("Paste") == ""
+            app.work(mut w.s)
+            assert w.s.error == "No code on the clipboard" && w.s.screen == .Scanning
+            w.s.error = ""
+            // A picture is looked at as one that was chosen.
+            let n = asked(table, "code")
+            picture(table, 7)
+            assert w.press("Paste") == ""
+            for _ in 0..2 { app.work(mut w.s) }
+            assert asked(table, "code") == n + 1 && w.s.is_reading() && w.s.error.is_empty()
+            // While it is read there is no other.
+            on_clipboard(table, "made-up words")
+            w.send(.Items { msg: .PasteCode })
+            for _ in 0..2 { app.work(mut w.s) }
+            assert w.s.screen == .Scanning && asked(table, "code") == n + 1
+            w.s.forget_image()
+            w.send(.Items { msg: .PasteCode })
+            for _ in 0..3 { app.work(mut w.s) }
+            assert w.s.screen.kind() == "failed" && seen(mut w).contains("Not a Vulti code")
+            w.s.close()
+        }
+    }
+}
+
+test "Take Photo: on Linux and Windows alone; the camera's sheet, the photo's form, and no camera left running" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        for (os, there) in [(app.os.Os.Mac, false), (.Ios, false), (.Android, false), (.Linux, true), (.Windows, true)] {
+            let w = app.items_tests.opened()?
+            w.s.words.os = os
+            app.work(mut w.s)
+            w.s.items.files = true
+            w.send(.Menu { which: app.MENU_ADD })
+            assert seen(mut w).contains("Take Photo") == there && seen(mut w).contains("Choose from Photos")
+            if !there {
+                w.send(.Items { msg: .TakePhoto })
+                assert w.s.sheet == .None && w.s.items.eye.to == .Nothing
+                w.s.close()
+                continue
+            }
+            let ends = asked(table, "camera stop")
+            // Cancel, then the photo.
+            for how in ["Cancel", "Take Photo"] {
+                says(table, .Camera { camera: ui_shell.camera.no_camera() })
+                w.send(.Items { msg: .TakePhoto })
+                assert w.s.sheet == (app.Sheet.Items { sheet: .TakePhoto }) && app.layout.everywhere(mut w) == ""
+                // Before the camera is there nothing can be taken.
+                w.send(.Items { msg: .Shutter })
+                for _ in 0..3 { app.work(mut w.s) }
+                assert w.s.items.eye.camera.is_some() && w.s.sheet == (app.Sheet.Items { sheet: .TakePhoto })
+                // A code that is held up is not read.
+                on_clipboard(table, "otpauth://totp/Lamp:ada?secret=JBSWY3DPEHPK3PXP&issuer=Lamp")
+                app.work(mut w.s)
+                assert w.s.totp.is_none() && w.s.sheet == (app.Sheet.Items { sheet: .TakePhoto })
+                if how == "Cancel" { w.send(.Cancel) } else {
+                    picture(table, 9)
+                    says(table, .Bytes { bytes: [0xFF, 0xD8, 9, 0xFF, 0xD9] })
+                    w.send(.Items { msg: .Shutter })
+                }
+                for _ in 0..5 { app.work(mut w.s) }
+                assert w.s.items.eye.camera.is_none() && w.s.items.eye.ending.is_empty()
+                assert w.s.sheet == (if how == "Cancel" { app.Sheet.None } else { .Items { sheet: .File { id: "" } } })
+            }
+            assert w.s.items.draft == [0xFF, 0xD8, 9, 0xFF, 0xD9] && asked(table, "camera stop") == ends + 2
+            w.s.close()
+        }
+    }
+}

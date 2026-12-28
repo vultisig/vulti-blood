@@ -70,6 +70,8 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.S
             .When { at: t, now } => { let d = (now + offset(now)) / 86400 - (t + offset(t)) / 86400; if d == 0 { .Text { text: "today" } } else if d == 1 { .Text { text: "yesterday" } } else { .No } }
             .Size { bytes } => .Text { text: size(bytes) }
             .Version => { let v = try { std.sys.Fs.read_text("${at.res}/version")?.trim().clone() } catch { _ => "" }; if v.is_empty() { .No } else { .Text { text: v } } }
+            // No Linux backend for these desktop actions yet.
+            .Joins | .Pasted | .CameraShot { .. } => .No
             .Exchange | .CameraSettings | .SafariSettings { .. } | .Phone { .. } | .PhonePhoto | .OpenAtLogin { .. } | .CameraSees { .. } | .CameraView { .. } => .No
             .Remind { oldest, now, body } => { app.remind_linux.keep(at.own, oldest, body); app.remind_linux.look(at.own, at.buses, shown, now); .Yes }
             // Files in the app's own folder: nothing secret, and a link in it is not followed out of it.
@@ -178,6 +180,7 @@ fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.B
         // Not on Linux: the system's AutoFill and its list, Safari, a photo library, Touch ID (`Keys.person` asks polkit), a share menu.
         .List { passkeys, logins } => { app.host.spent(.List { passkeys: move passkeys, logins: move logins }); .Failed }
         // Apple's own way for logins from app to app.
+        .Join { ssid: _, password } => { let p = move password; std.text.zeroize(mut p); .Failed }
         .Exchange { token } => { let b = move token; b.zeroize(); .Failed }
         .Share { what, at: _ } => { what.wipe(); .Failed }
         .ListAdd { .. } | .ListPick { .. } | .ListClear | .SafariOn { .. } | .AutofillSettings | .Photos { .. } | .Touch { .. } => .Failed

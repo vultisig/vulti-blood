@@ -520,6 +520,10 @@ fn draw_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             return
         }
         v.key(.Char { ch: 102 }, ui.Mods { cmd: true }, .Find)
+        if s.words.os.desktop() {
+            // A sheet's shade keeps these from what is typed in it.
+            for k in [(110u32, Msg.Add), (108, .Lock), (44, .Settings)] { v.key(.Char { ch: k.0 }, ui.Mods { cmd: true }, k.1.clone()) }
+        }
         v.key(.Escape, ui.Mods {}, .Escape)
         if s.path.is_empty() || s.sheet_page().is_some() { draw_list(s, mut v, c) }
         if s.sheet_page().is_some() {
