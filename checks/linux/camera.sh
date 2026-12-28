@@ -28,5 +28,15 @@ case ${1:-} in
         grep -q 'YUYV respects' "$scratch/log"
         grep 'executed=1 passed=0 failed=1 .*refused=0' "$scratch/log"
         ;;
-    *) echo "usage: $0 [--broken]" >&2; exit 2 ;;
+    --broken-stop)
+        # The test must catch a missed STREAMOFF even if every later release succeeds.
+        sed -i 's/if s.streaming \&\& !Video.stop()/if false \&\& !Video.stop()/' app/camera_linux_session.blood
+        if blood test app -k 'camera session attempts all releases' > "$scratch/log" 2>&1; then
+            echo 'The broken camera teardown passed' >&2
+            exit 1
+        fi
+        grep -q 'camera session attempts all releases' "$scratch/log"
+        grep 'executed=1 passed=0 failed=1 .*refused=0' "$scratch/log"
+        ;;
+    *) echo "usage: $0 [--broken|--broken-stop]" >&2; exit 2 ;;
 esac

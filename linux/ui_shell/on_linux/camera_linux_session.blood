@@ -1,0 +1,110 @@
+// A capture thread owns one session. Only the adapter knows the descriptor and mapped addresses.
+// The session is the sole owner of its adapter until close, including on a partial start.
+namespace app.camera_linux
+
+@derive(Copy, Eq) pub enum Opened { Ready, Denied, Missing }
+@derive(Copy, Eq) pub enum End { Stopped, Denied, Missing, Unsupported, Stalled, Failed }
+@derive(Copy) pub struct Format { w: u64, h: u64, stride: u64, range: Range }
+@derive(Copy) pub enum Next { Timeout, Lost, Buffer { index: u64, used: u64, damaged: bool } }
+
+/// Single-plane V4L2 streaming. Return None for unsupported formats or matrices. Each mapping
+/// belongs to the session only on success. next waits at most ms, including retries.
+pub service Video {
+    fn open() -> Opened
+    fn format() -> Option<Format>
+    fn request(count: u64) -> u64
+    fn length(index: u64) -> u64
+    fn map_buffer(index: u64, length: u64) -> bool
+    fn queue(index: u64) -> bool
+    fn start() -> bool
+    fn next(ms: u64) -> Next
+    fn copy_frame(index: u64, mut out: [u8]) -> bool
+    fn stop() -> bool
+    fn unmap(index: u64) -> bool
+    fn release_buffers() -> bool
+    fn close() -> bool
+}
+
+/// A frame is borrowed only for the duration of receive, after the driver has its buffer back.
+/// Check for cancellation even when the camera never returns a frame.
+pub service Viewer {
+    fn cancelled() -> bool
+    fn receive(format: Format, bytes: [u8])
+}
+
+const BUFFERS: u64 = 4
+const MAX_BYTES: u64 = 20 * 1024 * 1024
+const WAIT_MS: u64 = 50
+const MAX_MISSES: u64 = 40
+
+struct Session { mapped: u64 = 0, slots: [u64; 4] = [0; 4], requested: bool = false, streaming: bool = false }
+
+/// Return the number of bytes through the final pixel, including any inter-row padding.
+fn span(f: Format) -> Option<u64> {
+    if !valid_size(f.w, f.h) || f.stride < f.w * 2 || f.stride > MAX_BYTES / f.h { return .None }
+    .Some((f.h - 1) * f.stride + f.w * 2)
+}
+
+fn capture(mut s: Session) -> End needs { Video, Viewer } {
+    let .Some(f) = Video.format() else { return .Unsupported }
+    let n = span(f) ?? return .Unsupported
+    let count = Video.request(BUFFERS)
+    if count == 0 { return .Failed }
+    s.requested = true
+    if count < 2 || count > BUFFERS { return .Unsupported }
+    for i in 0..count {
+        if Viewer.cancelled() { return .Stopped }
+        let size = Video.length(i)
+        if size < n || size > MAX_BYTES { return .Unsupported }
+        if !Video.map_buffer(i, size) { return .Failed }
+        s.slots[i] = size
+        s.mapped += 1
+        if !Video.queue(i) { return .Failed }
+    }
+    if Viewer.cancelled() { return .Stopped }
+    let room = std.Vec.zeroed_u8(n)
+    defer room.zeroize()
+    if !Video.start() { return .Failed }
+    s.streaming = true
+    let misses: u64 = 0
+    while !Viewer.cancelled() {
+        if misses == MAX_MISSES { return .Stalled }
+        let next = Video.next(WAIT_MS)
+        if Viewer.cancelled() { return .Stopped }
+        match next {
+            .Timeout => { misses += 1 }
+            .Lost => return .Failed
+            .Buffer { index, used, damaged } => {
+                if index >= count || used > s.slots[index] { return .Failed }
+                if damaged || used < n {
+                    if !Video.queue(index) { return .Failed }
+                    misses += 1
+                    continue
+                }
+                if !Video.copy_frame(index, mut room) || !Video.queue(index) { return .Failed }
+                if Viewer.cancelled() { return .Stopped }
+                Viewer.receive(f, room)
+                std.mem.volatile_zero(mut room)
+                misses = 0
+            }
+        }
+    }
+    .Stopped
+}
+
+/// Stop before unmapping. Try every release even when the device has disappeared.
+pub fn run() -> End needs { Video, Viewer } {
+    if Viewer.cancelled() { return .Stopped }
+    match Video.open() { .Denied => return .Denied, .Missing => return .Missing, .Ready => () }
+    let s = Session {}
+    let answer = capture(mut s)
+    let ok = true
+    if s.streaming && !Video.stop() { ok = false }
+    while s.mapped > 0 {
+        s.mapped -= 1
+        if !Video.unmap(s.mapped) { ok = false }
+    }
+    if s.requested && !Video.release_buffers() { ok = false }
+    if !Video.close() { ok = false }
+    if ok { answer } else { .Failed }
+}

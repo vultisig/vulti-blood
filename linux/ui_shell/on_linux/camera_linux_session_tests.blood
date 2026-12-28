@@ -1,0 +1,119 @@
+namespace app.camera_linux
+
+@derive(Copy, Eq)
+enum Fault {
+    None, Denied, Missing, NoFormat, BadStride, Few, Many, Oversized, ShortMap, Map, Queue, Start,
+    Timeout, Damaged, Short, Index, Overrun, Copy, Requeue, Lost, Stop, Unmap, Release, Close,
+    BeforeOpen, WhileWaiting, AfterCopy
+}
+struct Trace { log: str = "", received: u64 = 0, polls: u64 = 0, cancel: bool = false }
+fn note(t: std.sync.Shared<std.sync.Mutex<Trace>>, what: str) {
+    t.with_mutex { mut x => x.log.push(what) }
+}
+
+layer FakeVideo(fault: Fault, t: std.sync.Shared<std.sync.Mutex<Trace>>): Video, Viewer {
+    fn open() -> Opened {
+        note(t, "O")
+        if fault == .Denied { .Denied } else if fault == .Missing { .Missing } else { .Ready }
+    }
+    fn format() -> Option<Format> {
+        note(t, "F")
+        if fault == .NoFormat { return .None }
+        .Some(Format { w: 2, h: 2, stride: if fault == .BadStride { 18446744073709551615u64 } else { 6 }, range: .Limited601 })
+    }
+    fn request(count: u64) -> u64 {
+        assert count == 4
+        note(t, "R")
+        if fault == .Few { 1 } else if fault == .Many { 5 } else { 2 }
+    }
+    fn length(_index: u64) -> u64 {
+        if fault == .ShortMap { 9 } else if fault == .Oversized { MAX_BYTES + 1 } else { 12 }
+    }
+    fn map_buffer(index: u64, length: u64) -> bool {
+        assert length == 12
+        note(t, "M$index")
+        !(fault == .Map && index == 1)
+    }
+    fn queue(index: u64) -> bool {
+        note(t, "Q$index")
+        let during = t.with_mutex({ mut x => x.polls > 0 })
+        if during { fault != .Requeue } else { !(fault == .Queue && index == 1) }
+    }
+    fn start() -> bool { note(t, "S"); fault != .Start }
+    fn next(ms: u64) -> Next {
+        assert ms == 50
+        let n = t.with_mutex(|mut x: Trace| -> u64 {
+            x.polls += 1
+            assert x.polls <= 40
+            if fault == .WhileWaiting { x.cancel = true }
+            x.polls
+        })
+        if fault == .Timeout { return .Timeout }
+        if fault == .Lost { return .Lost }
+        .Buffer { index: if fault == .Index { 2 } else { n % 2 }, used: if fault == .Overrun { 13 } else if fault == .Short { 9 } else { 10 }, damaged: fault == .Damaged }
+    }
+    fn copy_frame(index: u64, mut out: [u8]) -> bool {
+        assert out.len() == 10
+        for x in out { assert x == 0 }
+        note(t, "P$index")
+        for i in 0..out.len() { out[i] = if i % 2 == 0 { 16 } else { 128 } }
+        if fault == .AfterCopy { t.with_mutex { mut x => x.cancel = true } }
+        fault != .Copy
+    }
+    fn cancelled() -> bool { fault == .BeforeOpen || t.with_mutex({ mut x => x.cancel }) }
+    fn receive(format: Format, bytes: [u8]) {
+        assert bytes.len() == 10 && format.stride == 6 && bytes[0] == 16
+        t.with_mutex { mut x =>
+            x.log.push("V")
+            x.received += 1
+            x.cancel = x.received == 2
+        }
+    }
+    fn stop() -> bool { note(t, "T"); fault != .Stop }
+    fn unmap(index: u64) -> bool { note(t, "U$index"); fault != .Unmap }
+    fn release_buffers() -> bool { note(t, "R"); fault != .Release }
+    fn close() -> bool { note(t, "C"); fault != .Close }
+}
+
+fn check_session(fault: Fault, expected: End, sequence: str, frames: u64) {
+    let t = std.sync.Shared.new_mutex<Trace>(Trace {})
+    defer std.sync.Shared.release_mutex<Trace>(move t)
+    let ended = provide { FakeVideo(fault, t) } { run() }
+    assert ended == expected
+    t.with_mutex { mut x =>
+        assert x.received == frames
+        if sequence.is_empty() && fault != .BeforeOpen {
+            assert x.polls == 40 && x.log.ends_with("TU1U0RC")
+        } else { assert x.log == sequence }
+    }
+}
+
+test "camera session returns each buffer before dispatch and stops after cancellation" {
+    check_session(.None, .Stopped, "OFRM0Q0M1Q1SP1Q1VP0Q0VTU1U0RC", 2)
+    check_session(.BeforeOpen, .Stopped, "", 0)
+    check_session(.WhileWaiting, .Stopped, "OFRM0Q0M1Q1STU1U0RC", 0)
+    check_session(.AfterCopy, .Stopped, "OFRM0Q0M1Q1SP1Q1TU1U0RC", 0)
+}
+
+test "camera session unwinds exactly the resources obtained before a failed start" {
+    check_session(.Denied, .Denied, "O", 0)
+    check_session(.Missing, .Missing, "O", 0)
+    for fault in [Fault.NoFormat, .BadStride] { check_session(fault, .Unsupported, "OFC", 0) }
+    for fault in [Fault.Few, .Many, .Oversized, .ShortMap] { check_session(fault, .Unsupported, "OFRRC", 0) }
+    check_session(.Map, .Failed, "OFRM0Q0M1U0RC", 0)
+    check_session(.Queue, .Failed, "OFRM0Q0M1Q1U1U0RC", 0)
+    check_session(.Start, .Failed, "OFRM0Q0M1Q1SU1U0RC", 0)
+}
+
+test "camera session bounds missed frames and rejects malformed dequeues" {
+    for fault in [Fault.Timeout, .Damaged, .Short] { check_session(fault, .Stalled, "", 0) }
+    for fault in [Fault.Index, .Overrun, .Lost] { check_session(fault, .Failed, "OFRM0Q0M1Q1STU1U0RC", 0) }
+    check_session(.Copy, .Failed, "OFRM0Q0M1Q1SP1TU1U0RC", 0)
+    check_session(.Requeue, .Failed, "OFRM0Q0M1Q1SP1Q1TU1U0RC", 0)
+}
+
+test "camera session attempts all releases even after a teardown failure" {
+    for fault in [Fault.Stop, .Unmap, .Release, .Close] {
+        check_session(fault, .Failed, "OFRM0Q0M1Q1SP1Q1VP0Q0VTU1U0RC", 2)
+    }
+}
