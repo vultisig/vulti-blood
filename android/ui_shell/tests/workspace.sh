@@ -9,6 +9,8 @@ import sys
 from pathlib import Path
 
 source, ws = map(Path, sys.argv[1:])
+if 'name: "apple_glass"' in (ws / "app/package.blood").read_text() or '"apple_glass"' in (ws / "workspace.blood").read_text():
+    sys.exit("unexpected Apple window dependency in Android workspace")
 tests = sorted(source.rglob("*.blood"))
 if not tests:
     sys.exit("no shared tests found")
