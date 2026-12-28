@@ -18,7 +18,18 @@ rev=$(git -C "$root" rev-parse "${VB_REV:-HEAD}")
 mkdir -p "$to"; to=$(cd "$to" && pwd)
 rm -rf "$to/pkg" "$to/app" "$to/ports" "$to/shell" "$to/blood"
 mkdir -p "$to/ports" "$to/app/mac"
-git -C "$BLOOD_SRC" archive "${UI_REV:-$PIN}" pkg/abi pkg/ui pkg/verify pkg/image pkg/objc pkg/cbor | tar -xf - -C "$to"
+ui_rev=$(git -C "$BLOOD_SRC" rev-parse --verify "${UI_REV:-$PIN}^{commit}")
+git -C "$BLOOD_SRC" archive "$ui_rev" pkg/abi pkg/ui pkg/verify pkg/image pkg/objc pkg/cbor | tar -xf - -C "$to"
+# The 0.0.25 toolkit split these packages out of ui. Use the selected
+# manifest so the old and new pins cannot silently mix their dependencies.
+ui_deps=
+for dep in color gpu motion; do
+    if grep -Fq "Dep { name: \"$dep\"" "$to/pkg/ui/package.blood"; then
+        git -C "$BLOOD_SRC" archive "$ui_rev" "pkg/$dep" | tar -xf - -C "$to"
+        test -f "$to/pkg/$dep/package.blood"
+        ui_deps="$ui_deps\"pkg/$dep\", "
+    fi
+done
 # The same ports as mac/blood-ffi/build.sh.
 modules="genpass totp usage health psl sites item idscan list_model password_import login_page
     shares seal unlock cosign emergency sshroot code_import csv picture_key vault sync actlog behind quick pairing passkey share device"
@@ -78,4 +89,4 @@ rm "$to/app/agent/sjson.blood"; sed -i.was -e 's/agent\.sjson/sjson/g' -e 's/\([
 for p in "$@"; do patch -s -d "$to/app" -p1 < "$p"; done
 # One small sort in the place of std's, which is made anew for each of the app's 125 calls: half a megabyte.
 python3 "$here/tidy.py" "$to/app"
-echo 'Workspace { members: ["pkg/abi", "pkg/verify", "pkg/image", "pkg/ui", "pkg/ui/app", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens", "pkg/objc", "pkg/cbor", "shell/ui_shell", "shell/ui_keys", "blood/xchacha", "blood/mlkem", "blood/pkg_zxing", "blood/net/*", "app"] }' > "$to/workspace.blood"
+echo 'Workspace { members: ['"${ui_deps}"'"pkg/abi", "pkg/verify", "pkg/image", "pkg/ui", "pkg/ui/app", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens", "pkg/objc", "pkg/cbor", "shell/ui_shell", "shell/ui_keys", "blood/xchacha", "blood/mlkem", "blood/pkg_zxing", "blood/net/*", "app"] }' > "$to/workspace.blood"
