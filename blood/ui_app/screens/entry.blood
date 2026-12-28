@@ -347,6 +347,7 @@ pub fn draw(s: App, mut v: ui.View<Msg>) {
     v.stack("root", ui.Box { style: v.style(ui.Style { bg: .Some(c.surface), color: .Some(c.text) }), w: .Fill, h: .Fill }) { mut v =>
         if s.has_edge() {
             v.col("foot", ui.Box.fill()) { mut v =>
+                if s.disk_waits() { draw_waits(s, mut v, c) }
                 if s.own.software { draw_software(s, mut v, c) }
                 if !s.own.trouble.is_empty() { draw_trouble(s, mut v, c) }
                 v.stack("over", ui.Box { w: .Fill, h: .Fill }) { mut v => draw_all(s, mut v, c) }

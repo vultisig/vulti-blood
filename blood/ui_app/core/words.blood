@@ -34,6 +34,7 @@ pub struct Words {
     os: app.os.Os = app.this_os.OS
 }
 
+pub fn Words.is_english(w: Words) -> bool { w.language == "en" || w.language.starts_with("en_") || w.language.starts_with("en-") }
 pub fn Words.english() -> Words { Words { one: std.Map.new(), many: std.Map.new() } }
 
 fn le32(b: [u8], at: u64) -> u64 { b[at].to_u64() | (b[at + 1].to_u64() << 8) | (b[at + 2].to_u64() << 16) | (b[at + 3].to_u64() << 24) }

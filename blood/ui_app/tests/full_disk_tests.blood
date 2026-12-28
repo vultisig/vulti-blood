@@ -250,3 +250,132 @@ test "a save that the disk refused, and room again before Lock: Lock writes it, 
         }
     }
 }
+
+/// As `stuck`, but the disk does not come back at `at`, with the program's own two threads and their disks'. What the person is told, and when; nothing of the
+/// vault is left; an unlock waits; and once the disk is back, it opens. Whether the save came as far as that file.
+fn never(at: str, way: Way) -> bool needs { std.sys.Stdio, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let gate = std.sync.Shared.new_mutex<Gate>(Gate { at: "nothing yet" })
+    defer std.sync.Shared.release_mutex<Gate>(move gate)
+    let late = app.patient.late()
+    defer std.sync.Shared.release_mutex<app.patient.Late>(move late)
+    let came = false
+    provide { app.host.Quiet, Stuck(b.files, gate), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
+        let (w, code) = provide { app.device.Fixed(T0 + 100), app.Inline(b.waiting) } { app.saves_tests.vault()? }
+        app.lockbox.ensure()
+        assert app.device.Disk.write("main/done.json", std.bytes.of_str("{\"v\":1,\"done\":[]}"))
+        let jobs = std.sync.Channel.new<(u64, app.Job)>(0)
+        let answers = std.sync.Channel.new<(u64, app.Answer)>(0)
+        let keys = [w.s.open.unlocked, w.s.open.stored.share, w.s.open.stored.vault, w.s.open.stored.log]
+        scope {
+            let one = fork { app.serve_with(jobs, answers, .None, late) }
+            let two = fork { app.serve_with(jobs, answers, .None, late) }
+            provide { app.Bounded(jobs, answers, late) } {
+                provide { app.device.Fixed(T0 + 100) } {
+                    w.send(.Add)
+                    assert w.type_into("Site", "kept.example") == "" && w.type_into("Password", "Test-1!kept") == ""
+                    gate.with_mutex { mut g => g.at = at.clone() }
+                    assert w.press("Save") == ""
+                    for _ in 0..5000 {
+                        app.work(mut w.s)
+                        came = gate.with_mutex { mut g => g.reached }
+                        if came || !w.s.saving() { break }
+                        nap()
+                    }
+                    if came { lock(mut w, way) }
+                    // The Mac sleeps right after, and nothing runs any more.
+                    if came && way == .Sleep { assert !w.s.saving(); for h in keys { assert mac.patient.state(h) == .Gone } }
+                    if came { app.work(mut w.s) }
+                }
+                if came && way == .Pressed {
+                    // It comes over the save after three seconds, and says that it waits after two more; nothing is given up yet.
+                    provide { app.device.Fixed(T0 + 104) } { for _ in 0..20 { app.work(mut w.s); nap() }; assert !w.s.open.there() && w.s.saving() && !app.screens_tests.seen(mut w).contains(WAITS) }
+                    provide { app.device.Fixed(T0 + 109) } { for _ in 0..200 { app.work(mut w.s); nap() }; assert w.s.saving() && w.s.error.is_empty() && app.screens_tests.seen(mut w).contains(WAITS) }
+                }
+                // Ten seconds after Lock was pressed, or as the Mac goes to sleep or the app ends, before that goes on: given up. The disk is still away.
+                provide { app.device.Fixed(T0 + 110) } {
+                    if came && way == .Pressed { for _ in 0..3000 { app.work(mut w.s); if !w.s.saving() && !w.s.old_waits() { break }; nap() } }
+                    if came {
+                        for _ in 0..50 { if way == .Quit { break }; app.work(mut w.s); nap() }
+                        assert gate.with_mutex { mut g => g.held } && app.patient.is_out(late)
+                        assert !w.s.saving() && !w.s.open.there()
+                        for h in keys { assert mac.patient.state(h) == .Gone }
+                        if way != .Quit { assert w.s.error == "Could not save the vault" }
+                    }
+                }
+                if came && way == .Pressed {
+                    provide { app.device.Fixed(T0 + 115) } {
+                        w.s.error = ""
+                        // Told once; what waits is still said, on the way to an unlock too, and no job but the wiping begins.
+                        let _ = w.s.start(.App, .Again)
+                        for _ in 0..50 { app.work(mut w.s); nap() }
+                        assert w.s.is_running("quick") && !w.s.jobs.is_empty() && w.s.error.is_empty() && app.screens_tests.seen(mut w).contains(WAITS)
+                        w.send(.AskUnlock)
+                        assert w.s.screen != .Locked && app.screens_tests.seen(mut w).contains(WAITS)
+                        w.send(.Done)
+                        gate.with_mutex { mut g => g.held = false }
+                        for _ in 0..5000 { app.work(mut w.s); if w.s.none_out() && !app.patient.is_out(late) && !w.s.is_running("quick") { break }; nap() }
+                        app.work(mut w.s)
+                        assert w.s.none_out() && !w.s.is_running("quick") && w.s.error.is_empty() && !app.screens_tests.seen(mut w).contains(WAITS)
+                    }
+                }
+                gate.with_mutex { mut g => g.held = false }
+                if way != .Quit { provide { app.device.Fixed(T0 + 120) } { w.s.end_app() } }
+            }
+            std.sync.Channel.close(jobs)
+            std.tasks.Task.join_ok(move one)
+            std.tasks.Task.join_ok(move two)
+        }
+        std.sync.Channel.release(move jobs)
+        std.sync.Channel.release(move answers)
+        // Whole, with the login or as it was before it.
+        let o = app.saves_tests.again("blood test one", code)?
+        assert o.contents.entries.len() > 0
+        o.end()
+    }
+    came
+}
+const WAITS: str = "Waiting for this device's disk to finish saving…"
+
+@timeout(ms: 120000)
+test "a disk that never answers: ten seconds after Lock the save is given up, nothing of the vault is left and the person is told; an unlock waits for the disk" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        for at in ["main/activity.bin", "main/roster.json", "main/main.log", "main/done.json", "slots/"] { assert never(at, .Pressed)? }
+    }
+}
+
+@timeout(ms: 120000)
+test "a disk that never answers, as the Mac sleeps or the app quits: the vault is gone before that goes on" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { for way in [Way.Sleep, .Quit] { assert never("slots/", way)? } }
+}
+
+test "what a program left half written is taken away at the next start; of a save the person is told, once; what is being written now stays" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        let dir = std.r#test.TempDir.with_prefix("half")?
+        defer dir.close_quiet()
+        let root = dir.path()
+        let slot = "0123456789abcdef0123456789abcdef"
+        for (left, told) in [(".quick.bin.blood-tmp-1-0", false), ("main/.activity.bin.blood-tmp-1-0", true), ("slots/.$slot.blood-tmp-1-3", true), ("main/.notes.txt", false)] {
+            provide { app.host.Quiet, app.Inline(b.waiting), app.device.Folder(root.clone()), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
+                let made = std.time.Timestamp { ns: (T0 * 1000000000).to_i64() }
+                assert app.device.Disk.write(left, [1]) && app.device.Disk.write("main/roster.json", [2])
+                std.sys.Fs.set_times("$root/$left", std.sys.FileTime.At { value: made }, std.sys.FileTime.At { value: made })?
+                // A second later it may be another program's, which is writing it.
+                for (at, gone) in [(T0 + 1, false), (T0 + 100, true), (T0 + 200, true)] {
+                    provide { app.device.Fixed(at) } {
+                        let s = app.App.new(app.words.Words.english())
+                        s.load()
+                        app.work(mut s)
+                        assert std.sys.Fs.exists("$root/$left")? == (!gone || left == "main/.notes.txt")
+                        assert (s.error == "Could not save the vault") == (told && at == T0 + 100)
+                        assert app.device.Disk.read("main/roster.json") == .Some([2])
+                        s.end_app()
+                    }
+                }
+            }
+        }
+    }
+}

@@ -20,5 +20,5 @@ Package {
         Dep { name: "here", caps: [.Net, .Clock, .Random, .Stdio, .Env], allow_ffi: true }
         Dep { name: "road", caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler], allow_ffi: true }
     ]
-    ffi: Ffi { symbols: ["vc_*", "getentropy", "clock_gettime_nsec_np", "vulti_app_doors", "sin", "cos", "pow", "exp", "expf", "cosf", "logf", "powf", "hypotf"] }
+    ffi: Ffi { symbols: ["vc_*", "_exit", "getentropy", "clock_gettime_nsec_np", "vulti_app_doors", "sin", "cos", "pow", "exp", "expf", "cosf", "logf", "powf", "hypotf"] }
 }

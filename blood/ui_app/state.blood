@@ -412,6 +412,12 @@ pub struct App {
     unsaved: bool = false
     /// Since when a Lock waits for a save, in Unix seconds. 0: none does.
     lock_from: u64 = 0
+    /// When a save that Lock came over is given up. 0: none is out.
+    give_up_at: u64 = 0
+    /// Since when the disk is waited for, while no vault is open. 0: it is not.
+    late_since: u64 = 0
+    /// The first turn: what the last program left is looked at.
+    look_back: bool = false
     /// How many times more a Lock looks whether what is being saved is done (`App.settle`).
     patience: u64 = 0
     touched_at: u64 = 0
@@ -1184,7 +1190,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
 }
 
 /// Whether something stands over or under every screen: who may sign, or what is wrong with this device's keys.
-fn App.has_edge(s: App) -> bool { app.system.has_foot(s) || s.own.software || !s.own.trouble.is_empty() }
+fn App.has_edge(s: App) -> bool { app.system.has_foot(s) || s.disk_waits() || s.own.software || !s.own.trouble.is_empty() }
 
 /// What the screens lie in: one box more then (`draw` in screens/entry.blood).
 fn App.base(s: App) -> ui.Id { if s.has_edge() { ui.key("root").child("foot").child("over") } else { ui.key("root") } }

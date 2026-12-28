@@ -1,0 +1,170 @@
+// A disk that does not answer. A call into the system that never comes back cannot be ended, and whoever made it waits for ever, with all it holds: a
+// save has the open vault. So each job's thread has the disk's calls made by a thread of its own, which holds a file's name and its sealed bytes and
+// nothing else. A job that is given up (`Late`) is refused by its disk from there on, as by a full one: it ends, and what it had is wiped.
+//
+// The call that is out may still go through, long after. Until it has come back nothing else is begun (`App.hand_out`): what was saved in the meantime would
+// be put back by it.
+namespace app.patient
+
+/// Shared by the window's thread, which gives up, and the jobs' threads.
+pub struct Late {
+    /// The job that is given up. 0: none was.
+    job: u64 = 0
+    /// Its last call into the system has not come back.
+    out: bool = false
+}
+pub fn late() -> std.sync.Shared<std.sync.Mutex<Late>> { std.sync.Shared.new_mutex<Late>(Late {}) }
+pub fn is_out(l: std.sync.Shared<std.sync.Mutex<Late>>) -> bool { l.with_mutex { mut x => x.out } }
+pub fn give_up(l: std.sync.Shared<std.sync.Mutex<Late>>, job: u64) { l.with_mutex { mut x => x.job = job } }
+
+enum Call {
+    Read { name: str }
+    Write { name: str, bytes: Vec<u8> }
+    Soon { name: str, bytes: Vec<u8> }
+    Settled { folder: str }
+    Remove { name: str }
+    Names { folder: str }
+    Changed { name: str }
+    OneTime { names: Vec<str> }
+    /// Until `Free`: what comes between is done inside.
+    Alone { name: str }
+    Free
+}
+enum Said { Bytes { b: Option<Vec<u8>> }, Good { yes: bool }, Soon { yes: Option<bool> }, Names { all: Vec<str> }, At { at: u64 }, Held, Done, Never }
+
+/// Between a job's thread and its disk's.
+pub struct Desk { calls: std.sync.Channel<(u64, Call)>, said: std.sync.Channel<(u64, Said)>, state: std.sync.Shared<std.sync.Mutex<State>> }
+struct State {
+    job: u64 = 0
+    /// The last call that was made, and the last that came back.
+    asked: u64 = 0
+    back: u64 = 0
+    /// This job is refused everything.
+    over: bool = false
+}
+pub fn Desk.new() -> Desk { Desk { calls: std.sync.Channel.new<(u64, Call)>(0), said: std.sync.Channel.new<(u64, Said)>(0), state: std.sync.Shared.new_mutex<State>(State {}) } }
+pub fn Desk.close(d: Desk) { std.sync.Channel.close(d.calls) }
+pub fn Desk.release(move d: Desk) {
+    let Desk { calls, said, state } = move d
+    std.sync.Channel.release(move calls)
+    std.sync.Channel.release(move said)
+    std.sync.Shared.release_mutex<State>(move state)
+}
+
+/// Before the job `id`. Where a call of an earlier one is still out: waits for it, but for a job that needs no disk (`dry`).
+pub fn Desk.begins(d: Desk, id: u64, dry: bool) {
+    loop {
+        let home = d.state.with_mutex { mut s => s.back == s.asked }
+        if dry || home { break }
+        if (try d.said.recv()) is .Err(_) { break }
+    }
+    d.state.with_mutex { mut s => s.job = id; s.over = s.back != s.asked }
+}
+
+/// How often a job that waits looks whether it is given up.
+const LOOK: u64 = 100000000
+
+fn ask(d: Desk, l: std.sync.Shared<std.sync.Mutex<Late>>, move call: Call) -> Said {
+    let job = d.state.with_mutex { mut s => s.job }
+    let gone = l.with_mutex { mut x => x.job == job && job != 0 }
+    let n = d.state.with_mutex { mut s => if gone { s.over = true }; if s.over { 0 } else { s.asked += 1; s.asked } }
+    if n == 0 { return .Never }
+    if (move d.calls.try_send(move (n, move call))) is .Err(_) { return .Never }
+    loop {
+        let got = d.said.recv_timeout(LOOK)
+        match move got {
+            .Ok((k, a)) => if k == n { return move a },
+            .Err(.Closed) => return .Never,
+            .Err(.Timeout) => {
+                let given = l.with_mutex { mut x => x.job == job && job != 0 }
+                if !given { continue }
+                // It may have come back in this moment: then its answer lies there, and is taken.
+                let out = d.state.with_mutex { mut s => s.over = true; if s.back < n { l.with_mutex { mut x => x.out = true }; true } else { false } }
+                if out { return .Never }
+            }
+        }
+    }
+}
+
+/// A job's disk.
+pub layer Asked(d: view Desk, l: view std.sync.Shared<std.sync.Mutex<Late>>): app.device.Disk needs { app.device.Disk } {
+    fn read(name: str) -> Option<Vec<u8>> { if move ask(d, l, .Read { name: name.clone() }) is .Bytes { b } { move b } else { .None } }
+    fn write(name: str, bytes: [u8]) -> bool { if move ask(d, l, .Write { name: name.clone(), bytes: bytes.to_vec() }) is .Good { yes } { yes } else { false } }
+    fn soon(name: str, bytes: [u8]) -> Option<bool> { if move ask(d, l, .Soon { name: name.clone(), bytes: bytes.to_vec() }) is .Soon { yes } { yes } else { .Some(false) } }
+    fn settled(folder: str) -> bool { if move ask(d, l, .Settled { folder: folder.clone() }) is .Good { yes } { yes } else { false } }
+    fn remove(name: str) { let _ = ask(d, l, .Remove { name: name.clone() }) }
+    fn names(folder: str) -> Vec<str> { if move ask(d, l, .Names { folder: folder.clone() }) is .Names { all } { move all } else { [] } }
+    fn changed(name: str) -> u64 { if move ask(d, l, .Changed { name: name.clone() }) is .At { at } { at } else { 0 } }
+    fn one_time(names: [str]) { let _ = ask(d, l, .OneTime { names: names.to_vec() }) }
+    fn alone(name: str, f: || -> ()) {
+        let held = ask(d, l, .Alone { name: name.clone() }) is .Held
+        f()
+        // Whatever became of the job: nobody waits for this one.
+        if held { let _ = d.calls.try_send((0, .Free)) }
+    }
+    // The person's own files, and the folder that this computer's accounts share: no save asks for them.
+    fn given(path: str) -> app.device.Given { app.device.Disk.given(path) }
+    fn given_bytes(path: str, most: u64) -> Option<Vec<u8>> { app.device.Disk.given_bytes(path, most) }
+    fn package(path: str) -> Option<bool> { app.device.Disk.package(path) }
+    fn others(a: app.accounts.Ask) -> app.accounts.Told { app.device.Disk.others(a) }
+}
+
+/// The disk's thread, until the desk is closed.
+pub fn serve(d: Desk, l: std.sync.Shared<std.sync.Mutex<Late>>) needs { app.device.Disk } { while one(d, l) != .Closed { } }
+
+@derive(Copy, Eq) enum After { Next, Free, Closed }
+
+// An `alone` may lie in another, as a file's does in the slots'. A function for each, since one that calls itself through the disk does not build; none
+// lies deeper than two, and one that did would have no lock, as where it cannot be made.
+fn one(d: Desk, l: std.sync.Shared<std.sync.Mutex<Late>>) -> After needs { app.device.Disk } {
+    let .Some(got) = next(d) else { return .Closed }
+    let (n, call) = move got
+    if call is .Alone { name } {
+        let end = After.Next
+        // Nobody holds what a job that is given up asked for.
+        app.device.Disk.alone(name) { if !came(d, l, n, .Held) { loop { end = second(d, l); if end != .Next || d.is_over() { break } } } }
+        return if end == .Closed { .Closed } else { .Next }
+    }
+    plain(d, l, n, move call)
+}
+fn second(d: Desk, l: std.sync.Shared<std.sync.Mutex<Late>>) -> After needs { app.device.Disk } {
+    let .Some(got) = next(d) else { return .Closed }
+    let (n, call) = move got
+    if call is .Alone { name } {
+        let end = After.Next
+        app.device.Disk.alone(name) { if !came(d, l, n, .Held) { loop { end = third(d, l); if end != .Next || d.is_over() { break } } } }
+        return if end == .Closed { .Closed } else { .Next }
+    }
+    plain(d, l, n, move call)
+}
+fn third(d: Desk, l: std.sync.Shared<std.sync.Mutex<Late>>) -> After needs { app.device.Disk } {
+    let .Some(got) = next(d) else { return .Closed }
+    let (n, call) = move got
+    plain(d, l, n, move call)
+}
+fn next(d: Desk) -> Option<(u64, Call)> { match move (try d.calls.recv()) { .Ok(x) => .Some(move x), .Err(_) => .None } }
+fn Desk.is_over(d: Desk) -> bool { d.state.with_mutex { mut s => s.over } }
+
+fn plain(d: Desk, l: std.sync.Shared<std.sync.Mutex<Late>>, n: u64, move call: Call) -> After needs { app.device.Disk } {
+    let said: Said = match move call {
+        .Read { name } => .Bytes { b: app.device.Disk.read(name) }
+        .Write { name, bytes } => .Good { yes: app.device.Disk.write(name, bytes) }
+        .Soon { name, bytes } => .Soon { yes: app.device.Disk.soon(name, bytes) }
+        .Settled { folder } => .Good { yes: app.device.Disk.settled(folder) }
+        .Remove { name } => { app.device.Disk.remove(name); .Done }
+        .Names { folder } => .Names { all: app.device.Disk.names(folder) }
+        .Changed { name } => .At { at: app.device.Disk.changed(name) }
+        .OneTime { names } => { app.device.Disk.one_time(names); .Done }
+        .Alone { .. } => .Done
+        .Free => return .Free
+    }
+    let _ = came(d, l, n, move said)
+    .Next
+}
+
+/// The call `n` came back. Whether the job that made it was given up.
+fn came(d: Desk, l: std.sync.Shared<std.sync.Mutex<Late>>, n: u64, move said: Said) -> bool {
+    let over = d.state.with_mutex { mut s => s.back = n; if s.over { l.with_mutex { mut x => x.out = false } }; s.over }
+    let _ = d.said.try_send(move (n, move said))
+    over
+}

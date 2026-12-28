@@ -104,6 +104,10 @@ pub service Worker {
     fn start(id: u64, move job: Job);
     /// An answer that is there, never waited for.
     fn take() -> Option<(u64, Answer)>;
+    /// The disk is to refuse this job everything from here on, also what it is waiting for (`app.patient`).
+    fn give_up(_id: u64) { }
+    /// What the disk was asked for by a job that was given up has not come back.
+    fn stuck() -> bool { false }
 }
 
 /// The name `is_running` asks by.
@@ -236,6 +240,7 @@ pub fn App.end_app(mut s: App) needs { app.device.Disk, app.device.Keys, app.dev
     s.settle()
     s.lock()
     s.settle()
+    if s.saving() { s.wait_out(); s.give_up_save() }
     s.close()
     for t in move std.mem.replace(mut s.left_asks, []) { app.host.Host.leave(t) }
     look_gone(mut s)
@@ -249,8 +254,11 @@ pub fn App.old_waits(s: App) -> bool { !(s.old.opens.is_empty() && s.old.alones.
 fn App.hand_out(mut s: App) needs { Worker } {
     // Not while a save is out: it has the vault on loan, and would find it ended in the middle of its work. What opens the vault stays in the core until then.
     if s.old_waits() && !s.saving() { let _ = s.start(.App, .End { old: std.mem.replace(mut s.old, Old {}) }) }
+    let stuck = Worker.stuck()
     for j in move std.mem.replace(mut s.jobs, []) {
         let (id, job) = move j
+        // What a disk that does not answer still has could go over what these write.
+        if stuck && !(job is .End { .. }) { s.jobs.push((id, move job)); continue }
         s.out += 1
         Worker.start(id, move job)
     }
@@ -479,6 +487,14 @@ pub layer Threads(jobs: view std.sync.Channel<(u64, Job)>, answers: view std.syn
 
 pub const THREADS: u64 = 2
 
+/// `Threads`, for a `serve_with` that has the same `late`: a job can be given up.
+pub layer Bounded(jobs: view std.sync.Channel<(u64, Job)>, answers: view std.sync.Channel<(u64, Answer)>, late: view std.sync.Shared<std.sync.Mutex<app.patient.Late>>): Worker {
+    fn start(id: u64, move job: Job) { provide { Threads(jobs, answers) } { Worker.start(id, move job) } }
+    fn take() -> Option<(u64, Answer)> { provide { Threads(jobs, answers) } { Worker.take() } }
+    fn give_up(id: u64) { app.patient.give_up(late, id) }
+    fn stuck() -> bool { app.patient.is_out(late) }
+}
+
 /// `bell`: rung for each answer, so that the window waits and does not ask.
 pub fn serve(jobs: std.sync.Channel<(u64, Job)>, answers: std.sync.Channel<(u64, Answer)>, bell: Option<ui_shell.bell.Bell>) needs { std.os.Libc, app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     loop {
@@ -487,3 +503,26 @@ pub fn serve(jobs: std.sync.Channel<(u64, Job)>, answers: std.sync.Channel<(u64,
         ui_shell.bell.ring(bell)
     }
 }
+
+/// `serve`, whose disk has a thread of its own (`app.patient`). After `jobs` is closed it ends only once the disk has answered: `end_now` before that.
+pub fn serve_with(jobs: std.sync.Channel<(u64, Job)>, answers: std.sync.Channel<(u64, Answer)>, bell: Option<ui_shell.bell.Bell>, late: std.sync.Shared<std.sync.Mutex<app.patient.Late>>) needs { std.os.Libc, app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    let d = app.patient.Desk.new()
+    scope {
+        let disk = fork { app.patient.serve(d, late) }
+        provide { app.patient.Asked(d, late) } {
+            loop {
+                let (id, job) = try { jobs.recv()? } catch { _ => break }
+                d.begins(id, job is .End { .. })
+                match move answers.try_send(move (id, run(move job))) { .Ok(_) => (), .Err(_) => () }
+                ui_shell.bell.ring(bell)
+            }
+        }
+        d.close()
+        std.tasks.Task.join_ok(move disk)
+    }
+    d.release()
+}
+
+/// After `end_app`, before the threads are waited for: one whose disk does not answer never ends. Nothing of a vault is left by then (`give_up_save`), and
+/// the next start says that the last change was not saved (`App.load`).
+pub fn end_now(late: std.sync.Shared<std.sync.Mutex<app.patient.Late>>, code: u8) needs { app.leave.C } { if app.patient.is_out(late) { app.leave.now(code) } }

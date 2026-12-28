@@ -1,0 +1,8 @@
+// The program's end while one of its threads is in the system and does not come back (`app.patient`). Straight from C: `std`'s own is with the right to
+// run other programs, which this one has no use for.
+namespace app.leave
+
+pub shareable extern service C { priv fn exit_now(code: i32) = "_exit" }
+
+/// Now, with nothing that others would have put off until the end.
+pub fn now(code: u8) needs { C } { C.exit_now(code.to_i32()) }

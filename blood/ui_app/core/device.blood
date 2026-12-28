@@ -28,6 +28,8 @@ pub service Disk {
     fn given_bytes(_path: str, _most: u64) -> Option<Vec<u8>> { .None }
     /// Whether the system shows the folder there as one file (`isPackageKey`). None: it does not say; then by its name (`app.drops.package`).
     fn package(_path: str) -> Option<bool> { .None }
+    /// Takes away what a program that has ended left half written beside a file of the app's, and says which files those were, without their folder.
+    fn half_made(_now: u64) -> Vec<str> { [] }
     /// The folder that the accounts of this Mac share (`app.accounts`). Without one there are no other accounts.
     fn others(_ask: app.accounts.Ask) -> app.accounts.Told { .Nothing }
 }
@@ -45,6 +47,30 @@ fn beside(dir: str, leaf: str) -> Option<(str, std.os.Fd)> needs { std.os.Libc }
     }
     .None
 }
+
+/// `Disk.half_made` in these folders. What another program may be writing in this moment stays, such as the AutoFill extension.
+pub fn half_made_in(folders: [str], now: u64) -> Vec<str> needs { std.sys.Fs, std.os.Libc } {
+    let out: Vec<str> = []
+    for f in folders {
+        let all: Vec<str> = []
+        try { for e in std.sys.Fs.list(f)? { if e.kind == .File { all.push(e.name.clone()) } } } catch { _ => () }
+        for n in all {
+            // `.<file>.blood-tmp-<process>-<number>` (`std.os.temp_name`).
+            let at = n.find(MADE) ?? continue
+            if !n.starts_with(".") || at < 2 { continue }
+            let from = n[at + MADE.len()..].clone()
+            let by = from.split("-")
+            if by.len() != 2 { continue }
+            if by[0] != "${std.os.current_pid()}" { let at = try { std.sys.Fs.stat("$f/$n")?.modified.ns / 1000000000 } catch { _ => continue }; if now.to_i64() - at < RECENT { continue } }
+            std.os.unlink_quiet("$f/$n")
+            out.push(n[1..at].clone())
+        }
+    }
+    out
+}
+const MADE: str = ".blood-tmp-"
+/// Seconds: younger than that, somebody may be writing it.
+const RECENT: i64 = 5
 
 /// As `std.os.save_atomic`, whose bytes reach the medium before its name does; but here nobody waits for either (on a Mac F_BARRIERFSYNC in place of
 /// F_FULLFSYNC, and no flush of the folder).
@@ -171,6 +197,7 @@ pub layer Folder(move root: str): Disk needs { std.sys.Fs, std.os.Libc } {
         let at = std.sys.FileTime.At { value: std.time.Timestamp { ns: newest } }
         for n in names { let _ = try std.sys.Fs.set_times("$root/$n", at, at) }
     }
+    fn half_made(now: u64) -> Vec<str> { half_made_in([root.clone(), "$root/slots", "$root/main"], now) }
     fn given(path: str) -> Given { given_there(path) }
     fn given_bytes(path: str, most: u64) -> Option<Vec<u8>> { given_whole(path, most) }
     fn changed(name: str) -> u64 {

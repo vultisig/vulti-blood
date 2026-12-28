@@ -201,3 +201,12 @@ login: Restore leaves it retired~app/work.blood~s/e.retired_at = if on { s.now }
 note: one that is open at Lock is not wiped~app/screens/d_note.blood~/^    defer n.wipe()$/d~a note that is open at Lock
 cut: a setup link at its eighth byte~app/screens/add_code.blood~s/link\[0..link.floor_char_boundary(8)\]/link[0..8]/~in every code, link and file
 cut: a one-time code of a form at its tenth~app/screens/scan.blood~s/let link = is_setup_link(t)/let link = t.len() >= 10 \&\& t[0..10] == "otpauth:\/\/"/~in every code, link and file
+a save is never given up~app/saves.blood~s/if s.give_up_at != 0 \&\& s.now >= s.give_up_at { s.give_up_at = 0; s.refuse_save() }//~a disk that never answers: ten
+a save is given up at once~app/saves.blood~s/^const LATEST: u64 = 10$/const LATEST: u64 = 4/~a disk that never answers: ten
+the Mac sleeps over a save that hangs~app/work.blood~s/^    s.give_up_save()$//~a disk that never answers, as the Mac
+the app quits over a save that hangs~app/jobs.blood~s/ s.give_up_save() }/ }/~a disk that never answers, as the Mac
+a job begins while the disk still has another's~app/jobs.blood~s/^    let stuck = Worker.stuck()$/    let stuck = false/~a disk that never answers: ten
+nothing says that the disk is waited for~app/saves.blood~s/^pub fn App.disk_waits(s: App) -> bool {.*$/pub fn App.disk_waits(_s: App) -> bool { false }/~a disk that never answers: ten
+what is half written stays~app/core/device.blood~s/^            std.os.unlink_quiet("$f\/$n")$//~what a program left half written
+what another program is writing goes~app/core/device.blood~s/^const RECENT: i64 = 5$/const RECENT: i64 = 0/~what a program left half written
+a save that the last program did not end is not told~app/core/stored.blood~s/if f\[5\.\.\] == leaf { return true }//~what a program left half written

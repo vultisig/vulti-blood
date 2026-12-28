@@ -145,6 +145,14 @@ fn filler() needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
 
 fn unwritten() -> app.call.Fault { app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
 
+/// Whether a save of the open vault writes the file of this name, which has no folder: a slot, or one that goes with them.
+pub fn of_a_save(leaf: str) -> bool {
+    for f in app.places.AMONG { if f[5..] == leaf { return true } }
+    if leaf.len() < 32 { return false }
+    for i in 0..leaf.len() { let b = leaf.byte(i); if !(b >= '0' && b <= '9') && !(b >= 'a' && b <= 'f') { return false } }
+    true
+}
+
 /// One writer in `slots/` at a time, as the Swift's lock (Storage.swift:275): a round reads and rewrites every file, and must not put back a slot that
 /// was saved meanwhile. What is sealed for a slot is sealed in it too, or an older log could come after a newer one. Not to be nested.
 const WRITING: str = "slots"

@@ -315,6 +315,8 @@ fn Walk.run_line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk, 
         "axout" | "ax" | "waitquick" | "shot" => (true, "")
         // As when the Mac sleeps, whatever is open.
         "lock" => { w.send(.Lock); w.settle(); (true, "") }
+        // Lock over what the button begins, without a turn between that would wait for it (never.py).
+        "lockover" => { w.once = true; let why = w.press(part(a, 1)); w.once = false; w.send(.Lock); w.settle(); (why == "", why) }
         "press" | "click" => { let why = w.press(part(a, 1)); w.settle(); (why.is_empty(), why) }
         // Get held for its half second (`get_held_tests`): it looks in what the decoy shows.
         "gethold" => {

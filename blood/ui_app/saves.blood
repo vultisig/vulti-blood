@@ -174,6 +174,45 @@ fn App.settle_on(mut s: App) needs { app.device.Disk, app.device.Keys, app.devic
     }
 }
 
+/// Seconds after Lock that a save may still take, with the vault open behind the locked home: as long as the Mac is kept from sleeping for it (`LAST`).
+const LATEST: u64 = 10
+/// And seconds until the locked screens say that something is still being saved: a save that is only slow is nobody's trouble.
+const SAY_AFTER: u64 = 2
+
+/// The save that is out is refused, whatever its disk does, so that it ends and the vault with it. What the person changed in it is told (`App.saved`).
+fn App.bound(mut s: App) needs { Worker } {
+    if s.open.there() { s.late_since = 0; s.give_up_at = 0; return }
+    if !s.saving() && !Worker.stuck() { s.late_since = 0; s.give_up_at = 0; s.fit_height(); return }
+    if s.late_since == 0 { s.late_since = s.now }
+    if s.give_up_at != 0 && s.now >= s.give_up_at { s.give_up_at = 0; s.refuse_save() }
+    s.fit_height()
+}
+fn App.refuse_save(mut s: App) needs { Worker } { for r in s.running { if r.what == "save" || r.what == "close" { Worker.give_up(r.id) } } }
+
+/// The disk has not come back to what is being saved, or was saved when that was given up; since a moment.
+pub fn App.disk_waits(s: App) -> bool { !s.open.there() && s.late_since != 0 && s.now >= s.late_since + SAY_AFTER }
+
+/// What is left of `LATEST`, where no turn comes any more. In steps of 5 milliseconds.
+fn App.wait_out(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    for _ in 0..(LATEST - 2 * LOCK_WAITS) * 200 {
+        s.hand_out()
+        s.gather()
+        if !s.saving() { return }
+        try { std.tasks.sleep(std.time.Duration { ns: 5000000 })? } catch { std.tasks.Cancelled { .. } => return }
+    }
+}
+/// Refuses it, and waits the moment until nothing of the vault is left.
+fn App.give_up_save(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    if !s.saving() { return }
+    s.refuse_save()
+    for _ in 0..400 {
+        s.hand_out()
+        s.gather()
+        if !s.saving() && !s.old_waits() && s.out == 0 { return }
+        try { std.tasks.sleep(std.time.Duration { ns: 5000000 })? } catch { std.tasks.Cancelled { .. } => return }
+    }
+}
+
 /// Whether it may be done while the vault is being saved: it neither reads nor writes it.
 fn Do.beside(d: Do) -> bool {
     match d { .Get | .CopyPlain { .. } | .Generate | .MakeCode | .Hide { .. } | .AddKey | .OpenSite { .. } | .Health => true, _ => false }
