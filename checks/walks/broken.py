@@ -19,6 +19,9 @@ COPIES = [
     ("a text is cut inside a character", "screens/scan.blood", "    let link = is_setup_link(t)\n", "    let link = t.len() >= 10 && t[0..10] == \"otpauth://\"\n", ("1", "2"), "TRAP"),
     # `b/04-list-stale` for main as it is now: its patch does not apply any more.
     ("the list is not made again after a save", "saves.blood", "    s.fill()\n    s.landed = true\n", "    s.landed = true\n", ("1", "2", "1h"), "the list shows"),
+    # Between two people.
+    ("another person is given what is not shared", "core/share.blood", "    let logins = app.shares.member_logins(", "    p.state.all = true\n    let logins = app.shares.member_logins(", ("4",), "never given"),
+    ("another person's device keeps what it was given at first", "core/member.blood", "    app.quick.entries_into(STORE, p.entries, marks)?\n", "    if was.is_none() { app.quick.entries_into(STORE, p.entries, marks)? }\n", ("4",), ""),
     # Between devices.
     ("what a linked device sends is not taken in", "flow.blood", "        let _ = app.call.checked(256, |mut out| mac.log.vb_mac_vault_log_apply(s.open.stored.log, s.open.stored.vault, d, mut out))?\n", "", ("2", "3"), ""),
     ("the saves of a locked device are taken and dropped", "core/auto.blood", "if c.member.is_empty() { app.session.add(s.open.stored.log, c.item[8..])? }", "if c.member.is_empty() { }", ("2", "3"), "LOST"),

@@ -86,10 +86,10 @@ fn World.share(mut w: World, i: u64) -> str needs { std.sys.Fs, std.os.Libc, std
     for k in [i, j] { w.devs[k].w.send(.Done); let _ = w.devs[k].act(["turn"], "", w.net, w.dice) }
     for k in [i, j] { if w.look(k, []) is .Some(x) { return "FAULT $x" } }
     if !well || w.devs[i].trouble().0 != GOOD || w.devs[j].trouble().0 != GOOD { return "it did not come to an end: $ends" }
-    // What the other saved for this one is here now.
+    // What the other saved for this one is here now; whoever saved it knows it.
     w.turn_to(j)
     let left: Vec<Owed> = []
-    for o in std.mem.replace(mut w.model.owed, []) { if !w.devs[i].turned_up(o.password) { left.push(o.clone()) } }
+    for o in std.mem.replace(mut w.model.owed, []) { if !w.devs[i].turned_up(o.password) { left.push(o.clone()) } else if !w.gave.contains(o.password) { w.gave.push(o.password.clone()) } }
     w.model.owed = left
     if w.leaks(i, true) is .Some(x) { return "FAULT $x" }
     let n = w.devs[i].gives().len()
