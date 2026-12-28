@@ -992,6 +992,16 @@ make agent.sock and browser.sock in FOLDER, none in the real folder, and no Safa
 (c) five memory searches now say skipped on a Mac; a Mac way exists (mach_vm_region with mach_vm_read_overwrite, as
 ui_secure/left.c): if it is small, write it on a branch.
 
+**106. The toolkit's text, second run (2026-12-28).** `vulti/ui-text` `2224d653`; steps in `ui/render.md`
+section 5l (about 15 minutes). Your shader library and sign-test.diff are in; both smoke tests were mended as tests
+(another ink may raster its letters again; a letter may be one pixel taller at its top, as Swift's is). New: once the
+window has been quiet for 50 ms a background thread rasters the letters and digits of the faces and inks in use
+(a fixed list, never the app's text), so a page's first frame should beat `e83a66ea` (7.68 ms), not only match it:
+measure that as in text-mac.md, and memory. Red words have eight weights now. Say GOOD for the pin or not.
+For the signs (401 rows, about 1 pt smaller than Swift's): draw one symbol (plus, 13 pt, 2x) three ways: as a SwiftUI
+Image, by NSImage drawInRect as the toolkit does, and by NSImage with font smoothing on in the context; send the ink
+box and the sum of each.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
