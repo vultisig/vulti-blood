@@ -30,3 +30,25 @@ test "wide translated lock still leaves the trailing inset in expanded search" {
     assert b.search_x == 203.0
     assert b.search_x + b.search_w == 492.0
 }
+
+test "detail uses measured Edit width and a separate Open site control" {
+    let .Some(b) = page(12.0, 59.0, 390.0, 720.0, 4.0, 36.0, 57.5) else { assert false; return }
+    assert b.left + b.lock_x == 16.0 && b.lock_w == 36.0
+    assert b.tools_x == 280.0 && b.search_x == 324.5
+    assert b.tools_x + b.tools_w + 8.5 == b.search_x
+    assert b.search_x + b.search_w == b.width - 8.0
+}
+
+test "navigation drops obsolete slots and right aligns either single tool" {
+    let .Some(site) = page(0.0, 16.0, 640.0, 700.0, 96.0, 36.0, 0.0) else { assert false; return }
+    let .Some(note) = page(0.0, 16.0, 640.0, 700.0, 96.0, 0.0, 36.0) else { assert false; return }
+    let .Some(health) = page(0.0, 16.0, 640.0, 700.0, 96.0, 0.0, 0.0) else { assert false; return }
+    assert site.tools_x == 596.0 && site.search_w == 0.0
+    assert note.search_x == site.tools_x && note.tools_w == 0.0
+    assert health.tools_w == 0.0 && health.search_w == 0.0 && health.lock_w == 36.0
+}
+
+test "page falls back when a long translation would overlap Back" {
+    assert page(0.0, 0.0, 320.0, 600.0, 4.0, 36.0, 200.0).is_none()
+    assert page(0.0, 0.0, 460.0, 48.0, 96.0, 0.0, 0.0).is_none()
+}
