@@ -80,3 +80,16 @@ test "Linux camera disconnect invalidates an uncollected ticket without duplicat
         assert !offer(desk, 9, "late")
     }
 }
+
+test "Linux camera cancellation ignores zero and records a repeated leave once" {
+    let desk = std.sync.Shared.new_mutex<Desk>(Desk { eye: Feed { ticket: 17 } })
+    defer std.sync.Shared.release_mutex<Desk>(move desk)
+    assert taken(desk, 0, true).is_none()
+    assert taken(desk, 17).is_none()
+    assert desk.with_mutex({ mut d => d.left.is_empty() })
+    assert taken(desk, 17, true).is_none()
+    assert taken(desk, 17, true).is_none()
+    assert desk.with_mutex({ mut d => d.left.len() == 1 && d.left.contains(17) })
+    desk.with_mutex { mut d => finished_camera(mut d, 17, true) }
+    assert desk.with_mutex({ mut d => d.left.is_empty() && d.came.is_empty() && d.eye.ticket == 0 })
+}
