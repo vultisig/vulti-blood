@@ -1,0 +1,27 @@
+// Compiled only by camera.sh together with camera_fake.h.
+namespace app.camera_linux
+
+layer OneFrame(seen: std.sync.Shared<std.sync.Mutex<bool>>): Viewer {
+    fn cancelled() -> bool { seen.with_mutex({ mut value => value }) }
+    fn receive(f: Format, bytes: [u8]) {
+        assert f.w == 2 && f.h == 2 && f.stride == 6 && f.range == .Limited709
+        assert bytes.len() == 10 && bytes[0] == 2 && bytes[9] == 11
+        seen.with_mutex { mut value => value = true }
+    }
+}
+
+test "V4L2 bridge negotiates frames and releases synthetic descriptors" {
+    let seen = std.sync.Shared.new_mutex<bool>(false)
+    defer std.sync.Shared.release_mutex<bool>(move seen)
+    provide { V4l2, OneFrame(seen) } {
+        assert run_device(10) == .Missing
+        assert run_device(1) == .Denied
+        assert run_device(2) == .Missing
+        for i in 3..5 { assert run_device(i) == .Unsupported }
+        assert run_device(5) == .Failed
+        for i in 6..8 { assert run_device(i) == .Stalled }
+        for i in 8..10 { assert run_device(i) == .Failed }
+        assert run_device(0) == .Stopped
+        assert Viewer.cancelled()
+    }
+}

@@ -1,0 +1,49 @@
+namespace app.camera_linux
+
+pub extern service V4l2 {
+    priv fn open(index: u64) -> u64 = "vulti_camera_open"
+    priv fn format(mut out: [u64]) -> u64 = "vulti_camera_format"
+    priv fn buffers(count: u64) -> u64 = "vulti_camera_buffers"
+    priv fn length(index: u64) -> u64 = "vulti_camera_length"
+    priv fn map_buffer(index: u64, length: u64) -> u64 = "vulti_camera_map"
+    priv fn queue(index: u64) -> u64 = "vulti_camera_queue"
+    priv fn stream(start: u64) -> u64 = "vulti_camera_stream"
+    priv fn next(ms: u64, mut out: [u64]) -> u64 = "vulti_camera_next"
+    priv fn copy_frame(index: u64, mut out: [u8]) -> u64 = "vulti_camera_copy"
+    priv fn unmap(index: u64) -> u64 = "vulti_camera_unmap"
+    priv fn close() -> u64 = "vulti_camera_close"
+}
+
+layer Driver(node: u64): Video needs { V4l2 } {
+    fn open() -> Opened {
+        match V4l2.open(node) { 1 => .Ready, 2 => .Denied, _ => .Missing }
+    }
+    fn format() -> Option<Format> {
+        let out: [u64; 3] = [0; 3]
+        let range: Range = match V4l2.format(mut out) { 601 => .Limited601, 709 => .Limited709, _ => return .None }
+        .Some(Format { w: out[0], h: out[1], stride: out[2], range })
+    }
+    fn request(count: u64) -> u64 { V4l2.buffers(count) }
+    fn length(index: u64) -> u64 { V4l2.length(index) }
+    fn map_buffer(index: u64, length: u64) -> bool { V4l2.map_buffer(index, length) == 1 }
+    fn queue(index: u64) -> bool { V4l2.queue(index) == 1 }
+    fn start() -> bool { V4l2.stream(1) == 1 }
+    fn next(ms: u64) -> Next {
+        let out: [u64; 3] = [0; 3]
+        match V4l2.next(ms, mut out) {
+            1 => .Buffer { index: out[0], used: out[1], damaged: out[2] != 0 }
+            2 => .Timeout
+            _ => .Lost
+        }
+    }
+    fn copy_frame(index: u64, mut out: [u8]) -> bool { V4l2.copy_frame(index, mut out) == 1 }
+    fn stop() -> bool { V4l2.stream(0) == 1 }
+    fn unmap(index: u64) -> bool { V4l2.unmap(index) == 1 }
+    fn release_buffers() -> bool { V4l2.buffers(0) == 1 }
+    fn close() -> bool { V4l2.close() == 1 }
+}
+
+/// Call on the dedicated capture thread. No session state survives return.
+pub fn run_device(node: u64) -> End needs { Viewer, V4l2 } {
+    provide { Driver(node) } { run() }
+}
