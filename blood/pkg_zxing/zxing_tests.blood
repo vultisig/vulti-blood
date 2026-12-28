@@ -84,3 +84,13 @@ test "a code drawn and read again, an emoji too" {
     assert zxing.write.compact("", .M).is_none()
     assert zxing.write.plain("a smile 😀", .M).is_some()
 }
+
+test "a pixel far outside: Java's number of its word, no trap" {
+    let m = zxing.bits.Matrix.new(40, 3)
+    m.set(0, 0)
+    let (far, near) = (0x7fff_ffffi64, -0x8000_0000i64)
+    for p in [(0i64, far), (far, far), (far, 0), (near, near), (0, -1)] { assert (try { m.at(p.0, p.1)? } catch { _ => true }) }
+    // Twice -2^31 is 0 in 32 bits: the first word.
+    assert try { m.at(0, near)? } catch { _ => false }
+    assert !(try { m.at(1, near)? } catch { _ => true })
+}

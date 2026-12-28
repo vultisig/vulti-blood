@@ -63,10 +63,11 @@ pub fn Matrix.new(w: i64, h: i64) -> Matrix {
 pub fn Matrix.wipe(mut m: Matrix) { std.mem.volatile_zero_slice(mut m.bits) }
 
 /// The pixel at `x`, `y`. A little beside the picture it is another row's,
-/// as in ZXing; past the first or last word it is an error.
+/// as in ZXing; past the first or last word it is an error. `x` and `y` are
+/// of 32 bits, and the word's number wraps in 32 as Java's does.
 @inline
 pub fn Matrix.at(m: Matrix, x: i64, y: i64) -> bool fails { No } {
-    let i = y * m.row + x / 32
+    let i = ((y * m.row + x / 32) << 32) >> 32
     if i < 0 || i.to_u64() >= m.bits.len() { fail No.Broken }
     (m.bits[i.to_u64()] >> (x & 31).to_u32()) & 1 != 0
 }

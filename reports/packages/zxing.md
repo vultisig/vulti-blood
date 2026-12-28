@@ -28,12 +28,13 @@ The original is the jar from Maven Central under the app's OWN `Pdf417.kt` and `
 |---|---|
 | Pictures, eight seeds, each through six calls (`read.sh`) | 4,800 pictures, 28,800 answers: 9,371 texts and 19,422 times none, **0 different**; 7 counted apart (below) |
 | Pictures of a phone's size (`photos.py`) | 8, 48 answers, 0 different |
+| Pictures near one a fuzzer found, whose grid runs to infinity (`near.py`), two seeds | 3,000, 18,000 answers, 0 different. **It had stopped the port** (a trap; ZXing says none): mended on 28 December, all pictures above run again |
 | What lies behind the pictures: made-up QR bits, PDF417 codewords and QR blocks, broken in many ways, four seeds (`data.sh`) | 120,000: 118,392 the same, **0 different**; 1,608 ask for a character set the port has not |
 | Codes made: links, 2FA, Wi-Fi, digits, Japanese, any letter, on all four levels, four seeds (`draw.sh`) | 12,000: 11,736 drawn by both, every module the same, 37 none by both, **0 different**; 227 with emoji drawn by the port alone, and ZXing reads all 227 back |
 | Noise, half-codes, sizes that lie, buffers beside unreadable memory (`hostile.py`), two seeds | 24,000: **0 traps**. It found one, a row length near 2^64; mended |
 | Texts, or runs of the picture's brightness, left in memory (`left.py`) | 116 calls: 1,206 pieces of text and 606 runs looked for, 0 found; 48 codes made, 624 pieces, 0 found; the control finds all |
-| Broken copies (`broken.py`) | 39 of 39: 38 caught, one that is still right not |
-| Its own tests, the app's `Pdf417Test.kt` among them | 5 of 5 |
+| Broken copies (`broken.py`) | 40 of 40: 39 caught, one that is still right not |
+| Its own tests, the app's `Pdf417Test.kt` among them | 6 of 6 |
 
 The pictures are drawn: codes of ZXing's own writers (QR of every level and many sizes and sets, PDF417 with licences and other texts), turned, tilted, mirrored, blurred, noisy, dim, coloured, torn, cut off, several at once, and pictures of nothing. About a third hold a text that reads: the rest is where "none" had to agree.
 
@@ -86,6 +87,8 @@ cd checks/packages/zxing
 ./draw.sh $O 1 3000 time    # codes made
 export PYTHONPATH=$PWD
 python3 hostile.py $O/libzxing.so 1 6000
+python3 near.py ../../fuzz/found/modules/far-point $O/near-1 1 1500
+java -cp $O/zx.jar:$O/original.jar com.vulti.checks.MainKt read $O/near-1/list $O/near-1/answers; python3 read.py $O/libzxing.so $O/near-1
 python3 left.py $O/libzxing.so $O/pictures-1 0 20
 python3 broken.py $O        # needs the runs above
 ls $O/pictures-1/*.raw | awk 'NR%8==0' > $O/pictures-1/some; python3 speed.py $O $O/pictures-1

@@ -13,7 +13,10 @@ pub fn distance(a: Point, b: Point) -> f32 { far((a.x - b.x).to_f64(), (a.y - b.
 
 fn far(x: f64, y: f64) -> f32 { std.f64.sqrt(x * x + y * y).to_f32() }
 
-fn round(d: f32) -> i64 { (d + (if d < 0.0 { -0.5 } else { 0.5 })).to_i64() }
+/// Java's `(int)`: towards zero, held to 32 bits; not a number is 0.
+fn whole(v: f32) -> i64 { if v != v { 0 } else { std.num.clamp(v.to_i64(), -0x8000_0000, 0x7fff_ffff) } }
+
+fn round(d: f32) -> i64 { whole(d + (if d < 0.0 { -0.5 } else { 0.5 })) }
 
 @derive(Copy)
 struct Five { a: i64, b: i64, c: i64, d: i64, e: i64 }
@@ -94,9 +97,9 @@ fn about(size: f32, y: f32, x: f32, new: f32, ny: f32, nx: f32) -> bool {
 fn Finder.meet(mut f: Finder, m: zxing.bits.Matrix, s: Five, i: i64, j: i64) -> bool fails { zxing.bits.No } {
     let all = s.sum()
     let x = middle(s, j)
-    let .Some(y) = checked(m, i, x.to_i64(), s.c, all, true)? else { return false }
-    let .Some(x) = checked(m, x.to_i64(), y.to_i64(), s.c, all, false)? else { return false }
-    if !slanted(m, y.to_i64(), x.to_i64())? { return false }
+    let .Some(y) = checked(m, i, whole(x), s.c, all, true)? else { return false }
+    let .Some(x) = checked(m, whole(x), whole(y), s.c, all, false)? else { return false }
+    if !slanted(m, whole(y), whole(x))? { return false }
     let size = all.to_f32() / 7.0
     for k in 0..f.found.len() {
         let c = f.found[k]
@@ -118,7 +121,7 @@ fn Finder.row_skip(mut f: Finder) -> i64 {
         if c.met < 2 { continue }
         if first is .Some(a) {
             f.skipped = true
-            return (std.f32.abs(a.x - c.x) - std.f32.abs(a.y - c.y)).to_i64() / 2
+            return whole(std.f32.abs(a.x - c.x) - std.f32.abs(a.y - c.y)) / 2
         }
         first = .Some(c)
     }
@@ -282,18 +285,18 @@ fn run_both(m: zxing.bits.Matrix, ax: i64, ay: i64, bx: i64, by: i64) -> Option<
     let ox = ax - (bx - ax)
     if ox < 0 { scale = ax.to_f32() / (ax - ox).to_f32(); ox = 0 }
     else if ox >= m.w { scale = (m.w - 1 - ax).to_f32() / (ox - ax).to_f32(); ox = m.w - 1 }
-    let oy = (ay.to_f32() - (by - ay).to_f32() * scale).to_i64()
+    let oy = whole(ay.to_f32() - (by - ay).to_f32() * scale)
     scale = 1.0
     if oy < 0 { scale = ay.to_f32() / (ay - oy).to_f32(); oy = 0 }
     else if oy >= m.h { scale = (m.h - 1 - ay).to_f32() / (oy - ay).to_f32(); oy = m.h - 1 }
-    ox = (ax.to_f32() + (ox - ax).to_f32() * scale).to_i64()
+    ox = whole(ax.to_f32() + (ox - ax).to_f32() * scale)
     let two = run(m, ax, ay, ox, oy)?
     if one is .Some(a) { if two is .Some(b) { return .Some(a + b - 1.0) } }
     .None
 }
 
 fn module_one_way(m: zxing.bits.Matrix, a: Corner, b: Corner) -> Option<f32> fails { zxing.bits.No } {
-    let (ax, ay, bx, by) = (a.x.to_i64(), a.y.to_i64(), b.x.to_i64(), b.y.to_i64())
+    let (ax, ay, bx, by) = (whole(a.x), whole(a.y), whole(b.x), whole(b.y))
     let one = run_both(m, ax, ay, bx, by)?
     let two = run_both(m, bx, by, ax, ay)?
     match (one, two) {
@@ -342,7 +345,7 @@ fn three(s: [i64; 3], size: f32) -> bool {
 fn small(m: zxing.bits.Matrix, mut found: Vec<Corner>, s: [i64; 3], i: i64, j: i64, size: f32) -> Option<Point> fails { zxing.bits.No } {
     let all = s[0] + s[1] + s[2]
     let x = (j - s[2]).to_f32() - s[1].to_f32() / 2.0
-    let .Some(y) = small_down(m, i, x.to_i64(), 2 * s[1], all, size)? else { return .None }
+    let .Some(y) = small_down(m, i, whole(x), 2 * s[1], all, size)? else { return .None }
     let one = all.to_f32() / 3.0
     for c in found { if about(c.size, c.y, c.x, one, y, x) { return .Some(Point { x: (c.x + x) / 2.0, y: (c.y + y) / 2.0 }) } }
     found.push(Corner { x, y, size: one, met: 1 })
@@ -420,14 +423,14 @@ fn points(m: zxing.bits.Matrix, w: Warp, n: i64, mut out: zxing.bits.Matrix) fai
         for x in 0..n { if !nudged(m, mut p[(n - 1 - x).to_u64()])? { break } }
         for x in 0..n {
             let q = p[x.to_u64()]
-            let black = try { m.at(q.x.to_i64(), q.y.to_i64())? } catch { _ => { fail zxing.bits.No.Nothing } }
+            let black = try { m.at(whole(q.x), whole(q.y))? } catch { _ => { fail zxing.bits.No.Nothing } }
             if black { out.set(x, y) }
         }
     }
 }
 
 fn nudged(m: zxing.bits.Matrix, mut p: Point) -> bool fails { zxing.bits.No } {
-    let (x, y) = (p.x.to_i64(), p.y.to_i64())
+    let (x, y) = (whole(p.x), whole(p.y))
     if x < -1 || x > m.w || y < -1 || y > m.h { fail zxing.bits.No.Nothing }
     let moved = false
     if x == -1 { p.x = 0.0; moved = true } else if x == m.w { p.x = (m.w - 1).to_f32(); moved = true }
@@ -452,10 +455,10 @@ fn code(m: zxing.bits.Matrix, p: [Corner; 3]) -> zxing.bits.Matrix fails { zxing
     let mark: Option<Point> = .None
     if n > 21 {
         let by = 1.0 - 3.0 / (n - 7).to_f32()
-        let ex = (tl.x + by * (x3 - tl.x)).to_i64()
-        let ey = (tl.y + by * (y3 - tl.y)).to_i64()
+        let ex = whole(tl.x + by * (x3 - tl.x))
+        let ey = whole(tl.y + by * (y3 - tl.y))
         for far in [4.0f32, 8.0, 16.0] {
-            let reach = (far * size).to_i64()
+            let reach = whole(far * size)
             let left = std.num.max(0, ex - reach)
             let right = std.num.min(m.w - 1, ex + reach)
             if (right - left).to_f32() < size * 3.0 { continue }
@@ -543,17 +546,17 @@ pub fn pure(m: zxing.bits.Matrix) -> zxing.bits.Matrix fails { zxing.bits.No } {
     let w = java_round((right - left + 1).to_f32() / size)
     let h = java_round((low - top + 1).to_f32() / size)
     if w <= 0 || h <= 0 || w != h { fail zxing.bits.No.Nothing }
-    let nudge = (size / 2.0).to_i64()
+    let nudge = whole(size / 2.0)
     top = top + nudge
     left = left + nudge
-    let past = left + ((w - 1).to_f32() * size).to_i64() - right
+    let past = left + whole((w - 1).to_f32() * size) - right
     if past > 0 { if past > nudge { fail zxing.bits.No.Nothing }; left = left - past }
-    let past = top + ((h - 1).to_f32() * size).to_i64() - low
+    let past = top + whole((h - 1).to_f32() * size) - low
     if past > 0 { if past > nudge { fail zxing.bits.No.Nothing }; top = top - past }
     let out = zxing.bits.Matrix.new(w, h)
     for y in 0..h {
-        let at = top + (y.to_f32() * size).to_i64()
-        for x in 0..w { if try { m.at(left + (x.to_f32() * size).to_i64(), at)? } catch { e => { out.wipe(); fail e } } { out.set(x, y) } }
+        let at = top + whole(y.to_f32() * size)
+        for x in 0..w { if try { m.at(left + whole(x.to_f32() * size), at)? } catch { e => { out.wipe(); fail e } } { out.set(x, y) } }
     }
     out
 }
