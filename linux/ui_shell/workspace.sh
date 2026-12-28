@@ -25,6 +25,7 @@ apply() { # PATCH FOLDER STRIP
     else echo "$1 does not fit" >&2; exit 1; fi
 }
 for p in "$here"/patches/ui_shell-*.patch; do apply "$p" "$to/shell/ui_shell" 3; done
+apply "$here/patches/app-camera-preview.patch" "$to/app" 3
 rm -rf "$to/linux"; mkdir "$to/linux"; cp -R "$here/dbus" "$to/linux/dbus"; cp -R "$here/shell" "$to/linux/linux_shell"
 sed -i 's#"app"\] }#"linux/dbus", "linux/linux_shell", "app"] }#' "$to/workspace.blood"
 cp "$here"/on_linux/*.blood "$to/app/core/"

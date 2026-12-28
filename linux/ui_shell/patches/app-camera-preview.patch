@@ -1,0 +1,46 @@
+--- a/blood/ui_app/core/host.blood
++++ b/blood/ui_app/core/host.blood
+@@ -24,2 +24,3 @@
+     CameraSees { camera: ui_shell.camera.Running, on: bool }
++    CameraPreview { camera: ui_shell.camera.Running }
+     /// Its picture into the window's slot `CAMERA_SLOT` (`ui.Window.host_handle`), or out of it again: before `CameraStop`.
+@@ -84,3 +85,3 @@
+ /// `Failed`: the system did not answer, which is not No. What protects something refuses then (`app.throttle`).
+-pub enum Said { Yes, No, Failed, Text { text: str }, Photo { bytes: Vec<u8> } }
++pub enum Said { Yes, No, Failed, Preview { pixels: ui_shell.picture.Pixels }, Text { text: str }, Photo { bytes: Vec<u8> } }
+ pub fn Said.yes(s: Said) -> bool { s is .Yes }
+@@ -230,2 +231,3 @@
+             .CameraSees { on, .. } => in_view(table, on)
++            .CameraPreview { .. } => .No
+             .Phone { .. } => .No
+--- a/blood/ui_app/screens/camera.blood
++++ b/blood/ui_app/screens/camera.blood
+@@ -24,2 +24,3 @@
+ pub struct Eye {
++    preview: CameraImage = CameraImage {}
+     to: For = .Nothing
+@@ -158,3 +159,8 @@
+             }
+-            v.surface_styled("picture", app.host.CAMERA_SLOT, .Fill, .Fill, v.style(ui.Style { radius }))
++            if e.camera is .Some(camera) && e.preview.current(e.window, camera.number()) {
++                let size = e.preview.size(w, if e.passkey { h * 0.5 } else { h })
++                v.col("live", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
++                    v.image_styled("picture", size, e.preview.id, v.style(ui.Style { radius }))
++                }
++            } else { v.surface_styled("picture", app.host.CAMERA_SLOT, .Fill, .Fill, v.style(ui.Style { radius })) }
+         }
+--- a/blood/ui_app/main.blood
++++ b/blood/ui_app/main.blood
+@@ -230,3 +230,11 @@
+         else if s.ticks() && app.device.Now.seconds() != s.now { let _ = r.send(mut s, .Main, .Now { at: app.device.Now.seconds() }, on) }
+-        let _ = r.with_window(.Main) { mut w => put_plain(mut s, w); app.items.window(mut s, mut w); app.sharing.window(mut s, mut w); app.system.window(mut s, mut w) }
++        let preview_changed = false
++        let _ = r.with_window(.Main) { mut w =>
++            preview_changed = camera_preview(mut s, mut w)
++            put_plain(mut s, w)
++            app.items.window(mut s, mut w)
++            app.sharing.window(mut s, mut w)
++            app.system.window(mut s, mut w)
++        }
++        if preview_changed { let _ = r.send(mut s, .Main, .Now { at: s.now }, on) }
+         let more = false

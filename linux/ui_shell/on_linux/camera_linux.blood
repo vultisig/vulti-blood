@@ -25,7 +25,7 @@ fn valid_size(w: u64, h: u64) -> bool {
 
 /// Up to a DCI 4K frame. Validate before multiplying by the driver-provided stride.
 /// Drivers need not include the padding of the last row in bytesused.
-fn frame(data: [u8], w: u64, h: u64, stride: u64, range: Range) -> Option<image.Image> {
+pub fn frame(data: [u8], w: u64, h: u64, stride: u64, range: Range) -> Option<image.Image> {
     if !valid_size(w, h) { return .None }
     let row = w * 2
     if stride < row || data.len() < row || h - 1 > (data.len() - row) / stride { return .None }
