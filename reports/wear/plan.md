@@ -96,3 +96,17 @@ Tools and their hashes: `linux.md`.
 5. Speed and size for each ABI against the Rust for the same ABI, and an entry for the owner with what a real watch has to run.
 
 **Speed cannot be measured here.** Times under qemu say nothing about a watch. Instructions counted there are a hint, and will be called that.
+
+## Where it stands, 28 December
+
+**arm64-v8a:** whole as far as it goes without a watch, on the fork's 0.0.25 (`linux.md`). **armeabi-v7a:** nothing of Blood is built.
+
+To go on:
+
+1. **armeabi-v7a**, when the fork session names a commit of `vulti/android-armv7` (after iOS, android-arm64, Windows and the watch simulator). `wear/lib.sh`, `checks/wear/arm.sh`, `play.sh` and `broken.sh` take that ABI already; with Blood they were never run for it. The Rust's figures for it are in `linux.md`.
+2. **Four calls over the Rust:** `deviceId` and `epoch` (may they go without the stack's wipe? asked of the coordinating session), `splitQr`, `newPqIdentitySeed`.
+3. **A real watch:** `watch-entry.md`.
+4. **Not begun:** the machine code read for constant time, and the search for secrets left in memory, for the watch's library on either ABI.
+5. The last 4 of the engine's 151 checks on the emulated Wear OS 4, where both cores stop at the same check, cause not found.
+
+The work folder (`/opt/wear`: images, recorded calls, builds) is on this session's machine alone and may be gone; `linux.md` has the sources, hashes and most of the commands to make it again.
