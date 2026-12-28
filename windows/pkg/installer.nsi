@@ -46,6 +46,13 @@ FunctionEnd
 !insertmacro CLOSED "un."
 
 Function .onInit
+!ifdef ARM64
+    ${IfNot} ${IsNativeARM64}
+        MessageBox MB_OK|MB_ICONSTOP "This is ${NAME} for PCs with an ARM processor. This PC needs the other one." /SD IDOK
+        SetErrorLevel 2
+        Quit
+    ${EndIf}
+!endif
     ${IfNot} ${RunningX64}
     ${OrIfNot} ${AtLeastBuild} 17134
         MessageBox MB_OK|MB_ICONSTOP "${NAME} needs 64-bit Windows 10, version 1803, or newer." /SD IDOK

@@ -1,6 +1,6 @@
 #!/bin/bash
 # runner.sh PROGRAMS STEP      on a real Windows, in Git Bash: one of the checks of reports/windows/needs-windows.md. PROGRAMS: runner-build.sh's folder.
-#   keys | port | door | accounts | pictures | web | walk | installer | browsers | fill | toolkit | fault | window     what each says is in its lines
+#   keys | port | door | accounts | pictures | web | walk | installer | browsers | fill | never | toolkit | fault | window     what each says is in its lines
 #   rust                       builds the released app's crates here (mac/differential), for the two below
 #   cases                      the core's cases, 24 groups, two seeds, answered by the Rust of this machine. They are piped, never written to a file.
 #   speed                      the app's calls, Blood beside the Rust
@@ -21,6 +21,7 @@ walk) bash "$root/blood/ui_app/walk.sh" "$p/vulti.exe" "$t/walk" > "$t/said" 2>&
 installer) NATIVE=1 SIGNS="$p/signs.exe" bash "$here/installer.sh" "$p/setup-0.0.1.exe" "$p/setup-0.0.2.exe" | tee "$t/said"; r=$?; say "installer: $(tail -1 "$t/said")"; exit $r ;;
 browsers) bash "$here/browsers.sh" "$p" | tee "$t/said"; r=$?; say "the browsers: $(tail -1 "$t/said")"; exit $r ;;
 fill) bash "$here/fill.sh" "$p" | tee "$t/said"; r=$?; say "a login filled by the app itself: $(tail -1 "$t/said")"; exit $r ;;
+never) bash "$here/never.sh" "$p" 2>&1 | tee "$t/said"; r=${PIPESTATUS[0]}; say "a disk that never answers: $(tail -1 "$t/said")"; exit $r ;;
 toolkit) (cd "$t" && timeout 300 "$p/smoke.exe") > "$t/said" 2>&1; r=$?; cut -c1-700 "$t/said"; say "toolkit: exit $r; $(grep -cE -- '-> ok' "$t/said") ok, $(grep -E -- '-> FAILED' "$t/said" | sed 's/:.*//' | paste -sd' ')"; exit $r ;;
 fault) bad=0; D=$(cygpath -u "$LOCALAPPDATA")/CrashDumps Q=$(cygpath -u "$ALLUSERSPROFILE")/Microsoft/Windows/WER U=$(cygpath -u "$LOCALAPPDATA")/Microsoft/Windows/WER; [ -d "$Q" ] || { echo "no folder of error reports at $Q"; exit 1; }; k='HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps'
     # This machine is told to keep a dump of every program that fails; the control shows that it does.
@@ -33,6 +34,6 @@ cases) gen=$R/release/vb-mac-cases.exe; export gen p
     one() { r=$("$gen" $2 1 $1 | "$p/test.exe" 2>&1 | tr -d '\r'); echo "$1 seed $2: $(grep -E 'wrong$|FAILED|trap' <<< "$r" | tail -1); $(grep '^deepest' <<< "$r")"; }; export -f one
     (cd "$root/mac/blood-ffi/broken" && ls ./*.txt) | sed 's#^\./##; s/\.txt$//' | grep -v '^threads$' | while read -r g; do echo "$g 1"; echo "$g 2"; done | xargs -P 4 -L 1 bash -c 'one $0 $1' | sort | tee "$t/said"
     python3 "$here/count.py" "$t/said" > "$t/sum"; r=$?; say "$(cat "$t/sum")"; exit $r ;;
-speed) l=$(cygpath -m "$p"); all=0; for lib in vulti_blood vulti_blood_v3; do rust rustc --release --locked --example speed -- --cfg speed --cfg 'lib="win"' -L "$l" -l static=speed_shim -l static=$lib -l bcrypt -l synchronization -l legacy_stdio_definitions || exit 1
+speed) l=$(cygpath -m "$p"); all=0; for lib in vulti_blood vulti_blood_v3; do [ -e "$p/$lib.lib" ] || continue; rust rustc --release --locked --example speed -- --cfg speed --cfg 'lib="win"' -L "$l" -l static=speed_shim -l static=$lib -l bcrypt -l synchronization -l legacy_stdio_definitions || exit 1
     "$R/release/examples/speed.exe" | tr -d '\r' | tee "$t/said"; r=$?; [ $r = 0 ] || all=$r; say "$lib"; say '```'; say "$(cat "$t/said")"; say '```'; done; exit $all ;;
 esac

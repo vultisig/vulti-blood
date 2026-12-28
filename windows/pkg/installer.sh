@@ -4,4 +4,5 @@ set -eu; here=$(cd "$(dirname "$0")" && pwd); exe=$(realpath "$1") sym=$(realpat
 w=$(mktemp -d); cp "$exe" "$w/vulti.exe"; python3 "$here/resources.py" "$w/vulti.exe" "$here/vulti.ico" "Vulti Blood Screens" "$v"; cp "$sym" "$w/symbols.otf"; cp "$here/vulti.ico" "$w/vulti.ico"; cp "${HELPERS:?the folder of windows/ui_shell/helpers.sh}"/vulti-{native-host,mcp}.exe "$w/"; cp "${LICENSE:?the text of the licence}" "$w/LICENSE.txt"
 grep -qx "pub const HOST: str = \"$(sed -n 's/^!define HOST "\(.*\)"$/\1/p' "$here/installer.nsi")\"" "$here/../../blood/ui_app/core/own_name.blood" || { echo "the host has another name now" >&2; exit 1; }
 python3 "$here/../../mac/ui-shell/extension/own.py" make "${EXTENSION:?the folder extension/ of the released app}" "$w/extension"
-makensis -V2 -NOCD "-DFROM=$w" "-DICON=$w/vulti.ico" "-DOUT=$out" "-DVERSION=$v" "$here/installer.nsi"; ls -l "$out"
+arm=$(python3 -c 'import sys; b = open(sys.argv[1], "rb").read(4096); p = int.from_bytes(b[60:64], "little"); print("-DARM64" if b[p + 4:p + 6] == b"\x64\xaa" else "")' "$w/vulti.exe")
+makensis -V2 -NOCD $arm "-DFROM=$w" "-DICON=$w/vulti.ico" "-DOUT=$out" "-DVERSION=$v" "$here/installer.nsi"; ls -l "$out"

@@ -67,7 +67,13 @@ __attribute__((no_stack_protector)) void mainCRTStartup(void) { begin(1); }
 __attribute__((no_stack_protector)) void WinMainCRTStartup(void) { begin(2); }
 __attribute__((no_stack_protector)) BOOL WINAPI _DllMainCRTStartup(HINSTANCE h, DWORD why, LPVOID r) { (void)h; (void)why; (void)r; return TRUE; }
 
-// Touches each page of a large frame. Bytes in rax; every register stays as it is.
+// Touches each page of a large frame.
+#if defined(__aarch64__)
+// A sixteenth of the bytes in x15; x16 and x17 alone are free.
+__asm__(".globl __chkstk\n__chkstk:\n lsl x16, x15, #4\n mov x17, sp\n1: sub x17, x17, #4096\n subs x16, x16, #4096\n ldr xzr, [x17]\n b.gt 1b\n ret\n");
+#else
+// Bytes in rax; every register stays as it is.
 __asm__(".globl __chkstk\n__chkstk:\n push %rcx\n push %rax\n cmp $0x1000,%rax\n lea 24(%rsp),%rcx\n jb 2f\n"
         "1: sub $0x1000,%rcx\n orq $0,(%rcx)\n sub $0x1000,%rax\n cmp $0x1000,%rax\n ja 1b\n"
         "2: sub %rax,%rcx\n orq $0,(%rcx)\n pop %rax\n pop %rcx\n ret\n");
+#endif

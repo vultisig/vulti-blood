@@ -10,9 +10,11 @@ get blood.tgz https://github.com/anomalyco/blood/releases/download/v0.0.23/blood
 get mingw.tar.xz https://github.com/mstorsjo/llvm-mingw/releases/download/20250709/llvm-mingw-20250709-ucrt-ubuntu-22.04-x86_64.tar.xz 60cafae6474c7411174cff1d4ba21a8e46cadbaeb05a1bace306add301628337
 get sdk.zip $SDK/microsoft.windows.sdk.cpp/$V/microsoft.windows.sdk.cpp.$V.nupkg cea18bcdb33096a94e441a8fdf2db138e356b020a1b5f27d6ddfea1bcec48eb2
 get sdk-x64.zip $SDK/microsoft.windows.sdk.cpp.x64/$V/microsoft.windows.sdk.cpp.x64.$V.nupkg 5d6f15177ff6a8bf7d8ac67b4cf204376fa0d6a09c103bb9e7d6250c4ec8a4b1
+get sdk-arm64.zip $SDK/microsoft.windows.sdk.cpp.arm64/$V/microsoft.windows.sdk.cpp.arm64.$V.nupkg 03e50505ec93d0f7dbcf46bf7c7ae5e47eaf921d015e05c68ad397d36a896343
 [ -x seed/blood ] || tar xzf dl/blood.tgz -C seed
 [ -x mingw/bin/clang ] || tar xJf dl/mingw.tar.xz -C mingw --strip-components=1
 [ -d sdk/c/um/x64 ] || { unzip -q -o dl/sdk.zip 'c/Include/*' -d sdk; unzip -q -o dl/sdk-x64.zip 'c/*' -d sdk; }
+[ -d sdk/c/um/arm64 ] || unzip -q -o dl/sdk-arm64.zip 'c/*' -d sdk
 tree() { [ -d "$1/.git" ] || { git init -q "$1"; git -C "$1" remote add origin https://github.com/vultisig/blood; }; git -C "$1" cat-file -e "$2" 2>/dev/null || git -C "$1" fetch -q --depth 1 origin "$2"; git -C "$1" checkout -q --detach "$2"; }
 tree src-fork $FORK; tree src-ui $UI
 WIN=$W "$BASH" "$here/crt.sh"

@@ -27,4 +27,4 @@ change("mcp/package.blood", (', "getenv", "unsetenv", "strlen", "write", "memset
 change("relay/package.blood", ('ffi: Ffi { symbols: ["usleep", "fork", "_exit", "waitpid", "open", "dup2"] }', 'ffi: Ffi { symbols: ["vl_*"], windows: Link { c_sources: ["line.c"], libs: ["ws2_32"] } }'))
 P
 cp "$here/helpers/update.blood" "$s/mcp/"; cd "$s"
-for x in mcp:vulti-mcp native_host:vulti-native-host; do blood build ${x%:*}.main --target windows-x64 -o "$out/${x#*:}.exe" > "$s/log" 2>&1 || { grep -v '^warning' "$s/log" | head -${N:-40}; exit 1; }; done
+for x in mcp:vulti-mcp native_host:vulti-native-host; do blood build ${x%:*}.main --target "windows-${ARCH:-x64}" -o "$out/${x#*:}.exe" > "$s/log" 2>&1 || { grep -v '^warning' "$s/log" | head -${N:-40}; exit 1; }; done

@@ -18,7 +18,7 @@ pub shareable extern service One {
 const ALREADY_EXISTS: u32 = 183
 const RESTORE: i32 = 9
 
-fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe } {
+fn real_app() -> u8 needs { app.leave.C, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe } {
     let local = std.sys.Env.var("LOCALAPPDATA") ?? ""
     if local.is_empty() { return 3 }
     // Held until the program ends, and never closed: the installer looks for it too (windows/pkg/installer.nsi).
@@ -56,7 +56,7 @@ fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
 fn names(folder: str) -> app.keys_win.Names { app.keys_win.Names.own(folder.replace("\\", "/")) }
 
 /// `real`: with this device's own keys, which are in `all`; else with the stand-in.
-fn opened(folder: str, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>, real: bool) -> u8 needs { app.device.Keys, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe, app.keys_win.Cng } {
+fn opened(folder: str, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>, real: bool) -> u8 needs { app.leave.C, app.device.Keys, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe, app.keys_win.Cng } {
     let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
     defer std.sync.Shared.release_mutex<app.host.Table>(move table)
     let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
@@ -67,7 +67,7 @@ fn opened(folder: str, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>, r
     }
 }
 
-fn on_road(folder: str, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>, real: bool) -> u8 needs { app.device.Disk, app.device.Board, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, std.sys.Threads, ui_shell.keychain.Items, libtailcat.Trust, app.device.Keys, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe, app.keys_win.Cng } {
+fn on_road(folder: str, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>, real: bool) -> u8 needs { app.leave.C, app.device.Disk, app.device.Board, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, std.sys.Threads, ui_shell.keychain.Items, libtailcat.Trust, app.device.Keys, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe, app.keys_win.Cng } {
     let bell = ui_shell.bell.Bell.new()
     let called = std.sys.Env.var("COMPUTERNAME") ?? "PC"
     let store = app.net_identity.test_store()
@@ -90,21 +90,24 @@ fn on_road(folder: str, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>, 
 }
 
 /// `beside`, with this device's keys: each thread has the person's checks of its own.
-fn on_threads(folder: str, bell: Option<ui_shell.bell.Bell>, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>) -> u8 needs { std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.keys_win.Cng, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+fn on_threads(folder: str, bell: Option<ui_shell.bell.Bell>, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>) -> u8 needs { app.leave.C, std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.keys_win.Cng, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let jobs = std.sync.Channel.new<(u64, Job)>(0)
     let answers = std.sync.Channel.new<(u64, Answer)>(0)
+    let late = app.patient.late()
     let (first, second) = (std.sync.Shared.new_mutex<bool>(false), std.sync.Shared.new_mutex<bool>(false))
     let code: u8 = 0
     scope {
-        let one = fork { provide { app.host.Quiet, app.keys_win.Hello } { provide { app.keys_win.Real(names(folder), all, first) } { serve(jobs, answers, bell) } } }
-        let two = fork { provide { app.host.Quiet, app.keys_win.Hello } { provide { app.keys_win.Real(names(folder), all, second) } { serve(jobs, answers, bell) } } }
-        code = provide { app.Threads(jobs, answers) } { watched(bell, folder) }
+        let one = fork { provide { app.host.Quiet, app.keys_win.Hello } { provide { app.keys_win.Real(names(folder), all, first) } { serve_with(jobs, answers, bell, late) } } }
+        let two = fork { provide { app.host.Quiet, app.keys_win.Hello } { provide { app.keys_win.Real(names(folder), all, second) } { serve_with(jobs, answers, bell, late) } } }
+        code = provide { app.Bounded(jobs, answers, late) } { watched(bell, folder) }
+        end_now(late, code)
         std.sync.Channel.close(jobs)
         std.tasks.Task.join_ok(move one)
         std.tasks.Task.join_ok(move two)
     }
     std.sync.Channel.release(move jobs)
     std.sync.Channel.release(move answers)
+    std.sync.Shared.release_mutex<app.patient.Late>(move late)
     std.sync.Shared.release_mutex<bool>(move first)
     std.sync.Shared.release_mutex<bool>(move second)
     code
