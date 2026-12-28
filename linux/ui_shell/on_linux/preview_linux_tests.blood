@@ -1,0 +1,15 @@
+namespace app
+
+test "Linux preview IDs belong to one camera and one window" {
+    let id = ui.ImageId { raw: 31 }
+    let p = CameraImage { host: 11, ticket: 42, id, width: 640, height: 360 }
+    assert p.current(11, 42)
+    assert !p.current(11, 0) && !p.current(11, 43) && !p.current(12, 42)
+    let box = p.size(320.0, 240.0)
+    assert box.w == 320.0 && box.h == 180.0
+    assert p.retire(11).raw == 31
+    assert p.retire(11).is_none()
+    assert !p.current(11, 42)
+    p = CameraImage { host: 11, ticket: 43, id, width: 640, height: 360 }
+    assert p.retire(12).is_none() && p.id.is_none()
+}

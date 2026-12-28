@@ -1,0 +1,72 @@
+// Only the window keeps a display ID. Pixels never enter the App or its picture cache.
+namespace app
+
+struct CameraImage {
+    host: u64 = 0
+    ticket: u64 = 0
+    id: ui.ImageId = ui.ImageId.none()
+    width: u64 = 0
+    height: u64 = 0
+}
+
+fn CameraImage.current(p: CameraImage, host: u64, ticket: u64) -> bool {
+    ticket != 0 && host != 0 && p.host == host && p.ticket == ticket && !p.id.is_none()
+}
+
+// A closed window releases its own GPU resources. Never release its ID on another window.
+fn CameraImage.retire(mut p: CameraImage, host: u64) -> ui.ImageId {
+    let old = if host != 0 && host == p.host { p.id } else { ui.ImageId.none() }
+    p = CameraImage {}
+    old
+}
+
+fn CameraImage.size(p: CameraImage, w: f32, h: f32) -> ui.Size {
+    let scale = std.num.min(w / p.width.to_f32(), h / p.height.to_f32())
+    ui.Size { w: p.width.to_f32() * scale, h: p.height.to_f32() * scale }
+}
+
+fn show_preview(mut p: CameraImage, mut w: ui.Window, ticket: u64, move answer: app.host.Said) -> bool needs { ui.WindowHost } {
+    let host = w.host_handle()
+    let changed = !p.id.is_none() && !p.current(host, ticket)
+    if changed { w.release_image(p.retire(host)) }
+    match move answer {
+        .Preview { pixels } => {
+            let frame = move pixels
+            defer frame.wipe()
+            if ticket == 0 || host == 0 { return changed }
+            let id = w.replace_image(p.id, frame.rgba, frame.width, frame.height)
+            if id.is_none() {
+                // A failed replacement leaves the previous texture intact.
+                let had = !p.id.is_none()
+                w.release_image(p.retire(host))
+                return changed || had
+            }
+            p = CameraImage { host, ticket, id, width: frame.width, height: frame.height }
+            true
+        }
+        .Failed => {
+            let had = !p.id.is_none()
+            w.release_image(p.retire(host))
+            changed || had
+        }
+        _ => changed
+    }
+}
+
+// Called in the main window turn, including turns after the sheet has closed.
+fn camera_preview(mut s: App, mut w: ui.Window) -> bool needs { app.host.Host, ui.WindowHost } {
+    let ticket: u64 = 0
+    let answer: app.host.Said = .No
+    if s.window && !s.asked_over() && s.items.eye.camera is .Some(camera) {
+        ticket = camera.number()
+        answer = app.host.Host.now(.CameraPreview { camera })
+    }
+    let lost = answer is .Failed
+    let changed = show_preview(mut s.items.eye.preview, mut w, ticket, move answer)
+    if lost {
+        s.items.eye.camera = .None
+        s.items.eye.no = .NotFound
+    }
+    if changed || lost { s.version += 1; return true }
+    false
+}
