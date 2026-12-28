@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
 import android.view.WindowManager;
 
 import java.nio.charset.StandardCharsets;
@@ -39,6 +40,12 @@ public final class Main extends Activity {
         over.addView(view);
         // Vulti's own fields are nobody's to fill, Vulti's AutoFill among them.
         over.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        // onStart can precede attachment. BloodView queues its open before
+        // Android calls this listener, so a handoff follows open on its worker.
+        view.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { deliver(); }
+            @Override public void onViewDetachedFromWindow(View v) {}
+        });
         setContentView(over);
         Phone.shows(view);
         takes(getIntent());
@@ -50,11 +57,15 @@ public final class Main extends Activity {
         if (i == null) return;
         android.net.Uri u = Intent.ACTION_VIEW.equals(i.getAction()) ? i.getData() : null;
         if (u != null) { i.setData(null); Phone.hand("link", u.toString()); } else if (i.getBooleanExtra("handed", false)) i.removeExtra("handed"); else return;
-        if (shown) Phone.tell(Phone.HANDS); else wants = true;
+        wants = true;
+        deliver();
     }
     private boolean wants;
+    private void deliver() {
+        if (shown && wants && Phone.tell(Phone.HANDS)) wants = false;
+    }
 
-    @Override protected void onStart() { super.onStart(); shown = true; Phone.tell(Phone.SHOWN); if (wants) { wants = false; Phone.tell(Phone.HANDS); } }
+    @Override protected void onStart() { super.onStart(); shown = true; Phone.tell(Phone.SHOWN); deliver(); }
 
     /** Leaving the app locks the vault, as the app does; Blood knows what it is in the middle of. */
     @Override protected void onStop() {

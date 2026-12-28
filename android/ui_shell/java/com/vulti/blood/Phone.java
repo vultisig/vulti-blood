@@ -76,7 +76,7 @@ final class Phone {
     static void begin(Main a) { app = a.getApplicationContext(); front = a; }
     static void shows(BloodView v) { view = v; }
     static void end(Main a) { if (front == a) { front = null; view = null; } }
-    static void tell(int what) { BloodView v = view; if (v != null) v.postEvent(what, null); }
+    static boolean tell(int what) { BloodView v = view; return v != null && v.postEvent(what, null); }
 
     private static String text(byte[] b) { return new String(b, StandardCharsets.UTF_8); }
     private static byte[] bytes(String s) { return s == null ? null : s.getBytes(StandardCharsets.UTF_8); }
