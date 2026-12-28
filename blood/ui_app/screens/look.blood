@@ -3,6 +3,8 @@
 namespace app.look
 
 @derive(Copy) pub struct Ink {
+    /// A native material lies under the active full-width navigation row.
+    page_glass: bool = false
     primary: ui.Color, on_primary: ui.Color, container: ui.Color, on_container: ui.Color
     surface: ui.Color, text: ui.Color, soft: ui.Color, line: ui.Color
     card: ui.Color, high: ui.Color, error: ui.Color, review: ui.Color, green: ui.Color

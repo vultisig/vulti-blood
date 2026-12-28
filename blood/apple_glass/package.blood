@@ -11,6 +11,7 @@ Package {
             "effectWithStyle:"
             "initWithEffect:"
             "insertSubview:belowSubview:"
+            "instancesRespondToSelector:"
             "isFlipped"
             "isKindOfClass:"
             "layer"

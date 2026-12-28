@@ -442,7 +442,7 @@ fn draw_note(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.col("note", ui.Box.fill()) { mut v =>
         for t in TOOLS { if t.3 != 0 { v.key(.Char { ch: t.3 }, ui.Mods { cmd: true, shift: t.4 }, .Items { msg: .Note { msg: .Tool { tool: t.0 } } }) } }
         // The bar stands apart from the page here, with a line under it.
-        v.row("top", ui.Box { style: v.style(ui.Style { bg: .Some(c.foot) }), h: .Fixed { pt: 51.0 }, gap: 12.0, align: .Center, pad: ui.Insets { left: s.bar_left(), top: 1.0, right: 8.0, bottom: 0.0 } }) { mut v =>
+        v.row("top", ui.Box { style: v.style(ui.Style { bg: .Some(if c.page_glass { ui.Color.clear() } else { c.foot }) }), h: .Fixed { pt: 51.0 }, gap: 12.0, align: .Center, pad: ui.Insets { left: s.bar_left(), top: 1.0, right: 8.0, bottom: 0.0 } }) { mut v =>
             let c = if s.dark { app.look.Ink { raised: ui.Color.from_rgb(0x252B2E, 1.0), shine: ui.Color.from_rgb(0x343E44, 1.0), ..c } } else { c }
             bar_button(s, mut v, "back", s.t("Back"), "chevron.left", bar_ink(s, c), c, .Up)
             app.look.say(mut v, "name", app.look.fit(mut v, name, app.look.font(15.0, ui.FACE_SEMIBOLD), std.num.max(s.w - 270.0, 80.0)), 15.0, ui.FACE_SEMIBOLD, bar_ink(s, c))

@@ -22,6 +22,7 @@ pub extern service Kit {
     @objc("isKindOfClass:") priv fn kind(v: Object, c: objc.ObjcClass) -> bool
     @objc("isFlipped") priv fn flipped(v: Object) -> bool
     @objc("respondsToSelector:") priv fn responds(c: objc.ObjcClass, sel: objc.ObjcSel) -> bool
+    @objc("instancesRespondToSelector:") priv fn instances_respond(c: objc.ObjcClass, sel: objc.ObjcSel) -> bool
     @objc("effectWithStyle:") priv fn regular(c: objc.ObjcClass, style: i64) -> Option<Object>
     @objc("alloc") priv fn alloc(c: objc.ObjcClass) -> Object
     @objc("initWithEffect:") priv fn effect(v: Object, e: Object) -> Option<Object>
@@ -69,6 +70,7 @@ fn surface(phone: bool) -> Option<Object> needs { Kit, objc.Runtime } {
 fn create(phone: bool, base: bool) -> Option<Object> needs { Kit, objc.Runtime } {
     if !phone {
         let .Some(cls) = objc.Runtime.get_class(c"NSGlassEffectView") else { return .None }
+        if !Kit.instances_respond(cls, objc.Runtime.sel_register(c"setCornerRadius:")) { return .None }
         return Kit.make(cls)
     }
     if base {

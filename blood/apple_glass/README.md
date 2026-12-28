@@ -1,7 +1,9 @@
-# Native list toolbar
+# Native list and page toolbars
 
 The Mac and iOS window callbacks place regular system glass behind the Lock,
-tools and Search controls in the vault list. Blood draws the content and owns
+tools and Search controls in the vault list. Full pages reuse the same views
+for Back, Open site and Edit or More. A missing control releases its slot.
+Blood measures the localized labels, draws the content and owns
 the actions and accessibility tree. The package uses the existing Blood objc
 bindings and system frameworks. There are no new third-party runtime packages.
 
@@ -11,6 +13,13 @@ host removes its regions and the app uses the same fallback. The live layout
 leaves only the toolbar band transparent. The list body, banners, phone safe
 areas, menus, Settings panel and dimming layer remain in the Metal pass.
 
+The Back and More buttons have 36-point faces. For the 460 and 900 point
+Swift login fixtures, a 41-point Edit face and an eight-point gap put the
+button centers at the measured accessibility coordinates. The frames include
+hit padding. The tests check centers only, without comparing rendered pixels.
+iOS uses a four-point leading inset inside the safe area and follows the
+Reduce Motion preference delivered by BloodView.
+
 Run `blood test apple_glass` in the assembled Apple workspace for geometry.
 This does not exercise the Apple compositor. Verify the following on unsigned
 test builds with generated fixtures before accepting the visual change.
@@ -19,6 +28,9 @@ test builds with generated fixtures before accepting the visual change.
   Check the rim, shadow, label contrast and press feedback. This implementation
   places the glass behind the Metal surface. It cannot sample list pixels drawn
   above it. Check the scrolling reference for any overlap requiring another layer.
+* Move from a login with Open site and Edit to a file, note and health
+  page. Check Back and the trailing controls for stray glass or a second
+  fill. Repeat with a long translated Edit and a deleted entry.
 * On Mac, resize the list while Settings is open. Check the width underneath,
   the three window buttons and the Help window. Close and reopen both windows.
 * On iPhone and iPad, check safe areas, keyboard transitions, expanded Search,
