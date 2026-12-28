@@ -1,8 +1,8 @@
 diff --git a/jobs.blood b/jobs.blood
-index 7c7fd59..6532bb7 100644
+index 1c1a130..93ec534 100644
 --- a/jobs.blood
 +++ b/jobs.blood
-@@ -378,7 +378,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
+@@ -391,7 +391,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
          }
          // What `.Quick` does when nothing changed.
          .Again => { app.stored.agent_again(); app.stored.stores_again(); app.places.even(); .Done }
@@ -11,7 +11,7 @@ index 7c7fd59..6532bb7 100644
              let w = move work
              defer w.wipe()
              // The order in which these files come after a round (`app.places.AFTER`) is the same when the stores are made anew, and when they need not be.
-@@ -393,7 +393,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
+@@ -406,7 +406,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
              let i = mac.wire.In.new(w.entries)
              for _ in 0..i.count(8) ?? 0 { all.push(i.entry() ?? { break }) }
              .Rebuilt { list: app.fill.listing(all), of }
@@ -1705,7 +1705,7 @@ index 707da75..b9db06d 100644
  }
  
 diff --git a/state.blood b/state.blood
-index f1b6a65..a688a77 100644
+index 18988f1..f7d6424 100644
 --- a/state.blood
 +++ b/state.blood
 @@ -81,6 +81,7 @@ pub fn Screen.kind(s: Screen) -> str {
@@ -1735,7 +1735,7 @@ index f1b6a65..a688a77 100644
      Decoy { id: str, on: bool }
      DecoyRetired { on: bool }
      Delete { id: str }
-@@ -421,6 +427,9 @@ pub struct App {
+@@ -423,6 +429,9 @@ pub struct App {
      /// How many times more a Lock looks whether what is being saved is done (`App.settle`).
      patience: u64 = 0
      touched_at: u64 = 0
@@ -1745,7 +1745,7 @@ index f1b6a65..a688a77 100644
      /// The vault was locked: the toolkit is to forget the pictures it holds.
      forget_pictures: bool = false
      /// And the texts of the frames before the lock screen, once the state has none of them (`on`).
-@@ -645,24 +654,26 @@ pub const HELD: str = "This can't be edited here. It is kept as it is."
+@@ -647,24 +656,26 @@ pub const HELD: str = "This can't be edited here. It is kept as it is."
  pub const UNFIT: str = "This can't be shown or copied here. It is stored whole."
  
  /// A row of two lines, and the line under it where another follows (reports/handoff/mac/ui/reference-mac.md).
@@ -1780,7 +1780,7 @@ index f1b6a65..a688a77 100644
      if s.path.is_empty() || !(s.path[0] == .Settings || s.path[0] is .Sharing { .. } || s.path[0] is .System { .. }) { return .None }
      // The emergency key's form is a screen of its own (`model.screen`), wherever it was asked for.
      if s.path[s.path.len() - 1] is .System { page: .KeyForm { .. } } { return .None }
-@@ -678,10 +689,10 @@ pub fn App.page_wide(s: App) -> f32 { if s.sheet_page().is_some() { std.num.min(
+@@ -680,10 +691,10 @@ pub fn App.page_wide(s: App) -> f32 { if s.sheet_page().is_some() { std.num.min(
  pub fn App.page_high(s: App) -> f32 { if s.sheet_page() is .Some(h) { std.num.min(h, s.h - 16.0) } else { s.h } }
  
  /// Where the bar begins, clear of the window's own three buttons, whose centres are at 26, 49 and 72.
@@ -1794,7 +1794,7 @@ index f1b6a65..a688a77 100644
  
  /// How many letter tiles stand beside one another.
  pub fn App.tiles_across(s: App) -> u64 { std.num.max(s.column() / TILE, 1.0).to_u64() }
-@@ -695,7 +706,7 @@ fn App.height_of(s: App, l: app.listing.Line) -> f32 {
+@@ -697,7 +708,7 @@ fn App.height_of(s: App, l: app.listing.Line) -> f32 {
      }
  }
  /// The same with the line between it and the next of its box.
@@ -1803,7 +1803,7 @@ index f1b6a65..a688a77 100644
  fn is_row(l: app.listing.Line) -> bool { match l { .Entry { .. } | .Site { .. } | .More { .. } => true, _ => false } }
  
  /// Between the bar and the foot.
-@@ -706,9 +717,9 @@ fn App.pills_two(s: App) -> bool { s.sharing.ship.is_some() && !s.items.files &&
+@@ -708,9 +719,9 @@ fn App.pills_two(s: App) -> bool { s.sharing.ship.is_some() && !s.items.files &&
  fn App.pills_high(s: App) -> f32 { if s.pills_two() { PILLS + 38.0 } else if s.items.files && !s.items.folder.is_empty() { PILLS + 4.0 } else { PILLS } }
  
  /// Twenty under the bar, the pills, what is to be known, and Password health.
@@ -1815,7 +1815,7 @@ index f1b6a65..a688a77 100644
  
  /// How high the lines over the list are together.
  pub fn App.over_list(s: App) -> f32 {
-@@ -864,6 +875,7 @@ pub fn App.can_save(s: App) -> bool {
+@@ -866,6 +877,7 @@ pub fn App.can_save(s: App) -> bool {
          .Item { .. } => !s.keeping() && s.item_can_save(),
          .SetupKey => !s.typed[KEY].is_empty()
          .AskVault => s.fields[WORD].value == "DELETE"
@@ -1823,7 +1823,7 @@ index f1b6a65..a688a77 100644
          _ => true
      }
  }
-@@ -1078,7 +1090,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
+@@ -1080,7 +1092,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
          .PageDone => { while !s.path.is_empty() { s.up() } }
          .Find => { s.path = []; c.focus(s.search_id()) }
          .Escape => {
@@ -1832,7 +1832,7 @@ index f1b6a65..a688a77 100644
              else if s.sheet != .None { cancel(mut s) }
              else if !s.path.is_empty() { s.up() }
              else if !s.fields[SEARCH].value.is_empty() { s.fields[SEARCH].set(""); s.anew() }
-@@ -1088,7 +1100,10 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
+@@ -1090,7 +1102,10 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
              s.menu = if s.menu == which { 0 } else { which }
              if s.menu == MENU_KIND && s.open.there() { s.ways = try { app.listing.ways(s.open.index)? } catch { app.call.Fault { .. } => [] } }
          }
@@ -1844,7 +1844,7 @@ index f1b6a65..a688a77 100644
          .UploadPhoto => { s.menu = 0; if s.screen == .EmergencyPicture && s.picture.is_none() && !s.hiding && s.asks.is_empty() { s.ask(.Run, .Photos { most: 1 }, .Way { wanted: .Photo }) } }
  
          .Add => { s.menu = 0; if s.open.there() { s.close_form(); s.sheet = .Login { id: "" } } else { add_locked(mut s) } }
-@@ -1101,7 +1116,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
+@@ -1103,7 +1118,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
          .ToSetupKey => { s.code_error = ""; s.typed[KEY].wipe(); s.under = std.mem.replace(mut s.sheet, .SetupKey) }
          .AddKey => if s.sheet == .SetupKey { s.todo.push(.AddKey) },
          .NoCode => { if std.mem.replace(mut s.totp, .None) is .Some(t) { let x = t; std.text.zeroize(mut x.secret) } }
@@ -1853,7 +1853,7 @@ index f1b6a65..a688a77 100644
          .Factor { method } => { s.menu = 0; s.factor = method }
          .Choose { at } => if at < TYPED { s.choosing = at; s.menu = MENU_CHOICE },
          .Chosen { value } => { s.menu = 0; if s.choosing < TYPED { let _ = s.typed[s.choosing].set(value) } }
-@@ -1239,12 +1254,21 @@ fn get_pressed(mut s: App, decoy: bool) {
+@@ -1241,12 +1256,21 @@ fn get_pressed(mut s: App, decoy: bool) {
      s.todo.push(if decoy { .Items { work: .GetDecoy } } else { .Get })
  }
  
@@ -1876,10 +1876,10 @@ index f1b6a65..a688a77 100644
      else { s.close_form() }
  }
 diff --git a/work.blood b/work.blood
-index b559bea..16bdf91 100644
+index 4c38aee..6b7165c 100644
 --- a/work.blood
 +++ b/work.blood
-@@ -323,6 +323,13 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
+@@ -327,6 +327,13 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
              e.retired_at = if on { s.now } else { 0 }
              s.change_one(e.twin(), .Nothing)
          }
