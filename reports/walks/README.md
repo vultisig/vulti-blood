@@ -83,7 +83,7 @@ unbroken app is quiet on the same walk, and that showed further mistakes of the 
 Two people with a vault each: one shares, the other's Get is asked for every login of the first. It may find what was given at some time and nothing else; after both have talked, all that is given now and no more.
 At the door: the browser's extension, an agent, a bot, a link with a code. None is told a password where the person said no, or that was not ticked; an agent changes only what it was given; every ask is answered.
 
-Debug builds, up to 70 seconds a copy, on 4 cores beside other runs; the whole app quiet over 52 walks of two people:
+Debug builds, up to 70 seconds a copy, on 4 cores beside other runs. The unbroken app was walked beside each copy, and an alarm that it gave too was not counted; for the two copies of sharing that happened once each, a mistake of the model that is mended:
 
 | Broken | Noticed after |
 |---|---|
