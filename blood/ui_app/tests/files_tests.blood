@@ -541,7 +541,7 @@ test "files: the page and the form at every size: nothing over the edge, the pre
             let _ = seen(mut w)
             assert w.outside().is_empty()
             let panel = app.items_tests.frame(w, ["sheet", "in", "mid", "panel"])
-            assert panel.x >= 0.0 && panel.x + panel.w <= ww && panel.y >= 0.0 && panel.y + panel.h <= hh && panel.w == std.num.min(470.0, ww - 16.0)
+            assert panel.x >= 0.0 && panel.x + panel.w <= ww && panel.y >= 0.0 && panel.y + panel.h <= hh && panel.w == std.num.min(470.0, ww)
             w.send(.Items { msg: .Go })
             w.settle()
             let _ = seen(mut w)

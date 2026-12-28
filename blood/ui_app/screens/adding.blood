@@ -53,8 +53,7 @@ pub fn draw_refresh_ask(s: App, mut v: ui.View<Msg>, name: str, c: app.look.Ink)
 /// `CheckKeyView`, while it reads the emergency key that stands in for the lost device `name`.
 fn draw_replace_key(s: App, mut v: ui.View<Msg>, name: str, code: bool, c: app.look.Ink) {
     page(mut v, 24.0) { mut v =>
-        app.look.badge(mut v, "key.fill", c)
-        app.look.guide(mut v, s.words.with("Replace {0} with your emergency key", [name.clone()]), s.t(if code { "Enter its passphrase" } else { "Scan its QR, or choose or drop its picture" }), c)
+        app.look.badged(mut v, "key.fill", s.words.with("Replace {0} with your emergency key", [name.clone()]), s.t(if code { "Enter its passphrase" } else { "Scan its QR, or choose or drop its picture" }), c)
         if s.is_running("key") { ui.kit.spinner(mut v, "busy", 24.0, c.primary) }
         why_not(s, mut v, c)
         if code {

@@ -98,7 +98,7 @@ fn share_graph(s: App, mut v: ui.View<Msg>, p: app.share.Sending, c: app.look.In
         if p.receiving && p.total > 0 && p.end != .Failed {
             v.col("how", ui.Box { w: .Fixed { pt: 220.0 }, gap: 6.0, align: .Center }) { mut v =>
                 let part = std.num.min(p.done, p.total).to_f32() / p.total.to_f32()
-                v.stack("bar", ui.Box { style: v.style(ui.Style { bg: .Some(c.line.with_alpha(0.4)), corners: .Capsule }), h: .Fixed { pt: 6.0 } }) { mut v =>
+                v.stack("bar", ui.Box { style: v.style(ui.Style { bg: .Some(app.look.mixed(c.surface, c.line, 0.4)), corners: .Capsule }), h: .Fixed { pt: 6.0 } }) { mut v =>
                     v.rect("in", ui.Box { style: v.style(ui.Style { bg: .Some(if p.end == .Done { c.green } else { c.primary }), corners: .Capsule }), w: .Fixed { pt: 220.0 * part }, h: .Fill })
                     v.decorative()
                 }
@@ -144,10 +144,10 @@ fn share_steps(mut v: ui.View<Msg>, p: app.share.Sending, c: app.look.Ink) {
     let signs: [str; 3] = ["qrcode.viewfinder", "checkmark", "arrow.down"]
     v.row("steps", ui.Box { w: .Hug, align: .Center }) { mut v =>
         for i in 0..3 {
-            if i > 0 { v.rect("l$i", ui.Box { style: v.style(ui.Style { bg: .Some(if i <= now { c.primary } else { c.soft.with_alpha(0.5) }) }), w: .Fixed { pt: 28.0 }, h: .Fixed { pt: 2.0 } }); v.decorative() }
+            if i > 0 { v.rect("l$i", ui.Box { style: v.style(ui.Style { bg: .Some(if i <= now { c.primary } else { app.look.mixed(c.surface, c.soft, 0.5) }) }), w: .Fixed { pt: 28.0 }, h: .Fixed { pt: 2.0 } }); v.decorative() }
             let passed = i < now || p.end == .Done
             let here = i == now && p.end != .Done
-            let ink = if passed { c.green } else if here { if p.end == .Failed { c.error } else { c.primary } } else { c.soft.with_alpha(0.5) }
+            let ink = if passed { c.green } else if here { if p.end == .Failed { c.error } else { c.primary } } else { app.look.mixed(c.surface, c.soft, 0.5) }
             v.row("s$i", ui.Box { style: v.style(ui.Style { corners: .Circle, border_w: 2.0, border: .Some(ink), bg: .Some(if passed { c.green.with_alpha(0.15) } else { ui.Color.clear() }) }), w: .Fixed { pt: 34.0 }, h: .Fixed { pt: 34.0 }, align: .Center, justify: .Center }) { mut v =>
                 app.look.symbol(mut v, "s", if passed { "checkmark" } else if here && p.end == .Failed { "xmark" } else { signs[i] }, 15.0, ink)
             }

@@ -359,7 +359,7 @@ fn draw_access(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
         let risky = false
         for l in ask.logins { if l.at_risk() { risky = true } }
         v.row("bar", ui.Box { gap: 8.0, align: .Center }) { mut v =>
-            let st = v.style(ui.Style { caret_ink: .Some(c.primary), pad: ui.Insets.xy(8.0, 5.0), radius: 6.0, bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) })
+            let st = v.style(ui.Style { caret_ink: .Some(c.primary), selection_ink: .Some(app.look.selected(c)), pad: ui.Insets.xy(8.0, 5.0), radius: 6.0, bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) })
             v.text_field("filter", s.t("Filter"), s.system.filter, ui.FieldSpec { style: st }) { move change => .System { msg: .Filter { change: move change } } }
             app.look.button(mut v, "risk", s.t("At risk"), .Link, risky, c, .System { msg: .Tick { what: .AtRisk } })
             app.look.button(mut v, "all", s.t("All"), .Link, true, c, .System { msg: .Tick { what: .All } })
@@ -488,14 +488,14 @@ fn agent_panel(mut v: ui.View<app.Msg>, name: str, w: f32, h: ui.Sizing, c: app.
 /// How high it is, over the list.
 pub fn over_list(s: app.App) -> f32 {
     let g = s.system.grant ?? { return 0.0 }
-    app.lines_high(agent_line(s, g.count, g.until_ms), s.column() - 98.0, app.look.BODY) + 16.0
+    app.lines_high(agent_line(s, g.count, g.until_ms), s.list_column() - 98.0, app.look.BODY) + 16.0
 }
 fn agent_line(s: app.App, n: u64, until_ms: u64) -> str { s.words.count(n, "An agent may change {0} passwords until {1}.", [if s.system.till_of == until_ms && !s.system.till.is_empty() { s.system.till.clone() } else { clock(until_ms / 1000) }]) }
 
 pub fn draw_banner(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     let g = s.system.grant ?? { return }
     v.row("agent", ui.Box { h: .Fixed { pt: over_list(s) }, gap: 10.0, align: .Center, pad: ui.Insets.xy(20.0, 8.0) }) { mut v =>
-        app.look.symbol(mut v, "s", "wand.and.stars", app.look.BODY, c.review)
+        app.look.symbol(mut v, "s", app.wand_sign(c), app.look.BODY, c.review)
         app.look.wrap(mut v, "t", agent_line(s, g.count, g.until_ms), app.look.BODY, c.review)
         app.look.button(mut v, "end", s.t("End"), .Link, true, c, .System { msg: .EndAgent })
     }

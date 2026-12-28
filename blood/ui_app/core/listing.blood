@@ -180,7 +180,7 @@ pub fn lines(s: Shown, a: Ask, w: app.words.Words) -> Vec<Line> {
             if !any { out.push(.Head { text: w.t("Recent"), count: 0 }); any = true }
             out.push(.Entry { row: s.rows[i].to_u64(), recent: true })
         }
-        if any && recent.len() < s.rows.len() { out.push(.Head { text: w.t("All"), count: 0 }) }
+        if any { out.push(.Head { text: w.t("All"), count: 0 }) }
         for i in 0..first { if !recent.contains(s.rows[i]) { out.push(.Entry { row: s.rows[i].to_u64(), recent: false }) } }
     }
     if s.rows.len() > first { out.push(.More { left: s.rows.len() - first }) }

@@ -54,7 +54,7 @@ whole: other sites are cleaned unasked~app/work.blood~s/if e.host != before.host
 whole: a title is saved from its field~app/work_items.blood~s/else if !s.untouched(SITE, it.title) {/else {/~every kind of item, every
 layout: a setup screen lies at the top left~app/screens/way_in.blood~s/min_h: high, gap, align: .Center/min_h: high, gap, align: .Start/~a screen's column, and a sheet
 layout: Save scrolls out of view~app/screens/entry.blood~s/h: if high > 0.0 { .Fill } else { .Hug }, max_h: most - SHEET_TOP - SHEET_END, /h: .Hug, /~a form is a sheet
-layout: what is over the list is not counted~app/state.blood~s/+ GAP + s.over_list() + HEALTH }/+ GAP + HEALTH }/~the pill
+layout: what is over the list is not counted~app/state.blood~s/+ GAP + s.over_list() + if s.shows_health()/+ GAP + if s.shows_health()/~the pill
 idle: the vault never locks by itself~app/core/autolock.blood~s/!flow \&\& idle > .*$/false }/~the idle lock
 idle: an ask holds it open for ever~app/core/autolock.blood~s/if ask { AFTER + ASK }/if ask { idle }/~the idle lock
 idle: a grant does not hold it off~app/state.blood~s/ || s.system.grant.is_some() { return }$/ { return }/~the idle lock
@@ -72,7 +72,7 @@ throttle: a keychain that does not answer allows~app/core/throttle.blood~s/^cons
 a second try makes a second login~app/saves.blood~s/if fault.is_some() { if here { now_an_edit(mut s, id) } }/if fault.is_some() { }/~a save that is refused
 a helper that asks rings nobody~app/screens/d_sockets.blood~s/^    ui_shell.bell.ring(d.with_mutex.*$//~an ask and its reply
 an open door keeps the window busy~app/screens/d_work.blood~s/ \&\& !s.belled//~a window with a bell
-layout: Get is as wide as a page's button~app/screens/look.blood~s/.Get => (96.0, 60.0, 15.0)/.Get => (WIDE, 60.0, 15.0)/~every screen fits
+layout: Get is as wide as a page's button~app/screens/look.blood~s/.Get => (std.num.max(96.0, words + 52.0), 60.0)/.Get => (WIDE, 60.0)/~every screen fits
 layout: the home screen does not scroll~app/screens/way_in.blood~/^    \/\/ As high as the window/,/min_h: high, gap: 20/s/v.scroll("page"/v.col("page"/~every screen fits
 in the decoy, Delete vault leaves the others~app/work.blood~s/^            let all = s.open.stored.decoy$/            let all = false/~Delete vault in the decoy: every
 in the decoy, what waits for the vault stays~app/core/stored.blood~s/^    for n in app.device.Disk.names(app.inbox.FOLDER) .*$//~Delete vault in the decoy: every
@@ -88,8 +88,8 @@ a cancelled job's answer lands~app/jobs.blood~s/if !wanted {/if false {/~opened 
 an agent's fill to a helper no browser started~app/screens/d_browser.blood~s/"agent-fill" => if from_browser {/"agent-fill" => if true {/~an agent's fill only
 the words sought where the app was started~app/main.blood~s/if end == 0 { "words" } else { "${t\[0..end\]}\/words" }/"words"/~the words come from the bundle
 the pack of the languages is not looked for~app/main.blood~s/try { std.sys.Fs.read("$folder.pack")? } catch { _ => return app.words.Words.english() }/return app.words.Words.english()/~the words come from the bundle
-the open vault's + has no Secret key~app/screens/list.blood~s/k.kind != item.NOTE { menu_item/k.kind != item.NOTE \&\& k.kind != item.SECRET { menu_item/~a key made on this Mac goes with its item
-a site's page asks the list for its rows' corners~app/screens/entry.blood~s/false, c, Edge { boxed: true, .*}) }$/false, c, s.edge(g.2[k].to_u64())) }/~a site with two accounts
+the open vault's + has no Secret key~app/screens/menus.blood~s/add_kinds(s, mut out, \[\], \[item.NOTE\])$/add_kinds(s, mut out, [], [item.NOTE, item.SECRET])/~a key made on this Mac goes with its item
+a site's page takes a row's place for its entry's~app/screens/entry.blood~s/^            let row = all\[i\].0$/            let row = i/~a site with two accounts
 the gallery waits for something to wake it~app/work.blood~s/ || thumbs_due(s) || / || /~the gallery comes on by a press
 the home is as high as the window, whatever stands over it~app/screens/way_in.blood~s/^    let high = s.h$/    let high = v.vp().h/~a lost key is said over every screen
 browser: a device with shared logins alone has no vault~app/screens/d_work.blood~s/let has = s.gets() || open/let has = s.has_main || open/~a browser beside a device that has shared logins alone
@@ -101,6 +101,7 @@ AutoFill: the logins shared with this device are not looked at~app/core/fill.blo
 a code on a page beside other things is not read~app/core/files.blood~s/let t = clean ?? on_a_page(mut p)?/let t = clean?/~a code on a page is read
 a revealed value stays after the login has another~app/state.blood~s/^    s.reveal_again()$//~that is revealed is the
 a revealed value stays when its login has gone~app/state.blood~s/else { s.hide(); return }/else { return }/~a login that is revealed and goes
+the list behind Settings takes the sheet's width~app/state.blood~s/std.num.min(COLUMN, s.w - 2.0 \* ASIDE)/std.num.min(COLUMN, s.page_wide() - 2.0 * ASIDE)/~the list behind Settings
 hung disk: the vault is ended under a save that is out~app/jobs.blood~s/if s.old_waits() \&\& !s.saving() {/if s.old_waits() {/~a save that hangs at any of its files
 hung disk: a refusal after Lock is not told~app/saves.blood~s/^    if !s.open.there() \&\& fault.is_some() \&\& then.by_person() .*$//~a save that hangs at any of its files
 full disk: what is lost at Lock is not told~app/jobs.blood~s/catch { _ => lost = unsaved }/catch { _ => () }/~a disk that refuses: the vault locks
@@ -360,7 +361,7 @@ what was opened is not written~app/work.blood~s/then: .First { came } })$/then: 
 the link reads before the vault is open~app/flow.blood~s/^    if s.flow.turn == .Entering { return false }$/    if s.flow.turn == .Entering { fail app.call.Fault { tag: app.call.OTHER, why: "early" } }/~a second device: added
 the column is wider than the Mac's~app/state.blood~s/^pub const COLUMN: f32 = 704.0$/pub const COLUMN: f32 = 740.0/~the grouped column
 no line between two rows~app/state.blood~s/is_row(s.lines\[i + 1\]) { 1.0 } else { 0.0 } }$/is_row(s.lines[i + 1]) { 0.0 } else { 0.0 } }/~the grouped column
-a heading stands too high~app/screens/list.blood~s/left: s.side() + 10.0, top: 30.0,/left: s.side() + 10.0, top: 10.0,/~the grouped column
+a heading stands too high~app/screens/list.blood~s/left: s.list_side() + 10.0, top: 30.0,/left: s.list_side() + 10.0, top: 10.0,/~the grouped column
 what the list begins with is kept from the last frame~app/screens/list.blood~s/^    if at.first == 0 { v.col("lines"/    if false { v.col("lines"/~while an agent has access
 the real app does not read the relay map~app/core/way_out.blood~s/reads_map: true/reads_map: false/~the app's network
 a way of 2FA shows all codes~app/core/listing.blood~s/if way is .Some(x) { q.push_byte(1)/if way is .Some(x) \&\& false { q.push_byte(1)/~2FA by kind: the ways
@@ -368,9 +369,9 @@ the addresses stay after Lock~app/state.blood~s/^    for x in mut s.ways { x.wip
 a store that takes long is not told~app/screens/list.blood~s/s.now >= s.quick_at + 2 }/false }/~a store that takes longer
 the settings are a page of the window~app/state.blood~s/^    if s.path.is_empty() || !(s.path\[0\] == .Settings/    if true || !(s.path[0] == .Settings/~Settings is a sheet
 Done goes back one page alone~app/state.blood~s/.PageDone => { while !s.path.is_empty() { s.up() } }/.PageDone => { s.up() }/~Settings is a sheet
-Return deletes~app/screens/entry.blood~s/^            v.describe_name(title)$/            v.describe_name(title); v.key(.Enter, ui.Mods {}, msg.clone())/~a form is a sheet
+Return deletes~app/screens/entry.blood~s/^            v.describe_name(q.title)$/            v.describe_name(q.title); v.key(.Enter, ui.Mods {}, q.msg.clone())/~a form is a sheet
 the line on the key has a button that does nothing~app/screens/list.blood~s/.Hug, st, .System { msg: .KeyForm })/.Hug, st, .Up)/~a vault on two devices: a new code
-"with me" has no line of its own~app/state.blood~s/s.column() < 380.0 }/s.column() < 0.0 }/~beside a vault of its own
+"with me" has no line of its own~app/state.blood~s/s.sharing.ship.is_some() \&\& s.list_column() < 380.0/s.sharing.ship.is_some() \&\& s.list_column() < 0.0/~beside a vault of its own
 a waiting save is not told~app/screens/list.blood~s/if !s.open.contents.pending.is_empty() { held_line/if false { held_line/~saves that wait are told
 Keep both throws it away~app/core/session.blood~s/.AddAsNew => how.push_byte(1)/.AddAsNew => how.push_byte(2)/~saves that wait are told
 settled twice~app/work.blood~s/{ if p.record == record { s.change(\[\], .Held { record: record.clone(), how: how.clone() }); break } }/{ s.change([], .Held { record: record.clone(), how: how.clone() }); break }/~saves that wait are told
@@ -424,7 +425,7 @@ exchange: a passkey alone is not counted~app/core/exchange.blood~s/if more == 0 
 exchange: the issuer is not the title where there is none~app/core/exchange.blood~s/if c.issuer.is_empty() { title.clone() } else { c.issuer.clone() }/c.issuer.clone()/~an item with several logins
 exchange: the second login has no code~app/core/exchange.blood~s/for l in x.logins { row(mut to, x.title, x.url, l.0, l.1, x.notes, x.otp) }/for l in x.logins { row(mut to, x.title, x.url, l.0, l.1, x.notes, x.otp); x.otp.clear() }/~an item with several logins
 exchange: what was read of an item stays~app/core/exchange.blood~/^fn item(/,/^}/s/^    defer x.wipe()$//~a wipe leaves nothing
-setup: no choice of the agent~app/screens/d_setup.blood~s/^            ui.kit.segments(mut v, "agent".*$//~the health page: an agent
+setup: no choice of the agent~app/screens/d_setup.blood~s/.Setup { which: SETUPS\[i\] }/.Setup { which: SETUPS[0] }/~the health page: an agent
 setup: the text is not copied~app/screens/d_setup.blood~s/^    s.todo.push(.CopyPlain.*$//~the health page: an agent
 setup: the mark stays with another choice~app/screens/d_setup.blood~s/^    if s.copied == COPIED .*$//~the health page: an agent
 setup: the app does not say where its helper is~app/screens/d_work.blood~s/^    setup_turn(mut s)$//~the health page: an agent

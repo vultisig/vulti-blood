@@ -245,7 +245,7 @@ fn draw_forms(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.row("form", ui.Box { style: back, h: .Fixed { pt: 28.0 }, gap: 2.0 }) { mut v =>
         for (name, is_picture) in [("Picture", true), ("QR code", false)] {
             let on = s.sharing.pics.as_picture == is_picture
-            let st = v.style(ui.Style { radius: 5.0, font: ui.Font.aligned(app.look.CALLOUT, ui.FACE_MEDIUM, .Center), bg: .Some(if on { c.primary } else { ui.Color.clear() }), color: .Some(if on { c.on_primary } else { c.text }), pad: ui.Insets.xy(6.0, 4.0) })
+            let st = v.style(ui.Style { radius: 5.0, font: app.look.font_at(app.look.CALLOUT, ui.FACE_MEDIUM, .Center), bg: .Some(if on { c.primary } else { ui.Color.clear() }), color: .Some(if on { c.on_primary } else { c.text }), pad: ui.Insets.xy(6.0, 4.0) })
             v.button_box(name, s.t(name), .Fill, .Fill, st, .Sharing { msg: .KeyForm { picture: is_picture } })
             v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
         }
@@ -256,8 +256,7 @@ const KEY_WARNING: str = "With one of your devices, this picture opens the vault
 
 /// The form while a picture is chosen in it.
 fn draw_picture_form(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    app.look.badge(mut v, "key.fill", c)
-    app.look.guide(mut v, s.t("Make an emergency key"), s.t("If you lose a device, it gets you back in"), c)
+    app.look.badged(mut v, "key.fill", s.t("Make an emergency key"), s.t("If you lose a device, it gets you back in"), c)
     v.col("fields", ui.Box { gap: 14.0, max_w: 400.0 }) { mut v =>
         draw_forms(s, mut v, c)
         app.look.warning(mut v, "warn", s.t(KEY_WARNING), c)
@@ -298,12 +297,12 @@ pub fn thumb_made(mut s: App, i: u64, move p: app.keys.Pixels) {
 }
 
 /// One of them, to press. Its name is heard, and is there to read until the picture is.
-fn draw_thumb(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
+fn draw_thumb(s: App, mut v: ui.View<Msg>, i: u64, side: f32, c: app.look.Ink) {
     let name = s.words.with("{0} picture {1}", [s.t(app.keys.gallery_style(i)), "${i + 1}"])
-    v.stack("p$i", ui.Box.fixed(THUMB, THUMB)) { mut v =>
-        v.row("face", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(c.card), radius: 8.0 }) }) { mut v =>
+    v.stack("p$i", ui.Box.fixed(side, side)) { mut v =>
+        v.row("face", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(c.card), radius: 8.0, clip_children: true }) }) { mut v =>
             v.decorative()
-            for x in s.items.pictures.have { if x.key == thumb_key(i) { v.image("t", ui.Size { w: THUMB, h: THUMB }, x.id) } }
+            for x in s.items.pictures.have { if x.key == thumb_key(i) { v.image("t", ui.Size { w: side, h: side }, x.id) } }
         }
         v.button_box("do", name, .Fill, .Fill, v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.12)), pressed_bg: .Some(c.primary.with_alpha(0.3)) }), .Hide { picture: i })
     }
@@ -321,7 +320,7 @@ fn key_picture(s: App, mut v: ui.View<Msg>, w: f32, h: f32, c: app.look.Ink) {
     let shot: Option<ui.ImageId> = .None
     for x in s.items.pictures.have { if x.key == s.key_shot() { shot = .Some(x.id) } }
     let z = s.key_shown(w, h)
-    if shot is .Some(id) { v.image("made", z, id) }
+    if shot is .Some(id) { v.stack("made", ui.Box { style: v.style(ui.Style { radius: 8.0, clip_children: true }), w: .Fixed { pt: z.w }, h: .Fixed { pt: z.h } }) { mut v => v.image("in", z, id) } }
     else { v.row("made", ui.Box { style: v.style(ui.Style { bg: .Some(c.high), radius: 8.0 }), w: .Fixed { pt: z.w }, h: .Fixed { pt: z.h }, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "s", "photo", 60.0, c.primary) } }
     v.describe_image(s.t("Picture"))
 }

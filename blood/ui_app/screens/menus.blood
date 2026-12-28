@@ -1,0 +1,193 @@
+// What is in the app's own menus, in the Swift's order and with its signs (VaultViews.swift 100 to 158 and 555 to 612, RootView.swift 812, NoteEditor.swift
+// 1226, EmergencyViews.swift 332). In a window they are the system's own; a walk, which has no window, draws them.
+namespace app
+
+/// Where a menu opens in a window: at the button the pointer came to last, and whose that is.
+pub struct MenuPlace { x: f32 = 0.0, y: f32 = 0.0, which: u8 = 0, at: u64 = 0 }
+
+/// Opened with no pointer, by a key or a screen reader: near where its button is.
+fn App.menu_place(s: App) -> (f32, f32) {
+    if s.menu_at.which == s.menu && (s.menu != MENU_CHOICE || s.menu_at.at == s.choosing) { return (s.menu_at.x, s.menu_at.y) }
+    match s.menu {
+        MENU_ADD => if s.open.there() { (s.w - 76.0, s.h - 110.0) } else { (s.w * 0.5 + 102.0, s.h * 0.5 + 128.0) }
+        MENU_SORT | MENU_KIND | MENU_NOTE | MENU_MORE => (std.num.max(s.w - 280.0, 8.0), 50.0)
+        _ => (s.w * 0.5, s.h * 0.4)
+    }
+}
+
+fn line_of_menu(key: str, name: str, move msg: Msg, sign: str = "", ticked: bool = false, apart: bool = false) -> Choice { Choice { key: key.clone(), name: name.clone(), msg: .Some(move msg), sign: sign.clone(), ticked, apart } }
+
+/// The kinds of item one can add, with their signs (`ItemAddButtons`).
+fn add_kinds(s: App, mut out: Vec<Choice>, only: [str], but: [str]) {
+    let wanted: Vec<str> = if only.is_empty() { [""] } else { only.to_vec() }
+    for want in wanted {
+        for k in item.KINDS {
+            if k.group != k.kind || holds(but, k.kind) || (!want.is_empty() && k.kind != want) { continue }
+            out.push(line_of_menu(k.kind, s.t(k.name), .AddItem { kind: k.kind.clone() }, item_symbol(k.kind)))
+        }
+    }
+}
+
+/// The labels a login can have (`LabelPicker`): the built-in ones and those in use, by name; the one it has too.
+fn label_choices(s: App) -> Vec<Choice> {
+    let now = s.label_now()
+    let used: Vec<str> = []
+    for e in s.open.contents.entries { if !e.label.is_empty() && !e.deleted { used.push(e.label.clone()) } }
+    let all = vault.label_menu(used)
+    if !now.is_empty() && !all.contains(now) { all.push(now.clone()) }
+    let out: Vec<Choice> = [line_of_menu("none", s.t("No label"), .Label { label: "" }, "", now.is_empty())]
+    for l in all { out.push(line_of_menu(l, app.listing.label_name(l, list_model.LABEL, s.words), .Label { label: l.clone() }, "", l == now)) }
+    out.push(line_of_menu("own", s.t("Your own…"), .OwnLabel, "", false))
+    out
+}
+
+/// The label of the login on the page, or of the form that is open.
+fn App.label_now(s: App) -> str { if s.sheet is .Login { .. } { return s.label.clone() }; if s.page_entry() is .Some(i) { s.open.contents.entries[i].label.clone() } else { s.label.clone() } }
+
+pub fn menu_choices(s: App) -> Vec<Choice> {
+    let out: Vec<Choice> = []
+    match s.menu {
+        MENU_ADD => {
+            if s.open.there() && s.items.files {
+                out.push(line_of_menu("note", s.t("New Note"), .Items { msg: .Note { msg: .New } }, "note.text"))
+                out.push(line_of_menu("file", s.t("File"), .Items { msg: .PickFile }, "doc"))
+                out.push(line_of_menu("photos", s.t("Choose from Photos"), .Items { msg: .PickPhotos }, "photo"))
+                out.push(line_of_menu("folder", s.t("New Folder"), .Items { msg: .Ask { sheet: .NewFolder { inside: s.items.folder.clone() } } }, "folder.badge.plus", false, true))
+                return out
+            }
+            out.push(line_of_menu("login", s.t("Login"), .Add, "person.badge.key"))
+            if s.open.there() {
+                // Notes are on the Files side, which has its own editor.
+                add_kinds(s, mut out, [], [item.NOTE])
+                out.push(line_of_menu("import", s.t("Import Passwords…"), .Sharing { msg: .PickImport }, "", false, true))
+                out.push(line_of_menu("codes", s.t("Import Codes…"), .Items { msg: .Ask { sheet: .ImportCodes } }))
+                out.push(line_of_menu("how", s.t("How to import"), .System { msg: .Help { topic: .Importing } }, "questionmark.circle"))
+            } else if s.has_main {
+                add_kinds(s, mut out, [item.NOTE, item.CARD], [])
+                out.push(line_of_menu("file", s.t("File"), .Items { msg: .PickFile }, "doc"))
+                add_kinds(s, mut out, [], [item.NOTE, item.CARD])
+            }
+        }
+        MENU_SORT => out = sort_choices(s)
+        MENU_KIND => {
+            out = kind_choices(s)
+            if !s.ways.is_empty() { out.push(Choice { key: "ways", name: s.t("2FA by kind"), msg: .Some(.Menu { which: MENU_WAYS }), more: way_choices(s) }) }
+        }
+        MENU_WAYS => out = way_choices(s)
+        MENU_MORE => {
+            if !s.items.files {
+                out.push(Choice { key: "sort", name: s.t("Sort"), msg: .Some(.Menu { which: MENU_SORT }), more: sort_choices(s) })
+                if s.shown.filter && s.sort != list_model.RETIRED { out.push(Choice { key: "kind", name: s.t("Show"), msg: .Some(.Menu { which: MENU_KIND }), more: kind_choices(s) }) }
+            }
+            let n = s.sharing.unsynced + s.sharing.news
+            out.push(line_of_menu("inbox", if n > 0 { s.words.with("Inbox, {0} pending", ["$n"]) } else { s.t("Inbox") }, .Sharing { msg: .Inbox }, if n > 0 { "tray.full" } else { "tray" }))
+            out.push(line_of_menu("settings", s.t("Settings"), .Settings, "gearshape"))
+        }
+        MENU_CHOICE => {
+            let now = if s.typed[s.choosing].is_empty() { "" } else { s.typed[s.choosing].text() }
+            out.push(line_of_menu("none", "—", .Chosen { value: "" }, "", now.is_empty()))
+            if s.sheet is .Item { kind, .. } {
+                let kinds = item.KINDS
+                if item.kind(kinds, kind) is .Some(k) && s.choosing >= ITEM && s.choosing - ITEM < k.fields.len() {
+                    for x in k.fields[s.choosing - ITEM].choices { out.push(line_of_menu(x, s.t(x), .Chosen { value: x.clone() }, "", x == now)) }
+                }
+            }
+        }
+        MENU_UPLOAD => {
+            out.push(line_of_menu("photos", s.t("Photos"), .UploadPhoto, "photo.on.rectangle"))
+            out.push(line_of_menu("files", s.t("Files"), .Sharing { msg: .ChooseImage }, "folder"))
+        }
+        MENU_NOTE => note_choices(s, mut out)
+        MENU_FACTOR => {
+            out.push(line_of_menu("none", s.t("None"), .Factor { method: "" }, "", s.factor.is_empty()))
+            for m in FACTORS { out.push(line_of_menu(m, s.t(factor_name(m)), .Factor { method: m.clone() }, "", s.factor == m)) }
+        }
+        MENU_LABEL => out = label_choices(s)
+        _ => ()
+    }
+    out
+}
+
+fn sort_choices(s: App) -> Vec<Choice> {
+    let out: Vec<Choice> = []
+    for (by, name) in SORTS { out.push(line_of_menu(name, s.t(name), .Sort { by }, "", s.sort == by)) }
+    if s.shown.retired || s.sort == list_model.RETIRED { out.push(line_of_menu("retired", s.t("Retired"), .Sort { by: list_model.RETIRED }, "", s.sort == list_model.RETIRED)) }
+    out
+}
+fn kind_choices(s: App) -> Vec<Choice> {
+    let out: Vec<Choice> = []
+    for k in 0..KIND_NAMES.len() {
+        if k >= s.shown.counts.len() { break }
+        if k > 2 && k < 8 && !s.shown.held[k] && s.kind.to_u64() != k { continue }
+        out.push(line_of_menu(KIND_NAMES[k], "${s.t(KIND_NAMES[k])} (${s.shown.counts[k]})", .Kind { kind: k.to_u8() }, "", s.kind.to_u64() == k && s.way.is_none()))
+    }
+    out
+}
+
+fn way_choices(s: App) -> Vec<Choice> {
+    let out: Vec<Choice> = []
+    for i in 0..std.num.min(s.ways.len(), 200) {
+        let x = s.ways[i]
+        let on = if s.way is .Some(y) { y.by == x.by && y.key == x.key } else { false }
+        out.push(line_of_menu("w$i", "${x.label(s.words)} (${x.count})", .Way { n: i }, "", on))
+    }
+    out
+}
+
+fn note_choices(s: App, mut out: Vec<Choice>) {
+    let i = s.page_entry() ?? { return }
+    let id = s.open.contents.entries[i].id.clone()
+    if s.real && folder_of(s.open.contents.entries[i]) is .Some(here) {
+        let to: Vec<Choice> = [Choice { name: s.t("Files"), on: !here.is_empty(), msg: .Some(.Items { msg: .MoveTo { id: id.clone(), folder: "" } }) }]
+        for p in s.items.tree.all { to.push(Choice { name: p.clone(), on: p != here, msg: .Some(.Items { msg: .MoveTo { id: id.clone(), folder: p.clone() } }) }) }
+        out.push(Choice { key: "move", name: s.t("Move to"), more: to })
+    } else { out.push(line_of_menu("move", s.t("Move to"), .Items { msg: .Ask { sheet: .Move { id: id.clone() } } })) }
+    let shown = s.is_decoy(id)
+    out.push(line_of_menu("decoy", s.t("Show in decoy"), .Decoy { id: id.clone(), on: !shown }, "", shown))
+    if s.sharing.given is .Some(g) { if g.kinds.lookup(id) is .Some(kind) {
+        let state = app.shares.state(s.open)
+        // On, and not to be changed here, while Notes is on in Settings.
+        let whole = app.shares.is_on(state, kind)
+        let on = whole || state.ids.contains(id)
+        out.push(Choice { on: !whole, ..line_of_menu("shared", s.t("Shared"), .Sharing { msg: .Give { member: "", give: .Entry { id: id.clone(), on: !on } } }, "", on) })
+    } }
+    out.push(line_of_menu("delete", s.t("Delete"), .Items { msg: .Note { msg: .Delete } }, "trash", false, true))
+}
+
+/// The open menu, to the window.
+pub fn menu_shell<Win>(s: App, mut sh: ui.app.Shell<Win, Msg>) {
+    if s.menu == 0 || !s.real { return }
+    let all = menu_choices(s)
+    if all.is_empty() { return }
+    let (x, y) = s.menu_place()
+    sh.popup_menu(x, y, .MenuClosed)
+    // A picker's menu lays the chosen line over its button; the others hang under theirs.
+    let picks = s.menu == MENU_LABEL || s.menu == MENU_CHOICE || s.menu == MENU_FACTOR
+    for x in all {
+        if x.apart { sh.separator() }
+        if !x.more.is_empty() {
+            sh.submenu(x.name)
+            for y in x.more { if y.msg is .Some(m) { sh.item_with(y.name, ui.MenuItem { enabled: y.on, checked: y.ticked, symbol: y.sign.clone() }, m.clone()) } }
+            sh.end_menu()
+        } else if x.msg is .Some(m) { sh.item_with(x.name, ui.MenuItem { enabled: x.on, checked: x.ticked, symbol: x.sign.clone(), at_point: picks && x.ticked }, m.clone()) }
+    }
+}
+
+/// How far a menu's words stand from its left edge, ticks and all.
+const MENU_WORDS: f32 = 24.0
+
+/// The button just drawn opens `which`: under itself, or over its words where it is a picker. A button keeps its press to itself, so the place is told as
+/// the pointer comes to it, once.
+@inline
+fn menu_hears(s: App, mut v: ui.View<Msg>, which: u8, over: bool = false, at: u64 = 0, box: bool = true) {
+    let had = s.menu_at
+    v.on_input { move e =>
+        if !(e.kind is .Move) { return ui.Reply.Pass }
+        let (x, y) = (if over { e.rect.x - MENU_WORDS } else { e.rect.x }, if over { e.rect.y } else { e.rect.y + e.rect.h + 4.0 })
+        if had.which == which && had.at == at && had.x == x && had.y == y { ui.Reply.Pass } else { ui.Reply.Send(.MenuAt { x, y, which, at }) }
+    }
+    // The button in it is the stop, where this is on what is round one.
+    if box { v.no_tab_stop() }
+}
+
+fn holds(all: [str], x: str) -> bool { for y in all { if y == x { return true } }; false }

@@ -13,6 +13,9 @@ pub fn Os.computer(o: Os) -> bool { !o.phone() }
 /// The SSH agent, and a key made in this device's hardware for it.
 pub fn Os.agent(o: Os) -> bool { o == .Mac }
 
+/// The window has the system's own menus and questions. Of the toolkit's windows the Mac's alone has: elsewhere the app draws them, or nothing would open.
+pub fn Os.menus(o: Os) -> bool { o == .Mac }
+
 /// The text is not shown there: its screen leaves it out.
 const NONE: str = "-"
 /// It is the same as on a Mac.

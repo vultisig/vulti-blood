@@ -55,14 +55,14 @@ fn folder_of(s: app.App) -> str { let p = s.system.ssh.path; p[0..p.rfind("/") ?
 /// A row: a title, a line under it that wraps, and what stands at its end.
 @inline
 fn told_row(mut v: ui.View<app.Msg>, key: str, sign: str, title: str, detail: str, color: ui.Color, c: app.look.Ink, end: |mut ui.View<app.Msg>| -> ()) {
-    v.row(key, ui.Box { gap: 8.0, align: .Center, pad: ui.Insets.xy(0.0, 10.0) }) { mut v => told(mut v, sign, title, detail, color, c); end(mut v) }
+    v.row(key, ui.Box { gap: 8.0, align: .Center, pad: ui.Insets.xy(0.0, 10.0) }) { mut v => v.row("said", ui.Box { w: .Fill, align: .Center }) { mut v => told(mut v, sign, title, detail, color, c) }; end(mut v) }
 }
 /// Its sign and two texts, 2 between them; the second takes the lines it needs.
 fn told(mut v: ui.View<app.Msg>, sign: str, title: str, detail: str, color: ui.Color, c: app.look.Ink) {
-    if !sign.is_empty() { app.look.symbol(mut v, "sign", sign, 14.0, c.primary) }
+    if !sign.is_empty() { app.look.row_sign(mut v, sign, app.look.BODY, color) }
     v.col("text", ui.Box { gap: 2.0, w: .Fill }) { mut v =>
         app.look.wrap(mut v, "one", title, app.look.BODY, color)
-        app.look.wrap(mut v, "two", detail, app.look.SMALL, c.soft)
+        app.look.wrap(mut v, "two", detail, app.look.SMALL, c.dim)
     }
 }
 /// The same as a button or a switch (`on`): pressed on all of it, and read as one.
@@ -70,9 +70,10 @@ fn told_press(mut v: ui.View<app.Msg>, key: str, sign: str, title: str, detail: 
     v.stack(key, ui.Box { w: .Fill }) { mut v =>
         v.button_box("do", "$title, $detail", .Fill, .Fill, v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), radius: 6.0, hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) }), move msg)
         if on is .Some(x) { v.describe_switch(x) }
-        v.row("face", ui.Box { gap: 10.0, align: .Center, pad: ui.Insets.xy(0.0, 10.0) }) { mut v =>
+        // A switch stands beside the first line (`Toggle` in a form).
+        v.row("face", ui.Box { gap: 10.0, align: if on.is_some() { ui.Align.Start } else { ui.Align.Center }, pad: ui.Insets.xy(0.0, 10.0) }) { mut v =>
             v.decorative()
-            told(mut v, sign, title, detail, color, c)
+            v.row("said", ui.Box { w: .Fill, align: .Center }) { mut v => told(mut v, sign, title, detail, color, c) }
             if on is .Some(x) { app.switch_face(mut v, x, c) }
         }
     }
@@ -82,17 +83,19 @@ pub fn draw_autofill(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     let os = s.words.os
     app.look.section(mut v, "autofill", s.t("AutoFill"), c) { mut v =>
         // The words are the button (VaultViews.swift 1815 to 1828).
-        if os.apple() || os.phone() { v.row("apps", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+        if os.apple() || os.phone() { v.row("apps", ui.Box { min_h: 52.0, gap: 8.0, align: .Center }) { mut v =>
             told_press(mut v, "in", "key.viewfinder", s.t("Safari and apps"), s.words.with("Turn on Vulti in {0}.", [autofill_settings(s.words)]), c.primary, .None, c, .System { msg: .AutofillSettings })
             help_button(s, mut v, .Autofill, c)
         } }
         if os.phone() { return }
+        if os.apple() { app.row_rule(mut v, "r1", c) }
         let on = s.system.browsers.safari == .Some(true)
-        if os.apple() { told_row(mut v, "safari", "safari", s.t("Safari extension"), s.t(if on { "On. Click Vulti in Safari's toolbar on a login page." } else { "Get, Search and Save from Safari's toolbar. Nothing to download." }), c.text, c) { mut v =>
+        if os.apple() { told_row(mut v, "safari", "safari", s.t("Safari extension"), s.t(if on { "On. Click Vulti in Safari's toolbar on a login page." } else { "Get, Search and Save from Safari's toolbar. Nothing to download." }), c.word, c) { mut v =>
             app.look.button(mut v, "steps", s.t(if on { "Settings" } else { "Add" }), .Link, true, c, .System { msg: .Steps { browser: SAFARI } })
         } }
+        if os.apple() { app.row_rule(mut v, "r2", c) }
         let few = s.system.browsers.here.len() == 1
-        told_row(mut v, "chrome", "puzzlepiece.extension", s.t("Chrome, Edge, Brave, Arc and Firefox"), s.words.with("Add the Vulti extension from this Mac, nothing to download. Each fill asks for {0}.", [s.words.check()]), c.text, c) { mut v =>
+        told_row(mut v, "chrome", "puzzlepiece.extension", s.t("Chrome, Edge, Brave, Arc and Firefox"), s.words.with("Add the Vulti extension from this Mac, nothing to download. Each fill asks for {0}.", [s.words.check()]), c.word, c) { mut v =>
             // Beside the words while there is room for them; more browsers have lines of their own.
             if few { for n in s.system.browsers.here { app.look.button(mut v, "b$n", ui_shell.open.BROWSERS[n].name, .Link, true, c, .System { msg: .Steps { browser: n } }) } }
             help_button(s, mut v, .Chrome, c)
@@ -144,20 +147,20 @@ fn draw_steps(s: app.App, mut v: ui.View<app.Msg>, n: u64, c: app.look.Ink) {
     let name = if n == SAFARI { "Safari" } else { ui_shell.open.BROWSERS[n].name.clone() }
     let wide = std.num.min(520.0, s.w - 24.0)
     agent_panel(mut v, s.words.with("Add Vulti to {0}", [name.clone()]), wide, .Hug, c) { mut v =>
-        app.look.middle(mut v, "title", s.words.with("Add Vulti to {0}", [name.clone()]), app.look.TITLE, ui.FACE_SEMIBOLD, c.text)
+        app.look.middle(mut v, "title", s.words.with("Add Vulti to {0}", [name.clone()]), app.look.TITLE, ui.FACE_SEMIBOLD, c.word)
         v.describe_heading()
         v.scroll("in", ui.Box { h: .Hug, max_h: std.num.max(s.h - 190.0, 120.0), gap: 14.0 }) { mut v =>
             if s.system.browsers.updated {
-                v.col("updated", ui.Box { style: v.style(ui.Style { bg: .Some(c.primary.with_alpha(0.12)), radius: 8.0, pad: ui.Insets.all(10.0) }) }) { mut v =>
-                    app.look.wrap(mut v, "t", s.words.with("Vulti was updated. If {0} already has the extension, click its reload arrow on the extensions page (or restart {1}).", [name.clone(), name.clone()]), app.look.CALLOUT, c.text)
+                v.col("updated", ui.Box { style: v.style(ui.Style { bg: .Some(app.look.mixed(c.box, c.primary, 0.12)), radius: 8.0, pad: ui.Insets.all(10.0) }) }) { mut v =>
+                    app.look.wrap(mut v, "t", s.words.with("Vulti was updated. If {0} already has the extension, click its reload arrow on the extensions page (or restart {1}).", [name.clone(), name.clone()]), app.look.CALLOUT, c.word)
                 }
             }
             let all = steps(s, n)
             for i in 0..all.len() {
                 v.row_ix(i, ui.Box { gap: 10.0 }) { mut v =>
-                    v.text_box("n", "${i + 1}.", .Fixed { pt: 22.0 }, .Hug, v.style(ui.Style { font: ui.Font.aligned(app.look.BODY, ui.FACE_SEMIBOLD, .Right), color: .Some(c.text) }))
+                    v.text_box("n", "${i + 1}.", .Fixed { pt: 22.0 }, .Hug, v.style(ui.Style { font: app.look.font_at(app.look.BODY, ui.FACE_SEMIBOLD, .Right), color: .Some(c.word) }))
                     v.col("what", ui.Box { gap: 6.0, w: .Fill }) { mut v =>
-                        app.look.wrap(mut v, "t", all[i].0, app.look.BODY, c.text)
+                        app.look.wrap(mut v, "t", all[i].0, app.look.BODY, c.word)
                         match all[i].1 {
                             .Page { label } => app.look.button(mut v, "do", label, .Link, true, c, .System { msg: .StepDo { browser: n, folder: false } })
                             .Folder { label } => app.look.button(mut v, "do", label, .Link, true, c, .System { msg: .StepDo { browser: n, folder: true } })
@@ -166,9 +169,9 @@ fn draw_steps(s: app.App, mut v: ui.View<app.Msg>, n: u64, c: app.look.Ink) {
                     }
                 }
             }
-            app.look.rule(mut v, "rule", c)
-            app.look.say(mut v, "using", s.t("Using it"), app.look.BODY, ui.FACE_SEMIBOLD, c.text)
-            app.look.wrap(mut v, "how", s.words.with("On a login page, click Vulti in the toolbar or press ⌘⇧L, then {0}: it fills that site's login. Search finds any login; after you sign in somewhere new, it offers to save the login to Vulti.", [s.words.check()]), app.look.BODY, c.soft)
+            app.row_rule(mut v, "rule", c)
+            app.look.say(mut v, "using", s.t("Using it"), app.look.BODY, ui.FACE_SEMIBOLD, c.word)
+            app.look.wrap(mut v, "how", s.words.with("On a login page, click Vulti in the toolbar or press ⌘⇧L, then {0}: it fills that site's login. Search finds any login; after you sign in somewhere new, it offers to save the login to Vulti.", [s.words.check()]), app.look.BODY, c.dim)
         }
         v.row("foot", ui.Box { justify: .End }) { mut v => app.look.button(mut v, "done", s.t("Done"), .Link, true, c, .Cancel) }
         v.key(.Enter, ui.Mods {}, .Cancel)

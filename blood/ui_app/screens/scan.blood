@@ -272,5 +272,6 @@ fn scan_line(s: App, mut v: ui.View<Msg>, what: Scan, c: app.look.Ink) {
         .Id => ("camera", s.t("Scan ID"))
     }
     if s.items.scanning { v.row("busy", ui.Box { h: .Fixed { pt: LINE }, align: .Center }) { mut v => app.look.button(mut v, "b", name, .Link, false, c, .Items { msg: .Scan { what } }) } }
+    else if what is .Setup { row_button(s, mut v, "b", "Scan QR code", .Link, true, c, .Items { msg: .Scan { what } }, sign) }
     else { do_row(s, mut v, "b", sign, name, app.look.BODY, c, .Items { msg: .Scan { what } }) }
 }

@@ -189,6 +189,13 @@ fn beside(k: std.sync.Shared<std.sync.Mutex<app.device.Soft>>) needs { app.devic
     try { app.entered(mut w.s, move o, [], .Key { share: 0 })? } catch { _ => { assert false } }
     w.settle()
     assert w.s.open.there() && has(seen(mut w), "AXButton with me") && say(app.layout.everywhere(mut w))
+    // Beside the pills where there is room, else on a line of its own under them.
+    for (wide, under) in [(853.0f32, false), (400.0, true)] {
+        w.resize(wide, 700.0)
+        let (.Some(mine), .Some(shared)) = (w.frame("with me"), w.frame("shared")) else { assert false; return }
+        assert (mine.y >= shared.y + shared.h) == under
+    }
+    w.resize(1000.0, 700.0)
     yes(k, false)
     assert w.press("with me") == ""
     w.settle()

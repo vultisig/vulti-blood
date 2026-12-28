@@ -133,17 +133,3 @@ fn kept_locked(mut s: App, turn: u64, edit: bool, yes: bool, shared: bool) {
     // What was found is out of date.
     if edit { s.drop_found(); empty(mut s.fields[GET]) }
 }
-
-/// The + under Get, and its menu's kinds: the likeliest first (RootView.swift 801 to 820).
-fn locked_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    menu_item(mut v, "login", s.t("Login"), false, c, .Add)
-    if !s.has_main { return }
-    for k in [item.NOTE, item.CARD] { kind_item(s, mut v, k, c) }
-    menu_item(mut v, "file", s.t("File"), false, c, .Items { msg: .PickFile })
-    for k in item.KINDS { if k.group == k.kind && k.kind != item.NOTE && k.kind != item.CARD { kind_item(s, mut v, k.kind, c) } }
-}
-
-fn kind_item(s: App, mut v: ui.View<Msg>, kind: str, c: app.look.Ink) {
-    let kinds = item.KINDS
-    if item.kind(kinds, kind) is .Some(k) { menu_item(mut v, kind, s.t(k.name), false, c, .AddItem { kind: kind.clone() }) }
-}

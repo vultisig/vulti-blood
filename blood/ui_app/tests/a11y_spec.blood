@@ -55,7 +55,7 @@ pub const SPEC: [Want; 150] = [
     Want { screen: "the list", role: BUTTON, name: "Settings", at: "VaultViews 600" },
     Want { screen: "the list", role: 12, name: "Passwords", state: ui.SELECTED, at: "VaultViews 2456" },
     Want { screen: "the list", role: 12, name: "Files", at: "VaultViews 2457" },
-    Want { screen: "the list", role: HEADING, name: "Vulti", at: "VaultViews 521" },
+    Want { screen: "the list", role: HEADING, name: "Vulti Blood", at: "VaultViews 521" },
     Want { screen: "the list", role: BUTTON, name: "pass.example, ada{}Passkey{}", at: "VaultViews 439" },
     Want { screen: "the list", role: BUTTON, name: "{}Not linked{}", help: "Shows the code your other device scans to open", at: "VaultViews 616" },
     Want { screen: "the list by username", role: BUTTON, name: "ada@mail.example, 1", help: "Hides these logins", at: "VaultViews 351" },

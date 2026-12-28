@@ -4,8 +4,8 @@ namespace app
 
 const DECOY_GET: str = "Hold Get while locked to find only what the decoy shows."
 /// A member's row, and what is round the rows: the code's row, the title and the gaps.
-const PILL_MEMBER: f32 = 46.0
-const PILL_SHARED: f32 = 96.0
+const PILL_MEMBER: f32 = 51.0
+const PILL_SHARED: f32 = 110.0
 
 /// The entries of the segment that is on.
 fn App.pill_ids(s: App) -> Vec<str> {
@@ -18,58 +18,81 @@ fn App.pill_ids(s: App) -> Vec<str> {
 /// The segment that is seen to be on; none while "with me" is.
 fn App.pill_on(s: App, which: u8) -> bool { !s.sharing.with_me_on && s.pill == which }
 
+/// The decoy's own line, in the pills' box with a line over it: how what is listed here is got while locked.
+fn App.decoy_line_high(s: App) -> f32 { if s.items.files || !s.pill_on(app.listing.DECOY) { 0.0 } else { 1.0 + 22.5 + 13.0 * (((v_wide(s.t(DECOY_GET))) / std.num.max(s.list_column() - 20.0, 60.0)).to_u64() + 1).to_f32() } }
+/// About how wide a text of the small size is.
+fn v_wide(text: str) -> f32 { text.char_count().to_f32() * 4.95 }
+fn draw_decoy_line(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    if s.items.files || !s.pill_on(app.listing.DECOY) { return }
+    v.rect("rule", ui.Box { style: v.style(ui.Style { bg: .Some(c.rule) }), h: .Fixed { pt: 1.0 } })
+    v.col("get", ui.Box { pad: ui.Insets { left: 0.0, top: 11.0, right: 0.0, bottom: 11.5 } }) { mut v => app.look.wrap(mut v, "t", s.t(DECOY_GET), app.look.SMALL, c.dim) }
+}
+
 /// How high what stands under it is.
 fn App.under_pills(s: App) -> f32 {
     if s.items.files { return 0.0 }
-    if s.pill_on(app.listing.DECOY) { lines_high(s.t(DECOY_GET), s.column() - 8.0, app.look.SMALL) + 8.0 }
-        else if s.pill_on(app.listing.SHARED) { PILL_SHARED + PILL_MEMBER * std.num.max(app.shares.state(s.open).members.len(), 1).to_f32() }
+    if s.pill_on(app.listing.SHARED) { let n = app.shares.state(s.open).members.len(); PILL_SHARED + GAP + if n == 0 { PLAIN_ROW } else { PILL_MEMBER * n.to_f32() + (n - 1).to_f32() } }
         else { 0.0 }
 }
 
 fn draw_pills(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     if s.items.files { return }
-    let font = app.look.font(app.look.CALLOUT, ui.FACE_MEDIUM)
-    // The vault's name gives way, then the (?) and the room round the words. 73: the switch of the two sides and its gaps.
+    let font = app.look.font_at(app.look.BODY, ui.FACE_REGULAR, .Center)
+    // The vault's name gives way. 53: the switch of the two sides; 38: the (?).
     let (shared, decoy) = (s.t("shared"), s.t("decoy"))
-    let have = s.column() - 20.0 - 73.0 - if s.sharing.ship.is_some() && !s.pills_two() { v.measure_text(s.t("with me"), font) + 34.0 } else { 0.0 }
-    let words = v.measure_text(shared, font) + v.measure_text(decoy, font) + 4.0
-    let tight = have - words - 72.0 - 38.0 < 40.0
-    let round: f32 = if tight { 10.0 } else { 24.0 }
-    let name = app.look.fit(mut v, s.open.stored.name, font, std.num.max(have - words - 3.0 * round - if tight { 0.0 } else { 38.0 }, 24.0))
-    let back = v.style(ui.Style { bg: .Some(c.raised), radius: 7.0, pad: ui.Insets.all(2.0) })
-    v.row("show", ui.Box { style: back, w: .Hug, h: .Fixed { pt: 28.0 } }) { mut v =>
-        for (which, text) in [(app.listing.ALL, name), (app.listing.SHARED, shared), (app.listing.DECOY, decoy)] {
-            let on = s.pill_on(which)
-            let wide = v.measure_text(text, font) + round
-            v.stack_ix(which.to_u64(), ui.Box { w: .Fixed { pt: wide }, h: .Fill }) { mut v =>
-                let st = v.style(ui.Style { radius: 5.0, bg: .Some(if on { c.primary } else { ui.Color.clear() }), color: .Some(ui.Color.clear()), pressed_bg: .Some(c.primary.with_alpha(0.3)) })
-                v.button_box("do", if which == app.listing.ALL { s.open.stored.name.clone() } else { text.clone() }, .Fill, .Fill, st, .Pill { which })
-                v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
-                v.describe_role(.RadioButton)
-                v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
-                    app.look.say(mut v, "t", text, app.look.CALLOUT, ui.FACE_MEDIUM, if on { c.on_primary } else { c.soft })
-                    v.decorative()
-                }
-            }
+    let have = s.list_column() - 20.0 - 38.0 - if s.pills_tight() { 0.0 } else { 61.0 } - if s.sharing.ship.is_some() && !s.pills_two() { v.measure_text(s.t("with me"), app.look.font(app.look.CALLOUT, ui.FACE_MEDIUM)) + 34.0 } else { 0.0 }
+    let name = app.look.fit(mut v, s.open.stored.name, font, std.num.max(have / 3.0 - 20.0, 24.0))
+    // `.segmented`: all as wide as the widest, 10 on each side of its words.
+    let widest = std.num.max(v.measure_text(name, font), std.num.max(v.measure_text(shared, font), v.measure_text(decoy, font)))
+    segments(mut v, "show", std.f32.ceil(widest * 2.0) / 2.0 + 20.0, 3, c) { mut v, i, wide =>
+        let which = [app.listing.ALL, app.listing.SHARED, app.listing.DECOY][i]
+        let text = [name.clone(), shared.clone(), decoy.clone()][i].clone()
+        let on = s.pill_on(which)
+        segment(mut v, i, wide, if which == app.listing.ALL { s.open.stored.name.clone() } else { text.clone() }, on, i > 0 && !on && !s.pill_on([app.listing.ALL, app.listing.SHARED, app.listing.DECOY][i - 1]), c, .Pill { which }) { mut v =>
+            app.look.say(mut v, "t", text, app.look.BODY, ui.FACE_REGULAR, if on { c.on_picked } else { app.look.plain(s.dark, c.track, 0.85) })
+            v.decorative()
         }
     }
     // Each one's own help.
-    if !tight { app.system.help_button(s, mut v, if s.pill_on(app.listing.ALL) { .Vault } else if s.pill_on(app.listing.DECOY) { .Decoy } else { .Sharing }, c) }
+    app.system.help_button(s, mut v, if s.pill_on(app.listing.ALL) { .Vault } else if s.pill_on(app.listing.DECOY) { .Decoy } else { .Sharing }, c)
+    // It hears for itself, or a press of any other thing of the list would dim it.
+    v.on_input { move e => match e.kind { .Wheel { dy, .. } => ui.Reply.Send(.Wheel { dy }), _ => ui.Reply.Pass } }
+    v.no_tab_stop()
+}
+
+/// `Picker` with `.segmented`: 24 high, its segments `wide` each, a point between them.
+@inline
+fn segments(mut v: ui.View<Msg>, key: str, wide: f32, n: u64, c: app.look.Ink, one: |mut ui.View<Msg>, u64, f32| -> ()) {
+    v.row(key, ui.Box { style: v.style(ui.Style { bg: .Some(c.track), radius: 6.0 }), w: .Fixed { pt: wide * n.to_f32() }, h: .Fixed { pt: 24.0 } }) { mut v => for i in 0..n { one(mut v, i, wide) } }
+}
+
+/// One of them. `line`: neither it nor the one before it is on.
+@inline
+fn segment(mut v: ui.View<Msg>, i: u64, wide: f32, said: str, on: bool, line: bool, c: app.look.Ink, move msg: Msg, body: |mut ui.View<Msg>| -> ()) {
+    v.stack_ix(i, ui.Box { w: .Fixed { pt: wide }, h: .Fill, pad: ui.Insets { left: if i > 0 { 1.0 } else { 0.0 }, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+        let bg = if on { c.picked } else { ui.Color.clear() }
+        v.button_box("do", said, .Fill, .Fill, v.style(ui.Style { radius: 6.0, bg: .Some(bg), hover_bg: .Some(bg), pressed_bg: .Some(if on { bg } else { app.look.plain(c.text.r > 0.5, c.track, 0.186) }), color: .Some(ui.Color.clear()) }), move msg)
+        v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+        v.describe_role(.RadioButton)
+        if line { v.col("line", ui.Box { h: .Fill, justify: .Center }) { mut v => v.rect("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.notch) }), w: .Fixed { pt: 1.0 }, h: .Fixed { pt: 14.0 } }); v.decorative() } }
+        v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v => body(mut v) }
+    }
 }
 
 /// What stands under it, first of what scrolls over the list.
 fn draw_under_pills(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     if s.items.files { return }
-    // How what is listed here is got while locked.
-    if s.pill_on(app.listing.DECOY) { v.row("get", ui.Box { pad: ui.Insets.xy(20.0, 2.0) }) { mut v => app.look.wrap(mut v, "t", s.t(DECOY_GET), app.look.SMALL, c.soft) } }
     // Where sharing is run from: the code, and who gets it.
     if s.pill_on(app.listing.SHARED) {
-        v.col("run", ui.Box { gap: 10.0, pad: ui.Insets.xy(16.0, 4.0) }) { mut v =>
-            app.look.section(mut v, "code", "", c) { mut v => do_row(s, mut v, "show", "qrcode", s.t("Show share code"), app.look.BODY, c, .Sharing { msg: .ShareCode }) }
+        v.col("run", ui.Box { gap: 10.0, pad: ui.Insets { left: 16.0, top: 0.0, right: 16.0, bottom: GAP } }) { mut v =>
+            app.look.section(mut v, "code", "", c) { mut v => row_button(s, mut v, "show", "Show share code", .Link, true, c, .Sharing { msg: .ShareCode }, "qrcode") }
             app.look.section(mut v, "with", s.t("Shared with"), c) { mut v =>
                 let all = app.shares.state(s.open).members
-                if all.is_empty() { plain_row(mut v, "none", s.t("Not shared with anyone yet"), "", c) }
-                for i in 0..all.len() { v.row_ix(i, ui.Box { h: .Fixed { pt: PILL_MEMBER }, align: .Center }) { mut v => two_lines(mut v, all[i].name, s.member_line(all[i]), s.room(0.0), c) } }
+                if all.is_empty() { v.row("none", ui.Box { h: .Fixed { pt: PLAIN_ROW }, align: .Center }) { mut v => app.look.say(mut v, "t", s.t("Not shared with anyone yet"), app.look.BODY, ui.FACE_REGULAR, c.dim) } }
+                for i in 0..all.len() {
+                    if i > 0 { row_rule(mut v, "r$i", c) }
+                    v.row_ix(i, ui.Box { h: .Fixed { pt: PILL_MEMBER }, align: .Center }) { mut v => two_lines(mut v, all[i].name, s.member_line(all[i]), s.list_room(0.0), c) }
+                }
             }
         }
     }

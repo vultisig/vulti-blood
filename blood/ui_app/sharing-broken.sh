@@ -24,7 +24,7 @@ import: a password is listed~app/core/bring.blood~s/p.listed.push((j.text() ?? "
 import: the core keeps it~app/core/bring.blood~s/^        app.call.end(p.made)$//; s/let _ = mac.imports.vb_mac_login_import_wipe(p.made, mut out)/let _ = out/~import: the sheet
 import: twice what came meanwhile~app/core/bring.blood~s/let there = app.backup.framed(o.contents.entries)/let there = app.backup.framed([])/~the CSV: written
 restore: the first key is kept after leaving~app/groups/sharing.blood~s/^    app.call.end(r.first)$//~a restore that is left
-layout: a banner too low~app/screens/backup.blood~s/lines.to_f32() \* 19.0 + 70.0/lines.to_f32() * 10.0 + 30.0/~the line that asks for a backup
+layout: a banner too low~app/screens/backup.blood~s/lines.to_f32() \* 16.0 + 64.0/lines.to_f32() * 8.0 + 30.0/~the line that asks for a backup
 setup: another host in the roster~app/core/setup.blood~s/if r\[0\].1 != s.sides\[0\].1.pin { fail no("roster host key") }//~a roster that names
 setup: a device joins twice~app/core/setup.blood~s/fail no("device already paired")/()/~a roster that names
 setup: an ended run counts as made~app/core/setup.blood~s/step: Step = .Off/step: Step = .Done/~a frame changed on the way
@@ -156,7 +156,7 @@ boxes: not passed on~app/core/auto.blood~s/"activity" => box_came(mut s, m)/"act
 share: a member's choice is the default's~app/core/shares.blood~s/^    if member.is_empty() { return .Some(next) }$/    return .Some(next)/~a member: its line
 share: a kind that is off forgets what was marked~app/core/shares.blood~s/^    if kind == "login" { s.all = on; return }$/    if !on { s.ids = [] }; if kind == "login" { s.all = on; return }/~Sharing: a kind at once
 share: a switch from any page~app/groups/sharing.blood~s/^        .Give { member, give } => if on_share_page(s) {/        .Give { member, give } => if true {/~the switch on an entry
-share: one entry can be turned while its kind is on~app/screens/sharing.blood~s/on, live \&\& !whole, c/on, live, c/~Sharing: a kind at once
+share: one entry can be turned while its kind is on~app/screens/sharing.blood~s/live \&\& !whole, i + 1/live, i + 1/~Sharing: a kind at once
 share: a member on the default can be turned~app/screens/sharing.blood~s/\[m.name.clone()\]), m.own, c)/[m.name.clone()]), true, c)/~a member: its line
 share: Remove is not in the activity~app/groups/sharing.blood~s/^            let _ = app.shares.note_with(mut s.open, \[app.shares.Done { kind: "unshared".*$//~a member: its line
 owner: nobody is asked~app/core/share.blood~s/^                let .Some(yes) = h.said else { return }$/                let yes = h.said ?? true/~a new person
@@ -201,7 +201,7 @@ mine: a save for the owner goes into the vault too~app/core/locked.blood~s/if w.
 mine: Get does not find what was saved for the owner~app/core/locked.blood~s/let file = if w.shared { app.member.STORE } else { app.quick.STORE }/let file = app.quick.STORE/~beside a vault of its own
 mine: Save to is not looked at~app/screens/with_me.blood~s/!s.has_main || s.sharing.to_shared }/!s.has_main }/~beside a vault of its own
 mine: Save to is forgotten~app/groups/sharing.blood~s/s.sharing.to_shared = app.kept_number("saveTo.shared") == .Some(1)/()/~beside a vault of its own
-mine: a login of the vault is marked as shared~app/screens/way_in.blood~s/^        if f.shared { found_title(s, mut v, f.site, true, c) }/        if !f.shared { found_title(s, mut v, f.site, true, c) }/~only shared logins here
+mine: a login of the vault is marked as shared~app/screens/way_in.blood~s/if f.shared { shared_mark(s, mut v, c) }/if !f.shared { shared_mark(s, mut v, c) }/~only shared logins here
 mine: an item without a vault~app/screens/locked_forms.blood~s/if !s.at_locked_home() || !s.has_main || /if !s.at_locked_home() || /~only shared logins here
 mine: a note that was not changed is sent~app/work_items.blood~s/if changes.is_empty() { s.close_form(); return }/()/~only shared logins here
 mine: Leave without a word~app/screens/with_me.blood~s/.Leave => if s.sheet == (Sheet.Sharing { sheet: .AskLeave }) {/.Leave => if true {/~only shared logins here

@@ -30,7 +30,7 @@ pub enum RowMsg {
 }
 
 /// One line of the menu, or one with a menu of its own.
-pub struct Choice { name: str, on: bool = true, msg: Option<Msg> = .None, more: Vec<Choice> = [] }
+pub struct Choice { name: str, on: bool = true, msg: Option<Msg> = .None, more: Vec<Choice> = [], key: str = "", sign: str = "", ticked: bool = false, apart: bool = false }
 
 /// How far the pointer goes before a press is a drag.
 const DRAG_FROM: f32 = 4.0
@@ -142,7 +142,7 @@ fn folder_hears(k: ui.InputKind, folder: Option<str>) -> ui.Reply<Msg> {
 fn menu_row(s: App, mut v: ui.View<Msg>, key: str, said: str, h: f32, c: app.look.Ink, of: RowOf, move msg: Msg, body: |mut ui.View<Msg>| -> ()) {
     let lit = if of is .Folder { path } { s.items.rows.over == .Some(path.clone()) } else { false }
     v.stack(key, ui.Box { style: v.style(ui.Style { radius: 8.0, bg: .Some(if lit { c.primary.with_alpha(0.14) } else { ui.Color.clear() }) }), h: .Fixed { pt: h } }) { mut v =>
-        let st = v.style(ui.Style { radius: 6.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
+        let st = v.style(ui.Style { radius: 6.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(app.look.row_press(c)) })
         v.button_box("do", said, .Fill, .Fill, st, msg.clone())
         v.on_action(ui.ACT_SHOW_MENU, .Items { msg: .Row { msg: .Open { of: of.clone(), x: s.w / 2.0, y: s.h / 3.0 } } })
         if of is .Entry { id } {
@@ -170,7 +170,7 @@ fn draw_carried(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         let st = v.style(ui.Style { radius: 10.0, bg: .Some(c.card.with_alpha(0.92)), border_w: 1.0, border: .Some(c.line.with_alpha(0.5)), pad: ui.Insets.xy(12.0, 8.0) })
         v.row("label", ui.Box { style: st, w: .Fixed { pt: w }, h: .Fixed { pt: 32.0 }, gap: 6.0, align: .Center }) { mut v =>
             app.look.symbol(mut v, "sign", sign, 14.0, c.primary)
-            app.look.say(mut v, "name", short, app.look.BODY, ui.FACE_REGULAR, c.text)
+            app.look.say(mut v, "name", short, app.look.BODY, ui.FACE_REGULAR, c.word)
             v.decorative()
         }
     }

@@ -26,7 +26,7 @@ pub struct Sketch {
 pub fn Sketch.new(c: app.look.Ink, dark: bool) -> Sketch {
     Sketch {
         marks: [], gold: c.primary, soft: c.container, dim: c.line, ink: c.text, muted: c.soft, paper: c.surface, error: c.error
-        decoy: ui.Color.from_rgb(if dark { 0xFF8A95 } else { 0xB3404A }, 1.0), shared: c.green
+        decoy: c.decoy, shared: c.green
     }
 }
 
@@ -44,6 +44,7 @@ fn Sketch.shape(mut s: Sketch, points: [(f32, f32)], ink: ui.Color) {
     // A hair of the same colour over each seam and round the edge: triangles side by side let what is behind them through.
     for i in 1..points.len() { s.line([points[0], points[i], points[if i + 1 < points.len() { i + 1 } else { 0 }]], ink, 0.5) }
 }
+fn Sketch.tri(mut s: Sketch, a: (f32, f32), b: (f32, f32), c: (f32, f32)) { s.marks.push(.Tri { x0: a.0, y0: a.1, x1: b.0, y1: b.1, x2: c.0, y2: c.1, ink: s.gold }) }
 fn Sketch.rect(mut s: Sketch, at: ui.Rect, radius: f32, fill: ui.Color) { s.marks.push(.Rect { at, radius, fill, border: ui.Color.clear(), width: 0.0 }) }
 fn Sketch.card(mut s: Sketch, at: ui.Rect, radius: f32, fill: ui.Color, border: ui.Color, width: f32) { s.marks.push(.Rect { at, radius, fill, border, width }) }
 fn Sketch.disc(mut s: Sketch, x: f32, y: f32, r: f32, color: ui.Color) { s.rect(box(x - r, y - r, 2.0 * r, 2.0 * r), r, color) }
@@ -94,12 +95,19 @@ pub fn Sketch.shield(mut s: Sketch, x: f32, y: f32, w: f32) {
     for n in 1..11 { edge.push(curve((84.0, 46.0), (84.0, 68.0), (70.0, 84.0), (50.0, 92.0), n.to_f32() / 10.0)) }
     for n in 1..11 { edge.push(curve((50.0, 92.0), (30.0, 84.0), (16.0, 68.0), (16.0, 46.0), n.to_f32() / 10.0)) }
     edge.push((16.0, 22.0))
-    let at: Vec<(f32, f32)> = []
-    for p in edge { at.push((x + p.0 * k, y + p.1 * k)) }
-    s.shape(at, s.gold)
+    // Each triangle is smoothed at its sides, so that the page shows a little between two of them. A second set from another point, a
+    // little smaller, lies over that.
+    for (mid, part) in [(52.0f32, 1.0f32), (30.0, 0.96)] {
+        for n in 0..edge.len() {
+            let (p, q) = (edge[n], edge[(n + 1) % edge.len()])
+            s.tri((x + 50.0 * k, y + mid * k), (x + nearer(p.0, 50.0, part) * k, y + nearer(p.1, 52.0, part) * k), (x + nearer(q.0, 50.0, part) * k, y + nearer(q.1, 52.0, part) * k))
+        }
+    }
     s.disc(x + 50.0 * k, y + 48.0 * k, 8.0 * k, s.paper)
     s.shape([(x + 46.0 * k, y + 52.0 * k), (x + 54.0 * k, y + 52.0 * k), (x + 56.5 * k, y + 68.0 * k), (x + 43.5 * k, y + 68.0 * k)], s.paper)
 }
+/// `v` drawn nearer to `m`.
+fn nearer(v: f32, m: f32, part: f32) -> f32 { m + (v - m) * part }
 fn curve(a: (f32, f32), b: (f32, f32), c: (f32, f32), d: (f32, f32), t: f32) -> (f32, f32) {
     let u = 1.0 - t
     let (p, q, r, z) = (u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t)
@@ -137,12 +145,12 @@ fn Sketch.rows(mut s: Sketch, at: ui.Rect, count: u64, tagged: [u64], tag: str, 
     let h = at.h / count.to_f32()
     for i in 0..count {
         let y = at.y + i.to_f32() * h + h / 2.0
-        s.rect(box(at.x, y - 5.0, at.w * 0.42, 4.0), 2.0, s.ink.with_alpha(0.7))
+        s.rect(box(at.x, y - 5.0, at.w * 0.42, 4.0), 2.0, app.look.mixed(s.paper, s.ink, 0.7))
         s.rect(box(at.x, y + 2.0, at.w * 0.6, 3.0), 1.5, s.dim)
         for t in tagged {
             if t != i { continue }
             let w: f32 = if tag.char_count() > 5 { 34.0 } else { 30.0 }
-            s.rect(box(at.right() - w, y - 6.0, w, 12.0), 6.0, tint.with_alpha(0.18))
+            s.rect(box(at.right() - w, y - 6.0, w, 12.0), 6.0, app.look.mixed(s.paper, tint, 0.18))
             s.text(tag, at.right() - w / 2.0, y, 7.5, tint, true, false)
         }
         if i + 1 < count { let z = at.y + (i + 1).to_f32() * h; s.line([(at.x, z), (at.right(), z)], s.dim, 0.75) }
@@ -151,7 +159,7 @@ fn Sketch.rows(mut s: Sketch, at: ui.Rect, count: u64, tagged: [u64], tag: str, 
 
 /// A switch, 38 by 20.
 fn Sketch.toggle(mut s: Sketch, x: f32, y: f32, on: bool) {
-    s.rect(box(x, y, 38.0, 20.0), 10.0, if on { s.gold } else { s.dim.with_alpha(0.6) })
+    s.rect(box(x, y, 38.0, 20.0), 10.0, if on { s.gold } else { app.look.mixed(s.paper, s.dim, 0.6) })
     s.disc(if on { x + 28.0 } else { x + 10.0 }, y + 10.0, 8.0, s.paper)
 }
 
@@ -193,10 +201,11 @@ pub fn show<Msg>(mut v: ui.View<Msg>, key: str, s: Sketch, w: f32, h: f32, wide:
                             let _ = v.paint_rect(ui.PaintRect { at: ui.Rect { x: (at.x - e) * k, y: (at.y - e) * k, w: (at.w + width) * k, h: (at.h + width) * k }, fill, radius: if radius > 0.0 { (radius + e) * k } else { 0.0 }, border_w: width * k, border_color: border })
                         }
                         .Text { x, y, text, size, color, bold, left } => {
-                            let font = ui.Font.sized(size * k, if bold { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR })
+                            let font = app.look.font_at(size * k, if bold { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, if left { .Left } else { .Center })
+                            let high = app.look.line_of(size * k)
                             let room: f32 = 200.0
-                            let at = ui.Rect { x: (if left { x } else { x - room / 2.0 }) * k, y: (y - size) * k, w: room * k, h: 2.0 * size * k }
-                            let _ = v.paint_text(text, ui.PaintText { at, color, font, pin_x: if left { .Start } else { .Center }, pin_y: .Center })
+                            let at = ui.Rect { x: (if left { x } else { x - room / 2.0 }) * k, y: y * k - high / 2.0, w: room * k, h: high }
+                            let _ = v.paint_text(text, ui.PaintText { at, color, font })
                         }
                         _ => ()
                     }
@@ -206,9 +215,11 @@ pub fn show<Msg>(mut v: ui.View<Msg>, key: str, s: Sketch, w: f32, h: f32, wide:
                 if drawn { v.canvas_static("lines", size) { mut g => strokes(mut g, s.marks[from..to], k) } }
                 for m in s.marks[from..to] {
                     if m is .Symbol { name, at, color } {
-                        let side = std.num.min(at.w, at.h) * k
+                        // Its ink fills the box. The toolkit makes one smaller that fills its picture's box, so that is twice as wide.
+                        let (wide, high) = ink_of(name)
+                        let side = std.num.max(at.w, at.h) * k * 2.0
                         v.col("symbol", ui.Box { w: .Fixed { pt: size.w }, h: .Fixed { pt: size.h }, pad: ui.Insets { left: (mid_x(at) * k) - side / 2.0, top: (mid_y(at) * k) - side / 2.0, right: 0.0, bottom: 0.0 } }) { mut v =>
-                            v.system_symbol("s", name, side, side * 0.86, 0u8, ui.IconTint.Color { color })
+                            v.system_symbol("s", name, side, std.num.min(at.w / wide, at.h / high) * k, 0u8, ui.IconTint.Color { color })
                             v.decorative()
                         }
                     }
@@ -219,11 +230,20 @@ pub fn show<Msg>(mut v: ui.View<Msg>, key: str, s: Sketch, w: f32, h: f32, wide:
     v.decorative()
 }
 
+/// How wide and high a symbol's ink is for each point of its size.
+fn ink_of(name: str) -> (f32, f32) {
+    match name {
+        "checkmark" => (0.85, 0.84), "key.fill" => (0.64, 1.21), "key" => (0.66, 1.22), "lock.fill" => (0.66, 0.96), "lock.open.fill" | "lock.open" => (1.02, 0.96)
+        "plus" => (0.82, 0.81), "xmark" | "pencil" => (0.78, 0.78), "trash" => (0.96, 1.09), "touchid" => (1.08, 1.06), "eye" => (1.34, 0.84), "clock" => (0.99, 1.0)
+        _ => (0.97, 0.97)
+    }
+}
+
 fn strokes(mut g: ui.canvas.Ctx, all: [Mark], k: f32) {
     for m in all {
         match m {
             .Line { x0, y0, x1, y1, width, ink, dash } => {
-                let st = ui.canvas.StrokeStyle { width: width * k, ink, caps: ui.CAP_ROUND | (if dash > 0.0 { ui.CAP_DASH } else { 0 }), dash_period: dash * k, dash_duty: if dash > 0.0 { 0.25 } else { 1.0 }, ..ui.canvas.StrokeStyle.plain(ink) }
+                let st = ui.canvas.StrokeStyle { width: width * k, ink, caps: ui.CAP_ROUND | (if dash > 0.0 { ui.CAP_DASH } else { 0 }), dash_period: dash * k, dash_duty: if dash > 0.0 { 0.5 } else { 1.0 }, ..ui.canvas.StrokeStyle.plain(ink) }
                 g.line(ui.canvas.Pt.new(x0 * k, y0 * k), ui.canvas.Pt.new(x1 * k, y1 * k), st)
             }
             .Tri { x0, y0, x1, y1, x2, y2, ink } => g.tri_solid(ui.canvas.Pt.new(x0 * k, y0 * k), ui.canvas.Pt.new(x1 * k, y1 * k), ui.canvas.Pt.new(x2 * k, y2 * k), ink, 0)

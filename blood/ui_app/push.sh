@@ -36,10 +36,16 @@ L
     [ $# -gt 0 ] || { echo "push: neither side changed a test"; return 0; }
     (cd "$ws" && blood test app --skip-tag slow "$@" < /dev/null)
 }
+# A rebase would take a merged branch apart, and make its commits anew: where there is a merge among ours, main is merged in instead.
+onto() {
+    if [ -z "$(git -C "$root" rev-list --merges origin/main..HEAD)" ]; then git -C "$root" rebase -q origin/main; return; fi
+    git -C "$root" merge-base --is-ancestor origin/main HEAD && return
+    GIT_AUTHOR_NAME=$GIT_COMMITTER_NAME GIT_AUTHOR_EMAIL=$GIT_COMMITTER_EMAIL git -C "$root" merge -q -m "Merge main" origin/main
+}
 first=$(git -C "$root" merge-base HEAD origin/main)
 for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
     git -C "$root" fetch -q origin main || { echo "push: no answer from GitHub" >&2; sleep 3; continue; }
-    git -C "$root" rebase -q origin/main || { echo "push: a conflict to mend" >&2; exit 1; }
+    onto || { echo "push: a conflict to mend" >&2; exit 1; }
     if [ -n "$tested" ]; then
         # Nothing came that the program is built from: pushed at once, before main moves again.
         if ! git -C "$root" diff --name-only "$commit" HEAD | grep -qE '^(blood|mac/blood-ffi|mac/ui-shell/extensions/fill)/'; then

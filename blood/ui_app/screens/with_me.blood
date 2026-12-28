@@ -86,9 +86,9 @@ fn shared_file_card(s: App, mut v: ui.View<Msg>, label: str, f: vault.entry.File
     app.look.section(mut v, "card", "", c) { mut v =>
         found_title(s, mut v, label, true, c)
         plain_row(mut v, "file", app.look.fit(mut v, f.name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.wide(480.0) - 40.0), "", c)
-        app.look.wrap(mut v, "size", s.file_size(f.size), app.look.SMALL, c.soft)
-        if !here { app.look.wrap(mut v, "away", s.words.with("Not on this device yet. It arrives when {0} has Vulti open", [s.shares_from()]), app.look.CALLOUT, c.soft) }
-        else if s.items.no_preview { app.look.wrap(mut v, "none", s.t("No preview. Use Save…"), app.look.CALLOUT, c.soft) }
+        app.look.wrap(mut v, "size", s.file_size(f.size), app.look.SMALL, c.dim)
+        if !here { app.look.wrap(mut v, "away", s.words.with("Not on this device yet. It arrives when {0} has Vulti open", [s.shares_from()]), app.look.CALLOUT, c.dim) }
+        else if s.items.no_preview { app.look.wrap(mut v, "none", s.t("No preview. Use Save…"), app.look.CALLOUT, c.dim) }
         v.row("do", ui.Box { min_h: 48.0, align: .Center }) { mut v =>
             v.row("a", ui.Box { justify: .Center }) { mut v => say_button(s, mut v, "open", "Open", .Link, here && !s.items.busy, c, .Sharing { msg: .OpenShared { look: true } }) }
             v.row("b", ui.Box { justify: .Center }) { mut v => say_button(s, mut v, "save", "Save…", .Link, here && !s.items.busy, c, .Sharing { msg: .OpenShared { look: false } }) }
@@ -107,7 +107,7 @@ fn found_title(s: App, mut v: ui.View<Msg>, name: str, shared: bool, c: app.look
 
 /// `DecoyLabel` with "shared" in it.
 fn shared_mark(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    app.look.mark(mut v, "shared", s.t("shared"), s.t("Shared"), 10.0, ui.FACE_SEMIBOLD, ui.Insets.xy(7.0, 2.0), c.green.with_alpha(0.15), c.green)
+    app.look.mark(mut v, "shared", s.t("shared"), s.t("Shared"), 10.0, ui.FACE_SEMIBOLD, ui.Insets.xy(7.0, 2.0), app.look.mixed(c.box, c.green, 0.15), c.green)
 }
 
 // --------------------------------------------------------------- the lines
@@ -118,26 +118,26 @@ fn leave_lines(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.col("sharing", ui.Box { max_w: 480.0, gap: 2.0, align: .Center }) { mut v =>
         v.row("who", ui.Box { w: .Hug, gap: 8.0, align: .Center }) { mut v =>
             let t = s.words.with("Shared by {0}", [x.from.clone()])
-            app.look.say(mut v, "by", app.look.fit(mut v, t, app.look.font(app.look.CALLOUT, ui.FACE_REGULAR), s.wide(480.0) - 110.0), app.look.CALLOUT, ui.FACE_REGULAR, c.soft)
+            app.look.say(mut v, "by", app.look.fit(mut v, t, app.look.font(app.look.CALLOUT, ui.FACE_REGULAR), s.wide(480.0) - 110.0), app.look.CALLOUT, ui.FACE_REGULAR, c.dim)
             say_button(s, mut v, "leave", "Leave", .Danger, true, c, .Sharing { msg: .AskLeave })
         }
         if s.sharing.updated > 0 && !s.sharing.updated_said.is_empty() { app.look.hint(mut v, "at", s.words.with("Updated {0}", [s.sharing.updated_said.clone()]), c) }
     }
 }
 
-pub fn draw_ask_leave(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    question(s, mut v, s.t("Remove the shared logins from this device?"), "", "Leave", true, c, .Sharing { msg: .Leave })
+fn ask_leave(s: App) -> AskBox {
+    AskBox { title: s.t("Remove the shared logins from this device?"), text: "", go: "Leave", on: true, msg: .Sharing { msg: .Leave } }
 }
 
 /// Add's "Save to", with a vault of its own and shared logins too. An Edit goes where the login is.
 fn save_to(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     if s.open.there() || s.was.is_some() || !s.has_main { return }
     let .Some(x) = s.sharing.ship else { return }
-    app.look.say(mut v, "to", s.t("Save to"), app.look.CALLOUT, ui.FACE_REGULAR, c.soft)
+    app.look.say(mut v, "to", s.t("Save to"), app.look.CALLOUT, ui.FACE_REGULAR, c.dim)
     v.row("where", ui.Box { style: v.style(ui.Style { bg: .Some(c.card), radius: 7.0, pad: ui.Insets.all(2.0) }), h: .Fixed { pt: 28.0 }, gap: 2.0 }) { mut v =>
         for shared in [false, true] {
             let on = s.sharing.to_shared == shared
-            let st = v.style(ui.Style { radius: 5.0, font: ui.Font.aligned(app.look.CALLOUT, ui.FACE_MEDIUM, .Center), bg: .Some(if on { c.primary } else { ui.Color.clear() }), color: .Some(if on { c.on_primary } else { c.text }), pad: ui.Insets.xy(6.0, 4.0) })
+            let st = v.style(ui.Style { radius: 5.0, font: app.look.font_at(app.look.CALLOUT, ui.FACE_MEDIUM, .Center), bg: .Some(if on { c.primary } else { ui.Color.clear() }), color: .Some(if on { c.on_primary } else { c.word }), pad: ui.Insets.xy(6.0, 4.0) })
             let name = if shared { s.words.with("Shared by {0}", [x.from.clone()]) } else { s.t("My vault") }
             v.button_box(if shared { "theirs" } else { "mine" }, app.look.fit(mut v, name, app.look.font(app.look.CALLOUT, ui.FACE_MEDIUM), s.sheet_wide() * 0.5 - 50.0), .Fill, .Fill, st, .Sharing { msg: .SaveTo { shared } })
             v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, name)
@@ -179,17 +179,17 @@ pub fn fit_with_me(mut s: App) {
 /// In place of the list. Names alone, nothing to open.
 fn draw_with_me(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     // Under it, room for the +.
-    v.scroll("theirs", ui.Box { h: .Fill, gap: 10.0, pad: ui.Insets { left: s.side(), top: 8.0, right: s.side(), bottom: 84.0 } }) { mut v =>
+    v.scroll("theirs", ui.Box { h: .Fill, gap: 10.0, pad: ui.Insets { left: s.list_side(), top: 8.0, right: s.list_side(), bottom: 84.0 } }) { mut v =>
         let all = s.sharing.share_rows
-        if s.sharing.with_me_gone { app.look.wrap(mut v, "gone", s.words.with("Scan {0}'s code again to see them", [s.shares_from()]), app.look.BODY, c.soft) }
-        else if s.sharing.with_me.is_some() && all.is_empty() { app.look.wrap(mut v, "none", s.t(if s.fields[SEARCH].value.is_empty() { "Nothing shared yet" } else { "None found" }), app.look.BODY, c.soft) }
+        if s.sharing.with_me_gone { app.look.wrap(mut v, "gone", s.words.with("Scan {0}'s code again to see them", [s.shares_from()]), app.look.BODY, c.dim) }
+        else if s.sharing.with_me.is_some() && all.is_empty() { app.look.wrap(mut v, "none", s.t(if s.fields[SEARCH].value.is_empty() { "Nothing shared yet" } else { "None found" }), app.look.BODY, c.dim) }
         else if s.sharing.share_list is .Some(l) {
             let at = l.shown()
             let h = std.num.min(s.with_me_high(), all.len().to_f32() * WITH_ME_ROW)
             v.col("lines", ui.Box { h: .Fixed { pt: h } }) { mut v =>
                 v.list("list", ui.Box { h: .Fixed { pt: h } }, at) { mut v =>
                     for i in at.first..std.num.min(at.end, all.len()) {
-                        v.row_ix(i, ui.Box { h: .Fixed { pt: WITH_ME_ROW }, align: .Center }) { mut v => app.look.say(mut v, "t", app.look.fit(mut v, all[i].one, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.w - 60.0), app.look.BODY, ui.FACE_REGULAR, c.text) }
+                        v.row_ix(i, ui.Box { h: .Fixed { pt: WITH_ME_ROW }, align: .Center }) { mut v => app.look.say(mut v, "t", app.look.fit(mut v, all[i].one, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.w - 60.0), app.look.BODY, ui.FACE_REGULAR, c.word) }
                     }
                 }
             }
