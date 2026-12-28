@@ -1,0 +1,74 @@
+// Content of WatchHome, in points. The host owns the clock and safe area,
+// translates the key, substitutes the phone name and measures the wrapped text.
+// No phone, vault, session or authorization state is kept here.
+namespace watch_layout
+
+@derive(Copy, Eq) pub enum Screen { Ask, Ready, Unlocked, CodeSent }
+
+pub fn title(screen: Screen) -> str {
+    match screen {
+        .Ask => "Help {0} unlock?"
+        .Ready => "Ready"
+        .Unlocked => "Unlocked"
+        .CodeSent => "Code sent"
+    }
+}
+
+pub struct Point {
+    x: f32
+    y: f32
+}
+
+pub struct Buttons {
+    cancel: Point
+    accept: Point
+}
+
+pub struct Home {
+    // Center of the title. A status has a shield and version above and
+    // below it. Only a pending invitation has buttons.
+    label: Point
+    shield: Option<Point>
+    version: Option<Point>
+    buttons: Option<Buttons>
+    // Scroll the content when this exceeds the viewport height.
+    content_height: f32
+}
+
+pub const DIAMETER: f32 = 56.0
+const GAP: f32 = 20.0
+
+/// Give the title its measured height, never shrink a decision target.
+/// With less than a pair's width the buttons are stacked, cancel first.
+pub fn home(screen: Screen, width: f32, height: f32, text_height: f32) -> Option<Home> {
+    if !(width >= DIAMETER && height > 0.0 && text_height > 0.0) { return .None }
+    let mid = width / 2.0
+    if screen == .Ask {
+        let stack = width < 2.0 * DIAMETER + GAP
+        let stride = DIAMETER + GAP
+        let block = text_height + 16.0 + DIAMETER + (if stack { stride } else { 0.0 })
+        let full = std.num.max(height, block)
+        let top = (full - block) / 2.0
+        let y = top + text_height + 16.0 + DIAMETER / 2.0
+        let dx = if stack { 0.0f32 } else { stride / 2.0 }
+        let dy = if stack { stride } else { 0.0f32 }
+        return .Some(Home {
+            label: Point { x: mid, y: top + text_height / 2.0 },
+            shield: .None, version: .None, content_height: full,
+            buttons: .Some(Buttons {
+                cancel: Point { x: mid - dx, y },
+                accept: Point { x: mid + dx, y: y + dy }
+            })
+        })
+    }
+    // 40 pt shield, 12 pt gap, title, 8 pt gap and 12 pt version.
+    let block = text_height + 72.0
+    let full = std.num.max(height, block)
+    let top = (full - block) / 2.0
+    .Some(Home {
+        label: Point { x: mid, y: top + 52.0 + text_height / 2.0 },
+        shield: .Some(Point { x: mid, y: top + 20.0 }),
+        version: .Some(Point { x: mid, y: top + block - 6.0 }),
+        buttons: .None, content_height: full
+    })
+}
