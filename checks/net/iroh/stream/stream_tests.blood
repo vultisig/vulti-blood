@@ -577,16 +577,20 @@ priv layer InboundFixture(counts: std.sync.Shared<std.sync.Mutex<Offers>>): Tran
             // The runner owns only one slot and must release it before
             // asking for a replacement, including after a refused stream.
             assert c.taken == c.disposed
-            if c.taken == 3 { 0u64 } else { c.taken += 1; c.taken }
+            if c.taken == 4 { 0u64 } else { c.taken += 1; c.taken }
         })
         if index == 0 { return .None }
         let stream = bquic.Stream { id: 1, direction: if index == 1 { bquic.Dir.Uni } else { bquic.Dir.Bidi } }
-        let kind = if index == 2 { iroh_node.Kind.Sync } else { iroh_node.Kind.Qr }
-        let connection = bquic.synthetic(move [9], 1, false)
-        connection.post(.Readable { stream })
+        let kind = if index == 3 { iroh_node.Kind.Sync } else { iroh_node.Kind.Qr }
+        // A writable failure removes the lone route inside event handling.
+        // The slot must be reclaimed before the waiting Sync accept can run.
+        let connection = bquic.synthetic(move [9], 1, index == 2)
+        if index != 2 { connection.post(.Readable { stream }) }
         .Some((kind, ReadyPeer { connection: move connection, stream }))
     }
-    fn poll(mut connection: bquic.Connection, changed: bool) {}
+    fn poll(mut connection: bquic.Connection, changed: bool) {
+        if changed && connection.broken { connection.post(.Writable { stream: bquic.Stream { id: 1 } }) }
+    }
     fn flush(mut connection: bquic.Connection) -> bool { false }
     fn event(mut connection: bquic.Connection, event: bquic.Event) -> bool { false }
     fn dispose(move connection: bquic.Connection) {
@@ -595,7 +599,7 @@ priv layer InboundFixture(counts: std.sync.Shared<std.sync.Mutex<Offers>>): Tran
     }
 }
 
-test "runner rejects unidirectional offers and admits two incoming kinds through one slot" {
+test "runner reclaims a failed writable peer and admits two incoming kinds through one slot" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 1, per_stream: 2, total: 2, peer_bytes: 16 }) else { assert false; return }
         let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(1) }
@@ -611,9 +615,12 @@ test "runner rejects unidirectional offers and admits two incoming kinds through
                         .None => 0u64,
                     }
                 }
-                admitted == 2 && counts.with_mutex({ mut c => c.taken == 3 && c.disposed == 3 })
+                admitted == 3 && counts.with_mutex({ mut c => c.taken == 4 && c.disposed == 4 })
             }
             provide { QueuedOwner(hub), PumpWorker } {
+                let failed = iroh_node.app_accept(b, h, 0)
+                assert failed != 0
+                iroh_node.app_changed(b, h)
                 for i in 0..2 {
                     let kind = if i == 0 { 1u8 } else { 0u8 }
                     let conn = iroh_node.app_accept(b, h, kind)

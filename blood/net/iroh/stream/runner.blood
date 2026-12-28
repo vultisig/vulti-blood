@@ -105,8 +105,17 @@ pub fn Runner.run(move runner: Runner, idle_ns: u64) -> u64 needs { Transport, s
                 },
             }
             if !done {
-                for i in 0..peers.len() {
+                // A failed Writable or stale read can retire the last
+                // route inside the driver without returning a Failed turn.
+                let i = 0u64
+                while i < peers.len() {
+                    if peers[i].routes.empty() {
+                        drop_peer(mut peers, i)
+                        busy = true
+                        continue
+                    }
                     if Transport.flush(mut peers[i].connection) { busy = true }
+                    i += 1
                 }
             }
         }

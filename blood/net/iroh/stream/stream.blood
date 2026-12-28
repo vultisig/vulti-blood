@@ -97,6 +97,8 @@ pub fn Routes.bind(mut r: Routes, id: iroh_node.Ticket, stream: bquic.Stream) ->
     true
 }
 
+fn Routes.empty(r: Routes) -> bool { r.entries.is_empty() }
+
 pub fn Routes.has(r: Routes, id: iroh_node.Ticket) -> bool {
     for entry in r.entries { if entry.binding.id == id { return true } }
     false

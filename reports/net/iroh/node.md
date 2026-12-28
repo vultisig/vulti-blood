@@ -805,3 +805,17 @@ Linux Blood 0.0.25 (store #e480e909) passed the offline real bquic source
 check. Synthetic debug and release each passed with one compiler job.
 
     ok listed=0 picked=19 executed=19 passed=19 failed=0 skipped=0 refused=0
+
+## Reclaiming a peer after its last route disappears
+
+A writable failure could remove a route inside the driver while the
+runner still held the connection. With one slot, the next offer never
+reached the app. The regression now accepts a QR peer, triggers its
+writable failure, then accepts and reads a Sync peer and a replacement
+QR peer. It also checks disposal of the initial invalid offer. The
+runner drops peers with no routes before flushing or parking.
+
+An early fixture attempted the failure before the app accepted the
+ticket. The corrected regression signals readiness after accept. It
+reproduced the stalled slot on the previous runner (18/19) and passed
+after the fix (19/19 native debug on Linux Blood 0.0.25).
