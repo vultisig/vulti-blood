@@ -27,6 +27,8 @@ Use the same exported toolkit settings for assembly and packaging. Both use the 
 
 ### Check the Android workspace on Linux
 
+Run `android/ui_shell/tests/worker.sh [scratch-parent]` with the configured Blood compiler and std store to exercise a stalled disk on Linux. The test supplies a synthetic read and a disk-free cleanup job, and checks that the worker can refuse the read while the disk is still busy. If the Blood cache is under the temporary directory, pass a separate scratch parent.
+
 Use Blood 0.0.23, a local toolkit clone in `BLOOD_SRC` and its matching `BLOOD_STD_STORE`. The check needs no Android SDK. It verifies that all shared test sources survived assembly and that camera handles occur once, then runs `blood check app`. A test file keeps the desktop window type, menu builder and bundle language loader. The library uses the Android entry.
 
 ```sh

@@ -1,0 +1,63 @@
+namespace app
+
+struct Gate { arrived: bool = false, released: bool = false }
+fn nap() needs { std.tasks.Tasks } { try { std.tasks.sleep(std.time.Duration { ns: 1000000 })? } catch { std.tasks.Cancelled { .. } => () } }
+layer Held(gate: std.sync.Shared<std.sync.Mutex<Gate>>): app.device.Disk needs { std.tasks.Tasks } {
+    fn read(_name: str) -> Option<Vec<u8>> {
+        gate.with_mutex { mut g => g.arrived = true }
+        for _ in 0..10000 {
+            if (gate.with_mutex { mut g => g.released }) { break }
+            nap()
+        }
+        .Some([1])
+    }
+    fn write(_name: str, _bytes: [u8]) -> bool { false }
+    fn remove(_name: str) {}
+    fn names(_folder: str) -> Vec<str> { [] }
+    fn changed(_name: str) -> u64 { 0 }
+}
+
+fn wait() -> Option<(u64, Answer)> needs { Worker, std.tasks.Tasks } {
+    for _ in 0..2000 {
+        if move Worker.take() is .Some(v) { return .Some(move v) }
+        try { std.tasks.sleep(std.time.Duration { ns: 1000000 })? } catch { std.tasks.Cancelled { .. } => () }
+    }
+    .None
+}
+
+test "android worker can refuse a stalled disk and finish a dry job" {
+    provide { std.tasks.PoolTasks } {
+        let late = app.patient.late()
+        let gate = std.sync.Shared.new_mutex<Gate>(Gate {})
+        defer std.sync.Shared.release_mutex<Gate>(move gate)
+        let jobs = std.sync.Shared.new<std.sync.Channel<(u64, Job)>>(std.sync.Channel.new<(u64, Job)>(0))
+        let answers = std.sync.Shared.new<std.sync.Channel<(u64, Answer)>>(std.sync.Channel.new<(u64, Answer)>(0))
+        provide { Held(gate) } {
+            scope {
+                let one = fork { jobs.with({ j => answers.with({ a => phone_jobs(j, a, late) }) }) }
+                provide { Lanes(jobs, answers, late) } {
+                    Worker.start(1, .Read)
+                    for _ in 0..2000 {
+                        if (gate.with_mutex { mut g => g.arrived }) { break }
+                        nap()
+                    }
+                    let arrived = gate.with_mutex { mut g => g.arrived }
+                    Worker.give_up(1)
+                    let first = wait()
+                    let stuck = Worker.stuck()
+                    Worker.start(2, .End { id: 2 })
+                    let second = wait()
+                    gate.with_mutex { mut g => g.released = true }
+                    jobs.with({ j => std.sync.Channel.close(j) })
+                    std.tasks.Task.join_ok(move one)
+                    assert arrived
+                    assert stuck && !Worker.stuck()
+                    assert first is .Some((1, .Read { yes: false }))
+                    assert second is .Some((2, .End))
+                }
+            }
+        }
+        std.sync.Shared.release_mutex<app.patient.Late>(move late)
+        let_go(move jobs, move answers)
+    }
+}
