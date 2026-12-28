@@ -646,7 +646,7 @@ priv struct Pair {
 }
 
 priv fn loop_peer() -> ReadyPeer {
-    let connection = bquic.synthetic(move [], 8, false)
+    let connection = bquic.synthetic(move [], 1, false)
     connection.input_closed = false
     ReadyPeer { connection: move connection, stream: bquic.sample(0) }
 }
@@ -670,14 +670,22 @@ priv layer Loopback(link: std.sync.Shared<std.sync.Mutex<Pair>>, caller: bool, r
     }
     fn poll(mut connection: bquic.Connection, changed: bool) {
         link.with_mutex({ mut l => {
-            if caller { l.response.deliver(mut connection) }
-            else { l.request.deliver(mut connection) }
+            if caller {
+                l.request.resume(mut connection)
+                l.response.deliver(mut connection)
+            } else {
+                l.response.resume(mut connection)
+                l.request.deliver(mut connection)
+            }
         } })
     }
     fn flush(mut connection: bquic.Connection) -> bool {
         let wake = link.with_mutex({ mut l =>
-            if caller { l.request.forward(mut connection) }
-            else { l.response.forward(mut connection) }
+            let released = if caller { l.response.consumed(mut connection) }
+                else { l.request.consumed(mut connection) }
+            let sent = if caller { l.request.forward(mut connection) }
+                else { l.response.forward(mut connection) }
+            released || sent
         })
         if wake { remote.wake_owner() }
         false
@@ -717,11 +725,29 @@ test "loopback sends app dial to app accept and exchanges bytes across a half-cl
                 let y = iroh_node.app_accept(right, bh, 1)
                 assert y != 0
                 let byte: Vec<u8> = [0]
-                assert iroh_node.app_write(left, x, [4u8, 5, 6])
-                for expected in 4..7 {
-                    assert iroh_node.app_read(right, y, mut byte) == 1 && byte[0].to_u64() == expected
+                scope {
+                    let writer = fork {
+                        provide { QueuedOwner(hub), PumpWorker } {
+                            let payload: Vec<u8> = []
+                            for i in 0..300 { payload.push((i % 251).to_u8()) }
+                            let ok = iroh_node.app_write(left, x, payload)
+                            iroh_node.app_finish(left, x)
+                            ok
+                        }
+                    }
+                    // Wait until the two-byte app queue and one-byte
+                    // transport window are both full before draining.
+                    let timer = std.time.Timer.start()
+                    while !link.with_mutex({ mut l => l.request.delivered == 3 }) {
+                        if timer.elapsed_ns() > 3_000_000_000 { break }
+                        std.sys.Clock.sleep(std.time.nanos(50_000))
+                    }
+                    assert link.with_mutex({ mut l => l.request.delivered == 3 && l.request.resumed == 2 })
+                    for i in 0..300 {
+                        assert iroh_node.app_read(right, y, mut byte) == 1 && byte[0].to_u64() == i % 251
+                    }
+                    assert std.tasks.Task.join_ok(move writer)
                 }
-                iroh_node.app_finish(left, x)
                 assert iroh_node.app_read(right, y, mut byte) == 0
                 assert iroh_node.app_write(right, y, [8u8, 9])
                 iroh_node.app_finish(right, y)
@@ -735,7 +761,7 @@ test "loopback sends app dial to app accept and exchanges bytes across a half-cl
             assert std.tasks.Task.join_ok(move tx) == 1
             assert std.tasks.Task.join_ok(move rx) == 1
         }
-        assert link.with_mutex({ mut l => l.releases == 2 && l.offer.is_none() })
+        assert link.with_mutex({ mut l => l.releases == 2 && l.offer.is_none() && l.request.delivered == 300 && l.response.delivered == 2 })
         assert !a.live() && !b.live() && hub.close()
     }
 }

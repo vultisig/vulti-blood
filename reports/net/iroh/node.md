@@ -788,14 +788,15 @@ parks. In particular, a finish without payload can reach the other side
 without waiting for another local app call. A flush callback may request
 another immediate turn when it still has runnable work.
 
-The synthetic loopback uses two app registries, two nodes and two worker
-tasks. Only the dial creates an incoming offer. The peer wakes on that
+The initial synthetic loopback used two app registries, two nodes and two
+worker tasks. The backpressure test below extends this exchange.
+Only the dial creates an incoming offer. The peer wakes on that
 offer, accepts the supplied Sync kind and reads three bytes across a
 two-byte queue. The dialer finishes, the accepting app observes EOF,
 then writes two reply bytes and finishes. The dialer reads the reply and
 EOF. Both tasks join, both connections are released and the hub closes.
-The fixture keeps an empty, still-open input distinct from EOF. Each
-direction has eight bytes of synthetic capacity for this one exchange.
+The fixture keeps an empty, still-open input distinct from EOF. The first
+version granted eight bytes of capacity per direction for one exchange.
 
 This exercises the app calls and worker path with an in-memory substitute
 for the connection. It does not exercise real connection establishment,
@@ -847,3 +848,24 @@ source graph check. The contract gate matched 14 of 16 signatures,
 excluding key and start. Debug and release each reported the following.
 
     ok listed=0 picked=19 executed=19 passed=19 failed=0 skipped=0 refused=0
+
+## End-to-end backpressure in the offline fixture
+
+The current loopback grants one byte of transport credit per direction.
+The receiver returns credit only after its worker has copied that byte
+into the two-byte app queue. The peer sees a writable event and can then
+retry. The test forks one 300-byte app write, delays reading until three
+bytes have crossed and only two credits have returned, then drains the
+request one byte at a time. This checks progress after a full receiving
+queue and ordered data past the 256-byte ring boundary. The same two
+runners carry the half-close, reply and final EOF. The fixture checks
+the total bytes delivered in each direction and both connection releases.
+
+These are application-level flow and lifecycle checks on synthetic peers.
+The credit notifications and wakeups replace real transport scheduling.
+This step changes the fixture and tests only. It makes no claim about
+real QUIC congestion control, handshake, relay or device behavior.
+
+Linux Blood 0.0.25 (store #e480e909), one compiler job, passed 19/19
+native debug and 19/19 release. Two additional focused runs with
+`blood test iroh_stream -k 'loopback sends'` each passed 1/1.

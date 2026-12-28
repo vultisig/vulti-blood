@@ -73,7 +73,10 @@ pub fn Connection.event(mut c: Connection) -> Option<Event> {
 /// passes through it. Delivery and acknowledgement are synthetic.
 pub struct Lane {
     priv tx: SendBuffer = SendBuffer {}
-    priv rx: Reassembly = Reassembly { limit: 8 }
+    priv rx: Reassembly = Reassembly { limit: 1 }
+    priv credit: bool = false
+    pub delivered: u64 = 0
+    pub resumed: u64 = 0
     priv ended: bool = false
 }
 
@@ -81,7 +84,7 @@ pub fn Lane.new() -> Lane { Lane {} }
 
 pub fn Lane.forward(mut lane: Lane, mut c: Connection) -> bool {
     if c.sent.is_empty() && c.finishes == 0 { return false }
-    assert !lane.ended && lane.tx.ring.end + c.sent.len() <= 8
+    assert !lane.ended && !has_data_to_send(lane.tx) && c.sent.len() <= 1
     queue_data(mut lane.tx, c.sent)
     c.sent = []
     lane.ended = c.finishes != 0
@@ -99,9 +102,31 @@ pub fn Lane.deliver(mut lane: Lane, mut c: Connection) {
         data_acked(mut lane.tx, range)
     }
     let input = std.bytes.Bytes.new()
-    let length = read_in_order(mut lane.rx, mut input, 8)
+    let length = read_in_order(mut lane.rx, mut input, 1)
+    assert c.input.len() + length <= 1
+    lane.delivered += length
     for i in 0..length { c.input.push(input.view_of()[i]) }
     c.input_closed = lane.ended
     lane.ended = false
     c.post(.Readable { stream: sample(0) })
+}
+
+/// Release one credit only after the receiver has actually copied the
+/// byte into its app queue. A full app queue stalls the next send.
+pub fn Lane.consumed(mut lane: Lane, mut c: Connection) -> bool {
+    if c.offset == 0 { return false }
+    assert c.offset == 1 && c.input.len() == 1 && !lane.credit
+    c.offset = 0
+    c.input = []
+    lane.credit = true
+    true
+}
+
+pub fn Lane.resume(mut lane: Lane, mut c: Connection) {
+    if !lane.credit { return }
+    assert c.room == 0
+    lane.credit = false
+    lane.resumed += 1
+    c.allow(1)
+    c.post(.Writable { stream: sample(0) })
 }
