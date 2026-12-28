@@ -8,7 +8,7 @@ test "short and blocked writes resume on writable without replaying a batch" {
         defer p.stop()
         let .Some(id) = n.dial() else { assert false; return }
         assert p.register(id) && id.connected()
-        let binding = Binding.new(p, id, bquic.Stream { id: 1 })
+        let binding = Binding.new(p, id, bquic.sample(1))
         let c = bquic.synthetic(move [], 2, false)
         defer c.release()
         assert p.write_all(id, [1u8, 2, 3, 4], 0) && p.finish(id)
@@ -36,7 +36,7 @@ test "a full inbound queue leaves transport bytes unread until a consumer frees 
         defer p.stop()
         let .Some(id) = n.dial() else { assert false; return }
         assert p.register(id) && id.connected()
-        let binding = Binding.new(p, id, bquic.Stream { id: 1 })
+        let binding = Binding.new(p, id, bquic.sample(1))
         let c = bquic.synthetic(move [1, 2, 3], 0, false)
         defer c.release()
         assert binding.readable(mut c, 8) == .Progress
@@ -57,7 +57,7 @@ test "transport failures retire the ticket and discard all pending data" {
         defer p.stop()
         let .Some(id) = n.dial() else { assert false; return }
         assert p.register(id) && id.connected()
-        let binding = Binding.new(p, id, bquic.Stream { id: 1 })
+        let binding = Binding.new(p, id, bquic.sample(1))
         let c = bquic.synthetic(move [], 0, true)
         defer c.release()
         assert p.write_all(id, [1u8], 0)
@@ -77,14 +77,14 @@ test "routing retains a readable edge across backpressure and isolates connectio
         let .Some(id) = n.dial() else { assert false; return }
         let .Some(other) = n.dial() else { assert false; return }
         assert p.register(id) && id.connected() && p.register(other) && other.connected()
-        let stream = bquic.Stream { id: 1 }
+        let stream = bquic.sample(1)
         let r = Routes.new(p)
         let sibling = Routes.new(p)
         assert r.bind(id, stream) && !r.bind(other, stream) && sibling.bind(other, stream)
         let c = bquic.synthetic(move [7, 8], 0, false)
         defer c.release()
         assert !r.event(mut c, .Connected)
-        assert !r.event(mut c, .Readable { stream: bquic.Stream { id: 2 } })
+        assert !r.event(mut c, .Readable { stream: bquic.sample(4) })
         assert r.event(mut c, .Readable { stream })
         assert r.input(mut c, 4) == .Progress && r.input(mut c, 4) == .Full
         let .Data { bytes: first } = p.read(id, 1, 0) else { assert false; return }
@@ -107,10 +107,10 @@ test "outgoing work routes by ticket and only writable resumes a paused send" {
         let .Some(id) = n.dial() else { assert false; return }
         assert p.register(id) && id.connected()
         let r = Routes.new(p)
-        let stream = bquic.Stream { id: 1 }
+        let stream = bquic.sample(1)
         let c = bquic.synthetic(move [], 0, false)
         defer c.release()
-        assert r.bind(id, stream) && !r.bind(id, bquic.Stream { id: 2 })
+        assert r.bind(id, stream) && !r.bind(id, bquic.sample(4))
         assert p.write_all(id, [3u8], 0) && p.finish(id)
         assert r.output(mut c, p.next_work(1, 0)) == .Blocked
         c.allow(1)
@@ -128,11 +128,11 @@ test "incoming registration publishes a usable route and rolls back when the pum
         let .Some(p) = iroh_node.Pump.open(n, 1, 2, 2) else { assert false; return }
         defer p.stop()
         let r = Routes.new(p)
-        let stream = bquic.Stream { id: 1 }
+        let stream = bquic.sample(1)
         let .Some(id) = r.incoming(n, .Sync, stream) else { assert false; return }
         assert !id.ready() && r.has(id)
         assert r.incoming(n, .Qr, stream).is_none()
-        assert r.incoming(n, .Qr, bquic.Stream { id: 2 }).is_none()
+        assert r.incoming(n, .Qr, bquic.sample(4)).is_none()
         assert n.accept_for(0, .Qr) is .Interrupted
         let .Some(spare) = n.dial() else { assert false; return }
         assert spare.close()
@@ -155,16 +155,16 @@ test "outgoing admission publishes once and cancellation cannot leave a route be
         let .Some(id) = n.dial() else { assert false; return }
         let .Some(cancelled) = n.dial() else { assert false; return }
         let r = Routes.new(p)
-        let stream = bquic.Stream { id: 1 }
+        let stream = bquic.sample(1)
         assert !r.outgoing(id, stream) && !id.ready() && !r.has(id)
         assert p.register(id) && p.register(cancelled)
-        assert !r.outgoing(id, bquic.Stream { id: 2, direction: .Uni }) && !id.ready()
+        assert !r.outgoing(id, bquic.sample(2)) && !id.ready()
         assert r.outgoing(id, stream) && id.ready() && r.has(id)
         assert !r.outgoing(id, stream) && r.has(id)
         assert !r.outgoing(cancelled, stream) && !cancelled.ready()
         assert cancelled.close()
-        assert !r.outgoing(cancelled, bquic.Stream { id: 3 }) && !r.has(cancelled)
-        assert p.discard(cancelled) && r.incoming(n, .Qr, bquic.Stream { id: 2, direction: .Uni }).is_none()
+        assert !r.outgoing(cancelled, bquic.sample(5)) && !r.has(cancelled)
+        assert p.discard(cancelled) && r.incoming(n, .Qr, bquic.sample(2)).is_none()
         let c = bquic.synthetic(move [], 1, false)
         defer c.release()
         assert p.write_all(id, [7u8], 0) && r.output(mut c, p.next_work(1, 0)) == .Progress
@@ -187,7 +187,7 @@ test "driver handles a readable edge and output across peers and resumes on cons
         defer release_peers(move peers)
         peers.push_linear(d.peer(bquic.synthetic(move [1, 2, 3], 0, false)))
         peers.push_linear(d.peer(bquic.synthetic(move [4], 2, false)))
-        let stream = bquic.Stream { id: 1 }
+        let stream = bquic.sample(1)
         let .Some(a) = peers[0].routes.incoming(n, .Qr, stream) else { assert false; return }
         let .Some(b) = n.dial(.Sync) else { assert false; return }
         assert p.register(b) && peers[1].routes.outgoing(b, stream)
@@ -225,7 +225,7 @@ test "owner events rotate across peers and a paused writer waits without spinnin
         defer release_peers(move peers)
         peers.push_linear(d.peer(bquic.synthetic(move [], 0, false)))
         peers.push_linear(d.peer(bquic.synthetic(move [], 0, false)))
-        let stream = bquic.Stream { id: 1 }
+        let stream = bquic.sample(1)
         peers[0].connection.post(.Connected)
         peers[0].connection.post(.Connected)
         peers[1].connection.post(.Opened { stream })
@@ -259,7 +259,7 @@ test "unrouted work returns to the owner and stream failure leaves no live ticke
         let .Send { batch } = work else { assert false; return }
         assert batch.ticket() == id && p.current(batch)
         peers.push_linear(d.peer(bquic.synthetic(move [], 0, true)))
-        assert peers[0].routes.bind(id, bquic.Stream { id: 1 })
+        assert peers[0].routes.bind(id, bquic.sample(1))
         assert p.complete(batch, 0) && p.writable(id)
         assert d.drive(mut peers, 1, 1) is .Failed { .. }
         assert !id.ready() && !peers[0].routes.has(id)
@@ -293,7 +293,7 @@ priv layer LocalOwner(state: std.sync.Shared<std.sync.Mutex<Hosted>>): Owner nee
         if peer != "test.invalid" { return false }
         let .Some(p) = state.with_mutex({ mut s => s.pump }) else { return false }
         let routes = Routes.new(p)
-        if !routes.outgoing(id, bquic.Stream { id: 1 }) { return false }
+        if !routes.outgoing(id, bquic.sample(1)) { return false }
         state.with_mutex({ mut s => s.routes = .Some(routes) })
         true
     }
@@ -336,7 +336,7 @@ test "app handles drive a paused connection through writable, half-close and EOF
         iroh_node.app_finish(b, c)
         assert d.drive(mut peers, 2, 4) is .Idle
         assert peers[0].connection.sent.is_empty() && peers[0].connection.finishes == 0
-        let stream = bquic.Stream { id: 1 }
+        let stream = bquic.sample(1)
         peers[0].connection.allow(3)
         peers[0].connection.post(.Writable { stream })
         peers[0].connection.post(.Readable { stream })
@@ -396,7 +396,7 @@ test "queued owner wakes a worker to admit an app dial and sweeps retired routes
         let peers = Vec.new_linear<Peer>()
         defer release_peers(move peers)
         peers.push_linear(d.peer(bquic.synthetic(move [4, 5], 4, false)))
-        let stream = bquic.Stream { id: 1 }
+        let stream = bquic.sample(1)
         let token = iroh_node.app_stopper(b)
         let .Some(signal) = p.arm() else { assert false; return }
         let conn = scope {
@@ -466,7 +466,7 @@ priv layer PreparedFixture: Transport {
     fn prepared(peer: str, kind: iroh_node.Kind) -> Option<ReadyPeer> {
         if peer != "test.invalid" { return .None }
         let connection = bquic.synthetic(move [7, 8], 3, false)
-        let stream = bquic.Stream { id: 1 }
+        let stream = bquic.sample(1)
         connection.post(.Connected)
         connection.post(.Readable { stream })
         .Some(ReadyPeer { connection: move connection, stream })
@@ -533,7 +533,7 @@ priv layer AlwaysBusy(token: std.tasks.CancelToken): Transport needs { std.tasks
     fn prepared(peer: str, kind: iroh_node.Kind) -> Option<ReadyPeer> {
         let connection = bquic.synthetic(move [], 0, false)
         connection.post(.Connected)
-        .Some(ReadyPeer { connection: move connection, stream: bquic.Stream { id: 1 } })
+        .Some(ReadyPeer { connection: move connection, stream: bquic.sample(1) })
     }
     fn poll(mut connection: bquic.Connection, changed: bool) {}
     fn flush(mut connection: bquic.Connection) -> bool { false }
@@ -580,7 +580,7 @@ priv layer InboundFixture(counts: std.sync.Shared<std.sync.Mutex<Offers>>): Tran
             if c.taken == 4 { 0u64 } else { c.taken += 1; c.taken }
         })
         if index == 0 { return .None }
-        let stream = bquic.Stream { id: 1, direction: if index == 1 { bquic.Dir.Uni } else { bquic.Dir.Bidi } }
+        let stream = bquic.sample(if index == 1 { 2u64 } else { 1u64 })
         let kind = if index == 3 { iroh_node.Kind.Sync } else { iroh_node.Kind.Qr }
         // A writable failure removes the lone route inside event handling.
         // The slot must be reclaimed before the waiting Sync accept can run.
@@ -589,7 +589,7 @@ priv layer InboundFixture(counts: std.sync.Shared<std.sync.Mutex<Offers>>): Tran
         .Some((kind, ReadyPeer { connection: move connection, stream }))
     }
     fn poll(mut connection: bquic.Connection, changed: bool) {
-        if changed && connection.broken { connection.post(.Writable { stream: bquic.Stream { id: 1 } }) }
+        if changed && connection.broken { connection.post(.Writable { stream: bquic.sample(1) }) }
     }
     fn flush(mut connection: bquic.Connection) -> bool { false }
     fn event(mut connection: bquic.Connection, event: bquic.Event) -> bool { false }
@@ -638,37 +638,17 @@ test "runner reclaims a failed writable peer and admits two incoming kinds throu
 }
 
 /// One fixed-capacity synthetic link. Only an app dial creates a peer.
-priv struct Lane { bytes: Vec<u8> = [], ended: bool = false }
 priv struct Pair {
     offer: Option<iroh_node.Kind> = .None
-    request: Lane = Lane {}
-    response: Lane = Lane {}
+    request: bquic.Lane = bquic.Lane.new()
+    response: bquic.Lane = bquic.Lane.new()
     releases: u64 = 0
 }
 
 priv fn loop_peer() -> ReadyPeer {
     let connection = bquic.synthetic(move [], 8, false)
     connection.input_closed = false
-    ReadyPeer { connection: move connection, stream: bquic.Stream { id: 1 } }
-}
-
-priv fn forward(mut lane: Lane, mut c: bquic.Connection) -> bool {
-    if c.sent.is_empty() && c.finishes == 0 { return false }
-    assert !lane.ended && lane.bytes.len() + c.sent.len() <= 8
-    for byte in c.sent { lane.bytes.push(byte) }
-    c.sent = []
-    lane.ended = c.finishes != 0
-    c.finishes = 0
-    true
-}
-
-priv fn deliver(mut lane: Lane, mut c: bquic.Connection) {
-    if lane.bytes.is_empty() && !lane.ended { return }
-    for byte in lane.bytes { c.input.push(byte) }
-    lane.bytes = []
-    c.input_closed = lane.ended
-    lane.ended = false
-    c.post(.Readable { stream: bquic.Stream { id: 1 } })
+    ReadyPeer { connection: move connection, stream: bquic.sample(0) }
 }
 
 priv layer Loopback(link: std.sync.Shared<std.sync.Mutex<Pair>>, caller: bool, remote: iroh_node.Pump): Transport needs { std.sys.Clock } {
@@ -690,14 +670,14 @@ priv layer Loopback(link: std.sync.Shared<std.sync.Mutex<Pair>>, caller: bool, r
     }
     fn poll(mut connection: bquic.Connection, changed: bool) {
         link.with_mutex({ mut l => {
-            if caller { deliver(mut l.response, mut connection) }
-            else { deliver(mut l.request, mut connection) }
+            if caller { l.response.deliver(mut connection) }
+            else { l.request.deliver(mut connection) }
         } })
     }
     fn flush(mut connection: bquic.Connection) -> bool {
         let wake = link.with_mutex({ mut l =>
-            if caller { forward(mut l.request, mut connection) }
-            else { forward(mut l.response, mut connection) }
+            if caller { l.request.forward(mut connection) }
+            else { l.response.forward(mut connection) }
         })
         if wake { remote.wake_owner() }
         false

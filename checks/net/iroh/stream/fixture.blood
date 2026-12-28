@@ -1,11 +1,7 @@
 /// Only for the isolated stream check. No network or protocol implementation.
 namespace bquic
 
-@derive(Copy, Eq)
-pub struct Stream { pub id: u64, pub direction: Dir = .Bidi }
-@derive(Copy, Eq)
-pub enum Dir { Bidi, Uni }
-pub fn Stream.dir(s: Stream) -> Dir { s.direction }
+pub fn sample(id: u64) -> Stream { Stream { id } }
 pub struct StreamStopped { pub code: u64 }
 pub struct StreamReset { pub code: u64 }
 pub struct Closed {}
@@ -24,7 +20,7 @@ pub linear struct Connection {
 
 pub fn Connection.write(mut c: Connection, s: Stream, data: [u8]) -> u64 fails { StreamStopped, Closed } {
     if c.broken { fail StreamStopped { code: 1 } }
-    if s.id != 1 { fail Closed {} }
+    if s.id() > 1 { fail Closed {} }
     let count = std.num.min(data.len, c.room)
     for i in 0..count { c.sent.push(data[i]) }
     c.room -= count
@@ -33,13 +29,13 @@ pub fn Connection.write(mut c: Connection, s: Stream, data: [u8]) -> u64 fails {
 
 pub fn Connection.writable(mut c: Connection, s: Stream) -> u64 fails { StreamStopped, Closed } {
     if c.broken { fail StreamStopped { code: 1 } }
-    if s.id != 1 { fail Closed {} }
+    if s.id() > 1 { fail Closed {} }
     c.room
 }
 
 pub fn Connection.read(mut c: Connection, s: Stream, mut out: std.bytes.Bytes, max: u64) -> Read fails { StreamReset, Closed } {
     if c.broken { fail StreamReset { code: 1 } }
-    if s.id != 1 { fail Closed {} }
+    if s.id() > 1 { fail Closed {} }
     c.reads += 1
     let count = std.num.min(c.input.len() - c.offset, max)
     for i in 0..count { out.push_byte(c.input[c.offset + i]) }
@@ -48,7 +44,7 @@ pub fn Connection.read(mut c: Connection, s: Stream, mut out: std.bytes.Bytes, m
 }
 
 pub fn Connection.finish(mut c: Connection, s: Stream) {
-    if s.id == 1 { c.finishes += 1 }
+    if s.id() <= 1 { c.finishes += 1 }
 }
 
 pub fn Connection.release(move c: Connection) { let Connection { .. } = move c }
@@ -71,4 +67,41 @@ pub enum Event {
 pub fn Connection.post(mut c: Connection, move event: Event) { c.events.push_back(move event) }
 pub fn Connection.event(mut c: Connection) -> Option<Event> {
     c.events.pop_front()
+}
+
+/// Each test lane has a bounded stream buffer. Only application data
+/// passes through it. Delivery and acknowledgement are synthetic.
+pub struct Lane {
+    priv tx: SendBuffer = SendBuffer {}
+    priv rx: Reassembly = Reassembly { limit: 8 }
+    priv ended: bool = false
+}
+
+pub fn Lane.new() -> Lane { Lane {} }
+
+pub fn Lane.forward(mut lane: Lane, mut c: Connection) -> bool {
+    if c.sent.is_empty() && c.finishes == 0 { return false }
+    assert !lane.ended && lane.tx.ring.end + c.sent.len() <= 8
+    queue_data(mut lane.tx, c.sent)
+    c.sent = []
+    lane.ended = c.finishes != 0
+    c.finishes = 0
+    true
+}
+
+pub fn Lane.deliver(mut lane: Lane, mut c: Connection) {
+    if !has_data_to_send(lane.tx) && !lane.ended { return }
+    // One-byte ranges never straddle the ring boundary.
+    loop {
+        let .Some(range) = take_to_send(mut lane.tx, 1) else { break }
+        let bytes = ring_run(lane.tx.ring, range)
+        add_received_data(mut lane.rx, range.start, bytes) catch { _ => { assert false; return } }
+        data_acked(mut lane.tx, range)
+    }
+    let input = std.bytes.Bytes.new()
+    let length = read_in_order(mut lane.rx, mut input, 8)
+    for i in 0..length { c.input.push(input.view_of()[i]) }
+    c.input_closed = lane.ended
+    lane.ended = false
+    c.post(.Readable { stream: sample(0) })
 }

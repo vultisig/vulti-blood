@@ -819,3 +819,31 @@ An early fixture attempted the failure before the app accepted the
 ticket. The corrected regression signals readiness after accept. It
 reproduced the stalled slot on the previous runner (18/19) and passed
 after the fix (19/19 native debug on Linux Blood 0.0.25).
+
+## Unchanged QUIC buffers in the two-app loopback
+
+The isolated gate now stages four existing bquic files unchanged.
+`stream.blood` supplies stream identifiers and direction checks for all
+tests. The two-app fixture uses client bidirectional stream 0, queues
+bytes in `send_buffer.blood`, takes one-byte ranges from the ring in
+`byte_range.blood`, and delivers them to `reassembly.blood` for ordered
+reads. The fixture acknowledges delivered ranges locally. Only synthetic
+application bytes enter the buffers.
+
+The connection, offer delivery, acknowledgements, event queue and EOF
+remain synthetic. A full connection is outside this offline boundary.
+`blood/net/iroh/quic/connection.blood` exposes `Connection.client` at
+line 267 with a seed and handshake setup. Its private `new_connection`
+at line 311 requires a handshake and initial keys. There is no public
+constructor for a key-free established connection. This test does not
+run protocol packets, TLS, identities, sockets or an endpoint.
+
+The first stage refused a lane literal across a package boundary. A
+fixture-local constructor keeps its fields private.
+
+Both staged copies of all four files matched the checked-in source byte
+for byte. Linux Blood 0.0.25 (store #e480e909) passed the full offline
+source graph check. The contract gate matched 14 of 16 signatures,
+excluding key and start. Debug and release each reported the following.
+
+    ok listed=0 picked=19 executed=19 passed=19 failed=0 skipped=0 refused=0
