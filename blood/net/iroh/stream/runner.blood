@@ -85,11 +85,49 @@ pub fn Runner.run(move runner: Runner, idle_ns: u64) -> u64 needs { Transport, s
 /// inspecting either queue so a simultaneous dial or shutdown is observed.
 /// A long idle timeout or cancellation shuts the node down conservatively.
 pub fn Runner.run_pending(move runner: Runner, idle_ns: u64) -> u64 needs { Transport, DialPreparation, std.sys.Clock } {
+    provide { NoTimer } { runner.run_timed(idle_ns) }
+}
+
+/// The owner advertises its earliest absolute std.sys.Clock.now() deadline
+/// in nanoseconds. Wake the pump when installing an earlier deadline from
+/// another task. Expire all due work through now without blocking.
+pub service ProviderTimer {
+    fn deadline(node: iroh_node.Node) -> Option<u64>
+    fn expire(node: iroh_node.Node, now: u64)
+}
+
+priv layer NoTimer: ProviderTimer {
+    fn deadline(node: iroh_node.Node) -> Option<u64> { .None }
+    fn expire(node: iroh_node.Node, now: u64) {}
+}
+
+/// Ignore an already serviced deadline. A stale provider must not keep
+/// the runner polling the same overdue timestamp.
+priv fn next_alarm(node: iroh_node.Node, mut serviced: Option<u64>) -> Option<u64> needs { ProviderTimer } {
+    let .Some(due) = ProviderTimer.deadline(node) else { serviced = .None; return .None }
+    if serviced is .Some(through) { if due <= through { return .None } }
+    .Some(due)
+}
+
+/// A tie belongs to idle shutdown. Provider wakeups alone do not extend
+/// the node lifetime. Saturating subtraction handles already due work.
+fn park_for(now: u64, idle_from: u64, idle_ns: u64, due: Option<u64>) -> (u64, bool) {
+    let remaining = idle_ns.saturating_sub(now.saturating_sub(idle_from))
+    if due is .Some(at) {
+        let until = at.saturating_sub(now)
+        if until < remaining { return (until, true) }
+    }
+    (remaining, false)
+}
+
+pub fn Runner.run_timed(move runner: Runner, idle_ns: u64) -> u64 needs { Transport, DialPreparation, ProviderTimer, std.sys.Clock } {
     let Runner { hub, node, pump, slots, quantum, passes } = move runner
     let driver = Driver.new(pump)
     let peers = Vec.new_linear<Peer>()
     let pending: Vec<Attempt> = []
     let admitted = 0u64
+    let idle_from = std.sys.Clock.now()
+    let serviced: Option<u64> = .None
     loop {
         // A zero-time wait cannot distinguish cancellation from a normal
         // busy poll. Check before another bounded turn, even without parking.
@@ -120,6 +158,16 @@ pub fn Runner.run_pending(move runner: Runner, idle_ns: u64) -> u64 needs { Tran
         }
         if !done {
             prune(mut pending, pump)
+            // Service deadlines on busy turns too, before polling attempts.
+            if next_alarm(node, mut serviced) is .Some(at) {
+                let now = std.sys.Clock.now()
+                if at <= now && node.live() {
+                    serviced = .Some(now)
+                    ProviderTimer.expire(node, now)
+                    // A timer callback may also retire a pending ticket.
+                    prune(mut pending, pump)
+                }
+            }
             let index = 0u64
             while index < pending.len() {
                 let id = pending[index].id
@@ -184,8 +232,21 @@ pub fn Runner.run_pending(move runner: Runner, idle_ns: u64) -> u64 needs { Tran
                 }
             }
         }
-        let woke = signal.wait(if busy || done { 0u64 } else { idle_ns })
-        if done || (!busy && !woke) { break }
+        if busy || done {
+            let _ = signal.wait(0)
+            if done { break }
+            idle_from = std.sys.Clock.now()
+        } else {
+            // Re-read after callbacks. A provider can arm a new timer in
+            // poll or flush without having to signal its own worker.
+            let due = next_alarm(node, mut serviced)
+            let before = std.sys.Clock.now()
+            let (ns, timer) = park_for(before, idle_from, idle_ns, due)
+            if signal.wait(ns) { idle_from = std.sys.Clock.now() }
+            // A cancelled or unavailable wait can return early. Never
+            // retry a positive timeout against a frozen provider clock.
+            else if !timer || (ns > 0 && std.sys.Clock.now() <= before) { break }
+        }
     }
     provide { QueuedOwner(hub), PumpWorker } { iroh_node.shut(node) }
     for item in pending { if item.started { DialPreparation.cancel(item.id) } }

@@ -901,3 +901,36 @@ Key and start remain excluded. Native debug and release each reported
 the following.
 
     ok listed=0 picked=21 executed=21 passed=21 failed=0 skipped=0 refused=0
+
+## Provider deadlines and shutdown
+
+`Runner.run_timed` accepts a `ProviderTimer` layer together with
+`DialPreparation` and `Transport`. The existing runner entry points
+supply a layer with no deadlines. The provider reports its earliest
+absolute monotonic timestamp in `std.sys.Clock.now()` nanoseconds. It
+must wake the pump when another task installs an earlier deadline, and
+consume all work due through the supplied time on `expire`. Callbacks
+must remain nonblocking. The runner suppresses repeated, already
+serviced timestamps until the provider disarms or advances the timer.
+
+The worker arms its signal before sampling deadlines. It checks for due
+work on busy turns too, then prunes cancelled attempts before polling.
+It samples again after the transport callbacks and parks until the
+earlier of the provider deadline and remaining node idle allowance.
+Idle shutdown wins a tie. A timer wake alone does not extend idle life.
+If a positive timed wait ends without a wake or any clock progress, the
+runner tears down once instead of repeatedly polling a frozen clock.
+
+Synthetic checks cover overdue and saturated timestamps, idle cutoff
+arithmetic, a pending dial that expires while the node stays live, a
+stale alarm offered after expiry, shutdown before a future deadline,
+and stopped clock cleanup. The expiry test leaves the timestamp armed
+and bounds callback counts to detect spinning. The provider rejects the
+expired dial. No connection is fabricated on expiry. These checks exercise
+the scheduler without connecting it to live QUIC recovery or endpoints.
+
+Linux Blood 0.0.25 (store #e480e909), one job, passed the offline
+bquic source graph check and the 14 selected app signatures. Key and
+start remain excluded. Native debug and release each reported this result.
+
+    ok listed=0 picked=25 executed=25 passed=25 failed=0 skipped=0 refused=0
