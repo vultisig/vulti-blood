@@ -13,7 +13,7 @@ pub shareable extern service Mf {
 const NOT_ALLOWED: i32 = 1
 
 /// What the camera that runs has seen. SECRET: `text`.
-pub struct Seen { at: u64 = 0, text: Option<str> = .None, passkey: bool = false, end: bool = false, busy: bool = false }
+pub struct Seen { at: u64 = 0, text: Option<str> = .None, passkey: bool = false, paused: bool = false, end: bool = false, busy: bool = false }
 pub fn Seen.new() -> Seen { Seen {} }
 struct Post { eye: std.sync.Shared<std.sync.Mutex<Seen>>, at: u64, bell: i32 }
 /// `thread`: the box of its thread, which `stop` empties.
@@ -32,7 +32,7 @@ pub fn open(eye: std.sync.Shared<std.sync.Mutex<Seen>>, bell: i32) -> (ui_shell.
     let went: [i32; 1] = [0]
     let at = Mf.open(bell, mut went)
     let run = ui_shell.camera.Running.numbered(at) ?? { free(eye); return (if went[0] == NOT_ALLOWED { ui_shell.jobs.Answer.No } else { .Failed }, .None) }
-    std.sync.Shared.with_mutex<Seen, ()>(eye, |mut s: Seen| { s.at = at; s.text = .None; s.passkey = false; s.end = false })
+    std.sync.Shared.with_mutex<Seen, ()>(eye, |mut s: Seen| { s.at = at; s.text = .None; s.passkey = false; s.paused = false; s.end = false })
     match move std.sys.Thread.spawn(Post { eye: eye.share(), at, bell }, std.sys.Thread.Options { name: .Some("vulti-eye") }, { move p => watch(move p) }) {
         .Ok(t) => match move std.hot.try_box_new_shared<std.sys.Thread<()>>(move t) {
             .Ok(thread) => (.Camera { camera: run }, .Some(Watcher { of: at, thread }))
@@ -51,6 +51,30 @@ pub fn stop(eye: std.sync.Shared<std.sync.Mutex<Seen>>, w: Watcher) needs { Mf, 
     free(eye)
 }
 
+fn ready(s: Seen, at: u64) -> bool {
+    at != 0 && s.at == at && !s.end && !s.paused && !s.passkey && s.text.is_none()
+}
+
+fn offer(mut s: Seen, at: u64, move text: str) -> bool {
+    let code = move text
+    if code.is_empty() || !ready(s, at) { std.text.zeroize(mut code); return false }
+    let bytes = std.bytes.of_str(code)
+    defer bytes.zeroize()
+    if ui_shell.camera.is_passkey_code(bytes) {
+        std.text.zeroize(mut code)
+        s.passkey = true
+    } else { s.text = .Some(move code) }
+    true
+}
+
+fn receive(mut s: Seen, of: u64, on: bool) -> app.host.Said {
+    if of == 0 || s.at != of || s.end { return .No }
+    if s.passkey { s.passkey = false; return .Yes }
+    let .Some(text) = move std.mem.replace(mut s.text, .None) else { return .No }
+    s.paused = !on
+    .Text { text: move text }
+}
+
 /// Five looks a second at most, as the Mac's. After a code no more, until it was told and the next is asked for (`again`).
 fn watch(move p: Post) needs { Mf, std.os.Libc, std.sys.Clock } {
     let Post { eye, at, bell } = move p
@@ -58,18 +82,20 @@ fn watch(move p: Post) needs { Mf, std.os.Libc, std.sys.Clock } {
     let room: Vec<u8> = []
     while !std.sync.Shared.with_mutex<Seen, bool>(eye, |mut s: Seen| -> bool { s.end }) {
         std.sys.Clock.sleep(std.time.Duration { ns: 120000000 })
-        if std.sync.Shared.with_mutex<Seen, bool>(eye, |mut s: Seen| -> bool { s.text.is_some() }) { continue }
+        if std.sync.Shared.with_mutex<Seen, bool>(eye, |mut s: Seen| -> bool { !ready(s, at) }) { continue }
         let size: [u32; 2] = [0; 2]
         let n = Mf.look(at, 80, mut size, mut room)
         if n > room.len().to_i64() { room.zeroize(); room = std.Vec.zeroed_u8(n.to_u64()); n = Mf.look(at, 0, mut size, mut room) }
         if n <= 0 || n > room.len().to_i64() { continue }
         let found = r.desktop(room[0..n.to_u64()], size[0].to_u64(), size[1].to_u64())
+        std.mem.volatile_zero(mut room)
         if move found is .Some(t) {
             let one: Option<str> = .Some(move t)
-            std.sync.Shared.with_mutex<Seen, ()>(eye, |mut s: Seen| {
-                if move std.mem.replace(mut one, .None) is .Some(x) { let y = x; if ui_shell.camera.is_passkey_code(std.bytes.of_str(y)) { std.text.zeroize(mut y); s.passkey = true } else { s.text = .Some(move y) } }
+            let accepted = eye.with_mutex(|mut s: Seen| -> bool {
+                let .Some(x) = move std.mem.replace(mut one, .None) else { return false }
+                offer(mut s, at, move x)
             })
-            ui_shell.bell.rung(bell)
+            if accepted { ui_shell.bell.rung(bell) }
         }
     }
     room.zeroize()
@@ -80,11 +106,7 @@ fn watch(move p: Post) needs { Mf, std.os.Libc, std.sys.Clock } {
 pub fn sees(eye: std.sync.Shared<std.sync.Mutex<Seen>>, of: u64, on: bool) -> app.host.Said needs { Mf } {
     if of == 0 || std.sync.Shared.with_mutex<Seen, u64>(eye, |mut s: Seen| -> u64 { s.at }) != of { return .No }
     Mf.show(of)
-    std.sync.Shared.with_mutex<Seen, app.host.Said>(eye, |mut s: Seen| -> app.host.Said {
-        if s.passkey { s.passkey = false; return .Yes }
-        if s.text is .Some(t) { if !t.is_empty() { let out = vault.text.own(t); if on { if move std.mem.replace(mut s.text, .None) is .Some(x) { let y = x; std.text.zeroize(mut y) } } else { if move std.mem.replace(mut s.text, .Some("")) is .Some(x) { let y = x; std.text.zeroize(mut y) } }; return .Text { text: move out } } }
-        .No
-    })
+    eye.with_mutex(|mut s: Seen| -> app.host.Said { receive(mut s, of, on) })
 }
 
 /// `CameraView`, on the window's thread.

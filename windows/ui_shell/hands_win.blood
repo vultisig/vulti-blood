@@ -53,8 +53,23 @@ pub fn start(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.Shar
     if went { n } else { 0 }
 }
 pub fn answer(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64) -> Option<ui_shell.jobs.Answer> {
+    take_answer(desk, n, false)
+}
+/// Leave and check for a completed answer under the same lock. Otherwise a worker
+/// can publish between them and leave a camera running without an owner.
+fn take_answer(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, leaving: bool) -> Option<ui_shell.jobs.Answer> {
+    if n == 0 { return .None }
     std.sync.Shared.with_mutex<Desk, Option<ui_shell.jobs.Answer>>(desk, |mut d: Desk| -> Option<ui_shell.jobs.Answer> {
         for i in 0..d.came.len() { if d.came[i].n == n { return try { let Out { answer, .. } = d.came.remove(i)?; .Some(move answer) } catch { _ => .None } } }
+        if leaving && !d.left.contains(n) { d.left.push(n) }
+        .None
+    })
+}
+fn delivered(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, move result: ui_shell.jobs.Answer) -> Option<ui_shell.jobs.Answer> {
+    let a = move result
+    std.sync.Shared.with_mutex<Desk, Option<ui_shell.jobs.Answer>>(desk, |mut d: Desk| -> Option<ui_shell.jobs.Answer> {
+        if d.left.contains(n) { d.left.retain { x => x != n }; return .Some(std.mem.replace(mut a, .Failed)) }
+        d.came.push(Out { n, answer: std.mem.replace(mut a, .Failed) })
         .None
     })
 }
@@ -64,8 +79,7 @@ pub fn drop(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.Share
     app.host.plain(move a)
 }
 pub fn leave(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64) {
-    if move answer(desk, n) is .Some(a) { drop(line, desk, move a); return }
-    std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| d.left.push(n))
+    if move take_answer(desk, n, true) is .Some(a) { drop(line, desk, move a) }
 }
 
 fn work(move h: Hand) needs { std.os.Libc, std.sys.Threads, std.sys.Clock, app.device.Codecs, app.camera_win.Mf, app.wifi_win.Wlan } {
@@ -89,11 +103,7 @@ fn work(move h: Hand) needs { std.os.Libc, std.sys.Threads, std.sys.Clock, app.d
             })
             if one is .Some(w) { app.camera_win.stop(eye, w) }
         } else { a = provide { app.device.Wic, app.device.Http } { done(move job) } }
-        let late = std.sync.Shared.with_mutex<Desk, Option<ui_shell.jobs.Answer>>(desk, |mut d: Desk| -> Option<ui_shell.jobs.Answer> {
-            if d.left.contains(n) { d.left.retain { x => x != n }; return .Some(std.mem.replace(mut a, .Failed)) }
-            d.came.push(Out { n, answer: std.mem.replace(mut a, .Failed) })
-            .None
-        })
+        let late = delivered(desk, n, move a)
         if move late is .Some(x) { drop(line, desk, move x) }
         ui_shell.bell.rung(bell)
     }
