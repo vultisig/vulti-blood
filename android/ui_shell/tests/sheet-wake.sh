@@ -11,15 +11,22 @@ echo 'Package { name: "app", src: ".", caps: [] }' > package.blood
     echo 'namespace app'
     sed -n '/^@derive(Copy, Eq) enum SheetWake /p; /^fn SheetWake.request(/,/^}/p' "$here/../sheet_host.blood"
 } > wake.blood
-cp "$here/sheet_wake_tests.blood" .
+{
+    echo 'namespace app.phone'
+    sed -n '/^const WAKE:/p; /^fn big(/p; /^pub fn wake(/,/^}/p; /^pub fn woke(/,/^}/p' "$here/../phone.blood" | sed 's/ needs { Java }//'
+} > phone.blood
+cp "$here/sheet_wake_tests.blood" "$here/phone_wake_tests.blood" .
 blood test
 # Exercise Phone.ask's WAKE arm against a recording Handler.
 cat > Wake.java <<'JAVA'
 import java.nio.ByteBuffer;
+import java.util.Arrays;
 class BloodView {
     int callbacks;
+    byte[] last;
     boolean postEvent(int what, byte[] payload) {
-        assert what == Wake.WOKE && payload == null;
+        assert what == Wake.WOKE;
+        last = payload;
         callbacks++;
         return true;
     }
@@ -55,8 +62,13 @@ cat >> Wake.java <<'JAVA'
         drawn = new BloodView();
         main.next.run();
         assert first.callbacks == 1 && drawn.callbacks == 0 && view.callbacks == 0;
-        assert ask(WAKE, delay, new byte[0]) != null;
+        assert first.last == null;
+        long due = 0x0102030405060708L;
+        byte[] packet = ByteBuffer.allocate(16).putLong(400).putLong(due).array();
+        assert ask(WAKE, packet, new byte[0]) != null;
+        Arrays.fill(packet, (byte) 0);
         main.next.run();
+        assert view.last.length == 8 && ByteBuffer.wrap(view.last).getLong() == due;
         assert view.callbacks == 1 && first.callbacks == 1 && drawn.callbacks == 0;
         System.out.println("Wake delivery, rejection and view ownership passed");
     }

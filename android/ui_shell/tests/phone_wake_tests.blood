@@ -1,0 +1,42 @@
+namespace app.phone
+
+// The recording host accepts idle checks and polls. It refuses a 1 ms
+// request and treats any other post (including a duplicate) as a failure.
+fn asked(what: i32, a: [u8], b: [u8]) -> Option<Vec<u8>> {
+    assert what == WAKE && a.len() == 16 && b.len() == 0
+    let ms: u64 = 0
+    let due: u64 = 0
+    for i in 0..8u64 {
+        ms = (ms << 8) | a[i].to_u64()
+        due = (due << 8) | a[i + 8].to_u64()
+    }
+    if ms == 1 { return .None }
+    assert (ms == 30000 && due == 30000) || (ms == 100 && (due == 29950 || due == 30050))
+    .Some([])
+}
+
+test "an older idle callback cannot clear a newer poll" {
+    let next: u64 = 0
+    wake(mut next, 0, 30000)
+    assert next == 30000
+    wake(mut next, 29850, 100)
+    assert next == 29950
+    assert woke(mut next, big(29950))
+    wake(mut next, 29950, 100)
+    assert !woke(mut next, big(30000))
+    wake(mut next, 30000, 100)
+    assert next == 30050
+    assert woke(mut next, big(30050))
+    assert !woke(mut next, big(30050))
+}
+
+test "rejected requests and malformed callbacks preserve the full deadline" {
+    let next: u64 = 4294967297
+    wake(mut next, 0, 1)
+    wake(mut next, 0, 0)
+    assert !woke(mut next, [])
+    assert !woke(mut next, big(1))
+    assert woke(mut next, big(4294967297))
+    wake(mut next, 0, 1)
+    assert next == 0
+}

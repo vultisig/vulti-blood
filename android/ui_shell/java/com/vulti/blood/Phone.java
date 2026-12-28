@@ -107,7 +107,9 @@ final class Phone {
                 case WAKE: {
                     // Whoever asks is woken: the app's own view, or the sheet over another app.
                     BloodView v = b.length > 0 ? drawn : view;
-                    return yes(v != null && main.postDelayed(() -> v.postEvent(WOKE, null), read(a).getLong()));
+                    // JNI wipes the request on return. Only the main view sends a deadline.
+                    byte[] stamp = a.length == 16 ? Arrays.copyOfRange(a, 8, 16) : null;
+                    return yes(v != null && main.postDelayed(() -> v.postEvent(WOKE, stamp), read(a).getLong()));
                 }
                 case RING: tell(RANG); return yes(true);
                 case SETTINGS: return yes(go(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.getPackageName(), null))));
