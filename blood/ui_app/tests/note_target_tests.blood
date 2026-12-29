@@ -1,0 +1,58 @@
+namespace app
+
+fn draw_note_targets(s: App, mut v: ui.View<Msg>) {
+    v.col("note", ui.Box.fill()) { mut v =>
+        draw_tools(s, mut v, app.look.ink(false))
+        v.spacer("editor", .Fill, .Fill)
+    }
+}
+
+test "Note tools keep their phone targets and leave space for the editor" {
+    for os in [app.os.Os.Ios, .Android, .Mac, .Windows, .Linux] {
+        let s = App.new(app.words.Words.english())
+        s.words.os = os
+        let side: f32 = if os == .Ios { 44.0 } else { 48.0 }
+        for (width, height) in [(320.0f32, 580.0f32), (390.0, 640.0), (600.0, 300.0), (320.0, 160.0), (240.0, 460.0)] {
+            if !os.phone() && width < 390.0 { continue }
+            s.w = width
+            s.h = height
+            let scene = ui.Scene.open<Msg>(128, width, height)
+            scene.prefer(.Instant)
+            let sh = ui.FakeShell {}
+            let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_note_targets)
+            let note = ui.key("note")
+            let editor = scene.rect_of(note.child("editor")) ?? ui.Rect.zero()
+            let rows: f32 = if width >= 600.0 || height < 180.0 { 1.0 } else { 2.0 }
+            let top = if os.phone() { side * rows } else { 46.0 }
+            assert editor.y == top && editor.h == height - top
+            let bar = if os.phone() { note.child("format") } else { note }
+            let visible: u64 = 0
+            for tool in TOOLS {
+                let k = bar.child("tools").child(tool.1).child("do")
+                let r = scene.rect_of(k) ?? ui.Rect.zero()
+                if os.phone() { assert r.w >= side && r.h == side }
+                else { assert r.h == 34.0 && r.w <= 40.0 }
+                assert r.x >= 0.0 && r.x + r.w <= width + 0.01
+                // Clipped rows have layout bounds but no active pointer route.
+                if r.y >= top { continue }
+                let .Some(id) = scene.control(k) else { assert false; return }
+                assert scene.pick(.Control, r.x + 0.5, r.y + 0.5) == .Some(id)
+                assert scene.pick(.Control, r.x + r.w - 0.5, r.y + r.h - 0.5) == .Some(id)
+                visible += 1
+            }
+            assert visible == (if height == 160.0 { 6u64 } else if width == 240.0 { 8u64 } else { 12u64 })
+            if visible < 12 {
+                // The hidden row must scroll into reach without moving the editor.
+                let .Some(range) = scene.scroll_range(1.0, 1.0) else { assert false; return }
+                assert range.most == side
+                assert scene.eph.scroll_by(bar, side, range.most, 1u64)
+                scene.invalidate()
+                let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_note_targets)
+                let last = bar.child("tools").child("Picture").child("do")
+                let .Some(id) = scene.control(last) else { assert false; return }
+                assert scene.pick(.Control, width - 1.0, top - 1.0) == .Some(id)
+                assert (scene.rect_of(note.child("editor")) ?? ui.Rect.zero()).y == top
+            }
+        }
+    }
+}

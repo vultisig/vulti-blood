@@ -459,21 +459,54 @@ fn draw_note(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         v.scroll("text", ui.Box.fill()) { mut v =>
             // The text begins 28 and 20 points in, and 5 more that AppKit leaves beside each line.
             let st = v.style(ui.Style { bg: .Some(c.surface), pad: ui.Insets.xy(33.0, 20.0) })
-            v.rich_editor("in", s.t("Text"), t, ui.RichSpec { width: s.w, min_h: std.num.max(s.h - 98.0, 0.0), base: ui.RichBase { size: 14.0, ink: c.text }, style: st, caret: .Some(c.primary) }, |move change| .Items { msg: .Note { msg: .Change { change: move change } } })
+            v.rich_editor("in", s.t("Text"), t, ui.RichSpec { width: s.w, min_h: std.num.max(s.h - 52.0 - note_bar_height(s), 0.0), base: ui.RichBase { size: 14.0, ink: c.text }, style: st, caret: .Some(c.primary) }, |move change| .Items { msg: .Note { msg: .Change { change: move change } } })
         }
     }
 }
 
-/// `NoteFormatBar`: twelve of 40 by 34, 2 between them; narrower where the window is, which the Swift scrolls.
+// Keep the twelve tools in complete rows. The same identifiers and
+// commands survive rotation and a change of the available keyboard space.
+fn note_columns(s: App, side: f32) -> u64 {
+    for n in [12u64, 6, 4, 3, 2] { if s.w >= n.to_f32() * side { return n } }
+    1
+}
+
+fn note_target(s: App) -> f32 { if s.words.os == .Ios { 44.0 } else { 48.0 } }
+
+fn note_bar_height(s: App) -> f32 {
+    if !s.words.os.phone() { return 46.0 }
+    let side = note_target(s)
+    let rows = 12 / note_columns(s, side)
+    // Leave the editor room when a keyboard reduces the viewport.
+    let visible = if s.h >= 52.0 + 3.0 * side { 2u64 } else { 1u64 }
+    side * std.num.min(rows, visible).to_f32()
+}
+
 fn draw_tools(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    let w = std.num.min((s.w - 32.0 - 22.0) / 12.0, 40.0)
-    v.row("tools", ui.Box { style: v.style(ui.Style { bg: .Some(c.head) }), gap: 2.0, pad: ui.Insets.xy(16.0, 6.0) }) { mut v =>
-        for t in TOOLS {
-            v.stack(t.1, ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: 34.0 } }) { mut v =>
-                let st = v.style(ui.Style { radius: 6.0, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.12)), pressed_bg: .Some(c.primary.with_alpha(0.2)) })
-                v.button_box("do", s.t(t.1), .Fill, .Fill, st, .Items { msg: .Note { msg: .Tool { tool: t.0 } } })
-                v.row("face", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol_as(mut v, "sign", t.2, app.look.BODY, 1u8, c.primary) }
+    let style = v.style(ui.Style { bg: .Some(c.head) })
+    if s.words.os.phone() {
+        let side = note_target(s)
+        let tracks: Vec<ui.GridTrack> = []
+        for _ in 0..note_columns(s, side) { tracks.push(.Fr { n: 1.0 }) }
+        v.scroll("format", ui.Box { w: .Fill, h: .Fixed { pt: note_bar_height(s) }, style }) { mut v =>
+            v.grid("tools", ui.Box { w: .Fill, h: .Hug }, tracks.view_of()) { mut v =>
+                note_buttons(s, mut v, c, ui.Box { w: .Fill, h: .Fixed { pt: side } })
             }
+        }
+        return
+    }
+    let w = std.num.min((s.w - 32.0 - 22.0) / 12.0, 40.0)
+    v.row("tools", ui.Box { style, gap: 2.0, pad: ui.Insets.xy(16.0, 6.0) }) { mut v =>
+        note_buttons(s, mut v, c, ui.Box.fixed(w, 34.0))
+    }
+}
+
+fn note_buttons(s: App, mut v: ui.View<Msg>, c: app.look.Ink, box: ui.Box) {
+    for t in TOOLS {
+        v.stack(t.1, box) { mut v =>
+            let st = v.style(ui.Style { radius: 6.0, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.12)), pressed_bg: .Some(c.primary.with_alpha(0.2)) })
+            v.button_box("do", s.t(t.1), .Fill, .Fill, st, .Items { msg: .Note { msg: .Tool { tool: t.0 } } })
+            v.row("face", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol_as(mut v, "sign", t.2, app.look.BODY, 1u8, c.primary) }
         }
     }
 }
