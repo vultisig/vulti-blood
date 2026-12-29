@@ -35,9 +35,9 @@ mv "$shell/wait_tests.blood" "$shell/wait_phone.blood"
 mkdir -p "$to/app/android" "$to/app/mac"
 cp "$ui/ui_host_abi.h" "$ui/ui_host_abi_gen.h" "$ui/ui_clips.h" "$ui/ui_icons.h" "$to/app/"; cp "$ui/mac/ui_types.h" "$to/app/mac/"
 cp "$ui/android/AndroidApp.h" "$to/app/android/"; cp -R "$ui/android/host" "$to/app/android/"
-cp "$here/uname.c" "$here/phone.c" "$to/app/android/"
+cp "$here/phone.c" "$to/app/android/"
 # EMULATOR=1: also what an x86-64 emulator needs that translates arm64 code; emulator/f16.py puts it to use in the finished library.
-if [ -n "${EMULATOR:-}" ]; then
-    cp "$here/emulator/f16.c" "$here/emulator/f16.S" "$to/app/android/"
-    sed -i 's#"android/phone.c"\]#"android/phone.c", "android/f16.c", "android/f16.S"]#' "$to/app/package.blood"
+if [ "${EMULATOR:-0}" = 1 ]; then
+    cp "$here/uname.c" "$here/emulator/f16.c" "$here/emulator/f16.S" "$to/app/android/"
+    sed -i 's#"android/phone.c"\]#"android/phone.c", "android/uname.c", "android/f16.c", "android/f16.S"]#' "$to/app/package.blood"
 fi
