@@ -107,7 +107,20 @@ fn follow(mut s: app.App, to: str, window: bool) {
 /// A word, or a part of one: what stands before it without a space belongs to it.
 struct Bit { text: str, look: app.help.Look, to: str, glued: bool }
 
-@derive(Copy, Eq) enum HelpLayout { Inline, Desktop, Touch }
+@derive(Copy, Eq) enum HelpLayout { Inline, Desktop, Ios, Android }
+
+fn help_layout() -> HelpLayout {
+    match app.this_os.OS {
+        .Ios => HelpLayout.Ios,
+        .Android => HelpLayout.Android,
+        .Linux | .Windows => HelpLayout.Desktop,
+        _ => HelpLayout.Inline,
+    }
+}
+
+fn HelpLayout.target(layout: HelpLayout) -> f32 {
+    match layout { .Ios => 44.0, .Android => 48.0, _ => 0.0 }
+}
 
 fn bits(line: str, wrap: bool) -> Vec<Bit> {
     let out: Vec<Bit> = []
@@ -137,7 +150,7 @@ fn face(l: app.help.Look, bold: bool) -> u8 { match l { .Code => ui.FACE_MONO, .
 /// Space before each run, its text, style, destination and any wrapped width.
 fn lines(mut v: ui.View<app.Msg>, line: str, pt: f32, bold: bool, room: f32, layout: HelpLayout) -> Vec<Vec<(f32, str, app.help.Look, str, f32)>> {
     let wrap = layout != .Inline
-    let minimum = if layout == .Touch { 48.0f32 } else { 1.0 }
+    let minimum = std.num.max(layout.target(), 1.0)
     let all = bits(line, wrap)
     let space = v.measure_text(" ", app.look.font(pt, if bold { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }))
     let out: Vec<Vec<(f32, str, app.help.Look, str, f32)>> = [[]]
@@ -191,8 +204,7 @@ fn lines(mut v: ui.View<app.Msg>, line: str, pt: f32, bold: bool, room: f32, lay
 
 /// One text of the pages. A reader has it whole, and its links one by one.
 fn words(mut v: ui.View<app.Msg>, key: str, line: str, pt: f32, bold: bool, color: ui.Color, room: f32, window: bool, c: app.look.Ink) {
-    let layout = match app.this_os.OS { .Android => HelpLayout.Touch, .Linux | .Windows => HelpLayout.Desktop, _ => HelpLayout.Inline }
-    draw_words(mut v, key, line, pt, bold, color, room, window, c, layout)
+    draw_words(mut v, key, line, pt, bold, color, room, window, c, help_layout())
 }
 
 fn draw_words(mut v: ui.View<app.Msg>, key: str, line: str, pt: f32, bold: bool, color: ui.Color, room: f32, window: bool, c: app.look.Ink, layout: HelpLayout) {
@@ -210,7 +222,7 @@ fn draw_words(mut v: ui.View<app.Msg>, key: str, line: str, pt: f32, bold: bool,
                         v.text_box("t$n", text, .Fixed { pt: width }, .Hug, st)
                         v.decorative()
                     } else if width > 0.0 {
-                        let height = if layout == .Touch { 48.0f32 } else { pt * 1.4 }
+                        let height = if layout == .Desktop { pt * 1.4 } else { layout.target() }
                         let pad = std.num.max(0.0, (height - app.look.line_of(pt)) / 2.0)
                         let st = v.style(ui.Style { font: app.look.font(pt, face(look, bold)), color: .Some(c.primary), pad: ui.Insets.xy(0.0, pad), hover_bg: if layout == .Desktop { .Some(c.primary.with_alpha(0.12)) } else { .None }, pressed_bg: .Some(c.primary.with_alpha(0.12)) })
                         v.text_box("t$n", text, .Fixed { pt: width }, .Hug, st)
@@ -255,9 +267,10 @@ fn draw_blocks(mut v: ui.View<app.Msg>, key: str, all: [app.help.Block], room: f
                                 if x == 0 { words(mut v, "first", rows[n][0], size.callout, true, c.text, room - 24.0, window, c); continue }
                                 let name = if x < head.len() { head[x].clone() } else { "" }
                                 let side = std.num.min(v.measure_text(name, app.look.font(size.callout, ui.FACE_REGULAR)) + 12.0, (room - 24.0) / 2.0)
-                                // On a very narrow Android pane the title can take
+                                // On a narrow phone pane the title can take
                                 // more than the space left beside one touch target.
-                                if app.this_os.OS == .Android && room - 24.0 - side < 48.0 {
+                                let target = help_layout().target()
+                                if target > 0.0 && room - 24.0 - side < target {
                                     v.col_ix(x, ui.Box { w: .Fill }) { mut v =>
                                         v.text_box("name", name, .Fill, .Hug, v.style(ui.Style { font: app.look.font(size.callout, ui.FACE_REGULAR), color: .Some(c.soft) }))
                                         words(mut v, "value", rows[n][x], size.callout, false, c.text, room - 24.0, window, c)

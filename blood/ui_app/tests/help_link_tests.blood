@@ -1,6 +1,6 @@
 namespace app.system
 
-struct LinkSample { room: f32, pt: f32, touch: bool = true, window: bool = false, routes: Vec<str> = [] }
+struct LinkSample { room: f32, pt: f32, layout: HelpLayout = .Android, window: bool = false, routes: Vec<str> = [] }
 
 const LONG_LINK: str = "So funktioniert die Hilfe auf einem anderen Gerät"
 const SINGLE_LINK: str = "DatenschutzerklärungfürweitereGeräte"
@@ -8,10 +8,10 @@ const SINGLE_LINK: str = "DatenschutzerklärungfürweitereGeräte"
 fn draw_link_sample(s: LinkSample, mut v: ui.View<app.Msg>) {
     let c = app.look.ink(false)
     v.col("card", ui.Box { w: .Fill, gap: 8.0, pad: ui.Insets.all(12.0) }) { mut v =>
-        draw_words(mut v, "short", "[A](privacy)[B](terms)", s.pt, false, c.word, s.room, false, c, if s.touch { .Touch } else { .Inline })
-        if s.touch {
-            draw_words(mut v, "intro", "Zur **Info**: [$LONG_LINK](#test).", s.pt, false, c.word, s.room, false, c, .Touch)
-            draw_words(mut v, "plain", "[$SINGLE_LINK](#other)", s.pt, false, c.word, s.room, false, c, .Touch)
+        draw_words(mut v, "short", "[A](privacy)[B](terms)", s.pt, false, c.word, s.room, false, c, s.layout)
+        if s.layout != .Inline {
+            draw_words(mut v, "intro", "Zur **Info**: [$LONG_LINK](#test).", s.pt, false, c.word, s.room, false, c, s.layout)
+            draw_words(mut v, "plain", "[$SINGLE_LINK](#other)", s.pt, false, c.word, s.room, false, c, s.layout)
         }
     }
 }
@@ -22,9 +22,17 @@ fn heard_link_sample(mut s: LinkSample, move msg: app.Msg, move cmds: ui.Cmds<ap
 }
 
 test "Android Docs keeps a single full name and distinct targets inside narrow table cards" {
-    for room in [88.0f32, 102.0, 196.0, 276.0] {
+    check_phone_links(.Android, 48.0)
+}
+
+test "iOS Docs keeps a single full name and distinct targets inside narrow table cards" {
+    check_phone_links(.Ios, 44.0)
+}
+
+fn check_phone_links(layout: HelpLayout, side: f32) {
+    for room in [87.0f32, 88.0, 96.0, 102.0, 196.0, 276.0] {
         for pt in [12.0f32, 15.0, 24.0] {
-            let s = LinkSample { room, pt }
+            let s = LinkSample { room, pt, layout }
             let scene = ui.Scene.open<app.Msg>(160, room + 24.0, 2200.0)
             let shell = ui.FakeShell {}
             let _ = scene.step_with(s, mut shell, ui.OutlineText {}, draw_link_sample)
@@ -42,10 +50,10 @@ test "Android Docs keeps a single full name and distinct targets inside narrow t
                 let i = found.len()
                 assert i < 4 && name == names[i]
                 let hit = scene.rect_of(key) ?? ui.Rect.zero()
-                assert hit.w >= 48.0 && hit.h >= 48.0
+                assert hit.w >= side && hit.h >= side
                 assert hit.x >= 12.0 && hit.x + hit.w <= room + 12.01
                 assert hit.y >= 12.0 && hit.y + hit.h <= 2188.0
-                if i >= 2 && room == 88.0 { assert hit.h > 48.0 }
+                if i >= 2 && room == 88.0 { assert hit.h > side }
                 for old in found {
                     assert hit.x >= old.x + old.w || old.x >= hit.x + hit.w || hit.y >= old.y + old.h || old.y >= hit.y + hit.h
                 }
@@ -59,7 +67,7 @@ test "Android Docs keeps a single full name and distinct targets inside narrow t
                 assert s.routes.len() == i + 1 && s.routes[i] == targets[i]
             }
             assert found.len() == 4
-            if room < 96.0 { assert found[1].y >= found[0].y + found[0].h }
+            if room < 2.0 * side { assert found[1].y >= found[0].y + found[0].h }
             else { assert found[1].y == found[0].y }
         }
     }
@@ -78,7 +86,7 @@ fn draw_desktop_links(s: LinkSample, mut v: ui.View<app.Msg>) {
 test "desktop Help wraps a single named keyboard target and contains long words" {
     for room in [88.0f32, 196.0, 460.0] {
         for window in [true, false] {
-            let s = LinkSample { room, pt: 14.0, touch: false, window }
+            let s = LinkSample { room, pt: 14.0, layout: .Desktop, window }
             let scene = ui.Scene.open<app.Msg>(160, room, 1600.0)
             let shell = ui.FakeShell {}
             let _ = scene.step_with(s, mut shell, ui.OutlineText {}, draw_desktop_links)
@@ -114,8 +122,8 @@ test "desktop Help wraps a single named keyboard target and contains long words"
     }
 }
 
-test "Apple hosts retain small inline Docs controls" {
-    let s = LinkSample { room: 196.0, pt: 12.0, touch: false }
+test "Mac retains small inline Docs controls" {
+    let s = LinkSample { room: 196.0, pt: 12.0, layout: .Inline }
     let scene = ui.Scene.open<app.Msg>(64, 220.0, 160.0)
     let shell = ui.FakeShell {}
     let _ = scene.step_with(s, mut shell, ui.OutlineText {}, draw_link_sample)
@@ -137,7 +145,16 @@ fn draw_link_table(s: LinkSample, mut v: ui.View<app.Msg>) {
 
 test "Android Docs table leaves space for a link even at minimum column width" {
     if app.this_os.OS != .Android { return }
-    for room in [80.0f32, 102.0, 119.0, 120.0, 280.0] {
+    check_table_links(48.0)
+}
+
+test "iOS Docs table leaves space for a link even at minimum column width" {
+    if app.this_os.OS != .Ios { return }
+    check_table_links(44.0)
+}
+
+fn check_table_links(side: f32) {
+    for room in [80.0f32, 102.0, 111.0, 112.0, 119.0, 120.0, 280.0] {
         let s = LinkSample { room, pt: 12.0 }
         let scene = ui.Scene.open<app.Msg>(120, room, 640.0)
         let shell = ui.FakeShell {}
@@ -150,7 +167,7 @@ test "Android Docs table leaves space for a link even at minimum column width" {
         for n in nodes {
             if n.role != ui.engine.Role.Link.raw() { continue }
             let hit = scene.rect_of(ui.Id { bits: n.id }) ?? ui.Rect.zero()
-            assert hit.w >= 48.0 && hit.h >= 48.0
+            assert hit.w >= side && hit.h >= side
             assert hit.x >= 12.0 && hit.x + hit.w <= room - 11.99
             assert hit.y >= 12.0 && hit.y + hit.h <= 628.0
             found.push(hit)
