@@ -179,6 +179,19 @@ fn board_bitmap(mut b: [u8], complete: bool = false) -> bool {
     true
 }
 
+// Both Windows TIFF formats contain an encoded file, without a BMP header.
+// Require the first classic TIFF directory to fit. WIC validates its entries
+// and decodes the first frame with the same bounds as a file selection.
+fn board_tiff(b: [u8]) -> bool {
+    if b.len() < 8 || b.len() >= 1 << 28 { return false }
+    let little = std.bytes.eq(b[0..4], b"II*\0")
+    if !little && !std.bytes.eq(b[0..4], b"MM\0*") { return false }
+    let at = (if little { std.bytes.load_u32_le(b, 4) } else { std.bytes.load_u32_be(b, 4) }).to_u64()
+    if at < 8 || at % 2 != 0 || at > b.len() - 6 { return false }
+    let count = (if little { std.bytes.load_u16_le(b, at) } else { std.bytes.load_u16_be(b, at) }).to_u64()
+    count != 0 && count * 12 <= b.len() - at - 6
+}
+
 /// `Now.Pasted`: a password that this app or another copied may lie there, so it is asked only when the person presses Paste.
 pub fn pasted() -> app.host.Said needs { Codecs } {
     let at: [u64; 1] = [0]
@@ -188,6 +201,7 @@ pub fn pasted() -> app.host.Said needs { Codecs } {
         if b.len() >= 2 && b[0] == 66 && b[1] == 77 && !board_bitmap(mut b, true) { b.zeroize(); return .No }
         return .Photo { bytes: move b }
     }
+    if kind == 4 && board_tiff(b) { return .Photo { bytes: move b } }
     if kind == 3 && board_bitmap(mut b) { return .Photo { bytes: move b } }
     if kind != 1 { b.zeroize(); return .No }
     defer b.zeroize()

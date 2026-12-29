@@ -121,7 +121,7 @@ uint64_t vp_longest(const uint8_t *b, uint64_t n) {
     COM({ Mem *m = memory(b, n); IWICImagingFactory *f = codecs(); IWICBitmapFrameDecode *p = m && f ? first(f, &m->i) : NULL; UINT w, h; if (p && sized((IWICBitmapSource *)p, &w, &h)) r = max(w, h);
         END(IWICBitmapFrameDecode, p); END(IWICImagingFactory, f); if (m) IStream_Release(&m->i); })
 }
-// ---- What lies on the clipboard. 1: text, UTF-8; 2: an image file, 3: a DIB with room for its file header. The answer is the caller's to take. SECRET, both.
+// ---- What lies on the clipboard. 1: text, UTF-8; 2: an image file, 3: a DIB with room for its file header, 4: TIFF. The answer is the caller's to take. SECRET, both.
 static HANDLE on_board(UINT f, SIZE_T *n) { HANDLE h = GetClipboardData(f); *n = h ? GlobalSize(h) : 0; return *n ? h : NULL; }
 int32_t vp_board(uint64_t *out, uint64_t one) {
     if (one != 1) return 0;
@@ -156,18 +156,24 @@ int32_t vp_board(uint64_t *out, uint64_t one) {
         const wchar_t *names[] = {L"PNG", L"image/png", L"JFIF", L"image/jpeg", L"GIF", L"image/gif",
                                   L"WebP", L"image/webp", L"image/bmp", L"image/x-ms-bmp"};
         const size_t count = sizeof(names) / sizeof(names[0]);
-        for (size_t i = 0; i < count + 2 && !kind; i++) {
-            UINT f = i < count ? RegisterClipboardFormatW(names[i]) : i == count ? CF_DIB : CF_DIBV5;
+        // Keep existing image preferences. Scanners may offer only a TIFF.
+        for (size_t i = 0; i < count + 4 && !kind; i++) {
+            UINT f;
+            if (i < count) f = RegisterClipboardFormatW(names[i]);
+            else if (i == count) f = CF_DIB;
+            else if (i == count + 1) f = CF_DIBV5;
+            else if (i == count + 2) f = CF_TIFF;
+            else f = RegisterClipboardFormatW(L"image/tiff");
             if (!f || !(h = on_board(f, &n)) || n >= 1u << 28) continue;
             const uint8_t *p = GlobalLock(h);
             if (!p) continue;
-            size_t extra = i < count ? 0 : 14;
+            size_t extra = f == CF_DIB || f == CF_DIBV5 ? 14 : 0;
             uint8_t *b = malloc(n + extra);
             if (b) {
                 if (extra) memset(b, 0, extra);
                 memcpy(b + extra, p, n);
                 *out = given(b, n + extra, 0, 0);
-                if (*out) kind = extra ? 3 : 2;
+                if (*out) kind = extra ? 3 : i < count ? 2 : 4;
             }
             GlobalUnlock(h);
         }
