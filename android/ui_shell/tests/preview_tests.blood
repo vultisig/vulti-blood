@@ -568,3 +568,61 @@ test "a short UTF-16 page uses the same malformed-unit policy as the file detail
     assert s.items.preview.text.is_none()
     close_preview(mut s)
 }
+
+test "retry only the failed image or PDF page with a new request" {
+    for name in ["example.png", "example.pdf", "example.txt"] {
+        let s = model(name)
+        let part = if name == "example.pdf" { 2u64 } else { 0u64 }
+        request_preview(mut s, part)
+        let old = s.items.preview.key.clone()
+        preview_retry(mut s, old)
+        assert s.last_job == 1
+        no_picture(mut s, old)
+        preview_retry(mut s, old)
+        if name == "example.txt" {
+            assert s.last_job == 1
+            close_preview(mut s)
+            continue
+        }
+        let next = s.items.preview.key.clone()
+        assert next != old && s.items.preview.part == part && s.last_job == 2
+        assert !s.items.pictures.none.contains(old) && s.items.pictures.asked.contains(next)
+        preview_retry(mut s, old)
+        preview_retry(mut s, next)
+        preview_read(mut s, old.clone(), [1])
+        assert s.last_job == 2 && s.page == 0 && s.image == 0
+        preview_read(mut s, next.clone(), [2])
+        if name == "example.pdf" { assert s.page == 2048 && s.index == 2 }
+        else { assert s.image == 2048 }
+        close_preview(mut s)
+    }
+}
+
+test "retry requires a current visible failed sheet with no upload" {
+    let s = model("sample.pdf")
+    phone_file(mut s)
+    let key = s.items.preview.key.clone()
+    no_picture(mut s, key)
+    assert preview_retryable(s, key)
+    for i in 0..12 {
+        s.covered = i == 0
+        s.window = i != 1
+        s.screen = if i == 2 { .Locked } else { .Unlocked }
+        s.open.live = i != 3
+        s.items.busy = i == 4
+        s.menu = if i == 5 { 1 } else { 0 }
+        s.items.rows.menu = if i == 6 { .Some(1) } else { .None }
+        s.items.here = if i == 7 { "other" } else { "one" }
+        s.items.preview.blob = if i == 8 { "gone" } else { "one" }
+        s.items.pictures.asked = if i == 9 { [key.clone()] } else { [] }
+        s.items.pictures.fresh = if i == 10 { [Fresh { key: key.clone(), rgba: [0] }] } else { [] }
+        s.items.pictures.have = if i == 11 { [Shown { key: key.clone(), id: 6 }] } else { [] }
+        preview_retry(mut s, key)
+        assert s.last_job == 1
+    }
+    s.items.pictures.have = []
+    assert preview_retryable(s, key)
+    close_preview(mut s)
+    preview_retry(mut s, key)
+    assert s.last_job == 1 && s.sheet == .None
+}

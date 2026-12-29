@@ -163,6 +163,8 @@ pixel limit on the longer edge. Back and Next move between PDF pages.
 Blood checks the file and request before using the page count or
 pixels. If a later text slice or PDF page cannot be shown, Back requests
 the previous page again. It stays unavailable during a pending turn.
+After an image or PDF page fails, Try again requests that same page
+with a fresh identifier. It is unavailable during a read, decode or upload.
 Turning a page releases the previous image and resets zoom.
 On a PDF at its original scale, Left and Right on a hardware keyboard
 follow Back and Next. They leave text previews and zoomed images alone.
