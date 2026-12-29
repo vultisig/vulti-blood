@@ -1,0 +1,26 @@
+--- a/screens/desktop.blood
++++ b/screens/desktop.blood
+@@ -7,3 +7,8 @@
+     if s.screen != .Scanning || s.is_reading() { return }
+-    match move app.host.Host.now(.Pasted { window: s.items.eye.window }) {
++    let reply = move app.host.Host.now(.Pasted { window: s.items.eye.window })
++    paste_reply(mut s, move reply)?
++}
++
++fn paste_reply(mut s: App, move reply: app.host.Said) needs { app.device.Disk, app.device.Keys, app.link.Link, app.host.Host, key_shares.Vc } fails { app.call.Fault } {
++    match move reply {
+         .Text { text } => {
+--- a/screens/way_in.blood
++++ b/screens/way_in.blood
+@@ -660,3 +660,3 @@
+     let words = v.measure_text(s.t(en), app.look.font(app.look.BODY, ui.FACE_REGULAR))
+-    v.stack("choose", ui.Box.fixed(words + 41.0, 16.0)) { mut v =>
++    v.stack("choose", ui.Box.fixed(words + 41.0, 48.0)) { mut v =>
+         if on { v.button_box("do", s.t(en), .Fill, .Fill, v.style(ui.Style { color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()) }), .Sharing { msg: .ChooseImage }) }
+@@ -691,5 +691,3 @@
+ fn scanning_buttons(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+-    choose_image(s, mut v, "Choose image", !s.is_reading(), c)
+-    if s.words.os.desktop() { say_button(s, mut v, "paste", "Paste", .Link, !s.is_reading(), c, .Items { msg: .PasteCode }) }
+-    say_button(s, mut v, "other", "Cancel", .Secondary, true, c, .Done)
++    phone_scan_controls(s, mut v, c)
+ }

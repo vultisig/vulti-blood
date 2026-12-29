@@ -111,6 +111,13 @@ The Android shell discards the offer when focus, field generation,
 keyboard mode, text size or lock state changes. The button follows
 Android's text size and stays within the space above the keyboard.
 If a translation needs an ellipsis, TalkBack keeps the full action name.
+
+On the Scan screen, Paste reads text once when the user activates the
+button. It uses the shared code parser. Choose image opens the picker
+separately. A hidden or covered screen, an in-progress read and delayed
+frames cannot read the clipboard through this action. Check Paste with
+synthetic text and verify button order at larger text sizes on a phone.
+
 Run
 `sh android/ui_shell/tests/idle.sh [scratch-parent]` with the Android
 toolkit settings to exercise the idle and Paste policies and a recording
