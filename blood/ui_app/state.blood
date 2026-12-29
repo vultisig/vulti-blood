@@ -1227,7 +1227,15 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .UploadPhoto => { s.menu = 0; if s.screen == .EmergencyPicture && s.picture.is_none() && !s.hiding && s.asks.is_empty() { s.ask(.Run, .Photos { most: 1 }, .Way { wanted: .Photo }) } }
 
         .Add => { s.menu = 0; if s.open.there() { s.close_form(); s.sheet = .Login { id: "" } } else { add_locked(mut s) } }
-        .AddItem { kind } => { s.menu = 0; if s.open.there() { s.close_form(); s.sheet = .Item { id: "", kind }; s.item_begins() } else { add_item_locked(mut s, kind) } }
+        .AddItem { kind } => {
+            s.menu = 0
+            if !s.open.there() { add_item_locked(mut s, kind) }
+            else {
+                s.close_form()
+                if kind == item.NOTE { on_note(mut s, .New, mut c) }
+                else { s.sheet = .Item { id: "", kind }; s.item_begins() }
+            }
+        }
         .EditEntry => if s.open.there() { edit(mut s) } else { edit_found(mut s) },
         .Generate => s.todo.push(.Generate),
         .Style { style } => { s.style = style; s.todo.push(.Generate) }

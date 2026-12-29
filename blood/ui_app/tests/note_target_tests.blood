@@ -40,8 +40,8 @@ test "Note tools keep their phone targets and leave space for the editor" {
                 assert scene.pick(.Control, r.x + r.w - 0.5, r.y + r.h - 0.5) == .Some(id)
                 visible += 1
             }
-            assert visible == (if height == 160.0 { 6u64 } else if width == 240.0 { 8u64 } else { 12u64 })
-            if visible < 12 {
+            assert visible == (if height == 160.0 { 6u64 } else if width == 240.0 { 8u64 } else { TOOLS.len })
+            if visible < TOOLS.len {
                 // The hidden row must scroll into reach without moving the editor.
                 let .Some(range) = scene.scroll_range(1.0, 1.0) else { assert false; return }
                 assert range.most == side
@@ -50,7 +50,7 @@ test "Note tools keep their phone targets and leave space for the editor" {
                 let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_note_targets)
                 let last = bar.child("tools").child("Picture").child("do")
                 let .Some(id) = scene.control(last) else { assert false; return }
-                assert scene.pick(.Control, width - 1.0, top - 1.0) == .Some(id)
+                assert scene.pick(.Control, (scene.rect_of(last) ?? ui.Rect.zero()).x + 1.0, top - 1.0) == .Some(id)
                 assert (scene.rect_of(note.child("editor")) ?? ui.Rect.zero()).y == top
             }
         }

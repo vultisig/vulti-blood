@@ -552,6 +552,38 @@ pub fn tick(t: [u16], box: u64, sel: u64, sel_len: u64) -> Option<Edit> {
     .Some(Edit { at: box + 1, len: 1, with: [if t[box + 1] != 32 { 32u16 } else { 120u16 }], sel, sel_len })
 }
 
+/// Paste offsets come from the field in UTF-8 bytes. Only wrap a single line of plain words.
+/// Leave pastes into the address selected by the manual link command alone.
+pub fn paste_link(t: [u8], lo: u64, hi: u64, paste: str) -> Option<str> {
+    if lo >= hi || hi > t.len { return .None }
+    if lo >= 2 && t[lo - 2] == 93 && t[lo - 1] == 40 { return .None }
+    if lo > 0 && (t[lo - 1] == 33 || t[lo - 1] == 91) { return .None }
+    let url = sites.trim(paste)
+    let valid = try {
+        let u = std.url.parse_view(url)?
+        if std.text.eq_ignore_ascii_case(u.scheme, "mailto") { !u.path.is_empty() && u.path.contains("@") }
+        else { !u.host.is_empty() && (std.text.eq_ignore_ascii_case(u.scheme, "https") || std.text.eq_ignore_ascii_case(u.scheme, "http")) }
+    } catch { std.Malformed { .. } => false }
+    if !valid { return .None }
+    let words = false
+    for i in lo..hi {
+        if t[i] == 10 || t[i] == 13 || t[i] == 91 || t[i] == 93 { return .None }
+        if t[i] > 32 { words = true }
+    }
+    if !words { return .None }
+    // A literal closing parenthesis would terminate the Markdown address early.
+    let b = std.bytes.Bytes.with_capacity(hi - lo + 4 + 3 * url.len())
+    b.push_byte(91)
+    b.push_bytes(t[lo..hi])
+    b.push_str("](")
+    for i in 0..url.len() {
+        let x = url.byte(i)
+        if x == 40 { b.push_str("%28") } else if x == 41 { b.push_str("%29") } else { b.push_byte(x) }
+    }
+    b.push_byte(41)
+    .Some(b.into_str_lossy())
+}
+
 /// What is selected becomes the link's words, and the cursor goes where its address is typed; an address becomes the address.
 pub fn link(t: [u16], at: u64, len: u64) -> Edit {
     let chosen = t[at..at + len]

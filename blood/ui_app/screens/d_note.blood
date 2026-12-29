@@ -44,11 +44,11 @@ pub enum NoteMsg {
 @derive(Copy, Eq) pub enum Tool { Heading, Bold, Italic, Strike, Check, Bullet, Number, Quote, Code, Link, Table, Picture }
 
 /// NoteEditor.swift 1355 to 1366: a name, a sign, and the key that does it with Command, and with Shift too.
-const TOOLS: [(Tool, str, str, u32, bool); 12] = [
+const TOOLS: [(Tool, str, str, u32, bool); 11] = [
     (Tool.Heading, "Heading", "textformat.size", 0, false), (Tool.Bold, "Bold", "bold", 98, false), (Tool.Italic, "Italic", "italic", 105, false)
     (Tool.Strike, "Strikethrough", "strikethrough", 120, true), (Tool.Check, "Checklist", "checklist", 108, true), (Tool.Bullet, "Bulleted list", "list.bullet", 55, true)
     (Tool.Number, "Numbered list", "list.number", 56, true), (Tool.Quote, "Quote", "text.quote", 39, false), (Tool.Code, "Code", "chevron.left.forwardslash.chevron.right", 0, false)
-    (Tool.Link, "Link", "link", 107, false), (Tool.Table, "Table", "tablecells", 0, false), (Tool.Picture, "Picture", "photo", 0, false)
+    (Tool.Table, "Table", "tablecells", 0, false), (Tool.Picture, "Picture", "photo", 0, false)
 ]
 /// A second and a half.
 const STILL: i64 = 1500000000
@@ -147,6 +147,14 @@ fn note_does(mut s: App, move msg: NoteMsg, mut c: ui.Cmds<Msg>) {
     match move msg {
         .Change { change } => {
             let want: Vec<str> = []
+            // Keep the original revision, selection and undo boundary. Only the paste payload changes.
+            if change.operation is .Paste && !change.selection.empty() {
+                let sel = change.selection
+                if t.with_bytes(|x| app.note_text.paste_link(x, sel.start(), sel.end(), change.text)) is .Some(.Some(link)) {
+                    std.text.zeroize(mut change.text)
+                    change.text = move link
+                }
+            }
             let did = t.apply_change(move change, |x, mut f, mut out| note_looks(s, x, mut f, mut out, mut want), |x, at| rich(app.note_text.newline(x, at)), |x, at| rich(app.note_text.backspace(x, at)))
             want_note_pictures(mut s, want)
             if did.text { note_changed(mut s, mut c) }
@@ -440,6 +448,7 @@ fn draw_note(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let .Some(t) = s.items.note.text else { return }
     let name = { let x = t.with_bytes(|b| app.note_text.title_of(b)) ?? ""; if x.is_empty() { s.t("Note") } else { x } }
     v.col("note", ui.Box.fill()) { mut v =>
+        v.key(.Char { ch: 107 }, ui.Mods { cmd: true }, .Items { msg: .Note { msg: .Tool { tool: .Link } } })
         for t in TOOLS { if t.3 != 0 { v.key(.Char { ch: t.3 }, ui.Mods { cmd: true, shift: t.4 }, .Items { msg: .Note { msg: .Tool { tool: t.0 } } }) } }
         // The bar stands apart from the page here, with a line under it.
         v.row("top", ui.Box { style: v.style(ui.Style { bg: .Some(if c.page_glass { ui.Color.clear() } else { c.foot }) }), h: .Fixed { pt: 51.0 }, gap: 12.0, align: .Center, pad: ui.Insets { left: s.bar_left(), top: 1.0, right: 8.0, bottom: 0.0 } }) { mut v =>
@@ -464,10 +473,10 @@ fn draw_note(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     }
 }
 
-// Keep the twelve tools in complete rows. The same identifiers and
+// Keep the two phone rows balanced. The same identifiers and
 // commands survive rotation and a change of the available keyboard space.
 fn note_columns(s: App, side: f32) -> u64 {
-    for n in [12u64, 6, 4, 3, 2] { if s.w >= n.to_f32() * side { return n } }
+    for n in [TOOLS.len, 6, 4, 3, 2] { if s.w >= n.to_f32() * side { return n } }
     1
 }
 
@@ -476,7 +485,8 @@ fn note_target(s: App) -> f32 { if s.words.os == .Ios { 44.0 } else { 48.0 } }
 fn note_bar_height(s: App) -> f32 {
     if !s.words.os.phone() { return 46.0 }
     let side = note_target(s)
-    let rows = 12 / note_columns(s, side)
+    let columns = note_columns(s, side)
+    let rows = (TOOLS.len + columns - 1) / columns
     // Leave the editor room when a keyboard reduces the viewport.
     let visible = if s.h >= 52.0 + 3.0 * side { 2u64 } else { 1u64 }
     side * std.num.min(rows, visible).to_f32()
@@ -495,7 +505,7 @@ fn draw_tools(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         }
         return
     }
-    let w = std.num.min((s.w - 32.0 - 22.0) / 12.0, 40.0)
+    let w = std.num.min((s.w - 32.0 - 2.0 * (TOOLS.len - 1).to_f32()) / TOOLS.len.to_f32(), 40.0)
     v.row("tools", ui.Box { style, gap: 2.0, pad: ui.Insets.xy(16.0, 6.0) }) { mut v =>
         note_buttons(s, mut v, c, ui.Box.fixed(w, 34.0))
     }

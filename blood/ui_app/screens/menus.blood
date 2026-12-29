@@ -81,8 +81,7 @@ pub fn menu_choices(s: App) -> Vec<Choice> {
             }
             out.push(line_of_menu("login", s.t("Login"), .Add, "person.badge.key"))
             if s.open.there() {
-                // Notes are on the Files side, which has its own editor.
-                add_kinds(s, mut out, [], [item.NOTE])
+                add_kinds(s, mut out, [], [])
                 out.push(line_of_menu("import", s.t("Import Passwords…"), .Sharing { msg: .PickImport }, "square.and.arrow.down", false, true))
                 out.push(line_of_menu("codes", s.t("Import Codes…"), .Items { msg: .Ask { sheet: .ImportCodes } }, "qrcode"))
                 out.push(line_of_menu("how", s.t("How to import"), .System { msg: .Help { topic: .Importing } }, "questionmark.circle"))
