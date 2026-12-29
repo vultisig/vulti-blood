@@ -4,7 +4,7 @@ namespace app.camera_linux
 
 @derive(Copy, Eq) pub enum Opened { Ready, Denied, Missing }
 @derive(Copy, Eq) pub enum End { Stopped, Denied, Missing, Unsupported, Stalled, Failed }
-@derive(Copy) pub struct Format { w: u64, h: u64, stride: u64, range: Range }
+@derive(Copy) pub struct Format { w: u64, h: u64, stride: u64, range: Range, order: Order = .Yuyv }
 @derive(Copy) pub enum Next { Timeout, Lost, Buffer { index: u64, used: u64, damaged: bool } }
 
 /// Single-plane V4L2 streaming. Return None for unsupported formats or matrices. Each mapping

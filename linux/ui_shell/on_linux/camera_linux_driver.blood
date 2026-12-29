@@ -2,7 +2,7 @@ namespace app.camera_linux
 
 pub shareable extern service V4l2 {
     priv fn open(index: u64) -> u64 = "vulti_camera_open"
-    priv fn format(mut out: [u64]) -> u64 = "vulti_camera_format"
+    priv fn format(requested: u64, mut out: [u64]) -> u64 = "vulti_camera_format"
     priv fn buffers(count: u64) -> u64 = "vulti_camera_buffers"
     priv fn length(index: u64) -> u64 = "vulti_camera_length"
     priv fn map_buffer(index: u64, length: u64) -> u64 = "vulti_camera_map"
@@ -19,13 +19,19 @@ layer Driver(node: u64): Video needs { V4l2 } {
         match V4l2.open(node) { 1 => .Ready, 2 => .Denied, _ => .Missing }
     }
     fn format() -> Option<Format> {
-        let out: [u64; 4] = [0; 4]
-        let range: Range = match V4l2.format(mut out) {
-            601 => if out[3] == 1 { .Full601 } else { .Limited601 }
-            709 => if out[3] == 1 { .Full709 } else { .Limited709 }
-            _ => return .None
+        for requested in 0..4 {
+            let out: [u64; 5] = [0; 5]
+            let matrix = V4l2.format(requested, mut out)
+            if matrix == 0 { continue }
+            let range: Range = match matrix {
+                601 => if out[3] == 1 { .Full601 } else { .Limited601 }
+                709 => if out[3] == 1 { .Full709 } else { .Limited709 }
+                _ => return .None
+            }
+            let order: Order = match out[4] { 0 => .Yuyv, 1 => .Uyvy, 2 => .Yvyu, 3 => .Vyuy, _ => return .None }
+            return .Some(Format { w: out[0], h: out[1], stride: out[2], range, order })
         }
-        .Some(Format { w: out[0], h: out[1], stride: out[2], range })
+        .None
     }
     fn request(count: u64) -> u64 { V4l2.buffers(count) }
     fn length(index: u64) -> u64 { V4l2.length(index) }

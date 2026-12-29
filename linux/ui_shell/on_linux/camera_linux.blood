@@ -1,7 +1,8 @@
-// Linux camera frames. The capture adapter supplies V4L2_PIX_FMT_YUYV and the negotiated
+// Linux camera frames. The capture adapter supplies packed 4:2:2 and the negotiated
 // bytesperline and colour matrix. The caller owns and wipes its original frame.
 namespace app.camera_linux
 
+@derive(Copy, Eq) pub enum Order { Yuyv, Uyvy, Yvyu, Vyuy }
 @derive(Copy, Eq) pub enum Range { Limited601, Limited709, Full601, Full709 }
 
 /// Two pixels share one pair of chroma samples. Q8 coefficients for studio and full-range Y'CbCr.
@@ -24,7 +25,7 @@ fn valid_size(w: u64, h: u64) -> bool {
 
 /// Up to a DCI 4K frame. Validate before multiplying by the driver-provided stride.
 /// Drivers need not include the padding of the last row in bytesused.
-pub fn frame(data: [u8], w: u64, h: u64, stride: u64, range: Range) -> Option<image.Image> {
+pub fn frame(data: [u8], w: u64, h: u64, stride: u64, range: Range, order: Order = .Yuyv) -> Option<image.Image> {
     if !valid_size(w, h) { return .None }
     let row = w * 2
     if stride < row || data.len() < row || h - 1 > (data.len() - row) / stride { return .None }
@@ -32,13 +33,20 @@ pub fn frame(data: [u8], w: u64, h: u64, stride: u64, range: Range) -> Option<im
         .Full601 | .Full709 => (256, 0)
         .Limited601 | .Limited709 => (298, 16)
     }
+    let (luma, cb, cr): (u64, u64, u64) = match order {
+        .Yuyv => (0, 1, 3)
+        .Uyvy => (1, 0, 2)
+        .Yvyu => (0, 3, 1)
+        .Vyuy => (1, 2, 0)
+    }
     let out = std.Vec.zeroed_u8(w * h * 4)
     for y in 0..h {
         for pair in 0..w / 2 {
-            let i = y * stride + 4 * pair
+            let start = y * stride + 4 * pair
+            let i = start + luma
             let at = (y * w + 2 * pair) * 4
-            let u = data[i + 1].to_i32() - 128
-            let v = data[i + 3].to_i32() - 128
+            let u = data[start + cb].to_i32() - 128
+            let v = data[start + cr].to_i32() - 128
             let (red, green, blue) = match range {
                 .Limited601 => (409 * v, -100 * u - 208 * v, 516 * u)
                 .Limited709 => (459 * v, -55 * u - 136 * v, 541 * u)
@@ -53,15 +61,15 @@ pub fn frame(data: [u8], w: u64, h: u64, stride: u64, range: Range) -> Option<im
 }
 
 /// The same attempts as on the other desktop. The caller wipes the returned text.
-pub fn scan(reader: zxing.Reader, data: [u8], w: u64, h: u64, stride: u64, range: Range) -> Option<str> {
-    let f = frame(data, w, h, stride, range)?
+pub fn scan(reader: zxing.Reader, data: [u8], w: u64, h: u64, stride: u64, range: Range, order: Order = .Yuyv) -> Option<str> {
+    let f = frame(data, w, h, stride, range, order)?
     defer f.pixels.zeroize()
     reader.desktop(f.pixels, w, h)
 }
 
 /// A PNG, as accepted by the Linux picture reader. The caller wipes the returned bytes.
-pub fn photo(data: [u8], w: u64, h: u64, stride: u64, range: Range) -> Option<Vec<u8>> {
-    let f = frame(data, w, h, stride, range)?
+pub fn photo(data: [u8], w: u64, h: u64, stride: u64, range: Range, order: Order = .Yuyv) -> Option<Vec<u8>> {
+    let f = frame(data, w, h, stride, range, order)?
     defer f.pixels.zeroize()
     try { .Some(image.png_encode(f)?) } catch { _ => .None }
 }

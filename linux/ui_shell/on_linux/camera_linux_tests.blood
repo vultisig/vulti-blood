@@ -29,6 +29,21 @@ test "YUYV full-range cameras preserve mid-tones and apply the selected colour m
     assert c.pixels == [16u8,16,16,255, 235,235,235,255, 255,25,0,255, 255,25,0,255]
 }
 
+test "packed 4:2:2 camera layouts keep the same colour, luma order and row padding" {
+    let b: [u8] = [16, 128, 235, 128, 77, 99, 81, 90, 81, 240]
+    let .Some(a) = move frame(b, 2, 2, 6, .Limited601) else { assert false; return }
+    defer a.pixels.zeroize()
+    for (order, data) in [
+        (Order.Uyvy, [128u8,16,128,235, 77,99, 90,81,240,81]),
+        (Order.Yvyu, [16u8,128,235,128, 77,99, 81,240,81,90]),
+        (Order.Vyuy, [128u8,16,128,235, 77,99, 240,81,90,81])
+    ] {
+        let .Some(x) = move frame(data, 2, 2, 6, .Limited601, order) else { assert false; return }
+        defer x.pixels.zeroize()
+        assert x.pixels == a.pixels
+    }
+}
+
 fn qr_frame() -> (Format, Vec<u8>) {
     let .Some(q) = move zxing.write.compact("scan-fixture", .M) else { assert false; return (Format { w: 0, h: 0, stride: 0, range: .Limited601 }, []) }
     defer q.wipe()

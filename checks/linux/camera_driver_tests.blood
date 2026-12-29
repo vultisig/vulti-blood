@@ -36,7 +36,7 @@ test "Linux photo request skips incompatible devices and closes before returning
     let pixels = image.decode(bytes, image.Caps.default())?
     defer pixels.pixels.zeroize()
     assert pixels.w == 2 && pixels.h == 2
-    assert pixels.pixels[1] == 83  // Y=2, Cb=3, Cr=5 at full range, BT.709.
+    assert pixels.pixels[1] == 85  // UYVY: Y=3, Cb=2, Cr=4 at full range, BT.709.
     let again = provide { V4l2 } { capture_one(request, .Photo, [0]) }
     assert again is .Ended { reason: .Stopped }
 }

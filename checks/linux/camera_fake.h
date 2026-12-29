@@ -69,11 +69,14 @@ static int fake_ioctl(int fd, unsigned long op, void *arg) {
     case VIDIOC_S_FMT: {
         struct v4l2_format *f = arg;
         struct v4l2_pix_format *p = &f->fmt.pix;
-        assert(f->type == V4L2_BUF_TYPE_VIDEO_CAPTURE && p->pixelformat == V4L2_PIX_FMT_YUYV);
+        assert(f->type == V4L2_BUF_TYPE_VIDEO_CAPTURE);
         p->width = p->height = side ? side : 2;
         p->bytesperline = side ? stride : 6;
         p->colorspace = side ? V4L2_COLORSPACE_JPEG : V4L2_COLORSPACE_REC709;
-        if (node == 3) p->quantization = V4L2_QUANTIZATION_FULL_RANGE;
+        if (node == 3) {
+            if (p->pixelformat != V4L2_PIX_FMT_UYVY) p->pixelformat = V4L2_PIX_FMT_MJPEG;
+            p->quantization = V4L2_QUANTIZATION_FULL_RANGE;
+        }
         if (node == 4) p->pixelformat = V4L2_PIX_FMT_MJPEG;
         return 0;
     }
