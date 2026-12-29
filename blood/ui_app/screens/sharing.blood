@@ -10,7 +10,11 @@ namespace app
 pub struct ShareRow { id: str, one: str, two: str }
 /// A row of it with the line under it.
 const SHARE_ROW: f32 = 52.0
-fn ShareRow.high(r: ShareRow) -> f32 { if r.two.is_empty() { 37.0 } else { SHARE_ROW } }
+fn ShareRow.high(r: ShareRow) -> f32 {
+    if !r.two.is_empty() { return SHARE_ROW }
+    // The scrolling list and the inline list use the same switch and divider.
+    if app.this_os.OS.phone() { SWITCH_ROW + 1.0 } else { 37.0 }
+}
 
 pub fn member_of(s: App, id: str) -> Option<mac.sharing.Member> {
     let all = s.open.contents.shared?
