@@ -276,6 +276,11 @@ with a click handler, an explicit accessible name and a button or menu
 item role. The toolkit measures a button label on a single line. Keeping
 the same text box when disabled preserves its wrapped height.
 
+Run `sh android/ui_shell/tests/camera-settings.sh` with a JDK to check
+the Android settings request and reply. If the system cannot open app
+settings, the scanner shows an error. Dismiss it to retry without
+starting a new scan.
+
 The scanner uses the system action font size. On a narrow screen the
 permission notice grows with its text and the form controls stack. Check
 the camera in split view with large text and a long translation. Deny
