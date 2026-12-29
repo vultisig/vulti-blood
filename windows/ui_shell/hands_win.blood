@@ -5,7 +5,7 @@ namespace app.hands_win
 pub struct Asked { n: u64, job: ui_shell.jobs.Job }
 struct Out { n: u64, answer: ui_shell.jobs.Answer }
 /// `left`: nobody wants it any more, and it is wiped when it comes.
-pub struct Desk { last: u64 = 0, came: Vec<Out> = [], left: Vec<u64> = [], eyes: Vec<app.camera_win.Watcher> = [] }
+pub struct Desk { closing: bool = false, last: u64 = 0, came: Vec<Out> = [], left: Vec<u64> = [], eyes: Vec<app.camera_win.Watcher> = [] }
 pub struct Hand { line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.Shared<std.sync.Mutex<Desk>>, eye: std.sync.Shared<std.sync.Mutex<app.camera_win.Seen>>, bell: i32 }
 const HANDS: u64 = 3
 /// Beside the numbers of the panels (host_win.blood) and of the app's stand-in.
@@ -27,11 +27,13 @@ pub fn begin(bell: i32) -> Hands needs { std.sys.Threads, std.os.Libc, std.sys.C
             .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; let Hand { line, desk, eye, .. } = move arg; let_go(move line, move desk); std.sync.Shared.release_mutex<app.camera_win.Seen>(move eye) }
         }
     }
+    if all.is_empty() { line.with({ c => std.sync.Channel.close(c) }) }
     Hands { line: move line, desk: move desk, eye: move eye, all: move all }
 }
 /// Waits for what is under way, but not for a server, and wipes what nobody took.
 pub fn end(move h: Hands) needs { std.sys.Threads, app.camera_win.Mf, app.device.Codecs } {
     let Hands { line, desk, eye, all } = move h
+    desk.with_mutex { mut d => d.closing = true }
     line.with({ c => std.sync.Channel.close(c) })
     app.device.Codecs.stop()
     for t in move all { std.sys.Thread.join(move t) }
@@ -41,7 +43,7 @@ pub fn end(move h: Hands) needs { std.sys.Threads, app.camera_win.Mf, app.device
     let_go(move line, move desk)
 }
 fn let_go(move line: std.sync.Shared<std.sync.Channel<Asked>>, move desk: std.sync.Shared<std.sync.Mutex<Desk>>) {
-    std.sync.Shared.release_with<std.sync.Channel<Asked>>(move line, |move c| std.sync.Channel.release(move c))
+    std.sync.Shared.release_with<std.sync.Channel<Asked>>(move line, |move c| std.sync.Channel.close_drain(move c, { move x => app.host.spent(move x.job) }))
     std.sync.Shared.release_mutex<Desk>(move desk)
 }
 
@@ -49,7 +51,16 @@ pub fn start(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.Shar
     let n = std.sync.Shared.with_mutex<Desk, u64>(desk, |mut d: Desk| -> u64 { d.last += 1; FROM + d.last })
     let one: Option<Asked> = .Some(Asked { n, job: move job })
     let went = false
-    line.with({ c => if move std.mem.replace(mut one, .None) is .Some(x) { match move c.try_send(move x) { .Ok(_) => went = true, .Err(_) => () } } })
+    line.with({ c =>
+        if move std.mem.replace(mut one, .None) is .Some(x) {
+            match move c.try_send(move x) {
+                .Ok(_) => went = true
+                .Err(reason) => match move reason {
+                    .Full { item } | .Closed { item } => app.host.spent(move item.job)
+                }
+            }
+        }
+    })
     if went { n } else { 0 }
 }
 pub fn answer(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64) -> Option<ui_shell.jobs.Answer> {
@@ -82,6 +93,16 @@ pub fn leave(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.Shar
     if move take_answer(desk, n, true) is .Some(a) { drop(line, desk, move a) }
 }
 
+/// Leave can race both queueing and delivery. Work already claimed uses
+/// delivered for cleanup. An abandoned stop still owns the camera.
+fn claim(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, stop: bool) -> bool {
+    if stop { return true }
+    desk.with_mutex(|mut d: Desk| -> bool {
+        if d.left.contains(n) { d.left.retain { x => x != n }; return false }
+        !d.closing
+    })
+}
+
 fn work(move h: Hand) needs { std.os.Libc, std.sys.Threads, std.sys.Clock, app.device.Codecs, app.camera_win.Mf, app.wifi_win.Wlan } {
     let Hand { line, desk, eye, bell } = move h
     loop {
@@ -89,6 +110,7 @@ fn work(move h: Hand) needs { std.os.Libc, std.sys.Threads, std.sys.Clock, app.d
         line.with({ c => next = match move try c.recv() { .Ok(x) => .Some(move x), .Err(_) => .None } })
         let .Some(asked) = move next else { break }
         let Asked { n, job } = move asked
+        if !claim(desk, n, job is .CameraStop { .. }) { app.host.spent(move job); continue }
         let a: ui_shell.jobs.Answer = .Yes
         if job is .Camera {
             let (went, watcher) = move app.camera_win.open(eye, bell)
