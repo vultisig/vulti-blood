@@ -76,11 +76,23 @@ fn dialog(at: linux_shell.ask.Buses, member: str, parent: str, title: str, move 
     out
 }
 
-/// Files to open, or one folder.
-pub fn open(at: linux_shell.ask.Buses, parent: str, title: str, many: bool, folder: bool, kinds: [(str, [str])]) -> Chosen needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
+// FileChooser.OpenFile accepts a UTF-8 label and an absolute path as
+// a NUL-terminated byte array. Omit both when using the portal defaults.
+fn open_options(many: bool, folder: bool, kinds: [(str, [str])], button: str, start: str) -> Vec<(str, dbus.wire.Value)> {
     let o: Vec<(str, dbus.wire.Value)> = [("multiple", .Bool { v: many }), ("directory", .Bool { v: folder }), ("modal", .Bool { v: true })]
     if !kinds.is_empty() { o.push(("filters", filters(kinds))) }
-    dialog(at, "OpenFile", parent, title, move o)
+    if !button.is_empty() && !button.contains("\0") { o.push(("accept_label", dbus.wire.text(button))) }
+    if start.starts_with("/") && !start.contains("\0") {
+        let path = std.bytes.of_str(start)
+        path.push(0)
+        o.push(("current_folder", .Bytes { b: move path }))
+    }
+    o
+}
+
+/// Files to open, or one folder.
+pub fn open(at: linux_shell.ask.Buses, parent: str, title: str, many: bool, folder: bool, kinds: [(str, [str])], button: str = "", start: str = "") -> Chosen needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
+    dialog(at, "OpenFile", parent, title, open_options(many, folder, kinds, button, start))
 }
 /// Where to save; the dialog has asked about a file that is there.
 pub fn save(at: linux_shell.ask.Buses, parent: str, title: str, name: str) -> Chosen needs { std.os.Libc, std.sys.Net, std.sys.Clock } { dialog(at, "SaveFile", parent, title, [("current_name", dbus.wire.text(name)), ("modal", .Bool { v: true })]) }
