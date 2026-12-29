@@ -10,7 +10,11 @@ export BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0
 mkdir "$out/app" "$out/shell" "$out/pkg"
 cp -R "$assembled/shell/ui_shell" "$out/shell/"
 cp -R "$assembled/pkg/objc" "$out/pkg/"
-cp "$assembled/app/media_queue.blood" "$out/app/"
+cp "$assembled/app/media_queue.blood" "$assembled/app/save_stage.blood" "$assembled/app/core/looks.blood" "$out/app/"
+{
+    echo 'namespace app.b'
+    sed -n '/^pub fn safe_name(/,/^}/p' "$assembled/app/screens/b_model.blood"
+} >"$out/app/safe.blood"
 cp "$here/phone_bindings.blood" "$out/app/main.blood"
 {
     echo 'namespace app.host'
