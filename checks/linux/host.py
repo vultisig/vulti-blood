@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The toolkit's Linux host against other programs of the desktop, in a window: secret copies, files dropped, idle time, look.
-   host.py BLOOD_SRC x11|wayland      BLOOD_SRC: vultisig/blood at vulti/ui-linux. Needs clang-23, Xvfb and openbox, or sway.
+   host.py BLOOD_SRC x11|wayland      BLOOD_SRC: vultisig/blood at vulti/ui-linux. Needs clang-23, Xvfb and openbox, or sway (wtype for its keyboard check).
   VB_LINUX_CC and VB_LINUX_PYTHON override the compiler and Python used for test helpers.
 Test words alone. Prints a line for each check; ends with 1 when one failed."""
 import os, subprocess as sp, sys, tempfile, time, queue, threading, shutil, json, signal
@@ -74,6 +74,10 @@ def desk():
             time.sleep(0.05)
         else: sys.exit("no compositor: " + open(T + "/sway.log").read()[-600:])
         time.sleep(0.3); hand_of_wayland()
+        # Keep the seat's first keyboard alive between wtype calls, as in desk.py.
+        if shutil.which("wtype"):
+            kids.append(sp.Popen(["wtype", "-s", "100000000"], env=env))
+            time.sleep(0.1)
 
 def hand_of_wayland():
     global hand
@@ -154,6 +158,11 @@ def main():
     move(x + 80, y + 95); button(1, 3); button(0, 3)
     right = [k.until("right "), k.until("right ")]
     ok("right click reaches the row at its own coordinates", right == ["right down 80 95", "right up 80 95"], right)
+    if how == "x11" or shutil.which("wtype"):
+        if how == "x11": run("xdotool", "key", "F10", "Shift+F10")
+        else: run("wtype", "-k", "F10", "-M", "shift", "-k", "F10", "-m", "shift")
+        keys = [k.until("key "), k.until("key ")]
+        ok("the row shortcut receives F10 with Shift distinct from bare F10", keys == ["key 63245 0", "key 63245 2"], keys)
     # Copies
     ok("a plain copy", k.ask("plain just text") == "plain 1" and paste() == "just text", paste())
     ok("a plain copy carries no mark", HINT not in types(), types())

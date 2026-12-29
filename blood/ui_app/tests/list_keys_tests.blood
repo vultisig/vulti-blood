@@ -54,6 +54,24 @@ test "keys in the list: each row in its turn, in sight; to the ends, by pages, a
             assert line(w) == at
             key(mut w, .Up)
             assert line(w) == at - 1
+            // On the last visible login a menu takes focus temporarily.
+            // The same row still owns Down after escape, even after scrolling.
+            let original = w.s.words.os
+            for os in [app.os.Os.Windows, .Linux] {
+                w.s.words.os = os
+                w.draw()
+                w.scene.input_with(mut w.s, .Focus { id: w.s.row_id(at - 1) }, app.draw, app.walk.on)
+                w.scene.input_with(mut w.s, .Key { key: .F { n: 10 }, mods: ui.Mods { shift: true } }, app.draw, app.walk.on)
+                w.draw()
+                assert w.s.items.rows.menu.is_some()
+                key(mut w, .Escape)
+                assert w.s.items.rows.menu.is_none() && line(w) == at - 1
+                key(mut w, .Down)
+                assert line(w) == at
+                key(mut w, .Up)
+            }
+            w.s.words.os = original
+            w.draw()
             // Return, and Space as in the Swift (reports/handoff/mac/ui/reference-mac.md, entry 28).
             for opens in [ui.KeyIn.Enter, .Space] {
                 w.scene.input_with(mut w.s, .Focus { id: w.s.row_id(at - 1) }, app.draw, app.walk.on)

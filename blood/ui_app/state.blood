@@ -179,6 +179,7 @@ pub enum Msg {
     // Menus the app draws.
     Menu { which: u8 }
     MenuClosed
+    RowShortcut { of: RowOf, source: ui.Id, x: f32, y: f32 }
     RowPicked { of: RowOf, n: u64, name: str }
     /// The pointer came to a button that opens a menu: where that would be; of a field with choices, that of field `at`.
     MenuAt { x: f32, y: f32, which: u8, at: u64 = 0 }
@@ -1157,7 +1158,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .PageDone => { while !s.path.is_empty() { s.up() } }
         .Find => { s.path = []; s.finding = true; c.focus(s.search_id()) }
         .Escape => {
-            if s.menu != 0 || s.items.rows.menu.is_some() { s.menu = 0; s.items.rows.menu = .None }
+            if s.menu != 0 || s.items.rows.menu.is_some() { s.dismiss_menu(mut c) }
             else if s.sheet != .None { cancel(mut s) }
             else if !s.path.is_empty() { s.up() }
             else if !s.fields[SEARCH].value.is_empty() { s.fields[SEARCH].set(""); s.anew() }
@@ -1167,9 +1168,24 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             s.menu = if s.menu == which { 0 } else { which }
             if s.menu == MENU_KIND && s.open.there() { s.ways = try { app.listing.ways(s.open.index)? } catch { app.call.Fault { .. } => [] } }
         }
-        .MenuClosed => { s.menu = 0; s.items.rows.menu = .None }
+        .MenuClosed => s.dismiss_menu(mut c),
+        .RowShortcut { of, source, x, y } => {
+            if !s.words.os.desktop() || s.items.rows.menu.is_some() { return }
+            on_row(mut s, .Open { of, x, y })
+            if s.items.rows.menu.is_none() { return }
+            s.items.rows.back = source
+            let all = row_flat(s)
+            for i in 0..all.len() {
+                if all[i].on && all[i].msg.is_some() {
+                    c.focus(s.base().child("menu").child("place").child("items").child("all").child("h$i"))
+                    break
+                }
+            }
+        }
         .RowPicked { of, n, name } => {
             if s.items.rows.menu != .Some(of) { return }
+            s.items.rows.back = ui.Id.none()
+            if s.words.os.desktop() && s.row_menu_blocked() { s.items.rows.menu = .None; return }
             let all = row_flat(s)
             s.items.rows.menu = .None
             if row_enabled(all, n, name) { if all[n].msg is .Some(m) { turned(mut s, m.clone(), mut c) } }

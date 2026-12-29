@@ -30,6 +30,40 @@ fn middle(mut w: app.walk.Walk, text: str) -> (f32, f32) {
     (-1.0, -1.0)
 }
 fn input(mut w: app.walk.Walk, e: ui.Input) { w.scene.input_with(mut w.s, e, app.draw, app.walk.on); w.draw() }
+fn keyboard_menu(mut w: app.walk.Walk, name: str, want: app.RowOf) {
+    let original = w.s.words.os
+    for os in [app.os.Os.Linux, .Windows] {
+        w.s.words.os = os
+        w.draw()
+        let id: u64 = 0
+        for n in w.tree() { if n.text.starts_with(name) { id = n.id } }
+        assert id != 0
+        input(mut w, .Focus { id: ui.Id { bits: id } })
+        input(mut w, .Key { key: .F { n: 10 } })
+        input(mut w, .Key { key: .F { n: 10 }, mods: ui.Mods { shift: true, cmd: true } })
+        assert w.s.items.rows.menu.is_none()
+        input(mut w, .Key { key: .F { n: 10 }, mods: ui.Mods { shift: true } })
+        assert w.s.items.rows.menu == .Some(want.clone())
+        assert !w.scene.focused().is_none() && w.scene.focused().bits != id
+        input(mut w, .Key { key: .Escape })
+        assert w.s.items.rows.menu.is_none() && w.scene.focused().bits == id
+        if want is .Folder { .. } {
+            input(mut w, .Key { key: .F { n: 10 }, mods: ui.Mods { shift: true } })
+            assert w.s.items.rows.menu == .Some(want.clone())
+            w.s.error = "Fixture"
+            w.send(.RowPicked { of: want.clone(), n: 0, name: "Rename…" })
+            assert w.s.items.rows.menu.is_none() && w.s.sheet == .None
+            w.s.error = ""
+        }
+        // A modal appearing after this key was dispatched cancels the request.
+        w.s.error = "Fixture"
+        row(mut w, .Open { of: want.clone(), x: 1.0, y: 1.0 })
+        assert w.s.items.rows.menu.is_none()
+        w.s.error = ""
+    }
+    w.s.words.os = original
+}
+
 /// The right button goes down there. `Scene.input_with` knows the left one alone.
 fn right(mut w: app.walk.Walk, x: f32, y: f32) {
     w.draw()
@@ -56,6 +90,8 @@ test "a row's menu: Move to with the folder it is in shut, Share when others may
         // A row has what the Swift's has: no signs of its own for the menu's things.
         let t = seen(mut w)
         for x in ["AXButton Rename…", "AXButton Move to", "AXButton Delete"] { assert !has(t, x) }
+        keyboard_menu(mut w, "Passport", .Entry { id: "0b0b0b02" })
+        keyboard_menu(mut w, "Taxes, ", .Folder { path: "Taxes" })
         let (x, y) = middle(mut w, "Passport")
         right(mut w, x, y)
         assert w.s.items.rows.menu == .Some(.Entry { id: "0b0b0b02" }) && std.f32.abs(w.s.items.rows.x - x) < 1.0 && std.f32.abs(w.s.items.rows.y - y) < 1.0

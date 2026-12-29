@@ -26,11 +26,11 @@ index 1c1a130..93ec534 100644
      Menu { which: u8 }
      MenuClosed
 +    PhonePaste
+     RowShortcut { of: RowOf, source: ui.Id, x: f32, y: f32 }
      RowPicked { of: RowOf, n: u64, name: str }
-     /// The pointer came to a button that opens a menu: where that would be; of a field with choices, that of field `at`.
-@@ -1166,4 +1168,5 @@
+@@ -1170,4 +1171,5 @@
          }
-         .MenuClosed => { s.menu = 0; s.items.rows.menu = .None }
+         .MenuClosed => s.dismiss_menu(mut c),
 +        .PhonePaste => ()
-         .RowPicked { of, n, name } => {
-             if s.items.rows.menu != .Some(of) { return }
+         .RowShortcut { of, source, x, y } => {
+             if !s.words.os.desktop() || s.items.rows.menu.is_some() { return }

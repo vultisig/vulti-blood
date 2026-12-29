@@ -62,7 +62,7 @@ int main(void) {
                     at += 4u + m;
                 }
             } else if (ev[i].kind == UI_EV_SYSTEM) puts("system");
-            else if (ev[i].kind == KEY) printf("key %d\n", ev[i].a);
+            else if (ev[i].kind == KEY) printf("key %d %u\n", ev[i].a, ev[i].mods);
             else if (ev[i].kind == QUIT) { puts("quit"); return 0; }
         }
         struct pollfd p = { .fd = 0, .events = POLLIN };
