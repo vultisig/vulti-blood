@@ -156,3 +156,33 @@ test "only a repeat tap on the same focused plain field asks for the dismissed k
         assert d.view.inner.window.reads == 0 && d.view.inner.window.routes == 0
     }
 }
+
+test "Paste fits above the IME in narrow and short viewports" {
+    for wide in [32.0f32, 48.0, 95.0, 124.0, 320.0] {
+        for high in [32.0f32, 48.0, 52.0, 80.0, 120.0, 600.0] {
+            for x in [0.0f32, wide / 2.0, wide] {
+                for y in [0.0f32, high / 2.0, high] {
+                    for length in [32.0f32, 400.0] {
+                        let r = paste_frame(wide, high, x, y, length, 36.0)
+                        assert r.x >= 0.0 && r.y >= 0.0
+                        assert r.x + r.w <= wide && r.y + r.h <= high
+                        assert r.w >= std.num.min(48.0, wide) && r.h >= std.num.min(48.0, high)
+                    }
+                }
+            }
+        }
+    }
+    let above = paste_frame(320.0, 600.0, 150.0, 200.0, 140.0, 36.0)
+    assert above.w == 172.0 && above.h == 52.0 && above.y == 136.0
+    assert paste_frame(320.0, 600.0, 150.0, 12.0, 30.0, 19.0).y == 24.0
+}
+
+test "Paste keeps the last valid Android action size" {
+    let curve: [u8; 404] = [0u8; 404]
+    assert paste_size(curve, 21.0) == 21.0
+    std.bytes.store_u32_le_slice(mut curve, 60u64, 0x41e00000u32)
+    assert paste_size(curve, 15.0) == 28.0
+    assert paste_size(curve[0..403], 21.0) == 21.0
+    std.bytes.store_u32_le_slice(mut curve, 60u64, 0x7fc00000u32)
+    assert paste_size(curve, 28.0) == 28.0
+}

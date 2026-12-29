@@ -94,7 +94,10 @@ uses the same toolkit edit path as keyboard paste. Public item fields
 and plain notes drawn by the shared form use their normal typing action
 after a fresh focus check. Held and masked custom values are excluded.
 The Android shell discards the offer when focus, field generation,
-keyboard mode or lock state changes. Run
+keyboard mode, text size or lock state changes. The button follows
+Android's text size and stays within the space above the keyboard.
+If a translation needs an ellipsis, TalkBack keeps the full action name.
+Run
 `sh android/ui_shell/tests/idle.sh [scratch-parent]` with the Android
 toolkit settings to exercise the idle and Paste policies and a recording
 clipboard. Check menu placement, the keyboard and TalkBack on a device.
@@ -166,7 +169,9 @@ a pending link. Verify that behavior on Android with a slow provider.
 
 The over-app Blood sheet uses the Android text-size curve for headings,
 body text, result rows and actions. At non-default action sizes, the
-actions stack in the panel's scroll area. Text-size changes also cancel
+actions stack in the panel's scroll area. At normal size they share
+the available width and wrap within each slot. Every action has a
+minimum touch height of 48 dp. Text-size changes also cancel
 a tap already in progress. With an assembled Android workspace `$W`, run
 `sh android/ui_shell/tests/sheet-scale.sh "$W" [scratch-parent]` to check
 nonlinear scaling, minimum row heights and malformed curves. On a phone,

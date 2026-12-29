@@ -26,6 +26,7 @@ echo 'Package { name: "ui", src: "." }' > ui/package.blood
 } > ui/engine.blood
 {
     echo 'namespace ui.android'
+    sed -n '/^pub fn scaled_size(/,/^}/p' "$ui/android/view.blood"
     sed -n '/^pub const TYPING_TEXT:/p' "$ui/android/view.blood"
     sed -n '/^pub const EV_.*: u32 = [0-9]/p' "$ui/android/view.blood" "$ui/android/editor.blood" "$ui/android/access.blood"
 } > ui/android.blood
