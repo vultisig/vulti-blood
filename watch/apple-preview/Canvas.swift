@@ -17,6 +17,9 @@ private struct Frame {
         self.scale = scale
         let n = vulti_watch_preview_draw(mode, w, h, scale, &data, 512, &bytes, 256)
         guard n > 0, n <= 31 else { return nil }
+        guard data[1] > 0, data[1] <= 256, data[2] >= 0, data[3] > 0,
+              data[2] + data[3] == data[4], data[5] >= 0,
+              data[4] + data[5] == data[1] else { return nil }
         count = Int(n)
     }
 
@@ -57,14 +60,15 @@ private struct Frame {
     }
 
     var description: String {
-        records.filter { data[$0] == 5 }.map { label($0) }.joined(separator: " ")
+        String(decoding: bytes[Int(data[2])..<Int(data[4])], as: UTF8.self)
     }
 
-    // Only the invitation contains a round filled control. VoiceOver
-    // sends its center through the identical Blood hit test.
-    var buttonCenter: CGPoint? {
-        guard let i = records.first(where: { data[$0] == 1 && data[$0 + 5] > 0 }) else { return nil }
-        return CGPoint(x: CGFloat(data[i+1] + data[i+3] / 2), y: CGFloat(data[i+2] + data[i+4] / 2))
+    // Blood supplies the action name and verifies the center with the
+    // scene's hit test. Paint order and decorative text are irrelevant.
+    var confirmation: (name: String, point: CGPoint)? {
+        guard data[5] > 0 else { return nil }
+        let name = String(decoding: bytes[Int(data[4])..<Int(data[1])], as: UTF8.self)
+        return (name, CGPoint(x: CGFloat(data[6]), y: CGFloat(data[7])))
     }
 
     func hit(_ point: CGPoint) -> Bool {
@@ -93,9 +97,11 @@ struct WatchPreview: View {
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Text(verbatim: frame.description))
                         .accessibilityActions {
-                            if let point = frame.buttonCenter {
-                                Button("Accept") {
-                                    if phase == .active && frame.hit(point) { finished = true }
+                            if let action = frame.confirmation {
+                                Button {
+                                    if phase == .active && frame.hit(action.point) { finished = true }
+                                } label: {
+                                    Text(verbatim: action.name)
                                 }
                             }
                         }

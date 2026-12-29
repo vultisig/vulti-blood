@@ -41,8 +41,18 @@ app.
 A call returns zero on unsupported input or inadequate buffers. Discard
 both buffers in that case. Otherwise it returns up to 31 records. The
 caller supplies 512 floats and 256 bytes. The first 16 floats are a
-header, starting with content height and used text bytes. Each following
-16-float record starts with a type and has straight sRGB RGBA at 8–11.
+header with content height and total used UTF-8 bytes at 0–1. The text
+buffer holds the drawing runs, then the spoken label and optional action
+name. Entries 2–3 give the spoken label offset and length, 4–5 give the
+action name offset and length. Only the invitation has an action. Entries
+6–7 give its verified center in scroll content coordinates. They are zero
+on status screens. Build the adapter and library from the same revision.
+
+The spoken label excludes the decorative checkmark. The action name comes
+from the Blood model. Blood resolves the current control and checks that
+its center hits that control before returning the frame. VoiceOver still
+goes through the tap export. Each following 16-float record starts with a
+type and has straight sRGB RGBA at 8–11.
 
 * 1 is a rounded rectangle, with x, y, width, height and radius at 1–5.
 * 2 and 3 are a line and quadratic curve. Start, control and end points

@@ -14,6 +14,17 @@ int main(void) {
         uint32_t n = vulti_watch_preview_draw(mode, 178, 200, 1, frame, 512, text, 256);
         assert(n > 0 && n <= 31);
         assert(frame[0] == 200 && frame[1] > 0 && frame[1] <= 256);
+        assert(frame[2] >= 0 && frame[3] > 0 && frame[2] + frame[3] == frame[4]);
+        assert(frame[5] >= 0 && frame[4] + frame[5] == frame[1]);
+        char spoken[64];
+        snprintf(spoken, sizeof(spoken), "%s%s", title[mode], mode == 2 ? "" : " Preview");
+        assert(frame[3] == strlen(spoken) && !memcmp(text + (size_t)frame[2], spoken, strlen(spoken)));
+        if (mode == 2) {
+            assert(frame[5] == 6 && !memcmp(text + (size_t)frame[4], "Accept", 6));
+            assert(vulti_watch_preview_tap(mode, 178, 200, 1, frame[6], frame[7]));
+        } else {
+            assert(frame[5] == 0 && frame[6] == 0 && frame[7] == 0);
+        }
         int buttons = 0, labels = 0;
         for (uint32_t k = 1; k <= n; k++) {
             float *r = frame + k * 16;

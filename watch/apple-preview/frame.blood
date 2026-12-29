@@ -29,10 +29,29 @@ fn encode(p: Page, m: watch_view.Model, mut out: [f32], mut text: [u8]) -> u32 {
         if r.byte_off.to_u64() + r.byte_len.to_u64() > bytes.len() { return 0 }
         used += r.byte_len.to_u64()
     }
-    if used > text.len() || used > 256 { return 0 }
+    // Announce the public model text once. The checkmark is paint only.
+    let ask = m.screen == .Ask
+    let voice = if ask { m.title.clone() } else { "${watch_layout.wear_title(m.screen)} ${m.version}" }
+    let action = if ask { m.accept.clone() } else { "" }
+    let total = used + voice.len() + action.len()
+    if total > text.len() || total > 256 { return 0 }
     for i in 0..(n + 1) * STRIDE { out[i] = 0.0 }
     out[0] = m.bounds.height
-    out[1] = used.to_f32()
+    out[1] = total.to_f32()
+    out[2] = used.to_f32()
+    out[3] = voice.len().to_f32()
+    out[4] = (used + voice.len()).to_f32()
+    out[5] = action.len().to_f32()
+    if ask {
+        let key = ui.key("watch").child("page-${m.revision}").child("content").child("accept-${m.revision}")
+        let .Some(button) = p.scene.control(key) else { return 0 }
+        let .Some(bounds) = p.scene.rect_of(key) else { return 0 }
+        out[6] = bounds.x + bounds.w / 2.0
+        out[7] = bounds.y + bounds.h / 2.0
+        if p.scene.pick(.Control, out[6], out[7]) != .Some(button) { return 0 }
+    }
+    for i in 0..voice.len() { text[used + i] = voice.byte(i) }
+    for i in 0..action.len() { text[used + voice.len() + i] = action.byte(i) }
     let i = STRIDE
     for q in f.quads {
         if q.kind != ui.engine.QUAD_RECT { return 0 }
