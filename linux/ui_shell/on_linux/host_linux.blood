@@ -47,22 +47,7 @@ fn opened(what: str) -> bool needs { Opener } { Opener.open_with(std.bytes.of_st
 
 pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.Shared<std.sync.Mutex<Desk>>, move at: Places, table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, shown: std.sync.Shared<std.sync.Mutex<u32>>): app.host.Host needs { std.sys.Fs, std.os.Libc, std.sys.Env, std.sys.Clock, std.sys.Net, Opener, ui.WindowHost } {
     fn start(move job: ui_shell.jobs.Job) -> u64 {
-        // A queued stop must not wait for a portal dialog or a free worker.
-        if job is .CameraStop { camera } { stop_camera(desk, camera.number()) }
-        let n = std.sync.Shared.with_mutex<Desk, u64>(desk, |mut d: Desk| -> u64 { d.last += 1; d.last })
-        let one: Option<Asked> = .Some(Asked { n, job: move job })
-        let went = false
-        line.with({ c =>
-            if move std.mem.replace(mut one, .None) is .Some(x) {
-                match move c.try_send(move x) {
-                    .Ok(_) => went = true
-                    .Err(reason) => match move reason {
-                        .Full { item } | .Closed { item } => app.host.spent(move item.job)
-                    }
-                }
-            }
-        })
-        if went { n } else { 0 }
+        submit(line, desk, move job)
     }
     fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> { taken(desk, ticket) }
     fn leave(ticket: u64) {
@@ -148,6 +133,47 @@ fn join_answer(move why: Option<str>) -> ui_shell.jobs.Answer {
     match move why { .None => .Yes, .Some(text) => .Text { text: move text } }
 }
 
+fn submit(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.Shared<std.sync.Mutex<Desk>>, move job: ui_shell.jobs.Job) -> u64 {
+    // A queued stop must not wait for a portal dialog or a free worker.
+    if job is .CameraStop { camera } { stop_camera(desk, camera.number()) }
+    let n = std.sync.Shared.with_mutex<Desk, u64>(desk, |mut d: Desk| -> u64 { d.last += 1; d.last })
+    let one: Option<Asked> = .Some(Asked { n, job: move job })
+    let went = false
+    line.with({ c =>
+        if move std.mem.replace(mut one, .None) is .Some(x) {
+            match move c.try_send(move x) {
+                .Ok(_) => went = true
+                .Err(reason) => match move reason {
+                    .Full { item } | .Closed { item } => app.host.spent(move item.job)
+                }
+            }
+        }
+    })
+    if went { n } else { 0 }
+}
+
+// Camera stops already run in submit. Other work must check for cancellation
+// before opening a panel, writing a file or joining a network.
+fn claim(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64) -> bool {
+    desk.with_mutex(|mut d: Desk| -> bool {
+        if d.left.contains(n) { d.left.retain { t => t != n }; return false }
+        !d.closing
+    })
+}
+
+// Cancellation can also arrive during a system call. Give the answer back
+// to the worker for disposal outside the lock.
+fn deliver(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, move a: ui_shell.jobs.Answer) -> Option<ui_shell.jobs.Answer> {
+    desk.with_mutex(|mut d: Desk| -> Option<ui_shell.jobs.Answer> {
+        if d.closing || d.left.contains(n) {
+            d.left.retain { t => t != n }
+            return .Some(std.mem.replace(mut a, .Failed))
+        }
+        d.came.push(Out { n, answer: std.mem.replace(mut a, .Failed) })
+        .None
+    })
+}
+
 /// Until there will be no more.
 pub fn work(move h: Hand) needs { app.camera_linux.V4l2, std.sys.Fs, std.os.Libc, std.sys.Net, std.sys.Clock } {
     let Hand { line, desk, bell, root, data, buses } = move h
@@ -157,20 +183,16 @@ pub fn work(move h: Hand) needs { app.camera_linux.V4l2, std.sys.Fs, std.os.Libc
         line.with({ c => next = match move try c.recv() { .Ok(x) => .Some(move x), .Err(_) => .None } })
         let .Some(asked) = move next else { break }
         let Asked { n, job } = move asked
+        if !claim(desk, n) { app.host.spent(move job); continue }
         if job is .Camera { watch_camera(desk, n, bell); continue }
         let a = done(move job, root, data, buses)
-        let late = std.sync.Shared.with_mutex<Desk, Option<ui_shell.jobs.Answer>>(desk, |mut d: Desk| -> Option<ui_shell.jobs.Answer> {
-            if d.left.contains(n) { d.left.retain { x => x != n }; return .Some(std.mem.replace(mut a, .Failed)) }
-            d.came.push(Out { n, answer: std.mem.replace(mut a, .Failed) })
-            .None
-        })
-        if move late is .Some(x) { app.host.plain(move x) }
-        ui_shell.bell.ring(bell)
+        if move deliver(desk, n, move a) is .Some(x) { app.host.plain(move x) }
+        else { ui_shell.bell.ring(bell) }
     }
     let_go(move line, move desk)
 }
 pub fn let_go(move line: std.sync.Shared<std.sync.Channel<Asked>>, move desk: std.sync.Shared<std.sync.Mutex<Desk>>) {
-    std.sync.Shared.release_with<std.sync.Channel<Asked>>(move line, |move c| std.sync.Channel.release(move c))
+    std.sync.Shared.release_with<std.sync.Channel<Asked>>(move line, |move c| std.sync.Channel.close_drain(move c, { move x => app.host.spent(move x.job) }))
     std.sync.Shared.release_mutex<Desk>(move desk)
 }
 
