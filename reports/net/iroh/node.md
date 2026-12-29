@@ -1476,3 +1476,24 @@ the other Link methods. No app or Road provider changes are applied.
 
 Patched Linux Blood 0.0.25 passed 13/13 worker cases in both native
 modes and checked the combined source graph against vendored bquic.
+
+## Two established sessions over UDP loopback
+
+The --server harness now drives the same local app dial fixture twice.
+One case checks the Road framing directly. The second opens the
+Established adapter on both app handles with native reader and writer
+threads on each side. The client and server socket workers progress
+in two-byte stream turns. The test changes path state, sends a frame
+and an empty frame, waits for EOF, replies on the other half, drains
+both route tables and shuts down the app.
+
+Both UDP sockets, frame queues, stream handles and pollers are real
+Blood implementations. The QUIC connection and endpoint owners remain
+synthetic and transfer test bytes directly. The debug trace includes
+the 11-byte request and six-byte reply. Across the suite it recorded
+eleven ephemeral localhost binds, six successful sends and receives,
+the expected failed oversized send and no connect calls.
+
+Patched Linux Blood 0.0.25 passed all fourteen worker cases in native
+debug and release. The preceding real bquic source check still covers
+these production files, which are unchanged by this test.
