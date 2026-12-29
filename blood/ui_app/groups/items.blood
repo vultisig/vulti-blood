@@ -343,9 +343,23 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .ShareMember => { s.todo.push(.Items { work: .ShareMember }); return }
         .CloseMember => { s.todo.push(.Items { work: .CloseMember }); return }
         .AskOwner => { s.todo.push(.Items { work: .AskOwner }); return }
-        .Typing { at } => { s.items.typing = if at == .Some(app.SEARCH) { .None } else { at }; if at == .Some(app.SEARCH) { s.finding = true } else if at.is_none() { s.finding = false }; return }
-        .NoSearch => { s.finding = false; if s.open.there() { s.fields[app.SEARCH].set(""); s.anew(); if s.sharing.with_me_on { app.fit_with_me(mut s) } }; return }
-        .NoGet => { app.empty(mut s.fields[app.GET]); s.drop_found(); return }
+        .Typing { at } => {
+            // Merely tabbing through an empty field must not remove the
+            // following controls. A click, Cmd-F or typing starts the task.
+            let clicked = c.tap_origin().is_some()
+            if at == .Some(app.SEARCH) {
+                s.items.typing = .None
+                if clicked { s.finding = true }
+            } else if at == .Some(app.PLAIN + app.GET) && !clicked {
+                s.items.typing = .None
+            } else {
+                s.items.typing = at
+                if at.is_none() { s.finding = false }
+            }
+            return
+        }
+        .NoSearch => { s.end_search(mut c); return }
+        .NoGet => { s.end_get(mut c); return }
         .GetDown => { s.items.pressing = true; s.items.press += 1; c.after(std.time.Duration { ns: 500000000 }, .Items { msg: .GetHeld { n: s.items.press } }); return }
         .GetUp { on } => { if std.mem.replace(mut s.items.pressing, false) && on { app.get_pressed(mut s, false); app.back_to_get(mut s, mut c) }; return }
         .GetHeld { n } => { if n == s.items.press && std.mem.replace(mut s.items.pressing, false) { app.get_pressed(mut s, true); app.back_to_get(mut s, mut c) }; return }
@@ -362,7 +376,8 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
     // On the locked home: its forms, and what opens one (screens/locked_forms.blood).
     if !s.open.there() && !(s.form_locked() && ((msg is .Tab { .. }) || (msg is .Date { .. }) || (msg is .Turn { .. }) || (msg is .NoDate { .. }) || (msg is .Scan { .. }) || (msg is .ScanPicture { .. }) || (msg is .CameraSettings { .. }) || (msg is .DropPhoto { .. }) || (msg is .Name { .. }) || msg is .Go)) && !(msg is .PickFile) && !(msg is .Over { .. } || msg is .Dropped { .. }) { return }
     match move msg {
-        .Files { on } => { s.items.files = on; s.fields[app.SEARCH].set(""); s.anew() }
+        // Switching sides also exits the centered search and releases its keyboard.
+        .Files { on } => { s.items.files = on; s.end_search(mut c) }
         .Folder { path } => if path.is_empty() || s.items.tree.all.contains(path) { s.items.folder = path; s.fill() },
         .Ask { sheet } => {
             s.menu = 0

@@ -30,4 +30,14 @@ fn App.pills_margin(s: App) -> f32 {
     std.num.min(s.list_side(), std.num.max((s.w - 230.0) / 2.0, 0.0))
 }
 
-fn App.phone_pills(s: App) -> PhonePills { phone_pills(s.words.os == .Ios, s.w - 2.0 * s.pills_margin(), s.items.files, s.sharing.ship.is_some()) }
+fn App.pills_pad(s: App) -> f32 { if s.iphone_list() && s.w >= 300.0 { 20.0 } else { 10.0 } }
+
+fn App.phone_pills(s: App) -> PhonePills {
+    let column = s.w - 2.0 * s.pills_margin() - 2.0 * (s.pills_pad() - 10.0)
+    let p = phone_pills(s.words.os == .Ios, column, s.items.files, s.sharing.ship.is_some())
+    if !s.iphone_list() || s.items.files || s.sharing.ship.is_some() { return p }
+    // The iPhone vault uses compact labels and one 44-point Help target.
+    let each = std.f32.floor((column - 20.0 - 2.0 * p.mode - 12.0 - p.side - 6.0) / 3.0)
+    if each < p.mode { return p }
+    PhonePills { each, two: false, ..p }
+}

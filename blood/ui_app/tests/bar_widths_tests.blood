@@ -5,23 +5,39 @@ test "expanded search leaves eight points after a translated Lock" {
     s.finding = true
     // Synthetic button measurements include the lock icon and padding.
     // Fractional widths catch truncation before positioning the search field.
-    for width in [400.0f32, 460.0, 639.0] {
+    for width in [441.0f32, 460.0, 520.0] {
         s.w = width
-        let short = bar_widths(s, 70.0)
-        let translated = bar_widths(s, 112.5)
-        assert short.0 == 0.0 && translated.0 == 0.0
-        assert short.1 - translated.1 == 42.5
-        assert s.bar_left() + 112.5 + 12.0 + translated.1 == width - 8.0
+        let short = measured_bar(s, 70.0, 85.0)
+        let translated = measured_bar(s, 112.5, 85.0)
+        assert short.alone && translated.alone
+        assert short.search - translated.search == 42.5
+        assert s.bar_left() + 112.5 + 12.0 + translated.search == width - 8.0
     }
 }
 
-test "expanded search beside the lock icon uses the compact gap" {
+test "at phone widths Search has its own row and iOS keeps direct actions" {
     let s = App.new(app.words.Words.english())
-    s.finding = true
-    s.w = 390.0
-    let widths = bar_widths(s, 36.0)
-    assert widths.0 == 0.0
-    assert s.bar_left() + 36.0 + 4.0 + widths.1 == s.w - 8.0
+    for os in [app.os.Os.Ios, app.os.Os.Android, app.os.Os.Mac] {
+        s.words.os = os
+        for width in [320.0f32, 375.0, 390.0, 420.0, 440.0] {
+            s.w = width
+            for active in [false, true] {
+                s.finding = active
+                if os == .Ios {
+                    s.shown.filter = true
+                    let phone = measured_bar(s, 44.0, 38.0)
+                    assert !phone.compact && !phone.alone && phone.tools >= 132.0 && phone.tools <= 180.0
+                    assert phone.search == 0.0 && s.search_high() == 48.0 && s.foot_high() == 44.0
+                    if width >= 375.0 { assert phone.title > 0.0 }
+                    if width == 420.0 { assert phone.tools == 180.0 }
+                    continue
+                }
+                let bar = measured_bar(s, 36.0, 85.0)
+                assert bar.compact && !bar.alone && bar.tools == 36.0 && bar.search == 0.0
+                assert s.search_high() == 52.0
+            }
+        }
+    }
 }
 
 test "compact More closes when Settings opens over the list" {

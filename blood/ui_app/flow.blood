@@ -709,6 +709,7 @@ fn App.is_own_device(s: App) -> bool {
 /// What still waits for the vault's other devices: a way to one has just opened (`CodePieces.opened`). It goes first.
 pub fn App.waiting_own(s: App) -> Vec<Vec<u8>> {
     let out = app.system.open_ssh_asks(s)
+    if app.system.help_message(s) is .Some(data) { out.push(data) }
     for m in app.system.bot_answers(s) { out.push(m.clone()) }
     for m in s.items.split.waiting(s.now) { out.push(m.clone()) }
     if s.items.scans.message(s.now) is .Some(m) { out.push(m) }
@@ -724,6 +725,9 @@ fn App.pass_own(mut s: App) needs { app.link.Link } {
     s.each_link() { mut s => if s.is_own_device() { more = true } }
     if !there && !first && !more { return }
     let all = app.system.take_ssh(mut s)
+    if std.mem.replace(mut s.system.help.pending_help, false) {
+        if app.system.help_message(s) is .Some(data) { all.push(data) }
+    }
     // Any other is for a member's session.
     let (own, rest): (Vec<app.bots.Out>, Vec<app.bots.Out>) = ([], [])
     for o in move app.system.take_bots(mut s) { if o.way == 0 { own.push(move o) } else { rest.push(move o) } }
@@ -802,7 +806,7 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
         app.sharing.again(mut s, if s.open.stored.decoy { .None } else { .Some((s.open.stored.device, app.link.Link.name())) })
     }
     else if t == "bye" { s.flow.end() }
-    else if s.is_own_device() { let _ = app.system.heard_cosigners(mut s, m) || heard_code(mut s, m, s.flow.peer) || app.system.heard_ssh(mut s, m) || app.system.heard_bot_done(mut s, m) }
+    else if s.is_own_device() { let _ = app.system.heard_help(mut s, m) || app.system.heard_cosigners(mut s, m) || heard_code(mut s, m, s.flow.peer) || app.system.heard_ssh(mut s, m) || app.system.heard_bot_done(mut s, m) }
 }
 
 /// The code on screen for another device, "" for none. SECRET until it was answered.

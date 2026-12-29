@@ -168,6 +168,10 @@ fn put_plain(mut s: App, w: ui.Window) needs { ui.WindowHost } {
 fn window(bell: Option<ui_shell.bell.Bell>, front: Option<view std.sync.Shared<std.sync.Mutex<app.doors.Table>>>, support: str) -> u8 needs { std.Unsafe, app.notices.Notices, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let r = ui.app.Runner.open<Win, Msg>()
     defer r.close()
+    window_in(mut r, bell, front, support)
+}
+
+fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, front: Option<view std.sync.Shared<std.sync.Mutex<app.doors.Table>>>, support: str) -> u8 needs { std.Unsafe, app.notices.Notices, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let s = App.new(words())
     s.words.book = app.dates.open()
     defer app.dates.close(s.words.book)
@@ -188,7 +192,7 @@ fn window(bell: Option<ui_shell.bell.Bell>, front: Option<view std.sync.Shared<s
         if s.window {
             // VultiMacApp.swift:38; the first size is the system's choice there.
             sh.window_with(Win.Main, "Vulti", ui.app.WindowSpec {
-                kind: .Standard { initial_size: ui.app.Size.new(640.0, 760.0), min: .Some(ui.app.Size.new(460.0, 600.0)), toolbar: .Unified {} }
+                kind: .Standard { initial_size: ui.app.Size.new(640.0, 760.0), min: .Some(ui.app.Size.new(320.0, 600.0)), toolbar: .Unified {} }
                 theme: app.look.theme(s.dark), motion: if s.still { .Reduced } else { .Full }, capacity: 4096, screen_share_private: true
             })
             sh.remember_frame("main")
@@ -204,6 +208,7 @@ fn window(bell: Option<ui_shell.bell.Bell>, front: Option<view std.sync.Shared<s
         app.system.help_window(s, mut sh, Win.Help)
         // Nothing wakes a window in which nothing moves: codes tick once a second, and an open vault
         // looks now and then whether anybody is there.
+        if s.window && s.frontmost && s.motion_active() { sh.each_frame(.OrbitFrame) }
         if s.window && s.ticks() { sh.every("second", std.time.Duration { ns: 1000000000 }, .Tick) }
         if s.open.there() { sh.every("idle", std.time.Duration { ns: app.autolock.LOOK.to_i64() * 1000000000 }, .LookIdle) }
         // STAND-IN: the link is looked at, not waited on.
@@ -213,7 +218,8 @@ fn window(bell: Option<ui_shell.bell.Bell>, front: Option<view std.sync.Shared<s
         match id { .Main => { let native = native_bar(s, mut v, false, ui.Insets {}); draw_bar(s, mut v, native) }, .Help => app.system.draw_help_window(s, mut v) }
         // A date that the system has not written yet: the turn after this frame asks for it.
         if app.dates.wants(s.words.book) { ui_shell.bell.ring(bell) }
-    }, { mut s, move m, mut c => s.now = app.device.Now.seconds(); on(mut s, move m, mut c) }) {
+    }, { mut s, move m, mut c => if m is .OrbitFrame { s.advance_motion(c.now_ns()) }
+        else { s.now = app.device.Now.seconds(); on(mut s, move m, mut c) } }) {
         // A host that opens no window would be asked again for ever.
         if r.has_open_error(.Main) { s.end_app(); say("no window could be opened"); return 3 }
         if r.has_open_error(.Help) && s.desktop_help_failed() { r.invalidate(.Main) }

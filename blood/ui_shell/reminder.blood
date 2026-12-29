@@ -21,8 +21,7 @@ pub service Notices {
     fn take_back(ids: [str], shown: bool)
     /// `body` at 10:00 on `day`, in this Mac's own time.
     fn at_ten(id: str, body: str, day: Day)
-    /// Asks the person whether the app may notify, the first time; waits for the answer, so from a task. True once macOS
-    /// has an answer, whichever it is; false if it could not ask.
+    /// Asks the person whether the app may notify, the first time; waits for the answer, so from a task. True only with permission.
     fn ask() -> bool
 }
 
@@ -129,8 +128,8 @@ pub layer Notices.Live: Notices needs { Kit, ui_shell.app.Mac, ui_shell.cf.Sys, 
         let .Some(c) = center() else { return false }
         let .Some(done) = ui_shell.wait.Semaphore.new() else { return false }
         let .Some(fine) = ui_shell.wait.Semaphore.new() else { return false }
-        let b = Kit.answered() { _yes, error =>
-            if error == 0 { fine.signal() }
+        let b = Kit.answered() { yes, error =>
+            if yes && error == 0 { fine.signal() }
             done.signal()
         }
         Kit.may(c, ALERT, b)

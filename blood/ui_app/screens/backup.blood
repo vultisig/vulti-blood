@@ -54,6 +54,15 @@ const TWO_LINES: f32 = 51.0
 
 /// A button in a form, at the row's left: the Mac's, 24 high, its words on a pale ground, 12 beside them.
 fn row_button(s: App, mut v: ui.View<Msg>, key: str, en: str, face: app.look.Face, on: bool, c: app.look.Ink, move msg: Msg, sign: str = "") {
+    if s.phone_form() && on && face == .Link && !sign.is_empty() {
+        let name = s.t(en)
+        press_apart(mut v, key, name, LINE, 0.0, c, move msg) { mut v =>
+            app.look.row_sign(mut v, sign, app.look.BODY, app.look.system_blue())
+            app.look.say(mut v, "t", app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.sheet_wide() - 120.0), app.look.BODY, ui.FACE_REGULAR, c.primary)
+            v.decorative()
+        }
+        return
+    }
     v.row(key, ui.Box { h: .Fixed { pt: 44.0 }, align: .Center }) { mut v => form_button(mut v, "b", s.t(en), face, on, c, move msg, sign) }
 }
 

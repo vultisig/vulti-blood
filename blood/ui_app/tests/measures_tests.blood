@@ -112,7 +112,11 @@ test "Settings is a sheet over the list, 470 wide, with Done on its first page; 
                     let pills = at(w, ["list", "mid", "in", "lines", "rows", "0", "pills", "in"])
                     let wide = if across == 900.0 { 704.0f32 } else { 460.0f32 }
                     assert near(pills.w, wide) && near(pills.x, (across - wide) / 2.0)
-                    if under.is_empty() { assert w.press("Done") == "" && w.s.path.is_empty() }
+                    if under.is_empty() {
+                        let .Some(done) = app.layout.place(w, "Done") else { assert false; return }
+                        assert done.x > panel.x + panel.w/2.0 && done.y < panel.y+48.0
+                        assert w.press("Done") == "" && w.s.path.is_empty()
+                    }
                     else { assert at(w, ["pages", "panel", "over", "end"]).h < 0.0 && w.press("Back") == "" && w.s.path.len() == under.len() }
                 }
             }
@@ -284,5 +288,62 @@ test "a page's rows with values, as on a Mac: 37.5 with a line of 1 between, the
             w.send(.Items { msg: .Files { on: false } })
         }
         w.s.close()
+    }
+}
+
+test "the software key footer leaves the first row at the same height" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        app.screens_tests.with_vault(20) { mut w =>
+            w.s.own.software = true
+            w.resize(900.0, 652.0)
+            let .Some(footer) = w.scene.rect_of(w.s.view_root.child("foot").child("software")) else { assert false; return }
+            assert near(footer.y, 636.0) && near(footer.h, 16.0)
+            assert near(at(w, ["list", "mid", "in", "lines", "rows", "0", "pills", "in"]).y, 72.0)
+        }
+    }
+}
+
+test "resizing the vault moves Search below the list and keeps a live query" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        app.screens_tests.with_vault(20) { mut w =>
+            for width in [900.0f32, 560.0, 460.0, 441.0, 440.0, 390.0, 320.0, 460.0, 900.0] {
+                w.resize(width, 700.0)
+                let top = at(w, ["list", "top", "find"])
+                let bottom = at(w, ["list", "bottom", "find"])
+                let more = at(w, ["list", "top", "more"])
+                let set = at(w, ["list", "top", "set"])
+                let mid = at(w, ["list", "mid"])
+                assert near(mid.h, w.s.list_height())
+                assert (more.w > 0.0) != (set.w > 0.0)
+                let tools = if more.w > 0.0 { more } else { set }
+                assert tools.x >= 0.0 && tools.x + tools.w <= width
+                if width <= 440.0 {
+                    assert top.w < 0.0 && near(bottom.w, width - 24.0)
+                    assert bottom.y >= mid.y + mid.h && bottom.y + bottom.h <= at(w, ["list", "foot"]).y
+                } else {
+                    assert bottom.w < 0.0 && tools.x + tools.w <= top.x && top.x + top.w <= width
+                    if width == 900.0 { assert top.w >= 150.0 && set.w > 0.0 }
+                    if width == 460.0 { assert top.w == 36.0 && more.w > 0.0 }
+                    if width == 560.0 { assert top.w == 36.0 && set.w > 0.0 }
+                }
+            }
+            w.resize(460.0, 700.0)
+            assert w.press("Search") == ""
+            assert w.type_into("Search", "site") == ""
+            for width in [390.0f32, 900.0, 460.0, 320.0] {
+                w.resize(width, 700.0)
+                assert w.s.fields[app.SEARCH].value == "site"
+                assert w.scene.rect_of(w.s.search_id()).is_some()
+                w.send(.Find)
+                w.draw()
+                assert w.scene.focused() == w.s.search_id()
+            }
+        }
     }
 }

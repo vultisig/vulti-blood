@@ -37,29 +37,34 @@ fn App.under_pills(s: App) -> f32 {
 
 fn draw_pills(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     if s.items.files { return }
-    let font = app.look.font_at(app.look.BODY, ui.FACE_REGULAR, .Center)
+    let phone = s.iphone_list()
+    let pt = if phone { app.look.SMALL } else { app.look.BODY }
+    let font = app.look.font_at(pt, ui.FACE_REGULAR, .Center)
     // The vault name gives way first. Desktop reserves 53 for the mode switch and 38 for Help.
     let (shared, decoy) = (s.t("shared"), s.t("decoy"))
-    let phone = s.words.os.phone()
+    let mobile = s.words.os.phone()
     let targets = s.phone_pills()
-    let have = if phone { 3.0 * targets.each } else { s.list_column() - 20.0 - 38.0 - if s.pills_tight() { 0.0 } else { 61.0 } - if s.sharing.ship.is_some() && !s.pills_two() { v.measure_text(s.t("with me"), app.look.font(app.look.CALLOUT, ui.FACE_MEDIUM)) + 34.0 } else { 0.0 } }
-    let name = app.look.fit(mut v, s.open.stored.name, font, std.num.max(have / 3.0 - 20.0, 24.0))
+    let have = if mobile { 3.0 * targets.each } else { s.list_column() - 20.0 - 38.0 - if s.pills_tight() { 0.0 } else { 61.0 } - if s.sharing.ship.is_some() && !s.pills_two() { v.measure_text(s.t("with me"), app.look.font(app.look.CALLOUT, ui.FACE_MEDIUM)) + 34.0 } else { 0.0 } }
+    let topic = if s.pill_on(app.listing.ALL) { app.system.Topic.Vault } else if s.pill_on(app.listing.DECOY) { app.system.Topic.Decoy } else { app.system.Topic.Sharing }
+    let segment_width = std.num.min(61.0, targets.each)
+    let room = if phone { segment_width - 6.0 } else { std.num.max(have / 3.0 - 20.0, 24.0) }
+    let name = app.look.fit(mut v, s.open.stored.name, font, room)
     // `.segmented`: all as wide as the widest, 10 on each side of its words.
     let widest = std.num.max(v.measure_text(name, font), std.num.max(v.measure_text(shared, font), v.measure_text(decoy, font)))
+    let palette = if phone { app.look.Ink { picked: app.look.plain(s.dark, c.track, if s.dark { 0.30 } else { 0.0 }), track: app.look.plain(s.dark, c.box, 0.095), on_picked: c.word, ..c } } else { c }
     let natural = std.f32.ceil(widest * 2.0) / 2.0 + 20.0
-    let each = if phone { std.num.clamp(natural, targets.mode, targets.each) } else { natural }
-    segments(mut v, "show", each, 3, c) { mut v, i, wide =>
+    let each = if mobile { std.num.clamp(natural, targets.mode, targets.each) } else { natural }
+    segments(mut v, "show", if phone { segment_width } else { each }, 3, palette) { mut v, i, wide =>
         let which = [app.listing.ALL, app.listing.SHARED, app.listing.DECOY][i]
         let text = [name.clone(), shared.clone(), decoy.clone()][i].clone()
         let on = s.pill_on(which)
-        segment(mut v, i, wide, if which == app.listing.ALL { s.open.stored.name.clone() } else { text.clone() }, on, i > 0 && !on && !s.pill_on([app.listing.ALL, app.listing.SHARED, app.listing.DECOY][i - 1]), if phone { targets.side } else { 0.0 }, c, .Pill { which }) { mut v =>
-            let shown = if phone { app.look.fit(mut v, text, font, wide - 10.0) } else { text.clone() }
-            app.look.say(mut v, "t", shown, app.look.BODY, ui.FACE_REGULAR, if on { c.on_picked } else { app.look.plain(s.dark, c.track, 0.85) })
+        segment(mut v, i, wide, if which == app.listing.ALL { s.open.stored.name.clone() } else { text.clone() }, on, i > 0 && !on && !s.pill_on([app.listing.ALL, app.listing.SHARED, app.listing.DECOY][i - 1]), if mobile { targets.side } else { 0.0 }, palette, .Pill { which }) { mut v =>
+            app.look.say(mut v, "t", if phone { app.look.fit(mut v, text, font, room) } else if mobile { app.look.fit(mut v, text, font, wide - 10.0) } else { text.clone() }, pt, if on && phone { ui.FACE_MEDIUM } else { ui.FACE_REGULAR }, if on { palette.on_picked } else { app.look.plain(s.dark, palette.track, 0.85) })
             v.decorative()
         }
     }
     // Each one's own help.
-    app.system.help_button(s, mut v, if s.pill_on(app.listing.ALL) { .Vault } else if s.pill_on(app.listing.DECOY) { .Decoy } else { .Sharing }, c, if phone { targets.side } else { 32.0 })
+    app.system.help_button(s, mut v, topic, c, if mobile { targets.side } else { 32.0 })
     // It hears for itself, or a press of any other thing of the list would dim it.
     v.on_input { move e => match e.kind { .Wheel { dy, .. } => ui.Reply.Send(.Wheel { dy }), _ => ui.Reply.Pass } }
     v.no_tab_stop()
@@ -68,7 +73,8 @@ fn draw_pills(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 /// `Picker` with `.segmented`: 24 high, its segments `wide` each, a point between them.
 @inline
 fn segments(mut v: ui.View<Msg>, key: str, wide: f32, n: u64, c: app.look.Ink, one: |mut ui.View<Msg>, u64, f32| -> ()) {
-    v.row(key, ui.Box { style: v.style(ui.Style { bg: .Some(c.track), radius: 6.0 }), w: .Fixed { pt: wide * n.to_f32() }, h: .Fixed { pt: 24.0 } }) { mut v => for i in 0..n { one(mut v, i, wide) } }
+    let phone_segments = app.this_os.OS == .Ios && (key == "mode" || key == "show")
+    v.row(key, ui.Box { style: v.style(ui.Style { bg: .Some(c.track), radius: if phone_segments { 16.0 } else { 6.0 } }), w: .Fixed { pt: wide * n.to_f32() }, h: .Fixed { pt: if phone_segments { 32.0 } else { 24.0 } } }) { mut v => for i in 0..n { one(mut v, i, wide) } }
 }
 
 /// One of them. `line`: neither it nor the one before it is on.
@@ -79,7 +85,7 @@ fn segment(mut v: ui.View<Msg>, i: u64, wide: f32, said: str, on: bool, line: bo
         if side > 0.0 {
             // Keep the visible 24-point track. The transparent button spans
             // the reserved row and remains inside its own segment.
-            v.rect("ground", ui.Box { style: v.style(ui.Style { radius: 6.0, bg: .Some(bg) }), w: .Fill, h: .Fill })
+            v.rect("ground", ui.Box { style: v.style(ui.Style { radius: if app.this_os.OS == .Ios { 16.0 } else { 6.0 }, bg: .Some(bg) }), w: .Fill, h: .Fill })
             v.decorative()
             v.row("touch", ui.Box { h: .Fill, align: .Center }) { mut v =>
                 v.button_box("do", said, .Fill, .Fixed { pt: side }, v.style(ui.Style { color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()) }), move msg)
@@ -87,11 +93,11 @@ fn segment(mut v: ui.View<Msg>, i: u64, wide: f32, said: str, on: bool, line: bo
                 v.describe_role(.RadioButton)
             }
         } else {
-            v.button_box("do", said, .Fill, .Fill, v.style(ui.Style { radius: 6.0, bg: .Some(bg), hover_bg: .Some(bg), pressed_bg: .Some(if on { bg } else { app.look.plain(c.text.r > 0.5, c.track, 0.186) }), color: .Some(ui.Color.clear()) }), move msg)
+            v.button_box("do", said, .Fill, .Fill, v.style(ui.Style { radius: if app.this_os.OS == .Ios { 16.0 } else { 6.0 }, bg: .Some(bg), hover_bg: .Some(bg), pressed_bg: .Some(if on { bg } else { app.look.plain(c.text.r > 0.5, c.track, 0.186) }), color: .Some(ui.Color.clear()) }), move msg)
             v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
             v.describe_role(.RadioButton)
         }
-        if line { v.col("line", ui.Box { h: .Fill, justify: .Center }) { mut v => v.rect("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.notch) }), w: .Fixed { pt: 1.0 }, h: .Fixed { pt: 14.0 } }); v.decorative() } }
+        if line && app.this_os.OS != .Ios { v.col("line", ui.Box { h: .Fill, justify: .Center }) { mut v => v.rect("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.notch) }), w: .Fixed { pt: 1.0 }, h: .Fixed { pt: 14.0 } }); v.decorative() } }
         v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v => body(mut v) }
     }
 }

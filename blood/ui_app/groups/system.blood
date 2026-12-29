@@ -115,6 +115,7 @@ pub enum Msg {
     SshEnd { from: u8, key_id: str }
     /// A help sheet; `got`: its (?) goes for good.
     Help { topic: Topic }
+    HelpStep { topic: Topic, index: u64 }
     HelpClose { got: bool }
     /// The help's pages, in Settings or in their window.
     HelpTo { paper: Paper, window: bool }
@@ -185,9 +186,20 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .SshLines => { s.system.ssh.copied = true; s.todo.push(.CopyPlain { text: config_lines(s) }) }
         .SshNew { two } => s.todo.push(.System { work: .SshNew { two } })
         .SshAnswer { how } => if s.system.ssh.shown.is_some() { s.todo.push(.System { work: .SshAnswer { how } }) }
-        .Help { topic } => { s.menu = 0; s.system.help.open = .Some(topic) }
+        .Help { topic } => { s.menu = 0; s.system.help.show_topic(topic, s.words) }
+        .HelpStep { topic, index } => {
+            let count = s.system.help.play.count
+            if s.system.help.open == .Some(topic) && index < count && !s.still {
+                s.system.help.play = Playback { panel: index, count, single: true }
+            }
+        }
         .HelpClose { got } => if std.mem.replace(mut s.system.help.open, .None) is .Some(t) {
-            if got && !s.system.help.done.contains(t) { s.system.help.done.push(t); s.todo.push(.System { work: .HelpDone { topic: t } }) }
+            s.system.help.play = Playback {}
+            if got && has_help(s, t) {
+                if s.system.help.main_help && !s.open.stored.decoy { s.system.help.paired.push(t) }
+                else { s.system.help.done.push(t) }
+                s.todo.push(.System { work: .HelpDone { topic: t } })
+            }
         }
         .HelpTo { paper, window } => { s.todo.push(.System { work: .LoadHelp }); to_paper(mut s, paper, window) }
         .HelpLink { to, window } => follow(mut s, to, window)
@@ -251,8 +263,10 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .Site { url } => { let _ = app.host.Host.now(.Site { url }) }
         .Steps { browser } => open_steps(mut s, browser)
         .StepDo { browser, folder } => step_does(mut s, browser, folder)
-        // Not kept: the (?) is there again after a restart.
-        .HelpDone { topic } => { let _ = app.host.Host.now(.SetFlag { key: done_key(topic), on: true }) }
+        .HelpDone { topic } => {
+            if s.system.help.main_help && !s.open.stored.decoy { keep_help(mut s) }
+            else { let _ = app.host.Host.now(.SetFlag { key: done_key(topic), on: true }) }
+        }
     }
 }
 

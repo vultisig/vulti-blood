@@ -34,7 +34,13 @@ test "phone forms center in the remaining height without a second title bar" {
             assert s.home_box().gap == 20.0 && s.home_box().pad.top == 44.0
         } else {
             assert inside.h == s.tall
-            assert s.title_bar() == 16.0 && home.pad.top == 60.0 && home.gap == 20.0
+            // A footer uses height below the content. Only a top notice clears the window controls.
+            s.own.software = true
+            s.fit_height()
+            assert s.h == 484.0 && s.title_bar() == 32.0 && s.home_box().pad.top == 76.0 && home.gap == 20.0
+            s.own.trouble = "A notice"
+            s.fit_height()
+            assert s.top_inset() >= 32.0 && s.title_bar() == 0.0 && s.home_box().pad.top == 44.0
         }
     }
 }

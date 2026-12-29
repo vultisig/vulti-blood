@@ -227,6 +227,7 @@ pub enum Msg {
     // From the loop.
     Now { at: u64 }
     /// Nothing: the loop looks at the clock and the panels.
+    OrbitFrame
     Tick
     Look { dark: bool }
     Size { info: ui.WindowInfo }
@@ -431,6 +432,9 @@ pub struct App {
     /// The search was opened in a bar that has no room for it.
     finding: bool = false
     /// The system asks for less motion.
+    wave: Wave = Wave {}
+    orbit: Orbit = Orbit {}
+    frontmost: bool = true
     still: bool = false
     /// The window is to ask how long nobody has touched anything.
     look_idle: bool = false
@@ -609,6 +613,7 @@ pub fn App.close(mut s: App) {
     s.let_go(s.key_share)
     s.key_share = 0
     empty(mut s.fields[SEARCH])
+    s.finding = false
     s.shown = app.listing.Shown {}
     s.lines = []
     s.list = no_list()
@@ -673,9 +678,9 @@ pub const HELD: str = "This can't be edited here. It is kept as it is."
 pub const UNFIT: str = "This can't be shown or copied here. It is stored whole."
 
 /// A row of two lines, and the line under it where another follows (reports/handoff/mac/ui/reference-mac.md).
-pub const ROW: f32 = 51.0
+pub const ROW: f32 = if app.this_os.OS == .Ios { 64.5 } else { 51.0 }
 /// A heading: 30 over it, 16, and 10 under it.
-pub const HEAD: f32 = 56.0
+pub const HEAD: f32 = if app.this_os.OS == .Ios { 65.0 } else { 56.0 }
 /// Under the list: how the vault was opened, and Add device.
 pub const FOOT: f32 = 40.0
 pub const TILE: f32 = 60.0
@@ -685,7 +690,7 @@ const ASIDE: f32 = 20.0
 const PILLS: f32 = 44.0
 /// The same with a (?) in it, which is 32 high.
 const PILLS_HELP: f32 = 51.5
-const HEALTH: f32 = 36.0
+const HEALTH: f32 = if app.this_os.OS == .Ios { 52.0 } else { 36.0 }
 const GAP: f32 = 10.0
 
 pub fn App.column(s: App) -> f32 { std.num.max(std.num.min(COLUMN, s.page_wide() - 2.0 * ASIDE), 80.0) }
@@ -718,19 +723,23 @@ pub fn App.page_high(s: App) -> f32 { if s.sheet_page() is .Some(h) { std.num.mi
 fn App.bar_left(s: App) -> f32 { if s.words.os == .Android { 6.0 } else if s.words.os == .Ios { 4.0 } else if s.w < 400.0 { 84.0 } else { 96.0 } }
 /// The bar at the top of the window. As the system's own: where it has no room the search is a sign alone until it is pressed, and then the menus are one, ».
 pub fn App.bar_high(_s: App) -> f32 { 52.0 }
-fn App.search_shut(s: App) -> bool { s.w < 640.0 && !s.finding && s.fields[SEARCH].value.is_empty() }
-/// The search has the whole of the bar.
-fn App.search_alone(s: App) -> bool { s.w < 640.0 && !s.search_shut() }
-fn App.menus_one(s: App) -> bool { s.w < 540.0 }
+/// Keep one search field across hosts. At phone widths it has its own row.
+fn App.bottom_search(s: App) -> bool { s.w <= 440.0 }
+fn App.iphone_list(s: App) -> bool { s.words.os == .Ios && s.bottom_search() }
+fn App.search_high(s: App) -> f32 { if s.iphone_list() { 48.0 } else if s.bottom_search() { 52.0 } else { 0.0 } }
+fn App.list_lead(s: App) -> f32 { if s.iphone_list() { 38.0 } else { ASIDE } }
+fn App.pill_gap(s: App) -> f32 { if s.iphone_list() { 35.0 } else { GAP } }
+fn App.list_pad(s: App) -> f32 { if s.words.os == .Ios { 20.0 } else { 10.0 } }
+fn App.tile_edge(s: App) -> f32 { if s.iphone_list() { 20.0 } else { 0.0 } }
 
 /// How many letter tiles stand beside one another.
-pub fn App.tiles_across(s: App) -> u64 { std.num.max(s.list_column() / TILE, 1.0).to_u64() }
+pub fn App.tiles_across(s: App) -> u64 { std.num.max((s.list_column() - 2.0 * s.tile_edge() + if s.iphone_list() { 8.0 } else { 0.0 }) / TILE, 1.0).to_u64() }
 
 fn App.height_of(s: App, l: app.listing.Line) -> f32 {
     match l {
         .Top => s.top_high(), .Gap => GAP, .Room => 84.0, .None => 120.0
         .Head { .. } => HEAD, .Group { .. } => HEAD, .Note { .. } => 40.0
-        .Tiles => ((s.shown.letters.len() + 1 + s.tiles_across() - 1) / s.tiles_across()).to_f32() * TILE + 12.0
+        .Tiles => ((s.shown.letters.len() + 1 + s.tiles_across() - 1) / s.tiles_across()).to_f32() * TILE + if s.iphone_list() { 67.0 } else { 12.0 }
         _ => ROW
     }
 }
@@ -739,7 +748,7 @@ fn App.high_at(s: App, i: u64) -> f32 { s.height_of(s.lines[i]) + if is_row(s.li
 fn is_row(l: app.listing.Line) -> bool { match l { .Entry { .. } | .Site { .. } | .More { .. } => true, _ => false } }
 
 /// Between the bar and the foot.
-pub fn App.list_height(s: App) -> f32 { std.num.max(s.h - s.bar_high() - s.foot_high(), ROW) }
+pub fn App.list_height(s: App) -> f32 { std.num.max(s.h - s.bar_high() - s.search_high() - s.foot_high(), ROW) }
 
 /// "with me" has a line of its own under the pills where they leave it no room, and in the smallest window the switch of the two sides too.
 fn App.pills_two(s: App) -> bool {
@@ -753,6 +762,7 @@ fn App.pills_tight(s: App) -> bool {
 /// Phones reserve the whole touch target. On desktop the (?) and folder
 /// Back arrow each add height when present.
 fn App.pills_one(s: App) -> f32 {
+    if s.iphone_list() { return 64.0 }
     if s.words.os.phone() { return s.phone_pills().side }
     if s.items.files { return if s.items.folder.is_empty() { PILLS } else { PILLS + 4.0 } }
     if app.system.has_help(s, if s.pill_on(app.listing.ALL) { .Vault } else if s.pill_on(app.listing.DECOY) { .Decoy } else { .Sharing }) { PILLS_HELP } else { PILLS }
@@ -761,13 +771,14 @@ fn App.pills_high(s: App) -> f32 {
     let second = if s.words.os.phone() { s.phone_pills().side } else { 38.0 }
     s.pills_one() + s.decoy_line_high() + if s.pills_two() { second } else { 0.0 }
 }
-/// The bar at the foot: 6 over and under one line, or the two of a linked vault.
-pub fn App.foot_high(s: App) -> f32 { if s.by_key || s.sharing.linked_said.is_empty() { 25.0 } else { FOOT } }
+/// Keep the tray's hit target inside the status bar, including above phone Search.
+fn App.tray_side(s: App) -> f32 { if s.words.os == .Ios { 44.0 } else if s.words.os.phone() { 48.0 } else { 36.0 } }
+pub fn App.foot_high(s: App) -> f32 { std.num.max(s.tray_side(), FOOT) }
 
 /// Twenty under the bar, the pills, what is to be known, and Password health.
-fn App.top_high(s: App) -> f32 { ASIDE + s.pills_high() + GAP + s.over_list() + if s.shows_health() { HEALTH } else { -GAP } }
+fn App.top_high(s: App) -> f32 { s.list_lead() + s.pills_high() + s.pill_gap() + s.over_list() + if s.shows_health() { HEALTH } else { -s.pill_gap() } }
 /// The same over the files and over another person's logins, which have a list of their own: it scrolls where three rows would not be left.
-fn App.fixed_high(s: App) -> f32 { std.num.min(ASIDE + s.pills_high() + GAP + s.over_list(), std.num.max(s.h - s.bar_high() - s.foot_high() - 3.0 * ROW, ROW)) }
+fn App.fixed_high(s: App) -> f32 { std.num.min(s.list_lead() + s.pills_high() + s.pill_gap() + s.over_list(), std.num.max(s.h - s.bar_high() - s.search_high() - s.foot_high() - 3.0 * ROW, ROW)) }
 
 /// How high the lines over the list are together.
 pub fn App.over_list(s: App) -> f32 {
@@ -996,10 +1007,17 @@ const SECRET_FOR: u64 = 60000
 pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     // What nobody did does not count as being there.
     if !(msg is .Now { .. } || msg is .Tick || msg is .LookIdle || msg is .Rang || msg is .Size { .. } || msg is .CopiedOver { .. } || msg is .Sys { .. }) { s.touched_at = s.now }
+    // Work (including Inbox and Lock) reports its new screen through Now.
+    let before = if msg is .Now { .. } { s.wave.last } else { s.focus_scene() }
+    let action = orbit_action(msg)
+    let dismiss = orbit_dismiss(msg)
+    if msg is .Lock && s.open.there() { s.wave.lock_requested = true }
+    if msg is .Lock || msg is .Sharing { msg: .Inbox } { s.wave.pending = .Some(s.wave.point(c.tap_origin(), s.w, s.tall)) }
     turned(mut s, move msg, mut c)
-    if s.forget_drawn && !s.open.there() { s.forget_drawn = false; c.forget_drawn() }
     s.fit_list()
     s.count_openings()
+    s.focus_changed(before, action, dismiss, c.tap_origin())
+    if s.forget_drawn && !s.open.there() { s.forget_drawn = false; c.forget_drawn() }
     tend_note(mut s, mut c)
     offer_held(mut s)
     app.system.tend_shots(mut s)
@@ -1032,7 +1050,8 @@ fn begin_sheet(mut s: App, mut c: ui.Cmds<Msg>) {
         }
     }
     if titled { s.fields[SITE].select_all(); c.focus(rows.child("title").child("rows").child("f$SITE").child("in")); return }
-    if s.sheet is .Login { .. } {
+    if s.sheet is .Login { id } {
+        if app.this_os.OS == .Ios && id.is_empty() { return }
         let at = if s.edits_found() { USER } else { SITE }
         s.fields[at].select_all()
         c.focus(rows.child("main").child("s").child("rows").child("f$at").child("in"))
@@ -1136,7 +1155,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Edit { at, change } => {
             if at >= FIELDS { return }
             if s.fields[at].apply_change(change) is .Changed {
-                if at == SEARCH { s.anew(); if s.sharing.with_me_on { fit_with_me(mut s) } }
+                if at == SEARCH { s.finding = true; s.anew(); if s.sharing.with_me_on { fit_with_me(mut s) } }
                 if at == GET && s.fields[GET].value.trim() != s.asked { s.drop_found() }
             }
         }
@@ -1174,7 +1193,8 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             if s.menu != 0 || s.items.rows.menu.is_some() { s.dismiss_menu(mut c) }
             else if s.sheet != .None { cancel(mut s) }
             else if !s.path.is_empty() { s.up() }
-            else if !s.fields[SEARCH].value.is_empty() { s.fields[SEARCH].set(""); s.anew() }
+            else if s.screen == .Locked && s.using_get() { s.end_get(mut c) }
+            else if s.finding || !s.fields[SEARCH].value.is_empty() { s.end_search(mut c) }
         }
 
         .Menu { which } => {
@@ -1271,6 +1291,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Lock => if s.open.there() { s.todo.push(.Lock) },
 
         .Now { at } => s.now = at,
+        .OrbitFrame => (),
         .Tick => (),
         .Rang => s.rang = true,
         .LookIdle => s.look_idle = s.open.there(),
@@ -1297,12 +1318,18 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         }
         .Look { dark } => { s.dark = dark; s.version += 1 }
         .Size { info } => {
+            s.frontmost = info.focused
             if info.w < 1.0 || info.h < 1.0 { return }
+            let below = s.bottom_search()
+            let across = s.tiles_across()
+            let old_h = s.h
             s.w = info.w
-            s.h = info.h
             s.tall = info.h
             s.fit_height()
-            if s.open.there() { s.lay_out() }
+            // fit_height handles height changes. fit_list checks the viewport and
+            // headers after dispatch. Only letter tiles reflow inside the list.
+            if old_h == s.h && across != s.tiles_across() && s.open.there() { s.lay_out() }
+            if below != s.bottom_search() && s.finding && s.screen == .Unlocked && s.path.is_empty() && s.sheet == .None { c.focus(s.search_id()) }
         }
         .Items { msg } => app.items.on(mut s, move msg, mut c),
         .Sharing { msg } => app.sharing.on(mut s, move msg, mut c),
@@ -1319,7 +1346,7 @@ fn App.base(s: App) -> ui.Id { if s.has_edge() { s.view_root.child("foot").child
 /// The + over the list.
 pub fn App.plus_id(s: App) -> ui.Id { s.base().child("list").child("mid").child("adding").child("add").child("do") }
 pub fn App.get_id(s: App) -> ui.Id { s.base().child("page").child("mid").child("block").child("get").child("field").child("site") }
-pub fn App.search_id(s: App) -> ui.Id { s.base().child("list").child("top").child("find").child("in").child("q") }
+pub fn App.search_id(s: App) -> ui.Id { s.base().child("list").child(if s.bottom_search() { "bottom" } else { "top" }).child("find").child("in").child("q") }
 
 /// Whether a field took what was typed or pasted, for the form's line of what went wrong.
 fn App.took(mut s: App, whole: bool) {

@@ -26,11 +26,17 @@ pub fn Bell.ring(b: Bell) needs { std.os.Libc } { let _ = try std.os.Libc.write(
 
 /// First thing when it rang, **before** anyone is asked what there is: what comes after this rings again.
 pub fn Bell.quiet(b: Bell) needs { std.os.Libc } {
+    let _ = b.take_signal()
+}
+
+/// Report a pending event even if a display tick raced the native wake callback.
+pub fn Bell.take_signal(b: Bell) -> bool needs { std.os.Libc } {
+    let rang = false
     let room: [u8; 256] = [0; 256]
     loop {
         match try std.os.Libc.read(b.hears, mut room) {
-            .Ok(n) => if n <= 0 { return }
-            .Err(e) => if e.code != std.os.EINTR { return }
+            .Ok(n) => if n <= 0 { return rang } else { rang = true }
+            .Err(e) => if e.code != std.os.EINTR { return rang }
         }
     }
 }

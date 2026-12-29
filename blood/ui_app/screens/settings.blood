@@ -11,7 +11,12 @@ fn App.keeps_line(s: App) -> str {
 }
 
 fn draw_settings(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    over(s, mut v, s.t("Settings"), c, { _v => () }) { mut v =>
+    over(s, mut v, s.t("Settings"), c, { mut v =>
+        if s.path.len() == 1 {
+            if s.words.os.phone() { form_action(mut v, "done", s.t("Done"), s.page_wide()*0.5, true, true, c, .PageDone) }
+            else { app.look.button(mut v, "done", s.t("Done"), .Filled, true, c, .PageDone, "", 64.0) }
+        }
+    }) { mut v =>
         app.sharing.settings_first(s, mut v, c)
         app.system.draw_autofill(s, mut v, c)
         app.system.draw_ssh_settings(s, mut v, c)

@@ -79,7 +79,10 @@ cp "$exe" "$c/MacOS/$bin"; chmod 755 "$c/MacOS/$bin"
 [ -z "$words" ] || { python3 "$here/../../blood/i18n/pack.py" "$words" "$c/Resources/words.pack"; mkdir -p "$c/Resources/words"; cp "$words/en.json" "$c/Resources/words/"; }
 [ -z "$extension" ] || python3 "$here/extension/own.py" make "$extension" "$c/Resources/BrowserExtension"
 iconkey=
-if [ -n "$icon" ]; then cp "$icon" "$c/Resources/AppIcon.icns"; iconkey="<key>CFBundleIconFile</key><string>AppIcon</string>"; fi
+if [ "$screens" = 1 ] && [ -z "$icon" ] && [ -d "$here/AppIcon.icon" ] && [ "$(uname -s)" = Darwin ]; then
+    xcrun actool "$here/AppIcon.icon" --compile "$c/Resources" --app-icon AppIcon --target-device mac --minimum-deployment-target 15.0 --platform macosx --output-partial-info-plist "$lists/icon.plist" --include-all-app-icons
+    iconkey="<key>CFBundleIconFile</key><string>AppIcon</string><key>CFBundleIconName</key><string>AppIcon</string>"
+elif [ -n "$icon" ]; then cp "$icon" "$c/Resources/AppIcon.icns"; iconkey="<key>CFBundleIconFile</key><string>AppIcon</string>"; fi
 while read -r h; do cp "$h" "$c/MacOS/"; chmod 755 "$c/MacOS/$(basename "$h")"; done < "$lists/helpers"
 while read -r l; do mkdir -p "$c/Frameworks"; cp "$l" "$c/Frameworks/"; done < "$lists/libraries"
 while read -r p; do mkdir -p "$c/PlugIns"; cp -R "$p" "$c/PlugIns/"; done < "$lists/plugins"
@@ -90,12 +93,15 @@ if [ $screens = 1 ]; then
     while read -r h; do LC_ALL=C grep -qaF "$name" "$h" || { rm -rf "$app"; die "$(basename "$h") is for another folder: helpers.sh --folder \"$name\""; }; done < "$lists/helpers"
 fi
 
-# With --links alone, otpauth: links open the app, and macOS lists it under "Set Up Codes In" (apple/Mac/Info.plist:77-89 at 3f6bfc16). The released app
-# claims the scheme too, and macOS may hand its links to whichever was opened last: so not without being asked. Never a probe, which does nothing with one.
+# Lab and builds with --links register setup links. With that registration, otpauth: links open the app, and macOS lists it under "Set Up Codes In" (apple/Mac/Info.plist:77-89 at 3f6bfc16). The released app
+# claims the scheme too, and macOS may hand its links to whichever was opened last: so generic builds need --links. Never a probe, which does nothing with one.
 links=
-[ $claim = 0 ] || [ "$id" = org.vulti.blood ] || die "--links is for org.vulti.blood alone"
+if [ "$id" = org.vulti.blood.lab ] && [ "$screens" = 1 ]; then claim=1; fi
+if [ $claim = 1 ]; then
+    case "$id" in org.vulti.blood|org.vulti.blood.lab) ;; *) die "no code registration for probes" ;; esac
+fi
 [ $claim = 0 ] || links='<key>CFBundleURLTypes</key>
-    <array><dict><key>CFBundleTypeRole</key><string>Editor</string><key>CFBundleURLName</key><string>org.vulti.blood.otpauth</string><key>CFBundleURLSchemes</key><array><string>otpauth</string></array></dict></array>'
+    <array><dict><key>CFBundleTypeRole</key><string>Editor</string><key>CFBundleURLName</key><string>'"$id"'.otpauth</string><key>CFBundleURLSchemes</key><array><string>otpauth</string></array></dict></array>'
 
 # With --screens or --files, the document types of the released app (apple/Mac/Info.plist:9-54 at 3f6bfc16), each as an alternate: macOS then lists the app under "Open With"
 # and its Dock icon takes files. An alternate gives way to every program that owns a type, but a file that no other program opens may then open here
@@ -135,12 +141,14 @@ cat > "$c/Info.plist" <<P
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
     <key>LSMinimumSystemVersion</key><string>15.0</string>
     <key>NSBonjourServices</key><array><string>_vultiblood._tcp</string><string>_vbuitest._tcp</string></array>
-    <key>NSCameraUsageDescription</key><string>Vulti Blood scans the code on your other device.</string>
+    <key>NSCameraUsageDescription</key><string>Scan a pairing code or take a photo to add to Files.</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSLocalNetworkUsageDescription</key><string>Vulti Blood talks to your phones on this network.</string>
     <key>NSPrincipalClass</key><string>NSApplication</string>
-    <key>VultiAppGroup</key><string>$group</string>
-    <key>VultiSharedKeychainGroup</key><string>$group</string>
+$(if [ -n "$profile" ]; then
+    echo "    <key>VultiAppGroup</key><string>$group</string>"
+    echo "    <key>VultiSharedKeychainGroup</key><string>$group</string>"
+fi)
 </dict>
 </plist>
 P
@@ -154,13 +162,13 @@ ent="$out/$name.entitlements"
     echo '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">'
     echo '<plist version="1.0"><dict>'
     echo '    <key>com.apple.security.device.camera</key><true/>'
-    if [ "$sign" != - ]; then
+    if [ -n "$profile" ]; then
         echo "    <key>com.apple.security.application-groups</key><array><string>$group</string></array>"
     fi
     if [ -n "$profile" ]; then
         echo "    <key>com.apple.application-identifier</key><string>$team.$id</string>"
         echo "    <key>com.apple.developer.team-identifier</key><string>$team</string>"
-        echo "    <key>keychain-access-groups</key><array><string>$group</string></array>"
+        echo "    <key>keychain-access-groups</key><array><string>$team.$id</string><string>$group</string></array>"
         echo '    <key>com.apple.developer.authentication-services.autofill-credential-provider</key><true/>'
     fi
     echo '</dict></plist>'

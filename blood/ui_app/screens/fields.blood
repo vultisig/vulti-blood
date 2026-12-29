@@ -25,7 +25,8 @@ fn secret(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, sign: str, h: f32, 
 fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sign: str, h: f32, lines: bool, masks: bool, wand: bool, c: app.look.Ink) {
     let t = s.typed[at]
     if lines && masks && !t.is_held() { if t.cell is .Some(cell) { key_lines(s, mut v, at, prompt, hint, cell, c); return } }
-    let page = h > 50.0 && !lines
+    let page = h > 50.0 && h != LINE && !lines
+    let leading = s.phone_form() && (at == PASSWORD || at == NOTES)
     // An item's field of several lines has its name over it.
     let under = lines && at >= ITEM
     let open = lines || !masks || t.shown
@@ -51,12 +52,12 @@ fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sig
             }
             return
         }
-        if !page { row_name(mut v, prompt, c) }
+        if !page && !leading { row_name(mut v, prompt, c) }
         if s.secure_now(at) && masks && !lines {
             if t.cell is .Some(cell) {
                 // The system's own caret in a secure field is its blue, in the light and in the dark.
-                let inner = v.style(ui.Style { caret_ink: .Some(if t.shown || at == KEY { c.primary } else { app.look.system_blue() }), selection_ink: .Some(app.look.selected(c)), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets.all(0.0), color: .Some(if t.count() == 0 { if page { app.look.prompt_ink(c) } else { c.dim } } else { c.word }), font: app.look.font(pt, ui.FACE_REGULAR), text_align: if page { .None } else { .Some(.Right) } })
-                v.secret_field("in", if page { prompt } else { hint }, cell, t.shown || at == KEY, ui.FieldSpec { style: inner, h: .Fixed { pt: app.look.line_of(pt) } }) { move change => .Secret { at, change: move change } }
+                let inner = v.style(ui.Style { caret_ink: .Some(if t.shown || at == KEY { c.primary } else { app.look.system_blue() }), selection_ink: .Some(app.look.selected(c)), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets.all(0.0), color: .Some(if t.count() == 0 { if page { app.look.prompt_ink(c) } else { c.dim } } else { c.word }), font: app.look.font(pt, ui.FACE_REGULAR), text_align: if page || leading { .None } else { .Some(.Right) } })
+                v.secret_field("in", if page || leading { prompt } else { hint }, cell, t.shown || at == KEY, ui.FieldSpec { style: inner, h: .Fixed { pt: app.look.line_of(pt) } }) { move change => .Secret { at, change: move change } }
                 if !page { v.describe_name(prompt) }
                 // Here, since a key comes to the field that has the focus and not to what is round it.
                 v.on_key(.Enter, ui.Mods {}, .Next { at }) // `.onSubmit`: RootView.swift:715, 718
@@ -69,7 +70,7 @@ fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sig
             return
         }
         // In a form what is typed stands at the right.
-        if !page && !lines { v.spacer("before", .Fill, .Fixed { pt: 1.0 }) }
+        if !page && !leading && !lines { v.spacer("before", .Fill, .Fixed { pt: 1.0 }) }
         let room = if page { 300.0 } else { std.num.max(s.sheet_wide() - 60.0 - v.measure_text(prompt, app.look.font(pt, ui.FACE_REGULAR)) - 60.0, 60.0) }
         if t.is_held() {
             let dots = std.text.repeat("•", std.num.min(t.count(), 24))
@@ -83,12 +84,12 @@ fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sig
         // What is typed, and the caret after it, which takes no room of its own: the words end where the form's do.
         v.row("said", ui.Box { w: if lines { ui.Sizing.Fill } else { ui.Sizing.Hug }, gap: 0.0, align: if lines { ui.Align.Start } else { ui.Align.Center } }) { mut v =>
         if t.is_empty() {
-            let ask = if page { prompt } else { hint }
-            if lines { v.spacer("before", .Fill, .Fixed { pt: 1.0 }) }
+            let ask = if page || leading { prompt } else { hint }
+            if lines && !leading { v.spacer("before", .Fill, .Fixed { pt: 1.0 }) }
             if !ask.is_empty() { app.look.say(mut v, "prompt", ask, pt, ui.FACE_REGULAR, c.dim); v.decorative() }
         } else if open {
             let x = t.text()
-            if lines { v.text_box("text", x, .Fill, .Hug, v.style(ui.Style { font: app.look.font_at(pt, ui.FACE_REGULAR, .Right), color: .Some(c.word) })) }
+            if lines { v.text_box("text", x, .Fill, .Hug, v.style(ui.Style { font: app.look.font_at(pt, ui.FACE_REGULAR, if leading { .Left } else { .Right }), color: .Some(c.word) })) }
             else { let short = if page { x.clone() } else { app.look.fit(mut v, x, app.look.font(pt, ui.FACE_REGULAR), room) }; app.look.say(mut v, "text", short, pt, if at == PASSWORD { ui.FACE_MONO } else { ui.FACE_REGULAR }, c.word); std.text.zeroize(mut short) }
             // The field says it, as its value.
             if !masks { v.decorative() }
@@ -169,8 +170,10 @@ fn key_lines(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, cell:
 /// A plain field, in a form.
 fn plain(s: App, mut v: ui.View<Msg>, at: u64, label: str, c: app.look.Ink) {
     v.row("f$at", ui.Box { h: .Fixed { pt: LINE }, gap: 8.0, align: .Center }) { mut v =>
-        row_name(mut v, label, c)
-        v.text_field("in", "", s.fields[at], ui.FieldSpec { style: right_text(mut v, c), h: .Fixed { pt: app.look.line_of(app.look.BODY) } }) { move change => .Edit { at, change: move change } }
+        let leading = s.phone_form() && (at == SITE || at == USER)
+        if !leading { row_name(mut v, label, c) }
+        let st = if leading { v.style(ui.Style { caret_ink: .Some(c.primary), selection_ink: .Some(app.look.selected(c)), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets.all(0.0), color: .Some(c.word), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) }) } else { right_text(mut v, c) }
+        v.text_field("in", if leading { label } else { "" }, s.fields[at], ui.FieldSpec { style: st, h: .Fixed { pt: app.look.line_of(app.look.BODY) } }) { move change => .Edit { at, change: move change } }
         v.describe_name(label)
     }
 }
@@ -188,32 +191,39 @@ fn name_field(s: App, mut v: ui.View<Msg>, label: str, c: app.look.Ink) {
 }
 
 /// A menu in a form (`Picker`): what is picked, and the round of 20 with its two arrows.
-fn pop_up(s: App, mut v: ui.View<Msg>, key: str, label: str, shown: str, c: app.look.Ink, move msg: Msg) {
+fn pop_up(s: App, mut v: ui.View<Msg>, key: str, label: str, shown: str, c: app.look.Ink, move msg: Msg, glyph: str = "", limit: f32 = 0.0) {
+    let phone = s.words.os == .Ios
+    let gap = if phone { 5.0f32 } else { 12.0f32 }
+    let icon = if glyph.is_empty() { 0.0f32 } else { app.look.sign_box(glyph, 13.0, 0u8).0 + gap }
     let touch = s.detail_touch()
     let font = app.look.font(app.look.BODY, ui.FACE_REGULAR)
-    let (title, caption, box) = if touch > 0.0 {
+    let (title, fitted, box) = if touch > 0.0 {
         // The phone's one button covers just this row. Reserve the arrow,
         // three gaps and its inset before fitting either visible caption.
-        let room = s.room(60.0)
+        let room = std.num.max(1.0, s.room(60.0) - icon)
         let title = app.look.fit(mut v, label, font, room * 0.47)
         let left = room - v.measure_text(title, font)
         (title, app.look.fit(mut v, shown, font, left), ui.Box { h: .Fixed { pt: touch } })
     } else {
         row_name(mut v, label, c)
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-        ("", shown.clone(), ui.Box.fixed(v.measure_text(shown, font) + 48.0, 24.0))
+        let extra = 48.0 + icon
+        let text = if limit > 0.0 { app.look.fit(mut v, shown, font, std.num.max(limit - extra, 1.0)) } else { shown.clone() }
+        ("", text.clone(), ui.Box.fixed(v.measure_text(text, font) + extra, 24.0))
     }
     v.stack(key, box) { mut v =>
         let clear = ui.Color.clear()
-        v.button_box("do", shown, .Fill, .Fill, v.style(ui.Style { color: .Some(clear), bg: .Some(clear), hover_bg: .Some(clear), pressed_bg: .Some(clear), radius: 6.0 }), move msg)
+        v.button_box("do", fitted, .Fill, .Fill, v.style(ui.Style { color: .Some(clear), bg: .Some(clear), hover_bg: .Some(clear), pressed_bg: .Some(clear), radius: 6.0 }), move msg)
         v.describe_role(.PopUpButton); v.describe_name("$label, $shown")
-        v.row("face", ui.Box { style: app.look.face_of(mut v), h: .Fill, gap: 12.0, align: .Center, justify: .End, pad: ui.Insets { left: 0.0, top: 0.0, right: 4.0, bottom: 0.0 } }) { mut v =>
+        v.row("face", ui.Box { style: app.look.face_of(mut v), h: .Fill, gap, align: .Center, justify: .End, pad: ui.Insets { left: 0.0, top: 0.0, right: 4.0, bottom: 0.0 } }) { mut v =>
             if touch > 0.0 {
                 row_name(mut v, title, c)
                 v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
             }
-            app.look.say(mut v, "t", caption, app.look.BODY, ui.FACE_REGULAR, c.word)
+            if !glyph.is_empty() { app.look.symbol(mut v, "glyph", glyph, 13.0, c.primary) }
+            app.look.say(mut v, "t", fitted, app.look.BODY, ui.FACE_REGULAR, if phone { c.primary } else { c.word })
             v.decorative()
+            if phone { app.look.symbol_as(mut v, "s", "chevron.up.chevron.down", 11.0, 3u8, c.primary); return }
             v.row("round", ui.Box { style: v.style(ui.Style { corners: .Circle, bg: .Some(c.track) }), w: .Fixed { pt: 20.0 }, h: .Fixed { pt: 20.0 }, align: .Center, justify: .Center }) { mut v => app.look.symbol_as(mut v, "s", "chevron.up.chevron.down", 10.0, 3u8, c.word) }
         }
     }
@@ -223,22 +233,23 @@ fn pop_up(s: App, mut v: ui.View<Msg>, key: str, label: str, shown: str, c: app.
 fn switch_face(mut v: ui.View<Msg>, on: bool, c: app.look.Ink, live: bool = true) {
     // One that cannot be turned: its track alone is paler.
     let lit = if live { c.primary } else { app.look.mixed(c.box, c.primary, 0.44) }
+    let phone = app.this_os.OS == .Ios
     let track = v.style(ui.Style { bg: .Some(if on { lit } else { c.idle }), corners: .Capsule, pad: ui.Insets.all(1.5) })
-    v.row("switch", ui.Box { style: track, w: .Fixed { pt: 36.0 }, h: .Fixed { pt: 16.0 }, justify: if on { .End } else { .Start } }) { mut v =>
+    v.row("switch", ui.Box { style: track, w: .Fixed { pt: if phone { 63.0 } else { 36.0 } }, h: .Fixed { pt: if phone { 28.0 } else { 16.0 } }, justify: if on { .End } else { .Start } }) { mut v =>
         // The system's knob lets a little of its track through in the dark.
-        v.rect("knob", ui.Box { style: v.style(ui.Style { bg: .Some(app.look.mixed(if on { lit } else { c.idle }, ui.Color.from_rgb(0xFFFFFF, 1.0), if c.text.r > 0.5 { 0.86 } else { 1.0 })), corners: .Capsule, shadow_blur: 8.0, shadow_dy: 1.0, shadow_alpha: 0.12 }), w: .Fixed { pt: 21.0 }, h: .Fixed { pt: 13.0 } })
+        v.rect("knob", ui.Box { style: v.style(ui.Style { bg: .Some(app.look.mixed(if on { lit } else { c.idle }, ui.Color.from_rgb(0xFFFFFF, 1.0), if c.text.r > 0.5 { 0.86 } else { 1.0 })), corners: .Capsule, shadow_blur: 8.0, shadow_dy: 1.0, shadow_alpha: 0.12 }), w: .Fixed { pt: if phone { 36.0 } else { 21.0 } }, h: .Fixed { pt: if phone { 25.0 } else { 13.0 } } })
     }
 }
 
 /// A switch, in a form: its row is pressed as a whole; 36 by 16 at the right, as the Mac's small one.
-fn toggle(s: App, mut v: ui.View<Msg>, key: str, label: str, on: bool, move msg: Msg, live: bool = true, fixed: bool = false) {
+fn toggle(s: App, mut v: ui.View<Msg>, key: str, label: str, on: bool, move msg: Msg, live: bool = true, fixed: bool = false, full: bool = false) {
     let c = app.look.ink(s.dark)
     let wrap = s.words.os.phone() && !fixed
     let row = if wrap { ui.Box { min_h: SWITCH_ROW } } else { ui.Box { h: .Fixed { pt: SWITCH_ROW } } }
     v.stack(key, row) { mut v =>
-        v.button_box("action", label, .Fill, .Fill, v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), radius: 6.0 }), move msg)
+        v.button_box("action", label, .Fill, .Fill, v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), corners: .Squircle, radius: if full { app.look.BOX_ROUND } else { 6.0 }, hover_bg: .Some(if full { c.primary.with_alpha(0.08) } else { ui.Color.clear() }), pressed_bg: .Some(if full { c.primary.with_alpha(0.16) } else { ui.Color.clear() }) }), move msg)
         v.describe_switch(on)
-        let face = if wrap { ui.Box { min_h: SWITCH_ROW, pad: ui.Insets.xy(0.0, 8.0) } } else { ui.Box { h: .Fill } }
+        let face = if wrap { ui.Box { min_h: SWITCH_ROW, pad: ui.Insets.xy(if full { 10.0 } else { 0.0 }, 8.0) } } else { ui.Box { h: .Fill, pad: ui.Insets.xy(if full { 10.0 } else { 0.0 }, 0.0) } }
         v.row("face", ui.Box { gap: 10.0, align: .Center, ..face }) { mut v =>
             v.decorative()
             if wrap { app.look.wrap(mut v, "t", label, app.look.BODY, c.word) }

@@ -6,3 +6,14 @@ test "a dial that begins is told, each time: it rings, and tried says so" {
     under_way(mut d, mut news)
     assert news && d.busy && d.state == 1
 }
+
+test "showing a pairing QR permits outbound scan notification without a sync session" {
+    let a = Auto {}
+    assert !a.can_dial(true) && !a.can_dial(false)
+    a.host = true
+    assert !a.can_dial(true)
+    a.guest = true
+    assert !a.can_dial(true) && a.can_dial(false)
+    a.host = false
+    assert a.can_dial(true) && a.can_dial(false)
+}

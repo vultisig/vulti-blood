@@ -44,7 +44,12 @@ pub fn code_png(text: str) -> Option<Vec<u8>> {
 }
 
 pub fn png_of(p: app.keys.Pixels) -> Option<Vec<u8>> {
-    let i = image.Image { w: p.width.to_u32(), h: p.height.to_u32(), pixels: p.rgba.clone() }
+    png_owned(p.clone())
+}
+
+/// A drag job already owns a private copy. Encode it directly and wipe it on either outcome.
+pub fn png_owned(move p: app.keys.Pixels) -> Option<Vec<u8>> {
+    let i = image.Image { w: p.width.to_u32(), h: p.height.to_u32(), pixels: move p.rgba }
     defer i.pixels.zeroize()
     try { .Some(image.png_encode(i)?) } catch { _ => .None }
 }

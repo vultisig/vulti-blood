@@ -1090,7 +1090,19 @@ pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs
         .SentCode => { let bad = a is .Failed; app.host.wipe(move a); s.sharing.sending_code = false; s.version += 1; if bad { fail app.call.Fault { tag: app.call.OTHER, why: "" } } }
         .RelayMap => { app.link.Link.map_read(if a is .Bytes { bytes } { std.text.from_utf8_slice(bytes) ?? "" } else { "" }); app.host.wipe(move a) }
         // The person was asked, whatever the answer is; else it is asked again the next time the app runs.
-        .Notify => { if a is .Yes { app.inbox.now_asked(); s.sharing.reminded = .None; s.count_unsynced() }; app.host.wipe(move a) }
+        .Notify => {
+            if s.words.os == .Mac { s.sharing.notify_asked = false }
+            if a is .Yes {
+                app.inbox.now_asked()
+                if s.words.os == .Mac && !app.inbox.set_reminds(true) { s.error = s.t("Failed") }
+                s.sharing.reminded = .None
+                s.count_unsynced()
+            } else if s.words.os == .Mac {
+                s.sharing.remind = false
+                s.error = s.t("Allow notifications in System Settings to receive reminders.")
+            }
+            app.host.wipe(move a)
+        }
         // No key and no picture of one stays in the app for it.
         .KeySaved => { s.picture_error = if a is .Failed { "Not saved" } else { "" }; app.host.wipe(move a) }
         .KeyCopy => s.key_copy(move a),

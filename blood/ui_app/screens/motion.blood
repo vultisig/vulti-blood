@@ -1,0 +1,297 @@
+namespace app
+
+// Separate decoration from controls. Focus, scrolling and native overlays
+// keep their original scope, and no previous vault contents are captured.
+fn draw_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
+    let page = s.screen == .Unlocked && s.sheet_page().is_none() && !s.path.is_empty()
+    let depth = if page { 1 + s.path.len().to_i32() } else if s.screen == .Locked { 0 } else { 1 }
+    let trail = ui.PAGE_ENTER
+    trail.duration = 0.55
+    v.pages("light", if s.screen == .Locked && s.using_get() { "get" } else if s.finding { "search" } else if page { s.page_key() } else { s.screen.kind() }, ui.Page {
+        depth, travel: 0.14, scale: 1.08, enter: trail
+    }) { mut v =>
+        let tone = match s.screen { .Failed { .. } => c.error, .Finished { .. } => c.green, _ => c.primary }
+        let wash = tone.with_alpha(if app.this_os.OS == .Ios && s.screen == .Unlocked { 0.0 } else if s.screen == .Locked { 0.09 } else if s.screen == .Unlocked { 0.035 } else { 0.065 })
+        let clear = tone.with_alpha(0.0)
+        let g = if depth % 2 == 0 { ui.Gradient { from: wash, to: clear, vertical: true } } else { ui.Gradient { from: clear, to: wash, vertical: false } }
+        v.stack("ground", ui.Box.fill()) { mut v =>
+            v.rect("wash", ui.Box { style: v.style(ui.Style { gradient: .Some(g) }), w: .Fill, h: .Fill })
+            v.decorative()
+            if s.screen == .Locked && !s.using_get() { lattice(s, mut v, c) }
+        }
+    }
+    draw_content(s, mut v, c, native)
+}
+
+fn shade(mut v: ui.View<Msg>, c: app.look.Ink) -> ui.StyleId {
+    v.style(ui.Style {
+        overlay: true, blocks_input: true, bg: .Some(app.look.mixed(c.surface, c.primary, 0.055))
+        enter_scale: 1.025
+    })
+}
+
+// Only the leading edge animates. Never leave a copy of a dismissed field.
+fn arrival(mut v: ui.View<Msg>) -> ui.StyleId {
+    v.style(ui.Style { enter_dy: 10.0 })
+}
+
+struct Orbit {
+    last: u64 = 0
+    seconds: f32 = 0.0
+}
+
+// A long pause (occlusion or sleep) never advances the illustration.
+fn Orbit.step(mut o: Orbit, now: u64) {
+    if o.last > 0 && now > o.last && now - o.last < 150000000 {
+        o.seconds = (o.seconds + (now - o.last).to_f32() / 1000000000.0) % 120.0
+    }
+    o.last = now
+}
+
+fn App.home_moves(s: App) -> bool {
+    !s.still && !s.asked_over() && s.screen == .Locked && s.sheet == .None && s.menu == 0 && !s.form_locked() && !s.using_get()
+}
+
+fn App.using_get(s: App) -> bool {
+    s.items.typing == .Some(PLAIN + GET) || !s.fields[GET].value.is_empty() || s.got.is_some()
+}
+
+fn App.end_get(mut s: App, mut c: ui.Cmds<Msg>) {
+    empty(mut s.fields[GET])
+    s.drop_found()
+    s.items.typing = .None
+    c.focus(ui.Id.none())
+}
+
+fn App.end_search(mut s: App, mut c: ui.Cmds<Msg>) {
+    s.finding = false
+    c.focus(ui.Id.none())
+    if s.open.there() {
+        s.fields[SEARCH].set("")
+        s.anew()
+        if s.sharing.with_me_on { app.fit_with_me(mut s) }
+    }
+}
+
+// These are top-level tasks, not a measure of navigation depth. A new
+// screen gets normal navigation unless explicitly listed here.
+@derive(Copy, Eq)
+enum Focus { Other, Home, Vault, Unlock, Scan, Get, Add, Inbox, Settings, Search }
+
+fn App.focus_scene(s: App) -> Focus {
+    if s.items.eye.sheet().is_some() || s.big { return .Other }
+    if s.screen == .Unlocked && !s.path.is_empty() {
+        if s.path.len() == 1 && s.path[0] == .Settings && s.sheet == .None { return .Settings }
+        return .Other
+    }
+    if s.screen == .Locked || s.screen == .Unlocked {
+        if s.menu == MENU_ADD { return .Add }
+        if s.sheet == (Sheet.Sharing { sheet: .Inbox }) { return .Inbox }
+        if s.sheet is .Login { id: "" } || s.sheet is .Item { id: "", .. } { return .Add }
+        if s.sheet != .None { return .Other }
+        if s.screen == .Locked { return if s.using_get() { .Get } else { .Home } }
+        return if s.finding { .Search } else { .Vault }
+    }
+    match s.screen {
+        .VaultName { create: false } | .KeyOpen => .Unlock
+        .Scanning => .Scan
+        _ => .Other
+    }
+}
+
+// Only a named action on Home or the vault can start a flight. A task
+// that finishes asynchronously (Inbox or Lock) keeps the requesting tap.
+fn orbit_action(m: Msg) -> Focus {
+    match m {
+        .AskUnlock => .Unlock
+        .Scan => .Scan
+        .Settings => .Settings
+        .Find => .Search
+        .Menu { which } => if which == MENU_ADD { .Add } else { .Other }
+        .Add => .Add
+        .Sharing { msg: .Inbox } => .Inbox
+        .Items { msg: .Typing { at: .Some(n) } } => if n == PLAIN + GET { .Get } else if n == SEARCH { .Search } else { .Other }
+        .Edit { at, .. } => if at == GET { .Get } else if at == SEARCH { .Search } else { .Other }
+        _ => .Other
+    }
+}
+
+fn orbit_dismiss(m: Msg) -> bool {
+    match m {
+        .Done | .Up | .PageDone | .Escape | .Cancel | .MenuClosed | .Sharing { msg: .InboxDone } => true
+        .Items { msg: .NoGet } | .Items { msg: .NoSearch } | .Items { msg: .Typing { at: .None } } => true
+        _ => false
+    }
+}
+
+struct Wave {
+    live: bool = false
+    home: bool = false
+    back: bool = false
+    x: f32 = 0.5
+    y: f32 = 0.5
+    left: f32 = 0.0
+    top: f32 = 0.0
+    began: u64 = 0
+    progress: f32 = 0.0
+    from: f32 = 0.0
+    last: Focus = .Other
+    task: Focus = .Other
+    origin: Option<(f32, f32)> = .None
+    lock_requested: bool = false
+    pending: Option<(f32, f32)> = .None
+}
+
+fn Wave.point(wave: Wave, point: Option<(f32, f32)>, w: f32, h: f32) -> (f32, f32) {
+    let .Some(p) = point else { return (0.5, 0.5) }
+    (std.num.clamp((p.0-wave.left) / std.num.max(w, 1.0), 0.0, 1.0),
+     std.num.clamp((p.1-wave.top) / std.num.max(h, 1.0), 0.0, 1.0))
+}
+
+fn Wave.start(mut wave: Wave, back: bool, home: bool, point: (f32, f32)) {
+    let (x, y) = point
+    // When Back interrupts a flight, retrace only the part already drawn.
+    let reverse = wave.live && wave.back != back && wave.home == home && x == wave.x && y == wave.y
+    wave.from = if reverse { 1.0 - wave.progress } else { 0.0 }
+    wave.x = x
+    wave.y = y
+    wave.home = home
+    wave.back = back
+    wave.began = 0
+    wave.progress = wave.from
+    wave.live = wave.from < 1.0
+}
+
+fn App.focus_changed(mut s: App, before: Focus, action: Focus, dismiss: bool, point: Option<(f32, f32)>) {
+    let after = s.focus_scene()
+    let at = s.wave.point(point, s.w, s.tall)
+    if s.still || s.forget_drawn {
+        let manual = s.wave.lock_requested && after == .Home && !s.still
+        let origin = s.wave.pending ?? at
+        s.wave = Wave { left: s.wave.left, top: s.wave.top }
+        // Lock has already wiped the vault. Rebuild only the public mark.
+        if manual { s.wave.start(true, true, origin) }
+    } else if before != after {
+        let opening = before == .Home || before == .Vault
+        let returning = after == .Home || after == .Vault
+        let inbox = after == .Inbox && s.wave.pending.is_some() && !s.wave.lock_requested
+        if opening && ((action != .Other && action == after) || inbox) {
+            let origin = if inbox { s.wave.pending ?? at } else { at }
+            s.wave.task = after
+            s.wave.origin = .Some(origin)
+            s.wave.start(false, before == .Home, origin)
+        } else if returning && dismiss && before != .Other && before == s.wave.task {
+            s.wave.start(true, after == .Home, if point.is_some() { at } else { s.wave.origin ?? at })
+            s.wave.task = .Other
+        } else {
+            // A fast tap into Settings → Share also ends any unfinished
+            // Settings flight. Returning to Settings is ordinary navigation.
+            s.wave.live = false
+            if returning { s.wave.task = .Other }
+        }
+    }
+    if !s.sharing.inbox_opening && !s.wave.lock_requested { s.wave.pending = .None }
+    s.wave.last = after
+}
+
+fn App.help_moves(s: App) -> bool {
+    !s.still && s.system.help.open.is_some() && s.system.help.play.running()
+        && s.error.is_empty() && s.system.ssh.shown.is_none()
+        && s.items.asked.piece.is_none() && s.items.member.id.is_empty()
+}
+
+fn App.motion_active(s: App) -> bool { s.home_moves() || s.help_moves() || s.wave.live }
+
+fn App.advance_motion(mut s: App, now: u64) {
+    if s.still { s.wave.live = false; return }
+    if s.home_moves() { s.orbit.step(now) }
+    if s.help_moves() { s.system.help.play.advance(now) }
+    if !s.wave.live { return }
+    if s.wave.began == 0 || now < s.wave.began { s.wave.began = now }
+    let duration: f32 = if s.wave.back { 195000000.0 } else { 345000000.0 }
+    s.wave.progress = std.num.min(1.0, s.wave.from + (now - s.wave.began).to_f32() / duration)
+    if s.wave.progress >= 1.0 { s.wave.live = false }
+}
+
+fn App.brand_width(s: App) -> f32 { if s.h < 550.0 { 116.0 } else if s.h < 690.0 { 148.0 } else { 186.0 } }
+
+// The same clockwise spiral as Orbit in the motion study. Each object
+// waits for the wavefront, then curves into the tap without turning its ink.
+struct Flight { x: f32, y: f32, limit: f32, p: f32 }
+
+fn Flight.pose(f: Flight, x: f32, y: f32) -> (f32, f32, f32) {
+    let (dx, dy) = (x-f.x, y-f.y)
+    let t = std.num.clamp((f.p - 0.42 * std.f32.sqrt(dx*dx + dy*dy) / f.limit) / 0.57, 0.0, 1.0)
+    let u = t*t*(3.0-2.0*t)
+    let k = 1.0-u
+    let (a, b) = (std.f32.cos(u*1.48), std.f32.sin(u*1.48))
+    (f.x + k*(dx*a - dy*b), f.y + k*(dx*b + dy*a), k)
+}
+
+fn Flight.icon(f: Flight, mut art: app.sketch.Sketch, c: app.look.Ink, name: str, x: f32, y: f32, r: f32, side: f32) {
+    let (cx, cy, k) = f.pose(x, y)
+    if k*side >= 2.0 { art.badge(c, name, cx, cy, r*k, side*k) }
+}
+
+fn Flight.brand(f: Flight, mut art: app.sketch.Sketch, s: App, c: app.look.Ink) {
+    let k = s.brand_width()/320.0
+    let mid = s.w*0.5
+    let top = s.top_inset() + s.home_box().pad.top
+    let center = top + 135.0*k
+    let (x, y, z) = f.pose(mid, center)
+    if z > 0.06 {
+        art.emblem(c, x, y, k*z)
+        let (tx, ty, size) = f.pose(mid, top + 270.0*k + 25.0)
+        if size > 0.15 { art.wordmark(tx, ty, size) }
+    }
+    for (name, radius, r, angle) in app.sketch.planets(s.orbit.seconds) {
+        f.icon(mut art, c, name, mid+k*radius*std.f32.cos(angle), center+k*radius*std.f32.sin(angle), r*k, 15.0*k)
+    }
+    if s.gets() { f.icon(mut art, c, "tray", s.w-32.0, s.top_inset()+s.title_bar()+28.0, 0.0, 19.0) }
+    let foot = s.top_inset()+s.h-86.0
+    if s.has_main { f.icon(mut art, c, "lock.fill", mid-86.0, foot, 0.0, 16.0) }
+    f.icon(mut art, c, "qrcode.viewfinder", mid+23.0, foot, 0.0, 16.0)
+}
+
+// On vault pages use public symbols in place of any outgoing row data.
+fn Flight.tools(f: Flight, mut art: app.sketch.Sketch, s: App, c: app.look.Ink) {
+    let y = s.top_inset()+26.0
+    let right = s.w-32.0
+    f.icon(mut art, c, "lock.fill", s.bar_left()+18.0, y, 15.0, 15.0)
+    f.icon(mut art, c, "tray", s.w-TRAY_INSET-s.tray_side()*0.5, s.top_inset()+s.h-s.foot_high()*0.5-(if s.iphone_list() { s.search_high() } else { 0.0 }), 15.0, 16.0)
+    f.icon(mut art, c, "gearshape", right, y, 15.0, 16.0)
+    f.icon(mut art, c, "plus", right-12.0, s.top_inset()+s.h-s.search_high()-s.foot_high()-48.0, 20.0, 19.0)
+    f.icon(mut art, c, "key.fill", 42.0, s.tall*0.62, 15.0, 15.0)
+}
+
+// A decorative layer only. The destination can take input immediately.
+fn draw_wave(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    if !s.wave.live || s.still || s.w <= 0.0 || s.tall <= 0.0 { return }
+    let (w, h) = (s.w, s.tall)
+    let (x, y) = (s.wave.x*w, s.wave.y*h)
+    let (dx, dy) = (std.num.max(x, w-x), std.num.max(y, h-y))
+    let limit = std.f32.sqrt(dx*dx + dy*dy)
+    let p = if s.wave.back { 1.0-s.wave.progress } else { s.wave.progress }
+    let flight = Flight { x, y, limit, p }
+    let st = v.style(ui.Style { overlay: true, blocks_input: false, clip_children: true, transition: .Snap })
+    v.stack("wave", ui.Box { style: st, w: .Fill, h: .Fill }) { mut v =>
+        v.decorative()
+        let elapsed = s.wave.progress
+        if !(s.screen == .Locked && s.using_get()) && !s.finding {
+            v.rect("veil", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(c.surface.with_alpha(0.9*(1.0-std.num.min(1.0, elapsed*1.75)))) }) })
+            v.decorative()
+        }
+        v.canvas_static("arcs", ui.Size { w, h }) { mut g =>
+            let radius = 15.0 + (limit+100.0)*0.55*elapsed*(2.0-elapsed)
+            for i in 0..3 {
+                let a = (if s.wave.back { -4.0 } else { 4.0 })*elapsed + i.to_f32()*2.094395
+                g.arc(ui.canvas.Pt.new(x,y), radius, a, a+1.68, ui.canvas.StrokeStyle { width: 1.6, ..ui.canvas.StrokeStyle.plain(c.primary.with_alpha(0.88*p*(1.0-p))) })
+            }
+        }
+        v.decorative()
+        let art = app.sketch.Sketch.new(c, s.dark)
+        if s.wave.home { flight.brand(mut art, s, c) } else { flight.tools(mut art, s, c) }
+        app.sketch.show(mut v, "orbit", art, w, h, w)
+        v.decorative()
+    }
+}

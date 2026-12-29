@@ -28,6 +28,25 @@ fn add_kinds(s: App, mut out: Vec<Choice>, only: [str], but: [str]) {
     }
 }
 
+/// Use stored identifiers, never translated names or user text as symbol names.
+fn label_symbol(label: str) -> str {
+    match label {
+        "" => "tag.slash"
+        "finance" => "banknote"
+        "work" => "briefcase"
+        "home" => "house"
+        "health" => "heart"
+        "shopping" => "bag"
+        "social" => "person.2"
+        "entertainment" => "play.rectangle"
+        "travel" => "airplane"
+        "government" => "building.columns"
+        "education" => "graduationcap"
+        "other" => "ellipsis.circle"
+        _ => "tag"
+    }
+}
+
 /// The labels a login can have (`LabelPicker`): the built-in ones and those in use, by name; the one it has too.
 fn label_choices(s: App) -> Vec<Choice> {
     let now = s.label_now()
@@ -35,9 +54,13 @@ fn label_choices(s: App) -> Vec<Choice> {
     for e in s.open.contents.entries { if !e.label.is_empty() && !e.deleted { used.push(e.label.clone()) } }
     let all = vault.label_menu(used)
     if !now.is_empty() && !all.contains(now) { all.push(now.clone()) }
-    let out: Vec<Choice> = [line_of_menu("none", s.t("No label"), .Label { label: "" }, "", now.is_empty())]
-    for l in all { out.push(line_of_menu(l, app.listing.label_name(l, list_model.LABEL, s.words), .Label { label: l.clone() }, "", l == now)) }
-    out.push(line_of_menu("own", s.t("Your own…"), .OwnLabel, "", false))
+    let out: Vec<Choice> = [line_of_menu("none", s.t("No label"), .Label { label: "" }, label_symbol(""), now.is_empty())]
+    for i in 0..all.len() {
+        let l = all[i]
+        // A custom label can itself be called "none" or "own".
+        out.push(line_of_menu("label$i", app.listing.label_name(l, list_model.LABEL, s.words), .Label { label: l.clone() }, label_symbol(l), l == now))
+    }
+    out.push(line_of_menu("own", s.t("Your own…"), .OwnLabel, "plus.circle", false, true))
     out
 }
 
@@ -60,8 +83,8 @@ pub fn menu_choices(s: App) -> Vec<Choice> {
             if s.open.there() {
                 // Notes are on the Files side, which has its own editor.
                 add_kinds(s, mut out, [], [item.NOTE])
-                out.push(line_of_menu("import", s.t("Import Passwords…"), .Sharing { msg: .PickImport }, "", false, true))
-                out.push(line_of_menu("codes", s.t("Import Codes…"), .Items { msg: .Ask { sheet: .ImportCodes } }))
+                out.push(line_of_menu("import", s.t("Import Passwords…"), .Sharing { msg: .PickImport }, "square.and.arrow.down", false, true))
+                out.push(line_of_menu("codes", s.t("Import Codes…"), .Items { msg: .Ask { sheet: .ImportCodes } }, "qrcode"))
                 out.push(line_of_menu("how", s.t("How to import"), .System { msg: .Help { topic: .Importing } }, "questionmark.circle"))
             } else if s.has_main {
                 add_kinds(s, mut out, [item.NOTE, item.CARD], [])
@@ -72,16 +95,14 @@ pub fn menu_choices(s: App) -> Vec<Choice> {
         MENU_SORT => out = sort_choices(s)
         MENU_KIND => {
             out = kind_choices(s)
-            if !s.ways.is_empty() { out.push(Choice { key: "ways", name: s.t("2FA by kind"), msg: .Some(.Menu { which: MENU_WAYS }), more: way_choices(s) }) }
+            if !s.ways.is_empty() { out.push(Choice { key: "ways", sign: "lock.shield", name: s.t("2FA by kind"), msg: .Some(.Menu { which: MENU_WAYS }), more: way_choices(s) }) }
         }
         MENU_WAYS => out = way_choices(s)
         MENU_MORE => {
             if !s.items.files {
-                out.push(Choice { key: "sort", name: s.t("Sort"), msg: .Some(.Menu { which: MENU_SORT }), more: sort_choices(s) })
-                if s.shown.filter && s.sort != list_model.RETIRED { out.push(Choice { key: "kind", name: s.t("Show"), msg: .Some(.Menu { which: MENU_KIND }), more: kind_choices(s) }) }
+                out.push(Choice { key: "sort", sign: "arrow.up.arrow.down", name: s.t("Sort"), msg: .Some(.Menu { which: MENU_SORT }), more: sort_choices(s) })
+                if s.shown.filter && s.sort != list_model.RETIRED { out.push(Choice { key: "kind", sign: s.filter_symbol(), name: s.t("Show"), msg: .Some(.Menu { which: MENU_KIND }), more: kind_choices(s) }) }
             }
-            let n = s.sharing.unsynced + s.sharing.news
-            out.push(line_of_menu("inbox", if n > 0 { s.words.with("Inbox, {0} pending", ["$n"]) } else { s.t("Inbox") }, .Sharing { msg: .Inbox }, if n > 0 { "tray.full" } else { "tray" }))
             out.push(line_of_menu("settings", s.t("Settings"), .Settings, "gearshape"))
         }
         MENU_CHOICE => {
@@ -100,8 +121,8 @@ pub fn menu_choices(s: App) -> Vec<Choice> {
         }
         MENU_NOTE => note_choices(s, mut out)
         MENU_FACTOR => {
-            out.push(line_of_menu("none", s.t("None"), .Factor { method: "" }, "", s.factor.is_empty()))
-            for m in FACTORS { out.push(line_of_menu(m, s.t(factor_name(m)), .Factor { method: m.clone() }, "", s.factor == m)) }
+            out.push(line_of_menu("none", s.t("None"), .Factor { method: "" }, factor_symbol(""), s.factor.is_empty()))
+            for m in FACTORS { out.push(line_of_menu(m, s.t(factor_name(m)), .Factor { method: m.clone() }, factor_symbol(m), s.factor == m)) }
         }
         MENU_LABEL => out = label_choices(s)
         _ => ()
@@ -115,10 +136,43 @@ fn menu_heading(name: str) -> Choice {
     Choice { key: "heading", name: name.clone(), on: false, msg: .Some(.MenuClosed) }
 }
 
+fn App.filter_symbol(s: App) -> str {
+    if s.kind == list_model.ALL && s.way.is_none() { "line.3.horizontal.decrease.circle" } else { "line.3.horizontal.decrease.circle.fill" }
+}
+
+fn sort_symbol(by: u8) -> str {
+    match by {
+        list_model.NEWEST => "calendar"
+        list_model.CHANGED => "clock.arrow.circlepath"
+        list_model.LABEL => "tag"
+        list_model.USERNAME => "person"
+        list_model.RETIRED => "archivebox"
+        _ => "abc"
+    }
+}
+
+fn kind_symbol(k: u8) -> str {
+    match k {
+        list_model.PASSWORDS => "key"
+        list_model.FILES => "folder"
+        list_model.CODES => "lock.shield"
+        list_model.CARDS => item_symbol("card")
+        4 => item_symbol("identity")
+        5 => item_symbol("wifi")
+        list_model.NOTES => item_symbol("note")
+        7 => item_symbol("secret")
+        _ => "square.grid.2x2"
+    }
+}
+
+fn way_symbol(by: u8) -> str {
+    match by { 0 => "number.square", 1 => "envelope", 2 => "phone", 3 => "ellipsis.circle", _ => "minus.circle" }
+}
+
 fn sort_choices(s: App) -> Vec<Choice> {
     let out: Vec<Choice> = [menu_heading(s.t("Sort"))]
-    for (by, name) in SORTS { out.push(line_of_menu(name, s.t(name), .Sort { by }, "", s.sort == by)) }
-    if s.shown.retired || s.sort == list_model.RETIRED { out.push(line_of_menu("retired", s.t("Retired"), .Sort { by: list_model.RETIRED }, "", s.sort == list_model.RETIRED)) }
+    for (by, name) in SORTS { out.push(line_of_menu(name, s.t(name), .Sort { by }, sort_symbol(by), s.sort == by)) }
+    if s.shown.retired || s.sort == list_model.RETIRED { out.push(line_of_menu("retired", s.t("Retired"), .Sort { by: list_model.RETIRED }, sort_symbol(list_model.RETIRED), s.sort == list_model.RETIRED)) }
     out
 }
 fn kind_choices(s: App) -> Vec<Choice> {
@@ -127,7 +181,7 @@ fn kind_choices(s: App) -> Vec<Choice> {
         if k >= s.shown.counts.len() { break }
         let optional = k == list_model.FILES.to_u64() || (k > 2 && k < list_model.ALL.to_u64())
         if optional && !s.shown.held[k] && s.kind.to_u64() != k { continue }
-        out.push(line_of_menu(KIND_NAMES[k], "${s.t(KIND_NAMES[k])} (${s.shown.counts[k]})", .Kind { kind: k.to_u8() }, "", s.kind.to_u64() == k && s.way.is_none()))
+        out.push(line_of_menu(KIND_NAMES[k], "${s.t(KIND_NAMES[k])} (${s.shown.counts[k]})", .Kind { kind: k.to_u8() }, kind_symbol(k.to_u8()), s.kind.to_u64() == k && s.way.is_none()))
     }
     out
 }
@@ -137,7 +191,7 @@ fn way_choices(s: App) -> Vec<Choice> {
     for i in 0..std.num.min(s.ways.len(), 200) {
         let x = s.ways[i]
         let on = if s.way is .Some(y) { y.by == x.by && y.key == x.key } else { false }
-        out.push(line_of_menu("w$i", "${x.label(s.words)} (${x.count})", .Way { n: i }, "", on))
+        out.push(line_of_menu("w$i", "${x.label(s.words)} (${x.count})", .Way { n: i }, way_symbol(x.by), on))
     }
     out
 }
@@ -164,7 +218,7 @@ fn note_choices(s: App, mut out: Vec<Choice>) {
 
 /// The open menu, to the window.
 pub fn menu_shell<Win>(s: App, mut sh: ui.app.Shell<Win, Msg>) {
-    if s.menu == 0 || !s.real { return }
+    if s.menu == 0 || s.menu == MENU_ADD || !s.real { return }
     let all = menu_choices(s)
     if all.is_empty() { return }
     let (x, y) = s.menu_place()

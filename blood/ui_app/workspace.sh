@@ -27,6 +27,8 @@ mkdir -p "$to"; to=$(cd "$to" && pwd)
 rm -rf "$to/pkg" "$to/app" "$to/ports" "$to/shell" "$to/blood"
 mkdir -p "$to/ports" "$to/app/mac"
 git -C "$BLOOD_SRC" archive "$ui_rev" pkg/abi pkg/ui pkg/verify pkg/image pkg/objc pkg/cbor | tar -xf - -C "$to"
+# Keep the pointer origin in the command sink, including a field's Focus message.
+patch -s -d "$to/pkg/ui" -p1 < "$here/origin.patch"
 # The 0.0.25 toolkit split these packages out of ui. Use the selected
 # manifest so the old and new pins cannot silently mix their dependencies.
 ui_deps=

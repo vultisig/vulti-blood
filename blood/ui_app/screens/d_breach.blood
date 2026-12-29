@@ -96,7 +96,7 @@ fn range_came(mut s: app.App, prefix: str, turn: u64, body: Option<str>) {
 
 /// Settings, Password health (`BreachCheckSection`).
 pub fn draw_breach(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
-    app.titled(mut v, "breach", s.t("Password health"), s.t("Sends Have I Been Pwned the first 5 characters of each password's SHA-1 hash, never the password, and compares the rest here."), c) { mut v =>
-        app.toggle(s, mut v, "on", s.t("Check for breached passwords"), s.system.breach.on, .System { msg: .Breach { on: !s.system.breach.on } })
+    app.titled_over(mut v, "breach", s.t("Password health"), s.t("Sends Have I Been Pwned the first 5 characters of each password's SHA-1 hash, never the password, and compares the rest here."), 20.0, c, 20.0, "", 0.0) { mut v =>
+        app.toggle(s, mut v, "on", s.t("Check for breached passwords"), s.system.breach.on, .System { msg: .Breach { on: !s.system.breach.on } }, true, false, true)
     }
 }

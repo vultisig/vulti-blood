@@ -1,0 +1,43 @@
+--- a/app.blood
++++ b/app.blood
+@@ -56,8 +56,16 @@
+     priv items: Vec<ui.Effect<Msg>> = []
+     /// Set by the toolkit before each `update`; read it with `Cmds.now_ns`.
+     now: u64 = 0u64
++    down_point: Option<(f32, f32)> = .None
++    down_time: u64 = 0
+ }
+
++/// The last pointer down in this scene, in window points. Keyboard
++/// navigation and delayed work use a centered transition instead.
++pub fn Cmds.tap_origin<Msg>(c: ui.Cmds<Msg>) -> Option<(f32, f32)> {
++    if c.now >= c.down_time && c.now - c.down_time < 850000000 { c.down_point } else { .None }
++}
++
+ /// The time of the frame that this message leads to, on the clock `View.now_ns` gives `draw`:
+ /// motion that `update` works out itself steps by it. `0` before the first event.
+ @budget(max_heap_allocs: 0)
+--- a/step.blood
++++ b/step.blood
+@@ -1728,6 +1728,11 @@
+         let .Some(eff) = sink.pop() else { break }
+         dst.push(move eff)
+     }
++}
++
++fn remember_down<Msg>(mut w: ui.Scene<Msg>, point: Option<(f32, f32)>) {
++    w.cmd_buf.down_point = point
++    w.cmd_buf.down_time = w.now_ns
+ }
+
+ /// Internal to `pkg/ui`: marks a rebuild and takes the reusable `Cmds` sink before calling `on`.
+@@ -2911,7 +2916,8 @@
+     drop_stashed(mut w)
+     w.input_pending_msg.clear()
+     w.input_pending_grip = .None
+-    if ev is ui.Input.Key { .. } { w.key_handled = false }
++    if ev is ui.Input.Down { x, y } { ui.remember_down(mut w, .Some((x, y))) }
++    if ev is ui.Input.Key { .. } { ui.remember_down(mut w, .None); w.key_handled = false }
+     w.key_repeats = meta.repeat
+     let pointer_lifted = w.eph.follow_pointer(ev, serial)
+     if pointer_lifted && w.eph.hover_to(ui.Id.none()) {

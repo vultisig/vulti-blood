@@ -36,8 +36,16 @@ pub struct Walk {
     height: f32 = 700.0
 }
 
+// Walk reads geometry immediately after each message without advancing
+// the frame clock. Tests of motion select their own preference and tick it.
+fn still_scene(width: f32, height: f32) -> ui.Scene<app.Msg> {
+    let scene = ui.Scene.open<app.Msg>(4096, width, height)
+    scene.prefer(.Instant)
+    scene
+}
+
 pub fn Walk.new(move s: app.App, dir: str) -> Walk {
-    Walk { s: move s, scene: ui.Scene.open<app.Msg>(4096, 1000.0, 700.0), dir: dir.clone() }
+    Walk { s: move s, scene: still_scene(1000.0, 700.0), dir: dir.clone() }
 }
 
 fn on(mut s: app.App, move m: app.Msg, move c: ui.Cmds<app.Msg>) -> ui.Cmds<app.Msg> {
@@ -82,7 +90,7 @@ pub const SIZES: [(f32, f32); 6] = [(460.0, 600.0), (640.0, 760.0), (640.0, 1100
 
 /// The window at another size, in points.
 pub fn Walk.resize(mut w: Walk, width: f32, height: f32) {
-    w.scene = ui.Scene.open<app.Msg>(4096, width, height)
+    w.scene = still_scene(width, height)
     w.send(.Size { info: ui.WindowInfo { w: width, h: height } })
     w.width = width
     w.height = height

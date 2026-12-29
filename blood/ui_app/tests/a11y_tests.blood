@@ -236,6 +236,31 @@ fn wrong(mut w: app.walk.Walk, name: str) -> Vec<str> {
 }
 
 /// The screen of that name, on a device in memory with a vault of its own: its tree, and what is wrong.
+// macOS field navigation is separate from the full keyboard access sweep.
+fn tab_fields(mut w: app.walk.Walk, mut found: Vec<str>) {
+    let fields: Vec<u64> = []
+    for n in app.a11y.read(mut w) {
+        if (n.role == 8 || n.role == 72) && n.flags & ui.DISABLED == 0 { fields.push(n.id) }
+    }
+    if fields.len() < 2 { return }
+    w.scene.field_tabs = true
+    for reverse in [false, true] {
+        for _ in 0..fields.len() + 1 {
+            let before = w.scene.focused().bits
+            w.scene.input_with(mut w.s, .Key { key: .Tab, mods: ui.Mods { shift: reverse } }, app.draw, app.walk.on)
+            w.draw()
+            let after = w.scene.focused().bits
+            if after == before || !fields.contains(after) { found.push("field traversal stopped, reverse $reverse"); break }
+            for i in 0..fields.len() {
+                if before != fields[i] { continue }
+                let next = if reverse { (i + fields.len() - 1) % fields.len() } else { (i + 1) % fields.len() }
+                if after != fields[next] { found.push("field order after $i, reverse $reverse") }
+            }
+        }
+    }
+    w.scene.field_tabs = false
+}
+
 fn look(name: str) -> (str, Vec<str>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
     let b = app.items_tests.bench()?
     defer b.end()
@@ -247,6 +272,7 @@ fn look(name: str) -> (str, Vec<str>) needs { key_shares.Vc, std.sys.Random, std
         w.send(.Now { at: w.s.now })
         let tree = app.a11y.text(app.a11y.read(mut w))
         let found: Vec<str> = if why.is_empty() { wrong(mut w, name) } else { ["not shown: $why"] }
+        if why.is_empty() { tab_fields(mut w, mut found) }
         if why.is_empty() { for x in app.os_names.on_each(mut w) { found.push(x.clone()) } }
         w.s.close()
         (tree, found)

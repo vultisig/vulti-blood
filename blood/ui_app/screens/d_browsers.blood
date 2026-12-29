@@ -54,7 +54,7 @@ fn step_does(mut s: app.App, n: u64, folder: bool) needs { app.host.Host } {
         app.host.Host.now(.SiteIn { url: b.page.clone(), app: b.id.clone() }).yes()
     } else {
         // InstallExtension reports whether an older copy was replaced.
-        let _ = app.host.Host.now(.InstallExtension)
+        if app.host.Host.now(.InstallExtension).yes() { let _ = app.host.Host.now(.SetFlag { key: UPDATED.clone(), on: true }) }
         let at = folder_of(s)
         app.host.Host.now(.Finder { path: if b.firefox { "$at/${app.extension.FIREFOX_FOLDER}/manifest.json" } else { "$at/${app.extension.FOLDER}" } }).yes()
     }
@@ -80,10 +80,10 @@ fn told(mut v: ui.View<app.Msg>, sign: str, title: str, detail: str, color: ui.C
 /// The same as a button or a switch (`on`): pressed on all of it, and read as one.
 fn told_press(mut v: ui.View<app.Msg>, key: str, sign: str, title: str, detail: str, color: ui.Color, on: Option<bool>, c: app.look.Ink, move msg: app.Msg) {
     v.stack(key, ui.Box { w: .Fill }) { mut v =>
-        v.button_box("do", "$title, $detail", .Fill, .Fill, v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), radius: 6.0, hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) }), move msg)
+        v.button_box("do", "$title, $detail", .Fill, .Fill, v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), corners: .Squircle, radius: app.look.BOX_ROUND, hover_bg: .Some(if on.is_some() { c.primary.with_alpha(0.08) } else { ui.Color.clear() }), pressed_bg: .Some(if on.is_some() { c.primary.with_alpha(0.16) } else { ui.Color.clear() }) }), move msg)
         if on is .Some(x) { v.describe_switch(x) }
         // A switch stands beside the first line (`Toggle` in a form).
-        v.row("face", ui.Box { gap: 10.0, align: if on.is_some() { ui.Align.Start } else { ui.Align.Center }, pad: ui.Insets.xy(0.0, 10.0) }) { mut v =>
+        v.row("face", ui.Box { gap: 10.0, align: if on.is_some() { ui.Align.Start } else { ui.Align.Center }, pad: ui.Insets.xy(if on.is_some() { 10.0 } else { 0.0 }, 10.0) }) { mut v =>
             v.decorative()
             v.row("said", ui.Box { w: .Fill, align: .Center }) { mut v => told(mut v, sign, title, detail, color, c) }
             if on is .Some(x) { app.switch_face(mut v, x, c) }

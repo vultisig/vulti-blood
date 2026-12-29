@@ -7,7 +7,7 @@ namespace app
 @inline
 fn scroll_middle(mut v: ui.View<Msg>, key: str, gap: f32, pad: f32, body: |mut ui.View<Msg>| -> (), room: f32 = 0.0, over: f32 = 0.0) {
     let high = if room > 0.0 { room } else { v.vp().h }
-    v.scroll(key, ui.Box { w: .Fill, h: .Fill }) { mut v =>
+    v.scroll(key, ui.Box { style: arrival(mut v), w: .Fill, h: .Fill }) { mut v =>
         v.col("mid", ui.Box { min_h: high, gap, align: .Center, justify: .Center, pad: ui.Insets { left: pad, top: pad + over, right: pad, bottom: pad } }) { mut v => body(mut v) }
     }
 }
@@ -37,7 +37,7 @@ const TITLE_BAR: f32 = 32.0
 /// Of it, what a line that stands over every screen leaves (`fit_height`).
 fn App.title_bar(s: App) -> f32 {
     if s.words.os.phone() { return 0.0 }
-    std.num.max(TITLE_BAR - (s.tall - s.h), 0.0)
+    std.num.max(TITLE_BAR - s.top_inset(), 0.0)
 }
 
 /// Keep the action sizes on short phone screens. Give up empty space
@@ -52,8 +52,7 @@ fn App.home_box(s: App) -> ui.Box {
 
 fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let gets = s.gets()
-    if gets && !s.fields[GET].value.is_empty() { draw_get(s, mut v, true, c); return }
-    lattice(s, mut v, c)
+    if gets && s.using_get() { draw_get(s, mut v, true, c); return }
     // As high as the window under the lines that stand over every screen (`fit_height`), and where that is too little it scrolls. RootView.swift:752 to 940: 16 round it, 28 over the mark, 24 under the foot.
     v.scroll("page", ui.Box { w: .Fill, h: .Fill }) { mut v => v.col("mid", s.home_box()) { mut v =>
         brand(s, mut v, c)
@@ -88,10 +87,12 @@ fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 
 /// `Brand` (HelpViews.swift:785 to 803).
 fn brand(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    v.col("brand", ui.Box { gap: 10.0, align: .Center }) { mut v =>
+    let returning = s.wave.live && s.wave.home && s.wave.back
+    let st = v.style(ui.Style { opacity: if returning { 0.0 } else { 1.0 }, transition: .Snap })
+    v.col("brand", ui.Box { style: st, gap: 10.0, align: .Center }) { mut v =>
         let mark = app.sketch.Sketch.new(c, s.dark)
-        mark.shield(0.0, 0.0, 64.0)
-        app.sketch.show(mut v, "mark", mark, 64.0, 64.0, 64.0)
+        mark.welcome(c, s.orbit.seconds)
+        app.sketch.show(mut v, "mark", mark, 320.0, 270.0, s.brand_width())
         v.decorative()
         // Each letter by itself, 4 after it and less where the face draws two closer: the toolkit spaces letters on Android alone. A reader is told the word, which is not seen.
         v.stack("name", ui.Box { w: .Hug }) { mut v =>
@@ -112,13 +113,28 @@ fn brand(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 fn get_field(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let empty = s.fields[GET].value.is_empty()
     v.row("get", ui.Box { max_w: 480.0, gap: 10.0, align: .Start }) { mut v =>
-        v.row("field", ui.Box { style: v.style(app.look.capsule_field(s.items.typing == .Some(PLAIN + GET), c)), h: .Fixed { pt: 60.0 }, gap: 10.0, align: .Center }) { mut v =>
-            app.look.symbol(mut v, "sign", "magnifyingglass", 15.0, c.soft)
-            let st = v.style(ui.Style { caret_ink: .Some(c.primary), selection_ink: .Some(app.look.selected(c)), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets.all(0.0), color: .Some(if empty { app.look.prompt_ink(c) } else { c.word }), font: app.look.font(15.0, ui.FACE_REGULAR) })
-            v.text_field("site", s.t("Site, App or File"), s.fields[GET], ui.FieldSpec { style: st, h: .Fixed { pt: 19.0 } }) { move change => .Edit { at: GET, change: move change } }
-            v.on_key(.Enter, ui.Mods {}, .Get) // RootView.swift:786
-            v.on_input() { move e => focus_input(e, GET) }
-            if !empty { app.look.icon_as(mut v, "clear", s.t("Clear"), "xmark.circle.fill", c.soft, .Button, .Items { msg: .NoGet }, "", 0.0, 15.0) }
+        // The editor owns the whole capsule, including the magnifier and padding.
+        let active = s.using_get()
+        let face = app.look.capsule_field(active, c)
+        face.pad = ui.Insets.all(0.0)
+        face.animate = true
+        v.stack("field", ui.Box { style: v.style(face), w: .Fill, h: .Fixed { pt: 60.0 } }) { mut v =>
+            let st = v.style(ui.Style {
+                caret_ink: .Some(c.primary), selection_ink: .Some(app.look.selected(c)), bg: .Some(ui.Color.clear()), border_w: 0.0
+                pad: ui.Insets { left: 43.0, top: 20.5, right: if active { 44.0 } else { 16.0 }, bottom: 20.5 }
+                color: .Some(if empty { app.look.prompt_ink(c) } else { c.word }), font: app.look.font(15.0, ui.FACE_REGULAR)
+            })
+            v.text_field("site", s.t("Site, App or File"), s.fields[GET], ui.FieldSpec { style: st, h: .Fill }) { move change => .Edit { at: GET, change: move change } }
+            v.on_key(.Enter, ui.Mods {}, .Get)
+            v.on_input() { move e =>
+                if !active && e.kind is .Down { button: .Left, .. } { ui.Reply.Send(.Items { msg: .Typing { at: .Some(PLAIN + GET) } }) }
+                else { focus_input(e, GET) }
+            }
+            v.row("icons", ui.Box { h: .Fill, align: .Center, pad: ui.Insets { left: 18.0, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+                app.look.symbol(mut v, "sign", "magnifyingglass", 15.0, if active { c.primary } else { c.soft })
+                v.spacer("space", .Fill, .Fixed { pt: 1.0 })
+                if active { app.look.icon_as(mut v, "clear", s.t(if empty { "Cancel" } else { "Clear" }), "xmark.circle.fill", c.soft, .Button, .Items { msg: .NoGet }, "", 44.0, 16.0, 0u8, 44.0) }
+            }
         }
         // RootView.swift:783, 802: + under Get, in its shape, gone while Get is in use.
         v.col("do", ui.Box { w: .Hug, gap: 10.0 }) { mut v =>
@@ -128,10 +144,10 @@ fn get_field(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 say_button(s, mut v, "b", "Get", .Get, on, c, .Get)
                 if on { v.on_input() { move e => get_input(e) } }
             }
-            if empty { plus(s, mut v, c) }
+            if !active { plus(s, mut v, c) }
         }
         // Kept in place while Get is in use, so that the field does not widen (RootView.swift:812).
-        if app.system.has_help(s, .WhileLocked) {
+        if !active && app.system.has_help(s, .WhileLocked) {
             v.row("help", ui.Box { w: .Fixed { pt: 32.0 }, h: .Fixed { pt: 60.0 }, align: .Center }) { mut v => if empty { app.system.help_button(s, mut v, .WhileLocked, c) } }
         }
     }

@@ -9,13 +9,18 @@ fn factor_name(method: str) -> str {
     match method { "app" => "Authenticator app", "sms" => "Text message", "email" => "Email", "key" => "Security key", "other" => "Other", _ => method.clone() }
 }
 
+fn factor_symbol(method: str) -> str {
+    match method { "" => "minus.circle", "app" => "number.square", "sms" => "message", "email" => "envelope", "key" => "key", _ => "ellipsis.circle" }
+}
+
 /// `factorDetailLabel`
 fn factor_asks(method: str) -> str { match method { "sms" => "Phone number", "email" => "Email address", "app" => "Which app", "key" => "Which key", _ => "How" } }
 
 fn factor_rows(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.row("factor", ui.Box { h: .Fixed { pt: VALUE_ROW }, align: .Center }) { mut v =>
         let name = if s.factor.is_empty() { s.t("None") } else { s.t(factor_name(s.factor)) }
-        pop_up(s, mut v, "pick", s.t("Method"), name, c, .Menu { which: MENU_FACTOR })
+        let room = s.sheet_wide() - (if app.this_os.OS == .Ios { 88.0 } else { 68.0 }) - v.measure_text(s.t("Method"), app.look.font(app.look.BODY, ui.FACE_REGULAR))
+        pop_up(s, mut v, "pick", s.t("Method"), name, c, .Menu { which: MENU_FACTOR }, factor_symbol(s.factor), std.num.max(1.0, room))
         menu_hears(s, mut v, MENU_FACTOR, true)
     }
     if !s.factor.is_empty() { row_rule(mut v, "l", c); plain(s, mut v, FACTOR, s.t(factor_asks(s.factor)), c) }

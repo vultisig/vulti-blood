@@ -128,7 +128,7 @@ fn sync(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
     for x in s.sessions { if x.waits { shows = true } }
     take_in(mut s, now, shows)
     if s.auto.host && s.o.local { announce(mut s, now) }
-    if s.auto.guest { reach(mut s, now, shows) }
+    if s.auto.can_dial(shows) { reach(mut s, now) }
     knock_on(mut s, now)
     let late: Vec<u64> = []
     for x in mut s.sessions {
@@ -222,8 +222,15 @@ fn own(mut s: State, name: str) {
     if s.auto.names.len() > 8 { let _ = try s.auto.names.remove(0) }
 }
 
-/// Every host that is there and every device to be dialled, where it is time.
-fn reach(mut s: State, now: u64, shows: bool) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
+/// A code on screen still allows the dedicated outgoing connection.
+fn Auto.can_dial(a: Auto, shows: bool) -> bool {
+    // During a QR offer the app disables sync hosting. A guest-only request
+    // is its separate outbound scan notification, including after a reconnect.
+    // The receiver and sender still verify vault membership in app.auto.
+    a.guest && (!shows || !a.host)
+}
+
+fn reach(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
     // One that is gone is new when it comes back.
     let there: Vec<nearby.Found> = []
     for f in s.found { if says_auto(f.txt) && !s.auto.names.contains(f.instance) { there.push(f.clone()) } }
@@ -241,8 +248,6 @@ fn reach(mut s: State, now: u64, shows: bool) needs { std.sys.Net, std.sys.Poll,
         // Every address was tried in vain.
         if !under_way { free(mut s.auto.seen[i], now + RETRY) }
     }
-    // Nothing is begun while a code is on screen here (AS 2121, `context`).
-    if shows { return }
     for i in 0..s.auto.seen.len() {
         let h = s.auto.seen[i].clone()
         if h.due > now || h.next_at > now || h.next >= h.at.len() { continue }
