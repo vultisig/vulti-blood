@@ -201,7 +201,7 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .ErrorSeen => s.error = ""
         .AutofillSettings => s.ask(.App, .AutofillSettings, .System { wanted: .Nothing })
         .Steps { browser } => s.todo.push(.System { work: .Steps { browser } })
-        .StepDo { browser, folder } => s.todo.push(.System { work: .StepDo { browser, folder } })
+        .StepDo { browser, folder } => if step_live(s, browser) { s.todo.push(.System { work: .StepDo { browser, folder } }) }
         .Bot { msg } => on_bot(mut s, move msg)
         .AskCosigner { id } => ask_cosigner(mut s, id)
         .RemoveCosigner { id } => if s.sheet == (app.Sheet.System { sheet: .AskCosigner { id } }) { s.sheet = .None; remove_cosigner(mut s, id, mut c) }
@@ -250,7 +250,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         // `Host` opens http and https alone.
         .Site { url } => { let _ = app.host.Host.now(.Site { url }) }
         .Steps { browser } => open_steps(mut s, browser)
-        .StepDo { browser, folder } => step_does(s, browser, folder)
+        .StepDo { browser, folder } => step_does(mut s, browser, folder)
         // Not kept: the (?) is there again after a restart.
         .HelpDone { topic } => { let _ = app.host.Host.now(.SetFlag { key: done_key(topic), on: true }) }
     }

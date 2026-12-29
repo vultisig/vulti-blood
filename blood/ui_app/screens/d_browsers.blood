@@ -37,16 +37,28 @@ fn open_steps(mut s: app.App, n: u64) needs { app.host.Host } {
     if s.system.browsers.updated { let _ = app.host.Host.now(.SetFlag { key: UPDATED.clone(), on: false }) }
 }
 
-/// A step's button: the browser's own page, or the folder in Finder.
-fn step_does(s: app.App, n: u64, folder: bool) needs { app.host.Host } {
+/// Desktop launch requests may wait in the work queue after a sheet is dismissed.
+fn step_live(s: app.App, n: u64) -> bool {
+    if !s.words.os.desktop() { return true }
+    s.window && in_settings(s) && n < ui_shell.open.BROWSERS.len() &&
+        s.sheet == (app.Sheet.System { sheet: .Steps { browser: n } }) && !s.asked_over()
+}
+
+/// A step's button opens the browser's own page or reveals the extension.
+fn step_does(mut s: app.App, n: u64, folder: bool) needs { app.host.Host } {
+    if !step_live(s, n) { return }
     if n == SAFARI { let _ = app.host.Host.now(.SafariSettings { extension: app.own_name.SAFARI.clone() }); return }
     if n >= ui_shell.open.BROWSERS.len() { return }
     let b = ui_shell.open.BROWSERS[n]
-    if !folder { let _ = app.host.Host.now(.SiteIn { url: b.page.clone(), app: b.id.clone() }); return }
-    // The copies are there since the start; if one was thrown away it comes back.
-    let _ = app.host.Host.now(.InstallExtension)
-    let at = folder_of(s)
-    let _ = app.host.Host.now(.Finder { path: if b.firefox { "$at/${app.extension.FIREFOX_FOLDER}/manifest.json" } else { "$at/${app.extension.FOLDER}" } })
+    let opened = if !folder {
+        app.host.Host.now(.SiteIn { url: b.page.clone(), app: b.id.clone() }).yes()
+    } else {
+        // InstallExtension reports whether an older copy was replaced.
+        let _ = app.host.Host.now(.InstallExtension)
+        let at = folder_of(s)
+        app.host.Host.now(.Finder { path: if b.firefox { "$at/${app.extension.FIREFOX_FOLDER}/manifest.json" } else { "$at/${app.extension.FOLDER}" } }).yes()
+    }
+    if !opened && s.words.os.desktop() { s.error = s.t("Failed") }
 }
 
 /// The app's own folder: the agent's socket is in it.

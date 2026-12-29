@@ -163,7 +163,7 @@ test "what Settings asks of the Mac, the steps' buttons and the notice of a newe
             assert !s.system.browsers.updated
             app.system.open_steps(mut s, 7)
             assert s.sheet == (app.Sheet.System { sheet: .Steps { browser: 0 } }) && app.system.folder_of(s) == "/Users/a/Vulti Blood"
-            for n in [0u64, 6, app.system.SAFARI, 7, 1 << 63] { for folder in [false, true] { app.system.step_does(s, n, folder) } }
+            for n in [0u64, 6, app.system.SAFARI, 7, 1 << 63] { for folder in [false, true] { app.system.step_does(mut s, n, folder) } }
         }
     }
 }
