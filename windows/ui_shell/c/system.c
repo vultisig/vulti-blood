@@ -130,15 +130,42 @@ int32_t vw_point(const uint8_t *key, uint64_t n, const uint8_t *file, uint64_t f
 // ---- The panels. Each on a thread of its own, since the window goes on drawing; the bell rings when the person has answered.
 
 enum { ANY = 0, FOLDER, IMAGE, CSV, SAVE, PHOTOS };   // PHOTOS: several, each path on a line of its own
-// The paths of all that was chosen, or NULL.
+// Required even if the dialog otherwise has usable defaults. In particular,
+// do not show it without the Recent files exclusion and save overwrite prompt.
+static bool panel_options(IFileDialog *d, uint32_t kind) {
+    FILEOPENDIALOGOPTIONS o = 0;
+    if (FAILED(IFileDialog_GetOptions(d, &o))) return false;
+    o |= FOS_FORCEFILESYSTEM | FOS_DONTADDTORECENT | FOS_NOCHANGEDIR;
+    if (kind == FOLDER) o |= FOS_PICKFOLDERS;
+    if (kind == PHOTOS) o |= FOS_ALLOWMULTISELECT;
+    o |= kind == SAVE ? FOS_OVERWRITEPROMPT : FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST;
+    return SUCCEEDED(IFileDialog_SetOptions(d, o));
+}
+
+// The paths of all that was chosen, or NULL. A partial list would make
+// the app report that it received the entire selection.
 static wchar_t *all_of(IFileDialog *d) {
-    IFileOpenDialog *o = NULL; IShellItemArray *a = NULL; DWORD n = 0; wchar_t *r = calloc(1, sizeof(*r)); size_t k = 0;
-    if (r && SUCCEEDED(IFileDialog_QueryInterface(d, &IID_IFileOpenDialog, (void **)&o)) && SUCCEEDED(IFileOpenDialog_GetResults(o, &a)) && SUCCEEDED(IShellItemArray_GetCount(a, &n))) for (DWORD i = 0; i < n && r; i++) {
-        IShellItem *it = NULL; LPWSTR at = NULL; if (SUCCEEDED(IShellItemArray_GetItemAt(a, i, &it)) && SUCCEEDED(IShellItem_GetDisplayName(it, SIGDN_FILESYSPATH, &at))) {
-            size_t m = wcslen(at); wchar_t *x = realloc(r, (k + m + 2) * sizeof(*r)); if (x) { r = x; if (k) r[k++] = L'\n'; memcpy(r + k, at, (m + 1) * sizeof(*r)); k += m; } CoTaskMemFree(at); }
+    IFileOpenDialog *o = NULL; IShellItemArray *a = NULL; DWORD n = 0;
+    wchar_t *r = NULL; size_t k = 0;
+    bool ok = SUCCEEDED(IFileDialog_QueryInterface(d, &IID_IFileOpenDialog, (void **)&o)) && o
+        && SUCCEEDED(IFileOpenDialog_GetResults(o, &a)) && a && SUCCEEDED(IShellItemArray_GetCount(a, &n));
+    for (DWORD i = 0; ok && i < n; i++) {
+        IShellItem *it = NULL; LPWSTR at = NULL;
+        ok = SUCCEEDED(IShellItemArray_GetItemAt(a, i, &it)) && it
+            && SUCCEEDED(IShellItem_GetDisplayName(it, SIGDN_FILESYSPATH, &at)) && at && *at && !wcspbrk(at, L"\r\n");
+        if (ok) {
+            size_t m = wcslen(at), max_chars = SIZE_MAX / sizeof(*r) - 2;
+            wchar_t *x = k <= max_chars && m <= max_chars - k ? realloc(r, (k + m + 2) * sizeof(*r)) : NULL;
+            if (!x) ok = false;
+            else { r = x; if (k) r[k++] = L'\n'; memcpy(r + k, at, (m + 1) * sizeof(*r)); k += m; }
+        }
+        if (at) CoTaskMemFree(at);
         if (it) IShellItem_Release(it);
     }
-    if (a) IShellItemArray_Release(a); if (o) IFileOpenDialog_Release(o); if (!k) { free(r); r = NULL; } return r;
+    if (a) IShellItemArray_Release(a);
+    if (o) IFileOpenDialog_Release(o);
+    if (!ok) { free(r); return NULL; }
+    return r;
 }
 typedef struct Panel { uint64_t ticket; uint32_t kind; wchar_t *title, *button, *name, *from; HWND owner; int32_t bell; int state; wchar_t *path; bool left; struct Panel *next; } Panel;
 enum { WAITS = 0, CHOSEN, CANCELLED, BROKEN };
@@ -174,9 +201,8 @@ static HRESULT modal(Panel *p, IFileDialog *d) {
 static DWORD WINAPI show(LPVOID arg) {
     Panel *p = arg; int state = BROKEN; wchar_t *path = NULL; IFileDialog *d = NULL;
     HRESULT com = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-    if (SUCCEEDED(CoCreateInstance(p->kind == SAVE ? &CLSID_FileSaveDialog : &CLSID_FileOpenDialog, NULL, CLSCTX_INPROC_SERVER, &IID_IFileDialog, (void **)&d))) {
-        FILEOPENDIALOGOPTIONS o = 0; IFileDialog_GetOptions(d, &o);
-        IFileDialog_SetOptions(d, o | FOS_FORCEFILESYSTEM | FOS_DONTADDTORECENT | FOS_NOCHANGEDIR | (p->kind == FOLDER ? FOS_PICKFOLDERS : 0) | (p->kind == PHOTOS ? FOS_ALLOWMULTISELECT : 0) | (p->kind == SAVE ? FOS_OVERWRITEPROMPT : FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST));
+    if (SUCCEEDED(com) && SUCCEEDED(CoCreateInstance(p->kind == SAVE ? &CLSID_FileSaveDialog : &CLSID_FileOpenDialog, NULL, CLSCTX_INPROC_SERVER, &IID_IFileDialog, (void **)&d)) && d) {
+        bool ready = panel_options(d, p->kind);
         static const COMDLG_FILTERSPEC pictures[] = { { L"PNG, JPEG, GIF, BMP, WebP, HEIC", L"*.png;*.jpg;*.jpeg;*.gif;*.bmp;*.webp;*.heic;*.tif;*.tiff" } }, tables[] = { { L"CSV", L"*.csv;*.txt" }, { L"*.*", L"*.*" } };
         if (p->kind == IMAGE || p->kind == PHOTOS) IFileDialog_SetFileTypes(d, 1, pictures);
         if (p->kind == CSV) IFileDialog_SetFileTypes(d, 2, tables);
@@ -184,7 +210,7 @@ static DWORD WINAPI show(LPVOID arg) {
         if (p->button && *p->button) IFileDialog_SetOkButtonLabel(d, p->button);
         if (p->name && *p->name) IFileDialog_SetFileName(d, p->name);
         if (p->from && *p->from) { IShellItem *f; for (wchar_t *c = p->from; *c; c++) if (*c == L'/') *c = L'\\'; if (SUCCEEDED(SHCreateItemFromParsingName(p->from, NULL, &IID_IShellItem, (void **)&f))) { IFileDialog_SetFolder(d, f); IShellItem_Release(f); } }
-        HRESULT hr = modal(p, d); IShellItem *it = NULL; LPWSTR at = NULL;
+        HRESULT hr = ready ? modal(p, d) : E_FAIL; IShellItem *it = NULL; LPWSTR at = NULL;
         if (hr == HRESULT_FROM_WIN32(ERROR_CANCELLED)) state = CANCELLED;
         else if (SUCCEEDED(hr) && p->kind == PHOTOS) { path = all_of(d); if (path) state = CHOSEN; }
         else if (SUCCEEDED(hr) && SUCCEEDED(IFileDialog_GetResult(d, &it)) && SUCCEEDED(IShellItem_GetDisplayName(it, SIGDN_FILESYSPATH, &at))) { path = _wcsdup(at); if (path) state = CHOSEN; }
