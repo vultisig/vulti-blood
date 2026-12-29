@@ -33,6 +33,7 @@ patch -d "$to" -p1 -s -F0 < "$here/photo.patch"
 patch -d "$to/app" -p1 -s -F0 < "$here/file-actions.patch"
 patch -d "$to/app" -p1 -s -F0 < "$here/file-menu.patch"
 cp "$here/photo.blood" "$here/file_actions.blood" "$to/app/screens/"
+cp "$here/tests/phone_actions_tests.blood" "$to/app/tests/"
 shell=$to/shell/ui_shell
 sed -i '/^pub struct Running { priv session:/s/ }$/, priv phone_ticket: u64 = 0 }/' "$shell/camera.blood"
 grep -q 'priv phone_ticket: u64' "$shell/camera.blood"

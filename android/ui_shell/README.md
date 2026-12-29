@@ -174,7 +174,14 @@ W=$(mktemp -d)
 android/ui_shell/workspace.sh "$W"
 android/ui_shell/tests/toolkit.sh "$W"  # compare Java sources without building an APK
 android/ui_shell/tests/workspace.sh "$W"
+(cd "$W" && blood test app --list -k "Android Files host")
 ```
+
+The last command checks discovery of three Android-specific tests. They
+exercise pending camera cancellation, Save eligibility and footer sizes
+using the staged app types. Listing them does not execute them. The
+recording-view and camera host tests run separately so their substitute
+types never enter the app library.
 
 Run `sh android/ui_shell/tests/share.sh [scratch-parent]` to exercise
 Android's share sheet with synthetic Intents. Styled text and text in
