@@ -31,6 +31,17 @@ Use the same exported toolkit settings for assembly and packaging. Set `EMULATOR
 See [Linux SDK checks](../../reports/android/linux-sdk.md) for the unsigned
 Java, DEX, resource and arm64 native host checks, measured sizes and tool versions.
 
+The Android network-change callback owns both ends of its pipe.
+Blood borrows the reader until the road closes, then returns the
+subscription to Android. Startup failure also returns it. A fresh
+serial distinguishes two subscriptions that reuse the same descriptor.
+`sh android/ui_shell/tests/changes.sh [scratch-parent]` records delivery,
+failed registration, descriptor reuse and shutdown during a write.
+It uses no sockets or live network. On a device, still check repeated
+rotation, stop and restart across Wi-Fi and cellular handoffs, and
+verify the process descriptor and callback counts return to baseline
+after the road closes.
+
 Run `sh android/ui_shell/tests/awake.sh [scratch-parent]` with a JDK
 and Blood. Check a setup screen on a device with a short display
 timeout. Rotate, switch away, then return. The window flag should

@@ -182,7 +182,7 @@ final class Phone {
                 case LOOK: return ByteBuffer.allocate(8).putLong(Nearby.look(app, text(a))).array();
                 case NEXT: return Nearby.next(read(a).getLong());
                 case END: Nearby.end(read(a).getLong()); return yes(true);
-                case CHANGES: return ByteBuffer.allocate(4).putInt(Nearby.changes(app)).array();
+                case CHANGES: return Nearby.changes(app, a);
                 case GIVE: given.set(a.clone()); return yes(true);
                 case LINKS: return appLinks(a);
                 case FILE_OF: return siteFile(text(a));
