@@ -1,0 +1,42 @@
+/// Synthetic owner used only by the optional UDP stream fixture. A test
+/// message is a single write already followed by finish. The entire UDP
+/// payload is synthetic application data. No transport encoding or keys.
+namespace bquic
+
+pub fn Connection.receive(mut c: Connection, mut batch: Batch, now: std.time.Instant) {
+    assert batch.items.len() == 1 && c.peer == .Some(batch.items[0].peer)
+    assert c.input.is_empty()
+    for byte in datagram_bytes(batch, 0) { c.input.push(byte) }
+    batch.clear()
+    c.input_closed = true
+    c.post(.Readable { stream: sample(0) })
+}
+
+pub fn Endpoint.receive(mut e: Endpoint, mut batch: Batch, now: std.time.Instant) {
+    e.connection.post(.Opened { stream: sample(0) })
+    e.connection.receive(mut batch, now)
+}
+
+pub fn Connection.transmit(mut c: Connection, mut batch: Batch, now: std.time.Instant) -> bool {
+    if !batch.items.is_empty() { return true }
+    if c.sent.is_empty() { return false }
+    assert c.finishes == 1
+    let .Some(peer) = c.peer else { assert false; return false }
+    batch.push(c.sent, peer)
+    c.sent = []
+    c.finishes = 0
+    true
+}
+
+pub fn Endpoint.transmit(mut e: Endpoint, mut batch: Batch, now: std.time.Instant) -> bool {
+    e.connection.transmit(mut batch, now)
+}
+
+pub fn Connection.sent(mut c: Connection, mut batch: Batch, count: u64, now: std.time.Instant) {
+    assert batch.items.len() == 1 && count <= 1
+    if count == 1 { batch.clear() }
+}
+
+pub fn Endpoint.sent(mut e: Endpoint, mut batch: Batch, count: u64, now: std.time.Instant) {
+    e.connection.sent(mut batch, count, now)
+}

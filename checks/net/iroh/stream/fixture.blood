@@ -7,6 +7,7 @@ pub struct StreamReset { pub code: u64 }
 pub struct Closed {}
 pub struct Read { pub len: u64, pub fin: bool }
 pub linear struct Connection {
+    pub peer: Option<std.sys.SocketAddr> = .None
     pub input: Vec<u8> = []
     pub input_closed: bool = true
     pub offset: u64 = 0
