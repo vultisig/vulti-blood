@@ -55,9 +55,13 @@ sheet discards its large preview and keeps the detail thumbnail.
 Run `sh android/ui_shell/tests/preview.sh "$W" [scratch-parent]` with
 the same 0.0.25 workspace to test the viewer with synthetic files and
 recording workers. Run `sh android/ui_shell/tests/replies.sh [scratch-parent]`
-to test binary reply validation. With OpenJDK 17 or later, run
+to test binary reply validation and rendering translucent pixels over
+white. Android supplies straight-alpha sRGB rows from Bitmap.getPixels.
+Blood converts those rows to opaque RGBA for previews, QR codes and
+licence barcode scans. With OpenJDK 17 or later, run
 `sh android/ui_shell/tests/page.sh [scratch-parent]` to check descriptor
-and bitmap cleanup on synthetic PDF failures. Check decoding, scrolling, Back,
+and bitmap cleanup on synthetic PDF failures and verify the ARGB bytes.
+Check decoding, scrolling, Back,
 background lock and reopening with synthetic files on Android separately.
 
 Run `sh android/ui_shell/tests/picker.sh [scratch-parent]` for the Android

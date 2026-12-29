@@ -9,7 +9,7 @@ cd "$tmp"
 echo 'Package { name: "app", src: ".", caps: [] }' > package.blood
 {
     echo 'namespace app'
-    sed -n '/^fn len4(/p; /^fn reply_head(/,/^}/p; /^fn pixel_reply(/,/^}/p; /^fn photo_reply(/,/^}/p; /^fn answered(/,/^}/p' "$here/../phone.blood"
+    sed -n '/^fn len4(/p; /^fn reply_head(/,/^}/p; /^fn argb_over_white(/,/^}/p; /^fn pixel_reply(/,/^}/p; /^fn photo_reply(/,/^}/p; /^fn answered(/,/^}/p' "$here/../phone.blood"
 } > decode.blood
 cat > picture.blood <<'BLOOD'
 namespace ui_shell.picture

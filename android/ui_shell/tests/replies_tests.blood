@@ -44,3 +44,12 @@ test "an incomplete Android photo batch cannot import the first images" {
     let .Photos { photos } = answered([12,0,0,0,0,0,0,0,1,42,0,0,0,2,11,22]) else { assert false; return }
     assert photos.files.len() == 2 && photos.files[0] == [42u8] && photos.files[1] == [11u8,22]
 }
+
+test "Android ARGB replies draw over white without rounding up or swapping channels" {
+    let image = [14u8, 0,0,0,2, 0,0,0,2, 255,12,34,56, 0,9,8,7, 128,0,127,255, 1,0,254,255]
+    let .Pixels { pixels } = answered(image) else { assert false; return }
+    assert pixels.width == 2 && pixels.height == 2
+    assert pixels.rgba == [12u8,34,56,255, 255,255,255,255, 127,190,255,255, 254,254,255,255]
+    assert answered(image[0..24]) is .No
+    assert answered([14,0,0,0,0,0,0,0,1,1,2,3,4]) is .No
+}

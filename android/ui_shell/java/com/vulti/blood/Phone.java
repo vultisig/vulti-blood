@@ -62,7 +62,7 @@ final class Phone {
     private static final int OPEN = 1, SAVE = 2, FOLDER = 3, PHOTOS = 4, SHARE = 5, PIXELS = 6, PAGE = 7, PNG = 8, JPEG = 9, PHOTO = 10, WRITE = 11, WHERE = 12, FETCH = 13, RANGE = 14, NOTIFY = 15, CODE = 16, CAMERA = 17, CAMERA_STOP = 18, AUTOFILL = 19;
     // What an answer begins with. phone.blood: `answered`.
     static final byte NO = 2, FAILED = 4, CAMERA_IS = 13;
-    private static final byte YES = 1, CANCELLED = 3, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, BYTES = 10, PIXELS_ARE = 11, PHOTOS_ARE = 12;
+    private static final byte YES = 1, CANCELLED = 3, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, BYTES = 10, PHOTOS_ARE = 12, ARGB = 14;
     /** Events for the view (`EV_EXTERNAL`). phone.blood has them too. */
     static final int RANG = 1, WOKE = 2, HIDDEN = 3, SHOWN = 4, HANDS = 5, DONE = 6, CARDS = 7, NIGHT = 8, DAY = 9;
 
@@ -572,28 +572,29 @@ final class Phone {
         });
     }
 
-    /** Width, height and the pixels over white, as the other devices draw them. The bitmap ends here. */
+    /** Android getPixels gives non-premultiplied sRGB, including for a
+     * non-ARGB source. Send each row as big-endian ARGB for Blood to draw. */
     private static byte[] plain(Bitmap m) {
-        Bitmap argb = m.getConfig() == Bitmap.Config.ARGB_8888 ? m : m.copy(Bitmap.Config.ARGB_8888, false);
-        int w = argb.getWidth(), h = argb.getHeight();
-        byte[] out = new byte[9 + w * h * 4];
-        ByteBuffer.wrap(out).put(PIXELS_ARE).putInt(w).putInt(h);
-        int[] row = new int[w];
-        int at = 9;
-        for (int y = 0; y < h; y++) {
-            argb.getPixels(row, 0, w, 0, y, w, 1);
-            for (int p : row) {
-                int a = p >>> 24, gone = 255 * (255 - a);
-                out[at++] = (byte) (((p >> 16 & 255) * a + gone) / 255);
-                out[at++] = (byte) (((p >> 8 & 255) * a + gone) / 255);
-                out[at++] = (byte) (((p & 255) * a + gone) / 255);
-                out[at++] = -1;
+        byte[] out = null;
+        int[] row = null;
+        try {
+            int w = m.getWidth(), h = m.getHeight();
+            if (w <= 0 || h <= 0 || w > 16384 || h > 16384) return said(NO);
+            out = new byte[9 + w * h * 4];
+            java.nio.IntBuffer pixels = ByteBuffer.wrap(out).put(ARGB).putInt(w).putInt(h).asIntBuffer();
+            row = new int[w];
+            for (int y = 0; y < h; y++) {
+                m.getPixels(row, 0, w, 0, y, w, 1);
+                pixels.put(row);
             }
+            byte[] reply = out;
+            out = null;
+            return reply;
+        } finally {
+            if (row != null) Arrays.fill(row, 0);
+            wipe(out);
+            m.recycle();
         }
-        Arrays.fill(row, 0);
-        if (argb != m) argb.recycle();
-        m.recycle();
-        return out;
     }
 
     private static byte[] packed(Bitmap m, Bitmap.CompressFormat how, int quality) {

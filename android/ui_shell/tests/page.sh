@@ -7,6 +7,8 @@ trap 'rm -rf "$out"' EXIT
 cd "$out"
 cat > PageTest.java <<'JAVA'
 import java.io.*;
+import java.nio.ByteBuffer;
+import java.util.Arrays;
 class PageTest {
     static int written, mode, raw, copies, pages, pixels;
     static class OsConstants { static int MFD_CLOEXEC, SEEK_SET; }
@@ -26,7 +28,20 @@ class PageTest {
         static ParcelFileDescriptor dup(FileDescriptor fd) { copies++; return new ParcelFileDescriptor(); }
         public void close() { if (open) copies--; open = false; }
     }
+    static int[] lastRow;
+    static byte[] abandoned;
+    static byte[] said(byte tag) { return new byte[]{tag}; }
+    static void wipe(byte[] b) { if (b != null) { Arrays.fill(b, (byte)0); abandoned = b; } }
     static class Bitmap {
+        int getWidth() { return mode == 8 ? 16385 : 2; }
+        int getHeight() { return 2; }
+        void getPixels(int[] row, int offset, int stride, int x, int y, int w, int h) {
+            assert offset == 0 && stride == 2 && x == 0 && w == 2 && h == 1;
+            lastRow = row;
+            row[0] = y == 0 ? 0xff0c2238 : 0x80007fff;
+            if (mode == 7 && y == 1) throw new IllegalStateException();
+            row[1] = y == 0 ? 0x00090807 : 0x0100feff;
+        }
         enum Config { ARGB_8888 }
         static Bitmap createBitmap(int width, int height, Config config) {
             assert width == 1024 && height == 2048;
@@ -60,7 +75,7 @@ class PageTest {
         }
     }
 JAVA
-sed -n '/^    private static Bitmap page(/,/^    }/p' "$here/../java/com/vulti/blood/Phone.java" >> PageTest.java
+sed -n '/^    static final byte NO =/p; /^    private static final byte YES =/p; /^    private static byte\[\] plain(/,/^    }/p; /^    private static Bitmap page(/,/^    }/p' "$here/../java/com/vulti/blood/Phone.java" >> PageTest.java
 cat >> PageTest.java <<'JAVA'
     public static void main(String[] args) throws Exception {
         for (mode = 0; mode <= 5; mode++) {
@@ -75,7 +90,22 @@ cat >> PageTest.java <<'JAVA'
               catch (OutOfMemoryError e) { assert mode == 5; }
             assert raw == 0 && copies == 0 && pages == 0 && pixels == 0 : mode;
         }
-        System.out.println("Android PDF shim passed 6 synthetic cases");
+        for (mode = 6; mode <= 8; mode++) {
+            pixels++;
+            try {
+                byte[] b = plain(new Bitmap());
+                if (mode == 8) assert Arrays.equals(b, new byte[]{NO});
+                else {
+                    assert mode == 6;
+                    assert Arrays.equals(b, new byte[]{14,0,0,0,2,0,0,0,2, -1,12,34,56, 0,9,8,7, -128,0,127,-1, 1,0,-2,-1});
+                }
+            } catch (IllegalStateException e) {
+                assert mode == 7;
+                assert Arrays.equals(abandoned, new byte[25]);
+            }
+            assert pixels == 0 && Arrays.equals(lastRow, new int[2]);
+        }
+        System.out.println("Android PDF shim passed 6 synthetic cases and 3 ARGB transfers");
     }
 }
 JAVA
