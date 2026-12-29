@@ -1036,3 +1036,15 @@ alarm beyond the idle cutoff. The old runner slept through the connection
 alarm and failed the focused test. With scheduling enabled, Linux Blood
 0.0.25 passed the real bquic source check and all 31 debug tests. No
 packet, handshake or cryptographic code changed.
+
+## Rolling back a claimed worker
+
+Call Runner.abandon when startup fails after a claim and before the
+worker runs. It shuts down pending requests and disposes accepted offers
+before returning the slot. It never polls transport or publishes a peer.
+Running with a zero idle budget admitted both queued peers in the
+regression because a busy turn does not count toward idle shutdown.
+
+On Linux Blood 0.0.25 the earlier queue and connection timer suites also
+passed in release at 30/30 and 31/31. With explicit rollback the source
+check against real bquic and all 32 synthetic debug tests passed.

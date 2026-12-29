@@ -287,3 +287,13 @@ pub fn Runner.run_routed(move runner: Runner, idle_ns: u64) -> u64 needs { Trans
     hub.return_slot(node)
     admitted
 }
+
+/// Give back a claimed runner when its task cannot start. Unlike run(0),
+/// this never polls a dial or admits a peer. Stop the pump before draining
+/// accepted offers so late producers recover ownership on rejection.
+pub fn Runner.abandon(move runner: Runner) needs { Transport, std.sys.Clock } {
+    let Runner { hub, node, offers, .. } = move runner
+    provide { QueuedOwner(hub), PumpWorker } { iroh_node.shut(node) }
+    close_offers(move offers)
+    hub.return_slot(node)
+}
