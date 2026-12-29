@@ -191,3 +191,10 @@ Run `sh android/ui_shell/tests/offline.sh [scratch-parent]` to check the
 no-transport branch without filesystem or network capabilities. When a
 road cannot start, local screens use the shared offline provider. A device
 with a working road continues through the real Android transport.
+
+Run `sh android/ui_shell/tests/nearby.sh [scratch-parent]` to exercise
+Android discovery callbacks without a network. A lookup that completes
+after loss, timeout, failure or shutdown cannot publish a stale device.
+The test covers the API 31 and 34 callback styles and waits for one real
+five-second timeout on each. On two test devices, disconnect one device
+during discovery, reconnect it under the same name and check the list.

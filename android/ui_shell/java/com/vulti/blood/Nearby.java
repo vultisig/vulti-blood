@@ -40,7 +40,10 @@ final class Nearby {
     private final ArrayDeque<byte[]> events = new ArrayDeque<>();
     private NsdManager.RegistrationListener told;
     private NsdManager.DiscoveryListener seeks;
-    private volatile boolean over;
+    private boolean over;
+    // The latch identifies a particular lookup, even if the same name
+    // disappears and is discovered again before Android calls us back.
+    private final HashMap<String, CountDownLatch> pending = new HashMap<>();
 
     private Nearby(Context c) { nsd = c.getSystemService(NsdManager.class); }
     private static synchronized long keep(Nearby n) { all.put(++last, n); return last; }
@@ -78,36 +81,59 @@ final class Nearby {
             @Override public void onDiscoveryStopped(String k) {}
             @Override public void onStartDiscoveryFailed(String k, int code) { n.failed(code); }
             @Override public void onStopDiscoveryFailed(String k, int code) {}
-            @Override public void onServiceFound(NsdServiceInfo i) { resolver.execute(() -> n.resolve(i)); }
-            @Override public void onServiceLost(NsdServiceInfo i) { n.say(event(LOST, i.getServiceName())); }
+            @Override public void onServiceFound(NsdServiceInfo i) { n.lookup(i); }
+            @Override public void onServiceLost(NsdServiceInfo i) { n.lost(i.getServiceName()); }
         };
         n.nsd.discoverServices(kind, NsdManager.PROTOCOL_DNS_SD, n.seeks);
         return keep(n);
     }
 
-    @SuppressWarnings("deprecation")
-    private void resolve(NsdServiceInfo s) {
-        if (over) return;
+    private synchronized void lookup(NsdServiceInfo s) {
+        String name = s.getServiceName();
+        if (over || pending.containsKey(name)) return;
         CountDownLatch done = new CountDownLatch(1);
+        pending.put(name, done);
+        resolver.execute(() -> resolve(s, name, done));
+    }
+
+    private synchronized void lost(String name) {
+        CountDownLatch old = pending.remove(name);
+        // Before API 34 Android cannot cancel resolution. Let its callback
+        // finish before starting the next service on the serial executor.
+        if (old != null && Build.VERSION.SDK_INT >= 34) old.countDown();
+        say(event(LOST, name));
+    }
+
+    private synchronized void resolved(String name, CountDownLatch done, NsdServiceInfo i, List<InetAddress> at) {
+        if (pending.remove(name, done) && !at.isEmpty()) found(i, at);
+        done.countDown();
+    }
+
+    @SuppressWarnings("deprecation")
+    private void resolve(NsdServiceInfo s, String name, CountDownLatch done) {
+        synchronized (this) { if (pending.get(name) != done) return; }
         try {
             if (Build.VERSION.SDK_INT >= 34) {
                 NsdManager.ServiceInfoCallback hears = new NsdManager.ServiceInfoCallback() {
-                    @Override public void onServiceInfoCallbackRegistrationFailed(int code) { done.countDown(); }
-                    @Override public void onServiceUpdated(NsdServiceInfo i) { if (!i.getHostAddresses().isEmpty()) { found(i, i.getHostAddresses()); done.countDown(); } }
-                    @Override public void onServiceLost() {}
+                    @Override public void onServiceInfoCallbackRegistrationFailed(int code) { resolved(name, done, s, List.of()); }
+                    @Override public void onServiceUpdated(NsdServiceInfo i) { if (!i.getHostAddresses().isEmpty()) resolved(name, done, i, i.getHostAddresses()); }
+                    @Override public void onServiceLost() { resolved(name, done, s, List.of()); }
                     @Override public void onServiceInfoCallbackUnregistered() {}
                 };
                 nsd.registerServiceInfoCallback(s, Runnable::run, hears);
-                done.await(5, TimeUnit.SECONDS);
-                try { nsd.unregisterServiceInfoCallback(hears); } catch (IllegalArgumentException e) { /* it never was */ }
+                try { done.await(5, TimeUnit.SECONDS); }
+                finally { nsd.unregisterServiceInfoCallback(hears); }
             } else {
                 nsd.resolveService(s, new NsdManager.ResolveListener() {
-                    @Override public void onResolveFailed(NsdServiceInfo i, int code) { done.countDown(); }
-                    @Override public void onServiceResolved(NsdServiceInfo i) { if (i.getHost() != null) found(i, List.of(i.getHost())); done.countDown(); }
+                    @Override public void onResolveFailed(NsdServiceInfo i, int code) { resolved(name, done, i, List.of()); }
+                    @Override public void onServiceResolved(NsdServiceInfo i) { resolved(name, done, i, i.getHost() == null ? List.of() : List.of(i.getHost())); }
                 });
                 done.await(5, TimeUnit.SECONDS);
             }
-        } catch (InterruptedException | RuntimeException e) { /* it is found again */ }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (RuntimeException e) { /* it is found again */ }
+        finally { synchronized (this) { pending.remove(name, done); } }
     }
 
     /** The name and the record with their lengths, then each address: 4 or 6, the port, the scope, its bytes. IPv4 first. */
@@ -140,7 +166,11 @@ final class Nearby {
         Nearby n;
         synchronized (Nearby.class) { n = all.remove(h); }
         if (n == null) return;
-        n.over = true;
+        synchronized (n) {
+            n.over = true;
+            if (Build.VERSION.SDK_INT >= 34) for (CountDownLatch done : n.pending.values()) done.countDown();
+            n.pending.clear();
+        }
         try { if (n.told != null) n.nsd.unregisterService(n.told); if (n.seeks != null) n.nsd.stopServiceDiscovery(n.seeks); } catch (IllegalArgumentException e) { /* it never began */ }
     }
 
