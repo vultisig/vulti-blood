@@ -2,6 +2,28 @@
 
 The host checks at app commit `bb473657` used Android toolkit `4e5b53af`, Blood 0.0.25 from `f81cf33e`, std store `e480e909` and OpenJDK 21.0.13. These are component checks with synthetic input. No signing, installation, vault or device was involved.
 
+## Wear status icons in Blood
+
+With Android toolkit `76356bef`, patched Blood 0.0.25 (`f81cf33e`, store
+`e480e909`) and Build Tools 36.0.0, the SDK check at `626879f3` used
+the updated Wear preview host. The standalone preview now draws status
+icons in Blood. AAPT2 compiled an empty resource directory and linked
+only the manifest and resource table. The phone retains its shield icon.
+
+| Host | Minimum API | Unsigned DEX bytes | Linked resources and manifest bytes |
+| --- | ---: | ---: | ---: |
+| Android | 31 | 220,984 | 82,929 |
+| Wear preview | 28 | 102,464 | 895 |
+
+All 45 form cases passed and the nine JNI registrations and six static
+callback descriptors matched. The phone packaging fixture used synthetic
+text and a JNI stand-in. Its 129 entries passed the 16 KiB alignment
+check. No APK was signed, installed or kept.
+
+The older Wear preview resource counts below include the standalone
+drawable. The linked archive is now 1,118 bytes smaller than the former
+2,013-byte archive. These component sizes do not measure a download.
+
 ## Camera owner checks at 8e782ad2
 
 The camera fixture rejected a replacement Activity before the shutter
