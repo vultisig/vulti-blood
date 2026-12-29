@@ -7,7 +7,7 @@ The December 27 emulator observations and size figures below belong to the earli
 | Area | Current source and Linux evidence | Still needs verification or implementation |
 | --- | --- | --- |
 | Files | Blood pages through text in 32 KiB slices and PDFs one page at a time. Image and PDF previews support pinch and pan. Synthetic tests exercise binary replies, stale results and cleanup. | Device rendering, large media and PDF behavior under memory pressure. |
-| Files actions | Edit, Open, Export, Delete and the folder controls use Android font scaling and 48 dp minimum targets. Seven recording-view tests cover the controls and move dispatch, including stale destinations and direct menu moves. | On a device, check translated labels, system font changes while pressing and Back during a provider action. |
+| Files actions | Edit, Open, Export, Delete and the folder controls use Android font scaling and 48 dp minimum targets. Eight focused tests cover controls, moves, stale destinations, direct menu moves and cancellation of touches during text reflow. | On a device, check translated labels, system font changes while pressing and Back during a provider action. |
 | Photo capture | The Files action opens an in-app Camera2 preview. The shutter requests one JPEG. Synthetic callbacks cover cancellation and Activity replacement. | Check live permission changes, rotation, interruption, low light and release of the camera. |
 | Share and save | Accept Android stream extras or ClipData, including styled text. Cancelled shares discard late data. Photo selection uses the available heap to bound replies. JVM tests cover these limits, overlapping expiry and reads, picker tickets and backup replacement. | Real provider grants, interruption and recovery. A third-party provider may leave temporary documents after a failed rename. |
 | Forms | Card AutoFill restores the original form and checks the owner, request and response. The Blood sheet scrolls within the remaining space and consumes Android's font-size curve. | Device split screen, translated actions, keyboard, TalkBack and physical screen capture. The main vault screens still use shared text sizes. |
@@ -45,6 +45,26 @@ application details page, iOS the app settings URL, macOS the camera
 privacy pane and Windows the webcam privacy URI. Linux has no camera
 settings command. Device checks still need to cover denial, settings
 launch and returning to the same scanner after granting permission.
+
+At `490e74ac`, two focused tests exercised 50 synthetic layouts with
+the pinned toolkit's real scene and outline text. The camera notice
+grew to fit translated text. The Settings action responded to picks
+at both corners. An unavailable Choose image retained its height and
+had no control. The form kept its Cancel or Done button active.
+The Android over-app sheet and Files menu use the same wrapping text
+control because a toolkit button measures its caption on one line.
+
+The Java fixtures exercised a repeat keyboard request, six stale or
+unnecessary requests and 64 camera preview orientations. They also
+checked permission callbacks, Activity replacement, cancellation and
+single-shot JPEG delivery. These tests used no physical camera.
+
+On both phone platforms, try the scanner in a narrow split view and
+at larger text sizes. Verify that a denial leaves the settings action
+within scroll reach. Return to the same form, start choosing a picture,
+then cancel while the choice is pending. On Android also hold a finger
+on a scanner action and change text size. Releasing must not activate
+the action at its new location.
 
 ## 2026-12-27 baseline
 
