@@ -10,6 +10,7 @@ priv linear struct Queues {
     incoming: Inbox
     outgoing: Outbox
     sleeping: u64 = 0
+    driver: Vec<std.sys.Waker>
     changed: std.sync.Shared<std.sync.WaitFlag>
 }
 
@@ -19,13 +20,14 @@ pub fn Pump.open(owner: Node, streams: u64, each: u64, total: u64) -> Option<Pum
     if !owner.live() || streams == 0 || each == 0 || total == 0 { return .None }
     let q = Queues {
         owner,
+        driver: Vec.new_linear<std.sys.Waker>(),
         incoming: Inbox.new(streams, each, total),
         outgoing: Outbox.new(streams, each, total),
         changed: std.sync.Shared.new<std.sync.WaitFlag>(std.sync.WaitFlag.new())
     }
     match std.hot.try_box_new_shared<Queues>(move q) {
         .Ok(raw) => .Some(Pump { raw }),
-        .Err(back) => { let Queues { changed, .. } = move back; changed.release(); .None },
+        .Err(back) => { let Queues { changed, driver, .. } = move back; changed.release(); driver.drain_with { move w => w.release() }; .None },
     }
 }
 
@@ -44,12 +46,39 @@ priv fn notify(move flag: std.sync.Shared<std.sync.WaitFlag>) {
     flag.release()
 }
 
-priv fn release_queue(move lease: std.hot.BoxLease<Queues>, move q: Queues, wake: bool) {
+/// Connect one poll-based owner before checking for pending work. The
+/// caller keeps its handle. Duplicate registration cannot steal wakeups.
+pub fn Pump.watch(p: Pump, w: std.sys.Waker) -> bool needs { std.sys.Clock } {
+    let .Some((lease, q)) = p.take() else { return false }
+    let ok = q.driver.is_empty_linear() && !w.is_closed()
+    if ok { q.driver.push_linear(w.share()) }
+    std.hot.box_restore(move lease, move q)
+    ok
+}
+
+/// Detach before replacing an owner. A wake already in flight may still
+/// reach the old poller. Stopping a pump detaches and wakes automatically.
+pub fn Pump.unwatch(p: Pump) needs { std.sys.Clock } {
+    let .Some((lease, q)) = p.take() else { return }
+    let old = std.mem.replace(mut q.driver, Vec.new_linear<std.sys.Waker>())
+    std.hot.box_restore(move lease, move q)
+    old.drain_with { move w => w.release() }
+}
+
+priv fn release_queue(move lease: std.hot.BoxLease<Queues>, move q: Queues, wake: bool, owner: bool = true) {
+    // Share under the lease, but wake and release only after restoring it.
+    let driver: Option<std.sys.Waker> = if wake && owner && !q.driver.is_empty_linear() {
+        .Some(q.driver[0].share())
+    } else { .None }
     if wake && q.sleeping != 0 {
         let old = std.mem.replace(mut q.changed, std.sync.Shared.new<std.sync.WaitFlag>(std.sync.WaitFlag.new()))
         std.hot.box_restore(move lease, move q)
         notify(move old)
     } else { std.hot.box_restore(move lease, move q) }
+    match move driver {
+        .Some(w) => { w.wake(); w.release() },
+        .None => {},
+    }
 }
 
 /// Enroll under the same lease as the caller's empty/full observation.
@@ -118,8 +147,9 @@ pub fn Pump.discard(p: Pump, id: Ticket) -> bool needs { std.sys.Clock } {
 pub fn Pump.stop(p: Pump) needs { std.sys.Clock } {
     let .Some((lease, q)) = p.take() else { return }
     std.hot.box_retire(move lease)
-    let Queues { changed, .. } = move q
+    let Queues { changed, driver, .. } = move q
     notify(move changed)
+    driver.drain_with { move w => { w.wake(); w.release() } }
 }
 
 pub fn Pump.read(p: Pump, id: Ticket, limit: u64, ns: u64) -> Received needs { std.sys.Clock } {
@@ -153,7 +183,7 @@ priv fn Pump.offer(p: Pump, id: Ticket, data: [u8], inbound: bool, ns: u64) -> A
             } else { admission }
         }
         if result != .Full {
-            release_queue(move lease, move q, result == .Accepted && data.len != 0)
+            release_queue(move lease, move q, result == .Accepted && data.len != 0, !inbound)
             return result
         }
         if !p.park(move lease, move q, timer, ns) { return .Full }
@@ -171,7 +201,7 @@ pub fn Pump.receive(p: Pump, id: Ticket, data: [u8], ns: u64) -> Admission needs
 pub fn Pump.eof(p: Pump, id: Ticket) -> bool needs { std.sys.Clock } {
     let .Some((lease, q)) = p.take() else { return false }
     let ok = q.incoming.eof(id)
-    release_queue(move lease, move q, ok)
+    release_queue(move lease, move q, ok, false)
     ok
 }
 
@@ -193,7 +223,7 @@ pub fn Pump.complete(p: Pump, batch: Dispatch, sent: u64) -> bool needs { std.sy
     let .Some((lease, q)) = p.take() else { return false }
     let ok = q.outgoing.complete(batch, sent)
     if ok && sent == 0 { let _ = q.outgoing.pause(batch.ticket(), true) }
-    release_queue(move lease, move q, ok && sent > 0)
+    release_queue(move lease, move q, ok && sent > 0, false)
     ok
 }
 
