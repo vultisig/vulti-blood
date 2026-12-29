@@ -33,7 +33,7 @@ echo 'Package { name: "ui", src: "." }' > ui/package.blood
 } > ui/android.blood
 {
     echo 'namespace app'
-    sed -n '/^@derive(Copy, Eq) enum Presence /p; /^fn person_input(/,/^}/p; /^fn phone_touch_focus(/,/^}/p' "$here/../entry.blood"
+    sed -n '/^@derive(Copy, Eq) enum Presence /p; /^fn person_input(/,/^}/p; /^fn phone_touch_focus(/,/^}/p; /^fn phone_release_focus(/,/^}/p' "$here/../entry.blood"
     sed -n '/^@derive(Copy) struct Finger /p; /^@derive(Copy) struct Had /p' "$here/../entry.blood"
     sed -n '/^fn preview_button_size(/,/^}/p' "$here/../preview.blood"
 } > app/idle.blood
