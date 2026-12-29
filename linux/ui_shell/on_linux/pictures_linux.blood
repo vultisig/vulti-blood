@@ -22,7 +22,7 @@ fn decoded(bytes: [u8], side: u64) -> Option<ui_shell.picture.Pixels> {
     let w = src.w.to_u64()
     let h = src.h.to_u64()
     let longest = std.num.max(w, h)
-    let turn = jpeg_turn(bytes)
+    let turn = image_turn(bytes)
     if longest <= side { return .Some(upright(mut src, turn)) }
     let width = std.num.max(1u64, (w * side + longest / 2) / longest)
     let height = std.num.max(1u64, (h * side + longest / 2) / longest)
