@@ -5,6 +5,7 @@ namespace iroh_stream
 pub linear struct Peer {
     pub connection: bquic.Connection
     pub routes: Routes
+    priv expired: Option<u64> = .None
 }
 
 pub struct Driver {
@@ -28,9 +29,26 @@ pub fn Driver.peer(d: Driver, move c: bquic.Connection) -> Peer {
     Peer { connection: move c, routes: Routes.new(d.pump) }
 }
 
+/// A connection can retain an already processed deadline until its
+/// transport can send. Do not wake repeatedly on that same timestamp.
+fn Peer.alarm(mut peer: Peer) -> Option<u64> {
+    let .Some(at) = peer.connection.deadline() else { peer.expired = .None; return .None }
+    if peer.expired == .Some(at.ns) { return .None }
+    peer.expired = .None
+    .Some(at.ns)
+}
+
+fn Peer.expire_due(mut peer: Peer) needs { std.sys.Clock } {
+    let .Some(at) = peer.alarm() else { return }
+    let now = std.sys.Clock.now()
+    if at > now { return }
+    peer.expired = .Some(at)
+    peer.connection.expire(std.time.Instant { ns: now })
+}
+
 /// Let the owner dispose of the real connection after waking its callers.
 pub fn Peer.detach(move peer: Peer) -> bquic.Connection needs { std.sys.Clock } {
-    let Peer { connection, routes } = move peer
+    let Peer { connection, routes, .. } = move peer
     routes.retire()
     move connection
 }

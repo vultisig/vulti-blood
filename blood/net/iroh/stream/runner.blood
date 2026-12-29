@@ -12,6 +12,8 @@ pub service Transport {
     /// additional peers queued at the source until the next free slot.
     fn incoming(node: iroh_node.Node) -> Option<(iroh_node.Kind, ReadyPeer)>
     fn prepared(peer: str, kind: iroh_node.Kind) -> Option<ReadyPeer>
+    /// Nonblocking receive and path updates. The runner services bquic
+    /// timers after poll and calls flush after processing their events.
     fn poll(mut connection: bquic.Connection, changed: bool)
     /// Hand newly produced bytes and half-close to the transport before
     /// parking. Return true only when more immediate work is available.
@@ -224,6 +226,7 @@ pub fn Runner.run_routed(move runner: Runner, idle_ns: u64) -> u64 needs { Trans
             }
             for i in 0..peers.len() {
                 Transport.poll(mut peers[i].connection, changed)
+                peers[i].expire_due()
                 if PathSource.direct(peers[i].connection) is .Some(direct) {
                     peers[i].routes.set_path(direct)
                 }
@@ -263,6 +266,12 @@ pub fn Runner.run_routed(move runner: Runner, idle_ns: u64) -> u64 needs { Trans
             // Re-read after callbacks. A provider can arm a new timer in
             // poll or flush without having to signal its own worker.
             let due = next_alarm(node, mut serviced)
+            // Flush can arm a connection timer without posting an event.
+            for i in 0..peers.len() {
+                if peers[i].alarm() is .Some(at) {
+                    if at < (due ?? std.u64.MAX) { due = .Some(at) }
+                }
+            }
             let before = std.sys.Clock.now()
             let (ns, timer) = park_for(before, idle_from, idle_ns, due)
             if signal.wait(ns) { idle_from = std.sys.Clock.now() }

@@ -1337,3 +1337,49 @@ test "ready queue wakes an idle runner and admits waiting peers after retirement
         assert disposed.with_mutex({ mut d => d == 124 }) && hub.close()
     }
 }
+
+/// Arm a connection timer from flush, after the first busy turn. The
+/// provider's own alarm lies outside the idle window. A stale connection
+/// deadline remains visible after expiry and must not cause a busy loop.
+priv layer ConnectionClock(state: std.sync.Shared<std.sync.Mutex<AlarmState>>): Transport needs { std.sys.Clock } {
+    fn incoming(node: iroh_node.Node) -> Option<(iroh_node.Kind, ReadyPeer)> { .None }
+    fn prepared(peer: str, kind: iroh_node.Kind) -> Option<ReadyPeer> {
+        .Some(ReadyPeer { connection: bquic.synthetic(move [], 0, false), stream: bquic.sample(0) })
+    }
+    fn poll(mut connection: bquic.Connection, changed: bool) {
+        connection.room += 1
+        assert connection.room <= 8
+    }
+    fn flush(mut connection: bquic.Connection) -> bool {
+        if connection.room == 2 {
+            connection.alarm = .Some(std.time.Instant { ns: std.sys.Clock.now().saturating_add(1_000_000) })
+        }
+        if connection.expiries > 0 {
+            assert connection.expiries == 1
+            state.with_mutex({ mut s => s.polls += 1 })
+        }
+        false
+    }
+    fn event(mut connection: bquic.Connection, event: bquic.Event) -> bool { false }
+    fn dispose(move connection: bquic.Connection) {
+        connection.release()
+        state.with_mutex({ mut s => s.cancelled += 1 })
+    }
+}
+
+test "connection timer wakes before the provider alarm and flushes without spinning" {
+    provide { std.sys.Host } {
+        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 1, per_stream: 2, total: 2, peer_bytes: 16 }) else { assert false; return }
+        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(1) }
+        let pending = provide { QueuedOwner(hub), PumpWorker } { iroh_node.begin(n, "active", .Qr) }
+        let .Some(id) = pending else { assert false; return }
+        let .Some(runner) = hub.claim(n, 1, 1) else { assert false; return }
+        let state = std.sync.Shared.new_mutex<AlarmState>(AlarmState { due: .Some(std.u64.MAX) })
+        defer state.release_mutex()
+        provide { ConnectionClock(state), Immediate, Alarm(state) } {
+            assert runner.run_timed(100_000_000) == 1
+        }
+        assert !id.ready() && !n.live() && hub.close()
+        assert state.with_mutex({ mut s => s.polls == 1 && s.expired == 0 && s.cancelled == 1 })
+    }
+}
