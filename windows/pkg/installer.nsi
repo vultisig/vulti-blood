@@ -59,6 +59,19 @@ Function .onInit
         SetErrorLevel 2
         Quit
     ${EndIf}
+!ifndef ARM64
+    ; RunningX64 also matches ARM64 Windows without x64 emulation.
+    ${If} ${IsNativeARM64}
+        StrCpy $0 0
+        System::Call 'kernel32::IsWow64GuestMachineSupported(i 0x8664, *i.r0) i.r1'
+        ${If} $1 != 0
+        ${OrIf} $0 == 0
+            MessageBox MB_OK|MB_ICONSTOP "This PC needs the ARM version of ${NAME}. Please use the other installer." /SD IDOK
+            SetErrorLevel 2
+            Quit
+        ${EndIf}
+    ${EndIf}
+!endif
 FunctionEnd
 
 ; A browser or an agent may have its helper open: Windows lets a running program's file be renamed, though not replaced. What was put aside goes now, or with the
