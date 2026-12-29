@@ -22,7 +22,16 @@ try:
         return p, len(said()) - n
     p, n = remind(); ok("nothing waits: nothing is shown, and it ends", n == 0 and p.wait(3) == 0)
     put(ten - 11 * 3600); p, n = remind(); ok("less than twelve hours at ten: nothing", n == 0 and p.wait(3) == 0)
-    put(ten - 13 * 3600); p, n = remind(); ok("more than twelve hours: one notice, after ten alone", n == (1 if passed else 0), n)
+    if passed:
+        put(ten - 13 * 3600, ten - 3600)
+        for failure in ("ret = dbus.UInt32(0)", "raise dbus.exceptions.DBusException('no', name='org.freedesktop.DBus.Error.AccessDenied')"):
+            m.AddMethod(N, "Notify", "susssasa{sv}i", "u", failure)
+            p, n = remind()
+            ok("a refused notice leaves the earlier marker intact", n == 1 and p.wait(5) == 0 and open(F + "/reminder.fired").read() == str(int(ten - 3600)))
+        m.AddMethod(N, "Notify", "susssasa{sv}i", "u", "ret = dbus.UInt32(7)")
+    else:
+        put(ten - 13 * 3600)
+    p, n = remind(); ok("more than twelve hours: one notice, after ten alone", n == (1 if passed else 0), n)
     if passed:
         c = said()[-1][2]; ok("its words, and nothing else", (str(c[3]), str(c[4])) == ("Vulti", "2 passwords wait"), c); time.sleep(0.3); ok("it stays for a click", p.poll() is None)
         q, n = remind(1); ok("a second look that day shows none", n == 0 and q.wait(3) == 0)
