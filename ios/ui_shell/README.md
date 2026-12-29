@@ -103,3 +103,18 @@ desktop-only Objective-C classes accidentally rooted by macOS callbacks.
 On iPhone and iPad verify cancellation, delayed iCloud downloads, partial
 failure, backgrounding during import, repeated presentation and large
 selections. Verify linking against PhotosUI in a real SDK.
+
+### Sharing from the app
+
+The live Blood host presents UIActivityViewController from the active
+BloodView. Files use file URLs. Text and PNG data use typed item providers
+with a writable buffer wiped when the sheet finishes or is abandoned.
+The system and the chosen destination may keep their own copies.
+The photo picker and share sheet use the same presentation slot. Only a
+completed activity reports success. Dismissal and system errors have
+distinct results. Backgrounding stops the sheet and clears its data.
+
+Run check/photos.sh and the picker tests with synthetic inputs. On iPad
+check popover placement in portrait and split view. On both phones and
+tablets check text copying, PNG names and exact bytes, file URLs, denied
+activities, cancellation and transitions to a recipient app.

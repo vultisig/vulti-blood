@@ -11,8 +11,9 @@ out_src=$out/src
 echo 'Package { name: "ui_shell", caps: [] }' > "$out_src/package.blood"
 {
     echo 'namespace ui_shell.show'
-    sed -n '/^pub struct Photos {/p' "$here/../../../blood/ui_shell/show.blood"
+    sed -n '/^pub struct Photos {/p; /pub enum Shared {/p' "$here/../../../blood/ui_shell/show.blood"
     sed -n '/^struct PhonePick {/,/^}/p; /^struct PhotoData {/p; /^const PHOTO_LIMIT/p; /^fn deliver_photo(/,/^}/p; /^fn take_photo(/,/^}/p; /^fn collect_photo(/,/^}/p' "$here/../photos_ios.blood" | sed "/task: Option<ui_shell.cf.Ref>/d"
+    sed -n '/^struct Activity {/,/^}/p; /^fn activity_finish(/,/^}/p; /^pub fn activity_next(/,/^}/p' "$here/../activity_ios.blood" | sed '/Option<ui_shell.cf.Ref>/d'
 } > "$out_src/slots.blood"
 cp "$here/photos_tests.blood" "$out_src/"
 cd "$out"

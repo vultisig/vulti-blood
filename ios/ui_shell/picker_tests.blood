@@ -1,6 +1,12 @@
 namespace app.phone_media
 
-layer SyntheticPicker(mode: u64): app.PhotoPicker {
+layer SyntheticPicker(mode: u64): app.PhoneSheets {
+    fn share(move what: ui_shell.show.Item, _at: ui_shell.show.Spot) -> u64 { what.wipe(); mode }
+    fn result(handle: u64) -> Option<ui_shell.show.Shared> {
+        assert handle == mode
+        match mode { 1 => .None, 2 => .Some(.Dismissed), 3 => .Some(.Yes), _ => .Some(.Failed) }
+    }
+    fn dismiss(handle: u64) { assert handle == mode }
     fn open(most: u64) -> u64 { assert most == 2; mode }
     fn next(handle: u64) -> Option<ui_shell.show.Photos> {
         assert handle == mode
@@ -26,14 +32,14 @@ test "iOS photo picker isolates media tickets and closes only its own request" {
         let id = pick(q, 2)
         assert owns(id) && pick(q, 2) == 0
         let other = dispatched(q, true)
-        stop_picker(q, other)
+        stop_sheet(q, other)
         assert poll(q, other) is .Some(.Yes)
         assert poll(q, id).is_none() && wanted(q, id)
-        stop_picker(q, id)
+        stop_sheet(q, id)
         assert !wanted(q, id) && poll(q, id).is_none()
         assert pick(q, 2) != 0
-        stop_picker(q)
-        stop_picker(q)
+        stop_sheet(q)
+        stop_sheet(q)
     }
     close(q)
     release(move q)
@@ -60,11 +66,41 @@ test "backgrounding closes the active picker and delivers one cancellation" {
     let q = empty(.None)
     provide { SyntheticPicker(1) } {
         let id = pick(q, 2)
-        stop_picker(q, 0, true)
-        stop_picker(q, 0, true)
+        stop_sheet(q, 0, true)
+        stop_sheet(q, 0, true)
         assert !wanted(q, id) && poll(q, id) is .Some(.Cancelled)
         assert poll(q, id).is_none()
     }
+    close(q)
+    release(move q)
+}
+
+fn example_share() -> ui_shell.jobs.Job {
+    .Share { what: .Text { text: "sample" }, at: ui_shell.show.Spot { x: 0.0, y: 0.0, w: 1.0, h: 1.0 } }
+}
+
+test "iOS activity reserves presentation until completion or background" {
+    let q = empty(.None)
+    provide { SyntheticPicker(1) } {
+        let id = share_sheet(q, example_share())
+        assert owns(id) && poll(q, id).is_none()
+        assert pick(q, 2) == 0 && share_sheet(q, example_share()) == 0
+        stop_sheet(q, 0, true)
+        assert poll(q, id) is .Some(.Cancelled) && poll(q, id).is_none()
+        assert pick(q, 2) != 0
+        assert share_sheet(q, example_share()) == 0
+        stop_sheet(q)
+    }
+    close(q)
+    release(move q)
+}
+
+test "iOS activity distinguishes user dismissal, completed activity and platform error" {
+    let q = empty(.None)
+    provide { SyntheticPicker(0) } { assert share_sheet(q, example_share()) == 0 }
+    provide { SyntheticPicker(2) } { assert poll(q, share_sheet(q, example_share())) is .Some(.Cancelled) }
+    provide { SyntheticPicker(3) } { assert poll(q, share_sheet(q, example_share())) is .Some(.Yes) }
+    provide { SyntheticPicker(4) } { assert poll(q, share_sheet(q, example_share())) is .Some(.Failed) }
     close(q)
     release(move q)
 }

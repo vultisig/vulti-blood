@@ -1,0 +1,124 @@
+// UIKit retains the item array until the activity has finished. The app
+// keeps a writable backing for text and PNG and clears it on every exit.
+namespace ui_shell.show
+
+extern service ActivityKit {
+    @objc("initWithActivityItems:applicationActivities:") fn make(a: ui_shell.cf.Ref, items: ui_shell.cf.Ref, extras: Option<ui_shell.cf.Ref>) -> Option<ui_shell.cf.Own>
+    @objc("initWithActivityItemsConfiguration:") fn configured(a: ui_shell.cf.Ref, c: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own>
+    @objc("initWithItemProviders:") fn config(a: ui_shell.cf.Ref, items: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own>
+    @objc("popoverPresentationController") fn popover(a: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("setSourceView:") fn source(p: ui_shell.cf.Ref, v: ui_shell.cf.Ref)
+    @objc("setSourceRect:") fn rect(p: ui_shell.cf.Ref, move r: objc.CgRect)
+    @objc_block("once") fn finished(f: (u64, bool, u64, u64) -> ()) -> objc.OnceBlock<fn(u64, bool, u64, u64) -> ()>
+    @objc("setCompletionWithItemsHandler:") fn listen(a: ui_shell.cf.Ref, b: objc.OnceBlock<fn(u64, bool, u64, u64) -> ()>)
+}
+
+struct Activity {
+    controller: Option<ui_shell.cf.Ref> = .None
+    secret: Option<ui_shell.cf.Ref> = .None
+    result: Option<Shared> = .None
+}
+
+// A typed provider holds the mutable data until UIKit signals completion.
+// Text uses its native UTF-8 type without a second NSString backing store.
+fn payload(mut state: Activity, list: ui_shell.cf.Ref, bytes: [u8], type_name: str, name: str) -> bool needs { Kit, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let d = ui_shell.cf.writable(bytes)?.park()
+    state.secret = .Some(d)
+    let kind = ui_shell.cf.text(type_name)?
+    defer kind.drop()
+    let .Some(p) = Kit.provider(Kit.alloc(Kit.provider_class()), d, kind.lend()) else { return false }
+    defer p.drop()
+    if !name.is_empty() {
+        let n = ui_shell.cf.text(name)?
+        defer n.drop()
+        Kit.call_it(p.lend(), n.lend())
+    }
+    Kit.push(list, p.lend())
+    true
+}
+
+fn activity_items(mut state: Activity, list: ui_shell.cf.Ref, item: Item) -> bool needs { Kit, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    match item {
+        .Text { text } => {
+            let bytes = std.bytes.of_str(text)
+            defer bytes.zeroize()
+            payload(mut state, list, bytes, "public.utf8-plain-text", "")?
+        }
+        .Png { name, bytes } => payload(mut state, list, bytes, "public.png", name)?
+        .File { path } => {
+            let t = ui_shell.cf.text(path)?
+            defer t.drop()
+            let .Some(url) = Kit.file(Kit.url_class(), t.lend()) else { return false }
+            Kit.push(list, url)
+            true
+        }
+    }
+}
+
+fn activity_start(mut state: Activity, item: Item, at: Spot, h: u64) -> bool needs { ActivityKit, PhotoKit, Kit, objc.Runtime, ui_shell.cf.Sys, objc.BlockRuntime } {
+    let .Some(parent) = presenter() else { return false }
+    let .Some(view) = PhotoKit.loaded(parent) else { return false }
+    let .Some(cls) = objc.Runtime.get_class(c"UIActivityViewController") else { return false }
+    let .Some(items) = Kit.make(Kit.array_class()) else { return false }
+    defer items.drop()
+    let ready = try { activity_items(mut state, items.lend(), item)? } catch { _ => false }
+    if !ready { return false }
+    let .Some(sheet) = move (if state.secret.is_some() {
+        let .Some(config) = objc.Runtime.get_class(c"UIActivityItemsConfiguration") else { return false }
+        let .Some(c) = ActivityKit.config(Kit.alloc(config), items.lend()) else { return false }
+        defer c.drop()
+        ActivityKit.configured(Kit.alloc(cls), c.lend())
+    } else { ActivityKit.make(Kit.alloc(cls), items.lend(), .None) }) else { return false }
+    let a = sheet.park()
+    state.controller = .Some(a)
+    if ActivityKit.popover(a) is .Some(p) {
+        ActivityKit.source(p, view)
+        let bounds = Kit.bounds(view)
+        let x = if at.x >= 0.0 && at.x < bounds.size.width { at.x } else { bounds.size.width * 0.5 }
+        let y = if at.y >= 0.0 && at.y < bounds.size.height { at.y } else { bounds.size.height * 0.5 }
+        ActivityKit.rect(p, move objc.CgRect.new(x, y, 1.0, 1.0))
+    }
+    let b = ActivityKit.finished() { _kind, sent, _returned, error =>
+        activity_finish(h, sent, error != 0)
+    }
+    ActivityKit.listen(a, b)
+    objc.once_block_release(move b)
+    PhotoKit.present(parent, a, true, .None)
+    PhotoKit.parent(a).is_some()
+}
+
+fn activity_finish(h: u64, sent: bool, failed: bool) {
+    if move std.hot.try_box_take<Activity>(h) is .Some(state) {
+        let s = move state
+        if s.result.is_none() { s.result = .Some(if failed { .Failed } else if sent { .Yes } else { .Dismissed }) }
+        let _ = std.hot.try_box_put<Activity>(h, move s)
+    }
+}
+
+pub fn activity_open(move what: Item, at: Spot) -> u64 needs { std.Unsafe, std.os.Libc } {
+    let h = std.hot.box_new_shared<Activity>(Activity {})
+    let ok = std.hot.with_box_mut<Activity, bool>(h, |mut state: Activity| -> bool {
+        provide { ActivityKit, PhotoKit, Kit, objc.Runtime, ui_shell.cf.Sys, objc.BlockSys, objc.DarwinBlockRuntime } { activity_start(mut state, what, at, h) }
+    })
+    what.wipe()
+    if !ok { activity_end(h); return 0 }
+    h
+}
+
+pub fn activity_next(h: u64) -> Option<Shared> {
+    std.hot.with_box<Activity, Option<Shared>>(h, { s => s.result })
+}
+
+pub fn activity_end(h: u64) needs { std.Unsafe, std.os.Libc } {
+    let .Some(s) = move std.hot.try_box_into_inner<Activity>(h) else { return }
+    provide { PhotoKit, ui_shell.cf.Sys } {
+        if s.controller is .Some(a) {
+            if s.result.is_none() && PhotoKit.parent(a).is_some() { PhotoKit.dismiss(a, false, .None) }
+            ui_shell.cf.claim(a).drop()
+        }
+        if s.secret is .Some(d) {
+            ui_shell.cf.overwrite(d)
+            ui_shell.cf.claim(d).drop()
+        }
+    }
+}

@@ -57,7 +57,7 @@ symbols = re.search(r"symbols: \[(.*?)\]", had, re.S).group(1)
 open(sys.argv[1], "w").write(mine.replace("@DEPS@", deps).replace("@SYMBOLS@", symbols))
 P
 # PDFKit returns UIImage here. AppKit's proposed-rectangle selector is NSImage only.
-cp "$here/media_ios.blood" "$here/photos_ios.blood" "$to/shell/ui_shell/"
+cp "$here/media_ios.blood" "$here/photos_ios.blood" "$here/activity_ios.blood" "$to/shell/ui_shell/"
 python3 - "$to/shell/ui_shell" <<'PYMEDIA'
 from pathlib import Path
 import sys
@@ -92,6 +92,9 @@ if roots != ["ui_shell_picked"]:
     raise SystemExit("Review iOS callback roots " + str(roots))
 # Keep the imported Objective-C selectors local to this phone workspace.
 selectors = [
+    "initWithActivityItems:applicationActivities:", "initWithActivityItemsConfiguration:",
+    "initWithItemProviders:", "popoverPresentationController", "setSourceView:",
+    "setSourceRect:", "setCompletionWithItemsHandler:",
     "windows", "rootViewController", "viewIfLoaded", "away", "presentedViewController",
     "presentingViewController", "presentViewController:animated:completion:",
     "dismissViewControllerAnimated:completion:", "setModalInPresentation:", "length"
