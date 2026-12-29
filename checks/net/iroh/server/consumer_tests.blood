@@ -1,0 +1,120 @@
+/// One open error per already-associated stream. This test layer
+/// supplies no discovery, login, address or provider activation.
+namespace iroh_server
+
+priv fn known(sid: str, qr: u64, sync: u64) -> u64 {
+    if sid == "qr" { return qr }
+    if sid == "sync" { return sync }
+    0
+}
+
+layer Outbound(registry: u64, qr: u64, sync: u64): app.link.Link needs { iroh_node.Worker, std.sys.Clock } {
+    fn name() -> str { "offline" }
+    fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool {
+        let conn = known(sid, qr, sync)
+        !host && n == 0 && conn != 0 && iroh_stream.send_frame(registry, conn, frame)
+    }
+    fn way(sid: str) -> str {
+        let conn = known(sid, qr, sync)
+        if iroh_node.app_stream(registry, conn).is_none() { return "" }
+        if iroh_node.app_is_direct(registry, conn) { "direct" } else { "relay" }
+    }
+    fn next(_sid: str, _host: bool, _n: u64) -> Option<Vec<u8>> { .None }
+    fn over(_sid: str) -> bool { true }
+    fn address() -> Option<str> { .None }
+    fn dial(_sid: str, _address: str) {}
+    fn auto(_host: bool, _guest: bool, _round: u64, _hurry: bool, _dial: [(u8, str)]) {}
+    fn met() -> Option<(str, bool, u8)> { .None }
+    fn done(_sid: str, _again: Option<u64>) {}
+    fn tried(_id: u8) -> str { "" }
+    fn map_wanted() -> Option<str> { .None }
+    fn map_read(_text: str) {}
+    fn keep(_all: [(str, bool)]) {}
+}
+
+/// The test owner reserves the local automatic names so no incoming
+/// QR session can consume a sync frame, even before met announces it.
+priv linear struct Mixed { qr: QrSessions, sync: SyncSessions }
+
+priv fn Mixed.add_qr(mut m: Mixed, conn: u64, sid: str) -> bool needs { std.sys.Clock, std.sys.Threads } {
+    !sid.starts_with("auto-iroh-") && m.qr.admit(conn, sid, true)
+}
+
+priv fn Mixed.next(mut m: Mixed, sid: str, host: bool, n: u64) -> Option<Vec<u8>> {
+    if sid.starts_with("auto-iroh-") { return m.sync.next(sid, host, n) }
+    m.qr.next(sid, host, n)
+}
+
+priv fn Mixed.close(move m: Mixed) needs { std.sys.Clock } {
+    let Mixed { qr, sync } = move m
+    qr.close()
+    sync.close()
+}
+
+priv fn send_error(sid: str, reason: str) -> bool needs { app.link.Link } {
+    let c = app.link.Channel { sid: sid.clone() }
+    let msg = app.link.message("error")
+    msg.text("reason", reason)
+    c.send_open(move msg) catch { _ => return false }
+    c.sent == 1
+}
+
+priv fn consume_error(mut m: Mixed, sid: str, reason: str) -> bool needs { std.sys.Clock } {
+    let until = std.sys.Clock.now().saturating_add(3_000_000_000)
+    while std.sys.Clock.now() < until {
+        let .Some(frame) = m.next(sid, true, 0) else { std.sys.Clock.sleep(std.time.nanos(100_000)); continue }
+        let msg = app.link.read(frame) catch { _ => return false }
+        defer msg.wipe()
+        return msg.t() == "error" && msg.maybe("reason") == .Some(reason.clone()) && m.next(sid, true, 0).is_none()
+    }
+    false
+}
+
+test "open app errors reach distinct QR and sync consumers through native workers" {
+    provide { std.sys.Host, std.sys.Threads.Live } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 2, streams: 2, per_stream: 128, total: 256, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let a = iroh_node.start(2)
+            let b = iroh_node.start(2)
+            let x = iroh_node.app_open()
+            defer iroh_node.app_close(x)
+            let y = iroh_node.app_open()
+            defer iroh_node.app_close(y)
+            let ah = iroh_node.app_attach(x, a)
+            let bh = iroh_node.app_attach(y, b)
+            let .Some(ap) = hub.pump(a) else { assert false; return }
+            let .Some(bp) = hub.pump(b) else { assert false; return }
+            let .Some(aq) = a.reserve_incoming(.Qr) else { assert false; return }
+            let .Some(bq) = b.reserve_incoming(.Qr) else { assert false; return }
+            let .Some(ax) = a.reserve_incoming(.Sync) else { assert false; return }
+            let .Some(bx) = b.reserve_incoming(.Sync) else { assert false; return }
+            assert ap.register(aq) && aq.offer_incoming() && bp.register(bq) && bq.offer_incoming()
+            assert ap.register(ax) && ax.offer_incoming() && bp.register(bx) && bx.offer_incoming()
+            let qr = iroh_node.app_accept(x, ah, 0)
+            let sync = iroh_node.app_accept(x, ah, 1)
+            let inbound = iroh_node.app_accept(y, bh, 0)
+            let incoming = iroh_node.app_accept(y, bh, 1)
+            let m = Mixed { qr: QrSessions.open(hub, y, 1, 2), sync: SyncSessions.open(hub, y, 1, 2) }
+            defer m.close()
+            assert m.sync.admit(incoming, true, 0)
+            let .Some((auto_sid, host, device)) = m.sync.met() else { assert false; return }
+            assert host && device == 0 && !m.add_qr(inbound, auto_sid)
+            assert m.add_qr(inbound, "qr")
+            provide { Outbound(x, qr, sync) } {
+                let route = app.link.Channel { sid: "qr" }
+                assert ap.path(aq, false) && route.turned("direct") && !route.turned("relay")
+                assert ap.path(aq, true) && route.turned("relay") && !route.turned("direct")
+                assert !send_error("unknown", "ignored")
+                assert send_error("qr", "test QR")
+                iroh_node.app_finish(x, qr)
+                assert transfer_frames(ap, bp, bq)
+                assert send_error("sync", "test sync")
+                iroh_node.app_finish(x, sync)
+                assert transfer_frames(ap, bp, bx)
+            }
+            assert consume_error(mut m, auto_sid, "test sync")
+            assert consume_error(mut m, "qr", "test QR")
+        }
+        assert hub.close()
+    }
+}
