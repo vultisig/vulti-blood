@@ -27,6 +27,9 @@ done
 grep -F "pub fn Endpoint.with<R>(" "$root/blood/net/iroh/quic/endpoint.blood" > api
 grep -F "pub fn Endpoint.with<R>(" quic/fixture.blood > fake
 cmp api fake
+grep -F "pub fn Endpoint.event(" "$root/blood/net/iroh/quic/endpoint.blood" > api
+grep -F "pub fn Endpoint.event(" quic/fixture.blood > fake
+cmp api fake
 for variant in Opened Readable Writable Closed; do
     grep -F "    $variant {" "$root/blood/net/iroh/quic/connection.blood" > api
     grep -F "    $variant {" quic/fixture.blood > fake

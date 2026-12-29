@@ -55,3 +55,11 @@ pub fn EndpointRoutes.release(move r: EndpointRoutes) needs { std.sys.Clock } {
     let EndpointRoutes { routes, .. } = move r
     routes.retire()
 }
+
+/// Bind only an Opened event returned for this connection. Stream
+/// identifiers are local to a connection and can repeat across peers.
+pub fn EndpointRoutes.opened(mut r: EndpointRoutes, mut endpoint: bquic.Endpoint, node: iroh_node.Node, kind: iroh_node.Kind, id: bquic.ConnId, event: bquic.Event, direct: bool) -> Option<iroh_node.Ticket> needs { std.sys.Clock } {
+    if id != r.id { return .None }
+    let .Opened { stream } = event else { return .None }
+    r.incoming(mut endpoint, node, kind, stream, direct)
+}

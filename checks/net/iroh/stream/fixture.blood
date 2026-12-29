@@ -86,9 +86,14 @@ pub fn Lane.new() -> Lane { Lane {} }
 
 pub fn Lane.forward(mut lane: Lane, mut c: Connection) -> bool {
     if c.sent.is_empty() && c.finishes == 0 { return false }
-    assert !lane.ended && !has_data_to_send(lane.tx) && c.sent.len() <= 1
-    queue_data(mut lane.tx, c.sent)
-    c.sent = []
+    // A separate finish may follow the last byte before the other
+    // worker receives it. Only a new byte needs a free window.
+    assert !lane.ended && c.finishes <= 1
+    if !c.sent.is_empty() {
+        assert !has_data_to_send(lane.tx) && c.sent.len() == 1
+        queue_data(mut lane.tx, c.sent)
+        c.sent = []
+    }
     lane.ended = c.finishes != 0
     c.finishes = 0
     true
@@ -159,3 +164,8 @@ pub fn server(id: ConnId, move connection: Connection) -> Endpoint {
     Endpoint { id, connection: move connection }
 }
 pub fn Endpoint.replace_id(mut e: Endpoint, id: ConnId) { e.id = id }
+
+pub fn Endpoint.event(mut e: Endpoint) -> Option<(ConnId, Event)> {
+    let .Some(event) = e.connection.event() else { return .None }
+    .Some((e.id, event))
+}

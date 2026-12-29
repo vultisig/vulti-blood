@@ -702,68 +702,126 @@ priv fn run_side(hub: Hub, n: iroh_node.Node) -> u64 needs { std.sys.Clock, Tran
     runner.run(5_000_000_000)
 }
 
-test "loopback sends app dial to app accept and exchanges bytes across a half-close" {
-    provide { std.sys.Host, std.tasks.PoolTasks } {
-        let .Some(hub) = Hub.open(Limits { nodes: 2, streams: 1, per_stream: 2, total: 2, peer_bytes: 16 }) else { assert false; return }
-        let a = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(1) }
-        let b = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(1) }
-        let .Some(ap) = hub.pump(a) else { assert false; return }
-        let .Some(bp) = hub.pump(b) else { assert false; return }
-        let left = iroh_node.app_open()
-        let right = iroh_node.app_open()
-        let ah = iroh_node.app_attach(left, a)
-        let bh = iroh_node.app_attach(right, b)
-        let link = std.sync.Shared.new_mutex<Pair>(Pair {})
-        defer link.release_mutex()
-        scope {
-            let tx = fork { provide { Loopback(link, true, bp) } { run_side(hub, a) } }
-            let rx = fork { provide { Loopback(link, false, ap) } { run_side(hub, b) } }
-            provide { QueuedOwner(hub), PumpWorker } {
-                let stop = iroh_node.app_stopper(left)
-                let x = iroh_node.app_dial(left, ah, "loop.invalid", 1, 3500, stop)
-                assert x != 0
-                let y = iroh_node.app_accept(right, bh, 1)
-                assert y != 0
-                let byte: Vec<u8> = [0]
-                scope {
-                    let writer = fork {
-                        provide { QueuedOwner(hub), PumpWorker } {
-                            let payload: Vec<u8> = []
-                            for i in 0..300 { payload.push((i % 251).to_u8()) }
-                            let ok = iroh_node.app_write(left, x, payload)
-                            iroh_node.app_finish(left, x)
-                            ok
-                        }
-                    }
-                    // Wait until the two-byte app queue and one-byte
-                    // transport window are both full before draining.
-                    let timer = std.time.Timer.start()
-                    while !link.with_mutex({ mut l => l.request.delivered == 3 }) {
-                        if timer.elapsed_ns() > 3_000_000_000 { break }
-                        std.sys.Clock.sleep(std.time.nanos(50_000))
-                    }
-                    assert link.with_mutex({ mut l => l.request.delivered == 3 && l.request.resumed == 2 })
-                    for i in 0..300 {
-                        assert iroh_node.app_read(right, y, mut byte) == 1 && byte[0].to_u64() == i % 251
-                    }
-                    assert std.tasks.Task.join_ok(move writer)
-                }
-                assert iroh_node.app_read(right, y, mut byte) == 0
-                assert iroh_node.app_write(right, y, [8u8, 9])
-                iroh_node.app_finish(right, y)
-                assert iroh_node.app_read(left, x, mut byte) == 1 && byte == [8]
-                assert iroh_node.app_read(left, x, mut byte) == 1 && byte == [9]
-                assert iroh_node.app_read(left, x, mut byte) == 0
-                iroh_node.app_end(left, stop)
-                iroh_node.app_close(left)
-                iroh_node.app_close(right)
-            }
-            assert std.tasks.Task.join_ok(move tx) == 1
-            assert std.tasks.Task.join_ok(move rx) == 1
+/// Receive the caller's prepared link and hand ownership to a fixture
+/// endpoint. Only the fixture driver moves synthetic bytes. The app
+/// route table accesses streams through Endpoint.with.
+priv fn run_server(hub: Hub, n: iroh_node.Node) -> u64 needs { std.sys.Clock, Transport } {
+    let .Some(p) = hub.pump(n) else { return 0 }
+    defer { provide { QueuedOwner(hub), PumpWorker } { iroh_node.shut(n) } }
+    loop {
+        let .Some(signal) = p.arm() else { return 0 }
+        let .Some((kind, peer)) = Transport.incoming(n) else {
+            if !signal.wait(5_000_000_000) { return 0 }
+            continue
         }
-        assert link.with_mutex({ mut l => l.releases == 2 && l.offer.is_none() && l.request.delivered == 300 && l.response.delivered == 2 })
-        assert !a.live() && !b.live() && hub.close()
+        let _ = signal.wait(0)
+        let ReadyPeer { connection, stream } = move peer
+        let id = bquic.conn_id(7)
+        let e = bquic.server(id, move connection)
+        defer e.release()
+        let r = EndpointRoutes.new(p, id)
+        defer r.release()
+        e.connection.post(.Opened { stream })
+        let .Some((owner, event)) = e.event() else { return 0 }
+        assert r.opened(mut e, n, kind, bquic.conn_id(8), event, false).is_none()
+        assert r.opened(mut e, n, kind, owner, .Connected, false).is_none()
+        let .Some(ticket) = r.opened(mut e, n, kind, owner, event, true) else { return 0 }
+        while n.live() {
+            let .Some(wake) = p.arm() else { break }
+            Transport.poll(mut e.connection, false)
+            let busy = false
+            if e.event() is .Some((source, edge)) {
+                assert r.event(mut e, source, edge)
+                busy = true
+            }
+            let incoming = r.input(mut e, 1)
+            if incoming == .Progress || incoming == .Finished { busy = true }
+            let work = p.next_work(1, 0)
+            if !(work is .Idle) && !(work is .Stopped) {
+                assert r.has(ticket)
+                let _ = r.output(mut e, work)
+                busy = true
+            }
+            if Transport.flush(mut e.connection) { busy = true }
+            if busy { let _ = wake.wait(0) }
+            else if !wake.wait(5_000_000_000) { break }
+        }
+        return 1
     }
+}
+
+test "loopback sends app dial to app accept and exchanges bytes across a half-close" {
+    provide { std.sys.Host, std.tasks.PoolTasks } { exchange(false) }
+}
+
+test "app dial exchanges bytes with an endpoint owned server through both half closes" {
+    provide { std.sys.Host, std.tasks.PoolTasks } { exchange(true) }
+}
+
+priv fn exchange(server: bool) needs { std.sys.Clock, std.tasks.Tasks } {
+    let .Some(hub) = Hub.open(Limits { nodes: 2, streams: 1, per_stream: 2, total: 2, peer_bytes: 16 }) else { assert false; return }
+    let a = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(1) }
+    let b = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(1) }
+    let .Some(ap) = hub.pump(a) else { assert false; return }
+    let .Some(bp) = hub.pump(b) else { assert false; return }
+    let left = iroh_node.app_open()
+    let right = iroh_node.app_open()
+    let ah = iroh_node.app_attach(left, a)
+    let bh = iroh_node.app_attach(right, b)
+    let link = std.sync.Shared.new_mutex<Pair>(Pair {})
+    defer link.release_mutex()
+    scope {
+        let tx = fork { provide { Loopback(link, true, bp) } { run_side(hub, a) } }
+        let rx = fork { provide { Loopback(link, false, ap) } {
+            if server { run_server(hub, b) } else { run_side(hub, b) }
+        } }
+        provide { QueuedOwner(hub), PumpWorker } {
+            let stop = iroh_node.app_stopper(left)
+            let x = iroh_node.app_dial(left, ah, "loop.invalid", 1, 3500, stop)
+            assert x != 0
+            let y = iroh_node.app_accept(right, bh, 1)
+            assert y != 0
+            assert iroh_node.app_is_direct(right, y) == server
+            let byte: Vec<u8> = [0]
+            scope {
+                let writer = fork {
+                    provide { QueuedOwner(hub), PumpWorker } {
+                        let payload: Vec<u8> = []
+                        for i in 0..300 { payload.push((i % 251).to_u8()) }
+                        let ok = iroh_node.app_write(left, x, payload)
+                        iroh_node.app_finish(left, x)
+                        ok
+                    }
+                }
+                // Wait until the two-byte app queue and one-byte
+                // transport window are both full before draining.
+                let timer = std.time.Timer.start()
+                while !link.with_mutex({ mut l => l.request.delivered == 3 }) {
+                    if timer.elapsed_ns() > 3_000_000_000 { break }
+                    std.sys.Clock.sleep(std.time.nanos(50_000))
+                }
+                assert link.with_mutex({ mut l => l.request.delivered == 3 && l.request.resumed == 2 })
+                for i in 0..300 {
+                    assert iroh_node.app_read(right, y, mut byte) == 1 && byte[0].to_u64() == i % 251
+                }
+                assert std.tasks.Task.join_ok(move writer)
+            }
+            assert iroh_node.app_read(right, y, mut byte) == 0
+            assert iroh_node.app_write(right, y, [8u8, 9])
+            iroh_node.app_finish(right, y)
+            assert iroh_node.app_read(left, x, mut byte) == 1 && byte == [8]
+            assert iroh_node.app_read(left, x, mut byte) == 1 && byte == [9]
+            assert iroh_node.app_read(left, x, mut byte) == 0
+            iroh_node.app_end(left, stop)
+            iroh_node.app_close(left)
+            iroh_node.app_close(right)
+        }
+        assert std.tasks.Task.join_ok(move tx) == 1
+        assert std.tasks.Task.join_ok(move rx) == 1
+    }
+    let releases = if server { 1u64 } else { 2u64 }
+    assert link.with_mutex({ mut l => l.releases == releases && l.offer.is_none() && l.request.delivered == 300 && l.response.delivered == 2 })
+    assert !a.live() && !b.live() && hub.close()
 }
 
 priv struct Attempts {
@@ -1538,4 +1596,19 @@ test "endpoint owned stream reaches an app handle without transferring its conne
         }
         assert hub.close()
     }
+}
+
+test "a synthetic finish can follow the last byte before its delivery" {
+    let tx = bquic.synthetic(move [], 1, false)
+    defer tx.release()
+    let rx = bquic.synthetic(move [], 0, false)
+    defer rx.release()
+    let lane = bquic.Lane.new()
+    let stream = bquic.sample(0)
+    let sent = tx.write(stream, [7u8]) ?? 0
+    assert sent == 1 && lane.forward(mut tx)
+    tx.finish(stream)
+    assert lane.forward(mut tx)
+    lane.deliver(mut rx)
+    assert rx.input == [7] && rx.input_closed && lane.delivered == 1
 }
