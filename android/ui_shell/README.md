@@ -24,7 +24,7 @@ android/ui_shell/emulator/f16.py libapp.so libemu.so  # for the emulator alone
 WORDS=<vulti>/i18n/words android/ui_shell/apk.sh libapp.so vulti-blood.apk
 ```
 
-Use the same exported toolkit settings for assembly and packaging. Set `EMULATOR=1` for both assembly and the workspace test only when targeting a translating emulator. With the patched Blood 0.0.25 on PATH, both select Android commit `8b779f47` by default. Blood 0.0.23 and hosts without a compiler retain `ee1454ea`. When staging Java separately without the compiler, export the same `UI_REV` used during assembly. `VB_BLOOD` alone does not identify the installed compiler. For another Android-capable commit, export its full hash as `UI_REV` and use the matching compiler and std store. For local edits, `UI_TREE=1` takes precedence. It uses the checkout's `pkg/ui`, including Java, with dependencies from that checkout's HEAD.
+Use the same exported toolkit settings for assembly and packaging. Set `EMULATOR=1` for both assembly and the workspace test only when targeting a translating emulator. With the patched Blood 0.0.25 on PATH, both select Android commit `e988eb06` by default. Blood 0.0.23 and hosts without a compiler retain `ee1454ea`. When staging Java separately without the compiler, export the same `UI_REV` used during assembly. `VB_BLOOD` alone does not identify the installed compiler. For another Android-capable commit, export its full hash as `UI_REV` and use the matching compiler and std store. For local edits, `UI_TREE=1` takes precedence. It uses the checkout's `pkg/ui`, including Java, with dependencies from that checkout's HEAD.
 
 ### Check the Android workspace on Linux
 
@@ -78,6 +78,12 @@ and Page Down. Verify that a focused native editor retains those keys
 and the system Home key still belongs to Android. The host check in
 `sh "$BLOOD_SRC/pkg/ui/android/tests/navigation.sh"` uses a JDK only.
 
+In a regular Blood text field, place the cursor before the middle
+letter of `aéb`. One press of physical forward Delete should leave
+`ab`. Releasing the key, switching focus or pressing Delete at the
+end of the text must leave it unchanged. Repeat while the keyboard
+is composing a letter and check that Android keeps control of the edit.
+
 On Android the AutoFill row in Settings uses separate text sizes for the
 title and instruction. Its button and the adjacent Help button each keep
 at least 48 dp of height. The Docs, Privacy, Terms and topic links also
@@ -102,7 +108,7 @@ Android reports disabled animations when the view attaches or regains focus.
 The app and AutoFill sheet then snap to their final positions, including
 fades and scrolling. Re-enabling animations restores the toolkit defaults.
 With Blood 0.0.25 and a workspace `$W` assembled using Android toolkit
-`8b779f47`, run `sh android/ui_shell/tests/motion.sh "$W" [scratch-parent]`
+`e988eb06`, run `sh android/ui_shell/tests/motion.sh "$W" [scratch-parent]`
 to check both headless surfaces on Linux. The phone test sends a fresh
 tap to the old Settings target after a cutout change and before redraw.
 It also checks that keyboard focus survives reflow and a synthetic
@@ -278,7 +284,7 @@ Run `sh android/ui_shell/tests/pins.sh [scratch-parent]` with both Android pins 
 Use patched Blood 0.0.25, a local toolkit clone in `BLOOD_SRC` and its matching `BLOOD_STD_STORE`. The check needs no Android SDK. It verifies every shared test source byte for byte except the single required Android FilePreview arm in the crawler, checks that exact addition and verifies that camera handles occur once, then runs `blood check app`. A test file keeps the desktop window type, menu builder and bundle language loader. The library uses the Android entry.
 
 ```sh
-export UI_REV=8b779f4796dade785e983df850c5f551dbc0759a
+export UI_REV=e988eb062d56396910d2e4053115954b8716f221
 W=$(mktemp -d)
 android/ui_shell/workspace.sh "$W"
 android/ui_shell/tests/toolkit.sh "$W"  # compare Java sources without building an APK
