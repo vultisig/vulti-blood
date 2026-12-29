@@ -18,7 +18,7 @@ else
         # toolkit for the earlier compiler and honor explicit revisions.
         UI_REV=027f9d954aa46ae1d4b598279e7c45c3db557631
         case "$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 blood --version)" in
-            'blood 0.0.25 '*) UI_REV=d041b8aba6dff026a5ebd5f5b4939ce910a18103 ;;
+            'blood 0.0.25 '*) UI_REV=6975d5555efa11c523dd542671d63ddf95f0ebc1 ;;
         esac
     fi
     UI_REV=$(git -C "$BLOOD_SRC" rev-parse --verify "$UI_REV^{commit}")
