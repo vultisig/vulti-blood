@@ -28,4 +28,6 @@ namespace ui_shell.jobs
 pub enum Job { Page { pdf: Vec<u8>, side: u64 }, Pixels { image: Vec<u8>, side: u64 } }
 BLOOD
 cp "$here/preview_tests.blood" .
-blood test
+# Bare "blood test" selects every toolkit member of this workspace.
+cd "$tmp"
+blood test app
