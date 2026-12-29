@@ -29,6 +29,8 @@ Package {
             "setMasksToBounds:"
             "setMaterial:"
             "setWantsLayer:"
+            "capsuleConfiguration"
+            "setCornerConfiguration:"
             "setCornerRadius:"
             "setCornerCurve:"
             "setFrame:"

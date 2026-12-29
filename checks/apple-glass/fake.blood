@@ -2,6 +2,9 @@ namespace mock
 @derive(Copy)
 struct Object { raw: u64 }
 service Kit {
+    fn capsule(c: str) -> Option<Object>
+    fn corners(v: Object, config: Object)
+    fn clip(v: Object, on: bool)
     fn text(c: str, name: str) -> Object
     fn curve(v: Object, value: Object)
     fn workspace(c: str) -> Object
@@ -25,6 +28,13 @@ service Kit {
 // 4 missing backing layer, 5 no effects. Handles 1 and 2 identify glass
 // and fallback. Only the fallback backing layer (3) should be clipped.
 layer Fake(mode: u64): Kit {
+    fn capsule(c: str) -> Option<Object> {
+        assert c == "UICornerConfiguration" && mode != 2 && mode != 7
+        if mode == 3 { return .None }
+        .Some(Object { raw: 19 })
+    }
+    fn corners(v: Object, config: Object) { assert mode == 0 && v.raw == 1 && config.raw == 19 }
+    fn clip(v: Object, on: bool) { assert mode != 0 && v.raw == 2 && on }
     fn text(c: str, name: str) -> Object { assert c == "NSString" && name == "continuous"; Object { raw: 42 } }
     fn curve(v: Object, value: Object) { assert mode != 2 && v.raw == 3 && value.raw == 42 }
     fn workspace(c: str) -> Object { assert c == "NSWorkspace"; Object { raw: 11 } }
@@ -34,16 +44,19 @@ layer Fake(mode: u64): Kit {
         .Some(Object { raw: 9 })
     }
     fn get_class(name: str) -> Option<str> {
-        if mode == 5 || (mode == 1 && name.contains("Glass")) { return .None }
+        if mode == 5 || (name == "UICornerConfiguration" && (mode == 1 || mode == 4)) || (mode == 1 && name.contains("Glass")) { return .None }
         .Some(name.clone())
     }
     fn sel_register(name: str) -> str { name.clone() }
     fn instances_respond(c: str, sel: str) -> bool {
+        if c == "UIVisualEffectView" { return sel == "setCornerConfiguration:" && mode != 7 }
         if c == "CALayer" { return sel == "setCornerCurve:" && mode != 2 }
         if c == "NSWorkspace" { return sel == "accessibilityDisplayShouldReduceTransparency" && mode != 2 }
         c == "NSGlassEffectView" && sel == "setCornerRadius:" && mode != 2
     }
-    fn responds(c: str, sel: str) -> bool { sel == "effectWithStyle:" && (c == "UIBlurEffect" || mode != 2) }
+    fn responds(c: str, sel: str) -> bool {
+        if c == "UICornerConfiguration" { return sel == "capsuleConfiguration" && mode != 2 }
+        sel == "effectWithStyle:" && (c == "UIBlurEffect" || mode != 2) }
     fn make(c: str) -> Option<Object> {
         if c == "NSVisualEffectView" { return .Some(Object { raw: 2 }) }
         assert c == "NSGlassEffectView"

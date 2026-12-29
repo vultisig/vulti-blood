@@ -41,3 +41,14 @@ test "rounded material layers only opt in to supported continuous corners" {
     provide { Fake(2) } { assert !smooth(Object { raw: 3 }) }
     provide { Fake(5) } { assert !smooth(Object { raw: 3 }) }
 }
+
+test "UIKit native capsule avoids clipping the glass rim" {
+    provide { Fake(0) } { assert phone_shape(Object { raw: 1 }) }
+}
+
+test "older UIKit or unavailable capsule uses the rounded backing" {
+    for mode in [1u64, 2, 3, 7] {
+        provide { Fake(mode) } { assert phone_shape(Object { raw: 2 }) }
+    }
+    provide { Fake(4) } { assert !phone_shape(Object { raw: 2 }) }
+}

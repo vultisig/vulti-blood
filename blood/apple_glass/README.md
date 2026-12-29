@@ -11,6 +11,11 @@ When Reduce Transparency is on, the next live frame removes the material
 views and uses the opaque Blood toolbar. The Mac also uses that toolbar if
 the accessibility setting cannot be queried.
 
+On iOS 26 the effect view requests UIKit's capsule corner configuration
+so the system draws the rim and shadow. When either the factory or the
+view setter is unavailable, the Core Animation layer clips at 18 points.
+Check both the circular icons and the wide Search field in each appearance.
+
 Older systems use native materials. AppKit provides a clipped header material
 through NSVisualEffectView. UIKit provides system ultra-thin material through
 UIBlurEffect. A missing glass selector or failed glass allocation also tries

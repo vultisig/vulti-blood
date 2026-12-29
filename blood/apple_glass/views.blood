@@ -31,6 +31,8 @@ pub extern service Kit {
     @objc("new") priv fn make(c: objc.ObjcClass) -> Option<Object>
     @objc("release") priv fn release(v: Object)
     @objc("setUserInteractionEnabled:") priv fn input(v: Object, on: bool)
+    @objc("capsuleConfiguration") priv fn capsule(c: objc.ObjcClass) -> Option<Object>
+    @objc("setCornerConfiguration:") priv fn corners(v: Object, config: Object)
     @objc("setClipsToBounds:") priv fn clip(v: Object, on: bool)
     @objc("layer") priv fn layer(v: Object) -> Option<Object>
     @objc("setWantsLayer:") priv fn backing(v: Object, on: bool)
@@ -125,6 +127,27 @@ fn phone_effect() -> Option<Object> needs { Kit, objc.Runtime } {
     Kit.regular(blur, 6) // UIBlurEffectStyleSystemUltraThinMaterial
 }
 
+// Give UIKit the actual capsule so the glass rim follows the control.
+// A layer mask on the glass itself can cut off the outer shadow.
+fn phone_capsule(v: Object) -> bool needs { Kit, objc.Runtime } {
+    let .Some(cls) = objc.Runtime.get_class(c"UICornerConfiguration") else { return false }
+    let .Some(view) = objc.Runtime.get_class(c"UIVisualEffectView") else { return false }
+    if !Kit.responds(cls, objc.Runtime.sel_register(c"capsuleConfiguration")) { return false }
+    if !Kit.instances_respond(view, objc.Runtime.sel_register(c"setCornerConfiguration:")) { return false }
+    let .Some(config) = Kit.capsule(cls) else { return false }
+    Kit.corners(v, config)
+    true
+}
+
+fn phone_shape(v: Object) -> bool needs { Kit, objc.Runtime } {
+    if phone_capsule(v) { return true }
+    let .Some(backing) = Kit.layer(v) else { return false }
+    Kit.clip(v, true)
+    Kit.radius(backing, 18.0)
+    let _ = smooth(backing)
+    true
+}
+
 fn create(phone: bool, base: bool) -> Option<Object> needs { Kit, objc.Runtime } {
     if !phone { return mac_material() }
     if base {
@@ -162,12 +185,7 @@ fn place(metal: Object, parent: Object, key: objc.ObjcSel, phone: bool, base: bo
     Kit.frame(v, frame)
     if phone {
         Kit.input(v, false)
-        if !base {
-            let .Some(backing) = Kit.layer(v) else { Kit.release(v); return false }
-            Kit.clip(v, true)
-            Kit.radius(backing, 18.0)
-            let _ = smooth(backing)
-        }
+        if !base && !phone_shape(v) { Kit.release(v); return false }
         Kit.below(parent, v, metal)
     } else {
         Kit.under(parent, v, -1, metal)
