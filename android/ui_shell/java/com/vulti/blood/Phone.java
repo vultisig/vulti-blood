@@ -466,7 +466,7 @@ final class Phone {
             case CAMERA: {
                 Main m = front;
                 if (m == null) { done(n, said(FAILED)); break; }
-                main.post(() -> m.leaveForCamera(() -> Eye.open(m, came -> done(n, said(came)))));
+                main.post(() -> requestCamera(m, n));
                 break;
             }
             // Android's own question whether Vulti is to fill; once it does, on Android 14 the page where passkeys are turned on as well.
@@ -489,6 +489,17 @@ final class Phone {
             });
         }
         return ByteBuffer.allocate(8).putLong(n).array();
+    }
+
+    // Both the queued request and the permission result can outlive their scanner.
+    private static void requestCamera(Main m, long n) {
+        if (abandoned(n)) return;
+        if (m != front || !m.cameraVisible()) { done(n, said(FAILED)); return; }
+        m.leaveForCamera(() -> {
+            if (abandoned(n)) return;
+            if (m != front || !m.cameraVisible()) { done(n, said(FAILED)); return; }
+            Eye.open(m, came -> done(n, said(came)));
+        });
     }
 
     private static byte[] work(byte what, byte[] a, byte[] b) throws Exception {

@@ -1,0 +1,99 @@
+#!/bin/sh
+# Android request and frame callbacks with synthetic permissions and byte arrays.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+src=$here/../java/com/vulti/blood
+d=$(mktemp -d "${1:-${TMPDIR:-/tmp}}/camera-life.XXXXXXXX")
+trap 'rm -rf "$d"' EXIT
+cd "$d"
+cat >Test.java <<'JAVA'
+import java.util.Arrays;
+class Main {
+    boolean shown = true, finishing, destroyed;
+    boolean isFinishing() { return finishing; }
+    boolean isDestroyed() { return destroyed; }
+    Runnable leave;
+    void leaveForCamera(Runnable then) { leave=then; }
+    void answer() { Runnable r=leave; leave=null; r.run(); }
+JAVA
+sed -n '/^    boolean cameraVisible(/p' "$src/Main.java" >>Test.java
+cat >>Test.java <<'JAVA'
+}
+class Eye {
+    static int opened;
+    static void open(Main m, Came c) { opened++; c.with(Phone.CAMERA_IS); }
+    final Came came;
+    Eye(Came callback) { came=callback; }
+JAVA
+sed -n '/^    interface Came /p; /^    private volatile boolean over;/p; /^    private boolean told;/p; /^    private static volatile Eye now;/p; /^    private static byte\[\] last;/p; /^    private void tell(/p; /^    private void publish(/,/^    }/p' "$src/Eye.java" >>Test.java
+cat >>Test.java <<'JAVA'
+    static void frames() {
+        byte[] first = {1}, next = {2}, stale = {3}, late = {4};
+        int[] replies={0};
+        Eye before=now=new Eye(b -> replies[0]++);
+        before.publish(first);
+        before.publish(next);
+        assert first[0]==0 && next==last;
+        Eye after=now=new Eye(b -> replies[0]++);
+        before.publish(stale);
+        assert stale[0]==0 && next==last && next[0]==2;
+        after.over=true;
+        after.publish(late);
+        assert late[0]==0 && next==last;
+        before.tell(Phone.CAMERA_IS);
+        before.tell(Phone.FAILED);
+        assert replies[0]==1;
+    }
+}
+class Phone {
+    static final byte FAILED=1, CAMERA_IS=2;
+    static Main front;
+    static long left;
+    static int failed, opened;
+    static boolean abandoned(long n) { return n==left; }
+    static byte[] said(byte b) { return new byte[]{b}; }
+    static void done(long n, byte[] b) { if (b[0]==FAILED) failed++; else opened++; }
+JAVA
+sed -n '/^    private static void requestCamera(/,/^    }/p' "$src/Phone.java" >>Test.java
+cat >>Test.java <<'JAVA'
+    static void requests() {
+        Main m=front=new Main();
+        left=1;
+        requestCamera(m,1);
+        assert m.leave==null;
+        requestCamera(m,2);
+        left=2;
+        m.answer();
+        assert Eye.opened==0 && failed==0;
+        requestCamera(m,3);
+        m.shown=false;
+        m.answer();
+        assert Eye.opened==0 && failed==1;
+        m.shown=true;
+        requestCamera(m,4);
+        front=new Main();
+        m.answer();
+        assert Eye.opened==0 && failed==2;
+        m=front;
+        requestCamera(m,5);
+        requestCamera(m,6);
+        m.answer();
+        assert Eye.opened==1 && opened==1 && failed==3;
+        m.finishing=true;
+        requestCamera(m,7);
+        m.finishing=false;
+        m.destroyed=true;
+        requestCamera(m,8);
+        assert m.leave==null && failed==5;
+    }
+}
+class Test {
+    public static void main(String[] args) {
+        Phone.requests();
+        Eye.frames();
+        System.out.println("Camera permission lifecycle, frame ownership and one-shot completion passed");
+    }
+}
+JAVA
+java -XX:ActiveProcessorCount=1 -m jdk.compiler/com.sun.tools.javac.Main Test.java
+java -XX:ActiveProcessorCount=1 -ea Test

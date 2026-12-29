@@ -44,9 +44,10 @@ final class Eye {
     private ImageReader frames;
     private Size size = new Size(1280, 720);
     private float radius;
-    private boolean over, told;
+    private volatile boolean over;
+    private boolean told;
 
-    private static Eye now;
+    private static volatile Eye now;
     /** The last frame, for {@link #frame}; there is one at the most, and a newer takes its place. */
     private static byte[] last;
     /** Views of Blood that are gone, whose readers wait no more. */
@@ -84,6 +85,7 @@ final class Eye {
     private void failed() { tell(Phone.FAILED); main.runOnUiThread(this::end); }
 
     private void begin(SurfaceTexture t) {
+        if (over) return;
         try {
             CameraManager all = main.getSystemService(CameraManager.class);
             String id = null;
@@ -113,6 +115,7 @@ final class Eye {
                     try {
                         d.createCaptureSession(List.of(seen, read), new CameraCaptureSession.StateCallback() {
                             @Override public void onConfigured(CameraCaptureSession s) {
+                                if (over) { s.close(); return; }
                                 try {
                                     CaptureRequest.Builder b = d.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
                                     b.addTarget(seen);
@@ -143,13 +146,24 @@ final class Eye {
         view.invalidateOutline();
     }
 
-    private static void put(Image i) {
+    private void put(Image i) {
+        if (over || now != this) return;
         Image.Plane p = i.getPlanes()[0];
         ByteBuffer b = p.getBuffer();
         byte[] out = new byte[12 + b.remaining()];
         ByteBuffer.wrap(out).putInt(i.getWidth()).putInt(i.getHeight()).putInt(p.getRowStride());
         b.get(out, 12, out.length - 12);
-        synchronized (Eye.class) { if (last != null) Arrays.fill(last, (byte) 0); last = out; Eye.class.notifyAll(); }
+        publish(out);
+    }
+
+    /** A callback copying a frame may race with stop or a replacement session. */
+    private void publish(byte[] out) {
+        synchronized (Eye.class) {
+            if (over || now != this) { Arrays.fill(out, (byte) 0); return; }
+            if (last != null) Arrays.fill(last, (byte) 0);
+            last = out;
+            Eye.class.notifyAll();
+        }
     }
 
     /** Width, height, row length, and the brightness of each pixel. Waits for the next frame, as long as it takes; null once {@link #finish} was called for `reader`. */
@@ -182,6 +196,7 @@ final class Eye {
         if (now == this) now = null;
         main.over.removeView(view);
         on.post(() -> {
+            tell(Phone.FAILED);
             if (device != null) device.close();
             if (frames != null) frames.close();
             thread.quitSafely();

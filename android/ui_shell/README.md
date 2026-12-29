@@ -157,3 +157,10 @@ nonlinear scaling, minimum row heights and malformed curves. On a phone,
 change the system font size while picking a synthetic login or sharing
 a link. Verify long translated actions fit and a held row does not fire
 after the change. Main vault screens still use their shared sizes.
+
+Run `sh android/ui_shell/tests/camera-life.sh [scratch-parent]` to verify
+that cancelled requests and permission results for a closed or replaced
+screen do not open the scanner. The JVM check also sends a synthetic
+frame from the previous session. A stopped camera must discard that
+frame without replacing the current preview data. Verify with Android's
+permission prompt, backgrounding and a physical camera on a test phone.
