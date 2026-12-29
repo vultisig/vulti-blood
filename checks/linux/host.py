@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """The toolkit's Linux host against other programs of the desktop, in a window: secret copies, files dropped, idle time, look.
    host.py BLOOD_SRC x11|wayland      BLOOD_SRC: vultisig/blood at vulti/ui-linux. Needs clang-23, Xvfb and openbox, or sway.
+  VB_LINUX_CC and VB_LINUX_PYTHON override the compiler and Python used for test helpers.
 Test words alone. Prints a line for each check; ends with 1 when one failed."""
 import os, subprocess as sp, sys, tempfile, time, queue, threading, shutil, json, signal
+PYTHON = os.environ.get("VB_LINUX_PYTHON", "/usr/bin/python3.12")
+CC = os.environ.get("VB_LINUX_CC", "clang-23")
 src, how = sys.argv[1], sys.argv[2]
 hand = None; here = os.path.dirname(os.path.abspath(__file__))
 T = tempfile.mkdtemp(prefix="vhost"); L = os.path.join(src, "pkg/ui/linux"); kids = []; bad = 0
 env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY", "SWAYSOCK")}
 env["XDG_RUNTIME_DIR"] = T; os.chmod(T, 0o700)
-env["VK_ICD_FILENAMES"] = "/usr/share/vulkan/icd.d/lvp_icd.json"
+env["VK_ICD_FILENAMES"] = os.environ.get("VK_ICD_FILENAMES", "/usr/share/vulkan/icd.d/lvp_icd.json")
 
 def run(*a, e=None, timeout=8, **k):
     try: return sp.run(a, env=e or env, text=True, capture_output=True, timeout=timeout, **k)
@@ -23,10 +26,10 @@ def build():
     fl = ["-std=c23", "-O1", "-Wall", "-Wextra", "-Werror", "-I" + L, "-I" + L + "/third_party", "-I" + src + "/pkg/ui/mac", "-I/usr/local/include", *pc]
     if os.environ.get("HOST_ASAN"): fl += ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"]
     ps = []
-    for f in ["shell_linux", "wgpu_linux", "text_linux", "a11y_linux", "protocols_linux"]: ps.append(sp.Popen(["clang-23", *fl, "-c", f"{L}/{f}.c", "-o", f"{T}/{f}.o"]))
-    ps.append(sp.Popen(["clang-23", *fl, "-c", here + "/host_probe.c", "-o", T + "/probe.o"]))
+    for f in ["shell_linux", "wgpu_linux", "text_linux", "a11y_linux", "protocols_linux"]: ps.append(sp.Popen([CC, *fl, "-c", f"{L}/{f}.c", "-o", f"{T}/{f}.o"]))
+    ps.append(sp.Popen([CC, *fl, "-c", here + "/host_probe.c", "-o", T + "/probe.o"]))
     if any(p.wait() for p in ps): sys.exit("it does not compile")
-    r = sp.run(["clang-23", *[x for x in fl if "sanitize" in x], *[f"{T}/{x}.o" for x in ("shell_linux", "wgpu_linux", "text_linux", "a11y_linux", "protocols_linux", "probe")], "-o", T + "/probe",
+    r = sp.run([CC, *[x for x in fl if "sanitize" in x], *[f"{T}/{x}.o" for x in ("shell_linux", "wgpu_linux", "text_linux", "a11y_linux", "protocols_linux", "probe")], "-o", T + "/probe",
         "-L/usr/local/lib", "-Wl,-rpath,/usr/local/lib", *"-lwayland-client -lxkbcommon -lxcb -lxcb-randr -lwgpu_native -lharfbuzz -lfontconfig -lfreetype -ldbus-1 -lm -lpthread".split()])
     if r.returncode: sys.exit("it does not link")
 
@@ -73,7 +76,7 @@ def hand_of_wayland():
     global hand
     xml = here + "/wlr-virtual-pointer-unstable-v1.xml"
     run("wayland-scanner", "client-header", xml, T + "/virtual-pointer.h"); run("wayland-scanner", "private-code", xml, T + "/virtual-pointer.c")
-    r = run("clang-23", "-O1", "-I" + T, here + "/wl_hand.c", T + "/virtual-pointer.c", "-o", T + "/hand", "-lwayland-client")
+    r = run(CC, "-O1", "-I" + T, here + "/wl_hand.c", T + "/virtual-pointer.c", "-o", T + "/hand", "-lwayland-client")
     if r.returncode: sys.exit(r.stderr)
     hand = Kid(T + "/hand"); hand.until("ready")
 
@@ -84,12 +87,19 @@ def place(title, x, y):
         run("xdotool", "windowmove", "--sync", w, str(x), str(y)); run("xdotool", "windowactivate", "--sync", w); time.sleep(0.2)
         # Not xdotool's own answer: with a frame around the window it counts the frame twice.
         g = run("xwininfo", "-id", w).stdout; at = lambda k: int(g.split(k)[1].split()[0]); return at("Absolute upper-left X:"), at("Absolute upper-left Y:")
-    sway(f'[title="^{title}$"] focus, move absolute position {x} {y}'); time.sleep(0.3)
     def find(n):
         if n.get("name") == title: return n["rect"]
         for c in n.get("nodes", []) + n.get("floating_nodes", []):
             if r := find(c): return r
-    r = find(json.loads(sway("-t", "get_tree"))); return r["x"], r["y"]
+    # The host has opened before the compositor necessarily sees the first frame.
+    deadline = time.monotonic() + 10
+    while find(json.loads(sway("-t", "get_tree"))) is None:
+        if time.monotonic() >= deadline: sys.exit(f"Sway did not map {title} in 10 seconds")
+        time.sleep(0.1)
+    sway(f'[title="^{title}$"] focus, move absolute position {x} {y}'); time.sleep(0.3)
+    r = find(json.loads(sway("-t", "get_tree")))
+    if r is None: sys.exit(f"Sway lost {title} after the move")
+    return r["x"], r["y"]
 def move(x, y): run("xdotool", "mousemove", str(x), str(y)) if how == "x11" else (hand.say(f"move {x} {y}"), hand.until("done"))
 def button(down): run("xdotool", "mousedown" if down else "mouseup", "1") if how == "x11" else (hand.say("down 1" if down else "up 1"), hand.until("done"))
 def paste():
@@ -130,7 +140,7 @@ def main():
     ok("idle time grows, and a move ends it", 600 <= a <= 5000 and b < 600, (a, b))
     # Drops
     open(T + "/a b.txt", "w").write("x"); f = ["file://" + T + "/a%20b.txt", "file://localhost" + T + "/%C3%BC.pdf", "https://example.com/x", "file://elsewhere/etc/x"]
-    g = Kid("/usr/bin/python3.12", here + "/gtk_drag.py", *f); g.until("ready", 20); time.sleep(0.8)
+    g = Kid(PYTHON, here + "/gtk_drag.py", *f); g.until("ready", 20); time.sleep(0.8)
     gx, gy = place("dragsource", 100, 200)
     def drag(before_drop=lambda: None):
         k.drain(0.1); g.drain(0.1); move(gx + 100, gy + 75); button(1)
