@@ -44,7 +44,8 @@ pub fn path_of(uri: str) -> Option<str> {
 }
 
 /// The dialog, until the person is done with it. `parent`: "x11:<window in hex>" or "wayland:<handle>", "" for none.
-fn dialog(at: linux_shell.ask.Buses, member: str, parent: str, title: str, move options: Vec<(str, dbus.wire.Value)>) -> Chosen needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
+fn dialog(at: linux_shell.ask.Buses, member: str, parent: str, title: str, move options: Vec<(str, dbus.wire.Value)>, pending: () -> bool) -> Chosen needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
+    if !pending() { return .Cancelled }
     let .Some(b) = move linux_shell.ask.bus(at, .Session) else { return .Nobody }
     // The answer comes as a signal of a place that is known beforehand: listened to first, so that a fast answer is not missed.
     let token = "vulti${std.sys.Clock.now()}"
@@ -58,9 +59,15 @@ fn dialog(at: linux_shell.ask.Buses, member: str, parent: str, title: str, move 
         // An old portal names a place of its own.
         let place = if r.at(0) is .Some(v) { v.text() } else { request.clone() }
         let said: Chosen = .Nobody
-        // As long as the person takes.
+        // No time limit while the sheet is open. If the app locks or the
+        // person leaves the sheet, release the modal dialog and the worker.
         loop {
-            let .Some(m) = b.next(60_000)? else { continue }
+            if !pending() {
+                let _ = try b.call(linux_shell.ask.to(NAME, place, "org.freedesktop.portal.Request.Close", []), 1000)
+                said = .Cancelled
+                break
+            }
+            let .Some(m) = b.next(250)? else { continue }
             if m.member != "Response" || (m.path != place && m.path != request) { continue }
             let code = if m.at(0) is .Some(v) { v.whole() ?? 2 } else { 2 }
             if code == 1 { said = .Cancelled; break }
@@ -91,11 +98,11 @@ fn open_options(many: bool, folder: bool, kinds: [(str, [str])], button: str, st
 }
 
 /// Files to open, or one folder.
-pub fn open(at: linux_shell.ask.Buses, parent: str, title: str, many: bool, folder: bool, kinds: [(str, [str])], button: str = "", start: str = "") -> Chosen needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
-    dialog(at, "OpenFile", parent, title, open_options(many, folder, kinds, button, start))
+pub fn open(at: linux_shell.ask.Buses, parent: str, title: str, many: bool, folder: bool, kinds: [(str, [str])], button: str, start: str, pending: () -> bool) -> Chosen needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
+    dialog(at, "OpenFile", parent, title, open_options(many, folder, kinds, button, start), || -> bool { pending() })
 }
 /// Where to save; the dialog has asked about a file that is there.
-pub fn save(at: linux_shell.ask.Buses, parent: str, title: str, name: str) -> Chosen needs { std.os.Libc, std.sys.Net, std.sys.Clock } { dialog(at, "SaveFile", parent, title, [("current_name", dbus.wire.text(name)), ("modal", .Bool { v: true })]) }
+pub fn save(at: linux_shell.ask.Buses, parent: str, title: str, name: str, pending: () -> bool) -> Chosen needs { std.os.Libc, std.sys.Net, std.sys.Clock } { dialog(at, "SaveFile", parent, title, [("current_name", dbus.wire.text(name)), ("modal", .Bool { v: true })], || -> bool { pending() }) }
 
 /// Whether the person wants dark windows. None: nobody says.
 pub fn dark(mut b: dbus.bus.Bus) -> Option<bool> needs { std.os.Libc, std.sys.Net, std.sys.Clock } {

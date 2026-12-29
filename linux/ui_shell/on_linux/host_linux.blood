@@ -201,19 +201,19 @@ pub fn let_go(move line: std.sync.Shared<std.sync.Channel<Asked>>, move desk: st
     std.sync.Shared.release_mutex<Desk>(move desk)
 }
 
-fn picked(at: linux_shell.ask.Buses, ask: ui_shell.panel.Ask) -> Result<Vec<str>, bool> needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
+fn picked(at: linux_shell.ask.Buses, desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, ask: ui_shell.panel.Ask) -> Result<Vec<str>, bool> needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
     let title: str = if ask.message.is_empty() { "Vulti" } else { ask.message.clone() }
     let said = match ask.kind {
-        .Image => linux_shell.portal.open(at, "", title, ask.many, false, [("PNG, JPEG, GIF, BMP, WebP", ["*.png", "*.jpg", "*.jpeg", "*.gif", "*.bmp", "*.webp"])], ask.button, ask.folder)
-        .Csv => linux_shell.portal.open(at, "", title, ask.many, false, [("CSV", ["*.csv", "*.txt"])], ask.button, ask.folder)
-        _ => linux_shell.portal.open(at, "", title, ask.many, ask.kind == .Folder, [], ask.button, ask.folder)
+        .Image => linux_shell.portal.open(at, "", title, ask.many, false, [("PNG, JPEG, GIF, BMP, WebP", ["*.png", "*.jpg", "*.jpeg", "*.gif", "*.bmp", "*.webp"])], ask.button, ask.folder, || -> bool { wanted(desk, n) })
+        .Csv => linux_shell.portal.open(at, "", title, ask.many, false, [("CSV", ["*.csv", "*.txt"])], ask.button, ask.folder, || -> bool { wanted(desk, n) })
+        _ => linux_shell.portal.open(at, "", title, ask.many, ask.kind == .Folder, [], ask.button, ask.folder, || -> bool { wanted(desk, n) })
     }
     match move said { .Paths { all } => .Ok(all), .Cancelled => .Err(true), .Nobody => .Err(false) }
 }
 
 fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.Buses, desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64) -> ui_shell.jobs.Answer needs { std.sys.Fs, std.os.Libc, std.sys.Net, std.sys.Clock } {
     match move job {
-        .Open { ask, most } => match move picked(at, ask) {
+        .Open { ask, most } => match move picked(at, desk, n, ask) {
             .Err(closed) => if closed { .Cancelled } else { .Failed }
             .Ok(all) => {
                 if !wanted(desk, n) { return .Cancelled }
@@ -224,15 +224,15 @@ fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.B
                 }
             }
         }
-        .Photos { most } => match move picked(at, ui_shell.panel.Ask { kind: .Image, many: most > 1 }) {
+        .Photos { most } => match move picked(at, desk, n, ui_shell.panel.Ask { kind: .Image, many: most > 1 }) {
             .Err(closed) => if closed { .Cancelled } else { .Failed }
             .Ok(all) => photo_files(desk, n, all, most)
         }
-        .Folder { ask } => match move picked(at, ask) { .Err(closed) => if closed { .Cancelled } else { .Failed }, .Ok(all) => .Folder { path: all[0].clone(), bookmark: std.bytes.of_str(all[0]) } }
+        .Folder { ask } => match move picked(at, desk, n, ask) { .Err(closed) => if closed { .Cancelled } else { .Failed }, .Ok(all) => .Folder { path: all[0].clone(), bookmark: std.bytes.of_str(all[0]) } }
         .Save { name, bytes } => {
             let b = move bytes
             defer b.zeroize()
-            match move linux_shell.portal.save(at, "", "Vulti", name) {
+            match move linux_shell.portal.save(at, "", "Vulti", name, || -> bool { wanted(desk, n) }) {
                 .Paths { all } => save_chosen(desk, n, all[0], b)
                 .Cancelled => .Cancelled
                 .Nobody => .Failed
