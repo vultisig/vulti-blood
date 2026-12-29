@@ -706,6 +706,7 @@ fn message(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, 
     if r.role == .Shared { owner_says(mut s, mut r, m)?; return }
     match m.t() {
         "bye" => over(mut r)
+        "help_done" => { let _ = app.system.heard_help(mut s, m) }
         "log_summary" => {
             r.heard_summary = true
             r.reads_more = app.beside.number(m, "more") == 1

@@ -7,9 +7,9 @@ fn titled(mut v: ui.View<Msg>, key: str, title: str, footer: str, c: app.look.In
 
 /// `under`: what is kept under the words at its foot: 30 to the next box, the page's 10 among them, and none where that one has a heading, which keeps them itself.
 @inline
-fn titled_over(mut v: ui.View<Msg>, key: str, title: str, footer: str, under: f32, c: app.look.Ink, over: f32 = 20.0, sign: str = "", body: |mut ui.View<Msg>| -> ()) {
+fn titled_over(mut v: ui.View<Msg>, key: str, title: str, footer: str, under: f32, c: app.look.Ink, over: f32 = 20.0, sign: str = "", inset: f32 = 10.0, body: |mut ui.View<Msg>| -> ()) {
     v.col(key, ui.Box { gap: 10.0, pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: if footer.is_empty() { 0.0 } else { under } } }) { mut v =>
-        app.look.section_at(mut v, "s", title, over, c, sign) { mut v => body(mut v) }
+        app.look.section_at(mut v, "s", title, over, c, sign, inset) { mut v => body(mut v) }
         if !footer.is_empty() { v.row("foot", ui.Box { pad: ui.Insets.xy(10.0, 0.0) }) { mut v => app.look.wrap(mut v, "t", footer, app.look.SUB, c.note) } }
     }
 }

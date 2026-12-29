@@ -22,7 +22,8 @@ fn has_page_bar(last: Page) -> bool {
 /// cross the native boundary, never a title, URL, entry or note.
 fn page_slots(s: App, mut v: ui.View<Msg>) -> Option<(f32, f32)> {
     let last = s.path[s.path.len() - 1]
-    if !has_page_bar(last) { return .None }
+    // Settings has its own trailing Done button with no leading glass.
+    if (last == .Settings && s.path.len() == 1) || !has_page_bar(last) { return .None }
     if last is .Items { page: .NewNote } {
         if s.items.note.text.is_none() { return .None }
         return .Some((0.0, 36.0))
@@ -44,13 +45,18 @@ fn page_slots(s: App, mut v: ui.View<Msg>) -> Option<(f32, f32)> {
 
 fn native_bar(s: App, mut v: ui.View<Msg>, phone: bool, edge: ui.Insets) -> bool needs { std.os.Libc, std.Unsafe } {
     let bar = Option<apple_glass.Bar>.None
-    if s.screen == .Unlocked && s.h >= s.bar_high() {
-        let y = edge.top + s.waits_high() + s.software_high() + s.trouble_high()
+    if s.screen == .Unlocked && !s.center_search() && s.menu != MENU_ADD && s.h >= s.bar_high() {
+        let y = edge.top + s.top_inset()
         if s.path.is_empty() || s.sheet_page().is_some() {
-            let lock = lock_width(s, mut v)
-            let title = if s.w < 400.0 || s.search_alone() { 0.0 } else { v.measure_text("Vulti Blood", app.look.font(15.0, ui.FACE_SEMIBOLD)) }
-            let widths = bar_widths(s, lock)
-            bar = apple_glass.plan(edge.left, y, s.w, s.tall, s.bar_left(), lock, title, widths.0, widths.1, s.menus_one(), phone)
+            let p = list_bar(s, mut v)
+            if s.bottom_search() {
+                // Retire the top search material. The bottom field draws its own capsule.
+                bar = .Some(apple_glass.Bar { left: edge.left, top: y, width: s.w, height: s.tall, lock_x: if phone { 20.0 } else { s.bar_left() }, lock_w: p.lock,
+                    tools_x: s.w - (if phone { 20.0 } else { 8.0 }) - p.tools, tools_w: if phone && s.finding { 0.0 } else { p.tools },
+                    search_x: 0.0, search_w: 0.0, phone_list: phone })
+            } else {
+                bar = apple_glass.plan(edge.left, y, s.w, s.tall, s.bar_left(), p.lock, p.title, p.tools, p.search, p.compact, phone)
+            }
         } else if page_slots(s, mut v) is .Some(pair) {
             bar = apple_glass.page(edge.left, y, s.w, s.tall, s.bar_left(), pair.0, pair.1)
         }

@@ -50,7 +50,7 @@ fn draw_group_targets(s: App, mut v: ui.View<Msg>) {
     }
 }
 
-test "wide phone toolbar has four separate touch targets on a single glass strip" {
+test "wide phone toolbar has three separate touch targets on a single glass strip" {
     for os in [app.os.Os.Ios, .Android, .Mac, .Windows, .Linux] {
         let s = App.new(app.words.Words.english())
         s.words.os = os
@@ -64,11 +64,11 @@ test "wide phone toolbar has four separate touch targets on a single glass strip
         assert strip.w == t.width() && strip.h == 36.0 && strip.y == 8.0
         if os.phone() {
             let side: f32 = if os == .Ios { 44.0 } else { 48.0 }
-            assert strip.w == 4.0 * side
-            assert list_tool_sizes(os, false, false).width() == 3.0 * side
-            assert list_tool_sizes(os, true, true).width() == 2.0 * side
+            assert strip.w == 3.0 * side
+            assert list_tool_sizes(os, false, false).width() == 2.0 * side
+            assert list_tool_sizes(os, true, true).width() == side
             let x = strip.x
-            for button in [group.child("sort"), group.child("kind"), group.child("in").child("inbox"), group.child("settings")] {
+            for button in [group.child("sort"), group.child("kind"), group.child("settings")] {
                 let key = button.child("do")
                 let frame = scene.rect_of(key) ?? ui.Rect.zero()
                 assert frame.w == side && frame.h == side && frame.x == x
@@ -79,9 +79,9 @@ test "wide phone toolbar has four separate touch targets on a single glass strip
                 x += side
             }
         } else {
-            assert strip.w == 172.0
-            assert list_tool_sizes(os, false, false).width() == 134.0
-            assert list_tool_sizes(os, true, true).width() == 94.5
+            assert strip.w == 107.5
+            assert list_tool_sizes(os, false, false).width() == 73.5
+            assert list_tool_sizes(os, true, true).width() == 34.0
         }
     }
 }
@@ -107,7 +107,8 @@ test "expanded phone search separates typing from Clear without enlarging the gl
         let field = scene.rect_of(bar.child("in").child("q")) ?? ui.Rect.zero()
         let key = bar.child("in").child("clear").child("do")
         let clear = scene.rect_of(key) ?? ui.Rect.zero()
-        assert face.h == 36.0 && face.w == s.w && face.y == 8.0
+        assert face.w == s.w && face.y + face.h / 2.0 == 26.0
+        assert face.h == (if os == .Ios { 48.0 } else { 36.0 })
         assert field.w > 0.0 && field.x + field.w <= clear.x + 0.01
         if os.phone() {
             let side: f32 = if os == .Ios { 44.0 } else { 48.0 }
@@ -120,4 +121,92 @@ test "expanded phone search separates typing from Clear without enlarging the gl
             assert scene.pick(.Control, clear.x - 1.0, 26.0) != .Some(id)
         } else { assert field.h == 20.0 && clear.w == 16.0 && clear.h == 28.0 }
     }
+}
+
+fn draw_phone_vault(s: App, mut v: ui.View<Msg>) {
+    draw_list(s, mut v, app.look.ink(true), true)
+}
+
+test "iPhone vault controls line up with glass and status sits above search" {
+    let s = App.new(app.words.Words.english())
+    s.words.os = .Ios
+    s.w = 420.0
+    s.h = 810.0
+    s.screen = .Unlocked
+    s.shown.filter = true
+    let scene = ui.Scene.open<Msg>(1024, s.w, s.h)
+    let sh = ui.FakeShell {}
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_phone_vault)
+    let list = ui.key("list")
+    let top = list.child("top")
+    let lock = scene.rect_of(top.child("lock")) ?? ui.Rect.zero()
+    let tools = scene.rect_of(top.child("set").child("tools")) ?? ui.Rect.zero()
+    let status = scene.rect_of(list.child("foot")) ?? ui.Rect.zero()
+    let search = scene.rect_of(list.child("bottom").child("find")) ?? ui.Rect.zero()
+    assert lock.x == 20.0 && lock.w == 44.0 && lock.h == 44.0
+    assert tools.x == 220.0 && tools.w == 180.0 && tools.h == 44.0 && tools.y == 0.0
+    let .Some(tray) = scene.rect_of(list.child("foot").child("inbox").child("do")) else { assert false; return }
+    assert tray.y == status.y && tray.h == status.h && tray.x+tray.w == s.w - TRAY_INSET
+    assert status.y == 718.0 && status.h == 44.0 && search.y == status.y + status.h
+    assert search.x == 28.0 && search.w == 364.0 && search.h == 48.0
+}
+
+fn draw_tray_target(s: App, mut v: ui.View<Msg>) {
+    v.col("vault", ui.Box.fill()) { mut v =>
+        v.spacer("over", .Fill, .Fill)
+        list_status(s, mut v, app.look.ink(false))
+    }
+}
+
+test "vault tray sits beside link status and keeps its own hit area with pending items" {
+    for os in [app.os.Os.Mac, .Ios, .Android] {
+        for width in [320.0f32, 390.0, 900.0] {
+            let s = App.new(app.words.Words.english())
+            s.words.os = os
+            s.w = width
+            s.h = 600.0
+            s.sharing.news = 121
+            s.sharing.linked_said = "a moment ago"
+            let scene = ui.Scene.open<Msg>(128, s.w, s.h)
+            let sh = ui.FakeShell {}
+            let foot = ui.key("vault").child("foot")
+            let key = foot.child("inbox").child("do")
+            for emergency in [false, true] {
+                s.by_key = emergency
+                let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_tray_target)
+                let .Some(id) = scene.control(key) else { assert false; return }
+                let r = scene.rect_of(key) ?? ui.Rect.zero()
+                assert r.w == s.tray_side() && r.h == s.tray_side()
+                assert r.x + r.w == s.w - TRAY_INSET && r.y >= s.h - s.foot_high()
+                assert scene.pick(.Control, r.x+1.0, r.y+r.h*0.5) == .Some(id)
+                if !emergency {
+                    let link = foot.child("link").child("do")
+                    let .Some(other) = scene.control(link) else { assert false; return }
+                    assert scene.pick(.Control, r.x-1.0, r.y+r.h*0.5) == .Some(other)
+                }
+            }
+        }
+    }
+}
+
+fn draw_settings_targets(s: App, mut v: ui.View<Msg>) { draw_settings(s, mut v, app.look.ink(false)) }
+
+test "vault settings Done stays top right on phones with a full touch target" {
+    let s = App.new(app.words.Words.english())
+    s.words.os = .Ios
+    s.screen = .Unlocked
+    s.path = [.Settings]
+    s.w = 320.0
+    s.h = 600.0
+    s.tall = 600.0
+    let scene = ui.Scene.open<Msg>(4096, s.w, s.h)
+    let sh = ui.FakeShell {}
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_settings_targets)
+    let top = ui.key("over").child("top")
+    let done = top.child("tools").child("done")
+    let r = scene.rect_of(done) ?? ui.Rect.zero()
+    assert r.h == 44.0 && r.x > 160.0 && r.y >= 0.0 && r.y+r.h <= 52.0
+    assert scene.rect_of(top.child("back")).is_none()
+    let .Some(id) = scene.control(done) else { assert false; return }
+    assert scene.pick(.Control, r.x+r.w*0.5, r.y+22.0) == .Some(id)
 }

@@ -45,8 +45,6 @@ pub extern service Kit {
     @objc("insertSubview:belowSubview:") priv fn below(p: Object, v: Object, metal: Object)
     @objc("addSubview:positioned:relativeTo:") priv fn under(p: Object, v: Object, order: i64, metal: Object)
     @objc("removeFromSuperview") priv fn remove(v: Object)
-    @objc("systemBackgroundColor") priv fn background(c: objc.ObjcClass) -> Object
-    @objc("setBackgroundColor:") priv fn color(v: Object, c: Object)
     priv fn get(metal: Object, key: objc.ObjcSel) -> Option<Object> = "objc_getAssociatedObject"
     priv fn keep(metal: Object, key: objc.ObjcSel, v: Option<Object>, policy: u64) = "objc_setAssociatedObject"
 }
@@ -139,11 +137,11 @@ fn phone_capsule(v: Object) -> bool needs { Kit, objc.Runtime } {
     true
 }
 
-fn phone_shape(v: Object) -> bool needs { Kit, objc.Runtime } {
+fn phone_shape(v: Object, h: f32) -> bool needs { Kit, objc.Runtime } {
     if phone_capsule(v) { return true }
     let .Some(backing) = Kit.layer(v) else { return false }
     Kit.clip(v, true)
-    Kit.radius(backing, 18.0)
+    Kit.radius(backing, h.to_f64() / 2.0)
     let _ = smooth(backing)
     true
 }
@@ -151,11 +149,8 @@ fn phone_shape(v: Object) -> bool needs { Kit, objc.Runtime } {
 fn create(phone: bool, base: bool) -> Option<Object> needs { Kit, objc.Runtime } {
     if !phone { return mac_material() }
     if base {
-        let .Some(view) = objc.Runtime.get_class(c"UIView") else { return .None }
-        let .Some(color) = objc.Runtime.get_class(c"UIColor") else { return .None }
-        let .Some(v) = Kit.make(view) else { return .None }
-        Kit.color(v, Kit.background(color))
-        return .Some(v)
+        let .Some(view) = objc.Runtime.get_class(c"VultiBarSurface") else { return .None }
+        return Kit.make(view)
     }
     let .Some(view) = objc.Runtime.get_class(c"UIVisualEffectView") else { return .None }
     let .Some(effect) = phone_effect() else { return .None }
@@ -185,7 +180,7 @@ fn place(metal: Object, parent: Object, key: objc.ObjcSel, phone: bool, base: bo
     Kit.frame(v, frame)
     if phone {
         Kit.input(v, false)
-        if !base && !phone_shape(v) { Kit.release(v); return false }
+        if !base && !phone_shape(v, h) { Kit.release(v); return false }
         Kit.below(parent, v, metal)
     } else {
         Kit.under(parent, v, -1, metal)
@@ -209,6 +204,7 @@ pub struct Bar {
     pub top: f32
     pub width: f32
     pub height: f32
+    pub phone_list: bool = false
     pub lock_x: f32
     pub lock_w: f32
     pub tools_x: f32
@@ -227,10 +223,11 @@ pub fn sync(phone: bool, bar: Option<Bar>) -> bool needs { Kit, objc.Runtime } {
     let tools = objc.Runtime.sel_register(c"vultiGlassTools")
     let search = objc.Runtime.sel_register(c"vultiGlassSearch")
     if Kit.parent(m) is .Some(p) { if bar is .Some(b) && (phone || mac_transparency()) {
-        let y = if phone || Kit.flipped(p) { b.top + 8.0 } else { b.height - b.top - 44.0 }
+        let face = if phone && b.phone_list { 44.0f32 } else { 36.0 }
+        let y = if phone && b.phone_list { b.top } else if phone || Kit.flipped(p) { b.top + 8.0 } else { b.height - b.top - 44.0 }
         if (!phone || place(m, p, base, true, true, b.left, b.top, b.width, 52.0)) &&
-            place(m, p, lock, phone, false, b.left + b.lock_x, y, b.lock_w, 36.0) &&
-            place(m, p, tools, phone, false, b.left + b.tools_x, y, b.tools_w, 36.0) &&
+            place(m, p, lock, phone, false, b.left + b.lock_x, y, b.lock_w, face) &&
+            place(m, p, tools, phone, false, b.left + b.tools_x, y, b.tools_w, face) &&
             place(m, p, search, phone, false, b.left + b.search_x, y, b.search_w, 36.0) {
             return true
         }

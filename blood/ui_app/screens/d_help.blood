@@ -1,6 +1,6 @@
 // The help sheets: `HelpTopic`, `HelpButton`, `HelpOnce` and `HelpSheet` of apple/Shared/UI/HelpViews.swift 9 to 232. The
 // (?) beside something opens two or three pictures with a line each; Got it takes that (?) away for good, Esc only closes.
-// Two of the sheets show themselves once. What was read is a setting of this Mac, under the Swift's names.
+// Two of the sheets show themselves once. Only explicit acknowledgements travel between the vault’s own devices.
 namespace app.system
 
 @derive(Copy, Eq) pub enum Topic { HowItWorks, Unlocking, WhileLocked, Autofill, Chrome, Importing, NewDevice, Vault, Decoy, Sharing }
@@ -76,9 +76,45 @@ pub struct Help {
     known: bool = false
     /// Got it was pressed: those have no (?) any more.
     done: Vec<Topic> = []
+    paired: Vec<Topic> = []
+    pending_help: bool = false
+    main_help: bool = false
+    help_version: u64 = 0
     /// Those that show themselves once, and have.
     seen: Vec<Topic> = []
     open: Option<Topic> = .None
+    play: Playback = Playback {}
+}
+
+// One pass when the sheet opens. Pressing a caption replays just that step.
+// The clock is transient. It never changes the help acknowledgement.
+pub struct Playback {
+    panel: u64 = 0
+    count: u64 = 0
+    last: u64 = 0
+    elapsed: u64 = 0
+    single: bool = false
+}
+
+const STEP_NS: u64 = 3400000000
+
+pub fn Playback.running(p: Playback) -> bool { p.panel < p.count && p.elapsed < STEP_NS }
+
+pub fn Playback.advance(mut p: Playback, now: u64) {
+    if !p.running() { return }
+    if p.last != 0 && now > p.last && now - p.last < 150000000 {
+        p.elapsed = std.num.min(STEP_NS, p.elapsed + now - p.last)
+        if p.elapsed == STEP_NS && !p.single && p.panel + 1 < p.count {
+            p.panel += 1
+            p.elapsed = 0
+        }
+    }
+    p.last = now
+}
+
+fn Help.show_topic(mut h: Help, t: Topic, w: app.words.Words) {
+    h.open = .Some(t)
+    h.play = Playback { count: t.panels(w).len() }
 }
 
 fn done_key(t: Topic) -> str { "help.done.${t.name()}" }
@@ -89,8 +125,6 @@ fn read_help(mut s: app.App) needs { app.host.Host } {
     s.system.help.known = true
     let version = app.host.Host.now(.Version).text()
     if !version.is_empty() { s.system.about.version = version }
-    // The browser extension's copies and the browsers' word of who may answer it, at each start (`BrowserService.start`).
-    if app.host.Host.now(.InstallExtension).yes() { let _ = app.host.Host.now(.SetFlag { key: UPDATED.clone(), on: true }) }
     for t in TOPICS {
         if app.host.Host.now(.Flag { key: done_key(t) }).yes() { s.system.help.done.push(t) }
         if app.host.Host.now(.Flag { key: seen_key(t) }).yes() { s.system.help.seen.push(t) }
@@ -102,17 +136,63 @@ fn read_help(mut s: app.App) needs { app.host.Host } {
 fn help_once(mut s: app.App) needs { app.host.Host } {
     if s.system.help.open.is_some() || s.sheet != .None || !s.path.is_empty() || s.system.ssh.shown.is_some() { return }
     let t: Topic = if s.screen == .Locked { .HowItWorks } else if s.screen == .Unlocked { .Autofill } else { return }
-    if s.system.help.seen.contains(t) { return }
+    if s.system.help.seen.contains(t) || !has_help(s, t) { return }
     s.system.help.seen.push(t)
     // Not kept, it would come at every start: rather never than always.
-    if app.host.Host.now(.SetFlag { key: seen_key(t), on: true }).yes() { s.system.help.open = .Some(t) }
+    if app.host.Host.now(.SetFlag { key: seen_key(t), on: true }).yes() { s.system.help.show_topic(t, s.words) }
 }
 
 /// For the walks, whose scripts play a Mac that has been used: neither sheet comes by itself.
 pub fn seen_help(mut s: app.App) { s.system.help.seen = [.HowItWorks, .Autofill] }
 
 /// Whether the (?) of `t` is still there. Until the settings are read, in the first turn, it is.
-pub fn has_help(s: app.App, t: Topic) -> bool { !s.system.help.done.contains(t) }
+pub fn has_help(s: app.App, t: Topic) -> bool {
+    if s.system.help.main_help && !s.open.stored.decoy { return !s.system.help.paired.contains(t) }
+    !s.system.help.done.contains(t)
+}
+
+// A grow-only set. Only the ten known topic names can be stored or forwarded.
+// The main vault's side files are removed on replacement, never shared with members.
+const ACKS: str = "main/help-done.json"
+fn help_scope(mut s: app.App) needs { app.device.Disk } {
+    if s.system.help.known && s.system.help.main_help == s.has_main && s.system.help.help_version == s.open.version { return }
+    s.system.help.help_version = s.open.version
+    s.system.help.main_help = s.has_main
+    s.system.help.paired = []
+    s.system.help.pending_help = false
+    if !s.has_main { return }
+    let .Some(data) = app.device.Disk.read(ACKS) else { return }
+    let m = app.link.read(data) ?? { return }
+    let names = m.texts("topics")
+    for t in TOPICS { if names.contains(t.name()) { s.system.help.paired.push(t) } }
+    s.system.help.pending_help = !s.system.help.paired.is_empty()
+}
+pub fn help_message(s: app.App) -> Option<Vec<u8>> {
+    if !s.system.help.main_help || s.open.stored.decoy || s.system.help.paired.is_empty() { return .None }
+    let names: Vec<str> = []
+    for t in s.system.help.paired { names.push(t.name()) }
+    let m = app.link.message("help_done")
+    m.raw("topics", app.link.texts_json(names))
+    .Some(whole(move m))
+}
+fn keep_help(mut s: app.App) needs { app.device.Disk } {
+    if help_message(s) is .Some(data) {
+        s.system.help.pending_help = true
+        if !app.places.put_new(ACKS, data) { s.error = s.t("Failed") }
+    }
+}
+pub fn heard_help(mut s: app.App, m: app.link.In) -> bool needs { app.device.Disk } {
+    if m.t() != "help_done" { return false }
+    help_scope(mut s)
+    if !s.system.help.main_help || s.open.stored.decoy { return true }
+    let names = m.texts("topics")
+    let before = s.system.help.paired.len()
+    for t in TOPICS {
+        if names.contains(t.name()) && !s.system.help.paired.contains(t) { s.system.help.paired.push(t) }
+    }
+    if before != s.system.help.paired.len() { keep_help(mut s); s.version += 1 }
+    true
+}
 
 /// The (?) that opens a sheet; nothing once its Got it was pressed.
 pub fn help_button(s: app.App, mut v: ui.View<app.Msg>, t: Topic, c: app.look.Ink) {
@@ -125,6 +205,49 @@ pub fn hint_help(s: app.App, mut v: ui.View<app.Msg>, key: str, text: str, t: To
     v.row(key, ui.Box { w: .Hug, gap, align: .Center }) { mut v =>
         v.text_box("t", text, .Fixed { pt: wide }, .Hug, v.style(ui.Style { font: app.look.font_at(pt, ui.FACE_REGULAR, .Center), color: .Some(c.soft) }))
         help_button(s, mut v, t, c)
+    }
+}
+
+// Keep the text stationary while the drawing changes. Captions are also
+// replay controls, so a slow reader can stay on any part of the sequence.
+fn explain(s: app.App, mut v: ui.View<app.Msg>, t: Topic, width: f32, c: app.look.Ink) {
+    let panels = t.panels(s.words)
+    let back = v.style(ui.Style { bg: .Some(c.card), radius: 18.0, clip_children: true })
+    if s.still {
+        for i in 0..panels.len() {
+            v.col_ix(i, ui.Box { gap: 8.0, align: .Center }) { mut v =>
+                v.col("back", ui.Box { style: back }) { mut v => app.sketch.show(mut v, "picture", panels[i].1.drawn(s.words, c, s.dark), app.sketch.WIDTH, app.sketch.HEIGHT, width) }
+                app.look.middle(mut v, "line", panels[i].0, app.look.CALLOUT, ui.FACE_REGULAR, c.text)
+            }
+        }
+        return
+    }
+    let play = s.system.help.play
+    let at = std.num.min(play.panel, panels.len() - 1)
+    let phase = if play.running() { play.elapsed.to_f32() / STEP_NS.to_f32() } else { 1.0 }
+    v.col("back", ui.Box { style: back, w: .Fixed { pt: width } }) { mut v =>
+        let art = panels[at].1.drawn(s.words, c, s.dark, phase)
+        app.sketch.show(mut v, "picture", art, app.sketch.WIDTH, app.sketch.HEIGHT, width)
+    }
+    v.col("steps", ui.Box { gap: 4.0, w: .Fill }) { mut v =>
+        for i in 0..panels.len() {
+            let active = at == i
+            let tint = if active { c.primary.with_alpha(0.08) } else { ui.Color.clear() }
+            let st = v.style(ui.Style { bg: .Some(tint), radius: 12.0, hover_bg: .Some(c.primary.with_alpha(0.11)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
+            v.row_ix(i, ui.Box { style: st, w: .Fill, h: .Hug, min_h: 48.0, pad: ui.Insets.xy(10.0, 9.0), gap: 10.0, align: .Center }) { mut v =>
+                let circle = v.style(ui.Style { corners: .Circle, bg: .Some(if active { c.primary } else { c.box }) })
+                v.row("step", ui.Box { style: circle, w: .Fixed { pt: 25.0 }, h: .Fixed { pt: 25.0 }, align: .Center, justify: .Center }) { mut v =>
+                    if active && !play.running() { app.look.symbol(mut v, "again", "arrow.clockwise", 12.0, c.on_primary) }
+                    else { app.look.say(mut v, "n", "${i+1}", app.look.SMALL, ui.FACE_SEMIBOLD, if active { c.on_primary } else { c.soft }); v.decorative() }
+                }
+                app.look.wrap(mut v, "line", panels[i].0, app.look.CALLOUT, c.text)
+                v.decorative()
+            }
+            v.on_click(.System { msg: .HelpStep { topic: t, index: i } })
+            v.describe_role(.Button)
+            v.describe_name(panels[i].0)
+            if active { v.describe(ui.SELECTABLE | ui.SELECTED, "") }
+        }
     }
 }
 
@@ -143,14 +266,7 @@ fn draw_help(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
             v.scroll("in", ui.Box { w: .Fill, h: .Fill, gap: 18.0, align: .Center, pad: ui.Insets.xy(20.0, 24.0) }) { mut v =>
                 app.look.middle(mut v, "title", t.title(s.words), app.look.TITLE, ui.FACE_SEMIBOLD, c.text)
                 v.describe_heading()
-                let all = t.panels(s.words)
-                for i in 0..all.len() {
-                    v.col_ix(i, ui.Box { gap: 8.0, align: .Center }) { mut v =>
-                        let back = v.style(ui.Style { bg: .Some(c.card), radius: 18.0 })
-                        v.col("back", ui.Box { style: back }) { mut v => app.sketch.show(mut v, "picture", all[i].1.drawn(s.words, c, s.dark), app.sketch.WIDTH, app.sketch.HEIGHT, w - 40.0) }
-                        app.look.middle(mut v, "line", all[i].0, app.look.CALLOUT, ui.FACE_REGULAR, c.text)
-                    }
-                }
+                explain(s, mut v, t, w - 40.0, c)
             }
             v.row("foot", ui.Box { pad: ui.Insets.xy(0.0, 16.0), justify: .Center }) { mut v => app.look.button(mut v, "got", s.t("Got it"), .Primary, true, c, .System { msg: .HelpClose { got: true } }) }
         }

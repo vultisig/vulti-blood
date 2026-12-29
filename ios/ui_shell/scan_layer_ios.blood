@@ -3,6 +3,7 @@
 namespace ui_shell.show
 
 extern service ScanLayer {
+    @objc("vbScannerMode:") fn scanner(layer: ui_shell.cf.Ref, mode: i64)
     @objc("layer") fn layer(view: ui_shell.cf.Ref) -> ui_shell.cf.Ref
     @objc("addSublayer:") fn add(parent: ui_shell.cf.Ref, child: ui_shell.cf.Ref)
     @objc("removeFromSuperlayer") fn remove(child: ui_shell.cf.Ref)
@@ -48,6 +49,7 @@ pub fn scan_attach(camera: ui_shell.camera.Running) -> Option<ui_shell.cf.Ref> n
 pub struct ScanRect { x: f32 = 0.0, y: f32 = 0.0, w: f32 = 0.0, h: f32 = 0.0 }
 @derive(Copy)
 pub struct ScanFrame {
+    mode: i64 = 0
     rect: ScanRect = ScanRect {}
     clip: ScanRect = ScanRect {}
     radius: f32 = 0.0
@@ -101,7 +103,8 @@ fn place_scan(layer: ui_shell.cf.Ref, p: ScanFrame) needs { ScanLayer } {
     let tx = ScanLayer.transaction()
     ScanLayer.begin(tx)
     ScanLayer.disable(tx, true)
-    let visible = show_scan(layer, p)
+    let visible = if p.mode > 0 { p.alpha > 0.0 } else { show_scan(layer, p) }
+    ScanLayer.scanner(layer, if visible { p.mode } else { 0 })
     ScanLayer.hide(layer, !visible)
     ScanLayer.commit(tx)
 }
@@ -111,6 +114,7 @@ pub fn scan_place(layer: ui_shell.cf.Ref, p: ScanFrame) needs { std.Unsafe, std.
 }
 
 fn remove_scan(layer: ui_shell.cf.Ref) needs { ScanLayer, ui_shell.cf.Sys } {
+    ScanLayer.scanner(layer, 0)
     ScanLayer.remove(layer)
     ui_shell.cf.claim(layer).drop()
 }

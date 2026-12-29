@@ -35,6 +35,7 @@ test "the pill: the whole vault, what is shared, what the decoy shows; each its 
         // The search is in the segment.
         assert w.type_into("Search", "weak") == "" && rows(w.s) == ""
         w.send(.Items { msg: .Files { on: false } })
+        assert !w.s.finding && w.s.fields[app.SEARCH].value.is_empty()
 
         // What others get.
         w.send(.Items { msg: .Row { msg: .Share { id: weak.clone(), on: true } } })

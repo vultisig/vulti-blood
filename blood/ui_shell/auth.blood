@@ -5,7 +5,8 @@ namespace ui_shell.auth
 /// `LAPolicyDeviceOwnerAuthentication`: biometrics or the password.
 const DEVICE_OWNER: i64 = 2
 
-pub extern service La {
+// Only stateless selectors cross threads. Each ask creates its own LAContext.
+pub shareable extern service La {
     @objc_class("LAContext") priv fn context() -> objc.ObjcClass
     @objc("new") priv fn make(c: objc.ObjcClass) -> Option<ui_shell.cf.Own>
     @objc("canEvaluatePolicy:error:") priv fn able(o: ui_shell.cf.Ref, policy: i64, error: Option<ui_shell.cf.Ref>) -> bool

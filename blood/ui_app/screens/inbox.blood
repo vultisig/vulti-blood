@@ -57,8 +57,8 @@ pub fn App.count_unsynced(mut s: App) needs { app.device.Disk, app.host.Host } {
         i.more = names.len() - mine + i.unlisted
         s.sharing.inbox = .Some(move i)
     }
-    s.sharing.remind = app.inbox.reminds()
-    let (n, oldest) = app.inbox.to_remind(all)
+    s.sharing.remind = app.inbox.reminds() && (s.words.os != .Mac || app.inbox.asked_to_remind())
+    let (n, oldest) = if s.sharing.remind { app.inbox.to_remind(all) } else { (0u64, 0u64) }
     if n > 0 && !s.sharing.notify_asked && !app.inbox.asked_to_remind() {
         s.sharing.notify_asked = true
         s.ask(.App, .AskToNotify, .Sharing { wanted: .Notify })
@@ -70,6 +70,13 @@ pub fn App.count_unsynced(mut s: App) needs { app.device.Disk, app.host.Host } {
 }
 
 pub fn App.set_remind(mut s: App, on: bool) needs { app.device.Disk, app.host.Host } {
+    if on && s.words.os == .Mac && !app.inbox.asked_to_remind() {
+        if !s.sharing.notify_asked {
+            s.sharing.notify_asked = true
+            s.ask(.App, .AskToNotify, .Sharing { wanted: .Notify })
+        }
+        return
+    }
     if !app.inbox.set_reminds(on) { s.error = s.t("Failed") }
     s.count_unsynced()
     s.version += 1
@@ -309,5 +316,5 @@ fn inbox_row(s: App, mut v: ui.View<Msg>, k: u64, r: app.inbox.Row, quiet: bool,
 
 /// On this device only, not in the vault.
 fn settings_remind(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    app.look.section(mut v, "remind", "", c) { mut v => toggle(s, mut v, "on", s.t("Remind me about unsynced passwords"), s.sharing.remind, .Sharing { msg: .Remind { on: !s.sharing.remind } }) }
+    app.look.section_at(mut v, "remind", "", 0.0, c, "", 0.0) { mut v => toggle(s, mut v, "on", s.t("Remind me about unsynced passwords"), s.sharing.remind, .Sharing { msg: .Remind { on: !s.sharing.remind } }, true, true) }
 }

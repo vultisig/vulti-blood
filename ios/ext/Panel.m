@@ -265,13 +265,13 @@ static BOOL pressable(NSDictionary *p) { return [p[@"what"] intValue] != 0 && ![
     NSDictionary *p = [self partAt:at];
     int32_t what = [p[@"what"] intValue];
     uint64_t i = [p[@"i"] unsignedLongLongValue];
-    if (what == FillCopy) [self copy:i];
+    if (what == FillCopy) [self copyFieldAtIndex:i];
     [self tell:what index:i text:nil];
     // The site is there to be changed: the keyboard is up, and Get waits.
     if (what == FillChange) [_fields[@0] becomeFirstResponder];
 }
 /// Stays on this iPhone, and leaves the clipboard after a minute (Clipboard.swift).
-- (void)copy:(uint64_t)i {
+- (void)copyFieldAtIndex:(uint64_t)i {
     uint8_t b[4096];
     int64_t n = vulti_sheet_value(_flow, i, b, sizeof b);
     if (n > 1 && n - 1 <= (int64_t)sizeof b) {

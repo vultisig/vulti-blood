@@ -24,5 +24,11 @@ pub fn status() -> Status needs { Sm } {
 pub fn set(on: bool) -> bool needs { Sm } {
     let now = status()
     let .Some(s) = Sm.main_app(Sm.service()) else { return false }
-    if on { now == .On || Sm.register(s, .None) } else { now != .On || Sm.unregister(s, .None) }
+    if on {
+        if now == .On { return true }
+        if now != .NeedsApproval && !Sm.register(s, .None) { return false }
+        return status() == .On
+    }
+    if now == .Off || now == .NotFound { return true }
+    Sm.unregister(s, .None)
 }

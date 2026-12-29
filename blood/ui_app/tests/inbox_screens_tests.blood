@@ -209,22 +209,18 @@ test "the reminder: asked once, from the oldest save of this device's own, off b
             w.s.todo.push(.Sharing { work: .Unsynced })
             w.settle()
             let words = "2 passwords saved on this Mac haven't synced yet. Open Vulti near your other devices to sync them."
-            assert set(bells) == ["${T0 + 20} ${T0 + 100} $words"] && asked(bells) == 1 && !app.inbox.asked_to_remind()
-            // Nothing changed: nothing is set again, and nobody asked again while it runs.
+            assert set(bells).is_empty() && asked(bells) == 0 && !w.s.sharing.remind
+            w.send(.Sharing { msg: .Remind { on: true } })
+            w.settle()
+            assert asked(bells) == 1 && !app.inbox.asked_to_remind() && !w.s.sharing.remind
             w.s.todo.push(.Sharing { work: .Unsynced })
             w.settle()
             assert set(bells).is_empty() && asked(bells) == 1
-            // It could not be asked: the next run asks, and once there was an answer no other does.
             std.sync.Shared.with_mutex<Bells, ()>(bells, |mut x: Bells| { x.yes = true })
-            for n in 0..2 {
-                let again = app.App.new(app.words.Words.english())
-                again.now = T0 + 100
-                again.load()
-                let v = app.screens_tests.walk(move again)
-                v.settle()
-                assert asked(bells) == 2 && app.inbox.asked_to_remind() && set(bells).len() == 2 - n
-                v.s.close()
-            }
+            w.send(.Sharing { msg: .Remind { on: true } })
+            w.settle()
+            assert asked(bells) == 2 && app.inbox.asked_to_remind() && w.s.sharing.remind
+            assert set(bells) == ["${T0 + 20} ${T0 + 100} $words"]
             // The switch in Settings.
             w.s.sharing.reminded = .Some((2, T0 + 20))
             w.send(.Sharing { msg: .Remind { on: false } })
@@ -298,7 +294,9 @@ test "the Inbox of an open vault: what the other devices used, by which, and the
         // The switch in Settings.
         a.w.send(.Sharing { msg: .InboxDone })
         let row = "Remind me about unsynced passwords"
-        for on in [false, true] {
+        // This fixture has file panels only. Permission was already granted.
+        provide { app.device.Memory(a.f) } { app.inbox.now_asked(); let _ = app.inbox.set_reminds(false) }
+        for on in [true, false] {
             assert a.w.press("Settings") == "" && a.w.press(row) == ""
             a.turn(wire)
             assert a.w.s.sharing.remind == on

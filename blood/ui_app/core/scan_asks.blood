@@ -27,6 +27,8 @@ pub struct Model {
     waits: Option<Waits> = .None
     /// The one that the Scan page was opened for.
     opened: str = ""
+    opened_until: u64 = 0
+    suspended: bool = false
     /// When this device last read a code, and when its vault was last opened; 0: not yet.
     read_at: u64 = 0
     open_at: u64 = 0
@@ -113,16 +115,25 @@ pub fn Model.next(mut m: Model, rest: bool, open: bool, now: u64) -> Next {
     let .Some(w) = m.waits else { return .Nothing }
     // A code was read here since that one went up: whether or not its end came, it is over.
     if now >= w.until || (m.read_at != 0 && m.read_at + 2 > w.began) { m.waits = .None; return .Nothing }
-    if !rest { return .Nothing }
+    if !rest || m.suspended { return .Nothing }
     if open {
         // Opened since: that unlock was what it asked for.
         if m.open_at + 2 > w.began { m.waits = .None; return .Nothing }
         return .Lock
     }
+    m.opened_until = w.until
     let id = w.id.clone()
     m.waits = .None
     m.opened = id
     .Scan
+}
+/// Preserve only the outstanding automatic request across background lock.
+pub fn Model.suspend(mut m: Model, scanning: bool) {
+    m.suspended = true
+    if scanning && !m.opened.is_empty() && m.waits.is_none() {
+        m.waits = .Some(Waits { id: m.opened.clone(), began: m.opened_until.saturating_sub(LIFE), until: m.opened_until })
+    }
+    m.opened = ""
 }
 /// A turn of the loop is needed each second.
 pub fn Model.looks(m: Model, now: u64) -> bool { m.waits.is_some() || (if m.mine is .Some(x) { !x.over && now + 1 < x.at + LIFE } else { false }) }

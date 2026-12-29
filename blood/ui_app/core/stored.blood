@@ -488,6 +488,15 @@ pub fn has_no_vault() -> bool needs { app.device.Disk } { app.device.Disk.read(N
 
 pub fn has_main() -> bool needs { app.device.Disk } { app.device.Disk.read(MAIN).is_some() }
 pub fn main_one_device() -> bool needs { app.device.Disk } {
+    // Apple records the device list in roster.json. Prefer it over a stale count.
+    if app.device.Disk.read(app.beside.ROSTER) is .Some(raw) {
+        return try {
+            let m = app.link.read(raw)?
+            let id = m.num("device")?
+            let members = m.map("roster")?
+            m.num("v")? == 1 && id >= 1 && id <= 3 && members.len() == 1 && members[0].0.to_u64() == id
+        } catch { app.call.Fault { .. } => false }
+    }
     match app.device.Disk.read(ROSTER) { .Some(b) => b.len() == 1 && b[0] == '1', .None => false }
 }
 

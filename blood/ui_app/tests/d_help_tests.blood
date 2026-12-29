@@ -179,3 +179,89 @@ test "Return and Esc put the alert away and leave the form under it as it is" {
         if key == 1 { w.draw(); press_key(mut w, .Escape); assert w.s.sheet == .None }
     }
 }
+
+test "help playback runs each topic once, pauses across sleep and replays one caption without acknowledging" {
+    for t in app.system.TOPICS {
+        let s = app.App.new(app.words.Words.english())
+        s.screen = .Locked
+        let w = app.walk.Walk.new(move s, "")
+        w.resize(390.0, 760.0)
+        w.send(.System { msg: .Help { topic: t } })
+        let parts = t.panels(w.s.words)
+        assert !w.s.home_moves() && w.s.help_moves()
+        assert w.s.system.help.play.count == parts.len()
+        let now = 1000000000u64
+        w.s.advance_motion(now)
+        now += 5000000000
+        w.s.advance_motion(now)
+        assert w.s.system.help.play.elapsed == 0
+        for i in 0..parts.len() {
+            assert w.s.system.help.play.panel == i
+            for j in 0..34 {
+                now += 100000000
+                w.s.advance_motion(now)
+                if j == 16 { w.draw() }
+            }
+        }
+        assert !w.s.motion_active() && w.s.system.help.open == .Some(t)
+        assert w.s.system.help.play.panel == parts.len()-1
+        w.draw()
+        assert w.press(parts[0].0) == ""
+        assert w.s.system.help.play.panel == 0 && w.s.help_moves()
+        for _ in 0..36 { now += 100000000; w.s.advance_motion(now) }
+        assert !w.s.motion_active() && w.s.system.help.play.panel == 0
+        w.send(.System { msg: .HelpClose { got: false } })
+        assert app.system.has_help(w.s, t) && !w.s.help_moves() && w.s.home_moves()
+        w.s.still = true
+        w.send(.System { msg: .Help { topic: t } })
+        assert !w.s.motion_active()
+        w.draw()
+        assert w.press("Got it") == "" && !app.system.has_help(w.s, t)
+    }
+}
+
+test "help playback animates all 23 drawings and settles to the static illustration" {
+    let w = app.words.Words.english()
+    let c = app.look.ink(false)
+    let seen: Vec<app.sketch.Picture> = []
+    for t in app.system.TOPICS {
+        for (_, picture) in t.panels(w) {
+            if seen.contains(picture) { continue }
+            seen.push(picture)
+            let final_art = svg(picture.drawn(w, c, false))
+            let changed = false
+            for i in 0..21 {
+                let k = i.to_f32()/20.0
+                let frame = picture.drawn(w, c, false, k)
+                let current = svg(frame)
+                if i == 20 { assert current == final_art }
+                else if current != final_art { changed = true }
+                for m in frame.marks {
+                    let bounds: Option<ui.Rect> = match m { .Rect { at, .. } => .Some(at), .Symbol { at, .. } => .Some(at), _ => .None }
+                    if bounds is .Some(at) {
+                        assert at.x >= 0.0 && at.y >= 0.0 && at.right() <= 320.0 && at.bottom() <= 150.0
+                        assert at.w > 0.0 && at.h > 0.0
+                    }
+                }
+            }
+            assert changed
+        }
+    }
+    assert seen.len() == 23
+}
+
+test "help playback shows the device check named in the caption" {
+    for os in [app.os.Os.Mac, .Ios] {
+        let w = app.words.Words.english()
+        w.os = os
+        let symbol = if os == .Ios { "faceid" } else { "touchid" }
+        for p in [app.sketch.Picture.UnlockSteps, .GetLocked, .FillField, .ChromeFill] {
+            let art = p.drawn(w, app.look.ink(true), true, 0.5)
+            let found = false
+            for mark in art.marks {
+                if mark is .Symbol { name, .. } && name == symbol { found = true }
+            }
+            assert found
+        }
+    }
+}

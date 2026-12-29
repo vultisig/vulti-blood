@@ -46,6 +46,9 @@ public func vultiKeysEnclave() -> Int32 { SecureEnclave.isAvailable ? 1 : 0 }
 
 @_cdecl("vulti_keys_make")
 public func vultiKeysMake(_ kind: Int32, _ place: Int32, _ out: UnsafeMutablePointer<UInt8>?, _ room: Int32) -> Int32 {
+    #if os(iOS) && !targetEnvironment(simulator)
+    guard place == enclave else { return refused }
+    #endif
     do {
         switch (place, kind) {
         case (enclave, identity):
@@ -69,6 +72,9 @@ public func vultiKeysMake(_ kind: Int32, _ place: Int32, _ out: UnsafeMutablePoi
 @_cdecl("vulti_keys_public")
 public func vultiKeysPublic(_ kind: Int32, _ place: Int32, _ stored: UnsafePointer<UInt8>?, _ storedLen: Int32,
                             _ out: UnsafeMutablePointer<UInt8>?, _ room: Int32) -> Int32 {
+    #if os(iOS) && !targetEnvironment(simulator)
+    guard place == enclave else { return refused }
+    #endif
     guard let blob = bytes(stored, storedLen) else { return wrong }
     do {
         switch (place, kind) {
@@ -89,6 +95,9 @@ public func vultiKeysPublic(_ kind: Int32, _ place: Int32, _ stored: UnsafePoint
 public func vultiKeysSign(_ kind: Int32, _ place: Int32, _ stored: UnsafePointer<UInt8>?, _ storedLen: Int32,
                           _ context: UnsafeRawPointer?, _ message: UnsafePointer<UInt8>?, _ messageLen: Int32,
                           _ out: UnsafeMutablePointer<UInt8>?, _ room: Int32) -> Int32 {
+    #if os(iOS) && !targetEnvironment(simulator)
+    guard place == enclave else { return refused }
+    #endif
     guard let blob = bytes(stored, storedLen), let data = bytes(message, messageLen) else { return wrong }
     do {
         switch (place, kind) {
@@ -109,6 +118,9 @@ public func vultiKeysSign(_ kind: Int32, _ place: Int32, _ stored: UnsafePointer
 public func vultiKeysAgree(_ place: Int32, _ stored: UnsafePointer<UInt8>?, _ storedLen: Int32, _ context: UnsafeRawPointer?,
                            _ peer: UnsafePointer<UInt8>?, _ peerLen: Int32,
                            _ out: UnsafeMutablePointer<UInt8>?, _ room: Int32) -> Int32 {
+    #if os(iOS) && !targetEnvironment(simulator)
+    guard place == enclave else { return refused }
+    #endif
     guard let blob = bytes(stored, storedLen), let point = bytes(peer, peerLen) else { return wrong }
     do {
         switch place {

@@ -48,6 +48,10 @@ if [ -n "${UI_TREE:-}" ]; then
         rm -rf "$to/pkg/$package"
         cp -R "$UI_TREE/pkg/$package" "$to/pkg/$package"
     done
+    # UI_TREE replaces the patched archive assembled by ui_app.
+    if ! grep -q 'fn Cmds.tap_origin' "$to/pkg/ui/app.blood"; then
+        patch -s -d "$to/pkg/ui" -p1 < "$root/blood/ui_app/origin.patch"
+    fi
 fi
 python3 - "$to/app/package.blood" "$here/package.blood" <<'P'
 import re, sys
@@ -101,6 +105,7 @@ replace("show.blood", "numberOfPreviewItemsInPreviewPanel:", "numberOfPreviewIte
 replace("show.blood", "previewPanel:previewItemAtIndex:", "previewController:previewItemAtIndex:")
 # Keep the imported Objective-C selectors local to this phone workspace.
 selectors = [
+    "vbScannerMode:",
     "vulti_ios_download",
     "UIImagePickerController", "isSourceTypeAvailable:", "setSourceType:", "setModalPresentationStyle:",
     "imagePickerControllerDidCancel:", "imagePickerController:didFinishPickingMediaWithInfo:",
@@ -125,7 +130,10 @@ manifest = (folder / "package.blood").read_text()
 extra = ''.join('"' + s + '", ' for s in selectors if '"' + s + '"' not in manifest)
 replace("package.blood", 'symbols: [', 'symbols: [' + extra)
 PYMEDIA
+# Use Apple's DNS-SD implementation for local discovery on iOS.
+cp "$root/blood/ui_app/on_mac/open_road.blood" "$to/app/core/"
 cp "$here/this_os.blood" "$to/app/core/"     # whose words and steps the screens say (blood/ui_app/core/os.blood)
 cp "$here/entry.blood" "$to/app/main.blood"; rm -f "$to/app/core/real_app.blood" "$to/app/core/by_words.blood" "$to/app/core/watched.blood"     # what only the window's loop calls
 rm -rf "$to/app/tests"     # they ask for the desktop's main.blood, and run with it
 cp "$here/hold.blood" "$here/frame_clock.blood" "$here/save_stage.blood" "$here/picker.blood" "$here/picker_tickets.blood" "$here/selection.blood" "$here/media_queue.blood" "$here/idle.blood" "$here/format.blood" "$here/links.blood" "$here"/*_tests.blood "$here/phone_walk.blood" "$to/app/"
+if [ "${VB_ENCLAVE:-0}" = 1 ]; then python3 "$here/enclave.py" "$to"; fi

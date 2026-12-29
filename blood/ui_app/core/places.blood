@@ -114,3 +114,137 @@ pub fn even() needs { app.device.Disk } {
     all.push("slots")
     app.device.Disk.one_time(all)
 }
+
+/// Bind once at launch or panel creation. Never re-read front in a worker.
+pub struct Home {
+    own: str, group: str, suffix: str = ""
+    private_id: u64 = 0, shared_id: u64 = 0
+}
+
+fn inode(path: str) -> u64 needs { std.sys.Fs } {
+    try { let s = std.sys.Fs.lstat(path)?; if s.kind is .Dir { s.inode } else { 0 } } catch { _ => 0 }
+}
+fn absent(path: str) -> bool needs { std.sys.Fs } {
+    (try std.sys.Fs.lstat(path)) is .Err(std.sys.IoError { kind: .NotFound, .. })
+}
+fn regular(path: str) -> bool needs { std.sys.Fs } {
+    try { std.sys.Fs.lstat(path)?.kind is .File } catch { _ => false }
+}
+fn clear(root: str) -> bool needs { std.sys.Fs } {
+    root.is_empty() || (absent("$root/homes") && absent("$root/front"))
+}
+
+/// Extensions see only the group. A partial move must never look like a new installation.
+pub fn select_home(own: str, group: str) -> Option<Home> needs { std.sys.Fs } {
+    if group.is_empty() { return .None }
+    if clear(group) && clear(own) { return .Some(Home { own: own.clone(), group: group.clone() }) }
+    for root in [own.clone(), group.clone()] {
+        if root.is_empty() { continue }
+        if inode("$root/homes") == 0 || !absent("$root/homes/removing") { return .None }
+        for leaf in ["vault.bin", "slots", "quick.bin", "blobs", "no-vault", "main/vault.bin"] {
+            if !absent("$root/$leaf") { return .None }
+        }
+    }
+    let choice = "0"
+    if !absent("$group/front") {
+        let st = try { std.sys.Fs.lstat("$group/front")? } catch { _ => return .None }
+        if !(st.kind is .File) || st.len > 16 { return .None }
+        let raw = try { std.sys.Fs.read_text("$group/front")? } catch { _ => return .None }
+        choice = raw.trim().clone()
+        if choice != "0" && choice != "1" { return .None }
+    }
+    let found: Option<Home> = .None
+    for n in ["0", "1"] {
+        let suffix = "/homes/$n"
+        let a = "$own$suffix"
+        let g = "$group$suffix"
+        if absent(g) && (own.is_empty() || absent(a)) { continue }
+        let shared_id = inode(g)
+        let private_id = if own.is_empty() { 0 } else { inode(a) }
+        if shared_id == 0 || !absent("$g/removing") || !absent("$g/new") || !absent("$g/unopened") { return .None }
+        if !own.is_empty() {
+            if private_id == 0 || !absent("$a/removing") || !absent("$a/new") || !absent("$a/unopened") { return .None }
+            if inode("$a/slots") == 0 || (!absent("$a/blobs") && inode("$a/blobs") == 0) { return .None }
+        }
+        if !regular("$g/vault.bin") && !(absent("$g/vault.bin") && regular("$g/home.json")) { return .None }
+        if found.is_none() || n == choice {
+            found = .Some(Home { own: own.clone(), group: group.clone(), suffix, private_id, shared_id })
+        }
+    }
+    found
+}
+
+fn Home.live(h: Home) -> bool needs { std.sys.Fs } {
+    if h.own.is_empty() && h.group.is_empty() { return false }
+    if h.suffix.is_empty() { return clear(h.group) && clear(h.own) }
+    let g = h.group
+    let a = h.own
+    let tail = h.suffix
+    if inode("$g$tail") != h.shared_id || !absent("$g/homes/removing") || !absent("$g$tail/removing") { return false }
+    a.is_empty() || (inode("$a$tail") == h.private_id && absent("$a/homes/removing") && absent("$a$tail/removing"))
+}
+
+/// Only vault-owned paths move. App preferences and device identity stay at the roots.
+fn Home.roots(h: Home, name: str) -> Option<(str, str)> needs { std.sys.Fs } {
+    if !h.live() || name == "homes" || name.starts_with("homes/") || name == "front" { return .None }
+    if h.suffix.is_empty() { return .Some((h.own.clone(), h.group.clone())) }
+    let local = name == "slots" || name.starts_with("slots/") || name == "blobs" || name.starts_with("blobs/") || name == "no-vault"
+    let own = if local && !h.own.is_empty() { "${h.own}${h.suffix}" } else { h.own.clone() }
+    let shared = if name == "main/device-name" { h.group.clone() } else { "${h.group}${h.suffix}" }
+    .Some((own, shared))
+}
+
+pub layer Selected(move home: Home): app.device.Disk needs { std.sys.Fs, std.os.Libc, ui_shell.times.Times } {
+    fn read(name: str) -> Option<Vec<u8>> {
+        let (a, g) = home.roots(name)?
+        provide { Two(a, g) } { app.device.Disk.read(name) }
+    }
+    fn write(name: str, bytes: [u8]) -> bool {
+        let (a, g) = home.roots(name) ?? return false
+        provide { Two(a, g) } { app.device.Disk.write(name, bytes) }
+    }
+    fn soon(name: str, bytes: [u8]) -> Option<bool> {
+        let (a, g) = home.roots(name) ?? return .Some(false)
+        provide { Two(a, g) } { app.device.Disk.soon(name, bytes) }
+    }
+    fn settled(folder: str) -> bool {
+        let (a, g) = home.roots(folder) ?? return false
+        provide { Two(a, g) } { app.device.Disk.settled(folder) }
+    }
+    fn remove(name: str) {
+        let (a, g) = home.roots(name) ?? return
+        provide { Two(a, g) } { app.device.Disk.remove(name) }
+    }
+    fn names(folder: str) -> Vec<str> {
+        let (a, g) = home.roots(folder) ?? return []
+        provide { Two(a, g) } { app.device.Disk.names(folder) }
+    }
+    fn changed(name: str) -> u64 {
+        let (a, g) = home.roots(name) ?? return 0
+        provide { Two(a, g) } { app.device.Disk.changed(name) }
+    }
+    fn alone(name: str, f: || -> ()) {
+        let (a, g) = home.roots(name) ?? return
+        provide { Two(a, g) } { app.device.Disk.alone(name) { f() } }
+    }
+    fn half_made(now: u64) -> Vec<str> {
+        let (a, g) = home.roots("slots") ?? return []
+        provide { Two(a, g) } { app.device.Disk.half_made(now) }
+    }
+    fn one_time(names: [str]) {
+        let there: Vec<str> = []
+        let newest: i64 = 0
+        for n in names {
+            let (a, g) = home.roots(n) ?? return
+            let (root, at) = place(a, g, n) ?? continue
+            let path = "$root/$at"
+            let ns = try { std.sys.Fs.stat(path)?.modified.ns } catch { _ => continue }
+            newest = std.num.max(newest, ns)
+            there.push(path)
+        }
+        for path in there { let _ = ui_shell.times.Times.set(path, newest) }
+    }
+    fn given(path: str) -> app.device.Given { app.device.given_there(path) }
+    fn given_bytes(path: str, most: u64) -> Option<Vec<u8>> { app.device.given_whole(path, most) }
+    fn package(path: str) -> Option<bool> { ui_shell.times.Times.package(path) }
+}

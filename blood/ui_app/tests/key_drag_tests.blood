@@ -113,3 +113,30 @@ test "a page with a sheet over it takes no drop, neither beside the sheet nor on
     }
     o.end()
 }
+
+test "a full gallery picture pulled before the file is ready reaches the drag intact" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, ui.WindowHost } {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let p = app.keys.gallery_of(2, app.GALLERY_SIDE, app.GALLERY_SIDE * 3 / 4)?
+        let (o, _, _) = page(true)?
+        let want = app.device.png_of(p) ?? []
+        o.w.s.show_picture(move p)
+        o.w.draw()
+        for n in o.w.tree() {
+            if n.role != 13u8 || n.w <= 50.0 { continue }
+            let (x, y) = (n.x + n.w / 2.0, n.y + n.h / 2.0)
+            input(mut o, .Down { x, y })
+            input(mut o, .Move { x: x + 30.0, y })
+            break
+        }
+        app.key_drag_window(mut o.w.s)
+        assert o.w.s.sharing.key_drag.out.is_none()
+        o.turn(wire)
+        app.key_drag_window(mut o.w.s)
+        let .Some(sent) = o.w.s.sharing.key_drag.out else { o.end(); assert false; return }
+        assert !want.is_empty() && sent.with_bytes(|b| std.bytes.eq(b, want)) == .Some(true)
+        app.key_drag_ended(mut o.w.s, o.w.s.sharing.key_drag.n)
+        o.end()
+    }
+}

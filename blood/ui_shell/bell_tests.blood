@@ -37,3 +37,13 @@ test "it rings from another thread" { provide { std.os.Libc, std.tasks.PoolTasks
     scope { let t: std.tasks.Task<(), std.tasks.NoError> = fork { b.ring() }; t.join_ok() }
     assert waits(b)
 } }
+
+test "idle network wakes survive a display tick and coalesce once" { provide { std.os.Libc } {
+    let .Some(b) = Bell.new() else { assert false; return }
+    assert !b.take_signal()
+    b.ring()
+    b.ring()
+    assert b.take_signal() && !b.take_signal()
+    b.ring()
+    assert b.take_signal() && !waits(b)
+} }

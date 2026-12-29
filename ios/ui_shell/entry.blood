@@ -1,16 +1,20 @@
 // Vulti's iPhone app: the screens of blood/ui_app on the toolkit's BloodView (pkg/ui/ios, branch vulti/ui-ios), over the Blood core. It takes the
 // place of blood/ui_app/main.blood, whose loop is a desktop window's; workspace.sh puts it there. As android/ui_shell/entry.blood, from which it comes.
 //
-// EXPERIMENT, for TEST VAULTS ALONE. Nothing ships; no cryptographer has read any of it. STAND-INS until they have a layer of their own: the
-// device's keys lie in a file of the app's folder and neither in the keychain nor in the Secure Enclave, and no other device is heard.
+// EXPERIMENT, for TEST VAULTS ALONE. Nothing ships; no cryptographer has read any of it.
+// Simulator keys are file-backed. The physical build selects Apple device keys in enclave.py.
 namespace app
 
 /// What a person sees and does.
 /// `said`: a message came, and a round of work follows it. `sized`: the room is another.
-struct Front { s: App, background: PhoneBackground = .Visible, said: bool = false, sized: bool = false, edge: ui.Insets = ui.Insets {}, w: f32 = 0.0, h: f32 = 0.0 }
+struct Front { s: App, feedback: bool = false, background: PhoneBackground = .Visible, said: bool = false, sized: bool = false, edge: ui.Insets = ui.Insets {}, w: f32 = 0.0, h: f32 = 0.0 }
 struct Phone { hold: RowHold = RowHold {}, label_clock: LabelClock = LabelClock {}, scan_clock: ScanClock = ScanClock {}, selection: Selection = Selection {}, display: DisplayLease = DisplayLease {}, front: Front, view: ui.ios.Surface<Msg>, kept: u64 }
 /// What the layers hold from one event to the next.
 struct Kept {
+    /// Local discovery for the interactive test build only. Scripts use Shelf.
+    way: Vec<road.Road>
+    logged: std.sync.Shared<std.sync.Mutex<str>>
+    identity: app.net_identity.Held
     media: Option<app.phone_media.Queue> = .None
     scripted: bool = false
     folder: str
@@ -213,6 +217,16 @@ fn clear_temporary() needs { PhoneSheets, std.sys.Fs, std.os.Libc } {
             std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| {
                 provide { std.sys.Threads.Live, ui_shell.jobs.AppleDecoder } {
                     app.phone_media.install(mut k.media, k.bell, mut k.threads)
+                    if !k.scripted {
+                        let o = way_out("iPhone", if k.bell is .Some(b) { b.raw() } else { -1 }, "")
+                        o.port = 0
+                        provide { std.Unsafe, libtailcat.Trust.System } {
+                            match move (try open_road(move o)) {
+                                .Ok(w) => k.way.push_linear(move w),
+                                .Err(_) => std.sys.Stdio.eprintln("Pairing network unavailable"),
+                            }
+                        }
+                    }
                 }
             })
         }
@@ -220,7 +234,7 @@ fn clear_temporary() needs { PhoneSheets, std.sys.Fs, std.os.Libc } {
     }
 }
 /// Each export is these three lines, so that a test can have what is below.
-fn opened(begun: [u8]) -> u64 needs { std.sys.Fs, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
+fn opened(begun: [u8]) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Fs, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
     let told = std.text.from_utf8_slice(begun) ?? return 0
     let line = told.split("\n")
     let scripted = line.len() == 6 && line[5] == "script"
@@ -243,6 +257,9 @@ fn opened(begun: [u8]) -> u64 needs { std.sys.Fs, std.sys.Random, std.os.Libc, s
     }
     let kept = match std.hot.try_box_new_shared<Kept>(Kept {
         folder: folder.clone()
+        way: Vec.new_linear<road.Road>()
+        logged: std.sync.Shared.new_mutex<str>("")
+        identity: app.net_identity.Held { may_keep: false }
         scripted: scripted
         version: if line.len() >= 5 { line[4].clone() } else { "" }
         keys: move keys
@@ -272,6 +289,7 @@ service BarMaterial {
 }
 layer PhoneBar: BarMaterial needs { std.os.Libc, std.Unsafe } {
     fn apply(f: Front, mut v: ui.View<Msg>) -> bool {
+        if phone_scanner(f.s) { return provide { apple_glass.Kit, objc.Runtime } { apple_glass.sync(true, .None) } }
         // Retire attached glass too when the preference changes mid-session.
         if provide { DisplayKit } { DisplayKit.reduce_transparency() } {
             return provide { apple_glass.Kit, objc.Runtime } { apple_glass.sync(true, .None) }
@@ -291,11 +309,11 @@ pub fn phone_event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still
         flags
     }
 }
-fn event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
+fn event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 needs { std.sys.Net, std.sys.Stdio, ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
     provide { PlainBar, WalkActions, WalkSheets } { event_drawing(h, kind, mods, a, b, now, still, text) }
 }
 
-fn event_drawing(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 needs { BarMaterial, PhoneSheets, PhoneActions, ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
+fn event_drawing(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 needs { std.sys.Net, std.sys.Stdio, BarMaterial, PhoneSheets, PhoneActions, ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
     let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns: now }
     let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
     std.hot.with_box_mut<Kept, u32>(at, |mut k: Kept| -> u32 {
@@ -314,12 +332,19 @@ fn event_drawing(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: 
                 // Only the explicit simulator script and the headless rig
                 // exchange frames through their disposable fixture folder.
                 let held = d.hold.consumed
+                d.front.feedback = false
                 let flags = if k.scripted {
                     provide { app.link.Shelf("$folder/link", "This device") } { turn(mut d, h, ev, text, still, bell, notices) }
+                } else if !k.way.is_empty() {
+                    provide { app.net_identity.Paper(folder.clone()) } {
+                        provide { app.link.Real(k.way[0], k.identity, app.net_identity.test_store(), k.logged) } {
+                            turn(mut d, h, ev, text, still, bell, notices)
+                        }
+                    }
                 } else {
                     provide { app.link.Offline("This device") } { turn(mut d, h, ev, text, still, bell, notices) }
                 }
-                if !k.scripted && !held && d.hold.consumed && d.front.background == .Visible {
+                if !k.scripted && ((!held && d.hold.consumed) || (d.front.feedback && (ev.kind == ui.engine.EV_UP || ev.kind == ui.engine.EV_A11Y_ACTION))) && d.front.background == .Visible {
                     let _ = PhoneActions.menu_feedback()
                 }
                 if k.media is .Some(q) && ev.kind == ui.engine.EV_TICK {
@@ -328,6 +353,7 @@ fn event_drawing(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: 
                             let r = p.rect
                             let c = p.clip
                             PhoneSheets.place(layer, ui_shell.show.ScanFrame {
+                                mode: if d.front.s.screen == .CheckScan { 2 } else if d.front.s.items.eye.scans(.Transfer) { 3 } else { 1 }
                                 rect: ui_shell.show.ScanRect { x: r.x, y: r.y, w: r.w, h: r.h }
                                 clip: ui_shell.show.ScanRect { x: c.x, y: c.y, w: c.w, h: c.h }
                                 alpha: p.alpha, radius: p.radii.tl
@@ -400,6 +426,8 @@ fn phone_input(mut d: Phone, ev: ui.engine.HostEvent, text: [u8]) {
         d.front.s.position_menu(r.x + r.w / 2.0 - d.front.edge.left, r.y + r.h / 2.0 - d.front.edge.top)
     }
     if ev.kind == ui.engine.EV_DOWN {
+        d.front.s.wave.left = d.front.edge.left
+        d.front.s.wave.top = d.front.edge.top
         if d.front.s.menu == 0 && d.front.s.items.rows.menu.is_none() {
             d.front.s.position_menu(ev.a.to_f32() / 16.0 - d.front.edge.left, ev.b.to_f32() / 16.0 - d.front.edge.top)
         }
@@ -425,7 +453,32 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
         d.hold.cancel()
         match ev.a {
             // As `.Look` of the desktop's loop: what was drawn for the other look is drawn again.
+            8 => if text.len() <= LINK_MOST {
+                if (try std.text.from_utf8_slice(text)) is .Ok(link) {
+                    say_to(mut d, .Sys { ev: .OpenLink { link: move link } })
+                }
+            }
+            6 | 7 => if d.front.background == .Visible && !d.front.s.asked_over() && d.front.s.items.eye.camera.is_some() {
+                match d.front.s.items.eye.to {
+                    .Way => if d.front.s.screen == .CheckScan {
+                        if ev.a == 6 { say_to(mut d, .ScanCheck { on: false }) }
+                    } else if ev.a == 6 { say_to(mut d, .Done) }
+                    else if !d.front.s.is_reading() { say_to(mut d, .Sharing { msg: .ChooseImage }) }
+                    .Form { what } => if ev.a == 6 { say_to(mut d, .Cancel) }
+                    else if !d.front.s.items.scanning { say_to(mut d, .Items { msg: .ScanPicture { what } }) }
+                    _ => ()
+                }
+                // The native X / Done control sits 18 and 12 pt inside
+                // the safe area. Its tap never reached the Metal view.
+                if ev.a == 6 && d.front.s.wave.live && d.front.s.wave.back {
+                    d.front.s.wave.x = 42.0 / std.num.max(42.0, d.front.s.w)
+                    d.front.s.wave.y = 36.0 / std.num.max(36.0, d.front.s.tall)
+                }
+            }
             FOREGROUND => {
+                d.front.s.items.scans.suspended = false
+                if d.front.s.screen == .Scanning && d.front.s.items.scans.waits.is_some() { d.front.s.rest() }
+                eye_of_scan(mut d.front.s)
                 if d.front.background.advance(d.front.s.in_flow(), true) { queue_lock(notices) }
             }
             DARK | LIGHT => {
@@ -448,10 +501,16 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
     if ev.kind == ui.engine.EV_TICK {
         if std.mem.replace(mut d.front.sized, false) { sized(mut d) }
         // First of all: what comes after this rings again.
-        if bell is .Some(b) { b.quiet() }
+        // A wake schedules a frame only. Idle paired devices also need a network turn.
+        if bell is .Some(b) { if b.take_signal() { d.front.s.rang = true } }
+        else if d.front.background == .Visible && d.front.s.has_main { d.front.s.rang = true }
         d.front.s.heed()
         if move d.selection.take() is .Some(b) { say_to(mut d, .Image { bytes: move b }); d.front.said = true }
         let visible = d.front.background == .Visible
+        if visible && d.front.s.motion_active() {
+            d.front.s.advance_motion(ev.t_ns)
+            d.view.window.invalidate()
+        }
         let label_due = d.label_clock.due(visible, d.front.s.ticks(), d.front.s.now)
         let scan_due = d.scan_clock.due(visible, d.front.s.items.eye.camera.is_some(), ev.t_ns)
         let work_due = std.mem.replace(mut d.front.said, false) || !d.front.s.todo.is_empty() || d.front.s.heeding || std.mem.replace(mut d.front.s.rang, false) || d.front.s.looks() || scan_due
@@ -482,8 +541,10 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
     }
     let r = d.view.requests(d.view.typing(), false)
     // Clock labels need ticks only on a visible screen. Workers ring the bell.
-    if d.hold.pending.is_some() || d.front.said || d.front.sized || !d.front.s.todo.is_empty() || d.front.s.heeding || d.front.s.polls() || (bell is .None && d.front.s.waits()) || (d.front.background == .Visible && d.front.s.ticks()) { r = r | ui.ios.REQ_WANTS_FRAME }
-    if d.front.s.menu != 0 || d.front.s.items.rows.menu.is_some() || (d.front.s.screen != .Locked && (d.front.s.screen != .Unlocked || !d.front.s.path.is_empty() || d.front.s.sheet != .None)) { r = r | ui.ios.REQ_BACK }
+    if d.hold.pending.is_some() || d.front.said || d.front.sized || !d.front.s.todo.is_empty() || d.front.s.heeding || d.front.s.polls() || (bell is .None && (d.front.s.waits() || (d.front.background == .Visible && d.front.s.has_main))) || (d.front.background == .Visible && (d.front.s.ticks() || d.front.s.motion_active())) { r = r | ui.ios.REQ_WANTS_FRAME }
+    if d.front.s.menu != 0 || d.front.s.items.rows.menu.is_some() || d.front.s.sheet != .None ||
+        (d.front.s.screen == .Locked && d.front.s.using_get()) ||
+        (d.front.s.screen != .Locked && (d.front.s.screen != .Unlocked || !d.front.s.path.is_empty() || d.front.s.finding)) { r = r | ui.ios.REQ_BACK }
     r
 }
 
@@ -506,12 +567,58 @@ fn sized(mut d: Phone) {
     say_to(mut d, .Size { info })
 }
 
-fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> { let k = move c; f.said = true; on(mut f.s, move m, mut k); move k }
+fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> { let k = move c
+    f.said = true
+    match m {
+        .Type { .. } | .Edit { .. } | .Secret { .. } | .Wheel { .. } | .Now { .. } | .MenuAt { .. } | .RevealRow { .. } => ()
+        _ => f.feedback = true
+    }
+    on(mut f.s, move m, mut k)
+    move k }
 
 /// The app inside the bars, the cutout and the keyboard; behind them its colour, a sheet's dim, or the home screen's grid.
 fn picture_of(f: Front, mut v: ui.View<Msg>) { paint_phone(f, mut v, false) }
 
+// The native preview sits above Metal. Reserve its final edge-to-edge slot
+// on the very first draw, before AVFoundation has returned a session.
+// Leave the shared permission and error screens available if opening fails.
+fn phone_scanner(s: App) -> bool {
+    (s.screen == .Scanning || s.screen == .CheckScan || s.items.eye.sheet().is_some())
+        && s.items.eye.no == .None && !s.asked_over()
+}
+
+fn paint_scanner(f: Front, mut v: ui.View<Msg>) {
+    let s = f.s
+    let e = f.edge
+    let check = s.screen == .CheckScan
+    let transfer = s.items.eye.scans(.Transfer)
+    let white = ui.Color.from_rgb(0xFFFFFF, 1.0)
+    let black = ui.Color.from_rgb(0, 1.0)
+    let cancel = if check { Msg.ScanCheck { on: false } } else if s.screen == .Scanning { Msg.Done } else { Msg.Cancel }
+    v.stack("viewfinder", ui.Box { style: v.style(ui.Style { bg: .Some(black), transition: .Snap }), w: .Fill, h: .Fill }) { mut v =>
+        v.key(.Escape, ui.Mods {}, cancel.clone())
+        v.surface_styled("picture", app.host.CAMERA_SLOT, .Fill, .Fill, v.style(ui.Style { transition: .Snap }))
+        // Match the native controls exactly during startup. They stay usable
+        // before the preview arrives, including when motion is reduced.
+        v.col("controls", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: e.left+18.0, right: e.right+18.0, top: e.top+12.0, bottom: e.bottom+16.0 } }) { mut v =>
+            v.row("top", ui.Box { w: .Fill, h: .Fixed { pt: 48.0 } }) { mut v =>
+                app.look.icon_as(mut v, "exit", s.t(if transfer { "Done" } else { "Cancel" }), if transfer { "checkmark" } else { "xmark" }, white, .Button, move cancel, "", 48.0, 17.0, 1u8, 48.0)
+            }
+            v.row("wait", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+                if s.items.eye.camera.is_none() && !s.still { ui.kit.spinner(mut v, "busy", 20.0, white); v.decorative() }
+            }
+            if !check {
+                v.row("bottom", ui.Box { w: .Fill, h: .Fixed { pt: 48.0 }, justify: .End }) { mut v =>
+                    let choose = if s.items.eye.sheet() is .Some(what) { Msg.Items { msg: .ScanPicture { what } } } else { Msg.Sharing { msg: .ChooseImage } }
+                    app.look.icon_as(mut v, "photo", s.t("Choose image"), "photo", white, .Button, move choose, "", 48.0, 17.0, 1u8, 48.0)
+                }
+            }
+        }
+    }
+}
+
 fn paint_phone(f: Front, mut v: ui.View<Msg>, native: bool) {
+    if phone_scanner(f.s) { paint_scanner(f, mut v); return }
     let c = app.look.ink(f.s.dark)
     let pad = ui.Insets { left: f.edge.left, top: f.edge.top, right: f.edge.right, bottom: f.edge.bottom }
     v.stack("phone", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(if native { ui.Color.clear() } else { c.surface }) }) }) { mut v =>
@@ -533,6 +640,12 @@ fn paint_phone(f: Front, mut v: ui.View<Msg>, native: bool) {
             draw_bar(f.s, mut v, native)
             v.within(ui.Size { w: f.w, h: f.h })
         }
+        if pad.bottom > 0.0 && f.s.iphone_list() && f.s.screen == .Unlocked && f.s.path.is_empty() && f.s.sheet == .None && !f.s.center_search() && !f.s.own.software {
+            v.col("homeEdge", ui.Box { h: .Fill, justify: .End }) { mut v =>
+                v.rect("fill", ui.Box { style: v.style(ui.Style { bg: .Some(app.look.dock(c)) }), h: .Fixed { pt: pad.bottom } })
+                v.decorative()
+            }
+        }
         under_bars(f, mut v, c)
     }
 }
@@ -553,15 +666,16 @@ fn under_bars(f: Front, mut v: ui.View<Msg>, c: app.look.Ink) {
     let e = f.edge
     if e.left + e.top + e.right + e.bottom <= 0.0 { return }
     let dim = dimmed(v)
-    let grid = !dim && f.s.screen == .Locked
+    let grid = !dim && f.s.screen == .Locked && !f.s.using_get()
     if !dim && !grid { return }
     // The lines over every screen are not under a sheet's dim either (the sheet lies in the room below them): the dim goes over both. The
     // one that says where the device's key is has no ground of its own: the grid goes through it.
-    let top = e.top + f.s.software_high() + (if dim { f.s.trouble_high() } else { 0.0 })
+    let top = e.top + (if dim { 0.0 } else { f.s.trouble_high() })
     // Where the screens' own grid has its lines (`lattice`, screens/way_in.blood), on the surface.
-    let (x0, y0) = (e.left + f.s.w / 2.0 % 40.0, e.top + f.s.software_high() + f.s.trouble_high() + f.s.h / 2.0 % 40.0)
-    let ink = if dim { ui.Color.from_rgb(0, 0.35) } else { c.primary.with_alpha(if f.s.dark { 0.06 } else { 0.08 }) }
-    let mid = std.num.max(f.h - top - e.bottom, 0.0)
+    let (x0, y0) = (e.left + f.s.w / 2.0 % 40.0, e.top + f.s.trouble_high() + f.s.h / 2.0 % 40.0)
+    let ink = if dim { app.look.mixed(c.surface, c.primary, 0.055) } else { c.primary.with_alpha(if f.s.dark { 0.06 } else { 0.08 }) }
+    let bottom = e.bottom + (if dim { 0.0 } else { f.s.software_high() })
+    let mid = std.num.max(f.h - top - bottom, 0.0)
     v.col("bars", ui.Box.fill()) { mut v =>
         bar(mut v, "top", f.w, top, x0, y0, dim, ink)
         v.row("mid", ui.Box.fill()) { mut v =>
@@ -569,7 +683,7 @@ fn under_bars(f: Front, mut v: ui.View<Msg>, c: app.look.Ink) {
             v.spacer("app", .Fill, .Fill)
             bar(mut v, "right", e.right, mid, x0 - (f.w - e.right), y0 - top, dim, ink)
         }
-        bar(mut v, "bottom", f.w, e.bottom, x0, y0 - (f.h - e.bottom), dim, ink)
+        bar(mut v, "bottom", f.w, bottom, x0, y0 - (f.h - bottom), dim, ink)
     }
 }
 
@@ -636,11 +750,20 @@ pub fn phone_close(h: u64) -> bool {
     provide { std.Unsafe, std.sys.Host, std.os.Libc } { provide { LiveSheets } { clear_temporary() } }
     provide { ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { closed(h) }
 }
-fn closed(h: u64) -> bool needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
+fn closed(h: u64) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Stdio, ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
     let _ = event(h, END, 0, 0, 0, 0, false, [])
     let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
     std.hot.box_drop<Phone>(h)
-    mac.held.end<Kept>(at, ended)
+    match std.hot.try_box_lease<Kept>(at, std.hot.box_key<Kept>()) {
+        .Claimed { value } => {
+            let (lease, k) = move value
+            ended(move k)
+            std.hot.box_retire_wipe(move lease)
+            true
+        },
+        .Invalid => false,
+        .Busy => false,
+    }
 }
 
 /// Not of the view's events: the app ends.
@@ -698,6 +821,7 @@ fn left(h: u64) {
         ui.ios.cancel(mut d.view.window)
         d.hold.cancel()
         d.selection.clear()
+        d.front.s.items.scans.suspend(d.front.s.screen == .Scanning)
         if d.front.background.leave(d.front.s.in_flow()) { d.kept } else { 0 }
     })
     if at != 0 { std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| queue_lock(k.told)) }
@@ -710,8 +834,11 @@ fn busy(h: u64) -> bool {
     std.hot.with_box_mut<Phone, bool>(h, |mut d: Phone| -> bool { d.front.s.in_flow() })
 }
 
-fn ended(move k: Kept) {
-    let Kept { media, scripted: _, folder: _, version: _, keys, table, jobs, answers, late, threads, bell: _, told } = move k
+fn ended(move k: Kept) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
+    let Kept { way, logged, identity, media, scripted: _, folder: _, version: _, keys, table, jobs, answers, late, threads, bell: _, told } = move k
+    Vec.drain_with(move way) { move w => road.Road.close(move w) }
+    identity.wipe()
+    std.sync.Shared.release_mutex<str>(move logged)
     // The threads end what they are at, and then find nothing more.
     if media is .Some(q) { app.phone_media.close(q) }
     jobs.with({ j => std.sync.Channel.close(j) })

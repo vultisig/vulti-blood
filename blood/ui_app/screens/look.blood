@@ -35,7 +35,7 @@ pub fn ink(dark: bool) -> Ink {
             primary: rgb(0xFF4A55), on_primary: rgb(0x26000A), container: rgb(0x7A1020), on_container: rgb(0xFFDAD9)
             surface: rgb(0x120809), text: rgb(0xEFD5D7), soft: rgb(0xB39C9E), line: rgb(0x503A3C)
             card: rgb(0x1E1112), high: rgb(0x251617), error: rgb(0xF0A0F5), review: rgb(0xFFB951), green: rgb(0x6DD58C), decoy: rgb(0xA8BCE8)
-            box: rgb(0x190F10), rule: rgb(0x241B1C), raised: rgb(0x26191B), word: rgb(0xDBD9DA), dim: rgb(0x979292), note: rgb(0x948F8F)
+            box: rgb(if app.this_os.OS == .Ios { 0x281D1F } else { 0x190F10 }), rule: rgb(if app.this_os.OS == .Ios { 0x433839 } else { 0x241B1C }), raised: rgb(0x26191B), word: rgb(if app.this_os.OS == .Ios { 0xFAF7F7 } else { 0xDBD9DA }), dim: rgb(0x979292), note: rgb(0x948F8F)
             faint: rgb(0x524A4B), track: rgb(0x2C2122), notch: rgb(0x403637), picked: rgb(0xFF4F59), on_picked: rgb(0xFFFDFD), pale: rgb(0x261214), bar: rgb(0x222325), shine: rgb(0x473033)
             head: rgb(0x1F2224), foot: rgb(0x24282A), edge: rgb(0x393D3F), quiet: rgb(0x302A2C), off: rgb(0x83393D), idle: rgb(0x2E2626), round: rgb(0xFF2C4B), on_round: rgb(0xFFCDDA)
         }
@@ -86,6 +86,9 @@ pub fn system_blue() -> ui.Color { ui.Color.from_rgb(0x007AFF, 1.0) }
 
 pub fn theme(dark: bool) -> ui.tokens.Theme { if dark { .Dark } else { .Light } }
 
+/// One surface under sync status, Search and the home indicator.
+pub fn dock(c: Ink) -> ui.Color { mixed(c.box, c.bar, 0.56) }
+
 pub const BODY: f32 = 13.0
 pub const CALLOUT: f32 = 12.0
 /// `.subheadline`.
@@ -95,13 +98,19 @@ pub const SMALL: f32 = 10.0
 pub const TITLE: f32 = 17.0
 
 /// How high SwiftUI makes a line of the system's face on a Mac: whole points, one more than the face's own in most sizes.
-pub fn line_of(pt: f32) -> f32 {
+pub fn phone_point(base: f32) -> f32 {
+    if app.this_os.OS != .Ios || base < 9.0 || base > 22.0 { return base }
+    if base < 12.0 { base + 3.0 } else if base <= 14.0 { base + 4.0 } else if base < 19.0 { base + 3.0 } else { base + 2.0 }
+}
+
+pub fn line_of(base: f32) -> f32 {
+    let pt = phone_point(base)
     if pt >= 26.0 { std.f32.round(pt * 1.19) } else if pt >= 22.0 { std.f32.round(pt * 1.18) } else if pt >= 17.0 { std.f32.round(pt * 1.21 * 2.0 - 0.3) / 2.0 } else if pt >= 15.0 { std.f32.round(pt * 1.25) } else { std.f32.round(pt) + 3.0 }
 }
 
 pub fn font(pt: f32, face: u8) -> ui.Font { font_at(pt, face, .Left) }
 
-pub fn font_at(pt: f32, face: u8, align: ui.TextAlign) -> ui.Font { ui.Font { line_height: line_of(pt), trim_line_height: false, ..ui.Font.aligned(pt, face, align) } }
+pub fn font_at(pt: f32, face: u8, align: ui.TextAlign) -> ui.Font { ui.Font { line_height: line_of(pt), trim_line_height: false, ..ui.Font.aligned(phone_point(pt), face, align) } }
 
 /// `text` cut to `width` with an ellipsis: `View.text` has none of its own.
 pub fn fit<Msg>(mut v: ui.View<Msg>, text: str, f: ui.Font, width: f32) -> str {
@@ -304,7 +313,11 @@ pub fn icon_as<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: 
         if !help.is_empty() { v.describe_help(help) }
         v.row("face", ui.Box { style: face_of(mut v), h: .Fill, align: .Center, justify: .Center }) { mut v =>
             v.decorative()
-            symbol_as(mut v, "icon", sign, pt, weight, color)
+            if key == "copy" || key == "eye" {
+                v.swap("change", sign, if key == "copy" { ui.Swap.pop() } else { ui.Swap.fade() }) { mut v =>
+                    symbol_as(mut v, "icon", sign, pt, weight, color)
+                }
+            } else { symbol_as(mut v, "icon", sign, pt, weight, color) }
         }
     }
 }
@@ -344,14 +357,15 @@ pub fn section<Msg>(mut v: ui.View<Msg>, key: str, title: str, c: Ink, body: |mu
 
 /// `over`: what is kept over a heading besides the 10 between two boxes; none for the first of a page.
 @inline
-pub fn section_at<Msg>(mut v: ui.View<Msg>, key: str, title: str, over: f32, c: Ink, sign: str = "", body: |mut ui.View<Msg>| -> ()) {
+pub fn section_at<Msg>(mut v: ui.View<Msg>, key: str, title: str, over: f32, c: Ink, sign: str = "", inset: f32 = 10.0, body: |mut ui.View<Msg>| -> ()) {
+    let phone = app.this_os.OS == .Ios
     // A heading has 30 over it, the page's 10 among them, and 10 under it (reports/handoff/mac/ui/reference-mac.md).
     v.col(key, ui.Box { gap: 10.0, pad: ui.Insets { left: 0.0, top: if title.is_empty() { 0.0 } else { over }, right: 0.0, bottom: 0.0 } }) { mut v =>
-        if !title.is_empty() { v.row("head", ui.Box { h: .Fixed { pt: if sign.is_empty() { 16.0 } else { 17.8 } }, align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
+        if !title.is_empty() { v.row("head", ui.Box { h: .Fixed { pt: if phone { line_of(BODY) } else if sign.is_empty() { 16.0 } else { 17.8 } }, align: .Center, pad: ui.Insets.xy(if phone { 20.0 } else { 10.0 }, 0.0) }) { mut v =>
             // A `Label` in a heading.
             if !sign.is_empty() { v.row("sign", ui.Box { w: .Fixed { pt: 22.5 }, h: .Hug }) { mut v => v.row("in", ui.Box { w: .Fixed { pt: std.num.max(sign_box(sign, BODY, 2u8).0 - 3.0, 4.0) }, h: .Hug, justify: .Center }) { mut v => symbol_as(mut v, "s", sign, BODY, 2u8, c.word) } } }
-            say(mut v, "title", title, BODY, ui.FACE_SEMIBOLD, c.word); v.describe_heading() } }
-        let st = v.style(ui.Style { bg: .Some(c.box), corners: .Squircle, radius: BOX_ROUND, pad: ui.Insets.xy(10.0, 0.0) })
+            say(mut v, "title", title, BODY, ui.FACE_SEMIBOLD, if phone { c.dim } else { c.word }); v.describe_heading() } }
+        let st = v.style(ui.Style { bg: .Some(c.box), corners: .Squircle, radius: if phone { 26.0 } else { BOX_ROUND }, pad: ui.Insets.xy(if phone && inset == 10.0 { 20.0 } else { inset }, 0.0) })
         v.col("rows", ui.Box { style: st }) { mut v => body(mut v) }
     }
 }

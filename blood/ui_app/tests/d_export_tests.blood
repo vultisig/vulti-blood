@@ -103,7 +103,7 @@ test "a vault on two devices: a new code by both; both end open on the new keys 
 /// Opens the vault with this device and the code.
 fn by_code(mut o: app.setup_screens_tests.One, code: str, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
     o.scan(code, wire)
-    // Where the page puts the cursor is where the field is, also under the line that says "software key".
+    // Where the page puts the cursor is where the field is, also with the software key footer.
     for f in o.w.fields() { if f.text == "Passphrase" && f.id != o.w.s.field_id(app.PHRASE).bits { return "the cursor goes elsewhere" } }
     if o.kind() != "emergencyopen" { return "no code: ${o.kind()}" }
     assert o.w.type_into("Passphrase", PHRASE) == "" && o.w.type_into("Vault name", NAME) == ""

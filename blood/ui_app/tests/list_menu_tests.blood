@@ -83,3 +83,57 @@ test "a folder menu stays inside each viewport and AppKit owns its own popup" {
         assert face.h == (if os.phone() { 48.0 } else { 28.0 })
     }
 }
+
+test "vault symbols follow stored labels, filters and methods and preserve selection" {
+    let s = App.new(app.words.Words.english())
+    let symbols: Vec<str> = []
+    for name in vault.LABELS {
+        let glyph = label_symbol(name)
+        assert !glyph.is_empty() && glyph != "tag" && !symbols.contains(glyph)
+        symbols.push(glyph)
+    }
+    s.sheet = .Login { id: "" }
+    s.label = "own"
+    let labels = label_choices(s)
+    let ticks: u64 = 0
+    for x in labels {
+        if x.ticked { ticks += 1; assert x.sign == "tag" && x.key != "own" && x.name == "own" }
+        assert !x.sign.is_empty()
+    }
+    assert ticks == 1 && labels[0].sign == "tag.slash"
+    s.sheet = .None
+    s.shown.filter = true
+    s.shown.retired = true
+    for _ in KIND_NAMES { s.shown.counts.push(1); s.shown.held.push(true) }
+    for by in 0..5 { s.ways.push(app.listing.Way { by: by.to_u8(), key: "", shown: "", count: 1 }) }
+    for menu in [MENU_SORT, MENU_KIND, MENU_MORE, MENU_WAYS, MENU_FACTOR, MENU_UPLOAD] {
+        s.menu = menu
+        for x in menu_choices(s) {
+            if x.on { assert !x.sign.is_empty() }
+            assert x.key != "inbox"
+        }
+    }
+    s.kind = list_model.CARDS
+    assert s.filter_symbol() == "line.3.horizontal.decrease.circle.fill"
+}
+
+test "vault symbols give narrow menu rows one touch target and a visible checkmark" {
+    let s = App.new(app.words.Words.english())
+    s.words.os = .Ios
+    s.w = 320.0
+    s.h = 640.0
+    s.menu = MENU_LABEL
+    let scene = ui.Scene.open<Msg>(1024, s.w, s.h)
+    let sh = ui.FakeShell {}
+    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_folder_choices)
+    let row = ui.key("menu").child("place").child("items").child("all").child("none")
+    let face = row.child("label")
+    let r = scene.rect_of(row.child("do")) ?? ui.Rect.zero()
+    assert r.h == 48.0 && r.w > 250.0
+    let .Some(id) = scene.control(row.child("do")) else { assert false; return }
+    for at in [face.child("glyph"), face.child("mark")] {
+        let .Some(g) = scene.rect_of(at) else { assert false; return }
+        assert g.w > 0.0 && g.x >= r.x && g.x+g.w <= r.x+r.w
+        assert scene.pick(.Control, g.x+g.w*0.5, g.y+g.h*0.5) == .Some(id)
+    }
+}

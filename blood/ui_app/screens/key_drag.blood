@@ -63,7 +63,7 @@ fn make_key_file(mut s: App, n: u32) {
 fn key_file_of(move code: str, move picture: Option<app.keys.Pixels>) -> Vec<u8> {
     let t = move code
     defer std.text.zeroize(mut t)
-    if move picture is .Some(p) { let x = move p; defer x.rgba.zeroize(); return app.device.png_of(x) ?? [] }
+    if move picture is .Some(p) { return app.device.png_owned(move p) ?? [] }
     app.device.code_png(t) ?? []
 }
 

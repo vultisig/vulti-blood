@@ -153,21 +153,24 @@ pub fn App.link_line(s: App) -> str {
 }
 /// `LinkStatus` (Common.swift 219): a dot and whom it is linked to, and when that last brought something. A press shows the
 /// code again, for one more device (VaultViews.swift 611).
-fn link_status(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+fn link_status(s: App, mut v: ui.View<Msg>, c: app.look.Ink, room: f32, balance: f32) {
     let line = s.link_line()
     let to = if line.is_empty() { s.t("Not linked") } else { s.words.with("Linked to {0}", [line]) }
     let at = if s.sharing.linked_said.is_empty() { "" } else { s.words.with("Synced {0}", [s.sharing.linked_said.clone()]) }
+    let font = app.look.font(app.look.SMALL, ui.FACE_REGULAR)
+    let left = if std.num.max(v.measure_text(to, font) + 14.0, v.measure_text(at, font)) <= room - balance - 8.0 { balance } else { 0.0 }
+    let wide = std.num.max(24.0, room - left - 8.0)
     v.stack("link", ui.Box { w: .Fill, h: .Fill }) { mut v =>
         let st = v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
         v.button_box("do", if at.is_empty() { to.clone() } else { "$to, $at" }, .Fill, .Fill, st, .Sharing { msg: .LinkCode })
         v.describe_help(s.t("Shows the code your other device scans to open"))
-        v.col("face", ui.Box { h: .Fill, gap: 1.0, align: .Center, justify: .Center }) { mut v =>
+        v.col("face", ui.Box { h: .Fill, gap: 1.0, align: .Center, justify: .Center, pad: ui.Insets { left, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
             v.row("to", ui.Box { w: .Hug, gap: 6.0, align: .Center }) { mut v =>
                 v.rect("dot", ui.Box { style: v.style(ui.Style { bg: .Some(if s.sharing.linked.is_empty() { c.soft } else { c.green }), radius: 4.0 }), w: .Fixed { pt: 8.0 }, h: .Fixed { pt: 8.0 } })
-                app.look.say(mut v, "t", app.look.fit(mut v, to, app.look.font(app.look.SMALL, ui.FACE_REGULAR), s.w - 48.0), app.look.SMALL, ui.FACE_REGULAR, c.text)
+                app.look.say(mut v, "t", app.look.fit(mut v, to, font, wide - 14.0), app.look.SMALL, ui.FACE_REGULAR, c.text)
                 v.decorative()
             }
-            if !at.is_empty() { app.look.say(mut v, "at", at, app.look.SMALL, ui.FACE_REGULAR, c.soft); v.decorative() }
+            if !at.is_empty() { app.look.say(mut v, "at", app.look.fit(mut v, at, font, wide), app.look.SMALL, ui.FACE_REGULAR, c.soft); v.decorative() }
         }
     }
 }

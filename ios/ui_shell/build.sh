@@ -10,7 +10,7 @@ die() { echo "build: $*" >&2; exit 1; }
 kind=${1:-} out=${2:?sim or device, and the folder to make}; here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd)
 case "$kind" in
     sim) sdk=iphonesimulator target=arm64-apple-ios17.4-simulator blood=ios-sim-arm64 extra=-DVB_DRIVE more="$here/drive.m" platform=iPhoneSimulator ;;
-    device) sdk=iphoneos target=arm64-apple-ios17.4 blood=ios-arm64 extra= more= platform=iPhoneOS ;;
+    device) export VB_ENCLAVE=1; sdk=iphoneos target=arm64-apple-ios17.4 blood=ios-arm64 extra= more= platform=iPhoneOS ;;
     *) die "sim or device" ;;
 esac
 case "$out" in /Applications*) die "not there" ;; esac
@@ -23,17 +23,40 @@ name=$(own NAME) id=$(own PHONE_ID); [ -n "$id" ] || id=$(own ID)
 case "$id" in org.vulti.blood|org.vulti.blood.*) ;; *) die "the id $id is not the experiment's" ;; esac
 grep -q "Name = @\"$name\"" "$here/main.m" || die "main.m has another name than own_name.blood"
 app="$out/$name.app"
+if [ "$sdk" = iphoneos ]; then sh "$here/check-device.sh" "$w"; fi
 (cd "$w" && blood build app --target "$blood" --emit staticlib --emit-header "$o/BloodApp.h" -o "$o/libapp.a")
 cc() { xcrun -sdk "$sdk" clang -target "$target" "$@"; }
 for f in "$ui/ios/BloodView.m" "$ui/mac/metal_mac.m" "$here/main.m" $more; do
     cc -std=c23 -fobjc-arc -O2 -Wall -Wextra $extra -I"$o" -I"$ui/ios" -I"$ui/mac" -I"$ui" -c "$f" -o "$o/$(basename "$f" .m).o"
 done
 rm -rf "$app"; mkdir -p "$app"
+swiftflags=
+if [ "$kind" = device ]; then
+    xcrun -sdk iphoneos swiftc -target "$target" -parse-as-library -O -c "$root/mac/ui-shell/keys/DeviceKeys.swift" -o "$o/DeviceKeys.o"
+    swiftflags="-L$(dirname "$(xcrun -f swiftc)")/../lib/swift/iphoneos -L$(xcrun -sdk iphoneos --show-sdk-path)/usr/lib/swift -framework LocalAuthentication -framework CryptoKit -framework Security"
+fi
+if [ "$kind" = sim ] && [ -n "${VB_SIM_EXT:-}" ]; then
+    test "$id" = org.vulti.blood || die "unexpected simulator identifier"
+    cp -R "$VB_SIM_EXT/PlugIns" "$VB_SIM_EXT/Frameworks" "$app/"
+    for ext in "$app"/PlugIns/*.appex; do
+        plutil -replace CFBundleVersion -string 41 "$ext/Info.plist"
+        codesign --force --sign - "$ext"
+    done
+    python3 - "$VB_SIM_EXT/work/VultiAutoFill.entitlements" "$o/sim.plist" <<'PYENT'
+import sys,plistlib
+p=plistlib.load(open(sys.argv[1],'rb'))
+assert p['application-identifier']=='243DQ8379V.org.vulti.blood.autofill'
+p['application-identifier']='243DQ8379V.org.vulti.blood'
+p['keychain-access-groups'].insert(0,p['application-identifier'])
+plistlib.dump(p,open(sys.argv[2],'wb'))
+PYENT
+    swiftflags="-Wl,-sectcreate,__TEXT,__entitlements,$o/sim.plist"
+fi
 objects=$(cd "$o" && ls ./*.o)
 # Smaller, with no other code in it (reports/handoff/ios/opt-1.md): local names and the table of where functions start go, equal functions are one.
 # VB_DEBUG=1 leaves both that and `strip` out, for a build that a debugger and a crash report can read.
 small="-Wl,-x -Wl,-deduplicate -Wl,-no_function_starts"; [ -z "${VB_DEBUG:-}" ] || small=
-(cd "$o" && cc -fobjc-arc -Wl,-dead_strip $small $objects libapp.a -framework UIKit -framework Foundation -framework Metal -framework QuartzCore -framework CoreText -framework CoreGraphics \
+(cd "$o" && cc -fobjc-arc -Wl,-dead_strip $small $objects libapp.a $swiftflags -framework UIKit -framework Foundation -framework Metal -framework QuartzCore -framework CoreText -framework CoreGraphics \
     -framework QuickLook -framework PhotosUI -framework AuthenticationServices -framework PDFKit -framework Vision -framework UserNotifications -framework AVFoundation -framework CoreMedia -framework ImageIO -framework UniformTypeIdentifiers -framework CoreVideo -framework IOSurface -o "$app/vulti-blood")
 if [ -n "${WORDS:-}" ]; then
     python3 "$root/blood/i18n/pack.py" "$WORDS" "$app/words.pack"
@@ -61,12 +84,16 @@ cat > "$app/Info.plist" <<P
 <key>CFBundleIdentifier</key><string>$id</string>
 <key>CFBundleName</key><string>$name</string>
 <key>CFBundleDisplayName</key><string>Vulti Blood</string>
+<key>CFBundleURLTypes</key><array><dict><key>CFBundleTypeRole</key><string>Editor</string><key>CFBundleURLName</key><string>$id.otpauth</string><key>CFBundleURLSchemes</key><array><string>otpauth</string></array></dict></array>
+<key>NSFaceIDUsageDescription</key><string>Confirm your identity to unlock your test vault and approve protected actions.</string>
 <key>NSCameraUsageDescription</key><string>Scan QR codes and take photos to add to Files.</string>
 <key>CFBundleExecutable</key><string>vulti-blood</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 <key>CFBundleShortVersionString</key><string>26.6</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleVersion</key><string>41</string>
+<key>NSLocalNetworkUsageDescription</key><string>Find other Vulti Blood devices on this Wi-Fi network for pairing and vault sync.</string>
+<key>NSBonjourServices</key><array><string>_vultiblood._tcp</string></array>
 <key>CFBundleSupportedPlatforms</key><array><string>$platform</string></array>
 <key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>CFBundleLocalizations</key><array><string>en</string><string>de</string><string>es</string><string>fr</string><string>it</string><string>ja</string><string>ko</string><string>nl</string><string>pl</string><string>pt-BR</string><string>zh-Hans</string></array>
@@ -80,6 +107,8 @@ cat > "$app/Info.plist" <<P
 <key>UIWindowSceneSessionRoleApplication</key><array><dict><key>UISceneConfigurationName</key><string>one</string><key>UISceneDelegateClassName</key><string>Scene</string></dict></array></dict></dict>
 </dict></plist>
 P
+xcrun --sdk "$sdk" actool "$root/mac/ui-shell/AppIcon.icon" --compile "$app" --platform "$sdk" --minimum-deployment-target 17.4 --target-device iphone --app-icon AppIcon --output-partial-info-plist "$o/icons.plist"
+/usr/libexec/PlistBuddy -c "Merge '$o/icons.plist'" "$app/Info.plist"
 plutil -lint "$app/Info.plist" >/dev/null
 # What iOS does not have, or does not want named.
 xcrun nm -u "$app/vulti-blood" | grep -E '_(SecCode|SecStaticCode|SecRequirement|IOPM|IOService|IORegister|IODeregister|IOAllow|proc_pid|NSApplication|NSWorkspace)' && die "that is macOS's"

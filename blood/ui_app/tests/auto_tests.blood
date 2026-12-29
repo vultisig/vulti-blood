@@ -496,3 +496,29 @@ test "the other device locks while this one is still opening: it opens all the s
         t.end()
     } catch { e => why(e) } }
 }
+
+test "Got it follows paired devices and merges offline topics without syncing Cancel" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(3, true)?
+        t.a.w.send(.System { msg: .Help { topic: .Unlocking } })
+        t.a.w.send(.System { msg: .HelpClose { got: true } })
+        t.b.w.send(.System { msg: .Help { topic: .Sharing } })
+        t.b.w.send(.System { msg: .HelpClose { got: true } })
+        t.b.w.send(.System { msg: .Help { topic: .Autofill } })
+        t.b.w.send(.System { msg: .HelpClose { got: false } })
+        t.rounds(3)
+        t.meet("Mac A", "Phone B")
+        t.pass(12)
+        assert !app.system.has_help(t.b.w.s, .Unlocking) && !app.system.has_help(t.a.w.s, .Sharing)
+        t.meet("Phone C", "Phone B")
+        t.pass(12)
+        assert !app.system.has_help(t.c.w.s, .Unlocking) && !app.system.has_help(t.c.w.s, .Sharing)
+        assert app.system.has_help(t.c.w.s, .Autofill)
+        provide { app.device.Memory(t.c.f) } {
+            assert app.device.Disk.read("main/help-done.json").is_some()
+            app.beside.clear()
+            assert app.device.Disk.read("main/help-done.json").is_none()
+        }
+        t.end()
+    } catch { e => why(e) } }
+}

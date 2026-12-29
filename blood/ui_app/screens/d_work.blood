@@ -41,6 +41,7 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
         let taken = std.hot.with_box<std.sync.Shared<std.sync.Mutex<app.doors.Table>>, bool>(s.system.front) { d => app.doors.was_taken(d) }
         if taken { s.system.taken = true }
     }
+    help_scope(mut s)
     read_help(mut s)
     help_once(mut s)
     browsers_turn(mut s)

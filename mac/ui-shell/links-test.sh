@@ -1,5 +1,5 @@
 #!/bin/sh
-# bundle.sh claims otpauth: links with --links alone, and never for a probe. Needs no Mac.
+# The generic build opts into setup links. Lab screens register by default. Probes never do.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 printf x > "$w/exe"
@@ -13,5 +13,5 @@ def read(p): return plistlib.load(open(f"{sys.argv[1]}/{p}/Contents/Info.plist",
 app, plain = read("with/Vulti Blood.app"), read("without/Vulti Blood.app")
 want = [{"CFBundleTypeRole": "Editor", "CFBundleURLName": "org.vulti.blood.otpauth", "CFBundleURLSchemes": ["otpauth"]}]
 ok = app.get("CFBundleURLTypes") == want and "CFBundleURLTypes" not in plain and app["CFBundleVersion"] == plain["CFBundleVersion"] == "1"
-print("otpauth: links are claimed with --links alone, and never by a probe:", "yes" if ok else "NO"); sys.exit(not ok)
+print("otpauth: links are opt-in for generic builds and never claimed by a probe:", "yes" if ok else "NO"); sys.exit(not ok)
 P

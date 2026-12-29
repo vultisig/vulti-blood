@@ -161,3 +161,121 @@ test "after any unlock, the vault's or its decoy's, and after Get's store was ma
         } }?
     } }
 }
+
+test "numbered homes keep the selected vault pinned across the app and extension" {
+    provide { std.sys.Host, std.os.Libc } { provide { ui_shell.times.Times.Plain } {
+        two() { own, group =>
+            let flat = app.places.select_home(own, group) ?? { assert false; return }
+            for n in ["0", "1"] {
+                std.sys.Fs.make_dir_all("$own/homes/$n/slots")?
+                std.sys.Fs.make_dir_all("$group/homes/$n")?
+                std.sys.Fs.write("$group/homes/$n/vault.bin", std.bytes.of_str(n))?
+                std.sys.Fs.write("$own/homes/$n/slots/a", std.bytes.of_str(n))?
+            }
+            provide { app.places.Selected(flat) } { assert !app.device.Disk.write("slots/a", b"x") }
+            std.sys.Fs.write("$group/front", b"1\n")?
+            let selected = app.places.select_home(own, group) ?? { assert false; return }
+            let panel = app.places.select_home("", group) ?? { assert false; return }
+            std.sys.Fs.write("$group/front", b"0")?
+            provide { app.places.Selected(selected.clone()) } {
+                assert app.device.Disk.read("slots/a") == .Some(b"1".to_vec())
+                assert app.device.Disk.write("blobs/b", b"blob") && there("$own/homes/1/blobs/b")
+                assert app.device.Disk.write("help.json", b"help") && there("$own/help.json")
+                assert app.device.Disk.write("main/device-name", b"device") && there("$group/device-name")
+                assert app.device.Disk.write("quick.bin", b"test") && there("$group/homes/1/quick.bin")
+                assert !app.device.Disk.write("homes/0/slots/b", b"x")
+            }
+            provide { app.places.Selected(panel) } {
+                assert app.device.Disk.read("quick.bin") == .Some(b"test".to_vec())
+                assert !app.device.Disk.write("slots/a", b"x")
+            }
+            let next = app.places.select_home(own, group) ?? { assert false; return }
+            provide { app.places.Selected(next) } {
+                assert app.device.Disk.read("main/vault.bin") == .Some(b"0".to_vec())
+                assert app.device.Disk.read("quick.bin").is_none()
+            }
+            std.sys.Fs.write("$group/homes/removing", b"1 example")?
+            assert app.places.select_home(own, group).is_none()
+            provide { app.places.Selected(selected) } { assert !app.device.Disk.write("main/vault.bin", b"x") }
+        }?
+    } }
+}
+
+test "a sole second home stays in place and an interrupted move never falls through" {
+    provide { std.sys.Host, std.os.Libc } { provide { ui_shell.times.Times.Plain } {
+        two() { own, group =>
+            std.sys.Fs.make_dir_all("$group/homes/1")?
+            std.sys.Fs.write("$group/homes/1/vault.bin", b"one")?
+            assert app.places.select_home(own, group).is_none()
+            std.sys.Fs.make_dir_all("$own/homes/1/slots")?
+            let selected = app.places.select_home(own, group) ?? { assert false; return }
+            provide { app.places.Selected(selected) } { assert app.device.Disk.read("main/vault.bin") == .Some(b"one".to_vec()) }
+            assert !there("$group/homes/0") && !there("$group/vault.bin")
+            std.sys.Fs.write("$group/front", b"../0")?
+            assert app.places.select_home(own, group).is_none()
+            std.sys.Fs.write("$group/front", b"1")?
+            std.sys.Fs.write("$group/vault.bin", b"late save")?
+            assert app.places.select_home(own, group).is_none()
+        }?
+    } }
+}
+
+test "numbered homes open a saved disposable vault and leave its original layout readable" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { provide { ui_shell.times.Times.Plain } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        two() { own, group => provide { app.device.Guarded(b.keys), app.host.Quiet } {
+            let dir = "$own/homes/1"
+            let shared = "$group/homes/1"
+            let name = "blood test one"
+            let phrase = "test phrase nine lamps"
+            let code = provide { app.places.Two(dir.clone(), shared.clone()) } {
+                let f = app.stored.find(name)?
+                let a = app.keys.alone(name, f.slot, f.decoy_slot, 1766700000)?
+                let saved = app.keys.open_code(a.seal_code(phrase)?, phrase)?
+                let made = a.commit(1766700000)?
+                a.end()
+                made.end()
+                saved
+            }
+            defer app.call.end(code)
+            let h = app.places.select_home(own, group) ?? { assert false; return }
+            provide { app.places.Selected(h.clone()) } {
+                let o = app.core_tests.opens(name, code)?
+                assert !o.stored.decoy
+                o.save(app.core_tests.login("fixture.example", "test", "local-test", "", 1766700005)?, 1766700006)?
+                o.end()
+            }
+            provide { app.places.Two(dir.clone(), shared.clone()) } {
+                let o = app.core_tests.opens(name, code)?
+                assert !o.stored.decoy && o.contents.entries.len() == 1 && o.contents.entries[0].host == "fixture.example"
+                o.end()
+            }
+            std.sys.Fs.rename(shared, "$group/retired")?
+            std.sys.Fs.make_dir_all(shared)?
+            provide { app.places.Selected(h) } {
+                assert app.device.Disk.read("main/vault.bin").is_none()
+                assert !app.device.Disk.write("main/vault.bin", b"x")
+                assert !app.device.Disk.write("slots/x", b"x")
+            }
+            assert !there("$shared/vault.bin") && !there("$own/slots") && !there("$group/vault.bin")
+        } }?
+    } }
+}
+
+test "numbered homes use the Apple roster when the old device count is stale" {
+    provide { std.sys.Host, std.os.Libc } { provide { ui_shell.times.Times.Plain } {
+        two() { own, group =>
+            provide { app.places.Two(own.clone(), group.clone()) } {
+                assert app.device.Disk.write(app.stored.ROSTER, b"1") && app.stored.main_one_device()
+                assert app.device.Disk.write(app.beside.ROSTER, b"{\"v\":1,\"device\":2,\"roster\":{\"1\":\"YQ==\",\"2\":\"Yg==\"}}")
+                assert !app.stored.main_one_device()
+                app.device.Disk.remove(app.stored.ROSTER)
+                assert app.device.Disk.write(app.beside.ROSTER, b"{\"v\":1,\"device\":2,\"roster\":{\"2\":\"Yg==\"}}")
+                assert app.stored.main_one_device()
+                assert app.device.Disk.write(app.beside.ROSTER, b"{\"v\":1,\"device\":1,\"roster\":{\"2\":\"Yg==\"}}")
+                assert !app.stored.main_one_device()
+            }
+        }?
+    } }
+}

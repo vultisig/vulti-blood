@@ -19,6 +19,7 @@ pub enum Mark {
 
 pub struct Sketch {
     marks: Vec<Mark>
+    phase: f32 = 1.0
     gold: ui.Color, soft: ui.Color, dim: ui.Color, ink: ui.Color, muted: ui.Color, paper: ui.Color, error: ui.Color
     decoy: ui.Color, shared: ui.Color
 }
@@ -53,10 +54,55 @@ fn Sketch.symbol(mut s: Sketch, name: str, at: ui.Rect, color: ui.Color) { s.mar
 
 fn Sketch.linked(mut s: Sketch, x0: f32, y0: f32, x1: f32, y1: f32) { s.marks.push(.Line { x0, y0, x1, y1, width: 2.0, ink: s.gold, dash: 8.0 }) }
 fn Sketch.together(mut s: Sketch, x0: f32, y0: f32, x1: f32, y1: f32) { s.line([(x0, y0), (x1, y1)], s.gold, 3.0) }
+/// A smooth interval of one explanatory step. The final frame is also
+/// the complete drawing used by Reduce Motion and the illustration tests.
+fn Sketch.part(s: Sketch, start: f32, end: f32) -> f32 {
+    let u = std.num.clamp((s.phase - start) / (end - start), 0.0, 1.0)
+    u*u*(3.0-2.0*u)
+}
+
+fn Sketch.pulse(mut s: Sketch, x: f32, y: f32, radius: f32, start: f32, end: f32) {
+    let p = s.part(start, end)
+    if p <= 0.0 || p >= 1.0 { return }
+    let r = radius*(0.75+0.55*p)
+    s.card(box(x-r, y-r, 2.0*r, 2.0*r), r, ui.Color.clear(), s.gold.with_alpha(0.72*(1.0-p)), 2.0)
+}
+
+fn Sketch.send_dot(mut s: Sketch, x: f32, y: f32, to_x: f32, to_y: f32, start: f32, end: f32) {
+    let p = s.part(start, end)
+    if p <= 0.0 || p >= 1.0 { return }
+    let (cx, cy) = (x+(to_x-x)*p, y+(to_y-y)*p)
+    s.disc(cx, cy, 7.0, s.gold.with_alpha(0.17))
+    s.disc(cx, cy, 3.4, s.gold)
+}
+
+fn Sketch.typed(s: Sketch, text: str, start: f32, end: f32) -> str {
+    let n = (s.part(start, end)*text.len().to_f32()).to_u64()
+    text[0..text.floor_char_boundary(std.num.min(n, text.len()))].clone()
+}
+
+fn Sketch.password_dots(mut s: Sketch, x: f32, y: f32, count: u64, space: f32, r: f32) {
+    for i in 0..count {
+        let t = 0.62 + i.to_f32()*0.036
+        let k = s.part(t, t+0.065)
+        if k > 0.0 { s.disc(x+i.to_f32()*space, y, r*k, s.gold) }
+    }
+}
+
+fn Sketch.present_key(mut s: Sketch, x: f32, y: f32, start: f32) {
+    let p = s.part(start, start+0.2)
+    if p <= 0.0 { return }
+    s.key(x, y+10.0*(1.0-p), true)
+    s.pulse(x+14.0, y, 15.0, start+0.1, start+0.34)
+}
+
 /// A dotted arrow between two steps, level.
-fn Sketch.step(mut s: Sketch, x0: f32, x1: f32, y: f32) {
-    s.linked(x0, y, x1, y)
-    s.line([(x1 - 5.0, y - 5.0), (x1, y), (x1 - 5.0, y + 5.0)], s.gold, 2.0)
+fn Sketch.step(mut s: Sketch, x0: f32, x1: f32, y: f32, start: f32 = 0.23, end: f32 = 0.41) {
+    let p = s.part(start, end)
+    if p <= 0.0 { return }
+    let tip = x0 + (x1-x0)*p
+    s.linked(x0, y, tip, y)
+    s.line([(tip - 5.0*p, y - 5.0*p), (tip, y), (tip - 5.0*p, y + 5.0*p)], s.gold, 2.0)
 }
 
 /// A Mac as wide as `w`, drawn as 110 by 80. Its screen.
@@ -138,20 +184,30 @@ fn Sketch.check(mut s: Sketch, x: f32, y: f32, r: f32, sign: str) {
     s.disc(x, y, r, s.soft)
     s.symbol(sign, box(x - r * 0.62, y - r * 0.62, r * 1.24, r * 1.24), s.gold)
 }
-fn Sketch.touch(mut s: Sketch, x: f32, y: f32, r: f32) { s.check(x, y, r, "touchid") }
+fn Sketch.touch(mut s: Sketch, x: f32, y: f32, r: f32, os: app.os.Os) {
+    s.check(x, y, r, if os == .Ios { "faceid" } else { "touchid" })
+    s.pulse(x, y, r, 0.32, 0.58)
+}
 
 /// Rows of a list: a short bar over a longer grey one each; `tagged` ones have a tag.
-fn Sketch.rows(mut s: Sketch, at: ui.Rect, count: u64, tagged: [u64], tag: str, tint: ui.Color) {
+fn Sketch.rows(mut s: Sketch, at: ui.Rect, count: u64, tagged: [u64], tag: str, tint: ui.Color, reveal: f32 = -1.0) {
     let h = at.h / count.to_f32()
     for i in 0..count {
         let y = at.y + i.to_f32() * h + h / 2.0
-        s.rect(box(at.x, y - 5.0, at.w * 0.42, 4.0), 2.0, app.look.mixed(s.paper, s.ink, 0.7))
-        s.rect(box(at.x, y + 2.0, at.w * 0.6, 3.0), 1.5, s.dim)
+        let start = reveal + i.to_f32()*0.085
+        let fill = s.part(start, start+0.15)
+        if fill <= 0.0 { continue }
+        s.rect(box(at.x, y - 5.0, at.w * 0.42 * fill, 4.0), 2.0, app.look.mixed(s.paper, s.ink, 0.7))
+        s.rect(box(at.x, y + 2.0, at.w * 0.6 * fill, 3.0), 1.5, s.dim)
         for t in tagged {
             if t != i { continue }
             let w: f32 = if tag.char_count() > 5 { 34.0 } else { 30.0 }
-            s.rect(box(at.right() - w, y - 6.0, w, 12.0), 6.0, app.look.mixed(s.paper, tint, 0.18))
-            s.text(tag, at.right() - w / 2.0, y, 7.5, tint, true, false)
+            let when = if reveal < 0.0 { 0.12 + 0.16*i.to_f32() } else { start+0.06 }
+            let k = s.part(when, when+0.18)
+            if k <= 0.0 { continue }
+            let right = at.right() + (1.0-k)*10.0
+            s.rect(box(right - w, y - 6.0, w, 12.0), 6.0, app.look.mixed(s.paper, tint, 0.18*k))
+            s.text(tag, right - w / 2.0, y, 7.5, tint.with_alpha(k), true, false)
         }
         if i + 1 < count { let z = at.y + (i + 1).to_f32() * h; s.line([(at.x, z), (at.right(), z)], s.dim, 0.75) }
     }
@@ -159,8 +215,10 @@ fn Sketch.rows(mut s: Sketch, at: ui.Rect, count: u64, tagged: [u64], tag: str, 
 
 /// A switch, 38 by 20.
 fn Sketch.toggle(mut s: Sketch, x: f32, y: f32, on: bool) {
-    s.rect(box(x, y, 38.0, 20.0), 10.0, if on { s.gold } else { app.look.mixed(s.paper, s.dim, 0.6) })
-    s.disc(if on { x + 28.0 } else { x + 10.0 }, y + 10.0, 8.0, s.paper)
+    let k = if on { s.part(0.32, 0.49) } else { 0.0 }
+    s.rect(box(x, y, 38.0, 20.0), 10.0, app.look.mixed(app.look.mixed(s.paper, s.dim, 0.6), s.gold, k))
+    s.disc(x + 10.0 + 18.0*k, y + 10.0, 8.0, s.paper)
+    if on { s.pulse(x+28.0, y+10.0, 16.0, 0.43, 0.75) }
 }
 
 /// Small grey words under the steps.
@@ -250,4 +308,46 @@ fn strokes(mut g: ui.canvas.Ctx, all: [Mark], k: f32) {
             _ => ()
         }
     }
+}
+
+/// Welcome illustration, 320 x 270. Use the same shield and system glyphs as Home.
+pub fn Sketch.welcome(mut s: Sketch, c: app.look.Ink, seconds: f32 = 0.0) {
+    for (r, a) in [(82.0f32, 0.13f32), (100.0, 0.055), (117.0, 0.09)] {
+        s.card(box(160.0-r, 135.0-r, 2.0*r, 2.0*r), r, ui.Color.clear(), app.look.mixed(c.raised, c.primary, a), 1.0)
+    }
+    s.emblem(c, 160.0, 135.0, 1.0)
+    for (name, radius, r, angle) in planets(seconds) {
+        s.badge(c, name, 160.0 + radius * std.f32.cos(angle), 135.0 + radius * std.f32.sin(angle), r, 15.0)
+    }
+}
+
+pub fn Sketch.emblem(mut s: Sketch, c: app.look.Ink, x: f32, y: f32, k: f32) {
+    s.medallion(c, x, y, 56.0*k)
+    s.paper = c.raised
+    s.shield(x-40.0*k, y-40.0*k, 80.0*k)
+}
+
+pub fn Sketch.wordmark(mut s: Sketch, x: f32, y: f32, k: f32) {
+    s.text("V U L T I", x, y, 26.0*k, s.ink, true, false)
+}
+
+// Both periods divide the two-minute clock. Share the same phase at handoff.
+pub fn planets(seconds: f32) -> Vec<(str, f32, f32, f32)> {
+    let a = seconds * 0.26179939
+    let b = seconds * 0.15707963
+    [("key.fill", 82.0, 15.0, -0.52+a), ("lock.fill", 82.0, 15.0, 1.5744+a), ("number", 82.0, 15.0, 3.6688+a),
+     ("faceid", 117.0, 16.0, 3.44-b), ("creditcard.fill", 117.0, 16.0, 5.0108-b), ("doc.fill", 117.0, 16.0, 0.2984-b), ("person.2.fill", 117.0, 16.0, 1.8692-b)]
+}
+
+fn Sketch.medallion(mut s: Sketch, c: app.look.Ink, x: f32, y: f32, r: f32) {
+    for i in 0..6 {
+        let e = (6.0 - i.to_f32()) * r * 0.041
+        s.disc(x, y + r * 0.09, r + e, c.primary.with_alpha(0.014))
+    }
+    s.disc(x, y, r, c.raised)
+}
+
+pub fn Sketch.badge(mut s: Sketch, c: app.look.Ink, name: str, x: f32, y: f32, r: f32, side: f32) {
+    if r > 0.0 { s.medallion(c, x, y, r) }
+    s.symbol(name, box(x-side*0.5, y-side*0.5, side, side), c.primary)
 }

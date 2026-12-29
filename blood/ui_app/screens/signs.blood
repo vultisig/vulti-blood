@@ -119,7 +119,8 @@ const SIGNS: [(str, [u8; 138]); 106] = [
 @derive(Copy) pub struct Sign { w: f32, h: f32, pt: f32, weight: u8, dx: f32, dy: f32 }
 
 /// By the table, or by the nearest size's share.
-pub fn sign_of(name: str, pt: f32, weight: u8) -> Sign {
+pub fn sign_of(name: str, base: f32, weight: u8) -> Sign {
+    let pt = if app.this_os.OS == .Ios && base >= 9.0 && base <= 22.0 { base + 2.0 } else { base }
     let all = SIGNS
     let at = SIGN_AT
     for x in all {
