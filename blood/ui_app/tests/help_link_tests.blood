@@ -1,6 +1,6 @@
 namespace app.system
 
-struct LinkSample { room: f32, pt: f32, touch: bool = true, routes: Vec<str> = [] }
+struct LinkSample { room: f32, pt: f32, touch: bool = true, window: bool = false, routes: Vec<str> = [] }
 
 const LONG_LINK: str = "So funktioniert die Hilfe auf einem anderen Gerät"
 const SINGLE_LINK: str = "DatenschutzerklärungfürweitereGeräte"
@@ -8,16 +8,16 @@ const SINGLE_LINK: str = "DatenschutzerklärungfürweitereGeräte"
 fn draw_link_sample(s: LinkSample, mut v: ui.View<app.Msg>) {
     let c = app.look.ink(false)
     v.col("card", ui.Box { w: .Fill, gap: 8.0, pad: ui.Insets.all(12.0) }) { mut v =>
-        draw_words(mut v, "short", "[A](privacy)[B](terms)", s.pt, false, c.word, s.room, false, c, s.touch)
+        draw_words(mut v, "short", "[A](privacy)[B](terms)", s.pt, false, c.word, s.room, false, c, if s.touch { .Touch } else { .Inline })
         if s.touch {
-            draw_words(mut v, "intro", "Zur **Info**: [$LONG_LINK](#test).", s.pt, false, c.word, s.room, false, c, true)
-            draw_words(mut v, "plain", "[$SINGLE_LINK](#other)", s.pt, false, c.word, s.room, false, c, true)
+            draw_words(mut v, "intro", "Zur **Info**: [$LONG_LINK](#test).", s.pt, false, c.word, s.room, false, c, .Touch)
+            draw_words(mut v, "plain", "[$SINGLE_LINK](#other)", s.pt, false, c.word, s.room, false, c, .Touch)
         }
     }
 }
 
 fn heard_link_sample(mut s: LinkSample, move msg: app.Msg, move cmds: ui.Cmds<app.Msg>) -> ui.Cmds<app.Msg> {
-    if msg is .System { msg: .HelpLink { to, window } } { assert !window; s.routes.push(to.clone()) }
+    if msg is .System { msg: .HelpLink { to, window } } { assert window == s.window; s.routes.push(to.clone()) }
     move cmds
 }
 
@@ -65,7 +65,56 @@ test "Android Docs keeps a single full name and distinct targets inside narrow t
     }
 }
 
-test "other hosts retain small inline Docs controls" {
+fn draw_desktop_links(s: LinkSample, mut v: ui.View<app.Msg>) {
+    let c = app.look.ink(false)
+    v.col("card", ui.Box { w: .Fill, gap: 8.0 }) { mut v =>
+        draw_words(mut v, "short", "[A](privacy)[B](terms)", s.pt, false, c.word, s.room, s.window, c, .Desktop)
+        draw_words(mut v, "intro", "Zur **Info**: [$LONG_LINK](#test).", s.pt, false, c.word, s.room, s.window, c, .Desktop)
+        draw_words(mut v, "plain", "[$SINGLE_LINK](#other)", s.pt, false, c.word, s.room, s.window, c, .Desktop)
+        draw_words(mut v, "word", SINGLE_LINK, s.pt, false, c.word, s.room, s.window, c, .Desktop)
+    }
+}
+
+test "desktop Help wraps a single named keyboard target and contains long words" {
+    for room in [88.0f32, 196.0, 460.0] {
+        for window in [true, false] {
+            let s = LinkSample { room, pt: 14.0, touch: false, window }
+            let scene = ui.Scene.open<app.Msg>(160, room, 1600.0)
+            let shell = ui.FakeShell {}
+            let _ = scene.step_with(s, mut shell, ui.OutlineText {}, draw_desktop_links)
+            let nodes: Vec<ui.engine.A11yNode> = []
+            let removed: Vec<u64> = []
+            let bytes: Vec<u8> = []
+            let _ = scene.a11y.pack_full(mut nodes, mut removed, mut bytes)
+            let names = ["A", "B", LONG_LINK, SINGLE_LINK]
+            let targets = ["privacy", "terms", "#test", "#other"]
+            let count = 0u64
+            for n in nodes {
+                if n.role != ui.engine.Role.Link.raw() { continue }
+                let name = std.text.from_utf8_slice(bytes[n.label_at.to_u64()..(n.label_at + n.label_len).to_u64()]) ?? ""
+                assert count < 4 && name == names[count]
+                let id = ui.Id { bits: n.id }
+                let hit = scene.rect_of(id) ?? ui.Rect.zero()
+                assert hit.w > 0.0 && hit.h > 0.0 && hit.x >= 0.0 && hit.x + hit.w <= room + 0.01
+                if count < 2 { assert hit.w < 48.0 && hit.h < 48.0 }
+                else if room == 88.0 { assert hit.h > s.pt * 1.4 }
+                let target = scene.control(id) ?? { assert false; return }
+                assert scene.pick(.Control, hit.x + hit.w - 1.0, hit.y + hit.h - 1.0) == .Some(target)
+                scene.input_with(mut s, .Focus { id }, draw_desktop_links, heard_link_sample)
+                assert scene.focused() == id
+                scene.input_with(mut s, .Key { key: .Enter }, draw_desktop_links, heard_link_sample)
+                assert s.routes.len() == count + 1 && s.routes[count] == targets[count]
+                count += 1
+            }
+            assert count == 4
+            let word = scene.rect_of(ui.key("card").child("word").index(0).child("t0")) ?? ui.Rect.zero()
+            assert word.w > 0.0 && word.w <= room + 0.01
+            if room == 88.0 { assert word.h > s.pt * 1.4 }
+        }
+    }
+}
+
+test "Apple hosts retain small inline Docs controls" {
     let s = LinkSample { room: 196.0, pt: 12.0, touch: false }
     let scene = ui.Scene.open<app.Msg>(64, 220.0, 160.0)
     let shell = ui.FakeShell {}
