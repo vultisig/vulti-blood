@@ -1,6 +1,6 @@
 # Android host checks on Linux
 
-The host checks at app commit `f83d613b` used Android toolkit `4e5b53af`, Blood 0.0.25 from `f81cf33e`, std store `e480e909` and OpenJDK 21.0.13. These are component checks with synthetic input. No signing, installation, vault or device was involved.
+The host checks at app commit `bb473657` used Android toolkit `4e5b53af`, Blood 0.0.25 from `f81cf33e`, std store `e480e909` and OpenJDK 21.0.13. These are component checks with synthetic input. No signing, installation, vault or device was involved.
 
 ## SDK checks
 
@@ -8,7 +8,7 @@ All 17 Java host sources (12 phone, four shared toolkit, one Wear fixture) compi
 
 | Host | D8 minimum API | Unsigned DEX bytes | Linked resources and manifest bytes |
 | --- | ---: | ---: | ---: |
-| Phone | 31 | 208,836 | 80,954 |
+| Phone | 31 | 209,556 | 80,954 |
 | Wear preview | 28 | 102,228 | 2,013 |
 
 D8 and AAPT2 used Build Tools 36.0.0. The resource column measures the archive from the resource linker. Do not treat the sum as a download size. These checks omit the native Blood library, word packs, signing and final packaging. The Wear fixture has no paired-device session.
