@@ -120,11 +120,11 @@ fn paste_chosen(mut d: Droid, h: u64, now: u64) needs { ui.WindowHost } {
     ui.android.route_text_with(mut d.view.inner.window, mut d.front, key, [], picture_of, heard)
 }
 
-fn paste_size(curve: [u8], current: f32) -> f32 {
+fn phone_text_size(curve: [u8], current: f32, sp: f32) -> f32 {
     if curve.len() != 404 { return current }
-    let pt = ui.android.scaled_size(curve, 15.0)
+    let pt = ui.android.scaled_size(curve, sp)
     if !std.f32.is_finite(pt) || pt <= 0.0 { return current }
-    if std.f32.abs(pt - 15.0) < 0.001 { 15.0 } else { pt }
+    if std.f32.abs(pt - sp) < 0.001 { sp } else { pt }
 }
 
 @derive(Copy) struct PasteFrame { x: f32, y: f32, w: f32, h: f32 }
@@ -150,8 +150,8 @@ fn draw_paste(f: Front, mut v: ui.View<Msg>, c: app.look.Ink) {
     let high = f.h - f.edge.top - f.edge.bottom
     if wide <= 0.0 || high <= 0.0 { return }
     let title = f.s.t("Paste")
-    let font = app.look.font_at(f.paste_pt, ui.FACE_SEMIBOLD, .Center)
-    let line = app.look.line_of(f.paste_pt)
+    let font = app.look.font_at(f.s.phone_action_pt, ui.FACE_SEMIBOLD, .Center)
+    let line = app.look.line_of(f.s.phone_action_pt)
     let r = paste_frame(wide, high, p.x - f.edge.left, p.y - f.edge.top, v.measure_text(title, font), line)
     let shown = app.look.fit(mut v, title, font, std.num.max(0.0, r.w - 16.0))
     v.col("paste", ui.Box { style: v.style(ui.Style { overlay: true }), w: .Fill, h: .Fill, pad: ui.Insets { left: r.x, top: r.y, right: 0.0, bottom: 0.0 } }) { mut v =>

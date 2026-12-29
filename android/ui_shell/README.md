@@ -49,7 +49,9 @@ actual picker and a synthetic licence on Android separately.
 Open on the file detail page keeps previews inside the app. Text uses
 a read-only secret field. Back and Next move through long text in
 slices of up to 32 KiB of UTF-8, with a new scroll position and page
-number. Each turn clears the old field before requesting the same file
+number. Android supplies separate font sizes for the document and its
+Done button. The button keeps a touch target at least 48 dp high.
+Each turn clears the old field before requesting the same file
 from the worker. No temporary file or extra text cache is needed.
 Images and individual PDF pages use the in-memory decoder with a 2048
 pixel limit on the longer edge. Back and Next move between PDF pages.

@@ -2,6 +2,30 @@
 
 The host checks at app commit `bb473657` used Android toolkit `4e5b53af`, Blood 0.0.25 from `f81cf33e`, std store `e480e909` and OpenJDK 21.0.13. These are component checks with synthetic input. No signing, installation, vault or device was involved.
 
+## Indexed PDF host at 4e3115de
+
+SDK 36 compiled both Java hosts with deprecation warnings. All 45 form
+cases passed. Nine JNI registrations and six static callbacks matched
+the compiled descriptors. The toolkit was `76356bef`.
+
+| Host | Minimum API | Unsigned DEX bytes | Linked resources and manifest bytes |
+| --- | ---: | ---: | ---: |
+| Phone | 31 | 216,072 | 82,929 |
+| Wear preview | 28 | 102,464 | 2,013 |
+
+The PDF request now carries a page index. Its reply includes a page
+count alongside the dimensions and ARGB pixels. Keep both sides at a
+matching version. These sizes exclude the native library, language
+assets and signing.
+
+The JVM fixture passed ten PDF lifecycle and page-selection cases,
+three pixel transfers and six image encodes. Eleven Blood reply tests
+passed. At `f8b5c267`, the preview suite passed ten tests, including
+a Blood scene that enlarged a synthetic 200 by 100 image to 400 by
+200 within a stationary frame. Device checks still include rendering
+a multi-page PDF, pinch and rotation, memory pressure and lock during
+a page turn.
+
 ## Keyboard and Back checks at bdf39732
 
 The phone and Wear Java sources compiled against Android 36 with deprecation warnings. The SDK checks passed 45 form cases and verified nine native registrations and six static callbacks. The Android workspace included all 131 shared test files unchanged and six native host C sources.

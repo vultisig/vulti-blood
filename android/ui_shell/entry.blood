@@ -9,7 +9,7 @@ namespace app
 /// `said`: a message came, and a round of work follows it. `sized`: the room is another.
 /// `woken`: when the view will be told to look again, in milliseconds since the phone started; 0: it was not asked. `touched`: when a person last
 /// did something, by the same clock. `lit`: the screen was asked to stay on. `eye`: where the camera's picture was put last. `presence`: whether leaving the app still needs to lock it.
-struct Front { s: App, said: bool = false, sized: bool = false, woken: u64 = 0, touched: u64 = 0, lit: bool = false, eye: Option<app.phone.PreviewSlot> = .None, presence: Presence = .Visible, edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0, finger: Option<Finger> = .None, paste_pt: f32 = 15.0, paste: Option<PasteOffer> = .None, had: Option<Had> = .None, back: Option<ui.Id> = .None }
+struct Front { s: App, said: bool = false, sized: bool = false, woken: u64 = 0, touched: u64 = 0, lit: bool = false, eye: Option<app.phone.PreviewSlot> = .None, presence: Presence = .Visible, edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0, finger: Option<Finger> = .None, paste: Option<PasteOffer> = .None, had: Option<Had> = .None, back: Option<ui.Id> = .None }
 /// What had the keys as the finger came down, and what the keyboard was open for. A press takes the keys at once; one that turns into a scroll gives them back.
 @derive(Copy) struct Had { focus: ui.Id, typing: u32 }
 /// A finger that is down and has not moved: where, and since when.
@@ -254,11 +254,19 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
             if d.front.presence != .Visible { d.front.s.rang = false; d.front.advance() }
         }
     } else if ev.kind == ui.android.EV_TEXT_SCALE {
-        let pt = paste_size(text, d.front.paste_pt)
-        if pt != d.front.paste_pt {
-            d.front.paste_pt = pt
-            // A previously armed offer must not move under the finger.
-            dismiss_paste(mut d.front)
+        let action = phone_text_size(text, d.front.s.phone_action_pt, 15.0)
+        let body = phone_text_size(text, d.front.s.preview_body_pt, app.look.BODY)
+        if action != d.front.s.phone_action_pt || body != d.front.s.preview_body_pt {
+            if action != d.front.s.phone_action_pt { dismiss_paste(mut d.front) }
+            d.front.s.phone_action_pt = action
+            d.front.s.preview_body_pt = body
+            // Never activate a button after its bounds changed under a finger.
+            if d.front.s.sheet is .Items { sheet: .FilePreview } {
+                d.front.finger = .None
+                d.front.s.items.preview.zoom.armed = false
+                ui.android.cancel(mut d.view.inner.window)
+                d.view.inner.window.invalidate()
+            }
         }
     } else if ev.kind == ui.android.EV_EDGES {
         if phone_edges(mut d.view.inner.window, mut d.front.edge, text) {

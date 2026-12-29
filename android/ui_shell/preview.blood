@@ -204,6 +204,12 @@ fn preview_image(mut v: ui.View<Msg>, size: ui.Size, image: ui.ImageId, z: Previ
     }
 }
 
+// The shared footer is 64 dp high with 20 dp padding on both sides.
+fn preview_button_size(wide: f32, measured: f32, line: f32) -> (f32, f32) {
+    let room = std.num.max(0.0, wide - 40.0)
+    (std.num.min(room, std.num.max(66.0, measured + 28.0)), std.num.clamp(line + 16.0, 48.0, 60.0))
+}
+
 fn draw_file_preview(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let current = preview_current(s, s.items.preview.key)
     let title = s.t("Deleted")
@@ -224,14 +230,27 @@ fn draw_file_preview(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 app.look.icon_as(mut v, "later", s.t("Next"), "chevron.right", c.primary, .Button, .Items { msg: .PreviewTurn { key: p.key.clone(), forward: true } }, "", 48.0, 18.0, 1u8, 48.0)
             }
             app.look.icon_as(mut v, "done", s.t("Done"), "checkmark", c.primary, .Button, .Cancel, "", 48.0, 18.0, 1u8, 48.0)
-        } else { say_button(s, mut v, "done", "Done", .Filled, true, c, .Cancel) }
+        } else {
+            let name = s.t("Done")
+            let font = app.look.font_at(s.phone_action_pt, ui.FACE_SEMIBOLD, .Center)
+            let line = app.look.line_of(s.phone_action_pt)
+            let (w, h) = preview_button_size(s.sheet_wide(), v.measure_text(name, font), line)
+            let label = app.look.fit(mut v, name, font, std.num.max(0.0, w - 16.0))
+            let st = v.style(ui.Style {
+                font, color: .Some(c.on_primary), bg: .Some(c.primary), corners: .Capsule
+                pad: ui.Insets.xy(0.0, std.num.max(0.0, (h - line) / 2.0))
+                press: ui.Press { scale: 0.95, opacity: 0.7 }
+            })
+            v.button_box("done", label, .Fixed { pt: w }, .Fixed { pt: h }, st, .Cancel)
+            v.describe_name(name)
+        }
     }) { mut v =>
         if !current { return }
         let key = s.items.preview.key
         let room = std.num.max(s.sheet_wide() - 40.0, 1.0)
         if s.items.preview.text is .Some(pair) {
             let st = v.style(ui.Style { color: .Some(c.text), bg: .Some(ui.Color.clear()), border_w: 0.0 })
-            v.secret_lines("text", title, pair.1, ui.SecretEditorSpec { width: room, font: app.look.font(app.look.BODY, ui.FACE_MONO), style: st, min_rows: 1u64, hug: true })
+            v.secret_lines("text", title, pair.1, ui.SecretEditorSpec { width: room, font: app.look.font(s.preview_body_pt, ui.FACE_MONO), style: st, min_rows: 1u64, hug: true })
             return
         }
         for image in s.items.pictures.have {
@@ -240,6 +259,6 @@ fn draw_file_preview(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             preview_image(mut v, size, image.id, p.zoom, title)
             return
         }
-        app.look.wrap(mut v, "status", s.t(if s.items.pictures.asked.contains(key) { "Working…" } else { "No preview. Use Export" }), app.look.BODY, c.dim)
+        app.look.wrap(mut v, "status", s.t(if s.items.pictures.asked.contains(key) { "Working…" } else { "No preview. Use Export" }), s.preview_body_pt, c.dim)
     }
 }
