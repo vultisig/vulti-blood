@@ -135,50 +135,65 @@ test "a dial can reuse a live server connection without disturbing incoming stre
 }
 
 test "client and server workers carry both app handles through a loopback exchange" {
-    provide { std.sys.Host, std.tasks.PoolTasks } {
-        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 2, streams: 1, per_stream: 16, total: 16, peer_bytes: 16 }) else { assert false; return }
-        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
-            let local = std.sys.SocketAddr.localhost(0)
-            let a = iroh_node.start(1)
-            let b = iroh_node.start(1)
-            let .Some(tx) = Client.bind(hub, a, local, 16)? else { assert false; return }
-            defer tx.close()
-            let .Some(rx) = Server.bind(hub, b, local, 16)? else { assert false; return }
-            defer rx.close()
-            let left = iroh_node.app_open()
-            defer iroh_node.app_close(left)
-            let right = iroh_node.app_open()
-            defer iroh_node.app_close(right)
-            let ah = iroh_node.app_attach(left, a)
-            let bh = iroh_node.app_attach(right, b)
-            let c = bquic.synthetic(move [], 16, false)
-            defer c.release()
-            let e = bquic.server(bquic.conn_id(3), bquic.synthetic(move [], 16, false))
-            defer e.release()
-            c.peer = .Some(std.sys.SocketAddr.localhost(rx.local_port()?))
-            e.connection.peer = .Some(std.sys.SocketAddr.localhost(tx.local_port()?))
-            let token = iroh_node.app_stopper(left)
-            let sender = scope {
-                let task = fork {
-                    provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
-                        iroh_node.app_dial(left, ah, "loop.invalid", 1, 5000, token)
-                    }
+    provide { std.sys.Host, std.sys.Threads.Live, std.tasks.PoolTasks } {
+        run_exchange(false)?
+    }
+}
+
+test "established sessions exchange app frames through both real loopback sockets" {
+    provide { std.sys.Host, std.sys.Threads.Live, std.tasks.PoolTasks } {
+        run_exchange(true)?
+    }
+}
+
+priv fn run_exchange(threaded: bool) needs { std.sys.Threads, std.sys.Clock, std.sys.Net, std.sys.Poll, std.tasks.Tasks, std.test.Asserts } fails { std.sys.IoError } {
+    let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 2, streams: 1, per_stream: 16, total: 16, peer_bytes: 16 }) else { assert false; return }
+    provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+        let local = std.sys.SocketAddr.localhost(0)
+        let a = iroh_node.start(1)
+        let b = iroh_node.start(1)
+        let .Some(tx) = Client.bind(hub, a, local, if threaded { 2u64 } else { 16u64 })? else { assert false; return }
+        defer tx.close()
+        let .Some(rx) = Server.bind(hub, b, local, if threaded { 2u64 } else { 16u64 })? else { assert false; return }
+        defer rx.close()
+        let left = iroh_node.app_open()
+        defer iroh_node.app_close(left)
+        let right = iroh_node.app_open()
+        defer iroh_node.app_close(right)
+        let ah = iroh_node.app_attach(left, a)
+        let bh = iroh_node.app_attach(right, b)
+        let c = bquic.synthetic(move [], 16, false)
+        defer c.release()
+        let e = bquic.server(bquic.conn_id(3), bquic.synthetic(move [], 16, false))
+        defer e.release()
+        c.peer = .Some(std.sys.SocketAddr.localhost(rx.local_port()?))
+        e.connection.peer = .Some(std.sys.SocketAddr.localhost(tx.local_port()?))
+        let token = iroh_node.app_stopper(left)
+        let sender = scope {
+            let task = fork {
+                provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+                    iroh_node.app_dial(left, ah, "loop.invalid", 1, 5000, token)
                 }
-                let turn = tx.step(mut c, 2_000_000_000) ?? ClientTurn.Stopped
-                if turn is .Io { .. } { turn = tx.step(mut c, 0) ?? ClientTurn.Stopped }
-                let offered = false
-                if turn is .Control { command } {
-                    if command is .Dial { id, peer } {
-                        offered = peer == "loop.invalid" && id.kind() == .Sync &&
-                            !tx.associate(id, bquic.sample(1), true) && tx.associate(id, bquic.sample(0), true)
-                    }
-                }
-                let handle = std.tasks.Task.join_ok(move task)
-                assert offered
-                handle
             }
-            assert sender != 0 && iroh_node.app_is_direct(left, sender)
-            iroh_node.app_end(left, token)
+            let turn = tx.step(mut c, 2_000_000_000) ?? ClientTurn.Stopped
+            if turn is .Io { .. } { turn = tx.step(mut c, 0) ?? ClientTurn.Stopped }
+            let offered = false
+            if turn is .Control { command } {
+                if command is .Dial { id, peer } {
+                    offered = peer == "loop.invalid" && id.kind() == .Sync &&
+                        !tx.associate(id, bquic.sample(1), true) && tx.associate(id, bquic.sample(0), true)
+                }
+            }
+            let handle = std.tasks.Task.join_ok(move task)
+            assert offered
+            handle
+        }
+        assert sender != 0 && iroh_node.app_is_direct(left, sender)
+        iroh_node.app_end(left, token)
+        if threaded {
+            let ok = exchange_sessions(hub, left, right, sender, bh, mut tx, mut rx, mut c, mut e)?
+            assert ok
+        } else {
             tx.path(false)
             assert !iroh_node.app_is_direct(left, sender)
             assert iroh_stream.send_frame(left, sender, [1u8, 2, 3])
@@ -220,13 +235,13 @@ test "client and server workers carry both app handles through a loopback exchan
             assert iroh_stream.receive_frame(left, sender) is .End
             iroh_node.app_end(left, sender)
             iroh_node.app_end(right, recipient)
-            assert tx.sweep().len() == 1 && rx.sweep().len() == 1
-            iroh_node.app_close(left)
-            let stopped = tx.step(mut c, 0)?
-            assert stopped is .Stopped
         }
-        assert hub.close()
+        assert tx.sweep().len() == 1 && rx.sweep().len() == 1
+        iroh_node.app_close(left)
+        let stopped = tx.step(mut c, 0)?
+        assert stopped is .Stopped
     }
+    assert hub.close()
 }
 
 test "a client close retires accepted handles and pending dials before socket disposal" {
@@ -580,4 +595,60 @@ test "established app sessions route by side and consume each frame number once"
         }
         assert hub.close()
     }
+}
+
+/// Use the actual app-side workers above the UDP workers. Let each
+/// socket owner take short bounded turns until the expected transition.
+priv fn exchange_sessions(hub: iroh_stream.Hub, left: u64, right: u64, sender: u64, bh: u64, mut tx: Client, mut rx: Server, mut c: bquic.Connection, mut e: bquic.Endpoint) -> bool needs { std.sys.Threads, std.sys.Clock, std.sys.Net, std.sys.Poll, iroh_node.Worker } fails { std.sys.IoError } {
+    let sid = "local-only"
+    let .Some(guest) = Established.open(hub, left, sender, sid, false, 3) else { return false }
+    defer { let _ = guest.close() }
+    if guest.way(sid) != "direct" { return false }
+    tx.path(false)
+    if guest.way(sid) != "relay" || !guest.send(sid, false, 0, [9u8, 8, 7]) || !guest.send(sid, false, 1, []) { return false }
+    guest.finish()
+    let end = std.sys.Clock.now().saturating_add(5_000_000_000)
+    loop {
+        if std.sys.Clock.now() >= end { return false }
+        let .Io { result, .. } = tx.step(mut c, 2_000_000)? else { return false }
+        if result.socket_error || result.fault.is_some() { return false }
+        if result.sent == 1 { break }
+    }
+    let .Io { result: incoming, .. } = rx.step(mut e, 2_000_000_000)? else { return false }
+    if incoming.received != 1 || !incoming.events { return false }
+    let .Event { id, event } = rx.step(mut e, 0)? else { return false }
+    if rx.admit(mut e, id, event, .Sync, true).is_none() { return false }
+    let recipient = iroh_node.app_accept(right, bh, 1)
+    let .Some(host) = Established.open(hub, right, recipient, sid, true, 3) else { return false }
+    defer { let _ = host.close() }
+    let n = 0u64
+    while !host.over(sid) {
+        if std.sys.Clock.now() >= end { return false }
+        let .Io { result, .. } = rx.step(mut e, 2_000_000)? else { return false }
+        if result.socket_error || result.fault.is_some() { return false }
+        if host.next(sid, true, n) is .Some(bytes) {
+            if n == 0 && bytes != [9, 8, 7] { return false }
+            if n == 1 && !bytes.is_empty() { return false }
+            n += 1
+        }
+    }
+    if n != 2 || !host.send(sid, true, 0, [4u8, 5]) { return false }
+    host.finish()
+    loop {
+        if std.sys.Clock.now() >= end { return false }
+        let .Io { result, .. } = rx.step(mut e, 2_000_000)? else { return false }
+        if result.socket_error || result.fault.is_some() { return false }
+        if result.sent == 1 { break }
+    }
+    let got = false
+    while !guest.over(sid) {
+        if std.sys.Clock.now() >= end { return false }
+        let .Io { result, .. } = tx.step(mut c, 2_000_000)? else { return false }
+        if result.socket_error || result.fault.is_some() { return false }
+        if guest.next(sid, false, 0) is .Some(bytes) {
+            if bytes != [4, 5] || got { return false }
+            got = true
+        }
+    }
+    got && guest.next(sid, false, 1).is_none()
 }
