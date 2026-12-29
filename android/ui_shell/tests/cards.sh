@@ -17,7 +17,34 @@ import java.util.concurrent.CountDownLatch;
 class Phone {
 JAVA
 sed -n '/^    static final int RANG =/p; /^    private static .*\(read(byte\|wipe(byte\|bytes(String\)/p; /^    private static byte\[\] frame(/,/^    }/p; /^    static String\[\] parts(/,/^    }/p; /^    private static final class CardRead/,/^    static boolean checked(/{ /^    static boolean checked(/!p; }' "$src/Phone.java" >> Cards.java
+sed -n '/^    private static byte\[\] yes(/p; /^    private static .*byte\[\] links;/p; /^    private static synchronized byte\[\] appLinks(/,/^    }/p' "$src/Phone.java" >> Cards.java
 cat >>Cards.java <<'JAVA'
+    static byte[] linksCall(byte[] a) {
+        final int LINKS = 1;
+        switch (LINKS) {
+JAVA
+sed -n '/^ *case LINKS:/p' "$src/Phone.java" >> Cards.java
+cat >>Cards.java <<'JAVA'
+            default: throw new AssertionError();
+        }
+    }
+    static void checkOwnership() {
+        byte[] read = new byte[0], first = {1,2,3}, second = {4,5,6};
+        assert linksCall(read) == null;
+        byte[] request = first.clone(), result = linksCall(request);
+        wipe(request);
+        wipe(result);
+        byte[] outstanding = linksCall(read);
+        assert Arrays.equals(outstanding, first);
+        wipe(linksCall(read));
+        assert Arrays.equals(linksCall(read), first);
+        byte[] old = links;
+        wipe(linksCall(second));
+        assert Arrays.equals(old, new byte[first.length]);
+        assert Arrays.equals(outstanding, first);
+        wipe(outstanding);
+        assert Arrays.equals(linksCall(read), second);
+    }
     static BloodView view;
     static boolean approved;
     static String[] words(Object c, String s) { return new String[]{s}; }
@@ -90,6 +117,7 @@ sed -n '/^        if (cards()) { Phone.beside/p' "$src/FillActivity.java" >>Card
 cat >>Cards.java <<'JAVA'
     }
     public static void main(String[] args) {
+        Phone.checkOwnership();
         class ShareActivity extends FillActivity {}
         class PasskeyActivity extends FillActivity {}
         FillActivity share = new ShareActivity(), passkey = new PasskeyActivity();
@@ -117,7 +145,7 @@ cat >>Cards.java <<'JAVA'
         v.detach = true;
         assert Phone.cards(true).length == 0;
         assert Phone.cards(true).length == 0;
-        System.out.println("Card forms, cancellation, timeout, stale answers and view replacement passed");
+        System.out.println("JNI link ownership, card forms, cancellation, timeout, stale answers and view replacement passed");
     }
 }
 JAVA

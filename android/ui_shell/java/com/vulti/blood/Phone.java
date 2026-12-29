@@ -140,7 +140,7 @@ final class Phone {
                 case END: Nearby.end(read(a).getLong()); return yes(true);
                 case CHANGES: return ByteBuffer.allocate(4).putInt(Nearby.changes(app)).array();
                 case GIVE: given.set(a.clone()); return yes(true);
-                case LINKS: if (a.length > 0) links = a.clone(); return links;
+                case LINKS: return appLinks(a);
                 case FILE_OF: return siteFile(text(a));
                 case BESIDE: {
                     long n = read(a).getLong();
@@ -201,7 +201,15 @@ final class Phone {
     private static volatile FillActivity over;
     private static volatile BloodView drawn;
     /** `app.fill`'s links of apps, for as long as the process lives. */
-    private static volatile byte[] links;
+    private static byte[] links;
+    // JNI wipes both the input and the returned array after each call.
+    private static synchronized byte[] appLinks(byte[] a) {
+        if (a.length == 0) return links == null ? null : links.clone();
+        byte[] next = a.clone();
+        wipe(links);
+        links = next;
+        return yes(true);
+    }
     /** What came for the app: a login, a link or files, the last one, until the app takes it. SECRET. */
     private static final java.util.concurrent.atomic.AtomicReference<byte[]> handed = new java.util.concurrent.atomic.AtomicReference<>();
     private static final HashMap<String, String[]> said = new HashMap<>();
