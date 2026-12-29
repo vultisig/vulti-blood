@@ -8,7 +8,7 @@ fn Os.desktop(_o: Os) -> bool { false }
 struct Words { os: Os = .Android }
 struct Choice { key: str, name: str, on: bool = true, msg: Msg }
 fn line_of_menu(key: str, name: str, move msg: Msg, _symbol: str) -> Choice { Choice { key: key.clone(), name: name.clone(), msg } }
-@derive(Eq) enum Page { File { id: u64 }, NewFolder { inside: str }, Rename { path: str }, Move { id: str } }
+@derive(Eq) enum Page { FilePreview, File { id: u64 }, NewFolder { inside: str }, Rename { path: str }, Move { id: str } }
 @derive(Eq) enum Sheet { None, Items { sheet: Page } }
 struct Contents { entries: Vec<str> = ["Current"] }
 struct Open { unlocked: bool = true, contents: Contents = Contents {} }
@@ -16,11 +16,15 @@ struct Tree { all: Vec<str> = ["Current", "Other"] }
 fn App.entry(s: App, id: str) -> Option<u64> { if s.active && id == "synthetic" { .Some(0) } else { .None } }
 fn folder_of(folder: str) -> Option<str> { if folder == "-" { .None } else { .Some(folder.clone()) } }
 fn Open.there(o: Open) -> bool { o.unlocked }
-struct Items { tree: Tree = Tree {}, busy: bool = false, picking: bool = false, files: bool = true, raw: Vec<u8> = [], plain: Vec<u8> = [] }
+@derive(Copy, Eq) enum Screen { List, Scanning, CheckScan }
+@derive(Copy, Eq) enum For { Nothing, Form { what: u8 }, Way, Shot }
+struct Eye { to: For = .Nothing }
+struct Items { eye: Eye = Eye {}, tree: Tree = Tree {}, busy: bool = false, picking: bool = false, files: bool = true, raw: Vec<u8> = [], plain: Vec<u8> = [] }
 @derive(Eq) enum Placement { Place { id: str, folder: str } }
 @derive(Eq) enum Task { Items { work: Placement } }
 fn App.close_form(mut s: App) { s.sheet = .None }
 struct App {
+    screen: Screen = .List
     todo: Vec<Task> = []
     sheet_no: u64 = 0, menu: u8 = 0, words: Words = Words {}, handset: bool = true, sheet: Sheet = .None, items: Items = Items {}, open: Open = Open {}
     active: bool = true, save: bool = false, keep: bool = false, actions: Vec<Msg> = []
@@ -62,7 +66,7 @@ test "File links wrap and the toolbar retains its full action name" {
         assert v.names == ["Long translated edit action", "Open", "Export", "Delete"]
         assert v.labels[0] != v.names[0] && v.labels[1] == v.names[1]
         assert v.actions == [Msg.EditFile, .Export, .AskDelete]
-        assert v.disabled == 1 && v.buttons == 1
+        assert v.disabled == 1 && v.buttons == 3
         for height in v.heights { assert height >= 48.0 }
     }
 }
@@ -143,4 +147,21 @@ test "Move dispatch ignores stale taps and preserves direct menu moves" {
     let direct = App {}
     dispatch_move(mut direct, .MoveTo { id: "synthetic", folder: "" })
     assert direct.todo == [Task.Items { work: .Place { id: "synthetic", folder: "" } }]
+}
+
+test "Text changes cancel gestures on every camera surface and file preview" {
+    let s = App { active: false }
+    assert !phone_text_reflows(s)
+    for target in [For.Way, .Form { what: 1 }, .Shot] {
+        s.items.eye.to = target
+        assert phone_text_reflows(s)
+    }
+    s.items.eye.to = .Nothing
+    for page in [Screen.Scanning, .CheckScan] {
+        s.screen = page
+        assert phone_text_reflows(s)
+    }
+    s.screen = .List
+    s.sheet = .Items { sheet: .FilePreview }
+    assert phone_text_reflows(s)
 }

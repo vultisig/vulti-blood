@@ -1,0 +1,76 @@
+namespace app
+
+struct NoticeCase { ios: bool, w: f32, settings: str, pt: f32 }
+
+fn draw_notice_case(s: NoticeCase, mut v: ui.View<Msg>) {
+    v.col("host", ui.Box { h: .Fill, align: .Center }) { mut v =>
+        phone_camera_notice(mut v, "A long synthetic camera permission notice must still leave room for the action in a narrow split view.",
+            s.settings, 23, s.ios, s.w, s.w * 0.75, 12.0, ui.Color.from_rgb(0xFFFFFF, 1.0), s.pt)
+    }
+}
+
+test "phone camera notice fits the wrapped action and its entire touch target" {
+    for ios in [false, true] {
+        for w in [160.0f32, 224.0, 320.0] {
+            for settings in ["", "Settings", "Open the system settings for this camera now"] {
+                let s = NoticeCase { ios, w, settings: settings.clone(), pt: if w == 224.0 { 30.0 } else { 15.0 } }
+                let scene = ui.Scene.open<Msg>(32, 360.0, 720.0)
+                let sh = ui.FakeShell {}
+                let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_notice_case)
+                let key = ui.key("host").child("camera")
+                let panel = scene.rect_of(key) ?? ui.Rect.zero()
+                let why = scene.rect_of(key.child("why")) ?? ui.Rect.zero()
+                assert panel.w == w && panel.h >= w * 0.75
+                assert why.h > 0.0 && why.y >= panel.y && why.y + why.h <= panel.y + panel.h
+                let button = key.child("settings")
+                if settings.is_empty() { assert scene.rect_of(button).is_none(); continue }
+                let hit = scene.rect_of(button) ?? ui.Rect.zero()
+                let side: f32 = if ios { 44.0 } else { 48.0 }
+                assert hit.h >= side && hit.y >= why.y + why.h
+                assert hit.x >= panel.x && hit.x + hit.w <= panel.x + panel.w
+                assert hit.y + hit.h <= panel.y + panel.h
+                if w == 160.0 && settings.len() > 20 { assert hit.h > side && panel.h > w * 0.75 }
+                let .Some(action) = scene.control(button) else { assert false; return }
+                assert scene.pick(.Control, hit.x + 1.0, hit.y + 1.0) == .Some(action)
+                assert scene.pick(.Control, hit.x + hit.w - 1.0, hit.y + hit.h - 1.0) == .Some(action)
+            }
+        }
+    }
+}
+
+fn draw_form_scan_case(s: App, mut v: ui.View<Msg>) {
+    v.col("panel", ui.Box { w: .Fixed { pt: s.w } }) { mut v =>
+        scan_controls(s, mut v, .Wifi, "Choose an image from the photo library", "Done", app.look.ink(false), s.w)
+    }
+}
+
+test "phone scan sheet wraps Choose image and reserves disabled rows at every size" {
+    for os in [app.os.Os.Ios, .Android] {
+        for w in [160.0f32, 280.0, 360.0, 420.0] {
+            for pt in [15.0f32, 30.0] {
+                let s = App.new(app.words.Words.english())
+                s.words.os = os
+                s.w = w
+                s.phone_action_pt = pt
+                let before = ui.Rect.zero()
+                for busy in [false, true] {
+                    s.items.scanning = busy
+                    let scene = ui.Scene.open<Msg>(32, w, 720.0)
+                    let sh = ui.FakeShell {}
+                    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_form_scan_case)
+                    let key = ui.key("panel").child("buttons")
+                    let pick = key.child("choose")
+                    let choose = scene.rect_of(pick) ?? ui.Rect.zero()
+                    let done = scene.rect_of(key.child("done")) ?? ui.Rect.zero()
+                    let side: f32 = if os == .Ios { 44.0 } else { 48.0 }
+                    for r in [choose, done] { assert r.w >= side && r.h >= side && r.x >= 0.0 && r.x + r.w <= w }
+                    if w < 360.0 || pt > 15.0 { assert choose.y + choose.h <= done.y }
+                    else { assert choose.x + choose.w <= done.x }
+                    assert scene.control(pick).is_none() == busy
+                    assert scene.control(key.child("done")).is_some()
+                    if busy { assert choose == before } else { before = choose }
+                }
+            }
+        }
+    }
+}

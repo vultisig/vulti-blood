@@ -635,7 +635,12 @@ fn draw_scanning(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 /// The check's (RootView.swift:366 to 373). Cancel goes back to the check.
 fn draw_check_scan(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     camera_page(s, mut v, s.t("Hold the key's QR up to the camera"), s.t("Or drop its image here."), c) { mut v =>
-        say_button(s, mut v, "other", "Cancel", .Secondary, true, c, .ScanCheck { on: false })
+        if s.words.os.phone() {
+            let width = std.num.clamp(s.w - 48.0, 48.0, app.look.WIDE)
+            v.col("actions", ui.Box { w: .Fixed { pt: width } }) { mut v =>
+                scan_action(s, mut v, c, "other", "Cancel", true, .ScanCheck { on: false })
+            }
+        } else { say_button(s, mut v, "other", "Cancel", .Secondary, true, c, .ScanCheck { on: false }) }
     }
 }
 
@@ -665,7 +670,8 @@ fn check_buttons(s: App, mut v: ui.View<Msg>, picture: bool, c: app.look.Ink) {
 /// `ChoosePictureButton` (EmergencyViews.swift:429): a word with its sign, and the arrow of a menu. Here it opens the panel at once.
 fn choose_image(s: App, mut v: ui.View<Msg>, en: str, on: bool, c: app.look.Ink) {
     let words = v.measure_text(s.t(en), app.look.font(app.look.BODY, ui.FACE_REGULAR))
-    v.stack("choose", ui.Box.fixed(words + 41.0, 16.0)) { mut v =>
+    let height: f32 = if s.words.os == .Ios { 44.0 } else if s.words.os == .Android { 48.0 } else { 16.0 }
+    v.stack("choose", ui.Box.fixed(words + 41.0, height)) { mut v =>
         if on { v.button_box("do", s.t(en), .Fill, .Fill, v.style(ui.Style { color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()) }), .Sharing { msg: .ChooseImage }) }
         v.row("face", ui.Box { style: if on { app.look.face_of(mut v) } else { v.style(ui.Style { opacity: 0.4 }) }, h: .Fill, align: .Center }) { mut v =>
             if on { v.decorative() }
@@ -695,7 +701,26 @@ fn upload_word(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     menu_hears(s, mut v, MENU_UPLOAD) }
 }
 
+fn phone_scan_controls(s: App, mut v: ui.View<Msg>, c: app.look.Ink, paste: bool) {
+    let w = std.num.max(48.0, std.num.min(320.0, s.w - 48.0))
+    v.col("actions", ui.Box { w: .Fixed { pt: w }, gap: 8.0, align: .Center }) { mut v =>
+        let image = v.measure_text(s.t("Choose image"), app.look.font(app.look.BODY, ui.FACE_REGULAR)) + 41.0
+        if image <= w && s.phone_action_pt == 15.0 {
+            choose_image(s, mut v, "Choose image", !s.is_reading(), c)
+        } else {
+            scan_action(s, mut v, c, "choose", "Choose image", !s.is_reading(), .Sharing { msg: .ChooseImage })
+        }
+        if paste { scan_action(s, mut v, c, "paste", "Paste", !s.is_reading(), .Items { msg: .PasteCode }) }
+        scan_action(s, mut v, c, "other", "Cancel", true, .Done)
+    }
+}
+
+fn scan_action(s: App, mut v: ui.View<Msg>, c: app.look.Ink, key: str, name: str, enabled: bool, move m: Msg) {
+    phone_camera_action(mut v, key, s.t(name), enabled, s.words.os == .Ios, s.phone_action_pt, c.primary, if key == "other" { .Some(c.quiet) } else { .None }, move m)
+}
+
 fn scanning_buttons(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    if s.words.os == .Ios { phone_scan_controls(s, mut v, c, false); return }
     choose_image(s, mut v, "Choose image", !s.is_reading(), c)
     if s.words.os.desktop() { say_button(s, mut v, "paste", "Paste", .Link, !s.is_reading(), c, .Items { msg: .PasteCode }) }
     say_button(s, mut v, "other", "Cancel", .Secondary, true, c, .Done)
