@@ -154,7 +154,16 @@ final class Phone {
                 }
                 case RING: tell(RANG); return yes(true);
                 case SETTINGS: return yes(go(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.getPackageName(), null))));
-                case AWAKE: { Main m = front; if (m == null) return null; boolean on = a[0] != 0; main.post(() -> m.awake(on)); return yes(true); }
+                case AWAKE: {
+                    Main m = front;
+                    if (m == null || a.length != 1 || (a[0] != 0 && a[0] != 1)) return null;
+                    long turn = m.displayTurn;
+                    if (!m.shown) return null;
+                    boolean on = a[0] == 1;
+                    return yes(main.post(() -> {
+                        if (hosts(m) && m.shown && m.displayTurn == turn && !m.isFinishing() && !m.isDestroyed()) m.awake(on);
+                    }));
+                }
                 case FELT: return yes(feel(a));
                 case ASSET: try (InputStream in = app.getAssets().open(text(a))) { return whole(in, 16 << 20, Long.MAX_VALUE); }
                 case CAMERA_CURRENT: return yes(Eye.current(read(a).getLong()));

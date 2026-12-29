@@ -58,6 +58,8 @@ class Activity {
 class Eye { static void stop(Main owner) {} }
 class Main extends Activity {
     volatile boolean shown;
+    volatile long displayTurn;
+    void awake(boolean on) { assert !on; }
     Runnable leave;
     Main(BloodView view) {
 JAVA

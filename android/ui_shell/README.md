@@ -31,6 +31,13 @@ Use the same exported toolkit settings for assembly and packaging. Set `EMULATOR
 See [Linux SDK checks](../../reports/android/linux-sdk.md) for the unsigned
 Java, DEX, resource and arm64 native host checks, measured sizes and tool versions.
 
+Run `sh android/ui_shell/tests/awake.sh [scratch-parent]` with a JDK
+and Blood. Check a setup screen on a device with a short display
+timeout. Rotate, switch away, then return. The window flag should
+clear on stop and reapply only to a visible screen that needs it.
+Returning to an idle list should release it. This flag does not
+change the vault lock timer.
+
 Run `sh android/ui_shell/tests/feedback.sh` with a JDK and Blood.
 On a test phone, open a menu by touch, copy synthetic text, open a
 delete confirmation and trigger a form validation error. Check feedback
