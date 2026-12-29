@@ -16,10 +16,16 @@ fn shot_of(s: app.App, p: Paper) -> Option<str> {
     .None
 }
 
+fn main_shot_of(s: app.App) -> Option<str> {
+    let n = s.path.len()
+    if !s.open.there() || n == 0 { return .None }
+    let .System { page: .Help { paper } } = s.path[n - 1] else { return .None }
+    shot_of(s, paper)
+}
+
 /// After each message: what the pages that are on show, and nothing else.
 pub fn tend_shots(mut s: app.App) {
-    let n = s.path.len()
-    let here: Option<str> = if s.open.there() && n > 0 { if s.path[n - 1] is .System { page: .Help { paper } } { shot_of(s, paper) } else { .None } } else { .None }
+    let here = main_shot_of(s)
     let k = s.system.about.over.len()
     let there: Option<str> = if s.system.about.window && k > 0 { shot_of(s, s.system.about.over[k - 1]) } else { .None }
     if want_shot(mut s.system.about.main_shot, here) { ask_shot(mut s, here ?? "", false) }
@@ -74,6 +80,25 @@ pub fn shots_in(mut p: app.Pictures, mut w: ui.Window) -> bool needs { ui.Window
     }
 }
 fn shot_in(mut p: app.Pictures, url: str, w: u64, h: u64, id: ui.ImageId) { if id.is_none() { p.none.push(url.clone()) } else { p.have.push(app.Shown { key: url.clone(), id, w: w.to_f32(), h: h.to_f32() }) } }
+
+/// Phone surfaces use a host handle instead of a desktop Window. Keep
+/// these public screenshots separate from the item and gallery queues.
+pub fn phone_shots(mut s: app.App, h: u64, closing: bool = false) needs { ui.WindowHost } {
+    if closing { let _ = want_shot(mut s.system.about.main_shot, .None) }
+    for id in std.mem.replace(mut s.system.about.main_shot.gone, []) {
+        let _ = ui.WindowHost.release_image(h, id.raw.to_u64())
+    }
+    if s.system.about.main_shot.fresh.is_empty() { return }
+    let current = main_shot_of(s) ?? ""
+    for f in move std.mem.replace(mut s.system.about.main_shot.fresh, []) {
+        let x = move f
+        if current.is_empty() || current != x.key { x.rgba.zeroize(); continue }
+        let id = ui.ImageId { raw: ui.WindowHost.image(h, 0, x.rgba, x.w, x.h).to_u32() }
+        x.rgba.zeroize()
+        shot_in(mut s.system.about.main_shot, x.key, x.w, x.h, id)
+        s.todo.push(.Items { work: .Shown })
+    }
+}
 
 /// The help window: its picture goes in; true when it is to be drawn once more. Closed, its copies went with it.
 pub fn help_shots(mut s: app.App, mut w: ui.Window) -> bool needs { ui.WindowHost } { shots_in(mut s.system.about.window_shot, mut w) }

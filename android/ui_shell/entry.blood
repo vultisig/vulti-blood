@@ -269,7 +269,7 @@ fn phone_touch_focus(mut f: Front, kind: u32, focus: ui.Id) {
 
 fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) -> u32 needs { app.phone.Java, ui.WindowHost, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     d.front.s.now = app.device.Now.seconds()
-    if ev.kind == END { d.front.s.end_app(); return 0 }
+    if ev.kind == END { app.system.phone_shots(mut d.front.s, h, true); d.front.s.end_app(); return 0 }
     let previous = phone_feedback(d.front.s, d.front.presence)
     let closing_paste = d.front.paste.is_some()
     // The Scan button must request a read during this event.
@@ -587,6 +587,7 @@ fn put_plain(mut s: App, h: u64) needs { ui.WindowHost } {
 
 /// The pictures that the next frame shows, from their bytes: `app.items.window` of the desktop's loop.
 fn pictures(mut s: App, h: u64) needs { ui.WindowHost } {
+    app.system.phone_shots(mut s, h)
     for id in app.pictures_gone(mut s) { let _ = ui.WindowHost.release_image(h, id.raw.to_u64()) }
     loop {
         let .Some(f) = move app.next_picture(mut s) else { break }

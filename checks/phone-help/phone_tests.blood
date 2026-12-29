@@ -1,0 +1,99 @@
+namespace ui
+@derive(Eq, Show, Copy) pub struct ImageId { raw: u32 }
+pub fn ImageId.is_none(id: ImageId) -> bool { id.raw == 0 }
+
+pub service WindowHost {
+    fn image(host: u64, id: u64, rgba: [u8], w: u64, h: u64) -> u64
+    fn release_image(host: u64, id: u64) -> u64
+}
+pub layer Recording(log: std.sync.Shared<std.sync.Mutex<Vec<u64>>>): WindowHost {
+    fn image(host: u64, id: u64, rgba: [u8], w: u64, h: u64) -> u64 {
+        assert host == 41 && id == 0 && w == 1 && h == 1 && rgba.len() == 4
+        let next = rgba[0].to_u64()
+        std.sync.Shared.with_mutex<Vec<u64>, ()>(log, |mut calls: Vec<u64>| { calls.push(next) })
+        next
+    }
+    fn release_image(host: u64, id: u64) -> u64 {
+        assert host == 41 && id != 0
+        std.sync.Shared.with_mutex<Vec<u64>, ()>(log, |mut calls: Vec<u64>| { calls.push(100 + id) })
+        1
+    }
+}
+
+namespace app.help
+pub struct Image { light: str, dark: str }
+pub struct Subject { id: str, image: Option<Image> }
+pub struct Doc { subjects: Vec<Subject> }
+
+namespace app
+pub struct PreviewZoom {}
+pub struct Open { live: bool = true }
+pub fn Open.there(o: Open) -> bool { o.live }
+pub enum Path { System { page: app.system.Page }, Settings }
+pub enum Job { Shown }
+pub enum Work { Items { work: Job } }
+pub struct System { about: app.system.About = app.system.About {} }
+pub struct App {
+    system: System = System {}, open: Open = Open {}, path: Vec<Path> = []
+    dark: bool = false, todo: Vec<Work> = []
+}
+
+namespace app.system
+pub enum Page { Help { paper: Paper } }
+pub struct About {
+    doc: Option<app.help.Doc> = .None
+    main_shot: app.Pictures = app.Pictures {}
+    window_shot: app.Pictures = app.Pictures {}
+}
+
+const DAY: str = "https://synthetic.invalid/day"
+const NIGHT: str = "https://synthetic.invalid/night"
+fn fresh(key: str, token: u8) -> app.Fresh { app.Fresh { key: key.clone(), w: 1, h: 1, rgba: [token, 0, 0, 255] } }
+
+test "phone Help displays the current shot and releases replaced or closed images once" {
+    let log = std.sync.Shared.new_mutex<Vec<u64>>([])
+    defer std.sync.Shared.release_mutex<Vec<u64>>(move log)
+    let s = app.App {}
+    s.system.about.doc = .Some(app.help.Doc { subjects: [app.help.Subject { id: "one", image: .Some(app.help.Image { light: DAY, dark: NIGHT }) }] })
+    s.path = [.System { page: .Help { paper: .Subject { id: "one" } } }]
+    s.system.about.window_shot.fresh = [fresh(DAY, 99)]
+    provide { ui.Recording(log) } {
+        s.system.about.main_shot.fresh = [fresh(DAY, 11)]
+        phone_shots(mut s, 41)
+        phone_shots(mut s, 41)
+        assert s.todo.len() == 1 && s.system.about.main_shot.have.len() == 1
+        assert s.system.about.main_shot.have[0].id.raw == 11 && s.system.about.main_shot.have[0].key == DAY
+        s.dark = true
+        let night = main_shot_of(s)
+        assert want_shot(mut s.system.about.main_shot, night)
+        s.system.about.main_shot.asked = []
+        s.system.about.main_shot.fresh = [fresh(DAY, 77), fresh(NIGHT, 12)]
+        phone_shots(mut s, 41)
+        assert s.todo.len() == 2 && s.system.about.main_shot.have.len() == 1
+        assert s.system.about.main_shot.have[0].id.raw == 12
+        s.path = []
+        assert !want_shot(mut s.system.about.main_shot, .None)
+        phone_shots(mut s, 41)
+        s.path = [.System { page: .Help { paper: .Subject { id: "one" } } }]
+        s.system.about.main_shot.fresh = [fresh(NIGHT, 0)]
+        phone_shots(mut s, 41)
+        assert s.system.about.main_shot.have.is_empty() && s.system.about.main_shot.none == [NIGHT]
+        assert s.todo.len() == 3
+        s.dark = false
+        assert want_shot(mut s.system.about.main_shot, .Some(DAY))
+        s.system.about.main_shot.asked = []
+        s.system.about.main_shot.fresh = [fresh(DAY, 13)]
+        phone_shots(mut s, 41)
+        s.system.about.main_shot.fresh = [fresh(DAY, 88)]
+        phone_shots(mut s, 41, true)
+        phone_shots(mut s, 41, true)
+        assert s.system.about.main_shot.have.is_empty() && s.system.about.main_shot.fresh.is_empty()
+        assert s.system.about.window_shot.fresh.len() == 1
+        s.open.live = false
+        s.system.about.main_shot.fresh = [fresh(DAY, 66)]
+        phone_shots(mut s, 41)
+        assert s.todo.len() == 4 && s.system.about.main_shot.fresh.is_empty()
+    }
+    let calls = std.sync.Shared.with_mutex<Vec<u64>, Vec<u64>>(log, |mut c: Vec<u64>| -> Vec<u64> { c.clone() })
+    assert calls == [11u64, 111, 12, 112, 0, 13, 113]
+}
