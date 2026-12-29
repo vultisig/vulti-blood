@@ -1,0 +1,68 @@
+namespace app
+
+const ACTION_NAME: str = "A translated action with many words"
+const ACTION_END: str = "Several accounts in a long translated value"
+
+fn draw_action_targets(s: App, mut v: ui.View<Msg>) {
+    let c = app.look.ink(false)
+    v.col("form", ui.Box {}) { mut v =>
+        do_row(s, mut v, "take", "camera", ACTION_NAME, app.look.BODY, c, .Tick)
+        do_row(s, mut v, "change", "safari", ACTION_NAME, app.look.SMALL, c, .Cancel)
+        link_row(s, mut v, "counts", ACTION_NAME, ACTION_END, c.word, c, .Tick)
+        link_row(s, mut v, "details", ACTION_NAME, "", c.word, c, .Cancel, "camera")
+    }
+}
+
+test "grouped phone actions keep separate targets and fit captions before the chevron" {
+    for os in [app.os.Os.Android, .Ios, .Mac, .Linux, .Windows] {
+        for width in [240.0f32, 320.0, 390.0] {
+            let s = App.new(app.words.Words.english())
+            s.words.os = os
+            s.w = width
+            let room = s.column() - 20.0
+            let scene = ui.Scene.open<Msg>(96, room, 320.0)
+            let sh = ui.FakeShell {}
+            let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_action_targets)
+            let nodes: Vec<ui.engine.A11yNode> = []
+            let removed: Vec<u64> = []
+            let bytes: Vec<u8> = []
+            let _ = scene.a11y.pack_full(mut nodes, mut removed, mut bytes)
+            let y: f32 = 0.0
+            for key in ["take", "change", "counts", "details"] {
+                let row = ui.key("form").child(key)
+                let id = row.child("do")
+                let hit = scene.rect_of(id) ?? ui.Rect.zero()
+                let named: u64 = 0
+                for a in nodes {
+                    if a.id != id.bits { continue }
+                    let full = std.text.from_utf8_slice(bytes[a.label_at.to_u64()..(a.label_at + a.label_len).to_u64()]) ?? ""
+                    assert full == (if key == "counts" { "$ACTION_NAME, $ACTION_END" } else { ACTION_NAME })
+                    named += 1
+                }
+                assert named == 1
+                if !os.phone() {
+                    assert hit.h == (if key == "change" { 13.0 } else { 36.0 })
+                    continue
+                }
+                assert hit.h == (if os == .Android { 48.0 } else { 44.0 }) && hit.w == room && hit.y == y
+                y += hit.h
+                let .Some(button) = scene.control(id) else { assert false; return }
+                assert scene.pick(.Control, hit.x + 1.0, hit.y + 1.0) == .Some(button)
+                assert scene.pick(.Control, hit.x + hit.w - 1.0, hit.y + hit.h - 1.0) == .Some(button)
+                let face = row.child("face")
+                if key == "counts" || key == "details" {
+                    let label = scene.rect_of(face.child("label")) ?? ui.Rect.zero()
+                    let go = scene.rect_of(face.child("go")) ?? ui.Rect.zero()
+                    assert label.w > 0.0 && label.x + label.w <= go.x && go.w == 6.0 && go.x + go.w <= room
+                    if key == "counts" {
+                        let end = scene.rect_of(face.child("value")) ?? ui.Rect.zero()
+                        assert end.w > 0.0 && label.x + label.w <= end.x && end.x + end.w <= go.x
+                    }
+                } else {
+                    let label = scene.rect_of(face.child("t")) ?? ui.Rect.zero()
+                    assert label.w > 0.0 && label.x + label.w <= room
+                }
+            }
+        }
+    }
+}
