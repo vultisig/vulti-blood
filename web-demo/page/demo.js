@@ -1,7 +1,7 @@
 // The page: the devices' frames, the visitor's fingers and keys, and a path of a few steps that nobody has to take.
-import { around } from './around.js?v=3c56b5f0'
-import { samples } from './samples.js?v=3c56b5f0'
-import { programs } from './programs.js?v=3c56b5f0'
+import { around } from './around.js?v=3f9b461b'
+import { samples } from './samples.js?v=3f9b461b'
+import { programs } from './programs.js?v=3f9b461b'
 const EV = { move: 3, down: 4, up: 5, scroll: 6, key: 7, blur: 12 }
 
 const $ = id => document.getElementById(id)
@@ -53,7 +53,7 @@ function fresh(id) {
 async function open() {
   const mine = ++run
   try {
-    worker ||= new Worker('worker.js?v=3c56b5f0', { type: 'module' })
+    worker ||= new Worker('worker.js?v=3f9b461b', { type: 'module' })
     worker.onerror = e => { worker = null; for (const [, not] of asked.values()) not(Error(e.message || 'the worker could not start')); asked.clear() }
     worker.onmessage = ({ data: m }) => {
       const d = all[m.key]
@@ -630,7 +630,18 @@ async function press(d, text, most = 12000) {
   for (;;) {
     if (mine !== run) throw Error('restarted')
     const n = named(d, text, PRESS)
-    if (n) { await sleep(still.matches ? 40 : 380); await d.act(named(d, text, PRESS)?.id ?? n.id, false); return sleep(60) }
+    if (n) {
+      await sleep(still.matches ? 40 : 380)
+      // Settings can reflow while opening. Reveal uses the last drawn
+      // bounds, so wait for an offscreen target to settle before pressing.
+      if (n.y < 0 || n.y + n.h > d.height) await d.step(0)
+      if (mine !== run) throw Error('restarted')
+      const next = named(d, text, PRESS)
+      if (next && next.id === n.id && next.y === n.y && next.h === n.h) {
+        await d.act(next.id, false)
+        return sleep(60)
+      }
+    }
     if (performance.now() > until) throw Error(`no "${text}" on the ${low(d)}`)
     await sleep(60)
   }

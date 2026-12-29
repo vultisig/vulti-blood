@@ -237,7 +237,20 @@ async function byReader(t) {
   await press('laptop', /^Add$/); await press('laptop', 'Login'); at = await where(); check('a form begins at its first part, not at a heading further down', !/One-time code/.test(at.name), at.name)
   await press('laptop', 'Site'); await p.keyboard.type('code.example'); await press('laptop', 'Username'); await p.keyboard.type('ada'); await press('laptop', 'Password'); await p.keyboard.type('Read-1!'); await p.waitForTimeout(400)
   check('of a secret field nothing is said but that', await find('laptop', /^Password$/).getAttribute('aria-description') === 'secret field')
-  const news = async () => { await p.waitForTimeout(500); return p.textContent('#news') }, was8 = await news(); await p.keyboard.press('Tab'); const now8 = await news()
+  // The worker updates focus before the live region publishes its batched
+  // announcement. An unrelated arrival on the phone cannot satisfy Tab.
+  await p.waitForFunction(() => {
+    const d = demo.all.laptop
+    return document.activeElement === d.pen && d.pen.type === 'password' && d.focus && d.on === d.focus.id && !d.pressed
+  }, null, { timeout: 15000 })
+  const was8 = await p.textContent('#news')
+  const prior = await p.evaluate(() => demo.all.laptop.focus.id.toString())
+  await p.keyboard.press('Tab')
+  await p.waitForFunction(([before, previous]) => {
+    const d = demo.all.laptop, text = document.querySelector('#news').textContent
+    return d.focus && d.on === d.focus.id && String(d.on) !== previous && text !== before && /, (button|field|switch|menu button|secret field)/.test(text)
+  }, [was8, prior], { timeout: 15000 })
+  const now8 = await p.textContent('#news')
   check('Tab in the app says where it came to', now8 !== was8 && /, (button|field|switch|menu button|secret field)/.test(now8), now8)
   await press('laptop', 'Enter setup key'); await press('laptop', 'Setup key'); await p.keyboard.type('JBSWY3DPEHPK3PXP'); await press('laptop', /^Add$/); await press('laptop', /^Save$/); await until('phone', 'code.example'); await press('laptop', 'code.example')
   await p.waitForTimeout(800); const text0 = await p.textContent('#laptop .reader'); await p.evaluate(() => { window.kept = [...document.querySelectorAll('#laptop .reader > *')] }); await p.waitForTimeout(3000)
