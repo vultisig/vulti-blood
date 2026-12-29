@@ -145,6 +145,15 @@ def portal():
     answers(0, ["file:///home/a/b%20c.png", "file:///tmp/%C3%BC.jpg"]); ok("two files", p("open", "many") == "path /home/a/b c.png\npath /tmp/ü.jpg", p("open", "many"))
     c = [x for x in m.GetCalls() if x[1] == "OpenFile"][-1][2]
     ok("what is asked for", bool(c[2]["multiple"]) and not c[2]["directory"] and str(c[2]["filters"][0][1][0][1]) == "*.[pP][nN][gG]", c)
+    for kind in ("one", "folder"):
+        ok("refuse two paths for " + kind, p("open", kind) == "nobody")
+    ok("refuse two save destinations", p("save", "x.csv") == "nobody")
+    for uri in ("file://host/path", "file:///x%00y", "file:///bad%"):
+        answers(0, ["file:///tmp/first.png", uri, "file:///tmp/last.png"])
+        ok("refuse incomplete selection with " + uri, p("open", "many") == "nobody")
+    answers(0, []); ok("empty success has no path", p("open", "many") == "nobody")
+    answers(0, ["file:///tmp/only.png"]); ok("a single path is valid for multiple", p("open", "many") == "path /tmp/only.png")
+    answers(0, ["file:///tmp/Folder%20A"]); ok("one folder", p("open", "folder") == "path /tmp/Folder A")
     answers(1, []); ok("the person closes it", p("open", "one") == "cancelled", p("open", "one"))
     answers(2, []); ok("it breaks off", p("open", "one") == "nobody")
     answers(0, ["file:///home/a/x.csv"]); ok("where to save", p("save", "x.csv") == "path /home/a/x.csv")
