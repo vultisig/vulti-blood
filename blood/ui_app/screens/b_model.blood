@@ -459,16 +459,56 @@ pub const PEEK_LINES: u64 = 12
 
 fn without_return(t: str) -> str { if t.ends_with("\r") { t[0..t.len() - 1].clone() } else { t.clone() } }
 
-/// `FilePeek.make` of a text: its first twelve lines, and an ellipsis when there is more. "" for none.
-pub fn head_of(data: [u8]) -> str {
+fn preview_unit(data: [u8], at: u64, little: bool) -> u16 {
+    if little { std.bytes.load_u16_le(data, at) } else { std.bytes.load_u16_be(data, at) }
+}
+
+// The mark counts toward the limit. Reserve once so growing the string
+// never leaves copies behind. head_of wipes the returned text.
+fn preview_utf16(data: [u8], end: u64, little: bool) -> str {
+    let out = std.text.with_capacity(3 * ((end - 1) / 2))
+    let i = 2u64
+    while i + 2 <= end {
+        let u = preview_unit(data, i, little)
+        i += 2
+        if std.utf16.is_high_surrogate(u) && i + 2 <= data.len() {
+            let low = preview_unit(data, i, little)
+            if std.utf16.is_low_surrogate(low) {
+                if i + 2 > end { return out }
+                std.text.push_scalar(mut out, std.utf16.surrogate_scalar(u, low))
+                i += 2
+                continue
+            }
+        }
+        // push_scalar replaces isolated surrogates with U+FFFD.
+        std.text.push_scalar(mut out, u.to_u32())
+    }
+    if i < end { out.push("�") }
+    out
+}
+
+fn preview_text(data: [u8]) -> str {
     let end = std.num.min(data.len(), PEEK_BYTES)
+    if end >= 2 {
+        let mark = std.bytes.load_u16_be(data, 0)
+        // The UTF-32LE signature shares the first two bytes.
+        if mark == 0xfeff || (mark == 0xfffe && !(end >= 4 && data[2] == 0 && data[3] == 0)) {
+            return preview_utf16(data, end, mark == 0xfffe)
+        }
+    }
+    let from = if end >= 3 && std.bytes.eq(data[0..3], b"\xef\xbb\xbf") { 3u64 } else { 0u64 }
     if end < data.len() {
         // Omit only a valid character split by the preview limit. Preserve
         // lossy decoding for malformed bytes, including an incomplete file.
         let start = std.bytes.utf8_safe_prefix_len(data, end)
         if start < end && (try std.bytes.utf8_step(data, start)) is .Ok(_) { end = start }
     }
-    let t = std.text.from_utf8_lossy(data[0..end])
+    std.text.from_utf8_lossy(data[from..end])
+}
+
+/// `FilePeek.make` of a text: its first twelve lines, and an ellipsis when there is more. "" for none.
+pub fn head_of(data: [u8]) -> str {
+    let t = preview_text(data)
     let lines = t.split("\n")
     // Room for all, and what it is made of wiped: it is a file of the vault.
     let shown = std.text.with_capacity(t.len() + 8)
