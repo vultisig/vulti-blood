@@ -147,6 +147,16 @@ test "files: added from the panel into the folder that is open, sealed in the st
         assert w.s.items.peek == "first line\nsecond line of the made-up letter"
         let u = seen(mut w)
         assert has(u, "AXHeading A letter") && has(u, "AXButton Preview of A letter") && u.contains("On this device") && u.contains("from the lamp") && !u.contains("second line")
+        let original = w.s.words.os
+        for os in [app.os.Os.Linux, .Windows] {
+            w.s.words.os = os
+            let desktop = seen(mut w)
+            assert desktop.contains("Preview of A letter") && !desktop.contains("AXButton Preview") && !desktop.contains("second line")
+            assert has(desktop, "AXButton Export") && !desktop.contains("AXButton Open") && !desktop.contains("No preview")
+            w.send(.Items { msg: .OpenFile })
+            assert !w.s.items.busy && !w.s.items.looking && looks() == 0
+        }
+        w.s.words.os = original
         // A press on it opens Quick Look, as Open does.
         assert !u.contains("No preview") && w.press("Preview of A letter") == ""
         w.settle()

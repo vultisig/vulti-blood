@@ -93,6 +93,15 @@ test "only shared logins here: Get, the marks, who shares them; a save goes to t
             t.c.w.settle()
             let f = seen(mut t.c.w)
             assert f.contains("shared.txt") && has(f, "AXButton Open") && has(f, "AXButton Save…") && !f.contains("Unlock to open") && say(app.layout.everywhere(mut t.c.w))
+            let original = t.c.w.s.words.os
+            for os in [app.os.Os.Linux, .Windows] {
+                t.c.w.s.words.os = os
+                let desktop = seen(mut t.c.w)
+                assert has(desktop, "AXButton Save…") && desktop.contains("No preview. Use Save…") && !desktop.contains("AXButton Open")
+                t.c.w.send(.Sharing { msg: .OpenShared { look: true } })
+                assert !t.c.w.s.items.busy && !t.c.w.s.items.looking && app.device.Disk.names("looks").is_empty()
+            }
+            t.c.w.s.words.os = original
             assert t.c.w.press("Open") == ""
             t.c.w.settle()
             assert t.c.w.s.items.looking && app.device.Disk.read("looks/shared.txt") == .Some(std.bytes.of_str("made-up file, shared"))
