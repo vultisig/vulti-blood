@@ -1112,3 +1112,34 @@ The real source check first refused two overlapping borrows. Copying
 the connection ID before borrowing the route table resolved both.
 Patched Linux Blood 0.0.25 passed the real bquic source graph and all
 35 offline debug tests. No server, packet or handshake was created.
+
+## App handles through an endpoint-owned server
+
+The two-sided fixture now runs in two configurations. One uses the
+standalone worker at both ends. The other leaves the client alone and
+routes its request to a server that owns its connection. The server
+handles Endpoint.event results and registers only an Opened event for
+the matching ConnId. An event for another peer with the same stream
+number cannot publish an app ticket.
+
+The test uses app_dial and app_accept, checks the server path, stalls
+the reader until the two-byte inbox and one-byte transport window are
+full, then verifies 300 request bytes in order. The client finishes its
+write side and still reads a two-byte response and EOF. Both app owners
+shut down, both workers join and the hub closes. These are in-memory
+bytes passed through the existing send-buffer and reassembly sources.
+The fixture drives synthetic credit and delivery. No QUIC endpoint,
+live transport, handshake or app backend was activated.
+
+The extracted test helper first tried to provide Host outside a test
+root. The tests now provide Host and PoolTasks and the helper declares
+its required services. The server's one-quantum turns also exposed a
+fixture assumption that the peer must receive the last byte before a
+separate finish. A finish needs no byte credit. The fixture still
+requires an empty one-byte window for payload data, rejects a second
+pending finish and checks final-byte delivery in a separate regression.
+
+Patched Linux Blood 0.0.25 passed the earlier endpoint suite in release
+at 35/35. With the two-sided server and finish regressions, the real
+bquic source check and all 37 offline native tests passed in debug and
+release.
