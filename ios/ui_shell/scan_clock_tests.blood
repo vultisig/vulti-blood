@@ -1,0 +1,21 @@
+namespace app
+
+test "iOS idle scanner checks for codes without a host ticket or UI input" {
+    let clock = ScanClock {}
+    assert !clock.due(true, false, 0)
+    assert clock.due(true, true, 0)
+    assert !clock.due(true, true, 0)
+    assert !clock.due(true, true, 99999999)
+    assert clock.due(true, true, 100000000)
+    assert clock.due(true, true, 500000000)
+}
+
+test "iOS scanner stops checking while covered and resets across sessions" {
+    let clock = ScanClock {}
+    assert clock.due(true, true, 101)
+    assert !clock.due(false, true, 200000000)
+    assert clock.due(true, true, 200000001)
+    assert !clock.due(true, false, 200000002)
+    assert clock.due(true, true, 200000003)
+    assert clock.due(true, true, 1)
+}

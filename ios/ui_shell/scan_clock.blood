@@ -1,0 +1,16 @@
+namespace app
+
+// The phone camera never retains a window bell. Poll from the UI thread
+// even after the last host ticket has been consumed. Vision examines at
+// most five frames per second. Check twice that often while visible.
+struct ScanClock { last: Option<u64> = .None }
+
+fn ScanClock.due(mut clock: ScanClock, visible: bool, running: bool, now: u64) -> bool {
+    if !visible || !running {
+        clock.last = .None
+        return false
+    }
+    if clock.last is .Some(at) && now >= at && now - at < 100000000 { return false }
+    clock.last = .Some(now)
+    true
+}
