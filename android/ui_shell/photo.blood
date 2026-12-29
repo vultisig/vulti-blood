@@ -61,11 +61,11 @@ fn photo_button_sizes(wide: f32, cancel: f32, shutter: f32, line: f32) -> (f32, 
     (half, half, h)
 }
 
-fn phone_photo_controls(s: App, mut v: ui.View<Msg>, c: app.look.Ink, on: bool) {
+fn phone_sheet_pair(s: App, mut v: ui.View<Msg>, c: app.look.Ink, no: str, en: str, on: bool, move msg: Msg) {
     let cancel = s.t("Cancel")
-    let shutter = s.t("Take Photo")
+    let go = s.t(en)
     let font = app.look.font_at(s.phone_action_pt, ui.FACE_SEMIBOLD, .Center)
-    let (a, b, h) = photo_button_sizes(s.sheet_wide(), v.measure_text(cancel, font), v.measure_text(shutter, font), app.look.line_of(s.phone_action_pt))
-    phone_sheet_button(s, mut v, c, "no", cancel, a, h, true, true, .Cancel)
-    phone_sheet_button(s, mut v, c, "go", shutter, b, h, false, on, .Items { msg: .Shutter })
+    let (a, b, h) = photo_button_sizes(s.sheet_wide(), v.measure_text(cancel, font), v.measure_text(go, font), app.look.line_of(s.phone_action_pt))
+    phone_sheet_button(s, mut v, c, no, cancel, a, h, true, true, .Cancel)
+    phone_sheet_button(s, mut v, c, "go", go, b, h, false, on, move msg)
 }

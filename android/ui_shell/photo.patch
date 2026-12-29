@@ -27,7 +27,7 @@
      let w = std.num.min(420.0, s.sheet_wide() - 48.0)
 @@ -59,3 +59,4 @@
          return_key(mut v, on, .Items { msg: .Shutter })
-+        if s.handset { phone_photo_controls(s, mut v, c, on); return }
++        if s.handset { phone_sheet_pair(s, mut v, c, "no", "Take Photo", on, .Items { msg: .Shutter }); return }
          say_button(s, mut v, "no", "Cancel", .Pale, true, c, .Cancel)
          say_button(s, mut v, "go", "Take Photo", .Filled, on, c, .Items { msg: .Shutter })
 --- a/app/screens/camera.blood

@@ -2,6 +2,19 @@
 
 The host checks at app commit `bb473657` used Android toolkit `4e5b53af`, Blood 0.0.25 from `f81cf33e`, std store `e480e909` and OpenJDK 21.0.13. These are component checks with synthetic input. No signing, installation, vault or device was involved.
 
+## Camera owner checks at 8e782ad2
+
+The camera fixture rejected a replacement Activity before the shutter
+request and before image delivery. SDK 36 passed all 45 form cases,
+nine JNI registrations and six callback descriptors. The phone DEX is
+220,984 bytes, with 82,929 bytes of resources and manifest. Wear preview
+sizes did not change. The 129-entry unsigned synthetic package passed
+the SDK alignment check again. No camera or phone was attached.
+
+An isolated copy of the assembled phone workspace with a synthetic
+stand-in passed the application input checks. A missing Android entry,
+an entry differing from its source and a stale library were rejected.
+
 ## Camera2 host at 2d963c63
 
 SDK 36 compiled the Android camera binding. All 45 form checks, nine JNI

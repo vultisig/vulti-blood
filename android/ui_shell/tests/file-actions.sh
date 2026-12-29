@@ -1,0 +1,63 @@
+#!/bin/sh
+# Public action captions and dispatch using a recording Blood view.
+set -eu
+here=$(cd "$(dirname "$0")/.." && pwd)
+ws=$(cd "${1:?assembled Android workspace}" && pwd)
+d=$(mktemp -d "${2:-${TMPDIR:-/tmp}}/file-actions.XXXXXXXX")
+trap 'rm -rf "$d"' EXIT
+export BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0
+cd "$d"
+echo 'Package { name: "app", src: ".", caps: [] }' >package.blood
+cp "$here/file_actions.blood" "$here/tests/file_actions_tests.blood" .
+{
+    echo 'namespace app'
+    sed -n '/^fn preview_button_size(/,/^}/p; /^fn phone_sheet_button(/,/^}/p' "$here/preview.blood"
+    sed -n '/^fn photo_button_sizes(/,$p' "$here/photo.blood"
+    echo 'fn dispatch(mut s: App, m: Msg) { match m {'
+    sed -n '/^        \.\(EditFile\|OpenFile\|Export\) =>/p' "$ws/app/groups/items.blood"
+    echo '    _ => () } }'
+} >pair.blood
+grep -q 'phone_sheet_pair(s, mut v, c, "cancel", "Save", on,' "$ws/app/screens/files.blood"
+grep -q 's.handset && s.items.picking && s.sheet is .Items { sheet: .File' "$ws/app/work_items.blood"
+grep -q 's.handset && s.file_page().is_some() && !phone_file_live(s)' "$ws/app/state.blood"
+cat > look.blood <<'BLOOD'
+namespace app.look
+pub struct Ink { primary: ui.Color = ui.Color {}, on_primary: ui.Color = ui.Color {}, quiet: ui.Color = ui.Color {}, error: ui.Color = ui.Color {} }
+pub fn line_of(pt: f32) -> f32 { pt * 1.25 }
+pub fn font_at(pt: f32, _face: u8, _align: ui.Align) -> ui.Font { ui.Font { pt } }
+BLOOD
+sed -n '/^pub fn fit</,/^}/p' "$here/../../blood/ui_app/screens/look.blood" >>look.blood
+cat >ui.blood <<'BLOOD'
+namespace ui
+pub const FACE_SEMIBOLD: u8 = 1
+pub const DISABLED: u8 = 1
+pub enum Align { Center }
+pub enum Role { Button }
+pub enum Corner { Capsule }
+@derive(Copy) pub struct Color {}
+pub fn Color.clear() -> Color { Color {} }
+@derive(Copy) pub struct Font { pt: f32 }
+@derive(Copy) pub enum Sizing { Fixed { pt: f32 }, Fill, Hug }
+pub struct Insets { y: f32 }
+pub fn Insets.xy(_x: f32, y: f32) -> Insets { Insets { y } }
+pub struct Press { scale: f32, opacity: f32 }
+pub struct Style { font: Font, bg: Option<Color>, color: Option<Color>, pad: Insets, press: Press, opacity: f32 = 1.0, corners: Corner = .Capsule }
+pub struct View<M> {
+    labels: Vec<str> = [], names: Vec<str> = [], actions: Vec<M> = []
+    heights: Vec<f32> = [], disabled: u64 = 0, buttons: u64 = 0
+}
+pub fn View.measure_text<M>(_v: View<M>, text: str, font: Font) -> f32 { text.len().to_f32() * font.pt }
+pub fn View.style<M>(_v: View<M>, move st: Style) -> Style { move st }
+pub fn View.text_box<M>(mut v: View<M>, _key: str, label: str, _w: Sizing, h: Sizing, st: Style) {
+    v.labels.push(label.clone())
+    v.heights.push(if h is .Fixed { pt } { pt } else { st.font.pt * 1.25 + 2.0 * st.pad.y })
+}
+pub fn View.button_box<M>(mut v: View<M>, k: str, label: str, w: Sizing, h: Sizing, st: Style, move m: M) {
+    v.text_box(k,label,w,h,st)
+    v.actions.push(move m)
+}
+pub fn View.describe<M>(mut v: View<M>, flag: u8, _label: str) { assert flag == DISABLED; v.disabled += 1 }
+pub fn View.describe_role<M>(mut v: View<M>, _role: Role) { v.buttons += 1 }
+pub fn View.describe_name<M>(mut v: View<M>, name: str) { v.names.push(name.clone()) }
+BLOOD
+blood test app

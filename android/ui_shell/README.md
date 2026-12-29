@@ -200,6 +200,16 @@ change the system font size while picking a synthetic login or sharing
 a link. Verify long translated actions fit and a held row does not fire
 after the change. Main vault screens still use their shared sizes.
 
+In Files, Edit, Open, Export and Delete use Android-scaled controls.
+Pending file operations leave the public labels visible and disable the
+actions. A long translated label can wrap, while Edit, Save and Cancel
+retain their full accessible names if they need an ellipsis. The preview
+also stops accepting taps during an export. Delete still opens the
+existing confirmation. Run
+`sh android/ui_shell/tests/file-actions.sh ASSEMBLED_ANDROID [scratch-parent]`
+for a recording-view check. On a phone, change the system font size
+during a press, check long translations and try Back while exporting.
+
 In Files, choose **Take Photo** to open the Camera2 preview. Only pressing
 the shutter requests a JPEG. The photo session has no scanner target.
 The image stays in memory and goes through the same size and metadata
