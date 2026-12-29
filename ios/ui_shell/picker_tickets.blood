@@ -1,9 +1,9 @@
 namespace app.phone_media
 
 // Accessed on the UI thread. Never call UIKit while holding the inbox lock.
-pub fn pick(q: Queue, most: u64) -> u64 needs { app.PhoneSheets } {
-    if most == 0 || most > 20 || q.inbox.with_mutex({ mut box => box.sheet.is_some() }) { return 0 }
-    let handle = app.PhoneSheets.open(most)
+pub fn pick(q: Queue, most: u64, camera: bool = false) -> u64 needs { app.PhoneSheets } {
+    if most == 0 || most > 20 || (camera && most != 1) || q.inbox.with_mutex({ mut box => box.sheet.is_some() }) { return 0 }
+    let handle = app.PhoneSheets.open(most, camera)
     if handle == 0 { return 0 }
     let ticket = reserve(q)
     q.inbox.with_mutex { mut box => box.sheet = .Some(Presented { ticket, handle, kind: .Photos }) }

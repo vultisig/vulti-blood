@@ -27,7 +27,7 @@ service PhoneSheets {
     fn share(move what: ui_shell.show.Item, at: ui_shell.show.Spot) -> u64
     fn result(handle: u64) -> Option<ui_shell.show.Shared>
     fn dismiss(handle: u64)
-    fn open(most: u64) -> u64
+    fn open(most: u64, camera: bool) -> u64
     fn next(handle: u64) -> Option<ui_shell.show.Photos>
     fn end(handle: u64)
 }
@@ -76,7 +76,7 @@ layer LiveSheets: PhoneSheets needs { std.Unsafe, std.os.Libc, std.sys.Fs } {
     fn share(move what: ui_shell.show.Item, at: ui_shell.show.Spot) -> u64 { ui_shell.show.activity_open(move what, at) }
     fn result(handle: u64) -> Option<ui_shell.show.Shared> { ui_shell.show.activity_next(handle) }
     fn dismiss(handle: u64) { ui_shell.show.activity_end(handle) }
-    fn open(most: u64) -> u64 { ui_shell.show.phone_open(most) }
+    fn open(most: u64, camera: bool) -> u64 { ui_shell.show.phone_open(most, camera) }
     fn next(handle: u64) -> Option<ui_shell.show.Photos> { ui_shell.show.phone_next(handle) }
     fn end(handle: u64) { ui_shell.show.phone_end(handle) }
 }
@@ -108,7 +108,7 @@ layer WalkSheets: PhoneSheets {
     fn share(move what: ui_shell.show.Item, _at: ui_shell.show.Spot) -> u64 { what.wipe(); 0 }
     fn result(_handle: u64) -> Option<ui_shell.show.Shared> { .None }
     fn dismiss(_handle: u64) {}
-    fn open(_most: u64) -> u64 { 0 }
+    fn open(_most: u64, _camera: bool) -> u64 { 0 }
     fn next(_handle: u64) -> Option<ui_shell.show.Photos> { .None }
     fn end(_handle: u64) {}
 }

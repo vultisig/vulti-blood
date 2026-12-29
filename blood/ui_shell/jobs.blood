@@ -29,8 +29,8 @@ pub enum Job {
     Photo { image: Vec<u8>, most: u64 }
     /// The text of a card or an ID: Read or No (no image).
     Read { image: Vec<u8>, barcodes: bool }
-    /// From the Photos picker: Photos (none if it was closed) or Failed.
-    Photos { most: u64 }
+    /// From the Photos picker, or one camera capture on iOS: Photos (none if it was closed) or Failed.
+    Photos { most: u64, camera: bool = false }
     /// Quick Look at a file, a decrypted copy that the app made: Yes once it is closed, or Failed if it could not be shown. `leave`
     /// closes it. Either way the app then deletes the copy.
     Look { path: str }

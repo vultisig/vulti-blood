@@ -102,6 +102,9 @@ replace("show.blood", "previewPanel:previewItemAtIndex:", "previewController:pre
 # Keep the imported Objective-C selectors local to this phone workspace.
 selectors = [
     "vulti_ios_download",
+    "UIImagePickerController", "isSourceTypeAvailable:", "setSourceType:", "setModalPresentationStyle:",
+    "imagePickerControllerDidCancel:", "imagePickerController:didFinishPickingMediaWithInfo:",
+    "initWithObject:", "objectForKey:", "UIImage",
     "isFileURL", "hasDirectoryPath",
     "layer", "addSublayer:", "removeFromSuperlayer", "setFrame:", "setMasksToBounds:", "setCornerRadius:", "setHidden:",
     "CALayer", "UIColor", "blackColor", "CGColor", "setBackgroundColor:", "setOpacity:", "mask", "setMask:",

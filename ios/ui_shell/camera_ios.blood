@@ -110,3 +110,10 @@ pub fn phone_result(slot: u64, cancel: bool) -> Option<ui_shell.jobs.Answer> nee
         }
     }
 }
+
+// UIImagePickerController handles the first permission prompt itself.
+// Do not open an empty view when access is already denied or restricted.
+pub fn still_available() -> bool needs { Av, ui_shell.cf.Sys } {
+    let status = media_status()
+    status == NOT_ASKED || status == ALLOWED
+}

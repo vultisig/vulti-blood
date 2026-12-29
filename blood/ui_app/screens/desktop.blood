@@ -20,6 +20,12 @@ fn paste_code(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Lin
 
 fn take_photo(mut s: App) {
     s.menu = 0
+    // iOS owns the shutter and confirmation screen. Only an accepted
+    // image enters the same processing path as a single library photo.
+    if s.words.os == .Ios {
+        if s.items.files && s.sheet == .None { pick_photos(mut s, true) }
+        return
+    }
     if !s.open.there() || !s.words.os.desktop() || s.items.picking || s.items.busy || !s.items.raw.is_empty() { return }
     s.close_form()
     s.sheet = .Items { sheet: .TakePhoto }

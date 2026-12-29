@@ -40,7 +40,12 @@ pub fn main() -> u8 {
         }
         let export_handle = ui_shell.show.save_open("/tmp/sample")
         if export_handle != 0 { ui_shell.show.document_end(export_handle) }
-        let picker = ui_shell.show.phone_open(2)
+        let shot = ui_shell.show.phone_open(1, true)
+        if shot != 0 {
+            let _ = ui_shell.show.phone_next(shot)
+            ui_shell.show.phone_end(shot)
+        }
+        let picker = ui_shell.show.phone_open(2, false)
         if picker == 0 { return 1 }
         let _ = ui_shell.show.phone_next(picker)
         ui_shell.show.phone_end(picker)

@@ -96,6 +96,20 @@ the background abandons the load and wipes buffered data. The app
 receives cancellation on backgrounding. The drive script's synthetic
 selection remains separate.
 
+In Files, Take Photo requests one still through UIKit's full-screen
+camera. The host checks camera availability and authorization before
+presenting it. UIKit handles the initial permission prompt. After
+confirmation, Blood passes the original image through an NSItemProvider
+to the same bounded loader and single-photo form. The app does not save
+the image to Photos. One-image library choices, including note pictures,
+keep using PHPicker. Both routes share the active sheet ticket.
+
+On a physical device, verify first use, access denied, cancel, retake,
+confirmation, rotation and backgrounding during capture and loading.
+Check that cancel leaves the folder unchanged, that the image is upright
+and that no photo is added to the system library. Check an iPad and a
+simulator without a camera as well.
+
 Run check/photos.sh with the pinned compiler and run the picker and
 media_queue tests in the assembled app. Run `check/bindings.sh ASSEMBLY`
 to compile the assembled picker, share sheet, Quick Look, export, camera
@@ -189,7 +203,7 @@ The phone uses the shared Blood scanner and Vision delegate. AVFoundation
 permission, startup and shutdown run off the main thread. The preview layer
 tracks the Blood camera slot in points, with no horizontal mirror for the
 rear camera. Scripted walks still use synthetic camera answers. The scanner
-only reads codes. Taking a still photo is a separate request.
+only reads codes. Files uses the system camera described above.
 
 The preview uses the Blood slot's opacity. When the slot scrolls past a
 clip edge, a layer mask crops the visible region without changing the

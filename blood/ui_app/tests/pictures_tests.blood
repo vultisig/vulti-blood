@@ -191,6 +191,31 @@ test "pictures: a file's page shows an image or a PDF's first page, 280 high at 
 fn files(s: app.App) -> u64 { let n: u64 = 0; for e in s.open.contents.entries { if e.file.is_some() && !e.deleted { n += 1 } }; n }
 fn px(w: u64, h: u64) -> Vec<u8> { let v: Vec<u8> = []; for y in 0..h { for x in 0..w { v.push(x.to_u8()); v.push(y.to_u8()); v.push(0); v.push(0) } }; v }
 
+test "iOS Files offers one confirmed camera photo through the normal import form" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        let had = files(w.s)
+        assert app.device.Disk.write("picture/plain", [0xFF, 0xD8, 5, 0xFF, 0xD9])
+        w.s.words.os = .Ios
+        w.send(.Items { msg: .TakePhoto })
+        w.settle()
+        assert app.device.Disk.read("asked/camera").is_none()
+        w.send(.Items { msg: .Files { on: true } })
+        w.settle()
+        assert app.device.Disk.write("picture/photos", [1, 0])
+        w.send(.Items { msg: .TakePhoto })
+        w.settle()
+        assert std.text.from_utf8_lossy(app.device.Disk.read("asked/camera") ?? []) == "1"
+        assert app.device.Disk.read("asked/photos").is_none()
+        assert w.s.sheet is .Items { sheet: .File { .. } } && w.s.items.draft.len() == 5
+        w.send(.Cancel)
+        assert files(w.s) == had
+        w.s.close()
+    }
+}
+
 test "from Photos: one opens the form, several are saved at once in the folder that is open, those that cannot be read are counted" {
     let b = app.items_tests.bench()?
     defer b.end()

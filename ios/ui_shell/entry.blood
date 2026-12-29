@@ -123,7 +123,7 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
             if !scripted && job is .Save { .. } { return app.phone_media.save(q, move job) }
             if job is .Open { ask, most } { return app.phone_media.document(q, ask, most) }
             if job is .Look { path } { return app.phone_media.preview(q, path) }
-            if job is .Photos { most } { return app.phone_media.pick(q, most) }
+            if job is .Photos { most, camera } { return app.phone_media.pick(q, most, camera) }
             if job is .Share { .. } { return app.phone_media.share_sheet(q, move job) }
             if job is .AutofillSettings {
                 if PhoneActions.settings(true) is .Some(sent) { return app.phone_media.dispatched(q, sent) }

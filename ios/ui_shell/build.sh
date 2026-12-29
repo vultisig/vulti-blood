@@ -61,7 +61,7 @@ cat > "$app/Info.plist" <<P
 <key>CFBundleIdentifier</key><string>$id</string>
 <key>CFBundleName</key><string>$name</string>
 <key>CFBundleDisplayName</key><string>Vulti Blood</string>
-<key>NSCameraUsageDescription</key><string>Scan QR codes with the camera.</string>
+<key>NSCameraUsageDescription</key><string>Scan QR codes and take photos to add to Files.</string>
 <key>CFBundleExecutable</key><string>vulti-blood</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>

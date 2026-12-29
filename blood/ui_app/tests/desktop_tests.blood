@@ -59,7 +59,7 @@ test "Paste on the Scan page: on Linux and Windows alone; a code's text, a pictu
     }
 }
 
-test "Take Photo: on Linux and Windows alone; the camera's sheet, the photo's form, and no camera left running" {
+test "Take Photo: iOS system picker and Linux and Windows camera sheets" {
     let b = app.items_tests.bench()?
     defer b.end()
     let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
@@ -71,9 +71,15 @@ test "Take Photo: on Linux and Windows alone; the camera's sheet, the photo's fo
             app.work(mut w.s)
             w.s.items.files = true
             w.send(.Menu { which: app.MENU_ADD })
-            assert seen(mut w).contains("Take Photo") == there && seen(mut w).contains("Choose from Photos")
+            assert seen(mut w).contains("Take Photo") == (there || os == .Ios) && seen(mut w).contains("Choose from Photos")
             if !there {
+                let photos = asked(table, "photos")
+                let cameras = asked(table, "camera")
+                if os == .Ios { says(table, .Cancelled) }
                 w.send(.Items { msg: .TakePhoto })
+                app.work(mut w.s)
+                assert asked(table, "photos") == photos + (if os == .Ios { 1 } else { 0 })
+                assert asked(table, "camera") == cameras
                 assert w.s.sheet == .None && w.s.items.eye.to == .Nothing
                 w.s.close()
                 continue

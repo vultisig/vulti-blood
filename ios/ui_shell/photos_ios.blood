@@ -3,6 +3,13 @@
 namespace ui_shell.show
 
 extern service PhotoKit {
+    @objc_class("UIImagePickerController") fn camera_class() -> objc.ObjcClass
+    @objc_class("UIImage") fn image_class() -> objc.ObjcClass
+    @objc("isSourceTypeAvailable:") fn available(c: objc.ObjcClass, source: i64) -> bool
+    @objc("setSourceType:") fn source(p: ui_shell.cf.Ref, source: i64)
+    @objc("setModalPresentationStyle:") fn full(p: ui_shell.cf.Ref, style: i64)
+    @objc("objectForKey:") fn original(info: ui_shell.cf.Ref, key: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("initWithObject:") fn writing(o: ui_shell.cf.Ref, image: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own>
     @objc("sharedApplication") fn app(c: objc.ObjcClass) -> ui_shell.cf.Ref
     @objc("windows") fn windows(app: ui_shell.cf.Ref) -> ui_shell.cf.Ref
     @objc("rootViewController") fn controller(w: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
@@ -36,6 +43,7 @@ fn presenter() -> Option<ui_shell.cf.Ref> needs { PhotoKit, Kit, objc.Runtime } 
 
 struct PhonePick {
     delegate_box: u64
+    camera: bool = false
     most: u64
     limit: u64 = 0
     total: u64 = 0
@@ -45,6 +53,34 @@ struct PhonePick {
     out: Photos = Photos { files: [], missed: 0 }
 }
 struct PhotoData { ready: bool = false, bytes: Vec<u8> = [] }
+
+// This is a system camera, separate from the live QR scanner. The
+// confirmation delegate returns one information dictionary. Cancellation
+// has the same signature and empty result as the document picker.
+fn still_begin() -> u64 needs { PhotoKit, ui_shell.camera.Av, DocumentKit, Kit, objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch, std.Unsafe } {
+    let .Some(parent) = presenter() else { return 0 }
+    let cls = PhotoKit.camera_class()
+    if !PhotoKit.available(cls, 1) || !ui_shell.camera.still_available() { return 0 }
+    let .Some(method) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64) -> ()>(Kit.picked_fn()) else { return 0 }
+    let .Some(cancel) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>(DocumentKit.cancel_fn()) else { return 0 }
+    let .Some(picker) = Kit.make(cls) else { return 0 }
+    let .Some(done) = ui_shell.wait.Semaphore.new() else { picker.drop(); return 0 }
+    let p = picker.park()
+    let box = std.hot.box_new_shared<Pick>(Pick { chosen: .None, done, picker: .Some(p), sheet: .None, over: .None, delegate: .None, up: true })
+    let .Some(d) = move helper(Kit.object_class(), "VultiPhoneStill", c"VultiPhoneStill", [
+        (c"imagePickerController:didFinishPickingMediaWithInfo:", method, "v@:@@"),
+        (c"imagePickerControllerDidCancel:", cancel, "v@:@")
+    ], box) else { phone_drop_delegate(box); return 0 }
+    let delegate = d.park()
+    std.hot.with_box_mut<Pick, ()>(box) { mut k => k.delegate = .Some(delegate) }
+    Kit.hear(p, .Some(delegate))
+    PhotoKit.full(p, 0)
+    PhotoKit.modal(p, true)
+    PhotoKit.source(p, 1)
+    PhotoKit.present(parent, p, true, .None)
+    if PhotoKit.parent(p).is_none() { phone_drop_delegate(box); return 0 }
+    std.hot.box_new<PhonePick>(PhonePick { delegate_box: box, most: 1, camera: true })
+}
 
 fn phone_begin(most: u64) -> u64 needs { PhotoKit, Kit, objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch, std.Unsafe } {
     if most == 0 || most > 20 { return 0 }
@@ -146,6 +182,18 @@ fn collect_photo(mut state: PhonePick, move bytes: Vec<u8>) {
     state.out.files.push(move bytes)
 }
 
+// Ask UIKit for a data representation without saving to the photo
+// library. The existing asynchronous loader enforces the same byte limit
+// and discards late callbacks after the owner closes its ticket.
+fn load_still(mut state: PhonePick, info: ui_shell.cf.Ref) -> u64 needs { PhotoSize, PhotoKit, Kit, ui_shell.cf.Sys, objc.BlockRuntime } {
+    let key = try { ui_shell.cf.constant(c"UIImagePickerControllerOriginalImage")? } catch { _ => return 0 }
+    let .Some(image) = PhotoKit.original(info, key) else { return 0 }
+    if !PhotoKit.kind(image, PhotoKit.image_class()) { return 0 }
+    let .Some(writer) = PhotoKit.writing(Kit.alloc(Kit.provider_class()), image) else { return 0 }
+    defer writer.drop()
+    load_one(mut state, writer.lend(), PHOTO_LIMIT)
+}
+
 fn poll_phone(mut state: PhonePick) -> Option<Photos> needs { PhotoSize, PhotoKit, Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime } {
     let box = state.delegate_box
     let (up, done, picker, chosen) = std.hot.with_box<Pick, (bool, ui_shell.wait.Semaphore, Option<ui_shell.cf.Ref>, Option<ui_shell.cf.Ref>)>(box) { p => (p.up, p.done, p.picker, p.chosen) }
@@ -153,7 +201,13 @@ fn poll_phone(mut state: PhonePick) -> Option<Photos> needs { PhotoSize, PhotoKi
         if !done.came() { return .None }
         std.hot.with_box_mut<Pick, ()>(box) { mut p => p.up = false }
         if picker is .Some(p) { Kit.hear(p, .None); PhotoKit.dismiss(p, true, .None) }
-        if chosen is .Some(all) { state.limit = std.num.min(Kit.count(all), state.most) }
+        if chosen is .Some(all) {
+            if state.camera {
+                state.pending = load_still(mut state, all)
+                if state.pending != 0 { return .None }
+                state.out.missed += 1
+            } else { state.limit = std.num.min(Kit.count(all), state.most) }
+        }
     }
     if state.pending != 0 {
         let .Some(bytes) = move take_photo(state.pending, false) else { return .None }
@@ -161,7 +215,7 @@ fn poll_phone(mut state: PhonePick) -> Option<Photos> needs { PhotoSize, PhotoKi
         state.pending = 0
         collect_photo(mut state, move bytes)
     }
-    if chosen is .Some(all) {
+    if !state.camera && chosen is .Some(all) {
         while state.index < state.limit {
             let i = state.index
             state.index += 1
@@ -178,7 +232,11 @@ fn poll_phone(mut state: PhonePick) -> Option<Photos> needs { PhotoSize, PhotoKi
     .Some(std.mem.replace(mut state.out, Photos { files: [], missed: 0 }))
 }
 
-pub fn phone_open(most: u64) -> u64 needs { std.Unsafe, std.os.Libc } {
+pub fn phone_open(most: u64, camera: bool) -> u64 needs { std.Unsafe, std.os.Libc } {
+    if camera {
+        if most != 1 { return 0 }
+        return provide { PhotoKit, ui_shell.camera.Av, DocumentKit, Kit, objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch } { still_begin() }
+    }
     provide { PhotoKit, Kit, objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch } { phone_begin(most) }
 }
 pub fn phone_next(handle: u64) -> Option<Photos> needs { std.Unsafe, std.os.Libc } {

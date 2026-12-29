@@ -51,10 +51,11 @@ layer SyntheticPicker(mode: u64): app.PhoneSheets {
         match mode { 1 => .None, 2 => .Some(.Dismissed), 3 => .Some(.Yes), _ => .Some(.Failed) }
     }
     fn dismiss(handle: u64) { assert handle == mode }
-    fn open(most: u64) -> u64 { assert most == 2; mode }
+    fn open(most: u64, camera: bool) -> u64 { assert (camera && most == 1) || (!camera && most == 2); mode }
     fn next(handle: u64) -> Option<ui_shell.show.Photos> {
         assert handle == mode
         if mode == 1 { return .None }
+        if mode == 4 { return .Some(ui_shell.show.Photos { files: [[8, 9]], missed: 0 }) }
         if mode == 2 { return .Some(ui_shell.show.Photos { files: [], missed: 0 }) }
         .Some(ui_shell.show.Photos { files: [[1, 2]], missed: 1 })
     }
@@ -320,4 +321,41 @@ test "the headless iPhone provider cannot start a network request" {
         assert app.PhoneSheets.download("https://example.invalid/test", "image/*", 100) == 0
         assert app.PhoneSheets.response(0, false).is_none()
     }
+}
+
+test "iOS still capture accepts one image and cancels independently of the library" {
+    let q = empty(.None)
+    provide { SyntheticPicker(0) } {
+        assert pick(q, 1, true) == 0 && pick(q, 2, true) == 0
+    }
+    provide { SyntheticPicker(1) } {
+        let id = pick(q, 1, true)
+        assert owns(id) && pick(q, 2) == 0 && pick(q, 1, true) == 0
+        assert poll(q, id).is_none()
+        stop_sheet(q, 0, true)
+        assert poll(q, id) is .Some(.Cancelled) && poll(q, id).is_none()
+        let library = pick(q, 2)
+        stop_sheet(q, id)
+        assert wanted(q, library)
+        stop_sheet(q)
+    }
+    provide { SyntheticPicker(2) } {
+        let id = pick(q, 1, true)
+        assert poll(q, id) is .Some(.Cancelled)
+    }
+    provide { SyntheticPicker(4) } {
+        let id = pick(q, 1, true)
+        let .Some(.Photos { photos }) = move poll(q, id) else { close(q); release(move q); assert false; return }
+        assert photos.missed == 0 && photos.files.len() == 1 && photos.files[0].len() == 2
+        assert poll(q, id).is_none()
+    }
+    close(q)
+    release(move q)
+}
+
+test "single-library choices never implicitly invoke the camera" {
+    let library = ui_shell.jobs.Job.Photos { most: 1 }
+    let camera = ui_shell.jobs.Job.Photos { most: 1, camera: true }
+    assert library is .Photos { most: 1, camera: false }
+    assert camera is .Photos { most: 1, camera: true }
 }

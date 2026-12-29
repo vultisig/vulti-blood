@@ -227,12 +227,12 @@ fn arrow(s: App, mut v: ui.View<Msg>, key: str, sign: str, name: str, on: bool, 
 /// + Choose from Photos (`PhotoSources`): 20 at most, each made plain in memory (`addPhotos`, AppModel.swift 2891-2919).
 const PICK_MOST: u64 = 20
 
-fn pick_photos(mut s: App) {
+fn pick_photos(mut s: App, camera: bool = false) {
     if !s.open.there() || s.items.picking || s.items.busy || !s.items.raw.is_empty() { return }
     s.items.picking = true
     s.error = ""
     s.notice = ""
-    s.ask(.Vault, .Photos { most: PICK_MOST }, .Items { wanted: .Photos })
+    s.ask(.Vault, .Photos { most: if camera { 1 } else { PICK_MOST }, camera }, .Items { wanted: .Photos })
 }
 
 fn photos_picked(mut s: App, move a: ui_shell.jobs.Answer) needs { app.host.Host } fails { app.call.Fault } {

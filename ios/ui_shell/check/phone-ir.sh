@@ -6,7 +6,7 @@ dir=${1:?directory containing Blood LLVM shards}
 set -- "$dir"/*.ll
 test -f "$1" || { echo "No LLVM shards in $dir" >&2; exit 1; }
 classes=$(LC_ALL=C grep -hoE 'OBJC_CLASS_\$_[A-Za-z0-9_]+' "$@" | cut -c14- | sort -u)
-for required in PHPickerViewController PHPickerConfiguration PHPickerFilter UIDocumentPickerViewController NSFileAccessIntent VNRecognizeTextRequest PDFDocument QLPreviewController CALayer UIColor; do
+for required in UIImagePickerController UIImage NSItemProvider PHPickerViewController PHPickerConfiguration PHPickerFilter UIDocumentPickerViewController NSFileAccessIntent VNRecognizeTextRequest PDFDocument QLPreviewController CALayer UIColor; do
     echo "$classes" | grep -qx "$required" || { echo "Missing $required" >&2; exit 1; }
 done
 if echo "$classes" | grep -Ex 'NS(Application|RunningApplication|Image|OpenPanel|SavePanel|SharingServicePicker|Window|Workspace)|QLPreviewPanel|SFSafariExtensionManager'; then
@@ -15,7 +15,7 @@ if echo "$classes" | grep -Ex 'NS(Application|RunningApplication|Image|OpenPanel
 fi
 grep -qh '^define .*@ui_shell_picked(' "$@" || { echo 'Missing Photos delegate' >&2; exit 1; }
 echo 'Photos delegate, picker, Vision and PDF present. Desktop classes absent.'
-for needle in "documentPicker:didPickDocumentsAtURLs:" "documentPickerWasCancelled:" "coordinateAccessWithIntents:queue:byAccessor:" 'numberOfPreviewItemsInPreviewController:' 'previewController:previewItemAtIndex:' 'UIActivityViewController' 'setCompletionWithItemsHandler:'; do
+for needle in "imagePickerControllerDidCancel:" "imagePickerController:didFinishPickingMediaWithInfo:" "isSourceTypeAvailable:" "setSourceType:" "initWithObject:" "UIImagePickerControllerOriginalImage" "documentPicker:didPickDocumentsAtURLs:" "documentPickerWasCancelled:" "coordinateAccessWithIntents:queue:byAccessor:" 'numberOfPreviewItemsInPreviewController:' 'previewController:previewItemAtIndex:' 'UIActivityViewController' 'setCompletionWithItemsHandler:'; do
     grep -Fqh "$needle" "$@" || { echo "Missing $needle" >&2; exit 1; }
 done
 echo 'Quick Look data source and share sheet present.'

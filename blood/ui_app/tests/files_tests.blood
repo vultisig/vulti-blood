@@ -33,7 +33,12 @@ layer Person(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.host
             .Page { pdf, side } => pixels_asked(files, "page", move pdf, side)
             // Pixels as a JPEG: five bytes, of which the third tells one from another.
             .Jpeg { pixels } => { let p = move pixels; let n = p.width; p.wipe(); (1 << 50) + n }
-            .Photos { most } => { provide { app.device.Memory(files) } { assert app.device.Disk.write("asked/photos", std.bytes.of_str("$most")) }; 4 }
+            .Photos { most, camera } => {
+                provide { app.device.Memory(files) } {
+                    assert app.device.Disk.write(if camera { "asked/camera" } else { "asked/photos" }, std.bytes.of_str("$most"))
+                }
+                4
+            }
             .Save { name, bytes } => {
                 let b = move bytes
                 defer b.zeroize()
