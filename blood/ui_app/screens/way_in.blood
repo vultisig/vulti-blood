@@ -650,14 +650,34 @@ fn camera_page(s: App, mut v: ui.View<Msg>, title: str, under: str, c: app.look.
 fn check_ways(s: App, mut v: ui.View<Msg>, picture: bool, c: app.look.Ink) {
     // Side by side where both have room: Scan is 240 wide, the other its words with their sign and arrow, 24 beside them.
     let image = v.measure_text(s.t("Choose image"), app.look.font(app.look.BODY, ui.FACE_REGULAR)) + 41.0
+    if s.words.os.phone() {
+        let room = std.num.max(48.0, s.w - 48.0)
+        let (sign, _) = app.look.sign_box("qrcode.viewfinder", 15.0, 1u8)
+        let scan = v.measure_text(s.t("Scan"), app.look.font(15.0, ui.FACE_MEDIUM)) + sign + app.look.LABEL_GAP
+        let fits_scan = s.phone_action_pt == 15.0 && scan <= app.look.WIDE && room >= app.look.WIDE
+        let fits_image = s.phone_action_pt == 15.0 && image <= room
+        if !fits_scan || !fits_image {
+            // Preserve either original icon action when it still fits.
+            let width = std.num.min(room, std.num.max(320.0, image))
+            v.col("ways", ui.Box { w: .Fixed { pt: width }, gap: 12.0, align: .Center }) { mut v =>
+                check_buttons(s, mut v, picture, c, fits_scan, fits_image)
+            }
+            return
+        }
+    }
     if s.w >= 240.0 + 12.0 + image + 48.0 { v.row("ways", ui.Box { w: .Hug, gap: 12.0, align: .Center }) { mut v => check_buttons(s, mut v, picture, c) } }
     else { v.col("ways", ui.Box { gap: 12.0, align: .Center }) { mut v => check_buttons(s, mut v, picture, c) } }
 }
-fn check_buttons(s: App, mut v: ui.View<Msg>, picture: bool, c: app.look.Ink) {
+fn check_buttons(s: App, mut v: ui.View<Msg>, picture: bool, c: app.look.Ink, fits_scan: bool = true, fits_image: bool = true) {
     let on = !s.is_reading()
-    if !picture { app.look.button(mut v, "scan", s.t("Scan"), .Secondary, on, c, .ScanCheck { on: true }, "qrcode.viewfinder") }
-    choose_image(s, mut v, "Choose image", on, c)
-    if picture { app.look.button(mut v, "scan", s.t("Scan"), .Secondary, on, c, .ScanCheck { on: true }, "qrcode.viewfinder") }
+    if !picture { check_scan_action(s, mut v, on, c, fits_scan) }
+    if fits_image { choose_image(s, mut v, "Choose image", on, c) }
+    else { scan_action(s, mut v, c, "choose", "Choose image", on, .Sharing { msg: .ChooseImage }) }
+    if picture { check_scan_action(s, mut v, on, c, fits_scan) }
+}
+fn check_scan_action(s: App, mut v: ui.View<Msg>, on: bool, c: app.look.Ink, fits: bool) {
+    if fits { app.look.button(mut v, "scan", s.t("Scan"), .Secondary, on, c, .ScanCheck { on: true }, "qrcode.viewfinder") }
+    else { scan_action(s, mut v, c, "scan", "Scan", on, .ScanCheck { on: true }) }
 }
 
 /// `ChoosePictureButton` (EmergencyViews.swift:429): a word with its sign, and the arrow of a menu. Here it opens the panel at once.

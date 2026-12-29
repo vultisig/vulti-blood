@@ -74,3 +74,49 @@ test "phone scan sheet wraps Choose image and reserves disabled rows at every si
         }
     }
 }
+
+struct KeyChoices { s: App, picture: bool, hits: Vec<u8> = [] }
+fn draw_key_choices(k: KeyChoices, mut v: ui.View<Msg>) {
+    check_ways(k.s, mut v, k.picture, app.look.ink(false))
+}
+fn key_choice(mut k: KeyChoices, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match msg {
+        .ScanCheck { on } => { assert on; k.hits.push(1) }
+        .Sharing { msg: .ChooseImage } => k.hits.push(2)
+        _ => { assert false }
+    }
+    cmds
+}
+
+test "Wrapped key choices retain order and respond to Tab, Enter and Space" {
+    for os in [app.os.Os.Ios, .Android] {
+        for picture in [false, true] {
+            let s = App.new(app.words.Words.english())
+            s.words.os = os
+            s.w = 200.0
+            s.phone_action_pt = 30.0
+            let k = KeyChoices { s: move s, picture }
+            let scene = ui.Scene.open<Msg>(32, 152.0, 720.0)
+            let sh = ui.FakeShell {}
+            let _ = scene.step_with(k, mut sh, ui.OutlineText {}, draw_key_choices)
+            let first = ui.key("ways").child(if picture { "choose" } else { "scan" })
+            let second = ui.key("ways").child(if picture { "scan" } else { "choose" })
+            let a = scene.rect_of(first) ?? ui.Rect.zero()
+            let b = scene.rect_of(second) ?? ui.Rect.zero()
+            assert a.y + a.h <= b.y
+            for r in [a, b] { assert r.x >= 0.0 && r.w == 152.0 && r.h >= 48.0 }
+            scene.input_with(mut k, .Key { key: .Tab }, draw_key_choices, key_choice)
+            assert scene.focused() == first
+            scene.input_with(mut k, .Key { key: .Enter }, draw_key_choices, key_choice)
+            scene.input_with(mut k, .Key { key: .Tab }, draw_key_choices, key_choice)
+            assert scene.focused() == second
+            scene.input_with(mut k, .Key { key: .Space }, draw_key_choices, key_choice)
+            if picture { assert k.hits == [2u8, 1] } else { assert k.hits == [1u8, 2] }
+            k.s.looked = [1]
+            let disabled = ui.Scene.open<Msg>(32, 152.0, 720.0)
+            let _ = disabled.step_with(k, mut sh, ui.OutlineText {}, draw_key_choices)
+            assert disabled.control(first).is_none() && disabled.control(second).is_none()
+            assert disabled.rect_of(first) == .Some(a) && disabled.rect_of(second) == .Some(b)
+        }
+    }
+}
