@@ -1,0 +1,160 @@
+/// One nonblocking port with level-triggered readiness. The caller owns
+/// a single bquic Connection or Endpoint and drains its events between
+/// turns. Never take a server connection out of its owning Endpoint.
+namespace iroh_datagram
+
+pub linear struct Driver {
+    priv port: Port
+    priv poller: std.sys.Poller
+    priv ready: Vec<std.sys.PollEvent> = []
+    priv blocked: bool = false
+    priv serviced: Option<u64> = .None
+}
+
+/// Several causes can coincide. Always drain owner events and check
+/// application work after a turn. A fault or socket error is terminal.
+/// An idle timeout returns control to the caller without closing the port.
+pub struct Turn {
+    pub sent: u64 = 0
+    pub received: u64 = 0
+    pub events: bool = false
+    pub woke: bool = false
+    pub expired: bool = false
+    pub writable: bool = false
+    pub interrupted: bool = false
+    pub socket_error: bool = false
+    pub fault: Option<Status> = .None
+}
+
+pub fn Turn.idle(t: Turn) -> bool {
+    t.sent == 0 && t.received == 0 && !t.events && !t.woke && !t.expired &&
+        !t.writable && !t.interrupted && !t.socket_error && t.fault.is_none()
+}
+
+pub fn Driver.bind(address: std.sys.SocketAddr) -> Driver needs { std.sys.Net, std.sys.Poll } fails { std.sys.IoError } {
+    let port = Port.bind(address)?
+    errdefer port.close()
+    let poller = std.sys.Poll.open()?
+    errdefer { std.sys.Poll.close(mut poller) ?? () }
+    std.sys.Poll.register_fd(mut poller, port.borrow(), std.sys.Token { raw: 1 }, std.sys.Interest.of(.Readable))?
+    Driver { port: move port, poller }
+}
+
+pub fn Driver.local_port(d: Driver) -> u16 needs { std.sys.Net } fails { std.sys.IoError } {
+    d.port.local_port()?
+}
+
+/// Share with a producer before polling. After queuing work or a stop
+/// request, wake the driver. Release every handle, even after close.
+pub fn Driver.waker(mut d: Driver) -> std.sys.Waker fails { std.sys.IoError } {
+    d.poller.waker(std.sys.WAKE_TOKEN)?
+}
+
+pub fn Driver.close(move d: Driver) needs { std.sys.Net, std.sys.Poll } {
+    let Driver { port, poller, .. } = move d
+    std.sys.Poll.deregister_fd(mut poller, port.borrow()) ?? ()
+    std.sys.Poll.close(mut poller) ?? ()
+    port.close()
+}
+
+priv fn Driver.watch_write(mut d: Driver, blocked: bool) needs { std.sys.Poll } fails { std.sys.IoError } {
+    if d.blocked == blocked { return }
+    let interest = std.sys.Interest.of(.Readable)
+    if blocked { interest = interest.with(.Writable) }
+    std.sys.Poll.modify_fd(mut d.poller, d.port.borrow(), std.sys.Token { raw: 1 }, interest)?
+    d.blocked = blocked
+}
+
+fn Driver.after_send(mut d: Driver, mut turn: Turn, move result: Transfer) needs { std.sys.Poll } fails { std.sys.IoError } {
+    turn.sent = result.count
+    if result.count > 0 { d.serviced = .None }
+    if result.status is .WouldBlock { d.watch_write(true)? }
+    else if result.status is .Failed { .. } || result.status is .ShortWrite { turn.fault = .Some(result.status) }
+}
+
+priv fn Turn.after_read(mut turn: Turn, move result: Transfer) {
+    turn.received = result.count
+    if result.status is .Failed { .. } { turn.fault = .Some(result.status) }
+}
+
+priv fn Driver.alarm(mut d: Driver, deadline: Option<std.time.Instant>) -> Option<u64> {
+    let .Some(at) = deadline else { d.serviced = .None; return .None }
+    if d.serviced == .Some(at.ns) { return .None }
+    d.serviced = .None
+    .Some(at.ns)
+}
+
+/// Do a zero-time readiness check even on busy send turns. A write
+/// wakeup re-enables the next flush, which revalidates the unsent suffix.
+priv fn Driver.wait(mut d: Driver, mut turn: Turn, deadline: Option<std.time.Instant>, start: u64, timeout_ns: u64) -> bool needs { std.sys.Clock, std.sys.Poll } fails { std.sys.IoError } {
+    let at = std.sys.Clock.now()
+    let ns = timeout_ns.saturating_sub(at.saturating_sub(start))
+    if d.alarm(deadline) is .Some(due) { ns = std.num.min<u64>(ns, due.saturating_sub(at)) }
+    if turn.sent > 0 { ns = 0 }
+    let _ = std.sys.Poll.wait(mut d.poller, mut d.ready, .Some(ns))?
+    turn.interrupted = d.poller.was_interrupted()
+    let read = false
+    for event in d.ready {
+        if event.token == std.sys.WAKE_TOKEN { turn.woke = true; continue }
+        if event.error || event.hangup { turn.socket_error = true }
+        if event.readable { read = true }
+        if event.writable { turn.writable = true }
+    }
+    if turn.writable { d.watch_write(false)? }
+    read && !turn.socket_error
+}
+
+priv fn Driver.expiry(mut d: Driver, mut turn: Turn, deadline: Option<std.time.Instant>) -> Option<std.time.Instant> needs { std.sys.Clock } {
+    if turn.received > 0 { d.serviced = .None }
+    if turn.events || turn.socket_error || turn.fault.is_some() { return .None }
+    let .Some(due) = d.alarm(deadline) else { return .None }
+    let at = std.time.Instant { ns: std.sys.Clock.now() }
+    if due > at.ns { return .None }
+    d.serviced = .Some(due)
+    turn.expired = true
+    .Some(at)
+}
+
+/// At most one send batch, one receive batch and one expiry. Call
+/// again after handling events or expiry to flush newly available work.
+pub fn Driver.client(mut d: Driver, mut owner: bquic.Connection, timeout_ns: u64) -> Turn needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError } {
+    let turn = Turn {}
+    let start = std.sys.Clock.now()
+    if !owner.has_events() && !d.blocked {
+        let result = d.port.flush_client(mut owner)
+        d.after_send(mut turn, move result)?
+    }
+    turn.events = owner.has_events()
+    if turn.events || turn.fault.is_some() { return turn }
+    if d.wait(mut turn, owner.deadline(), start, timeout_ns)? {
+        turn.after_read(d.port.receive_client(mut owner))
+    }
+    turn.events = owner.has_events()
+    if d.expiry(mut turn, owner.deadline()) is .Some(at) {
+        owner.expire(at)
+        turn.events = owner.has_events()
+    }
+    turn
+}
+
+/// At most one send batch, one receive batch and one expiry. Call
+/// again after handling events or expiry to flush newly available work.
+pub fn Driver.server(mut d: Driver, mut owner: bquic.Endpoint, timeout_ns: u64) -> Turn needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError } {
+    let turn = Turn {}
+    let start = std.sys.Clock.now()
+    if !owner.has_events() && !d.blocked {
+        let result = d.port.flush_server(mut owner)
+        d.after_send(mut turn, move result)?
+    }
+    turn.events = owner.has_events()
+    if turn.events || turn.fault.is_some() { return turn }
+    if d.wait(mut turn, owner.deadline(), start, timeout_ns)? {
+        turn.after_read(d.port.receive_server(mut owner))
+    }
+    turn.events = owner.has_events()
+    if d.expiry(mut turn, owner.deadline()) is .Some(at) {
+        owner.expire(at)
+        turn.events = owner.has_events()
+    }
+    turn
+}

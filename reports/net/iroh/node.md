@@ -1214,3 +1214,35 @@ real. No address is resolved and no relay is contacted.
 Patched Linux Blood 0.0.25 passed all 39 cases with --loopback in
 debug and release. The debug trace showed two loopback binds, two
 sends, two successful receives and no connect calls.
+
+## UDP event driver
+
+iroh_datagram.Driver binds one nonblocking port and a poller for one
+existing client connection or server endpoint. Call client or server
+with a maximum wait in nanoseconds. A turn preserves outstanding events
+for the owner, flushes at most one batch before sampling deadlines,
+receives at most one batch and services at most one due timer. After
+an expiry, service any resulting events and turn again to flush. A
+retained timestamp does not cause repeated immediate expiry. A busy
+send still checks for readable or waking events without parking.
+
+After a blocked send the driver watches for writable readiness until
+the socket is writable. On the next turn the port revalidates any
+unsent suffix. A wake handle lets another task signal queued work or
+shutdown. The caller checks its own stop flag and routes owner events.
+An idle turn does not close the socket. Faults or socket errors are
+terminal. Close the driver to deregister and release its descriptors,
+and release the wake handles separately.
+
+The original check caught transfer statuses moved out of borrowed
+results and a test that tried to use a file-private helper. The driver
+now consumes transfer results and the fixture uses a package-local
+helper to inject WouldBlock. Readiness polling uses real loopback ports.
+The tests also cover queued events, timer wake, stale timer suppression,
+idle poll, writable disarm, wake and post-close handle behavior.
+
+Both sides of the app loopback test now use the same driver. Patched
+Linux Blood 0.0.25 passed 4/4 UDP tests and 39/39 stream tests including
+loopback in both native modes. The actual bquic graph passed. The debug
+trace recorded two localhost sends and two successful receives. The
+synthetic QUIC boundary and held app activation remain unchanged.

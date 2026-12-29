@@ -13,6 +13,11 @@ cp "$here/fixture.blood" "$root/blood/net/iroh/quic/batch.blood" quic/
 for owner in Connection Endpoint; do
     file=connection
     if [ "$owner" = Endpoint ]; then file=endpoint; fi
+    for method in has_events deadline expire; do
+        grep -F "pub fn $owner.$method(" "$root/blood/net/iroh/quic/$file.blood" | cut -d'{' -f1 > api
+        grep -F "pub fn $owner.$method(" quic/fixture.blood | cut -d'{' -f1 > fake
+        cmp api fake
+    done
     for method in receive transmit sent; do
         side=send
         if [ "$method" = receive ]; then side=receive; fi
