@@ -2,7 +2,36 @@
 
 The host checks at app commit `bb473657` used Android toolkit `4e5b53af`, Blood 0.0.25 from `f81cf33e`, std store `e480e909` and OpenJDK 21.0.13. These are component checks with synthetic input. No signing, installation, vault or device was involved.
 
-## SDK checks
+## Toolkit 76356bef update
+
+The Android workspace assembled from app commit `9e65633a` without
+patch rejects. The source checks found six device C units, all 130 shared
+test files unchanged and one copy of each camera handle. These checks
+inspect inputs only.
+
+The SDK check ran again with the phone and Wear inputs from that commit. Java compilation against Android 36 passed with deprecation
+warnings. All 45 form cases passed. The nine native registrations and
+six static callbacks matched. D8 and AAPT2 produced these unsigned
+components with the new reader action and Android drawable set.
+
+| Host | Minimum API | DEX bytes | Resources and manifest bytes |
+| --- | ---: | ---: | ---: |
+| Phone | 31 | 210,568 | 82,929 |
+| Wear preview | 28 | 102,464 | 2,013 |
+
+On Linux, the current host tests passed 6 PDF cases, 3 raw pixel
+transfers and 6 image encodes. The Blood reply decoder passed 6 tests
+with synthetic input including straight-alpha ARGB rows and the older
+RGBA format. Rebuild the Java and Blood parts together. Older native
+libraries cannot consume the new ARGB replies. The focused Android
+reader test passed on the toolkit. TalkBack behavior on hardware and
+phone reader eligibility remain open.
+
+These counts exclude native libraries, words and signing. The earlier
+native measurements below use the toolkit and fixture versions shown
+there.
+
+## Earlier SDK checks
 
 All 17 Java host sources (12 phone, four shared toolkit, one Wear fixture) compiled with Java 17 source and target settings against Android platform 36 revision 2. The compiler reported deprecated API use. The JVM form test returned 45 good and zero bad. The test classes are kept out of the DEX inputs. The JNI check uses the compiled Java descriptors for the nine native methods registered at startup and six static callbacks. A negative test changing the first argument of the phone bridge from int to long failed as expected. This check cannot exercise ART or the JNI calling convention.
 
