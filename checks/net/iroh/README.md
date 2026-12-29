@@ -132,3 +132,22 @@ QUIC, authentication, WebSocket upgrade, relay delivery or discovery.
 
 Patched Linux Blood 0.0.25 passed 3/3 in both native modes. A debug
 trace recorded no socket, bind, connect, sendto or recvfrom calls.
+
+## Offline QUIC wire fixtures
+
+Run `checks/net/iroh/wire.sh /path/to/blood` with or without `--release`.
+The script uses the local fork's pinned f81cf33e verify package and
+copies the vendored frame, packet number, stream ID, varint and error
+fixtures unchanged. Its disposable workspace includes the alert names
+and codes required by the error formatter. The initial isolated check
+missed that formatter and packet number decoding. Both are staged now.
+
+Coverage includes RFC 9000 frame layout, packet number recovery,
+integer examples, stream IDs and transport errors, RFC 9221 DATAGRAM
+layout, truncated frames, and seeded round trips. The fixtures exercise
+plaintext formats in isolation. No peer, protected packet, negotiation,
+login, live relay or app backend is involved.
+
+Patched Linux Blood 0.0.25 passed 35/35 cases in native debug and
+release. The debug trace recorded no IPv4 or IPv6 sockets. Staging
+attempted local Unix socket lookups for the name service cache.
