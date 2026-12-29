@@ -59,3 +59,43 @@ test "Windows rejects work on a full or closed queue without creating phantom an
     assert start(line, desk, .Code { image: [5] }) == 0
     assert desk.with_mutex({ mut d => d.left.is_empty() && d.came.is_empty() })
 }
+
+test "Windows panel workers preserve file limits and the multi-photo missed count" {
+    provide { std.sys.Host, std.os.Libc } {
+        let desk = std.sync.Shared.new_mutex<Desk>(Desk {})
+        defer std.sync.Shared.release_mutex<Desk>(move desk)
+        let dir = std.r#test.TempDir.with_prefix("panel-read")?
+        defer dir.close_quiet()
+        let path = dir.join("selected.bin")?
+        let absent = dir.join("missing.bin")?
+        std.sys.Fs.write(path, [1, 2, 3])?
+        assert read_selected(desk, 4, path.clone(), 2, false, .None) is .TooLarge { .. }
+        assert read_selected(desk, 4, absent.clone(), 2, false, .None) is .Failed
+        let .File { bytes, .. } = move read_selected(desk, 4, path.clone(), 3, false, .None) else { assert false; return }
+        let b = move bytes
+        assert b.len() == 3
+        b.zeroize()
+        let .Photos { photos } = move read_selected(desk, 4, "$absent\n$path\n$path", 1, true, .None) else { assert false; return }
+        let all = move photos
+        assert all.missed == 2 && all.files.len() == 1 && all.files[0].len() == 3
+        for f in mut all.files { f.zeroize() }
+        assert take_answer(desk, 4, true).is_none()
+        assert read_selected(desk, 4, move path, 1, true, .None) is .Cancelled
+    }
+}
+
+test "Windows panel save stays on the original ticket and can be cancelled before dispatch" {
+    let line = std.sync.Shared.new<std.sync.Channel<Asked>>(std.sync.Channel.new<Asked>(1))
+    let desk = std.sync.Shared.new_mutex<Desk>(Desk {})
+    defer let_go(move line, move desk)
+    let ticket = (1u64 << 40) + 1
+    assert selected(line, ticket, "example.bin", 0, false, .Some([1, 2, 3]))
+    assert answer(desk, ticket).is_none()
+    leave(line, desk, ticket)
+    let item: Option<Asked> = .None
+    line.with { c => if move c.try_recv() is .Ok(a) { item = .Some(move a) } }
+    let .Some(r) = move item else { assert false; return }
+    assert r.n == ticket && !claim(desk, r.n, false)
+    discard(move r.task)
+    assert desk.with_mutex({ mut d => d.left.is_empty() && d.came.is_empty() })
+}
