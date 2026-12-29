@@ -1,8 +1,11 @@
 """The toolkit's accessibility on Linux, read by libatspi (what Orca stands on) and by plain D-Bus, through the real accessibility bus and registry.
+  VB_LINUX_CC and VB_LINUX_PYTHON override the compiler and Python used for test helpers.
   BLOOD_SRC=<toolkit> /usr/bin/python3.12 a11y.py            the adapter, with the address and undefined-behaviour sanitizers
   BLOOD_SRC=<toolkit> /usr/bin/python3.12 a11y.py broken     copies of it broken on purpose: each must be seen"""
 import os, sys, subprocess as sp, time, threading, queue, shutil
 from concurrent.futures import ThreadPoolExecutor
+PYTHON = os.environ.get("VB_LINUX_PYTHON", "/usr/bin/python3.12")
+CC = os.environ.get("VB_LINUX_CC", "clang-23")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 here = os.path.dirname(os.path.abspath(__file__)); L = os.environ["BLOOD_SRC"] + "/pkg/ui/linux"
 G, GRID, SCROLL, LIST, ROW, HEAD, LABEL, BUTTON, FIELD, SWITCH, DIALOG, EMBED, RADIO, IMAGE = range(14); TAB, SLIDER, SECRET = 66, 70, 72
@@ -24,7 +27,7 @@ def build(to, change=None):
     if change: assert t.count(change[1]) == 1, change; t = t.replace(change[1], change[2])
     open(to + "/a11y.c", "w").write(t.replace('"../mac/', f'"{L}/../mac/').replace('"../ui_', f'"{L}/../ui_'))
     pc = sp.run(["pkg-config", "--cflags", "dbus-1"], capture_output=True, text=True).stdout.split()
-    sp.run(["clang-23", "-std=c23", "-O1", "-g", "-fsanitize=address,undefined", "-I" + L, "-I" + L + "/../mac", *pc, to + "/a11y.c", here + "/a11y_probe.c", "-o", to + "/probe", "-ldbus-1", "-lm", "-lpthread"], check=True, capture_output=True)
+    sp.run([CC, "-std=c23", "-O1", "-g", "-fsanitize=address,undefined", "-I" + L, "-I" + L + "/../mac", *pc, to + "/a11y.c", here + "/a11y_probe.c", "-o", to + "/probe", "-ldbus-1", "-lm", "-lpthread"], check=True, capture_output=True)
     return to + "/probe"
 
 def test(probe, say):
@@ -69,7 +72,7 @@ def test(probe, say):
         go(*[node(1000 + i, 999 + i if i else 1, G, f"d{i}") for i in range(300)]); ok("300 deep", p.poll() is None and "d100" in {x[1] for x in seen()})
         go(*[f"gone {1000 + i}" for i in range(250)]); go(*[f"gone {1250 + i}" for i in range(50)]); ok("and gone again", not any(x[1].startswith("d1") for x in seen()))
         # As Orca sees it: libatspi, in a program of its own.
-        q = d.start("/usr/bin/python3.12", "-I", here + "/a11y_reader.py", stdin=sp.PIPE, stdout=sp.PIPE); first = q.stdout.readline().strip(); ok("libatspi reads the same", first == "app Probe frame Probe heading Hello", first)
+        q = d.start(PYTHON, "-I", here + "/a11y_reader.py", stdin=sp.PIPE, stdout=sp.PIPE); first = q.stdout.readline().strip(); ok("libatspi reads the same", first == "app Probe frame Probe heading Hello", first)
         go(node(2, 1, HEAD, "Other"), node(20, 1, SWITCH, "Sw", flags=0), focus=4); tell("active 1", until="ok"); tell("say Copied", until="said")
         time.sleep(0.5); q.stdin.write("done\n"); q.stdin.close(); heard = q.stdout.read().split("\n"); want = ["object:property-change:accessible-name 0 Other", "object:state-changed:checked 0 Sw", "object:state-changed:focused 1 One", "window:activate 0 Probe", "object:announcement 1 Copied"]
         ok("and hears what changes", all(x in heard for x in want), [x for x in want if x not in heard] + heard)

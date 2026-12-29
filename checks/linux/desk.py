@@ -5,6 +5,7 @@ import os, subprocess as sp, time, tempfile, shutil, re, json, sys
 from urllib.parse import quote
 import dbus
 from PIL import Image, ImageChops, ImageOps
+PYTHON = os.environ.get("VB_LINUX_PYTHON", "/usr/bin/python3.12")
 here = os.path.dirname(os.path.abspath(__file__))
 
 # Brings "lo" up (SIOCSIFFLAGS: UP and RUNNING), then becomes the program asked for.
@@ -16,7 +17,7 @@ class Desk:
         s.T = keep or tempfile.mkdtemp(prefix="vdesk"); os.makedirs(s.T, exist_ok=True); os.chmod(s.T, 0o700); s.keep = bool(keep)
         s.env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY", "XDG_SESSION_ID", "LANGUAGE", "LC_ALL", "_JAVA_OPTIONS", "JAVA_TOOL_OPTIONS")}
         s.env.update(HOME=s.T, XDG_RUNTIME_DIR=s.T, XDG_DATA_HOME=s.T + "/data", XDG_CONFIG_HOME=s.T + "/config", USER="tester", GSETTINGS_BACKEND="memory", LANG="en_US.UTF-8", DBUS_SESSION_BUS_ADDRESS=f"unix:path={s.T}/bus",
-            DBUS_SYSTEM_BUS_ADDRESS=f"unix:path={s.T}/system", VK_ICD_FILENAMES="/usr/share/vulkan/icd.d/lvp_icd.json")
+            DBUS_SYSTEM_BUS_ADDRESS=f"unix:path={s.T}/system", VK_ICD_FILENAMES=os.environ.get("VK_ICD_FILENAMES", "/usr/share/vulkan/icd.d/lvp_icd.json"))
         for f in ("bus", "system"):
             if os.path.exists(f"{s.T}/{f}"): os.remove(f"{s.T}/{f}")
         open(s.T + "/conf", "w").write('<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd"><busconfig><listen>unix:tmpdir=/tmp</listen>'
@@ -38,7 +39,7 @@ class Desk:
         p = sp.Popen(a, env={**s.env, **k.pop("env", {})}, text=True, stdout=stdout, stderr=stderr or open(s.T + "/err", "a"), **k); s.kids.append(p); return p
     def app(s, *a, **k):
         """The app under test, in a network of its own that has this computer's own address and nothing else: it must never reach a public relay from a test."""
-        return s.start("unshare", "--net", "/usr/bin/python3.12", "-Ic", LO_UP, *a, **k)
+        return s.start("unshare", "--net", PYTHON, "-Ic", LO_UP, *a, **k)
     def wait(s, f, what, t=15):
         end = time.time() + t
         while time.time() < end:
@@ -46,7 +47,7 @@ class Desk:
             time.sleep(0.03)
         raise RuntimeError(f"{what}: not there after {t} s; {open(s.T + '/err').read()[-500:]}")
     def mock(s, bus, name, path, iface):
-        s.start("/usr/bin/python3.12", "-m", "dbusmock", "--" + bus, name, path, iface); b = getattr(s, bus); s.wait(lambda: b.name_has_owner(name), name)
+        s.start(PYTHON, "-m", "dbusmock", "--" + bus, name, path, iface); b = getattr(s, bus); s.wait(lambda: b.name_has_owner(name), name)
         return dbus.Interface(b.get_object(name, path), "org.freedesktop.DBus.Mock")
     def person(s, yes): s.polkit.AddMethod("", "CheckAuthorization", "(sa{sv})sa{ss}us", "(bba{ss})", f"ret = ({yes}, False, dbus.Dictionary({{}}, signature='ss'))")
     def files(s, *paths):
