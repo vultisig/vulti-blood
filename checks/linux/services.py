@@ -23,12 +23,13 @@ def line(q, wait=5):
 # A bus that starts no services by itself: what runs is what a test started.
 open(T + "/conf", "w").write('<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd"><busconfig><listen>unix:tmpdir=/tmp</listen>'
     '<auth>EXTERNAL</auth><policy context="default"><allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy></busconfig>')
-for at in ("bus", "system"):
-    start("dbus-daemon", f"--config-file={T}/conf", "--nofork", f"--address=unix:path={T}/{at}")
-    for _ in range(100):
-        if os.path.exists(f"{T}/{at}"): break
-        time.sleep(0.03)
-session, system = dbus.bus.BusConnection(env["DBUS_SESSION_BUS_ADDRESS"]), dbus.bus.BusConnection(env["DBUS_SYSTEM_BUS_ADDRESS"])
+def buses():
+    for at in ("bus", "system"):
+        bus = start("dbus-daemon", f"--config-file={T}/conf", "--nofork",
+                    f"--address=unix:path={T}/{at}", "--print-address=1")
+        if not line(bus, 15):
+            raise RuntimeError(f"Private D-Bus daemon did not start for {at}")
+    return dbus.bus.BusConnection(env["DBUS_SESSION_BUS_ADDRESS"]), dbus.bus.BusConnection(env["DBUS_SYSTEM_BUS_ADDRESS"])
 
 def keyring():
     ok("no keyring runs: it says so, and not that a key is missing", p("keyring", "get", "a") == "no keyring", p("keyring", "get", "a"))
@@ -67,7 +68,15 @@ def plain():
     how("org.freedesktop.DBus.Error.AccessDenied"); ok("any other refusal is one: nothing goes plainly", p("keyring", "get", "a") == "no keyring", p("keyring", "get", "a"))
     m.AddMethod(S, "OpenSession", "sv", "vo", "ret = (dbus.ByteArray(b'\\x01', variant_level=1), dbus.ObjectPath('/s'))"); ok("a service that would make the key 1 is refused", p("keyring", "get", "a") == "no keyring", p("keyring", "get", "a"))
 
-def mock(bus, name, path, iface): start("/usr/bin/python3.12", "-m", "dbusmock", "--" + bus, name, path, iface); time.sleep(0.8); return (session if bus == "session" else system).get_object(name, path)
+def mock(bus, name, path, iface):
+    child = start(sys.executable, "-m", "dbusmock", "--" + bus, name, path, iface)
+    connection = session if bus == "session" else system
+    deadline = time.monotonic() + 10
+    while not connection.name_has_owner(name):
+        if child.poll() is not None or time.monotonic() >= deadline:
+            raise RuntimeError(f"Private D-Bus mock did not acquire {name}")
+        time.sleep(0.03)
+    return connection.get_object(name, path)
 
 def wifi():
     """Join, before a stand-in for NetworkManager. The real one has not been asked: no radio is here."""
@@ -108,6 +117,7 @@ def lock():
     ok("a screen saver that logind does not hear of", after(lambda: v.EmitSignal("org.freedesktop.ScreenSaver", "ActiveChanged", "b", [True])) == "ScreenLocked"); q.kill()
 
 def notice():
+    ok("no notification service after window failure", start(probe, "window-error").wait(10) == 0)
     ok("nobody shows notices: no number", p("notice", "words") == "shown 0 0", p("notice", "words"))
     m = dbus.Interface(mock("session", "org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications"), "org.freedesktop.DBus.Mock")
     m.AddMethod("", "Notify", "susssasa{sv}i", "u", "ret = args[1] or 7"); m.AddMethod("", "CloseNotification", "u", "", "self.EmitSignal('', 'NotificationClosed', 'uu', [args[0], 3])")
@@ -116,6 +126,13 @@ def notice():
     ok("what is sent", list(c[:5]) == ["Vulti", 7, "vulti-blood", "Vulti", "test words again"] and list(c[5]) == ["default", "Open Vulti"] and dict(c[6]) == {"desktop-entry": "vulti-blood"} and c[7] == 0, c)
     m.EmitSignal("", "ActionInvoked", "us", [8, "default"]); m.EmitSignal("", "ActionInvoked", "us", [7, "default"])
     ok("a click on it is heard, on another's is not; and it is closed", (line(q), line(q)) == ("Clicked", "Closed"))
+
+    p("window-error")
+    c = [x for x in m.GetCalls() if x[1] == "Notify"][-1][2]
+    ok("window failure has no action, private detail or persistent reminder", list(c[:5]) == [
+        "Vulti", 0, "vulti-blood", "Vulti could not open a window",
+        "Check your desktop session and Vulkan graphics driver, then try again."
+    ] and not c[5] and dict(c[6]) == {"desktop-entry": "vulti-blood"} and c[7] == -1, c)
 
 def portal():
     ok("no portal: nobody", p("open", "one") == "nobody"); ok("no portal: nobody says dark or light", p("dark") == "nobody says")
@@ -136,6 +153,7 @@ def portal():
     m.AddMethod("org.freedesktop.portal.Settings", "ReadOne", "ss", "v", "ret = dbus.UInt32(2)"); ok("light, by a new one", p("dark") == "light", p("dark"))
 
 try:
+    session, system = buses()
     for x in parts: globals()[x]()
 finally:
     for k in reversed(kids): k.poll() is None and k.kill()
