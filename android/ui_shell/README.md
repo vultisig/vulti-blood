@@ -201,6 +201,9 @@ a link. Verify long translated actions fit and a held row does not fire
 after the change. Main vault screens still use their shared sizes.
 
 In Files, Edit, Open, Export and Delete use Android-scaled controls.
+The Add menu keeps File, Choose from Photos and Take Photo in the same
+order while a picker or conversion is pending. Their labels still wrap
+and their disabled rows reserve the same space.
 Pending file operations leave the public labels visible and disable the
 actions. A long translated label can wrap, while Edit, Save and Cancel
 retain their full accessible names if they need an ellipsis. The preview

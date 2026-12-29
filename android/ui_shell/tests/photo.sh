@@ -26,6 +26,6 @@ echo 'Package { name: "app", src: ".", caps: [] }' >package.blood
 grep -q 's.handset && s.items.eye.to == .Shot { return }' "$ws/app/screens/camera.blood"
 grep -q 'app.phone_shutter(mut s)' "$ws/app/groups/items.blood"
 grep -q 'app.phone_picture(mut s, turn, ticket, move a)' "$ws/app/groups/items.blood"
-grep -q 'phone_photo(s).*Take Photo' "$ws/app/screens/menus.blood"
+grep -q 'on: imports.*Take Photo' "$ws/app/screens/menus.blood"
 cp "$here/tests/photo_tests.blood" .
 blood test app

@@ -31,6 +31,7 @@ cp "$here/entry.blood" "$to/app/main.blood"; cp "$here/sheet_host.blood" "$to/ap
 patch -d "$to" -p1 -s -F0 < "$here/page.patch"
 patch -d "$to" -p1 -s -F0 < "$here/photo.patch"
 patch -d "$to/app" -p1 -s -F0 < "$here/file-actions.patch"
+patch -d "$to/app" -p1 -s -F0 < "$here/file-menu.patch"
 cp "$here/photo.blood" "$here/file_actions.blood" "$to/app/screens/"
 shell=$to/shell/ui_shell
 sed -i '/^pub struct Running { priv session:/s/ }$/, priv phone_ticket: u64 = 0 }/' "$shell/camera.blood"

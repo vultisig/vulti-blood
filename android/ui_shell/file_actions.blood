@@ -7,14 +7,20 @@ fn phone_file_live(s: App) -> bool {
     !s.keeping() && !s.saving()
 }
 
+fn phone_file_menu(s: App) -> bool { s.menu == MENU_ADD && s.items.files && s.open.there() }
+
+fn phone_import_ready(s: App) -> bool {
+    phone_file_live(s) && s.items.raw.is_empty() && s.items.plain.is_empty()
+}
+
 fn phone_file_area(s: App) -> bool {
-    s.file_page().is_some() || s.sheet is .Items { sheet: .File { .. } }
+    phone_file_menu(s) || s.file_page().is_some() || s.sheet is .Items { sheet: .File { .. } }
 }
 
 fn file_action_pad(line: f32) -> f32 { std.num.max(8.0, (48.0 - line) / 2.0) }
 
-fn phone_file_action(s: App, mut v: ui.View<Msg>, c: app.look.Ink, key: str, en: str, on: bool, move msg: Msg) {
-    let name = s.t(en)
+fn phone_file_action(s: App, mut v: ui.View<Msg>, c: app.look.Ink, key: str, en: str, on: bool, move msg: Msg, menu: bool = false) {
+    let name = if menu { en.clone() } else { s.t(en) }
     let edit = key == "edit"
     let font = app.look.font_at(s.phone_action_pt, ui.FACE_SEMIBOLD, .Center)
     let line = app.look.line_of(s.phone_action_pt)
@@ -32,7 +38,8 @@ fn phone_file_action(s: App, mut v: ui.View<Msg>, c: app.look.Ink, key: str, en:
     else {
         v.text_box(key, label, w, h, st)
         v.describe(ui.DISABLED, "")
-        v.describe_role(.Button)
+        if !menu { v.describe_role(.Button) }
     }
+    if menu { v.describe_role(.MenuItem) }
     v.describe_name(name)
 }

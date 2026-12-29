@@ -8,10 +8,15 @@
      /// Quick Look at a file, a decrypted copy that the app made: Yes once it is closed, or Failed if it could not be shown. `leave`
 --- a/app/screens/menus.blood
 +++ b/app/screens/menus.blood
-@@ -54,3 +54,3 @@
-                 out.push(line_of_menu("photos", s.t("Choose from Photos"), .Items { msg: .PickPhotos }, "photo"))
+@@ -52,5 +52,6 @@
+                 out.push(line_of_menu("note", s.t("New Note"), .Items { msg: .Note { msg: .New } }, "note.text"))
+-                out.push(line_of_menu("file", s.t("File"), .Items { msg: .PickFile }, "doc"))
+-                out.push(line_of_menu("photos", s.t("Choose from Photos"), .Items { msg: .PickPhotos }, "photo"))
 -                if s.words.os.desktop() || s.words.os == .Ios { out.push(line_of_menu("take", s.t("Take Photo"), .Items { msg: .TakePhoto }, "camera")) }
-+                if s.words.os.desktop() || s.words.os == .Ios || phone_photo(s) { out.push(line_of_menu("take", s.t("Take Photo"), .Items { msg: .TakePhoto }, "camera")) }
++                let imports = !s.handset || phone_import_ready(s)
++                out.push(Choice { on: imports, ..line_of_menu("file", s.t("File"), .Items { msg: .PickFile }, "doc") })
++                out.push(Choice { on: imports, ..line_of_menu("photos", s.t("Choose from Photos"), .Items { msg: .PickPhotos }, "photo") })
++                if s.words.os.desktop() || s.words.os == .Ios || s.handset { out.push(Choice { on: imports, ..line_of_menu("take", s.t("Take Photo"), .Items { msg: .TakePhoto }, "camera") }) }
                  out.push(line_of_menu("folder", s.t("New Folder"), .Items { msg: .Ask { sheet: .NewFolder { inside: s.items.folder.clone() } } }, "folder.badge.plus", false, true))
 --- a/app/screens/desktop.blood
 +++ b/app/screens/desktop.blood
