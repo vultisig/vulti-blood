@@ -1407,3 +1407,44 @@ test "unstarted runner releases queued offers and dials without admitting peers"
         assert hub.close()
     }
 }
+
+priv layer MixedAttempts(state: std.sync.Shared<std.sync.Mutex<Attempts>>): DialPreparation {
+    fn poll(id: iroh_node.Ticket, address: str, first: bool) -> Preparation {
+        if first { state.with_mutex({ mut s => s.started += 1 }) }
+        if address == "waiting" { return .Waiting }
+        assert first
+        if address == "refused" { return .Refused }
+        assert address == "ready"
+        .Ready { peer: queued_peer(1) }
+    }
+    fn cancel(id: iroh_node.Ticket) {
+        assert id.kind() == .Qr
+        state.with_mutex({ mut s => s.cancelled += 1 })
+    }
+}
+
+test "queued dials retain their slots until refusal makes room for an incoming peer" {
+    provide { std.sys.Host } {
+        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 3, per_stream: 2, total: 6, peer_bytes: 16 }) else { assert false; return }
+        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(3) }
+        provide { QueuedOwner(hub), PumpWorker } {
+            assert iroh_node.begin(n, "waiting", .Qr).is_some()
+            assert iroh_node.begin(n, "ready", .Sync).is_some()
+            assert iroh_node.begin(n, "refused", .Sync).is_some()
+            assert iroh_node.begin(n, "extra", .Sync).is_none()
+        }
+        let .Some(runner) = hub.claim(n, 1, 1) else { assert false; return }
+        let src = runner.incoming_queue()
+        defer src.release()
+        assert send_ready(src, .Qr, 2)
+        let disposed = std.sync.Shared.new_mutex<u64>(0)
+        defer disposed.release_mutex()
+        let state = std.sync.Shared.new_mutex<Attempts>(Attempts {})
+        defer state.release_mutex()
+        let count = provide { SourceTransport(disposed), MixedAttempts(state) } { runner.run_pending(0) }
+        assert count == 2
+        assert state.with_mutex({ mut s => s.started == 3 && s.cancelled == 1 })
+        assert disposed.with_mutex({ mut d => d == 12 || d == 21 })
+        assert !n.live() && hub.close()
+    }
+}

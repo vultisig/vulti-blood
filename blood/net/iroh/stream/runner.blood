@@ -213,7 +213,7 @@ pub fn Runner.run_routed(move runner: Runner, idle_ns: u64) -> u64 needs { Trans
             }
             // Admit at most one incoming stream per turn after commands.
             // Keep the transport source backpressured while all slots are full.
-            if peers.len() + pending.len() < slots && node.live() {
+            if peers.len() + pending.len() < slots && node.has_slot(slots) {
                 if next_offer(offers, node) is .Some((kind, ready)) {
                     let ReadyPeer { connection, stream } = move ready
                     let candidate = driver.peer(move connection)

@@ -1048,3 +1048,22 @@ regression because a busy turn does not count toward idle shutdown.
 On Linux Blood 0.0.25 the earlier queue and connection timer suites also
 passed in release at 30/30 and 31/31. With explicit rollback the source
 check against real bquic and all 32 synthetic debug tests passed.
+
+## Keeping incoming peers queued while dials occupy the node
+
+A dial takes a node slot before the worker reads its command. Counting
+only active peers and polled preparations missed the other queued dials.
+With three outstanding dials the old worker consumed a waiting inbound
+peer too early and admitted just one of two usable peers.
+
+The worker now checks Node.has_slot against both node and worker limits
+before taking an offer. The admission path still checks capacity because
+a dial can race that snapshot. The regression keeps one dial pending,
+completes another, then uses a refusal to make room for the inbound peer.
+It verifies cancellation of the pending attempt and disposal of both
+established peers on shutdown.
+
+Patched Linux Blood 0.0.25 passed all 43 standalone node tests and 33
+stream tests in debug and release, plus the real bquic source check.
+The prior rollback suite also passed 32/32 in
+release. These are offline cases with synthetic connections.

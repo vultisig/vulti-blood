@@ -266,3 +266,17 @@ test "incoming reservation stays invisible until publication and counts toward t
         assert !late.offer_incoming()
     }
 }
+
+test "worker capacity includes unprocessed dials and respects the node limit" {
+    provide { std.sys.Host } {
+        let n = Node.open(2)
+        assert !n.has_slot(0) && n.has_slot(1)
+        let .Some(a) = n.dial() else { assert false; return }
+        assert !n.has_slot(1) && n.has_slot(2)
+        let .Some(b) = n.incoming() else { assert false; return }
+        assert !n.has_slot(3)
+        assert a.close() && n.has_slot(2) && !n.has_slot(1)
+        assert b.close() && n.has_slot(1)
+        assert n.end().is_empty() && !n.has_slot(2)
+    }
+}

@@ -62,6 +62,16 @@ pub fn Node.live(n: Node) -> bool needs { std.sys.Clock } {
     true
 }
 
+/// Dials reserve slots before a worker sees the corresponding commands.
+/// Check both limits before consuming an incoming offer. This snapshot
+/// does not reserve capacity. Admission still checks for a racing dial.
+pub fn Node.has_slot(n: Node, worker_limit: u64) -> bool needs { std.sys.Clock } {
+    let .Some((lease, book)) = n.take() else { return false }
+    let room = book.slots.len() < book.limit && book.slots.len() < worker_limit && book.issued < std.u64.MAX
+    std.hot.box_restore(move lease, move book)
+    room
+}
+
 priv fn signal(move event: std.sync.Shared<std.sync.WaitFlag>) {
     event.with({ f => f.notify_all() })
     event.release()
