@@ -74,7 +74,12 @@ data before relying on this path.
 
 Run `sh android/ui_shell/tests/streams.sh [scratch-parent]` to check the
 Android import reader against synthetic short, exact-limit, oversized and
-stalled input streams.
+stalled input streams. The test also checks multi-photo imports. Each batch
+can use up to a third of the available JVM heap for its encoded reply.
+That leaves room for the source images and growing read buffers. The
+picker counts empty, inaccessible or oversized images as misses and
+continues with smaller selections. Verify partial imports on a phone
+under memory pressure and check the reported count.
 
 Hold an already focused Blood text field to offer Paste. Selecting it
 uses the same toolkit edit path as keyboard paste. Public item fields

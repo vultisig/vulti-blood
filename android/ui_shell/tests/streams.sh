@@ -9,10 +9,45 @@ cd "$d"
 cat >Streams.java <<'JAVA'
 import java.io.*;
 import java.util.*;
+import java.nio.ByteBuffer;
 class Streams {
 JAVA
-sed -n '/^    private static void wipe(byte/p; /^    private static byte\[\] whole(InputStream/,/^    }/p' "$src" >>Streams.java
+sed -n '/^    private static byte\[\] photoBatch(/,/^    }/p; /^    private static void wipe(byte/p; /^    private static byte\[\] whole(InputStream/,/^    }/p' "$src" >>Streams.java
 cat >>Streams.java <<'JAVA'
+    static final byte PHOTOS_ARE = 12;
+    record Uri(int size) {}
+    static final List<byte[]> opened = new ArrayList<>();
+    static final List<Long> limits = new ArrayList<>();
+    static byte[] whole(Uri u, long limit) throws IOException {
+        limits.add(limit);
+        if (u.size == -1) throw new IOException();
+        if (u.size == -2) throw new SecurityException();
+        if (u.size == -3) throw new OutOfMemoryError("synthetic");
+        if (u.size > limit) return null;
+        byte[] bytes = new byte[u.size];
+        Arrays.fill(bytes, (byte)u.size);
+        opened.add(bytes);
+        return bytes;
+    }
+    static void batches() {
+        Uri a = new Uri(5), b = new Uri(1);
+        // A large item between two that fit should not lose either neighbor.
+        byte[] result = photoBatch(Arrays.asList(a, new Uri(2), null, b, a), 3 * 19);
+        assert limits.equals(List.of(10L, 1L, 1L));
+        assert Arrays.equals(result, new byte[]{12,0,0,0,3, 0,0,0,5,5,5,5,5,5, 0,0,0,1,1});
+        limits.clear();
+        assert Arrays.equals(photoBatch(List.of(a,b), 0), new byte[]{12,0,0,0,2});
+        assert limits.isEmpty();
+        assert Arrays.equals(photoBatch(List.of(), 100), new byte[]{12,0,0,0,0});
+        assert Arrays.equals(photoBatch(List.of(new Uri(-1), new Uri(-2), new Uri(0), b), Long.MAX_VALUE),
+            new byte[]{12,0,0,0,3, 0,0,0,1,1});
+        for (long n : limits) assert n == (256L << 20);
+        try { photoBatch(List.of(a, new Uri(-3)), 100); throw new AssertionError(); }
+        catch (OutOfMemoryError expected) { assert expected.getMessage().equals("synthetic"); }
+        assert opened.size() == 5;
+        for (byte[] bytes : opened) assert Arrays.equals(bytes, new byte[bytes.length]);
+        System.out.println("Photo batches passed aggregate limits, partial replies, denial and cleanup");
+    }
     static class Recording extends ByteArrayInputStream {
         List<byte[]> seen = new ArrayList<>();
         int stall;
@@ -31,6 +66,7 @@ cat >>Streams.java <<'JAVA'
         }
     }
     public static void main(String[] args) throws Exception {
+        batches();
         for (int cap : new int[]{0, 1, 255, 65536, 65537, 133133, 262144}) {
             for (int n : new int[]{0, Math.max(0, cap - 1), cap, cap + 1, cap * 2}) {
                 byte[] bytes = new byte[n];

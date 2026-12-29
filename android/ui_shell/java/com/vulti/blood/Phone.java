@@ -688,17 +688,35 @@ final class Phone {
             List<Uri> all = new ArrayList<>();
             if (i != null && i.getClipData() != null) for (int k = 0; k < i.getClipData().getItemCount() && k < most; k++) all.add(i.getClipData().getItemAt(k).getUri());
             else if (i != null && i.getData() != null) all.add(i.getData());
-            List<byte[]> files = new ArrayList<>();
-            int size = 5, missed = 0;
-            for (Uri u : all) {
-                byte[] b = null;
-                try { b = whole(u, 256 << 20); } catch (IOException | RuntimeException e) { /* counted */ }
-                if (b == null) missed++; else { files.add(b); size += 4 + b.length; }
+            Runtime heap = Runtime.getRuntime();
+            long room = heap.maxMemory() - heap.totalMemory() + heap.freeMemory();
+            return photoBatch(all, room);
+        });
+    }
+
+    // Reserve space for the encoded reply, growing stream buffers and other
+    // live allocations. Oversize photos count as misses, as for a failed read.
+    private static byte[] photoBatch(List<Uri> all, long room) {
+        int budget = (int) Math.min(Integer.MAX_VALUE - 8L, Math.max(0, room / 3));
+        byte[][] files = new byte[all.size()][];
+        int size = 5, missed = 0;
+        try {
+            for (int k = 0; k < files.length; k++) {
+                int remaining = budget - size - 4;
+                Uri uri = all.get(k);
+                if (remaining > 0 && uri != null) {
+                    try { files[k] = whole(uri, Math.min(remaining, 256 << 20)); }
+                    catch (IOException | RuntimeException e) { /* counted below */ }
+                }
+                if (files[k] == null || files[k].length == 0) missed++;
+                else size += 4 + files[k].length;
             }
             ByteBuffer out = ByteBuffer.allocate(size).put(PHOTOS_ARE).putInt(missed);
-            for (byte[] b : files) { out.putInt(b.length).put(b); wipe(b); }
+            for (byte[] b : files) if (b != null && b.length != 0) out.putInt(b.length).put(b);
             return out.array();
-        });
+        } finally {
+            for (byte[] b : files) wipe(b);
+        }
     }
 
     /** Null: it is longer than `most`. */
