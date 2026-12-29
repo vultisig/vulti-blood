@@ -1849,3 +1849,22 @@ The harness still supplies the original fixture identity, echo
 negotiation, logical addresses and direct path selection. This
 does not test sealed app messages, production discovery, live
 activation or a separate iroh implementation.
+
+## Ordered delivery after packet loss and reordering
+
+Use --consumer-recovery on the two-process endpoint harness. The
+guest queues three synthetic open messages before finishing its
+write half. Each is a 26-byte JSON body plus the four-byte frame
+length. The test gives the stream one frame per send turn, drops
+the first outgoing datagram through TestNet and sends the remaining
+two in reverse order over localhost UDP. The original QUIC timers
+and recovery logic take over. The host requires reasons A, B and C
+in order before EOF, then replies and finishes the reverse stream.
+
+Patched Linux Blood 0.0.25 passed this case once per native mode.
+Both traces showed two child processes and only localhost UDP
+traffic. Release recorded matching sends and receives. In debug
+the guest sent one additional 33-byte datagram near shutdown for
+which the host recorded no receive. The application messages, reply
+and both FINs completed. This test does not require full socket
+drain or test independent implementations.
