@@ -418,6 +418,23 @@ fn pixel_reply(b: [u8]) -> bool {
     w > 0 && h > 0 && w <= 16384 && h <= 16384 && b.len() - 9 == w * h * 4
 }
 
+/// Android getPixels gives straight-alpha ARGB in sRGB. Draw over white
+/// using the same integer rounding for previews and both code readers.
+fn argb_over_white(src: [u8]) -> Vec<u8> {
+    let rgba = src.to_vec()
+    let i: u64 = 0
+    while i + 4 <= src.len() {
+        let a = src[i].to_u32()
+        let white = 255 * (255 - a)
+        rgba[i] = ((src[i+1].to_u32() * a + white) / 255).to_u8()
+        rgba[i+1] = ((src[i+2].to_u32() * a + white) / 255).to_u8()
+        rgba[i+2] = ((src[i+3].to_u32() * a + white) / 255).to_u8()
+        rgba[i+3] = 255
+        i += 4
+    }
+    move rgba
+}
+
 /// Phone.photos writes its missed count first, then length-prefixed files.
 /// A cancelled picker has no misses and no files. Check the whole reply
 /// before copying any image, so a partial batch cannot be saved.
@@ -458,7 +475,11 @@ fn answered(b: [u8]) -> ui_shell.jobs.Answer {
         8 => .Folder { path: name, bookmark: b[at..].to_vec() }
         9 => .Text { text: name }
         10 => .Bytes { bytes: b[at..].to_vec() }
-        11 => if pixel_reply(b) { .Pixels { pixels: ui_shell.picture.Pixels { width: len4(b, 1), height: len4(b, 5), rgba: b[9..].to_vec() } } } else { .No }
+        11 | 14 => {
+            if !pixel_reply(b) { return .No }
+            let rgba = if b[0] == 14 { argb_over_white(b[9..]) } else { b[9..].to_vec() }
+            .Pixels { pixels: ui_shell.picture.Pixels { width: len4(b, 1), height: len4(b, 5), rgba: move rgba } }
+        }
         12 => photo_reply(b)
         // There is one at the most, so it needs no number.
         13 => .Camera { camera: ui_shell.camera.of_the_phone() }
