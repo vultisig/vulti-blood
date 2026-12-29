@@ -5,7 +5,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 app=$here/../../blood/ui_app
 abi=${BLOOD_SRC:?path to the pinned Apple Blood checkout}/pkg/ui/gpu/abi.blood
-export BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0
+export BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 BLOOD_NO_VERDICT_CACHE=1
 d=$(mktemp -d "${1:-${TMPDIR:-/tmp}}/bar-feedback.XXXXXXXX")
 trap 'rm -rf "$d"' EXIT
 mkdir "$d/app" "$d/ui"
@@ -28,8 +28,11 @@ sed '/^pub fn bar_press(/,/^}/!b; /^}/q' "$app/screens/look.blood" >"$d/app/look
 sed -n '1,/^fn bar_control(/p; /^fn bar_control(/,/^}/ { /^fn bar_control(/!p; }' "$app/screens/entry.blood" >"$d/app/bar.blood"
 sed -n '/^namespace /p; /^@derive.*pub enum Os /p; /^pub fn Os.phone(/p' "$app/core/os.blood" >"$d/app/os.blood"
 sed -n '/^fn show_list_add(/,/^}/p' "$app/screens/list.blood" >>"$d/app/bar.blood"
-sed -n '/^namespace /p; /^test "phone sheets hide /,/^}/p; /^test "toolbar leaves /,/^}/p; /^test "toolbar hover /,/^}/p' "$app/tests/bar_widths_tests.blood" >"$d/app/bar_tests.blood"
-test "$(grep -c '^test ' "$d/app/bar_tests.blood")" -eq 3
-cd "$d"
-blood test app
-blood test app --release
+sed -n '/^namespace /p; /^test "phone sheets hide /,/^}/p; /^test "toolbar uses the red /,/^}/p; /^test "toolbar leaves /,/^}/p; /^test "toolbar hover /,/^}/p' "$app/tests/bar_widths_tests.blood" >"$d/app/bar_tests.blood"
+test "$(grep -c '^test ' "$d/app/bar_tests.blood")" -eq 4
+# ink() chooses the dark row colors at compile time. Use both real
+# platform declarations, as the full Apple workspaces do.
+for target in "$app/core" "$here/../../ios/ui_shell"; do
+    cp "$target/this_os.blood" "$d/app/"
+    (cd "$d" && blood test app && blood test app --release)
+done
