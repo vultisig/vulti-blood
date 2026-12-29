@@ -1658,3 +1658,20 @@ Four tests passed in each native mode with patched Linux Blood
 with a short final packet, malformed envelopes, the first 64 queued
 packets and their three-second expiry. These are data-message tests.
 No login, WebSocket upgrade, network socket or live relay is involved.
+
+## Established app streams over simulated relay messages
+
+Use --relay in place of --app in checks/net/iroh/endpoint/offline.sh.
+After the original in-memory TestNet connection setup, the client
+and server exchange a three-byte request and a two-byte reply with
+FIN through the real QUIC and app stream implementations. Each due
+datagram passes through the original outgoing relay packet encoder,
+the test-only forwarding fixture and the incoming packet parser.
+The test verifies unchanged bytes, traffic in both directions and
+a relay route reported by each app session for the supplied path.
+
+Patched Linux Blood 0.0.25 passed this case in native debug and
+release. Both traces showed zero IPv4 or IPv6 socket calls. Route
+selection, the forwarding hop and endpoint tags are synthetic.
+No relay login, WebSocket, discovery, live provider or independent
+iroh implementation was exercised.

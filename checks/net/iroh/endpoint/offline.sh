@@ -7,9 +7,11 @@ root=$(cd "$here/../../../.." && pwd)
 compiler=${1:?provide the local Blood compiler checkout}
 shift
 app=0
+relay=0
 loop=0
-if [ "${1:-}" = --loopback ]; then loop=1; app=1; shift; fi
-if [ "${1:-}" = --app ]; then app=1; shift; fi
+if [ "${1:-}" = --relay ]; then relay=1; app=1; shift
+elif [ "${1:-}" = --loopback ]; then loop=1; app=1; shift
+elif [ "${1:-}" = --app ]; then app=1; shift; fi
 if [ "$#" -gt 1 ]; then exit 2; fi
 if [ "$#" = 1 ] && [ "${1:-}" != --release ]; then exit 2; fi
 dir=$(mktemp -d "${TMPDIR:-/tmp}/iroh-endpoint.XXXXXXXX")
@@ -59,6 +61,27 @@ if [ "$loop" = 1 ]; then
         -e '/^            assert n.faults/i\            assert pair.up > 0 \&\& pair.down > 0' "$q/app_bridge_tests.blood"
     grep -qF 'advance_app_loop(mut pair, mut n)' "$q/app_bridge_tests.blood"
     grep -qF 'assert pair.up > 0 && pair.down > 0' "$q/app_bridge_tests.blood"
+fi
+if [ "$relay" = 1 ]; then
+    # Data messages only. Keep login, live networking and discovery out
+    # of the disposable test package.
+    r=blood/net/iroh/relay
+    mkdir "$r"
+    cp "$root"/blood/net/iroh/relay/{package,frames}.blood "$here/packet_route.blood" "$r/"
+    sed -i 's#"blood/net/iroh/node"#"blood/net/iroh/relay", "blood/net/iroh/node"#' workspace.blood
+    sed -i 's#^    deps: \[#    deps: [Dep { name: "iroh_relay", source: .Path { path: "../relay" }, caps: [] }, #' "$q/package.blood"
+    cp "$here/relay_path.blood" "$q/app_relay_tests.blood"
+    case_name="established app frames cross an in-memory relay packet fixture"
+    sed -i -e 's/^priv fn app_flight(mut n:/priv fn app_flight(mut path: RelayPath, mut n:/' \
+        -e 's/app_flight(mut n,/app_flight(mut path, mut n,/g' \
+        -e 's/!step(mut no_chance(), mut n)/!advance_relay(mut path, mut n)/' \
+        -e 's/cross the original in-memory endpoint/cross an in-memory relay packet fixture/' \
+        -e 's/\.Sync, id, event, true)/.Sync, id, event, false)/' \
+        -e 's/tx.outgoing_path(id, stream, .Some(true))/tx.outgoing_path(id, stream, .Some(false))/' \
+        -e '/^        assert run_net/a\        let path = RelayPath {}' \
+        -e '/^            assert n.faults/i\            assert path.up > 0 \&\& path.down > 0\n            assert guest.way("local-only") == "relay" \&\& host.way("local-only") == "relay"' "$q/app_bridge_tests.blood"
+    grep -qF 'advance_relay(mut path, mut n)' "$q/app_bridge_tests.blood"
+    grep -qF 'assert path.up > 0 && path.down > 0' "$q/app_bridge_tests.blood"
 fi
 blood test bquic -k "$case_name" "$@" </dev/null 2>&1 | tee result
 grep -q 'picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0' result
