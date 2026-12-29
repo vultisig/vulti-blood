@@ -337,3 +337,21 @@ Check that the title, arrows and Done remain fixed and respond to taps.
 Repeat after moving to a different photo, dismissing and reopening the
 gallery, and suspending during a gesture. Verify that swiping Back and
 scrolling outside the image still work. This requires a UIKit runtime.
+
+### Card and ID capture
+
+An open Card or ID form on iOS offers **Take Photo** while it has room
+for another picture. The Files choice stays available. The system camera
+returns one confirmed still to the same Blood form and image reader.
+Only IDs ask the reader for barcodes. The camera does not save the form.
+
+Run `sh ios/ui_shell/check/item-still.sh` from the checkout to test the
+Blood handlers with a recording host and synthetic bytes. It checks
+the capture request, cancellation, invalid replies and a form change
+while the system picker is up, in both debug and release.
+
+On a test phone, use only synthetic images. Check denied camera access,
+cancel, retake and confirm. Verify a single tile after confirmation, no
+tile after cancellation, and no fifth photo action on a full form.
+Switch away during capture and verify that closing or locking the form
+discards a late result. Verify that the original file chooser still works.
