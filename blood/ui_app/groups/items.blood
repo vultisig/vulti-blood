@@ -49,6 +49,7 @@ pub enum Msg {
     Dropped { paths: Vec<str> }
     // The two sides of the list, and the folders.
     Files { on: bool }
+    FileTurn { revision: u64, forward: bool }
     Folder { path: str }
     Ask { sheet: Sheet }
     Name { change: ui.FieldChange }
@@ -230,6 +231,8 @@ pub struct State {
     /// that no folder's name is written outside the vault (`AppModel.emptyFolders`).
     empty: Vec<str> = []
     tree: Tree = Tree {}
+    file_batch: u64 = 0
+    file_revision: u64 = 0
     name: ui.TextField = ui.TextField {}
     taken: bool = false
     /// The logins that share a password, by id.
@@ -380,8 +383,9 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
     if !s.open.there() && !(s.form_locked() && ((msg is .Tab { .. }) || (msg is .Date { .. }) || (msg is .Turn { .. }) || (msg is .NoDate { .. }) || (msg is .Scan { .. }) || (msg is .ScanPicture { .. }) || (msg is .CameraSettings { .. }) || (msg is .DropPhoto { .. }) || (msg is .Name { .. }) || msg is .Go)) && !(msg is .PickFile) && !(msg is .Over { .. } || msg is .Dropped { .. }) { return }
     match move msg {
         // Switching sides also exits the centered search and releases its keyboard.
-        .Files { on } => { s.items.files = on; s.end_search(mut c) }
-        .Folder { path } => if path.is_empty() || s.items.tree.all.contains(path) { s.items.folder = path; s.fill() },
+        .Files { on } => { app.first_files(mut s.items); s.items.files = on; s.end_search(mut c) }
+        .FileTurn { revision, forward } => app.turn_files(mut s, revision, forward),
+        .Folder { path } => if path.is_empty() || s.items.tree.all.contains(path) { app.first_files(mut s.items); s.items.folder = path; s.fill() },
         .Ask { sheet } => {
             s.menu = 0
             s.close_form()
@@ -731,10 +735,11 @@ pub fn close(mut s: app.App) {
     let wifi = move std.mem.replace(mut s.items.wifi, app.WifiJoin {})
     // Whatever is still asked is of a vault that is gone.
     let turn = s.items.scan_turn + 1
+    let file_revision = s.items.file_revision + 1
     // What waits for a vault still does.
     let drops = move std.mem.replace(mut s.items.drops, app.Drops {})
     let day = s.items.day_size
-    s.items = State { drops: move drops, day_size: day, photos_made: made, split: move split, scans: move scans, asked: move asked, asks: move asks, member, aside, pictures: app.Pictures { gone: move gone }, scan_turn: turn, eye: move eye, phone, wifi: move wifi }
+    s.items = State { file_revision, drops: move drops, day_size: day, photos_made: made, split: move split, scans: move scans, asked: move asked, asks: move asks, member, aside, pictures: app.Pictures { gone: move gone }, scan_turn: turn, eye: move eye, phone, wifi: move wifi }
 }
 
 pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) {
