@@ -206,7 +206,14 @@ test "iOS Files offers one confirmed camera photo through the normal import form
         w.settle()
         assert app.device.Disk.write("picture/photos", [1, 0])
         w.send(.Items { msg: .TakePhoto })
+        app.work(mut w.s)
+        assert w.s.items.picking && w.s.items.raw.is_empty()
+        let asked = w.s.last_ask
+        w.send(.Items { msg: .TakePhoto })
+        w.send(.Items { msg: .PickPhotos })
+        assert w.s.last_ask == asked
         w.settle()
+        assert !w.s.items.picking
         assert std.text.from_utf8_lossy(app.device.Disk.read("asked/camera") ?? []) == "1"
         assert app.device.Disk.read("asked/photos").is_none()
         assert w.s.sheet is .Items { sheet: .File { .. } } && w.s.items.draft.len() == 5

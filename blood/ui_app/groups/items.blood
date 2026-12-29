@@ -306,7 +306,7 @@ pub struct State {
     draft: Vec<u8> = []
     picked: str = ""
     picked_size: u64 = 0
-    /// The panel for a file is open.
+    /// A file picker is open or an imported photo is being converted.
     picking: bool = false
     /// A file is being sealed, or opened to be saved.
     busy: bool = false

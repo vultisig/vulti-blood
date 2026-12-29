@@ -271,9 +271,13 @@ fn phone_turn(mut s: App) needs { app.host.Host } {
 fn next_photo(mut s: App) fails { app.call.Fault } {
     if !s.items.raw.is_empty() {
         let image = try { s.items.raw.remove(0)? } catch { _ => return }
+        // The last raw image has left the queue, but its reply still
+        // belongs to this import. Keep the picker busy across that gap.
+        s.items.picking = true
         s.ask(.Vault, .Photo { image: move image, most: blob.MAX_FILE }, .Items { wanted: .Plain })
         return
     }
+    s.items.picking = false
     let all = move std.mem.replace(mut s.items.plain, [])
     let missed = std.mem.replace(mut s.items.missed, 0)
     // One alone opens the form, like a file; several are saved at once.
