@@ -20,7 +20,10 @@ the accessibility setting cannot be queried.
 
 On iOS 26 the effect view requests UIKit's capsule corner configuration
 so the system draws the rim and shadow. When either the factory or the
-view setter is unavailable, the Core Animation layer clips at 18 points.
+view setter is unavailable, the Core Animation layer clips at half the
+control height. A 44-point iPhone list control uses a 22-point radius.
+A 36-point page button uses an 18-point radius. A reused material
+updates its corners on a height change.
 Check both the circular icons and the wide Search field in each appearance.
 
 Older systems use native materials. AppKit provides a clipped header material
@@ -36,13 +39,16 @@ The Back and More buttons have 36-point faces. For the 460 and 900 point
 Swift login fixtures, a 41-point Edit face and an eight-point gap put the
 button centers at the measured accessibility coordinates. The frames include
 hit padding. The tests check centers only, without comparing rendered pixels.
-On phones, Lock, the compact toolbar buttons and page actions have
-larger touch and accessibility frames around the same 36-point faces.
+At iPhone list widths up to 440 points the Lock and tools materials
+are 44 points high. Search has its own row. With active search in a
+narrow window, only Lock remains at the top on both macOS and iOS.
+Phone page actions have larger touch and accessibility frames around
+their 36-point faces.
 On iOS the 44-point targets use a four-point leading inset inside
 the safe area. On Android the 48 dp targets use a six dp inset.
 The gap between the compact buttons accommodates both targets.
-At 540 points or wider, Sort, Show, Inbox and Settings share one
-36-point-high material. Each visible control has a 44-point square
+When the wider toolbar has room for the full group, Sort, Show and
+Settings share one 36-point-high material. Inbox is in the footer. Each visible control has a 44-point square
 target on iOS or a 48 dp square target on Android. The desktop group
 keeps its original spacing. The scene tests in `bar_target_tests.blood`
 check hits at the edges of compact and grouped controls.
@@ -62,7 +68,9 @@ test builds with generated fixtures before accepting the visual change.
 * On Mac, resize the list while Settings is open. Check the width underneath,
   the three window buttons and the Help window. Close and reopen both windows.
 * On iPhone and iPad, check safe areas, keyboard transitions, expanded Search,
-  resizing, backgrounding and the app-switcher cover. Switch between the list
+  resizing, backgrounding and the app-switcher cover. On older iOS,
+  go from the narrow list to a detail page and back. Check the
+  corners of Lock, Back and the trailing buttons at both heights. Switch between the list
   and other screens and check for stale views.
 * Test VoiceOver, Reduce Transparency and a pre-26 OS. Verify one accessible
   action per control, rounded clipping and material contrast on older systems. Measure frame time and

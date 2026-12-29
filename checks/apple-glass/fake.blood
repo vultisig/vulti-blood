@@ -1,7 +1,11 @@
 namespace mock
 @derive(Copy)
 struct Object { raw: u64 }
+@derive(Copy) struct Size { height: f64 }
+@derive(Copy) struct Frame { size: Size }
 service Kit {
+    fn bounds(v: Object) -> Frame
+    fn frame(v: Object, move rect: Frame)
     fn capsule(c: str) -> Option<Object>
     fn corners(v: Object, config: Object)
     fn clip(v: Object, on: bool)
@@ -29,6 +33,11 @@ service Kit {
 // and fallback. Only the fallback backing layer (3) should be clipped.
 // 8 models the 44-point iPhone list toolbar without UIKit capsule support.
 layer Fake(mode: u64): Kit {
+    fn bounds(v: Object) -> Frame {
+        assert v.raw == 1 || v.raw == 2
+        Frame { size: Size { height: if mode == 8 || mode == 9 { 36.0 } else { 44.0 } } }
+    }
+    fn frame(v: Object, move rect: Frame) { assert rect.size.height > 0.0 }
     fn capsule(c: str) -> Option<Object> {
         assert c == "UICornerConfiguration" && mode != 2 && mode != 7
         if mode == 3 { return .None }

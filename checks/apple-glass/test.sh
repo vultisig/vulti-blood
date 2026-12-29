@@ -27,8 +27,8 @@ ui="$here/../../blood/ui_app"
 # Replace the runtime handles and C string literals at the binding boundary.
 {
     cat "$here/fake.blood"
-    sed -n '/^fn phone_capsule(/,/^}/p; /^fn phone_shape(/,/^}/p; /^fn smooth(/,/^}/p; /^fn mac_transparency(/,/^}/p; /^fn mac_material(/,/^}/p; /^fn phone_effect(/,/^}/p; /^fn attached(/,/^}/p' "$here/../../blood/apple_glass/views.blood" |
-        sed 's/{ Kit, objc.Runtime }/{ Kit }/g; s/objc.Runtime\./Kit./g; s/(c"/("/g; s/, c"/, "/g'
+    sed -n '/^fn fit_again(/,/^}/p; /^fn phone_capsule(/,/^}/p; /^fn phone_shape(/,/^}/p; /^fn smooth(/,/^}/p; /^fn mac_transparency(/,/^}/p; /^fn mac_material(/,/^}/p; /^fn phone_effect(/,/^}/p; /^fn attached(/,/^}/p' "$here/../../blood/apple_glass/views.blood" |
+        sed 's/{ Kit, objc.Runtime }/{ Kit }/g; s/objc.Runtime\./Kit./g; s/(c"/("/g; s/, c"/, "/g; s/objc.CgRect/Frame/g'
 } > api.blood
 {
     cat "$here/slots_tests.blood"

@@ -41,6 +41,7 @@ pub extern service Kit {
     @objc("setBlendingMode:") priv fn blend(v: Object, mode: i64)
     @objc("setCornerCurve:") priv fn curve(v: Object, c: Object)
     @objc("setCornerRadius:") priv fn radius(v: Object, r: f64)
+    @objc("bounds") priv fn bounds(v: Object) -> objc.CgRect
     @objc("setFrame:") priv fn frame(v: Object, move rect: objc.CgRect)
     @objc("insertSubview:belowSubview:") priv fn below(p: Object, v: Object, metal: Object)
     @objc("addSubview:positioned:relativeTo:") priv fn under(p: Object, v: Object, order: i64, metal: Object)
@@ -184,12 +185,21 @@ fn reuse(metal: Object, parent: Object, key: objc.ObjcSel, base: bool) -> Option
     .None
 }
 
+// UIKit reuses the same material for the 44-point list and 36-point pages.
+// The fallback layer has an explicit radius. Update it on a height change
+// without allocating a new capsule on every draw.
+fn fit_again(v: Object, phone: bool, base: bool, move frame: objc.CgRect) -> bool needs { Kit, objc.Runtime } {
+    let h = frame.size.height
+    let reshape = phone && !base && Kit.bounds(v).size.height != h
+    Kit.frame(v, frame)
+    !reshape || phone_shape(v, h.to_f32())
+}
+
 fn place(metal: Object, parent: Object, key: objc.ObjcSel, phone: bool, base: bool, x: f32, y: f32, w: f32, h: f32) -> bool needs { Kit, objc.Runtime } {
     if w <= 0.0 { clear(metal, key); return true }
     let frame = objc.CgRect.new(x.to_f64(), y.to_f64(), w.to_f64(), h.to_f64())
     if reuse(metal, parent, key, base) is .Some(old) {
-        Kit.frame(old, frame)
-        return true
+        return fit_again(old, phone, base, frame)
     }
     let .Some(v) = create(phone, base) else { return false }
     Kit.frame(v, frame)
