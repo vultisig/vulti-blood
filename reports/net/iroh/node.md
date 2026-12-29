@@ -1888,3 +1888,18 @@ Each trace showed two child processes with matching localhost UDP
 byte counts. Debug exchanged 2,498 and 1,468 bytes in opposite
 directions. Release exchanged 2,498 and 1,639. The original fixture
 setup and open-message limitations still apply.
+
+## Premature QR close while sync continues
+
+Use --consumer-short on the same two-stream fixture. The host reads
+the QR request, writes a header promising four bytes, then sends two
+body bytes and finishes that stream. It still parses and answers the
+sync request on the same QUIC connection. The guest checks Link.over
+for QR, sees no partial frame and no remaining route, and consumes
+the distinct sync reply and FIN.
+
+Patched Linux Blood 0.0.25 passed one case in both native modes.
+The traces showed only localhost UDP and two successful child exits.
+Debug had reciprocal byte totals. In release the guest sent 33 more
+bytes than the host received before shutdown. The case checks app
+stream isolation and does not require full socket drain.

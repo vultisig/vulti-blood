@@ -13,8 +13,10 @@ relay=0
 consumer=0
 recovery=0
 dual=0
+short=0
 loop=0
 if [ "${1:-}" = --consumer ]; then consumer=1; relay=1; app=1; shift
+elif [ "${1:-}" = --consumer-short ]; then peers=1; app=1; consumer=1; dual=1; short=1; shift
 elif [ "${1:-}" = --consumer-dual ]; then peers=1; app=1; consumer=1; dual=1; shift
 elif [ "${1:-}" = --consumer-recovery ]; then peers=1; app=1; consumer=1; recovery=1; shift
 elif [ "${1:-}" = --consumer-peers ]; then peers=1; app=1; consumer=1; shift
@@ -141,6 +143,11 @@ if [ "$peers" = 1 ] && [ "$consumer" = 1 ]; then
         case_name="separate QR and sync streams share one connection between localhost peers"
         sed -i 's/^priv const TEST_DUAL: bool = false$/priv const TEST_DUAL: bool = true/' "$q/app_peer_exchange_tests.blood"
         grep -qF 'priv const TEST_DUAL: bool = true' "$q/app_peer_exchange_tests.blood"
+        if [ "$short" = 1 ]; then
+            case_name="sync survives a truncated QR reply on the same localhost QUIC connection"
+            sed -i 's/^priv const TEST_SHORT: bool = false$/priv const TEST_SHORT: bool = true/' "$q/app_peer_dual_tests.blood"
+            grep -qF 'priv const TEST_SHORT: bool = true' "$q/app_peer_dual_tests.blood"
+        fi
     elif [ "$recovery" = 1 ]; then
         case_name="open app messages survive QUIC loss and reordering across localhost peers"
         sed -i 's/^priv const TEST_RECOVERY: bool = false$/priv const TEST_RECOVERY: bool = true/' "$q/app_peer_exchange_tests.blood"
