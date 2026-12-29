@@ -23,14 +23,13 @@ if [ "$#" -gt 2 ]; then
 fi
 
 classes=$d/classes
-mkdir -p "$classes" "$d/test" "$d/wear-res/drawable"
+mkdir -p "$classes" "$d/test" "$d/wear-res"
 # Use the workspace's own BloodView revision for both hosts.
 find "$here/java" "$preview/java" "$ws/pkg/ui/android/java" -name '*.java' -print0 |
     xargs -0 java -XX:ActiveProcessorCount=1 -Xmx512m -m jdk.compiler/com.sun.tools.javac.Main -nowarn -encoding UTF-8 -source 17 -target 17 -cp "$pf" -d "$classes"
 run_java -m jdk.compiler/com.sun.tools.javac.Main -nowarn -encoding UTF-8 -source 17 -target 17 -cp "$classes:$pf" -d "$d/test" "$here/tests/FormTest.java"
 run_java -ea -cp "$d/test:$classes:$pf" com.vulti.blood.FormTest
 python3 "$here/tests/jni.py" "$classes" "$ws/app/android"
-cp "$here/res/drawable/symbol_lock_shield_fill.xml" "$d/wear-res/drawable/"
 
 check_host() {
     host=$1
