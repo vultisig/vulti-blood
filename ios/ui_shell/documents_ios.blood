@@ -29,14 +29,14 @@ pub fn document_cancel(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _picker: u64) 
     provide { std.Unsafe } { provide { objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch } { picked(word_of(this), 0) } }
 }
 
-struct Document { saving: bool, delegate_box: u64, most: u64, progress: Option<ui_shell.cf.Ref> = .None, slot: u64 = 0 }
+struct Document { saving: bool, folder: bool, delegate_box: u64, most: u64, progress: Option<ui_shell.cf.Ref> = .None, slot: u64 = 0 }
 struct DocumentResult { answer: Option<ui_shell.jobs.Answer> = .None }
 
 fn document_types(kind: ui_shell.panel.Kind) -> Vec<str> {
     match kind {
         .Any => ["public.data"]
         .Codes => ["public.json", "public.plain-text", "public.text", "public.data"]
-        .Folder => []
+        .Folder => ["public.folder"]
         .Csv | .Image => kind.types()
     }
 }
@@ -52,7 +52,7 @@ fn document_begin(kind: ui_shell.panel.Kind, most: u64) -> u64 needs { DocumentK
     }
     if Kit.count(types.lend()) == 0 { return 0 }
     let .Some(picker) = DocumentKit.open(Kit.alloc(DocumentKit.picker()), types.lend(), false) else { return 0 }
-    document_present(parent, move picker, most, false)
+    document_present(parent, move picker, most, false, kind == .Folder)
 }
 
 fn save_begin(path: str) -> u64 needs { DocumentKit, PhotoKit, Kit, objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch, std.Unsafe } {
@@ -64,10 +64,10 @@ fn save_begin(path: str) -> u64 needs { DocumentKit, PhotoKit, Kit, objc.Runtime
     let .Some(file) = Kit.file(Kit.url_class(), text.lend()) else { return 0 }
     Kit.push(urls.lend(), file)
     let .Some(picker) = DocumentKit.save(Kit.alloc(DocumentKit.picker()), urls.lend(), true) else { return 0 }
-    document_present(parent, move picker, 0, true)
+    document_present(parent, move picker, 0, true, false)
 }
 
-fn document_present(parent: ui_shell.cf.Ref, move picker: ui_shell.cf.Own, most: u64, saving: bool) -> u64 needs { DocumentKit, PhotoKit, Kit, objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch, std.Unsafe } {
+fn document_present(parent: ui_shell.cf.Ref, move picker: ui_shell.cf.Own, most: u64, saving: bool, folder: bool) -> u64 needs { DocumentKit, PhotoKit, Kit, objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch, std.Unsafe } {
     let .Some(method) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64) -> ()>(Kit.picked_fn()) else { picker.drop(); return 0 }
     let .Some(cancel) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>(DocumentKit.cancel_fn()) else { picker.drop(); return 0 }
     let .Some(done) = ui_shell.wait.Semaphore.new() else { picker.drop(); return 0 }
@@ -83,7 +83,7 @@ fn document_present(parent: ui_shell.cf.Ref, move picker: ui_shell.cf.Own, most:
     PhotoKit.modal(p, true)
     PhotoKit.present(parent, p, true, .None)
     if PhotoKit.parent(p).is_none() { phone_drop_delegate(box); return 0 }
-    std.hot.box_new<Document>(Document { delegate_box: box, most, saving })
+    std.hot.box_new<Document>(Document { delegate_box: box, most, saving, folder })
 }
 
 fn document_bytes(path: str, most: u64) -> ui_shell.jobs.Answer needs { std.sys.Fs } {
@@ -166,7 +166,7 @@ fn document_load(mut state: Document, url: ui_shell.cf.Ref) -> bool needs { Docu
     true
 }
 
-fn document_poll(mut state: Document) -> Option<ui_shell.jobs.Answer> needs { DocumentKit, DocumentURL, Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime, std.sys.Fs } {
+fn document_poll(mut state: Document) -> Option<ui_shell.jobs.Answer> needs { DocumentKit, DocumentURL, Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime, std.sys.Fs, std.Unsafe, std.os.Libc } {
     if state.slot != 0 {
         let .Some(answer) = move document_take(state.slot, false) else { return .None }
         state.slot = 0
@@ -176,6 +176,7 @@ fn document_poll(mut state: Document) -> Option<ui_shell.jobs.Answer> needs { Do
     if !done.came() { return .None }
     let .Some(all) = chosen else { return .Some(.Cancelled) }
     if Kit.count(all) != 1 { return .Some(.Failed) }
+    if state.folder { return .Some(ui_shell.kept.phone_folder(Kit.at(all, 0))) }
     if state.saving {
         let .Some(path) = ui_shell.cf.url_path(Kit.at(all, 0)) else { return .Some(.Failed) }
         let name = std.path.file_name_in(.Posix, path) ?? return .Some(.Failed)

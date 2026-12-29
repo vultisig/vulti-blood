@@ -25,10 +25,10 @@ layer SyntheticPicker(mode: u64): app.PhoneSheets {
         mode
     }
     fn stop_save(handle: u64) { assert handle == mode }
-    fn document(kind: ui_shell.panel.Kind, most: u64) -> u64 { assert kind == .Csv && most == 4; mode }
+    fn document(kind: ui_shell.panel.Kind, most: u64) -> u64 { assert (kind == .Csv && most == 4) || (mode == 6 && kind == .Folder && most == 0); mode }
     fn file(handle: u64) -> Option<ui_shell.jobs.Answer> {
         assert handle == mode
-        match mode { 5 => .Some(.Saved { path: "one" }), 1 => .None, 2 => .Some(.Cancelled), 3 => .Some(.File { path: "sample.csv", bytes: [1, 2] }), _ => .Some(.TooLarge { path: "sample.csv" }) }
+        match mode { 6 => .Some(.Folder { path: "Downloads", bookmark: [1, 2] }), 5 => .Some(.Saved { path: "one" }), 1 => .None, 2 => .Some(.Cancelled), 3 => .Some(.File { path: "sample.csv", bytes: [1, 2] }), _ => .Some(.TooLarge { path: "sample.csv" }) }
     }
     fn stop_file(handle: u64) { assert handle == mode }
     fn temporary() -> Option<str> { .None }
@@ -243,6 +243,22 @@ test "iOS reminder authorization waits for one OS answer and reports errors" {
     provide { SyntheticPicker(3) } {
         let t = ask_to_notify(q)
         assert poll(q, t) is .Some(.Failed)
+    }
+    close(q)
+    release(move q)
+}
+
+test "only the single backup folder request may receive the bookmark" {
+    let q = empty(.None)
+    provide { SyntheticPicker(6) } {
+        let ask = ui_shell.panel.Ask { kind: .Folder }
+        assert folder(q, ui_shell.panel.Ask { kind: .Csv }) == 0
+        assert folder(q, ui_shell.panel.Ask { kind: .Folder, many: true }) == 0
+        assert document(q, ask, 4) == 0
+        let t = folder(q, ask)
+        assert owns(t) && folder(q, ask) == 0
+        assert poll(q, t) is .Some(.Folder { path, bookmark }) && path == "Downloads" && bookmark == [1u8, 2]
+        assert poll(q, t).is_none()
     }
     close(q)
     release(move q)

@@ -26,8 +26,8 @@ test "an abandoned coordinated read cannot complete a later request" {
     assert document_take(fresh, false) is .Some(.File { path, bytes }) && path == "new" && bytes == [3u8]
 }
 
-test "document filters do not accept a folder request" {
-    assert document_types(.Folder).is_empty()
+test "only the dedicated folder filter requests a directory" {
+    assert document_types(.Folder) == ["public.folder"]
     assert document_types(.Any) == ["public.data"]
     assert document_types(.Image) == ["public.image"]
     assert document_types(.Csv).contains("public.comma-separated-values-text")

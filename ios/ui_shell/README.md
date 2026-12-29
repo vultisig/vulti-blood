@@ -161,12 +161,27 @@ on the caller's thread. Verify responsiveness with large synthetic files.
 A simulator launched with VB_SCRIPT and the headless walk retain the
 recorded save so their later choose steps can find it. Outside those
 fixtures, unsupported requests fail and persistent preferences use the
-shared file-backed settings. Folder selection, scheduled writes and
-moving an external document to Trash still need live iOS adapters.
+shared file-backed settings. Moving an external document to Trash still
+needs a live iOS adapter.
 
 Run check/sheets.sh with the path of a fresh iOS assembly. On device
 check a successful save, a renamed destination, a provider refusal,
 cancellation, backgrounding during presentation, and leaving the screen.
+
+### Automatic backup folder
+
+The dedicated folder request opens a single directory in Files. Blood
+creates the bookmark while holding access to the original picker URL.
+The existing serial worker resolves bookmarks and coordinates atomic
+replacements using Foundation. Only the last directory component is
+displayed. An expired grant or failed write must prompt the user to
+choose the folder again.
+
+Use `check/sheets.sh` and `check/documents.sh` for simulated grants,
+filename limits, cancellation and provider errors. On an iPhone, check
+a generated test backup in a disposable folder. Test a rename, restart,
+revocation and an unavailable iCloud provider. Verify no second copy
+appears, and that a failed replacement leaves the previous file intact.
 
 ### Live QR scan
 

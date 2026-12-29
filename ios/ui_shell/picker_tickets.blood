@@ -23,8 +23,19 @@ pub fn save(q: Queue, move job: ui_shell.jobs.Job) -> u64 needs { app.PhoneSheet
 }
 
 pub fn document(q: Queue, ask: ui_shell.panel.Ask, most: u64) -> u64 needs { app.PhoneSheets } {
-    if ask.kind == .Folder || ask.many || q.inbox.with_mutex({ mut box => box.sheet.is_some() }) { return 0 }
-    let handle = app.PhoneSheets.document(ask.kind, most)
+    if ask.kind == .Folder || ask.many { return 0 }
+    open_document(q, ask.kind, most)
+}
+
+// Only the dedicated automatic backup request can obtain a folder grant.
+pub fn folder(q: Queue, ask: ui_shell.panel.Ask) -> u64 needs { app.PhoneSheets } {
+    if ask.kind != .Folder || ask.many { return 0 }
+    open_document(q, .Folder, 0)
+}
+
+fn open_document(q: Queue, kind: ui_shell.panel.Kind, most: u64) -> u64 needs { app.PhoneSheets } {
+    if q.inbox.with_mutex({ mut box => box.sheet.is_some() }) { return 0 }
+    let handle = app.PhoneSheets.document(kind, most)
     if handle == 0 { return 0 }
     let ticket = reserve(q)
     q.inbox.with_mutex { mut box => box.sheet = .Some(Presented { ticket, handle, kind: .Document }) }

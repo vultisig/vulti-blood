@@ -1,0 +1,36 @@
+namespace app.phone_media
+
+layer MockFiles(ok: bool): ui_shell.kept.Files {
+    fn bookmark(_folder: str) -> Option<Vec<u8>> { assert false; .None }
+    fn folder(bookmark: [u8]) -> Option<str> {
+        assert bookmark.len() == 1 && bookmark[0] == 7
+        if ok { .Some("/a/private/provider/Moved") } else { .None }
+    }
+    fn write(bookmark: [u8], name: str, bytes: [u8]) -> bool {
+        assert name == "sample" && bookmark.len() == 1 && bookmark[0] == 7
+        assert bytes.len() == 2 && bytes[0] == 66 && bytes[1] == 3
+        ok
+    }
+    fn trash(_path: str) -> bool { assert false; false }
+}
+
+test "iPhone automatic backups resolve only the current directory name" {
+    provide { MockFiles(true) } {
+        assert ui_shell.jobs.backup_with(.Where { bookmark: [7] }) is .Text { text } && text == "Moved"
+        assert ui_shell.jobs.backup_with(.Where { bookmark: [] }) is .No
+        assert ui_shell.jobs.backup_with(.Write { bookmark: [7], name: "sample", bytes: [66, 3] }) is .Yes
+    }
+    provide { MockFiles(false) } {
+        assert ui_shell.jobs.backup_with(.Where { bookmark: [7] }) is .No
+        assert ui_shell.jobs.backup_with(.Write { bookmark: [7], name: "sample", bytes: [66, 3] }) is .Failed
+    }
+}
+
+test "iPhone automatic backups never write outside the chosen directory" {
+    provide { MockFiles(true) } {
+        for name in ["", ".", "..", "/tmp/other", "a/b", "a\0c"] {
+            assert ui_shell.jobs.backup_with(.Write { bookmark: [7], name: name.clone(), bytes: [66, 3] }) is .Failed
+        }
+        assert ui_shell.jobs.backup_with(.Write { bookmark: [], name: "sample", bytes: [66, 3] }) is .Failed
+    }
+}

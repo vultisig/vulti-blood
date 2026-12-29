@@ -12,6 +12,8 @@ pub fn main() -> u8 {
         }
         let h = ui_shell.show.activity_open(.Text { text: "sample" }, ui_shell.show.Spot { x: 0.0, y: 0.0, w: 1.0, h: 1.0 })
         if h != 0 { let _ = ui_shell.show.activity_next(h); ui_shell.show.activity_end(h) }
+        let folder = ui_shell.show.document_open(.Folder, 0)
+        if folder != 0 { ui_shell.show.document_end(folder) }
         let select = ui_shell.show.document_open(.Any, 512)
         if select != 0 {
             let _ = ui_shell.show.document_next(select)
@@ -35,7 +37,7 @@ pub fn main() -> u8 {
         let _ = ui_shell.show.phone_next(picker)
         ui_shell.show.phone_end(picker)
     }
-    provide { std.os.Libc, std.sys.Threads.Live, objc.Runtime, ui_shell.cf.Sys, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf } { provide { ui_shell.jobs.AppleDecoder } {
+    provide { std.os.Libc, std.sys.Threads.Live, objc.Runtime, ui_shell.cf.Sys, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.wait.Dispatch, objc.BlockSys } { provide { ui_shell.jobs.AppleDecoder } {
         let threads = Vec.new_linear<std.sys.Thread<()>>()
         let q = app.phone_media.start(.None, mut threads)
         let ticket = app.phone_media.submit(q, .Pixels { image: [], side: 64 })

@@ -57,7 +57,7 @@ symbols = re.search(r"symbols: \[(.*?)\]", had, re.S).group(1)
 open(sys.argv[1], "w").write(mine.replace("@DEPS@", deps).replace("@SYMBOLS@", symbols))
 P
 # PDFKit returns UIImage here. AppKit's proposed-rectangle selector is NSImage only.
-cp "$here/media_ios.blood" "$here/photos_ios.blood" "$here/activity_ios.blood" "$here/preview_ios.blood" "$here/documents_ios.blood" "$here/camera_ios.blood" "$here/scan_layer_ios.blood" "$here/reminder_ios.blood" "$to/shell/ui_shell/"
+cp "$here/media_ios.blood" "$here/photos_ios.blood" "$here/activity_ios.blood" "$here/preview_ios.blood" "$here/documents_ios.blood" "$here/camera_ios.blood" "$here/scan_layer_ios.blood" "$here/reminder_ios.blood" "$here/folder_ios.blood" "$to/shell/ui_shell/"
 python3 - "$to/shell/ui_shell" <<'PYMEDIA'
 from pathlib import Path
 import sys
@@ -71,6 +71,10 @@ def replace(name, before, after):
 # The ObjC runtime exposes thread-local pool operations and process-wide
 # selector and class lookups. The sealed pool stays local to one invocation.
 replace("../../pkg/objc/objc.blood", "pub extern service Runtime {", "pub shareable extern service Runtime {")
+# The serial worker owns each coordinator, block and pool it creates.
+# Only stateless Foundation calls and block copy/release cross threads.
+replace("../../pkg/objc/block.blood", "pub extern service BlockSys {", "pub shareable extern service BlockSys {")
+replace("kept.blood", "extern service Kit {", "pub shareable extern service Kit {")
 for service in ("Cg", "Vn", "Pdf"):
     replace("picture.blood", "extern service " + service + " {", "pub shareable extern service " + service + " {")
 replace("picture.blood", '@objc("CGImageForProposedRect:context:hints:") priv fn image(i: ui_shell.cf.Ref, within: Option<ui_shell.cf.Ref>, context: Option<ui_shell.cf.Ref>, hints: Option<ui_shell.cf.Ref>)', '@objc("CGImage") priv fn image(i: ui_shell.cf.Ref)')
@@ -97,6 +101,7 @@ replace("show.blood", "numberOfPreviewItemsInPreviewPanel:", "numberOfPreviewIte
 replace("show.blood", "previewPanel:previewItemAtIndex:", "previewController:previewItemAtIndex:")
 # Keep the imported Objective-C selectors local to this phone workspace.
 selectors = [
+    "isFileURL", "hasDirectoryPath",
     "layer", "addSublayer:", "removeFromSuperlayer", "setFrame:", "setMasksToBounds:", "setCornerRadius:", "setHidden:",
     "CATransaction", "begin", "setDisableActions:", "commit",
     "vulti_ios_scan_start", "vulti_ios_scan_stop",

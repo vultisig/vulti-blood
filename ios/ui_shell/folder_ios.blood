@@ -1,0 +1,24 @@
+// Keep the picker URL intact while creating a bookmark. Reconstructing it
+// from a path would lose the document provider's security scope.
+namespace ui_shell.kept
+
+extern service Directory {
+    @objc("hasDirectoryPath") fn directory(url: ui_shell.cf.Ref) -> bool
+    @objc("isFileURL") fn file(url: ui_shell.cf.Ref) -> bool
+}
+
+fn chosen_folder(url: ui_shell.cf.Ref) -> ui_shell.jobs.Answer needs { Directory, Kit, ui_shell.cf.Sys } {
+    if !Directory.file(url) || !Directory.directory(url) { return .Failed }
+    if !Kit.start(url) { return .Failed }
+    defer Kit.stop(url)
+    let .Some(path) = ui_shell.cf.url_path(url) else { return .Failed }
+    let name = std.path.file_name_in(.Posix, path) ?? return .Failed
+    let .Some(data) = Kit.mark(url, 0, .None, .None, .None) else { return .Failed }
+    let b = std.bytes.Bytes.new()
+    if !ui_shell.cf.read_data(data, mut b) || b.len() == 0 { b.zeroize(); return .Failed }
+    .Folder { path: name.clone(), bookmark: b.into_vec() }
+}
+
+pub fn phone_folder(url: ui_shell.cf.Ref) -> ui_shell.jobs.Answer needs { std.Unsafe, std.os.Libc } {
+    provide { Directory, Kit, ui_shell.cf.Sys } { chosen_folder(url) }
+}

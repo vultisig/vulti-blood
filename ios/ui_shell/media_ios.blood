@@ -14,9 +14,35 @@ pub shareable service Decoder {
 
 // Only stateless system calls cross the thread boundary. All Foundation
 // objects, pixel contexts, Vision requests and the pool stay on that thread.
-pub layer AppleDecoder: Decoder needs { objc.Runtime, ui_shell.cf.Sys, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf } {
+pub layer AppleDecoder: Decoder needs { objc.Runtime, ui_shell.cf.Sys, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.wait.Dispatch, objc.BlockSys } {
     fn run(move job: Job) -> Answer {
-        provide { objc.DarwinAutoreleasePool, ui_shell.picture.Images.Live } { media_with(move job) }
+        provide { objc.DarwinAutoreleasePool, objc.DarwinBlockRuntime } {
+            if job is .Write { .. } || job is .Where { .. } {
+                return provide { ui_shell.kept.Files.Live } { backup_with(move job) }
+            }
+            provide { ui_shell.picture.Images.Live } { media_with(move job) }
+        }
+    }
+}
+
+// Backup writes and provider resolution can wait on iCloud. The serial
+// worker orders replacements and never retains the bytes after a write.
+pub fn backup_with(move job: Job) -> Answer needs { ui_shell.kept.Files } {
+    match move job {
+        .Write { bookmark, name, bytes } => {
+            defer bytes.zeroize()
+            defer bookmark.zeroize()
+            if bookmark.is_empty() || !ui_shell.kept.plain_name(name) || name.contains("\0") { return .Failed }
+            if ui_shell.kept.Files.write(bookmark, name, bytes) { .Yes } else { .Failed }
+        }
+        .Where { bookmark } => {
+            defer bookmark.zeroize()
+            if bookmark.is_empty() { return .No }
+            let .Some(path) = ui_shell.kept.Files.folder(bookmark) else { return .No }
+            let name = std.path.file_name_in(.Posix, path) ?? return .No
+            .Text { text: name.clone() }
+        }
+        _ => .Failed
     }
 }
 

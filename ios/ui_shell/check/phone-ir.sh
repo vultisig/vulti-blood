@@ -29,7 +29,7 @@ fi
 for root in ui_shell_frame ui_shell_nothing vulti_ios_scan_start vulti_ios_scan_stop; do
     grep -qh "^define .*@${root}(" "$@" || { echo "Missing $root" >&2; exit 1; }
 done
-for needle in 'initForExportingURLs:asCopy:' 'addSublayer:' 'removeFromSuperlayer' 'captureOutput:didOutputSampleBuffer:fromConnection:'; do
+for needle in 'bookmarkDataWithOptions:includingResourceValuesForKeys:relativeToURL:error:' 'URLByResolvingBookmarkData:options:relativeToURL:bookmarkDataIsStale:error:' 'coordinateWritingItemAtURL:options:error:byAccessor:' 'writeToURL:options:error:' 'initForExportingURLs:asCopy:' 'addSublayer:' 'removeFromSuperlayer' 'captureOutput:didOutputSampleBuffer:fromConnection:'; do
     grep -Fqh "$needle" "$@" || { echo "Missing $needle" >&2; exit 1; }
 done
 echo 'Export, capture callbacks, Vision scanner, iOS preview and local reminders present.'

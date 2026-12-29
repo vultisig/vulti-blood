@@ -110,6 +110,8 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
                 PhoneSheets.stop_camera(camera)
                 return app.phone_media.dispatched(q, true)
             }
+            if !scripted && job is .Folder { ask } { return app.phone_media.folder(q, ask) }
+            if !scripted && (job is .Write { .. } || job is .Where { .. }) { return app.phone_media.submit(q, move job) }
             if ui_shell.jobs.is_media(job) { return app.phone_media.submit(q, move job) }
             if !scripted && job is .Save { .. } { return app.phone_media.save(q, move job) }
             if job is .Open { ask, most } { return app.phone_media.document(q, ask, most) }
@@ -195,7 +197,7 @@ fn clear_temporary() needs { PhoneSheets, std.sys.Fs, std.os.Libc } {
 /// `begun`, from main.m: the app's folder, the bundle's folder, the person's language, `dark` or `light`, and (it may be missing) the
 /// bundle's version, a line each. 0: it cannot be.
 @export("blood_ios_open") pub fn phone_open(begun: [u8]) -> u64 {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, objc.Runtime, ui_shell.cf.Sys, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf } {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, objc.Runtime, ui_shell.cf.Sys, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.wait.Dispatch, objc.BlockSys } {
         provide { std.Unsafe } { provide { LiveSheets } { clear_temporary() } }
         let h = opened(begun)
         if h != 0 {
