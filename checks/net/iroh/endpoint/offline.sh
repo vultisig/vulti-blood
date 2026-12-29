@@ -1,16 +1,19 @@
 #!/bin/bash
-# Use the bundled client/server setup. Only loopback modes open sockets,
-# both on ephemeral localhost ports after the in-memory setup.
+# Use the bundled client/server setup. Only loopback and peer modes open sockets,
+# on ephemeral localhost ports. The peers exchange setup packets too.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../../.." && pwd)
 compiler=${1:?provide the local Blood compiler checkout}
 shift
+peers=0
+unset IROH_TEST_ROLE
 app=0
 relay=0
 consumer=0
 loop=0
 if [ "${1:-}" = --consumer ]; then consumer=1; relay=1; app=1; shift
+elif [ "${1:-}" = --peers ]; then peers=1; shift
 elif [ "${1:-}" = --consumer-loopback ]; then consumer=1; loop=1; app=1; shift
 elif [ "${1:-}" = --relay ]; then relay=1; app=1; shift
 elif [ "${1:-}" = --loopback ]; then loop=1; app=1; shift
@@ -32,6 +35,12 @@ sed -i 's#name: "verify", source: .Blood#name: "verify", source: .Path { path: "
 printf 'Workspace { toolchain: "0.0.25", members: ["blood/net/iroh/quic", "blood/net/tls", "blood/mlkem", "pkg/verify"] }\n' >workspace.blood
 case_name="our client and our server agree"
 grep -qF "test \"$case_name\"" blood/net/iroh/quic/endpoint_net_tests.blood
+if [ "$peers" = 1 ]; then
+    q=blood/net/iroh/quic
+    sed -i 's/^    test_caps: \[.Scheduler\]/    test_caps: [.Scheduler, .Net, .Clock, .Process, .Env]/' "$q/package.blood"
+    cp "$here/peers.blood" "$q/app_peer_tests.blood"
+    case_name="independent endpoint processes exchange streams over localhost UDP"
+fi
 if [ "$app" = 1 ]; then
     # The factory is private to bquic tests. Place test-only copies of
     # the adapter under its namespace to avoid a circular test dependency.
