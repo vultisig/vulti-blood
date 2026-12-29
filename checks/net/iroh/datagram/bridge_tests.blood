@@ -33,22 +33,28 @@ test "app handles exchange synthetic messages through UDP loopback and server ow
             defer sink.release()
             let stream = bquic.sample(0)
             let token = iroh_node.app_stopper(left)
-            let .Some(wake) = ap.arm() else { assert false; return }
+            let wake = tx.waker()?
+            assert ap.watch(wake) && !ap.watch(wake)
+            wake.release()
+            let other = rx.waker()?
+            assert bp.watch(other)
+            other.release()
             let sender = scope {
                 let task = fork {
                     provide { QueuedOwner(hub), PumpWorker } {
                         iroh_node.app_dial(left, ah, "loop.invalid", 1, 3500, token)
                     }
                 }
-                assert wake.wait(2_000_000_000)
-                match hub.next(a) {
-                    .Dial { id, peer } => {
-                        assert peer == "loop.invalid" && id.kind() == .Sync
-                        assert source.outgoing_path(id, stream, .Some(true))
-                    },
-                    _ => assert false,
+                // Retain the join handle even if the readiness call fails.
+                let notice = tx.client(mut client, 2_000_000_000) ?? iroh_datagram.Turn {}
+                let offered = match hub.next(a) {
+                    .Dial { id, peer } => peer == "loop.invalid" && id.kind() == .Sync &&
+                        source.outgoing_path(id, stream, .Some(true)),
+                    _ => false,
                 }
-                std.tasks.Task.join_ok(move task)
+                let handle = std.tasks.Task.join_ok(move task)
+                assert notice.woke && notice.received == 0 && !notice.events && offered
+                handle
             }
             assert sender != 0 && iroh_node.app_is_direct(left, sender)
             iroh_node.app_end(left, token)
@@ -57,7 +63,7 @@ test "app handles exchange synthetic messages through UDP loopback and server ow
             assert source.output(mut client, ap.next_work(8, 0)) == .Progress
             assert source.output(mut client, ap.next_work(8, 0)) == .Finished
             let request = tx.client(mut client, 0)?
-            assert request.sent == 1 && !request.socket_error && request.fault.is_none()
+            assert request.woke && request.sent == 1 && !request.socket_error && request.fault.is_none()
             let incoming = rx.server(mut server, 2_000_000_000)?
             assert incoming.received == 1 && incoming.events && incoming.fault.is_none()
             let .Some((id, open)) = server.event() else { assert false; return }
@@ -76,7 +82,7 @@ test "app handles exchange synthetic messages through UDP loopback and server ow
             assert sink.dispatch(mut server, bp.next_work(8, 0)) == .Some(.Progress)
             assert sink.dispatch(mut server, bp.next_work(8, 0)) == .Some(.Finished)
             let response = rx.server(mut server, 0)?
-            assert response.sent == 1 && !response.socket_error && response.fault.is_none()
+            assert response.woke && response.sent == 1 && !response.socket_error && response.fault.is_none()
             let incoming_reply = tx.client(mut client, 2_000_000_000)?
             assert incoming_reply.received == 1 && incoming_reply.events && incoming_reply.fault.is_none()
             let .Some(reply) = client.event() else { assert false; return }
@@ -88,5 +94,42 @@ test "app handles exchange synthetic messages through UDP loopback and server ow
             assert source.sweep().len() == 1 && sink.sweep().len() == 1
         }
         assert hub.close()
+    }
+}
+
+test "a watched pump wakes the UDP owner on writes reads and shutdown without echoing its own input" {
+    provide { std.sys.Host } {
+        let n = iroh_node.Node.open(1)
+        defer { let _ = n.end() }
+        let .Some(p) = iroh_node.Pump.open(n, 1, 1, 1) else { assert false; return }
+        defer p.stop()
+        let .Some(id) = n.dial() else { assert false; return }
+        assert p.register(id) && id.connected()
+        let d = iroh_datagram.Driver.bind(std.sys.SocketAddr.localhost(0))?
+        defer d.close()
+        let c = bquic.synthetic(move [], 1, false)
+        defer c.release()
+        let wake = d.waker()?
+        defer wake.release()
+        assert p.watch(wake)
+        p.unwatch()
+        p.wake_owner()
+        let detached = d.client(mut c, 0)?
+        assert detached.idle() && p.watch(wake)
+        let .Some(old) = p.arm() else { assert false; return }
+        let sent = p.write(id, [1u8], 0)
+        let signalled = old.wait(0)
+        assert sent == .Accepted && signalled
+        let write = d.client(mut c, 1_000_000_000)?
+        assert write.woke
+        assert p.receive(id, [2u8], 0) == .Accepted && p.eof(id)
+        let quiet = d.client(mut c, 0)?
+        assert quiet.idle()
+        assert p.read(id, 1, 0) is .Data { .. }
+        let room = d.client(mut c, 1_000_000_000)?
+        assert room.woke
+        p.stop()
+        let stopped = d.client(mut c, 1_000_000_000)?
+        assert stopped.woke && !p.watch(wake)
     }
 }

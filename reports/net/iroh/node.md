@@ -1246,3 +1246,31 @@ Linux Blood 0.0.25 passed 4/4 UDP tests and 39/39 stream tests including
 loopback in both native modes. The actual bquic graph passed. The debug
 trace recorded two localhost sends and two successful receives. The
 synthetic QUIC boundary and held app activation remain unchanged.
+
+## App wakeups on the UDP poller
+
+Call Pump.watch with the driver's waker before checking for app work.
+The pump retains one share and refuses duplicate registration. The
+caller releases its original handle. Before replacing the poller use
+Pump.unwatch. Pump.stop wakes and releases its registration automatically.
+
+The pump shares the wake handle under its queue lease and restores the
+queue before waking or releasing it. The existing wait flag still wakes
+app waiters. Client writes, finish, room freed by a reader, queued
+dials, cancellation and shutdown reach the socket poller. The owner's
+own input, EOF and completion notifications do not echo back to it.
+
+The two-sided fixture now waits for the app dial on the same poller
+used by UDP. A separate case checks that registering and detaching
+preserves the original queue wakeups and that stopping the pump wakes
+the driver even without an incoming datagram.
+
+The first fixture propagated a readiness error before joining the
+child dial. Blood rejected that path because the task handle was
+still live. The fixture now records the poll outcome and joins the
+child before checking the result.
+
+Patched Linux Blood 0.0.25 passed 43/43 standalone node and 40/40
+stream cases including loopback in debug and release. The real bquic
+graph passed. The debug trace contained three loopback binds, two
+sends, two successful receives and no connect calls.
