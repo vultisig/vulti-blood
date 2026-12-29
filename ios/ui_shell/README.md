@@ -74,3 +74,13 @@ QR and PDF417 scans, cancel during recognition, then background and close.
 Confirm the app stays responsive and does not deliver stale results.
 The Photos picker, document picker, camera and share sheet are separate
 host requests. This worker accepts bytes already in memory.
+
+### System settings
+
+The iOS host requests the app's Camera permission settings via UIKit's
+published settings URL. Only the built-in action can use it. Links from
+entries still accept web or mail schemes only. The AutoFill button requests
+the credential-provider settings pane through AuthenticationServices,
+an Apple system framework. The response records dispatch, without claiming
+the person enabled the provider. On device, test denied camera access,
+missing settings support and returning unchanged from both panes.

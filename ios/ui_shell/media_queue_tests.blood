@@ -66,3 +66,18 @@ test "iOS media worker delivers from its thread and drains on close" {
         release(move q)
     }
 }
+
+test "iOS settings dispatch answers cannot displace a photo or survive leave" {
+    let q = empty(.None)
+    let photo = ask(q)
+    let sent = dispatched(q, true)
+    let failed = dispatched(q, false)
+    let gone = dispatched(q, true)
+    leave(q, gone)
+    assert wanted(q, photo) && take(q, gone).is_none()
+    assert take(q, failed) is .Some(.Failed)
+    assert take(q, sent) is .Some(.Yes)
+    assert take(q, sent).is_none()
+    close(q)
+    release(move q)
+}

@@ -101,7 +101,12 @@ fn words(inside: str, person: str) -> app.words.Words needs { std.sys.Fs } {
 /// Native phone requests use the live host. The remaining jobs use the recording Desk.
 layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, move version: str, media: Option<app.phone_media.Queue>): app.host.Host needs { PhoneActions, std.sys.Fs, std.os.Libc } {
     fn start(move job: ui_shell.jobs.Job) -> u64 {
-        if media is .Some(q) && ui_shell.jobs.is_media(job) { return app.phone_media.submit(q, move job) }
+        if media is .Some(q) {
+            if ui_shell.jobs.is_media(job) { return app.phone_media.submit(q, move job) }
+            if job is .AutofillSettings {
+                if PhoneActions.settings(true) is .Some(sent) { return app.phone_media.dispatched(q, sent) }
+            }
+        }
         provide { app.host.Desk(root.clone(), table) } { app.host.Host.start(move job) }
     }
     fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> {
@@ -114,6 +119,9 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
     }
     fn end(move a: ui_shell.jobs.Answer) { provide { app.host.Desk(root.clone(), table) } { app.host.Host.end(move a) } }
     fn now(ask: app.host.Now) -> app.host.Said {
+        if ask is .CameraSettings {
+            if PhoneActions.settings(false) is .Some(sent) { return if sent { .Yes } else { .No } }
+        }
         if ask is .Site { url } {
             if PhoneActions.request(url, false) is .Some(sent) { return if sent { .Yes } else { .No } }
         }

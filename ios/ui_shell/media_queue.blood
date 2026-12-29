@@ -18,12 +18,23 @@ fn empty(bell: Option<ui_shell.bell.Bell>) -> Queue {
     Queue { line: std.sync.Shared.new<std.sync.Channel<Request>>(std.sync.Channel.new<Request>(8)), inbox: std.sync.Shared.new_mutex<Inbox>(Inbox {}), bell }
 }
 
-pub fn submit(q: Queue, move job: ui_shell.jobs.Job) -> u64 {
-    let ticket = q.inbox.with_mutex(|mut box: Inbox| -> u64 {
+fn reserve(q: Queue) -> u64 {
+    q.inbox.with_mutex(|mut box: Inbox| -> u64 {
         box.last += 1
         box.pending.push(box.last)
         box.last
     })
+}
+
+// UIKit settings requests dispatch on the caller's thread. The caller
+// consumes their result through the same one-shot host ticket interface.
+pub fn dispatched(q: Queue, ok: bool) -> u64 {
+    let ticket = reserve(q)
+    if deliver(q, ticket, if ok { .Yes } else { .Failed }) { ticket } else { 0 }
+}
+
+pub fn submit(q: Queue, move job: ui_shell.jobs.Job) -> u64 {
+    let ticket = reserve(q)
     let one: Option<Request> = .Some(Request { ticket, job: move job })
     let sent = false
     q.line.with({ c =>

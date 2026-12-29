@@ -2,11 +2,13 @@
 namespace app
 
 service PhoneActions {
+    fn settings(autofill: bool) -> Option<bool>
     fn format(ask: app.host.Now) -> Option<app.host.Said>
     fn request(address: str, mail: bool) -> Option<bool>
 }
 
 layer WalkActions: PhoneActions {
+    fn settings(_autofill: bool) -> Option<bool> { .None }
     fn format(_ask: app.host.Now) -> Option<app.host.Said> { .None }
     fn request(_address: str, _mail: bool) -> Option<bool> { .None }
 }
@@ -37,6 +39,11 @@ fn phone_link_allowed(address: str, mail: bool) -> bool {
 
 fn launch_link(address: str, mail: bool) -> bool needs { LinkKit, objc.Runtime } {
     if !phone_link_allowed(address, mail) { return false }
+    launch_address(address, !mail)
+}
+
+// The only non-web and non-mail address comes from UIKit, never an entry.
+fn launch_address(address: str, require_host: bool) -> bool needs { LinkKit, objc.Runtime } {
     let .Some(strings) = objc.Runtime.get_class(c"NSString") else { return false }
     let .Some(urls) = objc.Runtime.get_class(c"NSURL") else { return false }
     let .Some(dict) = objc.Runtime.get_class(c"NSDictionary") else { return false }
@@ -47,7 +54,7 @@ fn launch_link(address: str, mail: bool) -> bool needs { LinkKit, objc.Runtime }
     }
     let .Some(s) = text else { return false }
     let .Some(url) = LinkKit.parse(urls, s) else { return false }
-    if !mail {
+    if require_host {
         let .Some(host) = LinkKit.host(url) else { return false }
         if LinkKit.length(host) == 0 { return false }
     }
@@ -58,7 +65,33 @@ fn launch_link(address: str, mail: bool) -> bool needs { LinkKit, objc.Runtime }
     true
 }
 
+extern service SettingsKit {
+    @objc("respondsToSelector:") fn responds(cls: objc.ObjcClass, sel: objc.ObjcSel) -> bool
+    @objc("openCredentialProviderAppSettingsWithCompletionHandler:") fn open(cls: objc.ObjcClass, callback: objc.OnceBlock<fn(u64) -> ()>)
+    @objc_block("once") fn completion(f: u64 -> ()) -> objc.OnceBlock<fn(u64) -> ()>
+}
+
+fn launch_settings(autofill: bool) -> bool needs { SettingsKit, LinkKit, objc.Runtime, objc.BlockRuntime, ui_shell.cf.Sys } {
+    if !autofill {
+        let value = try { ui_shell.cf.constant(c"UIApplicationOpenSettingsURLString")? } catch { _ => return false }
+        let .Some(address) = ui_shell.cf.text_of(value) else { return false }
+        return launch_address(address, false)
+    }
+    let .Some(cls) = objc.Runtime.get_class(c"ASSettingsHelper") else { return false }
+    if !SettingsKit.responds(cls, objc.Runtime.sel_register(c"openCredentialProviderAppSettingsWithCompletionHandler:")) { return false }
+    // The host asks only for dispatch. Never wait for an OS callback on the UI thread.
+    let done = SettingsKit.completion() { _error => () }
+    SettingsKit.open(cls, done)
+    objc.once_block_release(move done)
+    true
+}
+
 layer LiveActions: PhoneActions needs { std.Unsafe, std.os.Libc } {
+    fn settings(autofill: bool) -> Option<bool> {
+        provide { SettingsKit, LinkKit, objc.Runtime, objc.BlockSys, objc.DarwinBlockRuntime, ui_shell.cf.Sys } {
+            .Some(launch_settings(autofill))
+        }
+    }
     fn format(ask: app.host.Now) -> Option<app.host.Said> { system_format(ask) }
     fn request(address: str, mail: bool) -> Option<bool> {
         provide { LinkKit, objc.Runtime } { .Some(launch_link(address, mail)) }

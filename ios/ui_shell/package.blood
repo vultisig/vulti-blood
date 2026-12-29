@@ -5,5 +5,5 @@ Package {
     deps: [
 @DEPS@
     ]
-    ffi: Ffi { symbols: [@SYMBOLS@, "blood_ios_*", "vulti_ios_*", "sharedApplication", "stringWithUTF8String:", "URLWithString:", "host", "length", "dictionary", "UIAccessibilityIsReduceTransparencyEnabled", "isIdleTimerDisabled", "setIdleTimerDisabled:", "canOpenURL:", "openURL:options:completionHandler:"] }
+    ffi: Ffi { symbols: [@SYMBOLS@, "blood_ios_*", "vulti_ios_*", "_Block_copy", "respondsToSelector:", "openCredentialProviderAppSettingsWithCompletionHandler:", "sharedApplication", "stringWithUTF8String:", "URLWithString:", "host", "length", "dictionary", "UIAccessibilityIsReduceTransparencyEnabled", "isIdleTimerDisabled", "setIdleTimerDisabled:", "canOpenURL:", "openURL:options:completionHandler:"] }
 }
