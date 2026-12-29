@@ -18,7 +18,7 @@ Package {
     name: "app"
     caps: [.Fs, .Scheduler]
     deps: [Dep { name: "ui_shell", allow_ffi: true }, Dep { name: "objc", allow_ffi: true }]
-    ffi: Ffi { symbols: ["vulti_ios_*"] }
+    ffi: Ffi { symbols: ["vulti_ios_*", "blood_ios_*"] }
 }
 PKG
 {
@@ -32,3 +32,4 @@ PKG
 cd "$d"
 blood test app
 blood test app --release
+"$here/lifecycle.sh" "$PWD"

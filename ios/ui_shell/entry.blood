@@ -201,8 +201,8 @@ fn clear_temporary() needs { PhoneSheets, std.sys.Fs, std.os.Libc } {
 /// `begun`, from main.m: the app's folder, the bundle's folder, the person's language, `dark` or `light`, and (it may be missing) the
 /// bundle's version, a line each. 0: it cannot be.
 @export("blood_ios_open") pub fn phone_open(begun: [u8]) -> u64 {
+    provide { std.Unsafe, std.sys.Host, std.os.Libc } { provide { LiveSheets } { clear_temporary() } }
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, objc.Runtime, ui_shell.cf.Sys, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.wait.Dispatch, objc.BlockSys } {
-        provide { std.Unsafe } { provide { LiveSheets } { clear_temporary() } }
         let h = opened(begun)
         if h != 0 {
             let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
@@ -597,16 +597,16 @@ fn chosen(folder: str, what: i32, name: [u8]) -> Option<Vec<u8>> needs { std.sys
     left(h)
     if h == 0 { return }
     let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
-    std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| {
-        if k.media is .Some(q) {
-            provide { std.Unsafe, std.os.Libc, std.sys.Host } { provide { LiveSheets } {
+    provide { std.Unsafe, std.os.Libc, std.sys.Host } { provide { LiveSheets } {
+        std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| {
+            if k.media is .Some(q) {
                 stop_phone_scan(h, q)
                 app.phone_media.stop_downloads(q, 0, true)
                 app.phone_media.stop_sheet(q, 0, true)
                 clear_temporary()
-            } }
-        }
-    })
+            }
+        })
+    } }
 }
 @derive(Copy, Eq) enum PhoneBackground { Visible, Waiting, Handled }
 
