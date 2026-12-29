@@ -65,7 +65,11 @@ Check decoding, scrolling, Back,
 background lock and reopening with synthetic files on Android separately.
 
 Run `sh android/ui_shell/tests/picker.sh [scratch-parent]` for the Android
-chooser lifecycle. Test Open, Save, Photos and folder selection on Android
+chooser lifecycle. Android 13 and later use the system photo picker when
+it supports the selection limit. If no Activity handles it, the same
+request opens Android's image-only document picker. Permission denial
+and cancellation never trigger a second request. Test Open, Save,
+Photos and folder selection on Android
 with cancellation, rotation and a late result after closing the form. The
 shell can drop a queued export. It cannot undo a provider write in progress.
 
