@@ -182,11 +182,12 @@ final class Eye {
     static synchronized void finish(long reader) { gone.add(reader); Eye.class.notifyAll(); }
 
     /** Where its picture lies, in pixels of the window; no width: nowhere. On the main thread. */
-    static void place(int x, int y, int w, int h, float radius) {
+    static void place(long ticket, int x, int y, int w, int h, float radius) {
         Eye e = now;
-        if (e == null) return;
+        if (e == null || e.ticket != ticket || e.over) return;
         if (w <= 0) { e.view.setAlpha(0); return; }
         e.radius = radius;
+        e.view.invalidateOutline();
         FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(w, h);
         p.leftMargin = x;
         p.topMargin = y;

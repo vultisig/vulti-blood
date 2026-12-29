@@ -176,9 +176,11 @@ Apple handles and discards a decode that finishes after a replacement or
 cancellation. Only a matching close can stop the current scanner.
 Run `sh android/ui_shell/tests/replies.sh [scratch-parent]` for delayed
 open, decode, close and cancellation checks. Rebuild the native and Java
-hosts together because the frame header now carries the ticket.
-Verify with Android's permission prompt, backgrounding and a physical
-camera on a test phone.
+hosts together because both the frame header and preview placement carry
+the ticket. Grant permission after opening the scan page and check that
+the preview appears without a resize. Open it again at the same size,
+rotate the phone and check that closing the previous screen cannot hide
+the new preview. Test with a synthetic code on a physical phone.
 
 Run `sh android/ui_shell/tests/offline.sh [scratch-parent]` to check the
 no-transport branch without filesystem or network capabilities. When a
