@@ -221,7 +221,7 @@ static DWORD WINAPI show(LPVOID arg) {
     HRESULT com = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
     if (SUCCEEDED(com) && SUCCEEDED(CoCreateInstance(p->kind == SAVE ? &CLSID_FileSaveDialog : &CLSID_FileOpenDialog, NULL, CLSCTX_INPROC_SERVER, &IID_IFileDialog, (void **)&d)) && d) {
         bool ready = panel_options(d, p->kind);
-        static const COMDLG_FILTERSPEC pictures[] = { { L"PNG, JPEG, GIF, BMP, WebP, HEIC, HEIF, TIFF", L"*.png;*.jpg;*.jpeg;*.gif;*.bmp;*.webp;*.heic;*.heif;*.tif;*.tiff" } }, tables[] = { { L"CSV", L"*.csv;*.txt" }, { L"*.*", L"*.*" } };
+        static const COMDLG_FILTERSPEC pictures[] = { { L"PNG, JPEG, GIF, BMP, WebP, HEIC, HEIF, TIFF", L"*.png;*.jpg;*.jpeg;*.jpe;*.jfif;*.gif;*.bmp;*.webp;*.heic;*.heif;*.tif;*.tiff" } }, tables[] = { { L"CSV", L"*.csv;*.txt" }, { L"*.*", L"*.*" } };
         if (p->kind == IMAGE || p->kind == PHOTOS) IFileDialog_SetFileTypes(d, 1, pictures);
         if (p->kind == CSV) IFileDialog_SetFileTypes(d, 2, tables);
         if (p->title && *p->title) IFileDialog_SetTitle(d, p->title);

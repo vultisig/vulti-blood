@@ -118,3 +118,15 @@ test "the core's lines in another language: their values, their plurals, one ins
     assert app.b.ready(g, "Ada's saves taken in (3)") == "3 von Ada" && app.b.ready(g, "Used 23 times · mostly on iPhone") == "23-mal, meist iPhone"
     assert app.b.ready(g, "Takes 12 years to guess.") == "Raten: 12 Jahre" && app.b.ready(g, "Nothing of ours") == "Nothing of ours" && app.b.ready(w(), "Unlocked") == "Unlocked"
 }
+
+test "JPEG file aliases use the standard image type and preview older files without metadata" {
+    for name in ["a.jpg", "a.JPEG", "a.JpE", "photo.JFIF", "a.b.jfif"] {
+        assert app.b.mime_of(name) == "image/jpeg"
+        assert app.b.peek_of(name, "") == .Image && app.b.peek_of(name, "application/octet-stream") == .Image
+        assert app.b.peek_of(name, "application/pdf") == .Pdf
+    }
+    for name in [".jfif", ".jpe", "a.jpe2", "photo.jfif.bin"] {
+        assert app.b.mime_of(name).is_empty() && app.b.peek_of(name, "") == .None
+    }
+    assert app.b.peek_of("a.jfif.txt", "") == .Text
+}

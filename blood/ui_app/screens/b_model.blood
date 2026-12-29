@@ -382,9 +382,9 @@ fn extension(name: str) -> str {
 
 /// What a file's name says it is, "" for one not known here. STAND-IN for the system's own
 /// table (`UTType.preferredMIMEType`, AppModel.swift:2488): the kinds a vault is likely to hold.
-const MIMES: [(str, str); 30] = [
+const MIMES: [(str, str); 32] = [
     ("pdf", "application/pdf"), ("txt", "text/plain"), ("md", "text/markdown"), ("csv", "text/csv"), ("json", "application/json"), ("xml", "application/xml")
-    ("html", "text/html"), ("rtf", "text/rtf"), ("jpg", "image/jpeg"), ("jpeg", "image/jpeg"), ("png", "image/png"), ("gif", "image/gif"), ("heic", "image/heic")
+    ("html", "text/html"), ("rtf", "text/rtf"), ("jpg", "image/jpeg"), ("jpeg", "image/jpeg"), ("jpe", "image/jpeg"), ("jfif", "image/jpeg"), ("png", "image/png"), ("gif", "image/gif"), ("heic", "image/heic")
     ("heif", "image/heif"), ("webp", "image/webp"), ("tif", "image/tiff"), ("tiff", "image/tiff"), ("bmp", "image/bmp"), ("svg", "image/svg+xml"), ("zip", "application/zip")
     ("doc", "application/msword"), ("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"), ("xls", "application/vnd.ms-excel")
     ("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"), ("ppt", "application/vnd.ms-powerpoint")
@@ -440,7 +440,7 @@ fn cut(move rows: Vec<str>, w: u64) -> Vec<str> {
 pub fn is_image(name: str, mime: str) -> bool {
     if mime.lower().starts_with("image/") { return true }
     let x = extension(name)
-    for k in ["jpg", "jpeg", "png", "gif", "heic", "heif", "webp", "tif", "tiff", "bmp"] { if x == k { return true } }
+    for k in ["jpg", "jpeg", "jpe", "jfif", "png", "gif", "heic", "heif", "webp", "tif", "tiff", "bmp"] { if x == k { return true } }
     false
 }
 
