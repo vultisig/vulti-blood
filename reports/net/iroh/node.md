@@ -1745,3 +1745,21 @@ Blood 0.0.25. Staged app declarations and worker sources matched
 the original files. Both socket traces had zero IPv4 or IPv6 calls.
 This remains a pump test with synthetic traffic. The app provider,
 discovery and sealed session handling remain outside the test.
+
+## Recovery after a truncated open frame
+
+The second --consumer case injects a QR header promising four body
+bytes and closes the peer after two. The native reader reports a
+terminal stream through Link.over. Link.next returns no partial
+frame, the path is cleared, and Channel.send_open fails. A simultaneous
+sync session can still send and parse a synthetic open error.
+
+The test then closes the workers and admits fresh QR and sync streams
+under the same two names in the same two-slot node. The old handle
+is gone and the old ticket cannot close the replacement. Both new
+streams loop complete errors through the local pump and parse them
+from sequence zero. The test explicitly supplies fresh streams.
+Automatic reconnection and provider startup are outside this check.
+
+Patched Linux Blood 0.0.25 passed both consumer cases in native
+debug and release. No IPv4 or IPv6 socket calls occurred.
