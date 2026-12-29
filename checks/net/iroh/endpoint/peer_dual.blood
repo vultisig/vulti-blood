@@ -1,0 +1,101 @@
+/// Test-only association. The first client bidirectional stream is QR
+/// and the second sync, with no stream selection data added on the wire.
+namespace bquic
+
+priv fn guest_pair(mut n: TestNet, fd: std.os.Fd, remote: std.sys.SocketAddr, hub: bquic.iroh_stream.Hub, node: iroh_node.Node, p: iroh_node.Pump, registry: u64, handle: u64) -> bool needs { std.sys.Clock, std.sys.Net, std.sys.Threads, std.tasks.Tasks, iroh_node.Worker } {
+    let tx = bquic.iroh_stream.Routes.new(p)
+    let first = n.guests[0].c.open(.Bidi) ?? return false
+    let second = n.guests[0].c.open(.Bidi) ?? return false
+    if first.id() != 0 || second.id() != 4 { return false }
+    let q = bind_app_stream(mut tx, first, .Qr, hub, node, registry, handle)
+    let s = bind_app_stream(mut tx, second, .Sync, hub, node, registry, handle)
+    if q == 0 || s == 0 || q == s { return false }
+    let .Some(q_owner) = bquic.iroh_server.Established.open(hub, registry, q, "qr", false, 2) else { return false }
+    let qr = std.sync.Shared.new_mutex<bquic.iroh_server.Established>(move q_owner)
+    defer { qr.release_mutex_with { move side => { let _ = side.close() } } }
+    let .Some(s_owner) = bquic.iroh_server.Established.open(hub, registry, s, "sync", false, 2) else { return false }
+    let sync = std.sync.Shared.new_mutex<bquic.iroh_server.Established>(move s_owner)
+    defer { sync.release_mutex_with { move side => { let _ = side.close() } } }
+    provide { OpenFrames(qr) } {
+        if app.link.Link.send("sync", false, 0, [1u8]) || !send_open_error(false, "Q", "qr") { return false }
+        qr.with_mutex({ mut side => side.finish() })
+    }
+    if tx.output(mut n.guests[0].c, p.next_work(32, 3_000_000_000)) != .Progress { return false }
+    if tx.output(mut n.guests[0].c, p.next_work(32, 3_000_000_000)) != .Finished { return false }
+    provide { OpenFrames(sync) } {
+        if !send_open_error(false, "S", "sync") { return false }
+        sync.with_mutex({ mut side => side.finish() })
+    }
+    if tx.output(mut n.guests[0].c, p.next_work(32, 3_000_000_000)) != .Progress { return false }
+    if tx.output(mut n.guests[0].c, p.next_work(32, 3_000_000_000)) != .Finished { return false }
+    let begin = std.sys.Clock.now()
+    let base = n.ms
+    let finished = 0u64
+    while std.sys.Clock.now() - begin < 4_000_000_000 {
+        n.ms = base + (std.sys.Clock.now() - begin) / 1_000_000
+        while n.guests[0].c.event() is .Some(event) { let _ = tx.event(mut n.guests[0].c, event) }
+        let read = tx.input(mut n.guests[0].c, 2)
+        if read == .Finished {
+            finished += 1
+            if finished < 2 { continue }
+            provide { OpenFrames(qr) } {
+                if app.link.Link.next("sync", false, 0).is_some() || !read_open_error(false, "R", "qr") { return false }
+            }
+            provide { OpenFrames(sync) } { return read_open_error(false, "T", "sync") }
+        }
+        if read == .Progress { continue }
+        if read != .Blocked || !flush_app_peer(mut n, true, fd, remote) || !get_app_packet(mut n, true, fd, remote) { return false }
+    }
+    false
+}
+
+priv fn host_pair(mut n: TestNet, fd: std.os.Fd, remote: std.sys.SocketAddr, hub: bquic.iroh_stream.Hub, node: iroh_node.Node, p: iroh_node.Pump, registry: u64, handle: u64) -> bool needs { std.sys.Clock, std.sys.Net, std.sys.Threads, iroh_node.Worker } {
+    let rx = bquic.iroh_stream.EndpointRoutes.new(p, n.host.connected[0])
+    defer rx.release()
+    let begin = std.sys.Clock.now()
+    let base = n.ms
+    let finished = 0u64
+    while std.sys.Clock.now() - begin < 4_000_000_000 {
+        n.ms = base + (std.sys.Clock.now() - begin) / 1_000_000
+        while n.server.event() is .Some((id, event)) {
+            if event is .Opened { stream } {
+                if stream.id() != 0 && stream.id() != 4 { return false }
+                let kind: iroh_node.Kind = if stream.id() == 0 { .Qr } else { .Sync }
+                if rx.opened(mut n.server, node, kind, id, event, true).is_none() { return false }
+            } else { let _ = rx.event(mut n.server, id, event) }
+        }
+        let read = rx.input(mut n.server, 2)
+        if read == .Progress { continue }
+        if read == .Blocked {
+            if !flush_app_peer(mut n, false, fd, remote) || !get_app_packet(mut n, false, fd, remote) { return false }
+            continue
+        }
+        if read != .Finished { return false }
+        finished += 1
+        if finished < 2 { continue }
+        // Accept and answer in reverse order to catch accidental FIFO routing.
+        let s = iroh_node.app_accept(registry, handle, 1)
+        let q = iroh_node.app_accept(registry, handle, 0)
+        if q == 0 || s == 0 || q == s { return false }
+        let .Some(s_owner) = bquic.iroh_server.Established.open(hub, registry, s, "sync", true, 2) else { return false }
+        let sync = std.sync.Shared.new_mutex<bquic.iroh_server.Established>(move s_owner)
+        defer { sync.release_mutex_with { move side => { let _ = side.close() } } }
+        let .Some(q_owner) = bquic.iroh_server.Established.open(hub, registry, q, "qr", true, 2) else { return false }
+        let qr = std.sync.Shared.new_mutex<bquic.iroh_server.Established>(move q_owner)
+        defer { qr.release_mutex_with { move side => { let _ = side.close() } } }
+        provide { OpenFrames(sync) } {
+            if !read_open_error(true, "S", "sync") || !send_open_error(true, "T", "sync") { return false }
+            sync.with_mutex({ mut side => side.finish() })
+        }
+        if rx.output(mut n.server, p.next_work(32, 3_000_000_000)) != .Progress { return false }
+        if rx.output(mut n.server, p.next_work(32, 3_000_000_000)) != .Finished { return false }
+        provide { OpenFrames(qr) } {
+            if !read_open_error(true, "Q", "qr") || !send_open_error(true, "R", "qr") { return false }
+            qr.with_mutex({ mut side => side.finish() })
+        }
+        if rx.output(mut n.server, p.next_work(32, 3_000_000_000)) != .Progress { return false }
+        if rx.output(mut n.server, p.next_work(32, 3_000_000_000)) != .Finished { return false }
+        return flush_app_peer(mut n, false, fd, remote)
+    }
+    false
+}

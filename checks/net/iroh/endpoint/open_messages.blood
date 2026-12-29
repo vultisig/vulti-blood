@@ -23,8 +23,8 @@ priv layer OpenFrames(state: std.sync.Shared<std.sync.Mutex<bquic.iroh_server.Es
     fn keep(_all: [(str, bool)]) {}
 }
 
-priv fn send_open_error(host: bool, reason: str) -> bool needs { app.link.Link } {
-    let channel = app.link.Channel { sid: "local-only", host }
+priv fn send_open_error(host: bool, reason: str, sid: str = "local-only") -> bool needs { app.link.Link } {
+    let channel = app.link.Channel { sid: sid.clone(), host }
     if app.link.Link.way(channel.sid) != "relay" { return false }
     if !host && !channel.turned("direct") { return false }
     let out = app.link.message("error")
@@ -33,8 +33,7 @@ priv fn send_open_error(host: bool, reason: str) -> bool needs { app.link.Link }
     channel.sent == 1
 }
 
-priv fn read_open_error(host: bool, reason: str) -> bool needs { app.link.Link, std.sys.Clock } {
-    let sid = "local-only"
+priv fn read_open_error(host: bool, reason: str, sid: str = "local-only") -> bool needs { app.link.Link, std.sys.Clock } {
     let end = std.sys.Clock.now().saturating_add(3_000_000_000)
     let got = false
     while std.sys.Clock.now() < end {
