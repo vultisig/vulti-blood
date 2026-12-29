@@ -42,6 +42,12 @@ printf 'Workspace { toolchain: "0.0.25", members: ["node", "quic", "stream"] }\n
 target=iroh_stream
 # Include node and stream regressions in the same compiler invocation.
 combined=0
+consumer=0
+if [ "${1:-}" = --consumer ]; then
+    consumer=1
+    shift
+    set -- --server -k "open app errors" "$@"
+fi
 if [ "${1:-}" = --workers ]; then
     combined=1
     shift
@@ -100,6 +106,9 @@ if [ "$target" = iroh_server ]; then
     check_methods SyncRetries retry tried
     check_methods QrSessions qr_tests send next over way keep
     sed -i 's/"datagram"/"datagram", "server"/' workspace.blood
+fi
+if [ "$consumer" = 1 ]; then
+    bash "$here/../server/consumer.sh" "$root"
 fi
 export BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 BLOOD_JOBS=1
 blood test "$target" "$@" </dev/null

@@ -1706,3 +1706,26 @@ reporting, sequence checks, table turnover and denied launch rollback.
 Both traces had zero IP socket calls. The fixture is confined to
 the checks directory. It performs no scanning, association protocol,
 host discovery, provider selection or live app startup.
+
+## Open app message consumed through both session kinds
+
+Run bash checks/net/iroh/stream/run.sh --consumer with or without
+--release. The harness stages unchanged declarations from the current
+app's link.blood and call.blood, including Link, Channel.send_open,
+Channel.turned, message construction, read and error types. It gives
+the app's JSON parser copy its expected key_shares.sjson namespace.
+No secure-session calls or substitutes are included.
+
+A test-only outbound layer sends a synthetic open error over each
+of two associated streams. It reads path state from the pump. The
+app observes direct and relay path changes and handles a rejected
+send. Two native receiving sessions share a registry. The test
+rejects a QR name collision with the local automatic name, consumes
+the streams in reverse order and checks both decoded reasons using
+the original app parser.
+
+Patched Linux Blood 0.0.25 passed one case in native debug and
+release. Both traces recorded no IP socket calls. The test uses
+the actual app declarations listed above and local stream pumps.
+It does not call Channel.next, activate an application provider,
+start discovery, exchange sealed messages or test external peers.
