@@ -28,6 +28,7 @@ if [ -e "$res/words.pack" ] || [ -L "$res/words.pack" ]; then
     test -f "$res/words.pack" || { echo "invalid words.pack file" >&2; exit 1; }
     install -m 0644 "$res/words.pack" "$o/share/$name/words.pack"
 fi
+python3 -B "$here/../../blood/i18n/pack.py" --check "$o/share/$name"
 f=$here/files
 install -D -m 0644 "$f/$name.desktop" "$r/usr/share/applications/$name.desktop"
 install -D -m 0644 "$f/$name.png" "$r/usr/share/icons/hicolor/512x512/apps/$name.png"
