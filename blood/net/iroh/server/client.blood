@@ -1,0 +1,92 @@
+/// One dedicated client port and app node. The caller owns the same
+/// connection throughout and handles negotiation and disposal.
+namespace iroh_server
+
+pub linear struct Client {
+    priv owner: iroh_stream.EndpointOwner
+    priv io: iroh_datagram.Driver
+    priv routes: iroh_stream.Routes
+    priv quantum: u64
+    priv after_control: bool = false
+}
+
+pub enum ClientTurn {
+    Stopped
+    Control { command: iroh_stream.Command }
+    Event { event: bquic.Event }
+    Unrouted { work: iroh_node.TransportWork, result: iroh_datagram.Turn, input: bool }
+    Io { result: iroh_datagram.Turn, input: bool, output: Option<iroh_stream.Step> }
+}
+
+pub fn Client.bind(hub: iroh_stream.Hub, node: iroh_node.Node, address: std.sys.SocketAddr, quantum: u64) -> Option<Client> needs { std.sys.Clock, std.sys.Net, std.sys.Poll } fails { std.sys.IoError } {
+    let .Some(socket) = bind_socket(hub, node, address, quantum)? else { return .None }
+    let Socket { owner, io } = move socket
+    let routes = iroh_stream.Routes.new(owner.pump())
+    .Some(Client { owner: move owner, io: move io, routes, quantum })
+}
+
+pub fn Client.local_port(s: Client) -> u16 needs { std.sys.Net } fails { std.sys.IoError } {
+    s.io.local_port()?
+}
+
+/// Only after the connection owner verifies the requested peer and kind.
+pub fn Client.associate(mut s: Client, ticket: iroh_node.Ticket, stream: bquic.Stream, direct: bool) -> bool needs { std.sys.Clock } {
+    stream.initiator() == .Client && s.routes.outgoing_path(ticket, stream, .Some(direct))
+}
+
+pub fn Client.admit(mut s: Client, event: bquic.Event, kind: iroh_node.Kind, direct: bool) -> Option<iroh_node.Ticket> needs { std.sys.Clock } {
+    let .Opened { stream } = event else { return .None }
+    if stream.initiator() != .Server { return .None }
+    s.routes.incoming_path(s.owner.node(), kind, stream, .Some(direct))
+}
+
+pub fn Client.path(mut s: Client, direct: bool) needs { std.sys.Clock } { s.routes.set_path(direct) }
+pub fn Client.sweep(mut s: Client) -> Vec<bquic.Stream> needs { std.sys.Clock } { s.routes.sweep() }
+
+/// One command or event and one input/output quantum. The datagram
+/// driver alone owns expiry. Stop on Closed, socket errors or faults.
+pub fn Client.step(mut s: Client, mut c: bquic.Connection, wait_ns: u64) -> ClientTurn needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError } {
+    if !s.owner.node().live() { return .Stopped }
+    let busy = s.after_control
+    s.after_control = false
+    if !busy {
+        let command = s.owner.next()
+        if command is .Stopped { return .Stopped }
+        if !(command is .Idle) {
+            s.after_control = true
+            return .Control { command }
+        }
+    }
+    if c.event() is .Some(event) {
+        let handled = s.routes.event(mut c, event)
+        if !handled || event is .Closed { .. } { return .Event { event } }
+        busy = true
+    }
+    let quantum = s.quantum
+    let read = s.routes.input(mut c, quantum)
+    let input = read == .Progress || read == .Finished
+    let output: Option<iroh_stream.Step> = .None
+    let work = s.owner.pump().next_work(quantum, 0)
+    let target: Option<iroh_node.Ticket> = match work {
+        .Send { batch } => .Some(batch.ticket()),
+        .Finish { id } => .Some(id),
+        .Stopped => return .Stopped,
+        .Idle => .None,
+    }
+    if target is .Some(id) {
+        if !s.routes.has(id) {
+            let result = s.io.client(mut c, 0)?
+            return .Unrouted { work, result, input }
+        }
+        output = .Some(s.routes.output(mut c, work))
+        busy = true
+    }
+    let result = s.io.client(mut c, if busy || input { 0u64 } else { wait_ns })?
+    .Io { result, input, output }
+}
+
+pub fn Client.close(move s: Client) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
+    let Client { owner, io, .. } = move s
+    io.close()
+    owner.close()
+}
