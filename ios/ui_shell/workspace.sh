@@ -9,7 +9,7 @@ PIN=1137f818ee1494694910052c954876118d981875
 # Explicit workspace selections retain precedence, including fixture builds.
 if [ -z "${UI_REV:-}" ] && [ -z "${UI_TREE:-}" ] && command -v blood >/dev/null 2>&1; then
     case "$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 blood --version)" in
-        'blood 0.0.25 '*) PIN=3b6bc74df0734dcfea3889e1870b488685b74cb6 ;;
+        'blood 0.0.25 '*) PIN=bf8d86e40cb6c440778dac10063c216d16ae2a3a ;;
     esac
 fi
 here=$(cd "$(dirname "$0")" && pwd) to=${1:?the folder to make}; root=$here/../..

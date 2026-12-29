@@ -14,7 +14,7 @@ PIN=e83a66ea0eaf7f01b1d46e62380453bf30aa2dd6
 # Explicit workspace selections retain precedence, including fixture builds.
 if [ -z "${UI_REV:-}" ] && command -v blood >/dev/null 2>&1; then
     case "$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 blood --version)" in
-        'blood 0.0.25 '*) PIN=ecdd06acc3959e874099fca52b5c43e8ecfda54c ;;
+        'blood 0.0.25 '*) PIN=950738f5d537f4bf538e8a820cb67627e22dca08 ;;
     esac
 fi
 : "${BLOOD_SRC:?a clone of vultisig/blood with the selected UI commit}"
