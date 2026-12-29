@@ -180,7 +180,10 @@ hosts together because both the frame header and preview placement carry
 the ticket. Grant permission after opening the scan page and check that
 the preview appears without a resize. Open it again at the same size,
 rotate the phone and check that closing the previous screen cannot hide
-the new preview. Test with a synthetic code on a physical phone.
+the new preview. The JVM check covers 64 combinations of preview size,
+camera sensor orientation and display rotation. On a phone and tablet,
+check that a synthetic square code stays square and upright through
+quarter-turns and a half-turn with unchanged bounds.
 
 Run `sh android/ui_shell/tests/offline.sh [scratch-parent]` to check the
 no-transport branch without filesystem or network capabilities. When a

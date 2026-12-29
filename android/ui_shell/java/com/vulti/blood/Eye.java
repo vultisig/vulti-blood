@@ -10,6 +10,7 @@ import android.graphics.SurfaceTexture;
 import android.hardware.camera2.CameraCaptureSession;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraDevice;
+import android.hardware.display.DisplayManager;
 import android.hardware.camera2.CameraManager;
 import android.hardware.camera2.CaptureRequest;
 import android.media.Image;
@@ -46,6 +47,14 @@ final class Eye {
     private Surface preview;
     private volatile boolean streaming;
     private Size size = new Size(1280, 720);
+    private int sensorDegrees = 90;
+    private final DisplayManager.DisplayListener rotation = new DisplayManager.DisplayListener() {
+        @Override public void onDisplayAdded(int id) {}
+        @Override public void onDisplayRemoved(int id) {}
+        @Override public void onDisplayChanged(int id) {
+            if (!over && view.getDisplay() != null && view.getDisplay().getDisplayId() == id) turn();
+        }
+    };
     private float radius;
     private volatile boolean over;
     private boolean told;
@@ -81,6 +90,8 @@ final class Eye {
             @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture t) { return true; }
             @Override public void onSurfaceTextureUpdated(SurfaceTexture t) {}
         });
+        // A half-turn need not change the size of the view.
+        m.getSystemService(DisplayManager.class).registerDisplayListener(e.rotation, null);
         e.view.setVisibility(View.VISIBLE);
         e.view.setAlpha(0);
     }
@@ -99,6 +110,8 @@ final class Eye {
             }
             if (id == null) { failed(); return; }
             CameraCharacteristics c = all.getCameraCharacteristics(id);
+            Integer sensor = c.get(CameraCharacteristics.SENSOR_ORIENTATION);
+            if (sensor != null) sensorDegrees = sensor;
             // Wide enough for the large codes of an emergency key, small enough for many a second.
             long best = Long.MAX_VALUE;
             for (Size s : c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP).getOutputSizes(ImageFormat.YUV_420_888)) {
@@ -141,14 +154,24 @@ final class Eye {
         } catch (Exception e) { failed(); }
     }
 
-    /** The camera lies on its side in a phone held upright: the picture fills the view, and what is too much is cut off. */
-    private void turn() {
-        float w = view.getWidth(), h = view.getHeight(), pw = size.getHeight(), ph = size.getWidth();
-        if (w < 2 || h < 2) return;
-        float k = Math.max(w / pw, h / ph);
+    /** TextureView accounts for the sensor's native rotation. Undo its
+     * stretch, then compensate for the display rotation around the center. */
+    private static Matrix previewTransform(float w, float h, Size size, int sensor, int rotation) {
+        boolean sideways = sensor == 90 || sensor == 270;
+        float pw = sideways ? size.getHeight() : size.getWidth();
+        float ph = sideways ? size.getWidth() : size.getHeight();
+        boolean quarter = rotation == Surface.ROTATION_90 || rotation == Surface.ROTATION_270;
+        float k = quarter ? Math.max(h / pw, w / ph) : Math.max(w / pw, h / ph);
         Matrix m = new Matrix();
         m.setScale(pw * k / w, ph * k / h, w / 2, h / 2);
-        view.setTransform(m);
+        m.postRotate(-90f * rotation, w / 2, h / 2);
+        return m;
+    }
+
+    private void turn() {
+        int w = view.getWidth(), h = view.getHeight();
+        if (over || w < 2 || h < 2 || view.getDisplay() == null) return;
+        view.setTransform(previewTransform(w, h, size, sensorDegrees, view.getDisplay().getRotation()));
         view.invalidateOutline();
     }
 
@@ -215,6 +238,7 @@ final class Eye {
         if (over) return;
         over = true;
         if (now == this) now = null;
+        main.getSystemService(DisplayManager.class).unregisterDisplayListener(rotation);
         main.over.removeView(view);
         on.post(() -> {
             tell(Phone.FAILED);
