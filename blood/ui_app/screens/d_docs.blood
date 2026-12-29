@@ -17,6 +17,8 @@ pub struct About {
     tech: bool = false
     /// The help window, and the pages one over the other in it, Docs under them.
     window: bool = false
+    /// Feedback in Help itself, separate from alerts in the main window.
+    browser_failed: bool = false
     wide: f32 = 640.0
     over: Vec<Paper> = []
     /// The screenshot of the main window's page, and the help window's: each window has its own copy.
@@ -44,7 +46,24 @@ fn help_came(mut s: app.App, bytes: [u8]) needs { app.device.Disk } {
 /// `window`: the page is the help window's.
 fn to_paper(mut s: app.App, move p: Paper, window: bool) {
     s.system.about.tech = false
-    if window { s.system.about.over.push(move p) } else { s.path.push(.System { page: .Help { paper: move p } }) }
+    if window { s.system.about.browser_failed = false; s.system.about.over.push(move p) } else { s.path.push(.System { page: .Help { paper: move p } }) }
+}
+
+fn browser_error(s: app.App) -> str { "${s.t("Open in browser")} — ${s.t("Failed")}" }
+
+fn open_help_site(mut s: app.App, move url: str, window: bool) needs { app.host.Host } {
+    if s.words.os.desktop() {
+        if window {
+            if !s.system.about.window { return }
+        } else {
+            let n = s.path.len()
+            if !s.window || n == 0 || !(s.path[n - 1] is .System { page: .Help { .. } }) { return }
+        }
+    }
+    let opened = app.host.Host.now(.Site { url: move url }).yes()
+    if !s.words.os.desktop() { return }
+    if window { s.system.about.browser_failed = !opened }
+    else if !opened && s.error.is_empty() { s.error = browser_error(s) }
 }
 
 fn follow(mut s: app.App, to: str, window: bool) {
@@ -53,7 +72,7 @@ fn follow(mut s: app.App, to: str, window: bool) {
         .Subject { id } => .Subject { id }
         .Privacy => .Privacy
         .Terms => .Terms
-        .Site { url } => { s.todo.push(.System { work: .Site { url } }); return }
+        .Site { url } => { s.todo.push(.System { work: .Site { url, window } }); return }
         .Nowhere => return
     }
     to_paper(mut s, move p, window)
@@ -184,8 +203,8 @@ fn draw_paper(s: app.App, mut v: ui.View<app.Msg>, p: Paper, room: f32, window: 
             if s.system.about.failed {
                 app.look.symbol(mut v, "sign", "wifi.exclamationmark", 40.0, c.soft)
                 app.look.middle(mut v, "why", s.t("Couldn't load. Check the connection."), app.look.BODY, ui.FACE_REGULAR, c.text)
-                app.look.button(mut v, "again", s.t("Try again"), .Primary, true, c, .System { msg: .HelpAgain })
-                app.look.button(mut v, "site", s.t("Open in browser"), .Quiet, true, c, .System { msg: .HelpSite })
+                app.look.button(mut v, "again", s.t("Try again"), .Primary, true, c, .System { msg: .HelpAgain { window } })
+                app.look.button(mut v, "site", s.t("Open in browser"), .Quiet, true, c, .System { msg: .HelpSite { window } })
             } else { app.look.middle(mut v, "wait", "…", app.look.TITLE, ui.FACE_REGULAR, c.soft) }
         }
         return
@@ -246,6 +265,9 @@ pub fn draw_help_window(s: app.App, mut v: ui.View<app.Msg>) {
             if n > 0 { app.look.icon(mut v, "back", s.t("Back"), "chevron.left", c.primary, .System { msg: .HelpBack }) }
             app.look.say(mut v, "name", app.look.fit(mut v, p.title(s), app.look.font(15.0, ui.FACE_SEMIBOLD), std.num.max(w - 160.0, 80.0)), 15.0, ui.FACE_SEMIBOLD, c.text)
             v.describe_heading()
+        }
+        if s.system.about.browser_failed {
+            app.look.middle(mut v, "browser", browser_error(s), app.look.BODY, ui.FACE_REGULAR, c.error)
         }
         let side = std.num.max((w - 640.0) / 2.0, 20.0)
         v.scroll("in$n", ui.Box { h: .Fill, gap: 14.0, pad: ui.Insets { left: side, top: 12.0, right: side, bottom: 24.0 } }) { mut v => draw_paper(s, mut v, p, w - 2.0 * side, true, c) }
