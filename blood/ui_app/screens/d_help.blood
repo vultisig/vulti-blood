@@ -115,8 +115,8 @@ pub fn seen_help(mut s: app.App) { s.system.help.seen = [.HowItWorks, .Autofill]
 pub fn has_help(s: app.App, t: Topic) -> bool { !s.system.help.done.contains(t) }
 
 /// The (?) that opens a sheet; nothing once its Got it was pressed.
-pub fn help_button(s: app.App, mut v: ui.View<app.Msg>, t: Topic, c: app.look.Ink) {
-    if has_help(s, t) { app.look.icon_as(mut v, "help", s.words.with("Help: {0}", [t.title(s.words)]), "questionmark.circle", c.primary, .Button, .System { msg: .Help { topic: t } }, "", 32.0, 15.0, 0u8, 32.0) }
+pub fn help_button(s: app.App, mut v: ui.View<app.Msg>, t: Topic, c: app.look.Ink, side: f32 = 32.0) {
+    if has_help(s, t) { app.look.icon_as(mut v, "help", s.words.with("Help: {0}", [t.title(s.words)]), "questionmark.circle", c.primary, .Button, .System { msg: .Help { topic: t } }, "", side, 15.0, 0u8, side) }
 }
 
 /// A line of help in the middle of its screen with its (?) right after it.

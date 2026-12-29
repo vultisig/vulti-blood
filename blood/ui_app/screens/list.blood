@@ -202,7 +202,7 @@ fn draw_preparing(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 
 /// What the list begins with, but for Password health.
 fn draw_over(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    v.col("pills", ui.Box { h: .Fixed { pt: ASIDE + s.pills_high() + GAP }, pad: ui.Insets { left: s.list_side(), top: ASIDE, right: s.list_side(), bottom: GAP } }) { mut v =>
+    v.col("pills", ui.Box { h: .Fixed { pt: ASIDE + s.pills_high() + GAP }, pad: ui.Insets { left: s.pills_margin(), top: ASIDE, right: s.pills_margin(), bottom: GAP } }) { mut v =>
         v.col("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), corners: .Squircle, radius: app.look.BOX_ROUND }), h: .Fill, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
             v.row("one", ui.Box { h: .Fixed { pt: s.pills_one() }, gap: 6.0, align: .Center }) { mut v =>
                 if s.items.files { files_where(s, mut v, c) } else { draw_pills(s, mut v, c) }
@@ -211,7 +211,7 @@ fn draw_over(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 if !s.pills_two() || !s.pills_tight() { mode_switch(s, mut v, c) }
             }
             draw_decoy_line(s, mut v, c)
-            if s.pills_two() { v.row("two", ui.Box { h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center, justify: .End }) { mut v => with_me_pill(s, mut v, c); if s.pills_tight() { mode_switch(s, mut v, c) } } }
+            if s.pills_two() { v.row("two", ui.Box { h: .Fixed { pt: if s.words.os.phone() { s.phone_pills().side } else { 30.0 } }, gap: 8.0, align: .Center, justify: .End }) { mut v => with_me_pill(s, mut v, c); if s.pills_tight() { mode_switch(s, mut v, c) } } }
         }
     }
     // Each of these keeps 16 to 20 beside it.

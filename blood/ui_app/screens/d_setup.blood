@@ -126,7 +126,7 @@ fn agent_pick(s: app.App, mut v: ui.View<app.Msg>, wides: [f32], c: app.look.Ink
     v.row("pick", ui.Box { style: v.style(ui.Style { bg: .Some(c.track), radius: 6.0 }), w: .Fixed { pt: all }, h: .Fixed { pt: 24.0 } }) { mut v => for i in 0..wides.len() {
         let name = SETUPS[i].name()
         let on = i == now
-        app.segment(mut v, i, wides[i], name, on, i > 0 && !on && now + 1 != i, c, .System { msg: .Setup { which: SETUPS[i] } }) { mut v =>
+        app.segment(mut v, i, wides[i], name, on, i > 0 && !on && now + 1 != i, 0.0, c, .System { msg: .Setup { which: SETUPS[i] } }) { mut v =>
             app.look.say(mut v, "t", app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), wides[i] - 6.0), app.look.BODY, ui.FACE_REGULAR, if on { c.on_picked } else { c.word })
             v.decorative()
         }

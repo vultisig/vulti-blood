@@ -1,0 +1,56 @@
+namespace app
+
+test "phone pill rows reserve nonoverlapping targets and bound long titles" {
+    for ios in [false, true] {
+        for width in [230.0f32, 240.0, 280.0, 320.0, 350.0, 390.0, 420.0, 620.0] {
+            for shared in [false, true] {
+                for files in [false, true] {
+                    let p = phone_pills(ios, width, files, shared)
+                    assert p.side == (if ios { 44.0 } else { 48.0 })
+                    assert p.mode - 1.0 >= p.side && p.each - 1.0 >= p.side
+                    let room = width - 20.0
+                    let first = if files { p.title + p.side + 8.0 } else { 3.0 * p.each + p.side + 6.0 }
+                    let extra = if shared { p.with_me + 6.0 } else { 0.0 }
+                    assert first + (if p.two { 6.0 } else { 2.0 * p.mode + 12.0 + extra }) <= room
+                    if p.two && shared { assert p.with_me >= p.side && p.with_me + 8.0 + 2.0 * p.mode <= room }
+                    if width >= 620.0 { assert !p.two }
+                }
+            }
+        }
+    }
+}
+
+fn draw_mode_targets(s: App, mut v: ui.View<Msg>) {
+    v.row("row", ui.Box { h: .Fixed { pt: 48.0 }, align: .Center }) { mut v =>
+        mode_switch(s, mut v, app.look.ink(false))
+    }
+}
+
+test "phone Files and Passwords reach the edge of the row without enlarging the track" {
+    for os in [app.os.Os.Ios, .Android, .Mac, .Linux, .Windows] {
+        let s = App.new(app.words.Words.english())
+        s.words.os = os
+        s.w = 320.0
+        let scene = ui.Scene.open<Msg>(64, s.w, 48.0)
+        let sh = ui.FakeShell {}
+        let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_mode_targets)
+        let key = ui.key("row").child("mode")
+        let track = scene.rect_of(key) ?? ui.Rect.zero()
+        assert track.h == 24.0 && track.y == 12.0
+        let last = 0.0f32
+        for i in 0..2 {
+            let cell = key.index(i)
+            let button = (if os.phone() { cell.child("touch") } else { cell }).child("do")
+            let hit = scene.rect_of(button) ?? ui.Rect.zero()
+            assert hit.x >= last && hit.x + hit.w <= track.x + track.w
+            last = hit.x + hit.w
+            if os.phone() {
+                let side: f32 = if os == .Ios { 44.0 } else { 48.0 }
+                assert hit.h == side && hit.w >= side && hit.y + hit.h / 2.0 == 24.0
+                let .Some(action) = scene.control(button) else { assert false; return }
+                assert scene.pick(.Control, hit.x + 1.0, hit.y + 1.0) == .Some(action)
+                assert scene.pick(.Control, last - 1.0, hit.y + side - 1.0) == .Some(action)
+            } else { assert track.w == 53.0 && hit.h == 24.0 }
+        }
+    }
+}
