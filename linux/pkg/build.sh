@@ -7,6 +7,9 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd); app=$1 helpers=$2 res=$3 wgpu=$4; mkdir -p "$5"; out=$(cd "$5" && pwd)
 name=vulti-blood version=${VERSION:-0.1.0} arch=$(dpkg --print-architecture)
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT; r=$t/root; o=$r/opt/$name
+# The toolkit also builds a no-window host for CI. Check its explicit
+# failure paths before stripping and packaging, without starting the app.
+sh "$here/window.sh" "$app"
 sh "$here/../ui_shell/old_pc.sh" "$app" "$helpers/vulti-mcp" "$helpers/vulti-native-host" "$wgpu" >&2
 install -d "$o/bin" "$o/lib" "$o/share/$name"
 install -m 0755 "$app" "$o/bin/$name"; install -m 0755 "$helpers/vulti-mcp" "$helpers/vulti-native-host" "$o/bin/"
