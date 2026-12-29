@@ -43,6 +43,21 @@ The check needs GNU readelf and the Linux x86-64 NDK sysroot. It inspects ELF ar
 
 Two synthetic NDK JNI fixtures at API 28 and 31 passed this ELF check. It rejected four separate invalid samples with a missing JNI entry, wrong architecture, 4 KiB load alignment or extra direct library. The patched Blood compiler linked a separate synthetic arm64 test library. Its target list rejected `android-armv7` before compilation, so this pin does not cover 32-bit Wear devices.
 
+### Wear preview arm64 result
+
+Blood 0.0.25 built the five-screen Wear presentation as a stripped Android API 28 shared library with NDK r29. The bytes below cover only the synthetic presentation and Android host. The fixture has no session, pairing or live authorization. No APK was installed.
+
+| Measurement | Result |
+| --- | --- |
+| `libwatch_preview.so` | 1,318,584 bytes |
+| Raw deflate at level 9 | 690,532 bytes |
+| LOAD segments | Three, each aligned to 16 KiB |
+| Exports checked | `JNI_OnLoad` and `blood_android_` open, close, event, snapshot and reader |
+| Direct libraries | `libandroid.so`, `libc.so`, `libdl.so`, `liblog.so`, `libm.so` |
+| Strong imports | All 96 names present in API 28 stubs |
+
+The toolkit also opens the system Vulkan library at runtime. Device support for that renderer still requires a physical watch. The native check is separate from the DEX and resource counts above. These measurements do not establish the size or performance of the paired app.
+
 ## Tool downloads
 
 Fetched from [Google’s Android SDK repository](https://dl.google.com/android/repository/) on 2026-12-29. Archive checksums matched the corresponding entries in Google’s repository index. Only selected SDK and NDK components were extracted. None of the tools is an application dependency.

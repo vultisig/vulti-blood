@@ -55,6 +55,17 @@ an unchanged layout should deliver the tap.
 
 The workspace stages the manifest, Java sources, Vulti shield drawable and
 native sources. The expected native library name is `libwatch_preview.so`.
-No Android linking or installation is performed. SDK and NDK compatibility,
-surface recreation, hardware rotary input, ambient behavior, actual font
-metrics, TalkBack and timing remain device checks.
+The preceding checks do not link or install the library. For an unsigned
+arm64 build on Linux with Android NDK r29 and `ANDROID_NDK_HOME` set,
+run the following from the repository root.
+
+```sh
+(cd "$W" && blood build preview --emit cdylib --target android-arm64 -o libwatch_preview.so)
+python3 android/ui_shell/tests/native-library.py "$W/libwatch_preview.so"
+```
+
+The [Linux SDK and native results](../../reports/android/linux-sdk.md)
+cover the fixture library, Java class descriptors, DEX and resources.
+Actual surface recreation, hardware rotary input, ambient behavior, font
+metrics, TalkBack and timing remain device checks. Paired sessions are
+outside this fixture.
