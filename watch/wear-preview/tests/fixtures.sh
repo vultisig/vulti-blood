@@ -11,5 +11,5 @@ sed -i 's/"view", "preview"/"view", "fixtures"/' "$out/workspace.blood"
 sed '/^    ffi: Ffi/,$d' "$here/../package.blood" > "$out/fixtures/package.blood"
 echo '}' >> "$out/fixtures/package.blood"
 sed -n '/^namespace watch_preview/p; /^fn fixture(/,/^}/p; /^fn discard(/,/^}/p' "$here/../entry.blood" > "$out/fixtures/entry.blood"
-cp "$here/../geometry.blood" "$here/fixture_tests.blood" "$out/fixtures/"
+cp "$here/../back.blood" "$here/../geometry.blood" "$here/fixture_tests.blood" "$out/fixtures/"
 (cd "$out" && blood test fixtures)

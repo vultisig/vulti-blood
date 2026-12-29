@@ -19,6 +19,9 @@ fixture byte. No Android view state or Blood snapshot is restored.
 | 5 | No wrist sensor |
 
 Tapping the centered check discards the synthetic request and shows Ready.
+Back or Escape also returns to Ready while a question is displayed. Its
+first frame enables Back. Stale input from an earlier question cannot
+dismiss or confirm a new one. Status screens leave Back to Android.
 The other screens illustrate status only. Nothing connects to a phone or
 performs a live action. The lifecycle checks control presentation only.
 A paired host remains responsible for every authorization decision,
@@ -53,7 +56,10 @@ the manifest. The fixture check exercises the actual screen selection and
 decision handler, edge and resize events, and the Android font curve
 with the shared Blood model, without JNI. It also presses a decision before
 a cutout or text-size change and releases it before the next frame. Only
-an unchanged layout should deliver the tap.
+an unchanged layout should deliver the tap. The same test covers a Back
+press while the check is held, then an old Back and release during
+a new question. Verify the watch's system Back gesture separately on
+Android 13 or newer and the legacy Back key on an older watch.
 
 The workspace stages the manifest, Java sources and
 native sources. The expected native library name is `libwatch_preview.so`.
@@ -67,7 +73,12 @@ python3 android/ui_shell/tests/native-library.py "$W/libwatch_preview.so"
 ```
 
 The [Linux SDK and native results](../../reports/android/linux-sdk.md)
-cover the fixture library, Java class descriptors, DEX and resources.
+cover the earlier fixture library, Java class descriptors, DEX and resources.
+With the Activity's Back callback enabled, SDK 36 AAPT2 linked the
+empty resources and updated manifest into 931 bytes, up from 895.
+The binary manifest retained minimum API 28, disabled backup and an
+unexported Activity. The previous native and package sizes predate this
+change.
 Actual surface recreation, hardware rotary input, ambient behavior, font
 metrics, TalkBack and timing remain device checks. Paired sessions are
 outside this fixture.
