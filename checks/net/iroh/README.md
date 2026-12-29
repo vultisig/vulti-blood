@@ -114,3 +114,21 @@ types, registers incoming and outgoing routes, dispatches two local
 bytes, requests finish and tears down both tickets. There is no connection,
 socket, identity or packet exchange. The staged binary is `iroh-smoke`
 in the printed workspace.
+
+## Offline relay wire fixtures
+
+Run `checks/net/iroh/relay/offline.sh` or add `--release` under patched
+Blood 0.0.25. The check stages the existing URL and frame sources with
+three tests from `blood/net/iroh/relay/relay_tests.blood` in a disposable
+directory. It reads the 32 opaque bytes in the published vector directly
+from its hex literal. No identity derivation, login or socket is needed.
+
+The examples from iroh-base and iroh-relay 1.7.0 check canonical URLs,
+control messages, packet and segmented packet offsets, and the exact
+outgoing packet header and payload. The negative case covers all 256
+tags with 40 lengths and three fill bytes, plus empty and denied inputs.
+These are byte-level compatibility checks. They do not exercise live
+QUIC, authentication, WebSocket upgrade, relay delivery or discovery.
+
+Patched Linux Blood 0.0.25 passed 3/3 in both native modes. A debug
+trace recorded no socket, bind, connect, sendto or recvfrom calls.
