@@ -1,6 +1,6 @@
 // The wasm module and its devices: events in, frames out. What the module asks of a system is given here, and nothing leaves
 // the page: random bytes are crypto.getRandomValues, the clock is Date, files and messages stay in the module's memory.
-import { advance, drawFrame, missing } from './draw.js?v=8343cdf5'
+import { advance, drawFrame, missing } from './draw.js?v=3c56b5f0'
 
 const enc = new TextEncoder(), dec = new TextDecoder()
 const HELP = 200, FILL = 201
@@ -46,6 +46,8 @@ export async function start(module) {
   let e
   const mem = () => new Uint8Array(e.memory.buffer), reached = new Set()
   e = (await WebAssembly.instantiate(module, given(module, () => e, reached))).exports
+  // Older demo modules count triangles but cannot copy them out.
+  const planes = e.vd_tris ? [...PLANES, ['tris', 64, 21]] : PLANES
   e.__wasm_call_ctors?.()
 
   const room = new Map()
@@ -115,11 +117,11 @@ export async function start(module) {
       if (w[32] && w[32] !== d.job) { d.job = w[32]; setTimeout(work, 0, { ticket: w[32], kind: w[33], w: w[35], h: w[36], most: w[37] }) }
       if (w[26] && !d.away) { d.away = true; setTimeout(giveAway, 0) }
       // Room first for all of it: asking for more moves the module's memory.
-      for (const [name, size, at] of PLANES) block(name, w[at] * size || 1)
+      for (const [name, size, at] of planes) block(name, w[at] * size || 1)
       block('text', w[6] || 1)
       let same = 5381
       const mix = u8 => { const v = new Uint32Array(u8.buffer, u8.byteOffset, u8.byteLength >> 2); for (let i = 0; i < v.length; i++) same = (Math.imul(same, 33) ^ v[i]) | 0; for (let i = v.length * 4; i < u8.length; i++) same = (Math.imul(same, 33) ^ u8[i]) | 0 }
-      for (const [name, size, at] of PLANES) {
+      for (const [name, size, at] of planes) {
         const n = e['vd_' + name](world, id, block(name, 1), w[at])
         f[name] = new Uint8Array(e.memory.buffer, block(name, 1), n * size)
         f['n' + name[0].toUpperCase() + name.slice(1)] = n
@@ -133,7 +135,7 @@ export async function start(module) {
       const key = `${same} ${d.scale} ${pictures.size}`
       if (key !== shown) {
         // The planes are looked at anew: a picture may have moved the memory.
-        for (const [name, size] of PLANES) f[name] = new Uint8Array(e.memory.buffer, block(name, 1), f['n' + name[0].toUpperCase() + name.slice(1)] * size)
+        for (const [name, size] of planes) f[name] = new Uint8Array(e.memory.buffer, block(name, 1), f['n' + name[0].toUpperCase() + name.slice(1)] * size)
         f.text = new Uint8Array(e.memory.buffer, block('text', 1), f.text.length)
         drawFrame(c, f, width, height, d.scale, pictures)
         shown = key

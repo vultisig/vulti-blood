@@ -1,7 +1,7 @@
 // The page: the devices' frames, the visitor's fingers and keys, and a path of a few steps that nobody has to take.
-import { around } from './around.js?v=8343cdf5'
-import { samples } from './samples.js?v=8343cdf5'
-import { programs } from './programs.js?v=8343cdf5'
+import { around } from './around.js?v=3c56b5f0'
+import { samples } from './samples.js?v=3c56b5f0'
+import { programs } from './programs.js?v=3c56b5f0'
 const EV = { move: 3, down: 4, up: 5, scroll: 6, key: 7, blur: 12 }
 
 const $ = id => document.getElementById(id)
@@ -53,7 +53,7 @@ function fresh(id) {
 async function open() {
   const mine = ++run
   try {
-    worker ||= new Worker('worker.js?v=8343cdf5', { type: 'module' })
+    worker ||= new Worker('worker.js?v=3c56b5f0', { type: 'module' })
     worker.onerror = e => { worker = null; for (const [, not] of asked.values()) not(Error(e.message || 'the worker could not start')); asked.clear() }
     worker.onmessage = ({ data: m }) => {
       const d = all[m.key]
@@ -146,6 +146,9 @@ for (const id of ['more', 'ghost']) $(id).onpointerdown = $(id).onmousedown = e 
 function fit() {
   if (!all.watch || !worker) return
   const wide = $('stage').clientWidth, high = Math.max(420, innerHeight - $('stage').getBoundingClientRect().top - scrollY - 110)
+  // While the stage is collapsed, preserve each device’s last good frame.
+  // The phone layout reserves 12 px on each side before scaling.
+  if (wide <= 24) return
   // All in a row; if they were too small so, the laptop and a phone, and the rest below.
   const row = (...w) => (wide - 34 * (w.length - 1) - 40 - 30 * w.length) / w.reduce((a, b) => a + b), four = row(820, 390, 390, 198)
   const k = Math.min(1.1, !all.phone2 ? row(820, 390, 198) - 150 / 1408 : four >= .6 ? four : row(820, 390), high / 800)

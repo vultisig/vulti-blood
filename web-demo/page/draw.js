@@ -117,6 +117,7 @@ export function drawFrame(c, f, width, height, scale, pictures) {
   c.setTransform(scale, 0, 0, scale, 0, 0)
   c.clearRect(0, 0, width, height)
   const view = b => new DataView(b.buffer, b.byteOffset, b.byteLength)
+  const T = f.nTris ? view(f.tris) : null
   const Q = view(f.quads), R = view(f.runs), I = view(f.icons), S = view(f.strokes), M = view(f.images), C = view(f.clips)
   const F = (d, p) => d.getFloat32(p, true), U = (d, p) => d.getUint32(p, true)
   // A clip out of the table, or in the record: false when nothing can be seen through it.
@@ -136,13 +137,14 @@ export function drawFrame(c, f, width, height, scale, pictures) {
   }
   // Everything in the order it lies: the page, then what is over it, each in its bands.
   const layers = new Map()
-  const put = (over, band, kind, p) => { const k = (over ? 256 : 0) + band; let l = layers.get(k); if (!l) layers.set(k, l = [[], [], [], [], []]); l[kind].push(p) }
+  const put = (over, band, kind, p) => { const k = (over ? 256 : 0) + band; let l = layers.get(k); if (!l) layers.set(k, l = [[], [], [], [], [], []]); l[kind].push(p) }
   for (let i = 0; i < f.nQuads; i++) { const p = i * 80, g = U(Q, p + 36); put(g & 4, (g >>> 8) & 255, 0, p) }
-  for (let i = 0; i < f.nStrokes; i++) { const p = i * 64, g = U(S, p + 56); put(g & 4, (g >>> 8) & 255, 1, p) }
+  for (let i = 0; i < f.nTris; i++) { const p = i * 64, g = U(T, p + 52); put(g & 4, (g >>> 8) & 255, 1, p) }
   for (let i = 0; i < f.nImages; i++) { const p = i * 64, g = U(M, p + 60); put(g & 4, (g >>> 8) & 255, 2, p) }
-  for (let i = 0; i < f.nIcons; i++) { const p = i * 48, k = I.getUint8(p + 42), w = I.getUint8(p + 43); if ((k & 3) !== 3) put(k & 128, (w & 0xf0) | ((k & 0x3c) >> 2), 3, p) }
-  for (let i = 0; i < f.nRuns; i++) { const p = i * 64, a = R.getUint8(p + 43); put(a & 128, (a & 0x48) === 0x48 ? U(R, p + 20) & 255 : 0, 4, p) }
-  const each = [quad, stroke, image, icon, run]
+  for (let i = 0; i < f.nStrokes; i++) { const p = i * 64, g = U(S, p + 56); put(g & 4, (g >>> 8) & 255, 3, p) }
+  for (let i = 0; i < f.nIcons; i++) { const p = i * 48, k = I.getUint8(p + 42), w = I.getUint8(p + 43); if ((k & 3) !== 3) put(k & 128, (w & 0xf0) | ((k & 0x3c) >> 2), 4, p) }
+  for (let i = 0; i < f.nRuns; i++) { const p = i * 64, a = R.getUint8(p + 43); put(a & 128, (a & 0x48) === 0x48 ? U(R, p + 20) & 255 : 0, 5, p) }
+  const each = [quad, triangle, image, stroke, icon, run]
   for (const k of [...layers.keys()].sort((a, b) => a - b)) layers.get(k).forEach((l, kind) => { for (const p of l) { c.save(); each[kind](p); c.restore() } })
 
   function quad(p) {
@@ -164,6 +166,19 @@ export function drawFrame(c, f, width, height, scale, pictures) {
       c.shadowColor = 'transparent'
     }
     if (edge) { c.clip(); c.lineWidth = 2 * border; c.strokeStyle = edge; c.stroke() }
+  }
+  // app.sketch uses tri_solid, with the same ink on all three vertices.
+  // The clip and overlay band use the toolkit's TriInst metadata.
+  function triangle(p) {
+    const ink = colour(T, p + 24)
+    if (!ink || !slot(U(T, p + 48))) return
+    c.beginPath()
+    c.moveTo(F(T, p), F(T, p + 4))
+    c.lineTo(F(T, p + 8), F(T, p + 12))
+    c.lineTo(F(T, p + 16), F(T, p + 20))
+    c.closePath()
+    c.fillStyle = ink
+    c.fill()
   }
   function stroke(p) {
     if (!slot(U(S, p + 48))) return

@@ -184,6 +184,14 @@ pub fn vd_strokes(w: u64, dev: u32, mut out: [ui.engine.StrokeInst]) -> u32 {
     std.hot.box_put<World>(w, move x)
     n.to_u32()
 }
+@export("vd_tris")
+pub fn vd_tris(w: u64, dev: u32, mut out: [ui.engine.TriInst]) -> u32 {
+    let .Some(x) = move std.hot.try_box_take<World>(w) else { return 0 }
+    let n = std.num.min(out.len(), x.frame(dev).tris.len())
+    for i in 0..n { out[i] = x.frame(dev).tris[i] }
+    std.hot.box_put<World>(w, move x)
+    n.to_u32()
+}
 @export("vd_images")
 pub fn vd_images(w: u64, dev: u32, mut out: [ui.engine.ImageInst]) -> u32 {
     let .Some(x) = move std.hot.try_box_take<World>(w) else { return 0 }
