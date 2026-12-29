@@ -137,11 +137,24 @@ fn paste_frame(wide: f32, high: f32, x: f32, y: f32, measured: f32, line: f32) -
     let w = std.num.min(wide - dx * 2.0, std.num.max(120.0, measured + 32.0))
     let h = std.num.min(high - dy * 2.0, std.num.max(48.0, line + 16.0))
     let top = if y >= h + 12.0 + dy { y - h - 12.0 } else { y + 12.0 }
-    PasteFrame {
-        x: std.num.clamp(x - w / 2.0, dx, std.num.max(dx, wide - dx - w))
-        y: std.num.clamp(top, dy, std.num.max(dy, high - dy - h))
-        w, h
+    let sx = std.num.clamp(x - w / 2.0, dx, std.num.max(dx, wide - dx - w))
+    let sy = std.num.clamp(top, dy, std.num.max(dy, high - dy - h))
+    // paste_current picks the held field again before every input. In a
+    // short split view the clamped popup must not cover that very point.
+    if x >= sx && x <= sx + w && y >= sy && y <= sy + h {
+        if y >= h + 1.0 { sy = 0.0 }
+        else if high - y >= h + 1.0 { sy = high - h }
+        else {
+            let room = std.num.max(x, wide - x)
+            if room >= 49.0 {
+                let edge = std.num.min(dx, room - 49.0)
+                let gap = std.num.min(12.0, room - edge - 48.0)
+                let width = std.num.min(w, room - edge - gap)
+                return PasteFrame { x: if x > wide / 2.0 { x - gap - width } else { x + gap }, y: sy, w: width, h }
+            }
+        }
     }
+    PasteFrame { x: sx, y: sy, w, h }
 }
 
 // Consume the request once on activation, before work can be deferred to

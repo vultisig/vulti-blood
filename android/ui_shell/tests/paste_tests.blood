@@ -163,15 +163,18 @@ test "only a repeat tap on the same focused plain field asks for the dismissed k
 }
 
 test "Paste fits above the IME in narrow and short viewports" {
-    for wide in [32.0f32, 48.0, 95.0, 124.0, 320.0] {
-        for high in [32.0f32, 48.0, 52.0, 80.0, 120.0, 600.0] {
-            for x in [0.0f32, wide / 2.0, wide] {
-                for y in [0.0f32, high / 2.0, high] {
+    for wide in [32.0f32, 48.0, 95.0, 98.0, 124.0, 320.0] {
+        for high in [32.0f32, 48.0, 52.0, 80.0, 96.0, 106.0, 120.0, 600.0] {
+            for x in [0.0f32, wide / 4.0, wide / 2.0, wide * 0.75, wide] {
+                for y in [0.0f32, high / 4.0, high / 2.0, high * 0.75, high] {
                     for length in [32.0f32, 400.0] {
                         let r = paste_frame(wide, high, x, y, length, 36.0)
                         assert r.x >= 0.0 && r.y >= 0.0
                         assert r.x + r.w <= wide && r.y + r.h <= high
                         assert r.w >= std.num.min(48.0, wide) && r.h >= std.num.min(48.0, high)
+                        if wide >= 98.0 || high >= 106.0 {
+                            assert x < r.x || x > r.x + r.w || y < r.y || y > r.y + r.h
+                        }
                     }
                 }
             }
@@ -236,4 +239,24 @@ test "hidden or covered scanners never read and a delayed tick cannot replay Pas
         if scenario == 7 { ev = notice(ui.engine.EV_TICK) }
         assert scan_clipboard(mut f, 1, ev).is_none() && !f.scan_paste
     }
+}
+
+test "Paste in a short split view keeps the held field hittable until the explicit tap" {
+    let d = Droid {}
+    assert offer_paste(mut d, Finger { a: 640, b: 768, since: 0 })
+    let r = paste_frame(320.0, 96.0, 40.0, 48.0, 32.0, 36.0)
+    d.view.inner.window.popup = .Some((r.x, r.y, r.w, r.h))
+    let release = ui.engine.HostEvent { kind: ui.engine.EV_UP, a: 640, b: 768, mods: 0, t_ns: 10 }
+    assert paste_event(mut d, release)
+    paste_chosen(mut d, 1, 10)
+    assert d.view.inner.window.reads == 0 && d.front.paste.is_some()
+    for kind in [ui.engine.EV_DOWN, ui.engine.EV_UP] {
+        let a = ((r.x + r.w / 2.0) * 16.0).to_i32()
+        let b = ((r.y + r.h / 2.0) * 16.0).to_i32()
+        let event = ui.engine.HostEvent { kind, a, b, mods: 0, t_ns: 20 }
+        assert paste_event(mut d, event)
+        paste_chosen(mut d, 1, 20)
+    }
+    assert d.view.inner.window.reads == 1 && d.view.inner.window.routes == 1
+    assert d.front.paste.is_none()
 }
