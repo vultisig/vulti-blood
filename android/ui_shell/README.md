@@ -61,7 +61,10 @@ from the worker. No temporary file or extra text cache is needed.
 Images and individual PDF pages use the in-memory decoder with a 2048
 pixel limit on the longer edge. Back and Next move between PDF pages.
 Blood checks the file and request before using the page count or
-pixels. Turning a page releases the previous image and resets zoom. A two-finger pinch zooms the existing image
+pixels. If a later text slice or PDF page cannot be shown, Back requests
+the previous page again. It stays unavailable during a pending turn.
+Turning a page releases the previous image and resets zoom.
+A two-finger pinch zooms the existing image
 up to 6×. Drag with both fingers to pan and pinch back to fit. The
 image stays clipped to its original frame. Other formats still need
 Export. Closing the sheet discards its large preview and keeps the detail
@@ -81,7 +84,10 @@ and turn a page. Check the next page starts at the top. Test Back, a
 lock during a turn, reopening and image decoding separately. On the
 image and PDF previews, check zoom near each edge and rotate the phone
 mid-gesture. Confirm that the footer stays accessible and that a
-multi-page PDF shows the correct page count and page order.
+multi-page PDF shows the correct page count and page order. Try a
+synthetic text file with 32 KiB of ASCII and a final invalid UTF-8 byte.
+Next should show the unavailable-preview message. Back should restore
+the first page, and Done should still close the preview.
 
 Run `sh android/ui_shell/tests/picker.sh [scratch-parent]` for the Android
 chooser lifecycle. Android 13 and later use the system photo picker when

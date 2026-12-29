@@ -301,3 +301,66 @@ test "PDF navigation is enabled only after matching metadata and a visible image
     assert s.last_job == 3 && s.items.preview.part == 0 && s.items.pictures.gone == [20u64,21]
     close_preview(mut s)
 }
+
+test "An invalid later text slice leaves only Back and releases the earlier text" {
+    let s = model("example.txt")
+    let data = std.bytes.of_str(std.text.repeat("a", PREVIEW_BYTES))
+    data.push(255u8)
+    phone_file(mut s)
+    let first = s.items.preview.key.clone()
+    preview_read(mut s, first.clone(), data.clone())
+    let .Some(old) = s.items.preview.text else { assert false; return }
+    assert !preview_navigation(s).0 && preview_navigation(s).1
+    preview_turn(mut s, first, true)
+    assert !old.1.is_live()
+    let bad = s.items.preview.key.clone()
+    assert !preview_navigation(s).0 && !preview_navigation(s).1
+    preview_read(mut s, bad.clone(), data.clone())
+    assert s.items.preview.text.is_none() && s.items.pictures.none.contains(bad)
+    assert preview_navigation(s).0 && !preview_navigation(s).1
+    preview_turn(mut s, bad, true)
+    preview_turn(mut s, first, false)
+    assert s.last_job == 2
+    preview_turn(mut s, bad, false)
+    assert s.last_job == 3 && s.items.preview.part == 0 && s.items.pictures.none.is_empty()
+    let restored = s.items.preview.key.clone()
+    preview_read(mut s, restored.clone(), move data)
+    assert restored != first && s.items.preview.text.is_some()
+    assert !preview_navigation(s).0 && preview_navigation(s).1
+    close_preview(mut s)
+}
+
+test "A failed PDF page permits Back only while the same preview remains active" {
+    let s = model("example.pdf")
+    phone_file(mut s)
+    let first = s.items.preview.key.clone()
+    preview_read(mut s, first.clone(), [1])
+    preview_pages(mut s, first, 3)
+    s.items.pictures.have = [Shown { key: first.clone(), id: 90 }]
+    preview_turn(mut s, first, true)
+    let bad = s.items.preview.key.clone()
+    preview_read(mut s, bad.clone(), [2])
+    preview_pages(mut s, bad, 3)
+    assert !preview_navigation(s).0 && !preview_navigation(s).1
+    no_picture(mut s, bad)
+    assert preview_navigation(s).0 && !preview_navigation(s).1
+    preview_turn(mut s, bad, true)
+    s.items.busy = true
+    preview_turn(mut s, bad, false)
+    s.items.busy = false
+    s.items.here = "different"
+    preview_turn(mut s, bad, false)
+    s.items.here = "one"
+    s.open.live = false
+    preview_turn(mut s, bad, false)
+    s.open.live = true
+    s.sheet = .None
+    preview_turn(mut s, bad, false)
+    assert s.last_job == 2
+    s.sheet = .Items { sheet: .FilePreview }
+    preview_turn(mut s, bad, false)
+    assert s.last_job == 3 && s.items.preview.part == 0 && s.items.pictures.none.is_empty()
+    preview_turn(mut s, bad, false)
+    assert s.last_job == 3
+    close_preview(mut s)
+}
