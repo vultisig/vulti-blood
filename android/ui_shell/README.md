@@ -35,6 +35,14 @@ With Blood 0.0.25 and a workspace `$W` assembled using Android toolkit
 `4e5b53af`, run `sh android/ui_shell/tests/motion.sh "$W" [scratch-parent]`
 to check both headless surfaces on Linux.
 
+Scan ID uses the Android decoder to orient the selected photo and limit
+its longer edge to 3200 pixels. A vault worker searches it for a PDF417
+licence barcode with the Blood ZXing reader. The shared form checks the
+scan turn again before accepting the result. This path does not read
+printed text or cards. Run `sh android/ui_shell/tests/licence.sh "$W" [scratch-parent]`
+for synthetic upright, sideways, blank and stale results. Check the
+actual picker and a synthetic licence on Android separately.
+
 Open on the file detail page keeps previews inside the app. Text uses
 a read-only secret field and displays up to 32 KiB of UTF-8. Images and
 the first PDF page use the existing in-memory decoder with a 2048 pixel
