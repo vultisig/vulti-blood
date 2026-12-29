@@ -61,8 +61,23 @@ typedef NS_ENUM(NSInteger, UIGestureRecognizerState) { UIGestureRecognizerStateP
 typedef NS_OPTIONS(NSUInteger, UIRectEdge) { UIRectEdgeLeft = 2 };
 @interface UIScreenEdgePanGestureRecognizer : UIPanGestureRecognizer @property UIRectEdge edges; @end
 @interface UIHoverGestureRecognizer : UIGestureRecognizer @end
+// Test declarations used by the iOS 16 edit menu on a rich text selection.
+#ifndef API_AVAILABLE
+#define API_AVAILABLE(...)
+#endif
+@protocol UIInteraction @end
+@protocol UIEditMenuInteractionDelegate;
+@interface UIEditMenuConfiguration : NSObject
++ (instancetype)configurationWithIdentifier:(id<NSCopying>)identifier sourcePoint:(CGPoint)point;
+@end
+@interface UIEditMenuInteraction : NSObject <UIInteraction>
+- (instancetype)initWithDelegate:(id<UIEditMenuInteractionDelegate>)delegate;
+- (void)presentEditMenuWithConfiguration:(UIEditMenuConfiguration *)configuration;
+- (void)dismissMenu;
+@end
 @class UITraitCollection;
 @interface UIView : UIResponder
+- (void)addInteraction:(id<UIInteraction>)interaction;
 @property(readonly) UITraitCollection *traitCollection;
 @property(class, readonly) Class layerClass;
 - (instancetype)initWithFrame:(CGRect)f;
