@@ -68,7 +68,7 @@ fn Rig.pause(mut r: Rig, ms: u64) needs { ui.WindowHost, std.sys.Fs, std.sys.Clo
 
 /// A phone of 402 by 874 points, with an island and a home indicator, over an empty folder or one that a run before left.
 pub fn Rig.open(at: str) -> Rig needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
-    let r = Rig { h: app.opened(std.bytes.of_str("$at\n$at\nen-GB\nlight")), at: 1000, folder: at.clone() }
+    let r = Rig { h: app.opened(std.bytes.of_str("$at\n$at\nen-GB\nlight\n\nscript")), at: 1000, folder: at.clone() }
     if r.h == 0 { return r }
     let _ = r.send(ui.ios.EV_EDGES, 0, 0, 0, [0, 0, 0, 0, 0x90, 3, 0, 0, 0, 0, 0, 0, 0x20, 2, 0, 0, 0, 0, 0, 0])
     let _ = r.send(ui.engine.EV_RESIZE, 0, sixteenths(402.0), sixteenths(874.0), [])

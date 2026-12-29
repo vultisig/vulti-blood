@@ -304,10 +304,16 @@ fn event_drawing(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: 
                 d.selection.receive(std.mem.replace(mut picked, .None), d.front.background == .Visible)
             })
         }
-        provide { app.device.Folder(folder.clone()), app.device.Guarded(k.keys), app.device.Nowhere, app.device.Png, app.device.Untouched, app.device.Wall, OnPhone(folder.clone(), k.table, k.version.clone(), k.media, k.scripted), app.link.Shelf("$folder/link", "This device") } {
+        provide { app.device.Folder(folder.clone()), app.device.Guarded(k.keys), app.device.Nowhere, app.device.Png, app.device.Untouched, app.device.Wall, OnPhone(folder.clone(), k.table, k.version.clone(), k.media, k.scripted) } {
         provide { Lanes(k.jobs, k.answers, k.late), Told(k.told) } {
             std.hot.with_box_mut<Phone, u32>(h, |mut d: Phone| -> u32 {
-                let flags = turn(mut d, h, ev, text, still, bell, notices)
+                // Only the explicit simulator script and the headless rig
+                // exchange frames through their disposable fixture folder.
+                let flags = if k.scripted {
+                    provide { app.link.Shelf("$folder/link", "This device") } { turn(mut d, h, ev, text, still, bell, notices) }
+                } else {
+                    provide { app.link.Offline("This device") } { turn(mut d, h, ev, text, still, bell, notices) }
+                }
                 if k.media is .Some(q) && ev.kind == ui.engine.EV_TICK {
                     if app.phone_media.preview_layer(q) is .Some(layer) {
                         if d.front.background == .Visible && d.view.window.surface(app.host.CAMERA_SLOT) is .Some(p) && p.visible && !p.leaving {
