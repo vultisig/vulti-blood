@@ -24,7 +24,7 @@ pub fn draw_adding(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         .Other => (s.t("Adding a device"), s.words.with("Now scan {0} with the new device", [host]))
         .New => (s.t(if a.me == 0 { "Finding your device" } else { "Adding this device" }), "")
     }
-    page(mut v, 24.0) { mut v =>
+    page(s, mut v, 24.0) { mut v =>
         if a.joined.is_empty() { ui.kit.spinner(mut v, "busy", 32.0, c.primary) } else { draw_steps(s, mut v, a.join(), c) }
         app.look.guide(mut v, title, hint, c)
         say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
@@ -32,7 +32,7 @@ pub fn draw_adding(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 }
 
 pub fn draw_root_ask(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    page(mut v, 24.0) { mut v =>
+    page(s, mut v, 24.0) { mut v =>
         app.look.badge(mut v, "exclamationmark.triangle.fill", c)
         app.look.guide(mut v, s.t("SSH keys for two devices will stop working"), s.t("One of your devices has an old version of Vulti. If you continue, SSH keys that two devices sign with stop working for good. Everything else keeps working. To make new ones later, update Vulti on every device, then make a new emergency key."), c)
         say_button(s, mut v, "go", "Continue", .Primary, true, c, .Sharing { msg: .GoOn })
@@ -42,7 +42,7 @@ pub fn draw_root_ask(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 
 /// `refreshAsk` (RootView.swift 273 to 280).
 pub fn draw_refresh_ask(s: App, mut v: ui.View<Msg>, name: str, c: app.look.Ink) {
-    page(mut v, 24.0) { mut v =>
+    page(s, mut v, 24.0) { mut v =>
         app.look.badge(mut v, "key.horizontal.fill", c)
         app.look.guide(mut v, s.words.with("{0} will refresh its key", [name.clone()]), s.t("Its key changed. It opens the vault only if it holds its part."), c)
         say_button(s, mut v, "go", "Continue", .Primary, true, c, .Sharing { msg: .Refresh { yes: true } })
@@ -52,7 +52,7 @@ pub fn draw_refresh_ask(s: App, mut v: ui.View<Msg>, name: str, c: app.look.Ink)
 
 /// `CheckKeyView`, while it reads the emergency key that stands in for the lost device `name`.
 fn draw_replace_key(s: App, mut v: ui.View<Msg>, name: str, code: bool, c: app.look.Ink) {
-    page(mut v, 24.0) { mut v =>
+    page(s, mut v, 24.0) { mut v =>
         app.look.badged(mut v, "key.fill", s.words.with("Replace {0} with your emergency key", [name.clone()]), s.t(if code { "Enter its passphrase" } else { "Scan its QR, or choose or drop its picture" }), c)
         if s.is_running("key") { ui.kit.spinner(mut v, "busy", 24.0, c.primary) }
         why_not(s, mut v, c)

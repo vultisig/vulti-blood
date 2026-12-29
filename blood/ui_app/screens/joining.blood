@@ -74,7 +74,7 @@ pub fn draw_setup_code(s: App, mut v: ui.View<Msg>, slot: u8, c: app.look.Ink) {
 
 /// `.working` of a setup, with who has joined.
 pub fn draw_joining(s: App, mut v: ui.View<Msg>, title: str, hint: str, c: app.look.Ink) {
-    page(mut v, 24.0) { mut v =>
+    page(s, mut v, 24.0) { mut v =>
         if s.setup_join().joined.is_empty() { ui.kit.spinner(mut v, "busy", 32.0, c.primary) } else { draw_steps(s, mut v, s.setup_join(), c) }
         app.look.guide(mut v, s.t(title), if s.sharing.renaming.step == .Commit || s.sharing.renaming.step == .Last { s.words.with("New name: {0}", [s.sharing.renaming.name.clone()]) } else if hint.is_empty() { "" } else { s.t(hint) }, c)
         say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)

@@ -383,7 +383,7 @@ pub fn keys_section(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
 fn draw_key_form(s: app.App, mut v: ui.View<app.Msg>, removing: u8, c: app.look.Ink) {
     let picture = s.system.keys.picture
     let two = s.open.stored.roster.len() == 2
-    app.page(mut v, 28.0) { mut v =>
+    app.page(s, mut v, 28.0) { mut v =>
         app.look.badge(mut v, if picture { "key.fill" } else { "qrcode" }, c)
         if removing != 0 {
             let name = if cosigner(s, removing) is .Some(r) { r.name.clone() } else { "" }
@@ -422,7 +422,7 @@ fn draw_key_code(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
 
 fn draw_key_making(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     let x = s.system.export
-    app.page(mut v, 24.0) { mut v =>
+    app.page(s, mut v, 24.0) { mut v =>
         app.draw_steps(s, mut v, x.join(), c)
         app.look.guide(mut v, s.t(if x.host { "Making the emergency key" } else { "Making an emergency key" }), "", c)
         app.say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)

@@ -102,7 +102,7 @@ fn why_not(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 }
 
 fn draw_restore(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    page(mut v, 28.0) { mut v =>
+    page(s, mut v, 28.0) { mut v =>
         app.look.badged(mut v, "externaldrive.badge.timemachine", s.t("No vault here"), s.t("Restore it from a backup and your other key"), c)
         why_not(s, mut v, c)
         v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
@@ -115,7 +115,7 @@ fn draw_restore(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 /// `CheckKeyView`, while it reads the restored vault's other key.
 fn draw_other_key(s: App, mut v: ui.View<Msg>, r: app.sharing.Restoring, code: bool, c: app.look.Ink) {
     let picture = !r.first_picture
-    page(mut v, 24.0) { mut v =>
+    page(s, mut v, 24.0) { mut v =>
         app.look.badged(mut v, "checkmark.shield", s.t(if picture { "Your picture key" } else { "Your QR code" }), s.t(if code { "Enter its passphrase" } else if picture { "Choose or drop its image" } else { "Scan the QR you saved, or choose its image" }), c)
         why_not(s, mut v, c)
         if code {

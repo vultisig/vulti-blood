@@ -1,0 +1,40 @@
+namespace app
+
+fn draw_inset_page(s: App, mut v: ui.View<Msg>) {
+    v.col("root", ui.Box.fill()) { mut v =>
+        v.spacer("strip", .Fill, .Fixed { pt: s.tall - s.h })
+        page(s, mut v, 24.0) { mut v =>
+            v.spacer("center", .Fixed { pt: 48.0 }, .Fixed { pt: 48.0 })
+        }
+    }
+}
+
+test "phone forms center in the remaining height without a second title bar" {
+    for os in [app.os.Os.Ios, .Android, .Mac, .Windows, .Linux] {
+        let s = App.new(app.words.Words.english())
+        s.words.os = os
+        s.tall = 500.0
+        s.h = 484.0
+        s.w = 300.0
+        let scene = ui.Scene.open<Msg>(128, s.w, s.tall)
+        let sh = ui.FakeShell {}
+        let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_inset_page)
+        let page_id = ui.key("root").child("page")
+        let area = scene.rect_of(page_id) ?? ui.Rect.zero()
+        let inside = scene.rect_of(page_id.child("mid")) ?? ui.Rect.zero()
+        let field = scene.rect_of(page_id.child("mid").child("center")) ?? ui.Rect.zero()
+        assert area.y == 16.0 && area.h == s.h
+        assert field.h == 48.0
+        let home = s.home_box()
+        if os.phone() {
+            assert inside.h == area.h
+            assert field.y + 24.0 == area.y + area.h / 2.0
+            assert s.title_bar() == 0.0 && home.gap == 8.0 && home.pad.top == 16.0
+            s.h = 800.0
+            assert s.home_box().gap == 20.0 && s.home_box().pad.top == 44.0
+        } else {
+            assert inside.h == s.tall
+            assert s.title_bar() == 16.0 && home.pad.top == 60.0 && home.gap == 20.0
+        }
+    }
+}

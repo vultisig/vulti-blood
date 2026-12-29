@@ -363,7 +363,7 @@ fn way_on(s: App, mut v: ui.View<Msg>, c: app.look.Ink) { if s.key_ends_checked(
 
 /// `PictureMadeElsewhereView`: no way on while the picture is coming, for it takes this screen's place.
 pub fn draw_made_on(s: App, mut v: ui.View<Msg>, by: str, c: app.look.Ink) {
-    page(mut v, 24.0) { mut v =>
+    page(s, mut v, 24.0) { mut v =>
         app.look.badge(mut v, "photo", c)
         app.look.guide(mut v, s.words.with("Picture key made on {0}", [s.called(by)]), "", c)
         if s.sharing.pics.receiving {

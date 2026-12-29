@@ -5,7 +5,7 @@ namespace app
 pub fn draw_share_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let qr = s.sharing.share.code()
     defer std.text.zeroize(mut qr)
-    page(mut v, 24.0) { mut v =>
+    page(s, mut v, 24.0) { mut v =>
         // This device's address is on its way.
         if qr.is_empty() { ui.kit.spinner(mut v, "busy", 32.0, c.primary); say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done); return }
         app.look.guide(mut v, s.t("Scan with their device"), s.t("Only the first time. After that it updates on its own while both have Vulti open"), c)
@@ -44,7 +44,7 @@ fn signed(s: App, mut v: ui.View<Msg>, key: str, en: str, sign: str, on: bool, c
 }
 
 pub fn draw_share_ask(s: App, mut v: ui.View<Msg>, name: str, c: app.look.Ink) {
-    page(mut v, 24.0) { mut v =>
+    page(s, mut v, 24.0) { mut v =>
         app.look.badge(mut v, "person.2.fill", c)
         app.look.guide(mut v, s.words.with("Share with {0}?", [name.clone()]), "", c)
         say_button(s, mut v, "yes", "Share", .Primary, true, c, .Sharing { msg: .AnswerShare { yes: true } })
@@ -53,7 +53,7 @@ pub fn draw_share_ask(s: App, mut v: ui.View<Msg>, name: str, c: app.look.Ink) {
 }
 
 pub fn draw_sharing(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    page(mut v, 24.0) { mut v =>
+    page(s, mut v, 24.0) { mut v =>
         if s.sharing.sending is .Some(p) {
             share_graph(s, mut v, p, c)
             app.look.guide(mut v, if p.files { s.words.with("Sending files to {0}", [p.name.clone()]) } else if p.receiving { s.words.with("Sending to {0}", [p.name.clone()]) } else { s.words.with("Confirm on {0}", [p.name.clone()]) }, "", c)
@@ -63,7 +63,7 @@ pub fn draw_sharing(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 }
 
 pub fn draw_share_end(s: App, mut v: ui.View<Msg>, title: str, good: bool, c: app.look.Ink) {
-    page(mut v, 24.0) { mut v =>
+    page(s, mut v, 24.0) { mut v =>
         if s.sharing.sending is .Some(p) { share_graph(s, mut v, p, c) }
         else { app.look.symbol(mut v, "sign", if good { "checkmark.circle.fill" } else { "xmark.circle.fill" }, 72.0, if good { c.green } else { c.error }) }
         app.look.guide(mut v, title, "", c)
@@ -73,7 +73,7 @@ pub fn draw_share_end(s: App, mut v: ui.View<Msg>, title: str, good: bool, c: ap
 
 /// On the other person's device: "Receiving files", 3 / 5.
 pub fn draw_share_files(s: App, mut v: ui.View<Msg>, done: u64, total: u64, c: app.look.Ink) {
-    page(mut v, 24.0) { mut v =>
+    page(s, mut v, 24.0) { mut v =>
         ui.kit.spinner(mut v, "busy", 32.0, c.primary)
         app.look.guide(mut v, s.t("Receiving files"), "$done / $total", c)
         say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
