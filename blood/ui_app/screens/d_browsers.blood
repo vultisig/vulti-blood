@@ -100,6 +100,7 @@ fn folder_of(s: app.App) -> str { let p = s.system.ssh.path; p[0..p.rfind("/") ?
 pub struct SettingsText {
     title: f32 = app.look.BODY
     detail: f32 = app.look.SMALL
+    callout: f32 = app.look.CALLOUT
 }
 
 pub fn settings_text_active(s: app.App) -> bool {

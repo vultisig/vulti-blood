@@ -199,6 +199,8 @@ test "the Settings detail, document body and footer use independent Android size
     let curve: [u8; 404] = [0u8; 404]
     std.bytes.store_u32_le_slice(mut curve, 40u64, 0x41900000u32)
     assert phone_text_size(curve, 10.0, 10.0) == 18.0
+    std.bytes.store_u32_le_slice(mut curve, 48u64, 0x41b80000u32)
+    assert phone_text_size(curve, 12.0, 12.0) == 23.0
     std.bytes.store_u32_le_slice(mut curve, 52u64, 0x41d00000u32)
     std.bytes.store_u32_le_slice(mut curve, 60u64, 0x41e00000u32)
     assert phone_text_size(curve, 13.0, 13.0) == 26.0

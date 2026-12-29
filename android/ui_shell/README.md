@@ -87,6 +87,17 @@ pressing a row and check that the old press is cancelled. In the new
 layout each row should open its own destination. The headless cases are
 in `blood/ui_app/tests/settings_text_tests.blood`.
 
+Inside Docs, Privacy and Terms, a link has a single name and destination
+even when its caption wraps. Its target is at least 48 dp in both
+directions. Table headings move above their values when two columns
+would leave less than 48 dp for a link. Body text, notes, introductions
+and update dates use separate points on the Android text-size curve.
+Check adjacent links on a phone in split view, including long unbroken
+words. On an assembled Android workspace `$W` with synthetic data, run
+`(cd "$W" && blood test app -k "Android Docs")` for the Android cases in
+`blood/ui_app/tests/help_link_tests.blood`. The Scene checks cover layout,
+names and taps. They do not verify a device screen reader.
+
 Android reports disabled animations when the view attaches or regains focus.
 The app and AutoFill sheet then snap to their final positions, including
 fades and scrolling. Re-enabling animations restores the toolkit defaults.
