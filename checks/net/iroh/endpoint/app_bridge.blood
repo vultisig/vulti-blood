@@ -1,0 +1,103 @@
+/// Test-only entry in the disposable bquic package. The vendored network
+/// handles datagrams, time and handshaking. The app owns stream events
+/// once the two endpoints agree. No host sockets or resolver.
+namespace bquic
+
+priv fn app_flight(mut n: TestNet, mut tx: bquic.iroh_stream.Routes, mut rx: bquic.iroh_stream.EndpointRoutes, node: iroh_node.Node, toward_server: bool) -> bool needs { std.sys.Clock } {
+    for _ in 0..64 {
+        while n.server.event() is .Some((id, event)) {
+            if event is .Opened { .. } {
+                if rx.opened(mut n.server, node, .Sync, id, event, true).is_none() { return false }
+            } else { let _ = rx.event(mut n.server, id, event) }
+        }
+        while n.guests[0].c.event() is .Some(event) {
+            let _ = tx.event(mut n.guests[0].c, event)
+        }
+        let read = if toward_server { rx.input(mut n.server, 2) } else { tx.input(mut n.guests[0].c, 2) }
+        if read == .Finished { return true }
+        if read == .Progress { continue }
+        if read != .Blocked || !step(mut no_chance(), mut n) { return false }
+    }
+    false
+}
+
+priv fn app_reply(mut side: bquic.iroh_server.Established, host: bool, expected: [u8]) -> bool needs { std.sys.Clock } {
+    let end = std.sys.Clock.now().saturating_add(3_000_000_000)
+    let got = false
+    while std.sys.Clock.now() < end {
+        if side.next("local-only", host, 0) is .Some(bytes) {
+            if got || bytes != expected.to_vec() { return false }
+            got = true
+        }
+        if side.over("local-only") { return got }
+        std.sys.Clock.sleep(std.time.nanos(100_000))
+    }
+    false
+}
+
+test "established app frames cross the original in-memory endpoint" {
+    provide { std.sys.Host, std.sys.Threads.Live, std.tasks.PoolTasks } {
+        let n = new_net(test_server_config()?)?
+        defer wipe_net(move n)
+        join(mut n, App {}, Limits {}, 0)?
+        assert run_net(mut no_chance(), mut n, 2000) == []
+        assert n.host.connected.len() == 1 && n.guests[0].c.stats().confirmed
+        let stream = n.guests[0].c.open(.Bidi)?
+        let .Some(hub) = bquic.iroh_stream.Hub.open(bquic.iroh_stream.Limits { nodes: 2, streams: 1, per_stream: 32, total: 32, peer_bytes: 16 }) else { assert false; return }
+        provide { bquic.iroh_stream.QueuedOwner(hub), bquic.iroh_stream.PumpWorker } {
+            let a = iroh_node.start(1)
+            let b = iroh_node.start(1)
+            let left = iroh_node.app_open()
+            defer iroh_node.app_close(left)
+            let right = iroh_node.app_open()
+            defer iroh_node.app_close(right)
+            let ah = iroh_node.app_attach(left, a)
+            let bh = iroh_node.app_attach(right, b)
+            let .Some(ap) = hub.pump(a) else { assert false; return }
+            let .Some(bp) = hub.pump(b) else { assert false; return }
+            let tx = bquic.iroh_stream.Routes.new(ap)
+            let rx = bquic.iroh_stream.EndpointRoutes.new(bp, n.host.connected[0])
+            defer rx.release()
+            let token = iroh_node.app_stopper(left)
+            let sender = scope {
+                let task = fork {
+                    provide { bquic.iroh_stream.QueuedOwner(hub), bquic.iroh_stream.PumpWorker } {
+                        iroh_node.app_dial(left, ah, "loop.invalid", 1, 5000, token)
+                    }
+                }
+                let until = std.sys.Clock.now().saturating_add(3_000_000_000)
+                let joined = false
+                while std.sys.Clock.now() < until {
+                    if hub.next(a) is .Dial { id, peer } {
+                        joined = peer == "loop.invalid" && id.kind() == .Sync && tx.outgoing_path(id, stream, .Some(true))
+                        break
+                    }
+                    std.sys.Clock.sleep(std.time.nanos(100_000))
+                }
+                let handle = std.tasks.Task.join_ok(move task)
+                assert joined
+                handle
+            }
+            iroh_node.app_end(left, token)
+            let .Some(guest) = bquic.iroh_server.Established.open(hub, left, sender, "local-only", false, 2) else { assert false; return }
+            defer { let _ = guest.close() }
+            assert guest.send("local-only", false, 0, [1u8, 2, 3])
+            guest.finish()
+            assert tx.output(mut n.guests[0].c, ap.next_work(32, 3_000_000_000)) == .Progress
+            assert tx.output(mut n.guests[0].c, ap.next_work(32, 3_000_000_000)) == .Finished
+            if !app_flight(mut n, mut tx, mut rx, b, true) { assert false; return }
+            let recipient = iroh_node.app_accept(right, bh, 1)
+            let .Some(host) = bquic.iroh_server.Established.open(hub, right, recipient, "local-only", true, 2) else { assert false; return }
+            defer { let _ = host.close() }
+            assert app_reply(mut host, true, [1u8, 2, 3])
+            assert host.send("local-only", true, 0, [4u8, 5])
+            host.finish()
+            assert rx.output(mut n.server, bp.next_work(32, 3_000_000_000)) == .Progress
+            assert rx.output(mut n.server, bp.next_work(32, 3_000_000_000)) == .Finished
+            assert app_flight(mut n, mut tx, mut rx, b, false)
+            assert app_reply(mut guest, false, [4u8, 5])
+            assert n.faults.is_empty() && n.host.faults.is_empty() && n.guests[0].app.faults.is_empty()
+        }
+        assert hub.close()
+    }
+}
