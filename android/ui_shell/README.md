@@ -95,7 +95,9 @@ With Blood 0.0.25 and a workspace `$W` assembled using Android toolkit
 to check both headless surfaces on Linux. The phone test sends a fresh
 tap to the old Settings target after a cutout change and before redraw.
 It also checks that keyboard focus survives reflow and a synthetic
-accessibility press works again after the new frame. On a test phone,
+accessibility press works again after the new frame. A separate sheet
+case checks size, insets and text changes. Presses wait for the new
+frame while focus changes and Back still pass through. On a test phone,
 try tapping as the keyboard opens, while rotating and on return from the
 background. Only the current visible targets should respond.
 Run `sh android/ui_shell/tests/frame.sh "$W" [scratch-parent]` with a

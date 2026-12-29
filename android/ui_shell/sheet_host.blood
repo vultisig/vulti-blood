@@ -5,7 +5,7 @@ namespace app
 /// Made on one of Java's threads; the one that draws makes a `Lying` of it.
 struct Made { sheet: app.fill.Sheet, folder: str }
 struct Lying { ticket: u64, sheet: app.fill.Sheet, view: ui.android.Surface<app.fill.Tap>, look: Showing, folder: str, wake: SheetWake = .Idle }
-@derive(Copy) struct Showing { edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0, said: bool = true, now: u64 = 0 }
+@derive(Copy) struct Showing { edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0, said: bool = true, now: u64 = 0, layout_pending: bool = false }
 struct Tapped { sheet: app.fill.Sheet, look: Showing, taps: Vec<app.fill.Tap> }
 struct Errands { errand: app.fill.Errand, words: app.words.Words, folder: str }
 struct Back { was: app.fill.Errand, got: app.fill.Brought }
@@ -179,6 +179,28 @@ fn sheet_event(h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) -> Opti
     .Some(r)
 }
 
+// The old controls stay in the scene until frame_with. Cancel the
+// held press now and also reject new activations at those old bounds.
+fn sheet_route<M>(mut scene: ui.Scene<M>, mut look: Showing, ev: ui.engine.HostEvent, text: [u8], scaled: bool) -> bool {
+    if ev.kind == ui.android.EV_EDGES {
+        if phone_edges(mut scene, mut look.edge, text) { look.said = true; look.layout_pending = true }
+        return false
+    }
+    let resize = ev.kind == ui.engine.EV_RESIZE
+    if resize { look.said = true }
+    let w = if resize { ev.a.to_f32() / 16.0 } else { look.w }
+    let h = if resize { ev.b.to_f32() / 16.0 } else { look.h }
+    if scaled || w != look.w || h != look.h {
+        ui.android.cancel(mut scene)
+        scene.invalidate()
+        look.w = w
+        look.h = h
+        look.said = true
+        look.layout_pending = true
+    }
+    ev.kind != ui.android.EV_TEXT_SCALE && !phone_layout_blocks(true, look.layout_pending, ev)
+}
+
 fn sheet_turn(mut d: Lying, h: u64, ev: ui.engine.HostEvent, text: [u8]) -> u32 needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.os.Libc, key_shares.Os, app.phone.Java } {
     let now = seconds()
     let woke = ev.kind == ui.android.EV_EXTERNAL && ev.a == app.phone.WOKE
@@ -196,20 +218,14 @@ fn sheet_turn(mut d: Lying, h: u64, ev: ui.engine.HostEvent, text: [u8]) -> u32 
             } else { d.sheet.over = .Some(.Nothing) }
         }
         d.look.said = true
-    } else if ev.kind == ui.android.EV_TEXT_SCALE {
-        if d.sheet.scale_text(text) {
-            ui.android.cancel(mut d.view.inner.window)
-            d.view.inner.window.invalidate()
-            d.look.said = true
-        }
-    } else if ev.kind == ui.android.EV_EDGES {
-        if phone_edges(mut d.view.inner.window, mut d.look.edge, text) { d.look.said = true }
     } else {
-        if ev.kind == ui.engine.EV_RESIZE { d.look.w = ev.a.to_f32() / 16.0; d.look.h = ev.b.to_f32() / 16.0; d.look.said = true }
-        let t = Tapped { sheet: std.mem.replace(mut d.sheet, app.fill.Sheet.none()), look: d.look, taps: [] }
-        ui.android.route_text_with(mut d.view.inner.window, mut t, ev, text, sheet_picture, sheet_heard)
-        d.sheet = std.mem.replace(mut t.sheet, app.fill.Sheet.none())
-        taps = std.mem.replace(mut t.taps, [])
+        let scaled = ev.kind == ui.android.EV_TEXT_SCALE && d.sheet.scale_text(text)
+        if sheet_route(mut d.view.inner.window, mut d.look, ev, text, scaled) {
+            let t = Tapped { sheet: std.mem.replace(mut d.sheet, app.fill.Sheet.none()), look: d.look, taps: [] }
+            ui.android.route_text_with(mut d.view.inner.window, mut t, ev, text, sheet_picture, sheet_heard)
+            d.sheet = std.mem.replace(mut t.sheet, app.fill.Sheet.none())
+            taps = std.mem.replace(mut t.taps, [])
+        }
     }
     if d.wake != .Finished && (!taps.is_empty() || d.sheet.waits()) { let _ = over_phone(d.folder.clone(), false, mut d.sheet, .Taps { taps: move taps }) }
     if move std.mem.replace(mut d.sheet.errand, .None) is .Some(e) {
@@ -224,6 +240,7 @@ fn sheet_turn(mut d: Lying, h: u64, ev: ui.engine.HostEvent, text: [u8]) -> u32 
         // The tree is made anew by a message alone, and one from outside is said right before the frame, as entry.blood's.
         if said { d.view.inner.send_with(mut t, .Look, { mut x, move m, mut c => { let had = std.mem.replace(mut c, ui.Cmds.new<app.fill.Tap>()); c = sheet_heard(mut x, move m, move had) } }) }
         d.view.frame_with(t, h, sheet_picture)
+        d.look.layout_pending = false
         d.sheet = std.mem.replace(mut t.sheet, app.fill.Sheet.none())
     }
     if d.wake.request(woke, ev.kind == ui.engine.EV_TICK, d.sheet.waits()) {
