@@ -34,7 +34,16 @@ const SAVE_PANEL: u32 = 4
 const PHOTOS_PANEL: u32 = 5
 
 /// A panel that a person has open. Window zero means its selection is on a worker. SECRET: `bytes`, what is to be saved.
-struct Panel { ticket: u64, window: u64, folder: bool, most: u64, bytes: Option<Vec<u8>>, photos: bool = false }
+struct Panel { ticket: u64, window: u64, folder: bool, most: u64, bytes: Option<Vec<u8>>, photos: bool = false, scratch: Vec<u8> = [] }
+// WideCharToMultiByte includes the terminator. Each of up to 32,767
+// UTF-16 units can require three UTF-8 bytes. The shell picks up to 20
+// photos. Reuse the buffer while the native dialog is still pending.
+fn Panel.prepare(mut p: Panel) {
+    if p.scratch.is_empty() {
+        let paths = if p.photos { 20u64 } else { 1u64 }
+        p.scratch = std.Vec.zeroed_u8(32768 * 3 * paths)
+    }
+}
 pub struct Panels { open: Vec<Panel> = [], last: u64 = 0 }
 pub fn Panels.new() -> Panels { Panels {} }
 /// The program ends: what was to be saved is wiped.
@@ -158,9 +167,11 @@ fn from_panel(panels: std.sync.Shared<std.sync.Mutex<Panels>>, ticket: u64, line
         if ready.is_none() { keep_panel(panels, move p) }
         return move ready
     }
-    let out = std.Vec.zeroed_u8(if p.photos { 262144 } else { 4096 })
-    let n = Win32.panel_answer(p.window, mut out)
+    p.prepare()
+    let n = Win32.panel_answer(p.window, mut p.scratch)
     if n == -2 { keep_panel(panels, move p); return .None }
+    let out = std.mem.replace(mut p.scratch, [])
+    defer out.zeroize()
     let path = if n > 0 && n.to_u64() <= out.len() { slashes(std.text.from_utf8_slice(out[0..n.to_u64()]) ?? "") } else { "" }
     if path.is_empty() {
         if move std.mem.replace(mut p.bytes, .None) is .Some(b) { let payload = move b; payload.zeroize() }
