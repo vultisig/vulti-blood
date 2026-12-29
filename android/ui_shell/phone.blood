@@ -363,6 +363,7 @@ fn started(move job: ui_shell.jobs.Job, root: str) -> u64 needs { Java, std.sys.
             .Text { text } => { let t = text; let b = std.bytes.of_str(t); std.text.zeroize(mut t); begin(5, [], move b) }
             x => { x.wipe(); 0 }
         }
+        .Read { image, barcodes: true } => begin(6, big(3200), move image)
         .Pixels { image, side } => begin(6, big(side), move image)
         .Page { pdf, side } => begin(7, big(side), move pdf)
         .Png { pixels } => { let p = move pixels; begin(8, size_of(p), std.mem.replace(mut p.rgba, [])) }

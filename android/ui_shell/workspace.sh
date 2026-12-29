@@ -18,7 +18,8 @@ P
 # Shared screens with Android layout, touch targets and Back (decision 61).
 patch -d "$to/app" -p1 -s < "$here/phone.patch"
 patch -d "$to/app" -p1 -s -F0 < "$here/preview.patch"
-cp "$here/preview.blood" "$here/paste.blood" "$to/app/screens/"
+patch -d "$to/app" -p1 -s -F0 < "$here/licence.patch"
+cp "$here/preview.blood" "$here/paste.blood" "$here/licence.blood" "$to/app/screens/"
 # Keep the desktop menu and bundle language tests when replacing main. Their
 # declarations stay in a test file, outside Android's library.
 { echo 'namespace app'
