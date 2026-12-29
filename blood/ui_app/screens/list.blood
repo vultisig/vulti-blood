@@ -17,7 +17,7 @@ fn lock_width(s: App, mut v: ui.View<Msg>) -> f32 {
 }
 
 fn bar_widths(s: App, lock: f32) -> (f32, f32) {
-    if s.search_alone() { return (0.0, std.num.max(s.w - s.bar_left() - 8.0 - lock - (if s.w < 400.0 { 4.0 } else { 12.0 }), 80.0)) }
+    if s.search_alone() { return (0.0, std.num.max(s.w - s.bar_left() - 8.0 - lock - bar_gap(s, false, false), 80.0)) }
     let filter = s.shown.filter && s.sort != list_model.RETIRED
     let tools: f32 = if s.menus_one() { 36.0 } else if s.items.files { 94.5 } else if filter { 172.0 } else { 134.0 }
     let find: f32 = if s.items.files || !filter { 325.0 } else { 301.0 }
@@ -37,7 +37,7 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
         let filter = s.shown.filter && s.sort != list_model.RETIRED
         let lock = lock_width(s, mut v)
         let widths = bar_widths(s, lock)
-        v.row("top", ui.Box { h: .Fixed { pt: 52.0 }, gap: if tight { 4.0 } else if native && s.menus_one() && widths.0 > 0.0 { 9.0 } else { 12.0 }, align: .Center, pad: ui.Insets { left: s.bar_left(), top: 0.0, right: 8.0, bottom: 0.0 } }) { mut v =>
+        v.row("top", ui.Box { h: .Fixed { pt: 52.0 }, gap: bar_gap(s, native, widths.0 > 0.0), align: .Center, pad: ui.Insets { left: s.bar_left(), top: 0.0, right: 8.0, bottom: 0.0 } }) { mut v =>
             lock_button(s, mut v, tight, c, native, lock)
             if s.search_alone() { search_field(s, mut v, widths.1, c, native); return }
             if !tight {
@@ -102,8 +102,7 @@ fn bare_button(s: App, mut v: ui.View<Msg>, key: str, en: str, pt: f32, c: app.l
 fn lock_button(s: App, mut v: ui.View<Msg>, tight: bool, c: app.look.Ink, native: bool, wide: f32) {
     let t = s.t("Lock")
     v.stack("lock", ui.Box.fixed(wide, 36.0)) { mut v =>
-        let st = v.style(bar_control(c, native))
-        v.button_box("do", t, .Fill, .Fill, st, .Lock)
+        bar_action(s, mut v, t, wide, c, .Lock, false, true, native)
         v.row("face", ui.Box { h: .Fill, align: .Center, justify: if tight { .Center } else { .Start }, pad: ui.Insets { left: if tight { 0.0 } else { 8.0 }, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
             app.look.symbol(mut v, "s", "lock", 17.0, c.primary)
             if !tight { v.spacer("gap", .Fixed { pt: 8.5 }, .Fixed { pt: 1.0 }); app.look.say(mut v, "t", t, app.look.BODY, ui.FACE_MEDIUM, c.primary); v.decorative(); v.spacer("rest", .Fill, .Fixed { pt: 1.0 }) }

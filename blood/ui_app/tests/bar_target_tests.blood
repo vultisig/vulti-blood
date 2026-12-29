@@ -1,0 +1,45 @@
+namespace app
+
+fn draw_bar_targets(s: App, mut v: ui.View<Msg>) {
+    let c = app.look.ink(false)
+    let native = s.words.os == .Ios
+    v.row("bar", ui.Box { h: .Fixed { pt: 52.0 }, align: .Center, gap: bar_gap(s, native, true), pad: ui.Insets { left: s.bar_left(), right: 8.0, top: 0.0, bottom: 0.0 } }) { mut v =>
+        v.stack("first", ui.Box.fixed(36.0, 36.0)) { mut v =>
+            bar_action(s, mut v, "Lock", 36.0, c, .Lock, false, true, native)
+        }
+        v.stack("second", ui.Box.fixed(36.0, 36.0)) { mut v =>
+            bar_action(s, mut v, "Back", 36.0, c, .Up, false, true, native)
+        }
+    }
+}
+
+test "phone toolbar targets meet without moving or stretching the glass faces" {
+    for os in [app.os.Os.Ios, .Android, .Mac, .Windows, .Linux] {
+        let s = App.new(app.words.Words.english())
+        s.words.os = os
+        s.w = 390.0
+        let scene = ui.Scene.open<Msg>(64, s.w, 52.0)
+        let sh = ui.FakeShell {}
+        let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_bar_targets)
+        let a = ui.key("bar").child("first")
+        let b = ui.key("bar").child("second")
+        let face = scene.rect_of(a) ?? ui.Rect.zero()
+        let first = scene.rect_of((if os.phone() { a.child("touch") } else { a }).child("do")) ?? ui.Rect.zero()
+        let other = scene.rect_of((if os.phone() { b.child("touch") } else { b }).child("do")) ?? ui.Rect.zero()
+        assert face.w == 36.0 && face.h == 36.0
+        assert first.y + first.h / 2.0 == 26.0
+        assert first.x + first.w / 2.0 == face.x + 18.0
+        assert first.x >= 0.0 && first.x + first.w <= other.x
+        if os.phone() {
+            let side: f32 = if os == .Ios { 44.0 } else { 48.0 }
+            assert first.w == side && first.h == side
+            assert first.x == 0.0 && first.x + side == other.x
+            let .Some(left) = scene.control(a.child("touch").child("do")) else { assert false; return }
+            let .Some(right) = scene.control(b.child("touch").child("do")) else { assert false; return }
+            assert scene.pick(.Control, 1.0, 26.0) == .Some(left)
+            assert scene.pick(.Control, 22.0, first.y + 1.0) == .Some(left)
+            assert scene.pick(.Control, other.x - 0.5, 26.0) == .Some(left)
+            assert scene.pick(.Control, other.x + 0.5, 26.0) == .Some(right)
+        } else { assert first == face }
+    }
+}

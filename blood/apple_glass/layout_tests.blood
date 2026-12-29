@@ -7,9 +7,10 @@ test "regular toolbar reserves the trailing inset and the six point tools pad" {
     assert b.lock_x == 96.0
 }
 
-test "phone applies safe area once and preserves the four point gap" {
-    let .Some(b) = plan(12.0, 59.0, 390.0, 800.0, 84.0, 36.0, 0.0, 36.0, 36.0, true) else { assert false; return }
-    assert b.left + b.tools_x == 318.0
+test "phone applies safe area once and leaves two four point touch margins" {
+    let .Some(b) = plan(12.0, 59.0, 390.0, 800.0, 4.0, 36.0, 0.0, 36.0, 36.0, true, true) else { assert false; return }
+    assert b.left + b.tools_x == 314.0
+    assert b.tools_x + b.tools_w + 8.0 == b.search_x
     assert b.search_x == 346.0
     assert b.top == 59.0
 }

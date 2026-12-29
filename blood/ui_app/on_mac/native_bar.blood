@@ -50,7 +50,7 @@ fn native_bar(s: App, mut v: ui.View<Msg>, phone: bool, edge: ui.Insets) -> bool
             let lock = lock_width(s, mut v)
             let title = if s.w < 400.0 || s.search_alone() { 0.0 } else { v.measure_text("Vulti Blood", app.look.font(15.0, ui.FACE_SEMIBOLD)) }
             let widths = bar_widths(s, lock)
-            bar = apple_glass.plan(edge.left, y, s.w, s.tall, s.bar_left(), lock, title, widths.0, widths.1, s.menus_one())
+            bar = apple_glass.plan(edge.left, y, s.w, s.tall, s.bar_left(), lock, title, widths.0, widths.1, s.menus_one(), phone)
         } else if page_slots(s, mut v) is .Some(pair) {
             bar = apple_glass.page(edge.left, y, s.w, s.tall, s.bar_left(), pair.0, pair.1)
         }

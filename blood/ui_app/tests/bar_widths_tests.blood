@@ -46,7 +46,7 @@ test "toolbar placement reserves Mac window buttons only on desktop" {
         assert s.bar_left() == (if w < 400.0 { 84.0 } else { 96.0 })
         for os in [app.os.Os.Ios, app.os.Os.Android] {
             s.words.os = os
-            assert s.bar_left() == 4.0
+            assert s.bar_left() == (if os == .Ios { 4.0 } else { 6.0 })
         }
     }
 }

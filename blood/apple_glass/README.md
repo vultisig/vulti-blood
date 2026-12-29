@@ -32,8 +32,13 @@ The Back and More buttons have 36-point faces. For the 460 and 900 point
 Swift login fixtures, a 41-point Edit face and an eight-point gap put the
 button centers at the measured accessibility coordinates. The frames include
 hit padding. The tests check centers only, without comparing rendered pixels.
-iOS uses a four-point leading inset inside the safe area and follows the
-Reduce Motion preference delivered by BloodView.
+On phones, Lock, the compact toolbar buttons and page actions have
+larger touch and accessibility frames around the same 36-point faces.
+On iOS the 44-point targets use a four-point leading inset inside
+the safe area. On Android the 48 dp targets use a six dp inset.
+The gap between the compact buttons accommodates both targets.
+The scene test in `bar_target_tests.blood` checks hits at their edges.
+iOS follows the Reduce Motion preference delivered by BloodView.
 
 Run `blood test apple_glass` in the assembled Apple workspace for geometry.
 This does not exercise the Apple compositor. Verify the following on unsigned
