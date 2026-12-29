@@ -97,13 +97,19 @@ fn words(inside: str, person: str) -> app.words.Words needs { std.sys.Fs } {
     app.words.Words.read(language, json) ?? app.words.Words.english()
 }
 
-/// What the system is asked, on the phone: STAND-IN, the walks' `Desk`, but for what main.m said at the start.
-layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, move version: str): app.host.Host needs { std.sys.Fs, std.os.Libc } {
+/// Native phone requests use the live host. The remaining jobs use the recording Desk.
+layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, move version: str): app.host.Host needs { PhoneLinks, std.sys.Fs, std.os.Libc } {
     fn start(move job: ui_shell.jobs.Job) -> u64 { provide { app.host.Desk(root.clone(), table) } { app.host.Host.start(move job) } }
     fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> { provide { app.host.Desk(root.clone(), table) } { app.host.Host.answer(ticket) } }
     fn leave(ticket: u64) { provide { app.host.Desk(root.clone(), table) } { app.host.Host.leave(ticket) } }
     fn end(move a: ui_shell.jobs.Answer) { provide { app.host.Desk(root.clone(), table) } { app.host.Host.end(move a) } }
     fn now(ask: app.host.Now) -> app.host.Said {
+        if ask is .Site { url } {
+            if PhoneLinks.request(url, false) is .Some(sent) { return if sent { .Yes } else { .No } }
+        }
+        if ask is .Mail { url } {
+            if PhoneLinks.request(url, true) is .Some(sent) { return if sent { .Yes } else { .No } }
+        }
         if ask is .Version { return if version.is_empty() { .No } else { .Text { text: version.clone() } } }
         provide { app.host.Desk(root.clone(), table) } { app.host.Host.now(ask) }
     }
@@ -171,14 +177,14 @@ layer PlainBar: BarMaterial {
 @export("blood_ios_event")
 pub fn phone_event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 {
     provide { std.Unsafe, ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
-        provide { PhoneBar } { event_drawing(h, kind, mods, a, b, now, still, text) }
+        provide { PhoneBar, LiveLinks } { event_drawing(h, kind, mods, a, b, now, still, text) }
     }
 }
 fn event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
-    provide { PlainBar } { event_drawing(h, kind, mods, a, b, now, still, text) }
+    provide { PlainBar, WalkLinks } { event_drawing(h, kind, mods, a, b, now, still, text) }
 }
 
-fn event_drawing(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 needs { BarMaterial, ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
+fn event_drawing(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 needs { BarMaterial, PhoneLinks, ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
     let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns: now }
     let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
     std.hot.with_box_mut<Kept, u32>(at, |mut k: Kept| -> u32 {

@@ -1,0 +1,23 @@
+namespace app
+
+test "iOS web links accept only web addresses" {
+    assert phone_link_allowed("https://example.invalid/path?q=demo", false)
+    assert phone_link_allowed("HTTP://example.invalid", false)
+    for url in ["file:///tmp/example", "mailto:test@example.invalid", "javascript:void(0)", "https://", "http:///test", "https://ex ample.invalid", "vulti:example"] {
+        assert !phone_link_allowed(url, false)
+    }
+}
+
+test "iOS mail links cannot request another scheme or contain raw controls" {
+    assert phone_link_allowed("MAILTO:test@example.invalid?subject=Two%20words", true)
+    for url in ["mailto:", "mailto://example.invalid", "https://example.invalid", "mailto:test\n@example.invalid", "mailto:a b", "tel:123"] {
+        assert !phone_link_allowed(url, true)
+    }
+}
+
+test "headless phone links defer to the recording host" {
+    provide { WalkLinks } {
+        assert PhoneLinks.request("https://example.invalid", false).is_none()
+        assert PhoneLinks.request("mailto:test@example.invalid", true).is_none()
+    }
+}

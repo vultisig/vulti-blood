@@ -15,7 +15,7 @@ EXPERIMENT, for test vaults alone: nothing ships, no cryptographer has read any 
 ```sh
 export BLOOD_SRC=<vultisig/blood with vulti/ui-ios> BLOOD_STD_STORE=<its std>
 ios/ui_shell/workspace.sh $W && cd $W
-blood test app                                                     # 4 tests
+blood test app
 blood build app.phone_walk.main --release -o walk && ./walk $PWD/folder $S/first.txt $S/again.txt      # S=ios/ui_shell/scripts, whole paths
 ```
 
@@ -28,3 +28,10 @@ Set `UI_REV` to a commit in `BLOOD_SRC` or use `UI_TREE` to select a working che
 With `BLOOD_SRC` and `BLOOD_STD_STORE` set, run `sh ios/ui_shell/check/toolkit.sh /path/to/clean-ios-checkout /new/scratch-folder` to compare the pinned and working copies and check rejection of a desktop toolkit.
 
 Run `sh android/ui_shell/tests/worker.sh /tmp ios` from the repository root to exercise the iOS worker with a synthetic stalled read. This checks refusal of the waiting job, cleanup and recovery through the shared disk adapter. It does not test native backgrounding or termination. Thread teardown still waits for outstanding disk calls to return.
+
+Live events open web and mail links through UIKit. Blood checks the scheme,
+asks Foundation to parse the address and checks for a web host and a handler.
+A successful request means UIKit received it. Completion happens later.
+The headless driver records requests without opening an external app.
+On a test device, check Open Site, a mail link with and without a configured
+handler, and return to the app after a successful handoff.

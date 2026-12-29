@@ -1,0 +1,63 @@
+// Live events run on UIKit's main thread. Walks keep the recording Desk.
+namespace app
+
+service PhoneLinks {
+    fn request(address: str, mail: bool) -> Option<bool>
+}
+
+layer WalkLinks: PhoneLinks {
+    fn request(_address: str, _mail: bool) -> Option<bool> { .None }
+}
+
+@derive(Copy)
+@repr(transparent) struct LinkObject { priv raw: u64 }
+
+extern service LinkKit {
+    @objc("sharedApplication") fn shared(cls: objc.ObjcClass) -> LinkObject
+    @objc("stringWithUTF8String:") fn text(cls: objc.ObjcClass, s: std.ffi.CStr) -> Option<LinkObject>
+    @objc("URLWithString:") fn parse(cls: objc.ObjcClass, s: LinkObject) -> Option<LinkObject>
+    @objc("host") fn host(url: LinkObject) -> Option<LinkObject>
+    @objc("length") fn length(s: LinkObject) -> u64
+    @objc("dictionary") fn empty(cls: objc.ObjcClass) -> LinkObject
+    @objc("canOpenURL:") fn available(app: LinkObject, url: LinkObject) -> bool
+    @objc("openURL:options:completionHandler:") fn launch(app: LinkObject, url: LinkObject, options: LinkObject, callback: Option<LinkObject>)
+}
+
+// A shared entry or note cannot choose an arbitrary URL scheme.
+fn phone_link_allowed(address: str, mail: bool) -> bool {
+    if !mail { return ui_shell.open.is_web(address) }
+    if !address.lower().starts_with("mailto:") { return false }
+    let b = std.bytes.of_str(address)
+    if b.len() <= 7 || b[7] == 47 { return false }
+    for c in b { if c <= 32 || c == 127 || c == 34 || c == 60 || c == 62 || c == 92 { return false } }
+    true
+}
+
+fn launch_link(address: str, mail: bool) -> bool needs { LinkKit, objc.Runtime } {
+    if !phone_link_allowed(address, mail) { return false }
+    let .Some(strings) = objc.Runtime.get_class(c"NSString") else { return false }
+    let .Some(urls) = objc.Runtime.get_class(c"NSURL") else { return false }
+    let .Some(dict) = objc.Runtime.get_class(c"NSDictionary") else { return false }
+    let .Some(application) = objc.Runtime.get_class(c"UIApplication") else { return false }
+    let text: Option<LinkObject> = .None
+    provide { std.mem.Arena } {
+        text = try { LinkKit.text(strings, std.ffi.CStr.from_str(address)?) } catch { std.Malformed { .. } => .None }
+    }
+    let .Some(s) = text else { return false }
+    let .Some(url) = LinkKit.parse(urls, s) else { return false }
+    if !mail {
+        let .Some(host) = LinkKit.host(url) else { return false }
+        if LinkKit.length(host) == 0 { return false }
+    }
+    let app = LinkKit.shared(application)
+    if !LinkKit.available(app, url) { return false }
+    // Host.now reports dispatch. UIKit finishes asynchronously.
+    LinkKit.launch(app, url, LinkKit.empty(dict), .None)
+    true
+}
+
+layer LiveLinks: PhoneLinks needs { std.Unsafe, std.os.Libc } {
+    fn request(address: str, mail: bool) -> Option<bool> {
+        provide { LinkKit, objc.Runtime } { .Some(launch_link(address, mail)) }
+    }
+}
