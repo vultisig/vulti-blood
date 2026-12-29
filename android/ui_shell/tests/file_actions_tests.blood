@@ -1,10 +1,12 @@
 namespace app
 
-@derive(Eq) enum Msg { EditFile, OpenFile, Export, AskDelete, Cancel, Save, Items { msg: Pick } }
+@derive(Eq) enum Msg { EditFile, OpenFile, Export, AskDelete, Cancel, Save, Items { msg: Pick }, Sharing { msg: Shared } }
+@derive(Eq) enum Shared { OpenShared { look: bool } }
 @derive(Eq) enum Pick { PreviewRetry { key: str }, PickFile, PickPhotos, TakePhoto }
 const MENU_ADD: u8 = 1
 @derive(Copy, Eq) enum Os { Android, Ios }
 fn Os.desktop(_o: Os) -> bool { false }
+fn Os.apple(o: Os) -> bool { o == .Ios }
 struct Words { os: Os = .Android }
 struct Choice { key: str, name: str, on: bool = true, msg: Msg }
 fn line_of_menu(key: str, name: str, move msg: Msg, _symbol: str) -> Choice { Choice { key: key.clone(), name: name.clone(), msg } }
@@ -19,7 +21,7 @@ fn Open.there(o: Open) -> bool { o.unlocked }
 @derive(Copy, Eq) enum Screen { List, Scanning, CheckScan, KeyOpen, EmergencyPicture, CheckKey { code: bool } }
 @derive(Copy, Eq) enum For { Nothing, Form { what: u8 }, Way, Shot }
 struct Eye { to: For = .Nothing }
-struct Items { eye: Eye = Eye {}, tree: Tree = Tree {}, busy: bool = false, picking: bool = false, files: bool = true, raw: Vec<u8> = [], plain: Vec<u8> = [] }
+struct Items { here: str = "local", looking: bool = false, eye: Eye = Eye {}, tree: Tree = Tree {}, busy: bool = false, picking: bool = false, files: bool = true, raw: Vec<u8> = [], plain: Vec<u8> = [] }
 @derive(Eq) enum Placement { Place { id: str, folder: str } }
 @derive(Eq) enum Task { Items { work: Placement } }
 fn App.close_form(mut s: App) { s.sheet = .None }
@@ -27,9 +29,10 @@ struct App {
     screen: Screen = .List
     todo: Vec<Task> = []
     sheet_no: u64 = 0, menu: u8 = 0, words: Words = Words {}, handset: bool = true, sheet: Sheet = .None, items: Items = Items {}, open: Open = Open {}
-    active: bool = true, save: bool = false, keep: bool = false, actions: Vec<Msg> = []
+    active: bool = true, shared: bool = false, save: bool = false, keep: bool = false, actions: Vec<Msg> = []
     phone_action_pt: f32 = 15.0, wide: f32 = 220.0
 }
+fn App.shared_file(s: App) -> Option<u64> { if s.shared { .Some(0) } else { .None } }
 fn App.file_page(s: App) -> Option<u64> { if s.active { .Some(0) } else { .None } }
 fn App.keeping(s: App) -> bool { s.keep }
 fn App.saving(s: App) -> bool { s.save }
@@ -86,6 +89,9 @@ test "Font changes invalidate taps on an open file or a new file form" {
     assert phone_file_area(s)
     s.active = false
     assert !phone_file_area(s)
+    s.shared = true
+    assert phone_file_area(s)
+    s.shared = false
     s.sheet = .Items { sheet: .File { id: 0 } }
     assert phone_file_area(s)
 }
@@ -175,5 +181,23 @@ test "Try again keeps the preview request key and a full touch target" {
         retry_button(s, mut v, app.look.Ink {}, "preview/9")
         assert v.names == ["Try again"] && v.labels == v.names && v.heights[0] >= 48.0
         assert v.buttons == 1 && v.actions == [Msg.Items { msg: .PreviewRetry { key: "preview/9" } }]
+    }
+}
+
+test "Android shared cards keep Save available without offering an unsupported preview" {
+    for i in 0..4 {
+        let s = App { active: false, shared: true, phone_action_pt: 32.0 }
+        if i == 0 { s.items.here = "" }
+        if i == 1 { s.items.busy = true }
+        if i == 2 { s.items.looking = true }
+        let v = ui.View<Msg> {}
+        shared_button(s, mut v, app.look.Ink {}, s.items.here == "local")
+        assert v.names == ["Save…"] && v.heights[0] >= 48.0
+        assert blocked_shared(s, true) && blocked_shared(s, false) == (i != 3)
+        if i == 3 {
+            assert v.actions == [Msg.Sharing { msg: .OpenShared { look: false } }]
+            s.words.os = .Ios
+            assert !blocked_shared(s, true)
+        } else { assert v.disabled == 1 && v.actions.is_empty() }
     }
 }

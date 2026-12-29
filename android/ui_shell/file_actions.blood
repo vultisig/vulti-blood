@@ -37,7 +37,8 @@ fn phone_import_ready(s: App) -> bool {
 }
 
 fn phone_file_area(s: App) -> bool {
-    phone_file_menu(s) || phone_folder_form(s) || s.file_page().is_some() || s.sheet is .Items { sheet: .File { .. } }
+    phone_file_menu(s) || phone_folder_form(s) || s.file_page().is_some() || s.sheet is .Items { sheet: .File { .. } } ||
+        s.shared_file().is_some()
 }
 
 fn file_action_pad(line: f32) -> f32 { std.num.max(8.0, (48.0 - line) / 2.0) }
