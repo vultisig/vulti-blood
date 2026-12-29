@@ -215,7 +215,10 @@ Pending file operations leave the public labels visible and disable the
 actions. A long translated label can wrap, while Edit, Save and Cancel
 retain their full accessible names if they need an ellipsis. The preview
 also stops accepting taps during an export. Delete still opens the
-existing confirmation. Run
+existing confirmation. Folder Create, Rename and Move to use the same
+font scaling and 48 dp minimum. A stale destination tap cannot close a
+reopened picker. A pending save, a removed destination and the current
+folder all block the move. The row menu still moves directly. Run
 `sh android/ui_shell/tests/file-actions.sh ASSEMBLED_ANDROID [scratch-parent]`
 for a recording-view check. On a phone, change the system font size
 during a press, check long translations and try Back while exporting.

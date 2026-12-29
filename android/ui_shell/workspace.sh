@@ -33,6 +33,7 @@ patch -d "$to" -p1 -s -F0 < "$here/page.patch"
 patch -d "$to" -p1 -s -F0 < "$here/photo.patch"
 patch -d "$to/app" -p1 -s -F0 < "$here/file-actions.patch"
 patch -d "$to/app" -p1 -s -F0 < "$here/file-menu.patch"
+patch -d "$to/app" -p1 -s -F0 < "$here/folder-actions.patch"
 cp "$here/photo.blood" "$here/file_actions.blood" "$to/app/screens/"
 cp "$here/tests/phone_actions_tests.blood" "$to/app/tests/"
 shell=$to/shell/ui_shell
