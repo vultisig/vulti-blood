@@ -1,7 +1,7 @@
 """A desktop of its own for one test, and a person in front of it: Xvfb with openbox, or Sway without a screen; two buses; GNOME Keyring's daemon; stand-ins
 for polkit's authority (its answer is set by the test, and what was asked is counted) and for logind. The person sees by tesseract, and clicks and types as one
 does. Test vaults alone."""
-import os, subprocess as sp, time, tempfile, shutil, re, json, sys
+import os, subprocess as sp, time, tempfile, shutil, re, json, sys, select
 from urllib.parse import quote
 import dbus
 from PIL import Image, ImageChops, ImageOps
@@ -22,8 +22,14 @@ class Desk:
             if os.path.exists(f"{s.T}/{f}"): os.remove(f"{s.T}/{f}")
         open(s.T + "/conf", "w").write('<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd"><busconfig><listen>unix:tmpdir=/tmp</listen>'
             '<auth>EXTERNAL</auth><policy context="default"><allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy></busconfig>')
-        for f in ("bus", "system"): s.start("dbus-daemon", f"--config-file={s.T}/conf", "--nofork", f"--address=unix:path={s.T}/{f}")
-        s.wait(lambda: os.path.exists(s.T + "/bus") and os.path.exists(s.T + "/system"), "buses")
+        # A socket path can exist before listen(). Wait for each daemon's
+        # readiness line so a loaded builder doesn't race the first connection.
+        for f in ("bus", "system"):
+            bus = s.start("dbus-daemon", f"--config-file={s.T}/conf", "--nofork",
+                          f"--address=unix:path={s.T}/{f}", "--print-address=1", stdout=sp.PIPE)
+            if not select.select([bus.stdout], [], [], 15)[0] or not bus.stdout.readline().strip():
+                s.close()
+                raise RuntimeError(f"private {f} bus did not start")
         s.session, s.system = dbus.bus.BusConnection(s.env["DBUS_SESSION_BUS_ADDRESS"]), dbus.bus.BusConnection(s.env["DBUS_SYSTEM_BUS_ADDRESS"])
         if keyring:
             d = s.start("gnome-keyring-daemon", "--foreground", "--unlock", "--components=secrets", stdin=sp.PIPE); d.stdin.write("test-password"); d.stdin.close()
