@@ -3,7 +3,7 @@
 # only the app declarations used by the open-frame test.
 set -eu
 root=$1
-test -f server/qr_tests.blood
+if [ "${2:-}" != --packages ]; then test -f server/qr_tests.blood; fi
 mkdir app key_shares
 sed -n '
 /^namespace app.link$/p
@@ -25,6 +25,7 @@ if grep -E 'mac[.]|secure_session|app[.]call[.]bytes' app/*.blood; then exit 1; 
 sed 's/^namespace shares.sjson$/namespace key_shares.sjson/' "$root/blood/shares/sjson.blood" >key_shares/sjson.blood
 echo 'Package { name: "key_shares", caps: [] }' >key_shares/package.blood
 echo 'Package { name: "app", caps: [], deps: [Dep { name: "key_shares", source: .Path { path: "../key_shares" }, caps: [] }] }' >app/package.blood
+if [ "${2:-}" = --packages ]; then exit 0; fi
 cp "$root/checks/net/iroh/server/consumer_tests.blood" server/
 sed -i '/^    deps:/i\    test_deps: [Dep { name: "app", source: .Path { path: "../app" }, caps: [] }]' server/package.blood
 sed -i 's/"server"/"server", "app", "key_shares"/' workspace.blood
