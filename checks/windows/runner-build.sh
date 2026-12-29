@@ -53,7 +53,7 @@ mkdir -p "$t/bin"; ln -s "$core_bin" "$t/bin/blood"
  bash "$here/keys/build.sh" "$t/ws" "$out/keys-port.exe" > "$t/app.log" 2>&1 || { grep -v '^warning' "$t/app.log" | head -40; exit 1; })
 # The helpers: the installer's, and the same that go where a test's variables say.
 (export PATH=$app_bin:$PATH BLOOD_STD_STORE=$app_store BLOOD_CACHE_DIR=$app_cache; "$root/windows/ui_shell/helpers.sh" "$out/helpers"; IN_THE_APP=false "$root/windows/ui_shell/helpers.sh" "$out/test-helpers")
-[ $ARCH = arm64 ] || for x in vulti.exe helpers/vulti-native-host.exe helpers/vulti-mcp.exe; do n=$("$W/mingw/bin/llvm-objdump" -d --no-show-raw-insn "$out/$x" | awk '/[yz]mm[0-9]/ || ($2 ~ /^v[a-z]/ && /xmm[0-9]/) { n++ } NF > 1 { all++ } END { print (all > 1000 ? n + 0 : "unread") }'); [ "$n" = 0 ] || [ "$BLOOD_CPU" = x86-64-v3 ] || { echo "$x needs AVX: $n places"; exit 1; }; done
+[ $ARCH = arm64 ] || for x in vulti.exe helpers/vulti-native-host.exe helpers/vulti-mcp.exe; do n=$("$W/mingw/bin/llvm-objdump" -d --no-show-raw-insn "$out/$x" | awk '$2 ~ /^vzero(all|upper)$/ || /[yz]mm[0-9]/ || ($2 ~ /^v[a-z]/ && /xmm[0-9]/) { n++ } NF > 1 { all++ } END { print (all > 1000 ? n + 0 : "unread") }'); [ "$n" = 0 ] || [ "$BLOOD_CPU" = x86-64-v3 ] || { echo "$x needs AVX: $n places"; exit 1; }; done
 cp "$SYMBOLS" "$out/symbols.otf"; cp "$root/windows/pkg/vulti.ico" "$out/"
 sh "$root/windows/pkg/extension.sh" "$EXTENSION" "$out/extension"
 if [ -n "${WORDS:-}" ]; then
