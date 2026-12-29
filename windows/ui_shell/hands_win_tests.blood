@@ -117,3 +117,15 @@ test "Windows file operations take the worker route and an abandoned recycle sta
     assert request.n == n && !claim(desk, n, false)
     discard(move request.task)
 }
+
+test "the Windows camera wait observes cancellation without consuming the worker's marker" {
+    let desk = std.sync.Shared.new_mutex<Desk>(Desk {})
+    defer std.sync.Shared.release_mutex<Desk>(move desk)
+    assert pending(desk, FROM + 1)
+    assert take_answer(desk, FROM + 1, true).is_none()
+    assert !pending(desk, FROM + 1) && pending(desk, FROM + 2)
+    assert delivered(desk, FROM + 1, .Cancelled) is .Some(.Cancelled)
+    assert answer(desk, FROM + 1).is_none()
+    desk.with_mutex { mut d => d.closing = true }
+    assert !pending(desk, FROM + 2)
+}

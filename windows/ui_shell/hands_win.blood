@@ -123,6 +123,11 @@ fn claim(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, stop: bool) -> boo
     })
 }
 
+// Observe abandonment without consuming the marker needed by delivered.
+fn pending(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64) -> bool {
+    desk.with_mutex({ mut d => !d.closing && !d.left.contains(n) })
+}
+
 fn work(move h: Hand) needs { app.host.Win32, std.sys.Fs, std.os.Libc, std.sys.Threads, std.sys.Clock, app.device.Codecs, app.camera_win.Mf, app.wifi_win.Wlan } {
     let Hand { line, desk, eye, bell } = move h
     loop {
@@ -136,7 +141,7 @@ fn work(move h: Hand) needs { app.host.Win32, std.sys.Fs, std.os.Libc, std.sys.T
             .Selected { path, most, photos, bytes } => a = read_selected(desk, n, move path, most, photos, move bytes)
             .Job { job } => {
                 if job is .Camera {
-                    let (went, watcher) = move app.camera_win.open(eye, bell)
+                    let (went, watcher) = move app.camera_win.open(eye, bell, || -> bool { pending(desk, n) })
                     a = went
                     let one = move watcher
                     std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| { if move std.mem.replace(mut one, .None) is .Some(w) { d.eyes.push(move w) } })
@@ -196,7 +201,7 @@ fn read_selected(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, move path:
     if photos {
         let all = ui_shell.show.Photos { files: [], missed: 0 }
         for one in path.split("\n") {
-            if desk.with_mutex({ mut d => d.closing || d.left.contains(n) }) {
+            if !pending(desk, n) {
                 for f in mut all.files { f.zeroize() }
                 return .Cancelled
             }
