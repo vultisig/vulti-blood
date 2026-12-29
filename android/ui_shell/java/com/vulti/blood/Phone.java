@@ -156,7 +156,7 @@ final class Phone {
                 case OVER: { FillActivity o = over; String[] p = parts(b); main.post(() -> { if (o != null) o.over(p); }); return yes(true); }
                 case HANDED: return handed.getAndSet(null);
                 case CARDS_ARE: return yes(cardAnswer(a, b));
-                case LENT: { byte[] f = lent.get(read(a).getLong()); return f == null ? null : b.length == 0 ? ByteBuffer.allocate(8).putLong(f.length == 0 && tooLong.contains(read(a).getLong()) ? Long.MAX_VALUE : f.length).array() : tooLong.contains(read(a).getLong()) ? null : f.clone(); }
+                case LENT: return sharedFile(read(a).getLong(), b.length == 0);
                 case START: return start(a[0], Arrays.copyOfRange(a, 1, a.length), b.clone());
                 case ANSWER: return answer(read(a).getLong());
                 case LEAVE: leave(read(a).getLong()); return yes(true);
@@ -316,8 +316,26 @@ final class Phone {
     static boolean checked(String title) { try { return person(title); } catch (InterruptedException e) { return false; } }
 
     /** Files of other apps, by number, for as long as the app may read them. In memory alone. SECRET. */
-    private static final java.util.concurrent.ConcurrentHashMap<Long, byte[]> lent = new java.util.concurrent.ConcurrentHashMap<>();
-    private static final java.util.Set<Long> tooLong = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final java.util.HashMap<Long, byte[]> lent = new java.util.HashMap<>();
+    private static final byte[] tooLong = new byte[0];
+
+    // A timed expiry must not wipe an array while a read is copying it.
+    // No provider I/O or wiping holds the table lock.
+    private static byte[] sharedFile(long n, boolean size) {
+        synchronized (lent) {
+            byte[] f = lent.get(n);
+            if (f == null) return null;
+            if (size) return java.nio.ByteBuffer.allocate(8).putLong(f == tooLong ? Long.MAX_VALUE : f.length).array();
+            return f == tooLong ? null : f.clone();
+        }
+    }
+
+    private static void releaseFile(long n) {
+        byte[] f;
+        synchronized (lent) { f = lent.remove(n); }
+        wipe(f);
+    }
+
     /** At most this many at once (`SHARE_LIMIT`), and of one as much as any vault takes. */
     static final int FILES = 20;
     private static final long FILE_MOST = 256L << 20;
@@ -326,7 +344,7 @@ final class Phone {
         private byte[] message;
         void discard() {
             wipe(message);
-            for (long n : mine) { wipe(lent.remove(n)); tooLong.remove(n); }
+            for (long n : mine) releaseFile(n);
         }
         void publish() {
             offer(message);
@@ -354,14 +372,13 @@ final class Phone {
                 String name = called(u).replace('/', '_');
                 String path = "/lent/" + n + "/" + (name.isBlank() ? "file" : name);
                 b = whole(u, FILE_MOST);
-                if (b == null) tooLong.add(n);
-                lent.put(n, b == null ? new byte[0] : b);
+                synchronized (lent) { lent.put(n, b == null ? tooLong : b); }
+                b = null; // owned by the table
                 batch.mine.add(n);
                 out.add(path);
             } catch (Exception | OutOfMemoryError e) {
                 wipe(b);
-                lent.remove(n);
-                tooLong.remove(n);
+                releaseFile(n);
             }
         }
         if (batch.mine.isEmpty()) return null;

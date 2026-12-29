@@ -70,11 +70,37 @@ cat >>Shares.java <<'JAVA'
     static byte[] frame(String... a) { return a[0].getBytes(); }
     static byte[] take() { return handed.getAndSet(null); }
     static int retained() { return lent.size(); }
+    static void readBeforeExpiry() throws Exception {
+        byte[] original = {1, 2, 3};
+        lent.put(-1L, original);
+        lent.put(-2L, tooLong);
+        lent.put(-3L, new byte[0]);
+        assert java.nio.ByteBuffer.wrap(sharedFile(-1, true)).getLong() == 3;
+        assert java.nio.ByteBuffer.wrap(sharedFile(-2, true)).getLong() == Long.MAX_VALUE;
+        assert java.nio.ByteBuffer.wrap(sharedFile(-3, true)).getLong() == 0;
+        assert sharedFile(-2, false) == null && sharedFile(-3, false).length == 0;
+        byte[] copy;
+        Thread expiry = new Thread(() -> releaseFile(-1));
+        synchronized (lent) {
+            expiry.start();
+            long deadline = System.nanoTime() + 3_000_000_000L;
+            while (expiry.getState() != Thread.State.BLOCKED && expiry.isAlive() && System.nanoTime() < deadline) Thread.sleep(1);
+            assert expiry.getState() == Thread.State.BLOCKED;
+            copy = sharedFile(-1, false);
+        }
+        expiry.join(3000);
+        assert !expiry.isAlive() && sharedFile(-1, false) == null && sharedFile(-1, true) == null;
+        assert java.util.Arrays.equals(original, new byte[3]);
+        assert java.util.Arrays.equals(copy, new byte[]{1, 2, 3});
+        releaseFile(-2);
+        releaseFile(-3);
+    }
     static Intent toMain(ShareActivity a) { return new Intent(); }
     static void beside(Runnable r) { r.run(); }
 }
 class Shares {
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
+        Phone.readBeforeExpiry();
         ShareActivity s = new ShareActivity();
         Intent i=s.intent;
         Uri one=new Uri("content"), two=new Uri("content"), local=new Uri("file");
