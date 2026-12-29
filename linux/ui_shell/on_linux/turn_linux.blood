@@ -47,6 +47,40 @@ fn jpeg_turn(bytes: [u8]) -> u16 {
     1
 }
 
+// The image decoder has validated the raster. Read only top-level
+// metadata, stopping at IEND or the declared RIFF boundary.
+fn image_turn(bytes: [u8]) -> u16 {
+    if bytes.len() < 12 { return 1 }
+    if std.bytes.eq(bytes[0..8], b"\x89PNG\r\n\x1a\n") {
+        let i = 8u64
+        while i + 12 <= bytes.len() {
+            let end = i + 8 + std.bytes.load_u32_be(bytes, i).to_u64()
+            if end + 4 > bytes.len() || std.bytes.eq(bytes[i + 4..i + 8], b"IEND") { break }
+            if std.bytes.eq(bytes[i + 4..i + 8], b"eXIf") { return tiff_turn(bytes[i + 8..end]) }
+            i = end + 4
+        }
+        return 1
+    }
+    if std.bytes.eq(bytes[0..4], b"RIFF") && std.bytes.eq(bytes[8..12], b"WEBP") {
+        let limit = 8 + std.bytes.load_u32_le(bytes, 4).to_u64()
+        if limit > bytes.len() { return 1 }
+        let i = 12u64
+        while i + 8 <= limit {
+            let n = std.bytes.load_u32_le(bytes, i + 4).to_u64()
+            let end = i + 8 + n
+            if end + n % 2 > limit { break }
+            if std.bytes.eq(bytes[i..i + 4], b"EXIF") {
+                let header = n >= 6 && std.bytes.eq(bytes[i + 8..i + 14], b"Exif\0\0")
+                let at = if header { i + 14 } else { i + 8 }
+                return tiff_turn(bytes[at..end])
+            }
+            i = end + n % 2
+        }
+        return 1
+    }
+    jpeg_turn(bytes)
+}
+
 // Transform only the final raster. Its dimensions and byte count have
 // already been checked by image.decode or image.resize.
 fn upright(mut src: image.Image, turn: u16) -> ui_shell.picture.Pixels {

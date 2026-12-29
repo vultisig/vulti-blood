@@ -204,7 +204,7 @@ pub fn let_go(move line: std.sync.Shared<std.sync.Channel<Asked>>, move desk: st
 fn picked(at: linux_shell.ask.Buses, ask: ui_shell.panel.Ask) -> Result<Vec<str>, bool> needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
     let title: str = if ask.message.is_empty() { "Vulti" } else { ask.message.clone() }
     let said = match ask.kind {
-        .Image => linux_shell.portal.open(at, "", title, ask.many, false, [("PNG, JPEG", ["*.png", "*.jpg", "*.jpeg"])], ask.button, ask.folder)
+        .Image => linux_shell.portal.open(at, "", title, ask.many, false, [("PNG, JPEG, GIF, BMP, WebP", ["*.png", "*.jpg", "*.jpeg", "*.gif", "*.bmp", "*.webp"])], ask.button, ask.folder)
         .Csv => linux_shell.portal.open(at, "", title, ask.many, false, [("CSV", ["*.csv", "*.txt"])], ask.button, ask.folder)
         _ => linux_shell.portal.open(at, "", title, ask.many, ask.kind == .Folder, [], ask.button, ask.folder)
     }
