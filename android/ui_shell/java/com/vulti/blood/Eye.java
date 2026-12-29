@@ -28,10 +28,11 @@ import android.widget.FrameLayout;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
- * The camera for the scanner: the back one, its picture in a view over Blood's where Blood has left room, and its frames' brightness for
- * Blood to read a code from. One at a time. No frame is kept, and none is written anywhere.
+ * The camera for the scanner and Take Photo: the back one, its picture in a view over Blood's where Blood has left room, and its frames' brightness for
+ * Blood to read a code from. Take Photo has a JPEG target instead, used only for a single explicit shutter press. No disk output.
  */
 final class Eye {
     /** What {@link #open} came to. */
@@ -45,6 +46,10 @@ final class Eye {
     private final Came came;
     private CameraDevice device;
     private ImageReader frames;
+    private final boolean photo;
+    private volatile CameraCaptureSession session;
+    private boolean frontFacing, drawn, fired;
+    private volatile Consumer<byte[]> pending;
     private Surface preview;
     private volatile boolean streaming;
     private Size size = new Size(1280, 720);
@@ -66,8 +71,9 @@ final class Eye {
     /** Views of Blood that are gone, whose readers wait no more. */
     private static final java.util.HashSet<Long> gone = new java.util.HashSet<>();
 
-    private Eye(Main m, long ticket, Came c) {
+    private Eye(Main m, long ticket, boolean photo, Came c) {
         this.ticket = ticket;
+        this.photo = photo;
         main = m;
         came = c;
         thread.start();
@@ -80,16 +86,16 @@ final class Eye {
     }
 
     /** On the main thread, the person's leave given. */
-    static void open(Main m, long ticket, Came c) {
+    static void open(Main m, long ticket, boolean photo, Came c) {
         stop();
         if (m.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { c.with(Phone.NO); return; }
-        Eye e = now = new Eye(m, ticket, c);
+        Eye e = now = new Eye(m, ticket, photo, c);
         m.over.addView(e.view, new FrameLayout.LayoutParams(1, 1));
         e.view.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
             @Override public void onSurfaceTextureAvailable(SurfaceTexture t, int w, int h) { e.on.post(() -> e.begin(t)); }
             @Override public void onSurfaceTextureSizeChanged(SurfaceTexture t, int w, int h) { e.turn(); }
             @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture t) { return true; }
-            @Override public void onSurfaceTextureUpdated(SurfaceTexture t) {}
+            @Override public void onSurfaceTextureUpdated(SurfaceTexture t) { e.drawn = true; }
         });
         // A half-turn need not change the size of the view.
         m.getSystemService(DisplayManager.class).registerDisplayListener(e.rotation, null);
@@ -111,18 +117,32 @@ final class Eye {
             }
             if (id == null) { failed(); return; }
             CameraCharacteristics c = all.getCameraCharacteristics(id);
+            frontFacing = Integer.valueOf(CameraCharacteristics.LENS_FACING_FRONT).equals(c.get(CameraCharacteristics.LENS_FACING));
             Integer sensor = c.get(CameraCharacteristics.SENSOR_ORIENTATION);
             if (sensor != null) sensorDegrees = sensor;
             // Wide enough for the large codes of an emergency key, small enough for many a second.
             long best = Long.MAX_VALUE;
-            for (Size s : c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP).getOutputSizes(ImageFormat.YUV_420_888)) {
+            var map = c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+            for (Size s : photo ? map.getOutputSizes(SurfaceTexture.class) : map.getOutputSizes(ImageFormat.YUV_420_888)) {
                 long off = Math.abs(1920L * 1080 - (long) s.getWidth() * s.getHeight());
                 if (off < best) { best = off; size = s; }
             }
             t.setDefaultBufferSize(size.getWidth(), size.getHeight());
             main.runOnUiThread(this::turn);
-            frames = ImageReader.newInstance(size.getWidth(), size.getHeight(), ImageFormat.YUV_420_888, 2);
-            frames.setOnImageAvailableListener(r -> { try (Image i = r.acquireLatestImage()) { if (i != null) put(i); } catch (IllegalStateException e) { /* it is closing */ } }, on);
+            if (photo) {
+                Size jpeg = null;
+                long bestStill = Long.MAX_VALUE;
+                for (Size s : map.getOutputSizes(ImageFormat.JPEG)) {
+                    long off = Math.abs(3264L * 2448 - (long) s.getWidth() * s.getHeight());
+                    if (off < bestStill) { bestStill = off; jpeg = s; }
+                }
+                if (jpeg == null) { failed(); return; }
+                frames = ImageReader.newInstance(jpeg.getWidth(), jpeg.getHeight(), ImageFormat.JPEG, 2);
+                frames.setOnImageAvailableListener(this::picture, on);
+            } else {
+                frames = ImageReader.newInstance(size.getWidth(), size.getHeight(), ImageFormat.YUV_420_888, 2);
+                frames.setOnImageAvailableListener(r -> { try (Image i = r.acquireLatestImage()) { if (i != null) put(i); } catch (IllegalStateException e) { /* it is closing */ } }, on);
+            }
             preview = new Surface(t);
             Surface seen = preview, read = frames.getSurface();
             int[] focus = c.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES);
@@ -138,9 +158,10 @@ final class Eye {
                                 try {
                                     CaptureRequest.Builder b = d.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
                                     b.addTarget(seen);
-                                    b.addTarget(read);
+                                    if (!photo) b.addTarget(read);
                                     if (follows) b.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE);
                                     s.setRepeatingRequest(b.build(), null, on);
+                                    session = s;
                                     streaming = true;
                                     tell(Phone.CAMERA_IS);
                                 } catch (Exception e) { failed(); }
@@ -174,6 +195,61 @@ final class Eye {
         if (over || w < 2 || h < 2 || view.getDisplay() == null) return;
         view.setTransform(previewTransform(w, h, size, sensorDegrees, view.getDisplay().getRotation()));
         view.invalidateOutline();
+    }
+
+    // One shutter per session. Main owns pending, timeout, and final delivery.
+    static void shutter(Main owner, long ticket, Consumer<byte[]> reply) {
+        Eye e = now;
+        if (owner == null || e == null || e.main != owner || !owner.cameraVisible() || !current(ticket) ||
+                !e.photo || e.fired || !e.drawn || !e.view.isShown() || e.view.getAlpha() <= 0 || e.view.getDisplay() == null) {
+            reply.accept(null);
+            return;
+        }
+        e.fired = true;
+        e.pending = reply;
+        int rotation = e.view.getDisplay().getRotation();
+        if (!e.view.postDelayed(() -> e.settle(null), 10000) || !e.on.post(() -> e.capture(rotation))) e.settle(null);
+    }
+
+    private void capture(int rotation) {
+        if (pending == null || !current(ticket)) { main.runOnUiThread(() -> settle(null)); return; }
+        try {
+            CaptureRequest.Builder b = device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE);
+            b.addTarget(frames.getSurface());
+            int angle = sensorDegrees + (frontFacing ? 90 : -90) * rotation;
+            b.set(CaptureRequest.JPEG_ORIENTATION, (angle + 360) % 360);
+            session.capture(b.build(), null, on);
+        } catch (Exception error) { main.runOnUiThread(() -> settle(null)); }
+    }
+
+    private void picture(ImageReader reader) {
+        byte[] bytes = null;
+        try (Image i = reader.acquireLatestImage()) {
+            if (i != null && pending != null && current(ticket)) {
+                ByteBuffer jpeg = i.getPlanes()[0].getBuffer();
+                if (jpeg.hasRemaining() && jpeg.remaining() <= 32 * 1024 * 1024) {
+                    // Build the unnamed BYTES reply directly, without a second JPEG copy on main.
+                    bytes = new byte[5 + jpeg.remaining()];
+                    bytes[0] = Phone.BYTES;
+                    jpeg.get(bytes, 5, bytes.length - 5);
+                }
+            }
+        } catch (RuntimeException | OutOfMemoryError error) {
+            if (bytes != null) Arrays.fill(bytes, (byte) 0);
+            bytes = null;
+        }
+        byte[] result = bytes;
+        main.runOnUiThread(() -> settle(result));
+    }
+
+    private void settle(byte[] bytes) {
+        Consumer<byte[]> reply = pending;
+        pending = null;
+        if (reply == null || !current(ticket) || !main.cameraVisible()) {
+            if (bytes != null) Arrays.fill(bytes, (byte) 0);
+            bytes = null;
+        }
+        if (reply != null) reply.accept(bytes);
     }
 
     private void put(Image i) {
@@ -251,6 +327,7 @@ final class Eye {
     private void end() {
         if (over) return;
         over = true;
+        settle(null);
         if (now == this) now = null;
         main.getSystemService(DisplayManager.class).unregisterDisplayListener(rotation);
         main.over.removeView(view);

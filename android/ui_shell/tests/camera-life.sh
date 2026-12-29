@@ -8,6 +8,7 @@ trap 'rm -rf "$d"' EXIT
 cd "$d"
 cat >Test.java <<'JAVA'
 import java.util.Arrays;
+import java.util.function.Consumer;
 import java.nio.ByteBuffer;
 record Size(int getWidth, int getHeight) {}
 record Rect(int left, int top, int right, int bottom) {
@@ -24,7 +25,28 @@ class Matrix {
         this.angle=angle;
     }
 }
-class Image {
+class ImageReader {
+    Image acquireLatestImage() { return new Image(); }
+    Object getSurface() { return this; }
+}
+class CaptureRequest {
+    static final int JPEG_ORIENTATION = 1;
+    static class Builder {
+        int angle;
+        void set(int key, int value) { assert key==JPEG_ORIENTATION; angle=value; }
+        void addTarget(Object target) { assert target instanceof ImageReader; }
+        Builder build() { return this; }
+    }
+}
+class CameraDevice {
+    static final int TEMPLATE_STILL_CAPTURE=2;
+    CaptureRequest.Builder createCaptureRequest(int template) {
+        assert template==TEMPLATE_STILL_CAPTURE;
+        return new CaptureRequest.Builder();
+    }
+}
+class Image implements AutoCloseable {
+    @Override public void close() {}
     static class Plane {
         ByteBuffer getBuffer() { return ByteBuffer.wrap(new byte[]{42}); }
         int getRowStride() { return 1; }
@@ -34,6 +56,7 @@ class Image {
     Plane[] getPlanes() { return new Plane[]{new Plane()}; }
 }
 class Main {
+    void runOnUiThread(Runnable r) { r.run(); }
     boolean shown = true, finishing, destroyed;
     boolean isFinishing() { return finishing; }
     boolean isDestroyed() { return destroyed; }
@@ -60,6 +83,14 @@ class Eye {
         FrameLayout.LayoutParams bounds;
         Rect clip;
         float alpha;
+        boolean shown=true;
+        Runnable timeout;
+        float getAlpha() { return alpha; }
+        boolean isShown() { return shown; }
+        View getDisplay() { return this; }
+        int rotation;
+        int getRotation() { return rotation; }
+        boolean postDelayed(Runnable r, int delay) { assert delay==10000; timeout=r; return true; }
         int outlines;
         void setClipBounds(Rect r) { clip=r; }
         void setLayoutParams(FrameLayout.LayoutParams p) { bounds=p; }
@@ -69,11 +100,23 @@ class Eye {
     final View view = new View();
     float radius;
     static int opened;
-    static void open(Main m, long ticket, Came c) { opened++; now = new Eye(ticket, c); c.with(Phone.CAMERA_IS); }
+    static void open(Main m, long ticket, boolean photo, Came c) { opened++; now = new Eye(ticket, c); now.photo=photo; c.with(Phone.CAMERA_IS); }
     final Main main = new Main();
     final Came came;
     Eye(long ticket, Came callback) { this.ticket=ticket; came=callback; streaming=true; }
-    private void end() { over=true; if (now == this) now=null; }
+    final ImageReader frames = new ImageReader();
+    final CameraDevice device = new CameraDevice();
+    final Eye session=this, on=this;
+    boolean photo;
+    int sensorDegrees=90, captures, angle;
+    Runnable queued;
+    boolean post(Runnable r) { queued=r; return true; }
+    void capture(CaptureRequest.Builder b, Object ignored, Eye on) {
+        assert on==this;
+        captures++;
+        angle=b.angle;
+    }
+    private void end() { over=true; settle(null); if (now == this) now=null; }
 JAVA
 sed -n '
     /^    private static Matrix previewTransform(/,/^    }/p
@@ -84,6 +127,12 @@ sed -n '
     /^    static void stop(Main /,/^    }/p
     /^    private final long ticket;/p
     /^    static void stop(long /,/^    }/p
+    /^    private boolean frontFacing,/p
+    /^    private volatile Consumer<byte\[\]> pending;/p
+    /^    static void shutter(/,/^    }/p
+    /^    private void capture(/,/^    }/p
+    /^    private void picture(/,/^    }/p
+    /^    private void settle(/,/^    }/p
     /^    private void put(Image /,/^    }/p
     /^    interface Came /p
     /^    private volatile boolean over;/p
@@ -108,6 +157,53 @@ cat >>Test.java <<'JAVA'
                 assert width+0.001>=w && height+0.001>=h;
                 assert Math.abs(width-w)<0.001 || Math.abs(height-h)<0.001;
             }
+        }
+    }
+    static boolean nowPhoto() { return now.photo; }
+    static void shots() {
+        long ticket = 4294967310L;
+        Eye e = now = new Eye(ticket, b -> {});
+        java.util.List<byte[]> answers = new java.util.ArrayList<>();
+        e.view.alpha=1;
+        shutter(e.main,ticket,answers::add); // scanner
+        e.photo=true;
+        shutter(e.main,ticket,answers::add); // first preview hasn't arrived
+        e.drawn=true;
+        shutter(e.main,14L,answers::add);
+        shutter(new Main(),ticket,answers::add);
+        e.main.shown=false;
+        shutter(e.main,ticket,answers::add);
+        e.main.shown=true;
+        e.view.alpha=0;
+        shutter(e.main,ticket,answers::add);
+        assert !e.fired && e.queued==null && answers.size()==6 && answers.stream().allMatch(a -> a==null);
+        e.view.alpha=1;
+        shutter(e.main,ticket,answers::add);
+        shutter(e.main,ticket,answers::add); // only one shot in a session
+        assert e.fired && answers.size()==7 && e.captures==0;
+        e.queued.run();
+        assert e.captures==1 && e.angle==90;
+        e.picture(e.frames);
+        e.view.timeout.run();
+        assert answers.size()==8 && Arrays.equals(answers.get(7), new byte[]{10,0,0,0,0,42});
+        for (int n=0;n<6;n++) {
+            e=now=new Eye(ticket+n,b -> {});
+            e.view.rotation=3;
+            e.photo=e.drawn=true;
+            e.view.alpha=1;
+            shutter(e.main,e.ticket,answers::add);
+            if (n==0) e.view.timeout.run();
+            e.queued.run();
+            if (n==0) assert e.captures==0;
+            else assert e.captures==1 && e.angle==180;
+            if (n==1) e.view.timeout.run();
+            if (n==2) e.end();
+            if (n==3) e.main.shown=false;
+            if (n==4) now=new Eye(50,b -> {});
+            if (n==5) e.streaming=false;
+            byte[] late={10,0,0,0,0,9};
+            e.settle(late);
+            assert Arrays.equals(late,new byte[6]) && answers.size()==9+n && answers.get(8+n)==null;
         }
     }
     static void frames() {
@@ -166,7 +262,7 @@ cat >>Test.java <<'JAVA'
     }
 }
 class Phone {
-    static final byte FAILED=1, CAMERA_IS=2;
+    static final byte FAILED=1, CAMERA_IS=2, BYTES=10;
     static Main front;
     static long left;
     static int failed, opened;
@@ -179,51 +275,54 @@ cat >>Test.java <<'JAVA'
     static void requests() {
         Main m=front=new Main();
         left=1;
-        requestCamera(m,1);
+        requestCamera(m,1,false);
         assert m.leave==null;
-        requestCamera(m,2);
+        requestCamera(m,2,false);
         left=2;
         m.answer();
         assert Eye.opened==0 && failed==0;
-        requestCamera(m,3);
+        requestCamera(m,3,false);
         m.shown=false;
         m.answer();
         assert Eye.opened==0 && failed==1;
         m.shown=true;
-        requestCamera(m,4);
+        requestCamera(m,4,false);
         front=new Main();
         m.answer();
         assert Eye.opened==0 && failed==2;
         m=front;
-        requestCamera(m,5);
-        requestCamera(m,6);
+        requestCamera(m,5,false);
+        requestCamera(m,6,false);
         m.answer();
         assert Eye.opened==1 && opened==1 && failed==3;
         m.finishing=true;
-        requestCamera(m,7);
+        requestCamera(m,7,false);
         m.finishing=false;
         m.destroyed=true;
-        requestCamera(m,8);
+        requestCamera(m,8,false);
         assert m.leave==null && failed==5;
         m.destroyed=false;
         m.unavailable=true;
-        requestCamera(m,9);
+        requestCamera(m,9,false);
         assert m.leave==null && m.cameraVisible() && failed==6;
         m.unavailable=false;
-        requestCamera(m,10);
+        requestCamera(m,10,false);
         m.answer();
         assert opened==2 && m.leave==null;
         m.granted=true;
-        requestCamera(m,11);
-        assert opened==3 && m.leave==null;
+        requestCamera(m,11,false);
+        assert opened==3 && m.leave==null && !Eye.nowPhoto();
+        requestCamera(m,12,true);
+        assert opened==4 && Eye.nowPhoto();
     }
 }
 class Test {
     public static void main(String[] args) {
         Phone.requests();
         Eye.frames();
+        Eye.shots();
         Eye.rotations();
-        System.out.println("Camera permission, ownership, cancellation and 64 preview orientations passed");
+        System.out.println("Camera permission, ownership, cancellation, single-shot JPEG and 64 preview orientations passed");
     }
 }
 JAVA
