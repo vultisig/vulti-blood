@@ -1,0 +1,28 @@
+namespace app.link
+
+test "Offline desktop cannot send, consume a frame or report a local route" {
+    provide { Offline("fixture") } {
+        assert Link.name() == "fixture"
+        assert Link.address() is .Some(a) && a.is_empty()
+        Link.dial("sample", "unused")
+        for host in [true, false] {
+            assert !Link.send("sample", host, 0, [1, 2, 3])
+            assert Link.next("sample", host, 0).is_none()
+        }
+        assert Link.over("sample") && Link.not_found("sample")
+        assert Link.way("sample").is_empty()
+        Link.done("sample", .None)
+    }
+}
+
+test "Offline desktop never schedules discovery or acknowledges an automatic connection" {
+    provide { Offline("fixture") } {
+        Link.auto(true, true, 1, true, [(1, "unused")])
+        Link.map_read("unused")
+        Link.keep([("sample", true)])
+        assert Link.met().is_none()
+        assert Link.map_wanted().is_none()
+        assert Link.tried(1) == "no answer"
+        assert Link.over("sample")
+    }
+}

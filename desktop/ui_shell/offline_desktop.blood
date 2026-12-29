@@ -1,0 +1,22 @@
+// Linux and Windows can open a local window even when no transport
+// started. There is no peer, and no filesystem or network capability.
+namespace app.link
+
+pub layer Offline(move called: str): Link {
+    fn name() -> str { called.clone() }
+    fn send(_sid: str, _host: bool, _n: u64, _frame: [u8]) -> bool { false }
+    fn next(_sid: str, _host: bool, _n: u64) -> Option<Vec<u8>> { .None }
+    // Nothing is pending. An empty string denotes no relay address.
+    fn address() -> Option<str> { .Some("") }
+    fn dial(_sid: str, _address: str) {}
+    fn over(_sid: str) -> bool { true }
+    fn not_found(_sid: str) -> bool { true }
+    fn way(_sid: str) -> str { "" }
+    fn auto(_host: bool, _guest: bool, _round: u64, _hurry: bool, _dial: [(u8, str)]) {}
+    fn met() -> Option<(str, bool, u8)> { .None }
+    fn done(_sid: str, _again: Option<u64>) {}
+    fn tried(_id: u8) -> str { "no answer" }
+    fn map_wanted() -> Option<str> { .None }
+    fn map_read(_text: str) {}
+    fn keep(_all: [(str, bool)]) {}
+}

@@ -42,7 +42,7 @@ fn real_app() -> u8 needs { std.sys.Process, std.sys.Stdio, std.sys.Env, std.sys
                     code
                 }
                 // It opens all the same, with no other device in reach.
-                .Err(_) => { say("no network"); provide { app.link.Shelf("", called) } { on_threads(at.own, at.buses, bell, all) } }
+                .Err(_) => { say("no network"); provide { app.link.Offline(called) } { on_threads(at.own, at.buses, bell, all) } }
             }
         }
     }
