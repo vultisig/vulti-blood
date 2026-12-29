@@ -169,7 +169,13 @@ service BarMaterial {
     fn apply(f: Front, mut v: ui.View<Msg>) -> bool
 }
 layer PhoneBar: BarMaterial needs { std.os.Libc, std.Unsafe } {
-    fn apply(f: Front, mut v: ui.View<Msg>) -> bool { native_bar(f.s, mut v, true, f.edge) }
+    fn apply(f: Front, mut v: ui.View<Msg>) -> bool {
+        // Retire attached glass too when the preference changes mid-session.
+        if provide { DisplayKit } { DisplayKit.reduce_transparency() } {
+            return provide { apple_glass.Kit, objc.Runtime } { apple_glass.sync(true, .None) }
+        }
+        native_bar(f.s, mut v, true, f.edge)
+    }
 }
 layer PlainBar: BarMaterial {
     fn apply(_f: Front, mut _v: ui.View<Msg>) -> bool { false }

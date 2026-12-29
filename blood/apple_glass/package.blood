@@ -32,6 +32,8 @@ Package {
             "setCornerRadius:"
             "setFrame:"
             "setUserInteractionEnabled:"
+            "sharedWorkspace"
+            "accessibilityDisplayShouldReduceTransparency"
             "sharedApplication"
             "subviews"
             "superview"

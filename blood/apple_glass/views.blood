@@ -10,6 +10,8 @@ pub extern service Kit {
     @objc("stringWithUTF8String:") priv fn text(c: objc.ObjcClass, s: std.ffi.CStr) -> Object
     @objc("isEqualToString:") priv fn equal(s: Object, t: Object) -> bool
     @objc("sharedApplication") priv fn shared(c: objc.ObjcClass) -> Object
+    @objc("sharedWorkspace") priv fn workspace(c: objc.ObjcClass) -> Object
+    @objc("accessibilityDisplayShouldReduceTransparency") priv fn reduced(w: Object) -> bool
     @objc("windows") priv fn windows(a: Object) -> Object
     @objc("count") priv fn count(a: Object) -> u64
     @objc("objectAtIndex:") priv fn at(a: Object, i: u64) -> Object
@@ -69,6 +71,12 @@ fn surface(phone: bool) -> Option<Object> needs { Kit, objc.Runtime } {
         }
     }
     .None
+}
+
+fn mac_transparency() -> bool needs { Kit, objc.Runtime } {
+    let .Some(cls) = objc.Runtime.get_class(c"NSWorkspace") else { return false }
+    if !Kit.instances_respond(cls, objc.Runtime.sel_register(c"accessibilityDisplayShouldReduceTransparency")) { return false }
+    !Kit.reduced(Kit.workspace(cls))
 }
 
 // Both paths return a retained view. The older material uses the
@@ -187,7 +195,7 @@ pub fn sync(phone: bool, bar: Option<Bar>) -> bool needs { Kit, objc.Runtime } {
     let lock = objc.Runtime.sel_register(c"vultiGlassLock")
     let tools = objc.Runtime.sel_register(c"vultiGlassTools")
     let search = objc.Runtime.sel_register(c"vultiGlassSearch")
-    if Kit.parent(m) is .Some(p) { if bar is .Some(b) {
+    if Kit.parent(m) is .Some(p) { if bar is .Some(b) && (phone || mac_transparency()) {
         let y = if phone || Kit.flipped(p) { b.top + 8.0 } else { b.height - b.top - 44.0 }
         if (!phone || place(m, p, base, true, true, b.left, b.top, b.width, 52.0)) &&
             place(m, p, lock, phone, false, b.left + b.lock_x, y, b.lock_w, 36.0) &&

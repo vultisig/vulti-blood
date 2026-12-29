@@ -11,6 +11,7 @@ fn transfer_screen(screen: Screen) -> bool {
 }
 
 extern service DisplayKit {
+    fn reduce_transparency() -> bool = "UIAccessibilityIsReduceTransparencyEnabled"
     @objc("isIdleTimerDisabled") fn disabled(app: LinkObject) -> bool
     @objc("setIdleTimerDisabled:") fn change(app: LinkObject, on: bool)
 }

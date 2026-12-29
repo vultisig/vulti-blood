@@ -7,6 +7,10 @@ Blood measures the localized labels, draws the content and owns
 the actions and accessibility tree. The package uses the existing Blood objc
 bindings and system frameworks. There are no new third-party runtime packages.
 
+When Reduce Transparency is on, the next live frame removes the material
+views and uses the opaque Blood toolbar. The Mac also uses that toolbar if
+the accessibility setting cannot be queried.
+
 Older systems use native materials. AppKit provides a clipped header material
 through NSVisualEffectView. UIKit provides system ultra-thin material through
 UIBlurEffect. A missing glass selector or failed glass allocation also tries
