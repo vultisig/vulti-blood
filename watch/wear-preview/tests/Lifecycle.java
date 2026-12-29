@@ -26,6 +26,14 @@ public class Lifecycle {
         if (!host.dispatchKeyEvent(new KeyEvent(KeyEvent.KEYCODE_1 + code - 1, KeyEvent.ACTION_DOWN, 0)))
             throw new AssertionError("fixture key not handled");
     }
+    static byte[] sample() {
+        byte[] title = "Helfen?".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] detail = "Bestätigen".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        return java.nio.ByteBuffer.allocate(14 + title.length + detail.length)
+                .order(java.nio.ByteOrder.LITTLE_ENDIAN).put((byte) 0x81).put((byte) 2)
+                .putLong(0x0102030405060708L).putShort((short) title.length).putShort((short) detail.length)
+                .put(title).put(detail).array();
+    }
     public static void main(String[] args) {
         PreviewActivity host = new PreviewActivity();
         host.onCreate(new Bundle());
@@ -65,6 +73,30 @@ public class Lifecycle {
         other.onResume();
         expect(other, 0);
         other.onWindowFocusChanged(true);
+        expect(other, 1);
+        host.presentPreview(sample());
+        expect(host, 0);
+        other.presentPreview(null);
+        other.presentPreview(new byte[0]);
+        other.presentPreview(new byte[399]);
+        expect(other, 1);
+        byte[] record = sample();
+        other.presentPreview(record);
+        BloodView localized = other.content.child;
+        java.util.Arrays.fill(record, (byte) 0);
+        if (localized == null || !java.util.Arrays.equals(localized.initial, sample())
+                || localized.save || localized.parentSave || localized.boost || !localized.focus)
+            throw new AssertionError("localized view did not own its presentation");
+        checks++;
+        other.onWindowFocusChanged(false);
+        other.presentPreview(sample());
+        expect(other, 0);
+        other.onWindowFocusChanged(true);
+        expect(other, 1);
+        other.onPause();
+        other.presentPreview(sample());
+        expect(other, 0);
+        other.onResume();
         expect(other, 1);
         java.lang.System.out.println(checks + " lifecycle checks passed");
     }
