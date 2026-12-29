@@ -1903,3 +1903,31 @@ The traces showed only localhost UDP and two successful child exits.
 Debug had reciprocal byte totals. In release the guest sent 33 more
 bytes than the host received before shutdown. The case checks app
 stream isolation and does not require full socket drain.
+
+## App retry and stream replacement on one endpoint pair
+
+Use --consumer-rejoin in the endpoint harness. The guest test layer
+feeds a numbered device from Link.auto into SyncRetries and maps
+Link.tried into the app's unchanged Tries.note and Tries.keep methods.
+The first dial failure is synthetic. The schedule rejects a poll one
+millisecond before each of two minute boundaries. At each boundary
+the guest dials a new stream on the same live QUIC connection.
+
+The one-slot SyncSessions table reports each met once. The guest
+rejects the old local name, sends a synthetic open error, reports done
+and removes the session through keep. A test helper unpacks the linear
+departure inside its defining namespace. The owner drains the frame,
+FIN and peer reply before reusing the slot. Only the retry scheduler
+sees simulated minutes. The QUIC clocks run at real speed.
+
+No provider is installed. The fixture supplies the guest mapping and
+an inert address in place of discovery. It exercises the app's open
+frame and Inbox list methods in isolation. It does not run app.auto,
+consume a secure session or establish independent wire compatibility.
+The Rust fixture in checks/net/iroh pins iroh 1.7.0 and noq 1.7.0.
+Stage 1 records earlier 0.0.23 results. This run uses Blood peers only.
+
+Patched Linux Blood 0.0.25 passed one case per native mode. Both
+traces showed two child processes using only localhost UDP. Debug
+exchanged 1,500 and 2,529 bytes in opposite directions. Release
+exchanged 1,501 and 2,529. All four send totals matched receives.
