@@ -41,7 +41,7 @@ pub fn Running.numbered(n: u64) -> Option<Running> { let r = ui_shell.cf.at_addr
 pub fn Running.number(r: Running) -> u64 { r.box }
 E
 # The names of Windows that these files call.
-for p in "$to/app/package.blood" "$to/shell/ui_shell/package.blood"; do sed -i '0,/symbols: \[/s//symbols: ["vw_*", "vd_*", "vs_*", "vp_*", "vk_*", "CreateMutexA", "GetLastError", "FindWindowA", "ShowWindow", "SetForegroundWindow", "IsIconic", "CreateEventW", "SetEvent", "ResetEvent", "WaitForSingleObject", /' "$p"; done
+for p in "$to/app/package.blood" "$to/shell/ui_shell/package.blood"; do sed -i '0,/symbols: \[/s//symbols: ["vw_*", "vd_*", "vs_*", "vp_*", "vk_*", "CreateMutexA", "GetLastError", "ShowWindow", "SetForegroundWindow", "IsIconic", "CreateEventW", "SetEvent", "ResetEvent", "WaitForSingleObject", /' "$p"; done
 # A bell is an event of the kernel's here, which Blood's code reaches by a service of its own; on the other systems it is a file of std.os.Libc's. So whoever
 # holds that one is given this one beside it.
 python3 - "$to" <<'P'
