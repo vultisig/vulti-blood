@@ -36,6 +36,7 @@ apply "$here/patches/app-camera-preview.patch" "$to/app" 3
 rm -rf "$to/linux"; mkdir "$to/linux"; cp -R "$here/dbus" "$to/linux/dbus"; cp -R "$here/shell" "$to/linux/linux_shell"
 sed -i 's#"app"\] }#"linux/dbus", "linux/linux_shell", "app"] }#' "$to/workspace.blood"
 cp "$here"/on_linux/*.blood "$to/app/core/"
+cp "$root"/desktop/ui_shell/*.blood "$to/app/core/"
 cp "$here/camera_linux.c" "$to/app/"
 # Earlier Linux hosts support text alone. Keep their paste path without linking a missing function.
 if grep -q '^uint64_t blood_linux_clipboard_png(' "$to/pkg/ui/linux/shell_linux.c"; then

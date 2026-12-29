@@ -26,6 +26,7 @@ VB_FOR=windows "$root/blood/ui_app/workspace.sh" "$to" >&2; to=$(cd "$to" && pwd
 if [ -n "${UI_TREE:-}" ]; then rm -rf "$to/pkg/ui"; cp -R "$BLOOD_SRC/pkg/ui" "$to/pkg/ui"; fi
 # Join, Paste, Take Photo and the desktop shortcuts now come from the shared workspace.
 cp "$here"/*.blood "$to/app/core/"
+cp "$root"/desktop/ui_shell/*.blood "$to/app/core/"
 # Three calls of POSIX in core/ that std has not on Windows (win.blood says what stands in; reports/windows/plan.md asks core/'s owner for a seam).
 sed -i 's/std\.os\.save_atomic(/app.win.save_atomic(/g; s/std\.os\.rmdir(/app.win.rmdir(/g; s/if mode != 384 { std\.os\.fchmod(fd\.borrow()\.raw_fd(), mode)? }; /let _ = mode; /' "$to"/app/core/*.blood
 if grep -nE 'std\.os\.(save_atomic|rmdir|fchmod)\(' "$to"/app/core/*.blood | grep -v '//' >&2; then echo "a call that Windows has not is left" >&2; exit 1; fi
