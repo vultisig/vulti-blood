@@ -353,8 +353,23 @@ fn note_picture_sealed(mut s: App, move files: Vec<vault.entry.FileRef>, fault: 
 }
 
 /// Of the pictures whose lines have none to draw, those that are here.
-fn want_note_pictures(mut s: App, ids: Vec<str>) {
-    for id in ids { if s.entry(id) is .Some(k) { if s.open.contents.entries[k].file is .Some(f) { let g = f.clone(); want_picture(mut s, .Note, g) } } }
+fn want_note_pictures(mut s: App, ids: Vec<str>, only: str = "") {
+    for id in ids {
+        let .Some(k) = s.entry(id) else { continue }
+        let .Some(f) = s.open.contents.entries[k].file else { continue }
+        if !only.is_empty() && picture_key(.Note, f.blob) != only { continue }
+        let g = f.clone()
+        want_picture(mut s, .Note, g)
+    }
+}
+
+// A transfer need not change the note or its entry. Ask only the lines
+// still displaying picture placeholders in the current editor.
+fn retry_note_picture(mut s: App, key: str) {
+    let .Some(t) = s.items.note.text else { return }
+    let want: Vec<str> = []
+    t.relook(.Some(TAP_PICTURE), |x, mut f, mut out| note_looks(s, x, mut f, mut out, mut want))
+    want_note_pictures(mut s, want, key)
 }
 
 // ---------------------------------------------------------------- its looks

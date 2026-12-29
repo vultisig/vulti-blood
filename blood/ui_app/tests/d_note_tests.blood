@@ -360,6 +360,25 @@ test "a note's pictures: from Photos, sealed among the files, drawn in place of 
         assert shown(w.s) == 1 && w.s.items.note.added.len() == 1 && w.s.error.is_empty() && std.text.from_utf8_lossy(app.device.Disk.read("asked/photos") ?? []) == "1"
         let id = w.s.items.note.added[0].clone()
         assert text(w) == "the lamp\n![](vulti:$id)\n" && (named_note(w.s, "the lamp") ?? vault.entry.Entry {}).notes == text(w)
+        // A missing picture arrives without an edit or a change to the
+        // entry. Revisit only its placeholder, leaving selection and text.
+        let .Some(k) = w.s.entry(id) else { assert false; return }
+        let .Some(file) = w.s.open.contents.entries[k].file else { assert false; return }
+        let blob = file.blob.clone()
+        let key_ = "note/$blob"
+        let before = chosen(w)
+        let .Some(fresh) = move app.next_picture(mut w.s) else { assert false; return }
+        let old = move fresh
+        old.rgba.zeroize()
+        assert old.key == key_
+        w.s.items.pictures.none.push(key_.clone())
+        app.items.blob_came(mut w.s, "unrelated")
+        assert w.s.items.pictures.none.contains(key_) && w.s.items.pictures.asked.is_empty()
+        app.items.blob_came(mut w.s, blob)
+        assert w.s.items.pictures.asked.contains(key_) && !w.s.items.pictures.none.contains(key_)
+        w.settle()
+        assert text(w) == "the lamp\n![](vulti:$id)\n" && w.s.items.pictures.fresh.len() == 1
+        assert chosen(w) == before
         // Many lines under it, so that the page is as high as its text.
         typed(mut w, std.text.repeat("\n", 60))
         w.draw()
