@@ -201,9 +201,11 @@ fn opened(begun: [u8]) -> u64 needs { std.sys.Fs, std.sys.Random, std.os.Libc, s
         told: std.sync.Shared.new_mutex<Vec<ui_shell.lock_on.Event>>([])
     }) { .Ok(at) => at, .Err(back) => { ended(move back); return 0 } }
     let s = App.new(words(line[1], line[2]))
+    s.view_root = ui.key("phone").child("in").child("root")
     s.dark = line[3] == "dark"
     provide { app.device.Folder(folder.clone()) } { s.load() }
-    std.hot.box_new<Phone>(Phone { front: Front { s: move s }, view: ui.ios.Surface.new<Msg>(4096, app.look.theme(false)), kept })
+    let theme = app.look.theme(s.dark)
+    std.hot.box_new<Phone>(Phone { front: Front { s: move s }, view: ui.ios.Surface.new<Msg>(4096, theme), kept })
 }
 
 /// What main.m waits on, and calls `wake` for; -1 when too many files are open: then the app looks at each frame.
@@ -284,6 +286,13 @@ pub fn phone_edges<M>(mut scene: ui.Scene<M>, mut edge: ui.Insets, data: [u8]) -
     true
 }
 
+fn phone_theme<M>(mut view: ui.ios.Surface<M>, current: bool, dark: bool) -> bool {
+    if current == dark { return false }
+    view.shell.core.theme = app.look.theme(dark)
+    view.window.invalidate()
+    true
+}
+
 fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, bell: Option<ui_shell.bell.Bell>, notices: std.sync.Shared<std.sync.Mutex<Vec<ui_shell.lock_on.Event>>>) -> u32 needs { BarMaterial, ui.WindowHost, app.notices.Notices, std.os.Libc, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     d.front.s.now = app.device.Now.seconds()
     if ev.kind == END { d.selection.clear(); d.front.s.end_app(); return 0 }
@@ -295,8 +304,12 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
             FOREGROUND => {
                 if d.front.background.advance(d.front.s.in_flow(), true) { queue_lock(notices) }
             }
-            DARK => { d.front.s.dark = true; d.front.s.version += 1 }
-            LIGHT => { d.front.s.dark = false; d.front.s.version += 1 }
+            DARK | LIGHT => {
+                if phone_theme(mut d.view, d.front.s.dark, ev.a == DARK) {
+                    d.front.s.dark = ev.a == DARK
+                    d.front.s.version += 1
+                }
+            }
             _ => ()
         }
         d.front.said = true
