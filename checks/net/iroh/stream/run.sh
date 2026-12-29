@@ -82,15 +82,21 @@ if [ "$target" = iroh_server ]; then
             -e '/^fn frames(/,/^}/p' "$root/blood/net/road/pipe.blood"
     } >server/road.blood
     grep -q '^fn frames(' server/road.blood
-    # The established-session adapter covers the connected frame
-    # methods only. Keep argument and result types aligned with app Link.
+    # Check only the connected methods implemented by each owner.
     sed -n '/^pub service Link {/,/^}/p' "$root/blood/ui_app/core/link.blood" >link
-    for method in send next over way; do
-        grep -F "    fn $method(" link | sed 's/^    //;s/;$//' >api
-        grep -F "pub fn Established.$method(" server/established.blood |
-            sed -E 's/^pub fn Established\.([a-z]+)\((mut )?s: Established, /fn \1(/;s/ needs \{.*$//;s/ \{$//' >adapter
-        cmp api adapter
-    done
+    check_methods() {
+        owner=$1
+        file=$2
+        shift 2
+        for method in "$@"; do
+            grep -F "    fn $method(" link | sed 's/^    //;s/;$//' >api
+            grep -F "pub fn $owner.$method(" "server/$file.blood" |
+                sed -E "s/^pub fn $owner[.]([a-z]+)[(](mut )?[st]: $owner(, )?/fn \1(/;s/ needs \{.*$//;s/ \{$//" >adapter
+            cmp api adapter
+        done
+    }
+    check_methods Established established send next over way
+    check_methods SyncSessions sync_sessions send next over way met done keep
     sed -i 's/"datagram"/"datagram", "server"/' workspace.blood
 fi
 export BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 BLOOD_JOBS=1

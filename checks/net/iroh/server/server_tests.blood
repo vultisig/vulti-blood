@@ -630,13 +630,19 @@ test "established app sessions route by side and consume each frame number once"
 /// Use the actual app-side workers above the UDP workers. Let each
 /// socket owner take short bounded turns until the expected transition.
 priv fn exchange_sessions(hub: iroh_stream.Hub, left: u64, right: u64, sender: u64, bh: u64, mut tx: Client, mut rx: Server, mut c: bquic.Connection, mut e: bquic.Endpoint) -> bool needs { std.sys.Threads, std.sys.Clock, std.sys.Net, std.sys.Poll, iroh_node.Worker } fails { std.sys.IoError } {
-    let sid = "local-only"
-    let .Some(guest) = Established.open(hub, left, sender, sid, false, 3) else { return false }
-    defer { let _ = guest.close() }
-    if guest.way(sid) != "direct" { return false }
+    let clients = SyncSessions.open(hub, left, 1, 3)
+    defer clients.close()
+    if !clients.admit(sender, false, 8) { return false }
+    let .Some((sid, side, device)) = clients.met() else { return false }
+    if side || device != 8 || clients.way(sid) != "direct" { return false }
     tx.path(false)
-    if guest.way(sid) != "relay" || !guest.send(sid, false, 0, [9u8, 8, 7]) || !guest.send(sid, false, 1, []) { return false }
-    guest.finish()
+    if clients.way(sid) != "relay" || !clients.send(sid, false, 0, [9u8, 8, 7]) || !clients.send(sid, false, 1, []) { return false }
+    clients.done(sid, .None)
+    clients.keep([])
+    let .Some(outgoing) = clients.depart() else { return false }
+    let Departing { session: guest, reported, again, .. } = move outgoing
+    defer { let _ = guest.close() }
+    if !reported || again.is_some() { return false }
     let end = std.sys.Clock.now().saturating_add(5_000_000_000)
     loop {
         if std.sys.Clock.now() >= end { return false }
@@ -649,21 +655,24 @@ priv fn exchange_sessions(hub: iroh_stream.Hub, left: u64, right: u64, sender: u
     let .Event { id, event } = rx.step(mut e, 0)? else { return false }
     if rx.admit(mut e, id, event, .Sync, true).is_none() { return false }
     let recipient = iroh_node.app_accept(right, bh, 1)
-    let .Some(host) = Established.open(hub, right, recipient, sid, true, 3) else { return false }
-    defer { let _ = host.close() }
+    let host = SyncSessions.open(hub, right, 1, 3)
+    defer host.close()
+    if !host.admit(recipient, true, 0) { return false }
+    let .Some((remote, accepted, peer)) = host.met() else { return false }
+    if !accepted || peer != 0 { return false }
     let n = 0u64
-    while !host.over(sid) {
+    while !host.over(remote) {
         if std.sys.Clock.now() >= end { return false }
         let .Io { result, .. } = rx.step(mut e, 2_000_000)? else { return false }
         if result.socket_error || result.fault.is_some() { return false }
-        if host.next(sid, true, n) is .Some(bytes) {
+        if host.next(remote, true, n) is .Some(bytes) {
             if n == 0 && bytes != [9, 8, 7] { return false }
             if n == 1 && !bytes.is_empty() { return false }
             n += 1
         }
     }
-    if n != 2 || !host.send(sid, true, 0, [4u8, 5]) { return false }
-    host.finish()
+    if n != 2 || !host.send(remote, true, 0, [4u8, 5]) { return false }
+    host.keep([])
     loop {
         if std.sys.Clock.now() >= end { return false }
         let .Io { result, .. } = rx.step(mut e, 2_000_000)? else { return false }
@@ -681,4 +690,95 @@ priv fn exchange_sessions(hub: iroh_stream.Hub, left: u64, right: u64, sender: u
         }
     }
     got && guest.next(sid, false, 1).is_none()
+}
+
+test "automatic sync keeps separate established sessions and retires their exact generation" {
+    provide { std.sys.Host, std.sys.Threads.Live } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 3, per_stream: 16, total: 48, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let node = iroh_node.start(3)
+            let b = iroh_node.app_open()
+            defer iroh_node.app_close(b)
+            let h = iroh_node.app_attach(b, node)
+            let .Some(p) = hub.pump(node) else { assert false; return }
+            let .Some(a) = node.reserve_incoming(.Sync) else { assert false; return }
+            let .Some(c) = node.reserve_incoming(.Sync) else { assert false; return }
+            let .Some(d) = node.reserve_incoming(.Sync) else { assert false; return }
+            assert p.register(a) && a.offer_incoming() && p.register(c) && c.offer_incoming() && p.register(d) && d.offer_incoming()
+            let first = iroh_node.app_accept(b, h, 1)
+            let second = iroh_node.app_accept(b, h, 1)
+            let third = iroh_node.app_accept(b, h, 1)
+            let table = SyncSessions.open(hub, b, 2, 2)
+            defer table.close()
+            assert !table.admit(0, false, 9) && !table.admit(first, true, 9)
+            assert table.admit(first, false, 9) && !table.admit(first, false, 9)
+            assert table.admit(second, true, 0) && !table.admit(third, false, 7)
+            table.keep([])
+            let .Some((one, host, device)) = table.met() else { assert false; return }
+            assert !host && device == 9 && p.path(a, true) && table.way(one) == "direct"
+            table.keep([(one.clone(), false)])
+            let .Some((two, side, remote)) = table.met() else { assert false; return }
+            assert side && remote == 0 && one != two && table.met().is_none()
+            assert !table.send(one, true, 0, [8u8]) && table.send(one, false, 0, [8u8])
+            assert p.receive(c, [0u8, 0, 0, 1, 5], 1_000_000_000) == .Accepted && p.eof(c)
+            let end = std.sys.Clock.now().saturating_add(3_000_000_000)
+            let got: Option<Vec<u8>> = .None
+            while got.is_none() && std.sys.Clock.now() < end {
+                got = table.next(two, true, 0)
+                if got.is_none() { std.sys.Clock.sleep(std.time.nanos(100_000)) }
+            }
+            assert got == .Some([5u8]) && table.next(one, false, 0).is_none()
+            while !table.over(two) && std.sys.Clock.now() < end { std.sys.Clock.sleep(std.time.nanos(100_000)) }
+            assert table.over(two) && !table.over(one)
+            table.done(one, .Some(42))
+            table.keep([(two.clone(), false)])
+            assert !table.send(one, false, 1, [3u8]) && table.way(one) == ""
+            let .Some(leaving) = table.depart() else { assert false; return }
+            let Departing { session, device: peer, reported, again } = move leaving
+            defer { let _ = session.close() }
+            assert peer == 9 && reported && again == .Some(42)
+            let .Send { batch } = p.next_work(16, 3_000_000_000) else { assert false; return }
+            assert batch.data == [0u8, 0, 0, 1, 8] && p.complete(batch, batch.data.len())
+            let .Finish { id } = p.next_work(16, 3_000_000_000) else { assert false; return }
+            assert id == a && table.admit(third, false, 7)
+            let .Some((three, _, dialled)) = table.met() else { assert false; return }
+            assert three != one && three != two && dialled == 7
+            table.done(one, .Some(90))
+            assert !table.send(one, false, 0, [2u8]) && table.next(one, false, 0).is_none()
+            table.keep([(two.clone(), false)])
+            let .Some(last) = table.depart() else { assert false; return }
+            let Departing { session: other, device: number, reported: seen, .. } = move last
+            let _ = other.close()
+            assert number == 7 && !seen && !p.registered(d) && p.registered(c)
+        }
+        assert hub.close()
+    }
+}
+
+test "automatic sync failed launch returns its slot and never reports a session" {
+    provide { std.sys.Host, std.sys.Threads.Denied } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 1, per_stream: 1, total: 1, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let node = iroh_node.start(1)
+            let b = iroh_node.app_open()
+            defer iroh_node.app_close(b)
+            let h = iroh_node.app_attach(b, node)
+            let .Some(p) = hub.pump(node) else { assert false; return }
+            let table = SyncSessions.open(hub, b, 1, 1)
+            defer table.close()
+            for _ in 0..2 {
+                let .Some(id) = node.reserve_incoming(.Sync) else { assert false; return }
+                assert p.register(id) && id.offer_incoming()
+                let conn = iroh_node.app_accept(b, h, 1)
+                assert !table.admit(conn, true, 0) && table.met().is_none()
+                assert !p.registered(id) && iroh_node.app_stream(b, conn).is_none() && node.live()
+            }
+            let .Some(qr) = node.reserve_incoming(.Qr) else { assert false; return }
+            assert p.register(qr) && qr.offer_incoming()
+            let handle = iroh_node.app_accept(b, h, 0)
+            assert !table.admit(handle, true, 0) && p.registered(qr)
+            iroh_node.app_end(b, handle)
+        }
+        assert hub.close()
+    }
 }

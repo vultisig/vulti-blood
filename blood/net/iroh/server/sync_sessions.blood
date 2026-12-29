@@ -1,0 +1,129 @@
+/// App-thread routing for established automatic-sync streams. One table
+/// per app registry. The socket worker continues to own all transport I/O.
+namespace iroh_server
+
+priv linear struct SyncEntry {
+    conn: u64
+    host: bool
+    device: u8
+    session: Established
+    given: bool = false
+    leaving: bool = false
+    reported: bool = false
+    again: Option<u64> = .None
+}
+
+pub linear struct SyncSessions {
+    priv hub: iroh_stream.Hub
+    priv registry: u64
+    priv limit: u64
+    priv capacity: u64
+    priv entries: Vec<SyncEntry>
+}
+
+pub fn SyncSessions.open(hub: iroh_stream.Hub, registry: u64, limit: u64, capacity: u64) -> SyncSessions {
+    SyncSessions { hub, registry, limit, capacity, entries: Vec.new_linear<SyncEntry>() }
+}
+
+/// The registry allocates handles monotonically and refuses wraparound.
+/// These names are local to this app and never sent to the other device.
+priv fn sync_name(conn: u64) -> str { "auto-iroh-$conn" }
+
+/// A full table, invalid handle or duplicate leaves the stream alone.
+/// Failure after thread startup begins ends that stream via FrameSession.
+pub fn SyncSessions.admit(mut t: SyncSessions, conn: u64, host: bool, device: u8) -> bool needs { std.sys.Clock, std.sys.Threads } {
+    if t.entries.len() >= t.limit || (host && device != 0) { return false }
+    let .Some(id) = iroh_node.app_stream(t.registry, conn) else { return false }
+    if id.kind() != .Sync { return false }
+    for e in t.entries { if e.conn == conn { return false } }
+    let .Some(session) = Established.open(t.hub, t.registry, conn, sync_name(conn), host, t.capacity) else { return false }
+    t.entries.push_linear(SyncEntry { conn, host, device, session: move session })
+    true
+}
+
+pub fn SyncSessions.met(mut t: SyncSessions) -> Option<(str, bool, u8)> {
+    for i in 0..t.entries.len() {
+        if !t.entries[i].given {
+            t.entries[i].given = true
+            return .Some((sync_name(t.entries[i].conn), t.entries[i].host, t.entries[i].device))
+        }
+    }
+    .None
+}
+
+priv fn SyncSessions.slot(t: SyncSessions, sid: str) -> Option<u64> {
+    for i in 0..t.entries.len() {
+        if t.entries[i].given && !t.entries[i].leaving && sync_name(t.entries[i].conn) == sid { return .Some(i) }
+    }
+    .None
+}
+
+pub fn SyncSessions.send(mut t: SyncSessions, sid: str, host: bool, n: u64, frame: [u8]) -> bool {
+    let i = t.slot(sid) ?? return false
+    t.entries[i].session.send(sid, host, n, frame)
+}
+
+pub fn SyncSessions.next(mut t: SyncSessions, sid: str, host: bool, n: u64) -> Option<Vec<u8>> {
+    let i = t.slot(sid) ?? return .None
+    t.entries[i].session.next(sid, host, n)
+}
+
+pub fn SyncSessions.over(mut t: SyncSessions, sid: str) -> bool {
+    let i = t.slot(sid) ?? return false
+    t.entries[i].session.over(sid)
+}
+
+pub fn SyncSessions.way(t: SyncSessions, sid: str) -> str needs { std.sys.Clock } {
+    let i = t.slot(sid) ?? return ""
+    t.entries[i].session.way(sid)
+}
+
+/// Keep the retry hint for the owner. The table does not schedule dials.
+pub fn SyncSessions.done(mut t: SyncSessions, sid: str, again: Option<u64>) {
+    let i = t.slot(sid) ?? return
+    t.entries[i].reported = true
+    t.entries[i].again = again
+}
+
+/// An unannounced connection cannot appear on the app's keep list yet.
+/// Missing entries stop accepting new frames and drain before their FIN.
+pub fn SyncSessions.keep(mut t: SyncSessions, all: [(str, bool)]) {
+    for i in 0..t.entries.len() {
+        if !t.entries[i].given || t.entries[i].leaving { continue }
+        let sid = sync_name(t.entries[i].conn)
+        let kept = false
+        for pair in all { if pair.0 == sid { kept = true; break } }
+        if !kept {
+            t.entries[i].leaving = true
+            t.entries[i].session.finish()
+        }
+    }
+}
+
+/// The owner must finish driving the transport, then close the session.
+/// An explicit done(None) and a missing retry report are distinct.
+pub linear struct Departing {
+    pub session: Established
+    pub device: u8
+    pub reported: bool
+    pub again: Option<u64>
+}
+
+pub fn SyncSessions.depart(mut t: SyncSessions) -> Option<Departing> {
+    for i in 0..t.entries.len() {
+        if !t.entries[i].leaving { continue }
+        let entry = t.entries.swap_remove(i) ?? return .None
+        let SyncEntry { session, device, reported, again, .. } = move entry
+        return .Some(Departing { session: move session, device, reported, again })
+    }
+    .None
+}
+
+/// On shutdown cancel and join all streams still owned by the table.
+pub fn SyncSessions.close(move t: SyncSessions) needs { std.sys.Clock } {
+    let SyncSessions { entries, .. } = move t
+    Vec.drain_with(move entries) { move entry =>
+        let SyncEntry { session, .. } = move entry
+        let _ = session.close()
+    }
+}
