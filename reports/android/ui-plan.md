@@ -6,11 +6,11 @@ The December 27 emulator observations and size figures below belong to the earli
 
 | Area | Current source and Linux evidence | Still needs verification or implementation |
 | --- | --- | --- |
-| Files | Blood pages through text in 32 KiB slices and PDFs one page at a time. Image and PDF previews support pinch and pan. Synthetic tests exercise binary replies, stale results and cleanup. | Device rendering, large media and PDF behavior under memory pressure. |
+| Files | Blood pages through UTF-8 and marked UTF-16 in bounded slices and PDFs one page at a time. Image and PDF previews support pinch and pan. Synthetic tests exercise binary replies, stale results and cleanup. | Device rendering, large media and PDF behavior under memory pressure. |
 | Files actions | Edit, Open, Export, Delete and the folder controls use Android font scaling and 48 dp minimum targets. Eight focused tests cover controls, moves, stale destinations, direct menu moves and cancellation of touches during text reflow. | On a device, check translated labels, system font changes while pressing and Back during a provider action. |
 | Photo capture | The Files action and unlocked card and ID forms open an in-app Camera2 preview. The shutter requests one JPEG. Synthetic callbacks cover cancellation and Activity replacement. | Check live permission changes, rotation, interruption, low light and release of the camera. |
 | Share and save | Accept Android stream extras or ClipData, including styled text. Cancelled shares discard late data. Photo selection uses the available heap to bound replies. JVM tests cover these limits, overlapping expiry and reads, picker tickets and backup replacement. | Real provider grants, interruption and recovery. A third-party provider may leave temporary documents after a failed rename. |
-| Forms | Card AutoFill restores the original form and checks the owner, request and response. The Blood sheet scrolls within the remaining space and consumes Android's font-size curve. | Device split screen, translated actions, keyboard, TalkBack and physical screen capture. The main vault screens still use shared text sizes. |
+| Forms | Card AutoFill restores the original form and checks the owner, request and response. The Blood sheet scrolls within the remaining space and consumes Android's font-size curve. | Device split screen, translated actions, keyboard, TalkBack and physical screen capture. Some main vault screens still use fixed text sizes. |
 | Touch and appearance | Hold to paste into focused toolkit fields and eligible unmasked custom fields. Paste fits above the keyboard. Changed insets cancel a held tap. Main and sheet react to theme and animation settings. | Device keyboard and clipboard behavior, live changes and visual comparison. |
 | Accessibility | For an enabled row with a menu action, the toolkit can now pass TalkBack long-click to Blood. A focused Blood routing test and synthetic Java callbacks passed. | The phone does not publish a reader tree. Decision 55 still applies. Check TalkBack on hardware before claiming access. |
 | Reminders | On Android 13+, Blood records the one-time request only after the current Activity dispatches it. `android/ui_shell/tests/notify.sh` covers 22 synthetic dispatch cases, including a replaced Activity, failed post, cancellation and a pending camera request. | On device, check notification allow and deny, restart, and delivery at the next eligible local 10:00. A dispatch failure leaves the marker unset for a later launch. |
@@ -18,6 +18,48 @@ The December 27 emulator observations and size figures below belong to the earli
 | Wear | An isolated [Wear preview](../../watch/wear-preview/README.md) uses the Blood presentation with synthetic inputs. The SDK host checks and arm64 API 28 fixture link pass. | Live pairing and authorization, wrist and proximity checks, device rendering and timing. The pinned compiler does not list `android-armv7`. |
 
 The phone still needs Android framework bindings. The app has twelve Java source files and one JNI bridge. The toolkit supplies four Java sources and five C host units. These counts exclude Android framework APIs and compiler runtime code. The standalone Wear preview has its own Activity and the shared toolkit host. It does not exercise the paired Kotlin watch package.
+
+### Settings, Help and sheet input
+
+On the Android sources at `ab79a548`, patched Blood 0.0.25 passed
+`blood check app.droid_open app.droid_event app.turn app.system.heard app.items.on app.scan_still`.
+This check predates the following layout changes.
+
+At `73f9cb39` and `33d8759a`, eight focused tests passed with the
+`8b779f47` toolkit, the app's tap-origin patch and synthetic content.
+Settings, About, Docs topics and offline recovery controls were tested
+at 260, 320 and 390 dp, with small, default and large text. The tests
+check wrapped German labels, separate Help and Settings targets,
+48 dp minimum Android button heights and unchanged iOS and macOS
+control sizes. The sheet rejects presses at old coordinates after a
+change to insets, text size or surface size. Tests confirmed that
+focus and Back can still pass while waiting for a new frame.
+
+Use `sh android/ui_shell/tests/motion.sh "$W" [scratch-parent]` for the
+sheet check with an assembled workspace. The app tests are in
+`blood/ui_app/tests/settings_text_tests.blood` and
+`blood/ui_app/tests/help_target_tests.blood`. Physical text shaping,
+rotating while pressing, live font changes and assistive input still
+need device checks. Synthetic accessibility events do not establish
+reader availability.
+
+### Paged text files
+
+At `40b5d351`, the Android viewer and the shared file summary recognize
+the same leading byte order marks. The Android viewer reads UTF-8 and
+explicitly marked UTF-16. A page contains up to 32 KiB of UTF-8 before
+the continuation indicator. Source offsets count the original bytes.
+The selected UTF-16 slice contains at most 10,922 code units, so even
+three-byte UTF-8 characters fit. A surrogate pair or CRLF stays together.
+
+Run `sh android/ui_shell/tests/preview.sh "$W" [scratch-parent]` with
+the assembled phone workspace. All 18 tests executed on Linux using the
+toolkit's secret text field and synthetic worker replies. Five shared
+summary tests passed without Android dependencies. A separate local
+fixture compared whole-file decoding with concatenated page contents
+in 40 boundary cases covering both byte orders. Check scroll position,
+Back, Next and the displayed line breaks with synthetic files on a
+device, including while rotating and after leaving the viewer.
 
 ### Files controls and camera settings
 
