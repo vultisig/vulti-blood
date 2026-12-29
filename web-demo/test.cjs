@@ -199,7 +199,13 @@ async function byReader(t) {
     return n && { name: n.name.value, value: n.value?.value, description: n.description?.value, ...Object.fromEntries((n.properties || []).map(x => [x.name, x.value.value])) }
   }
   const lost = [], find = (d, text) => p.locator(`#${d} .reader`).locator('button:not([disabled])', { hasText: text }).first()
-  const press = async (d, text) => { const b = find(d, text); await b.waitFor({ state: 'attached', timeout: 15000 }); await b.focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(500); if ((await where()).body) lost.push(text) }
+  const press = async (d, text) => {
+    // A worker redraw can outlast the key event. Wait for the reader's
+    // activation and focus handoff before typing or looking for the next control.
+    await find(d, text).press('Enter', { timeout: 15000 })
+    await p.waitForFunction(id => !demo.all[id].pressed, d, { timeout: 60000 })
+    if ((await where()).body) lost.push(text)
+  }
   await press('laptop', 'Add vault'); await press('laptop', 'This computer, a phone')
   await press('laptop', 'Vault name'); let at = await where()
   check('the box has the field\'s name', at.tag === 'INPUT' && at.name === 'Vault name, laptop', at.name); check('and is one for a secret', at.type === 'password')
