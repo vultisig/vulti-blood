@@ -83,3 +83,7 @@ fn Established.heard(mut s: Established) -> bool {
     s.peek()
     s.pending.is_some()
 }
+
+/// Check the buffered event once. A clean FIN is terminal, not silence,
+/// and can still be followed by a reply on the open write half.
+fn Established.silent(mut s: Established) -> bool { !s.heard() && !s.ended }

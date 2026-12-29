@@ -12,6 +12,7 @@ priv enum RetryPhase { Idle, Trying, Active, Failed }
 priv struct RetrySlot {
     target: SyncTarget
     wanted: bool = true
+    superseded: bool = false
     queued: bool = false
     phase: RetryPhase = .Idle
     serial: u64 = 0
@@ -74,7 +75,12 @@ pub fn SyncRetries.update(mut r: SyncRetries, round: u64, local: bool, targets: 
         r.period = if local { 1000 } else { 0 }
         r.hurried = .None
     }
-    for s in mut r.slots { s.wanted = contains_target(targets, s.target) }
+    for s in mut r.slots {
+        s.wanted = contains_target(targets, s.target)
+        // Keep the busy slot to prevent a parallel connection. A later
+        // reappearance must not inherit the old session's retry hint.
+        if s.phase is .Active && (changed || !s.wanted) { s.superseded = true }
+    }
     r.slots.retain { s => s.phase is .Active || !changed && s.wanted }
     for t in targets {
         if !r.slots.any({ s => s.target == t }) { r.slots.push(RetrySlot { target: t }) }
@@ -151,7 +157,7 @@ pub fn SyncRetries.admit(mut r: SyncRetries, attempt: SyncAttempt, mut table: Sy
     r.advance(now_ms)
     if !table.owns(r.registry) || !r.current(attempt) { return false }
     let device = match attempt.target { .Device { id } => id, .Nearby { .. } => 0u8 }
-    if !table.admit(conn, false, device) {
+    if !table.admit_at(conn, false, device, r.now) {
         let _ = r.failed(attempt, now_ms)
         return false
     }
@@ -172,7 +178,8 @@ pub fn SyncRetries.retire(mut r: SyncRetries, mut leaving: Departing, now_ms: u6
         s.phase = .Idle
         s.since = r.now
         s.conn = 0
-        if !s.wanted {
+        if s.superseded {
+            s.superseded = false
             s.delay = .Some(0)
         } else if s.target is .Nearby { .. } {
             if leaving.reported {
