@@ -40,3 +40,13 @@ pub fn Connection.sent(mut c: Connection, mut batch: Batch, count: u64, now: std
 pub fn Endpoint.sent(mut e: Endpoint, mut batch: Batch, count: u64, now: std.time.Instant) {
     e.connection.sent(mut batch, count, now)
 }
+
+pub fn Connection.has_events(c: Connection) -> bool { !c.events.is_empty() }
+pub fn Endpoint.has_events(e: Endpoint) -> bool { e.connection.has_events() }
+
+pub fn Endpoint.deadline(e: Endpoint) -> Option<std.time.Instant> {
+    e.connection.deadline()
+}
+pub fn Endpoint.expire(mut e: Endpoint, now: std.time.Instant) {
+    e.connection.expire(now)
+}

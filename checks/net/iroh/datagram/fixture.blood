@@ -8,6 +8,9 @@ pub struct Trace {
     pub sent_count: u64 = 0
     pub retries: u64 = 0
     pub stale: bool = false
+    pub alarm: Option<std.time.Instant> = .None
+    pub expiries: u64 = 0
+    pub pending: bool = false
 }
 
 pub linear struct Endpoint { pub trace: Trace }
@@ -64,4 +67,28 @@ pub fn Connection.sent(mut c: Connection, mut batch: Batch, count: u64, now: std
 }
 pub fn Endpoint.sent(mut e: Endpoint, mut batch: Batch, count: u64, now: std.time.Instant) {
     ack(mut e.trace, mut batch, count)
+}
+
+pub fn Connection.has_events(c: Connection) -> bool { c.trace.pending }
+pub fn Endpoint.has_events(e: Endpoint) -> bool { e.trace.pending }
+
+pub fn Connection.deadline(c: Connection) -> Option<std.time.Instant> {
+    c.trace.alarm
+}
+pub fn Endpoint.deadline(e: Endpoint) -> Option<std.time.Instant> {
+    e.trace.alarm
+}
+
+priv fn expired(mut state: Trace, now: std.time.Instant) {
+    let .Some(due) = state.alarm else { assert false; return }
+    assert due.ns <= now.ns
+    state.expiries += 1
+    state.pending = true
+}
+
+pub fn Connection.expire(mut c: Connection, now: std.time.Instant) {
+    expired(mut c.trace, now)
+}
+pub fn Endpoint.expire(mut e: Endpoint, now: std.time.Instant) {
+    expired(mut e.trace, now)
 }

@@ -86,3 +86,53 @@ test "a borrowed UDP descriptor wakes its owner and can be deregistered before c
         std.sys.Poll.deregister_fd(mut poller, b.borrow()) catch { _ => { assert false; return } }
     }
 }
+
+test "driver preserves pending events and wakes on an earlier server deadline" {
+    provide { std.sys.Host } {
+        let d = Driver.bind(std.sys.SocketAddr.localhost(0))?
+        defer d.close()
+        let e = bquic.server()
+        defer e.release()
+        e.trace.pending = true
+        e.trace.alarm = .Some(std.time.Instant { ns: std.sys.Clock.now() })
+        let pending = d.server(mut e, 2_000_000_000)?
+        assert pending.events && !pending.expired && e.trace.expiries == 0
+        e.trace.pending = false
+        let due = d.server(mut e, 2_000_000_000)?
+        assert due.events && due.expired && e.trace.expiries == 1
+        e.trace.pending = false
+        let stale = d.server(mut e, 0)?
+        assert stale.idle() && e.trace.expiries == 1
+        e.trace.alarm = .Some(std.time.Instant { ns: std.sys.Clock.now() + 5_000_000 })
+        let timer = std.time.Timer.start()
+        let later = d.server(mut e, 2_000_000_000)?
+        assert later.expired && later.events && e.trace.expiries == 2
+        assert timer.elapsed_ns() < 1_000_000_000
+    }
+}
+
+test "driver disarms writable readiness after a blocked turn and wakes for shutdown" {
+    provide { std.sys.Host } {
+        let d = Driver.bind(std.sys.SocketAddr.localhost(0))?
+        errdefer d.close()
+        let c = bquic.client()
+        defer c.release()
+        let wake = d.waker()?
+        defer wake.release()
+        let blocked = Turn {}
+        d.after_send(mut blocked, Transfer { count: 0, status: .WouldBlock })?
+        let available = d.client(mut c, 2_000_000_000)?
+        assert available.writable && !available.socket_error
+        let idle = d.client(mut c, 0)?
+        assert idle.idle()
+        wake.wake()
+        let app = d.client(mut c, 2_000_000_000)?
+        assert app.woke && !app.writable && !app.expired
+        c.trace.alarm = .Some(std.time.Instant { ns: std.sys.Clock.now() })
+        let due = d.client(mut c, 0)?
+        assert due.events && due.expired && c.trace.expiries == 1
+        d.close()
+        assert wake.is_closed()
+        wake.wake()
+    }
+}
