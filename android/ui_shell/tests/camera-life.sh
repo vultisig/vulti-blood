@@ -32,11 +32,12 @@ cat >>Test.java <<'JAVA'
 class Eye {
     static int opened;
     static void open(Main m, long ticket, Came c) { opened++; now = new Eye(ticket, c); c.with(Phone.CAMERA_IS); }
+    final Main main = new Main();
     final Came came;
-    Eye(long ticket, Came callback) { this.ticket=ticket; came=callback; }
+    Eye(long ticket, Came callback) { this.ticket=ticket; came=callback; streaming=true; }
     private void end() { over=true; if (now == this) now=null; }
 JAVA
-sed -n '/^    private final long ticket;/p; /^    static void stop(long /,/^    }/p; /^    private void put(Image /,/^    }/p; /^    interface Came /p; /^    private volatile boolean over;/p; /^    private boolean told;/p; /^    private static volatile Eye now;/p; /^    private static byte\[\] last;/p; /^    private void tell(/p; /^    private void publish(/,/^    }/p' "$src/Eye.java" >>Test.java
+sed -n '/^    private volatile boolean streaming;/p; /^    static boolean current(long /,/^    }/p; /^    static void stop(Main /,/^    }/p; /^    private final long ticket;/p; /^    static void stop(long /,/^    }/p; /^    private void put(Image /,/^    }/p; /^    interface Came /p; /^    private volatile boolean over;/p; /^    private boolean told;/p; /^    private static volatile Eye now;/p; /^    private static byte\[\] last;/p; /^    private void tell(/p; /^    private void publish(/,/^    }/p' "$src/Eye.java" >>Test.java
 cat >>Test.java <<'JAVA'
     static void frames() {
         byte[] first = {1}, next = {2}, stale = {3}, late = {4};
@@ -48,12 +49,19 @@ cat >>Test.java <<'JAVA'
         Eye after=now=new Eye(4294967303L, b -> replies[0]++);
         before.publish(stale);
         assert stale[0]==0 && next==last && next[0]==2;
+        stop(before.main);
+        assert current(4294967303L) && !current(7);
         stop(7);
         assert now==after && !after.over;
         after.put(new Image());
         assert Arrays.equals(last, new byte[]{0,0,0,1, 0,0,0,1, 0,0,0,1, 0,0,0,1, 0,0,0,7, 42});
         assert next[0]==0;
         byte[] current=last;
+        after.streaming=false;
+        assert !current(4294967303L);
+        byte[] offline={11};
+        after.publish(offline);
+        assert offline[0]==0 && last==current;
         stop(4294967303L);
         assert now==null && after.over;
         after.publish(late);
@@ -61,6 +69,9 @@ cat >>Test.java <<'JAVA'
         before.tell(Phone.CAMERA_IS);
         before.tell(Phone.FAILED);
         assert replies[0]==1;
+        Eye latest=now=new Eye(31, b -> {});
+        stop(latest.main);
+        assert now==null && latest.over && !current(31);
     }
 }
 class Phone {

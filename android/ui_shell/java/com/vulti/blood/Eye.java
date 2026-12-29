@@ -43,6 +43,8 @@ final class Eye {
     private final Came came;
     private CameraDevice device;
     private ImageReader frames;
+    private Surface preview;
+    private volatile boolean streaming;
     private Size size = new Size(1280, 720);
     private float radius;
     private volatile boolean over;
@@ -84,7 +86,7 @@ final class Eye {
     }
 
     private void tell(byte what) { if (!told) { told = true; came.with(what); } }
-    private void failed() { tell(Phone.FAILED); main.runOnUiThread(this::end); }
+    private void failed() { streaming = false; tell(Phone.FAILED); main.runOnUiThread(this::end); }
 
     private void begin(SurfaceTexture t) {
         if (over) return;
@@ -107,7 +109,8 @@ final class Eye {
             main.runOnUiThread(this::turn);
             frames = ImageReader.newInstance(size.getWidth(), size.getHeight(), ImageFormat.YUV_420_888, 2);
             frames.setOnImageAvailableListener(r -> { try (Image i = r.acquireLatestImage()) { if (i != null) put(i); } catch (IllegalStateException e) { /* it is closing */ } }, on);
-            Surface seen = new Surface(t), read = frames.getSurface();
+            preview = new Surface(t);
+            Surface seen = preview, read = frames.getSurface();
             int[] focus = c.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES);
             boolean follows = focus != null && Arrays.stream(focus).anyMatch(x -> x == CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE);
             all.openCamera(id, new CameraDevice.StateCallback() {
@@ -124,6 +127,7 @@ final class Eye {
                                     b.addTarget(read);
                                     if (follows) b.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE);
                                     s.setRepeatingRequest(b.build(), null, on);
+                                    streaming = true;
                                     tell(Phone.CAMERA_IS);
                                 } catch (Exception e) { failed(); }
                             }
@@ -149,7 +153,7 @@ final class Eye {
     }
 
     private void put(Image i) {
-        if (over || now != this) return;
+        if (over || !streaming || now != this) return;
         Image.Plane p = i.getPlanes()[0];
         ByteBuffer b = p.getBuffer();
         ByteBuffer out = ByteBuffer.allocate(20 + b.remaining());
@@ -160,7 +164,7 @@ final class Eye {
     /** A callback copying a frame may race with stop or a replacement session. */
     private void publish(byte[] out) {
         synchronized (Eye.class) {
-            if (over || now != this) { Arrays.fill(out, (byte) 0); return; }
+            if (over || !streaming || now != this) { Arrays.fill(out, (byte) 0); return; }
             if (last != null) Arrays.fill(last, (byte) 0);
             last = out;
             Eye.class.notifyAll();
@@ -190,6 +194,16 @@ final class Eye {
         e.view.setAlpha(1);
     }
 
+    // A decode may finish after Camera2 reported a disconnection but
+    // before the main thread removed this preview.
+    static boolean current(long ticket) {
+        Eye active = now;
+        return active != null && active.ticket == ticket && active.streaming && !active.over;
+    }
+    static void stop(Main owner) {
+        Eye active = now;
+        if (active != null && active.main == owner) active.end();
+    }
     // Closing a previous scanner must not end its replacement.
     static void stop(long ticket) {
         Eye active = now;
@@ -205,6 +219,7 @@ final class Eye {
             tell(Phone.FAILED);
             if (device != null) device.close();
             if (frames != null) frames.close();
+            if (preview != null) preview.release();
             thread.quitSafely();
         });
         synchronized (Eye.class) { if (last != null) Arrays.fill(last, (byte) 0); last = null; }

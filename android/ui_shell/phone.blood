@@ -49,6 +49,7 @@ const HANDED: i32 = 45
 const LENT: i32 = 46
 const CARDS_ARE: i32 = 47
 const FELT: i32 = 48
+const CAMERA_CURRENT: i32 = 49
 
 /// What `EV_EXTERNAL` says: an answer is there; the time asked for by `wake` is over; the app is no longer in front; it is again.
 pub const RANG: i32 = 1
@@ -374,6 +375,11 @@ pub layer Handset(move root: str, desk: std.sync.Shared<std.sync.Mutex<Desk>>): 
             .CameraSees { camera, .. } => {
                 let ticket = camera.android_ticket()
                 let .Some(t) = std.sync.Shared.with_mutex<Desk, Option<str>>(desk, |mut d: Desk| -> Option<str> { d.take_scan(ticket) }) else { return .No }
+                if asked(CAMERA_CURRENT, big(ticket), []).is_none() {
+                    let stale = move t
+                    std.text.zeroize(mut stale)
+                    return .No
+                }
                 // A passkey sign-in code: Android's to answer.
                 if t.upper().starts_with("FIDO:/") { let _ = asked(PASSKEY, std.bytes.of_str(t.trim()), []); return .No }
                 .Text { text: t }

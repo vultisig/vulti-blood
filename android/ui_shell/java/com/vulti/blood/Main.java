@@ -75,7 +75,7 @@ public final class Main extends Activity {
     /** Leaving the app locks the vault, as the app does; Blood knows what it is in the middle of. */
     @Override protected void onStop() {
         shown = false;
-        Eye.stop();
+        Eye.stop(this);
         if (!isChangingConfigurations() && leave == null && !Phone.picking(this)) Phone.tell(Phone.HIDDEN);
         super.onStop();
     }
