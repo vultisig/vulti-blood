@@ -1,4 +1,4 @@
-namespace app.picture_linux
+namespace app.picture_desktop
 
 fn raster(w: u64, h: u64) -> ui_shell.picture.Pixels {
     let rgba = std.Vec.zeroed_u8(w * h * 4)

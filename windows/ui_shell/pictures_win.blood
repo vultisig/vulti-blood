@@ -1,4 +1,4 @@
-// Pictures, a PDF's page and the web on Windows, by c/pictures.c: WIC for decoding and Blood for encoding, Windows.Data.Pdf in that of PDFKit, WinHTTP in that of
+// Pictures, a PDF's page and the web on Windows, by c/pictures.c: Blood for WebP and encoding, WIC for other decodes, Windows.Data.Pdf in that of PDFKit, WinHTTP in that of
 // NSURLSession; and the codes in a picture by ZXing's port (blood/pkg_zxing), as in the released app (QrCodes.kt).
 namespace app.device
 
@@ -53,14 +53,34 @@ fn win_encode(p: ui_shell.picture.Pixels, jpeg: Option<u32>) -> Option<Vec<u8>> 
     try { .Some(image.jpeg_encode(src, quality)?) } catch { _ => .None }
 }
 
+// Windows does not always have the optional WebP Image Extensions.
+// Let the system try features and dimensions outside the Blood decoder.
+fn webp_file(bytes: [u8]) -> bool {
+    bytes.len() >= 12 && std.bytes.eq(bytes[0..4], b"RIFF") && std.bytes.eq(bytes[8..12], b"WEBP")
+}
+
+fn win_pixels(bytes: [u8], side: u64) -> Option<ui_shell.picture.Pixels> needs { Codecs } {
+    if side == 0 || side > 16384 { return .None }
+    if webp_file(bytes) {
+        if move app.picture_desktop.decoded(bytes, side) is .Some(p) { return .Some(move p) }
+    }
+    as_pixels(Codecs.decoded(bytes, side))
+}
+
 pub layer Wic: ui_shell.picture.Images needs { Codecs } {
-    fn pixels(image: [u8], side: u64) -> Option<ui_shell.picture.Pixels> { as_pixels(Codecs.decoded(image, side)) }
-    fn longest(image: [u8]) -> Option<u64> { let n = Codecs.long(image); if n == 0 { .None } else { .Some(n) } }
+    fn pixels(image: [u8], side: u64) -> Option<ui_shell.picture.Pixels> { win_pixels(image, side) }
+    fn longest(bytes: [u8]) -> Option<u64> {
+        if webp_file(bytes) {
+            if image.probe(bytes, image.Caps.default()) is .Some(h) { return .Some(std.num.max(h.w, h.h).to_u64()) }
+        }
+        let n = Codecs.long(bytes)
+        if n == 0 { .None } else { .Some(n) }
+    }
     fn jpeg(p: ui_shell.picture.Pixels, quality: f64) -> Option<Vec<u8>> { win_encode(p, .Some(jpeg_quality(quality)?)) }
     fn png(p: ui_shell.picture.Pixels) -> Option<Vec<u8>> { win_encode(p, .None) }
     fn code(image: [u8]) -> Option<Vec<u8>> {
         // The most the camera of a phone gives, not made smaller: a code on a page may be small.
-        let p = as_pixels(Codecs.decoded(image, 8192))?
+        let p = win_pixels(image, 8192)?
         defer p.wipe()
         let q = app.keys.Pixels { width: p.width, height: p.height, rgba: std.mem.replace(mut p.rgba, []) }
         defer q.rgba.zeroize()
@@ -68,7 +88,7 @@ pub layer Wic: ui_shell.picture.Images needs { Codecs } {
     }
     /// The barcode on the back of a licence. Windows' own reader of words is not asked: the released app has none here either.
     fn read(image: [u8], barcodes: bool) -> Option<ui_shell.picture.Read> {
-        let p = as_pixels(Codecs.decoded(image, 8192))?
+        let p = win_pixels(image, 8192)?
         defer p.wipe()
         .Some(ui_shell.picture.Read { lines: [], barcode: if barcodes { zxing.Reader.new().licence(p.rgba, p.width, p.height) } else { .None } })
     }
@@ -78,7 +98,7 @@ pub layer Wic: ui_shell.picture.Images needs { Codecs } {
 // CF_DIB and CF_DIBV5 omit the 14-byte BMP file header. The clipboard
 // bridge leaves room for it. Validate the palette and external bit masks
 // with wide offsets before passing an in-memory file to WIC.
-fn board_bitmap(mut b: [u8]) -> bool {
+fn board_bitmap(mut b: [u8], complete: bool = false) -> bool {
     if b.len() < 54 || b.len() >= (1 << 28) + 14 { return false }
     let dib = std.bytes.load_u32_le(b, 14).to_u64()
     if dib < 40 || dib > b.len() - 14 || std.bytes.load_u16_le(b, 26) != 1 { return false }
@@ -95,6 +115,12 @@ fn board_bitmap(mut b: [u8]) -> bool {
     let masks: u64 = if dib != 40 { 0 } else if compression == 3 { 12 } else if compression == 6 { 16 } else { 0 }
     let at = 14 + dib + masks + 4 * colours
     if at >= b.len() { return false }
+    if complete {
+        // A registered BMP file already has a header. Preserve any gap
+        // before the raster, after validating its palette and offsets.
+        let pos = std.bytes.load_u32_le(b, 10).to_u64()
+        return pos >= at && pos < b.len()
+    }
     let total = b.len().to_u32()
     b[0] = 66
     b[1] = 77
@@ -108,7 +134,11 @@ pub fn pasted() -> app.host.Said needs { Codecs } {
     let at: [u64; 1] = [0]
     let kind = Codecs.board(mut at)
     let .Some(b) = move as_file(at[0]) else { return .No }
-    if kind == 2 || (kind == 3 && board_bitmap(mut b)) { return .Photo { bytes: move b } }
+    if kind == 2 {
+        if b.len() >= 2 && b[0] == 66 && b[1] == 77 && !board_bitmap(mut b, true) { b.zeroize(); return .No }
+        return .Photo { bytes: move b }
+    }
+    if kind == 3 && board_bitmap(mut b) { return .Photo { bytes: move b } }
     if kind != 1 { b.zeroize(); return .No }
     defer b.zeroize()
     if move vault.text.of_bytes(b) is .Some(t) { .Text { text: move t } } else { .No }
@@ -137,7 +167,7 @@ pub layer Shown: Pictures needs { Codecs } {
         .Some(pairing.unlink_qr(std.text.from_utf8_slice(t) ?? "").to_owned())
     }
     fn pixels(bytes: [u8]) -> Option<app.keys.Pixels> {
-        let p = as_pixels(Codecs.decoded(bytes, ui_shell.picture.MOST_PIXELS))?
+        let p = win_pixels(bytes, ui_shell.picture.MOST_PIXELS)?
         .Some(app.keys.Pixels { width: p.width, height: p.height, rgba: std.mem.replace(mut p.rgba, []) })
     }
 }
