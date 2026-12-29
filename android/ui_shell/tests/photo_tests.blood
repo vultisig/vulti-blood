@@ -31,10 +31,13 @@ enum Want { Camera { turn: u64 }, Shot { turn: u64, ticket: u64 } }
 enum Wanted { Items { wanted: Want } }
 @derive(Copy, Eq) enum Span { App, Vault }
 struct App {
+    saving_now: bool = false, keeping_now: bool = false
     words: Words = Words {}, open: Open = Open {}, items: Items = Items {}
     handset: bool = true, menu: u64 = 0, sheet: Sheet = .None, error: str = ""
     todo: Vec<Work> = [], sent: Vec<u64> = [], left: Vec<u64> = [], processed: u64 = 0
 }
+fn App.saving(s: App) -> bool { s.saving_now }
+fn App.keeping(s: App) -> bool { s.keeping_now }
 const TICKET: u64 = 4294967310
 fn begin(op: u64, a: [u8], b: [u8]) -> u64 {
     assert b.is_empty()
@@ -152,5 +155,30 @@ test "Photo actions share the footer at compact widths and enlarged text sizes" 
                 }
             }
         }
+    }
+}
+
+test "Save, Close and Keep block opening, shutter and late JPEG delivery" {
+    for save in [true, false] {
+        let before = App { saving_now: save, keeping_now: !save }
+        take_photo(mut before)
+        assert before.sent.is_empty() && before.sheet == .None
+        let s = App {}
+        ready(mut s)
+        assert phone_shutter_ticket(s) == TICKET
+        s.saving_now = save
+        s.keeping_now = !save
+        assert phone_shutter_ticket(s) == 0
+        phone_shutter(mut s)
+        assert s.sent == [20] && s.items.eye.taking == 0
+        s.saving_now = false
+        s.keeping_now = false
+        phone_shutter(mut s)
+        assert s.sent == [20,21] && phone_shutter_ticket(s) == 0
+        s.saving_now = save
+        s.keeping_now = !save
+        phone_picture(mut s, 0, TICKET, .Bytes { bytes: [4,5,6] })
+        assert s.processed == 0 && s.items.raw.is_empty() && s.sheet == .None
+        assert s.items.eye.to == .Nothing && s.items.eye.ending.len() == 1
     }
 }
