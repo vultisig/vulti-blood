@@ -1,0 +1,14 @@
+namespace app.host
+
+test "Windows picker retains a long path buffer across unanswered polls" {
+    for photos in [false, true] {
+        let p = Panel { ticket: 1, window: 9, folder: false, most: 20, bytes: .None, photos }
+        assert p.scratch.is_empty()
+        p.prepare()
+        defer p.scratch.zeroize()
+        assert p.scratch.len() >= (if photos { 20u64 } else { 1u64 }) * 32768 * 3
+        p.scratch[0] = 42
+        p.prepare()
+        assert p.scratch[0] == 42
+    }
+}
