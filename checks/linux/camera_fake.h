@@ -84,7 +84,11 @@ static int fake_ioctl(int fd, unsigned long op, void *arg) {
         p->width = p->height = side ? side : 2;
         p->bytesperline = side ? stride : 6;
         p->colorspace = side ? V4L2_COLORSPACE_JPEG : V4L2_COLORSPACE_REC709;
-        if (node == 3) {
+        if (node == 3 && raw_size) {
+            // An invalid packed YUYV row followed by UYVY at the fixture stride.
+            if (p->pixelformat == V4L2_PIX_FMT_YUYV) p->bytesperline = 1;
+            else if (p->pixelformat != V4L2_PIX_FMT_UYVY) p->pixelformat = V4L2_PIX_FMT_NV12M;
+        } else if (node == 3) {
             if (p->pixelformat != V4L2_PIX_FMT_UYVY) p->pixelformat = V4L2_PIX_FMT_MJPEG;
             p->quantization = V4L2_QUANTIZATION_FULL_RANGE;
         }
