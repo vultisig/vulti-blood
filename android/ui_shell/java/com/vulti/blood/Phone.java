@@ -18,6 +18,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.provider.DocumentsContract;
+import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
 import android.system.Os;
@@ -728,8 +729,15 @@ final class Phone {
             int code = ++asked & 0x7fff;
             if (p.owner == null || p.owner != front || p.owner.isFinishing() || waiting.containsKey(code)) { p.stop(FAILED); return; }
             waiting.put(code, p);
-            try { p.owner.startActivityForResult(i, code); }
-            catch (RuntimeException e) { waiting.remove(code); p.stop(FAILED); }
+            try {
+                try { p.owner.startActivityForResult(i, code); }
+                catch (ActivityNotFoundException missing) {
+                    // Some devices have the API but no picker Activity.
+                    // Reuse the same owner and ticket, never retry a denial.
+                    if (!MediaStore.ACTION_PICK_IMAGES.equals(i.getAction())) throw missing;
+                    p.owner.startActivityForResult(imageDocuments(i.hasExtra(MediaStore.EXTRA_PICK_IMAGES_MAX)), code);
+                }
+            } catch (RuntimeException e) { waiting.remove(code); p.stop(FAILED); }
         })) p.stop(FAILED);
     }
     static void back(Main owner, int code, int result, Intent i) {
@@ -749,10 +757,19 @@ final class Phone {
         });
     }
 
+    private static Intent imageDocuments(boolean multiple) {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");
+        if (multiple) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        return i;
+    }
+
     /** The system's photo picker: it needs no permission, and gives what is chosen alone. */
     private static void photos(long n, int most) {
-        Intent how = Build.VERSION.SDK_INT >= 33 ? new Intent("android.provider.action.PICK_IMAGES").setType("image/*") : new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");
-        if (most > 1) { if (Build.VERSION.SDK_INT >= 33) how.putExtra("android.provider.extra.PICK_IMAGES_MAX", most); else how.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true); }
+        Intent how;
+        if (Build.VERSION.SDK_INT >= 33 && most <= MediaStore.getPickImagesMaxLimit()) {
+            how = new Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*");
+            if (most > 1) how.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, most);
+        } else how = imageDocuments(most > 1);
         send(n, how, i -> {
             List<Uri> all = new ArrayList<>();
             if (i != null && i.getClipData() != null) for (int k = 0; k < i.getClipData().getItemCount() && k < most; k++) all.add(i.getClipData().getItemAt(k).getUri());

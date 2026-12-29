@@ -25,10 +25,20 @@ class Phone {
     }
     static class Activity { static final int RESULT_OK = 1; }
     static class Main {
-        int code, closed;
+        int code, closed, launches;
+        Intent launched;
+        boolean noImages, noDocuments;
         boolean reject, ending;
         void startActivityForResult(Intent i, int n) {
+            launches++;
             if (reject) throw new SecurityException();
+            if (noImages && MediaStore.ACTION_PICK_IMAGES.equals(i.getAction())) {
+                code = n;
+                throw new ActivityNotFoundException();
+            }
+            if (noDocuments && Intent.ACTION_OPEN_DOCUMENT.equals(i.getAction())) throw new ActivityNotFoundException();
+            if (noImages && launches == 2) assert code == n;
+            launched = i;
             code = n;
         }
         void finishActivity(int n) { closed = n; }
@@ -36,11 +46,31 @@ class Phone {
     }
     static class Intent {
         static final String ACTION_CREATE_DOCUMENT = "create", CATEGORY_OPENABLE = "open", EXTRA_TITLE = "title";
-        Intent(String ignored) {}
-        Intent addCategory(String c) { return this; }
-        Intent setType(String type) { return this; }
-        Intent putExtra(String key, String text) { return this; }
-        Object getData() { return this; }
+        static final String ACTION_OPEN_DOCUMENT = "files", EXTRA_ALLOW_MULTIPLE = "many";
+        String action, category, mime;
+        Map<String,Object> extras = new HashMap<>();
+        Intent(String action) { this.action = action; }
+        String getAction() { return action; }
+        boolean hasExtra(String key) { return extras.containsKey(key); }
+        Intent addCategory(String c) { category = c; return this; }
+        Intent setType(String type) { mime = type; return this; }
+        Intent putExtra(String key, Object value) { extras.put(key, value); return this; }
+        Uri getData() { return new Uri(); }
+        ClipData getClipData() { return new ClipData(); }
+    }
+    static class ActivityNotFoundException extends RuntimeException {}
+    static class Build { static class VERSION { static int SDK_INT; } }
+    static class MediaStore {
+        static final String ACTION_PICK_IMAGES = "photos", EXTRA_PICK_IMAGES_MAX = "limit";
+        static int getPickImagesMaxLimit() { assert Build.VERSION.SDK_INT >= 33; return 3; }
+    }
+    static class Uri { Uri getUri() { return this; } }
+    static class ClipData {
+        int getItemCount() { return 7; }
+        Uri getItemAt(int k) { return new Uri(); }
+    }
+    static byte[] photoBatch(List<Uri> all, long room) {
+        return new byte[]{(byte) all.size()};
     }
     static Main front;
     static Object view;
@@ -52,6 +82,7 @@ class Phone {
     static void tell(int code) {}
 JAVA
 sed -n '/^    static final byte NO =/p; /^    static final int RANG =/p; /^    private static final byte YES =/p; /^    static void end(Main /p; /^    private static void wipe(/p; /^    private static byte\[\] bytes(/p; /^    private static final HashMap<Long, byte\[\]> came/,/^    private interface Work /p; /^    private interface Then /,/^    private static void pick(long /{ /^    private static void pick(long /!p; }' "$src" >>Phone.java
+sed -n '/^    private static Intent imageDocuments(/,/^    private static byte.* photoBatch(/{ /^    private static byte.* photoBatch(/!p; }' "$src" >> Phone.java
 echo '    static void save(long n, byte[] b) { byte[] a = {}; switch (SAVE) {' >>Phone.java
 sed -n '/^            case SAVE: {/,/^            }/p' "$src" >>Phone.java
 cat >>Phone.java <<'JAVA'
@@ -120,7 +151,41 @@ cat >>Phone.java <<'JAVA'
         back(owner, second, 1, result);
         beside.run();
         assert !picking(owner) && answer(30) == null && answer(31)[0] == SAVED;
-        System.out.println("Android chooser passed 13 lifecycle cases and two independent tickets");
+        long id = 100;
+        for (int api : new int[]{31, 33}) for (int most : new int[]{1, 3, 4}) {
+            Build.VERSION.SDK_INT = api;
+            for (boolean absent : new boolean[]{false, true}) {
+                Main m = front = new Main();
+                m.noImages = absent;
+                photos(++id, most);
+                main.run();
+                boolean supported = api >= 33 && most <= 3;
+                boolean system = supported && !absent;
+                assert m.launches == (supported && absent ? 2 : 1);
+                Intent launched = m.launched;
+                assert launched.mime.equals("image/*");
+                if (system) {
+                    assert launched.action.equals(MediaStore.ACTION_PICK_IMAGES);
+                    assert launched.extras.equals(most == 1 ? Map.of() : Map.of("limit", most));
+                } else {
+                    assert launched.action.equals(Intent.ACTION_OPEN_DOCUMENT) && launched.category.equals(Intent.CATEGORY_OPENABLE);
+                    assert launched.extras.equals(most == 1 ? Map.of() : Map.of("many", true));
+                }
+                back(m, m.code, 1, result);
+                beside.run();
+                assert answer(id)[0] == most && !picking(m);
+            }
+        }
+        for (boolean denied : new boolean[]{false, true}) {
+            Main m = front = new Main();
+            m.noImages = m.noDocuments = true;
+            m.reject = denied;
+            photos(++id, 1);
+            main.run();
+            assert m.launches == (denied ? 1 : 2);
+            assert answer(id)[0] == FAILED && !picking(m);
+        }
+        System.out.println("Android chooser passed 13 lifecycle cases, two independent tickets and 14 photo paths");
     }
 }
 JAVA
