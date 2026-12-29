@@ -77,11 +77,32 @@ FunctionEnd
     ${EndIf}
 !macroend
 
+; An English-only update must not leave an older translation pack active.
+; Only the installer that staged those two files sets this flag.
+!macro RemoveWords
+    ReadRegDWORD $0 HKCU "${KEEP}" "PackedWords"
+    ${If} $0 == 1
+        Delete "$INSTDIR\words.pack"
+        Delete "$INSTDIR\words\en.json"
+        RMDir "$INSTDIR\words"
+        DeleteRegValue HKCU "${KEEP}" "PackedWords"
+    ${EndIf}
+!macroend
+
 Section
     Call Closed
     SetOutPath "$INSTDIR"
     File "${FROM}/vulti.exe"
     File "${FROM}/symbols.otf"
+!ifdef PACKED_WORDS
+    File "${FROM}/words.pack"
+    SetOutPath "$INSTDIR\words"
+    File "${FROM}/words/en.json"
+    SetOutPath "$INSTDIR"
+    WriteRegDWORD HKCU "${KEEP}" "PackedWords" 1
+!else
+    !insertmacro RemoveWords
+!endif
     !insertmacro ASIDE "vulti-native-host.exe"
     !insertmacro ASIDE "vulti-mcp.exe"
     File "${FROM}/vulti-native-host.exe"
@@ -112,6 +133,7 @@ Section "Uninstall"
     Call un.Closed
     Delete "$INSTDIR\vulti.exe"
     Delete "$INSTDIR\symbols.otf"
+    !insertmacro RemoveWords
     !insertmacro ASIDE "vulti-native-host.exe"
     !insertmacro ASIDE "vulti-mcp.exe"
     RMDir /r "$INSTDIR\extension"
