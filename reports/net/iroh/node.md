@@ -1801,3 +1801,27 @@ way and a 64-byte datagram back, with matching receives. There
 were no IP connect calls or other IP destinations. The socket
 hop is real. Addressing, timing and initial connection setup still
 use the TestNet fixture. This does not run the production provider.
+
+## Two independent QUIC endpoint processes
+
+Run bash checks/net/iroh/endpoint/offline.sh /workspace/blood --peers
+with or without --release. The native test starts two copies of its
+own runner, each with a single synthetic role. Each child owns its
+own fixture, monotonic clock and nonblocking UDP socket bound on an
+ephemeral localhost port. The private directory carries port numbers,
+a launch guard and completion markers. Every QUIC datagram, including
+connection setup, travels over UDP. Each receiver checks its sender.
+The test maps the socket pair to the existing logical test addresses.
+
+The unmodified guest and server turns run the original echo workload
+of three 50,000-byte client streams and two 30,000-byte server streams.
+Patched Linux Blood 0.0.25 passed one native case per mode. Both
+traces confirmed two distinct child processes, two localhost binds,
+reciprocal UDP byte counts and successful child exits. Debug recorded
+221,667 and 218,099 bytes in opposite directions. Release recorded
+223,806 and 217,787. There were no IP connects or other destinations.
+
+These are independent processes running the same vendored QUIC
+implementation and its example.test echo fixture. They do not use
+the app protocol, production identities, live relay or discovery.
+The open app message checks above remain separate.

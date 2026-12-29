@@ -1,0 +1,107 @@
+/// Each native child drives just one role from the unmodified TestNet
+/// factory. Only port numbers and completion flags use the private test
+/// directory. All QUIC bytes cross the two localhost sockets.
+namespace bquic
+
+priv fn peer_command(path: str, role: str) -> std.sys.Command needs { std.sys.Env } {
+    let c = std.sys.command(path)
+    c.args = std.os.args()
+    c.env = .Some(["IROH_TEST_ROLE=$role"])
+    c.timeout_ns = 8_000_000_000
+    c
+}
+
+priv fn run_peer(mut n: TestNet, client: bool, fd: std.os.Fd, remote: std.sys.SocketAddr) -> bool needs { std.sys.Net, std.sys.Clock, std.sys.Fs } fails { std.sys.IoError } {
+    let started = std.sys.Clock.now()
+    let role = if client { "client" } else { "server" }
+    let other = if client { "server" } else { "client" }
+    let announced = false
+    let seen = false
+    while std.sys.Clock.now() - started < 5_000_000_000 {
+        n.ms = (std.sys.Clock.now() - started) / 1_000_000
+        for _ in 0..32 {
+            let bytes = std.bytes.Bytes.new()
+            let from = std.sys.Net.recv_from(fd, mut bytes, 65_535) catch {
+                std.sys.IoError { kind: .WouldBlock, .. } => break,
+                _ => return false,
+            }
+            if from.addr != remote || from.len == 0 { return false }
+            seen = true
+            if client {
+                n.guests[0].c.receive(mut one_datagram(bytes.view_of()), at_ms(n.ms))
+            } else {
+                arrive(mut n, [Flying { at: n.ms, client: 0, to_server: true, address: client_address(0), bytes: bytes.view_of().to_vec() }])
+            }
+        }
+        if client { guest_turn(mut no_chance(), mut n, 0) } else { server_turn_at(mut no_chance(), mut n) }
+        for packet in n.air {
+            if packet.to_server != client { return false }
+            if std.sys.Net.send_to(fd, remote, packet.bytes)? != packet.bytes.len() { return false }
+        }
+        n.air.clear()
+        if !n.faults.is_empty() || !n.host.faults.is_empty() || !n.host.closed.is_empty() { return false }
+        if client && !n.guests[0].app.faults.is_empty() { return false }
+        let complete = if client {
+            n.guests[0].c.stats().confirmed && n.guests[0].app.closed == 3 && app_is_done(n.guests[0].app)
+        } else {
+            n.host.connected.len() == 1 && n.host.returned == 2
+        }
+        if complete && seen {
+            if !announced {
+                std.sys.Fs.write("$role.done", [1u8])?
+                announced = true
+            }
+            if (std.sys.Fs.read("$other.done") ?? []) == [1u8] { return true }
+        }
+        std.sys.Clock.sleep(std.time.nanos(500_000))
+    }
+    false
+}
+
+test "independent endpoint processes exchange streams over localhost UDP" {
+    provide { std.sys.Host } {
+        let role = std.os.env("IROH_TEST_ROLE") ?? ""
+        if role.is_empty() {
+            // Fail closed on re-entry if a child loses its explicit role.
+            assert (try std.sys.Fs.read("launched")) is .Err(_)
+            std.sys.Fs.write("launched", [1u8])?
+            let path = std.sys.Process.self_path()?
+            let results = std.sys.run_batch([peer_command(path, "client"), peer_command(path, "server")], 2)?
+            assert results.len() == 2
+            for result in results { assert result.status is .Code { code: 0 } }
+            assert std.sys.Fs.read("client.done")? == [1u8] && std.sys.Fs.read("server.done")? == [1u8]
+        } else {
+            assert role == "client" || role == "server"
+            assert std.sys.Fs.read("launched")? == [1u8]
+            let client = role == "client"
+            let other = if client { "server" } else { "client" }
+            let fd = std.sys.bind_udp(std.sys.SocketAddr.localhost(0))?
+            defer std.sys.Net.close_quiet(move fd)
+            std.sys.Net.set_nonblocking(fd, true)?
+            let port = std.sys.Net.local_port(fd)?
+            let out = std.bytes.Bytes.new()
+            out.push_u16_be(port)
+            std.sys.Fs.write("$role.port", out.view_of().to_vec())?
+            let deadline = std.sys.Clock.now().saturating_add(2_000_000_000)
+            let target = 0u16
+            while std.sys.Clock.now() < deadline {
+                let bytes = std.sys.Fs.read("$other.port") ?? []
+                if bytes.len() == 2 {
+                    target = std.bytes.load_u16_be(bytes, 0)
+                    break
+                }
+                std.sys.Clock.sleep(std.time.nanos(1_000_000))
+            }
+            assert target != 0 && target != port
+            let n = new_net(test_server_config()?)?
+            defer wipe_net(move n)
+            if client {
+                join(mut n, App { count: 3, up: 50_000, down: 50_000, served: 2 }, Limits {}, 0)?
+            } else {
+                n.host.opens = 2
+                n.host.len = 30_000
+            }
+            assert run_peer(mut n, client, fd, std.sys.SocketAddr.localhost(target))?
+        }
+    }
+}
