@@ -96,7 +96,7 @@ fn watched(bell: Option<ui_shell.bell.Bell>, folder: str) -> u8 needs { std.sys.
                 .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; let app.doors_linux.Post { d, ended, .. } = move arg; std.sync.Shared.with_mutex<bool, ()>(ended, |mut e: bool| { e = true }); app.doors_linux.let_go(move d, move ended) }
             }
         }
-        let code = provide { app.host_linux.Linux(line, desk, app.host_linux.Places { own: own.clone(), res: at.res.clone(), home: at.home.clone(), data: at.data.clone(), buses: at.buses.clone() }, table, shown), Desktop(heard) } { window(bell, .Some(d), sockets) }
+        let code = provide { app.host_linux.Linux(line, desk, app.host_linux.Places { english: at.english, own: own.clone(), res: at.res.clone(), home: at.home.clone(), data: at.data.clone(), buses: at.buses.clone() }, table, shown), Desktop(heard) } { window(bell, .Some(d), sockets) }
         app.host_linux.stop_cameras(desk)
         app.doors.stop(d)
         // It ends at once, for `stop` wakes it; the app does not wait longer than three seconds for it all the same.
