@@ -50,3 +50,19 @@ test "Files goes forward and back, preserves the page on redraw and resets when 
     refresh_files(mut items, app.items.Tree { folders: [("Other", 2u64)] })
     assert items.file_batch == 0 && !current_file_turn(mut items, true)
 }
+
+test "the Files keyboard target follows the new top pager and reverses only at each end" {
+    let items = app.items.State {}
+    for i in 0..1001 { items.tree.files.push(i) }
+    let base = ui.key("root").child("foot").child("over")
+    let mid = base.child("list").child("mid").child("in")
+    for (forward, name) in [(true, "next"), (true, "back"), (false, "back"), (false, "next")] {
+        assert current_file_turn(mut items, forward)
+        let expected = mid.child("files-${items.file_revision}").child("before").child(name).child("do")
+        assert file_pager_id(base, items, forward) == expected
+    }
+    let stale = items.file_revision
+    first_files(mut items)
+    assert !turn_file_page(mut items, stale, true) && items.file_batch == 0
+    assert file_scroll_key(1, items.file_revision) == "files"
+}

@@ -384,7 +384,7 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
     match move msg {
         // Switching sides also exits the centered search and releases its keyboard.
         .Files { on } => { app.first_files(mut s.items); s.items.files = on; s.end_search(mut c) }
-        .FileTurn { revision, forward } => app.turn_files(mut s, revision, forward),
+        .FileTurn { revision, forward } => app.turn_files(mut s, revision, forward, mut c),
         .Folder { path } => if path.is_empty() || s.items.tree.all.contains(path) { app.first_files(mut s.items); s.items.folder = path; s.fill() },
         .Ask { sheet } => {
             s.menu = 0
