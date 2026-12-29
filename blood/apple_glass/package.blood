@@ -30,6 +30,7 @@ Package {
             "setMaterial:"
             "setWantsLayer:"
             "setCornerRadius:"
+            "setCornerCurve:"
             "setFrame:"
             "setUserInteractionEnabled:"
             "sharedWorkspace"

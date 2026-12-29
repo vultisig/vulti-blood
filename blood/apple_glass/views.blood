@@ -37,6 +37,7 @@ pub extern service Kit {
     @objc("setMasksToBounds:") priv fn mask(v: Object, on: bool)
     @objc("setMaterial:") priv fn material(v: Object, material: i64)
     @objc("setBlendingMode:") priv fn blend(v: Object, mode: i64)
+    @objc("setCornerCurve:") priv fn curve(v: Object, c: Object)
     @objc("setCornerRadius:") priv fn radius(v: Object, r: f64)
     @objc("setFrame:") priv fn frame(v: Object, move rect: objc.CgRect)
     @objc("insertSubview:belowSubview:") priv fn below(p: Object, v: Object, metal: Object)
@@ -79,6 +80,16 @@ fn mac_transparency() -> bool needs { Kit, objc.Runtime } {
     !Kit.reduced(Kit.workspace(cls))
 }
 
+// The system glass view on Mac owns its shape. Where Blood supplies
+// the clipping layer, use the continuous curve supported by Core Animation.
+fn smooth(backing: Object) -> bool needs { Kit, objc.Runtime } {
+    let .Some(layer) = objc.Runtime.get_class(c"CALayer") else { return false }
+    if !Kit.instances_respond(layer, objc.Runtime.sel_register(c"setCornerCurve:")) { return false }
+    let .Some(strings) = objc.Runtime.get_class(c"NSString") else { return false }
+    Kit.curve(backing, Kit.text(strings, c"continuous"))
+    true
+}
+
 // Both paths return a retained view. The older material uses the
 // backing layer for clipping because NSVisualEffectView has no radius.
 fn mac_material() -> Option<Object> needs { Kit, objc.Runtime } {
@@ -97,6 +108,7 @@ fn mac_material() -> Option<Object> needs { Kit, objc.Runtime } {
     Kit.backing(v, true)
     let .Some(backing) = Kit.layer(v) else { Kit.release(v); return .None }
     Kit.radius(backing, 18.0)
+    let _ = smooth(backing)
     Kit.mask(backing, true)
     .Some(v)
 }
@@ -154,6 +166,7 @@ fn place(metal: Object, parent: Object, key: objc.ObjcSel, phone: bool, base: bo
             let .Some(backing) = Kit.layer(v) else { Kit.release(v); return false }
             Kit.clip(v, true)
             Kit.radius(backing, 18.0)
+            let _ = smooth(backing)
         }
         Kit.below(parent, v, metal)
     } else {

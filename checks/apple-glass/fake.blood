@@ -2,6 +2,8 @@ namespace mock
 @derive(Copy)
 struct Object { raw: u64 }
 service Kit {
+    fn text(c: str, name: str) -> Object
+    fn curve(v: Object, value: Object)
     fn workspace(c: str) -> Object
     fn reduced(w: Object) -> bool
     fn parent(v: Object) -> Option<Object>
@@ -23,6 +25,8 @@ service Kit {
 // 4 missing backing layer, 5 no effects. Handles 1 and 2 identify glass
 // and fallback. Only the fallback backing layer (3) should be clipped.
 layer Fake(mode: u64): Kit {
+    fn text(c: str, name: str) -> Object { assert c == "NSString" && name == "continuous"; Object { raw: 42 } }
+    fn curve(v: Object, value: Object) { assert mode != 2 && v.raw == 3 && value.raw == 42 }
     fn workspace(c: str) -> Object { assert c == "NSWorkspace"; Object { raw: 11 } }
     fn reduced(w: Object) -> bool { assert w.raw == 11; mode == 6 }
     fn parent(v: Object) -> Option<Object> {
@@ -35,6 +39,7 @@ layer Fake(mode: u64): Kit {
     }
     fn sel_register(name: str) -> str { name.clone() }
     fn instances_respond(c: str, sel: str) -> bool {
+        if c == "CALayer" { return sel == "setCornerCurve:" && mode != 2 }
         if c == "NSWorkspace" { return sel == "accessibilityDisplayShouldReduceTransparency" && mode != 2 }
         c == "NSGlassEffectView" && sel == "setCornerRadius:" && mode != 2
     }
