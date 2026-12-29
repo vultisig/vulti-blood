@@ -547,6 +547,9 @@ fn draw_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         app.look.warning(mut v, "warn", s.t(if setup { "With its passphrase and one of your devices, this opens the vault. Keep it off your devices." } else { "With its passphrase and this device, this opens the vault. Print it, or keep it on another screen. Not on this device." }), c)
         if !s.picture_error.is_empty() { app.look.hint(mut v, "why", s.t(s.picture_error), c) }
         say_button(s, mut v, "save", "Save to Files", .Quiet, true, c, .SaveKey)
+        if made && s.sharing.pics.live.on {
+            say_button(s, mut v, "picture", "Show picture key", .Primary, true, c, .System { msg: .ShowCopy { picture: true } })
+        }
         if made && !s.system.keys.check { say_button(s, mut v, "done", "Done", .Primary, true, c, .Done) }
         else if setup { say_button(s, mut v, "check", "Check code", .Primary, true, c, .ToCheck) }
         else { say_button(s, mut v, "next", "Next", .Primary, true, c, .ToPicture) }
@@ -559,6 +562,9 @@ fn draw_picture(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         let more = s.on_shared_key()
         let hint = if s.hiding { "" } else if !made { s.t("Choose a picture to hide it in") } else if !more { s.t("Your spare, for when the QR code is lost") } else if s.sharing.pics.from.is_empty() { "" } else { s.words.with("Made on {0}", [s.called(s.sharing.pics.from)]) }
         app.look.guide(mut v, s.t(if more { "Your emergency key" } else { "Your picture key" }), hint, c)
+        if s.step == .Made && !s.code.is_empty() && !s.hiding {
+            say_button(s, mut v, "code", "Show QR code", .Quiet, true, c, .System { msg: .ShowCopy { picture: false } })
+        }
         if s.step == .Made && !s.system.keys.line.is_empty() { app.look.hint(mut v, "line", s.system.keys.line, c) }
         if s.hiding {
             ui.kit.spinner(mut v, "busy", 24.0, c.primary)
