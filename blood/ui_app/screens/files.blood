@@ -226,6 +226,9 @@ fn look_at_file(mut s: App) needs { app.device.Disk } {
     s.items.here = if app.blobs.has(id) { id.clone() } else { "" }
     if !s.items.here.is_empty() { want_pictures(mut s) }
     if s.items.here.is_empty() || kind != .Text || s.items.peek_of == id { app.session.wipe_file(mut ref_); return }
+    // A refresh can replace the file while this page stays open. Never
+    // display the previous text under a new blob while its read is pending.
+    std.text.zeroize(mut s.items.peek)
     s.items.peek_of = id
     let _ = s.start(.Vault, .Items { job: .PeekFile { file: move ref_ } })
 }
