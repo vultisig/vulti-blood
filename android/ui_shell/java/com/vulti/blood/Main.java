@@ -90,6 +90,8 @@ public final class Main extends Activity {
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
+    boolean cameraVisible() { return shown && leave == null && !isFinishing() && !isDestroyed(); }
+
     /** `then` once the person has said whether the camera may be used, now or before. While Android asks, the app does not lock. */
     void leaveForCamera(Runnable then) {
         if (checkSelfPermission("android.permission.CAMERA") == android.content.pm.PackageManager.PERMISSION_GRANTED) { then.run(); return; }
