@@ -8,13 +8,21 @@ fn Os.desktop(_o: Os) -> bool { false }
 struct Words { os: Os = .Android }
 struct Choice { key: str, name: str, on: bool = true, msg: Msg }
 fn line_of_menu(key: str, name: str, move msg: Msg, _symbol: str) -> Choice { Choice { key: key.clone(), name: name.clone(), msg } }
-@derive(Copy, Eq) enum Page { File { id: u64 } }
-@derive(Copy, Eq) enum Sheet { None, Items { sheet: Page } }
-struct Open { unlocked: bool = true }
+@derive(Eq) enum Page { File { id: u64 }, NewFolder { inside: str }, Rename { path: str }, Move { id: str } }
+@derive(Eq) enum Sheet { None, Items { sheet: Page } }
+struct Contents { entries: Vec<str> = ["Current"] }
+struct Open { unlocked: bool = true, contents: Contents = Contents {} }
+struct Tree { all: Vec<str> = ["Current", "Other"] }
+fn App.entry(s: App, id: str) -> Option<u64> { if s.active && id == "synthetic" { .Some(0) } else { .None } }
+fn folder_of(folder: str) -> Option<str> { if folder == "-" { .None } else { .Some(folder.clone()) } }
 fn Open.there(o: Open) -> bool { o.unlocked }
-struct Items { busy: bool = false, picking: bool = false, files: bool = true, raw: Vec<u8> = [], plain: Vec<u8> = [] }
+struct Items { tree: Tree = Tree {}, busy: bool = false, picking: bool = false, files: bool = true, raw: Vec<u8> = [], plain: Vec<u8> = [] }
+@derive(Eq) enum Placement { Place { id: str, folder: str } }
+@derive(Eq) enum Task { Items { work: Placement } }
+fn App.close_form(mut s: App) { s.sheet = .None }
 struct App {
-    menu: u8 = 0, words: Words = Words {}, handset: bool = true, sheet: Sheet = .None, items: Items = Items {}, open: Open = Open {}
+    todo: Vec<Task> = []
+    sheet_no: u64 = 0, menu: u8 = 0, words: Words = Words {}, handset: bool = true, sheet: Sheet = .None, items: Items = Items {}, open: Open = Open {}
     active: bool = true, save: bool = false, keep: bool = false, actions: Vec<Msg> = []
     phone_action_pt: f32 = 15.0, wide: f32 = 220.0
 }
@@ -96,4 +104,43 @@ test "Pending imports keep all file menu positions and full names without action
         if n < 4 { assert v.disabled == 3 && v.actions.is_empty() }
         else { assert v.disabled == 0 && v.actions.len() == 3 }
     }
+}
+
+test "Move rechecks the current sheet, source, destination and competing jobs" {
+    let s = App {}
+    assert phone_move_allowed(s, "synthetic", "Other", 0)
+    assert phone_move_allowed(s, "synthetic", "", 0)
+    assert !phone_move_allowed(s, "synthetic", "Other", 1)
+    s.sheet = .Items { sheet: .Move { id: "synthetic" } }
+    s.sheet_no = 2
+    assert phone_folder_form(s) && phone_file_area(s)
+    assert phone_move_allowed(s, "synthetic", "Other", 2)
+    assert !phone_move_allowed(s, "synthetic", "Other", 1)
+    assert !phone_move_allowed(s, "synthetic", "Other", 0)
+    assert !phone_move_allowed(s, "synthetic", "Current", 2)
+    assert !phone_move_allowed(s, "synthetic", "Removed", 2)
+    assert !phone_move_allowed(s, "different", "Other", 2)
+    s.save = true
+    assert !phone_move_allowed(s, "synthetic", "Other", 2)
+    s.save = false
+    s.active = false
+    assert !phone_move_allowed(s, "synthetic", "Other", 2)
+    s.active = true
+    s.sheet = .Items { sheet: .Rename { path: "Current" } }
+    assert phone_folder_form(s) && !phone_move_allowed(s, "synthetic", "Other", 2)
+    s.sheet = .Items { sheet: .NewFolder { inside: "" } }
+    assert phone_folder_form(s) && !phone_move_allowed(s, "synthetic", "Other", 2)
+}
+
+test "Move dispatch ignores stale taps and preserves direct menu moves" {
+    let s = App { sheet_no: 3, sheet: .Items { sheet: .Move { id: "synthetic" } } }
+    dispatch_move(mut s, .MoveTo { id: "synthetic", folder: "Other", sheet_no: 2 })
+    dispatch_move(mut s, .MoveTo { id: "synthetic", folder: "Other" })
+    assert s.sheet != .None && s.todo.is_empty()
+    dispatch_move(mut s, .MoveTo { id: "synthetic", folder: "Other", sheet_no: 3 })
+    dispatch_move(mut s, .MoveTo { id: "synthetic", folder: "Other", sheet_no: 3 })
+    assert s.sheet == .None && s.todo == [Task.Items { work: .Place { id: "synthetic", folder: "Other" } }]
+    let direct = App {}
+    dispatch_move(mut direct, .MoveTo { id: "synthetic", folder: "" })
+    assert direct.todo == [Task.Items { work: .Place { id: "synthetic", folder: "" } }]
 }

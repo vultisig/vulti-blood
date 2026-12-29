@@ -1,0 +1,57 @@
+--- a/screens/folders.blood
++++ b/screens/folders.blood
+@@ -107,3 +107,9 @@
+ fn draw_folder_name(s: App, mut v: ui.View<Msg>, title: str, go: str, c: app.look.Ink) {
+-    sheet(s, mut v, title, 245.0, c, { mut v => sheet_buttons(s, mut v, go, s.items_ready(), c, .Items { msg: .Go }) }) { mut v =>
++    sheet(s, mut v, title, 245.0, c, { mut v =>
++        if s.handset {
++            let on = s.items_ready()
++            return_key(mut v, on, .Items { msg: .Go })
++            phone_sheet_pair(s, mut v, c, "cancel", go, on, .Items { msg: .Go })
++        } else { sheet_buttons(s, mut v, go, s.items_ready(), c, .Items { msg: .Go }) }
++    }) { mut v =>
+         app.look.section(mut v, "name", "", c) { mut v => name_field(s, mut v, s.t("Folder name"), c) }
+@@ -126,3 +132,10 @@
+     // A folder is pressed and that is all: there is no other button than Cancel.
+-    sheet(s, mut v, s.t("Move to"), 0.0, c, { mut v => say_button(s, mut v, "cancel", "Cancel", .Pale, true, c, .Cancel) }) { mut v =>
++    sheet(s, mut v, s.t("Move to"), 0.0, c, { mut v =>
++        if s.handset {
++            let cancel = s.t("Cancel")
++            let font = app.look.font_at(s.phone_action_pt, ui.FACE_SEMIBOLD, .Center)
++            let (w, h) = preview_button_size(s.sheet_wide(), v.measure_text(cancel, font), app.look.line_of(s.phone_action_pt))
++            phone_sheet_button(s, mut v, c, "cancel", cancel, w, h, true, true, .Cancel)
++        } else { say_button(s, mut v, "cancel", "Cancel", .Pale, true, c, .Cancel) }
++    }) { mut v =>
+             for n in 0..s.items.tree.all.len() + 1 {
+@@ -130,2 +143,9 @@
+                 let name = if n == 0 { s.t("Files") } else { path.clone() }
++                if s.handset {
++                    let on = phone_folder_ready(s) && s.sheet_no != 0 && here.is_some() && here != .Some(path.clone())
++                    v.row_ix(n, ui.Box { min_h: 48.0, align: .Center }) { mut v =>
++                        phone_file_action(s, mut v, c, "to", name, on, .Items { msg: .MoveTo { id: id.clone(), folder: path, sheet_no: s.sheet_no } }, true)
++                    }
++                    continue
++                }
+                 v.row_ix(n, ui.Box { h: .Fixed { pt: 36.0 }, align: .Center }) { mut v =>
+--- a/groups/items.blood
++++ b/groups/items.blood
+@@ -57,3 +57,3 @@
+     Go
+-    MoveTo { id: str, folder: str }
++    MoveTo { id: str, folder: str, sheet_no: u64 = 0 }
+     // Health.
+@@ -378,3 +378,7 @@
+         .Go => app.items_go(mut s),
+-        .MoveTo { id, folder } => { s.close_form(); s.todo.push(.Items { work: .Place { id, folder } }) }
++        .MoveTo { id, folder, sheet_no } => {
++            if s.handset && !app.phone_move_allowed(s, id, folder, sheet_no) { return }
++            s.close_form()
++            s.todo.push(.Items { work: .Place { id, folder } })
++        }
+         .Page { page } => {
+--- a/work_items.blood
++++ b/work_items.blood
+@@ -389,2 +389,3 @@
+     if s.handset && s.items.picking && s.sheet is .Items { sheet: .File { .. } } { return false }
++    if s.handset && phone_folder_form(s) && !phone_folder_ready(s) { return false }
+     if s.sheet is .Items { sheet: .FilePreview } { return false }

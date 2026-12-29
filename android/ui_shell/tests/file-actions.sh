@@ -19,7 +19,16 @@ cp "$here/file_actions.blood" "$here/tests/file_actions_tests.blood" .
     echo 'fn dispatch(mut s: App, m: Msg) { match m {'
     sed -n '/^        \.\(EditFile\|OpenFile\|Export\) =>/p' "$ws/app/groups/items.blood"
     echo '    _ => () } }'
+    echo '@derive(Eq) enum MoveMsg {'
+    sed -n '/^    MoveTo { id: str, folder: str, sheet_no: u64 = 0 }$/p' "$ws/app/groups/items.blood"
+    echo '}'
+    echo 'fn dispatch_move(mut s: App, move m: MoveMsg) { match move m {'
+    sed -n '/^        \.MoveTo { id, folder, sheet_no } => {/,/^        }$/p' "$ws/app/groups/items.blood"
+    echo '} }'
 } >pair.blood
+grep -Fq 'folder: path, sheet_no: s.sheet_no' "$ws/app/screens/folders.blood"
+grep -Fq 's.handset && phone_folder_form(s) && !phone_folder_ready(s)' "$ws/app/work_items.blood"
+grep -Fq 'phone_sheet_pair(s, mut v, c, "cancel", go, on,' "$ws/app/screens/folders.blood"
 grep -q 'phone_sheet_pair(s, mut v, c, "cancel", "Save", on,' "$ws/app/screens/files.blood"
 grep -q 's.handset && s.items.picking && s.sheet is .Items { sheet: .File' "$ws/app/work_items.blood"
 grep -q 's.handset && s.file_page().is_some() && !phone_file_live(s)' "$ws/app/state.blood"
