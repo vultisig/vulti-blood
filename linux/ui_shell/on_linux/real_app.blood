@@ -15,7 +15,12 @@ fn real_app() -> u8 needs { std.sys.Process, std.sys.Stdio, std.sys.Env, std.sys
     let words = std.os.args()
     let link: str = if words.is_empty() { "" } else { words[0].clone() }
     let sockets = app.doors_linux.socket_folder(std.sys.Env.var("XDG_RUNTIME_DIR") ?? "", at.own)
-    if link == "--remind" { app.remind_linux.once(at.own, sockets, at.buses); return 0 }
+    if link == "--remind" {
+        if !app.remind_linux.once(at.own, sockets, at.buses) { return 0 }
+        // Keep the clicked window in the service's main process. systemd
+        // stops even detached children when that process exits.
+        link = ""
+    }
     if !(provide { app.once_linux.Again, app.doors_linux.Kernel, std.sys.Threads.Live } { app.once_linux.first(sockets, link) }) { return 0 }
     let bell = ui_shell.bell.Bell.new()
     let all = std.sync.Shared.new_mutex<app.keys_linux.All>(app.keys_linux.All {})
