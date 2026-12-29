@@ -4,10 +4,14 @@ namespace watch_preview
 
 fn observe(mut m: watch_view.Model, mut raw: ui.android.ViewBounds, ev: ui.engine.HostEvent, data: [u8]) -> bool {
     if ev.kind == ui.android.EV_TEXT_SCALE {
+        if data.len() != 404 { return false }
         let size = ui.android.scaled_size(data, 16.0)
-        if !std.f32.is_finite(size) || size <= 0.0 || size == m.title_size { return false }
+        let version = ui.android.scaled_size(data, 10.0)
+        if !std.f32.is_finite(size) || size <= 0.0 || !std.f32.is_finite(version) || version <= 0.0 { return false }
+        let changed = size != m.title_size || (m.screen != .Ask && version != m.version_size)
         m.title_size = size
-        return true
+        m.version_size = version
+        return changed
     }
     if !raw.update(ev, data) { return false }
     let e = raw.insets

@@ -25,7 +25,9 @@ A paired host remains responsible for every authorization decision,
 including wrist presence, screen lock, eligibility and proximity.
 
 The Wear host adapts Android size, roundness, insets and font-scale events
-to the shared view in `geometry.blood`. The Activity keeps focus on BloodView
+to the shared view in `geometry.blood`. The title and version caption each
+follow Android's own text-size curve. Long captions wrap in the scroll
+area. The Activity keeps focus on BloodView
 for rotary input. The preview workspace stages the Android shield drawable.
 
 ## Linux checks

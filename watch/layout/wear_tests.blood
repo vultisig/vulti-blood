@@ -43,3 +43,13 @@ test "round clipping respects chin and asymmetric insets and rejects impossible 
     assert round_view(72.0, Insets {}).is_none()
     assert wear_home(.Ask, v, 0.0).is_none()
 }
+
+test "large status text leaves a gap before the full version line on a compact watch" {
+    let .Some(v) = round_view(120.0, Insets {}) else { assert false; return }
+    let .Some(box) = wear_home(.Ready, v, 40.0, 24.0) else { assert false; return }
+    let .Some(version) = box.version else { assert false; return }
+    assert box.content_height == 130.0
+    assert version.y - 12.0 == box.label.y + 20.0 + 12.0
+    assert version.y + 12.0 == box.content_height
+    assert wear_home(.Ready, v, 40.0, 0.0).is_none()
+}

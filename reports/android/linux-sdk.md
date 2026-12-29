@@ -45,7 +45,7 @@ Two synthetic NDK JNI fixtures at API 28 and 31 passed this ELF check. It reject
 
 ### Wear preview arm64 result
 
-Blood 0.0.25 built the five-screen Wear presentation as a stripped Android API 28 shared library with NDK r29. The bytes below cover only the synthetic presentation and Android host. The fixture has no session, pairing or live authorization. No APK was installed.
+Blood 0.0.25 built the five-screen Wear presentation at `b08ffc0e` as a stripped Android API 28 shared library with NDK r29. The bytes below cover only the synthetic presentation and Android host. The fixture has no session, pairing or live authorization. No APK was installed.
 
 | Measurement | Result |
 | --- | --- |
