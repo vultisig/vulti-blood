@@ -977,3 +977,20 @@ and premature hub close fail, and that a replacement succeeds after the
 runner drains. The busy cancellation test also verifies the hub stays
 open during disposal. Native Linux Blood 0.0.25 debug and release each
 passed 27/27 with synthetic peers.
+
+## Reporting paths without app tickets
+
+A transport knows which path it uses for a connection. For an incoming
+peer it does not receive the ticket allocated during acceptance. The
+optional PathSource layer lets Runner.run_routed sample the connection
+before publishing a route and after each transport poll. Changed values
+update the corresponding pump lanes. An external change must wake the
+runner. Providers report false on relay or path loss. None is reserved
+for externally managed paths. Existing run, run_pending and run_timed
+callers retain control of their own path updates.
+
+A synthetic transport accepts a direct peer while dialing a second peer
+over a relay. Two app network changes reverse both paths independently.
+The incoming app_is_direct assertion failed against the previous runner.
+Both native modes on Linux Blood 0.0.25 passed all 28 cases with the new
+adapter. The source of real endpoint path information is still external.

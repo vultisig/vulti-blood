@@ -1135,3 +1135,69 @@ test "claimed node keeps its slot after app close until the runner drains" {
         }
     }
 }
+
+/// A prepared transport knows each connection's path but never sees the
+/// app's ticket for an accepted stream. One incoming and one outgoing
+/// connection switch in opposite directions on the same network change.
+priv layer Switching(offered: std.sync.Shared<std.sync.Mutex<bool>>): Transport {
+    fn prepared(peer: str, kind: iroh_node.Kind) -> Option<ReadyPeer> {
+        .Some(ReadyPeer { connection: bquic.synthetic(move [], 0, false), stream: bquic.sample(0) })
+    }
+    fn incoming(node: iroh_node.Node) -> Option<(iroh_node.Kind, ReadyPeer)> {
+        if offered.with_mutex({ mut sent => std.mem.replace(mut sent, true) }) { return .None }
+        .Some((.Qr, ReadyPeer { connection: bquic.synthetic(move [], 1, false), stream: bquic.sample(1) }))
+    }
+    fn poll(mut connection: bquic.Connection, changed: bool) {
+        if changed { connection.room = if connection.room == 0 { 1u64 } else { 0u64 } }
+    }
+    fn flush(mut connection: bquic.Connection) -> bool { false }
+    fn event(mut connection: bquic.Connection, event: bquic.Event) -> bool { false }
+    fn dispose(move connection: bquic.Connection) { connection.release() }
+}
+
+priv layer SwitchingPath: PathSource {
+    fn direct(connection: bquic.Connection) -> Option<bool> { .Some(connection.room != 0) }
+}
+
+test "provider paths follow incoming and outgoing connections independently" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 2, per_stream: 2, total: 4, peer_bytes: 16 }) else { assert false; return }
+        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(2) }
+        let b = iroh_node.app_open()
+        let h = iroh_node.app_attach(b, n)
+        scope {
+            let task = fork {
+                let sent = std.sync.Shared.new_mutex<bool>(false)
+                defer sent.release_mutex()
+                provide { Switching(sent), Immediate, NoTimer, SwitchingPath } {
+                    match hub.claim(n, 1, 1) {
+                        .Some(runner) => runner.run_routed(5_000_000_000),
+                        .None => 0u64,
+                    }
+                }
+            }
+            provide { QueuedOwner(hub), PumpWorker } {
+                let incoming = iroh_node.app_accept(b, h, 0)
+                assert incoming != 0 && iroh_node.app_is_direct(b, incoming)
+                let token = iroh_node.app_stopper(b)
+                let outgoing = iroh_node.app_dial(b, h, "active", 1, 3000, token)
+                assert outgoing != 0 && !iroh_node.app_is_direct(b, outgoing)
+                for change in 0..2 {
+                    iroh_node.app_changed(b, h)
+                    let timer = std.time.Timer.start()
+                    while timer.elapsed_ns() < 2_000_000_000 {
+                        if iroh_node.app_is_direct(b, incoming) == (change == 1) &&
+                            iroh_node.app_is_direct(b, outgoing) == (change == 0) { break }
+                        std.sys.Clock.sleep(std.time.nanos(50_000))
+                    }
+                    assert iroh_node.app_is_direct(b, incoming) == (change == 1)
+                    assert iroh_node.app_is_direct(b, outgoing) == (change == 0)
+                }
+                iroh_node.app_close(b)
+                assert !iroh_node.app_is_direct(b, incoming)
+            }
+            assert std.tasks.Task.join_ok(move task) == 2
+        }
+        assert hub.close()
+    }
+}
