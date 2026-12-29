@@ -69,12 +69,17 @@ priv fn reject(pump: iroh_node.Pump, id: iroh_node.Ticket) needs { std.sys.Clock
     let _ = id.close()
 }
 
+priv fn discard_stale(mut pending: Vec<Attempt>, pump: iroh_node.Pump, index: u64) -> bool needs { std.sys.Clock, DialPreparation } {
+    if pump.registered(pending[index].id) { return false }
+    let stale = pending.swap_remove(index) ?? return false
+    if stale.started { DialPreparation.cancel(stale.id) }
+    true
+}
+
 priv fn prune(mut pending: Vec<Attempt>, pump: iroh_node.Pump) needs { std.sys.Clock, DialPreparation } {
     let i = 0u64
     while i < pending.len() {
-        if pump.registered(pending[i].id) { i += 1; continue }
-        let stale = pending.swap_remove(i) ?? break
-        if stale.started { DialPreparation.cancel(stale.id) }
+        if !discard_stale(mut pending, pump, i) { i += 1 }
     }
 }
 
@@ -177,19 +182,20 @@ pub fn Runner.run_routed(move runner: Runner, idle_ns: u64) -> u64 needs { Trans
             },
         }
         if !done {
-            prune(mut pending, pump)
             // Service deadlines on busy turns too, before polling attempts.
             if next_alarm(node, mut serviced) is .Some(at) {
                 let now = std.sys.Clock.now()
                 if at <= now && node.live() {
+                    prune(mut pending, pump)
                     serviced = .Some(now)
                     ProviderTimer.expire(node, now)
-                    // A timer callback may also retire a pending ticket.
-                    prune(mut pending, pump)
                 }
             }
             let index = 0u64
             while index < pending.len() {
+                // A timer or an earlier poll can retire a later ticket
+                // within this turn. Recheck before starting any work.
+                if discard_stale(mut pending, pump, index) { continue }
                 let id = pending[index].id
                 let first = !pending[index].started
                 pending[index].started = true

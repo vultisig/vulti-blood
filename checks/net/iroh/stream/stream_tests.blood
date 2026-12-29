@@ -1448,3 +1448,46 @@ test "queued dials retain their slots until refusal makes room for an incoming p
         assert !n.live() && hub.close()
     }
 }
+
+priv layer RetryAttempts(hub: Hub, target: iroh_node.Ticket, state: std.sync.Shared<std.sync.Mutex<Attempts>>): DialPreparation needs { std.sys.Clock } {
+    fn poll(id: iroh_node.Ticket, address: str, first: bool) -> Preparation {
+        if first { state.with_mutex({ mut s => s.started += 1 }) }
+        if address == "waiting" {
+            if first { return .Waiting }
+            provide { QueuedOwner(hub), PumpWorker } {
+                iroh_node.disconnect(target)
+                assert iroh_node.begin(id.node(), "retry", .Sync).is_some()
+            }
+            return .Refused
+        }
+        if id == target { return .Waiting }
+        assert first && address == "retry"
+        .Ready { peer: queued_peer(3) }
+    }
+    fn cancel(id: iroh_node.Ticket) {
+        state.with_mutex({ mut s => s.cancelled += 1 })
+    }
+}
+
+test "an earlier preparation can cancel a later dial and retry before its first poll" {
+    provide { std.sys.Host } {
+        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 2, per_stream: 2, total: 4, peer_bytes: 16 }) else { assert false; return }
+        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(2) }
+        let later = provide { QueuedOwner(hub), PumpWorker } {
+            assert iroh_node.begin(n, "waiting", .Qr).is_some()
+            iroh_node.begin(n, "later", .Sync)
+        }
+        let .Some(target) = later else { assert false; return }
+        let .Some(runner) = hub.claim(n, 1, 1) else { assert false; return }
+        let src = runner.incoming_queue()
+        defer src.release()
+        let disposed = std.sync.Shared.new_mutex<u64>(0)
+        defer disposed.release_mutex()
+        let state = std.sync.Shared.new_mutex<Attempts>(Attempts {})
+        defer state.release_mutex()
+        let count = provide { SourceTransport(disposed), RetryAttempts(hub, target, state) } { runner.run_pending(0) }
+        assert count == 1 && disposed.with_mutex({ mut d => d == 3 })
+        assert state.with_mutex({ mut s => s.started == 2 && s.cancelled == 0 })
+        assert !n.live() && hub.close()
+    }
+}

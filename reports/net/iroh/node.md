@@ -1067,3 +1067,20 @@ Patched Linux Blood 0.0.25 passed all 43 standalone node tests and 33
 stream tests in debug and release, plus the real bquic source check.
 The prior rollback suite also passed 32/32 in
 release. These are offline cases with synthetic connections.
+
+## Preparation callbacks and cancellation
+
+A pending ticket is now checked immediately before polling it. This
+reuses the ordinary stale-ticket check instead of checking all tickets
+before starting the first callback. One callback can cancel the next
+ticket and queue a retry without starting work on the cancelled ticket.
+
+The first retry fixture omitted the source queue and tripped the test
+transport's incoming guard. With the queue installed the previous
+worker failed the expected start and cancellation counts. The updated
+worker starts only the first attempt and its replacement.
+
+The real source check passed on Linux Blood 0.0.25. All 34 existing
+runner and stream tests passed in debug. A separate endpoint fixture
+in the same scratch run was refused because it constructed a linear
+struct outside its package. It is excluded from that count.
