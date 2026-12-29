@@ -1,0 +1,72 @@
+namespace app
+
+@derive(Copy, Eq) enum Msg { EditFile, OpenFile, Export, AskDelete, Cancel, Save }
+@derive(Copy, Eq) enum Page { File { id: u64 } }
+@derive(Copy, Eq) enum Sheet { None, Items { sheet: Page } }
+struct Open { unlocked: bool = true }
+fn Open.there(o: Open) -> bool { o.unlocked }
+struct Items { busy: bool = false, picking: bool = false }
+struct App {
+    handset: bool = true, sheet: Sheet = .None, items: Items = Items {}, open: Open = Open {}
+    active: bool = true, save: bool = false, keep: bool = false, actions: Vec<Msg> = []
+    phone_action_pt: f32 = 15.0, wide: f32 = 220.0
+}
+fn App.file_page(s: App) -> Option<u64> { if s.active { .Some(0) } else { .None } }
+fn App.keeping(s: App) -> bool { s.keep }
+fn App.saving(s: App) -> bool { s.save }
+fn App.sheet_wide(s: App) -> f32 { s.wide }
+fn App.t(_s: App, name: str) -> str { name.clone() }
+fn edit_file(mut s: App) { s.actions.push(.EditFile) }
+fn phone_file(mut s: App) { s.actions.push(.OpenFile) }
+fn export_file(mut s: App) { s.actions.push(.Export) }
+
+test "A stale action cannot interrupt a pending picker, conversion, save or lock" {
+    for n in 0..7 {
+        let s = App {}
+        if n == 0 { s.items.picking = true }
+        if n == 1 { s.items.busy = true }
+        if n == 2 { s.save = true }
+        if n == 3 { s.keep = true }
+        if n == 4 { s.open.unlocked = false }
+        if n == 5 { s.sheet = .Items { sheet: .File { id: 1 } } }
+        for msg in [Msg.EditFile, .OpenFile, .Export] { dispatch(mut s, msg) }
+        assert phone_file_live(s) == (n == 6)
+        if n == 6 { assert s.actions == [Msg.EditFile, .OpenFile, .Export] }
+        else { assert s.actions.is_empty() }
+    }
+}
+test "File links wrap and the toolbar retains its full action name" {
+    for pt in [9.0f32, 15.0, 28.0, 35.0] {
+        let s = App { phone_action_pt: pt }
+        let v = ui.View<Msg> {}
+        let c = app.look.Ink {}
+        phone_file_action(s, mut v, c, "edit", "Long translated edit action", true, .EditFile)
+        phone_file_action(s, mut v, c, "open", "Open", false, .OpenFile)
+        phone_file_action(s, mut v, c, "export", "Export", true, .Export)
+        phone_file_action(s, mut v, c, "delete", "Delete", true, .AskDelete)
+        assert v.names == ["Long translated edit action", "Open", "Export", "Delete"]
+        assert v.labels[0] != v.names[0] && v.labels[1] == v.names[1]
+        assert v.actions == [Msg.EditFile, .Export, .AskDelete]
+        assert v.disabled == 1 && v.buttons == 1
+        for height in v.heights { assert height >= 48.0 }
+    }
+}
+test "Save cannot fire when disabled and Cancel stays available" {
+    for on in [true, false] {
+        let s = App { phone_action_pt: 30.0 }
+        let v = ui.View<Msg> {}
+        phone_sheet_pair(s, mut v, app.look.Ink {}, "cancel", "Save this file", on, .Save)
+        assert v.names == ["Cancel", "Save this file"] && v.labels[1] != v.names[1]
+        if on { assert v.actions == [Msg.Cancel, .Save] && v.disabled == 0 }
+        else { assert v.actions == [Msg.Cancel] && v.disabled == 1 && v.buttons == 1 }
+        for height in v.heights { assert height >= 48.0 && height <= 60.0 }
+    }
+}
+test "Font changes invalidate taps on an open file or a new file form" {
+    let s = App {}
+    assert phone_file_area(s)
+    s.active = false
+    assert !phone_file_area(s)
+    s.sheet = .Items { sheet: .File { id: 0 } }
+    assert phone_file_area(s)
+}

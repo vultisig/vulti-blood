@@ -30,7 +30,8 @@ cp "$here/entry.blood" "$to/app/main.blood"; cp "$here/sheet_host.blood" "$to/ap
 # Android carries its own request ticket, never a macOS address.
 patch -d "$to" -p1 -s -F0 < "$here/page.patch"
 patch -d "$to" -p1 -s -F0 < "$here/photo.patch"
-cp "$here/photo.blood" "$to/app/screens/"
+patch -d "$to/app" -p1 -s -F0 < "$here/file-actions.patch"
+cp "$here/photo.blood" "$here/file_actions.blood" "$to/app/screens/"
 shell=$to/shell/ui_shell
 sed -i '/^pub struct Running { priv session:/s/ }$/, priv phone_ticket: u64 = 0 }/' "$shell/camera.blood"
 grep -q 'priv phone_ticket: u64' "$shell/camera.blood"
