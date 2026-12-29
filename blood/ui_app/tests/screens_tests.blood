@@ -207,7 +207,8 @@ test "a login's page masks its password until it is revealed; Edit fills the for
             assert has(t, "AXHeading amber.example") && has(t, "AXStaticText ada@mail.example") && !t.contains(SECRET) && has(t, "AXStaticText first note é ✓")
             assert w.press("Reveal") == ""
             // It is in the store, and drawn; the tree is not told what it is before a screen reader asks.
-            let _ = seen(mut w)
+            let shown = seen(mut w)
+            assert !shown.contains(SECRET) && !has(shown, "AXStaticText Password") && has(shown, "AXButton Copy password")
             assert w.s.reveal == "password" && holds(w.s.seen, SECRET)
             assert w.press("Hide") == "" && !seen(mut w).contains(SECRET) && holds(w.s.seen, "")
             assert w.press("Copy password") == "" && holds(w.s.clip, SECRET) && w.s.todo.is_empty()
@@ -318,6 +319,8 @@ test "Get while locked: one login's card, masked; several as rows; none, and wha
         let u = seen(mut w)
         assert has(u, "AXHeading amber.example") && has(u, "AXButton Copy username") && has(u, "AXButton Copy password") && has(u, "AXButton 2 logins") && !u.contains(SECRET)
         assert w.press("Reveal") == "" && holds(w.s.seen, SECRET)
+        let shown = seen(mut w)
+        assert !shown.contains(SECRET) && !has(shown, "AXStaticText Password") && has(shown, "AXButton Hide")
         // Another site typed: what was found is gone.
         write(mut w, "#0", "nothere")
         assert w.s.got.is_none() && !seen(mut w).contains(SECRET) && holds(w.s.seen, "")

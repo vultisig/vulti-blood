@@ -131,8 +131,11 @@ fn draw_move_to(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
             for n in 0..s.items.tree.all.len() + 1 {
                 let path = if n == 0 { "" } else { s.items.tree.all[n - 1].clone() }
                 let name = if n == 0 { s.t("Files") } else { path.clone() }
-                v.row_ix(n, ui.Box { h: .Fixed { pt: 36.0 }, align: .Center }) { mut v =>
-                    app.look.button(mut v, "to", name, .Link, here != .Some(path.clone()), c, .Items { msg: .MoveTo { id: id.clone(), folder: path } })
+                v.row_ix(n, ui.Box { h: .Fixed { pt: 36.0 }, gap: 8.0, align: .Center }) { mut v =>
+                    let enabled = here != .Some(path.clone())
+                    app.look.symbol(mut v, "folder", if n == 0 { "folder.fill" } else { "folder" }, app.look.BODY, if enabled { c.primary } else { c.dim })
+                    v.decorative()
+                    app.look.button(mut v, "to", name, .Link, enabled, c, .Items { msg: .MoveTo { id: id.clone(), folder: path } })
                     v.describe_role(.MenuItem)
                 }
             }

@@ -667,10 +667,13 @@ fn paint_phone(f: Front, mut v: ui.View<Msg>, native: bool) {
                 v.rect("bottom", ui.Box { style: fill, w: .Fill, h: .Fixed { pt: pad.bottom } })
             }
         }
+        // One gradient and one grid extend behind the system bars. Only controls are inset.
+        let full_home = f.s.screen == .Locked && !native
+        if full_home { draw_ground(f.s, mut v, c, f.w, f.h) }
         v.stack("in", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { pad }) }) { mut v =>
             // What a screen takes for the window's height is what the keyboard leaves. The root keeps the whole surface.
             v.within(ui.Size { w: std.num.max(f.w - f.edge.left - f.edge.right, 0.0), h: std.num.max(f.h - f.edge.top - f.edge.bottom, 0.0) })
-            draw_bar(f.s, mut v, native)
+            draw_bar(f.s, mut v, native, full_home)
             v.within(ui.Size { w: f.w, h: f.h })
         }
         if pad.bottom > 0.0 && f.s.iphone_list() && f.s.screen == .Unlocked && f.s.path.is_empty() && f.s.sheet == .None && !f.s.center_search() && !f.s.own.software {
@@ -679,78 +682,31 @@ fn paint_phone(f: Front, mut v: ui.View<Msg>, native: bool) {
                 v.decorative()
             }
         }
-        under_bars(f, mut v, c)
+        under_bars(f, mut v)
     }
 }
 
-/// Whether a sheet's dim is in what was declared so far. Each of the screens' dims is such a style (blood/ui_app: `overlay`, `blocks_input`, a colour
-/// that is seen); a menu's shade is clear and is none.
-fn dimmed(v: ui.View<Msg>) -> bool {
-    for i in 0..v.decl.styles.len() {
-        if v.decl.styles[i].overlay && v.decl.styles[i].blocks_input { if v.decl.styles[i].bg is .Some(b) { if b.a > 0.0 { return true } } }
-    }
-    false
-}
-
-/// The screens are drawn inside the bars, so a sheet's dim and the home screen's grid end there. Here they go on under the status bar, the home
-/// indicator and a cutout at the side (iPhone Duo's outer screen), in four pieces around the app. They take no finger and are no sheet.
-/// STAND-IN for the screens knowing the bars themselves (reports/handoff/ios/stage-2.md).
-fn under_bars(f: Front, mut v: ui.View<Msg>, c: app.look.Ink) {
+/// Extend the sheet's actual scrim to the edges without covering the safe-area controls.
+fn under_bars(f: Front, mut v: ui.View<Msg>) {
     let e = f.edge
     if e.left + e.top + e.right + e.bottom <= 0.0 { return }
-    let dim = dimmed(v)
-    let grid = !dim && f.s.screen == .Locked && !f.s.using_get()
-    if !dim && !grid { return }
-    // The lines over every screen are not under a sheet's dim either (the sheet lies in the room below them): the dim goes over both. The
-    // one that says where the device's key is has no ground of its own: the grid goes through it.
-    let top = e.top + (if dim { 0.0 } else { f.s.trouble_high() })
-    // Where the screens' own grid has its lines (`lattice`, screens/way_in.blood), on the surface.
-    let (x0, y0) = (e.left + f.s.w / 2.0 % 40.0, e.top + f.s.trouble_high() + f.s.h / 2.0 % 40.0)
-    let ink = if dim { app.look.mixed(c.surface, c.primary, 0.055) } else { c.primary.with_alpha(if f.s.dark { 0.06 } else { 0.08 }) }
-    let bottom = e.bottom + (if dim { 0.0 } else { f.s.software_high() })
-    let mid = std.num.max(f.h - top - bottom, 0.0)
+    let tint: Option<ui.Color> = .None
+    for i in 0..v.decl.styles.len() {
+        let st = v.decl.styles[i]
+        if st.overlay && st.blocks_input { if st.bg is .Some(b) && b.a > 0.0 { tint = .Some(b) } }
+    }
+    let .Some(ink) = tint else { return }
+    let style = v.style(ui.Style { bg: .Some(ink), blocks_input: false })
     v.col("bars", ui.Box.fill()) { mut v =>
-        bar(mut v, "top", f.w, top, x0, y0, dim, ink)
+        if e.top > 0.0 { v.rect("top", ui.Box { style, w: .Fill, h: .Fixed { pt: e.top } }); v.decorative() }
         v.row("mid", ui.Box.fill()) { mut v =>
-            bar(mut v, "left", e.left, mid, x0, y0 - top, dim, ink)
+            if e.left > 0.0 { v.rect("left", ui.Box { style, w: .Fixed { pt: e.left }, h: .Fill }); v.decorative() }
             v.spacer("app", .Fill, .Fill)
-            bar(mut v, "right", e.right, mid, x0 - (f.w - e.right), y0 - top, dim, ink)
+            if e.right > 0.0 { v.rect("right", ui.Box { style, w: .Fixed { pt: e.right }, h: .Fill }); v.decorative() }
         }
-        bar(mut v, "bottom", f.w, bottom, x0, y0 - (f.h - bottom), dim, ink)
+        if e.bottom > 0.0 { v.rect("bottom", ui.Box { style, w: .Fill, h: .Fixed { pt: e.bottom } }); v.decorative() }
     }
 }
-
-/// One piece, `w` by `h`: all of it in `ink`, or the grid's lines, of which one would be at `x` and one at `y` from the piece's corner.
-fn bar(mut v: ui.View<Msg>, key: str, w: f32, h: f32, x: f32, y: f32, dim: bool, ink: ui.Color) {
-    if w <= 0.0 || h <= 0.0 { return }
-    let st = v.style(ui.Style { bg: .Some(ink), blocks_input: false })
-    if dim { v.rect(key, ui.Box { style: st, w: .Fixed { pt: w }, h: .Fixed { pt: h } }); v.decorative(); return }
-    let (fx, fy) = (first(x), first(y))
-    v.stack(key, ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h } }) { mut v =>
-        v.row("down", ui.Box.fill()) { mut v =>
-            v.spacer("from", .Fixed { pt: fx }, .Fill)
-            let i: u64 = 0
-            while fx + i.to_f32() * 40.0 + 0.75 <= w {
-                v.rect("x$i", ui.Box { style: st, w: .Fixed { pt: 0.75 }, h: .Fill })
-                v.decorative()
-                if fx + (i + 1).to_f32() * 40.0 <= w { v.spacer("g$i", .Fixed { pt: 39.25 }, .Fill) }
-                i += 1
-            }
-        }
-        v.col("across", ui.Box.fill()) { mut v =>
-            v.spacer("from", .Fill, .Fixed { pt: fy })
-            let i: u64 = 0
-            while fy + i.to_f32() * 40.0 + 0.75 <= h {
-                v.rect("y$i", ui.Box { style: st, h: .Fixed { pt: 0.75 } })
-                v.decorative()
-                if fy + (i + 1).to_f32() * 40.0 <= h { v.spacer("g$i", .Fill, .Fixed { pt: 39.25 }) }
-                i += 1
-            }
-        }
-    }
-}
-/// Where the first line of a grid of 40 is that has one at `at`.
-fn first(at: f32) -> f32 { let m = at % 40.0; if m < 0.0 { m + 40.0 } else { m } }
 
 // Take ownership before END switches to the headless services, and before
 // background suspension can prevent another turn from draining Eye.ending.

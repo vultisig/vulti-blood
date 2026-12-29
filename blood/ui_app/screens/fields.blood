@@ -26,11 +26,12 @@ fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sig
     let t = s.typed[at]
     if lines && masks && !t.is_held() { if t.cell is .Some(cell) { key_lines(s, mut v, at, prompt, hint, cell, c); return } }
     let page = h > 50.0 && h != LINE && !lines
-    let leading = s.phone_form() && (at == PASSWORD || at == NOTES)
+    let focus = at == PASSWORD && masks && t.shown && !t.is_empty() && !t.is_held()
+    let leading = focus || (s.phone_form() && (at == PASSWORD || at == NOTES))
     // An item's field of several lines has its name over it.
     let under = lines && at >= ITEM
     let open = lines || !masks || t.shown
-    let pt = if page { 15.0 } else { app.look.BODY }
+    let pt = if focus { PASSWORD_PT } else if page { 15.0 } else { app.look.BODY }
     let st = if page {
         v.style(app.look.capsule_field(s.items.typing == .Some(at), c))
     } else { v.style(ui.Style { pad: if under { KEY_PAD } else { ui.Insets.xy(0.0, if lines { 10.0 } else { 0.0 }) } }) }
@@ -56,7 +57,7 @@ fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sig
         if s.secure_now(at) && masks && !lines {
             if t.cell is .Some(cell) {
                 // The system's own caret in a secure field is its blue, in the light and in the dark.
-                let inner = v.style(ui.Style { caret_ink: .Some(if t.shown || at == KEY { c.primary } else { app.look.system_blue() }), selection_ink: .Some(app.look.selected(c)), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets.all(0.0), color: .Some(if t.count() == 0 { if page { app.look.prompt_ink(c) } else { c.dim } } else { c.word }), font: app.look.font(pt, ui.FACE_REGULAR), text_align: if page || leading { .None } else { .Some(.Right) } })
+                let inner = v.style(ui.Style { caret_ink: .Some(if t.shown || at == KEY { c.primary } else { app.look.system_blue() }), selection_ink: .Some(app.look.selected(c)), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets.all(0.0), color: .Some(if t.count() == 0 { if page { app.look.prompt_ink(c) } else { c.dim } } else { c.word }), font: app.look.font(pt, if focus { ui.FACE_MONO } else { ui.FACE_REGULAR }), text_align: if page || leading { .None } else { .Some(.Right) } })
                 v.secret_field("in", if page || leading { prompt } else { hint }, cell, t.shown || at == KEY, ui.FieldSpec { style: inner, h: .Fixed { pt: app.look.line_of(pt) } }) { move change => .Secret { at, change: move change } }
                 if !page { v.describe_name(prompt) }
                 // Here, since a key comes to the field that has the focus and not to what is round it.
@@ -65,7 +66,7 @@ fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sig
             }
             // A setup key is shown as it is typed (`TextField`, VaultViews.swift:1707): nothing to reveal.
             if at == KEY { return }
-            app.look.icon_as(mut v, "eye", s.t(if t.shown { "Hide" } else if page { "Show" } else { "Reveal" }), if t.shown { "eye.slash" } else { "eye" }, if page { c.soft } else { c.word }, .Button, .Eye { at }, "", 0.0, pt)
+            app.look.icon_as(mut v, "eye", s.t(if t.shown { "Hide" } else if page { "Show" } else { "Reveal" }), if t.shown { "eye.slash" } else { "eye" }, if page { c.soft } else { c.word }, .Button, .Eye { at }, "", 0.0, if focus { app.look.BODY } else { pt })
             if wand { wand_of(s, mut v, c) }
             return
         }

@@ -103,6 +103,10 @@ fn over(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink, tools: |mut ui
 const PLAIN_ROW: f32 = if app.this_os.OS == .Android { 48.0 } else if app.this_os.OS == .Ios { 51.0 } else { 36.0 }
 const VALUE_ROW: f32 = if app.this_os.OS.phone() { PLAIN_ROW } else { 37.5 }
 
+// The same readable size in Get, a saved password and the editor.
+// Keep using the secret store, including for wrapping and selection.
+const PASSWORD_PT: f32 = 20.0
+
 /// Only the transparent touch area grows. The glyphs keep their desktop size.
 fn App.detail_touch(s: App) -> f32 {
     match s.words.os { .Android => 48.0, .Ios => 44.0, _ => 0.0 }
@@ -127,21 +131,23 @@ fn word_count_row(s: App, mut v: ui.View<Msg>, label: str, c: app.look.Ink, move
 }
 
 /// `CopyRow`: a value with a copy icon; a secret one is masked until revealed.
-fn copy_row(s: App, mut v: ui.View<Msg>, id: str, key: str, label: str, value: str, hidden: bool, c: app.look.Ink, mask: str = "••••••••••") {
+fn copy_row(s: App, mut v: ui.View<Msg>, id: str, key: str, label: str, value: str, hidden: bool, c: app.look.Ink, mask: str = "••••••••••", glyph: str = "") {
     let touch = s.detail_touch()
     let gap: f32 = if touch > 0.0 { 4.0 } else { 10.0 }
     v.row(key, ui.Box { min_h: VALUE_ROW, gap, align: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: if touch > 0.0 { 0.0 } else { 0.5 } } }) { mut v =>
-        detail_label(mut v, "label", label, touch, c)
         let masked = hidden && s.reveal != key
+        let focus = hidden && !masked && key == "password" && s.seen.is_some()
+        if !focus { detail_label(mut v,"label",label,touch,c) }
+        if !glyph.is_empty() { app.look.symbol(mut v, "glyph", glyph, 15.0, c.primary) }
         let face = if hidden { ui.FACE_MONO } else { ui.FACE_REGULAR }
         // Reserve both phone targets before splitting the remaining width
         // between the label and value. Include the gap after the label.
         let buttons: f32 = if hidden { 2.0 } else { 1.0 }
-        let room = if touch > 0.0 { s.room(buttons * (touch + gap) + gap) * 0.6 } else { s.column() - 230.0 }
+        let room = if focus { if touch > 0.0 { s.room(buttons * (touch + gap)) } else { std.num.max(32.0,s.column()-76.0) } } else if touch > 0.0 { s.room(buttons * (touch + gap) + gap) * 0.6 } else { s.column() - 230.0 }
         // A revealed one is not made here at all: a short text lies in the value itself, and what a move leaves on the stack no wipe finds.
         let text = if hidden { mask.clone() } else { app.look.fit(mut v, value, app.look.font(app.look.BODY, face), room) }
         // A revealed one is drawn by the toolkit out of its store, and wiped after the frame.
-        if hidden && !masked { if s.seen is .Some(cell) { v.secret_lines("value", label, cell, ui.SecretEditorSpec { width: room, font: ui.Font.sized(app.look.BODY, face), style: v.style(ui.Style { color: .Some(c.dim), bg: .Some(ui.Color.clear()), border_w: 0.0 }), min_rows: 1u64, hug: true }, true) } }
+        if hidden && !masked { if s.seen is .Some(cell) { v.secret_lines("value", label, cell, ui.SecretEditorSpec { width: room, font: if focus { app.look.font(PASSWORD_PT, ui.FACE_MONO) } else { ui.Font.sized(app.look.BODY, face) }, style: v.style(ui.Style { color: .Some(if focus { c.word } else { c.dim }), bg: .Some(ui.Color.clear()), border_w: 0.0 }), min_rows: 1u64, hug: !focus }, true) } }
         else if touch > 0.0 && masked {
             v.text_box("value", text, .Fixed { pt: room }, .Hug, v.style(ui.Style { font: app.look.font_at(app.look.BODY, face, .Right), color: .Some(c.dim) }))
         } else { app.look.say(mut v, "value", text, app.look.BODY, face, c.dim) }
@@ -615,11 +621,11 @@ fn label_rows(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 
 pub fn draw(s: App, mut v: ui.View<Msg>) { draw_bar(s, mut v, false) }
 
-fn draw_bar(s: App, mut v: ui.View<Msg>, native: bool) {
+fn draw_bar(s: App, mut v: ui.View<Msg>, native: bool, full_home: bool = false) {
     let page_glass = native && !s.path.is_empty() && s.sheet_page().is_none()
     let c = app.look.Ink { page_glass, ..app.look.ink(s.dark) }
     if s.vaults.active > 1 { c.primary = app.sketch.vault_colour(s.vaults.active,s.dark) }
-    v.stack("root", ui.Box { style: v.style(ui.Style { bg: .Some(if native { ui.Color.clear() } else { c.surface }), color: .Some(c.word) }), w: .Fill, h: .Fill }) { mut v =>
+    v.stack("root", ui.Box { style: v.style(ui.Style { bg: .Some(if native || full_home { ui.Color.clear() } else { c.surface }), color: .Some(c.word) }), w: .Fill, h: .Fill }) { mut v =>
         if native {
             let fill = v.style(ui.Style { bg: .Some(c.surface) })
             v.col("backing", ui.Box.fill()) { mut v =>
@@ -636,11 +642,11 @@ fn draw_bar(s: App, mut v: ui.View<Msg>, native: bool) {
             v.col("foot", ui.Box.fill()) { mut v =>
                 if s.disk_waits() { draw_waits(s, mut v, c) }
                 if !s.own.trouble.is_empty() { draw_trouble(s, mut v, c) }
-                v.stack("over", ui.Box { w: .Fill, h: .Fill }) { mut v => draw_all(s, mut v, c, native) }
+                v.stack("over", ui.Box { w: .Fill, h: .Fill }) { mut v => draw_all(s, mut v, c, native, full_home) }
                 app.system.draw_allowed(s, mut v, c)
                 if s.own.software { draw_software(s, mut v, c) }
             }
-        } else { draw_all(s, mut v, c, native) }
+        } else { draw_all(s, mut v, c, native, full_home) }
         draw_code_ask(s, mut v, c)
         draw_member_ask(s, mut v, c)
         app.system.draw_over(s, mut v, c)

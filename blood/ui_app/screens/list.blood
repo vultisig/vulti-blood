@@ -191,14 +191,15 @@ fn list_status(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let side = s.tray_side()
     let room = s.w - 2.0 * TRAY_INSET - side
     v.row("foot", ui.Box { style: v.style(ui.Style { bg: .Some(if s.iphone_list() { app.look.dock(c) } else { c.bar }) }), h: .Fixed { pt: s.foot_high() }, align: .Center, pad: ui.Insets.xy(TRAY_INSET, 0.0) }) { mut v =>
+        inbox_button(s, mut v, side, if s.words.os.phone() { 19.0 } else { 17.0 }, c.primary, c)
         if s.by_key {
             let add = s.key_share != 0 && !s.flow.on()
             let font = app.look.font(app.look.SMALL, ui.FACE_REGULAR)
             let extra = if add { v.measure_text(s.t("Add device"), font) + 8.0 } else { 0.0 }
             let full = s.t("Opened with your key")
-            let left = if v.measure_text(full, font) + extra + side + 38.0 <= room { side } else { 0.0 }
-            let short = app.look.fit(mut v, full, font, std.num.max(12.0, room - left - extra - 38.0))
-            v.row("keyStatus", ui.Box { w: .Fill, h: .Fill, gap: 8.0, align: .Center, justify: .Center, pad: ui.Insets { left, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+            let right = if v.measure_text(full, font) + extra + side + 38.0 <= room { side } else { 0.0 }
+            let short = app.look.fit(mut v, full, font, std.num.max(12.0, room - right - extra - 38.0))
+            v.row("keyStatus", ui.Box { w: .Fill, h: .Fill, gap: 8.0, align: .Center, justify: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right, bottom: 0.0 } }) { mut v =>
                 let ink = if s.open.stored.one_device() { app.look.plain(s.dark, c.bar, if s.dark { 0.55 } else { 0.5 }) } else { c.review }
                 app.look.symbol(mut v, "key", "key.fill", app.look.SMALL, ink)
                 app.look.say(mut v, "with", short, app.look.SMALL, ui.FACE_REGULAR, ink)
@@ -208,7 +209,6 @@ fn list_status(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         } else {
             link_status(s, mut v, c, room, side)
         }
-        inbox_button(s, mut v, side, if s.words.os.phone() { 19.0 } else { 17.0 }, c.primary, c)
     }
 }
 
@@ -604,8 +604,8 @@ fn App.row_accessible(s: App) -> bool {
 fn row_flat(s: App) -> Vec<Choice> {
     let out: Vec<Choice> = []
     for x in row_choices(s) {
-        out.push(Choice { name: x.name.clone(), on: x.on && x.more.is_empty(), msg: x.msg.clone() })
-        for y in x.more { out.push(Choice { name: y.name.clone(), on: y.on, msg: y.msg.clone() }) }
+        out.push(Choice { name: x.name.clone(), sign: x.sign.clone(), on: x.on && x.more.is_empty(), msg: x.msg.clone() })
+        for y in x.more { out.push(y.clone()) }
     }
     out
 }
@@ -631,7 +631,7 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let phone = s.words.os.phone()
     let held = s.items.rows.menu.is_some() && (phone || s.words.os.desktop())
     let adding = s.menu == MENU_ADD
-    let picker = s.menu == MENU_SORT || s.menu == MENU_KIND || s.menu == MENU_LABEL || s.menu == MENU_FACTOR || s.menu == MENU_WAYS
+    let picker = held || s.menu == MENU_CHOICE || s.menu == MENU_NOTE || s.menu == MENU_SORT || s.menu == MENU_KIND || s.menu == MENU_LABEL || s.menu == MENU_FACTOR || s.menu == MENU_WAYS
     if (s.real && !adding) || (s.menu == 0 && !held) { return }
     let shade = v.style(ui.Style { overlay: true, blocks_input: true, enter_scale: if adding { 1.0 } else { 1.02 }, bg: .Some(if adding { app.look.mixed(c.surface, c.primary, 0.055) } else { c.surface.with_alpha(0.82) }) })
     v.stack("menu", ui.Box { style: shade, w: .Fill, h: .Fill }) { mut v =>
@@ -666,6 +666,13 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                                 let high: f32 = if adding { if phone { 50.0 } else { 40.0 } } else if phone { 48.0 } else { 32.0 }
                                 symbol_menu_row(mut v, key, x, name, high, c, move action)
                             } else { menu_item(mut v, key, name, x.ticked, c, move action, if phone { 48.0 } else { 28.0 }) }
+                        } else if !x.sign.is_empty() {
+                            v.row(key, ui.Box { h: .Fixed { pt: if phone { 48.0 } else { 32.0 } }, gap: 12.0, align: .Center, pad: ui.Insets.xy(12.0, 0.0) }) { mut v =>
+                                v.row("glyph", ui.Box { w: .Fixed { pt: 28.0 }, justify: .Center }) { mut v => app.look.symbol(mut v, "icon", x.sign, 15.0, c.dim) }
+                                app.look.say(mut v, "text", name, app.look.BODY, ui.FACE_REGULAR, c.dim)
+                                v.describe_name(x.name)
+                                if x.ticked { v.spacer("gap", .Fill, .Fixed { pt: 1.0 }); app.look.symbol(mut v, "mark", "checkmark", 11.0, c.dim) }
+                            }
                         } else { app.look.say(mut v, key, name, app.look.BODY, ui.FACE_REGULAR, c.dim) }
                         // Fitting only changes the displayed text. Keep the complete
                         // menu item or heading for assistive technology.
@@ -685,7 +692,7 @@ fn menu_item(mut v: ui.View<Msg>, key: str, name: str, on: bool, c: app.look.Ink
 }
 
 /// Keep one full-width menu target. The glyph and visible label are decorative.
-fn symbol_menu_row(mut v: ui.View<Msg>, key: str, x: Choice, fitted: str, height: f32, c: app.look.Ink, move action: Msg) {
+pub fn symbol_menu_row(mut v: ui.View<Msg>, key: str, x: Choice, fitted: str, height: f32, c: app.look.Ink, move action: Msg) {
     v.stack(key, ui.Box { w: .Fill, h: .Fixed { pt: height } }) { mut v =>
         let st = v.style(ui.Style { radius: 12.0, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.10)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
         v.button_box("do", fitted, .Fill, .Fill, st, move action)

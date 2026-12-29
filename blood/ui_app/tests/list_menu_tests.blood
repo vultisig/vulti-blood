@@ -77,10 +77,10 @@ test "a folder menu stays inside each viewport and AppKit owns its own popup" {
         let box = ui.key("menu").child("place").child("items")
         if os == .Mac { assert w.rect_of(box).is_none(); continue }
         let r = w.rect_of(box) ?? ui.Rect.zero()
-        assert r.w == 240.0 && r.x >= 0.0 && r.x + r.w <= s.w
+        assert r.w == 296.0 && r.x >= 0.0 && r.x + r.w <= s.w
         assert r.h > 0.0 && r.y >= 0.0 && r.y + r.h <= s.h
         let face = w.rect_of(box.child("all").child("h0")) ?? ui.Rect.zero()
-        assert face.h == (if os.phone() { 48.0 } else { 28.0 })
+        assert face.h == (if os.phone() { 48.0 } else { 32.0 })
     }
 }
 
@@ -136,4 +136,33 @@ test "vault symbols give narrow menu rows one touch target and a visible checkma
         assert g.w > 0.0 && g.x >= r.x && g.x+g.w <= r.x+r.w
         assert scene.pick(.Control, g.x+g.w*0.5, g.y+g.h*0.5) == .Some(id)
     }
+}
+
+test "all picker choices and folder actions carry icons, including every card network" {
+    let s = App.new(app.words.Words.english())
+    let networks: Vec<str> = []
+    for k in item.KINDS {
+        for i in 0..k.fields.len() {
+            let f = k.fields[i]
+            if f.choices.is_empty() { continue }
+            s.sheet = .Item { id: "", kind: k.kind.clone() }
+            s.choosing = ITEM + i
+            s.menu = MENU_CHOICE
+            let all = menu_choices(s)
+            assert all.len() == f.choices.len() + 1 && all[0].ticked
+            for x in all {
+                assert !x.sign.is_empty()
+                if f.key == "network" && !x.ticked {
+                    assert !networks.contains(x.sign) && x.sign != "creditcard"
+                    networks.push(x.sign.clone())
+                }
+            }
+        }
+    }
+    assert networks.len() == item.CARD_NETWORKS.len()
+    s.items.rows.menu = .Some(.Folder { path: "Reports" })
+    let rows = row_flat(s)
+    assert rows.len() == 2 && rows[0].sign == "pencil" && rows[1].sign == "trash"
+    let dest = move_choices(s, "f", "")
+    assert !dest.sign.is_empty() && !dest.more[0].sign.is_empty() && !dest.more[0].on
 }

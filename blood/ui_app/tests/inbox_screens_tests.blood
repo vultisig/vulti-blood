@@ -44,7 +44,7 @@ fn corner_free(mut w: app.walk.Walk) -> bool needs { std.sys.Stdio } {
         for z in app.layout.zooms() {
             app.layout.size(mut w, x / z, y / z)
             let .Some(r) = app.layout.place(w, "Inbox, 4 pending") else { return false }
-            if r.x + r.w > x / z - 9.0 || r.w < 44.0 || r.h < 44.0 || r.y < 5.0 { return false }
+            if r.x != 10.0 || r.x + r.w > x / z - 9.0 || r.w < 44.0 || r.h < 44.0 || r.y < 5.0 { return false }
             for n in w.tree() {
                 if n.text.is_empty() || n.text == "Inbox, 4 pending" { continue }
                 if w.scene.rect_of(ui.Id { bits: n.id }) is .Some(o) { if o.x < r.x + r.w && r.x < o.x + o.w && o.y < r.y + r.h && r.y < o.y + o.h { std.sys.Stdio.eprintln("the tray lies on ${n.text} at $x by $y, $z"); return false } }

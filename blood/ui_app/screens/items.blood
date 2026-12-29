@@ -51,7 +51,7 @@ fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.
                         defer std.text.zeroize(mut shown)
                         if !first { row_rule(mut v, "r-${f.key}", c) }
                         first = false
-                        if f.multiline { lines_row(s, mut v, e.id, f.key, s.t(f.label), shown, f.secret, c) } else { copy_row(s, mut v, e.id, f.key, s.t(f.label), shown, f.secret, c) }
+                        if f.multiline { lines_row(s, mut v, e.id, f.key, s.t(f.label), shown, f.secret, c) } else { copy_row(s, mut v, e.id, f.key, s.t(f.label), shown, f.secret, c, "••••••••••", if !f.choices.is_empty() && !f.secret { choice_symbol(f.key, x) } else { "" }) }
                     }
                 }
             }
@@ -201,7 +201,8 @@ fn field_line(s: App, mut v: ui.View<Msg>, f: u64, x: item.Field, c: app.look.In
     // One of a few: a menu.
     v.row("choice$f", ui.Box { h: .Fixed { pt: VALUE_ROW }, align: .Center }) { mut v =>
         let y = s.typed[at].text()
-        pop_up(s, mut v, "pick", label, if y.is_empty() { "—" } else { s.t(y) }, c, .Choose { at })
+        let room = s.sheet_wide() - (if s.phone_form() { 80.0 } else { 60.0 }) - v.measure_text(label, app.look.font(app.look.BODY, ui.FACE_REGULAR)) - 8.0
+        pop_up(s, mut v, "pick", label, if y.is_empty() { "—" } else { s.t(y) }, c, .Choose { at }, choice_symbol(x.key, y), std.num.max(room, 1.0))
         menu_hears(s, mut v, MENU_CHOICE, true, at)
     }
 }

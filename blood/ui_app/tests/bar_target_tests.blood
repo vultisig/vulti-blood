@@ -146,7 +146,7 @@ test "iPhone vault controls line up with glass and status sits above search" {
     assert lock.x == 20.0 && lock.w == 44.0 && lock.h == 44.0
     assert tools.x == 220.0 && tools.w == 180.0 && tools.h == 44.0 && tools.y == 0.0
     let .Some(tray) = scene.rect_of(list.child("foot").child("inbox").child("do")) else { assert false; return }
-    assert tray.y == status.y && tray.h == status.h && tray.x+tray.w == s.w - TRAY_INSET
+    assert tray.y == status.y && tray.h == status.h && tray.x == TRAY_INSET
     assert status.y == 718.0 && status.h == 44.0 && search.y == status.y + status.h
     assert search.x == 28.0 && search.w == 364.0 && search.h == 48.0
 }
@@ -177,12 +177,12 @@ test "vault tray sits beside link status and keeps its own hit area with pending
                 let .Some(id) = scene.control(key) else { assert false; return }
                 let r = scene.rect_of(key) ?? ui.Rect.zero()
                 assert r.w == s.tray_side() && r.h == s.tray_side()
-                assert r.x + r.w == s.w - TRAY_INSET && r.y >= s.h - s.foot_high()
+                assert r.x == TRAY_INSET && r.y >= s.h - s.foot_high()
                 assert scene.pick(.Control, r.x+1.0, r.y+r.h*0.5) == .Some(id)
                 if !emergency {
                     let link = foot.child("link").child("do")
                     let .Some(other) = scene.control(link) else { assert false; return }
-                    assert scene.pick(.Control, r.x-1.0, r.y+r.h*0.5) == .Some(other)
+                    assert scene.pick(.Control, r.x+r.w+1.0, r.y+r.h*0.5) == .Some(other)
                 }
             }
         }

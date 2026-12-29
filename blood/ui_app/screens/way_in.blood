@@ -59,7 +59,7 @@ fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.scroll("page", ui.Box { w: .Fill, h: .Fill }) { mut v => v.col("mid", s.home_box()) { mut v =>
         brand(s, mut v, c)
         v.spacer("top", .Fixed { pt: 1.0 }, .Fill)
-        if gets { v.col("block", ui.Box { gap: 12.0, align: .Center }) { mut v => synced_line(s, mut v, c); get_field(s, mut v, c) } }
+        if gets { v.col("block", ui.Box { gap: 12.0, align: .Center }) { mut v => get_field(s, mut v, c) } }
         v.spacer("under", .Fixed { pt: 1.0 }, .Fill)
         app.system.taken_line(s, mut v, c)
         if !s.notice.is_empty() { app.look.hint(mut v, "notice", s.notice, c) }
@@ -258,13 +258,19 @@ fn get_input(e: ui.InputEvent) -> ui.Reply<Msg> {
 fn card_row(s: App, mut v: ui.View<Msg>, key: str, label: str, value: str, hidden: bool, c: app.look.Ink, mask: str = "••••••••••") {
     v.row(key, ui.Box { gap: 18.0, align: .Center, pad: ui.Insets.xy(18.0, 12.0) }) { mut v =>
         let masked = hidden && s.reveal != key
-        let room = s.wide(480.0) - 36.0 - if hidden { 100.0 } else { 50.0 }
+        let room = s.wide(480.0) - 36.0 - if hidden { 100.0 } else if key == "network" { 82.0 } else { 50.0 }
         v.col("words", ui.Box { w: .Fill, gap: 2.0 }) { mut v =>
-            app.look.say(mut v, "label", label, 10.0, ui.FACE_REGULAR, c.soft)
-            if hidden && !masked { if s.seen is .Some(cell) { v.secret_lines("value", label, cell, ui.SecretEditorSpec { width: room, font: app.look.font(app.look.BODY, ui.FACE_REGULAR), style: v.style(ui.Style { color: .Some(c.text), bg: .Some(ui.Color.clear()), border_w: 0.0 }), min_rows: 1u64, hug: true }, true) } }
+            let focus = hidden && !masked && key == "password" && s.seen.is_some()
+            if !focus { app.look.say(mut v, "label", label, 10.0, ui.FACE_REGULAR, c.soft) }
+            if hidden && !masked { if s.seen is .Some(cell) { v.secret_lines("value", label, cell, ui.SecretEditorSpec { width: room, font: if focus { app.look.font(PASSWORD_PT, ui.FACE_MONO) } else { app.look.font(app.look.BODY, ui.FACE_REGULAR) }, style: v.style(ui.Style { color: .Some(c.text), bg: .Some(ui.Color.clear()), border_w: 0.0 }), min_rows: 1u64, hug: true }, true) } }
             else {
                 let text = if masked { mask.clone() } else { app.look.fit(mut v, value, app.look.font(app.look.BODY, ui.FACE_REGULAR), room) }
-                app.look.say(mut v, "value", text, app.look.BODY, if masked { ui.FACE_MONO } else { ui.FACE_REGULAR }, c.text)
+                if key == "network" && !hidden {
+                    v.row("network", ui.Box { gap: 6.0, align: .Center }) { mut v =>
+                        app.look.symbol(mut v, "glyph", choice_symbol(key, value), 15.0, c.primary)
+                        app.look.say(mut v, "value", text, app.look.BODY, ui.FACE_REGULAR, c.text)
+                    }
+                } else { app.look.say(mut v, "value", text, app.look.BODY, if masked { ui.FACE_MONO } else { ui.FACE_REGULAR }, c.text) }
                 std.text.zeroize(mut text)
             }
         }
@@ -355,21 +361,21 @@ fn draw_code_for(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink) {
 }
 
 /// The home screen's faint grid, a square every 40 points, the same on both sides.
-fn lattice(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+fn lattice(s: App, mut v: ui.View<Msg>, c: app.look.Ink, width: f32, height: f32) {
     let ink = v.style(ui.Style { bg: .Some(app.look.mixed(c.surface, c.primary, if s.dark { 0.06 } else { 0.08 })) })
     // A line of 0.75 that a whole number of points falls in the middle of fills the point round it.
     v.stack("grid", ui.Box.fill()) { mut v =>
         v.row("down", ui.Box.fill()) { mut v =>
-            v.spacer("from", .Fixed { pt: std.num.max(s.w / 2.0 % 40.0 - 0.5, 0.0) }, .Fill)
-            for x in 0..(s.w / 40.0).to_u64() + 1 {
+            v.spacer("from", .Fixed { pt: std.num.max(width / 2.0 % 40.0 - 0.5, 0.0) }, .Fill)
+            for x in 0..(width / 40.0).to_u64() + 1 {
                 v.rect("x$x", ui.Box { style: ink, w: .Fixed { pt: 1.0 }, h: .Fill })
                 v.decorative()
                 v.spacer("g$x", .Fixed { pt: 39.0 }, .Fill)
             }
         }
         v.col("across", ui.Box.fill()) { mut v =>
-            v.spacer("from", .Fill, .Fixed { pt: std.num.max(s.h / 2.0 % 40.0 - 0.5, 0.0) })
-            for y in 0..(s.h / 40.0).to_u64() + 1 {
+            v.spacer("from", .Fill, .Fixed { pt: std.num.max(height / 2.0 % 40.0 - 0.5, 0.0) })
+            for y in 0..(height / 40.0).to_u64() + 1 {
                 v.rect("y$y", ui.Box { style: ink, h: .Fixed { pt: 1.0 } })
                 v.decorative()
                 v.spacer("g$y", .Fill, .Fixed { pt: 39.0 })

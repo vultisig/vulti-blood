@@ -32,6 +32,7 @@ test "in the background a job goes on and the vault's lock is asked for once" {
         let dir = std.r#test.TempDir.with_prefix("phone")?
         defer std.r#test.TempDir.close_quiet(move dir)
         let r = app.phone_walk.Rig.open(dir.join("test")?)
+        assert r.go("until Got it")
         assert r.go("press Got it") && r.go("leave")
         // At rest nothing asks for another frame: the battery's.
         for _ in 0..4 { let _ = r.tick() }

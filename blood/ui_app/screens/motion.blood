@@ -2,7 +2,12 @@ namespace app
 
 // Separate decoration from controls. Focus, scrolling and native overlays
 // keep their original scope, and no previous vault contents are captured.
-fn draw_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
+fn draw_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool, full_home: bool) {
+    if !full_home { draw_ground(s, mut v, c, s.w, s.h) }
+    draw_content(s, mut v, c, native)
+}
+
+fn draw_ground(s: App, mut v: ui.View<Msg>, c: app.look.Ink, width: f32, height: f32) {
     let page = s.screen == .Unlocked && s.sheet_page().is_none() && !s.path.is_empty()
     let depth = if page { 1 + s.path.len().to_i32() } else if s.screen == .Locked { 0 } else { 1 }
     let trail = ui.PAGE_ENTER
@@ -17,10 +22,9 @@ fn draw_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
         v.stack("ground", ui.Box.fill()) { mut v =>
             v.rect("wash", ui.Box { style: v.style(ui.Style { gradient: .Some(g) }), w: .Fill, h: .Fill })
             v.decorative()
-            if s.screen == .Locked && !s.using_get() { lattice(s, mut v, c) }
+            if s.screen == .Locked && !s.using_get() { lattice(s, mut v, c, width, height) }
         }
     }
-    draw_content(s, mut v, c, native)
 }
 
 fn shade(mut v: ui.View<Msg>, c: app.look.Ink) -> ui.StyleId {
@@ -251,7 +255,7 @@ fn Flight.brand(f: Flight, mut art: app.sketch.Sketch, s: App, c: app.look.Ink) 
     for (name, radius, r, angle) in app.sketch.planets(s.orbit.seconds) {
         f.icon(mut art, c, name, mid+k*radius*std.f32.cos(angle), center+k*radius*std.f32.sin(angle), r*k, 15.0*k)
     }
-    if s.gets() { f.icon(mut art, c, "tray", s.w-32.0, s.top_inset()+s.title_bar()+28.0, 0.0, 19.0) }
+    if s.gets() { f.icon(mut art, c, "tray", 32.0, s.top_inset()+s.title_bar()+28.0, 0.0, 19.0) }
     let foot = s.top_inset()+s.h-86.0
     if s.has_main { f.icon(mut art, c, "lock.fill", mid-86.0, foot, 0.0, 16.0) }
     f.icon(mut art, c, "qrcode.viewfinder", mid+23.0, foot, 0.0, 16.0)
@@ -262,7 +266,7 @@ fn Flight.tools(f: Flight, mut art: app.sketch.Sketch, s: App, c: app.look.Ink) 
     let y = s.top_inset()+26.0
     let right = s.w-32.0
     f.icon(mut art, c, "lock.fill", s.bar_left()+18.0, y, 15.0, 15.0)
-    f.icon(mut art, c, "tray", s.w-TRAY_INSET-s.tray_side()*0.5, s.top_inset()+s.h-s.foot_high()*0.5-(if s.iphone_list() { s.search_high() } else { 0.0 }), 15.0, 16.0)
+    f.icon(mut art, c, "tray", TRAY_INSET+s.tray_side()*0.5, s.top_inset()+s.h-s.foot_high()*0.5-(if s.iphone_list() { s.search_high() } else { 0.0 }), 15.0, 16.0)
     f.icon(mut art, c, "gearshape", right, y, 15.0, 16.0)
     f.icon(mut art, c, "plus", right-12.0, s.top_inset()+s.h-s.search_high()-s.foot_high()-48.0, 20.0, 19.0)
     f.icon(mut art, c, "key.fill", 42.0, s.tall*0.62, 15.0, 15.0)
