@@ -270,7 +270,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
             d.front.s.phone_action_pt = action
             d.front.s.preview_body_pt = body
             // Never activate a button after its bounds changed under a finger.
-            if phone_file_area(d.front.s) || d.front.s.screen == .Scanning || d.front.s.items.eye.to == .Shot || d.front.s.sheet is .Items { sheet: .FilePreview } {
+            if phone_text_reflows(d.front.s) {
                 d.front.finger = .None
                 d.front.s.items.preview.zoom.armed = false
                 ui.android.cancel(mut d.view.inner.window)
@@ -488,6 +488,11 @@ fn pictures(mut s: App, h: u64) needs { ui.WindowHost } {
         app.picture_in(mut s, x.key, x.w, x.h, id)
     }
     if s.forget_pictures { s.forget_pictures = false; ui.forget_pictures() }
+}
+
+fn phone_text_reflows(s: App) -> bool {
+    phone_file_area(s) || s.sheet is .Items { sheet: .FilePreview } ||
+        s.screen == .Scanning || s.screen == .CheckScan || s.items.eye.to != .Nothing
 }
 
 fn sized(mut d: Droid) {

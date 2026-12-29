@@ -47,22 +47,20 @@ fn phone_file_action(s: App, mut v: ui.View<Msg>, c: app.look.Ink, key: str, en:
     let edit = key == "edit"
     let font = app.look.font_at(s.phone_action_pt, ui.FACE_SEMIBOLD, .Center)
     let line = app.look.line_of(s.phone_action_pt)
-    let width = std.num.clamp(v.measure_text(name, font) + 16.0, 48.0, 76.0)
-    let w: ui.Sizing = if edit { .Fixed { pt: width } } else { .Fill }
-    let h: ui.Sizing = if edit { .Fixed { pt: 48.0 } } else { .Hug }
-    let label = if edit { app.look.fit(mut v, name, font, width - 8.0) } else { name.clone() }
-    let st = v.style(ui.Style {
+    let st = ui.Style {
         font, color: .Some(if key == "delete" { c.error } else { c.primary })
         bg: .Some(ui.Color.clear()), opacity: if on { 1.0 } else { 0.4 }
         pad: ui.Insets.xy(0.0, if edit { std.num.max(0.0, (48.0 - line) / 2.0) } else { file_action_pad(line) })
         press: ui.Press { scale: 0.95, opacity: 0.7 }
-    })
-    if on { v.button_box(key, label, w, h, st, move msg) }
-    else {
-        v.text_box(key, label, w, h, st)
-        v.describe(ui.DISABLED, "")
-        if !menu { v.describe_role(.Button) }
     }
-    if menu { v.describe_role(.MenuItem) }
+    if !edit { app.look.wrapped_action(mut v, key, name, on, st, move msg, menu); return }
+    let width = std.num.clamp(v.measure_text(name, font) + 16.0, 48.0, 76.0)
+    let label = app.look.fit(mut v, name, font, width - 8.0)
+    if on { v.button_box(key, label, .Fixed { pt: width }, .Fixed { pt: 48.0 }, v.style(st), move msg) }
+    else {
+        v.text_box(key, label, .Fixed { pt: width }, .Fixed { pt: 48.0 }, v.style(st))
+        v.describe(ui.DISABLED, "")
+        v.describe_role(.Button)
+    }
     v.describe_name(name)
 }

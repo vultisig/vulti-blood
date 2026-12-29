@@ -207,6 +207,21 @@ change the system font size while picking a synthetic login or sharing
 a link. Verify long translated actions fit and a held row does not fire
 after the change. Main vault screens still use their shared sizes.
 
+Files, scanner and over-app actions that must wrap use a Blood text box
+with a click handler, an explicit accessible name and a button or menu
+item role. The toolkit measures a button label on a single line. Keeping
+the same text box when disabled preserves its wrapped height.
+
+The scanner uses the system action font size. On a narrow screen the
+permission notice grows with its text and the form controls stack. Check
+the camera in split view with large text and a long translation. Deny
+permission, confirm Open Camera Settings is fully visible after scrolling,
+then close and reopen the scanner. A tap from the earlier opening must
+not launch Settings. Repeat with Choose image pending and verify Cancel
+still responds. The shared scene tests in
+`blood/ui_app/tests/camera_notice_tests.blood` cover phone notice and
+form geometry with synthetic labels.
+
 In Files, Edit, Open, Export and Delete use Android-scaled controls.
 The Add menu keeps File, Choose from Photos and Take Photo in the same
 order while a picker or conversion is pending. Their labels still wrap

@@ -160,16 +160,50 @@ fn scan_open(mut s: App, what: Scan) {
     eye_open(mut s, .Form { what })
 }
 
+fn camera_problem(s: App) -> str {
+    s.t(if s.items.eye.no == .NotAllowed { "Vulti is not allowed to use the camera. Allow it in System Settings, then open this again." } else { "No camera found." })
+}
+
+/// Keep translated labels whole in the available width. The row grows
+/// when a larger action font or another line needs more space.
+fn phone_camera_action(mut v: ui.View<Msg>, key: str, label: str, on: bool, ios: bool, pt: f32, link: ui.Color, bg: Option<ui.Color>, move msg: Msg) {
+    let side: f32 = if ios { 44.0 } else { 48.0 }
+    let st = ui.Style {
+        font: app.look.font_at(pt, ui.FACE_SEMIBOLD, .Center)
+        color: .Some(link), bg, corners: .Capsule, opacity: if on { 1.0 } else { 0.4 }
+        pad: ui.Insets.xy(0.0, std.num.max(12.0, (side - app.look.line_of(pt)) / 2.0))
+        press: ui.Press { scale: 0.95, opacity: 0.55 }
+    }
+    app.look.wrapped_action(mut v, key, label, on, st, move msg)
+}
+
+/// A narrow camera frame cannot fit a translated notice and its action.
+/// Let the enclosing page scroll the full notice, keeping the live frame
+/// at its original aspect ratio whenever a camera is available.
+fn phone_camera_notice(mut v: ui.View<Msg>, why: str, settings: str, turn: u64, ios: bool, w: f32, h: f32, radius: f32, link: ui.Color, pt: f32) {
+    let black = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0, 1.0)), radius })
+    v.col("camera", ui.Box { style: black, w: .Fixed { pt: w }, h: .Hug, min_h: h, justify: .Center, pad: ui.Insets.all(12.0) }) { mut v =>
+        app.look.middle(mut v, "why", why, 14.0, ui.FACE_REGULAR, ui.Color.from_rgb(0xFFFFFF, 1.0))
+        if !settings.is_empty() {
+            phone_camera_action(mut v, "settings", settings, true, ios, pt, link, .None, .Items { msg: .CameraSettings { turn } })
+        }
+    }
+}
+
 /// The camera's picture on black, or why there is none. It has no name: the heading over it says what it is for, and would be read twice. The Mac's view lies over all that is
 /// drawn, in a sheet too.
 fn draw_eye(s: App, mut v: ui.View<Msg>, w: f32, h: f32, radius: f32) {
     let e = s.items.eye
+    if e.no != .None && s.words.os.phone() {
+        let settings = if e.no == .NotAllowed && s.words.os.camera_settings() { s.t("Open Camera Settings") } else { "" }
+        phone_camera_notice(mut v, camera_problem(s), settings, e.turn, s.words.os == .Ios, w, h, radius, app.look.ink(true).primary, s.phone_action_pt)
+        return
+    }
     let white = ui.Color.from_rgb(0xFFFFFF, 1.0)
     v.stack("camera", ui.Box { style: v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0, 1.0)), radius }), w: .Fixed { pt: w }, h: .Fixed { pt: h } }) { mut v =>
         if e.no != .None {
             v.col("none", ui.Box { w: .Fill, h: .Fill, gap: 14.0, align: .Center, justify: .Center, pad: ui.Insets.all(24.0) }) { mut v =>
-                let why = s.t(if e.no == .NotAllowed { "Vulti is not allowed to use the camera. Allow it in System Settings, then open this again." } else { "No camera found." })
-                app.look.middle(mut v, "why", why, 14.0, ui.FACE_REGULAR, white)
+                app.look.middle(mut v, "why", camera_problem(s), 14.0, ui.FACE_REGULAR, white)
                 // As the Swift draws it, in the dark colours.
                 if e.no == .NotAllowed && s.words.os.camera_settings() { say_button(s, mut v, "settings", "Open Camera Settings", .Link, true, app.look.ink(true), .Items { msg: .CameraSettings { turn: e.turn } }) }
             }
@@ -209,14 +243,24 @@ fn draw_scan(s: App, mut v: ui.View<Msg>, what: Scan, c: app.look.Ink) {
             v.describe_heading()
             app.look.middle(mut v, "under", if bad { note.clone() } else { under }, app.look.BODY, ui.FACE_REGULAR, if bad { c.error } else { c.soft })
             draw_eye(s, mut v, w, w * 0.75, 12.0)
-            // Side by side where they fit.
-            if w >= 360.0 { v.row("buttons", ui.Box { gap: 12.0, align: .Center }) { mut v => scan_buttons(s, mut v, what, choose, done, c) } }
-            else { v.col("buttons", ui.Box { gap: 12.0, align: .Center }) { mut v => scan_buttons(s, mut v, what, choose, done, c) } }
+            scan_controls(s, mut v, what, choose, done, c, w)
         }
     } }
 }
 
+fn scan_controls(s: App, mut v: ui.View<Msg>, what: Scan, choose: str, done: str, c: app.look.Ink, w: f32) {
+    // Side by side where they fit.
+    if w >= 360.0 && (!s.words.os.phone() || s.phone_action_pt <= 15.0) { v.row("buttons", ui.Box { gap: 12.0, align: .Center }) { mut v => scan_buttons(s, mut v, what, choose, done, c) } }
+    else { v.col("buttons", ui.Box { gap: 12.0, align: .Center }) { mut v => scan_buttons(s, mut v, what, choose, done, c) } }
+}
+
 fn scan_buttons(s: App, mut v: ui.View<Msg>, what: Scan, choose: str, done: str, c: app.look.Ink) {
+    if s.words.os.phone() {
+        let ios = s.words.os == .Ios
+        phone_camera_action(mut v, "choose", choose, !s.items.scanning, ios, s.phone_action_pt, c.primary, .None, .Items { msg: .ScanPicture { what } })
+        phone_camera_action(mut v, "done", s.t(done), true, ios, s.phone_action_pt, c.primary, .Some(c.quiet), .Cancel)
+        return
+    }
     app.look.button(mut v, "choose", choose, .Link, !s.items.scanning, c, .Items { msg: .ScanPicture { what } })
     say_button(s, mut v, "done", done, .Secondary, true, c, .Cancel)
 }

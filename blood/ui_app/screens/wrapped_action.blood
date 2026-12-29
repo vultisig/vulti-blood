@@ -1,0 +1,11 @@
+namespace app.look
+
+/// The toolkit wraps text nodes at their assigned width. A Button is
+/// measured on one line, even with Hug height. Give the wrapping label
+/// the click handler, focus and role so its whole box is one target.
+pub fn wrapped_action<M>(mut v: ui.View<M>, key: str, label: str, on: bool, style: ui.Style, move msg: M, menu: bool = false) {
+    v.text_box(key, label, .Fill, .Hug, v.style(style))
+    if on { v.on_click(move msg) } else { v.describe(ui.DISABLED, "") }
+    v.describe_role(if menu { .MenuItem } else { .Button })
+    v.describe_name(label)
+}

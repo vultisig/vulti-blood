@@ -1,8 +1,7 @@
 --- a/state.blood
 +++ b/state.blood
-@@ -294,2 +294,4 @@
-     view_root: ui.Id = ui.key("root")
-+    phone_action_pt: f32 = 15.0
+@@ -296,2 +296,3 @@
+     phone_action_pt: f32 = 15.0
 +    preview_body_pt: f32 = app.look.BODY
      dark: bool = false
 --- a/groups/items.blood

@@ -8,9 +8,10 @@ trap 'rm -rf "$d"' EXIT
 export BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0
 cd "$d"
 echo 'Package { name: "app", src: ".", caps: [] }' >package.blood
-cp "$here/file_actions.blood" "$here/tests/file_actions_tests.blood" .
+cp "$ws/app/screens/wrapped_action.blood" "$here/file_actions.blood" "$here/tests/file_actions_tests.blood" .
 {
     echo 'namespace app'
+    sed -n '/^fn phone_text_reflows(/,/^}/p' "$here/entry.blood"
     sed -n '/^fn preview_button_size(/,/^}/p; /^fn phone_sheet_button(/,/^}/p' "$here/preview.blood"
     sed -n '/^fn photo_button_sizes(/,$p' "$here/photo.blood"
     echo 'fn imports(s: App) -> Vec<Choice> { let out: Vec<Choice> = []'
@@ -47,25 +48,26 @@ pub const FACE_SEMIBOLD: u8 = 1
 pub const DISABLED: u8 = 1
 pub enum Align { Center }
 pub enum Role { Button, MenuItem }
-pub enum Corner { Capsule }
+@derive(Copy) pub enum Corner { Capsule }
 @derive(Copy) pub struct Color {}
 pub fn Color.clear() -> Color { Color {} }
 @derive(Copy) pub struct Font { pt: f32 }
 @derive(Copy) pub enum Sizing { Fixed { pt: f32 }, Fill, Hug }
-pub struct Insets { y: f32 }
+@derive(Copy) pub struct Insets { y: f32 }
 pub fn Insets.xy(_x: f32, y: f32) -> Insets { Insets { y } }
-pub struct Press { scale: f32, opacity: f32 }
-pub struct Style { font: Font, bg: Option<Color>, color: Option<Color>, pad: Insets, press: Press, opacity: f32 = 1.0, corners: Corner = .Capsule }
+@derive(Copy) pub struct Press { scale: f32, opacity: f32 }
+@derive(Copy) pub struct Style { font: Font, bg: Option<Color>, color: Option<Color>, pad: Insets, press: Press, opacity: f32 = 1.0, corners: Corner = .Capsule }
 pub struct View<M> {
     labels: Vec<str> = [], names: Vec<str> = [], actions: Vec<M> = []
     heights: Vec<f32> = [], disabled: u64 = 0, buttons: u64 = 0, menus: u64 = 0
 }
 pub fn View.measure_text<M>(_v: View<M>, text: str, font: Font) -> f32 { text.len().to_f32() * font.pt }
-pub fn View.style<M>(_v: View<M>, move st: Style) -> Style { move st }
+pub fn View.style<M>(mut _v: View<M>, st: Style) -> Style { st }
 pub fn View.text_box<M>(mut v: View<M>, _key: str, label: str, _w: Sizing, h: Sizing, st: Style) {
     v.labels.push(label.clone())
     v.heights.push(if h is .Fixed { pt } { pt } else { st.font.pt * 1.25 + 2.0 * st.pad.y })
 }
+pub fn View.on_click<M>(mut v: View<M>, move m: M) { v.actions.push(move m) }
 pub fn View.button_box<M>(mut v: View<M>, k: str, label: str, w: Sizing, h: Sizing, st: Style, move m: M) {
     v.text_box(k,label,w,h,st)
     v.actions.push(move m)

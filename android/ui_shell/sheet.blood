@@ -425,13 +425,12 @@ fn Sheet.title(s: Sheet) -> str {
 fn plain(s: Sheet, mut v: ui.View<Tap>, key: str, text: str, ink: ui.Color) { app.look.wrap(mut v, key, text, s.sizes.callout, ink) }
 fn word(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink, key: str, text: str, on: bool, move m: Tap) {
     // Share the row equally and let translations wrap even at default scale.
-    let st = v.style(ui.Style {
+    let st = ui.Style {
         font: app.look.font_at(s.sizes.action, ui.FACE_SEMIBOLD, .Center), color: .Some(c.primary)
         opacity: if on { 1.0 } else { 0.4 }, pad: ui.Insets.xy(0.0, s.sizes.action_pad())
         press: ui.Press { scale: 0.95, opacity: 0.55 }
-    })
-    if on { v.button_box(key, s.t(text), .Fill, .Hug, st, move m) }
-    else { v.text_box(key, s.t(text), .Fill, .Hug, st); v.describe(ui.DISABLED, ""); v.describe_role(.Button) }
+    }
+    app.look.wrapped_action(mut v, key, s.t(text), on, st, move m)
 }
 fn body(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink, now: u64, room: f32) {
     match s.step {

@@ -177,29 +177,3 @@ fn draw_paste(f: Front, mut v: ui.View<Msg>, c: app.look.Ink) {
         v.describe_name(title)
     }
 }
-
-fn phone_scan_controls(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    let w = std.num.max(48.0, std.num.min(320.0, s.w - 48.0))
-    v.col("actions", ui.Box { w: .Fixed { pt: w }, gap: 8.0, align: .Center }) { mut v =>
-        let image = v.measure_text(s.t("Choose image"), app.look.font(app.look.BODY, ui.FACE_REGULAR)) + 41.0
-        if image <= w && s.phone_action_pt == 15.0 {
-            choose_image(s, mut v, "Choose image", !s.is_reading(), c)
-        } else {
-            scan_action(s, mut v, c, "choose", "Choose image", !s.is_reading(), .Sharing { msg: .ChooseImage })
-        }
-        scan_action(s, mut v, c, "paste", "Paste", !s.is_reading(), .Items { msg: .PasteCode })
-        scan_action(s, mut v, c, "other", "Cancel", true, .Done)
-    }
-}
-
-fn scan_action(s: App, mut v: ui.View<Msg>, c: app.look.Ink, key: str, name: str, enabled: bool, move m: Msg) {
-    let st = v.style(ui.Style {
-        font: app.look.font_at(s.phone_action_pt, ui.FACE_SEMIBOLD, .Center)
-        bg: if key == "other" { .Some(c.quiet) } else { .None }, corners: .Capsule
-        color: .Some(c.primary), opacity: if enabled { 1.0 } else { 0.4 }
-        pad: ui.Insets.xy(0.0, std.num.max(12.0, (48.0 - app.look.line_of(s.phone_action_pt)) / 2.0))
-        press: ui.Press { scale: 0.95, opacity: 0.55 }
-    })
-    if enabled { v.button_box(key, s.t(name), .Fill, .Hug, st, move m) }
-    else { v.text_box(key, s.t(name), .Fill, .Hug, st); v.describe(ui.DISABLED, ""); v.describe_role(.Button) }
-}

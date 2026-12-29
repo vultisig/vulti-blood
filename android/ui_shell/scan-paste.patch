@@ -12,16 +12,11 @@
          .Text { text } => {
 --- a/screens/way_in.blood
 +++ b/screens/way_in.blood
-@@ -660,3 +660,3 @@
-     let words = v.measure_text(s.t(en), app.look.font(app.look.BODY, ui.FACE_REGULAR))
--    v.stack("choose", ui.Box.fixed(words + 41.0, 16.0)) { mut v =>
-+    v.stack("choose", ui.Box.fixed(words + 41.0, 48.0)) { mut v =>
-         if on { v.button_box("do", s.t(en), .Fill, .Fill, v.style(ui.Style { color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()) }), .Sharing { msg: .ChooseImage }) }
-@@ -691,3 +691,4 @@
+@@ -715,3 +715,4 @@
  fn scanning_buttons(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-+    if s.handset { phone_scan_controls(s, mut v, c); return }
++    if s.handset { phone_scan_controls(s, mut v, c, true); return }
+     if s.words.os == .Ios { phone_scan_controls(s, mut v, c, false); return }
      choose_image(s, mut v, "Choose image", !s.is_reading(), c)
-     if s.words.os.desktop() { say_button(s, mut v, "paste", "Paste", .Link, !s.is_reading(), c, .Items { msg: .PasteCode }) }
 --- a/state.blood
 +++ b/state.blood
 @@ -296,2 +296,4 @@
