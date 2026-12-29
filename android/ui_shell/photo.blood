@@ -48,3 +48,24 @@ fn phone_picture(mut s: App, turn: u64, ticket: u64, move answer: ui_shell.jobs.
         x => { app.host.wipe(move x); s.error = s.t("The photo could not be taken") }
     }
 }
+
+// Two 20 dp margins and the same 8 dp gap as sheet_end.
+fn photo_button_sizes(wide: f32, cancel: f32, shutter: f32, line: f32) -> (f32, f32, f32) {
+    let room = std.num.max(0.0, wide - 48.0)
+    let (a, h) = preview_button_size(wide, cancel, line)
+    let (b, _) = preview_button_size(wide, shutter, line)
+    if a + b <= room { return (a, b, h) }
+    let half = room / 2.0
+    if a < half { return (a, room - a, h) }
+    if b < half { return (room - b, b, h) }
+    (half, half, h)
+}
+
+fn phone_photo_controls(s: App, mut v: ui.View<Msg>, c: app.look.Ink, on: bool) {
+    let cancel = s.t("Cancel")
+    let shutter = s.t("Take Photo")
+    let font = app.look.font_at(s.phone_action_pt, ui.FACE_SEMIBOLD, .Center)
+    let (a, b, h) = photo_button_sizes(s.sheet_wide(), v.measure_text(cancel, font), v.measure_text(shutter, font), app.look.line_of(s.phone_action_pt))
+    phone_sheet_button(s, mut v, c, "no", cancel, a, h, true, true, .Cancel)
+    phone_sheet_button(s, mut v, c, "go", shutter, b, h, false, on, .Items { msg: .Shutter })
+}

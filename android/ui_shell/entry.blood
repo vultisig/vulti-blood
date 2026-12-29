@@ -270,7 +270,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
             d.front.s.phone_action_pt = action
             d.front.s.preview_body_pt = body
             // Never activate a button after its bounds changed under a finger.
-            if d.front.s.screen == .Scanning || d.front.s.sheet is .Items { sheet: .FilePreview } {
+            if d.front.s.screen == .Scanning || d.front.s.items.eye.to == .Shot || d.front.s.sheet is .Items { sheet: .FilePreview } {
                 d.front.finger = .None
                 d.front.s.items.preview.zoom.armed = false
                 ui.android.cancel(mut d.view.inner.window)

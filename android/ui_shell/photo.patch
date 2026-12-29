@@ -25,6 +25,11 @@
 -    let on = s.items.eye.camera.is_some()
 +    let on = s.items.eye.camera.is_some() && s.items.eye.taking == 0
      let w = std.num.min(420.0, s.sheet_wide() - 48.0)
+@@ -59,3 +59,4 @@
+         return_key(mut v, on, .Items { msg: .Shutter })
++        if s.handset { phone_photo_controls(s, mut v, c, on); return }
+         say_button(s, mut v, "no", "Cancel", .Pale, true, c, .Cancel)
+         say_button(s, mut v, "go", "Take Photo", .Filled, on, c, .Items { msg: .Shutter })
 --- a/app/screens/camera.blood
 +++ b/app/screens/camera.blood
 @@ -24,2 +24,4 @@
