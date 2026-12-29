@@ -174,41 +174,92 @@ fn draw_gallery(s: App, mut v: ui.View<Msg>, at: u64) {
         v.key(.Escape, ui.Mods {}, .Cancel)
         v.key(.Left, ui.Mods {}, .Items { msg: .Step { forth: false } })
         v.key(.Right, ui.Mods {}, .Items { msg: .Step { forth: true } })
+        gallery_frame(s, mut v, wide, high, at, all.len()) { mut v, w, h =>
+            let name = if f.label.is_empty() { s.t("Photo") } else { f.label.clone() }
+            if s.picture(.Gallery, f.blob) is .Some(p) {
+                v.image("image", fitted(p, w, h), p.id)
+                v.describe_image(name)
+            } else if s.items.pictures.none.contains(picture_key(.Gallery, f.blob)) || s.items.pictures.none.contains(picture_key(.Tile, f.blob)) {
+                app.look.say(mut v, "none", s.t("The photo could not be opened"), app.look.BODY, ui.FACE_REGULAR, white.with_alpha(0.6))
+            } else {
+                ui.kit.spinner(mut v, "wait", 24.0, white)
+            }
+        }
+    } }
+}
+
+fn phone_gallery_title(mut v: ui.View<Msg>, wide: f32, touch: f32, done: str, title: str, number: str, white: ui.Color) {
+    let font = app.look.font(app.look.BODY, ui.FACE_SEMIBOLD)
+    let button = std.num.max(touch, std.num.min(wide * 0.45, v.measure_text(done, font) + 16.0))
+    let shown = app.look.fit(mut v, done, font, button - 10.0)
+    let room = std.num.max(wide - button - 24.0, 1.0)
+    let small = app.look.font(11.0, ui.FACE_TABULAR_MONO)
+    let text = if v.measure_text(title, small) <= room { title.clone() } else { app.look.fit(mut v, number, small, room) }
+    v.row("top", ui.Box { h: .Fixed { pt: touch }, align: .Center, pad: ui.Insets.xy(8.0, 0.0) }) { mut v =>
+        let st = v.style(ui.Style { font, color: .Some(white), bg: .Some(ui.Color.clear()), radius: 6.0, pad: ui.Insets.all(0.0), pressed_bg: .Some(white.with_alpha(0.2)) })
+        v.button_box("done", shown, .Fixed { pt: button }, .Fill, st, .Cancel)
+        v.describe_name(done)
+        v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+        app.look.say(mut v, "n", text, 11.0, ui.FACE_TABULAR_MONO, white)
+        v.describe_name(title)
+    }
+}
+
+/// Keep the image area independent of decode size. Phones place the
+/// controls below portrait images and at the sides in short windows.
+@inline
+fn gallery_frame(s: App, mut v: ui.View<Msg>, wide: f32, high: f32, at: u64, count: u64, body: |mut ui.View<Msg>, f32, f32| -> ()) {
+    let white = ui.Color.from_rgb(0xFFFFFF, 1.0)
+    let touch = s.detail_touch()
+    let top = std.num.max(touch, 44.0)
+    let below = touch > 0.0 && count > 1 && high >= wide && high >= 2.0 * top + 64.0
+    let sides = touch == 0.0 || (count > 1 && !below)
+    if touch > 0.0 {
+        let number = s.words.with("{0} of {1}", ["${at + 1}", "${count}"])
+        let side = if at == 0 { s.t("Front") } else { s.t("Back||of a card") }
+        phone_gallery_title(mut v, wide, top, s.t("Done"), if count == 2 { "$side · $number" } else { number.clone() }, number, white)
+    } else {
         // PhotoViews.swift:471-482
         v.stack("top", ui.Box { h: .Fixed { pt: 44.0 } }) { mut v =>
             v.row("what", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
-                let n = s.words.with("{0} of {1}", ["${at + 1}", "${all.len()}"])
+                let n = s.words.with("{0} of {1}", ["${at + 1}", "${count}"])
                 let side = if at == 0 { s.t("Front") } else { s.t("Back||of a card") }
-                app.look.say(mut v, "n", if all.len() == 2 { "$side · $n" } else { n }, 11.0, ui.FACE_TABULAR_MONO, white)
+                app.look.say(mut v, "n", if count == 2 { "$side · $n" } else { n }, 11.0, ui.FACE_TABULAR_MONO, white)
             }
             v.row("done", ui.Box { h: .Fill, align: .Center, pad: ui.Insets.xy(20.0, 0.0) }) { mut v =>
                 let st = v.style(ui.Style { font: app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), color: .Some(white), bg: .Some(ui.Color.clear()), radius: 6.0, pad: ui.Insets.xy(4.0, 4.0), hover_bg: .Some(white.with_alpha(0.12)), pressed_bg: .Some(white.with_alpha(0.2)) })
                 v.button_box("b", s.t("Done"), .Hug, .Fixed { pt: 26.0 }, st, .Cancel)
             }
         }
-        v.row("page", ui.Box { w: .Fill, h: .Fill, gap: 8.0, align: .Center, pad: ui.Insets { left: 8.0, top: 0.0, right: 8.0, bottom: 12.0 } }) { mut v =>
-            arrow(s, mut v, "before", "chevron.left", "Previous photo", at > 0, all.len() > 1, .Items { msg: .Step { forth: false } })
-            v.row("photo", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
-                let name = if f.label.is_empty() { s.t("Photo") } else { f.label.clone() }
-                if s.picture(.Gallery, f.blob) is .Some(p) {
-                    v.image("image", fitted(p, std.num.max(wide - 120.0, 40.0), std.num.max(high - 56.0, 40.0)), p.id)
-                    v.describe_image(name)
-                } else if s.items.pictures.none.contains(picture_key(.Gallery, f.blob)) || s.items.pictures.none.contains(picture_key(.Tile, f.blob)) {
-                    app.look.say(mut v, "none", s.t("The photo could not be opened"), app.look.BODY, ui.FACE_REGULAR, white.with_alpha(0.6))
-                } else {
-                    ui.kit.spinner(mut v, "wait", 24.0, white)
-                }
-            }
-            arrow(s, mut v, "after", "chevron.right", "Next photo", at + 1 < all.len(), all.len() > 1, .Items { msg: .Step { forth: true } })
+    }
+    let width = wide - 16.0 - (if sides { 2.0 * (top + 8.0) } else { 0.0 })
+    // On a very short phone give the side buttons their last few points of padding.
+    let bottom = if touch > 0.0 && sides { std.num.min(12.0, std.num.max(high - 2.0 * top, 0.0)) } else { 12.0 }
+    let height = high - top - bottom - (if below { top } else { 0.0 })
+    v.row("page", ui.Box { w: .Fill, h: .Fill, gap: 8.0, align: .Center, pad: ui.Insets { left: 8.0, top: 0.0, right: 8.0, bottom } }) { mut v =>
+        if sides { arrow(s, mut v, "before", "chevron.left", "Previous photo", at > 0, count > 1, .Items { msg: .Step { forth: false } }) }
+        v.row("photo", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            let least: f32 = if touch > 0.0 { 1.0 } else { 40.0 }
+            body(mut v, std.num.max(width, least), std.num.max(height, least))
         }
-    } }
+        if sides { arrow(s, mut v, "after", "chevron.right", "Next photo", at + 1 < count, count > 1, .Items { msg: .Step { forth: true } }) }
+    }
+    if below {
+        v.row("steps", ui.Box { h: .Fixed { pt: top }, pad: ui.Insets.xy(8.0, 0.0) }) { mut v =>
+            arrow(s, mut v, "before", "chevron.left", "Previous photo", at > 0, true, .Items { msg: .Step { forth: false } })
+            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+            arrow(s, mut v, "after", "chevron.right", "Next photo", at + 1 < count, true, .Items { msg: .Step { forth: true } })
+        }
+    }
 }
 
-/// PhotoViews.swift:519-530: 44 by 44; there only with more than one photo.
+
+/// PhotoViews.swift:519-530. Keep the glyph size inside the platform touch target.
 fn arrow(s: App, mut v: ui.View<Msg>, key: str, sign: str, name: str, on: bool, there: bool, move msg: Msg) {
     if !there { v.spacer(key, .Fixed { pt: 44.0 }, .Fixed { pt: 44.0 }); return }
     let white = ui.Color.from_rgb(0xFFFFFF, if on { 1.0 } else { 0.4 })
-    v.stack(key, ui.Box.fixed(44.0, 44.0)) { mut v =>
+    let side = std.num.max(s.detail_touch(), 44.0)
+    v.stack(key, ui.Box.fixed(side, side)) { mut v =>
         if on {
             let st = v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(white.with_alpha(0.12)), pressed_bg: .Some(white.with_alpha(0.2)) })
             v.button_box("do", s.t(name), .Fill, .Fill, st, move msg)

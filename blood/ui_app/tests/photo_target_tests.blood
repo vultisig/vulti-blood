@@ -1,0 +1,80 @@
+namespace app
+
+const PHOTO_TARGET_NAME: str = "A synthetic caption long enough to overflow even the largest thumbnail"
+
+fn draw_photo_targets(s: App, mut v: ui.View<Msg>) {
+    let c = app.look.ink(false)
+    let touch = s.detail_touch()
+    v.col("form", ui.Box {}) { mut v =>
+        v.col("empty", ui.Box {}) { mut v =>
+            photo_tiles(mut v, s.w, touch, 0) { mut _v, _n, _w => assert false }
+        }
+        v.col("one", ui.Box {}) { mut v =>
+            photo_tiles(mut v, s.w, touch, 1) { mut v, _n, _w => photo_open(mut v, "Photo", c, .Tick) }
+        }
+        v.col("view", ui.Box {}) { mut v =>
+            photo_tiles(mut v, s.w, touch, 4) { mut v, n, _w =>
+                photo_open(mut v, "$PHOTO_TARGET_NAME $n", c, .Tick)
+            }
+        }
+        v.col("edit", ui.Box {}) { mut v =>
+            photo_tiles(mut v, s.w, touch, 4) { mut v, _n, _w =>
+                photo_remove(mut v, "Remove photo", c, touch, .Tick)
+            }
+        }
+    }
+}
+
+test "phone photos wrap complete tiles and keep each Remove button inside its own thumbnail" {
+    for os in [app.os.Os.Android, .Ios, .Mac, .Linux, .Windows] {
+        for room in [80.0f32, 176.0, 206.0, 221.0, 222.0, 256.0, 414.0] {
+            if !os.phone() && room < 176.0 { continue }
+            let s = App.new(app.words.Words.english())
+            s.words.os = os
+            s.w = room
+            let scene = ui.Scene.open<Msg>(160, room, 1200.0)
+            let sh = ui.FakeShell {}
+            let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_photo_targets)
+            let form = ui.key("form")
+            assert scene.rect_of(form.child("empty").child("row")).is_none()
+            let one = form.child("one").child("row")
+            assert scene.control(one.child("p0").child("do")).is_some()
+            assert scene.control(one.child("p1").child("do")).is_none()
+            let side: f32 = if os == .Android { 48.0 } else if os == .Ios { 44.0 } else { 28.0 }
+            let cols: u64 = if !os.phone() || room >= (if os == .Android { 222.0 } else { 206.0 }) { 4 } else if room == 80.0 { 1 } else { 2 }
+            let nodes: Vec<ui.engine.A11yNode> = []
+            let removed: Vec<u64> = []
+            let bytes: Vec<u8> = []
+            let _ = scene.a11y.pack_full(mut nodes, mut removed, mut bytes)
+            for n in 0u64..4 {
+                let first = (n / cols) * cols
+                let row = if first == 0 { "row" } else { "row$first" }
+                for editing in [true, false] {
+                    let tile = form.child(if editing { "edit" } else { "view" }).child(row).child("p$n")
+                    let id = if editing { tile.child("corner").child("off").child("do") } else { tile.child("do") }
+                    let frame = scene.rect_of(tile) ?? ui.Rect.zero()
+                    let hit = scene.rect_of(id) ?? ui.Rect.zero()
+                    assert frame.h == 72.0 && frame.x + frame.w <= room
+                    let named: u64 = 0
+                    for a in nodes {
+                        if a.id != id.bits { continue }
+                        let label = std.text.from_utf8_slice(bytes[a.label_at.to_u64()..(a.label_at + a.label_len).to_u64()]) ?? ""
+                        assert label == (if editing { "Remove photo" } else { "$PHOTO_TARGET_NAME $n" })
+                        named += 1
+                    }
+                    assert named == 1
+                    if !os.phone() {
+                        assert frame.w == (room - 30.0) / 4.0
+                        if editing && frame.w >= 28.0 { assert hit.h == side && hit.w == side }
+                        continue
+                    }
+                    assert frame.w >= side && hit.x >= frame.x && hit.x + hit.w <= frame.x + frame.w
+                    if editing { assert hit.w == side && hit.h == side } else { assert hit == frame }
+                    let .Some(button) = scene.control(id) else { assert false; return }
+                    assert scene.pick(.Control, hit.x + 1.0, hit.y + 1.0) == .Some(button)
+                    assert scene.pick(.Control, hit.x + hit.w - 1.0, hit.y + hit.h - 1.0) == .Some(button)
+                }
+            }
+        }
+    }
+}

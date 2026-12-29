@@ -1,0 +1,103 @@
+namespace app
+
+struct GallerySample { wide: f32, high: f32, at: u64, count: u64, os: app.os.Os }
+
+fn draw_gallery_sample(sample: GallerySample, mut v: ui.View<Msg>) {
+    let s = App.new(app.words.Words.english())
+    s.words.os = sample.os
+    v.col("sheet", ui.Box.fill()) { mut v =>
+        gallery_frame(s, mut v, sample.wide, sample.high, sample.at, sample.count) { mut v, w, h =>
+            // Occupy the full box passed to fitted(), without loading a picture.
+            assert w > 0.0 && h > 0.0
+            v.rect("image", ui.Box.fixed(w, h))
+        }
+    }
+}
+
+test "photo gallery reserves only active controls on phones and keeps image bounds inside the sheet" {
+    for os in [app.os.Os.Android, .Ios, .Mac, .Linux, .Windows] {
+        for size in [(216.0f32, 440.0f32), (366.0, 560.0), (496.0, 136.0), (496.0, 104.0)] {
+            let (w, h) = size
+            for count in [1u64, 2, 4] {
+                for at in 0..count {
+                    let scene = ui.Scene.open<Msg>(96, w, h)
+                    let sh = ui.FakeShell {}
+                    let sample = GallerySample { wide: w, high: h, at, count, os }
+                    let _ = scene.step_with(sample, mut sh, ui.OutlineText {}, draw_gallery_sample)
+                    let sheet = ui.key("sheet")
+                    let top = sheet.child("top")
+                    let page = sheet.child("page")
+                    let frame = page.child("photo")
+                    let image = scene.rect_of(frame.child("image")) ?? ui.Rect.zero()
+                    assert image.w > 0.0 && image.h > 0.0 && image == (scene.rect_of(frame) ?? ui.Rect.zero())
+                    if !os.phone() {
+                        assert image.w == w - 120.0 && image.h == h - 56.0
+                        let done = scene.rect_of(top.child("done").child("b")) ?? ui.Rect.zero()
+                        assert done.h == 26.0
+                        continue
+                    }
+                    let side: f32 = if os == .Android { 48.0 } else { 44.0 }
+                    let done = scene.rect_of(top.child("done")) ?? ui.Rect.zero()
+                    let number = scene.rect_of(top.child("n")) ?? ui.Rect.zero()
+                    assert done.h == side && done.w >= side && done.x + done.w <= number.x
+                    let .Some(close) = scene.control(top.child("done")) else { assert false; return }
+                    assert scene.pick(.Control, done.x + 1.0, done.y + side - 1.0) == .Some(close)
+                    assert image.y >= side && image.y + image.h <= h
+                    if count == 1 {
+                        assert image.w == w - 16.0 && image.h == h - side - 12.0
+                        assert scene.rect_of(page.child("before")).is_none() && scene.rect_of(sheet.child("steps")).is_none()
+                        continue
+                    }
+                    let below = h > w
+                    let controls = if below { sheet.child("steps") } else { page }
+                    for forward in [false, true] {
+                        let id = controls.child(if forward { "after" } else { "before" }).child("do")
+                        let hit = scene.rect_of(id) ?? ui.Rect.zero()
+                        assert hit.h == side && hit.w == side
+                        if below { assert image.y + image.h <= hit.y && hit.y + side <= h }
+                        else if forward { assert image.x + image.w <= hit.x }
+                        else { assert hit.x + side <= image.x }
+                        if (forward && at + 1 == count) || (!forward && at == 0) {
+                            assert scene.control(id).is_none()
+                            continue
+                        }
+                        let .Some(button) = scene.control(id) else { assert false; return }
+                        assert scene.pick(.Control, hit.x + 1.0, hit.y + 1.0) == .Some(button)
+                        assert scene.pick(.Control, hit.x + side - 1.0, hit.y + side - 1.0) == .Some(button)
+                    }
+                }
+            }
+        }
+    }
+}
+
+const GALLERY_DONE_TITLE: str = "A very long translation of Done"
+const GALLERY_SIDE_TITLE: str = "A very long translation of the reverse side of a card · 2 of 2"
+
+fn sample_long_gallery_title(w: f32, mut v: ui.View<Msg>) {
+    phone_gallery_title(mut v, w, 48.0, GALLERY_DONE_TITLE, GALLERY_SIDE_TITLE, "2 of 2", ui.Color.from_rgb(0xFFFFFF, 1.0))
+}
+
+test "phone gallery Done and position do not overlap and retain their full accessible labels" {
+    let scene = ui.Scene.open<Msg>(48, 176.0, 48.0)
+    let sh = ui.FakeShell {}
+    let _ = scene.step_with(176.0f32, mut sh, ui.OutlineText {}, sample_long_gallery_title)
+    let done = ui.key("top").child("done")
+    let number = ui.key("top").child("n")
+    let hit = scene.rect_of(done) ?? ui.Rect.zero()
+    let text = scene.rect_of(number) ?? ui.Rect.zero()
+    assert hit.w >= 48.0 && hit.h == 48.0 && hit.x + hit.w <= text.x
+    assert text.w > 0.0 && text.x + text.w <= 176.0
+    let nodes: Vec<ui.engine.A11yNode> = []
+    let removed: Vec<u64> = []
+    let bytes: Vec<u8> = []
+    let _ = scene.a11y.pack_full(mut nodes, mut removed, mut bytes)
+    let found: u64 = 0
+    for node in nodes {
+        if node.id != done.bits && node.id != number.bits { continue }
+        let label = std.text.from_utf8_slice(bytes[node.label_at.to_u64()..(node.label_at + node.label_len).to_u64()]) ?? ""
+        assert label == (if node.id == done.bits { GALLERY_DONE_TITLE } else { GALLERY_SIDE_TITLE })
+        found += 1
+    }
+    assert found == 2
+}
