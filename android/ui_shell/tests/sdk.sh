@@ -49,5 +49,12 @@ if [ "$#" -gt 2 ]; then
     resources=$d/localized
 fi
 check_host phone "$resources/res" "$resources/AndroidManifest.xml" 31 com/vulti/blood
+# Dynamic symbol lookup bypasses resource checks at link time.
+for symbol in chevron_right_2 wand_and_stars_inverse; do
+    "$bt/aapt2" dump xmltree --file "res/drawable/symbol_$symbol.xml" "$d/phone/resources.ap_" | grep ':pathData(' >/dev/null || {
+        echo "Missing Android symbol $symbol" >&2
+        exit 1
+    }
+done
 check_host wear-preview "$d/wear-res" "$preview/AndroidManifest.xml" 28 org/vulti/watchpreview
 if [ "$#" -gt 2 ]; then unsigned check "$3" "${4:-}" "${5:-}"; fi
