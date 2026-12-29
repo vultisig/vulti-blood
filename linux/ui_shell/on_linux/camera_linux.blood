@@ -2,17 +2,16 @@
 // bytesperline and colour matrix. The caller owns and wipes its original frame.
 namespace app.camera_linux
 
-@derive(Copy, Eq) pub enum Range { Limited601, Limited709 }
+@derive(Copy, Eq) pub enum Range { Limited601, Limited709, Full601, Full709 }
 
-/// Two pixels share one pair of chroma samples. Q8 coefficients for studio-range Y'CbCr.
+/// Two pixels share one pair of chroma samples. Q8 coefficients for studio and full-range Y'CbCr.
 @inline
 fn channel(value: i32) -> u8 {
     if value <= 0 { 0 } else if value >= 255 * 256 { 255 } else { ((value + 128) / 256).to_u8() }
 }
 
 @inline
-fn pixel(mut out: [u8], at: u64, value: u8, red: i32, green: i32, blue: i32) {
-    let y = 298 * (value.to_i32() - 16)
+fn pixel(mut out: [u8], at: u64, y: i32, red: i32, green: i32, blue: i32) {
     out[at] = channel(y + red)
     out[at + 1] = channel(y + green)
     out[at + 2] = channel(y + blue)
@@ -29,6 +28,10 @@ pub fn frame(data: [u8], w: u64, h: u64, stride: u64, range: Range) -> Option<im
     if !valid_size(w, h) { return .None }
     let row = w * 2
     if stride < row || data.len() < row || h - 1 > (data.len() - row) / stride { return .None }
+    let (scale, black): (i32, i32) = match range {
+        .Full601 | .Full709 => (256, 0)
+        .Limited601 | .Limited709 => (298, 16)
+    }
     let out = std.Vec.zeroed_u8(w * h * 4)
     for y in 0..h {
         for pair in 0..w / 2 {
@@ -39,9 +42,11 @@ pub fn frame(data: [u8], w: u64, h: u64, stride: u64, range: Range) -> Option<im
             let (red, green, blue) = match range {
                 .Limited601 => (409 * v, -100 * u - 208 * v, 516 * u)
                 .Limited709 => (459 * v, -55 * u - 136 * v, 541 * u)
+                .Full601 => (359 * v, -88 * u - 183 * v, 454 * u)
+                .Full709 => (403 * v, -48 * u - 120 * v, 475 * u)
             }
-            pixel(mut out, at, data[i], red, green, blue)
-            pixel(mut out, at + 4, data[i + 2], red, green, blue)
+            pixel(mut out, at, scale * (data[i].to_i32() - black), red, green, blue)
+            pixel(mut out, at + 4, scale * (data[i + 2].to_i32() - black), red, green, blue)
         }
     }
     .Some(image.Image { w: w.to_u32(), h: h.to_u32(), pixels: move out })

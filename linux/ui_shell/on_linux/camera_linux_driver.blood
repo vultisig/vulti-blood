@@ -19,8 +19,12 @@ layer Driver(node: u64): Video needs { V4l2 } {
         match V4l2.open(node) { 1 => .Ready, 2 => .Denied, _ => .Missing }
     }
     fn format() -> Option<Format> {
-        let out: [u64; 3] = [0; 3]
-        let range: Range = match V4l2.format(mut out) { 601 => .Limited601, 709 => .Limited709, _ => return .None }
+        let out: [u64; 4] = [0; 4]
+        let range: Range = match V4l2.format(mut out) {
+            601 => if out[3] == 1 { .Full601 } else { .Limited601 }
+            709 => if out[3] == 1 { .Full709 } else { .Limited709 }
+            _ => return .None
+        }
         .Some(Format { w: out[0], h: out[1], stride: out[2], range })
     }
     fn request(count: u64) -> u64 { V4l2.buffers(count) }

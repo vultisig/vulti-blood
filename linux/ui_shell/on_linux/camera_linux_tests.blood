@@ -19,6 +19,16 @@ test "YUYV respects shared chroma, the negotiated colour matrix and row padding"
     assert c.pixels[9] == 24 && c.pixels[13] == 24
 }
 
+test "YUYV full-range cameras preserve mid-tones and apply the selected colour matrix" {
+    let b: [u8] = [16, 128, 235, 128, 77, 99, 76, 85, 76, 255]
+    let .Some(a) = move frame(b, 2, 2, 6, .Full601) else { assert false; return }
+    defer a.pixels.zeroize()
+    assert a.pixels == [16u8,16,16,255, 235,235,235,255, 254,0,0,255, 254,0,0,255]
+    let .Some(c) = move frame(b, 2, 2, 6, .Full709) else { assert false; return }
+    defer c.pixels.zeroize()
+    assert c.pixels == [16u8,16,16,255, 235,235,235,255, 255,25,0,255, 255,25,0,255]
+}
+
 fn qr_frame() -> (Format, Vec<u8>) {
     let .Some(q) = move zxing.write.compact("scan-fixture", .M) else { assert false; return (Format { w: 0, h: 0, stride: 0, range: .Limited601 }, []) }
     defer q.wipe()

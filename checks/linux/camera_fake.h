@@ -72,7 +72,7 @@ static int fake_ioctl(int fd, unsigned long op, void *arg) {
         assert(f->type == V4L2_BUF_TYPE_VIDEO_CAPTURE && p->pixelformat == V4L2_PIX_FMT_YUYV);
         p->width = p->height = side ? side : 2;
         p->bytesperline = side ? stride : 6;
-        p->colorspace = V4L2_COLORSPACE_REC709;
+        p->colorspace = side ? V4L2_COLORSPACE_JPEG : V4L2_COLORSPACE_REC709;
         if (node == 3) p->quantization = V4L2_QUANTIZATION_FULL_RANGE;
         if (node == 4) p->pixelformat = V4L2_PIX_FMT_MJPEG;
         return 0;
