@@ -72,9 +72,10 @@ pub fn phone_start_worker(slot: u64) {
             if !ask() { scan_deliver(slot, .No) }
             else if scan_pending(slot) {
                 // Poll while the scanner is visible. Never retain a window bell past shutdown.
-                match move try start(.None) {
-                    .Ok(scan) => scan_deliver(slot, .Camera { camera: scan.pass() })
-                    .Err(_) => scan_deliver(slot, .Failed)
+                let opened: Option<Scan> = try start(.None)
+                match move opened {
+                    .Some(scan) => scan_deliver(slot, .Camera { camera: scan.pass() })
+                    .None => scan_deliver(slot, .Failed)
                 }
             }
         }

@@ -97,9 +97,12 @@ receives cancellation on backgrounding. The drive script's synthetic
 selection remains separate.
 
 Run check/photos.sh with the pinned compiler and run the picker and
-media_queue tests in the assembled app. check/phone-ir.sh takes a folder
-of emitted LLVM files containing the picker, share sheet, Quick Look and decoder roots. It rejects
-desktop-only Objective-C classes accidentally rooted by macOS callbacks.
+media_queue tests in the assembled app. Run `check/bindings.sh ASSEMBLY`
+to compile the assembled picker, share sheet, Quick Look, export, camera
+and decoder bindings into Darwin IR. Set `CLANG=clang-19` to also emit
+unsigned arm64 iOS objects. The script prints the temporary output path
+and runs `check/phone-ir.sh` to reject desktop-only Objective-C classes
+and missing callback roots. Linking and on-device testing are separate.
 On iPhone and iPad verify cancellation, delayed iCloud downloads, partial
 failure, backgrounding during import, repeated presentation and large
 selections. Verify linking against PhotosUI in a real SDK.
@@ -173,7 +176,8 @@ tracks the Blood camera slot in points, with no horizontal mirror for the
 rear camera. Scripted walks still use synthetic camera answers. The scanner
 only reads codes. Taking a still photo is a separate request.
 
-Run `check/sheets.sh` against a fresh phone assembly to check cancellation,
+Run `check/scan-worker.sh` for ownership and cancellation, then run
+`check/sheets.sh` against a fresh phone assembly to check cancellation,
 permission denial and exclusion of other pickers. On an iPhone, verify
 first-use permission, denial and return from Settings, portrait orientation,
 clipping during transitions, repeated scans and dismissal during startup.

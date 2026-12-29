@@ -1,0 +1,42 @@
+namespace ui_shell.camera
+
+@derive(Copy) pub struct Running { token: u64 }
+fn fake_camera() -> Running { Running { token: std.hot.box_new_shared<u64>(1) } }
+fn Running.claim(r: Running) -> Running { r }
+fn Running.stop(r: Running) { assert std.hot.try_box_into_inner<u64>(r.token) is .Some(1) }
+fn phone_stop(r: Running) { r.claim().stop() }
+
+test "closing during permission leaves no ticket for a late camera" {
+    let slot = std.hot.box_new_shared<PendingScan>(PendingScan {})
+    assert scan_pending(slot)
+    assert phone_result(slot, false).is_none()
+    assert phone_result(slot, true).is_none()
+    assert !scan_pending(slot)
+    let fresh = std.hot.box_new_shared<PendingScan>(PendingScan {})
+    let r = fake_camera()
+    scan_deliver(slot, .Camera { camera: r })
+    assert std.hot.try_box_into_inner<u64>(r.token).is_none()
+    assert phone_result(fresh, false).is_none()
+    scan_deliver(fresh, .No)
+    assert phone_result(fresh, false) is .Some(.No)
+}
+
+test "closing after capture starts stops the unclaimed session once" {
+    let slot = std.hot.box_new_shared<PendingScan>(PendingScan {})
+    let r = fake_camera()
+    scan_deliver(slot, .Camera { camera: r })
+    assert phone_result(slot, true).is_none()
+    assert phone_result(slot, true) is .Some(.Failed)
+    assert std.hot.try_box_into_inner<u64>(r.token).is_none()
+}
+
+test "the camera belongs to the visible screen after successful poll" {
+    let slot = std.hot.box_new_shared<PendingScan>(PendingScan {})
+    let r = fake_camera()
+    scan_deliver(slot, .Camera { camera: r })
+    let .Some(.Camera { camera }) = phone_result(slot, false) else { assert false; return }
+    assert camera.token == r.token
+    assert !scan_pending(slot)
+    assert phone_result(slot, true) is .Some(.Failed)
+    camera.claim().stop()
+}

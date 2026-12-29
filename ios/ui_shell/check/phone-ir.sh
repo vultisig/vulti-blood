@@ -19,3 +19,17 @@ for needle in "documentPicker:didPickDocumentsAtURLs:" "documentPickerWasCancell
     grep -Fqh "$needle" "$@" || { echo "Missing $needle" >&2; exit 1; }
 done
 echo 'Quick Look data source and share sheet present.'
+for required in AVCaptureDevice AVCaptureSession AVCaptureVideoDataOutput AVCaptureVideoPreviewLayer VNDetectBarcodesRequest CATransaction; do
+    echo "$classes" | grep -qx "$required" || { echo "Missing $required" >&2; exit 1; }
+done
+if echo "$classes" | grep -qx 'NSView'; then
+    echo 'Desktop preview reached by phone code' >&2
+    exit 1
+fi
+for root in ui_shell_frame ui_shell_nothing vulti_ios_scan_start vulti_ios_scan_stop; do
+    grep -qh "^define .*@${root}(" "$@" || { echo "Missing $root" >&2; exit 1; }
+done
+for needle in 'initForExportingURLs:asCopy:' 'addSublayer:' 'removeFromSuperlayer' 'captureOutput:didOutputSampleBuffer:fromConnection:'; do
+    grep -Fqh "$needle" "$@" || { echo "Missing $needle" >&2; exit 1; }
+done
+echo 'Export, capture callbacks, Vision scanner and iOS preview present.'

@@ -1,0 +1,45 @@
+// Compile only. This fixture makes the phone services reachable in Darwin IR.
+// Never run this executable or request camera permission in a cloud check.
+namespace app
+pub fn main() -> u8 {
+    provide { std.Unsafe, std.os.Libc, std.sys.Host } {
+        if ui_shell.show.preview_folder() is .Some(folder) {
+            let preview = ui_shell.show.preview_open(folder)
+            if preview != 0 {
+                let _ = ui_shell.show.preview_done(preview)
+                ui_shell.show.preview_end(preview)
+            }
+        }
+        let h = ui_shell.show.activity_open(.Text { text: "sample" }, ui_shell.show.Spot { x: 0.0, y: 0.0, w: 1.0, h: 1.0 })
+        if h != 0 { let _ = ui_shell.show.activity_next(h); ui_shell.show.activity_end(h) }
+        let select = ui_shell.show.document_open(.Any, 512)
+        if select != 0 {
+            let _ = ui_shell.show.document_next(select)
+            ui_shell.show.document_end(select)
+        }
+        let scan = ui_shell.camera.phone_scan()
+        if ui_shell.camera.phone_result(scan, false) is .Some(.Camera { camera }) {
+            if ui_shell.show.scan_attach(camera) is .Some(layer) {
+                ui_shell.show.scan_place(layer, 10.0, 10.0, 50.0, 50.0, 5.0)
+                ui_shell.show.scan_detach(layer)
+            }
+            ui_shell.camera.phone_stop(camera)
+        }
+        let export_handle = ui_shell.show.save_open("/tmp/sample")
+        if export_handle != 0 { ui_shell.show.document_end(export_handle) }
+        let picker = ui_shell.show.phone_open(2)
+        if picker == 0 { return 1 }
+        let _ = ui_shell.show.phone_next(picker)
+        ui_shell.show.phone_end(picker)
+    }
+    provide { std.os.Libc, std.sys.Threads.Live, objc.Runtime, ui_shell.cf.Sys, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf } { provide { ui_shell.jobs.AppleDecoder } {
+        let threads = Vec.new_linear<std.sys.Thread<()>>()
+        let q = app.phone_media.start(.None, mut threads)
+        let ticket = app.phone_media.submit(q, .Pixels { image: [], side: 64 })
+        app.phone_media.leave(q, ticket)
+        app.phone_media.close(q)
+        Vec.drain_with(move threads) { move t => std.sys.Thread.join(move t) }
+        app.phone_media.release(move q)
+    } }
+    0
+}
