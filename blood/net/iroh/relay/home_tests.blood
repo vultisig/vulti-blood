@@ -1,0 +1,106 @@
+namespace iroh_relay
+
+priv fn when_ms(n: u64) -> std.time.Instant { std.time.Instant { ns: n * 1_000_000 } }
+
+test "home report: relay only pings immediately, excludes remote cleartext and preserves the advertised URL" {
+    let h = Home {}
+    let urls = [RelayUrl.parse("http://off.example")?, RelayUrl.parse("https://one.example./base")?,
+                RelayUrl.parse("wss://one.example./base/")?, RelayUrl.parse("http://127.0.0.1:32000")?]
+    assert h.refresh(urls, false, when_ms(1), when_ms(100))
+    assert h.next(when_ms(0)).is_none()
+    let .Some((a, x)) = h.next(when_ms(1)) else { assert false; return }
+    let .Some((b, y)) = h.next(when_ms(1)) else { assert false; return }
+    assert a.kind == .Http && x == "https://one.example./base/ping"
+    assert y == "http://127.0.0.1:32000/ping"
+    assert h.next(when_ms(1)).is_none()
+    assert !h.answer(a, .Observed, when_ms(2))
+    assert h.answer(b, .Http { status: 302 }, when_ms(3))
+    assert h.answer(a, .Http { status: 204 }, when_ms(9))
+    assert !h.answer(a, .Failed, when_ms(10))
+    assert h.finish(when_ms(10))
+    let .Some(home) = h.best() else { assert false; return }
+    assert home.url == "https://one.example./base/" && home.latency_ns == 8_000_000
+    assert h.failed(home) && h.best().is_none()
+}
+
+test "home report: discovery and ping compare their measured durations without the 200 ms stagger" {
+    let h = Home {}
+    let urls = [RelayUrl.parse("https://a.example")?, RelayUrl.parse("https://b.example")?]
+    assert h.refresh(urls, true, when_ms(10), when_ms(500))
+    let .Some((qa, _)) = h.next(when_ms(10)) else { assert false; return }
+    let .Some((qb, _)) = h.next(when_ms(10)) else { assert false; return }
+    assert qa.kind == .Qad && qb.kind == .Qad
+    assert !h.answer(qb, .Http { status: 200 }, when_ms(11))
+    assert h.answer(qb, .Observed, when_ms(20))
+    assert h.answer(qa, .Observed, when_ms(30))
+    assert !h.finish(when_ms(209)) && h.best().is_none() && h.next(when_ms(209)).is_none()
+    let .Some((a, _)) = h.next(when_ms(210)) else { assert false; return }
+    let .Some((b, _)) = h.next(when_ms(211)) else { assert false; return }
+    assert h.answer(a, .Http { status: 299 }, when_ms(215))
+    assert h.answer(b, .Http { status: 200 }, when_ms(240)) && h.finish(when_ms(240))
+    let .Some(first) = h.best() else { assert false; return }
+    assert first.url == "https://a.example/" && first.latency_ns == 5_000_000
+    assert h.failed(first) && !h.failed(first)
+    let .Some(second) = h.best() else { assert false; return }
+    assert second.url == "https://b.example/" && second.latency_ns == 10_000_000
+}
+
+test "home report: network changes invalidate results and failed dials even for a repeated URL" {
+    let h = Home {}
+    let urls = [RelayUrl.parse("https://a.example")?, RelayUrl.parse("https://b.example")?]
+    assert h.refresh(urls, false, when_ms(1), when_ms(10))
+    let .Some((a, _)) = h.next(when_ms(1)) else { assert false; return }
+    let .Some((b, _)) = h.next(when_ms(1)) else { assert false; return }
+    assert h.answer(a, .Http { status: 200 }, when_ms(2))
+    assert !h.answer(b, .Http { status: 200 }, when_ms(10))
+    assert h.finish(when_ms(10))
+    let .Some(old) = h.best() else { assert false; return }
+    assert h.refresh(urls, false, when_ms(11), when_ms(20))
+    let .Some((c, _)) = h.next(when_ms(11)) else { assert false; return }
+    let .Some((d, _)) = h.next(when_ms(11)) else { assert false; return }
+    assert !h.answer(b, .Http { status: 200 }, when_ms(11))
+    assert !h.answer(c, .Failed, when_ms(10))
+    assert h.answer(d, .Http { status: 200 }, when_ms(12))
+    assert h.answer(c, .Http { status: 200 }, when_ms(12))
+    assert h.finish(when_ms(12)) && !h.failed(old)
+    let .Some(current) = h.best() else { assert false; return }
+    assert current.url == old.url && current.latency_ns == old.latency_ns
+    assert !h.refresh([], false, when_ms(14), when_ms(15)) && h.best().is_none()
+}
+
+test "home report: expired windows or all failures never yield a home" {
+    let h = Home {}
+    let urls = [RelayUrl.parse("https://example.invalid/")?]
+    assert !h.refresh(urls, false, when_ms(1), when_ms(1))
+    assert h.next(when_ms(1)).is_none() && h.best().is_none()
+    for status in [199u16, 300, 404, 503] {
+        assert h.refresh(urls, false, when_ms(1), when_ms(4))
+        let .Some((p, _)) = h.next(when_ms(1)) else { assert false; return }
+        assert h.answer(p, .Http { status }, when_ms(2))
+        assert h.finish(when_ms(2)) && h.best().is_none()
+    }
+    assert h.refresh(urls, true, when_ms(5), when_ms(8))
+    let .Some((p, _)) = h.next(when_ms(5)) else { assert false; return }
+    assert h.answer(p, .Failed, when_ms(6))
+    assert h.next(when_ms(8)).is_none() && h.finish(when_ms(8)) && h.best().is_none()
+}
+
+test "home report: event loop wakes at dispatch, stagger and final deadline without wrapping" {
+    let h = Home {}
+    let urls = [RelayUrl.parse("https://a.example")?]
+    assert h.wake().is_none()
+    assert h.refresh(urls, true, when_ms(5), when_ms(400))
+    assert h.wake() is .Some(t) && t.ns == when_ms(5).ns
+    assert h.next(when_ms(5)).is_some()
+    assert h.wake() is .Some(t) && t.ns == when_ms(205).ns
+    assert h.next(when_ms(205)).is_some()
+    assert h.wake() is .Some(t) && t.ns == when_ms(400).ns
+    assert !h.finish(when_ms(399)) && h.finish(when_ms(400))
+    assert h.best().is_none() && h.wake().is_none()
+    let near = std.time.Instant { ns: std.u64.MAX - 2 }
+    let end = std.time.Instant { ns: std.u64.MAX }
+    assert h.refresh(urls, true, near, end)
+    assert h.next(near).is_some() && h.next(near).is_none()
+    assert h.wake() is .Some(t) && t.ns == std.u64.MAX
+    assert h.finish(end) && h.best().is_none()
+}
