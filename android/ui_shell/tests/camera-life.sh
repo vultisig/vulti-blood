@@ -8,6 +8,16 @@ trap 'rm -rf "$d"' EXIT
 cd "$d"
 cat >Test.java <<'JAVA'
 import java.util.Arrays;
+import java.nio.ByteBuffer;
+class Image {
+    static class Plane {
+        ByteBuffer getBuffer() { return ByteBuffer.wrap(new byte[]{42}); }
+        int getRowStride() { return 1; }
+    }
+    int getWidth() { return 1; }
+    int getHeight() { return 1; }
+    Plane[] getPlanes() { return new Plane[]{new Plane()}; }
+}
 class Main {
     boolean shown = true, finishing, destroyed;
     boolean isFinishing() { return finishing; }
@@ -21,25 +31,33 @@ cat >>Test.java <<'JAVA'
 }
 class Eye {
     static int opened;
-    static void open(Main m, Came c) { opened++; c.with(Phone.CAMERA_IS); }
+    static void open(Main m, long ticket, Came c) { opened++; now = new Eye(ticket, c); c.with(Phone.CAMERA_IS); }
     final Came came;
-    Eye(Came callback) { came=callback; }
+    Eye(long ticket, Came callback) { this.ticket=ticket; came=callback; }
+    private void end() { over=true; if (now == this) now=null; }
 JAVA
-sed -n '/^    interface Came /p; /^    private volatile boolean over;/p; /^    private boolean told;/p; /^    private static volatile Eye now;/p; /^    private static byte\[\] last;/p; /^    private void tell(/p; /^    private void publish(/,/^    }/p' "$src/Eye.java" >>Test.java
+sed -n '/^    private final long ticket;/p; /^    static void stop(long /,/^    }/p; /^    private void put(Image /,/^    }/p; /^    interface Came /p; /^    private volatile boolean over;/p; /^    private boolean told;/p; /^    private static volatile Eye now;/p; /^    private static byte\[\] last;/p; /^    private void tell(/p; /^    private void publish(/,/^    }/p' "$src/Eye.java" >>Test.java
 cat >>Test.java <<'JAVA'
     static void frames() {
         byte[] first = {1}, next = {2}, stale = {3}, late = {4};
         int[] replies={0};
-        Eye before=now=new Eye(b -> replies[0]++);
+        Eye before=now=new Eye(7L, b -> replies[0]++);
         before.publish(first);
         before.publish(next);
         assert first[0]==0 && next==last;
-        Eye after=now=new Eye(b -> replies[0]++);
+        Eye after=now=new Eye(4294967303L, b -> replies[0]++);
         before.publish(stale);
         assert stale[0]==0 && next==last && next[0]==2;
-        after.over=true;
+        stop(7);
+        assert now==after && !after.over;
+        after.put(new Image());
+        assert Arrays.equals(last, new byte[]{0,0,0,1, 0,0,0,1, 0,0,0,1, 0,0,0,1, 0,0,0,7, 42});
+        assert next[0]==0;
+        byte[] current=last;
+        stop(4294967303L);
+        assert now==null && after.over;
         after.publish(late);
-        assert late[0]==0 && next==last;
+        assert late[0]==0 && current==last;
         before.tell(Phone.CAMERA_IS);
         before.tell(Phone.FAILED);
         assert replies[0]==1;

@@ -267,8 +267,36 @@ fn lent(path: str) -> Option<u64> { let p = path.split("/"); if p.len() == 4 && 
 
 /// Tickets of Phone.java's, and those of `codes` as well: an image in which a QR code is looked for here. `seen`: what the camera read last, until the
 /// app takes it. SECRET. `mark`: which view of the app's this is.
-pub struct Desk { mark: u64 = 0, codes: Vec<u64> = [], seen: Option<str> = .None }
+pub struct Desk { mark: u64 = 0, codes: Vec<u64> = [], scanner: u64 = 0, seen: Option<str> = .None }
 pub fn Desk.wipe(mut d: Desk) { if move std.mem.replace(mut d.seen, .None) is .Some(t) { let x = t; std.text.zeroize(mut x) } }
+
+// The reader can finish an old frame after a different scan starts.
+fn Desk.scan(mut d: Desk, ticket: u64) {
+    d.wipe()
+    d.scanner = ticket
+}
+
+fn Desk.stop_scan(mut d: Desk, ticket: u64) {
+    if ticket == d.scanner { d.scan(0) }
+}
+
+fn Desk.publish_scan(mut d: Desk, ticket: u64, move text: str) -> bool {
+    let value = move text
+    if ticket == 0 || ticket != d.scanner { std.text.zeroize(mut value); return false }
+    d.wipe()
+    d.seen = .Some(move value)
+    true
+}
+
+fn Desk.take_scan(mut d: Desk, ticket: u64) -> Option<str> {
+    if ticket == 0 || ticket != d.scanner { return .None }
+    std.mem.replace(mut d.seen, .None)
+}
+
+fn frame_ticket(f: [u8]) -> u64 {
+    if f.len() < 21 { return 0 }
+    (len4(f, 12) << 32) | len4(f, 16)
+}
 
 /// On a thread of its own, until `finish`: reads the codes held up to the camera (`Reader.camera`, blood/pkg_zxing).
 pub fn watch(desk: std.sync.Shared<std.sync.Mutex<Desk>>) needs { Java } {
@@ -277,10 +305,10 @@ pub fn watch(desk: std.sync.Shared<std.sync.Mutex<Desk>>) needs { Java } {
     loop {
         let .Some(f) = asked(FRAME, big(mark), []) else { return }
         defer f.zeroize()
-        if f.len() < 13 { continue }
-        let .Some(t) = r.camera(f[12..], len4(f, 8), len4(f, 0), len4(f, 4)) else { continue }
-        std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| { d.wipe(); d.seen = .Some(t) })
-        ring()
+        let ticket = frame_ticket(f)
+        if ticket == 0 { continue }
+        let .Some(t) = r.camera(f[20..], len4(f, 8), len4(f, 0), len4(f, 4)) else { continue }
+        if std.sync.Shared.with_mutex<Desk, bool>(desk, |mut d: Desk| -> bool { d.publish_scan(ticket, move t) }) { ring() }
     }
 }
 pub fn finish(desk: std.sync.Shared<std.sync.Mutex<Desk>>) needs { Java } { let _ = asked(FINISH, big(std.sync.Shared.with_mutex<Desk, u64>(desk, |mut d: Desk| -> u64 { d.mark })), []) }
@@ -297,7 +325,13 @@ pub fn place(at: Option<(ui.Rect, f32)>) needs { Java } {
 pub layer Handset(move root: str, desk: std.sync.Shared<std.sync.Mutex<Desk>>): app.host.Host needs { Java, std.sys.Fs, std.os.Libc } {
     fn start(move job: ui_shell.jobs.Job) -> u64 {
         let codes = job is .Code { .. }
+        let opens = job is .Camera
+        if job is .CameraStop { camera } {
+            let ticket = camera.android_ticket()
+            std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| d.stop_scan(ticket))
+        }
         let n = started(move job, root)
+        if opens { std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| d.scan(n)) }
         if codes && n != 0 { std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| d.codes.push(n)) }
         n
     }
@@ -305,11 +339,22 @@ pub layer Handset(move root: str, desk: std.sync.Shared<std.sync.Mutex<Desk>>): 
         let .Some(b) = asked(ANSWER, big(ticket), []) else { return .None }
         defer b.zeroize()
         let code = std.sync.Shared.with_mutex<Desk, bool>(desk, |mut d: Desk| -> bool { let was = d.codes.len(); d.codes.retain { x => x != ticket }; d.codes.len() != was })
-        let a = answered(b)
+        let a = ticket_reply(b, ticket)
         .Some(if code { code_of(move a) } else { a })
     }
-    fn leave(ticket: u64) { let _ = asked(LEAVE, big(ticket), []); std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| d.codes.retain { x => x != ticket }) }
-    fn end(move a: ui_shell.jobs.Answer) { if a is .Camera { .. } { let _ = begin(18, [], []) }; app.host.plain(move a) }
+    fn leave(ticket: u64) {
+        std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| { d.stop_scan(ticket); d.codes.retain { x => x != ticket } })
+        let _ = asked(LEAVE, big(ticket), [])
+    }
+    fn end(move a: ui_shell.jobs.Answer) {
+        if a is .Camera { camera } {
+            let ticket = camera.android_ticket()
+            std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| d.stop_scan(ticket))
+            let n = begin(18, big(ticket), [])
+            if n != 0 { let _ = asked(LEAVE, big(n), []) }
+        }
+        app.host.plain(move a)
+    }
     fn now(ask: app.host.Now) -> app.host.Said {
         match ask {
             .Site { url } => yes(ui_shell.open.is_web(url) && asked(SITE, std.bytes.of_str(url), []).is_some())
@@ -326,8 +371,9 @@ pub layer Handset(move root: str, desk: std.sync.Shared<std.sync.Mutex<Desk>>): 
             // Android tells no app who the person is.
             .Person => .No
             .CameraView { .. } => .Yes
-            .CameraSees { .. } => {
-                let .Some(t) = std.sync.Shared.with_mutex<Desk, Option<str>>(desk, |mut d: Desk| -> Option<str> { std.mem.replace(mut d.seen, .None) }) else { return .No }
+            .CameraSees { camera, .. } => {
+                let ticket = camera.android_ticket()
+                let .Some(t) = std.sync.Shared.with_mutex<Desk, Option<str>>(desk, |mut d: Desk| -> Option<str> { d.take_scan(ticket) }) else { return .No }
                 // A passkey sign-in code: Android's to answer.
                 if t.upper().starts_with("FIDO:/") { let _ = asked(PASSKEY, std.bytes.of_str(t.trim()), []); return .No }
                 .Text { text: t }
@@ -382,7 +428,7 @@ fn started(move job: ui_shell.jobs.Job, root: str) -> u64 needs { Java, std.sys.
         .AskToNotify => begin(15, [], [])
         .AutofillSettings => begin(19, [], [])
         .Camera => begin(17, [], [])
-        .CameraStop { .. } => begin(18, [], [])
+        .CameraStop { camera } => begin(18, big(camera.android_ticket()), [])
         .Code { image } => begin(16, big(CODE_SIDE), move image)
         .List { passkeys, .. } => {
             // Which passkeys Android's sheet may show; what has a code is of no use to it.
@@ -462,6 +508,11 @@ fn photo_reply(b: [u8]) -> ui_shell.jobs.Answer {
     .Photos { photos: ui_shell.show.Photos { files: move files, missed } }
 }
 
+fn ticket_reply(b: [u8], ticket: u64) -> ui_shell.jobs.Answer {
+    if b.len() == 1 && b[0] == 13 && ticket != 0 { return .Camera { camera: ui_shell.camera.of_the_phone(ticket) } }
+    answered(b)
+}
+
 /// Phone.java's answer: a kind, and what that has.
 fn answered(b: [u8]) -> ui_shell.jobs.Answer {
     let .Some((name, at)) = reply_head(b) else { return .Failed }
@@ -481,8 +532,6 @@ fn answered(b: [u8]) -> ui_shell.jobs.Answer {
             .Pixels { pixels: ui_shell.picture.Pixels { width: len4(b, 1), height: len4(b, 5), rgba: move rgba } }
         }
         12 => photo_reply(b)
-        // There is one at the most, so it needs no number.
-        13 => .Camera { camera: ui_shell.camera.of_the_phone() }
         _ => .Failed
     }
 }

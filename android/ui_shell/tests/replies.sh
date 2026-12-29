@@ -9,7 +9,7 @@ cd "$tmp"
 echo 'Package { name: "app", src: ".", caps: [] }' > package.blood
 {
     echo 'namespace app'
-    sed -n '/^fn len4(/p; /^fn reply_head(/,/^}/p; /^fn argb_over_white(/,/^}/p; /^fn pixel_reply(/,/^}/p; /^fn photo_reply(/,/^}/p; /^fn answered(/,/^}/p' "$here/../phone.blood"
+    sed -n '/^pub struct Desk /,/^fn frame_ticket(/{ /^fn frame_ticket(/!p; }; /^fn frame_ticket(/,/^}/p; /^fn ticket_reply(/,/^}/p; /^fn len4(/p; /^fn reply_head(/,/^}/p; /^fn argb_over_white(/,/^}/p; /^fn pixel_reply(/,/^}/p; /^fn photo_reply(/,/^}/p; /^fn answered(/,/^}/p' "$here/../phone.blood"
 } > decode.blood
 cat > picture.blood <<'BLOOD'
 namespace ui_shell.picture
@@ -19,10 +19,17 @@ cat > show.blood <<'BLOOD'
 namespace ui_shell.show
 pub struct Photos { files: Vec<Vec<u8>>, missed: u64 }
 BLOOD
-cat > camera.blood <<'BLOOD'
-namespace ui_shell.camera
-pub fn of_the_phone() -> u64 { 7 }
-BLOOD
+shell="$here/../../../blood/ui_shell"
+sed -n '1,/^@repr(transparent) pub struct Ref /p' "$shell/cf.blood" > cf.blood
+sed -n '1,/^@repr(transparent) pub struct Queue /p' "$shell/wait.blood" > wait.blood
+cp "$shell/cf_tests.blood" cf_phone.blood
+cp "$shell/wait_tests.blood" wait_phone.blood
+{
+    echo 'namespace ui_shell.camera'
+    echo '@derive(Copy)'
+    sed -n '/^pub struct Running { priv session:/s/ }$/, priv phone_ticket: u64 = 0 }/p' "$shell/camera.blood"
+} > camera.blood
+cp "$here/../camera_phone.blood" .
 cat > jobs.blood <<'BLOOD'
 namespace ui_shell.jobs
 pub enum Answer {
@@ -38,7 +45,7 @@ pub enum Answer {
     Bytes { bytes: Vec<u8> }
     Pixels { pixels: ui_shell.picture.Pixels }
     Photos { photos: ui_shell.show.Photos }
-    Camera { camera: u64 }
+    Camera { camera: ui_shell.camera.Running }
 }
 BLOOD
 cp "$here/replies_tests.blood" .

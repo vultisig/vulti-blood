@@ -19,6 +19,10 @@ class Phone {
         void run() { while (!tasks.isEmpty()) tasks.remove().run(); }
     }
     static final Queue main = new Queue(), beside = new Queue();
+    static class Eye {
+        static long active;
+        static void stop(long ticket) { if (active == ticket) active = 0; }
+    }
     static class Activity { static final int RESULT_OK = 1; }
     static class Main {
         int code, closed;
@@ -53,6 +57,21 @@ sed -n '/^            case SAVE: {/,/^            }/p' "$src" >>Phone.java
 cat >>Phone.java <<'JAVA'
     } }
     public static void main(String[] args) {
+        Eye.active = 42;
+        done(42, said(CAMERA_IS));
+        leave(42);
+        Eye.active = 43;
+        main.run();
+        assert Eye.active == 43;
+        leave(43);
+        main.run();
+        done(43, said(CAMERA_IS));
+        assert Eye.active == 0 && left.isEmpty() && answer(43) == null;
+        Eye.active = 44;
+        done(44, said(CAMERA_IS));
+        leave(44);
+        main.run();
+        assert Eye.active == 0 && answer(44) == null;
         Intent result = new Intent("answer");
         for (String mode : List.of("ok", "back", "abandon", "before", "after", "owner", "replaced", "destroyed", "failed", "finish", "worker", "post", "missing")) {
             Main a = new Main(), b = new Main();
