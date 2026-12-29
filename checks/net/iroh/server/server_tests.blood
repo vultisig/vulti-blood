@@ -149,6 +149,25 @@ test "established sessions exchange app frames through both real loopback socket
 priv fn run_exchange(threaded: bool) needs { std.sys.Threads, std.sys.Clock, std.sys.Net, std.sys.Poll, std.tasks.Tasks, std.test.Asserts } fails { std.sys.IoError } {
     let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 2, streams: 1, per_stream: 16, total: 16, peer_bytes: 16 }) else { assert false; return }
     provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+        let left = iroh_node.app_open()
+        defer iroh_node.app_close(left)
+        let right = iroh_node.app_open()
+        defer iroh_node.app_close(right)
+        let retries = SyncRetries.open(left, 1, false, 0)
+        assert retries.update(1, false, [.Device { id: 8 }], 0)
+        run_once(threaded, hub, left, right, mut retries, 0)?
+        if threaded {
+            // Reuse the same app registries, with fresh sockets and a
+            // second stream generation, only after the retry is due.
+            assert retries.poll(59_999, false).is_none()
+            run_once(true, hub, left, right, mut retries, 60_000)?
+        }
+    }
+    assert hub.close()
+}
+
+priv fn run_once(threaded: bool, hub: iroh_stream.Hub, left: u64, right: u64, mut retries: SyncRetries, now_ms: u64) needs { std.sys.Threads, std.sys.Clock, std.sys.Net, std.sys.Poll, std.tasks.Tasks, std.test.Asserts } fails { std.sys.IoError } {
+    provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
         let local = std.sys.SocketAddr.localhost(0)
         let a = iroh_node.start(1)
         let b = iroh_node.start(1)
@@ -156,10 +175,6 @@ priv fn run_exchange(threaded: bool) needs { std.sys.Threads, std.sys.Clock, std
         defer tx.close()
         let .Some(rx) = Server.bind(hub, b, local, if threaded { 2u64 } else { 16u64 })? else { assert false; return }
         defer rx.close()
-        let left = iroh_node.app_open()
-        defer iroh_node.app_close(left)
-        let right = iroh_node.app_open()
-        defer iroh_node.app_close(right)
         let ah = iroh_node.app_attach(left, a)
         let bh = iroh_node.app_attach(right, b)
         let c = bquic.synthetic(move [], 16, false)
@@ -168,6 +183,8 @@ priv fn run_exchange(threaded: bool) needs { std.sys.Threads, std.sys.Clock, std
         defer e.release()
         c.peer = .Some(std.sys.SocketAddr.localhost(rx.local_port()?))
         e.connection.peer = .Some(std.sys.SocketAddr.localhost(tx.local_port()?))
+        let scheduled: Option<SyncAttempt> = if threaded { retries.poll(now_ms, false) } else { .None }
+        if threaded && scheduled.is_none() { assert false; return }
         let token = iroh_node.app_stopper(left)
         let sender = scope {
             let task = fork {
@@ -191,7 +208,8 @@ priv fn run_exchange(threaded: bool) needs { std.sys.Threads, std.sys.Clock, std
         assert sender != 0 && iroh_node.app_is_direct(left, sender)
         iroh_node.app_end(left, token)
         if threaded {
-            let ok = exchange_sessions(hub, left, right, sender, bh, mut tx, mut rx, mut c, mut e)?
+            let .Some(attempt) = scheduled else { assert false; return }
+            let ok = exchange_sessions(mut retries, attempt, now_ms, hub, left, right, sender, bh, mut tx, mut rx, mut c, mut e)?
             assert ok
         } else {
             tx.path(false)
@@ -237,11 +255,13 @@ priv fn run_exchange(threaded: bool) needs { std.sys.Threads, std.sys.Clock, std
             iroh_node.app_end(right, recipient)
         }
         assert tx.sweep().len() == 1 && rx.sweep().len() == 1
-        iroh_node.app_close(left)
+        if threaded && now_ms == 0 {
+            iroh_node.app_end(left, ah)
+            iroh_node.app_end(right, bh)
+        } else { iroh_node.app_close(left) }
         let stopped = tx.step(mut c, 0)?
         assert stopped is .Stopped
     }
-    assert hub.close()
 }
 
 test "a client close retires accepted handles and pending dials before socket disposal" {
@@ -629,10 +649,11 @@ test "established app sessions route by side and consume each frame number once"
 
 /// Use the actual app-side workers above the UDP workers. Let each
 /// socket owner take short bounded turns until the expected transition.
-priv fn exchange_sessions(hub: iroh_stream.Hub, left: u64, right: u64, sender: u64, bh: u64, mut tx: Client, mut rx: Server, mut c: bquic.Connection, mut e: bquic.Endpoint) -> bool needs { std.sys.Threads, std.sys.Clock, std.sys.Net, std.sys.Poll, iroh_node.Worker } fails { std.sys.IoError } {
+priv fn exchange_sessions(mut retries: SyncRetries, attempt: SyncAttempt, now_ms: u64, hub: iroh_stream.Hub, left: u64, right: u64, sender: u64, bh: u64, mut tx: Client, mut rx: Server, mut c: bquic.Connection, mut e: bquic.Endpoint) -> bool needs { std.sys.Threads, std.sys.Clock, std.sys.Net, std.sys.Poll, iroh_node.Worker } fails { std.sys.IoError } {
     let clients = SyncSessions.open(hub, left, 1, 3)
     defer clients.close()
-    if !clients.admit(sender, false, 8) { return false }
+    if !retries.admit(attempt, mut clients, sender, now_ms) { return false }
+    if retries.current(attempt) || retries.tried(8) != "" || retries.poll(now_ms, false).is_some() { return false }
     let .Some((sid, side, device)) = clients.met() else { return false }
     if side || device != 8 || clients.way(sid) != "direct" { return false }
     tx.path(false)
@@ -640,6 +661,11 @@ priv fn exchange_sessions(hub: iroh_stream.Hub, left: u64, right: u64, sender: u
     clients.done(sid, .None)
     clients.keep([])
     let .Some(outgoing) = clients.depart() else { return false }
+    if !retries.retire(mut outgoing, now_ms) || retries.retire(mut outgoing, now_ms) {
+        let Departing { session, .. } = move outgoing
+        let _ = session.close()
+        return false
+    }
     let Departing { session: guest, reported, again, .. } = move outgoing
     defer { let _ = guest.close() }
     if !reported || again.is_some() { return false }
@@ -734,7 +760,7 @@ test "automatic sync keeps separate established sessions and retires their exact
             table.keep([(two.clone(), false)])
             assert !table.send(one, false, 1, [3u8]) && table.way(one) == ""
             let .Some(leaving) = table.depart() else { assert false; return }
-            let Departing { session, device: peer, reported, again } = move leaving
+            let Departing { session, device: peer, reported, again, .. } = move leaving
             defer { let _ = session.close() }
             assert peer == 9 && reported && again == .Some(42)
             let .Send { batch } = p.next_work(16, 3_000_000_000) else { assert false; return }
@@ -778,6 +804,95 @@ test "automatic sync failed launch returns its slot and never reports a session"
             let handle = iroh_node.app_accept(b, h, 0)
             assert !table.admit(handle, true, 0) && p.registered(qr)
             iroh_node.app_end(b, handle)
+        }
+        assert hub.close()
+    }
+}
+
+test "scheduled sync dials obey round, hurry, timeout and cancellation generations" {
+    let r = SyncRetries.open(1, 4, true, 100)
+    let targets: Vec<SyncTarget> = [.Device { id: 2 }, .Device { id: 3 }]
+    assert r.update(4, true, targets, 100)
+    assert !r.update(4, true, [.Device { id: 0 }], 200)
+    assert !r.update(4, true, [targets[0], targets[0]], 300)
+    let many: Vec<SyncTarget> = []
+    for i in 1..34 { many.push(.Nearby { handle: i }) }
+    assert !r.update(4, true, many, 400)
+    assert r.poll(1099, false).is_none()
+    let .Some(one) = r.poll(1100, false) else { assert false; return }
+    let other = SyncRetries.open(2, 4, true, 100)
+    assert other.update(4, true, targets, 100)
+    let .Some(unrelated) = other.poll(1100, false) else { assert false; return }
+    assert !r.current(unrelated) && !other.current(one)
+    let .Some(two) = r.poll(1100, false) else { assert false; return }
+    assert one.target == targets[0] && two.target == targets[1] && r.poll(1100, false).is_none()
+    assert r.tried(2) == "trying" && r.current(one) && r.failed(one, 1200) && r.tried(2) == "no answer"
+    let .Some(fast) = r.poll(1200, true) else { assert false; return }
+    assert fast != one && !r.failed(one, 1201) && r.current(fast) && r.failed(fast, 1202)
+    assert r.poll(0, true).is_none() && r.poll(6199, true).is_none()
+    let .Some(next) = r.poll(6200, true) else { assert false; return }
+    assert r.poll(11_099, false).is_none() && r.current(two)
+    assert r.poll(11_100, false).is_none() && !r.current(two) && r.tried(3) == "no answer"
+    assert r.update(5, false, [targets[0]], 11_101)
+    assert !r.current(next) && !r.failed(next, 11_101) && r.tried(3) == ""
+    let .Some(fresh) = r.poll(11_101, false) else { assert false; return }
+    assert fresh != next && r.current(fresh) && r.update(5, false, [], 11_102)
+    assert !r.current(fresh) && r.poll(100_000, true).is_none()
+}
+
+test "nearby retry honors silence, received traffic, explicit delay and disappearance" {
+    provide { std.sys.Host, std.sys.Threads.Live } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 1, per_stream: 16, total: 16, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let node = iroh_node.start(1)
+            let b = iroh_node.app_open()
+            defer iroh_node.app_close(b)
+            let h = iroh_node.app_attach(b, node)
+            let .Some(p) = hub.pump(node) else { assert false; return }
+            let table = SyncSessions.open(hub, b, 1, 2)
+            defer table.close()
+            let r = SyncRetries.open(b, 1, true, 0)
+            let nearby: Vec<SyncTarget> = [.Nearby { handle: 7 }]
+            assert r.update(1, true, nearby, 0)
+            let .Some(expired) = r.poll(0, false) else { assert false; return }
+            assert r.poll(6000, false).is_none() && !r.current(expired)
+            assert r.poll(10_999, true).is_none()
+            let now = 11_000u64
+            for turn in 0..4 {
+                let .Some(attempt) = r.poll(now, false) else { assert false; return }
+                let .Some(id) = node.reserve_incoming(.Sync) else { assert false; return }
+                assert p.register(id) && id.offer_incoming()
+                let conn = iroh_node.app_accept(b, h, 1)
+                assert !r.admit(expired, mut table, conn, now)
+                assert r.admit(attempt, mut table, conn, now)
+                let .Some((sid, host, device)) = table.met() else { assert false; return }
+                assert !host && device == 0 && r.poll(now, true).is_none()
+                if turn == 1 {
+                    assert p.receive(id, [0u8, 0, 0, 1, 9], 1_000_000_000) == .Accepted
+                    let end = std.sys.Clock.now().saturating_add(3_000_000_000)
+                    let reply = table.next(sid, false, 0)
+                    while reply.is_none() && std.sys.Clock.now() < end {
+                        std.sys.Clock.sleep(std.time.nanos(100_000))
+                        reply = table.next(sid, false, 0)
+                    }
+                    assert reply == .Some([9u8])
+                }
+                if turn == 2 { table.done(sid, .Some(std.u64.MAX)) }
+                if turn == 3 { table.done(sid, .None) }
+                table.keep([])
+                let .Some(out) = table.depart() else { assert false; return }
+                let marked = r.retire(mut out, now)
+                let Departing { session, .. } = move out
+                let _ = session.close()
+                assert marked && !p.registered(id)
+                let delay = if turn == 0 { 5000u64 } else if turn == 1 { 30_000u64 } else { 86_400_000u64 }
+                now += delay
+                assert r.poll(now - 1, true).is_none()
+            }
+            assert r.poll(now, true).is_none()
+            assert r.update(1, true, [], now) && r.update(1, true, nearby, now)
+            let .Some(back) = r.poll(now, false) else { assert false; return }
+            assert r.failed(back, now) && r.poll(now + 4999, true).is_none() && r.poll(now + 5000, false).is_some()
         }
         assert hub.close()
     }
