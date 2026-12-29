@@ -418,6 +418,33 @@ fn pixel_reply(b: [u8]) -> bool {
     w > 0 && h > 0 && w <= 16384 && h <= 16384 && b.len() - 9 == w * h * 4
 }
 
+/// Phone.photos writes its missed count first, then length-prefixed files.
+/// A cancelled picker has no misses and no files. Check the whole reply
+/// before copying any image, so a partial batch cannot be saved.
+fn photo_reply(b: [u8]) -> ui_shell.jobs.Answer {
+    if b.len() < 5 { return .Failed }
+    let missed = len4(b, 1)
+    if b.len() == 5 && missed == 0 { return .Cancelled }
+    // Same upper bound as Phone's PHOTOS request.
+    if missed > 100 { return .Failed }
+    let at: u64 = 5
+    let count: u64 = 0
+    while at < b.len() {
+        if at + 4 > b.len() || count + missed >= 100 { return .Failed }
+        at += 4 + len4(b, at)
+        if at > b.len() { return .Failed }
+        count += 1
+    }
+    let files: Vec<Vec<u8>> = Vec.with_capacity(count)
+    at = 5
+    while at < b.len() {
+        let end = at + 4 + len4(b, at)
+        files.push(b[at + 4..end].to_vec())
+        at = end
+    }
+    .Photos { photos: ui_shell.show.Photos { files: move files, missed } }
+}
+
 /// Phone.java's answer: a kind, and what that has.
 fn answered(b: [u8]) -> ui_shell.jobs.Answer {
     let .Some((name, at)) = reply_head(b) else { return .Failed }
@@ -432,12 +459,7 @@ fn answered(b: [u8]) -> ui_shell.jobs.Answer {
         9 => .Text { text: name }
         10 => .Bytes { bytes: b[at..].to_vec() }
         11 => if pixel_reply(b) { .Pixels { pixels: ui_shell.picture.Pixels { width: len4(b, 1), height: len4(b, 5), rgba: b[9..].to_vec() } } } else { .No }
-        12 => {
-            let files: Vec<Vec<u8>> = []
-            let at: u64 = 5
-            while at + 4 <= b.len() { let k = len4(b, at); if at + 4 + k > b.len() { break }; files.push(b[at + 4..at + 4 + k].to_vec()); at += 4 + k }
-            .Photos { photos: ui_shell.show.Photos { files: move files, missed: len4(b, 1) } }
-        }
+        12 => photo_reply(b)
         // There is one at the most, so it needs no number.
         13 => .Camera { camera: ui_shell.camera.of_the_phone() }
         _ => .Failed
