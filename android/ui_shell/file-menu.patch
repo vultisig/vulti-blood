@@ -6,7 +6,7 @@
 +                            phone_file_action(s, mut v, c, x.key.clone(), x.name, x.on, m.clone(), true)
 +                            continue
 +                        }
-                         let key = if held { "h$i" } else { x.key.clone() }
+                         let key = if held { row_choice_press(phone, i, x.msg) } else { x.key.clone() }
 --- a/groups/items.blood
 +++ b/groups/items.blood
 @@ -395,3 +395,3 @@
