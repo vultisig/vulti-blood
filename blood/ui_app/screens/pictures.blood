@@ -24,6 +24,9 @@ pub struct Pictures {
     fresh: Vec<Fresh> = []
     /// Asked for and not there yet; and those that cannot be shown.
     asked: Vec<str> = []
+    // A transfer finished during an outstanding read. Wait for that
+    // read to return before attempting another one for the same key.
+    arrived: Vec<str> = []
     none: Vec<str> = []
     /// The window's copies that nobody looks at any more.
     gone: Vec<ui.ImageId> = []
@@ -50,8 +53,38 @@ fn want_picture(mut s: App, k: View, f: vault.entry.FileRef) {
     let _ = s.start(.Vault, .Items { job: .ReadPicture { key, file: move g, kind: k, pdf } })
 }
 
+/// A previously absent file is here. Retire only its misses. Recheck
+/// the current page rather than reopening a gallery that has since closed.
+fn picture_arrived(mut s: App, blob: str) {
+    if !s.open.there() { return }
+    let again = false
+    for kind in [View.Peek, .Tile, .Gallery] {
+        let key = picture_key(kind, blob)
+        if s.items.pictures.none.contains(key) {
+            s.items.pictures.none.retain { x => x != key }
+            again = true
+        }
+        if s.items.pictures.asked.contains(key) && !s.items.pictures.arrived.contains(key) {
+            s.items.pictures.arrived.push(move key)
+        }
+    }
+    if again { want_pictures(mut s) }
+}
+
+// Reads and image decodes share the same key until the window receives
+// the result. Never let a superseded reply become a miss or live pixels.
+fn superseded_picture(mut s: App, key: str) -> bool {
+    if !s.items.pictures.asked.contains(key) { return true }
+    if !s.items.pictures.arrived.contains(key) { return false }
+    s.items.pictures.arrived.retain { x => x != key }
+    s.items.pictures.asked.retain { x => x != key }
+    if s.open.there() { want_pictures(mut s) }
+    true
+}
+
 /// The file is opened: its pixels are the system's to make.
 fn picture_read(mut s: App, move key: str, kind: View, pdf: bool, move data: Vec<u8>) {
+    if superseded_picture(mut s, key) { let old = move data; old.zeroize(); return }
     if data.is_empty() { no_picture(mut s, key); return }
     let job = if pdf { ui_shell.jobs.Job.Page { pdf: move data, side: PDF_SIDE } } else { ui_shell.jobs.Job.Pixels { image: move data, side: kind.side() } }
     s.ask(.Vault, move job, .Items { wanted: .Drawn { key, kind } })
@@ -60,12 +93,12 @@ fn picture_read(mut s: App, move key: str, kind: View, pdf: bool, move data: Vec
 fn no_picture(mut s: App, key: str) { s.items.pictures.asked.retain { x => x != key }; if !s.items.pictures.none.contains(key) { s.items.pictures.none.push(key.clone()) } }
 
 fn picture_made(mut s: App, move key: str, kind: View, move a: ui_shell.jobs.Answer) needs { app.host.Host } {
+    if superseded_picture(mut s, key) { app.host.wipe(move a); return }
     match move a {
         .Pixels { pixels } => {
             let p = move pixels
             // What another program made is looked at before it is believed.
             if p.width == 0 || p.height == 0 || p.width > 16384 || p.height > 16384 || p.rgba.len() != p.width * p.height * 4 { p.wipe(); no_picture(mut s, key); return }
-            if !s.items.pictures.asked.contains(key) { p.wipe(); return }
             s.items.pictures.asked.retain { x => x != key }
             let f = if kind == .Tile { app.b.cut_to(p.width, p.height, p.rgba, 4, 3) } else { (p.width, p.height, p.rgba.clone()) }
             p.wipe()
@@ -104,6 +137,7 @@ fn forget_pictures(mut p: Pictures) {
     p.fresh.clear()
     // What is still being made is not wanted when it comes.
     p.asked.clear()
+    p.arrived.clear()
     p.none.clear()
 }
 
