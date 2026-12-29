@@ -34,6 +34,7 @@ pub fn main() -> u8 {
             "person" => say("${linux_shell.person.ask(linux_shell.ask.buses(), a[1])}")
             "lock" => lock(a[1])
             "notice" => notice(a[1])
+            "window-error" => linux_shell.notice.window_error(linux_shell.ask.buses(), "vulti-blood")
             "wifi" => { let at = linux_shell.ask.buses(); if a.len() < 3 { say("${linux_shell.wifi.there(at)}") } else { say(linux_shell.wifi.join(at, a[1], a[2]) ?? "joined") } }
             "open" => chosen(linux_shell.portal.open(linux_shell.ask.buses(), "", "Choose", a[1] == "many", a[1] == "folder", [("Images", ["*.png", "*.jpg"])], "", "", || -> bool { true }))
             "save" => chosen(linux_shell.portal.save(linux_shell.ask.buses(), "", "Save", a[1], || -> bool { true }))

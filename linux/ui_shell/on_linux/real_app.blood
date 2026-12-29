@@ -59,6 +59,7 @@ fn on_threads(own: str, buses: linux_shell.ask.Buses, bell: Option<ui_shell.bell
         let one = fork { provide { app.host.Quiet, app.keys_linux.Real(buses.clone(), all, first) } { serve_with(jobs, answers, bell, late) } }
         let two = fork { provide { app.host.Quiet, app.keys_linux.Real(buses.clone(), all, second) } { serve_with(jobs, answers, bell, late) } }
         code = provide { app.keys_linux.Real(buses.clone(), all, drawn), app.Bounded(jobs, answers, late) } { watched(bell, own, true) }
+        if code == 3 { linux_shell.notice.window_error(buses, app.host_linux.ENTRY) }
         end_now(late, code)
         std.sync.Channel.close(jobs)
         std.tasks.Task.join_ok(move one)
