@@ -28,7 +28,7 @@ pub linear struct FrameWriter {
 /// for ending the stream to the port. Zero would be an unbounded queue.
 pub fn FramePort.open(b: u64, conn: u64, capacity: u64) -> Option<(FramePort, FrameReader, FrameWriter)> needs { std.sys.Clock } {
     let .Some(id) = iroh_node.app_stream(b, conn) else { return .None }
-    if capacity == 0 || !id.ready() { return .None }
+    if capacity == 0 || !id.claim_frames() { return .None }
     let input = std.sync.Channel.new<FrameRead>(capacity)
     let output = std.sync.Channel.new<Vec<u8>>(capacity)
     let reader = FrameReader { b, conn, incoming: input.sink(), stop: output.sink() }
