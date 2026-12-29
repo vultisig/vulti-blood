@@ -52,14 +52,16 @@ extern uint64_t vp_pixels(const uint8_t *b, uint64_t n, uint64_t side); extern v
 enum { SLOT = 7 };   // app.host.CAMERA_SLOT
 
 static void let_go(Eye *e) { if (InterlockedDecrement(&e->refs)) return; if (e->px) { SecureZeroMemory(e->px, e->cap); free(e->px); } CloseHandle(e->opened); CloseHandle(e->fresh); if (e->thread) CloseHandle(e->thread); free(e); }
+static bool stopped(Eye *e) { return InterlockedCompareExchange(&e->stop, 0, 0) != 0; }
 // `top`: the first row; each next one `pitch` bytes on, which may be backwards.
 static void keep(Eye *e, const uint8_t *top, ptrdiff_t pitch, uint32_t w, uint32_t h) {
     size_t n = (size_t)w * h * 4u; AcquireSRWLockExclusive(&e->one);
+    // The window may have retired this stream during ReadSample.
+    if (stopped(e)) { ReleaseSRWLockExclusive(&e->one); return; }
     if (n > e->cap) { if (e->px) { SecureZeroMemory(e->px, e->cap); free(e->px); } e->px = malloc(n); e->cap = e->px ? n : 0; }
     if (e->px) { for (uint32_t y = 0; y < h; y++) memcpy(e->px + (size_t)y * w * 4u, top + (ptrdiff_t)y * pitch, (size_t)w * 4u); for (size_t i = 3; i < n; i += 4) e->px[i] = 255; e->w = w; e->h = h; e->seq++; }
     ReleaseSRWLockExclusive(&e->one); SetEvent(e->fresh); if (e->bell) SetEvent(e->bell);
 }
-static bool stopped(Eye *e) { return InterlockedCompareExchange(&e->stop, 0, 0) != 0; }
 // A dead stream has no last photo. Drop it before driver shutdown can block.
 static void lost(Eye *e) {
     AcquireSRWLockExclusive(&e->one);
@@ -173,11 +175,31 @@ int32_t vk_view(uint64_t at, uint64_t window) { Eye *e = (Eye *)(uintptr_t)at; e
 void vk_blank(uint64_t window) { if (window) blood_ui_clear_external_texture(window, SLOT); }
 // The window's thread, in each turn: the newest picture, as in a mirror.
 int32_t vk_show(uint64_t at) {
-    Eye *e = (Eye *)(uintptr_t)at; uint8_t *b = NULL; uint32_t w = 0, h = 0; if (!e->window) return !stopped(e);
+    Eye *e = (Eye *)(uintptr_t)at;
+    if (!e->window) return !stopped(e);
     AcquireSRWLockShared(&e->one);
     if (stopped(e)) { ReleaseSRWLockShared(&e->one); return 0; }
-    if (e->px && e->shown != e->seq && (b = malloc((size_t)e->w * e->h * 4u))) { w = e->w; h = e->h; const uint32_t *s = (const uint32_t *)e->px; uint32_t *d = (uint32_t *)b; for (uint32_t y = 0; y < h; y++, s += w, d += w) for (uint32_t x = 0; x < w; x++) d[x] = s[w - 1u - x]; e->shown = e->seq; }
-    ReleaseSRWLockShared(&e->one); if (!b) return 1; size_t n = (size_t)w * h * 4u; blood_ui_upload_external_pixels(e->window, SLOT, b, n, w, h, w * 4u, 1); SecureZeroMemory(b, n); free(b);   // 1: blue first
+    // A failed resize can leave no storage for a previously live frame.
+    if (e->shown == e->seq && (e->px || !e->seq)) { ReleaseSRWLockShared(&e->one); return 1; }
+    uint64_t seq = e->seq;
+    uint32_t w = e->w, h = e->h;
+    size_t n = (size_t)w * h * 4u;
+    uint8_t *b = e->px ? malloc(n) : NULL;
+    if (b) {
+        const uint32_t *s = (const uint32_t *)e->px;
+        uint32_t *d = (uint32_t *)b;
+        for (uint32_t y = 0; y < h; y++, s += w, d += w)
+            for (uint32_t x = 0; x < w; x++) d[x] = s[w - 1u - x];
+    }
+    ReleaseSRWLockShared(&e->one);
+    if (!b) { lost(e); return 0; }
+    bool shown = blood_ui_upload_external_pixels(e->window, SLOT, b, n, w, h, w * 4u, 1) == 1; // blue first
+    SecureZeroMemory(b, n);
+    free(b);
+    // A frozen preview must not leave the shutter or scanner active.
+    if (!shown) { lost(e); return 0; }
+    if (stopped(e)) return 0;
+    e->shown = seq;
     return 1;
 }
 // The shutter borrows the latest unmirrored picture, independently of the
