@@ -45,3 +45,18 @@ test "Linux portal accepts a complete string array and never a partial or ambigu
     assert selected(.Struct { items: [dbus.wire.text("file:///a")] }, false) is .Nobody
     assert selected(.Array { of: "v", items: [dbus.wire.text("file:///a")] }, false) is .Nobody
 }
+
+test "only departure of the portal that opened the dialog ends its wait" {
+    let bus = "org.freedesktop.DBus"
+    let m = dbus.wire.Message { kind: .Signal, from: bus.clone(), interface: bus.clone(), member: "NameOwnerChanged"
+        body: [dbus.wire.text(NAME), dbus.wire.text(":1.5"), dbus.wire.text(":1.6")] }
+    assert departed(m, ":1.5")
+    assert !departed(m, ":1.6")
+    m.from = ":1.7"
+    assert !departed(m, ":1.5")
+    m.from = bus
+    m.body = [dbus.wire.text(NAME), dbus.wire.text(""), dbus.wire.text(":1.5")]
+    assert !departed(m, ":1.5")
+    m.body = [dbus.wire.text("org.example.Other"), dbus.wire.text(":1.5"), dbus.wire.text("")]
+    assert !departed(m, ":1.5")
+}
