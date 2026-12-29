@@ -33,7 +33,7 @@
              }
 -            v.row("export", ui.Box { h: .Fixed { pt: PLAIN_ROW }, align: .Center }) { mut v => say_button(s, mut v, "b", "Export", .Link, here && !s.items.busy, c, .Items { msg: .Export }) }
 +            if !s.handset { v.row("export", ui.Box { h: .Fixed { pt: PLAIN_ROW }, align: .Center }) { mut v => say_button(s, mut v, "b", "Export", .Link, here && !s.items.busy, c, .Items { msg: .Export }) } }
-             if s.items.no_preview || (here && s.words.os.desktop() && (app.b.peek_of(f.name, f.mime) == .None || s.items.pictures.none.contains(picture_key(.Peek, f.blob)))) { plain_row(mut v, "none", s.t("No preview. Use Export"), "", c) }
+             if s.items.no_preview || (here && s.words.os.desktop() && (app.b.peek_of(f.name, f.mime) == .None || s.items.pictures.none.contains(picture_key(.Peek, f.blob)))) { file_warning(mut v, s.words.os.phone(), s.t("No preview. Use Export"), c) }
          }
 -        delete_row(s, mut v, c)
 +        if s.handset {

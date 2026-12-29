@@ -78,7 +78,7 @@ pub fn tend_shared_file(mut s: App) needs { app.device.Disk } {
         return
     }
     let here = if app.member.has_file(s.sharing.ship, f.blob) { f.blob.clone() } else { "" }
-    if here != s.items.here { s.items.here = here; s.version += 1 }
+    if here != s.items.here { file_presence(mut s.items, move here); s.version += 1 }
 }
 
 fn shared_file_card(s: App, mut v: ui.View<Msg>, label: str, f: vault.entry.FileRef, c: app.look.Ink) {

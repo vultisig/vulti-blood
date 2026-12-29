@@ -317,6 +317,8 @@ pub struct State {
     peek: str = ""
     peek_of: str = ""
     no_preview: bool = false
+    /// A Quick Look failure still belongs to this attachment.
+    look_current: bool = false
     /// Quick Look is open; and a decrypted copy may lie in our temporary folder: at first one of an earlier run.
     looking: bool = false
     look_left: bool = true
