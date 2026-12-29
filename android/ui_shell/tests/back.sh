@@ -32,7 +32,8 @@ namespace app
 const SEARCH: u64 = 0
 @derive(Copy, Eq) enum Screen { Locked, Unlocked, Setup }
 @derive(Copy, Eq) enum Sheet { None, Form }
-@derive(Copy, Eq) enum ItemMsg { NoSearch }
+@derive(Copy, Eq) enum ItemMsg { NoSearch, PasteCode, TakePhoto, Shutter }
+@derive(Copy, Eq) enum Presence { Visible, Hidden, Deferred }
 @derive(Copy, Eq) enum Msg { Escape, Cancel, PhonePaste, Items { msg: ItemMsg } }
 struct Field { value: str = "" }
 fn Field.set(mut v: Field, text: str) { v.value = text.clone() }
@@ -49,6 +50,7 @@ fn App.hide(mut s: App) {}
 fn App.anew(mut s: App) {}
 struct PasteOffer { chosen: bool = false }
 struct Front {
+    presence: Presence = .Visible, scan_paste: bool = false
     s: App = App {}, said: bool = false, paste: Option<PasteOffer> = .None
     had: Option<u64> = .Some(1), back: Option<u64> = .Some(1)
 }
@@ -68,6 +70,22 @@ sed -n '/^fn App.up(/,/^}/p' "$ws/app/state.blood" >>app/back.blood
 sed -n '/^fn phone_edges</,/^}/p; /^@derive(Copy, Eq) enum PhoneBack /p; /^fn App.phone_back(/,/^}/p; /^fn heard(/,/^}/p' "$ws/app/main.blood" >>app/back.blood
 cat >app/back_tests.blood <<'BLOOD'
 namespace app
+
+test "Scan Paste is consumed locally and a hidden screen cannot ask for a photo" {
+    let f = Front {}
+    let m = heard(mut f, .Items { msg: .PasteCode }, ui.Cmds<Msg> {})
+    assert m.actions.is_empty() && f.scan_paste
+    for presence in [Presence.Hidden, .Deferred] {
+        f.presence = presence
+        for msg in [ItemMsg.TakePhoto, .Shutter] {
+            let c = heard(mut f, .Items { msg }, ui.Cmds<Msg> {})
+            assert c.actions.is_empty()
+        }
+    }
+    f.presence = .Visible
+    let c = heard(mut f, .Items { msg: .Shutter }, ui.Cmds<Msg> {})
+    assert c.actions == [Msg.Items { msg: .Shutter }]
+}
 
 test "Back pops one Settings page at a time before closing search" {
     let f = Front {}

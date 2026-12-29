@@ -22,6 +22,8 @@ def inputs(work, mode, library, words):
                     ("APP_ID", "TEST_KEYS", "TEST_BROWSER", "EMULATOR", "UI_TREE")),
             "Unsigned package checks exclude debug, emulator and local toolkit overrides")
     require(os.environ.get("ABI", "arm64-v8a") == "arm64-v8a", "Only arm64-v8a is checked")
+    for name in ("package.blood", "main.blood", "sheet_host.blood", "core/phone.blood", "android/phone.c"):
+        require((work / "app" / name).is_file(), f"Missing Android host source app/{name}")
     check_call(["sh", HERE / "tests/host-sources.sh", work])
     check_call(["sh", HERE / "tests/toolkit.sh", work])
     require((work / "app/android/phone.c").read_bytes() == (HERE / "phone.c").read_bytes(),

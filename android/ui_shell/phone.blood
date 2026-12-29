@@ -449,7 +449,12 @@ fn started(move job: ui_shell.jobs.Job, root: str) -> u64 needs { Java, std.sys.
         .Open { ask, most } => begin(1, big(most), std.bytes.of_str(match ask.kind { .Image => "image/*", _ => "" }))
         .Save { name, bytes } => begin(2, std.bytes.of_str(name), move bytes)
         .Folder { .. } => begin(3, [], [])
-        .Photos { most } => begin(4, big(most), [])
+        .Photos { most, camera, shutter } => {
+            if !camera && shutter == 0 { begin(4, big(most), []) }
+            else if !camera || most != 1 { 0 }
+            else if shutter == 0 { begin(20, [], []) }
+            else { begin(21, big(shutter), []) }
+        }
         .Share { what, at: _ } => match move what {
             .Text { text } => { let t = text; let b = std.bytes.of_str(t); std.text.zeroize(mut t); begin(5, [], move b) }
             x => { x.wipe(); 0 }

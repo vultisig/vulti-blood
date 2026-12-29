@@ -200,10 +200,23 @@ change the system font size while picking a synthetic login or sharing
 a link. Verify long translated actions fit and a held row does not fire
 after the change. Main vault screens still use their shared sizes.
 
+In Files, choose **Take Photo** to open the Camera2 preview. Only pressing
+the shutter requests a JPEG. The photo session has no scanner target.
+The image stays in memory and goes through the same size and metadata
+cleanup as a library import before the file form opens. Cancel leaves
+the open or capture job and drops late images.
+
+Run `sh android/ui_shell/tests/photo.sh ASSEMBLED_ANDROID [scratch-parent]`
+for the Blood open, shutter and reply paths with synthetic bytes and
+recording jobs. On a phone, use a printed test pattern and check camera
+permission denial, rotation, the first frame, a double tap on the shutter,
+Back during capture, backgrounding, and returning to the scanner. Check
+the file form's orientation and that no photo appears in shared storage.
+
 Run `sh android/ui_shell/tests/camera-life.sh [scratch-parent]` to verify
 that cancelled requests and permission results for a closed or replaced
-screen do not open the scanner. The JVM check also sends a synthetic
-frame from the previous session. The Android host tags frames with the
+screen do not open the scanner. The JVM check also covers a single
+JPEG, timeouts and stale frames from the previous session. The Android host tags frames with the
 64-bit open ticket. Blood retains that ticket separately from the inert
 Apple handles and discards a decode that finishes after a replacement or
 cancellation. Only a matching close can stop the current scanner.
