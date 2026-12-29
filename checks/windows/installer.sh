@@ -10,8 +10,17 @@ wine wineboot -i > /dev/null; if [ -n "${NATIVE:-}" ]; then L=$(cygpath -u "$LOC
 [ ! -e "$D" ] && [ ! -e "$L/$N" ] || { echo "the app is here already: this test would take it off"; exit 2; }
 U=$(dirname "$(dirname "$L")"); menu="$U/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/$N.lnk"
 reg() { wine reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\org.vulti.blood.screens' /v "$1" | tr -d '\r' | sed -n 's/.*REG_[A-Z]* *//p'; }
+tables() {
+    local packaged
+    packaged=$(dirname "$1")
+    if [ -f "$packaged/words.pack" ]; then
+        ok "$2 keeps the translation pack" cmp -s "$packaged/words.pack" "$D/words.pack"
+        ok "$2 keeps English plurals" cmp -s "$packaged/words/en.json" "$D/words/en.json"
+    fi
+}
 ok "a silent install ends well" wine "$old" /S
 for f in vulti.exe vulti-native-host.exe vulti-mcp.exe symbols.otf vulti.ico LICENSE.txt uninstall.exe; do ok "$f is there" test -s "$D/$f"; done
+tables "$old" "install"
 ok "the Start menu has it" test -s "$menu"
 ok "the desktop has it" test -s "$U/Desktop/$N.lnk"
 ok "Windows' list of programs has its version" test "$(reg DisplayVersion)" = 0.0.1
@@ -23,12 +32,15 @@ ok "the same again over itself" wine "$old" /S
 # A helper that runs, as a browser's does: it waits at its stdin.
 sleep 30 | wine "$D/vulti-mcp.exe" & sleep 2
 ok "a newer one over it, with a helper open" wine "$new" /S
+tables "$new" "upgrade"
 ok "the helper is there anew" test -s "$D/vulti-mcp.exe"
 ok "the version is the newer one's" test "$(reg DisplayVersion)" = 0.0.2
 if [ -n "${SIGNS:-}" ]; then ok "Windows finds its icon, its name and the version in it" test "$(wine "$SIGNS" "$(if [ -n "${NATIVE:-}" ]; then cygpath -w "$D/vulti.exe"; else echo "Z:$D/vulti.exe"; fi)" | tr -d '\r')" = "$N | 0.0.2, an experiment | 0.0.2.0 | 1 icon, its largest picture 67624 bytes | manifest there"; fi
 ok "the vault's folder is as it was" test "$(cat "$L/$N/slots/a")" = vault
 ok "off again" wine "$D/uninstall.exe" /S; for _ in 1 2 3 4 5 6 7 8 9 10; do [ -e "$D/vulti.exe" ] && sleep 1; done
 for f in vulti.exe vulti-native-host.exe vulti-mcp.exe symbols.otf vulti.ico LICENSE.txt uninstall.exe; do ok "$f is gone" no test -e "$D/$f"; done
+ok "the translation pack is gone" no test -e "$D/words.pack"
+ok "English plurals are gone" no test -e "$D/words/en.json"
 ok "the extension is gone" no test -e "$D/extension"
 ok "the shortcuts are gone" no test -e "$menu"; ok "and the desktop's" no test -e "$U/Desktop/$N.lnk"
 ok "Windows' list has it no more" test -z "$(reg DisplayVersion)"

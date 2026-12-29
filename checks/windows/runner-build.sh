@@ -1,6 +1,7 @@
 #!/bin/bash
 # runner-build.sh OUT   ARCH=x64 or arm64.       on Linux: every program that checks/windows/runner.sh starts on a real Windows, into OUT. After windows/pkg/toolchain/get.sh. WIN: the tools.
 # LICENSE: the text for the installer. EXTENSION: the released app's folder extension/. SYMBOLS: windows/ui_shell/symbols.py's font.
+# WORDS: optional translations for both the loose program and the installers.
 set -eu; here=$(cd "$(dirname "$0")" && pwd) root=$(cd "$(dirname "$0")/../.." && pwd); export WIN=${WIN:-/opt/win}; mkdir -p "$1"; out=$(cd "$1" && pwd) W=$WIN
 export BLOOD_CC=$root/windows/pkg/toolchain/cc.sh BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_JOBS=${BLOOD_JOBS:-4}; t=$(mktemp -d)
 # For any PC that Windows 10 and 11 run on: what Blood builds for by itself needs AVX2, which many a cheaper one has not.
@@ -18,6 +19,11 @@ link() { "$BLOOD_CC" --target=$T -fms-runtime-lib=dll -fuse-ld=lld -Wl,/NODEFAUL
 [ $ARCH = arm64 ] || for x in vulti.exe helpers/vulti-native-host.exe helpers/vulti-mcp.exe; do n=$("$W/mingw/bin/llvm-objdump" -d --no-show-raw-insn "$out/$x" | awk '/[yz]mm[0-9]/ || ($2 ~ /^v[a-z]/ && /xmm[0-9]/) { n++ } NF > 1 { all++ } END { print (all > 1000 ? n + 0 : "unread") }'); [ "$n" = 0 ] || [ "$BLOOD_CPU" = x86-64-v3 ] || { echo "$x needs AVX: $n places"; exit 1; }; done
 cp "$SYMBOLS" "$out/symbols.otf"; cp "$root/windows/pkg/vulti.ico" "$out/"
 python3 "$root/mac/ui-shell/extension/own.py" make "$EXTENSION" "$out/extension"
+if [ -n "${WORDS:-}" ]; then
+    mkdir -p "$out/words"
+    cp "$WORDS/en.json" "$out/words/en.json"
+    python3 "$root/blood/i18n/pack.py" "$WORDS" "$out/words.pack"
+fi
 for v in 0.0.1 0.0.2; do HELPERS=$out/helpers "$root/windows/pkg/installer.sh" "$out/vulti.exe" "$SYMBOLS" "$out/setup-$v.exe" $v > /dev/null; done
 # The core, its test, and what the speed table links: the library, the calls by name, the names of the C library that Windows' has not.
 mkdir -p "$t/bin"; ln -s "$W/fork/blood" "$t/bin/blood"
