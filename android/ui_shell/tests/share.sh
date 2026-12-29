@@ -30,9 +30,13 @@ class Intent {
     ClipData getClipData() { return clip; }
     Uri getData() { return data; }
 }
-abstract class FillActivity {
+class Context {}
+abstract class FillActivity extends Context {
     final Intent intent = new Intent();
     int started, finished;
+    boolean closing, destroyed;
+    boolean isFinishing() { return closing; }
+    boolean isDestroyed() { return destroyed; }
     Intent getIntent() { return intent; }
     abstract String[] asks();
     abstract boolean elsewhere();
@@ -42,10 +46,26 @@ abstract class FillActivity {
 }
 class Phone {
 JAVA
-sed -n '/static final int FILES =/p' "$src/Phone.java" >> Shares.java
+sed -n '/AtomicReference<byte\[\]> handed/p; /^    static void hand(/,/^    }/p; /^    private static final .* lent =/,/^    static synchronized SharedFiles files(/{ p; }; /^    static synchronized SharedFiles files(/,/^    }/{ /^    static synchronized SharedFiles files(/!p; }' "$src/Phone.java" >> Shares.java
 cat >>Shares.java <<'JAVA'
     static List<Uri> got;
-    static boolean files(ShareActivity a, List<Uri> all) { got=all; return true; }
+    static long last;
+    static byte[] read;
+    static boolean failed;
+    static final Phone main=new Phone();
+    static List<Runnable> deadlines=new ArrayList<>();
+    void postDelayed(Runnable r,int delay) { deadlines.add(r); }
+    static void ready(Context c) { got=new ArrayList<>(); }
+    static String called(Uri u) { return "sample"; }
+    static byte[] whole(Uri u,long limit) throws Exception {
+        if (failed) throw new Exception();
+        got.add(u);
+        return read=new byte[]{42};
+    }
+    static void wipe(byte[] b) { if (b!=null) java.util.Arrays.fill(b,(byte)0); }
+    static byte[] frame(String... a) { return a[0].getBytes(); }
+    static byte[] take() { return handed.getAndSet(null); }
+    static int retained() { return lent.size(); }
     static Intent toMain(ShareActivity a) { return new Intent(); }
     static void beside(Runnable r) { r.run(); }
 }
@@ -80,7 +100,22 @@ class Shares {
         assert s.elsewhere() && Phone.got.size()==1 && Phone.got.get(0)==one;
         i.action="other";
         assert !s.elsewhere() && s.started==6 && s.finished==6;
-        System.out.println("Share text, streams, ClipData, invalid and capped shares passed");
+        byte[] taken=Phone.take();
+        assert new String(taken).equals("files");
+        for (Runnable r : Phone.deadlines) r.run();
+        assert taken[0]!=0 && Phone.retained()==0 && Phone.read[0]==0;
+        Phone.hand("link");
+        i.action="view";
+        s.closing=true;
+        assert s.elsewhere() && Phone.retained()==0 && Phone.read[0]==0;
+        s.closing=false;
+        s.destroyed=true;
+        assert s.elsewhere() && Phone.retained()==0 && Phone.read[0]==0;
+        s.destroyed=false;
+        Phone.failed=true;
+        assert s.elsewhere() && s.started==6 && s.finished==7;
+        assert new String(Phone.take()).equals("link") && Phone.take()==null;
+        System.out.println("Shares passed, including late cancellation, expiry and one-shot handoff");
     }
 }
 JAVA
