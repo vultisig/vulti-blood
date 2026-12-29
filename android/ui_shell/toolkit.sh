@@ -4,8 +4,15 @@
 if [ -n "${UI_TREE:-}" ]; then
     # workspace.sh overlays pkg/ui on the dependencies of this checkout.
     UI_REV=HEAD
-else
-    UI_REV=${UI_REV:-ee1454eaf861a7956f04b145400d20c8ee45ae11}
+elif [ -z "${UI_REV:-}" ]; then
+    # Keep source-only packaging and the older compiler on the legacy
+    # toolkit. Only a detected 0.0.25 gets the rebased Android toolkit.
+    UI_REV=ee1454eaf861a7956f04b145400d20c8ee45ae11
+    if command -v blood >/dev/null 2>&1; then
+        case "$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 blood --version)" in
+            "blood 0.0.25 "*) UI_REV=4e5b53af67c3d4c1de68953a2c40b185f7ecd338 ;;
+        esac
+    fi
 fi
 UI_REV=$(git -C "$BLOOD_SRC" rev-parse --verify "$UI_REV^{commit}")
 export UI_REV

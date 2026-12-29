@@ -17,14 +17,14 @@ EXPERIMENT, for test vaults alone: nothing ships, no cryptographer has read any 
 | `emulator/` | for such an emulator alone, never in an app |
 
 ```sh
-export BLOOD_SRC=<vultisig/blood at vulti/ui-android> BLOOD_STD_STORE=<its std> ANDROID_HOME=... ANDROID_NDK_HOME=...
+export BLOOD_SRC=<vultisig/blood at vulti/cloud-android-0.0.25> BLOOD_STD_STORE=<its std> ANDROID_HOME=... ANDROID_NDK_HOME=...
 android/ui_shell/workspace.sh $W                      # EMULATOR=1 for an x86-64 emulator; UI_TREE=1 for the toolkit as it lies in BLOOD_SRC
 (cd $W && blood build app --emit cdylib --target android-arm64 -o libapp.so)
 android/ui_shell/emulator/f16.py libapp.so libemu.so  # for the emulator alone
 WORDS=<vulti>/i18n/words android/ui_shell/apk.sh libapp.so vulti-blood.apk
 ```
 
-Use the same exported toolkit settings for assembly and packaging. Both use the Android commit `ee1454ea` by default. For another Android-capable commit, export its full hash as `UI_REV` and use the matching compiler and std store. For local edits, `UI_TREE=1` takes precedence. It uses the checkout's `pkg/ui`, including Java, with dependencies from that checkout's HEAD.
+Use the same exported toolkit settings for assembly and packaging. With the patched Blood 0.0.25 on PATH, both select Android commit `4e5b53af` by default. Blood 0.0.23 and hosts without a compiler retain `ee1454ea`. When staging Java separately without the compiler, export the same `UI_REV` used during assembly. `VB_BLOOD` alone does not identify the installed compiler. For another Android-capable commit, export its full hash as `UI_REV` and use the matching compiler and std store. For local edits, `UI_TREE=1` takes precedence. It uses the checkout's `pkg/ui`, including Java, with dependencies from that checkout's HEAD.
 
 ### Check the Android workspace on Linux
 
@@ -68,10 +68,12 @@ handler with no Android SDK or credentials.
 
 Run `android/ui_shell/tests/worker.sh [scratch-parent]` with the configured Blood compiler and std store to exercise a stalled disk on Linux. The test supplies a synthetic read and a disk-free cleanup job, and checks that the worker can refuse the read while the disk is still busy. If the Blood cache is under the temporary directory, pass a separate scratch parent.
 
-Use Blood 0.0.23, a local toolkit clone in `BLOOD_SRC` and its matching `BLOOD_STD_STORE`. The check needs no Android SDK. It verifies that all shared test sources survived assembly and that camera handles occur once, then runs `blood check app`. A test file keeps the desktop window type, menu builder and bundle language loader. The library uses the Android entry.
+Run `sh android/ui_shell/tests/pins.sh [scratch-parent]` with both Android pins in the local toolkit clone to verify automatic selection and overrides.
+
+Use patched Blood 0.0.25, a local toolkit clone in `BLOOD_SRC` and its matching `BLOOD_STD_STORE`. The check needs no Android SDK. It verifies that all shared test sources survived assembly and that camera handles occur once, then runs `blood check app`. A test file keeps the desktop window type, menu builder and bundle language loader. The library uses the Android entry.
 
 ```sh
-export UI_REV=ee1454eaf861a7956f04b145400d20c8ee45ae11
+export UI_REV=4e5b53af67c3d4c1de68953a2c40b185f7ecd338
 W=$(mktemp -d)
 android/ui_shell/workspace.sh "$W"
 android/ui_shell/tests/toolkit.sh "$W"  # compare Java sources without building an APK
