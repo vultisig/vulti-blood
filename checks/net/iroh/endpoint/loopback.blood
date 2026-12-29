@@ -1,0 +1,75 @@
+/// A test-only physical hop for the unchanged TestNet schedule.
+/// Addresses in Flying remain fixture metadata. Neither the socket
+/// destination nor the expected peer comes from an incoming datagram.
+namespace bquic
+
+priv linear struct AppLoop {
+    left: std.os.Fd
+    right: std.os.Fd
+    client: std.sys.SocketAddr
+    server: std.sys.SocketAddr
+    up: u64 = 0
+    down: u64 = 0
+}
+
+priv fn open_app_loop() -> AppLoop needs { std.sys.Net } fails { std.sys.IoError } {
+    let local = std.sys.SocketAddr.localhost(0)
+    let left = std.sys.bind_udp(local)?
+    errdefer std.sys.Net.close_quiet(move left)
+    let right = std.sys.bind_udp(local)?
+    errdefer std.sys.Net.close_quiet(move right)
+    std.sys.Net.set_nonblocking(left, true)?
+    std.sys.Net.set_nonblocking(right, true)?
+    let client = std.sys.SocketAddr.localhost(std.sys.Net.local_port(left)?)
+    let server = std.sys.SocketAddr.localhost(std.sys.Net.local_port(right)?)
+    AppLoop { left: move left, right: move right, client, server }
+}
+
+priv fn close_app_loop(move pair: AppLoop) needs { std.sys.Net } {
+    let AppLoop { left, right, .. } = move pair
+    std.sys.Net.close_quiet(move left)
+    std.sys.Net.close_quiet(move right)
+}
+
+priv fn forward_datagram(sender: std.os.Fd, receiver: std.os.Fd, from: std.sys.SocketAddr, to: std.sys.SocketAddr, mut packet: Flying) -> bool needs { std.sys.Net, std.sys.Clock } {
+    let sent = std.sys.Net.send_to(sender, to, packet.bytes) catch { _ => return false }
+    if sent == 0 || sent != packet.bytes.len() { return false }
+    let end = std.sys.Clock.now().saturating_add(3_000_000_000)
+    while std.sys.Clock.now() < end {
+        let data = std.bytes.Bytes.new()
+        let got = std.sys.Net.recv_from(receiver, mut data, 65_535) catch {
+            std.sys.IoError { kind: .WouldBlock, .. } => {
+                std.sys.Clock.sleep(std.time.nanos(100_000))
+                continue
+            },
+            _ => return false,
+        }
+        if got.addr != from || got.len != sent { return false }
+        let received = data.view_of().to_vec()
+        if received != packet.bytes { return false }
+        packet.bytes = move received
+        return true
+    }
+    false
+}
+
+/// Replace the normal step only after the fixture endpoints agree.
+/// Each due datagram must cross the socket pair before delivery.
+priv fn advance_app_loop(mut pair: AppLoop, mut n: TestNet) -> bool needs { std.sys.Net, std.sys.Clock } {
+    act(mut no_chance(), mut n)
+    let next = next_time(n)
+    if next == std.u64.MAX { return false }
+    n.ms = std.num.max<u64>(n.ms, next)
+    for packet in mut n.air {
+        if packet.at > n.ms { continue }
+        if packet.to_server {
+            if !forward_datagram(pair.left, pair.right, pair.client, pair.server, mut packet) { return false }
+            pair.up += 1
+        } else {
+            if !forward_datagram(pair.right, pair.left, pair.server, pair.client, mut packet) { return false }
+            pair.down += 1
+        }
+    }
+    deliver_due(mut n)
+    true
+}

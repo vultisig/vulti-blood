@@ -1623,3 +1623,23 @@ release with no failures or refusals. Staged adapter sources matched
 after reversing the namespace prefix. Both socket traces recorded
 zero IPv4 or IPv6 calls. Discovery, production endpoint setup and
 interoperability with a separate iroh implementation remain untested.
+
+## Physical localhost hop for real QUIC app packets
+
+Use --loopback instead of --app to send the app exchange over a pair
+of ephemeral localhost UDP sockets. The test starts with the same
+in-memory TestNet setup. Once connected, it sends each due datagram
+to the opposite socket. It verifies the sender, length and payload
+before replacing the scheduled bytes with the bytes actually received.
+Both directions must carry traffic. The fixture retains its own
+logical addresses and clock.
+
+Patched Linux Blood 0.0.25 passed one focused case in native debug
+and release. Both traces showed two localhost UDP binds, a 36-byte
+datagram and a 40-byte datagram sent and received in opposite
+directions, and no IP connect calls. The original endpoint, stream
+routes and native app workers handle the request, FIN and reply.
+
+This exercises localhost transport of the app packets after fixture
+setup. It does not use the production socket driver, discover peers,
+choose a relay or test a separate iroh implementation.
