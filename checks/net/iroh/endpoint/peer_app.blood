@@ -3,6 +3,7 @@
 namespace bquic
 
 priv const TEST_RECOVERY: bool = false
+priv const TEST_DUAL: bool = false
 
 priv fn flush_app_peer(mut n: TestNet, client: bool, fd: std.os.Fd, remote: std.sys.SocketAddr) -> bool needs { std.sys.Net } {
     if client { guest_turn(mut no_chance(), mut n, 0) } else { server_turn_at(mut no_chance(), mut n) }
@@ -30,20 +31,19 @@ priv fn get_app_packet(mut n: TestNet, client: bool, fd: std.os.Fd, remote: std.
     true
 }
 
-priv fn guest_exchange(mut n: TestNet, fd: std.os.Fd, remote: std.sys.SocketAddr, hub: bquic.iroh_stream.Hub, node: iroh_node.Node, p: iroh_node.Pump, registry: u64, handle: u64) -> bool needs { std.sys.Clock, std.sys.Net, std.sys.Threads, std.tasks.Tasks, iroh_node.Worker } {
-    let stream = n.guests[0].c.open(.Bidi) ?? return false
-    let tx = bquic.iroh_stream.Routes.new(p)
+priv fn bind_app_stream(mut tx: bquic.iroh_stream.Routes, stream: Stream, kind: iroh_node.Kind, hub: bquic.iroh_stream.Hub, node: iroh_node.Node, registry: u64, handle: u64) -> u64 needs { std.sys.Clock, std.tasks.Tasks, iroh_node.Worker } {
+    let code = if kind == .Qr { 0u8 } else { 1u8 }
     let token = iroh_node.app_stopper(registry)
     let sender = scope {
         let task = fork {
             provide { bquic.iroh_stream.QueuedOwner(hub), bquic.iroh_stream.PumpWorker } {
-                iroh_node.app_dial(registry, handle, "loop.invalid", 1, 3000, token)
+                iroh_node.app_dial(registry, handle, "loop.invalid", code, 3000, token)
             }
         }
         let until = std.sys.Clock.now().saturating_add(3_000_000_000)
         while std.sys.Clock.now() < until {
             if hub.next(node) is .Dial { id, peer } {
-                if peer == "loop.invalid" && id.kind() == .Sync { let _ = tx.outgoing_path(id, stream, .Some(true)) }
+                if peer == "loop.invalid" && id.kind() == kind { let _ = tx.outgoing_path(id, stream, .Some(true)) }
                 break
             }
             std.sys.Clock.sleep(std.time.nanos(100_000))
@@ -51,6 +51,13 @@ priv fn guest_exchange(mut n: TestNet, fd: std.os.Fd, remote: std.sys.SocketAddr
         std.tasks.Task.join_ok(move task)
     }
     iroh_node.app_end(registry, token)
+    sender
+}
+
+priv fn guest_exchange(mut n: TestNet, fd: std.os.Fd, remote: std.sys.SocketAddr, hub: bquic.iroh_stream.Hub, node: iroh_node.Node, p: iroh_node.Pump, registry: u64, handle: u64) -> bool needs { std.sys.Clock, std.sys.Net, std.sys.Threads, std.tasks.Tasks, iroh_node.Worker } {
+    let stream = n.guests[0].c.open(.Bidi) ?? return false
+    let tx = bquic.iroh_stream.Routes.new(p)
+    let sender = bind_app_stream(mut tx, stream, .Sync, hub, node, registry, handle)
     let .Some(owner) = bquic.iroh_server.Established.open(hub, registry, sender, "local-only", false, 4) else { return false }
     let state = std.sync.Shared.new_mutex<bquic.iroh_server.Established>(move owner)
     defer { state.release_mutex_with { move side => { let _ = side.close() } } }
@@ -117,14 +124,16 @@ priv fn host_exchange(mut n: TestNet, fd: std.os.Fd, remote: std.sys.SocketAddr,
 }
 
 priv fn exchange_open(mut n: TestNet, client: bool, fd: std.os.Fd, remote: std.sys.SocketAddr) -> bool needs { std.sys.Clock, std.sys.Net, std.sys.Threads, std.tasks.Tasks } {
-    let .Some(hub) = bquic.iroh_stream.Hub.open(bquic.iroh_stream.Limits { nodes: 1, streams: 1, per_stream: 128, total: 128, peer_bytes: 16 }) else { return false }
+    let .Some(hub) = bquic.iroh_stream.Hub.open(bquic.iroh_stream.Limits { nodes: 1, streams: 2, per_stream: 128, total: 256, peer_bytes: 16 }) else { return false }
     let result = provide { bquic.iroh_stream.QueuedOwner(hub), bquic.iroh_stream.PumpWorker } {
-        let node = iroh_node.start(1)
+        let node = iroh_node.start(2)
         let registry = iroh_node.app_open()
         defer iroh_node.app_close(registry)
         let handle = iroh_node.app_attach(registry, node)
         if hub.pump(node) is .Some(p) {
-            if client { guest_exchange(mut n, fd, remote, hub, node, p, registry, handle) }
+            if TEST_DUAL && client { guest_pair(mut n, fd, remote, hub, node, p, registry, handle) }
+            else if TEST_DUAL { host_pair(mut n, fd, remote, hub, node, p, registry, handle) }
+            else if client { guest_exchange(mut n, fd, remote, hub, node, p, registry, handle) }
             else { host_exchange(mut n, fd, remote, hub, node, p, registry, handle) }
         } else { false }
     }

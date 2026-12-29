@@ -1868,3 +1868,23 @@ the guest sent one additional 33-byte datagram near shutdown for
 which the host recorded no receive. The application messages, reply
 and both FINs completed. This test does not require full socket
 drain or test independent implementations.
+
+## QR and automatic sync on separate streams
+
+Use --consumer-dual in the endpoint harness. Two independent native
+processes share one QUIC connection over localhost UDP. The fixture
+associates client bidirectional stream 0 with QR and stream 4 with
+sync. This is a test convention. No production kind negotiation runs
+and the test adds no selection bytes to the wire.
+
+Each peer has its own app registry with two worker pairs. The guest
+sends distinct synthetic open errors and finishes both write halves.
+The host accepts and answers sync before QR. The guest verifies both
+replies in the opposite order, including FIN. A cross-session send
+and a cross-session read are rejected.
+
+Patched Linux Blood 0.0.25 passed this case once per native mode.
+Each trace showed two child processes with matching localhost UDP
+byte counts. Debug exchanged 2,498 and 1,468 bytes in opposite
+directions. Release exchanged 2,498 and 1,639. The original fixture
+setup and open-message limitations still apply.
