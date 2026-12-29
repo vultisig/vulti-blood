@@ -30,7 +30,9 @@ test "what locks the vault, and what does not" {
 
 test "a dialog's address becomes a path, or none" {
     assert linux_shell.portal.path_of("file:///home/a/b%20c%C3%BC.png") == .Some("/home/a/b cü.png")
-    for bad in ["file://host/a", "http://x/a", "file:///a%", "file:///a%0", "file:///a%00b", "file:///a%zz", "file:///%FF"] { assert linux_shell.portal.path_of(bad).is_none() }
+    assert linux_shell.portal.path_of("file://localhost/tmp/Bild%20%C3%BC.png") == .Some("/tmp/Bild ü.png")
+    assert linux_shell.portal.path_of("file:/tmp/%23%3F.png") == .Some("/tmp/#?.png")
+    for bad in ["file://localhost.example/a", "file://localhost@host/a", "file:relative", "file:///a\0b", "file:///a%0見", "file:///a%+1", "file://host/a", "http://x/a", "file:///a%", "file:///a%0", "file:///a%00b", "file:///a%zz", "file:///%FF"] { assert linux_shell.portal.path_of(bad).is_none() }
     assert linux_shell.portal.either_case("*.png") == "*.[pP][nN][gG]"
 }
 
