@@ -39,12 +39,13 @@ printf 'Package { name: "bquic", caps: [] }\n' >quic/package.blood
 printf 'Workspace { toolchain: "0.0.25", members: ["node", "quic", "stream"] }\n' >workspace.blood
 # The optional integration uses two ephemeral loopback ports. Only this
 # disposable workspace gives the stream test target a Net capability.
-if [ "${1:-}" = --loopback ]; then
+target=iroh_stream
+if [ "${1:-}" = --loopback ] || [ "${1:-}" = --server ]; then
+    if [ "$1" = --server ]; then target=iroh_server; fi
     shift
     mkdir datagram
     cp "$root"/blood/net/iroh/datagram/*.blood datagram/
     cp "$root"/blood/net/iroh/quic/batch.blood "$here"/../datagram/bridge.blood quic/
-    cp "$here"/../datagram/bridge_tests.blood stream/
     for owner in Connection Endpoint; do
         file=connection
         if [ "$owner" = Endpoint ]; then file=endpoint; fi
@@ -56,8 +57,17 @@ if [ "${1:-}" = --loopback ]; then
             cmp api fake
         done
     done
-    sed -i 's/test_caps: \[.Scheduler\]/test_caps: [.Scheduler, .Net]/; /test_caps:/a\    test_deps: [Dep { name: "iroh_datagram", source: .Path { path: "../datagram" }, caps: [.Net, .Clock, .Fs], allow_ffi: true }]' stream/package.blood
+    if [ "$target" = iroh_stream ]; then
+        cp "$here"/../datagram/bridge_tests.blood stream/
+        sed -i 's/test_caps: \[.Scheduler\]/test_caps: [.Scheduler, .Net]/; /test_caps:/a\    test_deps: [Dep { name: "iroh_datagram", source: .Path { path: "../datagram" }, caps: [.Net, .Clock, .Fs], allow_ffi: true }]' stream/package.blood
+    fi
     sed -i 's/"node", "quic"/"node", "quic", "datagram"/' workspace.blood
 fi
+if [ "$target" = iroh_server ]; then
+    mkdir server
+    cp "$root"/blood/net/iroh/server/*.blood server/
+    cp "$here"/../server/server_tests.blood server/
+    sed -i 's/"datagram"/"datagram", "server"/' workspace.blood
+fi
 export BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 BLOOD_JOBS=1
-blood test iroh_stream "$@" </dev/null
+blood test "$target" "$@" </dev/null

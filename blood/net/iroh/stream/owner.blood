@@ -209,3 +209,39 @@ pub fn Hub.claim(h: Hub, n: iroh_node.Node, quantum: u64, passes: u64) -> Option
     let .Some(pump) = selected else { return .None }
     .Some(Runner { hub: h, node: n, pump, slots, quantum, passes, offers: Vec.new_linear<std.sync.Channel<Offered>>() })
 }
+
+/// The socket owner and standalone runner share one exclusive hub slot.
+/// The endpoint remains outside the hub. Its worker owns node teardown.
+pub linear struct EndpointOwner {
+    priv hub: Hub
+    priv node: iroh_node.Node
+    priv pump: iroh_node.Pump
+    priv slots: u64
+}
+
+pub fn Hub.claim_endpoint(h: Hub, n: iroh_node.Node, wake: std.sys.Waker) -> Option<EndpointOwner> needs { std.sys.Clock } {
+    let .Some((lease, c)) = h.take() else { return .None }
+    let selected: Option<iroh_node.Pump> = .None
+    let slots = c.limits.streams
+    for entry in mut c.nodes {
+        if entry.node == n && !entry.launched && n.live() && entry.pump.watch(wake) {
+            entry.launched = true
+            selected = .Some(entry.pump)
+            break
+        }
+    }
+    std.hot.box_restore(move lease, move c)
+    let .Some(pump) = selected else { return .None }
+    .Some(EndpointOwner { hub: h, node: n, pump, slots })
+}
+
+pub fn EndpointOwner.pump(o: EndpointOwner) -> iroh_node.Pump { o.pump }
+pub fn EndpointOwner.node(o: EndpointOwner) -> iroh_node.Node { o.node }
+pub fn EndpointOwner.slots(o: EndpointOwner) -> u64 { o.slots }
+pub fn EndpointOwner.next(o: EndpointOwner) -> Command needs { std.sys.Clock } { o.hub.next(o.node) }
+
+pub fn EndpointOwner.close(move o: EndpointOwner) needs { std.sys.Clock } {
+    let EndpointOwner { hub, node, .. } = move o
+    provide { QueuedOwner(hub), PumpWorker } { iroh_node.shut(node) }
+    hub.return_slot(node)
+}

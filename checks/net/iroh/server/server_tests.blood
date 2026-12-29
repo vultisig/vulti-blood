@@ -1,0 +1,96 @@
+namespace iroh_server
+
+test "server drives an app handle from loopback readiness through reply and retirement" {
+    provide { std.sys.Host } {
+        let local = std.sys.SocketAddr.localhost(0)
+        let tx = iroh_datagram.Driver.bind(local)?
+        defer tx.close()
+        let x = tx.local_port()?
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 2, per_stream: 8, total: 16, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let node = iroh_node.start(2)
+            let .Some(rx) = Server.bind(hub, node, local, 8)? else { assert false; return }
+            defer rx.close()
+            match move Server.bind(hub, node, local, 8)? {
+                .Some(duplicate) => { duplicate.close(); assert false },
+                .None => {},
+            }
+            let y = rx.local_port()?
+            assert x != 0 && y != 0 && x != y
+            let app = iroh_node.app_open()
+            defer iroh_node.app_close(app)
+            let h = iroh_node.app_attach(app, node)
+            let c = bquic.synthetic(move [], 8, false)
+            defer c.release()
+            c.peer = .Some(std.sys.SocketAddr.localhost(y))
+            let id = bquic.conn_id(7)
+            let e = bquic.server(id, bquic.synthetic(move [], 8, false))
+            defer e.release()
+            e.connection.peer = .Some(std.sys.SocketAddr.localhost(x))
+            let stream = bquic.sample(0)
+            let sent = c.write(stream, [6u8, 7, 8]) ?? 0
+            assert sent == 3
+            c.finish(stream)
+            let request = tx.client(mut c, 0)?
+            assert request.sent == 1
+            let .Io { result: received, .. } = rx.step(mut e, 2_000_000_000)? else { assert false; return }
+            assert received.received == 1 && received.events
+            let .Event { id: owner, event } = rx.step(mut e, 0)? else { assert false; return }
+            assert owner == id && event is .Opened { .. }
+            assert rx.admit(mut e, id, event, .Sync, true).is_some()
+            let recipient = iroh_node.app_accept(app, h, 1)
+            assert recipient != 0 && iroh_node.app_is_direct(app, recipient)
+            rx.path(id, false)
+            assert !iroh_node.app_is_direct(app, recipient)
+            let .Io { input, .. } = rx.step(mut e, 0)? else { assert false; return }
+            assert input
+            let bytes: Vec<u8> = [0, 0, 0]
+            assert iroh_node.app_read(app, recipient, mut bytes) == 3 && bytes == [6, 7, 8]
+            assert iroh_node.app_read(app, recipient, mut bytes) == 0
+            assert iroh_node.app_write(app, recipient, [3u8, 4])
+            iroh_node.app_finish(app, recipient)
+            let .Io { output, .. } = rx.step(mut e, 0)? else { assert false; return }
+            assert output == .Some(.Progress)
+            let .Io { output: end, result: flushed, .. } = rx.step(mut e, 0)? else { assert false; return }
+            assert end == .Some(.Finished) && flushed.sent == 1
+            let reply = tx.client(mut c, 2_000_000_000)?
+            assert reply.received == 1 && c.input == [3, 4]
+            iroh_node.app_end(app, recipient)
+            let .Control { command } = rx.step(mut e, 0)? else { assert false; return }
+            assert command is .Refresh { retired: true, .. }
+            let gone = rx.sweep()
+            assert gone.len() == 1 && gone[0] == (id, stream)
+            iroh_node.app_close(app)
+            let stopped = rx.step(mut e, 0)?
+            assert stopped is .Stopped && !hub.close()
+        }
+        assert hub.close()
+    }
+}
+
+test "server returns client work intact despite a pending network refresh" {
+    provide { std.sys.Host } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 1, per_stream: 2, total: 2, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let n = iroh_node.start(1)
+            let .Some(s) = Server.bind(hub, n, std.sys.SocketAddr.localhost(0), 2)? else { assert false; return }
+            defer s.close()
+            let e = bquic.server(bquic.conn_id(9), bquic.synthetic(move [], 2, false))
+            defer e.release()
+            let .Some(p) = hub.pump(n) else { assert false; return }
+            let .Some(id) = iroh_node.begin(n, "loop.invalid", .Qr) else { assert false; return }
+            let .Control { command } = s.step(mut e, 0)? else { assert false; return }
+            let .Dial { id: requested, peer } = command else { assert false; return }
+            assert requested == id && peer == "loop.invalid"
+            iroh_node.network_changed(n)
+            assert id.connected() && iroh_node.write(id, [2u8, 3], 0)
+            let .Unrouted { work, result, .. } = s.step(mut e, 0)? else { assert false; return }
+            let .Send { batch } = work else { assert false; return }
+            assert result.woke && batch.ticket() == id && batch.data == [2, 3] && p.complete(batch, 2)
+            let .Control { command: change } = s.step(mut e, 0)? else { assert false; return }
+            assert change is .Refresh { network: true, .. }
+            assert e.connection.sent.is_empty()
+        }
+        assert hub.close()
+    }
+}

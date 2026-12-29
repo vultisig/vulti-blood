@@ -19,7 +19,7 @@ pub fn Endpoint.receive(mut e: Endpoint, mut batch: Batch, now: std.time.Instant
 
 pub fn Connection.transmit(mut c: Connection, mut batch: Batch, now: std.time.Instant) -> bool {
     if !batch.items.is_empty() { return true }
-    if c.sent.is_empty() { return false }
+    if c.sent.is_empty() || c.finishes == 0 { return false }
     assert c.finishes == 1
     let .Some(peer) = c.peer else { assert false; return false }
     batch.push(c.sent, peer)

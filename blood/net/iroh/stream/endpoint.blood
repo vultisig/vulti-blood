@@ -76,3 +76,5 @@ pub fn EndpointRoutes.dispatch(mut r: EndpointRoutes, mut endpoint: bquic.Endpoi
     if !r.has(ticket) { return .None }
     .Some(r.output(mut endpoint, work))
 }
+
+pub fn EndpointRoutes.empty(r: EndpointRoutes) -> bool { r.routes.empty() }

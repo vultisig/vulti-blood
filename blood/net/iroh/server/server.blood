@@ -1,0 +1,150 @@
+/// A bounded app worker for one existing bquic Endpoint. The owner
+/// supplies the same endpoint on every turn, classifies newly opened
+/// streams and handles connection-level events, dials and network changes.
+namespace iroh_server
+
+priv linear struct Peer {
+    id: bquic.ConnId
+    routes: iroh_stream.EndpointRoutes
+}
+
+pub linear struct Server {
+    priv owner: iroh_stream.EndpointOwner
+    priv io: iroh_datagram.Driver
+    priv peers: Vec<Peer>
+    priv quantum: u64
+    priv after_control: bool = false
+}
+
+pub enum Turn {
+    Stopped
+    Control { command: iroh_stream.Command }
+    Event { id: bquic.ConnId, event: bquic.Event }
+    Unrouted { work: iroh_node.TransportWork, result: iroh_datagram.Turn, input: bool }
+    Io { result: iroh_datagram.Turn, input: bool, output: Option<iroh_stream.Step> }
+}
+
+/// None leaves ownership with the caller. The port and poller are
+/// released on every failed claim, including a duplicate worker.
+pub fn Server.bind(hub: iroh_stream.Hub, node: iroh_node.Node, address: std.sys.SocketAddr, quantum: u64) -> Option<Server> needs { std.sys.Clock, std.sys.Net, std.sys.Poll } fails { std.sys.IoError } {
+    if quantum == 0 { return .None }
+    let io = iroh_datagram.Driver.bind(address)?
+    let wake = io.waker() catch { error => { io.close(); fail error } }
+    let claim = hub.claim_endpoint(node, wake)
+    wake.release()
+    let .Some(owner) = claim else { io.close(); return .None }
+    .Some(Server { owner: move owner, io: move io, peers: Vec.new_linear<Peer>(), quantum })
+}
+
+pub fn Server.local_port(s: Server) -> u16 needs { std.sys.Net } fails { std.sys.IoError } {
+    s.io.local_port()?
+}
+
+priv fn Server.find(s: Server, id: bquic.ConnId) -> Option<u64> {
+    for i in 0..s.peers.len() { if s.peers[i].id == id { return .Some(i) } }
+    .None
+}
+
+priv fn release(move peer: Peer) needs { std.sys.Clock } {
+    let Peer { routes, .. } = move peer
+    routes.release()
+}
+
+priv fn Server.remove(mut s: Server, i: u64) needs { std.sys.Clock } {
+    let peer = s.peers.swap_remove(i) ?? return
+    release(move peer)
+}
+
+/// Call only with the matching Opened event and the negotiated kind.
+/// Do not consume further endpoint events before deciding admission.
+pub fn Server.admit(mut s: Server, mut e: bquic.Endpoint, id: bquic.ConnId, event: bquic.Event, kind: iroh_node.Kind, direct: bool) -> Option<iroh_node.Ticket> needs { std.sys.Clock } {
+    if !(event is .Opened { .. }) { return .None }
+    let node = s.owner.node()
+    if s.find(id) is .Some(i) {
+        return s.peers[i].routes.opened(mut e, node, kind, id, event, direct)
+    }
+    if s.peers.len() >= s.owner.slots() { return .None }
+    let routes = iroh_stream.EndpointRoutes.new(s.owner.pump(), id)
+    let result = routes.opened(mut e, node, kind, id, event, direct)
+    if result.is_none() { routes.release(); return .None }
+    s.peers.push_linear(Peer { id, routes: move routes })
+    result
+}
+
+pub fn Server.path(mut s: Server, id: bquic.ConnId, direct: bool) needs { std.sys.Clock } {
+    if s.find(id) is .Some(i) { s.peers[i].routes.path(direct) }
+}
+
+/// On a retirement refresh, return obsolete streams to their owner.
+pub fn Server.sweep(mut s: Server) -> Vec<(bquic.ConnId, bquic.Stream)> needs { std.sys.Clock } {
+    let gone: Vec<(bquic.ConnId, bquic.Stream)> = []
+    let i = 0u64
+    while i < s.peers.len() {
+        let id = s.peers[i].id
+        let removed = s.peers[i].routes.sweep()
+        for stream in removed { gone.push((id, stream)) }
+        if s.peers[i].routes.empty() { s.remove(i) } else { i += 1 }
+    }
+    gone
+}
+
+/// Process one control command or endpoint event, one input quantum per
+/// connection and one output batch across the node. Return unclaimed work
+/// unchanged. Only an idle turn may park. Treat I/O faults as terminal.
+pub fn Server.step(mut s: Server, mut e: bquic.Endpoint, wait_ns: u64) -> Turn needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError } {
+    if !s.owner.node().live() { return .Stopped }
+    // Give the socket a non-parking turn between control requests, even
+    // when the app keeps submitting network changes or fresh dials.
+    let busy = s.after_control
+    s.after_control = false
+    if !busy {
+        let command = s.owner.next()
+        if command is .Stopped { return .Stopped }
+        if !(command is .Idle) {
+            s.after_control = true
+            return .Control { command }
+        }
+    }
+    if e.event() is .Some((id, event)) {
+        let .Some(i) = s.find(id) else { return .Event { id, event } }
+        if event is .Closed { .. } {
+            s.remove(i)
+            return .Event { id, event }
+        }
+        if !s.peers[i].routes.event(mut e, id, event) { return .Event { id, event } }
+        busy = true
+    }
+    let input = false
+    let quantum = s.quantum
+    let i = 0u64
+    while i < s.peers.len() {
+        let step = s.peers[i].routes.input(mut e, quantum)
+        if step == .Progress || step == .Finished { input = true }
+        if s.peers[i].routes.empty() { s.remove(i); busy = true } else { i += 1 }
+    }
+    let output: Option<iroh_stream.Step> = .None
+    let work = s.owner.pump().next_work(quantum, 0)
+    if work is .Stopped { return .Stopped }
+    if !(work is .Idle) {
+        for j in 0..s.peers.len() {
+            let step = s.peers[j].routes.dispatch(mut e, work)
+            if step.is_some() { output = step; break }
+        }
+        if output.is_none() {
+            // Continuous client writes must not starve the shared socket.
+            let result = s.io.server(mut e, 0)?
+            return .Unrouted { work, result, input }
+        }
+        busy = true
+    }
+    let result = s.io.server(mut e, if busy || input { 0u64 } else { wait_ns })?
+    .Io { result, input, output }
+}
+
+/// The caller retains the bquic endpoint and its shutdown policy.
+pub fn Server.close(move s: Server) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
+    let Server { owner, io, peers, .. } = move s
+    peers.drain_with { move peer => release(move peer) }
+    io.close()
+    owner.close()
+}
