@@ -1537,3 +1537,29 @@ synthetic QUIC owners. Tests also cover full tables, denial of task
 startup, wrong stream kind, stale IDs and reuse. Patched Linux Blood
 0.0.25 passed all 16 server tests in native debug and release and the
 combined source check against vendored bquic.
+
+## Scheduling sync reconnects
+
+SyncRetries takes an owner-supplied set of up to 32 numbered devices
+and local handles. It uses monotonic milliseconds and keeps no addresses.
+The owner polls for work, resolves the target and cancels superseded
+dials. The scheduler accepts a completion only for the corresponding
+app registry, target and attempt generation. A departing session releases
+its own connection generation. Old completions cannot displace a newer
+attempt.
+
+The timing matches the two policies in Road auto. Device dials run at
+one-minute intervals with a one-second head start for local discovery,
+a five-second hurry throttle and a ten-second attempt timeout. Nearby
+hosts use a six-second connection timeout and five-second retry. After
+a local session, done(None) waits for reappearance, an explicit delay
+is capped at one day and no report means five seconds after silence
+or thirty after receiving a frame. The table reports trying and no
+answer via the eighth checked Link method, tried.
+
+The UDP test now repeats its native worker exchange in the same app
+registries with fresh sockets and stream handles at the simulated
+minute boundary. Both peers use synthetic QUIC owners. The --server
+harness passed all 18 cases in native debug and release on patched
+Linux Blood 0.0.25. The source graph passed against vendored bquic.
+Discovery, address resolution and app provider activation stay external.

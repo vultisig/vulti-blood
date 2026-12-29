@@ -76,3 +76,10 @@ pub fn Established.close(move s: Established) -> bool needs { std.sys.Clock } {
     if move pending is .Some(bytes) { bytes.zeroize() }
     session.close()
 }
+
+/// A delivered or buffered frame counts toward the local host recheck.
+fn Established.heard(mut s: Established) -> bool {
+    if s.taken > 0 { return true }
+    s.peek()
+    s.pending.is_some()
+}

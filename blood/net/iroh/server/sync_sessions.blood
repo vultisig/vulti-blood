@@ -103,6 +103,8 @@ pub fn SyncSessions.keep(mut t: SyncSessions, all: [(str, bool)]) {
 /// The owner must finish driving the transport, then close the session.
 /// An explicit done(None) and a missing retry report are distinct.
 pub linear struct Departing {
+    pub registry: u64
+    pub conn: u64
     pub session: Established
     pub device: u8
     pub reported: bool
@@ -113,8 +115,8 @@ pub fn SyncSessions.depart(mut t: SyncSessions) -> Option<Departing> {
     for i in 0..t.entries.len() {
         if !t.entries[i].leaving { continue }
         let entry = t.entries.swap_remove(i) ?? return .None
-        let SyncEntry { session, device, reported, again, .. } = move entry
-        return .Some(Departing { session: move session, device, reported, again })
+        let SyncEntry { conn, session, device, reported, again, .. } = move entry
+        return .Some(Departing { registry: t.registry, conn, session: move session, device, reported, again })
     }
     .None
 }
@@ -127,3 +129,5 @@ pub fn SyncSessions.close(move t: SyncSessions) needs { std.sys.Clock } {
         let _ = session.close()
     }
 }
+
+fn SyncSessions.owns(t: SyncSessions, registry: u64) -> bool { t.registry == registry }
