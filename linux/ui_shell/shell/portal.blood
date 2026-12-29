@@ -28,12 +28,18 @@ pub fn either_case(glob: str) -> str {
 
 /// The path of a `file://` address of this computer.
 pub fn path_of(uri: str) -> Option<str> {
-    if !uri.starts_with("file:///") { return .None }
+    // RFC 8089 permits either an empty authority, localhost or no
+    // authority at all. Do not interpret a remote host as a local folder.
+    let i: u64 = if uri.starts_with("file:///") { 7 }
+        else if uri.starts_with("file://localhost/") { 16 }
+        else if uri.starts_with("file:/") && !uri.starts_with("file://") { 5 }
+        else { return .None }
     let b = std.bytes.Bytes.new()
-    let i: u64 = 7
     while i < uri.len() {
+        if uri.byte(i) == 0 { return .None }
         if uri.byte(i) == '%' {
-            if i + 3 > uri.len() { return .None }
+            // Check the two bytes before slicing a possibly multibyte character.
+            if i + 3 > uri.len() || !std.text.is_ascii_hexdigit(uri.byte(i + 1)) || !std.text.is_ascii_hexdigit(uri.byte(i + 2)) { return .None }
             let n = std.num.parse_u64_radix(uri[i + 1..i + 3], 16) ?? return .None
             if n == 0 { return .None }
             b.push_byte(n.to_u8())
