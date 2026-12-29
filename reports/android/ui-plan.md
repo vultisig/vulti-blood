@@ -1,6 +1,23 @@
 # Blood's screens on Android: what is there, what is missing
 
-2026-12-27. The owner: "skip kotlin-shim, go straight to blood UI + blood core on android". So: the screens of `blood/ui_app` as they are, drawn by the toolkit, calling the Blood core directly, in `android/ui_shell`. No UniFFI, no Kotlin core. An EXPERIMENT for test vaults; nothing ships, no cryptographer has read the ports, nothing has run on a phone.
+## 2026-12-29 Linux update on patched 0.0.25
+
+The December 27 emulator observations and size figures below belong to the earlier build. The current Android toolkit pin is `4e5b53af`. See [the Linux SDK checks](linux-sdk.md) for unsigned component sizes, tool versions and repeatable tests. This pass used only synthetic data.
+
+| Area | Current source and Linux evidence | Still needs verification or implementation |
+| --- | --- | --- |
+| Files | Blood preview for bounded text, images and the first PDF page. Synthetic tests exercise binary replies, stale results and cleanup. | Device rendering, large media and PDF behavior under memory pressure. |
+| Share and save | Accept Android stream extras or ClipData, including styled text. Cancelled shares discard late data. Picker tickets and backup replacement have JVM tests. | Real provider grants, interruption and recovery. A third-party provider may leave temporary documents after a failed rename. |
+| Forms | Card AutoFill restores the original form and checks the owner, request and response. The Blood sheet scrolls within the remaining space and consumes Android's font-size curve. | Device split screen, translated actions, keyboard, TalkBack and physical screen capture. The main vault screens still use shared text sizes. |
+| Touch and appearance | Hold to paste into focused toolkit fields and eligible unmasked custom fields. Changed insets cancel a held tap. Main and sheet react to theme and animation settings. | Device keyboard and clipboard behavior, live changes and visual comparison. |
+| Scanner | Selected ID images go to the Blood licence barcode decoder. The Android camera host rejects stale permission results and frames. | Camera hardware, rotation, permissions and low light. No card or ID OCR runtime or models were packaged. |
+| Wear | An isolated [Wear preview](../../watch/wear-preview/README.md) uses the Blood presentation with synthetic inputs. The SDK host and NDK C source checks pass. | Live pairing and authorization, wrist and proximity checks, device rendering and timing. The pinned compiler does not list `android-armv7`. |
+
+The phone still needs Android framework bindings. The app has twelve Java source files and one JNI bridge. The toolkit supplies four Java sources and five C host units. These counts exclude Android framework APIs and compiler runtime code. The standalone Wear preview has its own Activity and the shared toolkit host. It does not exercise the paired Kotlin watch package.
+
+## 2026-12-27 baseline
+
+The owner: "skip kotlin-shim, go straight to blood UI + blood core on android". So: the screens of `blood/ui_app` as they are, drawn by the toolkit, calling the Blood core directly, in `android/ui_shell`. No UniFFI, no Kotlin core. An EXPERIMENT for test vaults; nothing ships, no cryptographer has read the ports, nothing has run on a phone.
 
 ## Shown by building, not by reading
 
