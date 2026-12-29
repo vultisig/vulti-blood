@@ -2,6 +2,21 @@
 
 The host checks at app commit `bb473657` used Android toolkit `4e5b53af`, Blood 0.0.25 from `f81cf33e`, std store `e480e909` and OpenJDK 21.0.13. These are component checks with synthetic input. No signing, installation, vault or device was involved.
 
+## Android notification prompt dispatch
+
+After the phone prompt began checking the current Activity and pending
+job, the SDK 36 check with toolkit `8b779f47` produced a 221,272-byte
+phone DEX, up 224 bytes from the keyboard build. Manifest and resources
+stayed at 82,929 bytes. Wear stayed at 102,528 and 895 bytes. The same
+45 form cases and nine registrations plus six callback descriptors passed.
+No new native library, package or installation was required for this check.
+
+Run `android/ui_shell/tests/notify.sh` on a JDK. All 22 synthetic cases
+passed. The prior host failed the assertion that the call stays pending
+until the UI thread dispatches the request. The launch and camera lifecycle
+checks also passed. Actual Android notification delivery and system
+permission dialogs still need device verification.
+
 ## Keyboard navigation on Android toolkit `8b779f47`
 
 The Android View and NativeActivity now forward keyboard Home, End,
