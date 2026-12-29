@@ -78,6 +78,7 @@ sh "$P/workspace.sh" "$W"
 (cd "$W" && blood check preview)
 F=$(mktemp -d /workspace/wear-fixtures.XXXXXXXX)
 sh "$P/tests/fixtures.sh" "$F"
+sh "$F/pkg/ui/android/tests/rotary.sh"
 ```
 
 The lifecycle check compiles the actual Activity with recording JVM
@@ -95,6 +96,15 @@ on the redrawn control can confirm. The suite also covers a Back press
 while the check is held, then an old Back and release during
 a new question. Verify the watch's system Back gesture separately on
 Android 13 or newer and the legacy Back key on an older watch.
+
+The pinned toolkit maps a crown turn to movement at the display center
+followed by a vertical scroll. The Java test exercises that mapping. The
+Blood fixture sends the same event sequence to a long translated question
+and a status screen on 240 and 320 dp circles with a 52 dp chin. It checks
+that the last line is reachable, scrolling exposes the question's check
+inside the safe area and turning the crown during a press cancels the tap.
+On a device, verify both directions, the speed and the final target after
+releasing the crown.
 
 The workspace stages the manifest, Java sources and
 native sources. The expected native library name is `libwatch_preview.so`.
