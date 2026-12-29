@@ -1309,3 +1309,19 @@ retirement, app shutdown and unclaimed writes during network refresh.
 The separate real Endpoint graph passed and debug loopback passed
 40/40 stream regressions. The node gate still covers 14/16 signatures,
 excluding the held key and startup entry points.
+
+## Outgoing streams on an established server connection
+
+Server.associate attaches a pending app dial to an existing server
+connection after its owner selects the peer, kind and locally opened
+bidirectional stream. The owner remains responsible for disposing of
+refused streams and for retrying or cancelling pending dials. Reusing a
+peer updates path reporting before publishing the app ticket. Retiring
+that stream leaves other streams on the connection available.
+
+Patched Linux Blood 0.0.25 passed all three synthetic server cases in
+debug and release and checked the real bquic graph. The reuse test
+covers a stale connection, wrong initiator, unidirectional stream,
+duplicate completion, output dispatch and independent retirement.
+The preceding UDP server change also passed all 40 stream regressions
+in release.

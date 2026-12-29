@@ -94,3 +94,42 @@ test "server returns client work intact despite a pending network refresh" {
         assert hub.close()
     }
 }
+
+test "a dial can reuse a live server connection without disturbing incoming streams" {
+    provide { std.sys.Host } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 2, per_stream: 2, total: 4, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let n = iroh_node.start(2)
+            let .Some(s) = Server.bind(hub, n, std.sys.SocketAddr.localhost(0), 2)? else { assert false; return }
+            defer s.close()
+            let peer = bquic.conn_id(4)
+            let e = bquic.server(peer, bquic.synthetic(move [], 2, false))
+            defer e.release()
+            e.connection.post(.Opened { stream: bquic.sample(0) })
+            let .Event { id, event } = s.step(mut e, 0)? else { assert false; return }
+            let .Some(incoming) = s.admit(mut e, id, event, .Qr, true) else { assert false; return }
+            assert n.accept_for(0, .Qr) == .Ready { id: incoming }
+            let .Some(outgoing) = iroh_node.begin(n, "same.invalid", .Sync) else { assert false; return }
+            let .Control { command } = s.step(mut e, 0)? else { assert false; return }
+            let .Dial { id: request, peer: name } = command else { assert false; return }
+            assert request == outgoing && name == "same.invalid"
+            let stream = bquic.sample(1)
+            assert !s.associate(mut e, bquic.conn_id(5), outgoing, stream, false)
+            assert !s.associate(mut e, peer, outgoing, bquic.sample(4), false)
+            assert !s.associate(mut e, peer, outgoing, bquic.sample(3), false)
+            assert !outgoing.ready() && iroh_node.direct(incoming)
+            assert s.associate(mut e, peer, outgoing, stream, false)
+            assert !s.associate(mut e, peer, outgoing, bquic.sample(5), true)
+            assert outgoing.ready() && !iroh_node.direct(outgoing) && !iroh_node.direct(incoming)
+            assert iroh_node.write(outgoing, [8u8], 0)
+            let .Io { output, .. } = s.step(mut e, 0)? else { assert false; return }
+            assert output == .Some(.Progress) && e.connection.sent == [8]
+            iroh_node.disconnect(outgoing)
+            let gone = s.sweep()
+            assert gone.len() == 1 && gone[0] == (peer, stream)
+            s.path(peer, true)
+            assert iroh_node.direct(incoming)
+        }
+        assert hub.close()
+    }
+}
