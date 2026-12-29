@@ -960,3 +960,20 @@ In a separate disposable workspace, removing only the second task's
 wake caused the path-update wait assertion to fail (0/1, no refusals).
 The contract check matched 14/16 signatures with key and start excluded.
 The production runner and source graph are unchanged from 380e6971.
+
+## Drain before replacing a worker
+
+Closing the app retires its node immediately. If a worker was claimed,
+the hub retains a slot until that runner has cancelled pending attempts
+and disposed all peers. New launches cannot exceed the node bound, and
+hub close refuses while a runner is still draining. The runner can also
+finish before the app calls the stop callback. In that order the callback
+releases the slot. Callers must still run every claimed runner and join
+the task before disposing any resources it borrows.
+
+A one-node fixture closed the app between claim and first turn. Before
+the change the focused test failed (0/1). It now checks that a replacement
+and premature hub close fail, and that a replacement succeeds after the
+runner drains. The busy cancellation test also verifies the hub stays
+open during disposal. Native Linux Blood 0.0.25 debug and release each
+passed 27/27 with synthetic peers.
