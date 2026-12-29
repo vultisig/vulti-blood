@@ -231,14 +231,13 @@ fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.B
         .Trash { path } => if app.trash_linux.put(data, path) { .Yes } else { .No }
         .Where { bookmark } => { let p: str = std.text.from_utf8_slice(bookmark) ?? ""; if app.device.given_there(p) is .Folder { .. } { .Text { text: p } } else { .No } }
         .AskToNotify => .Yes
-        // STAND-INS still, of `app.host.Desk`: codes and pixels of a PNG alone; no other picture, no PDF, no camera, no page of the web.
-        .Code { image } => app.host.by_itself(root, .Code { image: move image })
-        .Pixels { image, side } => app.host.by_itself(root, .Pixels { image: move image, side })
-        .Photo { image, most } => app.host.by_itself(root, .Photo { image: move image, most })
-        .Read { image, barcodes } => app.host.by_itself(root, .Read { image: move image, barcodes })
+        .Code { image } => app.picture_linux.run(.Code { image: move image })
+        .Pixels { image, side } => app.picture_linux.run(.Pixels { image: move image, side })
+        .Photo { image, most } => app.picture_linux.run(.Photo { image: move image, most })
+        .Read { image, barcodes } => app.picture_linux.run(.Read { image: move image, barcodes })
+        .Png { pixels } => app.picture_linux.run(.Png { pixels: move pixels })
+        .Jpeg { pixels } => app.picture_linux.run(.Jpeg { pixels: move pixels })
         .Page { pdf, side } => app.host.by_itself(root, .Page { pdf: move pdf, side })
-        .Png { pixels } => app.host.by_itself(root, .Png { pixels: move pixels })
-        .Jpeg { pixels } => app.host.by_itself(root, .Jpeg { pixels: move pixels })
         .Write { bookmark, name, bytes } => app.host.by_itself(root, .Write { bookmark: move bookmark, name, bytes: move bytes })
         .CameraStop { .. } => .Yes
         .Look { .. } | .Camera | .Fetch { .. } | .BreachRange { .. } => .Failed

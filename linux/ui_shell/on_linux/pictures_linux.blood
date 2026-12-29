@@ -1,0 +1,103 @@
+// Desktop image jobs use the Blood toolkit's in-memory codecs on a worker.
+// The shared shell supplies the same photo size and metadata policy as the other hosts.
+namespace app.picture_linux
+
+fn white(mut raster: image.Image) {
+    for i in 0..raster.pixels.len() / 4 {
+        let a = raster.pixels[4 * i + 3].to_u32()
+        if a == 255 { continue }
+        for c in 0..3 {
+            let j = 4 * i + c
+            raster.pixels[j] = ((raster.pixels[j].to_u32() * a + 255 * (255 - a) + 127) / 255).to_u8()
+        }
+        raster.pixels[4 * i + 3] = 255
+    }
+}
+
+fn decoded(bytes: [u8], side: u64) -> Option<ui_shell.picture.Pixels> {
+    if side == 0 { return .None }
+    let src = try { image.decode(bytes, image.Caps.default())? } catch { _ => return .None }
+    defer src.pixels.zeroize()
+    white(mut src)
+    let w = src.w.to_u64()
+    let h = src.h.to_u64()
+    let longest = std.num.max(w, h)
+    let turn = jpeg_turn(bytes)
+    if longest <= side { return .Some(upright(mut src, turn)) }
+    let width = std.num.max(1u64, (w * side + longest / 2) / longest)
+    let height = std.num.max(1u64, (h * side + longest / 2) / longest)
+    let out = try { image.resize(src, width.to_u32(), height.to_u32())? } catch { _ => return .None }
+    defer out.pixels.zeroize()
+    .Some(upright(mut out, turn))
+}
+
+// Check the wide dimensions before narrowing or multiplying. The encoder
+// expects tightly packed RGBA and takes an Image rather than a byte slice.
+fn encode(p: ui_shell.picture.Pixels, quality: u32) -> Option<Vec<u8>> {
+    if p.width == 0 || p.height == 0 || p.width > image.DEFAULT_MAX_PIXELS || p.height > image.DEFAULT_MAX_PIXELS { return .None }
+    let n = p.width * p.height
+    if n > image.DEFAULT_MAX_PIXELS || p.rgba.len() != n * 4 { return .None }
+    let src = image.Image { w: p.width.to_u32(), h: p.height.to_u32(), pixels: p.rgba.clone() }
+    defer src.pixels.zeroize()
+    if quality == 0 { return try { .Some(image.png_encode(src)?) } catch { _ => .None } }
+    white(mut src)
+    try { .Some(image.jpeg_encode(src, quality)?) } catch { _ => .None }
+}
+
+layer Desktop: ui_shell.picture.Images {
+    fn pixels(bytes: [u8], side: u64) -> Option<ui_shell.picture.Pixels> { decoded(bytes, side) }
+    fn longest(bytes: [u8]) -> Option<u64> {
+        let header = image.probe(bytes, image.Caps.default())?
+        .Some(std.num.max(header.w, header.h).to_u64())
+    }
+    fn png(p: ui_shell.picture.Pixels) -> Option<Vec<u8>> { encode(p, 0) }
+    fn jpeg(p: ui_shell.picture.Pixels, quality: f64) -> Option<Vec<u8>> { encode(p, (quality * 100.0 + 0.5).to_u32()) }
+    fn read(bytes: [u8], barcodes: bool) -> Option<ui_shell.picture.Read> {
+        if !barcodes { return .None }
+        let p = decoded(bytes, 8192)?
+        defer p.wipe()
+        let barcode = zxing.Reader.new().licence(p.rgba, p.width, p.height)?
+        .Some(ui_shell.picture.Read { lines: [], barcode: .Some(move barcode) })
+    }
+    fn code(bytes: [u8]) -> Option<Vec<u8>> {
+        let found = provide { app.device.Png } { app.device.Pictures.code_in(bytes) } ?? return .None
+        defer std.text.zeroize(mut found)
+        .Some(std.bytes.of_str(found))
+    }
+    // The desktop viewer would need a decrypted temporary file.
+    fn page(_pdf: [u8], _side: u64) -> Option<ui_shell.picture.Pixels> { .None }
+}
+
+fn bytes_or_no(move b: Option<Vec<u8>>) -> ui_shell.jobs.Answer {
+    match move b { .Some(bytes) => .Bytes { bytes }, .None => .No }
+}
+
+pub fn run(move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer {
+    provide { Desktop } {
+        match move job {
+            .Code { image } => { let b = move image; defer b.zeroize(); bytes_or_no(ui_shell.picture.Images.code(b)) }
+            .Pixels { image, side } => {
+                let b = move image
+                defer b.zeroize()
+                match move ui_shell.picture.Images.pixels(b, side) { .Some(pixels) => .Pixels { pixels }, .None => .No }
+            }
+            .Photo { image, most } => {
+                let b = move image
+                defer b.zeroize()
+                match move ui_shell.picture.photo(b, most) {
+                    .Clean { jpeg } => .Bytes { bytes: move jpeg }
+                    .TooLarge => .TooLarge { path: "" }
+                    .NotAnImage => .No
+                }
+            }
+            .Read { image, barcodes } => {
+                let b = move image
+                defer b.zeroize()
+                match move ui_shell.picture.Images.read(b, barcodes) { .Some(read) => .Read { read: move read }, .None => .No }
+            }
+            .Png { pixels } => { let p = move pixels; defer p.wipe(); bytes_or_no(ui_shell.picture.png(p)) }
+            .Jpeg { pixels } => { let p = move pixels; defer p.wipe(); bytes_or_no(ui_shell.picture.jpeg(p)) }
+            j => { app.host.spent(move j); .Failed }
+        }
+    }
+}
