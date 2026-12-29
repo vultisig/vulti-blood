@@ -1,0 +1,53 @@
+namespace app.folder_desktop
+
+test "Desktop backup worker resolves the selected directory and replaces a synthetic file" {
+    provide { std.sys.Host, std.os.Libc } {
+        let dir = std.r#test.TempDir.with_prefix("desk-folder")?
+        defer dir.close_quiet()
+        let selected = dir.join("Kept files")?
+        std.sys.Fs.make_dir_all(selected)?
+        let mark = std.bytes.of_str(selected)
+        let find = ui_shell.jobs.Job.Where { bookmark: mark.clone() }
+        assert handles(find)
+        let .Text { text } = move run(move find) else { assert false; return }
+        assert text == "Kept files"
+        let write = ui_shell.jobs.Job.Write { bookmark: mark.clone(), name: "sample.bin", bytes: [1, 2, 3] }
+        assert handles(write)
+        assert run(move write) is .Yes
+        assert run(.Write { bookmark: mark.clone(), name: "sample.bin", bytes: [4] }) is .Yes
+        let path = std.path.join_in(std.path.host_flavor(), selected, "sample.bin")
+        let bytes = std.sys.Fs.read_regular_bounded(path, 3)?
+        defer bytes.zeroize()
+        assert std.bytes.eq(bytes.view_of(), [4])
+        assert run(.Where { bookmark: std.bytes.of_str(path) }) is .No
+    }
+}
+
+test "Desktop unavailable folders yield no path or save" {
+    provide { std.sys.Host, std.os.Libc } {
+        let dir = std.r#test.TempDir.with_prefix("desk-missing")?
+        defer dir.close_quiet()
+        let absent = dir.join("absent")?
+        assert run(.Where { bookmark: std.bytes.of_str(absent) }) is .No
+        assert run(.Write { bookmark: std.bytes.of_str(absent), name: "sample.bin", bytes: [1] }) is .No
+        assert !std.sys.Fs.exists(absent)?
+        assert run(.Where { bookmark: [255] }) is .No
+        assert run(.Where { bookmark: [] }) is .No
+        assert run(.Where { bookmark: std.bytes.of_str(".") }) is .No
+        assert run(.Where { bookmark: std.bytes.of_str("${dir.path()}\0more") }) is .No
+    }
+}
+
+test "Desktop automatic writes accept a single backup filename" {
+    assert writable_name("Vulti backup 2026-12-28.vultibackup")
+    for bad in ["", ".", "..", "a/b", "a\\b", "C:sample", "a\0b"] { assert !writable_name(bad) }
+}
+
+test "Desktop folder names hide parents and preserve filesystem roots" {
+    assert folder_label("/home/example/Photos/", .Posix) == "Photos"
+    assert folder_label("/", .Posix) == "/"
+    assert folder_label("C:\\Users\\example\\Backups", .Windows) == "Backups"
+    assert folder_label("C:/", .Windows) == "C:/"
+    assert folder_label("//server/shared/", .Windows) == "shared"
+    assert folder_label("//server/shared/Backups/", .Windows) == "Backups"
+}

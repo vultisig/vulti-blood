@@ -1,0 +1,46 @@
+// On Windows and Linux the picker keeps an absolute directory path as
+// UTF-8. Check the directory itself without enumerating a network drive.
+// Run on a worker. A removable volume can disappear between any two calls.
+namespace app.folder_desktop
+
+pub fn handles(job: ui_shell.jobs.Job) -> bool {
+    job is .Where { .. } || job is .Write { .. }
+}
+
+fn folder(mark: [u8]) -> Option<str> needs { std.sys.Fs } {
+    let path = std.text.from_utf8_slice(mark) ?? return .None
+    if path.contains("\0") || !std.path.is_abs_in(std.path.host_flavor(), path) { return .None }
+    let dir = try { std.sys.Fs.stat(path)?.kind == .Dir } catch { _ => false }
+    if dir { .Some(path.clone()) } else { .None }
+}
+
+// The sheet shows the same leaf as the initial selection. Keep the
+// drive root readable and reveal only the share name for a UNC root.
+fn folder_label(path: str, flavor: std.path.PathFlavor) -> str {
+    if flavor == .Posix { return std.path.file_name_in(.Posix, path) ?? "/" }
+    let leaf = std.path.file_name_in(.Posix, path.replace("\\", "/")) ?? return "/"
+    if leaf.len() == 2 && leaf.ends_with(":") { "$leaf/" } else { leaf }
+}
+
+fn writable_name(name: str) -> bool {
+    ui_shell.kept.plain_name(name) && !name.contains("\0") && !name.contains("\\") && !name.contains(":")
+}
+
+pub fn run(move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer needs { std.sys.Fs, std.os.Libc } {
+    match move job {
+        .Where { bookmark } => match move folder(bookmark) {
+            .Some(path) => .Text { text: folder_label(path, std.path.host_flavor()) }
+            .None => .No
+        }
+        .Write { bookmark, name, bytes } => {
+            let data = move bytes
+            defer data.zeroize()
+            if !writable_name(name) { return .No }
+            let .Some(dir) = move folder(bookmark) else { return .No }
+            let path = std.path.join_in(std.path.host_flavor(), dir, name)
+            // The Windows workspace substitutes its existing native atomic save.
+            if try { std.os.save_atomic(path, data)?; true } catch { _ => false } { .Yes } else { .No }
+        }
+        j => { app.host.spent(move j); .Failed }
+    }
+}

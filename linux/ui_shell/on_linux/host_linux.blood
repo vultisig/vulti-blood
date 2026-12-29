@@ -239,7 +239,7 @@ fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.B
             }
         }
         .Trash { path } => if app.trash_linux.put(data, path) { .Yes } else { .No }
-        .Where { bookmark } => { let p: str = std.text.from_utf8_slice(bookmark) ?? ""; if app.device.given_there(p) is .Folder { .. } { .Text { text: p } } else { .No } }
+        .Where { bookmark } => app.folder_desktop.run(.Where { bookmark: move bookmark })
         .AskToNotify => .Yes
         .Code { image } => app.picture_linux.run(.Code { image: move image })
         .Pixels { image, side } => app.picture_linux.run(.Pixels { image: move image, side })
@@ -248,7 +248,7 @@ fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.B
         .Png { pixels } => app.picture_linux.run(.Png { pixels: move pixels })
         .Jpeg { pixels } => app.picture_linux.run(.Jpeg { pixels: move pixels })
         .Page { pdf, side } => app.host.by_itself(root, .Page { pdf: move pdf, side })
-        .Write { bookmark, name, bytes } => app.host.by_itself(root, .Write { bookmark: move bookmark, name, bytes: move bytes })
+        .Write { bookmark, name, bytes } => app.folder_desktop.run(.Write { bookmark: move bookmark, name, bytes: move bytes })
         .CameraStop { .. } => .Yes
         .Look { .. } | .Camera | .Fetch { .. } | .BreachRange { .. } => .Failed
         // Not on Linux: the system's AutoFill and its list, Safari, a photo library, Touch ID (`Keys.person` asks polkit), a share menu.
