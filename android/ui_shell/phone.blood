@@ -50,6 +50,7 @@ const LENT: i32 = 46
 const CARDS_ARE: i32 = 47
 const FELT: i32 = 48
 const CAMERA_CURRENT: i32 = 49
+const KEYBOARD: i32 = 50
 
 /// What `EV_EXTERNAL` says: an answer is there; the time asked for by `wake` is over; the app is no longer in front; it is again.
 pub const RANG: i32 = 1
@@ -113,6 +114,8 @@ pub fn woke(mut woken: u64, stamp: [u8]) -> bool {
 pub fn wake_sheet(ticket: u64, ms: u64) -> bool needs { Java } { asked(WAKE, big(ms), big(ticket)).is_some() }
 /// The screen stays on, or no more.
 pub fn awake(on: bool) needs { Java } { let _ = asked(AWAKE, [if on { 1 } else { 0 }], []) }
+/// A tap on the same focused custom field after the keyboard was dismissed.
+pub fn reopen_keyboard() needs { Java } { let _ = asked(KEYBOARD, [], []) }
 /// The short knock under a finger that was held long enough.
 pub fn tick_felt() needs { Java } { let _ = asked(FELT, [], []) }
 // ---- the sheet over another app (sheet.blood)

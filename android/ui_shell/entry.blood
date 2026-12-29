@@ -271,6 +271,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
         }
         if person_input(d.front.presence, ev) { d.front.touched = app.phone.since_start_ms() }
         if !paste_event(mut d, ev) {
+            let start = d.front.finger
             // What a finger does. The view says SCROLL or MOVE only once it has gone further than a tap may.
             if ev.kind == ui.engine.EV_DOWN {
                 // An open menu stays where it opened.
@@ -290,6 +291,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
                     }
                 }
             } else { ui.android.route_text_with(mut d.view.inner.window, mut d.front, ev, text, picture_of, heard) }
+            if repeat_field_tap(d, start, ev) { app.phone.reopen_keyboard() }
             if ev.kind == ui.engine.EV_UP && d.front.back.is_none() { d.front.had = .None }
             if ev.kind == ui.engine.EV_TICK && d.front.finger is .Some(at) { if app.phone.since_start_ms() - at.since >= HOLD_MS { d.front.finger = .None; held(mut d, at, ev.t_ns) } }
         }

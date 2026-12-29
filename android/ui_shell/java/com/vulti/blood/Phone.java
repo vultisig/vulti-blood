@@ -58,7 +58,7 @@ final class Phone {
 
     // What `ask` is asked. phone.blood: `Op`.
     private static final int KEYS = 1, AGREE = 2, SIGN = 3, PERSON = 4, QUICK = 5, SITE = 7, MAIL = 8, WHEN = 9, SIZE = 10, NUMBER = 11, NAME = 12, REMIND = 13, VERSION = 14,
-            WAKE = 16, RING = 17, SETTINGS = 18, START = 20, ANSWER = 21, LEAVE = 22, AWAKE = 23, ASSET = 24, FRAME = 25, PLACE = 26, PASSKEY = 27, FINISH = 28, ANNOUNCE = 30, LOOK = 31, NEXT = 32, END = 33, CHANGES = 34, GIVE = 40, LINKS = 41, FILE_OF = 42, BESIDE = 43, OVER = 44, HANDED = 45, LENT = 46, CARDS_ARE = 47, FELT = 48, CAMERA_CURRENT = 49;
+            WAKE = 16, RING = 17, SETTINGS = 18, START = 20, ANSWER = 21, LEAVE = 22, AWAKE = 23, ASSET = 24, FRAME = 25, PLACE = 26, PASSKEY = 27, FINISH = 28, ANNOUNCE = 30, LOOK = 31, NEXT = 32, END = 33, CHANGES = 34, GIVE = 40, LINKS = 41, FILE_OF = 42, BESIDE = 43, OVER = 44, HANDED = 45, LENT = 46, CARDS_ARE = 47, FELT = 48, CAMERA_CURRENT = 49, KEYBOARD = 50;
     // The jobs of START. phone.blood: `start`.
     private static final int OPEN = 1, SAVE = 2, FOLDER = 3, PHOTOS = 4, SHARE = 5, PIXELS = 6, PAGE = 7, PNG = 8, JPEG = 9, PHOTO = 10, WRITE = 11, WHERE = 12, FETCH = 13, RANGE = 14, NOTIFY = 15, CODE = 16, CAMERA = 17, CAMERA_STOP = 18, AUTOFILL = 19;
     // What an answer begins with. phone.blood: `answered`.
@@ -118,6 +118,15 @@ final class Phone {
                     // JNI wipes the request on return. Only the main view sends a deadline.
                     byte[] stamp = a.length == 16 ? Arrays.copyOfRange(a, 8, 16) : null;
                     return yes(v != null && main.postDelayed(() -> { if (target == null || drawn == target) v.postEvent(WOKE, stamp); }, read(a).getLong()));
+                }
+                case KEYBOARD: {
+                    BloodView v = view;
+                    return yes(v != null && main.post(() -> {
+                        if (v != view || !v.hasWindowFocus() || !v.isFocused() || !v.onCheckIsTextEditor()) return;
+                        android.view.WindowInsets e = v.getRootWindowInsets();
+                        if (e != null && !e.isVisible(android.view.WindowInsets.Type.ime()))
+                            v.getContext().getSystemService(android.view.inputmethod.InputMethodManager.class).showSoftInput(v, 0);
+                    }));
                 }
                 case RING: tell(RANG); return yes(true);
                 case SETTINGS: return yes(go(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.getPackageName(), null))));
