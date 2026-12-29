@@ -126,6 +126,15 @@ fn beside(folder: str, bell: Option<ui_shell.bell.Bell>) -> u8 needs { app.leave
     code
 }
 
+/// A failed window stays in the runner's declarations until the app withdraws it.
+/// Leave the main window usable and let the next explicit request try again.
+pub fn App.desktop_help_failed(mut s: App) -> bool {
+    if !s.words.os.desktop() || !s.system.about.window { return false }
+    s.system.about.window = false
+    if s.window && s.error.is_empty() { s.error = "${s.t("Vulti Help")} — ${s.t("Failed")}" }
+    true
+}
+
 /// The menu bar: the Mac's usual one, with no New (VultiMacApp.swift:52). The roles bring their keys.
 /// Their titles: ours where a table has them, else the Mac's own (`app.system.standard`).
 fn menus(s: App, mut sh: ui.app.Shell<Win, Msg>) {
@@ -217,6 +226,7 @@ fn window(bell: Option<ui_shell.bell.Bell>, front: Option<view std.sync.Shared<s
     }, { mut s, move m, mut c => s.now = app.device.Now.seconds(); on(mut s, move m, mut c) }) {
         // A host that opens no window would be asked again for ever.
         if r.has_open_error(.Main) { s.end_app(); say("no window could be opened"); return 3 }
+        if r.has_open_error(.Help) && s.desktop_help_failed() { r.invalidate(.Main) }
         if app.device.Panels.dropped() is .Some(b) { let _ = r.send(mut s, .Main, .Image { bytes: b }, on) }
         // First of all: what comes after this rings again.
         if bell is .Some(b) { b.quiet() }

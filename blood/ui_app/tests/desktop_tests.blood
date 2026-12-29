@@ -150,3 +150,33 @@ test "F1 opens one Help window on Linux and Windows from home and search, outsid
         }
     }
 }
+
+test "failed desktop Help stops declaring its window until a new request" {
+    for os in [app.os.Os.Linux, .Windows, .Mac, .Ios, .Android] {
+        let s = app.App.new(app.words.Words.english())
+        s.words.os = os
+        s.screen = .Locked
+        assert !s.desktop_help_failed() && s.error.is_empty()
+        s.system.about.window = true
+        if !os.desktop() {
+            assert !s.desktop_help_failed() && s.system.about.window && s.error.is_empty()
+            s.close()
+            continue
+        }
+        assert s.desktop_help_failed() && s.error.contains("Vulti Help")
+        let sh = ui.app.Shell.new<app.Win, app.Msg>()
+        app.system.help_window(s, mut sh, app.Win.Help)
+        assert sh.len() == 0 && s.window && s.screen == .Locked
+        let w = app.walk.Walk.new(move s, "")
+        w.send(.System { msg: .DesktopHelp })
+        assert !w.s.system.about.window && help_loads(w.s) == 0
+        w.send(.System { msg: .ErrorSeen })
+        assert !w.s.desktop_help_failed() && w.s.error.is_empty()
+        w.send(.System { msg: .DesktopHelp })
+        app.system.help_window(w.s, mut sh, app.Win.Help)
+        assert sh.len() == 1 && help_loads(w.s) == 1
+        w.s.error = "earlier alert"
+        assert w.s.desktop_help_failed() && w.s.error == "earlier alert"
+        w.s.close()
+    }
+}
