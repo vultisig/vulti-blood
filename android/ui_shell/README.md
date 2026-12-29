@@ -164,3 +164,8 @@ screen do not open the scanner. The JVM check also sends a synthetic
 frame from the previous session. A stopped camera must discard that
 frame without replacing the current preview data. Verify with Android's
 permission prompt, backgrounding and a physical camera on a test phone.
+
+Run `sh android/ui_shell/tests/offline.sh [scratch-parent]` to check the
+no-transport branch without filesystem or network capabilities. When a
+road cannot start, local screens use the shared offline provider. A device
+with a working road continues through the real Android transport.

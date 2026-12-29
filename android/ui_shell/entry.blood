@@ -170,7 +170,7 @@ pub fn droid_event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still
         std.hot.with_box_mut<Kept, u32>(at, |mut k: Kept| -> u32 {
             let folder = k.folder.clone()
             provide { app.net_identity.Paper(folder) } {
-                if k.way.is_empty() { provide { app.link.Shelf("", "") } { hear(mut k, h, ev, text, still) } }
+                if k.way.is_empty() { provide { app.link.Offline("") } { hear(mut k, h, ev, text, still) } }
                 else { provide { app.link.Real(k.way[0], k.held, app.net_identity.test_store(), k.logged) } { hear(mut k, h, ev, text, still) } }
             }
         })
