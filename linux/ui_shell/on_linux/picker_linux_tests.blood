@@ -1,0 +1,41 @@
+namespace app.host_linux
+
+test "Linux photo selection keeps portal order and counts unreadable and excess files" {
+    provide { std.sys.Host, std.os.Libc } {
+        let desk = std.sync.Shared.new_mutex<Desk>(Desk {})
+        defer std.sync.Shared.release_mutex<Desk>(move desk)
+        let dir = std.r#test.TempDir.with_prefix("photos")?
+        defer dir.close_quiet()
+        let a = dir.join("first.png")?
+        let b = dir.join("second.jpg")?
+        let absent = dir.join("missing.png")?
+        std.sys.Fs.write(a, [1])?
+        std.sys.Fs.write(b, [2])?
+        let .Photos { photos } = move photo_files(desk, 1, [b.clone(), absent, a, b], 2) else { assert false; return }
+        let p = move photos
+        defer { for f in mut p.files { f.zeroize() } }
+        assert p.files.len() == 2 && p.missed == 2
+        assert p.files[0][0] == 2 && p.files[1][0] == 1
+    }
+}
+
+test "Linux closing a sheet during a portal dialog prevents a later save or photo read" {
+    provide { std.sys.Host, std.os.Libc } {
+        let desk = std.sync.Shared.new_mutex<Desk>(Desk {})
+        defer std.sync.Shared.release_mutex<Desk>(move desk)
+        let dir = std.r#test.TempDir.with_prefix("cancel")?
+        defer dir.close_quiet()
+        let path = dir.join("selected.bin")?
+        assert save_chosen(desk, 1, path, [1]) is .Saved { .. }
+        assert taken(desk, 2, true).is_none()
+        assert save_chosen(desk, 2, path, [2]) is .Cancelled
+        assert photo_files(desk, 2, [path.clone()], 1) is .Cancelled
+        assert deliver(desk, 2, .Cancelled) is .Some(.Cancelled)
+        stop_cameras(desk)
+        assert save_chosen(desk, 3, path, [3]) is .Cancelled
+        let .Some(bytes) = move app.device.given_whole(path, 1) else { assert false; return }
+        let b = move bytes
+        defer b.zeroize()
+        assert b.len() == 1 && b[0] == 1
+    }
+}

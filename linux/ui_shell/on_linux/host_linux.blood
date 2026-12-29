@@ -185,7 +185,7 @@ pub fn work(move h: Hand) needs { app.camera_linux.V4l2, std.sys.Fs, std.os.Libc
         let Asked { n, job } = move asked
         if !claim(desk, n) { app.host.spent(move job); continue }
         if job is .Camera { watch_camera(desk, n, bell); continue }
-        let a = done(move job, root, data, buses)
+        let a = done(move job, root, data, buses, desk, n)
         if move deliver(desk, n, move a) is .Some(x) { app.host.plain(move x) }
         else { ui_shell.bell.ring(bell) }
     }
@@ -206,11 +206,12 @@ fn picked(at: linux_shell.ask.Buses, ask: ui_shell.panel.Ask) -> Result<Vec<str>
     match move said { .Paths { all } => .Ok(all), .Cancelled => .Err(true), .Nobody => .Err(false) }
 }
 
-fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.Buses) -> ui_shell.jobs.Answer needs { std.sys.Fs, std.os.Libc, std.sys.Net, std.sys.Clock } {
+fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.Buses, desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64) -> ui_shell.jobs.Answer needs { std.sys.Fs, std.os.Libc, std.sys.Net, std.sys.Clock } {
     match move job {
         .Open { ask, most } => match move picked(at, ask) {
             .Err(closed) => if closed { .Cancelled } else { .Failed }
             .Ok(all) => {
+                if !wanted(desk, n) { return .Cancelled }
                 let path = all[0].clone()
                 match app.device.given_there(path) {
                     .File { size } => if size > most { .TooLarge { path } } else { match move app.device.given_whole(path, most) { .Some(bytes) => .File { path, bytes: move bytes }, .None => .Failed } }
@@ -218,12 +219,16 @@ fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.B
                 }
             }
         }
+        .Photos { most } => match move picked(at, ui_shell.panel.Ask { kind: .Image, many: most > 1 }) {
+            .Err(closed) => if closed { .Cancelled } else { .Failed }
+            .Ok(all) => photo_files(desk, n, all, most)
+        }
         .Folder { ask } => match move picked(at, ask) { .Err(closed) => if closed { .Cancelled } else { .Failed }, .Ok(all) => .Folder { path: all[0].clone(), bookmark: std.bytes.of_str(all[0]) } }
         .Save { name, bytes } => {
             let b = move bytes
             defer b.zeroize()
             match move linux_shell.portal.save(at, "", "Vulti", name) {
-                .Paths { all } => if try { std.os.save_atomic(all[0], b)?; true } catch { _ => false } { .Saved { path: all[0].clone() } } else { .Failed }
+                .Paths { all } => save_chosen(desk, n, all[0], b)
                 .Cancelled => .Cancelled
                 .Nobody => .Failed
             }
@@ -253,6 +258,6 @@ fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.B
         // Apple's own way for logins from app to app.
         .Exchange { token } => { let b = move token; b.zeroize(); .Failed }
         .Share { what, at: _ } => { what.wipe(); .Failed }
-        .ListAdd { .. } | .ListPick { .. } | .ListClear | .SafariOn { .. } | .AutofillSettings | .Photos { .. } | .Touch { .. } => .Failed
+        .ListAdd { .. } | .ListPick { .. } | .ListClear | .SafariOn { .. } | .AutofillSettings | .Touch { .. } => .Failed
     }
 }

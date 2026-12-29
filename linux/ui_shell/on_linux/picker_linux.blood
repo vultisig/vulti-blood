@@ -1,0 +1,31 @@
+// The portal may outlive the sheet that requested it. Recheck the ticket
+// when it returns, without consuming the cancellation needed by deliver.
+namespace app.host_linux
+
+fn wanted(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64) -> bool {
+    desk.with_mutex({ mut d => !d.closing && !d.left.contains(n) })
+}
+
+fn save_chosen(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, path: str, bytes: [u8]) -> ui_shell.jobs.Answer needs { std.sys.Fs, std.os.Libc } {
+    if !wanted(desk, n) { return .Cancelled }
+    if try { std.os.save_atomic(path, bytes)?; true } catch { _ => false } { .Saved { path: path.clone() } } else { .Failed }
+}
+
+// Same per-file bound as the Windows picker. The caller supplies the number
+// of photos, e.g. one for a note or twenty for an import.
+const PHOTO_MOST: u64 = 1 << 27
+fn photo_files(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, paths: [str], most: u64) -> ui_shell.jobs.Answer needs { std.sys.Fs } {
+    let photos = ui_shell.show.Photos { files: [], missed: 0 }
+    for path in paths {
+        if !wanted(desk, n) {
+            for file in mut photos.files { file.zeroize() }
+            return .Cancelled
+        }
+        if photos.files.len() >= most { photos.missed += 1; continue }
+        match move app.device.given_whole(path, PHOTO_MOST) {
+            .Some(bytes) => photos.files.push(move bytes)
+            .None => photos.missed += 1
+        }
+    }
+    .Photos { photos: move photos }
+}
