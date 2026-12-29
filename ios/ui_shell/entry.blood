@@ -92,10 +92,13 @@ fn soft(folder: str) -> Option<app.device.Soft> needs { std.sys.Fs, key_shares.V
     .Some(move k)
 }
 
-/// `inside`: the bundle, with the released app's tables in it.
+/// Like the desktop bundle, prefer the small English plural table or
+/// a loose language override, then try the shared compressed pack.
 fn words(inside: str, person: str) -> app.words.Words needs { std.sys.Fs } {
     let language = app.words.pick(person)
-    let json = try { std.sys.Fs.read("$inside/words/$language.json")? } catch { _ => return app.words.Words.english() }
+    let json = try { std.sys.Fs.read("$inside/words/$language.json")? } catch { _ =>
+        try { std.sys.Fs.read("$inside/words.pack")? } catch { _ => return app.words.Words.english() }
+    }
     app.words.Words.read(language, json) ?? app.words.Words.english()
 }
 

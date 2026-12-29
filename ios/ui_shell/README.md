@@ -241,3 +241,15 @@ workspace, `check/sheets.sh` tests concurrent requests, cancellation and
 ticket ownership, then checks the exported startup, background and close
 scopes. That final check substitutes the application state and renderer.
 The full app build and offline device checks remain separate.
+
+## Bundled translations
+
+Set `WORDS` to a directory of language JSON files to build the shared
+`words.pack` resource. The host reads a loose language table first and
+retains the small English file when present. A missing or invalid table
+falls back to English. With no directory, the app uses its built-in text.
+The system menu action labels are separate UIKit resources.
+
+Run `check/words.sh ASSEMBLY` against a disposable phone workspace to
+exercise the packer and Blood reader with generated labels, plurals, a
+loose override, a damaged pack and an empty bundle.
