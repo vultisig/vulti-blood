@@ -24,7 +24,7 @@ test "Unlock finds no vault here: one is made of the name just typed, typed once
             // Nobody is told the name.
             assert !t.contains(NAME)
 
-            assert w.press("This computer, a picture key and a QR code") == ""
+            assert w.press(app.this_os.OS.says("This computer, a picture key and a QR code")) == ""
             let u = seen(mut w)
             assert u.contains("AXHeading Type the name again") && u.contains("AXStaticText This name can't be recovered") && u.contains("AXButton Create vault (disabled)") && !u.contains(NAME)
             // The cursor is in the field.
@@ -34,7 +34,7 @@ test "Unlock finds no vault here: one is made of the name just typed, typed once
             for size in app.walk.SIZES { w.resize(size.0, size.1); assert w.outside().is_empty() && app.layout.wrong(w) == "" }
             // Back forgets what was typed again, not the name.
             assert w.press("Back") == "" && w.s.devices == 0 && w.s.typed[app.AGAIN].is_empty() && w.s.screen == .NoSuchVault
-            assert w.press("This computer, a picture key and a QR code") == ""
+            assert w.press(app.this_os.OS.says("This computer, a picture key and a QR code")) == ""
             assert w.type_into("Vault name again", " Blood  test ONE") == "" && w.press("Create vault") == ""
             w.settle()
             assert w.s.screen == .EmergencyForm && w.s.step == .Code && w.s.alone.stored.name == NAME

@@ -1,7 +1,7 @@
 # From a fresh install to a saved login. A TEST vault: its name and passphrase are these.
 press Got it
 press Add vault
-press This computer, a picture key and a QR code. Use the code or the key each time you open the vault
+press This device, a picture key and a QR code. Use the code or the key each time you open the vault
 press Vault name
 type phone one
 press Vault name again

@@ -334,18 +334,20 @@ fn lattice(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 }
 
 /// Each setup: its devices, its pictures, what is said of it and its line (`SetupChoice`).
-fn setups() -> Vec<(u8, [str; 3], str, str)> {
+fn setups(os: app.os.Os) -> Vec<(u8, [str; 3], str, str)> {
+    let here = if os.phone() { "iphone" } else { "laptopcomputer" }
+    let other = if os.phone() { "laptopcomputer" } else { "iphone" }
     [
-        (1, ["laptopcomputer", "key.horizontal.fill", "qrcode"], "This computer, a picture key and a QR code", "Use the code or the key each time you open the vault"),
-        (2, ["laptopcomputer", "iphone", "key.horizontal.fill"], "This computer, a phone and an emergency key", "Plus an emergency key, if a device is lost"),
-        (3, ["laptopcomputer", "iphone", "iphone"], "This computer and two phones", "Recommended. Any two of them open the vault"),
+        (1, [here.clone(), "key.horizontal.fill", "qrcode"], "This computer, a picture key and a QR code", "Use the code or the key each time you open the vault"),
+        (2, [here.clone(), other.clone(), "key.horizontal.fill"], "This computer, a phone and an emergency key", "Plus an emergency key, if a device is lost"),
+        (3, [here, other, "iphone"], "This computer and two phones", "Recommended. Any two of them open the vault"),
     ]
 }
 
 /// `SetupChoice`: a press takes that setup.
 fn setup_rows(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.col("setups", ui.Box { gap: 12.0, max_w: 400.0 }) { mut v =>
-        for (devices, signs, spoken, line) in setups() {
+        for (devices, signs, spoken, line) in setups(s.words.os) {
             let best = devices == 3
             let st = v.style(ui.Style {
                 bg: .Some(if best { app.look.mixed(c.surface, c.primary, 0.16) } else { c.surface }), hover_bg: .Some(c.primary.with_alpha(0.1)), radius: 14.0
@@ -366,7 +368,7 @@ fn setup_rows(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 }
 
 /// The pictures of the setup that was taken.
-fn setup_pictures(s: App, mut v: ui.View<Msg>, devices: u8, c: app.look.Ink) { for x in setups() { if x.0 == devices { setup_signs(s, mut v, x.1, c.surface, c.primary) } } }
+fn setup_pictures(s: App, mut v: ui.View<Msg>, devices: u8, c: app.look.Ink) { for x in setups(s.words.os) { if x.0 == devices { setup_signs(s, mut v, x.1, c.surface, c.primary) } } }
 
 /// `.secondary` on a ground.
 fn quieter(s: App, ground: ui.Color) -> ui.Color { app.look.plain(s.dark, ground, if s.dark { 0.55 } else { 0.5 }) }

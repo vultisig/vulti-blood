@@ -40,7 +40,12 @@ const UNWRITTEN: str = "This device's keys can't be written now. Try again."
 const TAP_SHARE: str = "To add someone, tap Show share code. They scan it with their device."
 
 /// The Mac's text; then iOS's, Android's, Linux's and Windows's.
-pub const ROWS: [(str, [str; 4]); 36] = [
+pub const ROWS: [(str, [str; 4]); 40] = [
+    // Phone setup choices and the picture picker.
+    ("This computer, a picture key and a QR code", ["This device, a picture key and a QR code", "This device, a picture key and a QR code", SAME, SAME])
+    ("This computer, a phone and an emergency key", ["Two devices and an emergency key", "Two devices and an emergency key", SAME, SAME])
+    ("This computer and two phones", ["This phone, a computer and another phone", "This phone, a computer and another phone", SAME, SAME])
+    ("Choose the picture key you saved, or drop it here", ["Choose the picture key you saved", "Choose the picture key you saved", SAME, SAME])
     // How the person is checked: as a name in a sentence, then under a picture. On Android the released app has whole sentences.
     ("Touch ID", ["Face ID", "Fingerprint", "Password", "Windows Hello"])
     ("To unlock, scan your other device's code, then {0}.", [SAME, "To unlock, scan your other device's code, then your fingerprint.", SAME, SAME])
