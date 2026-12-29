@@ -261,7 +261,7 @@ void vw_panel_leave(uint64_t ticket) {
 static HWND g_lock_window;
 enum { SAID = WM_APP + 1, CLICKED = WM_APP + 2, EACH_MINUTE = 1, TRAY = 1 };
 static SRWLOCK g_remind_mu = SRWLOCK_INIT; static int64_t g_oldest = -1; static wchar_t g_words[256], g_fired_at[600];
-static bool g_shown; static UINT g_bar_made; static HICON g_icon;   // the window's thread alone
+static bool g_shown, g_restore_icon; static UINT g_bar_made; static HICON g_icon;   // the window's thread alone
 
 static int64_t unix_now(void) { FILETIME f; GetSystemTimeAsFileTime(&f); return (int64_t)((((uint64_t)f.dwHighDateTime << 32) | f.dwLowDateTime) / 10000000ull) - 11644473600ll; }
 // 10:00 of the day that `at` is in, by the clock on the wall; -1: there is none.
@@ -298,13 +298,25 @@ static bool tray_there(HWND h) {
         if (!g_icon) g_icon = LoadIconW(NULL, IDI_APPLICATION);
     }
     d.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP; d.uCallbackMessage = CLICKED; d.hIcon = g_icon; wcscpy_s(d.szTip, 128, L"Vulti");
-    if (!Shell_NotifyIconW(NIM_ADD, &d)) return false;
+    // A display change can broadcast TaskbarCreated with the old icon still present.
+    if (!Shell_NotifyIconW(NIM_ADD, &d) && !Shell_NotifyIconW(NIM_MODIFY, &d)) return false;
     d.uVersion = NOTIFYICON_VERSION_4; Shell_NotifyIconW(NIM_SETVERSION, &d); return g_shown = true;
+}
+// Explorer may announce TaskbarCreated before it accepts notification icons.
+// Retry the old icon on the existing minute timer without reissuing the toast.
+static void tray_reset(HWND h) {
+    if (!g_shown && !g_restore_icon) return;
+    g_shown = false;
+    g_restore_icon = !tray_there(h);
 }
 static void remind(HWND h) {
     int64_t oldest, now = unix_now(); wchar_t words[256], at[600];
     AcquireSRWLockShared(&g_remind_mu); oldest = g_oldest; wcscpy_s(words, 256, g_words); wcscpy_s(at, 600, g_fired_at); ReleaseSRWLockShared(&g_remind_mu);
-    if (oldest < 0) { tray_gone(h); return; }
+    if (oldest < 0) { g_restore_icon = false; tray_gone(h); return; }
+    if (g_restore_icon) {
+        tray_reset(h);
+        if (g_restore_icon) return;
+    }
     if (!*at || !vw_reminder_due(oldest, now, 0)) return;
     // Hold the marker exclusively from the daily check through Explorer's reply.
     // A failed attempt can then restore its own marker without undoing another.
@@ -359,9 +371,9 @@ static LRESULT CALLBACK lock_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     }
     if (m == SAID || (m == WM_TIMER && w == EACH_MINUTE)) { remind(h); return 0; }
     if (m == CLICKED) { int what = LOWORD(l); if (what == NIN_SELECT || what == NIN_KEYSELECT || what == NIN_BALLOONUSERCLICK) bring_window(); return 0; }
-    if (m == g_bar_made && g_bar_made && g_shown) { tray_there(h); return 0; }   // the taskbar began anew, without our icon
+    if (m == g_bar_made && g_bar_made) { tray_reset(h); return 0; }
     if (m == WM_CLOSE) { DestroyWindow(h); return 0; }
-    if (m == WM_DESTROY) { tray_gone(h); PostQuitMessage(0); return 0; }
+    if (m == WM_DESTROY) { g_restore_icon = false; tray_gone(h); PostQuitMessage(0); return 0; }
     return DefWindowProcW(h, m, w, l);
 }
 static DWORD WINAPI lock_loop(LPVOID ready) {
