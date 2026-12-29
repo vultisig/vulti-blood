@@ -196,8 +196,16 @@ If it says "This browser could not start the demo", send the console's line.
 
 ## Build it
 
+For patched Blood 0.0.25, use the matching standard store and a local
+compiler fork containing `vulti/cloud-web-stroke` at `8f6e3b7b`. The
+web workspace chooses that pin for a fresh build. It avoids an LLVM 19
+WebAssembly instruction selection failure in `same_stroke` while retaining
+floating-point equality for the four ink channels. Use a fresh scratch
+directory and leave `UI_REV` and `KEEP` unset to select the default.
+An explicit `UI_REV` takes priority. The older 0.0.23 selection is unchanged.
+
 ```sh
-. <env of Blood 0.0.23>; export BLOOD_SRC=<vultisig/blood at the PIN> BLOOD_STD_STORE=<its std>
+# Activate the compiler, then set BLOOD_SRC to the local fork and BLOOD_STD_STORE to its matching store.
 web-demo/build.sh <a folder for the workspace>        # writes web-demo/page/demo.wasm
 node web-demo/test.cjs [folder for pictures]           # LONG=only: the picture key and the clipboard, two minutes; KEYS=only: picture keys, about five; SAME=1:1: the helpers' picture against the port's
 node web-demo/drops.cjs                                # 383 drops, two minutes
