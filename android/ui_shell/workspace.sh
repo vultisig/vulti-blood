@@ -6,7 +6,13 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd) to=${1:?the folder to make}; root=$here/../..
 . "$here/toolkit.sh"
 VB_FOR=android "$root/blood/ui_app/workspace.sh" "$to"; to=$(cd "$to" && pwd); ui=$to/pkg/ui
-if [ -n "${UI_TREE:-}" ]; then rm -rf "$ui"; cp -R "$BLOOD_SRC/pkg/ui" "$ui"; fi
+if [ -n "${UI_TREE:-}" ]; then
+    rm -rf "$ui"
+    cp -R "$BLOOD_SRC/pkg/ui" "$ui"
+    if ! grep -q 'fn Cmds.tap_origin' "$ui/app.blood"; then
+        patch -s -d "$ui" -p1 < "$root/blood/ui_app/origin.patch"
+    fi
+fi
 sed -i 's#"pkg/ui/app",#"pkg/ui/app", "pkg/ui/android",#' "$to/workspace.blood"
 python3 - "$to/app/package.blood" "$here/package.blood" <<'P'
 import re, sys

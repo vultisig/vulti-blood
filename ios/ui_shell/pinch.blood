@@ -1,9 +1,9 @@
 // UIKit sends the cumulative scale and the current midpoint in view points.
 // A new stream cannot inherit motion from a cancelled or previous gesture.
 namespace app
-const PINCH_BEGIN: i32 = 6
-const PINCH_MOVE: i32 = 7
-const PINCH_END: i32 = 8
+const PINCH_BEGIN: i32 = 9
+const PINCH_MOVE: i32 = 10
+const PINCH_END: i32 = 11
 
 @derive(Copy)
 struct PinchPoint { scale: f32, x: f32, y: f32 }

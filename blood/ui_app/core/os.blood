@@ -41,7 +41,10 @@ const UNWRITTEN: str = "This device's keys can't be written now. Try again."
 const TAP_SHARE: str = "To add someone, tap Show share code. They scan it with their device."
 
 /// The Mac's text; then iOS's, Android's, Linux's and Windows's.
-pub const ROWS: [(str, [str; 4]); 40] = [
+pub const ROWS: [(str, [str; 4]); 43] = [
+    ("Allow notifications in System Settings to receive reminders.", [NONE, NONE, NONE, NONE])
+    ("SSH agent is on. To open Vulti at login, check Login Items in System Settings.", [NONE, NONE, NONE, NONE])
+    ("SSH agent is off. Check Login Items in System Settings to stop Vulti opening at login.", [NONE, NONE, NONE, NONE])
     // Phone setup choices and the picture picker.
     ("This computer, a picture key and a QR code", ["This device, a picture key and a QR code", "This device, a picture key and a QR code", SAME, SAME])
     ("This computer, a phone and an emergency key", ["Two devices and an emergency key", "Two devices and an emergency key", SAME, SAME])

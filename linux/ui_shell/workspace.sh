@@ -26,7 +26,13 @@ else
 fi
 export UI_REV
 VB_FOR=linux sh "$root/blood/ui_app/workspace.sh" "$to"; to=$(cd "$to" && pwd)
-if [ -n "${UI_TREE:-}" ]; then rm -rf "$to/pkg/ui"; cp -R "$BLOOD_SRC/pkg/ui" "$to/pkg/ui"; fi
+if [ -n "${UI_TREE:-}" ]; then
+    rm -rf "$to/pkg/ui"
+    cp -R "$BLOOD_SRC/pkg/ui" "$to/pkg/ui"
+    if ! grep -q 'fn Cmds.tap_origin' "$to/pkg/ui/app.blood"; then
+        patch -s -d "$to/pkg/ui" -p1 < "$root/blood/ui_app/origin.patch"
+    fi
+fi
 # What the shared files still lack, sent to those who own them; one that is there already is left out.
 apply() { # PATCH FOLDER STRIP
     if patch -s -f --dry-run -d "$2" "-p$3" < "$1" > /dev/null 2>&1; then patch -s -d "$2" "-p$3" < "$1"

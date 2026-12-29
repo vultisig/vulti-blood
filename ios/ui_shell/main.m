@@ -11,7 +11,7 @@ void vb_drive(BloodView *view);     // drive.m: works the app by a script, in th
 #endif
 
 // entry.blood's numbers for BloodView.post.
-enum { Dark = 1, Light = 2, Foreground = 5, PinchBegin = 6, PinchMove = 7, PinchEnd = 8 };
+enum { Dark = 1, Light = 2, Foreground = 5, CameraLeft = 6, CameraRight = 7, SetupLink = 8, PinchBegin = 9, PinchMove = 10, PinchEnd = 11 };
 
 static NSString *const Name = @"Vulti Blood Screens";     // blood/ui_app/core/own_name.blood; build.sh refuses another
 
@@ -67,7 +67,7 @@ static NSString *const Name = @"Vulti Blood Screens";     // blood/ui_app/core/o
         NSString *label = i ? NSLocalizedString(@"Choose image",nil) : (mode==3 ? NSLocalizedString(@"Done",nil) : NSLocalizedString(@"Cancel",nil));
         UIButton *button = [UIButton buttonWithConfiguration:style primaryAction:[UIAction actionWithHandler:^(__kindof UIAction *a) {
             (void)a;
-            [weakView post:i ? 7 : 6 bytes:nil];
+            [weakView post:i ? CameraRight : CameraLeft bytes:nil];
         }]];
         button.accessibilityLabel = label;
         button.translatesAutoresizingMaskIntoConstraints = NO;
@@ -224,7 +224,7 @@ static NSString *VBReadyFolder(NSString *home) {
     if (!_blood.handle || !_setup || _blood.away) return;
     NSMutableData *data = _setup;
     _setup = nil;
-    [_blood post:8 bytes:data];
+    [_blood post:SetupLink bytes:data];
     [data resetBytesInRange:NSMakeRange(0, data.length)];
 }
 - (void)receiveSetup:(NSSet<UIOpenURLContext *> *)contexts {

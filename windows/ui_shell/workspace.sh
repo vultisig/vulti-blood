@@ -23,7 +23,13 @@ else
 fi
 export UI_REV
 VB_FOR=windows "$root/blood/ui_app/workspace.sh" "$to" >&2; to=$(cd "$to" && pwd)
-if [ -n "${UI_TREE:-}" ]; then rm -rf "$to/pkg/ui"; cp -R "$BLOOD_SRC/pkg/ui" "$to/pkg/ui"; fi
+if [ -n "${UI_TREE:-}" ]; then
+    rm -rf "$to/pkg/ui"
+    cp -R "$BLOOD_SRC/pkg/ui" "$to/pkg/ui"
+    if ! grep -q 'fn Cmds.tap_origin' "$to/pkg/ui/app.blood"; then
+        patch -s -d "$to/pkg/ui" -p1 < "$root/blood/ui_app/origin.patch"
+    fi
+fi
 # Join, Paste, Take Photo and the desktop shortcuts now come from the shared workspace.
 cp "$here"/*.blood "$to/app/core/"
 cp "$root"/desktop/ui_shell/*.blood "$to/app/core/"

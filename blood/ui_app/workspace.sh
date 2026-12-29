@@ -10,11 +10,11 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 # Legacy UI pin. Use the std store matching the active compiler.
 PIN=e83a66ea0eaf7f01b1d46e62380453bf30aa2dd6
-# The patched compiler uses the rebased vulti/cloud-ui-0.0.25 toolkit.
+# The patched compiler uses the rebased vulti/apple-ui-0.0.25 toolkit.
 # Explicit workspace selections retain precedence, including fixture builds.
 if [ -z "${UI_REV:-}" ] && command -v blood >/dev/null 2>&1; then
     case "$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 blood --version)" in
-        'blood 0.0.25 '*) PIN=950738f5d537f4bf538e8a820cb67627e22dca08 ;;
+        'blood 0.0.25 '*) PIN=cf3bd4f7e43da3881b214788535f7f4ca6c1db9b ;;
     esac
 fi
 : "${BLOOD_SRC:?a clone of vultisig/blood with the selected UI commit}"
@@ -28,7 +28,9 @@ rm -rf "$to/pkg" "$to/app" "$to/ports" "$to/shell" "$to/blood"
 mkdir -p "$to/ports" "$to/app/mac"
 git -C "$BLOOD_SRC" archive "$ui_rev" pkg/abi pkg/ui pkg/verify pkg/image pkg/objc pkg/cbor | tar -xf - -C "$to"
 # Keep the pointer origin in the command sink, including a field's Focus message.
-patch -s -d "$to/pkg/ui" -p1 < "$here/origin.patch"
+if ! grep -q 'fn Cmds.tap_origin' "$to/pkg/ui/app.blood"; then
+    patch -s -d "$to/pkg/ui" -p1 < "$here/origin.patch"
+fi
 # The 0.0.25 toolkit split these packages out of ui. Use the selected
 # manifest so the old and new pins cannot silently mix their dependencies.
 ui_deps=
