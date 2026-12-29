@@ -27,6 +27,7 @@ service Kit {
 // 0 available, 1 missing class, 2 missing selector, 3 nil allocation,
 // 4 missing backing layer, 5 no effects. Handles 1 and 2 identify glass
 // and fallback. Only the fallback backing layer (3) should be clipped.
+// 8 models the 44-point iPhone list toolbar without UIKit capsule support.
 layer Fake(mode: u64): Kit {
     fn capsule(c: str) -> Option<Object> {
         assert c == "UICornerConfiguration" && mode != 2 && mode != 7
@@ -44,7 +45,7 @@ layer Fake(mode: u64): Kit {
         .Some(Object { raw: 9 })
     }
     fn get_class(name: str) -> Option<str> {
-        if mode == 5 || (name == "UICornerConfiguration" && (mode == 1 || mode == 4)) || (mode == 1 && name.contains("Glass")) { return .None }
+        if mode == 5 || (name == "UICornerConfiguration" && (mode == 1 || mode == 4 || mode == 8)) || (mode == 1 && name.contains("Glass")) { return .None }
         .Some(name.clone())
     }
     fn sel_register(name: str) -> str { name.clone() }
@@ -73,7 +74,10 @@ layer Fake(mode: u64): Kit {
     fn blend(v: Object, mode: i64) { assert v.raw == 2 && mode == 1 }
     fn backing(v: Object, on: bool) { assert v.raw == 2 && on }
     fn layer(v: Object) -> Option<Object> { assert v.raw == 2; if mode == 4 { return .None }; .Some(Object { raw: 3 }) }
-    fn radius(v: Object, r: f64) { assert v.raw != 2 && r == 18.0 }
+    fn radius(v: Object, r: f64) {
+        if mode == 8 { assert v.raw == 3 && r == 22.0 }
+        else { assert v.raw != 2 && r == 18.0 }
+    }
     fn mask(v: Object, on: bool) { assert v.raw == 3 && on }
     fn release(v: Object) { assert mode == 4 && v.raw == 2 }
 }
