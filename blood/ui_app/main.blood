@@ -217,6 +217,7 @@ fn window(bell: Option<ui_shell.bell.Bell>, front: Option<view std.sync.Shared<s
     }, { mut s, move m, mut c => s.now = app.device.Now.seconds(); on(mut s, move m, mut c) }) {
         // A host that opens no window would be asked again for ever.
         if r.has_open_error(.Main) { s.end_app(); say("no window could be opened"); return 3 }
+        if r.has_open_error(.Help) && s.desktop_help_failed() { r.invalidate(.Main) }
         if app.device.Panels.dropped() is .Some(b) { let _ = r.send(mut s, .Main, .Image { bytes: b }, on) }
         // First of all: what comes after this rings again.
         if bell is .Some(b) { b.quiet() }
