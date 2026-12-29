@@ -79,7 +79,8 @@ final class HapticFeedbackConstants {
     static final int LONG_PRESS=0, VIRTUAL_KEY=1, CONFIRM=16, CONTEXT_CLICK=6, REJECT=17;
 }
 class Main {
-    boolean finishing, destroyed;
+    boolean finishing, destroyed, shown=true;
+    long displayTurn;
     boolean isFinishing(){return finishing;}
     boolean isDestroyed(){return destroyed;}
 }
@@ -102,13 +103,13 @@ class Phone {
     static boolean accepted;
     boolean post(Runnable job){assert pending==null; if(accepted)pending=job; return accepted;}
 JAVA
-sed -n '/^    static boolean hosts(/p; /^    private static boolean feel(/,/^    }/p' "$here/java/com/vulti/blood/Phone.java" >> Phone.java
+sed -n '/^    static boolean hosts(/p; /^    private static boolean visible(/,/^    }/p; /^    private static boolean feel(/,/^    }/p' "$here/java/com/vulti/blood/Phone.java" >> Phone.java
 cat >>Phone.java <<'JAVA'
     public static void main(String[] args) {
         int[] effects={0,1,16,6,17};
         assert !feel(new byte[]{1});
         for (byte cue=0;cue<effects.length;cue++) {
-            for(int n=0;n<10;n++) {
+            for(int n=0;n<12;n++) {
                 front=new Main();
                 BloodView target=view=new BloodView();
                 target.owner=front;
@@ -125,6 +126,8 @@ cat >>Phone.java <<'JAVA'
                 if(n==7)target.focus=false;
                 if(n==8)target.visible=false;
                 if(n==9)target.enabled=false;
+                if(n==10)front.shown=false;
+                if(n==11){front.shown=false;front.displayTurn++;front.shown=true;}
                 pending.run();
                 pending=null;
                 assert target.effect==(n==0?effects[cue]:-1);
@@ -133,7 +136,7 @@ cat >>Phone.java <<'JAVA'
         assert !feel(new byte[]{}) && !feel(new byte[]{1,2}) && !feel(new byte[]{5});
         accepted=false;
         assert !feel(new byte[]{0}) && pending==null;
-        System.out.println("50 deferred Android callbacks and malformed or unavailable requests passed");
+        System.out.println("60 deferred Android callbacks and malformed or unavailable requests passed");
     }
 }
 JAVA
