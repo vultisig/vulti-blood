@@ -108,10 +108,29 @@ fn tongues() -> str needs { std.sys.Env } {
     let one = (std.sys.Env.var("LC_ALL") ?? "")
     if one.is_empty() { one = (std.sys.Env.var("LC_MESSAGES") ?? "") }
     if one.is_empty() { one = (std.sys.Env.var("LANG") ?? "") }
-    let plain = one[0..one.find(".") ?? one.len()].clone()
+    preferred_locales(one, std.sys.Env.var("LANGUAGE") ?? "")
+}
+
+/// Locale suffixes describe the encoding and modifier, not the region.
+/// Retain region and script so the app can distinguish Chinese variants.
+fn locale_id(id: str) -> str {
+    let at = id.find("@") ?? id.len()
+    let end = std.num.min(at, id.find(".") ?? id.len())
+    let name = id[0..end].clone()
+    if at < id.len() && (name == "zh" || name.starts_with("zh_") || name.starts_with("zh-")) {
+        let modifier = id[at + 1..].lower()
+        if modifier == "hant" || modifier == "traditional" { return "zh-Hant" }
+    }
+    name
+}
+
+fn preferred_locales(one: str, list: str) -> str {
+    let plain = locale_id(one)
     if plain == "C" || plain == "POSIX" { return "" }
-    let list = (std.sys.Env.var("LANGUAGE") ?? "")
-    if list.is_empty() { plain } else { list.replace(":", "\n") }
+    if list.is_empty() { return plain }
+    let names: Vec<str> = []
+    for id in list.split(":") { names.push(locale_id(id)) }
+    std.text.join(names, "\n")
 }
 
 /// As the desktop's file windows write it: thousands, not 1,024.
