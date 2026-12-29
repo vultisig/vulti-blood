@@ -1690,3 +1690,19 @@ All six packet cases passed in native debug and release on patched
 Linux Blood 0.0.25. The relay sources were unchanged and neither
 trace recorded any IP socket calls. The test does not create a
 client, perform the upgrade or log in.
+
+## Associated QR session owner in the offline harness
+
+Use checks/net/iroh/stream/run.sh --server -k 'associated QR'
+with or without --release. The harness checks five method signatures
+against app.link.Link. Its bounded QR table associates each synthetic
+session name and application role with a previously admitted QR stream.
+It rejects sync inputs and duplicate handles or names and drains an
+omitted session through FIN while continuing to serve the others.
+
+Patched Linux Blood 0.0.25 passed two cases in each native mode,
+including a paired frame transfer with real worker threads, path
+reporting, sequence checks, table turnover and denied launch rollback.
+Both traces had zero IP socket calls. The fixture is confined to
+the checks directory. It performs no scanning, association protocol,
+host discovery, provider selection or live app startup.
