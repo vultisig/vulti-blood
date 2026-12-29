@@ -1,0 +1,44 @@
+namespace app.host
+
+test "file settings retain their previous names and absent values" {
+    provide { std.sys.Host, std.os.Libc } {
+        let root = "phone-fixture"
+        assert stored(root, .Flag { key: "toggle" }) is .No
+        assert stored(root, .SetFlag { key: "toggle", on: true }) is .Yes
+        let present: Option<bool> = try std.sys.Fs.exists("phone-fixture/settings/toggle")
+        assert present == .Some(true)
+        assert stored(root, .Flag { key: "toggle" }) is .Yes
+        assert stored(root, .SetFlag { key: "toggle", on: false }) is .Yes
+        assert stored(root, .SetFlag { key: "toggle", on: false }) is .Yes
+        assert stored(root, .Flag { key: "toggle" }) is .No
+        assert stored(root, .Kept { key: "minutes" }) is .No
+        assert stored(root, .Keep { key: "minutes", value: 37 }) is .Yes
+        let text: Option<str> = try std.sys.Fs.read_text("phone-fixture/settings/minutes.n")
+        assert text == .Some("37")
+        assert stored(root, .Kept { key: "minutes" }).text() == "37"
+    }
+}
+
+test "existing item files can be read and replaced through the same app folder" {
+    provide { std.sys.Host, std.os.Libc } {
+        let root = "item-fixture"
+        assert stored(root, .Item { account: "sample" }) is .No
+        assert stored(root, .SetItem { account: "sample", text: "first" }) is .Yes
+        let text: Option<str> = try std.sys.Fs.read_text("item-fixture/items/sample")
+        assert text == .Some("first")
+        assert stored(root, .SetItem { account: "sample", text: "second" }) is .Yes
+        assert stored(root, .Item { account: "sample" }).text() == "second"
+    }
+}
+
+test "a write error is still Failed for an item and No for a setting" {
+    provide { std.sys.Host, std.os.Libc } {
+        let root = "blocked-fixture"
+        assert (try std.sys.Fs.write(root, [])) is .Ok(_)
+        assert stored(root, .SetItem { account: "sample", text: "ignored" }) is .Failed
+        assert stored(root, .Keep { key: "minutes", value: 1 }) is .No
+        assert stored(root, .SetFlag { key: "toggle", on: true }) is .No
+        assert stored(root, .LookCopy { name: "photo", bytes: [7] }) is .No
+        assert stored(root, .Exchange) is .No
+    }
+}

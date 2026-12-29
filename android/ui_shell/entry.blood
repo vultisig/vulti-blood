@@ -21,7 +21,6 @@ struct Droid { front: Front, view: ui.android.Surface<Msg>, kept: u64 }
 struct Kept {
     folder: str
     keys: std.sync.Shared<std.sync.Mutex<app.phone.Held>>
-    table: std.sync.Shared<std.sync.Mutex<app.host.Table>>
     desk: std.sync.Shared<std.sync.Mutex<app.phone.Desk>>
     /// The check of the person that the drawing thread's own ask gave.
     mine: std.sync.Shared<std.sync.Mutex<bool>>
@@ -144,7 +143,6 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
         let kept = match std.hot.try_box_new_shared<Kept>(Kept {
             folder: folder.clone()
             keys: move keys
-            table: std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
             desk: move desk
             mine: std.sync.Shared.new_mutex<bool>(false)
             jobs: move jobs, answers: move answers, late: move late, threads: move threads
@@ -180,7 +178,7 @@ pub fn droid_event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still
 /// One event, with all that the app asks of the phone.
 fn hear(mut k: Kept, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) -> u32 needs { app.link.Link, ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, app.phone.Java } {
     let folder = k.folder.clone()
-    provide { app.phone.Lent(folder.clone()), app.phone.Keystore(k.keys, k.mine, false), app.device.Nowhere, app.device.Png, app.device.Untouched, app.device.Wall, app.phone.Handset(folder.clone(), k.table, k.desk) } {
+    provide { app.phone.Lent(folder.clone()), app.phone.Keystore(k.keys, k.mine, false), app.device.Nowhere, app.device.Png, app.device.Untouched, app.device.Wall, app.phone.Handset(folder.clone(), k.desk) } {
         provide { Lanes(k.jobs, k.answers, k.late) } { std.hot.with_box_mut<Droid, u32>(h, |mut d: Droid| -> u32 { turn(mut d, h, ev, text, still) }) }
     }
 }
@@ -481,7 +479,7 @@ const KEPT: std.hot.BoxKey<Kept> = std.hot.box_key<Kept>()
 const END: u32 = 0
 
 fn ended(move k: Kept) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
-    let Kept { folder: _, keys, table, desk, mine, jobs, answers, late, threads, way, held, logged } = move k
+    let Kept { folder: _, keys, desk, mine, jobs, answers, late, threads, way, held, logged } = move k
     Vec.drain_with(move way) { move w => road.Road.close(move w) }
     held.wipe()
     std.sync.Shared.release_mutex<str>(move logged)
@@ -491,7 +489,6 @@ fn ended(move k: Kept) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
     std.sync.Shared.release_mutex<app.patient.Late>(move late)
     std.sync.Shared.with_mutex<app.phone.Held, ()>(keys, |mut h: app.phone.Held| h.wipe())
     std.sync.Shared.release_mutex<app.phone.Held>(move keys)
-    std.sync.Shared.release_mutex<app.host.Table>(move table)
     std.sync.Shared.with_mutex<app.phone.Desk, ()>(desk, |mut d: app.phone.Desk| d.wipe())
     std.sync.Shared.release_mutex<app.phone.Desk>(move desk)
     std.sync.Shared.release_mutex<bool>(move mine)

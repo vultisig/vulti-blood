@@ -1,5 +1,5 @@
-// What the app asks of an Android phone: its keys (`app.device.Keys`) and the rest (`app.host.Host`), through phone.c and Phone.java. What a
-// phone has nothing for, or what is not written yet, goes on to the stand-in `app.host.Desk`; the README says which that is.
+// Android device services, backed by phone.c, Phone.java and local preferences.
+// Unsupported desktop requests never enter the fixture host.
 namespace app.phone
 
 shareable extern service Java {
@@ -291,8 +291,8 @@ pub fn place(at: Option<(ui.Rect, f32)>) needs { Java } {
     let _ = asked(PLACE, a, [])
 }
 
-/// `root`: the app's folder. `table`: of the stand-in.
-pub layer Handset(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, desk: std.sync.Shared<std.sync.Mutex<Desk>>): app.host.Host needs { Java, std.sys.Fs, std.os.Libc } {
+/// The app and AutoFill use the same on-disk preferences and OS services.
+pub layer Handset(move root: str, desk: std.sync.Shared<std.sync.Mutex<Desk>>): app.host.Host needs { Java, std.sys.Fs, std.os.Libc } {
     fn start(move job: ui_shell.jobs.Job) -> u64 {
         let codes = job is .Code { .. }
         let n = started(move job, root)
@@ -334,7 +334,10 @@ pub layer Handset(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host
             .Version => told(VERSION, [], [])
             .Boot => .Text { text: "${Java.boot()}" }
             .Finder { .. } | .SiteIn { .. } | .OpenAtLogin { .. } | .InstallExtension | .SafariSettings { .. } | .PhonePhoto | .Phone { .. } | .Has { .. } => .No
-            _ => { provide { app.host.Desk(root.clone(), table) } { app.host.Host.now(ask) } }
+            .Flag { .. } | .SetFlag { .. } | .Kept { .. } | .Keep { .. } | .Item { .. } | .SetItem { .. } => app.host.stored(root, ask)
+            // Still clean up any temporary preview left by an older build.
+            .LookGone => yes(app.looks.clear(root))
+            .LookCopy { .. } | .Exchange | .Pasted { .. } | .CameraShot { .. } | .Joins | .Tongue => .No
         }
     }
 }
