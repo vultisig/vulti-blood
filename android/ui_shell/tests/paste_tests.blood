@@ -1,0 +1,77 @@
+namespace app
+
+struct Inner { window: ui.Scene = ui.Scene {} }
+struct Surface { inner: Inner = Inner {}, mode: u32 = 2 }
+fn Surface.typing(v: Surface) -> u32 { v.mode }
+struct Open { live: bool = true }
+fn Open.there(o: Open) -> bool { o.live }
+struct Rows { menu: Option<u64> = .None }
+struct Items { rows: Rows = Rows {} }
+struct App { menu: u64 = 0, items: Items = Items {}, open: Open = Open {} }
+struct Front {
+    presence: Presence = .Visible
+    paste: Option<PasteOffer> = .None
+    s: App = App {}
+    had: Option<u64> = .None
+    said: bool = false
+}
+struct Droid { view: Surface = Surface {}, front: Front = Front {} }
+fn picture_of() {}
+fn heard() {}
+
+fn touch(mut d: Droid, kind: u32, x: i32) -> bool {
+    let e = ui.engine.HostEvent { kind, a: x, b: 0, mods: 0, t_ns: 12 }
+    paste_event(mut d, e)
+}
+
+fn offered() -> Droid {
+    let d = Droid {}
+    assert offer_paste(mut d, Finger { a: 32, b: 0, since: 0 })
+    assert d.view.inner.window.cancelled
+    assert touch(mut d, ui.engine.EV_UP, 32)
+    paste_chosen(mut d, 1, 10)
+    assert d.view.inner.window.reads == 0 && d.front.paste.is_some()
+    move d
+}
+
+test "one explicit tap routes exactly one paste to the original field" {
+    let d = offered()
+    assert touch(mut d, ui.engine.EV_DOWN, 1600)
+    paste_chosen(mut d, 1, 20)
+    assert d.view.inner.window.reads == 0
+    assert touch(mut d, ui.engine.EV_UP, 1600)
+    paste_chosen(mut d, 1, 30)
+    paste_chosen(mut d, 1, 40)
+    assert d.view.inner.window.reads == 1 && d.view.inner.window.routes == 1
+    assert d.front.paste.is_none()
+}
+
+test "no clipboard request when a field changed, hid or locked between choice and dispatch" {
+    for n in 0..7 {
+        let d = offered()
+        assert touch(mut d, ui.engine.EV_DOWN, 1600)
+        assert touch(mut d, ui.engine.EV_UP, 1600)
+        if n == 0 { d.view.inner.window.focus = 2 }
+        if n == 1 { d.view.inner.window.generation += 1 }
+        if n == 2 { d.front.presence = .Deferred }
+        if n == 3 { d.front.s.open.live = false }
+        if n == 4 { d.view.mode = 1 }
+        if n == 5 { d.front.s.menu = 8 }
+        paste_chosen(mut d, if n == 6 { 0 } else { 1 }, 30)
+        assert d.view.inner.window.reads == 0 && d.view.inner.window.routes == 0
+        assert d.front.paste.is_none()
+    }
+}
+
+test "Back, a drag, a release outside and a blur dismiss Paste without reading" {
+    for n in 0..4 {
+        let d = offered()
+        assert touch(mut d, ui.engine.EV_DOWN, 1600)
+        if n == 0 { assert touch(mut d, ui.engine.EV_KEY, 27) }
+        if n == 1 { let _ = touch(mut d, ui.engine.EV_MOVE, 12) }
+        if n == 2 { assert touch(mut d, ui.engine.EV_UP, -16) }
+        if n == 3 { let _ = touch(mut d, ui.engine.EV_BLUR, 0) }
+        paste_chosen(mut d, 1, 30)
+        assert d.view.inner.window.reads == 0 && d.front.paste.is_none()
+    }
+}

@@ -9,7 +9,7 @@ namespace app
 /// `said`: a message came, and a round of work follows it. `sized`: the room is another.
 /// `woken`: when the view will be told to look again, in milliseconds since the phone started; 0: it was not asked. `touched`: when a person last
 /// did something, by the same clock. `lit`: the screen was asked to stay on. `eye`: where the camera's picture was put last. `presence`: whether leaving the app still needs to lock it.
-struct Front { s: App, said: bool = false, sized: bool = false, woken: u64 = 0, touched: u64 = 0, lit: bool = false, eye: Option<ui.Rect> = .None, presence: Presence = .Visible, edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0, finger: Option<Finger> = .None, had: Option<Had> = .None, back: Option<ui.Id> = .None }
+struct Front { s: App, said: bool = false, sized: bool = false, woken: u64 = 0, touched: u64 = 0, lit: bool = false, eye: Option<ui.Rect> = .None, presence: Presence = .Visible, edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0, finger: Option<Finger> = .None, paste: Option<PasteOffer> = .None, had: Option<Had> = .None, back: Option<ui.Id> = .None }
 /// What had the keys as the finger came down, and what the keyboard was open for. A press takes the keys at once; one that turns into a scroll gives them back.
 @derive(Copy) struct Had { focus: ui.Id, typing: u32 }
 /// A finger that is down and has not moved: where, and since when.
@@ -191,6 +191,7 @@ fn typing_now(d: Droid) -> u32 { let own = d.view.typing(); if own != ui.android
 /// A finger was held on something: what a mouse's right button does. Where that opened a menu, the finger's own press is given up, and the phone ticks.
 fn held(mut d: Droid, at: Finger, now: u64) needs { app.phone.Java, ui.WindowHost } {
     if d.front.s.items.rows.menu.is_some() { return }
+    if offer_paste(mut d, at) { app.phone.tick_felt(); return }
     let right = 1u32 << ui.engine.BUTTON_SHIFT
     for kind in [ui.engine.EV_DOWN, ui.engine.EV_UP] { ui.android.route_text_with(mut d.view.inner.window, mut d.front, ui.engine.HostEvent { kind, mods: right, a: at.a, b: at.b, t_ns: now }, [], picture_of, heard) }
     if d.front.s.items.rows.menu.is_none() { return }
@@ -223,12 +224,13 @@ fn phone_edges<M>(mut scene: ui.Scene<M>, mut edge: ui.android.Insets, data: [u8
 fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) -> u32 needs { app.phone.Java, ui.WindowHost, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     d.front.s.now = app.device.Now.seconds()
     if ev.kind == END { d.front.s.end_app(); return 0 }
+    let closing_paste = d.front.paste.is_some()
     phone_motion(mut d.view.inner.window, still)
     d.front.s.still = still
     if ev.kind == ui.android.EV_EXTERNAL {
         match ev.a {
             app.phone.RANG => d.front.s.rang = true
-            app.phone.HIDDEN => { ui.android.cancel(mut d.view.inner.window); d.front.visible(false) }
+            app.phone.HIDDEN => { ui.android.cancel(mut d.view.inner.window); dismiss_paste(mut d.front); d.front.visible(false) }
             app.phone.SHOWN => d.front.visible(true)
             app.phone.HANDS => hand_in(mut d.front.s)
             app.phone.CARDS => tell_cards(d.front.s, text)
@@ -242,6 +244,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
     } else if ev.kind == ui.android.EV_EDGES {
         if phone_edges(mut d.view.inner.window, mut d.front.edge, text) {
             d.front.finger = .None
+            dismiss_paste(mut d.front)
             d.front.sized = true
         }
     } else {
@@ -255,17 +258,20 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
             d.front.sized = true
         }
         if person_input(d.front.presence, ev) { d.front.touched = app.phone.since_start_ms() }
-        // What a finger does. The view says SCROLL or MOVE only once it has gone further than a tap may.
-        if ev.kind == ui.engine.EV_DOWN {
-            // An open menu stays where it opened.
-            if d.front.s.menu == 0 && d.front.s.items.rows.menu.is_none() { d.front.s.touch_x = ev.a.to_f32() / 16.0 - d.front.edge.left; d.front.s.touch_y = ev.b.to_f32() / 16.0 - d.front.edge.top }
-            d.front.had = .Some(Had { focus: d.view.inner.window.eph.focus, typing: typing_now(d) })
-            d.front.finger = .Some(Finger { a: ev.a, b: ev.b, since: app.phone.since_start_ms() })
-        } else if ev.kind == ui.engine.EV_UP || ev.kind == ui.engine.EV_MOVE || ev.kind == ui.engine.EV_SCROLL || ev.kind == ui.engine.EV_BLUR || ev.kind == ui.android.EV_PINCH { d.front.finger = .None }
-        if ev.kind == ui.engine.EV_SCROLL { if d.front.had is .Some(x) { if x.focus != d.view.inner.window.eph.focus && d.front.back.is_none() { d.front.back = .Some(x.focus) } else if d.front.back.is_none() { d.front.had = .None } } }
-        ui.android.route_text_with(mut d.view.inner.window, mut d.front, ev, text, picture_of, heard)
-        if ev.kind == ui.engine.EV_UP && d.front.back.is_none() { d.front.had = .None }
-        if ev.kind == ui.engine.EV_TICK && d.front.finger is .Some(at) { if app.phone.since_start_ms() - at.since >= HOLD_MS { d.front.finger = .None; held(mut d, at, ev.t_ns) } }
+        if !paste_event(mut d, ev) {
+            // What a finger does. The view says SCROLL or MOVE only once it has gone further than a tap may.
+            if ev.kind == ui.engine.EV_DOWN {
+                // An open menu stays where it opened.
+                if d.front.s.menu == 0 && d.front.s.items.rows.menu.is_none() { d.front.s.touch_x = ev.a.to_f32() / 16.0 - d.front.edge.left; d.front.s.touch_y = ev.b.to_f32() / 16.0 - d.front.edge.top }
+                d.front.had = .Some(Had { focus: d.view.inner.window.eph.focus, typing: typing_now(d) })
+                d.front.finger = .Some(Finger { a: ev.a, b: ev.b, since: app.phone.since_start_ms() })
+            } else if ev.kind == ui.engine.EV_UP || ev.kind == ui.engine.EV_MOVE || ev.kind == ui.engine.EV_SCROLL || ev.kind == ui.engine.EV_BLUR || ev.kind == ui.android.EV_PINCH { d.front.finger = .None }
+            if ev.kind == ui.engine.EV_SCROLL { if d.front.had is .Some(x) { if x.focus != d.view.inner.window.eph.focus && d.front.back.is_none() { d.front.back = .Some(x.focus) } else if d.front.back.is_none() { d.front.had = .None } } }
+            ui.android.route_text_with(mut d.view.inner.window, mut d.front, ev, text, picture_of, heard)
+            if ev.kind == ui.engine.EV_UP && d.front.back.is_none() { d.front.had = .None }
+            if ev.kind == ui.engine.EV_TICK && d.front.finger is .Some(at) { if app.phone.since_start_ms() - at.since >= HOLD_MS { d.front.finger = .None; held(mut d, at, ev.t_ns) } }
+        }
+        paste_chosen(mut d, h, ev.t_ns)
     }
     // What does not come from the tree is said right before a frame, and never between two events: it makes the tree stale, and a letter that
     // comes before the next one would be put into the text of before (two of three were lost in fast typing).
@@ -299,7 +305,8 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
     }
     let lit = d.front.s.in_flow() || !(d.front.s.screen is .Locked | .Unlocked)
     if lit != d.front.lit { d.front.lit = lit; app.phone.awake(lit) }
-    if d.front.s.menu != 0 || d.front.s.items.rows.menu.is_some() || d.front.s.asked_over() || d.front.s.sheet != .None || (d.front.s.screen != .Locked && (d.front.s.screen != .Unlocked || !d.front.s.path.is_empty())) { r = r | ui.android.REQ_BACK }
+    if d.front.paste.is_some() || d.front.s.menu != 0 || d.front.s.items.rows.menu.is_some() || d.front.s.asked_over() || d.front.s.sheet != .None || (d.front.s.screen != .Locked && (d.front.s.screen != .Unlocked || !d.front.s.path.is_empty())) { r = r | ui.android.REQ_BACK }
+    if ev.kind == ui.engine.EV_KEY && ev.a == 27 && closing_paste { r = r | ui.android.REQ_HANDLED }
     r
 }
 
@@ -426,7 +433,17 @@ fn sized(mut d: Droid) {
     say_to(mut d, .Size { info })
 }
 
-fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> { let k = move c; f.said = true; on(mut f.s, move m, mut k); move k }
+fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    f.said = true
+    if m is .PhonePaste {
+        if f.paste is .Some(p) { f.paste = .Some(PasteOffer { chosen: true, ..p }) }
+        return move c
+    }
+    dismiss_paste(mut f)
+    let k = move c
+    on(mut f.s, move m, mut k)
+    move k
+}
 
 /// The app inside the bars, the cutout and the keyboard; its colour behind them.
 fn picture_of(f: Front, mut v: ui.View<Msg>) {
@@ -436,6 +453,7 @@ fn picture_of(f: Front, mut v: ui.View<Msg>) {
         // What a screen takes for the window's height is what the keyboard leaves. The root keeps the whole surface.
         v.within(ui.Size { w: std.num.max(f.w - f.edge.left - f.edge.right, 0.0), h: std.num.max(f.h - f.edge.top - f.edge.bottom, 0.0) })
         draw(f.s, mut v)
+        draw_paste(f, mut v, c)
         v.within(ui.Size { w: f.w, h: f.h })
     }
 }

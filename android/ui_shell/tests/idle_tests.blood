@@ -43,3 +43,27 @@ test "hover exit and fling tails are not user input" {
     ev.mods = 0
     assert !person_input(.Visible, ev)
 }
+
+test "Paste requires the same live input, keyboard mode and lock state" {
+    let a = PasteOffer { field: 5, generation: 1, typing: 2, unlocked: true, x: 0.0, y: 0.0 }
+    assert a.current(5, 5, 1, 2, true)
+    assert !a.current(6, 5, 1, 2, true)
+    assert !a.current(5, 6, 1, 2, true)
+    assert !a.current(5, 5, 2, 2, true)
+    assert !a.current(5, 5, 1, 1, true)
+    assert !a.current(5, 5, 1, 2, false)
+    let b = PasteOffer { typing: 0, ..a }
+    assert !b.current(5, 5, 1, 0, true)
+}
+
+test "a hold cannot paste until the next press and release inside the menu" {
+    let a = PasteOffer { field: 5, generation: 1, typing: 1, unlocked: false, x: 0.0, y: 0.0 }
+    let .Some(b) = a.touch(false, true) else { assert false; return }
+    assert !b.chosen && !b.pressed
+    assert b.touch(true, false).is_none()
+    let .Some(c) = b.touch(true, true) else { assert false; return }
+    assert c.pressed && !c.chosen
+    assert c.touch(false, false).is_none()
+    let .Some(d) = c.touch(false, true) else { assert false; return }
+    assert d.chosen
+}

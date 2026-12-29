@@ -39,37 +39,39 @@ index 707da75..b9db06d 100644
  
 --- a/state.blood
 +++ b/state.blood
-@@ -180,4 +180,5 @@
+@@ -180,4 +180,6 @@
      Menu { which: u8 }
      MenuClosed
++    PhonePaste
 +    RowPicked { n: u64 }
      /// The pointer came to a button that opens a menu: where that would be; of a field with choices, that of field `at`.
      MenuAt { x: f32, y: f32, which: u8, at: u64 = 0 }
-@@ -396,4 +397,6 @@
+@@ -396,4 +398,6 @@
      path: Vec<Page> = []
      menu: u8 = 0
 +    touch_x: f32 = 0.0
 +    touch_y: f32 = 0.0
      /// The field whose choices the menu shows.
      choosing: u64 = 0
-@@ -689,4 +692,5 @@
+@@ -689,4 +693,5 @@
  /// Settings and what is reached from it stand in a sheet over the list, 470 wide: how high it is. None: a page of the window.
  fn App.sheet_page(s: App) -> Option<f32> {
 +    if s.words.os.phone() { return .None }
      if s.path.is_empty() || !(s.path[0] == .Settings || s.path[0] is .Sharing { .. } || s.path[0] is .System { .. }) { return .None }
      // The emergency key's form is a screen of its own (`model.screen`), wherever it was asked for.
-@@ -1149,5 +1153,5 @@
+@@ -1149,5 +1154,5 @@
          .Find => { s.path = []; s.finding = true; c.focus(s.search_id()) }
          .Escape => {
 -            if s.menu != 0 { s.menu = 0 }
 +            if s.menu != 0 || s.items.rows.menu.is_some() { s.menu = 0; s.items.rows.menu = .None }
              else if s.sheet != .None { cancel(mut s) }
              else if !s.path.is_empty() { s.up() }
-@@ -1159,5 +1163,10 @@
+@@ -1159,5 +1164,11 @@
              if s.menu == MENU_KIND && s.open.there() { s.ways = try { app.listing.ways(s.open.index)? } catch { app.call.Fault { .. } => [] } }
          }
 -        .MenuClosed => s.menu = 0,
 +        .MenuClosed => { s.menu = 0; s.items.rows.menu = .None }
++        .PhonePaste => ()
 +        .RowPicked { n } => {
 +            let all = row_flat(s)
 +            s.items.rows.menu = .None

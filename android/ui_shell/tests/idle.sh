@@ -31,6 +31,23 @@ echo 'Package { name: "ui", src: "." }' > ui/package.blood
 {
     echo 'namespace app'
     sed -n '/^@derive(Copy, Eq) enum Presence /p; /^fn person_input(/,/^}/p' "$here/../entry.blood"
+    sed -n '/^@derive(Copy) struct Finger /p' "$here/../entry.blood"
 } > app/idle.blood
 cp "$root/blood/ui_app/core/autolock.blood" "$here/idle_tests.blood" app/
+cp "$here/paste_host.blood" ui/
+cp "$here/paste_tests.blood" app/
+sed '/^fn draw_paste(/,$d; s/ needs { ui.WindowHost }//' "$here/../paste.blood" > app/paste.blood
+cat >> ui/engine.blood <<'BLOOD'
+pub fn sync_field_clipboard_in(mut w: ui.Scene, host: u64, ev: HostEvent) {
+    assert host == 1 && ev.kind == EV_KEY && ev.a == 118 && ev.mods == 1
+    w.reads += 1
+}
+BLOOD
+cat >> ui/android.blood <<'BLOOD'
+pub fn cancel(mut w: ui.Scene) { w.cancelled = true }
+pub fn route_text_with<F>(mut w: ui.Scene, mut f: F, ev: ui.engine.HostEvent, text: [u8], draw: || -> (), on: || -> ()) {
+    assert w.reads == 1 && ev.kind == ui.engine.EV_KEY && ev.a == 118 && ev.mods == 1 && text.is_empty()
+    w.routes += 1
+}
+BLOOD
 blood test app
