@@ -9,6 +9,18 @@ cd "$d"
 cat >Test.java <<'JAVA'
 import java.util.Arrays;
 import java.nio.ByteBuffer;
+record Size(int getWidth, int getHeight) {}
+class Surface { static final int ROTATION_90=1, ROTATION_270=3; }
+class Matrix {
+    float x, y, angle, cx, cy;
+    void setScale(float x, float y, float cx, float cy) {
+        this.x=x; this.y=y; this.cx=cx; this.cy=cy;
+    }
+    void postRotate(float angle, float cx, float cy) {
+        assert this.cx==cx && this.cy==cy;
+        this.angle=angle;
+    }
+}
 class Image {
     static class Plane {
         ByteBuffer getBuffer() { return ByteBuffer.wrap(new byte[]{42}); }
@@ -57,8 +69,40 @@ class Eye {
     Eye(long ticket, Came callback) { this.ticket=ticket; came=callback; streaming=true; }
     private void end() { over=true; if (now == this) now=null; }
 JAVA
-sed -n '/^    static void place(long /,/^    }/p; /^    private volatile boolean streaming;/p; /^    static boolean current(long /,/^    }/p; /^    static void stop(Main /,/^    }/p; /^    private final long ticket;/p; /^    static void stop(long /,/^    }/p; /^    private void put(Image /,/^    }/p; /^    interface Came /p; /^    private volatile boolean over;/p; /^    private boolean told;/p; /^    private static volatile Eye now;/p; /^    private static byte\[\] last;/p; /^    private void tell(/p; /^    private void publish(/,/^    }/p' "$src/Eye.java" >>Test.java
+sed -n '
+    /^    private static Matrix previewTransform(/,/^    }/p
+    /^    static void place(long /,/^    }/p
+    /^    private volatile boolean streaming;/p
+    /^    static boolean current(long /,/^    }/p
+    /^    static void stop(Main /,/^    }/p
+    /^    private final long ticket;/p
+    /^    static void stop(long /,/^    }/p
+    /^    private void put(Image /,/^    }/p
+    /^    interface Came /p
+    /^    private volatile boolean over;/p
+    /^    private boolean told;/p
+    /^    private static volatile Eye now;/p
+    /^    private static byte\[\] last;/p
+    /^    private void tell(/p
+    /^    private void publish(/,/^    }/p
+' "$src/Eye.java" >>Test.java
 cat >>Test.java <<'JAVA'
+    static void rotations() {
+        Size sensorSize = new Size(1920, 1080);
+        for (int sensor : new int[]{0,90,180,270}) for (int rotation=0;rotation<4;rotation++) {
+            for (int[] view : new int[][]{{360,640},{640,360},{373,373},{301,601}}) {
+                int w=view[0], h=view[1];
+                Matrix m=previewTransform(w,h,sensorSize,sensor,rotation);
+                assert m.cx==w/2f && m.cy==h/2f && m.angle==-90*rotation;
+                float width=rotation%2==0 ? w*m.x : h*m.y;
+                float height=rotation%2==0 ? h*m.y : w*m.x;
+                boolean portrait=(sensor/90+rotation)%2==1;
+                assert Math.abs(width/height-(portrait ? 9f/16 : 16f/9))<0.0001;
+                assert width+0.001>=w && height+0.001>=h;
+                assert Math.abs(width-w)<0.001 || Math.abs(height-h)<0.001;
+            }
+        }
+    }
     static void frames() {
         byte[] first = {1}, next = {2}, stale = {3}, late = {4};
         int[] replies={0};
@@ -161,7 +205,8 @@ class Test {
     public static void main(String[] args) {
         Phone.requests();
         Eye.frames();
-        System.out.println("Camera permission lifecycle, frame ownership and one-shot completion passed");
+        Eye.rotations();
+        System.out.println("Camera permission, ownership, cancellation and 64 preview orientations passed");
     }
 }
 JAVA
