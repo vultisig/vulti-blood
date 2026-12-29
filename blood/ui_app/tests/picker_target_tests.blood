@@ -1,0 +1,63 @@
+namespace app
+
+const PICKER_LONG_LABEL: str = "A translated label with many words"
+const PICKER_LONG_VALUE: str = "An equally long translated value for a small phone"
+
+fn draw_picker_targets(s: App, mut v: ui.View<Msg>) {
+    let c = app.look.ink(false)
+    let h = if s.words.os.phone() { s.detail_touch() } else { 37.5 }
+    v.col("form", ui.Box {}) { mut v =>
+        for n in 0..2 {
+            v.row("line$n", ui.Box { h: .Fixed { pt: h }, align: .Center }) { mut v =>
+                if n == 0 { pop_up(s, mut v, "pick", "Label", "Work", c, .Tick) }
+                else { pop_up(s, mut v, "pick", PICKER_LONG_LABEL, PICKER_LONG_VALUE, c, .Tick) }
+            }
+        }
+    }
+}
+
+test "phone pickers fit their captions and keep adjacent rows and full accessible names separate" {
+    for os in [app.os.Os.Android, .Ios, .Mac, .Linux, .Windows] {
+        for width in [240.0f32, 320.0, 390.0] {
+            let s = App.new(app.words.Words.english())
+            s.words.os = os
+            s.w = width
+            let room = s.column() - 20.0
+            let scene = ui.Scene.open<Msg>(96, room, 320.0)
+            let sh = ui.FakeShell {}
+            let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_picker_targets)
+            let nodes: Vec<ui.engine.A11yNode> = []
+            let removed: Vec<u64> = []
+            let bytes: Vec<u8> = []
+            let _ = scene.a11y.pack_full(mut nodes, mut removed, mut bytes)
+            for n in 0..2 {
+                let row = ui.key("form").child("line$n")
+                let pick = row.child("pick")
+                let id = pick.child("do")
+                let hit = scene.rect_of(id) ?? ui.Rect.zero()
+                let named: u64 = 0
+                for a in nodes {
+                    if a.id != id.bits { continue }
+                    let full = std.text.from_utf8_slice(bytes[a.label_at.to_u64()..(a.label_at + a.label_len).to_u64()]) ?? ""
+                    assert a.role == 73 && full == (if n == 0 { "Label, Work" } else { "$PICKER_LONG_LABEL, $PICKER_LONG_VALUE" })
+                    named += 1
+                }
+                assert named == 1
+                if !os.phone() {
+                    assert hit.h == 24.0 && scene.rect_of(row.child("name")).is_some()
+                    continue
+                }
+                assert hit == (scene.rect_of(row) ?? ui.Rect.zero()) && hit.w == room
+                let face = pick.child("face")
+                let label = scene.rect_of(face.child("name")) ?? ui.Rect.zero()
+                let value = scene.rect_of(face.child("t")) ?? ui.Rect.zero()
+                let round = scene.rect_of(face.child("round")) ?? ui.Rect.zero()
+                assert label.w > 0.0 && value.w > 0.0 && label.x + label.w <= value.x
+                assert value.x + value.w <= round.x && round.w == 20.0 && round.x + round.w <= room
+                let .Some(button) = scene.control(id) else { assert false; return }
+                assert scene.pick(.Control, hit.x + 1.0, hit.y + 1.0) == .Some(button)
+                assert scene.pick(.Control, hit.x + hit.w - 1.0, hit.y + hit.h - 1.0) == .Some(button)
+            }
+        }
+    }
+}

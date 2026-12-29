@@ -188,14 +188,31 @@ fn name_field(s: App, mut v: ui.View<Msg>, label: str, c: app.look.Ink) {
 }
 
 /// A menu in a form (`Picker`): what is picked, and the round of 20 with its two arrows.
-fn pop_up(mut v: ui.View<Msg>, key: str, label: str, shown: str, c: app.look.Ink, move msg: Msg) {
-    let wide = v.measure_text(shown, app.look.font(app.look.BODY, ui.FACE_REGULAR))
-    v.stack(key, ui.Box.fixed(wide + 48.0, 24.0)) { mut v =>
+fn pop_up(s: App, mut v: ui.View<Msg>, key: str, label: str, shown: str, c: app.look.Ink, move msg: Msg) {
+    let touch = s.detail_touch()
+    let font = app.look.font(app.look.BODY, ui.FACE_REGULAR)
+    let (title, caption, box) = if touch > 0.0 {
+        // The phone's one button covers just this row. Reserve the arrow,
+        // three gaps and its inset before fitting either visible caption.
+        let room = s.room(60.0)
+        let title = app.look.fit(mut v, label, font, room * 0.47)
+        let left = room - v.measure_text(title, font)
+        (title, app.look.fit(mut v, shown, font, left), ui.Box { h: .Fixed { pt: touch } })
+    } else {
+        row_name(mut v, label, c)
+        v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+        ("", shown.clone(), ui.Box.fixed(v.measure_text(shown, font) + 48.0, 24.0))
+    }
+    v.stack(key, box) { mut v =>
         let clear = ui.Color.clear()
         v.button_box("do", shown, .Fill, .Fill, v.style(ui.Style { color: .Some(clear), bg: .Some(clear), hover_bg: .Some(clear), pressed_bg: .Some(clear), radius: 6.0 }), move msg)
         v.describe_role(.PopUpButton); v.describe_name("$label, $shown")
         v.row("face", ui.Box { style: app.look.face_of(mut v), h: .Fill, gap: 12.0, align: .Center, justify: .End, pad: ui.Insets { left: 0.0, top: 0.0, right: 4.0, bottom: 0.0 } }) { mut v =>
-            app.look.say(mut v, "t", shown, app.look.BODY, ui.FACE_REGULAR, c.word)
+            if touch > 0.0 {
+                row_name(mut v, title, c)
+                v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+            }
+            app.look.say(mut v, "t", caption, app.look.BODY, ui.FACE_REGULAR, c.word)
             v.decorative()
             v.row("round", ui.Box { style: v.style(ui.Style { corners: .Circle, bg: .Some(c.track) }), w: .Fixed { pt: 20.0 }, h: .Fixed { pt: 20.0 }, align: .Center, justify: .Center }) { mut v => app.look.symbol_as(mut v, "s", "chevron.up.chevron.down", 10.0, 3u8, c.word) }
         }

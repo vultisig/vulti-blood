@@ -198,7 +198,7 @@ fn draw_detail(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
         }
         if e.totp is .Some(t) { app.look.section(mut v, "totp", "", c) { mut v => code_row(s, mut v, e.id, t, c) } }
         if e.second_factor is .Some(f) { app.look.section(mut v, "factor", "", c) { mut v => plain_row(mut v, "f", s.t("Other two-factor"), if f.detail.is_empty() || factor_name(f.method).is_empty() { "${s.t(factor_name(f.method))}${f.detail}" } else { "${s.t(factor_name(f.method))} · ${f.detail}" }, c) } }
-        app.look.section(mut v, "label", "", c) { mut v => v.row("l", ui.Box { h: .Fixed { pt: VALUE_ROW }, align: .Center }) { mut v => row_name(mut v, s.t("Label"), c); v.spacer("gap", .Fill, .Fixed { pt: 1.0 }); pop_up(mut v, "pick", s.t("Label"), app.listing.label_name(e.label, list_model.LABEL, s.words), c, .Menu { which: MENU_LABEL }); menu_hears(s, mut v, MENU_LABEL, true) } }
+        app.look.section(mut v, "label", "", c) { mut v => v.row("l", ui.Box { h: .Fixed { pt: VALUE_ROW }, align: .Center }) { mut v => pop_up(s, mut v, "pick", s.t("Label"), app.listing.label_name(e.label, list_model.LABEL, s.words), c, .Menu { which: MENU_LABEL }); menu_hears(s, mut v, MENU_LABEL, true) } }
         health_section(s, mut v, e, c)
         use_section(s, mut v, e, c)
         let page = if e.login_url is .Some(u) { login_page.normalize_login_url(u, e.host) } else { Option<str>.None }
@@ -562,9 +562,7 @@ fn login_rows(s: App, mut v: ui.View<Msg>, editing: bool, c: app.look.Ink) {
 /// The login's label, and whether Get finds it.
 fn label_rows(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.row("label", ui.Box { h: .Fixed { pt: VALUE_ROW }, align: .Center }) { mut v =>
-        row_name(mut v, s.t("Label"), c)
-        v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-        pop_up(mut v, "pick", s.t("Label"), app.listing.label_name(s.label, list_model.LABEL, s.words), c, .Menu { which: MENU_LABEL })
+        pop_up(s, mut v, "pick", s.t("Label"), app.listing.label_name(s.label, list_model.LABEL, s.words), c, .Menu { which: MENU_LABEL })
         menu_hears(s, mut v, MENU_LABEL, true)
     }
     row_rule(mut v, "quickline", c)

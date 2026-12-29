@@ -14,10 +14,8 @@ fn factor_asks(method: str) -> str { match method { "sms" => "Phone number", "em
 
 fn factor_rows(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.row("factor", ui.Box { h: .Fixed { pt: VALUE_ROW }, align: .Center }) { mut v =>
-        row_name(mut v, s.t("Method"), c)
-        v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
         let name = if s.factor.is_empty() { s.t("None") } else { s.t(factor_name(s.factor)) }
-        pop_up(mut v, "pick", s.t("Method"), name, c, .Menu { which: MENU_FACTOR })
+        pop_up(s, mut v, "pick", s.t("Method"), name, c, .Menu { which: MENU_FACTOR })
         menu_hears(s, mut v, MENU_FACTOR, true)
     }
     if !s.factor.is_empty() { row_rule(mut v, "l", c); plain(s, mut v, FACTOR, s.t(factor_asks(s.factor)), c) }
