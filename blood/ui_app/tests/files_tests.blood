@@ -150,6 +150,18 @@ test "files: added from the panel into the folder that is open, sealed in the st
         assert w.s.sheet == .None && w.s.items.draft.is_empty() && !w.s.items.busy
         // Its page is open, with what is in it: a reader is told that there is a preview, not its text.
         assert w.s.items.peek == "first line\nsecond line of the made-up letter"
+        // A new blob arrived without navigating away. Reject a late reply
+        // from the former preview while the current file is being read.
+        w.s.items.peek_of = "prior"
+        w.s.items.peek = "the previous preview"
+        app.items.work(mut w.s, .LookAtFile)?
+        assert w.s.items.peek_of == f.blob && w.s.items.peek.is_empty()
+        app.items.land(mut w.s, .Peek { blob: "prior", text: "late" })?
+        assert w.s.items.peek.is_empty()
+        w.settle()
+        assert w.s.items.peek == "first line\nsecond line of the made-up letter"
+        app.items.work(mut w.s, .LookAtFile)?
+        assert !w.s.items.peek.is_empty()
         let u = seen(mut w)
         assert has(u, "AXHeading A letter") && has(u, "AXButton Preview of A letter") && u.contains("On this device") && u.contains("from the lamp") && !u.contains("second line")
         let original = w.s.words.os
