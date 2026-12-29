@@ -10,7 +10,7 @@ import java.io.*;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 class PageTest {
-    static int written, mode, raw, copies, pages, pixels;
+    static int written, mode, raw, copies, pages, pixels, opened;
     static class OsConstants { static int MFD_CLOEXEC, SEEK_SET; }
     static class Os {
         static FileDescriptor memfd_create(String name, int flags) { raw++; return new FileDescriptor(); }
@@ -73,8 +73,10 @@ class PageTest {
             if (mode == 2) throw new IOException();
             file = fd;
         }
+        int getPageCount() { return 3; }
         Page openPage(int n) {
-            assert n == 0;
+            assert n >= 0 && n < 3;
+            opened = n;
             if (mode == 3) throw new IllegalArgumentException();
             pages++;
             return new Page();
@@ -92,20 +94,35 @@ class PageTest {
         }
     }
 JAVA
-sed -n '/^    static final byte NO =/p; /^    private static final byte YES =/p; /^    private static byte\[\] packed(/,/^    }/p; /^    private static byte\[\] plain(/,/^    }/p; /^    private static Bitmap page(/,/^    }/p' "$here/../java/com/vulti/blood/Phone.java" >> PageTest.java
+sed -n '/^    static final byte NO =/p; /^    private static final byte YES =/p; /^    private static byte\[\] packed(/,/^    }/p; /^    private static byte\[\] plain(/,/^    }/p; /^    private static byte\[\] page(/,/^    }/p' "$here/../java/com/vulti/blood/Phone.java" >> PageTest.java
 cat >> PageTest.java <<'JAVA'
     public static void main(String[] args) throws Exception {
         for (mode = 0; mode <= 5; mode++) {
             written = 0;
             try {
-                Bitmap m = page(new byte[3], 2048);
-                assert mode == 0 && pixels == 1;
-                m.recycle();
+                byte[] result = page(new byte[3], 2048, 0);
+                assert mode == 0 && pixels == 0 && opened == 0;
+                assert result.length == 29 && result[0] == 15;
+                assert ByteBuffer.wrap(result).getInt(9) == 3;
             } catch (IOException e) { assert mode == 1 || mode == 2; }
               catch (IllegalArgumentException e) { assert mode == 3; }
               catch (IllegalStateException e) { assert mode == 4; }
               catch (OutOfMemoryError e) { assert mode == 5; }
             assert raw == 0 && copies == 0 && pages == 0 && pixels == 0 : mode;
+        }
+        mode = 0;
+        for (int index : new int[]{1, 2, 3, -1}) {
+            opened = -1;
+            written = 0;
+            byte[] result = page(new byte[3], 2048, index);
+            if (index < 0 || index >= 3) {
+                assert opened == -1 && Arrays.equals(result, new byte[]{NO});
+            } else {
+                assert index == opened && result[0] == PAGE_ARGB;
+                assert ByteBuffer.wrap(result).getInt(9) == 3;
+                assert ByteBuffer.wrap(result).getInt(13) == 0xff0c2238;
+            }
+            assert raw == 0 && copies == 0 && pages == 0 && pixels == 0;
         }
         for (mode = 6; mode <= 8; mode++) {
             pixels++;
@@ -137,7 +154,7 @@ cat >> PageTest.java <<'JAVA'
             if (mode == 14) assert Bitmap.encoded == null;
             else assert Arrays.equals(Bitmap.encoded.toByteArray(), new byte[Bitmap.encoded.size()]);
         }
-        System.out.println("Android host passed 6 PDF cases, 3 ARGB transfers and 6 image encodes");
+        System.out.println("Android host passed 10 PDF cases, 3 ARGB transfers and 6 image encodes");
     }
 }
 JAVA

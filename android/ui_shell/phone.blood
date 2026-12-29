@@ -456,7 +456,12 @@ fn started(move job: ui_shell.jobs.Job, root: str) -> u64 needs { Java, std.sys.
         }
         .Read { image, barcodes: true } => begin(6, big(3200), move image)
         .Pixels { image, side } => begin(6, big(side), move image)
-        .Page { pdf, side } => begin(7, big(side), move pdf)
+        .Page { pdf, side, page } => {
+            if page > 2147483647 { let bytes = move pdf; bytes.zeroize(); return 0 }
+            let request = big(side)
+            request.push_bytes(big4(page))
+            begin(7, move request, move pdf)
+        }
         .Png { pixels } => { let p = move pixels; begin(8, size_of(p), std.mem.replace(mut p.rgba, [])) }
         .Jpeg { pixels } => { let p = move pixels; begin(9, size_of(p), std.mem.replace(mut p.rgba, [])) }
         .Photo { image, most } => begin(10, big(most), move image)
@@ -498,10 +503,12 @@ fn reply_head(b: [u8]) -> Option<(str, u64)> {
 }
 
 fn pixel_reply(b: [u8]) -> bool {
-    if b.len() <= 9 { return false }
+    let head: u64 = if !b.is_empty() && b[0] == 15 { 13 } else { 9 }
+    if b.len() <= head { return false }
+    if head == 13 && (len4(b, 9) == 0 || len4(b, 9) > 2147483647) { return false }
     let w = len4(b, 1)
     let h = len4(b, 5)
-    w > 0 && h > 0 && w <= 16384 && h <= 16384 && b.len() - 9 == w * h * 4
+    w > 0 && h > 0 && w <= 16384 && h <= 16384 && b.len() - head == w * h * 4
 }
 
 /// Android getPixels gives straight-alpha ARGB in sRGB. Draw over white
@@ -566,10 +573,12 @@ fn answered(b: [u8]) -> ui_shell.jobs.Answer {
         8 => .Folder { path: name, bookmark: b[at..].to_vec() }
         9 => .Text { text: name }
         10 => .Bytes { bytes: b[at..].to_vec() }
-        11 | 14 => {
+        11 | 14 | 15 => {
             if !pixel_reply(b) { return .No }
-            let rgba = if b[0] == 14 { argb_over_white(b[9..]) } else { b[9..].to_vec() }
-            .Pixels { pixels: ui_shell.picture.Pixels { width: len4(b, 1), height: len4(b, 5), rgba: move rgba } }
+            let pages = if b[0] == 15 { len4(b, 9) } else { 0 }
+            let raw = if pages > 0 { 13u64 } else { 9u64 }
+            let rgba = if b[0] == 11 { b[raw..].to_vec() } else { argb_over_white(b[raw..]) }
+            .Pixels { pixels: ui_shell.picture.Pixels { width: len4(b, 1), height: len4(b, 5), rgba: move rgba, pages } }
         }
         12 => photo_reply(b)
         _ => .Failed

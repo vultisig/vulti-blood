@@ -28,7 +28,7 @@ namespace ui.engine
 BLOOD
 cat > picture.blood <<'BLOOD'
 namespace ui_shell.picture
-pub struct Pixels { width: u64, height: u64, rgba: Vec<u8> }
+pub struct Pixels { width: u64, height: u64, rgba: Vec<u8>, pages: u64 = 0 }
 BLOOD
 cat > show.blood <<'BLOOD'
 namespace ui_shell.show
