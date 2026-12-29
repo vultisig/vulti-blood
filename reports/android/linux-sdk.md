@@ -43,8 +43,35 @@ including 59 versioned imports. The direct libraries were Android's
 `libandroid`, `libc`, `libdl`, `liblog` and `libm`. The dynamic symbols
 included `JNI_OnLoad` and Blood's Android open, event, close, snapshot and
 reader exports. The resource archive from this assembly was byte-identical
-to the 895-byte SDK result above. No Wear APK was produced. A real watch
-still needs rendering and lifecycle checks. The fixture has no live pairing.
+to the 895-byte SDK result above. The native build ended at the shared
+library. A later size check assembled a private unsigned ZIP from those
+same inputs. No APK was signed or installed.
+
+### Matching Wear package size check
+
+The December 29 follow-up rechecked all twelve Blood source hashes and
+rebuilt the Android host with SDK 36 and D8 for API 28. AAPT2 linked the
+same manifest and empty drawable set. The resource archive matched the
+one from the native build byte for byte.
+
+| Synthetic fixture | Earlier preview at `b08ffc0e` | Updated preview |
+| --- | ---: | ---: |
+| Unsigned ZIP bytes | 1,384,489 | 1,389,459 |
+| Whole ZIP raw DEFLATE level 9 bytes | 743,937 | 746,174 |
+
+The updated ZIP contains the linked manifest and resources (895 bytes
+before assembly), classes.dex (102,464 bytes compressed to 51,884), the
+uncompressed ARM64 library (1,323,640 bytes) and 13,040 additional bytes
+of headers and padding. The local verifier checked every entry against
+its inputs and validated CRCs. SDK `zipalign -c -P 16 -v 4` passed with
+resources.arsc at byte 708 and the library at byte 65,536. The private
+checkpoint retains `size.log`, `size.exit`, `MANIFEST.sha256` and the
+fixture with SHA-256
+`e399ca143e0b83a853eb26b51be12192bcceed2268e8ad1b0439fffce00ce6dd`.
+
+These figures estimate the synthetic presentation only. Actual download
+size, paired operation, rendering and lifecycle checks on hardware remain
+unverified.
 
 ## Camera owner checks at 8e782ad2
 
