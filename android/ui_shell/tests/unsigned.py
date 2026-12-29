@@ -70,17 +70,13 @@ def fixture(tmp):
     return lib, words
 
 
-def check(tmp, tools, mode, library, translations):
+def check(tmp, tools, mode, library):
     if mode == "--unsigned-fixture":
-        library, translations = fixture(tmp)
-    else:
-        library, translations = Path(library), Path(translations)
+        library = tmp / "libapp.so"
     check_call([sys.executable, HERE / "tests/native-library.py", library])
-    packed = tmp / "words.pack"
-    check_call([sys.executable, HERE.parents[1] / "blood/i18n/pack.py", translations, packed])
     phone = tmp / "phone"
-    files = {"classes.dex": phone / "classes.dex", "assets/words.pack": packed,
-             "assets/words/en.json": translations / "en.json", NATIVE: library}
+    files = {"classes.dex": phone / "classes.dex", "assets/words.pack": tmp / "assets/words.pack",
+             "assets/words/en.json": tmp / "assets/words/en.json", NATIVE: Path(library)}
     resources = phone / "resources.ap_"
     unaligned = tmp / "unaligned.zip"
     aligned = tmp / "unsigned.zip"
@@ -106,7 +102,7 @@ def check(tmp, tools, mode, library, translations):
                 for block in iter(lambda: b.read(1024 * 1024), b""):
                     require(a.read(len(block)) == block, f"Changed {name}")
                 require(not a.read(1), f"Trailing bytes in {name}")
-    manifest = xml.parse(HERE / "AndroidManifest.xml").find("application")
+    manifest = xml.parse(tmp / "localized/AndroidManifest.xml").find("application")
     for flag in ("debuggable", "testOnly", "allowBackup", "extractNativeLibs"):
         default = "false" if flag in ("debuggable", "testOnly") else "true"
         require(manifest.get(ANDROID + flag, default) == "false", f"Unsafe manifest {flag}")
@@ -122,7 +118,11 @@ if __name__ == "__main__":
     _, phase, ws, directory, bt, mode, library, words = sys.argv
     if phase == "inputs":
         inputs(Path(ws).resolve(), mode, library, words)
+    elif phase == "resources":
+        if mode == "--unsigned-fixture":
+            _, words = fixture(Path(directory))
+        check_call([sys.executable, HERE / "locales.py", words, directory])
     elif phase == "check":
-        check(Path(directory), Path(bt), mode, library, words)
+        check(Path(directory), Path(bt), mode, library)
     else:
         raise SystemExit("Use tests/sdk.sh")
