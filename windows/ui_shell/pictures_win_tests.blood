@@ -1,11 +1,48 @@
 namespace app.device
 
-test "Windows JPEG never selects the WIC PNG sentinel or accepts invalid quality" {
+test "Windows JPEG bounds include zero quality and reject invalid values" {
     assert jpeg_quality(0.0) == .Some(1)
     assert jpeg_quality(0.001) == .Some(1)
     assert jpeg_quality(0.85) == .Some(85)
     assert jpeg_quality(1.0) == .Some(100)
     for quality in [std.f64.NAN, std.f64.INFINITY, -0.01, 1.01] {
         assert jpeg_quality(quality).is_none()
+    }
+}
+
+test "Windows PNG export keeps upright RGBA on white without altering the source" {
+    let p = ui_shell.picture.Pixels { width: 3, height: 1, rgba: [40,80,120,0,40,80,120,128,40,80,120,255] }
+    defer p.wipe()
+    let .Some(png) = move win_encode(p, .None) else { assert false; return }
+    defer png.zeroize()
+    let .Some(clean) = move ui_shell.picture.plain_png(png) else { assert false; return }
+    defer clean.zeroize()
+    assert std.bytes.eq(png, clean)
+    let sample = image.decode(clean, image.Caps.default())?
+    defer sample.pixels.zeroize()
+    assert sample.w == 3 && sample.h == 1
+    assert std.bytes.eq(sample.pixels, [255,255,255,255,147,167,187,255,40,80,120,255])
+    assert p.rgba[3] == 0 && p.rgba[7] == 128
+}
+
+test "Windows JPEG stays JPEG with no personal metadata at the quality bounds" {
+    let p = ui_shell.picture.Pixels { width: 16, height: 8, rgba: std.Vec.filled(16 * 8 * 4, 255) }
+    defer p.wipe()
+    for q in [0.0f64, 0.001, 0.85, 1.0] {
+        let .Some(bytes) = move win_encode(p, jpeg_quality(q)) else { assert false; return }
+        defer bytes.zeroize()
+        let .Some(clean) = move ui_shell.picture.plain_jpeg(bytes) else { assert false; return }
+        defer clean.zeroize()
+        assert std.bytes.eq(bytes, clean)
+        let .Some(h) = image.probe(clean, image.Caps.default()) else { assert false; return }
+        assert h.format == .Jpeg && h.w == 16 && h.h == 8
+    }
+}
+
+test "Windows export refuses short frames and wide dimensions before narrowing" {
+    for width in [0u64, 2, 16385, 4294967297] {
+        let p = ui_shell.picture.Pixels { width, height: 1, rgba: [0, 0, 0, 255] }
+        defer p.wipe()
+        assert win_encode(p, .None).is_none() && win_encode(p, .Some(90)).is_none()
     }
 }

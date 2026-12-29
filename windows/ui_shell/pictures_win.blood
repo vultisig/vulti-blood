@@ -1,16 +1,15 @@
-// Pictures, a PDF's page and the web on Windows, by c/pictures.c: WIC in the place of Core Image, Windows.Data.Pdf in that of PDFKit, WinHTTP in that of
+// Pictures, a PDF's page and the web on Windows, by c/pictures.c: WIC for decoding and Blood for encoding, Windows.Data.Pdf in that of PDFKit, WinHTTP in that of
 // NSURLSession; and the codes in a picture by ZXing's port (blood/pkg_zxing), as in the released app (QrCodes.kt).
 namespace app.device
 
 pub shareable extern service Codecs {
     fn decoded(b: [u8], side: u64) -> u64 = "vp_pixels"
     fn long(b: [u8]) -> u64 = "vp_longest"
-    fn file(rgba: [u8], w: u32, h: u32, quality: u32) -> u64 = "vp_file"
     fn first_page(b: [u8], side: u64) -> u64 = "vp_page"
     fn web(url: [u8], headers: [u8], most: u64, moved: u32) -> u64 = "vp_web"
     fn stop() = "vp_stop"
     fn board(mut out: [u64]) -> i32 = "vp_board"
-    fn shot(camera: u64) -> u64 = "vk_shot"
+    fn shot(camera: u64, mut size: [u32], mut out: [u8]) -> u64 = "vk_shot"
     fn why() -> u32 = "vp_why"
     fn about(at: u64, mut out: [u64]) = "vp_about"
     fn take(at: u64, mut out: [u8]) = "vp_take"
@@ -34,11 +33,31 @@ fn jpeg_quality(quality: f64) -> Option<u32> {
     .Some(std.num.max(1u32, (quality * 100.0 + 0.5).to_u32()))
 }
 
+// WIC returns opaque, upright sRGB. Keep only those pixels and the
+// dimensions. A raw sample with transparency is composited on white.
+fn win_encode(p: ui_shell.picture.Pixels, jpeg: Option<u32>) -> Option<Vec<u8>> {
+    if p.width == 0 || p.height == 0 || p.width > 16384 || p.height > 16384 { return .None }
+    if p.rgba.len() != 4 * p.width * p.height { return .None }
+    let src = image.Image { w: p.width.to_u32(), h: p.height.to_u32(), pixels: p.rgba.clone() }
+    defer src.pixels.zeroize()
+    for i in 0..(p.width * p.height) {
+        let a = src.pixels[4 * i + 3].to_u32()
+        if a == 255 { continue }
+        for c in 0..3 {
+            let j = 4 * i + c
+            src.pixels[j] = ((src.pixels[j].to_u32() * a + 255 * (255 - a) + 127) / 255).to_u8()
+        }
+        src.pixels[4 * i + 3] = 255
+    }
+    let .Some(quality) = jpeg else { return try { .Some(image.png_encode(src)?) } catch { _ => .None } }
+    try { .Some(image.jpeg_encode(src, quality)?) } catch { _ => .None }
+}
+
 pub layer Wic: ui_shell.picture.Images needs { Codecs } {
     fn pixels(image: [u8], side: u64) -> Option<ui_shell.picture.Pixels> { as_pixels(Codecs.decoded(image, side)) }
     fn longest(image: [u8]) -> Option<u64> { let n = Codecs.long(image); if n == 0 { .None } else { .Some(n) } }
-    fn jpeg(p: ui_shell.picture.Pixels, quality: f64) -> Option<Vec<u8>> { as_file(Codecs.file(p.rgba, p.width.to_u32(), p.height.to_u32(), jpeg_quality(quality)?)) }
-    fn png(p: ui_shell.picture.Pixels) -> Option<Vec<u8>> { as_file(Codecs.file(p.rgba, p.width.to_u32(), p.height.to_u32(), 0)) }
+    fn jpeg(p: ui_shell.picture.Pixels, quality: f64) -> Option<Vec<u8>> { win_encode(p, .Some(jpeg_quality(quality)?)) }
+    fn png(p: ui_shell.picture.Pixels) -> Option<Vec<u8>> { win_encode(p, .None) }
     fn code(image: [u8]) -> Option<Vec<u8>> {
         // The most the camera of a phone gives, not made smaller: a code on a page may be small.
         let p = as_pixels(Codecs.decoded(image, 8192))?
@@ -65,7 +84,18 @@ pub fn pasted() -> app.host.Said needs { Codecs } {
     defer b.zeroize()
     if move vault.text.of_bytes(b) is .Some(t) { .Text { text: move t } } else { .No }
 }
-pub fn shot(camera: ui_shell.camera.Running) -> app.host.Said needs { Codecs } { match move as_file(Codecs.shot(camera.number())) { .Some(bytes) => .Photo { bytes }, .None => .No } }
+pub fn shot(camera: ui_shell.camera.Running) -> app.host.Said needs { Codecs } {
+    let size: [u32; 2] = [0; 2]
+    let empty: Vec<u8> = []
+    let n = Codecs.shot(camera.number(), mut size, mut empty)
+    if n == 0 || n > 8192 * 8192 * 4 { return .No }
+    let rgba = std.Vec.zeroed_u8(n)
+    defer rgba.zeroize()
+    if Codecs.shot(camera.number(), mut size, mut rgba) != n { return .No }
+    let p = ui_shell.picture.Pixels { width: size[0].to_u64(), height: size[1].to_u64(), rgba: std.mem.replace(mut rgba, []) }
+    defer p.wipe()
+    match move win_encode(p, .None) { .Some(bytes) => .Photo { bytes }, .None => .No }
+}
 
 /// Those of a drop and of the clipboard, which are looked at on the thread that asks.
 pub layer Shown: Pictures needs { Codecs } {
