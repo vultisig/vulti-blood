@@ -1,14 +1,14 @@
 # Android host checks on Linux
 
-The run at app commit `42c305b6` used Android toolkit `4e5b53af`, Blood 0.0.25 from `f81cf33e`, std store `e480e909` and OpenJDK 21.0.13. These are component checks with synthetic input. No signing, installation, vault or device was involved.
+The host checks at app commit `f83d613b` used Android toolkit `4e5b53af`, Blood 0.0.25 from `f81cf33e`, std store `e480e909` and OpenJDK 21.0.13. These are component checks with synthetic input. No signing, installation, vault or device was involved.
 
 ## SDK checks
 
-All 17 Java host sources (12 phone, four shared toolkit, one Wear fixture) compiled with Java 17 source and target settings against Android platform 36 revision 2. The compiler reported deprecated API use. The JVM form test returned 45 good and zero bad. The test classes are kept out of the DEX inputs.
+All 17 Java host sources (12 phone, four shared toolkit, one Wear fixture) compiled with Java 17 source and target settings against Android platform 36 revision 2. The compiler reported deprecated API use. The JVM form test returned 45 good and zero bad. The test classes are kept out of the DEX inputs. The JNI check uses the compiled Java descriptors for the nine native methods registered at startup and six static callbacks. A negative test changing the first argument of the phone bridge from int to long failed as expected. This check cannot exercise ART or the JNI calling convention.
 
 | Host | D8 minimum API | Unsigned DEX bytes | Linked resources and manifest bytes |
 | --- | ---: | ---: | ---: |
-| Phone | 31 | 206,752 | 80,954 |
+| Phone | 31 | 208,836 | 80,954 |
 | Wear preview | 28 | 102,228 | 2,013 |
 
 D8 and AAPT2 used Build Tools 36.0.0. The resource column measures the archive from the resource linker. Do not treat the sum as a download size. These checks omit the native Blood library, word packs, signing and final packaging. The Wear fixture has no paired-device session.
@@ -17,7 +17,7 @@ The native source check compiled six arm64 phone objects at API 31 and five Wear
 
 ## Repeat
 
-Use a JDK with the compiler module, an Android SDK containing platform 36 and Build Tools 36.0.0, and the NDK. The two application workspace directories must be empty beforehand. Set `BLOOD_SRC` and `BLOOD_STD_STORE` as in the phone README, and `ANDROID_HOME` and `ANDROID_NDK_HOME` for the local Android tools. Leave emulator overrides unset.
+Use Python 3, a JDK with the compiler and javap modules, an Android SDK containing platform 36 and Build Tools 36.0.0, and the NDK. The two application workspace directories must be empty beforehand. Set `BLOOD_SRC` and `BLOOD_STD_STORE` as in the phone README, and `ANDROID_HOME` and `ANDROID_NDK_HOME` for the local Android tools. Leave emulator overrides unset.
 
 ```sh
 sh android/ui_shell/workspace.sh "$PHONE"
@@ -27,6 +27,21 @@ sh android/ui_shell/tests/native-host.sh "$PHONE" "$WEAR"
 ```
 
 The SDK test uses the phone workspace's toolkit Java sources for both hosts, which matched the Wear preview toolkit in this run. The native test defaults to the NDK's Clang. Set `ANDROID_CLANG` to an absolute compiler path to check another version with the same NDK headers.
+
+## Native library checks
+
+Build the two arm64 libraries from the assembled workspaces. Use absolute paths for the workspaces and leave emulator overrides unset. No APK or signing is required.
+
+```sh
+(cd "$PHONE" && blood build app --emit cdylib --target android-arm64 -o libapp.so)
+(cd "$WEAR" && blood build preview --emit cdylib --target android-arm64 -o libwatch_preview.so)
+python3 android/ui_shell/tests/native-library.py "$PHONE/libapp.so"
+python3 android/ui_shell/tests/native-library.py "$WEAR/libwatch_preview.so"
+```
+
+The check needs GNU readelf and the Linux x86-64 NDK sysroot. It inspects ELF architecture, load segments for 16 KiB pages, the JNI entry and direct dependencies. It compares strong import names with the NDK platform stubs at API 31 for the phone or API 28 for the Wear fixture. Symbol versions, runtime loading of Vulkan, ZIP alignment, renderer behavior and actual device compatibility need separate checks. The raw DEFLATE figure describes only the library. The test packaging script stores the native library without compression.
+
+Two synthetic NDK JNI fixtures at API 28 and 31 passed this ELF check. It rejected four separate invalid samples with a missing JNI entry, wrong architecture, 4 KiB load alignment or extra direct library. The patched Blood compiler linked a separate synthetic arm64 test library. Its target list rejected `android-armv7` before compilation, so this pin does not cover 32-bit Wear devices.
 
 ## Tool downloads
 
