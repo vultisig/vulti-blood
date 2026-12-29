@@ -39,7 +39,9 @@ public class FillActivity extends Activity {
         if (elsewhere = elsewhere()) return;
         if (cards() ? !cardForm() : asks() == null) finish();
     }
-    private boolean cards() { return getIntent().getBooleanExtra(CARDS, false); }
+    // Only the private AutoFill activity handles cards. Its subclasses
+    // include the public Share activity, whose extras can come from any app.
+    private boolean cards() { return getClass() == FillActivity.class && getIntent().getBooleanExtra(CARDS, false); }
 
     /** Read the form Android attached to this request, just as for a login. */
     private boolean cardForm() {
