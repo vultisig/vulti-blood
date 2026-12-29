@@ -26,6 +26,7 @@ echo 'Package { name: "ui", src: "." }' > ui/package.blood
 } > ui/engine.blood
 {
     echo 'namespace ui.android'
+    sed -n '/^pub const TYPING_TEXT:/p' "$ui/android/view.blood"
     sed -n '/^pub const EV_.*: u32 = [0-9]/p' "$ui/android/view.blood" "$ui/android/editor.blood" "$ui/android/access.blood"
 } > ui/android.blood
 {
@@ -38,6 +39,10 @@ cp "$here/paste_host.blood" ui/
 cp "$here/paste_tests.blood" app/
 sed '/^fn draw_paste(/,$d; s/ needs { ui.WindowHost }//' "$here/../paste.blood" > app/paste.blood
 cat >> ui/engine.blood <<'BLOOD'
+pub fn host_clipboard_read(host: u64) -> Option<str> {
+    assert host == 9
+    .Some("synthetic")
+}
 pub fn sync_field_clipboard_in(mut w: ui.Scene, host: u64, ev: HostEvent) {
     assert host == 1 && ev.kind == EV_KEY && ev.a == 118 && ev.mods == 1
     w.reads += 1
