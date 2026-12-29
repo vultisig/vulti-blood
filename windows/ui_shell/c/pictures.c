@@ -120,21 +120,6 @@ uint64_t vp_longest(const uint8_t *b, uint64_t n) {
     COM({ Mem *m = memory(b, n); IWICImagingFactory *f = codecs(); IWICBitmapFrameDecode *p = m && f ? first(f, &m->i) : NULL; UINT w, h; if (p && sized((IWICBitmapSource *)p, &w, &h)) r = max(w, h);
         END(IWICBitmapFrameDecode, p); END(IWICImagingFactory, f); if (m) IStream_Release(&m->i); })
 }
-// The same pixels as a file: a PNG, or with a quality of 1 to 100 a JPEG.
-uint64_t vp_file(const uint8_t *px, uint64_t n, uint32_t w, uint32_t h, uint32_t quality) {
-    if (!w || !h || w > 16384 || h > 16384 || n != (uint64_t)w * h * 4u) return 0;
-    COM({
-        IWICImagingFactory *f = codecs(); Mem *m = memory(NULL, 0); IWICBitmapEncoder *e = NULL; IWICBitmapFrameEncode *p = NULL; IPropertyBag2 *bag = NULL; WICPixelFormatGUID kind = GUID_WICPixelFormat24bppBGR; size_t line = (size_t)w * 3u; uint8_t *row = malloc(line + 4u);
-        bool ok = f && m && row && SUCCEEDED(IWICImagingFactory_CreateEncoder(f, quality ? &GUID_ContainerFormatJpeg : &GUID_ContainerFormatPng, NULL, &e)) && SUCCEEDED(IWICBitmapEncoder_Initialize(e, &m->i, WICBitmapEncoderNoCache)) && SUCCEEDED(IWICBitmapEncoder_CreateNewFrame(e, &p, &bag));
-        if (ok && quality) { PROPBAG2 o = { .pstrName = (LPOLESTR)L"ImageQuality" }; VARIANT v; memset(&v, 0, sizeof(v)); v.vt = VT_R4; v.fltVal = (float)quality / 100.0f; ok = SUCCEEDED(IPropertyBag2_Write(bag, 1, &o, &v)); }
-        ok = ok && SUCCEEDED(IWICBitmapFrameEncode_Initialize(p, bag)) && SUCCEEDED(IWICBitmapFrameEncode_SetSize(p, w, h)) && SUCCEEDED(IWICBitmapFrameEncode_SetPixelFormat(p, &kind)) && IsEqualGUID(&kind, &GUID_WICPixelFormat24bppBGR);
-        for (uint32_t y = 0; ok && y < h; y++) { const uint8_t *s = px + (size_t)y * w * 4u; for (uint32_t x = 0; x < w; x++, s += 4) { row[x * 3u] = s[2]; row[x * 3u + 1u] = s[1]; row[x * 3u + 2u] = s[0]; } ok = SUCCEEDED(IWICBitmapFrameEncode_WritePixels(p, 1, (UINT)line, (UINT)line, row)); }
-        ok = ok && SUCCEEDED(IWICBitmapFrameEncode_Commit(p)) && SUCCEEDED(IWICBitmapEncoder_Commit(e));
-        END(IPropertyBag2, bag); END(IWICBitmapFrameEncode, p); END(IWICBitmapEncoder, e); END(IWICImagingFactory, f); wiped(row, line + 4u);
-        if (ok) { uint8_t *b = malloc((size_t)m->n); if (b) { memcpy(b, m->b, (size_t)m->n); r = given(b, m->n, w, h); } } if (m) IStream_Release(&m->i);
-    })
-}
-
 // ---- What lies on the clipboard. 1: text, UTF-8; 2: a picture, as a file. The answer is the caller's to take. SECRET, both.
 static HANDLE on_board(UINT f, SIZE_T *n) { HANDLE h = GetClipboardData(f); *n = h ? GlobalSize(h) : 0; return *n ? h : NULL; }
 int32_t vp_board(uint64_t *out, uint64_t one) {
