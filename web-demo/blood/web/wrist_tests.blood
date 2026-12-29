@@ -1,0 +1,29 @@
+namespace app.web
+
+test "web watch has one centered invitation action and keeps a way out of Stop" {
+    let s = Wrist { joining: .Ask }
+    let win = ui.Scene.open<Tap>(256, 198.0, 242.0)
+    let sh = ui.FakeShell {}
+    let _ = win.step_with(s, mut sh, ui.OutlineText {}, draw_wrist)
+    let all = ui.key("all")
+    let .Some(r) = win.rect_of(all.child("yes").child("do")) else { assert false; return }
+    assert r.w == 56.0 && r.h == 56.0 && r.x == 71.0
+    let y = r.y + 28.0
+    assert win.pick(.Control, 61.0, y).is_none()
+    assert win.pick(.Control, 137.0, y).is_none()
+    win.input_with(mut s, .Down { x: 99.0, y }, draw_wrist, tapped)
+    assert s.joining == .Ask && !s.helps
+    win.input_with(mut s, .Up { x: 99.0, y }, draw_wrist, tapped)
+    assert s.joining == .Adding && !s.helps
+    s.joining = .Stop
+    s.helps = true
+    win.invalidate()
+    let _ = win.step_with(s, mut sh, ui.OutlineText {}, draw_wrist)
+    let .Some(cancel) = win.rect_of(all.child("stop").child("no")) else { assert false; return }
+    assert cancel.h >= 44.0 && cancel.w >= 44.0
+    let x = cancel.x + 40.0
+    let cy = cancel.y + 24.0
+    win.input_with(mut s, .Down { x, y: cy }, draw_wrist, tapped)
+    win.input_with(mut s, .Up { x, y: cy }, draw_wrist, tapped)
+    assert s.joining == .None && s.helps
+}

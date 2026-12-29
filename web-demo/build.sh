@@ -9,6 +9,10 @@ if [ ! -d "$W/app" ] || [ -z "${KEEP:-}" ]; then VB_FOR=web "$here/../blood/ui_a
 rm -rf "$W/page" "$W/app/web"
 cp -R "$here/blood/page" "$W/page"
 cp -R "$here/blood/web" "$W/app/web"
+# Draw watch status with the same Blood paths as the standalone watch.
+mkdir -p "$W/watch/layout" "$W/watch/view"
+cp "$here"/../watch/layout/*.blood "$W/watch/layout/"
+cp "$here"/../watch/view/*.blood "$W/watch/view/"
 cp "$here"/blood/shell/*.blood "$W/shell/ui_shell/"
 python3 - "$W" <<'P'
 import sys
@@ -21,9 +25,16 @@ if '"page"' not in t:
     t = t.replace('symbols: ["vc_*"', 'symbols: ["vd_*", "vc_*"', 1)
     assert '"page"' in t and '"vd_*"' in t
     f.write_text(t)
+if '"watch_view"' not in t:
+    t = t.replace('        Dep { name: "page", allow_ffi: true }', '        Dep { name: "page", allow_ffi: true }\n        Dep { name: "watch_layout" }\n        Dep { name: "watch_view" }', 1)
+    assert '"watch_view"' in t
+    f.write_text(t)
 f = w / "workspace.blood"
 t = f.read_text()
-if '"page"' not in t: f.write_text(t.replace('"app"] }', '"page", "app"] }'))
+if '"page"' not in t: t = t.replace('"app"] }', '"page", "app"] }')
+if '"watch/view"' not in t: t = t.replace('"page", "app"] }', '"watch/layout", "watch/view", "page", "app"] }')
+assert '"watch/view"' in t and '"watch/layout"' in t
+f.write_text(t)
 P
 cd "$W"
 case $how in --dev) set -- --dev ;; *) set -- --release --opt "${OPT:-z}" ;; esac

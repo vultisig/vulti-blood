@@ -23,11 +23,11 @@ fn white() -> ui.Color { ui.Color.from_rgb(0xFFFFFF, 1.0) }
 pub fn tapped(mut s: Wrist, move t: Tap, move c: ui.Cmds<Tap>) -> ui.Cmds<Tap> {
     match t {
         .Yes => if s.joining == .Ask { s.joining = .Adding; c.after(std.time.Duration { ns: 1200000000 }, .Added) }
-        .No => s.joining = .None
+        .No => if s.joining == .Stop { s.joining = .None }
         .Added => { s.joining = .Done; s.helps = true; c.after(std.time.Duration { ns: 2000000000 }, .Clear) }
         .Clear => if s.joining == .Done { s.joining = .None }
         .More => s.joining = .Stop
-        .Stop => { s.joining = .None; s.helps = false; s.helped = "" }
+        .Stop => if s.joining == .Stop { s.joining = .None; s.helps = false; s.helped = "" }
         .Fade { n } => if n == s.turns { s.helped = "" }
     }
     c
@@ -53,24 +53,40 @@ fn round(mut v: ui.View<Tap>, key: str, name: str, sign: str, back: ui.Color, fr
         v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v => v.system_symbol("s", sign, 26.0, 20.0, 0u8, ui.IconTint.Color { color: front }); v.decorative() }
     }
 }
-fn question(mut v: ui.View<Tap>, line: str, yes: str, sign: str, color: ui.Color, tap: Tap) {
-    words(mut v, line)
+fn status(mut v: ui.View<Tap>, screen: watch_layout.WearScreen) {
+    let side = watch_layout.WEAR_ICON
+    v.canvas("status", ui.Size { w: side, h: side }) { mut g, _ => watch_view.status_icon(mut g, screen) }
+    v.decorative()
+}
+
+fn stop_question(mut v: ui.View<Tap>) {
+    words(mut v, "Stop helping Phone?")
     v.spacer("gap", .Fixed { pt: 1.0 }, .Fixed { pt: 8.0 })
-    v.row("two", ui.Box { w: .Hug, gap: 20.0 }) { mut v =>
-        round(mut v, "no", "Cancel", "xmark", ui.Color.from_rgb(0x333333, 1.0), white(), .No)
-        round(mut v, "yes", yes, sign, color, ui.Color.from_rgb(0x000000, 1.0), tap)
+    let font = ui.Font.aligned(15.0, ui.FACE_SEMIBOLD, .Center)
+    v.row("stop", ui.Box { w: .Hug, gap: 10.0 }) { mut v =>
+        let cancel = v.style(ui.Style { font, corners: .Capsule, bg: .Some(ui.Color.from_rgb(0x333333, 1.0)), color: .Some(white()) })
+        let stop = v.style(ui.Style { font, corners: .Capsule, bg: .Some(ui.Color.from_rgb(0xAC2721, 1.0)), color: .Some(white()) })
+        v.button_box("no", "Cancel", .Fixed { pt: 80.0 }, .Fixed { pt: 48.0 }, cancel, .No)
+        v.button_box("yes", "Stop", .Fixed { pt: 80.0 }, .Fixed { pt: 48.0 }, stop, .Stop)
     }
 }
 
 pub fn draw_wrist(s: Wrist, mut v: ui.View<Tap>) {
     v.col("all", ui.Box { h: .Fill, align: .Center, justify: .Center, gap: 8.0, pad: ui.Insets.xy(12.0, 24.0), style: v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0x000000, 1.0)) }) }) { mut v =>
         match s.joining {
-            .Ask => question(mut v, "Help Phone unlock?", "Be a co-signer", "checkmark", gold(), .Yes)
+            .Ask => {
+                words(mut v, "Help Phone unlock?")
+                v.spacer("gap", .Fixed { pt: 1.0 }, .Fixed { pt: 8.0 })
+                round(mut v, "yes", "Be a co-signer", "checkmark", ui.Color.from_rgb(0x16653A, 1.0), white(), .Yes)
+            }
             .Adding => words(mut v, "Adding")
-            .Done => { sign(mut v, "checkmark.circle.fill", gold()); words(mut v, "Added") }
-            .Stop => question(mut v, "Stop helping Phone?", "Stop", "stop.fill", ui.Color.from_rgb(0xFF453A, 1.0), .Stop)
+            .Done => { status(mut v, .Ready); words(mut v, "Added") }
+            .Stop => stop_question(mut v)
             .None => {
-                sign(mut v, if s.helps { "checkmark.shield.fill" } else { "key.fill" }, gold())
+                if !s.helps { sign(mut v, "key.fill", gold()) }
+                else if s.helped == "Unlocked" { status(mut v, .Unlocked) }
+                else if s.helped == "Code sent" { status(mut v, .CodeSent) }
+                else { status(mut v, .Ready) }
                 words(mut v, if !s.helps { "Add on your phone" } else if s.helped.is_empty() { "Ready" } else { s.helped })
                 if s.helps { v.stack("more", ui.Box.fixed(60.0, 30.0)) { mut v =>
                     v.button_box("do", "Stop being a co-signer", .Fill, .Fill, v.style(ui.Style { color: .Some(ui.Color.clear()) }), .More)
