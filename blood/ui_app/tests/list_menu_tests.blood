@@ -137,3 +137,19 @@ test "vault symbols give narrow menu rows one touch target and a visible checkma
         assert scene.pick(.Control, g.x+g.w*0.5, g.y+g.h*0.5) == .Some(id)
     }
 }
+
+test "phone move choices keep their press with the original source and destination" {
+    let root: Option<Msg> = .Some(.Items { msg: .MoveTo { id: "a", folder: "" } })
+    let files: Option<Msg> = .Some(.Items { msg: .MoveTo { id: "a", folder: "Files" } })
+    let other: Option<Msg> = .Some(.Items { msg: .MoveTo { id: "a", folder: "Other" } })
+    let changed: Option<Msg> = .Some(.Items { msg: .MoveTo { id: "b", folder: "Files" } })
+    let target = row_choice_press(true, 1, files)
+    assert target == row_choice_press(true, 1, files)
+    assert target != row_choice_press(true, 1, root)
+    assert target != row_choice_press(true, 1, other)
+    assert target != row_choice_press(true, 1, changed)
+    assert target != row_choice_press(true, 2, files)
+    assert row_choice_press(true, 1, .None) == "h1"
+    assert row_choice_press(false, 1, files) == "h1"
+    assert row_choice_press(false, 1, other) == "h1"
+}
