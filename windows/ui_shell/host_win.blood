@@ -55,6 +55,11 @@ fn asked(what: u32, text: str, a: i64) -> Option<str> needs { Win32 } {
     if n < 0 { .None } else { .Some((std.text.from_utf8_slice(out[0..n.to_u64()]) ?? "").clone()) }
 }
 fn count(what: u32, text: str, a: i64) -> i64 needs { Win32 } { let out: [u8; 8] = [0; 8]; Win32.say(what, std.bytes.of_str(text), a, mut out) }
+/// On the worker, never while drawing or polling a window.
+pub fn recycle(path: str) -> ui_shell.jobs.Answer needs { Win32 } {
+    if path.is_empty() || path.contains("\0") { return .No }
+    if count(TRASH, path, 0) >= 0 { .Yes } else { .No }
+}
 fn text_of(t: Option<str>) -> Said { if t is .Some(x) { if x.is_empty() { .No } else { .Text { text: x.clone() } } } else { .No } }
 fn said_yes(b: bool) -> Said { if b { .Yes } else { .No } }
 /// The web and mail alone, and no sign that would make something else of it (NativeHost.kt `OpenTarget.refuse`).
@@ -77,7 +82,6 @@ pub layer Windows(root: str, table: std.sync.Shared<std.sync.Mutex<Table>>, pane
             .Save { name, bytes } => shown(panels, Win32.panel(SAVE_PANEL, [], [], std.bytes.of_str(name), [], bell), false, 0, .Some(move bytes))
             // The released app has no library of photos here: its own panel, for several.
             .Photos { most } => shown(panels, Win32.panel(PHOTOS_PANEL, [], [], [], [], bell), false, most, .None, true)
-            .Trash { path } => put_by(table, if count(TRASH, path, 0) >= 0 { .Yes } else { .No })
             j => if app.hands_win.is_ours(j) { app.hands_win.start(line, desk, move j) } else { by_desk(root, table, move j) }
         }
     }

@@ -99,3 +99,21 @@ test "Windows panel save stays on the original ticket and can be cancelled befor
     discard(move r.task)
     assert desk.with_mutex({ mut d => d.left.is_empty() && d.came.is_empty() })
 }
+
+test "Windows file operations take the worker route and an abandoned recycle stays unclaimed" {
+    let line = std.sync.Shared.new<std.sync.Channel<Asked>>(std.sync.Channel.new<Asked>(1))
+    let desk = std.sync.Shared.new_mutex<Desk>(Desk {})
+    defer let_go(move line, move desk)
+    assert is_ours(.Where { bookmark: [] })
+    assert is_ours(.Write { bookmark: [], name: "sample.bin", bytes: [] })
+    let job = ui_shell.jobs.Job.Trash { path: "synthetic" }
+    assert is_ours(job)
+    let n = start(line, desk, move job)
+    assert n != 0
+    leave(line, desk, n)
+    let one: Option<Asked> = .None
+    line.with { c => if move c.try_recv() is .Ok(a) { one = .Some(move a) } }
+    let .Some(request) = move one else { assert false; return }
+    assert request.n == n && !claim(desk, n, false)
+    discard(move request.task)
+}

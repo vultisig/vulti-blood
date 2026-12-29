@@ -99,9 +99,12 @@ int64_t vw_say(uint32_t what, const uint8_t *text, uint64_t n, int64_t a, uint8_
     case TRASH: {
         size_t k = wcslen(t); wchar_t *two = calloc(k + 2, sizeof(*two)); if (!two) break;
         for (size_t i = 0; i < k; i++) two[i] = t[i] == L'/' ? L'\\' : t[i];
+        // The desktop worker does not inherit the window's COM apartment.
+        HRESULT com = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+        if (FAILED(com)) { free(two); break; }
         SHFILEOPSTRUCTW op = { .wFunc = FO_DELETE, .pFrom = two, .fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT };
         r = SHFileOperationW(&op) == 0 && !op.fAnyOperationsAborted && GetFileAttributesW(two) == INVALID_FILE_ATTRIBUTES ? 0 : -1;
-        free(two); break; }
+        CoUninitialize(); free(two); break; }
     }
     free(t); return r;
 }
