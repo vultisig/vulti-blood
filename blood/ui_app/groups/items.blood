@@ -453,7 +453,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .SayTimes => app.say_times(mut s),
         .CodePicked => app.code_picked(mut s),
         .GetDecoy => s.look_up(true),
-        .CameraSettings { turn } => if s.camera_settings_live(turn) { let _ = app.host.Host.now(.CameraSettings) }
+        .CameraSettings { turn } => app.open_camera_settings(mut s, turn),
         .Shutter { turn } => app.shutter(mut s, turn)?,
         .PasteCode => app.paste_code(mut s)?,
         // `App.hear` of this turn does it.
