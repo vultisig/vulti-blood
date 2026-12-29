@@ -2,6 +2,30 @@
 
 The host checks at app commit `bb473657` used Android toolkit `4e5b53af`, Blood 0.0.25 from `f81cf33e`, std store `e480e909` and OpenJDK 21.0.13. These are component checks with synthetic input. No signing, installation, vault or device was involved.
 
+## Keyboard navigation on Android toolkit `8b779f47`
+
+The Android View and NativeActivity now forward keyboard Home, End,
+Page Up and Page Down to the existing Blood handlers. Both recording
+tests failed against the old host and passed after the mapping change.
+The Java test checked the focused editor and system Home. The C23 test
+covered key down, repeat, release and system keys in its existing mock
+host. The constants match SDK 36, NDK r29 and Blood's host ABI.
+
+On Linux, the SDK check passed 45 form cases, nine JNI registrations
+and six callback descriptors. NDK r29 compiled six API 31 phone objects
+and five API 28 preview objects for arm64. Both DEX files grew by
+64 bytes when staged with this toolkit. The resource sizes stayed
+unchanged. The earlier linked library and ZIP measurements below
+remain specific to their recorded revisions.
+
+| Host staged with `8b779f47` | Unsigned DEX bytes | Manifest and resources bytes |
+| --- | ---: | ---: |
+| Phone | 221,048 | 82,929 |
+| Wear preview | 102,528 | 895 |
+
+Hardware keyboard navigation and native editor focus on device
+remain unverified.
+
 ## Wear status icons in Blood
 
 With Android toolkit `76356bef`, patched Blood 0.0.25 (`f81cf33e`, store

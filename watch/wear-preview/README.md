@@ -33,7 +33,7 @@ Blood view draws each status icon without an Android drawable.
 ## Linux checks
 
 Use the matching Blood 0.0.25 compiler, std store and local toolkit clone.
-The source workspace defaults to toolkit commit `76356bef`. These checks
+The source workspace defaults to toolkit commit `8b779f47`. These checks
 do not require an Android SDK, an APK, credentials or a device.
 
 ```sh
