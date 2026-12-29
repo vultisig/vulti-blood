@@ -2,6 +2,30 @@
 
 The host checks at app commit `bb473657` used Android toolkit `4e5b53af`, Blood 0.0.25 from `f81cf33e`, std store `e480e909` and OpenJDK 21.0.13. These are component checks with synthetic input. No signing, installation, vault or device was involved.
 
+## Phone feedback and updated Android symbols
+
+The SDK 36 rerun included Android toolkit `8b779f47`, the drawable
+changes in `1c12ff68` and haptic dispatch in `1baedfce`. The earlier
+measurements below predate these changes. The 45 form checks, nine
+JNI registrations and six callback descriptors passed. The unsigned
+132-entry ZIP passed content and 16 KiB alignment checks. This used
+a synthetic JNI stub and test translations, so it gives no full
+download size or device performance estimate.
+
+| Fixture | DEX, bytes | Linked resources and manifest, bytes |
+| --- | ---: | ---: |
+| Phone with English and German | 221,588 | 84,743 |
+| Wear preview | 102,528 | 895 |
+
+`python3 android/ui_shell/tests/catalogs.py` linked and verified
+84,322, 84,779 and 84,851 bytes for one, four and eleven supported
+languages respectively.
+
+`sh android/ui_shell/tests/feedback.sh` passed two Blood tests and
+50 synthetic host checks. The recordings cover disabled and inactive
+states, malformed requests and loss of focus before dispatch. Actual
+haptic effects, OEM mappings and the system preference still need a phone.
+
 ## App language selection on Android 13 and later
 
 When language tables are supplied, `android/ui_shell/locales.py` stages

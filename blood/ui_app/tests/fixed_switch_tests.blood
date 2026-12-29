@@ -1,0 +1,46 @@
+namespace app
+
+const FIXED_SWITCH_LABEL: str = "A synthetic long name that must stay readable even on the narrow share list"
+
+fn draw_fixed_switch(s: App, mut v: ui.View<Msg>) {
+    v.stack("share", ui.Box { h: .Fixed { pt: SWITCH_ROW } }) { mut v =>
+        toggle(s, mut v, "t", FIXED_SWITCH_LABEL, false, .Tick, true, true)
+    }
+}
+
+test "phone share rows retain the switch track, virtual height and full action name" {
+    for os in [app.os.Os.Android, .Ios] {
+        for width in [240.0f32, 320.0, 390.0] {
+            let s = App.new(app.words.Words.english())
+            s.words.os = os
+            s.w = width
+            let room = s.column() - 20.0
+            let scene = ui.Scene.open<Msg>(48, room, 320.0)
+            let sh = ui.FakeShell {}
+            let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_fixed_switch)
+            let key = ui.key("share").child("t")
+            let action = key.child("action")
+            let hit = scene.rect_of(action) ?? ui.Rect.zero()
+            let track = scene.rect_of(key.child("face").child("switch")) ?? ui.Rect.zero()
+            let label = scene.rect_of(key.child("face").child("t")) ?? ui.Rect.zero()
+            assert hit.h == SWITCH_ROW && hit.w == room
+            assert label.w > 0.0 && label.x + label.w <= track.x
+            assert label.h > 0.0 && label.y >= hit.y && label.y + label.h <= hit.y + hit.h
+            assert track.w == 36.0 && track.x + track.w <= room
+            let .Some(button) = scene.control(action) else { assert false; return }
+            assert scene.pick(.Control, track.x + 1.0, track.y + 1.0) == .Some(button)
+            let nodes: Vec<ui.engine.A11yNode> = []
+            let removed: Vec<u64> = []
+            let bytes: Vec<u8> = []
+            let _ = scene.a11y.pack_full(mut nodes, mut removed, mut bytes)
+            let count: u64 = 0
+            for n in nodes {
+                if n.id != action.bits { continue }
+                let name = std.text.from_utf8_slice(bytes[n.label_at.to_u64()..(n.label_at + n.label_len).to_u64()]) ?? ""
+                assert name == FIXED_SWITCH_LABEL && n.role == 9 && (n.flags & ui.CHECKED) == 0
+                count += 1
+            }
+            assert count == 1
+        }
+    }
+}
