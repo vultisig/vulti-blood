@@ -120,24 +120,37 @@ uint64_t vp_longest(const uint8_t *b, uint64_t n) {
     COM({ Mem *m = memory(b, n); IWICImagingFactory *f = codecs(); IWICBitmapFrameDecode *p = m && f ? first(f, &m->i) : NULL; UINT w, h; if (p && sized((IWICBitmapSource *)p, &w, &h)) r = max(w, h);
         END(IWICBitmapFrameDecode, p); END(IWICImagingFactory, f); if (m) IStream_Release(&m->i); })
 }
-// ---- What lies on the clipboard. 1: text, UTF-8; 2: a picture, as a file. The answer is the caller's to take. SECRET, both.
+// ---- What lies on the clipboard. 1: text, UTF-8; 2: an image file, 3: a DIB with room for its file header. The answer is the caller's to take. SECRET, both.
 static HANDLE on_board(UINT f, SIZE_T *n) { HANDLE h = GetClipboardData(f); *n = h ? GlobalSize(h) : 0; return *n ? h : NULL; }
 int32_t vp_board(uint64_t *out, uint64_t one) {
-    if (one != 1) return 0; *out = 0; bool open = false; for (int i = 0; i < 10 && !(open = OpenClipboard(NULL)); i++) Sleep(10); if (!open) return 0;
-    SIZE_T n = 0; int32_t kind = 0; UINT png = RegisterClipboardFormatW(L"PNG"); HANDLE h = on_board(CF_UNICODETEXT, &n);
+    if (one != 1) return 0;
+    *out = 0;
+    bool open = false;
+    for (int i = 0; i < 10 && !(open = OpenClipboard(NULL)); i++) Sleep(10);
+    if (!open) return 0;
+    SIZE_T n = 0; int32_t kind = 0; HANDLE h = on_board(CF_UNICODETEXT, &n);
     if (h) {
         const wchar_t *w = GlobalLock(h); size_t k = 0; if (w) { while (k < n / 2 && w[k]) k++; int m = k && k < 1u << 20 ? WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, w, (int)k, NULL, 0, NULL, NULL) : 0;
             uint8_t *b = m > 0 ? malloc((size_t)m) : NULL; if (b) { WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, w, (int)k, (char *)b, m, NULL, NULL); *out = given(b, (uint64_t)m, 0, 0); kind = *out ? 1 : 0; } GlobalUnlock(h); }
-    } else if ((h = on_board(png, &n))) {
-        const uint8_t *p = GlobalLock(h); uint8_t *b = p && n < 1u << 28 ? malloc(n) : NULL; if (b) { memcpy(b, p, n); *out = given(b, n, 0, 0); kind = *out ? 2 : 0; } if (p) GlobalUnlock(h);
-    } else if ((h = on_board(CF_DIB, &n)) && n >= sizeof(BITMAPINFOHEADER) && n < 1u << 28) {
-        // A bitmap's file is this with 14 bytes before it.
-        const BITMAPINFOHEADER *p = GlobalLock(h); uint8_t *b = p ? malloc(n + 14) : NULL;
-        if (b) {
-            uint32_t colours = p->biClrUsed ? p->biClrUsed : p->biBitCount <= 8 ? 1u << p->biBitCount : 0, at = 14u + p->biSize + colours * 4u + (p->biSize == 40 && p->biCompression == BI_BITFIELDS ? 12u : 0u); uint32_t all = (uint32_t)n + 14u;
-            memset(b, 0, 14); b[0] = 'B'; b[1] = 'M'; memcpy(b + 2, &all, 4); memcpy(b + 10, &at, 4); memcpy(b + 14, p, n); *out = given(b, n + 14, 0, 0); kind = *out ? 2 : 0;
+    } else {
+        // A browser or editor may provide only its registered format.
+        const wchar_t *names[] = {L"PNG", L"image/png", L"JFIF", L"image/jpeg", L"GIF", L"image/gif"};
+        const size_t count = sizeof(names) / sizeof(names[0]);
+        for (size_t i = 0; i < count + 2 && !kind; i++) {
+            UINT f = i < count ? RegisterClipboardFormatW(names[i]) : i == count ? CF_DIB : CF_DIBV5;
+            if (!f || !(h = on_board(f, &n)) || n >= 1u << 28) continue;
+            const uint8_t *p = GlobalLock(h);
+            if (!p) continue;
+            size_t extra = i < count ? 0 : 14;
+            uint8_t *b = malloc(n + extra);
+            if (b) {
+                if (extra) memset(b, 0, extra);
+                memcpy(b + extra, p, n);
+                *out = given(b, n + extra, 0, 0);
+                if (*out) kind = extra ? 3 : 2;
+            }
+            GlobalUnlock(h);
         }
-        if (p) GlobalUnlock(h);
     }
     CloseClipboard(); return kind;
 }

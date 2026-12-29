@@ -46,3 +46,52 @@ test "Windows export refuses short frames and wide dimensions before narrowing" 
         assert win_encode(p, .None).is_none() && win_encode(p, .Some(90)).is_none()
     }
 }
+
+fn board_sample(len: u64, dib: u32, bits: u16, compression: u32) -> Vec<u8> {
+    let b = std.Vec.zeroed_u8(len)
+    std.bytes.store_u32_le_slice(mut b, 14, dib)
+    std.bytes.store_u32_le_slice(mut b, 18, 1)
+    std.bytes.store_u32_le_slice(mut b, 22, 1)
+    std.bytes.store_u16_le_slice(mut b, 26, 1)
+    std.bytes.store_u16_le_slice(mut b, 28, bits)
+    std.bytes.store_u32_le_slice(mut b, 30, compression)
+    move b
+}
+
+test "Windows clipboard reconstructs a BMP from a DIB without changing its pixels" {
+    let b = board_sample(58, 40, 24, 0)
+    defer b.zeroize()
+    b[54] = 30
+    b[55] = 20
+    b[56] = 10
+    assert board_bitmap(mut b)
+    assert std.bytes.load_u32_le(b, 2) == 58 && std.bytes.load_u32_le(b, 10) == 54
+    let sample = image.decode(b, image.Caps.default())?
+    defer sample.pixels.zeroize()
+    assert sample.w == 1 && sample.h == 1 && std.bytes.eq(sample.pixels, [10,20,30,255])
+}
+
+test "Windows clipboard offsets include indexed palettes and only external bit masks" {
+    for (dib, bits, mode, at) in [(40u32,1u16,0u32,62u64), (40,16,3,66), (40,32,6,70), (124,32,3,138)] {
+        let b = board_sample(at + 4, dib, bits, mode)
+        defer b.zeroize()
+        assert board_bitmap(mut b)
+        assert std.bytes.load_u32_le(b, 10).to_u64() == at
+    }
+}
+
+test "Windows clipboard refuses impossible palette sizes, short headers and linked profiles" {
+    let b = board_sample(142, 124, 32, 3)
+    defer b.zeroize()
+    assert !board_bitmap(mut b[0..42])
+    assert !board_bitmap(mut b[0..138])
+    std.bytes.store_u32_le_slice(mut b, 70, 0x4c494e4b)
+    assert !board_bitmap(mut b)
+    std.bytes.store_u32_le_slice(mut b, 70, 0)
+    std.bytes.store_u32_le_slice(mut b, 46, 0xffffffff)
+    assert !board_bitmap(mut b)
+    std.bytes.store_u32_le_slice(mut b, 14, 40)
+    std.bytes.store_u32_le_slice(mut b, 46, 3)
+    std.bytes.store_u16_le_slice(mut b, 28, 1)
+    assert !board_bitmap(mut b)
+}
