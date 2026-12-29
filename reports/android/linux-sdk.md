@@ -2,6 +2,33 @@
 
 The host checks at app commit `bb473657` used Android toolkit `4e5b53af`, Blood 0.0.25 from `f81cf33e`, std store `e480e909` and OpenJDK 21.0.13. These are component checks with synthetic input. No signing, installation, vault or device was involved.
 
+## Screen-on lifetime and camera callbacks
+
+At `79cc8821`, SDK 36 produced a 221,744-byte phone DEX, up 156 bytes
+from the feedback check below. The English and German resource table
+with its manifest stayed at 84,743 bytes. Wear remained at 102,528
+and 895 bytes. The 45 form cases, nine JNI registrations and six
+callback descriptors passed. The synthetic 132-entry ZIP passed both
+the content and 16 KiB alignment checks. It used a 3,176-byte JNI
+test stub, so these figures do not measure the complete app.
+
+`sh android/ui_shell/tests/awake.sh [scratch-parent]` passed two Blood
+tests and a recording Java host. They check the OS request bytes,
+failed display requests, hidden and detached windows, rotation,
+stop and resume, delayed requests after Activity replacement and
+invalid input. `sh android/ui_shell/tests/launch.sh` passed both
+orders of startup and view attachment. Confirm on a device that
+a visible setup screen reacquires the window flag on resume and
+that an idle list can time out.
+
+The Android card and ID camera actions in `fb848f68` reuse the
+existing Camera2 binding. [Camera and device checks](ui-plan.md)
+describe their synthetic coverage. For image gestures,
+`sh android/ui_shell/tests/preview.sh "$W" [scratch-parent]` passed
+14 tests at `c48a554f`. The headless gallery fixture uses both
+Android and iOS layouts. Check the real native gestures on each OS,
+including taps beside the image, page changes and interruptions.
+
 ## Phone feedback and updated Android symbols
 
 The SDK 36 rerun included Android toolkit `8b779f47`, the drawable
