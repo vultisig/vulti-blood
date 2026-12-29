@@ -17,6 +17,7 @@ install -m 0755 "$app" "$o/bin/$name"; install -m 0755 "$helpers/vulti-mcp" "$he
 install -m 0644 "$wgpu" "$o/lib/libwgpu_native.so"; strip --strip-unneeded "$o/lib/libwgpu_native.so"
 strip "$o/bin/$name" "$o/bin/vulti-mcp" "$o/bin/vulti-native-host"
 patchelf --set-rpath '$ORIGIN/../lib' "$o/bin/$name"
+python3 "$here/renderer.py" "$o/bin/$name" "$o/lib/libwgpu_native.so"
 # The app checks words/ to locate installed resources, then falls back
 # from each individual JSON file to its translation in words.pack.
 test -d "$res/words" || { echo "missing words directory" >&2; exit 1; }
