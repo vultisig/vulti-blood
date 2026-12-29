@@ -36,12 +36,6 @@ index 1c1a130..93ec534 100644
 +    touch_y: f32 = 0.0
      /// The field whose choices the menu shows.
      choosing: u64 = 0
-@@ -689,4 +693,5 @@
- /// Settings and what is reached from it stand in a sheet over the list, 470 wide: how high it is. None: a page of the window.
- fn App.sheet_page(s: App) -> Option<f32> {
-+    if s.words.os.phone() { return .None }
-     if s.path.is_empty() || !(s.path[0] == .Settings || s.path[0] is .Sharing { .. } || s.path[0] is .System { .. }) { return .None }
-     // The emergency key's form is a screen of its own (`model.screen`), wherever it was asked for.
 @@ -1149,5 +1154,5 @@
          .Find => { s.path = []; s.finding = true; c.focus(s.search_id()) }
          .Escape => {
@@ -62,56 +56,6 @@ index 1c1a130..93ec534 100644
 +        }
          .MenuAt { x, y, which, at } => s.menu_at = app.MenuPlace { x, y, which, at },
          .UploadPhoto => { s.menu = 0; if s.screen == .EmergencyPicture && s.picture.is_none() && !s.hiding && s.asks.is_empty() { s.ask(.Run, .Photos { most: 1 }, .Way { wanted: .Photo }) } }
---- a/screens/fields.blood
-+++ b/screens/fields.blood
-@@ -5,7 +5,7 @@
- /// How high a form's row of one line is; between two rows lies a line of 1 (`app.look.rule`), between two boxes 10. A grouped Form on
- /// a Mac: reports/handoff/mac/ui/reference-mac.md, and the frames of its forms.
--const LINE: f32 = 36.0
-+const LINE: f32 = 48.0
- /// A row with a switch.
--const SWITCH_ROW: f32 = 36.5
-+const SWITCH_ROW: f32 = 48.0
-
- /// What a row is for, at its left; the field beside it says it, so a reader is not told twice.
---- a/screens/entry.blood
-+++ b/screens/entry.blood
-@@ -55,6 +55,6 @@
-
- /// How high a page's row is, without the line of 1 under it: one of text alone, and one with signs (the Mac's reference, card.tsv, file.tsv).
--const PLAIN_ROW: f32 = 36.0
--const VALUE_ROW: f32 = 37.5
-+const PLAIN_ROW: f32 = 48.0
-+const VALUE_ROW: f32 = 48.0
-
- /// `CopyRow`: a value with a copy icon; a secret one is masked until revealed.
-@@ -220,5 +220,5 @@
- const SHEET_END: f32 = 65.0
- /// The Swift app's is a window of its own, and 10 wider than the narrowest one it hangs on; here it ends with that.
--fn App.sheet_wide(s: App) -> f32 { std.num.min(SHEET, std.num.max(s.w, 200.0)) }
-+fn App.sheet_wide(s: App) -> f32 { std.num.max(s.w, 200.0) }
-
- /// What lies over the window and dims it, with `body` in the middle: a sheet, an alert.
-@@ -236,14 +236,14 @@
- /// `bar`: false for the one form that the Swift shows without a bar.
- @inline
--fn sheet_at(s: App, mut v: ui.View<Msg>, title: str, high: f32, bar: bool, c: app.look.Ink, buttons: |mut ui.View<Msg>| -> (), body: |mut ui.View<Msg>| -> ()) {
--    let most = std.num.max(s.h - 16.0, 200.0)
-+fn sheet_at(s: App, mut v: ui.View<Msg>, title: str, _high: f32, bar: bool, c: app.look.Ink, buttons: |mut ui.View<Msg>| -> (), body: |mut ui.View<Msg>| -> ()) {
-+    let most = std.num.max(s.h, 200.0)
-     over_all(mut v) { mut v =>
--        let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: ROUND })
--        v.col("panel", ui.Box { style: st, w: .Fixed { pt: s.sheet_wide() }, h: if high > 0.0 { .Fixed { pt: std.num.min(high, most) } } else { .Hug } }) { mut v =>
-+        let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface) })
-+        v.col("panel", ui.Box { style: st, w: .Fixed { pt: s.sheet_wide() }, h: .Fixed { pt: most } }) { mut v =>
-             v.describe_dialog()
-             v.describe_name(if title.is_empty() { unseen_title(s) } else { title })
-             v.key(.Escape, ui.Mods {}, .Cancel)
-             if bar { sheet_top(s, mut v, title, s.sheet_wide() - 68.0, c) }
--            v.scroll(s.rows_key(), ui.Box { h: if high > 0.0 { .Fill } else { .Hug }, max_h: most - SHEET_TOP - SHEET_END, gap: 10.0, pad: ui.Insets.all(20.0) }) { mut v => body(mut v) }
-+            v.scroll(s.rows_key(), ui.Box { h: .Fill, max_h: most - SHEET_TOP - SHEET_END, gap: 10.0, pad: ui.Insets.all(20.0) }) { mut v => body(mut v) }
-             sheet_end(mut v, c) { mut v => buttons(mut v) }
-         }
 --- a/screens/list.blood
 +++ b/screens/list.blood
 @@ -424,6 +424,16 @@

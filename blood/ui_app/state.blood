@@ -691,6 +691,9 @@ pub fn App.list_side(s: App) -> f32 { std.num.max((s.w - s.list_column()) / 2.0,
 
 /// Settings and what is reached from it stand in a sheet over the list, 470 wide: how high it is. None: a page of the window.
 fn App.sheet_page(s: App) -> Option<f32> {
+    // Handsets push Settings onto the navigation stack. In particular,
+    // UIKit needs the page's Back material instead of the list underneath.
+    if s.words.os.phone() { return .None }
     if s.path.is_empty() || !(s.path[0] == .Settings || s.path[0] is .Sharing { .. } || s.path[0] is .System { .. }) { return .None }
     // The emergency key's form is a screen of its own (`model.screen`), wherever it was asked for.
     if s.path[s.path.len() - 1] is .System { page: .KeyForm { .. } } { return .None }

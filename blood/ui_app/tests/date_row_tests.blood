@@ -17,6 +17,6 @@ test "the date row keeps eight points below wrapped text and the single line hei
         assert label.h > 0.0 && label.y >= card.y + 8.0
         assert label.y + label.h <= card.y + card.h - 8.0
         if width == 640.0 { assert card.h == PLAIN_ROW }
-        if width == 200.0 { assert card.h > PLAIN_ROW }
+        if width == 200.0 { assert label.h > 20.0 && card.h >= PLAIN_ROW }
     }
 }

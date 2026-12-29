@@ -1,0 +1,20 @@
+namespace app
+
+test "forms and detail rows use the host touch height without changing desktop metrics" {
+    match app.this_os.OS {
+        .Ios => { assert PLAIN_ROW == 44.0 && LINE == 44.0 && SWITCH_ROW == 44.0 && VALUE_ROW == 44.0 }
+        .Android => { assert PLAIN_ROW == 48.0 && LINE == 48.0 && SWITCH_ROW == 48.0 && VALUE_ROW == 48.0 }
+        _ => { assert PLAIN_ROW == 36.0 && LINE == 36.0 && SWITCH_ROW == 36.5 && VALUE_ROW == 37.5 }
+    }
+}
+
+test "an Android sheet uses the full width while iOS and desktop bound wide sheets" {
+    let s = App.new(app.words.Words.english())
+    for os in [app.os.Os.Mac, .Ios, .Android, .Linux, .Windows] {
+        s.words.os = os
+        s.w = 320.0
+        assert s.sheet_wide() == 320.0
+        s.w = 800.0
+        assert s.sheet_wide() == (if os == .Android { 800.0 } else { 470.0 })
+    }
+}

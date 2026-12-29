@@ -68,8 +68,9 @@ fn over(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink, tools: |mut ui
 }
 
 /// How high a page's row is, without the line of 1 under it: one of text alone, and one with signs (the Mac's reference, card.tsv, file.tsv).
-const PLAIN_ROW: f32 = 36.0
-const VALUE_ROW: f32 = 37.5
+// Both phone targets use the same rows. Each gets its platform's touch height.
+const PLAIN_ROW: f32 = if app.this_os.OS == .Android { 48.0 } else if app.this_os.OS == .Ios { 44.0 } else { 36.0 }
+const VALUE_ROW: f32 = if app.this_os.OS.phone() { PLAIN_ROW } else { 37.5 }
 
 /// `CopyRow`: a value with a copy icon; a secret one is masked until revealed.
 fn copy_row(s: App, mut v: ui.View<Msg>, id: str, key: str, label: str, value: str, hidden: bool, c: app.look.Ink, mask: str = "••••••••••") {
@@ -241,7 +242,10 @@ const SHEET: f32 = 470.0
 const SHEET_TOP: f32 = 47.5
 const SHEET_END: f32 = 65.0
 /// The Swift app's is a window of its own, and 10 wider than the narrowest one it hangs on; here it ends with that.
-fn App.sheet_wide(s: App) -> f32 { std.num.min(SHEET, std.num.max(s.w, 200.0)) }
+fn App.sheet_wide(s: App) -> f32 {
+    let wide = std.num.max(s.w, 200.0)
+    if s.words.os == .Android { wide } else { std.num.min(SHEET, wide) }
+}
 
 /// What lies over the window and dims it, with `body` in the middle: a sheet, an alert.
 @inline
@@ -258,15 +262,17 @@ fn sheet(s: App, mut v: ui.View<Msg>, title: str, high: f32, c: app.look.Ink, bu
 /// `bar`: false for the one form that the Swift shows without a bar.
 @inline
 fn sheet_at(s: App, mut v: ui.View<Msg>, title: str, high: f32, bar: bool, c: app.look.Ink, buttons: |mut ui.View<Msg>| -> (), body: |mut ui.View<Msg>| -> ()) {
-    let most = std.num.max(s.h - 16.0, 200.0)
+    let full = s.words.os == .Android
+    let most = std.num.max(if full { s.h } else { s.h - 16.0 }, 200.0)
+    let height = if full { most } else { std.num.min(high, most) }
     over_all(mut v) { mut v =>
-        let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: ROUND })
-        v.col("panel", ui.Box { style: st, w: .Fixed { pt: s.sheet_wide() }, h: if high > 0.0 { .Fixed { pt: std.num.min(high, most) } } else { .Hug } }) { mut v =>
+        let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: if full { 0.0 } else { ROUND } })
+        v.col("panel", ui.Box { style: st, w: .Fixed { pt: s.sheet_wide() }, h: if height > 0.0 { .Fixed { pt: height } } else { .Hug } }) { mut v =>
             v.describe_dialog()
             v.describe_name(if title.is_empty() { unseen_title(s) } else { title })
             v.key(.Escape, ui.Mods {}, .Cancel)
             if bar { sheet_top(s, mut v, title, s.sheet_wide() - 68.0, c) }
-            v.scroll(s.rows_key(), ui.Box { h: if high > 0.0 { .Fill } else { .Hug }, max_h: most - SHEET_TOP - SHEET_END, gap: 10.0, pad: ui.Insets.all(20.0) }) { mut v => body(mut v) }
+            v.scroll(s.rows_key(), ui.Box { h: if height > 0.0 { .Fill } else { .Hug }, max_h: most - SHEET_TOP - SHEET_END, gap: 10.0, pad: ui.Insets.all(20.0) }) { mut v => body(mut v) }
             sheet_end(mut v, c) { mut v => buttons(mut v) }
         }
     }

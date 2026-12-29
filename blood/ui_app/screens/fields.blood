@@ -4,9 +4,9 @@ namespace app
 
 /// How high a form's row of one line is; between two rows lies a line of 1 (`app.look.rule`), between two boxes 10. A grouped Form on
 /// a Mac: reports/handoff/mac/ui/reference-mac.md, and the frames of its forms.
-const LINE: f32 = 36.0
+const LINE: f32 = PLAIN_ROW
 /// A row with a switch.
-const SWITCH_ROW: f32 = 36.5
+const SWITCH_ROW: f32 = if app.this_os.OS.phone() { LINE } else { 36.5 }
 
 /// What a row is for, at its left; the field beside it says it, so a reader is not told twice.
 fn row_name(mut v: ui.View<Msg>, label: str, c: app.look.Ink) {

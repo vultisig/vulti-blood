@@ -1,0 +1,29 @@
+namespace app
+
+test "handsets push Settings and nested pages while desktop keeps the list behind them" {
+    for os in [app.os.Os.Mac, .Linux, .Windows, .Ios, .Android] {
+        let s = App.new(app.words.Words.english())
+        s.words.os = os
+        s.w = 720.0
+        s.tall = 680.0
+        s.h = 664.0
+        s.path = [.Settings]
+        let list = s.list_column()
+        if os.phone() {
+            assert s.sheet_page().is_none() && s.page_wide() == s.w && s.page_high() == s.h
+        } else {
+            assert s.page_wide() == 470.0 && s.page_high() == 612.0
+        }
+        s.path.push(.Sharing { page: .Backup })
+        assert s.list_column() == list
+        if os.phone() {
+            assert s.sheet_page().is_none() && s.page_high() == s.h
+        } else {
+            assert s.page_wide() == 470.0 && s.page_high() == 492.0
+        }
+        s.w = 300.0
+        s.h = 400.0
+        assert s.page_wide() == 300.0
+        assert s.page_high() == (if os.phone() { 400.0 } else { 384.0 })
+    }
+}
