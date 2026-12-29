@@ -6,7 +6,7 @@ namespace app
 
 struct Heard { events: Vec<ui_shell.lock_on.Event> = [], over: bool = false }
 
-struct Ears { at: linux_shell.ask.Buses, which: linux_shell.ask.Which, heard: std.sync.Shared<std.sync.Mutex<Heard>>, bell: Option<ui_shell.bell.Bell>, own: str, shown: std.sync.Shared<std.sync.Mutex<u32>> }
+struct Ears { at: linux_shell.ask.Buses, which: linux_shell.ask.Which, heard: std.sync.Shared<std.sync.Mutex<Heard>>, bell: Option<ui_shell.bell.Bell>, own: str, shown: std.sync.Shared<std.sync.Mutex<linux_shell.notice.Posted>> }
 
 shareable extern service Look {
     priv fn set_look(bits: u64) -> u64 = "blood_linux_set_look"
@@ -31,9 +31,7 @@ fn hear(move e: Ears) needs { std.sys.Fs, app.once_linux.Again, std.os.Libc, std
                 if std.sync.Shared.with_mutex<Heard, bool>(heard, |mut h: Heard| -> bool { h.over }) { break }
                 let .Some(s) = m else { continue }
                 if which == .Session { if linux_shell.portal.changed(s) is .Some(d) { tell_look(.Some(d)); continue }
-                    let n = std.sync.Shared.with_mutex<u32, u32>(shown, |mut n: u32| -> u32 { n })
-                    if linux_shell.notice.meaning(s, n) is .Some(h) {
-                        std.sync.Shared.with_mutex<u32, ()>(shown, |mut n: u32| { n = 0 })
+                    if app.remind_linux.heard(shown, s) is .Some(h) {
                         if h == .Clicked { app.once_linux.to_front() }
                         continue
                     }
@@ -47,7 +45,7 @@ fn hear(move e: Ears) needs { std.sys.Fs, app.once_linux.Again, std.os.Libc, std
         }
     }
     std.sync.Shared.release_mutex<Heard>(move heard)
-    std.sync.Shared.release_mutex<u32>(move shown)
+    std.sync.Shared.release_mutex<linux_shell.notice.Posted>(move shown)
 }
 fn tell_look(dark: Option<bool>) needs { Look } { if dark is .Some(d) { let _ = Look.set_look(if d { 1 } else { 0 }) } }
 
@@ -64,11 +62,11 @@ fn watched(bell: Option<ui_shell.bell.Bell>, folder: str, live_web: bool = false
         if move linux_shell.ask.bus(at.buses, .Session) is .Some(b) { let c = move b; tell_look(linux_shell.portal.dark(mut c)); c.close() }
         if !at.res.is_empty() { let _ = Look.set_symbols(std.bytes.of_str("${at.res}/symbols.otf")) }
         let heard = std.sync.Shared.new_mutex<Heard>(Heard {})
-        let shown = std.sync.Shared.new_mutex<u32>(0)
+        let shown = std.sync.Shared.new_mutex<linux_shell.notice.Posted>(linux_shell.notice.Posted {})
         for which in [linux_shell.ask.Which.System, .Session] {
             match move std.sys.Thread.spawn(Ears { at: at.buses.clone(), which, heard: heard.share(), bell, own: at.own.clone(), shown: shown.share() }, std.sys.Thread.Options { name: .Some("vulti-ears") }, { move e => hear(move e) }) {
                 .Ok(t) => app.host_linux.on_its_own(move t)
-                .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; let Ears { heard, shown, .. } = move arg; std.sync.Shared.release_mutex<Heard>(move heard); std.sync.Shared.release_mutex<u32>(move shown) }
+                .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; let Ears { heard, shown, .. } = move arg; std.sync.Shared.release_mutex<Heard>(move heard); std.sync.Shared.release_mutex<linux_shell.notice.Posted>(move shown) }
             }
         }
         let desk = std.sync.Shared.new_mutex<app.host_linux.Desk>(app.host_linux.Desk {})
@@ -104,7 +102,7 @@ fn watched(bell: Option<ui_shell.bell.Bell>, folder: str, live_web: bool = false
         std.sync.Shared.release_mutex<bool>(move ended)
         std.sync.Shared.with_mutex<Heard, ()>(heard, |mut h: Heard| { h.over = true })
         std.sync.Shared.release_mutex<Heard>(move heard)
-        std.sync.Shared.release_mutex<u32>(move shown)
+        std.sync.Shared.release_mutex<linux_shell.notice.Posted>(move shown)
         // The threads end with it, but for one whose dialog stands open: that one ends with the program.
         line.with({ c => std.sync.Channel.close(c) })
         app.host_linux.let_go(move line, move desk)
