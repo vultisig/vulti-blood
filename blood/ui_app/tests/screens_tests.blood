@@ -67,7 +67,7 @@ test "add a vault: a setup, the name twice, and never the name in the tree" {
     let w = at(.VaultName { create: true })
     let t = seen(mut w)
     assert has(t, "AXHeading Choose your setup") && has(t, "AXButton ${app.this_os.OS.says("This computer and two phones")}. Recommended. Any two of them open the vault")
-    assert w.press(app.this_os.OS.says("This computer, a picture key and a QR code")) == ""
+    assert w.press(app.this_os.OS.says("This computer, a picture key and a QR code")) == "" && w.press("Continue") == ""
     let u = seen(mut w)
     assert has(u, "AXHeading Add vault") && has(u, "AXButton Create vault (disabled)") && has(u, "AXStaticText This name can't be recovered")
     write(mut w, "Vault name", "blood test one")

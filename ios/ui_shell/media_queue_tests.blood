@@ -98,3 +98,14 @@ test "installing the decoder twice keeps the same running queue" {
         if move slot is .Some(q) { release(move q) }
     }
 }
+
+test "orbit onboarding exported code PNG is readable without Vision" {
+    provide { RecordingDecoder } {
+        let png = app.device.code_png("test code, no key") ?? []
+        assert !png.is_empty()
+        let got = decode(.Code { image: move png })
+        let .Bytes { bytes } = move got else { assert false; return }
+        assert std.bytes.eq(bytes,b"test code, no key")
+        assert decode(.Code { image: [1, 2, 3] }) is .No
+    }
+}

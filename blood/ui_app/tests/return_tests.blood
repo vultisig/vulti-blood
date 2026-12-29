@@ -9,7 +9,7 @@ test "the cursor is put in a screen's first field once, and not taken from the s
     s.screen = .Locked
     let w = app.walk.Walk.new(move s, "")
     assert w.press("Add vault") == "" && w.scene.focused().is_none()
-    assert w.press(app.this_os.OS.says("This computer and two phones")) == ""
+    assert w.press(app.this_os.OS.says("This computer and two phones")) == "" && w.press("Continue") == ""
     w.draw()
     assert on_field(w, app.NAME)
     enter(mut w)
@@ -19,7 +19,7 @@ test "the cursor is put in a screen's first field once, and not taken from the s
     w.send(.Now { at: 1 })
     assert w.type_into("Vault name again", "x") == "" && on_field(w, app.AGAIN)
     // Left and come back to: again.
-    assert w.press("Back") == "" && w.press(app.this_os.OS.says("This computer and two phones")) == ""
+    assert w.press("Back") == "" && w.press(app.this_os.OS.says("This computer and two phones")) == "" && w.press("Continue") == ""
     w.draw()
     assert on_field(w, app.NAME)
 }

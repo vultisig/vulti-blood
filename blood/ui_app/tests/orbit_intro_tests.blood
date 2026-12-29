@@ -1,0 +1,160 @@
+namespace app
+
+test "orbit onboarding previews each configuration before Continue and restores the selection on Back" {
+    let s = App.new(app.words.Words.english())
+    s.screen = .Locked
+    let w = app.walk.Walk.new(move s,"")
+    assert w.press("Add vault") == ""
+    assert w.s.setup_choice == 3 && w.s.devices == 0 && w.s.intro() == .Choose
+    w.s.advance_motion(1000000000)
+    w.s.advance_motion(1050000000)
+    let start = w.s.lesson.turn
+    assert start > 0.0
+    for n in [1u8,2u8,3u8,2u8] {
+        w.send(.PreviewSetup { devices: n })
+        assert w.s.devices == 0 && w.s.setup_choice == n && w.s.todo.is_empty()
+        assert w.s.intro_moves() && w.s.lesson.turn == start
+        w.send(.PreviewSetup { devices: 0 })
+        w.send(.PreviewSetup { devices: 4 })
+        assert w.s.setup_choice == n
+    }
+    w.send(.Setup { devices: 3 })
+    assert w.s.devices == 0
+    assert w.press("Continue") == "" && w.s.devices == 2 && w.s.intro() == .Name
+    w.send(.PreviewSetup { devices: 1 })
+    assert w.s.setup_choice == 2 && w.s.devices == 2
+    assert w.press("Back") == "" && w.s.devices == 0 && w.s.setup_choice == 2
+    assert w.press("Cancel") == "" && w.s.screen == .Locked && w.s.setup_choice == 3
+}
+
+test "orbit onboarding checks the current recovery step and leaves the camera and large QR still" {
+    let s = App.new(app.words.Words.english())
+    s.h = 760.0
+    s.screen = .EmergencyForm
+    assert s.intro() == .Passphrase
+    s.screen = .EmergencyKey
+    assert s.intro() == .Code
+    s.big = true
+    assert s.intro() == .None && !s.intro_moves()
+    s.big = false
+    s.screen = .EmergencyPicture
+    assert s.intro() == .Picture
+    s.hiding = true
+    assert s.intro() == .None
+    s.hiding = false
+    s.screen = .CheckKey { code: false }
+    s.step = .CheckPicture
+    assert s.intro() == .CheckPicture
+    s.step = .CheckCode
+    assert s.intro() == .CheckCode
+    s.screen = .CheckScan
+    assert !s.intro_moves()
+    s.screen = .Scanning
+    assert !s.intro_moves()
+}
+
+test "orbit onboarding settles after one pass and resumes without jumping" {
+    let s = App.new(app.words.Words.english())
+    s.screen = .KeepBackup
+    assert s.intro_moves()
+    s.advance_motion(1000000000)
+    s.advance_motion(1050000000)
+    assert s.lesson.seconds > 0.049 && s.lesson.seconds < 0.051
+    s.advance_motion(4000000000)
+    assert s.lesson.seconds < 0.051
+    for i in 1..16 { s.advance_motion(4000000000+i*100000000) }
+    assert !s.intro_moves()
+    s.screen = .RestoreOffer
+    assert s.intro_moves() && s.intro_time(.Restore) == 0.0
+    s.still = true
+    assert !s.intro_moves() && s.intro_time(.Restore) >= 1.0
+    s.still = false
+    s.error = "paused"
+    assert !s.intro_moves()
+    s.error = ""
+    s.screen = .Unlocked
+    s.sharing.linked = [(1,"Test","")]
+    assert !s.intro_moves()
+    s.sync_pulse = true
+    assert s.intro() == .Sync
+    for i in 1..16 { s.advance_motion(6000000000+i*100000000) }
+    assert !s.sync_pulse && !s.intro_moves()
+}
+
+test "orbit onboarding illustration replays a new join and uses only public glyphs" {
+    let s = App.new(app.words.Words.english())
+    s.h = 760.0
+    s.screen = .Sharing { screen: .SetupCode { slot: 2 } }
+    let p = s.intro()
+    assert p is .Pair { .. }
+    s.h = 590.0
+    assert !s.intro_moves()
+    s.screen = .Sharing { screen: .Adding }
+    s.sharing.adding.keyed = true
+    s.sharing.adding.new = 2
+    s.sharing.adding.joined = [(1,"Here"),(2,"Receiving")]
+    assert s.intro() == Intro.Pair { total: 2, joined: 1 }
+    s.sharing.adding.complete = true
+    assert s.intro() == Intro.Pair { total: 2, joined: 2 }
+    let clock = IntroClock {}
+    clock.advance(p,1000000000)
+    clock.advance(p,1050000000)
+    assert clock.seconds > 0.0
+    clock.advance(.Pair { total:3,joined:2 },1100000000)
+    assert clock.seconds == 0.0
+    for dark in [false,true] {
+        let c = app.look.ink(dark)
+        for part in [Intro.Name,.Pair { total: 3,joined: 2 },.Pair { total: 2,joined: 1 },.Picture,.Code,.CheckPicture,.CheckCode,.Restore,.Backup,.Open,.Passphrase,.Complete] {
+            for t in [0.0f32,0.5,1.25] {
+                let a = app.sketch.Sketch.new(c,dark)
+                a.onboarding(c,part,t,false)
+                assert !a.marks.is_empty()
+                for m in a.marks { assert !(m is .Text { .. }) }
+            }
+        }
+    }
+}
+
+test "orbit onboarding asks only about the unconfirmed export and forgets receipts on cancel" {
+    for code in [false,true] {
+        for picture in [false,true] {
+            let s = App.new(app.words.Words.english())
+            s.screen = .EmergencyKey
+            s.step = .Code
+            s.code = "test-only"
+            s.recovery_saved(true)
+            assert !s.picture_saved
+            if code { s.recovery_saved(false) }
+            let w = app.walk.Walk.new(move s,"")
+            assert w.press("Next") == ""
+            w.s.picture = .Some(app.keys.Pixels {})
+            if picture { w.s.recovery_saved(true) }
+            w.draw()
+            let action = if code && picture { "Create vault" } else if code { "Check key" } else if picture { "Check code" } else { "Check both" }
+            assert w.press(action) == ""
+            if code && picture {
+                assert w.s.screen is .Working { .. } && w.s.todo.len() == 1
+            } else {
+                assert w.s.screen == (Screen.CheckKey { code: false })
+                assert w.s.checks_picture() == code && w.s.todo.is_empty()
+            }
+            w.s.stop()
+            assert !w.s.code_saved && !w.s.picture_saved
+        }
+    }
+}
+
+test "orbit onboarding matches actual exported bytes and ignores unrelated files" {
+    provide { std.sys.Host, std.os.Libc } {
+        let dir = std.r#test.TempDir.with_prefix("recovery-readback")?
+        defer dir.close_quiet()
+        let at = "${dir.path()}/chosen.png"
+        assert ui_shell.jobs.saved("Picture.png",at,b"abcd") is .Saved { .. }
+        std.os.save_atomic(at,b"abcd")?
+        assert ui_shell.jobs.saved("Picture.png",at,b"abcd") is .CheckedSave { picture: true }
+        assert ui_shell.jobs.saved("Emergency code.png",at,b"abcd") is .CheckedSave { picture: false }
+        assert ui_shell.jobs.saved("Picture.png",at,b"abce") is .Saved { .. }
+        assert ui_shell.jobs.saved("Picture.png",at,b"ab") is .Saved { .. }
+        assert ui_shell.jobs.saved("Example.png",at,b"abcd") is .Saved { .. }
+    }
+}

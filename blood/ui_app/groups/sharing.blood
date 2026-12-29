@@ -954,13 +954,21 @@ fn look_at_links(mut s: app.App) needs { app.link.Link, app.host.Host } {
         for l in s.sharing.links { all.push((l.peer, s.device_name(s.open.stored, l.peer), app.link.Link.way(l.ch.sid))) }
         std.slice.sort_by(mut all, |a, b| a.0.cmp(b.0))
     }
-    if all != s.sharing.linked { s.sharing.linked = all; s.version += 1 }
+    if all != s.sharing.linked {
+        s.sharing.linked = all
+        s.sync_pulse = false
+        s.version += 1
+    }
+    if !s.sharing.linked.is_empty() && s.synced_at > 0 && s.synced_at != s.sharing.linked_at {
+        s.sync_pulse = !s.still && s.screen == .Unlocked && s.path.is_empty() && s.sheet == .None
+        if s.sync_pulse { s.lesson = app.IntroClock {} }
+    }
     // To the minute, as it is said.
     if !s.sharing.linked.is_empty() && s.synced_at / 60 != s.sharing.linked_at / 60 {
-        s.sharing.linked_at = s.synced_at
         s.sharing.linked_said = app.host.Host.now(.Time { at: s.synced_at.to_i64() }).text()
         s.version += 1
     }
+    if !s.sharing.linked.is_empty() { s.sharing.linked_at = s.synced_at }
 }
 
 /// Asks once what the folder of automatic backup is called.
@@ -1104,7 +1112,11 @@ pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs
             app.host.wipe(move a)
         }
         // No key and no picture of one stays in the app for it.
-        .KeySaved => { s.picture_error = if a is .Failed { "Not saved" } else { "" }; app.host.wipe(move a) }
+        .KeySaved => {
+            s.picture_error = if a is .Failed { "Not saved" } else { "" }
+            if a is .CheckedSave { picture } { s.recovery_saved(picture) }
+            app.host.wipe(move a)
+        }
         .KeyCopy => s.key_copy(move a),
         .Exchanged => app.exchange.heard(mut s, move a)
         .KeyCame { n } => s.key_came(n, move a),

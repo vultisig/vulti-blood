@@ -7,6 +7,7 @@ namespace app
 pub fn draw_add_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let a = s.sharing.adding
     v.scroll("in", ui.Box { w: .Fill, h: .Fill }) { mut v => v.col("page", ui.Box { min_h: s.h, gap: 24.0, align: .Center, justify: .Center, pad: ui.Insets.all(24.0) }) { mut v =>
+        intro_art(s,mut v,c)
         draw_steps(s, mut v, a.join(), c)
         app.look.guide(mut v, s.t(if a.keyed { "Scan with the new device" } else if a.sides.len() < 2 { "Scan with your other device" } else { "Now scan with the new device" }), "", c)
         let qr = a.code()
@@ -25,6 +26,7 @@ pub fn draw_adding(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         .New => (s.t(if a.me == 0 { "Finding your device" } else { "Adding this device" }), "")
     }
     page(s, mut v, 24.0) { mut v =>
+        intro_art(s,mut v,c)
         if a.joined.is_empty() { ui.kit.spinner(mut v, "busy", 32.0, c.primary) } else { draw_steps(s, mut v, a.join(), c) }
         app.look.guide(mut v, title, hint, c)
         say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)

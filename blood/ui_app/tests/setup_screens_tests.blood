@@ -40,7 +40,7 @@ fn One.kind(o: One) -> str { o.w.s.screen.kind() }
 
 /// Add vault, the setup of `devices`, the name twice.
 fn One.create(mut o: One, setup: str, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
-    assert o.w.press("Add vault") == "" && o.w.press(app.this_os.OS.says(if setup == "This computer, a phone" { "This computer, a phone and an emergency key" } else { setup })) == ""
+    assert o.w.press("Add vault") == "" && o.w.press(app.this_os.OS.says(if setup == "This computer, a phone" { "This computer, a phone and an emergency key" } else { setup })) == "" && o.w.press("Continue") == ""
     assert o.w.type_into("Vault name", NAME) == "" && o.w.type_into("Vault name again", NAME) == "" && o.w.press("Create vault") == ""
     o.turn(wire)
 }

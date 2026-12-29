@@ -166,7 +166,16 @@ fn link_status(s: App, mut v: ui.View<Msg>, c: app.look.Ink, room: f32, balance:
         v.describe_help(s.t("Shows the code your other device scans to open"))
         v.col("face", ui.Box { h: .Fill, gap: 1.0, align: .Center, justify: .Center, pad: ui.Insets { left, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
             v.row("to", ui.Box { w: .Hug, gap: 6.0, align: .Center }) { mut v =>
-                v.rect("dot", ui.Box { style: v.style(ui.Style { bg: .Some(if s.sharing.linked.is_empty() { c.soft } else { c.green }), radius: 4.0 }), w: .Fixed { pt: 8.0 }, h: .Fixed { pt: 8.0 } })
+                if s.intro() == .Sync && !s.still {
+                    let t = std.num.clamp(s.intro_time(.Sync)/1.25,0.0,1.0)
+                    let p = std.f32.sin(t*3.14159265)
+                    v.stack("pulse",ui.Box.fixed(8.0,8.0)) { mut v =>
+                        let _ = v.paint_rect(ui.PaintRect { at: app.sketch.box(-4.0*p,-4.0*p,8.0+8.0*p,8.0+8.0*p), radius: 8.0, fill: c.green.with_alpha(0.26*p) })
+                        let _ = v.paint_rect(ui.PaintRect { at: app.sketch.box(0.0,0.0,8.0,8.0),radius: 4.0,fill: c.green })
+                    }
+                } else {
+                    v.rect("dot", ui.Box { style: v.style(ui.Style { bg: .Some(if s.sharing.linked.is_empty() { c.soft } else { c.green }), radius: 4.0 }), w: .Fixed { pt: 8.0 }, h: .Fixed { pt: 8.0 } })
+                }
                 app.look.say(mut v, "t", app.look.fit(mut v, to, font, wide - 14.0), app.look.SMALL, ui.FACE_REGULAR, c.text)
                 v.decorative()
             }

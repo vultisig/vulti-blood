@@ -287,7 +287,7 @@ fn save_out(mut s: App, move name: str, move data: Vec<u8>) { s.ask(.Vault, .Sav
 /// It is saved, or the panel was closed, of which nothing is said; or it could not be written.
 fn file_out(mut s: App, move a: ui_shell.jobs.Answer) needs { app.host.Host } fails { app.call.Fault } {
     s.items.busy = false
-    match move a { .Saved { .. } | .Cancelled => (), x => { app.host.wipe(move x); fail failed() } }
+    match move a { .Saved { .. } | .CheckedSave { .. } | .Cancelled => (), x => { app.host.wipe(move x); fail failed() } }
 }
 
 /// The page was left: what was read of the file goes.

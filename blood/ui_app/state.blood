@@ -117,6 +117,7 @@ pub enum Msg {
     AskCreate
     AskUnlock
     Scan
+    PreviewSetup { devices: u8 }
     Setup { devices: u8 }
     Submit
     /// The locked home's lookup, and one of several logins it found.
@@ -325,6 +326,12 @@ pub struct App {
     open: app.session.Open
     error: str = ""
 
+    // A row can change the illustration without starting creation.
+    setup_choice: u8 = 3
+    code_saved: bool = false
+    picture_saved: bool = false
+    lesson: IntroClock = IntroClock {}
+
     // Setup and the keys.
     devices: u8 = 0
     alone: app.keys.Alone
@@ -463,6 +470,7 @@ pub struct App {
     heeding: bool = false
     /// When the vault last moved data with another device: idle time counts from there at the earliest.
     synced_at: u64 = 0
+    sync_pulse: bool = false
     /// The bell rang: `work` looks what there is. `belled`: there is a bell, so what rings is not asked again and again.
     rang: bool = false
     belled: bool = false
@@ -528,6 +536,8 @@ pub fn App.stop(mut s: App) {
     s.step = .None
     std.text.zeroize(mut s.code)
     s.code = ""
+    s.code_saved = false
+    s.picture_saved = false
     s.drop_picture()
     s.hiding = false
     s.forget_image()
@@ -539,6 +549,9 @@ pub fn App.stop(mut s: App) {
     s.let_go(s.key)
     s.key = 0
     s.devices = 0
+    s.setup_choice = 3
+    s.lesson = IntroClock {}
+    s.sync_pulse = false
     s.let_go(s.setup_key)
     s.setup_key = 0
     s.drop_found()
@@ -1111,7 +1124,16 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             s.screen = if s.main_one { .KeyOpen } else { .VaultName { create: false } }
         }
         .Scan => { let keep = s.step; if keep != .None { return }; s.stop(); s.screen = .Scanning }
-        .Setup { devices } => s.devices = devices,
+        .PreviewSetup { devices } => {
+            if s.choosing_setup() && devices >= 1 && devices <= 3 && s.setup_choice != devices {
+                s.setup_choice = devices
+                // Pull the new symbols in without winding the orbit back.
+                s.lesson.seconds = 0.0
+            }
+        }
+        .Setup { devices } => {
+            if s.choosing_setup() && devices == s.setup_choice && devices >= 1 && devices <= 3 { s.devices = devices }
+        }
         .Submit => submit(mut s, mut c),
         .Done => { s.stop(); empty(mut s.fields[GET]); s.rest() }
         .Get => get_pressed(mut s, false),
@@ -1126,7 +1148,14 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         // The check's camera, and back to the choice (`scanForCheck`, `leaveCheckScan`, EmergencyModel.swift:550 to 563).
         .ScanCheck { on } => if on { if s.screen == (Screen.CheckKey { code: false }) && !s.is_reading() { s.check_error = ""; s.screen = .CheckScan } }
             else if s.screen == .CheckScan { s.check_error = ""; s.screen = .CheckKey { code: false } },
-        .ToCheck => if s.step == .Picture && s.picture.is_some() { s.step = .CheckCode; s.check_error = ""; s.screen = .CheckKey { code: false } }
+        .ToCheck => if s.step == .Picture && s.picture.is_some() {
+            s.check_error = ""
+            if s.code_saved && s.picture_saved { s.finish_creation() }
+            else {
+                s.step = if s.code_saved { .CheckPicture } else { .CheckCode }
+                s.screen = .CheckKey { code: false }
+            }
+        }
             else if s.key_ends_checked() && (s.screen == .EmergencyKey || (s.screen == .EmergencyPicture && s.picture.is_some() && !s.key_waits()) || (s.screen is .Sharing { screen: .PictureMadeOn { .. } } && !s.sharing.pics.receiving)) { s.check_error = ""; s.screen = .CheckKey { code: false } },
         .SaveKey => if s.screen == .EmergencyKey || (s.screen == .EmergencyPicture && s.picture.is_some()) { s.todo.push(.SaveKey) },
         .NotNow => { if s.screen == .KeepBackup { s.screen = .SecondDevice } else if s.screen == .SecondDevice { s.screen = .Unlocked } }

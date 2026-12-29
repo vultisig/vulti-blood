@@ -417,7 +417,13 @@ pub fn App.create_go_on(mut s: App, n: str) needs { app.device.Disk, app.device.
     s.screen = .EmergencyForm
 }
 
-/// Both keys are read back: the vault is written, and opens.
+/// Both recovery files have been checked, either at export or by the person.
+fn App.finish_creation(mut s: App) {
+    s.screen = .Working { title: s.t(if app.system.renewing(s) { "Making new keys" } else { "Creating vault" }) }
+    s.todo.push(.Commit)
+}
+
+/// The vault is written and opens.
 fn commit(mut s: App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     if app.system.renewing(s) { app.system.commit_new_keys(mut s)?; return }
     let o = s.alone.commit(s.now)?
@@ -429,7 +435,9 @@ fn commit(mut s: App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys,
     s.main_one = true
     s.by_key = true
     s.fill()
-    s.screen = .KeepBackup
+    // A new, empty vault has nothing to export. The list starts reminding
+    // after the first entry. A populated vault keeps its backup offer.
+    s.screen = if s.open.contents.entries.is_empty() { .SecondDevice } else { .KeepBackup }
 }
 
 /// A key was read, from a code or out of a picture.
@@ -467,13 +475,12 @@ fn checked(mut s: App, key: u64, picture: bool) needs { app.device.Disk, app.dev
         fail app.call.Fault { tag: app.call.OTHER, why: s.t(if picture { "That's your picture key. Check your QR code here." } else { "That's your QR code. Check your picture key here." }) }
     }
     s.check_error = ""
-    if !picture {
+    if !picture && !s.picture_saved {
         s.step = .CheckPicture
         s.screen = .CheckKey { code: false }
         return
     }
-    s.screen = .Working { title: s.t(if app.system.renewing(s) { "Making new keys" } else { "Creating vault" }) }
-    s.todo.push(.Commit)
+    s.finish_creation()
 }
 
 fn open_vault(mut s: App) fails { app.call.Fault } {

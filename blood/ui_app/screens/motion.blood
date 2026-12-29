@@ -200,11 +200,15 @@ fn App.help_moves(s: App) -> bool {
         && s.items.asked.piece.is_none() && s.items.member.id.is_empty()
 }
 
-fn App.motion_active(s: App) -> bool { s.home_moves() || s.help_moves() || s.wave.live }
+fn App.motion_active(s: App) -> bool { s.home_moves() || s.intro_moves() || s.help_moves() || s.wave.live }
 
 fn App.advance_motion(mut s: App, now: u64) {
     if s.still { s.wave.live = false; return }
     if s.home_moves() { s.orbit.step(now) }
+    if s.intro_moves() {
+        s.lesson.advance(s.intro(),now)
+        if s.lesson.part == .Sync && s.lesson.seconds >= 1.25 { s.sync_pulse = false }
+    }
     if s.help_moves() { s.system.help.play.advance(now) }
     if !s.wave.live { return }
     if s.wave.began == 0 || now < s.wave.began { s.wave.began = now }
