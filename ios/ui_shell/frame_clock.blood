@@ -14,3 +14,17 @@ fn ScanClock.due(mut clock: ScanClock, visible: bool, running: bool, now: u64) -
     clock.last = .Some(now)
     true
 }
+
+// Input events update App.now before the next draw. Keep the second of
+// the last visible tick separately so intervening input cannot hide it.
+struct LabelClock { last: Option<u64> = .None }
+
+fn LabelClock.due(mut clock: LabelClock, visible: bool, ticking: bool, now: u64) -> bool {
+    if !visible || !ticking {
+        clock.last = .None
+        return false
+    }
+    if clock.last == .Some(now) { return false }
+    clock.last = .Some(now)
+    true
+}

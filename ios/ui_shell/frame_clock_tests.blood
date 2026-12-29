@@ -19,3 +19,23 @@ test "iOS scanner stops checking while covered and resets across sessions" {
     assert clock.due(true, true, 200000003)
     assert clock.due(true, true, 1)
 }
+
+test "iOS idle countdown sends one update per displayed second" {
+    let clock = LabelClock {}
+    assert clock.due(true, true, 59)
+    for _ in 0..120 { assert !clock.due(true, true, 59) }
+    assert clock.due(true, true, 60)
+    assert clock.due(true, true, 65)
+    assert clock.due(true, true, 42)
+    assert !clock.due(true, true, 42)
+}
+
+test "iOS countdown pauses offscreen and repaints on return" {
+    let clock = LabelClock {}
+    assert !clock.due(true, false, 1)
+    assert clock.due(true, true, 1)
+    assert !clock.due(false, true, 1)
+    assert clock.due(true, true, 1)
+    assert !clock.due(true, false, 1)
+    assert clock.due(true, true, 1)
+}
