@@ -37,3 +37,25 @@ test "$(select_pin '' "$current")" = "$current"
 export VERSION='blood 0.0.250 (store vintage #unknown)'
 test "$(select_pin)" = "$legacy"
 echo "Android toolkit selection passed"
+
+# Exercise both supported layouts, then leave Java unchanged while the
+# C host and a generated header drift independently in a disposable copy.
+for pin in "$legacy" "$current"; do
+    ws=$tmp/$pin
+    mkdir -p "$ws/app"
+    git -C "$BLOOD_SRC" archive "$pin" pkg/ui/android/java | tar -xf - -C "$ws"
+    git -C "$BLOOD_SRC" archive "$pin:pkg/ui" android/host android/AndroidApp.h mac/ui_types.h \
+        ui_host_abi.h ui_host_abi_gen.h ui_clips.h ui_icons.h | tar -xf - -C "$ws/app"
+    UI_TREE= UI_REV=$pin sh "$here/toolkit.sh" "$ws"
+done
+for file in android/host/native_activity.c ui_host_abi_gen.h; do
+    path=$tmp/$current/app/$file
+    cp "$path" "$tmp/saved"
+    printf '\n/* stale synthetic input */\n' >>"$path"
+    if UI_TREE= UI_REV=$current sh "$here/toolkit.sh" "$tmp/$current" >/dev/null 2>&1; then
+        echo "Accepted mismatched $file" >&2
+        exit 1
+    fi
+    mv "$tmp/saved" "$path"
+done
+echo "Android mismatched native host and ABI rejected"
