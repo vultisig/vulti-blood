@@ -1234,7 +1234,8 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             let back = s.list_back
             let which = s.menu
             turned(mut s, m.clone(), mut c)
-            if which == MENU_KIND && s.menu == MENU_WAYS {
+            if (which == MENU_MORE && (s.menu == MENU_SORT || s.menu == MENU_KIND)) ||
+                (which == MENU_KIND && s.menu == MENU_WAYS) {
                 s.list_back = back
                 s.focus_list_choice(mut c)
             } else if which != MENU_ADD && s.menu == 0 && s.list_menu_ready(which) { c.focus(back) }

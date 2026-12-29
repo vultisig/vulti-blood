@@ -30,6 +30,40 @@ fn middle(mut w: app.walk.Walk, text: str) -> (f32, f32) {
     (-1.0, -1.0)
 }
 fn input(mut w: app.walk.Walk, e: ui.Input) { w.scene.input_with(mut w.s, e, app.draw, app.walk.on); w.draw() }
+fn keyboard_more(mut w: app.walk.Walk) {
+    let original = w.s.words.os
+    let filter = w.s.shown.filter
+    let (width, height) = (w.width, w.height)
+    for os in [app.os.Os.Linux, .Windows] {
+        w.s.words.os = os
+        w.s.shown.filter = true
+        w.resize(390.0, 600.0)
+        let source = ui.Id.none()
+        for n in w.tree() { if n.text == "More" { source = ui.Id { bits: n.id } } }
+        assert !source.is_none()
+        input(mut w, .Focus { id: source })
+        for which in [app.MENU_SORT, app.MENU_KIND] {
+            input(mut w, .Key { key: .Enter })
+            assert w.s.menu == app.MENU_MORE && w.s.list_back == source
+            if which == app.MENU_KIND { input(mut w, .Key { key: .Down }) }
+            let old = w.scene.focused()
+            assert !old.is_none() && old != source
+            input(mut w, .Key { key: .Space })
+            assert w.s.menu == which && w.s.list_back == source
+            assert !w.scene.focused().is_none() && w.scene.focused() != old
+            input(mut w, .Key { key: .Escape })
+            assert w.s.menu == 0 && w.scene.focused() == source
+        }
+        input(mut w, .Key { key: .Space })
+        assert w.s.menu == app.MENU_MORE
+        input(mut w, .Key { key: .Escape })
+        assert w.s.menu == 0 && w.scene.focused() == source
+    }
+    w.s.words.os = original
+    w.s.shown.filter = filter
+    w.resize(width, height)
+}
+
 fn keyboard_tools(mut w: app.walk.Walk) {
     let original = w.s.words.os
     let filter = w.s.shown.filter
@@ -200,6 +234,7 @@ test "a row's menu: Move to with the folder it is in shut, Share when others may
     defer b.end()
     provide { app.host.Quiet, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
+        keyboard_more(mut w)
         keyboard_tools(mut w)
         keyboard_add(mut w, "Login")
         assert w.press("Files") == ""

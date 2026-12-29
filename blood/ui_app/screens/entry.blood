@@ -37,9 +37,14 @@ fn bar_action(s: App, mut v: ui.View<Msg>, name: str, wide: f32, c: app.look.Ink
             if menu { v.describe_role(.PopUpButton) }
         }
     } else {
+        let more = live && menu && (msg is .Menu { which } && which == MENU_MORE)
         let st = v.style(bar_control(c, native))
         if !live { v.describe(ui.DISABLED, "") }
         v.button_box("do", name, .Fill, .Fill, st, if live { move msg } else { .Tick })
+        if more && s.words.os.desktop() {
+            let keys = list_keys(s, v.scope_id().child("do"), MENU_MORE)
+            for (key, message) in move keys { v.on_key(key, ui.Mods {}, move message) }
+        }
         if menu { v.describe_role(.PopUpButton) }
     }
 }
