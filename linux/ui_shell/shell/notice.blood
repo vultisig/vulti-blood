@@ -6,6 +6,27 @@ const PATH: str = "/org/freedesktop/Notifications"
 
 /// Its number, for `gone` and to be replaced; 0: nobody shows notices here. `open`: the words for a click on it. `entry`: the app's desktop entry and icon.
 pub fn show(mut b: dbus.bus.Bus, before: u32, entry: str, title: str, words: str, open: str) -> u32 needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
+    post(mut b, Posted { id: before }, entry, title, words, open).id
+}
+
+// An ID belongs to the notification daemon that issued it. A restarted
+// daemon may reuse the same number for an unrelated application.
+pub struct Posted { pub id: u32 = 0, pub owner: str = "" }
+
+pub fn post(mut b: dbus.bus.Bus, before: Posted, entry: str, title: str, words: str, open: str) -> Posted needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
+    let target = if before.owner.is_empty() { NAME } else { before.owner.clone() }
+    match move try send_to(mut b, target, before.id, entry, title, words, open) {
+        .Ok(notice) => notice
+        .Err(e) => if !before.owner.is_empty() && gone(e) { send_to(mut b, NAME, 0, entry, title, words, open) ?? Posted {} } else { Posted {} }
+    }
+}
+
+fn gone(e: dbus.bus.Fault) -> bool {
+    let name = e.name()
+    name == "org.freedesktop.DBus.Error.ServiceUnknown" || name == "org.freedesktop.DBus.Error.NameHasNoOwner" || name == "org.freedesktop.DBus.Error.InvalidArgs"
+}
+
+fn send_to(mut b: dbus.bus.Bus, target: str, before: u32, entry: str, title: str, words: str, open: str) -> Posted needs { std.os.Libc, std.sys.Net, std.sys.Clock } fails { dbus.bus.Fault } {
     // A reminder stays until dismissed. A launch error expires by the
     // desktop's own policy and must not offer to launch the app again.
     let actions: Vec<dbus.wire.Value> = []
@@ -14,7 +35,9 @@ pub fn show(mut b: dbus.bus.Bus, before: u32, entry: str, title: str, words: str
         dbus.wire.text("Vulti"), .U32 { v: before }, dbus.wire.text(entry), dbus.wire.text(title), dbus.wire.text(words)
         .Array { of: "s", items: move actions }, dbus.wire.table([("desktop-entry", dbus.wire.text(entry))]), .I32 { v: if open.is_empty() { -1 } else { 0 } }
     ]
-    match move try b.call(linux_shell.ask.to(NAME, PATH, "$NAME.Notify", move body), 5000) { .Ok(r) => if r.at(0) is .Some(v) { (v.whole() ?? 0).to_u32() } else { 0 }, .Err(_) => 0 }
+    let r = b.call(linux_shell.ask.to(target, PATH, "$NAME.Notify", move body), 5000)?
+    if r.at(0) is .Some(v) { if v is .U32 { v: id } && id != 0 && r.from.starts_with(":") { return Posted { id, owner: r.from.clone() } } }
+    Posted {}
 }
 
 /// A launch from the application menu has no terminal for the diagnostic.
@@ -26,6 +49,16 @@ pub fn window_error(at: linux_shell.ask.Buses, entry: str) needs { std.os.Libc, 
 }
 
 pub fn close(mut b: dbus.bus.Bus, n: u32) needs { std.os.Libc, std.sys.Net, std.sys.Clock } { if n != 0 { let _ = try b.call(linux_shell.ask.to(NAME, PATH, "$NAME.CloseNotification", [.U32 { v: n }]), 5000) } }
+
+/// Retry an unanswered close only against the original daemon. An absent
+/// daemon or an already dismissed number leaves nothing to close.
+pub fn dismiss(mut b: dbus.bus.Bus, notice: Posted) -> bool needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
+    if notice.id == 0 || !notice.owner.starts_with(":") { return true }
+    match move try b.call(linux_shell.ask.to(notice.owner, PATH, "$NAME.CloseNotification", [.U32 { v: notice.id }]), 1000) {
+        .Ok(_) => true
+        .Err(e) => gone(e)
+    }
+}
 
 @derive(Copy, Eq, Show) pub enum Heard { Clicked, Closed }
 /// What a signal says of notice `n`.

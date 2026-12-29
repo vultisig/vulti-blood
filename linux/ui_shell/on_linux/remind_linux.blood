@@ -49,21 +49,37 @@ fn fired(own: str, now: i64) needs { std.os.Libc } {
     let _ = try std.os.save_atomic("$own/reminder.fired", std.bytes.of_str("$now"))
 }
 
-/// A look by the running app. `shown`: the number of the notice that stands, 0 for none.
-pub fn look(own: str, buses: linux_shell.ask.Buses, shown: std.sync.Shared<std.sync.Mutex<u32>>, now: i64) needs { std.sys.Fs, std.sys.Clock, std.os.Libc, std.sys.Net } {
+/// Check and retire a notification together. A later notification must
+/// survive an earlier click or dismissal, including after a daemon restart.
+pub fn heard(shown: std.sync.Shared<std.sync.Mutex<linux_shell.notice.Posted>>, m: dbus.wire.Message) -> Option<linux_shell.notice.Heard> {
+    shown.with_mutex(|mut n: linux_shell.notice.Posted| -> Option<linux_shell.notice.Heard> {
+        if m.from != n.owner { return .None }
+        let event = linux_shell.notice.meaning(m, n.id)
+        if event.is_some() { n = linux_shell.notice.Posted {} }
+        event
+    })
+}
+
+/// A look by the running app. `shown`: the notification that stands.
+pub fn look(own: str, buses: linux_shell.ask.Buses, shown: std.sync.Shared<std.sync.Mutex<linux_shell.notice.Posted>>, now: i64) needs { std.sys.Fs, std.sys.Clock, std.os.Libc, std.sys.Net } {
     let .Some(fd) = move turn(own) else { return }
     defer std.os.close_quiet(move fd)
     let waits = try { std.sys.Fs.exists("$own/reminder")? } catch { _ => false }
-    let had = std.sync.Shared.with_mutex<u32, u32>(shown, |mut n: u32| -> u32 { n })
+    let had = shown.with_mutex(|mut n: linux_shell.notice.Posted| -> linux_shell.notice.Posted { n.clone() })
     let words = if waits { time_for(own, now) } else { Option<str>.None }
-    if words.is_none() && (waits || had == 0) { return }
+    if words.is_none() && (waits || had.id == 0) { return }
     let .Some(b) = move linux_shell.ask.bus(buses, .Session) else { return }
-    let n: u32 = 0
-    if words is .Some(w) { n = linux_shell.notice.show(mut b, had, app.host_linux.ENTRY, "Vulti", w, "Open Vulti") } else { linux_shell.notice.close(mut b, had) }
-    b.close()
-    if words.is_some() && n == 0 { return }
-    if n != 0 { fired(own, now) }
-    std.sync.Shared.with_mutex<u32, ()>(shown, |mut s: u32| { s = n })
+    if words is .Some(w) {
+        let posted = linux_shell.notice.post(mut b, had, app.host_linux.ENTRY, "Vulti", w, "Open Vulti")
+        b.close()
+        if posted.id == 0 { return }
+        shown.with_mutex { mut s => s = posted.clone() }
+        fired(own, now)
+    } else {
+        let gone = linux_shell.notice.dismiss(mut b, had)
+        b.close()
+        if gone { shown.with_mutex { mut s => s = linux_shell.notice.Posted {} } }
+    }
 }
 
 /// `vulti-blood --remind`. A running app looks for itself. It stays until the notice is closed or clicked, an hour at most; a click starts the app.
@@ -76,25 +92,26 @@ pub fn once(own: str, sockets: str, buses: linux_shell.ask.Buses) needs { std.sy
     while std.sys.Clock.now() - began < STAY_NS.to_u64() {
         let m = match move try b.next(60000) { .Ok(m) => m, .Err(_) => break }
         let .Some(s) = m else { continue }
-        let .Some(h) = linux_shell.notice.meaning(s, n) else { continue }
+        if s.from != n.owner { continue }
+        let .Some(h) = linux_shell.notice.meaning(s, n.id) else { continue }
         clicked = h == .Clicked
         break
     }
-    if clicked { linux_shell.notice.close(mut b, n) }
+    if clicked { let _ = linux_shell.notice.dismiss(mut b, n) }
     b.close()
     if clicked { start_app() }
 }
 /// Release the turn before waiting for a click.
-fn announce(own: str, buses: linux_shell.ask.Buses, now: i64) -> Option<(dbus.bus.Bus, u32)> needs { std.sys.Fs, std.sys.Clock, std.os.Libc, std.sys.Net } {
+fn announce(own: str, buses: linux_shell.ask.Buses, now: i64) -> Option<(dbus.bus.Bus, linux_shell.notice.Posted)> needs { std.sys.Fs, std.sys.Clock, std.os.Libc, std.sys.Net } {
     let .Some(fd) = move turn(own) else { return .None }
     defer std.os.close_quiet(move fd)
     let .Some(words) = time_for(own, now) else { return .None }
     let .Some(b) = move linux_shell.ask.bus(buses, .Session) else { return .None }
     let _ = linux_shell.notice.listen(mut b)
-    let n = linux_shell.notice.show(mut b, 0, app.host_linux.ENTRY, "Vulti", words, "Open Vulti")
-    if n == 0 { b.close(); return .None }
+    let n = linux_shell.notice.post(mut b, linux_shell.notice.Posted {}, app.host_linux.ENTRY, "Vulti", words, "Open Vulti")
+    if n.id == 0 { b.close(); return .None }
     fired(own, now)
-    .Some((move b, n))
+    .Some((move b, move n))
 }
 fn start_app() needs { std.sys.Process, std.os.Libc } {
     let me = std.os.self_path() catch { _ => return }
@@ -117,13 +134,13 @@ test "an unavailable notification bus leaves today's reminder due for either cal
         let own = dir.path()
         let buses = linux_shell.ask.Buses { session: "unix:path=$own/absent" }
         let now = ten(1700000000)
-        let shown = std.sync.Shared.new_mutex<u32>(7)
-        defer std.sync.Shared.release_mutex<u32>(move shown)
+        let shown = std.sync.Shared.new_mutex<linux_shell.notice.Posted>(linux_shell.notice.Posted { id: 7, owner: ":1.3" })
+        defer std.sync.Shared.release_mutex<linux_shell.notice.Posted>(move shown)
         keep(own, .Some(now - OLD - 1), "waiting")
         fired(own, now - DAY)
         look(own, buses, shown, now)
         assert number("$own/reminder.fired") == now - DAY
-        assert std.sync.Shared.with_mutex<u32, u32>(shown, |mut n: u32| -> u32 { n }) == 7
+        assert shown.with_mutex({ mut n => n.id }) == 7
         if move announce(own, buses, now) is .Some(pair) { let (b, _) = move pair; b.close(); assert false }
         assert time_for(own, now) == .Some("waiting")
         fired(own, now)
@@ -143,4 +160,17 @@ test "only one caller has the turn, even as reminder.fired is replaced" {
             std.os.close_quiet(move fd)
         }
     }
+}
+
+test "a reused notification number from another daemon cannot retire the current reminder" {
+    let shown = std.sync.Shared.new_mutex<linux_shell.notice.Posted>(linux_shell.notice.Posted { id: 7, owner: ":1.3" })
+    defer std.sync.Shared.release_mutex<linux_shell.notice.Posted>(move shown)
+    let m = dbus.wire.Message { from: ":1.2", interface: "org.freedesktop.Notifications", member: "NotificationClosed", body: [.U32 { v: 7 }] }
+    assert heard(shown, m).is_none()
+    m.from = ":1.3"
+    m.body = [.U32 { v: 5 }]
+    assert heard(shown, m).is_none()
+    m.body = [.U32 { v: 7 }]
+    assert heard(shown, m) == .Some(.Closed)
+    assert heard(shown, m).is_none()
 }
