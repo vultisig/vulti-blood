@@ -1,12 +1,14 @@
 #!/bin/bash
-# Run only the bundled, deterministic, in-memory client/server exchange.
-# No custom credentials, live sockets or system trust store.
+# Use the bundled client/server setup. Only --loopback opens sockets,
+# both on ephemeral localhost ports after the in-memory setup.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../../.." && pwd)
 compiler=${1:?provide the local Blood compiler checkout}
 shift
 app=0
+loop=0
+if [ "${1:-}" = --loopback ]; then loop=1; app=1; shift; fi
 if [ "${1:-}" = --app ]; then app=1; shift; fi
 if [ "$#" -gt 1 ]; then exit 2; fi
 if [ "$#" = 1 ] && [ "${1:-}" != --release ]; then exit 2; fi
@@ -41,6 +43,22 @@ if [ "$app" = 1 ]; then
     done
     cp "$here/app_bridge.blood" "$q/app_bridge_tests.blood"
     case_name="established app frames cross the original in-memory endpoint"
+fi
+if [ "$loop" = 1 ]; then
+    # Keep one shared app test. Add a paired UDP hop between the
+    # original fixture's transmission and delivery functions.
+    sed -i 's/^    caps: \[.Fs, .Clock, .Scheduler\]/    caps: [.Fs, .Clock, .Scheduler, .Net]/' "$q/package.blood"
+    cp "$here/loopback.blood" "$q/app_loopback_tests.blood"
+    case_name="established app frames cross paired localhost UDP sockets"
+    sed -i -e 's/^priv fn app_flight(mut n:/priv fn app_flight(mut pair: AppLoop, mut n:/' \
+        -e '/^priv fn app_flight/s/needs { std.sys.Clock }/needs { std.sys.Clock, std.sys.Net }/' \
+        -e 's/app_flight(mut n,/app_flight(mut pair, mut n,/g' \
+        -e 's/!step(mut no_chance(), mut n)/!advance_app_loop(mut pair, mut n)/' \
+        -e 's/cross the original in-memory endpoint/cross paired localhost UDP sockets/' \
+        -e '/^        assert run_net/a\        let pair = open_app_loop()?\n        defer close_app_loop(move pair)' \
+        -e '/^            assert n.faults/i\            assert pair.up > 0 \&\& pair.down > 0' "$q/app_bridge_tests.blood"
+    grep -qF 'advance_app_loop(mut pair, mut n)' "$q/app_bridge_tests.blood"
+    grep -qF 'assert pair.up > 0 && pair.down > 0' "$q/app_bridge_tests.blood"
 fi
 blood test bquic -k "$case_name" "$@" </dev/null 2>&1 | tee result
 grep -q 'picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0' result
