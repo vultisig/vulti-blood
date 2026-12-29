@@ -48,10 +48,12 @@ fn draw_file(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, f: vault.entry.F
             }
         }
         app.look.section(mut v, "do", "", c) { mut v =>
-            v.row("open", ui.Box { h: .Fixed { pt: PLAIN_ROW }, align: .Center }) { mut v => say_button(s, mut v, "b", "Open", .Link, here && !s.items.busy, c, .Items { msg: .OpenFile }) }
-            row_rule(mut v, "x", c)
+            if !s.words.os.desktop() {
+                v.row("open", ui.Box { h: .Fixed { pt: PLAIN_ROW }, align: .Center }) { mut v => say_button(s, mut v, "b", "Open", .Link, here && !s.items.busy, c, .Items { msg: .OpenFile }) }
+                row_rule(mut v, "x", c)
+            }
             v.row("export", ui.Box { h: .Fixed { pt: PLAIN_ROW }, align: .Center }) { mut v => say_button(s, mut v, "b", "Export", .Link, here && !s.items.busy, c, .Items { msg: .Export }) }
-            if s.items.no_preview { plain_row(mut v, "none", s.t("No preview. Use Export"), "", c) }
+            if s.items.no_preview || (here && s.words.os.desktop() && (app.b.peek_of(f.name, f.mime) == .None || s.items.pictures.none.contains(picture_key(.Peek, f.blob)))) { plain_row(mut v, "none", s.t("No preview. Use Export"), "", c) }
         }
         delete_row(s, mut v, c)
     }
@@ -95,15 +97,21 @@ fn file_peek(s: App, mut v: ui.View<Msg>, f: vault.entry.FileRef, c: app.look.In
 
 @inline
 fn peek_box(s: App, mut v: ui.View<Msg>, f: vault.entry.FileRef, tall: f32, c: app.look.Ink, body: |mut ui.View<Msg>| -> ()) {
-    v.stack("peek", ui.Box { h: .Fixed { pt: tall + 6.0 + 14.0 } }) { mut v =>
-        let st = v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
-        v.button_box("do", s.words.with("Preview of {0}", [if f.label.is_empty() { f.name.clone() } else { f.label.clone() }]), .Fill, .Fill, st, .Items { msg: .OpenFile })
+    // On Linux and Windows the preview is inline only. A reader still hears its title, never the file contents.
+    let opens = !s.words.os.desktop()
+    let title = s.words.with("Preview of {0}", [if f.label.is_empty() { f.name.clone() } else { f.label.clone() }])
+    v.stack("peek", ui.Box { h: .Fixed { pt: if opens { tall + 6.0 + 14.0 } else { tall } } }) { mut v =>
+        if opens {
+            let st = v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
+            v.button_box("do", title, .Fill, .Fill, st, .Items { msg: .OpenFile })
+        }
         v.col("face", ui.Box { h: .Fill, gap: 6.0, align: .Center }) { mut v =>
             body(mut v)
-            app.look.say(mut v, "hint", s.t("Click to open"), 10.0, ui.FACE_REGULAR, c.dim)
+            if opens { app.look.say(mut v, "hint", s.t("Click to open"), 10.0, ui.FACE_REGULAR, c.dim) }
             v.decorative()
         }
     }
+    if !opens { v.describe_role(.Label); v.describe_name(title) }
 }
 
 // ------------------------------------------------------------- what they do
@@ -226,7 +234,7 @@ fn look_at_file(mut s: App) needs { app.device.Disk } {
 fn export_file(mut s: App) { open_file(mut s, false) }
 
 /// Open: the same, for Quick Look. One at a time.
-fn look_file(mut s: App) { if !s.items.looking { s.items.no_preview = false; open_file(mut s, true) } }
+fn look_file(mut s: App) { if !s.words.os.desktop() && !s.items.looking { s.items.no_preview = false; open_file(mut s, true) } }
 
 fn open_file(mut s: App, look: bool) {
     let .Some(i) = s.file_page() else { return }
