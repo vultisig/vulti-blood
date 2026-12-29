@@ -2,12 +2,14 @@
 namespace app
 
 service PhoneActions {
+    fn menu_feedback() -> bool
     fn settings(autofill: bool) -> Option<bool>
     fn format(ask: app.host.Now) -> Option<app.host.Said>
     fn request(address: str, mail: bool) -> Option<bool>
 }
 
 layer WalkActions: PhoneActions {
+    fn menu_feedback() -> bool { false }
     fn settings(_autofill: bool) -> Option<bool> { .None }
     fn format(_ask: app.host.Now) -> Option<app.host.Said> { .None }
     fn request(_address: str, _mail: bool) -> Option<bool> { .None }
@@ -15,6 +17,22 @@ layer WalkActions: PhoneActions {
 
 @derive(Copy)
 @repr(transparent) struct LinkObject { priv raw: u64 }
+
+// UIKit may ignore the request when haptics are unavailable. This runs
+// only on the main thread, once a long press has opened the row menu.
+extern service ImpactKit {
+    @objc("new") fn make(cls: objc.ObjcClass) -> Option<LinkObject>
+    @objc("impactOccurred") fn impact(generator: LinkObject)
+    @objc("release") fn release(generator: LinkObject)
+}
+
+fn menu_impact() -> bool needs { ImpactKit, objc.Runtime } {
+    let .Some(cls) = objc.Runtime.get_class(c"UIImpactFeedbackGenerator") else { return false }
+    let .Some(generator) = ImpactKit.make(cls) else { return false }
+    defer ImpactKit.release(generator)
+    ImpactKit.impact(generator)
+    true
+}
 
 extern service LinkKit {
     @objc("sharedApplication") fn shared(cls: objc.ObjcClass) -> LinkObject
@@ -87,6 +105,7 @@ fn launch_settings(autofill: bool) -> bool needs { SettingsKit, LinkKit, objc.Ru
 }
 
 layer LiveActions: PhoneActions needs { std.Unsafe, std.os.Libc } {
+    fn menu_feedback() -> bool { provide { ImpactKit, objc.Runtime } { menu_impact() } }
     fn settings(autofill: bool) -> Option<bool> {
         provide { SettingsKit, LinkKit, objc.Runtime, objc.BlockSys, objc.DarwinBlockRuntime, ui_shell.cf.Sys } {
             .Some(launch_settings(autofill))
