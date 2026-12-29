@@ -1,0 +1,26 @@
+namespace app.host_linux
+
+test "Linux dates use local midnight and the app's English and ISO spelling" {
+    let epoch = instant(0) ?? { assert false; return }
+    let west = std.time.at_offset(epoch, -18000)
+    let east = std.time.at_offset(epoch, 19800)
+    assert local_day(west, true, false) == "31 Dec 1969"
+    assert local_day(west, false, true) == "1969-12-31, 19:00"
+    assert local_day(east, true, true) == "1 Jan 1970, 05:30"
+    assert hour_minute(east) == "05:30"
+}
+
+test "Linux relative days use two local dates even across an offset change" {
+    let before = std.time.at_offset(std.time.Timestamp { ns: 82799_000_000_000 }, 3600)
+    let after = std.time.at_offset(std.time.Timestamp { ns: 82800_000_000_000 }, 3600)
+    let later = std.time.at_offset(std.time.Timestamp { ns: 165600_000_000_000 }, 7200)
+    assert when_local(before, after) is .Text { text: "yesterday" }
+    assert when_local(after, after) is .Text { text: "today" }
+    assert when_local(before, later) is .No
+    assert when_local(later, before) is .No
+}
+
+test "Linux date conversion rejects seconds outside the nanosecond range" {
+    assert instant(-9223372036).is_some() && instant(9223372036).is_some()
+    assert instant(-9223372037).is_none() && instant(9223372037).is_none()
+}

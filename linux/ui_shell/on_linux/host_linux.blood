@@ -18,7 +18,7 @@ pub struct Hand { line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync
 pub const HANDS: u64 = 3
 
 /// Where things lie. `own`: the app's folder. `res`: the program's resources (words, symbols, the extension); "" outside an installation.
-pub struct Places { own: str, res: str, home: str, data: str, buses: linux_shell.ask.Buses }
+pub struct Places { english: bool, own: str, res: str, home: str, data: str, buses: linux_shell.ask.Buses }
 
 pub fn places() -> Places needs { std.sys.Env, std.sys.Fs, std.os.Libc } {
     let home = std.sys.Env.var("HOME") ?? ""
@@ -28,11 +28,11 @@ pub fn places() -> Places needs { std.sys.Env, std.sys.Fs, std.os.Libc } {
     let own = try { std.os.self_path()? } catch { _ => "" }
     let res = "${std.path.parent(std.path.parent(own) ?? "") ?? ""}/share/vulti-blood"
     let there = try { std.sys.Fs.exists("$res/words")? } catch { _ => false }
-    Places { own: "$data/$ENTRY", res: if there { res } else { std.sys.Env.var("VULTI_RESOURCES") ?? "" }, home, data, buses: linux_shell.ask.buses() }
+    Places { english: app.words.pick(tongues()) == "en", own: "$data/$ENTRY", res: if there { res } else { std.sys.Env.var("VULTI_RESOURCES") ?? "" }, home, data, buses: linux_shell.ask.buses() }
 }
 
 /// Seconds east of UTC here at that moment.
-pub fn offset(at: i64) -> i64 needs { std.sys.Clock } { try { std.sys.Clock.zone_offset(std.time.Timestamp { ns: at * 1000000000 })? } catch { _ => 0 } }
+pub fn offset(at: i64) -> i64 needs { std.sys.Clock } { let t = instant(at) ?? return 0; try { std.sys.Clock.zone_offset(t)? } catch { _ => 0 } }
 fn yes(b: bool) -> app.host.Said { if b { .Yes } else { .No } }
 
 /// Nobody waits for this thread. What it leaves behind is a few bytes, until the app ends.
@@ -62,10 +62,15 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.S
             .Device => { let n = try { std.sys.Fs.read_text("/proc/sys/kernel/hostname")?.trim().clone() } catch { _ => "" }; let c = n[0..n.find(".") ?? n.len()].clone(); .Text { text: if c.is_empty() { "PC" } else { c } } }
             .Person => .Text { text: std.sys.Env.var("USER") ?? "" }
             .Tongue => .Text { text: "${at.res}\n${tongues()}" }
-            // The app's own way with them, in each of its languages (app.words): nothing of the system's is as good without its locales installed.
-            .Ago { .. } | .Day { .. } | .DayAndTime { .. } | .Number { .. } => .No
-            .Time { at: t } => { let s = t + offset(t); let two = "${s / 60 % 60 + 100}"; .Text { text: "${s / 3600 % 24}:${two[1..]}" } }
-            .When { at: t, now } => { let d = (now + offset(now)) / 86400 - (t + offset(t)) / 86400; if d == 0 { .Text { text: "today" } } else if d == 1 { .Text { text: "yesterday" } } else { .No } }
+            .Ago { .. } | .Number { .. } => .No
+            .Day { at: t } => { let date = local_moment(t) ?? return .No; .Text { text: local_day(date, at.english, false) } }
+            .DayAndTime { at: t } => { let date = local_moment(t) ?? return .No; .Text { text: local_day(date, at.english, true) } }
+            .Time { at: t } => { let date = local_moment(t) ?? return .No; .Text { text: hour_minute(date) } }
+            .When { at: t, now } => {
+                let then = local_moment(t) ?? return .No
+                let today = local_moment(now) ?? return .No
+                when_local(then, today)
+            }
             .Size { bytes } => .Text { text: size(bytes) }
             .Version => { let v = try { std.sys.Fs.read_text("${at.res}/version")?.trim().clone() } catch { _ => "" }; if v.is_empty() { .No } else { .Text { text: v } } }
             // Ask the main window only on Paste. Prefer text when both are offered.

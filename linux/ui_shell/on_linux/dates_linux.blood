@@ -1,0 +1,29 @@
+// Keep the app's date spelling (Words.day) but use the local calendar day.
+// A UTC fallback can otherwise put late evening activity on the next day.
+namespace app.host_linux
+
+fn instant(seconds: i64) -> Option<std.time.Timestamp> {
+    if seconds < -9223372036 || seconds > 9223372036 { return .None }
+    .Some(std.time.Timestamp { ns: seconds * 1000000000 })
+}
+
+fn local_moment(seconds: i64) -> Option<std.time.DateTime> needs { std.sys.Clock } {
+    let at = instant(seconds)?
+    let east = try { std.sys.Clock.zone_offset(at)? } catch { _ => 0 }
+    .Some(std.time.at_offset(at, east))
+}
+
+fn hour_minute(at: std.time.DateTime) -> str {
+    std.time.format_time(at.time)[0..5].clone()
+}
+
+fn local_day(at: std.time.DateTime, english: bool, with_time: bool) -> str {
+    let d = at.date
+    let day = if english { "${d.day.to_u64()} ${std.time.month_short(d.month)} ${d.year}" } else { std.time.format_date(d) }
+    if with_time { "$day, ${hour_minute(at)}" } else { day }
+}
+
+fn when_local(at: std.time.DateTime, now: std.time.DateTime) -> app.host.Said {
+    let days = std.time.days_from_civil(now.date) - std.time.days_from_civil(at.date)
+    if days == 0 { .Text { text: "today" } } else if days == 1 { .Text { text: "yesterday" } } else { .No }
+}
