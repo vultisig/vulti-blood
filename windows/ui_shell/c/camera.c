@@ -15,10 +15,28 @@
 // Taken when a camera is asked for: Windows N and Server have none of it, and a program that names it would not start there.
 static struct { HRESULT (WINAPI *up)(ULONG, DWORD); HRESULT (WINAPI *down)(void); HRESULT (WINAPI *attributes)(IMFAttributes **, UINT32); HRESULT (WINAPI *type)(IMFMediaType **); HRESULT (WINAPI *stride)(DWORD, DWORD, LONG *);
     HRESULT (WINAPI *cameras)(IMFAttributes *, IMFActivate ***, UINT32 *); HRESULT (WINAPI *reader)(IMFMediaSource *, IMFAttributes *, IMFSourceReader **); } mf;
-static bool named(void) {
-    HMODULE p = LoadLibraryExW(L"mfplat.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32), m = LoadLibraryExW(L"mf.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32), r = LoadLibraryExW(L"mfreadwrite.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32); if (!p || !m || !r) return false;
+// The previous driver thread can still be shutting down on the next open.
+// Publish the entry points once, holding one reference per system DLL.
+static BOOL CALLBACK load_media(PINIT_ONCE once, PVOID param, PVOID *context) {
+    (void)once; (void)param; (void)context;
+    HMODULE p = LoadLibraryExW(L"mfplat.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    HMODULE m = LoadLibraryExW(L"mf.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    HMODULE r = LoadLibraryExW(L"mfreadwrite.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
 #define NAME(at, from, what) (*(FARPROC *)&mf.at = GetProcAddress(from, what))
-    return NAME(up, p, "MFStartup") && NAME(down, p, "MFShutdown") && NAME(attributes, p, "MFCreateAttributes") && NAME(type, p, "MFCreateMediaType") && NAME(stride, p, "MFGetStrideForBitmapInfoHeader") && NAME(cameras, m, "MFEnumDeviceSources") && NAME(reader, r, "MFCreateSourceReaderFromMediaSource");
+    if (p && m && r && NAME(up, p, "MFStartup") && NAME(down, p, "MFShutdown")
+            && NAME(attributes, p, "MFCreateAttributes") && NAME(type, p, "MFCreateMediaType")
+            && NAME(stride, p, "MFGetStrideForBitmapInfoHeader") && NAME(cameras, m, "MFEnumDeviceSources")
+            && NAME(reader, r, "MFCreateSourceReaderFromMediaSource")) return TRUE;
+#undef NAME
+    memset(&mf, 0, sizeof(mf));
+    if (r) FreeLibrary(r);
+    if (m) FreeLibrary(m);
+    if (p) FreeLibrary(p);
+    return FALSE;
+}
+static bool named(void) {
+    static INIT_ONCE once = INIT_ONCE_STATIC_INIT;
+    return InitOnceExecuteOnce(&once, load_media, NULL, NULL) != FALSE;
 }
 
 enum { WANT_W = 1280, WANT_H = 720, MOST_MODES = 500, TRIES = 4, FIRST_MS = 5000, OPEN_MS = 15000, CLOSE_MS = 3000 };
