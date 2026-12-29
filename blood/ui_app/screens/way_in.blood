@@ -112,7 +112,10 @@ fn brand(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 
 fn get_field(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let empty = s.fields[GET].value.is_empty()
-    v.row("get", ui.Box { max_w: 480.0, gap: 10.0, align: .Start }) { mut v =>
+    let android = s.words.os == .Android
+    let clear = if android { s.detail_touch() } else { 44.0 }
+    let help = if android { s.detail_touch() } else { 32.0 }
+    v.row("get", ui.Box { max_w: 480.0, gap: if android { 6.0 } else { 10.0 }, align: .Start }) { mut v =>
         // The editor owns the whole capsule, including the magnifier and padding.
         let active = s.using_get()
         let face = app.look.capsule_field(active, c)
@@ -121,7 +124,7 @@ fn get_field(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         v.stack("field", ui.Box { style: v.style(face), w: .Fill, h: .Fixed { pt: 60.0 } }) { mut v =>
             let st = v.style(ui.Style {
                 caret_ink: .Some(c.primary), selection_ink: .Some(app.look.selected(c)), bg: .Some(ui.Color.clear()), border_w: 0.0
-                pad: ui.Insets { left: 43.0, top: 20.5, right: if active { 44.0 } else { 16.0 }, bottom: 20.5 }
+                pad: ui.Insets { left: 43.0, top: 20.5, right: if active { clear } else { 16.0 }, bottom: 20.5 }
                 color: .Some(if empty { app.look.prompt_ink(c) } else { c.word }), font: app.look.font(15.0, ui.FACE_REGULAR)
             })
             v.text_field("site", s.t("Site, App or File"), s.fields[GET], ui.FieldSpec { style: st, h: .Fill }) { move change => .Edit { at: GET, change: move change } }
@@ -133,7 +136,7 @@ fn get_field(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             v.row("icons", ui.Box { h: .Fill, align: .Center, pad: ui.Insets { left: 18.0, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
                 app.look.symbol(mut v, "sign", "magnifyingglass", 15.0, if active { c.primary } else { c.soft })
                 v.spacer("space", .Fill, .Fixed { pt: 1.0 })
-                if active { app.look.icon_as(mut v, "clear", s.t(if empty { "Cancel" } else { "Clear" }), "xmark.circle.fill", c.soft, .Button, .Items { msg: .NoGet }, "", 44.0, 16.0, 0u8, 44.0) }
+                if active { app.look.icon_as(mut v, "clear", s.t(if empty { "Cancel" } else { "Clear" }), "xmark.circle.fill", c.soft, .Button, .Items { msg: .NoGet }, "", clear, 16.0, 0u8, clear) }
             }
         }
         // RootView.swift:783, 802: + under Get, in its shape, gone while Get is in use.
@@ -148,7 +151,7 @@ fn get_field(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         }
         // Kept in place while Get is in use, so that the field does not widen (RootView.swift:812).
         if !active && app.system.has_help(s, .WhileLocked) {
-            v.row("help", ui.Box { w: .Fixed { pt: 32.0 }, h: .Fixed { pt: 60.0 }, align: .Center }) { mut v => if empty { app.system.help_button(s, mut v, .WhileLocked, c) } }
+            v.row("help", ui.Box { w: .Fixed { pt: help }, h: .Fixed { pt: 60.0 }, align: .Center }) { mut v => if empty { app.system.help_button(s, mut v, .WhileLocked, c, help) } }
         }
     }
 }
