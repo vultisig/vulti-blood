@@ -1491,3 +1491,51 @@ test "an earlier preparation can cancel a later dial and retry before its first 
         assert !n.live() && hub.close()
     }
 }
+
+test "endpoint owned stream reaches an app handle without transferring its connection" {
+    provide { std.sys.Host } {
+        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 2, per_stream: 2, total: 4, peer_bytes: 16 }) else { assert false; return }
+        provide { QueuedOwner(hub), PumpWorker } {
+            let n = iroh_node.start(2)
+            let .Some(p) = hub.pump(n) else { assert false; return }
+            let b = iroh_node.app_open()
+            defer iroh_node.app_close(b)
+            let h = iroh_node.app_attach(b, n)
+            let id = bquic.conn_id(1)
+            let other = bquic.conn_id(2)
+            let stream = bquic.sample(0)
+            let e = bquic.server(id, bquic.synthetic(move [4, 5, 6], 0, false))
+            defer e.release()
+            let r = EndpointRoutes.new(p, id)
+            defer r.release()
+            let .Some(t) = r.incoming(mut e, n, .Sync, stream, true) else { assert false; return }
+            assert !r.incoming(mut e, n, .Sync, stream, true).is_some()
+            let h1 = iroh_node.app_accept(b, h, 1)
+            assert h1 != 0 && r.has(t) && iroh_node.app_is_direct(b, h1)
+            r.path(false)
+            assert !iroh_node.app_is_direct(b, h1)
+            assert !r.event(mut e, other, .Closed { cause: .Test }) && t.ready()
+            assert !r.event(mut e, id, .Connected)
+            assert r.event(mut e, id, .Readable { stream })
+            assert r.input(mut e, 3) == .Progress && r.input(mut e, 3) == .Full
+            let out: Vec<u8> = [0, 0]
+            assert iroh_node.app_read(b, h1, mut out) == 2 && out == [4, 5]
+            assert r.input(mut e, 3) == .Finished
+            assert iroh_node.app_read(b, h1, mut out) == 1 && out[0] == 6
+            assert iroh_node.app_read(b, h1, mut out) == 0
+            assert iroh_node.app_write(b, h1, [7u8, 8])
+            iroh_node.app_finish(b, h1)
+            assert r.output(mut e, p.next_work(2, 0)) == .Blocked
+            e.connection.allow(2)
+            assert r.event(mut e, id, .Writable { stream })
+            assert r.output(mut e, p.next_work(2, 0)) == .Progress
+            assert r.output(mut e, p.next_work(2, 0)) == .Finished
+            assert e.connection.sent == [7, 8] && e.connection.finishes == 1
+            e.replace_id(other)
+            assert r.input(mut e, 1) == .Stale && !t.ready()
+            assert r.incoming(mut e, n, .Qr, stream, false).is_none()
+            assert r.event(mut e, id, .Closed { cause: .Test })
+        }
+        assert hub.close()
+    }
+}

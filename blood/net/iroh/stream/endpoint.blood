@@ -1,0 +1,57 @@
+/// Stream work for connections owned by an existing bquic server.
+/// The owner drives Endpoint.event, expiry and datagrams and supplies
+/// the negotiated kind. Never remove a Connection from its Endpoint.
+namespace iroh_stream
+
+pub linear struct EndpointRoutes {
+    priv id: bquic.ConnId
+    priv routes: Routes
+}
+
+pub fn EndpointRoutes.new(pump: iroh_node.Pump, id: bquic.ConnId) -> EndpointRoutes {
+    EndpointRoutes { id, routes: Routes.new(pump) }
+}
+
+pub fn EndpointRoutes.has(r: EndpointRoutes, ticket: iroh_node.Ticket) -> bool {
+    r.routes.has(ticket)
+}
+
+/// Register a stream from an owner-selected Opened event before the
+/// owner fetches another event. A stale connection cannot publish.
+pub fn EndpointRoutes.incoming(mut r: EndpointRoutes, mut endpoint: bquic.Endpoint, node: iroh_node.Node, kind: iroh_node.Kind, stream: bquic.Stream, direct: bool) -> Option<iroh_node.Ticket> needs { std.sys.Clock } {
+    if endpoint.with(r.id, { mut c => true }).is_none() { r.routes.retire(); return .None }
+    r.routes.incoming_path(node, kind, stream, .Some(direct))
+}
+
+/// Pass the event obtained from Endpoint.event. Return false for an
+/// unrelated peer or a control event requiring owner handling.
+pub fn EndpointRoutes.event(mut r: EndpointRoutes, mut endpoint: bquic.Endpoint, id: bquic.ConnId, event: bquic.Event) -> bool needs { std.sys.Clock } {
+    if r.id != id { return false }
+    if event is .Closed { .. } { r.routes.retire(); return true }
+    let handled = endpoint.with(id) { mut c => r.routes.event(mut c, event) }
+    let .Some(ok) = handled else { r.routes.retire(); return false }
+    ok
+}
+
+pub fn EndpointRoutes.input(mut r: EndpointRoutes, mut endpoint: bquic.Endpoint, quantum: u64) -> Step needs { std.sys.Clock } {
+    let id = r.id
+    let read = endpoint.with(id) { mut c => r.routes.input(mut c, quantum) }
+    let .Some(step) = read else { r.routes.retire(); return .Stale }
+    step
+}
+
+/// Use has to select the owning route before passing pump output.
+pub fn EndpointRoutes.output(mut r: EndpointRoutes, mut endpoint: bquic.Endpoint, work: iroh_node.TransportWork) -> Step needs { std.sys.Clock } {
+    let id = r.id
+    let sent = endpoint.with(id) { mut c => r.routes.output(mut c, work) }
+    let .Some(step) = sent else { r.routes.retire(); return .Stale }
+    step
+}
+
+pub fn EndpointRoutes.path(mut r: EndpointRoutes, direct: bool) needs { std.sys.Clock } { r.routes.set_path(direct) }
+pub fn EndpointRoutes.sweep(mut r: EndpointRoutes) -> Vec<bquic.Stream> needs { std.sys.Clock } { r.routes.sweep() }
+
+pub fn EndpointRoutes.release(move r: EndpointRoutes) needs { std.sys.Clock } {
+    let EndpointRoutes { routes, .. } = move r
+    routes.retire()
+}

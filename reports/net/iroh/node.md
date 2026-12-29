@@ -1084,3 +1084,31 @@ The real source check passed on Linux Blood 0.0.25. All 34 existing
 runner and stream tests passed in debug. A separate endpoint fixture
 in the same scratch run was refused because it constructed a linear
 struct outside its package. It is excluded from that count.
+
+## Server endpoint streams
+
+Use one EndpointRoutes per bquic Endpoint and ConnId pair. The server
+keeps ownership of the connection. It reads Endpoint.event, selects a
+kind for each opened stream and calls incoming on the corresponding
+table. Feed subsequent events to that table with the original ConnId.
+An unrelated event is returned to the owner. Use has to dispatch queued
+output, input to advance readable streams and sweep to recover cancelled
+stream IDs. Release the table on shutdown even if the server has already
+discarded its connection.
+
+The adapter uses Endpoint.with for stream operations only. Endpoint
+receive, transmit, sent, expiry and event polling all stay with the
+server. Losing a ConnId retires its app tickets. The adapter does not
+create a server or select a transport.
+
+The fixture compares its Endpoint.with signature against the real source.
+An app handle accepts a synthetic Sync stream, sees a direct path change,
+reads through a full queue, resumes a blocked response, finishes the
+write side and observes teardown when the connection is replaced. An
+unrelated close cannot retire the active stream.
+
+The fixture now creates its linear endpoint in the defining package.
+The real source check first refused two overlapping borrows. Copying
+the connection ID before borrowing the route table resolved both.
+Patched Linux Blood 0.0.25 passed the real bquic source graph and all
+35 offline debug tests. No server, packet or handshake was created.

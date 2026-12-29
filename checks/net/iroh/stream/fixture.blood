@@ -142,3 +142,20 @@ pub fn Connection.expire(mut c: Connection, now: std.time.Instant) {
     assert now.ns >= due.ns
     c.expiries += 1
 }
+
+@derive(Copy, Eq)
+pub struct ConnId { priv serial: u64 }
+pub fn conn_id(serial: u64) -> ConnId { ConnId { serial } }
+pub linear struct Endpoint { pub id: ConnId, pub connection: Connection }
+pub fn Endpoint.with<R>(mut e: Endpoint, id: ConnId, f: (mut Connection) -> R fails E) -> Option<R> fails E {
+    if id != e.id { return .None }
+    .Some(f(mut e.connection)?)
+}
+pub fn Endpoint.release(move e: Endpoint) {
+    let Endpoint { connection, .. } = move e
+    connection.release()
+}
+pub fn server(id: ConnId, move connection: Connection) -> Endpoint {
+    Endpoint { id, connection: move connection }
+}
+pub fn Endpoint.replace_id(mut e: Endpoint, id: ConnId) { e.id = id }
