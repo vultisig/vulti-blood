@@ -5,7 +5,7 @@
 
 // ui_system.h, whose functions are the host's: only its numbers here.
 enum { ACCEPT_FILES = 4, DROP_VERDICT = 5, NEXT_EVENT = 16, APPEARANCE = 17, DROP_PATHS = 18, IDLE_MS = 19 };
-enum { DROP_OVER = 0, DROP_LEAVE = 1, KEY = 7, QUIT = 10 };
+enum { DROP_OVER = 0, DROP_LEAVE = 1, DOWN = 4, UP = 5, KEY = 7, QUIT = 10 };
 extern uint64_t blood_ui_system_set(uint64_t host, uint64_t key, const uint8_t *data, uint64_t len);
 extern uint64_t blood_ui_system_get(uint64_t host, uint64_t key, uint8_t *out, uint64_t cap);
 #include <poll.h>
@@ -28,7 +28,9 @@ int main(void) {
         HostEvent ev[32];
         uint64_t n = blood_ui_poll(h, 30u, ev, 32u);
         for (uint64_t i = 0u; i < n; i++) {
-            if (ev[i].kind == UI_EV_DROP) {
+            if ((ev[i].kind == DOWN || ev[i].kind == UP) && ((ev[i].mods & UI_BUTTON_MASK) >> UI_BUTTON_SHIFT) == UI_BUTTON_RIGHT) {
+                printf("right %s %d %d\n", ev[i].kind == DOWN ? "down" : "up", ev[i].a / 16, ev[i].b / 16);
+            } else if (ev[i].kind == UI_EV_DROP) {
                 uint32_t what = ev[i].mods & 3u, token = ev[i].mods >> 8;
                 printf("drop %s %d %d\n", what == DROP_OVER ? "over" : what == DROP_LEAVE ? "leave" : "files", ev[i].a / 16, ev[i].b / 16);
                 static uint8_t buf[(1u << 20)];
