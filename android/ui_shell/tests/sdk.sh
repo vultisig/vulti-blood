@@ -1,6 +1,7 @@
 #!/bin/sh
-# Check Android and Wear Java hosts, DEX and resource tables only. This does
-# not build a native app, package an APK, read a keystore or sign anything.
+# Check Android and Wear Java hosts, DEX and resource tables by default.
+# Optional --unsigned-fixture or --unsigned LIBAPP.so WORDS checks a temporary
+# arm64 ZIP. There is no signing or installation step.
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 preview=$here/../../watch/wear-preview
@@ -12,6 +13,14 @@ pf=$sdk/platforms/android-36/android.jar
 bt=$sdk/build-tools/${BUILD_TOOLS_VERSION:-36.0.0}
 test -f "$pf" && test -x "$bt/aapt2" && test -f "$bt/lib/d8.jar" || { echo "Missing Android platform or build tools" >&2; exit 1; }
 run_java() { java -XX:ActiveProcessorCount=1 -Xmx512m "$@"; }
+
+unsigned() {
+    python3 "$here/tests/unsigned.py" "$1" "$ws" "$d" "$bt" "$2" "$3" "$4"
+}
+if [ "$#" -gt 2 ]; then
+    test "$#" -le 5 || { echo 'Use --unsigned-fixture or --unsigned LIBAPP.so WORDS' >&2; exit 1; }
+    unsigned inputs "$3" "${4:-}" "${5:-}"
+fi
 
 classes=$d/classes
 mkdir -p "$classes" "$d/test" "$d/wear-res/drawable"
@@ -37,3 +46,4 @@ check_host() {
 }
 check_host phone "$here/res" "$here/AndroidManifest.xml" 31 com/vulti/blood
 check_host wear-preview "$d/wear-res" "$preview/AndroidManifest.xml" 28 org/vulti/watchpreview
+if [ "$#" -gt 2 ]; then unsigned check "$3" "${4:-}" "${5:-}"; fi

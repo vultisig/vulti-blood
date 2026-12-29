@@ -2,6 +2,27 @@
 
 The host checks at app commit `bb473657` used Android toolkit `4e5b53af`, Blood 0.0.25 from `f81cf33e`, std store `e480e909` and OpenJDK 21.0.13. These are component checks with synthetic input. No signing, installation, vault or device was involved.
 
+## Camera2 host at 2d963c63
+
+SDK 36 compiled the Android camera binding. All 45 form checks, nine JNI
+registrations and six callback descriptors passed. The phone DEX is
+220,852 bytes and its linked resources and manifest are 82,929 bytes.
+The separate Wear preview has a 102,464 byte DEX and 2,013 bytes of
+linked resources. These measurements exclude Blood native code and
+translations.
+
+The temporary synthetic package passed the 16 KiB check with 129
+entries and an NDK arm64 API 31 stub. Rejection checks covered five
+environment overrides, an unsupported ABI, a library from a different
+workspace and an extra library supplied in fixture mode. A matching
+application library still needs to be built and tested with this gate.
+
+The Camera2 fixture exercised a photo-only session, a single shutter
+press, duplicates, timeout, replacement, hidden views and disconnection.
+The fixture supplied synthetic pixels. Camera permissions, shutter
+timing, rotation, low light and captures during Activity transitions
+still require devices. Keep the Java and Blood hosts together.
+
 ## Indexed PDF host at 4e3115de
 
 SDK 36 compiled both Java hosts with deprecation warnings. All 45 form
@@ -111,6 +132,34 @@ sh android/ui_shell/tests/native-host.sh "$PHONE" "$WEAR"
 ```
 
 The SDK test uses the phone workspace's toolkit Java sources for both hosts, which matched the Wear preview toolkit in this run. The native test defaults to the NDK's Clang. Set `ANDROID_CLANG` to an absolute compiler path to check another version with the same NDK headers.
+
+## Temporary unsigned package check
+
+The development script `apk.sh` creates a signed debug build. Keep it
+out of these checks. Use the SDK's `zipalign` from Build Tools 36.0.0 or
+set `ZIPALIGN` to its absolute path. The fixture compiles a synthetic JNI
+library with the NDK and makes two tiny language tables. Both check
+modes discard the temporary ZIP without signing or installing it.
+
+```sh
+sh android/ui_shell/tests/sdk.sh "$PHONE" "$SCRATCH" --unsigned-fixture
+```
+
+For a matching application library built directly in the workspace as
+below, supply the same revision's approved translations explicitly.
+
+```sh
+sh android/ui_shell/tests/sdk.sh "$PHONE" "$SCRATCH" --unsigned "$PHONE/libapp.so" "$WORDS"
+```
+
+The application check refuses a library outside the workspace, an
+older modification time than its staged inputs, a mismatched Android
+host or toolkit, and debug or emulator overrides. These checks catch
+common build mix-ups. They cannot prove the origin of a library copied
+into the workspace. Use a clean assembly and build the library there.
+The checks verify the API levels, native dependencies, alignment of ELF
+segments and stored native bytes, manifest flags and archive contents.
+The synthetic result gives no application download estimate.
 
 ## Native library checks
 
