@@ -1,0 +1,31 @@
+#!/bin/sh
+# Exercise the Android file viewer with recording workers and no device.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+root=$here/../../..
+ws=${1:?folder produced by android/ui_shell/workspace.sh on 0.0.25}
+tmp=$(mktemp -d "${2:-${TMPDIR:-/tmp}}/phone-preview.XXXXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+export BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0
+mkdir "$tmp/app" "$tmp/pkg"
+for pkg in abi color gpu motion ui verify; do cp -R "$ws/pkg/$pkg" "$tmp/pkg/"; done
+cat > "$tmp/workspace.blood" <<'BLOOD'
+Workspace {
+    members: ["pkg/abi", "pkg/color", "pkg/gpu", "pkg/motion", "pkg/verify",
+              "pkg/ui", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff",
+              "pkg/ui/render_plan", "pkg/ui/tokens", "app"]
+}
+BLOOD
+cd "$tmp/app"
+echo 'Package { name: "app", src: ".", deps: [Dep { name: "ui", allow_ffi: true }] }' > package.blood
+sed '/^fn draw_file_preview(/,$d' "$here/../preview.blood" > preview.blood
+{
+    echo 'namespace app.b'
+    sed -n '/^fn last(/p; /^fn extension(/,/^}/p; /^@derive(Copy, Eq) pub enum Peek /p; /^pub fn is_image(/,/^}/p; /^pub fn peek_of(/,/^}/p' "$root/blood/ui_app/screens/b_model.blood"
+} > kind.blood
+cat > jobs.blood <<'BLOOD'
+namespace ui_shell.jobs
+pub enum Job { Page { pdf: Vec<u8>, side: u64 }, Pixels { image: Vec<u8>, side: u64 } }
+BLOOD
+cp "$here/preview_tests.blood" .
+blood test

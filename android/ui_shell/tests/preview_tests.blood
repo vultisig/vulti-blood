@@ -1,0 +1,133 @@
+namespace app
+
+struct Shown { key: str, id: u64 }
+struct Fresh { key: str, rgba: Vec<u8> }
+struct Pictures {
+    have: Vec<Shown> = []
+    fresh: Vec<Fresh> = []
+    asked: Vec<str> = []
+    none: Vec<str> = []
+    gone: Vec<u64> = []
+}
+struct File { blob: str = "one", name: str, mime: str = "" }
+struct Entry { file: Option<File> }
+struct Contents { entries: Vec<Entry> }
+struct Open { live: bool = true, contents: Contents }
+fn Open.there(o: Open) -> bool { o.live }
+struct Items {
+    preview: PhonePreview = PhonePreview {}
+    pictures: Pictures = Pictures {}
+    here: str = "one"
+    busy: bool = false
+    no_preview: bool = false
+}
+@derive(Eq) enum Panel { FilePreview }
+@derive(Eq) enum Sheet { None, Items { sheet: Panel } }
+enum View { PhoneFile }
+fn View.side(v: View) -> u64 { 2048 }
+enum Span { Vault }
+enum Work { ReadPicture { key: str, file: File, kind: View, pdf: bool } }
+enum Job { Items { job: Work } }
+enum Want { Drawn { key: str, kind: View } }
+enum Ask { Items { wanted: Want } }
+struct App {
+    open: Open
+    sheet: Sheet = .None
+    items: Items = Items {}
+    last_job: u64 = 0
+    image: u64 = 0
+    page: u64 = 0
+}
+fn model(name: str) -> App {
+    App { open: Open { contents: Contents { entries: [Entry { file: .Some(File { name: name.clone() }) }] } } }
+}
+fn App.file_page(s: App) -> Option<u64> { if s.open.contents.entries[0].file.is_some() { .Some(0) } else { .None } }
+fn App.start(mut s: App, span: Span, move j: Job) -> u64 {
+    s.last_job += 1
+    s.last_job
+}
+fn App.ask(mut s: App, span: Span, move j: ui_shell.jobs.Job, a: Ask) {
+    match j {
+        .Page { side, .. } => s.page = side,
+        .Pixels { side, .. } => s.image = side,
+    }
+}
+fn no_picture(mut s: App, key: str) {
+    s.items.pictures.asked.retain { k => k != key }
+    s.items.pictures.none.push(key.clone())
+}
+
+test "Open is limited to supported files on an unlocked device" {
+    let s = model("synthetic.bin")
+    phone_file(mut s)
+    assert s.items.no_preview && s.last_job == 0
+    s = model("synthetic.txt")
+    s.open.live = false
+    phone_file(mut s)
+    s.open.live = true
+    s.items.here = ""
+    phone_file(mut s)
+    s.items.here = "one"
+    s.items.busy = true
+    phone_file(mut s)
+    assert s.last_job == 0 && s.sheet == .None
+}
+
+test "two opens of the same page reject the first worker result" {
+    let s = model("synthetic.txt")
+    phone_file(mut s)
+    phone_file(mut s)
+    assert s.last_job == 1
+    let first = s.items.preview.key.clone()
+    close_preview(mut s)
+    phone_file(mut s)
+    let second = s.items.preview.key.clone()
+    assert first != second
+    preview_read(mut s, move first, std.bytes.of_str("old"))
+    assert s.items.preview.text.is_none() && s.items.pictures.asked.len() == 1
+    preview_read(mut s, move second, std.bytes.of_str("current"))
+    let .Some(pair) = s.items.preview.text else { assert false; return }
+    assert pair.1.with_bytes(|b| std.bytes.eq(b, "current")) == .Some(true)
+    assert s.items.pictures.asked.is_empty()
+    close_preview(mut s)
+    assert s.items.preview.text.is_none() && s.sheet == .None && !pair.1.is_live()
+}
+
+test "bounded text does not cut a four byte character in half" {
+    let t = std.text.repeat("x", PREVIEW_BYTES - 2)
+    let .Some(a) = preview_text(std.bytes.of_str("${t}😀end")) else { assert false; return }
+    defer a.0.close()
+    let .Some(b) = preview_text(std.bytes.of_str("${t}é")) else { assert false; return }
+    defer b.0.close()
+    assert a.1.with_bytes(|x| std.bytes.eq(x, "${t}\n…")) == .Some(true)
+    assert b.1.with_bytes(|x| std.bytes.eq(x, "${t}é")) == .Some(true)
+    assert preview_text([255]).is_none()
+}
+
+test "PDF and image use the large decoders and lock rejects stale results" {
+    let s = model("synthetic.PDF")
+    phone_file(mut s)
+    preview_read(mut s, s.items.preview.key.clone(), [1,2])
+    assert s.page == 2048 && s.image == 0
+    s = model("synthetic.png")
+    phone_file(mut s)
+    preview_read(mut s, s.items.preview.key.clone(), [3,4])
+    assert s.image == 2048 && s.page == 0
+    s = model("synthetic.png")
+    phone_file(mut s)
+    s.open.live = false
+    preview_read(mut s, s.items.preview.key.clone(), [5,6])
+    assert s.image == 0 && s.page == 0
+}
+
+test "leaving releases just the large image and pending pixels" {
+    let s = model("synthetic.jpg")
+    phone_file(mut s)
+    let key = s.items.preview.key.clone()
+    s.items.pictures.have = [Shown { key: "peek/one", id: 10 }, Shown { key: key.clone(), id: 20 }]
+    s.items.pictures.fresh = [Fresh { key: key.clone(), rgba: [1,2,3,4] }]
+    close_preview(mut s)
+    assert s.items.pictures.have.len() == 1 && s.items.pictures.have[0].id == 10
+    assert s.items.pictures.gone == [20u64]
+    assert s.items.pictures.fresh.is_empty() && s.items.pictures.asked.is_empty()
+}

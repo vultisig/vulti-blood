@@ -8,6 +8,7 @@ EXPERIMENT, for test vaults alone: nothing ships, no cryptographer has read any 
 | `phone.blood`, `phone.c` | the phone's side of the app's services `Keys` and `Host`, and the way to Java |
 | `sheet.blood`, `passkeys.blood`, `sheet_host.blood` | what Vulti shows over another app: AutoFill's search and questions, a page that was shared; and passkeys for browsers. Its rules are `app.fill`'s and the released app's; mostly nothing is drawn |
 | `java/` | `Main`, the app's Activity; `Fill` and `Form`, AutoFill's service and what a form is; `Passkeys`, Credential Manager's service; `FillActivity`, `PasskeyActivity` and `ShareActivity`, over other apps; `Phone`, what Blood asks for; `DeviceKeys`, Android's keystore; `Reminder`. All else that is Java is the toolkit's |
+| `preview.blood`, `preview.patch` | Android Open sheet for local files, installed during workspace assembly |
 | `workspace.sh`, `package.blood` | `blood/ui_app`'s workspace, made one Android library |
 | `apk.sh` | the library as a test app, without Gradle |
 | `res/`, `symbols.py` | the screens' symbols as Android drawables, and what made them |
@@ -33,6 +34,20 @@ fades and scrolling. Re-enabling animations restores the toolkit defaults.
 With Blood 0.0.25 and a workspace `$W` assembled using Android toolkit
 `4e5b53af`, run `sh android/ui_shell/tests/motion.sh "$W" [scratch-parent]`
 to check both headless surfaces on Linux.
+
+Open on the file detail page keeps previews inside the app. Text uses
+a read-only secret field and displays up to 32 KiB of UTF-8. Images and
+the first PDF page use the existing in-memory decoder with a 2048 pixel
+limit on the longer edge. Other formats still need Export. Closing the
+sheet discards its large preview and keeps the detail thumbnail.
+
+Run `sh android/ui_shell/tests/preview.sh "$W" [scratch-parent]` with
+the same 0.0.25 workspace to test the viewer with synthetic files and
+recording workers. Run `sh android/ui_shell/tests/replies.sh [scratch-parent]`
+to test binary reply validation. With OpenJDK 17 or later, run
+`sh android/ui_shell/tests/page.sh [scratch-parent]` to check descriptor
+and bitmap cleanup on synthetic PDF failures. Check decoding, scrolling, Back,
+background lock and reopening with synthetic files on Android separately.
 
 Run `android/ui_shell/tests/background.sh [scratch-parent]` to check background locking with synthetic worker and app state. Pairing, sharing, sync or a pending prompt can defer locking. If the last exception clears in the background, the same event applies the usual lock or cleanup. Returning first cancels only the deferral. A Lock already queued behind a save stays queued.
 

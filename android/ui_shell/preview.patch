@@ -1,0 +1,60 @@
+--- a/groups/items.blood
++++ b/groups/items.blood
+@@ -36,2 +36,3 @@
+     Gallery { id: str, at: u64 }
++    FilePreview
+     /// A network's join code (`WifiQRSheet`).
+@@ -317,2 +318,3 @@
+     peek_of: str = ""
++    preview: app.PhonePreview = app.PhonePreview {}
+     no_preview: bool = false
+@@ -387,3 +389,3 @@
+         .EditFile => app.edit_file(mut s),
+-        .OpenFile => app.look_file(mut s),
++        .OpenFile => app.phone_file(mut s),
+         .Export => app.export_file(mut s),
+@@ -643,2 +645,3 @@
+ pub fn close_form(mut s: app.App) {
++    app.close_preview(mut s)
+     // A photo from an iPhone may have waited for it.
+@@ -734,2 +737,3 @@
+         .Gallery { at, .. } => app.draw_gallery(s, mut v, at)
++        .FilePreview => app.draw_file_preview(s, mut v, c)
+         .WifiCode { id } => app.draw_wifi_code(s, mut v, id, c)
+--- a/work_items.blood
++++ b/work_items.blood
+@@ -388,2 +388,3 @@
+ fn App.items_ready(s: App) -> bool {
++    if s.sheet is .Items { sheet: .FilePreview } { return false }
+     if s.sheet is .Items { sheet } { return match sheet { .NewFolder { .. } => !s.items.name.value.trim().is_empty(), .Rename { .. } => !s.items.name.value.trim().is_empty(), .Move { .. } => false, .WifiCode { .. } => false, .AddCode => false, .Gallery { .. } => false, .ImportCodes => !s.items.codes.busy && s.items.codes.done.is_none() && !s.items.codes.codes.is_empty(), .File { .. } => !s.items.busy && !s.saving() && !s.keeping() && !s.items.name.value.trim().is_empty(), _ => true } }
+@@ -413,3 +414,3 @@
+         .AddCode => return,
+-        .Gallery { .. } => return,
++        .Gallery { .. } | .FilePreview => return,
+         .Move { .. } => return,
+--- a/screens/files.blood
++++ b/screens/files.blood
+@@ -286,2 +286,3 @@
+ fn leave_file(mut s: App) {
++    close_preview(mut s)
+     std.text.zeroize(mut s.items.peek)
+--- a/screens/pictures.blood
++++ b/screens/pictures.blood
+@@ -8,6 +8,6 @@
+ /// What a picture is for: it decides how large it is asked for.
+-@derive(Copy, Eq) pub enum View { Tile, Peek, Gallery, Note }
+-fn View.name(k: View) -> str { match k { .Tile => "tile", .Peek => "peek", .Gallery => "gallery", .Note => "note" } }
++@derive(Copy, Eq) pub enum View { Tile, Peek, Gallery, Note, PhoneFile }
++fn View.name(k: View) -> str { match k { .Tile => "tile", .Peek => "peek", .Gallery => "gallery", .Note => "note", .PhoneFile => "preview" } }
+ /// Twice the points it is drawn at, or what the Swift asks for (ItemViews.swift:863, FileViews.swift:310).
+-fn View.side(k: View) -> u64 { match k { .Tile => 300, .Peek => 840, .Gallery => 2048, .Note => 1280 } }
++fn View.side(k: View) -> u64 { match k { .Tile => 300, .Peek => 840, .Gallery => 2048, .Note => 1280, .PhoneFile => 2048 } }
+
+@@ -53,2 +53,3 @@
+ fn picture_read(mut s: App, move key: str, kind: View, pdf: bool, move data: Vec<u8>) {
++    if kind == .PhoneFile { preview_read(mut s, move key, move data); return }
+     if data.is_empty() { no_picture(mut s, key); return }
+@@ -61,2 +62,3 @@
+ fn picture_made(mut s: App, move key: str, kind: View, move a: ui_shell.jobs.Answer) needs { app.host.Host } {
++    if kind == .PhoneFile && !preview_current(s, key) { app.host.wipe(move a); return }
+     match move a {
