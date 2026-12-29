@@ -78,6 +78,10 @@ existing SwiftUI and Kotlin screens and app logic. The standalone
 [Wear preview](../wear-preview/README.md) uses a Java Activity with a
 Blood view and synthetic events. Its host has no phone connection.
 
+The [Apple preview](../apple-preview/README.md) exports the same Blood
+scene for a standalone watchOS Canvas adapter. The Linux checks exercise
+its drawing records and tap handling. Native Apple checks remain open.
+
 The web demo reuses the Blood status drawing code. Its invitation and
 stop confirmation are simulations. The separate watchOS simulator
 compile check needs Apple's Watch Simulator SDK. Before replacing either

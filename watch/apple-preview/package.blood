@@ -1,0 +1,10 @@
+Package {
+    name: "watch_apple_preview"
+    caps: []
+    deps: [
+        Dep { name: "watch_layout" }
+        Dep { name: "watch_view" }
+        Dep { name: "ui", allow_ffi: true }
+    ]
+    ffi: Ffi { symbols: ["vulti_watch_preview_*"] }
+}

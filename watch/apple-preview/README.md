@@ -1,0 +1,70 @@
+# Standalone watchOS presentation fixture
+
+The preview uses four fixed, public examples. It contains no paired model,
+phone session, credentials, device checks or live approvals. The existing
+paired watch application is separate.
+
+The Blood scene in `scene.blood` calls `watch_view.draw` with the host's
+safe-area dimensions in points. A second layout pass expands a tall page
+for crown scrolling. Blood draws the icons and controls, produces a list
+of shapes and text, and handles taps with the same scene. The synthetic
+fixture reconstructs the scene for each complete tap. Native input never
+has authority to act for a phone.
+
+`Canvas.swift` contains the SwiftUI drawing adapter. It translates filled
+rectangles, lines, quadratic curves, arcs and text, forwards completed
+taps and VoiceOver activation, and discards the question when the app
+leaves the foreground. The host should create a new `WatchPreview` per
+fixture, using a new view identity each time. Modes 1–4 are Ready, Help
+Test Phone unlock?, Unlocked, and Code sent. The watch version is the
+literal word Preview.
+
+## Checks
+
+Use the patched 0.0.25 compiler, its own std store, a local Blood checkout
+at `BLOOD_SRC` containing the iOS toolkit commit `c1defba4`, and an empty
+scratch directory. Run from the repository root.
+
+```sh
+work=$(mktemp -d "${TMPDIR:-/tmp}/watch-canvas.XXXXXXXX")
+sh watch/apple-preview/check.sh "$work"
+```
+
+Linux exercises the Blood scene and a C consumer of its generated header.
+The C file is test code only. On Apple silicon the script additionally
+needs Xcode and its watch simulator SDK. It builds an unsigned static
+library and type-checks the Canvas adapter. It never signs or installs an
+app.
+
+## Frame contract
+
+A call returns zero on unsupported input or inadequate buffers. Discard
+both buffers in that case. Otherwise it returns up to 31 records. The
+caller supplies 512 floats and 256 bytes. The first 16 floats are a
+header, starting with content height and used text bytes. Each following
+16-float record starts with a type and has straight sRGB RGBA at 8–11.
+
+* 1 is a rounded rectangle, with x, y, width, height and radius at 1–5.
+* 2 and 3 are a line and quadratic curve. Start, control and end points
+  are at 1–6. Width is at 7.
+* 4 is an arc. Center, start and end angles in radians, and radius are
+  at 1–5. Width is at 7.
+* 5 is a centered text box. Bounds, point size and semibold flag are at
+  1–6. UTF-8 offset and length are at 12–13.
+
+This intentionally small format covers just the watch fixtures. It has
+no persistent representation. Layout uses approximate outline metrics.
+Check real font wrapping, crown input, safe areas, VoiceOver, suspension
+and frame cost in an Apple simulator and on watch hardware before using
+it in a paired host.
+
+## Cloud results on December 29
+
+Linux passed all three Blood tests in both debug and release on the
+patched compiler at `f81cf33e`. For the standalone static archive,
+`headless.py` removes the desktop host link blocks in the **temporary
+toolkit copy**. The compiler rejected those flags on the first archive
+attempt. The C consumer of the resulting header and library verified
+four synthetic frames and their hit tests. It needed no desktop toolkit
+library. The Swift adapter is uncompiled here. The Mac check targets
+the compiler's watchOS 10.4 arm64 simulator profile.

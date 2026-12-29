@@ -1,0 +1,61 @@
+// A standalone, synthetic Watch display. The host owns the safe area and
+// scrolls the complete page. No pairing, authorization or saved decisions.
+namespace watch_apple_preview
+
+fn dimension(n: f32) -> bool { std.f32.is_finite(n) && n >= watch_layout.DIAMETER && n <= 512.0 }
+
+fn fixture(mode: u32, width: f32, height: f32, scale: f32) -> Option<watch_view.Model> {
+    if !dimension(width) || !dimension(height) || !(scale >= 0.8 && scale <= 2.0) { return .None }
+    let screen: watch_layout.WearScreen = match mode {
+        1 => .Ready
+        2 => .Ask
+        3 => .Unlocked
+        4 => .CodeSent
+        _ => return .None
+    }
+    .Some(watch_view.Model {
+        screen, revision: 1, version: "Preview"
+        title: if screen == .Ask { "Help Test Phone unlock?" } else { "" }
+        bounds: watch_view.Bounds { width, height }
+        title_size: 16.0 * scale, version_size: 10.0 * scale
+    })
+}
+
+// Render the same scene for painting and interaction. The second pass gives
+// long questions their full height so the crown can reach the whole button.
+struct Page {
+    scene: ui.Scene<watch_view.Action>
+    shell: ui.Window
+}
+
+fn render(m: watch_view.Model) -> Page {
+    let scene = ui.Scene.open<watch_view.Action>(128, m.bounds.width, m.bounds.height)
+    scene.prefer(.Instant)
+    let shell = ui.Window.headless(.Dark)
+    let _ = scene.step_with(m, mut shell, ui.OutlineText { advance: 8.5 }, watch_view.draw)
+    Page { scene: move scene, shell: move shell }
+}
+
+fn page(mut m: watch_view.Model) -> Page {
+    let p = render(m)
+    if p.scene.scroll_range(m.bounds.width / 2.0, m.bounds.height / 2.0) is .Some(r) {
+        if r.most > 0.0 {
+            m.bounds.height += r.most
+            return render(m)
+        }
+    }
+    move p
+}
+
+// Coordinates are in the scroll content. Only deliver completed taps on
+// the still-visible fixture. A hit returns a local preview transition only.
+@export("vulti_watch_preview_tap")
+pub fn tap(mode: u32, width: f32, height: f32, scale: f32, x: f32, y: f32) -> bool {
+    if mode != 2 || !std.f32.is_finite(x) || !std.f32.is_finite(y) { return false }
+    let .Some(m) = move fixture(mode, width, height, scale) else { return false }
+    let p = page(mut m)
+    if x < 0.0 || x >= width || y < 0.0 || y >= m.bounds.height { return false }
+    p.scene.input_with(mut m, .Down { x, y }, watch_view.draw, watch_view.on)
+    p.scene.input_with(mut m, .Up { x, y }, watch_view.draw, watch_view.on)
+    watch_view.take(mut m) == .Some(watch_view.Action { revision: 1, choice: .Accept })
+}

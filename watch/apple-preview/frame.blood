@@ -1,0 +1,77 @@
+// Translate the watch's limited, static set of primitives into plain
+// floats. No pointers, GPU structs or native font handles cross the ABI.
+namespace watch_apple_preview
+
+const STRIDE: u64 = 16
+
+fn ink(mut out: [f32], value: simd<f16, 4>) {
+    let c = std.simd.f16x4.to_array(value)
+    let a = c[3].to_f32()
+    for k in 0u64..3u64 {
+        out[8 + k] = if a > 0.0 { ui.linear_to_srgb_u8(c[k].to_f32() / a).to_f32() / 255.0 } else { 0.0 }
+    }
+    out[11] = a
+}
+
+fn four(mut out: [f32], value: simd<f32, 4>) {
+    let xy = std.simd.f32x4.to_array(value)
+    for k in 0u64..4u64 { out[1 + k] = xy[k] }
+}
+
+fn encode(p: Page, m: watch_view.Model, mut out: [f32], mut text: [u8]) -> u32 {
+    let f = p.shell.core.fb
+    if !f.images.is_empty() || !f.icons.is_empty() || !f.tris.is_empty() { return 0 }
+    let n = f.quads.len() + f.strokes.len() + f.runs.len()
+    if n == 0 || n > 31 || out.len() < (n + 1) * STRIDE { return 0 }
+    let bytes = if f.text.is_empty() { p.scene.slab.v.decl.bytes.view_of() } else { f.text.view_of() }
+    let used: u64 = 0
+    for r in f.runs {
+        if r.byte_off.to_u64() + r.byte_len.to_u64() > bytes.len() { return 0 }
+        used += r.byte_len.to_u64()
+    }
+    if used > text.len() || used > 256 { return 0 }
+    for i in 0..(n + 1) * STRIDE { out[i] = 0.0 }
+    out[0] = m.bounds.height
+    out[1] = used.to_f32()
+    let i = STRIDE
+    for q in f.quads {
+        if q.kind != ui.engine.QUAD_RECT { return 0 }
+        out[i] = 1.0
+        four(mut out[i..], q.rect)
+        out[i + 5] = std.simd.f16x4.to_array(q.radii)[0].to_f32()
+        ink(mut out[i..], q.fill)
+        i += STRIDE
+    }
+    for s in f.strokes {
+        let kind = std.simd.u32x4.to_array(s.meta)[3]
+        if kind > ui.engine.STROKE_ARC { return 0 }
+        out[i] = 2.0 + kind.to_f32()
+        four(mut out[i..], s.ctrl)
+        let end = std.simd.f32x4.to_array(s.end_w)
+        out[i + 5] = end[0]
+        out[i + 6] = end[1]
+        out[i + 7] = 2.0 * end[2]
+        ink(mut out[i..], s.ink)
+        i += STRIDE
+    }
+    let at: u64 = 0
+    for r in f.runs {
+        out[i] = 5.0
+        four(mut out[i..], r.rect)
+        out[i + 5] = r.size_milli.to_f32() / 16.0
+        out[i + 6] = if r.face == ui.FACE_SEMIBOLD { 1.0 } else { 0.0 }
+        for k in 0u64..4u64 { out[i + 8 + k] = r.rgba[k].to_f32() / 255.0 }
+        out[i + 12] = at.to_f32()
+        out[i + 13] = r.byte_len.to_f32()
+        for k in 0..r.byte_len.to_u64() { text[at] = bytes[r.byte_off.to_u64() + k]; at += 1 }
+        i += STRIDE
+    }
+    n.to_u32()
+}
+
+@export("vulti_watch_preview_draw")
+pub fn draw(mode: u32, width: f32, height: f32, scale: f32, mut out: [f32], mut text: [u8]) -> u32 {
+    let .Some(m) = move fixture(mode, width, height, scale) else { return 0 }
+    let p = page(mut m)
+    encode(p, m, mut out, mut text)
+}
