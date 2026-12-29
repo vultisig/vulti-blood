@@ -12,7 +12,7 @@ EXPERIMENT, for test vaults alone: nothing ships, no cryptographer has read any 
 | `workspace.sh`, `package.blood` | `blood/ui_app`'s workspace, made one Android library |
 | `apk.sh` | the library as a test app, without Gradle |
 | `res/`, `symbols.py` | the screens' symbols as Android drawables, and what made them |
-| `uname.c` | a way round a fault of Blood's std on emulators that translate arm64 |
+| `uname.c` | a workaround for emulators translating arm64, included only with `EMULATOR=1` |
 | `tests/` | what of it runs on Linux, and `broken.sh`, which shows that the tests can fail |
 | `emulator/` | for such an emulator alone, never in an app |
 
@@ -24,7 +24,7 @@ android/ui_shell/emulator/f16.py libapp.so libemu.so  # for the emulator alone
 WORDS=<vulti>/i18n/words android/ui_shell/apk.sh libapp.so vulti-blood.apk
 ```
 
-Use the same exported toolkit settings for assembly and packaging. With the patched Blood 0.0.25 on PATH, both select Android commit `4e5b53af` by default. Blood 0.0.23 and hosts without a compiler retain `ee1454ea`. When staging Java separately without the compiler, export the same `UI_REV` used during assembly. `VB_BLOOD` alone does not identify the installed compiler. For another Android-capable commit, export its full hash as `UI_REV` and use the matching compiler and std store. For local edits, `UI_TREE=1` takes precedence. It uses the checkout's `pkg/ui`, including Java, with dependencies from that checkout's HEAD.
+Use the same exported toolkit settings for assembly and packaging. Set `EMULATOR=1` for both assembly and the workspace test only when targeting a translating emulator. With the patched Blood 0.0.25 on PATH, both select Android commit `4e5b53af` by default. Blood 0.0.23 and hosts without a compiler retain `ee1454ea`. When staging Java separately without the compiler, export the same `UI_REV` used during assembly. `VB_BLOOD` alone does not identify the installed compiler. For another Android-capable commit, export its full hash as `UI_REV` and use the matching compiler and std store. For local edits, `UI_TREE=1` takes precedence. It uses the checkout's `pkg/ui`, including Java, with dependencies from that checkout's HEAD.
 
 ### Check the Android workspace on Linux
 

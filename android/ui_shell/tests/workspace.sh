@@ -3,6 +3,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 ws=${1:?the folder made by android/ui_shell/workspace.sh}
+sh "$here/host-sources.sh" "$ws"
 export BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0
 python3 - "$here/../../../blood/ui_app/tests" "$ws" <<'PY'
 import sys
