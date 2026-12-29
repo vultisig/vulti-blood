@@ -23,10 +23,15 @@ class Main {
     boolean isFinishing() { return finishing; }
     boolean isDestroyed() { return destroyed; }
     Runnable leave;
-    void leaveForCamera(Runnable then) { leave=then; }
+    boolean unavailable, granted;
+    int checkSelfPermission(String permission) { return granted ? 0 : -1; }
+    void requestPermissions(String[] permissions, int code) {
+        assert permissions.length==1 && permissions[0].equals("android.permission.CAMERA") && code==2;
+        if (unavailable) throw new SecurityException();
+    }
     void answer() { Runnable r=leave; leave=null; r.run(); }
 JAVA
-sed -n '/^    boolean cameraVisible(/p' "$src/Main.java" >>Test.java
+sed -n '/^    boolean cameraVisible(/p; /^    boolean leaveForCamera(/,/^    }/{ s/android.content.pm.PackageManager.PERMISSION_GRANTED/0/g; p; }' "$src/Main.java" >>Test.java
 cat >>Test.java <<'JAVA'
 }
 class FrameLayout {
@@ -139,6 +144,17 @@ cat >>Test.java <<'JAVA'
         m.destroyed=true;
         requestCamera(m,8);
         assert m.leave==null && failed==5;
+        m.destroyed=false;
+        m.unavailable=true;
+        requestCamera(m,9);
+        assert m.leave==null && m.cameraVisible() && failed==6;
+        m.unavailable=false;
+        requestCamera(m,10);
+        m.answer();
+        assert opened==2 && m.leave==null;
+        m.granted=true;
+        requestCamera(m,11);
+        assert opened==3 && m.leave==null;
     }
 }
 class Test {

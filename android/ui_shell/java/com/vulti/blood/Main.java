@@ -93,10 +93,17 @@ public final class Main extends Activity {
     boolean cameraVisible() { return shown && leave == null && !isFinishing() && !isDestroyed(); }
 
     /** `then` once the person has said whether the camera may be used, now or before. While Android asks, the app does not lock. */
-    void leaveForCamera(Runnable then) {
-        if (checkSelfPermission("android.permission.CAMERA") == android.content.pm.PackageManager.PERMISSION_GRANTED) { then.run(); return; }
+    boolean leaveForCamera(Runnable then) {
+        if (checkSelfPermission("android.permission.CAMERA") == android.content.pm.PackageManager.PERMISSION_GRANTED) { then.run(); return true; }
         leave = then;
-        requestPermissions(new String[] {"android.permission.CAMERA"}, 2);
+        try {
+            requestPermissions(new String[] {"android.permission.CAMERA"}, 2);
+            return true;
+        } catch (RuntimeException e) {
+            // No callback will arrive. Do not leave onStop waiting for it.
+            leave = null;
+            return false;
+        }
     }
     @Override public void onRequestPermissionsResult(int code, String[] what, int[] said) {
         super.onRequestPermissionsResult(code, what, said);
