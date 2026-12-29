@@ -16,8 +16,9 @@ test "iOS mail links cannot request another scheme or contain raw controls" {
 }
 
 test "headless phone links defer to the recording host" {
-    provide { WalkLinks } {
-        assert PhoneLinks.request("https://example.invalid", false).is_none()
-        assert PhoneLinks.request("mailto:test@example.invalid", true).is_none()
+    provide { WalkActions } {
+        assert PhoneActions.format(.Day { at: 100 }).is_none()
+        assert PhoneActions.request("https://example.invalid", false).is_none()
+        assert PhoneActions.request("mailto:test@example.invalid", true).is_none()
     }
 }

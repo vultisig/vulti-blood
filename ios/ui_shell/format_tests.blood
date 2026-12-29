@@ -1,0 +1,44 @@
+namespace app
+
+layer SyntheticWords: ui_shell.words.Words {
+    fn date(at: i64, how: ui_shell.words.Style) -> str { "${how.letters()} $at" }
+    fn ago(at: i64, now: i64) -> str { "${now - at} seconds" }
+    fn bytes(n: u64) -> str { "$n B" }
+    fn number(n: i64, language: str) -> str { "$language $n" }
+    fn offset(at: i64) -> i64 { 7200 }
+    fn computer() -> Option<str> { .None }
+    fn account() -> str { "" }
+    fn full_name() -> str { "" }
+}
+
+layer SyntheticCalendar: ui_shell.words.Calendar {
+    fn between(now: i64, at: i64) -> [i64; 4] { [0, 0, 0, 0] }
+    fn last_second(of: ui_shell.words.Unit, at: i64) -> i64 { at }
+    fn back(n: i64, of: ui_shell.words.Unit, from: i64) -> i64 { from }
+}
+
+fn phone_says(ask: app.host.Now, expected: str) needs { ui_shell.words.Words, ui_shell.words.Calendar } {
+    let .Some(.Text { text }) = phone_format(ask) else { assert false; return }
+    assert text == expected
+}
+
+test "phone dates and quantities reach the right formatter" {
+    provide { SyntheticWords, SyntheticCalendar } {
+        phone_says(.Day { at: 100 }, "yMMMd 100")
+        phone_says(.DayAndTime { at: 100 }, "yMMMdjmm 100")
+        phone_says(.Time { at: 100 }, "jmm 100")
+        phone_says(.Ago { at: 99, now: 100 }, "1 seconds")
+        phone_says(.Size { bytes: 128 }, "128 B")
+        phone_says(.Number { n: 123, language: "de" }, "de 123")
+        assert phone_format(.Version).is_none()
+        assert formatted_phone("") is .No
+    }
+}
+
+test "phone day labels use the local midnight boundary" {
+    provide { SyntheticWords, SyntheticCalendar } {
+        phone_says(.When { at: 79199, now: 79200 }, "yesterday")
+        phone_says(.When { at: 79200, now: 86401 }, "today")
+        assert phone_format(.When { at: 0, now: 172800 }) is .Some(.No)
+    }
+}

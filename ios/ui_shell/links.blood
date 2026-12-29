@@ -1,11 +1,13 @@
 // Live events run on UIKit's main thread. Walks keep the recording Desk.
 namespace app
 
-service PhoneLinks {
+service PhoneActions {
+    fn format(ask: app.host.Now) -> Option<app.host.Said>
     fn request(address: str, mail: bool) -> Option<bool>
 }
 
-layer WalkLinks: PhoneLinks {
+layer WalkActions: PhoneActions {
+    fn format(_ask: app.host.Now) -> Option<app.host.Said> { .None }
     fn request(_address: str, _mail: bool) -> Option<bool> { .None }
 }
 
@@ -56,7 +58,8 @@ fn launch_link(address: str, mail: bool) -> bool needs { LinkKit, objc.Runtime }
     true
 }
 
-layer LiveLinks: PhoneLinks needs { std.Unsafe, std.os.Libc } {
+layer LiveActions: PhoneActions needs { std.Unsafe, std.os.Libc } {
+    fn format(ask: app.host.Now) -> Option<app.host.Said> { system_format(ask) }
     fn request(address: str, mail: bool) -> Option<bool> {
         provide { LinkKit, objc.Runtime } { .Some(launch_link(address, mail)) }
     }

@@ -1,0 +1,35 @@
+namespace app
+
+/// Same date, relative time and quantity formatters as the desktop app.
+/// An empty formatter result lets the caller use its ordinary fallback.
+fn formatted_phone(value: str) -> app.host.Said {
+    if value.is_empty() { .No } else { .Text { text: value.clone() } }
+}
+
+fn phone_format(ask: app.host.Now) -> Option<app.host.Said> needs { ui_shell.words.Words, ui_shell.words.Calendar } {
+    match ask {
+        .Ago { at, now } => .Some(formatted_phone(ui_shell.words.ago(at, now)))
+        .Day { at } => .Some(formatted_phone(ui_shell.words.Words.date(at, .Day)))
+        .DayAndTime { at } => .Some(formatted_phone(ui_shell.words.Words.date(at, .DayTime)))
+        .Time { at } => .Some(formatted_phone(ui_shell.words.Words.date(at, .Time)))
+        .When { at, now } => .Some(match ui_shell.words.when(at, now) {
+            .Today => formatted_phone("today")
+            .Yesterday => formatted_phone("yesterday")
+            .Earlier => .No
+        })
+        .Size { bytes } => .Some(formatted_phone(ui_shell.words.Words.bytes(bytes)))
+        .Number { n, language } => .Some(formatted_phone(ui_shell.words.Words.number(n, language)))
+        _ => .None
+    }
+}
+
+fn system_format(ask: app.host.Now) -> Option<app.host.Said> needs { std.Unsafe, std.os.Libc } {
+    match ask {
+        .Ago { .. } | .Day { .. } | .DayAndTime { .. } | .Time { .. } | .When { .. } | .Size { .. } | .Number { .. } => {
+            provide { objc.Runtime, objc.DarwinAutoreleasePool, ui_shell.cf.Sys, ui_shell.words.Cf, ui_shell.words.Words.Live, ui_shell.words.Calendar.Live } {
+                phone_format(ask)
+            }
+        }
+        _ => .None
+    }
+}

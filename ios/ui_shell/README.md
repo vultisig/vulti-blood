@@ -35,3 +35,8 @@ A successful request means UIKit received it. Completion happens later.
 The headless driver records requests without opening an external app.
 On a test device, check Open Site, a mail link with and without a configured
 handler, and return to the app after a successful handoff.
+
+The device host also uses the shared Foundation formatters for dates,
+relative time, counts and file sizes. The local calendar determines Today
+and Yesterday. Headless walks keep their deterministic values. Verify an
+overnight date change and the preferred number format on a test phone.
