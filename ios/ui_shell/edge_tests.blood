@@ -1,0 +1,37 @@
+namespace app.edge_tests
+@derive(Copy) enum Action { Tap }
+struct Model { taps: u64 = 0 }
+
+fn draw(s: Model, mut v: ui.View<Action>) {
+    v.col("root", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        let st = v.style(ui.Style {})
+        v.button_box("tap", "Tap", .Fill, .Fill, st, .Tap)
+    }
+}
+
+fn heard(mut s: Model, move msg: Action, move cmds: ui.Cmds<Action>) -> ui.Cmds<Action> {
+    s.taps += 1
+    cmds
+}
+
+test "iOS changed insets cancel a tap already down on the old layout" {
+    for changed in [false, true] {
+        let s = Model {}
+        let scene = ui.Scene.open<Action>(64, 192.0, 192.0)
+        let shell = ui.FakeShell {}
+        let _ = scene.step_with(s, mut shell, ui.OutlineText {}, draw)
+        assert scene.pick(.Control, 134.0, 114.0).is_some()
+        let down = ui.engine.HostEvent { kind: ui.engine.EV_DOWN, mods: 0, a: 2144, b: 1824, t_ns: 100 }
+        ui.ios.route_with(mut scene, mut s, down, draw, heard)
+        let edge = ui.Insets {}
+        let data: [u8; 20] = [0u8; 20]
+        if changed { std.bytes.store_u32_le_slice(mut data, 8u64, 1280u32) }
+        assert !app.phone_edges(mut scene, mut edge, [])
+        assert app.phone_edges(mut scene, mut edge, data) == changed
+        assert !app.phone_edges(mut scene, mut edge, data)
+        let up = ui.engine.HostEvent { kind: ui.engine.EV_UP, t_ns: 300, ..down }
+        ui.ios.route_with(mut scene, mut s, up, draw, heard)
+        if changed { assert edge.right == 80.0 && s.taps == 0 }
+        else { assert edge.right == 0.0 && s.taps == 1 }
+    }
+}

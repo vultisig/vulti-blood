@@ -216,6 +216,17 @@ pub fn phone_motion<M>(mut scene: ui.Scene<M>, reduce: bool) {
     if scene.motion.pref != pref { scene.prefer(pref) }
 }
 
+// UIKit can move hit targets for the keyboard or cutout without a
+// resize event. A release must not activate the old target.
+pub fn phone_edges<M>(mut scene: ui.Scene<M>, mut edge: ui.Insets, data: [u8]) -> bool {
+    let .Some(e) = ui.ios.Edges.decode(data) else { return false }
+    let next = e.combined()
+    if next == edge { return false }
+    ui.ios.cancel(mut scene)
+    edge = next
+    true
+}
+
 fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, bell: Option<ui_shell.bell.Bell>, notices: std.sync.Shared<std.sync.Mutex<Vec<ui_shell.lock_on.Event>>>) -> u32 needs { BarMaterial, ui.WindowHost, app.notices.Notices, std.os.Libc, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     d.front.s.now = app.device.Now.seconds()
     if ev.kind == END { d.front.s.end_app(); return 0 }
@@ -233,7 +244,7 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
         }
         d.front.said = true
     } else if ev.kind == ui.ios.EV_EDGES {
-        if ui.ios.Edges.decode(text) is .Some(e) { d.front.edge = e.combined(); d.front.sized = true }
+        if phone_edges(mut d.view.window, mut d.front.edge, text) { d.front.sized = true }
     } else {
         if ev.kind == ui.engine.EV_RESIZE { d.front.w = ev.a.to_f32() / 16.0; d.front.h = ev.b.to_f32() / 16.0; d.front.sized = true }
         ui.ios.route_text_with(mut d.view.window, mut d.front, ev, text, picture_of, heard)
@@ -458,6 +469,7 @@ fn queue_lock(notices: std.sync.Shared<std.sync.Mutex<Vec<ui_shell.lock_on.Event
 fn left(h: u64) {
     if h == 0 { return }
     let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 {
+        ui.ios.cancel(mut d.view.window)
         if d.front.background.leave(d.front.s.in_flow()) { d.kept } else { 0 }
     })
     if at != 0 { std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| queue_lock(k.told)) }
