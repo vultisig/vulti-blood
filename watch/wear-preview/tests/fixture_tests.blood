@@ -41,15 +41,23 @@ test "geometry uses actual edge and size events, including a chin" {
     assert r.width == 200.0 && r.height == 152.0
 }
 
-test "text scale updates only the watch title without changing bounds" {
+test "nonlinear text scale updates both watch labels without changing bounds" {
     let m = watch_view.Model {}
     let raw = ui.android.ViewBounds {}
     let ev = ui.engine.HostEvent { kind: ui.android.EV_TEXT_SCALE, mods: 0, a: 1250, b: 0, t_ns: 0 }
     let curve: [u8; 404] = [0u8; 404]
+    std.bytes.store_u32_le_slice(mut curve, 40u64, 0x41600000u32)
     std.bytes.store_u32_le_slice(mut curve, 64u64, 0x41a00000u32)
     assert observe(mut m, mut raw, ev, curve)
-    assert m.title_size == 20.0 && watch_view.viewport(m.bounds).is_none()
+    assert m.title_size == 20.0 && m.version_size == 14.0 && watch_view.viewport(m.bounds).is_none()
     assert !observe(mut m, mut raw, ev, curve)
+    assert !observe(mut m, mut raw, ev, curve[0..403])
+    std.bytes.store_u32_le_slice(mut curve, 40u64, 0x7fc00000u32)
+    assert !observe(mut m, mut raw, ev, curve)
+    assert m.title_size == 20.0 && m.version_size == 14.0
+    std.bytes.store_u32_le_slice(mut curve, 40u64, 0x41700000u32)
+    assert observe(mut m, mut raw, ev, curve)
+    assert m.title_size == 20.0 && m.version_size == 15.0
 }
 
 test "a press survives unchanged edges but not a layout change before release" {
@@ -67,6 +75,7 @@ test "a press survives unchanged edges but not a layout change before release" {
         ui.android.route_with(mut scene, mut m, down, watch_view.draw, watch_view.on)
         if change == 2 {
             let curve: [u8; 404] = [0u8; 404]
+            std.bytes.store_u32_le_slice(mut curve, 40u64, 0x41600000u32)
             std.bytes.store_u32_le_slice(mut curve, 64u64, 0x41a00000u32)
             let scale = ui.engine.HostEvent { kind: ui.android.EV_TEXT_SCALE, a: 1250, b: 0, t_ns: 200, ..ev }
             observe_layout(mut scene, mut m, mut raw, scale, curve)

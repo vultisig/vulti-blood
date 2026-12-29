@@ -25,6 +25,7 @@ pub struct Model {
     cancel: str = "Cancel"
     accept: str = "Accept"
     title_size: f32 = 16.0
+    version_size: f32 = 10.0
     pending: Option<Action> = .None
     spent: bool = false
 }
@@ -106,7 +107,8 @@ fn content(mut v: ui.View<Action>, m: Model, area: watch_layout.Viewport) {
     // The toolkit measures the real wrapped title. Geometry supplies the
     // minimum line, button arrangement and status spacing.
     let line = m.title_size * 1.25
-    let .Some(home) = watch_layout.wear_home(m.screen, area, line) else { return }
+    let version_line = m.version_size * 1.2
+    let .Some(home) = watch_layout.wear_home(m.screen, area, line, version_line) else { return }
     let white = ui.Color.from_rgb(0xFFFFFF, 1.0)
     let title = if m.title.is_empty() { watch_layout.wear_title(m.screen) } else { m.title.clone() }
     let font = ui.Font { line_height: line, trim_line_height: false, ..ui.Font.aligned(m.title_size, ui.FACE_SEMIBOLD, .Center) }
@@ -126,8 +128,9 @@ fn content(mut v: ui.View<Action>, m: Model, area: watch_layout.Viewport) {
             }
         } else {
             v.spacer("below", .Fill, .Fixed { pt: 12.0 })
-            let small = v.style(ui.Style { font: ui.Font.aligned(10.0, ui.FACE_REGULAR, .Center), color: .Some(white.with_alpha(0.7)) })
-            v.text_box("version", m.version, .Fill, .Fixed { pt: 12.0 }, small)
+            let caption = ui.Font { line_height: version_line, trim_line_height: false, ..ui.Font.aligned(m.version_size, ui.FACE_REGULAR, .Center) }
+            let small = v.style(ui.Style { font: caption, color: .Some(white.with_alpha(0.7)) })
+            v.text_box("version", m.version, .Fill, .Hug, small)
         }
     }
 }
