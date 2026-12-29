@@ -26,7 +26,7 @@ sed -n '/^fn preview_pinch(/,/^}/p' "$here/../entry.blood" >> preview.blood
 } > kind.blood
 cat > jobs.blood <<'BLOOD'
 namespace ui_shell.jobs
-pub enum Job { Page { pdf: Vec<u8>, side: u64 }, Pixels { image: Vec<u8>, side: u64 } }
+pub enum Job { Page { pdf: Vec<u8>, side: u64, page: u64 = 0 }, Pixels { image: Vec<u8>, side: u64 } }
 BLOOD
 cp "$here/preview_tests.blood" .
 # Bare "blood test" selects every toolkit member of this workspace.

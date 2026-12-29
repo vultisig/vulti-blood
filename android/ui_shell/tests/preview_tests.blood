@@ -41,6 +41,7 @@ struct App {
     last_job: u64 = 0
     image: u64 = 0
     page: u64 = 0
+    index: u64 = 0
 }
 fn model(name: str) -> App {
     App { open: Open { contents: Contents { entries: [Entry { file: .Some(File { name: name.clone() }) }] } } }
@@ -52,7 +53,7 @@ fn App.start(mut s: App, span: Span, move j: Job) -> u64 {
 }
 fn App.ask(mut s: App, span: Span, move j: ui_shell.jobs.Job, a: Ask) {
     match j {
-        .Page { side, .. } => s.page = side,
+        .Page { side, page, .. } => { s.page = side; s.index = page }
         .Pixels { side, .. } => s.image = side,
     }
 }
@@ -267,4 +268,36 @@ test "only the live image zooms and its clipping frame stays put" {
     close_preview(mut f.s)
     assert f.s.items.preview.zoom == PreviewZoom {}
     assert !preview_pinch(mut f, scene, begin, []) && !f.s.items.preview.zoom.armed
+}
+
+test "PDF navigation is enabled only after matching metadata and a visible image" {
+    let s = model("sample.pdf")
+    phone_file(mut s)
+    let first = s.items.preview.key.clone()
+    preview_read(mut s, first.clone(), [1,2])
+    assert s.index == 0 && s.page == 2048
+    preview_pages(mut s, first, 0)
+    preview_pages(mut s, "other", 5)
+    assert s.items.preview.pages == 0
+    preview_pages(mut s, first, 2)
+    assert s.items.preview.more && s.items.preview.pages == 2
+    preview_turn(mut s, first, true)
+    assert s.last_job == 1
+    s.items.pictures.have = [Shown { key: first.clone(), id: 20 }]
+    s.items.preview.zoom.scale = 3.0
+    preview_turn(mut s, first, true)
+    assert s.items.pictures.gone == [20u64] && s.items.pictures.have.is_empty()
+    assert s.items.preview.zoom.scale == 1.0 && s.items.preview.part == 1
+    let second = s.items.preview.key.clone()
+    preview_pages(mut s, first, 9)
+    assert s.items.preview.pages == 0
+    preview_read(mut s, second.clone(), [1,2])
+    assert s.index == 1
+    preview_pages(mut s, second, 2)
+    s.items.pictures.have = [Shown { key: second.clone(), id: 21 }]
+    preview_turn(mut s, second, true)
+    assert !s.items.preview.more && s.last_job == 2
+    preview_turn(mut s, second, false)
+    assert s.last_job == 3 && s.items.preview.part == 0 && s.items.pictures.gone == [20u64,21]
+    close_preview(mut s)
 }

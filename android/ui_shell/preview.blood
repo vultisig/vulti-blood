@@ -8,6 +8,7 @@ pub struct PhonePreview {
     kind: app.b.Peek = .None
     zoom: PreviewZoom = PreviewZoom {}
     part: u64 = 0
+    pages: u64 = 0
     more: bool = false
     text: Option<(ui.Secrets, ui.SecretText)> = .None
 }
@@ -59,8 +60,25 @@ fn phone_file(mut s: App) {
     request_preview(mut s, 0)
 }
 
+// PDF page counts arrive with the pixels. A stale reply must not enable
+// navigation in another file, or an earlier opening of this same file.
+fn preview_pages(mut s: App, key: str, count: u64) {
+    if !preview_current(s, key) || !s.items.pictures.asked.contains(key) ||
+        s.items.preview.kind != .Pdf || count <= s.items.preview.part || count > 2147483647 { return }
+    s.items.preview.pages = count
+    s.items.preview.more = s.items.preview.part + 1 < count
+}
+
+fn preview_ready(s: App) -> bool {
+    if s.items.preview.text.is_some() { return true }
+    if s.items.preview.pages > 0 {
+        for image in s.items.pictures.have { if image.key == s.items.preview.key { return true } }
+    }
+    false
+}
+
 fn preview_turn(mut s: App, key: str, forward: bool) {
-    if !preview_current(s, key) || s.items.busy || s.items.preview.text.is_none() { return }
+    if !preview_current(s, key) || s.items.busy || !preview_ready(s) { return }
     let part = s.items.preview.part
     if forward {
         if s.items.preview.more { request_preview(mut s, part + 1) }
@@ -111,7 +129,7 @@ fn preview_read(mut s: App, move key: str, move data: Vec<u8>) {
         return
     }
     let side = View.PhoneFile.side()
-    let job = if s.items.preview.kind == .Pdf { ui_shell.jobs.Job.Page { pdf: move d, side } } else { ui_shell.jobs.Job.Pixels { image: move d, side } }
+    let job = if s.items.preview.kind == .Pdf { ui_shell.jobs.Job.Page { pdf: move d, side, page: s.items.preview.part } } else { ui_shell.jobs.Job.Pixels { image: move d, side } }
     s.ask(.Vault, move job, .Items { wanted: .Drawn { key, kind: .PhoneFile } })
 }
 
@@ -193,8 +211,10 @@ fn draw_file_preview(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         if s.open.contents.entries[i].file is .Some(f) { title = f.name.clone() }
     }
     let p = s.items.preview
-    let pages = current && p.text.is_some() && (p.part > 0 || p.more)
-    if pages { title = "${p.part + 1} · ${title}" }
+    let pages = current && preview_ready(s) && (p.part > 0 || p.more)
+    if pages {
+        title = if p.pages > 0 { "${p.part + 1}/${p.pages} · ${title}" } else { "${p.part + 1} · ${title}" }
+    }
     sheet(s, mut v, title, s.h, c, { mut v =>
         if pages {
             if p.part > 0 {
