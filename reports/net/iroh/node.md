@@ -1675,3 +1675,18 @@ release. Both traces showed zero IPv4 or IPv6 socket calls. Route
 selection, the forwarding hop and endpoint tags are synthetic.
 No relay login, WebSocket, discovery, live provider or independent
 iroh implementation was exercised.
+
+## WebSocket boundaries around relay packets
+
+The packet-vectors.sh suite also exercises the original WebSocket
+frame writer and reader with synthetic binary messages. Two cases
+cover 35, 125, 126, 65,535 and 65,536 bytes including the relay
+header. One checks the masked client bytes against a fixed test mask.
+The other feeds partial headers, a truncated payload, then a complete
+forwarded packet followed by a separate ping. The parser must leave
+the next frame intact and reject masks from a server.
+
+All six packet cases passed in native debug and release on patched
+Linux Blood 0.0.25. The relay sources were unchanged and neither
+trace recorded any IP socket calls. The test does not create a
+client, perform the upgrade or log in.
