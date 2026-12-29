@@ -208,24 +208,45 @@ fn tile(s: App, mut v: ui.View<Msg>, blob: str, w: f32, c: app.look.Ink) {
     v.row("face", ui.Box { style: st, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "sign", "photo", 16.0, c.dim) }
 }
 
-fn tile_width(room: f32) -> f32 { std.num.min(96.0, (room - 30.0) / 4.0) }
+/// Retain four slots when they fit. On narrow phones, wrap whole tiles
+/// instead of shrinking the tap area or letting Remove cover the next tile.
+@inline
+fn photo_tiles(mut v: ui.View<Msg>, room: f32, touch: f32, count: u64, one: |mut ui.View<Msg>, u64, f32| -> ()) {
+    let cols: u64 = if touch == 0.0 || room >= 4.0 * touch + 30.0 { 4 } else if room >= 2.0 * touch + 10.0 { 2 } else { 1 }
+    let w = std.num.min(96.0, (room - 10.0 * (cols - 1).to_f32()) / cols.to_f32())
+    let start: u64 = 0
+    while start < count {
+        let key = if start == 0 { "row" } else { "row$start" }
+        v.row(key, ui.Box { gap: 10.0, pad: ui.Insets.xy(0.0, 8.0) }) { mut v =>
+            for n in start..std.num.min(start + cols, count) {
+                v.stack("p$n", ui.Box.fixed(w, 72.0)) { mut v => one(mut v, n, w) }
+            }
+        }
+        start += cols
+    }
+}
+
+fn photo_open(mut v: ui.View<Msg>, label: str, c: app.look.Ink, move msg: Msg) {
+    let st = v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
+    v.button_box("do", label, .Fill, .Fill, st, move msg)
+}
+
+fn photo_remove(mut v: ui.View<Msg>, label: str, c: app.look.Ink, touch: f32, move msg: Msg) {
+    v.row("corner", ui.Box { w: .Fill, h: .Fill, align: .Start, justify: .End }) { mut v =>
+        app.look.icon(mut v, "off", label, "xmark.circle.fill", c.dim, move msg, touch)
+    }
+}
 
 /// On the item's page: each opens.
 fn photo_row(s: App, mut v: ui.View<Msg>, it: vault.entry.Item, c: app.look.Ink) {
     let all = s.photos_of(it)
     if all.is_empty() { return }
-    let w = tile_width(s.room(0.0))
     app.look.section(mut v, "photos", s.t("Photos"), c) { mut v =>
-        v.row("row", ui.Box { gap: 10.0, pad: ui.Insets.xy(0.0, 8.0) }) { mut v =>
-            for n in 0..std.num.min(all.len(), PHOTOS_MOST) {
-                let e = s.open.contents.entries[all[n]]
-                let name = if e.file is .Some(f) { f.label.clone() } else { s.t("Photo") }
-                v.stack("p$n", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: 72.0 } }) { mut v =>
-                    tile(s, mut v, if e.file is .Some(f) { f.blob.clone() } else { "" }, w, c)
-                    let st = v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
-                    v.button_box("do", if name.is_empty() { s.t("Photo") } else { name }, .Fill, .Fill, st, .Items { msg: .Gallery { at: n } })
-                }
-            }
+        photo_tiles(mut v, s.room(0.0), s.detail_touch(), std.num.min(all.len(), PHOTOS_MOST)) { mut v, n, w =>
+            let e = s.open.contents.entries[all[n]]
+            let name = if e.file is .Some(f) { f.label.clone() } else { s.t("Photo") }
+            tile(s, mut v, if e.file is .Some(f) { f.blob.clone() } else { "" }, w, c)
+            photo_open(mut v, if name.is_empty() { s.t("Photo") } else { name }, c, .Items { msg: .Gallery { at: n } })
         }
     }
 }
@@ -234,15 +255,11 @@ fn photo_row(s: App, mut v: ui.View<Msg>, it: vault.entry.Item, c: app.look.Ink)
 fn photo_form(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let count = s.photo_count()
     if count == 0 { return }
-    let w = tile_width(s.sheet_wide() - 64.0)
+    let touch = s.detail_touch()
     app.look.section(mut v, "photos", s.t("Photos"), c) { mut v =>
-        v.row("row", ui.Box { gap: 10.0, pad: ui.Insets.xy(0.0, 8.0) }) { mut v =>
-            for n in 0..count {
-                v.stack("p$n", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: 72.0 } }) { mut v =>
-                    tile(s, mut v, s.photo_blob(n), w, c)
-                    v.row("corner", ui.Box { w: .Fill, h: .Fill, align: .Start, justify: .End }) { mut v => app.look.icon(mut v, "off", s.t("Remove photo"), "xmark.circle.fill", c.dim, .Items { msg: .DropPhoto { at: n } }) }
-                }
-            }
+        photo_tiles(mut v, s.sheet_wide() - 64.0, touch, count) { mut v, n, w =>
+            tile(s, mut v, s.photo_blob(n), w, c)
+            photo_remove(mut v, s.t("Remove photo"), c, touch, .Items { msg: .DropPhoto { at: n } })
         }
     }
 }
