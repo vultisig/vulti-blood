@@ -67,3 +67,30 @@ test "a hold cannot paste until the next press and release inside the menu" {
     let .Some(d) = c.touch(false, true) else { assert false; return }
     assert d.chosen
 }
+
+test "Android cancel with no up releases the keyboard snapshot or queues one focus recovery" {
+    let field = ui.Id { bits: 1 }
+    let before = Had { focus: field, typing: ui.android.TYPING_TEXT }
+    for kind in [ui.engine.EV_BLUR, ui.engine.EV_SCROLL] {
+        let same = Front { had: .Some(before) }
+        phone_touch_focus(mut same, kind, field)
+        assert same.had.is_none() && same.back.is_none()
+        let changed = Front { had: .Some(before) }
+        phone_touch_focus(mut changed, kind, ui.Id { bits: 2 })
+        assert changed.had.is_some() && changed.back == .Some(field)
+        // BloodView can report the scroll immediately after the blur.
+        phone_touch_focus(mut changed, ui.engine.EV_SCROLL, field)
+        assert changed.had.is_some() && changed.back == .Some(field)
+    }
+}
+
+test "a new tap, navigation key or reader action beats pending scroll focus recovery" {
+    let field = ui.Id { bits: 1 }
+    for kind in [ui.engine.EV_DOWN, ui.engine.EV_KEY, ui.android.EV_BACK, ui.engine.EV_A11Y_ACTION, ui.android.EV_ACCESS_ACTION] {
+        let f = Front { had: .Some(Had { focus: field, typing: ui.android.TYPING_TEXT }) }
+        phone_touch_focus(mut f, ui.engine.EV_SCROLL, ui.Id { bits: 2 })
+        assert f.back == .Some(field)
+        phone_touch_focus(mut f, kind, ui.Id { bits: 2 })
+        assert f.back.is_none() && f.had.is_none()
+    }
+}

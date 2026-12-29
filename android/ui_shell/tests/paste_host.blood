@@ -1,6 +1,6 @@
 // Recording field, menu button and OS clipboard. No platform calls.
 namespace ui
-@derive(Copy) pub struct Id { bits: u64 }
+@derive(Copy, Eq) pub struct Id { bits: u64 }
 pub fn Id.root() -> Id { Id { bits: 10 } }
 pub fn Id.child(id: Id, name: str) -> Id { Id { bits: id.bits + 1 } }
 pub enum Lane { Control }
