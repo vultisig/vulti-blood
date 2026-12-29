@@ -180,12 +180,28 @@ fn finished_camera(mut d: Desk, n: u64, mine: bool, reason: app.camera_linux.End
     }
 }
 
+// CameraStop marks the feed immediately. A different worker can receive
+// the next open before the first has finished releasing the device.
+// Wait only for an already retiring owner, never under the desk lock.
+fn reserve_camera(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64) -> bool needs { std.sys.Clock } {
+    for turn in 0..21 {
+        let answer = desk.with_mutex(|mut d: Desk| -> Option<bool> {
+            if n == 0 || d.closing || d.left.contains(n) { return .Some(false) }
+            if d.eye.ticket != 0 {
+                if d.eye.ticket == n || watching(d, d.eye.ticket) { return .Some(false) }
+                return .None
+            }
+            d.eye = Feed { ticket: n }
+            .Some(true)
+        })
+        if answer is .Some(mine) { return mine }
+        if turn < 20 { std.sys.Clock.sleep(std.time.Duration { ns: 25000000 }) }
+    }
+    false
+}
+
 fn watch_camera(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, bell: Option<ui_shell.bell.Bell>) needs { app.camera_linux.V4l2, std.os.Libc, std.sys.Clock } {
-    let mine = desk.with_mutex(|mut d: Desk| -> bool {
-        if d.closing || d.left.contains(n) || d.eye.ticket != 0 { return false }
-        d.eye = Feed { ticket: n }
-        true
-    })
+    let mine = reserve_camera(desk, n)
     let reason: app.camera_linux.End = if mine {
         provide { Live(desk, n, bell, zxing.Reader.new()) } {
             app.camera_linux.first_available([0,1,2,3,4,5,6,7,8,9])
