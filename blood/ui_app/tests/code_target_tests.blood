@@ -1,0 +1,48 @@
+namespace app
+
+// Placeholder label, value, ring and inert action. No credential or generator.
+fn draw_code_target(s: App, mut v: ui.View<Msg>) {
+    let c = app.look.ink(false)
+    v.col("form", ui.Box {}) { mut v =>
+        code_layout(s, mut v, true, c) { mut v, touch =>
+            app.look.say(mut v, "value", "ABCD EFGH", 15.0, ui.FACE_MONO, c.word)
+            v.rect("ring", ui.Box.fixed(30.0, 30.0))
+            app.look.copy(mut v, "Copy code", false, c, .Tick, touch)
+        }
+    }
+}
+
+test "phone code row leaves room for the countdown and full Copy target" {
+    for os in [app.os.Os.Android, .Ios, .Mac, .Linux, .Windows] {
+        for width in [240.0f32, 320.0, 390.0] {
+            let s = App.new(app.words.Words.english())
+            s.words.os = os
+            s.w = width
+            let room = s.column() - 20.0
+            let scene = ui.Scene.open<Msg>(48, room, 320.0)
+            let sh = ui.FakeShell {}
+            let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_code_target)
+            let form = ui.key("form")
+            let row = form.child("code")
+            let action = row.child("copy").child("do")
+            let hit = scene.rect_of(action) ?? ui.Rect.zero()
+            if !os.phone() { assert hit.w == 16.0 && hit.h == 28.0; continue }
+            let side: f32 = if os == .Ios { 44.0 } else { 48.0 }
+            let ring = scene.rect_of(row.child("ring")) ?? ui.Rect.zero()
+            let value = scene.rect_of(row.child("value")) ?? ui.Rect.zero()
+            assert value.x >= 0.0 && value.w > 0.0 && value.x + value.w <= ring.x
+            assert ring.w == 30.0 && ring.x + ring.w <= hit.x
+            assert hit.h == side && hit.w == side && hit.x + hit.w <= room
+            if width == 240.0 {
+                let label = scene.rect_of(form.child("code-title").child("label")) ?? ui.Rect.zero()
+                assert label.h > 0.0 && label.y + label.h <= hit.y
+            } else {
+                let label = scene.rect_of(row.child("name")) ?? ui.Rect.zero()
+                assert label.w > 0.0 && label.x + label.w <= value.x
+            }
+            let .Some(button) = scene.control(action) else { assert false; return }
+            assert scene.pick(.Control, hit.x + 1.0, hit.y + side - 1.0) == .Some(button)
+            assert scene.pick(.Control, hit.x + side - 1.0, hit.y + 1.0) == .Some(button)
+        }
+    }
+}

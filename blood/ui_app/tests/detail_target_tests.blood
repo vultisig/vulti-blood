@@ -1,0 +1,56 @@
+namespace app
+
+fn draw_detail_targets(s: App, mut v: ui.View<Msg>) {
+    let c = app.look.ink(false)
+    v.col("form", ui.Box {}) { mut v =>
+        copy_row(s, mut v, "example", "single", "A very long translated label", "", true, c)
+        copy_row(s, mut v, "example", "plain", "A very long translated label", "Sample value", false, c)
+        lines_row(s, mut v, "example", "multi", "A very long translated label", "", true, c)
+        word_count_row(s, mut v, "Number of words in this example", c, .Tick, .Tick)
+    }
+}
+
+test "phone detail rows keep separate reachable Copy, Reveal and word count targets" {
+    for os in [app.os.Os.Android, .Ios, .Mac, .Linux, .Windows] {
+        for width in [240.0f32, 320.0, 390.0] {
+            let s = App.new(app.words.Words.english())
+            s.words.os = os
+            s.w = width
+            let room = s.column() - 20.0
+            let scene = ui.Scene.open<Msg>(128, room, 1000.0)
+            let sh = ui.FakeShell {}
+            let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_detail_targets)
+            let form = ui.key("form")
+            let single = form.child("single")
+            let plain = form.child("plain")
+            let multi = form.child("multi").child("head")
+            let words = form.child("words")
+            let side: f32 = if os == .Ios { 44.0 } else { 48.0 }
+            for head in [single, plain, multi, words] {
+                let label = head.child(if head == words { "t" } else { "label" })
+                let last = scene.rect_of(label) ?? ui.Rect.zero()
+                if head == single || head == plain {
+                    let value = scene.rect_of(head.child("value")) ?? ui.Rect.zero()
+                    if os.phone() { assert last.x + last.w <= value.x }
+                    last = value
+                }
+                for i in 0..2 {
+                    if head == plain && i == 0 { continue }
+                    let key = if head == words { if i == 0 { "less" } else { "more" } } else if i == 0 { "eye" } else { "copy" }
+                    let id = head.child(key).child("do")
+                    let hit = scene.rect_of(id) ?? ui.Rect.zero()
+                    if !os.phone() {
+                        assert hit.h == 28.0 && hit.w == (if key == "eye" { 20.0 } else if key == "copy" { 16.0 } else { 28.0 })
+                        continue
+                    }
+                    assert hit.w == side && hit.h == side
+                    assert last.x + last.w <= hit.x && hit.x + hit.w <= room
+                    let .Some(button) = scene.control(id) else { assert false; return }
+                    assert scene.pick(.Control, hit.x + 1.0, hit.y + 1.0) == .Some(button)
+                    assert scene.pick(.Control, hit.x + side - 1.0, hit.y + side - 1.0) == .Some(button)
+                    last = hit
+                }
+            }
+        }
+    }
+}
