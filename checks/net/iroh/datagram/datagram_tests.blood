@@ -1,0 +1,88 @@
+namespace iroh_datagram
+
+priv fn local(p: Port) -> std.sys.SocketAddr needs { std.sys.Net } {
+    let port = p.local_port() ?? 0
+    assert port != 0
+    std.sys.SocketAddr.localhost(port)
+}
+
+priv fn packet(b: bquic.Batch, i: u64, peer: std.sys.SocketAddr, bytes: [u8]) {
+    let d = b.items[i]
+    assert d.peer == peer && d.len == bytes.len
+    for j in 0..d.len { assert b.bytes.view_of()[d.at + j] == bytes[j] }
+}
+
+test "loopback UDP batches preserve boundaries addresses and unsent suffixes" {
+    provide { std.sys.Host } {
+        let a = Port.bind(std.sys.SocketAddr.localhost(0)) catch { _ => { assert false; return } }
+        defer a.close()
+        let b = Port.bind(std.sys.SocketAddr.localhost(0)) catch { _ => { assert false; return } }
+        defer b.close()
+        let client = bquic.client()
+        defer client.release()
+        let server = bquic.server()
+        defer server.release()
+        let x = local(a)
+        let y = local(b)
+        assert x != y
+        let idle = b.receive_server(mut server)
+        assert idle.count == 0 && idle.status is .WouldBlock
+        client.trace.queued.push([1u8, 2, 3], y)
+        client.trace.queued.push([4u8], y)
+        assert a.flush_client(mut client, 0).status is .Idle
+        assert a.flush_client(mut client, 1).count == 1 && client.trace.sent_count == 1
+        assert a.flush_client(mut client, 1).count == 1 && client.trace.sent_count == 2
+        assert a.flush_client(mut client).status is .Idle
+        assert client.trace.retries == 1
+        let timer = std.time.Timer.start()
+        while server.trace.received.items.len() < 2 && timer.elapsed_ns() < 2_000_000_000 {
+            let read = b.receive_server(mut server)
+            assert read.status is .WouldBlock
+            if read.count == 0 { std.sys.Clock.sleep(std.time.nanos(100_000)) }
+        }
+        assert server.trace.received.items.len() == 2
+        packet(server.trace.received, 0, x, [1u8, 2, 3])
+        packet(server.trace.received, 1, x, [4u8])
+        server.trace.queued.push([5u8, 6], x)
+        server.trace.queued.push([7u8], x)
+        assert b.flush_server(mut server, 1).count == 1
+        server.trace.stale = true
+        assert b.flush_server(mut server).status is .Idle
+        assert server.trace.retries == 1 && server.trace.sent_count == 1
+        let reply = std.time.Timer.start()
+        while client.trace.received.items.is_empty() && reply.elapsed_ns() < 2_000_000_000 {
+            let read = a.receive_client(mut client)
+            assert read.status is .WouldBlock
+            if read.count == 0 { std.sys.Clock.sleep(std.time.nanos(100_000)) }
+        }
+        assert a.receive_client(mut client).count == 0
+        assert client.trace.received.items.len() == 1
+        packet(client.trace.received, 0, y, [5u8, 6])
+    }
+}
+
+test "a borrowed UDP descriptor wakes its owner and can be deregistered before close" {
+    provide { std.sys.Host } {
+        let a = Port.bind(std.sys.SocketAddr.localhost(0)) catch { _ => { assert false; return } }
+        defer a.close()
+        let b = Port.bind(std.sys.SocketAddr.localhost(0)) catch { _ => { assert false; return } }
+        defer b.close()
+        let client = bquic.client()
+        defer client.release()
+        let server = bquic.server()
+        defer server.release()
+        let poller = std.sys.Poll.open() catch { _ => { assert false; return } }
+        defer { std.sys.Poll.close(mut poller) ?? () }
+        std.sys.Poll.register_fd(mut poller, b.borrow(), std.sys.Token { raw: 7 }, std.sys.Interest.of(.Readable)) catch { _ => { assert false; return } }
+        let events: Vec<std.sys.PollEvent> = Vec.with_capacity(4)
+        let idle = std.sys.Poll.wait(mut poller, mut events, .Some(0)) ?? 9
+        assert idle == 0
+        client.trace.queued.push([8u8], local(b))
+        assert a.flush_client(mut client).count == 1
+        let ready = std.sys.Poll.wait(mut poller, mut events, .Some(2_000_000_000)) ?? 0
+        assert ready == 1 && events[0].token.raw == 7 && events[0].readable
+        assert b.receive_server(mut server).count == 1
+        packet(server.trace.received, 0, local(a), [8u8])
+        std.sys.Poll.deregister_fd(mut poller, b.borrow()) catch { _ => { assert false; return } }
+    }
+}

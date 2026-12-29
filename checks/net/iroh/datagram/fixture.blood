@@ -1,0 +1,67 @@
+/// The exact Batch and Datagram types are copied from the vendored
+/// package. The two test owners only record delivery and sent prefixes.
+namespace bquic
+
+pub struct Trace {
+    pub queued: Batch = Batch.new()
+    pub received: Batch = Batch.new()
+    pub sent_count: u64 = 0
+    pub retries: u64 = 0
+    pub stale: bool = false
+}
+
+pub linear struct Endpoint { pub trace: Trace }
+pub linear struct Connection { pub trace: Trace }
+pub fn client() -> Connection { Connection { trace: Trace {} } }
+pub fn server() -> Endpoint { Endpoint { trace: Trace {} } }
+pub fn Connection.release(move c: Connection) { let Connection { .. } = move c }
+pub fn Endpoint.release(move e: Endpoint) { let Endpoint { .. } = move e }
+
+priv fn record(mut state: Trace, mut batch: Batch) {
+    for i in 0..batch.items.len() {
+        state.received.push(datagram_bytes(batch, i), batch.items[i].peer)
+    }
+    batch.clear()
+}
+
+priv fn take(mut state: Trace, mut batch: Batch) -> bool {
+    if batch.items.is_empty() {
+        for i in 0..state.queued.items.len() {
+            batch.push(datagram_bytes(state.queued, i), state.queued.items[i].peer)
+        }
+        state.queued.clear()
+    }
+    !batch.items.is_empty()
+}
+
+priv fn ack(mut state: Trace, mut batch: Batch, count: u64) {
+    assert count <= batch.items.len()
+    if count == 0 { state.retries += 1 }
+    state.sent_count += count
+    batch.items.drop_front(count)
+    if state.stale {
+        assert count == 0
+        batch.clear()
+        state.stale = false
+    }
+    if batch.items.is_empty() { batch.clear() }
+}
+
+pub fn Connection.receive(mut c: Connection, mut batch: Batch, now: std.time.Instant) {
+    record(mut c.trace, mut batch)
+}
+pub fn Endpoint.receive(mut e: Endpoint, mut batch: Batch, now: std.time.Instant) {
+    record(mut e.trace, mut batch)
+}
+pub fn Connection.transmit(mut c: Connection, mut batch: Batch, now: std.time.Instant) -> bool {
+    take(mut c.trace, mut batch)
+}
+pub fn Endpoint.transmit(mut e: Endpoint, mut batch: Batch, now: std.time.Instant) -> bool {
+    take(mut e.trace, mut batch)
+}
+pub fn Connection.sent(mut c: Connection, mut batch: Batch, count: u64, now: std.time.Instant) {
+    ack(mut c.trace, mut batch, count)
+}
+pub fn Endpoint.sent(mut e: Endpoint, mut batch: Batch, count: u64, now: std.time.Instant) {
+    ack(mut e.trace, mut batch, count)
+}

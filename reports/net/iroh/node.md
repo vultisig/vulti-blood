@@ -1160,3 +1160,34 @@ readable edge or EOF.
 
 Patched Linux Blood 0.0.25 passed all 38 native stream cases in both
 debug and release and the real bquic source check.
+
+## UDP provider boundary
+
+The separate iroh_datagram package owns a nonblocking UDP port and
+reusable input and output batches for an existing bquic Connection
+or Endpoint. Use a dedicated port for each owner. Port.borrow lets a
+poller monitor readiness while the app scheduler remains responsible
+for wakeups, owner events, deadlines and expiry. Deregister before close.
+
+A receive turn takes at most 64 datagrams. A flush transfers at most
+the requested budget or 64 datagrams. Transfer.count always names the
+successful prefix. More asks for another turn, WouldBlock asks for
+readiness and Idle means there was no work or the budget was zero.
+Stop the port on Failed or ShortWrite. Before retrying a pending batch
+the driver calls sent with zero so bquic can discard stale datagrams.
+The port never constructs an identity, handshake or protocol message.
+
+Run bash checks/net/iroh/datagram/run.sh for IPv4 loopback checks.
+The fixture copies the vendored Batch and compares six method
+signatures against the actual bquic owners. Synthetic owners exercise
+real nonblocking sockets between ephemeral loopback ports, including
+source addresses, batch boundaries, a delayed suffix and poll wakeup.
+The separate check-source.sh accepts the path to the pinned compiler
+checkout and checks the real bquic graph without running a server.
+
+On Linux Blood 0.0.25, both cases passed in debug and release. The
+debug trace confirmed four loopback binds, four sends and four
+successful receives. Removing the zero-count retry from a disposable
+copy failed the stale suffix regression. This is a socket and batch
+check with synthetic owners, separate from the app handle tests.
+The real bquic source graph also passed with the poller integration.

@@ -1,0 +1,114 @@
+/// One UDP socket and reusable buffers for one existing bquic owner.
+/// Drive either a Connection or an Endpoint for the lifetime of a port.
+/// The owner handles events, timers and application work between turns.
+namespace iroh_datagram
+
+priv const TURN: u64 = 64
+
+pub linear struct Port {
+    priv fd: std.os.Fd
+    priv inbound: bquic.Batch
+    priv outbound: bquic.Batch
+}
+
+/// count is the prefix already transferred, even on blockage or failure.
+/// Wait for readiness after WouldBlock. Stop using the port after Failed
+/// or ShortWrite. Never resend a prefix that has already been reported.
+pub struct Transfer {
+    pub count: u64
+    pub status: Status
+}
+
+pub enum Status {
+    Idle
+    More
+    WouldBlock
+    Failed { error: std.sys.IoError }
+    ShortWrite
+}
+
+pub fn Port.bind(address: std.sys.SocketAddr) -> Port needs { std.sys.Net } fails { std.sys.IoError } {
+    let fd = std.sys.bind_udp(address)?
+    errdefer std.sys.Net.close_quiet(move fd)
+    std.sys.Net.set_nonblocking(fd, true)?
+    Port { fd: move fd, inbound: bquic.Batch.new(), outbound: bquic.Batch.new() }
+}
+
+pub fn Port.local_port(p: Port) -> u16 needs { std.sys.Net } fails { std.sys.IoError } {
+    std.sys.Net.local_port(p.fd)?
+}
+
+pub fn Port.close(move p: Port) needs { std.sys.Net } {
+    let Port { fd, .. } = move p
+    std.sys.Net.close_quiet(move fd)
+}
+
+priv fn now() -> std.time.Instant needs { std.sys.Clock } {
+    std.time.Instant { ns: std.sys.Clock.now() }
+}
+
+priv fn read_batch(mut p: Port) -> Transfer needs { std.sys.Net } {
+    p.inbound.clear()
+    for count in 0..TURN {
+        let at = p.inbound.bytes.len()
+        let got = std.sys.Net.recv_from(p.fd, mut p.inbound.bytes, 65_535) catch {
+            std.sys.IoError { kind: .WouldBlock, .. } => return Transfer { count, status: .WouldBlock },
+            error => return Transfer { count, status: .Failed { error } },
+        }
+        p.inbound.items.push(bquic.Datagram { at, len: got.len, peer: got.addr })
+    }
+    Transfer { count: TURN, status: .More }
+}
+
+/// A bounded turn may leave an unsent suffix. Only bquic.sent may
+/// remove it, including stale packets invalidated by receive or expiry.
+priv fn write_batch(p: Port, budget: u64) -> Transfer needs { std.sys.Net } {
+    let n = std.num.min<u64>(p.outbound.items.len(), std.num.min<u64>(budget, TURN))
+    for count in 0..n {
+        let d = p.outbound.items[count]
+        let bytes = p.outbound.bytes.view_of()[d.at..d.at + d.len]
+        let sent = std.sys.Net.send_to(p.fd, d.peer, bytes) catch {
+            std.sys.IoError { kind: .WouldBlock, .. } => return Transfer { count, status: .WouldBlock },
+            error => return Transfer { count, status: .Failed { error } },
+        }
+        if sent != d.len { return Transfer { count, status: .ShortWrite } }
+    }
+    Transfer { count: n, status: .More }
+}
+
+pub fn Port.receive_client(mut p: Port, mut c: bquic.Connection) -> Transfer needs { std.sys.Net, std.sys.Clock } {
+    let result = read_batch(mut p)
+    if result.count > 0 { c.receive(mut p.inbound, now()) }
+    result
+}
+
+pub fn Port.receive_server(mut p: Port, mut e: bquic.Endpoint) -> Transfer needs { std.sys.Net, std.sys.Clock } {
+    let result = read_batch(mut p)
+    if result.count > 0 { e.receive(mut p.inbound, now()) }
+    result
+}
+
+/// Flush a positive budget, calling again after More until Idle or
+/// WouldBlock. A zero budget is a no-op and never asks for new data.
+pub fn Port.flush_client(mut p: Port, mut c: bquic.Connection, budget: u64 = TURN) -> Transfer needs { std.sys.Net, std.sys.Clock } {
+    if budget == 0 { return Transfer { count: 0, status: .Idle } }
+    if !p.outbound.items.is_empty() { c.sent(mut p.outbound, 0, now()) }
+    if !c.transmit(mut p.outbound, now()) { return Transfer { count: 0, status: .Idle } }
+    let result = write_batch(p, budget)
+    c.sent(mut p.outbound, result.count, now())
+    result
+}
+
+pub fn Port.flush_server(mut p: Port, mut e: bquic.Endpoint, budget: u64 = TURN) -> Transfer needs { std.sys.Net, std.sys.Clock } {
+    if budget == 0 { return Transfer { count: 0, status: .Idle } }
+    if !p.outbound.items.is_empty() { e.sent(mut p.outbound, 0, now()) }
+    if !e.transmit(mut p.outbound, now()) { return Transfer { count: 0, status: .Idle } }
+    let result = write_batch(p, budget)
+    e.sent(mut p.outbound, result.count, now())
+    result
+}
+
+/// Register this borrowed descriptor with the owner's Poll instance.
+/// Deregister before close. A service task can then wait on UDP activity,
+/// application wakeups and the owner's next deadline in a single poll.
+pub fn Port.borrow(p: view Port) -> std.os.BorrowedFd from { p } { p.fd.borrow() }
