@@ -37,7 +37,7 @@ fn jpeg_quality(quality: f64) -> Option<u32> {
 // dimensions. A raw sample with transparency is composited on white.
 fn win_encode(p: ui_shell.picture.Pixels, jpeg: Option<u32>) -> Option<Vec<u8>> {
     if p.width == 0 || p.height == 0 || p.width > 16384 || p.height > 16384 { return .None }
-    if p.rgba.len() != 4 * p.width * p.height { return .None }
+    if p.width * p.height > image.MAX_RASTER_PIXELS || p.rgba.len() != 4 * p.width * p.height { return .None }
     let src = image.Image { w: p.width.to_u32(), h: p.height.to_u32(), pixels: p.rgba.clone() }
     defer src.pixels.zeroize()
     for i in 0..(p.width * p.height) {
@@ -92,9 +92,12 @@ pub fn shot(camera: ui_shell.camera.Running) -> app.host.Said needs { Codecs } {
     let rgba = std.Vec.zeroed_u8(n)
     defer rgba.zeroize()
     if Codecs.shot(camera.number(), mut size, mut rgba) != n { return .No }
-    let p = ui_shell.picture.Pixels { width: size[0].to_u64(), height: size[1].to_u64(), rgba: std.mem.replace(mut rgba, []) }
-    defer p.wipe()
-    match move win_encode(p, .None) { .Some(bytes) => .Photo { bytes }, .None => .No }
+    // The shutter already supplied opaque RGBA owned by this call.
+    // Give the encoder that buffer directly, without another full frame.
+    let src = image.Image { w: size[0], h: size[1], pixels: std.mem.replace(mut rgba, []) }
+    defer src.pixels.zeroize()
+    let bytes = try { image.png_encode(src)? } catch { _ => return .No }
+    .Photo { bytes: move bytes }
 }
 
 /// Those of a drop and of the clipboard, which are looked at on the thread that asks.
