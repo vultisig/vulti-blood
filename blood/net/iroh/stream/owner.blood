@@ -23,7 +23,13 @@ priv struct HostedNode {
     launched: bool = false
 }
 
-priv linear struct Control { limits: Limits, nodes: Vec<HostedNode> = [] }
+// Nodes stop serving app requests immediately. A claimed runner retains
+// its capacity until all cancellation and disposal callbacks have returned.
+priv linear struct Control {
+    limits: Limits
+    nodes: Vec<HostedNode> = []
+    draining: Vec<iroh_node.Node> = []
+}
 priv const CONTROL: std.hot.BoxKey<Control> = std.hot.box_key<Control>()
 
 @derive(Copy)
@@ -58,7 +64,7 @@ priv fn Hub.take(h: Hub) -> Option<(std.hot.BoxLease<Control>, Control)> needs {
 /// Close the app's nodes first. Refuse to strand a live pump.
 pub fn Hub.close(h: Hub) -> bool needs { std.sys.Clock } {
     let .Some((lease, c)) = h.take() else { return true }
-    if !c.nodes.is_empty() { std.hot.box_restore(move lease, move c); return false }
+    if !c.nodes.is_empty() || !c.draining.is_empty() { std.hot.box_restore(move lease, move c); return false }
     std.hot.box_retire(move lease)
     let Control { .. } = move c
     true
@@ -115,7 +121,7 @@ priv fn Hub.update(h: Hub, n: iroh_node.Node, drop_id: Option<iroh_node.Ticket>)
 pub layer QueuedOwner(h: Hub): Owner needs { std.sys.Clock } {
     fn launch(n: iroh_node.Node) -> bool {
         let .Some((lease, c)) = h.take() else { return false }
-        let available = c.nodes.len() < c.limits.nodes
+        let available = c.nodes.len() + c.draining.len() < c.limits.nodes
         for entry in c.nodes { if entry.node == n { available = false; break } }
         let ok = false
         if available {
@@ -154,10 +160,25 @@ pub layer QueuedOwner(h: Hub): Owner needs { std.sys.Clock } {
     fn stop(n: iroh_node.Node) {
         let .Some((lease, c)) = h.take() else { return }
         for i in 0..c.nodes.len() {
-            if c.nodes[i].node == n { let _ = c.nodes.swap_remove(i) ?? break; break }
+            if c.nodes[i].node == n {
+                if c.nodes[i].launched { c.draining.push(n) }
+                let _ = c.nodes.swap_remove(i) ?? break
+                break
+            }
         }
         std.hot.box_restore(move lease, move c)
     }
+}
+
+// Shutdown can race the runner. If the app retired the node but has
+// not yet called Owner.stop, let stop release the slot on arrival.
+fn Hub.return_slot(h: Hub, n: iroh_node.Node) needs { std.sys.Clock } {
+    let .Some((lease, c)) = h.take() else { return }
+    c.draining.retain({ item => item != n })
+    for entry in mut c.nodes {
+        if entry.node == n { entry.launched = false; break }
+    }
+    std.hot.box_restore(move lease, move c)
 }
 
 /// Claim exactly one task per node before forking. A claimed runner owns
@@ -177,7 +198,7 @@ pub fn Hub.claim(h: Hub, n: iroh_node.Node, quantum: u64, passes: u64) -> Option
     let selected: Option<iroh_node.Pump> = .None
     let slots = c.limits.streams
     for entry in mut c.nodes {
-        if entry.node == n && !entry.launched {
+        if entry.node == n && !entry.launched && n.live() {
             entry.launched = true
             selected = .Some(entry.pump)
             break

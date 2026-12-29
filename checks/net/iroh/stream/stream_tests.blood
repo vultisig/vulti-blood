@@ -528,7 +528,7 @@ test "idle runner retires its node and releases capacity" {
 
 /// Replenish the event queue on every turn. Bound even a broken runner's
 /// work so a regression fails an assertion instead of hanging the suite.
-priv layer AlwaysBusy(token: std.tasks.CancelToken): Transport needs { std.tasks.Tasks } {
+priv layer AlwaysBusy(token: std.tasks.CancelToken, hub: Hub): Transport needs { std.tasks.Tasks, std.sys.Clock } {
     fn incoming(node: iroh_node.Node) -> Option<(iroh_node.Kind, ReadyPeer)> { .None }
     fn prepared(peer: str, kind: iroh_node.Kind) -> Option<ReadyPeer> {
         let connection = bquic.synthetic(move [], 0, false)
@@ -546,7 +546,7 @@ priv layer AlwaysBusy(token: std.tasks.CancelToken): Transport needs { std.tasks
     fn dispose(move connection: bquic.Connection) {
         let turns = connection.room
         connection.release()
-        assert turns == 3
+        assert turns == 3 && !hub.close()
     }
 }
 
@@ -559,7 +559,7 @@ test "cancelled busy runner disposes the peer before another turn" {
         let .Some(p) = hub.pump(n) else { assert false; return }
         scope {
             let token = std.tasks.scope_token()
-            provide { AlwaysBusy(token) } {
+            provide { AlwaysBusy(token, hub) } {
                 let .Some(runner) = hub.claim(n, 1, 1) else { assert false; return }
                 assert runner.run(0) == 1
             }
@@ -1109,5 +1109,29 @@ test "a second task advances parked deadlines and switches the active path while
         assert state.with_mutex({ mut s => s.fired == 2 && s.cancelled == 1 && s.disposed == 1 })
         let .Some(id) = state.with_mutex({ mut s => s.active }) else { assert false; return }
         assert !p.path(id, true) && !n.live() && hub.close()
+    }
+}
+
+test "claimed node keeps its slot after app close until the runner drains" {
+    provide { std.sys.Host, PreparedFixture } {
+        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 1, per_stream: 2, total: 2, peer_bytes: 16 }) else { assert false; return }
+        provide { QueuedOwner(hub), PumpWorker } {
+            let n = iroh_node.start(1)
+            let b = iroh_node.app_open()
+            assert iroh_node.app_attach(b, n) != 0
+            let .Some(runner) = hub.claim(n, 1, 1) else { assert false; return }
+            iroh_node.app_close(b)
+            let early = iroh_node.start(1)
+            let raced = early.live()
+            if raced { iroh_node.shut(early) }
+            let closed = hub.close()
+            let hidden = hub.pump(n).is_none() && hub.next(n) is .Stopped
+            let admitted = runner.run(0)
+            assert !raced && !closed && hidden && admitted == 0
+            let after = iroh_node.start(1)
+            assert after.live()
+            iroh_node.shut(after)
+            assert hub.close()
+        }
     }
 }

@@ -251,5 +251,6 @@ pub fn Runner.run_timed(move runner: Runner, idle_ns: u64) -> u64 needs { Transp
     provide { QueuedOwner(hub), PumpWorker } { iroh_node.shut(node) }
     for item in pending { if item.started { DialPreparation.cancel(item.id) } }
     peers.drain_with { move peer => Transport.dispose(peer.detach()) }
+    hub.return_slot(node)
     admitted
 }
