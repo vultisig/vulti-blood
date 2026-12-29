@@ -419,6 +419,13 @@ fn row_held(mut d: Phone, at: Contact, now: u64) {
 }
 
 fn phone_input(mut d: Phone, ev: ui.engine.HostEvent, text: [u8]) {
+    // Insets or a resize moved the row, but hit testing still sees the
+    // preceding frame. Keep keyboard and VoiceOver events on their normal path.
+    if d.front.sized && (ev.kind == ui.engine.EV_DOWN || ev.kind == ui.engine.EV_UP) {
+        ui.ios.cancel(mut d.view.window)
+        d.hold = RowHold {}
+        return
+    }
     // VoiceOver need not touch the screen. Anchor the menu on the current
     // row and ignore actions delivered after the row or page disappeared.
     if ev.kind == ui.engine.EV_A11Y_ACTION && ev.mods == ui.engine.A11Y_ACT_SHOW_MENU {

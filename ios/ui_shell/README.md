@@ -287,6 +287,9 @@ opens it. After 400 ms on the same control, the iOS router asks the row for
 its menu. The finger's release is consumed only if the menu opened. A real
 phone can request one UIKit impact at that point. The scripted host and
 the headless driver skip feedback.
+A resize or safe-area change cancels a pending hold. Until the next frame
+updates the row positions, the router ignores touch presses and releases.
+Keyboard and VoiceOver actions stay available.
 
 On the patched 0.0.25 iOS toolkit, VoiceOver exposes Show menu as a custom
 action on enabled rows that advertise it. The anchor comes from the row

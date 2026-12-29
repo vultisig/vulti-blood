@@ -8,23 +8,25 @@ struct Rows { menu: Option<u64> = .None }
 struct Eye {}
 fn Eye.sheet(_e: Eye) -> Option<u64> { .None }
 struct Items { rows: Rows = Rows {}, eye: Eye = Eye {} }
+struct Wave { left: f32 = 0.0, top: f32 = 0.0 }
 struct App {
+    wave: Wave = Wave {}
     menu: u8 = 0, items: Items = Items {}, touch_x: f32 = 0.0, touch_y: f32 = 0.0
     screen: Screen = .Unlocked, path: Vec<u64> = [], sheet: Sheet = .None
 }
 fn App.asked_over(_s: App) -> bool { false }
 fn App.waits_high(_s: App) -> f32 { 2.0 }
-fn App.software_high(_s: App) -> f32 { 3.0 }
 fn App.trouble_high(_s: App) -> f32 { 4.0 }
 struct Front {
     s: App = App {}, background: Background = .Visible, edge: ui.Insets = ui.Insets.all(1.0)
-    taps: u64 = 0, menus: u64 = 0, swapped: bool = false, plain: bool = false
+    sized: bool = false, taps: u64 = 0, menus: u64 = 0, swapped: bool = false, plain: bool = false
 }
 struct Phone { hold: RowHold = RowHold {}, view: ui.ios.Surface<Msg>, front: Front = Front {} }
 fn picture_of(f: Front, mut v: ui.View<Msg>) {
     // A scene fits its root to the whole surface. Put the button in a
     // fixed-height row inside the list, as in the phone application.
     v.col("list", ui.Box.fill()) { mut v =>
+        if f.edge.top > 1.0 { v.spacer("cutout", .Fill, .Fixed { pt: f.edge.top }) }
         v.stack(if f.swapped { "other" } else { "row" }, ui.Box { w: .Fill, h: .Fixed(60.0) }) { mut v =>
             v.button_box("do", "Row", .Fill, .Fill, ui.StyleId.none(), .Tap)
             if !f.plain { v.on_action(ui.ACT_SHOW_MENU, .Menu) }
@@ -55,7 +57,7 @@ test "the row action opens once across frames without tapping through" {
     provide { ui.WindowHost } {
         let d = fresh(false)
         assert d.hold.pending.is_some()
-        assert d.front.s.touch_x == 29.0 && d.front.s.touch_y == 10.0
+        assert d.front.s.touch_x == 29.0 && d.front.s.touch_y == 13.0
         step(mut d, wire(ui.engine.EV_TICK, 400000009))
         d.view.frame_with(d.front, 0u64, picture_of)
         assert d.front.menus == 0
@@ -108,6 +110,33 @@ test "VoiceOver uses the live row rather than the last tap and honors sheets" {
         d.front.s.sheet = .None
         step(mut d, menu)
         assert d.front.menus == 1 && d.front.taps == 0
-        assert d.front.s.touch_x == 194.0 && d.front.s.touch_y == 20.0
+        assert d.front.s.touch_x == 194.0 && d.front.s.touch_y == 23.0
+    }
+}
+
+test "a moved row cannot be tapped or held using the layout before the next frame" {
+    provide { ui.WindowHost } {
+        let d = fresh(false)
+        let data = [0u8; 20]
+        data[5] = 5 // top inset of 80 points in sixteenths
+        assert phone_edges(mut d.view.window, mut d.front.edge, data)
+        d.front.sized = true
+        d.hold.cancel()
+        step(mut d, wire(ui.engine.EV_UP, 11))
+        step(mut d, wire(ui.engine.EV_DOWN, 12))
+        step(mut d, wire(ui.engine.EV_UP, 13))
+        assert d.front.taps == 0
+        step(mut d, wire(ui.engine.EV_DOWN, 14))
+        assert d.hold.pending.is_none()
+        d.front.sized = false
+        d.view.window.invalidate()
+        d.view.frame_with(d.front, 0u64, picture_of)
+        step(mut d, wire(ui.engine.EV_UP, 15))
+        step(mut d, wire(ui.engine.EV_DOWN, 16))
+        step(mut d, wire(ui.engine.EV_UP, 17))
+        assert d.front.taps == 0 && d.front.menus == 0
+        step(mut d, ui.engine.HostEvent { b: 1600, ..wire(ui.engine.EV_DOWN, 18) })
+        step(mut d, ui.engine.HostEvent { b: 1600, ..wire(ui.engine.EV_UP, 19) })
+        assert d.front.taps == 1 && d.front.menus == 0
     }
 }

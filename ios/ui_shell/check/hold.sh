@@ -14,8 +14,9 @@ echo 'Workspace { members: ["pkg/color", "pkg/gpu", "pkg/motion", "pkg/abi", "pk
 echo 'Package { name: "app", caps: [], deps: [Dep { name: "ui", allow_ffi: true }, Dep { name: "ui.tokens" }] }' >"$d/app/package.blood"
 {
     echo 'namespace app'
+    sed -n '/^fn App.top_inset(/p' "$here/../../../blood/ui_app/own_keys.blood"
     sed -n '/^fn App.position_menu(/,/^}/p; /^fn App.row_accessible(/,/^}/p' "$here/../../../blood/ui_app/screens/list.blood"
-    sed -n '/^fn row_available(/,/^}/p; /^fn row_held(/,/^}/p; /^fn phone_input(/,/^}/p' "$here/../entry.blood"
+    sed -n '/^pub fn phone_edges</,/^}/p; /^fn row_available(/,/^}/p; /^fn row_held(/,/^}/p; /^fn phone_input(/,/^}/p' "$here/../entry.blood"
     echo 'fn step(mut d: Phone, ev: ui.engine.HostEvent) { phone_input(mut d, ev, []) }'
 } >"$d/app/router.blood"
 cd "$d"
