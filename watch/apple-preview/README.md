@@ -31,7 +31,13 @@ sh watch/apple-preview/check.sh "$work"
 ```
 
 Linux exercises the Blood scene and a C consumer of its generated header.
-The C file is test code only. On Apple silicon the script additionally
+The C test checks 220 synthetic frames across four screens, eleven
+viewport sizes and five text scales. It matches the spoken label and
+button position to the painted scene, including scrolled content.
+These are Blood layout checks with deterministic font metrics. Crown
+scrolling, VoiceOver and actual text shaping need a watchOS run.
+
+On Apple silicon the script additionally
 needs Xcode and its watch simulator SDK. It builds an unsigned static
 library and type-checks the Canvas adapter. It never signs or installs an
 app.
