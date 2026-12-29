@@ -1825,3 +1825,27 @@ These are independent processes running the same vendored QUIC
 implementation and its example.test echo fixture. They do not use
 the app protocol, production identities, live relay or discovery.
 The open app message checks above remain separate.
+
+## Open app messages between independent processes
+
+Use --consumer-peers in the endpoint harness. Each native child owns
+a localhost UDP socket and runs its own QUIC endpoint or connection
+from the original test setup. After connection, each starts a local
+app registry, hub, native reader and writer. The guest opens a
+bidirectional stream, associates a synthetic sync dial, sends an
+open error and finishes writing. The host accepts it through
+EndpointRoutes, parses the reason and sends a distinct reply and FIN.
+The guest reads that reply through Routes. The original app open
+sender, parser and Link interface run in both processes. The private
+directory carries only launch, readiness, port and completion data.
+
+Patched Linux Blood 0.0.25 passed one case per native mode. Traces
+showed separate child processes with matching send and receive
+totals on localhost UDP only. Debug exchanged 2,465 and 1,436 bytes
+in opposite directions. Release exchanged 2,465 and 1,435 bytes.
+These totals include connection setup. Both children exited cleanly.
+
+The harness still supplies the original fixture identity, echo
+negotiation, logical addresses and direct path selection. This
+does not test sealed app messages, production discovery, live
+activation or a separate iroh implementation.

@@ -13,6 +13,7 @@ relay=0
 consumer=0
 loop=0
 if [ "${1:-}" = --consumer ]; then consumer=1; relay=1; app=1; shift
+elif [ "${1:-}" = --consumer-peers ]; then peers=1; app=1; consumer=1; shift
 elif [ "${1:-}" = --peers ]; then peers=1; shift
 elif [ "${1:-}" = --consumer-loopback ]; then consumer=1; loop=1; app=1; shift
 elif [ "${1:-}" = --relay ]; then relay=1; app=1; shift
@@ -103,7 +104,7 @@ if [ "$consumer" = 1 ]; then
     sed -i 's#^    test_deps: \[#    test_deps: [Dep { name: "app", source: .Path { path: "../../../../app" }, caps: [] }, #' "$q/package.blood"
     cp "$here/open_messages.blood" "$q/app_open_messages_tests.blood"
     case_name="app open errors cross QUIC and relay packets in both directions"
-    if [ "$loop" = 1 ]; then
+    if [ "$loop" = 1 ] || [ "$peers" = 1 ]; then
         case_name="app open errors cross QUIC on localhost UDP in both directions"
         # Both endpoints now report the direct route. Check a transition
         # away from the previously reported relay on the guest side.
@@ -123,6 +124,27 @@ if [ "$consumer" = 1 ]; then
         -e '/assert guest.way\(/d' "$q/app_bridge_tests.blood"
     test "$(grep -c 'assert send_open_error(' "$q/app_bridge_tests.blood")" = 2
     test "$(grep -c 'assert read_open_error(' "$q/app_bridge_tests.blood")" = 2
+fi
+if [ "$peers" = 1 ] && [ "$consumer" = 1 ]; then
+    # The child launcher and isolated port exchange are shared. Instead
+    # of the echo workload, connect first and give each app its own hub.
+    case_name="open app frames cross independent QUIC processes over localhost UDP"
+    sed -i 's/^    caps: \[.Fs, .Clock, .Scheduler\]/    caps: [.Fs, .Clock, .Scheduler, .Net]/' "$q/package.blood"
+    cp "$here/peer_app.blood" "$q/app_peer_exchange_tests.blood"
+    sed -i -e '/^            defer wipe_net(move n)/q' \
+        -e "s/^test .*/test \"$case_name\" {/" \
+        -e 's/provide { std.sys.Host }/provide { std.sys.Host, std.sys.Threads.Live, std.tasks.PoolTasks }/' "$q/app_peer_tests.blood"
+    cat >>"$q/app_peer_tests.blood" <<'PEERS'
+            if client { join(mut n, App {}, Limits {}, 0)? }
+            let remote = std.sys.SocketAddr.localhost(target)
+            assert connect_for_app(mut n, client, fd, remote)?
+            assert exchange_open(mut n, client, fd, remote)
+            assert n.faults.is_empty() && n.host.faults.is_empty()
+            std.sys.Fs.write("$role.done", [1u8])?
+        }
+    }
+}
+PEERS
 fi
 blood test bquic -k "$case_name" "$@" </dev/null 2>&1 | tee result
 grep -q 'picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0' result
