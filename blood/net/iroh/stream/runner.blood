@@ -139,7 +139,7 @@ priv layer ExternalPaths: PathSource {
 /// poll. Wake the owner on external changes. No app handle crosses into
 /// the path source. Immediate and NoTimer support a synchronous provider.
 pub fn Runner.run_routed(move runner: Runner, idle_ns: u64) -> u64 needs { Transport, DialPreparation, ProviderTimer, PathSource, std.sys.Clock } {
-    let Runner { hub, node, pump, slots, quantum, passes } = move runner
+    let Runner { hub, node, pump, slots, quantum, passes, offers } = move runner
     let driver = Driver.new(pump)
     let peers = Vec.new_linear<Peer>()
     let pending: Vec<Attempt> = []
@@ -212,7 +212,7 @@ pub fn Runner.run_routed(move runner: Runner, idle_ns: u64) -> u64 needs { Trans
             // Admit at most one incoming stream per turn after commands.
             // Keep the transport source backpressured while all slots are full.
             if peers.len() + pending.len() < slots && node.live() {
-                if Transport.incoming(node) is .Some((kind, ready)) {
+                if next_offer(offers, node) is .Some((kind, ready)) {
                     let ReadyPeer { connection, stream } = move ready
                     let candidate = driver.peer(move connection)
                     if candidate.routes.incoming_path(node, kind, stream, PathSource.direct(candidate.connection)).is_some() {
@@ -274,6 +274,7 @@ pub fn Runner.run_routed(move runner: Runner, idle_ns: u64) -> u64 needs { Trans
     provide { QueuedOwner(hub), PumpWorker } { iroh_node.shut(node) }
     for item in pending { if item.started { DialPreparation.cancel(item.id) } }
     peers.drain_with { move peer => Transport.dispose(peer.detach()) }
+    close_offers(move offers)
     hub.return_slot(node)
     admitted
 }

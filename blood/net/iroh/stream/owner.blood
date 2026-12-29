@@ -190,6 +190,7 @@ pub linear struct Runner {
     priv slots: u64
     priv quantum: u64
     priv passes: u64
+    priv offers: Vec<std.sync.Channel<Offered>>
 }
 
 pub fn Hub.claim(h: Hub, n: iroh_node.Node, quantum: u64, passes: u64) -> Option<Runner> needs { std.sys.Clock } {
@@ -206,5 +207,5 @@ pub fn Hub.claim(h: Hub, n: iroh_node.Node, quantum: u64, passes: u64) -> Option
     }
     std.hot.box_restore(move lease, move c)
     let .Some(pump) = selected else { return .None }
-    .Some(Runner { hub: h, node: n, pump, slots, quantum, passes })
+    .Some(Runner { hub: h, node: n, pump, slots, quantum, passes, offers: Vec.new_linear<std.sync.Channel<Offered>>() })
 }
