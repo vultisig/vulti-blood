@@ -122,3 +122,33 @@ test "phone sheets hide the floating Add without changing the desktop list" {
         assert show_list_add(os, false, true, true)
     }
 }
+
+test "desktop Search keeps Clear under the pointer until release" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        app.screens_tests.with_vault(0) { mut w =>
+            for os in [app.os.Os.Linux, .Windows] {
+                w.s.words.os = os
+                w.resize(640.0, 760.0)
+                w.send(.Find)
+                w.draw()
+                assert w.type_into("Search", "amber") == ""
+                w.draw()
+                let id = w.s.search_clear_id()
+                let r = w.scene.rect_of(id) ?? ui.Rect.zero()
+                assert r.w > 0.0 && r.h > 0.0
+                let (x, y) = (r.x + r.w * 0.5, r.y + r.h * 0.5)
+                w.scene.input_with(mut w.s, .Down { x, y }, app.draw, app.walk.on)
+                w.draw()
+                assert w.s.finding && w.s.fields[SEARCH].value == "amber"
+                w.scene.input_with(mut w.s, .Cancel, app.draw, app.walk.on)
+                w.draw()
+                assert w.s.fields[SEARCH].value == "amber"
+                app.d_note_tests.click(mut w, x, y)
+                assert !w.s.finding && w.s.fields[SEARCH].value.is_empty()
+            }
+        }
+    }
+}

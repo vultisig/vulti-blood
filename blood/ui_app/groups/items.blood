@@ -360,7 +360,13 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
                 s.items.typing = .None
             } else {
                 s.items.typing = at
-                if at.is_none() { s.finding = false }
+                if at.is_none() {
+                    // A desktop Clear press blurs Search before the release.
+                    // Keep its toolbar in place until the click or drag-off.
+                    if s.words.os.desktop() && s.finding && s.row_accessible() && c.pressed_control == s.search_clear_id() {
+                        c.focus(s.search_id())
+                    } else { s.finding = false }
+                }
             }
             return
         }
