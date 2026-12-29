@@ -145,6 +145,32 @@ enum { WAITS = 0, CHOSEN, CANCELLED, BROKEN };
 static SRWLOCK g_mu = SRWLOCK_INIT; static Panel *g_panels; static uint64_t g_ticket;
 static void done(Panel *p) { free(p->title); free(p->button); free(p->name); free(p->from); free(p->path); free(p); }
 
+// IFileDialog belongs to the STA that shows it. Check the Blood ticket
+// from that thread's modal message loop and never call COM under g_mu.
+static _Thread_local Panel *showing;
+static _Thread_local IFileDialog *dialog;
+static bool abandoned(Panel *p) {
+    AcquireSRWLockShared(&g_mu); bool left = p->left; ReleaseSRWLockShared(&g_mu);
+    return left;
+}
+static void CALLBACK check_panel(HWND h, UINT msg, UINT_PTR timer, DWORD at) {
+    (void)h; (void)msg; (void)timer; (void)at;
+    if (!showing || !abandoned(showing)) return;
+    Panel *p = showing;
+    showing = NULL;  // Close can pump messages too.
+    if (FAILED(IFileDialog_Close(dialog, HRESULT_FROM_WIN32(ERROR_CANCELLED)))) showing = p;
+}
+static HRESULT modal(Panel *p, IFileDialog *d) {
+    if (abandoned(p)) return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+    UINT_PTR timer = SetTimer(NULL, 0, 250, check_panel);
+    if (!timer) return E_FAIL;
+    showing = p; dialog = d;
+    HRESULT result = IFileDialog_Show(d, p->owner);
+    showing = NULL; dialog = NULL;
+    KillTimer(NULL, timer);
+    return result;
+}
+
 static DWORD WINAPI show(LPVOID arg) {
     Panel *p = arg; int state = BROKEN; wchar_t *path = NULL; IFileDialog *d = NULL;
     HRESULT com = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
@@ -158,7 +184,7 @@ static DWORD WINAPI show(LPVOID arg) {
         if (p->button && *p->button) IFileDialog_SetOkButtonLabel(d, p->button);
         if (p->name && *p->name) IFileDialog_SetFileName(d, p->name);
         if (p->from && *p->from) { IShellItem *f; for (wchar_t *c = p->from; *c; c++) if (*c == L'/') *c = L'\\'; if (SUCCEEDED(SHCreateItemFromParsingName(p->from, NULL, &IID_IShellItem, (void **)&f))) { IFileDialog_SetFolder(d, f); IShellItem_Release(f); } }
-        HRESULT hr = IFileDialog_Show(d, p->owner); IShellItem *it = NULL; LPWSTR at = NULL;
+        HRESULT hr = modal(p, d); IShellItem *it = NULL; LPWSTR at = NULL;
         if (hr == HRESULT_FROM_WIN32(ERROR_CANCELLED)) state = CANCELLED;
         else if (SUCCEEDED(hr) && p->kind == PHOTOS) { path = all_of(d); if (path) state = CHOSEN; }
         else if (SUCCEEDED(hr) && SUCCEEDED(IFileDialog_GetResult(d, &it)) && SUCCEEDED(IShellItem_GetDisplayName(it, SIGDN_FILESYSPATH, &at))) { path = _wcsdup(at); if (path) state = CHOSEN; }
@@ -196,7 +222,7 @@ int64_t vw_panel_answer(uint64_t ticket, uint8_t *out, uint64_t cap) {
     }
     ReleaseSRWLockExclusive(&g_mu); return r;
 }
-// Nobody wants it any more. The panel stays until the person closes it; what they choose goes nowhere.
+// Nobody wants it any more. The panel thread closes its own dialog and discards any late choice.
 void vw_panel_leave(uint64_t ticket) {
     AcquireSRWLockExclusive(&g_mu);
     for (Panel **q = &g_panels; *q; q = &(*q)->next) { Panel *p = *q; if (p->ticket != ticket) continue; if (p->state == WAITS) { p->left = true; p->bell = 0; } else { *q = p->next; done(p); } break; }
