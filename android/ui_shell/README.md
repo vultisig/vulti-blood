@@ -28,6 +28,9 @@ Use the same exported toolkit settings for assembly and packaging. Set `EMULATOR
 
 ### Check the Android workspace on Linux
 
+See [Linux SDK checks](../../reports/android/linux-sdk.md) for the unsigned
+Java, DEX, resource and arm64 native host checks, measured sizes and tool versions.
+
 Android reports disabled animations when the view attaches or regains focus.
 The app and AutoFill sheet then snap to their final positions, including
 fades and scrolling. Re-enabling animations restores the toolkit defaults.

@@ -1,0 +1,38 @@
+#!/bin/sh
+# Check Android and Wear Java hosts, DEX and resource tables only. This does
+# not build a native app, package an APK, read a keystore or sign anything.
+set -eu
+here=$(cd "$(dirname "$0")/.." && pwd)
+preview=$here/../../watch/wear-preview
+ws=${1:?workspace made by android/ui_shell/workspace.sh}
+d=$(mktemp -d "${2:-${TMPDIR:-/tmp}}/android-sdk.XXXXXXXX")
+trap 'rm -rf "$d"' EXIT
+sdk=${ANDROID_HOME:?Android SDK with platform 36}
+pf=$sdk/platforms/android-36/android.jar
+bt=$sdk/build-tools/${BUILD_TOOLS_VERSION:-36.0.0}
+test -f "$pf" && test -x "$bt/aapt2" && test -f "$bt/lib/d8.jar" || { echo "Missing Android platform or build tools" >&2; exit 1; }
+run_java() { java -XX:ActiveProcessorCount=1 -Xmx512m "$@"; }
+
+classes=$d/classes
+mkdir -p "$classes" "$d/test" "$d/wear-res/drawable"
+# Use the workspace's own BloodView revision for both hosts.
+find "$here/java" "$preview/java" "$ws/pkg/ui/android/java" -name '*.java' -print0 |
+    xargs -0 java -XX:ActiveProcessorCount=1 -Xmx512m -m jdk.compiler/com.sun.tools.javac.Main -nowarn -encoding UTF-8 -source 17 -target 17 -cp "$pf" -d "$classes"
+run_java -m jdk.compiler/com.sun.tools.javac.Main -nowarn -encoding UTF-8 -source 17 -target 17 -cp "$classes:$pf" -d "$d/test" "$here/tests/FormTest.java"
+run_java -ea -cp "$d/test:$classes:$pf" com.vulti.blood.FormTest
+cp "$here/res/drawable/symbol_lock_shield_fill.xml" "$d/wear-res/drawable/"
+
+check_host() {
+    host=$1
+    out=$d/$host
+    mkdir -p "$out"
+    "$bt/aapt2" compile --dir "$2" -o "$out/res.zip"
+    "$bt/aapt2" link -o "$out/resources.ap_" -I "$pf" --manifest "$3" "$out/res.zip"
+    run_java -cp "$bt/lib/d8.jar" com.android.tools.r8.D8 --release --lib "$pf" --min-api "$4" --output "$out" \
+        "$classes/org/bloodlang/ui/"*.class "$classes/$5/"*.class
+    test -s "$out/classes.dex" && test -s "$out/resources.ap_" || { echo "Missing $host DEX or resource table" >&2; exit 1; }
+    printf '%s, unsigned DEX %s bytes, linked resources and manifest %s bytes\n' \
+        "$host" "$(wc -c < "$out/classes.dex")" "$(wc -c < "$out/resources.ap_")"
+}
+check_host phone "$here/res" "$here/AndroidManifest.xml" 31 com/vulti/blood
+check_host wear-preview "$d/wear-res" "$preview/AndroidManifest.xml" 28 org/vulti/watchpreview
