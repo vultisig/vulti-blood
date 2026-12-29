@@ -59,6 +59,7 @@ fn App.unask(mut s: App, n: u64) { s.left.push(n) }
 fn App.close_form(mut s: App) { s.sheet = .None; eye_close(mut s) }
 fn App.t(_s: App, en: str) -> str { en.clone() }
 fn pick_photos(mut _s: App, _camera: bool) { assert false }
+fn App.desktop_photo_ready(_s: App) -> bool { assert false; false }
 fn next_photo(mut s: App) { s.processed += 1 }
 fn ready(mut s: App) {
     take_photo(mut s)
