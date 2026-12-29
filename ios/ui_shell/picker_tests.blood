@@ -313,3 +313,11 @@ test "iOS opt-in health requests use cancellable download tickets" {
     close(q)
     release(move q)
 }
+
+test "the headless iPhone provider cannot start a network request" {
+    provide { app.WalkSheets } {
+        assert app.PhoneSheets.health_range("A0B1C") == 0
+        assert app.PhoneSheets.download("https://example.invalid/test", "image/*", 100) == 0
+        assert app.PhoneSheets.response(0, false).is_none()
+    }
+}

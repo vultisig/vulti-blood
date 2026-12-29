@@ -83,6 +83,7 @@ layer LiveSheets: PhoneSheets needs { std.Unsafe, std.os.Libc, std.sys.Fs } {
 
 layer WalkSheets: PhoneSheets {
     fn download(_url: str, _accept: str, _most: u64) -> u64 { 0 }
+    fn health_range(_prefix: str) -> u64 { 0 }
     fn response(_handle: u64, _cancel: bool) -> Option<ui_shell.jobs.Answer> { .None }
     fn authorize() -> u64 { 0 }
     fn authorization(_handle: u64, _abandon: bool) -> Option<bool> { .None }
