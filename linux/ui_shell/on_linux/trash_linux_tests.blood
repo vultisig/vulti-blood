@@ -1,0 +1,42 @@
+namespace app.trash_linux
+
+test "Trash never replaces a dangling link, an orphan file or another item's note" {
+    provide { MoveFile, std.sys.Host, std.os.Libc } {
+        let dir = std.r#test.TempDir.new_in("/tmp", "trash")?
+        defer dir.close_quiet()
+        let root = dir.path()
+        let files = "$root/Trash/files"
+        let info = "$root/Trash/info"
+        std.sys.Fs.make_dir_all(files)?
+        std.sys.Fs.make_dir_all(info)?
+        std.os.symlink("missing", "$files/import")?
+        std.sys.Fs.write("$files/import.1", [65])?
+        std.sys.Fs.write("$info/import.2.trashinfo", [66])?
+        std.sys.Fs.write("$root/import", [67])?
+        assert put(root, "$root/import")
+        assert std.sys.Fs.read_link("$files/import")? == "missing"
+        assert std.sys.Fs.read_text("$files/import.1")? == "A"
+        assert std.sys.Fs.read_text("$info/import.2.trashinfo")? == "B"
+        assert std.sys.Fs.read_text("$files/import.3")? == "C"
+        assert !std.sys.Fs.exists("$info/import.trashinfo")? && !std.sys.Fs.exists("$info/import.1.trashinfo")?
+        assert !put(root, "$root/import")
+        assert !std.sys.Fs.exists("$info/import.4.trashinfo")?
+    }
+}
+
+test "Trash fits a long Unicode name and its duplicate while preserving each complete original path" {
+    provide { MoveFile, std.sys.Host, std.os.Libc } {
+        let dir = std.r#test.TempDir.new_in("/tmp", "trash")?
+        defer dir.close_quiet()
+        let root = dir.path()
+        let path = "$root/${std.text.repeat("é", 125)}.csv"
+        for to in [std.text.repeat("é", 122), "${std.text.repeat("é", 121)}.1"] {
+            std.sys.Fs.write(path, [65])?
+            assert put(root, path)
+            assert !std.sys.Fs.exists(path)?
+            assert std.sys.Fs.read_text("$root/Trash/files/$to")? == "A"
+            let note = std.sys.Fs.read_text("$root/Trash/info/$to.trashinfo")?
+            assert note.starts_with("[Trash Info]\nPath=${escaped(path)}\nDeletionDate=")
+        }
+    }
+}

@@ -183,7 +183,7 @@ fn deliver(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, move a: ui_shell
 }
 
 /// Until there will be no more.
-pub fn work(move h: Hand) needs { std.sys.Poll, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, app.camera_linux.V4l2, std.sys.Fs, std.os.Libc, std.sys.Net, std.sys.Clock } {
+pub fn work(move h: Hand) needs { app.trash_linux.MoveFile, std.sys.Poll, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, app.camera_linux.V4l2, std.sys.Fs, std.os.Libc, std.sys.Net, std.sys.Clock } {
     let Hand { live_web, line, desk, bell, root, data, buses } = move h
     check_join(desk, buses, bell)
     loop {
@@ -214,7 +214,7 @@ fn picked(at: linux_shell.ask.Buses, desk: std.sync.Shared<std.sync.Mutex<Desk>>
     match move said { .Paths { all } => .Ok(all), .Cancelled => .Err(true), .Nobody => .Err(false) }
 }
 
-fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.Buses, desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, live_web: bool) -> ui_shell.jobs.Answer needs { std.sys.Poll, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.os.Libc, std.sys.Net, std.sys.Clock } {
+fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.Buses, desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, live_web: bool) -> ui_shell.jobs.Answer needs { app.trash_linux.MoveFile, std.sys.Poll, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.os.Libc, std.sys.Net, std.sys.Clock } {
     match move job {
         .Open { ask, most } => match move picked(at, desk, n, ask) {
             .Err(closed) => if closed { .Cancelled } else { .Failed }
