@@ -83,7 +83,12 @@ The app and AutoFill sheet then snap to their final positions, including
 fades and scrolling. Re-enabling animations restores the toolkit defaults.
 With Blood 0.0.25 and a workspace `$W` assembled using Android toolkit
 `8b779f47`, run `sh android/ui_shell/tests/motion.sh "$W" [scratch-parent]`
-to check both headless surfaces on Linux.
+to check both headless surfaces on Linux. The phone test sends a fresh
+tap to the old Settings target after a cutout change and before redraw.
+It also checks that keyboard focus survives reflow and a synthetic
+accessibility press works again after the new frame. On a test phone,
+try tapping as the keyboard opens, while rotating and on return from the
+background. Only the current visible targets should respond.
 Run `sh android/ui_shell/tests/frame.sh "$W" [scratch-parent]` with a
 JDK to check display requests for the home illustration, Help playback
 and focus transitions. On a test phone, confirm the illustration moves

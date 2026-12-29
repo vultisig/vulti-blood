@@ -26,7 +26,7 @@ Package {
 BLOOD
 {
     echo 'namespace phone_motion_tests'
-    sed -n '/^fn phone_motion</,/^}/p; /^fn phone_edges</,/^}/p' "$ws/app/main.blood"
+    sed -n '/^fn phone_layout_blocks(/,/^}/p; /^fn phone_motion</,/^}/p; /^fn phone_edges</,/^}/p' "$ws/app/main.blood"
 } > "$out/policy/policy.blood"
 cp "$here/motion_tests.blood" "$out/policy/"
 (cd "$out" && blood test policy)
