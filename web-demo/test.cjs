@@ -1,6 +1,7 @@
 // The page, by a mouse and a keyboard in Chromium: each press is a point on a canvas, each letter a key.
 //   BROWSER=webkit or firefox for another one; without Chromium there is no swipe and no clipboard check, and Firefox has no phone.
 //   NODE_PATH=<where playwright is> node web-demo/test.cjs [folder for pictures]; ONLY=three,later for some visits
+// ONLY=watch WASM=/path/to/new/demo.wasm runs the current watch flow against a local rebuild.
 // BROWSER_PATH selects a locally installed executable for the chosen browser.
 // Counts every request the page makes, and says how long things take. Exit 1 if anything is not as it should be.
 const fs = require('fs'), http = require('http'), path = require('path'), playwright = require('playwright')
@@ -62,6 +63,50 @@ async function visit(browser, base, name, options, walk) {
   const { missing } = await p.evaluate(() => demo.ask('info'))
   check('every sign asked for has a drawing', !missing.length, missing.join(' '))
   await context.close()
+}
+
+async function byWatch(t) {
+  const { p, dev, click, until } = t
+  const tell = n => p.evaluate(n => demo.all.watch.told(n), n)
+  const face = p.locator('#watch .screen')
+  const capture = async name => {
+    if (OUT) await face.screenshot({ path: path.join(OUT, 'watch-' + name + '.png') })
+  }
+  await tell(1)
+  await until('watch', 'Be a co-signer')
+  await capture('ask')
+  const buttons = await p.evaluate(roles => demo.all.watch.tree().nodes.filter(n => roles.includes(n.role) && !(n.flags & 8)), PRESSED)
+  const yes = buttons.find(n => n.text === 'Be a co-signer')
+  check('the watch asks with just one button', buttons.length === 1 && !!yes, buttons.map(n => n.text).join(', '))
+  const center = yes && yes.w === 56 && yes.h === 56 && Math.abs(yes.x + yes.w / 2 - 99) <= 1
+  check('the confirmation is centered', center, yes && [yes.x, yes.y, yes.w, yes.h].join(', '))
+  if (center) {
+    const b = await face.boundingBox()
+    for (const x of [61, 137]) {
+      await p.mouse.click(b.x + x * b.width / 198, b.y + (yes.y + 28) * b.height / 242)
+      await p.waitForTimeout(250)
+      check('a tap at ' + x + ' leaves the watch waiting', (await dev('watch', 'text')).includes('Be a co-signer'))
+    }
+  }
+  await click('watch', 'Be a co-signer')
+  await until('watch', 'Ready')
+  await capture('ready')
+  await tell(2)
+  await until('watch', 'Unlocked')
+  await capture('unlocked')
+  await tell(3)
+  await until('watch', 'Code sent')
+  await capture('code-sent')
+  await click('watch', 'Stop being a co-signer')
+  await until('watch', 'Cancel')
+  await capture('stop')
+  await click('watch', 'Cancel')
+  await until('watch', 'Stop being a co-signer')
+  await click('watch', 'Stop being a co-signer')
+  await until('watch', 'Cancel')
+  await click('watch', 'Stop')
+  await until('watch', 'Add on your phone')
+  check('confirmation, both results, cancel and explicit stop', true)
 }
 
 async function byHand(t) {
@@ -363,6 +408,8 @@ const make = require('./vaults.cjs')({ check, save, holdUp }), round = require('
   const plain = { ...wide, deviceScaleFactor: 1, reducedMotion: 'reduce' }
   if (process.env.SAME) for (const x of process.env.SAME.split(',')) { const [g, s] = x.split(':').map(Number), c = await browser.newContext(), p = await c.newPage(); await p.goto(base + '/index.html'); await p.waitForFunction(() => window.demo?.ready); try { await same(g, s)({ p }) } catch (e) { check('the same', false, e.message) } await c.close() }
   const all = [
+    // The checked-in demo predates the single centered confirmation.
+    ...process.env.WASM ? [() => visit(browser, base, 'watch', { ...wide, reducedMotion: 'reduce' }, byWatch)] : [],
     () => visit(browser, base, 'hand', { ...wide, colorScheme: 'light' }, byHand),
     () => visit(browser, base, 'guide-dark', { ...wide, colorScheme: 'dark', reducedMotion: 'reduce' }, guided),
     () => visit(browser, base, 'reader', { ...wide, reducedMotion: 'reduce' }, byReader),
