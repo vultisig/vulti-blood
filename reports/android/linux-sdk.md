@@ -24,6 +24,28 @@ The older Wear preview resource counts below include the standalone
 drawable. The linked archive is now 1,118 bytes smaller than the former
 2,013-byte archive. These component sizes do not measure a download.
 
+### ARM64 Wear preview with status icons
+
+On December 29 the standalone preview linked with NDK r29 using
+`blood build preview --emit cdylib --target android-arm64`. Its twelve
+Blood inputs matched the layout, view and preview sources at `7eacb566`
+apart from the later `pub` on `status_icon` for web reuse. The function
+body was identical. No second binary was built for that visibility change.
+
+| Library measurement | Earlier synthetic preview | Updated synthetic preview |
+| --- | ---: | ---: |
+| `libwatch_preview.so` bytes | 1,318,584 | 1,323,640 |
+| Raw deflate level 9 bytes | 690,532 | 693,111 |
+
+The independent `native-library.py` check verified all three LOAD segments
+at 16 KiB alignment and all 96 strong imports against the API 28 stubs,
+including 59 versioned imports. The direct libraries were Android's
+`libandroid`, `libc`, `libdl`, `liblog` and `libm`. The dynamic symbols
+included `JNI_OnLoad` and Blood's Android open, event, close, snapshot and
+reader exports. The resource archive from this assembly was byte-identical
+to the 895-byte SDK result above. No Wear APK was produced. A real watch
+still needs rendering and lifecycle checks. The fixture has no live pairing.
+
 ## Camera owner checks at 8e782ad2
 
 The camera fixture rejected a replacement Activity before the shutter
