@@ -98,21 +98,24 @@ test "Linux preview is bounded, ticketed, single use and separate from the shutt
     let desk = std.sync.Shared.new_mutex<Desk>(Desk { eye: Feed { ticket: 7 } })
     defer std.sync.Shared.release_mutex<Desk>(move desk)
     defer stop_cameras(desk)
-    let f = app.camera_linux.Format { w: 2, h: 1, stride: 4, range: .Limited601 }
+    let f = app.camera_linux.Format { w: 2, h: 1, stride: 4, range: .Full709, order: .Uyvy }
     provide { std.sys.Clock.Live, std.os.Libc, Live(desk, 7, .None, zxing.Reader.new()) } {
-        app.camera_linux.Viewer.receive(f, [16, 128, 235, 128])
+        app.camera_linux.Viewer.receive(f, [128, 16, 128, 235])
         assert preview(desk, 8) is .Failed
         let .Preview { pixels } = move preview(desk, 7) else { assert false; return }
         let p = move pixels
         defer p.wipe()
-        assert p.width == 2 && p.height == 1 && p.rgba[0] == 0 && p.rgba[4] == 255
+        assert p.width == 2 && p.height == 1 && p.rgba[0] == 16 && p.rgba[4] == 235
         assert preview(desk, 7) is .No
         desk.with_mutex { mut d => d.eye.next = 0 }
-        app.camera_linux.Viewer.receive(f, [235, 128, 16, 128])
+        app.camera_linux.Viewer.receive(f, [128, 235, 128, 16])
         assert desk.with_mutex({ mut d => d.eye.preview.is_some() && d.eye.frame.is_some() })
         let .Photo { bytes } = move shot(desk, 7) else { assert false; return }
         let png = move bytes
-        png.zeroize()
+        defer png.zeroize()
+        let picture = image.decode(png, image.Caps.default())?
+        defer picture.pixels.zeroize()
+        assert picture.pixels[0] == 235 && picture.pixels[4] == 16
         assert preview(desk, 7) is .Failed
         assert desk.with_mutex({ mut d => d.eye.preview.is_none() && d.eye.frame.is_none() })
     }

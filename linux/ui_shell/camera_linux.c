@@ -36,16 +36,21 @@ uint64_t vulti_camera_open(uint64_t index) {
     return 0;
 }
 
-uint64_t vulti_camera_format(uint64_t *out, uint64_t n) {
-    if (device < 0 || !out || n != 4) return 0;
+uint64_t vulti_camera_format(uint64_t requested, uint64_t *out, uint64_t n) {
+    static const uint32_t packed[] = { V4L2_PIX_FMT_YUYV, V4L2_PIX_FMT_UYVY, V4L2_PIX_FMT_YVYU, V4L2_PIX_FMT_VYUY };
+    if (device < 0 || !out || n != 5 || requested >= 4) return 0;
     struct v4l2_format f = {.type = CAPTURE};
     struct v4l2_pix_format *p = &f.fmt.pix;
     p->width = 1280;
     p->height = 720;
-    p->pixelformat = V4L2_PIX_FMT_YUYV;
+    p->pixelformat = packed[requested];
     p->field = V4L2_FIELD_NONE;
-    if (ioctl(device, VIDIOC_S_FMT, &f) || p->pixelformat != V4L2_PIX_FMT_YUYV ||
-        p->field != V4L2_FIELD_NONE) return 0;
+    if (ioctl(device, VIDIOC_S_FMT, &f) || p->field != V4L2_FIELD_NONE) return 0;
+    // The driver may choose a different byte order from the requested one.
+    unsigned order = 0;
+    while (order < 4 && p->pixelformat != packed[order]) ++order;
+    if (order == 4) return 0;
+    out[4] = order;
     uint32_t space = p->colorspace;
     if (space == V4L2_COLORSPACE_DEFAULT)
         space = V4L2_MAP_COLORSPACE_DEFAULT(p->width <= 720 && p->height <= 576, p->height <= 1080);

@@ -28,11 +28,11 @@ fn ready(request: std.sync.Shared<std.sync.Mutex<Request>>) -> bool {
 fn read_frame(want: Want, reader: zxing.Reader, f: Format, bytes: [u8]) -> Option<Captured> {
     match want {
         .Code => {
-            let .Some(text) = move scan(reader, bytes, f.w, f.h, f.stride, f.range) else { return .None }
+            let .Some(text) = move scan(reader, bytes, f.w, f.h, f.stride, f.range, f.order) else { return .None }
             .Some(.Code { text: move text })
         }
         .Photo => {
-            let .Some(png) = move photo(bytes, f.w, f.h, f.stride, f.range) else { return .Some(.Ended { reason: .Failed }) }
+            let .Some(png) = move photo(bytes, f.w, f.h, f.stride, f.range, f.order) else { return .Some(.Ended { reason: .Failed }) }
             .Some(.Photo { png: move png })
         }
     }

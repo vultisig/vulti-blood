@@ -107,7 +107,7 @@ fn shot(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64) -> app.host.Said {
     let Sample { f, bytes } = move x
     let raw = move bytes
     defer raw.zeroize()
-    match move app.camera_linux.photo(raw, f.w, f.h, f.stride, f.range) {
+    match move app.camera_linux.photo(raw, f.w, f.h, f.stride, f.range, f.order) {
         .Some(png) => .Photo { bytes: move png }
         .None => .No
     }
@@ -130,7 +130,7 @@ layer Live(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, bell: Option<ui_
         let now = std.sys.Clock.now()
         // At most five samples per second. Frames are borrowed from the session.
         if !desk.with_mutex({ mut d => watching(d, n) && now >= d.eye.next }) { return }
-        let .Some(im) = move app.camera_linux.frame(bytes, f.w, f.h, f.stride, f.range) else { return }
+        let .Some(im) = move app.camera_linux.frame(bytes, f.w, f.h, f.stride, f.range, f.order) else { return }
         let image = move im
         defer image.pixels.zeroize()
         let pending: Option<ui_shell.picture.Pixels> = .Some(thumbnail(image))
