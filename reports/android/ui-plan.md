@@ -67,6 +67,48 @@ then cancel while the choice is pending. On Android also hold a finger
 on a scanner action and change text size. Releasing must not activate
 the action at its new location.
 
+### Compact phone controls on Blood 0.0.25
+
+The focused Linux fixtures use the pinned toolkit’s real Scene and
+OutlineText, a synthetic model, placeholder graphics and no credentials.
+Tests check both corners of the transparent targets while keeping the
+original glyph sizes. The phone actions use 48 dp on Android and 44 pt
+on iOS. Tests also select the macOS, Windows and Linux layouts and
+check their original dimensions.
+
+- `detail_target_tests.blood` covers Copy, Reveal and the two word
+  count buttons. `code_target_tests.blood` checks the countdown, value
+  and Copy target together, including a 240-wide phone.
+- `switch_target_tests.blood` checks long wrapped names on ordinary
+  switches. `fixed_switch_tests.blood` checks the full accessible name
+  on a single-line share row with a precomputed height.
+- `photo_target_tests.blood` exercises empty, one-tile and four-tile
+  groups. It checks both corners, long names and Remove buttons across
+  the two-column wrap at 222 dp on Android and 206 pt on iOS.
+- `picker_target_tests.blood` checks adjacent rows, their full accessible
+  labels, the pop-up role and the reserved space for the arrow.
+- `gallery_target_tests.blood` checks the image bounds, single-photo
+  layout, multi-photo navigation and disabled endpoints. A 216-wide
+  sheet and a 104-high landscape sheet exercise the compact cases.
+
+A separate assembled Android check passed all 17 functions below,
+including the picker, multiline switch and gallery callers. After
+assembling with the phone toolkit pin, run in the workspace root.
+
+```sh
+blood check app.copy_row app.lines_row app.word_count_row app.code_row \
+  app.code_layout app.toggle app.switch_row app.photo_tiles app.photo_row \
+  app.photo_form app.draw_gallery app.gallery_frame app.pop_up \
+  app.label_rows app.field_line app.factor_rows app.draw_detail
+```
+
+On physical Android and iOS phones, check translated text and the
+largest system text settings with a touch inside each corner. Check
+a narrow split view, then rotate in a four-photo gallery. Confirm a
+single photo uses the space left by the arrows and a tap beside a
+picker stays in its own row. Scene accessibility checks inspect the
+internal action names only. Decision 55 still applies.
+
 ## 2026-12-27 baseline
 
 The owner: "skip kotlin-shim, go straight to blood UI + blood core on android". So: the screens of `blood/ui_app` as they are, drawn by the toolkit, calling the Blood core directly, in `android/ui_shell`. No UniFFI, no Kotlin core. An EXPERIMENT for test vaults; nothing ships, no cryptographer has read the ports, nothing has run on a phone.
