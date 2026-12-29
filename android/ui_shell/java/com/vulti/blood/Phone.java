@@ -558,7 +558,16 @@ final class Phone {
                 done(n, said(main.post(() -> Eye.stop(ticket)) ? YES : FAILED));
                 break;
             }
-            case NOTIFY: { Main m = front; if (m != null) main.post(m::askToNotify); done(n, said(YES)); break; }
+            case NOTIFY: {
+                // Blood remembers a successful request across launches.
+                if (Build.VERSION.SDK_INT < 33) { done(n, said(YES)); break; }
+                Main m = front;
+                if (m == null || !main.post(() -> {
+                    if (abandoned(n)) return;
+                    done(n, said(hosts(m) && m.askToNotify() ? YES : FAILED));
+                })) done(n, said(FAILED));
+                break;
+            }
             default: beside.execute(() -> {
                 byte[] out;
                 try { out = work(what, a, b); } catch (Exception | OutOfMemoryError e) { out = said(what == PIXELS || what == CODE || what == PAGE || what == PHOTO || what == WRITE || what == WHERE ? NO : FAILED); }

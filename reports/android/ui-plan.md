@@ -2,7 +2,7 @@
 
 ## 2026-12-29 Linux update on patched 0.0.25
 
-The December 27 emulator observations and size figures below belong to the earlier build. The current Android toolkit pin is `76356bef`. See [the Linux SDK checks](linux-sdk.md) for unsigned component sizes, tool versions and repeatable tests. This pass used only synthetic data.
+The December 27 emulator observations and size figures below belong to the earlier build. The patched 0.0.25 phone toolkit pin is `8b779f47`. See [the Linux SDK checks](linux-sdk.md) for unsigned component sizes, tool versions and repeatable tests. This pass used only synthetic data.
 
 | Area | Current source and Linux evidence | Still needs verification or implementation |
 | --- | --- | --- |
@@ -13,6 +13,7 @@ The December 27 emulator observations and size figures below belong to the earli
 | Forms | Card AutoFill restores the original form and checks the owner, request and response. The Blood sheet scrolls within the remaining space and consumes Android's font-size curve. | Device split screen, translated actions, keyboard, TalkBack and physical screen capture. The main vault screens still use shared text sizes. |
 | Touch and appearance | Hold to paste into focused toolkit fields and eligible unmasked custom fields. Paste fits above the keyboard. Changed insets cancel a held tap. Main and sheet react to theme and animation settings. | Device keyboard and clipboard behavior, live changes and visual comparison. |
 | Accessibility | For an enabled row with a menu action, the toolkit can now pass TalkBack long-click to Blood. A focused Blood routing test and synthetic Java callbacks passed. | The phone does not publish a reader tree. Decision 55 still applies. Check TalkBack on hardware before claiming access. |
+| Reminders | On Android 13+, Blood records the one-time request only after the current Activity dispatches it. `android/ui_shell/tests/notify.sh` covers 22 synthetic dispatch cases, including a replaced Activity, failed post, cancellation and a pending camera request. | On device, check notification allow and deny, restart, and delivery at the next eligible local 10:00. A dispatch failure leaves the marker unset for a later launch. |
 | Scanner | Selected ID images go to the Blood licence barcode decoder. The scanner reads clipboard text only on an explicit Paste tap. The Android camera host rejects stale permission results and frames. | Camera hardware, rotation, permissions and low light. No card or ID OCR runtime or models were packaged. |
 | Wear | An isolated [Wear preview](../../watch/wear-preview/README.md) uses the Blood presentation with synthetic inputs. The SDK host checks and arm64 API 28 fixture link pass. | Live pairing and authorization, wrist and proximity checks, device rendering and timing. The pinned compiler does not list `android-armv7`. |
 

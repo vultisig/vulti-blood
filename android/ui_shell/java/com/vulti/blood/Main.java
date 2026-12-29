@@ -3,7 +3,6 @@ package com.vulti.blood;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.res.Configuration;
-import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
@@ -113,6 +112,12 @@ public final class Main extends Activity {
         if (then != null) then.run();
     }
 
-    /** Android 13 asks once; before, there is nothing to ask. */
-    void askToNotify() { if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, 1); }
+    /** Report dispatch only. The person may still decline the Android 13+ prompt. */
+    boolean askToNotify() {
+        if (!shown || leave != null || isFinishing() || isDestroyed()) return false;
+        try {
+            requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, 1);
+            return true;
+        } catch (RuntimeException e) { return false; }
+    }
 }
