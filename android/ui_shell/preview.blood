@@ -6,6 +6,8 @@ pub struct PhonePreview {
     key: str = ""
     blob: str = ""
     kind: app.b.Peek = .None
+    part: u64 = 0
+    more: bool = false
     text: Option<(ui.Secrets, ui.SecretText)> = .None
 }
 
@@ -13,14 +15,32 @@ pub struct PhonePreview {
 // Truncated UTF-8 ends at a character boundary, with a visible ellipsis.
 const PREVIEW_BYTES: u64 = 32768
 
+fn preview_end(data: [u8]) -> u64 {
+    if data.len() <= PREVIEW_BYTES { return data.len() }
+    let end = PREVIEW_BYTES
+    while end > PREVIEW_BYTES - 3 && (data[end] & 192) == 128 { end -= 1 }
+    end
+}
+
+// Each page starts exactly where the previous one ended, even if the
+// nominal boundary landed inside a four-byte character. Keep no plaintext
+// or offset table between worker reads.
+fn preview_start(data: [u8], part: u64) -> u64 {
+    let start: u64 = 0
+    for _ in 0..part {
+        if start == data.len() { break }
+        start += preview_end(data[start..])
+    }
+    start
+}
+
 fn preview_text(data: [u8]) -> Option<(ui.Secrets, ui.SecretText)> {
     let book = ui.Secrets.new()
     let cell = book.text()
     let shown = try {
         if data.len() <= PREVIEW_BYTES { cell.set(data)? }
         else {
-            let end = PREVIEW_BYTES
-            while end > PREVIEW_BYTES - 3 && (data[end] & 192) == 128 { end -= 1 }
+            let end = preview_end(data)
             let prefix = std.Vec.with_capacity_u8(end + 4)
             defer prefix.zeroize()
             prefix.push_bytes(data[0..end])
@@ -35,6 +55,18 @@ fn preview_text(data: [u8]) -> Option<(ui.Secrets, ui.SecretText)> {
 
 fn phone_file(mut s: App) {
     if s.sheet != .None || s.items.busy || !s.open.there() { return }
+    request_preview(mut s, 0)
+}
+
+fn preview_turn(mut s: App, key: str, forward: bool) {
+    if !preview_current(s, key) || s.items.busy || s.items.preview.text.is_none() { return }
+    let part = s.items.preview.part
+    if forward {
+        if s.items.preview.more { request_preview(mut s, part + 1) }
+    } else if part > 0 { request_preview(mut s, part - 1) }
+}
+
+fn request_preview(mut s: App, part: u64) {
     let .Some(i) = s.file_page() else { return }
     let .Some(f) = s.open.contents.entries[i].file else { return }
     if s.items.here.is_empty() || s.items.here != f.blob { return }
@@ -43,7 +75,11 @@ fn phone_file(mut s: App) {
     if kind == .None { return }
     let key = "preview/${s.last_job + 1}"
     let file = f.clone()
-    s.items.preview = PhonePreview { key: key.clone(), blob: f.blob.clone(), kind }
+    let blob = f.blob.clone()
+    close_preview(mut s)
+    // Give the next slice a fresh scroll position, like a newly opened sheet.
+    s.sheet_no = 0
+    s.items.preview = PhonePreview { key: key.clone(), blob, kind, part }
     s.sheet = .Items { sheet: .FilePreview }
     s.items.pictures.asked.push(key.clone())
     let _ = s.start(.Vault, .Items { job: .ReadPicture { key, file: move file, kind: .PhoneFile, pdf: kind == .Pdf } })
@@ -66,7 +102,10 @@ fn preview_read(mut s: App, move key: str, move data: Vec<u8>) {
     }
     if s.items.preview.kind == .Text {
         defer d.zeroize()
-        s.items.preview.text = preview_text(d)
+        let start = preview_start(d, s.items.preview.part)
+        if start == d.len() { no_picture(mut s, key); return }
+        s.items.preview.text = preview_text(d[start..])
+        s.items.preview.more = s.items.preview.text.is_some() && d.len() - start > PREVIEW_BYTES
         s.items.pictures.asked.retain { k => k != key }
         return
     }
@@ -99,8 +138,19 @@ fn draw_file_preview(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     if current && s.file_page() is .Some(i) {
         if s.open.contents.entries[i].file is .Some(f) { title = f.name.clone() }
     }
+    let p = s.items.preview
+    let pages = current && p.text.is_some() && (p.part > 0 || p.more)
+    if pages { title = "${p.part + 1} · ${title}" }
     sheet(s, mut v, title, s.h, c, { mut v =>
-        say_button(s, mut v, "done", "Done", .Filled, true, c, .Cancel)
+        if pages {
+            if p.part > 0 {
+                app.look.icon_as(mut v, "earlier", s.t("Back"), "chevron.left", c.primary, .Button, .Items { msg: .PreviewTurn { key: p.key.clone(), forward: false } }, "", 48.0, 18.0, 1u8, 48.0)
+            }
+            if p.more {
+                app.look.icon_as(mut v, "later", s.t("Next"), "chevron.right", c.primary, .Button, .Items { msg: .PreviewTurn { key: p.key.clone(), forward: true } }, "", 48.0, 18.0, 1u8, 48.0)
+            }
+            app.look.icon_as(mut v, "done", s.t("Done"), "checkmark", c.primary, .Button, .Cancel, "", 48.0, 18.0, 1u8, 48.0)
+        } else { say_button(s, mut v, "done", "Done", .Filled, true, c, .Cancel) }
     }) { mut v =>
         if !current { return }
         let key = s.items.preview.key

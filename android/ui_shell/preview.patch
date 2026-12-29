@@ -4,20 +4,25 @@
      Gallery { id: str, at: u64 }
 +    FilePreview
      /// A network's join code (`WifiQRSheet`).
-@@ -317,2 +318,3 @@
+@@ -74,2 +75,3 @@
+     OpenFile
++    PreviewTurn { key: str, forward: bool }
+     Export
+@@ -317,2 +319,3 @@
      peek_of: str = ""
 +    preview: app.PhonePreview = app.PhonePreview {}
      no_preview: bool = false
-@@ -387,3 +389,3 @@
+@@ -387,3 +390,4 @@
          .EditFile => app.edit_file(mut s),
 -        .OpenFile => app.look_file(mut s),
 +        .OpenFile => app.phone_file(mut s),
++        .PreviewTurn { key, forward } => app.preview_turn(mut s, key, forward),
          .Export => app.export_file(mut s),
-@@ -643,2 +645,3 @@
+@@ -643,2 +647,3 @@
  pub fn close_form(mut s: app.App) {
 +    app.close_preview(mut s)
      // A photo from an iPhone may have waited for it.
-@@ -734,2 +737,3 @@
+@@ -734,2 +739,3 @@
          .Gallery { at, .. } => app.draw_gallery(s, mut v, at)
 +        .FilePreview => app.draw_file_preview(s, mut v, c)
          .WifiCode { id } => app.draw_wifi_code(s, mut v, id, c)
