@@ -1582,3 +1582,21 @@ The --server harness passed 21 cases in both Linux native modes
 on patched Blood 0.0.25. The real bquic source graph check passed.
 All times in the new boundary tests are simulated. No new timer
 thread, wall clock dependency, discovery or live activation was added.
+
+## Unchanged vendored endpoint test
+
+Run bash checks/net/iroh/endpoint/offline.sh with the local compiler
+checkout path, adding --release for the second mode. This isolates
+the vendored bquic, TLS and mlkem packages and resolves the verify
+test dependency from the pinned Blood checkout at f81cf33e. The only
+vendored file changed in the temporary workspace is the manifest.
+
+The original test named “our client and our server agree” establishes
+an in-memory endpoint and client using its bundled example.test setup.
+It checks three client streams, two server streams, the client metadata
+and the negotiated echo protocol.
+
+Both patched Linux Blood 0.0.25 modes executed exactly one case with
+no failures or refusals. The socket traces showed no IPv4 or IPv6
+calls. This is engine coverage. It does not exercise the app adapter
+or a separate iroh implementation.
