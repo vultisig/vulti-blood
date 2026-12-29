@@ -102,23 +102,52 @@ fn over(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink, tools: |mut ui
 const PLAIN_ROW: f32 = if app.this_os.OS == .Android { 48.0 } else if app.this_os.OS == .Ios { 44.0 } else { 36.0 }
 const VALUE_ROW: f32 = if app.this_os.OS.phone() { PLAIN_ROW } else { 37.5 }
 
+/// Only the transparent touch area grows. The glyphs keep their desktop size.
+fn App.detail_touch(s: App) -> f32 {
+    match s.words.os { .Android => 48.0, .Ios => 44.0, _ => 0.0 }
+}
+
+fn detail_label(mut v: ui.View<Msg>, key: str, label: str, touch: f32, c: app.look.Ink) {
+    if touch > 0.0 { app.look.wrap(mut v, key, label, app.look.BODY, c.word) }
+    else {
+        app.look.say(mut v, key, label, app.look.BODY, ui.FACE_REGULAR, c.word)
+        v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+    }
+}
+
+fn word_count_row(s: App, mut v: ui.View<Msg>, label: str, c: app.look.Ink, move less: Msg, move more: Msg) {
+    let touch = s.detail_touch()
+    let row = if touch > 0.0 { ui.Box { min_h: touch } } else { ui.Box { h: .Fixed { pt: LINE } } }
+    v.row("words", ui.Box { gap: 6.0, align: .Center, ..row }) { mut v =>
+        detail_label(mut v, "t", label, touch, c)
+        app.look.icon(mut v, "less", "−", "minus", c.primary, move less, touch)
+        app.look.icon(mut v, "more", "+", "plus", c.primary, move more, touch)
+    }
+}
+
 /// `CopyRow`: a value with a copy icon; a secret one is masked until revealed.
 fn copy_row(s: App, mut v: ui.View<Msg>, id: str, key: str, label: str, value: str, hidden: bool, c: app.look.Ink, mask: str = "••••••••••") {
-    v.row(key, ui.Box { min_h: VALUE_ROW, gap: 10.0, align: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: 0.5 } }) { mut v =>
-        app.look.say(mut v, "label", label, app.look.BODY, ui.FACE_REGULAR, c.word)
-        v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+    let touch = s.detail_touch()
+    let gap: f32 = if touch > 0.0 { 4.0 } else { 10.0 }
+    v.row(key, ui.Box { min_h: VALUE_ROW, gap, align: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: if touch > 0.0 { 0.0 } else { 0.5 } } }) { mut v =>
+        detail_label(mut v, "label", label, touch, c)
         let masked = hidden && s.reveal != key
         let face = if hidden { ui.FACE_MONO } else { ui.FACE_REGULAR }
-        let room = s.column() - 230.0
+        // Reserve both phone targets before splitting the remaining width
+        // between the label and value. Include the gap after the label.
+        let buttons: f32 = if hidden { 2.0 } else { 1.0 }
+        let room = if touch > 0.0 { s.room(buttons * (touch + gap) + gap) * 0.6 } else { s.column() - 230.0 }
         // A revealed one is not made here at all: a short text lies in the value itself, and what a move leaves on the stack no wipe finds.
         let text = if hidden { mask.clone() } else { app.look.fit(mut v, value, app.look.font(app.look.BODY, face), room) }
         // A revealed one is drawn by the toolkit out of its store, and wiped after the frame.
         if hidden && !masked { if s.seen is .Some(cell) { v.secret_lines("value", label, cell, ui.SecretEditorSpec { width: room, font: ui.Font.sized(app.look.BODY, face), style: v.style(ui.Style { color: .Some(c.dim), bg: .Some(ui.Color.clear()), border_w: 0.0 }), min_rows: 1u64, hug: true }, true) } }
-        else { app.look.say(mut v, "value", text, app.look.BODY, face, c.dim) }
+        else if touch > 0.0 && masked {
+            v.text_box("value", text, .Fixed { pt: room }, .Hug, v.style(ui.Style { font: app.look.font_at(app.look.BODY, face, .Right), color: .Some(c.dim) }))
+        } else { app.look.say(mut v, "value", text, app.look.BODY, face, c.dim) }
         std.text.zeroize(mut text)
-        if hidden { app.look.eye(mut v, s.t(if masked { "Reveal" } else { "Hide" }), !masked, c, .Reveal { key: key.clone() }) }
+        if hidden { app.look.eye(mut v, s.t(if masked { "Reveal" } else { "Hide" }), !masked, c, .Reveal { key: key.clone() }, touch) }
         let done = s.copied == "$id/$key"
-        app.look.copy(mut v, s.words.with("Copy {0}", [if s.words.language == "de" { label.clone() } else { list_model.text.key(label) }]), done, c, .Copy { id: id.clone(), key: key.clone() })
+        app.look.copy(mut v, s.words.with("Copy {0}", [if s.words.language == "de" { label.clone() } else { list_model.text.key(label) }]), done, c, .Copy { id: id.clone(), key: key.clone() }, touch)
     }
     if s.unfit == key { v.col("unfit-$key", ui.Box {}) { mut v => app.look.wrap(mut v, "why", s.t(UNFIT), app.look.SMALL, c.error) } }
 }
@@ -494,12 +523,9 @@ fn login_rows(s: App, mut v: ui.View<Msg>, editing: bool, c: app.look.Ink) {
         row_rule(mut v, "l3", c)
         if s.generated {
             let n = s.style.words
-            v.row("words", ui.Box { h: .Fixed { pt: LINE }, gap: 6.0, align: .Center }) { mut v =>
-                app.look.say(mut v, "t", s.words.count(n.to_u64(), "{0} words", []), app.look.BODY, ui.FACE_REGULAR, c.word)
-                v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-                app.look.icon(mut v, "less", "−", "minus", c.primary, .Style { style: genpass.PasswordStyle { words: std.num.max(n - 1, 2), ..s.style } })
-                app.look.icon(mut v, "more", "+", "plus", c.primary, .Style { style: genpass.PasswordStyle { words: std.num.min(n + 1, 5), ..s.style } })
-            }
+            word_count_row(s, mut v, s.words.count(n.to_u64(), "{0} words", []), c,
+                .Style { style: genpass.PasswordStyle { words: std.num.max(n - 1, 2), ..s.style } },
+                .Style { style: genpass.PasswordStyle { words: std.num.min(n + 1, 5), ..s.style } })
             row_rule(mut v, "l4", c)
             toggle(s, mut v, "digits", s.t("Numbers"), s.style.digits, .Style { style: genpass.PasswordStyle { digits: !s.style.digits, ..s.style } })
             row_rule(mut v, "l5", c)

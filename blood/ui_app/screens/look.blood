@@ -305,11 +305,17 @@ pub fn capsule<Msg>(mut v: ui.View<Msg>, key: str, label: str, deletes: bool, on
 }
 
 /// A symbol to press, with the name a screen reader says.
-pub fn icon<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: ui.Color, move msg: Msg) { icon_as(mut v, key, name, sign, color, .Button, move msg) }
+pub fn icon<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: ui.Color, move msg: Msg, touch: f32 = 0.0) {
+    icon_as(mut v, key, name, sign, color, .Button, move msg, "", std.num.max(28.0, touch), BODY, 0u8, std.num.max(28.0, touch))
+}
 
 /// The two signs of a row with a value, as wide as the symbol is (`CopyRow`, VaultViews.swift).
-pub fn eye<Msg>(mut v: ui.View<Msg>, name: str, open: bool, c: Ink, move msg: Msg) { icon_as(mut v, "eye", name, if open { "eye.slash" } else { "eye" }, c.primary, .Button, move msg, "", 20.0) }
-pub fn copy<Msg>(mut v: ui.View<Msg>, name: str, done: bool, c: Ink, move msg: Msg) { icon_as(mut v, "copy", name, if done { "checkmark" } else { "doc.on.doc" }, c.primary, .Button, move msg, "", 16.0) }
+pub fn eye<Msg>(mut v: ui.View<Msg>, name: str, open: bool, c: Ink, move msg: Msg, touch: f32 = 0.0) {
+    icon_as(mut v, "eye", name, if open { "eye.slash" } else { "eye" }, c.primary, .Button, move msg, "", std.num.max(20.0, touch), BODY, 0u8, std.num.max(28.0, touch))
+}
+pub fn copy<Msg>(mut v: ui.View<Msg>, name: str, done: bool, c: Ink, move msg: Msg, touch: f32 = 0.0) {
+    icon_as(mut v, "copy", name, if done { "checkmark" } else { "doc.on.doc" }, c.primary, .Button, move msg, "", std.num.max(16.0, touch), BODY, 0u8, std.num.max(28.0, touch))
+}
 
 /// A symbol that opens a menu (`Menu`): a pop-up button.
 pub fn menu_icon<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: ui.Color, move msg: Msg) { icon_as(mut v, key, name, sign, color, .PopUpButton, move msg) }
