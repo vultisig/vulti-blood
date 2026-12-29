@@ -41,6 +41,16 @@ fn list_tool_sizes(os: app.os.Os, files: bool, filter: bool) -> ListTools {
 
 fn ListTools.width(t: ListTools) -> f32 { t.sort + t.show + t.settings + t.end }
 
+fn list_keys(s: App, source: ui.Id, which: u8) -> Vec<(ui.KeyIn, Msg)> {
+    let out: Vec<(ui.KeyIn, Msg)> = []
+    if s.words.os.desktop() && !s.sharing.with_me_on {
+        for key in [ui.KeyIn.Enter, .Space] {
+            out.push((key, Msg.ListShortcut { source, files: s.items.files, which, turn: s.list_turn }))
+        }
+    }
+    out
+}
+
 fn list_tools(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool, filter: bool, width: f32 = 0.0) {
     let phone = s.iphone_list() && width > 0.0
     let t = list_tool_sizes(s.words.os, s.items.files, filter)
@@ -55,11 +65,13 @@ fn list_tools(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool, filter
     v.row("set", ui.Box { w: .Hug, pad: ui.Insets { left: 0.0, top: 0.0, right: if phone { 0.0 } else { 6.0 }, bottom: 0.0 } }) { mut v =>
         v.row("tools", ui.Box { style: v.style(bar_style(c, native)), w: .Hug, h: .Fixed { pt: if phone { 44.0 } else { 36.0 } }, align: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: t.end, bottom: 0.0 } }) { mut v =>
             if t.sort > 0.0 {
-                app.look.icon_as(mut v, "sort", s.t("Sort"), "arrow.up.arrow.down", c.primary, .PopUpButton, .Menu { which: MENU_SORT }, "", t.sort, pt, 0u8, t.side)
+                let keys = list_keys(s, v.scope_id().child("sort").child("do"), MENU_SORT)
+                app.look.icon_as(mut v, "sort", s.t("Sort"), "arrow.up.arrow.down", c.primary, .PopUpButton, .Menu { which: MENU_SORT }, "", t.sort, pt, 0u8, t.side, move keys)
                 menu_hears(s, mut v, MENU_SORT)
             }
             if t.show > 0.0 {
-                app.look.icon_as(mut v, "kind", s.t("Show"), s.filter_symbol(), c.primary, .PopUpButton, .Menu { which: MENU_KIND }, "", t.show, pt, 0u8, t.side)
+                let keys = list_keys(s, v.scope_id().child("kind").child("do"), MENU_KIND)
+                app.look.icon_as(mut v, "kind", s.t("Show"), s.filter_symbol(), c.primary, .PopUpButton, .Menu { which: MENU_KIND }, "", t.show, pt, 0u8, t.side, move keys)
                 menu_hears(s, mut v, MENU_KIND)
             }
             app.look.icon_as(mut v, "settings", s.t("Settings"), "gearshape", c.primary, .Button, .Settings, "", t.settings, pt, 0u8, t.side)
@@ -278,12 +290,8 @@ fn draw_plus(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             let st = v.style(ui.Style { corners: .Circle, bg: .Some(c.primary), color: .Some(ui.Color.clear()), shadow_blur: 12.0, shadow_dy: 3.0, shadow_alpha: 0.46, hover_bg: .Some(c.primary), pressed_bg: .Some(c.primary.with_alpha(0.55)), press: ui.Press { scale: 0.95, opacity: 1.0 } })
             v.button_box("do", s.t("Add"), .Fill, .Fill, st, .Menu { which: MENU_ADD })
             v.describe_role(.PopUpButton)
-            if s.words.os.desktop() && !s.sharing.with_me_on {
-                let source = v.last_id()
-                for key in [ui.KeyIn.Enter, .Space] {
-                    v.on_key(key, ui.Mods {}, .AddShortcut { source, files: s.items.files })
-                }
-            }
+            let keys = list_keys(s, v.last_id(), MENU_ADD)
+            for (key, m) in move keys { v.on_key(key, ui.Mods {}, move m) }
             menu_hears(s, mut v, MENU_ADD, false, 0, false)
             v.row("face", ui.Box { style: app.look.face_of(mut v), h: .Fill, align: .Center, justify: .Center, pad: ui.Insets { left: 1.0, top: 2.0, right: 0.0, bottom: 0.0 } }) { mut v => app.look.symbol_as(mut v, "s", "plus", if s.iphone_list() { 20.0 } else { 16.0 }, 2u8, c.on_primary) }
         }
@@ -622,24 +630,36 @@ fn row_enabled(all: Vec<Choice>, n: u64, name: str) -> bool {
     n < all.len() && all[n].on && all[n].msg.is_some() && all[n].name == name
 }
 
-// The floating Add button belongs to the visible unlocked list. The
-// separate Add control on the locked Get screen keeps its own behavior.
-fn App.add_menu_ready(s: App) -> bool {
-    s.words.os.desktop() && s.window && s.screen == .Unlocked && s.open.there() &&
-        s.path.is_empty() && !s.finding && !s.big && !s.sharing.with_me_on &&
-        s.sheet == .None && s.items.rows.menu.is_none() && s.items.eye.sheet().is_none() &&
-        !s.asked_over() && !s.in_flow() && s.no_panel()
+// Keyboard menus belong to the visible unlocked list. The locked Get
+// screen has a separate Add control. Show can disappear after a filter.
+fn App.list_menu_ready(s: App, which: u8) -> bool {
+    if !s.words.os.desktop() || !s.window || s.screen != .Unlocked || !s.open.there() ||
+        !s.path.is_empty() || s.finding || s.big || s.sharing.with_me_on ||
+        s.sheet != .None || s.items.rows.menu.is_some() || s.items.eye.sheet().is_some() ||
+        s.asked_over() || s.in_flow() || !s.no_panel() { return false }
+    match which {
+        MENU_ADD => true
+        MENU_SORT => !s.items.files
+        MENU_KIND | MENU_WAYS => !s.items.files && s.shown.filter && s.sort != list_model.RETIRED
+        _ => false
+    }
 }
 
-fn App.add_choice_id(s: App, x: Choice) -> ui.Id {
+fn App.list_choice_id(s: App, x: Choice) -> ui.Id {
     let id = s.base().child("menu").child("place").child("items").child("all").child(x.key)
     if x.sign.is_empty() { id } else { id.child("do") }
 }
 
-fn add_choice_keys(mut v: ui.View<Msg>, n: u64, key: str) {
+fn App.focus_list_choice(s: App, mut c: ui.Cmds<Msg>) {
+    for x in menu_choices(s) {
+        if x.on && x.msg.is_some() { c.focus(s.list_choice_id(x)); break }
+    }
+}
+
+fn list_choice_keys(mut v: ui.View<Msg>, n: u64, key: str, turn: u64) {
     for (arrow, to) in KEYS {
         if to == .PageUp || to == .PageDown { continue }
-        v.on_key(arrow, ui.Mods {}, .AddMenuFocus { n, key: key.clone(), to })
+        v.on_key(arrow, ui.Mods {}, .ListMenuFocus { n, key: key.clone(), to, turn })
     }
 }
 
@@ -675,6 +695,8 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let phone = s.words.os.phone()
     let held = s.items.rows.menu.is_some() && (phone || s.words.os.desktop())
     let adding = s.menu == MENU_ADD
+    let keyboard = !held && !s.list_back.is_none() && s.words.os.desktop() &&
+        (adding || s.menu == MENU_SORT || s.menu == MENU_KIND || s.menu == MENU_WAYS)
     let picker = s.menu == MENU_SORT || s.menu == MENU_KIND || s.menu == MENU_LABEL || s.menu == MENU_FACTOR || s.menu == MENU_WAYS
     if (s.real && !adding) || (s.menu == 0 && !held) { return }
     let shade = v.style(ui.Style { overlay: true, blocks_input: true, enter_scale: if adding { 1.0 } else { 1.02 }, bg: .Some(if adding { app.look.mixed(c.surface, c.primary, 0.055) } else { c.surface.with_alpha(0.82) }) })
@@ -705,14 +727,15 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                         let key = if held { "h$i" } else { x.key.clone() }
                         let name = app.look.fit(mut v, x.name, app.look.font(app.look.BODY, ui.FACE_REGULAR), std.num.max(1.0, wide - (if adding { 76.0 } else if !x.sign.is_empty() { 104.0 } else { 60.0 })))
                         if x.on && x.msg is .Some(m) {
-                            let action = if held && s.items.rows.menu is .Some(of) { Msg.RowPicked { of: of.clone(), n: i, name: x.name.clone() } } else { m.clone() }
-                            let add_keys = adding && !s.add_back.is_none() && s.words.os.desktop()
+                            let action = if held && s.items.rows.menu is .Some(of) { Msg.RowPicked { of: of.clone(), n: i, name: x.name.clone() } }
+                                else if keyboard { Msg.ListMenuPick { n: i, key: key.clone(), turn: s.list_turn } }
+                                else { m.clone() }
                             if !x.sign.is_empty() {
                                 let high: f32 = if adding { if phone { 50.0 } else { 40.0 } } else if phone { 48.0 } else { 32.0 }
-                                symbol_menu_row(mut v, key, x, name, high, c, move action, add_keys, i)
+                                symbol_menu_row(mut v, key, x, name, high, c, move action, keyboard, i, s.list_turn)
                             } else {
                                 menu_item(mut v, key, name, x.ticked, c, move action, if phone { 48.0 } else { 28.0 })
-                                if add_keys { add_choice_keys(mut v, i, key) }
+                                if keyboard { list_choice_keys(mut v, i, key, s.list_turn) }
                             }
                             if held && s.words.os.desktop() && s.items.rows.menu is .Some(of) {
                                 for (arrow, to) in KEYS {
@@ -739,13 +762,13 @@ fn menu_item(mut v: ui.View<Msg>, key: str, name: str, on: bool, c: app.look.Ink
 }
 
 /// Keep one full-width menu target. The glyph and visible label are decorative.
-fn symbol_menu_row(mut v: ui.View<Msg>, key: str, x: Choice, fitted: str, height: f32, c: app.look.Ink, move action: Msg, add_keys: bool, n: u64) {
+fn symbol_menu_row(mut v: ui.View<Msg>, key: str, x: Choice, fitted: str, height: f32, c: app.look.Ink, move action: Msg, keyboard: bool, n: u64, turn: u64) {
     v.stack(key, ui.Box { w: .Fill, h: .Fixed { pt: height } }) { mut v =>
         let st = v.style(ui.Style { radius: 12.0, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.10)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
         v.button_box("do", fitted, .Fill, .Fill, st, move action)
         v.describe_role(.MenuItem)
         v.describe_name(x.name)
-        if add_keys { add_choice_keys(mut v, n, key) }
+        if keyboard { list_choice_keys(mut v, n, key, turn) }
         if x.ticked { v.describe(ui.SELECTABLE | ui.SELECTED, "") }
         v.row("label", ui.Box { w: .Fill, h: .Fill, align: .Center, gap: 12.0, pad: ui.Insets.xy(12.0, 0.0) }) { mut v =>
             v.decorative()
