@@ -1,0 +1,25 @@
+// Public help, images and relay maps only. See ui_shell.fetch.page for URL and size checks.
+// One ClientFetch instance per request. Default TLS roots, no local destinations or clear text.
+namespace app.web_linux
+
+layer Reader: ui_shell.fetch.Web needs { http.Client, std.sys.Clock } {
+    fn get(r: ui_shell.fetch.Request, gone: Option<ui_shell.wait.Semaphore>) -> Option<Vec<u8>> {
+        if gone.is_some() || !r.redirects || !ui_shell.fetch.is_public(r.url) || r.most == 0 || r.most > 4000000 { return .None }
+        if r.headers.len() != 1 || r.headers[0].0 != "Accept" { return .None }
+        let accept = r.headers[0].1
+        if accept != "application/json" && accept != "image/*" { return .None }
+        let req = http.ClientRequest.get(r.url).with_timeout(http.ClientTimeout { total_ms: 15000 }).with_max_response_bytes(r.most)
+        try { req.headers.set("Accept", accept)? } catch { _ => return .None }
+        // One budget for the entire chain, including redirects. Do not retry.
+        let once = http.RetryConfig.backoff(http.BackoffOptions { attempts: 1, deadline_ms: .Some(15000) })
+        let response = try { http.execute_with_retry_and_redirects(req, move once, http.RedirectConfig { max_redirects: 4 })? } catch { _ => return .None }
+        if response.status != 200 || response.body.len() > r.most { response.body.zeroize(); return .None }
+        .Some(move response.body)
+    }
+}
+
+pub fn page(url: str, accept: str, most: u64) -> Option<Vec<u8>> needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, std.sys.Dns } {
+    provide { http.DnsLookup, http.ClientFetch(http.ClientFetchConfig.default()), Reader } {
+        ui_shell.fetch.page(url, accept, most, .None)
+    }
+}

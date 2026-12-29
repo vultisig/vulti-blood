@@ -57,7 +57,7 @@ layer Desktop(heard: std.sync.Shared<std.sync.Mutex<Heard>>): app.notices.Notice
     }
 }
 
-fn watched(bell: Option<ui_shell.bell.Bell>, folder: str) -> u8 needs { std.sys.Net, std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+fn watched(bell: Option<ui_shell.bell.Bell>, folder: str, live_web: bool = false) -> u8 needs { std.sys.Dns, std.sys.TlsRoots, std.sys.Net, std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     provide { app.camera_linux.V4l2, Look, app.once_linux.Again, app.host_linux.Opener, app.doors_linux.Kernel, std.sys.Threads.Live } {
         let at = app.host_linux.places()
         // The look is asked before the window opens, so that it does not open light and turn dark.
@@ -76,7 +76,7 @@ fn watched(bell: Option<ui_shell.bell.Bell>, folder: str) -> u8 needs { std.sys.
         let own = if folder.is_empty() { at.own.clone() } else { folder.clone() }
         let staffed = false
         for _ in 0..app.host_linux.HANDS {
-            match move std.sys.Thread.spawn(app.host_linux.Hand { line: line.share(), desk: desk.share(), bell, root: own.clone(), data: at.data.clone(), buses: at.buses.clone() }, std.sys.Thread.Options { name: .Some("vulti-ask") }, { move h => app.host_linux.work(move h) }) {
+            match move std.sys.Thread.spawn(app.host_linux.Hand { live_web, line: line.share(), desk: desk.share(), bell, root: own.clone(), data: at.data.clone(), buses: at.buses.clone() }, std.sys.Thread.Options { name: .Some("vulti-ask") }, { move h => app.host_linux.work(move h) }) {
                 .Ok(t) => { staffed = true; app.host_linux.on_its_own(move t) }
                 .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; let app.host_linux.Hand { line, desk, .. } = move arg; app.host_linux.let_go(move line, move desk) }
             }

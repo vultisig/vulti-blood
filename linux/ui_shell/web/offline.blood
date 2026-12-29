@@ -1,0 +1,4 @@
+// Default until the .25 client has passed native checks. No file fixture in a real window.
+namespace app.web_linux
+
+pub fn page(_url: str, _accept: str, _most: u64) -> Option<Vec<u8>> { .None }
