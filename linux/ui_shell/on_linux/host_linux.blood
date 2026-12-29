@@ -82,10 +82,13 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.S
             .CameraShot { camera } => shot(desk, camera.number())
             .CameraPreview { camera } => preview(desk, camera.number())
             .CameraSees { camera, on } => sees(desk, camera.number(), on)
+            // Without a viewer, never create a decrypted Quick Look copy.
+            // Keep LookGone below for cleanup after earlier versions.
+            .LookCopy { .. } | .SiteIn { .. } | .Has { .. } => .No
             .Exchange | .CameraSettings | .SafariSettings { .. } | .Phone { .. } | .PhonePhoto | .OpenAtLogin { .. } | .CameraView { .. } => .No
             .Remind { oldest, now, body } => { app.remind_linux.keep(at.own, oldest, body); app.remind_linux.look(at.own, at.buses, shown, now); .Yes }
             // Files in the app's own folder: nothing secret, and a link in it is not followed out of it.
-            .Flag { .. } | .SetFlag { .. } | .Kept { .. } | .Keep { .. } | .Item { .. } | .SetItem { .. } | .Boot | .LookCopy { .. } | .LookGone | .InstallExtension | .Has { .. } | .SiteIn { .. } =>
+            .Flag { .. } | .SetFlag { .. } | .Kept { .. } | .Keep { .. } | .Item { .. } | .SetItem { .. } | .Boot | .LookGone | .InstallExtension =>
                 provide { app.host.Desk(at.own.clone(), table) } { app.host.Host.now(ask) }
         }
     }
