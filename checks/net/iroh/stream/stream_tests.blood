@@ -1612,3 +1612,69 @@ test "a synthetic finish can follow the last byte before its delivery" {
     lane.deliver(mut rx)
     assert rx.input == [7] && rx.input_closed && lane.delivered == 1
 }
+
+test "endpoint app tickets isolate identical stream numbers during backpressure and cancellation" {
+    provide { std.sys.Host } {
+        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 3, per_stream: 1, total: 3, peer_bytes: 16 }) else { assert false; return }
+        provide { QueuedOwner(hub), PumpWorker } {
+            let n = iroh_node.start(3)
+            let .Some(p) = hub.pump(n) else { assert false; return }
+            let b = iroh_node.app_open()
+            defer iroh_node.app_close(b)
+            let h = iroh_node.app_attach(b, n)
+            let x = bquic.conn_id(1)
+            let y = bquic.conn_id(2)
+            let stream = bquic.sample(0)
+            let spare = bquic.sample(4)
+            let a = bquic.server(x, bquic.synthetic(move [1, 2], 1, false))
+            let z = bquic.server(y, bquic.synthetic(move [3], 1, false))
+            defer a.release()
+            defer z.release()
+            let left = EndpointRoutes.new(p, x)
+            let right = EndpointRoutes.new(p, y)
+            defer left.release()
+            defer right.release()
+            let .Some(first) = left.opened(mut a, n, .Sync, x, .Opened { stream }, true) else { assert false; return }
+            let .Some(second) = left.opened(mut a, n, .Sync, x, .Opened { stream: spare }, true) else { assert false; return }
+            let .Some(third) = right.opened(mut z, n, .Qr, y, .Opened { stream }, false) else { assert false; return }
+            let c = iroh_node.app_accept(b, h, 1)
+            let cancelled = iroh_node.app_accept(b, h, 1)
+            let other = iroh_node.app_accept(b, h, 0)
+            assert iroh_node.app_stream(b, c) == .Some(first)
+            assert iroh_node.app_stream(b, cancelled) == .Some(second)
+            assert iroh_node.app_stream(b, other) == .Some(third)
+            assert left.event(mut a, x, .Readable { stream })
+            assert left.input(mut a, 1) == .Progress && left.input(mut a, 1) == .Full
+            for i in 0..4 {
+                left.path(i % 2 == 1)
+                assert iroh_node.app_is_direct(b, c) == (i % 2 == 1)
+                assert iroh_node.app_is_direct(b, cancelled) == (i % 2 == 1)
+                assert !iroh_node.app_is_direct(b, other)
+            }
+            iroh_node.app_end(b, cancelled)
+            let removed = left.sweep()
+            assert removed.len() == 1 && removed[0] == spare && left.sweep().is_empty()
+            assert first.ready() && !second.ready() && third.ready()
+            assert !iroh_node.app_write(b, cancelled, [6u8])
+            assert right.event(mut z, y, .Readable { stream }) && right.input(mut z, 1) == .Finished
+            let byte: Vec<u8> = [0]
+            assert iroh_node.app_read(b, other, mut byte) == 1 && byte == [3]
+            assert iroh_node.app_write(b, other, [9u8])
+            iroh_node.app_finish(b, other)
+            let send = p.next_work(1, 0)
+            assert left.dispatch(mut a, send).is_none()
+            assert right.dispatch(mut z, send) == .Some(.Progress)
+            let finish = p.next_work(1, 0)
+            assert left.dispatch(mut a, finish).is_none()
+            assert right.dispatch(mut z, finish) == .Some(.Finished)
+            assert z.connection.sent == [9] && z.connection.finishes == 1
+            assert a.connection.sent.is_empty() && a.connection.finishes == 0
+            assert right.event(mut z, y, .Closed { cause: .Test }) && !third.ready()
+            assert iroh_node.app_read(b, c, mut byte) == 1 && byte == [1]
+            assert left.input(mut a, 1) == .Finished
+            assert iroh_node.app_read(b, c, mut byte) == 1 && byte == [2]
+            assert iroh_node.app_read(b, c, mut byte) == 0
+        }
+        assert hub.close()
+    }
+}
