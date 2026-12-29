@@ -16,7 +16,7 @@ struct Tree { all: Vec<str> = ["Current", "Other"] }
 fn App.entry(s: App, id: str) -> Option<u64> { if s.active && id == "synthetic" { .Some(0) } else { .None } }
 fn folder_of(folder: str) -> Option<str> { if folder == "-" { .None } else { .Some(folder.clone()) } }
 fn Open.there(o: Open) -> bool { o.unlocked }
-@derive(Copy, Eq) enum Screen { List, Scanning, CheckScan }
+@derive(Copy, Eq) enum Screen { List, Scanning, CheckScan, KeyOpen, EmergencyPicture, CheckKey { code: bool } }
 @derive(Copy, Eq) enum For { Nothing, Form { what: u8 }, Way, Shot }
 struct Eye { to: For = .Nothing }
 struct Items { eye: Eye = Eye {}, tree: Tree = Tree {}, busy: bool = false, picking: bool = false, files: bool = true, raw: Vec<u8> = [], plain: Vec<u8> = [] }
@@ -157,10 +157,12 @@ test "Text changes cancel gestures on every camera surface and file preview" {
         assert phone_text_reflows(s)
     }
     s.items.eye.to = .Nothing
-    for page in [Screen.Scanning, .CheckScan] {
+    for page in [Screen.Scanning, .CheckScan, .KeyOpen, .EmergencyPicture, .CheckKey { code: false }] {
         s.screen = page
         assert phone_text_reflows(s)
     }
+    s.screen = .CheckKey { code: true }
+    assert !phone_text_reflows(s)
     s.screen = .List
     s.sheet = .Items { sheet: .FilePreview }
     assert phone_text_reflows(s)

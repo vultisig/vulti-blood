@@ -492,7 +492,8 @@ fn pictures(mut s: App, h: u64) needs { ui.WindowHost } {
 
 fn phone_text_reflows(s: App) -> bool {
     phone_file_area(s) || s.sheet is .Items { sheet: .FilePreview } ||
-        s.screen == .Scanning || s.screen == .CheckScan || s.items.eye.to != .Nothing
+        s.screen == .Scanning || s.screen == .CheckScan || s.screen == (Screen.CheckKey { code: false }) ||
+        s.screen == .KeyOpen || s.screen == .EmergencyPicture || s.items.eye.to != .Nothing
 }
 
 fn sized(mut d: Droid) {
