@@ -85,7 +85,11 @@ fn on_road(folder: str, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>, 
             code
         }
         // It opens all the same, with no other device in reach.
-        .Err(_) => provide { app.link.Shelf("$folder\\link", called) } { if real { on_threads(folder, bell, all) } else { beside(folder, bell) } }
+        .Err(_) => if real {
+            provide { app.link.Offline(called) } { on_threads(folder, bell, all) }
+        } else {
+            provide { app.link.Shelf("$folder\\link", called) } { beside(folder, bell) }
+        }
     }
 }
 
