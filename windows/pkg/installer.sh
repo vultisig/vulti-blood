@@ -15,5 +15,5 @@ if [ -n "${WORDS:-}" ]; then
     python3 "$here/../../blood/i18n/pack.py" "$WORDS" "$w/words.pack"
     tables=-DPACKED_WORDS
 fi
-arm=$(python3 -c 'import sys; b = open(sys.argv[1], "rb").read(4096); p = int.from_bytes(b[60:64], "little"); print("-DARM64" if b[p + 4:p + 6] == b"\x64\xaa" else "")' "$w/vulti.exe")
+arm=$(python3 "$here/machines.py" "$w")
 makensis -V2 -NOCD $arm $tables "-DFROM=$w" "-DICON=$w/vulti.ico" "-DOUT=$out" "-DVERSION=$v" "$here/installer.nsi"; ls -l "$out"

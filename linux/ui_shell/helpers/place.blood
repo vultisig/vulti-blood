@@ -25,11 +25,30 @@ pub fn enclosing_app(exe: str) -> Option<str> from {} {
     if at.starts_with("/") { .Some("$at/$APP") } else { .None }
 }
 
-/// Starts the app that stands beside this helper; no other is ever started. In a session of its own and with nothing of the browser's open, so that the browser
-/// closing this helper does not take the app with it (vulti-relay does the same). The path goes as a word of its own: the shell reads nothing in it.
+/// The packaged helper has a single thread. As in plain.blood, avoid
+/// linking the process watcher and worker pool for one launch.
+/// Start the app beside this helper in its own session, with all three
+/// streams disconnected from the browser. Wait only for the first child.
 pub fn start(app: str) -> bool needs { std.sys.Env, std.sys.ProcSys, Plain } {
     if !IN_THE_APP { return open_app(app) }
-    ran("/bin/sh", ["-c", "exec setsid -f \"$$0\" < /dev/null", app.clone()])
+    if !app.starts_with("/") { return false }
+    let env = std.sys.Env.snapshot()
+    let child = Plain.fork()
+    if child < 0 { return false }
+    if child == 0 {
+        let fd = Plain.open(c"/dev/null", 2)
+        if fd < 0 || Plain.dup2(fd, 0) < 0 || Plain.dup2(fd, 1) < 0 || Plain.dup2(fd, 2) < 0 { Plain.exit_now(NOT_RUN) }
+        if fd > 2 { let _ = Plain.close(fd) }
+        let next = Plain.fork()
+        if next < 0 { Plain.exit_now(NOT_RUN) }
+        if next > 0 { Plain.exit_now(0) }
+        if Plain.setsid() < 0 { Plain.exit_now(NOT_RUN) }
+        try { std.sys.exec_replace(app, [app.clone()], env)? } catch { std.os.Errno { .. } => () }
+        Plain.exit_now(NOT_RUN)
+    }
+    let status: i32 = 0
+    for _ in 0..100 { if Plain.waitpid(child, mut status, 0) == child { return status == 0 } }
+    false
 }
 
 test "the app's socket is where the app opens it" {

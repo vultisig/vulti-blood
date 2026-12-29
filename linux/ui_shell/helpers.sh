@@ -9,6 +9,10 @@ cp -R "$root/blood/helpers/relay" "$root/blood/helpers/mcp" "$root/blood/helpers
 echo 'Workspace { members: ["relay", "mcp", "native_host"] }' > "$src/workspace.blood"
 sed 's/^const IN_THE_APP: bool = false$/const IN_THE_APP: bool = true/' "$here/helpers/place.blood" > "$src/relay/place.blood"
 grep -qx 'const IN_THE_APP: bool = true' "$src/relay/place.blood" || { echo "helpers: place.blood is not as expected" >&2; exit 1; }
+# Extend only the Linux copy of the helpers' existing single-thread process
+# interface. No shell or external setsid command is needed to start the app.
+sed -i '/^    priv fn dup2/a\    priv fn setsid() -> i32 = "setsid"\n    priv fn close(fd: i32) -> i32 = "close"' "$src/relay/plain.blood"
+sed -i 's/"dup2"/"dup2", "setsid", "close"/' "$src/relay/package.blood"
 # Where the app is: beside the helper (place.blood), not around it as in a Mac's bundle.
 sed -i 's/^pub fn enclosing_app(/fn bundle_around(/; s/\benclosing_app(/bundle_around(/' "$src"/relay/app.blood "$src"/relay/*_tests.blood
 grep -q '^fn bundle_around(' "$src/relay/app.blood" || { echo "helpers: app.blood is not as expected" >&2; exit 1; }
