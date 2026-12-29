@@ -1,0 +1,96 @@
+// A hold on the field already being edited offers Paste. The clipboard is
+// requested only after the person explicitly chooses it. Use the toolkit's
+// own edit path so a secret field keeps its bytes in the secret inlet.
+namespace app
+
+@derive(Copy) struct PasteOffer {
+    field: u64
+    generation: u64
+    typing: u32
+    unlocked: bool
+    x: f32
+    y: f32
+    pressed: bool = false
+    chosen: bool = false
+}
+
+fn PasteOffer.current(p: PasteOffer, focused: u64, hit: u64, generation: u64, typing: u32, unlocked: bool) -> bool {
+    p.field != 0 && p.field == focused && p.field == hit && p.generation == generation
+        && p.typing != 0 && p.typing == typing && p.unlocked == unlocked
+}
+
+// The first release belongs to the hold, not to the Paste button.
+fn PasteOffer.touch(p: PasteOffer, down: bool, inside: bool) -> Option<PasteOffer> {
+    if down {
+        if !inside { return .None }
+        return .Some(PasteOffer { pressed: true, ..p })
+    }
+    if !p.pressed { return .Some(p) }
+    if !inside { return .None }
+    .Some(PasteOffer { chosen: true, ..p })
+}
+
+fn paste_current(d: Droid, offer: PasteOffer) -> bool {
+    if d.front.presence != .Visible || d.front.s.menu != 0 || d.front.s.items.rows.menu.is_some() { return false }
+    let .Some(hit) = d.view.inner.window.pick(.Control, offer.x, offer.y) else { return false }
+    offer.current(d.view.inner.window.focused().bits, hit.target.owner.key, hit.target.owner.gen, d.view.typing(), d.front.s.open.there())
+}
+
+fn offer_paste(mut d: Droid, at: Finger) -> bool {
+    let x = at.a.to_f32() / 16.0
+    let y = at.b.to_f32() / 16.0
+    let .Some(hit) = d.view.inner.window.pick(.Control, x, y) else { return false }
+    let offer = PasteOffer { field: hit.target.owner.key, generation: hit.target.owner.gen, typing: d.view.typing(), unlocked: d.front.s.open.there(), x, y }
+    if !paste_current(d, offer) { return false }
+    ui.android.cancel(mut d.view.inner.window)
+    d.front.had = .None
+    d.front.paste = .Some(offer)
+    d.front.said = true
+    true
+}
+
+fn dismiss_paste(mut f: Front) {
+    if f.paste.is_some() { f.paste = .None; f.said = true }
+}
+
+// Keep editing focus and the selection while the menu button is pressed.
+// A changed target, drag, or a tap outside dismisses without pasting.
+fn paste_event(mut d: Droid, ev: ui.engine.HostEvent) -> bool {
+    let .Some(p) = d.front.paste else { return false }
+    if !paste_current(d, p) { dismiss_paste(mut d.front); return false }
+    if ev.kind == ui.engine.EV_DOWN || ev.kind == ui.engine.EV_UP {
+        let button = ui.Id.root().child("phone").child("paste").child("use")
+        let hit = d.view.inner.window.pick(.Control, ev.a.to_f32() / 16.0, ev.b.to_f32() / 16.0)
+        let inside = match hit { .Some(h) => h.target.owner.key == button.bits, .None => false }
+        d.front.paste = p.touch(ev.kind == ui.engine.EV_DOWN, inside)
+        d.front.said = true
+        return true
+    }
+    if ev.kind == ui.engine.EV_BLUR || ev.kind == ui.engine.EV_RESIZE || person_input(d.front.presence, ev) && ev.kind != ui.engine.EV_A11Y_ACTION && ev.kind != ui.android.EV_ACCESS_ACTION {
+        dismiss_paste(mut d.front)
+        return ev.kind == ui.engine.EV_KEY && ev.a == 27
+    }
+    false
+}
+
+fn paste_chosen(mut d: Droid, h: u64, now: u64) needs { ui.WindowHost } {
+    let .Some(p) = d.front.paste else { return }
+    if !p.chosen { return }
+    dismiss_paste(mut d.front)
+    if !paste_current(d, p) || h == 0 { return }
+    let key = ui.engine.HostEvent { kind: ui.engine.EV_KEY, mods: 1, a: 118, b: 0, t_ns: now }
+    ui.engine.sync_field_clipboard_in(mut d.view.inner.window, h, key)
+    ui.android.route_text_with(mut d.view.inner.window, mut d.front, key, [], picture_of, heard)
+}
+
+fn draw_paste(f: Front, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let .Some(p) = f.paste else { return }
+    let x = std.num.clamp(p.x - f.edge.left - 60.0, 4.0, std.num.max(4.0, f.s.w - 124.0))
+    let y = p.y - f.edge.top
+    let top = if y >= 64.0 { y - 60.0 } else { y + 12.0 }
+    v.col("paste", ui.Box { style: v.style(ui.Style { overlay: true }), w: .Fill, h: .Fill, pad: ui.Insets { left: x, top, right: 0.0, bottom: 0.0 } }) { mut v =>
+        let st = v.style(ui.Style { color: .Some(c.word), bg: .Some(c.surface), radius: 8.0, border: .Some(c.line), border_w: 1.0 })
+        v.button_box("use", f.s.t("Paste"), .Fixed { pt: 120.0 }, .Fixed { pt: 48.0 }, st, .PhonePaste)
+        v.describe_role(.MenuItem)
+    }
+}

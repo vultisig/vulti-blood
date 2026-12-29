@@ -49,6 +49,14 @@ to test binary reply validation. With OpenJDK 17 or later, run
 and bitmap cleanup on synthetic PDF failures. Check decoding, scrolling, Back,
 background lock and reopening with synthetic files on Android separately.
 
+Hold an already focused Blood text field to offer Paste. Selecting it
+uses the same toolkit edit path as keyboard paste. The Android shell
+discards the offer when focus, field generation, keyboard mode or lock
+state changes. Custom text controls still use the keyboard. Run
+`sh android/ui_shell/tests/idle.sh [scratch-parent]` with the Android
+toolkit settings to exercise the idle and Paste policies and a recording
+clipboard. Check menu placement, the keyboard and TalkBack on a device.
+
 Run `android/ui_shell/tests/background.sh [scratch-parent]` to check background locking with synthetic worker and app state. Pairing, sharing, sync or a pending prompt can defer locking. If the last exception clears in the background, the same event applies the usual lock or cleanup. Returning first cancels only the deferral. A Lock already queued behind a save stays queued.
 
 Run `android/ui_shell/tests/sheet-wake.sh [scratch-parent]` to check that
