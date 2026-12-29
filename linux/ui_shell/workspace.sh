@@ -61,7 +61,7 @@ def put(a, b):
 put('caps: [.Random, .Clock, .Stdio, .Fs, .Env, .Scheduler, .Net]', 'caps: [.Random, .Clock, .Stdio, .Fs, .Env, .Scheduler, .Net, .Process]')
 put('        Dep { name: "ui_shell", allow_ffi: true }\n', '        Dep { name: "ui_shell", allow_ffi: true }\n        Dep { name: "dbus", caps: [.Net, .Clock, .Env, .Scheduler], allow_ffi: true }\n'
     '        Dep { name: "linux_shell", caps: [.Net, .Clock, .Env, .Fs, .Scheduler, .Process, .Stdio, .Random], allow_ffi: true }\n')
-put('symbols: ["vc_*", ', 'linux: Link { c_sources: ["camera_linux.c"] }, symbols: ["vc_*", "vulti_camera_*", "blood_linux_set_look", "blood_linux_set_symbols", "blood_linux_open_with_desktop", "blood_linux_clipboard_image", "blood_linux_clipboard_png", "blood_linux_started_again", "getsockopt", "getuid", "statx", ')
+put('symbols: ["vc_*", ', 'linux: Link { c_sources: ["camera_linux.c"] }, symbols: ["vc_*", "vulti_camera_*", "blood_linux_set_look", "blood_linux_set_symbols", "blood_linux_open_with_desktop", "blood_linux_clipboard_image", "blood_linux_clipboard_png", "blood_linux_started_again", "getsockopt", "getuid", "statx", "renameat2", ')
 open(p, "w").write(t)
 # The desktop is asked over a socket: the two functions on the way from `main` to the window hand the network on.
 import re
