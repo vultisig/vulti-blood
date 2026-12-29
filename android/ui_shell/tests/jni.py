@@ -1,0 +1,58 @@
+"""Compare the registered JNI methods with Java class descriptors before D8."""
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+
+def verify(classes, android):
+    view = (android / "host/view_jni.inc").read_text()
+    text = (android / "host/text_android.c").read_text()
+    phone = (android / "phone.c").read_text()
+    found = set()
+    registered = set()
+    calls = set()
+    for source, name, count, lookups in [
+        (view, "org/bloodlang/ui/BloodView", 8, 2),
+        (view, "org/bloodlang/ui/BloodClipboard", 0, 3),
+        (phone, "com/vulti/blood/Phone", 1, 1),
+    ]:
+        if f'FindClass(env, "{name}")' not in source:
+            raise SystemExit(f"JNI class lookup missing for {name}")
+        cls = name.replace("/", ".")
+        found.add(cls)
+        methods = re.findall(r'\{\s*"([\w$]+)",\s*"(\([^"]+)"', source) if count else []
+        if cls.endswith("BloodView"):
+            targets = re.findall(r'jni_smid\(env, view, "([^"]+)", "([^"]+)"', text)
+        else:
+            targets = re.findall(r'GetStaticMethodID\(env, \w+, "([^"]+)", "([^"]+)"', source)
+        if len(methods) != count or len(targets) != lookups:
+            raise SystemExit(f"check JNI registration changes for {name}")
+        registered.update((cls, *pair) for pair in methods)
+        calls.update((cls, *pair) for pair in targets)
+
+    output = subprocess.check_output([
+        "java", "-XX:ActiveProcessorCount=1", "-m", "jdk.jdeps/com.sun.tools.javap.Main",
+        "-classpath", str(classes), "-p", "-s", *sorted(found),
+    ], text=True)
+    previous = ""
+    native = set()
+    static = set()
+    for line in output.splitlines():
+        owner = re.search(r"\bclass ([\w.]+)", line)
+        if owner:
+            cls = owner[1]
+        if "descriptor: (" in line:
+            key = cls, previous.split("(")[0].split()[-1], line.split()[-1]
+            if " static " in previous:
+                static.add(key)
+                if " native " in previous:
+                    native.add(key)
+        previous = line
+    if native != registered or not calls <= static:
+        raise SystemExit(f"JNI descriptor mismatch: {sorted((native ^ registered) | (calls - static))}")
+    print(f"JNI registrations {len(native)}, static callbacks {len(calls)} match class descriptors")
+
+
+if __name__ == "__main__":
+    verify(*map(Path, sys.argv[1:]))
