@@ -61,17 +61,17 @@ fn watched(bell: Option<ui_shell.bell.Bell>, folder: str, live_web: bool = false
         // The look is asked before the window opens, so that it does not open light and turn dark.
         if move linux_shell.ask.bus(at.buses, .Session) is .Some(b) { let c = move b; tell_look(linux_shell.portal.dark(mut c)); c.close() }
         if !at.res.is_empty() { let _ = Look.set_symbols(std.bytes.of_str("${at.res}/symbols.otf")) }
+        let own = if folder.is_empty() { at.own.clone() } else { folder.clone() }
         let heard = std.sync.Shared.new_mutex<Heard>(Heard {})
         let shown = std.sync.Shared.new_mutex<linux_shell.notice.Posted>(linux_shell.notice.Posted {})
         for which in [linux_shell.ask.Which.System, .Session] {
-            match move std.sys.Thread.spawn(Ears { at: at.buses.clone(), which, heard: heard.share(), bell, own: at.own.clone(), shown: shown.share() }, std.sys.Thread.Options { name: .Some("vulti-ears") }, { move e => hear(move e) }) {
+            match move std.sys.Thread.spawn(Ears { at: at.buses.clone(), which, heard: heard.share(), bell, own: own.clone(), shown: shown.share() }, std.sys.Thread.Options { name: .Some("vulti-ears") }, { move e => hear(move e) }) {
                 .Ok(t) => app.host_linux.on_its_own(move t)
                 .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; let Ears { heard, shown, .. } = move arg; std.sync.Shared.release_mutex<Heard>(move heard); std.sync.Shared.release_mutex<linux_shell.notice.Posted>(move shown) }
             }
         }
         let desk = std.sync.Shared.new_mutex<app.host_linux.Desk>(app.host_linux.Desk {})
         let line = std.sync.Shared.new<std.sync.Channel<app.host_linux.Asked>>(std.sync.Channel.new<app.host_linux.Asked>(0))
-        let own = if folder.is_empty() { at.own.clone() } else { folder.clone() }
         let staffed = false
         for _ in 0..app.host_linux.HANDS {
             match move std.sys.Thread.spawn(app.host_linux.Hand { live_web, line: line.share(), desk: desk.share(), bell, root: own.clone(), data: at.data.clone(), buses: at.buses.clone() }, std.sys.Thread.Options { name: .Some("vulti-ask") }, { move h => app.host_linux.work(move h) }) {
