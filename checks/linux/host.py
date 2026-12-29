@@ -9,6 +9,8 @@ CC = os.environ.get("VB_LINUX_CC", "clang-23")
 src, how = sys.argv[1], sys.argv[2]
 hand = None; here = os.path.dirname(os.path.abspath(__file__))
 T = tempfile.mkdtemp(prefix="vhost"); L = os.path.join(src, "pkg/ui/linux"); kids = []; bad = 0
+with open(L + "/shell_linux.c") as shell:
+    has_images = "uint64_t blood_linux_clipboard_image(" in shell.read()
 env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY", "SWAYSOCK")}
 env["XDG_RUNTIME_DIR"] = T; os.chmod(T, 0o700)
 env["VK_ICD_FILENAMES"] = os.environ.get("VK_ICD_FILENAMES", "/usr/share/vulkan/icd.d/lvp_icd.json")
@@ -25,6 +27,7 @@ def build():
     pc = run("pkg-config", "--cflags", "dbus-1", "freetype2", "harfbuzz").stdout.split()
     fl = ["-std=c23", "-O1", "-Wall", "-Wextra", "-Werror", "-I" + L, "-I" + L + "/third_party", "-I" + src + "/pkg/ui/mac", "-I/usr/local/include", *pc]
     if os.environ.get("HOST_ASAN"): fl += ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"]
+    if has_images: fl += ["-DHOST_IMAGE"]
     ps = []
     for f in ["shell_linux", "wgpu_linux", "text_linux", "a11y_linux", "protocols_linux"]: ps.append(sp.Popen([CC, *fl, "-c", f"{L}/{f}.c", "-o", f"{T}/{f}.o"]))
     ps.append(sp.Popen([CC, *fl, "-c", here + "/host_probe.c", "-o", T + "/probe.o"]))
@@ -108,6 +111,36 @@ def paste():
     r = run("xclip", "-o", "-selection", "clipboard", timeout=5) if how == "x11" else run("wl-paste", "-n", timeout=5); return r.stdout if r.returncode == 0 else ""
 def types(): return (run("xclip", "-o", "-selection", "clipboard", "-t", "TARGETS").stdout if how == "x11" else run("wl-paste", "-l").stdout).split("\n")
 def of_type(t): return (run("xclip", "-o", "-selection", "clipboard", "-t", t) if how == "x11" else run("wl-paste", "-n", "-t", t)).stdout
+def image_paste(k):
+    # Encodings of the same synthetic 2x2 tile, no external files or image libraries required.
+    from base64 import b64decode
+    fixtures = {
+        "png": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR42mNkKnRmYGBgYmBgYGBgAAAIcQC6LcsCdwAAAABJRU5ErkJggg==",
+        "jpeg": "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAACAAIDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAwb/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCKAGkX/9k=",
+        "gif": "R0lGODdhAgACAIEAAAJxQwAAAAAAAAAAACwAAAAAAgACAAAIBgABCAQQEAA7",
+        "bmp": "Qk1GAAAAAAAAADYAAAAoAAAAAgAAAAIAAAABABgAAAAAABAAAADEDgAAxA4AAAAAAAAAAAAAQ3ECQ3ECAABDcQJDcQIAAA==",
+        "webp": "UklGRjQAAABXRUJQVlA4ICgAAABwAQCdASoCAAIAAUAmJaACdAF1AAD+896/3v/n5n/+GH//hh/RIAAA",
+    }
+    def offer(t, data, command=None):
+        args = ["xclip", "-i", "-selection", "clipboard"] if how == "x11" else ["wl-copy"]
+        sp.run([*args, "-t", t], input=data, env=env, stdout=sp.DEVNULL, stderr=sp.DEVNULL, check=True, timeout=5)
+        time.sleep(0.2)
+        return k.ask(command or "image " + data.hex())
+    for fmt, encoded in fixtures.items():
+        data = b64decode(encoded)
+        result = offer("image/" + fmt, data)
+        ok(fmt + " exact copy, short buffer and PNG-only compatibility",
+           result == f"image 1 {len(data)} 1 {len(data) if fmt == 'png' else 0}", result)
+    # Exercise a transfer larger than an ordinary X11 property or a Wayland pipe.
+    import struct
+    pixels = bytes(range(256)) * 1200
+    bmp = struct.pack("<2sI4xIIiiHHII16x", b"BM", 54 + len(pixels), 54, 40, 320, 320, 1, 24, 0, len(pixels))
+    result = offer("image/bmp", bmp + pixels, "bitmap")
+    ok("a large bitmap survives the text-first read and binary transfer", result == "bitmap 1", result)
+    for t, data in [("image/jpeg", b"no image here"), ("application/octet-stream", b64decode(fixtures["png"]))]:
+        result = offer(t, data)
+        ok("ignore unrelated clipboard data in " + t, result == "image 1 0 0 0", result)
+
 def copy(text): sp.run(["xclip", "-i", "-selection", "clipboard"] if how == "x11" else ["wl-copy"], input=text, text=True, env=env, stdout=sp.DEVNULL, stderr=sp.DEVNULL)
 HINT = "x-kde-passwordManagerHint"
 
@@ -134,6 +167,7 @@ def main():
     ok("what another program copied since stays", paste() == "somebody else's", paste())
     ok("forget leaves it alone too", k.ask("forget") == "forget 0" and paste() == "somebody else's", paste())
     ok("it reads another program's copy", k.ask("read") == "read somebody else's")
+    if has_images: image_paste(k)
     # A compositor takes a copy only from the program the person touched last: as with a Copy button.
     button(1); button(0); k.ask("secret 1000 test-word-4"); k.ask("plain later words"); time.sleep(1.4)
     ok("a plain copy after a secret one stays", paste() == "later words", paste())
