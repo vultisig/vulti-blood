@@ -11,7 +11,14 @@ if [ -n "${UI_TREE:-}" ]; then
     UI_REV=HEAD
     test -f "$BLOOD_SRC/$services" || { echo "UI_TREE lacks linux services" >&2; exit 1; }
 else
-    UI_REV=${UI_REV:-027f9d954aa46ae1d4b598279e7c45c3db557631}
+    if [ -z "${UI_REV:-}" ]; then
+        # The .25 desktop backends use the split UI packages. Keep .23's
+        # toolkit for the earlier compiler and honor explicit revisions.
+        UI_REV=027f9d954aa46ae1d4b598279e7c45c3db557631
+        case "$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 blood --version)" in
+            'blood 0.0.25 '*) UI_REV=d0e34fd321285c4d862f524447b2bbe26ad7a32a ;;
+        esac
+    fi
     UI_REV=$(git -C "$BLOOD_SRC" rev-parse --verify "$UI_REV^{commit}")
     git -C "$BLOOD_SRC" cat-file -e "$UI_REV:$services" 2>/dev/null || { echo "UI_REV $UI_REV lacks linux services" >&2; exit 1; }
 fi
