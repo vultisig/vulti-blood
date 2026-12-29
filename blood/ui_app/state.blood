@@ -288,6 +288,9 @@ pub const MENU_FACTOR: u8 = 6
 
 pub struct App {
     words: app.words.Words
+    /// Identity of draw_bar's root stack. Mobile hosts wrap it in safe-area
+    /// stacks, which participate in every descendant's focus key.
+    view_root: ui.Id = ui.key("root")
     dark: bool = false
     now: u64 = 0
     w: f32 = 1000.0
@@ -1270,7 +1273,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
 fn App.has_edge(s: App) -> bool { app.system.has_foot(s) || s.disk_waits() || s.own.software || !s.own.trouble.is_empty() }
 
 /// What the screens lie in: one box more then (`draw` in screens/entry.blood).
-fn App.base(s: App) -> ui.Id { if s.has_edge() { ui.key("root").child("foot").child("over") } else { ui.key("root") } }
+fn App.base(s: App) -> ui.Id { if s.has_edge() { s.view_root.child("foot").child("over") } else { s.view_root } }
 
 /// The + over the list.
 pub fn App.plus_id(s: App) -> ui.Id { s.base().child("list").child("mid").child("adding").child("add").child("do") }
