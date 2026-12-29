@@ -62,7 +62,11 @@ appex() { # program, class, last part of its id, folder in $VULTI/apple, reason 
     { echo "$head"; echo "<key>application-identifier</key><string>$team.$id.$3</string><key>com.apple.developer.team-identifier</key><string>$team</string>"
       echo "<key>com.apple.security.application-groups</key><array><string>group.$shared</string></array><key>keychain-access-groups</key><array><string>$team.$shared</string></array>$8</dict></plist>"; } > "$w/$1.entitlements"
     plutil -lint -s "$x/Info.plist" "$w/$1.entitlements"
-    [ -z "${VULTI:-}" ] || for l in "$VULTI/apple/$4"/*.lproj; do cp -R "$l" "$x/"; done
+    if [ -n "${VULTI:-}" ]; then
+        strings="$VULTI/apple/$4"
+        if [ "$4" = Share ] && [ ! -d "$strings" ]; then strings="$VULTI/apple/ShareAction"; fi
+        for l in "$strings"/*.lproj; do cp -R "$l" "$x/"; done
+    fi
     # In the simulator the entitlements lie in the program itself.
     more=; [ $kind = device ] || more="-Wl,-sectcreate,__TEXT,__entitlements,$w/$1.entitlements"
     cc -I"$lib" "$here/$4.m" "$f/VultiFill" $9 -framework UIKit -framework Foundation -e _NSExtensionMain -Wl,-rpath,@executable_path/../../Frameworks -Wl,-dead_strip $more -o "$x/$1"
