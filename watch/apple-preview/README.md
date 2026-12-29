@@ -38,10 +38,18 @@ button position to the painted scene, including scrolled content.
 These are Blood layout checks with deterministic font metrics. Crown
 scrolling, VoiceOver and actual text shaping need a watchOS run.
 
-On Apple silicon the script additionally
-needs Xcode and its watch simulator SDK. It builds an unsigned static
-library and type-checks the Canvas adapter. It never signs or installs an
-app.
+On Apple silicon, Xcode and the watch simulator SDK are required by
+default. To check the arm64 device slice with the watchOS 26 SDK, use
+a separate directory and pass the device flag.
+
+```sh
+device=$(mktemp -d "${TMPDIR:-/tmp}/watch-device.XXXXXXXX")
+sh watch/apple-preview/check.sh "$device" --device
+```
+
+Each Apple check builds an unsigned static library and type-checks the
+Canvas adapter against its generated header. Neither links, signs,
+installs or launches an app.
 
 ## Localized presentation
 
@@ -101,16 +109,19 @@ it in a paired host.
 
 ## Cloud results on December 29
 
-Linux passed all three Blood tests in both debug and release on the
-patched compiler at `f81cf33e`. For the standalone static archive,
+At `7a67d3bc`, Linux passed five Blood tests in debug and release on
+the patched compiler at `f81cf33e`. The C consumer passed 330 frame and
+tap cases twice with ASan and UBSan enabled at O0 and O2. A separate
+probe exercised 48 additional localized and maximum-length inputs. These
+checks use synthetic labels and do not exercise native text shaping.
+
+For the standalone static archive,
 `headless.py` removes the desktop host link blocks in the **temporary
 toolkit copy**. The compiler rejected those flags on the first archive
-attempt. The C consumer of the resulting header and library verified
-four synthetic frames and their hit tests. It needed no desktop toolkit
-library. The Swift adapter is uncompiled here. The Mac check targets
-the compiler's watchOS 10.4 arm64 simulator profile.
+attempt. The resulting archive needed no desktop toolkit library.
+The Swift adapter remains uncompiled in this Linux environment.
 
-## ARM64 simulator objects from Linux
+## ARM64 watchOS objects from Linux
 
 With the same compiler, store and toolkit as above, use Clang and LLVM
 tools (`llvm-readobj`, `llvm-nm`) on PATH. Use a private empty folder.
@@ -119,6 +130,9 @@ tools (`llvm-readobj`, `llvm-nm`) on PATH. Use a private empty folder.
 out=$(mktemp -d "${TMPDIR:-/tmp}/watch-arm.XXXXXXXX")
 python3 watch/apple-preview/objects.py "$out"
 python3 watch/apple-preview/objects.py --verify-only "$out"
+device=$(mktemp -d "${TMPDIR:-/tmp}/watch-device.XXXXXXXX")
+python3 watch/apple-preview/objects.py --device "$device"
+python3 watch/apple-preview/objects.py --device --verify-only "$device"
 ```
 
 The cross-compile requests static library IR with an empty SDK directory,
@@ -126,7 +140,19 @@ then compiles each IR file to a Mach-O object. The check inspects every
 target, platform and minimum version and requires a single definition of
 each exported function. Clang 19 normalizes 10.4 to 10.4.0 and warns about
 overriding the target. The resulting load commands must still report
-watchOS Simulator 10.4.
+watchOS Simulator 10.4 for the default profile. The device profile uses
+watchOS 26.0 on arm64 with 64-bit pointers. The pinned compiler does
+not target older arm64_32 watches. Always use separate output folders.
+A device check must reject a simulator directory and vice versa.
+
+The localized presentation introduced at `7a67d3bc` produced 104 objects
+each for the 10.4 simulator and the 26.0 device target. Clang 19 also
+normalizes 26.0 to 26.0.0. Both sets passed the target and load command
+checks, with one definition each of draw, tap, present and request.
+Both failed the opposite profile's IR check as expected. Replacing one
+device object with a simulator object also failed the platform check
+while the IR stayed unchanged. These object checks do not cover
+linking against the Apple SDK, SwiftUI rendering or pairing.
 
 On December 29 the preview at `f8345c7e` with toolkit `c1defba4`, patched
 0.0.25 at `f81cf33e` and store `e480e909` produced 105 IR files. All 105
