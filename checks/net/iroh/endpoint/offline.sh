@@ -14,8 +14,10 @@ consumer=0
 recovery=0
 dual=0
 short=0
+rejoin=0
 loop=0
 if [ "${1:-}" = --consumer ]; then consumer=1; relay=1; app=1; shift
+elif [ "${1:-}" = --consumer-rejoin ]; then peers=1; app=1; consumer=1; rejoin=1; shift
 elif [ "${1:-}" = --consumer-short ]; then peers=1; app=1; consumer=1; dual=1; short=1; shift
 elif [ "${1:-}" = --consumer-dual ]; then peers=1; app=1; consumer=1; dual=1; shift
 elif [ "${1:-}" = --consumer-recovery ]; then peers=1; app=1; consumer=1; recovery=1; shift
@@ -139,7 +141,20 @@ if [ "$peers" = 1 ] && [ "$consumer" = 1 ]; then
     cp "$here/peer_app.blood" "$q/app_peer_exchange_tests.blood"
     cp "$here/open_recovery.blood" "$q/app_recovery_tests.blood"
     cp "$here/peer_dual.blood" "$q/app_peer_dual_tests.blood"
-    if [ "$dual" = 1 ]; then
+    if [ "$rejoin" = 1 ]; then
+        case_name="sync retries and retires two app streams between localhost peers"
+        cp "$here/rejoin.blood" "$q/app_rejoin_tests.blood"
+        cp "$here/take_departing.blood" "$q/app_take_departing_tests.blood"
+        for name in retry sync_sessions; do
+            sed -e 's/^namespace iroh_/namespace bquic.iroh_/' -e 's/iroh_stream\./bquic.iroh_stream./g' "$root/blood/net/iroh/server/$name.blood" >"$q/app_${name}_tests.blood"
+        done
+        sed -n '
+            1,/^pub struct Tries {/p
+            /^pub struct Tries {/,/^}/ { /^pub struct Tries {/!p; }
+            /^pub fn Tries.note(/,/^}/p
+            /^pub fn Tries.keep(/p
+        ' "$root/blood/ui_app/core/tries.blood" >app/tries.blood
+    elif [ "$dual" = 1 ]; then
         case_name="separate QR and sync streams share one connection between localhost peers"
         sed -i 's/^priv const TEST_DUAL: bool = false$/priv const TEST_DUAL: bool = true/' "$q/app_peer_exchange_tests.blood"
         grep -qF 'priv const TEST_DUAL: bool = true' "$q/app_peer_exchange_tests.blood"
@@ -167,6 +182,10 @@ if [ "$peers" = 1 ] && [ "$consumer" = 1 ]; then
     }
 }
 PEERS
+    if [ "$rejoin" = 1 ]; then
+        sed -i 's/assert exchange_open(/assert rejoin(/' "$q/app_peer_tests.blood"
+        grep -qF 'assert rejoin(mut n, client, fd, remote)' "$q/app_peer_tests.blood"
+    fi
 fi
 blood test bquic -k "$case_name" "$@" </dev/null 2>&1 | tee result
 grep -q 'picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0' result
