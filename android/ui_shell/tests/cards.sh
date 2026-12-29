@@ -45,6 +45,7 @@ cat >>Cards.java <<'JAVA'
 class AssistStructure { boolean card, bad; }
 class Intent {
     AssistStructure form;
+    boolean getBooleanExtra(String key, boolean absent) { return true; }
     AssistStructure getParcelableExtra(String key) { return form; }
     Intent putExtra(String key, Object o) { return this; }
 }
@@ -63,25 +64,25 @@ class FillResponse {
 }
 class Fill {
     static Dataset card(Object context, Form f, String... fields) {
-        assert f.source == ((Cards)context).intent.form;
+        assert f.source == ((FillActivity)context).intent.form;
         assert Arrays.equals(fields, new String[]{"demo", "1234", "sample", "test", "synthetic"});
         return new Dataset();
     }
 }
-class Cards {
+class FillActivity {
     Intent intent = new Intent();
     Form form;
     static final int RESULT_OK = 1;
     boolean done, result;
     Intent getIntent() { return intent; }
-    boolean cards() { return true; }
+    static final String CARDS = "cards";
     String[] asks() { throw new AssertionError(); }
     void finish() { done = true; }
     boolean isFinishing() { return done; }
     void runOnUiThread(Runnable r) { r.run(); }
     void setResult(int code, Intent i) { result = code == RESULT_OK; }
 JAVA
-sed -n '/^    private boolean cardForm(/,/^    }/p; /^    private void carded(/,/^    }/p' "$src/FillActivity.java" >>Cards.java
+sed -n '/^    private boolean cards(/p; /^    private boolean cardForm(/,/^    }/p; /^    private void carded(/,/^    }/p' "$src/FillActivity.java" >>Cards.java
 echo '    void start() {' >>Cards.java
 sed -n '/^        if (cards() ?/p' "$src/FillActivity.java" >>Cards.java
 echo '        if (isFinishing()) return;' >>Cards.java
@@ -89,9 +90,13 @@ sed -n '/^        if (cards()) { Phone.beside/p' "$src/FillActivity.java" >>Card
 cat >>Cards.java <<'JAVA'
     }
     public static void main(String[] args) {
+        class ShareActivity extends FillActivity {}
+        class PasskeyActivity extends FillActivity {}
+        FillActivity share = new ShareActivity(), passkey = new PasskeyActivity();
+        assert !share.cards() && !passkey.cards();
         Phone.BloodView v = Phone.view = new Phone.BloodView();
         for (int test = 0; test < 5; test++) {
-            Cards c = new Cards();
+            FillActivity c = new FillActivity();
             if (test != 0) {
                 c.intent.form = new AssistStructure();
                 c.intent.form.bad = test == 1;
@@ -117,7 +122,7 @@ cat >>Cards.java <<'JAVA'
 }
 JAVA
 java -XX:ActiveProcessorCount=1 -Xmx128m -m jdk.compiler/com.sun.tools.javac.Main -source 17 -target 17 -nowarn Cards.java
-java -XX:ActiveProcessorCount=1 -Xmx64m -ea Cards
+java -XX:ActiveProcessorCount=1 -Xmx64m -ea FillActivity
 echo 'Package { name: "app", src: ".", caps: [] }' >package.blood
 echo 'namespace app' >card.blood
 sed -n '/^fn card_details(/,/^}/p' "$here/../entry.blood" >>card.blood
