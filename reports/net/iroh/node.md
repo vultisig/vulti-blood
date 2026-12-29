@@ -1600,3 +1600,26 @@ Both patched Linux Blood 0.0.25 modes executed exactly one case with
 no failures or refusals. The socket traces showed no IPv4 or IPv6
 calls. This is engine coverage. It does not exercise the app adapter
 or a separate iroh implementation.
+
+## App frames over the in-memory engine
+
+Add --app to the endpoint offline command to run the app bridge.
+The test uses the original private TestNet factory. Temporary copies
+of the stream, session and established adapter sources use the test
+package namespace so the test can reach that factory without creating
+a circular dependency. Only the disposable package gains the node
+dependency and worker capabilities. Vendor fixture values and source
+files are unchanged.
+
+After the fixture connects, the test opens a real bidirectional QUIC
+stream and associates it with an app dial. Two native Established
+sessions send a three-byte request and a two-byte reply, each with
+FIN. The actual Routes and EndpointRoutes tables service the stream
+in two-byte turns. The fixture delivers datagrams in memory. Its echo
+application is not used to produce the reply.
+
+Patched Linux Blood 0.0.25 passed this one case in native debug and
+release with no failures or refusals. Staged adapter sources matched
+after reversing the namespace prefix. Both socket traces recorded
+zero IPv4 or IPv6 calls. Discovery, production endpoint setup and
+interoperability with a separate iroh implementation remain untested.
