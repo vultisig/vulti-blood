@@ -1143,3 +1143,20 @@ Patched Linux Blood 0.0.25 passed the earlier endpoint suite in release
 at 35/35. With the two-sided server and finish regressions, the real
 bquic source check and all 37 offline native tests passed in debug and
 release.
+
+## Sharing one app pump across server connections
+
+EndpointRoutes.dispatch selects output by app ticket. An unrelated
+table returns None before borrowing its connection so the owner can
+pass the same work to the next table. A matching table returns a Step,
+including Stale if its connection disappeared.
+
+The fixture uses two server-owned connections with the same stream
+number and three app handles. One reader stalls through four path
+changes. Ending its sibling removes just that stream from the sweep.
+The other connection still reads a request, sends a response and
+finishes. Closing it does not lose the first reader's queued byte,
+readable edge or EOF.
+
+Patched Linux Blood 0.0.25 passed all 38 native stream cases in both
+debug and release and the real bquic source check.

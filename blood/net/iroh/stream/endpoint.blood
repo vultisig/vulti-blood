@@ -63,3 +63,16 @@ pub fn EndpointRoutes.opened(mut r: EndpointRoutes, mut endpoint: bquic.Endpoint
     let .Opened { stream } = event else { return .None }
     r.incoming(mut endpoint, node, kind, stream, direct)
 }
+
+/// Let a shared pump dispatch work by app ticket. None leaves the work
+/// available for another table. A matching table owns the result even
+/// if the endpoint has lost that connection since the work was queued.
+pub fn EndpointRoutes.dispatch(mut r: EndpointRoutes, mut endpoint: bquic.Endpoint, work: iroh_node.TransportWork) -> Option<Step> needs { std.sys.Clock } {
+    let ticket = match work {
+        .Send { batch } => batch.ticket(),
+        .Finish { id } => id,
+        .Idle | .Stopped => return .None,
+    }
+    if !r.has(ticket) { return .None }
+    .Some(r.output(mut endpoint, work))
+}
