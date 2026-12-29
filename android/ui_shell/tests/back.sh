@@ -22,6 +22,7 @@ pub fn Cmds.focus<M>(mut c: Cmds<M>, id: Id) { c.cleared = id.bits == 0; c.focus
 BLOOD
 {
     echo 'namespace ui.android'
+    sed -n '/^pub const TYPING_NONE:/p' "$ui/view.blood"
     echo 'pub fn cancel<M>(mut scene: ui.Scene<M>) { scene.cancelled += 1 }'
     echo '@derive(Copy, Eq)'
     sed -n '/^pub struct Insets {/,/^}/p; /^pub fn Insets.zero()/,/^}/p' "$ui/android.blood"
@@ -31,6 +32,8 @@ BLOOD
 cat >app/back.blood <<'BLOOD'
 namespace app
 const SEARCH: u64 = 0
+const GET: u64 = 1
+const PLAIN: u64 = 2
 @derive(Copy, Eq) enum Screen { Locked, Unlocked, Setup }
 @derive(Copy, Eq) enum Sheet { None, Form }
 @derive(Copy, Eq) enum ItemMsg { NoSearch, PasteCode, TakePhoto, Shutter, StartItemCamera { owner: u64 }, ItemShutter { owner: u64 } }
@@ -44,10 +47,19 @@ enum Os { Android }
 fn Os.desktop(_os: Os) -> bool { false }
 struct Words { os: Os = .Android }
 struct Rows { menu: Option<u64> = .None, back: ui.Id = ui.Id.none() }
-struct Items { eye: Eye = Eye {}, rows: Rows = Rows {} }
+struct Items { typing: Option<u64> = .None, eye: Eye = Eye {}, rows: Rows = Rows {} }
+struct Open { live: bool = true }
+fn Open.there(o: Open) -> bool { o.live }
+struct Sharing { with_me_on: bool = false }
+fn fit_with_me(mut _s: App) {}
+fn empty(mut f: Field) { f.set("") }
+fn App.drop_found(mut s: App) { s.got = .None }
+fn App.in_flow(s: App) -> bool { s.flow }
 struct App {
+    window: bool = true, big: bool = false, flow: bool = false
+    open: Open = Open {}, sharing: Sharing = Sharing {}, got: Option<u64> = .None
     words: Words = Words {}
-    screen: Screen = .Unlocked, fields: Vec<Field> = [Field {}], finding: bool = false
+    screen: Screen = .Unlocked, fields: Vec<Field> = [Field {}, Field {}], finding: bool = false
     menu: u64 = 0, path: Vec<u64> = [], sheet: Sheet = .None, items: Items = Items {}, alert: bool = false
 }
 fn App.sheet_page(_s: App) -> Option<u64> { .None }
@@ -56,7 +68,7 @@ fn App.hide(mut s: App) {}
 fn App.anew(mut s: App) {}
 struct PasteOffer { chosen: bool = false }
 struct Front {
-    presence: Presence = .Visible, scan_paste: bool = false
+    presence: Presence = .Visible, finger: Option<u64> = .None, scan_paste: bool = false
     s: App = App {}, said: bool = false, paste: Option<PasteOffer> = .None
     had: Option<u64> = .Some(1), back: Option<u64> = .Some(1)
 }
@@ -73,8 +85,9 @@ cat >>app/back.blood <<'BLOOD'
 }
 BLOOD
 sed -n '/^fn App.row_menu_blocked(/,/^}/p; /^fn App.dismiss_menu(/,/^}/p' "$ws/app/screens/d_rowmenu.blood" >>app/back.blood
+sed -n '/^fn App.using_get(/,/^}/p; /^fn App.end_get(/,/^}/p; /^fn App.end_search(/,/^}/p' "$ws/app/screens/motion.blood" >>app/back.blood
 sed -n '/^fn App.up(/,/^}/p' "$ws/app/state.blood" >>app/back.blood
-sed -n '/^fn phone_edges</,/^}/p; /^@derive(Copy, Eq) enum PhoneBack /p; /^fn App.phone_back(/,/^}/p; /^fn heard(/,/^}/p' "$ws/app/main.blood" >>app/back.blood
+sed -n '/^fn phone_edges</,/^}/p; /^@derive(Copy, Eq) enum PhoneBack /p; /^fn App.phone_back(/,/^}/p; /^fn phone_find(/,/^}/p; /^fn heard(/,/^}/p' "$ws/app/main.blood" >>app/back.blood
 cat >app/back_tests.blood <<'BLOOD'
 namespace app
 
@@ -138,6 +151,49 @@ test "search never takes the dismissal from a camera, modal, alert or menu" {
     assert f.s.phone_back() == .System
     f.s.screen = .Setup
     assert f.s.phone_back() == .Layer
+}
+
+test "Find preserves editors, modal layers and pending gestures" {
+    for n in 0..17 {
+        let f = Front {}
+        if n == 1 { f.presence = .Hidden }
+        if n == 2 { f.presence = .Deferred }
+        if n == 3 { f.s.window = false }
+        if n == 4 { f.s.screen = .Locked }
+        if n == 5 { f.s.open.live = false }
+        if n == 6 { f.s.big = true }
+        if n == 7 { f.s.flow = true }
+        if n == 8 { f.s.sheet = .Form }
+        if n == 9 { f.s.menu = 1 }
+        if n == 10 { f.s.items.rows.menu = .Some(1) }
+        if n == 11 { f.s.alert = true }
+        if n == 12 { f.s.items.eye.opened = true }
+        if n == 13 { f.s.path = [1] }
+        if n == 14 { f.paste = .Some(PasteOffer {}) }
+        if n == 15 { f.finger = .Some(1) }
+        if n == 16 { f.s.fields[SEARCH].set("sample") }
+        assert phone_find(f, 0u32) == (n == 0 || n == 16)
+        assert !phone_find(f, 1u32) && !phone_find(f, 2u32)
+    }
+}
+
+test "Get keeps Back only while editing or showing a result" {
+    for mode in 0..3 {
+        let f = Front {}
+        f.s.screen = .Locked
+        f.s.open.live = false
+        assert f.s.phone_back() == .System
+        if mode == 0 { f.s.items.typing = .Some(PLAIN + GET) }
+        if mode == 1 { f.s.fields[GET].set("sample") }
+        if mode == 2 { f.s.got = .Some(1) }
+        assert f.s.phone_back() == .Layer
+        f.s.menu = 3
+        let menu = heard(mut f, .Escape, ui.Cmds<Msg> {})
+        assert !menu.cleared && f.s.menu == 0 && f.s.using_get()
+        let closed = heard(mut f, .Escape, ui.Cmds<Msg> {})
+        assert closed.cleared && !f.s.using_get()
+        assert f.s.phone_back() == .System && f.s.screen == .Locked
+    }
 }
 
 test "Back restores the opening row only while the list is uncovered" {
