@@ -7,14 +7,44 @@ The December 27 emulator observations and size figures below belong to the earli
 | Area | Current source and Linux evidence | Still needs verification or implementation |
 | --- | --- | --- |
 | Files | Blood pages through text in 32 KiB slices and PDFs one page at a time. Image and PDF previews support pinch and pan. Synthetic tests exercise binary replies, stale results and cleanup. | Device rendering, large media and PDF behavior under memory pressure. |
+| Files actions | Edit, Open, Export, Delete and the folder controls use Android font scaling and 48 dp minimum targets. Seven recording-view tests cover the controls and move dispatch, including stale destinations and direct menu moves. | On a device, check translated labels, system font changes while pressing and Back during a provider action. |
+| Photo capture | The Files action opens an in-app Camera2 preview. The shutter requests one JPEG. Synthetic callbacks cover cancellation and Activity replacement. | Check live permission changes, rotation, interruption, low light and release of the camera. |
 | Share and save | Accept Android stream extras or ClipData, including styled text. Cancelled shares discard late data. Photo selection uses the available heap to bound replies. JVM tests cover these limits, overlapping expiry and reads, picker tickets and backup replacement. | Real provider grants, interruption and recovery. A third-party provider may leave temporary documents after a failed rename. |
 | Forms | Card AutoFill restores the original form and checks the owner, request and response. The Blood sheet scrolls within the remaining space and consumes Android's font-size curve. | Device split screen, translated actions, keyboard, TalkBack and physical screen capture. The main vault screens still use shared text sizes. |
 | Touch and appearance | Hold to paste into focused toolkit fields and eligible unmasked custom fields. Paste fits above the keyboard. Changed insets cancel a held tap. Main and sheet react to theme and animation settings. | Device keyboard and clipboard behavior, live changes and visual comparison. |
 | Accessibility | For an enabled row with a menu action, the toolkit can now pass TalkBack long-click to Blood. A focused Blood routing test and synthetic Java callbacks passed. | The phone does not publish a reader tree. Decision 55 still applies. Check TalkBack on hardware before claiming access. |
-| Scanner | Selected ID images go to the Blood licence barcode decoder. The Android camera host rejects stale permission results and frames. | Camera hardware, rotation, permissions and low light. No card or ID OCR runtime or models were packaged. |
+| Scanner | Selected ID images go to the Blood licence barcode decoder. The scanner reads clipboard text only on an explicit Paste tap. The Android camera host rejects stale permission results and frames. | Camera hardware, rotation, permissions and low light. No card or ID OCR runtime or models were packaged. |
 | Wear | An isolated [Wear preview](../../watch/wear-preview/README.md) uses the Blood presentation with synthetic inputs. The SDK host checks and arm64 API 28 fixture link pass. | Live pairing and authorization, wrist and proximity checks, device rendering and timing. The pinned compiler does not list `android-armv7`. |
 
 The phone still needs Android framework bindings. The app has twelve Java source files and one JNI bridge. The toolkit supplies four Java sources and five C host units. These counts exclude Android framework APIs and compiler runtime code. The standalone Wear preview has its own Activity and the shared toolkit host. It does not exercise the paired Kotlin watch package.
+
+### Files controls and camera settings
+
+At `8bee8e19`, a targeted `blood check` passed for 18 functions in the
+assembled Android app. It included the scanner, camera, file preview,
+menus and the exhaustive sheet crawler. The crawler distinguishes the
+Android preview from the file form. Assembly verification accepts only
+that one extra match arm in the shared tests. A missing, changed,
+duplicate or wildcard arm and an unrelated test change were rejected.
+The four Android-specific tests also passed with a synthetic host.
+
+At `af77c730`, run `sh android/ui_shell/tests/file-actions.sh "$W"`
+against a matching Android workspace to repeat the recording-view tests.
+They exercise the staged move dispatch and use only synthetic entries.
+
+The focused scene at `1c80ea61` exercised edge taps on Passwords and
+Files with a 24-point track. Targets measured at least 48 dp on Android
+and 44 pt on iOS. A separate sweep covered 64 phone layouts. On devices
+check split view, translated labels and the Back arrow in a folder.
+
+At `c184f3b3`, the camera Settings shortcut carries the opening number
+through the message and deferred work. Two focused synthetic tests
+covered the pre-vault scanners, stale turns, a covered or hidden
+window and an unavailable permission shortcut. Android uses its
+application details page, iOS the app settings URL, macOS the camera
+privacy pane and Windows the webcam privacy URI. Linux has no camera
+settings command. Device checks still need to cover denial, settings
+launch and returning to the same scanner after granting permission.
 
 ## 2026-12-27 baseline
 
