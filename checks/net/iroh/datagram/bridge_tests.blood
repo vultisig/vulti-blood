@@ -1,0 +1,101 @@
+namespace iroh_stream
+
+priv fn await_udp(mut poller: std.sys.Poller, token: u64) needs { std.sys.Poll } {
+    let events: Vec<std.sys.PollEvent> = Vec.with_capacity(4)
+    let ready = std.sys.Poll.wait(mut poller, mut events, .Some(2_000_000_000)) ?? 0
+    assert ready == 1 && events[0].token.raw == token && events[0].readable
+}
+
+test "app handles exchange synthetic messages through UDP loopback and server owned streams" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let tx = iroh_datagram.Port.bind(std.sys.SocketAddr.localhost(0)) catch { _ => { assert false; return } }
+        defer tx.close()
+        let rx = iroh_datagram.Port.bind(std.sys.SocketAddr.localhost(0)) catch { _ => { assert false; return } }
+        defer rx.close()
+        let x = tx.local_port() ?? 0
+        let y = rx.local_port() ?? 0
+        assert x != 0 && y != 0 && x != y
+        let poller = std.sys.Poll.open() catch { _ => { assert false; return } }
+        defer { std.sys.Poll.close(mut poller) ?? () }
+        std.sys.Poll.register_fd(mut poller, tx.borrow(), std.sys.Token { raw: 1 }, std.sys.Interest.of(.Readable)) catch { _ => { assert false; return } }
+        std.sys.Poll.register_fd(mut poller, rx.borrow(), std.sys.Token { raw: 2 }, std.sys.Interest.of(.Readable)) catch { _ => { assert false; return } }
+
+        let .Some(hub) = Hub.open(Limits { nodes: 2, streams: 1, per_stream: 8, total: 8, peer_bytes: 16 }) else { assert false; return }
+        provide { QueuedOwner(hub), PumpWorker } {
+            let a = iroh_node.start(1)
+            let b = iroh_node.start(1)
+            let .Some(ap) = hub.pump(a) else { assert false; return }
+            let .Some(bp) = hub.pump(b) else { assert false; return }
+            let left = iroh_node.app_open()
+            defer iroh_node.app_close(left)
+            let right = iroh_node.app_open()
+            defer iroh_node.app_close(right)
+            let ah = iroh_node.app_attach(left, a)
+            let bh = iroh_node.app_attach(right, b)
+            let client = bquic.synthetic(move [], 8, false)
+            defer client.release()
+            client.peer = .Some(std.sys.SocketAddr.localhost(y))
+            let owner = bquic.conn_id(1)
+            let server = bquic.server(owner, bquic.synthetic(move [], 8, false))
+            defer server.release()
+            server.connection.peer = .Some(std.sys.SocketAddr.localhost(x))
+            let source = Routes.new(ap)
+            let sink = EndpointRoutes.new(bp, owner)
+            defer sink.release()
+            let stream = bquic.sample(0)
+            let token = iroh_node.app_stopper(left)
+            let .Some(wake) = ap.arm() else { assert false; return }
+            let sender = scope {
+                let task = fork {
+                    provide { QueuedOwner(hub), PumpWorker } {
+                        iroh_node.app_dial(left, ah, "loop.invalid", 1, 3500, token)
+                    }
+                }
+                assert wake.wait(2_000_000_000)
+                match hub.next(a) {
+                    .Dial { id, peer } => {
+                        assert peer == "loop.invalid" && id.kind() == .Sync
+                        assert source.outgoing_path(id, stream, .Some(true))
+                    },
+                    _ => assert false,
+                }
+                std.tasks.Task.join_ok(move task)
+            }
+            assert sender != 0 && iroh_node.app_is_direct(left, sender)
+            iroh_node.app_end(left, token)
+            assert iroh_node.app_write(left, sender, [1u8, 2, 3])
+            iroh_node.app_finish(left, sender)
+            assert source.output(mut client, ap.next_work(8, 0)) == .Progress
+            assert source.output(mut client, ap.next_work(8, 0)) == .Finished
+            assert tx.flush_client(mut client).count == 1
+            await_udp(mut poller, 2)
+            assert rx.receive_server(mut server).count == 1
+            let .Some((id, open)) = server.event() else { assert false; return }
+            assert sink.opened(mut server, b, .Sync, id, open, true).is_some()
+            let recipient = iroh_node.app_accept(right, bh, 1)
+            assert recipient != 0 && iroh_node.app_is_direct(right, recipient)
+            let .Some((from, readable)) = server.event() else { assert false; return }
+            assert sink.event(mut server, from, readable)
+            assert sink.input(mut server, 8) == .Finished
+            let data: Vec<u8> = [0, 0, 0]
+            assert iroh_node.app_read(right, recipient, mut data) == 3 && data == [1, 2, 3]
+            assert iroh_node.app_read(right, recipient, mut data) == 0
+
+            assert iroh_node.app_write(right, recipient, [4u8, 5])
+            iroh_node.app_finish(right, recipient)
+            assert sink.dispatch(mut server, bp.next_work(8, 0)) == .Some(.Progress)
+            assert sink.dispatch(mut server, bp.next_work(8, 0)) == .Some(.Finished)
+            assert rx.flush_server(mut server).count == 1
+            await_udp(mut poller, 1)
+            assert tx.receive_client(mut client).count == 1
+            let .Some(reply) = client.event() else { assert false; return }
+            assert source.event(mut client, reply) && source.input(mut client, 8) == .Finished
+            assert iroh_node.app_read(left, sender, mut data) == 2 && data[0] == 4 && data[1] == 5
+            assert iroh_node.app_read(left, sender, mut data) == 0
+            iroh_node.app_end(left, sender)
+            iroh_node.app_end(right, recipient)
+            assert source.sweep().len() == 1 && sink.sweep().len() == 1
+        }
+        assert hub.close()
+    }
+}

@@ -1191,3 +1191,26 @@ successful receives. Removing the zero-count retry from a disposable
 copy failed the stale suffix regression. This is a socket and batch
 check with synthetic owners, separate from the app handle tests.
 The real bquic source graph also passed with the poller integration.
+
+## App handles over localhost UDP
+
+Use bash checks/net/iroh/stream/run.sh --loopback to include an
+integration test with an ephemeral IPv4 loopback port at each end.
+Only the staged test manifest grants Net and imports iroh_datagram.
+Without this flag the stream suite continues to run in memory.
+
+A queued app dial publishes its route. A client write and finish pass
+through the stream pump and UDP port to a server-owned stream. The
+server accepts the app handle, reads the request and EOF, sends a reply
+and finishes. The client reads the reply and EOF. Both sides remove
+their tickets, sweep their routes and close.
+
+The fixture requires a complete synthetic write and finish per
+datagram. It checks both source addresses and uses the unchanged bquic
+batch implementation, but does not implement QUIC or the iroh protocol.
+The app registry, pump, route handling, UDP sockets and poller are
+real. No address is resolved and no relay is contacted.
+
+Patched Linux Blood 0.0.25 passed all 39 cases with --loopback in
+debug and release. The debug trace showed two loopback binds, two
+sends, two successful receives and no connect calls.
