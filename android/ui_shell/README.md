@@ -56,6 +56,14 @@ with system touch vibration enabled and disabled, and after switching
 away before a queued effect runs. Blood sends only a cue number to
 Android's View. Authentication results are excluded.
 
+On the unlocked list, Ctrl-F or Meta-F should focus Search when the
+hardware shortcut is free. Check that a focused editor, sheet, scanner
+or open menu keeps its input. Holding the shortcut must not repeat it.
+Run `sh android/ui_shell/tests/launch.sh` for the recording Android host
+and `sh android/ui_shell/tests/back.sh "$W"` for Blood routing and Back.
+On the locked home screen, Back should dismiss an active Get panel
+before Android takes over.
+
 With a hardware keyboard, focus a list row and try Home, End, Page Up
 and Page Down. Verify that a focused native editor retains those keys
 and the system Home key still belongs to Android. The host check in

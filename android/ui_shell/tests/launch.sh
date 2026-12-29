@@ -3,6 +3,8 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 src=$here/../java/com/vulti/blood
+find_code=$(sed -n 's/^pub const FIND: i32 = //p' "$here/../phone.blood")
+test -n "$find_code" && grep -Eq " FIND = $find_code[,;]" "$src/Phone.java" || { echo 'Find shortcut opcode mismatch' >&2; exit 1; }
 d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 cat > "$d/Launch.java" <<'JAVA'
@@ -15,7 +17,7 @@ class View {
 class BloodView extends View {
     private OnAttachStateChangeListener listener;
     private boolean attached;
-    int hands;
+    int hands, finds;
     void addOnAttachStateChangeListener(OnAttachStateChangeListener l) { listener = l; }
     void attach() {
         attached = true;
@@ -28,15 +30,17 @@ class BloodView extends View {
     boolean postEvent(int code, byte[] data) {
         if (!attached) return false;
         if (code == Phone.HANDS) hands++;
+        if (code == Phone.FIND) finds++;
         return true;
     }
 }
 class Phone {
     static boolean picking(Main m) { return false; }
     static BloodView view;
+    static Main front;
     static void hand(String... parts) { throw new AssertionError(); }
 JAVA
-sed -n '/^    static final int RANG =/p; /^    static void shows(/p; /^    static .* tell(int what)/p' "$src/Phone.java" >> "$d/Launch.java"
+sed -n '/^    static boolean hosts(/p; /^    static final int RANG =/p; /^    static void shows(/p; /^    static .* tell(int what)/p' "$src/Phone.java" >> "$d/Launch.java"
 cat >> "$d/Launch.java" <<'JAVA'
 }
 class Intent {
@@ -49,7 +53,21 @@ class Intent {
     void removeExtra(String key) { handed = false; }
 }
 class Uri {}
+class KeyEvent {
+    static final int ACTION_DOWN=0, KEYCODE_F=34, META_CTRL_ON=4096, META_META_ON=65536;
+    int mods, action, repeats;
+    boolean cancelled;
+    int getAction() { return action; }
+    int getRepeatCount() { return repeats; }
+    boolean isCanceled() { return cancelled; }
+    boolean hasModifiers(int value) { return mods == value; }
+}
 class Activity {
+    boolean claimed, finishing, destroyed, focus = true;
+    boolean isFinishing() { return finishing; }
+    boolean isDestroyed() { return destroyed; }
+    boolean hasWindowFocus() { return focus; }
+    public boolean onKeyShortcut(int key, KeyEvent event) { return claimed; }
     protected void onStart() {}
     protected void onStop() {}
     protected void onNewIntent(Intent i) {}
@@ -65,7 +83,7 @@ class Main extends Activity {
 JAVA
 sed -n '/^        view.addOnAttachStateChangeListener(/,/^        });/p; /^        Phone.shows(view);/p' "$src/Main.java" >> "$d/Launch.java"
 echo '        takes(new Intent()); }' >> "$d/Launch.java"
-sed -n '/^    @Override protected void onNewIntent(/,/^        super.onStop();/p' "$src/Main.java" | sed 's/android.net.Uri/Uri/' >> "$d/Launch.java"
+sed -n '/^    @Override public boolean onKeyShortcut(/,/^    }/p; /^    @Override protected void onNewIntent(/,/^        super.onStop();/p' "$src/Main.java" | sed 's/android.net.Uri/Uri/' >> "$d/Launch.java"
 cat >> "$d/Launch.java" <<'JAVA'
     }
 }
@@ -98,6 +116,30 @@ class Launch {
         assert early.hands == 1;
         b.onStart();
         assert early.hands == 2;
+        for (int mod : new int[]{KeyEvent.META_CTRL_ON, KeyEvent.META_META_ON}) {
+            for (int n = 0; n < 14; n++) {
+                BloodView view = new BloodView();
+                Main m = Phone.front = new Main(view);
+                if (n != 1) view.attach();
+                if (n != 2) m.onStart();
+                if (n == 3) Phone.front = b;
+                if (n == 4) m.focus = false;
+                if (n == 5) m.finishing = true;
+                if (n == 6) m.destroyed = true;
+                if (n == 7) m.claimed = true;
+                KeyEvent e = new KeyEvent();
+                e.mods = mod;
+                if (n == 8) e.repeats = 1;
+                if (n == 9) e.action = 1;
+                if (n == 10) e.cancelled = true;
+                if (n == 11) e.mods |= 1;
+                if (n == 12) e.mods = 0;
+                boolean handled = m.onKeyShortcut(n == 13 ? 35 : KeyEvent.KEYCODE_F, e);
+                assert handled == (n == 0 || n == 7);
+                assert view.finds == (n == 0 ? 1 : 0);
+            }
+        }
+        System.out.println("28 Android shortcut callbacks passed");
         System.out.println("Launch handoff passed both attachment orders, stop, resume and replay");
     }
 }

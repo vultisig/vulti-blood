@@ -275,6 +275,11 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
             }
             app.phone.SHOWN => { d.front.lit = false; d.front.visible(true) }
             app.phone.HANDS => hand_in(mut d.front.s)
+            app.phone.FIND => if phone_find(d.front, typing_now(d)) {
+                d.front.had = .None
+                d.front.back = .None
+                say_to(mut d, .Find)
+            }
             app.phone.CARDS => tell_cards(d.front.s, text)
             _ => ()
         }
@@ -581,6 +586,14 @@ fn App.phone_back(s: App) -> PhoneBack {
     if s.screen != .Unlocked || !s.path.is_empty() { return .Layer }
     if s.finding || !s.fields[SEARCH].value.is_empty() { return .Search }
     .System
+}
+
+// Only the exposed list can accept a shortcut. Preserve an editor's
+// selection or composition and leave a pending pointer gesture alone.
+fn phone_find(f: Front, typing: u32) -> bool {
+    f.presence == .Visible && f.s.window && f.s.screen == .Unlocked && f.s.open.there() &&
+        !f.s.big && !f.s.in_flow() && f.s.phone_back() != .Layer &&
+        typing == ui.android.TYPING_NONE && f.paste.is_none() && f.finger.is_none()
 }
 
 fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
