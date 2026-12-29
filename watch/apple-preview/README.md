@@ -68,3 +68,28 @@ attempt. The C consumer of the resulting header and library verified
 four synthetic frames and their hit tests. It needed no desktop toolkit
 library. The Swift adapter is uncompiled here. The Mac check targets
 the compiler's watchOS 10.4 arm64 simulator profile.
+
+## ARM64 simulator objects from Linux
+
+With the same compiler, store and toolkit as above, use Clang and LLVM
+tools (`llvm-readobj`, `llvm-nm`) on PATH. Use a private empty folder.
+
+```sh
+out=$(mktemp -d "${TMPDIR:-/tmp}/watch-arm.XXXXXXXX")
+python3 watch/apple-preview/objects.py "$out"
+python3 watch/apple-preview/objects.py --verify-only "$out"
+```
+
+The cross-compile requests static library IR with an empty SDK directory,
+then compiles each IR file to a Mach-O object. The check inspects every
+target, platform and minimum version and requires a single definition of
+each exported function. Clang 19 normalizes 10.4 to 10.4.0 and warns about
+overriding the target. The resulting load commands must still report
+watchOS Simulator 10.4.
+
+On December 29 the preview at `f8345c7e` with toolkit `c1defba4`, patched
+0.0.25 at `f81cf33e` and store `e480e909` produced 105 IR files. All 105
+ARM64 objects and both exports passed inspection. Substituting one ARM64
+iOS simulator object failed the platform check. These steps used the same
+commands as the script, then ran its verification on the saved outputs.
+No Apple SDK link, SwiftUI type check, device or paired runtime was involved.
