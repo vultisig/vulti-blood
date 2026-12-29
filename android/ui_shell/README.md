@@ -205,3 +205,15 @@ after loss, timeout, failure or shutdown cannot publish a stale device.
 The test covers the API 31 and 34 callback styles and waits for one real
 five-second timeout on each. On two test devices, disconnect one device
 during discovery, reconnect it under the same name and check the list.
+
+Run `sh android/ui_shell/tests/back.sh "$PHONE" [scratch-parent]` on a
+freshly staged phone workspace. It records toolkit key and Back callbacks,
+runs the Blood host policy with synthetic Settings pages and overlays,
+and checks overlapping navigation and keyboard insets.
+
+On Android 12 and later, open Search, enter test text, dismiss the
+keyboard and press Back. The search should close before the app leaves.
+Check that Back closes the top menu, camera or form before the page below
+it, then pops one Settings page per press. Repeat with gesture navigation
+and a physical keyboard. Verify that reversing the keyboard animation
+during a press never activates a control that moved under the finger.
