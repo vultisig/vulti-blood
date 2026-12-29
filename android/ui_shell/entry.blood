@@ -242,7 +242,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
         if phone_theme(mut d.view, d.front.s.dark, ev.a) is .Some(dark) { say_to(mut d, .Look { dark }) }
         match ev.a {
             app.phone.RANG => d.front.s.rang = true
-            app.phone.HIDDEN => { ui.android.cancel(mut d.view.inner.window); dismiss_paste(mut d.front); d.front.visible(false) }
+            app.phone.HIDDEN => { d.front.s.items.preview.zoom.armed = false; ui.android.cancel(mut d.view.inner.window); dismiss_paste(mut d.front); d.front.visible(false) }
             app.phone.SHOWN => d.front.visible(true)
             app.phone.HANDS => hand_in(mut d.front.s)
             app.phone.CARDS => tell_cards(d.front.s, text)
@@ -262,6 +262,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
         }
     } else if ev.kind == ui.android.EV_EDGES {
         if phone_edges(mut d.view.inner.window, mut d.front.edge, text) {
+            d.front.s.items.preview.zoom.armed = false
             d.front.finger = .None
             dismiss_paste(mut d.front)
             d.front.sized = true
@@ -271,11 +272,12 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
             let w = ev.a.to_f32() / 16.0
             let hgt = ev.b.to_f32() / 16.0
             // Do not synthesize a long press over a different row after reflow.
-            if w != d.front.w || hgt != d.front.h { d.front.finger = .None }
+            if w != d.front.w || hgt != d.front.h { d.front.finger = .None; d.front.s.items.preview.zoom.armed = false }
             d.front.w = w
             d.front.h = hgt
             d.front.sized = true
         }
+        if ev.kind == ui.engine.EV_BLUR || ev.kind == ui.engine.EV_DOWN { d.front.s.items.preview.zoom.armed = false }
         if person_input(d.front.presence, ev) { d.front.touched = app.phone.since_start_ms() }
         if !paste_event(mut d, ev) {
             let start = d.front.finger
@@ -287,7 +289,9 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
                 d.front.finger = .Some(Finger { a: ev.a, b: ev.b, since: app.phone.since_start_ms() })
             } else if ev.kind == ui.engine.EV_UP || ev.kind == ui.engine.EV_MOVE || ev.kind == ui.engine.EV_SCROLL || ev.kind == ui.engine.EV_BLUR || ev.kind == ui.android.EV_PINCH { d.front.finger = .None }
             if ev.kind == ui.engine.EV_SCROLL { if d.front.had is .Some(x) { if x.focus != d.view.inner.window.eph.focus && d.front.back.is_none() { d.front.back = .Some(x.focus) } else if d.front.back.is_none() { d.front.had = .None } } }
-            if ev.kind == ui.engine.EV_A11Y_ACTION && ev.mods == ui.engine.A11Y_ACT_SHOW_MENU {
+            if ev.kind == ui.android.EV_PINCH && !d.front.s.items.preview.key.is_empty() {
+                if preview_pinch(mut d.front, d.view.inner.window, ev, text) { d.view.inner.window.invalidate() }
+            } else if ev.kind == ui.engine.EV_A11Y_ACTION && ev.mods == ui.engine.A11Y_ACT_SHOW_MENU {
                 // A menu action has a control id and no touch coordinates.
                 // Only a control in the foreground list can open a menu.
                 d.front.finger = .None
@@ -551,4 +555,21 @@ fn ended(move k: Kept) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
     std.sync.Shared.release_mutex<app.phone.Desk>(move desk)
     std.sync.Shared.release_mutex<bool>(move mine)
     let_go(move jobs, move answers)
+}
+
+// The sheet scrollbar can move the image between touches. Query the
+// unscaled frame and reject starts outside its visible portion.
+fn preview_pinch(mut f: Front, scene: ui.Scene<Msg>, ev: ui.engine.HostEvent, pan: [u8]) -> bool {
+    if f.presence != .Visible || f.s.asked_over() || f.s.items.eye.sheet().is_some() ||
+        f.s.menu != 0 || f.s.items.rows.menu.is_some() || !preview_current(f.s, f.s.items.preview.key) {
+        f.s.items.preview.zoom.armed = false
+        return false
+    }
+    let rows = f.s.base().child("sheet").child("in").child("mid").child("panel").child(f.s.rows_key())
+    let .Some(view) = scene.rect_of(rows) else { f.s.items.preview.zoom.armed = false; return false }
+    let .Some(frame) = scene.rect_of(rows.child("zoom")) else { f.s.items.preview.zoom.armed = false; return false }
+    let x = ev.a.to_f32() / 16.0
+    let y = ev.b.to_f32() / 16.0
+    if pan.is_empty() && !view.contains(x, y) { f.s.items.preview.zoom.armed = false; return false }
+    f.s.items.preview.zoom.update(std.f32.from_bits(ev.mods), pan, x - frame.x, y - frame.y, frame.w, frame.h)
 }
