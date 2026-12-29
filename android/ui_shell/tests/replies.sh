@@ -20,7 +20,11 @@ namespace ui
 BLOOD
 cat > surface.blood <<'BLOOD'
 namespace ui.engine
-@derive(Copy) pub struct SurfacePlacement { rect: ui.Rect, radii: ui.CornerRadii, visible: bool, leaving: bool }
+@derive(Copy) pub struct SurfacePlacement {
+    rect: ui.Rect, radii: ui.CornerRadii, visible: bool, leaving: bool
+    clip: ui.Rect = ui.Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }
+    alpha: f32 = 1.0
+}
 BLOOD
 cat > picture.blood <<'BLOOD'
 namespace ui_shell.picture

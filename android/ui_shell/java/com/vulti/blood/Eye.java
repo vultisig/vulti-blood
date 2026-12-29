@@ -6,6 +6,7 @@ import android.content.pm.PackageManager;
 import android.graphics.ImageFormat;
 import android.graphics.Matrix;
 import android.graphics.Outline;
+import android.graphics.Rect;
 import android.graphics.SurfaceTexture;
 import android.hardware.camera2.CameraCaptureSession;
 import android.hardware.camera2.CameraCharacteristics;
@@ -204,18 +205,31 @@ final class Eye {
     }
     static synchronized void finish(long reader) { gone.add(reader); Eye.class.notifyAll(); }
 
+    // Decode now. JNI wipes the request before the main callback runs.
+    static Runnable placement(ByteBuffer data, float density) {
+        long ticket = data.getLong();
+        int x = Math.round(data.getFloat() * density), y = Math.round(data.getFloat() * density);
+        int w = Math.round(data.getFloat() * density), h = Math.round(data.getFloat() * density);
+        float radius = data.getFloat() * density;
+        Rect clip = new Rect(Math.round(data.getFloat() * density), Math.round(data.getFloat() * density),
+                Math.round(data.getFloat() * density), Math.round(data.getFloat() * density));
+        float alpha = data.getFloat();
+        return () -> place(ticket, x, y, w, h, radius, clip, alpha);
+    }
+
     /** Where its picture lies, in pixels of the window; no width: nowhere. On the main thread. */
-    static void place(long ticket, int x, int y, int w, int h, float radius) {
+    static void place(long ticket, int x, int y, int w, int h, float radius, Rect clip, float alpha) {
         Eye e = now;
         if (e == null || e.ticket != ticket || e.over) return;
-        if (w <= 0) { e.view.setAlpha(0); return; }
+        if (w <= 0 || h <= 0 || clip.isEmpty()) { e.view.setAlpha(0); return; }
         e.radius = radius;
         e.view.invalidateOutline();
         FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(w, h);
         p.leftMargin = x;
         p.topMargin = y;
         e.view.setLayoutParams(p);
-        e.view.setAlpha(1);
+        e.view.setClipBounds(clip);
+        e.view.setAlpha(alpha);
     }
 
     // A decode may finish after Camera2 reported a disconnection but
