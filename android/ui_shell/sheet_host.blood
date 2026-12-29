@@ -237,5 +237,5 @@ fn sheet_heard(mut t: Tapped, move m: app.fill.Tap, move c: ui.Cmds<app.fill.Tap
 }
 fn sheet_picture(t: Tapped, mut v: ui.View<app.fill.Tap>) {
     let e = t.look.edge
-    v.stack("phone", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { pad: ui.Insets { left: e.left, top: e.top, right: e.right, bottom: e.bottom } }) }) { mut v => app.fill.draw_sheet(t.sheet, t.look.w - e.left - e.right, t.look.now, mut v) }
+    v.stack("phone", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { pad: ui.Insets { left: e.left, top: e.top, right: e.right, bottom: e.bottom } }) }) { mut v => app.fill.draw_sheet(t.sheet, t.look.w - e.left - e.right, t.look.h - e.top - e.bottom, t.look.now, mut v) }
 }
