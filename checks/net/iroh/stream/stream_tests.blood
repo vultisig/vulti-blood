@@ -1201,3 +1201,139 @@ test "provider paths follow incoming and outgoing connections independently" {
         assert hub.close()
     }
 }
+
+priv fn queued_peer(mark: u64) -> ReadyPeer {
+    let connection = bquic.synthetic(move [8], mark, false)
+    let stream = bquic.sample(1)
+    connection.post(.Readable { stream })
+    ReadyPeer { connection: move connection, stream }
+}
+
+priv fn mark_of(move peer: ReadyPeer) -> u64 {
+    let ReadyPeer { connection, .. } = move peer
+    let mark = connection.room
+    connection.release()
+    mark
+}
+
+priv layer SourceTransport(disposals: std.sync.Shared<std.sync.Mutex<u64>>): Transport {
+    fn incoming(node: iroh_node.Node) -> Option<(iroh_node.Kind, ReadyPeer)> { assert false; .None }
+    fn prepared(peer: str, kind: iroh_node.Kind) -> Option<ReadyPeer> { .None }
+    fn poll(mut connection: bquic.Connection, changed: bool) {}
+    fn flush(mut connection: bquic.Connection) -> bool { false }
+    fn event(mut connection: bquic.Connection, event: bquic.Event) -> bool { false }
+    fn dispose(move connection: bquic.Connection) {
+        let mark = connection.room
+        connection.release()
+        disposals.with_mutex({ mut d => d = d * 10 + mark })
+    }
+}
+
+test "ready queue bounds all producers and drains unclaimed connections on close" {
+    provide { std.sys.Host } {
+        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 1, per_stream: 2, total: 2, peer_bytes: 16 }) else { assert false; return }
+        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(1) }
+        let .Some(runner) = hub.claim(n, 1, 1) else { assert false; return }
+        let a = runner.incoming_queue()
+        let b = runner.incoming_queue()
+        let disposed = std.sync.Shared.new_mutex<u64>(0)
+        defer disposed.release_mutex()
+        match move a.offer(.Qr, queued_peer(1)) {
+            .Queued => {},
+            .Full { peer } | .Closed { peer } => { let _ = mark_of(move peer); assert false },
+        }
+        match move b.offer(.Sync, queued_peer(2)) {
+            .Full { peer } => assert mark_of(move peer) == 2,
+            .Closed { peer } => { let _ = mark_of(move peer); assert false },
+            .Queued => assert false,
+        }
+        a.release()
+        provide { QueuedOwner(hub), PumpWorker } { iroh_node.shut(n) }
+        let count = provide { SourceTransport(disposed) } { runner.run(0) }
+        match move b.offer(.Qr, queued_peer(3)) {
+            .Closed { peer } => assert mark_of(move peer) == 3,
+            .Full { peer } => { let _ = mark_of(move peer); assert false },
+            .Queued => assert false,
+        }
+        b.release()
+        assert count == 0 && disposed.with_mutex({ mut d => d == 1 }) && hub.close()
+    }
+}
+
+/// The second deadline sample follows an empty receive. A queued peer
+/// must therefore wake the owner, even if notification precedes parking.
+priv layer Parked(mark: std.sync.Shared<std.sync.Mutex<u64>>): ProviderTimer {
+    fn deadline(node: iroh_node.Node) -> Option<u64> {
+        mark.with_mutex({ mut seen => seen += 1 })
+        .None
+    }
+    fn expire(node: iroh_node.Node, now: u64) { assert false }
+}
+
+priv fn send_ready(src: ReadySource, kind: iroh_node.Kind, marker: u64) -> bool needs { std.sys.Clock } {
+    match move src.offer(kind, queued_peer(marker)) {
+        .Queued => true,
+        .Full { peer } | .Closed { peer } => { let _ = mark_of(move peer); false },
+    }
+}
+
+priv fn publish_source(ch: std.sync.Channel<ReadySource>, move src: ReadySource) -> bool {
+    match move ch.try_send(move src) {
+        .Ok(_) => true,
+        .Err(err) => match move err {
+            .Closed { item } | .Full { item } => { item.release(); false },
+        },
+    }
+}
+
+test "ready queue wakes an idle runner and admits waiting peers after retirement" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 1, per_stream: 2, total: 2, peer_bytes: 16 }) else { assert false; return }
+        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(1) }
+        let b = iroh_node.app_open()
+        let h = iroh_node.app_attach(b, n)
+        let disposed = std.sync.Shared.new_mutex<u64>(0)
+        defer disposed.release_mutex()
+        let parked = std.sync.Shared.new_mutex<u64>(0)
+        defer parked.release_mutex()
+        let ch = std.sync.Channel.new<ReadySource>(1)
+        defer ch.close_drain({ move s => s.release() })
+        scope {
+            let task = fork {
+                provide { SourceTransport(disposed), Immediate, Parked(parked) } {
+                    match hub.claim(n, 1, 1) {
+                        .Some(runner) => {
+                            assert publish_source(ch, runner.incoming_queue())
+                            runner.run_timed(3_000_000_000)
+                        },
+                        .None => 0u64,
+                    }
+                }
+            }
+            let .Ok(src) = move ch.recv_timeout(2_000_000_000) else { assert false; return }
+            defer src.release()
+            let timer = std.time.Timer.start()
+            while !parked.with_mutex({ mut seen => seen >= 2 }) && timer.elapsed_ns() < 2_000_000_000 {
+                std.sys.Clock.sleep(std.time.nanos(100_000))
+            }
+            assert parked.with_mutex({ mut seen => seen >= 2 })
+            provide { QueuedOwner(hub), PumpWorker } {
+                assert send_ready(src, .Qr, 1)
+                let first = iroh_node.app_accept(b, h, 0)
+                assert first != 0
+                assert send_ready(src, .Sync, 2)
+                assert !send_ready(src, .Sync, 3)
+                iroh_node.app_end(b, first)
+                let second = iroh_node.app_accept(b, h, 1)
+                assert second != 0
+                let out: Vec<u8> = [0]
+                assert iroh_node.app_read(b, second, mut out) == 1 && out == [8]
+                assert send_ready(src, .Sync, 4)
+                iroh_node.app_close(b)
+            }
+            assert std.tasks.Task.join_ok(move task) == 2
+            assert !send_ready(src, .Qr, 5)
+        }
+        assert disposed.with_mutex({ mut d => d == 124 }) && hub.close()
+    }
+}

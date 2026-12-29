@@ -994,3 +994,30 @@ over a relay. Two app network changes reverse both paths independently.
 The incoming app_is_direct assertion failed against the previous runner.
 Both native modes on Linux Blood 0.0.25 passed all 28 cases with the new
 adapter. The source of real endpoint path information is still external.
+
+## Prepared connection handoff
+
+Before starting a claimed runner, call incoming_queue to obtain a
+ReadySource for each producer. All producers share a single bounded FIFO.
+Installing it replaces Transport.incoming. The queue holds up to the
+configured number of streams in addition to the active and preparing
+peers. Callers can pause acceptance on Full and retain the returned peer
+for retry. Closed returns the peer for disposal. Queued transfers
+ownership to the worker and signals it even if the worker is already
+parking. Release every ReadySource when its producer exits.
+
+The runner takes at most one offer per turn when capacity is available.
+It drains outstanding peers through Transport.dispose before returning
+its node slot. There is no lease around a user callback. A shutdown
+racing a producer either returns the peer or accepts it for disposal.
+
+The one-slot tests use two producers, overflow, an app shutdown before
+the first turn, a late submission, and two different kinds of accepted
+stream. One test publishes only after the worker observes its empty queue.
+Removing the wake in a disposable copy caused the first accept to fail.
+The first scratch implementation tried to overwrite a linear optional
+channel and the compiler refused it. The runner now owns a linear vector
+of zero or one channel and consumes it explicitly on shutdown.
+
+Linux Blood 0.0.25 passed the real bquic source graph and all 30 native
+debug cases with the queue enabled in the two new fixtures.
