@@ -156,14 +156,17 @@ int32_t vp_board(uint64_t *out, uint64_t one) {
         const wchar_t *names[] = {L"PNG", L"image/png", L"JFIF", L"image/jpeg", L"GIF", L"image/gif",
                                   L"WebP", L"image/webp", L"image/bmp", L"image/x-ms-bmp"};
         const size_t count = sizeof(names) / sizeof(names[0]);
-        // Keep existing image preferences. Scanners may offer only a TIFF.
-        for (size_t i = 0; i < count + 4 && !kind; i++) {
+        // Try MIME aliases after all preferred image and scanner formats.
+        const wchar_t *aliases[] = {L"image/pjpeg", L"image/x-bmp"};
+        const size_t first_alias = count + 4;
+        for (size_t i = 0; i < first_alias + sizeof(aliases) / sizeof(aliases[0]) && !kind; i++) {
             UINT f;
             if (i < count) f = RegisterClipboardFormatW(names[i]);
             else if (i == count) f = CF_DIB;
             else if (i == count + 1) f = CF_DIBV5;
             else if (i == count + 2) f = CF_TIFF;
-            else f = RegisterClipboardFormatW(L"image/tiff");
+            else if (i == count + 3) f = RegisterClipboardFormatW(L"image/tiff");
+            else f = RegisterClipboardFormatW(aliases[i - first_alias]);
             if (!f || !(h = on_board(f, &n)) || n >= 1u << 28) continue;
             const uint8_t *p = GlobalLock(h);
             if (!p) continue;
@@ -173,7 +176,7 @@ int32_t vp_board(uint64_t *out, uint64_t one) {
                 if (extra) memset(b, 0, extra);
                 memcpy(b + extra, p, n);
                 *out = given(b, n + extra, 0, 0);
-                if (*out) kind = extra ? 3 : i < count ? 2 : 4;
+                if (*out) kind = extra ? 3 : (i < count || i >= first_alias) ? 2 : 4;
             }
             GlobalUnlock(h);
         }
