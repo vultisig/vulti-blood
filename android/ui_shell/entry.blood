@@ -489,8 +489,10 @@ fn person_input(presence: Presence, ev: ui.engine.HostEvent) -> bool {
 }
 
 fn Front.visible(mut f: Front, shown: bool) {
+    f.s.system.about.site_hidden = !shown
     if shown { f.presence = .Visible; return }
     f.s.system.browsers.settings_ask = 0
+    f.s.system.about.site_visit += 1
     // A system prompt may hide us before a pointer up. Never reopen a
     // row menu or restore a previous field on the first frame back.
     f.finger = .None

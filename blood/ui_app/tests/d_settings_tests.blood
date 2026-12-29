@@ -267,3 +267,33 @@ test "the menu bar in every language: no New, no item without words, Command-? f
         assert sh.len() == 1
     }
 }
+
+test "Android reports a browser refusal only for the Help page that asked" {
+    for i in 0..13 {
+        let s = app.App.new(app.words.Words.english())
+        s.words.os = .Android
+        s.screen = .Unlocked
+        s.path = [.Settings, .System { page: .Help { paper: .Docs } }]
+        app.system.request_help_site(mut s, "synthetic", false)
+        let .System { work: .Site { url, window, source } } = s.todo.pop() ?? { assert false; return } else { assert false; return }
+        assert source.is_some() && !window
+        match i {
+            1 => s.screen = .Locked
+            2 => s.path = [.Settings]
+            3 => s.path = [.Settings, .System { page: .Help { paper: .Terms } }]
+            4 => s.system.about.site_hidden = true
+            5 => s.system.about.site_visit += 1
+            6 => s.opened_n += 1
+            7 => s.sheet = .AskLabel
+            8 => s.menu = 1
+            9 => s.window = false
+            10 => s.error = "other"
+            11 => s.path.push(.System { page: .Help { paper: .Docs } })
+            12 => { s.path = [.Settings]; app.system.to_paper(mut s, .Docs, false) }
+            _ => ()
+        }
+        provide { app.host.Quiet } { app.system.open_help_site(mut s, move url, window, source) }
+        assert s.error == (if i == 0 { "Open in browser — Failed" } else if i == 10 { "other" } else { "" })
+        assert !s.system.about.browser_failed
+    }
+}

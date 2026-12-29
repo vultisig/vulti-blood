@@ -11,7 +11,8 @@ struct Sharing { setup: Flow = Flow {}, adding: Flow = Flow {}, renaming: Flow =
 struct Ssh { shown: Option<u64> = .None }
 struct Bots { shown: Vec<u64> = [] }
 struct Browsers { settings_ask: u64 = 0 }
-struct System { browsers: Browsers = Browsers {}, asking: Option<u64> = .None, ssh: Ssh = Ssh {}, bots: Bots = Bots {}, export: Flow = Flow {} }
+struct About { site_hidden: bool = false, site_visit: u64 = 0 }
+struct System { about: About = About {}, browsers: Browsers = Browsers {}, asking: Option<u64> = .None, ssh: Ssh = Ssh {}, bots: Bots = Bots {}, export: Flow = Flow {} }
 
 pub struct App {
     open: Open = Open {}
@@ -157,4 +158,14 @@ test "a prompt interrupts the long press and pending focus restore even if Lock 
     assert f.presence == .Deferred && f.s.locks == 0
     f.visible(true)
     assert f.finger.is_none() && f.had.is_none() && f.back.is_none()
+}
+
+test "a Help browser request cannot outlive switching away and returning" {
+    let f = Front {}
+    let first = f.s.system.about.site_visit
+    assert !f.s.system.about.site_hidden
+    f.visible(false)
+    assert f.s.system.about.site_hidden
+    f.visible(true)
+    assert !f.s.system.about.site_hidden && f.s.system.about.site_visit != first
 }
