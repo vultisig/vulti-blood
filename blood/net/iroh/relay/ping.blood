@@ -1,0 +1,66 @@
+// HTTP/1.x latency probe. One request per connection, no upgrades,
+// credentials, redirects or body reads. The caller handles TLS and timeout.
+namespace iroh_relay
+
+/// Use a configured base URL, not the URL with "ping" appended.
+pub fn RelayUrl.ping_request(u: RelayUrl) -> Option<str> {
+    if !u.tls && !u.is_local() { return .None }
+    let host = u.authority()
+    for field in [host.clone(), u.path.clone()] {
+        for b in std.bytes.of_str(field) {
+            if b <= 32 || b >= 127 { return .None }
+        }
+    }
+    .Some("GET ${u.path}ping HTTP/1.1\r\nHost: $host\r\nConnection: close\r\n\r\n")
+}
+
+/// A reply needs a complete, bounded head. On EOF or timeout before
+/// completion the caller reports Failed. Discard the socket in all cases.
+pub struct PingReply {
+    priv head: std.bytes.Bytes = std.bytes.Bytes.new()
+    priv done: bool = false
+}
+
+pub fn PingReply.new() -> PingReply { PingReply {} }
+
+pub fn PingReply.receive(mut r: PingReply, data: [u8]) -> Option<ProbeResult> {
+    if r.done { return .None }
+    let before = r.head.len()
+    let take = std.num.min(data.len(), MAX_HEAD - before)
+    r.head.push_bytes(data[..take])
+    let start = before.saturating_sub(3)
+    let end = std.bytes.find(r.head.view_of(), start, r.head.len(), "\r\n\r\n")
+    if end == r.head.len() && end < MAX_HEAD { return .None }
+    r.done = true
+    if end == r.head.len() { return .Some(.Failed) }
+    .Some(ping_status(r.head.view_of()[..end]))
+}
+
+priv fn ping_status(head: [u8]) -> ProbeResult {
+    if head.len() < 13 { return .Failed }
+    let text = std.text.from_utf8_slice(head) catch { _ => return .Failed }
+    let lines = text.split("\r\n")
+    let status = lines[0]
+    if status.len() < 13 || status.byte(12) != 32 { return .Failed }
+    if !status.starts_with("HTTP/1.1 ") && !status.starts_with("HTTP/1.0 ") { return .Failed }
+    let code: u16 = 0
+    for i in 9..12 {
+        let b = status.byte(i)
+        if b < 48 || b > 57 { return .Failed }
+        code = code * 10 + (b - 48).to_u16()
+    }
+    for i in 0..lines.len() {
+        let line = lines[i]
+        for b in std.bytes.of_str(line) {
+            if (b < 32 && b != 9) || b == 127 { return .Failed }
+        }
+        if i == 0 { continue }
+        let .Ok(colon) = (try line.find(":")) else { return .Failed }
+        if colon == 0 { return .Failed }
+        for j in 0..colon {
+            let b = line.byte(j)
+            if b <= 32 || b >= 127 { return .Failed }
+        }
+    }
+    .Http { status: code }
+}
