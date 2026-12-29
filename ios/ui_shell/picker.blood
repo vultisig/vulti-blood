@@ -1,6 +1,14 @@
 namespace app
 
 service PhoneSheets {
+    fn scan() -> u64
+    fn started(handle: u64) -> Option<ui_shell.jobs.Answer>
+    fn abandon(handle: u64)
+    fn stop_camera(camera: ui_shell.camera.Running)
+    fn attach(camera: ui_shell.camera.Running) -> Option<ui_shell.cf.Ref>
+    fn detach(layer: ui_shell.cf.Ref)
+    fn place(layer: ui_shell.cf.Ref, x: f32, y: f32, w: f32, h: f32, radius: f32)
+    fn seen(camera: ui_shell.camera.Running, on: bool, mut bytes: std.bytes.Bytes) -> ui_shell.camera.Seen
     fn save(name: str, move bytes: Vec<u8>) -> u64
     fn stop_save(handle: u64)
     fn document(kind: ui_shell.panel.Kind, most: u64) -> u64
@@ -19,6 +27,20 @@ service PhoneSheets {
 }
 
 layer LiveSheets: PhoneSheets needs { std.Unsafe, std.os.Libc, std.sys.Fs } {
+    fn scan() -> u64 { ui_shell.camera.phone_scan() }
+    fn started(handle: u64) -> Option<ui_shell.jobs.Answer> { ui_shell.camera.phone_result(handle, false) }
+    fn abandon(handle: u64) { let _ = ui_shell.camera.phone_result(handle, true) }
+    fn stop_camera(camera: ui_shell.camera.Running) { ui_shell.camera.phone_stop(camera) }
+    fn attach(camera: ui_shell.camera.Running) -> Option<ui_shell.cf.Ref> { ui_shell.show.scan_attach(camera) }
+    fn detach(layer: ui_shell.cf.Ref) { ui_shell.show.scan_detach(layer) }
+    fn place(layer: ui_shell.cf.Ref, x: f32, y: f32, w: f32, h: f32, radius: f32) { ui_shell.show.scan_place(layer, x, y, w, h, radius) }
+    fn seen(camera: ui_shell.camera.Running, on: bool, mut bytes: std.bytes.Bytes) -> ui_shell.camera.Seen {
+        provide { ui_shell.wait.Dispatch } {
+            let result = camera.seen(mut bytes)
+            if on && result == .Code { for _ in 0..1000 { if camera.again() { break } } }
+            result
+        }
+    }
     fn save(name: str, move bytes: Vec<u8>) -> u64 {
         let b = move bytes
         defer b.zeroize()
@@ -48,6 +70,14 @@ layer LiveSheets: PhoneSheets needs { std.Unsafe, std.os.Libc, std.sys.Fs } {
 }
 
 layer WalkSheets: PhoneSheets {
+    fn stop_camera(_camera: ui_shell.camera.Running) {}
+    fn attach(_camera: ui_shell.camera.Running) -> Option<ui_shell.cf.Ref> { .None }
+    fn detach(_layer: ui_shell.cf.Ref) {}
+    fn place(_layer: ui_shell.cf.Ref, _x: f32, _y: f32, _w: f32, _h: f32, _radius: f32) {}
+    fn seen(_camera: ui_shell.camera.Running, _on: bool, mut _bytes: std.bytes.Bytes) -> ui_shell.camera.Seen { .Nothing }
+    fn scan() -> u64 { 0 }
+    fn started(_handle: u64) -> Option<ui_shell.jobs.Answer> { .None }
+    fn abandon(_handle: u64) {}
     fn save(_name: str, move bytes: Vec<u8>) -> u64 { let b = move bytes; b.zeroize(); 0 }
     fn stop_save(_handle: u64) {}
     fn document(_kind: ui_shell.panel.Kind, _most: u64) -> u64 { 0 }

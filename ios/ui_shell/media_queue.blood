@@ -5,9 +5,9 @@ namespace app.phone_media
 const FIRST: u64 = 1u64 << 63
 struct Request { ticket: u64, job: ui_shell.jobs.Job }
 struct Reply { ticket: u64, answer: ui_shell.jobs.Answer }
-@derive(Copy, Eq, Show) enum SheetKind { Photos, Activity, Preview, Document, Save }
+@derive(Copy, Eq, Show) enum SheetKind { Photos, Activity, Preview, Document, Save, Camera }
 @derive(Copy) struct Presented { ticket: u64, handle: u64, kind: SheetKind }
-struct Inbox { sheet: Option<Presented> = .None, last: u64 = FIRST, pending: Vec<u64> = [], ready: Vec<Reply> = [] }
+struct Inbox { layer: Option<ui_shell.cf.Ref> = .None, sheet: Option<Presented> = .None, last: u64 = FIRST, pending: Vec<u64> = [], ready: Vec<Reply> = [] }
 pub struct Queue {
     line: std.sync.Shared<std.sync.Channel<Request>>
     inbox: std.sync.Shared<std.sync.Mutex<Inbox>>

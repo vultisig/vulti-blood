@@ -57,7 +57,7 @@ symbols = re.search(r"symbols: \[(.*?)\]", had, re.S).group(1)
 open(sys.argv[1], "w").write(mine.replace("@DEPS@", deps).replace("@SYMBOLS@", symbols))
 P
 # PDFKit returns UIImage here. AppKit's proposed-rectangle selector is NSImage only.
-cp "$here/media_ios.blood" "$here/photos_ios.blood" "$here/activity_ios.blood" "$here/preview_ios.blood" "$here/documents_ios.blood" "$to/shell/ui_shell/"
+cp "$here/media_ios.blood" "$here/photos_ios.blood" "$here/activity_ios.blood" "$here/preview_ios.blood" "$here/documents_ios.blood" "$here/camera_ios.blood" "$here/scan_layer_ios.blood" "$to/shell/ui_shell/"
 python3 - "$to/shell/ui_shell" <<'PYMEDIA'
 from pathlib import Path
 import sys
@@ -78,23 +78,28 @@ replace("picture.blood", 'Pdf.image(small, .None, .None, .None)', 'Pdf.image(sma
 replace("picture.blood", "macOS may make it for a screen with twice the pixels.", "UIKit may return a thumbnail at three times the point size.")
 replace("picture.blood", 'flat(i, side * 2)?', 'flat(i, side * 3)?')
 replace("package.blood", '"CGImageForProposedRect:context:hints:",', '"CGImageForProposedRect:context:hints:", "CGImage",')
+# The default iPhone video input is rear-facing.
+replace("camera.blood", "Av.mirror(c, true)", "Av.mirror(c, false)")
 import re
 # Darwin also selects macos functions on the phone. Exported callbacks
 # become linker roots even when their AppKit callers are unreachable.
 for path in folder.glob("*.blood"):
     source = path.read_text()
-    trimmed = re.sub(r'^@target\(os: "macos"\)\n@c_fn\("ui_shell_(?!(?:one_file|the_file|picked)")[a-z_]+"\)\n', '', source, flags=re.M)
+    trimmed = re.sub(r'^@target\(os: "macos"\)\n@c_fn\("ui_shell_(?!(?:one_file|the_file|picked|frame|nothing)")[a-z_]+"\)\n', '', source, flags=re.M)
     if trimmed != source:
         path.write_text(trimmed)
 roots = [name for path in folder.glob("*.blood")
          for name in re.findall(r'^@c_fn\("([^"]+)"\)', path.read_text(), re.M)]
-if sorted(roots) != ["ui_shell_one_file", "ui_shell_picked", "ui_shell_the_file", "vulti_ios_document_cancel"]:
+if sorted(roots) != ["ui_shell_frame", "ui_shell_nothing", "ui_shell_one_file", "ui_shell_picked", "ui_shell_the_file", "vulti_ios_document_cancel", "vulti_ios_scan_start", "vulti_ios_scan_stop"]:
     raise SystemExit("Review iOS callback roots " + str(roots))
 # UIKit and AppKit pass identical data-source arguments under different names.
 replace("show.blood", "numberOfPreviewItemsInPreviewPanel:", "numberOfPreviewItemsInPreviewController:")
 replace("show.blood", "previewPanel:previewItemAtIndex:", "previewController:previewItemAtIndex:")
 # Keep the imported Objective-C selectors local to this phone workspace.
 selectors = [
+    "layer", "addSublayer:", "removeFromSuperlayer", "setFrame:", "setMasksToBounds:", "setCornerRadius:", "setHidden:",
+    "CATransaction", "begin", "setDisableActions:", "commit",
+    "vulti_ios_scan_start", "vulti_ios_scan_stop",
     "UIDocumentPickerViewController", "initForOpeningContentTypes:asCopy:", "initForExportingURLs:asCopy:", "vulti_ios_document_cancel",
     "NSFileAccessIntent", "NSOperationQueue", "readingIntentWithURL:options:",
     "coordinateAccessWithIntents:queue:byAccessor:", "URL",

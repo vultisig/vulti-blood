@@ -1,6 +1,17 @@
 namespace app.phone_media
 
 layer SyntheticPicker(mode: u64): app.PhoneSheets {
+    fn stop_camera(_camera: ui_shell.camera.Running) {}
+    fn attach(_camera: ui_shell.camera.Running) -> Option<ui_shell.cf.Ref> { .None }
+    fn detach(_layer: ui_shell.cf.Ref) {}
+    fn place(_layer: ui_shell.cf.Ref, _x: f32, _y: f32, _w: f32, _h: f32, _radius: f32) {}
+    fn seen(_camera: ui_shell.camera.Running, _on: bool, mut _bytes: std.bytes.Bytes) -> ui_shell.camera.Seen { .Nothing }
+    fn scan() -> u64 { mode }
+    fn started(handle: u64) -> Option<ui_shell.jobs.Answer> {
+        assert handle == mode
+        if mode == 1 { .None } else { .Some(.No) }
+    }
+    fn abandon(handle: u64) { assert handle == 1 }
     fn save(name: str, move bytes: Vec<u8>) -> u64 {
         let b = move bytes
         defer b.zeroize()
@@ -178,6 +189,34 @@ test "Files save is pending until the user chooses a destination" {
     }
     provide { SyntheticPicker(2) } { assert poll(q, save(q, sample_save())) is .Some(.Cancelled) }
     provide { SyntheticPicker(5) } { assert poll(q, save(q, sample_save())) is .Some(.Saved { path }) && path == "one" }
+    close(q)
+    release(move q)
+}
+
+test "iOS scanner cancellation returns once and prevents concurrent presentation" {
+    let q = empty(.None)
+    provide { SyntheticPicker(1) } {
+        let t = scan(q)
+        assert owns(t) && scan(q) == 0 && pick(q, 2) == 0
+        assert poll(q, t).is_none()
+        stop_sheet(q, t, true)
+        assert poll(q, t) is .Some(.Cancelled)
+        assert poll(q, t).is_none()
+        stop_sheet(q)
+    }
+    close(q)
+    release(move q)
+}
+
+test "iOS scanner permission denial consumes the worker handle exactly once" {
+    let q = empty(.None)
+    provide { SyntheticPicker(2) } {
+        let t = scan(q)
+        assert poll(q, t) is .Some(.No)
+        stop_sheet(q, t)
+        assert poll(q, t).is_none()
+        assert camera_view(q, .None) && preview_layer(q).is_none()
+    }
     close(q)
     release(move q)
 }

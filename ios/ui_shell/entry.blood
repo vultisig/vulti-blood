@@ -104,6 +104,11 @@ fn words(inside: str, person: str) -> app.words.Words needs { std.sys.Fs } {
 layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, move version: str, media: Option<app.phone_media.Queue>, scripted: bool): app.host.Host needs { PhoneSheets, PhoneActions, std.sys.Fs, std.os.Libc } {
     fn start(move job: ui_shell.jobs.Job) -> u64 {
         if media is .Some(q) {
+            if !scripted && job is .Camera { return app.phone_media.scan(q) }
+            if !scripted && job is .CameraStop { camera } {
+                PhoneSheets.stop_camera(camera)
+                return app.phone_media.dispatched(q, true)
+            }
             if ui_shell.jobs.is_media(job) { return app.phone_media.submit(q, move job) }
             if !scripted && job is .Save { .. } { return app.phone_media.save(q, move job) }
             if job is .Open { ask, most } { return app.phone_media.document(q, ask, most) }
@@ -129,9 +134,24 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
         }
         provide { app.host.Desk(root.clone(), table) } { app.host.Host.leave(ticket) }
     }
-    fn end(move a: ui_shell.jobs.Answer) { app.host.plain(move a) }
+    fn end(move a: ui_shell.jobs.Answer) {
+        if !scripted && media.is_some() && a is .Camera { camera } { PhoneSheets.stop_camera(camera); return }
+        app.host.plain(move a)
+    }
     fn now(ask: app.host.Now) -> app.host.Said {
-        if media.is_some() {
+        if media is .Some(q) {
+            if !scripted && ask is .CameraView { camera, .. } {
+                return if app.phone_media.camera_view(q, camera) { .Yes } else { .Failed }
+            }
+            if !scripted && ask is .CameraSees { camera, on } {
+                let b = std.bytes.Bytes.new()
+                defer b.zeroize()
+                return match PhoneSheets.seen(camera, on, mut b) {
+                    .Nothing => .No
+                    .PasskeyCode => .Yes
+                    .Code => if move vault.text.of_bytes(b.view_of()) is .Some(t) { .Text { text: move t } } else { .No }
+                }
+            }
             if ask is .LookCopy { name, bytes } {
                 let .Some(temp) = PhoneSheets.temporary() else { return .No }
                 if app.looks.put(temp, name, bytes) is .Some(path) { return .Text { text: path } }
@@ -275,7 +295,19 @@ fn event_drawing(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: 
         }
         provide { app.device.Folder(folder.clone()), app.device.Guarded(k.keys), app.device.Nowhere, app.device.Png, app.device.Untouched, app.device.Wall, OnPhone(folder.clone(), k.table, k.version.clone(), k.media, k.scripted), app.link.Shelf("$folder/link", "This device") } {
         provide { Lanes(k.jobs, k.answers, k.late), Told(k.told) } {
-            std.hot.with_box_mut<Phone, u32>(h, |mut d: Phone| -> u32 { turn(mut d, h, ev, text, still, bell, notices) })
+            std.hot.with_box_mut<Phone, u32>(h, |mut d: Phone| -> u32 {
+                let flags = turn(mut d, h, ev, text, still, bell, notices)
+                if k.media is .Some(q) && ev.kind == ui.engine.EV_TICK {
+                    if app.phone_media.preview_layer(q) is .Some(layer) {
+                        if d.front.background == .Visible && d.view.window.surface(app.host.CAMERA_SLOT) is .Some(p) && p.visible && !p.leaving {
+                            let r = p.rect
+                            PhoneSheets.place(layer, r.x, r.y, r.w, r.h, p.radii.tl)
+                        } else { PhoneSheets.place(layer, 0.0, 0.0, 0.0, 0.0, 0.0) }
+                    }
+                    if d.front.s.items.eye.camera.is_some() && d.front.background == .Visible { return flags | ui.ios.REQ_WANTS_FRAME }
+                }
+                flags
+            })
         } }
     })
 }
@@ -492,6 +524,16 @@ fn bar(mut v: ui.View<Msg>, key: str, w: f32, h: f32, x: f32, y: f32, dim: bool,
 /// Where the first line of a grid of 40 is that has one at `at`.
 fn first(at: f32) -> f32 { let m = at % 40.0; if m < 0.0 { m + 40.0 } else { m } }
 
+// Take ownership before END switches to the headless services, and before
+// background suspension can prevent another turn from draining Eye.ending.
+fn stop_phone_scan(h: u64, q: app.phone_media.Queue) needs { PhoneSheets } {
+    let _ = app.phone_media.camera_view(q, .None)
+    std.hot.with_box_mut<Phone, ()>(h, |mut d: Phone| {
+        eye_close(mut d.front.s)
+        for camera in std.mem.replace(mut d.front.s.items.eye.ending, []) { PhoneSheets.stop_camera(camera) }
+    })
+}
+
 fn phone_display(h: u64, closing: bool) needs { std.Unsafe, std.os.Libc } {
     if h == 0 { return }
     std.hot.with_box_mut<Phone, ()>(h, |mut d: Phone| {
@@ -507,7 +549,7 @@ pub fn phone_close(h: u64) -> bool {
         phone_display(h, true)
         let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
         std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| {
-            if k.media is .Some(q) { provide { LiveSheets } { app.phone_media.stop_sheet(q) } }
+            if k.media is .Some(q) { provide { LiveSheets } { stop_phone_scan(h, q); app.phone_media.stop_sheet(q) } }
         })
     }
     provide { std.Unsafe, std.sys.Host, std.os.Libc } { provide { LiveSheets } { clear_temporary() } }
@@ -543,6 +585,7 @@ fn chosen(folder: str, what: i32, name: [u8]) -> Option<Vec<u8>> needs { std.sys
     std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| {
         if k.media is .Some(q) {
             provide { std.Unsafe, std.os.Libc, std.sys.Host } { provide { LiveSheets } {
+                stop_phone_scan(h, q)
                 app.phone_media.stop_sheet(q, 0, true)
                 clear_temporary()
             } }

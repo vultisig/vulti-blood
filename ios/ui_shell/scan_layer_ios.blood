@@ -1,0 +1,59 @@
+// The Blood surface supplies point coordinates. Keep the preview hidden
+// until the first visible placement, and disable implicit layer animations.
+namespace ui_shell.show
+
+extern service ScanLayer {
+    @objc("layer") fn layer(view: ui_shell.cf.Ref) -> ui_shell.cf.Ref
+    @objc("addSublayer:") fn add(parent: ui_shell.cf.Ref, child: ui_shell.cf.Ref)
+    @objc("removeFromSuperlayer") fn remove(child: ui_shell.cf.Ref)
+    @objc("setFrame:") fn frame(child: ui_shell.cf.Ref, move r: objc.CgRect)
+    @objc("setMasksToBounds:") fn mask(child: ui_shell.cf.Ref, on: bool)
+    @objc("setCornerRadius:") fn radius(child: ui_shell.cf.Ref, r: f64)
+    @objc("setHidden:") fn hide(child: ui_shell.cf.Ref, hide: bool)
+    @objc_class("CATransaction") fn transaction() -> objc.ObjcClass
+    @objc("begin") fn begin(c: objc.ObjcClass)
+    @objc("setDisableActions:") fn disable(c: objc.ObjcClass, on: bool)
+    @objc("commit") fn commit(c: objc.ObjcClass)
+}
+
+fn attach_scan(camera: ui_shell.camera.Running) -> Option<ui_shell.cf.Ref> needs { PhotoKit, Kit, objc.Runtime, ScanLayer, ui_shell.camera.Av, ui_shell.cf.Sys } {
+    let .Some(controller) = presenter() else { return .None }
+    let .Some(view) = PhotoKit.loaded(controller) else { return .None }
+    let scan = camera.claim()
+    let made: Option<ui_shell.cf.Own> = try scan.preview()
+    let _ = scan.pass()
+    let .Some(layer) = move made else { return .None }
+    ScanLayer.hide(layer.lend(), true)
+    ScanLayer.mask(layer.lend(), true)
+    ScanLayer.add(ScanLayer.layer(view), layer.lend())
+    .Some(layer.park())
+}
+
+pub fn scan_attach(camera: ui_shell.camera.Running) -> Option<ui_shell.cf.Ref> needs { std.Unsafe, std.os.Libc } {
+    provide { PhotoKit, Kit, objc.Runtime, ScanLayer, ui_shell.camera.Av, ui_shell.cf.Sys } { attach_scan(camera) }
+}
+
+fn place_scan(layer: ui_shell.cf.Ref, x: f32, y: f32, w: f32, h: f32, radius: f32) needs { ScanLayer } {
+    let tx = ScanLayer.transaction()
+    ScanLayer.begin(tx)
+    ScanLayer.disable(tx, true)
+    if w > 0.0 && h > 0.0 {
+        ScanLayer.frame(layer, objc.CgRect.new(x.to_f64(), y.to_f64(), w.to_f64(), h.to_f64()))
+        ScanLayer.radius(layer, radius.to_f64())
+        ScanLayer.hide(layer, false)
+    } else { ScanLayer.hide(layer, true) }
+    ScanLayer.commit(tx)
+}
+
+pub fn scan_place(layer: ui_shell.cf.Ref, x: f32, y: f32, w: f32, h: f32, radius: f32) needs { std.Unsafe, std.os.Libc } {
+    provide { ScanLayer } { place_scan(layer, x, y, w, h, radius) }
+}
+
+fn remove_scan(layer: ui_shell.cf.Ref) needs { ScanLayer, ui_shell.cf.Sys } {
+    ScanLayer.remove(layer)
+    ui_shell.cf.claim(layer).drop()
+}
+
+pub fn scan_detach(layer: ui_shell.cf.Ref) needs { std.Unsafe, std.os.Libc } {
+    provide { ScanLayer, ui_shell.cf.Sys } { remove_scan(layer) }
+}

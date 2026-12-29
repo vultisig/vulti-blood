@@ -164,3 +164,18 @@ moving an external document to Trash still need live iOS adapters.
 Run check/sheets.sh with the path of a fresh iOS assembly. On device
 check a successful save, a renamed destination, a provider refusal,
 cancellation, backgrounding during presentation, and leaving the screen.
+
+### Live QR scan
+
+The phone uses the shared Blood scanner and Vision delegate. AVFoundation
+permission, startup and shutdown run off the main thread. The preview layer
+tracks the Blood camera slot in points, with no horizontal mirror for the
+rear camera. Scripted walks still use synthetic camera answers. The scanner
+only reads codes. Taking a still photo is a separate request.
+
+Run `check/sheets.sh` against a fresh phone assembly to check cancellation,
+permission denial and exclusion of other pickers. On an iPhone, verify
+first-use permission, denial and return from Settings, portrait orientation,
+clipping during transitions, repeated scans and dismissal during startup.
+Use synthetic codes. Background and close during scanning, check that the
+camera indicator clears and that no late result reaches a new screen.

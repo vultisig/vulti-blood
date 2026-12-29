@@ -1,0 +1,104 @@
+// Permission and session startup can both block. Only poll and cancel on the
+// UI thread. A late result belongs to the worker if the screen has left.
+namespace ui_shell.camera
+
+shareable extern service PhoneWorker {
+    @c_symbol("vulti_ios_scan_start") fn begin() -> std.ffi.CFn<fn(u64) -> ()>
+    @c_symbol("vulti_ios_scan_stop") fn end() -> std.ffi.CFn<fn(u64) -> ()>
+}
+
+struct PendingScan { answer: Option<ui_shell.jobs.Answer> = .None }
+
+pub fn phone_scan() -> u64 needs { std.Unsafe, std.os.Libc } {
+    provide { PhoneWorker, ui_shell.wait.Dispatch } {
+        let slot = std.hot.box_new_shared<PendingScan>(PendingScan {})
+        ui_shell.wait.beside(slot, PhoneWorker.begin())
+        slot
+    }
+}
+
+pub fn phone_stop(camera: Running) needs { std.Unsafe, std.os.Libc } {
+    provide { PhoneWorker, ui_shell.wait.Dispatch } {
+        ui_shell.wait.beside(std.hot.box_new_shared<Running>(camera), PhoneWorker.end())
+    }
+}
+
+@target(os: "macos")
+@c_fn("vulti_ios_scan_stop")
+pub fn phone_stop_worker(slot: u64) {
+    provide { std.Unsafe } { provide { Av, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.Runtime, objc.DarwinAutoreleasePool } {
+        objc.with_autorelease_pool() {
+            if std.hot.try_box_into_inner<Running>(slot) is .Some(r) { r.claim().stop() }
+        }
+    } }
+}
+
+fn scan_deliver(slot: u64, move answer: ui_shell.jobs.Answer) needs { Av, ui_shell.cf.Sys, ui_shell.wait.Dispatch } {
+    loop {
+        match move std.hot.try_box_claim<PendingScan>(slot) {
+            .Busy => continue
+            .Invalid => {
+                if answer is .Camera { camera } { camera.claim().stop() }
+                return
+            }
+            .Claimed { value } => {
+                let v = move value
+                v.answer = .Some(move answer)
+                let _ = std.hot.try_box_put<PendingScan>(slot, move v)
+                return
+            }
+        }
+    }
+}
+
+fn scan_pending(slot: u64) -> bool {
+    loop {
+        match move std.hot.try_box_claim<PendingScan>(slot) {
+            .Busy => continue
+            .Invalid => return false
+            .Claimed { value } => {
+                let _ = std.hot.try_box_put<PendingScan>(slot, move value)
+                return true
+            }
+        }
+    }
+}
+
+@target(os: "macos")
+@c_fn("vulti_ios_scan_start")
+pub fn phone_start_worker(slot: u64) {
+    provide { std.Unsafe } { provide { Av, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.Runtime, objc.ClassRuntime, objc.DarwinAutoreleasePool, objc.BlockSys, objc.DarwinBlockRuntime, std.os.Libc } {
+        objc.with_autorelease_pool() {
+            if !ask() { scan_deliver(slot, .No) }
+            else if scan_pending(slot) {
+                // Poll while the scanner is visible. Never retain a window bell past shutdown.
+                match move try start(.None) {
+                    .Ok(scan) => scan_deliver(slot, .Camera { camera: scan.pass() })
+                    .Err(_) => scan_deliver(slot, .Failed)
+                }
+            }
+        }
+    } }
+}
+
+pub fn phone_result(slot: u64, cancel: bool) -> Option<ui_shell.jobs.Answer> needs { std.Unsafe, std.os.Libc } {
+    loop {
+        match move std.hot.try_box_claim<PendingScan>(slot) {
+            .Invalid => return .Some(.Failed)
+            .Busy => { if !cancel { return .None }; continue }
+            .Claimed { value } => {
+                let ready = value.answer.is_some()
+                let _ = std.hot.try_box_put<PendingScan>(slot, move value)
+                if !ready && !cancel { return .None }
+                if move std.hot.try_box_into_inner<PendingScan>(slot) is .Some(v) {
+                    if cancel {
+                        if v.answer is .Some(.Camera { camera }) { phone_stop(camera) }
+                        return .None
+                    }
+                    return move v.answer
+                }
+                if !cancel { return .None }
+            }
+        }
+    }
+}

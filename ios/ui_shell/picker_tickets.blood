@@ -63,6 +63,7 @@ pub fn stop_sheet(q: Queue, ticket: u64 = 0, cancelled: bool = false) needs { ap
     })
     if current is .Some(p) {
         match p.kind {
+            .Camera => app.PhoneSheets.abandon(p.handle)
             .Save => app.PhoneSheets.stop_save(p.handle)
             .Document => app.PhoneSheets.stop_file(p.handle)
             .Preview => app.PhoneSheets.finish(p.handle)
@@ -75,6 +76,15 @@ pub fn stop_sheet(q: Queue, ticket: u64 = 0, cancelled: bool = false) needs { ap
 pub fn poll(q: Queue, ticket: u64) -> Option<ui_shell.jobs.Answer> needs { app.PhoneSheets } {
     let current = q.inbox.with_mutex({ mut box => box.sheet })
     if current is .Some(p) && p.ticket == ticket {
+        if p.kind == .Camera {
+            let .Some(a) = move app.PhoneSheets.started(p.handle) else { return .None }
+            // The worker slot was consumed. Never abandon it a second time.
+            q.inbox.with_mutex { mut box =>
+                box.sheet = .None
+                box.pending.retain { n => n != ticket }
+            }
+            return .Some(move a)
+        }
         if p.kind == .Document || p.kind == .Save {
             let .Some(a) = move app.PhoneSheets.file(p.handle) else { return .None }
             stop_sheet(q, ticket)
@@ -96,4 +106,24 @@ pub fn poll(q: Queue, ticket: u64) -> Option<ui_shell.jobs.Answer> needs { app.P
         return .Some(.Photos { photos: move photos })
     }
     take(q, ticket)
+}
+
+pub fn scan(q: Queue) -> u64 needs { app.PhoneSheets } {
+    if q.inbox.with_mutex({ mut box => box.sheet.is_some() }) { return 0 }
+    let handle = app.PhoneSheets.scan()
+    if handle == 0 { return 0 }
+    let ticket = reserve(q)
+    q.inbox.with_mutex { mut box => box.sheet = .Some(Presented { ticket, handle, kind: .Camera }) }
+    ticket
+}
+
+pub fn preview_layer(q: Queue) -> Option<ui_shell.cf.Ref> { q.inbox.with_mutex({ mut box => box.layer }) }
+
+pub fn camera_view(q: Queue, camera: Option<ui_shell.camera.Running>) -> bool needs { app.PhoneSheets } {
+    let old = q.inbox.with_mutex({ mut box => std.mem.replace(mut box.layer, .None) })
+    if old is .Some(layer) { app.PhoneSheets.detach(layer) }
+    let .Some(c) = camera else { return true }
+    let .Some(layer) = app.PhoneSheets.attach(c) else { return false }
+    q.inbox.with_mutex { mut box => box.layer = .Some(layer) }
+    true
 }
