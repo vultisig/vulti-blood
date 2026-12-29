@@ -22,7 +22,7 @@ pub fn with_me_msg(mut s: App, m: app.sharing.Msg) -> bool {
         .Leave => if s.sheet == (Sheet.Sharing { sheet: .AskLeave }) { s.sheet = .None; s.todo.push(.Sharing { work: .Leave }) }
         .SaveTo { shared } => if s.sharing.to_shared != shared { s.sharing.to_shared = shared; s.todo.push(.Sharing { work: .SaveTo }) }
         .OpenShared { look } => if s.shared_file() is .Some(f) {
-            if (look && s.words.os.desktop()) || s.items.busy || s.items.looking || s.items.here != f.blob { return true }
+            if (look && !s.words.os.apple()) || s.items.busy || s.items.looking || s.items.here != f.blob { return true }
             s.items.busy = true
             s.items.no_preview = false
             s.error = ""
@@ -88,9 +88,15 @@ fn shared_file_card(s: App, mut v: ui.View<Msg>, label: str, f: vault.entry.File
         plain_row(mut v, "file", app.look.fit(mut v, f.name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.wide(480.0) - 40.0), "", c)
         app.look.wrap(mut v, "size", s.file_size(f.size), app.look.SMALL, c.dim)
         if !here { app.look.wrap(mut v, "away", s.words.with("Not on this device yet. It arrives when {0} has Vulti open", [s.shares_from()]), app.look.CALLOUT, c.dim) }
-        else if s.words.os.desktop() || s.items.no_preview { app.look.wrap(mut v, "none", s.t("No preview. Use Save…"), app.look.CALLOUT, c.dim) }
+        else if !s.words.os.apple() || s.items.no_preview { app.look.wrap(mut v, "none", s.t("No preview. Use Save…"), app.look.CALLOUT, c.dim) }
+        // Android's in-app viewer needs an open library. This card is a
+        // locked search result, so use its existing document picker only.
+        if s.words.os == .Android {
+            phone_camera_action(mut v, "save", s.t("Save…"), here && !s.items.busy && !s.items.looking, false, s.phone_action_pt, c.primary, .None, .Sharing { msg: .OpenShared { look: false } })
+            return
+        }
         v.row("do", ui.Box { min_h: 48.0, align: .Center }) { mut v =>
-            if !s.words.os.desktop() {
+            if s.words.os.apple() {
                 v.row("a", ui.Box { justify: .Center }) { mut v => say_button(s, mut v, "open", "Open", .Link, here && !s.items.busy, c, .Sharing { msg: .OpenShared { look: true } }) }
             }
             v.row("b", ui.Box { justify: .Center }) { mut v => say_button(s, mut v, "save", "Save…", .Link, here && !s.items.busy, c, .Sharing { msg: .OpenShared { look: false } }) }

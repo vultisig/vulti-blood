@@ -17,6 +17,14 @@ cp "$ws/app/screens/wrapped_action.blood" "$here/file_actions.blood" "$here/test
     echo 'fn retry_button(s: App, mut v: ui.View<Msg>, c: app.look.Ink, key: str) {'
     sed -n '/phone_file_action(s, mut v, c, "retry"/p' "$here/preview.blood"
     echo '}'
+    sed -n '/^fn phone_camera_action(/,/^}/p' "$ws/app/screens/camera.blood"
+    echo 'fn shared_button(s: App, mut v: ui.View<Msg>, c: app.look.Ink, here: bool) {'
+    sed -n '/^        if s.words.os == .Android {$/,/^        }$/p' "$ws/app/screens/with_me.blood"
+    echo '}'
+    echo 'struct Attachment { blob: str = "local" }'
+    echo 'fn blocked_shared(s: App, look: bool) -> bool { let f = Attachment {}'
+    sed -n '/^            if (look && /p' "$ws/app/screens/with_me.blood"
+    echo '    false }'
     echo 'fn imports(s: App) -> Vec<Choice> { let out: Vec<Choice> = []'
     sed -n '/^                let imports = /,/^                if .*Take Photo/p' "$ws/app/screens/menus.blood"
     echo 'move out }'

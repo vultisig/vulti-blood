@@ -146,6 +146,12 @@ printed text or cards. Run `sh android/ui_shell/tests/licence.sh "$W" [scratch-p
 for synthetic upright, sideways, blank and stale results. Check the
 actual picker and a synthetic licence on Android separately.
 
+On a shared file found from locked Get, Android offers Save… through the
+system document picker. The in-app viewer requires an open library and
+the Android host has no Quick Look provider. Check that Save… stays
+disabled until the file is local, cancellation is silent, and a stale
+Open command cannot start a preview.
+
 Open on the file detail page keeps previews inside the app. Text uses
 a read-only secret field. Back and Next move through long text in
 slices of up to 32 KiB of UTF-8, with a new scroll position and page
