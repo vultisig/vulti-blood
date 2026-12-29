@@ -1497,3 +1497,21 @@ the expected failed oversized send and no connect calls.
 Patched Linux Blood 0.0.25 passed all fourteen worker cases in native
 debug and release. The preceding real bquic source check still covers
 these production files, which are unchanged by this test.
+
+## Exclusive framed streams
+
+FramePort.open now claims one reader and writer pair under the node
+lease. Each ticket generation can succeed once. This prevents two
+established sessions from splitting a single stream between readers.
+Zero capacity leaves the stream available. A failed thread launch
+after claiming closes the affected stream so a later session cannot
+inherit a partial frame.
+
+The new stream/run.sh --workers mode runs the node, stream and server
+tests together. It covers racing claims, duplicate opens, a denied
+thread launch, cancellation, normal close and reuse of a one-slot node.
+Only the temporary test workspace grants the stream tests localhost
+socket access. The paired workers still use synthetic QUIC owners.
+
+Patched Linux Blood 0.0.25 passed all 98 combined cases in both
+native modes. The source graph check passed against vendored bquic.

@@ -40,6 +40,13 @@ printf 'Workspace { toolchain: "0.0.25", members: ["node", "quic", "stream"] }\n
 # The optional integration uses two ephemeral loopback ports. Only this
 # disposable workspace gives the stream test target a Net capability.
 target=iroh_stream
+# Include node and stream regressions in the same compiler invocation.
+combined=0
+if [ "${1:-}" = --workers ]; then
+    combined=1
+    shift
+    set -- --server iroh_node iroh_stream "$@"
+fi
 if [ "${1:-}" = --loopback ] || [ "${1:-}" = --server ]; then
     if [ "$1" = --server ]; then target=iroh_server; fi
     shift
@@ -57,7 +64,7 @@ if [ "${1:-}" = --loopback ] || [ "${1:-}" = --server ]; then
             cmp api fake
         done
     done
-    if [ "$target" = iroh_stream ]; then
+    if [ "$target" = iroh_stream ] || [ "$combined" = 1 ]; then
         cp "$here"/../datagram/bridge_tests.blood stream/
         sed -i 's/test_caps: \[.Scheduler\]/test_caps: [.Scheduler, .Net]/; /test_caps:/a\    test_deps: [Dep { name: "iroh_datagram", source: .Path { path: "../datagram" }, caps: [.Net, .Clock, .Fs], allow_ffi: true }]' stream/package.blood
     fi

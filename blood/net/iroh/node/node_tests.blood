@@ -280,3 +280,26 @@ test "worker capacity includes unprocessed dials and respects the node limit" {
         assert n.end().is_empty() && !n.has_slot(2)
     }
 }
+
+test "only one frame reader can claim a ticket and a reused slot starts unclaimed" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let n = Node.open(1)
+        defer { let _ = n.end() }
+        let .Some(id) = n.dial() else { assert false; return }
+        assert !id.claim_frames() && id.connected()
+        scope {
+            let first = fork { id.claim_frames() }
+            let second = fork { id.claim_frames() }
+            let a = std.tasks.Task.join_ok(move first)
+            let b = std.tasks.Task.join_ok(move second)
+            assert a != b
+        }
+        assert !id.claim_frames() && id.close()
+        let .Some(next) = n.incoming() else { assert false; return }
+        assert !id.claim_frames() && !next.claim_frames()
+        assert n.accept_for(0) == .Ready { id: next }
+        assert next.claim_frames() && !next.claim_frames() && next.close()
+        let .Some(last) = n.dial() else { assert false; return }
+        assert last.connected() && last.writable(true) && !last.claim_frames()
+    }
+}

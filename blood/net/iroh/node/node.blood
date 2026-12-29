@@ -21,7 +21,7 @@ pub fn Ticket.kind(id: Ticket) -> Kind { id.kind }
 pub fn Ticket.node(id: Ticket) -> Node { id.owner }
 
 priv enum State { Dialling, Preparing, Queued, Open }
-priv struct Slot { id: Ticket, state: State, write_closed: bool = false }
+priv struct Slot { id: Ticket, state: State, write_closed: bool = false, framed: bool = false }
 
 priv linear struct Book {
     limit: u64
@@ -131,6 +131,24 @@ pub fn Ticket.ready(id: Ticket) -> bool needs { std.sys.Clock } {
     for s in b.slots { if s.id == id && s.state is .Open { found = true; break } }
     std.hot.box_restore(move lease, move b)
     found
+}
+
+/// Claim one framed reader/writer pair for this generation of an open
+/// stream. The claim ends with the ticket. Never transfer a partially
+/// consumed frame to a second reader, even after a failed task launch.
+pub fn Ticket.claim_frames(id: Ticket) -> bool needs { std.sys.Clock } {
+    let .Some((lease, b)) = id.owner.take() else { return false }
+    let claimed = false
+    for slot in mut b.slots {
+        if slot.id != id { continue }
+        if slot.state is .Open && !slot.write_closed && !slot.framed {
+            slot.framed = true
+            claimed = true
+        }
+        break
+    }
+    std.hot.box_restore(move lease, move b)
+    claimed
 }
 
 /// Called for either local cancellation or the worker observing a close.

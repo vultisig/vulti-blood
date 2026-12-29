@@ -471,8 +471,18 @@ test "the app session owns two real workers across a one byte pump and joins on 
             let .Some(id) = node.reserve_incoming(.Sync) else { assert false; return }
             assert p.register(id) && id.offer_incoming()
             let conn = iroh_node.app_accept(b, h, 1)
+            // Reject invalid setup without claiming the handle.
+            match move FrameSession.open(hub, b, conn, 0) {
+                .Some(extra) => { let _ = extra.close(); assert false },
+                .None => {},
+            }
             let .Some(s) = FrameSession.open(hub, b, conn, 2) else { assert false; return }
-            assert s.next().is_none() && !s.done()
+            // A duplicate must not launch competing readers or end the winner.
+            match move FrameSession.open(hub, b, conn, 2) {
+                .Some(extra) => { let _ = extra.close(); assert false },
+                .None => {},
+            }
+            assert s.next().is_none() && !s.done() && p.registered(id)
             assert s.send([2u8, 3]) == .Queued
             s.finish()
             let bytes: Vec<u8> = []
@@ -494,7 +504,7 @@ test "the app session owns two real workers across a one byte pump and joins on 
             let clean = s.close()
             assert ready && clean && ended is .Some(.End)
             let .Some(.Frame { bytes: data }) = reply else { assert false; return }
-            assert data == [7] && !p.registered(id) && node.live()
+            assert data == [7] && !p.registered(id) && !id.claim_frames() && node.live()
 
             let .Some(second) = node.reserve_incoming(.Qr) else { assert false; return }
             assert p.register(second) && second.offer_incoming()
@@ -505,6 +515,14 @@ test "the app session owns two real workers across a one byte pump and joins on 
             other.abort()
             let drained = other.close()
             assert !drained && work is .Send { .. } && !p.registered(second) && node.live()
+            let .Some(third) = node.reserve_incoming(.Qr) else { assert false; return }
+            assert p.register(third) && third.offer_incoming()
+            let fresh = iroh_node.app_accept(b, h, 0)
+            assert !second.claim_frames() && fresh != handle
+            let .Some(reused) = FrameSession.open(hub, b, fresh, 1) else { assert false; return }
+            reused.abort()
+            let _ = reused.close()
+            assert !p.registered(third) && node.live()
         }
         assert hub.close()
     }
@@ -527,6 +545,18 @@ test "a denied app worker launch returns the stream slot" {
                 .None => {},
             }
             assert iroh_node.app_stream(b, conn).is_none() && !p.registered(id) && node.live()
+            // The denied launch closed only its own ticket. The same node
+            // has room for a fresh generation and an independent claim.
+            let .Some(next) = node.reserve_incoming(.Sync) else { assert false; return }
+            assert p.register(next) && next.offer_incoming()
+            let fresh = iroh_node.app_accept(b, h, 1)
+            assert fresh != conn && !id.claim_frames()
+            let .Some((port, reader, writer)) = iroh_stream.FramePort.open(b, fresh, 1) else { assert false; return }
+            port.abort()
+            reader.release()
+            writer.release()
+            port.close()
+            assert !p.registered(next) && node.live()
         }
         assert hub.close()
     }
