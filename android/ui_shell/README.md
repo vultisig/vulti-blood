@@ -62,9 +62,11 @@ Android import reader against synthetic short, exact-limit, oversized and
 stalled input streams.
 
 Hold an already focused Blood text field to offer Paste. Selecting it
-uses the same toolkit edit path as keyboard paste. The Android shell
-discards the offer when focus, field generation, keyboard mode or lock
-state changes. Custom text controls still use the keyboard. Run
+uses the same toolkit edit path as keyboard paste. Public item fields
+and plain notes drawn by the shared form use their normal typing action
+after a fresh focus check. Held and masked custom values are excluded.
+The Android shell discards the offer when focus, field generation,
+keyboard mode or lock state changes. Run
 `sh android/ui_shell/tests/idle.sh [scratch-parent]` with the Android
 toolkit settings to exercise the idle and Paste policies and a recording
 clipboard. Check menu placement, the keyboard and TalkBack on a device.

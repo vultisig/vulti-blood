@@ -6,8 +6,21 @@ fn Surface.typing(v: Surface) -> u32 { v.mode }
 struct Open { live: bool = true }
 fn Open.there(o: Open) -> bool { o.live }
 struct Rows { menu: Option<u64> = .None }
-struct Items { rows: Rows = Rows {} }
-struct App { menu: u64 = 0, items: Items = Items {}, open: Open = Open {} }
+struct Items { rows: Rows = Rows {}, typing: Option<u64> = .None }
+const NOTES: u64 = 1
+const ITEM: u64 = 2
+const TYPED: u64 = 3
+struct Typed { held: bool = false }
+fn Typed.is_held(t: Typed) -> bool { t.held }
+fn App.secure_now(s: App, at: u64) -> bool { s.secure }
+fn App.field_id(s: App, at: u64) -> ui.Id { ui.Id { bits: at } }
+enum Msg { Type { at: u64, text: str } }
+fn say_to(mut d: Droid, move m: Msg) {
+    let .Type { at, text } = move m
+    assert d.front.s.items.typing == .Some(at) && text == "synthetic"
+    d.view.inner.window.routes += 1
+}
+struct App { typed: Vec<Typed> = [], secure: bool = false, menu: u64 = 0, items: Items = Items {}, open: Open = Open {} }
 struct Front {
     presence: Presence = .Visible
     paste: Option<PasteOffer> = .None
@@ -73,5 +86,47 @@ test "Back, a drag, a release outside and a blur dismiss Paste without reading" 
         if n == 3 { let _ = touch(mut d, ui.engine.EV_BLUR, 0) }
         paste_chosen(mut d, 1, 30)
         assert d.view.inner.window.reads == 0 && d.front.paste.is_none()
+    }
+}
+
+fn custom(at: u64) -> Droid {
+    let d = Droid {}
+    d.view.mode = 0
+    d.view.inner.window.focus = at
+    d.view.inner.window.field = at
+    d.front.s.typed = [Typed {}, Typed {}, Typed {}]
+    d.front.s.items.typing = .Some(at)
+    move d
+}
+
+test "a deliberate choice pastes into the same plain note or public item field only" {
+    for at in [NOTES, ITEM] {
+        let d = custom(at)
+        assert offer_paste(mut d, Finger { a: 32, b: 0, since: 0 })
+        assert touch(mut d, ui.engine.EV_UP, 32)
+        assert touch(mut d, ui.engine.EV_DOWN, 1600)
+        assert touch(mut d, ui.engine.EV_UP, 1600)
+        paste_chosen(mut d, 9, 10)
+        paste_chosen(mut d, 9, 20)
+        assert d.view.inner.window.routes == 1 && d.view.inner.window.reads == 0
+    }
+}
+
+test "changing a custom field, locking, masking or switching editor drops the offer before reading" {
+    for n in 0..7 {
+        let d = custom(ITEM)
+        assert offer_paste(mut d, Finger { a: 32, b: 0, since: 0 })
+        assert touch(mut d, ui.engine.EV_UP, 32)
+        assert touch(mut d, ui.engine.EV_DOWN, 1600)
+        assert touch(mut d, ui.engine.EV_UP, 1600)
+        if n == 0 { d.front.s.typed[ITEM].held = true }
+        if n == 1 { d.front.s.secure = true }
+        if n == 2 { d.front.s.items.typing = .Some(NOTES) }
+        if n == 3 { d.front.s.items.typing = .Some(TYPED) }
+        if n == 4 { d.front.s.open.live = false }
+        if n == 5 { d.view.mode = ui.android.TYPING_TEXT }
+        if n == 6 { d.view.inner.window.generation += 1 }
+        paste_chosen(mut d, 99, 10)
+        assert d.view.inner.window.routes == 0 && d.front.paste.is_none()
     }
 }
