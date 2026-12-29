@@ -229,9 +229,22 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
             if d.front.presence != .Visible { d.front.s.rang = false; d.front.advance() }
         }
     } else if ev.kind == ui.android.EV_EDGES {
-        if ui.android.Edges.decode(text) is .Some(e) { d.front.edge = e.combined(); d.front.sized = true }
+        if ui.android.Edges.decode(text) is .Some(e) {
+            let next = e.combined()
+            if next != d.front.edge { d.front.finger = .None }
+            d.front.edge = next
+            d.front.sized = true
+        }
     } else {
-        if ev.kind == ui.engine.EV_RESIZE { d.front.w = ev.a.to_f32() / 16.0; d.front.h = ev.b.to_f32() / 16.0; d.front.sized = true }
+        if ev.kind == ui.engine.EV_RESIZE {
+            let w = ev.a.to_f32() / 16.0
+            let hgt = ev.b.to_f32() / 16.0
+            // Do not synthesize a long press over a different row after reflow.
+            if w != d.front.w || hgt != d.front.h { d.front.finger = .None }
+            d.front.w = w
+            d.front.h = hgt
+            d.front.sized = true
+        }
         if person_input(d.front.presence, ev) { d.front.touched = app.phone.since_start_ms() }
         // What a finger does. The view says SCROLL or MOVE only once it has gone further than a tap may.
         if ev.kind == ui.engine.EV_DOWN {
@@ -301,8 +314,13 @@ fn person_input(presence: Presence, ev: ui.engine.HostEvent) -> bool {
 }
 
 fn Front.visible(mut f: Front, shown: bool) {
-    if shown { f.presence = .Visible }
-    else if f.presence == .Visible { f.presence = .Deferred }
+    if shown { f.presence = .Visible; return }
+    // A system prompt may hide us before a pointer up. Never reopen a
+    // row menu or restore a previous field on the first frame back.
+    f.finger = .None
+    f.had = .None
+    f.back = .None
+    if f.presence == .Visible { f.presence = .Deferred }
 }
 
 /// Apply the usual background policy exactly once per absence. Only a
