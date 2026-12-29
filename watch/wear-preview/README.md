@@ -33,7 +33,7 @@ for rotary input. The preview workspace stages the Android shield drawable.
 ## Linux checks
 
 Use the matching Blood 0.0.25 compiler, std store and local toolkit clone.
-The source workspace defaults to toolkit commit `4e5b53af`. These checks
+The source workspace defaults to toolkit commit `76356bef`. These checks
 do not require an Android SDK, an APK, credentials or a device.
 
 ```sh
