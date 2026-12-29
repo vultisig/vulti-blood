@@ -240,8 +240,14 @@ pub fn EndpointOwner.node(o: EndpointOwner) -> iroh_node.Node { o.node }
 pub fn EndpointOwner.slots(o: EndpointOwner) -> u64 { o.slots }
 pub fn EndpointOwner.next(o: EndpointOwner) -> Command needs { std.sys.Clock } { o.hub.next(o.node) }
 
+/// Wake all app operations immediately on a terminal transport fault.
+/// Keep the exclusive worker slot until close releases the actual port.
+pub fn EndpointOwner.abort(o: EndpointOwner) needs { std.sys.Clock } {
+    provide { QueuedOwner(o.hub), PumpWorker } { iroh_node.shut(o.node) }
+}
+
 pub fn EndpointOwner.close(move o: EndpointOwner) needs { std.sys.Clock } {
+    o.abort()
     let EndpointOwner { hub, node, .. } = move o
-    provide { QueuedOwner(hub), PumpWorker } { iroh_node.shut(node) }
     hub.return_slot(node)
 }

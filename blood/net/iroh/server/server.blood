@@ -89,6 +89,7 @@ pub fn Server.sweep(mut s: Server) -> Vec<(bquic.ConnId, bquic.Stream)> needs { 
 /// unchanged. Only an idle turn may park. Treat I/O faults as terminal.
 pub fn Server.step(mut s: Server, mut e: bquic.Endpoint, wait_ns: u64) -> Turn needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError } {
     if !s.owner.node().live() { return .Stopped }
+    errdefer s.abort()
     // Give the socket a non-parking turn between control requests, even
     // when the app keeps submitting network changes or fresh dials.
     let busy = s.after_control
@@ -129,11 +130,13 @@ pub fn Server.step(mut s: Server, mut e: bquic.Endpoint, wait_ns: u64) -> Turn n
         if output.is_none() {
             // Continuous client writes must not starve the shared socket.
             let result = s.io.server(mut e, 0)?
+            if result.socket_error || result.fault.is_some() { s.abort() }
             return .Unrouted { work, result, input }
         }
         busy = true
     }
     let result = s.io.server(mut e, if busy || input { 0u64 } else { wait_ns })?
+    if result.socket_error || result.fault.is_some() { s.abort() }
     .Io { result, input, output }
 }
 
@@ -173,3 +176,7 @@ fn bind_socket(hub: iroh_stream.Hub, node: iroh_node.Node, address: std.sys.Sock
     let .Some(owner) = claim else { io.close(); return .None }
     .Some(Socket { owner: move owner, io: move io })
 }
+
+/// Cancel the node on a terminal owner error. Still call close to
+/// dispose of the port. Safe after application shutdown or a lost race.
+pub fn Server.abort(s: Server) needs { std.sys.Clock } { s.owner.abort() }

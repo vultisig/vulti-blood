@@ -47,6 +47,7 @@ pub fn Client.sweep(mut s: Client) -> Vec<bquic.Stream> needs { std.sys.Clock } 
 /// driver alone owns expiry. Stop on Closed, socket errors or faults.
 pub fn Client.step(mut s: Client, mut c: bquic.Connection, wait_ns: u64) -> ClientTurn needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError } {
     if !s.owner.node().live() { return .Stopped }
+    errdefer s.abort()
     let busy = s.after_control
     s.after_control = false
     if !busy {
@@ -59,7 +60,8 @@ pub fn Client.step(mut s: Client, mut c: bquic.Connection, wait_ns: u64) -> Clie
     }
     if c.event() is .Some(event) {
         let handled = s.routes.event(mut c, event)
-        if !handled || event is .Closed { .. } { return .Event { event } }
+        if event is .Closed { .. } { s.abort(); return .Event { event } }
+        if !handled { return .Event { event } }
         busy = true
     }
     let quantum = s.quantum
@@ -76,12 +78,14 @@ pub fn Client.step(mut s: Client, mut c: bquic.Connection, wait_ns: u64) -> Clie
     if target is .Some(id) {
         if !s.routes.has(id) {
             let result = s.io.client(mut c, 0)?
+            if result.socket_error || result.fault.is_some() { s.abort() }
             return .Unrouted { work, result, input }
         }
         output = .Some(s.routes.output(mut c, work))
         busy = true
     }
     let result = s.io.client(mut c, if busy || input { 0u64 } else { wait_ns })?
+    if result.socket_error || result.fault.is_some() { s.abort() }
     .Io { result, input, output }
 }
 
@@ -90,3 +94,7 @@ pub fn Client.close(move s: Client) needs { std.sys.Net, std.sys.Poll, std.sys.C
     io.close()
     owner.close()
 }
+
+/// Cancel the node on a terminal owner error. Still call close to
+/// dispose of the port. Safe after application shutdown or a lost race.
+pub fn Client.abort(s: Client) needs { std.sys.Clock } { s.owner.abort() }

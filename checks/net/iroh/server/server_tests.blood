@@ -216,3 +216,87 @@ test "client and server workers carry both app handles through a loopback exchan
         assert hub.close()
     }
 }
+
+test "a client close retires accepted handles and pending dials before socket disposal" {
+    provide { std.sys.Host } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 2, per_stream: 1, total: 2, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let node = iroh_node.start(2)
+            let .Some(tx) = Client.bind(hub, node, std.sys.SocketAddr.localhost(0), 1)? else { assert false; return }
+            defer tx.close()
+            let b = iroh_node.app_open()
+            defer iroh_node.app_close(b)
+            let h = iroh_node.app_attach(b, node)
+            let c = bquic.synthetic(move [], 1, false)
+            defer c.release()
+            c.post(.Opened { stream: bquic.sample(1) })
+            let .Event { event } = tx.step(mut c, 0)? else { assert false; return }
+            assert tx.admit(event, .Qr, true).is_some()
+            let conn = iroh_node.app_accept(b, h, 0)
+            assert conn != 0 && iroh_node.app_is_direct(b, conn)
+            let .Some(pending) = iroh_node.begin(node, "loop.invalid", .Sync) else { assert false; return }
+            let .Control { command } = tx.step(mut c, 0)? else { assert false; return }
+            assert command is .Dial { .. }
+            c.post(.Closed { cause: .Test })
+            let .Event { event: closed } = tx.step(mut c, 0)? else { assert false; return }
+            assert closed is .Closed { .. } && !node.live() && !hub.close()
+            assert pending.wait_connected(0) is .Closed
+            let bytes: Vec<u8> = [0]
+            assert iroh_node.app_read(b, conn, mut bytes) == -1
+            assert !iroh_node.app_is_direct(b, conn) && !iroh_node.app_write(b, conn, [2u8])
+            assert iroh_node.app_accept(b, h, 0) == 0
+            tx.abort()
+            let stopped = tx.step(mut c, 0)?
+            assert stopped is .Stopped
+        }
+        assert hub.close()
+    }
+}
+
+test "a failed UDP send releases an app writer stalled behind a full queue" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 1, per_stream: 1, total: 1, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let node = iroh_node.start(1)
+            let .Some(rx) = Server.bind(hub, node, std.sys.SocketAddr.localhost(0), 1)? else { assert false; return }
+            defer rx.close()
+            let b = iroh_node.app_open()
+            defer iroh_node.app_close(b)
+            let h = iroh_node.app_attach(b, node)
+            let e = bquic.server(bquic.conn_id(11), bquic.synthetic(move [], 0, false))
+            defer e.release()
+            e.connection.post(.Opened { stream: bquic.sample(0) })
+            let .Event { id, event } = rx.step(mut e, 0)? else { assert false; return }
+            assert rx.admit(mut e, id, event, .Sync, true).is_some()
+            let conn = iroh_node.app_accept(b, h, 1)
+            assert conn != 0
+            // A synthetic datagram larger than UDP permits. The local
+            // kernel rejects it before transmission, even on loopback.
+            e.connection.peer = .Some(std.sys.SocketAddr.localhost(rx.local_port()?))
+            for _ in 0..65_536 { e.connection.sent.push(7) }
+            e.connection.finishes = 1
+            let .Some(p) = hub.pump(node) else { assert false; return }
+            let .Some(signal) = p.arm() else { assert false; return }
+            scope {
+                let writer = fork {
+                    provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+                        iroh_node.app_write(b, conn, [1u8, 2])
+                    }
+                }
+                let queued = signal.wait(3_000_000_000)
+                let answer = rx.step(mut e, 0) ?? Turn.Stopped
+                let aborted = !node.live()
+                // Always release the child, even if fault propagation regresses.
+                rx.abort()
+                let accepted = std.tasks.Task.join_ok(move writer)
+                assert queued && aborted && !accepted
+                let .Io { result, output, .. } = answer else { assert false; return }
+                assert output == .Some(.Blocked) && result.sent == 0 && result.fault is .Some(.Failed { .. })
+            }
+            assert !hub.close() && !iroh_node.app_write(b, conn, [3u8])
+            let stopped = rx.step(mut e, 0)?
+            assert stopped is .Stopped
+        }
+        assert hub.close()
+    }
+}
