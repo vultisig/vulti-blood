@@ -42,6 +42,16 @@ static void keep(Eye *e, const uint8_t *top, ptrdiff_t pitch, uint32_t w, uint32
     ReleaseSRWLockExclusive(&e->one); SetEvent(e->fresh); if (e->bell) SetEvent(e->bell);
 }
 static bool stopped(Eye *e) { return InterlockedCompareExchange(&e->stop, 0, 0) != 0; }
+// A dead stream has no last photo. Drop it before driver shutdown can block.
+static void lost(Eye *e) {
+    AcquireSRWLockExclusive(&e->one);
+    InterlockedExchange(&e->stop, 1);
+    if (e->px) { SecureZeroMemory(e->px, e->cap); free(e->px); e->px = NULL; }
+    e->cap = e->w = e->h = 0;
+    ReleaseSRWLockExclusive(&e->one);
+    SetEvent(e->fresh);
+    if (e->bell) SetEvent(e->bell);
+}
 static int32_t why(HRESULT h) { return h == E_ACCESSDENIED ? NOT_ALLOWED : FAILED_; }
 
 typedef struct { DWORD i; uint32_t w, h; bool slow; } Mode;
@@ -103,6 +113,7 @@ static void real(Eye *e) {
         if (SUCCEEDED(h) && (f & (MF_SOURCE_READERF_ERROR | MF_SOURCE_READERF_ENDOFSTREAM))) h = E_FAIL; if (SUCCEEDED(h) && (f & MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED)) h = shape_of(r, &sh);
         if (SUCCEEDED(h) && x) take(e, x, &sh); if (x) IMFSample_Release(x); if (e->seq) told(e, RUNS); else if (GetTickCount64() > end) h = E_FAIL;
     }
+    if (e->seq && !stopped(e)) lost(e);
     told(e, why(h));
 out:
     if (r) IMFSourceReader_Release(r); if (s) { IMFMediaSource_Shutdown(s); IMFMediaSource_Release(s); } if (up) mf.down();
@@ -127,21 +138,29 @@ uint64_t vk_open(int32_t bell, int32_t *went, uint64_t one) {
 }
 // The next picture that was not looked at yet, red first, after at most `ms`: its size in `out`, or 0. With no room it is only said how much is needed.
 int64_t vk_look(uint64_t at, uint32_t ms, uint32_t *size, uint64_t two, uint8_t *out, uint64_t cap) {
-    Eye *e = (Eye *)(uintptr_t)at; if (two != 2) return 0; if (e->looked == e->seq) WaitForSingleObject(e->fresh, ms); int64_t r = 0; AcquireSRWLockShared(&e->one);
+    Eye *e = (Eye *)(uintptr_t)at; if (two != 2) return 0;
+    AcquireSRWLockShared(&e->one);
+    bool wait = e->looked == e->seq;
+    ReleaseSRWLockShared(&e->one);
+    if (wait) WaitForSingleObject(e->fresh, ms);
+    int64_t r = 0; AcquireSRWLockExclusive(&e->one);
     if (e->px && e->looked != e->seq) {
         uint64_t n = (uint64_t)e->w * e->h * 4u; r = (int64_t)n; size[0] = e->w; size[1] = e->h;
         if (cap >= n) { for (uint64_t i = 0; i < n; i += 4) { out[i] = e->px[i + 2]; out[i + 1] = e->px[i + 1]; out[i + 2] = e->px[i]; out[i + 3] = 255; } e->looked = e->seq; }
     }
-    ReleaseSRWLockShared(&e->one); return r;
+    ReleaseSRWLockExclusive(&e->one); return r;
 }
 // The window's thread: its picture is to be in that window, or (0) in none any more.
 int32_t vk_view(uint64_t at, uint64_t window) { Eye *e = (Eye *)(uintptr_t)at; e->window = window; e->shown = 0; return window != 0; }
 void vk_blank(uint64_t window) { if (window) blood_ui_clear_external_texture(window, SLOT); }
 // The window's thread, in each turn: the newest picture, as in a mirror.
-void vk_show(uint64_t at) {
-    Eye *e = (Eye *)(uintptr_t)at; uint8_t *b = NULL; uint32_t w = 0, h = 0; if (!e->window) return; AcquireSRWLockShared(&e->one);
+int32_t vk_show(uint64_t at) {
+    Eye *e = (Eye *)(uintptr_t)at; uint8_t *b = NULL; uint32_t w = 0, h = 0; if (!e->window) return !stopped(e);
+    AcquireSRWLockShared(&e->one);
+    if (stopped(e)) { ReleaseSRWLockShared(&e->one); return 0; }
     if (e->px && e->shown != e->seq && (b = malloc((size_t)e->w * e->h * 4u))) { w = e->w; h = e->h; const uint32_t *s = (const uint32_t *)e->px; uint32_t *d = (uint32_t *)b; for (uint32_t y = 0; y < h; y++, s += w, d += w) for (uint32_t x = 0; x < w; x++) d[x] = s[w - 1u - x]; e->shown = e->seq; }
-    ReleaseSRWLockShared(&e->one); if (!b) return; size_t n = (size_t)w * h * 4u; blood_ui_upload_external_pixels(e->window, SLOT, b, n, w, h, w * 4u, 1); SecureZeroMemory(b, n); free(b);   // 1: blue first
+    ReleaseSRWLockShared(&e->one); if (!b) return 1; size_t n = (size_t)w * h * 4u; blood_ui_upload_external_pixels(e->window, SLOT, b, n, w, h, w * 4u, 1); SecureZeroMemory(b, n); free(b);   // 1: blue first
+    return 1;
 }
 // The shutter borrows the latest unmirrored picture, independently of the
 // reader's sequence. Blood supplies the memory and encodes the PNG.

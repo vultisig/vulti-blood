@@ -29,3 +29,13 @@ test "Windows camera ignores stale scans and preserves an unread indicator" {
     assert !offer(mut s, 9, "late")
     assert receive(mut s, 9, false) is .No
 }
+
+test "a disconnected Windows camera stops pending codes without ending a newer stream" {
+    let s = Seen { at: 71 }
+    assert offer(mut s, 71, "fixture")
+    assert receive(mut s, 70, false, false) is .No && !s.end
+    assert receive(mut s, 71, false, false) is .Failed && s.end
+    assert receive(mut s, 71, false) is .No
+    assert !offer(mut s, 71, "late")
+    assert s.text.is_none()
+}
