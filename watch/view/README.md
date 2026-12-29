@@ -47,15 +47,18 @@ sh watch/view/workspace.sh "$W"
 ```
 
 The tests use a fake shell and outline text on round and rectangular
-displays. The rectangular fixture is a layout check only. Native watchOS
+displays. The rectangular fixture checks layout and tap dispatch. Native watchOS
 hosting, device rendering, localized measurements, accessibility and
 crown input still need platform checks.
 
 ## Presentation checks on Linux
 
 Patched Blood 0.0.25 at `f81cf33e` with std `e480e909` passed all seven
-layout tests in debug and release. The standalone Activity passed 18
-lifecycle checks. A synthetic gallery rendered the five Wear fixtures
+layout tests, seven view tests and five Wear fixture tests in both
+debug and release. A press at either former button center had no effect.
+Only releasing the centered button accepted the current invitation.
+Changing the invitation or moving the target during a press invalidated
+the tap. The standalone Activity passed 18 lifecycle checks. A synthetic gallery rendered the five Wear fixtures
 with the Linux toolkit at `20314d4b`. The top row used 320 × 320 logical
 points, round insets and larger text. The lower row used 320 × 180
 points with default text. The host recorded 50 strokes and zero images.
@@ -66,3 +69,18 @@ The old gallery failed the new color check because it used the same white
 shield in every state. The Linux render used the same drawing code before
 `status_icon` became public for the web demo. These checks do not exercise
 a paired watch or native watchOS host.
+
+## Which code runs on each watch
+
+The paired [watchOS](../../reports/watch/plan.md) and
+[Wear OS](../../reports/wear/plan.md) core experiments still use the
+existing SwiftUI and Kotlin screens and app logic. The standalone
+[Wear preview](../wear-preview/README.md) uses a Java Activity with a
+Blood view and synthetic events. Its host has no phone connection.
+
+The web demo reuses the Blood status drawing code. Its invitation and
+stop confirmation are simulations. The separate watchOS simulator
+compile check needs Apple's Watch Simulator SDK. Before replacing either
+paired screen, verify native lifecycle, accessible names, safe insets,
+rotary or crown input, dismissal, loss of eligibility and stale taps
+on that platform with synthetic data.
