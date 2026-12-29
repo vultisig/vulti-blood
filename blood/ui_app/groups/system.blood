@@ -54,6 +54,7 @@ pub struct State {
     /// Docs, Privacy, Terms and the version (screens/d_docs.blood); the browsers here (screens/d_browsers.blood).
     about: About = About {}
     browsers: Browsers = Browsers {}
+    settings_text: SettingsText = SettingsText {}
     /// Changes that helpers asked for, while they are saved (screens/d_work.blood).
     telling: Vec<Telling> = []
     /// The vault's version at the last whole turn: another since, and there is one more to come.

@@ -78,6 +78,15 @@ and Page Down. Verify that a focused native editor retains those keys
 and the system Home key still belongs to Android. The host check in
 `sh "$BLOOD_SRC/pkg/ui/android/tests/navigation.sh"` uses a JDK only.
 
+On Android the AutoFill row in Settings uses separate text sizes for the
+title and instruction. Its button and the adjacent Help button each keep
+at least 48 dp of height. The Docs, Privacy, Terms and topic links also
+wrap at the phone's text size. Offline, Try again and Open in browser
+stay within the page margins. On a test device, switch text sizes while
+pressing a row and check that the old press is cancelled. In the new
+layout each row should open its own destination. The headless cases are
+in `blood/ui_app/tests/settings_text_tests.blood`.
+
 Android reports disabled animations when the view attaches or regains focus.
 The app and AutoFill sheet then snap to their final positions, including
 fades and scrolling. Re-enabling animations restores the toolkit defaults.
