@@ -25,9 +25,13 @@ static NSString *const Name = @"Vulti Blood Screens";     // blood/ui_app/core/o
     // A folder of the test's own, beside where the app's will be: its keys are software's, in a file.
     NSString *home = [NSString stringWithFormat:@"%@/Library/Application Support/%@/test", NSHomeDirectory(), Name];
     NSDictionary *info = NSBundle.mainBundle.infoDictionary;
-    NSString *begun = [NSString stringWithFormat:@"%@\n%@\n%@\n%@\n%@ (%@)", home, NSBundle.mainBundle.resourcePath,
+    NSString *mode = @"";
+#ifdef VB_DRIVE
+    if (getenv("VB_SCRIPT")) mode = @"\nscript";
+#endif
+    NSString *begun = [NSString stringWithFormat:@"%@\n%@\n%@\n%@\n%@ (%@)%@", home, NSBundle.mainBundle.resourcePath,
                        NSLocale.preferredLanguages.firstObject ?: @"en", dark ? @"dark" : @"light",
-                       info[@"CFBundleShortVersionString"] ?: @"?", info[@"CFBundleVersion"] ?: @"?"];
+                       info[@"CFBundleShortVersionString"] ?: @"?", info[@"CFBundleVersion"] ?: @"?", mode];
     BloodView *view = [[BloodView alloc] initWithState:[begun dataUsingEncoding:NSUTF8StringEncoding]];
     _blood = view;
     self.view = view;

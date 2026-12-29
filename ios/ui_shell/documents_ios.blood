@@ -7,6 +7,7 @@ extern service DocumentKit {
     @objc_class("UTType") fn type_class() -> objc.ObjcClass
     @objc("typeWithIdentifier:") fn kind(c: objc.ObjcClass, s: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
     @objc("initForOpeningContentTypes:asCopy:") fn open(o: ui_shell.cf.Ref, types: ui_shell.cf.Ref, copy: bool) -> Option<ui_shell.cf.Own>
+    @objc("initForExportingURLs:asCopy:") fn save(o: ui_shell.cf.Ref, urls: ui_shell.cf.Ref, copy: bool) -> Option<ui_shell.cf.Own>
     @c_symbol("vulti_ios_document_cancel") fn cancel_fn() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>
     @objc_class("NSFileCoordinator") fn coordinator() -> objc.ObjcClass
     @objc_class("NSFileAccessIntent") fn intent() -> objc.ObjcClass
@@ -28,7 +29,7 @@ pub fn document_cancel(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _picker: u64) 
     provide { std.Unsafe } { provide { objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch } { picked(word_of(this), 0) } }
 }
 
-struct Document { delegate_box: u64, most: u64, progress: Option<ui_shell.cf.Ref> = .None, slot: u64 = 0 }
+struct Document { saving: bool, delegate_box: u64, most: u64, progress: Option<ui_shell.cf.Ref> = .None, slot: u64 = 0 }
 struct DocumentResult { answer: Option<ui_shell.jobs.Answer> = .None }
 
 fn document_types(kind: ui_shell.panel.Kind) -> Vec<str> {
@@ -50,9 +51,25 @@ fn document_begin(kind: ui_shell.panel.Kind, most: u64) -> u64 needs { DocumentK
         if DocumentKit.kind(DocumentKit.type_class(), text.lend()) is .Some(t) { Kit.push(types.lend(), t) }
     }
     if Kit.count(types.lend()) == 0 { return 0 }
-    let .Some(method) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64) -> ()>(Kit.picked_fn()) else { return 0 }
-    let .Some(cancel) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>(DocumentKit.cancel_fn()) else { return 0 }
     let .Some(picker) = DocumentKit.open(Kit.alloc(DocumentKit.picker()), types.lend(), false) else { return 0 }
+    document_present(parent, move picker, most, false)
+}
+
+fn save_begin(path: str) -> u64 needs { DocumentKit, PhotoKit, Kit, objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch, std.Unsafe } {
+    let .Some(parent) = presenter() else { return 0 }
+    let .Some(urls) = Kit.make(Kit.array_class()) else { return 0 }
+    defer urls.drop()
+    let text = try { ui_shell.cf.text(path)? } catch { _ => return 0 }
+    defer text.drop()
+    let .Some(file) = Kit.file(Kit.url_class(), text.lend()) else { return 0 }
+    Kit.push(urls.lend(), file)
+    let .Some(picker) = DocumentKit.save(Kit.alloc(DocumentKit.picker()), urls.lend(), true) else { return 0 }
+    document_present(parent, move picker, 0, true)
+}
+
+fn document_present(parent: ui_shell.cf.Ref, move picker: ui_shell.cf.Own, most: u64, saving: bool) -> u64 needs { DocumentKit, PhotoKit, Kit, objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch, std.Unsafe } {
+    let .Some(method) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64) -> ()>(Kit.picked_fn()) else { picker.drop(); return 0 }
+    let .Some(cancel) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>(DocumentKit.cancel_fn()) else { picker.drop(); return 0 }
     let .Some(done) = ui_shell.wait.Semaphore.new() else { picker.drop(); return 0 }
     let p = picker.park()
     let box = std.hot.box_new_shared<Pick>(Pick { chosen: .None, done, picker: .Some(p), sheet: .None, over: .None, delegate: .None, up: true })
@@ -66,7 +83,7 @@ fn document_begin(kind: ui_shell.panel.Kind, most: u64) -> u64 needs { DocumentK
     PhotoKit.modal(p, true)
     PhotoKit.present(parent, p, true, .None)
     if PhotoKit.parent(p).is_none() { phone_drop_delegate(box); return 0 }
-    std.hot.box_new<Document>(Document { delegate_box: box, most })
+    std.hot.box_new<Document>(Document { delegate_box: box, most, saving })
 }
 
 fn document_bytes(path: str, most: u64) -> ui_shell.jobs.Answer needs { std.sys.Fs } {
@@ -159,9 +176,17 @@ fn document_poll(mut state: Document) -> Option<ui_shell.jobs.Answer> needs { Do
     if !done.came() { return .None }
     let .Some(all) = chosen else { return .Some(.Cancelled) }
     if Kit.count(all) != 1 { return .Some(.Failed) }
+    if state.saving {
+        let .Some(path) = ui_shell.cf.url_path(Kit.at(all, 0)) else { return .Some(.Failed) }
+        let name = std.path.file_name_in(.Posix, path) ?? return .Some(.Failed)
+        return .Some(.Saved { path: name.clone() })
+    }
     if document_load(mut state, Kit.at(all, 0)) { .None } else { .Some(.Failed) }
 }
 
+pub fn save_open(path: str) -> u64 needs { std.Unsafe, std.os.Libc } {
+    provide { DocumentKit, PhotoKit, Kit, objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch } { save_begin(path) }
+}
 pub fn document_open(kind: ui_shell.panel.Kind, most: u64) -> u64 needs { std.Unsafe, std.os.Libc } {
     provide { DocumentKit, PhotoKit, Kit, objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch } { document_begin(kind, most) }
 }

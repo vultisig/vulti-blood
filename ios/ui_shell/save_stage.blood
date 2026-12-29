@@ -1,0 +1,20 @@
+// One export at a time. Keep the staging file separate from previews.
+// A selected destination is owned by Files and is never deleted here.
+namespace app.save_stage
+
+fn root(temp: str) -> str { "$temp/vulti-save" }
+
+pub fn clear(temp: str) -> bool needs { std.sys.Fs, std.os.Libc } {
+    if !temp.starts_with("/") || temp == "/" { return false }
+    let folder = root(temp)
+    if !app.looks.clear(folder) { return false }
+    try { std.os.rmdir(folder)?; true } catch { _ => !(try { std.sys.Fs.exists(folder)? } catch { _ => true }) }
+}
+
+pub fn stage(temp: str, name: str, bytes: [u8]) -> Option<str> needs { std.sys.Fs, std.os.Libc } {
+    if name.is_empty() || name.contains("\0") || !clear(temp) { return .None }
+    let folder = root(temp)
+    try { std.sys.Fs.create_dir_mode(folder, 0o700)? } catch { _ => return .None }
+    if !(try { std.sys.Fs.stat(folder)?.mode & 0o777 == 0o700 } catch { _ => false }) { return .None }
+    app.looks.put(folder, name, bytes)
+}

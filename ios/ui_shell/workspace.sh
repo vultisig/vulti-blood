@@ -95,7 +95,7 @@ replace("show.blood", "numberOfPreviewItemsInPreviewPanel:", "numberOfPreviewIte
 replace("show.blood", "previewPanel:previewItemAtIndex:", "previewController:previewItemAtIndex:")
 # Keep the imported Objective-C selectors local to this phone workspace.
 selectors = [
-    "UIDocumentPickerViewController", "initForOpeningContentTypes:asCopy:", "vulti_ios_document_cancel",
+    "UIDocumentPickerViewController", "initForOpeningContentTypes:asCopy:", "initForExportingURLs:asCopy:", "vulti_ios_document_cancel",
     "NSFileAccessIntent", "NSOperationQueue", "readingIntentWithURL:options:",
     "coordinateAccessWithIntents:queue:byAccessor:", "URL",
     "QLPreviewController", "defaultManager", "temporaryDirectory",
@@ -113,4 +113,4 @@ PYMEDIA
 cp "$here/this_os.blood" "$to/app/core/"     # whose words and steps the screens say (blood/ui_app/core/os.blood)
 cp "$here/entry.blood" "$to/app/main.blood"; rm -f "$to/app/core/real_app.blood" "$to/app/core/by_words.blood" "$to/app/core/watched.blood"     # what only the window's loop calls
 rm -rf "$to/app/tests"     # they ask for the desktop's main.blood, and run with it
-cp "$here/picker.blood" "$here/picker_tickets.blood" "$here/selection.blood" "$here/media_queue.blood" "$here/idle.blood" "$here/format.blood" "$here/links.blood" "$here"/*_tests.blood "$here/phone_walk.blood" "$to/app/"
+cp "$here/save_stage.blood" "$here/picker.blood" "$here/picker_tickets.blood" "$here/selection.blood" "$here/media_queue.blood" "$here/idle.blood" "$here/format.blood" "$here/links.blood" "$here"/*_tests.blood "$here/phone_walk.blood" "$to/app/"

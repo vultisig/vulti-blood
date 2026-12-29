@@ -1,6 +1,8 @@
 namespace app
 
 service PhoneSheets {
+    fn save(name: str, move bytes: Vec<u8>) -> u64
+    fn stop_save(handle: u64)
     fn document(kind: ui_shell.panel.Kind, most: u64) -> u64
     fn file(handle: u64) -> Option<ui_shell.jobs.Answer>
     fn stop_file(handle: u64)
@@ -17,6 +19,19 @@ service PhoneSheets {
 }
 
 layer LiveSheets: PhoneSheets needs { std.Unsafe, std.os.Libc, std.sys.Fs } {
+    fn save(name: str, move bytes: Vec<u8>) -> u64 {
+        let b = move bytes
+        defer b.zeroize()
+        let .Some(temp) = ui_shell.show.preview_folder() else { return 0 }
+        let .Some(path) = app.save_stage.stage(temp, name, b) else { let _ = app.save_stage.clear(temp); return 0 }
+        let h = ui_shell.show.save_open(path)
+        if h == 0 { let _ = app.save_stage.clear(temp) }
+        h
+    }
+    fn stop_save(handle: u64) {
+        ui_shell.show.document_end(handle)
+        if ui_shell.show.preview_folder() is .Some(temp) { let _ = app.save_stage.clear(temp) }
+    }
     fn document(kind: ui_shell.panel.Kind, most: u64) -> u64 { ui_shell.show.document_open(kind, most) }
     fn file(handle: u64) -> Option<ui_shell.jobs.Answer> { ui_shell.show.document_next(handle) }
     fn stop_file(handle: u64) { ui_shell.show.document_end(handle) }
@@ -33,6 +48,8 @@ layer LiveSheets: PhoneSheets needs { std.Unsafe, std.os.Libc, std.sys.Fs } {
 }
 
 layer WalkSheets: PhoneSheets {
+    fn save(_name: str, move bytes: Vec<u8>) -> u64 { let b = move bytes; b.zeroize(); 0 }
+    fn stop_save(_handle: u64) {}
     fn document(_kind: ui_shell.panel.Kind, _most: u64) -> u64 { 0 }
     fn file(_handle: u64) -> Option<ui_shell.jobs.Answer> { .None }
     fn stop_file(_handle: u64) {}

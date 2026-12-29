@@ -144,3 +144,23 @@ an iCloud download, an unavailable provider, cancellation, empty files
 and the exact size limit on device. Verify that backgrounding during a
 read releases access when the coordinator finishes. No broad Files
 permission or extra copy in the app's Documents directory is required.
+
+### Save to Files
+
+The live host stages a single source file under the system temporary
+directory and passes its URL to UIDocumentPickerViewController in copy
+mode. Only the picker delegate's destination reports a successful save.
+The app removes its own temporary file on completion, cancellation,
+backgrounding, shutdown and the next launch. A destination already
+created by Files is outside this cleanup. The current staging write runs
+on the caller's thread. Verify responsiveness with large synthetic files.
+
+A simulator launched with VB_SCRIPT and the headless walk retain the
+recorded save so their later choose steps can find it. Outside those
+fixtures, unsupported requests fail and persistent preferences use the
+shared file-backed settings. Folder selection, scheduled writes and
+moving an external document to Trash still need live iOS adapters.
+
+Run check/sheets.sh with the path of a fresh iOS assembly. On device
+check a successful save, a renamed destination, a provider refusal,
+cancellation, backgrounding during presentation, and leaving the screen.

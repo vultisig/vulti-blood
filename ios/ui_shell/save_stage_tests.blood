@@ -1,0 +1,20 @@
+namespace app.save_stage
+
+test "Files staging has one private source and never touches the chosen destination" {
+    provide { std.sys.Host, std.os.Libc } {
+        let dir = std.r#test.TempDir.new_in("/tmp", "save-stage")?
+        defer dir.close_quiet()
+        let temp = dir.path()
+        let target = "$temp/one.txt"
+        std.sys.Fs.write(target, [9])?
+        assert stage(temp, "", [1]).is_none()
+        assert stage(temp, "x\0y", [1]).is_none()
+        let path = stage(temp, "../../one.txt", [1, 2]) ?? { assert false; return }
+        assert path == "$temp/vulti-save/vulti-preview/one.txt" && std.sys.Fs.read(path)? == [1u8, 2]
+        assert std.sys.Fs.stat("$temp/vulti-save")?.mode & 0o777 == 0o700
+        let next = stage(temp, "two.txt", [3]) ?? { assert false; return }
+        assert !std.sys.Fs.exists(path)? && std.sys.Fs.read(next)? == [3u8]
+        assert clear(temp) && clear(temp)
+        assert !std.sys.Fs.exists(next)? && std.sys.Fs.read(target)? == [9u8]
+    }
+}
