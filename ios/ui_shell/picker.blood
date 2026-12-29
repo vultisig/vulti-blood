@@ -1,6 +1,9 @@
 namespace app
 
 service PhoneSheets {
+    fn document(kind: ui_shell.panel.Kind, most: u64) -> u64
+    fn file(handle: u64) -> Option<ui_shell.jobs.Answer>
+    fn stop_file(handle: u64)
     fn temporary() -> Option<str>
     fn preview(path: str) -> u64
     fn closed(handle: u64) -> bool
@@ -13,7 +16,10 @@ service PhoneSheets {
     fn end(handle: u64)
 }
 
-layer LiveSheets: PhoneSheets needs { std.Unsafe, std.os.Libc } {
+layer LiveSheets: PhoneSheets needs { std.Unsafe, std.os.Libc, std.sys.Fs } {
+    fn document(kind: ui_shell.panel.Kind, most: u64) -> u64 { ui_shell.show.document_open(kind, most) }
+    fn file(handle: u64) -> Option<ui_shell.jobs.Answer> { ui_shell.show.document_next(handle) }
+    fn stop_file(handle: u64) { ui_shell.show.document_end(handle) }
     fn temporary() -> Option<str> { ui_shell.show.preview_folder() }
     fn preview(path: str) -> u64 { ui_shell.show.preview_open(path) }
     fn closed(handle: u64) -> bool { ui_shell.show.preview_done(handle) }
@@ -27,6 +33,9 @@ layer LiveSheets: PhoneSheets needs { std.Unsafe, std.os.Libc } {
 }
 
 layer WalkSheets: PhoneSheets {
+    fn document(_kind: ui_shell.panel.Kind, _most: u64) -> u64 { 0 }
+    fn file(_handle: u64) -> Option<ui_shell.jobs.Answer> { .None }
+    fn stop_file(_handle: u64) {}
     fn temporary() -> Option<str> { .None }
     fn preview(_path: str) -> u64 { 0 }
     fn closed(_handle: u64) -> bool { true }

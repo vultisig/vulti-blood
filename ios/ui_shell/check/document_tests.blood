@@ -1,0 +1,35 @@
+namespace ui_shell.show
+
+test "the document worker reads only a regular file within the supplied limit" {
+    provide { std.sys.Host, std.os.Libc } {
+        let dir = std.r#test.TempDir.new_in("/tmp", "phone-file")?
+        defer dir.close_quiet()
+        let path = "${dir.path()}/sample.csv"
+        assert document_bytes(dir.path(), 8) is .Failed
+        assert document_bytes(path, 8) is .Failed
+        std.sys.Fs.write(path, [1, 0, 2])?
+        assert document_bytes(path, 2) is .TooLarge { path: leaf } && leaf == "sample.csv"
+        let .File { path: name, bytes } = move document_bytes(path, 3) else { assert false; return }
+        assert name == "sample.csv" && bytes == [1u8, 0, 2]
+        assert std.sys.Fs.read(path)? == [1u8, 0, 2]
+    }
+}
+
+test "an abandoned coordinated read cannot complete a later request" {
+    let old = std.hot.box_new_shared<DocumentResult>(DocumentResult {})
+    assert document_take(old, true).is_none()
+    let fresh = std.hot.box_new_shared<DocumentResult>(DocumentResult {})
+    document_deliver(old, .File { path: "discarded", bytes: [1, 2] })
+    assert document_take(fresh, false).is_none()
+    document_deliver(fresh, .File { path: "new", bytes: [3] })
+    document_deliver(fresh, .Failed)
+    assert document_take(fresh, false) is .Some(.File { path, bytes }) && path == "new" && bytes == [3u8]
+}
+
+test "document filters do not accept a folder request" {
+    assert document_types(.Folder).is_empty()
+    assert document_types(.Any) == ["public.data"]
+    assert document_types(.Image) == ["public.image"]
+    assert document_types(.Csv).contains("public.comma-separated-values-text")
+    assert document_types(.Codes).contains("public.json")
+}

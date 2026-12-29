@@ -10,6 +10,15 @@ pub fn pick(q: Queue, most: u64) -> u64 needs { app.PhoneSheets } {
     ticket
 }
 
+pub fn document(q: Queue, ask: ui_shell.panel.Ask, most: u64) -> u64 needs { app.PhoneSheets } {
+    if ask.kind == .Folder || ask.many || q.inbox.with_mutex({ mut box => box.sheet.is_some() }) { return 0 }
+    let handle = app.PhoneSheets.document(ask.kind, most)
+    if handle == 0 { return 0 }
+    let ticket = reserve(q)
+    q.inbox.with_mutex { mut box => box.sheet = .Some(Presented { ticket, handle, kind: .Document }) }
+    ticket
+}
+
 pub fn preview(q: Queue, path: str) -> u64 needs { app.PhoneSheets } {
     if path.is_empty() || q.inbox.with_mutex({ mut box => box.sheet.is_some() }) { return 0 }
     let handle = app.PhoneSheets.preview(path)
@@ -42,6 +51,7 @@ pub fn stop_sheet(q: Queue, ticket: u64 = 0, cancelled: bool = false) needs { ap
     })
     if current is .Some(p) {
         match p.kind {
+            .Document => app.PhoneSheets.stop_file(p.handle)
             .Preview => app.PhoneSheets.finish(p.handle)
             .Activity => app.PhoneSheets.dismiss(p.handle)
             .Photos => app.PhoneSheets.end(p.handle)
@@ -52,6 +62,11 @@ pub fn stop_sheet(q: Queue, ticket: u64 = 0, cancelled: bool = false) needs { ap
 pub fn poll(q: Queue, ticket: u64) -> Option<ui_shell.jobs.Answer> needs { app.PhoneSheets } {
     let current = q.inbox.with_mutex({ mut box => box.sheet })
     if current is .Some(p) && p.ticket == ticket {
+        if p.kind == .Document {
+            let .Some(a) = move app.PhoneSheets.file(p.handle) else { return .None }
+            stop_sheet(q, ticket)
+            return .Some(move a)
+        }
         if p.kind == .Preview {
             if !app.PhoneSheets.closed(p.handle) { return .None }
             stop_sheet(q, ticket)

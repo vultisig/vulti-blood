@@ -1,0 +1,185 @@
+// UIDocumentPicker opens the selected URL in place. Coordinate the read on
+// a Foundation operation queue. Never create an extra import in Documents.
+namespace ui_shell.show
+
+extern service DocumentKit {
+    @objc_class("UIDocumentPickerViewController") fn picker() -> objc.ObjcClass
+    @objc_class("UTType") fn type_class() -> objc.ObjcClass
+    @objc("typeWithIdentifier:") fn kind(c: objc.ObjcClass, s: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("initForOpeningContentTypes:asCopy:") fn open(o: ui_shell.cf.Ref, types: ui_shell.cf.Ref, copy: bool) -> Option<ui_shell.cf.Own>
+    @c_symbol("vulti_ios_document_cancel") fn cancel_fn() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>
+    @objc_class("NSFileCoordinator") fn coordinator() -> objc.ObjcClass
+    @objc_class("NSFileAccessIntent") fn intent() -> objc.ObjcClass
+    @objc_class("NSOperationQueue") fn queue() -> objc.ObjcClass
+    @objc("readingIntentWithURL:options:") fn read(c: objc.ObjcClass, url: ui_shell.cf.Ref, flags: u64) -> Option<ui_shell.cf.Ref>
+    @objc("coordinateAccessWithIntents:queue:byAccessor:") fn coordinate(c: ui_shell.cf.Ref, intents: ui_shell.cf.Ref, q: ui_shell.cf.Ref, b: objc.OnceBlock<fn(u64) -> ()>)
+    @objc_block("once") fn access(f: u64 -> ()) -> objc.OnceBlock<fn(u64) -> ()>
+}
+
+shareable extern service DocumentURL {
+    @objc("URL") fn url(intent: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("startAccessingSecurityScopedResource") fn start(u: ui_shell.cf.Ref) -> bool
+    @objc("stopAccessingSecurityScopedResource") fn stop(u: ui_shell.cf.Ref)
+}
+
+@target(os: "macos")
+@c_fn("vulti_ios_document_cancel")
+pub fn document_cancel(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _picker: u64) {
+    provide { std.Unsafe } { provide { objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch } { picked(word_of(this), 0) } }
+}
+
+struct Document { delegate_box: u64, most: u64, progress: Option<ui_shell.cf.Ref> = .None, slot: u64 = 0 }
+struct DocumentResult { answer: Option<ui_shell.jobs.Answer> = .None }
+
+fn document_types(kind: ui_shell.panel.Kind) -> Vec<str> {
+    match kind {
+        .Any => ["public.data"]
+        .Codes => ["public.json", "public.plain-text", "public.text", "public.data"]
+        .Folder => []
+        .Csv | .Image => kind.types()
+    }
+}
+
+fn document_begin(kind: ui_shell.panel.Kind, most: u64) -> u64 needs { DocumentKit, PhotoKit, Kit, objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch, std.Unsafe } {
+    let .Some(parent) = presenter() else { return 0 }
+    let .Some(types) = Kit.make(Kit.array_class()) else { return 0 }
+    defer types.drop()
+    for id in document_types(kind) {
+        let text = try { ui_shell.cf.text(id)? } catch { _ => return 0 }
+        defer text.drop()
+        if DocumentKit.kind(DocumentKit.type_class(), text.lend()) is .Some(t) { Kit.push(types.lend(), t) }
+    }
+    if Kit.count(types.lend()) == 0 { return 0 }
+    let .Some(method) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64) -> ()>(Kit.picked_fn()) else { return 0 }
+    let .Some(cancel) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>(DocumentKit.cancel_fn()) else { return 0 }
+    let .Some(picker) = DocumentKit.open(Kit.alloc(DocumentKit.picker()), types.lend(), false) else { return 0 }
+    let .Some(done) = ui_shell.wait.Semaphore.new() else { picker.drop(); return 0 }
+    let p = picker.park()
+    let box = std.hot.box_new_shared<Pick>(Pick { chosen: .None, done, picker: .Some(p), sheet: .None, over: .None, delegate: .None, up: true })
+    let .Some(d) = move helper(Kit.object_class(), "VultiPhoneDocument", c"VultiPhoneDocument", [(c"documentPicker:didPickDocumentsAtURLs:", method, "v@:@@"), (c"documentPickerWasCancelled:", cancel, "v@:@")], box) else {
+        phone_drop_delegate(box)
+        return 0
+    }
+    let delegate = d.park()
+    std.hot.with_box_mut<Pick, ()>(box) { mut k => k.delegate = .Some(delegate) }
+    Kit.hear(p, .Some(delegate))
+    PhotoKit.modal(p, true)
+    PhotoKit.present(parent, p, true, .None)
+    if PhotoKit.parent(p).is_none() { phone_drop_delegate(box); return 0 }
+    std.hot.box_new<Document>(Document { delegate_box: box, most })
+}
+
+fn document_bytes(path: str, most: u64) -> ui_shell.jobs.Answer needs { std.sys.Fs } {
+    let name = std.path.file_name_in(.Posix, path) ?? return .Failed
+    let st = try { std.sys.Fs.stat(path)? } catch { _ => return .Failed }
+    if st.kind != .File { return .Failed }
+    if st.len > most { return .TooLarge { path: name.clone() } }
+    let data = try { std.sys.Fs.read_regular_bounded(path, most)? } catch { _ => return .Failed }
+    defer data.zeroize()
+    .File { path: name.clone(), bytes: data.view_of().to_vec() }
+}
+
+fn document_read(intent: ui_shell.cf.Ref, most: u64, error: u64) -> ui_shell.jobs.Answer needs { DocumentURL, ui_shell.cf.Sys, std.sys.Fs } {
+    if error != 0 { return .Failed }
+    let .Some(u) = DocumentURL.url(intent) else { return .Failed }
+    let .Some(path) = ui_shell.cf.url_path(u) else { return .Failed }
+    document_bytes(path, most)
+}
+
+fn discard_document(move a: ui_shell.jobs.Answer) {
+    if move a is .File { bytes, .. } { let b = move bytes; b.zeroize() }
+}
+
+fn document_deliver(slot: u64, move answer: ui_shell.jobs.Answer) {
+    loop {
+        match move std.hot.try_box_claim<DocumentResult>(slot) {
+            .Invalid => { discard_document(move answer); return }
+            .Busy => continue
+            .Claimed { value } => {
+                let v = move value
+                if v.answer.is_none() { v.answer = .Some(move answer) } else { discard_document(move answer) }
+                let _ = std.hot.try_box_put<DocumentResult>(slot, move v)
+                return
+            }
+        }
+    }
+}
+
+fn document_take(slot: u64, abandon: bool) -> Option<ui_shell.jobs.Answer> {
+    loop {
+        match move std.hot.try_box_claim<DocumentResult>(slot) {
+            .Invalid => return .Some(.Failed)
+            .Busy => { if !abandon { return .None }; continue }
+            .Claimed { value } => {
+                let ready = value.answer.is_some()
+                let _ = std.hot.try_box_put<DocumentResult>(slot, move value)
+                if !ready && !abandon { return .None }
+                if move std.hot.try_box_into_inner<DocumentResult>(slot) is .Some(v) { return move v.answer }
+                if !abandon { return .None }
+            }
+        }
+    }
+}
+
+fn document_load(mut state: Document, url: ui_shell.cf.Ref) -> bool needs { DocumentKit, DocumentURL, Kit, ui_shell.cf.Sys, objc.BlockRuntime, std.sys.Fs } {
+    let .Some(intents) = Kit.make(Kit.array_class()) else { return false }
+    defer intents.drop()
+    let .Some(coordinator) = Kit.make(DocumentKit.coordinator()) else { return false }
+    let .Some(queue) = Kit.make(DocumentKit.queue()) else { coordinator.drop(); return false }
+    defer queue.drop()
+    let .Some(intent) = DocumentKit.read(DocumentKit.intent(), url, 0) else { coordinator.drop(); return false }
+    Kit.push(intents.lend(), intent)
+    let slot = std.hot.box_new_shared<DocumentResult>(DocumentResult {})
+    let most = state.most
+    let held = ui_shell.cf.kept(url).park()
+    let scoped = DocumentURL.start(held)
+    let access = ui_shell.cf.kept(intent).park()
+    let parent = coordinator.park()
+    state.progress = .Some(parent)
+    state.slot = slot
+    let b = DocumentKit.access() { error =>
+        let a = document_read(access, most, error)
+        if scoped { DocumentURL.stop(held) }
+        ui_shell.cf.claim(access).drop()
+        ui_shell.cf.claim(held).drop()
+        document_deliver(slot, move a)
+    }
+    DocumentKit.coordinate(parent, intents.lend(), queue.lend(), b)
+    objc.once_block_release(move b)
+    true
+}
+
+fn document_poll(mut state: Document) -> Option<ui_shell.jobs.Answer> needs { DocumentKit, DocumentURL, Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime, std.sys.Fs } {
+    if state.slot != 0 {
+        let .Some(answer) = move document_take(state.slot, false) else { return .None }
+        state.slot = 0
+        return .Some(move answer)
+    }
+    let (done, chosen) = std.hot.with_box<Pick, (ui_shell.wait.Semaphore, Option<ui_shell.cf.Ref>)>(state.delegate_box) { p => (p.done, p.chosen) }
+    if !done.came() { return .None }
+    let .Some(all) = chosen else { return .Some(.Cancelled) }
+    if Kit.count(all) != 1 { return .Some(.Failed) }
+    if document_load(mut state, Kit.at(all, 0)) { .None } else { .Some(.Failed) }
+}
+
+pub fn document_open(kind: ui_shell.panel.Kind, most: u64) -> u64 needs { std.Unsafe, std.os.Libc } {
+    provide { DocumentKit, PhotoKit, Kit, objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch } { document_begin(kind, most) }
+}
+pub fn document_next(h: u64) -> Option<ui_shell.jobs.Answer> needs { std.Unsafe, std.os.Libc, std.sys.Fs } {
+    std.hot.with_box_mut<Document, Option<ui_shell.jobs.Answer>>(h, |mut state: Document| -> Option<ui_shell.jobs.Answer> {
+        provide { DocumentKit, DocumentURL, Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockSys, objc.DarwinBlockRuntime } { document_poll(mut state) }
+    })
+}
+pub fn document_end(h: u64) needs { std.Unsafe, std.os.Libc } {
+    let .Some(state) = move std.hot.try_box_into_inner<Document>(h) else { return }
+    provide { PhotoKit, Kit, ui_shell.cf.Sys } {
+        if state.progress is .Some(c) {
+            if state.slot != 0 {
+                if move document_take(state.slot, true) is .Some(a) { discard_document(move a) }
+                PhotoKit.cancel(c)
+            }
+            ui_shell.cf.claim(c).drop()
+        }
+        phone_drop_delegate(state.delegate_box)
+    }
+}

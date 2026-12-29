@@ -103,6 +103,7 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
     fn start(move job: ui_shell.jobs.Job) -> u64 {
         if media is .Some(q) {
             if ui_shell.jobs.is_media(job) { return app.phone_media.submit(q, move job) }
+            if job is .Open { ask, most } { return app.phone_media.document(q, ask, most) }
             if job is .Look { path } { return app.phone_media.preview(q, path) }
             if job is .Photos { most } { return app.phone_media.pick(q, most) }
             if job is .Share { .. } { return app.phone_media.share_sheet(q, move job) }
@@ -488,7 +489,7 @@ fn phone_display(h: u64, closing: bool) needs { std.Unsafe, std.os.Libc } {
 @export("blood_ios_close")
 pub fn phone_close(h: u64) -> bool {
     if h == 0 { return false }
-    provide { std.Unsafe, std.os.Libc } {
+    provide { std.Unsafe, std.os.Libc, std.sys.Host } {
         phone_display(h, true)
         let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
         std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| {

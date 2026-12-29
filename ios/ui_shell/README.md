@@ -129,3 +129,18 @@ backgrounding and shutdown. Use synthetic documents to verify a preview,
 a failed open, page changes, locking while open, unexpected termination
 and cleanup on the next launch. Check the Files app and the app switcher
 for unintended visibility. The system framework is QuickLook.
+
+### Import from Files
+
+For one file, the app asks UIDocumentPickerViewController for access to
+the selected URL in place. The read uses NSFileCoordinator and runs on
+an operation queue. The caller supplies a size limit. Only a regular
+file is read, with its name returned separately from its contents. A
+backgrounded or abandoned request discards any late bytes. A folder or
+multiple selection cannot satisfy this request.
+
+Run check/documents.sh on Linux with synthetic files. Check a local file,
+an iCloud download, an unavailable provider, cancellation, empty files
+and the exact size limit on device. Verify that backgrounding during a
+read releases access when the coordinator finishes. No broad Files
+permission or extra copy in the app's Documents directory is required.
