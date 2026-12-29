@@ -20,7 +20,7 @@ layer SyntheticPicker(mode: u64): app.PhoneSheets {
     fn stop_camera(_camera: ui_shell.camera.Running) {}
     fn attach(_camera: ui_shell.camera.Running) -> Option<ui_shell.cf.Ref> { .None }
     fn detach(_layer: ui_shell.cf.Ref) {}
-    fn place(_layer: ui_shell.cf.Ref, _x: f32, _y: f32, _w: f32, _h: f32, _radius: f32) {}
+    fn place(_layer: ui_shell.cf.Ref, _frame: ui_shell.show.ScanFrame) {}
     fn seen(_camera: ui_shell.camera.Running, _on: bool, mut _bytes: std.bytes.Bytes) -> ui_shell.camera.Seen { .Nothing }
     fn scan() -> u64 { mode }
     fn started(handle: u64) -> Option<ui_shell.jobs.Answer> {

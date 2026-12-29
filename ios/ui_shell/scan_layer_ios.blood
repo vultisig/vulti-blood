@@ -9,6 +9,15 @@ extern service ScanLayer {
     @objc("setFrame:") fn frame(child: ui_shell.cf.Ref, move r: objc.CgRect)
     @objc("setMasksToBounds:") fn mask(child: ui_shell.cf.Ref, on: bool)
     @objc("setCornerRadius:") fn radius(child: ui_shell.cf.Ref, r: f64)
+    @objc("setOpacity:") fn opacity(child: ui_shell.cf.Ref, alpha: f32)
+    @objc("mask") fn current(child: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("setMask:") fn crop(child: ui_shell.cf.Ref, value: Option<ui_shell.cf.Ref>)
+    @objc_class("CALayer") fn layers() -> objc.ObjcClass
+    @objc("layer") fn make(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
+    @objc_class("UIColor") fn colors() -> objc.ObjcClass
+    @objc("blackColor") fn black(c: objc.ObjcClass) -> ui_shell.cf.Ref
+    @objc("CGColor") fn ink(color: ui_shell.cf.Ref) -> ui_shell.cf.Ref
+    @objc("setBackgroundColor:") fn fill(child: ui_shell.cf.Ref, color: ui_shell.cf.Ref)
     @objc("setHidden:") fn hide(child: ui_shell.cf.Ref, hide: bool)
     @objc_class("CATransaction") fn transaction() -> objc.ObjcClass
     @objc("begin") fn begin(c: objc.ObjcClass)
@@ -33,20 +42,72 @@ pub fn scan_attach(camera: ui_shell.camera.Running) -> Option<ui_shell.cf.Ref> n
     provide { PhotoKit, Kit, objc.Runtime, ScanLayer, ui_shell.camera.Av, ui_shell.cf.Sys } { attach_scan(camera) }
 }
 
-fn place_scan(layer: ui_shell.cf.Ref, x: f32, y: f32, w: f32, h: f32, radius: f32) needs { ScanLayer } {
+/// Window coordinates in points. A zero clip means no ancestor clips the
+/// preview. Cropping the original layer keeps the camera image stationary.
+@derive(Copy)
+pub struct ScanRect { x: f32 = 0.0, y: f32 = 0.0, w: f32 = 0.0, h: f32 = 0.0 }
+@derive(Copy)
+pub struct ScanFrame {
+    rect: ScanRect = ScanRect {}
+    clip: ScanRect = ScanRect {}
+    radius: f32 = 0.0
+    alpha: f32 = 1.0
+}
+
+fn valid_scan_rect(r: ScanRect) -> bool {
+    r.w > 0.0 && r.h > 0.0 && std.f32.is_finite(r.x) && std.f32.is_finite(r.y)
+        && std.f32.is_finite(r.x + r.w) && std.f32.is_finite(r.y + r.h)
+}
+
+/// Return the visible part in layer-local coordinates.
+fn scan_window(p: ScanFrame) -> Option<ScanRect> {
+    let r = p.rect
+    let c = p.clip
+    if !valid_scan_rect(r) || !(p.alpha > 0.0 && p.alpha <= 1.0) { return .None }
+    if c.x == 0.0 && c.y == 0.0 && c.w == 0.0 && c.h == 0.0 { return .Some(ScanRect { w: r.w, h: r.h }) }
+    if !valid_scan_rect(c) { return .None }
+    let x = std.num.max(0.0, c.x - r.x)
+    let y = std.num.max(0.0, c.y - r.y)
+    let w = std.num.min(r.w, c.x - r.x + c.w) - x
+    let h = std.num.min(r.h, c.y - r.y + c.h) - y
+    if w <= 0.0 || h <= 0.0 { return .None }
+    .Some(ScanRect { x, y, w, h })
+}
+
+fn scan_rect(r: ScanRect) -> objc.CgRect {
+    objc.CgRect.new(r.x.to_f64(), r.y.to_f64(), r.w.to_f64(), r.h.to_f64())
+}
+
+fn show_scan(layer: ui_shell.cf.Ref, p: ScanFrame) -> bool needs { ScanLayer } {
+    let .Some(window) = scan_window(p) else { return false }
+    let old = ScanLayer.current(layer)
+    if window.w < p.rect.w || window.h < p.rect.h {
+        // CALayer retains the mask. The factory returns an autoreleased
+        // layer, which must never also be attached as a sublayer.
+        let mask = old ?? (ScanLayer.make(ScanLayer.layers()) ?? { return false })
+        ScanLayer.frame(mask, scan_rect(window))
+        if old.is_none() {
+            ScanLayer.fill(mask, ScanLayer.ink(ScanLayer.black(ScanLayer.colors())))
+            ScanLayer.crop(layer, .Some(mask))
+        }
+    } else if old.is_some() { ScanLayer.crop(layer, .None) }
+    ScanLayer.frame(layer, scan_rect(p.rect))
+    ScanLayer.radius(layer, p.radius.to_f64())
+    ScanLayer.opacity(layer, p.alpha)
+    true
+}
+
+fn place_scan(layer: ui_shell.cf.Ref, p: ScanFrame) needs { ScanLayer } {
     let tx = ScanLayer.transaction()
     ScanLayer.begin(tx)
     ScanLayer.disable(tx, true)
-    if w > 0.0 && h > 0.0 {
-        ScanLayer.frame(layer, objc.CgRect.new(x.to_f64(), y.to_f64(), w.to_f64(), h.to_f64()))
-        ScanLayer.radius(layer, radius.to_f64())
-        ScanLayer.hide(layer, false)
-    } else { ScanLayer.hide(layer, true) }
+    let visible = show_scan(layer, p)
+    ScanLayer.hide(layer, !visible)
     ScanLayer.commit(tx)
 }
 
-pub fn scan_place(layer: ui_shell.cf.Ref, x: f32, y: f32, w: f32, h: f32, radius: f32) needs { std.Unsafe, std.os.Libc } {
-    provide { ScanLayer } { place_scan(layer, x, y, w, h, radius) }
+pub fn scan_place(layer: ui_shell.cf.Ref, p: ScanFrame) needs { std.Unsafe, std.os.Libc } {
+    provide { ScanLayer } { place_scan(layer, p) }
 }
 
 fn remove_scan(layer: ui_shell.cf.Ref) needs { ScanLayer, ui_shell.cf.Sys } {

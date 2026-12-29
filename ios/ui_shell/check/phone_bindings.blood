@@ -29,7 +29,11 @@ pub fn main() -> u8 {
         let scan = ui_shell.camera.phone_scan()
         if ui_shell.camera.phone_result(scan, false) is .Some(.Camera { camera }) {
             if ui_shell.show.scan_attach(camera) is .Some(layer) {
-                ui_shell.show.scan_place(layer, 10.0, 10.0, 50.0, 50.0, 5.0)
+                ui_shell.show.scan_place(layer, ui_shell.show.ScanFrame {
+                    rect: ui_shell.show.ScanRect { x: -10.0, y: 10.0, w: 50.0, h: 50.0 }
+                    clip: ui_shell.show.ScanRect { w: 100.0, h: 100.0 }
+                    radius: 5.0, alpha: 0.75
+                })
                 ui_shell.show.scan_detach(layer)
             }
             ui_shell.camera.phone_stop(camera)

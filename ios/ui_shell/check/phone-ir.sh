@@ -6,7 +6,7 @@ dir=${1:?directory containing Blood LLVM shards}
 set -- "$dir"/*.ll
 test -f "$1" || { echo "No LLVM shards in $dir" >&2; exit 1; }
 classes=$(LC_ALL=C grep -hoE 'OBJC_CLASS_\$_[A-Za-z0-9_]+' "$@" | cut -c14- | sort -u)
-for required in PHPickerViewController PHPickerConfiguration PHPickerFilter UIDocumentPickerViewController NSFileAccessIntent VNRecognizeTextRequest PDFDocument QLPreviewController; do
+for required in PHPickerViewController PHPickerConfiguration PHPickerFilter UIDocumentPickerViewController NSFileAccessIntent VNRecognizeTextRequest PDFDocument QLPreviewController CALayer UIColor; do
     echo "$classes" | grep -qx "$required" || { echo "Missing $required" >&2; exit 1; }
 done
 if echo "$classes" | grep -Ex 'NS(Application|RunningApplication|Image|OpenPanel|SavePanel|SharingServicePicker|Window|Workspace)|QLPreviewPanel|SFSafariExtensionManager'; then
@@ -29,7 +29,7 @@ fi
 for root in vulti_ios_download ui_shell_fetch_data ui_shell_fetch_done ui_shell_fetch_moved ui_shell_fetch_over ui_shell_frame ui_shell_nothing vulti_ios_scan_start vulti_ios_scan_stop; do
     grep -qh "^define .*@${root}(" "$@" || { echo "Missing $root" >&2; exit 1; }
 done
-for needle in 'bookmarkDataWithOptions:includingResourceValuesForKeys:relativeToURL:error:' 'URLByResolvingBookmarkData:options:relativeToURL:bookmarkDataIsStale:error:' 'coordinateWritingItemAtURL:options:error:byAccessor:' 'writeToURL:options:error:' 'initForExportingURLs:asCopy:' 'addSublayer:' 'removeFromSuperlayer' 'captureOutput:didOutputSampleBuffer:fromConnection:'; do
+for needle in 'setMask:' 'setOpacity:' 'blackColor' 'CGColor' 'setBackgroundColor:' 'bookmarkDataWithOptions:includingResourceValuesForKeys:relativeToURL:error:' 'URLByResolvingBookmarkData:options:relativeToURL:bookmarkDataIsStale:error:' 'coordinateWritingItemAtURL:options:error:byAccessor:' 'writeToURL:options:error:' 'initForExportingURLs:asCopy:' 'addSublayer:' 'removeFromSuperlayer' 'captureOutput:didOutputSampleBuffer:fromConnection:'; do
     grep -Fqh "$needle" "$@" || { echo "Missing $needle" >&2; exit 1; }
 done
 echo 'Export, capture callbacks, Vision scanner, iOS preview, downloads and local reminders present.'

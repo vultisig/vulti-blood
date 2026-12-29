@@ -1,0 +1,30 @@
+namespace clip
+
+test "the original camera rectangle is used when the slot is not clipped" {
+    let r = ScanRect { x: -16.0, y: 80.0, w: 320.0, h: 180.0 }
+    for c in [ScanRect {}, ScanRect { x: -20.0, y: 50.0, w: 350.0, h: 250.0 }] {
+        let .Some(a) = scan_window(ScanFrame { rect: r, clip: c, alpha: 0.5 }) else { assert false; return }
+        assert a.x == 0.0 && a.y == 0.0 && a.w == r.w && a.h == r.h
+    }
+}
+
+test "the mask moves in layer coordinates without resizing the camera" {
+    let r = ScanRect { x: -16.5, y: 80.0, w: 320.0, h: 180.0 }
+    let c = ScanRect { x: 0.0, y: 114.25, w: 270.0, h: 240.0 }
+    let .Some(a) = scan_window(ScanFrame { rect: r, clip: c }) else { assert false; return }
+    assert a.x == 16.5 && a.y == 34.25 && a.w == 270.0 && a.h == 145.75
+    let bottom = ScanRect { x: -20.0, y: 0.0, w: 500.0, h: 240.0 }
+    let .Some(b) = scan_window(ScanFrame { rect: r, clip: bottom }) else { assert false; return }
+    assert b.x == 0.0 && b.y == 0.0 && b.w == r.w && b.h == 160.0
+}
+
+test "hidden, empty and offscreen slots never expose a preview" {
+    let r = ScanRect { x: 10.0, y: 10.0, w: 100.0, h: 100.0 }
+    assert scan_window(ScanFrame {}).is_none()
+    for alpha in [0.0f32, -0.5, 1.1] {
+        assert scan_window(ScanFrame { rect: r, alpha }).is_none()
+    }
+    for c in [ScanRect { w: -1.0, h: -1.0 }, ScanRect { w: 10.0, h: 40.0 }, ScanRect { x: 110.0, w: 1.0, h: 10.0 }] {
+        assert scan_window(ScanFrame { rect: r, clip: c }).is_none()
+    }
+}

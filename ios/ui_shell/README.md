@@ -191,6 +191,16 @@ tracks the Blood camera slot in points, with no horizontal mirror for the
 rear camera. Scripted walks still use synthetic camera answers. The scanner
 only reads codes. Taking a still photo is a separate request.
 
+The preview uses the Blood slot's opacity. When the slot scrolls past a
+clip edge, a layer mask crops the visible region without changing the
+camera's scale. The mask is removed when the preview returns fully into
+view. A hidden or departing slot hides the preview.
+
+Run `check/scan-clip.sh` for synthetic geometry checks. On device, scroll
+the scanner across a clip edge, then restore it. Check the image stays
+aligned, the rounded corners remain visible and the preview disappears
+behind a dismissed screen.
+
 Run `check/scan-worker.sh` for ownership and cancellation, then run
 `check/sheets.sh` against a fresh phone assembly to check cancellation,
 permission denial and exclusion of other pickers. On an iPhone, verify

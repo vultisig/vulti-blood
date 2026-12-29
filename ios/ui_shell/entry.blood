@@ -326,8 +326,13 @@ fn event_drawing(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: 
                     if app.phone_media.preview_layer(q) is .Some(layer) {
                         if d.front.background == .Visible && d.view.window.surface(app.host.CAMERA_SLOT) is .Some(p) && p.visible && !p.leaving {
                             let r = p.rect
-                            PhoneSheets.place(layer, r.x, r.y, r.w, r.h, p.radii.tl)
-                        } else { PhoneSheets.place(layer, 0.0, 0.0, 0.0, 0.0, 0.0) }
+                            let c = p.clip
+                            PhoneSheets.place(layer, ui_shell.show.ScanFrame {
+                                rect: ui_shell.show.ScanRect { x: r.x, y: r.y, w: r.w, h: r.h }
+                                clip: ui_shell.show.ScanRect { x: c.x, y: c.y, w: c.w, h: c.h }
+                                alpha: p.alpha, radius: p.radii.tl
+                            })
+                        } else { PhoneSheets.place(layer, ui_shell.show.ScanFrame {}) }
                     }
                     if d.front.s.items.eye.camera.is_some() && d.front.background == .Visible { return flags | ui.ios.REQ_WANTS_FRAME }
                 }

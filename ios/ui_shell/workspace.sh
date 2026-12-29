@@ -104,6 +104,7 @@ selectors = [
     "vulti_ios_download",
     "isFileURL", "hasDirectoryPath",
     "layer", "addSublayer:", "removeFromSuperlayer", "setFrame:", "setMasksToBounds:", "setCornerRadius:", "setHidden:",
+    "CALayer", "UIColor", "blackColor", "CGColor", "setBackgroundColor:", "setOpacity:", "mask", "setMask:",
     "CATransaction", "begin", "setDisableActions:", "commit",
     "vulti_ios_scan_start", "vulti_ios_scan_stop",
     "UIDocumentPickerViewController", "initForOpeningContentTypes:asCopy:", "initForExportingURLs:asCopy:", "vulti_ios_document_cancel",
