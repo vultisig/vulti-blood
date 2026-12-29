@@ -32,7 +32,7 @@ class Phone {
     }
     static Handler main = new Handler();
 JAVA
-sed -n '/^    static boolean hosts(/p; /^    private static byte\[\] yes(/p' "$src/Phone.java" >>Phone.java
+sed -n '/^    static boolean hosts(/p; /^    private static boolean visible(/,/^    }/p; /^    private static byte\[\] yes(/p' "$src/Phone.java" >>Phone.java
 cat >>Phone.java <<'JAVA'
     static byte[] ask(int op, byte... a) {
         switch (op) {

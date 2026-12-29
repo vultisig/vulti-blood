@@ -27,15 +27,22 @@ class android {
         }
     }
 }
+class Main {
+    boolean shown=true, finishing, destroyed;
+    long displayTurn;
+    boolean isFinishing() { return finishing; }
+    boolean isDestroyed() { return destroyed; }
+    android.view.inputmethod.InputMethodManager ime = new android.view.inputmethod.InputMethodManager();
+    android.view.inputmethod.InputMethodManager getSystemService(Class<?> c) { return ime; }
+}
 class BloodView {
     int typing;
     String composing;
     BloodView editor = this;
     boolean focused = true, active = true;
     android.view.WindowInsets edges = new android.view.WindowInsets();
-    android.view.inputmethod.InputMethodManager ime = new android.view.inputmethod.InputMethodManager();
-    BloodView getContext() { return this; }
-    android.view.inputmethod.InputMethodManager getSystemService(Class<?> c) { return ime; }
+    Main owner = Keyboard.front;
+    Main getContext() { return owner; }
     android.view.WindowInsets getRootWindowInsets() { return edges; }
     Object getWindowToken() { return null; }
     boolean hasWindowFocus() { return active; }
@@ -50,6 +57,10 @@ cat >>Keyboard.java <<'JAVA'
 class Keyboard {
     static Keyboard main = new Keyboard();
     static BloodView view;
+    static Main front;
+JAVA
+sed -n '/^    static boolean hosts(/p; /^    private static boolean visible(/,/^    }/p' "$src" >>Keyboard.java
+cat >>Keyboard.java <<'JAVA'
     Runnable next;
     boolean post(Runnable callback) { next = callback; return true; }
     static byte[] yes(boolean ok) { return ok ? new byte[0] : null; }
@@ -64,11 +75,13 @@ cat >>Keyboard.java <<'JAVA'
     }
     public static void main(String[] args) {
         assert request() == null;
-        for (String state : new String[]{"hidden", "shown", "replaced", "blur", "background", "stopped", "detached"}) {
+        for (String state : new String[]{"hidden", "shown", "replaced", "blur", "background", "stopped", "detached",
+                                         "owner", "other", "hiddenActivity", "resumed", "finishing", "destroyed"}) {
+            Main m = front = new Main();
             BloodView v = view = new BloodView();
             v.typeInto(1);
             v.typeInto(1);
-            assert v.ime.shows == 1;
+            assert m.ime.shows == 1;
             assert request() != null;
             switch (state) {
                 case "shown": v.edges.visible = true; break;
@@ -76,12 +89,19 @@ cat >>Keyboard.java <<'JAVA'
                 case "blur": v.focused = false; break;
                 case "background": v.active = false; break;
                 case "stopped": v.typeInto(0); break;
+                case "owner": front = new Main(); break;
+                case "other": v.owner = new Main(); break;
+                case "hiddenActivity": m.shown = false; break;
+                case "resumed": m.shown = false; m.displayTurn++; m.shown = true; break;
+                case "finishing": m.finishing = true; break;
+                case "destroyed": m.destroyed = true; break;
                 case "detached": v.edges = null; break;
             }
             main.next.run();
-            assert v.ime.shows == (state.equals("hidden") ? 2 : 1) : state;
+            if (v.owner != m) assert v.owner.ime.shows == 0;
+            assert m.ime.shows == (state.equals("hidden") ? 2 : 1) : state;
         }
-        System.out.println("Android keyboard repeat tap and six stale or unnecessary requests passed");
+        System.out.println("Android keyboard repeat tap and twelve stale or unnecessary requests passed");
     }
 }
 JAVA

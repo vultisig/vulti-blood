@@ -83,6 +83,9 @@ final class Phone {
     }
 
     static boolean hosts(Main owner) { return owner != null && owner == front; }
+    private static boolean visible(Main owner, long turn) {
+        return hosts(owner) && owner.shown && owner.displayTurn == turn && !owner.isFinishing() && !owner.isDestroyed();
+    }
     static void shows(BloodView v) { view = v; }
     static void end(Main a) { if (front == a) { front = null; view = null; } cancelPickers(0, a); }
     static boolean tell(int what) { BloodView v = view; return v != null && v.postEvent(what, null); }
@@ -98,6 +101,8 @@ final class Phone {
         Main owner = front;
         BloodView target = view;
         if (owner == null || target == null || code.length != 1) return false;
+        long turn = owner.displayTurn;
+        if (!owner.shown) return false;
         final int effect;
         switch (code[0]) {
             case 0: effect = HapticFeedbackConstants.LONG_PRESS; break;
@@ -108,8 +113,8 @@ final class Phone {
             default: return false;
         }
         return main.post(() -> {
-            if (!hosts(owner) || target != view || target.getContext() != owner ||
-                    owner.isFinishing() || owner.isDestroyed() || !target.isAttachedToWindow() ||
+            if (!visible(owner, turn) || target != view || target.getContext() != owner ||
+                    !target.isAttachedToWindow() ||
                     !target.hasWindowFocus() || !target.isShown() || !target.isHapticFeedbackEnabled()) return;
             target.performHapticFeedback(effect);
         });
@@ -144,9 +149,13 @@ final class Phone {
                     return yes(v != null && main.postDelayed(() -> { if (target == null || drawn == target) v.postEvent(WOKE, stamp); }, read(a).getLong()));
                 }
                 case KEYBOARD: {
+                    Main owner = front;
                     BloodView v = view;
-                    return yes(v != null && main.post(() -> {
-                        if (v != view || !v.hasWindowFocus() || !v.isFocused() || !v.onCheckIsTextEditor()) return;
+                    if (owner == null || v == null) return null;
+                    long turn = owner.displayTurn;
+                    return yes(owner.shown && main.post(() -> {
+                        if (!visible(owner, turn) || v != view || v.getContext() != owner ||
+                                !v.hasWindowFocus() || !v.isFocused() || !v.onCheckIsTextEditor()) return;
                         android.view.WindowInsets e = v.getRootWindowInsets();
                         if (e != null && !e.isVisible(android.view.WindowInsets.Type.ime()))
                             v.getContext().getSystemService(android.view.inputmethod.InputMethodManager.class).showSoftInput(v, 0);
@@ -161,7 +170,7 @@ final class Phone {
                     if (!m.shown) return null;
                     boolean on = a[0] == 1;
                     return yes(main.post(() -> {
-                        if (hosts(m) && m.shown && m.displayTurn == turn && !m.isFinishing() && !m.isDestroyed()) m.awake(on);
+                        if (visible(m, turn)) m.awake(on);
                     }));
                 }
                 case FELT: return yes(feel(a));
