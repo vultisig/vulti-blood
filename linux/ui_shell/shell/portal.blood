@@ -26,13 +26,19 @@ pub fn either_case(glob: str) -> str {
     s
 }
 
+// Only the scheme and authority are case insensitive. Keep the path
+// byte-for-byte, including any non-ASCII filename at the boundary.
+fn starts_ascii(uri: str, prefix: str) -> bool {
+    uri.len() >= prefix.len() && uri[0..uri.floor_char_boundary(prefix.len())].eq_ignore_ascii_case(prefix)
+}
+
 /// The path of a `file://` address of this computer.
 pub fn path_of(uri: str) -> Option<str> {
     // RFC 8089 permits either an empty authority, localhost or no
     // authority at all. Do not interpret a remote host as a local folder.
-    let i: u64 = if uri.starts_with("file:///") { 7 }
-        else if uri.starts_with("file://localhost/") { 16 }
-        else if uri.starts_with("file:/") && !uri.starts_with("file://") { 5 }
+    let i: u64 = if starts_ascii(uri, "file:///") { 7 }
+        else if starts_ascii(uri, "file://localhost/") { 16 }
+        else if starts_ascii(uri, "file:/") && !starts_ascii(uri, "file://") { 5 }
         else { return .None }
     let b = std.bytes.Bytes.new()
     while i < uri.len() {

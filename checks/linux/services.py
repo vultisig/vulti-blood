@@ -149,7 +149,9 @@ def portal():
     for kind in ("one", "folder"):
         ok("refuse two paths for " + kind, p("open", kind) == "nobody")
     ok("refuse two save destinations", p("save", "x.csv") == "nobody")
-    for uri in ("file://host/path", "file:///x%00y", "file:///bad%"):
+    answers(0, ["FiLe://LOCALHOST/home/a/Bild%20A.png", "FILE:/tmp/%C3%BC.jpg"])
+    ok("local file URIs preserve filename case", p("open", "many") == "path /home/a/Bild A.png\npath /tmp/ü.jpg")
+    for uri in ("file://host/path", "FILE://LOCALHOST.eXample/x", "file:///x%00y", "file:///bad%"):
         answers(0, ["file:///tmp/first.png", uri, "file:///tmp/last.png"])
         ok("refuse incomplete selection with " + uri, p("open", "many") == "nobody")
     answers(0, []); ok("empty success has no path", p("open", "many") == "nobody")

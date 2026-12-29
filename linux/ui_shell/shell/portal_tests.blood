@@ -60,3 +60,13 @@ test "only departure of the portal that opened the dialog ends its wait" {
     m.body = [dbus.wire.text("org.example.Other"), dbus.wire.text(":1.5"), dbus.wire.text("")]
     assert !departed(m, ":1.5")
 }
+
+test "Linux accepts mixed-case local file schemes and localhost without folding paths" {
+    assert path_of("FiLe://LocALhOST/Photo%20%C3%9C.JPG") == .Some("/Photo Ü.JPG")
+    assert path_of("FILE:///Ü%23%3F") == .Some("/Ü#?")
+    assert path_of("file:/Ü") == .Some("/Ü")
+    for bad in ["FILE:relative", "FiLE://LOCALHOST@remote/x", "File://localhost.example/x", "FILE://host/x",
+        "FILE://localhost", "FILE:/x%00", "FILE:/x%GG", "fİle:///Ü", "HTTP:///x"] {
+        assert path_of(bad).is_none()
+    }
+}
