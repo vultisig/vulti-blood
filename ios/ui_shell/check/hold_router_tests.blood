@@ -1,0 +1,113 @@
+namespace app
+
+@derive(Copy, Eq) enum Msg { Tap, Menu }
+@derive(Copy, Eq) enum Background { Visible, Waiting }
+@derive(Copy, Eq) enum Screen { Unlocked, Locked }
+@derive(Copy, Eq) enum Sheet { None, Settings }
+struct Rows { menu: Option<u64> = .None }
+struct Eye {}
+fn Eye.sheet(_e: Eye) -> Option<u64> { .None }
+struct Items { rows: Rows = Rows {}, eye: Eye = Eye {} }
+struct App {
+    menu: u8 = 0, items: Items = Items {}, touch_x: f32 = 0.0, touch_y: f32 = 0.0
+    screen: Screen = .Unlocked, path: Vec<u64> = [], sheet: Sheet = .None
+}
+fn App.asked_over(_s: App) -> bool { false }
+fn App.waits_high(_s: App) -> f32 { 2.0 }
+fn App.software_high(_s: App) -> f32 { 3.0 }
+fn App.trouble_high(_s: App) -> f32 { 4.0 }
+struct Front {
+    s: App = App {}, background: Background = .Visible, edge: ui.Insets = ui.Insets.all(1.0)
+    taps: u64 = 0, menus: u64 = 0, swapped: bool = false, plain: bool = false
+}
+struct Phone { hold: RowHold = RowHold {}, view: ui.ios.Surface<Msg>, front: Front = Front {} }
+fn picture_of(f: Front, mut v: ui.View<Msg>) {
+    // A scene fits its root to the whole surface. Put the button in a
+    // fixed-height row inside the list, as in the phone application.
+    v.col("list", ui.Box.fill()) { mut v =>
+        v.stack(if f.swapped { "other" } else { "row" }, ui.Box { w: .Fill, h: .Fixed(60.0) }) { mut v =>
+            v.button_box("do", "Row", .Fill, .Fill, ui.StyleId.none(), .Tap)
+            if !f.plain { v.on_action(ui.ACT_SHOW_MENU, .Menu) }
+        }
+    }
+}
+fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match m {
+        .Tap => f.taps = f.taps + 1,
+        .Menu => { f.menus = f.menus + 1; f.s.items.rows.menu = .Some(1) }
+    }
+    move c
+}
+fn wire(kind: u32, t_ns: u64) -> ui.engine.HostEvent {
+    ui.engine.HostEvent { kind, t_ns, a: 480, b: 320, mods: 0 }
+}
+fn fresh(plain: bool) -> Phone needs { ui.WindowHost } {
+    let d = Phone { view: ui.ios.Surface.new<Msg>(128u64, .Light) }
+    d.front.plain = plain
+    d.view.window.prefer(.Instant)
+    step(mut d, ui.engine.HostEvent { kind: ui.engine.EV_RESIZE, a: 6240, b: 12800, mods: 0, t_ns: 1 })
+    d.view.frame_with(d.front, 0u64, picture_of)
+    step(mut d, wire(ui.engine.EV_DOWN, 10))
+    d
+}
+
+test "the row action opens once across frames without tapping through" {
+    provide { ui.WindowHost } {
+        let d = fresh(false)
+        assert d.hold.pending.is_some()
+        assert d.front.s.touch_x == 29.0 && d.front.s.touch_y == 10.0
+        step(mut d, wire(ui.engine.EV_TICK, 400000009))
+        d.view.frame_with(d.front, 0u64, picture_of)
+        assert d.front.menus == 0
+        step(mut d, wire(ui.engine.EV_TICK, 400000010))
+        assert d.front.menus == 1 && d.hold.consumed
+        step(mut d, wire(ui.engine.EV_TICK, 500000010))
+        step(mut d, wire(ui.engine.EV_UP, 600000010))
+        assert d.front.menus == 1 && d.front.taps == 0 && !d.hold.consumed
+    }
+}
+
+test "the native event path preserves ordinary buttons and short taps" {
+    provide { ui.WindowHost } {
+        for plain in [true, false] {
+            let d = fresh(plain)
+            if plain { step(mut d, wire(ui.engine.EV_TICK, 500000010)) }
+            step(mut d, wire(ui.engine.EV_UP, 600000010))
+            assert d.front.menus == 0 && d.front.taps == 1
+        }
+    }
+}
+
+test "covered, replaced, backgrounded and cancelled rows cannot surface menus" {
+    provide { ui.WindowHost } {
+        for mode in 0..5u64 {
+            let d = fresh(false)
+            if mode == 0 { d.front.s.sheet = .Settings }
+            if mode == 1 { d.front.background = .Waiting }
+            if mode == 2 { d.front.swapped = true; d.view.window.invalidate(); d.view.frame_with(d.front, 0u64, picture_of) }
+            if mode == 3 { step(mut d, wire(ui.engine.EV_BLUR, 20)) }
+            if mode == 4 { step(mut d, wire(ui.engine.EV_SCROLL, 20)) }
+            step(mut d, wire(ui.engine.EV_TICK, 400000010))
+            assert d.front.menus == 0 && d.hold.pending.is_none()
+        }
+    }
+}
+
+test "VoiceOver uses the live row rather than the last tap and honors sheets" {
+    provide { ui.WindowHost } {
+        let d = fresh(false)
+        step(mut d, wire(ui.engine.EV_BLUR, 11))
+        let id = ui.key("list").child("row").child("do")
+        let menu = ui.engine.HostEvent {
+            kind: ui.engine.EV_A11Y_ACTION, mods: ui.engine.A11Y_ACT_SHOW_MENU
+            a: id.bits.to_u32().to_i32(), b: (id.bits >> 32u64).to_u32().to_i32(), t_ns: 20
+        }
+        d.front.s.sheet = .Settings
+        step(mut d, menu)
+        assert d.front.menus == 0
+        d.front.s.sheet = .None
+        step(mut d, menu)
+        assert d.front.menus == 1 && d.front.taps == 0
+        assert d.front.s.touch_x == 194.0 && d.front.s.touch_y == 20.0
+    }
+}

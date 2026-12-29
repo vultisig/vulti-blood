@@ -242,6 +242,31 @@ ticket ownership, then checks the exported startup, background and close
 scopes. That final check substitutes the application state and renderer.
 The full app build and offline device checks remain separate.
 
+## List and file menus
+
+The shared Blood list handles menus on both phones. A short tap on a row
+opens it. After 400 ms on the same control, the iOS router asks the row for
+its menu. The finger's release is consumed only if the menu opened. A real
+phone can request one UIKit impact at that point. The scripted host and
+the headless driver skip feedback.
+
+On the patched 0.0.25 iOS toolkit, VoiceOver exposes Show menu as a custom
+action on enabled rows that advertise it. The anchor comes from the row
+frame, so it also works without a prior tap. Blood handles the selection.
+
+* Run `check/hold.sh ASSEMBLY` with a disposable iOS workspace. It uses
+  the toolkit's headless iOS surface and a synthetic button.
+* Run `check/voice.sh TOOLKIT/pkg/ui` with Clang 19. This checks the
+  localized resources and compiles the unsigned host against test headers.
+* On device, use synthetic entries and folders. Compare taps, long presses,
+  a scroll that cancels a hold, and dismissal by tapping outside or using
+  Escape. Verify no page opens on release, no action repeats on a delayed
+  frame and the current Move to destination is disabled. Check portrait,
+  landscape, safe areas, Settings and a background transition during a hold.
+* With VoiceOver, invoke Show menu on two different rows without touching
+  the screen. Confirm the correct anchor, action labels, dismissal and
+  focus after returning. Repeat on a phone with haptic feedback disabled.
+
 ## Bundled translations
 
 Set `WORDS` to a directory of language JSON files to build the shared

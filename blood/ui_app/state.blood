@@ -179,6 +179,7 @@ pub enum Msg {
     // Menus the app draws.
     Menu { which: u8 }
     MenuClosed
+    RowPicked { of: RowOf, n: u64, name: str }
     /// The pointer came to a button that opens a menu: where that would be; of a field with choices, that of field `at`.
     MenuAt { x: f32, y: f32, which: u8, at: u64 = 0 }
     // Forms.
@@ -398,6 +399,8 @@ pub struct App {
     version: u64 = 0
     path: Vec<Page> = []
     menu: u8 = 0
+    touch_x: f32 = 0.0
+    touch_y: f32 = 0.0
     /// The field whose choices the menu shows.
     choosing: u64 = 0
 
@@ -1154,7 +1157,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .PageDone => { while !s.path.is_empty() { s.up() } }
         .Find => { s.path = []; s.finding = true; c.focus(s.search_id()) }
         .Escape => {
-            if s.menu != 0 { s.menu = 0 }
+            if s.menu != 0 || s.items.rows.menu.is_some() { s.menu = 0; s.items.rows.menu = .None }
             else if s.sheet != .None { cancel(mut s) }
             else if !s.path.is_empty() { s.up() }
             else if !s.fields[SEARCH].value.is_empty() { s.fields[SEARCH].set(""); s.anew() }
@@ -1164,7 +1167,13 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             s.menu = if s.menu == which { 0 } else { which }
             if s.menu == MENU_KIND && s.open.there() { s.ways = try { app.listing.ways(s.open.index)? } catch { app.call.Fault { .. } => [] } }
         }
-        .MenuClosed => s.menu = 0,
+        .MenuClosed => { s.menu = 0; s.items.rows.menu = .None }
+        .RowPicked { of, n, name } => {
+            if s.items.rows.menu != .Some(of) { return }
+            let all = row_flat(s)
+            s.items.rows.menu = .None
+            if row_enabled(all, n, name) { if all[n].msg is .Some(m) { turned(mut s, m.clone(), mut c) } }
+        }
         .MenuAt { x, y, which, at } => s.menu_at = app.MenuPlace { x, y, which, at },
         .UploadPhoto => { s.menu = 0; if s.screen == .EmergencyPicture && s.picture.is_none() && !s.hiding && s.asks.is_empty() { s.ask(.Run, .Photos { most: 1 }, .Way { wanted: .Photo }) } }
 

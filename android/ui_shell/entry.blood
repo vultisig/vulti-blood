@@ -274,12 +274,22 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
             // What a finger does. The view says SCROLL or MOVE only once it has gone further than a tap may.
             if ev.kind == ui.engine.EV_DOWN {
                 // An open menu stays where it opened.
-                if d.front.s.menu == 0 && d.front.s.items.rows.menu.is_none() { d.front.s.touch_x = ev.a.to_f32() / 16.0 - d.front.edge.left; d.front.s.touch_y = ev.b.to_f32() / 16.0 - d.front.edge.top }
+                if d.front.s.menu == 0 && d.front.s.items.rows.menu.is_none() { d.front.s.position_menu(ev.a.to_f32() / 16.0 - d.front.edge.left, ev.b.to_f32() / 16.0 - d.front.edge.top) }
                 d.front.had = .Some(Had { focus: d.view.inner.window.eph.focus, typing: typing_now(d) })
                 d.front.finger = .Some(Finger { a: ev.a, b: ev.b, since: app.phone.since_start_ms() })
             } else if ev.kind == ui.engine.EV_UP || ev.kind == ui.engine.EV_MOVE || ev.kind == ui.engine.EV_SCROLL || ev.kind == ui.engine.EV_BLUR || ev.kind == ui.android.EV_PINCH { d.front.finger = .None }
             if ev.kind == ui.engine.EV_SCROLL { if d.front.had is .Some(x) { if x.focus != d.view.inner.window.eph.focus && d.front.back.is_none() { d.front.back = .Some(x.focus) } else if d.front.back.is_none() { d.front.had = .None } } }
-            ui.android.route_text_with(mut d.view.inner.window, mut d.front, ev, text, picture_of, heard)
+            if ev.kind == ui.engine.EV_A11Y_ACTION && ev.mods == ui.engine.A11Y_ACT_SHOW_MENU {
+                // A menu action has a control id and no touch coordinates.
+                // Only a control in the foreground list can open a menu.
+                d.front.finger = .None
+                if d.front.presence == .Visible && d.front.paste.is_none() && d.front.s.row_accessible() {
+                    if d.view.inner.window.rect_of(ui.engine.a11y_event_id(ev)) is .Some(r) {
+                        d.front.s.position_menu(r.x + r.w / 2.0 - d.front.edge.left, r.y + r.h / 2.0 - d.front.edge.top)
+                        ui.android.route_text_with(mut d.view.inner.window, mut d.front, ev, text, picture_of, heard)
+                    }
+                }
+            } else { ui.android.route_text_with(mut d.view.inner.window, mut d.front, ev, text, picture_of, heard) }
             if ev.kind == ui.engine.EV_UP && d.front.back.is_none() { d.front.had = .None }
             if ev.kind == ui.engine.EV_TICK && d.front.finger is .Some(at) { if app.phone.since_start_ms() - at.since >= HOLD_MS { d.front.finger = .None; held(mut d, at, ev.t_ns) } }
         }

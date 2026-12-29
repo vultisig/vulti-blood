@@ -441,27 +441,85 @@ fn App.retired_tag(s: App, at: u64) -> str {
     if s.words.language == "en" && t.starts_with("R") { "r${t[1..]}" } else { t }
 }
 
+// Both phone hosts receive actions in window coordinates. They remove
+// the safe area first and this shared step accounts for the status lines.
+fn App.position_menu(mut s: App, x: f32, y: f32) {
+    s.touch_x = x
+    s.touch_y = y - s.waits_high() - s.software_high() - s.trouble_high()
+}
+
+fn App.row_accessible(s: App) -> bool {
+    s.screen == .Unlocked && s.path.is_empty() && s.sheet == .None && s.menu == 0 &&
+        s.items.rows.menu.is_none() && s.items.eye.sheet().is_none() && !s.asked_over()
+}
+
+/// A held row's menu, the places of "Move to" in the menu itself under its name.
+fn row_flat(s: App) -> Vec<Choice> {
+    let out: Vec<Choice> = []
+    for x in row_choices(s) {
+        out.push(Choice { name: x.name.clone(), on: x.on && x.more.is_empty(), msg: x.msg.clone() })
+        for y in x.more { out.push(Choice { name: y.name.clone(), on: y.on, msg: y.msg.clone() }) }
+    }
+    out
+}
+
+// A folder can disappear or move between drawing a menu and releasing
+// the pointer. Never apply a different action at the same index.
+fn row_enabled(all: Vec<Choice>, n: u64, name: str) -> bool {
+    n < all.len() && all[n].on && all[n].msg.is_some() && all[n].name == name
+}
+
+// A pointer or finger near an edge needs room for both the card and its
+// padding. Coordinates are relative to the list, below any status banners.
+fn menu_anchor(x: f32, y: f32, width: f32, height: f32, wide: f32) -> (f32, f32, bool, f32) {
+    let left = std.num.clamp(x - 24.0, 8.0, std.num.max(width - wide - 8.0, 8.0))
+    let at = std.num.clamp(y, 0.0, std.num.max(height, 0.0))
+    let down = at < height / 2.0
+    let room = (if down { height - at } else { at }) - 36.0
+    (left, at, down, std.num.max(room, 1.0))
+}
+
 /// The menus where there is no window of the system's to show them (`menu_shell`).
 fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    if s.menu == 0 || s.real { return }
+    let phone = s.words.os.phone()
+    let held = s.items.rows.menu.is_some() && (phone || s.words.os.desktop())
+    if s.real || (s.menu == 0 && !held) { return }
     let shade = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.clear()) })
     v.stack("menu", ui.Box { style: shade, w: .Fill, h: .Fill }) { mut v =>
         v.rect("away", ui.Box.fill())
         v.on_click(.MenuClosed)
         v.decorative()
-        // STAND-IN: the system's own menu opens at the button. On the locked home that is the + under Get.
         let home = !s.open.there() && s.menu == MENU_ADD
-        v.col("place", ui.Box { h: .Fill, align: if home { ui.Align.Center } else { ui.Align.End }, justify: if home { ui.Justify.Center } else if s.menu == MENU_ADD { ui.Justify.End } else { ui.Justify.Start }, pad: if home { ui.Insets.all(16.0) } else if s.menu == MENU_ADD { ui.Insets { left: 0.0, top: 8.0, right: 20.0, bottom: std.num.min(FOOT + 84.0, std.num.max(s.h - 460.0, 8.0)) } } else { ui.Insets { left: 0.0, top: 48.0, right: 16.0, bottom: 0.0 } } }) { mut v =>
+        let corner = s.menu == MENU_ADD && !home
+        let wide = std.num.min(if s.menu == MENU_WAYS { 320.0f32 } else { 240.0 }, std.num.max(1.0, s.w - 16.0))
+        let (x, y) = if phone { (s.touch_x, s.touch_y) } else { (s.items.rows.x, s.items.rows.y - (s.tall - s.h)) }
+        let (left, at, down, space) = menu_anchor(x, y, s.w, s.h, wide)
+        let anchored = (phone || held) && !home && !corner
+        let room = if anchored { space } else if phone { s.h - 32.0 } else { s.h - 140.0 }
+        let align = if home { ui.Align.Center } else if anchored { ui.Align.Start } else { ui.Align.End }
+        let justify = if home { ui.Justify.Center } else if corner || (anchored && !down) { ui.Justify.End } else { ui.Justify.Start }
+        let pad = if home { ui.Insets.all(16.0) }
+            else if corner {
+                let reserve = if phone { 640.0f32 } else { 460.0 }
+                ui.Insets { left: 0.0, top: 8.0, right: 20.0, bottom: std.num.min(FOOT + 84.0, std.num.max(s.h - reserve, 8.0)) }
+            } else if !anchored { ui.Insets { left: 0.0, top: 48.0, right: 16.0, bottom: 0.0 } }
+            else if down { ui.Insets { left, top: at + 16.0, right: 0.0, bottom: 0.0 } }
+            else { ui.Insets { left, top: 0.0, right: 0.0, bottom: s.h - at + 16.0 } }
+        v.col("place", ui.Box { h: .Fill, align, justify, pad }) { mut v =>
             let st = v.style(ui.Style { overlay: true, bg: .Some(c.card), radius: 10.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets.all(6.0) })
-            v.col("items", ui.Box { style: st, w: .Fixed { pt: if s.menu == MENU_WAYS { std.num.min(320.0, s.w - 32.0) } else { 240.0 } } }) { mut v =>
+            v.col("items", ui.Box { style: st, w: .Fixed { pt: wide } }) { mut v =>
                 v.key(.Escape, ui.Mods {}, .MenuClosed)
-                let all = menu_choices(s)
-                v.scroll("all", ui.Box { h: .Hug, max_h: std.num.max(s.h - 140.0, 120.0) }) { mut v =>
+                let all = if held { row_flat(s) } else { menu_choices(s) }
+                v.scroll("all", ui.Box { h: .Hug, max_h: std.num.max(room, 1.0) }) { mut v =>
                     for i in 0..all.len() {
                         let x = all[i]
                         if x.apart { app.look.rule(mut v, "r$i", c) }
-                        if x.msg is .Some(m) && x.on { menu_item(mut v, x.key, app.look.fit(mut v, x.name, app.look.font(app.look.BODY, ui.FACE_REGULAR), std.num.min(320.0, s.w - 32.0) - 60.0), x.ticked, c, m.clone()) }
-                        else { app.look.say(mut v, x.key, x.name, app.look.BODY, ui.FACE_REGULAR, c.dim) }
+                        let key = if held { "h$i" } else { x.key.clone() }
+                        let name = app.look.fit(mut v, x.name, app.look.font(app.look.BODY, ui.FACE_REGULAR), std.num.max(1.0, wide - 60.0))
+                        if x.on && x.msg is .Some(m) {
+                            let action = if held && s.items.rows.menu is .Some(of) { Msg.RowPicked { of: of.clone(), n: i, name: x.name.clone() } } else { m.clone() }
+                            menu_item(mut v, key, name, x.ticked, c, move action, if phone { 48.0 } else { 28.0 })
+                        } else { app.look.say(mut v, key, name, app.look.BODY, ui.FACE_REGULAR, c.dim) }
                     }
                 }
             }
@@ -469,9 +527,9 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     }
 }
 
-fn menu_item(mut v: ui.View<Msg>, key: str, name: str, on: bool, c: app.look.Ink, move msg: Msg) {
+fn menu_item(mut v: ui.View<Msg>, key: str, name: str, on: bool, c: app.look.Ink, move msg: Msg, height: f32 = 28.0) {
     let st = v.style(ui.Style { radius: 6.0, bg: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.14)), color: .Some(if on { c.primary } else { c.word }), pad: ui.Insets.xy(10.0, 6.0) })
-    v.button_box(key, name, .Fill, .Fixed { pt: 28.0 }, st, move msg)
+    v.button_box(key, name, .Fill, .Fixed { pt: height }, st, move msg)
     v.describe_role(.MenuItem)
     if on { v.describe(ui.SELECTABLE | ui.SELECTED, "") }
 }

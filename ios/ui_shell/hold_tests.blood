@@ -1,0 +1,40 @@
+namespace app
+
+test "an iOS row hold fires once then consumes only its own release" {
+    let h = RowHold {}
+    h.begin(true, 500, 700, 55, 11, 22)
+    assert h.due(true, 400000054).is_none()
+    assert h.due(true, 400000055) is .Some(c) && c.a == 500 && c.b == 700 && c.key == 11 && c.generation == 22
+    h.consumed = true
+    assert h.due(true, 900000000).is_none()
+    assert h.up()
+    assert !h.up()
+}
+
+test "taps, scrolling, a covered row or a clock reset cancel the pending hold" {
+    let h = RowHold {}
+    h.begin(true, 1, 1, 0, 11, 22)
+    assert !h.up()
+    assert h.due(true, 400000000).is_none()
+    h.begin(true, 1, 1, 0, 11, 22)
+    h.cancel()
+    assert h.due(true, 400000000).is_none()
+    h.begin(true, 1, 1, 0, 11, 22)
+    assert h.due(false, 400000000).is_none()
+    assert h.due(true, 400000001).is_none()
+    h.begin(true, 1, 1, 100, 11, 22)
+    assert h.due(true, 99).is_none()
+    assert h.due(true, 500000000).is_none()
+}
+
+test "an unavailable menu never swallows a new tap" {
+    let h = RowHold {}
+    h.begin(false, 1, 1, 0, 11, 22)
+    assert h.due(true, 400000000).is_none()
+    h.consumed = true
+    h.begin(true, 2, 2, 100, 11, 22)
+    assert !h.up()
+    h.begin(true, 2, 2, 100, 11, 22)
+    assert h.due(true, 400000100).is_some()
+    assert !h.up()
+}

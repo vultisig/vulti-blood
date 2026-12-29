@@ -9,7 +9,7 @@ PIN=1137f818ee1494694910052c954876118d981875
 # Explicit workspace selections retain precedence, including fixture builds.
 if [ -z "${UI_REV:-}" ] && [ -z "${UI_TREE:-}" ] && command -v blood >/dev/null 2>&1; then
     case "$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 blood --version)" in
-        'blood 0.0.25 '*) PIN=bf8d86e40cb6c440778dac10063c216d16ae2a3a ;;
+        'blood 0.0.25 '*) PIN=c1defba45d6c1d774ac2deade040ce85d6933b3c ;;
     esac
 fi
 here=$(cd "$(dirname "$0")" && pwd) to=${1:?the folder to make}; root=$here/../..
@@ -124,4 +124,4 @@ PYMEDIA
 cp "$here/this_os.blood" "$to/app/core/"     # whose words and steps the screens say (blood/ui_app/core/os.blood)
 cp "$here/entry.blood" "$to/app/main.blood"; rm -f "$to/app/core/real_app.blood" "$to/app/core/by_words.blood" "$to/app/core/watched.blood"     # what only the window's loop calls
 rm -rf "$to/app/tests"     # they ask for the desktop's main.blood, and run with it
-cp "$here/frame_clock.blood" "$here/save_stage.blood" "$here/picker.blood" "$here/picker_tickets.blood" "$here/selection.blood" "$here/media_queue.blood" "$here/idle.blood" "$here/format.blood" "$here/links.blood" "$here"/*_tests.blood "$here/phone_walk.blood" "$to/app/"
+cp "$here/hold.blood" "$here/frame_clock.blood" "$here/save_stage.blood" "$here/picker.blood" "$here/picker_tickets.blood" "$here/selection.blood" "$here/media_queue.blood" "$here/idle.blood" "$here/format.blood" "$here/links.blood" "$here"/*_tests.blood "$here/phone_walk.blood" "$to/app/"

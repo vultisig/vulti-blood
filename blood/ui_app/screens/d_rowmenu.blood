@@ -101,7 +101,7 @@ pub fn row_choices(s: App) -> Vec<Choice> {
 
 /// Declares it, and what is carried, to the window.
 pub fn row_shell<Win>(s: App, mut sh: ui.app.Shell<Win, Msg>) {
-    if s.items.rows.menu.is_some() {
+    if s.real && s.items.rows.menu.is_some() {
         sh.popup_menu(s.items.rows.x, s.items.rows.y, .Items { msg: .Row { msg: .Gone } })
         for x in row_choices(s) {
             if !x.more.is_empty() {

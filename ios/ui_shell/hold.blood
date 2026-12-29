@@ -1,0 +1,23 @@
+namespace app
+
+// Keep the touch in host units for the toolkit and use the same 400 ms
+// threshold as Android. A recognized hold consumes its eventual release.
+@derive(Copy) struct Contact { a: i32, b: i32, since: u64, key: u64, generation: u64 }
+struct RowHold { pending: Option<Contact> = .None, consumed: bool = false }
+
+fn RowHold.begin(mut h: RowHold, active: bool, a: i32, b: i32, now: u64, key: u64, generation: u64) {
+    h.consumed = false
+    h.pending = if active { .Some(Contact { a, b, since: now, key, generation }) } else { .None }
+}
+fn RowHold.cancel(mut h: RowHold) { h.pending = .None }
+fn RowHold.up(mut h: RowHold) -> bool {
+    h.cancel()
+    std.mem.replace(mut h.consumed, false)
+}
+fn RowHold.due(mut h: RowHold, active: bool, now: u64) -> Option<Contact> {
+    let .Some(at) = h.pending else { return .None }
+    if !active || now < at.since { h.cancel(); return .None }
+    if now - at.since < 400000000 { return .None }
+    h.cancel()
+    .Some(at)
+}

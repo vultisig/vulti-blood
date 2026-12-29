@@ -11,7 +11,7 @@ mkdir -p "$d/app" "$d/shell" "$d/pkg"
 cp -R "$assembled/shell/ui_shell" "$d/shell/"
 cp -R "$assembled/pkg/objc" "$d/pkg/"
 cp "$here/backup_tests.blood" "$d/app/"
-cp "$here"/../frame_clock*.blood "$here"/../picker*.blood "$here"/../media_queue*.blood "$here"/../save_stage*.blood "$here/../../../blood/ui_app/core/looks.blood" "$d/app/"
+cp "$here"/../hold*.blood "$here"/../frame_clock*.blood "$here"/../picker*.blood "$here"/../media_queue*.blood "$here"/../save_stage*.blood "$here/../../../blood/ui_app/core/looks.blood" "$d/app/"
 echo 'Workspace { members: ["app", "shell/ui_shell", "pkg/objc"] }' >"$d/workspace.blood"
 cat > "$d/app/package.blood" <<'PKG'
 Package {
