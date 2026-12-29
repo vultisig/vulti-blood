@@ -133,6 +133,9 @@ fn draw_help(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     let t = s.system.help.open ?? { return }
     let dim = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
     let (w, h) = (std.num.min(400.0, s.w - 24.0), std.num.min(560.0, s.h - 24.0))
+    // At full desktop width, enlarging the drawings beyond their grid
+    // pushes the second caption under the fixed button on first open.
+    let art = if s.words.os.desktop() && t == .HowItWorks { std.num.min(w - 40.0, app.sketch.WIDTH) } else { w - 40.0 }
     v.col("help", ui.Box { style: dim, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
         let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: 12.0, border_w: 1.0, border: .Some(c.line) })
         v.col("panel", ui.Box { style: st, w: .Fixed { pt: w }, h: .Fixed { pt: h }, align: .Center }) { mut v =>
@@ -147,7 +150,7 @@ fn draw_help(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
                 for i in 0..all.len() {
                     v.col_ix(i, ui.Box { gap: 8.0, align: .Center }) { mut v =>
                         let back = v.style(ui.Style { bg: .Some(c.card), radius: 18.0 })
-                        v.col("back", ui.Box { style: back }) { mut v => app.sketch.show(mut v, "picture", all[i].1.drawn(s.words, c, s.dark), app.sketch.WIDTH, app.sketch.HEIGHT, w - 40.0) }
+                        v.col("back", ui.Box { style: back, w: .Fixed { pt: art } }) { mut v => app.sketch.show(mut v, "picture", all[i].1.drawn(s.words, c, s.dark), app.sketch.WIDTH, app.sketch.HEIGHT, art) }
                         app.look.middle(mut v, "line", all[i].0, app.look.CALLOUT, ui.FACE_REGULAR, c.text)
                     }
                 }
