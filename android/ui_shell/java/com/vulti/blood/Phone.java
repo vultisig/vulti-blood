@@ -515,15 +515,25 @@ final class Phone {
         java.io.FileDescriptor fd = Os.memfd_create("vulti-page", OsConstants.MFD_CLOEXEC);
         ParcelFileDescriptor file;
         try {
-            for (int at = 0; at < b.length; ) at += Os.write(fd, b, at, b.length - at);
+            for (int at = 0; at < b.length; ) {
+                int n = Os.write(fd, b, at, b.length - at);
+                if (n <= 0) throw new IOException("PDF write stalled");
+                at += n;
+            }
             Os.lseek(fd, 0, OsConstants.SEEK_SET);
             file = ParcelFileDescriptor.dup(fd);
         } finally { Os.close(fd); }
-        try (PdfRenderer r = new PdfRenderer(file); PdfRenderer.Page p = r.openPage(0)) {
+        // Invalid input may throw before PdfRenderer takes ownership of file.
+        try (ParcelFileDescriptor owned = file; PdfRenderer r = new PdfRenderer(owned); PdfRenderer.Page p = r.openPage(0)) {
             double k = side / (double) Math.max(p.getWidth(), p.getHeight());
             Bitmap m = Bitmap.createBitmap(Math.max(1, (int) (p.getWidth() * k)), Math.max(1, (int) (p.getHeight() * k)), Bitmap.Config.ARGB_8888);
-            p.render(m, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
-            return m;
+            try {
+                p.render(m, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                return m;
+            } catch (RuntimeException | Error failure) {
+                m.recycle();
+                throw failure;
+            }
         }
     }
 
