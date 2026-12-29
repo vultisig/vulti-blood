@@ -18,18 +18,40 @@ def check(ok, message):
         raise SystemExit(message)
 
 
-def symbols(path):
+def version_owners(path):
+    """GNU readelf uses a local version index to disambiguate e.g. LIBC."""
+    owners = {}
+    owner = None
+    for row in inspect(path, "--version-info").splitlines():
+        if found := re.search(r"\bFile: (\S+)\s+Cnt:", row):
+            owner = found[1]
+        elif found := re.search(r"\bName: (\S+)\s+Flags: .*?\s+Version: (\d+)", row):
+            check(owner and found[2] not in owners, "invalid version owner")
+            owners[found[2]] = (owner, found[1])
+    return owners
+
+
+def symbols(path, owners=None):
     exported, required = set(), set()
     for row in inspect(path, "--dyn-syms").splitlines():
         columns = row.split()
         if len(columns) < 8 or not columns[0].endswith(":") or not columns[0][:-1].isdigit():
             continue
-        symbol = columns[7].split("@")[0]
+        symbol = columns[7]
         if columns[6] == "UND":
-            if columns[4] != "WEAK":
-                required.add(symbol)
+            if owners is None or columns[4] == "WEAK":
+                continue
+            owner = ""
+            if "@" in symbol:
+                index = columns[8].strip("()") if len(columns) > 8 else ""
+                owner, version = owners.get(index, ("", ""))
+                check(owner and symbol.endswith("@" + version), f"missing version owner for {symbol}")
+            required.add((owner, symbol))
         elif columns[4] in ("GLOBAL", "WEAK") and columns[5] in ("DEFAULT", "PROTECTED"):
-            exported.add(symbol)
+            # An @@ default export can also satisfy an unversioned import.
+            exported.add(symbol.replace("@@", "@"))
+            if "@@" in symbol:
+                exported.add(symbol.split("@@")[0])
     return exported, required
 
 
@@ -52,7 +74,7 @@ def run(lib, api, entry="JNI_OnLoad"):
     print(f"{lib.name}: {lib.stat().st_size:,} bytes, LOAD alignment {alignment}")
     print("Direct imports:", ", ".join(needed))
     check(needed, "no system imports found")
-    exported, required = symbols(lib)
+    exported, required = symbols(lib, version_owners(lib))
     check(entry in exported, f"missing host entry {entry}")
     sysroot = (Path(os.environ["ANDROID_NDK_HOME"]) / "toolchains/llvm/prebuilt/linux-x86_64"
                / "sysroot/usr/lib/aarch64-linux-android" / str(api))
@@ -60,9 +82,11 @@ def run(lib, api, entry="JNI_OnLoad"):
     for name in needed:
         check(name in {"libc.so", "libdl.so", "libm.so", "libandroid.so", "liblog.so"},
               f"unexpected dependency {name}, review before shipping")
-        available.update(symbols(sysroot / name)[0])
-    check(required <= available, f"unresolved symbol names against NDK API {api}: {sorted(required-available)}")
-    print(f"{entry} exported, {len(required)} strong import names present in API {api} stubs")
+        for symbol in symbols(sysroot / name)[0]:
+            available.add((name if "@" in symbol else "", symbol))
+    check(required <= available, f"unresolved symbols against NDK API {api}: {sorted(required-available)}")
+    versioned = sum(bool(owner) for owner, _ in required)
+    print(f"{entry} exported, {len(required)} strong imports present in API {api} stubs, {versioned} versioned")
     raw = zlib.compressobj(level=9, wbits=-15)
     size = 0
     with lib.open("rb") as stream:
