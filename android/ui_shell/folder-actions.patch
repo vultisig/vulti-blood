@@ -27,7 +27,7 @@
                  let name = if n == 0 { s.t("Files") } else { path.clone() }
 +                if s.handset {
 +                    let on = phone_folder_ready(s) && s.sheet_no != 0 && here.is_some() && here != .Some(path.clone())
-+                    v.row_ix(n, ui.Box { min_h: 48.0, align: .Center }) { mut v =>
++                    v.row("move-$path", ui.Box { min_h: 48.0, align: .Center }) { mut v =>
 +                        phone_file_action(s, mut v, c, "to", name, on, .Items { msg: .MoveTo { id: id.clone(), folder: path, sheet_no: s.sheet_no } }, true)
 +                    }
 +                    continue

@@ -38,6 +38,7 @@ cp "$ws/app/screens/wrapped_action.blood" "$here/file_actions.blood" "$here/test
     sed -n '/^        \.MoveTo { id, folder, sheet_no } => {/,/^        }$/p' "$ws/app/groups/items.blood"
     echo '} }'
 } >pair.blood
+grep -Fq 'v.row("move-$path", ui.Box { min_h: 48.0' "$ws/app/screens/folders.blood"
 grep -Fq 'folder: path, sheet_no: s.sheet_no' "$ws/app/screens/folders.blood"
 grep -Fq 's.handset && phone_folder_form(s) && !phone_folder_ready(s)' "$ws/app/work_items.blood"
 grep -Fq 'phone_sheet_pair(s, mut v, c, "cancel", go, on,' "$ws/app/screens/folders.blood"
