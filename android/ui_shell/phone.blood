@@ -318,14 +318,14 @@ pub fn finish(desk: std.sync.Shared<std.sync.Mutex<Desk>>) needs { Java } { let 
 // Cache a position only after its camera opens, and include the camera
 // ticket so a new preview at the same coordinates is positioned again.
 @derive(Copy, Eq)
-pub struct PreviewSlot { ticket: u64, rect: ui.Rect, radius: f32 }
+pub struct PreviewSlot { ticket: u64, rect: ui.Rect, radius: f32, clip: ui.Rect, alpha: f32 }
 
 fn preview_slot(camera: Option<ui_shell.camera.Running>, slot: Option<ui.engine.SurfacePlacement>) -> Option<PreviewSlot> {
     let .Some(c) = camera else { return .None }
     let .Some(p) = slot else { return .None }
     let ticket = c.android_ticket()
     if ticket == 0 || !p.visible || p.leaving { return .None }
-    .Some(PreviewSlot { ticket, rect: p.rect, radius: p.radii.tl })
+    .Some(PreviewSlot { ticket, rect: p.rect, radius: p.radii.tl, clip: p.clip, alpha: p.alpha })
 }
 
 fn placement(old: Option<PreviewSlot>, next: Option<PreviewSlot>) -> Vec<u8> {
@@ -333,7 +333,17 @@ fn placement(old: Option<PreviewSlot>, next: Option<PreviewSlot>) -> Vec<u8> {
     let owner = next ?? (old ?? { return [] })
     let a = big(owner.ticket)
     let r = if next.is_none() { ui.Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 } } else { owner.rect }
-    for x in [r.x, r.y, r.w, r.h, owner.radius] { a.push_bytes(big4((std.num.max(x, 0.0) * 16.0).to_u64())) }
+    // Android clips in view-local coordinates. Preserve the full sensor
+    // rectangle and signed origin while scrolling, so the crop never jumps.
+    let c = owner.clip
+    let clipped = c.w > 0.0 && c.h > 0.0
+    let left = if clipped { std.num.max(c.x - r.x, 0.0) } else { 0.0 }
+    let top = if clipped { std.num.max(c.y - r.y, 0.0) } else { 0.0 }
+    let right = if clipped { std.num.min(c.x + c.w - r.x, r.w) } else { r.w }
+    let bottom = if clipped { std.num.min(c.y + c.h - r.y, r.h) } else { r.h }
+    for x in [r.x, r.y, r.w, r.h, owner.radius, left, top, right, bottom, owner.alpha] {
+        a.push_bytes(big4(x.to_bits().to_u64()))
+    }
     move a
 }
 

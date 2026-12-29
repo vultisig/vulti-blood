@@ -183,7 +183,9 @@ rotate the phone and check that closing the previous screen cannot hide
 the new preview. The JVM check covers 64 combinations of preview size,
 camera sensor orientation and display rotation. On a phone and tablet,
 check that a synthetic square code stays square and upright through
-quarter-turns and a half-turn with unchanged bounds.
+quarter-turns and a half-turn with unchanged bounds. Scroll the scanner
+past the top edge. The native preview should stay inside the visible part
+of the Blood slot without shrinking the camera crop or hiding controls.
 
 Run `sh android/ui_shell/tests/offline.sh [scratch-parent]` to check the
 no-transport branch without filesystem or network capabilities. When a

@@ -10,6 +10,9 @@ cat >Test.java <<'JAVA'
 import java.util.Arrays;
 import java.nio.ByteBuffer;
 record Size(int getWidth, int getHeight) {}
+record Rect(int left, int top, int right, int bottom) {
+    boolean isEmpty() { return right<=left || bottom<=top; }
+}
 class Surface { static final int ROTATION_90=1, ROTATION_270=3; }
 class Matrix {
     float x, y, angle, cx, cy;
@@ -55,10 +58,13 @@ class FrameLayout {
 class Eye {
     static class View {
         FrameLayout.LayoutParams bounds;
-        int alpha, outlines;
+        Rect clip;
+        float alpha;
+        int outlines;
+        void setClipBounds(Rect r) { clip=r; }
         void setLayoutParams(FrameLayout.LayoutParams p) { bounds=p; }
         void invalidateOutline() { outlines++; }
-        void setAlpha(int a) { alpha=a; }
+        void setAlpha(float a) { alpha=a; }
     }
     final View view = new View();
     float radius;
@@ -71,6 +77,7 @@ class Eye {
 JAVA
 sed -n '
     /^    private static Matrix previewTransform(/,/^    }/p
+    /^    static Runnable placement(/,/^    }/p
     /^    static void place(long /,/^    }/p
     /^    private volatile boolean streaming;/p
     /^    static boolean current(long /,/^    }/p
@@ -113,15 +120,25 @@ cat >>Test.java <<'JAVA'
         Eye after=now=new Eye(4294967303L, b -> replies[0]++);
         before.publish(stale);
         assert stale[0]==0 && next==last && next[0]==2;
-        place(7, 1, 2, 3, 4, 5f);
+        Rect clip=new Rect(0,0,240,400);
+        place(7, 1, 2, 3, 4, 5f, clip, 1);
         assert after.view.bounds == null && after.view.alpha == 0;
-        place(4294967303L, 10, 12, 240, 400, 5f);
+        place(4294967303L, 10, 12, 240, 400, 5f, clip, 1);
         assert after.view.alpha == 1 && after.view.outlines == 1 && after.radius == 5f;
         assert after.view.bounds.leftMargin == 10 && after.view.bounds.topMargin == 12;
         assert after.view.bounds.width == 240 && after.view.bounds.height == 400;
-        place(7, 0, 0, 0, 0, 0f);
+        place(7, 0, 0, 0, 0, 0f, clip, 0);
         assert after.view.alpha == 1;
-        place(4294967303L, 0, 0, 0, 0, 0f);
+        ByteBuffer data=ByteBuffer.allocate(48).putLong(4294967303L);
+        for (float f : new float[]{-8,-30,120,200,12,13,45,73,165,0.25f}) data.putFloat(f);
+        Runnable update=placement(data.rewind(), 2);
+        Arrays.fill(data.array(),(byte)0);
+        update.run();
+        assert after.view.alpha==0.25f && after.radius==24;
+        assert after.view.bounds.leftMargin==-16 && after.view.bounds.topMargin==-60;
+        assert after.view.bounds.width==240 && after.view.bounds.height==400;
+        assert after.view.clip.equals(new Rect(26,90,146,330));
+        place(4294967303L, 0, 0, 0, 0, 0f, clip, 0);
         assert after.view.alpha == 0;
         stop(before.main);
         assert current(4294967303L) && !current(7);
