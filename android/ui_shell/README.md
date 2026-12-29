@@ -117,6 +117,10 @@ Blood checks the file and request before using the page count or
 pixels. If a later text slice or PDF page cannot be shown, Back requests
 the previous page again. It stays unavailable during a pending turn.
 Turning a page releases the previous image and resets zoom.
+On a PDF at its original scale, Left and Right on a hardware keyboard
+follow Back and Next. They leave text previews and zoomed images alone.
+On device, check both ends of a multipage PDF and try the arrows again
+while the page loads, after zooming and with an alert open.
 A two-finger pinch zooms the existing image
 up to 6×. Drag with both fingers to pan and pinch back to fit. The
 image stays clipped to its original frame. Other formats still need

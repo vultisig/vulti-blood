@@ -184,6 +184,16 @@ fn preview_button_size(wide: f32, measured: f32, line: f32) -> (f32, f32) {
     (std.num.min(room, std.num.max(66.0, measured + 28.0)), std.num.clamp(line + 16.0, 48.0, 60.0))
 }
 
+// Like the photo gallery, while this PDF alone has the keyboard.
+// Text previews keep their selection and cursor keys.
+fn preview_keys(s: App, mut v: ui.View<Msg>, back: bool, next: bool) {
+    if s.items.preview.kind != .Pdf || s.items.preview.zoom.scale != 1.0 || !s.window || s.screen != .Unlocked ||
+        s.asked_over() || s.menu != 0 || s.items.rows.menu.is_some() || s.items.eye.sheet().is_some() { return }
+    let p = s.items.preview
+    if back { v.key(.Left, ui.Mods {}, .Items { msg: .PreviewTurn { key: p.key.clone(), forward: false } }) }
+    if next { v.key(.Right, ui.Mods {}, .Items { msg: .PreviewTurn { key: p.key.clone(), forward: true } }) }
+}
+
 fn draw_file_preview(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let current = preview_current(s, s.items.preview.key)
     let title = s.t("Deleted")
@@ -198,6 +208,7 @@ fn draw_file_preview(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     }
     sheet(s, mut v, title, s.h, c, { mut v =>
         if pages {
+            preview_keys(s, mut v, back, next)
             if back {
                 app.look.icon_as(mut v, "earlier", s.t("Back"), "chevron.left", c.primary, .Button, .Items { msg: .PreviewTurn { key: p.key.clone(), forward: false } }, "", 48.0, 18.0, 1u8, 48.0)
             }

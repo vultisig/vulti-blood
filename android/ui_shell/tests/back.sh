@@ -36,7 +36,7 @@ const GET: u64 = 1
 const PLAIN: u64 = 2
 @derive(Copy, Eq) enum Screen { Locked, Unlocked, Setup }
 @derive(Copy, Eq) enum Sheet { None, Form }
-@derive(Copy, Eq) enum ItemMsg { NoSearch, PasteCode, TakePhoto, Shutter, StartItemCamera { owner: u64 }, ItemShutter { owner: u64 } }
+@derive(Copy, Eq) enum ItemMsg { NoSearch, PreviewTurn { forward: bool }, PasteCode, TakePhoto, Shutter, StartItemCamera { owner: u64 }, ItemShutter { owner: u64 } }
 @derive(Copy, Eq) enum Presence { Visible, Hidden, Deferred }
 @derive(Copy, Eq) enum Msg { Escape, Cancel, PhonePaste, Items { msg: ItemMsg } }
 struct Field { value: str = "" }
@@ -97,7 +97,7 @@ test "Scan Paste is consumed locally and a hidden screen cannot ask for a photo"
     assert m.actions.is_empty() && f.scan_paste
     for presence in [Presence.Hidden, .Deferred] {
         f.presence = presence
-        for msg in [ItemMsg.TakePhoto, .Shutter, .StartItemCamera { owner: 1 }, .ItemShutter { owner: 1 }] {
+        for msg in [ItemMsg.PreviewTurn { forward: true }, .TakePhoto, .Shutter, .StartItemCamera { owner: 1 }, .ItemShutter { owner: 1 }] {
             let c = heard(mut f, .Items { msg }, ui.Cmds<Msg> {})
             assert c.actions.is_empty()
         }
@@ -105,6 +105,21 @@ test "Scan Paste is consumed locally and a hidden screen cannot ask for a photo"
     f.presence = .Visible
     let c = heard(mut f, .Items { msg: .Shutter }, ui.Cmds<Msg> {})
     assert c.actions == [Msg.Items { msg: .Shutter }]
+}
+
+test "a covered preview cannot change pages or dismiss Paste" {
+    let f = Front {}
+    let turn = Msg.Items { msg: .PreviewTurn { forward: true } }
+    f.paste = .Some(PasteOffer {})
+    let hidden = heard(mut f, turn, ui.Cmds<Msg> {})
+    assert hidden.actions.is_empty() && f.paste.is_some()
+    f.paste = .None
+    f.s.alert = true
+    let alert = heard(mut f, turn, ui.Cmds<Msg> {})
+    assert alert.actions.is_empty()
+    f.s.alert = false
+    let active = heard(mut f, turn, ui.Cmds<Msg> {})
+    assert active.actions == [turn]
 }
 
 test "Back pops one Settings page at a time before closing search" {
