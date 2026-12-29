@@ -15,7 +15,15 @@ fn use_section(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, c: app.look.In
             }
             row_rule(mut v, "r", c)
         } }
-        v.row("dates", ui.Box { h: .Fixed { pt: PLAIN_ROW }, align: .Center }) { mut v => app.look.wrap(mut v, "added", s.added_and_used(e), app.look.BODY, c.dim) }
+        use_dates(mut v, s.added_and_used(e), c.dim)
+    }
+}
+
+// Keep the original height for one line. A localized date can occupy
+// several lines on narrow screens and needs space above the card edge.
+fn use_dates(mut v: ui.View<Msg>, text: str, color: ui.Color) {
+    v.row("dates", ui.Box { min_h: PLAIN_ROW, align: .Center, pad: ui.Insets.xy(0.0, 8.0) }) { mut v =>
+        app.look.wrap(mut v, "added", text, app.look.BODY, color)
     }
 }
 

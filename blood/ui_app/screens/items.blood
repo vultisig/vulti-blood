@@ -84,7 +84,7 @@ fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.
         if !e.notes.is_empty() { app.look.section(mut v, "notes", s.t(if it.kind == item.NOTE { "Text" } else { "Notes" }), c) { mut v => note_text(mut v, e.notes, c) } }
         shared_section(s, mut v, e.id, c)
         if s.entry(e.id) is .Some(i) { decoy_section(s, mut v, i, c) }
-        if e.created_at > 0 { app.look.section(mut v, "use", "", c) { mut v => v.row("dates", ui.Box { min_h: PLAIN_ROW, align: .Center }) { mut v => app.look.wrap(mut v, "added", s.added_and_used(e), app.look.BODY, c.dim) } } }
+        if e.created_at > 0 { app.look.section(mut v, "use", "", c) { mut v => use_dates(mut v, s.added_and_used(e), c.dim) } }
         delete_row(s, mut v, c)
     }
 }

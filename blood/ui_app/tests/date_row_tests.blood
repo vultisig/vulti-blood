@@ -1,0 +1,22 @@
+namespace app
+
+fn draw_usage_date(text: str, mut v: ui.View<Msg>) {
+    v.col("content", ui.Box.fill()) { mut v =>
+        use_dates(mut v, text, ui.Color.from_rgb(0, 1.0))
+    }
+}
+
+test "the date row keeps eight points below wrapped text and the single line height" {
+    for width in [200.0f32, 260.0, 390.0, 640.0] {
+        let text = if width == 640.0 { "Added 1 May" } else { "Added 21 December 2026 · Last used yesterday at 10:45" }
+        let scene = ui.Scene.open<Msg>(128, width, 360.0)
+        let sh = ui.FakeShell {}
+        let _ = scene.step_with(text, mut sh, ui.OutlineText {}, draw_usage_date)
+        let card = scene.rect_of(ui.key("content").child("dates")) ?? ui.Rect.zero()
+        let label = scene.rect_of(ui.key("content").child("dates").child("added")) ?? ui.Rect.zero()
+        assert label.h > 0.0 && label.y >= card.y + 8.0
+        assert label.y + label.h <= card.y + card.h - 8.0
+        if width == 640.0 { assert card.h == PLAIN_ROW }
+        if width == 200.0 { assert card.h > PLAIN_ROW }
+    }
+}
