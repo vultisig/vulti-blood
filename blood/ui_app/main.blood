@@ -171,6 +171,13 @@ fn window(bell: Option<ui_shell.bell.Bell>, front: Option<view std.sync.Shared<s
     window_in(mut r, bell, front, support)
 }
 
+// The Win32 unified caption intercepts the top 36 points, including
+// Search and Lock. Give the system its own frame outside the client area.
+fn main_window_kind(os: app.os.Os) -> ui.app.WindowKind {
+    let toolbar: ui.app.Toolbar = if os == .Windows { .None } else { .Unified {} }
+    .Standard { initial_size: ui.app.Size.new(640.0, 760.0), min: .Some(ui.app.Size.new(320.0, 600.0)), toolbar }
+}
+
 fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, front: Option<view std.sync.Shared<std.sync.Mutex<app.doors.Table>>>, support: str) -> u8 needs { std.Unsafe, app.notices.Notices, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let s = App.new(words())
     s.words.book = app.dates.open()
@@ -192,7 +199,7 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
         if s.window {
             // VultiMacApp.swift:38; the first size is the system's choice there.
             sh.window_with(Win.Main, "Vulti", ui.app.WindowSpec {
-                kind: .Standard { initial_size: ui.app.Size.new(640.0, 760.0), min: .Some(ui.app.Size.new(320.0, 600.0)), toolbar: .Unified {} }
+                kind: main_window_kind(s.words.os)
                 theme: app.look.theme(s.dark), motion: if s.still { .Reduced } else { .Full }, capacity: 4096, screen_share_private: true
             })
             sh.remember_frame("main")
