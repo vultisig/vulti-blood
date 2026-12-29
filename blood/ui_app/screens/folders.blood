@@ -65,10 +65,27 @@ fn refresh_files(mut items: app.items.State, move tree: app.items.Tree) {
     items.tree = tree
 }
 
-fn turn_files(mut s: App, revision: u64, forward: bool) {
-    if !s.window || !s.open.there() || !s.items.files || s.sharing.with_me_on || !s.row_accessible() ||
+fn file_scroll_key(pages: u64, revision: u64) -> str {
+    if pages == 1 { "files" } else { "files-$revision" }
+}
+
+fn file_pager_id(base: ui.Id, items: app.items.State, forward: bool) -> ui.Id {
+    let p = file_slice(items.tree.folders.len(), items.tree.files.len(), items.file_batch)
+    let next = p.page == 0 || (forward && p.page + 1 < p.pages)
+    let key = file_scroll_key(p.pages, items.file_revision)
+    base.child("list").child("mid").child("in").child(key).child("before").child(if next { "next" } else { "back" }).child("do")
+}
+
+fn turn_files(mut s: App, revision: u64, forward: bool, mut c: ui.Cmds<Msg>) {
+    if !s.window || !s.open.there() || !s.items.files || s.sharing.with_me_on || s.center_search() || !s.row_accessible() ||
         !s.items.rows.carry.is_empty() { return }
-    if turn_file_page(mut s.items, revision, forward) { s.version += 1 }
+    if !turn_file_page(mut s.items, revision, forward) { return }
+    s.version += 1
+    // A fresh scroll starts at the top and removes both old controls.
+    // Keep keyboard focus on the same direction until the last such page.
+    if s.words.os.desktop() && c.tap_origin().is_none() {
+        c.focus(file_pager_id(s.base(), s.items, forward))
+    }
 }
 
 fn turn_file_page(mut items: app.items.State, revision: u64, forward: bool) -> bool {
@@ -119,7 +136,7 @@ fn explorer(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let side = s.list_side()
     let t = s.items.tree
     let p = file_slice(t.folders.len(), t.files.len(), s.items.file_batch)
-    let key = if p.pages == 1 { "files" } else { "files-${s.items.file_revision}" }
+    let key = file_scroll_key(p.pages, s.items.file_revision)
     v.scroll(key, ui.Box { h: .Fill, pad: ui.Insets { left: side, top: 0.0, right: side, bottom: 84.0 } }) { mut v =>
         if p.pages > 1 { file_turns(s, mut v, "before", p, c) }
         app.look.section(mut v, "rows", "", c) { mut v =>
