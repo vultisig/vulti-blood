@@ -72,7 +72,10 @@ static void lost(Eye *e) {
     SetEvent(e->fresh);
     if (e->bell) SetEvent(e->bell);
 }
-static int32_t why(HRESULT h) { return h == E_ACCESSDENIED ? NOT_ALLOWED : FAILED_; }
+static int32_t why(HRESULT h) {
+    // The Frame Server reports Privacy Settings denial separately.
+    return h == E_ACCESSDENIED || h == MF_E_CAMERA_PRIVACY_NOT_ALLOWED ? NOT_ALLOWED : FAILED_;
+}
 
 typedef struct { DWORD i; uint32_t w, h; bool slow; } Mode;
 // 15 pictures a second before fewer; then the smallest that is large enough; then the largest below; then the camera's own order.
