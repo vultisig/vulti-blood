@@ -25,7 +25,17 @@ fn paste_code(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Lin
     }
 }
 
+// The Files Add row dispatches directly. A choice may also arrive after
+// dismissal, but it must not replace a newer menu, page or form.
+fn App.desktop_photo_ready(s: App) -> bool {
+    s.window && s.screen == .Unlocked && s.path.is_empty() && s.sheet == .None &&
+        s.items.files && !s.sharing.with_me_on && !s.finding && !s.big &&
+        (s.menu == 0 || s.menu == MENU_ADD) && s.items.rows.menu.is_none() &&
+        s.items.eye.to == .Nothing && !s.in_flow() && !s.asked_over() && s.no_panel()
+}
+
 fn take_photo(mut s: App) {
+    if s.words.os.desktop() && !s.desktop_photo_ready() { return }
     s.menu = 0
     // iOS owns the shutter and confirmation screen. Only an accepted
     // image enters the same processing path as a single library photo.

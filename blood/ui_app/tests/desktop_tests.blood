@@ -84,6 +84,18 @@ test "Take Photo: iOS system picker and Linux and Windows camera sheets" {
             let w = app.items_tests.opened()?
             w.s.words.os = os
             app.work(mut w.s)
+            if os.desktop() {
+                // The menu's command came late, after Files was left or
+                // a form opened. It must not dismiss anything or ask for capture.
+                let before = w.s.last_ask
+                w.send(.Items { msg: .TakePhoto })
+                assert w.s.sheet == .None && w.s.last_ask == before
+                w.s.items.files = true
+                w.s.sheet = .Login { id: "" }
+                w.send(.Items { msg: .TakePhoto })
+                assert w.s.sheet == (app.Sheet.Login { id: "" }) && w.s.last_ask == before
+                w.s.sheet = .None
+            }
             w.s.items.files = true
             w.send(.Menu { which: app.MENU_ADD })
             assert seen(mut w).contains("Take Photo") == (there || os == .Ios) && seen(mut w).contains("Choose from Photos")
@@ -103,7 +115,9 @@ test "Take Photo: iOS system picker and Linux and Windows camera sheets" {
             // Cancel, then the photo.
             for how in ["Cancel", "Take Photo"] {
                 says(table, .Camera { camera: ui_shell.camera.no_camera() })
-                w.send(.Items { msg: .TakePhoto })
+                if how == "Cancel" { assert w.press("Take Photo") == "" }
+                else { w.send(.Items { msg: .TakePhoto }) }
+                assert w.s.menu == 0
                 assert w.s.sheet == (app.Sheet.Items { sheet: .TakePhoto }) && app.layout.everywhere(mut w) == ""
                 // Before the camera is there nothing can be taken.
                 w.send(.Items { msg: .Shutter })
