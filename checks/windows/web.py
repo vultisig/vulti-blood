@@ -27,4 +27,6 @@ class H(http.server.BaseHTTPRequestHandler):
         else: say(200, b"")
 s = http.server.ThreadingHTTPServer(("127.0.0.1", port), H)
 if len(sys.argv) < 4: c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.load_cert_chain(sys.argv[1]); s.socket = c.wrap_socket(s.socket, server_side=True)
+# Signal readiness only after binding and any optional socket wrapping.
+open(seen.name + ".ready", "x").close()
 s.serve_forever()
