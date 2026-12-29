@@ -45,7 +45,29 @@ fn keyboard_menu(mut w: app.walk.Walk, name: str, want: app.RowOf) {
         input(mut w, .Key { key: .F { n: 10 }, mods: ui.Mods { shift: true } })
         assert w.s.items.rows.menu == .Some(want.clone())
         assert !w.scene.focused().is_none() && w.scene.focused().bits != id
+        // Only actionable choices participate. The file includes the
+        // Move to heading and a disabled destination for its own folder.
+        let count: u64 = 0
+        for x in app.row_choices(w.s) {
+            if x.on && x.msg.is_some() { count += 1 }
+            for y in x.more { if y.on && y.msg.is_some() { count += 1 } }
+        }
+        assert count >= 2
         let first = w.scene.focused()
+        input(mut w, .Key { key: .Down, mods: ui.Mods { cmd: true } })
+        assert w.scene.focused() == first
+        for _ in 1..count {
+            let before = w.scene.focused()
+            input(mut w, .Key { key: .Down })
+            assert !w.scene.focused().is_none() && w.scene.focused() != first && w.scene.focused() != before
+        }
+        let last = w.scene.focused()
+        for (key, expected) in [(ui.KeyIn.Down, first), (.Up, last), (.Home, first), (.End, last), (.Home, first)] {
+            input(mut w, .Key { key })
+            assert w.scene.focused() == expected && w.s.items.rows.menu == .Some(want.clone()) && w.s.sheet == .None
+        }
+        w.send(.RowMenuFocus { of: want.clone(), n: 0, name: "stale", to: .Down })
+        assert w.scene.focused() == first
         input(mut w, .Key { key: .Escape })
         assert w.s.items.rows.menu.is_none() && w.scene.focused().bits == id
         // A screen reader can request a menu on a row without first
