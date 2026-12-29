@@ -118,7 +118,8 @@ fn first(a: Vec<str>) -> u64 needs { std.sys.Fs, std.sys.Clock, std.os.Libc, key
 fn lay(n: u64) -> u64 {
     let .Some(m) = std.hot.try_box_into_inner<Made>(n) else { return 0 }
     let Made { sheet, folder } = move m
-    std.hot.box_new<Lying>(Lying { sheet: move sheet, view: ui.android.Surface.new<app.fill.Tap>(1024, app.look.theme(false)), look: Showing {}, folder })
+    let theme = app.look.theme(sheet.flow.dark)
+    std.hot.box_new<Lying>(Lying { sheet: move sheet, view: ui.android.Surface.new<app.fill.Tap>(1024, theme), look: Showing {}, folder })
 }
 
 /// What goes back: `0`, the person's no; `X`, it cannot be; `P` and a passkey's answer; `L`, whether it is the only one there can be, and the logins, five parts each; or `A`, a site and a page.
@@ -184,6 +185,7 @@ fn sheet_turn(mut d: Lying, h: u64, ev: ui.engine.HostEvent, text: [u8]) -> u32 
     d.look.now = now
     let taps: Vec<app.fill.Tap> = []
     if ev.kind == ui.android.EV_EXTERNAL {
+        if phone_theme(mut d.view, d.sheet.flow.dark, ev.a) is .Some(dark) { d.sheet.flow.dark = dark }
         if ev.a == app.phone.DONE && text.len() == 8 {
             let n: u64 = 0
             for x in text { n = (n << 8) | x.to_u64() }

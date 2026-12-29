@@ -64,7 +64,7 @@ final class Phone {
     static final byte NO = 2, FAILED = 4, CAMERA_IS = 13;
     private static final byte YES = 1, CANCELLED = 3, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, BYTES = 10, PIXELS_ARE = 11, PHOTOS_ARE = 12;
     /** Events for the view (`EV_EXTERNAL`). phone.blood has them too. */
-    static final int RANG = 1, WOKE = 2, HIDDEN = 3, SHOWN = 4, HANDS = 5, DONE = 6, CARDS = 7;
+    static final int RANG = 1, WOKE = 2, HIDDEN = 3, SHOWN = 4, HANDS = 5, DONE = 6, CARDS = 7, NIGHT = 8, DAY = 9;
 
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static final ExecutorService beside = Executors.newCachedThreadPool();
@@ -74,6 +74,12 @@ final class Phone {
 
     /** Before the view is made: Blood asks for its words as it begins. */
     static void begin(Main a) { app = a.getApplicationContext(); front = a; }
+    static void appearance(BloodView v, boolean dark) {
+        if (v == null) return;
+        v.setDarkStatusBarIcons(!dark);
+        v.postEvent(dark ? NIGHT : DAY, null);
+    }
+
     static void shows(BloodView v) { view = v; }
     static void end(Main a) { if (front == a) { front = null; view = null; } }
     static boolean tell(int what) { BloodView v = view; return v != null && v.postEvent(what, null); }

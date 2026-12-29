@@ -73,6 +73,11 @@ directories.
 
 Run `android/ui_shell/tests/background.sh [scratch-parent]` to check background locking with synthetic worker and app state. Pairing, sharing, sync or a pending prompt can defer locking. If the last exception clears in the background, the same event applies the usual lock or cleanup. Returning first cancels only the deferral. A Lock already queued behind a save stays queued.
 
+Run `sh android/ui_shell/tests/theme.sh [scratch-parent]` to exercise Android
+night-mode changes on the main activity and the AutoFill sheet with JVM
+callbacks and a recording Blood surface. On device, switch modes with a
+field focused and check that focus, content and status-bar contrast persist.
+
 Run `android/ui_shell/tests/sheet-wake.sh [scratch-parent]` to check that
 waiting AutoFill sheets schedule at most one wake per sheet, even during
 a burst of frames. The same check covers the main view when a short poll

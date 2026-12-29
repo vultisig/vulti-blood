@@ -154,7 +154,8 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
         // Found or made in a job: what may need one waits until then.
         s.own.wait = true
         s.look_for_keys(false)
-        std.hot.box_new<Droid>(Droid { front: Front { s: move s }, view: ui.android.Surface.new<Msg>(4096, app.look.theme(false)), kept })
+        let theme = app.look.theme(s.dark)
+        std.hot.box_new<Droid>(Droid { front: Front { s: move s }, view: ui.android.Surface.new<Msg>(4096, theme), kept })
     }
 }
 
@@ -208,6 +209,17 @@ fn phone_motion<M>(mut scene: ui.Scene<M>, disabled: bool) {
     if scene.motion.pref != pref { scene.prefer(pref) }
 }
 
+/// Android supplies the chrome. Keep the existing scene, focus and
+/// worker state while updating the toolkit's headless theme.
+fn phone_theme<M>(mut view: ui.android.Surface<M>, current: bool, code: i32) -> Option<bool> {
+    if code != app.phone.NIGHT && code != app.phone.DAY { return .None }
+    let dark = code == app.phone.NIGHT
+    if current == dark { return .None }
+    view.inner.shell.core.theme = app.look.theme(dark)
+    view.inner.window.invalidate()
+    .Some(dark)
+}
+
 /// Both surfaces consume EV_EDGES before the toolkit router sees it.
 /// Cancel an armed tap before reflow, but keep it on duplicate reports.
 fn phone_edges<M>(mut scene: ui.Scene<M>, mut edge: ui.android.Insets, data: [u8]) -> bool {
@@ -226,6 +238,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
     phone_motion(mut d.view.inner.window, still)
     d.front.s.still = still
     if ev.kind == ui.android.EV_EXTERNAL {
+        if phone_theme(mut d.view, d.front.s.dark, ev.a) is .Some(dark) { say_to(mut d, .Look { dark }) }
         match ev.a {
             app.phone.RANG => d.front.s.rang = true
             app.phone.HIDDEN => { ui.android.cancel(mut d.view.inner.window); dismiss_paste(mut d.front); d.front.visible(false) }

@@ -68,6 +68,11 @@ public class FillActivity extends Activity {
         });
     }
 
+    @Override public void onConfigurationChanged(Configuration config) {
+        super.onConfigurationChanged(config);
+        Phone.appearance(findViewById(2), dark(this));
+    }
+
     private void draw(long n) {
         if (isFinishing() || isDestroyed()) { Phone.forget(n); return; }
         BloodView v = new BloodView(this, BloodView.Blending.SRGB, BloodView.SurfaceMode.TRANSLUCENT);
@@ -77,6 +82,8 @@ public class FillActivity extends Activity {
         v.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         setContentView(v);
         Phone.draws(this, v);
+        // The system may have switched theme while the sheet was opening.
+        v.post(() -> Phone.appearance(v, dark(this)));
     }
 
     /** The parts of `told_of` (sheet_host.blood). */
