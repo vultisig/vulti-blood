@@ -1,0 +1,100 @@
+// Asynchronous HTTPS for public help pages and images. The shared delegate
+// bounds the response and enforces the redirect policy. No window or vault
+// reference is captured by the request.
+namespace ui_shell.fetch
+
+extern service PhoneDownload {
+    @c_symbol("vulti_ios_download") fn worker() -> std.ffi.CFn<fn(u64) -> ()>
+    fn release(s: ui_shell.wait.Semaphore) = "dispatch_release"
+}
+
+struct Download {
+    reply: u64
+    gone: ui_shell.wait.Semaphore
+    url: str
+    accept: str
+    most: u64
+}
+struct DownloadReply { gone: ui_shell.wait.Semaphore, answer: Option<ui_shell.jobs.Answer> = .None }
+
+fn supported(url: str, accept: str, most: u64) -> bool {
+    most > 0 && most <= 4000000 && (accept == "application/json" || accept == "image/*") && is_public(url)
+}
+
+fn begin_download(url: str, accept: str, most: u64) -> u64 needs { PhoneDownload, ui_shell.wait.Dispatch } {
+    if !supported(url, accept, most) { return 0 }
+    let .Some(gone) = ui_shell.wait.Semaphore.new() else { return 0 }
+    let reply = std.hot.box_new_shared<DownloadReply>(DownloadReply { gone })
+    let input = Download { reply, gone, url: url.clone(), accept: accept.clone(), most }
+    ui_shell.wait.beside(std.hot.box_new_shared<Download>(move input), PhoneDownload.worker())
+    reply
+}
+
+pub fn phone_download(url: str, accept: str, most: u64) -> u64 needs { std.Unsafe, std.os.Libc } {
+    provide { PhoneDownload, ui_shell.wait.Dispatch } { begin_download(url, accept, most) }
+}
+
+fn wipe_page(move answer: ui_shell.jobs.Answer) {
+    if move answer is .Bytes { bytes } { let b = move bytes; b.zeroize() }
+}
+
+fn finish_download(slot: u64, move answer: ui_shell.jobs.Answer) {
+    loop {
+        match move std.hot.try_box_claim<DownloadReply>(slot) {
+            .Busy => continue
+            .Invalid => { wipe_page(move answer); return }
+            .Claimed { value } => {
+                let state = move value
+                state.answer = .Some(move answer)
+                let _ = std.hot.try_box_put<DownloadReply>(slot, move state)
+                return
+            }
+        }
+    }
+}
+
+fn load_page(d: Download) -> ui_shell.jobs.Answer needs { Web, ui_shell.wait.Dispatch } {
+    if d.gone.came() { return .Cancelled }
+    match move page(d.url, d.accept, d.most, .Some(d.gone)) {
+        .Some(bytes) => .Bytes { bytes: move bytes }
+        .None => .Failed
+    }
+}
+
+@target(os: "macos")
+@c_fn("vulti_ios_download")
+pub fn download_worker(word: u64) {
+    let .Some(d) = move std.hot.try_box_into_inner<Download>(word) else { return }
+    provide { std.Unsafe } { provide { PhoneDownload, Kit, ui_shell.show.Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.Runtime, objc.ClassRuntime, objc.DarwinAutoreleasePool, std.os.Libc } {
+        let answer = move provide { Web.Live } { load_page(d) }
+        finish_download(d.reply, move answer)
+        PhoneDownload.release(d.gone)
+    } }
+}
+
+// Signal cancellation while holding the reply. The worker cannot release
+// the semaphore until it has published the result or observed abandonment.
+fn take_download(slot: u64, cancel: bool) -> Option<ui_shell.jobs.Answer> needs { ui_shell.wait.Dispatch } {
+    loop {
+        match move std.hot.try_box_claim<DownloadReply>(slot) {
+            .Invalid => return .Some(.Failed)
+            .Busy => { if !cancel { return .None }; continue }
+            .Claimed { value } => {
+                let ready = value.answer.is_some()
+                if cancel && !ready { value.gone.signal() }
+                let _ = std.hot.try_box_put<DownloadReply>(slot, move value)
+                if !ready && !cancel { return .None }
+                if move std.hot.try_box_into_inner<DownloadReply>(slot) is .Some(state) {
+                    if !cancel { return move state.answer }
+                    if move state.answer is .Some(a) { wipe_page(move a) }
+                    return .None
+                }
+                if !cancel { return .None }
+            }
+        }
+    }
+}
+
+pub fn phone_download_answer(slot: u64, cancel: bool) -> Option<ui_shell.jobs.Answer> needs { std.Unsafe, std.os.Libc } {
+    provide { ui_shell.wait.Dispatch } { take_download(slot, cancel) }
+}

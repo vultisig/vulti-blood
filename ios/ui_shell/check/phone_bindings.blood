@@ -19,6 +19,8 @@ pub fn main() -> u8 {
             let _ = ui_shell.show.document_next(select)
             ui_shell.show.document_end(select)
         }
+        let fetch = ui_shell.fetch.phone_download("https://example.invalid/sample", "image/*", 16)
+        if fetch != 0 { let _ = ui_shell.fetch.phone_download_answer(fetch, true) }
         let permission = ui_shell.reminder.phone_authorize()
         if permission != 0 { let _ = ui_shell.reminder.phone_answer(permission, true) }
         ui_shell.reminder.phone_schedule(.Some(1), 2, "sample")

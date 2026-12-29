@@ -7,7 +7,8 @@ struct Request { ticket: u64, job: ui_shell.jobs.Job }
 struct Reply { ticket: u64, answer: ui_shell.jobs.Answer }
 @derive(Copy, Eq, Show) enum SheetKind { Photos, Activity, Preview, Document, Save, Camera, Notify }
 @derive(Copy) struct Presented { ticket: u64, handle: u64, kind: SheetKind }
-struct Inbox { layer: Option<ui_shell.cf.Ref> = .None, sheet: Option<Presented> = .None, last: u64 = FIRST, pending: Vec<u64> = [], ready: Vec<Reply> = [] }
+@derive(Copy) struct Download { ticket: u64, handle: u64 }
+struct Inbox { downloads: Vec<Download> = [], layer: Option<ui_shell.cf.Ref> = .None, sheet: Option<Presented> = .None, last: u64 = FIRST, pending: Vec<u64> = [], ready: Vec<Reply> = [] }
 pub struct Queue {
     line: std.sync.Shared<std.sync.Channel<Request>>
     inbox: std.sync.Shared<std.sync.Mutex<Inbox>>

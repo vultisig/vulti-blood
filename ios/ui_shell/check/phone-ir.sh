@@ -19,17 +19,17 @@ for needle in "documentPicker:didPickDocumentsAtURLs:" "documentPickerWasCancell
     grep -Fqh "$needle" "$@" || { echo "Missing $needle" >&2; exit 1; }
 done
 echo 'Quick Look data source and share sheet present.'
-for required in UNUserNotificationCenter UNCalendarNotificationTrigger UNMutableNotificationContent UNNotificationRequest AVCaptureDevice AVCaptureSession AVCaptureVideoDataOutput AVCaptureVideoPreviewLayer VNDetectBarcodesRequest CATransaction; do
+for required in NSURLSession NSURLSessionConfiguration UNUserNotificationCenter UNCalendarNotificationTrigger UNMutableNotificationContent UNNotificationRequest AVCaptureDevice AVCaptureSession AVCaptureVideoDataOutput AVCaptureVideoPreviewLayer VNDetectBarcodesRequest CATransaction; do
     echo "$classes" | grep -qx "$required" || { echo "Missing $required" >&2; exit 1; }
 done
 if echo "$classes" | grep -qx 'NSView'; then
     echo 'Desktop preview reached by phone code' >&2
     exit 1
 fi
-for root in ui_shell_frame ui_shell_nothing vulti_ios_scan_start vulti_ios_scan_stop; do
+for root in vulti_ios_download ui_shell_fetch_data ui_shell_fetch_done ui_shell_fetch_moved ui_shell_fetch_over ui_shell_frame ui_shell_nothing vulti_ios_scan_start vulti_ios_scan_stop; do
     grep -qh "^define .*@${root}(" "$@" || { echo "Missing $root" >&2; exit 1; }
 done
 for needle in 'bookmarkDataWithOptions:includingResourceValuesForKeys:relativeToURL:error:' 'URLByResolvingBookmarkData:options:relativeToURL:bookmarkDataIsStale:error:' 'coordinateWritingItemAtURL:options:error:byAccessor:' 'writeToURL:options:error:' 'initForExportingURLs:asCopy:' 'addSublayer:' 'removeFromSuperlayer' 'captureOutput:didOutputSampleBuffer:fromConnection:'; do
     grep -Fqh "$needle" "$@" || { echo "Missing $needle" >&2; exit 1; }
 done
-echo 'Export, capture callbacks, Vision scanner, iOS preview and local reminders present.'
+echo 'Export, capture callbacks, Vision scanner, iOS preview, downloads and local reminders present.'

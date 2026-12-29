@@ -86,6 +86,18 @@ pub fn stop_sheet(q: Queue, ticket: u64 = 0, cancelled: bool = false) needs { ap
 }
 
 pub fn poll(q: Queue, ticket: u64) -> Option<ui_shell.jobs.Answer> needs { app.PhoneSheets } {
+    let active = q.inbox.with_mutex(|mut box: Inbox| -> Option<u64> {
+        for d in box.downloads { if d.ticket == ticket { return .Some(d.handle) } }
+        .None
+    })
+    if active is .Some(h) {
+        let .Some(a) = move app.PhoneSheets.response(h, false) else { return .None }
+        q.inbox.with_mutex { mut box =>
+            box.downloads.retain { d => d.ticket != ticket }
+            box.pending.retain { n => n != ticket }
+        }
+        return .Some(move a)
+    }
     let current = q.inbox.with_mutex({ mut box => box.sheet })
     if current is .Some(p) && p.ticket == ticket {
         if p.kind == .Camera || p.kind == .Notify {
@@ -155,4 +167,30 @@ pub fn ask_to_notify(q: Queue) -> u64 needs { app.PhoneSheets } {
     let ticket = reserve(q)
     q.inbox.with_mutex { mut box => box.sheet = .Some(Presented { ticket, handle, kind: .Notify }) }
     ticket
+}
+
+// Public help requests can overlap a picker. Never block a picker, or
+// run a synchronous URLSession wait on the main thread or image worker.
+pub fn download(q: Queue, url: str, accept: str, most: u64) -> u64 needs { app.PhoneSheets } {
+    let h = app.PhoneSheets.download(url, accept, most)
+    if h == 0 { return 0 }
+    let ticket = reserve(q)
+    q.inbox.with_mutex { mut box => box.downloads.push(Download { ticket, handle: h }) }
+    ticket
+}
+
+pub fn stop_downloads(q: Queue, ticket: u64 = 0, cancelled: bool = false) needs { app.PhoneSheets } {
+    let out = q.inbox.with_mutex(|mut box: Inbox| -> Vec<u64> {
+        let handles: Vec<u64> = []
+        for d in std.mem.replace(mut box.downloads, []) {
+            if ticket != 0 && d.ticket != ticket { box.downloads.push(d); continue }
+            handles.push(d.handle)
+            box.pending.retain { n => n != d.ticket }
+            if cancelled { box.ready.push(Reply { ticket: d.ticket, answer: .Cancelled }) }
+        }
+        handles
+    })
+    for h in out {
+        if move app.PhoneSheets.response(h, true) is .Some(a) { app.host.plain(move a) }
+    }
 }

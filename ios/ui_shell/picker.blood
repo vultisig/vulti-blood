@@ -1,6 +1,8 @@
 namespace app
 
 service PhoneSheets {
+    fn download(url: str, accept: str, most: u64) -> u64
+    fn response(handle: u64, cancel: bool) -> Option<ui_shell.jobs.Answer>
     fn authorize() -> u64
     fn authorization(handle: u64, abandon: bool) -> Option<bool>
     fn schedule(oldest: Option<i64>, now: i64, body: str)
@@ -30,6 +32,8 @@ service PhoneSheets {
 }
 
 layer LiveSheets: PhoneSheets needs { std.Unsafe, std.os.Libc, std.sys.Fs } {
+    fn download(url: str, accept: str, most: u64) -> u64 { ui_shell.fetch.phone_download(url, accept, most) }
+    fn response(handle: u64, cancel: bool) -> Option<ui_shell.jobs.Answer> { ui_shell.fetch.phone_download_answer(handle, cancel) }
     fn authorize() -> u64 { ui_shell.reminder.phone_authorize() }
     fn authorization(handle: u64, abandon: bool) -> Option<bool> { ui_shell.reminder.phone_answer(handle, abandon) }
     fn schedule(oldest: Option<i64>, now: i64, body: str) { ui_shell.reminder.phone_schedule(oldest, now, body) }
@@ -76,6 +80,8 @@ layer LiveSheets: PhoneSheets needs { std.Unsafe, std.os.Libc, std.sys.Fs } {
 }
 
 layer WalkSheets: PhoneSheets {
+    fn download(_url: str, _accept: str, _most: u64) -> u64 { 0 }
+    fn response(_handle: u64, _cancel: bool) -> Option<ui_shell.jobs.Answer> { .None }
     fn authorize() -> u64 { 0 }
     fn authorization(_handle: u64, _abandon: bool) -> Option<bool> { .None }
     fn schedule(_oldest: Option<i64>, _now: i64, _body: str) {}

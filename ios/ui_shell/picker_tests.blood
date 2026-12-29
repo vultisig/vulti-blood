@@ -1,6 +1,15 @@
 namespace app.phone_media
 
 layer SyntheticPicker(mode: u64): app.PhoneSheets {
+    fn download(url: str, accept: str, most: u64) -> u64 {
+        assert url == "https://example.invalid/test" && accept == "image/*"
+        most
+    }
+    fn response(handle: u64, cancel: bool) -> Option<ui_shell.jobs.Answer> {
+        if handle == 1 { return .None }
+        assert !cancel
+        .Some(.Bytes { bytes: [2, 1] })
+    }
     fn authorize() -> u64 { mode }
     fn authorization(handle: u64, abandon: bool) -> Option<bool> {
         assert handle == mode && (!abandon || mode == 1)
@@ -259,6 +268,29 @@ test "only the single backup folder request may receive the bookmark" {
         assert owns(t) && folder(q, ask) == 0
         assert poll(q, t) is .Some(.Folder { path, bookmark }) && path == "Downloads" && bookmark == [1u8, 2]
         assert poll(q, t).is_none()
+    }
+    close(q)
+    release(move q)
+}
+
+test "iOS public help downloads coexist with a picker and cancel independently" {
+    let q = empty(.None)
+    provide { SyntheticPicker(1) } {
+        let photo = pick(q, 2)
+        let first = download(q, "https://example.invalid/test", "image/*", 1)
+        let second = download(q, "https://example.invalid/test", "image/*", 2)
+        assert owns(first) && owns(second) && first != second
+        assert poll(q, first).is_none()
+        stop_downloads(q, first)
+        assert poll(q, first).is_none()
+        assert poll(q, second) is .Some(.Bytes { bytes }) && bytes == [2u8, 1]
+        assert poll(q, second).is_none()
+        let third = download(q, "https://example.invalid/test", "image/*", 1)
+        stop_downloads(q, 0, true)
+        assert poll(q, third) is .Some(.Cancelled)
+        assert poll(q, third).is_none()
+        assert poll(q, photo).is_none()
+        stop_sheet(q, photo)
     }
     close(q)
     release(move q)

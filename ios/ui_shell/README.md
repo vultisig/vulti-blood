@@ -212,3 +212,16 @@ Run `check/reminders.sh` for calendar and permission ownership tests.
 Check allow, deny, background during the prompt, locale, a time zone change
 and cancellation after a synthetic Inbox clears on an iPhone. The cloud
 checks do not request permission or send notifications.
+
+### Help pages and images
+
+The live iPhone host loads the help index and its images through the shared
+Blood URLSession delegate. Each request has a separate ticket and runs off
+the main thread. Leaving the request, backgrounding and closing the app
+cancel outstanding work. Scripted sessions keep their local fixtures.
+
+Run `check/downloads.sh` for the URL filter and reply lifetime. Run
+`check/sheets.sh` to exercise two overlapping downloads during photo
+selection. On iOS, use a controlled test endpoint and synthetic content to
+verify redirect rejection, response limits, background cancellation and a
+successful retry. The Linux tests make no network requests.
