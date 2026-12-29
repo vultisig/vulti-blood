@@ -4,15 +4,36 @@ namespace app
 /// "123 456"; another length as it is.
 fn grouped(code: str) -> str { if code.len() != 6 && code.len() != 8 { code.clone() } else { "${code[0..code.len() / 2]} ${code[code.len() / 2..]}" } }
 
+// On a small phone, leave the second line for the grouped value, ring
+// and full Copy target. The read-only editing row retains its layout.
+fn code_layout(s: App, mut v: ui.View<Msg>, copy: bool, c: app.look.Ink, body: |mut ui.View<Msg>, f32| -> ()) {
+    let touch = if copy { s.detail_touch() } else { 0.0 }
+    let stacked = touch > 0.0 && s.room(0.0) < 230.0
+    if stacked {
+        v.col("code-title", ui.Box { pad: ui.Insets { left: 0.0, top: 10.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+            app.look.wrap(mut v, "label", s.t("One-time code"), app.look.BODY, c.word)
+        }
+    }
+    let row = if touch > 0.0 { ui.Box { min_h: 50.0, gap: 4.0, justify: .End } }
+        else { ui.Box { h: .Fixed { pt: 50.0 }, gap: 10.0 } }
+    v.row("code", ui.Box { align: .Center, ..row }) { mut v =>
+        if touch == 0.0 {
+            // Its name stands where every row's does, not in the middle of this higher one.
+            v.col("name", ui.Box { w: .Hug, h: .Fill, pad: ui.Insets { left: 0.0, top: 10.0, right: 0.0, bottom: 0.0 } }) { mut v => app.look.say(mut v, "label", s.t("One-time code"), app.look.BODY, ui.FACE_REGULAR, c.word) }
+            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+        } else if !stacked {
+            v.col("name", ui.Box {}) { mut v => app.look.wrap(mut v, "label", s.t("One-time code"), app.look.BODY, c.word) }
+        }
+        body(mut v, touch)
+    }
+}
+
 fn code_row(s: App, mut v: ui.View<Msg>, id: str, t: vault.entry.Totp, c: app.look.Ink) {
-    v.row("code", ui.Box { h: .Fixed { pt: 50.0 }, gap: 10.0, align: .Center }) { mut v =>
-        // Its name stands where every row's does, not in the middle of this higher one.
-        v.col("name", ui.Box { w: .Hug, h: .Fill, pad: ui.Insets { left: 0.0, top: 10.0, right: 0.0, bottom: 0.0 } }) { mut v => app.look.say(mut v, "label", s.t("One-time code"), app.look.BODY, ui.FACE_REGULAR, c.word) }
-        v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+    code_layout(s, mut v, !id.is_empty(), c) { mut v, touch =>
         if code_now(t, s.now) is .Some(k) {
             app.look.say(mut v, "value", grouped(k.text), 15.0, ui.FACE_MONO, c.word)
             app.look.ring(mut v, k.left, k.period, s.now, s.words.count(k.left.to_u64(), "{0} seconds left", []), c)
-            if !id.is_empty() { app.look.copy(mut v, s.t("Copy code"), false, c, .Copy { id: id.clone(), key: "code" }) }
+            if !id.is_empty() { app.look.copy(mut v, s.t("Copy code"), false, c, .Copy { id: id.clone(), key: "code" }, touch) }
         } else { app.look.say(mut v, "value", s.t("Invalid code"), app.look.BODY, ui.FACE_REGULAR, c.error) }
     }
 }
