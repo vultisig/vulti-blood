@@ -5,10 +5,11 @@ namespace app
 fn watched(bell: Option<ui_shell.bell.Bell>, folder: str) -> u8 needs { std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let r = ui.app.Runner.open<Win, Msg>()
     defer r.close()
-    watched_in(mut r, bell, folder)
+    let route = VaultRoute {}
+    watched_in(mut r, bell, folder, mut route)
 }
 
-fn watched_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, folder: str) -> u8 needs { std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+fn watched_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, folder: str, mut route: VaultRoute) -> u8 needs { std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let .Some(b) = bell else { say("too many files are open"); return 3 }
     let desk = std.sync.Shared.new_mutex<app.host_mac.Desk>(app.host_mac.Desk {})
     defer std.sync.Shared.release_mutex<app.host_mac.Desk>(move desk)
@@ -43,7 +44,7 @@ fn watched_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, 
         let ended = if inside.is_empty() { Option<ui_shell.wait.Semaphore>.None } else { app.doors_mac.serve(d, move doors) }
         // Before the first window. Without it no export comes in, and nothing else changes.
         let _ = ui_shell.exchange.listen(b)
-        let code = told(mut r, b, d, folder)
+        let code = told(mut r, b, d, folder, mut route)
         app.doors.stop(d)
         // It ends at once, for `stop` wakes it; the app does not wait longer than three seconds for it all the same.
         if ended is .Some(e) { let _ = e.wait(3000) }
@@ -51,13 +52,13 @@ fn watched_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, 
     }
 }
 
-fn told(mut r: ui.app.Runner<Win, Msg>, b: ui_shell.bell.Bell, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, support: str) -> u8 needs { std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, ui_shell.lock_on.Notes, ui_shell.lock_on.Io, ui_shell.show.Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.Runtime, objc.ClassRuntime } {
+fn told(mut r: ui.app.Runner<Win, Msg>, b: ui_shell.bell.Bell, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, support: str, mut route: VaultRoute) -> u8 needs { std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, ui_shell.lock_on.Notes, ui_shell.lock_on.Io, ui_shell.show.Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.Runtime, objc.ClassRuntime } {
     if ui_shell.lock_on.watch(b) is .Some(w) {
         defer w.end()
-        return provide { app.Mac(w) } { window_in(mut r, .Some(b), .Some(d), support) }
+        return provide { app.Mac(w) } { window_in(mut r, .Some(b), .Some(d), support, mut route) }
     }
     say("the Mac tells nothing: this vault does not lock when it sleeps")
-    provide { app.notices.Silent } { window_in(mut r, .Some(b), .Some(d), support) }
+    provide { app.notices.Silent } { window_in(mut r, .Some(b), .Some(d), support, mut route) }
 }
 
 /// The shell session's watch, asked by `App.heed`.

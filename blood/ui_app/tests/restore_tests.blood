@@ -250,3 +250,86 @@ test "a restore that is left forgets the key, the name and the backup" {
         had.end()
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
+
+test "backup first: picker and drop reload setup, cancellation and a separate vault" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let had = lost(1, NAME, false)?
+        let t = fresh(2, 0)?
+        t.w.s.rest()
+        assert t.w.press("Add vault") == "" && t.w.press("Import backup") == ""
+        t.turn(100)
+        assert t.w.s.incoming.file.is_empty() && !t.w.s.incoming.reading
+        put(t, "given/bad.vultibackup", b"invalid backup")
+        t.w.send(.Items { msg: .Dropped { paths: ["/bad.vultibackup"] } })
+        t.turn(101)
+        assert t.w.s.incoming.file.is_empty() && !t.w.s.has_main && !t.w.s.error.is_empty()
+        t.w.s.error = ""
+        put(t, "files/x", had.backup)
+        put(t, "panel/any", std.bytes.of_str("x"))
+        assert t.w.press("Import backup") == ""
+        t.turn(101)
+        assert t.w.s.incoming.file == had.backup && app.backup_tests.seen(mut t.w).contains("Backup loaded")
+        assert app.layout.everywhere(mut t.w) == ""
+        t.w.send(.Setup { devices: 1 })
+        assert t.w.press("Use recovery keys") == "" && t.w.s.screen == .KeyOpen
+        assert t.w.press("Cancel") == "" && t.w.s.incoming.file.is_empty()
+        put(t, "given/file.VULTIBACKUP", had.backup)
+        t.w.send(.Items { msg: .Dropped { paths: ["/file.VULTIBACKUP"] } })
+        t.turn(102)
+        assert t.w.s.incoming.file == had.backup && t.w.s.items.drops.held.is_empty()
+        t.w.send(.Setup { devices: 2 })
+        assert t.w.press("Pair a device") == "" && t.w.s.screen == .Scanning
+        t.w.send(.Done)
+        assert t.w.s.incoming.file.is_empty() && !t.w.s.has_main
+        t.end()
+        let other = app.backup_tests.stage()?
+        other.w.s.route.enabled = true
+        let before = provide { app.device.Memory(other.f) } { app.device.Disk.read(app.stored.MAIN) }
+        assert before.is_some()
+        put(other, "given/test.vultibackup", had.backup)
+        other.w.send(.Items { msg: .Dropped { paths: ["/test.vultibackup"] } })
+        other.turn(103)
+        assert !other.w.s.incoming.same && other.w.s.screen == .RestoreOffer
+        assert other.w.press("Add second vault") == "" && other.w.s.route.switch
+        assert other.w.s.route.next.file == had.backup && other.w.s.items.drops.held.is_empty()
+        assert provide { app.device.Memory(other.f) } { app.device.Disk.read(app.stored.MAIN) == before }
+        other.end()
+        had.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "backup first: recover records and an attachment without choosing the backup again" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let had = lost(1, NAME, true)?
+        let t = fresh(4, 0)?
+        t.w.s.rest()
+        put(t, "given/saved.vultibackup", had.backup)
+        t.w.send(.Items { msg: .Dropped { paths: ["/saved.vultibackup"] } })
+        t.turn(100)
+        t.w.send(.Setup { devices: 1 })
+        assert t.w.press("Use recovery keys") == ""
+        t.w.send(.Image { bytes: app.device.png_of(had.image) ?? [] })
+        t.turn(101)
+        assert t.w.type_into("Vault name", NAME) == "" && t.w.press("Open") == ""
+        t.turn(102)
+        assert t.w.s.screen == (app.Screen.CheckKey { code: false }) && t.w.s.incoming.file.is_empty()
+        scan(mut t, had.code)
+        assert t.w.type_into("Passphrase", PHRASE) == "" && t.w.press("Check") == ""
+        t.turn(103)
+        assert t.w.s.screen == .EmergencyForm && !t.w.s.has_main
+        t.w.s.todo.push(.Commit)
+        t.turn(104)
+        assert t.w.s.screen == .Unlocked && t.w.s.has_main && t.w.s.open.contents.entries.len() == 3
+        assert provide { app.device.Memory(t.f) } { app.device.Disk.read("blobs/${had.blob}").is_some() }
+        let same = provide { app.device.Memory(t.f) } { app.backup.make(t.w.s.open, true, T0 + 200)? }
+        put(t, "given/same.vultibackup", same.data)
+        t.w.send(.Items { msg: .Dropped { paths: ["/same.vultibackup"] } })
+        t.turn(105)
+        assert t.w.s.incoming.same && t.w.s.screen == .RestoreOffer
+        assert t.w.press("Restore") == ""
+        t.turn(106)
+        assert t.w.s.open.contents.entries.len() == 3 && t.w.s.error.is_empty() && !t.w.s.sharing.busy
+        t.end()
+        had.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}

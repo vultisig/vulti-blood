@@ -276,6 +276,7 @@ pub fn App.show_link_code(mut s: App) needs { app.device.Keys, app.link.Link, ke
 /// Another device's code was scanned (`scanned`). Nothing for a text that is none.
 fn App.answer_code(mut s: App, text: str) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let bad = app.call.Fault { tag: app.call.OTHER, why: s.t("Not a Vulti code") }
+    if s.incoming.pairing && (try { offer_of(text)?.purpose } catch { _ => 0 }) == app.share.SHARE { fail bad }
     // A share code without its device's address is the offer alone.
     if (try { offer_of(text)?.purpose } catch { app.call.Fault { .. } => 0 }) == app.share.SHARE { s.ask_shared(text, ""); return }
     let b = try { app.call.checked(4096, |mut out| mac.pairing.vb_mac_split_qr(text, mut out))? } catch { _ => { fail bad } }
@@ -285,6 +286,7 @@ fn App.answer_code(mut s: App, text: str) needs { app.device.Disk, app.device.Ke
     defer std.text.zeroize(mut qr)
     defer std.text.zeroize(mut route)
     let o = offer_of(qr)?
+    if s.incoming.pairing && o.purpose != app.pair.ADD { fail app.call.Fault { tag: app.call.OTHER, why: s.t("Scan the Add device code from the original vault.") } }
     if o.purpose == app.share.SHARE { s.ask_shared(qr, route); return }
     let ask = if o.purpose == app.pair.PAIR { "Add vault {0}?" } else if o.purpose == app.pair.ADD { "Add this device to {0}?" } else if o.purpose == app.pair.UNLOCK { "Unlock {0}?" } else { fail bad }
     let question = s.words.with(ask, [name.clone()])

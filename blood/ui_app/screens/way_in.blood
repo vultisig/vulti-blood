@@ -70,6 +70,9 @@ fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 // Get leads here, and Add vault is in Unlock's place (RootView.swift 1008).
                 if s.only_shared() { app.look.button(mut v, "addvault", s.t("Add vault"), .Word, true, c, .AskCreate, "plus") }
             }
+            if s.route.enabled && s.route.other {
+                app.look.button(mut v, "switch", s.t("Switch vault"), .Word, true, c, .BackupAction { action: .Switch }, "arrow.left.arrow.right")
+            }
             if !gets { app.look.button(mut v, "add", s.t("Add vault"), .Primary, true, c, .AskCreate, "plus") }
             if app.system.has_help(s, .Unlocking) {
                 if gets && !s.only_shared() { app.system.hint_help(s, mut v, "needs", s.t(if s.main_one { "Needs your key" } else { "Needs one of your other devices" }), .Unlocking, c) }
@@ -424,8 +427,10 @@ fn setup_signs(s: App, mut v: ui.View<Msg>, signs: [str; 3], ground: ui.Color, i
 
 fn draw_setup(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     page(s, mut v, 24.0) { mut v =>
-        app.look.guide(mut v, s.t("Choose your setup"), "", c)
+        let status = if s.incoming.reading { "Reading backup…" } else if s.incoming.file.is_empty() { "" } else { "Backup loaded" }
+        app.look.guide(mut v, s.t("Choose your setup"), s.t(status), c)
         setup_rows(s, mut v, c)
+        app.look.button(mut v, "import", s.t(if s.incoming.file.is_empty() { "Import backup" } else { "Choose another backup" }), .Secondary, s.can_import(), c, .BackupAction { action: .Pick }, "externaldrive")
         say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
     }
 }
@@ -832,8 +837,13 @@ fn draw_way_in(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 say_button(s, mut v, "not", "Not now", .Quiet, true, c, .NotNow)
             }
         },
-        .SecondDevice => notice(s, mut v, "laptopcomputer.and.iphone", s.t("Add a second device"), s.t("With a second device, losing one isn't the end, and you won't need a key to open the vault."), "Add device", s.key_share != 0, .AddDevice, "Not now", .NotNow, c),
-        .RestoreOffer => draw_restore(s, mut v, c),
+        .SecondDevice => {
+            let third = s.open.stored.roster.len() == 2
+            let title = if third { "Add a third device" } else { "Add a second device" }
+            let hint = if third { "Any two devices can open this vault." } else { "With a second device, losing one isn't the end, and you won't need a key to open the vault." }
+            notice(s, mut v, "laptopcomputer.and.iphone", s.t(title), s.t(hint), "Add device", !s.sharing.busy && (third || s.key_share != 0), .AddDevice, "Not now", .NotNow, c)
+        },
+        .RestoreOffer => if s.sharing.restoring.is_some() { draw_restore(s, mut v, c) } else { draw_backup_import(s, mut v, c) },
         .Failed { why } => notice(s, mut v, "xmark.circle.fill", why, "", "Done", true, .Done, "", .Done, c),
         .Hosting => draw_code_for(s, mut v, "Scan with your other device", c),
         .Finished { title, hint } => notice(s, mut v, "checkmark.circle.fill", title, hint, "Done", true, .Done, "", .Done, c),

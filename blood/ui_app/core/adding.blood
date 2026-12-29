@@ -37,6 +37,7 @@ namespace app.adding
 
 /// SECRET. `end` it.
 pub struct Adding {
+    expected_key: Vec<u8> = []
     role: Role = .Host
     step: Step = .Off
     /// The vault as this device has it; a new device: its name and slots until it comes.
@@ -649,6 +650,11 @@ fn Adding.new_pieced(mut a: Adding, m: app.link.In) needs { app.link.Link } fail
     if a.pieces.len() < 2 { return }
     a.share = finalize(a.me, a.one, a.old_public, pair(a.host, a.other), a.dealings, a.pieces)?
     wipe(mut a.pieces)
+    // A staged backup can veto joining the wrong vault before any device
+    // saves. The normal pairing checks and authenticated restore still apply.
+    if !a.expected_key.is_empty() && app.keys.public_key(a.share)? != a.expected_key {
+        fail say("This backup isn't from this vault")
+    }
     if a.exists {
         // Only the vault this device has, and only a later key change than its own. Said here, before anyone saves.
         if app.keys.public_key(a.share)? != app.keys.public_key(a.stored.share)? || app.stored.share_epoch(a.share)? <= a.stored.epoch()? { a.refused = true }

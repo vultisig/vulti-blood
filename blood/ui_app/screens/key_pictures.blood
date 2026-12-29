@@ -226,7 +226,7 @@ pub fn App.key_read_back(mut s: App, n: u64, move pixels: Option<app.keys.Pixels
 /// The key passed its check, here or on another device: the vault says no more that it is not saved, and the tick is shown.
 fn App.key_was_checked(mut s: App, hint: str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     s.key_is_kept()?
-    s.screen = .Finished { title: s.t("Emergency key checked"), hint: hint.clone() }
+    if s.screen != .SecondDevice { s.screen = .Finished { title: s.t("Emergency key checked"), hint: hint.clone() } }
 }
 
 /// What "Save to Files" writes of a picture that came: as it came. `pictureFileName`: a JPEG, or an older app's PNG.

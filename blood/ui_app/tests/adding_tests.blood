@@ -504,3 +504,47 @@ fn add_after(mut a: app.setup_screens_tests.One, mut b: app.setup_screens_tests.
 }
 
 fn for_text(all: Vec<u8>) -> str { let t = ""; for x in all { t.push("$x ") }; t }
+
+test "backup first: only join the matching vault and wait for approval before restoring" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for matches in [false, true] {
+            let wire = files()
+            defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+            let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+            vault_of(mut a, mut b, mut c, 2, wire)
+            let other = app.backup_tests.stage()?
+            let saved = if matches {
+                provide { app.device.Memory(a.f) } { app.backup.make(a.w.s.open, false, T0 + 8)? }
+            } else {
+                provide { app.device.Memory(other.f) } { app.backup.make(other.w.s.open, false, T0 + 8)? }
+            }
+            other.end()
+            provide { app.device.Memory(c.f) } { assert app.device.Disk.write("given/test.vultibackup", saved.data) }
+            c.w.send(.Items { msg: .Dropped { paths: ["/test.vultibackup"] } })
+            c.turn(wire)
+            c.w.send(.Setup { devices: 3 })
+            assert c.w.press("Pair a device") == ""
+            lock(mut b, wire)
+            let before = slot(a)?
+            a.w.send(.AddDevice)
+            a.turn(wire)
+            b.scan(a.w.s.shown_code(), wire)
+            for _ in 0..3 { a.turn(wire); b.turn(wire) }
+            c.w.send(.Image { bytes: app.device.code_png(a.w.s.shown_code()) ?? [] })
+            c.turn(wire)
+            for _ in 0..14 { a.turn(wire); b.turn(wire); c.turn(wire) }
+            if matches {
+                assert c.w.s.incoming.same && c.w.s.screen == .RestoreOffer && c.w.s.open.there()
+                assert c.w.press("Restore") == ""
+                c.turn(wire)
+                assert c.w.s.incoming.file.is_empty() && c.w.s.open.there() && !c.w.s.sharing.busy
+            } else {
+                assert !c.w.s.has_main && c.w.s.incoming.file.is_empty()
+                assert slot(a)?.epoch == before.epoch && slot(b)?.epoch == before.epoch
+            }
+            a.end()
+            b.end()
+            c.end()
+        }
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}

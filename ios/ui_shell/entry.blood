@@ -212,8 +212,12 @@ fn clear_temporary(startup: bool = false) needs { PhoneSheets, std.sys.Fs, std.o
 /// bundle's version, a line each. 0: it cannot be.
 @export("blood_ios_open") pub fn phone_open(begun: [u8]) -> u64 {
     provide { std.Unsafe, std.sys.Host, std.os.Libc } { provide { LiveSheets } { clear_temporary(true) } }
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, objc.Runtime, ui_shell.cf.Sys, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.wait.Dispatch, objc.BlockSys } {
-        let h = opened(begun)
+    provide { std.Unsafe, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { start_phone(begun, 0, .None) }
+}
+
+fn start_phone(begun: [u8], previous: u64, wake: Option<ui_shell.bell.Bell>) -> u64 needs { std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
+    provide { objc.Runtime, ui_shell.cf.Sys, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.wait.Dispatch, objc.BlockSys } {
+        let h = opened(begun, previous, wake)
         if h != 0 {
             let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
             std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| {
@@ -222,7 +226,7 @@ fn clear_temporary(startup: bool = false) needs { PhoneSheets, std.sys.Fs, std.o
                     if !k.scripted {
                         let o = way_out("iPhone", if k.bell is .Some(b) { b.raw() } else { -1 }, "")
                         o.port = 0
-                        provide { std.Unsafe, libtailcat.Trust.System } {
+                        provide { libtailcat.Trust.System } {
                             match move (try open_road(move o)) {
                                 .Ok(w) => k.way.push_linear(move w),
                                 .Err(_) => std.sys.Stdio.eprintln("Pairing network unavailable"),
@@ -236,7 +240,7 @@ fn clear_temporary(startup: bool = false) needs { PhoneSheets, std.sys.Fs, std.o
     }
 }
 /// Each export is these three lines, so that a test can have what is below.
-fn opened(begun: [u8]) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Fs, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
+fn opened(begun: [u8], previous: u64 = 0, wake: Option<ui_shell.bell.Bell> = .None) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Fs, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
     let told = std.text.from_utf8_slice(begun) ?? return 0
     let line = told.split("\n")
     let scripted = line.len() == 6 && line[5] == "script"
@@ -247,7 +251,7 @@ fn opened(begun: [u8]) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, 
     let jobs = std.sync.Shared.new<std.sync.Channel<(u64, Job)>>(std.sync.Channel.new<(u64, Job)>(0))
     let answers = std.sync.Shared.new<std.sync.Channel<(u64, Answer)>>(std.sync.Channel.new<(u64, Answer)>(0))
     let late = app.patient.late()
-    let bell = ui_shell.bell.Bell.new()
+    let bell = if previous == 0 { ui_shell.bell.Bell.new() } else { wake }
     let threads = Vec.new_linear<std.sys.Thread<()>>()
     provide { std.sys.Threads.Live } {
         for _ in 0..THREADS {
@@ -273,6 +277,20 @@ fn opened(begun: [u8]) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, 
     s.view_root = ui.key("phone").child("in").child("root")
     s.dark = line[3] == "dark"
     provide { app.device.Folder(folder.clone()) } { s.load() }
+    if previous != 0 {
+        let old = std.hot.with_box_mut<Phone, u64>(previous, |mut d: Phone| -> u64 {
+            let at = d.kept
+            s.dark = d.front.s.dark
+            d.front.s = std.mem.replace(mut s, App.new(app.words.Words.english()))
+            d.front.sized = true
+            d.front.said = true
+            d.kept = kept
+            d.hold.cancel()
+            at
+        })
+        let _ = retire_phone(old)
+        return previous
+    }
     let theme = app.look.theme(s.dark)
     std.hot.box_new<Phone>(Phone { front: Front { s: move s }, view: ui.ios.Surface.new<Msg>(4096, theme), kept })
 }
@@ -780,6 +798,10 @@ fn closed(h: u64) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Stdio, ui.W
     let _ = event(h, END, 0, 0, 0, 0, false, [])
     let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
     std.hot.box_drop<Phone>(h)
+    retire_phone(at)
+}
+
+fn retire_phone(at: u64) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
     match std.hot.try_box_lease<Kept>(at, std.hot.box_key<Kept>()) {
         .Claimed { value } => {
             let (lease, k) = move value

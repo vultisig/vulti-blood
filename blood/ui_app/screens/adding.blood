@@ -152,6 +152,9 @@ fn App.join_vault(mut s: App, qr: str, pin: [u8], name: str, move f: app.stored.
         e
     }
     let a = app.adding.new(qr, pin, move stored, there, app.link.Link.name())?
+    if s.incoming.pairing {
+        a.expected_key = app.backup.pairing_key(s.incoming.file) ?? { a.end(); fail app.call.Fault { tag: app.call.OTHER, why: app.backup.NOT_BACKUP } }
+    }
     s.sharing.adding = move a
     s.add_screen()
 }
@@ -229,8 +232,10 @@ fn App.add_step(mut s: App) -> bool needs { app.device.Disk, app.device.Keys, ap
     }
     let a = std.mem.replace(mut s.sharing.adding, app.adding.none())
     defer a.end()
+    let next = s.wants_third && a.role == .Keyed && a.one
     s.stop()
     if s.open.there() { s.close() }
+    s.wants_third = next
     s.has_main = true
     s.main_one = false
     if a.unconfirmed is .Some(name) {
@@ -239,9 +244,11 @@ fn App.add_step(mut s: App) -> bool needs { app.device.Disk, app.device.Keys, ap
         return true
     }
     let key = std.mem.replace(mut a.made, 0)
+    if s.incoming.pairing { s.incoming.pairing = false; s.incoming.same = true }
     if a.unlocked == 0 {
         // Left locked. A new key that has nowhere to be shown with the vault: the vault says it is not saved.
         app.call.end(key)
+        if s.incoming.same { s.screen = .RestoreOffer; return true }
         s.screen = .Finished { title: s.t("Device added"), hint: s.t(match a.role {
             .Host => if a.stored.roster.len() == 3 && a.third { "The vault has three devices now. Any two open it; an emergency key is optional" } else { "Your lost device can no longer unlock the vault" }
             .Keyed => if a.one { "Your vault is on two devices now, and your old code and key no longer open it" } else if a.stored.roster.len() == 2 { "Your vault has two devices again. Export a new emergency key with both of them" } else { "Add your third device the same way, then export a new emergency key" }

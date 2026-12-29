@@ -18,7 +18,9 @@ fn files_given(mut s: App, paths: [str]) {
     s.items.drops.over = false
     if paths.is_empty() { return }
     // A backup can contain many attachments. Never queue it for insertion into the recovered vault.
-    if s.screen == .RestoreOffer {
+    let backup = false
+    for path in paths { if path.lower().ends_with(".vultibackup") { backup = true } }
+    if s.screen == .RestoreOffer && s.sharing.restoring.is_some() {
         if s.sharing.busy || s.sharing.restoring.is_none() { return }
         if paths.len() != 1 { s.check_error = s.t("Choose backup"); return }
         s.check_error = ""
@@ -26,6 +28,7 @@ fn files_given(mut s: App, paths: [str]) {
         let _ = s.start(.Run, .Sharing { job: .ReadBackup { path: paths[0].clone() } })
         return
     }
+    if backup || s.setup_choice() { s.pick_backup(paths); return }
     let first = s.items.drops.paths.is_empty()
     for p in paths { s.items.drops.paths.push(p.clone()) }
     if first { s.todo.push(.Items { work: .Given }) }

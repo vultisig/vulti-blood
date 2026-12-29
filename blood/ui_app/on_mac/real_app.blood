@@ -31,36 +31,52 @@ fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
         }
         let disk = selected ?? return 3
         if first { let _ = settings.set_yes("AccessWelcome3", true) }
+        // Keep each worker pool bound to exactly one disk. Join it, close
+        // the old links and release the old key contexts before switching.
         let bell = ui_shell.bell.Bell.new()
-        let all = std.sync.Shared.new_mutex<app.device_keys.All>(app.device_keys.All.new())
-        defer std.sync.Shared.release_mutex<app.device_keys.All>(move all)
-        defer std.sync.Shared.with_mutex<app.device_keys.All, ()>(all, |mut a: app.device_keys.All| a.wipe())
-        let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
-        defer std.sync.Shared.release_mutex<app.host.Table>(move table)
-        provide { app.leave.C, app.places.Selected(disk), app.device.Nowhere, app.device.Png, app.device.Untouched, app.device.Wall, app.host.Desk(own.clone(), table), std.sys.Threads.Live, libtailcat.Trust.System, ui_shell.shared.Folder.Live(app.own_name.ACCOUNTS.clone()) } { provide { app.accounts.Beside } {
-            let called = ui_shell.words.Words.computer() ?? "Mac"
-            let store = app.keys_mac.own()
-            let held = app.net_identity.read(store)
-            defer held.wipe()
-            let o = way_out(called, if bell is .Some(b) { b.raw() } else { -1 }, held.text)
-            app.by_proxy(mut o)
-            // macOS tells of another network, so the road need not look every five seconds. The road alone reads it, until it is closed.
-            let changes = ui_shell.notice.watch(ui_shell.notice.NETWORK)
-            defer { if move changes is .Some(w) { w.end() } }
-            o.changes = if changes is .Some(w) { w.fd() } else { -1 }
-            // Without a way it opens all the same, with no other device in reach. One `provide` for both: two would be two of the window and of all it calls.
-            let way: Option<road.Road> = match move (try open_road(move o)) { .Ok(r) => .Some(move r), .Err(_) => { say("no network"); .None } }
-            let logged = std.sync.Shared.new_mutex<str>("")
-            defer std.sync.Shared.release_mutex<str>(move logged)
-            let code = provide { app.link.Either(way, held, store, "", called, logged) } { on_threads(mut r, own, bell, all) }
-            if move way is .Some(w) { w.close() }
-            code
-        } }
+        let route = VaultRoute { enabled: !group.is_empty() }
+        loop {
+            route.other = disk.has_other()
+            let all = std.sync.Shared.new_mutex<app.device_keys.All>(app.device_keys.All.new())
+            defer std.sync.Shared.release_mutex<app.device_keys.All>(move all)
+            defer std.sync.Shared.with_mutex<app.device_keys.All, ()>(all, |mut a: app.device_keys.All| a.wipe())
+            let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+            defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+            let result = provide { app.leave.C, app.places.Selected(disk.clone()), app.device.Nowhere, app.device.Png, app.device.Untouched, app.device.Wall, app.host.Desk(own.clone(), table), std.sys.Threads.Live, libtailcat.Trust.System, ui_shell.shared.Folder.Live(app.own_name.ACCOUNTS.clone()) } { provide { app.accounts.Beside } {
+                let called = ui_shell.words.Words.computer() ?? "Mac"
+                let store = app.keys_mac.own()
+                let held = app.net_identity.read(store)
+                defer held.wipe()
+                let o = way_out(called, if bell is .Some(b) { b.raw() } else { -1 }, held.text)
+                app.by_proxy(mut o)
+                // macOS tells of another network, so the road need not look every five seconds. The road alone reads it, until it is closed.
+                let changes = ui_shell.notice.watch(ui_shell.notice.NETWORK)
+                defer { if move changes is .Some(w) { w.end() } }
+                o.changes = if changes is .Some(w) { w.fd() } else { -1 }
+                // Without a way it opens all the same, with no other device in reach. One `provide` for both: two would be two of the window and of all it calls.
+                let way: Option<road.Road> = match move (try open_road(move o)) { .Ok(r) => .Some(move r), .Err(_) => { say("no network"); .None } }
+                let logged = std.sync.Shared.new_mutex<str>("")
+                defer std.sync.Shared.release_mutex<str>(move logged)
+                let code = provide { app.link.Either(way, held, store, "", called, logged) } { on_threads(mut r, own, bell, all, mut route) }
+                if move way is .Some(w) { w.close() }
+                code
+            } }
+            if result != 0 || !route.switch { return result }
+            route.switch = false
+            let create = !route.next.file.is_empty()
+            let id = if create { app.backup.identifier(route.next.file) ?? "" } else { "" }
+            let next: Option<app.places.Home> = if create && id.is_empty() { .None } else { disk.other(create, id) }
+            if move next is .Some(target) { disk = move target } else {
+                route.next.file.zeroize()
+                route.next = IncomingBackup {}
+                route.failed = true
+            }
+        }
     }
 }
 
 /// `beside`, with this device's keys: each thread has the person's checks of its own.
-fn on_threads(mut r: ui.app.Runner<Win, Msg>, own: str, bell: Option<ui_shell.bell.Bell>, all: std.sync.Shared<std.sync.Mutex<app.device_keys.All>>) -> u8 needs { app.leave.C, std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, app.device_keys.Check, ui_keys.Keys, ui_shell.keychain.Items, ui_shell.app.Mac, ui_shell.cf.Sys } {
+fn on_threads(mut r: ui.app.Runner<Win, Msg>, own: str, bell: Option<ui_shell.bell.Bell>, all: std.sync.Shared<std.sync.Mutex<app.device_keys.All>>, mut route: VaultRoute) -> u8 needs { app.leave.C, std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, app.device_keys.Check, ui_keys.Keys, ui_shell.keychain.Items, ui_shell.app.Mac, ui_shell.cf.Sys } {
     let jobs = std.sync.Channel.new<(u64, Job)>(0)
     let answers = std.sync.Channel.new<(u64, Answer)>(0)
     let late = app.patient.late()
@@ -71,7 +87,7 @@ fn on_threads(mut r: ui.app.Runner<Win, Msg>, own: str, bell: Option<ui_shell.be
     scope {
         let one = fork { provide { app.host.Quiet, app.device_keys.Real(all, first, ui_shell.keychain.Store { service: mine.service.clone(), group: mine.group.clone() }, ui_shell.keychain.Store { service: both.service.clone(), group: both.group.clone() }) } { serve_with(jobs, answers, bell, late) } }
         let two = fork { provide { app.host.Quiet, app.device_keys.Real(all, second, ui_shell.keychain.Store { service: mine.service.clone(), group: mine.group.clone() }, ui_shell.keychain.Store { service: both.service.clone(), group: both.group.clone() }) } { serve_with(jobs, answers, bell, late) } }
-        code = provide { app.device_keys.Real(all, drawn, ui_shell.keychain.Store { service: mine.service.clone(), group: mine.group.clone() }, ui_shell.keychain.Store { service: both.service.clone(), group: both.group.clone() }), app.Bounded(jobs, answers, late) } { watched_in(mut r, bell, own) }
+        code = provide { app.device_keys.Real(all, drawn, ui_shell.keychain.Store { service: mine.service.clone(), group: mine.group.clone() }, ui_shell.keychain.Store { service: both.service.clone(), group: both.group.clone() }), app.Bounded(jobs, answers, late) } { watched_in(mut r, bell, own, mut route) }
         end_now(late, code)
         std.sync.Channel.close(jobs)
         std.tasks.Task.join_ok(move one)

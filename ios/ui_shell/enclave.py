@@ -37,7 +37,7 @@ for fn in ['hand','opened']:
 for fn in ['event','closed','event_drawing']:
     i=s.index('needs { ',s.index('fn '+fn+'('))+8
     s=s[:i]+'std.Unsafe, '+s[i:]
-sub('let h = opened(begun)', 'let h = provide { ui_shell.times.Sys, ui_shell.auth.La, ui_shell.auth.Ends, ui_shell.keychain.Sec, ui_keys.Swift } { opened(begun) }')
+sub('let h = opened(begun, previous, wake)', 'let h = provide { ui_shell.times.Sys, ui_shell.auth.La, ui_shell.auth.Ends, ui_shell.keychain.Sec, ui_keys.Swift } { opened(begun, previous, wake) }')
 sub('provide { ui.WindowHost, std.sys.Host','provide { std.Unsafe, ui.WindowHost, std.sys.Host')
 sub('let o = way_out("iPhone", if k.bell is .Some(b) { b.raw() } else { -1 }, "")', """provide { ui_shell.keychain.Sec, ui_shell.keychain.Items.Live } { k.identity = app.net_identity.read(phone_store()) }
                         let o = way_out("iPhone", if k.bell is .Some(b) { b.raw() } else { -1 }, k.identity.text)""")
@@ -57,6 +57,17 @@ sub('let Kept { way,', 'let Kept { group: _, way,')
 sub('app.device.Folder(folder), objc.DarwinBlockRuntime', 'ui_shell.times.Sys, ui_shell.times.Times.Live, app.places.Selected(group), objc.DarwinBlockRuntime')
 sub('app.device.Folder(folder.clone()) } { s.load()', 'ui_shell.times.Sys, ui_shell.times.Times.Live, app.places.Selected(group) } { s.load()')
 sub('app.device.Folder(folder.clone()), objc.Runtime', 'ui_shell.times.Sys, ui_shell.times.Times.Live, app.places.Selected(k.group.clone()), objc.Runtime')
+sub('    group: app.places.Home\n', '    group: app.places.Home\n    launch: Vec<u8>\n')
+sub('        group: group.clone()\n', '        group: group.clone()\n        launch: begun.to_vec()\n')
+sub('let Kept { group: _, way,', 'let Kept { group: _, launch: _, way,')
+sub('app.places.Selected(group) } { s.load() }', '''app.places.Selected(group.clone()) } { s.load() }
+    s.route.enabled = true
+    s.route.other = group.has_other()''')
+sub('if kind == ui.engine.EV_TICK { phone_display(h, false) }', '''if kind == ui.engine.EV_TICK {
+            phone_display(h, false)
+            if switch_phone(h) { return flags | ui.ios.REQ_WANTS_FRAME }
+        }''')
+(entry.parent / 'vault_route.blood').write_text(Path(__file__).with_name('vault_route.blood').read_text())
 s=s.replace('phone_store(), phone_store()', 'phone_store(), phone_shared()')
 s+='''
 @export("vulti_ios_storage_ready")

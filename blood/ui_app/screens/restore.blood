@@ -7,13 +7,23 @@
 namespace app
 
 fn App.offer_restore(mut s: App, move name: str, key: u64, picture: bool) {
-    s.sharing.restoring = .Some(app.sharing.Restoring { name, first: key, first_picture: picture })
+    if s.has_main || s.open.there() {
+        s.let_go(key)
+        let n = move name
+        std.text.zeroize(mut n)
+        s.fail(s.t("Open the matching vault to restore this backup."))
+        return
+    }
+    let file = std.mem.replace(mut s.incoming.file, [])
+    let loaded = !file.is_empty()
+    s.sharing.restoring = .Some(app.sharing.Restoring { name, first: key, first_picture: picture, file: move file })
     s.check_error = ""
-    s.screen = .RestoreOffer
+    s.screen = if loaded { .CheckKey { code: false } } else { .RestoreOffer }
 }
 
 /// `RestoreOnNewDevice.describe`
 fn App.restore_said(s: App, e: app.call.Fault) -> str {
+    if e.why.lower().contains("keys weren't made together") { return s.t("Use the QR and picture saved together during single-device setup. Paired vaults need a device.") }
     if e.tag == app.call.OTHER && e.why.starts_with("this backup is from another vault") { return s.t("This backup isn't from this vault") }
     if e.tag == app.call.MALFORMED || e.why == app.backup.NOT_BACKUP { return s.t("This file is not a Vulti backup") }
     if e.tag == app.call.OTHER && !e.why.is_empty() {
@@ -32,7 +42,8 @@ fn App.restore_file(mut s: App) {
     s.ask(.Run, .Open { ask: ui_shell.panel.Ask {}, most: app.sharing.BACKUP_MOST }, .Sharing { wanted: .RestoreFile })
 }
 /// It was chosen: its head is read, so that a file that is none is told at once.
-fn App.restore_chosen(mut s: App, move a: ui_shell.jobs.Answer) needs { app.host.Host } {
+fn App.restore_chosen(mut s: App, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.host.Host } {
+    if s.incoming.reading { s.receive_backup(move a); return }
     if s.screen != .RestoreOffer || s.sharing.restoring.is_none() { app.host.wipe(move a); return }
     let got: Result<Vec<u8>, app.call.Fault> = try {
         match move app.filer.opened(move a, app.call.Fault { tag: app.call.OTHER, why: app.backup.NOT_BACKUP })? {
@@ -88,7 +99,9 @@ fn App.renewed(mut s: App, move alone: app.keys.Alone, move file: Vec<u8>) {
 fn App.after_restore(mut s: App) {
     if s.sharing.after.is_empty() { return }
     let file = std.mem.replace(mut s.sharing.after, [])
-    s.screen = .Unlocked
+    s.wants_third = s.incoming.devices == 3
+    s.screen = if s.incoming.devices > 1 { .SecondDevice } else { .Unlocked }
+    s.clear_backup()
     s.sharing.busy = s.restore_from(move file)
     s.version += 1
 }
@@ -125,5 +138,128 @@ fn draw_other_key(s: App, mut v: ui.View<Msg>, r: app.sharing.Restoring, code: b
             check_ways(s, mut v, picture, c)
         }
         say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Sharing { msg: .RestoreCancel })
+    }
+}
+
+/// Encrypted bytes only. The public identifier is a routing hint. Only the
+/// existing authenticated restore and merge paths can accept a backup.
+pub struct IncomingBackup {
+    file: Vec<u8> = []
+    reading: bool = false
+    same: bool = false
+    devices: u8 = 0
+    pairing: bool = false
+}
+
+pub enum BackupAction { Pick, Keys, Pair, Unlock, Restore, Switch, Separate }
+
+pub struct VaultRoute {
+    enabled: bool = false
+    failed: bool = false
+    other: bool = false
+    switch: bool = false
+    next: IncomingBackup = IncomingBackup {}
+}
+
+fn App.clear_backup(mut s: App) {
+    s.incoming.file.zeroize()
+    s.incoming = IncomingBackup {}
+}
+
+fn App.setup_choice(s: App) -> bool {
+    s.devices == 0 && (s.screen == (Screen.VaultName { create: true }) || s.screen == .NoSuchVault)
+}
+
+fn App.can_import(s: App) -> bool {
+    !s.incoming.reading && !s.sharing.busy && !s.saving() && s.sheet == .None &&
+        (s.setup_choice() || s.screen == .Locked || s.screen == .Unlocked)
+}
+
+fn App.pick_backup(mut s: App, paths: [str]) {
+    if !s.can_import() { s.error = s.t("Finish this step before importing a backup."); return }
+    if paths.len() > 1 { s.error = s.t("Choose one backup."); return }
+    s.incoming.reading = true
+    s.check_error = ""
+    s.menu = 0
+    if paths.is_empty() {
+        s.ask(.Run, .Open { ask: ui_shell.panel.Ask {}, most: app.sharing.BACKUP_MOST }, .Sharing { wanted: .RestoreFile })
+    } else {
+        let _ = s.start(.Run, .Sharing { job: .ReadBackup { path: paths[0].clone() } })
+    }
+}
+
+fn App.receive_backup(mut s: App, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.host.Host } {
+    s.incoming.reading = false
+    if !s.can_import() { app.host.wipe(move a); return }
+    let picked = try { app.filer.opened(move a, app.call.Fault { tag: app.call.OTHER, why: app.backup.NOT_BACKUP })? }
+        catch { e => { s.error = s.restore_said(e); return } }
+    let .Some(f) = move picked else { return }
+    let file = move f.bytes
+    let .Some(id) = app.backup.identifier(file) else {
+        file.zeroize()
+        s.error = s.t("This file is not a Vulti backup")
+        return
+    }
+    let current = app.device.Disk.read(app.stored.MAIN)
+    let same = if current is .Some(raw) { app.backup.belongs(id, raw) } else { false }
+    if current.is_none() && (s.open.there() || s.has_main) { file.zeroize(); s.error = s.t("Could not read this vault."); return }
+    s.clear_backup()
+    s.stop()
+    s.incoming = IncomingBackup { file: move file, same }
+    s.screen = if current.is_some() { .RestoreOffer } else { .VaultName { create: true } }
+    s.version += 1
+}
+
+fn App.backup_action(mut s: App, action: BackupAction) {
+    if action is .Pick { s.pick_backup([]); return }
+    if action is .Switch {
+        if s.route.enabled && s.route.other && s.screen == .Locked && !s.open.there() && !s.saving() && s.sheet == .None {
+            s.clear_backup()
+            s.route.switch = true
+        }
+        return
+    }
+    if s.screen != .RestoreOffer || s.incoming.file.is_empty() || s.sharing.busy || s.saving() { return }
+    match action {
+        .Keys => if !s.has_main && !s.open.there() { s.screen = .KeyOpen },
+        .Pair => if !s.has_main && !s.open.there() { s.incoming.pairing = true; s.screen = .Scanning },
+        .Unlock => if s.has_main && !s.open.there() && s.incoming.same {
+            s.screen = if s.main_one { .KeyOpen } else { .VaultName { create: false } }
+        },
+        .Restore => if s.open.there() && s.incoming.same {
+            let b = std.mem.replace(mut s.incoming.file, [])
+            s.clear_backup()
+            s.path = [.Settings, .Sharing { page: .Backup }]
+            s.screen = .Unlocked
+            s.sharing.said = ""
+            s.sharing.busy = s.restore_from(move b)
+        },
+        .Separate => if s.route.enabled && !s.incoming.same && s.has_main && !s.unsaved {
+            s.route.next = std.mem.replace(mut s.incoming, IncomingBackup {})
+            s.route.switch = true
+        },
+        .Switch | .Pick => (),
+    }
+}
+
+fn draw_backup_import(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    page(s, mut v, 20.0) { mut v =>
+        let ready = !s.saving() && !s.sharing.busy
+        if s.incoming.same {
+            app.look.badged(mut v, "externaldrive.badge.timemachine", s.t("Restore backup"), s.t("Keep newer changes in this vault."), c)
+            if s.open.there() { say_button(s, mut v, "restore", "Restore", .Primary, ready, c, .BackupAction { action: .Restore }) }
+            else { say_button(s, mut v, "unlock", "Unlock", .Primary, ready, c, .BackupAction { action: .Unlock }) }
+        } else if s.has_main {
+            app.look.badged(mut v, "externaldrive.badge.timemachine", s.t("Another vault"), s.t("Keep this vault separate."), c)
+            if s.route.enabled {
+                say_button(s, mut v, "other", if s.route.other { "Switch vault" } else { "Add second vault" }, .Primary, ready && !s.unsaved, c, .BackupAction { action: .Separate })
+            } else { app.look.hint(mut v, "why", s.t("Open the matching vault to restore this backup."), c) }
+        } else {
+            setup_pictures(s, mut v, s.incoming.devices, c)
+            app.look.guide(mut v, s.t("Open backup"), s.t("Pairing changes the original vault and replaces its emergency key. For a single device, use its picture and QR."), c)
+            say_button(s, mut v, "pair", "Pair a device", .Primary, ready, c, .BackupAction { action: .Pair })
+            say_button(s, mut v, "keys", "Use recovery keys", .Secondary, ready, c, .BackupAction { action: .Keys })
+        }
+        say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
     }
 }

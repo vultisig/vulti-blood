@@ -115,6 +115,7 @@ pub const FIELDS: u64 = 8
 pub enum Msg {
     // The way in.
     AskCreate
+    BackupAction { action: BackupAction }
     AskUnlock
     Scan
     Setup { devices: u8 }
@@ -321,6 +322,9 @@ pub struct App {
     used_before: std.Map<str, u64> = std.Map.new()
     used_said: Option<(str, str)> = .None
     has_main: bool = false
+    incoming: IncomingBackup = IncomingBackup {}
+    wants_third: bool = false
+    route: VaultRoute = VaultRoute {}
     main_one: bool = false
     open: app.session.Open
     error: str = ""
@@ -523,6 +527,7 @@ pub fn App.t(s: App, en: str) -> str { s.words.t(en) }
 
 /// Back to the home screen: every key that is not a saved vault's, wiped.
 pub fn App.stop(mut s: App) {
+    s.incoming.reading = false
     s.let_key = true
     s.let_go_alone(std.mem.replace(mut s.alone, app.keys.Alone.none()))
     s.step = .None
@@ -583,6 +588,8 @@ pub fn App.clear_fields(mut s: App) {
 
 /// The vault is closed: `Lock` and the end of the app.
 pub fn App.close(mut s: App) {
+    s.wants_third = false
+    s.clear_backup()
     s.lock_from = 0
     s.unsaved = false
     s.forget_pictures = true
@@ -641,6 +648,7 @@ pub fn App.rest(mut s: App) { s.screen = if s.open.there() { .Unlocked } else { 
 pub fn App.backup_step_done(mut s: App) { if s.screen == .KeepBackup { s.screen = .SecondDevice } }
 
 pub fn App.fail(mut s: App, why: str) {
+    s.clear_backup()
     s.stop()
     s.screen = .Failed { why: why.clone() }
 }
@@ -1111,9 +1119,15 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             s.screen = if s.main_one { .KeyOpen } else { .VaultName { create: false } }
         }
         .Scan => { let keep = s.step; if keep != .None { return }; s.stop(); s.screen = .Scanning }
-        .Setup { devices } => s.devices = devices,
+        .BackupAction { action } => s.backup_action(action),
+        .Setup { devices } => if !s.incoming.reading {
+            if !s.incoming.file.is_empty() && s.setup_choice() {
+                s.incoming.devices = devices
+                s.screen = .RestoreOffer
+            } else { s.devices = devices }
+        },
         .Submit => submit(mut s, mut c),
-        .Done => { s.stop(); empty(mut s.fields[GET]); s.rest() }
+        .Done => { s.wants_third = false; s.clear_backup(); s.stop(); empty(mut s.fields[GET]); s.rest() }
         .Get => get_pressed(mut s, false),
         .Pick { n } => { s.hide(); s.picked = .Some(n); s.todo.push(.Items { work: .CodePicked }) }
         .NotPicked => { s.hide(); s.picked = .None }
@@ -1129,7 +1143,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .ToCheck => if s.step == .Picture && s.picture.is_some() { s.step = .CheckCode; s.check_error = ""; s.screen = .CheckKey { code: false } }
             else if s.key_ends_checked() && (s.screen == .EmergencyKey || (s.screen == .EmergencyPicture && s.picture.is_some() && !s.key_waits()) || (s.screen is .Sharing { screen: .PictureMadeOn { .. } } && !s.sharing.pics.receiving)) { s.check_error = ""; s.screen = .CheckKey { code: false } },
         .SaveKey => if s.screen == .EmergencyKey || (s.screen == .EmergencyPicture && s.picture.is_some()) { s.todo.push(.SaveKey) },
-        .NotNow => { if s.screen == .KeepBackup { s.screen = .SecondDevice } else if s.screen == .SecondDevice { s.screen = .Unlocked } }
+        .NotNow => { if s.screen == .KeepBackup { s.screen = .SecondDevice } else if s.screen == .SecondDevice { s.wants_third = false; s.screen = .Unlocked } }
         .Image { bytes } => {
             if s.screen == .CheckScan { s.screen = .CheckKey { code: false } }
             if s.screen is .Scanning || s.screen is .KeyOpen || s.screen is .CheckKey { .. } || s.screen == .EmergencyPicture || s.screen == .Locked {

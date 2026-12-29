@@ -137,7 +137,7 @@ fn clear(root: str) -> bool needs { std.sys.Fs } {
 /// Extensions see only the group. A partial move must never look like a new installation.
 pub fn select_home(own: str, group: str) -> Option<Home> needs { std.sys.Fs } {
     if group.is_empty() { return .None }
-    if clear(group) && clear(own) { return .Some(Home { own: own.clone(), group: group.clone() }) }
+    if clear(group) && clear(own) { return flat(own, group) }
     for root in [own.clone(), group.clone()] {
         if root.is_empty() { continue }
         if inode("$root/homes") == 0 || !absent("$root/homes/removing") { return .None }
@@ -186,6 +186,7 @@ fn Home.live(h: Home) -> bool needs { std.sys.Fs } {
 
 /// Only vault-owned paths move. App preferences and device identity stay at the roots.
 fn Home.roots(h: Home, name: str) -> Option<(str, str)> needs { std.sys.Fs } {
+    if name == CURRENT || name == "second-vault" || name.starts_with("second-vault/") || name == "main/active-vault" || name.starts_with("main/second-vault") { return .None }
     if !h.live() || name == "homes" || name.starts_with("homes/") || name == "front" { return .None }
     if h.suffix.is_empty() { return .Some((h.own.clone(), h.group.clone())) }
     let local = name == "slots" || name.starts_with("slots/") || name == "blobs" || name.starts_with("blobs/") || name == "no-vault"
@@ -247,4 +248,71 @@ pub layer Selected(move home: Home): app.device.Disk needs { std.sys.Fs, std.os.
     fn given(path: str) -> app.device.Given { app.device.given_there(path) }
     fn given_bytes(path: str, most: u64) -> Option<Vec<u8>> { app.device.given_whole(path, most) }
     fn package(path: str) -> Option<bool> { ui_shell.times.Times.package(path) }
+}
+
+/// Numbered installs use the released app's choice. For older flat installs
+/// keep the original root intact and put the additional vault beside it.
+const SECOND: str = "/second-vault"
+const CURRENT: str = "active-vault"
+
+fn flat(own: str, group: str) -> Option<Home> needs { std.sys.Fs } {
+    if absent("$group/$CURRENT") { return .Some(Home { own: own.clone(), group: group.clone() }) }
+    if !regular("$group/$CURRENT") { return .None }
+    let raw = try { std.sys.Fs.read_text("$group/$CURRENT")? } catch { _ => return .None }
+    if raw == "0" { return .Some(Home { own: own.clone(), group: group.clone() }) }
+    if raw != "1" { return .None }
+    sibling(own, group, SECOND)
+}
+
+fn sibling(own: str, group: str, suffix: str) -> Option<Home> needs { std.sys.Fs } {
+    let a = "$own$suffix"
+    let g = "$group$suffix"
+    if inode(g) == 0 || (!regular("$g/vault.bin") && !(absent("$g/vault.bin") && regular("$g/home.json"))) { return .None }
+    for r in [a.clone(), g.clone()] {
+        if own.is_empty() && r == a { continue }
+        for n in ["removing", "new", "unopened"] { if !absent("$r/$n") { return .None } }
+    }
+    if !own.is_empty() && (inode(a) == 0 || inode("$a/slots") == 0 || (!absent("$a/blobs") && inode("$a/blobs") == 0)) { return .None }
+    .Some(Home { own: own.clone(), group: group.clone(), suffix: suffix.clone(), private_id: if own.is_empty() { 0 } else { inode(a) }, shared_id: inode(g) })
+}
+
+fn Home.other_suffix(h: Home) -> str {
+    if h.suffix.is_empty() { SECOND.clone() } else if h.suffix == SECOND { "" }
+    else if h.suffix == "/homes/0" { "/homes/1" } else { "/homes/0" }
+}
+
+pub fn Home.has_other(h: Home) -> bool needs { std.sys.Fs } {
+    !h.own.is_empty() && !h.group.is_empty() && sibling(h.own, h.group, h.other_suffix()).is_some()
+}
+
+/// Called only once the old window's workers and links have stopped. The
+/// selection is changed atomically, never by moving either vault's files.
+pub fn Home.other(h: Home, create: bool, expected: str) -> Option<Home> needs { std.sys.Fs, std.os.Libc } {
+    if !h.live() || h.own.is_empty() || h.group.is_empty() { return .None }
+    let own = h.own
+    let group = h.group
+    let now = select_home(own, group)?
+    if now.suffix != h.suffix { return .None }
+    let tail = h.other_suffix()
+    let a = "$own$tail"
+    let g = "$group$tail"
+    if !tail.is_empty() && create && absent(a) && absent(g) {
+        if !regular("$group${h.suffix}/vault.bin") { return .None }
+        try {
+            std.sys.Fs.make_dir_all("$a/slots")?
+            std.sys.Fs.make_dir_all(g)?
+            if inode(a) == 0 || inode(g) == 0 { return .None }
+            std.os.save_atomic("$g/home.json", b"{\"v\":1,\"colour\":\"teal\"}")?
+        } catch { _ => return .None }
+    }
+    let target = sibling(own, group, tail)?
+    if !expected.is_empty() && !absent("$g/vault.bin") {
+        let raw = app.device.given_whole("$g/vault.bin", 65536)?
+        if !app.backup.belongs(expected, raw) { return .None }
+    }
+    let n = if tail == SECOND || tail == "/homes/1" { "1" } else { "0" }
+    let marker = if h.suffix.is_empty() || h.suffix == SECOND { CURRENT } else { "front" }
+    if !target.live() { return .None }
+    try { std.os.save_atomic("$group/$marker", std.bytes.of_str(n))? } catch { _ => return .None }
+    .Some(target)
 }

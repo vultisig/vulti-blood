@@ -279,3 +279,36 @@ test "numbered homes use the Apple roster when the old device count is stale" {
         }?
     } }
 }
+
+test "switching vaults keeps the two stores separate and pins existing reads" {
+    provide { std.sys.Host, std.os.Libc } { provide { ui_shell.times.Times.Plain } {
+        for suffix in ["", "/homes/0"] {
+            two() { own, group =>
+                std.sys.Fs.make_dir_all("$own$suffix/slots")?
+                std.sys.Fs.make_dir_all("$group$suffix")?
+                std.sys.Fs.write("$group$suffix/vault.bin", b"first")?
+                std.sys.Fs.write("$own$suffix/slots/a", b"original")?
+                let first = app.places.select_home(own, group) ?? { assert false; return }
+                assert !first.has_other() && first.other(false, "").is_none()
+                let second = first.other(true, "test") ?? { assert false; return }
+                assert second.has_other() && second.suffix != first.suffix
+                provide { app.places.Selected(second.clone()) } {
+                    assert app.device.Disk.read("slots/a").is_none() && app.device.Disk.read("main/vault.bin").is_none()
+                    assert app.device.Disk.write("main/vault.bin", b"second")
+                    assert app.device.Disk.write("slots/a", b"import")
+                    assert app.device.Disk.write("quick.bin", b"quick2")
+                }
+                let panel = app.places.select_home("", group) ?? { assert false; return }
+                provide { app.places.Selected(panel) } { assert app.device.Disk.read("quick.bin") == .Some(b"quick2".to_vec()) }
+                provide { app.places.Selected(first.clone()) } {
+                    assert app.device.Disk.read("slots/a") == .Some(b"original".to_vec()) && app.device.Disk.read("quick.bin").is_none()
+                }
+                let back = second.other(false, "") ?? { assert false; return }
+                assert back.suffix == first.suffix && back.other(true, "not the same vault").is_none()
+                let pinned = app.places.select_home(own, group) ?? { assert false; return }
+                assert pinned.suffix == first.suffix
+                assert std.sys.Fs.read("$group$suffix/vault.bin")? == b"first".to_vec()
+            }?
+        }
+    } }
+}

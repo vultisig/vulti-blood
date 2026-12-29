@@ -445,7 +445,8 @@ fn App.key_is_kept(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { 
     s.open.stored.key_unchecked = .None
     s.open.stored.save()?
     s.stop()
-    s.screen = .Unlocked
+    s.screen = if s.wants_third && s.open.stored.roster.len() == 2 { .SecondDevice } else { .Unlocked }
+    s.wants_third = false
 }
 
 /// The key read back must be the one asked for: the code, then the picture (`passOneDeviceCheck`).
@@ -498,6 +499,13 @@ fn entered(mut s: App, move o: app.session.Open, move came: Vec<u8>, how: Enteri
     if how is .Other { s.items.noted = s.open.unlocked }
     s.fill()
     s.screen = .Unlocked
+    // Only offer a restore after authentication. The user confirms before a merge.
+    if !s.incoming.file.is_empty() {
+        let id = app.backup.identifier(s.incoming.file) ?? ""
+        let raw = try { app.stored.blob_of_vault(s.open.stored.vault)? } catch { _ => [] }
+        if !id.is_empty() && app.backup.belongs(id, raw) { s.incoming.same = true; s.screen = .RestoreOffer }
+        else { s.clear_backup(); s.error = s.t("This backup isn't from this vault") }
+    }
     // The link first: it reads the log, which the save has at work.
     // The vault is open, whatever became of the other device meanwhile: it may have locked again. Then there is no link, as in the Swift (`attachLink`).
     if how is .Other { try { s.link_up()? } catch { app.call.Fault { .. } => s.flow.end() } }

@@ -168,10 +168,11 @@ fn put_plain(mut s: App, w: ui.Window) needs { ui.WindowHost } {
 fn window(bell: Option<ui_shell.bell.Bell>, front: Option<view std.sync.Shared<std.sync.Mutex<app.doors.Table>>>, support: str) -> u8 needs { std.Unsafe, app.notices.Notices, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let r = ui.app.Runner.open<Win, Msg>()
     defer r.close()
-    window_in(mut r, bell, front, support)
+    let route = VaultRoute {}
+    window_in(mut r, bell, front, support, mut route)
 }
 
-fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, front: Option<view std.sync.Shared<std.sync.Mutex<app.doors.Table>>>, support: str) -> u8 needs { std.Unsafe, app.notices.Notices, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, front: Option<view std.sync.Shared<std.sync.Mutex<app.doors.Table>>>, support: str, mut route: VaultRoute) -> u8 needs { std.Unsafe, app.notices.Notices, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let s = App.new(words())
     s.words.book = app.dates.open()
     defer app.dates.close(s.words.book)
@@ -187,6 +188,14 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
         app.system.ssh_at(mut s, "$support/ssh-agent.sock")
     }
     s.load()
+    s.route.enabled = route.enabled
+    s.route.other = route.other
+    if route.failed { s.error = s.t("Could not switch vaults. Check the backup and try again."); route.failed = false }
+    if !route.next.file.is_empty() {
+        s.incoming = std.mem.replace(mut route.next, IncomingBackup {})
+        s.incoming.same = s.has_main
+        s.screen = if s.has_main { .RestoreOffer } else { .VaultName { create: true } }
+    }
     s.real = s.words.os.menus()
     while r.next(mut s, { s, mut sh =>
         if s.window {
@@ -220,6 +229,11 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
         if app.dates.wants(s.words.book) { ui_shell.bell.ring(bell) }
     }, { mut s, move m, mut c => if m is .OrbitFrame { s.advance_motion(c.now_ns()) }
         else { s.now = app.device.Now.seconds(); on(mut s, move m, mut c) } }) {
+        if s.route.switch && !s.saving() && !s.halfway() && !s.unsaved {
+            route.next = std.mem.replace(mut s.route.next, IncomingBackup {})
+            route.switch = true
+            break
+        }
         // A host that opens no window would be asked again for ever.
         if r.has_open_error(.Main) { s.end_app(); say("no window could be opened"); return 3 }
         if r.has_open_error(.Help) && s.desktop_help_failed() { r.invalidate(.Main) }

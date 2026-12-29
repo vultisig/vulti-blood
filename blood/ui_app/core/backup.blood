@@ -304,3 +304,24 @@ pub fn framed(entries: [vault.entry.Entry]) -> std.bytes.Bytes {
     for e in entries { mac.wire.put_entry(mut b, e) }
     b
 }
+
+/// Compare the public wrapped vault key to choose the destination. This
+/// comparison never authorizes an import. open_backup verifies it afterwards.
+fn public_header(file: [u8]) -> Option<actlog.backup.BackupPublic> {
+    let n = try { head_length(file)? } catch { _ => return .None }
+    let p = try { actlog.backup.backup_public(file[0..n])? } catch { _ => return .None }
+    if p.wrapped_m.is_empty() { return .None }
+    .Some(move p)
+}
+pub fn pairing_key(file: [u8]) -> Option<Vec<u8>> {
+    let p = public_header(file)?
+    .Some(p.p3.b.to_vec())
+}
+pub fn identifier(file: [u8]) -> Option<str> {
+    let p = public_header(file)?
+    .Some(std.enc.hex_str(p.wrapped_m))
+}
+pub fn belongs(id: str, raw: [u8]) -> bool {
+    let .Some(d) = key_shares.sjson.Doc.parse_text(raw, key_shares.sjson.Limits {}) else { return false }
+    if d.root().get("wrapped_m") is .Some(f) { f.own() == .Some(id.clone()) } else { false }
+}
