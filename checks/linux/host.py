@@ -101,7 +101,9 @@ def place(title, x, y):
     if r is None: sys.exit(f"Sway lost {title} after the move")
     return r["x"], r["y"]
 def move(x, y): run("xdotool", "mousemove", str(x), str(y)) if how == "x11" else (hand.say(f"move {x} {y}"), hand.until("done"))
-def button(down): run("xdotool", "mousedown" if down else "mouseup", "1") if how == "x11" else (hand.say("down 1" if down else "up 1"), hand.until("done"))
+def button(down, number=1):
+    if how == "x11": run("xdotool", "mousedown" if down else "mouseup", str(number))
+    else: hand.say(("down " if down else "up ") + str(number)); hand.until("done")
 def paste():
     r = run("xclip", "-o", "-selection", "clipboard", timeout=5) if how == "x11" else run("wl-paste", "-n", timeout=5); return r.stdout if r.returncode == 0 else ""
 def types(): return (run("xclip", "-o", "-selection", "clipboard", "-t", "TARGETS").stdout if how == "x11" else run("wl-paste", "-l").stdout).split("\n")
@@ -115,6 +117,10 @@ def main():
     ok("the window opens", k.until("open", 20) == "open " + how, open(T + "/err").read()[-400:])
     x, y = place("probe", 500, 200)
     move(x + 50, y + 50); button(1); button(0); k.drain()
+    # The row menu needs the secondary button and window-local coordinates on both compositors.
+    move(x + 80, y + 95); button(1, 3); button(0, 3)
+    right = [k.until("right "), k.until("right ")]
+    ok("right click reaches the row at its own coordinates", right == ["right down 80 95", "right up 80 95"], right)
     # Copies
     ok("a plain copy", k.ask("plain just text") == "plain 1" and paste() == "just text", paste())
     ok("a plain copy carries no mark", HINT not in types(), types())
