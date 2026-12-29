@@ -16,13 +16,22 @@ static unsigned char picture[2][12] = {{1}, {2,3,4,5,6,7,8,9,10,11}};
 static _Thread_local int opened, mapped, queued, running, allocated, node;
 static _Thread_local unsigned polls;
 static _Thread_local uint64_t route = 1;
-static _Thread_local uint32_t side, stride;
+static _Thread_local uint32_t side, stride, compressed;
 static _Thread_local unsigned char frames[2][128 * 1024];
 
 // Only camera.sh links these test controls. A blank frame precedes the QR.
 // Release all fixture bytes on inspection and reset the ordered node trace.
 uint64_t vulti_camera_fixture(uint64_t width, uint64_t row, const uint8_t *bytes, uint64_t n) {
-    assert(!opened && !side && bytes && width && width <= 256 && row >= width * 2);
+    assert(!opened && !side && bytes && width && width <= 256);
+    // A zero stride supplies one JPEG in a padded mapping.
+    if (!row) {
+        assert(n && n <= sizeof(frames[0]) - 16);
+        side = width;
+        compressed = n;
+        memcpy(frames[0], bytes, n);
+        return 1;
+    }
+    assert(row >= width * 2);
     assert(n <= sizeof(frames[0]) && row <= n && width * row == n);
     side = width;
     stride = row;
@@ -33,12 +42,12 @@ uint64_t vulti_camera_fixture(uint64_t width, uint64_t row, const uint8_t *bytes
 uint64_t vulti_camera_route(void) {
     assert(!opened && !running && !mapped && !allocated && !queued);
     memset(frames, 0, sizeof(frames));
-    side = stride = 0;
+    side = stride = compressed = 0;
     uint64_t result = route;
     route = 1;
     return result;
 }
-static size_t frame_length(void) { return side ? side * stride : 12; }
+static size_t frame_length(void) { return compressed ? compressed + 16 : side ? side * stride : 12; }
 static void *image_at(int index) { return side ? frames[index] : picture[index]; }
 
 static int fake_open(const char *name, int flags) {
@@ -77,7 +86,8 @@ static int fake_ioctl(int fd, unsigned long op, void *arg) {
             if (p->pixelformat != V4L2_PIX_FMT_UYVY) p->pixelformat = V4L2_PIX_FMT_MJPEG;
             p->quantization = V4L2_QUANTIZATION_FULL_RANGE;
         }
-        if (node == 4) p->pixelformat = V4L2_PIX_FMT_MJPEG;
+        if (node == 4) p->pixelformat = V4L2_PIX_FMT_NV12;
+        if (compressed) p->pixelformat = V4L2_PIX_FMT_MJPEG;
         return 0;
     }
     case VIDIOC_REQBUFS: {
@@ -111,7 +121,7 @@ static int fake_ioctl(int fd, unsigned long op, void *arg) {
         b->bytesused = node == 9 ? 13 : 10;
         if (side && node == 0) {
             b->index = polls - 1;
-            b->bytesused = frame_length();
+            b->bytesused = compressed ? compressed : frame_length();
         }
         queued &= ~(1 << (b->index & 1));
         return 0;

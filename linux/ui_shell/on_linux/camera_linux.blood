@@ -1,8 +1,8 @@
-// Linux camera frames. The capture adapter supplies packed 4:2:2 and the negotiated
+// Linux camera frames. The capture adapter supplies MJPEG or packed 4:2:2 with the negotiated
 // bytesperline and colour matrix. The caller owns and wipes its original frame.
 namespace app.camera_linux
 
-@derive(Copy, Eq) pub enum Order { Yuyv, Uyvy, Yvyu, Vyuy }
+@derive(Copy, Eq) pub enum Order { Yuyv, Uyvy, Yvyu, Vyuy, Mjpeg }
 @derive(Copy, Eq) pub enum Range { Limited601, Limited709, Full601, Full709 }
 
 /// Two pixels share one pair of chroma samples. Q8 coefficients for studio and full-range Y'CbCr.
@@ -27,6 +27,14 @@ fn valid_size(w: u64, h: u64) -> bool {
 /// Drivers need not include the padding of the last row in bytesused.
 pub fn frame(data: [u8], w: u64, h: u64, stride: u64, range: Range, order: Order = .Yuyv) -> Option<image.Image> {
     if !valid_size(w, h) { return .None }
+    if order == .Mjpeg {
+        // Bound decompression by the negotiated dimensions. A camera
+        // that sends another size must not change the preview stride.
+        if data.len() > MAX_BYTES { return .None }
+        let im = try { image.jpeg_decode_with(data, image.Caps { max_pixels: w * h }, image.JpegOptions {})? } catch { _ => return .None }
+        if im.w.to_u64() != w || im.h.to_u64() != h { im.pixels.zeroize(); return .None }
+        return .Some(move im)
+    }
     let row = w * 2
     if stride < row || data.len() < row || h - 1 > (data.len() - row) / stride { return .None }
     let (scale, black): (i32, i32) = match range {
@@ -38,6 +46,7 @@ pub fn frame(data: [u8], w: u64, h: u64, stride: u64, range: Range, order: Order
         .Uyvy => (1, 0, 2)
         .Yvyu => (0, 3, 1)
         .Vyuy => (1, 2, 0)
+        .Mjpeg => return .None
     }
     let out = std.Vec.zeroed_u8(w * h * 4)
     for y in 0..h {

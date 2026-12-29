@@ -38,14 +38,24 @@ uint64_t vulti_camera_open(uint64_t index) {
 
 uint64_t vulti_camera_format(uint64_t requested, uint64_t *out, uint64_t n) {
     static const uint32_t packed[] = { V4L2_PIX_FMT_YUYV, V4L2_PIX_FMT_UYVY, V4L2_PIX_FMT_YVYU, V4L2_PIX_FMT_VYUY };
-    if (device < 0 || !out || n != 5 || requested >= 4) return 0;
+    if (device < 0 || !out || n != 5 || requested > 4) return 0;
     struct v4l2_format f = {.type = CAPTURE};
     struct v4l2_pix_format *p = &f.fmt.pix;
     p->width = 1280;
     p->height = 720;
-    p->pixelformat = packed[requested];
+    p->pixelformat = requested == 4 ? V4L2_PIX_FMT_MJPEG : packed[requested];
     p->field = V4L2_FIELD_NONE;
     if (ioctl(device, VIDIOC_S_FMT, &f) || p->field != V4L2_FIELD_NONE) return 0;
+    // Prefer a packed format. A driver can return MJPEG even when asked
+    // for YUYV, but still offer another uncompressed byte order.
+    if (requested == 4 && p->pixelformat == V4L2_PIX_FMT_MJPEG) {
+        out[0] = p->width;
+        out[1] = p->height;
+        out[2] = 0;
+        out[3] = 1;
+        out[4] = 4;
+        return 601;  // JPEG carries its own colour information.
+    }
     // The driver may choose a different byte order from the requested one.
     unsigned order = 0;
     while (order < 4 && p->pixelformat != packed[order]) ++order;

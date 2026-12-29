@@ -28,7 +28,14 @@ fn ready(request: std.sync.Shared<std.sync.Mutex<Request>>) -> bool {
 fn read_frame(want: Want, reader: zxing.Reader, f: Format, bytes: [u8]) -> Option<Captured> {
     match want {
         .Code => {
-            let .Some(text) = move scan(reader, bytes, f.w, f.h, f.stride, f.range, f.order) else { return .None }
+            let .Some(im) = move frame(bytes, f.w, f.h, f.stride, f.range, f.order) else {
+                // Ignore a short packed sample. An undecodable JPEG can
+                // otherwise leave the request waiting on an unsupported stream.
+                if f.order == .Mjpeg { return .Some(.Ended { reason: .Failed }) }
+                return .None
+            }
+            defer im.pixels.zeroize()
+            let .Some(text) = move reader.desktop(im.pixels, f.w, f.h) else { return .None }
             .Some(.Code { text: move text })
         }
         .Photo => {

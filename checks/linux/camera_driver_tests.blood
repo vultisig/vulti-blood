@@ -124,3 +124,42 @@ test "Linux capture bounds routing before opening a device" {
         }
     }
 }
+
+test "Linux MJPEG fallback scans a code and returns a PNG from a padded driver mapping" {
+    let (f, raw) = move qr_frame()
+    defer raw.zeroize()
+    let .Some(im) = move frame(raw, f.w, f.h, f.stride, f.range) else { assert false; return }
+    defer im.pixels.zeroize()
+    let jpeg = image.jpeg_encode_420(im, 94)?
+    defer jpeg.zeroize()
+    assert frame(jpeg, f.w + 2, f.h, 0, .Full601, .Mjpeg).is_none()
+    assert frame(jpeg, 2, 2, 0, .Full601, .Mjpeg).is_none()
+    let compressed = Format { w: f.w, h: f.h, stride: 0, range: .Full601, order: .Mjpeg }
+    assert read_frame(.Code, zxing.Reader.new(), compressed, jpeg[0..4]) is .Some(.Ended { reason: .Failed })
+    provide { Fixture, V4l2 } {
+        let _ = Fixture.reset()
+        for want in [Want.Code, .Photo] {
+            let request = std.sync.Shared.new_mutex<Request>(Request {})
+            defer std.sync.Shared.release_mutex<Request>(move request)
+            assert Fixture.load(f.w, 0, jpeg) == 1
+            let result = capture_one(request, want, [0])
+            assert Fixture.reset() == 10
+            match move result {
+                .Code { text } => {
+                    let value = move text
+                    defer std.text.zeroize(mut value)
+                    assert want is .Code && value == "scan-fixture"
+                }
+                .Photo { png } => {
+                    let data = move png
+                    defer data.zeroize()
+                    assert want is .Photo && std.bytes.eq(data[0..8], b"\x89PNG\r\n\x1a\n")
+                    let picture = image.decode(data, image.Caps.default())?
+                    defer picture.pixels.zeroize()
+                    assert picture.w == im.w && picture.h == im.h
+                }
+                _ => assert false
+            }
+        }
+    }
+}
