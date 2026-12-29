@@ -358,7 +358,7 @@ fn lay_out_files(mut s: App) {
         mac.wire.put_texts(mut paths, t.all)
         t.all = texts_of(app.call.answer(4096, |mut out| mac.folders.vb_mac_folders_in_order(paths, mut out))?)
     } catch { e => s.error = s.said(e) }
-    s.items.tree = move t
+    refresh_files(mut s.items, move t)
 }
 
 fn texts_of(b: [u8]) -> Vec<str> { let i = mac.wire.In.new(b); i.texts() ?? [] }
