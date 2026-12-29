@@ -649,6 +649,7 @@ pub fn close_form(mut s: app.App) {
     // A photo from an iPhone may have waited for it.
     if s.items.phone { s.todo.push(.Items { work: .Eye }) }
     app.eye_close(mut s)
+    s.items.pictures.zoom = app.PreviewZoom {}
     s.items.typing = .None
     app.empty(mut s.items.name)
     s.items.taken = false

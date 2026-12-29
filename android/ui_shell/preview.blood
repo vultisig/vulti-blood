@@ -162,57 +162,20 @@ fn close_preview(mut s: App) {
     if s.sheet is .Items { sheet: .FilePreview } { s.sheet = .None }
 }
 
-// Two fingers move the image under a stationary clipping box. A scale
-// anchor of 0 or 1 pins the corresponding edge and prevents empty space.
-@derive(Copy, Eq)
-struct PreviewZoom {
-    scale: f32 = 1.0
-    x: f32 = 0.5
-    y: f32 = 0.5
-    armed: bool = false
-}
-
 // BloodView sends signed little-endian deltas in sixteenths of a dp.
 fn pan_delta(pan: [u8], at: u64) -> f32 {
     let n = std.bytes.load_u32_le(pan, at)
     if n <= 0x7fffffffu32 { n.to_f32() / 16.0 } else { -((0xffffffffu32 - n).to_f32() + 1.0) / 16.0 }
 }
 
-fn zoom_anchor(old: f32, next: f32, anchor: f32, focus: f32, delta: f32) -> f32 {
-    if next <= 1.0 { return 0.5 }
-    // The same image point must stay under the moving midpoint.
-    let point = (focus - delta + (old - 1.0) * anchor) / old
-    std.num.clamp((point * next - focus) / (next - 1.0), 0.0, 1.0)
-}
-
 fn PreviewZoom.update(mut z: PreviewZoom, ratio: f32, pan: [u8], x: f32, y: f32, w: f32, h: f32) -> bool {
-    if !std.f32.is_finite(ratio) || ratio <= 0.0 || !std.f32.is_finite(w) || !std.f32.is_finite(h) ||
-        !std.f32.is_finite(x) || !std.f32.is_finite(y) || w < 1.0 || h < 1.0 {
-        z.armed = false
-        return false
-    }
-    if pan.is_empty() {
-        z.armed = x >= 0.0 && x < w && y >= 0.0 && y < h
-        return false
-    }
-    if pan.len() != 8 || !z.armed { z.armed = false; return false }
-    let scale = std.num.clamp(z.scale * ratio, 1.0, 6.0)
-    let next = PreviewZoom {
-        scale, armed: true
-        x: zoom_anchor(z.scale, scale, z.x, x / w, pan_delta(pan, 0) / w)
-        y: zoom_anchor(z.scale, scale, z.y, y / h, pan_delta(pan, 4) / h)
-    }
-    if next == z { return false }
-    z = next
-    true
+    if pan.is_empty() { return z.gesture(true, ratio, x, y, 0.0, 0.0, w, h) }
+    if pan.len() != 8 { z.armed = false; return false }
+    z.gesture(false, ratio, x, y, pan_delta(pan, 0), pan_delta(pan, 4), w, h)
 }
 
 fn preview_image(mut v: ui.View<Msg>, size: ui.Size, image: ui.ImageId, z: PreviewZoom, title: str) {
-    let frame = v.style(ui.Style { clip_children: true })
-    v.stack("zoom", ui.Box { style: frame, w: .Fixed { pt: size.w }, h: .Fixed { pt: size.h } }) { mut v =>
-        v.image_styled("image", size, image, v.style(ui.Style { scale: z.scale, anchor_x: z.x, anchor_y: z.y }))
-        v.describe_image(title)
-    }
+    zoom_image(mut v, "zoom", size, image, z, title)
 }
 
 // The shared footer is 64 dp high with 20 dp padding on both sides.

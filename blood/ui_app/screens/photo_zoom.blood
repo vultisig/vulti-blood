@@ -1,0 +1,74 @@
+namespace app
+
+// Two fingers move the image under a stationary clipping box. A scale
+// anchor of 0 or 1 pins the corresponding edge and prevents empty space.
+@derive(Copy, Eq)
+pub struct PreviewZoom {
+    scale: f32 = 1.0
+    x: f32 = 0.5
+    y: f32 = 0.5
+    armed: bool = false
+}
+
+fn zoom_anchor(old: f32, next: f32, anchor: f32, focus: f32, delta: f32) -> f32 {
+    if next <= 1.0 { return 0.5 }
+    // The same image point must stay under the moving midpoint.
+    let point = (focus - delta + (old - 1.0) * anchor) / old
+    std.num.clamp((point * next - focus) / (next - 1.0), 0.0, 1.0)
+}
+
+/// A begin sample arms only the frame under the midpoint. Later samples
+/// use incremental scale and motion in the same logical points as layout.
+fn PreviewZoom.gesture(mut z: PreviewZoom, began: bool, ratio: f32, x: f32, y: f32, dx: f32, dy: f32, w: f32, h: f32) -> bool {
+    if !std.f32.is_finite(ratio) || ratio <= 0.0 || !std.f32.is_finite(w) || !std.f32.is_finite(h) ||
+        !std.f32.is_finite(dx) || !std.f32.is_finite(dy) || !std.f32.is_finite(x) || !std.f32.is_finite(y) || w < 1.0 || h < 1.0 {
+        z.armed = false
+        return false
+    }
+    if began {
+        z.armed = x >= 0.0 && x < w && y >= 0.0 && y < h
+        return false
+    }
+    if !z.armed { return false }
+    let scale = std.num.clamp(z.scale * ratio, 1.0, 6.0)
+    let next = PreviewZoom {
+        scale, armed: true
+        x: zoom_anchor(z.scale, scale, z.x, x / w, dx / w)
+        y: zoom_anchor(z.scale, scale, z.y, y / h, dy / h)
+    }
+    if next == z { return false }
+    z = next
+    true
+}
+
+fn zoom_image(mut v: ui.View<Msg>, key: str, size: ui.Size, image: ui.ImageId, z: PreviewZoom, title: str) {
+    let frame = v.style(ui.Style { clip_children: true })
+    v.stack(key, ui.Box { style: frame, w: .Fixed { pt: size.w }, h: .Fixed { pt: size.h } }) { mut v =>
+        v.image_styled("image", size, image, v.style(ui.Style { scale: z.scale, anchor_x: z.x, anchor_y: z.y }))
+        v.describe_image(title)
+    }
+}
+
+// A page and a fresh sheet get different frame keys. Until the next
+// render has a loaded image there is no matching rectangle to arm.
+fn gallery_zoom_key(s: App, at: u64) -> str { "zoom-${s.sheet_no}-$at" }
+
+fn gallery_bounds(s: App, scene: ui.Scene<Msg>) -> Option<ui.Rect> {
+    let .Items { sheet: .Gallery { at, .. } } = s.sheet else { return .None }
+    if !s.words.os.phone() || s.screen != .Unlocked || !s.window || !s.open.there() ||
+        s.asked_over() || s.items.eye.sheet().is_some() || s.menu != 0 || s.items.rows.menu.is_some() { return .None }
+    let page = s.base().child("gallery").child("sheet").child("page").child("photo")
+    scene.rect_of(page.child(gallery_zoom_key(s, at)))
+}
+
+pub fn gallery_pinch_hit(s: App, scene: ui.Scene<Msg>, x: f32, y: f32) -> bool {
+    let .Some(frame) = gallery_bounds(s, scene) else { return false }
+    frame.contains(x, y)
+}
+
+pub fn gallery_pinch_end(mut s: App) { s.items.pictures.zoom.armed = false }
+
+pub fn gallery_pinch(mut s: App, scene: ui.Scene<Msg>, began: bool, ratio: f32, x: f32, y: f32, dx: f32, dy: f32) -> bool {
+    let .Some(frame) = gallery_bounds(s, scene) else { gallery_pinch_end(mut s); return false }
+    s.items.pictures.zoom.gesture(began, ratio, x - frame.x, y - frame.y, dx, dy, frame.w, frame.h)
+}

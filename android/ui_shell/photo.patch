@@ -71,11 +71,11 @@
 -        .Shutter => if s.items.eye.to == .Shot { s.todo.push(.Items { work: .Shutter }) },
 +        .Shutter => if s.handset { app.phone_shutter(mut s) } else if s.items.eye.to == .Shot { s.todo.push(.Items { work: .Shutter }) },
          .PickCodes => app.pick_codes(mut s),
-@@ -779,2 +779,3 @@
+@@ -780,2 +780,3 @@
      Camera { turn: u64 }
 +    Shot { turn: u64, ticket: u64 }
      /// How a Join went.
-@@ -785,3 +786,5 @@
+@@ -786,3 +787,5 @@
  pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
 -    match w { .Nothing => app.host.wipe(move a), .Camera { turn } => app.camera_came(mut s, turn, move a), .Joined { turn } => app.joined_wifi(mut s, turn, move a), .File => app.file_picked(mut s, move a)?, .Saved => app.file_out(mut s, move a)?, .Looked => app.looked(mut s, move a)?, .Codes => app.codes_picked(mut s, move a)?, .Picture { what, turn } => app.picture_chosen(mut s, what, turn, move a), .Scanned { what, turn } => app.scanned(mut s, what, turn, move a), .Kept { turn } => app.photo_kept(mut s, turn, move a)?, .NotePicture { step } => app.note_picture_came(mut s, step, move a)?, .Drawn { key, kind } => app.picture_made(mut s, move key, kind, move a), .Photos => app.photos_picked(mut s, move a)?, .Plain => app.photo_plain(mut s, move a)? }
 +    match w {
