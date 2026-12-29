@@ -7,8 +7,8 @@ in-package test code should create the Activity.
 
 The Activity mounts a new `BloodView` only while resumed and focused.
 Losing focus, pausing, stopping or destroying the Activity removes the
-view. The next view starts at Ready. Each view opens with one fixed
-fixture byte. No Android view state or Blood snapshot is restored.
+view. The next view starts at Ready. No Android view state or
+Blood snapshot is restored. The local test keys send one fixture byte.
 
 | Test key | Fixture |
 |---|---|
@@ -36,6 +36,33 @@ follow Android's own text-size curve. Long captions wrap in the scroll
 area. The Activity keeps focus on BloodView for rotary input. The shared
 Blood view draws each status icon without an Android drawable.
 
+## Localized presentation fixture
+
+An in-package test host can call `presentPreview(byte[])` on the UI
+thread while the Activity is resumed and focused. Each call creates a
+new view. A null, empty or oversized replacement retires the old view
+and displays Ready. Use synthetic public text only. The Activity accepts no
+external intent payload, saves no presentation and reports no choice.
+The Blood decoder also accepts the original single-byte fixture codes.
+
+The extended record is at most 398 bytes. Integers are little-endian.
+
+| Offset | Bytes | Value |
+| --- | --- | --- |
+| 0 | 1 | Format tag `0x81` |
+| 1 | 1 | Screen number 1–5 from the table above |
+| 2 | 8 | Fresh nonzero display revision |
+| 10 | 2 | Title length in UTF-8 bytes, 1–256 |
+| 12 | 2 | Detail length in UTF-8 bytes, 1–128 |
+| 14 | variable | Title then detail, no terminators or trailing bytes |
+
+On the question the detail is the centered check's accessible name.
+On the four status screens it is the visible version caption. Labels
+must be valid UTF-8, nonblank and free of ASCII controls. Replace the
+revision when changing the displayed content. The Activity only forwards
+the record to the view. Blood validates it before constructing the model.
+Confirmation and Back discard a synthetic question locally.
+
 ## Linux checks
 
 Use the matching Blood 0.0.25 compiler, std store and local toolkit clone.
@@ -55,7 +82,10 @@ sh "$P/tests/fixtures.sh" "$F"
 
 The lifecycle check compiles the actual Activity with recording JVM
 stand-ins for Android, the library loader and BloodView. It also checks
-the manifest. The fixture check exercises the actual screen selection and
+the manifest, copying the initial snapshot and dropping it on suspension.
+The fixture check rejects invalid UTF-8, malformed records and blank
+labels, then tests the public confirmation name and stale revisions on
+240 and 320 dp round displays. It exercises the screen selection and
 decision handler, edge and resize events, and the Android font curve
 with the shared Blood model, without JNI. It also presses a decision before
 a cutout or text-size change and releases it before the next frame. Only
@@ -77,13 +107,11 @@ run the following from the repository root.
 python3 android/ui_shell/tests/native-library.py "$W/libwatch_preview.so"
 ```
 
-The [Linux SDK and native results](../../reports/android/linux-sdk.md)
-cover the earlier fixture library, Java class descriptors, DEX and resources.
-With the Activity's Back callback enabled, SDK 36 AAPT2 linked the
-empty resources and updated manifest into 931 bytes, up from 895.
-The binary manifest retained minimum API 28, disabled backup and an
-unexported Activity. The previous native and package sizes predate this
-change.
+For the localized fixture host, SDK 36 produced 102,648 bytes of unsigned
+DEX and 931 bytes of linked resources and manifest at minimum API 28.
+The [earlier native checks](../../reports/android/linux-sdk.md) predate
+the localized adapter. These new component measurements exclude the
+native library. No package was signed or installed.
 Actual surface recreation, hardware rotary input, ambient behavior, font
 metrics, TalkBack and timing remain device checks. Paired sessions are
 outside this fixture.

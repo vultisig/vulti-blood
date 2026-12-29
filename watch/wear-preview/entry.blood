@@ -17,23 +17,6 @@ pub fn load(vm: u64, _reserved: u64) -> i32 {
     provide { Bridge } { Bridge.register(vm) }
 }
 
-/// The Activity creates a fresh view for each fixture. Only this byte is read.
-fn fixture(data: [u8]) -> Option<watch_view.Model> {
-    if data.len() != 1 { return .None }
-    let screen: watch_layout.WearScreen = match data[0] {
-        1 => .Ready
-        2 => .Ask
-        3 => .Unlocked
-        4 => .CodeSent
-        5 => .NoWristSensor
-        _ => return .None
-    }
-    .Some(watch_view.Model {
-        screen, revision: 1, version: "Preview"
-        title: if screen == .Ask { "Help Test Phone unlock?" } else { "" }
-    })
-}
-
 @export("blood_android_open")
 pub fn open(data: [u8]) -> u64 {
     let .Some(model) = move fixture(data) else { return 0 }
@@ -61,6 +44,7 @@ fn discard(mut m: watch_view.Model) -> bool {
     m.screen = .Ready
     m.revision = 0
     m.title = ""
+    m.accept = ""
     true
 }
 
@@ -77,7 +61,11 @@ fn turn(mut p: Preview, handle: u64, ev: ui.engine.HostEvent, data: [u8], reduce
     } else if ev.kind != ui.android.EV_EDGES && ev.kind != ui.android.EV_EXTERNAL {
         dismissed = route_fixture(mut p.surface.inner.window, mut p.model, p.shown, ev)
     }
-    if discard(mut p.model) { p.surface.inner.window.invalidate() }
+    if discard(mut p.model) {
+        // No retired question or button label while Ready awaits its frame.
+        p.projection = []
+        p.surface.inner.window.invalidate()
+    }
     if ev.kind == ui.engine.EV_TICK {
         p.surface.frame_with(p.model, handle, watch_view.draw)
         p.shown = showing(p.model, p.shown, ev.t_ns)

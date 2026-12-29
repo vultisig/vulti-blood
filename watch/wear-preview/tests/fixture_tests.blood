@@ -183,3 +183,91 @@ test "a new press after a cutout cannot use the previous frame" {
     let _ = route_fixture(mut scene, mut m, ready, ui.engine.HostEvent { kind: ui.engine.EV_UP, t_ns: 230, ..fresh })
     assert watch_view.take(mut m) == .Some(watch_view.Action { revision: 1, choice: .Accept })
 }
+
+fn presentation(mode: u8, revision: u64, title: str, detail: str) -> Vec<u8> {
+    let header: [u8; 14] = [0u8; 14]
+    header[0] = 0x81
+    header[1] = mode
+    std.bytes.store_u64_le_slice(mut header, 2, revision)
+    header[10] = (title.len() & 255).to_u8()
+    header[11] = (title.len() >> 8).to_u8()
+    header[12] = (detail.len() & 255).to_u8()
+    header[13] = (detail.len() >> 8).to_u8()
+    let bytes: Vec<u8> = []
+    bytes.push_bytes(header)
+    bytes.push_bytes(std.bytes.of_str(title))
+    bytes.push_bytes(std.bytes.of_str(detail))
+    bytes
+}
+
+test "localized records reject unknown, partial, unsafe or ambiguous input" {
+    let valid = presentation(2, 7, "Helfen?", "Bestätigen")
+    for n in 0..valid.len() { assert fixture(valid[0..n]).is_none() }
+    for i in [0u64, 1, 10, 11, 12, 13, 14, valid.len() - 1] {
+        let bad = valid.clone()
+        bad[i] = 255
+        assert fixture(bad).is_none()
+    }
+    valid.push(0)
+    assert fixture(valid).is_none()
+    assert fixture(presentation(1, 0, "Bereit", "Test")).is_none()
+    for bad in ["", "   ", "a\n", "b\u{7f}", "a\0b"] {
+        assert fixture(presentation(2, 9, bad, "OK")).is_none()
+        assert fixture(presentation(1, 9, "Bereit", bad)).is_none()
+    }
+    let title = std.text.repeat("é", 128)
+    let label = std.text.repeat("é", 64)
+    assert fixture(presentation(2, 1, title, label)).is_some()
+    assert fixture(presentation(2, 1, "${title}a", label)).is_none()
+    assert fixture(presentation(2, 1, title, "${label}b")).is_none()
+}
+
+test "localized status captions do not gain an action" {
+    for mode in [1u8, 3, 4, 5] {
+        let .Some(m) = move fixture(presentation(mode, 42, "État du test", "Aperçu")) else { assert false; return }
+        assert m.title == "État du test" && m.version == "Aperçu" && m.revision == 42
+        m.bounds = watch_view.Bounds { width: 240.0, height: 240.0, round: true }
+        let scene = ui.Scene.open<watch_view.Action>(64, 240.0, 240.0)
+        let shell = ui.FakeShell {}
+        let _ = scene.step_with(m, mut shell, ui.OutlineText {}, watch_view.draw)
+        assert scene.pick(.Control, 120.0, 138.0).is_none()
+        assert back_flags(m, showing(m, Shown {}, 100)) == 0
+        watch_view.receive(mut m, watch_view.Action { revision: 42, choice: .Accept })
+        assert !discard(mut m)
+    }
+}
+
+test "the localized confirmation uses the current revision and public accessible name" {
+    let revision = 0x0102030405060708u64
+    for side in [240.0f32, 320.0] {
+        let .Some(m) = move fixture(presentation(2, revision, "Helfen?", "Bestätigen")) else { assert false; return }
+        assert m.screen == .Ask && m.revision == revision && m.title == "Helfen?" && m.accept == "Bestätigen"
+        m.bounds = watch_view.Bounds { width: side, height: side, round: true }
+        let scene = ui.Scene.open<watch_view.Action>(64, side, side)
+        let shell = ui.FakeShell {}
+        let _ = scene.step_with(m, mut shell, ui.OutlineText {}, watch_view.draw)
+        let nodes: Vec<ui.engine.A11yNode> = []
+        let removed: Vec<u64> = []
+        let bytes: Vec<u8> = []
+        let _ = scene.a11y.pack_full(mut nodes, mut removed, mut bytes)
+        let named = 0u64
+        for n in nodes {
+            let label = std.text.from_utf8_slice(bytes[n.label_at.to_u64()..(n.label_at + n.label_len).to_u64()]) ?? ""
+            if label == "Bestätigen" { named += 1 }
+        }
+        assert named == 1
+        let old = Shown { revision: revision - 1, since: 10 }
+        let current = showing(m, old, 100)
+        let back = ui.engine.HostEvent { kind: ui.engine.EV_KEY, mods: 0, a: 27, b: 4, t_ns: 110 }
+        assert !route_fixture(mut scene, mut m, old, back)
+        watch_view.receive(mut m, watch_view.Action { revision: revision - 1, choice: .Accept })
+        assert m.pending.is_none()
+        let down = ui.engine.HostEvent { kind: ui.engine.EV_DOWN, mods: 0, a: (side * 8.0).to_i32(), b: (side * 8.0 + 288.0).to_i32(), t_ns: 120 }
+        let up = ui.engine.HostEvent { kind: ui.engine.EV_UP, t_ns: 130, ..down }
+        let _ = route_fixture(mut scene, mut m, current, down)
+        let _ = route_fixture(mut scene, mut m, current, up)
+        assert m.pending == .Some(watch_view.Action { revision, choice: .Accept })
+        assert discard(mut m) && !discard(mut m)
+        assert m.screen == .Ready && m.title.is_empty() && m.accept.is_empty() && m.revision == 0
+    }
+}
