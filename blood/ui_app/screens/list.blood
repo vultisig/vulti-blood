@@ -652,7 +652,7 @@ fn App.list_menu_ready(s: App, which: u8) -> bool {
         s.sheet != .None || s.items.rows.menu.is_some() || s.items.eye.sheet().is_some() ||
         s.asked_over() || s.in_flow() || !s.no_panel() { return false }
     match which {
-        MENU_ADD => true
+        MENU_ADD | MENU_MORE => true
         MENU_SORT => !s.items.files
         MENU_KIND | MENU_WAYS => !s.items.files && s.shown.filter && s.sort != list_model.RETIRED
         _ => false
@@ -720,7 +720,7 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let held = s.items.rows.menu.is_some() && (phone || s.words.os.desktop())
     let adding = s.menu == MENU_ADD
     let keyboard = !held && !s.list_back.is_none() && s.words.os.desktop() &&
-        (adding || s.menu == MENU_SORT || s.menu == MENU_KIND || s.menu == MENU_WAYS)
+        (adding || s.menu == MENU_MORE || s.menu == MENU_SORT || s.menu == MENU_KIND || s.menu == MENU_WAYS)
     let picker = s.menu == MENU_SORT || s.menu == MENU_KIND || s.menu == MENU_LABEL || s.menu == MENU_FACTOR || s.menu == MENU_WAYS
     if (s.real && !adding) || (s.menu == 0 && !held) { return }
     let shade = v.style(ui.Style { overlay: true, blocks_input: true, enter_scale: if adding { 1.0 } else { 1.02 }, bg: .Some(if adding { app.look.mixed(c.surface, c.primary, 0.055) } else { c.surface.with_alpha(0.82) }) })
