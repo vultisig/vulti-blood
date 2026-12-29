@@ -77,7 +77,7 @@ fn file_pager_id(base: ui.Id, items: app.items.State, forward: bool) -> ui.Id {
 }
 
 fn turn_files(mut s: App, revision: u64, forward: bool, mut c: ui.Cmds<Msg>) {
-    if !s.window || !s.open.there() || !s.items.files || s.sharing.with_me_on || !s.row_accessible() ||
+    if !s.window || !s.open.there() || !s.items.files || s.sharing.with_me_on || s.center_search() || !s.row_accessible() ||
         !s.items.rows.carry.is_empty() { return }
     if !turn_file_page(mut s.items, revision, forward) { return }
     s.version += 1
