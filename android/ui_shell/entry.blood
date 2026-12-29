@@ -394,12 +394,19 @@ fn form_of(mut s: App, a: [str]) {
     let _ = s.typed[PASSWORD].set(vault.text.own(a[3]))
 }
 
+/// One request kind and the eight-byte request id from Phone.cards.
+fn card_details(how: [u8]) -> Option<bool> {
+    if how.len() != 9 || how[0] > 1 { return .None }
+    .Some(how[0] == 1)
+}
+
 /// For a card's form in another app, while a vault is open here (CardFill.kt): of each card its name, number, expiry, code and holder; or, where `how` is
-/// 0 and nobody was asked yet, only that there is one. Of a decoy vault nothing.
+/// a presence check and nobody was asked yet, only that there is one. Of a decoy vault nothing.
 fn tell_cards(s: App, how: [u8]) needs { app.phone.Java } {
+    let .Some(details) = card_details(how) else { return }
     let all = if s.open.there() && !s.open.stored.decoy { app.browser.cards_of(s.open.contents.entries, s.words) } else { [] }
     let out: Vec<str> = []
-    if how.len() == 1 && how[0] == 0 { if !all.is_empty() { out.push("1") } }
+    if !details { if !all.is_empty() { out.push("1") } }
     else { for k in all {
         // A title of the person's own says nothing of the number; of one that is under eight digits the last four would be most of it.
         let last = if k.number.len() < 8 || k.title.contains(k.number[k.number.len() - 4..]) { "" } else { k.number[k.number.len() - 4..].clone() }
@@ -410,7 +417,7 @@ fn tell_cards(s: App, how: [u8]) needs { app.phone.Java } {
         out.push(vault.text.own(k.holder))
     } }
     let b = app.phone.frame(out)
-    app.phone.cards_are(b)
+    app.phone.cards_are(how, b)
     b.zeroize()
     for t in mut out { std.text.zeroize(mut t) }
     app.browser.wipe_cards(mut all)
