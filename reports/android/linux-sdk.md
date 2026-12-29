@@ -2,6 +2,44 @@
 
 The host checks at app commit `bb473657` used Android toolkit `4e5b53af`, Blood 0.0.25 from `f81cf33e`, std store `e480e909` and OpenJDK 21.0.13. These are component checks with synthetic input. No signing, installation, vault or device was involved.
 
+## Hardware keys and the expanded symbol set
+
+At `dcceb580`, SDK 36 and D8 checked both Java hosts with the Android
+toolkit at `8b779f47`. The 45 form cases passed, and the nine JNI
+registrations and six static callbacks matched the compiled classes.
+AAPT2 linked all 145 phone symbols. All 28 additions since
+`0e39b8ee` and two earlier symbols passed individual compiled XML
+path checks.
+
+| Host | Minimum API | Unsigned DEX bytes | Default resources and manifest bytes |
+| --- | --- | --- | --- |
+| Phone | 31 | 223,000 | 101,711 |
+| Standalone Wear preview | 28 | 102,528 | 931 |
+
+`python3 android/ui_shell/tests/catalogs.py` passed with one, four
+and eleven synthetic languages. Resources and manifest measured
+101,711, 102,164 and 102,240 bytes respectively. These figures exclude
+the separate text assets and native library. This run produced no APK.
+
+At `b4c9f0f8` the focused Android preview suite passed 15 cases on
+patched Blood 0.0.25. The test routed hardware arrow events through
+the toolkit into a synthetic PDF preview. It covered pending and failed
+pages, a stale page identifier, zoom, focus and overlay restrictions.
+All eight Back and visibility cases passed, alongside the API 31, 33
+and 34 callback recordings. A JVM recording of BloodView mapped both
+directional keys and left the focused editor in control.
+
+Pass the assembled Android workspace to both checks.
+
+```sh
+sh android/ui_shell/tests/preview.sh "$ws"
+sh android/ui_shell/tests/back.sh "$ws"
+```
+
+On device, verify the keyboard,
+IME, modal overlays and a synthetic multipage PDF. A physical Wear
+device is still needed for Back, rotary input and spoken labels.
+
 ## Deferred keyboard and touch feedback
 
 With the visibility checks in Phone.java and Android toolkit
