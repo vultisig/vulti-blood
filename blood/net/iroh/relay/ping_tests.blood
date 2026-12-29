@@ -1,0 +1,34 @@
+namespace iroh_relay
+
+test "relay ping: request keeps the path and port and rejects remote cleartext" {
+    let https = RelayUrl.parse("https://one.example.:8443/base")?
+    assert https.ping_request() == .Some("GET /base/ping HTTP/1.1\r\nHost: one.example:8443\r\nConnection: close\r\n\r\n")
+    let local = RelayUrl.parse("http://[::1]:8080")?
+    assert local.ping_request() == .Some("GET /ping HTTP/1.1\r\nHost: [::1]:8080\r\nConnection: close\r\n\r\n")
+    let other = RelayUrl.parse("http://one.example/")?
+    assert other.ping_request().is_none()
+}
+
+test "relay ping: accepts every split of the head exactly once and drops body" {
+    let head = b"HTTP/1.1 204 No Content\r\nX-Test: ok\r\n\r\n"
+    for split in 0..head.len() {
+        let reply = PingReply {}
+        assert reply.receive(head[..split]).is_none()
+        assert reply.receive(head[split..]) == .Some(ProbeResult.Http { status: 204 })
+        assert reply.receive(head).is_none()
+    }
+    let reply = PingReply {}
+    assert reply.receive(b"HTTP/1.0 302 Found\r\nLocation: /elsewhere\r\n\r\nHTTP/1.1 200 OK\r\n\r\n") == .Some(ProbeResult.Http { status: 302 })
+}
+
+test "relay ping: malformed or overlong replies cannot yield a success" {
+    for first in ["HTTP/1.1 2000 OK", "HTTP/1.1 2O0 OK", "HTTP/1.1 200 OK\r\nBad header", "HTTP/1.1 200 OK\nX: y", "HTTP/1.2 200 OK", ""] {
+        let reply = PingReply {}
+        assert reply.receive(std.bytes.of_str("$first\r\n\r\n")) == .Some(ProbeResult.Failed)
+    }
+    let reply = PingReply {}
+    assert reply.receive(b"HTTP/1.1 200 OK\r\nX: ").is_none()
+    let data: [u8; 16384] = [65; 16384]
+    assert reply.receive(data) == .Some(ProbeResult.Failed)
+    assert reply.receive(b"\r\n\r\n").is_none()
+}

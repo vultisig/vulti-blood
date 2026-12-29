@@ -1,0 +1,59 @@
+namespace home_ping
+
+fn instant() -> std.time.Instant needs { std.sys.Clock } {
+    std.time.Instant { ns: std.sys.Clock.now() }
+}
+
+// The harness owns the peer and the process timeout. Only a port number
+// is accepted. Never use a URL's host, a proxy or a redirect as a destination.
+fn get(port: u16, base: iroh_relay.RelayUrl) -> iroh_relay.ProbeResult needs { std.sys.Net } fails { std.sys.IoError } {
+    let .Some(request) = base.ping_request() else { return .Failed }
+    let fd = std.sys.Net.connect(std.sys.SocketAddr.localhost(port), .None)?
+    defer std.sys.Net.close_quiet(move fd)
+    let tx = std.bytes.Bytes.new()
+    tx.push_str(request)
+    while !tx.is_empty() {
+        let n = std.sys.Net.send_vectored2(fd, tx.view_of(), b"")?
+        if n == 0 { return .Failed }
+        tx.consume(n)
+    }
+    let reply = iroh_relay.PingReply.new()
+    let part = std.bytes.Bytes.new()
+    while true {
+        part.clear()
+        if std.sys.Net.recv_upto(fd, mut part, 7)? == 0 { return .Failed }
+        if reply.receive(part.view_of()) is .Some(result) { return result }
+    }
+    .Failed
+}
+
+fn check(port: u16) -> u8 needs { std.sys.Net, std.sys.Clock } fails { iroh_relay.BadUrl, std.sys.IoError } {
+    let urls: Vec<iroh_relay.RelayUrl> = []
+    for path in ["redirect", "unavailable", "short", "working"] {
+        urls.push(iroh_relay.RelayUrl.parse("http://127.0.0.1:$port/$path/")?)
+    }
+    let h = iroh_relay.Home.new()
+    let start = instant()
+    if !h.refresh(urls.view_of(), false, start, std.time.Instant { ns: start.ns + 5_000_000_000 }) { return 2 }
+    let expected = [iroh_relay.ProbeResult.Http { status: 302 }, .Http { status: 503 }, .Failed, .Http { status: 204 }]
+    for i in 0..urls.len() {
+        let .Some((p, target)) = h.next(instant()) else { return 3 }
+        if p.kind != .Http || target != "${urls[i].text()}ping" { return 4 }
+        let result = get(port, urls[i])?
+        if result != expected[i] || !h.answer(p, result, instant()) { return 5 }
+    }
+    if !h.finish(instant()) { return 6 }
+    let .Some(chosen) = h.best() else { return 7 }
+    if chosen.url != urls[3].text() || !h.failed(chosen) || h.best().is_some() { return 8 }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        if args.len() != 1 { return 9 }
+        let port = std.num.parse_u64(args[0]) catch { _ => return 10 }
+        if port == 0 || port > 65535 { return 11 }
+        check(port.to_u16()) catch { _ => 12 }
+    }
+}

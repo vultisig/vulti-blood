@@ -47,6 +47,9 @@ pub struct Home {
     priv closed: bool = true
 }
 
+/// A closed report. Start measurement with refresh.
+pub fn Home.new() -> Home { Home {} }
+
 /// A network or configuration change retires every outstanding probe.
 /// An empty map, expired budget or exhausted generation leaves no home.
 /// IP-disabled hosts skip address discovery and can ping immediately.

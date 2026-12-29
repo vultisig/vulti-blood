@@ -1,0 +1,7 @@
+/// Synthetic endpoint on IPv4 loopback, no external services.
+Package {
+    name: "home_ping"
+    entry: "home_ping.main"
+    caps: [.Net, .Clock, .Env]
+    deps: [Dep { name: "iroh_relay" }]
+}
