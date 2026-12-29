@@ -393,22 +393,39 @@ fn size_of(p: ui_shell.picture.Pixels) -> Vec<u8> { let a = big4(p.width); a.pus
 /// The longest side a QR code is looked for at.
 const CODE_SIDE: u64 = 2400
 
+// Only named replies begin with a byte length. An image begins with
+// its width, and a photo list with a miss count. Neither is UTF-8.
+fn reply_head(b: [u8]) -> Option<(str, u64)> {
+    if b.is_empty() { return .None }
+    if b[0] < 5 || b[0] > 10 { return .Some(("", 0)) }
+    if b[0] == 5 && b.len() == 1 { return .Some(("", 1)) }
+    if b.len() < 5 { return .None }
+    let at = 5 + len4(b, 1)
+    if at > b.len() { return .None }
+    .Some((if b[0] == 10 { "" } else { std.text.from_utf8_lossy(b[5..at]) }, at))
+}
+
+fn pixel_reply(b: [u8]) -> bool {
+    if b.len() <= 9 { return false }
+    let w = len4(b, 1)
+    let h = len4(b, 5)
+    w > 0 && h > 0 && w <= 16384 && h <= 16384 && b.len() - 9 == w * h * 4
+}
+
 /// Phone.java's answer: a kind, and what that has.
 fn answered(b: [u8]) -> ui_shell.jobs.Answer {
-    if b.is_empty() { return .Failed }
-    let n = std.num.min(len4(b, 1), if b.len() > 5 { b.len() - 5 } else { 0 })
-    let name = if b.len() > 5 { std.text.from_utf8_lossy(b[5..5 + n]) } else { "" }
+    let .Some((name, at)) = reply_head(b) else { return .Failed }
     match b[0] {
         1 => .Yes
         2 => .No
         3 => .Cancelled
-        5 => .TooLarge { path: if b.len() > 5 { name } else { "" } }
+        5 => .TooLarge { path: name }
         6 => .Saved { path: name }
-        7 => .File { path: name, bytes: b[5 + n..].to_vec() }
-        8 => .Folder { path: name, bookmark: b[5 + n..].to_vec() }
+        7 => .File { path: name, bytes: b[at..].to_vec() }
+        8 => .Folder { path: name, bookmark: b[at..].to_vec() }
         9 => .Text { text: name }
-        10 => .Bytes { bytes: b[5 + n..].to_vec() }
-        11 => if b.len() > 9 { .Pixels { pixels: ui_shell.picture.Pixels { width: len4(b, 1), height: len4(b, 5), rgba: b[9..].to_vec() } } } else { .No }
+        10 => .Bytes { bytes: b[at..].to_vec() }
+        11 => if pixel_reply(b) { .Pixels { pixels: ui_shell.picture.Pixels { width: len4(b, 1), height: len4(b, 5), rgba: b[9..].to_vec() } } } else { .No }
         12 => {
             let files: Vec<Vec<u8>> = []
             let at: u64 = 5
