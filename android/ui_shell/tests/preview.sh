@@ -12,13 +12,14 @@ for pkg in abi color gpu motion ui verify; do cp -R "$ws/pkg/$pkg" "$tmp/pkg/"; 
 cat > "$tmp/workspace.blood" <<'BLOOD'
 Workspace {
     members: ["pkg/abi", "pkg/color", "pkg/gpu", "pkg/motion", "pkg/verify",
-              "pkg/ui", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff",
+              "pkg/ui", "pkg/ui/android", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff",
               "pkg/ui/render_plan", "pkg/ui/tokens", "app"]
 }
 BLOOD
 cd "$tmp/app"
-echo 'Package { name: "app", src: ".", deps: [Dep { name: "ui", allow_ffi: true }] }' > package.blood
+echo 'Package { name: "app", src: ".", deps: [Dep { name: "ui", allow_ffi: true }, Dep { name: "ui.android" }] }' > package.blood
 sed '/^fn draw_file_preview(/,$d' "$here/../preview.blood" > preview.blood
+sed -n '/^fn preview_pinch(/,/^}/p' "$here/../entry.blood" >> preview.blood
 {
     echo 'namespace app.b'
     sed -n '/^fn last(/p; /^fn extension(/,/^}/p; /^@derive(Copy, Eq) pub enum Peek /p; /^pub fn is_image(/,/^}/p; /^pub fn peek_of(/,/^}/p' "$root/blood/ui_app/screens/b_model.blood"

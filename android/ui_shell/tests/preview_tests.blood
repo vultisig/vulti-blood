@@ -15,6 +15,8 @@ struct Contents { entries: Vec<Entry> }
 struct Open { live: bool = true, contents: Contents }
 fn Open.there(o: Open) -> bool { o.live }
 struct Items {
+    eye: Eye = Eye {}
+    rows: Rows = Rows {}
     preview: PhonePreview = PhonePreview {}
     pictures: Pictures = Pictures {}
     here: str = "one"
@@ -31,6 +33,7 @@ enum Job { Items { job: Work } }
 enum Want { Drawn { key: str, kind: View } }
 enum Ask { Items { wanted: Want } }
 struct App {
+    menu: u64 = 0
     open: Open
     sheet: Sheet = .None
     sheet_no: u64 = 0
@@ -178,4 +181,90 @@ test "consecutive UTF8 boundaries account for every source byte once" {
     assert preview_start(data, 1) == a.len()
     assert preview_start(data, 2) == a.len() + 4 + b.len()
     assert preview_start(data, 3) == data.len() && preview_start(data, 9) == data.len()
+}
+
+test "pinching keeps a point under the midpoint and pans within both edges" {
+    let z = PreviewZoom {}
+    let pan: [u8; 8] = [0u8; 8]
+    assert !z.update(1.0, [], 50.0, 75.0, 200.0, 100.0)
+    assert z.update(2.0, pan, 50.0, 75.0, 200.0, 100.0)
+    assert z.x == 0.25 && z.y == 0.75 && z.scale == 2.0
+    std.bytes.store_u32_le_slice(mut pan, 0, 400u32)
+    std.bytes.store_u32_le_slice(mut pan, 4, 0xffffff38u32)
+    assert z.update(1.0, pan, 75.0, 62.5, 200.0, 100.0)
+    assert z.x == 0.125 && z.y == 0.875
+    assert z.update(1.0, pan, 100.0, 50.0, 200.0, 100.0)
+    assert z.x == 0.0 && z.y == 1.0
+    assert !z.update(1.0, pan, 125.0, 37.5, 200.0, 100.0)
+    assert z.update(10.0, pan, 150.0, 25.0, 200.0, 100.0) && z.scale == 6.0
+    assert z.update(0.01, pan, 150.0, 25.0, 200.0, 100.0)
+    assert z.scale == 1.0 && z.x == 0.5 && z.y == 0.5
+}
+
+test "a fresh two-finger gesture inside the image is required" {
+    let z = PreviewZoom {}
+    let pan: [u8; 8] = [0u8; 8]
+    assert !z.update(2.0, pan, 40.0, 30.0, 100.0, 100.0)
+    assert !z.update(1.0, [], -1.0, 30.0, 100.0, 100.0) && !z.armed
+    assert !z.update(1.0, [], 40.0, 30.0, 100.0, 100.0) && z.armed
+    assert !z.update(1.0, pan[0..6], 40.0, 30.0, 100.0, 100.0) && !z.armed
+    assert !z.update(1.0, [], 40.0, 30.0, 100.0, 100.0) && z.armed
+    assert !z.update(std.f32.from_bits(0x7fc00000u32), pan, 40.0, 30.0, 100.0, 100.0)
+    assert z == PreviewZoom {}
+}
+
+@derive(Copy, Eq) enum Presence { Visible, Away }
+enum Msg { Unused }
+struct Rows { menu: Option<u64> = .None }
+struct Eye {}
+fn Eye.sheet(e: Eye) -> Option<u64> { .None }
+fn App.asked_over(s: App) -> bool { false }
+fn App.rows_key(s: App) -> str { "rows${s.sheet_no}" }
+fn App.base(s: App) -> ui.Id { ui.key("phone").child("root") }
+struct Front { s: App, presence: Presence = .Visible }
+
+fn preview_scene(f: Front, mut v: ui.View<Msg>) {
+    v.stack("phone", ui.Box.fill()) { mut v =>
+        v.stack("root", ui.Box.fill()) { mut v =>
+            v.stack("sheet", ui.Box.fill()) { mut v =>
+                v.scroll("in", ui.Box.fill()) { mut v =>
+                    v.col("mid", ui.Box {}) { mut v =>
+                        v.col("panel", ui.Box.fixed(200.0, 120.0)) { mut v =>
+                            v.scroll(f.s.rows_key(), ui.Box.fill()) { mut v =>
+                                preview_image(mut v, ui.Size { w: 200.0, h: 100.0 }, ui.ImageId { raw: 1 }, f.s.items.preview.zoom, "Synthetic")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+test "only the live image zooms and its clipping frame stays put" {
+    let f = Front { s: model("example.png") }
+    phone_file(mut f.s)
+    let scene = ui.Scene.open<Msg>(64, 200.0, 120.0)
+    let host = ui.FakeShell {}
+    let _ = scene.step_with(f, mut host, ui.OutlineText {}, preview_scene)
+    let box = f.s.base().child("sheet").child("in").child("mid").child("panel").child("rows0").child("zoom")
+    let .Some(frame) = scene.rect_of(box) else { assert false; return }
+    let begin = ui.engine.HostEvent { kind: ui.android.EV_PINCH, a: 1600, b: 800, mods: 0x3f800000u32, t_ns: 0 }
+    let event = ui.engine.HostEvent { mods: 0x40000000u32, ..begin }
+    let pan: [u8; 8] = [0u8; 8]
+    assert !preview_pinch(mut f, scene, begin, [])
+    assert preview_pinch(mut f, scene, event, pan)
+    scene.invalidate()
+    let _ = scene.step_with(f, mut host, ui.OutlineText {}, preview_scene)
+    let .Some(after) = scene.rect_of(box) else { assert false; return }
+    let .Some(image) = scene.rect_of(box.child("image")) else { assert false; return }
+    assert after.x == frame.x && after.y == frame.y && after.w == frame.w && after.h == frame.h
+    assert image.w == 400.0 && image.h == 200.0
+    f.s.menu = 1
+    assert !preview_pinch(mut f, scene, event, pan)
+    f.s.menu = 0
+    assert !preview_pinch(mut f, scene, event, pan)
+    close_preview(mut f.s)
+    assert f.s.items.preview.zoom == PreviewZoom {}
+    assert !preview_pinch(mut f, scene, begin, []) && !f.s.items.preview.zoom.armed
 }
