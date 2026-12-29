@@ -122,8 +122,8 @@ pub enum Msg {
     HelpLink { to: str, window: bool }
     HelpTech
     HelpBack
-    HelpAgain
-    HelpSite
+    HelpAgain { window: bool }
+    HelpSite { window: bool }
     DesktopHelp
     HelpWindow { on: bool }
     HelpSize { w: f32 }
@@ -147,7 +147,7 @@ pub enum Msg {
     CopyPrompt
 }
 /// What needs the device or the core, right after the turn. Short: see `Job`.
-pub enum Do { ShareAccount { id: u32 }, Allow, AllowSite { yes: bool }, EndAgent, SshAgent { on: bool }, SshNew { two: bool }, SshAnswer { how: How }, HelpDone { topic: Topic }, LoadHelp, Site { url: str }, Steps { browser: u64 }, StepDo { browser: u64, folder: bool }, Breach { on: bool }, BotDecline, BotAsk { member: str, first: bool }, BotAlways { member: str, id: str, on: bool }, BotEnd { id: str }, RemoveCosigner { id: u8 }, ExportKey, NewKeys { removing: u8 } }
+pub enum Do { ShareAccount { id: u32 }, Allow, AllowSite { yes: bool }, EndAgent, SshAgent { on: bool }, SshNew { two: bool }, SshAnswer { how: How }, HelpDone { topic: Topic }, LoadHelp, Site { url: str, window: bool }, Steps { browser: u64 }, StepDo { browser: u64, folder: bool }, Breach { on: bool }, BotDecline, BotAsk { member: str, first: bool }, BotAlways { member: str, id: str, on: bool }, BotEnd { id: str }, RemoveCosigner { id: u8 }, ExportKey, NewKeys { removing: u8 } }
 /// Work beside the window. It has all it needs in itself, and never the app's state.
 pub enum Job {
     /// The person's yes to a helper's ask, and what the locked store has for it.
@@ -167,6 +167,7 @@ pub enum Answer { Accounts { came: AccountAnswer }, Looked { n: u64, seen: app.b
 pub fn Screen.kind(s: Screen) -> str { match s { .KeyCode => "showqr", .KeyMaking => "working" } }
 
 fn help_window_on(mut s: app.App, on: bool) {
+    s.system.about.browser_failed = false
     s.system.about.window = on
     if on { s.todo.push(.System { work: .LoadHelp }) }
 }
@@ -204,9 +205,15 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .HelpTo { paper, window } => { s.todo.push(.System { work: .LoadHelp }); to_paper(mut s, paper, window) }
         .HelpLink { to, window } => follow(mut s, to, window)
         .HelpTech => s.system.about.tech = !s.system.about.tech
-        .HelpBack => if (try s.system.about.over.pop()) is .Err(_) { s.system.about.window = false }
-        .HelpAgain => s.todo.push(.System { work: .LoadHelp })
-        .HelpSite => s.todo.push(.System { work: .Site { url: app.help.DOCS_PAGE.clone() } })
+        .HelpBack => {
+            s.system.about.browser_failed = false
+            if (try s.system.about.over.pop()) is .Err(_) { s.system.about.window = false }
+        }
+        .HelpAgain { window } => {
+            if window { s.system.about.browser_failed = false }
+            s.todo.push(.System { work: .LoadHelp })
+        }
+        .HelpSite { window } => s.todo.push(.System { work: .Site { url: app.help.DOCS_PAGE.clone(), window } })
         .DesktopHelp => if s.desktop_help_ready() { help_window_on(mut s, true) }
         .HelpWindow { on } => help_window_on(mut s, on),
         .HelpSize { w } => if std.f32.is_finite(w) { s.system.about.wide = std.num.clamp(w, 200.0, 10000.0) }
@@ -260,7 +267,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .NewKeys { removing } => new_keys(mut s, removing)?
         .LoadHelp => load_help(mut s)
         // `Host` opens http and https alone.
-        .Site { url } => { let _ = app.host.Host.now(.Site { url }) }
+        .Site { url, window } => open_help_site(mut s, move url, window),
         .Steps { browser } => open_steps(mut s, browser)
         .StepDo { browser, folder } => step_does(mut s, browser, folder)
         .HelpDone { topic } => {
