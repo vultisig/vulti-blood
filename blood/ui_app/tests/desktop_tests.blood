@@ -112,3 +112,41 @@ test "Take Photo: iOS system picker and Linux and Windows camera sheets" {
         }
     }
 }
+
+fn help_loads(s: app.App) -> u64 {
+    let n = 0u64
+    for t in s.todo { if t is .System { work: .LoadHelp } { n += 1 } }
+    n
+}
+
+test "F1 opens one Help window on Linux and Windows from home and search, outside dialogs" {
+    for os in [app.os.Os.Linux, .Windows, .Mac, .Ios, .Android] {
+        for screen in [app.Screen.Locked, .Unlocked] {
+            let s = app.App.new(app.words.Words.english())
+            s.words.os = os
+            s.screen = screen.clone()
+            let w = app.walk.Walk.new(move s, "")
+            w.draw()
+            if screen == .Unlocked && os.desktop() {
+                w.send(.Find)
+                w.draw()
+                assert w.scene.focused() == w.s.search_id()
+            }
+            w.scene.input_with(mut w.s, .Key { key: .F { n: 1 }, mods: ui.Mods { shift: true } }, app.draw, app.walk.on)
+            assert !w.s.system.about.window && help_loads(w.s) == 0
+            w.scene.input_with(mut w.s, .Key { key: .F { n: 1 } }, app.draw, app.walk.on)
+            assert w.s.system.about.window == os.desktop()
+            if screen == .Unlocked && os.desktop() { assert w.scene.focused() == w.s.search_id() }
+            w.send(.System { msg: .DesktopHelp })
+            let count = help_loads(w.s)
+            assert count == (if os.desktop() { 1 } else { 0 }) && w.s.screen == screen
+            w.send(.System { msg: .HelpWindow { on: false } })
+            w.s.error = "test alert"
+            w.draw()
+            w.scene.input_with(mut w.s, .Key { key: .F { n: 1 } }, app.draw, app.walk.on)
+            w.send(.System { msg: .DesktopHelp })
+            assert !w.s.system.about.window && help_loads(w.s) == count
+            w.s.close()
+        }
+    }
+}
