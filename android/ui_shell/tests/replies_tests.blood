@@ -1,0 +1,31 @@
+namespace app
+
+test "binary replies never treat the dimensions or missed count as a string length" {
+    let image = [11u8, 0,0,0,1, 0,0,0,1, 12,34,56,255]
+    let photos = [12u8, 0,0,0,2, 0,0,0,1, 42]
+    assert reply_head(image) == .Some(("", 0u64))
+    assert reply_head(photos) == .Some(("", 0u64))
+    let .Pixels { pixels } = answered(image) else { assert false; return }
+    assert pixels.rgba == [12u8,34,56,255] && pixels.width == 1 && pixels.height == 1
+    let .Photos { photos: p } = answered(photos) else { assert false; return }
+    assert p.missed == 2 && p.files.len() == 1 && p.files[0] == [42u8]
+}
+
+test "short or oversized RGBA replies never enter the preview queue" {
+    assert answered([11,0,0,0,1,0,0,0,1,42]) is .No
+    assert answered([11,0,0,0,1,0,0,0,1,0,0,0,0,0]) is .No
+    assert answered([11,255,255,255,255,255,255,255,255,0]) is .No
+}
+
+test "named replies require a complete length and their exact UTF-8 name" {
+    for tag in [6u8,7,8,9,10] {
+        assert answered([tag,0,0,0]) is .Failed
+        assert answered([tag,0,0,0,2,1]) is .Failed
+    }
+    let .File { path, bytes } = answered([7,0,0,0,2,195,169,42]) else { assert false; return }
+    assert path == "é" && bytes == [42u8]
+    let .Bytes { bytes: raw } = answered([10,0,0,0,0,0,254]) else { assert false; return }
+    assert raw == [0u8,254]
+    assert answered([5]) is .TooLarge { .. }
+    assert answered([3]) is .Cancelled
+}
