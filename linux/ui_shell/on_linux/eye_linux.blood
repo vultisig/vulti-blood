@@ -163,13 +163,17 @@ layer Live(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, bell: Option<ui_
 
 // Do not hand out a ticket if its device was unplugged before the window
 // took the answer. A ticket already collected must never get a second answer.
-fn finished_camera(mut d: Desk, n: u64, mine: bool) {
+fn finished_camera(mut d: Desk, n: u64, mine: bool, reason: app.camera_linux.End = .Failed) {
     let opened = mine && d.eye.started
     if mine { d.eye.stop(); d.eye = Feed {} }
     if d.left.contains(n) { d.left.retain { x => x != n }; return }
     if opened {
         for out in mut d.came { if out.n == n { out.answer = .Failed; return } }
-    } else if !d.closing { d.came.push(Out { n, answer: .Failed }) }
+    } else if !d.closing {
+        // The shared camera sheet distinguishes permission denial from
+        // an absent, busy or incompatible device.
+        d.came.push(Out { n, answer: if mine && reason == .Denied { .No } else { .Failed } })
+    }
 }
 
 fn watch_camera(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, bell: Option<ui_shell.bell.Bell>) needs { app.camera_linux.V4l2, std.os.Libc, std.sys.Clock } {
@@ -178,11 +182,11 @@ fn watch_camera(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, bell: Optio
         d.eye = Feed { ticket: n }
         true
     })
-    if mine {
-        let _ = provide { Live(desk, n, bell, zxing.Reader.new()) } {
+    let reason: app.camera_linux.End = if mine {
+        provide { Live(desk, n, bell, zxing.Reader.new()) } {
             app.camera_linux.first_available([0,1,2,3,4,5,6,7,8,9])
         }
-    }
-    desk.with_mutex { mut d => finished_camera(mut d, n, mine) }
+    } else { .Failed }
+    desk.with_mutex { mut d => finished_camera(mut d, n, mine, reason) }
     ui_shell.bell.ring(bell)
 }
