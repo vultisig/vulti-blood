@@ -1,8 +1,39 @@
 # Blood's screens on Android: what is there, what is missing
 
+## 2026-12-30 Files and input update on patched 0.0.25
+
+The phone uses Android toolkit `e988eb06`. The standalone Wear fixture
+still pins `8b779f47`. These Linux checks used synthetic records and
+recording hosts. They do not establish device or release readiness.
+
+| Change | Evidence | Outstanding |
+| --- | --- | --- |
+| Files and folder search, `8b77712b` | Listings with over 500 folders or over 500 files now have Back and Next at both ends. The state check covered 36 list shapes, stale events and refresh. A 240 × 320 Blood Scene navigated three pages in both directions with 501 stand-in folders and 500 stand-in files. | Exercise long real-device lists, including touch, keyboard, row menus, rotation and search. |
+| Preview recovery, `1f92f42e` and `de836475` | A failed image or PDF page can be requested again in place. The preview and Back fixtures passed 20 and 8 cases. The phone warning wrapped at 128, 240 and 310 points. Replacement, late failure, cancellation and export responses passed with a recording host. | Confirm image uploads, provider failures and interruption on devices. |
+| Shared files in locked Get, `66fc261b` | Android offers Save… through the existing document picker. The file-action fixture passed 10 cases, including a blocked stale Open and disabled Save while busy or away. | In-app preview on this locked card remains unavailable. The ordinary unlocked viewer requires an open library. |
+| Forward Delete, `b4f19946` | The focused Scene edited an ordinary field at a multibyte character boundary and ignored Delete at the end. SDK 36 checked the Java host, 45 form cases, 9 JNI registrations, 6 callbacks and 145 symbols. | Check a physical keyboard and composition with an Android IME. |
+| Standalone Wear, `ddeaf384` | A malformed local display record now shows Ready with revision zero. Four Blood parser and lifecycle cases passed with a mock surface, plus 27 JVM checks. | Device rendering and the separate paired host remain unverified. This fixture performs no live approval. |
+
+For the focused phone checks use a fresh Android workspace `W` from
+[the phone build instructions](../../android/ui_shell/README.md). The
+[Wear checks](../../watch/wear-preview/README.md#linux-checks) use a separate
+workspace and pin.
+
+```sh
+sh android/ui_shell/tests/preview.sh "$W"
+sh android/ui_shell/tests/back.sh "$W"
+sh android/ui_shell/tests/file-actions.sh "$W"
+```
+
+The shared app tests include
+[`file_pages_tests.blood`](../../blood/ui_app/tests/file_pages_tests.blood)
+and [`file_warning_tests.blood`](../../blood/ui_app/tests/file_warning_tests.blood).
+The focused runs used extracted app functions and synthetic dependencies.
+The complete app suite and a new packaged app build are still pending.
+
 ## 2026-12-29 Linux update on patched 0.0.25
 
-The December 27 emulator observations and size figures below belong to the earlier build. The patched 0.0.25 phone toolkit pin is `8b779f47`. See [the Linux SDK checks](linux-sdk.md) for unsigned component sizes, tool versions and repeatable tests. This pass used only synthetic data.
+The December 27 emulator observations and size figures below belong to the earlier build. This pass used phone toolkit `8b779f47`. The newer phone pin is listed above. See [the Linux SDK checks](linux-sdk.md) for unsigned component sizes, tool versions and repeatable tests. This pass used only synthetic data.
 
 | Area | Current source and Linux evidence | Still needs verification or implementation |
 | --- | --- | --- |
