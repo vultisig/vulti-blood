@@ -3,6 +3,7 @@ namespace app
 struct Shown { key: str, id: u64 }
 struct Fresh { key: str, rgba: Vec<u8> }
 struct Pictures {
+    zoom: PreviewZoom = PreviewZoom {}
     have: Vec<Shown> = []
     fresh: Vec<Fresh> = []
     asked: Vec<str> = []
@@ -23,7 +24,7 @@ struct Items {
     busy: bool = false
     no_preview: bool = false
 }
-@derive(Eq) enum Panel { FilePreview }
+@derive(Eq) enum Panel { FilePreview, Gallery { id: str, at: u64 } }
 @derive(Eq) enum Sheet { None, Items { sheet: Panel } }
 enum View { PhoneFile }
 fn View.side(v: View) -> u64 { 2048 }
@@ -32,7 +33,15 @@ enum Work { ReadPicture { key: str, file: File, kind: View, pdf: bool } }
 enum Job { Items { job: Work } }
 enum Want { Drawn { key: str, kind: View } }
 enum Ask { Items { wanted: Want } }
+@derive(Copy, Eq) enum Os { Android, Ios, Desktop }
+fn Os.phone(os: Os) -> bool { os != .Desktop }
+struct Words { os: Os = .Android }
+@derive(Copy, Eq) enum Screen { Locked, Unlocked }
 struct App {
+    words: Words = Words {}
+    window: bool = true
+    screen: Screen = .Unlocked
+    covered: bool = false
     menu: u64 = 0
     open: Open
     sheet: Sheet = .None
@@ -219,10 +228,10 @@ enum Msg { Unused }
 struct Rows { menu: Option<u64> = .None }
 struct Eye {}
 fn Eye.sheet(e: Eye) -> Option<u64> { .None }
-fn App.asked_over(s: App) -> bool { false }
+fn App.asked_over(s: App) -> bool { s.covered }
 fn App.rows_key(s: App) -> str { "rows${s.sheet_no}" }
 fn App.base(s: App) -> ui.Id { ui.key("phone").child("root") }
-struct Front { s: App, presence: Presence = .Visible }
+struct Front { s: App, paste: Option<u64> = .None, presence: Presence = .Visible }
 
 fn preview_scene(f: Front, mut v: ui.View<Msg>) {
     v.stack("phone", ui.Box.fill()) { mut v =>
@@ -363,4 +372,69 @@ test "A failed PDF page permits Back only while the same preview remains active"
     preview_turn(mut s, bad, false)
     assert s.last_job == 3
     close_preview(mut s)
+}
+
+fn gallery_scene(f: Front, mut v: ui.View<Msg>) {
+    let .Items { sheet: .Gallery { at, .. } } = f.s.sheet else { return }
+    v.stack("phone", ui.Box.fill()) { mut v =>
+        v.stack("root", ui.Box.fill()) { mut v =>
+            v.col("gallery", ui.Box.fill()) { mut v =>
+                v.col("sheet", ui.Box.fill()) { mut v =>
+                    v.rect("bar", ui.Box { h: .Fixed { pt: 48.0 } })
+                    v.row("page", ui.Box.fill()) { mut v =>
+                        v.row("photo", ui.Box.fill()) { mut v =>
+                            zoom_image(mut v, gallery_zoom_key(f.s, at), ui.Size { w: 200.0, h: 100.0 }, ui.ImageId { raw: 1 }, f.s.items.pictures.zoom, "Synthetic")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+test "gallery pinch requires a visible current image and leaves the bar outside its clipped viewport" {
+    for os in [Os.Android, .Ios] {
+        let f = Front { s: model("sample.png") }
+        f.s.words.os = os
+        f.s.sheet = .Items { sheet: .Gallery { id: "sample", at: 0 } }
+        f.s.sheet_no = 1
+        let scene = ui.Scene.open<Msg>(64, 200.0, 160.0)
+        let host = ui.FakeShell {}
+        let _ = scene.step_with(f, mut host, ui.OutlineText {}, gallery_scene)
+        let begin = ui.engine.HostEvent { kind: ui.android.EV_PINCH, a: 1600, b: 1568, mods: 0x3f800000u32, t_ns: 0 }
+        let event = ui.engine.HostEvent { mods: 0x40000000u32, ..begin }
+        let pan: [u8; 8] = [0u8; 8]
+        assert gallery_pinch_hit(f.s, scene, 100.0, 98.0)
+        assert !gallery_pinch_hit(f.s, scene, 100.0, 40.0)
+        assert !preview_pinch(mut f, scene, begin, []) && f.s.items.pictures.zoom.armed
+        assert preview_pinch(mut f, scene, event, pan)
+        assert f.s.items.pictures.zoom.scale == 2.0 && f.s.items.preview.zoom == PreviewZoom {}
+        assert gallery_pinch(mut f.s, scene, false, 1.0, 110.0, 98.0, 10.0, 0.0)
+        assert f.s.items.pictures.zoom.x < 0.5
+        stop_pinch(mut f.s)
+        assert !preview_pinch(mut f, scene, event, pan)
+        assert !preview_pinch(mut f, scene, begin, [])
+        assert !preview_pinch(mut f, scene, event, pan[0..7]) && !f.s.items.pictures.zoom.armed
+        assert !preview_pinch(mut f, scene, begin, [])
+        f.s.sheet = .Items { sheet: .Gallery { id: "sample", at: 1 } }
+        assert !preview_pinch(mut f, scene, event, pan) && !f.s.items.pictures.zoom.armed
+        f.s.sheet = .Items { sheet: .Gallery { id: "sample", at: 0 } }
+        f.s.sheet_no = 2
+        assert !gallery_pinch_hit(f.s, scene, 100.0, 98.0)
+        f.s.sheet_no = 1
+        f.s.covered = true
+        assert !gallery_pinch_hit(f.s, scene, 100.0, 98.0)
+        f.s.covered = false
+        f.s.menu = 1
+        assert !gallery_pinch_hit(f.s, scene, 100.0, 98.0)
+        f.s.menu = 0
+        f.s.window = false
+        assert !gallery_pinch_hit(f.s, scene, 100.0, 98.0)
+        f.s.window = true
+        f.s.open.live = false
+        assert !gallery_pinch_hit(f.s, scene, 100.0, 98.0)
+        f.s.open.live = true
+        f.s.words.os = .Desktop
+        assert !gallery_pinch_hit(f.s, scene, 100.0, 98.0)
+    }
 }

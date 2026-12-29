@@ -19,6 +19,7 @@ pub struct Shown { key: str, id: ui.ImageId, w: f32, h: f32 }
 pub struct Fresh { key: str, w: u64, h: u64, rgba: Vec<u8> }
 
 pub struct Pictures {
+    zoom: PreviewZoom = PreviewZoom {}
     have: Vec<Shown> = []
     fresh: Vec<Fresh> = []
     /// Asked for and not there yet; and those that cannot be shown.
@@ -96,6 +97,7 @@ pub fn pictures_gone(mut s: App) -> Vec<ui.ImageId> {
 }
 
 fn forget_pictures(mut p: Pictures) {
+    p.zoom = PreviewZoom {}
     for x in p.have { p.gone.push(x.id) }
     for f in mut p.fresh { f.rgba.zeroize() }
     p.have.clear()
@@ -139,6 +141,7 @@ fn open_gallery(mut s: App, at: u64) {
     let .Some(i) = s.page_entry() else { return }
     let id = s.open.contents.entries[i].id.clone()
     if s.sheet != .None { return }
+    s.items.pictures.zoom = PreviewZoom {}
     s.sheet = .Items { sheet: .Gallery { id, at } }
     if at >= s.gallery().len() { s.sheet = .None; return }
     want_gallery(mut s, at)
@@ -150,6 +153,7 @@ fn step_gallery(mut s: App, forth: bool) {
     if !forth && now == 0 { return }
     let next = if forth { now + 1 } else { now - 1 }
     if next >= s.gallery().len() { return }
+    s.items.pictures.zoom = PreviewZoom {}
     s.sheet = .Items { sheet: .Gallery { id: same, at: next } }
     want_gallery(mut s, next)
 }
@@ -177,8 +181,12 @@ fn draw_gallery(s: App, mut v: ui.View<Msg>, at: u64) {
         gallery_frame(s, mut v, wide, high, at, all.len()) { mut v, w, h =>
             let name = if f.label.is_empty() { s.t("Photo") } else { f.label.clone() }
             if s.picture(.Gallery, f.blob) is .Some(p) {
-                v.image("image", fitted(p, w, h), p.id)
-                v.describe_image(name)
+                if s.words.os.phone() {
+                    zoom_image(mut v, gallery_zoom_key(s, at), fitted(p, w, h), p.id, s.items.pictures.zoom, name)
+                } else {
+                    v.image("image", fitted(p, w, h), p.id)
+                    v.describe_image(name)
+                }
             } else if s.items.pictures.none.contains(picture_key(.Gallery, f.blob)) || s.items.pictures.none.contains(picture_key(.Tile, f.blob)) {
                 app.look.say(mut v, "none", s.t("The photo could not be opened"), app.look.BODY, ui.FACE_REGULAR, white.with_alpha(0.6))
             } else {
