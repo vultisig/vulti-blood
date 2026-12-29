@@ -459,15 +459,29 @@ pub const PEEK_LINES: u64 = 12
 
 fn without_return(t: str) -> str { if t.ends_with("\r") { t[0..t.len() - 1].clone() } else { t.clone() } }
 
-fn preview_unit(data: [u8], at: u64, little: bool) -> u16 {
+/// The first content byte and, for a marked UTF-16 file, its byte
+/// order (true for little endian). Never guess from unmarked text.
+pub fn preview_encoding(data: [u8]) -> (u64, Option<bool>) {
+    if data.len() >= 2 {
+        let mark = std.bytes.load_u16_be(data, 0)
+        if mark == 0xfeff { return (2, .Some(false)) }
+        // The UTF-32LE signature shares the first two bytes.
+        if mark == 0xfffe && !(data.len() >= 4 && data[2] == 0 && data[3] == 0) { return (2, .Some(true)) }
+    }
+    if data.len() >= 3 && std.bytes.eq(data[0..3], b"\xef\xbb\xbf") { return (3, .None) }
+    (0, .None)
+}
+
+pub fn preview_unit(data: [u8], at: u64, little: bool) -> u16 {
     if little { std.bytes.load_u16_le(data, at) } else { std.bytes.load_u16_be(data, at) }
 }
 
-// The mark counts toward the limit. Reserve once so growing the string
-// never leaves copies behind. head_of wipes the returned text.
-fn preview_utf16(data: [u8], end: u64, little: bool) -> str {
-    let out = std.text.with_capacity(3 * ((end - 1) / 2))
-    let i = 2u64
+/// Start at the first unit of this slice, after the original mark.
+/// Reserve once so growth leaves no copies. The caller wipes the result.
+pub fn preview_utf16(data: [u8], limit: u64, little: bool) -> str {
+    let end = std.num.min(data.len(), limit)
+    let out = std.text.with_capacity(3 * ((end + 1) / 2))
+    let i = 0u64
     while i + 2 <= end {
         let u = preview_unit(data, i, little)
         i += 2
@@ -489,14 +503,8 @@ fn preview_utf16(data: [u8], end: u64, little: bool) -> str {
 
 fn preview_text(data: [u8]) -> str {
     let end = std.num.min(data.len(), PEEK_BYTES)
-    if end >= 2 {
-        let mark = std.bytes.load_u16_be(data, 0)
-        // The UTF-32LE signature shares the first two bytes.
-        if mark == 0xfeff || (mark == 0xfffe && !(end >= 4 && data[2] == 0 && data[3] == 0)) {
-            return preview_utf16(data, end, mark == 0xfffe)
-        }
-    }
-    let from = if end >= 3 && std.bytes.eq(data[0..3], b"\xef\xbb\xbf") { 3u64 } else { 0u64 }
+    let (from, order) = preview_encoding(data)
+    if order is .Some(little) { return preview_utf16(data[from..], end - from, little) }
     if end < data.len() {
         // Omit only a valid character split by the preview limit. Preserve
         // lossy decoding for malformed bytes, including an incomplete file.

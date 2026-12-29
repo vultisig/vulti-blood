@@ -132,7 +132,12 @@ actual picker and a synthetic licence on Android separately.
 Open on the file detail page keeps previews inside the app. Text uses
 a read-only secret field. Back and Next move through long text in
 slices of up to 32 KiB of UTF-8, with a new scroll position and page
-number. Android supplies separate font sizes for the document and its
+number. A leading byte order mark selects UTF-16LE or UTF-16BE. Without
+a UTF-16 mark the viewer expects UTF-8. Only the leading mark is skipped.
+A page of UTF-16 uses up to 10,922 source units so its UTF-8 rendering
+fits the same cap. Page offsets count original file bytes, and a CRLF
+or a surrogate pair moves together to the next page when necessary.
+Android supplies separate font sizes for the document and its
 Done button. The button keeps a touch target at least 48 dp high.
 Each turn clears the old field before requesting the same file
 from the worker. No temporary file or extra text cache is needed.

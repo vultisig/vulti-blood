@@ -14,38 +14,51 @@ pub struct PhonePreview {
 }
 
 // Keep the preview out of the ordinary text and accessibility caches.
-// Truncated UTF-8 ends at a character boundary, with a visible ellipsis.
+// Bound both the bytes read for a page and its UTF-8 rendering before
+// adding the ellipsis. One UTF-16 unit needs at most three UTF-8 bytes.
 const PREVIEW_BYTES: u64 = 32768
+const PREVIEW_UNITS: u64 = PREVIEW_BYTES / 3
 
-fn preview_end(data: [u8]) -> u64 {
+fn preview_end(data: [u8], order: Option<bool>) -> u64 {
+    if order is .Some(little) {
+        let end = PREVIEW_UNITS * 2
+        if data.len() <= end { return data.len() }
+        if end + 2 <= data.len() {
+            let left = app.b.preview_unit(data, end - 2, little)
+            let right = app.b.preview_unit(data, end, little)
+            if (std.utf16.is_high_surrogate(left) && std.utf16.is_low_surrogate(right)) ||
+                (left == 13 && right == 10) { return end - 2 }
+        }
+        return end
+    }
     if data.len() <= PREVIEW_BYTES { return data.len() }
     let end = PREVIEW_BYTES
+    if data[end - 1] == 13 && data[end] == 10 { return end - 1 }
     while end > PREVIEW_BYTES - 3 && (data[end] & 192) == 128 { end -= 1 }
     end
 }
 
-// Each page starts exactly where the previous one ended, even if the
-// nominal boundary landed inside a four-byte character. Keep no plaintext
-// or offset table between worker reads.
+// Offsets are bytes in the original file, never in a converted copy.
+// Only the first mark counts. Keep no plaintext or offset table between
+// worker reads.
 fn preview_start(data: [u8], part: u64) -> u64 {
-    let start: u64 = 0
+    let (start, order) = app.b.preview_encoding(data)
     for _ in 0..part {
         if start == data.len() { break }
-        start += preview_end(data[start..])
+        start += preview_end(data[start..], order)
     }
     start
 }
 
-fn preview_text(data: [u8]) -> Option<(ui.Secrets, ui.SecretText)> {
+fn preview_cell(data: [u8], more: bool) -> Option<(ui.Secrets, ui.SecretText)> {
     let book = ui.Secrets.new()
     let cell = book.text()
     let shown = try {
-        if data.len() <= PREVIEW_BYTES { cell.set(data)? }
+        if !more { cell.set(data)? }
         else {
-            let end = preview_end(data)
-            let prefix = std.Vec.with_capacity_u8(end + 4)
+            let prefix = std.Vec.with_capacity_u8(data.len() + 4)
             defer prefix.zeroize()
-            prefix.push_bytes(data[0..end])
+            prefix.push_bytes(data)
             prefix.push_bytes(std.bytes.of_str("\n…"))
             cell.set(prefix)?
         }
@@ -53,6 +66,18 @@ fn preview_text(data: [u8]) -> Option<(ui.Secrets, ui.SecretText)> {
     } catch { _ => false }
     if !shown { book.close(); return .None }
     .Some((book, cell))
+}
+
+fn preview_text(data: [u8], order: Option<bool> = .None) -> Option<(ui.Secrets, ui.SecretText)> {
+    let end = preview_end(data, order)
+    if order is .Some(little) {
+        let text = app.b.preview_utf16(data, end, little)
+        defer std.text.zeroize(mut text)
+        let utf8 = std.bytes.of_str(text)
+        defer utf8.zeroize()
+        return preview_cell(utf8, end < data.len())
+    }
+    preview_cell(data[..end], end < data.len())
 }
 
 fn phone_file(mut s: App) {
@@ -132,10 +157,11 @@ fn preview_read(mut s: App, move key: str, move data: Vec<u8>) {
     if s.items.preview.kind == .Text {
         defer d.zeroize()
         let start = preview_start(d, s.items.preview.part)
-        if start == d.len() { no_picture(mut s, key); return }
-        s.items.preview.text = preview_text(d[start..])
+        if start == d.len() && s.items.preview.part != 0 { no_picture(mut s, key); return }
+        let (_, order) = app.b.preview_encoding(d)
+        s.items.preview.text = preview_text(d[start..], order)
         if s.items.preview.text.is_none() { no_picture(mut s, key); return }
-        s.items.preview.more = d.len() - start > PREVIEW_BYTES
+        s.items.preview.more = preview_end(d[start..], order) < d.len() - start
         s.items.pictures.asked.retain { k => k != key }
         return
     }
