@@ -1,0 +1,23 @@
+--- a/screens/list.blood
++++ b/screens/list.blood
+@@ -558,2 +558,6 @@
+                         let key = if held { "h$i" } else { x.key.clone() }
++                        if s.handset && !held && phone_file_menu(s) && x.msg is .Some(m) {
++                            phone_file_action(s, mut v, c, key, x.name, x.on, m.clone(), true)
++                            continue
++                        }
+                         let name = app.look.fit(mut v, x.name, app.look.font(app.look.BODY, ui.FACE_REGULAR), std.num.max(1.0, wide - 60.0))
+--- a/groups/items.blood
++++ b/groups/items.blood
+@@ -390,3 +390,3 @@
+         .NoDate { at } => if app.date_field(s, at) { s.typed[at].wipe(); s.items.date = .None },
+-        .PickFile => { s.menu = 0; app.pick_file(mut s) }
++        .PickFile => { s.menu = 0; if !s.handset || !s.open.there() || !s.items.files || app.phone_import_ready(s) { app.pick_file(mut s) } }
+         .EditFile => if !s.handset || app.phone_file_live(s) { app.edit_file(mut s) },
+@@ -403,4 +403,4 @@
+         .Step { forth } => app.step_gallery(mut s, forth),
+-        .PickPhotos => { s.menu = 0; app.pick_photos(mut s) }
+-        .TakePhoto => app.take_photo(mut s),
++        .PickPhotos => { s.menu = 0; if !s.handset || !s.items.files || app.phone_import_ready(s) { app.pick_photos(mut s) } }
++        .TakePhoto => if !s.handset || app.phone_import_ready(s) { app.take_photo(mut s) },
+         .Shutter => if s.handset { app.phone_shutter(mut s) } else if s.items.eye.to == .Shot { s.todo.push(.Items { work: .Shutter }) },

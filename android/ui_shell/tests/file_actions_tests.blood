@@ -1,13 +1,20 @@
 namespace app
 
-@derive(Copy, Eq) enum Msg { EditFile, OpenFile, Export, AskDelete, Cancel, Save }
+@derive(Copy, Eq) enum Msg { EditFile, OpenFile, Export, AskDelete, Cancel, Save, Items { msg: Pick } }
+@derive(Copy, Eq) enum Pick { PickFile, PickPhotos, TakePhoto }
+const MENU_ADD: u8 = 1
+@derive(Copy, Eq) enum Os { Android, Ios }
+fn Os.desktop(_o: Os) -> bool { false }
+struct Words { os: Os = .Android }
+struct Choice { key: str, name: str, on: bool = true, msg: Msg }
+fn line_of_menu(key: str, name: str, move msg: Msg, _symbol: str) -> Choice { Choice { key: key.clone(), name: name.clone(), msg } }
 @derive(Copy, Eq) enum Page { File { id: u64 } }
 @derive(Copy, Eq) enum Sheet { None, Items { sheet: Page } }
 struct Open { unlocked: bool = true }
 fn Open.there(o: Open) -> bool { o.unlocked }
-struct Items { busy: bool = false, picking: bool = false }
+struct Items { busy: bool = false, picking: bool = false, files: bool = true, raw: Vec<u8> = [], plain: Vec<u8> = [] }
 struct App {
-    handset: bool = true, sheet: Sheet = .None, items: Items = Items {}, open: Open = Open {}
+    menu: u8 = 0, words: Words = Words {}, handset: bool = true, sheet: Sheet = .None, items: Items = Items {}, open: Open = Open {}
     active: bool = true, save: bool = false, keep: bool = false, actions: Vec<Msg> = []
     phone_action_pt: f32 = 15.0, wide: f32 = 220.0
 }
@@ -69,4 +76,24 @@ test "Font changes invalidate taps on an open file or a new file form" {
     assert !phone_file_area(s)
     s.sheet = .Items { sheet: .File { id: 0 } }
     assert phone_file_area(s)
+}
+
+test "Pending imports keep all file menu positions and full names without actions" {
+    for n in 0..5 {
+        let s = App { menu: MENU_ADD, active: false, phone_action_pt: 30.0 }
+        if n == 0 { s.items.busy = true }
+        if n == 1 { s.items.picking = true }
+        if n == 2 { s.items.raw.push(1) }
+        if n == 3 { s.items.plain.push(1) }
+        assert phone_file_menu(s) && phone_file_area(s)
+        let v = ui.View<Msg> {}
+        for x in imports(s) {
+            phone_file_action(s, mut v, app.look.Ink {}, x.key, x.name, x.on, x.msg, true)
+        }
+        assert v.menus == 3 && v.names == ["File","Choose from Photos","Take Photo"]
+        assert v.heights.len() == 3
+        for h in v.heights { assert h >= 48.0 }
+        if n < 4 { assert v.disabled == 3 && v.actions.is_empty() }
+        else { assert v.disabled == 0 && v.actions.len() == 3 }
+    }
 }

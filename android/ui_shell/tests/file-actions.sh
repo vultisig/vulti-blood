@@ -13,6 +13,9 @@ cp "$here/file_actions.blood" "$here/tests/file_actions_tests.blood" .
     echo 'namespace app'
     sed -n '/^fn preview_button_size(/,/^}/p; /^fn phone_sheet_button(/,/^}/p' "$here/preview.blood"
     sed -n '/^fn photo_button_sizes(/,$p' "$here/photo.blood"
+    echo 'fn imports(s: App) -> Vec<Choice> { let out: Vec<Choice> = []'
+    sed -n '/^                let imports = /,/^                if .*Take Photo/p' "$ws/app/screens/menus.blood"
+    echo 'move out }'
     echo 'fn dispatch(mut s: App, m: Msg) { match m {'
     sed -n '/^        \.\(EditFile\|OpenFile\|Export\) =>/p' "$ws/app/groups/items.blood"
     echo '    _ => () } }'
@@ -20,6 +23,8 @@ cp "$here/file_actions.blood" "$here/tests/file_actions_tests.blood" .
 grep -q 'phone_sheet_pair(s, mut v, c, "cancel", "Save", on,' "$ws/app/screens/files.blood"
 grep -q 's.handset && s.items.picking && s.sheet is .Items { sheet: .File' "$ws/app/work_items.blood"
 grep -q 's.handset && s.file_page().is_some() && !phone_file_live(s)' "$ws/app/state.blood"
+grep -q 'phone_file_action(s, mut v, c, key, x.name, x.on, m.clone(), true)' "$ws/app/screens/list.blood"
+test "$(grep -c 'app.phone_import_ready(s)' "$ws/app/groups/items.blood")" -eq 3
 cat > look.blood <<'BLOOD'
 namespace app.look
 pub struct Ink { primary: ui.Color = ui.Color {}, on_primary: ui.Color = ui.Color {}, quiet: ui.Color = ui.Color {}, error: ui.Color = ui.Color {} }
@@ -32,7 +37,7 @@ namespace ui
 pub const FACE_SEMIBOLD: u8 = 1
 pub const DISABLED: u8 = 1
 pub enum Align { Center }
-pub enum Role { Button }
+pub enum Role { Button, MenuItem }
 pub enum Corner { Capsule }
 @derive(Copy) pub struct Color {}
 pub fn Color.clear() -> Color { Color {} }
@@ -44,7 +49,7 @@ pub struct Press { scale: f32, opacity: f32 }
 pub struct Style { font: Font, bg: Option<Color>, color: Option<Color>, pad: Insets, press: Press, opacity: f32 = 1.0, corners: Corner = .Capsule }
 pub struct View<M> {
     labels: Vec<str> = [], names: Vec<str> = [], actions: Vec<M> = []
-    heights: Vec<f32> = [], disabled: u64 = 0, buttons: u64 = 0
+    heights: Vec<f32> = [], disabled: u64 = 0, buttons: u64 = 0, menus: u64 = 0
 }
 pub fn View.measure_text<M>(_v: View<M>, text: str, font: Font) -> f32 { text.len().to_f32() * font.pt }
 pub fn View.style<M>(_v: View<M>, move st: Style) -> Style { move st }
@@ -57,7 +62,7 @@ pub fn View.button_box<M>(mut v: View<M>, k: str, label: str, w: Sizing, h: Sizi
     v.actions.push(move m)
 }
 pub fn View.describe<M>(mut v: View<M>, flag: u8, _label: str) { assert flag == DISABLED; v.disabled += 1 }
-pub fn View.describe_role<M>(mut v: View<M>, _role: Role) { v.buttons += 1 }
+pub fn View.describe_role<M>(mut v: View<M>, _role: Role) { if _role is .MenuItem { v.menus += 1 } else { v.buttons += 1 } }
 pub fn View.describe_name<M>(mut v: View<M>, name: str) { v.names.push(name.clone()) }
 BLOOD
 blood test app
