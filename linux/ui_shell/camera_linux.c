@@ -37,7 +37,7 @@ uint64_t vulti_camera_open(uint64_t index) {
 }
 
 uint64_t vulti_camera_format(uint64_t *out, uint64_t n) {
-    if (device < 0 || !out || n != 3) return 0;
+    if (device < 0 || !out || n != 4) return 0;
     struct v4l2_format f = {.type = CAPTURE};
     struct v4l2_pix_format *p = &f.fmt.pix;
     p->width = 1280;
@@ -51,10 +51,11 @@ uint64_t vulti_camera_format(uint64_t *out, uint64_t n) {
         space = V4L2_MAP_COLORSPACE_DEFAULT(p->width <= 720 && p->height <= 576, p->height <= 1080);
     uint32_t matrix = p->ycbcr_enc ? p->ycbcr_enc : V4L2_MAP_YCBCR_ENC_DEFAULT(space);
     uint32_t range = p->quantization ? p->quantization : V4L2_MAP_QUANTIZATION_DEFAULT(0, space, matrix);
-    if (range != V4L2_QUANTIZATION_LIM_RANGE) return 0;
+    if (range != V4L2_QUANTIZATION_LIM_RANGE && range != V4L2_QUANTIZATION_FULL_RANGE) return 0;
     out[0] = p->width;
     out[1] = p->height;
     out[2] = p->bytesperline;
+    out[3] = range == V4L2_QUANTIZATION_FULL_RANGE;
     return matrix == V4L2_YCBCR_ENC_601 ? 601 : matrix == V4L2_YCBCR_ENC_709 ? 709 : 0;
 }
 

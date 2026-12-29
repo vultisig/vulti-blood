@@ -17,7 +17,7 @@ test "V4L2 bridge negotiates frames and releases synthetic descriptors" {
         assert run_device(10) == .Missing
         assert run_device(1) == .Denied
         assert run_device(2) == .Missing
-        for i in 3..5 { assert run_device(i) == .Unsupported }
+        assert run_device(4) == .Unsupported
         assert run_device(5) == .Failed
         for i in 6..8 { assert run_device(i) == .Stalled }
         for i in 8..10 { assert run_device(i) == .Failed }
@@ -29,13 +29,14 @@ test "V4L2 bridge negotiates frames and releases synthetic descriptors" {
 test "Linux photo request skips incompatible devices and closes before returning a PNG" {
     let request = std.sync.Shared.new_mutex<Request>(Request {})
     defer std.sync.Shared.release_mutex<Request>(move request)
-    let result = provide { V4l2 } { capture_one(request, .Photo, [2, 3, 4, 0]) }
+    let result = provide { V4l2 } { capture_one(request, .Photo, [2, 4, 3]) }
     let .Photo { png } = move result else { assert false; return }
     let bytes = move png
     defer bytes.zeroize()
     let pixels = image.decode(bytes, image.Caps.default())?
     defer pixels.pixels.zeroize()
     assert pixels.w == 2 && pixels.h == 2
+    assert pixels.pixels[1] == 83  // Y=2, Cb=3, Cr=5 at full range, BT.709.
     let again = provide { V4l2 } { capture_one(request, .Photo, [0]) }
     assert again is .Ended { reason: .Stopped }
 }
@@ -97,7 +98,7 @@ test "Linux capture routes identical synthetic frames to Scan and Take Photo" {
                     defer image_bytes.pixels.zeroize()
                     assert image_bytes.w.to_u64() == f.w && image_bytes.h.to_u64() == f.h
                     // The first frame is blank. Only Scan should wait for the second one.
-                    assert image_bytes.pixels[0] == 130 && image_bytes.pixels[3] == 255
+                    assert image_bytes.pixels[0] == 128 && image_bytes.pixels[3] == 255
                 }
                 .Ended { .. } => assert false
             }
