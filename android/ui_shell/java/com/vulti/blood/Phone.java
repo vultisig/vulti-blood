@@ -60,10 +60,10 @@ final class Phone {
     private static final int KEYS = 1, AGREE = 2, SIGN = 3, PERSON = 4, QUICK = 5, SITE = 7, MAIL = 8, WHEN = 9, SIZE = 10, NUMBER = 11, NAME = 12, REMIND = 13, VERSION = 14,
             WAKE = 16, RING = 17, SETTINGS = 18, START = 20, ANSWER = 21, LEAVE = 22, AWAKE = 23, ASSET = 24, FRAME = 25, PLACE = 26, PASSKEY = 27, FINISH = 28, ANNOUNCE = 30, LOOK = 31, NEXT = 32, END = 33, CHANGES = 34, GIVE = 40, LINKS = 41, FILE_OF = 42, BESIDE = 43, OVER = 44, HANDED = 45, LENT = 46, CARDS_ARE = 47, FELT = 48, CAMERA_CURRENT = 49, KEYBOARD = 50;
     // The jobs of START. phone.blood: `start`.
-    private static final int OPEN = 1, SAVE = 2, FOLDER = 3, PHOTOS = 4, SHARE = 5, PIXELS = 6, PAGE = 7, PNG = 8, JPEG = 9, PHOTO = 10, WRITE = 11, WHERE = 12, FETCH = 13, RANGE = 14, NOTIFY = 15, CODE = 16, CAMERA = 17, CAMERA_STOP = 18, AUTOFILL = 19;
+    private static final int OPEN = 1, SAVE = 2, FOLDER = 3, PHOTOS = 4, SHARE = 5, PIXELS = 6, PAGE = 7, PNG = 8, JPEG = 9, PHOTO = 10, WRITE = 11, WHERE = 12, FETCH = 13, RANGE = 14, NOTIFY = 15, CODE = 16, CAMERA = 17, CAMERA_STOP = 18, AUTOFILL = 19, PHOTO_CAMERA = 20, SHUTTER = 21;
     // What an answer begins with. phone.blood: `answered`.
-    static final byte NO = 2, FAILED = 4, CAMERA_IS = 13;
-    private static final byte YES = 1, CANCELLED = 3, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, BYTES = 10, PHOTOS_ARE = 12, ARGB = 14, PAGE_ARGB = 15;
+    static final byte NO = 2, FAILED = 4, CAMERA_IS = 13, BYTES = 10;
+    private static final byte YES = 1, CANCELLED = 3, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, PHOTOS_ARE = 12, ARGB = 14, PAGE_ARGB = 15;
     /** Events for the view (`EV_EXTERNAL`). phone.blood has them too. */
     static final int RANG = 1, WOKE = 2, HIDDEN = 3, SHOWN = 4, HANDS = 5, DONE = 6, CARDS = 7, NIGHT = 8, DAY = 9;
 
@@ -528,10 +528,11 @@ final class Phone {
                 done(n, said(go(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text(b)), null)) ? YES : FAILED));
                 wipe(b);
                 break;
-            case CAMERA: {
+            case CAMERA:
+            case PHOTO_CAMERA: {
                 Main m = front;
                 if (m == null) { done(n, said(FAILED)); break; }
-                if (!main.post(() -> requestCamera(m, n))) done(n, said(FAILED));
+                if (!main.post(() -> requestCamera(m, n, what == PHOTO_CAMERA))) done(n, said(FAILED));
                 break;
             }
             // Android's own question whether Vulti is to fill; once it does, on Android 14 the page where passkeys are turned on as well.
@@ -541,6 +542,14 @@ final class Phone {
                 boolean on = m != null && m.hasEnabledAutofillServices();
                 Intent page = !on ? new Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, me) : Build.VERSION.SDK_INT >= 34 ? new Intent(Settings.ACTION_CREDENTIAL_PROVIDER, me) : null;
                 done(n, said((page != null && go(page)) || go(new Intent(Settings.ACTION_SETTINGS)) ? YES : FAILED));
+                break;
+            }
+            case SHUTTER: {
+                long ticket = read(a).getLong();
+                if (!main.post(() -> {
+                    if (abandoned(n)) return;
+                    Eye.shutter(front, ticket, answer -> done(n, answer == null ? said(FAILED) : answer));
+                })) done(n, said(FAILED));
                 break;
             }
             case CAMERA_STOP: {
@@ -561,13 +570,13 @@ final class Phone {
     }
 
     // Both the queued request and the permission result can outlive their scanner.
-    private static void requestCamera(Main m, long n) {
+    private static void requestCamera(Main m, long n, boolean photo) {
         if (abandoned(n)) return;
         if (m != front || !m.cameraVisible()) { done(n, said(FAILED)); return; }
         boolean requested = m.leaveForCamera(() -> {
             if (abandoned(n)) return;
             if (m != front || !m.cameraVisible()) { done(n, said(FAILED)); return; }
-            Eye.open(m, n, came -> done(n, said(came)));
+            Eye.open(m, n, photo, came -> done(n, said(came)));
         });
         if (!requested) done(n, said(FAILED));
     }
