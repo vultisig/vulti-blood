@@ -1515,3 +1515,25 @@ socket access. The paired workers still use synthetic QUIC owners.
 
 Patched Linux Blood 0.0.25 passed all 98 combined cases in both
 native modes. The source graph check passed against vendored bquic.
+
+## Established automatic sync sessions
+
+The optional SyncSessions table holds a bounded set of automatic sync
+streams in one app registry. App handles increase monotonically within
+that registry. Each session gets a local name, and met returns it once.
+The table preserves entries until they have been announced. It routes
+frame calls by local name, side and sequence and rejects stale calls.
+
+The app records a retry hint with done. When keep omits a previously
+announced session, the table stops admitting sends and requests FIN
+after queued frames. The transport owner takes the departing session
+and its hint, drives the drain, then closes it. Shutting down a table
+cancels and joins any sessions it still owns. The table does not
+schedule dials, discover devices or activate an app provider.
+
+The server harness checks seven connected Link methods. Both ends of
+the paired UDP loopback test use tables with native Blood threads and
+synthetic QUIC owners. Tests also cover full tables, denial of task
+startup, wrong stream kind, stale IDs and reuse. Patched Linux Blood
+0.0.25 passed all 16 server tests in native debug and release and the
+combined source check against vendored bquic.
