@@ -45,8 +45,13 @@ fn span(f: Format) -> Option<u64> {
     // A JPEG has variable length and no line stride. The shortest
     // possible envelope is SOI followed by EOI.
     if f.order == .Mjpeg { return .Some(4) }
-    if f.stride < f.w * 2 || f.stride > MAX_BYTES / f.h { return .None }
-    .Some((f.h - 1) * f.stride + f.w * 2)
+    // NV12 and NV21 append half as many chroma rows at the same stride.
+    let semi = f.order == .Nv12 || f.order == .Nv21
+    if semi && f.h % 2 != 0 { return .None }
+    let rows = if semi { f.h + f.h / 2 } else { f.h }
+    let row = if semi { f.w } else { f.w * 2 }
+    if f.stride < row || f.stride > MAX_BYTES / rows { return .None }
+    .Some((rows - 1) * f.stride + row)
 }
 
 fn capture(mut s: Session) -> End needs { Video, Viewer } {

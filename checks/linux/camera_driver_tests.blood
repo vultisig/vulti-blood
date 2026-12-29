@@ -75,33 +75,47 @@ extern service Fixture {
 test "Linux capture routes identical synthetic frames to Scan and Take Photo" {
     let (f, bytes) = move qr_frame()
     defer bytes.zeroize()
-    provide { Fixture, V4l2 } {
-        // The trace starts at 1 so node zero is distinguishable from no opens.
-        let _ = Fixture.reset()
-        for want in [Want.Code, .Photo] {
-            let request = std.sync.Shared.new_mutex<Request>(Request {})
-            defer std.sync.Shared.release_mutex<Request>(move request)
-            assert Fixture.load(f.w, f.stride, bytes) == 1
-            let result = capture_one(request, want, [2, 4, 0, 1])
-            assert Fixture.reset() == 1240
-            match move result {
-                .Code { text } => {
-                    let t = move text
-                    defer std.text.zeroize(mut t)
-                    assert want is .Code && t == "scan-fixture"
-                }
-                .Photo { png } => {
-                    let data = move png
-                    defer data.zeroize()
-                    assert want is .Photo
-                    let image_bytes = image.decode(data, image.Caps.default())?
-                    defer image_bytes.pixels.zeroize()
-                    assert image_bytes.w.to_u64() == f.w && image_bytes.h.to_u64() == f.h
-                    // The first frame is blank. Only Scan should wait for the second one.
-                    assert image_bytes.pixels[0] == 128 && image_bytes.pixels[3] == 255
-                }
-                .Ended { .. } => assert false
+    provide { Fixture, V4l2 } { verify_routes(f, bytes)? }
+}
+
+test "Linux contiguous NV21 fallback reaches both Scan and Take Photo" {
+    let (f, raw) = move qr_frame()
+    defer raw.zeroize()
+    let stride = f.w + 4
+    let bytes = std.Vec.filled((f.h + f.h / 2) * stride, 128u8)
+    defer bytes.zeroize()
+    for y in 0..f.h {
+        for x in 0..f.w { bytes[y * stride + x] = raw[y * f.stride + 2 * x] }
+    }
+    provide { Fixture, V4l2 } { verify_routes(Format { w: f.w, h: f.h, stride, range: .Full601, order: .Nv21 }, bytes)? }
+}
+
+fn verify_routes(f: Format, bytes: [u8]) needs { Fixture, V4l2 } fails { image.Error } {
+    // The trace starts at 1 so node zero is distinguishable from no opens.
+    let _ = Fixture.reset()
+    for want in [Want.Code, .Photo] {
+        let request = std.sync.Shared.new_mutex<Request>(Request {})
+        defer std.sync.Shared.release_mutex<Request>(move request)
+        assert Fixture.load(f.w, f.stride, bytes) == 1
+        let result = capture_one(request, want, [2, 4, 0, 1])
+        assert Fixture.reset() == 1240
+        match move result {
+            .Code { text } => {
+                let t = move text
+                defer std.text.zeroize(mut t)
+                assert want is .Code && t == "scan-fixture"
             }
+            .Photo { png } => {
+                let data = move png
+                defer data.zeroize()
+                assert want is .Photo
+                let image_bytes = image.decode(data, image.Caps.default())?
+                defer image_bytes.pixels.zeroize()
+                assert image_bytes.w.to_u64() == f.w && image_bytes.h.to_u64() == f.h
+                // The first frame is blank. Only Scan should wait for the second one.
+                assert image_bytes.pixels[0] == 128 && image_bytes.pixels[3] == 255
+            }
+            .Ended { .. } => assert false
         }
     }
 }

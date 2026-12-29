@@ -109,3 +109,37 @@ test "Linux scan hands off one result only after teardown and drops late results
         assert finish(request, .Stopped) is .Ended { reason: .Stopped }
     }
 }
+
+test "contiguous 4:2:0 respects both chroma orders, row padding and shared chroma rows" {
+    let packed: [u8] = [
+        16,128,235,128, 81,90,90,240,
+        45,128,150,128, 65,90,71,240,
+        53,187,65,30, 18,98,237,112,
+        24,187,175,30, 41,98,77,112
+    ]
+    let uv: [u8] = [
+        16,235,81,90,7,8, 45,150,65,71,9,10,
+        53,65,18,237,6,5, 24,175,41,77,1,2,
+        128,128,90,240,3,4, 187,30,98,112
+    ]
+    let vu: [u8] = [
+        16,235,81,90,7,8, 45,150,65,71,9,10,
+        53,65,18,237,6,5, 24,175,41,77,1,2,
+        128,128,240,90,3,4, 30,187,112,98
+    ]
+    for range in [Range.Limited601, .Full601, .Limited709, .Full709] {
+        let .Some(a) = move frame(packed, 4, 4, 8, range) else { assert false; return }
+        defer a.pixels.zeroize()
+        let .Some(b) = move frame(uv, 4, 4, 6, range, .Nv12) else { assert false; return }
+        defer b.pixels.zeroize()
+        let .Some(c) = move frame(vu, 4, 4, 6, range, .Nv21) else { assert false; return }
+        defer c.pixels.zeroize()
+        assert a.pixels == b.pixels && a.pixels == c.pixels
+    }
+    for order in [Order.Nv12, .Nv21] {
+        assert frame(uv[0..33], 4, 4, 6, .Limited709, order).is_none()
+        assert frame(uv, 4, 3, 6, .Limited709, order).is_none()
+        assert frame(uv, 4, 4, 3, .Limited709, order).is_none()
+        assert frame(uv, 4, 4, 18446744073709551615u64, .Limited709, order).is_none()
+    }
+}
