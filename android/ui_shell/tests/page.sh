@@ -43,6 +43,23 @@ class PageTest {
             row[1] = y == 0 ? 0x00090807 : 0x0100feff;
         }
         enum Config { ARGB_8888 }
+        enum CompressFormat { JPEG, PNG }
+        static ByteArrayOutputStream encoded;
+        static boolean erased;
+        void copyPixelsFromBuffer(ByteBuffer rgba) {
+            assert rgba.remaining() == 4;
+            if (mode == 14) throw new IllegalArgumentException();
+        }
+        boolean isMutable() { return mode != 13; }
+        void eraseColor(int color) { assert color == 0 && isMutable(); erased = true; }
+        boolean compress(CompressFormat format, int quality, ByteArrayOutputStream out) {
+            assert format == (mode == 13 ? CompressFormat.JPEG : CompressFormat.PNG);
+            assert quality == (mode == 13 ? 85 : 90);
+            encoded = out;
+            if (mode != 11) out.write(42);
+            if (mode == 12) throw new OutOfMemoryError("synthetic");
+            return mode != 10;
+        }
         static Bitmap createBitmap(int width, int height, Config config) {
             assert width == 1024 && height == 2048;
             pixels++;
@@ -75,7 +92,7 @@ class PageTest {
         }
     }
 JAVA
-sed -n '/^    static final byte NO =/p; /^    private static final byte YES =/p; /^    private static byte\[\] plain(/,/^    }/p; /^    private static Bitmap page(/,/^    }/p' "$here/../java/com/vulti/blood/Phone.java" >> PageTest.java
+sed -n '/^    static final byte NO =/p; /^    private static final byte YES =/p; /^    private static byte\[\] packed(/,/^    }/p; /^    private static byte\[\] plain(/,/^    }/p; /^    private static Bitmap page(/,/^    }/p' "$here/../java/com/vulti/blood/Phone.java" >> PageTest.java
 cat >> PageTest.java <<'JAVA'
     public static void main(String[] args) throws Exception {
         for (mode = 0; mode <= 5; mode++) {
@@ -105,7 +122,22 @@ cat >> PageTest.java <<'JAVA'
             }
             assert pixels == 0 && Arrays.equals(lastRow, new int[2]);
         }
-        System.out.println("Android PDF shim passed 6 synthetic cases and 3 ARGB transfers");
+        for (mode = 9; mode <= 14; mode++) {
+            pixels++;
+            Bitmap.encoded = null;
+            Bitmap.erased = false;
+            try {
+                byte[] b = mode == 13 ? packed(new Bitmap(), null, Bitmap.CompressFormat.JPEG, 85)
+                    : packed(new Bitmap(), new byte[4], Bitmap.CompressFormat.PNG, 90);
+                assert (mode == 9 || mode == 13) && Arrays.equals(b, new byte[]{42});
+            } catch (IOException e) { assert mode == 10 || mode == 11; }
+              catch (OutOfMemoryError e) { assert mode == 12; }
+              catch (IllegalArgumentException e) { assert mode == 14; }
+            assert pixels == 0 && Bitmap.erased == (mode != 13);
+            if (mode == 14) assert Bitmap.encoded == null;
+            else assert Arrays.equals(Bitmap.encoded.toByteArray(), new byte[Bitmap.encoded.size()]);
+        }
+        System.out.println("Android host passed 6 PDF cases, 3 ARGB transfers and 6 image encodes");
     }
 }
 JAVA

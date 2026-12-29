@@ -446,10 +446,10 @@ final class Phone {
     private static byte[] said(byte what) { return new byte[] {what}; }
     /** `what`, the length of `name`, `name`, and the rest: `b`, which is wiped here. */
     private static byte[] said(byte what, String name, byte[] b) {
-        byte[] n = bytes(name);
-        byte[] out = ByteBuffer.allocate(5 + n.length + b.length).put(what).putInt(n.length).put(n).put(b).array();
-        wipe(b);
-        return out;
+        try {
+            byte[] n = bytes(name);
+            return ByteBuffer.allocate(5 + n.length + b.length).put(what).putInt(n.length).put(n).put(b).array();
+        } finally { wipe(b); }
     }
 
     private interface Work { byte[] done() throws Exception; }
@@ -528,10 +528,7 @@ final class Phone {
             case JPEG: {
                 ByteBuffer r = read(a);
                 Bitmap m = Bitmap.createBitmap(r.getInt(), r.getInt(), Bitmap.Config.ARGB_8888);
-                m.copyPixelsFromBuffer(ByteBuffer.wrap(b));
-                byte[] out = packed(m, what == PNG ? Bitmap.CompressFormat.PNG : Bitmap.CompressFormat.JPEG, 90);
-                m.eraseColor(0);
-                m.recycle();
+                byte[] out = packed(m, b, what == PNG ? Bitmap.CompressFormat.PNG : Bitmap.CompressFormat.JPEG, 90);
                 return said(BYTES, "", out);
             }
             case PHOTO: {
@@ -539,8 +536,7 @@ final class Phone {
                 long most = read(a).getLong();
                 for (int side = 4096; side >= 256; side = side * 3 / 4) {
                     Bitmap m = image(b, side);
-                    byte[] j = packed(m, Bitmap.CompressFormat.JPEG, 85);
-                    m.recycle();
+                    byte[] j = packed(m, null, Bitmap.CompressFormat.JPEG, 85);
                     if (j.length <= most) return said(BYTES, "", j);
                     wipe(j);
                 }
@@ -597,10 +593,22 @@ final class Phone {
         }
     }
 
-    private static byte[] packed(Bitmap m, Bitmap.CompressFormat how, int quality) {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        m.compress(how, quality, out);
-        return out.toByteArray();
+    /** Bitmap.compress can fail after writing a partial file. Never return it. */
+    private static byte[] packed(Bitmap m, byte[] rgba, Bitmap.CompressFormat how, int quality) throws IOException {
+        class Encoded extends ByteArrayOutputStream {
+            void discard() { wipe(buf); }
+        }
+        try {
+            if (rgba != null) m.copyPixelsFromBuffer(ByteBuffer.wrap(rgba));
+            Encoded out = new Encoded();
+            try {
+                if (!m.compress(how, quality, out) || out.size() == 0) throw new IOException();
+                return out.toByteArray();
+            } finally { out.discard(); }
+        } finally {
+            try { if (m.isMutable()) m.eraseColor(0); }
+            finally { m.recycle(); }
+        }
     }
 
     /** A PDF's first page, from memory alone (Preview.kt). */
