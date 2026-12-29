@@ -29,6 +29,8 @@ cp "$here/preview.blood" "$here/paste.blood" "$here/licence.blood" "$to/app/scre
 cp "$here/entry.blood" "$to/app/main.blood"; cp "$here/sheet_host.blood" "$to/app/"; cp "$here/phone.blood" "$here/this_os.blood" "$here/sheet.blood" "$here/sheet_scale.blood" "$here/passkeys.blood" "$to/app/core/"; rm -f "$to/app/core/real_app.blood" "$to/app/core/by_words.blood" "$to/app/core/watched.blood"     # what only the window's loop calls
 # Android carries its own request ticket, never a macOS address.
 patch -d "$to" -p1 -s -F0 < "$here/page.patch"
+patch -d "$to" -p1 -s -F0 < "$here/photo.patch"
+cp "$here/photo.blood" "$to/app/screens/"
 shell=$to/shell/ui_shell
 sed -i '/^pub struct Running { priv session:/s/ }$/, priv phone_ticket: u64 = 0 }/' "$shell/camera.blood"
 grep -q 'priv phone_ticket: u64' "$shell/camera.blood"

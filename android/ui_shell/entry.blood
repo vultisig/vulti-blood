@@ -245,7 +245,13 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
         if phone_theme(mut d.view, d.front.s.dark, ev.a) is .Some(dark) { say_to(mut d, .Look { dark }) }
         match ev.a {
             app.phone.RANG => d.front.s.rang = true
-            app.phone.HIDDEN => { d.front.s.items.preview.zoom.armed = false; ui.android.cancel(mut d.view.inner.window); dismiss_paste(mut d.front); d.front.visible(false) }
+            app.phone.HIDDEN => {
+                d.front.s.items.preview.zoom.armed = false
+                ui.android.cancel(mut d.view.inner.window)
+                dismiss_paste(mut d.front)
+                phone_photo_hidden(mut d.front.s)
+                d.front.visible(false)
+            }
             app.phone.SHOWN => d.front.visible(true)
             app.phone.HANDS => hand_in(mut d.front.s)
             app.phone.CARDS => tell_cards(d.front.s, text)
@@ -509,6 +515,7 @@ fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
         return move c
     }
     dismiss_paste(mut f)
+    if f.presence != .Visible && (m is .Items { msg: .TakePhoto } || m is .Items { msg: .Shutter }) { return move c }
     if m is .Items { msg: .PasteCode } { f.scan_paste = true; return move c }
     let k = move c
     if m is .Escape && f.s.phone_back() == .Search {
