@@ -1729,3 +1729,19 @@ release. Both traces recorded no IP socket calls. The test uses
 the actual app declarations listed above and local stream pumps.
 It does not call Channel.next, activate an application provider,
 start discovery, exchange sealed messages or test external peers.
+
+## Bidirectional open-frame consumer
+
+The --consumer case now starts a native reader and writer on each
+side of both streams. The test Link layer delegates send, next,
+way and over to the established guest sessions. After each guest
+finishes writing, the host returns a distinct synthetic error on
+that stream and drains its queue through FIN. The guest checks that
+a pending reply precedes EOF, that wrong-side or skipped reads do
+not consume it, and that both replies parse once in reverse order.
+
+The expanded case passed once in each native Linux mode on patched
+Blood 0.0.25. Staged app declarations and worker sources matched
+the original files. Both socket traces had zero IPv4 or IPv6 calls.
+This remains a pump test with synthetic traffic. The app provider,
+discovery and sealed session handling remain outside the test.

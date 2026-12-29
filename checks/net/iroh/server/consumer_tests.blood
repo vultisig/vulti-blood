@@ -2,25 +2,36 @@
 /// supplies no discovery, login, address or provider activation.
 namespace iroh_server
 
-priv fn known(sid: str, qr: u64, sync: u64) -> u64 {
-    if sid == "qr" { return qr }
-    if sid == "sync" { return sync }
-    0
+priv linear struct Guest { qr: Established, sync: Established }
+
+priv fn Guest.close(move g: Guest) needs { std.sys.Clock } {
+    let Guest { qr, sync } = move g
+    let _ = qr.close()
+    let _ = sync.close()
 }
 
-layer Outbound(registry: u64, qr: u64, sync: u64): app.link.Link needs { iroh_node.Worker, std.sys.Clock } {
+layer Paired(state: std.sync.Shared<std.sync.Mutex<Guest>>): app.link.Link needs { std.sys.Clock } {
     fn name() -> str { "offline" }
     fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool {
-        let conn = known(sid, qr, sync)
-        !host && n == 0 && conn != 0 && iroh_stream.send_frame(registry, conn, frame)
+        state.with_mutex({ mut g => {
+            if sid == "qr" { g.qr.send(sid, host, n, frame) } else { g.sync.send(sid, host, n, frame) }
+        } })
     }
     fn way(sid: str) -> str {
-        let conn = known(sid, qr, sync)
-        if iroh_node.app_stream(registry, conn).is_none() { return "" }
-        if iroh_node.app_is_direct(registry, conn) { "direct" } else { "relay" }
+        state.with_mutex({ mut g => {
+            if sid == "qr" { g.qr.way(sid) } else { g.sync.way(sid) }
+        } })
     }
-    fn next(_sid: str, _host: bool, _n: u64) -> Option<Vec<u8>> { .None }
-    fn over(_sid: str) -> bool { true }
+    fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> {
+        state.with_mutex({ mut g => {
+            if sid == "qr" { g.qr.next(sid, host, n) } else { g.sync.next(sid, host, n) }
+        } })
+    }
+    fn over(sid: str) -> bool {
+        state.with_mutex({ mut g => {
+            if sid == "qr" { g.qr.over(sid) } else { g.sync.over(sid) }
+        } })
+    }
     fn address() -> Option<str> { .None }
     fn dial(_sid: str, _address: str) {}
     fn auto(_host: bool, _guest: bool, _round: u64, _hurry: bool, _dial: [(u8, str)]) {}
@@ -70,7 +81,20 @@ priv fn consume_error(mut m: Mixed, sid: str, reason: str) -> bool needs { std.s
     false
 }
 
-test "open app errors reach distinct QR and sync consumers through native workers" {
+priv fn reply_seen(sid: str, reason: str) -> bool needs { app.link.Link, std.sys.Clock } {
+    let until = std.sys.Clock.now().saturating_add(3_000_000_000)
+    while std.sys.Clock.now() < until {
+        let .Some(frame) = app.link.Link.next(sid, false, 0) else { std.sys.Clock.sleep(std.time.nanos(100_000)); continue }
+        let msg = app.link.read(frame) catch { _ => return false }
+        defer msg.wipe()
+        if msg.t() != "error" || msg.maybe("reason") != .Some(reason.clone()) { return false }
+        while !app.link.Link.over(sid) && std.sys.Clock.now() < until { std.sys.Clock.sleep(std.time.nanos(100_000)) }
+        return app.link.Link.over(sid) && app.link.Link.next(sid, false, 0).is_none()
+    }
+    false
+}
+
+test "open app errors and replies cross separate QR and sync worker streams" {
     provide { std.sys.Host, std.sys.Threads.Live } {
         let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 2, streams: 2, per_stream: 128, total: 256, peer_bytes: 16 }) else { assert false; return }
         provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
@@ -100,20 +124,42 @@ test "open app errors reach distinct QR and sync consumers through native worker
             let .Some((auto_sid, host, device)) = m.sync.met() else { assert false; return }
             assert host && device == 0 && !m.add_qr(inbound, auto_sid)
             assert m.add_qr(inbound, "qr")
-            provide { Outbound(x, qr, sync) } {
+            let .Some(first) = Established.open(hub, x, qr, "qr", false, 2) else { assert false; return }
+            let .Some(second) = Established.open(hub, x, sync, "sync", false, 2) else {
+                let _ = first.close()
+                assert false
+                return
+            }
+            let state = std.sync.Shared.new_mutex<Guest>(Guest { qr: move first, sync: move second })
+            defer { state.release_mutex_with { move g => g.close() } }
+            provide { Paired(state) } {
+                assert app.link.Link.next("qr", false, 0).is_none() && !app.link.Link.over("qr")
                 let route = app.link.Channel { sid: "qr" }
                 assert ap.path(aq, false) && route.turned("direct") && !route.turned("relay")
                 assert ap.path(aq, true) && route.turned("relay") && !route.turned("direct")
                 assert !send_error("unknown", "ignored")
                 assert send_error("qr", "test QR")
-                iroh_node.app_finish(x, qr)
+                state.with_mutex({ mut g => g.qr.finish() })
                 assert transfer_frames(ap, bp, bq)
                 assert send_error("sync", "test sync")
-                iroh_node.app_finish(x, sync)
+                state.with_mutex({ mut g => g.sync.finish() })
                 assert transfer_frames(ap, bp, bx)
             }
             assert consume_error(mut m, auto_sid, "test sync")
             assert consume_error(mut m, "qr", "test QR")
+            assert m.qr.send("qr", true, 0, std.bytes.of_str("{\"t\":\"error\",\"reason\":\"reply QR\"}"))
+            m.qr.keep([])
+            assert transfer_frames(bp, ap, aq)
+            assert m.sync.send(auto_sid, true, 0, std.bytes.of_str("{\"t\":\"error\",\"reason\":\"reply sync\"}"))
+            m.sync.keep([])
+            assert transfer_frames(bp, ap, ax)
+            provide { Paired(state) } {
+                assert !app.link.Link.over("qr")
+                assert app.link.Link.next("sync", true, 0).is_none()
+                assert app.link.Link.next("qr", false, 1).is_none()
+                assert reply_seen("sync", "reply sync")
+                assert reply_seen("qr", "reply QR")
+            }
         }
         assert hub.close()
     }
