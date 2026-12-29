@@ -3,6 +3,7 @@
 #   build.sh APP HELPERS RESOURCES WGPU OUT
 # APP: the program (linux/ui_shell). HELPERS: the folder of vulti-mcp and vulti-native-host (linux/ui_shell/helpers.sh). RESOURCES: words/, optional words.pack, symbols.otf, version.
 # WGPU: libwgpu_native.so, stripped here. Needs dpkg-dev, rpm, patchelf, fakeroot. An experiment for test vaults: names of its own, beside the released app.
+# The staged font check needs fontTools, as does font generation.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); app=$1 helpers=$2 res=$3 wgpu=$4; mkdir -p "$5"; out=$(cd "$5" && pwd)
 name=vulti-blood version=${VERSION:-0.1.0} arch=$(dpkg --print-architecture)
@@ -21,6 +22,7 @@ patchelf --set-rpath '$ORIGIN/../lib' "$o/bin/$name"
 # from each individual JSON file to its translation in words.pack.
 test -d "$res/words" || { echo "missing words directory" >&2; exit 1; }
 cp -RL "$res/words" "$res/symbols.otf" "$res/version" "$o/share/$name/"
+python3 -B "$here/../../linux/ui_shell/symbols.py" "$here/../../android/ui_shell/res/drawable" "$o/share/$name/symbols.otf" --check linux
 if [ -e "$res/words.pack" ] || [ -L "$res/words.pack" ]; then
     test -f "$res/words.pack" || { echo "invalid words.pack file" >&2; exit 1; }
     install -m 0644 "$res/words.pack" "$o/share/$name/words.pack"
