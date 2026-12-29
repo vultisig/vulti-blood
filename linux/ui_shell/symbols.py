@@ -48,6 +48,9 @@ for f in sorted(src.glob("symbol_*.xml")):
 added = (
     "creditcard.fill", "faceid", "line.3.horizontal.decrease.circle.fill", "minus.circle", "number", "number.square",
     "person.badge.key", "photo.on.rectangle", "plus.circle", "square.and.arrow.down", "tag.slash",
+    "abc", "airplane", "bag", "banknote", "briefcase", "building.columns",
+    "calendar", "envelope", "graduationcap", "heart", "house", "lock.shield",
+    "message", "person", "phone", "play.rectangle", "square.grid.2x2",
 )
 all_paths = theirs | {n: (24.0, [p]) for n, p in MORE.items()}
 for name in sorted(all_paths.keys() - set(added)) + [n for n in added if n in all_paths]:
@@ -84,6 +87,9 @@ if metrics.is_file():
     for screen in metrics.parent.glob("*.blood"):
         if screen != metrics:
             asked.update(measured.intersection(re.findall(r'"([a-z0-9.]+)"', screen.read_text())))
+# Choice helpers select icons in match arms rather than naming them at the call site.
+for body in re.findall(r"(?ms)^fn \w+_symbol\([^\n]*?-> str \{(.*?)^\}", said):
+    asked.update(re.findall(r'=> "([a-z0-9.]+)"', body))
 lacks = sorted(asked - set(names) - {"b", "end", "on", "tech"})   # keys of rows, not symbols
 if lacks: sys.exit(f"the screens name symbols that are not here: {lacks}")
 fb.save(out)
