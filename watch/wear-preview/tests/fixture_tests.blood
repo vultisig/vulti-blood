@@ -72,23 +72,25 @@ test "a press survives unchanged edges but not a layout change before release" {
         let _ = scene.step_with(m, mut shell, ui.OutlineText {}, watch_view.draw)
         assert scene.pick(.Control, 96.0, 114.0).is_some()
         let down = ui.engine.HostEvent { kind: ui.engine.EV_DOWN, a: 1536, b: 1824, t_ns: 100, ..ev }
+        let shown = showing(m, Shown {}, 50)
         ui.android.route_with(mut scene, mut m, down, watch_view.draw, watch_view.on)
         if change == 2 {
             let curve: [u8; 404] = [0u8; 404]
             std.bytes.store_u32_le_slice(mut curve, 40u64, 0x41600000u32)
             std.bytes.store_u32_le_slice(mut curve, 64u64, 0x41a00000u32)
             let scale = ui.engine.HostEvent { kind: ui.android.EV_TEXT_SCALE, a: 1250, b: 0, t_ns: 200, ..ev }
-            observe_layout(mut scene, mut m, mut raw, scale, curve)
+            observe_layout(mut scene, mut m, mut raw, mut shown, scale, curve)
             assert m.title_size == 20.0
         } else {
             let data: [u8; 64] = [0u8; 64]
             // The right cutout shifts the center of the safe area.
             if change == 1 { std.bytes.store_u32_le_slice(mut data, 40u64, 1280u32) }
             let edge = ui.engine.HostEvent { kind: ui.android.EV_EDGES, a: 1000, b: 0, t_ns: 200, ..ev }
-            observe_layout(mut scene, mut m, mut raw, edge, data)
+            observe_layout(mut scene, mut m, mut raw, mut shown, edge, data)
             let .Some(area) = watch_view.viewport(m.bounds) else { assert false; return }
             if change == 1 { assert area.width == 112.0 }
         }
+        assert shown.resizing == (change != 0)
         let up = ui.engine.HostEvent { kind: ui.engine.EV_UP, t_ns: 300, ..down }
         ui.android.route_with(mut scene, mut m, up, watch_view.draw, watch_view.on)
         if change == 0 {
@@ -146,4 +148,38 @@ test "Back cancels the pressed question and stale releases cannot confirm its re
     assert next.pending.is_none() && back_flags(next, current) == ui.android.REQ_BACK
     let _ = route_fixture(mut scene, mut next, current, ui.engine.HostEvent { t_ns: 230, ..up })
     assert watch_view.take(mut next) == .Some(watch_view.Action { revision: 2, choice: .Accept })
+}
+
+test "a new press after a cutout cannot use the previous frame" {
+    let .Some(m) = move fixture([2]) else { assert false; return }
+    m.title = "Help?"
+    let raw = ui.android.ViewBounds {}
+    let ev = ui.engine.HostEvent { kind: ui.engine.EV_RESIZE, mods: 0, a: 3072, b: 3072, t_ns: 0 }
+    assert observe(mut m, mut raw, ev, [])
+    let scene = ui.Scene.open<watch_view.Action>(64, 192.0, 192.0)
+    let shell = ui.FakeShell {}
+    let _ = scene.step_with(m, mut shell, ui.OutlineText {}, watch_view.draw)
+    assert scene.pick(.Control, 96.0, 114.0).is_some()
+    let shown = showing(m, Shown {}, 50)
+    let data: [u8; 64] = [0u8; 64]
+    std.bytes.store_u32_le_slice(mut data, 40u64, 1792u32)
+    let edge = ui.engine.HostEvent { kind: ui.android.EV_EDGES, a: 1000, b: 0, t_ns: 100, ..ev }
+    observe_layout(mut scene, mut m, mut raw, mut shown, edge, data)
+    let .Some(area) = watch_view.viewport(m.bounds) else { assert false; return }
+    assert area.width == 80.0
+    let down = ui.engine.HostEvent { kind: ui.engine.EV_DOWN, a: 1536, b: 1824, t_ns: 110, ..ev }
+    let up = ui.engine.HostEvent { kind: ui.engine.EV_UP, t_ns: 130, ..down }
+    let _ = route_fixture(mut scene, mut m, shown, down)
+    let _ = route_fixture(mut scene, mut m, shown, up)
+    assert m.pending.is_none()
+    assert back_flags(m, shown) == ui.android.REQ_BACK
+    let _ = scene.step_with(m, mut shell, ui.OutlineText {}, watch_view.draw)
+    let ready = showing(m, shown, 200)
+    assert !ready.resizing && ready.since == 200
+    assert scene.pick(.Control, 96.0, 114.0).is_none()
+    assert scene.pick(.Control, 40.0, 114.0).is_some()
+    let fresh = ui.engine.HostEvent { a: 640, t_ns: 210, ..down }
+    let _ = route_fixture(mut scene, mut m, ready, fresh)
+    let _ = route_fixture(mut scene, mut m, ready, ui.engine.HostEvent { kind: ui.engine.EV_UP, t_ns: 230, ..fresh })
+    assert watch_view.take(mut m) == .Some(watch_view.Action { revision: 1, choice: .Accept })
 }

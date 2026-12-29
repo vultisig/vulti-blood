@@ -3,11 +3,11 @@
 namespace watch_preview
 
 @derive(Copy)
-struct Shown { revision: u64 = 0, since: u64 = 0 }
+struct Shown { revision: u64 = 0, since: u64 = 0, resizing: bool = false }
 
 fn showing(m: watch_view.Model, before: Shown, now: u64) -> Shown {
     if m.screen != .Ask || m.revision == 0 || m.spent || watch_view.viewport(m.bounds).is_none() { return Shown {} }
-    if before.revision == m.revision { return before }
+    if before.revision == m.revision && !before.resizing { return before }
     Shown { revision: m.revision, since: now }
 }
 
@@ -26,6 +26,8 @@ fn route_fixture(mut scene: ui.Scene<watch_view.Action>, mut m: watch_view.Model
             watch_view.receive(mut m, watch_view.Action { revision: shown.revision, choice: .Cancel })
             return m.pending.is_some()
         }
+        // Keep Back available, but no button belongs to the new layout yet.
+        if shown.resizing { return false }
     }
     ui.android.route_with(mut scene, mut m, ev, watch_view.draw, watch_view.on)
     false
