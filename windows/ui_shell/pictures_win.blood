@@ -75,12 +75,41 @@ pub layer Wic: ui_shell.picture.Images needs { Codecs } {
     fn page(pdf: [u8], side: u64) -> Option<ui_shell.picture.Pixels> { as_pixels(Codecs.first_page(pdf, side)) }
 }
 
+// CF_DIB and CF_DIBV5 omit the 14-byte BMP file header. The clipboard
+// bridge leaves room for it. Validate the palette and external bit masks
+// with wide offsets before passing an in-memory file to WIC.
+fn board_bitmap(mut b: [u8]) -> bool {
+    if b.len() < 54 || b.len() >= (1 << 28) + 14 { return false }
+    let dib = std.bytes.load_u32_le(b, 14).to_u64()
+    if dib < 40 || dib > b.len() - 14 || std.bytes.load_u16_le(b, 26) != 1 { return false }
+    // Do not open an external colour profile named by clipboard data.
+    if dib >= 124 && std.bytes.load_u32_le(b, 70) == 0x4c494e4b { return false }
+    let bits = std.bytes.load_u16_le(b, 28)
+    let compression = std.bytes.load_u32_le(b, 30)
+    let colours = std.bytes.load_u32_le(b, 46).to_u64()
+    if bits > 0 && bits <= 8 {
+        let limit = 1u64 << bits.to_u64()
+        if colours > limit { return false }
+        if colours == 0 { colours = limit }
+    }
+    let masks: u64 = if dib != 40 { 0 } else if compression == 3 { 12 } else if compression == 6 { 16 } else { 0 }
+    let at = 14 + dib + masks + 4 * colours
+    if at >= b.len() { return false }
+    let total = b.len().to_u32()
+    b[0] = 66
+    b[1] = 77
+    std.bytes.store_u32_le_slice(mut b, 2, total)
+    std.bytes.store_u32_le_slice(mut b, 10, at.to_u32())
+    true
+}
+
 /// `Now.Pasted`: a password that this app or another copied may lie there, so it is asked only when the person presses Paste.
 pub fn pasted() -> app.host.Said needs { Codecs } {
     let at: [u64; 1] = [0]
     let kind = Codecs.board(mut at)
     let .Some(b) = move as_file(at[0]) else { return .No }
-    if kind == 2 { return .Photo { bytes: move b } }
+    if kind == 2 || (kind == 3 && board_bitmap(mut b)) { return .Photo { bytes: move b } }
+    if kind != 1 { b.zeroize(); return .No }
     defer b.zeroize()
     if move vault.text.of_bytes(b) is .Some(t) { .Text { text: move t } } else { .No }
 }
