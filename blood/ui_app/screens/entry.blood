@@ -608,7 +608,17 @@ fn draw_bar(s: App, mut v: ui.View<Msg>, native: bool) {
     }
 }
 
+/// The main window on desktops without a Help menu. Check again when the key arrives,
+/// in case a dialog appeared or an earlier press already opened Help.
+pub fn App.desktop_help_ready(s: App) -> bool {
+    s.words.os.desktop() && s.window && !s.system.about.window &&
+        (s.screen == .Locked || s.screen == .Unlocked) && s.path.is_empty() &&
+        !s.big && s.sheet == .None && s.menu == 0 && s.items.rows.menu.is_none() &&
+        s.items.eye.sheet().is_none() && !s.asked_over()
+}
+
 fn draw_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
+        if s.desktop_help_ready() { v.key(.F { n: 1 }, ui.Mods {}, .System { msg: .DesktopHelp }) }
         match s.screen {
             .Items { screen } => { app.items.draw_screen(s, mut v, screen, c); return }
             .Sharing { screen } => { app.sharing.draw_screen(s, mut v, screen, c); return }
