@@ -20,23 +20,6 @@ index 1c1a130..93ec534 100644
          .Seal { share, spare, passphrase, name, decoy } => {
              let p = move passphrase
              defer std.text.zeroize(mut p)
-diff --git a/screens/way_in.blood b/screens/way_in.blood
-index 707da75..b9db06d 100644
---- a/screens/way_in.blood
-+++ b/screens/way_in.blood
-@@ -336,9 +336,9 @@
- /// Each setup: its devices, its pictures, what is said of it and its line (`SetupChoice`).
- fn setups() -> Vec<(u8, [str; 3], str, str)> {
-     [
--        (1, ["laptopcomputer", "key.horizontal.fill", "qrcode"], "This computer, a picture key and a QR code", "Use the code or the key each time you open the vault"),
--        (2, ["laptopcomputer", "iphone", "key.horizontal.fill"], "This computer, a phone and an emergency key", "Plus an emergency key, if a device is lost"),
--        (3, ["laptopcomputer", "iphone", "iphone"], "This computer and two phones", "Recommended. Any two of them open the vault"),
-+        (1, ["iphone", "key.horizontal.fill", "qrcode"], "This device, a picture key and a QR code", "Use the code or the key each time you open the vault"),
-+        (2, ["iphone", "iphone", "key.horizontal.fill"], "Two devices and an emergency key", "Plus an emergency key, if a device is lost"),
-+        (3, ["iphone", "laptopcomputer", "iphone"], "This phone, a computer and another phone", "Recommended. Any two of them open the vault"),
-     ]
- }
- 
 --- a/state.blood
 +++ b/state.blood
 @@ -180,4 +180,6 @@

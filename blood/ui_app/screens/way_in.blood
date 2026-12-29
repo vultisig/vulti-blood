@@ -339,7 +339,7 @@ fn setups(os: app.os.Os) -> Vec<(u8, [str; 3], str, str)> {
     let other = if os.phone() { "laptopcomputer" } else { "iphone" }
     [
         (1, [here.clone(), "key.horizontal.fill", "qrcode"], "This computer, a picture key and a QR code", "Use the code or the key each time you open the vault"),
-        (2, [here.clone(), other.clone(), "key.horizontal.fill"], "This computer, a phone and an emergency key", "Plus an emergency key, if a device is lost"),
+        (2, [here.clone(), "iphone", "key.horizontal.fill"], "This computer, a phone and an emergency key", "Plus an emergency key, if a device is lost"),
         (3, [here, other, "iphone"], "This computer and two phones", "Recommended. Any two of them open the vault"),
     ]
 }
