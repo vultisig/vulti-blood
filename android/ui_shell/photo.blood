@@ -3,8 +3,8 @@
 namespace app
 
 fn phone_photo(s: App) -> bool {
-    s.handset && s.words.os == .Android && s.items.files && s.open.there() &&
-    !s.items.picking && !s.items.busy && s.items.raw.is_empty() && s.items.plain.is_empty()
+    s.handset && s.words.os == .Android && s.items.files && phone_folder_ready(s) &&
+    s.items.raw.is_empty() && s.items.plain.is_empty()
 }
 
 // Even where background locking is deferred, a stopped activity must not
@@ -15,11 +15,17 @@ fn phone_photo_hidden(mut s: App) {
     else { eye_close(mut s) }
 }
 
-fn phone_shutter(mut s: App) {
+// The Save, Close or Keep worker may have started after the camera opened.
+// The visible button, Return and a delayed tap use the same readiness test.
+fn phone_shutter_ticket(s: App) -> u64 {
     if !phone_photo(s) || s.sheet != (Sheet.Items { sheet: .TakePhoto }) ||
-        s.items.eye.to != .Shot || s.items.eye.taking != 0 { return }
-    let .Some(camera) = s.items.eye.camera else { return }
-    let shutter = camera.android_ticket()
+        s.items.eye.to != .Shot || s.items.eye.taking != 0 { return 0 }
+    let .Some(camera) = s.items.eye.camera else { return 0 }
+    camera.android_ticket()
+}
+
+fn phone_shutter(mut s: App) {
+    let shutter = phone_shutter_ticket(s)
     if shutter == 0 { return }
     let turn = s.items.eye.turn
     let n = s.ask_one(.Vault, .Photos { most: 1, camera: true, shutter }, .Items { wanted: .Shot { turn, ticket: shutter } })
