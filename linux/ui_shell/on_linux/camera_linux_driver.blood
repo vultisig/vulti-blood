@@ -29,7 +29,10 @@ layer Driver(node: u64): Video needs { V4l2 } {
                 _ => return .None
             }
             let order: Order = match out[4] { 0 => .Yuyv, 1 => .Uyvy, 2 => .Yvyu, 3 => .Vyuy, 4 => .Mjpeg, 5 => .Nv12, 6 => .Nv21, _ => return .None }
-            return .Some(Format { w: out[0], h: out[1], stride: out[2], range, order })
+            // A driver may accept a format but report an unusable row size.
+            // Validate before settling on it, while another layout can still be tried.
+            let f = Format { w: out[0], h: out[1], stride: out[2], range, order }
+            if span(f).is_some() { return .Some(f) }
         }
         .None
     }

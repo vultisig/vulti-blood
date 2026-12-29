@@ -72,6 +72,26 @@ extern service Fixture {
     fn reset() -> u64 = "vulti_camera_route"
 }
 
+test "Linux skips an invalid camera stride before settling on a usable format" {
+    provide { Fixture, V4l2 } {
+        let _ = Fixture.reset()
+        for stride in [4u64, 2] {
+            let bytes = std.Vec.zeroed_u8(if stride == 4 { 8 } else { 6 })
+            assert Fixture.load(2, stride, bytes) == 1
+            provide { Driver(3) } {
+                assert Video.open() == .Ready
+                let result = Video.format()
+                assert Video.close()
+                if stride == 4 {
+                    let .Some(f) = result else { assert false; return }
+                    assert f.order == .Uyvy && f.stride == 4 && span(f) == .Some(8)
+                } else { assert result.is_none() }
+            }
+            assert Fixture.reset() == 13
+        }
+    }
+}
+
 test "Linux capture routes identical synthetic frames to Scan and Take Photo" {
     let (f, bytes) = move qr_frame()
     defer bytes.zeroize()
