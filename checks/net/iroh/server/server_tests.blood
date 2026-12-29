@@ -516,3 +516,68 @@ test "a denied app worker launch returns the stream slot" {
         assert hub.close()
     }
 }
+
+/// Pass queued bytes to the other synthetic peer, without any negotiation.
+priv fn transfer_frames(source: iroh_node.Pump, sink: iroh_node.Pump, recipient: iroh_node.Ticket) -> bool needs { std.sys.Clock } {
+    for _ in 0..32 {
+        match source.next_work(2, 3_000_000_000) {
+            .Send { batch } => {
+                if sink.receive(recipient, batch.data, 3_000_000_000) != .Accepted { return false }
+                if !source.complete(batch, batch.data.len()) { return false }
+            },
+            .Finish { .. } => return sink.eof(recipient),
+            _ => return false,
+        }
+    }
+    false
+}
+
+test "established app sessions route by side and consume each frame number once" {
+    provide { std.sys.Host, std.sys.Threads.Live } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 2, streams: 1, per_stream: 16, total: 16, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let a = iroh_node.start(1)
+            let b = iroh_node.start(1)
+            let x = iroh_node.app_open()
+            defer iroh_node.app_close(x)
+            let y = iroh_node.app_open()
+            defer iroh_node.app_close(y)
+            let ah = iroh_node.app_attach(x, a)
+            let bh = iroh_node.app_attach(y, b)
+            let .Some(ap) = hub.pump(a) else { assert false; return }
+            let .Some(bp) = hub.pump(b) else { assert false; return }
+            let .Some(ai) = a.reserve_incoming(.Sync) else { assert false; return }
+            let .Some(bi) = b.reserve_incoming(.Sync) else { assert false; return }
+            assert ap.register(ai) && ai.offer_incoming() && bp.register(bi) && bi.offer_incoming()
+            let ax = iroh_node.app_accept(x, ah, 1)
+            let by = iroh_node.app_accept(y, bh, 1)
+            let sid = "example-session"
+            let .Some(guest) = Established.open(hub, x, ax, sid, false, 3) else { assert false; return }
+            defer { let _ = guest.close() }
+            let .Some(host) = Established.open(hub, y, by, sid, true, 3) else { assert false; return }
+            defer { let _ = host.close() }
+            assert ap.path(ai, true) && guest.way(sid) == "direct" && guest.way("other") == ""
+            assert ap.path(ai, false) && guest.way(sid) == "relay"
+            assert !guest.send("other", false, 0, [1u8]) && !guest.send(sid, true, 0, [1u8])
+            assert !guest.send(sid, false, 1, [1u8])
+            assert guest.send(sid, false, 0, [1u8, 2]) && !guest.send(sid, false, 0, [4u8])
+            assert guest.send(sid, false, 1, [3u8])
+            guest.finish()
+            assert transfer_frames(ap, bp, bi)
+            assert host.send(sid, true, 0, [6u8, 7])
+            host.finish()
+            assert transfer_frames(bp, ap, ai)
+            let until = std.sys.Clock.now().saturating_add(3_000_000_000)
+            while (!host.done() || !guest.done()) && std.sys.Clock.now() < until { std.sys.Clock.sleep(std.time.nanos(100_000)) }
+            assert host.done() && guest.done()
+            assert !host.over(sid) && !host.over("other")
+            assert host.next("other", true, 0).is_none() && host.next(sid, false, 0).is_none()
+            assert host.next(sid, true, 1).is_none() && host.next(sid, true, 0) == .Some([1u8, 2])
+            assert host.next(sid, true, 0).is_none() && !host.over(sid)
+            assert host.next(sid, true, 1) == .Some([3u8]) && host.over(sid)
+            assert !guest.over(sid) && guest.next(sid, false, 0) == .Some([6u8, 7])
+            assert guest.over(sid) && guest.next(sid, false, 1).is_none()
+        }
+        assert hub.close()
+    }
+}
