@@ -18,8 +18,6 @@ A = "{http://schemas.android.com/apk/res/android}"
 # Where a name with dots cannot be told from its file (symbol_lock_fill): the names that the screens use say it.
 src, out = Path(sys.argv[1]), Path(sys.argv[2])
 EM = 1000
-# A symbol of size p stands about 1.2 p high beside text of that size, and the icons keep a twelfth of their square free on each side.
-SCALE = EM * 1.2 / 20
 
 # Not among those: drawn here, on a grid of 24. A second path in a shape is cut out of it (even-odd).
 def box(x, y, w, h): return f"M{x},{y}h{w}v{h}h{-w}z"
@@ -46,9 +44,10 @@ theirs = {}
 for f in sorted(src.glob("symbol_*.xml")):
     root = ET.parse(f).getroot(); theirs[f.stem.removeprefix("symbol_").replace("_", ".")] = (float(root.get(A + "viewportWidth")), [p.get(A + "pathData") for p in root.iter("path")])
 for name, (side, paths) in sorted((theirs | {n: (24.0, [p]) for n, p in MORE.items()}).items()):
-    k = SCALE * 24 / side
-    # The square's middle lies in the middle of the em, which the font calls the height of its capitals.
-    t = Transform(k, 0, 0, -k, EM / 2 - k * side / 2, EM / 2 + k * side / 2)
+    # Map the full Android viewport into the host's one-em icon box.
+    # Enlarging the paths beyond the glyph advance clips shields and circles.
+    k = EM / side
+    t = Transform(k, 0, 0, -k, 0, EM)
     whole = pathops.Path()
     for p in paths:
         one = pathops.Path(fillType=pathops.FillType.EVEN_ODD); parse_path(p, TransformPen(one.getPen(), t)); 
@@ -56,6 +55,8 @@ for name, (side, paths) in sorted((theirs | {n: (24.0, [p]) for n, p in MORE.ite
     whole.simplify(fix_winding=True, keep_starting_points=False)
     b = BoundsPen(None); whole.draw(b)
     if b.bounds is None: sys.exit(f"{name}: nothing in it")
+    if min(b.bounds) < -0.5 or max(b.bounds) > EM + 0.5:
+        sys.exit(f"{name}: shape exceeds the icon box: {b.bounds}")
     pen = T2CharStringPen(EM, None); whole.draw(pen); glyphs[name] = pen.getCharString(); advance[name] = (EM, int(b.bounds[0])); names.append(name)
 fb = FontBuilder(EM, isTTF=False)
 fb.setupGlyphOrder(names); fb.setupCharacterMap({0xE000 + i: n for i, n in enumerate(names[1:])})
