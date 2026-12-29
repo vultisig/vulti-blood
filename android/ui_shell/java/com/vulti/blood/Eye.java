@@ -36,6 +36,7 @@ final class Eye {
     interface Came { void with(byte what); }
 
     private final Main main;
+    private final long ticket;
     private final HandlerThread thread = new HandlerThread("vulti-camera");
     private final Handler on;
     private final TextureView view;
@@ -53,7 +54,8 @@ final class Eye {
     /** Views of Blood that are gone, whose readers wait no more. */
     private static final java.util.HashSet<Long> gone = new java.util.HashSet<>();
 
-    private Eye(Main m, Came c) {
+    private Eye(Main m, long ticket, Came c) {
+        this.ticket = ticket;
         main = m;
         came = c;
         thread.start();
@@ -66,10 +68,10 @@ final class Eye {
     }
 
     /** On the main thread, the person's leave given. */
-    static void open(Main m, Came c) {
+    static void open(Main m, long ticket, Came c) {
         stop();
         if (m.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { c.with(Phone.NO); return; }
-        Eye e = now = new Eye(m, c);
+        Eye e = now = new Eye(m, ticket, c);
         m.over.addView(e.view, new FrameLayout.LayoutParams(1, 1));
         e.view.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
             @Override public void onSurfaceTextureAvailable(SurfaceTexture t, int w, int h) { e.on.post(() -> e.begin(t)); }
@@ -150,10 +152,9 @@ final class Eye {
         if (over || now != this) return;
         Image.Plane p = i.getPlanes()[0];
         ByteBuffer b = p.getBuffer();
-        byte[] out = new byte[12 + b.remaining()];
-        ByteBuffer.wrap(out).putInt(i.getWidth()).putInt(i.getHeight()).putInt(p.getRowStride());
-        b.get(out, 12, out.length - 12);
-        publish(out);
+        ByteBuffer out = ByteBuffer.allocate(20 + b.remaining());
+        out.putInt(i.getWidth()).putInt(i.getHeight()).putInt(p.getRowStride()).putLong(ticket).put(b);
+        publish(out.array());
     }
 
     /** A callback copying a frame may race with stop or a replacement session. */
@@ -166,7 +167,7 @@ final class Eye {
         }
     }
 
-    /** Width, height, row length, and the brightness of each pixel. Waits for the next frame, as long as it takes; null once {@link #finish} was called for `reader`. */
+    /** Width, height, row length, open ticket and the brightness of each pixel. Waits for the next frame, as long as it takes; null once {@link #finish} was called for `reader`. */
     static synchronized byte[] frame(long reader) throws InterruptedException {
         while (last == null && !gone.contains(reader)) Eye.class.wait();
         if (gone.remove(reader)) return null;
@@ -189,6 +190,11 @@ final class Eye {
         e.view.setAlpha(1);
     }
 
+    // Closing a previous scanner must not end its replacement.
+    static void stop(long ticket) {
+        Eye active = now;
+        if (active != null && active.ticket == ticket) active.end();
+    }
     static void stop() { if (now != null) now.end(); }
     private void end() {
         if (over) return;

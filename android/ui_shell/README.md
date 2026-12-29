@@ -170,9 +170,15 @@ after the change. Main vault screens still use their shared sizes.
 Run `sh android/ui_shell/tests/camera-life.sh [scratch-parent]` to verify
 that cancelled requests and permission results for a closed or replaced
 screen do not open the scanner. The JVM check also sends a synthetic
-frame from the previous session. A stopped camera must discard that
-frame without replacing the current preview data. Verify with Android's
-permission prompt, backgrounding and a physical camera on a test phone.
+frame from the previous session. The Android host tags frames with the
+64-bit open ticket. Blood retains that ticket separately from the inert
+Apple handles and discards a decode that finishes after a replacement or
+cancellation. Only a matching close can stop the current scanner.
+Run `sh android/ui_shell/tests/replies.sh [scratch-parent]` for delayed
+open, decode, close and cancellation checks. Rebuild the native and Java
+hosts together because the frame header now carries the ticket.
+Verify with Android's permission prompt, backgrounding and a physical
+camera on a test phone.
 
 Run `sh android/ui_shell/tests/offline.sh [scratch-parent]` to check the
 no-transport branch without filesystem or network capabilities. When a

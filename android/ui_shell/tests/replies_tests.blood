@@ -53,3 +53,33 @@ test "Android ARGB replies draw over white without rounding up or swapping chann
     assert answered(image[0..24]) is .No
     assert answered([14,0,0,0,0,0,0,0,1,1,2,3,4]) is .No
 }
+
+test "an old camera success, frame and close cannot replace a later scanner" {
+    let d = Desk {}
+    d.scan(7)
+    assert d.publish_scan(7, "old")
+    let newer: u64 = 4294967303
+    d.scan(newer)
+    let .Camera { camera: current } = ticket_reply([13], newer) else { assert false; return }
+    let .Camera { camera: late } = ticket_reply([13], 7) else { assert false; return }
+    assert current.android_ticket() == newer && late.android_ticket() == 7
+    assert d.take_scan(newer).is_none()
+    assert d.publish_scan(newer, "new")
+    assert !d.publish_scan(7, "delayed")
+    d.stop_scan(late.android_ticket())
+    assert d.take_scan(7).is_none()
+    assert d.take_scan(newer) == .Some("new")
+    assert d.take_scan(newer).is_none()
+    assert d.publish_scan(newer, "discard")
+    d.stop_scan(newer)
+    assert d.take_scan(newer).is_none() && !d.publish_scan(newer, "cancelled")
+    assert !d.publish_scan(0, "closed")
+}
+
+test "camera replies and frames require an owner and a complete payload" {
+    assert ticket_reply([13], 0) is .Failed
+    assert ticket_reply([13,0], 7) is .Failed
+    let f = [0u8,0,0,1, 0,0,0,1, 0,0,0,1, 0,0,0,1, 0,0,0,7, 42]
+    assert frame_ticket(f) == 4294967303
+    assert frame_ticket(f[0..20]) == 0
+}

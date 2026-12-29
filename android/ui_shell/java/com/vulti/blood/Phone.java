@@ -434,9 +434,13 @@ final class Phone {
     private static synchronized byte[] answer(long n) { return came.remove(n); }
     private static synchronized void leave(long n) {
         byte[] had = came.remove(n);
-        if (had != null) { wipe(had); return; }
+        if (had != null) {
+            if (had.length == 1 && had[0] == CAMERA_IS) main.post(() -> Eye.stop(n));
+            wipe(had);
+            return;
+        }
         left.add(n);
-        main.post(() -> cancelPickers(n, null));
+        main.post(() -> { Eye.stop(n); cancelPickers(n, null); });
     }
     private static synchronized boolean abandoned(long n) { return left.remove(n); }
     private static void done(long n, byte[] a) {
@@ -483,7 +487,7 @@ final class Phone {
             case CAMERA: {
                 Main m = front;
                 if (m == null) { done(n, said(FAILED)); break; }
-                main.post(() -> requestCamera(m, n));
+                if (!main.post(() -> requestCamera(m, n))) done(n, said(FAILED));
                 break;
             }
             // Android's own question whether Vulti is to fill; once it does, on Android 14 the page where passkeys are turned on as well.
@@ -495,7 +499,11 @@ final class Phone {
                 done(n, said((page != null && go(page)) || go(new Intent(Settings.ACTION_SETTINGS)) ? YES : FAILED));
                 break;
             }
-            case CAMERA_STOP: main.post(Eye::stop); done(n, said(YES)); break;
+            case CAMERA_STOP: {
+                long ticket = read(a).getLong();
+                done(n, said(main.post(() -> Eye.stop(ticket)) ? YES : FAILED));
+                break;
+            }
             case NOTIFY: { Main m = front; if (m != null) main.post(m::askToNotify); done(n, said(YES)); break; }
             default: beside.execute(() -> {
                 byte[] out;
@@ -515,7 +523,7 @@ final class Phone {
         m.leaveForCamera(() -> {
             if (abandoned(n)) return;
             if (m != front || !m.cameraVisible()) { done(n, said(FAILED)); return; }
-            Eye.open(m, came -> done(n, said(came)));
+            Eye.open(m, n, came -> done(n, said(came)));
         });
     }
 
