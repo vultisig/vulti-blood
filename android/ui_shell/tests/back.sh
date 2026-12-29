@@ -15,9 +15,10 @@ cat >ui/record.blood <<'BLOOD'
 namespace ui
 pub struct Id { bits: u64 }
 pub fn Id.none() -> Id { Id { bits: 0 } }
+pub fn Id.is_none(id: Id) -> bool { id.bits == 0 }
 pub struct Scene<M> { cancelled: u64 = 0, taps: Vec<M> = [] }
-pub struct Cmds<M> { cleared: bool = false, actions: Vec<M> = [] }
-pub fn Cmds.focus<M>(mut c: Cmds<M>, id: Id) { c.cleared = id.bits == 0 }
+pub struct Cmds<M> { cleared: bool = false, focused: u64 = 0, actions: Vec<M> = [] }
+pub fn Cmds.focus<M>(mut c: Cmds<M>, id: Id) { c.cleared = id.bits == 0; c.focused = id.bits }
 BLOOD
 {
     echo 'namespace ui.android'
@@ -39,12 +40,17 @@ struct Field { value: str = "" }
 fn Field.set(mut v: Field, text: str) { v.value = text.clone() }
 struct Eye { opened: bool = false }
 fn Eye.sheet(e: Eye) -> Option<u64> { if e.opened { .Some(1) } else { .None } }
-struct Rows { menu: Option<u64> = .None }
+enum Os { Android }
+fn Os.desktop(_os: Os) -> bool { false }
+struct Words { os: Os = .Android }
+struct Rows { menu: Option<u64> = .None, back: ui.Id = ui.Id.none() }
 struct Items { eye: Eye = Eye {}, rows: Rows = Rows {} }
 struct App {
+    words: Words = Words {}
     screen: Screen = .Unlocked, fields: Vec<Field> = [Field {}], finding: bool = false
     menu: u64 = 0, path: Vec<u64> = [], sheet: Sheet = .None, items: Items = Items {}, alert: bool = false
 }
+fn App.sheet_page(_s: App) -> Option<u64> { .None }
 fn App.asked_over(s: App) -> bool { s.alert }
 fn App.hide(mut s: App) {}
 fn App.anew(mut s: App) {}
@@ -66,6 +72,7 @@ cat >>app/back.blood <<'BLOOD'
     }
 }
 BLOOD
+sed -n '/^fn App.row_menu_blocked(/,/^}/p; /^fn App.dismiss_menu(/,/^}/p' "$ws/app/screens/d_rowmenu.blood" >>app/back.blood
 sed -n '/^fn App.up(/,/^}/p' "$ws/app/state.blood" >>app/back.blood
 sed -n '/^fn phone_edges</,/^}/p; /^@derive(Copy, Eq) enum PhoneBack /p; /^fn App.phone_back(/,/^}/p; /^fn heard(/,/^}/p' "$ws/app/main.blood" >>app/back.blood
 cat >app/back_tests.blood <<'BLOOD'
@@ -131,6 +138,19 @@ test "search never takes the dismissal from a camera, modal, alert or menu" {
     assert f.s.phone_back() == .System
     f.s.screen = .Setup
     assert f.s.phone_back() == .Layer
+}
+
+test "Back restores the opening row only while the list is uncovered" {
+    for sheet in [Sheet.None, .Form] {
+        let f = Front {}
+        f.s.sheet = sheet
+        f.s.items.rows.menu = .Some(3)
+        f.s.items.rows.back = ui.Id { bits: 17 }
+        let c = heard(mut f, .Escape, ui.Cmds<Msg> {})
+        assert f.s.items.rows.menu.is_none() && f.s.items.rows.back.is_none()
+        assert !c.cleared && c.focused == (if sheet == .None { 17 } else { 0 })
+        assert f.s.sheet == sheet
+    }
 }
 
 test "keyboard animation uses the greater bottom inset and cancels touches only on reflow" {
