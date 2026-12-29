@@ -2,7 +2,7 @@ diff --git a/jobs.blood b/jobs.blood
 index 1c1a130..93ec534 100644
 --- a/jobs.blood
 +++ b/jobs.blood
-@@ -391,7 +391,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
+@@ -392,7 +392,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
          }
          // What `.Quick` does when nothing changed.
          .Again => { app.stored.agent_again(); app.stored.stores_again(); app.places.even(); .Done }
@@ -11,7 +11,7 @@ index 1c1a130..93ec534 100644
              let w = move work
              defer w.wipe()
              // The order in which these files come after a round (`app.places.AFTER`) is the same when the stores are made anew, and when they need not be.
-@@ -406,7 +406,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
+@@ -407,7 +407,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
              let i = mac.wire.In.new(w.entries)
              for _ in 0..i.count(8) ?? 0 { all.push(i.entry() ?? { break }) }
              .Rebuilt { list: app.fill.listing(all), of }
@@ -28,7 +28,7 @@ index 1c1a130..93ec534 100644
 +    PhonePaste
      RowShortcut { of: RowOf, source: ui.Id, x: f32, y: f32 }
      RowPicked { of: RowOf, n: u64, name: str }
-@@ -1170,4 +1171,5 @@
+@@ -1183,4 +1184,5 @@
          }
          .MenuClosed => s.dismiss_menu(mut c),
 +        .PhonePaste => ()
