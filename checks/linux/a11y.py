@@ -66,6 +66,28 @@ def test(probe, say):
         ok("more and less", w["Sl"]["acts"] == ["increment", "decrement"], w["Sl"]); at = dict(d._ax(w["Row"]["ref"]).GetAttributes()); ok("which of how many", (at.get("posinset"), at.get("setsize")) == ("3", "9"), at)
         ok("a field's text, in characters", str(A(w["Field"], "Text").GetText(1, 3)) == "él" and "focused" in w["Field"]["states"] and "editable" in w["Field"]["states"])
         ok("no secret is told", w["Pass"]["role"] == "password text" and "hunter2" not in repr(w) and "shown-secret" not in repr(w) and str(A(w["Pass"], "Text").GetText(0, -1)) == "" and str(d._ax(w["Code"]["ref"], "org.freedesktop.DBus.Properties").GetAll("org.a11y.atspi.Accessible")["Description"]) == "")
+        # AT-SPI text offsets count Unicode scalars, including a CR and
+        # LF separately even though the pair ends only one logical line.
+        sample = "Aé🙂\nBeta γ\n\n橋\r\nEnd\u2028line\u2029P\n"
+        escaped = "".join(f"\\x{b:02x}" for b in sample.encode())
+        go(node(28, 1, FIELD, "Multi|" + escaped), node(29, 1, FIELD, "Hidden|" + escaped, flags=64), focus=25)
+        fields = {n["name"]: n for n in d.tree()}
+        def segment(name, pos, unit):
+            text, start, end = A(fields[name], "Text").GetStringAtOffset(dbus.Int32(pos), dbus.UInt32(unit))
+            return str(text), int(start), int(end)
+        def ranges(unit, stops):
+            return all(segment("Multi", i, unit) == (sample[a:b], a, b)
+                       for a, b in zip(stops, stops[1:]) for i in range(a, b))
+        ok("one line with CRLF, blank, LF and Unicode separators", ranges(3, [0, 4, 11, 12, 15, 19, 24, 26]))
+        ok("paragraphs keep an embedded line separator", ranges(4, [0, 4, 11, 12, 15, 24, 26]))
+        ok("empty last line and unterminated final line", segment("Multi", 26, 3) == ("", 26, 26)
+           and segment("Field", 5, 3) == ("héllo", 0, 5))
+        ok("character and protected ranges", segment("Multi", 2, 0) == ("🙂", 2, 3)
+           and all(segment(name, 0, unit) == ("", 0, 0) for name in ("Pass", "Hidden") for unit in (3, 4)))
+        go(node(28, 1, FIELD, "Multi|first\\x0dlast"), focus=25)
+        ok("bare CR and the end of an unterminated paragraph", segment("Multi", 5, 3) == ("first\r", 0, 6)
+           and segment("Multi", 10, 4) == ("last", 6, 10))
+        go("gone 28", "gone 29", focus=25)
         # Trees that are wrong in themselves.
         go(node(30, 31, G, "ring a"), node(31, 32, G, "ring b"), node(32, 30, G, "ring c"), node(33, 33, G, "own parent"), node(34, 777, LABEL, "no such parent")); ok("a ring of parents hangs nobody", {"ring a", "ring b", "ring c", "own parent", "no such parent"} <= {x[1] for x in seen()} and p.poll() is None, seen())
         go(node(40, 1, LABEL, "bad \\xff\\xfe tail"), node(41, 1, LABEL, "\\xed\\xa0\\x80"), node(42, 1, LABEL, "nul\\x00after")); n = seen(); ok("bytes that are no text do not end the program", p.poll() is None and ("label", "nul") in n, n)
