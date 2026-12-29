@@ -34,6 +34,7 @@ echo 'Package { name: "ui", src: "." }' > ui/package.blood
     echo 'namespace app'
     sed -n '/^@derive(Copy, Eq) enum Presence /p; /^fn person_input(/,/^}/p' "$here/../entry.blood"
     sed -n '/^@derive(Copy) struct Finger /p' "$here/../entry.blood"
+    sed -n '/^fn preview_button_size(/,/^}/p' "$here/../preview.blood"
 } > app/idle.blood
 cp "$root/blood/ui_app/core/autolock.blood" "$here/idle_tests.blood" app/
 cp "$here/paste_host.blood" ui/
