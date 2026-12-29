@@ -632,19 +632,32 @@ final class Phone {
         try (InputStream in = app.getContentResolver().openInputStream(u)) { if (in == null) throw new IOException(); return whole(in, most, Long.MAX_VALUE); }
     }
     private static byte[] whole(InputStream in, long most, long until) throws IOException {
-        byte[] all = new byte[1 << 16];
+        if (most < 0) return null;
+        int limit = (int) Math.min(most, Integer.MAX_VALUE - 8L);
+        byte[] all = new byte[Math.min(1 << 16, limit)];
         int n = 0;
-        while (true) {
-            int k = in.read(all, n, all.length - n);
-            if (k < 0) break;
-            n += k;
-            if (System.nanoTime() > until) { wipe(all); throw new IOException(); }
-            if (n > most) { wipe(all); return null; }
-            if (n == all.length) { byte[] more = Arrays.copyOf(all, (int) Math.min(n * 2L, Integer.MAX_VALUE - 8)); wipe(all); all = more; }
-        }
-        byte[] out = Arrays.copyOf(all, n);
-        wipe(all);
-        return out;
+        try {
+            while (true) {
+                if (System.nanoTime() > until) throw new IOException();
+                if (n == all.length) {
+                    // Probe first. Exactly at the limit, do not double the
+                    // buffer or make a second full copy just to find EOF.
+                    int next = in.read();
+                    if (System.nanoTime() > until) throw new IOException();
+                    if (next < 0) { byte[] out = all; all = null; return out; }
+                    if (n == limit) return null;
+                    byte[] more = Arrays.copyOf(all, (int) Math.min(n * 2L, limit));
+                    wipe(all);
+                    all = more;
+                    all[n++] = (byte) next;
+                    continue;
+                }
+                int k = in.read(all, n, all.length - n);
+                if (System.nanoTime() > until || k == 0) throw new IOException();
+                if (k < 0) return Arrays.copyOf(all, n);
+                n += k;
+            }
+        } finally { wipe(all); }
     }
 
     private static void write(Uri u, byte[] b) throws IOException {

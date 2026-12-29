@@ -57,6 +57,10 @@ to test binary reply validation. With OpenJDK 17 or later, run
 and bitmap cleanup on synthetic PDF failures. Check decoding, scrolling, Back,
 background lock and reopening with synthetic files on Android separately.
 
+Run `sh android/ui_shell/tests/streams.sh [scratch-parent]` to check the
+Android import reader against synthetic short, exact-limit, oversized and
+stalled input streams.
+
 Hold an already focused Blood text field to offer Paste. Selecting it
 uses the same toolkit edit path as keyboard paste. The Android shell
 discards the offer when focus, field generation, keyboard mode or lock
