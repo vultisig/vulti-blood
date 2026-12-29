@@ -1,0 +1,27 @@
+// Only the Android host provides ui.android. The shared form tests need no platform host.
+namespace app.fill
+
+fn sheet_size(curve: [u8], sp: f32) -> f32 {
+    let pt = ui.android.scaled_size(curve, sp)
+    // Converting pixels back to dp can round by a fraction at default scale.
+    if std.f32.abs(pt - sp) < 0.001 { sp } else { pt }
+}
+
+fn SheetSizes.change(mut current: SheetSizes, curve: [u8]) -> bool {
+    if curve.len() != 404 { return false }
+    let next = SheetSizes {
+        title: sheet_size(curve, app.look.TITLE)
+        body: sheet_size(curve, app.look.BODY)
+        callout: sheet_size(curve, app.look.CALLOUT)
+        small: sheet_size(curve, app.look.SMALL)
+        action: sheet_size(curve, 15.0)
+    }
+    if current == next { return false }
+    for pt in [next.title, next.body, next.callout, next.small, next.action] {
+        if !std.f32.is_finite(pt) || pt <= 0.0 { return false }
+    }
+    current = next
+    true
+}
+
+pub fn Sheet.scale_text(mut s: Sheet, curve: [u8]) -> bool { s.sizes.change(curve) }

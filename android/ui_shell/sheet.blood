@@ -44,6 +44,7 @@ pub fn Over.wipe(mut o: Over) { if move std.mem.replace(mut o, .Nothing) is .Log
 @derive(Eq) pub enum Step { Quiet, Search, Pieces, Wait, Check { site: str }, Says { text: str }, Choose, Found }
 
 pub struct Sheet {
+    sizes: SheetSizes = SheetSizes {}
     flow: Flow
     takes: Takes
     /// The page's, of a browser; "" in an app.
@@ -338,6 +339,26 @@ pub fn Sheet.waits(s: Sheet) -> bool { s.step == .Wait && s.over.is_none() && s.
 
 // ------------------------------------------------------------- the picture
 
+/// Sp values at Android's default setting match the shared typography.
+/// Android can give each size a different scale.
+@derive(Copy, Eq)
+struct SheetSizes {
+    title: f32 = app.look.TITLE
+    body: f32 = app.look.BODY
+    callout: f32 = app.look.CALLOUT
+    small: f32 = app.look.SMALL
+    action: f32 = 15.0
+}
+
+fn SheetSizes.field_height(f: SheetSizes) -> f32 { std.num.max(56.0, app.look.line_of(f.body) + 32.0) }
+fn SheetSizes.row_height(f: SheetSizes, sites: bool) -> f32 {
+    let h = app.look.line_of(f.body) + 20.0
+    if sites { std.num.max(72.0, h + app.look.line_of(f.callout)) } else { std.num.max(56.0, h) }
+}
+fn SheetSizes.value_height(f: SheetSizes) -> f32 {
+    std.num.max(52.0, 16.0 + app.look.line_of(f.body) + app.look.line_of(f.small))
+}
+
 /// The width of the shared sheet, with less space around it on a narrow
 /// phone. The host subtracts system and keyboard insets first.
 @derive(Copy) struct SheetPanel { width: f32, height: f32, pad: f32, room: f32 }
@@ -371,11 +392,11 @@ pub fn draw_sheet(s: Sheet, wide: f32, high: f32, now: u64, mut v: ui.View<Tap>)
             v.describe_name(title)
             v.scroll(s.scroll_key(), ui.Box { h: .Hug, max_h: p.height }) { mut v =>
                 v.col("inside", ui.Box { gap: 12.0, pad: ui.Insets.all(p.pad) }) { mut v =>
-                    v.text_box("title", title, .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.TITLE, ui.FACE_SEMIBOLD), color: .Some(c.text) }))
+                    v.text_box("title", title, .Fill, .Hug, v.style(ui.Style { font: app.look.font(s.sizes.title, ui.FACE_SEMIBOLD), color: .Some(c.text) }))
                     v.describe_heading()
                     v.col("body", ui.Box { gap: 8.0 }) { mut v => body(s, mut v, c, now, p.room) }
                     app.look.rule(mut v, "edge", c)
-                    if p.stack(s.step == .Choose) {
+                    if s.sizes.action != 15.0 || p.stack(s.step == .Choose) {
                         v.col("foot", ui.Box { gap: 4.0, align: .Center }) { mut v => foot_of(s, mut v, c) }
                     } else {
                         v.row("foot", ui.Box { gap: 8.0, align: .Center, justify: .End }) { mut v => foot_of(s, mut v, c) }
@@ -398,34 +419,43 @@ fn Sheet.title(s: Sheet) -> str {
     }
 }
 
-fn plain(mut v: ui.View<Tap>, key: str, text: str, ink: ui.Color) { app.look.wrap(mut v, key, text, app.look.CALLOUT, ink) }
-fn word(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink, key: str, text: str, on: bool, move m: Tap) { app.look.button(mut v, key, s.t(text), .Word, on, c, move m) }
+fn plain(s: Sheet, mut v: ui.View<Tap>, key: str, text: str, ink: ui.Color) { app.look.wrap(mut v, key, text, s.sizes.callout, ink) }
+fn word(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink, key: str, text: str, on: bool, move m: Tap) {
+    if s.sizes.action == 15.0 { app.look.button(mut v, key, s.t(text), .Word, on, c, move m); return }
+    let st = v.style(ui.Style {
+        font: app.look.font_at(s.sizes.action, ui.FACE_SEMIBOLD, .Center), color: .Some(c.primary)
+        opacity: if on { 1.0 } else { 0.4 }, pad: ui.Insets.xy(0.0, 16.0)
+        press: ui.Press { scale: 0.95, opacity: 0.55 }
+    })
+    if on { v.button_box(key, s.t(text), .Fill, .Hug, st, move m) }
+    else { v.text_box(key, s.t(text), .Fill, .Hug, st); v.describe(ui.DISABLED, ""); v.describe_role(.Button) }
+}
 fn body(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink, now: u64, room: f32) {
     match s.step {
         .Quiet => ()
-        .Says { text } => if text != s.title() { plain(mut v, "text", text, c.soft) }
-        .Choose => plain(mut v, "text", s.t("Get finds the login saved for this site. New login saves one for it."), c.soft)
+        .Says { text } => if text != s.title() { plain(s, mut v, "text", text, c.soft) }
+        .Choose => plain(s, mut v, "text", s.t("Get finds the login saved for this site. New login saves one for it."), c.soft)
         .Search => {
-            plain(mut v, "intro", if s.by.is_some() { s.t("The one you pick is filled here, and its site's logins are offered in this app from now on.") } else { s.with("Saved under another site? Look for it; the one you pick is filled here, and {0} is added to it as an alternate site.", s.site.clone()) }, c.soft)
+            plain(s, mut v, "intro", if s.by.is_some() { s.t("The one you pick is filled here, and its site's logins are offered in this app from now on.") } else { s.with("Saved under another site? Look for it; the one you pick is filled here, and {0} is added to it as an alternate site.", s.site.clone()) }, c.soft)
             v.row("ask", ui.Box {}) { mut v =>
                 v.key(.Enter, ui.Mods {}, .Get)
-                let st = v.style(ui.Style { caret_ink: .Some(c.primary), pad: ui.Insets.xy(16.0, 16.0), radius: 4.0, bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) })
-                v.text_field("site", s.t("Site or name, e.g. northbank"), s.flow.typed, ui.FieldSpec { style: st, h: .Fixed { pt: 56.0 } }) { move change => .Type { change: move change } }
+                let st = v.style(ui.Style { caret_ink: .Some(c.primary), pad: ui.Insets.xy(16.0, 16.0), radius: 4.0, bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line), font: app.look.font(s.sizes.body, ui.FACE_REGULAR) })
+                v.text_field("site", s.t("Site or name, e.g. northbank"), s.flow.typed, ui.FieldSpec { style: st, h: .Fixed { pt: s.sizes.field_height() } }) { move change => .Type { change: move change } }
             }
-            if !s.problem.is_empty() { plain(mut v, "problem", s.problem, c.error) }
+            if !s.problem.is_empty() { plain(s, mut v, "problem", s.problem, c.error) }
             if s.busy { ui.kit.spinner(mut v, "busy", 20.0, c.primary) }
-            else if s.flow.found.is_some() && s.held.is_empty() { plain(mut v, "nothing", s.t("None found. Try the site's name, e.g. northbank."), c.soft) }
+            else if s.flow.found.is_some() && s.held.is_empty() { plain(s, mut v, "nothing", s.t("None found. Try the site's name, e.g. northbank."), c.soft) }
             choices(s, mut v, c, room, true)
         }
         .Pieces => choices(s, mut v, c, room, false)
         .Wait => if s.flow.waiting is .Some(w) {
-            plain(mut v, "who", if w.username.is_empty() { w.site.clone() } else { "${w.site} · ${w.username}" }, c.soft)
-            if w.declined { plain(mut v, "no", s.t("Declined on your other device."), c.text) }
-            else if w.late || w.id.is_empty() { plain(mut v, "late", s.t("No code came. Open Vulti on your other device, press Show code there and type it in."), c.text) }
+            plain(s, mut v, "who", if w.username.is_empty() { w.site.clone() } else { "${w.site} · ${w.username}" }, c.soft)
+            if w.declined { plain(s, mut v, "no", s.t("Declined on your other device."), c.text) }
+            else if w.late || w.id.is_empty() { plain(s, mut v, "late", s.t("No code came. Open Vulti on your other device, press Show code there and type it in."), c.text) }
             else {
-                plain(mut v, "1", s.t("On your other device, press Share."), c.text)
-                plain(mut v, "2", s.t("The code is filled in here."), c.text)
-                plain(mut v, "wait", s.t("Waiting for the code…"), c.soft)
+                plain(s, mut v, "1", s.t("On your other device, press Share."), c.text)
+                plain(s, mut v, "2", s.t("The code is filled in here."), c.text)
+                plain(s, mut v, "wait", s.t("Waiting for the code…"), c.soft)
             }
         }
         .Check { site } => {
@@ -434,34 +464,34 @@ fn body(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink, now: u64, room: f32) {
             match s.says {
                 .None | .Some(.Listed) => v.row("ask", ui.Box { gap: 12.0, align: .Center }) { mut v =>
                     ui.kit.spinner(mut v, "busy", 20.0, c.primary)
-                    app.look.wrap(mut v, "asking", s.with("Asking {0} if this is its app…", at), app.look.CALLOUT, c.soft)
+                    app.look.wrap(mut v, "asking", s.with("Asking {0} if this is its app…", at), s.sizes.callout, c.soft)
                 }
-                .Some(.OtherSigner) => plain(mut v, "says", s.with("{0} has an app with this name, but this copy was signed by someone else. It could be made to steal your password.", at), c.soft)
-                .Some(.NotListed) => plain(mut v, "says", s.with("{0} doesn't say this is its app. Many real apps are missing from their site's list. Fill only if you trust where you got the app.", at), c.soft)
-                .Some(.Unreachable) => plain(mut v, "says", s.with("{0} couldn't be reached to check that this is its app. Fill only if you trust where you got the app.", at), c.soft)
+                .Some(.OtherSigner) => plain(s, mut v, "says", s.with("{0} has an app with this name, but this copy was signed by someone else. It could be made to steal your password.", at), c.soft)
+                .Some(.NotListed) => plain(s, mut v, "says", s.with("{0} doesn't say this is its app. Many real apps are missing from their site's list. Fill only if you trust where you got the app.", at), c.soft)
+                .Some(.Unreachable) => plain(s, mut v, "says", s.with("{0} couldn't be reached to check that this is its app. Fill only if you trust where you got the app.", at), c.soft)
             }
-            if s.by is .Some(b) { app.look.wrap(mut v, "package", b.package, app.look.SMALL, c.soft) }
+            if s.by is .Some(b) { app.look.wrap(mut v, "package", b.package, s.sizes.small, c.soft) }
         }
         .Found => {
             v.col("all", ui.Box {}) { mut v =>
                 for i in 0..s.held.len() { v.col_ix(i, ui.Box {}) { mut v =>
                     let l = s.held[i]
                     if i > 0 { app.look.rule(mut v, "rule", c) }
-                    if l.recent { app.look.say(mut v, "recent", s.t("Recent"), app.look.SMALL, ui.FACE_MEDIUM, c.primary) }
-                    if !l.username.is_empty() { value(mut v, room, "u", s.t("Username"), l.username, s.t("Copy username"), c, .Copy { i, part: .Username }) }
-                    if !l.password.is_empty() { value(mut v, room, "p", s.t("Password"), "••••••••••", s.t("Copy password"), c, .Copy { i, part: .Password }) }
-                    if has_code(l) && !code_of(l, now).is_empty() { value(mut v, room, "c", s.t("One-time code"), "••••••", s.t("Copy one-time code"), c, .Copy { i, part: .Code }) }
+                    if l.recent { app.look.say(mut v, "recent", s.t("Recent"), s.sizes.small, ui.FACE_MEDIUM, c.primary) }
+                    if !l.username.is_empty() { value(s, mut v, room, "u", s.t("Username"), l.username, s.t("Copy username"), c, .Copy { i, part: .Username }) }
+                    if !l.password.is_empty() { value(s, mut v, room, "p", s.t("Password"), "••••••••••", s.t("Copy password"), c, .Copy { i, part: .Password }) }
+                    if has_code(l) && !code_of(l, now).is_empty() { value(s, mut v, room, "c", s.t("One-time code"), "••••••", s.t("Copy one-time code"), c, .Copy { i, part: .Code }) }
                 } }
             }
-            app.look.wrap(mut v, "copied", if s.copied.is_empty() { s.t("A copy leaves the clipboard after a minute.") } else { s.copied.clone() }, app.look.SMALL, c.soft)
+            app.look.wrap(mut v, "copied", if s.copied.is_empty() { s.t("A copy leaves the clipboard after a minute.") } else { s.copied.clone() }, s.sizes.small, c.soft)
         }
     }
 }
-fn value(mut v: ui.View<Tap>, room: f32, key: str, label: str, shown: str, copy: str, c: app.look.Ink, move msg: Tap) {
-    v.row(key, ui.Box { h: .Fixed { pt: 52.0 }, align: .Center }) { mut v =>
+fn value(s: Sheet, mut v: ui.View<Tap>, room: f32, key: str, label: str, shown: str, copy: str, c: app.look.Ink, move msg: Tap) {
+    v.row(key, ui.Box { h: .Fixed { pt: s.sizes.value_height() }, align: .Center }) { mut v =>
         v.col("words", ui.Box { w: .Fill }) { mut v =>
-            app.look.say(mut v, "l", label, app.look.SMALL, ui.FACE_MEDIUM, c.soft)
-            app.look.say(mut v, "v", app.look.fit(mut v, shown, app.look.font(app.look.BODY, ui.FACE_REGULAR), std.num.max(0.0, room - 48.0)), app.look.BODY, ui.FACE_REGULAR, c.text)
+            app.look.say(mut v, "l", label, s.sizes.small, ui.FACE_MEDIUM, c.soft)
+            app.look.say(mut v, "v", app.look.fit(mut v, shown, app.look.font(s.sizes.body, ui.FACE_REGULAR), std.num.max(0.0, room - 48.0)), s.sizes.body, ui.FACE_REGULAR, c.text)
         }
         app.look.copy(mut v, copy, false, c, move msg)
     }
@@ -470,7 +500,7 @@ fn value(mut v: ui.View<Tap>, room: f32, key: str, label: str, shown: str, copy:
 /// The logins to pick from, in the sheet’s single scroll area. `sites`: with the site of each.
 fn choices(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink, room: f32, sites: bool) {
     if s.held.is_empty() { return }
-    let high: f32 = if sites { 72.0 } else { 56.0 }
+    let high: f32 = s.sizes.row_height(sites)
     v.col("rows", ui.Box {}) { mut v =>
         for i in 0..s.held.len() {
             let l = s.held[i]
@@ -480,8 +510,8 @@ fn choices(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink, room: f32, sites: boo
                 v.button_box("do", if sites { "$name, ${l.site}" } else { name.clone() }, .Fill, .Fill, st, .Pick { i })
                 v.col("face", ui.Box { h: .Fill, justify: .Center, pad: ui.Insets.xy(16.0, 0.0) }) { mut v =>
                     v.decorative()
-                    app.look.say(mut v, "one", app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), std.num.max(0.0, room - 32.0)), app.look.BODY, ui.FACE_REGULAR, c.text)
-                    if sites { app.look.say(mut v, "two", app.look.fit(mut v, l.site, app.look.font(app.look.CALLOUT, ui.FACE_REGULAR), std.num.max(0.0, room - 32.0)), app.look.CALLOUT, ui.FACE_REGULAR, c.soft) }
+                    app.look.say(mut v, "one", app.look.fit(mut v, name, app.look.font(s.sizes.body, ui.FACE_REGULAR), std.num.max(0.0, room - 32.0)), s.sizes.body, ui.FACE_REGULAR, c.text)
+                    if sites { app.look.say(mut v, "two", app.look.fit(mut v, l.site, app.look.font(s.sizes.callout, ui.FACE_REGULAR), std.num.max(0.0, room - 32.0)), s.sizes.callout, ui.FACE_REGULAR, c.soft) }
                 }
             }
         }

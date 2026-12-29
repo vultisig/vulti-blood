@@ -195,6 +195,12 @@ fn sheet_turn(mut d: Lying, h: u64, ev: ui.engine.HostEvent, text: [u8]) -> u32 
             } else { d.sheet.over = .Some(.Nothing) }
         }
         d.look.said = true
+    } else if ev.kind == ui.android.EV_TEXT_SCALE {
+        if d.sheet.scale_text(text) {
+            ui.android.cancel(mut d.view.inner.window)
+            d.view.inner.window.invalidate()
+            d.look.said = true
+        }
     } else if ev.kind == ui.android.EV_EDGES {
         if phone_edges(mut d.view.inner.window, mut d.look.edge, text) { d.look.said = true }
     } else {

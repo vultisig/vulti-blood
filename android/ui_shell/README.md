@@ -147,3 +147,13 @@ The share check also simulates an Android file provider replying after
 the share screen was closed. The worker can finish reading the batch,
 but its result must be discarded without opening the app or replacing
 a pending link. Verify that behavior on Android with a slow provider.
+
+The over-app Blood sheet uses the Android text-size curve for headings,
+body text, result rows and actions. At non-default action sizes, the
+actions stack in the panel's scroll area. Text-size changes also cancel
+a tap already in progress. With an assembled Android workspace `$W`, run
+`sh android/ui_shell/tests/sheet-scale.sh "$W" [scratch-parent]` to check
+nonlinear scaling, minimum row heights and malformed curves. On a phone,
+change the system font size while picking a synthetic login or sharing
+a link. Verify long translated actions fit and a held row does not fire
+after the change. Main vault screens still use their shared sizes.
