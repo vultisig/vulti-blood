@@ -1,0 +1,49 @@
+namespace app
+
+test "Open Camera Settings reaches the denied standalone scanners before a vault opens" {
+    for os in [app.os.Os.Android, .Ios, .Mac, .Windows, .Linux] {
+        for check in [false, true] {
+            let s = App.new(app.words.Words.english())
+            let c = ui.Cmds.new<Msg>()
+            s.words.os = os
+            s.screen = if check { .CheckScan } else { .Scanning }
+            s.items.eye.to = .Way
+            s.items.eye.turn = 7
+            s.items.eye.no = .NotAllowed
+            assert !s.open.there() && !s.form_locked()
+            app.items.on(mut s, .CameraSettings { turn: 7 }, mut c)
+            if os == .Linux { assert s.todo.is_empty(); continue }
+            assert s.todo.len() == 1
+            let .Items { work: .CameraSettings { turn } } = s.todo[0] else { assert false; return }
+            assert turn == 7 && s.camera_settings_live(turn)
+            s.items.eye.turn += 1
+            assert !s.camera_settings_live(turn)
+            app.items.on(mut s, .CameraSettings { turn }, mut c)
+            assert s.todo.len() == 1
+        }
+    }
+}
+
+test "Camera settings ignores stale, covered, hidden and undenied scanner taps" {
+    let s = App.new(app.words.Words.english())
+    let c = ui.Cmds.new<Msg>()
+    s.words.os = .Android
+    s.items.eye.to = .Way
+    s.items.eye.no = .NotAllowed
+    app.items.on(mut s, .CameraSettings { turn: 0 }, mut c)
+    s.screen = .Scanning
+    s.window = false
+    app.items.on(mut s, .CameraSettings { turn: 0 }, mut c)
+    s.window = true
+    s.error = "synthetic"
+    app.items.on(mut s, .CameraSettings { turn: 0 }, mut c)
+    s.error = ""
+    for why in [NoEye.None, .NotFound] {
+        s.items.eye.no = why
+        app.items.on(mut s, .CameraSettings { turn: 0 }, mut c)
+    }
+    s.items.eye.no = .NotAllowed
+    s.items.eye.to = .Nothing
+    app.items.on(mut s, .CameraSettings { turn: 0 }, mut c)
+    assert s.todo.is_empty()
+}
