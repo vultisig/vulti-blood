@@ -128,8 +128,11 @@ Run `android/ui_shell/tests/sheet-wake.sh [scratch-parent]` to check that
 waiting AutoFill sheets schedule at most one wake per sheet, even during
 a burst of frames. The same check covers the main view when a short poll
 overtakes a long idle timer. A superseded callback must leave the next
-poll intact. The test uses synthetic events and a recording JVM
-handler with no Android SDK or credentials.
+poll intact. The Activity gives each Blood sheet a separate view ticket
+before attachment. The test checks delayed wake, worker and final replies
+across replacement and closure using a recording JVM handler. Rebuild the
+Java host and Blood library together. On hardware, dismiss and reopen a
+form during a pending reply and check that the new form remains unchanged.
 
 Run `android/ui_shell/tests/worker.sh [scratch-parent]` with the configured Blood compiler and std store to exercise a stalled disk on Linux. The test supplies a synthetic read and a disk-free cleanup job, and checks that the worker can refuse the read while the disk is still busy. If the Blood cache is under the temporary directory, pass a separate scratch parent.
 

@@ -78,7 +78,11 @@ public class FillActivity extends Activity {
         Phone.beside(() -> {
             long n = Phone.sheet(this, a);
             byte[] end = n == 0 ? Phone.given() : null;
-            runOnUiThread(() -> { if (n == 0) over(Phone.parts(end)); else draw(n); });
+            runOnUiThread(() -> {
+                if (n != 0) draw(n);
+                else if (Phone.current(this)) over(Phone.parts(end));
+                else java.util.Arrays.fill(end, (byte) 0);
+            });
         });
     }
 
@@ -88,14 +92,15 @@ public class FillActivity extends Activity {
     }
 
     private void draw(long n) {
-        if (isFinishing() || isDestroyed()) { Phone.forget(n); return; }
+        if (!Phone.current(this)) { Phone.forget(n); return; }
         BloodView v = new BloodView(this, BloodView.Blending.SRGB, BloodView.SurfaceMode.TRANSLUCENT);
         v.setId(2);
-        v.setInitialSnapshot(("sheet\n" + Long.toUnsignedString(n)).getBytes(StandardCharsets.UTF_8));
+        long ticket = Phone.draws(this, v);
+        if (ticket == 0) { Phone.forget(n); return; }
+        v.setInitialSnapshot(("sheet\n" + Long.toUnsignedString(n) + "\n" + Long.toUnsignedString(ticket)).getBytes(StandardCharsets.UTF_8));
         v.setDarkStatusBarIcons(!dark(this));
         v.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         setContentView(v);
-        Phone.draws(this, v);
         // The system may have switched theme while the sheet was opening.
         v.post(() -> Phone.appearance(v, dark(this)));
     }

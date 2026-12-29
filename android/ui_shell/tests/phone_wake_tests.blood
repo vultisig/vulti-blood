@@ -3,6 +3,13 @@ namespace app.phone
 // The recording host accepts idle checks and polls. It refuses a 1 ms
 // request and treats any other post (including a duplicate) as a failure.
 fn asked(what: i32, a: [u8], b: [u8]) -> Option<Vec<u8>> {
+    if what == BESIDE || what == OVER || (what == WAKE && !b.is_empty()) {
+        let ticket = big(0x0102030405060708u64)
+        if what == BESIDE { assert a == big(125) && b == ticket }
+        if what == OVER { assert a == ticket && b == [9u8] }
+        if what == WAKE { assert a == big(400) && b == ticket }
+        return .Some([])
+    }
     assert what == WAKE && a.len() == 16 && b.len() == 0
     let ms: u64 = 0
     let due: u64 = 0
@@ -39,4 +46,12 @@ test "rejected requests and malformed callbacks preserve the full deadline" {
     assert woke(mut next, big(4294967297))
     wake(mut next, 0, 1)
     assert next == 0
+}
+
+
+test "sheet callbacks carry the same owner ticket separately from their payload" {
+    let ticket = 0x0102030405060708u64
+    assert wake_sheet(ticket, 400)
+    assert beside(125, ticket)
+    over(ticket, [9])
 }

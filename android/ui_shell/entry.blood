@@ -111,7 +111,7 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
         let told = std.text.from_utf8_slice(begun) ?? return 0
         let line = told.split("\n")
         // The sheet over another app, which `first` made (sheet_host.blood).
-        if line.len() == 2 && line[0] == "sheet" { return lay(std.num.parse_u64(line[1]) ?? 0) }
+        if line.len() == 3 && line[0] == "sheet" { return lay(std.num.parse_u64(line[1]) ?? 0, std.num.parse_u64(line[2]) ?? 0) }
         if line.len() != 3 || !line[0].starts_with("/") { return 0 }
         let folder: str = line[0].clone()
         let keys = std.sync.Shared.new_mutex<app.phone.Held>(app.phone.Held {})

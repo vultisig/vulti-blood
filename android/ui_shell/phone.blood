@@ -110,7 +110,7 @@ pub fn woke(mut woken: u64, stamp: [u8]) -> bool {
     true
 }
 /// The same for the sheet over another app.
-pub fn wake_sheet(ms: u64) -> bool needs { Java } { asked(WAKE, big(ms), [1]).is_some() }
+pub fn wake_sheet(ticket: u64, ms: u64) -> bool needs { Java } { asked(WAKE, big(ms), big(ticket)).is_some() }
 /// The screen stays on, or no more.
 pub fn awake(on: bool) needs { Java } { let _ = asked(AWAKE, [if on { 1 } else { 0 }], []) }
 /// The short knock under a finger that was held long enough.
@@ -132,9 +132,9 @@ pub fn cards_are(request: [u8], b: [u8]) needs { Java } { let _ = asked(CARDS_AR
 /// What a host says of its apps. Empty: it has no such file. None: no answer.
 pub fn site_file(host: str) -> Option<Vec<u8>> needs { Java } { asked(FILE, std.bytes.of_str(host), []) }
 /// `n` to `blood_phone_call` (RUN) on a thread that may wait, and its answer to the sheet's view as `DONE`.
-pub fn beside(n: u64) needs { Java } { let _ = asked(BESIDE, big(n), []) }
+pub fn beside(n: u64, ticket: u64) -> bool needs { Java } { asked(BESIDE, big(n), big(ticket)).is_some() }
 /// The sheet is over, and this is its answer. SECRET.
-pub fn over(b: [u8]) needs { Java } { let _ = asked(OVER, [], b) }
+pub fn over(ticket: u64, b: [u8]) needs { Java } { let _ = asked(OVER, big(ticket), b) }
 /// `parts` of it: `login`, a site, user name, password and page; `link` and it; `files` and their paths. SECRET: the caller wipes it.
 pub fn handed() -> Option<Vec<u8>> needs { Java } { asked(HANDED, [], []) }
 pub fn frame(all: [str]) -> Vec<u8> {

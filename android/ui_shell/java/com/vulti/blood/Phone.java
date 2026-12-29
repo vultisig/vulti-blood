@@ -112,10 +112,11 @@ final class Phone {
                 case VERSION: return bytes(app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionName);
                 case WAKE: {
                     // Whoever asks is woken: the app's own view, or the sheet over another app.
-                    BloodView v = b.length > 0 ? drawn : view;
+                    SheetTarget target = target(b);
+                    BloodView v = b.length == 0 ? view : target == null ? null : target.view;
                     // JNI wipes the request on return. Only the main view sends a deadline.
                     byte[] stamp = a.length == 16 ? Arrays.copyOfRange(a, 8, 16) : null;
-                    return yes(v != null && main.postDelayed(() -> v.postEvent(WOKE, stamp), read(a).getLong()));
+                    return yes(v != null && main.postDelayed(() -> { if (target == null || drawn == target) v.postEvent(WOKE, stamp); }, read(a).getLong()));
                 }
                 case RING: tell(RANG); return yes(true);
                 case SETTINGS: return yes(go(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.getPackageName(), null))));
@@ -144,11 +145,21 @@ final class Phone {
                 case FILE_OF: return siteFile(text(a));
                 case BESIDE: {
                     long n = read(a).getLong();
-                    BloodView v = drawn;
-                    beside.execute(() -> { long got = blood(RUN, n, null); if (v == null || !v.postEvent(DONE, ByteBuffer.allocate(8).putLong(got).array())) blood(FORGET, got, null); });
+                    SheetTarget target = target(b);
+                    if (target == null) return null;
+                    beside.execute(() -> {
+                        if (drawn != target) { blood(FORGET, n, null); return; }
+                        long got = blood(RUN, n, null);
+                        if (drawn != target || !target.view.postEvent(DONE, ByteBuffer.allocate(8).putLong(got).array())) blood(FORGET, got, null);
+                    });
                     return yes(true);
                 }
-                case OVER: { FillActivity o = over; String[] p = parts(b); main.post(() -> { if (o != null) o.over(p); }); return yes(true); }
+                case OVER: {
+                    SheetTarget target = target(a);
+                    if (target == null) return null;
+                    String[] p = parts(b);
+                    return yes(main.post(() -> { if (drawn == target && current(target.owner)) target.owner.over(p); }));
+                }
                 case HANDED: return handed.getAndSet(null);
                 case CARDS_ARE: return yes(cardAnswer(a, b));
                 case LENT: return sharedFile(read(a).getLong(), b.length == 0);
@@ -199,7 +210,22 @@ final class Phone {
     static byte[] given() { byte[] b = given.get(); given.remove(); return b == null ? new byte[0] : b; }
 
     private static volatile FillActivity over;
-    private static volatile BloodView drawn;
+    // Separate from the native box handle, which is consumed on open.
+    private static final class SheetTarget {
+        final FillActivity owner;
+        final BloodView view;
+        final long ticket;
+        SheetTarget(FillActivity owner, BloodView view, long ticket) {
+            this.owner = owner;
+            this.view = view;
+            this.ticket = ticket;
+        }
+    }
+    private static volatile SheetTarget drawn;
+    private static SheetTarget target(byte[] token) {
+        SheetTarget t = drawn;
+        return t != null && token.length == 8 && read(token).getLong() == t.ticket ? t : null;
+    }
     /** `app.fill`'s links of apps, for as long as the process lives. */
     private static byte[] links;
     // JNI wipes both the input and the returned array after each call.
@@ -215,8 +241,13 @@ final class Phone {
     private static final HashMap<String, String[]> said = new HashMap<>();
 
     static void beside(Runnable r) { beside.execute(r); }
-    static void over(FillActivity a) { over = a; }
-    static void draws(FillActivity a, BloodView v) { if (over == a) drawn = v; }
+    static void over(FillActivity a) { drawn = null; over = a; }
+    static boolean current(FillActivity a) { return over == a && !a.isFinishing() && !a.isDestroyed(); }
+    static synchronized long draws(FillActivity a, BloodView v) {
+        if (!current(a)) return 0;
+        drawn = new SheetTarget(a, v, ++last);
+        return last;
+    }
     static void under(FillActivity a) { if (over == a) { over = null; drawn = null; } }
     static void forget(long n) { blood(FORGET, n, null); }
 
