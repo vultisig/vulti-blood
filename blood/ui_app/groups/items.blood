@@ -648,6 +648,7 @@ pub fn filled(mut s: app.App) {
 
 /// A file of this device's came from another one: its page, if it is on, says so and looks at it.
 pub fn blob_came(mut s: app.App, blob: str) {
+    app.picture_arrived(mut s, blob)
     let .Some(i) = s.file_page() else { return }
     if s.open.contents.entries[i].file is .Some(f) { if f.blob == blob { s.todo.push(.Items { work: .LookAtFile }) } }
 }

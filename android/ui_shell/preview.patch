@@ -64,11 +64,11 @@
 @@ -54,2 +54,3 @@
  fn picture_read(mut s: App, move key: str, kind: View, pdf: bool, move data: Vec<u8>) {
 +    if kind == .PhoneFile { preview_read(mut s, move key, move data); return }
-     if data.is_empty() { no_picture(mut s, key); return }
+     if superseded_picture(mut s, key) { let old = move data; old.zeroize(); return }
 @@ -62,2 +63,6 @@
  fn picture_made(mut s: App, move key: str, kind: View, move a: ui_shell.jobs.Answer) needs { app.host.Host } {
 +    if kind == .PhoneFile {
 +        if !preview_current(s, key) { app.host.wipe(move a); return }
 +        if a is .Pixels { pixels } { preview_pages(mut s, key, pixels.pages) }
 +    }
-     match move a {
+     if superseded_picture(mut s, key) { app.host.wipe(move a); return }

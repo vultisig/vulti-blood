@@ -117,6 +117,40 @@ test "pictures: a card's tiles are cut to four by three, once each; the gallery 
     }
 }
 
+test "pictures: a file arriving during a miss or a pending read refreshes only its visible preview" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        w.send(.Open { id: "0b0b0b02" })
+        w.settle()
+        let blob = std.text.repeat("ab", 32)
+        let key = "peek/$blob"
+        assert w.s.items.pictures.none.contains(key)
+        app.items.blob_came(mut w.s, "another")
+        assert w.s.items.pictures.none.contains(key)
+        app.items.blob_came(mut w.s, blob)
+        assert !w.s.items.pictures.none.contains(key) && w.s.items.pictures.asked.contains(key)
+        // Coalesce arrivals while the read runs. A missed retry without
+        // a further transfer is final, never a per-turn retry loop.
+        app.items.blob_came(mut w.s, blob)
+        app.items.blob_came(mut w.s, blob)
+        assert w.s.items.pictures.arrived.len() == 1
+        w.settle()
+        assert w.s.items.pictures.none.contains(key) && w.s.items.pictures.arrived.is_empty()
+        assert w.s.items.pictures.asked.is_empty()
+        // Retire the page before the answer and suppress late misses.
+        app.items.blob_came(mut w.s, blob)
+        app.items.blob_came(mut w.s, blob)
+        w.send(.Up)
+        let _ = app.pictures_gone(mut w.s)
+        w.settle()
+        assert w.s.items.pictures.arrived.is_empty() && w.s.items.pictures.none.is_empty()
+        assert w.s.items.pictures.fresh.is_empty() && w.s.items.pictures.asked.is_empty()
+        w.s.close()
+    }
+}
+
 test "pictures: one that cannot be shown is not asked for again, and the gallery says so; pixels that do not add up are none" {
     let b = app.items_tests.bench()?
     defer b.end()
