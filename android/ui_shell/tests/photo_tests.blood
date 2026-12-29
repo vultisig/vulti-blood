@@ -21,6 +21,7 @@ struct Eye {
     last: str = "", ending: Vec<Camera> = [], window: u64 = 1
 }
 struct Items {
+    item_camera: Option<u64> = .None
     files: bool = true, picking: bool = false, busy: bool = false
     raw: Vec<Vec<u8>> = [], plain: Vec<Vec<u8>> = [], eye: Eye = Eye {}
     many: bool = false, missed: u64 = 0

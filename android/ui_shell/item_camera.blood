@@ -1,0 +1,134 @@
+// A photograph for a card or an ID belongs to one opening and one
+// unfilled slot. Only the ID path runs the existing PDF417 reader.
+namespace app
+
+@derive(Copy, Eq) pub struct ItemShot {
+    what: Scan, sheet: u64, form: u64, slot: u64, made: u64, turn: u64, ticket: u64 = 0
+}
+
+@derive(Copy, Eq) pub struct ItemRead { owner: ItemShot, worker: bool }
+
+fn item_camera_form(s: App, what: Scan) -> bool {
+    (what == .Card || what == .Id) && s.handset && s.words.os == .Android &&
+    s.window && s.screen == .Unlocked && s.scans(what) && !s.asked_over() &&
+    s.menu == 0 && phone_folder_ready(s)
+}
+
+fn item_camera_owner(s: App, what: Scan) -> Option<ItemShot> {
+    if !item_camera_form(s, what) || s.items.scanning || s.photo_count() >= PHOTOS_MOST { return .None }
+    .Some(ItemShot { what, sheet: s.sheet_no, form: s.items.scan_turn, slot: s.photo_count(),
+        made: s.items.photos_made, turn: s.items.eye.turn })
+}
+
+fn item_camera_begin(mut s: App, owner: ItemShot) {
+    if s.items.eye.to != .Nothing || item_camera_owner(s, owner.what) != .Some(owner) { return }
+    s.items.scan_note = ""
+    s.items.item_camera = .Some(owner)
+    s.items.eye.to = .Form { what: owner.what }
+    let n = s.ask_one(.App, .Photos { most: 1, camera: true }, .Items { wanted: .ItemCamera { owner } })
+    s.items.eye.taking = n
+}
+
+fn item_camera_waiting(s: App, owner: ItemShot) -> bool {
+    s.items.eye.to == (For.Form { what: owner.what }) && s.items.eye.turn == owner.turn && s.items.eye.taking != 0
+}
+
+fn item_camera_opened(mut s: App, owner: ItemShot, move a: ui_shell.jobs.Answer) needs { app.host.Host } {
+    let waiting = item_camera_waiting(s, owner) && s.items.eye.camera.is_none()
+    if !waiting || item_camera_owner(s, owner.what) != .Some(owner) {
+        if waiting { eye_close(mut s) }
+        match move a {
+            .Camera { camera } => { s.items.eye.ending.push(camera); s.todo.push(.Items { work: .Eye }) }
+            x => app.host.wipe(move x)
+        }
+        return
+    }
+    s.items.eye.taking = 0
+    camera_came(mut s, owner.turn, move a)
+}
+
+fn item_shutter_owner(s: App, what: Scan) -> Option<ItemShot> {
+    if s.items.eye.to != (For.Form { what }) { return .None }
+    let .Some(owner) = item_camera_owner(s, what) else { return .None }
+    if s.items.item_camera != .Some(owner) { return .None }
+    let .Some(camera) = s.items.eye.camera else { return .None }
+    let ticket = camera.android_ticket()
+    if ticket == 0 { return .None }
+    .Some(ItemShot { ticket, ..owner })
+}
+
+fn item_shutter(mut s: App, owner: ItemShot) {
+    if s.items.eye.taking != 0 || item_shutter_owner(s, owner.what) != .Some(owner) { return }
+    let n = s.ask_one(.Vault, .Photos { most: 1, camera: true, shutter: owner.ticket }, .Items { wanted: .ItemPicture { owner } })
+    s.items.eye.taking = n
+}
+
+fn item_picture(mut s: App, owner: ItemShot, move a: ui_shell.jobs.Answer) {
+    let .Some(camera) = s.items.eye.camera else { app.host.wipe(move a); return }
+    if !item_camera_waiting(s, owner) || owner.ticket == 0 || camera.android_ticket() != owner.ticket {
+        app.host.wipe(move a); return
+    }
+    let accept = item_shutter_owner(s, owner.what) == .Some(owner)
+    s.items.eye.taking = 0
+    eye_close(mut s)
+    if !accept { app.host.wipe(move a); return }
+    match move a {
+        .Bytes { bytes } => {
+            let b = move bytes
+            if b.is_empty() || b.len() > PICTURE_MOST {
+                b.zeroize()
+                s.error = s.t("The photo could not be taken")
+                return
+            }
+            if owner.what == .Id {
+                s.items.scanning = true
+                s.items.reading_item = .Some(ItemRead { owner, worker: false })
+                s.ask(.Vault, .Read { image: b.clone(), barcodes: true }, .Items { wanted: .ItemDecode { owner } })
+            }
+            new_photo(mut s, move b)
+        }
+        .Cancelled => ()
+        x => { app.host.wipe(move x); s.error = s.t("The photo could not be taken") }
+    }
+}
+
+fn item_camera_hidden(mut s: App) {
+    if s.items.eye.to is .Form { what } { if what == .Id || what == .Card { eye_close(mut s) } }
+    if s.items.reading_item.is_some() {
+        s.items.reading_item = .None
+        s.items.scanning = false
+    }
+}
+
+fn item_read_live(mut s: App, owner: ItemShot, worker: bool) -> bool {
+    if s.items.reading_item != .Some(ItemRead { owner, worker }) { return false }
+    if item_camera_form(s, .Id) && owner.what == .Id && owner.ticket != 0 &&
+        s.items.scanning && s.items.eye.turn == owner.turn + 1 && s.items.eye.to == .Nothing &&
+        s.sheet_no == owner.sheet && s.items.scan_turn == owner.form &&
+        s.items.photos_made == owner.made + 1 && s.photo_count() == owner.slot + 1 { return true }
+    s.items.reading_item = .None
+    s.items.scanning = false
+    false
+}
+
+fn item_decoded(mut s: App, owner: ItemShot, move a: ui_shell.jobs.Answer) {
+    if !item_read_live(mut s, owner, false) { app.host.wipe(move a); return }
+    match move a {
+        .Pixels { pixels } => {
+            s.items.reading_item = .Some(ItemRead { owner, worker: true })
+            let _ = s.start(.Vault, .Items { job: .ItemLicence { owner, pixels: move pixels } })
+        }
+        x => {
+            app.host.wipe(move x)
+            s.items.reading_item = .None
+            s.items.scanning = false
+            s.unread(.Id)
+        }
+    }
+}
+
+fn item_read(mut s: App, owner: ItemShot, move read: ui_shell.picture.Read) needs { app.host.Host } {
+    if !item_read_live(mut s, owner, true) { let r = move read; r.wipe(); return }
+    s.items.reading_item = .None
+    scanned(mut s, .Id, owner.form, .Read { read: move read })
+}

@@ -50,6 +50,21 @@ With Blood 0.0.25 and a workspace `$W` assembled using Android toolkit
 `8b779f47`, run `sh android/ui_shell/tests/motion.sh "$W" [scratch-parent]`
 to check both headless surfaces on Linux.
 
+On an unlocked card or ID form, Take Photo appears while a slot is
+free. It opens the in-app Camera2 preview. The explicit shutter adds
+one photo to the unsaved form. A card still needs manual entry. An
+ID photo can supply a licence barcode through the same reader as
+the picker. The form, opening, slot and request must still match
+when the camera, JPEG, decoded pixels and worker result arrive.
+A hidden Activity loses its pending capture and read.
+
+Run `sh android/ui_shell/tests/item-camera.sh "$W" [scratch-parent]`
+on a fresh assembly. On a device, test with a synthetic ID only.
+Cancel at permission and at preview, rotate, switch away during a
+capture, then reopen the same form. Confirm that a late result never
+fills the new form, a fourth photo hides Take Photo, and removing the
+photo during a pending read prevents a late update.
+
 Scan ID uses the Android decoder to orient the selected photo and limit
 its longer edge to 3200 pixels. A vault worker searches it for a PDF417
 licence barcode with the Blood ZXing reader. The shared form checks the

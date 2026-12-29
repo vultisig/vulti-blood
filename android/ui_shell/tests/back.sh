@@ -33,7 +33,7 @@ namespace app
 const SEARCH: u64 = 0
 @derive(Copy, Eq) enum Screen { Locked, Unlocked, Setup }
 @derive(Copy, Eq) enum Sheet { None, Form }
-@derive(Copy, Eq) enum ItemMsg { NoSearch, PasteCode, TakePhoto, Shutter }
+@derive(Copy, Eq) enum ItemMsg { NoSearch, PasteCode, TakePhoto, Shutter, StartItemCamera { owner: u64 }, ItemShutter { owner: u64 } }
 @derive(Copy, Eq) enum Presence { Visible, Hidden, Deferred }
 @derive(Copy, Eq) enum Msg { Escape, Cancel, PhonePaste, Items { msg: ItemMsg } }
 struct Field { value: str = "" }
@@ -84,7 +84,7 @@ test "Scan Paste is consumed locally and a hidden screen cannot ask for a photo"
     assert m.actions.is_empty() && f.scan_paste
     for presence in [Presence.Hidden, .Deferred] {
         f.presence = presence
-        for msg in [ItemMsg.TakePhoto, .Shutter] {
+        for msg in [ItemMsg.TakePhoto, .Shutter, .StartItemCamera { owner: 1 }, .ItemShutter { owner: 1 }] {
             let c = heard(mut f, .Items { msg }, ui.Cmds<Msg> {})
             assert c.actions.is_empty()
         }
