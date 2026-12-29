@@ -25,13 +25,13 @@ fn say_to(mut d: Droid, move m: Msg) {
 fn App.asked_over(s: App) -> bool { s.covered }
 fn App.is_reading(s: App) -> bool { s.reading }
 struct App { screen: Screen = .Scanning, sheet: Sheet = .None, reading: bool = false, covered: bool = false, typed: Vec<Typed> = [], secure: bool = false, menu: u64 = 0, items: Items = Items {}, open: Open = Open {} }
-struct Had { focus: ui.Id, typing: u32 }
 struct Front {
     presence: Presence = .Visible
     paste: Option<PasteOffer> = .None
     scan_paste: bool = false
     s: App = App {}
     had: Option<Had> = .None
+    back: Option<ui.Id> = .None
     said: bool = false
 }
 struct Droid { view: Surface = Surface {}, front: Front = Front {} }

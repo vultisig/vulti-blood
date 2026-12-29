@@ -233,6 +233,22 @@ fn phone_edges<M>(mut scene: ui.Scene<M>, mut edge: ui.android.Insets, data: [u8
     true
 }
 
+// BloodView sends BLUR with no UP on a cancelled press. It can also
+// send BLUR just before a scroll starts. Give the previous field back
+// once in either case, unless newer input already chose a different one.
+fn phone_touch_focus(mut f: Front, kind: u32, focus: ui.Id) {
+    if kind == ui.engine.EV_DOWN || kind == ui.engine.EV_KEY || kind == ui.android.EV_BACK ||
+        kind == ui.engine.EV_A11Y_ACTION || kind == ui.android.EV_ACCESS_ACTION {
+        f.back = .None
+        f.had = .None
+        return
+    }
+    if (kind != ui.engine.EV_BLUR && kind != ui.engine.EV_SCROLL) || f.back.is_some() { return }
+    let .Some(before) = f.had else { return }
+    if before.focus != focus { f.back = .Some(before.focus) }
+    else { f.had = .None }
+}
+
 fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) -> u32 needs { app.phone.Java, ui.WindowHost, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     d.front.s.now = app.device.Now.seconds()
     if ev.kind == END { d.front.s.end_app(); return 0 }
@@ -298,6 +314,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
         if person_input(d.front.presence, ev) { d.front.touched = app.phone.since_start_ms() }
         if !paste_event(mut d, ev) {
             let start = d.front.finger
+            phone_touch_focus(mut d.front, ev.kind, d.view.inner.window.eph.focus)
             // What a finger does. The view says SCROLL or MOVE only once it has gone further than a tap may.
             if ev.kind == ui.engine.EV_DOWN {
                 // An open menu stays where it opened.
@@ -305,7 +322,6 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
                 d.front.had = .Some(Had { focus: d.view.inner.window.eph.focus, typing: typing_now(d) })
                 d.front.finger = .Some(Finger { a: ev.a, b: ev.b, since: app.phone.since_start_ms() })
             } else if ev.kind == ui.engine.EV_UP || ev.kind == ui.engine.EV_MOVE || ev.kind == ui.engine.EV_SCROLL || ev.kind == ui.engine.EV_BLUR || ev.kind == ui.android.EV_PINCH { d.front.finger = .None }
-            if ev.kind == ui.engine.EV_SCROLL { if d.front.had is .Some(x) { if x.focus != d.view.inner.window.eph.focus && d.front.back.is_none() { d.front.back = .Some(x.focus) } else if d.front.back.is_none() { d.front.had = .None } } }
             if ev.kind == ui.android.EV_PINCH && !d.front.s.items.preview.key.is_empty() {
                 if preview_pinch(mut d.front, d.view.inner.window, ev, text) { d.view.inner.window.invalidate() }
             } else if ev.kind == ui.engine.EV_A11Y_ACTION && ev.mods == ui.engine.A11Y_ACT_SHOW_MENU {
