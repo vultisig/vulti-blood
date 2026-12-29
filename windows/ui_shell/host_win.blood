@@ -30,8 +30,13 @@ const PERSON: u32 = 10
 const TONGUE: u32 = 11
 const BOOT: u32 = 12
 const TRASH: u32 = 13
+const IMAGE_PANEL: u32 = 2
 const SAVE_PANEL: u32 = 4
 const PHOTOS_PANEL: u32 = 5
+
+// A note or emergency picture accepts just one photo. Only the Files
+// importer asks Windows for a multiple-selection dialog.
+fn photo_panel(most: u64) -> u32 { if most > 1 { PHOTOS_PANEL } else { IMAGE_PANEL } }
 
 /// A panel that a person has open. Window zero means its selection is on a worker. SECRET: `bytes`, what is to be saved.
 struct Panel { ticket: u64, window: u64, folder: bool, most: u64, bytes: Option<Vec<u8>>, photos: bool = false, scratch: Vec<u8> = [] }
@@ -40,7 +45,7 @@ struct Panel { ticket: u64, window: u64, folder: bool, most: u64, bytes: Option<
 // photos. Reuse the buffer while the native dialog is still pending.
 fn Panel.prepare(mut p: Panel) {
     if p.scratch.is_empty() {
-        let paths = if p.photos { 20u64 } else { 1u64 }
+        let paths = if p.photos && photo_panel(p.most) == PHOTOS_PANEL { 20u64 } else { 1u64 }
         p.scratch = std.Vec.zeroed_u8(32768 * 3 * paths)
     }
 }
@@ -77,11 +82,10 @@ const FROM: u64 = 1 << 40
 pub layer Windows(root: str, table: std.sync.Shared<std.sync.Mutex<Table>>, panels: std.sync.Shared<std.sync.Mutex<Panels>>, bell: i32, programs: str, line: std.sync.Shared<std.sync.Channel<app.hands_win.Asked>>, desk: std.sync.Shared<std.sync.Mutex<app.hands_win.Desk>>, eye: std.sync.Shared<std.sync.Mutex<app.camera_win.Seen>>): Host needs { app.camera_win.Mf, app.device.Codecs, std.sys.Fs, std.os.Libc, Win32, app.browsers_win.Registry } {
     fn start(move job: ui_shell.jobs.Job) -> u64 {
         match move job {
-            .Open { ask, most } => shown(panels, Win32.panel(match ask.kind { .Any | .Codes => 0, .Folder => 1, .Image => 2, .Csv => 3 }, std.bytes.of_str(ask.message), std.bytes.of_str(ask.button), [], std.bytes.of_str(ask.folder), bell), ask.kind == .Folder, most, .None)
+            .Open { ask, most } => shown(panels, Win32.panel(match ask.kind { .Any | .Codes => 0, .Folder => 1, .Image => IMAGE_PANEL, .Csv => 3 }, std.bytes.of_str(ask.message), std.bytes.of_str(ask.button), [], std.bytes.of_str(ask.folder), bell), ask.kind == .Folder, most, .None)
             .Folder { ask } => shown(panels, Win32.panel(1, std.bytes.of_str(ask.message), std.bytes.of_str(ask.button), [], std.bytes.of_str(ask.folder), bell), true, 0, .None)
             .Save { name, bytes } => shown(panels, Win32.panel(SAVE_PANEL, [], [], std.bytes.of_str(name), [], bell), false, 0, .Some(move bytes))
-            // The released app has no library of photos here: its own panel, for several.
-            .Photos { most } => shown(panels, Win32.panel(PHOTOS_PANEL, [], [], [], [], bell), false, most, .None, true)
+            .Photos { most } => shown(panels, Win32.panel(photo_panel(most), [], [], [], [], bell), false, most, .None, true)
             j => if app.hands_win.is_ours(j) { app.hands_win.start(line, desk, move j) } else { by_desk(root, table, move j) }
         }
     }
