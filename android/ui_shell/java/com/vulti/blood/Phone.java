@@ -81,7 +81,7 @@ final class Phone {
     }
 
     static void shows(BloodView v) { view = v; }
-    static void end(Main a) { if (front == a) { front = null; view = null; } }
+    static void end(Main a) { if (front == a) { front = null; view = null; } cancelPickers(0, a); }
     static boolean tell(int what) { BloodView v = view; return v != null && v.postEvent(what, null); }
 
     private static String text(byte[] b) { return new String(b, StandardCharsets.UTF_8); }
@@ -384,11 +384,15 @@ final class Phone {
     private static final HashMap<Long, byte[]> came = new HashMap<>();
     private static final ArrayList<Long> left = new ArrayList<>();
     private static long last;
-    /** A dialog of the system's is in front, that the person was sent to: leaving the app for it does not lock (`inSystemDialog`). */
-    static volatile boolean away;
 
     private static synchronized byte[] answer(long n) { return came.remove(n); }
-    private static synchronized void leave(long n) { byte[] had = came.remove(n); if (had == null) left.add(n); else wipe(had); }
+    private static synchronized void leave(long n) {
+        byte[] had = came.remove(n);
+        if (had != null) { wipe(had); return; }
+        left.add(n);
+        main.post(() -> cancelPickers(n, null));
+    }
+    private static synchronized boolean abandoned(long n) { return left.remove(n); }
     private static void done(long n, byte[] a) {
         synchronized (Phone.class) { if (left.remove(n)) { wipe(a); return; } came.put(n, a); }
         tell(RANG);
@@ -411,12 +415,10 @@ final class Phone {
             case OPEN: pick(n, new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(b.length == 0 ? "*/*" : text(b)), read(a).getLong()); break;
             case SAVE: {
                 String name = text(a), kind = java.net.URLConnection.guessContentTypeFromName(name);
-                send(n, new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(kind == null ? "application/octet-stream" : kind).putExtra(Intent.EXTRA_TITLE, name), i -> {
-                    try {
-                        if (i == null || i.getData() == null) return said(CANCELLED);
-                        write(i.getData(), b);
-                        return said(SAVED, called(i.getData()), new byte[0]);
-                    } finally { wipe(b); }
+                send(n, new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(kind == null ? "application/octet-stream" : kind).putExtra(Intent.EXTRA_TITLE, name), b, i -> {
+                    if (i == null || i.getData() == null) return said(CANCELLED);
+                    write(i.getData(), b);
+                    return said(SAVED, called(i.getData()), new byte[0]);
                 });
                 break;
             }
@@ -573,29 +575,61 @@ final class Phone {
     // ------------------------------------------------------------- files
 
     private interface Then { byte[] of(Intent i) throws Exception; }
-    private static final HashMap<Integer, Runnable1> waiting = new HashMap<>();
-    private interface Runnable1 { void of(Intent i); }
+    /** The main thread owns the picker while Android has the question.
+     * Only a matching result transfers it to the I/O worker. */
+    private static final class Picker {
+        final Main owner;
+        final long ticket;
+        final byte[] export;
+        final Then then;
+        Picker(Main owner, long ticket, byte[] export, Then then) {
+            this.owner = owner; this.ticket = ticket; this.export = export; this.then = then;
+        }
+        void stop(byte reason) { wipe(export); done(ticket, said(reason)); }
+        void deliver(Intent got) {
+            if (abandoned(ticket)) { wipe(export); return; }
+            if (owner != front) { stop(CANCELLED); return; }
+            byte[] out;
+            try { out = then.of(got); } catch (Exception | OutOfMemoryError e) { out = said(FAILED); }
+            finally { wipe(export); }
+            done(ticket, out);
+        }
+    }
+    private static final HashMap<Integer, Picker> waiting = new HashMap<>();
     private static int asked = 100;
 
-    /** Another app's screen for the person, and what is made of its answer, beside the main thread. */
-    private static void send(long n, Intent i, Then then) {
-        main.post(() -> {
-            Main m = front;
-            int code = ++asked & 0x7fff;
-            if (m == null) { done(n, said(FAILED)); return; }
-            waiting.put(code, got -> beside.execute(() -> {
-                byte[] out;
-                try { out = then.of(got); } catch (Exception | OutOfMemoryError e) { out = said(FAILED); }
-                done(n, out);
-            }));
-            away = true;
-            try { m.startActivityForResult(i, code); } catch (ActivityNotFoundException | SecurityException e) { away = false; waiting.remove(code); done(n, said(FAILED)); }
-        });
+    static boolean picking(Main owner) {
+        for (Picker p : waiting.values()) if (p.owner == owner) return true;
+        return false;
     }
-    static void back(int code, int result, Intent i) {
-        away = false;
-        Runnable1 r = waiting.remove(code);
-        if (r != null) r.of(result == Activity.RESULT_OK ? i : null);
+    private static void cancelPickers(long ticket, Main owner) {
+        for (int code : new ArrayList<>(waiting.keySet())) {
+            Picker p = waiting.get(code);
+            if (p == null || (owner != null ? owner != p.owner : ticket != p.ticket)) continue;
+            waiting.remove(code);
+            p.stop(CANCELLED);
+            try { p.owner.finishActivity(code); } catch (RuntimeException ignored) { /* late results are ignored */ }
+        }
+    }
+    private static void send(long n, Intent i, Then then) { send(n, i, null, then); }
+    private static void send(long n, Intent i, byte[] export, Then then) {
+        Picker p = new Picker(front, n, export, then);
+        if (!main.post(() -> {
+            if (abandoned(n)) { wipe(export); return; }
+            int code = ++asked & 0x7fff;
+            if (p.owner == null || p.owner != front || p.owner.isFinishing() || waiting.containsKey(code)) { p.stop(FAILED); return; }
+            waiting.put(code, p);
+            try { p.owner.startActivityForResult(i, code); }
+            catch (RuntimeException e) { waiting.remove(code); p.stop(FAILED); }
+        })) p.stop(FAILED);
+    }
+    static void back(Main owner, int code, int result, Intent i) {
+        Picker p = waiting.get(code);
+        if (p == null || p.owner != owner) return;
+        waiting.remove(code);
+        if (result != Activity.RESULT_OK || i == null) { p.stop(CANCELLED); return; }
+        try { beside.execute(() -> p.deliver(i)); }
+        catch (RuntimeException e) { p.stop(FAILED); }
     }
 
     private static void pick(long n, Intent how, long most) {

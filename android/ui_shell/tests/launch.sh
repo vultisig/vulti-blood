@@ -32,7 +32,7 @@ class BloodView extends View {
     }
 }
 class Phone {
-    static boolean away;
+    static boolean picking(Main m) { return false; }
     static BloodView view;
     static void hand(String... parts) { throw new AssertionError(); }
 JAVA
@@ -58,6 +58,7 @@ class Activity {
 class Eye { static void stop() {} }
 class Main extends Activity {
     volatile boolean shown;
+    Runnable leave;
     Main(BloodView view) {
 JAVA
 sed -n '/^        view.addOnAttachStateChangeListener(/,/^        });/p; /^        Phone.shows(view);/p' "$src/Main.java" >> "$d/Launch.java"

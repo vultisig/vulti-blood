@@ -76,13 +76,13 @@ public final class Main extends Activity {
     @Override protected void onStop() {
         shown = false;
         Eye.stop();
-        if (!isChangingConfigurations() && !Phone.away) Phone.tell(Phone.HIDDEN);
+        if (!isChangingConfigurations() && leave == null && !Phone.picking(this)) Phone.tell(Phone.HIDDEN);
         super.onStop();
     }
 
     @Override protected void onDestroy() { Phone.end(this); super.onDestroy(); }
 
-    @Override protected void onActivityResult(int code, int result, Intent i) { super.onActivityResult(code, result, i); Phone.back(code, result, i); }
+    @Override protected void onActivityResult(int code, int result, Intent i) { super.onActivityResult(code, result, i); Phone.back(this, code, result, i); }
 
     /** While the person may be at another device: the screen stays on. */
     void awake(boolean on) {
@@ -94,14 +94,12 @@ public final class Main extends Activity {
     void leaveForCamera(Runnable then) {
         if (checkSelfPermission("android.permission.CAMERA") == android.content.pm.PackageManager.PERMISSION_GRANTED) { then.run(); return; }
         leave = then;
-        Phone.away = true;
         requestPermissions(new String[] {"android.permission.CAMERA"}, 2);
     }
     @Override public void onRequestPermissionsResult(int code, String[] what, int[] said) {
         super.onRequestPermissionsResult(code, what, said);
         Runnable then = leave;
         if (code != 2) return;
-        Phone.away = false;
         leave = null;
         if (then != null) then.run();
     }
