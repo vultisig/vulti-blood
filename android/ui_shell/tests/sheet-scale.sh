@@ -44,6 +44,13 @@ test "sheet uses Android nonlinear sizes and grows above the normal touch height
     assert !s.scale_text(curve) && s.sizes.body == 26.0
 }
 
+test "footer controls keep a full touch target at every sp size" {
+    for pt in [8.0f32, 13.0, 15.0, 18.0, 28.0, 32.0] {
+        let sizes = SheetSizes { action: pt }
+        assert app.look.line_of(pt) + 2.0 * sizes.action_pad() >= 48.0
+    }
+}
+
 test "partial or empty scale never resets the sheet" {
     let s = Sheet {}
     let curve: [u8; 404] = [0u8; 404]

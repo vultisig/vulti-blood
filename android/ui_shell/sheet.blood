@@ -355,6 +355,9 @@ fn SheetSizes.row_height(f: SheetSizes, sites: bool) -> f32 {
     let h = app.look.line_of(f.body) + 20.0
     if sites { std.num.max(72.0, h + app.look.line_of(f.callout)) } else { std.num.max(56.0, h) }
 }
+fn SheetSizes.action_pad(f: SheetSizes) -> f32 {
+    std.num.max(16.0, (48.0 - app.look.line_of(f.action)) / 2.0)
+}
 fn SheetSizes.value_height(f: SheetSizes) -> f32 {
     std.num.max(52.0, 16.0 + app.look.line_of(f.body) + app.look.line_of(f.small))
 }
@@ -397,9 +400,9 @@ pub fn draw_sheet(s: Sheet, wide: f32, high: f32, now: u64, mut v: ui.View<Tap>)
                     v.col("body", ui.Box { gap: 8.0 }) { mut v => body(s, mut v, c, now, p.room) }
                     app.look.rule(mut v, "edge", c)
                     if s.sizes.action != 15.0 || p.stack(s.step == .Choose) {
-                        v.col("foot", ui.Box { gap: 4.0, align: .Center }) { mut v => foot_of(s, mut v, c) }
+                        v.col("foot", ui.Box { w: .Fill, gap: 4.0, align: .Center }) { mut v => foot_of(s, mut v, c) }
                     } else {
-                        v.row("foot", ui.Box { gap: 8.0, align: .Center, justify: .End }) { mut v => foot_of(s, mut v, c) }
+                        v.row("foot", ui.Box { w: .Fill, gap: 8.0, align: .Center, justify: .End }) { mut v => foot_of(s, mut v, c) }
                     }
                 }
             }
@@ -421,10 +424,10 @@ fn Sheet.title(s: Sheet) -> str {
 
 fn plain(s: Sheet, mut v: ui.View<Tap>, key: str, text: str, ink: ui.Color) { app.look.wrap(mut v, key, text, s.sizes.callout, ink) }
 fn word(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink, key: str, text: str, on: bool, move m: Tap) {
-    if s.sizes.action == 15.0 { app.look.button(mut v, key, s.t(text), .Word, on, c, move m); return }
+    // Share the row equally and let translations wrap even at default scale.
     let st = v.style(ui.Style {
         font: app.look.font_at(s.sizes.action, ui.FACE_SEMIBOLD, .Center), color: .Some(c.primary)
-        opacity: if on { 1.0 } else { 0.4 }, pad: ui.Insets.xy(0.0, 16.0)
+        opacity: if on { 1.0 } else { 0.4 }, pad: ui.Insets.xy(0.0, s.sizes.action_pad())
         press: ui.Press { scale: 0.95, opacity: 0.55 }
     })
     if on { v.button_box(key, s.t(text), .Fill, .Hug, st, move m) }

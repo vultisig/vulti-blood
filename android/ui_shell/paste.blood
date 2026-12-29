@@ -120,14 +120,47 @@ fn paste_chosen(mut d: Droid, h: u64, now: u64) needs { ui.WindowHost } {
     ui.android.route_text_with(mut d.view.inner.window, mut d.front, key, [], picture_of, heard)
 }
 
+fn paste_size(curve: [u8], current: f32) -> f32 {
+    if curve.len() != 404 { return current }
+    let pt = ui.android.scaled_size(curve, 15.0)
+    if !std.f32.is_finite(pt) || pt <= 0.0 { return current }
+    if std.f32.abs(pt - 15.0) < 0.001 { 15.0 } else { pt }
+}
+
+@derive(Copy) struct PasteFrame { x: f32, y: f32, w: f32, h: f32 }
+
+/// In the area above the keyboard, keep a 48 dp target before allowing
+/// margins. Anchor above the finger when possible and below it otherwise.
+fn paste_frame(wide: f32, high: f32, x: f32, y: f32, measured: f32, line: f32) -> PasteFrame {
+    let dx = std.num.clamp((wide - 48.0) / 2.0, 0.0, 4.0)
+    let dy = std.num.clamp((high - 48.0) / 2.0, 0.0, 4.0)
+    let w = std.num.min(wide - dx * 2.0, std.num.max(120.0, measured + 32.0))
+    let h = std.num.min(high - dy * 2.0, std.num.max(48.0, line + 16.0))
+    let top = if y >= h + 12.0 + dy { y - h - 12.0 } else { y + 12.0 }
+    PasteFrame {
+        x: std.num.clamp(x - w / 2.0, dx, std.num.max(dx, wide - dx - w))
+        y: std.num.clamp(top, dy, std.num.max(dy, high - dy - h))
+        w, h
+    }
+}
+
 fn draw_paste(f: Front, mut v: ui.View<Msg>, c: app.look.Ink) {
     let .Some(p) = f.paste else { return }
-    let x = std.num.clamp(p.x - f.edge.left - 60.0, 4.0, std.num.max(4.0, f.s.w - 124.0))
-    let y = p.y - f.edge.top
-    let top = if y >= 64.0 { y - 60.0 } else { y + 12.0 }
-    v.col("paste", ui.Box { style: v.style(ui.Style { overlay: true }), w: .Fill, h: .Fill, pad: ui.Insets { left: x, top, right: 0.0, bottom: 0.0 } }) { mut v =>
-        let st = v.style(ui.Style { color: .Some(c.word), bg: .Some(c.surface), radius: 8.0, border: .Some(c.line), border_w: 1.0 })
-        v.button_box("use", f.s.t("Paste"), .Fixed { pt: 120.0 }, .Fixed { pt: 48.0 }, st, .PhonePaste)
+    let wide = f.w - f.edge.left - f.edge.right
+    let high = f.h - f.edge.top - f.edge.bottom
+    if wide <= 0.0 || high <= 0.0 { return }
+    let title = f.s.t("Paste")
+    let font = app.look.font_at(f.paste_pt, ui.FACE_SEMIBOLD, .Center)
+    let line = app.look.line_of(f.paste_pt)
+    let r = paste_frame(wide, high, p.x - f.edge.left, p.y - f.edge.top, v.measure_text(title, font), line)
+    let shown = app.look.fit(mut v, title, font, std.num.max(0.0, r.w - 16.0))
+    v.col("paste", ui.Box { style: v.style(ui.Style { overlay: true }), w: .Fill, h: .Fill, pad: ui.Insets { left: r.x, top: r.y, right: 0.0, bottom: 0.0 } }) { mut v =>
+        let st = v.style(ui.Style {
+            font, color: .Some(c.word), bg: .Some(c.surface), radius: 8.0, border: .Some(c.line), border_w: 1.0
+            pad: ui.Insets.xy(0.0, std.num.max(0.0, (r.h - line) / 2.0))
+        })
+        v.button_box("use", shown, .Fixed { pt: r.w }, .Fixed { pt: r.h }, st, .PhonePaste)
         v.describe_role(.MenuItem)
+        v.describe_name(title)
     }
 }
