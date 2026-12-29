@@ -68,8 +68,11 @@ public final class PreviewActivity extends Activity {
     // In-package synthetic host only. BloodView copies the initial bytes.
     // Blood validates the format and owns every label and action.
     void presentPreview(byte[] presentation) {
-        if (!active() || presentation == null || presentation.length == 0 || presentation.length > 398) return;
+        if (!active()) return;
         root.removeAllViews();
+        // A missing or oversized replacement also retires the question.
+        if (presentation == null || presentation.length == 0 || presentation.length > 398)
+            presentation = new byte[]{1}; // neutral Ready fixture
         BloodView view = new BloodView(this, BloodView.Blending.SRGB);
         view.setSaveFromParentEnabled(false);
         view.setSaveEnabled(false);

@@ -40,7 +40,8 @@ Blood view draws each status icon without an Android drawable.
 
 An in-package test host can call `presentPreview(byte[])` on the UI
 thread while the Activity is resumed and focused. Each call creates a
-new view. Use synthetic public text only. The Activity accepts no
+new view. A null, empty or oversized replacement retires the old view
+and displays Ready. Use synthetic public text only. The Activity accepts no
 external intent payload, saves no presentation and reports no choice.
 The Blood decoder also accepts the original single-byte fixture codes.
 
@@ -106,7 +107,7 @@ run the following from the repository root.
 python3 android/ui_shell/tests/native-library.py "$W/libwatch_preview.so"
 ```
 
-For the localized fixture host, SDK 36 produced 102,636 bytes of unsigned
+For the localized fixture host, SDK 36 produced 102,648 bytes of unsigned
 DEX and 931 bytes of linked resources and manifest at minimum API 28.
 The [earlier native checks](../../reports/android/linux-sdk.md) predate
 the localized adapter. These new component measurements exclude the

@@ -76,10 +76,14 @@ public class Lifecycle {
         expect(other, 1);
         host.presentPreview(sample());
         expect(host, 0);
-        other.presentPreview(null);
-        other.presentPreview(new byte[0]);
-        other.presentPreview(new byte[399]);
-        expect(other, 1);
+        for (byte[] invalid : new byte[][]{null, new byte[0], new byte[399]}) {
+            other.presentPreview(sample());
+            BloodView invite = other.content.child;
+            if (invite == null || !java.util.Arrays.equals(invite.initial, sample()))
+                throw new AssertionError("test invitation missing");
+            other.presentPreview(invalid);
+            if (expect(other, 1) == invite) throw new AssertionError("stale question retained");
+        }
         byte[] record = sample();
         other.presentPreview(record);
         BloodView localized = other.content.child;
