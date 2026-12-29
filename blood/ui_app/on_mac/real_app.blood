@@ -30,6 +30,8 @@ fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
             selected = ready_home(own, group)
         }
         let disk = selected ?? return 3
+        let routes = std.sync.Shared.new_mutex<app.places.Mount>(app.places.Mount { active: disk })
+        defer std.sync.Shared.release_mutex<app.places.Mount>(move routes)
         if first { let _ = settings.set_yes("AccessWelcome3", true) }
         let bell = ui_shell.bell.Bell.new()
         let all = std.sync.Shared.new_mutex<app.device_keys.All>(app.device_keys.All.new())
@@ -37,7 +39,7 @@ fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
         defer std.sync.Shared.with_mutex<app.device_keys.All, ()>(all, |mut a: app.device_keys.All| a.wipe())
         let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
         defer std.sync.Shared.release_mutex<app.host.Table>(move table)
-        provide { app.leave.C, app.places.Selected(disk), app.device.Nowhere, app.device.Png, app.device.Untouched, app.device.Wall, app.host.Desk(own.clone(), table), std.sys.Threads.Live, libtailcat.Trust.System, ui_shell.shared.Folder.Live(app.own_name.ACCOUNTS.clone()) } { provide { app.accounts.Beside } {
+        provide { app.leave.C, app.places.Mounted(routes), app.device.Nowhere, app.device.Png, app.device.Untouched, app.device.Wall, app.host.Desk(own.clone(), table), std.sys.Threads.Live, libtailcat.Trust.System, ui_shell.shared.Folder.Live(app.own_name.ACCOUNTS.clone()) } { provide { app.accounts.Beside } {
             let called = ui_shell.words.Words.computer() ?? "Mac"
             let store = app.keys_mac.own()
             let held = app.net_identity.read(store)

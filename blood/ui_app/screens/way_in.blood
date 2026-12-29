@@ -51,6 +51,8 @@ fn App.home_box(s: App) -> ui.Box {
 }
 
 fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    if s.picker.page != .None { draw_vault_picker(s,mut v,c); return }
+    if s.vaults.pending { app.look.hint(mut v,"returning",s.t("Closing…"),c); return }
     let gets = s.gets()
     if gets && s.using_get() { draw_get(s, mut v, true, c); return }
     // As high as the window under the lines that stand over every screen (`fit_height`), and where that is too little it scrolls. RootView.swift:752 to 940: 16 round it, 28 over the mark, 24 under the foot.
@@ -90,10 +92,13 @@ fn brand(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let returning = s.wave.live && s.wave.home && s.wave.back
     let st = v.style(ui.Style { opacity: if returning { 0.0 } else { 1.0 }, transition: .Snap })
     v.col("brand", ui.Box { style: st, gap: 10.0, align: .Center }) { mut v =>
-        let mark = app.sketch.Sketch.new(c, s.dark)
-        mark.welcome(c, s.orbit.seconds)
-        app.sketch.show(mut v, "mark", mark, 320.0, 270.0, s.brand_width())
-        v.decorative()
+        if s.has_main && s.vaults.active != 0 { vault_orbit(s,mut v,c) }
+        else {
+            let mark = app.sketch.Sketch.new(c, s.dark)
+            mark.welcome(c, s.orbit.seconds)
+            app.sketch.show(mut v, "mark", mark, 320.0, 270.0, s.brand_width())
+            v.decorative()
+        }
         // Each letter by itself, 4 after it and less where the face draws two closer: the toolkit spaces letters on Android alone. A reader is told the word, which is not seen.
         v.stack("name", ui.Box { w: .Hug }) { mut v =>
             app.look.say(mut v, "t", "VULTI", 26.0, ui.FACE_BOLD, ui.Color.clear())
@@ -104,7 +109,8 @@ fn brand(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             }
         }
         // Gone with its (?) once that was read.
-        if app.system.has_help(s, .HowItWorks) {
+        if s.vaults.other != 0 { app.look.hint(mut v, "switch", s.t("Tap the other shield or swipe to switch"), c) }
+        else if app.system.has_help(s, .HowItWorks) {
             app.system.hint_help(s, mut v, "about", s.t("A private vault for passwords, files and 2FA codes"), .HowItWorks, c, app.look.SUB, 2.0)
         }
     }

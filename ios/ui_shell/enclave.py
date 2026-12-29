@@ -17,9 +17,9 @@ sub('    version: str\n    keys:', '    version: str\n    drawn: std.sync.Shared
 sub('keys: move keys\n','keys: move keys\n        drawn: std.sync.Shared.new_mutex<u64>(0)\n')
 sub('version: _, keys,','version: _, drawn, keys,')
 sub('std.sync.Shared.with_mutex<app.device_keys.All, ()>', 'std.sync.Shared.release_mutex<u64>(move drawn)\n    std.sync.Shared.with_mutex<app.device_keys.All, ()>')
-sub('    provide { key_shares.System, app.device.Folder(folder)', '''    let mine = std.sync.Shared.new_mutex<u64>(0)
+sub('    provide { key_shares.System, ui_shell.times.Times.Plain, app.places.Mounted(routes)', '''    let mine = std.sync.Shared.new_mutex<u64>(0)
     defer std.sync.Shared.release_mutex<u64>(move mine)
-    provide { key_shares.System, app.device.Folder(folder)''')
+    provide { key_shares.System, ui_shell.times.Times.Plain, app.places.Mounted(routes)''')
 # Worker threads inherit only shareable selectors. Each has a separate
 # authorization slot. Never pass std.Unsafe or an LAContext into spawn.
 services = 'ui_shell.times.Sys, objc.Runtime, objc.BlockSys, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.auth.La, ui_shell.auth.Ends, ui_shell.keychain.Sec, ui_keys.Swift'
@@ -45,18 +45,10 @@ sub('provide { app.net_identity.Paper(folder.clone()) }', 'provide { ui_shell.ke
 sub('app.net_identity.test_store()', 'phone_store()')
 # The native host resolves the entitled app group before opening any vault.
 sub('let scripted = line.len() == 6 && line[5] == "script"', '''let scripted = false
-    if line.len() != 6 || !line[5].starts_with("/") { return 0 }
-    let group = app.places.select_home(line[0], line[5]) ?? return 0''')
+    if line.len() != 6 || !line[5].starts_with("/") { return 0 }''')
 sub('(!scripted && line.len() != 4 && line.len() != 5) || ', '')
-sub('struct Hand { folder:', 'struct Hand { group: app.places.Home, folder:')
-sub('let Hand { folder,', 'let Hand { group, folder,')
-sub('Hand { folder: folder.clone()', 'Hand { group: group.clone(), folder: folder.clone()')
-sub('struct Kept {','struct Kept {\n    group: app.places.Home')
-sub('shared<Kept>(Kept {','shared<Kept>(Kept {\n        group: group.clone()')
-sub('let Kept { way,', 'let Kept { group: _, way,')
-sub('app.device.Folder(folder), objc.DarwinBlockRuntime', 'ui_shell.times.Sys, ui_shell.times.Times.Live, app.places.Selected(group), objc.DarwinBlockRuntime')
-sub('app.device.Folder(folder.clone()) } { s.load()', 'ui_shell.times.Sys, ui_shell.times.Times.Live, app.places.Selected(group) } { s.load()')
-sub('app.device.Folder(folder.clone()), objc.Runtime', 'ui_shell.times.Sys, ui_shell.times.Times.Live, app.places.Selected(k.group.clone()), objc.Runtime')
+sub('let group = app.places.select_home(folder,"$folder/main") ?? return 0', 'let group = app.places.select_home(line[0], line[5]) ?? return 0')
+s=s.replace('ui_shell.times.Times.Plain, app.places.Mounted(', 'ui_shell.times.Sys, ui_shell.times.Times.Live, app.places.Mounted(')
 s=s.replace('phone_store(), phone_store()', 'phone_store(), phone_shared()')
 s+='''
 @export("vulti_ios_storage_ready")

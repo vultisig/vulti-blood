@@ -1,0 +1,40 @@
+namespace app
+
+test "orbit vault plus offers the real Scan and Add flows, Cancel stays locked" {
+    let s = App.new(app.words.Words.english())
+    s.screen = .Locked
+    s.has_main = true
+    s.vaults = app.device.VaultInfo { active: 1 }
+    let w = app.walk.Walk.new(move s,"")
+    assert w.press("Add another vault") == ""
+    assert w.press("Scan") == ""
+    assert w.s.picker.page == .Palette && w.s.picker.scan
+    assert w.press("Violet") == ""
+    assert w.s.picker.colour == 4
+    assert w.press("Cancel") == ""
+    assert w.s.picker.page == .None && w.s.has_main && w.s.screen == .Locked
+    assert w.press("Add another vault") == "" && w.press("Add vault") == ""
+    assert !w.s.picker.scan && w.press("Teal") == ""
+    assert w.press("Done") == ""
+    assert w.s.picker.request == (app.device.VaultAction.Begin { colour: 2 })
+}
+
+test "orbit vault switch requires a locked idle home and honours reduced motion" {
+    let s = App.new(app.words.Words.english())
+    s.screen = .Locked
+    s.has_main = true
+    s.vaults = app.device.VaultInfo { active: 1, other: 2 }
+    s.picker.progress = 0.25
+    s.choose_vault(.Switch)
+    assert s.picker.request == .Status
+    s.still = true
+    s.advance_motion(1000000000)
+    assert s.picker.progress == 1.0
+    s.screen = .Unlocked
+    s.choose_vault(.Switch)
+    assert s.picker.request == .Status
+    s.screen = .Locked
+    let w = app.walk.Walk.new(move s,"")
+    assert w.press("Switch to Teal vault") == ""
+    assert w.s.picker.request == .Switch
+}

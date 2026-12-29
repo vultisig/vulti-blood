@@ -37,6 +37,7 @@ pub fn ask(a: Ask) -> Told needs { ui_shell.shared.Folder } {
 
 /// The disk that is there, with that folder.
 pub layer Beside: app.device.Disk needs { app.device.Disk, ui_shell.shared.Folder } {
+    fn vaults(action: app.device.VaultAction) -> Option<app.device.VaultInfo> { app.device.Disk.vaults(action) }
     fn read(name: str) -> Option<Vec<u8>> { app.device.Disk.read(name) }
     fn write(name: str, bytes: [u8]) -> bool { app.device.Disk.write(name, bytes) }
     fn soon(name: str, bytes: [u8]) -> Option<bool> { app.device.Disk.soon(name, bytes) }

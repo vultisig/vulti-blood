@@ -618,6 +618,7 @@ pub fn draw(s: App, mut v: ui.View<Msg>) { draw_bar(s, mut v, false) }
 fn draw_bar(s: App, mut v: ui.View<Msg>, native: bool) {
     let page_glass = native && !s.path.is_empty() && s.sheet_page().is_none()
     let c = app.look.Ink { page_glass, ..app.look.ink(s.dark) }
+    if s.vaults.active > 1 { c.primary = app.sketch.vault_colour(s.vaults.active,s.dark) }
     v.stack("root", ui.Box { style: v.style(ui.Style { bg: .Some(if native { ui.Color.clear() } else { c.surface }), color: .Some(c.word) }), w: .Fill, h: .Fill }) { mut v =>
         if native {
             let fill = v.style(ui.Style { bg: .Some(c.surface) })

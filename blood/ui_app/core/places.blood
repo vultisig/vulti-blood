@@ -136,8 +136,34 @@ fn clear(root: str) -> bool needs { std.sys.Fs } {
 
 /// Extensions see only the group. A partial move must never look like a new installation.
 pub fn select_home(own: str, group: str) -> Option<Home> needs { std.sys.Fs } {
+    choose_home(own,group,"")
+}
+
+const SECOND: str = "/second-vault"
+const ACTIVE: str = "active-vault"
+
+fn flat_home(own: str, group: str, preferred: str) -> Option<Home> needs { std.sys.Fs } {
+    let choice = preferred.clone()
+    if choice.is_empty() && !absent("$group/$ACTIVE") {
+        let st = try { std.sys.Fs.lstat("$group/$ACTIVE")? } catch { _ => return .None }
+        if !(st.kind is .File) || st.len != 1 { return .None }
+        choice = try { std.sys.Fs.read_text("$group/$ACTIVE")? } catch { _ => return .None }
+        if choice != "0" && choice != "1" { return .None }
+    }
+    if choice != "1" { return .Some(Home { own: own.clone(), group: group.clone() }) }
+    let a = "$own$SECOND"
+    let g = "$group$SECOND"
+    if inode(g) == 0 || !regular("$g/vault.bin") { return .None }
+    if !own.is_empty() && (inode(a) == 0 || inode("$a/slots") == 0 || (!absent("$a/blobs") && inode("$a/blobs") == 0)) { return .None }
+    for name in ["new","removing","unopened"] {
+        if !absent("$g/$name") || (!own.is_empty() && !absent("$a/$name")) { return .None }
+    }
+    .Some(Home { own: own.clone(), group: group.clone(), suffix: SECOND.clone(), private_id: if own.is_empty() { 0 } else { inode(a) }, shared_id: inode(g) })
+}
+
+fn choose_home(own: str, group: str, preferred: str) -> Option<Home> needs { std.sys.Fs } {
     if group.is_empty() { return .None }
-    if clear(group) && clear(own) { return .Some(Home { own: own.clone(), group: group.clone() }) }
+    if clear(group) && clear(own) { return flat_home(own,group,preferred) }
     for root in [own.clone(), group.clone()] {
         if root.is_empty() { continue }
         if inode("$root/homes") == 0 || !absent("$root/homes/removing") { return .None }
@@ -153,6 +179,7 @@ pub fn select_home(own: str, group: str) -> Option<Home> needs { std.sys.Fs } {
         choice = raw.trim().clone()
         if choice != "0" && choice != "1" { return .None }
     }
+    if !preferred.is_empty() { choice = preferred.clone() }
     let found: Option<Home> = .None
     for n in ["0", "1"] {
         let suffix = "/homes/$n"
@@ -180,13 +207,14 @@ fn Home.live(h: Home) -> bool needs { std.sys.Fs } {
     let g = h.group
     let a = h.own
     let tail = h.suffix
+    if tail == SECOND && (!clear(g) || !clear(a)) { return false }
     if inode("$g$tail") != h.shared_id || !absent("$g/homes/removing") || !absent("$g$tail/removing") { return false }
     a.is_empty() || (inode("$a$tail") == h.private_id && absent("$a/homes/removing") && absent("$a$tail/removing"))
 }
 
 /// Only vault-owned paths move. App preferences and device identity stay at the roots.
 fn Home.roots(h: Home, name: str) -> Option<(str, str)> needs { std.sys.Fs } {
-    if !h.live() || name == "homes" || name.starts_with("homes/") || name == "front" { return .None }
+    if !h.live() || name == "homes" || name.starts_with("homes/") || name == "front" || name == ACTIVE || name == "main/active-vault" || name == "second-vault" || name.starts_with("second-vault/") || name.starts_with("main/second-vault") { return .None }
     if h.suffix.is_empty() { return .Some((h.own.clone(), h.group.clone())) }
     let local = name == "slots" || name.starts_with("slots/") || name == "blobs" || name.starts_with("blobs/") || name == "no-vault"
     let own = if local && !h.own.is_empty() { "${h.own}${h.suffix}" } else { h.own.clone() }

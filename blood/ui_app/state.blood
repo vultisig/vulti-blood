@@ -114,6 +114,7 @@ pub const FIELDS: u64 = 8
 
 pub enum Msg {
     // The way in.
+    OrbitVault { choice: VaultChoice }
     AskCreate
     AskUnlock
     Scan
@@ -292,6 +293,8 @@ pub const MENU_UPLOAD: u8 = 10
 pub const MENU_FACTOR: u8 = 6
 
 pub struct App {
+    vaults: app.device.VaultInfo = app.device.VaultInfo {}
+    picker: VaultPicker = VaultPicker {}
     words: app.words.Words
     /// Identity of draw_bar's root stack. Mobile hosts wrap it in safe-area
     /// stacks, which participate in every descendant's focus key.
@@ -1116,6 +1119,7 @@ fn App.fit_list(mut s: App) {
 
 fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     match move msg {
+        .OrbitVault { choice } => s.choose_vault(choice)
         .AskCreate => { if s.has_main || s.open.there() { return }; s.stop(); s.screen = .VaultName { create: true } }
         .AskUnlock => {
             if s.open.there() { return }
@@ -1137,7 +1141,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             if s.choosing_setup() && devices == s.setup_choice && devices >= 1 && devices <= 3 { s.devices = devices }
         }
         .Submit => submit(mut s, mut c),
-        .Done => { s.stop(); empty(mut s.fields[GET]); s.rest() }
+        .Done => { s.picker.page = .None; s.stop(); empty(mut s.fields[GET]); s.rest() }
         .Get => get_pressed(mut s, false),
         .Pick { n } => { s.hide(); s.picked = .Some(n); s.todo.push(.Items { work: .CodePicked }) }
         .NotPicked => { s.hide(); s.picked = .None }
@@ -1221,6 +1225,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .PageDone => { while !s.path.is_empty() { s.up() } }
         .Find => { s.path = []; s.finding = true; c.focus(s.search_id()) }
         .Escape => {
+            if s.picker.page != .None { s.picker.page = .None; return }
             if s.menu != 0 || s.items.rows.menu.is_some() { s.dismiss_menu(mut c) }
             else if s.sheet != .None { cancel(mut s) }
             else if !s.path.is_empty() { s.up() }

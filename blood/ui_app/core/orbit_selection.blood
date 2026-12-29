@@ -1,0 +1,191 @@
+namespace app.places
+
+pub struct Switch { before: Home, after: Home }
+fn same_home(a: Home, b: Home) -> bool {
+    a.suffix == b.suffix && a.own == b.own && a.group == b.group &&
+    a.shared_id == b.shared_id && a.private_id == b.private_id
+}
+fn unheld(group: str) -> bool needs { std.sys.Fs } {
+    let dir = "$group/homes/holds"
+    if absent(dir) { return true }
+    if inode(dir) == 0 { return false }
+    try { std.sys.Fs.list(dir)?.is_empty() } catch { _ => false }
+}
+
+// An extension can keep a pinned view but cannot initiate a home change.
+pub fn Home.other(h: Home) -> Option<Switch> needs { std.sys.Fs } {
+    if h.own.is_empty() || h.group.is_empty() || !h.live() { return .None }
+    let number = match h.suffix { "" | "/homes/0" => "1", "/second-vault" | "/homes/1" => "0", _ => return .None }
+    let current = select_home(h.own,h.group)?
+    if !same_home(h,current) || !unheld(h.group) { return .None }
+    let next = choose_home(h.own,h.group,number)?
+    if !next.complete() || next.suffix == h.suffix { return .None }
+    .Some(Switch { before: h.clone(), after: next })
+}
+
+// New panels see the changed front. An operation already started keeps its own
+// Home value. Never redirect an existing Disk provider by changing its paths.
+pub fn Switch.commit_locked(move change: Switch) -> Option<Home> needs { std.sys.Fs, std.os.Libc } {
+    let group = change.before.group
+    let marker = change.before.marker()
+    let guard = try { std.sys.Fs.try_lock_path("$group/$marker")? } catch { _ => return .None }
+    let .Some(lock) = move guard else { return .None }
+    defer std.sys.Fs.Lock.release(move lock)
+    let checked = change.before.other()?
+    if !same_home(checked.after,change.after) { return .None }
+    let value = if checked.after.second() { "1" } else { "0" }
+    try { std.os.save_atomic("$group/$marker",std.bytes.of_str(value))? } catch { _ => return .None }
+    let now = select_home(change.before.own,group)?
+    if !same_home(now,checked.after) { return .None }
+    .Some(now)
+}
+
+fn Home.second(h: Home) -> bool { h.suffix == SECOND || h.suffix == "/homes/1" }
+fn Home.marker(h: Home) -> str { if h.suffix.starts_with("/homes/") { "front" } else { ACTIVE.clone() } }
+fn Home.complete(h: Home) -> bool needs { std.sys.Fs } {
+    let a = "${h.own}${h.suffix}"
+    let g = "${h.group}${h.suffix}"
+    h.live() && regular("$g/vault.bin") && (h.own.is_empty() || inode("$a/slots") != 0)
+}
+
+const COLOURS: [str; 8] = ["red","teal","blue","violet","magenta","gold","green","grey"]
+fn Home.colour(h: Home) -> u8 needs { std.sys.Fs } {
+    let fallback: u8 = if h.second() { 2 } else { 1 }
+    if h.suffix.is_empty() { return fallback }
+    let path = "${h.group}${h.suffix}/home.json"
+    let text = try {
+        let st = std.sys.Fs.lstat(path)?
+        if !(st.kind is .File) || st.len > 2048 { return fallback }
+        std.sys.Fs.read_text(path)?
+    } catch { _ => return fallback }
+    for i in 0..8 { if text.contains("\"${COLOURS[i]}\"") { return i.to_u8()+1 } }
+    fallback
+}
+
+/// Set up a sibling without publishing it. A cancelled setup may reuse only
+/// its own empty slot directory. Never replace a prior vault or its slots.
+fn Home.prepare(h: Home, colour: u8) -> Option<Home> needs { std.sys.Fs, std.os.Libc } {
+    if colour < 1 || colour > 8 || colour == h.colour() || !h.complete() || !unheld(h.group) { return .None }
+    let suffix = match h.suffix { "" => SECOND.clone(), "/homes/0" => "/homes/1", "/homes/1" => "/homes/0", _ => return .None }
+    let (a,g) = ("${h.own}$suffix","${h.group}$suffix")
+    let marker = h.marker()
+    let guard = try { std.sys.Fs.try_lock_path("${h.group}/$marker")? } catch { _ => return .None }
+    let .Some(lock) = move guard else { return .None }
+    defer std.sys.Fs.Lock.release(move lock)
+    if !same_home(h,select_home(h.own,h.group)?) { return .None }
+    try {
+        if absent(a) && absent(g) {
+            std.sys.Fs.create_dir_mode(a,0o700)?
+            std.sys.Fs.create_dir_mode("$a/slots",0o700)?
+            std.sys.Fs.create_dir_mode(g,0o700)?
+        } else {
+            if inode(a) == 0 || inode(g) == 0 || inode("$a/slots") == 0 || !regular("$g/home.json") ||
+               !absent("$g/vault.bin") || !std.sys.Fs.list("$a/slots")?.is_empty() { return .None }
+            for leaf in ["removing","new","unopened"] { if !absent("$a/$leaf") || !absent("$g/$leaf") { return .None } }
+        }
+        let tint = COLOURS[colour.to_u64()-1]
+        let json = "{\"v\":1,\"colour\":\"$tint\"}"
+        std.os.save_atomic("$g/home.json",std.bytes.of_str(json))?
+    } catch { _ => return .None }
+    .Some(Home { own: h.own.clone(), group: h.group.clone(), suffix, private_id: inode(a), shared_id: inode(g) })
+}
+
+/// Only the foreground app owns this selector. A running extension uses
+/// Selected throughout its request, including while the app changes vaults.
+pub struct Mount { active: Home, previous: Option<Home> = .None }
+fn Mount.info(m: Mount) -> app.device.VaultInfo needs { std.sys.Fs } {
+    let active = m.active.colour()
+    if m.previous.is_some() { return app.device.VaultInfo { active, pending: true } }
+    let other = if m.active.other() is .Some(change) { change.after.colour() } else { 0 }
+    app.device.VaultInfo { active, other }
+}
+fn Mount.route(mut m: Mount, action: app.device.VaultAction) -> Option<app.device.VaultInfo> needs { std.sys.Fs, std.os.Libc } {
+    if m.active.own.is_empty() || m.active.group.is_empty() || !m.active.live() { return .None }
+    match action {
+        .Status => ()
+        .Begin { colour } => {
+            if m.previous.is_some() { return .None }
+            let next = m.active.prepare(colour)?
+            m.previous = .Some(m.active.clone())
+            m.active = next
+        }
+        .Finish | .Cancel => {
+            let original = m.previous.clone()?
+            if m.active.complete() {
+                let change = original.other()?
+                if !same_home(change.after,m.active) { return .None }
+                m.active = change.commit_locked()?
+            } else {
+                if action != .Cancel || !same_home(original,select_home(original.own,original.group)?) { return .None }
+                m.active = original
+            }
+            m.previous = .None
+        }
+        .Switch => {
+            if m.previous.is_some() { return .None }
+            let change = m.active.other()?
+            m.active = change.commit_locked()?
+        }
+    }
+    .Some(m.info())
+}
+fn snapshot(routes: std.sync.Shared<std.sync.Mutex<Mount>>) -> Home {
+    std.sync.Shared.with_mutex<Mount, Home>(routes, |mut m: Mount| -> Home { m.active.clone() })
+}
+pub layer Mounted(routes: std.sync.Shared<std.sync.Mutex<Mount>>): app.device.Disk needs { std.sys.Fs, std.os.Libc, ui_shell.times.Times } {
+    fn vaults(action: app.device.VaultAction) -> Option<app.device.VaultInfo> {
+        std.sync.Shared.with_mutex<Mount, Option<app.device.VaultInfo>>(routes, |mut m: Mount| -> Option<app.device.VaultInfo> { m.route(action) })
+    }
+    fn read(name: str) -> Option<Vec<u8>> {
+        let (a, g) = snapshot(routes).roots(name)?
+        provide { Two(a, g) } { app.device.Disk.read(name) }
+    }
+    fn write(name: str, bytes: [u8]) -> bool {
+        let (a, g) = snapshot(routes).roots(name) ?? return false
+        provide { Two(a, g) } { app.device.Disk.write(name, bytes) }
+    }
+    fn soon(name: str, bytes: [u8]) -> Option<bool> {
+        let (a, g) = snapshot(routes).roots(name) ?? return .Some(false)
+        provide { Two(a, g) } { app.device.Disk.soon(name, bytes) }
+    }
+    fn settled(folder: str) -> bool {
+        let (a, g) = snapshot(routes).roots(folder) ?? return false
+        provide { Two(a, g) } { app.device.Disk.settled(folder) }
+    }
+    fn remove(name: str) {
+        let (a, g) = snapshot(routes).roots(name) ?? return
+        provide { Two(a, g) } { app.device.Disk.remove(name) }
+    }
+    fn names(folder: str) -> Vec<str> {
+        let (a, g) = snapshot(routes).roots(folder) ?? return []
+        provide { Two(a, g) } { app.device.Disk.names(folder) }
+    }
+    fn changed(name: str) -> u64 {
+        let (a, g) = snapshot(routes).roots(name) ?? return 0
+        provide { Two(a, g) } { app.device.Disk.changed(name) }
+    }
+    fn alone(name: str, f: || -> ()) {
+        let (a, g) = snapshot(routes).roots(name) ?? return
+        provide { Two(a, g) } { app.device.Disk.alone(name) { f() } }
+    }
+    fn half_made(now: u64) -> Vec<str> {
+        let (a, g) = snapshot(routes).roots("slots") ?? return []
+        provide { Two(a, g) } { app.device.Disk.half_made(now) }
+    }
+    fn one_time(names: [str]) {
+        let there: Vec<str> = []
+        let newest: i64 = 0
+        for n in names {
+            let (a, g) = snapshot(routes).roots(n) ?? return
+            let (root, at) = place(a, g, n) ?? continue
+            let path = "$root/$at"
+            let ns = try { std.sys.Fs.stat(path)?.modified.ns } catch { _ => continue }
+            newest = std.num.max(newest, ns)
+            there.push(path)
+        }
+        for path in there { let _ = ui_shell.times.Times.set(path, newest) }
+    }
+    fn given(path: str) -> app.device.Given { app.device.given_there(path) }
+    fn given_bytes(path: str, most: u64) -> Option<Vec<u8>> { app.device.given_whole(path, most) }
+    fn package(path: str) -> Option<bool> { ui_shell.times.Times.package(path) }
+}

@@ -1,0 +1,94 @@
+namespace app
+
+@derive(Copy, Eq) pub enum VaultChoice { Add, Pick { scan: bool }, Tint { colour: u8 }, Begin, Switch, Back }
+@derive(Copy, Eq) pub enum VaultPage { None, Another, Palette }
+pub struct VaultPicker {
+    page: VaultPage = .None
+    scan: bool = false
+    colour: u8 = 2
+    request: app.device.VaultAction = .Status
+    began: u64 = 0
+    progress: f32 = 1.0
+    unread: u64 = 0
+}
+fn VaultPicker.advance(mut p: VaultPicker, now: u64) {
+    if p.progress >= 1.0 { return }
+    if p.began == 0 || now < p.began { p.began = now }
+    p.progress = std.num.min(1.0,(now-p.began).to_f32()/300000000.0)
+}
+fn App.choose_vault(mut s: App, choice: VaultChoice) {
+    if s.screen != .Locked || s.open.there() || s.vaults.pending || !s.has_main || s.vaults.active == 0 ||
+        s.sheet != .None || s.menu != 0 || s.using_get() || s.picker.request != .Status { return }
+    match choice {
+        .Add => {
+            if s.vaults.other != 0 || s.picker.page != .None { return }
+            s.picker.page = .Another
+        }
+        .Pick { scan } => {
+            if s.picker.page != .Another { return }
+            s.picker.scan = scan
+            s.picker.page = .Palette
+        }
+        .Tint { colour } => {
+            if s.picker.page != .Palette || colour < 2 || colour > 8 { return }
+            s.picker.colour = colour
+            return
+        }
+        .Begin => {
+            if s.picker.page != .Palette || s.vaults.other != 0 { return }
+            s.picker.request = .Begin { colour: s.picker.colour }
+            return
+        }
+        .Switch => {
+            if s.picker.page != .None || s.vaults.other == 0 || s.picker.progress < 1.0 { return }
+            s.picker.request = .Switch
+            return
+        }
+        .Back => s.picker.page = if s.picker.page == .Palette { .Another } else { .None }
+    }
+    s.picker.began = 0
+    s.picker.progress = if s.still || s.picker.page == .None { 1.0 } else { 0.0 }
+}
+
+fn App.vault_due(s: App) -> bool {
+    s.picker.request != .Status || (s.vaults.pending && (s.has_main || s.screen == .Locked) && s.error.is_empty())
+}
+
+/// A gesture can arrive during the tail of Lock. Wait for its save, workers,
+/// panels and any active sync. Do not redirect an old completion to a new disk.
+fn App.vault_turn(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link, app.Worker } {
+    if !s.vault_due() { return }
+    if s.vaults.pending && s.has_main {
+        if app.device.Disk.vaults(.Finish) is .Some(info) { s.vaults = info }
+        else { s.error = s.t("Could not select this vault. Try again.") }
+        return
+    }
+    if s.screen != .Locked || s.open.there() || s.sheet != .None || s.menu != 0 || s.using_get() {
+        s.picker.request = .Status
+        return
+    }
+    if s.out != 0 || !s.jobs.is_empty() || !s.running.is_empty() || s.old_waits() || s.saving() || app.Worker.stuck() ||
+       s.own.wait || !s.todo.is_empty() || s.flow.on() || !s.left.is_empty() || !s.asks.is_empty() ||
+       !s.sharing.links.is_empty() || app.sharing.waits(s) { return }
+    let action = if s.vaults.pending { app.device.VaultAction.Cancel } else { s.picker.request }
+    s.picker.request = .Status
+    let unread = s.sharing.unsynced+s.sharing.news
+    let scan = s.picker.scan
+    let .Some(info) = app.device.Disk.vaults(action) else {
+        s.error = s.t("Could not select this vault. Try again.")
+        return
+    }
+    app.auto.end_all(mut s)
+    s.close()
+    s.drop_check()
+    s.sharing.auto = app.auto.Auto {}
+    s.sharing.ship = .None
+    s.synced_at = 0
+    s.sharing.unsynced = 0
+    s.sharing.news = 0
+    s.notice = ""
+    s.picker = VaultPicker { unread, progress: if action == .Switch && !s.still { 0.0 } else { 1.0 } }
+    s.load()
+    s.vaults = info
+    if info.pending { s.screen = if scan { .Scanning } else { .VaultName { create: true } } }
+}

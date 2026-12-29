@@ -79,7 +79,7 @@ fn App.end_search(mut s: App, mut c: ui.Cmds<Msg>) {
 enum Focus { Other, Home, Vault, Unlock, Scan, Get, Add, Inbox, Settings, Search }
 
 fn App.focus_scene(s: App) -> Focus {
-    if s.items.eye.sheet().is_some() || s.big { return .Other }
+    if s.picker.page != .None || s.items.eye.sheet().is_some() || s.big { return .Other }
     if s.screen == .Unlocked && !s.path.is_empty() {
         if s.path.len() == 1 && s.path[0] == .Settings && s.sheet == .None { return .Settings }
         return .Other
@@ -203,8 +203,8 @@ fn App.help_moves(s: App) -> bool {
 fn App.motion_active(s: App) -> bool { s.home_moves() || s.intro_moves() || s.help_moves() || s.wave.live }
 
 fn App.advance_motion(mut s: App, now: u64) {
-    if s.still { s.wave.live = false; return }
-    if s.home_moves() { s.orbit.step(now) }
+    if s.still { s.wave.live = false; s.picker.progress = 1.0; return }
+    if s.home_moves() { s.orbit.step(now); s.picker.advance(now) }
     if s.intro_moves() {
         s.lesson.advance(s.intro(),now)
         if s.lesson.part == .Sync && s.lesson.seconds >= 1.25 { s.sync_pulse = false }
