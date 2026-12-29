@@ -142,3 +142,24 @@ test "Linux camera permission denial is distinct from missing hardware and aband
     desk.with_mutex { mut d => finished_camera(mut d, 3, true, .Denied) }
     assert taken(desk, 3).is_none() && desk.with_mutex({ mut d => d.left.is_empty() })
 }
+
+test "Linux MJPEG preview clears its last frame after malformed camera data" {
+    let desk = std.sync.Shared.new_mutex<Desk>(Desk { eye: Feed { ticket: 7 } })
+    defer std.sync.Shared.release_mutex<Desk>(move desk)
+    defer stop_cameras(desk)
+    let f = app.camera_linux.Format { w: 2, h: 2, stride: 0, range: .Full601, order: .Mjpeg }
+    let im = image.Image { w: 2, h: 2, pixels: std.Vec.zeroed_u8(16) }
+    defer im.pixels.zeroize()
+    let jpeg = image.jpeg_encode_420(im, 90)?
+    defer jpeg.zeroize()
+    provide { std.sys.Clock.Live, std.os.Libc, Live(desk, 7, .None, zxing.Reader.new()) } {
+        app.camera_linux.Viewer.receive(f, jpeg)
+        assert desk.with_mutex({ mut d => d.eye.preview.is_some() && d.eye.frame.is_some() })
+        desk.with_mutex { mut d => d.eye.next = 0 }
+        app.camera_linux.Viewer.receive(f, jpeg[0..4])
+        assert app.camera_linux.Viewer.cancelled()
+        assert preview(desk, 7) is .Failed
+        assert shot(desk, 7) is .No
+        assert desk.with_mutex({ mut d => d.eye.preview.is_none() && d.eye.frame.is_none() })
+    }
+}

@@ -6,7 +6,7 @@ int main(void) {
     assert(!vulti_camera_open(10));
     assert(vulti_camera_open(0));
     assert(!vulti_camera_open(1));
-    assert(!vulti_camera_format(4, info, 5));
+    assert(!vulti_camera_format(5, info, 5));
     assert(!vulti_camera_format(0, info, 4));
     assert(vulti_camera_format(0, info, 5) == 709 && !info[3]);
     assert(vulti_camera_buffers(4) == 2);
@@ -43,5 +43,12 @@ int main(void) {
     side = 2;
     assert(vulti_camera_format(0, info, 5) == 601 && info[3] == 1);
     assert(vulti_camera_close());
+    vulti_camera_route();
+    assert(vulti_camera_fixture(2, 0, frame, 6));
+    assert(vulti_camera_open(0));
+    assert(!vulti_camera_format(0, info, 5));
+    assert(vulti_camera_format(4, info, 5) == 601 && !info[2] && info[4] == 4);
+    assert(vulti_camera_close());
+    assert(vulti_camera_route() == 10);
     return 0;
 }

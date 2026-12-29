@@ -41,7 +41,11 @@ struct Session { mapped: u64 = 0, slots: [u64; 4] = [0; 4], requested: bool = fa
 
 /// Return the number of bytes through the final pixel, including any inter-row padding.
 fn span(f: Format) -> Option<u64> {
-    if !valid_size(f.w, f.h) || f.stride < f.w * 2 || f.stride > MAX_BYTES / f.h { return .None }
+    if !valid_size(f.w, f.h) { return .None }
+    // A JPEG has variable length and no line stride. The shortest
+    // possible envelope is SOI followed by EOI.
+    if f.order == .Mjpeg { return .Some(4) }
+    if f.stride < f.w * 2 || f.stride > MAX_BYTES / f.h { return .None }
     .Some((f.h - 1) * f.stride + f.w * 2)
 }
 
@@ -52,17 +56,19 @@ fn capture(mut s: Session) -> End needs { Video, Viewer } {
     if count == 0 { return .Failed }
     s.requested = true
     if count < 2 || count > BUFFERS { return .Unsupported }
+    let capacity = n
     for i in 0..count {
         if Viewer.cancelled() { return .Stopped }
         let size = Video.length(i)
         if size < n || size > MAX_BYTES { return .Unsupported }
         if !Video.map_buffer(i, size) { return .Failed }
+        if f.order == .Mjpeg { capacity = std.num.max(capacity, size) }
         s.slots[i] = size
         s.mapped += 1
         if !Video.queue(i) { return .Failed }
     }
     if Viewer.cancelled() { return .Stopped }
-    let room = std.Vec.zeroed_u8(n)
+    let room = std.Vec.zeroed_u8(capacity)
     defer room.zeroize()
     if !Video.start() { return .Failed }
     s.streaming = true
@@ -81,10 +87,11 @@ fn capture(mut s: Session) -> End needs { Video, Viewer } {
                     misses += 1
                     continue
                 }
-                if !Video.copy_frame(index, mut room) || !Video.queue(index) { return .Failed }
+                let bytes = if f.order == .Mjpeg { used } else { n }
+                if !Video.copy_frame(index, mut room[0..bytes]) || !Video.queue(index) { return .Failed }
                 if Viewer.cancelled() { return .Stopped }
-                Viewer.receive(f, room)
-                std.mem.volatile_zero(mut room)
+                Viewer.receive(f, room[0..bytes])
+                std.mem.volatile_zero(mut room[0..bytes])
                 misses = 0
             }
         }
