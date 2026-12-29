@@ -18,8 +18,8 @@ fixture byte. No Android view state or Blood snapshot is restored.
 | 4 | Code sent |
 | 5 | No wrist sensor |
 
-Both decision buttons discard the synthetic request and show Ready. The
-other screens illustrate status only. Nothing connects to a phone or
+Tapping the centered check discards the synthetic request and shows Ready.
+The other screens illustrate status only. Nothing connects to a phone or
 performs a live action. The lifecycle checks control presentation only.
 A paired host remains responsible for every authorization decision,
 including wrist presence, screen lock, eligibility and proximity.
@@ -27,8 +27,8 @@ including wrist presence, screen lock, eligibility and proximity.
 The Wear host adapts Android size, roundness, insets and font-scale events
 to the shared view in `geometry.blood`. The title and version caption each
 follow Android's own text-size curve. Long captions wrap in the scroll
-area. The Activity keeps focus on BloodView
-for rotary input. The preview workspace stages the Android shield drawable.
+area. The Activity keeps focus on BloodView for rotary input. The shared
+Blood view draws each status icon without an Android drawable.
 
 ## Linux checks
 
@@ -55,7 +55,7 @@ with the shared Blood model, without JNI. It also presses a decision before
 a cutout or text-size change and releases it before the next frame. Only
 an unchanged layout should deliver the tap.
 
-The workspace stages the manifest, Java sources, Vulti shield drawable and
+The workspace stages the manifest, Java sources and
 native sources. The expected native library name is `libwatch_preview.so`.
 The preceding checks do not link or install the library. For an unsigned
 arm64 build on Linux with Android NDK r29 and `ANDROID_NDK_HOME` set,

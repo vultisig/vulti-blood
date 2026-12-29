@@ -22,7 +22,6 @@ pub struct Model {
     revision: u64 = 0
     title: str = ""
     version: str = ""
-    cancel: str = "Cancel"
     accept: str = "Accept"
     title_size: f32 = 16.0
     version_size: f32 = 10.0
@@ -60,7 +59,7 @@ pub fn viewport(b: Bounds) -> Option<watch_layout.Viewport> {
 
 fn asking(m: Model) -> bool {
     m.screen == .Ask && m.revision != 0 && !m.spent && !m.title.trim().is_empty() &&
-        !m.cancel.trim().is_empty() && !m.accept.trim().is_empty()
+        !m.accept.trim().is_empty()
 }
 
 /// A request is never authorization. The native host must still recheck the
@@ -82,30 +81,23 @@ pub fn on(mut m: Model, move action: Action, move cmds: ui.Cmds<Action>) -> ui.C
     move cmds
 }
 
-fn button(mut v: ui.View<Action>, m: Model, choice: Choice) {
-    let yes = choice == .Accept
+fn confirm(mut v: ui.View<Action>, m: Model) {
     let size = ui.Sizing.Fixed { pt: watch_layout.DIAMETER }
-    let bg = ui.Color.from_rgb(if yes { 0x16653A } else { 0x882F35 }, 1.0)
+    let bg = ui.Color.from_rgb(0x16653A, 1.0)
     let style = v.style(ui.Style {
         font: ui.Font.aligned(26.0, ui.FACE_SEMIBOLD, .Center)
         radius: watch_layout.DIAMETER / 2.0, bg: .Some(bg)
         pressed_bg: .Some(bg.with_alpha(0.7)), color: .Some(ui.Color.from_rgb(0xFFFFFF, 1.0))
     })
-    v.button_box(if yes { "accept" } else { "cancel" }, if yes { "✓" } else { "×" },
-        size, size, style, Action { revision: m.revision, choice })
-    v.describe_name(if yes { m.accept } else { m.cancel })
-}
-
-fn decisions(mut v: ui.View<Action>, m: Model) {
-    button(mut v, m, .Cancel)
-    button(mut v, m, .Accept)
+    v.button_box("accept-${m.revision}", "✓", size, size, style, Action { revision: m.revision, choice: .Accept })
+    v.describe_name(m.accept)
 }
 
 fn content(mut v: ui.View<Action>, m: Model, area: watch_layout.Viewport) {
     if m.screen == .Ask && !asking(m) { return }
     if !std.f32.is_finite(m.title_size) || m.title_size <= 0.0 { return }
     // The toolkit measures the real wrapped title. Geometry supplies the
-    // minimum line, button arrangement and status spacing.
+    // minimum line, confirmation target and status spacing.
     let line = m.title_size * 1.25
     let version_line = m.version_size * 1.2
     let .Some(home) = watch_layout.wear_home(m.screen, area, line, version_line) else { return }
@@ -114,18 +106,16 @@ fn content(mut v: ui.View<Action>, m: Model, area: watch_layout.Viewport) {
     let font = ui.Font { line_height: line, trim_line_height: false, ..ui.Font.aligned(m.title_size, ui.FACE_SEMIBOLD, .Center) }
     let style = v.style(ui.Style { font, color: .Some(white) })
     v.col("content", ui.Box { w: .Fill, min_h: area.height, align: .Center, justify: .Center }) { mut v =>
-        if home.shield.is_some() {
-            v.system_symbol("shield", "lock.shield.fill", watch_layout.WEAR_SHIELD, watch_layout.WEAR_SHIELD, 0u8, ui.IconTint.Color { color: white })
+        if home.icon.is_some() {
+            let side = watch_layout.WEAR_ICON
+            v.canvas("status", ui.Size { w: side, h: side }) { mut g, _ => status_icon(mut g, m.screen) }
+            v.decorative()
             v.spacer("above", .Fill, .Fixed { pt: 10.0 })
         }
         v.text_box("title", title, .Fill, .Hug, style)
-        if home.buttons is .Some(pair) {
+        if home.accept.is_some() {
             v.spacer("below", .Fill, .Fixed { pt: 16.0 })
-            if pair.cancel.y == pair.accept.y {
-                v.row("choices-${m.revision}", ui.Box { w: .Hug, gap: 20.0 }) { mut v => decisions(mut v, m) }
-            } else {
-                v.col("choices-${m.revision}", ui.Box { w: .Hug, gap: 20.0 }) { mut v => decisions(mut v, m) }
-            }
+            confirm(mut v, m)
         } else {
             v.spacer("below", .Fill, .Fixed { pt: 12.0 })
             let caption = ui.Font { line_height: version_line, trim_line_height: false, ..ui.Font.aligned(m.version_size, ui.FACE_REGULAR, .Center) }

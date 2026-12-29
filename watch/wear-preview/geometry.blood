@@ -24,7 +24,7 @@ fn observe(mut m: watch_view.Model, mut raw: ui.android.ViewBounds, ev: ui.engin
 
 /// A release can arrive before the next frame rebuilds the hit targets.
 /// Resize already cancels through route_with. Insets and text size can
-/// move the same buttons without sending a resize.
+/// move the confirmation button without sending a resize.
 fn observe_layout(mut scene: ui.Scene<watch_view.Action>, mut m: watch_view.Model, mut raw: ui.android.ViewBounds, ev: ui.engine.HostEvent, data: [u8]) {
     if !observe(mut m, mut raw, ev, data) { return }
     if ev.kind != ui.engine.EV_RESIZE { ui.android.cancel(mut scene) }

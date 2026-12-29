@@ -1,0 +1,54 @@
+// Draw in logical points. The localized title carries the meaning for
+// screen readers, so no platform symbol font or image asset is needed.
+namespace watch_view
+
+fn pt(x: f32, y: f32) -> ui.canvas.Pt { ui.canvas.Pt.new(x, y) }
+
+fn stroke(rgb: u32, width: f32) -> ui.canvas.StrokeStyle {
+    ui.canvas.StrokeStyle { width, caps: ui.CAP_ROUND, ..ui.canvas.StrokeStyle.plain(ui.Color.from_rgb(rgb, 1.0)) }
+}
+
+pub fn status_icon(mut g: ui.canvas.Ctx, screen: watch_layout.WearScreen) {
+    match screen {
+        .Ready => {
+            let green = stroke(0x36D77A, 3.2)
+            g.arc(pt(22.0, 22.0), 17.0, 0.0, 6.2831853, green)
+            g.line(pt(14.0, 22.0), pt(20.0, 28.0), green)
+            g.line(pt(20.0, 28.0), pt(30.0, 16.0), green)
+        }
+        .Unlocked => {
+            let mint = stroke(0x42DEAE, 3.2)
+            g.line(pt(13.0, 19.0), pt(13.0, 13.0), mint)
+            g.arc(pt(22.0, 13.0), 9.0, 3.1415927, 6.2831853, mint)
+            g.line(pt(31.0, 13.0), pt(31.0, 13.6), mint)
+            g.line(pt(12.0, 19.0), pt(32.0, 19.0), mint)
+            g.quad_bezier(pt(32.0, 19.0), pt(36.0, 19.0), pt(36.0, 23.0), mint)
+            g.line(pt(36.0, 23.0), pt(36.0, 35.0), mint)
+            g.quad_bezier(pt(36.0, 35.0), pt(36.0, 39.0), pt(32.0, 39.0), mint)
+            g.line(pt(32.0, 39.0), pt(12.0, 39.0), mint)
+            g.quad_bezier(pt(12.0, 39.0), pt(8.0, 39.0), pt(8.0, 35.0), mint)
+            g.line(pt(8.0, 35.0), pt(8.0, 23.0), mint)
+            g.quad_bezier(pt(8.0, 23.0), pt(8.0, 19.0), pt(12.0, 19.0), mint)
+            g.line(pt(22.0, 27.0), pt(22.0, 31.0), mint)
+        }
+        .CodeSent => {
+            let blue = stroke(0x59B9FF, 3.0)
+            let tip = pt(39.0, 5.0)
+            let fold = pt(19.0, 25.0)
+            g.line(pt(5.0, 19.0), tip, blue)
+            g.line(tip, pt(25.0, 39.0), blue)
+            g.line(pt(25.0, 39.0), fold, blue)
+            g.line(fold, pt(5.0, 19.0), blue)
+            g.line(fold, tip, blue)
+        }
+        .NoWristSensor => {
+            let amber = stroke(0xFFB340, 3.2)
+            g.line(pt(22.0, 5.0), pt(40.0, 37.0), amber)
+            g.line(pt(40.0, 37.0), pt(4.0, 37.0), amber)
+            g.line(pt(4.0, 37.0), pt(22.0, 5.0), amber)
+            g.line(pt(22.0, 17.0), pt(22.0, 24.0), amber)
+            g.line(pt(22.0, 30.0), pt(22.0, 30.4), amber)
+        }
+        .Ask => ()
+    }
+}

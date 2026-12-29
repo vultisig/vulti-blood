@@ -2,42 +2,37 @@ namespace watch_layout
 
 // Reference: reports/handoff/ios/watch-2/shots-blood, 416 x 496 at 2x.
 // Use a 21 pt invitation line and a 20 pt status line and allow for glyph ink within the line box.
-test "watch invitation places cancel left and accept right beneath the question" {
+test "watch invitation centers a single confirmation beneath the question" {
     let .Some(v) = home(.Ask, 208.0, 248.0, 21.0) else { assert false; return }
     assert title(.Ask) == "Help {0} unlock?"
-    assert v.shield.is_none() && v.version.is_none()
+    assert v.icon.is_none() && v.version.is_none()
     assert v.label.x == 104.0 && v.label.y == 88.0
-    let .Some(b) = v.buttons else { assert false; return }
-    assert b.cancel.x == 66.0 && b.accept.x == 142.0
-    assert b.cancel.y == 142.5 && b.accept.y == 142.5
+    let .Some(b) = v.accept else { assert false; return }
+    assert b.x == 104.0
+    assert b.y == 142.5
     assert DIAMETER == 56.0 && v.content_height == 248.0
 }
 
-test "watch status events change text without moving the shield or retaining decision targets" {
+test "watch status events change text without moving the icon or retaining decision targets" {
     for (state, key) in [(Screen.Ready, "Ready"), (Screen.Unlocked, "Unlocked"), (Screen.CodeSent, "Code sent")] {
         assert title(state) == key
         let .Some(v) = home(state, 208.0, 248.0, 20.0) else { assert false; return }
-        assert v.buttons.is_none()
-        let .Some(shield) = v.shield else { assert false; return }
+        assert v.accept.is_none()
+        let .Some(icon) = v.icon else { assert false; return }
         let .Some(version) = v.version else { assert false; return }
-        assert shield.x == 104.0 && std.f32.abs(shield.y - 100.0) <= 2.0
+        assert icon.x == 104.0 && std.f32.abs(icon.y - 100.0) <= 2.0
         assert v.label.x == 104.0 && std.f32.abs(v.label.y - 141.0) <= 2.0
         assert version.x == 104.0 && version.y == 164.0
     }
 }
 
-test "wrapped invitation keeps the controls apart even on a compact watch" {
+test "wrapped invitation keeps a whole centered control even on a compact watch" {
     for width in [56.0f32, 131.0, 132.0, 162.0, 208.0] {
         let .Some(v) = home(.Ask, width, 120.0, 100.0) else { assert false; return }
-        let .Some(b) = v.buttons else { assert false; return }
-        assert b.cancel.y - 28.0 >= v.label.y + 50.0
-        assert b.cancel.x >= 28.0 && b.accept.x <= width - 28.0
-        assert b.accept.y + 28.0 <= v.content_height
-        if width < 132.0 {
-            assert b.accept.y - b.cancel.y == 76.0 && b.cancel.x == b.accept.x
-        } else {
-            assert b.accept.x - b.cancel.x == 76.0 && b.cancel.y == b.accept.y
-        }
+        let .Some(b) = v.accept else { assert false; return }
+        assert b.y - 28.0 >= v.label.y + 50.0
+        assert b.x == width / 2.0 && b.x >= 28.0 && b.x <= width - 28.0
+        assert b.y + 28.0 == v.content_height && v.content_height == 172.0
     }
     assert home(.Ask, 55.0, 120.0, 20.0).is_none()
     assert home(.Ready, 208.0, 0.0, 20.0).is_none()

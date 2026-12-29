@@ -12,7 +12,7 @@ test "only five synthetic fixtures are accepted" {
     }
 }
 
-test "both preview decisions return to Ready with nothing left for the host" {
+test "confirmation and host dismissal return to Ready with nothing left for the host" {
     for choice in [watch_view.Choice.Cancel, .Accept] {
         let .Some(m) = move fixture([2]) else { assert false; return }
         m.bounds = watch_view.Bounds { width: 192.0, height: 192.0, round: true }
@@ -70,8 +70,8 @@ test "a press survives unchanged edges but not a layout change before release" {
         let scene = ui.Scene.open<watch_view.Action>(64, 192.0, 192.0)
         let shell = ui.FakeShell {}
         let _ = scene.step_with(m, mut shell, ui.OutlineText {}, watch_view.draw)
-        assert scene.pick(.Control, 134.0, 114.0).is_some()
-        let down = ui.engine.HostEvent { kind: ui.engine.EV_DOWN, a: 2144, b: 1824, t_ns: 100, ..ev }
+        assert scene.pick(.Control, 96.0, 114.0).is_some()
+        let down = ui.engine.HostEvent { kind: ui.engine.EV_DOWN, a: 1536, b: 1824, t_ns: 100, ..ev }
         ui.android.route_with(mut scene, mut m, down, watch_view.draw, watch_view.on)
         if change == 2 {
             let curve: [u8; 404] = [0u8; 404]
@@ -82,7 +82,7 @@ test "a press survives unchanged edges but not a layout change before release" {
             assert m.title_size == 20.0
         } else {
             let data: [u8; 64] = [0u8; 64]
-            // The right cutout removes 80 points, including the old hit target.
+            // The right cutout shifts the center of the safe area.
             if change == 1 { std.bytes.store_u32_le_slice(mut data, 40u64, 1280u32) }
             let edge = ui.engine.HostEvent { kind: ui.android.EV_EDGES, a: 1000, b: 0, t_ns: 200, ..ev }
             observe_layout(mut scene, mut m, mut raw, edge, data)

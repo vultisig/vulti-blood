@@ -54,7 +54,7 @@ pub fn reader(handle: u64, mut out: [u8]) -> u64 {
     bytes.len()
 }
 
-/// Both buttons leave the synthetic question. Neither can grant an action.
+/// Confirmation and host dismissal both discard the synthetic question.
 fn discard(mut m: watch_view.Model) -> bool {
     if watch_view.take(mut m).is_none() { return false }
     m.screen = .Ready

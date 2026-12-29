@@ -6,9 +6,9 @@ test "Wear OS 4 no wrist sensor status has no invitation controls" {
     assert wear_title(.NoWristSensor) == "No wrist sensor"
     for screen in [WearScreen.NoWristSensor, .Ready, .Unlocked, .CodeSent] {
         let .Some(box) = wear_home(screen, v, 20.0) else { assert false; return }
-        let .Some(icon) = box.shield else { assert false; return }
+        let .Some(icon) = box.icon else { assert false; return }
         let .Some(version) = box.version else { assert false; return }
-        assert box.buttons.is_none() && box.content_height == v.height
+        assert box.accept.is_none() && box.content_height == v.height
         assert std.f32.abs(v.origin.x + box.label.x - 96.0) < 0.1
         assert std.f32.abs(v.origin.y + icon.y - 70.0) < 1.5
         assert std.f32.abs(v.origin.y + box.label.y - 112.0) < 1.5
@@ -26,11 +26,9 @@ test "round invitation always fits a whole target, including after scrolling" {
             }
         }
         let .Some(box) = wear_home(.Ask, v, 100.0) else { assert false; return }
-        let .Some(b) = box.buttons else { assert false; return }
-        assert b.cancel.x >= 28.0 && b.accept.x + 28.0 <= v.width
-        assert b.accept.y + 28.0 == box.content_height && v.height >= DIAMETER
-        if diameter < 192.0 { assert b.cancel.y + 76.0 == b.accept.y }
-        else { assert b.cancel.x + 76.0 == b.accept.x && b.cancel.y == b.accept.y }
+        let .Some(b) = box.accept else { assert false; return }
+        assert b.x == v.width / 2.0 && b.x >= 28.0 && b.x + 28.0 <= v.width
+        assert b.y + 28.0 == box.content_height && v.height >= DIAMETER
     }
 }
 

@@ -7,7 +7,7 @@ fn sample(screen: watch_layout.WearScreen) -> Model {
     }
 }
 
-test "rectangular watch keeps the clock and safe edges clear of both actions" {
+test "rectangular watch keeps the clock and safe edges clear of the confirmation" {
     let m = sample(.Ask)
     m.bounds = Bounds {
         width: 198.0, height: 242.0
@@ -19,14 +19,14 @@ test "rectangular watch keeps the clock and safe edges clear of both actions" {
     let scene = ui.Scene.open<Action>(64, 198.0, 242.0)
     let shell = ui.FakeShell {}
     let _ = scene.step_with(m, mut shell, ui.OutlineText {}, draw)
-    assert scene.pick(.Control, 61.0, 148.0).is_some()
-    assert scene.pick(.Control, 137.0, 148.0).is_some()
-    assert scene.pick(.Control, 99.0, 148.0).is_none()
+    assert scene.pick(.Control, 61.0, 148.0).is_none()
+    assert scene.pick(.Control, 137.0, 148.0).is_none()
+    assert scene.pick(.Control, 99.0, 148.0).is_some()
     assert scene.pick(.Control, 61.0, 20.0).is_none()
     assert scene.pick(.Control, 137.0, 235.0).is_none()
-    scene.input_with(mut m, .Down { x: 61.0, y: 148.0 }, draw, on)
-    scene.input_with(mut m, .Up { x: 61.0, y: 148.0 }, draw, on)
-    assert take(mut m) == .Some(Action { revision: 7, choice: .Cancel })
+    scene.input_with(mut m, .Down { x: 99.0, y: 148.0 }, draw, on)
+    scene.input_with(mut m, .Up { x: 99.0, y: 148.0 }, draw, on)
+    assert take(mut m) == .Some(Action { revision: 7, choice: .Accept })
 }
 
 test "invitation replies are one-shot and stale requests are discarded" {
@@ -62,6 +62,7 @@ test "status screens have no decision controls" {
         let scene = ui.Scene.open<Action>(64, 192.0, 192.0)
         let shell = ui.FakeShell {}
         let _ = scene.step_with(m, mut shell, ui.OutlineText {}, draw)
+        assert scene.pick(.Control, 96.0, 114.0).is_none()
         assert scene.pick(.Control, 58.0, 114.0).is_none()
         assert scene.pick(.Control, 134.0, 114.0).is_none()
         receive(mut m, Action { revision: 7, choice: .Accept })
@@ -69,33 +70,45 @@ test "status screens have no decision controls" {
     }
 }
 
-test "invitation centers route through the toolkit to separate decisions" {
-    for choice in [Choice.Cancel, .Accept] {
+test "only the centered check accepts, on release and never on the old buttons" {
+    for x in [58.0f32, 134.0, 96.0] {
         let m = sample(.Ask)
         let scene = ui.Scene.open<Action>(64, 192.0, 192.0)
         let shell = ui.FakeShell {}
         let _ = scene.step_with(m, mut shell, ui.OutlineText {}, draw)
-        let x = if choice == .Cancel { 58.0f32 } else { 134.0f32 }
-        assert scene.pick(.Control, x, 114.0).is_some()
-        assert scene.pick(.Control, 96.0, 114.0).is_none()
+        assert scene.pick(.Control, x, 114.0).is_some() == (x == 96.0)
         scene.input_with(mut m, .Down { x, y: 114.0 }, draw, on)
         assert take(mut m).is_none()
         scene.input_with(mut m, .Up { x, y: 114.0 }, draw, on)
-        assert take(mut m) == .Some(Action { revision: 7, choice })
+        if x == 96.0 { assert take(mut m) == .Some(Action { revision: 7, choice: .Accept }) }
+        else { assert take(mut m).is_none() }
     }
 }
 
-test "a compact watch stacks controls and exposes scrolling at the center" {
+test "compact watch keeps the single target visible without the old second row" {
     let m = sample(.Ask)
     m.bounds.width = 160.0
     m.bounds.height = 160.0
     let scene = ui.Scene.open<Action>(64, 160.0, 160.0)
     let shell = ui.FakeShell {}
     let _ = scene.step_with(m, mut shell, ui.OutlineText {}, draw)
-    let .Some(range) = scene.scroll_range(80.0, 80.0) else { assert false; return }
-    assert range.most > 50.0
-    assert scene.pick(.Control, 80.0, 88.0).is_some()
+    assert scene.pick(.Control, 80.0, 98.0).is_some()
     assert scene.pick(.Control, 80.0, 151.0).is_none()
+    m.title = "Help Test Phone unlock with this watch?"
+    m.title_size = 24.0
+    scene.invalidate()
+    let _ = scene.step_with(m, mut shell, ui.OutlineText {}, draw)
+    let .Some(range) = scene.scroll_range(80.0, 80.0) else { assert false; return }
+    assert range.most > 0.0
+}
+
+test "status marks are decorative and fit the canvas budget" {
+    for screen in [watch_layout.WearScreen.Ready, .Unlocked, .CodeSent, .NoWristSensor, .Ask] {
+        let g = ui.canvas.Ctx.new(ui.Rect.new(0.0, 0.0, 44.0, 44.0), 0)
+        status_icon(mut g, screen)
+        assert g.dropped() == 0
+        assert (g.len() == 0) == (screen == .Ask)
+    }
 }
 
 test "changing the invitation between press and release sends no decision" {
@@ -103,10 +116,10 @@ test "changing the invitation between press and release sends no decision" {
     let scene = ui.Scene.open<Action>(64, 192.0, 192.0)
     let shell = ui.FakeShell {}
     let _ = scene.step_with(m, mut shell, ui.OutlineText {}, draw)
-    scene.input_with(mut m, .Down { x: 134.0, y: 114.0 }, draw, on)
+    scene.input_with(mut m, .Down { x: 96.0, y: 114.0 }, draw, on)
     m.revision = 8
     scene.invalidate()
     let _ = scene.step_with(m, mut shell, ui.OutlineText {}, draw)
-    scene.input_with(mut m, .Up { x: 134.0, y: 114.0 }, draw, on)
+    scene.input_with(mut m, .Up { x: 96.0, y: 114.0 }, draw, on)
     assert take(mut m).is_none()
 }

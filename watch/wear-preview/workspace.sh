@@ -7,7 +7,6 @@ sh "$here/../view/workspace.sh" "$out"
 ui=$out/pkg/ui
 grep -q 'pub struct ViewBounds' "$ui/android/view.blood" || { echo "Toolkit lacks ViewBounds" >&2; exit 1; }
 mkdir -p "$out/res/drawable"
-cp "$here/../../android/ui_shell/res/drawable/symbol_lock_shield_fill.xml" "$out/res/drawable/"
 host=$out/preview
 mkdir -p "$host/android" "$host/mac" "$out/java"
 cp "$here"/*.blood "$host/"

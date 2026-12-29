@@ -27,7 +27,7 @@ pub struct Viewport {
     height: f32
 }
 
-pub const WEAR_SHIELD: f32 = 44.0
+pub const WEAR_ICON: f32 = 44.0
 
 /// Intersect the inscribed square with the actual system insets. In
 /// particular a chin reduces the bottom alone. Measure words at this width.
@@ -52,15 +52,15 @@ pub fn wear_home(screen: WearScreen, view: Viewport, text_height: f32, version_h
     if !(view.height >= DIAMETER && view.width >= DIAMETER) { return .None }
     if screen == .Ask { return home(.Ask, view.width, view.height, text_height) }
     if !(version_height > 0.0 && std.f32.is_finite(version_height)) { return .None }
-    // 44 dp shield, 10 dp gap, title, 12 dp gap, version.
+    // 44 dp icon, 10 dp gap, title, 12 dp gap, version.
     let block = text_height + 66.0 + version_height
     let full = std.num.max(view.height, block)
     let top = (full - block) / 2.0
     let x = view.width / 2.0
     .Some(Home {
         label: Point { x, y: top + 54.0 + text_height / 2.0 },
-        shield: .Some(Point { x, y: top + WEAR_SHIELD / 2.0 }),
+        icon: .Some(Point { x, y: top + WEAR_ICON / 2.0 }),
         version: .Some(Point { x, y: top + block - version_height / 2.0 }),
-        buttons: .None, content_height: full
+        accept: .None, content_height: full
     })
 }
