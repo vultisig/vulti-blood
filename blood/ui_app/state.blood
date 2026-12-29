@@ -181,6 +181,7 @@ pub enum Msg {
     MenuClosed
     RowShortcut { of: RowOf, source: ui.Id, x: f32, y: f32 }
     RowPicked { of: RowOf, n: u64, name: str }
+    RowMenuFocus { of: RowOf, n: u64, name: str, to: app.Hop }
     /// The pointer came to a button that opens a menu: where that would be; of a field with choices, that of field `at`.
     MenuAt { x: f32, y: f32, which: u8, at: u64 = 0 }
     // Forms.
@@ -1210,10 +1211,16 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             let all = row_flat(s)
             for i in 0..all.len() {
                 if all[i].on && all[i].msg.is_some() {
-                    c.focus(s.base().child("menu").child("place").child("items").child("all").child("h$i"))
+                    c.focus(s.row_choice_id(i))
                     break
                 }
             }
+        }
+        .RowMenuFocus { of, n, name, to } => {
+            if !s.words.os.desktop() || s.items.rows.menu != .Some(of) || s.row_menu_blocked() { return }
+            let all = row_flat(s)
+            if !row_enabled(all, n, name) { return }
+            c.focus(s.row_choice_id(row_choice_after(all, n, to)))
         }
         .RowPicked { of, n, name } => {
             if s.items.rows.menu != .Some(of) { return }

@@ -134,12 +134,13 @@ pub fn row_shell<Win>(s: App, mut sh: ui.app.Shell<Win, Msg>) {
 
 /// Both commands belong to the row button that owns focus, never to the window.
 fn row_commands(mut v: ui.View<Msg>, os: app.os.Os, of: RowOf, x: f32, y: f32) {
-    let open = Msg.Items { msg: .Row { msg: .Open { of: of.clone(), x, y } } }
     if os.desktop() {
         let source = v.last_id()
         v.on_key(.F { n: 10 }, ui.Mods { shift: true }, .RowShortcut { of: of.clone(), source, x, y })
+        v.on_action(ui.ACT_SHOW_MENU, .RowShortcut { of: of.clone(), source, x, y })
+    } else {
+        v.on_action(ui.ACT_SHOW_MENU, .Items { msg: .Row { msg: .Open { of: of.clone(), x, y } } })
     }
-    v.on_action(ui.ACT_SHOW_MENU, move open)
 }
 
 /// The right button, immediately after the row's container.
