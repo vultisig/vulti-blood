@@ -86,7 +86,7 @@ pub layer Windows(root: str, table: std.sync.Shared<std.sync.Mutex<Table>>, pane
             .Folder { ask } => shown(panels, Win32.panel(1, std.bytes.of_str(ask.message), std.bytes.of_str(ask.button), [], std.bytes.of_str(ask.folder), bell), true, 0, .None)
             .Save { name, bytes } => shown(panels, Win32.panel(SAVE_PANEL, [], [], std.bytes.of_str(name), [], bell), false, 0, .Some(move bytes))
             .Photos { most } => shown(panels, Win32.panel(photo_panel(most), [], [], [], [], bell), false, most, .None, true)
-            j => if app.hands_win.is_ours(j) { app.hands_win.start(line, desk, move j) } else { by_desk(root, table, move j) }
+            j => if app.hands_win.is_ours(j) { app.hands_win.start(line, desk, move j) } else { put_by(table, no_handler(move j)) }
         }
     }
     fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> { if ticket >= app.hands_win.FROM { app.hands_win.answer(desk, ticket) } else if ticket < FROM { taken(table, ticket) } else { from_panel(panels, ticket, line, desk) } }
@@ -136,13 +136,27 @@ pub layer Windows(root: str, table: std.sync.Shared<std.sync.Mutex<Table>>, pane
             .LookCopy { .. } => .No
             .LookGone => .Yes
             // The released app has neither here, and says so nowhere.
-            .Phone { .. } | .PhonePhoto | .SafariSettings { .. } | .OpenAtLogin { .. } => .No
-            _ => provide { Desk(root.clone(), table) } { Host.now(ask) }
+            .Phone { .. } | .PhonePhoto | .SafariSettings { .. } | .OpenAtLogin { .. } | .Exchange => .No
+            .Flag { .. } | .SetFlag { .. } | .Kept { .. } | .Keep { .. } | .Item { .. } | .SetItem { .. } =>
+                provide { Desk(root.clone(), table) } { Host.now(ask) }
         }
     }
 }
 
-fn by_desk(root: str, table: std.sync.Shared<std.sync.Mutex<Table>>, move j: ui_shell.jobs.Job) -> u64 needs { std.sys.Fs, std.os.Libc } { put_by(table, by_itself(root, move j)) }
+// The test Desk simulates a chosen share service, a viewer and an
+// AutoFill list, and reads exchange fixtures. None is a Windows host result.
+fn no_handler(move j: ui_shell.jobs.Job) -> ui_shell.jobs.Answer {
+    let answer: ui_shell.jobs.Answer = match j {
+        // Windows reminders have no separate app permission prompt.
+        .AskToNotify => .Yes
+        .SafariOn { .. } => .Unknown
+        .List { .. } | .ListAdd { .. } | .ListPick { .. } | .ListClear | .Touch { .. } | .AutofillSettings => .No
+        _ => .Failed
+    }
+    spent(move j)
+    move answer
+}
+
 fn put_by(table: std.sync.Shared<std.sync.Mutex<Table>>, move a: ui_shell.jobs.Answer) -> u64 {
     let one: Option<ui_shell.jobs.Answer> = .Some(move a)
     std.sync.Shared.with_mutex<Table, u64>(table, |mut t: Table| -> u64 { if move std.mem.replace(mut one, .None) is .Some(x) { t.last += 1; t.came.push((t.last, move x)) }; t.last })

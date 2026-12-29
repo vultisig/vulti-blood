@@ -21,3 +21,15 @@ test "Windows single-photo requests use an image picker and one path buffer" {
     defer p.scratch.zeroize()
     assert p.photos && p.scratch.len() == 32768 * 3
 }
+
+test "Windows unhandled jobs cannot report a simulated share, preview or AutoFill update" {
+    let at = ui_shell.show.Spot { x: 1.0, y: 2.0, w: 3.0, h: 4.0 }
+    assert no_handler(.Share { what: .Text { text: "sample" }, at }) is .Failed
+    assert no_handler(.Look { path: "unused" }) is .Failed
+    assert no_handler(.Exchange { token: [] }) is .Failed
+    assert no_handler(.List { passkeys: [], logins: [] }) is .No
+    assert no_handler(.ListPick { site: "", user: "" }) is .No
+    assert no_handler(.ListClear) is .No
+    assert no_handler(.SafariOn { extension: "" }) is .Unknown
+    assert no_handler(.AskToNotify) is .Yes
+}
