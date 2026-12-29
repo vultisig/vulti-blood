@@ -34,3 +34,14 @@ test "abandoned file and save dialogs cancel before connecting to any desktop" {
         assert save(at, "", "", "fixture", || -> bool { false }) is .Cancelled
     }
 }
+
+test "Linux portal accepts a complete string array and never a partial or ambiguous selection" {
+    let paths: dbus.wire.Value = .Array { of: "s", items: [dbus.wire.text("file:///a"), dbus.wire.text("file:///b")] }
+    assert selected(paths, false) is .Nobody
+    let .Paths { all } = move selected(paths, true) else { assert false; return }
+    assert all.len() == 2 && all[0] == "/a" && all[1] == "/b"
+    assert selected(.Array { of: "s", items: [] }, true) is .Nobody
+    assert selected(.Array { of: "s", items: [dbus.wire.text("file:///a"), dbus.wire.text("file://other/b")] }, true) is .Nobody
+    assert selected(.Struct { items: [dbus.wire.text("file:///a")] }, false) is .Nobody
+    assert selected(.Array { of: "v", items: [dbus.wire.text("file:///a")] }, false) is .Nobody
+}
