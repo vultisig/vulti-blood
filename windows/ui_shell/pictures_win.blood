@@ -28,10 +28,16 @@ fn taken(at: u64) -> Option<(Vec<u8>, u64, u64)> needs { Codecs } {
 fn as_pixels(at: u64) -> Option<ui_shell.picture.Pixels> needs { Codecs } { match move taken(at) { .Some(t) => { let (rgba, width, height) = move t; .Some(ui_shell.picture.Pixels { width, height, rgba }) }, .None => .None } }
 fn as_file(at: u64) -> Option<Vec<u8>> needs { Codecs } { match move taken(at) { .Some(t) => { let (b, _, _) = move t; .Some(b) }, .None => .None } }
 
+// The shell accepts 0..1. JPEG accepts 1..100. A tiny quality is still JPEG.
+fn jpeg_quality(quality: f64) -> Option<u32> {
+    if !std.f64.is_finite(quality) || quality < 0.0 || quality > 1.0 { return .None }
+    .Some(std.num.max(1u32, (quality * 100.0 + 0.5).to_u32()))
+}
+
 pub layer Wic: ui_shell.picture.Images needs { Codecs } {
     fn pixels(image: [u8], side: u64) -> Option<ui_shell.picture.Pixels> { as_pixels(Codecs.decoded(image, side)) }
     fn longest(image: [u8]) -> Option<u64> { let n = Codecs.long(image); if n == 0 { .None } else { .Some(n) } }
-    fn jpeg(p: ui_shell.picture.Pixels, quality: f64) -> Option<Vec<u8>> { as_file(Codecs.file(p.rgba, p.width.to_u32(), p.height.to_u32(), (quality * 100.0 + 0.5).to_u32())) }
+    fn jpeg(p: ui_shell.picture.Pixels, quality: f64) -> Option<Vec<u8>> { as_file(Codecs.file(p.rgba, p.width.to_u32(), p.height.to_u32(), jpeg_quality(quality)?)) }
     fn png(p: ui_shell.picture.Pixels) -> Option<Vec<u8>> { as_file(Codecs.file(p.rgba, p.width.to_u32(), p.height.to_u32(), 0)) }
     fn code(image: [u8]) -> Option<Vec<u8>> {
         // The most the camera of a phone gives, not made smaller: a code on a page may be small.

@@ -33,15 +33,21 @@ fn decoded(bytes: [u8], side: u64) -> Option<ui_shell.picture.Pixels> {
 
 // Check the wide dimensions before narrowing or multiplying. The encoder
 // expects tightly packed RGBA and takes an Image rather than a byte slice.
-fn encode(p: ui_shell.picture.Pixels, quality: u32) -> Option<Vec<u8>> {
+fn encode(p: ui_shell.picture.Pixels, jpeg: Option<u32>) -> Option<Vec<u8>> {
     if p.width == 0 || p.height == 0 || p.width > image.DEFAULT_MAX_PIXELS || p.height > image.DEFAULT_MAX_PIXELS { return .None }
     let n = p.width * p.height
     if n > image.DEFAULT_MAX_PIXELS || p.rgba.len() != n * 4 { return .None }
     let src = image.Image { w: p.width.to_u32(), h: p.height.to_u32(), pixels: p.rgba.clone() }
     defer src.pixels.zeroize()
-    if quality == 0 { return try { .Some(image.png_encode(src)?) } catch { _ => .None } }
+    let .Some(quality) = jpeg else { return try { .Some(image.png_encode(src)?) } catch { _ => .None } }
     white(mut src)
     try { .Some(image.jpeg_encode(src, quality)?) } catch { _ => .None }
+}
+
+// The shell accepts 0..1. JPEG accepts 1..100. A tiny quality is still JPEG.
+fn jpeg_quality(quality: f64) -> Option<u32> {
+    if !std.f64.is_finite(quality) || quality < 0.0 || quality > 1.0 { return .None }
+    .Some(std.num.max(1u32, (quality * 100.0 + 0.5).to_u32()))
 }
 
 layer Desktop: ui_shell.picture.Images {
@@ -50,8 +56,8 @@ layer Desktop: ui_shell.picture.Images {
         let header = image.probe(bytes, image.Caps.default())?
         .Some(std.num.max(header.w, header.h).to_u64())
     }
-    fn png(p: ui_shell.picture.Pixels) -> Option<Vec<u8>> { encode(p, 0) }
-    fn jpeg(p: ui_shell.picture.Pixels, quality: f64) -> Option<Vec<u8>> { encode(p, (quality * 100.0 + 0.5).to_u32()) }
+    fn png(p: ui_shell.picture.Pixels) -> Option<Vec<u8>> { encode(p, .None) }
+    fn jpeg(p: ui_shell.picture.Pixels, quality: f64) -> Option<Vec<u8>> { encode(p, .Some(jpeg_quality(quality)?)) }
     fn read(bytes: [u8], barcodes: bool) -> Option<ui_shell.picture.Read> {
         if !barcodes { return .None }
         let p = decoded(bytes, 8192)?

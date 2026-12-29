@@ -93,3 +93,19 @@ test "Linux rotates JPEG previews and strips orientation on import" {
     let .Some(h) = image.probe(clean, image.Caps.default()) else { assert false; return }
     assert h.w == 180 && h.h == 320 && jpeg_turn(clean) == 1
 }
+
+test "Linux JPEG stays JPEG at zero, tiny and maximum quality and rejects invalid values" {
+    let p = raster(8, 8)
+    defer p.wipe()
+    provide { Desktop } {
+        for quality in [0.0f64, 0.001, 1.0] {
+            let .Some(bytes) = move ui_shell.picture.Images.jpeg(p, quality) else { assert false; return }
+            defer bytes.zeroize()
+            let .Some(header) = image.probe(bytes, image.Caps.default()) else { assert false; return }
+            assert header.format == .Jpeg
+        }
+        for quality in [std.f64.NAN, std.f64.INFINITY, -0.01, 1.01] {
+            assert ui_shell.picture.Images.jpeg(p, quality).is_none()
+        }
+    }
+}

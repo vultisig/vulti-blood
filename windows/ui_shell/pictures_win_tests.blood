@@ -1,0 +1,11 @@
+namespace app.device
+
+test "Windows JPEG never selects the WIC PNG sentinel or accepts invalid quality" {
+    assert jpeg_quality(0.0) == .Some(1)
+    assert jpeg_quality(0.001) == .Some(1)
+    assert jpeg_quality(0.85) == .Some(85)
+    assert jpeg_quality(1.0) == .Some(100)
+    for quality in [std.f64.NAN, std.f64.INFINITY, -0.01, 1.01] {
+        assert jpeg_quality(quality).is_none()
+    }
+}
