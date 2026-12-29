@@ -1,0 +1,82 @@
+namespace app
+
+// A synthetic photo slot, using the shared gallery's actual hit test, zoom
+// math and view paths. No decoding, user file or OS gesture is involved.
+@derive(Copy, Eq) enum Msg { Tap }
+@derive(Copy, Eq) enum Background { Visible, Waiting }
+@derive(Copy, Eq) enum Screen { Unlocked, Locked }
+enum Page { Gallery { at: u64 }, Other }
+enum Sheet { None, Items { sheet: Page } }
+struct Open {}
+fn Open.there(_o: Open) -> bool { true }
+struct OS {}
+fn OS.phone(_os: OS) -> bool { true }
+struct Words { os: OS = OS {} }
+struct Rows { menu: Option<u64> = .None }
+struct Eye {}
+fn Eye.sheet(_e: Eye) -> Option<u64> { .None }
+struct Pictures { zoom: PreviewZoom = PreviewZoom {} }
+struct Items { pictures: Pictures = Pictures {}, rows: Rows = Rows {}, eye: Eye = Eye {} }
+struct App {
+    items: Items = Items {}, screen: Screen = .Unlocked, window: bool = true
+    sheet: Sheet = .Items { sheet: .Gallery { at: 0 } }, sheet_no: u64 = 1
+    words: Words = Words {}, open: Open = Open {}, menu: u8 = 0
+}
+fn App.asked_over(_s: App) -> bool { false }
+fn App.base(_s: App) -> ui.Id { ui.key("root") }
+struct Front { s: App = App {}, background: Background = .Visible, sized: bool = false }
+struct Phone { pinch: PinchStream = PinchStream {}, view: ui.ios.Surface<Msg>, front: Front = Front {} }
+
+fn frame(s: App, mut v: ui.View<Msg>) {
+    v.col("root", ui.Box.fill()) { mut v =>
+        v.col("gallery", ui.Box.fill()) { mut v =>
+            v.col("sheet", ui.Box.fill()) { mut v =>
+                v.col("page", ui.Box.fill()) { mut v =>
+                    v.col("photo", ui.Box.fill()) { mut v =>
+                        zoom_image(mut v, gallery_zoom_key(s, 0), ui.Size { w: 200.0, h: 100.0 }, ui.ImageId { raw: 1 }, s.items.pictures.zoom, "Sample")
+                    }
+                }
+            }
+        }
+    }
+}
+
+test "iOS gallery zoom requires an active touch on the current visible image" {
+    let d = Phone { view: ui.ios.Surface.new<Msg>(128u64, .Light) }
+    d.view.window = ui.Scene.open<Msg>(128, 320.0, 480.0)
+    let sh = ui.FakeShell {}
+    let _ = d.view.window.step_with(d.front.s, mut sh, ui.OutlineText {}, frame)
+    let a = pinch_packet(0x3f800000, 0x42800000, 0x42000000)
+    let b = pinch_packet(0x40000000, 0x42800000, 0x42000000)
+    assert app.gallery_pinch_hit(d.front.s, d.view.window, 64.0, 32.0)
+    assert !app.gallery_pinch_hit(d.front.s, d.view.window, 280.0, 32.0)
+    phone_pinch(mut d, PINCH_BEGIN, a)
+    phone_pinch(mut d, PINCH_MOVE, b)
+    assert d.front.s.items.pictures.zoom.scale == 2.0
+    phone_pinch(mut d, PINCH_END, [])
+    assert !d.front.s.items.pictures.zoom.armed
+    for i in 0..7 {
+        phone_pinch(mut d, PINCH_BEGIN, a)
+        assert d.front.s.items.pictures.zoom.armed
+        match i {
+            0 => d.front.sized = true,
+            1 => d.front.s.menu = 1,
+            2 => d.front.background = .Waiting,
+            3 => d.front.s.screen = .Locked,
+            4 => d.front.s.sheet_no = 2,
+            5 => d.front.s.window = false,
+            _ => d.front.s.sheet = .Items { sheet: .Gallery { at: 1 } },
+        }
+        phone_pinch(mut d, PINCH_MOVE, b)
+        assert !d.front.s.items.pictures.zoom.armed && d.front.s.items.pictures.zoom.scale == 2.0
+        d.front.sized = false
+        d.front.s.menu = 0
+        d.front.s.window = true
+        d.front.background = .Visible
+        d.front.s.screen = .Unlocked
+        d.front.s.sheet_no = 1
+        d.front.s.sheet = .Items { sheet: .Gallery { at: 0 } }
+        phone_pinch(mut d, PINCH_MOVE, a)
+        assert d.front.s.items.pictures.zoom.scale == 2.0
+    }
+}

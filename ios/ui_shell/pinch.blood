@@ -1,0 +1,30 @@
+// UIKit sends the cumulative scale and the current midpoint in view points.
+// A new stream cannot inherit motion from a cancelled or previous gesture.
+namespace app
+const PINCH_BEGIN: i32 = 6
+const PINCH_MOVE: i32 = 7
+const PINCH_END: i32 = 8
+
+@derive(Copy)
+struct PinchPoint { scale: f32, x: f32, y: f32 }
+@derive(Copy)
+struct PinchStep { began: bool, ratio: f32, x: f32, y: f32, dx: f32, dy: f32 }
+struct PinchStream { last: Option<PinchPoint> = .None }
+
+fn PinchStream.sample(mut stream: PinchStream, kind: i32, data: [u8]) -> Option<PinchStep> {
+    let last = std.mem.replace(mut stream.last, .None)
+    if (kind != PINCH_BEGIN && kind != PINCH_MOVE) || data.len() != 12 { return .None }
+    let scale = std.f32.from_bits(std.bytes.load_u32_le(data, 0))
+    let x = std.f32.from_bits(std.bytes.load_u32_le(data, 4))
+    let y = std.f32.from_bits(std.bytes.load_u32_le(data, 8))
+    if !(scale > 0.0) || !std.f32.is_finite(scale) || !std.f32.is_finite(x) || !std.f32.is_finite(y) { return .None }
+    let now = PinchPoint { scale, x, y }
+    let began = kind == PINCH_BEGIN
+    let .Some(old) = (if began { Option<PinchPoint>.Some(now) } else { last }) else { return .None }
+    let ratio = scale / old.scale
+    let dx = x - old.x
+    let dy = y - old.y
+    if !(ratio > 0.0) || !std.f32.is_finite(ratio) || !std.f32.is_finite(dx) || !std.f32.is_finite(dy) { return .None }
+    stream.last = .Some(now)
+    .Some(PinchStep { began, ratio, x, y, dx, dy })
+}

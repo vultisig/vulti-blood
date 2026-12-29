@@ -1,0 +1,41 @@
+namespace app
+
+fn pinch_packet(scale: u32, x: u32, y: u32) -> [u8; 12] {
+    let data = [0u8; 12]
+    std.bytes.store_u32_le_slice(mut data, 0, scale)
+    std.bytes.store_u32_le_slice(mut data, 4, x)
+    std.bytes.store_u32_le_slice(mut data, 8, y)
+    data
+}
+
+test "iOS pinch samples convert cumulative scale and moving center into one relative step" {
+    let z = PinchStream {}
+    let a = pinch_packet(0x3f800000, 0x42000000, 0x42800000)
+    let b = pinch_packet(0x40000000, 0x42800000, 0x42000000)
+    assert z.sample(PINCH_MOVE, b).is_none()
+    let .Some(first) = z.sample(PINCH_BEGIN, a) else { assert false; return }
+    assert first.began && first.ratio == 1.0 && first.dx == 0.0 && first.dy == 0.0
+    let .Some(next) = z.sample(PINCH_MOVE, b) else { assert false; return }
+    assert !next.began && next.ratio == 2.0 && next.x == 64.0 && next.y == 32.0
+    assert next.dx == 32.0 && next.dy == -32.0
+    let .Some(back) = z.sample(PINCH_MOVE, a) else { assert false; return }
+    assert back.ratio == 0.5 && back.dx == -32.0 && back.dy == 32.0
+    let .Some(restart) = z.sample(PINCH_BEGIN, b) else { assert false; return }
+    assert restart.began && restart.ratio == 1.0 && restart.dx == 0.0 && restart.dy == 0.0
+    assert z.sample(PINCH_END, []).is_none() && z.sample(PINCH_MOVE, b).is_none()
+}
+
+test "incomplete, invalid or stale iOS gestures never continue a prior pinch" {
+    let z = PinchStream {}
+    let a = pinch_packet(0x3f800000, 0, 0)
+    for bad in [pinch_packet(0, 0, 0), pinch_packet(0xbf800000, 0, 0), pinch_packet(0x7f800000, 0, 0), pinch_packet(0x3f800000, 0x7fc00000, 0), pinch_packet(0x3f800000, 0, 0xff800000)] {
+        assert z.sample(PINCH_BEGIN, a).is_some()
+        assert z.sample(PINCH_MOVE, bad).is_none()
+        assert z.sample(PINCH_MOVE, a).is_none()
+    }
+    for n in 0u64..12u64 {
+        assert z.sample(PINCH_BEGIN, a).is_some()
+        assert z.sample(PINCH_MOVE, a[..n]).is_none()
+        assert z.sample(PINCH_MOVE, a).is_none()
+    }
+}

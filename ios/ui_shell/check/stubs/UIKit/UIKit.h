@@ -43,10 +43,19 @@ typedef NS_OPTIONS(NSInteger, UIKeyModifierFlags) { UIKeyModifierShift = 1 << 17
 @interface UILayoutGuide : NSObject @property(readonly) NSLayoutXAxisAnchor *leadingAnchor, *trailingAnchor; @property(readonly) NSLayoutYAxisAnchor *topAnchor, *bottomAnchor; @end
 @interface UIKeyboardLayoutGuide : UILayoutGuide @end
 typedef NS_ENUM(NSInteger, UIGestureRecognizerState) { UIGestureRecognizerStatePossible, UIGestureRecognizerStateBegan, UIGestureRecognizerStateChanged, UIGestureRecognizerStateEnded };
+@class UIGestureRecognizer;
+@protocol UIGestureRecognizerDelegate <NSObject>
+@optional
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)gestureRecognizer;
+@end
 @interface UIGestureRecognizer : NSObject
+@property(nonatomic, weak) id<UIGestureRecognizerDelegate> delegate;
 - (instancetype)initWithTarget:(id)t action:(SEL)a;
 @property(readonly) UIGestureRecognizerState state; @property(getter=isEnabled) BOOL enabled;
 - (CGPoint)locationInView:(UIView *)v; - (void)requireGestureRecognizerToFail:(UIGestureRecognizer *)o;
+@end
+@interface UIPinchGestureRecognizer : UIGestureRecognizer
+@property(nonatomic) CGFloat scale;
 @end
 @interface UIPanGestureRecognizer : UIGestureRecognizer - (CGPoint)translationInView:(UIView *)v; - (CGPoint)velocityInView:(UIView *)v; @end
 typedef NS_OPTIONS(NSUInteger, UIRectEdge) { UIRectEdgeLeft = 2 };

@@ -9,11 +9,11 @@ void vb_drive(BloodView *view);     // drive.m: works the app by a script, in th
 #endif
 
 // entry.blood's numbers for BloodView.post.
-enum { Dark = 1, Light = 2, Foreground = 5 };
+enum { Dark = 1, Light = 2, Foreground = 5, PinchBegin = 6, PinchMove = 7, PinchEnd = 8 };
 
 static NSString *const Name = @"Vulti Blood Screens";     // blood/ui_app/core/own_name.blood; build.sh refuses another
 
-@interface Page : UIViewController
+@interface Page : UIViewController <UIGestureRecognizerDelegate>
 @property(nonatomic, readonly) BloodView *blood;
 @end
 
@@ -35,6 +35,9 @@ static NSString *const Name = @"Vulti Blood Screens";     // blood/ui_app/core/o
     BloodView *view = [[BloodView alloc] initWithState:[begun dataUsingEncoding:NSUTF8StringEncoding]];
     _blood = view;
     self.view = view;
+    UIPinchGestureRecognizer *pinch = [[UIPinchGestureRecognizer alloc] initWithTarget:self action:@selector(pinch:)];
+    pinch.delegate = self;
+    [view addGestureRecognizer:pinch];
     view.failed = ^(NSString *why) { NSLog(@"Vulti Blood: %@", why); };
     __weak Page *page = self;
     view.opened = ^(uint64_t handle) { [page listen:vulti_ios_bell(handle)]; };
@@ -42,6 +45,26 @@ static NSString *const Name = @"Vulti Blood Screens";     // blood/ui_app/core/o
         (void)was;
         [page.blood post:now.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark ? Dark : Light bytes:nil];
     }];
+}
+
+// Keep UIKit's normal scroll and edge gestures everywhere except over
+// a visible gallery image. Blood performs the same hit check on begin.
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)gesture {
+    if (_blood.away || !_blood.handle) return NO;
+    CGPoint p = [gesture locationInView:_blood];
+    return vulti_ios_gallery_hit(_blood.handle, (float)p.x, (float)p.y);
+}
+
+- (void)pinch:(UIPinchGestureRecognizer *)gesture {
+    if (_blood.away) return;
+    if (gesture.state == UIGestureRecognizerStateBegan || gesture.state == UIGestureRecognizerStateChanged) {
+        CGPoint p = [gesture locationInView:_blood];
+        const float sample[] = {(float)gesture.scale, (float)p.x, (float)p.y};
+        [_blood post:gesture.state == UIGestureRecognizerStateBegan ? PinchBegin : PinchMove
+               bytes:[NSData dataWithBytes:sample length:sizeof sample]];
+    } else {
+        [_blood post:PinchEnd bytes:nil];
+    }
 }
 
 // A job that is done, or another thread, writes a byte: the next frame looks. Blood reads it (Bell.quiet).

@@ -316,3 +316,24 @@ The system menu action labels are separate UIKit resources.
 Run `check/words.sh ASSEMBLY` against a disposable phone workspace to
 exercise the packer and Blood reader with generated labels, plurals, a
 loose override, a damaged pack and an empty bundle.
+
+### Gallery pinch and pan
+
+UIKit recognizes a pinch only if Blood finds its midpoint inside the
+current visible gallery image. UIKit sends cumulative scale and view
+coordinates. Blood converts them into successive changes and moves the
+image inside a fixed frame. The gesture stops on cancellation, layout
+changes or leaving the foreground. No image bytes cross this input path.
+
+Run `sh ios/ui_shell/check/pinch.sh "$assembled"` on Linux with the
+assembled iOS workspace and its matching compiler and store. It uses a
+synthetic image ID with the shared zoom code and a test model. Run
+`sh ios/ui_shell/check/check.sh "$BLOOD_SRC/pkg/ui"` with the pinned
+iOS toolkit to check the Objective-C host against local test headers.
+
+On an isolated iOS test build, open a synthetic photo, pinch around an
+off-center detail, drag with both fingers, then return to normal size.
+Check that the title, arrows and Done remain fixed and respond to taps.
+Repeat after moving to a different photo, dismissing and reopening the
+gallery, and suspending during a gesture. Verify that swiping Back and
+scrolling outside the image still work. This requires a UIKit runtime.
