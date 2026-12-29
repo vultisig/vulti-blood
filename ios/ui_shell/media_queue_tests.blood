@@ -51,7 +51,7 @@ layer RecordingDecoder: ui_shell.jobs.Decoder {
 }
 
 test "iOS media worker delivers from its thread and drains on close" {
-    provide { std.sys.Threads.Live, std.os.Libc, RecordingDecoder } {
+    provide { std.sys.Host, std.sys.Threads.Live, std.os.Libc, RecordingDecoder } {
         let workers = Vec.new_linear<std.sys.Thread<()>>()
         let q = start(.None, mut workers)
         let a = ask(q)
@@ -83,7 +83,7 @@ test "iOS settings dispatch answers cannot displace a photo or survive leave" {
 }
 
 test "installing the decoder twice keeps the same running queue" {
-    provide { std.sys.Threads.Live, std.os.Libc, RecordingDecoder } {
+    provide { std.sys.Host, std.sys.Threads.Live, std.os.Libc, RecordingDecoder } {
         let workers = Vec.new_linear<std.sys.Thread<()>>()
         let slot: Option<Queue> = .None
         install(mut slot, .None, mut workers)

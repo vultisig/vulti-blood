@@ -12,14 +12,10 @@ pub fn pick(q: Queue, most: u64, camera: bool = false) -> u64 needs { app.PhoneS
 
 pub fn save(q: Queue, move job: ui_shell.jobs.Job) -> u64 needs { app.PhoneSheets } {
     if q.inbox.with_mutex({ mut box => box.sheet.is_some() }) { app.host.spent(move job); return 0 }
-    let handle = match move job {
-        .Save { name, bytes } => app.PhoneSheets.save(name, move bytes)
-        other => { app.host.spent(move other); return 0 }
-    }
-    if handle == 0 { return 0 }
-    let ticket = reserve(q)
-    q.inbox.with_mutex { mut box => box.sheet = .Some(Presented { ticket, handle, kind: .Save }) }
-    ticket
+    if !(job is .Save { .. }) { app.host.spent(move job); return 0 }
+    let .Some(root) = app.PhoneSheets.temporary() else { app.host.spent(move job); return 0 }
+    if !root.starts_with("/") || root == "/" { app.host.spent(move job); return 0 }
+    enqueue(q, move job, root)
 }
 
 pub fn document(q: Queue, ask: ui_shell.panel.Ask, most: u64) -> u64 needs { app.PhoneSheets } {
@@ -64,9 +60,14 @@ pub fn share_sheet(q: Queue, move job: ui_shell.jobs.Job) -> u64 needs { app.Pho
 }
 
 pub fn stop_sheet(q: Queue, ticket: u64 = 0, cancelled: bool = false) needs { app.PhoneSheets } {
+    let cleanup = false
     let current = q.inbox.with_mutex(|mut box: Inbox| -> Option<Presented> {
         let .Some(p) = box.sheet else { return .None }
         if ticket != 0 && ticket != p.ticket { return .None }
+        if p.kind == .Save {
+            cleanup = p.handle != 0 || box.staged.is_some()
+            box.staged = .None
+        }
         box.sheet = .None
         if cancelled { box.ready.push(Reply { ticket: p.ticket, answer: .Cancelled }) }
         box.pending.retain { n => n != p.ticket }
@@ -76,7 +77,7 @@ pub fn stop_sheet(q: Queue, ticket: u64 = 0, cancelled: bool = false) needs { ap
         match p.kind {
             .Notify => { let _ = app.PhoneSheets.authorization(p.handle, true) }
             .Camera => app.PhoneSheets.abandon(p.handle)
-            .Save => app.PhoneSheets.stop_save(p.handle)
+            .Save => if cleanup { app.PhoneSheets.stop_save(p.handle) }
             .Document => app.PhoneSheets.stop_file(p.handle)
             .Preview => app.PhoneSheets.finish(p.handle)
             .Activity => app.PhoneSheets.dismiss(p.handle)
@@ -116,6 +117,16 @@ pub fn poll(q: Queue, ticket: u64) -> Option<ui_shell.jobs.Answer> needs { app.P
                 box.pending.retain { n => n != ticket }
             }
             return .Some(move a)
+        }
+        if p.kind == .Save && p.handle == 0 {
+            let .Some(path) = q.inbox.with_mutex({ mut box => box.staged.clone() }) else { return .None }
+            let handle = if path.is_empty() { 0 } else { app.PhoneSheets.save(path) }
+            if handle == 0 { stop_sheet(q, ticket); return .Some(.Failed) }
+            q.inbox.with_mutex { mut box =>
+                box.staged = .None
+                box.sheet = .Some(Presented { ticket, handle, kind: .Save })
+            }
+            return .None
         }
         if p.kind == .Document || p.kind == .Save {
             let .Some(a) = move app.PhoneSheets.file(p.handle) else { return .None }

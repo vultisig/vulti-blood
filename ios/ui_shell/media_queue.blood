@@ -3,12 +3,12 @@
 namespace app.phone_media
 
 const FIRST: u64 = 1u64 << 63
-struct Request { ticket: u64, job: ui_shell.jobs.Job }
+struct Request { ticket: u64, export_root: str = "", job: ui_shell.jobs.Job }
 struct Reply { ticket: u64, answer: ui_shell.jobs.Answer }
 @derive(Copy, Eq, Show) enum SheetKind { Photos, Activity, Preview, Document, Save, Camera, Notify }
 @derive(Copy) struct Presented { ticket: u64, handle: u64, kind: SheetKind }
 @derive(Copy) struct Download { ticket: u64, handle: u64 }
-struct Inbox { downloads: Vec<Download> = [], layer: Option<ui_shell.cf.Ref> = .None, sheet: Option<Presented> = .None, last: u64 = FIRST, pending: Vec<u64> = [], ready: Vec<Reply> = [] }
+struct Inbox { staged: Option<str> = .None, downloads: Vec<Download> = [], layer: Option<ui_shell.cf.Ref> = .None, sheet: Option<Presented> = .None, last: u64 = FIRST, pending: Vec<u64> = [], ready: Vec<Reply> = [] }
 pub struct Queue {
     line: std.sync.Shared<std.sync.Channel<Request>>
     inbox: std.sync.Shared<std.sync.Mutex<Inbox>>
@@ -37,8 +37,15 @@ pub fn dispatched(q: Queue, ok: bool) -> u64 {
 }
 
 pub fn submit(q: Queue, move job: ui_shell.jobs.Job) -> u64 {
+    enqueue(q, move job, "")
+}
+
+fn enqueue(q: Queue, move job: ui_shell.jobs.Job, export_root: str) -> u64 {
     let ticket = reserve(q)
-    let one: Option<Request> = .Some(Request { ticket, job: move job })
+    if !export_root.is_empty() {
+        q.inbox.with_mutex { mut box => box.sheet = .Some(Presented { ticket, handle: 0, kind: .Save }) }
+    }
+    let one: Option<Request> = .Some(Request { ticket, job: move job, export_root: export_root.clone() })
     let sent = false
     q.line.with({ c =>
         if move std.mem.replace(mut one, .None) is .Some(r) {
@@ -51,6 +58,7 @@ pub fn submit(q: Queue, move job: ui_shell.jobs.Job) -> u64 {
         }
     })
     if sent { return ticket }
+    if !export_root.is_empty() { q.inbox.with_mutex { mut box => box.sheet = .None } }
     leave(q, ticket)
     0
 }
@@ -102,20 +110,50 @@ pub fn release(move q: Queue) {
     std.sync.Shared.release_mutex<Inbox>(move inbox)
 }
 
-fn work(move q: Queue) needs { ui_shell.jobs.Decoder, std.os.Libc } {
+// A path here is private staging, never a successful Files destination.
+// Cancellation and delivery transfer cleanup responsibility under the
+// same mutex. The worker finishes cleanup before the next write starts.
+fn staged(q: Queue, ticket: u64, path: str) -> bool {
+    q.inbox.with_mutex(|mut box: Inbox| -> bool {
+        let .Some(p) = box.sheet else { return false }
+        if p.ticket != ticket || p.kind != .Save || p.handle != 0 { return false }
+        if !box.pending.contains(ticket) || box.staged.is_some() { return false }
+        box.staged = .Some(path.clone())
+        true
+    })
+}
+
+fn export_file(q: Queue, ticket: u64, root: str, move job: ui_shell.jobs.Job) needs { std.sys.Fs, std.os.Libc } {
+    let path = match move job {
+        .Save { name, bytes } => {
+            defer bytes.zeroize()
+            app.save_stage.stage(root, name, bytes) ?? ""
+        }
+        other => { app.host.spent(move other); "" }
+    }
+    if path.is_empty() { let _ = app.save_stage.clear(root) }
+    if staged(q, ticket, path) { ui_shell.bell.ring(q.bell) }
+    else if !path.is_empty() { let _ = app.save_stage.clear(root) }
+}
+
+fn work(move q: Queue) needs { ui_shell.jobs.Decoder, std.sys.Fs, std.os.Libc } {
     loop {
         let next: Option<Request> = .None
         q.line.with({ c => next = match move try c.recv() { .Ok(x) => .Some(move x), .Err(_) => .None } })
         let .Some(r) = move next else { break }
-        let Request { ticket, job } = move r
+        let Request { ticket, job, export_root } = move r
         if !wanted(q, ticket) { app.host.spent(move job); continue }
+        if !export_root.is_empty() {
+            export_file(q, ticket, export_root, move job)
+            continue
+        }
         let answer = move ui_shell.jobs.Decoder.run(move job)
         if deliver(q, ticket, move answer) { ui_shell.bell.ring(q.bell) }
     }
     release(move q)
 }
 
-pub fn start(bell: Option<ui_shell.bell.Bell>, mut workers: Vec<std.sys.Thread<()>>) -> Queue needs { ui_shell.jobs.Decoder, std.sys.Threads, std.os.Libc } {
+pub fn start(bell: Option<ui_shell.bell.Bell>, mut workers: Vec<std.sys.Thread<()>>) -> Queue needs { ui_shell.jobs.Decoder, std.sys.Fs, std.sys.Threads, std.os.Libc } {
     let q = empty(bell)
     let copy = Queue { line: q.line.share(), inbox: q.inbox.share(), bell }
     match move std.sys.Thread.spawn(move copy, std.sys.Thread.Options { name: .Some("vulti-images") }, { move x => work(move x) }) {
@@ -130,7 +168,7 @@ pub fn start(bell: Option<ui_shell.bell.Bell>, mut workers: Vec<std.sys.Thread<(
 }
 
 // Kept owns one queue. Repeated startup must not overwrite a live worker.
-pub fn install(mut slot: Option<Queue>, bell: Option<ui_shell.bell.Bell>, mut workers: Vec<std.sys.Thread<()>>) needs { ui_shell.jobs.Decoder, std.sys.Threads, std.os.Libc } {
+pub fn install(mut slot: Option<Queue>, bell: Option<ui_shell.bell.Bell>, mut workers: Vec<std.sys.Thread<()>>) needs { ui_shell.jobs.Decoder, std.sys.Fs, std.sys.Threads, std.os.Libc } {
     if slot.is_some() { return }
     let q = start(bell, mut workers)
     if move std.mem.replace(mut slot, .Some(move q)) is .Some(old) {

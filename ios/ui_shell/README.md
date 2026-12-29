@@ -164,13 +164,19 @@ permission or extra copy in the app's Documents directory is required.
 
 ### Save to Files
 
-The live host stages a single source file under the system temporary
-directory and passes its URL to UIDocumentPickerViewController in copy
-mode. Only the picker delegate's destination reports a successful save.
-The app removes its own temporary file on completion, cancellation,
-backgrounding, shutdown and the next launch. A destination already
-created by Files is outside this cleanup. The current staging write runs
-on the caller's thread. Verify responsiveness with large synthetic files.
+The live host reserves the Files sheet and queues a single source file
+on the serial media worker. The worker writes to a private temporary
+directory and discards the input buffer. While the write is pending,
+a second picker cannot replace it. A full or closed queue refuses the
+request without opening Files.
+
+Only the UI thread presents UIDocumentPickerViewController in copy mode.
+The picker delegate must return a destination before the app reports
+success. Cancellation before presentation prevents a late worker result
+from opening Files. If the worker has already handed the file to the UI,
+the UI removes it when the sheet closes. Otherwise the worker removes
+its cancelled output before the next write. Startup removes leftovers
+from a previous process. Cleanup never targets a destination in Files.
 
 A simulator launched with VB_SCRIPT and the headless walk retain the
 recorded save so their later choose steps can find it. Outside those
@@ -178,9 +184,17 @@ fixtures, unsupported requests fail and persistent preferences use the
 shared file-backed settings. Moving an external document to Trash still
 needs a live iOS adapter.
 
-Run check/sheets.sh with the path of a fresh iOS assembly. On device
-check a successful save, a renamed destination, a provider refusal,
-cancellation, backgrounding during presentation, and leaving the screen.
+Run check/sheets.sh with the path of a fresh iOS assembly. On December
+29 the Linux synthetic suite passed 37 tests in debug and release on
+patched Blood 0.0.25. It covers a real worker writing temporary sample
+bytes, cancellation before and after staging, late completion, failure
+to present and a full queue. It uses a synthetic Files delegate.
+
+On device, check a successful save, a renamed destination, a provider
+refusal, cancellation, and leaving the screen. With a large synthetic
+export, verify interaction during the write. Background during the write
+and again during presentation. Check that returning does not open a stale
+picker and that a second save is independent.
 
 ### Automatic backup folder
 

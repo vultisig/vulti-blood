@@ -195,17 +195,19 @@ fn clear_previews() -> bool needs { PhoneSheets, std.sys.Fs, std.os.Libc } {
     app.looks.clear(temp)
 }
 
-fn clear_temporary() needs { PhoneSheets, std.sys.Fs, std.os.Libc } {
+fn clear_temporary(startup: bool = false) needs { PhoneSheets, std.sys.Fs, std.os.Libc } {
     if PhoneSheets.temporary() is .Some(temp) {
         let _ = app.looks.clear(temp)
-        let _ = app.save_stage.clear(temp)
+        // The active save owns its folder until stop_sheet or the serial
+        // worker has finished. Only launch may sweep a previous process.
+        if startup { let _ = app.save_stage.clear(temp) }
     }
 }
 
 /// `begun`, from main.m: the app's folder, the bundle's folder, the person's language, `dark` or `light`, and (it may be missing) the
 /// bundle's version, a line each. 0: it cannot be.
 @export("blood_ios_open") pub fn phone_open(begun: [u8]) -> u64 {
-    provide { std.Unsafe, std.sys.Host, std.os.Libc } { provide { LiveSheets } { clear_temporary() } }
+    provide { std.Unsafe, std.sys.Host, std.os.Libc } { provide { LiveSheets } { clear_temporary(true) } }
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, objc.Runtime, ui_shell.cf.Sys, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.kept.Kit, ui_shell.wait.Dispatch, objc.BlockSys } {
         let h = opened(begun)
         if h != 0 {
