@@ -67,6 +67,11 @@ fades and scrolling. Re-enabling animations restores the toolkit defaults.
 With Blood 0.0.25 and a workspace `$W` assembled using Android toolkit
 `8b779f47`, run `sh android/ui_shell/tests/motion.sh "$W" [scratch-parent]`
 to check both headless surfaces on Linux.
+Run `sh android/ui_shell/tests/frame.sh "$W" [scratch-parent]` with a
+JDK to check display requests for the home illustration, Help playback
+and focus transitions. On a test phone, confirm the illustration moves
+while visible, pauses in the background and respects disabled animation.
+The last Help or transition frame should leave an idle screen at rest.
 
 On an unlocked card or ID form, Take Photo appears while a slot is
 free. It opens the in-app Camera2 preview. The explicit shutter adds

@@ -362,6 +362,10 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
             let at = d.front.s.now
             say_to(mut d, .Now { at })
         }
+        if d.front.presence == .Visible && d.front.s.window && d.front.s.motion_active() {
+            d.front.s.advance_motion(ev.t_ns)
+            d.view.inner.window.invalidate()
+        }
         put_plain(mut d.front.s, h)
         pictures(mut d.front.s, h)
         d.view.frame_with(d.front, h, picture_of)
@@ -380,6 +384,8 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
         let now_ms = app.phone.since_start_ms()
         app.phone.wake(mut d.front.woken, now_ms, ms)
     }
+    // Keep scheduled work and idle timers independent of the display clock.
+    if d.front.presence == .Visible && d.front.s.window && d.front.s.motion_active() { r = r | ui.android.REQ_WANTS_FRAME }
     let cue = phone_cue(previous, phone_feedback(d.front.s, d.front.presence), ev.kind == ui.engine.EV_UP)
     if cue != 0 { app.phone.tick_felt(cue) }
     phone_light(mut d.front)
