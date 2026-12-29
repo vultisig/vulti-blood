@@ -391,7 +391,11 @@ pub fn phone_edges<M>(mut scene: ui.Scene<M>, mut edge: ui.Insets, data: [u8]) -
     true
 }
 
-fn phone_theme<M>(mut view: ui.ios.Surface<M>, current: bool, dark: bool) -> bool {
+// Return true only when the app's palette changes. An accessibility
+// change needs a fresh PhoneBar.apply even when the palette stays put.
+fn phone_theme<M>(mut view: ui.ios.Surface<M>, current: bool, event: i32) -> bool {
+    if event == TRANSPARENCY { view.window.invalidate(); return false }
+    let dark = event == DARK
     if current == dark { return false }
     view.shell.core.theme = app.look.theme(dark)
     view.window.invalidate()
@@ -514,8 +518,8 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
                 eye_of_scan(mut d.front.s)
                 if d.front.background.advance(d.front.s.in_flow(), true) { queue_lock(notices) }
             }
-            DARK | LIGHT => {
-                if phone_theme(mut d.view, d.front.s.dark, ev.a == DARK) {
+            DARK | LIGHT | TRANSPARENCY => {
+                if phone_theme(mut d.view, d.front.s.dark, ev.a) {
                     d.front.s.dark = ev.a == DARK
                     d.front.s.version += 1
                 }
@@ -806,6 +810,7 @@ const END: u32 = 0
 /// main.m's own events, `EV_EXTERNAL`: iOS's look.
 const DARK: i32 = 1
 const LIGHT: i32 = 2
+const TRANSPARENCY: i32 = 12
 const FOREGROUND: i32 = 5
 /// STAND-INS for the photo picker and for Files, for scripts: a picture is chosen, or the file of that name that the app has saved.
 const PICTURE: i32 = 3

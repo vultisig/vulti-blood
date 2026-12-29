@@ -11,7 +11,7 @@ void vb_drive(BloodView *view);     // drive.m: works the app by a script, in th
 #endif
 
 // entry.blood's numbers for BloodView.post.
-enum { Dark = 1, Light = 2, Foreground = 5, CameraLeft = 6, CameraRight = 7, SetupLink = 8, PinchBegin = 9, PinchMove = 10, PinchEnd = 11 };
+enum { Dark = 1, Light = 2, Foreground = 5, CameraLeft = 6, CameraRight = 7, SetupLink = 8, PinchBegin = 9, PinchMove = 10, PinchEnd = 11, Transparency = 12 };
 
 static NSString *const Name = @"Vulti Blood Screens";     // blood/ui_app/core/own_name.blood; build.sh refuses another
 
@@ -406,6 +406,8 @@ static NSString *VBReadyFolder(NSString *home) {
                        info[@"CFBundleShortVersionString"] ?: @"?", info[@"CFBundleVersion"] ?: @"?", mode];
     BloodView *view = [[BloodView alloc] initWithState:[begun dataUsingEncoding:NSUTF8StringEncoding]];
     _blood = view;
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(transparencyChanged:)
+        name:UIAccessibilityReduceTransparencyStatusDidChangeNotification object:nil];
     if (self.isViewLoaded) {
         UIView *root = self.view;
         for (UIView *old in root.subviews) [old removeFromSuperview];
@@ -423,6 +425,17 @@ static NSString *VBReadyFolder(NSString *home) {
         (void)was;
         [page.blood post:now.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark ? Dark : Light bytes:nil];
     }];
+}
+
+// Defer delivery until after any in-flight frame. A covered view
+// already rebuilds on return. Blood reads the current setting at draw time.
+- (void)transparencyChanged:(NSNotification *)note {
+    (void)note;
+    __weak Page *page = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        BloodView *view = page.blood;
+        if (view.handle && !view.away) [view post:Transparency bytes:nil];
+    });
 }
 
 // Keep UIKit's normal scroll and edge gestures everywhere except over
