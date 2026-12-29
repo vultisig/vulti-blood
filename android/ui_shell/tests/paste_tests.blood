@@ -20,11 +20,16 @@ fn say_to(mut d: Droid, move m: Msg) {
     assert d.front.s.items.typing == .Some(at) && text == "synthetic"
     d.view.inner.window.routes += 1
 }
-struct App { typed: Vec<Typed> = [], secure: bool = false, menu: u64 = 0, items: Items = Items {}, open: Open = Open {} }
+@derive(Copy, Eq) enum Screen { Scanning, Elsewhere }
+@derive(Copy, Eq) enum Sheet { None, Other }
+fn App.asked_over(s: App) -> bool { s.covered }
+fn App.is_reading(s: App) -> bool { s.reading }
+struct App { screen: Screen = .Scanning, sheet: Sheet = .None, reading: bool = false, covered: bool = false, typed: Vec<Typed> = [], secure: bool = false, menu: u64 = 0, items: Items = Items {}, open: Open = Open {} }
 struct Had { focus: ui.Id, typing: u32 }
 struct Front {
     presence: Presence = .Visible
     paste: Option<PasteOffer> = .None
+    scan_paste: bool = false
     s: App = App {}
     had: Option<Had> = .None
     said: bool = false
@@ -201,5 +206,34 @@ test "the document body and footer use independent Android sizes" {
                 assert h >= 48.0 && h <= 60.0 && h >= line
             }
         }
+    }
+}
+
+test "only an explicit foreground Scan Paste activation consumes clipboard text" {
+    let f = Front {}
+    let up = notice(ui.engine.EV_UP)
+    assert scan_clipboard(mut f, 1, up).is_none()
+    f.scan_paste = true
+    let .Some(.Text { text }) = scan_clipboard(mut f, 9, up) else { assert false; return }
+    assert text == "synthetic" && !f.scan_paste
+    assert scan_clipboard(mut f, 1, up).is_none()
+    f.scan_paste = true
+    let press = ui.engine.HostEvent { kind: ui.engine.EV_A11Y_ACTION, mods: ui.engine.A11Y_ACT_PRESS, ..up }
+    assert scan_clipboard(mut f, 10, press) is .Some(.No)
+}
+
+test "hidden or covered scanners never read and a delayed tick cannot replay Paste" {
+    for scenario in 0..8 {
+        let f = Front { scan_paste: true }
+        let ev = notice(ui.engine.EV_UP)
+        if scenario == 0 { f.presence = .Deferred }
+        if scenario == 1 { f.presence = .Hidden }
+        if scenario == 2 { f.s.screen = .Elsewhere }
+        if scenario == 3 { f.s.sheet = .Other }
+        if scenario == 4 { f.s.reading = true }
+        if scenario == 5 { f.s.covered = true }
+        if scenario == 6 { f.s.menu = 1 }
+        if scenario == 7 { ev = notice(ui.engine.EV_TICK) }
+        assert scan_clipboard(mut f, 1, ev).is_none() && !f.scan_paste
     }
 }

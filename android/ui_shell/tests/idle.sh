@@ -20,6 +20,7 @@ echo 'Package { name: "app", src: ".", deps: [Dep { name: "ui" }] }' > app/packa
 echo 'Package { name: "ui", src: "." }' > ui/package.blood
 {
     echo 'namespace ui.engine'
+    sed -n '/^pub const A11Y_ACT_PRESS:/p' "$ui/window/core.blood"
     sed -n '/^pub const EV_.*: u32 = [0-9]/p; /^pub const WHEEL_.*: u32 = [0-9]/p' "$ui/window/core.blood"
     echo '@derive(Copy)'
     sed -n '/^pub struct HostEvent {/,/^}/p' "$ui/gpu/abi.blood"
@@ -37,11 +38,16 @@ echo 'Package { name: "ui", src: "." }' > ui/package.blood
     sed -n '/^fn preview_button_size(/,/^}/p' "$here/../preview.blood"
 } > app/idle.blood
 cp "$root/blood/ui_app/core/autolock.blood" "$here/idle_tests.blood" app/
+{
+    echo 'namespace app.host'
+    sed -n '/^pub enum Said /p' "$root/blood/ui_app/core/host.blood"
+} > app/reply.blood
 cp "$here/paste_host.blood" ui/
 cp "$here/paste_tests.blood" app/
 sed '/^fn draw_paste(/,$d; s/ needs { ui.WindowHost }//' "$here/../paste.blood" > app/paste.blood
 cat >> ui/engine.blood <<'BLOOD'
 pub fn host_clipboard_read(host: u64) -> Option<str> {
+    if host == 10 { return .None }
     assert host == 9
     .Some("synthetic")
 }
