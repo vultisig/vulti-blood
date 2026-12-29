@@ -109,17 +109,24 @@ pub fn menu_choices(s: App) -> Vec<Choice> {
     out
 }
 
+// The native shell needs a message even for disabled rows. The touch
+// menu draws these as plain dim text and never installs a tap handler.
+fn menu_heading(name: str) -> Choice {
+    Choice { key: "heading", name: name.clone(), on: false, msg: .Some(.MenuClosed) }
+}
+
 fn sort_choices(s: App) -> Vec<Choice> {
-    let out: Vec<Choice> = []
+    let out: Vec<Choice> = [menu_heading(s.t("Sort"))]
     for (by, name) in SORTS { out.push(line_of_menu(name, s.t(name), .Sort { by }, "", s.sort == by)) }
     if s.shown.retired || s.sort == list_model.RETIRED { out.push(line_of_menu("retired", s.t("Retired"), .Sort { by: list_model.RETIRED }, "", s.sort == list_model.RETIRED)) }
     out
 }
 fn kind_choices(s: App) -> Vec<Choice> {
-    let out: Vec<Choice> = []
+    let out: Vec<Choice> = [menu_heading(s.t("Show"))]
     for k in 0..KIND_NAMES.len() {
         if k >= s.shown.counts.len() { break }
-        if k > 2 && k < 8 && !s.shown.held[k] && s.kind.to_u64() != k { continue }
+        let optional = k == list_model.FILES.to_u64() || (k > 2 && k < list_model.ALL.to_u64())
+        if optional && !s.shown.held[k] && s.kind.to_u64() != k { continue }
         out.push(line_of_menu(KIND_NAMES[k], "${s.t(KIND_NAMES[k])} (${s.shown.counts[k]})", .Kind { kind: k.to_u8() }, "", s.kind.to_u64() == k && s.way.is_none()))
     }
     out

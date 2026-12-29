@@ -1,0 +1,34 @@
+namespace app
+
+test "the Sort heading is disabled and the tick follows the chosen order" {
+    let s = App.new(app.words.Words.english())
+    s.sort = list_model.RETIRED
+    let all = sort_choices(s)
+    assert all[0].name == "Sort" && !all[0].on && !all[0].ticked
+    assert all.len() == SORTS.len() + 2
+    for i in 1..all.len() {
+        assert all[i].on
+        assert all[i].ticked == (i == all.len() - 1)
+    }
+    s.sort = 0
+    let first = sort_choices(s)
+    assert first.len() == SORTS.len() + 1 && first[1].ticked
+}
+
+test "Show omits absent Files and retains the current or filtered kind" {
+    let s = App.new(app.words.Words.english())
+    for _ in 0..KIND_NAMES.len() { s.shown.counts.push(0); s.shown.held.push(false) }
+    let all = kind_choices(s)
+    assert all[0].name == "Show" && !all[0].on && !all[0].ticked
+    for x in all { assert x.key != "Files" }
+    assert all[all.len() - 1].ticked
+    s.kind = list_model.FILES
+    let picked = kind_choices(s)
+    assert picked[2].key == "Files" && picked[2].ticked
+    s.kind = list_model.ALL
+    s.shown.held[1] = true
+    let filtered = kind_choices(s)
+    assert filtered[2].key == "Files" && !filtered[2].ticked
+    s.shown.counts[1] = 3
+    assert kind_choices(s)[2].name == "Files (3)"
+}
