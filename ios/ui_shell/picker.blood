@@ -1,6 +1,10 @@
 namespace app
 
 service PhoneSheets {
+    fn temporary() -> Option<str>
+    fn preview(path: str) -> u64
+    fn closed(handle: u64) -> bool
+    fn finish(handle: u64)
     fn share(move what: ui_shell.show.Item, at: ui_shell.show.Spot) -> u64
     fn result(handle: u64) -> Option<ui_shell.show.Shared>
     fn dismiss(handle: u64)
@@ -10,6 +14,10 @@ service PhoneSheets {
 }
 
 layer LiveSheets: PhoneSheets needs { std.Unsafe, std.os.Libc } {
+    fn temporary() -> Option<str> { ui_shell.show.preview_folder() }
+    fn preview(path: str) -> u64 { ui_shell.show.preview_open(path) }
+    fn closed(handle: u64) -> bool { ui_shell.show.preview_done(handle) }
+    fn finish(handle: u64) { ui_shell.show.preview_end(handle) }
     fn share(move what: ui_shell.show.Item, at: ui_shell.show.Spot) -> u64 { ui_shell.show.activity_open(move what, at) }
     fn result(handle: u64) -> Option<ui_shell.show.Shared> { ui_shell.show.activity_next(handle) }
     fn dismiss(handle: u64) { ui_shell.show.activity_end(handle) }
@@ -19,6 +27,10 @@ layer LiveSheets: PhoneSheets needs { std.Unsafe, std.os.Libc } {
 }
 
 layer WalkSheets: PhoneSheets {
+    fn temporary() -> Option<str> { .None }
+    fn preview(_path: str) -> u64 { 0 }
+    fn closed(_handle: u64) -> bool { true }
+    fn finish(_handle: u64) {}
     fn share(move what: ui_shell.show.Item, _at: ui_shell.show.Spot) -> u64 { what.wipe(); 0 }
     fn result(_handle: u64) -> Option<ui_shell.show.Shared> { .None }
     fn dismiss(_handle: u64) {}

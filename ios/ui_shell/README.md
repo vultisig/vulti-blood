@@ -98,7 +98,7 @@ selection remains separate.
 
 Run check/photos.sh with the pinned compiler and run the picker and
 media_queue tests in the assembled app. check/phone-ir.sh takes a folder
-of emitted LLVM files containing the picker and decoder roots. It rejects
+of emitted LLVM files containing the picker, share sheet, Quick Look and decoder roots. It rejects
 desktop-only Objective-C classes accidentally rooted by macOS callbacks.
 On iPhone and iPad verify cancellation, delayed iCloud downloads, partial
 failure, backgrounding during import, repeated presentation and large
@@ -118,3 +118,14 @@ Run check/photos.sh and the picker tests with synthetic inputs. On iPad
 check popover placement in portrait and split view. On both phones and
 tablets check text copying, PNG names and exact bytes, file URLs, denied
 activities, cancellation and transitions to a recipient app.
+
+### Quick Look
+
+Blood supplies a single NSURL through the native QLPreviewController
+data source. The live host uses the system temporary directory and the
+shared private preview folder. The existing file screen deletes its copy
+on close and lock. The phone host also clears leftovers on launch,
+backgrounding and shutdown. Use synthetic documents to verify a preview,
+a failed open, page changes, locking while open, unexpected termination
+and cleanup on the next launch. Check the Files app and the app switcher
+for unintended visibility. The system framework is QuickLook.

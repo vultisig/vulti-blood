@@ -1,6 +1,10 @@
 namespace app.phone_media
 
 layer SyntheticPicker(mode: u64): app.PhoneSheets {
+    fn temporary() -> Option<str> { .None }
+    fn preview(path: str) -> u64 { assert path == "sample"; mode }
+    fn closed(handle: u64) -> bool { assert handle == mode; mode == 2 }
+    fn finish(handle: u64) { assert handle == mode }
     fn share(move what: ui_shell.show.Item, _at: ui_shell.show.Spot) -> u64 { what.wipe(); mode }
     fn result(handle: u64) -> Option<ui_shell.show.Shared> {
         assert handle == mode
@@ -101,6 +105,28 @@ test "iOS activity distinguishes user dismissal, completed activity and platform
     provide { SyntheticPicker(2) } { assert poll(q, share_sheet(q, example_share())) is .Some(.Cancelled) }
     provide { SyntheticPicker(3) } { assert poll(q, share_sheet(q, example_share())) is .Some(.Yes) }
     provide { SyntheticPicker(4) } { assert poll(q, share_sheet(q, example_share())) is .Some(.Failed) }
+    close(q)
+    release(move q)
+}
+
+test "Quick Look cannot finish early or close another sheet" {
+    let q = empty(.None)
+    provide { SyntheticPicker(0) } { assert preview(q, "sample") == 0 }
+    provide { SyntheticPicker(1) } {
+        assert preview(q, "") == 0
+        let id = preview(q, "sample")
+        assert owns(id) && pick(q, 2) == 0 && poll(q, id).is_none()
+        stop_sheet(q, 0, true)
+        assert poll(q, id) is .Some(.Cancelled)
+        let next = pick(q, 2)
+        stop_sheet(q, id)
+        assert wanted(q, next)
+        stop_sheet(q)
+    }
+    provide { SyntheticPicker(2) } {
+        let id = preview(q, "sample")
+        assert poll(q, id) is .Some(.Yes) && poll(q, id).is_none()
+    }
     close(q)
     release(move q)
 }

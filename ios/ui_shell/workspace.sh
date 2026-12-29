@@ -57,7 +57,7 @@ symbols = re.search(r"symbols: \[(.*?)\]", had, re.S).group(1)
 open(sys.argv[1], "w").write(mine.replace("@DEPS@", deps).replace("@SYMBOLS@", symbols))
 P
 # PDFKit returns UIImage here. AppKit's proposed-rectangle selector is NSImage only.
-cp "$here/media_ios.blood" "$here/photos_ios.blood" "$here/activity_ios.blood" "$to/shell/ui_shell/"
+cp "$here/media_ios.blood" "$here/photos_ios.blood" "$here/activity_ios.blood" "$here/preview_ios.blood" "$to/shell/ui_shell/"
 python3 - "$to/shell/ui_shell" <<'PYMEDIA'
 from pathlib import Path
 import sys
@@ -83,15 +83,19 @@ import re
 # become linker roots even when their AppKit callers are unreachable.
 for path in folder.glob("*.blood"):
     source = path.read_text()
-    trimmed = re.sub(r'^@target\(os: "macos"\)\n@c_fn\("ui_shell_(?!picked")[a-z_]+"\)\n', '', source, flags=re.M)
+    trimmed = re.sub(r'^@target\(os: "macos"\)\n@c_fn\("ui_shell_(?!(?:one_file|the_file|picked)")[a-z_]+"\)\n', '', source, flags=re.M)
     if trimmed != source:
         path.write_text(trimmed)
 roots = [name for path in folder.glob("*.blood")
          for name in re.findall(r'^@c_fn\("([^"]+)"\)', path.read_text(), re.M)]
-if roots != ["ui_shell_picked"]:
+if sorted(roots) != ["ui_shell_one_file", "ui_shell_picked", "ui_shell_the_file"]:
     raise SystemExit("Review iOS callback roots " + str(roots))
+# UIKit and AppKit pass identical data-source arguments under different names.
+replace("show.blood", "numberOfPreviewItemsInPreviewPanel:", "numberOfPreviewItemsInPreviewController:")
+replace("show.blood", "previewPanel:previewItemAtIndex:", "previewController:previewItemAtIndex:")
 # Keep the imported Objective-C selectors local to this phone workspace.
 selectors = [
+    "QLPreviewController", "defaultManager", "temporaryDirectory",
     "initWithActivityItems:applicationActivities:", "initWithActivityItemsConfiguration:",
     "initWithItemProviders:", "popoverPresentationController", "setSourceView:",
     "setSourceRect:", "setCompletionWithItemsHandler:",

@@ -103,6 +103,7 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
     fn start(move job: ui_shell.jobs.Job) -> u64 {
         if media is .Some(q) {
             if ui_shell.jobs.is_media(job) { return app.phone_media.submit(q, move job) }
+            if job is .Look { path } { return app.phone_media.preview(q, path) }
             if job is .Photos { most } { return app.phone_media.pick(q, most) }
             if job is .Share { .. } { return app.phone_media.share_sheet(q, move job) }
             if job is .AutofillSettings {
@@ -125,6 +126,14 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
     }
     fn end(move a: ui_shell.jobs.Answer) { provide { app.host.Desk(root.clone(), table) } { app.host.Host.end(move a) } }
     fn now(ask: app.host.Now) -> app.host.Said {
+        if media.is_some() {
+            if ask is .LookCopy { name, bytes } {
+                let .Some(temp) = PhoneSheets.temporary() else { return .No }
+                if app.looks.put(temp, name, bytes) is .Some(path) { return .Text { text: path } }
+                return .No
+            }
+            if ask is .LookGone { return if clear_previews() { .Yes } else { .No } }
+        }
         if ask is .CameraSettings {
             if PhoneActions.settings(false) is .Some(sent) { return if sent { .Yes } else { .No } }
         }
@@ -140,10 +149,16 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
     }
 }
 
+fn clear_previews() -> bool needs { PhoneSheets, std.sys.Fs, std.os.Libc } {
+    let .Some(temp) = PhoneSheets.temporary() else { return false }
+    app.looks.clear(temp)
+}
+
 /// `begun`, from main.m: the app's folder, the bundle's folder, the person's language, `dark` or `light`, and (it may be missing) the
 /// bundle's version, a line each. 0: it cannot be.
 @export("blood_ios_open") pub fn phone_open(begun: [u8]) -> u64 {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, objc.Runtime, ui_shell.cf.Sys, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf } {
+        provide { std.Unsafe } { provide { LiveSheets } { let _ = clear_previews() } }
         let h = opened(begun)
         if h != 0 {
             let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
@@ -467,6 +482,7 @@ pub fn phone_close(h: u64) -> bool {
             if k.media is .Some(q) { provide { LiveSheets } { app.phone_media.stop_sheet(q) } }
         })
     }
+    provide { std.Unsafe, std.sys.Host, std.os.Libc } { provide { LiveSheets } { let _ = clear_previews() } }
     provide { ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { closed(h) }
 }
 fn closed(h: u64) -> bool needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
@@ -498,7 +514,10 @@ fn chosen(folder: str, what: i32, name: [u8]) -> Option<Vec<u8>> needs { std.sys
     let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
     std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| {
         if k.media is .Some(q) {
-            provide { std.Unsafe, std.os.Libc } { provide { LiveSheets } { app.phone_media.stop_sheet(q, 0, true) } }
+            provide { std.Unsafe, std.os.Libc, std.sys.Host } { provide { LiveSheets } {
+                app.phone_media.stop_sheet(q, 0, true)
+                let _ = clear_previews()
+            } }
         }
     })
 }
