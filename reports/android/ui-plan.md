@@ -8,13 +8,13 @@ The December 27 emulator observations and size figures below belong to the earli
 | --- | --- | --- |
 | Files | Blood pages through text in 32 KiB slices and PDFs one page at a time. Image and PDF previews support pinch and pan. Synthetic tests exercise binary replies, stale results and cleanup. | Device rendering, large media and PDF behavior under memory pressure. |
 | Files actions | Edit, Open, Export, Delete and the folder controls use Android font scaling and 48 dp minimum targets. Eight focused tests cover controls, moves, stale destinations, direct menu moves and cancellation of touches during text reflow. | On a device, check translated labels, system font changes while pressing and Back during a provider action. |
-| Photo capture | The Files action opens an in-app Camera2 preview. The shutter requests one JPEG. Synthetic callbacks cover cancellation and Activity replacement. | Check live permission changes, rotation, interruption, low light and release of the camera. |
+| Photo capture | The Files action and unlocked card and ID forms open an in-app Camera2 preview. The shutter requests one JPEG. Synthetic callbacks cover cancellation and Activity replacement. | Check live permission changes, rotation, interruption, low light and release of the camera. |
 | Share and save | Accept Android stream extras or ClipData, including styled text. Cancelled shares discard late data. Photo selection uses the available heap to bound replies. JVM tests cover these limits, overlapping expiry and reads, picker tickets and backup replacement. | Real provider grants, interruption and recovery. A third-party provider may leave temporary documents after a failed rename. |
 | Forms | Card AutoFill restores the original form and checks the owner, request and response. The Blood sheet scrolls within the remaining space and consumes Android's font-size curve. | Device split screen, translated actions, keyboard, TalkBack and physical screen capture. The main vault screens still use shared text sizes. |
 | Touch and appearance | Hold to paste into focused toolkit fields and eligible unmasked custom fields. Paste fits above the keyboard. Changed insets cancel a held tap. Main and sheet react to theme and animation settings. | Device keyboard and clipboard behavior, live changes and visual comparison. |
 | Accessibility | For an enabled row with a menu action, the toolkit can now pass TalkBack long-click to Blood. A focused Blood routing test and synthetic Java callbacks passed. | The phone does not publish a reader tree. Decision 55 still applies. Check TalkBack on hardware before claiming access. |
 | Reminders | On Android 13+, Blood records the one-time request only after the current Activity dispatches it. `android/ui_shell/tests/notify.sh` covers 22 synthetic dispatch cases, including a replaced Activity, failed post, cancellation and a pending camera request. | On device, check notification allow and deny, restart, and delivery at the next eligible local 10:00. A dispatch failure leaves the marker unset for a later launch. |
-| Scanner | Selected ID images go to the Blood licence barcode decoder. The scanner reads clipboard text only on an explicit Paste tap. The Android camera host rejects stale permission results and frames. | Camera hardware, rotation, permissions and low light. No card or ID OCR runtime or models were packaged. |
+| Scanner | Selected and captured ID images go to the Blood licence barcode decoder. Cards require manual input. The scanner reads clipboard text only on an explicit Paste tap. The Android camera host rejects stale permission results and frames. | Camera hardware, rotation, permissions and low light. No card or ID OCR runtime or models were packaged. |
 | Wear | An isolated [Wear preview](../../watch/wear-preview/README.md) uses the Blood presentation with synthetic inputs. The SDK host checks and arm64 API 28 fixture link pass. | Live pairing and authorization, wrist and proximity checks, device rendering and timing. The pinned compiler does not list `android-armv7`. |
 
 The phone still needs Android framework bindings. The app has twelve Java source files and one JNI bridge. The toolkit supplies four Java sources and five C host units. These counts exclude Android framework APIs and compiler runtime code. The standalone Wear preview has its own Activity and the shared toolkit host. It does not exercise the paired Kotlin watch package.
@@ -66,6 +66,21 @@ within scroll reach. Return to the same form, start choosing a picture,
 then cancel while the choice is pending. On Android also hold a finger
 on a scanner action and change text size. Releasing must not activate
 the action at its new location.
+
+### Card and ID camera actions
+
+Six synthetic Blood tests exercise the assembled capture functions.
+They change the sheet, form, slot, visibility, active task or alert
+between request and delivery. Duplicate shutters, cancellation, a reused
+ticket, invalid image sizes, removed photos and out-of-order reads are
+covered. The eight Files camera tests and five Back tests passed with
+the same camera changes. The Back host recording also passed the API
+31, 33 and 34 paths. No camera or real identity document was used.
+
+The new Android path adds no library, model, permission or external
+camera app. A successful shutter attaches to the unsaved form through
+the ordinary photo path. The PDF417 read is optional. It cannot read
+printed text on the front of a card or an ID.
 
 ### Compact phone controls on Blood 0.0.25
 

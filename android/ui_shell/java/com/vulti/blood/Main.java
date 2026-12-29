@@ -15,6 +15,7 @@ import org.bloodlang.ui.BloodView;
 public final class Main extends Activity {
     /** Between onStart and onStop. */
     volatile boolean shown;
+    volatile long displayTurn;
     /** Blood's view, and the camera's picture over it. */
     android.widget.FrameLayout over;
     private Runnable leave;
@@ -74,6 +75,8 @@ public final class Main extends Activity {
     /** Leaving the app locks the vault, as the app does; Blood knows what it is in the middle of. */
     @Override protected void onStop() {
         shown = false;
+        displayTurn++;
+        awake(false);
         Eye.stop(this);
         if (!isChangingConfigurations() && leave == null && !Phone.picking(this)) Phone.tell(Phone.HIDDEN);
         super.onStop();

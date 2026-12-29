@@ -36,13 +36,25 @@ fn press_apart(mut v: ui.View<Msg>, key: str, said: str, h: f32, gap: f32, c: ap
 
 /// `NavigationLink`: a label, a value at the end and a chevron.
 fn link_row(s: App, mut v: ui.View<Msg>, key: str, label: str, value: str, ink: ui.Color, c: app.look.Ink, move msg: Msg, sign: str = "") {
-    press_apart(mut v, key, if value.is_empty() { label.clone() } else { "$label, $value" }, 36.0, if sign.is_empty() { 10.0 } else { 0.0 }, c, move msg) { mut v =>
+    press_apart(mut v, key, if value.is_empty() { label.clone() } else { "$label, $value" }, std.num.max(36.0, s.detail_touch()), if sign.is_empty() { 10.0 } else { 0.0 }, c, move msg) { mut v =>
         if !sign.is_empty() { app.look.row_sign(mut v, sign, app.look.BODY, ink) }
-        let short = app.look.fit(mut v, label, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.room(if value.is_empty() { if sign.is_empty() { 24.0 } else { 48.0 } } else { 220.0 }))
+        let font = app.look.font(app.look.BODY, ui.FACE_REGULAR)
+        // The name and trailing value share what remains after the
+        // chevron and three gaps, or the leading symbol with no gaps.
+        let (short, end) = if s.detail_touch() > 0.0 {
+            let room = s.room(if sign.is_empty() { 40.0 } else { app.look.row_sign_wide(sign, app.look.BODY) + 10.0 })
+            let keep = std.num.min(v.measure_text(value, font), room * 0.55)
+            let title = app.look.fit(mut v, label, font, room - keep)
+            let left = room - v.measure_text(title, font)
+            (title, app.look.fit(mut v, value, font, left))
+        } else {
+            let less = if value.is_empty() { if sign.is_empty() { 24.0 } else { 48.0 } } else { 220.0 }
+            (app.look.fit(mut v, label, font, s.room(less)), value.clone())
+        }
         app.look.say(mut v, "label", short, app.look.BODY, ui.FACE_REGULAR, ink)
         v.decorative()
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-        app.look.say(mut v, "value", value, app.look.BODY, ui.FACE_REGULAR, c.dim)
+        app.look.say(mut v, "value", end, app.look.BODY, ui.FACE_REGULAR, c.dim)
         v.decorative()
         app.look.go(mut v, c, 6.0)
     }
@@ -81,7 +93,8 @@ fn login_row(s: App, mut v: ui.View<Msg>, i: u64, line: str, c: app.look.Ink, h:
 
 /// A word or two in gold that does something, with a symbol before it (`Label`, `.vultiLink`).
 fn do_row(s: App, mut v: ui.View<Msg>, key: str, sign: str, label: str, size: f32, c: app.look.Ink, move msg: Msg) {
-    press_apart(mut v, key, label, if size < app.look.BODY { 13.0 } else { 36.0 }, 0.0, c, move msg) { mut v =>
+    let h: f32 = if size < app.look.BODY { 13.0 } else { 36.0 }
+    press_apart(mut v, key, label, std.num.max(h, s.detail_touch()), 0.0, c, move msg) { mut v =>
         if !sign.is_empty() { app.look.row_sign(mut v, sign, size, c.primary) }
         let short = app.look.fit(mut v, label, app.look.font(size, ui.FACE_REGULAR), s.room(30.0))
         app.look.say(mut v, "t", short, size, ui.FACE_REGULAR, c.primary)

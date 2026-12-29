@@ -30,6 +30,7 @@ struct Kept {
     threads: Vec<std.sys.Thread<()>>
     /// The way to other devices, and this one's own identity on it. None in it: the app opens all the same, with none in reach.
     way: Vec<road.Road>
+    changes: app.phone.Changes
     held: app.net_identity.Held
     logged: std.sync.Shared<std.sync.Mutex<str>>
 }
@@ -139,14 +140,16 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
         let way = Vec.new_linear<road.Road>()
         let held: app.net_identity.Held = provide { app.net_identity.Paper(folder.clone()) } { app.net_identity.read(app.net_identity.test_store()) }
         let called = app.phone.called()
-        provide { std.Unsafe, std.sys.Threads.Live, libtailcat.Trust.System } { if move app.phone.open_road(folder, called, held.text) is .Some(w) { way.push_linear(move w) } }
+        let changes = app.phone.Changes.empty()
+        provide { std.Unsafe, std.sys.Threads.Live, libtailcat.Trust.System } { if move app.phone.open_road(folder, called, held.text, mut changes) is .Some(w) { way.push_linear(move w) } }
+        if way.is_empty() { changes.finish() }
         let kept = match std.hot.try_box_new_shared<Kept>(Kept {
             folder: folder.clone()
             keys: move keys
             desk: move desk
             mine: std.sync.Shared.new_mutex<bool>(false)
             jobs: move jobs, answers: move answers, late: move late, threads: move threads
-            way: move way, held: move held, logged: std.sync.Shared.new_mutex<str>("")
+            way: move way, changes: move changes, held: move held, logged: std.sync.Shared.new_mutex<str>("")
         }) { .Ok(at) => at, .Err(back) => { ended(move back); return 0 } }
         let s = App.new(words_)
         s.handset = true
@@ -267,9 +270,10 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
                 ui.android.cancel(mut d.view.inner.window)
                 dismiss_paste(mut d.front)
                 phone_photo_hidden(mut d.front.s)
+                item_camera_hidden(mut d.front.s)
                 d.front.visible(false)
             }
-            app.phone.SHOWN => d.front.visible(true)
+            app.phone.SHOWN => { d.front.lit = false; d.front.visible(true) }
             app.phone.HANDS => hand_in(mut d.front.s)
             app.phone.CARDS => tell_cards(d.front.s, text)
             _ => ()
@@ -378,11 +382,18 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
     }
     let cue = phone_cue(previous, phone_feedback(d.front.s, d.front.presence), ev.kind == ui.engine.EV_UP)
     if cue != 0 { app.phone.tick_felt(cue) }
-    let lit = d.front.s.in_flow() || !(d.front.s.screen is .Locked | .Unlocked)
-    if lit != d.front.lit { d.front.lit = lit; app.phone.awake(lit) }
+    phone_light(mut d.front)
     if d.front.paste.is_some() || d.front.s.phone_back() != .System { r = r | ui.android.REQ_BACK }
     if ev.kind == ui.engine.EV_KEY && ev.a == 27 && closing_paste { r = r | ui.android.REQ_HANDLED }
     r
+}
+
+// Android clears the window flag on stop. A new visible interval
+// requests it again, even when a permission panel deferred the lock.
+// A refused UI post must not consume a transition.
+fn phone_light(mut f: Front) needs { app.phone.Java } {
+    let lit = f.presence == .Visible && f.s.window && (f.s.in_flow() || !(f.s.screen is .Locked | .Unlocked))
+    if lit != f.lit && app.phone.awake(lit) { f.lit = lit }
 }
 
 // Record only presentation flags. No label, clipboard value or platform
@@ -573,7 +584,8 @@ fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
         return move c
     }
     dismiss_paste(mut f)
-    if f.presence != .Visible && (m is .Items { msg: .TakePhoto } || m is .Items { msg: .Shutter }) { return move c }
+    if f.presence != .Visible && (m is .Items { msg: .TakePhoto } || m is .Items { msg: .Shutter } ||
+        m is .Items { msg: .StartItemCamera { .. } } || m is .Items { msg: .ItemShutter { .. } }) { return move c }
     if m is .Items { msg: .PasteCode } { f.scan_paste = true; return move c }
     let k = move c
     if m is .Escape && f.s.phone_back() == .Search {
@@ -620,9 +632,10 @@ const KEPT: std.hot.BoxKey<Kept> = std.hot.box_key<Kept>()
 /// Not of Android's events: the app ends.
 const END: u32 = 0
 
-fn ended(move k: Kept) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
-    let Kept { folder: _, keys, desk, mine, jobs, answers, late, threads, way, held, logged } = move k
+fn ended(move k: Kept) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, app.phone.Java } {
+    let Kept { folder: _, keys, desk, mine, jobs, answers, late, threads, way, changes, held, logged } = move k
     Vec.drain_with(move way) { move w => road.Road.close(move w) }
+    changes.finish()
     held.wipe()
     std.sync.Shared.release_mutex<str>(move logged)
     // The threads end what they are at, and then find nothing more.

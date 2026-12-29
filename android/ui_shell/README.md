@@ -31,6 +31,24 @@ Use the same exported toolkit settings for assembly and packaging. Set `EMULATOR
 See [Linux SDK checks](../../reports/android/linux-sdk.md) for the unsigned
 Java, DEX, resource and arm64 native host checks, measured sizes and tool versions.
 
+The Android network-change callback owns both ends of its pipe.
+Blood borrows the reader until the road closes, then returns the
+subscription to Android. Startup failure also returns it. A fresh
+serial distinguishes two subscriptions that reuse the same descriptor.
+`sh android/ui_shell/tests/changes.sh [scratch-parent]` records delivery,
+failed registration, descriptor reuse and shutdown during a write.
+It uses no sockets or live network. On a device, still check repeated
+rotation, stop and restart across Wi-Fi and cellular handoffs, and
+verify the process descriptor and callback counts return to baseline
+after the road closes.
+
+Run `sh android/ui_shell/tests/awake.sh [scratch-parent]` with a JDK
+and Blood. Check a setup screen on a device with a short display
+timeout. Rotate, switch away, then return. The window flag should
+clear on stop and reapply only to a visible screen that needs it.
+Returning to an idle list should release it. This flag does not
+change the vault lock timer.
+
 Run `sh android/ui_shell/tests/feedback.sh` with a JDK and Blood.
 On a test phone, open a menu by touch, copy synthetic text, open a
 delete confirmation and trigger a form validation error. Check feedback
@@ -49,6 +67,21 @@ fades and scrolling. Re-enabling animations restores the toolkit defaults.
 With Blood 0.0.25 and a workspace `$W` assembled using Android toolkit
 `8b779f47`, run `sh android/ui_shell/tests/motion.sh "$W" [scratch-parent]`
 to check both headless surfaces on Linux.
+
+On an unlocked card or ID form, Take Photo appears while a slot is
+free. It opens the in-app Camera2 preview. The explicit shutter adds
+one photo to the unsaved form. A card still needs manual entry. An
+ID photo can supply a licence barcode through the same reader as
+the picker. The form, opening, slot and request must still match
+when the camera, JPEG, decoded pixels and worker result arrive.
+A hidden Activity loses its pending capture and read.
+
+Run `sh android/ui_shell/tests/item-camera.sh "$W" [scratch-parent]`
+on a fresh assembly. On a device, test with a synthetic ID only.
+Cancel at permission and at preview, rotate, switch away during a
+capture, then reopen the same form. Confirm that a late result never
+fills the new form, a fourth photo hides Take Photo, and removing the
+photo during a pending read prevents a late update.
 
 Scan ID uses the Android decoder to orient the selected photo and limit
 its longer edge to 3200 pixels. A vault worker searches it for a PDF417

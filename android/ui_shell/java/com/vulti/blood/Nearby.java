@@ -174,16 +174,71 @@ final class Nearby {
         try { if (n.told != null) n.nsd.unregisterService(n.told); if (n.seeks != null) n.nsd.stopServiceDiscovery(n.seeks); } catch (IllegalArgumentException e) { /* it never began */ }
     }
 
-    /** A descriptor that has a byte to read whenever the network is another; the reader's to close. */
-    static int changes(Context c) throws IOException {
-        ParcelFileDescriptor[] pipe = ParcelFileDescriptor.createPipe();
-        java.io.OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]);
-        c.getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(new ConnectivityManager.NetworkCallback() {
-            private void say() { try { out.write(1); } catch (IOException e) { c.getSystemService(ConnectivityManager.class).unregisterNetworkCallback(this); } }
-            @Override public void onAvailable(Network n) { say(); }
-            @Override public void onLost(Network n) { say(); }
-            @Override public void onLinkPropertiesChanged(Network n, LinkProperties p) { say(); }
-        });
-        return pipe[0].detachFd();
+    // Android owns the pipe. Blood borrows the reader until Road.close
+    // returns. A separate serial protects a replacement reusing the fd.
+    private static final Map<Long, Changes> listeners = new HashMap<>();
+    private static long serial;
+
+    private static final class Changes extends ConnectivityManager.NetworkCallback {
+        final ConnectivityManager manager;
+        final ParcelFileDescriptor reader;
+        final java.io.OutputStream out;
+        private final java.util.concurrent.atomic.AtomicBoolean finished = new java.util.concurrent.atomic.AtomicBoolean();
+
+        Changes(ConnectivityManager manager, ParcelFileDescriptor[] pipe) {
+            this.manager = manager;
+            reader = pipe[0];
+            out = new ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]);
+        }
+        private void finish() {
+            if (!finished.compareAndSet(false, true)) return;
+            try { manager.unregisterNetworkCallback(this); } catch (RuntimeException ignored) {}
+            try { out.close(); } catch (IOException ignored) {}
+        }
+        void close() {
+            // A callback can be blocked in a full pipe. Close the reader
+            // first and never hold the registry lock while unregistering.
+            try { reader.close(); } catch (IOException ignored) {}
+            finish();
+        }
+        private void say() {
+            if (finished.get()) return;
+            try { out.write(1); } catch (IOException e) { finish(); }
+        }
+        @Override public void onAvailable(Network n) { say(); }
+        @Override public void onLost(Network n) { say(); }
+        @Override public void onLinkPropertiesChanged(Network n, LinkProperties p) { say(); }
+    }
+
+    static byte[] changes(Context c, byte[] request) throws IOException {
+        if (request.length == 12) {
+            ByteBuffer in = ByteBuffer.wrap(request);
+            int fd = in.getInt();
+            long ticket = in.getLong();
+            Changes old;
+            synchronized (listeners) {
+                old = listeners.get(ticket);
+                if (old == null || old.reader.getFd() != fd) return null;
+                listeners.remove(ticket);
+            }
+            old.close();
+            return new byte[0];
+        }
+        if (request.length != 0) return null;
+        ConnectivityManager manager = c.getSystemService(ConnectivityManager.class);
+        if (manager == null) return null;
+        Changes next = new Changes(manager, ParcelFileDescriptor.createPipe());
+        try {
+            manager.registerDefaultNetworkCallback(next);
+            synchronized (listeners) {
+                long ticket = ++serial;
+                byte[] answer = ByteBuffer.allocate(12).putInt(next.reader.getFd()).putLong(ticket).array();
+                listeners.put(ticket, next);
+                return answer;
+            }
+        } catch (RuntimeException e) {
+            next.close();
+            throw e;
+        }
     }
 }
