@@ -18,7 +18,7 @@ else
         # toolkit for the earlier compiler and honor explicit revisions.
         UI_REV=027f9d954aa46ae1d4b598279e7c45c3db557631
         case "$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 blood --version)" in
-            'blood 0.0.25 '*) UI_REV=d0e34fd321285c4d862f524447b2bbe26ad7a32a ;;
+            'blood 0.0.25 '*) UI_REV=17dce7e552b492752e59052f48e870253ffdf67c ;;
         esac
     fi
     UI_REV=$(git -C "$BLOOD_SRC" rev-parse --verify "$UI_REV^{commit}")
@@ -41,10 +41,13 @@ cp "$here"/on_linux/*.blood "$to/app/core/"
 cp "$root"/desktop/ui_shell/*.blood "$to/app/core/"
 cp "$here/camera_linux.c" "$to/app/"
 # Earlier Linux hosts support text alone. Keep their paste path without linking a missing function.
-if grep -q '^uint64_t blood_linux_clipboard_png(' "$to/pkg/ui/linux/shell_linux.c"; then
+if grep -q '^uint64_t blood_linux_clipboard_image(' "$to/pkg/ui/linux/shell_linux.c"; then
     cp "$here/clipboard_linux.blood" "$to/app/core/"
+elif grep -q '^uint64_t blood_linux_clipboard_png(' "$to/pkg/ui/linux/shell_linux.c"; then
+    cp "$here/clipboard_linux.blood" "$to/app/core/"
+    sed -i 's/blood_linux_clipboard_image/blood_linux_clipboard_png/' "$to/app/core/host_linux.blood"
 else
-    sed -i '/priv fn png(.*blood_linux_clipboard_png/d' "$to/app/core/host_linux.blood"
+    sed -i '/priv fn pasted_image(.*blood_linux_clipboard_image/d' "$to/app/core/host_linux.blood"
     printf '%s\n' 'namespace app.host_linux' 'fn pasted_picture(_window: u64) -> app.host.Said { .No }' > "$to/app/core/clipboard_linux.blood"
 fi
 # The app's own package and permission to ask for a thread and start a program.
@@ -58,7 +61,7 @@ def put(a, b):
 put('caps: [.Random, .Clock, .Stdio, .Fs, .Env, .Scheduler, .Net]', 'caps: [.Random, .Clock, .Stdio, .Fs, .Env, .Scheduler, .Net, .Process]')
 put('        Dep { name: "ui_shell", allow_ffi: true }\n', '        Dep { name: "ui_shell", allow_ffi: true }\n        Dep { name: "dbus", caps: [.Net, .Clock, .Env, .Scheduler], allow_ffi: true }\n'
     '        Dep { name: "linux_shell", caps: [.Net, .Clock, .Env, .Fs, .Scheduler, .Process, .Stdio, .Random], allow_ffi: true }\n')
-put('symbols: ["vc_*", ', 'linux: Link { c_sources: ["camera_linux.c"] }, symbols: ["vc_*", "vulti_camera_*", "blood_linux_set_look", "blood_linux_set_symbols", "blood_linux_open_with_desktop", "blood_linux_clipboard_png", "blood_linux_started_again", "getsockopt", "getuid", "statx", ')
+put('symbols: ["vc_*", ', 'linux: Link { c_sources: ["camera_linux.c"] }, symbols: ["vc_*", "vulti_camera_*", "blood_linux_set_look", "blood_linux_set_symbols", "blood_linux_open_with_desktop", "blood_linux_clipboard_image", "blood_linux_clipboard_png", "blood_linux_started_again", "getsockopt", "getuid", "statx", ')
 open(p, "w").write(t)
 # The desktop is asked over a socket: the two functions on the way from `main` to the window hand the network on.
 import re

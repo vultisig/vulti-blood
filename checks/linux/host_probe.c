@@ -14,6 +14,27 @@ extern uint64_t blood_ui_system_get(uint64_t host, uint64_t key, uint8_t *out, u
 
 uint64_t blood_linux_set_look(uint64_t bits);
 
+#ifdef HOST_IMAGE
+uint64_t blood_linux_clipboard_image(uint64_t host, uint8_t *out, uint64_t cap);
+uint64_t blood_linux_clipboard_png(uint64_t host, uint8_t *out, uint64_t cap);
+
+// Only report whether the bytes arrived intact, never clipboard contents.
+static void check_image(uint64_t h, const char *hex) {
+    uint8_t buf[1024], expected[1024];
+    size_t len = strlen(hex) / 2u;
+    if (len == 0u || len > sizeof buf) { puts("image bad fixture"); return; }
+    for (size_t i = 0; i < len; ++i) {
+        if (sscanf(hex + 2u * i, "%2hhx", &expected[i]) != 1) { puts("image bad hex"); return; }
+    }
+    uint64_t text_len = blood_ui_clipboard_read(h, NULL, 0);
+    uint64_t small = blood_linux_clipboard_image(h, buf, len - 1u);
+    uint64_t n = blood_linux_clipboard_image(h, buf, len);
+    int same = n == len && memcmp(buf, expected, len) == 0;
+    uint64_t png = blood_linux_clipboard_png(h, buf, sizeof buf);
+    printf("image %d %llu %d %llu\n", small == 0 && text_len == 0, (unsigned long long)n, same, (unsigned long long)png);
+}
+#endif
+
 int main(void) {
     setvbuf(stdout, NULL, _IOLBF, 0);
     uint64_t h = blood_ui_open(400u, 300u, (const uint8_t *)"probe", 5u, 0u);
@@ -58,6 +79,17 @@ int main(void) {
             char text[256];
             if (sscanf(line, "secret %llu %255[^\n]", &ms, text) == 2) printf("secret %llu\n", (unsigned long long)blood_ui_clipboard_write_secret(h, (const uint8_t *)text, strlen(text), ms));
             else if (sscanf(line, "plain %255[^\n]", text) == 1) printf("plain %llu\n", (unsigned long long)blood_ui_clipboard_write(h, (const uint8_t *)text, strlen(text)));
+#ifdef HOST_IMAGE
+            else if (strcmp(line, "bitmap") == 0) {
+                static uint8_t bmp[54u + 320u * 320u * 3u];
+                uint64_t m = blood_ui_clipboard_read(h, NULL, 0);
+                uint64_t len = blood_linux_clipboard_image(h, bmp, sizeof bmp);
+                int good = !m && len == sizeof bmp && bmp[0] == 'B' && bmp[1] == 'M';
+                for (size_t j = 54u; j < sizeof bmp; ++j) if (bmp[j] != (uint8_t)(j - 54u)) good = 0;
+                printf("bitmap %d\n", good);
+            }
+            else if (strncmp(line, "image ", 6) == 0) check_image(h, line + 6);
+#endif
             else if (strcmp(line, "forget") == 0) printf("forget %llu\n", (unsigned long long)blood_ui_clipboard_forget(h));
             else if (strcmp(line, "read") == 0) { uint64_t m = blood_ui_clipboard_read(h, buf, sizeof buf); printf("read %.*s\n", (int)m, (char *)buf); }
             else if (sscanf(line, "accept %llu", &ms) == 1) { uint8_t b = (uint8_t)ms; printf("accept %llu\n", (unsigned long long)blood_ui_system_set(h, ACCEPT_FILES, &b, 1u)); }

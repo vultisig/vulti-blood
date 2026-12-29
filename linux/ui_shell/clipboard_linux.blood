@@ -5,7 +5,7 @@ namespace app.host_linux
 fn pasted_picture(window: u64) -> app.host.Said needs { Opener } {
     if window == 0 { return .No }
     let image = std.Vec.zeroed_u8(4 * 1024 * 1024)
-    let n = Opener.png(window, mut image)
+    let n = Opener.pasted_image(window, mut image)
     if n == 0 || n > image.len() { image.zeroize(); return .No }
     image.truncate(n)
     .Photo { bytes: move image }

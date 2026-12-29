@@ -41,7 +41,7 @@ pub fn on_its_own(move t: std.sys.Thread<()>) { match move std.hot.try_box_new_s
 /// The toolkit's Linux host starts the desktop's opener (system_linux.inc): links of three kinds and whole paths, nothing else.
 pub shareable extern service Opener {
     priv fn open_with(what: [u8]) -> u64 = "blood_linux_open_with_desktop"
-    priv fn png(window: u64, mut out: [u8]) -> u64 = "blood_linux_clipboard_png"
+    priv fn pasted_image(window: u64, mut out: [u8]) -> u64 = "blood_linux_clipboard_image"
 }
 fn opened(what: str) -> bool needs { Opener } { Opener.open_with(std.bytes.of_str(what)) == 1 }
 
