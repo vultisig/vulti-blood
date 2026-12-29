@@ -57,7 +57,20 @@ public final class ShareActivity extends FillActivity {
     @Override boolean elsewhere() {
         List<Uri> all = files();
         if (all.isEmpty()) return false;
-        Phone.beside(() -> { boolean any = Phone.files(this, all); runOnUiThread(() -> { if (any) startActivity(Phone.toMain(this)); finish(); }); });
+        Phone.beside(() -> {
+            Phone.SharedFiles batch = Phone.files(this, all);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    if (batch != null) Phone.beside(batch::discard);
+                    return;
+                }
+                if (batch != null) {
+                    batch.publish();
+                    startActivity(Phone.toMain(this));
+                }
+                finish();
+            });
+        });
         return true;
     }
 }

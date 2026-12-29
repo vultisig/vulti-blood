@@ -154,7 +154,7 @@ final class Phone {
                     return yes(true);
                 }
                 case OVER: { FillActivity o = over; String[] p = parts(b); main.post(() -> { if (o != null) o.over(p); }); return yes(true); }
-                case HANDED: { byte[] had = handed; handed = null; return had; }
+                case HANDED: return handed.getAndSet(null);
                 case CARDS_ARE: return yes(cardAnswer(a, b));
                 case LENT: { byte[] f = lent.get(read(a).getLong()); return f == null ? null : b.length == 0 ? ByteBuffer.allocate(8).putLong(f.length == 0 && tooLong.contains(read(a).getLong()) ? Long.MAX_VALUE : f.length).array() : tooLong.contains(read(a).getLong()) ? null : f.clone(); }
                 case START: return start(a[0], Arrays.copyOfRange(a, 1, a.length), b.clone());
@@ -208,7 +208,7 @@ final class Phone {
     /** `app.fill`'s links of apps, for as long as the process lives. */
     private static volatile byte[] links;
     /** What came for the app: a login, a link or files, the last one, until the app takes it. SECRET. */
-    private static volatile byte[] handed;
+    private static final java.util.concurrent.atomic.AtomicReference<byte[]> handed = new java.util.concurrent.atomic.AtomicReference<>();
     private static final HashMap<String, String[]> said = new HashMap<>();
 
     static void beside(Runnable r) { beside.execute(r); }
@@ -271,11 +271,10 @@ final class Phone {
     /** The app itself, with a login for its form. What it is stays here: another app may start Main too. */
     static Intent saving(Context c, String site, String user, String password, String page) { hand("login", site, user, password, page); return toMain(c); }
     static Intent toMain(Context c) { return new Intent(c, Main.class).putExtra("handed", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); }
-    static void hand(String... parts) {
-        wipe(handed);
-        byte[] mine = frame(parts);
-        handed = mine;
-        main.postDelayed(() -> { if (handed == mine) { handed = null; wipe(mine); } }, 300_000);
+    static void hand(String... parts) { offer(frame(parts)); }
+    private static void offer(byte[] mine) {
+        wipe(handed.getAndSet(mine));
+        main.postDelayed(() -> { if (handed.compareAndSet(mine, null)) wipe(mine); }, 300_000);
     }
 
     /** What the open vault has for a card's form: `all` of it, SECRET, or only whether it has any. Nothing where none is open, or the app is busy for 3 seconds. */
@@ -322,24 +321,48 @@ final class Phone {
     /** At most this many at once (`SHARE_LIMIT`), and of one as much as any vault takes. */
     static final int FILES = 20;
     private static final long FILE_MOST = 256L << 20;
-    static synchronized boolean files(Context c, List<Uri> all) {
+    static final class SharedFiles {
+        private final ArrayList<Long> mine = new ArrayList<>(FILES);
+        private byte[] message;
+        void discard() {
+            wipe(message);
+            for (long n : mine) { wipe(lent.remove(n)); tooLong.remove(n); }
+        }
+        void publish() {
+            offer(message);
+            message = null;
+            main.postDelayed(() -> beside(this::discard), 600_000);
+        }
+    }
+
+    /** Only the original share activity can send these to the app once the provider returns. */
+    static synchronized SharedFiles files(Context c, List<Uri> all) {
         ready(c);
-        ArrayList<String> out = new ArrayList<>();
-        ArrayList<Long> mine = new ArrayList<>();
+        SharedFiles batch = new SharedFiles();
+        ArrayList<String> out = new ArrayList<>(FILES + 1);
         out.add("files");
-        for (Uri u : all.subList(0, Math.min(FILES, all.size()))) try {
-            byte[] b = whole(u, FILE_MOST);
-            String name = called(u).replace('/', '_');
-            long n = ++last;
-            if (b == null) tooLong.add(n);
-            lent.put(n, b == null ? new byte[0] : b);
-            mine.add(n);
-            out.add("/lent/" + n + "/" + (name.isBlank() ? "file" : name));
-        } catch (Exception | OutOfMemoryError e) { /* this one cannot be read; the others may */ }
-        if (mine.isEmpty()) return false;
-        hand(out.toArray(new String[0]));
-        main.postDelayed(() -> { for (long n : mine) { wipe(lent.remove(n)); tooLong.remove(n); } }, 600_000);
-        return true;
+        for (Uri u : all.subList(0, Math.min(FILES, all.size()))) {
+            byte[] b = null;
+            Long n = ++last;
+            try {
+                String name = called(u).replace('/', '_');
+                String path = "/lent/" + n + "/" + (name.isBlank() ? "file" : name);
+                b = whole(u, FILE_MOST);
+                if (b == null) tooLong.add(n);
+                lent.put(n, b == null ? new byte[0] : b);
+                batch.mine.add(n);
+                out.add(path);
+            } catch (Exception | OutOfMemoryError e) {
+                wipe(b);
+                lent.remove(n);
+                tooLong.remove(n);
+            }
+        }
+        if (batch.mine.isEmpty()) return null;
+        try {
+            batch.message = frame(out.toArray(new String[0]));
+            return batch;
+        } catch (OutOfMemoryError e) { batch.discard(); return null; }
     }
 
     /** AppLinks.kt: empty, it has none; null: no answer. Nothing says which app or login it is about. */

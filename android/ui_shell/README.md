@@ -142,3 +142,8 @@ ClipData go to the Blood site picker. Shared content URIs can also arrive
 in ClipData when a sender omits the stream extras. Android may supply both,
 so stream extras take precedence. Verify on device with a browser and a
 multi-file share, including the sender's temporary read permission.
+
+The share check also simulates an Android file provider replying after
+the share screen was closed. The worker can finish reading the batch,
+but its result must be discarded without opening the app or replacing
+a pending link. Verify that behavior on Android with a slow provider.
