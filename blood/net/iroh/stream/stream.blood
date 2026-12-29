@@ -77,7 +77,7 @@ pub fn Binding.readable(mut x: Binding, mut c: bquic.Connection, quantum: u64) -
 
 /// One table per connection, owned by the event loop. A stream identifier
 /// is meaningful only on that connection. Tickets select outgoing work.
-priv struct Route { binding: Binding, readable: bool = false }
+priv struct Route { binding: Binding, readable: bool = false, direct: Option<bool> = .None }
 
 pub struct Routes {
     priv pump: iroh_node.Pump
@@ -190,14 +190,28 @@ pub fn Routes.output(mut r: Routes, mut c: bquic.Connection, work: iroh_node.Tra
     .Stale
 }
 
+/// All streams in this table belong to one connection. Skip repeated
+/// reports rather than acquiring the pump on every idle turn.
+fn Routes.set_path(mut r: Routes, direct: bool) needs { std.sys.Clock } {
+    for entry in mut r.entries {
+        if entry.direct == .Some(direct) { continue }
+        if r.pump.path(entry.binding.id, direct) { entry.direct = .Some(direct) }
+    }
+}
+
 /// Called after the owner has selected the kind of an established incoming
 /// stream. Do not expose a ticket until its route and queues are usable.
 pub fn Routes.incoming(mut r: Routes, owner: iroh_node.Node, kind: iroh_node.Kind, stream: bquic.Stream) -> Option<iroh_node.Ticket> needs { std.sys.Clock } {
+    r.incoming_path(owner, kind, stream, .None)
+}
+
+fn Routes.incoming_path(mut r: Routes, owner: iroh_node.Node, kind: iroh_node.Kind, stream: bquic.Stream, direct: Option<bool>) -> Option<iroh_node.Ticket> needs { std.sys.Clock } {
     if r.closed || stream.dir() != .Bidi { return .None }
     for entry in r.entries { if entry.binding.stream == stream { return .None } }
     let .Some(id) = owner.reserve_incoming(kind) else { return .None }
     if !r.pump.register(id) { let _ = id.close(); return .None }
     r.entries.push(Route { binding: Binding.new(r.pump, id, stream) })
+    if direct is .Some(on) { r.set_path(on) }
     if !id.offer_incoming() { let _ = r.remove(id); return .None }
     .Some(id)
 }
@@ -206,11 +220,17 @@ pub fn Routes.incoming(mut r: Routes, owner: iroh_node.Node, kind: iroh_node.Kin
 /// the transport binding before waking the app. On refusal the owner
 /// disposes of the unbound transport stream and any pending dial state.
 pub fn Routes.outgoing(mut r: Routes, id: iroh_node.Ticket, stream: bquic.Stream) -> bool needs { std.sys.Clock } {
+    r.outgoing_path(id, stream, .None)
+}
+
+fn Routes.outgoing_path(mut r: Routes, id: iroh_node.Ticket, stream: bquic.Stream, direct: Option<bool>) -> bool needs { std.sys.Clock } {
+    if direct.is_some() && id.ready() { return false }
     if r.closed || stream.dir() != .Bidi || r.pump.receive_room(id, 0).is_none() { return false }
     for entry in r.entries {
         if entry.binding.id == id || entry.binding.stream == stream { return false }
     }
     r.entries.push(Route { binding: Binding.new(r.pump, id, stream) })
+    if direct is .Some(on) { r.set_path(on) }
     if id.connected() { return true }
     // Cancellation or a duplicate completion. Remove only this attempted
     // binding. The owner of the original ticket is responsible for cleanup.

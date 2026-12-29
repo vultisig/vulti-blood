@@ -47,7 +47,7 @@ pub service DialPreparation {
     fn cancel(id: iroh_node.Ticket)
 }
 
-priv layer Immediate: DialPreparation needs { Transport } {
+pub layer Immediate: DialPreparation needs { Transport } {
     fn poll(id: iroh_node.Ticket, address: str, first: bool) -> Preparation {
         let .Some(peer) = Transport.prepared(address, id.kind()) else { return .Refused }
         .Ready { peer: move peer }
@@ -96,7 +96,7 @@ pub service ProviderTimer {
     fn expire(node: iroh_node.Node, now: u64)
 }
 
-priv layer NoTimer: ProviderTimer {
+pub layer NoTimer: ProviderTimer {
     fn deadline(node: iroh_node.Node) -> Option<u64> { .None }
     fn expire(node: iroh_node.Node, now: u64) {}
 }
@@ -121,6 +121,24 @@ fn park_for(now: u64, idle_from: u64, idle_ns: u64, due: Option<u64>) -> (u64, b
 }
 
 pub fn Runner.run_timed(move runner: Runner, idle_ns: u64) -> u64 needs { Transport, DialPreparation, ProviderTimer, std.sys.Clock } {
+    provide { ExternalPaths } { runner.run_routed(idle_ns) }
+}
+
+/// The provider knows the current connection path, even for a peer that
+/// the app has not yet accepted. Report false for a relay or a lost path.
+/// None leaves the pump's existing path alone for externally managed peers.
+pub service PathSource {
+    fn direct(connection: bquic.Connection) -> Option<bool>
+}
+
+priv layer ExternalPaths: PathSource {
+    fn direct(connection: bquic.Connection) -> Option<bool> { .None }
+}
+
+/// Sample before publishing a new ticket and again after each transport
+/// poll. Wake the owner on external changes. No app handle crosses into
+/// the path source. Immediate and NoTimer support a synchronous provider.
+pub fn Runner.run_routed(move runner: Runner, idle_ns: u64) -> u64 needs { Transport, DialPreparation, ProviderTimer, PathSource, std.sys.Clock } {
     let Runner { hub, node, pump, slots, quantum, passes } = move runner
     let driver = Driver.new(pump)
     let peers = Vec.new_linear<Peer>()
@@ -180,7 +198,7 @@ pub fn Runner.run_timed(move runner: Runner, idle_ns: u64) -> u64 needs { Transp
                         let ReadyPeer { connection, stream } = move peer
                         let candidate = driver.peer(move connection)
                         // Cancellation can race the callback itself.
-                        if pump.registered(id) && candidate.routes.outgoing(id, stream) {
+                        if pump.registered(id) && candidate.routes.outgoing_path(id, stream, PathSource.direct(candidate.connection)) {
                             peers.push_linear(move candidate)
                             admitted += 1
                         } else {
@@ -197,14 +215,19 @@ pub fn Runner.run_timed(move runner: Runner, idle_ns: u64) -> u64 needs { Transp
                 if Transport.incoming(node) is .Some((kind, ready)) {
                     let ReadyPeer { connection, stream } = move ready
                     let candidate = driver.peer(move connection)
-                    if candidate.routes.incoming(node, kind, stream).is_some() {
+                    if candidate.routes.incoming_path(node, kind, stream, PathSource.direct(candidate.connection)).is_some() {
                         peers.push_linear(move candidate)
                         admitted += 1
                     } else { Transport.dispose(candidate.detach()) }
                     busy = true
                 }
             }
-            for i in 0..peers.len() { Transport.poll(mut peers[i].connection, changed) }
+            for i in 0..peers.len() {
+                Transport.poll(mut peers[i].connection, changed)
+                if PathSource.direct(peers[i].connection) is .Some(direct) {
+                    peers[i].routes.set_path(direct)
+                }
+            }
             match driver.drive(mut peers, quantum, passes) {
                 .Stopped | .Unrouted { .. } => done = true,
                 .Budget => busy = true,
