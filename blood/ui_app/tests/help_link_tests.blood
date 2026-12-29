@@ -1,0 +1,113 @@
+namespace app.system
+
+struct LinkSample { room: f32, pt: f32, touch: bool = true, routes: Vec<str> = [] }
+
+const LONG_LINK: str = "So funktioniert die Hilfe auf einem anderen Gerät"
+const SINGLE_LINK: str = "DatenschutzerklärungfürweitereGeräte"
+
+fn draw_link_sample(s: LinkSample, mut v: ui.View<app.Msg>) {
+    let c = app.look.ink(false)
+    v.col("card", ui.Box { w: .Fill, gap: 8.0, pad: ui.Insets.all(12.0) }) { mut v =>
+        draw_words(mut v, "short", "[A](privacy)[B](terms)", s.pt, false, c.word, s.room, false, c, s.touch)
+        if s.touch {
+            draw_words(mut v, "intro", "Zur **Info**: [$LONG_LINK](#test).", s.pt, false, c.word, s.room, false, c, true)
+            draw_words(mut v, "plain", "[$SINGLE_LINK](#other)", s.pt, false, c.word, s.room, false, c, true)
+        }
+    }
+}
+
+fn heard_link_sample(mut s: LinkSample, move msg: app.Msg, move cmds: ui.Cmds<app.Msg>) -> ui.Cmds<app.Msg> {
+    if msg is .System { msg: .HelpLink { to, window } } { assert !window; s.routes.push(to.clone()) }
+    move cmds
+}
+
+test "Android Docs keeps a single full name and distinct targets inside narrow table cards" {
+    for room in [88.0f32, 102.0, 196.0, 276.0] {
+        for pt in [12.0f32, 15.0, 24.0] {
+            let s = LinkSample { room, pt }
+            let scene = ui.Scene.open<app.Msg>(160, room + 24.0, 2200.0)
+            let shell = ui.FakeShell {}
+            let _ = scene.step_with(s, mut shell, ui.OutlineText {}, draw_link_sample)
+            let nodes: Vec<ui.engine.A11yNode> = []
+            let removed: Vec<u64> = []
+            let bytes: Vec<u8> = []
+            let _ = scene.a11y.pack_full(mut nodes, mut removed, mut bytes)
+            let names = ["A", "B", LONG_LINK, SINGLE_LINK]
+            let targets = ["privacy", "terms", "#test", "#other"]
+            let found: Vec<ui.Rect> = []
+            for n in nodes {
+                if n.role != ui.engine.Role.Link.raw() { continue }
+                let key = ui.Id { bits: n.id }
+                let name = std.text.from_utf8_slice(bytes[n.label_at.to_u64()..(n.label_at + n.label_len).to_u64()]) ?? ""
+                let i = found.len()
+                assert i < 4 && name == names[i]
+                let hit = scene.rect_of(key) ?? ui.Rect.zero()
+                assert hit.w >= 48.0 && hit.h >= 48.0
+                assert hit.x >= 12.0 && hit.x + hit.w <= room + 12.01
+                assert hit.y >= 12.0 && hit.y + hit.h <= 2188.0
+                if i >= 2 && room == 88.0 { assert hit.h > 48.0 }
+                for old in found {
+                    assert hit.x >= old.x + old.w || old.x >= hit.x + hit.w || hit.y >= old.y + old.h || old.y >= hit.y + hit.h
+                }
+                found.push(hit)
+                let target = scene.control(key) ?? { assert false; return }
+                assert scene.pick(.Control, hit.x + 1.0, hit.y + 1.0) == .Some(target)
+                let (x, y) = (hit.x + hit.w - 1.0, hit.y + hit.h - 1.0)
+                assert scene.pick(.Control, x, y) == .Some(target)
+                scene.input_with(mut s, .Down { x, y }, draw_link_sample, heard_link_sample)
+                scene.input_with(mut s, .Up { x, y }, draw_link_sample, heard_link_sample)
+                assert s.routes.len() == i + 1 && s.routes[i] == targets[i]
+            }
+            assert found.len() == 4
+            if room < 96.0 { assert found[1].y >= found[0].y + found[0].h }
+            else { assert found[1].y == found[0].y }
+        }
+    }
+}
+
+test "other hosts retain small inline Docs controls" {
+    let s = LinkSample { room: 196.0, pt: 12.0, touch: false }
+    let scene = ui.Scene.open<app.Msg>(64, 220.0, 160.0)
+    let shell = ui.FakeShell {}
+    let _ = scene.step_with(s, mut shell, ui.OutlineText {}, draw_link_sample)
+    let nodes: Vec<ui.engine.A11yNode> = []
+    let removed: Vec<u64> = []
+    let bytes: Vec<u8> = []
+    let _ = scene.a11y.pack_full(mut nodes, mut removed, mut bytes)
+    let count = 0u64
+    for n in nodes {
+        if n.role == ui.engine.Role.Button.raw() { assert n.h < 48.0; count += 1 }
+    }
+    assert count == 2
+}
+
+fn draw_link_table(s: LinkSample, mut v: ui.View<app.Msg>) {
+    let blocks: Vec<app.help.Block> = [.Table { head: ["", "Hinweise für Geräte"], rows: [["FAQ", "[A](privacy)[B](terms)"]] }]
+    draw_blocks(mut v, "body", blocks, s.room, false, app.look.ink(false))
+}
+
+test "Android Docs table leaves space for a link even at minimum column width" {
+    if app.this_os.OS != .Android { return }
+    for room in [80.0f32, 102.0, 119.0, 120.0, 280.0] {
+        let s = LinkSample { room, pt: 12.0 }
+        let scene = ui.Scene.open<app.Msg>(120, room, 640.0)
+        let shell = ui.FakeShell {}
+        let _ = scene.step_with(s, mut shell, ui.OutlineText {}, draw_link_table)
+        let nodes: Vec<ui.engine.A11yNode> = []
+        let removed: Vec<u64> = []
+        let bytes: Vec<u8> = []
+        let _ = scene.a11y.pack_full(mut nodes, mut removed, mut bytes)
+        let found: Vec<ui.Rect> = []
+        for n in nodes {
+            if n.role != ui.engine.Role.Link.raw() { continue }
+            let hit = scene.rect_of(ui.Id { bits: n.id }) ?? ui.Rect.zero()
+            assert hit.w >= 48.0 && hit.h >= 48.0
+            assert hit.x >= 12.0 && hit.x + hit.w <= room - 11.99
+            assert hit.y >= 12.0 && hit.y + hit.h <= 628.0
+            found.push(hit)
+        }
+        assert found.len() == 2
+        if room <= 120.0 { assert found[1].y >= found[0].y + found[0].h }
+        else { assert found[1].x >= found[0].x + found[0].w }
+    }
+}
