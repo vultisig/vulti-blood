@@ -426,6 +426,7 @@ fn sheet_buttons(s: App, mut v: ui.View<Msg>, go: str, on: bool, c: app.look.Ink
         form_action(mut v, "cancel", s.t("Cancel"), limit, false, true, c, .Cancel)
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
         form_action(mut v, "go", s.t(go), limit, true, on, c, move msg)
+        return
     } else if s.words.os == .Ios {
         ios_sheet_pair(mut v, s.sheet_wide(), s.t("Cancel"), s.t(go), on, c, move msg)
         return

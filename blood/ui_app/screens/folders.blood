@@ -22,7 +22,7 @@ fn mode_switch(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let palette = if phone { app.look.Ink { track: app.look.plain(s.dark, c.box, 0.07), ..c } } else { c }
     segments(mut v, "mode", if s.words.os.phone() { s.phone_pills().mode } else { 26.5 }, 2, palette) { mut v, i, wide =>
         let on = s.items.files == (i == 1)
-        segment(mut v, i, wide, s.t(if i == 1 { "Files" } else { "Passwords" }), on, false, c, .Items { msg: .Files { on: i == 1 } }) { mut v => app.look.symbol(mut v, "s", if i == 1 { "folder.fill" } else { "key.fill" }, if phone { 15.0 } else { app.look.BODY }, if on { c.on_picked } else if phone { c.soft } else { c.word }) }
+        segment(mut v, i, wide, s.t(if i == 1 { "Files" } else { "Passwords" }), on, false, if s.words.os.phone() { s.phone_pills().side } else { 0.0 }, palette, .Items { msg: .Files { on: i == 1 } }) { mut v => app.look.symbol(mut v, "s", if i == 1 { "folder.fill" } else { "key.fill" }, if phone { 15.0 } else { app.look.BODY }, if on { c.on_picked } else if phone { c.soft } else { c.word }) }
     }
 }
 

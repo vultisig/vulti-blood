@@ -223,8 +223,9 @@ fn pop_up(s: App, mut v: ui.View<Msg>, key: str, label: str, shown: str, c: app.
             if !glyph.is_empty() { app.look.symbol(mut v, "glyph", glyph, 13.0, c.primary) }
             app.look.say(mut v, "t", fitted, app.look.BODY, ui.FACE_REGULAR, if phone { c.primary } else { c.word })
             v.decorative()
-            if phone { app.look.symbol_as(mut v, "s", "chevron.up.chevron.down", 11.0, 3u8, c.primary); return }
-            v.row("round", ui.Box { style: v.style(ui.Style { corners: .Circle, bg: .Some(c.track) }), w: .Fixed { pt: 20.0 }, h: .Fixed { pt: 20.0 }, align: .Center, justify: .Center }) { mut v => app.look.symbol_as(mut v, "s", "chevron.up.chevron.down", 10.0, 3u8, c.word) }
+            v.row("round", ui.Box { style: v.style(ui.Style { corners: .Circle, bg: .Some(if phone { clear } else { c.track }) }), w: .Fixed { pt: 20.0 }, h: .Fixed { pt: 20.0 }, align: .Center, justify: .Center }) { mut v =>
+                app.look.symbol_as(mut v, "s", "chevron.up.chevron.down", if phone { 11.0 } else { 10.0 }, 3u8, if phone { c.primary } else { c.word })
+            }
         }
     }
 }
