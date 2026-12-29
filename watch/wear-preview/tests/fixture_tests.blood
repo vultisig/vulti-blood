@@ -200,6 +200,21 @@ fn presentation(mode: u8, revision: u64, title: str, detail: str) -> Vec<u8> {
     bytes
 }
 
+test "invalid records still start a neutral display with no action" {
+    let valid = presentation(2, 83, "Helfen?", "Bestätigen")
+    for n in 0..valid.len() {
+        let m = initial_fixture(valid[..n])
+        assert m.screen == .Ready && m.revision == 0 && m.pending.is_none()
+        assert m.title.is_empty() && m.accept.is_empty() && m.version == "Preview"
+    }
+    let ask = initial_fixture(valid)
+    assert ask.screen == .Ask && ask.revision == 83 && ask.accept == "Bestätigen"
+    valid[14] = 255
+    let rejected = initial_fixture(valid)
+    assert rejected.screen == .Ready && rejected.revision == 0 && rejected.title.is_empty()
+    assert initial_fixture([2]).screen == .Ask
+}
+
 test "localized records reject unknown, partial, unsafe or ambiguous input" {
     let valid = presentation(2, 7, "Helfen?", "Bestätigen")
     for n in 0..valid.len() { assert fixture(valid[0..n]).is_none() }

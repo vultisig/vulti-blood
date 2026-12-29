@@ -38,3 +38,12 @@ fn fixture(data: [u8]) -> Option<watch_view.Model> {
     if screen == .Ask { m.accept = move detail } else { m.version = move detail }
     .Some(move m)
 }
+
+// A zero handle would leave the replacement BloodView without a surface.
+// Keep malformed input out of the model and start with no live question.
+fn initial_fixture(data: [u8]) -> watch_view.Model {
+    let .Some(model) = move fixture(data) else {
+        return watch_view.Model { version: "Preview", accept: "" }
+    }
+    move model
+}

@@ -19,7 +19,7 @@ pub fn load(vm: u64, _reserved: u64) -> i32 {
 
 @export("blood_android_open")
 pub fn open(data: [u8]) -> u64 {
-    let .Some(model) = move fixture(data) else { return 0 }
+    let model = initial_fixture(data)
     std.hot.box_new<Preview>(Preview { model: move model, surface: ui.android.Surface.new<watch_view.Action>(128, .Dark) })
 }
 
