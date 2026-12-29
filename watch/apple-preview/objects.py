@@ -53,11 +53,11 @@ def verify(root):
             if fields.count(field) != 1:
                 raise SystemExit(f"Missing {field} in {fields[0]}")
     names = subprocess.check_output(["llvm-nm", *objects], text=True)
-    for op in ("draw", "tap"):
+    for op in ("draw", "tap", "present", "request"):
         name = "_vulti_watch_preview_" + op
         if len(re.findall(r" T " + name + r"$", names, re.M)) != 1:
             raise SystemExit(f"Expected one definition of {name}")
-    print(f"{len(objects)} arm64 watchOS 10.4 simulator objects with draw and tap exports")
+    print(f"{len(objects)} arm64 watchOS 10.4 simulator objects with draw, tap, present and request exports")
 
 
 if __name__ == "__main__":

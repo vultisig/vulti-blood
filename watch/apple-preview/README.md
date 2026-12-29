@@ -1,6 +1,7 @@
 # Standalone watchOS presentation fixture
 
-The preview uses four fixed, public examples. It contains no paired model,
+The default preview uses four fixed, public examples. A second entry point
+accepts localized display text. Both paths run without a paired model,
 phone session, credentials, device checks or live approvals. The existing
 paired watch application is separate.
 
@@ -31,8 +32,8 @@ sh watch/apple-preview/check.sh "$work"
 ```
 
 Linux exercises the Blood scene and a C consumer of its generated header.
-The C test checks 220 synthetic frames across four screens, eleven
-viewport sizes and five text scales. It matches the spoken label and
+The C test checks 220 fixed and 110 localized synthetic frames across
+eleven viewport sizes and five text scales. It matches the spoken label and
 button position to the painted scene, including scrolled content.
 These are Blood layout checks with deterministic font metrics. Crown
 scrolling, VoiceOver and actual text shaping need a watchOS run.
@@ -42,11 +43,35 @@ needs Xcode and its watch simulator SDK. It builds an unsigned static
 library and type-checks the Canvas adapter. It never signs or installs an
 app.
 
+## Localized presentation
+
+Use the generated header from the same build. The host supplies the same
+mode, safe-area width and height, and text scale as for the fixed fixtures.
+
+* `vulti_watch_preview_present` also takes a fresh nonzero 64-bit revision
+  and two UTF-8 slices with explicit byte counts. For mode 2 pass the
+  complete question and localized action name. For a status pass the title
+  and version. The limits are 256 and 128 bytes respectively. Blank labels,
+  ASCII controls and malformed UTF-8 fail. Allow 512 floats and 1024 bytes
+  for the output. Discard any preceding frame when the call returns zero.
+* Save the revision alongside the rendered frame. Replace it when the
+  content, eligibility, bounds or text scale change. For a completed tap
+  call `vulti_watch_preview_request` with the revision from the displayed
+  frame and the current revision, the current mode and dimensions, the same
+  two strings, and the position in scrolled content. The VoiceOver path
+  uses the center at entries 6 and 7. An outdated frame cannot request
+  confirmation. Status screens have no action.
+* The check is stateless. Discard the frame on suspension and consume
+  each request at most once in the host. Any paired host must separately
+  verify the current invitation, foreground, wrist, lock and proximity.
+  These exports do not connect to a paired session. The included SwiftUI
+  simulator adapter still uses the fixed fixtures.
+
 ## Frame contract
 
 A call returns zero on unsupported input or inadequate buffers. Discard
-both buffers in that case. Otherwise it returns up to 31 records. The
-caller supplies 512 floats and 256 bytes. The first 16 floats are a
+both buffers in that case. Otherwise it returns up to 31 records. For the fixed
+fixtures the caller supplies 512 floats and 256 bytes. The first 16 floats are a
 header with content height and total used UTF-8 bytes at 0–1. The text
 buffer holds the drawing runs, then the spoken label and optional action
 name. Entries 2–3 give the spoken label offset and length, 4–5 give the

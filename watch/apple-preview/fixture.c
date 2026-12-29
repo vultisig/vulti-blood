@@ -57,6 +57,38 @@ static void check_size(float width, float height, float scale) {
     }
 }
 
+// The ABI passes both strings with explicit byte counts. No pairing or
+// approval channel is involved. Check the high half of the revision too.
+static void check_local(float width, float height, float scale) {
+    float frame[512];
+    uint8_t text[1024];
+    const uint64_t revision = UINT64_C(0x100000001);
+    const uint8_t ask[] = "Testgerät entsperren?";
+    const uint8_t accept[] = "Bestätigen";
+    const uint8_t ready[] = "Prêt";
+    const uint8_t version[] = "v123";
+    uint32_t n = vulti_watch_preview_present(2, revision, width, height, scale,
+        ask, sizeof ask - 1, accept, sizeof accept - 1, frame, 512, text, sizeof text);
+    assert(n > 0 && n <= 31 && frame[0] >= height && frame[1] <= sizeof text);
+    assert(frame[3] == sizeof ask - 1 && !memcmp(text + (size_t)frame[2], ask, sizeof ask - 1));
+    assert(frame[5] == sizeof accept - 1 && !memcmp(text + (size_t)frame[4], accept, sizeof accept - 1));
+    float x = frame[6], y = frame[7];
+    assert(fabsf(x - width / 2) < 0.01f && y >= 28 && y + 28 <= frame[0] + 0.01f);
+    assert(vulti_watch_preview_request(revision, revision, 2, width, height, scale,
+        ask, sizeof ask - 1, accept, sizeof accept - 1, x, y));
+    assert(!vulti_watch_preview_request(1, revision, 2, width, height, scale,
+        ask, sizeof ask - 1, accept, sizeof accept - 1, x, y));
+    assert(!vulti_watch_preview_request(revision, revision, 2, width, height, scale,
+        ask, sizeof ask - 1, accept, sizeof accept - 1, x, y - 30));
+    n = vulti_watch_preview_present(1, revision, width, height, scale,
+        ready, sizeof ready - 1, version, sizeof version - 1, frame, 512, text, sizeof text);
+    assert(n > 0 && n <= 31 && frame[5] == 0 && frame[6] == 0 && frame[7] == 0);
+    const char label[] = "Prêt v123";
+    assert(frame[3] == sizeof label - 1 && !memcmp(text + (size_t)frame[2], label, sizeof label - 1));
+    assert(!vulti_watch_preview_request(revision, revision, 1, width, height, scale,
+        ready, sizeof ready - 1, version, sizeof version - 1, x, y));
+}
+
 int main(void) {
     const float sizes[][2] = {
         {56, 56}, {100, 96}, {120, 100}, {136, 140}, {156, 164}, {162, 176},
@@ -67,7 +99,8 @@ int main(void) {
     for (size_t i = 0; i < sizeof sizes / sizeof *sizes; i++) {
         for (size_t j = 0; j < sizeof scales / sizeof *scales; j++) {
             check_size(sizes[i][0], sizes[i][1], scales[j]);
-            count += 4;
+            check_local(sizes[i][0], sizes[i][1], scales[j]);
+            count += 6;
         }
     }
     printf("%zu synthetic watch frames and hit tests passed\n", count);
