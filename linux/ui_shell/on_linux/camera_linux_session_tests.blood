@@ -4,7 +4,7 @@ namespace app.camera_linux
 enum Fault {
     None, Denied, Missing, NoFormat, BadStride, Few, Many, Oversized, ShortMap, Map, Queue, Start,
     Timeout, Damaged, Short, Index, Overrun, Copy, Requeue, Lost, Stop, Unmap, Release, Close,
-    BeforeOpen, WhileWaiting, AfterCopy
+    BeforeOpen, WhileOpening, WhileFormatting, WhileRequesting, WhileMeasuring, WhileMapping, WhileQueueing, BeforeStart, WhileWaiting, AfterCopy
 }
 struct Trace { log: str = "", received: u64 = 0, polls: u64 = 0, cancel: bool = false }
 fn note(t: std.sync.Shared<std.sync.Mutex<Trace>>, what: str) {
@@ -14,28 +14,34 @@ fn note(t: std.sync.Shared<std.sync.Mutex<Trace>>, what: str) {
 layer FakeVideo(fault: Fault, t: std.sync.Shared<std.sync.Mutex<Trace>>): Video, Viewer {
     fn open() -> Opened {
         note(t, "O")
+        if fault == .WhileOpening { t.with_mutex { mut x => x.cancel = true } }
         if fault == .Denied { .Denied } else if fault == .Missing { .Missing } else { .Ready }
     }
     fn format() -> Option<Format> {
         note(t, "F")
+        if fault == .WhileFormatting { t.with_mutex { mut x => x.cancel = true } }
         if fault == .NoFormat { return .None }
         .Some(Format { w: 2, h: 2, stride: if fault == .BadStride { 18446744073709551615u64 } else { 6 }, range: .Limited601 })
     }
     fn request(count: u64) -> u64 {
         assert count == 4
         note(t, "R")
+        if fault == .WhileRequesting { t.with_mutex { mut x => x.cancel = true } }
         if fault == .Few { 1 } else if fault == .Many { 5 } else { 2 }
     }
     fn length(_index: u64) -> u64 {
+        if fault == .WhileMeasuring { t.with_mutex { mut x => x.cancel = true } }
         if fault == .ShortMap { 9 } else if fault == .Oversized { MAX_BYTES + 1 } else { 12 }
     }
     fn map_buffer(index: u64, length: u64) -> bool {
         assert length == 12
         note(t, "M$index")
+        if fault == .WhileMapping && index == 1 { t.with_mutex { mut x => x.cancel = true } }
         !(fault == .Map && index == 1)
     }
     fn queue(index: u64) -> bool {
         note(t, "Q$index")
+        if fault == .WhileQueueing && index == 1 { t.with_mutex { mut x => x.cancel = true } }
         let during = t.with_mutex({ mut x => x.polls > 0 })
         if during { fault != .Requeue } else { !(fault == .Queue && index == 1) }
     }
@@ -60,7 +66,15 @@ layer FakeVideo(fault: Fault, t: std.sync.Shared<std.sync.Mutex<Trace>>): Video,
         if fault == .AfterCopy { t.with_mutex { mut x => x.cancel = true } }
         fault != .Copy
     }
-    fn cancelled() -> bool { fault == .BeforeOpen || t.with_mutex({ mut x => x.cancel }) }
+    fn cancelled() -> bool {
+        fault == .BeforeOpen || t.with_mutex(|mut x: Trace| -> bool {
+            let stopped = x.cancel
+            // Cancellation arrives after the final queue check, while
+            // space is being allocated for the frame.
+            if fault == .BeforeStart && x.log.ends_with("Q1") { x.cancel = true }
+            stopped
+        })
+    }
     fn receive(format: Format, bytes: [u8]) {
         assert bytes.len() == 10 && format.stride == 6 && bytes[0] == 16
         t.with_mutex { mut x =>
@@ -93,6 +107,16 @@ test "camera session returns each buffer before dispatch and stops after cancell
     check_session(.BeforeOpen, .Stopped, "", 0)
     check_session(.WhileWaiting, .Stopped, "OFRM0Q0M1Q1STU1U0RC", 0)
     check_session(.AfterCopy, .Stopped, "OFRM0Q0M1Q1SP1Q1TU1U0RC", 0)
+}
+
+test "camera session stops setting up a cancelled request before streaming" {
+    check_session(.WhileOpening, .Stopped, "OC", 0)
+    check_session(.WhileFormatting, .Stopped, "OFC", 0)
+    check_session(.WhileRequesting, .Stopped, "OFRRC", 0)
+    check_session(.WhileMeasuring, .Stopped, "OFRRC", 0)
+    check_session(.WhileMapping, .Stopped, "OFRM0Q0M1U1U0RC", 0)
+    check_session(.WhileQueueing, .Stopped, "OFRM0Q0M1Q1U1U0RC", 0)
+    check_session(.BeforeStart, .Stopped, "OFRM0Q0M1Q1U1U0RC", 0)
 }
 
 test "camera session unwinds exactly the resources obtained before a failed start" {

@@ -55,8 +55,12 @@ fn span(f: Format) -> Option<u64> {
 }
 
 fn capture(mut s: Session) -> End needs { Video, Viewer } {
+    // Opening and configuring a device can block while the person leaves.
+    // Recheck after each call, recording acquired resources before returning.
+    if Viewer.cancelled() { return .Stopped }
     let .Some(f) = Video.format() else { return .Unsupported }
     let n = span(f) ?? return .Unsupported
+    if Viewer.cancelled() { return .Stopped }
     let count = Video.request(BUFFERS)
     if count == 0 { return .Failed }
     s.requested = true
@@ -66,15 +70,18 @@ fn capture(mut s: Session) -> End needs { Video, Viewer } {
         if Viewer.cancelled() { return .Stopped }
         let size = Video.length(i)
         if size < n || size > MAX_BYTES { return .Unsupported }
+        if Viewer.cancelled() { return .Stopped }
         if !Video.map_buffer(i, size) { return .Failed }
         if f.order == .Mjpeg { capacity = std.num.max(capacity, size) }
         s.slots[i] = size
         s.mapped += 1
+        if Viewer.cancelled() { return .Stopped }
         if !Video.queue(i) { return .Failed }
     }
     if Viewer.cancelled() { return .Stopped }
     let room = std.Vec.zeroed_u8(capacity)
     defer room.zeroize()
+    if Viewer.cancelled() { return .Stopped }
     if !Video.start() { return .Failed }
     s.streaming = true
     let misses: u64 = 0
