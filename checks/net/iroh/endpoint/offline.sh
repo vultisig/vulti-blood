@@ -1,5 +1,5 @@
 #!/bin/bash
-# Use the bundled client/server setup. Only --loopback opens sockets,
+# Use the bundled client/server setup. Only loopback modes open sockets,
 # both on ephemeral localhost ports after the in-memory setup.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -11,6 +11,7 @@ relay=0
 consumer=0
 loop=0
 if [ "${1:-}" = --consumer ]; then consumer=1; relay=1; app=1; shift
+elif [ "${1:-}" = --consumer-loopback ]; then consumer=1; loop=1; app=1; shift
 elif [ "${1:-}" = --relay ]; then relay=1; app=1; shift
 elif [ "${1:-}" = --loopback ]; then loop=1; app=1; shift
 elif [ "${1:-}" = --app ]; then app=1; shift; fi
@@ -87,12 +88,20 @@ if [ "$relay" = 1 ]; then
 fi
 if [ "$consumer" = 1 ]; then
     # Use the same unmodified app slice as the worker consumer harness.
-    # Replace only the synthetic payload calls in the relay bridge.
+    # Replace only the synthetic payload calls in the selected bridge.
     bash "$here/../server/consumer.sh" "$root" --packages
     sed -i 's#"pkg/verify"#"pkg/verify", "app", "key_shares"#' workspace.blood
     sed -i 's#^    test_deps: \[#    test_deps: [Dep { name: "app", source: .Path { path: "../../../../app" }, caps: [] }, #' "$q/package.blood"
     cp "$here/open_messages.blood" "$q/app_open_messages_tests.blood"
     case_name="app open errors cross QUIC and relay packets in both directions"
+    if [ "$loop" = 1 ]; then
+        case_name="app open errors cross QUIC on localhost UDP in both directions"
+        # Both endpoints now report the direct route. Check a transition
+        # away from the previously reported relay on the guest side.
+        sed -i -e 's/!= "relay"/!= "direct"/' -e 's/turned("direct")/turned("relay")/' "$q/app_open_messages_tests.blood"
+        grep -qF 'way(channel.sid) != "direct"' "$q/app_open_messages_tests.blood"
+        grep -qF 'channel.turned("relay")' "$q/app_open_messages_tests.blood"
+    fi
     sed -i -E \
         -e "s/^test .*/test \"$case_name\" {/" \
         -e 's/let [.]Some\((guest|host)\) =/let .Some(\1_owner) =/' \
