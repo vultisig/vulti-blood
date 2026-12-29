@@ -217,6 +217,8 @@ test "a page and a form begin at their top each time they are opened; going back
             w.send(.Add)
             assert rolled(mut w, true, 0.0) == 0.0
             w.send(.Cancel)
+            // Use a short window so even the grouped menu needs scrolling.
+            w.resize(500.0, 430.0)
             w.send(.Settings)
             assert rolled(mut w, false, 200.0) > 20.0
             w.send(.Sharing { msg: .Page { page: .Backup } })

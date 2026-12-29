@@ -252,20 +252,29 @@ pub fn draw_help_window(s: app.App, mut v: ui.View<app.Msg>) {
     }
 }
 
-/// Settings, About.
+/// Keep the help and project links visible without opening another settings page.
 pub fn draw_about(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
-    app.look.section(mut v, "about", s.t("About"), c) { mut v =>
-        app.opens(mut v, "docs", "book", s.t("Docs"), "", c, .System { msg: .HelpTo { paper: .Docs, window: false } })
-        app.row_rule(mut v, "r privacy", c)
-        app.opens(mut v, "privacy", "hand.raised", s.t("Privacy"), "", c, .System { msg: .HelpTo { paper: .Privacy, window: false } })
-        app.row_rule(mut v, "r terms", c)
-        app.opens(mut v, "terms", "doc.text", s.t("Terms"), "", c, .System { msg: .HelpTo { paper: .Terms, window: false } })
-        app.row_rule(mut v, "r version", c)
-        v.row("version", ui.Box { h: .Fixed { pt: app.PLAIN_ROW }, align: .Center }) { mut v =>
-            app.look.row_sign(mut v, "info.circle", app.look.BODY, c.word)
-            app.look.say(mut v, "label", s.t("Version"), app.look.BODY, ui.FACE_REGULAR, c.word)
-            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-            app.look.say(mut v, "value", s.system.about.version, app.look.BODY, ui.FACE_REGULAR, c.dim)
+    let names = [s.t("Docs"), s.t("Privacy"), s.t("Terms"), s.t("Source")]
+    let font = app.look.font_at(app.look.BODY, ui.FACE_REGULAR, .Center)
+    let width: f32 = 0.0
+    for label in names { width += std.num.max(44.0, v.measure_text(label, font) + 16.0) }
+    let per: u64 = if width <= s.column() { 4 } else { 2 }
+    v.col("about", ui.Box { align: .Center }) { mut v =>
+        for row in 0..4u64/per {
+            v.row("links$row", ui.Box { justify: .Center, align: .Center }) { mut v =>
+                for i in row*per..(row+1)*per {
+                    let msg: Msg = match i {
+                        0 => .HelpTo { paper: .Docs, window: false }
+                        1 => .HelpTo { paper: .Privacy, window: false }
+                        2 => .HelpTo { paper: .Terms, window: false }
+                        _ => .Source
+                    }
+                    let w = std.num.min(std.num.max(44.0, v.measure_text(names[i], font) + 16.0), if per == 2 { s.column()*0.5 } else { s.column() })
+                    let st = v.style(ui.Style { font, color: .Some(c.primary), bg: .Some(ui.Color.clear()), radius: 8.0, pressed_bg: .Some(app.look.row_press(c)) })
+                    v.button_box("link$i", names[i], .Fixed { pt: w }, .Fixed { pt: 44.0 }, st, .System { msg: move msg })
+                }
+            }
         }
+        app.look.say(mut v, "version", "${s.t("Version")} ${s.system.about.version}", app.look.SUB, ui.FACE_REGULAR, c.dim)
     }
 }

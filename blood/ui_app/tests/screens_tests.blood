@@ -268,7 +268,7 @@ test "settings: Delete vault only when DELETE is typed" {
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
     provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
         with_vault(0) { mut w =>
-            assert w.press("Settings") == "" && has(seen(mut w), "AXStaticText blood test one") && w.press("Delete vault") == ""
+            assert w.press("Settings") == "" && w.press("Devices and activity") == "" && has(seen(mut w), "AXStaticText blood test one") && w.press("Delete vault") == ""
             write(mut w, "Type DELETE", "delete")
             assert has(seen(mut w), "AXButton Delete vault (disabled)")
             write(mut w, "Type DELETE", "DELETE")

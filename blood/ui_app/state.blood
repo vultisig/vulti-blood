@@ -228,6 +228,7 @@ pub enum Msg {
     // From the loop.
     Now { at: u64 }
     /// Nothing: the loop looks at the clock and the panels.
+    FocusUnlock
     OrbitFrame
     Tick
     Look { dark: bool }
@@ -1122,6 +1123,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             s.stop()
             // A one-device vault opens with its key, the picture.
             s.screen = if s.main_one { .KeyOpen } else { .VaultName { create: false } }
+            if !s.main_one { c.after(std.time.Duration { ns: 16000000 }, .FocusUnlock) }
         }
         .Scan => { let keep = s.step; if keep != .None { return }; s.stop(); s.screen = .Scanning }
         .PreviewSetup { devices } => {
@@ -1328,6 +1330,11 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Lock => if s.open.there() { s.todo.push(.Lock) },
 
         .Now { at } => s.now = at,
+        // The Home button can still own native focus until the unlock page is mounted.
+        .FocusUnlock => {
+            if s.screen == (Screen.VaultName { create: false }) && s.sheet == .None && !s.asked_over() &&
+                s.items.typing == .Some(NAME) && s.typed[NAME].is_empty() { s.enter(NAME, mut c) }
+        }
         .OrbitFrame => (),
         .Tick => (),
         .Rang => s.rang = true,

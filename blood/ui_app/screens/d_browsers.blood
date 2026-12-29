@@ -15,7 +15,7 @@ pub struct Browsers {
 const SAFARI: u64 = 99
 const UPDATED: str = "extensionUpdated"
 
-fn in_settings(s: app.App) -> bool { s.screen == .Unlocked && s.path.len() > 0 && s.path[s.path.len() - 1] == .Settings }
+fn in_settings(s: app.App) -> bool { s.screen == .Unlocked && s.path.len() > 0 && s.path[s.path.len() - 1] is .System { page: .Preferences { section: .Fill } } }
 fn browsers_wait(s: app.App) -> bool { in_settings(s) != s.system.browsers.asked }
 
 /// What Settings shows of this Mac, asked when it opens and after the steps close.
@@ -93,7 +93,7 @@ fn told_press(mut v: ui.View<app.Msg>, key: str, sign: str, title: str, detail: 
 
 pub fn draw_autofill(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     let os = s.words.os
-    app.look.section(mut v, "autofill", s.t("AutoFill"), c) { mut v =>
+    app.look.section(mut v, "autofill", "", c) { mut v =>
         // The words are the button (VaultViews.swift 1815 to 1828).
         if os.apple() || os.phone() { v.row("apps", ui.Box { min_h: 52.0, gap: 8.0, align: .Center }) { mut v =>
             told_press(mut v, "in", "key.viewfinder", s.t("Safari and apps"), s.words.with("Turn on Vulti in {0}.", [autofill_settings(s.words)]), c.primary, .None, c, .System { msg: .AutofillSettings })

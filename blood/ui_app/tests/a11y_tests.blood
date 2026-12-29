@@ -140,7 +140,7 @@ pub fn bring(mut w: app.walk.Walk, name: str) -> str needs { app.device.Disk, ap
         "a login to edit, generated" => { page(mut w, .Entry { id: login }); let why = "${w.press("Edit")}${w.press("Generate password")}"; w.settle(); return why }
         "a setup key" => { page(mut w, .Entry { id: id_of(w.s, "amber.example", "bob") }); return "${w.press("Edit")}${w.press("Enter setup key")}" }
         "Delete a login" => { page(mut w, .Entry { id: login }); return w.press("Delete") }
-        "Delete vault" => { page(mut w, .Settings); return w.press("Delete vault") }
+        "Delete vault" => { page(mut w, .Settings); assert w.press("Devices and activity") == ""; return w.press("Delete vault") }
         "a card" => page(mut w, .Entry { id: "00c0ffee" })
         "a card to edit" => { page(mut w, .Entry { id: "00c0ffee" }); return w.press("Edit") }
         "an ID to edit" => { page(mut w, .Entry { id: "00c0ffe1" }); return w.press("Edit") }

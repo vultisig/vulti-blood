@@ -120,13 +120,27 @@ test "Settings and the steps for each browser at every size of the window; a bro
         let w = app.walk.Walk.new(move s, "")
         w.resize(size.0, size.1)
         w.draw()
-        for t in ["Safari and apps", "Turn on Vulti in System Settings › General › AutoFill & Passwords.", "On. Click Vulti in Safari's toolbar on a login page.", "Firefox", "SSH agent", "Check for breached passwords", "Activity", "Unlocks, Gets and changes, on each device", "Delete vault", "Docs", "Privacy", "Terms", "Version", "? (?)"] {
-            if !shown(mut w, t) { wrong.push("${size.0}: no $t") }
+        assert !shown(mut w, "Delete vault") && !shown(mut w, "Check for breached passwords")
+        for label in ["Docs", "Privacy", "Terms", "Source", "Version", "? (?)"] { assert shown(mut w, label) }
+        let pages: Vec<(str, Vec<str>)> = [
+            ("Devices and activity", ["Activity", "Unlocks, Gets and changes, on each device", "Delete vault", "Remind me about unsynced passwords"]),
+            ("Password health", ["Check for breached passwords"]),
+            ("Decoy", ["Use retired logins as decoy"]),
+            ("SSH agent", ["ssh and git sign"]),
+            ("AutoFill", ["Safari and apps", "Turn on Vulti in System Settings › General › AutoFill & Passwords.", "On. Click Vulti in Safari's toolbar on a login page.", "Firefox"])
+        ]
+        for (title, lines) in pages {
+            assert w.press(title) == "" && w.s.path.len() == 2
+            for t in lines {
+                if !shown(mut w, t) { wrong.push("${size.0}: no $t") }
+            }
+            for n in w.tree() {
+                let r = w.scene.rect_of(ui.Id { bits: n.id }) ?? continue
+                if n.role == 7 && r.w > 0.0 && (r.x < -0.5 || r.x + r.w > size.0 + 0.5) { wrong.push("${size.0}: ${n.text} at ${r.x}, ${r.w} wide") }
+            }
+            assert w.press("Back") == "" && w.s.path == [app.Page.Settings]
         }
-        for n in w.tree() {
-            let r = w.scene.rect_of(ui.Id { bits: n.id }) ?? continue
-            if n.role == 7 && r.w > 0.0 && (r.x < -0.5 || r.x + r.w > size.0 + 0.5) { wrong.push("${size.0}: ${n.text} at ${r.x}, ${r.w} wide") }
-        }
+        assert w.press("AutoFill") == ""
         for n in [0u64, 6, app.system.SAFARI, 7, 1 << 63] {
             w.s.sheet = .System { sheet: .Steps { browser: n } }
             w.s.system.browsers.updated = true
@@ -151,7 +165,7 @@ test "what Settings asks of the Mac, the steps' buttons and the notice of a newe
         provide { app.host.Desk(dir.path().clone(), table) } {
             let s = app.App.new(app.words.Words.english())
             s.screen = .Unlocked
-            s.path = [.Settings]
+            s.path = [.Settings, .System { page: .Preferences { section: .Fill } }]
             s.system.ssh.path = "/Users/a/Vulti Blood/ssh-agent.sock"
             assert app.system.browsers_wait(s)
             app.system.browsers_turn(mut s)
@@ -238,4 +252,13 @@ test "the menu bar in every language: no New, no item without words, Command-? f
         app.system.help_window(s, mut sh, app.Win.Help)
         assert sh.len() == 1
     }
+}
+
+test "Settings Source opens the public repository without loading the docs" {
+    let s = app.App.new(app.words.Words.english())
+    s.screen = .Unlocked
+    s.path = [.Settings]
+    let w = app.walk.Walk.new(move s, "")
+    assert w.press("Source") == ""
+    assert w.s.todo.len() == 1 && w.s.todo[0] is .System { work: .Site { url } } && url == "https://github.com/vultisig/vulti"
 }

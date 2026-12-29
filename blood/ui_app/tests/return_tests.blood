@@ -81,3 +81,23 @@ test "Return: Save from a form's field, but a line in notes; nothing while Save 
         }
     }
 }
+
+test "Home unlock focuses the vault name on entry and leaves focus alone after Cancel" {
+    let s = app.App.new(app.words.Words.english())
+    s.has_main = true
+    s.main_one = false
+    s.screen = .Locked
+    let w = app.walk.Walk.new(move s, "")
+    for still in [false, true] {
+        w.s.still = still
+        assert w.press("Unlock") == ""
+        w.draw()
+        assert on_field(w, app.NAME)
+        w.send(.FocusUnlock)
+        assert on_field(w, app.NAME)
+        assert w.press("Cancel") == ""
+        w.send(.FocusUnlock)
+        w.draw()
+        assert w.s.screen == .Locked && !on_field(w, app.NAME)
+    }
+}

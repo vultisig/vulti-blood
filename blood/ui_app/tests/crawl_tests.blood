@@ -36,6 +36,7 @@ fn of_page(p: app.Page) -> str {
         .Items { page } => match page { .Same => "page reused", .Weak => "page weak", .With { .. } => "page reused with", .Activity => "page activity", .NewNote => "page new note" }
         .Sharing { page } => match page { .Backup => "page backup", .Rename => "page rename", .Share => "page sharing", .ShareKind { .. } => "page sharing a kind", .Member { .. } => "page member" }
         .System { page } => match page {
+            .Preferences { section } => app.preference_name(app.words.Words.english(), section)
             .Help { paper } => match paper { .Docs => "page docs", .Subject { .. } => "page a subject of the docs", .Privacy => "page privacy", .Terms => "page terms" }
             .BotAlways { .. } => "page bot, always", .BotGrant { .. } => "page bot, lent", .KeyForm { .. } => "page new emergency key"
         }

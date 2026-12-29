@@ -7,7 +7,7 @@ namespace app
 fn has_page_bar(last: Page) -> bool {
     match last {
         .System { page } => match page {
-            .Help { .. } | .BotAlways { .. } | .BotGrant { .. } => true,
+            .Preferences { .. } | .Help { .. } | .BotAlways { .. } | .BotGrant { .. } => true,
             .KeyForm { .. } => false,
         },
         .Sharing { page } => match page {

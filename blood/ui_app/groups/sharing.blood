@@ -992,17 +992,6 @@ pub fn draw_screen(s: app.App, mut v: ui.View<app.Msg>, t: Screen, c: app.look.I
     match t { .SetupCode { slot } => app.draw_setup_code(s, mut v, slot, c), .Joining { title, hint } => app.draw_joining(s, mut v, title, hint, c), .AddCode => app.draw_add_code(s, mut v, c), .Adding => app.draw_adding(s, mut v, c), .RootAsk => app.draw_root_ask(s, mut v, c), .RefreshAsk { name } => app.draw_refresh_ask(s, mut v, name, c), .ShareCode => app.draw_share_code(s, mut v, c), .ShareAsk { name } => app.draw_share_ask(s, mut v, name, c), .Share => app.draw_sharing(s, mut v, c), .ShareEnd { title, good } => app.draw_share_end(s, mut v, title, good, c), .ShareFiles { done, total } => app.draw_share_files(s, mut v, done, total, c), .PictureMadeOn { by } => app.draw_made_on(s, mut v, by, c), .NoPicture { hint } => app.draw_no_picture(s, mut v, hint, c) }
 }
 
-/// Settings' first row, over every section.
-pub fn settings_first(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) { app.settings_remind(s, mut v, c) }
-
-/// The group's rows in Settings.
-pub fn settings(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
-    app.settings_share(s, mut v, c)
-    app.settings_decoy(s, mut v, c)
-    app.settings_devices(s, mut v, c)
-    app.settings_backup(s, mut v, c)
-}
-
 /// The lines over the list, and how high they are.
 pub fn draw_over_list(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) { app.draw_fetching(s, mut v, c); app.draw_banners(s, mut v, c) }
 pub fn over_list(s: app.App) -> f32 { s.banners_height() + if s.fetching().is_some() { app.FETCHING } else { 0.0 } }

@@ -537,7 +537,7 @@ fn App.decoy_retired(s: App) -> bool { if s.open.contents.decoy is .Some(d) { d.
 /// Settings, Decoy: the same in the decoy, on its own record (VaultViews.swift:1853 to 1859).
 fn settings_decoy(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let on = s.decoy_retired()
-    app.look.section(mut v, "decoy", s.t("Decoy"), c) { mut v =>
+    app.look.section(mut v, "decoy", "", c) { mut v =>
         switch_row(s, mut v, "retired", s.t("Use retired logins as decoy"), s.t("The decoy vault also shows every retired login."), on, true, c, .DecoyRetired { on: !on })
     }
 }

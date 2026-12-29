@@ -297,9 +297,10 @@ test "the Inbox of an open vault: what the other devices used, by which, and the
         // This fixture has file panels only. Permission was already granted.
         provide { app.device.Memory(a.f) } { app.inbox.now_asked(); let _ = app.inbox.set_reminds(false) }
         for on in [true, false] {
-            assert a.w.press("Settings") == "" && a.w.press(row) == ""
+            assert a.w.press("Settings") == "" && a.w.press("Devices and activity") == "" && a.w.press(row) == ""
             a.turn(wire)
             assert a.w.s.sharing.remind == on
+            assert a.w.press("Back") == "" && a.w.press("Done") == ""
         }
         a.w.send(.Sharing { msg: .Inbox })
         a.turn(wire)

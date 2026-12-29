@@ -545,7 +545,7 @@ fn config_lines(s: app.App) -> str { "Host *\n  IdentityAgent \"${s.system.ssh.p
 /// Settings, SSH agent (VaultViews.swift 2115 to 2143).
 pub fn draw_ssh_settings(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     if !s.words.os.agent() { return }
-    app.look.section_at(mut v, "ssh", s.t("SSH agent"), 20.0, c, "", 0.0) { mut v =>
+    app.look.section_at(mut v, "ssh", "", 20.0, c, "", 0.0) { mut v =>
         told_press(mut v, "on", "", s.t("SSH agent"), s.t("ssh and git sign with your SSH keys through Vulti. Vulti stays in the menu bar and opens at login."), c.word, .Some(s.system.ssh.on), c, .System { msg: .SshAgent { on: !s.system.ssh.on } })
         if !s.system.ssh.on { return }
         taken_line(s, mut v, c)

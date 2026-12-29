@@ -76,6 +76,7 @@ test "three devices by their screens: the codes, the steps, every size; each end
         assert a.w.s.has_main && c.w.s.has_main && !a.w.s.main_one && a.w.s.open.stored.roster.len() == 3 && !a.w.s.sharing.setup.on() && a.w.s.key_share == 0
         assert c.seen().contains("AXStaticText Nothing here yet") && !c.seen().contains("Your emergency key is not saved")
         c.w.send(.Settings)
+        assert c.w.press("Devices and activity") == ""
         let z = c.seen()
         assert z.contains("AXStaticText Mac A, Not synced yet") && z.contains("AXStaticText Phone B, Not synced yet") && z.contains("AXStaticText Phone C, This device") && z.contains("Replaces a lost device.")
         a.end()
