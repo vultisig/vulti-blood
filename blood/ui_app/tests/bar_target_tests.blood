@@ -85,3 +85,39 @@ test "wide phone toolbar has four separate touch targets on a single glass strip
         }
     }
 }
+
+fn draw_search_targets(s: App, mut v: ui.View<Msg>) {
+    v.row("bar", ui.Box { h: .Fixed { pt: 52.0 }, align: .Center }) { mut v =>
+        search_field(s, mut v, s.w, app.look.ink(false), s.words.os == .Ios)
+    }
+}
+
+test "expanded phone search separates typing from Clear without enlarging the glass" {
+    for os in [app.os.Os.Ios, .Android, .Mac, .Windows, .Linux] {
+        let s = App.new(app.words.Words.english())
+        s.words.os = os
+        s.w = 188.0
+        s.finding = true
+        s.fields[SEARCH].set("sample")
+        let scene = ui.Scene.open<Msg>(128, s.w, 52.0)
+        let sh = ui.FakeShell {}
+        let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_search_targets)
+        let bar = ui.key("bar").child("find")
+        let face = scene.rect_of(bar) ?? ui.Rect.zero()
+        let field = scene.rect_of(bar.child("in").child("q")) ?? ui.Rect.zero()
+        let key = bar.child("in").child("clear").child("do")
+        let clear = scene.rect_of(key) ?? ui.Rect.zero()
+        assert face.h == 36.0 && face.w == s.w && face.y == 8.0
+        assert field.w > 0.0 && field.x + field.w <= clear.x + 0.01
+        if os.phone() {
+            let side: f32 = if os == .Ios { 44.0 } else { 48.0 }
+            assert field.h == side && clear.h == side && clear.w == side
+            assert field.y == clear.y && clear.y + side / 2.0 == 26.0
+            assert std.f32.abs(clear.x + side - s.w) < 0.01
+            let .Some(id) = scene.control(key) else { assert false; return }
+            assert scene.pick(.Control, clear.x + 1.0, clear.y + 1.0) == .Some(id)
+            assert scene.pick(.Control, s.w - 1.0, clear.y + side - 1.0) == .Some(id)
+            assert scene.pick(.Control, clear.x - 1.0, 26.0) != .Some(id)
+        } else { assert field.h == 20.0 && clear.w == 16.0 && clear.h == 28.0 }
+    }
+}

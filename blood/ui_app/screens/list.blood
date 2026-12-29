@@ -151,13 +151,17 @@ fn lock_button(s: App, mut v: ui.View<Msg>, tight: bool, c: app.look.Ink, native
 /// `.searchable`: the magnifier, the words, and what empties it.
 fn search_field(s: App, mut v: ui.View<Msg>, wide: f32, c: app.look.Ink, native: bool) {
     let empty = s.fields[SEARCH].value.is_empty()
-    let round = v.style(ui.Style { pad: ui.Insets { left: 10.0, top: 0.0, right: 10.0, bottom: 0.0 }, bg: .Some(if native { ui.Color.clear() } else if s.finding && !s.dark { app.look.plain(false, c.raised, 0.016) } else { c.raised }), ..bar_style(c, native) })
+    // The input and Clear occupy separate touch regions. The capsule
+    // and focus ring retain their original sizes, including with glass.
+    let phone = s.words.os.phone()
+    let target: f32 = if s.words.os == .Ios { 44.0 } else { 48.0 }
+    let round = v.style(ui.Style { pad: ui.Insets { left: 10.0, top: 0.0, right: if phone && !empty { 0.0 } else { 10.0 }, bottom: 0.0 }, bg: .Some(if native { ui.Color.clear() } else if s.finding && !s.dark { app.look.plain(false, c.raised, 0.016) } else { c.raised }), ..bar_style(c, native) })
     v.stack("find", ui.Box.fixed(wide, 36.0)) { mut v => v.row("in", ui.Box { style: round, w: .Fill, h: .Fill, align: .Center }) { mut v =>
         app.look.symbol(mut v, "sign", "magnifyingglass", app.look.BODY, app.look.plain(s.dark, c.raised, if s.dark { 0.55 } else { 0.5 }))
         let st = v.style(ui.Style { caret_ink: .Some(app.look.system_blue()), selection_ink: .Some(app.look.selected(c)), pad: ui.Insets { left: 6.6, top: 0.0, right: 8.0, bottom: 0.0 }, bg: .Some(ui.Color.clear()), border_w: 0.0, color: .Some(if empty { app.look.plain(s.dark, c.raised, if s.dark { 0.55 } else { 0.5 }) } else { c.word }), font: app.look.font(app.look.BODY, if empty { ui.FACE_MEDIUM } else { ui.FACE_REGULAR }) })
-        v.text_field("q", s.t("Search"), s.fields[SEARCH], ui.FieldSpec { style: st, h: .Fixed { pt: 20.0 } }) { move change => .Edit { at: SEARCH, change: move change } }
+        v.text_field("q", s.t("Search"), s.fields[SEARCH], ui.FieldSpec { style: st, h: .Fixed { pt: if phone { target } else { 20.0 } } }) { move change => .Edit { at: SEARCH, change: move change } }
         v.on_input { move e => match e.kind { .Focus => ui.Reply.Send(.Items { msg: .Typing { at: .Some(SEARCH) } }), .Blur => ui.Reply.Send(.Items { msg: .Typing { at: .None } }), _ => ui.Reply.Pass } }
-        if !empty { app.look.icon_as(mut v, "clear", s.t("Clear"), "xmark.circle.fill", app.look.plain(s.dark, c.raised, if s.dark { 0.55 } else { 0.38 }), .Button, .Items { msg: .NoSearch }, "", 16.0, app.look.BODY) }
+        if !empty { app.look.icon_as(mut v, "clear", s.t("Clear"), "xmark.circle.fill", app.look.plain(s.dark, c.raised, if s.dark { 0.55 } else { 0.38 }), .Button, .Items { msg: .NoSearch }, "", if phone { target } else { 16.0 }, app.look.BODY, 0u8, if phone { target } else { 28.0 }) }
     }
         // The system's focus ring: 3.5 wide, from 3 outside of the field, over what is next to it.
         if s.finding {
