@@ -1643,3 +1643,18 @@ routes and native app workers handle the request, FIN and reply.
 This exercises localhost transport of the app packets after fixture
 setup. It does not use the production socket driver, discover peers,
 choose a relay or test a separate iroh implementation.
+
+## Relay packet forwarding fixture
+
+Run bash checks/net/iroh/endpoint/packet-vectors.sh with or without
+--release. The temporary package includes the existing frames and held
+queue sources. Its forwarding fixture uses the client packet header
+encoder, checks the intended destination, models one relay hop and
+hands the incoming packet message to the existing parser. Opaque
+synthetic tags stand in for already attached peers.
+
+Four tests passed in each native mode with patched Linux Blood
+0.0.25. They cover both tags, ECN, packet limits, segmented payloads
+with a short final packet, malformed envelopes, the first 64 queued
+packets and their three-second expiry. These are data-message tests.
+No login, WebSocket upgrade, network socket or live relay is involved.
