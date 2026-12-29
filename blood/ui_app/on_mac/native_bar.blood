@@ -50,10 +50,7 @@ fn native_bar(s: App, mut v: ui.View<Msg>, phone: bool, edge: ui.Insets) -> bool
         if s.path.is_empty() || s.sheet_page().is_some() {
             let p = list_bar(s, mut v)
             if s.bottom_search() {
-                // Retire the top search material. The bottom field draws its own capsule.
-                bar = .Some(apple_glass.Bar { left: edge.left, top: y, width: s.w, height: s.tall, lock_x: if phone { 20.0 } else { s.bar_left() }, lock_w: p.lock,
-                    tools_x: s.w - (if phone { 20.0 } else { 8.0 }) - p.tools, tools_w: if phone && s.finding { 0.0 } else { p.tools },
-                    search_x: 0.0, search_w: 0.0, phone_list: phone })
+                bar = .Some(apple_glass.bottom(edge.left, y, s.w, s.tall, s.bar_left(), p.lock, p.tools, phone, s.finding))
             } else {
                 bar = apple_glass.plan(edge.left, y, s.w, s.tall, s.bar_left(), p.lock, p.title, p.tools, p.search, p.compact, phone)
             }

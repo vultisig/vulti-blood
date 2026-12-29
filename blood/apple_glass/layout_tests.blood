@@ -90,3 +90,22 @@ test "wide iOS controls share one material and stay clear of Search" {
     let .Some(small) = plan(0.0, 20.0, 540.0, 380.0, 4.0, 70.0, 80.0, 176.0, 36.0, false, true) else { assert false; return }
     assert small.tools_x == 302.0 && small.search_x == 496.0
 }
+
+test "bottom search retires the hidden tools on narrow Mac and iPhone bars" {
+    for phone in [false, true] {
+        for width in [375.0f32, 440.0] {
+            let leading: f32 = if width < 400.0 { 84.0 } else { 96.0 }
+            let lock: f32 = if phone { 44.0 } else if width < 400.0 { 36.0 } else { 70.0 }
+            let tools: f32 = if phone { 132.0 } else { 36.0 }
+            for finding in [false, true, false] {
+                let b = bottom(12.0, 59.0, width, 720.0, leading, lock, tools, phone, finding)
+                assert b.phone_list == phone && b.lock_w == lock && b.search_w == 0.0
+                assert b.lock_x == (if phone { 20.0 } else { leading })
+                if finding { assert b.tools_w == 0.0 } else {
+                    assert b.tools_w == tools
+                    assert b.tools_x + b.tools_w == width - (if phone { 20.0 } else { 8.0 })
+                }
+            }
+        }
+    }
+}
