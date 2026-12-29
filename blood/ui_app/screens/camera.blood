@@ -107,6 +107,15 @@ fn eye_turn(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link,
             eye_code(mut s, t)
         }
         .Yes => { s.items.eye.passkey = true; s.version += 1 }
+        .Failed => {
+            // Retire this stream once. Keep the sheet open so the next
+            // turn shows why the picture is gone instead of reopening it.
+            let target = s.items.eye.to
+            eye_close(mut s)
+            s.items.eye.to = target
+            s.items.eye.no = .NotFound
+            s.version += 1
+        }
         _ => ()
     }
 }

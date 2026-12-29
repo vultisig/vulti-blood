@@ -7,7 +7,7 @@ pub shareable extern service Mf {
     fn look(at: u64, ms: u32, mut size: [u32], mut out: [u8]) -> i64 = "vk_look"
     fn view(at: u64, window: u64) -> i32 = "vk_view"
     fn blank(window: u64) = "vk_blank"
-    fn show(at: u64) = "vk_show"
+    fn show(at: u64) -> i32 = "vk_show"
     fn close(at: u64) = "vk_close"
 }
 const NOT_ALLOWED: i32 = 1
@@ -41,7 +41,11 @@ pub fn open(eye: std.sync.Shared<std.sync.Mutex<Seen>>, bell: i32) -> (ui_shell.
         .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; let Post { eye: e, .. } = move arg; std.sync.Shared.release_mutex<Seen>(move e); Mf.close(at); free(eye); (.Failed, .None) }
     }
 }
-fn free(eye: std.sync.Shared<std.sync.Mutex<Seen>>) { std.sync.Shared.with_mutex<Seen, ()>(eye, |mut s: Seen| { if move std.mem.replace(mut s.text, .None) is .Some(t) { let x = t; std.text.zeroize(mut x) }; s.at = 0; s.busy = false }) }
+fn discard_code(mut s: Seen) {
+    if move std.mem.replace(mut s.text, .None) is .Some(t) { let x = move t; std.text.zeroize(mut x) }
+    s.passkey = false
+}
+fn free(eye: std.sync.Shared<std.sync.Mutex<Seen>>) { std.sync.Shared.with_mutex<Seen, ()>(eye, |mut s: Seen| { discard_code(mut s); s.at = 0; s.busy = false }) }
 
 /// Its picture is out of the window already.
 pub fn stop(eye: std.sync.Shared<std.sync.Mutex<Seen>>, w: Watcher) needs { Mf, std.sys.Threads } {
@@ -67,8 +71,9 @@ fn offer(mut s: Seen, at: u64, move text: str) -> bool {
     true
 }
 
-fn receive(mut s: Seen, of: u64, on: bool) -> app.host.Said {
+fn receive(mut s: Seen, of: u64, on: bool, live: bool = true) -> app.host.Said {
     if of == 0 || s.at != of || s.end { return .No }
+    if !live { s.end = true; discard_code(mut s); return .Failed }
     if s.passkey { s.passkey = false; return .Yes }
     let .Some(text) = move std.mem.replace(mut s.text, .None) else { return .No }
     s.paused = !on
@@ -105,8 +110,8 @@ fn watch(move p: Post) needs { Mf, std.os.Libc, std.sys.Clock } {
 /// `CameraSees`, on the window's thread: it shows the newest picture too. The first code is told once; `on`: then the next is looked for.
 pub fn sees(eye: std.sync.Shared<std.sync.Mutex<Seen>>, of: u64, on: bool) -> app.host.Said needs { Mf } {
     if of == 0 || std.sync.Shared.with_mutex<Seen, u64>(eye, |mut s: Seen| -> u64 { s.at }) != of { return .No }
-    Mf.show(of)
-    eye.with_mutex(|mut s: Seen| -> app.host.Said { receive(mut s, of, on) })
+    let live = Mf.show(of) != 0
+    eye.with_mutex(|mut s: Seen| -> app.host.Said { receive(mut s, of, on, live) })
 }
 
 /// `CameraView`, on the window's thread.
