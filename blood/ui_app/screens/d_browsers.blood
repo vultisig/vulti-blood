@@ -10,7 +10,7 @@ pub struct Browsers {
     safari: Option<bool> = .None
     /// The app's copy of the extension is newer than what a browser may run: said once.
     updated: bool = false
-    /// Only the most recent Android tap may show a failed-launch alert.
+    /// Only the most recent AutoFill tap may show a failed-launch alert.
     settings_ask: u64 = 0
 }
 
@@ -19,7 +19,7 @@ const UPDATED: str = "extensionUpdated"
 
 fn in_settings(s: app.App) -> bool { s.screen == .Unlocked && s.path.len() > 0 && s.path[s.path.len() - 1] == .Settings }
 fn settings_visible(s: app.App) -> bool {
-    s.words.os == .Android && s.window && in_settings(s) && s.open.there() && !s.big &&
+    (s.words.os == .Android || s.words.os == .Mac || s.words.os == .Ios) && s.window && in_settings(s) && s.open.there() && !s.big &&
         !s.in_flow() && s.sheet == .None && s.menu == 0 && s.items.rows.menu.is_none() &&
         s.items.eye.sheet().is_none() && !s.asked_over()
 }
@@ -35,9 +35,12 @@ fn ask_autofill_settings(mut s: app.App) {
     s.system.browsers.settings_ask = n
 }
 
-fn autofill_reply(mut s: app.App, n: u64, page: u64, failed: bool) {
+fn autofill_reply(mut s: app.App, n: u64, page: u64, a: ui_shell.jobs.Answer) {
     if n == 0 || n != s.system.browsers.settings_ask { return }
     s.system.browsers.settings_ask = 0
+    // On Mac the settings helper completes with Yes or No. Phone jobs
+    // report dispatch only. A No there is not a failed launch.
+    let failed = a is .Failed || (s.words.os == .Mac && a is .No)
     if failed && page == s.opened_n && settings_visible(s) {
         s.error = "${s.t("AutoFill")} — ${s.t("Failed")}"
     }

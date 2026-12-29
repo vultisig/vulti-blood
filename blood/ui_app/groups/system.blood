@@ -317,7 +317,7 @@ pub enum Wanted { Nothing, SafariOn, AutofillSettings { n: u64, page: u64 }, Hel
 
 /// The answer to it. Its bytes are this function's to wipe.
 pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
-    if w is .AutofillSettings { n, page } { autofill_reply(mut s, n, page, a is .Failed) }
+    if w is .AutofillSettings { n, page } { autofill_reply(mut s, n, page, a) }
     if w is .SafariOn { s.system.browsers.safari = if a is .Yes { .Some(true) } else if a is .No { .Some(false) } else { .None } }
     if w is .Help { if a is .Bytes { bytes } { help_came(mut s, bytes) } else { help_came(mut s, []) } }
     if w is .Shot { url, window } { shot_came(mut s, url, window, move a); return }

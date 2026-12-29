@@ -11,7 +11,7 @@ echo 'Package { name: "app", src: ".", caps: [] }' > package.blood
 cat >settings.blood <<'BLOOD'
 namespace app.system
 BLOOD
-sed -n '/^pub struct Browsers {/,/^}/p; /^fn in_settings(/,/^fn browsers_wait(/{ /^fn browsers_wait(/!p; }' "$src/screens/d_browsers.blood" >>settings.blood
+sed -n '/^pub struct Browsers {/,/^}/p; /^fn in_settings(/,/^fn browsers_wait(/{ /^fn browsers_wait(/!p; }' "$src/screens/d_browsers.blood" | sed 's/ui_shell.jobs.Answer/app.Answer/g' >>settings.blood
 sed -n '/^pub enum Wanted /p' "$src/groups/system.blood" >>settings.blood
 echo 'fn reply(mut s: app.App, w: Wanted, a: app.Answer) {' >>settings.blood
 sed -n '/^    if w is .AutofillSettings /p' "$src/groups/system.blood" >>settings.blood
@@ -41,10 +41,39 @@ test "only the current failed Android tap shows an error" {
     }
 }
 
+test "Apple dispatch failure is reported only while its Settings page is current" {
+    for os in [app.OS.Ios, .Mac] {
+        let s = app.App {}
+        s.words.os = os
+        let before = request(mut s)
+        let latest = request(mut s)
+        reply(mut s, before, .Failed)
+        assert s.error.is_empty()
+        reply(mut s, latest, .Failed)
+        assert s.error == "AutoFill — Failed"
+        s.error = ""
+        let gone = request(mut s)
+        s.opened_n += 1
+        reply(mut s, gone, .Failed)
+        assert s.error.is_empty()
+        let hidden = request(mut s)
+        s.system.browsers.settings_ask = 0
+        reply(mut s, hidden, .Failed)
+        assert s.error.is_empty()
+        for a in [app.Answer.Yes, .Cancelled, .No] {
+            let w = request(mut s)
+            let expect = s.words.os == .Mac && a is .No
+            reply(mut s, w, a)
+            assert (s.error == "AutoFill — Failed") == expect
+            assert s.system.browsers.settings_ask == 0
+        }
+    }
+}
+
 test "other platforms, page changes, hidden or covered Settings stay quiet" {
     for i in 0..10 {
         let s = app.App {}
-        if i == 0 { s.words.os = .IOS }
+        if i == 0 { s.words.os = .Linux }
         let w = request(mut s)
         if i == 0 { assert w is .Nothing }
         if i == 1 { s.opened_n += 1 }
@@ -67,7 +96,7 @@ pub enum Answer { Yes, Cancelled, No, Failed }
 enum Wanted { System { wanted: app.system.Wanted } }
 enum Span { App }
 enum Job { AutofillSettings }
-@derive(Eq) enum OS { Android, IOS }
+@derive(Eq) enum OS { Android, Ios, Mac, Linux, Windows }
 @derive(Eq) enum Screen { Locked, Unlocked }
 @derive(Eq) enum Page { Settings, Other }
 @derive(Eq) enum Sheet { None, Other }
@@ -91,3 +120,4 @@ fn App.t(_s: App, t: str) -> str { t.clone() }
 fn App.ask(mut s: App, _span: Span, _job: Job, move w: Wanted) { s.last_ask += 1; s.sent = move w }
 BLOOD
 blood test
+blood test --release
