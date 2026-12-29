@@ -115,8 +115,15 @@ int64_t vw_say(uint32_t what, const uint8_t *text, uint64_t n, int64_t a, uint8_
 int32_t vw_browser(const uint8_t *exe, uint64_t n, const uint8_t *page, uint64_t pn) {
     wchar_t *e = wide(exe, n), *g = wide(page, pn), key[200], path[600]; bool there = false; if (!e || !g || lstrlenW(e) > 60) { free(e); free(g); return 0; }
     wcscpy_s(key, 200, L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\"); wcscat_s(key, 200, e);
-    for (int i = 0; i < 2 && !there; i++) { DWORD k = sizeof(path); there = !RegGetValueW(i ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER, key, NULL, RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, NULL, path, &k) && *path; }
-    if (there) { PathUnquoteSpacesW(path); there = GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES; }
+    // An obsolete per-user entry can outlive its installation. Check each
+    // path before choosing. A failed launch never starts a second browser.
+    for (int i = 0; i < 2 && !there; i++) {
+        DWORD k = sizeof(path);
+        if (RegGetValueW(i ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER, key, NULL, RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, NULL, path, &k) || !*path) continue;
+        PathUnquoteSpacesW(path);
+        DWORD attrs = GetFileAttributesW(path);
+        there = attrs != INVALID_FILE_ATTRIBUTES && !(attrs & FILE_ATTRIBUTE_DIRECTORY);
+    }
     if (there && *g) there = (INT_PTR)ShellExecuteW(NULL, L"open", path, g, NULL, SW_SHOWNORMAL) > 32;
     free(e); free(g); return there;
 }
