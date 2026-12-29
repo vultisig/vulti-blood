@@ -8,7 +8,7 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/bin"
 ln -s "$(command -v git)" "$tmp/bin/git"
 legacy=ee1454eaf861a7956f04b145400d20c8ee45ae11
-current=4e5b53af67c3d4c1de68953a2c40b185f7ecd338
+current=76356bef615faadd2eba64c9f2ffb58c4ce630a4
 select_pin() (
     PATH=$tmp/bin
     unset VB_BLOOD UI_REV UI_TREE

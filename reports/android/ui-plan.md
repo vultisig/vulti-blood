@@ -2,14 +2,15 @@
 
 ## 2026-12-29 Linux update on patched 0.0.25
 
-The December 27 emulator observations and size figures below belong to the earlier build. The current Android toolkit pin is `4e5b53af`. See [the Linux SDK checks](linux-sdk.md) for unsigned component sizes, tool versions and repeatable tests. This pass used only synthetic data.
+The December 27 emulator observations and size figures below belong to the earlier build. The current Android toolkit pin is `76356bef`. See [the Linux SDK checks](linux-sdk.md) for unsigned component sizes, tool versions and repeatable tests. This pass used only synthetic data.
 
 | Area | Current source and Linux evidence | Still needs verification or implementation |
 | --- | --- | --- |
 | Files | Blood preview for bounded text, images and the first PDF page. Synthetic tests exercise binary replies, stale results and cleanup. | Device rendering, large media and PDF behavior under memory pressure. |
-| Share and save | Accept Android stream extras or ClipData, including styled text. Cancelled shares discard late data. Picker tickets and backup replacement have JVM tests. | Real provider grants, interruption and recovery. A third-party provider may leave temporary documents after a failed rename. |
+| Share and save | Accept Android stream extras or ClipData, including styled text. Cancelled shares discard late data. Photo selection uses the available heap to bound replies. JVM tests cover these limits, overlapping expiry and reads, picker tickets and backup replacement. | Real provider grants, interruption and recovery. A third-party provider may leave temporary documents after a failed rename. |
 | Forms | Card AutoFill restores the original form and checks the owner, request and response. The Blood sheet scrolls within the remaining space and consumes Android's font-size curve. | Device split screen, translated actions, keyboard, TalkBack and physical screen capture. The main vault screens still use shared text sizes. |
 | Touch and appearance | Hold to paste into focused toolkit fields and eligible unmasked custom fields. Changed insets cancel a held tap. Main and sheet react to theme and animation settings. | Device keyboard and clipboard behavior, live changes and visual comparison. |
+| Accessibility | For an enabled row with a menu action, the toolkit can now pass TalkBack long-click to Blood. A focused Blood routing test and synthetic Java callbacks passed. | The phone does not publish a reader tree. Decision 55 still applies. Check TalkBack on hardware before claiming access. |
 | Scanner | Selected ID images go to the Blood licence barcode decoder. The Android camera host rejects stale permission results and frames. | Camera hardware, rotation, permissions and low light. No card or ID OCR runtime or models were packaged. |
 | Wear | An isolated [Wear preview](../../watch/wear-preview/README.md) uses the Blood presentation with synthetic inputs. The SDK host checks and arm64 API 28 fixture link pass. | Live pairing and authorization, wrist and proximity checks, device rendering and timing. The pinned compiler does not list `android-armv7`. |
 
