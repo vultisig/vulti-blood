@@ -6,8 +6,6 @@ it has none. A name that is missing here is drawn as the toolkit's letter or dot
 import re, sys
 from pathlib import Path
 
-kt = Path(sys.argv[1]).read_text(); out = Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True)
-HAS = {m[1]: re.findall(r'"(M[^"]*)"', m[2]) for m in re.finditer(r'val (\w+) = icon\("\w+",\s*((?:"[^"]*",?\s*)+)\)', kt)}
 SAME = {
     "Watch": "applewatch", "QrCode": "qrcode", "QrScan": "qrcode.viewfinder", "Add": "plus", "Back": "chevron.left", "Close": "xmark", "Search": "magnifyingglass",
     "Copy": "doc.on.doc square.on.square", "Visibility": "eye", "VisibilityOff": "eye.slash", "Inbox": "tray tray.full", "Sort": "arrow.up.arrow.down list.bullet line.3.horizontal.decrease.circle",
@@ -146,13 +144,25 @@ OWN |= {
 # Vulti's mark, on a grid of 100: VultiMark of the app's Screens.kt, its keyhole cut out.
 MARK = "M50,10L84,22L84,46C84,68 70,84 50,92C30,84 16,68 16,46L16,22zM50,40a8,8 0 0,0 -4.6,14.55L43.5,68L56.5,68L54.6,54.55A8,8 0 0,0 50,40z"
 
-def put(name, size, paths):
+def catalog():
+    """Each Blood symbol and the local icon or paths supplying it."""
+    for icon, names in SAME.items():
+        for name in names.split():
+            yield name, 24, icon
+    for name, path in OWN.items():
+        yield name, 24, [path]
+    yield "lock.shield.fill", 100, [MARK]
+
+
+def put(out, name, size, paths):
     body = "\n".join(f'    <path android:fillColor="#FF000000" android:fillType="evenOdd" android:pathData="{p}"/>' for p in paths)
     (out / f"symbol_{name.replace('.', '_')}.xml").write_text(f'<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp"\n'
         f'    android:viewportWidth="{size}" android:viewportHeight="{size}">\n{body}\n</vector>\n')
 
-for icon, names in SAME.items():
-    for name in names.split(): put(name, 24, HAS[icon])
-for name, path in OWN.items(): put(name, 24, [path])
-put("lock.shield.fill", 100, [MARK])
-print(len(list(out.glob("symbol_*.xml"))), "symbols")
+
+if __name__ == "__main__":
+    kt = Path(sys.argv[1]).read_text(); out = Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True)
+    HAS = {m[1]: re.findall(r'"(M[^"]*)"', m[2]) for m in re.finditer(r'val (\w+) = icon\("\w+",\s*((?:"[^"]*",?\s*)+)\)', kt)}
+    for name, size, source in catalog():
+        put(out, name, size, HAS[source] if isinstance(source, str) else source)
+    print(len(list(out.glob("symbol_*.xml"))), "symbols")

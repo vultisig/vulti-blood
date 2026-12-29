@@ -31,6 +31,15 @@ Use the same exported toolkit settings for assembly and packaging. Set `EMULATOR
 See [Linux SDK checks](../../reports/android/linux-sdk.md) for the unsigned
 Java, DEX, resource and arm64 native host checks, measured sizes and tool versions.
 
+With `ANDROID_HOME` set to SDK 36, run
+`sh android/ui_shell/tests/sdk.sh "$W" [scratch-parent]` on an assembled
+workspace. BloodView looks up symbols by name at runtime. This check
+reads the linked drawable table and compares every compiled vector path
+with the checked-in XML. It uses the names from `symbols.py` without
+reading any Kotlin files. Run
+`python3 android/ui_shell/tests/symbols-negative.py` to verify that
+a missing, empty or substituted symbol fails the check after linking.
+
 The Android network-change callback owns both ends of its pipe.
 Blood borrows the reader until the road closes, then returns the
 subscription to Android. Startup failure also returns it. A fresh
