@@ -18,3 +18,20 @@ test "an Android sheet uses the full width while iOS and desktop bound wide shee
         assert s.sheet_wide() == (if os == .Android { 800.0 } else { 470.0 })
     }
 }
+
+test "the share list allocates each phone switch and its divider before the next row" {
+    let plain = ShareRow { id: "a", one: "A", two: "" }
+    let double = ShareRow { id: "b", one: "B", two: "Example" }
+    let height: f32 = match app.this_os.OS { .Android => 49.0, .Ios => 45.0, _ => 37.0 }
+    assert plain.high() == height && double.high() == 52.0
+    if app.this_os.OS.phone() { assert plain.high() == SWITCH_ROW + 1.0 }
+    // Either side of the threshold for showing a virtual list.
+    for count in [SHARE_WHOLE - 1, SHARE_WHOLE, SHARE_WHOLE + 1] {
+        let at = 0.0f32
+        for i in 0..count {
+            let pairs = (i / 2).to_f32()
+            assert at == pairs * (height + 52.0) + (if i % 2 == 0 { 0.0 } else { height })
+            at += if i % 2 == 0 { plain.high() } else { double.high() }
+        }
+    }
+}
