@@ -385,3 +385,61 @@ test "bad lengths and premature EOF retire only the malformed app stream" {
         assert hub.close()
     }
 }
+
+test "a bounded app frame port reports backpressure and preserves the reply after finish" {
+    provide { std.sys.Host } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 1, per_stream: 16, total: 16, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let node = iroh_node.start(1)
+            let b = iroh_node.app_open()
+            defer iroh_node.app_close(b)
+            let h = iroh_node.app_attach(b, node)
+            let .Some(p) = hub.pump(node) else { assert false; return }
+            let .Some(id) = node.reserve_incoming(.Sync) else { assert false; return }
+            assert p.register(id) && id.offer_incoming()
+            let conn = iroh_node.app_accept(b, h, 1)
+            let .Some((port, reader, writer)) = iroh_stream.FramePort.open(b, conn, 2) else { assert false; return }
+            defer port.close()
+            assert port.next().is_none()
+            assert port.send([6u8, 5, 4]) == .Queued && port.send([]) == .Queued
+            assert port.send([3u8]) == .Full
+            port.finish()
+            assert port.send([7u8]) == .Closed
+            let wrote = writer.run()
+            assert p.receive(id, [0u8, 0, 0, 2, 8, 9], 0) == .Accepted && p.eof(id)
+            let read = reader.run()
+            assert wrote && read
+            let .Send { batch } = p.next_work(16, 0) else { assert false; return }
+            assert batch.data == [0, 0, 0, 3, 6, 5, 4, 0, 0, 0, 0] && p.complete(batch, 11)
+            assert p.next_work(16, 0) is .Finish { .. }
+            let .Some(.Frame { bytes }) = port.next() else { assert false; return }
+            assert bytes == [8, 9] && port.next() is .Some(.End) && port.next().is_none()
+        }
+        assert hub.close()
+    }
+}
+
+test "aborting the frame port clears queued work without losing its node" {
+    provide { std.sys.Host } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 1, per_stream: 8, total: 8, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let node = iroh_node.start(1)
+            let b = iroh_node.app_open()
+            defer iroh_node.app_close(b)
+            let h = iroh_node.app_attach(b, node)
+            let .Some(p) = hub.pump(node) else { assert false; return }
+            let .Some(id) = node.reserve_incoming(.Qr) else { assert false; return }
+            assert p.register(id) && id.offer_incoming()
+            let conn = iroh_node.app_accept(b, h, 0)
+            let .Some((port, reader, writer)) = iroh_stream.FramePort.open(b, conn, 1) else { assert false; return }
+            assert port.send([2u8]) == .Queued
+            port.abort()
+            let wrote = writer.run()
+            let read = reader.run()
+            assert !wrote && !read && port.next().is_none() && port.send([]) == .Closed
+            port.close()
+            assert node.live() && !p.registered(id) && p.next_work(1, 0) is .Idle
+        }
+        assert hub.close()
+    }
+}

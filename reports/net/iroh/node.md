@@ -1401,3 +1401,29 @@ Patched Linux Blood 0.0.25 passed 8/8 worker cases in debug and release
 and checked the real bquic graph. The trace showed the paired 11-byte
 request and 6-byte reply on localhost. The underlying QUIC owners remain
 synthetic, with no negotiation or default app activation.
+
+## Bounded app frame port
+
+FramePort.open takes an already accepted or dialled app stream and a
+positive frame capacity for each direction. Keep the port on the app
+thread, with one owner per stream. Give its reader and writer to
+separate tasks under the same node worker. Their run methods consume
+the task ends. Neither should run on the socket or app event loop.
+
+FramePort.send copies one frame into the outbound queue or reports
+Full, Closed or TooLarge. Keep the caller's frame until Queued.
+FramePort.next polls the incoming queue without waiting. An empty
+poll differs from a zero-length frame and the final read status.
+The reader waits when its queue is full. The writer waits for pump
+credit. Neither blocks the caller of send or next.
+
+FramePort.finish closes admission and lets the writer drain before
+sending FIN. A clean incoming EOF still permits a reply. To cancel,
+call abort before joining the tasks. On a launch failure also release
+each unstarted task end. Once joined, close the port to end the app
+handle and clear unclaimed queue buffers.
+
+Patched Linux Blood 0.0.25 passed all ten worker cases in native debug
+and release. The separate real bquic graph passed. The new cases run
+the task ends with controlled queue contents to check capacity, order,
+FIN, reply delivery and abort with outstanding frames.
