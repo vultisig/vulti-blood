@@ -307,12 +307,14 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
     } else if ev.kind == ui.android.EV_TEXT_SCALE {
         let action = phone_text_size(text, d.front.s.phone_action_pt, 15.0)
         let body = phone_text_size(text, d.front.s.preview_body_pt, app.look.BODY)
-        if action != d.front.s.phone_action_pt || body != d.front.s.preview_body_pt {
+        let settings = app.system.SettingsText { title: body, detail: phone_text_size(text, d.front.s.system.settings_text.detail, app.look.SMALL) }
+        if action != d.front.s.phone_action_pt || body != d.front.s.preview_body_pt || settings != d.front.s.system.settings_text {
             if action != d.front.s.phone_action_pt { dismiss_paste(mut d.front) }
             d.front.s.phone_action_pt = action
             d.front.s.preview_body_pt = body
+            d.front.s.system.settings_text = settings
             // Never activate a button after its bounds changed under a finger.
-            if phone_text_reflows(d.front.s) {
+            if phone_text_reflows(d.front.s) || app.system.settings_text_active(d.front.s) {
                 d.layout_pending = true
                 d.front.finger = .None
                 stop_pinch(mut d.front.s)

@@ -78,6 +78,15 @@ and Page Down. Verify that a focused native editor retains those keys
 and the system Home key still belongs to Android. The host check in
 `sh "$BLOOD_SRC/pkg/ui/android/tests/navigation.sh"` uses a JDK only.
 
+On Android the AutoFill row in Settings uses separate text sizes for the
+title and instruction. Its button and the adjacent Help button each keep
+at least 48 dp of height. The Docs, Privacy, Terms and topic links also
+wrap at the phone's text size. Offline, Try again and Open in browser
+stay within the page margins. On a test device, switch text sizes while
+pressing a row and check that the old press is cancelled. In the new
+layout each row should open its own destination. The headless cases are
+in `blood/ui_app/tests/settings_text_tests.blood`.
+
 Android reports disabled animations when the view attaches or regains focus.
 The app and AutoFill sheet then snap to their final positions, including
 fades and scrolling. Re-enabling animations restores the toolkit defaults.
@@ -86,7 +95,9 @@ With Blood 0.0.25 and a workspace `$W` assembled using Android toolkit
 to check both headless surfaces on Linux. The phone test sends a fresh
 tap to the old Settings target after a cutout change and before redraw.
 It also checks that keyboard focus survives reflow and a synthetic
-accessibility press works again after the new frame. On a test phone,
+accessibility press works again after the new frame. A separate sheet
+case checks size, insets and text changes. Presses wait for the new
+frame while focus changes and Back still pass through. On a test phone,
 try tapping as the keyboard opens, while rotating and on return from the
 background. Only the current visible targets should respond.
 Run `sh android/ui_shell/tests/frame.sh "$W" [scratch-parent]` with a
