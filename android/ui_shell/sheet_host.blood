@@ -4,7 +4,7 @@ namespace app
 
 /// Made on one of Java's threads; the one that draws makes a `Lying` of it.
 struct Made { sheet: app.fill.Sheet, folder: str }
-struct Lying { sheet: app.fill.Sheet, view: ui.android.Surface<app.fill.Tap>, look: Showing, folder: str, wake: SheetWake = .Idle }
+struct Lying { ticket: u64, sheet: app.fill.Sheet, view: ui.android.Surface<app.fill.Tap>, look: Showing, folder: str, wake: SheetWake = .Idle }
 @derive(Copy) struct Showing { edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0, said: bool = true, now: u64 = 0 }
 struct Tapped { sheet: app.fill.Sheet, look: Showing, taps: Vec<app.fill.Tap> }
 struct Errands { errand: app.fill.Errand, words: app.words.Words, folder: str }
@@ -115,11 +115,12 @@ fn first(a: Vec<str>) -> u64 needs { std.sys.Fs, std.sys.Clock, std.os.Libc, key
     match move std.hot.try_box_new_shared<Made>(Made { sheet: move s, folder: a[0].clone() }) { .Ok(n) => n, .Err(lost) => { let x = lost; x.sheet.wipe(); 0 } }
 }
 /// 0: there is no such sheet.
-fn lay(n: u64) -> u64 {
+fn lay(n: u64, ticket: u64) -> u64 {
+    if ticket == 0 { forget(n); return 0 }
     let .Some(m) = std.hot.try_box_into_inner<Made>(n) else { return 0 }
     let Made { sheet, folder } = move m
     let theme = app.look.theme(sheet.flow.dark)
-    std.hot.box_new<Lying>(Lying { sheet: move sheet, view: ui.android.Surface.new<app.fill.Tap>(1024, theme), look: Showing {}, folder })
+    std.hot.box_new<Lying>(Lying { ticket, sheet: move sheet, view: ui.android.Surface.new<app.fill.Tap>(1024, theme), look: Showing {}, folder })
 }
 
 /// What goes back: `0`, the person's no; `X`, it cannot be; `P` and a passkey's answer; `L`, whether it is the only one there can be, and the logins, five parts each; or `A`, a site and a page.
@@ -212,10 +213,10 @@ fn sheet_turn(mut d: Lying, h: u64, ev: ui.engine.HostEvent, text: [u8]) -> u32 
     }
     if d.wake != .Finished && (!taps.is_empty() || d.sheet.waits()) { let _ = over_phone(d.folder.clone(), false, mut d.sheet, .Taps { taps: move taps }) }
     if move std.mem.replace(mut d.sheet.errand, .None) is .Some(e) {
-        match move std.hot.try_box_new_shared<Errands>(Errands { errand: move e, words: d.sheet.flow.words.clone(), folder: d.folder.clone() }) { .Ok(n) => app.phone.beside(n), .Err(_) => () }
+        match move std.hot.try_box_new_shared<Errands>(Errands { errand: move e, words: d.sheet.flow.words.clone(), folder: d.folder.clone() }) { .Ok(n) => { if !app.phone.beside(n, d.ticket) { forget(n) } }, .Err(_) => () }
         d.look.said = true
     }
-    if move std.mem.replace(mut d.sheet.over, .None) is .Some(o) { let x = o; let b = told_of(x); d.wake = .Finished; app.phone.over(b); b.zeroize(); x.wipe() }
+    if move std.mem.replace(mut d.sheet.over, .None) is .Some(o) { let x = o; let b = told_of(x); d.wake = .Finished; app.phone.over(d.ticket, b); b.zeroize(); x.wipe() }
     if !d.sheet.copy.is_empty() { let _ = ui.WindowHost.clipboard_write_secret(h, std.bytes.of_str(d.sheet.copy), 60000); std.text.zeroize(mut d.sheet.copy); d.sheet.copy = "" }
     if ev.kind == ui.engine.EV_TICK {
         let said = std.mem.replace(mut d.look.said, false)
@@ -226,7 +227,7 @@ fn sheet_turn(mut d: Lying, h: u64, ev: ui.engine.HostEvent, text: [u8]) -> u32 
         d.sheet = std.mem.replace(mut t.sheet, app.fill.Sheet.none())
     }
     if d.wake.request(woke, ev.kind == ui.engine.EV_TICK, d.sheet.waits()) {
-        if !app.phone.wake_sheet(400) { d.wake = .Idle }
+        if !app.phone.wake_sheet(d.ticket, 400) { d.wake = .Idle }
     }
     let r = d.view.requests(d.view.typing(), false) | ui.android.REQ_BACK
     d.view.copied(h)
