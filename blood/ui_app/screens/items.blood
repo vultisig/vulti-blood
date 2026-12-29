@@ -200,10 +200,8 @@ fn field_line(s: App, mut v: ui.View<Msg>, f: u64, x: item.Field, c: app.look.In
     if x.choices.is_empty() { typed_field(s, mut v, at, label, s.t(if x.hint.is_empty() { x.label } else { x.hint }), "", if x.multiline { 64.0 } else { LINE }, x.multiline, x.secret, false, c); return }
     // One of a few: a menu.
     v.row("choice$f", ui.Box { h: .Fixed { pt: VALUE_ROW }, align: .Center }) { mut v =>
-        row_name(mut v, label, c)
-        v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
         let y = s.typed[at].text()
-        pop_up(mut v, "pick", label, if y.is_empty() { "—" } else { s.t(y) }, c, .Choose { at })
+        pop_up(s, mut v, "pick", label, if y.is_empty() { "—" } else { s.t(y) }, c, .Choose { at })
         menu_hears(s, mut v, MENU_CHOICE, true, at)
     }
 }
