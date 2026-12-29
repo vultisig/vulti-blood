@@ -12,3 +12,12 @@ test "Windows picker retains a long path buffer across unanswered polls" {
         assert p.scratch[0] == 42
     }
 }
+
+test "Windows single-photo requests use an image picker and one path buffer" {
+    assert photo_panel(1) == IMAGE_PANEL
+    assert photo_panel(20) == PHOTOS_PANEL
+    let p = Panel { ticket: 1, window: 9, folder: false, most: 1, bytes: .None, photos: true }
+    p.prepare()
+    defer p.scratch.zeroize()
+    assert p.photos && p.scratch.len() == 32768 * 3
+}
