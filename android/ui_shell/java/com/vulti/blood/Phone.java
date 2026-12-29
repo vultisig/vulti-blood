@@ -491,7 +491,7 @@ final class Phone {
                 ByteBuffer r = read(a);
                 byte[] tree = new byte[r.getInt()], name = new byte[r.remaining() - tree.length];
                 r.get(tree).get(name);
-                replace(Uri.parse(text(tree)), text(name), b);
+                synchronized (backups) { replace(Uri.parse(text(tree)), text(name), b); }
                 return said(YES);
             }
             case WHERE: return said(TEXT, folder(Uri.parse(text(b))), new byte[0]);
@@ -674,19 +674,60 @@ final class Phone {
     private static Uri top(Uri tree) { return DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree)); }
     private static String folder(Uri tree) throws IOException { String s = called(top(tree)); if (s.isEmpty()) throw new IOException(); return s; }
 
-    /** Over the file of that name in the folder: a new one whole beside it first, so that a write that fails leaves the old one. */
+    private static final Object backups = new Object();
+
+    /** SAF has no atomic replace. Keep the previous document until the
+     * provider confirms the exact target name, including on providers
+     * that change the URI on every rename. */
     private static void replace(Uri tree, String name, byte[] b) throws Exception {
         android.content.ContentResolver r = app.getContentResolver();
         Uri had = null;
+        java.util.Set<String> names = new java.util.HashSet<>();
         try (Cursor c = r.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree)),
-                new String[] {DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME}, null, null, null)) {
-            while (c != null && c.moveToNext()) if (name.equals(c.getString(1))) had = DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0));
+                new String[] {DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                        DocumentsContract.Document.COLUMN_MIME_TYPE}, null, null, null)) {
+            if (c == null) throw new IOException();
+            while (c.moveToNext()) {
+                String label = c.getString(1);
+                if (label != null && label.startsWith(name)) names.add(label);
+                if (!name.equals(label)) continue;
+                if (had != null || DocumentsContract.Document.MIME_TYPE_DIR.equals(c.getString(2))) throw new IOException();
+                had = DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0));
+            }
         }
-        Uri part = DocumentsContract.createDocument(r, top(tree), "application/octet-stream", name + ".part");
-        if (part == null) throw new IOException();
-        try { write(part, b); } catch (IOException | RuntimeException e) { DocumentsContract.deleteDocument(r, part); throw e; }
-        if (had != null) DocumentsContract.deleteDocument(r, had);
-        DocumentsContract.renameDocument(r, part, name);
+        String keep = name + ".previous";
+        for (int n = 1; names.contains(keep); n++) keep = name + ".previous." + n;
+        String staging = name + ".part";
+        for (int n = 1; names.contains(staging); n++) staging = name + ".part." + n;
+        Uri part = DocumentsContract.createDocument(r, top(tree), "application/octet-stream", staging);
+        if (part == null || part.equals(had)) throw new IOException();
+        Uri previous = null;
+        boolean installing = false;
+        try {
+            write(part, b);
+            if (had != null) {
+                previous = DocumentsContract.renameDocument(r, had, keep);
+                if (previous == null || previous.equals(part)) throw new IOException();
+            }
+            installing = true;
+            Uri saved = DocumentsContract.renameDocument(r, part, name);
+            if (saved == null || saved.equals(previous) || !name.equals(called(saved))) throw new IOException();
+        } catch (Exception failed) {
+            if (previous != null) {
+                try {
+                    Uri restored = DocumentsContract.renameDocument(r, previous, name);
+                    if (restored == null || !name.equals(called(restored))) throw new IOException();
+                } catch (Exception rollback) { failed.addSuppressed(rollback); }
+            }
+            // Never delete an ambiguous document after a provider may
+            // have renamed it, or the prior copy if rollback failed.
+            try {
+                if (!part.equals(previous) && (!installing || staging.equals(called(part))))
+                    DocumentsContract.deleteDocument(r, part);
+            } catch (Exception cleanup) { failed.addSuppressed(cleanup); }
+            throw failed;
+        }
+        if (previous != null) DocumentsContract.deleteDocument(r, previous);
     }
 
     // ------------------------------------------------------------- the web
