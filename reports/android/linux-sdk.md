@@ -2,7 +2,25 @@
 
 The host checks at app commit `bb473657` used Android toolkit `4e5b53af`, Blood 0.0.25 from `f81cf33e`, std store `e480e909` and OpenJDK 21.0.13. These are component checks with synthetic input. No signing, installation, vault or device was involved.
 
-## Toolkit 76356bef update
+## Phone and Wear host update at d92b3177
+
+The phone host uses toolkit `76356bef`. The SDK check compiled against Android 36, passed 45 form cases, verified nine native registrations and six static callbacks and ran D8 and AAPT2. The final phone D8 run reused the compiled classes, recompiling the changed Activity and phone bridge with the same SDK. The figures below exclude the Blood native library, localization assets and signing.
+
+| Host | Minimum API | Unsigned DEX bytes | Linked resources and manifest bytes |
+| --- | ---: | ---: | ---: |
+| Phone | 31 | 215,256 | 82,929 |
+| Wear preview | 28 | 102,464 | 2,013 |
+
+The phone now requires matching native and Java revisions for the camera preview, pixel transfers and sheet callbacks. A new Java host must not be paired with an older library.
+
+The synthetic tests covered the following cases on Linux.
+
+* The camera checks passed 64 orientation combinations and 10 Blood cases for frame ownership, placement and image replies. Verify rotation and scrolling on a phone and a tablet.
+* Android discovery handled loss, replacement, failure, timeout, duplicates and stop on both callback APIs. An earlier host replayed a stale resolution in the same test. Real device discovery and reconnection remain unverified.
+* Six Blood wake tests and the recording JVM handler covered form replacement and late timers, work and replies. Removing the ticket check made the JVM test fail. The app link cache also survived simulated JNI buffer wipes and replacement. Exercise two consecutive forms in an Android app.
+* The chooser passed 13 lifecycle cases, two independent tickets and 14 photo paths. A copy without the fallback failed. Verify with an Android device lacking the system photo picker and a slow document provider.
+
+## Earlier toolkit 76356bef update
 
 The Android workspace assembled from app commit `9e65633a` without
 patch rejects. The source checks found six device C units, all 130 shared
@@ -68,7 +86,7 @@ python3 android/ui_shell/tests/native-library.py "$PHONE/libapp.so"
 python3 android/ui_shell/tests/native-library.py "$WEAR/libwatch_preview.so"
 ```
 
-The check needs GNU readelf and the Linux x86-64 NDK sysroot. It inspects ELF architecture, load segments for 16 KiB pages, the JNI entry and direct dependencies. It compares strong import names with the NDK platform stubs at API 31 for the phone or API 28 for the Wear fixture. Symbol versions, runtime loading of Vulkan, ZIP alignment, renderer behavior and actual device compatibility need separate checks. The raw DEFLATE figure describes only the library. The test packaging script stores the native library without compression.
+The check needs GNU readelf and the Linux x86-64 NDK sysroot. It inspects ELF architecture, load segments for 16 KiB pages, the JNI entry and direct dependencies. It compares strong imports with the NDK platform stubs at API 31 for the phone or API 28 for the Wear fixture. A versioned reference must resolve against the named system library and version. Runtime loading of Vulkan, ZIP alignment, renderer behavior and actual device compatibility need separate checks. The raw DEFLATE figure describes only the library. The test packaging script stores the native library without compression.
 
 Two synthetic NDK JNI fixtures at API 28 and 31 passed this ELF check. It rejected four separate invalid samples with a missing JNI entry, wrong architecture, 4 KiB load alignment or extra direct library. The patched Blood compiler linked a separate synthetic arm64 test library. Its target list rejected `android-armv7` before compilation, so this pin does not cover 32-bit Wear devices.
 
@@ -83,9 +101,9 @@ Blood 0.0.25 built the five-screen Wear presentation at `b08ffc0e` as a stripped
 | LOAD segments | Three, each aligned to 16 KiB |
 | Exports checked | `JNI_OnLoad` and `blood_android_` open, close, event, snapshot and reader |
 | Direct libraries | `libandroid.so`, `libc.so`, `libdl.so`, `liblog.so`, `libm.so` |
-| Strong imports | All 96 names present in API 28 stubs |
+| Strong imports | All 96 imports present in API 28 stubs, including 59 versioned references |
 
-The toolkit also opens the system Vulkan library at runtime. Device support for that renderer still requires a physical watch. The native check is separate from the DEX and resource counts above. These measurements do not establish the size or performance of the paired app.
+The Linux check rejected three altered readelf samples with a wrong library, wrong version and unknown version index. The toolkit also opens the system Vulkan library at runtime. Device support for that renderer still requires a physical watch. The native check is separate from the DEX and resource counts above. These measurements do not establish the size or performance of the paired app.
 
 ## Tool downloads
 
