@@ -617,6 +617,15 @@ pub fn App.desktop_help_ready(s: App) -> bool {
         s.items.eye.sheet().is_none() && !s.asked_over()
 }
 
+/// A failed window stays in the runner's declarations until the app withdraws it.
+/// Leave the main window usable and let the next explicit request try again.
+pub fn App.desktop_help_failed(mut s: App) -> bool {
+    if !s.words.os.desktop() || !s.system.about.window { return false }
+    s.system.about.window = false
+    if s.window && s.error.is_empty() { s.error = "${s.t("Vulti Help")} — ${s.t("Failed")}" }
+    true
+}
+
 fn draw_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
         if s.desktop_help_ready() { v.key(.F { n: 1 }, ui.Mods {}, .System { msg: .DesktopHelp }) }
         match s.screen {
