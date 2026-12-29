@@ -53,9 +53,16 @@ fn draw_file(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, f: vault.entry.F
                 row_rule(mut v, "x", c)
             }
             v.row("export", ui.Box { h: .Fixed { pt: PLAIN_ROW }, align: .Center }) { mut v => say_button(s, mut v, "b", "Export", .Link, here && !s.items.busy, c, .Items { msg: .Export }) }
-            if s.items.no_preview || (here && s.words.os.desktop() && (app.b.peek_of(f.name, f.mime) == .None || s.items.pictures.none.contains(picture_key(.Peek, f.blob)))) { plain_row(mut v, "none", s.t("No preview. Use Export"), "", c) }
+            if s.items.no_preview || (here && s.words.os.desktop() && (app.b.peek_of(f.name, f.mime) == .None || s.items.pictures.none.contains(picture_key(.Peek, f.blob)))) { file_warning(mut v, s.words.os.phone(), s.t("No preview. Use Export"), c) }
         }
         delete_row(s, mut v, c)
+    }
+}
+
+fn file_warning(mut v: ui.View<Msg>, phone: bool, text: str, c: app.look.Ink) {
+    if !phone { plain_row(mut v, "none", text, "", c); return }
+    v.row("none", ui.Box { min_h: PLAIN_ROW, align: .Center }) { mut v =>
+        app.look.wrap(mut v, "label", text, app.look.BODY, c.word)
     }
 }
 
@@ -216,6 +223,15 @@ fn file_back(mut s: App, move data: Vec<u8>) {
     if s.waits_for_file() { s.items.draft = move d } else { d.zeroize() }
 }
 
+// The same page can refresh to a different attachment. Retire its hint
+// even if Quick Look is still closing or the former file later returns.
+fn file_presence(mut items: app.items.State, move here: str) {
+    if !here.is_empty() && items.here == here { return }
+    items.no_preview = false
+    items.look_current = false
+    items.here = here
+}
+
 /// What the page shows of the file itself, once it is on: whether it is here, and its first lines.
 fn look_at_file(mut s: App) needs { app.device.Disk } {
     let .Some(i) = s.file_page() else { return }
@@ -223,7 +239,7 @@ fn look_at_file(mut s: App) needs { app.device.Disk } {
     let id = f.blob.clone()
     let kind = app.b.peek_of(f.name, f.mime)
     let ref_ = f.clone()
-    s.items.here = if app.blobs.has(id) { id.clone() } else { "" }
+    file_presence(mut s.items, if app.blobs.has(id) { id.clone() } else { "" })
     if !s.items.here.is_empty() { want_pictures(mut s) }
     if s.items.here.is_empty() || kind != .Text || s.items.peek_of == id { app.session.wipe_file(mut ref_); return }
     // A refresh can replace the file while this page stays open. Never
@@ -261,13 +277,21 @@ fn look_out(mut s: App, move name: str, move data: Vec<u8>, of: str) needs { app
     if move ask is .LookCopy { bytes, .. } { let b = move bytes; b.zeroize() }
     let .Text { text } = said else { look_gone(mut s); fail failed() }
     s.items.looking = true
+    s.items.look_current = true
     s.items.look_ask = s.ask_one(.Vault, .Look { path: text }, .Items { wanted: .Looked })
+}
+
+// The phone can dismiss its own panel on backgrounding. That says
+// nothing about whether this attachment supports a preview.
+fn preview_report(mut items: app.items.State, answer: ui_shell.jobs.Answer) {
+    if items.look_current && !(answer is .Yes || answer is .Cancelled) { items.no_preview = true }
+    items.look_current = false
 }
 
 /// Quick Look was closed, or could not show it: the copy goes.
 fn looked(mut s: App, move a: ui_shell.jobs.Answer) needs { app.host.Host } fails { app.call.Fault } {
     s.items.looking = false
-    if !(a is .Yes) { s.items.no_preview = true }
+    preview_report(mut s.items, a)
     app.host.wipe(move a)
     look_gone(mut s)
     if s.items.look_left { fail failed() }
@@ -298,6 +322,5 @@ fn leave_file(mut s: App) {
     std.text.zeroize(mut s.items.peek)
     s.items.peek = ""
     s.items.peek_of = ""
-    s.items.here = ""
-    s.items.no_preview = false
+    file_presence(mut s.items, "")
 }

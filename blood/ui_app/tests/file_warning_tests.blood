@@ -1,0 +1,59 @@
+namespace app
+
+test "preview failure belongs to one attachment across refresh, replacement and loss" {
+    let items = app.items.State {}
+    file_presence(mut items, "a")
+    items.look_current = true
+    file_presence(mut items, "a")
+    preview_report(mut items, .No)
+    assert items.no_preview && !items.look_current
+    file_presence(mut items, "a")
+    assert items.no_preview
+    file_presence(mut items, "b")
+    assert !items.no_preview && items.here == "b"
+
+    for next in ["c", ""] {
+        items.look_current = true
+        items.looking = true
+        file_presence(mut items, next.clone())
+        file_presence(mut items, "b")
+        preview_report(mut items, .No)
+        assert !items.no_preview && !items.look_current && items.looking
+    }
+    for answer in [ui_shell.jobs.Answer.Yes, .Cancelled] {
+        items.look_current = true
+        preview_report(mut items, answer)
+        assert !items.no_preview && !items.look_current
+    }
+    items.look_current = true
+    preview_report(mut items, .Failed)
+    assert items.no_preview && !items.look_current
+    file_presence(mut items, "")
+    assert !items.no_preview && items.here.is_empty()
+}
+
+struct FileHintSample { phone: bool, message: str }
+
+fn file_hint_sample(s: FileHintSample, mut v: ui.View<Msg>) {
+    v.col("body", ui.Box { w: .Fill }) { mut v =>
+        file_warning(mut v, s.phone, s.message, app.look.ink(false))
+        v.spacer("after", .Fill, .Fixed { pt: 8.0 })
+    }
+}
+
+test "the full phone preview warning stays above the next row" {
+    let long = "Für diesen Anhang ist keine Vorschau verfügbar. Bitte verwenden Sie die Schaltfläche Exportieren."
+    for width in [128.0f32, 240.0, 310.0] {
+        let scene = ui.Scene.open<Msg>(64, width, 800.0)
+        let shell = ui.FakeShell {}
+        let s = FileHintSample { phone: true, message: long.clone() }
+        let _ = scene.step_with(s, mut shell, ui.OutlineText {}, file_hint_sample)
+        let root = ui.key("body")
+        let row = root.child("none")
+        let text = scene.rect_of(row.child("label")) ?? ui.Rect.zero()
+        let after = scene.rect_of(root.child("after")) ?? ui.Rect.zero()
+        assert text.w > 0.0 && text.x >= 0.0 && text.x + text.w <= width + 0.01
+        assert text.h > app.look.line_of(app.look.BODY)
+        assert after.y >= PLAIN_ROW && after.y >= text.y + text.h - 0.01
+    }
+}
