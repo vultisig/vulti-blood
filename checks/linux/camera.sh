@@ -24,7 +24,7 @@ case ${1:-} in
     '') blood test app ;;
     --broken)
         # A duplicate luma sample for the second pixel must break the black/white pair.
-        sed -i 's/data\[i + 2\]/data[i]/' app/camera_linux.blood
+        sed -i 's/data\[i + step\]/data[i]/' app/camera_linux.blood
         if blood test app -k 'YUYV respects' > "$scratch/log" 2>&1; then
             echo 'The broken frame reader passed' >&2
             exit 1

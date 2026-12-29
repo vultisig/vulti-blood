@@ -37,13 +37,17 @@ uint64_t vulti_camera_open(uint64_t index) {
 }
 
 uint64_t vulti_camera_format(uint64_t requested, uint64_t *out, uint64_t n) {
-    static const uint32_t packed[] = { V4L2_PIX_FMT_YUYV, V4L2_PIX_FMT_UYVY, V4L2_PIX_FMT_YVYU, V4L2_PIX_FMT_VYUY };
-    if (device < 0 || !out || n != 5 || requested > 4) return 0;
+    static const uint32_t formats[] = {
+        V4L2_PIX_FMT_YUYV, V4L2_PIX_FMT_UYVY, V4L2_PIX_FMT_YVYU, V4L2_PIX_FMT_VYUY,
+        V4L2_PIX_FMT_MJPEG, V4L2_PIX_FMT_NV12, V4L2_PIX_FMT_NV21
+    };
+    const unsigned count = sizeof(formats) / sizeof(formats[0]);
+    if (device < 0 || !out || n != 5 || requested >= count) return 0;
     struct v4l2_format f = {.type = CAPTURE};
     struct v4l2_pix_format *p = &f.fmt.pix;
     p->width = 1280;
     p->height = 720;
-    p->pixelformat = requested == 4 ? V4L2_PIX_FMT_MJPEG : packed[requested];
+    p->pixelformat = formats[requested];
     p->field = V4L2_FIELD_NONE;
     if (ioctl(device, VIDIOC_S_FMT, &f) || p->field != V4L2_FIELD_NONE) return 0;
     // Prefer a packed format. A driver can return MJPEG even when asked
@@ -58,8 +62,9 @@ uint64_t vulti_camera_format(uint64_t requested, uint64_t *out, uint64_t n) {
     }
     // The driver may choose a different byte order from the requested one.
     unsigned order = 0;
-    while (order < 4 && p->pixelformat != packed[order]) ++order;
-    if (order == 4) return 0;
+    while (order < count && p->pixelformat != formats[order]) ++order;
+    // Leave contiguous 4:2:0 for the last two attempts.
+    if (order == count || order == 4 || (order >= 5 && requested < 5)) return 0;
     out[4] = order;
     uint32_t space = p->colorspace;
     if (space == V4L2_COLORSPACE_DEFAULT)
