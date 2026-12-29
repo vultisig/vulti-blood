@@ -24,12 +24,27 @@ test "Paste on the Scan page: on Linux and Windows alone; a code's text, a pictu
             w.s.screen = .Scanning
             assert has(seen(mut w), "AXButton Paste") == there && has(seen(mut w), "AXButton Choose image")
             assert app.layout.everywhere(mut w) == ""
-            if !there { w.s.close(); continue }
             w.s.items.eye.window = 23
             let before = asked(table, "paste 23")
+            w.scene.input_with(mut w.s, .Key { key: .Char { ch: 118 } }, app.draw, app.walk.on)
+            app.work(mut w.s)
+            assert asked(table, "paste 23") == before
+            let paste = ui.Input.Key { key: .Char { ch: 118 }, mods: ui.Mods { cmd: true } }
+            w.scene.input_with(mut w.s, paste, app.draw, app.walk.on)
+            app.work(mut w.s)
+            if !there { assert asked(table, "paste 23") == before; w.s.close(); continue }
+            assert asked(table, "paste 23") == before + 1 && w.s.error == "No code on the clipboard"
+            w.s.error = ""
+            w.draw()
+            w.scene.input_with(mut w.s, paste, app.draw, app.walk.on)
+            w.s.error = "covered"
+            app.work(mut w.s)
+            assert asked(table, "paste 23") == before + 1 && w.s.error == "covered"
+            w.s.error = ""
+            w.draw()
             assert w.press("Paste") == ""
             app.work(mut w.s)
-            assert asked(table, "paste 23") == before + 1
+            assert asked(table, "paste 23") == before + 2
             assert w.s.error == "No code on the clipboard" && w.s.screen == .Scanning
             w.s.error = ""
             on_clipboard(table, " \n ")
