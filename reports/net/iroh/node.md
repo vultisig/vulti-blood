@@ -1021,3 +1021,18 @@ of zero or one channel and consumes it explicitly on shutdown.
 
 Linux Blood 0.0.25 passed the real bquic source graph and all 30 native
 debug cases with the queue enabled in the two new fixtures.
+
+## Scheduling bquic connection deadlines
+
+The worker now reads Connection.deadline after transport flush and waits
+for the earliest connection alarm, provider alarm or idle cutoff. After
+each nonblocking poll it runs Connection.expire if due, processes the
+resulting events and calls flush. A retained timestamp does not spin
+the runner. The owner still supplies receive, transmit and disposal.
+
+The offline fixture checks both method signatures against connection.blood.
+It arms an early connection alarm from flush while leaving the provider
+alarm beyond the idle cutoff. The old runner slept through the connection
+alarm and failed the focused test. With scheduling enabled, Linux Blood
+0.0.25 passed the real bquic source check and all 31 debug tests. No
+packet, handshake or cryptographic code changed.

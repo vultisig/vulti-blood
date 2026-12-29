@@ -12,6 +12,8 @@ pub linear struct Connection {
     pub offset: u64 = 0
     pub sent: Vec<u8> = []
     pub room: u64 = 0
+    pub alarm: Option<std.time.Instant> = .None
+    pub expiries: u64 = 0
     pub finishes: u64 = 0
     pub reads: u64 = 0
     pub broken: bool = false
@@ -129,4 +131,14 @@ pub fn Lane.resume(mut lane: Lane, mut c: Connection) {
     lane.resumed += 1
     c.allow(1)
     c.post(.Writable { stream: sample(0) })
+}
+
+pub fn Connection.deadline(c: Connection) -> Option<std.time.Instant> {
+    c.alarm
+}
+
+pub fn Connection.expire(mut c: Connection, now: std.time.Instant) {
+    let .Some(due) = c.alarm else { assert false; return }
+    assert now.ns >= due.ns
+    c.expiries += 1
 }
