@@ -8,17 +8,24 @@
 # with -p1, is for the broken copies of the tests alone. Nothing is downloaded.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
-# The toolkit's commit. Session A moves it; the std store must be built from the same one.
+# Legacy UI pin. Use the std store matching the active compiler.
 PIN=e83a66ea0eaf7f01b1d46e62380453bf30aa2dd6
-: "${BLOOD_SRC:?a clone of vultisig/blood at vulti/ui-all}"
+# The patched compiler uses the rebased vulti/cloud-ui-0.0.25 toolkit.
+# Explicit workspace selections retain precedence, including fixture builds.
+if [ -z "${UI_REV:-}" ] && command -v blood >/dev/null 2>&1; then
+    case "$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 blood --version)" in
+        'blood 0.0.25 '*) PIN=ecdd06acc3959e874099fca52b5c43e8ecfda54c ;;
+    esac
+fi
+: "${BLOOD_SRC:?a clone of vultisig/blood with the selected UI commit}"
 : "${BLOOD_STD_STORE:?the store of its own std: blood build --std-store <folder>, in BLOOD_SRC}"
 to=${1:?the folder to make}; shift
 root=$(git -C "$here" rev-parse --show-toplevel)
 rev=$(git -C "$root" rev-parse "${VB_REV:-HEAD}")
+ui_rev=$(git -C "$BLOOD_SRC" rev-parse --verify "${UI_REV:-$PIN}^{commit}")
 mkdir -p "$to"; to=$(cd "$to" && pwd)
 rm -rf "$to/pkg" "$to/app" "$to/ports" "$to/shell" "$to/blood"
 mkdir -p "$to/ports" "$to/app/mac"
-ui_rev=$(git -C "$BLOOD_SRC" rev-parse --verify "${UI_REV:-$PIN}^{commit}")
 git -C "$BLOOD_SRC" archive "$ui_rev" pkg/abi pkg/ui pkg/verify pkg/image pkg/objc pkg/cbor | tar -xf - -C "$to"
 # The 0.0.25 toolkit split these packages out of ui. Use the selected
 # manifest so the old and new pins cannot silently mix their dependencies.
