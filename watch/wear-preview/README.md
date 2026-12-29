@@ -61,6 +61,8 @@ On the four status screens it is the visible version caption. Labels
 must be valid UTF-8, nonblank and free of ASCII controls. Replace the
 revision when changing the displayed content. The Activity only forwards
 the record to the view. Blood validates it before constructing the model.
+A malformed record starts a fresh Ready display with revision zero,
+without retaining a title or action from the rejected record.
 Confirmation and Back discard a synthetic question locally.
 
 ## Linux checks
