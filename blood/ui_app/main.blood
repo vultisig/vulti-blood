@@ -160,9 +160,8 @@ fn menus(s: App, mut sh: ui.app.Shell<Win, Msg>) {
 /// What was copied and is no secret, onto the clipboard. A secret goes by the toolkit's guard (`copy_secret`).
 fn put_plain(mut s: App, w: ui.Window) needs { ui.WindowHost } {
     if s.plain.is_empty() { return }
-    let _ = w.clipboard_write(s.plain)
-    std.text.zeroize(mut s.plain)
-    s.plain = ""
+    let written = w.clipboard_write(s.plain)
+    s.finish_plain(written)
 }
 
 /// The main window and the menus. STAND-IN: images still come from `Panels` too.

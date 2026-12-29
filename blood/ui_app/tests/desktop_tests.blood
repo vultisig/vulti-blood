@@ -180,3 +180,27 @@ test "failed desktop Help stops declaring its window until a new request" {
         w.s.close()
     }
 }
+
+test "a rejected desktop plain copy clears only its confirmation and reports failure" {
+    for os in [app.os.Os.Linux, .Windows, .Mac, .Ios, .Android] {
+        let s = app.App.new(app.words.Words.english())
+        s.words.os = os
+        for mark in ["item/username", "/site", "/notes", app.system.COPIED] {
+            s.error = ""
+            s.copied = mark.clone()
+            s.plain = "test sample"
+            s.finish_plain(true)
+            assert s.plain.is_empty() && s.error.is_empty() && s.copied == mark
+            s.plain = "test sample"
+            s.finish_plain(false)
+            assert s.plain.is_empty() && s.error.is_empty() != os.desktop()
+            assert s.copied.is_empty() == os.desktop()
+        }
+        s.error = "earlier alert"
+        s.copied = "share/code"
+        s.plain = "test sample"
+        s.finish_plain(false)
+        assert s.plain.is_empty() && s.copied == "share/code" && s.error == "earlier alert"
+        s.close()
+    }
+}
