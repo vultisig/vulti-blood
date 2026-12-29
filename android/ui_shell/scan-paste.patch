@@ -17,10 +17,15 @@
 -    v.stack("choose", ui.Box.fixed(words + 41.0, 16.0)) { mut v =>
 +    v.stack("choose", ui.Box.fixed(words + 41.0, 48.0)) { mut v =>
          if on { v.button_box("do", s.t(en), .Fill, .Fill, v.style(ui.Style { color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()) }), .Sharing { msg: .ChooseImage }) }
-@@ -691,5 +691,3 @@
+@@ -691,3 +691,4 @@
  fn scanning_buttons(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
--    choose_image(s, mut v, "Choose image", !s.is_reading(), c)
--    if s.words.os.desktop() { say_button(s, mut v, "paste", "Paste", .Link, !s.is_reading(), c, .Items { msg: .PasteCode }) }
--    say_button(s, mut v, "other", "Cancel", .Secondary, true, c, .Done)
-+    phone_scan_controls(s, mut v, c)
- }
++    if s.handset { phone_scan_controls(s, mut v, c); return }
+     choose_image(s, mut v, "Choose image", !s.is_reading(), c)
+     if s.words.os.desktop() { say_button(s, mut v, "paste", "Paste", .Link, !s.is_reading(), c, .Items { msg: .PasteCode }) }
+--- a/state.blood
++++ b/state.blood
+@@ -296,2 +296,4 @@
+     phone_action_pt: f32 = 15.0
++    /// The Android activity supplies the clipboard and Camera2 callbacks.
++    handset: bool = false
+     preview_body_pt: f32 = app.look.BODY

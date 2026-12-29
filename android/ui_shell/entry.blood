@@ -149,6 +149,7 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
             way: move way, held: move held, logged: std.sync.Shared.new_mutex<str>("")
         }) { .Ok(at) => at, .Err(back) => { ended(move back); return 0 } }
         let s = App.new(words_)
+        s.handset = true
         s.view_root = ui.key("phone").child("root")
         s.dark = line[2] == "dark"
         provide { app.device.Folder(folder.clone()) } { s.load() }
