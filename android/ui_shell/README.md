@@ -135,3 +135,10 @@ android/ui_shell/workspace.sh "$W"
 android/ui_shell/tests/toolkit.sh "$W"  # compare Java sources without building an APK
 android/ui_shell/tests/workspace.sh "$W"
 ```
+
+Run `sh android/ui_shell/tests/share.sh [scratch-parent]` to exercise
+Android's share sheet with synthetic Intents. Styled text and text in
+ClipData go to the Blood site picker. Shared content URIs can also arrive
+in ClipData when a sender omits the stream extras. Android may supply both,
+so stream extras take precedence. Verify on device with a browser and a
+multi-file share, including the sender's temporary read permission.

@@ -320,7 +320,7 @@ final class Phone {
     private static final java.util.concurrent.ConcurrentHashMap<Long, byte[]> lent = new java.util.concurrent.ConcurrentHashMap<>();
     private static final java.util.Set<Long> tooLong = java.util.concurrent.ConcurrentHashMap.newKeySet();
     /** At most this many at once (`SHARE_LIMIT`), and of one as much as any vault takes. */
-    private static final int FILES = 20;
+    static final int FILES = 20;
     private static final long FILE_MOST = 256L << 20;
     static synchronized boolean files(Context c, List<Uri> all) {
         ready(c);
