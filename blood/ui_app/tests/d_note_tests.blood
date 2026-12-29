@@ -124,6 +124,51 @@ fn chosen(w: app.walk.Walk) -> (u64, u64) { if w.s.items.note.text is .Some(t) {
 fn notes(s: app.App) -> Vec<vault.entry.Entry> { let out: Vec<vault.entry.Entry> = []; for e in s.open.contents.entries { if e.item is .Some(it) { if it.kind == item.NOTE && !e.deleted { out.push(e.clone()) } } }; out }
 fn named_note(s: app.App, title: str) -> Option<vault.entry.Entry> { for e in notes(s) { if e.item is .Some(it) { if it.title == title { return .Some(e.clone()) } } }; .None }
 
+test "note paste needs both a selection and a single supported address" {
+    let t = std.bytes.of_str("Go here!")
+    let url = "https://example.org"
+    assert app.note_text.paste_link(t, 3, 3, url).is_none()
+    assert app.note_text.paste_link(t, 3, 7, "  HTTPS://example.org  ") == .Some("[here](HTTPS://example.org)")
+    assert app.note_text.paste_link(t, 3, 7, "mailto:a@example.org") == .Some("[here](mailto:a@example.org)")
+    for text in ["", "https://", "http://one.example two", "https://one.example\nhttps://two.example", "javascript:alert(1)", "file:///tmp/example"] {
+        assert app.note_text.paste_link(t, 3, 7, text).is_none()
+    }
+}
+
+test "unlocked Add Secure note opens the full editor and Paste links the selected words in one undo step" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        assert w.press("Add") == "" && w.press("Secure note") == ""
+        assert w.s.items.note.on() && w.s.sheet == .None && has(seen(mut w), "AXButton Bold")
+        typed(mut w, "Meet 🌍")
+        key(mut w, .Char { ch: 97 }, true, false)
+        w.scene.clipboard = "https://example.org/a(b)"
+        key(mut w, .Char { ch: 118 }, true, false)
+        let linked = "[Meet 🌍](https://example.org/a%28b%29)"
+        assert text(w) == linked
+        key(mut w, .Char { ch: 122 }, true, false)
+        assert text(w) == "Meet 🌍" && chosen(w) == (0, 7)
+        w.scene.clipboard = "plain words"
+        key(mut w, .Char { ch: 118 }, true, false)
+        assert text(w) == "plain words"
+        key(mut w, .Char { ch: 97 }, true, false)
+        typed(mut w, "Meet 🌍")
+        key(mut w, .Char { ch: 97 }, true, false)
+        w.scene.clipboard = "https://example.org/a(b)"
+        key(mut w, .Char { ch: 118 }, true, false)
+        w.send(.Up)
+        w.settle()
+        let saved = named_note(w.s, "Meet 🌍") ?? { assert false; return }
+        assert saved.notes == linked
+        w.send(.Open { id: saved.id.clone() })
+        w.settle()
+        assert text(w) == linked && said(u(text(w))).contains(",Link,")
+        w.s.close()
+    }
+}
+
 test "a new note: typed, saved when typing stops and when it is left, in the folder that was open; an empty one is none, and one emptied goes" {
     let b = app.items_tests.bench()?
     defer b.end()
@@ -241,13 +286,21 @@ test "the bar, its keys, a box that is ticked and a link that opens; Delete asks
         let w = app.items_tests.opened()?
         say(mut w, .New)
         let t = seen(mut w)
-        for n in ["Heading", "Bold", "Italic", "Strikethrough", "Checklist", "Bulleted list", "Numbered list", "Quote", "Code", "Link", "Table", "Picture"] { assert has(t, "AXButton $n") }
-        for (name, k, shift, want) in [("Bold", 98u32, false, "****"), ("Italic", 105, false, "**"), ("Strikethrough", 120, true, "~~~~"), ("Checklist", 108, true, "- [ ] "), ("Bulleted list", 55, true, "- "), ("Numbered list", 56, true, "1. "), ("Quote", 39, false, "> "), ("Link", 107, false, "[link](https://)"), ("Heading", 0, false, "# "), ("Code", 0, false, "``"), ("Table", 0, false, "| Column | Column |\n| --- | --- |\n|  |  |\n")] {
+        for n in ["Heading", "Bold", "Italic", "Strikethrough", "Checklist", "Bulleted list", "Numbered list", "Quote", "Code", "Table", "Picture"] { assert has(t, "AXButton $n") }
+        for (name, k, shift, want) in [("Bold", 98u32, false, "****"), ("Italic", 105, false, "**"), ("Strikethrough", 120, true, "~~~~"), ("Checklist", 108, true, "- [ ] "), ("Bulleted list", 55, true, "- "), ("Numbered list", 56, true, "1. "), ("Quote", 39, false, "> "), ("Heading", 0, false, "# "), ("Code", 0, false, "``"), ("Table", 0, false, "| Column | Column |\n| --- | --- |\n|  |  |\n")] {
             assert w.press(name) == "" && text(w) == want
             key(mut w, .Char { ch: 97 }, true, false)
             key(mut w, .Backspace, false, false)
             if k != 0 { key(mut w, .Char { ch: k }, true, shift); assert text(w) == want; key(mut w, .Char { ch: 97 }, true, false); key(mut w, .Backspace, false, false) }
         }
+        assert !has(t, "AXButton Link")
+        key(mut w, .Char { ch: 107 }, true, false)
+        assert text(w) == "[link](https://)"
+        w.scene.clipboard = "https://example.org"
+        key(mut w, .Char { ch: 118 }, true, false)
+        assert text(w) == "[link](https://example.org)"
+        key(mut w, .Char { ch: 97 }, true, false)
+        key(mut w, .Backspace, false, false)
         // On what is selected, and back again.
         typed(mut w, "a b")
         key(mut w, .Left, false, true)
@@ -359,7 +412,7 @@ test "a note's pictures: from Photos, sealed among the files, drawn in place of 
     }
 }
 
-test "a note's page at every size of the window: twelve buttons in a row of 34, and its text under them, nothing over the edge" {
+test "a note's page at every size of the window: eleven buttons in a row of 34, and its text under them, nothing over the edge" {
     let b = app.items_tests.bench()?
     defer b.end()
     provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
