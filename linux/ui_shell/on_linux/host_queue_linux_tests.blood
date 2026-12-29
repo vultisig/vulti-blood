@@ -1,0 +1,41 @@
+namespace app.host_linux
+
+test "Linux cancelled queued work is never claimed and late results go back for disposal" {
+    let desk = std.sync.Shared.new_mutex<Desk>(Desk {})
+    defer std.sync.Shared.release_mutex<Desk>(move desk)
+    assert taken(desk, 1, true).is_none()
+    assert taken(desk, 1, true).is_none()
+    assert !claim(desk, 1)
+    assert claim(desk, 2)
+    assert taken(desk, 2, true).is_none()
+    assert deliver(desk, 2, .Yes) is .Some(.Yes)
+    assert claim(desk, 3)
+    assert deliver(desk, 3, .Yes).is_none()
+    assert taken(desk, 3) is .Some(.Yes)
+    assert taken(desk, 3).is_none()
+    assert desk.with_mutex({ mut d => d.left.is_empty() && d.came.is_empty() })
+}
+
+test "Linux closing a desk discards pending results and rejects delivery and claims" {
+    let desk = std.sync.Shared.new_mutex<Desk>(Desk {})
+    defer std.sync.Shared.release_mutex<Desk>(move desk)
+    assert deliver(desk, 1, .Yes).is_none()
+    assert claim(desk, 2)
+    stop_cameras(desk)
+    assert !claim(desk, 3)
+    assert deliver(desk, 2, .Yes) is .Some(.Yes)
+    assert desk.with_mutex({ mut d => d.came.is_empty() })
+}
+
+test "Linux camera stop is immediate even when workers cannot take a job" {
+    let line = std.sync.Shared.new<std.sync.Channel<Asked>>(std.sync.Channel.new<Asked>(1))
+    let desk = std.sync.Shared.new_mutex<Desk>(Desk { eye: Feed { ticket: 8, started: true } })
+    defer let_go(move line, move desk)
+    assert submit(line, desk, .Code { image: [1] }) != 0
+    assert submit(line, desk, .Code { image: [2] }) == 0
+    let .Some(camera) = ui_shell.camera.Running.numbered(8) else { assert false; return }
+    assert submit(line, desk, .CameraStop { camera }) == 0
+    assert desk.with_mutex({ mut d => d.eye.stopping })
+    line.with({ c => std.sync.Channel.close(c) })
+    assert submit(line, desk, .Code { image: [3] }) == 0
+}

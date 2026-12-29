@@ -74,12 +74,14 @@ fn watched(bell: Option<ui_shell.bell.Bell>, folder: str) -> u8 needs { std.sys.
         let desk = std.sync.Shared.new_mutex<app.host_linux.Desk>(app.host_linux.Desk {})
         let line = std.sync.Shared.new<std.sync.Channel<app.host_linux.Asked>>(std.sync.Channel.new<app.host_linux.Asked>(0))
         let own = if folder.is_empty() { at.own.clone() } else { folder.clone() }
+        let staffed = false
         for _ in 0..app.host_linux.HANDS {
             match move std.sys.Thread.spawn(app.host_linux.Hand { line: line.share(), desk: desk.share(), bell, root: own.clone(), data: at.data.clone(), buses: at.buses.clone() }, std.sys.Thread.Options { name: .Some("vulti-ask") }, { move h => app.host_linux.work(move h) }) {
-                .Ok(t) => app.host_linux.on_its_own(move t)
+                .Ok(t) => { staffed = true; app.host_linux.on_its_own(move t) }
                 .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; let app.host_linux.Hand { line, desk, .. } = move arg; app.host_linux.let_go(move line, move desk) }
             }
         }
+        if !staffed { line.with({ c => std.sync.Channel.close(c) }) }
         let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
         // The helpers' sockets, on a thread of their own. Without the helpers beside the program (a build that is not installed) no door is opened.
         let d = app.doors.desk()

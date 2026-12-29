@@ -60,7 +60,12 @@ fn stop_camera(desk: std.sync.Shared<std.sync.Mutex<Desk>>, ticket: u64) {
 }
 
 pub fn stop_cameras(desk: std.sync.Shared<std.sync.Mutex<Desk>>) {
-    desk.with_mutex { mut d => d.closing = true; d.eye.stop() }
+    let pending = desk.with_mutex(|mut d: Desk| -> Vec<Out> {
+        d.closing = true
+        d.eye.stop()
+        std.mem.replace(mut d.came, [])
+    })
+    for out in move pending { let Out { answer, .. } = move out; app.host.plain(move answer) }
 }
 
 fn end_answer(desk: std.sync.Shared<std.sync.Mutex<Desk>>, move a: ui_shell.jobs.Answer) {
