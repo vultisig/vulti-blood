@@ -1383,3 +1383,27 @@ test "connection timer wakes before the provider alarm and flushes without spinn
         assert state.with_mutex({ mut s => s.polls == 1 && s.expired == 0 && s.cancelled == 1 })
     }
 }
+
+test "unstarted runner releases queued offers and dials without admitting peers" {
+    provide { std.sys.Host } {
+        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 2, per_stream: 2, total: 4, peer_bytes: 16 }) else { assert false; return }
+        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(2) }
+        let pending = provide { QueuedOwner(hub), PumpWorker } { iroh_node.begin(n, "pending", .Sync) }
+        let .Some(id) = pending else { assert false; return }
+        let .Some(runner) = hub.claim(n, 1, 1) else { assert false; return }
+        let src = runner.incoming_queue()
+        defer src.release()
+        assert send_ready(src, .Qr, 1) && send_ready(src, .Qr, 2)
+        let disposed = std.sync.Shared.new_mutex<u64>(0)
+        defer disposed.release_mutex()
+        provide { SourceTransport(disposed) } { runner.abandon() }
+        assert !n.live() && !id.ready() && !send_ready(src, .Sync, 3)
+        assert disposed.with_mutex({ mut d => d == 12 })
+        provide { QueuedOwner(hub), PumpWorker } {
+            let next = iroh_node.start(1)
+            assert next.live()
+            iroh_node.shut(next)
+        }
+        assert hub.close()
+    }
+}
