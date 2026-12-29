@@ -1427,3 +1427,30 @@ Patched Linux Blood 0.0.25 passed all ten worker cases in native debug
 and release. The separate real bquic graph passed. The new cases run
 the task ends with controlled queue contents to check capacity, order,
 FIN, reply delivery and abort with outstanding frames.
+
+## Native app frame task owner
+
+FrameSession.open wraps an established app stream with a bounded
+FramePort. It verifies that the stream is registered on the supplied
+Hub. Only the optional iroh_server package now declares Scheduler for
+its two native Blood threads. No session starts automatically. The
+caller continues to drive the socket separately.
+
+Open returns None on an invalid handle, wrong Hub or failed launch.
+After a successful port claim, launch failure releases each unstarted
+task end, aborts the port and joins any started worker. send and next
+never wait for stream credit. finish drains the queue before requesting
+a stream FIN. done reports app thread completion, not confirmation that
+the peer received the bytes. Drain incoming frames and finish transport
+work before closing a graceful session. To cancel, abort first. close
+interrupts pending work and joins both threads before releasing the port.
+
+The first test build rejected non-shareable service setup inside a
+parallel closure and a missing Threads provider. Each thread now
+constructs its app worker in its own entry function. Tests explicitly
+provide Threads.Live or Threads.Denied. Patched Linux Blood 0.0.25
+passed all twelve worker cases in native debug and release. The new
+cases cover actual worker threads on a one-byte pump, a blocked writer
+and waiting reader on cancellation, and rollback when thread creation
+is denied.
+The combined source graph passed with the vendored bquic owners.
