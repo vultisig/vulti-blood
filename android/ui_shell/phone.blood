@@ -127,7 +127,7 @@ pub fn links() -> Option<(Vec<u8>, str)> needs { Java } {
 }
 pub fn keep_links(l: (Vec<u8>, str)) needs { Java } { let b = big4(l.0.len()); b.push_bytes(l.0); b.push_bytes(std.bytes.of_str(l.1)); let _ = asked(LINKS, b, []) }
 /// SECRET: the caller wipes it.
-pub fn cards_are(b: [u8]) needs { Java } { let _ = asked(CARDS_ARE, [], b) }
+pub fn cards_are(request: [u8], b: [u8]) needs { Java } { let _ = asked(CARDS_ARE, request, b) }
 /// What a host says of its apps. Empty: it has no such file. None: no answer.
 pub fn site_file(host: str) -> Option<Vec<u8>> needs { Java } { asked(FILE, std.bytes.of_str(host), []) }
 /// `n` to `blood_phone_call` (RUN) on a thread that may wait, and its answer to the sheet's view as `DONE`.

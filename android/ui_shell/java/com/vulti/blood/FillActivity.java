@@ -37,9 +37,21 @@ public class FillActivity extends Activity {
         // Made anew by Android: what was asked for is over.
         if (state != null) { finish(); return; }
         if (elsewhere = elsewhere()) return;
-        if (!cards() && asks() == null) finish();
+        if (cards() ? !cardForm() : asks() == null) finish();
     }
     private boolean cards() { return getIntent().getBooleanExtra(CARDS, false); }
+
+    /** Read the form Android attached to this request, just as for a login. */
+    private boolean cardForm() {
+        AssistStructure s = getIntent().getParcelableExtra(AutofillManager.EXTRA_ASSIST_STRUCTURE);
+        if (s == null) return false;
+        try {
+            Form found = Form.of(this, s);
+            if (!found.card()) return false;
+            form = found;
+            return true;
+        } catch (RuntimeException e) { return false; }
+    }
 
     /** It is for the app itself, and this one is only the way to it. */
     boolean elsewhere() { return false; }

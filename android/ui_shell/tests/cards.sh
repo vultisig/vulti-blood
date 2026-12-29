@@ -1,0 +1,135 @@
+#!/bin/sh
+# Exercise the real card AutoFill callbacks with synthetic JVM forms and a
+# recording view, and test the Blood side of the request protocol on Linux.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+src=$here/../java/com/vulti/blood
+tmp=$(mktemp -d "${1:-${TMPDIR:-/tmp}}/card-form.XXXXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+export BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0
+cd "$tmp"
+cat >Cards.java <<'JAVA'
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.concurrent.CountDownLatch;
+
+class Phone {
+JAVA
+sed -n '/^    static final int RANG =/p; /^    private static .*\(read(byte\|wipe(byte\|bytes(String\)/p; /^    private static byte\[\] frame(/,/^    }/p; /^    static String\[\] parts(/,/^    }/p; /^    private static final class CardRead/,/^    static boolean checked(/{ /^    static boolean checked(/!p; }' "$src/Phone.java" >> Cards.java
+cat >>Cards.java <<'JAVA'
+    static BloodView view;
+    static boolean approved;
+    static String[] words(Object c, String s) { return new String[]{s}; }
+    static boolean checked(String s) { return approved; }
+    static void beside(Runnable r) { r.run(); }
+    static class BloodView {
+        byte[] previous;
+        int events;
+        boolean reject, stall, detach;
+        boolean postEvent(int what, byte[] request) {
+            ++events;
+            assert what == CARDS && request.length == 9;
+            if (reject) return false;
+            if (stall) { previous = request; return true; }
+            if (previous != null) assert !cardAnswer(previous, frame("stale"));
+            previous = request;
+            assert cards(false).length == 0;
+            assert cardAnswer(request, request[0] == 1 ? frame("demo", "1234", "sample", "test", "synthetic") : frame("1"));
+            assert !cardAnswer(request, frame("duplicate"));
+            if (detach) view = null;
+            return true;
+        }
+    }
+}
+class AssistStructure { boolean card, bad; }
+class Intent {
+    AssistStructure form;
+    AssistStructure getParcelableExtra(String key) { return form; }
+    Intent putExtra(String key, Object o) { return this; }
+}
+class AutofillManager { static final String EXTRA_ASSIST_STRUCTURE = "", EXTRA_AUTHENTICATION_RESULT = ""; }
+class Form {
+    AssistStructure source;
+    static Form of(Object context, AssistStructure s) {
+        if (s.bad) throw new IllegalArgumentException();
+        Form f = new Form(); f.source = s; return f;
+    }
+    boolean card() { return source.card; }
+}
+class Dataset {}
+class FillResponse {
+    static class Builder { void addDataset(Dataset d) {} FillResponse build() { return new FillResponse(); } }
+}
+class Fill {
+    static Dataset card(Object context, Form f, String... fields) {
+        assert f.source == ((Cards)context).intent.form;
+        assert Arrays.equals(fields, new String[]{"demo", "1234", "sample", "test", "synthetic"});
+        return new Dataset();
+    }
+}
+class Cards {
+    Intent intent = new Intent();
+    Form form;
+    static final int RESULT_OK = 1;
+    boolean done, result;
+    Intent getIntent() { return intent; }
+    boolean cards() { return true; }
+    String[] asks() { throw new AssertionError(); }
+    void finish() { done = true; }
+    boolean isFinishing() { return done; }
+    void runOnUiThread(Runnable r) { r.run(); }
+    void setResult(int code, Intent i) { result = code == RESULT_OK; }
+JAVA
+sed -n '/^    private boolean cardForm(/,/^    }/p; /^    private void carded(/,/^    }/p' "$src/FillActivity.java" >>Cards.java
+echo '    void start() {' >>Cards.java
+sed -n '/^        if (cards() ?/p' "$src/FillActivity.java" >>Cards.java
+echo '        if (isFinishing()) return;' >>Cards.java
+sed -n '/^        if (cards()) { Phone.beside/p' "$src/FillActivity.java" >>Cards.java
+cat >>Cards.java <<'JAVA'
+    }
+    public static void main(String[] args) {
+        Phone.BloodView v = Phone.view = new Phone.BloodView();
+        for (int test = 0; test < 5; test++) {
+            Cards c = new Cards();
+            if (test != 0) {
+                c.intent.form = new AssistStructure();
+                c.intent.form.bad = test == 1;
+                c.intent.form.card = test >= 3;
+            }
+            Phone.approved = test != 3;
+            c.start();
+            assert c.done && c.result == (test == 4);
+            assert v.events == (test == 4 ? 1 : 0);
+        }
+        v.stall = true;
+        assert Phone.cards(true).length == 0;
+        v.stall = false;
+        assert Arrays.equals(Phone.cards(false), new String[]{"1"});
+        v.reject = true;
+        assert Phone.cards(true).length == 0;
+        v.reject = false;
+        v.detach = true;
+        assert Phone.cards(true).length == 0;
+        assert Phone.cards(true).length == 0;
+        System.out.println("Card forms, cancellation, timeout, stale answers and view replacement passed");
+    }
+}
+JAVA
+java -XX:ActiveProcessorCount=1 -Xmx128m -m jdk.compiler/com.sun.tools.javac.Main -source 17 -target 17 -nowarn Cards.java
+java -XX:ActiveProcessorCount=1 -Xmx64m -ea Cards
+echo 'Package { name: "app", src: ".", caps: [] }' >package.blood
+echo 'namespace app' >card.blood
+sed -n '/^fn card_details(/,/^}/p' "$here/../entry.blood" >>card.blood
+cat >card_tests.blood <<'BLOOD'
+namespace app
+test "card presence, detail and malformed requests remain distinct" {
+    assert card_details([]) == .None
+    assert card_details([1]) == .None
+    assert card_details([1,0,0,0,0,0,0,1]) == .None
+    assert card_details([2,0,0,0,0,0,0,0,1]) == .None
+    assert card_details([0,0,0,0,0,0,0,0,1]) == .Some(false)
+    assert card_details([1,0,0,0,0,0,0,0,2]) == .Some(true)
+}
+BLOOD
+blood test

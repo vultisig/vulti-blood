@@ -155,7 +155,7 @@ final class Phone {
                 }
                 case OVER: { FillActivity o = over; String[] p = parts(b); main.post(() -> { if (o != null) o.over(p); }); return yes(true); }
                 case HANDED: { byte[] had = handed; handed = null; return had; }
-                case CARDS_ARE: cards.offer(b.clone()); return yes(true);
+                case CARDS_ARE: return yes(cardAnswer(a, b));
                 case LENT: { byte[] f = lent.get(read(a).getLong()); return f == null ? null : b.length == 0 ? ByteBuffer.allocate(8).putLong(f.length == 0 && tooLong.contains(read(a).getLong()) ? Long.MAX_VALUE : f.length).array() : tooLong.contains(read(a).getLong()) ? null : f.clone(); }
                 case START: return start(a[0], Arrays.copyOfRange(a, 1, a.length), b.clone());
                 case ANSWER: return answer(read(a).getLong());
@@ -279,13 +279,40 @@ final class Phone {
     }
 
     /** What the open vault has for a card's form: `all` of it, SECRET, or only whether it has any. Nothing where none is open, or the app is busy for 3 seconds. */
-    private static final java.util.concurrent.ArrayBlockingQueue<byte[]> cards = new java.util.concurrent.ArrayBlockingQueue<>(1);
-    static synchronized String[] cards(boolean all) {
+    private static final class CardRead {
+        final CountDownLatch ready = new CountDownLatch(1);
+        final byte[] request;
+        byte[] result;
+        CardRead(boolean all, long id) { request = ByteBuffer.allocate(9).put((byte) (all ? 1 : 0)).putLong(id).array(); }
+    }
+    private static long sequence;
+    private static CardRead pending;
+
+    /** A timed-out response must never go to a later form or presence check. */
+    private static boolean cardAnswer(byte[] request, byte[] reply) {
+        synchronized (CardRead.class) {
+            if (pending == null || pending.result != null || !Arrays.equals(request, pending.request)) return false;
+            pending.result = reply.clone();
+            pending.ready.countDown();
+            return true;
+        }
+    }
+    static String[] cards(boolean all) {
         BloodView v = view;
-        byte[] old = cards.poll();
-        wipe(old);
-        if (v == null || !v.postEvent(CARDS, new byte[] {(byte) (all ? 1 : 0)})) return new String[0];
-        try { byte[] b = cards.poll(3, java.util.concurrent.TimeUnit.SECONDS); return b == null ? new String[0] : parts(b); } catch (InterruptedException e) { return new String[0]; }
+        CardRead read;
+        synchronized (CardRead.class) {
+            if (v == null || pending != null) return new String[0];
+            pending = read = new CardRead(all, ++sequence);
+        }
+        try {
+            if (!v.postEvent(CARDS, read.request) || !read.ready.await(3, java.util.concurrent.TimeUnit.SECONDS) || v != view) return new String[0];
+            return parts(read.result);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return new String[0];
+        } finally {
+            synchronized (CardRead.class) { pending = null; wipe(read.result); }
+        }
     }
     static boolean checked(String title) { try { return person(title); } catch (InterruptedException e) { return false; } }
 
