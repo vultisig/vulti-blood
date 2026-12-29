@@ -63,7 +63,7 @@ final class Phone {
     private static final int OPEN = 1, SAVE = 2, FOLDER = 3, PHOTOS = 4, SHARE = 5, PIXELS = 6, PAGE = 7, PNG = 8, JPEG = 9, PHOTO = 10, WRITE = 11, WHERE = 12, FETCH = 13, RANGE = 14, NOTIFY = 15, CODE = 16, CAMERA = 17, CAMERA_STOP = 18, AUTOFILL = 19;
     // What an answer begins with. phone.blood: `answered`.
     static final byte NO = 2, FAILED = 4, CAMERA_IS = 13;
-    private static final byte YES = 1, CANCELLED = 3, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, BYTES = 10, PHOTOS_ARE = 12, ARGB = 14;
+    private static final byte YES = 1, CANCELLED = 3, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, BYTES = 10, PHOTOS_ARE = 12, ARGB = 14, PAGE_ARGB = 15;
     /** Events for the view (`EV_EXTERNAL`). phone.blood has them too. */
     static final int RANG = 1, WOKE = 2, HIDDEN = 3, SHOWN = 4, HANDS = 5, DONE = 6, CARDS = 7, NIGHT = 8, DAY = 9;
 
@@ -576,7 +576,10 @@ final class Phone {
         switch (what) {
             case CODE:
             case PIXELS: return plain(image(b, (int) read(a).getLong()));
-            case PAGE: return plain(page(b, (int) read(a).getLong()));
+            case PAGE: {
+                ByteBuffer request = read(a);
+                return page(b, (int) request.getLong(), request.getInt());
+            }
             case PNG:
             case JPEG: {
                 ByteBuffer r = read(a);
@@ -624,13 +627,19 @@ final class Phone {
     /** Android getPixels gives non-premultiplied sRGB, including for a
      * non-ARGB source. Send each row as big-endian ARGB for Blood to draw. */
     private static byte[] plain(Bitmap m) {
+        return plain(m, 0);
+    }
+
+    private static byte[] plain(Bitmap m, int pages) {
         byte[] out = null;
         int[] row = null;
         try {
             int w = m.getWidth(), h = m.getHeight();
             if (w <= 0 || h <= 0 || w > 16384 || h > 16384) return said(NO);
-            out = new byte[9 + w * h * 4];
-            java.nio.IntBuffer pixels = ByteBuffer.wrap(out).put(ARGB).putInt(w).putInt(h).asIntBuffer();
+            out = new byte[(pages > 0 ? 13 : 9) + w * h * 4];
+            ByteBuffer header = ByteBuffer.wrap(out).put(pages > 0 ? PAGE_ARGB : ARGB).putInt(w).putInt(h);
+            if (pages > 0) header.putInt(pages);
+            java.nio.IntBuffer pixels = header.asIntBuffer();
             row = new int[w];
             for (int y = 0; y < h; y++) {
                 m.getPixels(row, 0, w, 0, y, w, 1);
@@ -665,7 +674,8 @@ final class Phone {
     }
 
     /** A PDF's first page, from memory alone (Preview.kt). */
-    private static Bitmap page(byte[] b, int side) throws Exception {
+    private static byte[] page(byte[] b, int side, int index) throws Exception {
+        if (index < 0 || side <= 0 || side > 16384) return said(NO);
         java.io.FileDescriptor fd = Os.memfd_create("vulti-page", OsConstants.MFD_CLOEXEC);
         ParcelFileDescriptor file;
         try {
@@ -678,15 +688,19 @@ final class Phone {
             file = ParcelFileDescriptor.dup(fd);
         } finally { Os.close(fd); }
         // Invalid input may throw before PdfRenderer takes ownership of file.
-        try (ParcelFileDescriptor owned = file; PdfRenderer r = new PdfRenderer(owned); PdfRenderer.Page p = r.openPage(0)) {
-            double k = side / (double) Math.max(p.getWidth(), p.getHeight());
-            Bitmap m = Bitmap.createBitmap(Math.max(1, (int) (p.getWidth() * k)), Math.max(1, (int) (p.getHeight() * k)), Bitmap.Config.ARGB_8888);
-            try {
-                p.render(m, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
-                return m;
-            } catch (RuntimeException | Error failure) {
-                m.recycle();
-                throw failure;
+        try (ParcelFileDescriptor owned = file; PdfRenderer r = new PdfRenderer(owned)) {
+            int count = r.getPageCount();
+            if (index >= count) return said(NO);
+            try (PdfRenderer.Page p = r.openPage(index)) {
+                double k = side / (double) Math.max(p.getWidth(), p.getHeight());
+                Bitmap m = Bitmap.createBitmap(Math.max(1, (int) (p.getWidth() * k)), Math.max(1, (int) (p.getHeight() * k)), Bitmap.Config.ARGB_8888);
+                try {
+                    p.render(m, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                } catch (RuntimeException | Error failure) {
+                    m.recycle();
+                    throw failure;
+                }
+                return plain(m, count);
             }
         }
     }

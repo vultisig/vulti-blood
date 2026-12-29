@@ -134,3 +134,14 @@ test "scrolling a preview keeps its signed origin and crops the view instead of 
     slot.alpha = 0.25
     assert coord(placement(cropped, preview_slot(.Some(c), .Some(slot))), 44) == 0.25
 }
+
+test "PDF page counts are positive bounded metadata and never pixel bytes" {
+    let b: Vec<u8> = [15, 0,0,0,1, 0,0,0,1, 0,0,0,3, 255,9,18,27]
+    let .Pixels { pixels } = answered(b) else { assert false; return }
+    assert pixels.pages == 3 && pixels.rgba == [9u8,18,27,255]
+    for n in 1..b.len() { assert answered(b[0..n]) is .No }
+    b[12] = 0
+    assert answered(b) is .No
+    b[9] = 128
+    assert answered(b) is .No
+}
