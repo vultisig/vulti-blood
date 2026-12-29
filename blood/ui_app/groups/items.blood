@@ -79,7 +79,7 @@ pub enum Msg {
     Scan { what: app.Scan }
     /// "Choose image" on the camera's sheet, and Open Camera Settings.
     ScanPicture { what: app.Scan }
-    CameraSettings
+    CameraSettings { turn: u64 }
     /// Get pressed, let go (`on`: over it), and held for half a second, of which press.
     GetDown
     GetUp { on: bool }
@@ -194,7 +194,7 @@ pub enum Do {
     ShowCode { share: bool }
     CloseCode
     CodePicked
-    CameraSettings
+    CameraSettings { turn: u64 }
     Shutter
     PasteCode
     GetDecoy
@@ -354,8 +354,13 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .ShowFound => { if !s.open.there() && s.sheet == .None && s.found_wifi() { s.sheet = .Items { sheet: .WifiCode { id: "" } } }; return }
         _ => ()
     }
+    // The standalone scanners have no open vault or form. Only this
+    // settings shortcut is available here, for the current denial.
+    if msg is .CameraSettings { turn } {
+        if s.items.eye.to == .Way { app.request_camera_settings(mut s, turn); return }
+    }
     // On the locked home: its forms, and what opens one (screens/locked_forms.blood).
-    if !s.open.there() && !(s.form_locked() && ((msg is .Tab { .. }) || (msg is .Date { .. }) || (msg is .Turn { .. }) || (msg is .NoDate { .. }) || (msg is .Scan { .. }) || (msg is .ScanPicture { .. }) || (msg is .CameraSettings) || (msg is .DropPhoto { .. }) || (msg is .Name { .. }) || msg is .Go)) && !(msg is .PickFile) && !(msg is .Over { .. } || msg is .Dropped { .. }) { return }
+    if !s.open.there() && !(s.form_locked() && ((msg is .Tab { .. }) || (msg is .Date { .. }) || (msg is .Turn { .. }) || (msg is .NoDate { .. }) || (msg is .Scan { .. }) || (msg is .ScanPicture { .. }) || (msg is .CameraSettings { .. }) || (msg is .DropPhoto { .. }) || (msg is .Name { .. }) || msg is .Go)) && !(msg is .PickFile) && !(msg is .Over { .. } || msg is .Dropped { .. }) { return }
     match move msg {
         .Files { on } => { s.items.files = on; s.fields[app.SEARCH].set(""); s.anew() }
         .Folder { path } => if path.is_empty() || s.items.tree.all.contains(path) { s.items.folder = path; s.fill() },
@@ -391,7 +396,7 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .LinkNew => app.link_new(mut s),
         .Scan { what } => if what == .Card || what == .Id { app.scan(mut s, what) } else { app.scan_open(mut s, what) },
         .ScanPicture { what } => if s.items.eye.scans(what) { app.scan(mut s, what) },
-        .CameraSettings => if s.items.eye.no == .NotAllowed { s.todo.push(.Items { work: .CameraSettings }) },
+        .CameraSettings { turn } => app.request_camera_settings(mut s, turn),
         .DropPhoto { at } => app.drop_photo(mut s, at),
         .Gallery { at } => app.open_gallery(mut s, at),
         .Step { forth } => app.step_gallery(mut s, forth),
@@ -433,7 +438,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .SayTimes => app.say_times(mut s),
         .CodePicked => app.code_picked(mut s),
         .GetDecoy => s.look_up(true),
-        .CameraSettings => { let _ = app.host.Host.now(.CameraSettings) }
+        .CameraSettings { turn } => if s.camera_settings_live(turn) { let _ = app.host.Host.now(.CameraSettings) }
         .Shutter => app.shutter(mut s)?,
         .PasteCode => app.paste_code(mut s)?,
         // `App.hear` of this turn does it.

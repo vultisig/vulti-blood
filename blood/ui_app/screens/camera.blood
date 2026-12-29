@@ -134,6 +134,23 @@ fn App.asked_over(s: App) -> bool {
     s.items.asked.piece.is_some() || !s.items.member.id.is_empty() || s.system.ssh.shown.is_some() || s.system.help.open.is_some() || !s.error.is_empty()
 }
 
+/// The settings shortcut belongs to one denied camera opening. Recheck
+/// when the tap arrives and again immediately before the host call.
+fn App.camera_settings_live(s: App, turn: u64) -> bool {
+    if turn != s.items.eye.turn || s.items.eye.no != .NotAllowed || !s.words.os.camera_settings() { return false }
+    if !s.window || s.asked_over() { return false }
+    match s.items.eye.to {
+        .Nothing => false
+        .Way => (s.screen == .Scanning || s.screen == .CheckScan) && s.sheet == .None && !s.is_reading()
+        .Form { what } => (s.open.there() || s.form_locked()) && s.scans(what)
+        .Shot => s.open.there() && s.sheet is .Items { sheet: .TakePhoto }
+    }
+}
+
+fn request_camera_settings(mut s: App, turn: u64) {
+    if s.camera_settings_live(turn) { s.todo.push(.Items { work: .CameraSettings { turn } }) }
+}
+
 /// "Scan QR code", "Scan codes" and Scan on a form: the camera's sheet over it.
 fn scan_open(mut s: App, what: Scan) {
     if !s.scans(what) || s.items.scanning || s.items.eye.scans(what) { return }
@@ -154,7 +171,7 @@ fn draw_eye(s: App, mut v: ui.View<Msg>, w: f32, h: f32, radius: f32) {
                 let why = s.t(if e.no == .NotAllowed { "Vulti is not allowed to use the camera. Allow it in System Settings, then open this again." } else { "No camera found." })
                 app.look.middle(mut v, "why", why, 14.0, ui.FACE_REGULAR, white)
                 // As the Swift draws it, in the dark colours.
-                if e.no == .NotAllowed && s.words.os.camera_settings() { say_button(s, mut v, "settings", "Open Camera Settings", .Link, true, app.look.ink(true), .Items { msg: .CameraSettings }) }
+                if e.no == .NotAllowed && s.words.os.camera_settings() { say_button(s, mut v, "settings", "Open Camera Settings", .Link, true, app.look.ink(true), .Items { msg: .CameraSettings { turn: e.turn } }) }
             }
             return
         }
