@@ -264,3 +264,60 @@ test "Paste in a short split view keeps the held field hittable until the explic
     assert d.view.inner.window.reads == 1 && d.view.inner.window.routes == 1
     assert d.front.paste.is_none()
 }
+
+// Synthetic foreground list with a single owner whose key spans both
+// halves of HostEvent. A successful hold cancels the outstanding press.
+const HOLD_KEY: u64 = 0x92400000FF011224
+fn App.row_accessible(s: App) -> bool { !s.covered && s.menu == 0 && s.items.rows.menu.is_none() }
+fn hold_record(mut w: ui.Scene, mut f: Front, ev: ui.engine.HostEvent, text: [u8], draw: || -> (), on: || -> ()) {
+    assert ev.t_ns == 432 && text.is_empty()
+    if ev.kind == ui.engine.EV_BLUR {
+        assert ev.mods == ui.engine.BLUR_POINTER && f.s.items.rows.menu == .Some(HOLD_KEY)
+        w.cancelled = true
+        return
+    }
+    assert ev.kind == ui.engine.EV_A11Y_ACTION && ev.mods == ui.engine.A11Y_ACT_SHOW_MENU
+    let key = ui.engine.a11y_event_id(ev).bits
+    assert key == w.field
+    w.routes += 1
+    if key == HOLD_KEY { f.s.items.rows.menu = .Some(key) }
+}
+
+test "Android hold targets only the original live row and cancels its press on success" {
+    for n in 0..8 {
+        let d = Droid {}
+        d.view.mode = 0
+        d.view.inner.window.field = HOLD_KEY
+        let at = finger_at(d, 32, 0, 12)
+        if n == 1 { d.view.inner.window.field = 2 }
+        if n == 2 { d.view.inner.window.generation += 1 }
+        if n == 3 { d.front.s.covered = true }
+        if n == 4 { d.front.presence = .Hidden }
+        if n == 5 { d.front.presence = .Deferred }
+        if n == 6 { d.front.s.menu = 1 }
+        if n == 7 { d.front.s.items.rows.menu = .Some(2) }
+        held(mut d, at, 432)
+        assert d.view.inner.window.routes == (if n == 0 { 1u64 } else { 0u64 })
+        assert d.view.inner.window.cancelled == (n == 0) && d.front.said == (n == 0)
+        assert d.front.paste.is_none() && d.view.inner.window.reads == 0
+    }
+}
+
+test "Android holding an ordinary control preserves its release and a field only offers Paste" {
+    let d = Droid {}
+    d.view.mode = 0
+    let at = finger_at(d, 32, 0, 12)
+    let blank = finger_at(d, -32, 0, 12)
+    held(mut d, Finger { a: 32, ..blank }, 432)
+    assert d.view.inner.window.routes == 0
+    held(mut d, at, 432)
+    assert d.view.inner.window.routes == 1 && !d.view.inner.window.cancelled && !d.front.said
+    d.view.mode = ui.android.TYPING_TEXT
+    d.view.inner.window.generation += 1
+    held(mut d, at, 432)
+    assert d.front.paste.is_none()
+    let field = finger_at(d, 32, 0, 12)
+    held(mut d, field, 432)
+    assert d.front.paste.is_some() && d.front.said && d.view.inner.window.cancelled
+    assert d.view.inner.window.routes == 1 && d.view.inner.window.reads == 0
+}

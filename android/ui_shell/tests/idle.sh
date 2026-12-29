@@ -20,7 +20,7 @@ echo 'Package { name: "app", src: ".", deps: [Dep { name: "ui" }] }' > app/packa
 echo 'Package { name: "ui", src: "." }' > ui/package.blood
 {
     echo 'namespace ui.engine'
-    sed -n '/^pub const A11Y_ACT_PRESS:/p' "$ui/window/core.blood"
+    sed -n '/^pub const A11Y_ACT_PRESS:/p; /^pub const A11Y_ACT_SHOW_MENU:/p; /^pub const BLUR_POINTER:/p; /^pub fn a11y_event_id(/,/^}/p' "$ui/window/core.blood"
     sed -n '/^pub const EV_.*: u32 = [0-9]/p; /^pub const WHEEL_.*: u32 = [0-9]/p' "$ui/window/core.blood"
     echo '@derive(Copy)'
     sed -n '/^pub struct HostEvent {/,/^}/p' "$ui/gpu/abi.blood"
@@ -35,6 +35,12 @@ echo 'Package { name: "ui", src: "." }' > ui/package.blood
     echo 'namespace app'
     sed -n '/^@derive(Copy, Eq) enum Presence /p; /^fn person_input(/,/^}/p; /^fn phone_touch_focus(/,/^}/p; /^fn phone_release_focus(/,/^}/p' "$here/../entry.blood"
     sed -n '/^@derive(Copy) struct Finger /p; /^@derive(Copy) struct Had /p' "$here/../entry.blood"
+    sed -n '/^fn finger_at(/,/^}/p; /^fn held(/,/^}/ {
+        s/ needs { app.phone.Java, ui.WindowHost }//
+        s/app.phone.tick_felt()/d.front.said = true/
+        s/ui.android.route_text_with/hold_record/
+        p
+    }' "$here/../entry.blood"
     sed -n '/^fn preview_button_size(/,/^}/p' "$here/../preview.blood"
 } > app/idle.blood
 cp "$root/blood/ui_app/core/autolock.blood" "$here/idle_tests.blood" app/
