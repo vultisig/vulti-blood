@@ -55,7 +55,7 @@ class Activity {
     protected void onNewIntent(Intent i) {}
     boolean isChangingConfigurations() { return false; }
 }
-class Eye { static void stop() {} }
+class Eye { static void stop(Main owner) {} }
 class Main extends Activity {
     volatile boolean shown;
     Runnable leave;
