@@ -201,10 +201,30 @@ fn draw_move_to(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
             for n in 0..s.items.tree.all.len() + 1 {
                 let path = if n == 0 { "" } else { s.items.tree.all[n - 1].clone() }
                 let name = if n == 0 { s.t("Files") } else { path.clone() }
+                if s.words.os == .Ios {
+                    let on = here.is_some() && here != .Some(path.clone())
+                    ios_move_row(mut v, path, name, on, c.primary, .Items { msg: .MoveTo { id: id.clone(), folder: path.clone() } })
+                    continue
+                }
                 v.row_ix(n, ui.Box { h: .Fixed { pt: 36.0 }, align: .Center }) { mut v =>
                     app.look.button(mut v, "to", name, .Link, here != .Some(path.clone()), c, .Items { msg: .MoveTo { id: id.clone(), folder: path } })
                     v.describe_role(.MenuItem)
                 }
             }
+    }
+}
+
+// Keep the path as the row identity when the destination list reorders.
+// The entire wrapped label is one menu command, including its padding.
+fn ios_move_row<M>(mut v: ui.View<M>, path: str, name: str, on: bool, tint: ui.Color, move msg: M) {
+    let pt = app.look.BODY
+    let pad = (44.0 - app.look.line_of(pt)) / 2.0
+    let st = ui.Style {
+        font: app.look.font(pt, ui.FACE_REGULAR), color: .Some(tint), bg: .Some(ui.Color.clear())
+        pad: ui.Insets.xy(0.0, pad), opacity: if on { 1.0 } else { 0.4 }
+        press: ui.Press { scale: 0.95, opacity: 0.7 }
+    }
+    v.row("move-$path", ui.Box { min_h: 44.0, align: .Center }) { mut v =>
+        app.look.wrapped_action(mut v, "to", name, on, st, move msg, true)
     }
 }

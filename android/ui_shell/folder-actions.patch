@@ -32,7 +32,7 @@
 +                    }
 +                    continue
 +                }
-                 v.row_ix(n, ui.Box { h: .Fixed { pt: 36.0 }, align: .Center }) { mut v =>
+                 if s.words.os == .Ios {
 --- a/groups/items.blood
 +++ b/groups/items.blood
 @@ -57,3 +57,3 @@
