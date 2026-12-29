@@ -94,6 +94,17 @@ test "Take Photo: iOS system picker and Linux and Windows camera sheets" {
                 w.send(.Items { msg: .Shutter })
                 for _ in 0..3 { app.work(mut w.s) }
                 assert w.s.items.eye.camera.is_some() && w.s.sheet == (app.Sheet.Items { sheet: .TakePhoto })
+                // Work queued for a previous opening, a hidden window or a covered sheet cannot fire.
+                let turn = w.s.items.eye.turn
+                app.items.work(mut w.s, .Shutter { turn: turn + 1 })?
+                w.s.window = false
+                app.items.work(mut w.s, .Shutter { turn })?
+                w.s.window = true
+                w.s.error = "covered"
+                app.items.work(mut w.s, .Shutter { turn })?
+                assert w.s.error == "covered"
+                w.s.error = ""
+                assert w.s.sheet == (app.Sheet.Items { sheet: .TakePhoto }) && w.s.shutter_ready(turn)
                 // A code that is held up is not read.
                 on_clipboard(table, "otpauth://totp/Lamp:ada?secret=JBSWY3DPEHPK3PXP&issuer=Lamp")
                 app.work(mut w.s)

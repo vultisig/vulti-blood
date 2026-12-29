@@ -20,4 +20,4 @@
 -        .TakePhoto => app.take_photo(mut s),
 +        .PickPhotos => { s.menu = 0; if !s.handset || !s.items.files || app.phone_import_ready(s) { app.pick_photos(mut s) } }
 +        .TakePhoto => if !s.handset || app.phone_import_ready(s) { app.take_photo(mut s) },
-         .Shutter => if s.handset { app.phone_shutter(mut s) } else if s.items.eye.to == .Shot { s.todo.push(.Items { work: .Shutter }) },
+         .Shutter => if s.handset { app.phone_shutter(mut s) } else if s.shutter_ready(s.items.eye.turn) { s.todo.push(.Items { work: .Shutter { turn: s.items.eye.turn } }) },
