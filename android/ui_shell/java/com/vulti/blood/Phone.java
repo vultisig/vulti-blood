@@ -81,6 +81,7 @@ final class Phone {
         v.postEvent(dark ? NIGHT : DAY, null);
     }
 
+    static boolean hosts(Main owner) { return owner != null && owner == front; }
     static void shows(BloodView v) { view = v; }
     static void end(Main a) { if (front == a) { front = null; view = null; } cancelPickers(0, a); }
     static boolean tell(int what) { BloodView v = view; return v != null && v.postEvent(what, null); }

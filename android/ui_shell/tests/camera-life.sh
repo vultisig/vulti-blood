@@ -164,6 +164,7 @@ cat >>Test.java <<'JAVA'
         long ticket = 4294967310L;
         Eye e = now = new Eye(ticket, b -> {});
         java.util.List<byte[]> answers = new java.util.ArrayList<>();
+        Phone.front=e.main;
         e.view.alpha=1;
         shutter(e.main,ticket,answers::add); // scanner
         e.photo=true;
@@ -186,21 +187,24 @@ cat >>Test.java <<'JAVA'
         e.picture(e.frames);
         e.view.timeout.run();
         assert answers.size()==8 && Arrays.equals(answers.get(7), new byte[]{10,0,0,0,0,42});
-        for (int n=0;n<6;n++) {
+        for (int n=0;n<8;n++) {
             e=now=new Eye(ticket+n,b -> {});
+            Phone.front=e.main;
             e.view.rotation=3;
             e.photo=e.drawn=true;
             e.view.alpha=1;
             shutter(e.main,e.ticket,answers::add);
             if (n==0) e.view.timeout.run();
+            if (n==6) Phone.front=new Main(); // replacement before Camera2 dequeues
             e.queued.run();
-            if (n==0) assert e.captures==0;
+            if (n==0 || n==6) assert e.captures==0;
             else assert e.captures==1 && e.angle==180;
             if (n==1) e.view.timeout.run();
             if (n==2) e.end();
             if (n==3) e.main.shown=false;
             if (n==4) now=new Eye(50,b -> {});
             if (n==5) e.streaming=false;
+            if (n==7) Phone.front=new Main(); // replacement before delivery
             byte[] late={10,0,0,0,0,9};
             e.settle(late);
             assert Arrays.equals(late,new byte[6]) && answers.size()==9+n && answers.get(8+n)==null;
@@ -270,7 +274,7 @@ class Phone {
     static byte[] said(byte b) { return new byte[]{b}; }
     static void done(long n, byte[] b) { if (b[0]==FAILED) failed++; else opened++; }
 JAVA
-sed -n '/^    private static void requestCamera(/,/^    }/p' "$src/Phone.java" >>Test.java
+sed -n '/^    static boolean hosts(/p; /^    private static void requestCamera(/,/^    }/p' "$src/Phone.java" >>Test.java
 cat >>Test.java <<'JAVA'
     static void requests() {
         Main m=front=new Main();

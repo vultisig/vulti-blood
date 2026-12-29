@@ -200,7 +200,7 @@ final class Eye {
     // One shutter per session. Main owns pending, timeout, and final delivery.
     static void shutter(Main owner, long ticket, Consumer<byte[]> reply) {
         Eye e = now;
-        if (owner == null || e == null || e.main != owner || !owner.cameraVisible() || !current(ticket) ||
+        if (!Phone.hosts(owner) || e == null || e.main != owner || !owner.cameraVisible() || !current(ticket) ||
                 !e.photo || e.fired || !e.drawn || !e.view.isShown() || e.view.getAlpha() <= 0 || e.view.getDisplay() == null) {
             reply.accept(null);
             return;
@@ -212,7 +212,7 @@ final class Eye {
     }
 
     private void capture(int rotation) {
-        if (pending == null || !current(ticket)) { main.runOnUiThread(() -> settle(null)); return; }
+        if (pending == null || !Phone.hosts(main) || !current(ticket)) { main.runOnUiThread(() -> settle(null)); return; }
         try {
             CaptureRequest.Builder b = device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE);
             b.addTarget(frames.getSurface());
@@ -225,7 +225,7 @@ final class Eye {
     private void picture(ImageReader reader) {
         byte[] bytes = null;
         try (Image i = reader.acquireLatestImage()) {
-            if (i != null && pending != null && current(ticket)) {
+            if (i != null && pending != null && Phone.hosts(main) && current(ticket)) {
                 ByteBuffer jpeg = i.getPlanes()[0].getBuffer();
                 if (jpeg.hasRemaining() && jpeg.remaining() <= 32 * 1024 * 1024) {
                     // Build the unnamed BYTES reply directly, without a second JPEG copy on main.
@@ -245,7 +245,7 @@ final class Eye {
     private void settle(byte[] bytes) {
         Consumer<byte[]> reply = pending;
         pending = null;
-        if (reply == null || !current(ticket) || !main.cameraVisible()) {
+        if (reply == null || !Phone.hosts(main) || !current(ticket) || !main.cameraVisible()) {
             if (bytes != null) Arrays.fill(bytes, (byte) 0);
             bytes = null;
         }
