@@ -1,0 +1,28 @@
+namespace linux_shell.portal
+
+test "Linux portal preserves the localized action and a NUL-terminated UTF-8 starting folder" {
+    let options = open_options(true, false, [("PNG", ["*.png"])], "Öffnen", "/tmp/Bilder ü")
+    let message = dbus.wire.Message { serial: 1, path: "/test", member: "OpenFile", body: [dbus.wire.table(move options)] }
+    let bytes = dbus.wire.pack(message)
+    let decoded = dbus.wire.unpack(bytes.view_of())?
+    let o = decoded.body[0]
+    let label = o.at("accept_label") ?? { assert false; return }
+    assert label.text() == "Öffnen"
+    let start = o.at("current_folder") ?? { assert false; return }
+    let .Bytes { b } = start.plain() else { assert false; return }
+    assert std.bytes.eq(b, std.bytes.of_str("/tmp/Bilder ü\0"))
+    assert o.at("filters").is_some()
+    let many = o.at("multiple") ?? { assert false; return }
+    assert many.yes() == .Some(true)
+}
+
+test "Linux portal omits empty defaults, relative starting folders and embedded NULs" {
+    for start in ["", "relative", "/tmp/one\0two"] {
+        let o = dbus.wire.table(open_options(false, true, [], "", start))
+        assert o.at("accept_label").is_none() && o.at("current_folder").is_none()
+        assert o.at("filters").is_none()
+        let folder = o.at("directory") ?? { assert false; return }
+        assert folder.yes() == .Some(true)
+    }
+    assert dbus.wire.table(open_options(false, false, [], "Scan\0extra", "")).at("accept_label").is_none()
+}
