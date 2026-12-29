@@ -26,7 +26,13 @@ pub struct App {
     stops: u64 = 0
     turns: u64 = 0
 }
-struct Front { s: App = App {}, presence: Presence = .Visible }
+struct Front {
+    s: App = App {}
+    presence: Presence = .Visible
+    finger: Option<u64> = .None
+    had: Option<u64> = .None
+    back: Option<u64> = .None
+}
 
 fn App.drop_found(mut s: App) { s.drops += 1 }
 fn App.stop(mut s: App) { s.stops += 1 }
@@ -134,4 +140,16 @@ test "a hidden setup stops after the last prompt clears" {
     f.s.finish = true
     f.advance()
     assert f.s.stops == 1 && f.s.screen == .Locked && f.s.locks == 0
+}
+
+test "a prompt interrupts the long press and pending focus restore even if Lock is deferred" {
+    let f = Front { finger: .Some(5), had: .Some(6), back: .Some(7) }
+    f.s.system.asking = .Some(1)
+    f.visible(true)
+    assert f.finger.is_some() && f.had.is_some() && f.back.is_some()
+    f.visible(false)
+    f.advance()
+    assert f.presence == .Deferred && f.s.locks == 0
+    f.visible(true)
+    assert f.finger.is_none() && f.had.is_none() && f.back.is_none()
 }
