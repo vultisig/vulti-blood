@@ -1,0 +1,31 @@
+namespace app
+
+test "iOS selected image is consumed only once on the next visible frame" {
+    let slot = Selection {}
+    assert slot.take().is_none()
+    slot.receive(.Some([1, 2]), true)
+    slot.receive(.Some([3]), true)
+    let .Some(last) = move slot.take() else { assert false; return }
+    assert last.len() == 1 && last[0] == 3
+    assert slot.take().is_none()
+}
+
+test "iOS pending selections expire on hide or failed replacement" {
+    let slot = Selection {}
+    slot.receive(.Some([1]), false)
+    assert slot.take().is_none()
+    slot.receive(.Some([2]), true)
+    slot.clear()
+    assert slot.take().is_none()
+    slot.receive(.Some([3]), true)
+    slot.receive(.None, true)
+    assert slot.take().is_none()
+}
+
+test "iOS scripted Files selection accepts a single component" {
+    assert saved_name(b"test image.png") == .Some("test image.png")
+    assert saved_name(std.bytes.of_str("图.png")) == .Some("图.png")
+    assert saved_name(b"").is_none() && saved_name(b".").is_none() && saved_name(b"..").is_none()
+    assert saved_name(b"../example").is_none() && saved_name(b"/tmp/x").is_none()
+    assert saved_name([65, 0, 66]).is_none() && saved_name([255]).is_none()
+}

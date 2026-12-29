@@ -8,7 +8,7 @@ namespace app
 /// What a person sees and does.
 /// `said`: a message came, and a round of work follows it. `sized`: the room is another.
 struct Front { s: App, background: PhoneBackground = .Visible, said: bool = false, sized: bool = false, edge: ui.Insets = ui.Insets {}, w: f32 = 0.0, h: f32 = 0.0 }
-struct Phone { display: DisplayLease = DisplayLease {}, front: Front, view: ui.ios.Surface<Msg>, kept: u64 }
+struct Phone { selection: Selection = Selection {}, display: DisplayLease = DisplayLease {}, front: Front, view: ui.ios.Surface<Msg>, kept: u64 }
 /// What the layers hold from one event to the next.
 struct Kept {
     media: Option<app.phone_media.Queue> = .None
@@ -226,9 +226,16 @@ fn event_drawing(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: 
     let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns: now }
     let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
     std.hot.with_box_mut<Kept, u32>(at, |mut k: Kept| -> u32 {
-        let (folder, bell, notices) = (k.folder.clone(), k.bell, k.told)
-        if kind == ui.ios.EV_EXTERNAL && (a == PICTURE || a == CHOSEN) { chosen(folder, a, text) }
-        provide { app.device.Folder(folder.clone()), app.device.Guarded(k.keys), app.device.Nowhere, app.device.Png, app.device.Tray(folder.clone()), app.device.Wall, OnPhone(folder.clone(), k.table, k.version.clone(), k.media), app.link.Shelf("$folder/link", "This device") } {
+        let (folder, bell) = (k.folder.clone(), k.bell)
+        let notices = k.told.share()
+        defer std.sync.Shared.release_mutex<Vec<ui_shell.lock_on.Event>>(move notices)
+        if kind == ui.ios.EV_EXTERNAL && (a == PICTURE || a == CHOSEN) {
+            let picked = move chosen(folder, a, text)
+            std.hot.with_box_mut<Phone, ()>(h, |mut d: Phone| {
+                d.selection.receive(std.mem.replace(mut picked, .None), d.front.background == .Visible)
+            })
+        }
+        provide { app.device.Folder(folder.clone()), app.device.Guarded(k.keys), app.device.Nowhere, app.device.Png, app.device.Untouched, app.device.Wall, OnPhone(folder.clone(), k.table, k.version.clone(), k.media), app.link.Shelf("$folder/link", "This device") } {
         provide { Lanes(k.jobs, k.answers, k.late), Told(k.told) } {
             std.hot.with_box_mut<Phone, u32>(h, |mut d: Phone| -> u32 { turn(mut d, h, ev, text, still, bell, notices) })
         } }
@@ -258,7 +265,7 @@ pub fn phone_edges<M>(mut scene: ui.Scene<M>, mut edge: ui.Insets, data: [u8]) -
 
 fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, bell: Option<ui_shell.bell.Bell>, notices: std.sync.Shared<std.sync.Mutex<Vec<ui_shell.lock_on.Event>>>) -> u32 needs { BarMaterial, ui.WindowHost, app.notices.Notices, std.os.Libc, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     d.front.s.now = app.device.Now.seconds()
-    if ev.kind == END { d.front.s.end_app(); return 0 }
+    if ev.kind == END { d.selection.clear(); d.front.s.end_app(); return 0 }
     phone_motion(mut d.view.window, still)
     d.front.s.still = still
     if ev.kind == ui.ios.EV_EXTERNAL {
@@ -285,8 +292,7 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
         // First of all: what comes after this rings again.
         if bell is .Some(b) { b.quiet() }
         d.front.s.heed()
-        // STAND-IN for a picture that is chosen: `drop.png` in the app's folder.
-        if app.device.Panels.dropped() is .Some(b) { say_to(mut d, .Image { bytes: b }); d.front.said = true }
+        if move d.selection.take() is .Some(b) { say_to(mut d, .Image { bytes: move b }); d.front.said = true }
         if std.mem.replace(mut d.front.said, false) || !d.front.s.todo.is_empty() || d.front.s.heeding || std.mem.replace(mut d.front.s.rang, false) || d.front.s.looks() {
             work(mut d.front.s)
             let at = d.front.s.now
@@ -466,13 +472,10 @@ const FOREGROUND: i32 = 5
 /// STAND-INS for the photo picker and for Files, for scripts: a picture is chosen, or the file of that name that the app has saved.
 const PICTURE: i32 = 3
 const CHOSEN: i32 = 4
-fn chosen(folder: str, what: i32, name: [u8]) needs { std.sys.Fs, std.tasks.Tasks, key_shares.Vc, picture.Libm, picture.Libmf } {
-    let bytes = if what == PICTURE { app.device.png_of(try { app.keys.gallery(1, 512)? } catch { _ => return }) ?? return } else {
-        let file = std.text.from_utf8_slice(name) ?? return
-        if file.contains("/") { return }
-        try { std.sys.Fs.read("$folder/saved/$file")? } catch { _ => return }
-    }
-    let _ = try std.sys.Fs.write("$folder/drop.png", bytes)
+fn chosen(folder: str, what: i32, name: [u8]) -> Option<Vec<u8>> needs { std.sys.Fs, std.tasks.Tasks, key_shares.Vc, picture.Libm, picture.Libmf } {
+    if what == PICTURE { return app.device.png_of(try { app.keys.gallery(1, 512)? } catch { _ => return .None }) }
+    let file = saved_name(name) ?? return .None
+    app.device.given_whole("$folder/saved/$file", 1 << 27)
 }
 /// The app went to the background: the vault locks, unless a pair, a share or a sync is under way, which goes on in the time iOS gives
 /// (`lockInBackground`, VultiPhoneApp.swift; `midFlow`, AppModel.swift). From main.m, before `wake`. `bye` is the lock's own first step.
@@ -499,6 +502,7 @@ fn left(h: u64) {
     if h == 0 { return }
     let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 {
         ui.ios.cancel(mut d.view.window)
+        d.selection.clear()
         if d.front.background.leave(d.front.s.in_flow()) { d.kept } else { 0 }
     })
     if at != 0 { std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| queue_lock(k.told)) }

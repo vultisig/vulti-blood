@@ -1,0 +1,27 @@
+namespace app
+
+// The simulator and headless walk deliver an image between events. A frame
+// takes the latest selection exactly once, without polling the filesystem.
+struct Selection { data: Option<Vec<u8>> = .None }
+
+fn Selection.take(mut slot: Selection) -> Option<Vec<u8>> {
+    std.mem.replace(mut slot.data, .None)
+}
+
+fn Selection.clear(mut slot: Selection) {
+    if move slot.take() is .Some(bytes) { let b = move bytes; b.zeroize() }
+}
+
+fn Selection.receive(mut slot: Selection, move data: Option<Vec<u8>>, visible: bool) {
+    slot.clear()
+    slot.data = move data
+    if !visible { slot.clear() }
+}
+
+fn saved_name(name: [u8]) -> Option<str> {
+    if name.is_empty() || name.len() > 255 { return .None }
+    for b in name { if b == 0 || b == 47 { return .None } }
+    let file = std.text.from_utf8_slice(name) ?? return .None
+    if file == "." || file == ".." { return .None }
+    .Some(file)
+}
