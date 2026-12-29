@@ -58,13 +58,12 @@ fn want_picture(mut s: App, k: View, f: vault.entry.FileRef) {
 fn picture_arrived(mut s: App, blob: str) {
     if !s.open.there() { return }
     let again = false
-    for kind in [View.Peek, .Tile, .Gallery] {
+    for kind in [View.Peek, .Tile, .Gallery, .Note] {
         let key = picture_key(kind, blob)
         if s.items.pictures.none.contains(key) {
             s.items.pictures.none.retain { x => x != key }
-            again = true
-        }
-        if s.items.pictures.asked.contains(key) && !s.items.pictures.arrived.contains(key) {
+            if kind == .Note { retry_note_picture(mut s, key) } else { again = true }
+        } else if s.items.pictures.asked.contains(key) && !s.items.pictures.arrived.contains(key) {
             s.items.pictures.arrived.push(move key)
         }
     }
@@ -78,7 +77,9 @@ fn superseded_picture(mut s: App, key: str) -> bool {
     if !s.items.pictures.arrived.contains(key) { return false }
     s.items.pictures.arrived.retain { x => x != key }
     s.items.pictures.asked.retain { x => x != key }
-    if s.open.there() { want_pictures(mut s) }
+    if s.open.there() {
+        if key.starts_with(picture_key(.Note, "")) { retry_note_picture(mut s, key) } else { want_pictures(mut s) }
+    }
     true
 }
 
