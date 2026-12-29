@@ -242,10 +242,12 @@ pub fn start(bell: Option<ui_shell.bell.Bell>) -> Scan needs { Av, ui_shell.cf.S
     let .Some(cls) = delegate_class() else { fail NoCamera.Failed }
     let .Some(delegate) = Av.make(cls) else { fail NoCamera.Failed }
     errdefer delegate.drop()
-    let .Some(came) = ui_shell.wait.Semaphore.new() else { fail NoCamera.Failed }
-    let .Some(noted) = ui_shell.wait.Semaphore.new() else { fail NoCamera.Failed }
-    let .Some(frames) = ui_shell.wait.serial(c"vulti.blood.camera.frames") else { fail NoCamera.Failed }
     if !Av.can_output(session.lend(), output.lend()) { fail NoCamera.Failed }
+    let .Some(came) = ui_shell.wait.Semaphore.new() else { fail NoCamera.Failed }
+    errdefer came.release()
+    let .Some(noted) = ui_shell.wait.Semaphore.new() else { fail NoCamera.Failed }
+    errdefer noted.release()
+    let .Some(frames) = ui_shell.wait.serial(c"vulti.blood.camera.frames") else { fail NoCamera.Failed }
     let box = std.hot.box_new_shared<Look>(Look { text: [0; 8192], len: 0, passkey: false, last: 0.0, came, noted, bell })
     let this = std.ffi.Ptr.from_raw<u8>(delegate.lend().raw)
     objc.with_receiver<()>(this) { id =>
@@ -347,11 +349,14 @@ pub fn Scan.preview_view(s: Scan) -> ui_shell.cf.Own needs { Av, ui_shell.cf.Sys
 
 /// Ends the camera and wipes a code nobody took. Not on the main thread, as `start`.
 pub fn Scan.stop(move s: Scan) needs { Av, ui_shell.cf.Sys, ui_shell.wait.Dispatch } {
-    let Scan { session, output, delegate, box, frames, .. } = s
+    let Scan { session, output, delegate, box, frames, came, noted } = s
     Av.stop(session.lend())
     Av.hear(output.lend(), .None, .None)
     // A frame that was on its way is through before its object and its box go.
     frames.drained()
+    frames.release()
+    came.release()
+    noted.release()
     if std.hot.try_box_take<Look>(box) is .Some(k) {
         std.mem.volatile_zero(mut k.text)
         let _ = std.hot.try_box_put<Look>(box, move k)

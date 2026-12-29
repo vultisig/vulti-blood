@@ -64,13 +64,20 @@ fn scan_pending(slot: u64) -> bool {
     }
 }
 
+// The screen can leave while this task waits to run, or during the
+// permission dialog. Neither case should start a capture session.
+fn scan_ready(slot: u64) -> bool needs { Av, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime } {
+    if !scan_pending(slot) { return false }
+    if !ask() { scan_deliver(slot, .No); return false }
+    scan_pending(slot)
+}
+
 @target(os: "macos")
 @c_fn("vulti_ios_scan_start")
 pub fn phone_start_worker(slot: u64) {
     provide { std.Unsafe } { provide { Av, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.Runtime, objc.ClassRuntime, objc.DarwinAutoreleasePool, objc.BlockSys, objc.DarwinBlockRuntime, std.os.Libc } {
         objc.with_autorelease_pool() {
-            if !ask() { scan_deliver(slot, .No) }
-            else if scan_pending(slot) {
+            if scan_ready(slot) {
                 // Poll while the scanner is visible. Never retain a window bell past shutdown.
                 let opened: Option<Scan> = try start(.None)
                 match move opened {

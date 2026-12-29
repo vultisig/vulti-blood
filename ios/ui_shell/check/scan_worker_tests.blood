@@ -40,3 +40,41 @@ test "the camera belongs to the visible screen after successful poll" {
     assert phone_result(slot, true) is .Some(.Failed)
     camera.claim().stop()
 }
+
+// An abandoned ticket must never reach the OS permission call.
+fn ask() -> bool { assert false; false }
+
+test "a cancelled queued worker skips the system prompt" {
+    let slot = std.hot.box_new_shared<PendingScan>(PendingScan {})
+    assert phone_result(slot, true).is_none()
+    assert !scan_ready(slot)
+}
+
+// A queue and its signalers must survive until the delegate is detached
+// and its last frame has finished. Record each operation in order.
+@derive(Copy) struct Handle { log: u64, id: u64 }
+struct Look { text: [u8; 4] }
+struct Scan { session: Handle, output: Handle, delegate: Handle, box: u64, frames: Handle, came: Handle, noted: Handle }
+fn Handle.record(h: Handle, n: u64) {
+    std.hot.with_box_mut<u64, ()>(h.log) { mut v => v = v * 10 + n }
+}
+fn Handle.lend(h: Handle) -> Handle { h }
+fn Handle.drop(h: Handle) { h.record(h.id) }
+fn Handle.drained(h: Handle) { h.record(3) }
+fn Handle.release(h: Handle) { h.record(h.id) }
+fn mock_stop(h: Handle) { h.record(1) }
+fn mock_hear(h: Handle, d: Option<Handle>, q: Option<Handle>) {
+    assert d.is_none() && q.is_none()
+    h.record(2)
+}
+test "stop drains the camera queue before releasing the queue and signalers" {
+    let log = std.hot.box_new<u64>(0)
+    let box = std.hot.box_new_shared<Look>(Look { text: [1, 2, 3, 4] })
+    let scan = Scan {
+        session: Handle { log, id: 8 }, output: Handle { log, id: 7 }, delegate: Handle { log, id: 9 }
+        box, frames: Handle { log, id: 4 }, came: Handle { log, id: 5 }, noted: Handle { log, id: 6 }
+    }
+    scan.stop()
+    assert std.hot.try_box_into_inner<u64>(log) == .Some(123456789)
+    assert std.hot.try_box_into_inner<Look>(box).is_none()
+}

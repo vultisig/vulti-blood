@@ -11,7 +11,7 @@ pub shareable extern service Dispatch {
     priv fn semaphore(start: i64) -> Option<Semaphore> = "dispatch_semaphore_create"
     priv fn signal(s: Semaphore) -> i64 = "dispatch_semaphore_signal"
     priv fn wait(s: Semaphore, until: u64) -> i64 = "dispatch_semaphore_wait"
-    priv fn release(s: Semaphore) = "dispatch_release"
+    priv fn release(object: u64) = "dispatch_release"
     priv fn time(from_: u64, plus: i64) -> u64 = "dispatch_time"
     priv fn queue(name: std.ffi.CStr, kind: Option<Queue>) -> Option<Queue> = "dispatch_queue_create"
     priv fn sync(q: Queue, with_: Option<std.ffi.Ptr<u8>>, f: std.ffi.CFn<fn(Option<std.ffi.Ptr<u8>>) -> ()>) = "dispatch_sync_f"
@@ -22,8 +22,7 @@ pub shareable extern service Dispatch {
 
 pub const FOREVER: u64 = 0xFFFF_FFFF_FFFF_FFFF
 
-/// A semaphore at 0. It is never released: a block that comes late must still find it. A few dozen bytes for each
-/// question asked of a person.
+/// A semaphore at 0. Keep it alive when an outstanding block may still signal it.
 pub fn Semaphore.new() -> Option<Semaphore> needs { Dispatch } { Dispatch.semaphore(0) }
 pub fn Semaphore.signal(s: Semaphore) needs { Dispatch } { let _ = Dispatch.signal(s) }
 /// Whether the signal came. `millis` of `FOREVER` waits for it.
@@ -34,8 +33,13 @@ pub fn Semaphore.wait(s: Semaphore, millis: u64) -> bool needs { Dispatch } {
 /// Whether it has come already.
 pub fn Semaphore.came(s: Semaphore) -> bool needs { Dispatch } { Dispatch.wait(s, 0) == 0 }
 
+/// Release only after all waiters and signalers have finished.
+pub fn Semaphore.release(s: Semaphore) needs { Dispatch } { Dispatch.release(s.raw) }
+/// Only for a queue created by serial, never a system queue.
+pub fn Queue.release(q: Queue) needs { Dispatch } { Dispatch.release(q.raw) }
+
 /// A twentieth of a thousandth of a second, for one that waits for another thread's next line. Its semaphore is not kept: nobody signals it.
-pub fn Semaphore.pause(s: Semaphore) needs { Dispatch } { let _ = Dispatch.wait(s, Dispatch.time(0, 50_000)); Dispatch.release(s) }
+pub fn Semaphore.pause(s: Semaphore) needs { Dispatch } { let _ = Dispatch.wait(s, Dispatch.time(0, 50_000)); s.release() }
 
 /// A queue that runs one thing at a time.
 pub fn serial(name: std.ffi.CStr) -> Option<Queue> needs { Dispatch } { Dispatch.queue(name, .None) }
