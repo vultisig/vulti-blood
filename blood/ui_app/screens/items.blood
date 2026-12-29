@@ -27,23 +27,28 @@ fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.
     let (title, name) = app.listing.item_title(it, s.words)
     let kinds = item.KINDS
     let known = item.kind(kinds, it.kind)
-    over(s, mut v, title, c, { mut v => if known.is_some() && it.kind != item.NOTE { bar_button(s, mut v, "edit", s.t("Edit"), "", c.primary, c, .EditEntry) } }) { mut v =>
-        app.look.section(mut v, "head", "", c) { mut v =>
-            v.row("t", ui.Box { min_h: 51.0, align: .Start, pad: ui.Insets.xy(0.0, 10.0) }) { mut v =>
-                v.row("signs", ui.Box { w: .Hug, h: .Fixed { pt: 16.0 }, align: .Center }) { mut v => app.look.row_sign(mut v, item_symbol(it.kind), app.look.BODY, c.primary) }
-                v.col("text", ui.Box { gap: 2.0 }) { mut v =>
-                    v.text_box("one", title, .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.BODY, ui.FACE_BOLD), color: .Some(c.word) }))
-                    app.look.say(mut v, "two", name, app.look.SMALL, ui.FACE_REGULAR, c.dim)
+    let card = it.kind == item.CARD
+    over(s, mut v, if card { name.clone() } else { title.clone() }, c, { mut v => if known.is_some() && it.kind != item.NOTE { bar_button(s, mut v, "edit", s.t("Edit"), "", c.primary, c, .EditEntry) } }) { mut v =>
+        if card { saved_card(s,mut v,e.id,it) }
+        else {
+            app.look.section(mut v, "head", "", c) { mut v =>
+                v.row("t", ui.Box { min_h: 51.0, align: .Start, pad: ui.Insets.xy(0.0, 10.0) }) { mut v =>
+                    v.row("signs", ui.Box { w: .Hug, h: .Fixed { pt: 16.0 }, align: .Center }) { mut v => app.look.row_sign(mut v, item_symbol(it.kind), app.look.BODY, c.primary) }
+                    v.col("text", ui.Box { gap: 2.0 }) { mut v =>
+                        v.text_box("one", title, .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.BODY, ui.FACE_BOLD), color: .Some(c.word) }))
+                        app.look.say(mut v, "two", name, app.look.SMALL, ui.FACE_REGULAR, c.dim)
+                    }
                 }
             }
         }
         if known is .Some(k) {
             let some = false
-            for f in k.fields { if it.fields.get_view(f.key).is_some() { some = true } }
+            for f in k.fields { if (!card || !on_card_face(f.key)) && it.fields.get_view(f.key).is_some() { some = true } }
             if some {
                 titled(mut v, "kind", "", app.system.ssh_says(s, it), c) { mut v =>
                     let first = true
                     for f in k.fields {
+                        if card && on_card_face(f.key) { continue }
                         let x = field_of(it, f.key)
                         defer std.text.zeroize(mut x)
                         if x.is_empty() { continue }
@@ -51,7 +56,14 @@ fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.
                         defer std.text.zeroize(mut shown)
                         if !first { row_rule(mut v, "r-${f.key}", c) }
                         first = false
-                        if f.multiline { lines_row(s, mut v, e.id, f.key, s.t(f.label), shown, f.secret, c) } else { copy_row(s, mut v, e.id, f.key, s.t(f.label), shown, f.secret, c, "••••••••••", if !f.choices.is_empty() && !f.secret { choice_symbol(f.key, x) } else { "" }) }
+                        if f.multiline {
+                            lines_row(s, mut v, e.id, f.key, s.t(f.label), shown, f.secret, c)
+                        } else {
+                            // CVV and PIN get a fixed mask, independent of their actual lengths.
+                            let mask = if card { "••••" } else { "••••••••••" }
+                            let glyph = if !f.choices.is_empty() && !f.secret { choice_symbol(f.key, x) } else { "" }
+                            copy_row(s, mut v, e.id, f.key, s.t(f.label), shown, f.secret, c, mask, glyph)
+                        }
                     }
                 }
             }
@@ -149,7 +161,7 @@ fn item_rows(s: App, mut v: ui.View<Msg>, kind: str, c: app.look.Ink) {
     let kinds = item.KINDS
     let .Some(k) = item.kind(kinds, kind) else { return }
     return_key(mut v, s.can_save(), .Save)
-    if kind == item.CARD { scan_box(s, mut v, .Card, "", c) }
+    if kind == item.CARD { draft_card(s,mut v); scan_box(s, mut v, .Card, "", c) }
     if kind == item.IDENTITY { scan_box(s, mut v, .Id, "", c) }
     if kind == item.WIFI { scan_box(s, mut v, .Wifi, s.t("The code another phone shows to share its Wi-Fi, or the one on a router."), c) }
     if keeps_photos(kind) { photo_form(s, mut v, c) }

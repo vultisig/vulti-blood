@@ -548,7 +548,7 @@ fn ask_delete(s: App, id: str) -> AskBox {
 }
 
 /// How high the Swift's form of a kind is on a Mac.
-fn item_high(kind: str) -> f32 { if kind == item.CARD { 536.0 } else if kind == item.IDENTITY { 535.0 } else if kind == item.WIFI { 425.0 } else if kind == item.SECRET { 542.0 } else { 600.0 } }
+fn item_high(kind: str) -> f32 { if kind == item.CARD { 792.0 } else if kind == item.IDENTITY { 535.0 } else if kind == item.WIFI { 425.0 } else if kind == item.SECRET { 542.0 } else { 600.0 } }
 
 /// `EntryForm` (VaultViews.swift 1241 to 1384): its boxes and rows as a Mac lays them.
 fn login_rows(s: App, mut v: ui.View<Msg>, editing: bool, c: app.look.Ink) {

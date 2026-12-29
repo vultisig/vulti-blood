@@ -208,6 +208,8 @@ pub enum Msg {
     Cancel
     // The detail.
     Reveal { key: str }
+    CardShow
+    CardCopy { key: str }
     Copy { id: str, key: str }
     CopiedOver { n: u64 }
     /// The window's: time to look whether anybody is there; closed; the app is to end; what the system tells.
@@ -1005,11 +1007,17 @@ pub fn App.field_id(s: App, at: u64) -> ui.Id {
     if at < TYPED && s.secure_now(at) { f.child("in") } else { f }
 }
 
-/// Whether the field is drawn as `ui`'s secure one: all but the notes, and an
-/// item's fields that show what is in them.
+/// On iPhone even the visible card fields need a real editor to ask UIKit
+/// for a keyboard. They use the existing cell with its contents shown.
+fn App.card_text_input(s: App, at: u64) -> bool {
+    if at < ITEM || !s.phone_form() || !s.card_edit() { return false }
+    card_at("issuer") == .Some(at) || card_at("cardholder") == .Some(at) || card_at("expiry") == .Some(at)
+}
+
+/// Whether the field is drawn using a secure text cell.
 pub fn App.secure_now(s: App, at: u64) -> bool {
     if s.typed[at].cell.is_none() || s.typed[at].is_held() { return false }
-    if at < ITEM { return true }
+    if at < ITEM || s.card_text_input(at) { return true }
     let .Item { kind, .. } = s.sheet else { return true }
     let kinds = item.KINDS
     if item.kind(kinds, kind) is .Some(k) { if at - ITEM < k.fields.len() { return k.fields[at - ITEM].secret } }
@@ -1306,6 +1314,11 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             defer std.text.zeroize(mut t)
             if s.seen is .Some(cell) { if app.typed.holds(cell, t) { if !s.open.there() && key == "password" { app.items.copied_found(mut s) }; s.reveal = key } else { s.unfit = key } }
         }
+        .CardShow => if s.card_edit() {
+            let at = card_at("number") ?? return
+            if !s.typed[at].is_held() { s.typed[at].shown = !s.typed[at].shown }
+        }
+        .CardCopy { key } => s.draft_card_copy(key,mut c)
         .Copy { id, key } => {
             let t = if id.is_empty() { s.found_value(key) } else if s.entry(id) is .Some(i) { s.value(s.open.contents.entries[i], key) } else { "" }
             defer std.text.zeroize(mut t)

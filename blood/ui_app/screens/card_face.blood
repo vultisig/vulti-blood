@@ -1,0 +1,281 @@
+// The card face is a view over the existing editor or saved item. The full
+// number goes only to the secure text control and the timed clipboard.
+namespace app
+
+fn on_card_face(key: str) -> bool { key == "number" || key == "cardholder" || key == "expiry" }
+fn card_copy_done(s: App,id: str,key: str) -> bool {
+    if id.is_empty() { s.copied == "draft/$key" } else { s.copied == "$id/$key" }
+}
+
+fn card_at(key: str) -> Option<u64> {
+    // CARD_FIELDS order is checked in the card face tests.
+    match key {
+        "issuer" => .Some(ITEM), "network" => .Some(ITEM+1), "cardholder" => .Some(ITEM+2),
+        "number" => .Some(ITEM+3), "expiry" => .Some(ITEM+4), "cvv" => .Some(ITEM+5), _ => .None
+    }
+}
+
+fn App.card_edit(s: App) -> bool {
+    if s.sheet is .Item { kind, .. } { return kind == item.CARD && s.open.there() }
+    false
+}
+
+fn App.draft_card_copy(mut s: App,key: str,mut c: ui.Cmds<Msg>) {
+    if !s.card_edit() || !(key == "number" || key == "cardholder" || key == "expiry" || key == "cvv") { return }
+    let at = card_at(key) ?? return
+    let clip = s.clip ?? return
+    let raw = s.typed[at].text()
+    defer std.text.zeroize(mut raw)
+    if raw.is_empty() { return }
+    if !app.typed.holds(clip,raw) { s.unfit = key.clone(); return }
+    s.unfit = ""
+    c.copy_secret(clip, SECRET_FOR)
+    s.copied = "draft/$key"
+    s.copies += 1
+    c.after(std.time.Duration { ns: COPIED_FOR * 1000000000 },.CopiedOver { n: s.copies })
+}
+
+fn card_ink(rgb: u32) -> ui.Color { ui.Color.from_rgb(rgb,1.0) }
+fn card_network_name(value: str,number: str) -> str {
+    let name = value.trim()
+    if !name.is_empty() { return name.clone() }
+    item.card_network(number) ?? ""
+}
+
+fn card_mask(number: str, brand: str) -> str {
+    let last = last_four(number)
+    let end = if last.is_empty() { "••••" } else { last.clone() }
+    if brand == "Amex" { "•••• •••••• •$end" } else { "•••• •••• •••• $end" }
+}
+
+fn network_mark(mut v: ui.View<Msg>, name: str, ink: ui.Color) {
+    if name.is_empty() {
+        app.look.symbol(mut v,"generic","creditcard",19.0,ink)
+        v.decorative()
+        return
+    }
+    if name == "Visa" {
+        v.canvas_static("visa",ui.Size { w: 60.0,h: 20.0 }) { mut g =>
+            for (x,y,u,b,r,t) in VISA_MARK {
+                g.tri_solid(ui.canvas.Pt.new(x,y),ui.canvas.Pt.new(u,b),ui.canvas.Pt.new(r,t),card_ink(0x1434CB),0)
+            }
+        }
+        v.describe_name(name)
+        return
+    }
+    // Interlocking discs and palette from https://upload.wikimedia.org/wikipedia/commons/2/2a/Mastercard-logo.svg
+    if name == "Mastercard" {
+        v.col("mc",ui.Box { w: .Hug,gap: 1.0,align: .Center }) { mut v =>
+            v.stack("circles",ui.Box.fixed(40.0,24.0)) { mut v =>
+                let _ = v.paint_rect(ui.PaintRect { at: ui.Rect { x: 0.0,y: 0.0,w: 24.0,h: 24.0 },radius: 12.0,fill: card_ink(0xEB001B) })
+                let _ = v.paint_rect(ui.PaintRect { at: ui.Rect { x: 15.0,y: 0.0,w: 24.0,h: 24.0 },radius: 12.0,fill: card_ink(0xF79E1B) })
+                v.canvas_static("overlap",ui.Size { w: 40.0,h: 24.0 }) { mut g =>
+                    let mid = ui.canvas.Pt.new(19.5,12.0)
+                    for side in [-1.0f32,1.0f32] {
+                        for i in 0..12 {
+                            let a = i.to_f32()*0.14928-0.89566
+                            let b = a+0.14928
+                            let p = ui.canvas.Pt.new(19.5+side*(12.0*std.f32.cos(a)-7.5),12.0+12.0*std.f32.sin(a))
+                            let q = ui.canvas.Pt.new(19.5+side*(12.0*std.f32.cos(b)-7.5),12.0+12.0*std.f32.sin(b))
+                            g.tri_solid(mid,p,q,card_ink(0xFF5F00),0)
+                        }
+                    }
+                }
+                v.decorative()
+            }
+            v.text("network",name,v.style(ui.Style { color: .Some(ink),font: ui.Font.sized(10.0,ui.FACE_SEMIBOLD) }))
+        }
+        return
+    }
+    let font = ui.Font.sized(13.0,ui.FACE_BOLD)
+    let text = app.look.fit(mut v,name,font,88.0)
+    v.text("network",text,v.style(ui.Style { font,color: .Some(ink) }))
+    v.describe_name(name)
+}
+
+fn card_copy_msg(id: str,key: str) -> Msg {
+    if id.is_empty() { .CardCopy { key: key.clone() } } else { .Copy { id: id.clone(),key: key.clone() } }
+}
+
+fn card_copy_name(s: App,label: str) -> str {
+    s.words.with("Copy {0}",[app.b.inline(s.words,s.t(label))])
+}
+
+fn card_piece(s: App,mut v: ui.View<Msg>,id: str,key: str,label: str,value: str,wide: f32,ink: ui.Color) {
+    if value.is_empty() || wide < 44.0 { v.spacer(key,.Fixed { pt: wide },.Fixed { pt: 1.0 }); return }
+    let font = ui.Font.sized(13.0,ui.FACE_SEMIBOLD)
+    let text = app.look.fit(mut v,value,font,std.num.max(16.0,wide-24.0))
+    let done = card_copy_done(s,id,key)
+    v.row(key,ui.Box { w: .Fixed { pt: wide },h: .Fixed { pt: 44.0 },gap: 5.0,align: .Center,style: v.style(ui.Style { pressed_opacity: .Some(0.48) }) }) { mut v =>
+        v.text("value",text,v.style(ui.Style { font,color: .Some(ink) }))
+        app.look.symbol(mut v,"copy",if done { "checkmark" } else { "doc.on.doc" },11.0,ink)
+        v.decorative()
+    }
+    v.on_click(card_copy_msg(id,key))
+    v.describe_role(.Button)
+    v.describe_name(card_copy_name(s,label))
+}
+
+fn card_face(s: App,mut v: ui.View<Msg>,id: str,title: str,network: str,holder: str,number: str,expiry: str) {
+    let draft = id.is_empty()
+    let brand = card_network_name(network,number)
+    let at = card_at("number") ?? return
+    let room = if draft { s.sheet_wide()-40.0 } else { s.column() }
+    let w = std.num.clamp(room,160.0,428.0)
+    // Keep the final Notes field in the Mac sheet's tab order at laptop heights.
+    let full = std.num.clamp(w*0.603,173.0,246.0)
+    let high = if draft && !s.words.os.phone() { std.num.clamp(s.h-564.0,144.0,full) } else { full }
+    let compact = high < 166.0
+    let pad = if w < 305.0 { 13.0f32 } else { 20.0f32 }
+    let inner = w-2.0*pad
+    let ink = card_ink(0x281806)
+    let name = if title.trim().is_empty() { s.t("Card") } else { title.trim().clone() }
+    let head = ui.Font.sized(if w < 300.0 { 17.0 } else { 20.0 },ui.FACE_SEMIBOLD)
+    let fitted = app.look.fit(mut v,name,head,std.num.max(44.0,inner-96.0))
+    let cell = if draft { s.typed[at].cell } else { s.seen }
+    let visible = cell.is_some() && (if draft { s.typed[at].shown && !s.typed[at].is_held() } else { s.reveal == "number" })
+    let mask = card_mask(number,brand)
+    let width = inner-44.0
+    // The fixed-width editor needs room for a caret even in read-only mode.
+    // Fit the spaces in grouped numbers, including up to 19 digits.
+    let cols = 19.0f32
+    if visible { if cell is .Some(t) { cols = std.num.max(cols,t.len().to_f32()) } }
+    let size = std.num.clamp((width-4.0)/(cols*0.63),10.0,23.0)
+    let mono = ui.Font.sized(size,ui.FACE_MONO)
+    let style = v.style(ui.Style {
+        gradient: .Some(ui.Gradient { from: card_ink(0xFFDB99),to: card_ink(0xBA8034),vertical: false })
+        radius: 21.0, border_w: 1.0,border: .Some(card_ink(0xEABF7A))
+        shadow_blur: 8.0,shadow_dy: 3.0,shadow_alpha: 0.09
+    })
+    v.col("card",ui.Box { align: .Center }) { mut v =>
+        v.col("face",ui.Box { w: .Fixed { pt: w },min_h: high,style,justify: .SpaceBetween,pad: ui.Insets { left: pad,right: pad,top: if compact { 8.0 } else { 15.0 },bottom: if compact { 4.0 } else { 8.0 } } }) { mut v =>
+            v.row("title",ui.Box { min_h: 39.0,align: .Center }) { mut v =>
+                v.text("issuer",fitted,v.style(ui.Style { font: head,color: .Some(ink) }))
+                v.spacer("space",.Fill,.Fixed { pt: 1.0 })
+                network_mark(mut v,brand,ink)
+            }
+            v.row("number",ui.Box { min_h: 48.0,align: .Center }) { mut v =>
+                if visible {
+                    if cell is .Some(t) {
+                        v.secret_lines("digits",s.t("Number"),t,ui.SecretEditorSpec { width,font: mono,style: v.style(ui.Style { color: .Some(ink),bg: .Some(ui.Color.clear()),border_w: 0.0,pad: ui.Insets.xy(0.0,1.0) }),min_rows: 1u64 },true)
+                    }
+                } else {
+                    v.text_box("masked",mask,.Fixed { pt: width },.Hug,v.style(ui.Style { font: mono,color: .Some(ink) }))
+                }
+                if !number.is_empty() {
+                    app.look.icon_as(mut v,"copy",card_copy_name(s,"Number"),if card_copy_done(s,id,"number") { "checkmark" } else { "doc.on.doc" },ink,.Button,card_copy_msg(id,"number"),"",44.0,15.0,0u8,44.0)
+                }
+            }
+            v.row("bottom",ui.Box { min_h: 44.0,align: .Center }) { mut v =>
+                let exp = if expiry.is_empty() { 0.0f32 } else { 69.0f32 }
+                let show = s.t(if visible { "Hide" } else { "Show" })
+                let font = ui.Font.sized(15.0,ui.FACE_SEMIBOLD)
+                let btn = std.num.max(52.0,v.measure_text(show,font)+12.0)
+                let left = std.num.max(0.0,inner-exp-btn)
+                card_piece(s,mut v,id,"cardholder","Cardholder",holder,left,ink)
+                if exp > 0.0 { card_piece(s,mut v,id,"expiry","Expiry",expiry,exp,ink) }
+                if !number.is_empty() {
+                    let msg = if draft { Msg.CardShow } else { Msg.Reveal { key: "number" } }
+                    v.button_box("show",show,.Fixed { pt: btn },.Fixed { pt: 44.0 },v.style(ui.Style { font,pad: ui.Insets.xy(0.0,12.0),color: .Some(ink),bg: .Some(ui.Color.clear()),pressed_opacity: .Some(0.48) }),move msg)
+                }
+            }
+        }
+    }
+    if on_card_face(s.unfit) || (draft && s.unfit == "cvv") { app.look.hint(mut v,"unfit",s.t(UNFIT),app.look.ink(s.dark)) }
+}
+
+fn App.draft_value(s: App,key: str) -> str {
+    let at = card_at(key) ?? return ""
+    s.typed[at].text()
+}
+fn draft_card(s: App,mut v: ui.View<Msg>) {
+    let issuer = s.draft_value("issuer")
+    let network = s.draft_value("network")
+    let holder = s.draft_value("cardholder")
+    let number = s.draft_value("number")
+    let expiry = s.draft_value("expiry")
+    card_face(s,mut v,"",issuer,network,holder,number,expiry)
+    std.text.zeroize(mut issuer);std.text.zeroize(mut network);std.text.zeroize(mut holder);std.text.zeroize(mut number);std.text.zeroize(mut expiry)
+}
+
+fn saved_card(s: App,mut v: ui.View<Msg>,id: str,it: vault.entry.Item) {
+    let issuer = field_of(it,"issuer")
+    let network = field_of(it,"network")
+    let holder = field_of(it,"cardholder")
+    let number = field_of(it,"number")
+    let expiry = field_of(it,"expiry")
+    card_face(s,mut v,id,if it.title.is_empty() { issuer.clone() } else { it.title.clone() },network,holder,number,expiry)
+    std.text.zeroize(mut issuer);std.text.zeroize(mut network);std.text.zeroize(mut holder);std.text.zeroize(mut number);std.text.zeroize(mut expiry)
+}
+
+// Visa wordmark geometry, Simple Icons v13 (https://cdn.jsdelivr.net/npm/simple-icons@v13/icons/visa.svg).
+// Triangulated once at authoring time. The app never requests remote card art.
+const VISA_MARK: [(f32,f32,f32,f32,f32,f32); 67] = [
+    (10.46, 2.05, 9.84, 1.20, 8.89, 0.72),
+    (2.59, 1.90, 8.36, 0.65, 0.11, 0.65),
+    (0.11, 0.65, 0.00, 1.20, 2.59, 1.90),
+    (12.64, 13.41, 9.80, 19.39, 14.92, 19.39),
+    (12.64, 13.41, 22.78, 0.66, 17.69, 0.65),
+    (8.36, 0.65, 10.46, 2.05, 8.89, 0.72),
+    (4.14, 2.48, 8.36, 0.65, 2.59, 1.90),
+    (22.78, 0.66, 12.64, 13.41, 14.92, 19.39),
+    (5.10, 2.99, 8.36, 0.65, 4.14, 2.48),
+    (9.80, 19.39, 12.64, 13.41, 5.69, 3.69),
+    (5.69, 3.69, 8.36, 0.65, 5.10, 2.99),
+    (10.46, 2.05, 5.69, 3.69, 12.64, 13.41),
+    (10.46, 2.05, 8.36, 0.65, 5.69, 3.69),
+    (40.57, 4.37, 42.91, 5.12, 43.76, 1.14),
+    (36.97, 4.62, 34.97, 1.11, 36.30, 5.18),
+    (33.34, 2.04, 36.30, 5.18, 34.97, 1.11),
+    (36.07, 5.85, 32.10, 3.28, 31.31, 4.78),
+    (36.07, 5.85, 31.31, 4.78, 31.03, 6.51),
+    (36.07, 5.85, 31.20, 7.76, 31.71, 8.83),
+    (36.56, 6.82, 32.45, 9.73, 33.35, 10.48),
+    (31.16, 15.14, 29.91, 14.59, 29.03, 18.69),
+    (40.54, 17.94, 36.86, 15.32, 38.87, 18.89),
+    (36.86, 15.32, 40.54, 17.94, 37.67, 14.51),
+    (37.67, 14.51, 41.80, 16.67, 42.58, 15.10),
+    (37.74, 13.54, 42.58, 15.10, 42.86, 13.28),
+    (37.74, 13.54, 42.36, 11.16, 41.10, 9.64),
+    (41.53, 0.52, 40.57, 4.37, 43.76, 1.14),
+    (34.97, 1.11, 37.49, 4.41, 36.95, 0.52),
+    (32.10, 3.28, 36.30, 5.18, 33.34, 2.04),
+    (36.56, 6.82, 31.71, 8.83, 32.45, 9.73),
+    (31.34, 19.38, 31.16, 15.14, 29.03, 18.69),
+    (38.87, 18.89, 36.26, 15.56, 36.81, 19.48),
+    (41.80, 16.67, 37.67, 14.51, 40.54, 17.94),
+    (37.24, 12.81, 41.10, 9.64, 36.56, 6.82),
+    (39.22, 0.31, 40.57, 4.37, 41.53, 0.52),
+    (38.94, 4.24, 36.95, 0.52, 37.49, 4.41),
+    (36.56, 6.82, 33.35, 10.48, 37.24, 12.81),
+    (31.16, 15.14, 31.34, 19.38, 32.76, 15.60),
+    (34.89, 15.77, 36.81, 19.48, 36.26, 15.56),
+    (40.57, 4.37, 39.22, 0.31, 38.94, 4.24),
+    (34.42, 19.69, 32.76, 15.60, 31.34, 19.38),
+    (36.95, 0.52, 38.94, 4.24, 39.22, 0.31),
+    (32.76, 15.60, 34.42, 19.69, 34.89, 15.77),
+    (37.49, 4.41, 34.97, 1.11, 36.97, 4.62),
+    (36.81, 19.48, 34.89, 15.77, 34.42, 19.69),
+    (32.10, 3.28, 36.07, 5.85, 36.30, 5.18),
+    (36.26, 15.56, 38.87, 18.89, 36.86, 15.32),
+    (31.20, 7.76, 36.07, 5.85, 31.03, 6.51),
+    (42.58, 15.10, 37.74, 13.54, 37.67, 14.51),
+    (31.71, 8.83, 36.56, 6.82, 36.07, 5.85),
+    (42.36, 11.16, 37.74, 13.54, 42.86, 13.28),
+    (37.74, 13.54, 41.10, 9.64, 37.24, 12.81),
+    (51.95, 0.65, 50.70, 1.02, 49.88, 2.03),
+    (49.88, 2.03, 50.11, 12.75, 52.66, 5.72),
+    (50.11, 12.75, 49.88, 2.03, 42.61, 19.39),
+    (42.61, 19.39, 47.70, 19.39, 48.71, 16.59),
+    (54.93, 16.59, 55.52, 19.39, 60.00, 19.39),
+    (52.66, 5.72, 56.09, 0.65, 51.95, 0.65),
+    (51.95, 0.65, 49.88, 2.03, 52.66, 5.72),
+    (48.71, 16.59, 50.11, 12.75, 42.61, 19.39),
+    (54.13, 12.75, 60.00, 19.39, 56.09, 0.65),
+    (56.09, 0.65, 52.66, 5.72, 54.13, 12.75),
+    (54.93, 16.59, 50.11, 12.75, 48.71, 16.59),
+    (60.00, 19.39, 54.13, 12.75, 54.93, 16.59),
+    (50.11, 12.75, 54.93, 16.59, 54.13, 12.75),
+    (24.86, 0.65, 20.85, 19.39, 25.70, 19.39),
+    (25.70, 19.39, 29.71, 0.65, 24.86, 0.65),
+]
