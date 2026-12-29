@@ -26,3 +26,11 @@ test "Linux portal omits empty defaults, relative starting folders and embedded 
     }
     assert dbus.wire.table(open_options(false, false, [], "Scan\0extra", "")).at("accept_label").is_none()
 }
+
+test "abandoned file and save dialogs cancel before connecting to any desktop" {
+    provide { std.sys.Host, std.os.Libc } {
+        let at = linux_shell.ask.Buses {}
+        assert open(at, "", "", false, false, [], "", "", || -> bool { false }) is .Cancelled
+        assert save(at, "", "", "fixture", || -> bool { false }) is .Cancelled
+    }
+}
