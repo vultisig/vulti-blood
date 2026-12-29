@@ -255,16 +255,10 @@ bool vw_reminder_due(int64_t oldest, int64_t now, int64_t last) {
     return (last > now ? 0 : last) < today && today - oldest > 12 * 3600;
 }
 
-static int64_t fired(const wchar_t *path) {
-    int64_t t = 0; DWORD n = 0; HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
-    if (h == INVALID_HANDLE_VALUE) return 0;
-    if (!ReadFile(h, &t, 8, &n, NULL) || n != 8) t = 0;
-    CloseHandle(h); return t;
-}
-static bool now_fired(const wchar_t *path, int64_t t) {
-    DWORD n = 0; HANDLE h = CreateFileW(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (h == INVALID_HANDLE_VALUE) return false;
-    bool ok = WriteFile(h, &t, 8, &n, NULL) && n == 8; CloseHandle(h); return ok;
+static bool now_fired(HANDLE file, int64_t t) {
+    DWORD n = 0;
+    return SetFilePointerEx(file, (LARGE_INTEGER){0}, NULL, FILE_BEGIN)
+        && WriteFile(file, &t, sizeof t, &n, NULL) && n == sizeof t;
 }
 
 static NOTIFYICONDATAW tray(HWND h) { return (NOTIFYICONDATAW){ .cbSize = sizeof(NOTIFYICONDATAW), .hWnd = h, .uID = TRAY }; }
@@ -285,11 +279,24 @@ static void remind(HWND h) {
     int64_t oldest, now = unix_now(); wchar_t words[256], at[600];
     AcquireSRWLockShared(&g_remind_mu); oldest = g_oldest; wcscpy_s(words, 256, g_words); wcscpy_s(at, 600, g_fired_at); ReleaseSRWLockShared(&g_remind_mu);
     if (oldest < 0) { tray_gone(h); return; }
-    // What cannot be noted is not shown: it would come again each minute.
-    if (!*at || !vw_reminder_due(oldest, now, fired(at)) || !now_fired(at, now)) return;
-    if (!g_shown && !tray_there(h)) return;
-    NOTIFYICONDATAW d = tray(h); d.uFlags = NIF_INFO; d.dwInfoFlags = NIIF_INFO; wcscpy_s(d.szInfoTitle, 64, L"Vulti"); wcscpy_s(d.szInfo, 256, words);
-    Shell_NotifyIconW(NIM_MODIFY, &d);
+    if (!*at || !vw_reminder_due(oldest, now, 0)) return;
+    // Hold the marker exclusively from the daily check through Explorer's reply.
+    // A failed attempt can then restore its own marker without undoing another.
+    HANDLE file = CreateFileW(at, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file == INVALID_HANDLE_VALUE) return;
+    int64_t last = 0; DWORD n = 0;
+    if (ReadFile(file, &last, sizeof last, &n, NULL)) {
+        if (n != sizeof last) last = 0;
+        // What cannot be noted is not shown: it would come again each minute.
+        if (vw_reminder_due(oldest, now, last) && (g_shown || tray_there(h)) && now_fired(file, now)) {
+            NOTIFYICONDATAW d = tray(h); d.uFlags = NIF_INFO; d.dwInfoFlags = NIIF_INFO; wcscpy_s(d.szInfoTitle, 64, L"Vulti"); wcscpy_s(d.szInfo, 256, words);
+            if (!Shell_NotifyIconW(NIM_MODIFY, &d)) {
+                (void)now_fired(file, last);
+                tray_gone(h);
+            }
+        }
+    }
+    CloseHandle(file);
 }
 static void bring_window(void) {
     HWND w = FindWindowW(NULL, L"Vulti"); DWORD pid = 0; if (!w) return;
