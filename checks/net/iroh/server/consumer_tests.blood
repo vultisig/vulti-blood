@@ -164,3 +164,61 @@ test "open app errors and replies cross separate QR and sync worker streams" {
         assert hub.close()
     }
 }
+
+/// A synthetic peer stops halfway through the first QR body. Loop
+/// complete frames back through the pump to test the surviving stream
+/// and a second generation using the same names and two slots.
+test "open app errors survive a truncated peer frame and a fresh worker generation" {
+    provide { std.sys.Host, std.sys.Threads.Live } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 2, per_stream: 128, total: 256, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let node = iroh_node.start(2)
+            let b = iroh_node.app_open()
+            defer iroh_node.app_close(b)
+            let h = iroh_node.app_attach(b, node)
+            let .Some(p) = hub.pump(node) else { assert false; return }
+            let stale: Option<iroh_node.Ticket> = .None
+            let prior = 0u64
+            for turn in 0..2 {
+                let .Some(q) = node.reserve_incoming(.Qr) else { assert false; return }
+                let .Some(s) = node.reserve_incoming(.Sync) else { assert false; return }
+                assert p.register(q) && q.offer_incoming() && p.register(s) && s.offer_incoming()
+                let qr = iroh_node.app_accept(b, h, 0)
+                let sync = iroh_node.app_accept(b, h, 1)
+                let .Some(first) = Established.open(hub, b, qr, "qr", false, 2) else { assert false; return }
+                let .Some(second) = Established.open(hub, b, sync, "sync", false, 2) else {
+                    let _ = first.close()
+                    assert false
+                    return
+                }
+                let state = std.sync.Shared.new_mutex<Guest>(Guest { qr: move first, sync: move second })
+                defer { state.release_mutex_with { move g => g.close() } }
+                provide { Paired(state) } {
+                    if turn == 0 {
+                        stale = .Some(q)
+                        prior = qr
+                        assert p.receive(q, [0u8, 0, 0, 4, 123, 34], 1_000_000_000) == .Accepted && p.eof(q)
+                        let end = std.sys.Clock.now().saturating_add(3_000_000_000)
+                        while !app.link.Link.over("qr") && std.sys.Clock.now() < end { std.sys.Clock.sleep(std.time.nanos(100_000)) }
+                        assert app.link.Link.over("qr") && app.link.Link.next("qr", false, 0).is_none()
+                        assert app.link.Link.way("qr") == "" && !send_error("qr", "too late")
+                        assert !p.registered(q) && !app.link.Link.over("sync")
+                    } else {
+                        let .Some(old) = stale else { assert false; return }
+                        assert qr != prior && iroh_node.app_stream(b, prior).is_none()
+                        assert !p.registered(old) && !p.eof(old) && p.registered(q)
+                        assert !app.link.Link.over("qr") && app.link.Link.next("qr", false, 0).is_none()
+                        assert send_error("qr", "fresh QR")
+                        state.with_mutex({ mut g => g.qr.finish() })
+                        assert transfer_frames(p, p, q) && reply_seen("qr", "fresh QR")
+                    }
+                    assert send_error("sync", "sync $turn")
+                    state.with_mutex({ mut g => g.sync.finish() })
+                    assert transfer_frames(p, p, s) && reply_seen("sync", "sync $turn")
+                }
+            }
+            assert node.live()
+        }
+        assert hub.close()
+    }
+}
