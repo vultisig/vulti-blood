@@ -1,0 +1,54 @@
+namespace app
+
+struct SheetTargets { width: f32, dark: bool, enabled: bool }
+
+fn draw_sheet_targets(s: SheetTargets, mut v: ui.View<Msg>) {
+    let c = app.look.ink(s.dark)
+    v.col("test", ui.Box.fill()) { mut v =>
+        sheet_end(mut v, c) { mut v =>
+            ios_sheet_pair(mut v, s.width, "Cancel", "Änderungen an diesem Eintrag speichern", s.enabled, c, .Up)
+        }
+    }
+}
+
+test "iOS sheet actions stay inside the footer with long translations and disabled Save" {
+    for width in [200.0f32, 320.0, 390.0, 470.0] {
+        for dark in [false, true] {
+            for enabled in [true, false] {
+                let scene = ui.Scene.open<Msg>(64, width, SHEET_END)
+                let sh = ui.FakeShell {}
+                let _ = scene.step_with(SheetTargets { width, dark, enabled }, mut sh, ui.OutlineText {}, draw_sheet_targets)
+                let end = ui.key("test").child("end")
+                let left = end.child("cancel")
+                let right = end.child("go")
+                let a = scene.rect_of(left) ?? ui.Rect.zero()
+                let b = scene.rect_of(right) ?? ui.Rect.zero()
+                assert a.x >= 19.99 && b.x + b.w <= width - 19.99
+                assert a.h == 44.0 && a.w >= 44.0 && a.w == b.w && b.h == a.h
+                assert a.y == b.y && a.y >= 1.0 && b.y + b.h <= SHEET_END
+                assert a.x + a.w + 7.99 <= b.x
+                let nodes: Vec<ui.engine.A11yNode> = []
+                let removed: Vec<u64> = []
+                let bytes: Vec<u8> = []
+                let _ = scene.a11y.pack_full(mut nodes, mut removed, mut bytes)
+                let count: u64 = 0
+                for n in nodes {
+                    if n.id != right.bits { continue }
+                    let name = std.text.from_utf8_slice(bytes[n.label_at.to_u64()..(n.label_at + n.label_len).to_u64()]) ?? ""
+                    assert name == "Änderungen an diesem Eintrag speichern"
+                    assert (n.flags & ui.DISABLED == 0) == enabled
+                    count += 1
+                }
+                assert count == 1
+                let .Some(cancel) = scene.control(left) else { assert false; return }
+                assert scene.pick(.Control, a.x + 1.0, a.y + 1.0) == .Some(cancel)
+                if enabled {
+                    let .Some(save) = scene.control(right) else { assert false; return }
+                    assert scene.pick(.Control, b.x + b.w - 1.0, b.y + 43.0) == .Some(save)
+                } else {
+                    assert scene.pick(.Control, b.x + b.w / 2.0, b.y + 22.0).is_none()
+                }
+            }
+        }
+    }
+}

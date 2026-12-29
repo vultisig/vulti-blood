@@ -352,9 +352,22 @@ fn panel(mut v: ui.View<Msg>, name: str, w: f32, c: app.look.Ink, body: |mut ui.
     }
 }
 
+// Keep both actions inside the 20-point side insets and the 8-point gap.
+fn ios_sheet_pair(mut v: ui.View<Msg>, width: f32, cancel: str, go: str, on: bool, c: app.look.Ink, move msg: Msg) {
+    let font = app.look.font(app.look.BODY, ui.FACE_SEMIBOLD)
+    let wanted = std.num.max(v.measure_text(cancel, font), v.measure_text(go, font)) + 24.0
+    let wide = std.num.min(std.num.max(wanted, 66.0), (width - 48.0) / 2.0)
+    app.look.ios_sheet_action(mut v, "cancel", cancel, false, true, c, .Cancel, wide)
+    app.look.ios_sheet_action(mut v, "go", go, true, on, c, move msg, wide)
+}
+
 /// Cancel, and what the sheet is for, which Return presses too (`.confirmationAction`).
 fn sheet_buttons(s: App, mut v: ui.View<Msg>, go: str, on: bool, c: app.look.Ink, move msg: Msg) {
     if on { v.key(.Enter, ui.Mods {}, msg.clone()) }
+    if s.words.os == .Ios {
+        ios_sheet_pair(mut v, s.sheet_wide(), s.t("Cancel"), s.t(go), on, c, move msg)
+        return
+    }
     // Both as wide as the wider.
     let font = app.look.font(app.look.BODY, ui.FACE_REGULAR)
     let wide = std.num.max(v.measure_text(s.t("Cancel"), font), v.measure_text(s.t(go), font)) + 24.0
