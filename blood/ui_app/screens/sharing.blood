@@ -72,7 +72,8 @@ fn switch_row(s: App, mut v: ui.View<Msg>, key: str, one: str, two: str, on: boo
     if two.is_empty() {
         v.stack(key, ui.Box { h: .Fixed { pt: SWITCH_ROW } }) { mut v =>
             if !live { v.describe(ui.DISABLED, "") }
-            toggle(s, mut v, "t", one, on, if live { move msg } else { .Tick }, live)
+            // Virtualized share rows have precomputed heights.
+            toggle(s, mut v, "t", one, on, if live { move msg } else { .Tick }, live, true)
         }
         return
     }

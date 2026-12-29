@@ -214,15 +214,26 @@ fn switch_face(mut v: ui.View<Msg>, on: bool, c: app.look.Ink, live: bool = true
 }
 
 /// A switch, in a form: its row is pressed as a whole; 36 by 16 at the right, as the Mac's small one.
-fn toggle(s: App, mut v: ui.View<Msg>, key: str, label: str, on: bool, move msg: Msg, live: bool = true) {
+fn toggle(s: App, mut v: ui.View<Msg>, key: str, label: str, on: bool, move msg: Msg, live: bool = true, fixed: bool = false) {
     let c = app.look.ink(s.dark)
-    v.stack(key, ui.Box { h: .Fixed { pt: SWITCH_ROW } }) { mut v =>
+    let wrap = s.words.os.phone() && !fixed
+    let row = if wrap { ui.Box { min_h: SWITCH_ROW } } else { ui.Box { h: .Fixed { pt: SWITCH_ROW } } }
+    v.stack(key, row) { mut v =>
         v.button_box("action", label, .Fill, .Fill, v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), radius: 6.0 }), move msg)
         v.describe_switch(on)
-        v.row("face", ui.Box { h: .Fill, gap: 10.0, align: .Center }) { mut v =>
+        let face = if wrap { ui.Box { min_h: SWITCH_ROW, pad: ui.Insets.xy(0.0, 8.0) } } else { ui.Box { h: .Fill } }
+        v.row("face", ui.Box { gap: 10.0, align: .Center, ..face }) { mut v =>
             v.decorative()
-            app.look.say(mut v, "t", label, app.look.BODY, ui.FACE_REGULAR, c.word)
-            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+            if wrap { app.look.wrap(mut v, "t", label, app.look.BODY, c.word) }
+            else {
+                if fixed && s.words.os.phone() {
+                    // Precomputed list rows cannot grow. The full label
+                    // still belongs to the action above the visible face.
+                    let shown = app.look.fit(mut v, label, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.room(56.0))
+                    app.look.say(mut v, "t", shown, app.look.BODY, ui.FACE_REGULAR, c.word)
+                } else { app.look.say(mut v, "t", label, app.look.BODY, ui.FACE_REGULAR, c.word) }
+                v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+            }
             switch_face(mut v, on, c, live)
         }
     }

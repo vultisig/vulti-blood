@@ -1,0 +1,53 @@
+namespace app
+
+const LONG_SWITCH_LABEL: str = "Remember to remind me about passwords saved here that have not yet synced to my other devices"
+
+fn draw_switch_targets(s: App, mut v: ui.View<Msg>) {
+    v.col("form", ui.Box {}) { mut v =>
+        toggle(s, mut v, "long", LONG_SWITCH_LABEL, true, .Tick)
+        toggle(s, mut v, "short", "Numbers", false, .Tick)
+        toggle(s, mut v, "fixed", "Everything", false, .Tick, false, true)
+    }
+}
+
+test "phone switch rows wrap before the track and keep the entire label tappable" {
+    for os in [app.os.Os.Ios, .Android, .Mac, .Linux, .Windows] {
+        for width in [180.0f32, 240.0, 320.0] {
+            let s = App.new(app.words.Words.english())
+            s.words.os = os
+            let scene = ui.Scene.open<Msg>(96, width, 480.0)
+            let sh = ui.FakeShell {}
+            let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_switch_targets)
+            let form = ui.key("form")
+            let row = form.child("long")
+            let action = row.child("action")
+            let hit = scene.rect_of(action) ?? ui.Rect.zero()
+            let short = scene.rect_of(form.child("short")) ?? ui.Rect.zero()
+            let fixed = scene.rect_of(form.child("fixed")) ?? ui.Rect.zero()
+            assert short.h == SWITCH_ROW && fixed.h == SWITCH_ROW
+            if !os.phone() { assert hit.h == SWITCH_ROW; continue }
+            let label = scene.rect_of(row.child("face").child("t")) ?? ui.Rect.zero()
+            let track = scene.rect_of(row.child("face").child("switch")) ?? ui.Rect.zero()
+            assert hit.w == width && hit.h > SWITCH_ROW
+            assert label.w > 0.0 && label.x + label.w <= track.x
+            assert track.w == 36.0 && track.x + track.w <= width
+            assert label.y >= hit.y && label.y + label.h <= hit.y + hit.h
+            assert short.y >= hit.y + hit.h && fixed.y >= short.y + short.h
+            let nodes: Vec<ui.engine.A11yNode> = []
+            let removed: Vec<u64> = []
+            let bytes: Vec<u8> = []
+            let _ = scene.a11y.pack_full(mut nodes, mut removed, mut bytes)
+            let count: u64 = 0
+            for n in nodes {
+                if n.id != action.bits { continue }
+                let name = std.text.from_utf8_slice(bytes[n.label_at.to_u64()..(n.label_at + n.label_len).to_u64()]) ?? ""
+                assert n.role == 9 && (n.flags & ui.CHECKED) != 0 && name == LONG_SWITCH_LABEL
+                count += 1
+            }
+            assert count == 1
+            let .Some(button) = scene.control(action) else { assert false; return }
+            assert scene.pick(.Control, 1.0, hit.y + 1.0) == .Some(button)
+            assert scene.pick(.Control, width - 1.0, hit.y + hit.h - 1.0) == .Some(button)
+        }
+    }
+}
