@@ -24,6 +24,9 @@ for method in event deadline expire; do
     grep -F "pub fn Connection.$method(" quic/fixture.blood > fake
     cmp api fake
 done
+grep -F "pub fn Endpoint.with<R>(" "$root/blood/net/iroh/quic/endpoint.blood" > api
+grep -F "pub fn Endpoint.with<R>(" quic/fixture.blood > fake
+cmp api fake
 for variant in Opened Readable Writable Closed; do
     grep -F "    $variant {" "$root/blood/net/iroh/quic/connection.blood" > api
     grep -F "    $variant {" quic/fixture.blood > fake
