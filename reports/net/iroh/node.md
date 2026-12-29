@@ -1372,3 +1372,32 @@ The debug trace recorded nine localhost binds, four successful sends,
 four successful receives, the expected single failed send and no
 connect calls. The real bquic source graph passed separately. These
 tests leave live negotiation, identity and app activation untouched.
+
+## Framed app streams
+
+Use iroh_stream.send_frame and iroh_stream.receive_frame with an existing
+app registry and stream handle. Pass opaque frame bytes, with one reader
+per stream and app tasks separate from the transport owner. The sender
+reserves a whole frame through one app write so a concurrent writer cannot
+interleave the four-byte big-endian header and body. Large frames can
+cross many pump turns. The receiver waits for exactly the advertised
+body and rejects lengths above Road's 1 MiB cap before allocating.
+
+An empty frame differs from EOF. EOF on a boundary leaves the write
+half available for a reply. A truncated header or body, overlong input,
+failed read or failed write ends that stream. An oversized local frame
+is rejected before writing. Temporary send buffers and incomplete
+receive buffers are cleared before returning. Callers own returned bytes.
+
+The dual worker case sends a data frame and an empty frame together,
+then replies after EOF. The opt-in --server harness stages the existing
+Road buffer, limit and frame parser in its temporary workspace so the
+same received bytes must parse through both implementations. No Road
+backend is started. A one-byte queue forces repeated short reads and
+fragmented output. Additional cases exercise incomplete headers, missing
+body bytes, raw-frame flags, oversized lengths and capacity recovery.
+
+Patched Linux Blood 0.0.25 passed 8/8 worker cases in debug and release
+and checked the real bquic graph. The trace showed the paired 11-byte
+request and 6-byte reply on localhost. The underlying QUIC owners remain
+synthetic, with no negotiation or default app activation.

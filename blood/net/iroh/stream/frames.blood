@@ -1,0 +1,57 @@
+/// Road-compatible framing over an existing app stream. The caller
+/// supplies opaque frame bytes and serializes reads per stream. These
+/// calls may block. Run them outside the socket owner's event loop.
+namespace iroh_stream
+
+pub const MAX_FRAME: u64 = 1 << 20
+
+pub enum FrameRead {
+    Frame { bytes: Vec<u8> }
+    End
+    Truncated
+    TooLarge
+    Failed
+}
+
+/// One queue write keeps the header and body together even when the
+/// pump must split a large frame. A failed write may have sent a prefix.
+pub fn send_frame(b: u64, conn: u64, frame: [u8]) -> bool needs { iroh_node.Worker, std.sys.Clock } {
+    if frame.len() > MAX_FRAME || iroh_node.app_stream(b, conn).is_none() { return false }
+    let whole: Vec<u8> = Vec.with_capacity(4 + frame.len())
+    whole.push_u32_be(frame.len().to_u32())
+    whole.push_bytes(frame)
+    let sent = iroh_node.app_write(b, conn, whole)
+    whole.zeroize()
+    if !sent { iroh_node.app_end(b, conn) }
+    sent
+}
+
+/// Return the count on EOF, or None on failure.
+priv fn fill_frame(b: u64, conn: u64, mut into: [u8]) -> Option<u64> needs { iroh_node.Worker, std.sys.Clock } {
+    let at = 0u64
+    while at < into.len() {
+        let n = iroh_node.app_read(b, conn, mut into[at..])
+        if n < 0 || n.to_u64() > into.len() - at { return .None }
+        if n == 0 { break }
+        at += n.to_u64()
+    }
+    .Some(at)
+}
+
+/// EOF between frames leaves the write half open. Invalid lengths,
+/// partial frames and read errors retire this stream, not its node.
+pub fn receive_frame(b: u64, conn: u64) -> FrameRead needs { iroh_node.Worker, std.sys.Clock } {
+    if iroh_node.app_stream(b, conn).is_none() { return .Failed }
+    let header: [u8; 4] = [0; 4]
+    let .Some(count) = fill_frame(b, conn, mut header) else { iroh_node.app_end(b, conn); return .Failed }
+    if count == 0 { return .End }
+    if count != 4 { iroh_node.app_end(b, conn); return .Truncated }
+    let len = std.bytes.load_u32_be(header, 0).to_u64()
+    if len > MAX_FRAME { iroh_node.app_end(b, conn); return .TooLarge }
+    let bytes: Vec<u8> = Vec.filled<u8>(len, 0)
+    let got = fill_frame(b, conn, mut bytes)
+    if got == .Some(len) { return .Frame { bytes: move bytes } }
+    bytes.zeroize()
+    iroh_node.app_end(b, conn)
+    if got.is_none() { .Failed } else { .Truncated }
+}
