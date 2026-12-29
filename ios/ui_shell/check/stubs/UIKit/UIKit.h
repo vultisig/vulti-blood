@@ -79,7 +79,11 @@ typedef NS_ENUM(NSInteger, UIScrollViewContentInsetAdjustmentBehavior) { UIScrol
 @property UIScrollViewContentInsetAdjustmentBehavior contentInsetAdjustmentBehavior; @property(readonly) UIPanGestureRecognizer *panGestureRecognizer; @property(readonly, getter=isDecelerating) BOOL decelerating;
 - (void)setContentOffset:(CGPoint)p animated:(BOOL)a;
 @end
+@interface UIAccessibilityCustomAction : NSObject
+- (instancetype)initWithName:(NSString *)name target:(id)target selector:(SEL)selector;
+@end
 @interface UIAccessibilityElement : UIResponder
+@property(copy) NSArray<UIAccessibilityCustomAction *> *accessibilityCustomActions;
 - (instancetype)initWithAccessibilityContainer:(id)c;
 @property(weak) id accessibilityContainer; @property(strong) NSString *accessibilityLabel, *accessibilityValue; @property UIAccessibilityTraits accessibilityTraits; @property CGRect accessibilityFrameInContainerSpace;
 @end

@@ -126,6 +126,7 @@ extern NSRunLoopMode const NSRunLoopCommonModes;
 @end
 @interface NSRunLoop : NSObject @property(class, readonly) NSRunLoop *mainRunLoop; @end
 @interface NSLocale : NSObject @property(class, readonly) NSArray<NSString *> *preferredLanguages; @end
+#define NSLocalizedString(key, comment) (key)
 @interface NSBundle : NSObject @property(class, readonly) NSBundle *mainBundle; @property(readonly) NSString *resourcePath; @property(readonly) NSString *bundleIdentifier; @property(readonly) NSDictionary<NSString *, id> *infoDictionary; @end
 NSString *NSHomeDirectory(void);
 void NSLog(NSString *f, ...);
