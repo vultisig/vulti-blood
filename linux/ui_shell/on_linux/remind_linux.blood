@@ -22,9 +22,36 @@ fn is_due(oldest: i64, now: i64, fired: i64, today: i64) -> bool {
 
 fn number(path: str) -> i64 needs { std.sys.Fs } { try { std.text.parse_i64(std.sys.Fs.read_text(path)?.trim())? } catch { _ => 0 } }
 
-/// What waits, for the next looks; none: nothing does.
-pub fn keep(own: str, oldest: Option<i64>, body: str) needs { std.sys.Fs, std.os.Libc } {
-    if oldest is .Some(t) { let _ = try std.os.save_atomic("$own/reminder", std.bytes.of_str("$t\n$body")) } else { let _ = try std.sys.Fs.remove("$own/reminder") }
+/// A pending write carries only the time and the notification words. An empty
+/// value withdraws an older reminder. The newest request replaces any failed one.
+pub struct Notices {
+    posted: linux_shell.notice.Posted = linux_shell.notice.Posted {}
+    pending: Option<str> = .None
+    accepted: i64 = 0
+}
+
+fn flush(mut n: Notices, own: str) -> bool needs { std.sys.Fs, std.os.Libc } {
+    let .Some(text) = n.pending else { return true }
+    let path = "$own/reminder"
+    let ok = if text.is_empty() {
+        (try std.sys.Fs.remove(path)) is .Ok(_) || (try { !std.sys.Fs.exists(path)? } catch { _ => false })
+    } else { (try std.os.save_atomic(path, std.bytes.of_str(text))) is .Ok(_) }
+    if ok { n.pending = .None }
+    ok
+}
+
+/// The screen reports changes. A failed write retries on the session's existing
+/// minute check, never on a redraw or a repeated identical request.
+pub fn schedule(own: str, buses: linux_shell.ask.Buses, shown: std.sync.Shared<std.sync.Mutex<Notices>>, now: i64, oldest: Option<i64>, body: str) -> bool needs { std.sys.Fs, std.sys.Clock, std.os.Libc, std.sys.Net } {
+    let value = if oldest is .Some(t) { "$t\n$body" } else { "" }
+    let changed = shown.with_mutex(|mut n: Notices| -> bool {
+        if n.pending is .Some(old) && old == value { return false }
+        n.pending = .Some(value.clone())
+        true
+    })
+    if !changed { return false }
+    look(own, buses, shown, now)
+    shown.with_mutex({ mut n => n.pending.is_none() })
 }
 
 /// The app's two callers and --remind can overlap. Lock a stable file, never
@@ -36,8 +63,14 @@ fn turn(own: str) -> Option<std.os.Fd> needs { std.sys.Fs, std.os.Libc } {
     .None
 }
 
+/// Honor the saved preference even when an earlier withdrawal could not be written.
+fn enabled(own: str) -> bool needs { std.sys.Fs } {
+    try { !std.sys.Fs.exists("$own/${app.inbox.REMIND_OFF}")? } catch { _ => false }
+}
+
 /// The words, if it is time for them. Only an accepted notice counts.
 fn time_for(own: str, now: i64) -> Option<str> needs { std.sys.Fs, std.sys.Clock, std.os.Libc } {
+    if !enabled(own) { return .None }
     let text = std.sys.Fs.read_text("$own/reminder") catch { _ => return .None }
     let cut = text.find("\n") catch { _ => return .None }
     let oldest = std.text.parse_i64(text[0..cut]) catch { _ => return .None }
@@ -51,34 +84,45 @@ fn fired(own: str, now: i64) needs { std.os.Libc } {
 
 /// Check and retire a notification together. A later notification must
 /// survive an earlier click or dismissal, including after a daemon restart.
-pub fn heard(shown: std.sync.Shared<std.sync.Mutex<linux_shell.notice.Posted>>, m: dbus.wire.Message) -> Option<linux_shell.notice.Heard> {
-    shown.with_mutex(|mut n: linux_shell.notice.Posted| -> Option<linux_shell.notice.Heard> {
-        if m.from != n.owner { return .None }
-        let event = linux_shell.notice.meaning(m, n.id)
-        if event.is_some() { n = linux_shell.notice.Posted {} }
+pub fn heard(shown: std.sync.Shared<std.sync.Mutex<Notices>>, m: dbus.wire.Message) -> Option<linux_shell.notice.Heard> {
+    shown.with_mutex(|mut n: Notices| -> Option<linux_shell.notice.Heard> {
+        if m.from != n.posted.owner { return .None }
+        let event = linux_shell.notice.meaning(m, n.posted.id)
+        if event.is_some() { n.posted = linux_shell.notice.Posted {} }
         event
     })
 }
 
 /// A look by the running app. `shown`: the notification that stands.
-pub fn look(own: str, buses: linux_shell.ask.Buses, shown: std.sync.Shared<std.sync.Mutex<linux_shell.notice.Posted>>, now: i64) needs { std.sys.Fs, std.sys.Clock, std.os.Libc, std.sys.Net } {
+pub fn look(own: str, buses: linux_shell.ask.Buses, shown: std.sync.Shared<std.sync.Mutex<Notices>>, now: i64) needs { std.sys.Fs, std.sys.Clock, std.os.Libc, std.sys.Net } {
     let .Some(fd) = move turn(own) else { return }
     defer std.os.close_quiet(move fd)
-    let waits = try { std.sys.Fs.exists("$own/reminder")? } catch { _ => false }
-    let had = shown.with_mutex(|mut n: linux_shell.notice.Posted| -> linux_shell.notice.Posted { n.clone() })
+    let (ready, had, accepted) = shown.with_mutex(|mut n: Notices| -> (bool, linux_shell.notice.Posted, i64) {
+        (flush(mut n, own), n.posted.clone(), n.accepted)
+    })
+    let waits = enabled(own) && (try { std.sys.Fs.exists("$own/reminder")? } catch { _ => false })
+    // Never act on stale words or repeat an accepted notice if the disk fills.
+    if waits && !ready { return }
+    if waits && accepted != 0 && accepted >= ten(now) && accepted <= now {
+        // Repair a missed stamp under the same lock, never displace a later one.
+        if number("$own/reminder.fired") < accepted { fired(own, accepted) }
+        return
+    }
     let words = if waits { time_for(own, now) } else { Option<str>.None }
     if words.is_none() && (waits || had.id == 0) { return }
     let .Some(b) = move linux_shell.ask.bus(buses, .Session) else { return }
     if words is .Some(w) {
+        // A new request may have arrived while connecting to the bus.
+        if !enabled(own) || shown.with_mutex({ mut n => n.pending.is_some() }) { b.close(); return }
         let posted = linux_shell.notice.post(mut b, had, app.host_linux.ENTRY, "Vulti", w, "Open Vulti")
         b.close()
         if posted.id == 0 { return }
-        shown.with_mutex { mut s => s = posted.clone() }
+        shown.with_mutex { mut s => s.posted = posted.clone(); s.accepted = now }
         fired(own, now)
     } else {
         let gone = linux_shell.notice.dismiss(mut b, had)
         b.close()
-        if gone { shown.with_mutex { mut s => s = linux_shell.notice.Posted {} } }
+        if gone { shown.with_mutex { mut s => s.posted = linux_shell.notice.Posted {} } }
     }
 }
 
@@ -134,13 +178,13 @@ test "an unavailable notification bus leaves today's reminder due for either cal
         let own = dir.path()
         let buses = linux_shell.ask.Buses { session: "unix:path=$own/absent" }
         let now = ten(1700000000)
-        let shown = std.sync.Shared.new_mutex<linux_shell.notice.Posted>(linux_shell.notice.Posted { id: 7, owner: ":1.3" })
-        defer std.sync.Shared.release_mutex<linux_shell.notice.Posted>(move shown)
-        keep(own, .Some(now - OLD - 1), "waiting")
+        let shown = std.sync.Shared.new_mutex<Notices>(Notices { posted: linux_shell.notice.Posted { id: 7, owner: ":1.3" } })
+        defer std.sync.Shared.release_mutex<Notices>(move shown)
+        assert schedule(own, buses, shown, now, .Some(now - OLD - 1), "waiting")
         fired(own, now - DAY)
         look(own, buses, shown, now)
         assert number("$own/reminder.fired") == now - DAY
-        assert shown.with_mutex({ mut n => n.id }) == 7
+        assert shown.with_mutex({ mut n => n.posted.id }) == 7
         if move announce(own, buses, now) is .Some(pair) { let (b, _) = move pair; b.close(); assert false }
         assert time_for(own, now) == .Some("waiting")
         fired(own, now)
@@ -163,8 +207,8 @@ test "only one caller has the turn, even as reminder.fired is replaced" {
 }
 
 test "a reused notification number from another daemon cannot retire the current reminder" {
-    let shown = std.sync.Shared.new_mutex<linux_shell.notice.Posted>(linux_shell.notice.Posted { id: 7, owner: ":1.3" })
-    defer std.sync.Shared.release_mutex<linux_shell.notice.Posted>(move shown)
+    let shown = std.sync.Shared.new_mutex<Notices>(Notices { posted: linux_shell.notice.Posted { id: 7, owner: ":1.3" } })
+    defer std.sync.Shared.release_mutex<Notices>(move shown)
     let m = dbus.wire.Message { from: ":1.2", interface: "org.freedesktop.Notifications", member: "NotificationClosed", body: [.U32 { v: 7 }] }
     assert heard(shown, m).is_none()
     m.from = ":1.3"
@@ -173,4 +217,46 @@ test "a reused notification number from another daemon cannot retire the current
     m.body = [.U32 { v: 7 }]
     assert heard(shown, m) == .Some(.Closed)
     assert heard(shown, m).is_none()
+}
+
+test "a failed reminder write waits for the minute check and newer withdrawals take priority" {
+    provide { std.sys.Host, std.os.Libc } {
+        let dir = std.r#test.TempDir.new_in("/tmp", "remind-later")?
+        defer dir.close_quiet()
+        let own = dir.path()
+        let buses = linux_shell.ask.Buses { session: "unix:path=$own/absent" }
+        let shown = std.sync.Shared.new_mutex<Notices>(Notices {})
+        defer std.sync.Shared.release_mutex<Notices>(move shown)
+        let now = ten(1700000000)
+        let oldest = now - OLD - 100
+        let path = "$own/reminder"
+        std.sys.Fs.make_dir_all(path)?
+        assert !schedule(own, buses, shown, now, .Some(oldest), "first")
+        std.sys.Fs.remove_tree(path)?
+        for _ in 0..10 { assert !schedule(own, buses, shown, now, .Some(oldest), "first") }
+        assert !std.sys.Fs.exists(path)?
+        look(own, buses, shown, now + 60)
+        assert time_for(own, now + 60) == .Some("first")
+        let .Some(fd) = move turn(own) else { assert false; return }
+        assert !schedule(own, buses, shown, now + 61, .Some(oldest), "later")
+        assert !schedule(own, buses, shown, now + 62, .None, "")
+        std.os.close_quiet(move fd)
+        look(own, buses, shown, now + 120)
+        assert !std.sys.Fs.exists(path)?
+        assert schedule(own, buses, shown, now + 121, .None, "")
+    }
+}
+
+test "the Linux off preference suppresses a stale reminder for the app and the daily helper" {
+    provide { std.sys.Host, std.os.Libc } {
+        let dir = std.r#test.TempDir.new_in("/tmp", "remind-off")?
+        defer dir.close_quiet()
+        let own = dir.path()
+        let now = ten(1700000000)
+        std.sys.Fs.write("$own/reminder", std.bytes.of_str("${now - OLD - 1}\nwaiting"))?
+        assert time_for(own, now) == .Some("waiting")
+        std.sys.Fs.make_dir_all("$own/main")?
+        std.sys.Fs.write("$own/${app.inbox.REMIND_OFF}", [])?
+        assert time_for(own, now).is_none()
+    }
 }

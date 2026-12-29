@@ -6,7 +6,7 @@ namespace app
 
 struct Heard { events: Vec<ui_shell.lock_on.Event> = [], over: bool = false }
 
-struct Ears { at: linux_shell.ask.Buses, which: linux_shell.ask.Which, heard: std.sync.Shared<std.sync.Mutex<Heard>>, bell: Option<ui_shell.bell.Bell>, own: str, shown: std.sync.Shared<std.sync.Mutex<linux_shell.notice.Posted>> }
+struct Ears { at: linux_shell.ask.Buses, which: linux_shell.ask.Which, heard: std.sync.Shared<std.sync.Mutex<Heard>>, bell: Option<ui_shell.bell.Bell>, own: str, shown: std.sync.Shared<std.sync.Mutex<app.remind_linux.Notices>> }
 
 shareable extern service Look {
     priv fn set_look(bits: u64) -> u64 = "blood_linux_set_look"
@@ -45,7 +45,7 @@ fn hear(move e: Ears) needs { std.sys.Fs, app.once_linux.Again, std.os.Libc, std
         }
     }
     std.sync.Shared.release_mutex<Heard>(move heard)
-    std.sync.Shared.release_mutex<linux_shell.notice.Posted>(move shown)
+    std.sync.Shared.release_mutex<app.remind_linux.Notices>(move shown)
 }
 fn tell_look(dark: Option<bool>) needs { Look } { if dark is .Some(d) { let _ = Look.set_look(if d { 1 } else { 0 }) } }
 
@@ -63,11 +63,11 @@ fn watched(bell: Option<ui_shell.bell.Bell>, folder: str, live_web: bool = false
         if !at.res.is_empty() { let _ = Look.set_symbols(std.bytes.of_str("${at.res}/symbols.otf")) }
         let own = if folder.is_empty() { at.own.clone() } else { folder.clone() }
         let heard = std.sync.Shared.new_mutex<Heard>(Heard {})
-        let shown = std.sync.Shared.new_mutex<linux_shell.notice.Posted>(linux_shell.notice.Posted {})
+        let shown = std.sync.Shared.new_mutex<app.remind_linux.Notices>(app.remind_linux.Notices {})
         for which in [linux_shell.ask.Which.System, .Session] {
             match move std.sys.Thread.spawn(Ears { at: at.buses.clone(), which, heard: heard.share(), bell, own: own.clone(), shown: shown.share() }, std.sys.Thread.Options { name: .Some("vulti-ears") }, { move e => hear(move e) }) {
                 .Ok(t) => app.host_linux.on_its_own(move t)
-                .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; let Ears { heard, shown, .. } = move arg; std.sync.Shared.release_mutex<Heard>(move heard); std.sync.Shared.release_mutex<linux_shell.notice.Posted>(move shown) }
+                .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; let Ears { heard, shown, .. } = move arg; std.sync.Shared.release_mutex<Heard>(move heard); std.sync.Shared.release_mutex<app.remind_linux.Notices>(move shown) }
             }
         }
         let desk = std.sync.Shared.new_mutex<app.host_linux.Desk>(app.host_linux.Desk {})
@@ -102,7 +102,7 @@ fn watched(bell: Option<ui_shell.bell.Bell>, folder: str, live_web: bool = false
         std.sync.Shared.release_mutex<bool>(move ended)
         std.sync.Shared.with_mutex<Heard, ()>(heard, |mut h: Heard| { h.over = true })
         std.sync.Shared.release_mutex<Heard>(move heard)
-        std.sync.Shared.release_mutex<linux_shell.notice.Posted>(move shown)
+        std.sync.Shared.release_mutex<app.remind_linux.Notices>(move shown)
         // The threads end with it, but for one whose dialog stands open: that one ends with the program.
         line.with({ c => std.sync.Channel.close(c) })
         app.host_linux.let_go(move line, move desk)
