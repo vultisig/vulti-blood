@@ -8,8 +8,10 @@ compiler=${1:?provide the local Blood compiler checkout}
 shift
 app=0
 relay=0
+consumer=0
 loop=0
-if [ "${1:-}" = --relay ]; then relay=1; app=1; shift
+if [ "${1:-}" = --consumer ]; then consumer=1; relay=1; app=1; shift
+elif [ "${1:-}" = --relay ]; then relay=1; app=1; shift
 elif [ "${1:-}" = --loopback ]; then loop=1; app=1; shift
 elif [ "${1:-}" = --app ]; then app=1; shift; fi
 if [ "$#" -gt 1 ]; then exit 2; fi
@@ -82,6 +84,27 @@ if [ "$relay" = 1 ]; then
         -e '/^            assert n.faults/i\            assert path.up > 0 \&\& path.down > 0\n            assert guest.way("local-only") == "relay" \&\& host.way("local-only") == "relay"' "$q/app_bridge_tests.blood"
     grep -qF 'advance_relay(mut path, mut n)' "$q/app_bridge_tests.blood"
     grep -qF 'assert path.up > 0 && path.down > 0' "$q/app_bridge_tests.blood"
+fi
+if [ "$consumer" = 1 ]; then
+    # Use the same unmodified app slice as the worker consumer harness.
+    # Replace only the synthetic payload calls in the relay bridge.
+    bash "$here/../server/consumer.sh" "$root" --packages
+    sed -i 's#"pkg/verify"#"pkg/verify", "app", "key_shares"#' workspace.blood
+    sed -i 's#^    test_deps: \[#    test_deps: [Dep { name: "app", source: .Path { path: "../../../../app" }, caps: [] }, #' "$q/package.blood"
+    cp "$here/open_messages.blood" "$q/app_open_messages_tests.blood"
+    case_name="app open errors cross QUIC and relay packets in both directions"
+    sed -i -E \
+        -e "s/^test .*/test \"$case_name\" {/" \
+        -e 's/let [.]Some\((guest|host)\) =/let .Some(\1_owner) =/' \
+        -e 's/defer \{ let _ = (guest|host)[.]close\(\) \}/let \1 = std.sync.Shared.new_mutex<bquic.iroh_server.Established>(move \1_owner)\n            defer { \1.release_mutex_with { move side => { let _ = side.close() } } }/' \
+        -e 's/assert guest.send\(.*/provide { OpenFrames(guest) } { assert send_open_error(false, "A") }/' \
+        -e 's/assert host.send\(.*/provide { OpenFrames(host) } { assert send_open_error(true, "B") }/' \
+        -e 's/(guest|host)[.]finish\(\)/\1.with_mutex({ mut side => side.finish() })/' \
+        -e 's/assert app_reply\(mut host,.*/provide { OpenFrames(host) } { assert read_open_error(true, "A") }/' \
+        -e 's/assert app_reply\(mut guest,.*/provide { OpenFrames(guest) } { assert read_open_error(false, "B") }/' \
+        -e '/assert guest.way\(/d' "$q/app_bridge_tests.blood"
+    test "$(grep -c 'assert send_open_error(' "$q/app_bridge_tests.blood")" = 2
+    test "$(grep -c 'assert read_open_error(' "$q/app_bridge_tests.blood")" = 2
 fi
 blood test bquic -k "$case_name" "$@" </dev/null 2>&1 | tee result
 grep -q 'picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0' result

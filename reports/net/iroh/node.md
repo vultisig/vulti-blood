@@ -1763,3 +1763,25 @@ Automatic reconnection and provider startup are outside this check.
 
 Patched Linux Blood 0.0.25 passed both consumer cases in native
 debug and release. No IPv4 or IPv6 socket calls occurred.
+
+## Open app messages over established QUIC and relay packets
+
+Run bash checks/net/iroh/endpoint/offline.sh /workspace/blood --consumer
+with or without --release. This combines the existing in-memory relay
+fixture with the same app declarations as stream/run.sh --consumer.
+The test Link layer routes both sides to native Established workers.
+
+After the original bquic TestNet connects, each side builds a distinct
+synthetic open error with Channel.send_open. Both messages and FIN
+travel through the app streams, real QUIC client and server, and the
+simulated relay forwarding hop. Each side reads the other message
+through Link.next, parses the reason with app.link.read and observes
+the terminal state through Link.over. Both check the supplied relay
+route and the guest checks Channel.turned.
+
+The focused case passed once per native mode on patched Linux Blood
+0.0.25. Both traces recorded zero IP socket calls. The app declarations,
+worker copies and vendored sources matched their originals after
+accounting for the temporary package namespaces. This exercise uses
+a local test factory and a simulated relay. It does not run discovery,
+production authentication, sealed app messaging or a live provider.
