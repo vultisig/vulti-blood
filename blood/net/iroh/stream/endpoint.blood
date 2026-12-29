@@ -78,3 +78,11 @@ pub fn EndpointRoutes.dispatch(mut r: EndpointRoutes, mut endpoint: bquic.Endpoi
 }
 
 pub fn EndpointRoutes.empty(r: EndpointRoutes) -> bool { r.routes.empty() }
+
+/// Associate a pending dial with an owner-negotiated local stream on a
+/// live server connection. The caller disposes of any refused stream.
+pub fn EndpointRoutes.outgoing(mut r: EndpointRoutes, mut endpoint: bquic.Endpoint, ticket: iroh_node.Ticket, stream: bquic.Stream, direct: bool) -> bool needs { std.sys.Clock } {
+    if stream.initiator() != .Server || stream.dir() != .Bidi { return false }
+    if endpoint.with(r.id, { mut c => true }).is_none() { r.routes.retire(); return false }
+    r.routes.outgoing_path(ticket, stream, .Some(direct))
+}

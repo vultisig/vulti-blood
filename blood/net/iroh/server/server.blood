@@ -148,3 +148,17 @@ pub fn Server.close(move s: Server) needs { std.sys.Net, std.sys.Poll, std.sys.C
     io.close()
     owner.close()
 }
+
+/// Reuse a connection after its owner matched a Dial to that peer and
+/// negotiated the requested kind on a fresh local bidirectional stream.
+/// On refusal the owner retains the stream and pending dial decision.
+pub fn Server.associate(mut s: Server, mut e: bquic.Endpoint, id: bquic.ConnId, ticket: iroh_node.Ticket, stream: bquic.Stream, direct: bool) -> bool needs { std.sys.Clock } {
+    if s.find(id) is .Some(i) {
+        return s.peers[i].routes.outgoing(mut e, ticket, stream, direct)
+    }
+    if s.peers.len() >= s.owner.slots() { return false }
+    let routes = iroh_stream.EndpointRoutes.new(s.owner.pump(), id)
+    if !routes.outgoing(mut e, ticket, stream, direct) { routes.release(); return false }
+    s.peers.push_linear(Peer { id, routes: move routes })
+    true
+}
