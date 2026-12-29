@@ -57,6 +57,13 @@ to test binary reply validation. With OpenJDK 17 or later, run
 and bitmap cleanup on synthetic PDF failures. Check decoding, scrolling, Back,
 background lock and reopening with synthetic files on Android separately.
 
+Run `sh android/ui_shell/tests/backup.sh [scratch-parent]` to simulate
+Android backup replacement with stable and changing document URIs. The
+Storage Access Framework has no atomic replacement. A failed rollback
+can leave the last good copy under a .previous name in the chosen
+folder. Verify replacement on the actual document provider with test
+data before relying on this path.
+
 Run `sh android/ui_shell/tests/streams.sh [scratch-parent]` to check the
 Android import reader against synthetic short, exact-limit, oversized and
 stalled input streams.
