@@ -1,0 +1,22 @@
+namespace app
+
+test "iOS stays awake only for transfer screens" {
+    assert transfer_screen(.Hosting)
+    assert transfer_screen(.Sharing { screen: .SetupCode { slot: 2 } })
+    assert transfer_screen(.Sharing { screen: .ShareCode })
+    assert transfer_screen(.Sharing { screen: .AddCode })
+    assert transfer_screen(.System { screen: .KeyCode })
+    for screen in [Screen.Locked, .Unlocked, .EmergencyKey, .EmergencyPicture, .Scanning, .Loading] {
+        assert !transfer_screen(screen)
+    }
+}
+
+test "iOS display timeout changes once per visible code and restores only its own setting" {
+    let state = DisplayLease {}
+    assert state.transition(true, false) is .Some(true)
+    assert state.transition(true, true).is_none()
+    assert state.transition(false, false) is .Some(false)
+    assert state.transition(false, false).is_none()
+    assert state.transition(true, true).is_none()
+    assert state.transition(false, false).is_none()
+}

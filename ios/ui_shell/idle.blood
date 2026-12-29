@@ -1,0 +1,38 @@
+namespace app
+
+// The code screen can be held up to another device. Never extend the
+// display timeout for ordinary unlocked content or an emergency key.
+fn transfer_screen(screen: Screen) -> bool {
+    match screen {
+        .Hosting | .Sharing { screen: .SetupCode { .. } } | .Sharing { screen: .AddCode } |
+        .Sharing { screen: .ShareCode } | .System { screen: .KeyCode } => true
+        _ => false
+    }
+}
+
+extern service DisplayKit {
+    @objc("isIdleTimerDisabled") fn disabled(app: LinkObject) -> bool
+    @objc("setIdleTimerDisabled:") fn change(app: LinkObject, on: bool)
+}
+
+// Preserve any setting that already belonged to the host before the code.
+struct DisplayLease { watching: bool = false, owned: bool = false }
+
+fn DisplayLease.transition(mut state: DisplayLease, show: bool, already: bool) -> Option<bool> {
+    if state.watching == show { return .None }
+    state.watching = show
+    if show {
+        state.owned = !already
+        if state.owned { return .Some(true) }
+    } else if std.mem.replace(mut state.owned, false) { return .Some(false) }
+    .None
+}
+
+fn DisplayLease.sync(mut state: DisplayLease, show: bool) needs { DisplayKit, LinkKit, objc.Runtime } {
+    if state.watching == show { return }
+    let .Some(cls) = objc.Runtime.get_class(c"UIApplication") else { return }
+    let application = LinkKit.shared(cls)
+    if state.transition(show, show && DisplayKit.disabled(application)) is .Some(value) {
+        DisplayKit.change(application, value)
+    }
+}

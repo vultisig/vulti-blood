@@ -46,3 +46,8 @@ a deferred lock. A worker tick that finishes the flow while hidden delivers
 the normal screen lock before drawing again. Returning during the flow
 cancels only the deferral. The scene posts the foreground event before
 removing the switcher cover.
+
+The iOS scene requests a longer display timeout while a device-transfer
+code screen is visible. It restores the system timeout on exit, background
+or close only if it disabled that timeout itself. Verify the behavior with
+Auto-Lock enabled and with a pre-existing host override on a test device.
