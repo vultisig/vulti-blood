@@ -2,6 +2,19 @@
 
 The host checks at app commit `bb473657` used Android toolkit `4e5b53af`, Blood 0.0.25 from `f81cf33e`, std store `e480e909` and OpenJDK 21.0.13. These are component checks with synthetic input. No signing, installation, vault or device was involved.
 
+## Keyboard and Back checks at bdf39732
+
+The phone and Wear Java sources compiled against Android 36 with deprecation warnings. The SDK checks passed 45 form cases and verified nine native registrations and six static callbacks. The Android workspace included all 131 shared test files unchanged and six native host C sources.
+
+| Host | Minimum API | Unsigned DEX bytes | Linked resources and manifest bytes |
+| --- | ---: | ---: | ---: |
+| Phone | 31 | 215,764 | 82,929 |
+| Wear preview | 28 | 102,464 | 2,013 |
+
+Three Blood tests exercised the Android Back policy, nested Settings, menu and scanner precedence, active search and keyboard insets. Twelve focused Blood tests covered idle policy and field interactions, including another tap on a focused plain field after keyboard dismissal. JVM callbacks exercised the API 31, 33 and 34 Back paths and recorded a single keyboard request on a repeat tap. The tests detected removal of the keyboard's first refusal on Back and removal of the stale view check. Test physical and gesture Back, keyboard animation and the same field on a device.
+
+These component sizes omit the native library, localization and signing. The native phone result below came from an earlier snapshot. Do not mix these Java classes with that library.
+
 ## Phone and Wear host update at d92b3177
 
 The phone host uses toolkit `76356bef`. The SDK check compiled against Android 36, passed 45 form cases, verified nine native registrations and six static callbacks and ran D8 and AAPT2. The final phone D8 run reused the compiled classes, recompiling the changed Activity and phone bridge with the same SDK. The figures below exclude the Blood native library, localization assets and signing.
@@ -89,6 +102,23 @@ python3 android/ui_shell/tests/native-library.py "$WEAR/libwatch_preview.so"
 The check needs GNU readelf and the Linux x86-64 NDK sysroot. It inspects ELF architecture, load segments for 16 KiB pages, the JNI entry and direct dependencies. It compares strong imports with the NDK platform stubs at API 31 for the phone or API 28 for the Wear fixture. A versioned reference must resolve against the named system library and version. Runtime loading of Vulkan, ZIP alignment, renderer behavior and actual device compatibility need separate checks. The raw DEFLATE figure describes only the library. The test packaging script stores the native library without compression.
 
 Two synthetic NDK JNI fixtures at API 28 and 31 passed this ELF check. It rejected four separate invalid samples with a missing JNI entry, wrong architecture, 4 KiB load alignment or extra direct library. The patched Blood compiler linked a separate synthetic arm64 test library. Its target list rejected `android-armv7` before compilation, so this pin does not cover 32-bit Wear devices.
+
+### Phone arm64 result at bf22d1c9
+
+Patched Blood 0.0.25 from `f81cf33e`, store `e480e909`, Android toolkit `4e5b53af` and NDK r29 built the full phone workspace with `blood build app --emit cdylib --target android-arm64`. This measures the earlier phone revision before the newer camera and AutoFill callbacks. No device, signing or installation was involved.
+
+| Measurement | Result |
+| --- | --- |
+| Stripped AArch64 `libapp.so` | 13,784,888 bytes |
+| Raw DEFLATE at level 9, library only | 7,581,159 bytes |
+| LOAD segments | Three, each aligned to 16 KiB |
+| Exports checked | `JNI_OnLoad`, `blood_android_open`, `blood_android_close`, `blood_android_event`, `blood_android_snapshot`, `vulti_phone_call` |
+| Direct libraries | `libandroid.so`, `libc.so`, `libdl.so`, `liblog.so`, `libm.so` |
+| Strong imports | 157, including 120 with explicit versions |
+| Matching phone DEX | 206,752 bytes |
+| Matching linked resources and manifest | 80,954 bytes |
+
+The phone manifest requires API 31. The library carries an Android 28 ELF note. Checks against both API 31 and API 28 found all strong imports, including their required versions and providers. The lower ELF note does not lower the app’s minimum API. The linker consumed 338 LLVM bitcode objects, six host C objects and Android toolchain startup and runtime inputs. Vulkan is loaded at runtime. These results establish linking and static checks only. Startup, device compatibility and actual transfer size remain unverified.
 
 ### Wear preview arm64 result
 
