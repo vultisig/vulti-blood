@@ -20,7 +20,8 @@ echo 'Package { name: "app", src: ".", caps: [] }' >package.blood
     echo '} }'
     sed -n '/^fn eye_open(/,/^}/p; /^fn eye_close(/,/^}/p; /^fn camera_came(/,/^}/p' "$ws/app/screens/camera.blood"
     sed -n '/^fn take_photo(/,/^}/p' "$ws/app/screens/desktop.blood"
-    sed -n '/^fn phone_photo(/,$p' "$here/photo.blood"
+    sed -n '/^fn preview_button_size(/,/^}/p' "$here/preview.blood"
+    sed -n '/^fn phone_photo_controls(/q; /^fn phone_photo(/,$p' "$here/photo.blood"
 } | sed 's/needs { app.host.Host } //g; s/ fails { app.call.Fault }//g; s/next_photo(mut s)?/next_photo(mut s)/g; s/ui_shell.jobs.Answer/Answer/g; s/app.host.wipe/wipe/g; s/app.host.Host.now/now/g' >photo.blood
 grep -q 's.handset && s.items.eye.to == .Shot { return }' "$ws/app/screens/camera.blood"
 grep -q 'app.phone_shutter(mut s)' "$ws/app/groups/items.blood"

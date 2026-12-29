@@ -140,3 +140,17 @@ test "A hidden activity leaves a ready JPEG even when locking is deferred" {
     phone_photo_hidden(mut s)
     assert s.items.eye.to == .Way
 }
+
+test "Photo actions share the footer at compact widths and enlarged text sizes" {
+    for wide in [144.0f32, 176.0, 220.0, 280.0, 360.0, 520.0] {
+        for text in [12.0f32, 35.0, 100.0, 380.0] {
+            for line in [16.0f32, 30.0, 47.0] {
+                for other in [22.0f32, 310.0] {
+                    let (a, b, h) = photo_button_sizes(wide, text, other, line)
+                    assert a >= 48.0 && b >= 48.0 && a + b + 48.0 <= wide
+                    assert h >= 48.0 && h <= 60.0 && h >= line
+                }
+            }
+        }
+    }
+}
