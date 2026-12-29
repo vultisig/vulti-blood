@@ -1,0 +1,9 @@
+namespace app
+
+test "Windows starts or activates an instance only with a valid mutex handle" {
+    assert instance(0, 5) is .Failed
+    assert instance(0, 0) is .Failed
+    assert instance(0, ALREADY_EXISTS) is .Failed
+    assert instance(42, 0) is .First
+    assert instance(42, ALREADY_EXISTS) is .Existing
+}
