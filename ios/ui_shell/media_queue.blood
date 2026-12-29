@@ -1,0 +1,116 @@
+// A single decoder bounds concurrent image memory. Tickets occupy the upper
+// half of u64 so they cannot consume a synchronous Desk answer.
+namespace app.phone_media
+
+const FIRST: u64 = 1u64 << 63
+struct Request { ticket: u64, job: ui_shell.jobs.Job }
+struct Reply { ticket: u64, answer: ui_shell.jobs.Answer }
+struct Inbox { last: u64 = FIRST, pending: Vec<u64> = [], ready: Vec<Reply> = [] }
+pub struct Queue {
+    line: std.sync.Shared<std.sync.Channel<Request>>
+    inbox: std.sync.Shared<std.sync.Mutex<Inbox>>
+    bell: Option<ui_shell.bell.Bell>
+}
+
+pub fn owns(ticket: u64) -> bool { ticket >= FIRST }
+
+fn empty(bell: Option<ui_shell.bell.Bell>) -> Queue {
+    Queue { line: std.sync.Shared.new<std.sync.Channel<Request>>(std.sync.Channel.new<Request>(8)), inbox: std.sync.Shared.new_mutex<Inbox>(Inbox {}), bell }
+}
+
+pub fn submit(q: Queue, move job: ui_shell.jobs.Job) -> u64 {
+    let ticket = q.inbox.with_mutex(|mut box: Inbox| -> u64 {
+        box.last += 1
+        box.pending.push(box.last)
+        box.last
+    })
+    let one: Option<Request> = .Some(Request { ticket, job: move job })
+    let sent = false
+    q.line.with({ c =>
+        if move std.mem.replace(mut one, .None) is .Some(r) {
+            match move c.try_send(move r) {
+                .Ok(_) => sent = true
+                .Err(why) => match move why {
+                    .Full { item } | .Closed { item } => app.host.spent(move item.job)
+                }
+            }
+        }
+    })
+    if sent { return ticket }
+    leave(q, ticket)
+    0
+}
+
+pub fn take(q: Queue, ticket: u64, leaving: bool = false) -> Option<ui_shell.jobs.Answer> {
+    q.inbox.with_mutex(|mut box: Inbox| -> Option<ui_shell.jobs.Answer> {
+        if leaving { box.pending.retain { n => n != ticket } }
+        for i in 0..box.ready.len() {
+            if box.ready[i].ticket == ticket {
+                let Reply { answer, .. } = box.ready.remove(i) ?? return .None
+                return .Some(move answer)
+            }
+        }
+        .None
+    })
+}
+
+pub fn leave(q: Queue, ticket: u64) {
+    if move take(q, ticket, true) is .Some(a) { app.host.plain(move a) }
+}
+
+fn wanted(q: Queue, ticket: u64) -> bool { q.inbox.with_mutex({ mut box => box.pending.contains(ticket) }) }
+
+fn deliver(q: Queue, ticket: u64, move answer: ui_shell.jobs.Answer) -> bool {
+    let sent = q.inbox.with_mutex(|mut box: Inbox| -> bool {
+        if !box.pending.contains(ticket) { return false }
+        box.pending.retain { n => n != ticket }
+        box.ready.push(Reply { ticket, answer: std.mem.replace(mut answer, .Failed) })
+        true
+    })
+    if !sent { app.host.plain(move answer) }
+    sent
+}
+
+// Closing first forgets the tickets. A worker already in a system call
+// will discard its answer on return. Drain completed answers outside the lock.
+pub fn close(q: Queue) {
+    let ready = q.inbox.with_mutex(|mut box: Inbox| -> Vec<Reply> {
+        box.pending.clear()
+        std.mem.replace(mut box.ready, [])
+    })
+    q.line.with({ c => std.sync.Channel.close(c) })
+    for reply in move ready { app.host.plain(move reply.answer) }
+}
+
+pub fn release(move q: Queue) {
+    let Queue { line, inbox, .. } = move q
+    std.sync.Shared.release_with<std.sync.Channel<Request>>(move line, |move c| std.sync.Channel.close_drain(move c, { move r => app.host.spent(move r.job) }))
+    std.sync.Shared.release_mutex<Inbox>(move inbox)
+}
+
+fn work(move q: Queue) needs { ui_shell.jobs.Decoder, std.os.Libc } {
+    loop {
+        let next: Option<Request> = .None
+        q.line.with({ c => next = match move try c.recv() { .Ok(x) => .Some(move x), .Err(_) => .None } })
+        let .Some(r) = move next else { break }
+        let Request { ticket, job } = move r
+        if !wanted(q, ticket) { app.host.spent(move job); continue }
+        let answer = move ui_shell.jobs.Decoder.run(move job)
+        if deliver(q, ticket, move answer) { ui_shell.bell.ring(q.bell) }
+    }
+    release(move q)
+}
+
+pub fn start(bell: Option<ui_shell.bell.Bell>, mut workers: Vec<std.sys.Thread<()>>) -> Queue needs { ui_shell.jobs.Decoder, std.sys.Threads, std.os.Libc } {
+    let q = empty(bell)
+    let copy = Queue { line: q.line.share(), inbox: q.inbox.share(), bell }
+    match move std.sys.Thread.spawn(move copy, std.sys.Thread.Options { name: .Some("vulti-images") }, { move x => work(move x) }) {
+        .Ok(t) => workers.push_linear(move t)
+        .Err(e) => {
+            let std.sys.Thread.SpawnError { arg, .. } = move e
+            release(move arg)
+            close(q)
+        }
+    }
+    q
+}

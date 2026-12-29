@@ -11,6 +11,7 @@ struct Front { s: App, background: PhoneBackground = .Visible, said: bool = fals
 struct Phone { display: DisplayLease = DisplayLease {}, front: Front, view: ui.ios.Surface<Msg>, kept: u64 }
 /// What the layers hold from one event to the next.
 struct Kept {
+    media: Option<app.phone_media.Queue> = .None
     folder: str
     /// "26.6 (1)", out of the bundle; empty: not said.
     version: str
@@ -98,10 +99,19 @@ fn words(inside: str, person: str) -> app.words.Words needs { std.sys.Fs } {
 }
 
 /// Native phone requests use the live host. The remaining jobs use the recording Desk.
-layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, move version: str): app.host.Host needs { PhoneActions, std.sys.Fs, std.os.Libc } {
-    fn start(move job: ui_shell.jobs.Job) -> u64 { provide { app.host.Desk(root.clone(), table) } { app.host.Host.start(move job) } }
-    fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> { provide { app.host.Desk(root.clone(), table) } { app.host.Host.answer(ticket) } }
-    fn leave(ticket: u64) { provide { app.host.Desk(root.clone(), table) } { app.host.Host.leave(ticket) } }
+layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, move version: str, media: Option<app.phone_media.Queue>): app.host.Host needs { PhoneActions, std.sys.Fs, std.os.Libc } {
+    fn start(move job: ui_shell.jobs.Job) -> u64 {
+        if media is .Some(q) && ui_shell.jobs.is_media(job) { return app.phone_media.submit(q, move job) }
+        provide { app.host.Desk(root.clone(), table) } { app.host.Host.start(move job) }
+    }
+    fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> {
+        if media is .Some(q) && app.phone_media.owns(ticket) { return app.phone_media.take(q, ticket) }
+        provide { app.host.Desk(root.clone(), table) } { app.host.Host.answer(ticket) }
+    }
+    fn leave(ticket: u64) {
+        if media is .Some(q) && app.phone_media.owns(ticket) { app.phone_media.leave(q, ticket); return }
+        provide { app.host.Desk(root.clone(), table) } { app.host.Host.leave(ticket) }
+    }
     fn end(move a: ui_shell.jobs.Answer) { provide { app.host.Desk(root.clone(), table) } { app.host.Host.end(move a) } }
     fn now(ask: app.host.Now) -> app.host.Said {
         if ask is .Site { url } {
@@ -119,7 +129,18 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
 /// `begun`, from main.m: the app's folder, the bundle's folder, the person's language, `dark` or `light`, and (it may be missing) the
 /// bundle's version, a line each. 0: it cannot be.
 @export("blood_ios_open") pub fn phone_open(begun: [u8]) -> u64 {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { opened(begun) }
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, objc.Runtime, ui_shell.cf.Sys, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf } {
+        let h = opened(begun)
+        if h != 0 {
+            let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
+            std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| {
+                provide { std.sys.Threads.Live, ui_shell.jobs.AppleDecoder } {
+                    k.media = .Some(app.phone_media.start(k.bell, mut k.threads))
+                }
+            })
+        }
+        h
+    }
 }
 /// Each export is these three lines, so that a test can have what is below.
 fn opened(begun: [u8]) -> u64 needs { std.sys.Fs, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
@@ -199,7 +220,7 @@ fn event_drawing(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: 
     std.hot.with_box_mut<Kept, u32>(at, |mut k: Kept| -> u32 {
         let (folder, bell, notices) = (k.folder.clone(), k.bell, k.told)
         if kind == ui.ios.EV_EXTERNAL && (a == PICTURE || a == CHOSEN) { chosen(folder, a, text) }
-        provide { app.device.Folder(folder.clone()), app.device.Guarded(k.keys), app.device.Nowhere, app.device.Png, app.device.Tray(folder.clone()), app.device.Wall, OnPhone(folder.clone(), k.table, k.version.clone()), app.link.Shelf("$folder/link", "This device") } {
+        provide { app.device.Folder(folder.clone()), app.device.Guarded(k.keys), app.device.Nowhere, app.device.Png, app.device.Tray(folder.clone()), app.device.Wall, OnPhone(folder.clone(), k.table, k.version.clone(), k.media), app.link.Shelf("$folder/link", "This device") } {
         provide { Lanes(k.jobs, k.answers, k.late), Told(k.told) } {
             std.hot.with_box_mut<Phone, u32>(h, |mut d: Phone| -> u32 { turn(mut d, h, ev, text, still, bell, notices) })
         } }
@@ -483,10 +504,12 @@ fn busy(h: u64) -> bool {
 }
 
 fn ended(move k: Kept) {
-    let Kept { folder: _, version: _, keys, table, jobs, answers, late, threads, bell: _, told } = move k
+    let Kept { media, folder: _, version: _, keys, table, jobs, answers, late, threads, bell: _, told } = move k
     // The threads end what they are at, and then find nothing more.
+    if media is .Some(q) { app.phone_media.close(q) }
     jobs.with({ j => std.sync.Channel.close(j) })
     Vec.drain_with(move threads) { move t => std.sys.Thread.join(move t) }
+    if move media is .Some(q) { app.phone_media.release(move q) }
     std.sync.Shared.with_mutex<app.device.Soft, ()>(keys, |mut s: app.device.Soft| s.key.wipe())
     std.sync.Shared.release_mutex<app.patient.Late>(move late); std.sync.Shared.release_mutex<app.device.Soft>(move keys)
     std.sync.Shared.release_mutex<app.host.Table>(move table)

@@ -51,3 +51,26 @@ The iOS scene requests a longer display timeout while a device-transfer
 code screen is visible. It restores the system timeout on exit, background
 or close only if it disabled that timeout itself. Verify the behavior with
 Auto-Lock enabled and with a pre-existing host override on a test device.
+
+### Image and PDF worker
+
+The live phone host sends thumbnail, PDF first page, QR, text and PDF417
+recognition, photo sanitization, PNG and JPEG requests to one Blood worker.
+The pending input channel has eight slots. A full or closed queue reports
+failure immediately. Leaving a screen removes its ticket. Work in progress
+can finish but its discarded answer is wiped. The headless phone walk keeps
+the synthetic Desk.
+
+The worker uses the existing shell's ImageIO, Core Graphics, Vision and
+PDFKit bindings. The last two are additional Apple system framework links.
+The iOS workspace substitutes UIImage.CGImage for the NSImage selector and
+marks the stateless runtime and image function tables shareable in the
+assembled copy. A decoder invocation creates and drains its pool on the
+worker. No UIKit views or pool handles travel on the queue.
+
+Run the media queue tests with synthetic inputs. On Apple hardware, check
+a rotated photo, a large thumbnail, a locked PDF, an unlocked PDF at 3x,
+QR and PDF417 scans, cancel during recognition, then background and close.
+Confirm the app stays responsive and does not deliver stale results.
+The Photos picker, document picker, camera and share sheet are separate
+host requests. This worker accepts bytes already in memory.

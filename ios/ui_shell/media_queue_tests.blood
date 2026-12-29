@@ -1,0 +1,68 @@
+namespace app.phone_media
+
+fn ask(q: Queue) -> u64 { submit(q, .Pixels { image: [1, 2, 3], side: 32 }) }
+
+test "media tickets have a separate range and each reply is taken once" {
+    let q = empty(.None)
+    let n = ask(q)
+    assert owns(n) && !owns(1) && wanted(q, n)
+    assert take(q, n).is_none()
+    assert deliver(q, n, .Yes)
+    assert !wanted(q, n) && !deliver(q, n, .No)
+    assert take(q, n) is .Some(.Yes)
+    assert take(q, n).is_none()
+    close(q)
+    release(move q)
+}
+
+test "media cancellation before work during work and after delivery" {
+    let q = empty(.None)
+    let (a, b) = (ask(q), ask(q))
+    leave(q, a)
+    assert !wanted(q, a) && wanted(q, b)
+    assert !deliver(q, a, .Bytes { bytes: [7] })
+    assert deliver(q, b, .Bytes { bytes: [9] })
+    leave(q, b)
+    leave(q, b)
+    assert take(q, a).is_none() && take(q, b).is_none()
+    close(q)
+    release(move q)
+}
+
+test "media queue saturation and shutdown leave no orphaned requests" {
+    let q = empty(.None)
+    let first = ask(q)
+    for _ in 0..7 { assert ask(q) != 0 }
+    assert ask(q) == 0
+    assert q.inbox.with_mutex({ mut box => box.pending.len() }) == 8
+    close(q)
+    assert !wanted(q, first) && !deliver(q, first, .Bytes { bytes: [3] })
+    assert ask(q) == 0
+    assert q.inbox.with_mutex({ mut box => box.pending.is_empty() })
+    release(move q)
+}
+
+layer RecordingDecoder: ui_shell.jobs.Decoder {
+    fn run(move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer {
+        let pixels = job is .Pixels { .. }
+        app.host.spent(move job)
+        if pixels { .Yes } else { .No }
+    }
+}
+
+test "iOS media worker delivers from its thread and drains on close" {
+    provide { std.sys.Threads.Live, std.os.Libc, RecordingDecoder } {
+        let workers = Vec.new_linear<std.sys.Thread<()>>()
+        let q = start(.None, mut workers)
+        let a = ask(q)
+        let b = submit(q, .Page { pdf: [0], side: 64 })
+        assert owns(a) && owns(b) && a != b
+        // Close input only. Drain completed answers after joining the worker.
+        q.line.with({ c => std.sync.Channel.close(c) })
+        Vec.drain_with(move workers) { move t => std.sys.Thread.join(move t) }
+        assert take(q, b) is .Some(.No)
+        assert take(q, a) is .Some(.Yes)
+        close(q)
+        release(move q)
+    }
+}

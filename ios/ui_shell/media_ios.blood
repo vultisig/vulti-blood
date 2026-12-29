@@ -1,0 +1,59 @@
+// Only the media worker calls this. The UI thread never invokes Vision or PDFKit.
+namespace ui_shell.jobs
+
+pub fn is_media(job: Job) -> bool {
+    match job {
+        .Code { .. } | .Pixels { .. } | .Page { .. } | .Photo { .. } | .Read { .. } | .Png { .. } | .Jpeg { .. } => true
+        _ => false
+    }
+}
+
+pub shareable service Decoder {
+    fn run(move job: Job) -> Answer
+}
+
+// Only stateless system calls cross the thread boundary. All Foundation
+// objects, pixel contexts, Vision requests and the pool stay on that thread.
+pub layer AppleDecoder: Decoder needs { objc.Runtime, ui_shell.cf.Sys, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf } {
+    fn run(move job: Job) -> Answer {
+        provide { objc.DarwinAutoreleasePool, ui_shell.picture.Images.Live } { media_with(move job) }
+    }
+}
+
+fn media_with(move job: Job) -> Answer needs { ui_shell.picture.Images } {
+    match move job {
+        .Code { image } => {
+            defer image.zeroize()
+            match move ui_shell.picture.Images.code(image) { .Some(bytes) => .Bytes { bytes: move bytes }, .None => .No }
+        }
+        .Pixels { image, side } => {
+            defer image.zeroize()
+            match move ui_shell.picture.Images.pixels(image, side) { .Some(pixels) => .Pixels { pixels: move pixels }, .None => .No }
+        }
+        .Page { pdf, side } => {
+            defer pdf.zeroize()
+            match move ui_shell.picture.Images.page(pdf, side) { .Some(pixels) => .Pixels { pixels: move pixels }, .None => .No }
+        }
+        .Photo { image, most } => {
+            defer image.zeroize()
+            match move ui_shell.picture.photo(image, most) {
+                .Clean { jpeg } => .Bytes { bytes: move jpeg }
+                .TooLarge => .TooLarge { path: "" }
+                .NotAnImage => .No
+            }
+        }
+        .Read { image, barcodes } => {
+            defer image.zeroize()
+            match move ui_shell.picture.Images.read(image, barcodes) { .Some(read) => .Read { read: move read }, .None => .No }
+        }
+        .Png { pixels } => {
+            defer pixels.wipe()
+            match move ui_shell.picture.png(pixels) { .Some(bytes) => .Bytes { bytes: move bytes }, .None => .No }
+        }
+        .Jpeg { pixels } => {
+            defer pixels.wipe()
+            match move ui_shell.picture.jpeg(pixels) { .Some(bytes) => .Bytes { bytes: move bytes }, .None => .No }
+        }
+        _ => .Failed
+    }
+}

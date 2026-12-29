@@ -49,7 +49,30 @@ deps = "\n".join(l for l in had.splitlines() if l.strip().startswith("Dep {"))
 symbols = re.search(r"symbols: \[(.*?)\]", had, re.S).group(1)
 open(sys.argv[1], "w").write(mine.replace("@DEPS@", deps).replace("@SYMBOLS@", symbols))
 P
+# PDFKit returns UIImage here. AppKit's proposed-rectangle selector is NSImage only.
+cp "$here/media_ios.blood" "$to/shell/ui_shell/"
+python3 - "$to/shell/ui_shell" <<'PYMEDIA'
+from pathlib import Path
+import sys
+folder = Path(sys.argv[1])
+def replace(name, before, after):
+    path = folder / name
+    text = path.read_text()
+    if text.count(before) != 1:
+        raise SystemExit("Check the iOS PDF thumbnail binding in " + name)
+    path.write_text(text.replace(before, after))
+# The ObjC runtime exposes thread-local pool operations and process-wide
+# selector and class lookups. The sealed pool stays local to one invocation.
+replace("../../pkg/objc/objc.blood", "pub extern service Runtime {", "pub shareable extern service Runtime {")
+for service in ("Cg", "Vn", "Pdf"):
+    replace("picture.blood", "extern service " + service + " {", "pub shareable extern service " + service + " {")
+replace("picture.blood", '@objc("CGImageForProposedRect:context:hints:") priv fn image(i: ui_shell.cf.Ref, within: Option<ui_shell.cf.Ref>, context: Option<ui_shell.cf.Ref>, hints: Option<ui_shell.cf.Ref>)', '@objc("CGImage") priv fn image(i: ui_shell.cf.Ref)')
+replace("picture.blood", 'Pdf.image(small, .None, .None, .None)', 'Pdf.image(small)')
+replace("picture.blood", "macOS may make it for a screen with twice the pixels.", "UIKit may return a thumbnail at three times the point size.")
+replace("picture.blood", 'flat(i, side * 2)?', 'flat(i, side * 3)?')
+replace("package.blood", '"CGImageForProposedRect:context:hints:",', '"CGImageForProposedRect:context:hints:", "CGImage",')
+PYMEDIA
 cp "$here/this_os.blood" "$to/app/core/"     # whose words and steps the screens say (blood/ui_app/core/os.blood)
 cp "$here/entry.blood" "$to/app/main.blood"; rm -f "$to/app/core/real_app.blood" "$to/app/core/by_words.blood" "$to/app/core/watched.blood"     # what only the window's loop calls
 rm -rf "$to/app/tests"     # they ask for the desktop's main.blood, and run with it
-cp "$here/idle.blood" "$here/format.blood" "$here/links.blood" "$here"/*_tests.blood "$here/phone_walk.blood" "$to/app/"
+cp "$here/media_queue.blood" "$here/idle.blood" "$here/format.blood" "$here/links.blood" "$here"/*_tests.blood "$here/phone_walk.blood" "$to/app/"
