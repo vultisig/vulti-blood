@@ -95,3 +95,47 @@ test "Windows clipboard refuses impossible palette sizes, short headers and link
     std.bytes.store_u16_le_slice(mut b, 28, 1)
     assert !board_bitmap(mut b)
 }
+
+test "Windows WebP imports preserve alpha on white and orient before display" {
+    let src = image.Image { w: 2, h: 1, pixels: [0,0,0,0, 40,80,120,255] }
+    defer src.pixels.zeroize()
+    let webp = image.webp_encode(src)?
+    defer webp.zeroize()
+    let file = std.bytes.of_str("RIFF0000WEBPVP8X")
+    defer file.zeroize()
+    file.push_bytes([10,0,0,0,24,0,0,0,1,0,0,0,0,0])
+    file.push_bytes(webp[12..webp.len()])
+    file.push_bytes(b"EXIF")
+    file.push_bytes([26,0,0,0,73,73,42,0,8,0,0,0,1,0,18,1,3,0,1,0,0,0,6,0,0,0,0,0,0,0])
+    let n = (file.len() - 8).to_u32()
+    std.bytes.store_u32_le_slice(mut file, 4, n)
+    assert !webp_file(file[0..11]) && webp_file(file)
+    provide { Codecs, Wic } {
+        assert ui_shell.picture.Images.longest(file) == .Some(2)
+        assert win_pixels(file, 0).is_none() && win_pixels(file, 16385).is_none()
+        let .Some(p) = move ui_shell.picture.Images.pixels(file, 2) else { assert false; return }
+        defer p.wipe()
+        assert p.width == 1 && p.height == 2
+        assert std.bytes.eq(p.rgba, [255,255,255,255, 40,80,120,255])
+        let .Some(small) = move win_pixels(file, 1) else { assert false; return }
+        defer small.wipe()
+        assert small.width == 1 && small.height == 1
+    }
+}
+
+test "Windows registered bitmaps keep existing offsets and refuse linked profiles" {
+    let b = board_sample(160, 124, 24, 0)
+    defer b.zeroize()
+    b[0] = 66
+    b[1] = 77
+    std.bytes.store_u32_le_slice(mut b, 2, 160)
+    std.bytes.store_u32_le_slice(mut b, 10, 146)
+    assert board_bitmap(mut b, true) && std.bytes.load_u32_le(b, 10) == 146
+    for bad in [0u32,137,160,0xffffffff] {
+        std.bytes.store_u32_le_slice(mut b, 10, bad)
+        assert !board_bitmap(mut b, true)
+    }
+    std.bytes.store_u32_le_slice(mut b, 10, 146)
+    std.bytes.store_u32_le_slice(mut b, 70, 0x4c494e4b)
+    assert !board_bitmap(mut b, true)
+}

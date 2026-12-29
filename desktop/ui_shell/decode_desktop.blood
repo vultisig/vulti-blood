@@ -1,0 +1,31 @@
+// Blood image import for Linux and Windows. Preserve the displayed orientation, not metadata.
+namespace app.picture_desktop
+
+fn white(mut raster: image.Image) {
+    for i in 0..raster.pixels.len() / 4 {
+        let a = raster.pixels[4 * i + 3].to_u32()
+        if a == 255 { continue }
+        for c in 0..3 {
+            let j = 4 * i + c
+            raster.pixels[j] = ((raster.pixels[j].to_u32() * a + 255 * (255 - a) + 127) / 255).to_u8()
+        }
+        raster.pixels[4 * i + 3] = 255
+    }
+}
+
+pub fn decoded(bytes: [u8], side: u64) -> Option<ui_shell.picture.Pixels> {
+    if side == 0 { return .None }
+    let src = try { image.decode(bytes, image.Caps.default())? } catch { _ => return .None }
+    defer src.pixels.zeroize()
+    white(mut src)
+    let w = src.w.to_u64()
+    let h = src.h.to_u64()
+    let longest = std.num.max(w, h)
+    let turn = image_turn(bytes)
+    if longest <= side { return .Some(upright(mut src, turn)) }
+    let width = std.num.max(1u64, (w * side + longest / 2) / longest)
+    let height = std.num.max(1u64, (h * side + longest / 2) / longest)
+    let out = try { image.resize(src, width.to_u32(), height.to_u32())? } catch { _ => return .None }
+    defer out.pixels.zeroize()
+    .Some(upright(mut out, turn))
+}

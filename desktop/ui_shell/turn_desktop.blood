@@ -1,6 +1,6 @@
 // Read only the orientation of the primary image. Ignore unrelated
 // metadata and malformed offsets. Never follow linked directories.
-namespace app.picture_linux
+namespace app.picture_desktop
 
 fn short(bytes: [u8], at: u64, le: bool) -> u16 {
     if le { std.bytes.load_u16_le(bytes, at) } else { std.bytes.load_u16_be(bytes, at) }

@@ -152,7 +152,8 @@ int32_t vp_board(uint64_t *out, uint64_t one) {
     // An empty text slot may accompany a real image on the same clipboard.
     if (!kind) {
         // A browser or editor may provide only its registered format.
-        const wchar_t *names[] = {L"PNG", L"image/png", L"JFIF", L"image/jpeg", L"GIF", L"image/gif"};
+        const wchar_t *names[] = {L"PNG", L"image/png", L"JFIF", L"image/jpeg", L"GIF", L"image/gif",
+                                  L"WebP", L"image/webp", L"image/bmp", L"image/x-ms-bmp"};
         const size_t count = sizeof(names) / sizeof(names[0]);
         for (size_t i = 0; i < count + 2 && !kind; i++) {
             UINT f = i < count ? RegisterClipboardFormatW(names[i]) : i == count ? CF_DIB : CF_DIBV5;
