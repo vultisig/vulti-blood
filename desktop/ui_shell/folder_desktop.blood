@@ -14,6 +14,14 @@ fn folder(mark: [u8]) -> Option<str> needs { std.sys.Fs } {
     if dir { .Some(path.clone()) } else { .None }
 }
 
+// The sheet shows the same leaf as the initial selection. Keep the
+// drive root readable and reveal only the share name for a UNC root.
+fn folder_label(path: str, flavor: std.path.PathFlavor) -> str {
+    if flavor == .Posix { return std.path.file_name_in(.Posix, path) ?? "/" }
+    let leaf = std.path.file_name_in(.Posix, path.replace("\\", "/")) ?? return "/"
+    if leaf.len() == 2 && leaf.ends_with(":") { "$leaf/" } else { leaf }
+}
+
 fn writable_name(name: str) -> bool {
     ui_shell.kept.plain_name(name) && !name.contains("\0") && !name.contains("\\") && !name.contains(":")
 }
@@ -21,7 +29,7 @@ fn writable_name(name: str) -> bool {
 pub fn run(move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer needs { std.sys.Fs, std.os.Libc } {
     match move job {
         .Where { bookmark } => match move folder(bookmark) {
-            .Some(path) => .Text { text: move path }
+            .Some(path) => .Text { text: folder_label(path, std.path.host_flavor()) }
             .None => .No
         }
         .Write { bookmark, name, bytes } => {
