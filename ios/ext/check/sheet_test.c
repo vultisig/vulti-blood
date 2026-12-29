@@ -139,6 +139,14 @@ int main(void) {
     CHECK(tell(h, ADD, 0, "") == HERE && says(h, "\"value\":\"https://new.example/account/login\"") && !says(h, "token") && says(h, "\"what\":7,\"i\":0,\"off\":true"));
     CHECK(tell(h, SAVE, 0, "") == HERE && !*asked() && tell(h, TYPE, 2, "kim") == HERE && type_secret(h, 3, SECRET) == HERE && !says(h, "\"what\":7,\"i\":0,\"off\":true"));
     CHECK(says(h, "\"sign\":\"secret\"") && tell(h, REVEAL, 0, "") == HERE && says(h, "\"sign\":\"shown\""));
+    // Drop save work before the worker starts. It can neither run later nor
+    // prompt twice, and the original form remains available for a retry.
+    CHECK((vulti_sheet_tell(h, SAVE, 0, S("")) & WORK) != 0);
+    uint64_t abandoned = vulti_sheet_work(h);
+    CHECK(abandoned != 0 && vulti_sheet_work(h) == 0);
+    CHECK(vulti_sheet_forget(abandoned) == HERE && vulti_sheet_forget(abandoned) == -1);
+    CHECK(vulti_sheet_run(abandoned) == 0 && vulti_sheet_land(h, 0) == HERE && !*asked());
+    CHECK(says(h, "\"value\":\"kim\"") && !says(h, "Saved."));
     put("no"); CHECK(tell(h, SAVE, 0, "") == HERE && !strcmp(asked(), "person Add new.example\n") && says(h, "\"value\":\"kim\"") && !says(h, "Saved.")); gone("no");
     CHECK(tell(h, SAVE, 0, "") == HERE && !strcmp(asked(), "person Add new.example\ndone\n") && says(h, "Saved. Joins the vault at next unlock.") && copies(h, 0, "kim") && !says(h, "pencil"));
     CHECK(tell(h, CHANGE, 0, "") == HERE && copies(h, 0, "kim")); vulti_sheet_close(h);

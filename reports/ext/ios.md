@@ -33,6 +33,18 @@ Mended on main (`70af218`); the first two versions of the check missed it or two
 
 Rerun on 28 December on main at `e5cde20`, toolkit `e83a66ea`: 104 of 104 and 60 of 60. The broken copies and the arm64 compile are of the 27th.
 
+On 29 December the patched Blood 0.0.25 compiler at `f81cf33e`
+built the Linux release static library using the synthetic stand-ins.
+`ios/ext/check/test.sh` passed 109 of 109 share and save checks and
+60 of 60 AutoFill checks against that same library. Pending saves are
+now consumed when work is discarded. The added case drops the task
+before the worker starts, verifies a second discard is refused and
+checks that no prompt appears and the form can be retried. This run
+does not exercise Apple's extension host, native panels or providers.
+The earlier broken-copy and ARM64 results have not been repeated for
+this change.
+
+
 ## For the session that makes the app
 - `ios/ext/build.sh sim|device OUT` makes `OUT/PlugIns` and `OUT/Frameworks`: copy both into the app, then sign the app (`ios/ui_shell/build.sh` does not do it yet). It takes the
   app's ids by the same patch as `ios/ui_shell/workspace.sh`; another `VB_APP_PATCHES` there, the same here.

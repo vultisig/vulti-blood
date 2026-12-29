@@ -59,12 +59,17 @@ pub fn vulti_sheet_panel(h: u64, mut out: [u8]) -> i64 {
     if b.len() <= out.len() { let _ = std.slice.copy_bytes(mut out, b.view_of()) }
     b.len().to_i64()
 }
+fn discard_work(move w: SheetWork) {
+    let SheetWork { task, .. } = move w
+    app.fill.discard_sheet_task(move task)
+}
+
 @export("vulti_sheet_work")
 pub fn vulti_sheet_work(h: u64) -> u64 {
     let .Some(p) = std.hot.try_box_take<Open>(h) else { return 0 }
     let w: Option<SheetWork> = match move std.mem.replace(mut p.sheet.task, .None) { .Some(task) => .Some(SheetWork { task: move task, words: p.sheet.words.clone(), folder: p.folder.clone() }), .None => .None }
     let _ = sheet_back(h, move p)
-    match move w { .Some(w) => match move std.hot.try_box_new_shared<SheetWork>(move w) { .Ok(n) => n, .Err(lost) => { let x = lost; x.task.wipe(); 0 } }, .None => 0 }
+    match move w { .Some(w) => match move std.hot.try_box_new_shared<SheetWork>(move w) { .Ok(n) => n, .Err(lost) => { discard_work(move lost); 0 } }, .None => 0 }
 }
 /// Not on the main thread: the person is asked in it. Its answer goes to `land` whatever it is; when nobody wants it, to `forget`.
 @export("vulti_sheet_run")
@@ -113,7 +118,7 @@ pub fn vulti_sheet_over(h: u64) -> i64 {
 @export("vulti_sheet_forget")
 pub fn vulti_sheet_forget(n: u64) -> i64 {
     if std.hot.try_box_into_inner<app.fill.SheetGot>(n) is .Some(g) { let x = g; x.wipe(); return HERE }
-    if std.hot.try_box_into_inner<SheetWork>(n) is .Some(w) { let x = w; x.task.wipe(); return HERE }
+    if move std.hot.try_box_into_inner<SheetWork>(n) is .Some(w) { discard_work(move w); return HERE }
     GONE
 }
 @export("vulti_sheet_close")

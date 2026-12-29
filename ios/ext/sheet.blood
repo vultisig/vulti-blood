@@ -39,7 +39,10 @@ pub struct Sheet {
 pub enum SheetTask { Look { task: Task }, Keep { save: app.locked.Save } }
 /// SECRET.
 pub struct SheetGot { look: Option<Got> = .None, kept: bool = false, why: str = "" }
-pub fn SheetTask.wipe(mut t: SheetTask) { if t is .Keep { save } { let x = save; x.wipe() } }
+// Discard the owned task. A borrowed match must not copy a pending save.
+pub fn discard_sheet_task(move t: SheetTask) {
+    if move t is .Keep { save } { let x = move save; x.wipe() }
+}
 pub fn SheetGot.wipe(mut g: SheetGot) { if std.mem.replace(mut g.look, .None) is .Some(l) { let x = l; x.wipe() } }
 
 // What is pressed, beside fill_panel's.
@@ -83,7 +86,7 @@ pub fn Sheet.wipe(mut s: Sheet) {
     s.wipe_form()
     s.drop_login()
     s.flow.wipe()
-    if std.mem.replace(mut s.task, .None) is .Some(t) { let x = t; x.wipe() }
+    if move std.mem.replace(mut s.task, .None) is .Some(t) { discard_sheet_task(move t) }
 }
 /// A code is shown, which ticks.
 pub fn Sheet.ticks(s: Sheet) -> bool { s.step == .Copy && s.login is .Some(l) && l.totp.is_some() }
