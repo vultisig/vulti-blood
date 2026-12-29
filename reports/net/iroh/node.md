@@ -1325,3 +1325,28 @@ covers a stale connection, wrong initiator, unidirectional stream,
 duplicate completion, output dispatch and independent retirement.
 The preceding UDP server change also passed all 40 stream regressions
 in release.
+
+## Dedicated client and dual app exchange
+
+Client.bind claims a separate app node and UDP socket for one existing
+client connection. Server and Client use the same exclusive claim and
+rollback code. Client.step passes negotiation events and control work
+to its owner, handles stream input and output, and delegates readiness
+and expiry to the existing datagram driver. Supply the same connection
+each time. Client.associate publishes the app ticket only after the
+owner matches the peer and kind to a locally opened stream. Client.admit
+accepts an owner-selected peer stream. Close the worker on a terminal
+event or I/O failure, then dispose of the connection separately.
+
+The fourth --server case starts an app dial in a child task and drives
+both ends by worker turns. It checks path changes, app accept, payload
+and EOF in each direction, independent stream cleanup and shutdown.
+Both app handles use the real Blood queues. The two synthetic owners
+move only test bytes across localhost. Each side uses its own port and
+node. No handshake or peer discovery is performed.
+
+Patched Linux Blood 0.0.25 passed 4/4 cases in debug and release. The
+debug trace recorded seven ephemeral localhost binds, four sends, four
+successful receives and no connect calls across the suite.
+The separate graph check passed against the real bquic Connection
+and Endpoint. Live app activation and identity remain held.

@@ -192,7 +192,7 @@ pub fn Routes.output(mut r: Routes, mut c: bquic.Connection, work: iroh_node.Tra
 
 /// All streams in this table belong to one connection. Skip repeated
 /// reports rather than acquiring the pump on every idle turn.
-fn Routes.set_path(mut r: Routes, direct: bool) needs { std.sys.Clock } {
+pub fn Routes.set_path(mut r: Routes, direct: bool) needs { std.sys.Clock } {
     for entry in mut r.entries {
         if entry.direct == .Some(direct) { continue }
         if r.pump.path(entry.binding.id, direct) { entry.direct = .Some(direct) }
@@ -205,7 +205,7 @@ pub fn Routes.incoming(mut r: Routes, owner: iroh_node.Node, kind: iroh_node.Kin
     r.incoming_path(owner, kind, stream, .None)
 }
 
-fn Routes.incoming_path(mut r: Routes, owner: iroh_node.Node, kind: iroh_node.Kind, stream: bquic.Stream, direct: Option<bool>) -> Option<iroh_node.Ticket> needs { std.sys.Clock } {
+pub fn Routes.incoming_path(mut r: Routes, owner: iroh_node.Node, kind: iroh_node.Kind, stream: bquic.Stream, direct: Option<bool>) -> Option<iroh_node.Ticket> needs { std.sys.Clock } {
     if r.closed || stream.dir() != .Bidi { return .None }
     for entry in r.entries { if entry.binding.stream == stream { return .None } }
     let .Some(id) = owner.reserve_incoming(kind) else { return .None }
@@ -223,7 +223,7 @@ pub fn Routes.outgoing(mut r: Routes, id: iroh_node.Ticket, stream: bquic.Stream
     r.outgoing_path(id, stream, .None)
 }
 
-fn Routes.outgoing_path(mut r: Routes, id: iroh_node.Ticket, stream: bquic.Stream, direct: Option<bool>) -> bool needs { std.sys.Clock } {
+pub fn Routes.outgoing_path(mut r: Routes, id: iroh_node.Ticket, stream: bquic.Stream, direct: Option<bool>) -> bool needs { std.sys.Clock } {
     if direct.is_some() && id.ready() { return false }
     if r.closed || stream.dir() != .Bidi || r.pump.receive_room(id, 0).is_none() { return false }
     for entry in r.entries {

@@ -133,3 +133,86 @@ test "a dial can reuse a live server connection without disturbing incoming stre
         assert hub.close()
     }
 }
+
+test "client and server workers carry both app handles through a loopback exchange" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 2, streams: 1, per_stream: 8, total: 8, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let local = std.sys.SocketAddr.localhost(0)
+            let a = iroh_node.start(1)
+            let b = iroh_node.start(1)
+            let .Some(tx) = Client.bind(hub, a, local, 8)? else { assert false; return }
+            defer tx.close()
+            let .Some(rx) = Server.bind(hub, b, local, 8)? else { assert false; return }
+            defer rx.close()
+            let left = iroh_node.app_open()
+            defer iroh_node.app_close(left)
+            let right = iroh_node.app_open()
+            defer iroh_node.app_close(right)
+            let ah = iroh_node.app_attach(left, a)
+            let bh = iroh_node.app_attach(right, b)
+            let c = bquic.synthetic(move [], 8, false)
+            defer c.release()
+            let e = bquic.server(bquic.conn_id(3), bquic.synthetic(move [], 8, false))
+            defer e.release()
+            c.peer = .Some(std.sys.SocketAddr.localhost(rx.local_port()?))
+            e.connection.peer = .Some(std.sys.SocketAddr.localhost(tx.local_port()?))
+            let token = iroh_node.app_stopper(left)
+            let sender = scope {
+                let task = fork {
+                    provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+                        iroh_node.app_dial(left, ah, "loop.invalid", 1, 5000, token)
+                    }
+                }
+                let turn = tx.step(mut c, 2_000_000_000) ?? ClientTurn.Stopped
+                if turn is .Io { .. } { turn = tx.step(mut c, 0) ?? ClientTurn.Stopped }
+                let offered = false
+                if turn is .Control { command } {
+                    if command is .Dial { id, peer } {
+                        offered = peer == "loop.invalid" && id.kind() == .Sync &&
+                            !tx.associate(id, bquic.sample(1), true) && tx.associate(id, bquic.sample(0), true)
+                    }
+                }
+                let handle = std.tasks.Task.join_ok(move task)
+                assert offered
+                handle
+            }
+            assert sender != 0 && iroh_node.app_is_direct(left, sender)
+            iroh_node.app_end(left, token)
+            tx.path(false)
+            assert !iroh_node.app_is_direct(left, sender)
+            assert iroh_node.app_write(left, sender, [1u8, 2, 3])
+            iroh_node.app_finish(left, sender)
+            let .Io { output: write, .. } = tx.step(mut c, 0)? else { assert false; return }
+            let .Io { result: sent, output: finish, .. } = tx.step(mut c, 0)? else { assert false; return }
+            assert write == .Some(.Progress) && finish == .Some(.Finished) && sent.sent == 1
+            let .Io { result, .. } = rx.step(mut e, 2_000_000_000)? else { assert false; return }
+            assert result.received == 1 && result.events
+            let .Event { id, event } = rx.step(mut e, 0)? else { assert false; return }
+            assert rx.admit(mut e, id, event, .Sync, true).is_some()
+            let recipient = iroh_node.app_accept(right, bh, 1)
+            assert recipient != 0
+            let .Io { input, .. } = rx.step(mut e, 0)? else { assert false; return }
+            let bytes: Vec<u8> = [0, 0, 0]
+            assert input && iroh_node.app_read(right, recipient, mut bytes) == 3 && bytes == [1, 2, 3]
+            assert iroh_node.app_read(right, recipient, mut bytes) == 0
+            assert iroh_node.app_write(right, recipient, [4u8, 5])
+            iroh_node.app_finish(right, recipient)
+            let .Io { output: reply, .. } = rx.step(mut e, 0)? else { assert false; return }
+            let .Io { result: flushed, .. } = rx.step(mut e, 0)? else { assert false; return }
+            assert reply == .Some(.Progress) && flushed.sent == 1
+            let .Io { result: response, .. } = tx.step(mut c, 2_000_000_000)? else { assert false; return }
+            assert response.received == 1 && response.events
+            let .Io { input: readable, .. } = tx.step(mut c, 0)? else { assert false; return }
+            assert readable && iroh_node.app_read(left, sender, mut bytes) == 2 && bytes[0] == 4 && bytes[1] == 5
+            assert iroh_node.app_read(left, sender, mut bytes) == 0
+            iroh_node.app_end(left, sender)
+            iroh_node.app_end(right, recipient)
+            assert tx.sweep().len() == 1 && rx.sweep().len() == 1
+            iroh_node.app_close(left)
+            let stopped = tx.step(mut c, 0)?
+            assert stopped is .Stopped
+        }
+        assert hub.close()
+    }
+}
