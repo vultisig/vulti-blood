@@ -1,9 +1,9 @@
-// Linux camera frames. The capture adapter supplies MJPEG, packed 4:2:2 or contiguous 4:2:0 with the negotiated
+// Linux camera frames. The capture adapter supplies MJPEG, packed 4:2:2, contiguous 4:2:0 or packed sRGB with the negotiated
 // bytesperline and colour matrix. The caller owns and wipes its original frame.
 namespace app.camera_linux
 
-@derive(Copy, Eq) pub enum Order { Yuyv, Uyvy, Yvyu, Vyuy, Mjpeg, Nv12, Nv21 }
-@derive(Copy, Eq) pub enum Range { Limited601, Limited709, Full601, Full709 }
+@derive(Copy, Eq) pub enum Order { Yuyv, Uyvy, Yvyu, Vyuy, Mjpeg, Nv12, Nv21, Rgb24, Bgr24 }
+@derive(Copy, Eq) pub enum Range { Limited601, Limited709, Full601, Full709, Srgb }
 
 /// Two pixels share one pair of chroma samples. Q8 coefficients for studio and full-range Y'CbCr.
 @inline
@@ -26,7 +26,8 @@ fn valid_size(w: u64, h: u64) -> bool {
 /// Up to a DCI 4K frame. Validate before multiplying by the driver-provided stride.
 /// Drivers need not include the padding of the last row in bytesused.
 pub fn frame(data: [u8], w: u64, h: u64, stride: u64, range: Range, order: Order = .Yuyv) -> Option<image.Image> {
-    if !valid_size(w, h) { return .None }
+    let needed = span(Format { w, h, stride, range, order })?
+    if data.len() < needed { return .None }
     if order == .Mjpeg {
         // Bound decompression by the negotiated dimensions. A camera
         // that sends another size must not change the preview stride.
@@ -35,9 +36,23 @@ pub fn frame(data: [u8], w: u64, h: u64, stride: u64, range: Range, order: Order
         if im.w.to_u64() != w || im.h.to_u64() != h { im.pixels.zeroize(); return .None }
         return .Some(move im)
     }
-    let needed = span(Format { w, h, stride, range, order })?
-    if data.len() < needed { return .None }
+    if range == .Srgb {
+        let red: u64 = if order == .Rgb24 { 0 } else { 2 }
+        let out = std.Vec.zeroed_u8(w * h * 4)
+        for y in 0..h {
+            for x in 0..w {
+                let start = y * stride + x * 3
+                let at = (y * w + x) * 4
+                out[at] = data[start + red]
+                out[at + 1] = data[start + 1]
+                out[at + 2] = data[start + (2 - red)]
+                out[at + 3] = 255
+            }
+        }
+        return .Some(image.Image { w: w.to_u32(), h: h.to_u32(), pixels: move out })
+    }
     let (scale, black): (i32, i32) = match range {
+        .Srgb => return .None
         .Full601 | .Full709 => (256, 0)
         .Limited601 | .Limited709 => (298, 16)
     }
@@ -48,7 +63,7 @@ pub fn frame(data: [u8], w: u64, h: u64, stride: u64, range: Range, order: Order
         .Vyuy => (1, 2, 0)
         .Nv12 => (0, 0, 1)
         .Nv21 => (0, 1, 0)
-        .Mjpeg => return .None
+        .Mjpeg | .Rgb24 | .Bgr24 => return .None
     }
     let out = std.Vec.zeroed_u8(w * h * 4)
     let semi = order == .Nv12 || order == .Nv21
@@ -63,6 +78,7 @@ pub fn frame(data: [u8], w: u64, h: u64, stride: u64, range: Range, order: Order
             let u = data[start + cb].to_i32() - 128
             let v = data[start + cr].to_i32() - 128
             let (red, green, blue) = match range {
+                .Srgb => return .None
                 .Limited601 => (409 * v, -100 * u - 208 * v, 516 * u)
                 .Limited709 => (459 * v, -55 * u - 136 * v, 541 * u)
                 .Full601 => (359 * v, -88 * u - 183 * v, 454 * u)

@@ -19,16 +19,17 @@ layer Driver(node: u64): Video needs { V4l2 } {
         match V4l2.open(node) { 1 => .Ready, 2 => .Denied, _ => .Missing }
     }
     fn format() -> Option<Format> {
-        for requested in 0..7 {
+        for requested in 0..9 {
             let out: [u64; 5] = [0; 5]
             let matrix = V4l2.format(requested, mut out)
             if matrix == 0 { continue }
             let range: Range = match matrix {
+                1 => .Srgb
                 601 => if out[3] == 1 { .Full601 } else { .Limited601 }
                 709 => if out[3] == 1 { .Full709 } else { .Limited709 }
                 _ => return .None
             }
-            let order: Order = match out[4] { 0 => .Yuyv, 1 => .Uyvy, 2 => .Yvyu, 3 => .Vyuy, 4 => .Mjpeg, 5 => .Nv12, 6 => .Nv21, _ => return .None }
+            let order: Order = match out[4] { 0 => .Yuyv, 1 => .Uyvy, 2 => .Yvyu, 3 => .Vyuy, 4 => .Mjpeg, 5 => .Nv12, 6 => .Nv21, 7 => .Rgb24, 8 => .Bgr24, _ => return .None }
             // A driver may accept a format but report an unusable row size.
             // Validate before settling on it, while another layout can still be tried.
             let f = Format { w: out[0], h: out[1], stride: out[2], range, order }

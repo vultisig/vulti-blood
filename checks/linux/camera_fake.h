@@ -17,6 +17,7 @@ static _Thread_local int opened, mapped, queued, running, allocated, node;
 static _Thread_local unsigned polls;
 static _Thread_local uint64_t route = 1;
 static _Thread_local uint32_t side, stride, compressed, raw_size;
+static _Thread_local uint32_t rgb_format, rgb_space, rgb_transfer, rgb_range;
 static _Thread_local unsigned char frames[2][128 * 1024];
 
 // Only camera.sh links these test controls. A blank frame precedes the QR.
@@ -41,10 +42,17 @@ uint64_t vulti_camera_fixture(uint64_t width, uint64_t row, const uint8_t *bytes
     memcpy(frames[1], bytes, n);
     return 1;
 }
+uint64_t vulti_camera_rgb(uint64_t bgr) {
+    assert(!opened && bgr < 2);
+    rgb_format = bgr ? V4L2_PIX_FMT_BGR24 : V4L2_PIX_FMT_RGB24;
+    rgb_space = V4L2_COLORSPACE_SRGB;
+    return 1;
+}
 uint64_t vulti_camera_route(void) {
     assert(!opened && !running && !mapped && !allocated && !queued);
     memset(frames, 0, sizeof(frames));
     side = stride = compressed = raw_size = 0;
+    rgb_format = rgb_space = rgb_transfer = rgb_range = 0;
     uint64_t result = route;
     route = 1;
     return result;
@@ -95,6 +103,12 @@ static int fake_ioctl(int fd, unsigned long op, void *arg) {
         if (node == 4) p->pixelformat = V4L2_PIX_FMT_NV12M;
         if (node == 0 && raw_size && stride < side * 2) p->pixelformat = V4L2_PIX_FMT_NV21;
         if (compressed) p->pixelformat = V4L2_PIX_FMT_MJPEG;
+        if (node == 0 && rgb_format) {
+            p->pixelformat = rgb_format;
+            p->colorspace = rgb_space;
+            p->xfer_func = rgb_transfer;
+            p->quantization = rgb_range;
+        }
         return 0;
     }
     case VIDIOC_REQBUFS: {

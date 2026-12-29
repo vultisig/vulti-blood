@@ -39,7 +39,8 @@ uint64_t vulti_camera_open(uint64_t index) {
 uint64_t vulti_camera_format(uint64_t requested, uint64_t *out, uint64_t n) {
     static const uint32_t formats[] = {
         V4L2_PIX_FMT_YUYV, V4L2_PIX_FMT_UYVY, V4L2_PIX_FMT_YVYU, V4L2_PIX_FMT_VYUY,
-        V4L2_PIX_FMT_MJPEG, V4L2_PIX_FMT_NV12, V4L2_PIX_FMT_NV21
+        V4L2_PIX_FMT_MJPEG, V4L2_PIX_FMT_NV12, V4L2_PIX_FMT_NV21,
+        V4L2_PIX_FMT_RGB24, V4L2_PIX_FMT_BGR24
     };
     const unsigned count = sizeof(formats) / sizeof(formats[0]);
     if (device < 0 || !out || n != 5 || requested >= count) return 0;
@@ -63,9 +64,20 @@ uint64_t vulti_camera_format(uint64_t requested, uint64_t *out, uint64_t n) {
     // The driver may choose a different byte order from the requested one.
     unsigned order = 0;
     while (order < count && p->pixelformat != formats[order]) ++order;
-    // Leave contiguous 4:2:0 for the last two attempts.
-    if (order == count || order == 4 || (order >= 5 && requested < 5)) return 0;
+    // Try contiguous 4:2:0 after JPEG, then packed sRGB last.
+    if (order == count || order == 4 || (order >= 5 && requested < 5) || (order >= 7 && requested < 7)) return 0;
     out[4] = order;
+    if (order >= 7) {
+        // RGB defaults to full range, and sRGB defaults to its own transfer curve.
+        if (p->colorspace != V4L2_COLORSPACE_SRGB ||
+            (p->xfer_func && p->xfer_func != V4L2_XFER_FUNC_SRGB) ||
+            (p->quantization && p->quantization != V4L2_QUANTIZATION_FULL_RANGE)) return 0;
+        out[0] = p->width;
+        out[1] = p->height;
+        out[2] = p->bytesperline;
+        out[3] = 1;
+        return 1;  // Full-range sRGB. There is no YCbCr matrix.
+    }
     uint32_t space = p->colorspace;
     if (space == V4L2_COLORSPACE_DEFAULT)
         space = V4L2_MAP_COLORSPACE_DEFAULT(p->width <= 720 && p->height <= 576, p->height <= 1080);
