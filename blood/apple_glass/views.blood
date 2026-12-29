@@ -174,12 +174,27 @@ fn clear(metal: Object, key: objc.ObjcSel) needs { Kit } {
     }
 }
 
+fn reuse(metal: Object, parent: Object, key: objc.ObjcSel, base: bool) -> Option<Object> needs { Kit, objc.Runtime } {
+    if Kit.get(metal, key) is .Some(old) {
+        if attached(old, parent) { return .Some(old) }
+        clear(metal, key)
+    }
+    // UIKit inserts the opaque base immediately below Metal. Any surviving
+    // controls would now sit behind the base. Reinsert them on top of it.
+    if base {
+        clear(metal, objc.Runtime.sel_register(c"vultiGlassSearch"))
+        clear(metal, objc.Runtime.sel_register(c"vultiGlassTools"))
+        clear(metal, objc.Runtime.sel_register(c"vultiGlassLock"))
+    }
+    .None
+}
+
 fn place(metal: Object, parent: Object, key: objc.ObjcSel, phone: bool, base: bool, x: f32, y: f32, w: f32, h: f32) -> bool needs { Kit, objc.Runtime } {
     if w <= 0.0 { clear(metal, key); return true }
     let frame = objc.CgRect.new(x.to_f64(), y.to_f64(), w.to_f64(), h.to_f64())
-    if Kit.get(metal, key) is .Some(old) {
-        if attached(old, parent) { Kit.frame(old, frame); return true }
-        clear(metal, key)
+    if reuse(metal, parent, key, base) is .Some(old) {
+        Kit.frame(old, frame)
+        return true
     }
     let .Some(v) = create(phone, base) else { return false }
     Kit.frame(v, frame)

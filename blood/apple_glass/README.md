@@ -10,6 +10,10 @@ Blood measures the localized labels, draws the content and owns
 the actions and accessibility tree. The package uses the existing Blood objc
 bindings and system frameworks. There are no new third-party runtime packages.
 
+If UIKit detaches just the toolbar background, the next live frame
+rebuilds the control materials above its replacement. An attached
+background and its controls stay in place during ordinary redraws.
+
 When Reduce Transparency is on, the next live frame removes the material
 views and uses the opaque Blood toolbar. The Mac also uses that toolbar if
 the accessibility setting cannot be queried.

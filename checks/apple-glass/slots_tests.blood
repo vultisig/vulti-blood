@@ -1,0 +1,52 @@
+// Model the backing, Lock, tools and Search in that order. A partial
+// detach can leave the other views in the same parent behind Metal.
+namespace mock.slots
+@derive(Copy)
+struct Object { raw: u64 }
+service Kit {
+    fn parent(v: Object) -> Option<Object>
+    fn get(m: Object, name: str) -> Option<Object>
+    fn remove(v: Object)
+    fn keep(m: Object, name: str, value: Option<Object>, policy: u64)
+    fn sel_register(name: str) -> str
+}
+fn slot(name: str) -> u64 {
+    match name {
+        "vultiGlassBase" => 1, "vultiGlassLock" => 2,
+        "vultiGlassTools" => 4, "vultiGlassSearch" => 8,
+        _ => 0,
+    }
+}
+layer Slots(missing: u64, detached: u64, retired: std.sync.Shared<std.sync.Mutex<u64>>): Kit {
+    fn parent(v: Object) -> Option<Object> {
+        if detached == v.raw { return .None }
+        .Some(Object { raw: 99 })
+    }
+    fn get(m: Object, name: str) -> Option<Object> {
+        assert m.raw == 100 && slot(name) != 0
+        if missing == slot(name) { return .None }
+        .Some(Object { raw: slot(name) })
+    }
+    fn remove(v: Object) { assert v.raw != missing }
+    fn keep(m: Object, name: str, value: Option<Object>, policy: u64) {
+        assert m.raw == 100 && value.is_none() && policy == 1
+        let bit = slot(name)
+        retired.with_mutex({ mut bits => bits += bit })
+    }
+    fn sel_register(name: str) -> str { name.clone() }
+}
+test "replacing an iOS background retires surviving controls before the new insert" {
+    for i in 0..4 {
+        let bits = std.sync.Shared.new_mutex<u64>(0)
+        defer bits.release_mutex()
+        let missing: u64 = if i == 1 { 1 } else { 0 }
+        let detached: u64 = if i == 2 { 1 } else if i == 3 { 4 } else { 0 }
+        provide { Slots(missing, detached, bits) } {
+            let key = if i == 3 { "vultiGlassTools" } else { "vultiGlassBase" }
+            let old = reuse(Object { raw: 100 }, Object { raw: 99 }, key, i != 3)
+            assert old.is_some() == (i == 0)
+        }
+        let expected: u64 = match i { 0 => 0, 1 => 14, 2 => 15, _ => 4 }
+        assert bits.with_mutex({ mut n => n }) == expected
+    }
+}

@@ -30,5 +30,10 @@ ui="$here/../../blood/ui_app"
     sed -n '/^fn phone_capsule(/,/^}/p; /^fn phone_shape(/,/^}/p; /^fn smooth(/,/^}/p; /^fn mac_transparency(/,/^}/p; /^fn mac_material(/,/^}/p; /^fn phone_effect(/,/^}/p; /^fn attached(/,/^}/p' "$here/../../blood/apple_glass/views.blood" |
         sed 's/{ Kit, objc.Runtime }/{ Kit }/g; s/objc.Runtime\./Kit./g; s/(c"/("/g; s/, c"/, "/g'
 } > api.blood
+{
+    cat "$here/slots_tests.blood"
+    sed -n '/^fn attached(/,/^}/p; /^fn clear(/,/^}/p; /^fn reuse(/,/^}/p' "$here/../../blood/apple_glass/views.blood" |
+        sed 's/{ Kit, objc.Runtime }/{ Kit }/g; s/objc.Runtime\./Kit./g; s/objc.ObjcSel/str/g; s/(c"/("/g'
+} > slots_tests.blood
 blood test
 blood test --release
