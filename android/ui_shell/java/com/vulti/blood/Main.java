@@ -51,6 +51,11 @@ public final class Main extends Activity {
         takes(getIntent());
     }
 
+    @Override public void onConfigurationChanged(Configuration config) {
+        super.onConfigurationChanged(config);
+        Phone.appearance(findViewById(1), FillActivity.dark(this));
+    }
+
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); takes(i); }
     /** Something came for the app: from here, or a code's link that any app may open. Another app may say `handed` too, and then nothing waits. */
     private void takes(Intent i) {
