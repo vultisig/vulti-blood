@@ -13,6 +13,10 @@ cat >"$t/test.c" <<'C'
 #include <stdlib.h>
 #include <string.h>
 typedef int LONG, SRWLOCK, HANDLE;
+typedef int32_t HRESULT;
+#define E_ACCESSDENIED ((HRESULT)0x80070005u)
+#define MF_E_CAMERA_PRIVACY_NOT_ALLOWED ((HRESULT)0xC00DB798u)
+#define MF_E_NO_CAPTURE_DEVICES_AVAILABLE ((HRESULT)0xC00DABE0u)
 #define AcquireSRWLockExclusive(x) assert(++(*(x)) == 1)
 #define ReleaseSRWLockExclusive(x) assert(--(*(x)) == 0)
 #define AcquireSRWLockShared AcquireSRWLockExclusive
@@ -38,6 +42,7 @@ static void release(void *p) {
 #define free release
 C
 src="$here/../../windows/ui_shell/c/camera.c"
+sed -n '/^enum { RUNS = /p; /^static int32_t why(/,/^$/p' "$src" >>"$t/test.c"
 sed -n '/^typedef struct {$/,/^} Eye;/p' "$src" >>"$t/test.c"
 awk '/^static int32_t why/ { exit } body { print } /^static void let_go/ { body = 1 }' "$src" >>"$t/test.c"
 cat >>"$t/test.c" <<'C'
@@ -59,6 +64,10 @@ C
 sed -n '/^int32_t vk_view/,/^void vk_close/{ /^void vk_close/!p; }' "$src" >>"$t/test.c"
 cat >>"$t/test.c" <<'C'
 int main(void) {
+    assert(why(E_ACCESSDENIED) == NOT_ALLOWED);
+    assert(why(MF_E_CAMERA_PRIVACY_NOT_ALLOWED) == NOT_ALLOWED);
+    assert(why(MF_E_NO_CAPTURE_DEVICES_AVAILABLE) == FAILED_);
+    assert(why((HRESULT)0x80004005u) == FAILED_);
     for (unsigned i = 0; i < 4; ++i) {
         Eye eye = {0};
         active = &eye;
