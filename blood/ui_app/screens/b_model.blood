@@ -461,8 +461,14 @@ fn without_return(t: str) -> str { if t.ends_with("\r") { t[0..t.len() - 1].clon
 
 /// `FilePeek.make` of a text: its first twelve lines, and an ellipsis when there is more. "" for none.
 pub fn head_of(data: [u8]) -> str {
-    let part = data[0..std.num.min(data.len(), PEEK_BYTES)]
-    let t = std.text.from_utf8_lossy(part)
+    let end = std.num.min(data.len(), PEEK_BYTES)
+    if end < data.len() {
+        // Omit only a valid character split by the preview limit. Preserve
+        // lossy decoding for malformed bytes, including an incomplete file.
+        let start = std.bytes.utf8_safe_prefix_len(data, end)
+        if start < end && (try std.bytes.utf8_step(data, start)) is .Ok(_) { end = start }
+    }
+    let t = std.text.from_utf8_lossy(data[0..end])
     let lines = t.split("\n")
     // Room for all, and what it is made of wiped: it is a file of the vault.
     let shown = std.text.with_capacity(t.len() + 8)
