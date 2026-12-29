@@ -1,0 +1,34 @@
+namespace app.phone_media
+
+// Accessed on the UI thread. Never call UIKit while holding the inbox lock.
+pub fn pick(q: Queue, most: u64) -> u64 needs { app.PhotoPicker } {
+    if most == 0 || most > 20 || q.inbox.with_mutex({ mut box => box.picker.is_some() }) { return 0 }
+    let handle = app.PhotoPicker.open(most)
+    if handle == 0 { return 0 }
+    let ticket = reserve(q)
+    q.inbox.with_mutex { mut box => box.picker = .Some((ticket, handle)) }
+    ticket
+}
+
+pub fn stop_picker(q: Queue, ticket: u64 = 0, cancelled: bool = false) needs { app.PhotoPicker } {
+    let handle = q.inbox.with_mutex(|mut box: Inbox| -> u64 {
+        let .Some((id, h)) = box.picker else { return 0 }
+        if ticket != 0 && ticket != id { return 0 }
+        box.picker = .None
+        if cancelled { box.ready.push(Reply { ticket: id, answer: .Cancelled }) }
+        box.pending.retain { n => n != id }
+        h
+    })
+    if handle != 0 { app.PhotoPicker.end(handle) }
+}
+
+pub fn poll(q: Queue, ticket: u64) -> Option<ui_shell.jobs.Answer> needs { app.PhotoPicker } {
+    let current = q.inbox.with_mutex({ mut box => box.picker })
+    if current is .Some((id, h)) && id == ticket {
+        let .Some(photos) = move app.PhotoPicker.next(h) else { return .None }
+        stop_picker(q, ticket)
+        if photos.files.is_empty() && photos.missed == 0 { return .Some(.Cancelled) }
+        return .Some(.Photos { photos: move photos })
+    }
+    take(q, ticket)
+}

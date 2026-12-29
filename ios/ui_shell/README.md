@@ -84,3 +84,22 @@ the credential-provider settings pane through AuthenticationServices,
 an Apple system framework. The response records dispatch, without claiming
 the person enabled the provider. On device, test denied camera access,
 missing settings support and returning unchanged from both panes.
+
+### Photo selection
+
+The Blood host presents Apple's image-only PHPickerViewController using
+PhotosUI. Only the foreground BloodView's own controller may present it.
+A second picker cannot replace a pending request. After selection, item
+providers load one at a time, with at most 20 results and a combined
+128 MiB budget for accepted image bytes. Leaving the screen or entering
+the background abandons the load and wipes buffered data. The app
+receives cancellation on backgrounding. The drive script's synthetic
+selection remains separate.
+
+Run check/photos.sh with the pinned compiler and run the picker and
+media_queue tests in the assembled app. check/phone-ir.sh takes a folder
+of emitted LLVM files containing the picker and decoder roots. It rejects
+desktop-only Objective-C classes accidentally rooted by macOS callbacks.
+On iPhone and iPad verify cancellation, delayed iCloud downloads, partial
+failure, backgrounding during import, repeated presentation and large
+selections. Verify linking against PhotosUI in a real SDK.

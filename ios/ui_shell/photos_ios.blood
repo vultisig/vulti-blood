@@ -1,0 +1,199 @@
+// Compiled inside ui_shell.show for the phone. Reuse the Blood picker
+// delegate and its retained result list. All presentation is on the main thread.
+namespace ui_shell.show
+
+extern service PhotoKit {
+    @objc("sharedApplication") fn app(c: objc.ObjcClass) -> ui_shell.cf.Ref
+    @objc("windows") fn windows(app: ui_shell.cf.Ref) -> ui_shell.cf.Ref
+    @objc("rootViewController") fn controller(w: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("viewIfLoaded") fn loaded(c: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("isKindOfClass:") fn kind(v: ui_shell.cf.Ref, cls: objc.ObjcClass) -> bool
+    @objc("away") fn away(v: ui_shell.cf.Ref) -> bool
+    @objc("presentedViewController") fn child(c: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("presentingViewController") fn parent(c: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("presentViewController:animated:completion:") fn present(c: ui_shell.cf.Ref, p: ui_shell.cf.Ref, animated: bool, done: Option<ui_shell.cf.Ref>)
+    @objc("dismissViewControllerAnimated:completion:") fn dismiss(c: ui_shell.cf.Ref, animated: bool, done: Option<ui_shell.cf.Ref>)
+    @objc("setModalInPresentation:") fn modal(p: ui_shell.cf.Ref, yes: bool)
+    @objc("cancel") fn cancel(task: ui_shell.cf.Ref)
+    fn release(s: ui_shell.wait.Semaphore) = "dispatch_release"
+}
+
+shareable extern service PhotoSize {
+    @objc("length") fn length(data: ui_shell.cf.Ref) -> u64
+}
+
+fn presenter() -> Option<ui_shell.cf.Ref> needs { PhotoKit, Kit, objc.Runtime } {
+    let .Some(app) = objc.Runtime.get_class(c"UIApplication") else { return .None }
+    let .Some(view) = objc.Runtime.get_class(c"BloodView") else { return .None }
+    let windows = PhotoKit.windows(PhotoKit.app(app))
+    for i in 0..Kit.count(windows) {
+        let .Some(c) = PhotoKit.controller(Kit.at(windows, i)) else { continue }
+        let .Some(v) = PhotoKit.loaded(c) else { continue }
+        if PhotoKit.kind(v, view) && !PhotoKit.away(v) && PhotoKit.child(c).is_none() { return .Some(c) }
+    }
+    .None
+}
+
+struct PhonePick {
+    delegate_box: u64
+    most: u64
+    limit: u64 = 0
+    total: u64 = 0
+    index: u64 = 0
+    pending: u64 = 0
+    task: Option<ui_shell.cf.Ref> = .None
+    out: Photos = Photos { files: [], missed: 0 }
+}
+struct PhotoData { ready: bool = false, bytes: Vec<u8> = [] }
+
+fn phone_begin(most: u64) -> u64 needs { PhotoKit, Kit, objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch, std.Unsafe } {
+    if most == 0 || most > 20 { return 0 }
+    let .Some(parent) = presenter() else { return 0 }
+    let .Some(method) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64) -> ()>(Kit.picked_fn()) else { return 0 }
+    let .Some(wish) = Kit.make(Kit.wish_class()) else { return 0 }
+    defer wish.drop()
+    Kit.most(wish.lend(), most.to_i64())
+    let .Some(filter) = Kit.images(Kit.filter_class()) else { return 0 }
+    Kit.only(wish.lend(), filter)
+    let .Some(picker) = Kit.photos(Kit.alloc(Kit.photos_class()), wish.lend()) else { return 0 }
+    let .Some(done) = ui_shell.wait.Semaphore.new() else { picker.drop(); return 0 }
+    let p = picker.park()
+    let box = std.hot.box_new_shared<Pick>(Pick { chosen: .None, done, picker: .Some(p), sheet: .None, over: .None, delegate: .None, up: true })
+    let .Some(d) = move helper(Kit.object_class(), "VultiPhonePhotos", c"VultiPhonePhotos", [(c"picker:didFinishPicking:", method, "v@:@@")], box) else {
+        phone_drop_delegate(box)
+        return 0
+    }
+    let delegate = d.park()
+    std.hot.with_box_mut<Pick, ()>(box) { mut k => k.delegate = .Some(delegate) }
+    Kit.hear(p, .Some(delegate))
+    PhotoKit.modal(p, true)
+    PhotoKit.present(parent, p, true, .None)
+    if PhotoKit.parent(p).is_none() { phone_drop_delegate(box); return 0 }
+    std.hot.box_new<PhonePick>(PhonePick { delegate_box: box, most })
+}
+
+fn phone_drop_delegate(box: u64) needs { PhotoKit, Kit, ui_shell.cf.Sys } {
+    let .Some(k) = std.hot.try_box_into_inner<Pick>(box) else { return }
+    if k.picker is .Some(p) {
+        Kit.hear(p, .None)
+        if k.up && PhotoKit.parent(p).is_some() { PhotoKit.dismiss(p, false, .None) }
+    }
+    for held in [k.picker, k.chosen, k.delegate] { if held is .Some(r) { ui_shell.cf.claim(r).drop() } }
+    PhotoKit.release(k.done)
+}
+
+// One provider at a time. The callback copies on the provider's queue.
+// Claim the slot only for moving the result, never while reading an image.
+const PHOTO_LIMIT: u64 = 1 << 27
+fn deliver_photo(at: u64, move bytes: Vec<u8>) {
+    loop {
+        match move std.hot.try_box_claim<PhotoData>(at) {
+            .Invalid => { let b = move bytes; b.zeroize(); return }
+            .Busy => continue
+            .Claimed { value } => {
+                let data = move value
+                if data.ready { let b = move bytes; b.zeroize() }
+                else { data.bytes = move bytes; data.ready = true }
+                let _ = std.hot.try_box_put<PhotoData>(at, move data)
+                return
+            }
+        }
+    }
+}
+
+fn take_photo(at: u64, cancel: bool) -> Option<Vec<u8>> {
+    loop {
+        match move std.hot.try_box_claim<PhotoData>(at) {
+            .Invalid => return .Some([])
+            .Busy => { if !cancel { return .None }; continue }
+            .Claimed { value } => {
+                let ready = value.ready
+                let _ = std.hot.try_box_put<PhotoData>(at, move value)
+                if !ready && !cancel { return .None }
+                if move std.hot.try_box_into_inner<PhotoData>(at) is .Some(data) { return .Some(move data.bytes) }
+                if !cancel { return .None }
+            }
+        }
+    }
+}
+
+fn load_one(mut state: PhonePick, provider: ui_shell.cf.Ref, room: u64) -> u64 needs { PhotoSize, Kit, ui_shell.cf.Sys, objc.BlockRuntime } {
+    let kind = try { ui_shell.cf.text("public.image")? } catch { _ => return 0 }
+    defer kind.drop()
+    let slot = std.hot.box_new_shared<PhotoData>(PhotoData {})
+    let b = Kit.loaded() { data, _error =>
+        let bytes = std.bytes.Bytes.new()
+        if data is .Some(d) {
+            if PhotoSize.length(d) <= room { let _ = ui_shell.cf.read_data(d, mut bytes) }
+        }
+        deliver_photo(slot, bytes.into_vec())
+    }
+    let task = Kit.load(provider, kind.lend(), b)
+    objc.once_block_release(move b)
+    if task is .Some(progress) { state.task = .Some(ui_shell.cf.kept(progress).park()) }
+    else { deliver_photo(slot, []) }
+    slot
+}
+
+fn collect_photo(mut state: PhonePick, move bytes: Vec<u8>) {
+    if bytes.is_empty() || bytes.len() > PHOTO_LIMIT - state.total {
+        state.out.missed += 1
+        let b = move bytes
+        b.zeroize()
+        return
+    }
+    state.total += bytes.len()
+    state.out.files.push(move bytes)
+}
+
+fn poll_phone(mut state: PhonePick) -> Option<Photos> needs { PhotoSize, PhotoKit, Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime } {
+    let box = state.delegate_box
+    let (up, done, picker, chosen) = std.hot.with_box<Pick, (bool, ui_shell.wait.Semaphore, Option<ui_shell.cf.Ref>, Option<ui_shell.cf.Ref>)>(box) { p => (p.up, p.done, p.picker, p.chosen) }
+    if up {
+        if !done.came() { return .None }
+        std.hot.with_box_mut<Pick, ()>(box) { mut p => p.up = false }
+        if picker is .Some(p) { Kit.hear(p, .None); PhotoKit.dismiss(p, true, .None) }
+        if chosen is .Some(all) { state.limit = std.num.min(Kit.count(all), state.most) }
+    }
+    if state.pending != 0 {
+        let .Some(bytes) = move take_photo(state.pending, false) else { return .None }
+        if state.task is .Some(task) { ui_shell.cf.claim(task).drop(); state.task = .None }
+        state.pending = 0
+        collect_photo(mut state, move bytes)
+    }
+    if chosen is .Some(all) {
+        while state.index < state.limit {
+            let i = state.index
+            state.index += 1
+            if state.total < PHOTO_LIMIT {
+                if Kit.its_provider(Kit.at(all, i)) is .Some(provider) {
+                    let room = PHOTO_LIMIT - state.total
+                    state.pending = load_one(mut state, provider, room)
+                    if state.pending != 0 { return .None }
+                }
+            }
+            state.out.missed += 1
+        }
+    }
+    .Some(std.mem.replace(mut state.out, Photos { files: [], missed: 0 }))
+}
+
+pub fn phone_open(most: u64) -> u64 needs { std.Unsafe, std.os.Libc } {
+    provide { PhotoKit, Kit, objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch } { phone_begin(most) }
+}
+pub fn phone_next(handle: u64) -> Option<Photos> needs { std.Unsafe, std.os.Libc } {
+    std.hot.with_box_mut<PhonePick, Option<Photos>>(handle, |mut state: PhonePick| -> Option<Photos> {
+        provide { PhotoSize, PhotoKit, Kit, objc.BlockSys, objc.DarwinBlockRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch } { poll_phone(mut state) }
+    })
+}
+pub fn phone_end(handle: u64) needs { std.Unsafe, std.os.Libc } {
+    let .Some(state) = move std.hot.try_box_into_inner<PhonePick>(handle) else { return }
+    if state.pending != 0 {
+        if move take_photo(state.pending, true) is .Some(b) { let bytes = move b; bytes.zeroize() }
+    }
+    if state.task is .Some(task) {
+        provide { PhotoKit, ui_shell.cf.Sys } { PhotoKit.cancel(task); ui_shell.cf.claim(task).drop() }
+    }
+    for b in mut state.out.files { b.zeroize() }
+    provide { PhotoKit, Kit, ui_shell.cf.Sys } { phone_drop_delegate(state.delegate_box) }
+}

@@ -5,7 +5,7 @@ namespace app.phone_media
 const FIRST: u64 = 1u64 << 63
 struct Request { ticket: u64, job: ui_shell.jobs.Job }
 struct Reply { ticket: u64, answer: ui_shell.jobs.Answer }
-struct Inbox { last: u64 = FIRST, pending: Vec<u64> = [], ready: Vec<Reply> = [] }
+struct Inbox { picker: Option<(u64, u64)> = .None, last: u64 = FIRST, pending: Vec<u64> = [], ready: Vec<Reply> = [] }
 pub struct Queue {
     line: std.sync.Shared<std.sync.Channel<Request>>
     inbox: std.sync.Shared<std.sync.Mutex<Inbox>>

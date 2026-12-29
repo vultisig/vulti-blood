@@ -99,10 +99,11 @@ fn words(inside: str, person: str) -> app.words.Words needs { std.sys.Fs } {
 }
 
 /// Native phone requests use the live host. The remaining jobs use the recording Desk.
-layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, move version: str, media: Option<app.phone_media.Queue>): app.host.Host needs { PhoneActions, std.sys.Fs, std.os.Libc } {
+layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, move version: str, media: Option<app.phone_media.Queue>): app.host.Host needs { PhotoPicker, PhoneActions, std.sys.Fs, std.os.Libc } {
     fn start(move job: ui_shell.jobs.Job) -> u64 {
         if media is .Some(q) {
             if ui_shell.jobs.is_media(job) { return app.phone_media.submit(q, move job) }
+            if job is .Photos { most } { return app.phone_media.pick(q, most) }
             if job is .AutofillSettings {
                 if PhoneActions.settings(true) is .Some(sent) { return app.phone_media.dispatched(q, sent) }
             }
@@ -110,11 +111,15 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
         provide { app.host.Desk(root.clone(), table) } { app.host.Host.start(move job) }
     }
     fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> {
-        if media is .Some(q) && app.phone_media.owns(ticket) { return app.phone_media.take(q, ticket) }
+        if media is .Some(q) && app.phone_media.owns(ticket) { return app.phone_media.poll(q, ticket) }
         provide { app.host.Desk(root.clone(), table) } { app.host.Host.answer(ticket) }
     }
     fn leave(ticket: u64) {
-        if media is .Some(q) && app.phone_media.owns(ticket) { app.phone_media.leave(q, ticket); return }
+        if media is .Some(q) && app.phone_media.owns(ticket) {
+            app.phone_media.stop_picker(q, ticket)
+            app.phone_media.leave(q, ticket)
+            return
+        }
         provide { app.host.Desk(root.clone(), table) } { app.host.Host.leave(ticket) }
     }
     fn end(move a: ui_shell.jobs.Answer) { provide { app.host.Desk(root.clone(), table) } { app.host.Host.end(move a) } }
@@ -213,16 +218,16 @@ layer PlainBar: BarMaterial {
 @export("blood_ios_event")
 pub fn phone_event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 {
     provide { std.Unsafe, ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
-        let flags = provide { PhoneBar, LiveActions } { event_drawing(h, kind, mods, a, b, now, still, text) }
+        let flags = provide { PhoneBar, LiveActions, LivePicker } { event_drawing(h, kind, mods, a, b, now, still, text) }
         if kind == ui.engine.EV_TICK { phone_display(h, false) }
         flags
     }
 }
 fn event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
-    provide { PlainBar, WalkActions } { event_drawing(h, kind, mods, a, b, now, still, text) }
+    provide { PlainBar, WalkActions, WalkPicker } { event_drawing(h, kind, mods, a, b, now, still, text) }
 }
 
-fn event_drawing(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 needs { BarMaterial, PhoneActions, ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
+fn event_drawing(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 needs { BarMaterial, PhotoPicker, PhoneActions, ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
     let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns: now }
     let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
     std.hot.with_box_mut<Kept, u32>(at, |mut k: Kept| -> u32 {
@@ -453,7 +458,14 @@ fn phone_display(h: u64, closing: bool) needs { std.Unsafe, std.os.Libc } {
 
 @export("blood_ios_close")
 pub fn phone_close(h: u64) -> bool {
-    provide { std.Unsafe, std.os.Libc } { phone_display(h, true) }
+    if h == 0 { return false }
+    provide { std.Unsafe, std.os.Libc } {
+        phone_display(h, true)
+        let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
+        std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| {
+            if k.media is .Some(q) { provide { LivePicker } { app.phone_media.stop_picker(q) } }
+        })
+    }
     provide { ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { closed(h) }
 }
 fn closed(h: u64) -> bool needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
@@ -479,7 +491,16 @@ fn chosen(folder: str, what: i32, name: [u8]) -> Option<Vec<u8>> needs { std.sys
 }
 /// The app went to the background: the vault locks, unless a pair, a share or a sync is under way, which goes on in the time iOS gives
 /// (`lockInBackground`, VultiPhoneApp.swift; `midFlow`, AppModel.swift). From main.m, before `wake`. `bye` is the lock's own first step.
-@export("vulti_ios_left") pub fn phone_left(h: u64) { left(h) }
+@export("vulti_ios_left") pub fn phone_left(h: u64) {
+    left(h)
+    if h == 0 { return }
+    let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
+    std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| {
+        if k.media is .Some(q) {
+            provide { std.Unsafe, std.os.Libc } { provide { LivePicker } { app.phone_media.stop_picker(q, 0, true) } }
+        }
+    })
+}
 @derive(Copy, Eq) enum PhoneBackground { Visible, Waiting, Handled }
 
 fn PhoneBackground.leave(mut state: PhoneBackground, busy: bool) -> bool {

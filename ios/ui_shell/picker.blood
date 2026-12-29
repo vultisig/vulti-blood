@@ -1,0 +1,19 @@
+namespace app
+
+service PhotoPicker {
+    fn open(most: u64) -> u64
+    fn next(handle: u64) -> Option<ui_shell.show.Photos>
+    fn end(handle: u64)
+}
+
+layer LivePicker: PhotoPicker needs { std.Unsafe, std.os.Libc } {
+    fn open(most: u64) -> u64 { ui_shell.show.phone_open(most) }
+    fn next(handle: u64) -> Option<ui_shell.show.Photos> { ui_shell.show.phone_next(handle) }
+    fn end(handle: u64) { ui_shell.show.phone_end(handle) }
+}
+
+layer WalkPicker: PhotoPicker {
+    fn open(_most: u64) -> u64 { 0 }
+    fn next(_handle: u64) -> Option<ui_shell.show.Photos> { .None }
+    fn end(_handle: u64) {}
+}

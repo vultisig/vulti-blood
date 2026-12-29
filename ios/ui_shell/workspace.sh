@@ -57,7 +57,7 @@ symbols = re.search(r"symbols: \[(.*?)\]", had, re.S).group(1)
 open(sys.argv[1], "w").write(mine.replace("@DEPS@", deps).replace("@SYMBOLS@", symbols))
 P
 # PDFKit returns UIImage here. AppKit's proposed-rectangle selector is NSImage only.
-cp "$here/media_ios.blood" "$to/shell/ui_shell/"
+cp "$here/media_ios.blood" "$here/photos_ios.blood" "$to/shell/ui_shell/"
 python3 - "$to/shell/ui_shell" <<'PYMEDIA'
 from pathlib import Path
 import sys
@@ -78,8 +78,29 @@ replace("picture.blood", 'Pdf.image(small, .None, .None, .None)', 'Pdf.image(sma
 replace("picture.blood", "macOS may make it for a screen with twice the pixels.", "UIKit may return a thumbnail at three times the point size.")
 replace("picture.blood", 'flat(i, side * 2)?', 'flat(i, side * 3)?')
 replace("package.blood", '"CGImageForProposedRect:context:hints:",', '"CGImageForProposedRect:context:hints:", "CGImage",')
+import re
+# Darwin also selects macos functions on the phone. Exported callbacks
+# become linker roots even when their AppKit callers are unreachable.
+for path in folder.glob("*.blood"):
+    source = path.read_text()
+    trimmed = re.sub(r'^@target\(os: "macos"\)\n@c_fn\("ui_shell_(?!picked")[a-z_]+"\)\n', '', source, flags=re.M)
+    if trimmed != source:
+        path.write_text(trimmed)
+roots = [name for path in folder.glob("*.blood")
+         for name in re.findall(r'^@c_fn\("([^"]+)"\)', path.read_text(), re.M)]
+if roots != ["ui_shell_picked"]:
+    raise SystemExit("Review iOS callback roots " + str(roots))
+# Keep the imported Objective-C selectors local to this phone workspace.
+selectors = [
+    "windows", "rootViewController", "viewIfLoaded", "away", "presentedViewController",
+    "presentingViewController", "presentViewController:animated:completion:",
+    "dismissViewControllerAnimated:completion:", "setModalInPresentation:", "length"
+]
+manifest = (folder / "package.blood").read_text()
+extra = ''.join('"' + s + '", ' for s in selectors if '"' + s + '"' not in manifest)
+replace("package.blood", 'symbols: [', 'symbols: [' + extra)
 PYMEDIA
 cp "$here/this_os.blood" "$to/app/core/"     # whose words and steps the screens say (blood/ui_app/core/os.blood)
 cp "$here/entry.blood" "$to/app/main.blood"; rm -f "$to/app/core/real_app.blood" "$to/app/core/by_words.blood" "$to/app/core/watched.blood"     # what only the window's loop calls
 rm -rf "$to/app/tests"     # they ask for the desktop's main.blood, and run with it
-cp "$here/selection.blood" "$here/media_queue.blood" "$here/idle.blood" "$here/format.blood" "$here/links.blood" "$here"/*_tests.blood "$here/phone_walk.blood" "$to/app/"
+cp "$here/picker.blood" "$here/picker_tickets.blood" "$here/selection.blood" "$here/media_queue.blood" "$here/idle.blood" "$here/format.blood" "$here/links.blood" "$here"/*_tests.blood "$here/phone_walk.blood" "$to/app/"

@@ -1,0 +1,28 @@
+namespace ui_shell.show
+
+test "photo load preserves asynchronous arrival and ignores duplicate completion" {
+    let slot = std.hot.box_new_shared<PhotoData>(PhotoData {})
+    assert take_photo(slot, false).is_none()
+    deliver_photo(slot, [1, 2, 3])
+    deliver_photo(slot, [4])
+    let .Some(bytes) = move take_photo(slot, false) else { assert false; return }
+    assert bytes.len() == 3 && bytes[2] == 3
+}
+
+test "a late photo cannot replace the next provider result" {
+    let stale = std.hot.box_new_shared<PhotoData>(PhotoData {})
+    assert take_photo(stale, true) is .Some(bytes) && bytes.is_empty()
+    let fresh = std.hot.box_new_shared<PhotoData>(PhotoData {})
+    deliver_photo(stale, [1])
+    assert take_photo(fresh, false).is_none()
+    deliver_photo(fresh, [2])
+    assert take_photo(fresh, false) is .Some(b) && b.len() == 1 && b[0] == 2
+}
+
+test "photo collection counts empty and oversized results without exceeding its budget" {
+    let p = PhonePick { delegate_box: 0, most: 3, total: PHOTO_LIMIT - 1 }
+    collect_photo(mut p, [])
+    collect_photo(mut p, [7, 8])
+    collect_photo(mut p, [1])
+    assert p.total == PHOTO_LIMIT && p.out.missed == 2 && p.out.files.len() == 1
+}
