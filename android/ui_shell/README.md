@@ -65,6 +65,12 @@ state changes. Custom text controls still use the keyboard. Run
 toolkit settings to exercise the idle and Paste policies and a recording
 clipboard. Check menu placement, the keyboard and TalkBack on a device.
 
+The phone and AutoFill share on-disk preferences with the app. Neither
+uses the fixture table or desktop panel responses. Run
+`sh android/ui_shell/tests/stored.sh [scratch-parent]` to exercise
+the shared settings, item replacement and failure behavior in temporary
+directories.
+
 Run `android/ui_shell/tests/background.sh [scratch-parent]` to check background locking with synthetic worker and app state. Pairing, sharing, sync or a pending prompt can defer locking. If the last exception clears in the background, the same event applies the usual lock or cleanup. Returning first cancels only the deferral. A Lock already queued behind a save stays queued.
 
 Run `android/ui_shell/tests/sheet-wake.sh [scratch-parent]` to check that

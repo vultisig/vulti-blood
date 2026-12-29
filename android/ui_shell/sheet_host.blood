@@ -30,15 +30,14 @@ enum Deed {
 }
 struct Did { got: app.fill.Brought = app.fill.Brought {}, main: bool = false, known: str = "", keys: Vec<app.fill.Key> = [] }
 
-/// All that one errand or one message of a sheet is done over: a table and keys of its own, for as long as it takes. `s`: `Sheet.none()` where it is about none.
+/// All that one errand or one message of a sheet is done over: a desk and keys of its own, for as long as it takes. `s`: `Sheet.none()` where it is about none.
 fn over_phone(folder: str, waits: bool, mut s: app.fill.Sheet, move d: Deed) -> Did needs { std.sys.Fs, std.sys.Clock, std.os.Libc, key_shares.Os, app.phone.Java } {
     let done = Did {}
     provide { key_shares.System } {
         let keys = std.sync.Shared.new_mutex<app.phone.Held>(app.phone.Held {})
         let mine = std.sync.Shared.new_mutex<bool>(false)
-        let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
         let desk = std.sync.Shared.new_mutex<app.phone.Desk>(app.phone.Desk {})
-        provide { app.device.Folder(folder.clone()), app.phone.Keystore(keys, mine, waits), app.phone.Handset(folder.clone(), table, desk) } {
+        provide { app.device.Folder(folder.clone()), app.phone.Keystore(keys, mine, waits), app.phone.Handset(folder.clone(), desk) } {
             let now = seconds()
             match move d {
                 .First => {
@@ -60,7 +59,6 @@ fn over_phone(folder: str, waits: bool, mut s: app.fill.Sheet, move d: Deed) -> 
         }
         std.sync.Shared.release_mutex<app.phone.Held>(move keys)
         std.sync.Shared.release_mutex<bool>(move mine)
-        std.sync.Shared.release_mutex<app.host.Table>(move table)
         std.sync.Shared.release_mutex<app.phone.Desk>(move desk)
     }
     done

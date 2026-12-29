@@ -17,5 +17,9 @@ for source in sources:
 for name in ('android/uname.c', 'android/f16.c', 'android/f16.S'):
     if (name in sources) != emulator or (app / name).exists() != emulator:
         raise SystemExit(f'wrong target for emulator source {name}')
+for path in ('main.blood', 'sheet_host.blood', 'core/phone.blood'):
+    source = (app / path).read_text()
+    if 'app.host.Desk(' in source or 'app.host.Table' in source:
+        raise SystemExit(f'fixture host in Android device path {path}')
 print(f'Android host sources verified, emulator={emulator}, files={len(sources)}')
 PY
