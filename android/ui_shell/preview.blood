@@ -1,0 +1,122 @@
+// Android file viewer. All reads use the existing vault worker and the
+// same in-memory decoders as the small preview on the detail page.
+namespace app
+
+pub struct PhonePreview {
+    key: str = ""
+    blob: str = ""
+    kind: app.b.Peek = .None
+    text: Option<(ui.Secrets, ui.SecretText)> = .None
+}
+
+// Keep the preview out of the ordinary text and accessibility caches.
+// Truncated UTF-8 ends at a character boundary, with a visible ellipsis.
+const PREVIEW_BYTES: u64 = 32768
+
+fn preview_text(data: [u8]) -> Option<(ui.Secrets, ui.SecretText)> {
+    let book = ui.Secrets.new()
+    let cell = book.text()
+    let shown = try {
+        if data.len() <= PREVIEW_BYTES { cell.set(data)? }
+        else {
+            let end = PREVIEW_BYTES
+            while end > PREVIEW_BYTES - 3 && (data[end] & 192) == 128 { end -= 1 }
+            let prefix = std.Vec.with_capacity_u8(end + 4)
+            defer prefix.zeroize()
+            prefix.push_bytes(data[0..end])
+            prefix.push_bytes(std.bytes.of_str("\n…"))
+            cell.set(prefix)?
+        }
+        true
+    } catch { _ => false }
+    if !shown { book.close(); return .None }
+    .Some((book, cell))
+}
+
+fn phone_file(mut s: App) {
+    if s.sheet != .None || s.items.busy || !s.open.there() { return }
+    let .Some(i) = s.file_page() else { return }
+    let .Some(f) = s.open.contents.entries[i].file else { return }
+    if s.items.here.is_empty() || s.items.here != f.blob { return }
+    let kind = app.b.peek_of(f.name, f.mime)
+    s.items.no_preview = kind == .None
+    if kind == .None { return }
+    let key = "preview/${s.last_job + 1}"
+    let file = f.clone()
+    s.items.preview = PhonePreview { key: key.clone(), blob: f.blob.clone(), kind }
+    s.sheet = .Items { sheet: .FilePreview }
+    s.items.pictures.asked.push(key.clone())
+    let _ = s.start(.Vault, .Items { job: .ReadPicture { key, file: move file, kind: .PhoneFile, pdf: kind == .Pdf } })
+}
+
+fn preview_current(s: App, key: str) -> bool {
+    if key.is_empty() || s.items.preview.key != key || !s.open.there() || s.sheet != (Sheet.Items { sheet: .FilePreview }) { return false }
+    let .Some(i) = s.file_page() else { return false }
+    let .Some(f) = s.open.contents.entries[i].file else { return false }
+    f.blob == s.items.preview.blob && f.blob == s.items.here
+}
+
+fn preview_read(mut s: App, move key: str, move data: Vec<u8>) {
+    let d = move data
+    if !s.items.pictures.asked.contains(key) { d.zeroize(); return }
+    if !preview_current(s, key) || d.is_empty() {
+        d.zeroize()
+        if s.items.preview.key == key { no_picture(mut s, key) }
+        return
+    }
+    if s.items.preview.kind == .Text {
+        defer d.zeroize()
+        s.items.preview.text = preview_text(d)
+        s.items.pictures.asked.retain { k => k != key }
+        return
+    }
+    let side = View.PhoneFile.side()
+    let job = if s.items.preview.kind == .Pdf { ui_shell.jobs.Job.Page { pdf: move d, side } } else { ui_shell.jobs.Job.Pixels { image: move d, side } }
+    s.ask(.Vault, move job, .Items { wanted: .Drawn { key, kind: .PhoneFile } })
+}
+
+// Discard only the large preview. The original detail thumbnail remains.
+fn release_preview(mut p: Pictures, key: str) {
+    if key.is_empty() { return }
+    for x in p.have { if x.key == key { p.gone.push(x.id) } }
+    p.have.retain { x => x.key != key }
+    for x in mut p.fresh { if x.key == key { x.rgba.zeroize() } }
+    p.fresh.retain { x => x.key != key }
+    p.asked.retain { k => k != key }
+    p.none.retain { k => k != key }
+}
+
+fn close_preview(mut s: App) {
+    let old = move std.mem.replace(mut s.items.preview, PhonePreview {})
+    if old.text is .Some(pair) { pair.0.close() }
+    release_preview(mut s.items.pictures, old.key)
+    if s.sheet is .Items { sheet: .FilePreview } { s.sheet = .None }
+}
+
+fn draw_file_preview(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let current = preview_current(s, s.items.preview.key)
+    let title = s.t("Deleted")
+    if current && s.file_page() is .Some(i) {
+        if s.open.contents.entries[i].file is .Some(f) { title = f.name.clone() }
+    }
+    sheet(s, mut v, title, s.h, c, { mut v =>
+        say_button(s, mut v, "done", "Done", .Filled, true, c, .Cancel)
+    }) { mut v =>
+        if !current { return }
+        let key = s.items.preview.key
+        let room = std.num.max(s.sheet_wide() - 40.0, 1.0)
+        if s.items.preview.text is .Some(pair) {
+            let st = v.style(ui.Style { color: .Some(c.text), bg: .Some(ui.Color.clear()), border_w: 0.0 })
+            v.secret_lines("text", title, pair.1, ui.SecretEditorSpec { width: room, font: app.look.font(app.look.BODY, ui.FACE_MONO), style: st, min_rows: 1u64, hug: true })
+            return
+        }
+        for image in s.items.pictures.have {
+            if image.key != key { continue }
+            let size = fitted(image, room, 4096.0)
+            v.image_styled("image", size, image.id, v.style(ui.Style {}))
+            v.describe_name(title)
+            return
+        }
+        app.look.wrap(mut v, "status", s.t(if s.items.pictures.asked.contains(key) { "Working…" } else { "No preview. Use Export" }), app.look.BODY, c.dim)
+    }
+}
