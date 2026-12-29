@@ -1350,3 +1350,25 @@ debug trace recorded seven ephemeral localhost binds, four sends, four
 successful receives and no connect calls across the suite.
 The separate graph check passed against the real bquic Connection
 and Endpoint. Live app activation and identity remain held.
+
+## Terminal faults and app waiters
+
+Both workers now retire the app node before returning a terminal socket
+failure, poll error or failed transfer. A dedicated client also retires
+the node on the connection's Closed event. A single server peer closing
+still retires only that peer. The owner may call abort for a terminal
+error outside the driver. Repeated aborts are safe. The worker retains
+its slot until close so a replacement cannot race a draining socket.
+
+On patched Linux Blood 0.0.25 all six --server cases passed in debug
+and release. One case filled the one-byte app queue while the transport
+had no send credit. Linux rejected the synthetic 65,536-byte datagram
+to the worker's own ephemeral port with EMSGSIZE. The app write failed,
+the node retired before close, and the next turn stopped. Another case
+closed a client with an accepted handle and a pending dial. Further
+accept, read, write and path queries observed the closed node.
+
+The debug trace recorded nine localhost binds, four successful sends,
+four successful receives, the expected single failed send and no
+connect calls. The real bquic source graph passed separately. These
+tests leave live negotiation, identity and app activation untouched.
