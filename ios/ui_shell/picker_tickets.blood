@@ -172,7 +172,14 @@ pub fn ask_to_notify(q: Queue) -> u64 needs { app.PhoneSheets } {
 // Public help requests can overlap a picker. Never block a picker, or
 // run a synchronous URLSession wait on the main thread or image worker.
 pub fn download(q: Queue, url: str, accept: str, most: u64) -> u64 needs { app.PhoneSheets } {
-    let h = app.PhoneSheets.download(url, accept, most)
+    track_download(q, app.PhoneSheets.download(url, accept, most))
+}
+
+pub fn health_range(q: Queue, prefix: str) -> u64 needs { app.PhoneSheets } {
+    track_download(q, app.PhoneSheets.health_range(prefix))
+}
+
+fn track_download(q: Queue, h: u64) -> u64 {
     if h == 0 { return 0 }
     let ticket = reserve(q)
     q.inbox.with_mutex { mut box => box.downloads.push(Download { ticket, handle: h }) }

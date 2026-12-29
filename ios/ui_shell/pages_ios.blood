@@ -1,4 +1,4 @@
-// Asynchronous HTTPS for public help pages and images. The shared delegate
+// Asynchronous HTTPS for help content and opt-in health requests. The shared delegate
 // bounds the response and enforces the redirect policy. No window or vault
 // reference is captured by the request.
 namespace ui_shell.fetch
@@ -8,12 +8,15 @@ extern service PhoneDownload {
     fn release(s: ui_shell.wait.Semaphore) = "dispatch_release"
 }
 
+enum Resource {
+    Help { url: str, accept: str, most: u64 }
+    Range { prefix: str }
+}
+
 struct Download {
     reply: u64
     gone: ui_shell.wait.Semaphore
-    url: str
-    accept: str
-    most: u64
+    resource: Resource
 }
 struct DownloadReply { gone: ui_shell.wait.Semaphore, answer: Option<ui_shell.jobs.Answer> = .None }
 
@@ -21,17 +24,25 @@ fn supported(url: str, accept: str, most: u64) -> bool {
     most > 0 && most <= 4000000 && (accept == "application/json" || accept == "image/*") && is_public(url)
 }
 
-fn begin_download(url: str, accept: str, most: u64) -> u64 needs { PhoneDownload, ui_shell.wait.Dispatch } {
-    if !supported(url, accept, most) { return 0 }
+fn begin_download(move resource: Resource) -> u64 needs { PhoneDownload, ui_shell.wait.Dispatch } {
     let .Some(gone) = ui_shell.wait.Semaphore.new() else { return 0 }
     let reply = std.hot.box_new_shared<DownloadReply>(DownloadReply { gone })
-    let input = Download { reply, gone, url: url.clone(), accept: accept.clone(), most }
+    let input = Download { reply, gone, resource: move resource }
     ui_shell.wait.beside(std.hot.box_new_shared<Download>(move input), PhoneDownload.worker())
     reply
 }
 
 pub fn phone_download(url: str, accept: str, most: u64) -> u64 needs { std.Unsafe, std.os.Libc } {
-    provide { PhoneDownload, ui_shell.wait.Dispatch } { begin_download(url, accept, most) }
+    if !supported(url, accept, most) { return 0 }
+    provide { PhoneDownload, ui_shell.wait.Dispatch } {
+        begin_download(.Help { url: url.clone(), accept: accept.clone(), most })
+    }
+}
+
+// Keep this route independent of caller-supplied URLs and redirects.
+// The shared range service alone validates the prefix and sets the host.
+pub fn phone_range(prefix: str) -> u64 needs { std.Unsafe, std.os.Libc } {
+    provide { PhoneDownload, ui_shell.wait.Dispatch } { begin_download(.Range { prefix: prefix.clone() }) }
 }
 
 fn wipe_page(move answer: ui_shell.jobs.Answer) {
@@ -55,7 +66,11 @@ fn finish_download(slot: u64, move answer: ui_shell.jobs.Answer) {
 
 fn load_page(d: Download) -> ui_shell.jobs.Answer needs { Web, ui_shell.wait.Dispatch } {
     if d.gone.came() { return .Cancelled }
-    match move page(d.url, d.accept, d.most, .Some(d.gone)) {
+    let body = match d.resource {
+        .Help { url, accept, most } => page(url, accept, most, .Some(d.gone))
+        .Range { prefix } => breach_range(prefix, .Some(d.gone))
+    }
+    match move body {
         .Some(bytes) => .Bytes { bytes: move bytes }
         .None => .Failed
     }

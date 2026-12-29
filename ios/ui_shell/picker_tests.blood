@@ -5,6 +5,7 @@ layer SyntheticPicker(mode: u64): app.PhoneSheets {
         assert url == "https://example.invalid/test" && accept == "image/*"
         most
     }
+    fn health_range(prefix: str) -> u64 { assert prefix == "A0B1C"; mode }
     fn response(handle: u64, cancel: bool) -> Option<ui_shell.jobs.Answer> {
         if handle == 1 { return .None }
         assert !cancel
@@ -291,6 +292,23 @@ test "iOS public help downloads coexist with a picker and cancel independently" 
         assert poll(q, third).is_none()
         assert poll(q, photo).is_none()
         stop_sheet(q, photo)
+    }
+    close(q)
+    release(move q)
+}
+
+test "iOS opt-in health requests use cancellable download tickets" {
+    let q = empty(.None)
+    provide { SyntheticPicker(1) } {
+        let old = health_range(q, "A0B1C")
+        assert owns(old) && poll(q, old).is_none()
+        stop_downloads(q, old)
+        assert poll(q, old).is_none()
+    }
+    provide { SyntheticPicker(2) } {
+        let live = health_range(q, "A0B1C")
+        assert poll(q, live) is .Some(.Bytes { bytes }) && bytes == [2u8, 1]
+        assert poll(q, live).is_none()
     }
     close(q)
     release(move q)

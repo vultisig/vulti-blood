@@ -225,3 +225,19 @@ Run `check/downloads.sh` for the URL filter and reply lifetime. Run
 selection. On iOS, use a controlled test endpoint and synthetic content to
 verify redirect rejection, response limits, background cancellation and a
 successful retry. The Linux tests make no network requests.
+
+### Optional password health check
+
+When the owner of an open test vault enables the existing health check,
+the live phone routes its range jobs through the same Blood range service
+as the Mac. The service accepts only a five-digit hexadecimal prefix and
+uses a fixed endpoint, padding, a response size limit and no redirects.
+The help URL and image handlers are separate. Cancelling a request or
+backgrounding the app discards its pending result.
+
+Run `check/downloads.sh` with the synthetic responder. It records request
+metadata in memory and never contacts the service. In an assembled phone
+workspace, `check/sheets.sh` tests concurrent requests, cancellation and
+ticket ownership, then checks the exported startup, background and close
+scopes. That final check substitutes the application state and renderer.
+The full app build and offline device checks remain separate.

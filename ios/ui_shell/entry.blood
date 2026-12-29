@@ -107,6 +107,7 @@ layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Tab
             if !scripted && job is .Fetch { url, accept, most } && (accept == "image/*" || url == app.help.FILE) {
                 return app.phone_media.download(q, url, accept, most)
             }
+            if !scripted && job is .BreachRange { prefix } { return app.phone_media.health_range(q, prefix) }
             if !scripted && job is .AskToNotify { return app.phone_media.ask_to_notify(q) }
             if !scripted && job is .Camera { return app.phone_media.scan(q) }
             if !scripted && job is .CameraStop { camera } {
