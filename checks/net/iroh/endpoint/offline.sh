@@ -11,8 +11,10 @@ unset IROH_TEST_ROLE
 app=0
 relay=0
 consumer=0
+recovery=0
 loop=0
 if [ "${1:-}" = --consumer ]; then consumer=1; relay=1; app=1; shift
+elif [ "${1:-}" = --consumer-recovery ]; then peers=1; app=1; consumer=1; recovery=1; shift
 elif [ "${1:-}" = --consumer-peers ]; then peers=1; app=1; consumer=1; shift
 elif [ "${1:-}" = --peers ]; then peers=1; shift
 elif [ "${1:-}" = --consumer-loopback ]; then consumer=1; loop=1; app=1; shift
@@ -131,6 +133,12 @@ if [ "$peers" = 1 ] && [ "$consumer" = 1 ]; then
     case_name="open app frames cross independent QUIC processes over localhost UDP"
     sed -i 's/^    caps: \[.Fs, .Clock, .Scheduler\]/    caps: [.Fs, .Clock, .Scheduler, .Net]/' "$q/package.blood"
     cp "$here/peer_app.blood" "$q/app_peer_exchange_tests.blood"
+    cp "$here/open_recovery.blood" "$q/app_recovery_tests.blood"
+    if [ "$recovery" = 1 ]; then
+        case_name="open app messages survive QUIC loss and reordering across localhost peers"
+        sed -i 's/^priv const TEST_RECOVERY: bool = false$/priv const TEST_RECOVERY: bool = true/' "$q/app_peer_exchange_tests.blood"
+        grep -qF 'priv const TEST_RECOVERY: bool = true' "$q/app_peer_exchange_tests.blood"
+    fi
     sed -i -e '/^            defer wipe_net(move n)/q' \
         -e "s/^test .*/test \"$case_name\" {/" \
         -e 's/provide { std.sys.Host }/provide { std.sys.Host, std.sys.Threads.Live, std.tasks.PoolTasks }/' "$q/app_peer_tests.blood"

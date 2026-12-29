@@ -2,6 +2,8 @@
 /// endpoints connect. No app bytes are passed through shared files.
 namespace bquic
 
+priv const TEST_RECOVERY: bool = false
+
 priv fn flush_app_peer(mut n: TestNet, client: bool, fd: std.os.Fd, remote: std.sys.SocketAddr) -> bool needs { std.sys.Net } {
     if client { guest_turn(mut no_chance(), mut n, 0) } else { server_turn_at(mut no_chance(), mut n) }
     for packet in n.air {
@@ -49,14 +51,20 @@ priv fn guest_exchange(mut n: TestNet, fd: std.os.Fd, remote: std.sys.SocketAddr
         std.tasks.Task.join_ok(move task)
     }
     iroh_node.app_end(registry, token)
-    let .Some(owner) = bquic.iroh_server.Established.open(hub, registry, sender, "local-only", false, 2) else { return false }
+    let .Some(owner) = bquic.iroh_server.Established.open(hub, registry, sender, "local-only", false, 4) else { return false }
     let state = std.sync.Shared.new_mutex<bquic.iroh_server.Established>(move owner)
     defer { state.release_mutex_with { move side => { let _ = side.close() } } }
     provide { OpenFrames(state) } {
-        if !send_open_error(false, "A") { return false }
+        if TEST_RECOVERY {
+            if !queue_errors() { return false }
+        } else if !send_open_error(false, "A") { return false }
         state.with_mutex({ mut side => side.finish() })
-        if tx.output(mut n.guests[0].c, p.next_work(32, 3_000_000_000)) != .Progress { return false }
-        if tx.output(mut n.guests[0].c, p.next_work(32, 3_000_000_000)) != .Finished { return false }
+        if TEST_RECOVERY {
+            if !disrupt(mut n, mut tx, p, fd, remote) { return false }
+        } else {
+            if tx.output(mut n.guests[0].c, p.next_work(32, 3_000_000_000)) != .Progress { return false }
+            if tx.output(mut n.guests[0].c, p.next_work(32, 3_000_000_000)) != .Finished { return false }
+        }
         let begin = std.sys.Clock.now()
         let base = n.ms
         while std.sys.Clock.now() - begin < 4_000_000_000 {
@@ -91,11 +99,14 @@ priv fn host_exchange(mut n: TestNet, fd: std.os.Fd, remote: std.sys.SocketAddr,
         }
         if read != .Finished { return false }
         let recipient = iroh_node.app_accept(registry, handle, 1)
-        let .Some(owner) = bquic.iroh_server.Established.open(hub, registry, recipient, "local-only", true, 2) else { return false }
+        let .Some(owner) = bquic.iroh_server.Established.open(hub, registry, recipient, "local-only", true, 4) else { return false }
         let state = std.sync.Shared.new_mutex<bquic.iroh_server.Established>(move owner)
         defer { state.release_mutex_with { move side => { let _ = side.close() } } }
         provide { OpenFrames(state) } {
-            if !read_open_error(true, "A") || !send_open_error(true, "B") { return false }
+            if TEST_RECOVERY {
+                if !ordered_errors() { return false }
+            } else if !read_open_error(true, "A") { return false }
+            if !send_open_error(true, "B") { return false }
             state.with_mutex({ mut side => side.finish() })
         }
         if rx.output(mut n.server, p.next_work(32, 3_000_000_000)) != .Progress { return false }
@@ -106,7 +117,7 @@ priv fn host_exchange(mut n: TestNet, fd: std.os.Fd, remote: std.sys.SocketAddr,
 }
 
 priv fn exchange_open(mut n: TestNet, client: bool, fd: std.os.Fd, remote: std.sys.SocketAddr) -> bool needs { std.sys.Clock, std.sys.Net, std.sys.Threads, std.tasks.Tasks } {
-    let .Some(hub) = bquic.iroh_stream.Hub.open(bquic.iroh_stream.Limits { nodes: 1, streams: 1, per_stream: 32, total: 32, peer_bytes: 16 }) else { return false }
+    let .Some(hub) = bquic.iroh_stream.Hub.open(bquic.iroh_stream.Limits { nodes: 1, streams: 1, per_stream: 128, total: 128, peer_bytes: 16 }) else { return false }
     let result = provide { bquic.iroh_stream.QueuedOwner(hub), bquic.iroh_stream.PumpWorker } {
         let node = iroh_node.start(1)
         let registry = iroh_node.app_open()
