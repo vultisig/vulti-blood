@@ -18,9 +18,10 @@ fn App.file_size(s: App, bytes: u64) -> str {
 
 /// Passwords | Files (`ModeSwitch`): two segments, the one that is on in gold.
 fn mode_switch(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    segments(mut v, "mode", 26.5, 2, c) { mut v, i, wide =>
+    let phone = s.words.os.phone()
+    segments(mut v, "mode", if phone { s.phone_pills().mode } else { 26.5 }, 2, c) { mut v, i, wide =>
         let on = s.items.files == (i == 1)
-        segment(mut v, i, wide, s.t(if i == 1 { "Files" } else { "Passwords" }), on, false, c, .Items { msg: .Files { on: i == 1 } }) { mut v => app.look.symbol(mut v, "s", if i == 1 { "folder.fill" } else { "key.fill" }, app.look.BODY, if on { c.on_picked } else { c.word }) }
+        segment(mut v, i, wide, s.t(if i == 1 { "Files" } else { "Passwords" }), on, false, if phone { s.phone_pills().side } else { 0.0 }, c, .Items { msg: .Files { on: i == 1 } }) { mut v => app.look.symbol(mut v, "s", if i == 1 { "folder.fill" } else { "key.fill" }, app.look.BODY, if on { c.on_picked } else { c.word }) }
     }
 }
 
@@ -29,17 +30,18 @@ const FILES_MOST: u64 = 500
 
 /// Where in the files this is, and the way back up: what stands in the pills' place beside `mode_switch`.
 fn files_where(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    v.row("where", ui.Box { w: .Hug, h: .Fixed { pt: 28.0 }, gap: 8.0, align: .Center }) { mut v =>
+    let side: f32 = if s.words.os.phone() { s.phone_pills().side } else { 28.0 }
+    v.row("where", ui.Box { w: .Hug, h: .Fixed { pt: side }, gap: 8.0, align: .Center }) { mut v =>
         let name = if s.items.folder.is_empty() { s.t("Files") } else { app.b.leaf(s.items.folder) }
         if !s.items.folder.is_empty() {
             let up = app.b.parent(s.items.folder)
             let to = if up.is_empty() { s.t("Files") } else { app.b.leaf(up) }
             let lit = s.items.rows.over == .Some(up.clone())
-            v.stack("upto", ui.Box { style: v.style(ui.Style { radius: 8.0, bg: .Some(if lit { c.primary.with_alpha(0.14) } else { ui.Color.clear() }) }), w: .Hug, h: .Hug }) { mut v => app.look.icon(mut v, "up", s.words.with("Back to {0}", [to]), "chevron.left", c.primary, .Items { msg: .Folder { path: up.clone() } }) }
+            v.stack("upto", ui.Box { style: v.style(ui.Style { radius: 8.0, bg: .Some(if lit { c.primary.with_alpha(0.14) } else { ui.Color.clear() }) }), w: .Hug, h: .Hug }) { mut v => app.look.icon_as(mut v, "up", s.words.with("Back to {0}", [to]), "chevron.left", c.primary, .Button, .Items { msg: .Folder { path: up.clone() } }, "", side, app.look.BODY, 0u8, side) }
             v.on_input { move e => folder_hears(e.kind, .Some(up.clone())) }
             v.no_tab_stop()
         }
-        let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), s.list_room(130.0))
+        let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), if s.words.os.phone() { s.phone_pills().title } else { s.list_room(130.0) })
         app.look.say(mut v, "name", short, app.look.BODY, ui.FACE_BOLD, c.word)
         v.describe_heading()
     }

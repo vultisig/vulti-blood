@@ -740,14 +740,25 @@ fn is_row(l: app.listing.Line) -> bool { match l { .Entry { .. } | .Site { .. } 
 pub fn App.list_height(s: App) -> f32 { std.num.max(s.h - s.bar_high() - s.foot_high(), ROW) }
 
 /// "with me" has a line of its own under the pills where they leave it no room, and in the smallest window the switch of the two sides too.
-fn App.pills_two(s: App) -> bool { !s.items.files && (s.pills_tight() || (s.sharing.ship.is_some() && s.list_column() < 380.0)) }
-fn App.pills_tight(s: App) -> bool { s.list_column() < 300.0 }
-/// Their row alone: a (?) is higher than the segments, and is gone once it was read; the arrow back from a folder is 28.
+fn App.pills_two(s: App) -> bool {
+    if s.words.os.phone() { return s.phone_pills().two }
+    !s.items.files && (s.pills_tight() || (s.sharing.ship.is_some() && s.list_column() < 380.0))
+}
+fn App.pills_tight(s: App) -> bool {
+    if s.words.os.phone() { return s.phone_pills().two }
+    s.list_column() < 300.0
+}
+/// Phones reserve the whole touch target. On desktop the (?) and folder
+/// Back arrow each add height when present.
 fn App.pills_one(s: App) -> f32 {
+    if s.words.os.phone() { return s.phone_pills().side }
     if s.items.files { return if s.items.folder.is_empty() { PILLS } else { PILLS + 4.0 } }
     if app.system.has_help(s, if s.pill_on(app.listing.ALL) { .Vault } else if s.pill_on(app.listing.DECOY) { .Decoy } else { .Sharing }) { PILLS_HELP } else { PILLS }
 }
-fn App.pills_high(s: App) -> f32 { s.pills_one() + s.decoy_line_high() + if s.pills_two() { 38.0 } else { 0.0 } }
+fn App.pills_high(s: App) -> f32 {
+    let second = if s.words.os.phone() { s.phone_pills().side } else { 38.0 }
+    s.pills_one() + s.decoy_line_high() + if s.pills_two() { second } else { 0.0 }
+}
 /// The bar at the foot: 6 over and under one line, or the two of a linked vault.
 pub fn App.foot_high(s: App) -> f32 { if s.by_key || s.sharing.linked_said.is_empty() { 25.0 } else { FOOT } }
 

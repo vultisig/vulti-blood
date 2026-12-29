@@ -163,7 +163,7 @@ fn item_rows(s: App, mut v: ui.View<Msg>, kind: str, c: app.look.Ink) {
             for i in 0..tabs.len() { if if kind == item.SSH { tabs[i] == "SSH key" } else { tabs[i] == s.items.kind_type } { now = i } }
             segments(mut v, "tabs", each, tabs.len(), c) { mut v, i, wide =>
                 let name = s.t(tabs[i])
-                segment(mut v, i, wide, name, i == now, i > 0 && i != now && i != now + 1, c, .Items { msg: .Tab { name: tabs[i].clone() } }) { mut v =>
+                segment(mut v, i, wide, name, i == now, i > 0 && i != now && i != now + 1, 0.0, c, .Items { msg: .Tab { name: tabs[i].clone() } }) { mut v =>
                     app.look.say(mut v, "t", app.look.fit(mut v, name, font, wide - 6.0), app.look.BODY, ui.FACE_REGULAR, if i == now { c.on_picked } else { c.word })
                     v.decorative()
                 }

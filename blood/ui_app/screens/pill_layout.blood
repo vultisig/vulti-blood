@@ -1,0 +1,33 @@
+namespace app
+
+// The inset is 10 per side. Reserve the inter-control gaps, the spacer,
+// and the separator point inside each segment before fitting captions.
+@derive(Copy) struct PhonePills {
+    side: f32, mode: f32, two: bool, each: f32, title: f32, with_me: f32
+}
+
+fn phone_pills(ios: bool, column: f32, files: bool, shared: bool) -> PhonePills {
+    let side: f32 = if ios { 44.0 } else { 48.0 }
+    let mode = side + 1.0
+    let room = column - 20.0
+    // Allow a single row on wide phones and tablets. Reserve a Back icon
+    // with at least 44 pt for the title, or three 65 pt labels and Help.
+    let lead = side + if files { 8.0 + 44.0 } else { 6.0 + 3.0 * 65.0 }
+    let trailing = 2.0 * mode + 12.0 + if shared { 128.0 + 6.0 } else { 0.0 }
+    let second = room < lead + trailing
+    let first = room - if second { 6.0 } else { trailing }
+    PhonePills {
+        side, mode, two: second
+        each: std.num.max(mode, std.f32.floor((first - side - 6.0) / 3.0))
+        title: std.num.max(24.0, first - side - 8.0)
+        with_me: if second { std.num.max(side, room - 2.0 * mode - 8.0) } else { 128.0 }
+    }
+}
+
+// A narrow split view uses the side margins before shrinking any target.
+fn App.pills_margin(s: App) -> f32 {
+    if !s.words.os.phone() { return s.list_side() }
+    std.num.min(s.list_side(), std.num.max((s.w - 230.0) / 2.0, 0.0))
+}
+
+fn App.phone_pills(s: App) -> PhonePills { phone_pills(s.words.os == .Ios, s.w - 2.0 * s.pills_margin(), s.items.files, s.sharing.ship.is_some()) }

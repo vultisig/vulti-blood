@@ -155,7 +155,14 @@ fn with_me_pill(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     if s.sharing.ship.is_none() { return }
     let on = s.sharing.with_me_on
     let st = v.style(ui.Style { corners: .Capsule, border_w: 1.0, border: .Some(c.primary), bg: .Some(if on { c.primary } else { ui.Color.clear() }), color: .Some(if on { c.on_primary } else { c.primary }), font: app.look.font(app.look.CALLOUT, ui.FACE_MEDIUM), pad: ui.Insets.xy(12.0, 5.0) })
-    v.button_box("do", s.t("with me"), .Hug, .Hug, st, .Sharing { msg: .WithMe })
+    if s.words.os.phone() {
+        let p = s.phone_pills()
+        let font = app.look.font(app.look.CALLOUT, ui.FACE_MEDIUM)
+        let short = app.look.fit(mut v, s.t("with me"), font, p.with_me - 24.0)
+        let width = std.num.clamp(v.measure_text(short, font) + 24.0, p.side, p.with_me)
+        v.button_box("do", short, .Fixed { pt: width }, .Fixed { pt: p.side }, st, .Sharing { msg: .WithMe })
+        v.describe_name(s.t("with me"))
+    } else { v.button_box("do", s.t("with me"), .Hug, .Hug, st, .Sharing { msg: .WithMe }) }
     v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, s.t("with me"))
 }
 
