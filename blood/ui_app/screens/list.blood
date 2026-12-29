@@ -272,7 +272,7 @@ fn App.edge(s: App, i: u64) -> Edge { Edge { side: s.list_side(), boxed: true, f
 /// A row that can be pressed: what a reader says of it, and what it does. The
 /// wheel is passed on by the row itself (blood/ui_proto/wheel_tests.blood).
 @inline
-fn pressed_row(mut v: ui.View<Msg>, i: u64, of_list: bool, said: str, help: str, h: f32, c: app.look.Ink, move msg: Msg, body: |mut ui.View<Msg>| -> (), of: Option<RowOf> = .None, e: Edge = Edge {}) {
+fn pressed_row(mut v: ui.View<Msg>, i: u64, of_list: bool, said: str, help: str, h: f32, c: app.look.Ink, move msg: Msg, body: |mut ui.View<Msg>| -> (), of: Option<RowOf> = .None, e: Edge = Edge {}, os: app.os.Os = app.this_os.OS) {
     v.stack_ix(i, ui.Box { h: .Fixed { pt: h + if e.boxed && !e.last { 1.0 } else { 0.0 } }, pad: ui.Insets.xy(e.side, 0.0) }) { mut v =>
         let (up, down): (f32, f32) = if e.boxed { (if e.first { app.look.BOX_ROUND } else { 0.0 }, if e.last { app.look.BOX_ROUND } else { 0.0 }) } else { (8.0, 8.0) }
         let round = ui.CornerRadii { tl: up, tr: up, br: down, bl: down }
@@ -284,7 +284,7 @@ fn pressed_row(mut v: ui.View<Msg>, i: u64, of_list: bool, said: str, help: str,
         v.button_box("do", said, .Fill, .Fill, st, move msg)
         v.describe_help(help)
         if of_list { for (key, to) in KEYS { v.on_key(key, ui.Mods {}, .Row { from: i, to }) } }
-        if of is .Some(x) { v.on_action(ui.ACT_SHOW_MENU, .Items { msg: .Row { msg: .Open { of: x.clone(), x: 60.0, y: 160.0 } } }) }
+        if of is .Some(x) { row_commands(mut v, os, x, 60.0, 160.0) }
         v.row("face", ui.Box { h: if e.boxed { .Fixed { pt: h } } else { .Fill }, gap: 8.0, align: .Center, pad: ui.Insets.xy(if e.boxed { 10.0 } else { 20.0 }, 0.0) }) { mut v =>
             body(mut v)
             if e.boxed { app.look.go(mut v, c) }
@@ -428,7 +428,7 @@ fn draw_entry_row(s: App, mut v: ui.View<Msg>, i: u64, of_list: bool, row: u64, 
         if s.has_passkey(row) { v.row("passkey", ui.Box { w: .Hug }) { mut v => app.look.symbol(mut v, "s", "person.badge.key.fill", app.look.BODY, c.dim) } }
         if s.is_shared(e.id) && !item { tag(s, mut v, "shared", s.t("shared"), "", c.green); v.decorative() }
         if s.is_decoy(e.id) { tag(s, mut v, "decoy", s.t("decoy"), "", c.decoy); v.decorative() }
-    }, .Some(.Entry { id: e.id.clone() }), edge)
+    }, .Some(.Entry { id: e.id.clone() }), edge, s.words.os)
 }
 
 /// `DecoyLabel`: a word in its colour on a pale capsule of the same.

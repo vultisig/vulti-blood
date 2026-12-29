@@ -1,5 +1,5 @@
-// A row's own menu, by the right button or a screen reader's (VaultViews.swift 160 to 177, 450 to 454, 816 to 819, 824 to 836), and a file's row dragged
-// onto a folder (840 to 883). The menu is the system's; what is in it is said here, so that a test can read it. What is carried is the file's id alone.
+// A row's own menu, by the right button, Shift+F10 or a screen reader (VaultViews.swift 160 to 177, 450 to 454, 816 to 819, 824 to 836), and a file's row dragged
+// onto a folder (840 to 883). The Mac shows a system menu, the other apps draw it in Blood; what is in it is said here, so that a test can read it. What is carried is the file's id alone.
 namespace app
 
 /// Whose menu it is.
@@ -8,6 +8,7 @@ namespace app
 pub struct Rows {
     /// The menu that is open, and where it was asked for.
     menu: Option<RowOf> = .None
+    back: ui.Id = ui.Id.none()
     x: f32 = 0.0
     y: f32 = 0.0
     /// The entry that is carried, "" for none, and where the pointer is.
@@ -38,10 +39,27 @@ const DRAG_FROM: f32 = 4.0
 fn pulled(e: ui.DragEvent) -> bool { std.f32.abs(e.dx) + std.f32.abs(e.dy) > DRAG_FROM }
 const CARRIED: str = "vulti-file:"
 
+// Dispatch can follow a redraw. A row behind a modal must not receive
+// the earlier keyboard, pointer or accessibility request.
+fn App.row_menu_blocked(s: App) -> bool {
+    if s.sheet != .None || s.menu != 0 { return true }
+    s.words.os.desktop() && (s.screen != .Unlocked || s.sheet_page().is_some() ||
+        s.items.eye.sheet().is_some() || s.asked_over())
+}
+
+fn App.dismiss_menu(mut s: App, mut c: ui.Cmds<Msg>) {
+    let back = s.items.rows.back
+    if s.items.rows.menu.is_some() && !back.is_none() && !s.row_menu_blocked() { c.focus(back) }
+    s.items.rows.back = ui.Id.none()
+    s.items.rows.menu = .None
+    s.menu = 0
+}
+
 fn on_row(mut s: App, move msg: RowMsg) {
     match move msg {
         .Open { of, x, y } => {
-            if s.sheet != .None || s.menu != 0 { return }
+            if s.row_menu_blocked() || (s.words.os.desktop() && s.items.rows.menu.is_some()) { return }
+            s.items.rows.back = ui.Id.none()
             s.items.rows.menu = .Some(of)
             s.items.rows.x = x
             s.items.rows.y = y
@@ -114,7 +132,17 @@ pub fn row_shell<Win>(s: App, mut sh: ui.app.Shell<Win, Msg>) {
     if !s.items.rows.carry.is_empty() { sh.carry("$CARRIED${s.items.rows.carry}") }
 }
 
-/// The right button on a row, and a screen reader's way to the same menu. Right after the row's container.
+/// Both commands belong to the row button that owns focus, never to the window.
+fn row_commands(mut v: ui.View<Msg>, os: app.os.Os, of: RowOf, x: f32, y: f32) {
+    let open = Msg.Items { msg: .Row { msg: .Open { of: of.clone(), x, y } } }
+    if os.desktop() {
+        let source = v.last_id()
+        v.on_key(.F { n: 10 }, ui.Mods { shift: true }, .RowShortcut { of: of.clone(), source, x, y })
+    }
+    v.on_action(ui.ACT_SHOW_MENU, move open)
+}
+
+/// The right button, immediately after the row's container.
 @inline
 fn row_hears(mut v: ui.View<Msg>, of: RowOf, folder: Option<str>) {
     v.on_input { move e =>
@@ -144,7 +172,7 @@ fn menu_row(s: App, mut v: ui.View<Msg>, key: str, said: str, h: f32, c: app.loo
     v.stack(key, ui.Box { style: v.style(ui.Style { radius: 8.0, bg: .Some(if lit { c.primary.with_alpha(0.14) } else { ui.Color.clear() }) }), h: .Fixed { pt: h } }) { mut v =>
         let st = v.style(ui.Style { radius: 6.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(app.look.row_press(c)) })
         v.button_box("do", said, .Fill, .Fill, st, msg.clone())
-        v.on_action(ui.ACT_SHOW_MENU, .Items { msg: .Row { msg: .Open { of: of.clone(), x: s.w / 2.0, y: s.h / 3.0 } } })
+        row_commands(mut v, s.words.os, of, s.w / 2.0, s.h / 3.0)
         if of is .Entry { id } {
             v.on_drag { e => match e.kind {
                 .Move => if pulled(e) { .Some(Msg.Items { msg: .Row { msg: .Carry { id: id.clone(), x: e.x, y: e.y } } }) } else { .None }
