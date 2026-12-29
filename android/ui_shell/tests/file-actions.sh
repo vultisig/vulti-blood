@@ -14,6 +14,9 @@ cp "$ws/app/screens/wrapped_action.blood" "$here/file_actions.blood" "$here/test
     sed -n '/^fn phone_text_reflows(/,/^}/p' "$here/entry.blood"
     sed -n '/^fn preview_button_size(/,/^}/p; /^fn phone_sheet_button(/,/^}/p' "$here/preview.blood"
     sed -n '/^fn photo_button_sizes(/,$p' "$here/photo.blood"
+    echo 'fn retry_button(s: App, mut v: ui.View<Msg>, c: app.look.Ink, key: str) {'
+    sed -n '/phone_file_action(s, mut v, c, "retry"/p' "$here/preview.blood"
+    echo '}'
     echo 'fn imports(s: App) -> Vec<Choice> { let out: Vec<Choice> = []'
     sed -n '/^                let imports = /,/^                if .*Take Photo/p' "$ws/app/screens/menus.blood"
     echo 'move out }'
@@ -33,7 +36,7 @@ grep -Fq 'phone_sheet_pair(s, mut v, c, "cancel", go, on,' "$ws/app/screens/fold
 grep -q 'phone_sheet_pair(s, mut v, c, "cancel", "Save", on,' "$ws/app/screens/files.blood"
 grep -q 's.handset && s.items.picking && s.sheet is .Items { sheet: .File' "$ws/app/work_items.blood"
 grep -q 's.handset && s.file_page().is_some() && !phone_file_live(s)' "$ws/app/state.blood"
-grep -q 'phone_file_action(s, mut v, c, key, x.name, x.on, m.clone(), true)' "$ws/app/screens/list.blood"
+grep -Fq 'phone_file_action(s, mut v, c, x.key.clone(), x.name, x.on, m.clone(), true)' "$ws/app/screens/list.blood"
 test "$(grep -c 'app.phone_import_ready(s)' "$ws/app/groups/items.blood")" -eq 3
 cat > look.blood <<'BLOOD'
 namespace app.look

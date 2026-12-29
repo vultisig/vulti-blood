@@ -1,7 +1,7 @@
 namespace app
 
-@derive(Copy, Eq) enum Msg { EditFile, OpenFile, Export, AskDelete, Cancel, Save, Items { msg: Pick } }
-@derive(Copy, Eq) enum Pick { PickFile, PickPhotos, TakePhoto }
+@derive(Eq) enum Msg { EditFile, OpenFile, Export, AskDelete, Cancel, Save, Items { msg: Pick } }
+@derive(Eq) enum Pick { PreviewRetry { key: str }, PickFile, PickPhotos, TakePhoto }
 const MENU_ADD: u8 = 1
 @derive(Copy, Eq) enum Os { Android, Ios }
 fn Os.desktop(_o: Os) -> bool { false }
@@ -100,7 +100,7 @@ test "Pending imports keep all file menu positions and full names without action
         assert phone_file_menu(s) && phone_file_area(s)
         let v = ui.View<Msg> {}
         for x in imports(s) {
-            phone_file_action(s, mut v, app.look.Ink {}, x.key, x.name, x.on, x.msg, true)
+            phone_file_action(s, mut v, app.look.Ink {}, x.key, x.name, x.on, x.msg.clone(), true)
         }
         assert v.menus == 3 && v.names == ["File","Choose from Photos","Take Photo"]
         assert v.heights.len() == 3
@@ -166,4 +166,14 @@ test "Text changes cancel gestures on every camera surface and file preview" {
     s.screen = .List
     s.sheet = .Items { sheet: .FilePreview }
     assert phone_text_reflows(s)
+}
+
+test "Try again keeps the preview request key and a full touch target" {
+    for pt in [9.0f32, 15.0, 28.0, 35.0] {
+        let s = App { phone_action_pt: pt }
+        let v = ui.View<Msg> {}
+        retry_button(s, mut v, app.look.Ink {}, "preview/9")
+        assert v.names == ["Try again"] && v.labels == v.names && v.heights[0] >= 48.0
+        assert v.buttons == 1 && v.actions == [Msg.Items { msg: .PreviewRetry { key: "preview/9" } }]
+    }
 }

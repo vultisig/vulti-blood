@@ -60,13 +60,14 @@
  }
 --- a/groups/items.blood
 +++ b/groups/items.blood
-@@ -396,6 +396,6 @@
+@@ -413,7 +413,7 @@
          .PickFile => { s.menu = 0; app.pick_file(mut s) }
 -        .EditFile => app.edit_file(mut s),
 -        .OpenFile => app.phone_file(mut s),
 +        .EditFile => if !s.handset || app.phone_file_live(s) { app.edit_file(mut s) },
 +        .OpenFile => if !s.handset || app.phone_file_live(s) { app.phone_file(mut s) },
          .PreviewTurn { key, forward } => app.preview_turn(mut s, key, forward),
+         .PreviewRetry { key } => app.preview_retry(mut s, key),
 -        .Export => app.export_file(mut s),
 +        .Export => if !s.handset || app.phone_file_live(s) { app.export_file(mut s) },
          .LinkTo { id } => if s.sheet == (app.Sheet.Items { sheet: .AddCode }) { s.todo.push(.Items { work: .LinkTo { id } }) },

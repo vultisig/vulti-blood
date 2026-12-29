@@ -220,6 +220,26 @@ fn preview_keys(s: App, mut v: ui.View<Msg>, back: bool, next: bool) {
     if next { v.key(.Right, ui.Mods {}, .Items { msg: .PreviewTurn { key: p.key.clone(), forward: true } }) }
 }
 
+// A missing texture can also mean an upload is pending. Retry only
+// a terminal image/page failure, on the sheet where it happened.
+fn preview_retryable(s: App, key: str) -> bool {
+    if !preview_current(s, key) || s.items.busy || !s.window || s.screen != .Unlocked ||
+        s.asked_over() || s.menu != 0 || s.items.rows.menu.is_some() || s.items.eye.sheet().is_some() { return false }
+    let kind = s.items.preview.kind
+    if kind != .Pdf && kind != .Image { return false }
+    let pictures = s.items.pictures
+    if !pictures.none.contains(key) || pictures.asked.contains(key) { return false }
+    for x in pictures.fresh { if x.key == key { return false } }
+    for x in pictures.have { if x.key == key { return false } }
+    true
+}
+
+fn preview_retry(mut s: App, key: str) {
+    if !preview_retryable(s, key) { return }
+    let part = s.items.preview.part
+    request_preview(mut s, part)
+}
+
 fn draw_file_preview(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let current = preview_current(s, s.items.preview.key)
     let title = s.t("Deleted")
@@ -265,6 +285,9 @@ fn draw_file_preview(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             return
         }
         app.look.wrap(mut v, "status", s.t(if s.items.pictures.asked.contains(key) { "Working…" } else { "No preview. Use Export" }), s.preview_body_pt, c.dim)
+        if preview_retryable(s, key) {
+            phone_file_action(s, mut v, c, "retry", "Try again", true, .Items { msg: .PreviewRetry { key: key.clone() } })
+        }
     }
 }
 
