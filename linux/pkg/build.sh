@@ -1,7 +1,7 @@
 #!/bin/sh
 # The Linux app as a .deb and a .rpm: the same tree in both.
 #   build.sh APP HELPERS RESOURCES WGPU OUT
-# APP: the program (linux/ui_shell). HELPERS: the folder of vulti-mcp and vulti-native-host (linux/ui_shell/helpers.sh). RESOURCES: words/, symbols.otf, version.
+# APP: the program (linux/ui_shell). HELPERS: the folder of vulti-mcp and vulti-native-host (linux/ui_shell/helpers.sh). RESOURCES: words/, optional words.pack, symbols.otf, version.
 # WGPU: libwgpu_native.so, stripped here. Needs dpkg-dev, rpm, patchelf, fakeroot. An experiment for test vaults: names of its own, beside the released app.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); app=$1 helpers=$2 res=$3 wgpu=$4; mkdir -p "$5"; out=$(cd "$5" && pwd)
@@ -16,7 +16,14 @@ install -m 0755 "$app" "$o/bin/$name"; install -m 0755 "$helpers/vulti-mcp" "$he
 install -m 0644 "$wgpu" "$o/lib/libwgpu_native.so"; strip --strip-unneeded "$o/lib/libwgpu_native.so"
 strip "$o/bin/$name" "$o/bin/vulti-mcp" "$o/bin/vulti-native-host"
 patchelf --set-rpath '$ORIGIN/../lib' "$o/bin/$name"
+# The app checks words/ to locate installed resources, then falls back
+# from each individual JSON file to its translation in words.pack.
+test -d "$res/words" || { echo "missing words directory" >&2; exit 1; }
 cp -RL "$res/words" "$res/symbols.otf" "$res/version" "$o/share/$name/"
+if [ -e "$res/words.pack" ] || [ -L "$res/words.pack" ]; then
+    test -f "$res/words.pack" || { echo "invalid words.pack file" >&2; exit 1; }
+    install -m 0644 "$res/words.pack" "$o/share/$name/words.pack"
+fi
 f=$here/files
 install -D -m 0644 "$f/$name.desktop" "$r/usr/share/applications/$name.desktop"
 install -D -m 0644 "$f/$name.png" "$r/usr/share/icons/hicolor/512x512/apps/$name.png"
