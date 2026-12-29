@@ -420,7 +420,9 @@ static DWORD WINAPI lock_loop(LPVOID ready) {
     HPOWERNOTIFY power = h ? RegisterSuspendResumeNotification(h, DEVICE_NOTIFY_WINDOW_HANDLE) : NULL;
     bool told = h && WTSRegisterSessionNotification(h, NOTIFY_FOR_THIS_SESSION);
     g_bar_made = RegisterWindowMessageW(L"TaskbarCreated"); if (h) SetTimer(h, EACH_MINUTE, 60000, NULL);
-    SetEvent((HANDLE)ready); MSG m;
+    SetEvent((HANDLE)ready);
+    CloseHandle((HANDLE)ready);
+    MSG m;
     while (h && GetMessageW(&m, NULL, 0, 0) > 0) DispatchMessageW(&m);
     if (told) WTSUnRegisterSessionNotification(h);
     if (power) UnregisterSuspendResumeNotification(power);
@@ -429,7 +431,18 @@ static DWORD WINAPI lock_loop(LPVOID ready) {
 // 1: it is watched for; `bell` rings for each.
 int32_t vw_lock_watch(int32_t bell) {
     HANDLE ready = CreateEventW(NULL, TRUE, FALSE, NULL); g_dealt = CreateEventW(NULL, TRUE, TRUE, NULL); g_lock_bell = bell;
-    if (!ready || !g_dealt || !(g_lock_thread = CreateThread(NULL, 0, lock_loop, ready, 0, NULL))) return 0;
+    // A slow startup may outlast the caller's wait. The worker signals its
+    // own handle, so the caller can always close the waiting handle.
+    HANDLE notifier = NULL;
+    if (ready && g_dealt && DuplicateHandle(GetCurrentProcess(), ready, GetCurrentProcess(), &notifier, 0, FALSE, DUPLICATE_SAME_ACCESS)) {
+        g_lock_thread = CreateThread(NULL, 0, lock_loop, notifier, 0, NULL);
+        if (!g_lock_thread) CloseHandle(notifier);
+    }
+    if (!g_lock_thread) {
+        if (ready) CloseHandle(ready);
+        if (g_dealt) { CloseHandle(g_dealt); g_dealt = NULL; }
+        return 0;
+    }
     WaitForSingleObject(ready, 5000); CloseHandle(ready); return g_lock_window != NULL;
 }
 // What came, the oldest first; 0: nothing more, and all before it is dealt with.
