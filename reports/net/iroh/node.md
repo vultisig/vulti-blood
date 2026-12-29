@@ -1563,3 +1563,22 @@ minute boundary. Both peers use synthetic QUIC owners. The --server
 harness passed all 18 cases in native debug and release on patched
 Linux Blood 0.0.25. The source graph passed against vendored bquic.
 Discovery, address resolution and app provider activation stay external.
+
+## First frame and session admission deadlines
+
+The owner calls SyncSessions.expire with monotonic milliseconds.
+The bound is one scan of the session table. A session unclaimed
+by met after ten seconds aborts and goes directly to depart. A silent
+guest waits ten seconds for the host offer. The host waits fifteen
+seconds for an answer. These are Road's UNMET, OFFER and ANSWER
+limits. Announced sessions remain visible to over and done before
+keep removes them. A frame or clean remote FIN preserves the open
+write half. Old timestamps cannot expire a replacement connection.
+A nearby target that vanishes and returns or changes round stays
+busy until its prior session retires. The prior retry hint cannot
+park the new appearance.
+
+The --server harness passed 21 cases in both Linux native modes
+on patched Blood 0.0.25. The real bquic source graph check passed.
+All times in the new boundary tests are simulated. No new timer
+thread, wall clock dependency, discovery or live activation was added.

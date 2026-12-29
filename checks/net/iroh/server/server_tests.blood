@@ -897,3 +897,143 @@ test "nearby retry honors silence, received traffic, explicit delay and disappea
         assert hub.close()
     }
 }
+
+test "sync expiry distinguishes unannounced streams, host replies and guest offers" {
+    provide { std.sys.Host, std.sys.Threads.Live } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 1, per_stream: 16, total: 16, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let node = iroh_node.start(1)
+            let b = iroh_node.app_open()
+            defer iroh_node.app_close(b)
+            let h = iroh_node.app_attach(b, node)
+            let .Some(p) = hub.pump(node) else { assert false; return }
+            let table = SyncSessions.open(hub, b, 1, 2)
+            defer table.close()
+            let old = ""
+            for turn in 0..3 {
+                let .Some(id) = node.reserve_incoming(.Sync) else { assert false; return }
+                assert p.register(id) && id.offer_incoming()
+                let conn = iroh_node.app_accept(b, h, 1)
+                let began = 1000 + turn * 20_000
+                assert table.admit_at(conn, turn != 1, 0, began)
+                assert table.expire(began - 1) == 0 && p.registered(id)
+                if turn == 0 {
+                    assert table.expire(began + 9999) == 0 && p.registered(id)
+                    assert table.expire(began + 10_000) == 1 && table.met().is_none()
+                } else {
+                    let .Some((sid, host, _)) = table.met() else { assert false; return }
+                    assert sid != old && host == (turn == 2)
+                    table.done(old, .Some(77))
+                    let timeout = if host { 15_000u64 } else { 10_000u64 }
+                    assert table.expire(began + timeout - 1) == 0 && p.registered(id)
+                    assert table.expire(began + timeout) == 1 && table.over(sid)
+                    assert !table.send(sid, host, 0, [1u8]) && table.way(sid) == ""
+                    if !host { table.done(sid, .Some(6)) }
+                    old = sid.clone()
+                    table.keep([])
+                }
+                assert !p.registered(id) && table.expire(began + 19_999) == 0
+                let .Some(out) = table.depart() else { assert false; return }
+                let Departing { session, reported, again, .. } = move out
+                let _ = session.close()
+                assert reported == (turn == 1) && (turn != 1 || again == .Some(6))
+            }
+        }
+        assert hub.close()
+    }
+}
+
+test "sync expiry preserves the first frame and clean half closes at the deadline" {
+    provide { std.sys.Host, std.sys.Threads.Live } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 1, per_stream: 5, total: 5, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let node = iroh_node.start(1)
+            let b = iroh_node.app_open()
+            defer iroh_node.app_close(b)
+            let h = iroh_node.app_attach(b, node)
+            let .Some(p) = hub.pump(node) else { assert false; return }
+            let table = SyncSessions.open(hub, b, 1, 2)
+            defer table.close()
+            for turn in 0..3 {
+                let .Some(id) = node.reserve_incoming(.Sync) else { assert false; return }
+                assert p.register(id) && id.offer_incoming()
+                let conn = iroh_node.app_accept(b, h, 1)
+                assert table.admit_at(conn, false, 7, 100)
+                let .Some((sid, _, _)) = table.met() else { assert false; return }
+                let end = std.sys.Clock.now().saturating_add(3_000_000_000)
+                if turn == 0 {
+                    assert p.receive(id, [0u8, 0, 0, 1, 9], 1_000_000_000) == .Accepted
+                    let reply = table.next(sid, false, 0)
+                    while reply.is_none() && std.sys.Clock.now() < end {
+                        std.sys.Clock.sleep(std.time.nanos(100_000))
+                        reply = table.next(sid, false, 0)
+                    }
+                    assert reply == .Some([9u8])
+                } else if turn == 2 {
+                    // Only one encoded frame fits in the pump. Accepting
+                    // the third requires the reader to queue the first.
+                    for byte in [7u8, 8, 9] {
+                        assert p.receive(id, [0u8, 0, 0, 1, byte], 3_000_000_000) == .Accepted
+                    }
+                } else {
+                    assert p.eof(id)
+                    while !table.over(sid) && std.sys.Clock.now() < end { std.sys.Clock.sleep(std.time.nanos(100_000)) }
+                    assert table.over(sid)
+                }
+                assert table.expire(10_100) == 0 && table.expire(std.u64.MAX) == 0 && p.registered(id)
+                if turn == 2 {
+                    assert table.next(sid, false, 0) == .Some([7u8])
+                    assert table.next(sid, false, 0).is_none()
+                }
+                assert table.send(sid, false, 0, [8u8])
+                table.keep([])
+                let .Some(out) = table.depart() else { assert false; return }
+                let Departing { session, .. } = move out
+                let _ = session.close()
+                assert !p.registered(id)
+            }
+        }
+        assert hub.close()
+    }
+}
+
+test "a parked previous session cannot strand a returned host or a new sync round" {
+    provide { std.sys.Host, std.sys.Threads.Live } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 1, per_stream: 16, total: 16, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let node = iroh_node.start(1)
+            let b = iroh_node.app_open()
+            defer iroh_node.app_close(b)
+            let h = iroh_node.app_attach(b, node)
+            let .Some(p) = hub.pump(node) else { assert false; return }
+            let table = SyncSessions.open(hub, b, 1, 2)
+            defer table.close()
+            let r = SyncRetries.open(b, 1, true, 0)
+            let targets: Vec<SyncTarget> = [.Nearby { handle: 9 }]
+            assert r.update(1, true, targets, 0)
+            for turn in 0..2 {
+                let now = turn * 100
+                let .Some(old) = r.poll(now, false) else { assert false; return }
+                let .Some(id) = node.reserve_incoming(.Sync) else { assert false; return }
+                assert p.register(id) && id.offer_incoming()
+                let conn = iroh_node.app_accept(b, h, 1)
+                assert r.admit(old, mut table, conn, now)
+                let .Some((sid, _, _)) = table.met() else { assert false; return }
+                table.done(sid, .None)
+                if turn == 0 { assert r.update(1, true, [], now + 1) }
+                assert r.update(turn + 1, true, targets, now + 2)
+                assert r.update(turn + 1, true, targets, now + 3)
+                assert r.poll(now + 3, true).is_none()
+                table.keep([])
+                let .Some(out) = table.depart() else { assert false; return }
+                let marked = r.retire(mut out, now + 4)
+                let Departing { session, .. } = move out
+                let _ = session.close()
+                assert marked && !p.registered(id) && !r.current(old)
+            }
+            let .Some(fresh) = r.poll(104, false) else { assert false; return }
+            assert fresh.target == targets[0] && r.poll(104, false).is_none()
+        }
+        assert hub.close()
+    }
+}
