@@ -33,6 +33,7 @@ enum Ask { Items { wanted: Want } }
 struct App {
     open: Open
     sheet: Sheet = .None
+    sheet_no: u64 = 0
     items: Items = Items {}
     last_job: u64 = 0
     image: u64 = 0
@@ -130,4 +131,51 @@ test "leaving releases just the large image and pending pixels" {
     assert s.items.pictures.have.len() == 1 && s.items.pictures.have[0].id == 10
     assert s.items.pictures.gone == [20u64]
     assert s.items.pictures.fresh.is_empty() && s.items.pictures.asked.is_empty()
+}
+
+test "page turns close old secret cells, reset scrolling and reject delayed taps" {
+    let s = model("synthetic.txt")
+    let t = std.text.repeat("a", PREVIEW_BYTES - 1)
+    let data = std.bytes.of_str("${t}😀tail")
+    phone_file(mut s)
+    let first = s.items.preview.key.clone()
+    preview_read(mut s, first.clone(), data.clone())
+    let .Some(old) = s.items.preview.text else { assert false; return }
+    assert s.items.preview.more && old.1.is_live()
+    preview_turn(mut s, first, false)
+    assert s.last_job == 1
+    s.sheet_no = 71
+    preview_turn(mut s, first, true)
+    assert !old.1.is_live() && s.sheet_no == 0 && s.items.preview.part == 1
+    let second = s.items.preview.key.clone()
+    assert first != second && s.last_job == 2
+    preview_turn(mut s, second, false)
+    preview_read(mut s, first.clone(), std.bytes.of_str("old"))
+    assert s.last_job == 2 && s.items.preview.text.is_none()
+    preview_read(mut s, second.clone(), data.clone())
+    let .Some(final) = s.items.preview.text else { assert false; return }
+    assert final.1.with_bytes(|b| std.bytes.eq(b, "😀tail")) == .Some(true)
+    assert !s.items.preview.more
+    preview_turn(mut s, second, true)
+    preview_turn(mut s, first, false)
+    s.open.live = false
+    preview_turn(mut s, second, false)
+    assert s.last_job == 2
+    s.open.live = true
+    preview_turn(mut s, second, false)
+    assert s.last_job == 3 && s.items.preview.part == 0 && !final.1.is_live()
+    let third = s.items.preview.key.clone()
+    close_preview(mut s)
+    preview_read(mut s, move third, move data)
+    assert s.items.preview.text.is_none() && s.items.pictures.asked.is_empty()
+}
+
+test "consecutive UTF8 boundaries account for every source byte once" {
+    let a = std.text.repeat("a", PREVIEW_BYTES - 3)
+    let b = std.text.repeat("b", PREVIEW_BYTES - 5)
+    let data = std.bytes.of_str("${a}😀${b}éend")
+    assert preview_start(data, 0) == 0
+    assert preview_start(data, 1) == a.len()
+    assert preview_start(data, 2) == a.len() + 4 + b.len()
+    assert preview_start(data, 3) == data.len() && preview_start(data, 9) == data.len()
 }
