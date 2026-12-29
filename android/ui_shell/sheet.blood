@@ -338,20 +338,50 @@ pub fn Sheet.waits(s: Sheet) -> bool { s.step == .Wait && s.over.is_none() && s.
 
 // ------------------------------------------------------------- the picture
 
-/// A dialog of Material's, over the page of the app that is behind it.
-pub fn draw_sheet(s: Sheet, wide: f32, now: u64, mut v: ui.View<Tap>) {
+/// The width of the shared sheet, with less space around it on a narrow
+/// phone. The host subtracts system and keyboard insets first.
+@derive(Copy) struct SheetPanel { width: f32, height: f32, pad: f32, room: f32 }
+fn SheetPanel.stack(p: SheetPanel, choose: bool) -> bool { p.room < (if choose { 400.0 } else { 280.0 }) }
+fn sheet_panel(wide: f32, high: f32) -> Option<SheetPanel> {
+    if !std.f32.is_finite(wide) || !std.f32.is_finite(high) || wide <= 0.0 || high <= 0.0 { return .None }
+    let width = std.num.min(470.0, wide - std.num.min(32.0, wide * 0.06))
+    let height = high - std.num.min(32.0, high * 0.06)
+    let pad = std.num.min(20.0, width * 0.05)
+    .Some(SheetPanel { width, height, pad, room: width - 2.0 * pad })
+}
+
+/// Give each step its own scroll position. In particular the confirmation
+/// starts at the top even when the login was well down the results.
+fn Sheet.scroll_key(s: Sheet) -> str {
+    match s.step {
+        .Quiet => "quiet", .Search => "search", .Pieces => "pieces", .Wait => "wait"
+        .Check { .. } => "check", .Says { .. } => "says", .Choose => "choose", .Found => "found"
+    }
+}
+
+pub fn draw_sheet(s: Sheet, wide: f32, high: f32, now: u64, mut v: ui.View<Tap>) {
+    let .Some(p) = sheet_panel(wide, high) else { return }
     let c = app.look.ink(s.flow.dark)
-    v.col("over", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center, pad: ui.Insets.all(24.0) }) { mut v =>
+    v.col("over", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
         v.key(.Escape, ui.Mods {}, .Close)
-        let st = v.style(ui.Style { bg: .Some(c.high), radius: 28.0, pad: ui.Insets.all(24.0) })
-        v.col("panel", ui.Box { style: st, w: .Fixed { pt: std.num.min(560.0, std.num.max(280.0, wide - 48.0)) }, gap: 16.0 }) { mut v =>
+        let st = v.style(ui.Style { bg: .Some(c.surface), radius: 26.0 })
+        v.col("panel", ui.Box { style: st, w: .Fixed { pt: p.width } }) { mut v =>
             v.describe_dialog()
             let title = s.title()
             v.describe_name(title)
-            v.text_box("title", title, .Fill, .Hug, v.style(ui.Style { font: app.look.font(24.0, ui.FACE_REGULAR), color: .Some(c.text) }))
-            v.describe_heading()
-            v.col("body", ui.Box { gap: 8.0 }) { mut v => body(s, mut v, c, now) }
-            v.row("foot", ui.Box { gap: 8.0, align: .Center, justify: .End, pad: ui.Insets { left: 0.0, top: 8.0, right: 0.0, bottom: 0.0 } }) { mut v => foot_of(s, mut v, c) }
+            v.scroll(s.scroll_key(), ui.Box { h: .Hug, max_h: p.height }) { mut v =>
+                v.col("inside", ui.Box { gap: 12.0, pad: ui.Insets.all(p.pad) }) { mut v =>
+                    v.text_box("title", title, .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.TITLE, ui.FACE_SEMIBOLD), color: .Some(c.text) }))
+                    v.describe_heading()
+                    v.col("body", ui.Box { gap: 8.0 }) { mut v => body(s, mut v, c, now, p.room) }
+                    app.look.rule(mut v, "edge", c)
+                    if p.stack(s.step == .Choose) {
+                        v.col("foot", ui.Box { gap: 4.0, align: .Center }) { mut v => foot_of(s, mut v, c) }
+                    } else {
+                        v.row("foot", ui.Box { gap: 8.0, align: .Center, justify: .End }) { mut v => foot_of(s, mut v, c) }
+                    }
+                }
+            }
         }
     }
 }
@@ -369,8 +399,8 @@ fn Sheet.title(s: Sheet) -> str {
 }
 
 fn plain(mut v: ui.View<Tap>, key: str, text: str, ink: ui.Color) { app.look.wrap(mut v, key, text, app.look.CALLOUT, ink) }
-fn word(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink, key: str, text: str, on: bool, move m: Tap) { app.look.button(mut v, key, s.t(text), .Link, on, c, move m) }
-fn body(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink, now: u64) {
+fn word(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink, key: str, text: str, on: bool, move m: Tap) { app.look.button(mut v, key, s.t(text), .Word, on, c, move m) }
+fn body(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink, now: u64, room: f32) {
     match s.step {
         .Quiet => ()
         .Says { text } => if text != s.title() { plain(mut v, "text", text, c.soft) }
@@ -385,9 +415,9 @@ fn body(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink, now: u64) {
             if !s.problem.is_empty() { plain(mut v, "problem", s.problem, c.error) }
             if s.busy { ui.kit.spinner(mut v, "busy", 20.0, c.primary) }
             else if s.flow.found.is_some() && s.held.is_empty() { plain(mut v, "nothing", s.t("None found. Try the site's name, e.g. northbank."), c.soft) }
-            choices(s, mut v, c, true)
+            choices(s, mut v, c, room, true)
         }
-        .Pieces => choices(s, mut v, c, false)
+        .Pieces => choices(s, mut v, c, room, false)
         .Wait => if s.flow.waiting is .Some(w) {
             plain(mut v, "who", if w.username.is_empty() { w.site.clone() } else { "${w.site} · ${w.username}" }, c.soft)
             if w.declined { plain(mut v, "no", s.t("Declined on your other device."), c.text) }
@@ -413,36 +443,35 @@ fn body(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink, now: u64) {
             if s.by is .Some(b) { app.look.wrap(mut v, "package", b.package, app.look.SMALL, c.soft) }
         }
         .Found => {
-            v.scroll("all", ui.Box { h: .Fixed { pt: std.num.min(320.0, height_of(s)) } }) { mut v =>
+            v.col("all", ui.Box {}) { mut v =>
                 for i in 0..s.held.len() { v.col_ix(i, ui.Box {}) { mut v =>
                     let l = s.held[i]
                     if i > 0 { app.look.rule(mut v, "rule", c) }
                     if l.recent { app.look.say(mut v, "recent", s.t("Recent"), app.look.SMALL, ui.FACE_MEDIUM, c.primary) }
-                    if !l.username.is_empty() { value(mut v, "u", s.t("Username"), l.username, s.t("Copy username"), c, .Copy { i, part: .Username }) }
-                    if !l.password.is_empty() { value(mut v, "p", s.t("Password"), "••••••••••", s.t("Copy password"), c, .Copy { i, part: .Password }) }
-                    if has_code(l) && !code_of(l, now).is_empty() { value(mut v, "c", s.t("One-time code"), "••••••", s.t("Copy one-time code"), c, .Copy { i, part: .Code }) }
+                    if !l.username.is_empty() { value(mut v, room, "u", s.t("Username"), l.username, s.t("Copy username"), c, .Copy { i, part: .Username }) }
+                    if !l.password.is_empty() { value(mut v, room, "p", s.t("Password"), "••••••••••", s.t("Copy password"), c, .Copy { i, part: .Password }) }
+                    if has_code(l) && !code_of(l, now).is_empty() { value(mut v, room, "c", s.t("One-time code"), "••••••", s.t("Copy one-time code"), c, .Copy { i, part: .Code }) }
                 } }
             }
             app.look.wrap(mut v, "copied", if s.copied.is_empty() { s.t("A copy leaves the clipboard after a minute.") } else { s.copied.clone() }, app.look.SMALL, c.soft)
         }
     }
 }
-fn height_of(s: Sheet) -> f32 { let h: f32 = 0.0; for l in s.held { h += 18.0 + (if l.username.is_empty() { 0.0 } else { 52.0 }) + (if l.password.is_empty() { 0.0 } else { 52.0 }) + (if has_code(l) { 52.0 } else { 0.0 }) }; h }
-fn value(mut v: ui.View<Tap>, key: str, label: str, shown: str, copy: str, c: app.look.Ink, move msg: Tap) {
+fn value(mut v: ui.View<Tap>, room: f32, key: str, label: str, shown: str, copy: str, c: app.look.Ink, move msg: Tap) {
     v.row(key, ui.Box { h: .Fixed { pt: 52.0 }, align: .Center }) { mut v =>
         v.col("words", ui.Box { w: .Fill }) { mut v =>
             app.look.say(mut v, "l", label, app.look.SMALL, ui.FACE_MEDIUM, c.soft)
-            app.look.say(mut v, "v", app.look.fit(mut v, shown, app.look.font(app.look.BODY, ui.FACE_REGULAR), 210.0), app.look.BODY, ui.FACE_REGULAR, c.text)
+            app.look.say(mut v, "v", app.look.fit(mut v, shown, app.look.font(app.look.BODY, ui.FACE_REGULAR), std.num.max(0.0, room - 48.0)), app.look.BODY, ui.FACE_REGULAR, c.text)
         }
         app.look.copy(mut v, copy, false, c, move msg)
     }
 }
 
-/// The logins to pick from, as many as fit, and the rest by scrolling. `sites`: with the site of each.
-fn choices(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink, sites: bool) {
+/// The logins to pick from, in the sheet’s single scroll area. `sites`: with the site of each.
+fn choices(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink, room: f32, sites: bool) {
     if s.held.is_empty() { return }
     let high: f32 = if sites { 72.0 } else { 56.0 }
-    v.scroll("rows", ui.Box { h: .Fixed { pt: std.num.min(240.0, high * s.held.len().to_f32()) } }) { mut v =>
+    v.col("rows", ui.Box {}) { mut v =>
         for i in 0..s.held.len() {
             let l = s.held[i]
             let name = if l.username.is_empty() { s.t("(no username)") } else { l.username.clone() }
@@ -451,8 +480,8 @@ fn choices(s: Sheet, mut v: ui.View<Tap>, c: app.look.Ink, sites: bool) {
                 v.button_box("do", if sites { "$name, ${l.site}" } else { name.clone() }, .Fill, .Fill, st, .Pick { i })
                 v.col("face", ui.Box { h: .Fill, justify: .Center, pad: ui.Insets.xy(16.0, 0.0) }) { mut v =>
                     v.decorative()
-                    app.look.say(mut v, "one", app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), 260.0), app.look.BODY, ui.FACE_REGULAR, c.text)
-                    if sites { app.look.say(mut v, "two", app.look.fit(mut v, l.site, app.look.font(app.look.CALLOUT, ui.FACE_REGULAR), 260.0), app.look.CALLOUT, ui.FACE_REGULAR, c.soft) }
+                    app.look.say(mut v, "one", app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), std.num.max(0.0, room - 32.0)), app.look.BODY, ui.FACE_REGULAR, c.text)
+                    if sites { app.look.say(mut v, "two", app.look.fit(mut v, l.site, app.look.font(app.look.CALLOUT, ui.FACE_REGULAR), std.num.max(0.0, room - 32.0)), app.look.CALLOUT, ui.FACE_REGULAR, c.soft) }
                 }
             }
         }
