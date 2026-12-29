@@ -63,6 +63,13 @@ fn selected(uris: dbus.wire.Value, many: bool) -> Chosen {
     .Paths { all: move all }
 }
 
+// An activation signal may be queued before the dialog reply. Only
+// losing the specific owner that accepted this request ends the wait.
+fn departed(m: dbus.wire.Message, owner: str) -> bool {
+    m.from == "org.freedesktop.DBus" && m.interface == "org.freedesktop.DBus" && m.member == "NameOwnerChanged"
+        && m.body.len() == 3 && m.body[0].text() == NAME && m.body[1].text() == owner
+}
+
 /// The dialog, until the person is done with it. `parent`: "x11:<window in hex>" or "wayland:<handle>", "" for none.
 fn dialog(at: linux_shell.ask.Buses, member: str, parent: str, title: str, many: bool, move options: Vec<(str, dbus.wire.Value)>, pending: () -> bool) -> Chosen needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
     if !pending() { return .Cancelled }
@@ -75,6 +82,7 @@ fn dialog(at: linux_shell.ask.Buses, member: str, parent: str, title: str, many:
     o.push(("handle_token", dbus.wire.text(token)))
     let out: Chosen = try {
         b.listen("type='signal',sender='$NAME',interface='org.freedesktop.portal.Request',member='Response'")?
+        b.listen("type='signal',sender='org.freedesktop.DBus',interface='org.freedesktop.DBus',member='NameOwnerChanged',arg0='$NAME'")?
         let r = b.call(linux_shell.ask.to(NAME, PATH, "$CHOOSER.$member", [dbus.wire.text(parent), dbus.wire.text(title), dbus.wire.table(move o)]), 30_000)?
         // An old portal names a place of its own.
         let place = if r.at(0) is .Some(v) { v.text() } else { request.clone() }
@@ -83,12 +91,13 @@ fn dialog(at: linux_shell.ask.Buses, member: str, parent: str, title: str, many:
         // person leaves the sheet, release the modal dialog and the worker.
         loop {
             if !pending() {
-                let _ = try b.call(linux_shell.ask.to(NAME, place, "org.freedesktop.portal.Request.Close", []), 1000)
+                let _ = try b.call(linux_shell.ask.to(r.from, place, "org.freedesktop.portal.Request.Close", []), 1000)
                 said = .Cancelled
                 break
             }
             let .Some(m) = b.next(250)? else { continue }
-            if m.member != "Response" || (m.path != place && m.path != request) { continue }
+            if departed(m, r.from) { break }
+            if m.from != r.from || m.interface != "org.freedesktop.portal.Request" || m.member != "Response" || (m.path != place && m.path != request) { continue }
             let code = if m.at(0) is .Some(v) { v.whole() ?? 2 } else { 2 }
             if code == 1 { said = .Cancelled; break }
             if code != 0 { break }

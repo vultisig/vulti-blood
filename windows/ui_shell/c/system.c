@@ -336,9 +336,35 @@ static void remind(HWND h) {
     }
     CloseHandle(file);
 }
+// The same caption can be used by a browser or by another program.
+// For a second launch check the executable as well as the Blood class.
+// A reminder belongs to this process alone.
+static bool same_program(DWORD pid) {
+    HANDLE other = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!other) return false;
+    DWORD a = 32768, b = 32768;
+    wchar_t *names = calloc(a + b, sizeof(*names));
+    bool same = names && QueryFullProcessImageNameW(GetCurrentProcess(), 0, names, &a)
+        && QueryFullProcessImageNameW(other, 0, names + 32768, &b) && a && a == b
+        && CompareStringOrdinal(names, (int)a, names + 32768, (int)b, TRUE) == CSTR_EQUAL;
+    free(names);
+    CloseHandle(other);
+    return same;
+}
+static HWND main_window(bool here) {
+    HWND w = NULL;
+    while ((w = FindWindowExW(NULL, w, L"BloodUiWindowClass", L"Vulti")) != NULL) {
+        DWORD pid = 0;
+        if (!GetWindowThreadProcessId(w, &pid) || !pid) continue;
+        if (here ? pid == GetCurrentProcessId() : same_program(pid)) return w;
+    }
+    return NULL;
+}
+uint64_t vw_main_window(void) { return (uint64_t)(uintptr_t)main_window(false); }
+
 static void bring_window(void) {
-    HWND w = FindWindowW(NULL, L"Vulti"); DWORD pid = 0; if (!w) return;
-    GetWindowThreadProcessId(w, &pid); if (pid != GetCurrentProcessId()) return;
+    HWND w = main_window(true);
+    if (!w) return;
     if (IsIconic(w)) ShowWindow(w, SW_RESTORE);
     SetForegroundWindow(w);
 }

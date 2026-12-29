@@ -10,7 +10,7 @@ const USAGE: str = "vulti walk FOLDER SCRIPT... | window FOLDER | plain FILE"
 pub shareable extern service One {
     fn hold(security: u64, own: i32, name: std.ffi.CStr) -> u64 = "CreateMutexA"
     fn last_error() -> u32 = "GetLastError"
-    fn find(class: u64, title: std.ffi.CStr) -> u64 = "FindWindowA"
+    fn main_window() -> u64 = "vw_main_window"
     fn show(window: u64, how: i32) -> i32 = "ShowWindow"
     fn front(window: u64) -> i32 = "SetForegroundWindow"
     fn iconic(window: u64) -> i32 = "IsIconic"
@@ -26,7 +26,7 @@ fn real_app() -> u8 needs { app.leave.C, std.sys.Stdio, std.sys.Env, std.sys.Fs,
         let _ = One.hold(0, 0, c"Local\\org.vulti.blood.screens")
         let first = One.last_error() != ALREADY_EXISTS
         if !first {
-            let w = One.find(0, c"Vulti")
+            let w = One.main_window()
             if w != 0 { if One.iconic(w) != 0 { let _ = One.show(w, RESTORE) }; let _ = One.front(w) }
         }
         first

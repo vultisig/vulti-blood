@@ -138,6 +138,7 @@ def portal():
     ok("no portal: nobody", p("open", "one") == "nobody"); ok("no portal: nobody says dark or light", p("dark") == "nobody says")
     # A portal that answers by itself, for what the dialogs give back; the real one is driven in portal.py.
     m = dbus.Interface(mock("session", "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop", "org.freedesktop.portal.FileChooser"), "org.freedesktop.DBus.Mock")
+    portal_service = kids[-1]
     def answers(code, uris):
         u = "dbus.Array([" + ",".join(repr(x) for x in uris) + "], signature='s')"
         for f in ("OpenFile", "SaveFile"): m.AddMethod("org.freedesktop.portal.FileChooser", f, "ssa{sv}", "o",
@@ -160,6 +161,24 @@ def portal():
     ok("with the name it begins with", str([x for x in m.GetCalls() if x[1] == "SaveFile"][-1][2][2]["current_name"]) == "x.csv")
     m.AddMethod("org.freedesktop.portal.Settings", "Read", "ss", "v", "ret = dbus.UInt32(1, variant_level=1)"); ok("dark, by an old portal", p("dark") == "dark", p("dark"))
     m.AddMethod("org.freedesktop.portal.Settings", "ReadOne", "ss", "v", "ret = dbus.UInt32(2)"); ok("light, by a new one", p("dark") == "light", p("dark"))
+
+    # Open dialogs outlive the method call. If the desktop portal itself
+    # goes away, it can no longer send the signal that normally ends them.
+    m.ClearCalls()
+    for member in ("OpenFile", "SaveFile"):
+        m.AddMethod("org.freedesktop.portal.FileChooser", member, "ssa{sv}", "o",
+                    "ret = dbus.ObjectPath('/org/freedesktop/portal/desktop/request/x/' + args[2]['handle_token'])")
+    dialogs = [start(probe, "open", "one"), start(probe, "save", "fixture.csv")]
+    deadline = time.monotonic() + 10
+    while not {"OpenFile", "SaveFile"} <= {str(x[1]) for x in m.GetCalls()}:
+        if time.monotonic() >= deadline:
+            raise RuntimeError("Pending mock file dialogs did not start")
+        time.sleep(0.03)
+    ok("pending dialogs wait for the portal", all(q.poll() is None for q in dialogs))
+    portal_service.terminate()
+    portal_service.wait(5)
+    for name, q in zip(("Open", "Save"), dialogs):
+        ok(name + " finishes when the portal exits", line(q) == "nobody")
 
 try:
     session, system = buses()
