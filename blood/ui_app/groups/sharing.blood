@@ -293,6 +293,7 @@ pub fn saved(mut s: app.App, then: After, good: bool) needs { app.device.Disk, k
 
 /// Work beside the window. It has all it needs in itself, and never the app's state.
 pub enum Job {
+    ReadBackup { path: str }
     /// The files of a backup are read. `auto`: automatic backup's.
     Read { ids: Vec<str>, auto: bool }
     Count { entries: Vec<(str, u64)> }
@@ -364,6 +365,7 @@ pub fn drop_then(move t: Then) {
 }
 
 pub enum Answer {
+    DroppedBackup { bytes: Option<Vec<u8>> }
     Read { read: app.backup.Read, auto: bool }
     Counted { n: u64, size: u64 }
     Csv { data: Vec<u8> }
@@ -650,6 +652,7 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
 
 fn run_(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     match move j {
+        .ReadBackup { path } => .DroppedBackup { bytes: app.device.Disk.given_bytes(path, BACKUP_MOST) }
         .Read { ids, auto } => .Read { read: app.backup.read(ids), auto }
         .KeyThumb { i } => .KeyThumb { i, picture: app.keys.gallery(i, 192)? }
         .KeyFile { n, name, code, picture } => .KeyFile { n, name, file: app.key_file_of(move code, move picture) }
@@ -793,7 +796,7 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
     if done is .Err(e) { s.error = s.backup_said(e) }
 }
 
-fn landed(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Panels, key_shares.Vc } fails { app.call.Fault } {
+fn landed(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Panels, app.host.Host, key_shares.Vc } fails { app.call.Fault } {
     match move a {
         .Counted { n, size } => { s.sharing.file_count = n; s.sharing.file_bytes = size }
         .Read { read, auto } => if auto { s.write_auto(move read) } else { s.save_backup(move read)? },
@@ -817,6 +820,10 @@ fn landed(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Ke
             begin(mut s, .Count)
             if cut { fail app.call.Fault { tag: app.call.OTHER, why: app.backup.CUT_SHORT } }
         }
+        .DroppedBackup { bytes } => match move bytes {
+            .Some(b) => s.restore_chosen(.File { path: "", bytes: move b }),
+            .None => s.restore_chosen(.Failed),
+        }
         .Renewed { alone, file } => s.renewed(move alone, move file),
         .NotRenewed { restoring, fault } => {
             s.sharing.restoring = .Some(move restoring)
@@ -836,6 +843,7 @@ pub fn drop_answer(move a: Answer) {
     match move a {
         .Csv { data } => { let b = move data; b.zeroize() }
         .Planned { plan } => { let p = move plan; p.end() }
+        .DroppedBackup { bytes } => if move bytes is .Some(b) { let data = move b; data.zeroize() }
         .Renewed { alone, .. } => { let x = move alone; x.end() }
         .NotRenewed { restoring, .. } => { let r = move restoring; r.end() }
         .Person { then, .. } => drop_then(move then),

@@ -203,11 +203,20 @@ test "a restore that is left forgets the key, the name and the backup" {
         assert t.w.type_into("Passphrase", PHRASE) == ""
         assert t.w.type_into("Vault name", NAME) == "" && t.w.press("Open") == ""
         t.turn(100)
-        put(t, "files/x", had.backup)
-        put(t, "panel/any", std.bytes.of_str("x"))
-        assert t.w.press("Choose backup") == ""
+        // A drop on the restore offer is a backup, never a pending attachment.
+        put(t, "given/bad", std.bytes.of_str("bad header"))
+        t.w.send(.Items { msg: .Dropped { paths: ["/bad"] } })
+        t.turn(100)
+        assert t.w.s.screen == .RestoreOffer && t.w.s.check_error == "This file is not a Vulti backup"
+        assert !t.w.s.sharing.busy && t.w.s.items.drops.held.is_empty()
+        // At this step only the header is parsed. Pad the payload past the attachment limit.
+        let big: Vec<u8> = Vec.filled(blob.MAX_FILE + 1, 0)
+        for i in 0..had.backup.len() { big[i] = had.backup[i] }
+        put(t, "given/archive.vultibackup", big)
+        t.w.send(.Items { msg: .Dropped { paths: ["/archive.vultibackup"] } })
         t.turn(100)
         assert app.backup_tests.seen(mut t.w).contains("AXHeading Your picture key")
+        assert t.w.s.items.drops.held.is_empty() && t.w.s.error.is_empty()
         // The other key is there, and the person says no: back on the check, which keeps what it has.
         std.sync.Shared.with_mutex<app.device.Soft, ()>(t.k, |mut k: app.device.Soft| k.yes = false)
         t.w.s.restore_with(app.keys.open_code(had.code, PHRASE)?, true)?
