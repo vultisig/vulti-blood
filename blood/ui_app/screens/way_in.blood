@@ -640,6 +640,7 @@ fn notice(s: App, mut v: ui.View<Msg>, sign: str, title: str, hint: str, go: str
 /// Scan: another device's code held up to the camera, or an image of it (RootView.swift:214 to 225). What the camera says of
 /// itself, a passkey sign-in code too, is said in its place (`draw_eye`).
 fn draw_scanning(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    if s.words.os.desktop() && s.can_paste_code() { v.key(.Char { ch: 118 }, ui.Mods { cmd: true }, .Items { msg: .PasteCode }) }
     camera_page(s, mut v, s.t("Hold the code up to the camera"), s.t("The code on your other device. Or drop an image here, or choose one."), c) { mut v =>
         // Side by side where they fit, as in the camera's sheet.
         if s.w >= 424.0 { v.row("buttons", ui.Box { w: .Hug, gap: 12.0, align: .Center }) { mut v => scanning_buttons(s, mut v, c) } }
@@ -788,7 +789,7 @@ fn scan_action(s: App, mut v: ui.View<Msg>, c: app.look.Ink, key: str, name: str
 fn scanning_buttons(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     if s.words.os == .Ios { phone_scan_controls(s, mut v, c, false); return }
     choose_image(s, mut v, "Choose image", !s.is_reading(), c)
-    if s.words.os.desktop() { say_button(s, mut v, "paste", "Paste", .Link, !s.is_reading(), c, .Items { msg: .PasteCode }) }
+    if s.words.os.desktop() { say_button(s, mut v, "paste", "Paste", .Link, s.can_paste_code(), c, .Items { msg: .PasteCode }) }
     say_button(s, mut v, "other", "Cancel", .Secondary, true, c, .Done)
 }
 

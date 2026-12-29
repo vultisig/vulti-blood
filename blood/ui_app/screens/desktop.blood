@@ -2,9 +2,16 @@
 // Photo with the computer's camera (`startPhoto`, `takePhoto`), from + where the files are.
 namespace app
 
+// Scan has no text field. An explicit Paste command belongs to the visible
+// scanner only, including when it reaches the host after the next frame.
+fn App.can_paste_code(s: App) -> bool {
+    s.screen == .Scanning && !s.is_reading() && (!s.words.os.desktop() ||
+        (s.window && !s.big && s.sheet == .None && s.menu == 0 && !s.asked_over() && s.no_panel()))
+}
+
 /// The code's text, or a picture of it. A picture goes the way of one that was chosen: with no code in it an emergency key is looked for.
 fn paste_code(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link, app.host.Host, key_shares.Vc } fails { app.call.Fault } {
-    if s.screen != .Scanning || s.is_reading() { return }
+    if !s.can_paste_code() { return }
     match move app.host.Host.now(.Pasted { window: s.items.eye.window }) {
         .Text { text } => {
             let t = move text

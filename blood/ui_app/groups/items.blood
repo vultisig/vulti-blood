@@ -364,7 +364,7 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .GetUp { on } => { if std.mem.replace(mut s.items.pressing, false) && on { app.get_pressed(mut s, false); app.back_to_get(mut s, mut c) }; return }
         .GetHeld { n } => { if n == s.items.press && std.mem.replace(mut s.items.pressing, false) { app.get_pressed(mut s, true); app.back_to_get(mut s, mut c) }; return }
         .Join { id } => { app.join_wifi(mut s, id); return }
-        .PasteCode => { if s.screen == .Scanning && !s.is_reading() { s.todo.push(.Items { work: .PasteCode }) }; return }
+        .PasteCode => { if s.can_paste_code() { s.todo.push(.Items { work: .PasteCode }) }; return }
         .ShowFound => { if !s.open.there() && s.sheet == .None && s.found_wifi() { s.sheet = .Items { sheet: .WifiCode { id: "" } } }; return }
         _ => ()
     }
