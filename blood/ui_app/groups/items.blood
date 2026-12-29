@@ -195,7 +195,7 @@ pub enum Do {
     CloseCode
     CodePicked
     CameraSettings { turn: u64 }
-    Shutter
+    Shutter { turn: u64 }
     PasteCode
     GetDecoy
     /// The camera is to be ended, or its next code looked for.
@@ -417,7 +417,7 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .Step { forth } => app.step_gallery(mut s, forth),
         .PickPhotos => { s.menu = 0; app.pick_photos(mut s) }
         .TakePhoto => app.take_photo(mut s),
-        .Shutter => if s.items.eye.to == .Shot { s.todo.push(.Items { work: .Shutter }) },
+        .Shutter => if s.shutter_ready(s.items.eye.turn) { s.todo.push(.Items { work: .Shutter { turn: s.items.eye.turn } }) },
         .PickCodes => app.pick_codes(mut s),
         .OpenPlace { at } => s.items.codes.open = if s.items.codes.open == .Some(at) { .None } else { .Some(at) },
         .PlaceCode { at, id } => app.choose_place(mut s, at, id),
@@ -454,7 +454,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .CodePicked => app.code_picked(mut s),
         .GetDecoy => s.look_up(true),
         .CameraSettings { turn } => if s.camera_settings_live(turn) { let _ = app.host.Host.now(.CameraSettings) }
-        .Shutter => app.shutter(mut s)?,
+        .Shutter { turn } => app.shutter(mut s, turn)?,
         .PasteCode => app.paste_code(mut s)?,
         // `App.hear` of this turn does it.
         .Eye => (),

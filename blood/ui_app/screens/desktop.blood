@@ -32,10 +32,17 @@ fn take_photo(mut s: App) {
     eye_open(mut s, .Shot)
 }
 
+// A pending click belongs to this visible sheet and this camera opening.
+fn App.shutter_ready(s: App, turn: u64) -> bool {
+    s.words.os.desktop() && s.window && s.open.there() && !s.asked_over() &&
+        s.sheet == (Sheet.Items { sheet: .TakePhoto }) && s.items.eye.to == .Shot &&
+        s.items.eye.turn == turn && s.items.eye.camera.is_some()
+}
+
 /// The picture as it is now, made plain as every photo is; then the form for one, as for a file that was chosen.
-fn shutter(mut s: App) needs { app.host.Host } fails { app.call.Fault } {
+fn shutter(mut s: App, turn: u64) needs { app.host.Host } fails { app.call.Fault } {
+    if !s.shutter_ready(turn) { return }
     let .Some(camera) = s.items.eye.camera else { return }
-    if s.items.eye.to != .Shot { return }
     let shot = move app.host.Host.now(.CameraShot { camera })
     s.close_form()
     s.sheet = .None
@@ -48,7 +55,7 @@ fn shutter(mut s: App) needs { app.host.Host } fails { app.call.Fault } {
 }
 
 fn draw_take_photo(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    let on = s.items.eye.camera.is_some()
+    let on = s.shutter_ready(s.items.eye.turn)
     let w = std.num.min(420.0, s.sheet_wide() - 48.0)
     sheet(s, mut v, s.t("Take Photo"), 0.0, c, { mut v =>
         return_key(mut v, on, .Items { msg: .Shutter })
