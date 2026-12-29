@@ -81,3 +81,20 @@ test "iOS settings dispatch answers cannot displace a photo or survive leave" {
     close(q)
     release(move q)
 }
+
+test "installing the decoder twice keeps the same running queue" {
+    provide { std.sys.Threads.Live, std.os.Libc, RecordingDecoder } {
+        let workers = Vec.new_linear<std.sys.Thread<()>>()
+        let slot: Option<Queue> = .None
+        install(mut slot, .None, mut workers)
+        let id = if slot is .Some(q) { dispatched(q, true) } else { 0 }
+        install(mut slot, .None, mut workers)
+        assert id != 0 && workers.len() == 1
+        if slot is .Some(q) {
+            assert take(q, id) is .Some(.Yes)
+            close(q)
+        }
+        Vec.drain_with(move workers) { move t => std.sys.Thread.join(move t) }
+        if move slot is .Some(q) { release(move q) }
+    }
+}

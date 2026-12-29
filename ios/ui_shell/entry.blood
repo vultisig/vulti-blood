@@ -164,7 +164,7 @@ fn clear_previews() -> bool needs { PhoneSheets, std.sys.Fs, std.os.Libc } {
             let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
             std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| {
                 provide { std.sys.Threads.Live, ui_shell.jobs.AppleDecoder } {
-                    k.media = .Some(app.phone_media.start(k.bell, mut k.threads))
+                    app.phone_media.install(mut k.media, k.bell, mut k.threads)
                 }
             })
         }
