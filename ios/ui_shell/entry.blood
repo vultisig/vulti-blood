@@ -478,7 +478,7 @@ fn phone_pinch(mut d: Phone, kind: i32, data: [u8]) {
 
 fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, bell: Option<ui_shell.bell.Bell>, notices: std.sync.Shared<std.sync.Mutex<Vec<ui_shell.lock_on.Event>>>) -> u32 needs { BarMaterial, ui.WindowHost, app.notices.Notices, std.os.Libc, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     d.front.s.now = app.device.Now.seconds()
-    if ev.kind == END { d.selection.clear(); d.front.s.end_app(); return 0 }
+    if ev.kind == END { d.selection.clear(); app.system.phone_shots(mut d.front.s, h, true); d.front.s.end_app(); return 0 }
     phone_motion(mut d.view.window, still)
     d.front.s.still = still
     if ev.kind == ui.ios.EV_EXTERNAL {
@@ -584,6 +584,7 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
 
 /// The pictures that the next frame shows, from their bytes: `app.items.window` of the desktop's loop.
 fn pictures(mut s: App, h: u64) needs { ui.WindowHost } {
+    app.system.phone_shots(mut s, h)
     for id in app.pictures_gone(mut s) { let _ = ui.WindowHost.release_image(h, id.raw.to_u64()) }
     loop {
         let .Some(f) = move app.next_picture(mut s) else { break }
