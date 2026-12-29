@@ -1,0 +1,68 @@
+namespace app
+
+struct DateTouch { width: f32, side: f32, taps: Vec<u64> = [] }
+
+fn date_touch_draw(s: DateTouch, mut v: ui.View<Msg>) {
+    let c = app.look.ink(false)
+    v.col("form", ui.Box { w: .Fill }) { mut v =>
+        phone_date_row(mut v, 6, "Datum", "Datum eintragen", "Datum hinzufügen", "", c.dim, s.width, s.side, c)
+        phone_date_row(mut v, 7, "Ausstellungsdatum des Dokuments", "25. Dezember 2025", "Ausstellungsdatum des Dokuments, 25. Dezember 2025", "Datum löschen", c.primary, s.width, s.side, c)
+        phone_date_turn(mut v, 7, ["25", "Dec", "2025"], s.width, s.side, c)
+    }
+}
+
+fn date_touch_heard(mut s: DateTouch, move m: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match m {
+        .Items { msg: .Date { at } } => s.taps.push(at)
+        .Items { msg: .NoDate { at } } => { assert at == 7; s.taps.push(8) }
+        .Items { msg: .Turn { at, part, up } } => { assert at == 7; s.taps.push(9 + 2 * part.to_u64() + if up { 0 } else { 1 }) }
+        _ => { assert false }
+    }
+    move cmds
+}
+
+test "phone date targets stay inside narrow rows with distinct clear and calendar steps" {
+    for side in [44.0f32, 48.0] {
+        // Content left after form margins. Include 320 and 390 point phones.
+        for width in [56.0f32, 128.0, 152.0, 236.0, 256.0, 326.0, 420.0] {
+            let s = DateTouch { width, side }
+            let scene = ui.Scene.open<Msg>(180, width, 1700.0)
+            let shell = ui.FakeShell {}
+            let _ = scene.step_with(s, mut shell, ui.OutlineText {}, date_touch_draw)
+            let root = ui.key("form")
+            let row = root.child("date7")
+            let open = row.child("open")
+            let keys: Vec<ui.Id> = [root.child("date6").child("open").child("do"), open.child("do"), row.child("clear").child("do")]
+            for part in 0..3 {
+                let step = root.child("turn7").index(part)
+                keys.push(step.child("more").child("do"))
+                keys.push(step.child("less").child("do"))
+            }
+            let hits: Vec<ui.Rect> = []
+            for i in 0..keys.len() {
+                let id = keys[i]
+                let rect = scene.rect_of(id) ?? ui.Rect.zero()
+                assert rect.w >= side && rect.h >= side
+                assert rect.x >= 0.0 && rect.x + rect.w <= width + 0.01
+                assert rect.y >= 0.0 && rect.y + rect.h <= 1700.0
+                for h in hits {
+                    assert h.x + h.w <= rect.x || rect.x + rect.w <= h.x || h.y + h.h <= rect.y || rect.y + rect.h <= h.y
+                }
+                hits.push(rect)
+                let button = scene.control(id) ?? { assert false; return }
+                assert scene.pick(.Control, rect.x + 1.0, rect.y + 1.0) == .Some(button)
+                let (x, y) = (rect.x + rect.w - 1.0, rect.y + rect.h - 1.0)
+                assert scene.pick(.Control, x, y) == .Some(button)
+                scene.input_with(mut s, .Down { x, y }, date_touch_draw, date_touch_heard)
+                scene.input_with(mut s, .Up { x, y }, date_touch_draw, date_touch_heard)
+                assert s.taps.len() == i + 1 && s.taps[i] == 6 + i
+            }
+            for key in ["t", "x"] {
+                let label = scene.rect_of(open.child("face").child(key)) ?? ui.Rect.zero()
+                assert label.w > 0.0 && label.x >= hits[1].x && label.x + label.w <= hits[1].x + hits[1].w + 0.01
+                assert label.h > 0.0 && label.y >= hits[1].y && label.y + label.h <= hits[1].y + hits[1].h + 0.01
+            }
+            if width >= 152.0 { assert hits[3].y == hits[7].y }
+        }
+    }
+}
