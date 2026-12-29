@@ -13,3 +13,15 @@ test "Linux preview IDs belong to one camera and one window" {
     p = CameraImage { host: 11, ticket: 43, id, width: 640, height: 360 }
     assert p.retire(12).is_none() && p.id.is_none()
 }
+
+test "a denied Linux preview retires only a live view of the same stream" {
+    let eye = Eye { to: .Shot, camera: ui_shell.camera.Running.numbered(42) }
+    assert eye.rejected_preview(11, 42)
+    assert !eye.rejected_preview(0, 42) && !eye.rejected_preview(11, 0)
+    eye.camera = ui_shell.camera.Running.numbered(43)
+    assert !eye.rejected_preview(11, 42)
+    eye.preview = CameraImage { host: 11, ticket: 43, id: ui.ImageId { raw: 31 } }
+    assert !eye.rejected_preview(11, 43)
+    eye.camera = .None
+    assert !eye.rejected_preview(11, 43)
+}
