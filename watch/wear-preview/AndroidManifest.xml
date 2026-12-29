@@ -5,6 +5,6 @@
     <application android:label="Watch UI Preview" android:allowBackup="false"
                  android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name=".PreviewActivity" android:exported="false"
-                  android:excludeFromRecents="true" />
+                  android:enableOnBackInvokedCallback="true" android:excludeFromRecents="true" />
     </application>
 </manifest>

@@ -1,0 +1,32 @@
+/// Only the first rendered frame of this synthetic question enables Back.
+/// A replacement Activity has its own surface, event queue and handle.
+namespace watch_preview
+
+@derive(Copy)
+struct Shown { revision: u64 = 0, since: u64 = 0 }
+
+fn showing(m: watch_view.Model, before: Shown, now: u64) -> Shown {
+    if m.screen != .Ask || m.revision == 0 || m.spent || watch_view.viewport(m.bounds).is_none() { return Shown {} }
+    if before.revision == m.revision { return before }
+    Shown { revision: m.revision, since: now }
+}
+
+fn back_flags(m: watch_view.Model, shown: Shown) -> u32 {
+    if shown.revision != 0 && showing(m, shown, 0).revision == shown.revision { ui.android.REQ_BACK } else { 0u32 }
+}
+
+/// Android sends ordinary Back as Escape down and up. Only the down can
+/// discard a fixture. The shared view still owns the confirmation button.
+fn route_fixture(mut scene: ui.Scene<watch_view.Action>, mut m: watch_view.Model, shown: Shown, ev: ui.engine.HostEvent) -> bool {
+    if m.screen == .Ask && (ev.kind == ui.engine.EV_KEY || ev.kind == ui.engine.EV_KEY_UP ||
+        ev.kind == ui.engine.EV_DOWN || ev.kind == ui.engine.EV_UP || ev.kind == ui.engine.EV_A11Y_ACTION) {
+        if back_flags(m, shown) == 0 || ev.t_ns < shown.since { return false }
+        if ev.kind == ui.engine.EV_KEY && ev.a == 27 && ev.mods == 0 {
+            ui.android.cancel(mut scene)
+            watch_view.receive(mut m, watch_view.Action { revision: shown.revision, choice: .Cancel })
+            return m.pending.is_some()
+        }
+    }
+    ui.android.route_with(mut scene, mut m, ev, watch_view.draw, watch_view.on)
+    false
+}

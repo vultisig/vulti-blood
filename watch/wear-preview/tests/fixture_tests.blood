@@ -96,3 +96,54 @@ test "a press survives unchanged edges but not a layout change before release" {
         } else { assert watch_view.take(mut m).is_none() }
     }
 }
+
+test "only the displayed invitation requests Back, other statuses belong to Android" {
+    let old = Shown { revision: 1, since: 1 }
+    for n in 1u64..6u64 {
+        let .Some(m) = move fixture([n.to_u8()]) else { assert false; return }
+        assert back_flags(m, old) == 0
+        m.bounds = watch_view.Bounds { width: 192.0, height: 192.0, round: true }
+        assert back_flags(m, Shown {}) == 0
+        let shown = showing(m, Shown {}, 10)
+        assert back_flags(m, shown) == (if n == 2 { ui.android.REQ_BACK } else { 0u32 })
+        if n == 2 { assert showing(m, shown, 20).since == 10 }
+        m.bounds = watch_view.Bounds {}
+        assert back_flags(m, shown) == 0
+    }
+}
+
+test "Back cancels the pressed question and stale releases cannot confirm its replacement" {
+    let .Some(m) = move fixture([2]) else { assert false; return }
+    m.title = "Help?"
+    m.bounds = watch_view.Bounds { width: 192.0, height: 192.0 }
+    let scene = ui.Scene.open<watch_view.Action>(64, 192.0, 192.0)
+    let shell = ui.FakeShell {}
+    let _ = scene.step_with(m, mut shell, ui.OutlineText {}, watch_view.draw)
+    let shown = showing(m, Shown {}, 100)
+    let down = ui.engine.HostEvent { kind: ui.engine.EV_DOWN, mods: 0, a: 1536, b: 1824, t_ns: 110 }
+    let back = ui.engine.HostEvent { kind: ui.engine.EV_KEY, mods: 0, a: 27, b: 4, t_ns: 120 }
+    let up = ui.engine.HostEvent { kind: ui.engine.EV_UP, t_ns: 130, ..down }
+    assert !route_fixture(mut scene, mut m, shown, down)
+    assert route_fixture(mut scene, mut m, shown, back)
+    assert m.pending == .Some(watch_view.Action { revision: 1, choice: .Cancel })
+    assert discard(mut m)
+    assert m.screen == .Ready && m.revision == 0 && back_flags(m, shown) == 0
+    assert !route_fixture(mut scene, mut m, shown, up) && m.pending.is_none()
+
+    let .Some(next) = move fixture([2]) else { assert false; return }
+    next.title = "Help?"
+    next.bounds = m.bounds
+    next.revision = 2
+    assert !route_fixture(mut scene, mut next, shown, back)
+    scene.invalidate()
+    let _ = scene.step_with(next, mut shell, ui.OutlineText {}, watch_view.draw)
+    let current = showing(next, shown, 200)
+    let _ = route_fixture(mut scene, mut next, current, ui.engine.HostEvent { t_ns: 210, ..down })
+    assert !route_fixture(mut scene, mut next, current, back)
+    assert !route_fixture(mut scene, mut next, current, up)
+    assert !route_fixture(mut scene, mut next, current, ui.engine.HostEvent { kind: ui.engine.EV_KEY_UP, t_ns: 220, ..back })
+    assert !route_fixture(mut scene, mut next, current, ui.engine.HostEvent { mods: 16, t_ns: 225, ..back })
+    assert next.pending.is_none() && back_flags(next, current) == ui.android.REQ_BACK
+    let _ = route_fixture(mut scene, mut next, current, ui.engine.HostEvent { t_ns: 230, ..up })
+    assert watch_view.take(mut next) == .Some(watch_view.Action { revision: 2, choice: .Accept })
+}
