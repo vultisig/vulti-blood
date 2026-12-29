@@ -45,6 +45,14 @@ fn keyboard_menu(mut w: app.walk.Walk, name: str, want: app.RowOf) {
         input(mut w, .Key { key: .F { n: 10 }, mods: ui.Mods { shift: true } })
         assert w.s.items.rows.menu == .Some(want.clone())
         assert !w.scene.focused().is_none() && w.scene.focused().bits != id
+        let first = w.scene.focused()
+        input(mut w, .Key { key: .Escape })
+        assert w.s.items.rows.menu.is_none() && w.scene.focused().bits == id
+        // A screen reader can request a menu on a row without first
+        // giving it keyboard focus. Escape must go back to that row.
+        input(mut w, .Focus { id: ui.Id.none() })
+        input(mut w, .Act { id: ui.Id { bits: id }, act: ui.ACT_SHOW_MENU })
+        assert w.s.items.rows.menu == .Some(want.clone()) && w.scene.focused() == first
         input(mut w, .Key { key: .Escape })
         assert w.s.items.rows.menu.is_none() && w.scene.focused().bits == id
         if want is .Folder { .. } {
