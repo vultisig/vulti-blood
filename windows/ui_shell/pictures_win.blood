@@ -5,6 +5,7 @@ namespace app.device
 pub shareable extern service Codecs {
     fn decoded(b: [u8], side: u64) -> u64 = "vp_pixels"
     fn long(b: [u8]) -> u64 = "vp_longest"
+    fn words(gray: [u8], width: u32, height: u32, wait_ms: u32, lines: u32, mut out: [u8]) -> u64 = "vp_words"
     fn first_page(b: [u8], side: u64) -> u64 = "vp_page"
     fn web(url: [u8], headers: [u8], most: u64, moved: u32) -> u64 = "vp_web"
     fn stop() = "vp_stop"
@@ -67,6 +68,47 @@ fn win_pixels(bytes: [u8], side: u64) -> Option<ui_shell.picture.Pixels> needs {
     as_pixels(Codecs.decoded(bytes, side))
 }
 
+// Match ScanReader's limit. Only upright opaque pixels go to the local
+// language pack. No image file, text or path is sent to a web service.
+const WORD_SIDE: u64 = 3000
+const WORD_ROOM: u64 = 65536
+const WORD_LINES: u32 = 256
+const WORD_WAIT_MS: u32 = 5000
+
+fn word_lines(b: [u8]) -> Option<Vec<str>> {
+    if b.is_empty() || b.len() > WORD_ROOM { return .None }
+    let r = ui_shell.picture.Read { lines: [], barcode: .None }
+    defer r.wipe()
+    let at: u64 = 0
+    while at < b.len() {
+        if r.lines.len() >= WORD_LINES.to_u64() || b.len() - at < 4 { return .None }
+        let n = std.bytes.load_u32_le(b, at).to_u64()
+        at += 4
+        if n == 0 || n > b.len() - at { return .None }
+        let part = b[at..at + n]
+        for byte in part { if byte == 0 || byte == 10 || byte == 13 { return .None } }
+        let line = std.text.from_utf8_slice(part) catch { _ => return .None }
+        r.lines.push(move line)
+        at += n
+    }
+    .Some(std.mem.replace(mut r.lines, []))
+}
+
+fn read_words(p: ui_shell.picture.Pixels) -> Option<Vec<str>> needs { Codecs } {
+    if p.width == 0 || p.width > WORD_SIDE || p.height == 0 || p.height > WORD_SIDE || p.rgba.len() != 4 * p.width * p.height { return .None }
+    let gray = std.Vec.zeroed_u8(p.width * p.height)
+    defer gray.zeroize()
+    for i in 0..gray.len() {
+        let j = i * 4
+        gray[i] = ((p.rgba[j].to_u32() + 2 * p.rgba[j + 1].to_u32() + p.rgba[j + 2].to_u32()) >> 2).to_u8()
+    }
+    let out = std.Vec.zeroed_u8(WORD_ROOM)
+    defer out.zeroize()
+    let n = Codecs.words(gray, p.width.to_u32(), p.height.to_u32(), WORD_WAIT_MS, WORD_LINES, mut out)
+    if n == 0 || n > out.len() { return .None }
+    word_lines(out[..n])
+}
+
 pub layer Wic: ui_shell.picture.Images needs { Codecs } {
     fn pixels(image: [u8], side: u64) -> Option<ui_shell.picture.Pixels> { win_pixels(image, side) }
     fn longest(bytes: [u8]) -> Option<u64> {
@@ -86,11 +128,19 @@ pub layer Wic: ui_shell.picture.Images needs { Codecs } {
         defer q.rgba.zeroize()
         on_a_page(mut q)
     }
-    /// The barcode on the back of a licence. Windows' own reader of words is not asked: the released app has none here either.
+    // Preserve the full resolution for the barcode. The shared ID form
+    // tries its fields first, then the printed lines if it can't use them.
     fn read(image: [u8], barcodes: bool) -> Option<ui_shell.picture.Read> {
-        let p = win_pixels(image, 8192)?
+        let p = win_pixels(image, if barcodes { 8192 } else { WORD_SIDE })?
         defer p.wipe()
-        .Some(ui_shell.picture.Read { lines: [], barcode: if barcodes { zxing.Reader.new().licence(p.rgba, p.width, p.height) } else { .None } })
+        let code: Option<str> = if barcodes { zxing.Reader.new().licence(p.rgba, p.width, p.height) } else { .None }
+        if p.width > WORD_SIDE || p.height > WORD_SIDE {
+            p.wipe()
+            if move win_pixels(image, WORD_SIDE) is .Some(smaller) { p = move smaller }
+        }
+        let lines: Vec<str> = read_words(p) ?? []
+        if lines.is_empty() && code.is_none() { return .None }
+        .Some(ui_shell.picture.Read { lines: move lines, barcode: move code })
     }
     fn page(pdf: [u8], side: u64) -> Option<ui_shell.picture.Pixels> { as_pixels(Codecs.first_page(pdf, side)) }
 }

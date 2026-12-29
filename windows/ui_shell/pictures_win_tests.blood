@@ -139,3 +139,17 @@ test "Windows registered bitmaps keep existing offsets and refuse linked profile
     std.bytes.store_u32_le_slice(mut b, 70, 0x4c494e4b)
     assert !board_bitmap(mut b, true)
 }
+
+test "Windows local OCR returns only complete bounded UTF-8 lines" {
+    let .Some(lines) = move word_lines([2,0,0,0,65,66,2,0,0,0,195,169]) else { assert false; return }
+    let read = ui_shell.picture.Read { lines: move lines, barcode: .None }
+    defer read.wipe()
+    assert read.lines.len() == 2 && read.lines[0] == "AB" && read.lines[1] == "é"
+    assert word_lines([]).is_none() && word_lines([0,0,0,0]).is_none()
+    assert word_lines([1,0,0,0,65,255,255,255,255]).is_none()
+    for invalid in [0u8,10,13,255] { assert word_lines([1,0,0,0,invalid]).is_none() }
+    let many = std.Vec.zeroed_u8(5 * (WORD_LINES.to_u64() + 1))
+    for i in 0..(WORD_LINES.to_u64() + 1) { many[5 * i] = 1; many[5 * i + 4] = 65 }
+    assert word_lines(many).is_none()
+    many.zeroize()
+}

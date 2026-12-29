@@ -10,6 +10,7 @@
 #include <shcore.h>
 #include <wincodec.h>
 #include <windows.data.pdf.h>
+#include <windows.media.ocr.h>
 #include <winhttp.h>
 #include <winstring.h>
 #include <stdbool.h>
@@ -205,6 +206,72 @@ uint64_t vp_page(const uint8_t *b, uint64_t n, uint64_t side) {
 #define GO(x) if (x) (x)->lpVtbl->Release(x)
     GO(draw); GO(p); GO(d); GO(load); GO(in); GO(out); GO(how); GO(made); GO(f); if (from) IStream_Release(&from->i); if (to) IStream_Release(&to->i); if (SUCCEEDED(ro)) RoUninitialize();
     return r;
+}
+
+// ---- The local language packs, via Windows.Media.Ocr. The SDK declares
+// IBufferByteAccess only for C++ (robuffer.h). Its C ABI is IUnknown + Buffer.
+typedef struct VpAccess VpAccess;
+typedef struct { IUnknownVtbl unknown; HRESULT (STDMETHODCALLTYPE *Buffer)(VpAccess *, BYTE **); } VpAccessVtbl;
+struct VpAccess { const VpAccessVtbl *lpVtbl; };
+#define OCR(T) __x_ABI_CWindows_CMedia_COcr_CI##T
+#define IMG(T) __x_ABI_CWindows_CGraphics_CImaging_CI##T
+#define BUF(T) __x_ABI_CWindows_CStorage_CStreams_CI##T
+
+// One little-endian byte count and UTF-8 text for each line. No partial read.
+// Async work receives an owned SoftwareBitmap, never borrowed Blood memory.
+uint64_t vp_words(const uint8_t *gray, uint64_t n, uint32_t width, uint32_t height, uint32_t ms, uint32_t limit, uint8_t *out, uint64_t cap) {
+    if (!gray || !out || !n || n > UINT32_MAX || n != (uint64_t)width * height || !ms || !limit || cap > INT_MAX) return 0;
+    static const IID engine_id = { 0x5bffa85a,0x3384,0x3540,{0x99,0x40,0x69,0x91,0x20,0xd4,0x28,0xa8} },
+        bitmap_id = { 0xdf0385db,0x672f,0x4a9d,{0x80,0x6e,0xc2,0x44,0x2f,0x34,0x3e,0x86} },
+        buffer_id = { 0x71af914d,0xc10f,0x484b,{0xbc,0x50,0x14,0xbc,0x62,0x3b,0x3a,0x27} },
+        access_id = { 0x905a0fef,0xbc53,0x11df,{0x8c,0x49,0x00,0x1e,0x4f,0xc6,0x86,0xda} };
+    HRESULT ro = RoInitialize(RO_INIT_MULTITHREADED);
+    if (FAILED(ro)) return 0;
+    HSTRING_HEADER h; HSTRING s; UINT32 side = 0, count = 0; uint64_t used = 0;
+    OCR(OcrEngineStatics) *factory = NULL; OCR(OcrEngine) *engine = NULL; OCR(OcrResult) *result = NULL;
+    IMG(SoftwareBitmapStatics) *images = NULL; IMG(SoftwareBitmap) *bitmap = NULL;
+    BUF(BufferFactory) *buffers = NULL; BUF(Buffer) *buffer = NULL; VpAccess *access = NULL; BYTE *pixels = NULL;
+    __FIAsyncOperation_1_Windows__CMedia__COcr__COcrResult *work = NULL;
+    __FIVectorView_1_Windows__CMedia__COcr__COcrLine *lines = NULL;
+    bool ok = NAMED(RuntimeClass_Windows_Media_Ocr_OcrEngine)
+        && SUCCEEDED(RoGetActivationFactory(s, &engine_id, (void **)&factory)) && factory
+        && SUCCEEDED(factory->lpVtbl->get_MaxImageDimension(factory, &side)) && width <= side && height <= side
+        && SUCCEEDED(factory->lpVtbl->TryCreateFromUserProfileLanguages(factory, &engine)) && engine
+        && NAMED(RuntimeClass_Windows_Graphics_Imaging_SoftwareBitmap)
+        && SUCCEEDED(RoGetActivationFactory(s, &bitmap_id, (void **)&images)) && images
+        && NAMED(RuntimeClass_Windows_Storage_Streams_Buffer)
+        && SUCCEEDED(RoGetActivationFactory(s, &buffer_id, (void **)&buffers)) && buffers
+        && SUCCEEDED(buffers->lpVtbl->Create(buffers, (UINT32)n, &buffer)) && buffer
+        && SUCCEEDED(buffer->lpVtbl->put_Length(buffer, (UINT32)n))
+        && SUCCEEDED(buffer->lpVtbl->QueryInterface(buffer, &access_id, (void **)&access)) && access
+        && SUCCEEDED(access->lpVtbl->Buffer(access, &pixels)) && pixels;
+    if (ok) {
+        memcpy(pixels, gray, n);
+        ok = SUCCEEDED(images->lpVtbl->CreateCopyFromBuffer(images, buffer, BitmapPixelFormat_Gray8, width, height, &bitmap)) && bitmap;
+        SecureZeroMemory(pixels, n);
+    }
+    ok = ok && SUCCEEDED(engine->lpVtbl->RecognizeAsync(engine, bitmap, &work)) && work && over(work, ms)
+        && SUCCEEDED(work->lpVtbl->GetResults(work, &result)) && result
+        && SUCCEEDED(result->lpVtbl->get_Lines(result, &lines)) && lines
+        && SUCCEEDED(lines->lpVtbl->get_Size(lines, &count)) && count <= limit;
+    for (UINT32 i = 0; ok && i < count; ++i) {
+        OCR(OcrLine) *line = NULL; HSTRING word = NULL; UINT32 chars = 0;
+        ok = cap - used > 4 && SUCCEEDED(lines->lpVtbl->GetAt(lines, i, &line)) && line && SUCCEEDED(line->lpVtbl->get_Text(line, &word));
+        if (ok) {
+            const wchar_t *w = WindowsGetStringRawBuffer(word, &chars);
+            if (chars) {
+                int bytes = w && chars <= INT_MAX ? WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, w, (int)chars,
+                    (char *)out + used + 4, (int)(cap - used - 4), NULL, NULL) : 0;
+                if (bytes > 0) { memcpy(out + used, &bytes, 4); used += 4 + bytes; } else ok = false;
+            }
+        }
+        WindowsDeleteString(word); GO(line);
+    }
+    GO(lines); GO(result); GO(work); GO(bitmap);
+    if (access) access->lpVtbl->unknown.Release((IUnknown *)access);
+    GO(buffer); GO(buffers); GO(images); GO(engine); GO(factory);
+    RoUninitialize();
+    return ok ? used : 0;
 }
 
 // ---- The web: https alone, by Windows' own TLS, trust and proxy. No cookie, no password, no copy kept. Only a whole reply of 200 and at most `most` bytes.
