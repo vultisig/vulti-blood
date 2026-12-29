@@ -278,6 +278,12 @@ fn draw_plus(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             let st = v.style(ui.Style { corners: .Circle, bg: .Some(c.primary), color: .Some(ui.Color.clear()), shadow_blur: 12.0, shadow_dy: 3.0, shadow_alpha: 0.46, hover_bg: .Some(c.primary), pressed_bg: .Some(c.primary.with_alpha(0.55)), press: ui.Press { scale: 0.95, opacity: 1.0 } })
             v.button_box("do", s.t("Add"), .Fill, .Fill, st, .Menu { which: MENU_ADD })
             v.describe_role(.PopUpButton)
+            if s.words.os.desktop() && !s.sharing.with_me_on {
+                let source = v.last_id()
+                for key in [ui.KeyIn.Enter, .Space] {
+                    v.on_key(key, ui.Mods {}, .AddShortcut { source, files: s.items.files })
+                }
+            }
             menu_hears(s, mut v, MENU_ADD, false, 0, false)
             v.row("face", ui.Box { style: app.look.face_of(mut v), h: .Fill, align: .Center, justify: .Center, pad: ui.Insets { left: 1.0, top: 2.0, right: 0.0, bottom: 0.0 } }) { mut v => app.look.symbol_as(mut v, "s", "plus", if s.iphone_list() { 20.0 } else { 16.0 }, 2u8, c.on_primary) }
         }
@@ -616,6 +622,27 @@ fn row_enabled(all: Vec<Choice>, n: u64, name: str) -> bool {
     n < all.len() && all[n].on && all[n].msg.is_some() && all[n].name == name
 }
 
+// The floating Add button belongs to the visible unlocked list. The
+// separate Add control on the locked Get screen keeps its own behavior.
+fn App.add_menu_ready(s: App) -> bool {
+    s.words.os.desktop() && s.window && s.screen == .Unlocked && s.open.there() &&
+        s.path.is_empty() && !s.finding && !s.big && !s.sharing.with_me_on &&
+        s.sheet == .None && s.items.rows.menu.is_none() && s.items.eye.sheet().is_none() &&
+        !s.asked_over() && !s.in_flow() && s.no_panel()
+}
+
+fn App.add_choice_id(s: App, x: Choice) -> ui.Id {
+    let id = s.base().child("menu").child("place").child("items").child("all").child(x.key)
+    if x.sign.is_empty() { id } else { id.child("do") }
+}
+
+fn add_choice_keys(mut v: ui.View<Msg>, n: u64, key: str) {
+    for (arrow, to) in KEYS {
+        if to == .PageUp || to == .PageDown { continue }
+        v.on_key(arrow, ui.Mods {}, .AddMenuFocus { n, key: key.clone(), to })
+    }
+}
+
 fn App.row_choice_id(s: App, i: u64) -> ui.Id {
     s.base().child("menu").child("place").child("items").child("all").child("h$i")
 }
@@ -679,10 +706,14 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                         let name = app.look.fit(mut v, x.name, app.look.font(app.look.BODY, ui.FACE_REGULAR), std.num.max(1.0, wide - (if adding { 76.0 } else if !x.sign.is_empty() { 104.0 } else { 60.0 })))
                         if x.on && x.msg is .Some(m) {
                             let action = if held && s.items.rows.menu is .Some(of) { Msg.RowPicked { of: of.clone(), n: i, name: x.name.clone() } } else { m.clone() }
+                            let add_keys = adding && !s.add_back.is_none() && s.words.os.desktop()
                             if !x.sign.is_empty() {
                                 let high: f32 = if adding { if phone { 50.0 } else { 40.0 } } else if phone { 48.0 } else { 32.0 }
-                                symbol_menu_row(mut v, key, x, name, high, c, move action)
-                            } else { menu_item(mut v, key, name, x.ticked, c, move action, if phone { 48.0 } else { 28.0 }) }
+                                symbol_menu_row(mut v, key, x, name, high, c, move action, add_keys, i)
+                            } else {
+                                menu_item(mut v, key, name, x.ticked, c, move action, if phone { 48.0 } else { 28.0 })
+                                if add_keys { add_choice_keys(mut v, i, key) }
+                            }
                             if held && s.words.os.desktop() && s.items.rows.menu is .Some(of) {
                                 for (arrow, to) in KEYS {
                                     if to == .PageUp || to == .PageDown { continue }
@@ -708,12 +739,13 @@ fn menu_item(mut v: ui.View<Msg>, key: str, name: str, on: bool, c: app.look.Ink
 }
 
 /// Keep one full-width menu target. The glyph and visible label are decorative.
-fn symbol_menu_row(mut v: ui.View<Msg>, key: str, x: Choice, fitted: str, height: f32, c: app.look.Ink, move action: Msg) {
+fn symbol_menu_row(mut v: ui.View<Msg>, key: str, x: Choice, fitted: str, height: f32, c: app.look.Ink, move action: Msg, add_keys: bool, n: u64) {
     v.stack(key, ui.Box { w: .Fill, h: .Fixed { pt: height } }) { mut v =>
         let st = v.style(ui.Style { radius: 12.0, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.10)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
         v.button_box("do", fitted, .Fill, .Fill, st, move action)
         v.describe_role(.MenuItem)
         v.describe_name(x.name)
+        if add_keys { add_choice_keys(mut v, n, key) }
         if x.ticked { v.describe(ui.SELECTABLE | ui.SELECTED, "") }
         v.row("label", ui.Box { w: .Fill, h: .Fill, align: .Center, gap: 12.0, pad: ui.Insets.xy(12.0, 0.0) }) { mut v =>
             v.decorative()

@@ -181,6 +181,8 @@ pub enum Msg {
     MenuClosed
     RowShortcut { of: RowOf, source: ui.Id, x: f32, y: f32 }
     RowPicked { of: RowOf, n: u64, name: str }
+    AddShortcut { source: ui.Id, files: bool }
+    AddMenuFocus { n: u64, key: str, to: app.Hop }
     RowMenuFocus { of: RowOf, n: u64, name: str, to: app.Hop }
     /// The pointer came to a button that opens a menu: where that would be; of a field with choices, that of field `at`.
     MenuAt { x: f32, y: f32, which: u8, at: u64 = 0 }
@@ -404,6 +406,7 @@ pub struct App {
     version: u64 = 0
     path: Vec<Page> = []
     menu: u8 = 0
+    add_back: ui.Id = ui.Id.none()
     touch_x: f32 = 0.0
     touch_y: f32 = 0.0
     /// The field whose choices the menu shows.
@@ -1015,6 +1018,7 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     if msg is .Lock && s.open.there() { s.wave.lock_requested = true }
     if msg is .Lock || msg is .Sharing { msg: .Inbox } { s.wave.pending = .Some(s.wave.point(c.tap_origin(), s.w, s.tall)) }
     turned(mut s, move msg, mut c)
+    if s.menu != MENU_ADD { s.add_back = ui.Id.none() }
     s.fit_list()
     s.count_openings()
     s.focus_changed(before, action, dismiss, c.tap_origin())
@@ -1199,8 +1203,23 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         }
 
         .Menu { which } => {
+            s.add_back = ui.Id.none()
             s.menu = if s.menu == which { 0 } else { which }
             if s.menu == MENU_KIND && s.open.there() { s.ways = try { app.listing.ways(s.open.index)? } catch { app.call.Fault { .. } => [] } }
+        }
+        .AddShortcut { source, files } => {
+            if source.is_none() || s.menu != 0 || files != s.items.files || !s.add_menu_ready() { return }
+            s.menu = MENU_ADD
+            s.add_back = source
+            for x in menu_choices(s) {
+                if x.on && x.msg.is_some() { c.focus(s.add_choice_id(x)); break }
+            }
+        }
+        .AddMenuFocus { n, key, to } => {
+            if s.menu != MENU_ADD || s.add_back.is_none() || !s.add_menu_ready() { return }
+            let all = menu_choices(s)
+            if n >= all.len() || all[n].key != key || !all[n].on || all[n].msg.is_none() { return }
+            c.focus(s.add_choice_id(all[row_choice_after(all, n, to)]))
         }
         .MenuClosed => s.dismiss_menu(mut c),
         .RowShortcut { of, source, x, y } => {
