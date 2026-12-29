@@ -12,8 +12,18 @@ struct Read { data: Vec<u8> = [8] }
 fn Read.wipe(mut r: Read) { r.data.zeroize() }
 enum Answer { No, Cancelled, Camera { camera: Camera }, Bytes { bytes: Vec<u8> }, Pixels { pixels: Vec<u8> }, Read { read: Read } }
 enum Now { CameraView { camera: Option<Camera>, window: u64 } }
-fn now(_n: Now) -> bool { true }
-fn wipe(move a: Answer) {
+// Keep the Host requirement in the recording. Wiping a reply can
+// release a camera, even when the current request expects bytes.
+service Host {
+    fn now(ask: Now) -> bool;
+    fn end(move a: Answer);
+}
+layer Recording: Host {
+    fn now(_n: Now) -> bool { true }
+    fn end(move a: Answer) { assert a is .Camera { .. } }
+}
+fn wipe(move a: Answer) needs { Host } {
+    if a is .Camera { .. } { Host.end(move a); return }
     match move a {
         .Bytes { bytes } => { let b = move bytes; b.zeroize() }
         .Pixels { pixels } => { let b = move pixels; b.zeroize() }
@@ -82,7 +92,7 @@ fn new_photo(mut s: App, move b: Vec<u8>) {
     s.items.photos_made += 1
     s.count += 1
 }
-fn scanned(mut s: App, what: Scan, turn: u64, move a: Answer) {
+fn scanned(mut s: App, what: Scan, turn: u64, move a: Answer) needs { Host } {
     assert what == .Id && turn == s.items.scan_turn && a is .Read { .. }
     s.filled = true
     s.items.scanning = false
@@ -94,7 +104,7 @@ fn open_item(mut s: App) -> ItemShot {
     assert s.items.eye.taking != 0
     owner
 }
-fn shutter(mut s: App) -> ItemShot {
+fn shutter(mut s: App) -> ItemShot needs { Host } {
     let owner = open_item(mut s)
     item_camera_opened(mut s, owner, .Camera { camera: Camera { ticket: TICKET } })
     let next = item_shutter_owner(s, s.kind) ?? owner
@@ -103,7 +113,7 @@ fn shutter(mut s: App) -> ItemShot {
     item_shutter(mut s, next)
     next
 }
-test "Manual card stores one explicit shutter picture and never asks for OCR" {
+test "Manual card stores one explicit shutter picture and never asks for OCR" { provide { Recording } {
     let s = App { kind: .Card, count: 3 }
     let owner = shutter(mut s)
     assert s.sent == [0,TICKET]
@@ -112,8 +122,8 @@ test "Manual card stores one explicit shutter picture and never asks for OCR" {
     assert s.count == 4 && s.sent == [0,TICKET] && s.items.eye.to == .Nothing
     assert item_camera_owner(s, .Card).is_none()
     assert item_camera_owner(App { kind: .Wifi }, .Wifi).is_none()
-}
-test "ID retains the original slot through JPEG, pixels and barcode worker" {
+} }
+test "ID retains the original slot through JPEG, pixels and barcode worker" { provide { Recording } {
     let s = App {}
     let owner = shutter(mut s)
     item_picture(mut s, owner, .Bytes { bytes: [1,2,3] })
@@ -125,7 +135,7 @@ test "ID retains the original slot through JPEG, pixels and barcode worker" {
     assert s.sent == [0,TICKET,1,2] && !s.filled
     item_read(mut s, owner, Read {})
     assert s.filled && !s.items.scanning && s.items.reading_item.is_none()
-}
+} }
 fn change(mut s: App, i: u64) {
     match i {
         0 => s.sheet_no += 1,
@@ -145,7 +155,7 @@ fn change(mut s: App, i: u64) {
         _ => item_camera_hidden(mut s)
     }
 }
-test "An old form or hidden phone cannot consume an open, photo, pixels or read" {
+test "An old form or hidden phone cannot consume an open, photo, pixels or read" { provide { Recording } {
     for i in 0..15 {
         let s = App {}
         let owner = open_item(mut s)
@@ -171,8 +181,8 @@ test "An old form or hidden phone cannot consume an open, photo, pixels or read"
         item_read(mut c, third, Read {})
         assert !c.filled && !c.items.scanning
     }
-}
-test "Cancelled shot cannot replace a new request even if the camera reuses its ticket" {
+} }
+test "Cancelled shot cannot replace a new request even if the camera reuses its ticket" { provide { Recording } {
     let s = App {}
     let old = shutter(mut s)
     eye_close(mut s)
@@ -183,8 +193,8 @@ test "Cancelled shot cannot replace a new request even if the camera reuses its 
     assert s.count == 0 && s.items.eye.taking == 4
     item_picture(mut s, next, .Cancelled)
     assert s.items.eye.to == .Nothing && s.error.is_empty() && s.count == 0
-}
-test "Permission denial, bad JPEG size and deleted ID slot do not trigger form filling" {
+} }
+test "Permission denial, bad JPEG size and deleted ID slot do not trigger form filling" { provide { Recording } {
     let s = App {}
     let owner = open_item(mut s)
     item_camera_opened(mut s, owner, .No)
@@ -200,8 +210,8 @@ test "Permission denial, bad JPEG size and deleted ID slot do not trigger form f
     s.count = 0
     item_read(mut s, last, Read {})
     assert !s.filled && !s.items.scanning
-}
-test "Late decode and worker answers leave the replacement intact" {
+} }
+test "Late decode and worker answers leave the replacement intact" { provide { Recording } {
     let s = App {}
     let first = shutter(mut s)
     item_picture(mut s, first, .Bytes { bytes: [1,2,3] })
@@ -215,4 +225,4 @@ test "Late decode and worker answers leave the replacement intact" {
     assert !s.filled && s.items.scanning
     item_read(mut s, second, Read {})
     assert s.filled && !s.items.scanning
-}
+} }

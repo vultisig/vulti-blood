@@ -63,7 +63,7 @@ fn item_shutter(mut s: App, owner: ItemShot) {
     s.items.eye.taking = n
 }
 
-fn item_picture(mut s: App, owner: ItemShot, move a: ui_shell.jobs.Answer) {
+fn item_picture(mut s: App, owner: ItemShot, move a: ui_shell.jobs.Answer) needs { app.host.Host } {
     let .Some(camera) = s.items.eye.camera else { app.host.wipe(move a); return }
     if !item_camera_waiting(s, owner) || owner.ticket == 0 || camera.android_ticket() != owner.ticket {
         app.host.wipe(move a); return
@@ -111,7 +111,7 @@ fn item_read_live(mut s: App, owner: ItemShot, worker: bool) -> bool {
     false
 }
 
-fn item_decoded(mut s: App, owner: ItemShot, move a: ui_shell.jobs.Answer) {
+fn item_decoded(mut s: App, owner: ItemShot, move a: ui_shell.jobs.Answer) needs { app.host.Host } {
     if !item_read_live(mut s, owner, false) { app.host.wipe(move a); return }
     match move a {
         .Pixels { pixels } => {
