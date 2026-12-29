@@ -12,14 +12,14 @@
          .Text { text } => {
 --- a/screens/way_in.blood
 +++ b/screens/way_in.blood
-@@ -715,3 +715,4 @@
+@@ -772,3 +772,4 @@
  fn scanning_buttons(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 +    if s.handset { phone_scan_controls(s, mut v, c, true); return }
      if s.words.os == .Ios { phone_scan_controls(s, mut v, c, false); return }
      choose_image(s, mut v, "Choose image", !s.is_reading(), c)
 --- a/state.blood
 +++ b/state.blood
-@@ -296,2 +296,4 @@
+@@ -298,2 +298,4 @@
      phone_action_pt: f32 = 15.0
 +    /// The Android activity supplies the clipboard and Camera2 callbacks.
 +    handset: bool = false

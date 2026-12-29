@@ -60,7 +60,7 @@
  }
 --- a/groups/items.blood
 +++ b/groups/items.blood
-@@ -391,6 +391,6 @@
+@@ -396,6 +396,6 @@
          .PickFile => { s.menu = 0; app.pick_file(mut s) }
 -        .EditFile => app.edit_file(mut s),
 -        .OpenFile => app.phone_file(mut s),
@@ -78,7 +78,7 @@
      if s.sheet is .Items { sheet: .FilePreview } { return false }
 --- a/state.blood
 +++ b/state.blood
-@@ -1243,1 +1243,4 @@
+@@ -1271,1 +1271,4 @@
 -        .AskDelete => { if s.page_entry() is .Some(i) { s.sheet = .AskDelete { id: s.open.contents.entries[i].id.clone() } } }
 +        .AskDelete => {
 +            if s.handset && s.file_page().is_some() && !phone_file_live(s) { return }

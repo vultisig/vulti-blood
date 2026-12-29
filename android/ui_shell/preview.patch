@@ -1,6 +1,6 @@
 --- a/state.blood
 +++ b/state.blood
-@@ -296,2 +296,3 @@
+@@ -298,2 +298,3 @@
      phone_action_pt: f32 = 15.0
 +    preview_body_pt: f32 = app.look.BODY
      dark: bool = false
@@ -18,17 +18,17 @@
      peek_of: str = ""
 +    preview: app.PhonePreview = app.PhonePreview {}
      no_preview: bool = false
-@@ -387,3 +390,4 @@
+@@ -392,3 +395,4 @@
          .EditFile => app.edit_file(mut s),
 -        .OpenFile => app.look_file(mut s),
 +        .OpenFile => app.phone_file(mut s),
 +        .PreviewTurn { key, forward } => app.preview_turn(mut s, key, forward),
          .Export => app.export_file(mut s),
-@@ -643,2 +647,3 @@
+@@ -648,2 +652,3 @@
  pub fn close_form(mut s: app.App) {
 +    app.close_preview(mut s)
      // A photo from an iPhone may have waited for it.
-@@ -734,2 +739,3 @@
+@@ -739,2 +744,3 @@
          .Gallery { at, .. } => app.draw_gallery(s, mut v, at)
 +        .FilePreview => app.draw_file_preview(s, mut v, c)
          .WifiCode { id } => app.draw_wifi_code(s, mut v, id, c)
@@ -45,7 +45,7 @@
          .Move { .. } => return,
 --- a/screens/files.blood
 +++ b/screens/files.blood
-@@ -286,2 +286,3 @@
+@@ -294,2 +294,3 @@
  fn leave_file(mut s: App) {
 +    close_preview(mut s)
      std.text.zeroize(mut s.items.peek)

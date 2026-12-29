@@ -1,6 +1,6 @@
 --- a/screens/folders.blood
 +++ b/screens/folders.blood
-@@ -107,3 +107,9 @@
+@@ -109,3 +109,9 @@
  fn draw_folder_name(s: App, mut v: ui.View<Msg>, title: str, go: str, c: app.look.Ink) {
 -    sheet(s, mut v, title, 245.0, c, { mut v => sheet_buttons(s, mut v, go, s.items_ready(), c, .Items { msg: .Go }) }) { mut v =>
 +    sheet(s, mut v, title, 245.0, c, { mut v =>
@@ -11,7 +11,7 @@
 +        } else { sheet_buttons(s, mut v, go, s.items_ready(), c, .Items { msg: .Go }) }
 +    }) { mut v =>
          app.look.section(mut v, "name", "", c) { mut v => name_field(s, mut v, s.t("Folder name"), c) }
-@@ -126,3 +132,10 @@
+@@ -128,3 +134,10 @@
      // A folder is pressed and that is all: there is no other button than Cancel.
 -    sheet(s, mut v, s.t("Move to"), 0.0, c, { mut v => say_button(s, mut v, "cancel", "Cancel", .Pale, true, c, .Cancel) }) { mut v =>
 +    sheet(s, mut v, s.t("Move to"), 0.0, c, { mut v =>
@@ -23,7 +23,7 @@
 +        } else { say_button(s, mut v, "cancel", "Cancel", .Pale, true, c, .Cancel) }
 +    }) { mut v =>
              for n in 0..s.items.tree.all.len() + 1 {
-@@ -130,2 +143,9 @@
+@@ -132,2 +145,9 @@
                  let name = if n == 0 { s.t("Files") } else { path.clone() }
 +                if s.handset {
 +                    let on = phone_folder_ready(s) && s.sheet_no != 0 && here.is_some() && here != .Some(path.clone())
@@ -40,7 +40,7 @@
 -    MoveTo { id: str, folder: str }
 +    MoveTo { id: str, folder: str, sheet_no: u64 = 0 }
      // Health.
-@@ -378,3 +378,7 @@
+@@ -383,3 +383,7 @@
          .Go => app.items_go(mut s),
 -        .MoveTo { id, folder } => { s.close_form(); s.todo.push(.Items { work: .Place { id, folder } }) }
 +        .MoveTo { id, folder, sheet_no } => {
