@@ -108,7 +108,7 @@ fn bits(line: str, touch: bool) -> Vec<Bit> {
 
 fn face(l: app.help.Look, bold: bool) -> u8 { match l { .Code => ui.FACE_MONO, .Bold => ui.FACE_SEMIBOLD, _ => if bold { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR } } }
 
-/// Space before each run, its text, style, destination and any touch width.
+/// Space before each run, its text, style, destination and any wrapped width.
 fn lines(mut v: ui.View<app.Msg>, line: str, pt: f32, bold: bool, room: f32, touch: bool) -> Vec<Vec<(f32, str, app.help.Look, str, f32)>> {
     let all = bits(line, touch)
     let space = v.measure_text(" ", app.look.font(pt, if bold { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }))
@@ -120,18 +120,31 @@ fn lines(mut v: ui.View<app.Msg>, line: str, pt: f32, bold: bool, room: f32, tou
         while to < all.len() && all[to].glued && !(touch && all[to].look == .Link) { to += 1 }
         let link = touch && all[i].look == .Link
         let wide = 0.0f32
-        let hit = 0.0f32
+        let width = 0.0f32
         for n in i..to {
             let b = all[n]
             let w = v.measure_text(b.text, app.look.font(pt, face(b.look, bold)))
-            if link && n == i { hit = std.num.max(w, 48.0) } else { wide += w }
+            if link && n == i { width = std.num.max(w, 48.0) } else { wide += w }
         }
         if link {
             // Leave space for attached punctuation. If the suffix itself
             // is too long, let the next iteration place it separately.
             if wide + 48.0 > room { to = i + 1; wide = 0.0 }
-            hit = std.num.min(hit, std.num.max(room - wide, 1.0))
-            wide += hit
+            width = std.num.min(width, std.num.max(room - wide, 1.0))
+            wide += width
+        } else if touch && wide > room {
+            // An unbroken word may be wider than the pane. Let the
+            // toolkit wrap it, keeping all of its original styles.
+            if x > 0.0 { out.push([]) }
+            for n in i..to {
+                if n > i { out.push([]) }
+                let b = all[n]
+                let l = out.len() - 1
+                out[l].push((0.0, b.text.clone(), b.look, b.to.clone(), room))
+            }
+            x = room
+            i = to
+            continue
         }
         let gap = if x > 0.0 && !all[i].glued { space } else { 0.0 }
         if x > 0.0 && x + gap + wide > room { out.push([]); x = 0.0; gap = 0.0 }
@@ -141,7 +154,7 @@ fn lines(mut v: ui.View<app.Msg>, line: str, pt: f32, bold: bool, room: f32, tou
             let l = out.len() - 1
             let last = out[l].len()
             if !(touch && b.look == .Link) && last > 0 && out[l][last - 1].2 == b.look && out[l][last - 1].3 == b.to { out[l][last - 1].1 = "${out[l][last - 1].1}${if n == i { " " } else { "" }}${b.text}" }
-            else { out[l].push((if n == i { gap } else { 0.0 }, b.text.clone(), b.look, b.to.clone(), if n == i { hit } else { 0.0 })) }
+            else { out[l].push((if n == i { gap } else { 0.0 }, b.text.clone(), b.look, b.to.clone(), if n == i { width } else { 0.0 })) }
         }
         i = to
     }
@@ -157,16 +170,20 @@ fn draw_words(mut v: ui.View<app.Msg>, key: str, line: str, pt: f32, bold: bool,
     let all = lines(mut v, line, pt, bold, room, touch)
     v.col(key, ui.Box { w: .Fill }) { mut v =>
         for i in 0..all.len() {
-            let links = false
-            if touch { for run in all[i] { if run.4 > 0.0 { links = true; break } } }
-            v.row_ix(i, ui.Box { h: if links { .Hug } else { .Fixed { pt: pt * 1.4 } }, align: .Center }) { mut v =>
+            let wrapped = false
+            if touch { for run in all[i] { if run.4 > 0.0 { wrapped = true; break } } }
+            v.row_ix(i, ui.Box { h: if wrapped { .Hug } else { .Fixed { pt: pt * 1.4 } }, align: .Center }) { mut v =>
                 for n in 0..all[i].len() {
-                    let (gap, text, look, to, hit) = all[i][n]
+                    let (gap, text, look, to, width) = all[i][n]
                     if gap > 0.0 { v.spacer("g$n", .Fixed { pt: gap }, .Fixed { pt: 1.0 }) }
-                    if hit > 0.0 {
+                    if width > 0.0 && look != .Link {
+                        let st = v.style(ui.Style { font: app.look.font(pt, face(look, bold)), color: .Some(color) })
+                        v.text_box("t$n", text, .Fixed { pt: width }, .Hug, st)
+                        v.decorative()
+                    } else if width > 0.0 {
                         let pad = std.num.max(0.0, (48.0 - app.look.line_of(pt)) / 2.0)
                         let st = v.style(ui.Style { font: app.look.font(pt, face(look, bold)), color: .Some(c.primary), pad: ui.Insets.xy(0.0, pad), pressed_bg: .Some(c.primary.with_alpha(0.12)) })
-                        v.text_box("t$n", text, .Fixed { pt: hit }, .Hug, st)
+                        v.text_box("t$n", text, .Fixed { pt: width }, .Hug, st)
                         v.on_click(.System { msg: .HelpLink { to: to.clone(), window } })
                         v.describe_role(.Link)
                         v.describe_name(text)
@@ -184,18 +201,18 @@ fn draw_words(mut v: ui.View<app.Msg>, key: str, line: str, pt: f32, bold: bool,
     v.describe(0, app.help.plain(line))
 }
 
-fn draw_blocks(mut v: ui.View<app.Msg>, key: str, all: [app.help.Block], room: f32, window: bool, c: app.look.Ink) {
+fn draw_blocks(mut v: ui.View<app.Msg>, key: str, all: [app.help.Block], room: f32, window: bool, c: app.look.Ink, size: SettingsText = SettingsText {}) {
     v.col(key, ui.Box { w: .Fill, gap: 12.0 }) { mut v =>
         for i in 0..all.len() {
             match all[i] {
-                .Heading { text } => v.col_ix(i, ui.Box { pad: ui.Insets { left: 0.0, top: 8.0, right: 0.0, bottom: 0.0 } }) { mut v => words(mut v, "h", text, app.look.BODY, true, c.text, room, window, c); v.describe_heading() }
-                .Para { text } => v.col_ix(i, ui.Box {}) { mut v => words(mut v, "p", text, app.look.BODY, false, c.text, room, window, c) }
+                .Heading { text } => v.col_ix(i, ui.Box { pad: ui.Insets { left: 0.0, top: 8.0, right: 0.0, bottom: 0.0 } }) { mut v => words(mut v, "h", text, size.title, true, c.text, room, window, c); v.describe_heading() }
+                .Para { text } => v.col_ix(i, ui.Box {}) { mut v => words(mut v, "p", text, size.title, false, c.text, room, window, c) }
                 .List { items, numbered } => v.col_ix(i, ui.Box { gap: 8.0 }) { mut v =>
                     for n in 0..items.len() {
                         v.row_ix(n, ui.Box { gap: 8.0 }) { mut v =>
-                            v.text_box("n", if numbered { "${n + 1}." } else { "•" }, .Fixed { pt: 22.0 }, .Hug, v.style(ui.Style { font: app.look.font_at(app.look.BODY, ui.FACE_REGULAR, .Right), color: .Some(c.primary) }))
+                            v.text_box("n", if numbered { "${n + 1}." } else { "•" }, .Fixed { pt: 22.0 }, .Hug, v.style(ui.Style { font: app.look.font_at(size.title, ui.FACE_REGULAR, .Right), color: .Some(c.primary) }))
                             v.decorative()
-                            words(mut v, "t", items[n], app.look.BODY, false, c.text, room - 30.0, window, c)
+                            words(mut v, "t", items[n], size.title, false, c.text, room - 30.0, window, c)
                         }
                     }
                 }
@@ -205,21 +222,21 @@ fn draw_blocks(mut v: ui.View<app.Msg>, key: str, all: [app.help.Block], room: f
                         let card = v.style(ui.Style { bg: .Some(c.high), radius: 12.0, pad: ui.Insets.all(12.0) })
                         v.col_ix(n, ui.Box { style: card, gap: 4.0 }) { mut v =>
                             for x in 0..rows[n].len() {
-                                if x == 0 { words(mut v, "first", rows[n][0], app.look.CALLOUT, true, c.text, room - 24.0, window, c); continue }
+                                if x == 0 { words(mut v, "first", rows[n][0], size.callout, true, c.text, room - 24.0, window, c); continue }
                                 let name = if x < head.len() { head[x].clone() } else { "" }
-                                let side = std.num.min(v.measure_text(name, app.look.font(app.look.CALLOUT, ui.FACE_REGULAR)) + 12.0, (room - 24.0) / 2.0)
+                                let side = std.num.min(v.measure_text(name, app.look.font(size.callout, ui.FACE_REGULAR)) + 12.0, (room - 24.0) / 2.0)
                                 // On a very narrow Android pane the title can take
                                 // more than the space left beside one touch target.
                                 if app.this_os.OS == .Android && room - 24.0 - side < 48.0 {
                                     v.col_ix(x, ui.Box { w: .Fill }) { mut v =>
-                                        v.text_box("name", name, .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.CALLOUT, ui.FACE_REGULAR), color: .Some(c.soft) }))
-                                        words(mut v, "value", rows[n][x], app.look.CALLOUT, false, c.text, room - 24.0, window, c)
+                                        v.text_box("name", name, .Fill, .Hug, v.style(ui.Style { font: app.look.font(size.callout, ui.FACE_REGULAR), color: .Some(c.soft) }))
+                                        words(mut v, "value", rows[n][x], size.callout, false, c.text, room - 24.0, window, c)
                                     }
                                     continue
                                 }
                                 v.row_ix(x, ui.Box { gap: 0.0 }) { mut v =>
-                                    v.text_box("name", name, .Fixed { pt: side }, .Hug, v.style(ui.Style { font: app.look.font(app.look.CALLOUT, ui.FACE_REGULAR), color: .Some(c.soft) }))
-                                    words(mut v, "value", rows[n][x], app.look.CALLOUT, false, c.text, room - 24.0 - side, window, c)
+                                    v.text_box("name", name, .Fixed { pt: side }, .Hug, v.style(ui.Style { font: app.look.font(size.callout, ui.FACE_REGULAR), color: .Some(c.soft) }))
+                                    words(mut v, "value", rows[n][x], size.callout, false, c.text, room - 24.0 - side, window, c)
                                 }
                             }
                         }
@@ -282,9 +299,11 @@ fn draw_paper(s: app.App, mut v: ui.View<app.Msg>, p: Paper, room: f32, window: 
         }
         return
     }
+    let size = if s.words.os == .Android { s.system.settings_text } else { SettingsText {} }
+    let lead = if s.words.os == .Android { s.phone_action_pt } else { 15.0f32 }
     match p {
         .Docs => {
-            words(mut v, "intro", d.intro, app.look.CALLOUT, false, c.soft, room, window, c)
+            words(mut v, "intro", d.intro, size.callout, false, c.soft, room, window, c)
             let (i, group) = (0u64, "")
             while i < d.subjects.len() {
                 group = d.subjects[i].group.clone()
@@ -298,26 +317,29 @@ fn draw_paper(s: app.App, mut v: ui.View<app.Msg>, p: Paper, room: f32, window: 
             if x.id != id { continue }
             app.look.wrap(mut v, "title", x.title, 20.0, c.text)
             v.describe_heading()
-            words(mut v, "desc", x.desc, 15.0, false, c.soft, room, window, c)
+            words(mut v, "desc", x.desc, lead, false, c.soft, room, window, c)
             app.look.say(mut v, "how", s.t("How to use"), app.look.BODY, ui.FACE_SEMIBOLD, c.text)
             v.describe_heading()
-            draw_blocks(mut v, "use", x.use_, room, window, c)
+            draw_blocks(mut v, "use", x.use_, room, window, c, size)
             draw_shot(s, mut v, x, room, window, c)
             app.do_row(s, mut v, "tech", if s.system.about.tech { "chevron.down" } else { "chevron.right" }, s.t("How it works"), app.look.BODY, c, .System { msg: .HelpTech })
-            if s.system.about.tech { draw_blocks(mut v, "works", x.tech, room, window, c) }
+            if s.system.about.tech { draw_blocks(mut v, "works", x.tech, room, window, c, size) }
         }
-        .Privacy => draw_leaf(mut v, d.privacy, room, window, c)
-        .Terms => draw_leaf(mut v, d.terms, room, window, c)
+        .Privacy => draw_leaf(mut v, d.privacy, room, window, c, size, lead)
+        .Terms => draw_leaf(mut v, d.terms, room, window, c, size, lead)
     }
 }
 
-fn draw_leaf(mut v: ui.View<app.Msg>, l: app.help.Leaf, room: f32, window: bool, c: app.look.Ink) {
-    for i in 0..l.intro.len() { words(mut v, "intro$i", l.intro[i], 15.0, false, c.text, room, window, c) }
-    if !l.updated.is_empty() { app.look.say(mut v, "updated", l.updated, app.look.SMALL, ui.FACE_REGULAR, c.soft) }
-    if !l.note.is_empty() {
-        v.col("note", ui.Box { style: v.style(ui.Style { bg: .Some(c.container.with_alpha(0.5)), radius: 12.0, pad: ui.Insets.all(12.0) }) }) { mut v => words(mut v, "t", l.note, app.look.CALLOUT, false, c.text, room - 24.0, window, c) }
+fn draw_leaf(mut v: ui.View<app.Msg>, l: app.help.Leaf, room: f32, window: bool, c: app.look.Ink, size: SettingsText, lead: f32) {
+    for i in 0..l.intro.len() { words(mut v, "intro$i", l.intro[i], lead, false, c.text, room, window, c) }
+    if !l.updated.is_empty() {
+        if app.this_os.OS == .Android { app.look.wrap(mut v, "updated", l.updated, size.detail, c.soft) }
+        else { app.look.say(mut v, "updated", l.updated, app.look.SMALL, ui.FACE_REGULAR, c.soft) }
     }
-    draw_blocks(mut v, "body", l.body, room, window, c)
+    if !l.note.is_empty() {
+        v.col("note", ui.Box { style: v.style(ui.Style { bg: .Some(c.container.with_alpha(0.5)), radius: 12.0, pad: ui.Insets.all(12.0) }) }) { mut v => words(mut v, "t", l.note, size.callout, false, c.text, room - 24.0, window, c) }
+    }
+    draw_blocks(mut v, "body", l.body, room, window, c, size)
 }
 
 /// In Settings, over the list.

@@ -307,7 +307,11 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
     } else if ev.kind == ui.android.EV_TEXT_SCALE {
         let action = phone_text_size(text, d.front.s.phone_action_pt, 15.0)
         let body = phone_text_size(text, d.front.s.preview_body_pt, app.look.BODY)
-        let settings = app.system.SettingsText { title: body, detail: phone_text_size(text, d.front.s.system.settings_text.detail, app.look.SMALL) }
+        let settings = app.system.SettingsText {
+            title: body
+            detail: phone_text_size(text, d.front.s.system.settings_text.detail, app.look.SMALL)
+            callout: phone_text_size(text, d.front.s.system.settings_text.callout, app.look.CALLOUT)
+        }
         if action != d.front.s.phone_action_pt || body != d.front.s.preview_body_pt || settings != d.front.s.system.settings_text {
             if action != d.front.s.phone_action_pt { dismiss_paste(mut d.front) }
             d.front.s.phone_action_pt = action
