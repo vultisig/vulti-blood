@@ -461,6 +461,7 @@ fn person_input(presence: Presence, ev: ui.engine.HostEvent) -> bool {
 
 fn Front.visible(mut f: Front, shown: bool) {
     if shown { f.presence = .Visible; return }
+    f.s.system.browsers.settings_ask = 0
     // A system prompt may hide us before a pointer up. Never reopen a
     // row menu or restore a previous field on the first frame back.
     f.finger = .None
@@ -484,6 +485,8 @@ fn Front.finish_hiding(mut f: Front) -> bool {
 /// A worker answer can finish the last exception. In that case process
 /// Lock in this same event, even if the app will not receive another tick.
 fn Front.advance(mut f: Front) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    // Input queued across pause may arrive after visible(false).
+    if f.presence != .Visible { f.s.system.browsers.settings_ask = 0 }
     let _ = f.finish_hiding()
     work(mut f.s)
     if f.finish_hiding() { work(mut f.s) }
