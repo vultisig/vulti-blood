@@ -561,6 +561,9 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                             let action = if held && s.items.rows.menu is .Some(of) { Msg.RowPicked { of: of.clone(), n: i, name: x.name.clone() } } else { m.clone() }
                             menu_item(mut v, key, name, x.ticked, c, move action, if phone { 48.0 } else { 28.0 })
                         } else { app.look.say(mut v, key, name, app.look.BODY, ui.FACE_REGULAR, c.dim) }
+                        // Fitting only changes the displayed text. Keep the complete
+                        // menu item or heading for assistive technology.
+                        if name != x.name { v.describe_name(x.name) }
                     }
                 }
             }

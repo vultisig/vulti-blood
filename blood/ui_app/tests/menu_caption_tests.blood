@@ -1,0 +1,42 @@
+namespace app
+
+fn draw_menu_captions(s: App, mut v: ui.View<Msg>) {
+    draw_menu(s, mut v, app.look.ink(false))
+}
+
+test "Fitted menu rows keep their full translated name, role and target" {
+    let title = "A synthetic heading longer than a narrow menu"
+    let choice = "A synthetic choice longer than a narrow menu"
+    for os in [app.os.Os.Android, .Ios, .Linux] {
+        let words = app.words.Words.english()
+        words.os = os
+        words.one.insert("Sort", title.clone())
+        words.one.insert("Name", choice.clone())
+        let s = App.new(move words)
+        s.menu = MENU_SORT
+        s.w = 180.0
+        s.h = 600.0
+        let scene = ui.Scene.open<Msg>(64, s.w, s.h)
+        let shell = ui.FakeShell {}
+        let _ = scene.step_with(s, mut shell, ui.OutlineText {}, draw_menu_captions)
+        let all = ui.key("menu").child("place").child("items").child("all")
+        let heading = all.child("heading")
+        let item = all.child("Name")
+        assert scene.control(heading).is_none() && scene.control(item).is_some()
+        let r = scene.rect_of(item) ?? ui.Rect.zero()
+        assert r.h == (if os.phone() { 48.0 } else { 28.0 })
+        let nodes: Vec<ui.engine.A11yNode> = []
+        let gone: Vec<u64> = []
+        let bytes: Vec<u8> = []
+        let _ = scene.a11y.pack_full(mut nodes, mut gone, mut bytes)
+        let found: u64 = 0
+        for n in nodes {
+            if n.id != heading.bits && n.id != item.bits { continue }
+            let name = std.text.from_utf8_slice(bytes[n.label_at.to_u64()..(n.label_at + n.label_len).to_u64()]) ?? ""
+            if n.id == heading.bits { assert name == title && n.role == 6 }
+            else { assert name == choice && n.role == 69 }
+            found += 1
+        }
+        assert found == 2
+    }
+}
