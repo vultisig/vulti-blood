@@ -19,18 +19,38 @@ struct Post { eye: std.sync.Shared<std.sync.Mutex<Seen>>, at: u64, bell: i32 }
 /// `thread`: the box of its thread, which `stop` empties.
 @derive(Copy) pub struct Watcher { of: u64, thread: u64 }
 
-/// On a thread that may wait. Camera, No (not allowed) or Failed.
-pub fn open(eye: std.sync.Shared<std.sync.Mutex<Seen>>, bell: i32) -> (ui_shell.jobs.Answer, Option<Watcher>) needs { Mf, std.sys.Threads, std.os.Libc, std.sys.Clock } {
-    // The one before is ended by the window's next turn, and that may still be under way.
-    let mine = false
+enum Reservation { Taken, Cancelled, Busy }
+
+// The previous session may still be closing. A cancelled waiter never
+// touches its state, nor holds the camera mutex while checking the ticket.
+fn reserve(eye: std.sync.Shared<std.sync.Mutex<Seen>>, pending: () -> bool) -> Reservation needs { std.sys.Clock } {
     for _ in 0..200 {
-        mine = std.sync.Shared.with_mutex<Seen, bool>(eye, |mut s: Seen| -> bool { if s.busy { false } else { s.busy = true; true } })
-        if mine { break }
+        if !pending() { return .Cancelled }
+        let mine = std.sync.Shared.with_mutex<Seen, bool>(eye, |mut s: Seen| -> bool { if s.busy { false } else { s.busy = true; true } })
+        if mine {
+            if pending() { return .Taken }
+            free(eye)
+            return .Cancelled
+        }
         std.sys.Clock.sleep(std.time.Duration { ns: 25000000 })
     }
-    if !mine { return (.Failed, .None) }
+    .Busy
+}
+
+/// On a thread that may wait. Never start the decoder for an abandoned request.
+pub fn open(eye: std.sync.Shared<std.sync.Mutex<Seen>>, bell: i32, pending: () -> bool) -> (ui_shell.jobs.Answer, Option<Watcher>) needs { Mf, std.sys.Threads, std.os.Libc, std.sys.Clock } {
+    match reserve(eye, || -> bool { pending() }) {
+        .Taken => ()
+        .Cancelled => return (.Cancelled, .None)
+        .Busy => return (.Failed, .None)
+    }
     let went: [i32; 1] = [0]
     let at = Mf.open(bell, mut went)
+    if !pending() {
+        if at != 0 { Mf.close(at) }
+        free(eye)
+        return (.Cancelled, .None)
+    }
     let run = ui_shell.camera.Running.numbered(at) ?? { free(eye); return (if went[0] == NOT_ALLOWED { ui_shell.jobs.Answer.No } else { .Failed }, .None) }
     std.sync.Shared.with_mutex<Seen, ()>(eye, |mut s: Seen| { s.at = at; s.text = .None; s.passkey = false; s.paused = false; s.end = false })
     match move std.sys.Thread.spawn(Post { eye: eye.share(), at, bell }, std.sys.Thread.Options { name: .Some("vulti-eye") }, { move p => watch(move p) }) {

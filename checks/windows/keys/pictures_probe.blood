@@ -101,7 +101,7 @@ fn camera() -> str needs { app.camera_win.Mf, std.sys.Threads, std.os.Libc, std.
     let eye = std.sync.Shared.new_mutex<app.camera_win.Seen>(app.camera_win.Seen.new())
     let out = ""
     for _ in 0..2 {
-        let (a, w) = move app.camera_win.open(eye, 0)
+        let (a, w) = move app.camera_win.open(eye, 0, || -> bool { true })
         match move a {
             .Camera { camera } => {
                 let saw = "nothing"

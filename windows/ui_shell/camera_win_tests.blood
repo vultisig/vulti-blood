@@ -39,3 +39,19 @@ test "a disconnected Windows camera stops pending codes without ending a newer s
     assert !offer(mut s, 71, "late")
     assert s.text.is_none()
 }
+
+test "a cancelled Windows camera request leaves the previous owner alone and releases its own slot" {
+    provide { std.sys.Host } {
+        let eye = std.sync.Shared.new_mutex<Seen>(Seen { at: 17, busy: true })
+        defer std.sync.Shared.release_mutex<Seen>(move eye)
+        let checks: u32 = 0
+        assert reserve(eye, || -> bool { checks += 1; checks == 1 }) is .Cancelled
+        assert checks == 2 && eye.with_mutex({ mut s => s.busy && s.at == 17 })
+        free(eye)
+        checks = 0
+        assert reserve(eye, || -> bool { checks += 1; checks == 1 }) is .Cancelled
+        assert checks == 2 && eye.with_mutex({ mut s => !s.busy && s.at == 0 })
+        assert reserve(eye, || -> bool { true }) is .Taken
+        free(eye)
+    }
+}
