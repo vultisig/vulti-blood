@@ -521,11 +521,12 @@ final class Phone {
     private static void requestCamera(Main m, long n) {
         if (abandoned(n)) return;
         if (m != front || !m.cameraVisible()) { done(n, said(FAILED)); return; }
-        m.leaveForCamera(() -> {
+        boolean requested = m.leaveForCamera(() -> {
             if (abandoned(n)) return;
             if (m != front || !m.cameraVisible()) { done(n, said(FAILED)); return; }
             Eye.open(m, n, came -> done(n, said(came)));
         });
+        if (!requested) done(n, said(FAILED));
     }
 
     private static byte[] work(byte what, byte[] a, byte[] b) throws Exception {
