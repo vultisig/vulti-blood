@@ -2,6 +2,46 @@
 
 The host checks at app commit `bb473657` used Android toolkit `4e5b53af`, Blood 0.0.25 from `f81cf33e`, std store `e480e909` and OpenJDK 21.0.13. These are component checks with synthetic input. No signing, installation, vault or device was involved.
 
+## App language selection on Android 13 and later
+
+When language tables are supplied, `android/ui_shell/locales.py` stages
+the existing Blood pack and an Android language list for AAPT2. English
+remains the fallback. A translated choice must have entries in a supplied
+table and a language code supported by Blood. English-only builds keep
+the original manifest. No extra on-device code or permissions are required.
+
+Run `android/ui_shell/tests/locales.sh "$W"` with an assembled phone
+workspace. The JVM recorded Main's initial state and BloodView's fallback
+when a restore had no saved data. The phone exports an empty snapshot.
+Patched Blood 0.0.25 then read the synthetic assets through the same
+language selector and decoder as startup. All 16 cases passed across 11
+tables, including a switch back to English and a Traditional Chinese
+preference followed by a supported second choice.
+
+With SDK 36, `python3 android/ui_shell/tests/catalogs.py` linked and
+inspected three synthetic sets. AAPT2 showed the expected language names.
+An empty translation and an unsupported language stayed out of the list.
+Removing the manifest reference failed the multilingual check. The test
+compared each pack byte for byte with the existing Blood packer.
+
+| Supported languages | Linked resources and manifest, bytes |
+| ---: | ---: |
+| 1 | 82,929 |
+| 4 | 83,382 |
+| 11 | 83,454 |
+
+The unsigned SDK fixture used English and German with the same staging
+step. It linked 83,346 bytes of resources and manifest and a 221,272-byte
+phone DEX. All 45 form checks, nine JNI registrations and six callback
+descriptors passed. The synthetic 130-entry ZIP passed the 16 KiB alignment
+and content checks. Its native library was a test stub.
+
+On an Android 13+ device, still check App languages in system settings,
+change the app language with the phone app open, restart it, then restore
+the system default. Check both the phone and the AutoFill sheet, including
+the transition back to English. Check system language fallback on Android
+12. No device, installation or signing was used for these checks.
+
 ## Android notification prompt dispatch
 
 After the phone prompt began checking the current Activity and pending

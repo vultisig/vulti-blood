@@ -18,9 +18,14 @@ stage_android_java "$w"
 javac -nowarn -encoding UTF-8 -source 17 -target 17 -cp "$pf/android.jar" -d "$w/c" $src $(find "$w/$android_java" -name '*.java')
 "$bt/d8" --release --lib "$pf/android.jar" --min-api 31 --output "$w" $(find "$w/c" -name '*.class')
 "$(ls "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin/llvm-strip)" --strip-unneeded -o "$w/lib/$abi/libapp.so" "$so"
-"$bt/aapt2" compile --dir "$here/res" -o "$w/res.zip"
-"$bt/aapt2" link --debug-mode ${APP_ID:+--rename-manifest-package $APP_ID --rename-resources-package $APP_ID} -o "$w/a.apk" -I "$pf/android.jar" --manifest "$here/AndroidManifest.xml" "$w/res.zip"
-if [ -n "${WORDS:-}" ]; then mkdir -p "$w/assets/words"; python3 "$here/../../blood/i18n/pack.py" "$WORDS" "$w/assets/words.pack"; cp "$WORDS/en.json" "$w/assets/words/"; (cd "$w" && zip -q -r a.apk assets); fi
+resources=$here
+if [ -n "${WORDS:-}" ]; then
+    python3 "$here/locales.py" "$WORDS" "$w"
+    resources=$w/localized
+fi
+"$bt/aapt2" compile --dir "$resources/res" -o "$w/res.zip"
+"$bt/aapt2" link --debug-mode ${APP_ID:+--rename-manifest-package $APP_ID --rename-resources-package $APP_ID} -o "$w/a.apk" -I "$pf/android.jar" --manifest "$resources/AndroidManifest.xml" "$w/res.zip"
+if [ -n "${WORDS:-}" ]; then (cd "$w" && zip -q -r a.apk assets); fi
 (cd "$w" && zip -q a.apk classes.dex && zip -q -0 a.apk lib/$abi/libapp.so)
 "$bt/zipalign" -f -P 16 4 "$w/a.apk" "$w/b.apk"
 [ -f "$w.jks" ] || keytool -genkeypair -keystore "$w.jks" -storepass testing -alias k -keyalg EC -dname CN=test -validity 3650

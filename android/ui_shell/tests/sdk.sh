@@ -43,6 +43,11 @@ check_host() {
     printf '%s, unsigned DEX %s bytes, linked resources and manifest %s bytes\n' \
         "$host" "$(wc -c < "$out/classes.dex")" "$(wc -c < "$out/resources.ap_")"
 }
-check_host phone "$here/res" "$here/AndroidManifest.xml" 31 com/vulti/blood
+resources=$here
+if [ "$#" -gt 2 ]; then
+    unsigned resources "$3" "${4:-}" "${5:-}"
+    resources=$d/localized
+fi
+check_host phone "$resources/res" "$resources/AndroidManifest.xml" 31 com/vulti/blood
 check_host wear-preview "$d/wear-res" "$preview/AndroidManifest.xml" 28 org/vulti/watchpreview
 if [ "$#" -gt 2 ]; then unsigned check "$3" "${4:-}" "${5:-}"; fi
