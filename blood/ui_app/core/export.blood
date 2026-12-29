@@ -30,7 +30,7 @@ pub struct Exporting {
     step: Step = .Off
     host: bool = false
     stored: app.stored.Stored
-    /// A picture is to hold the key; else it is a code under `passphrase`.
+    /// A picture holds the key. A nonempty passphrase also requests a QR copy.
     picture: bool = false
     passphrase: str = ""
     called: str = ""
@@ -312,15 +312,17 @@ pub fn Exporting.to_seal(mut x: Exporting) -> Option<Seal> fails { app.call.Faul
     .Some(j)
 }
 
-/// `EmergencyKeys.seal`, or a picture's key with the share sealed under it. On a job's thread.
+/// Seal all requested copies from one share, before committing a single replacement.
+/// The other devices only need the existing picture protocol. The QR stays on the host.
 pub fn seal(move j: Seal) -> Sealed needs { key_shares.Vc } fails { app.call.Fault } {
     let j = move j
     defer j.end()
-    if !j.picture {
-        return Sealed { code: if j.share == 0 { app.call.text(1024, |mut out| mac.emergency.vb_mac_decoy_emergency_key(j.epoch.to_u64(), j.passphrase, j.name, mut out))? } else { app.call.text(1024, |mut out| mac.emergency.vb_mac_seal_emergency_key(j.share, j.passphrase, j.name, mut out))? } }
-    }
     let s = Sealed {}
     errdefer s.end()
+    if !j.picture || !j.passphrase.is_empty() {
+        s.code = if j.share == 0 { app.call.text(1024, |mut out| mac.emergency.vb_mac_decoy_emergency_key(j.epoch.to_u64(), j.passphrase, j.name, mut out))? } else { app.call.text(1024, |mut out| mac.emergency.vb_mac_seal_emergency_key(j.share, j.passphrase, j.name, mut out))? }
+    }
+    if !j.picture { return s }
     if j.share == 0 {
         s.hidden = app.call.made(|mut out| mac.emergency.vb_mac_hidden_picture_decoy(mut out))?
         s.sealed = app.call.plain(1024, |mut out| mac.emergency.vb_mac_emergency_decoy_sealed(mut out))?

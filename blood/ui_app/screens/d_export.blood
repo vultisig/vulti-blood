@@ -9,6 +9,7 @@ namespace app.system
 pub struct Keys {
     /// The form: into a picture, and not a code.
     picture: bool = true
+    both: bool = false
     /// The co-signer that the new keys leave out, 0 for none; and its name.
     removing: u8 = 0
     /// A vault on two devices: its screens end with the check.
@@ -33,7 +34,7 @@ fn Keys.end(mut k: Keys) {
 
 /// What goes on once the person has said yes. SECRET.
 pub enum Then {
-    Export { name: str, passphrase: str, removing: u8 }
+    Export { name: str, passphrase: str, removing: u8, both: bool }
     Renew { name: str, key: u64, removing: u8 }
 }
 pub fn drop_then(move t: Then) {
@@ -53,6 +54,8 @@ pub fn key_form(mut s: app.App, removing: u8, mut c: ui.Cmds<app.Msg>) {
     if !can_change(s) || s.open.stored.one_device() { return }
     s.error = ""
     s.system.keys.end()
+    s.system.keys.both = true
+    s.system.keys.picture = false
     for at in [app.PHRASE, app.PHRASE_AGAIN] { s.typed[at].wipe() }
     s.path.push(.System { page: .KeyForm { removing } })
     let _ = c
@@ -83,7 +86,7 @@ fn export_key(mut s: app.App) needs { app.device.Disk, app.link.Link, key_shares
     if !can_change(s) || !key_ready(s) { return }
     let name = vault.text.own(s.open.stored.name)
     let passphrase = if s.system.keys.picture { "" } else { s.typed[app.PHRASE].text() }
-    let then: Then = .Export { name: move name, passphrase: move passphrase, removing }
+    let then: Then = .Export { name: move name, passphrase: move passphrase, removing, both: s.system.keys.both }
     let saved: Result<(), app.call.Fault> = try s.open.stored.save()
     if saved is .Err(e) { drop_then(move then); fail e }
     s.ask_to_scan("export")
@@ -105,11 +108,12 @@ fn new_keys(mut s: app.App, removing: u8) needs { app.device.Disk, key_shares.Vc
 /// The person has said yes.
 pub fn go_on(mut s: app.App, move t: Then) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     match move t {
-        .Export { name, passphrase, removing } => {
+        .Export { name, passphrase, removing, both } => {
             let (n, p) = (move name, move passphrase)
             defer std.text.zeroize(mut n)
             defer std.text.zeroize(mut p)
             let x = app.export.host(s.held(n)?, p, app.link.Link.name())?
+            if both { x.picture = true }
             s.system.export = move x
             s.system.keys.removing = removing
             export_screen(mut s)
@@ -390,18 +394,18 @@ fn draw_key_form(s: app.App, mut v: ui.View<app.Msg>, removing: u8, c: app.look.
             app.look.guide(mut v, s.words.with("Remove {0}", [name]), s.t(if two { "Makes a new emergency key. Needs both devices" } else { "Makes a new emergency key. Needs all three devices" }), c)
         } else { app.look.guide(mut v, s.t("Export emergency key"), s.t(if two { "Replaces the current key. Needs both devices" } else { "Replaces the current key. Needs all three devices" }), c) }
         v.col("fields", ui.Box { gap: 14.0, max_w: 400.0 }) { mut v =>
-            ui.kit.segments(mut v, "kind", [s.t("Picture"), s.t("QR code")], if picture { 0 } else { 1 }, std.num.min(s.w - 48.0, 400.0), app.look.theme(s.dark)) { i => .System { msg: .KeyKind { picture: i == 0 } } }
+            ui.kit.segments(mut v, "kind", [s.t("Both"), s.t("Picture"), s.t("QR code")], if s.system.keys.both { 0 } else if picture { 1 } else { 2 }, std.num.min(s.w - 48.0, 400.0), app.look.theme(s.dark)) { i => if i == 0 { .System { msg: .BothKeys } } else { .System { msg: .KeyKind { picture: i == 1 } } } }
             if picture { app.look.warning(mut v, "warn", s.t("With one of your devices, this picture opens the vault. Keep it off your devices."), c) }
             else {
                 app.secret(s, mut v, app.PHRASE, s.t("Passphrase"), "lock", 60.0, false, true, c)
                 app.secret(s, mut v, app.PHRASE_AGAIN, s.t("Repeat passphrase"), "lock", 60.0, false, true, c)
                 let why = phrase_line(s)
                 if !why.is_empty() { app.look.hint(mut v, "why", why, c) }
-                app.look.warning(mut v, "warn", s.t("You'll need this passphrase to use the code. It can't be recovered."), c)
+                app.look.warning(mut v, "warn", s.t(if s.system.keys.both { "One key, two copies. Either works with one device. Only the QR needs a passphrase." } else { "You'll need this passphrase to use the code. It can't be recovered." }), c)
             }
         }
         v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
-            app.say_button(s, mut v, "go", "Export", .Primary, key_ready(s), c, .System { msg: .ExportKey })
+            app.say_button(s, mut v, "go", "Replace key", .Primary, key_ready(s), c, .System { msg: .ExportKey })
             app.say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Up)
         }
     }

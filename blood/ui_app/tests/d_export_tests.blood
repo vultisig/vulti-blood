@@ -12,8 +12,9 @@ fn begin(mut a: app.setup_screens_tests.One, code: bool, wire: std.sync.Shared<s
     a.w.send(.Settings)
     a.w.send(.Sharing { msg: .Page { page: .Backup } })
     assert a.w.press("Export emergency key") == ""
+    if !code { a.w.send(.System { msg: .KeyKind { picture: true } }) }
     if code { a.w.send(.System { msg: .KeyKind { picture: false } }); assert a.w.type_into("Passphrase", PHRASE) == "" && a.w.type_into("Repeat passphrase", PHRASE) == "" }
-    assert a.w.press("Export") == ""
+    assert a.w.press("Replace key") == ""
     a.turn(wire)
 }
 
@@ -38,7 +39,7 @@ test "a vault on two devices: a new code by both; both end open on the new keys 
         a.w.send(.Sharing { msg: .Page { page: .Backup } })
         assert has(a.seen(), "AXStaticText For when one of your devices is lost. Needs both devices.") && a.w.press("Export emergency key") == ""
         let x = a.seen()
-        assert has(x, "AXHeading Export emergency key") && has(x, "AXStaticText Replaces the current key. Needs both devices") && x.contains("this picture opens the vault")
+        assert has(x, "AXHeading Export emergency key") && has(x, "AXStaticText Replaces the current key. Needs both devices") && x.contains("One key, two copies")
         assert app.setup_screens_tests.say(app.layout.everywhere(mut a.w))
         a.w.send(.System { msg: .KeyKind { picture: false } })
         for (p, q, why) in [("short", "short", "At least"), (NAME, NAME, "Use something other than the vault's name"), (PHRASE, "nine green lamp", "The two are not the same")] {
@@ -136,7 +137,7 @@ test "three devices: a co-signer goes with the new keys; one that never says it 
         let x = a.seen()
         assert has(x, "AXHeading Remove Watch 7") && has(x, "AXStaticText Makes a new emergency key. Needs all three devices") && !gone(a)
         a.w.send(.System { msg: .KeyKind { picture: false } })
-        assert a.w.type_into("Passphrase", PHRASE) == "" && a.w.type_into("Repeat passphrase", PHRASE) == "" && a.w.press("Export") == ""
+        assert a.w.type_into("Passphrase", PHRASE) == "" && a.w.type_into("Repeat passphrase", PHRASE) == "" && a.w.press("Replace key") == ""
         a.turn(wire)
         b.scan(a.w.s.shown_code(), wire)
         rounds(mut a, mut b, 2, wire)
@@ -154,7 +155,7 @@ test "three devices: a co-signer goes with the new keys; one that never says it 
         a.w.send(.System { msg: .AskCosigner { id: 7 } })
         a.w.send(.System { msg: .RemoveCosigner { id: 7 } })
         a.w.send(.System { msg: .KeyKind { picture: false } })
-        assert a.w.type_into("Passphrase", PHRASE) == "" && a.w.type_into("Repeat passphrase", PHRASE) == "" && a.w.press("Export") == ""
+        assert a.w.type_into("Passphrase", PHRASE) == "" && a.w.type_into("Repeat passphrase", PHRASE) == "" && a.w.press("Replace key") == ""
         a.turn(wire)
         b.scan(a.w.s.shown_code(), wire)
         rounds(mut a, mut b, 2, wire)
@@ -308,15 +309,25 @@ test "a picture as the new key of two devices, and as the spare of new keys on o
         let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
         app.adding_tests.vault_of(mut a, mut b, mut c, 2, wire)
         app.adding_tests.lock(mut b, wire)
-        begin(mut a, false, wire)
+        a.w.send(.Settings)
+        a.w.send(.Sharing { msg: .Page { page: .Backup } })
+        assert a.w.press("Export emergency key") == ""
+        assert a.w.type_into("Passphrase", PHRASE) == "" && a.w.type_into("Repeat passphrase", PHRASE) == ""
+        assert a.w.press("Replace key") == ""
+        a.turn(wire)
         b.scan(a.w.s.shown_code(), wire)
         rounds(mut a, mut b, 12, wire)
+        let twin = a.w.s.code.clone()
+        assert a.kind() == "emergencykey" && app.keys.is_code(twin)
+        assert a.w.press("Show picture key") == ""
         assert a.kind() == "emergencypicture" && has(a.seen(), "AXHeading Your emergency key") && b.kind() == "emergencypicture" && has(b.seen(), "AXButton Cancel") && has(a.seen(), "AXButton Not now")
         a.w.send(.Hide { picture: 0 })
         // It goes to the other device too, which shows it with Done: the check is the host's.
         rounds(mut a, mut b, 24, wire)
         assert has(b.seen(), "AXStaticText Made on Mac A") && has(b.seen(), "AXButton Done")
         let key = png(a)
+        assert a.w.press("Show QR code") == "" && a.w.s.code == twin
+        assert a.w.press("Show picture key") == "" && png(a) == key
         assert !key.is_empty() && a.w.press("Check key") == "" && has(a.seen(), "AXHeading Check your emergency key")
         a.w.send(.Image { bytes: key.clone() })
         for _ in 0..4 { a.turn(wire) }
@@ -332,6 +343,8 @@ test "a picture as the new key of two devices, and as the spare of new keys on o
         b.w.send(.Submit)
         for _ in 0..4 { b.turn(wire) }
         assert b.kind() == "unlocked"
+        app.adding_tests.lock(mut b, wire)
+        assert by_code(mut b, twin, wire) == "unlocked"
         a.end()
         b.end()
         c.end()

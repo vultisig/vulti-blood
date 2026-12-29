@@ -139,6 +139,8 @@ pub enum Msg {
     /// Export emergency key: its form, what the key goes into, and Export; and new keys for a vault on one device.
     KeyForm
     KeyKind { picture: bool }
+    BothKeys
+    ShowCopy { picture: bool }
     ExportKey
     NewKeys
     Account { msg: AccountMsg }
@@ -219,7 +221,12 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .RemoveCosigner { id } => if s.sheet == (app.Sheet.System { sheet: .AskCosigner { id } }) { s.sheet = .None; remove_cosigner(mut s, id, mut c) }
         .Breach { on } => s.todo.push(.System { work: .Breach { on } })
         .KeyForm => key_form(mut s, 0, mut c)
-        .KeyKind { picture } => { s.system.keys.picture = picture; if !picture { s.enter(app.PHRASE, mut c) } }
+        .ShowCopy { picture } => if s.step == .Made && s.sharing.pics.live.on && !s.code.is_empty() && !s.hiding && !s.big && (s.screen == .EmergencyKey || s.screen == .EmergencyPicture) {
+            s.picture_error = ""
+            s.screen = if picture { .EmergencyPicture } else { .EmergencyKey }
+        },
+        .BothKeys => { s.system.keys.picture = false; s.system.keys.both = true; s.enter(app.PHRASE, mut c) }
+        .KeyKind { picture } => { s.system.keys.both = false; s.system.keys.picture = picture; if !picture { s.enter(app.PHRASE, mut c) } }
         .ExportKey => if key_ready(s) { s.todo.push(.System { work: .ExportKey }) }
         .Account { msg } => on_account(mut s, msg)
         .Setup { which } => choose_setup(mut s, which)
