@@ -73,7 +73,7 @@ fi
 if [ "$target" = iroh_server ]; then
     mkdir server
     cp "$root"/blood/net/iroh/server/*.blood server/
-    cp "$here"/../server/server_tests.blood server/
+    cp "$here"/../server/{server,qr}_tests.blood server/
     # Compare actual app bytes to the current Road frame parser in
     # isolation. The test uses only its buffer, never its TCP backend.
     {
@@ -98,6 +98,7 @@ if [ "$target" = iroh_server ]; then
     check_methods Established established send next over way
     check_methods SyncSessions sync_sessions send next over way met done keep
     check_methods SyncRetries retry tried
+    check_methods QrSessions qr_tests send next over way keep
     sed -i 's/"datagram"/"datagram", "server"/' workspace.blood
 fi
 export BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 BLOOD_JOBS=1
