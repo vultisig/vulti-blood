@@ -46,7 +46,7 @@ abstract class FillActivity extends Context {
 }
 class Phone {
 JAVA
-sed -n '/AtomicReference<byte\[\]> handed/p; /^    static void hand(/,/^    }/p; /^    private static final .* lent =/,/^    static synchronized SharedFiles files(/{ p; }; /^    static synchronized SharedFiles files(/,/^    }/{ /^    static synchronized SharedFiles files(/!p; }' "$src/Phone.java" >> Shares.java
+sed -n '/AtomicReference<byte\[\]> handed/p; /^    static void hand(/,/^    }/p; /^    private static final .* lent =/,/^    private static SharedFiles readFiles(/{ p; }; /^    private static SharedFiles readFiles(/,/^    }/{ /^    private static SharedFiles readFiles(/!p; }' "$src/Phone.java" >> Shares.java
 cat >>Shares.java <<'JAVA'
     static List<Uri> got;
     static long last;
@@ -56,8 +56,12 @@ cat >>Shares.java <<'JAVA'
     static List<Runnable> deadlines=new ArrayList<>();
     void postDelayed(Runnable r,int delay) { deadlines.add(r); }
     static void ready(Context c) { got=new ArrayList<>(); }
-    static String called(Uri u) { return "sample"; }
+    static String called(Uri u) {
+        assert Thread.holdsLock(SharedFiles.class) && !Thread.holdsLock(Phone.class);
+        return "sample";
+    }
     static byte[] whole(Uri u,long limit) throws Exception {
+        assert Thread.holdsLock(SharedFiles.class) && !Thread.holdsLock(Phone.class);
         if (failed) throw new Exception();
         got.add(u);
         return read=new byte[]{42};

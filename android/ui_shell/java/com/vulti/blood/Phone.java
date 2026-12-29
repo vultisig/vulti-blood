@@ -336,14 +336,20 @@ final class Phone {
     }
 
     /** Only the original share activity can send these to the app once the provider returns. */
-    static synchronized SharedFiles files(Context c, List<Uri> all) {
+    static SharedFiles files(Context c, List<Uri> all) {
         ready(c);
+        // Serialize large shares without blocking UI replies or cancellation on Phone.class.
+        synchronized (SharedFiles.class) { return readFiles(all); }
+    }
+
+    private static SharedFiles readFiles(List<Uri> all) {
         SharedFiles batch = new SharedFiles();
         ArrayList<String> out = new ArrayList<>(FILES + 1);
         out.add("files");
         for (Uri u : all.subList(0, Math.min(FILES, all.size()))) {
             byte[] b = null;
-            Long n = ++last;
+            Long n;
+            synchronized (Phone.class) { n = ++last; }
             try {
                 String name = called(u).replace('/', '_');
                 String path = "/lent/" + n + "/" + (name.isBlank() ? "file" : name);
