@@ -43,7 +43,15 @@ glyphs[".notdef"] = empty(); advance[".notdef"] = (EM, 0)
 theirs = {}
 for f in sorted(src.glob("symbol_*.xml")):
     root = ET.parse(f).getroot(); theirs[f.stem.removeprefix("symbol_").replace("_", ".")] = (float(root.get(A + "viewportWidth")), [p.get(A + "pathData") for p in root.iter("path")])
-for name, (side, paths) in sorted((theirs | {n: (24.0, [p]) for n, p in MORE.items()}).items()):
+# The hosts look up names. Append new glyphs after the original sorted set
+# to keep the private code points of existing symbols unchanged.
+added = (
+    "creditcard.fill", "faceid", "line.3.horizontal.decrease.circle.fill", "minus.circle", "number", "number.square",
+    "person.badge.key", "photo.on.rectangle", "plus.circle", "square.and.arrow.down", "tag.slash",
+)
+all_paths = theirs | {n: (24.0, [p]) for n, p in MORE.items()}
+for name in sorted(all_paths.keys() - set(added)) + [n for n in added if n in all_paths]:
+    side, paths = all_paths[name]
     # Map the full Android viewport into the host's one-em icon box.
     # Enlarging the paths beyond the glyph advance clips shields and circles.
     k = EM / side
@@ -68,6 +76,14 @@ fb.setupPost(); fb.setupHead(unitsPerEm=EM, created=0, modified=0); fb.font.reca
 screens = src.parents[3] / "blood/ui_app" if len(sys.argv) < 4 else Path(sys.argv[3])
 said = "\n".join(f.read_text() for f in screens.rglob("*.blood") if "tests" not in f.parts and "on_mac" not in f.parts)
 asked = set(re.findall(r'app\.look\.symbol\(mut v, "[^"]*", "([^"]+)"', said)) | set(re.findall(r'(?:do_row|told_row|told_press)\((?:s, )?mut v, (?:"[^"]*", )?"([a-z0-9.]+)", ', said)) | {w for w in re.findall(r'"([a-z0-9]+(?:\.[a-z0-9]+)+)"', said) if w.split(".")[-1] in ("circle", "fill", "square", "raised", "viewfinder", "number", "extension", "size", "slash", "stars")}
+# Menu rows and illustration paths can pass the name indirectly. Only require
+# a measured symbol if a screen actually uses its name outside the table.
+metrics = screens / "screens/signs.blood"
+if metrics.is_file():
+    measured = set(re.findall(r'\("([a-z0-9.]+)", \[', metrics.read_text()))
+    for screen in metrics.parent.glob("*.blood"):
+        if screen != metrics:
+            asked.update(measured.intersection(re.findall(r'"([a-z0-9.]+)"', screen.read_text())))
 lacks = sorted(asked - set(names) - {"b", "end", "on", "tech"})   # keys of rows, not symbols
 if lacks: sys.exit(f"the screens name symbols that are not here: {lacks}")
 fb.save(out)
