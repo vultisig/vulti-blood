@@ -99,6 +99,17 @@ fn may_open(url: str) -> bool {
 }
 fn slashes(path: str) -> str { path.replace("\\", "/") }
 
+// A multi-photo reply has one path per line. Windows requires literal
+// backslashes after a verbatim prefix, just as for Explorer drops.
+fn panel_paths(reply: str) -> str {
+    if !reply.contains("\\\\?\\") { return slashes(reply) }
+    let paths: Vec<str> = []
+    for path in reply.split("\n") {
+        paths.push(if path.starts_with("\\\\?\\") { path.clone() } else { slashes(path) })
+    }
+    std.text.join(paths, "\n")
+}
+
 /// A panel's number begins here, so that it is told from one of `Desk`'s.
 const FROM: u64 = 1 << 40
 
@@ -217,7 +228,7 @@ fn from_panel(panels: std.sync.Shared<std.sync.Mutex<Panels>>, ticket: u64, line
     if n == -2 { keep_panel(panels, move p); return .None }
     let out = std.mem.replace(mut p.scratch, [])
     defer out.zeroize()
-    let path = if n > 0 && n.to_u64() <= out.len() { slashes(std.text.from_utf8_slice(out[0..n.to_u64()]) ?? "") } else { "" }
+    let path = if n > 0 && n.to_u64() <= out.len() { panel_paths(std.text.from_utf8_slice(out[0..n.to_u64()]) ?? "") } else { "" }
     if path.is_empty() {
         if move std.mem.replace(mut p.bytes, .None) is .Some(b) { let payload = move b; payload.zeroize() }
         return if n == -1 { .Some(.Cancelled) } else { .Some(.Failed) }

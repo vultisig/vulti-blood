@@ -54,3 +54,14 @@ test "Windows reads the installer's fixed file version and ignores malformed res
         b[i] = old
     }
 }
+
+test "Windows keeps verbatim drive and UNC paths in mixed picker results" {
+    let drive = "\\\\?\\C:\\Synthetic\\Photo 1.png"
+    let share = "\\\\?\\UNC\\Server\\Share\\Foto.png"
+    let plain = "C:\\Pictures\\Image 2.jpg"
+    assert panel_paths(drive) == drive && panel_paths(share) == share
+    assert panel_paths(plain) == "C:/Pictures/Image 2.jpg"
+    assert panel_paths("$drive\n$plain\n$share") == "$drive\nC:/Pictures/Image 2.jpg\n$share"
+    assert panel_paths("\\\\Host\\Share\\Photo.jpg") == "//Host/Share/Photo.jpg"
+    assert panel_paths("").is_empty()
+}
