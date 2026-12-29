@@ -16,10 +16,55 @@ fn lock_width(s: App, mut v: ui.View<Msg>) -> f32 {
     if s.w < 400.0 { 36.0 } else { v.measure_text(s.t("Lock"), app.look.font(app.look.BODY, ui.FACE_MEDIUM)) + 41.0 }
 }
 
+// Keep the grouped material at the same height as Lock and Search.
+// On wide phones and tablets, each control owns a full touch target.
+@derive(Copy)
+struct ListTools {
+    sort: f32
+    show: f32
+    inbox: f32
+    settings: f32
+    end: f32
+    side: f32
+}
+
+fn list_tool_sizes(os: app.os.Os, files: bool, filter: bool) -> ListTools {
+    if os.phone() {
+        let side: f32 = if os == .Ios { 44.0 } else { 48.0 }
+        return ListTools { sort: if files { 0.0 } else { side }, show: if files || !filter { 0.0 } else { side }, inbox: side, settings: side, end: 0.0, side }
+    }
+    ListTools {
+        sort: if files { 0.0 } else { 39.5 }
+        show: if files || !filter { 0.0 } else { 34.0 }
+        inbox: if filter && !files { 64.5 } else { 60.5 }
+        settings: 31.0, end: 3.0, side: 36.0
+    }
+}
+
+fn ListTools.width(t: ListTools) -> f32 { t.sort + t.show + t.inbox + t.settings + t.end }
+
+fn list_tools(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool, filter: bool) {
+    let t = list_tool_sizes(s.words.os, s.items.files, filter)
+    v.row("set", ui.Box { w: .Hug, pad: ui.Insets { left: 0.0, top: 0.0, right: 6.0, bottom: 0.0 } }) { mut v =>
+        v.row("tools", ui.Box { style: v.style(bar_style(c, native)), w: .Hug, h: .Fixed { pt: 36.0 }, align: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: t.end, bottom: 0.0 } }) { mut v =>
+            if t.sort > 0.0 {
+                app.look.icon_as(mut v, "sort", s.t("Sort"), "arrow.up.arrow.down", c.primary, .PopUpButton, .Menu { which: MENU_SORT }, "", t.sort, 17.0, 0u8, t.side)
+                menu_hears(s, mut v, MENU_SORT)
+            }
+            if t.show > 0.0 {
+                app.look.icon_as(mut v, "kind", s.t("Show"), "line.3.horizontal.decrease.circle", c.primary, .PopUpButton, .Menu { which: MENU_KIND }, "", t.show, 17.0, 0u8, t.side)
+                menu_hears(s, mut v, MENU_KIND)
+            }
+            v.row("in", ui.Box { w: .Fixed { pt: t.inbox }, h: .Fill, align: .Center, justify: .Center }) { mut v => inbox_button(s, mut v, t.side, 25.0, c.primary, c) }
+            app.look.icon_as(mut v, "settings", s.t("Settings"), "gearshape", c.primary, .Button, .Settings, "", t.settings, 17.0, 0u8, t.side)
+        }
+    }
+}
+
 fn bar_widths(s: App, lock: f32) -> (f32, f32) {
     if s.search_alone() { return (0.0, std.num.max(s.w - s.bar_left() - 8.0 - lock - bar_gap(s, false, false), 80.0)) }
     let filter = s.shown.filter && s.sort != list_model.RETIRED
-    let tools: f32 = if s.menus_one() { 36.0 } else if s.items.files { 94.5 } else if filter { 172.0 } else { 134.0 }
+    let tools: f32 = if s.menus_one() { 36.0 } else { list_tool_sizes(s.words.os, s.items.files, filter).width() }
     let find: f32 = if s.items.files || !filter { 325.0 } else { 301.0 }
     (tools, if s.search_shut() { 36.0 } else { std.num.max(std.num.min(s.w - 452.0, find), 150.0) })
 }
@@ -49,14 +94,7 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
                 bar_button(s, mut v, "more", s.t("More"), "chevron.right.2", app.look.plain(s.dark, c.raised, 0.51), c, .Menu { which: MENU_MORE }, true, true, native)
                 menu_hears(s, mut v, MENU_MORE)
             } else {
-                v.row("set", ui.Box { w: .Hug, pad: ui.Insets { left: 0.0, top: 0.0, right: 6.0, bottom: 0.0 } }) { mut v => v.row("tools", ui.Box { style: v.style(bar_style(c, native)), w: .Hug, h: .Fixed { pt: 36.0 }, align: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 3.0, bottom: 0.0 } }) { mut v =>
-                    if !s.items.files {
-                        app.look.icon_as(mut v, "sort", s.t("Sort"), "arrow.up.arrow.down", c.primary, .PopUpButton, .Menu { which: MENU_SORT }, "", 39.5, 17.0, 0u8, 36.0); menu_hears(s, mut v, MENU_SORT)
-                        if filter { app.look.icon_as(mut v, "kind", s.t("Show"), "line.3.horizontal.decrease.circle", c.primary, .PopUpButton, .Menu { which: MENU_KIND }, "", 34.0, 17.0, 0u8, 36.0); menu_hears(s, mut v, MENU_KIND) }
-                    }
-                    v.row("in", ui.Box { w: .Fixed { pt: if filter && !s.items.files { 64.5 } else { 60.5 } }, h: .Fill, align: .Center, justify: .Center }) { mut v => inbox_button(s, mut v, 36.0, 25.0, c.primary, c) }
-                    app.look.icon_as(mut v, "settings", s.t("Settings"), "gearshape", c.primary, .Button, .Settings, "", 31.0, 17.0, 0u8, 36.0)
-                } }
+                list_tools(s, mut v, c, native, filter)
             }
             if s.search_shut() { bar_button(s, mut v, "find", s.t("Search"), "magnifyingglass", app.look.plain(s.dark, c.raised, 0.68), c, .Find, false, true, native) } else { search_field(s, mut v, widths.1, c, native) }
         }

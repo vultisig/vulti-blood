@@ -37,7 +37,11 @@ larger touch and accessibility frames around the same 36-point faces.
 On iOS the 44-point targets use a four-point leading inset inside
 the safe area. On Android the 48 dp targets use a six dp inset.
 The gap between the compact buttons accommodates both targets.
-The scene test in `bar_target_tests.blood` checks hits at their edges.
+At 540 points or wider, Sort, Show, Inbox and Settings share one
+36-point-high material. Each visible control has a 44-point square
+target on iOS or a 48 dp square target on Android. The desktop group
+keeps its original spacing. The scene tests in `bar_target_tests.blood`
+check hits at the edges of compact and grouped controls.
 iOS follows the Reduce Motion preference delivered by BloodView.
 
 Run `blood test apple_glass` in the assembled Apple workspace for geometry.

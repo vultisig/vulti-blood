@@ -43,3 +43,45 @@ test "phone toolbar targets meet without moving or stretching the glass faces" {
         } else { assert first == face }
     }
 }
+
+fn draw_group_targets(s: App, mut v: ui.View<Msg>) {
+    v.row("bar", ui.Box { h: .Fixed { pt: 52.0 }, align: .Center }) { mut v =>
+        list_tools(s, mut v, app.look.ink(false), s.words.os == .Ios, true)
+    }
+}
+
+test "wide phone toolbar has four separate touch targets on a single glass strip" {
+    for os in [app.os.Os.Ios, .Android, .Mac, .Windows, .Linux] {
+        let s = App.new(app.words.Words.english())
+        s.words.os = os
+        s.w = 768.0
+        let scene = ui.Scene.open<Msg>(128, s.w, 52.0)
+        let sh = ui.FakeShell {}
+        let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_group_targets)
+        let group = ui.key("bar").child("set").child("tools")
+        let strip = scene.rect_of(group) ?? ui.Rect.zero()
+        let t = list_tool_sizes(os, false, true)
+        assert strip.w == t.width() && strip.h == 36.0 && strip.y == 8.0
+        if os.phone() {
+            let side: f32 = if os == .Ios { 44.0 } else { 48.0 }
+            assert strip.w == 4.0 * side
+            assert list_tool_sizes(os, false, false).width() == 3.0 * side
+            assert list_tool_sizes(os, true, true).width() == 2.0 * side
+            let x = strip.x
+            for button in [group.child("sort"), group.child("kind"), group.child("in").child("inbox"), group.child("settings")] {
+                let key = button.child("do")
+                let frame = scene.rect_of(key) ?? ui.Rect.zero()
+                assert frame.w == side && frame.h == side && frame.x == x
+                assert frame.y + side / 2.0 == 26.0
+                let .Some(id) = scene.control(key) else { assert false; return }
+                assert scene.pick(.Control, x + 0.5, frame.y + 1.0) == .Some(id)
+                assert scene.pick(.Control, x + side - 0.5, frame.y + side - 1.0) == .Some(id)
+                x += side
+            }
+        } else {
+            assert strip.w == 172.0
+            assert list_tool_sizes(os, false, false).width() == 134.0
+            assert list_tool_sizes(os, true, true).width() == 94.5
+        }
+    }
+}

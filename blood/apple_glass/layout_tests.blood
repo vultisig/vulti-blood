@@ -77,3 +77,16 @@ test "compact Mac centers match list-small and expanding search restores the tex
     let .Some(open) = plan(0.0, 0.0, 460.0, 640.0, 96.0, 70.0, 0.0, 0.0, 274.0, true) else { assert false; return }
     assert open.search_x == 178.0 && open.search_x + open.search_w == 452.0
 }
+
+test "wide iOS controls share one material and stay clear of Search" {
+    // Expanded iPad bar, with the safe area applied by sync.
+    for tools in [88.0f32, 132.0, 176.0] {
+        let .Some(b) = plan(24.0, 20.0, 768.0, 884.0, 4.0, 70.0, 80.0, tools, 301.0, false, true) else { assert false; return }
+        assert b.search_x == 459.0
+        assert b.tools_x + b.tools_w + 18.0 == b.search_x
+        assert b.left + b.tools_x + tools == 465.0
+    }
+    // The first width above compact mode still fits four targets.
+    let .Some(small) = plan(0.0, 20.0, 540.0, 380.0, 4.0, 70.0, 80.0, 176.0, 36.0, false, true) else { assert false; return }
+    assert small.tools_x == 302.0 && small.search_x == 496.0
+}
