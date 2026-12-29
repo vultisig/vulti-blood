@@ -8,6 +8,7 @@ pub struct Owner { key: u64, gen: u64 }
 pub struct Target { owner: Owner }
 pub struct Hit { target: Target }
 pub struct Scene {
+    popup: Option<(f32, f32, f32, f32)> = .None
     focus: u64 = 1
     field: u64 = 1
     generation: u64 = 1
@@ -18,5 +19,6 @@ pub struct Scene {
 pub fn Scene.focused(s: Scene) -> Id { Id { bits: s.focus } }
 pub fn Scene.pick(s: Scene, lane: Lane, x: f32, y: f32) -> Option<Hit> {
     if x < 0.0 { return .None }
-    .Some(Hit { target: Target { owner: Owner { key: if x > 50.0 { 13 } else { s.field }, gen: s.generation } } })
+    let button = if s.popup is .Some(r) { x >= r.0 && x < r.0 + r.2 && y >= r.1 && y < r.1 + r.3 } else { x > 50.0 }
+    .Some(Hit { target: Target { owner: Owner { key: if button { 13 } else { s.field }, gen: s.generation } } })
 }
