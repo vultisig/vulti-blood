@@ -328,7 +328,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
     }
     let lit = d.front.s.in_flow() || !(d.front.s.screen is .Locked | .Unlocked)
     if lit != d.front.lit { d.front.lit = lit; app.phone.awake(lit) }
-    if d.front.paste.is_some() || d.front.s.menu != 0 || d.front.s.items.rows.menu.is_some() || d.front.s.asked_over() || d.front.s.sheet != .None || (d.front.s.screen != .Locked && (d.front.s.screen != .Unlocked || !d.front.s.path.is_empty())) { r = r | ui.android.REQ_BACK }
+    if d.front.paste.is_some() || d.front.s.phone_back() != .System { r = r | ui.android.REQ_BACK }
     if ev.kind == ui.engine.EV_KEY && ev.a == 27 && closing_paste { r = r | ui.android.REQ_HANDLED }
     r
 }
@@ -463,6 +463,18 @@ fn sized(mut d: Droid) {
     say_to(mut d, .Size { info })
 }
 
+// Android gives the keyboard first refusal. A delivered Back is Escape.
+// Leave the focused dialog, scanner or page in charge of that Escape.
+@derive(Copy, Eq) enum PhoneBack { System, Layer, Search }
+
+fn App.phone_back(s: App) -> PhoneBack {
+    if s.menu != 0 || s.items.rows.menu.is_some() || s.asked_over() || s.items.eye.sheet().is_some() || s.sheet != .None { return .Layer }
+    if s.screen == .Locked { return .System }
+    if s.screen != .Unlocked || !s.path.is_empty() { return .Layer }
+    if s.finding || !s.fields[SEARCH].value.is_empty() { return .Search }
+    .System
+}
+
 fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
     f.said = true
     if m is .PhonePaste {
@@ -471,7 +483,12 @@ fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
     }
     dismiss_paste(mut f)
     let k = move c
-    on(mut f.s, move m, mut k)
+    if m is .Escape && f.s.phone_back() == .Search {
+        f.had = .None
+        f.back = .None
+        k.focus(ui.Id.none())
+        on(mut f.s, .Items { msg: .NoSearch }, mut k)
+    } else { on(mut f.s, move m, mut k) }
     move k
 }
 

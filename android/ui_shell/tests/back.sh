@@ -1,0 +1,219 @@
+#!/bin/sh
+# Android's Back dispatch and the Blood host, with synthetic events only.
+set -eu
+ws=$(cd "${1:?folder produced by android/ui_shell/workspace.sh}" && pwd)
+tmp=$(mktemp -d "${2:-${TMPDIR:-/tmp}}/phone-back.XXXXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+export BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0
+cd "$tmp"
+ui="$ws/pkg/ui/android"
+mkdir app ui
+echo 'Workspace { members: ["app", "ui"] }' > workspace.blood
+echo 'Package { name: "app", src: ".", deps: [Dep { name: "ui" }] }' > app/package.blood
+echo 'Package { name: "ui", src: "." }' > ui/package.blood
+cat >ui/record.blood <<'BLOOD'
+namespace ui
+pub struct Id { bits: u64 }
+pub fn Id.none() -> Id { Id { bits: 0 } }
+pub struct Scene<M> { cancelled: u64 = 0, taps: Vec<M> = [] }
+pub struct Cmds<M> { cleared: bool = false, actions: Vec<M> = [] }
+pub fn Cmds.focus<M>(mut c: Cmds<M>, id: Id) { c.cleared = id.bits == 0 }
+BLOOD
+{
+    echo 'namespace ui.android'
+    echo 'pub fn cancel<M>(mut scene: ui.Scene<M>) { scene.cancelled += 1 }'
+    echo '@derive(Copy, Eq)'
+    sed -n '/^pub struct Insets {/,/^}/p; /^pub fn Insets.zero()/,/^}/p' "$ui/android.blood"
+    sed -n '/^pub struct Edges {/,/^pub fn Edges.combined(/p' "$ui/view.blood"
+    sed -n '/^pub fn Edges.combined(/,/^}/ { /^pub fn Edges.combined(/!p; }' "$ui/view.blood"
+} >ui/edges.blood
+cat >app/back.blood <<'BLOOD'
+namespace app
+const SEARCH: u64 = 0
+@derive(Copy, Eq) enum Screen { Locked, Unlocked, Setup }
+@derive(Copy, Eq) enum Sheet { None, Form }
+@derive(Copy, Eq) enum ItemMsg { NoSearch }
+@derive(Copy, Eq) enum Msg { Escape, Cancel, PhonePaste, Items { msg: ItemMsg } }
+struct Field { value: str = "" }
+fn Field.set(mut v: Field, text: str) { v.value = text.clone() }
+struct Eye { opened: bool = false }
+fn Eye.sheet(e: Eye) -> Option<u64> { if e.opened { .Some(1) } else { .None } }
+struct Rows { menu: Option<u64> = .None }
+struct Items { eye: Eye = Eye {}, rows: Rows = Rows {} }
+struct App {
+    screen: Screen = .Unlocked, fields: Vec<Field> = [Field {}], finding: bool = false
+    menu: u64 = 0, path: Vec<u64> = [], sheet: Sheet = .None, items: Items = Items {}, alert: bool = false
+}
+fn App.asked_over(s: App) -> bool { s.alert }
+fn App.hide(mut s: App) {}
+fn App.anew(mut s: App) {}
+struct PasteOffer { chosen: bool = false }
+struct Front {
+    s: App = App {}, said: bool = false, paste: Option<PasteOffer> = .None
+    had: Option<u64> = .Some(1), back: Option<u64> = .Some(1)
+}
+fn dismiss_paste(mut f: Front) { f.paste = .None }
+fn cancel(mut s: App) { s.sheet = .None }
+fn on(mut s: App, move m: Msg, mut c: ui.Cmds<Msg>) {
+    c.actions.push(m)
+    match m {
+BLOOD
+sed -n '/^        \.Escape => {/,/^        }/p' "$ws/app/state.blood" >>app/back.blood
+cat >>app/back.blood <<'BLOOD'
+        _ => ()
+    }
+}
+BLOOD
+sed -n '/^fn App.up(/,/^}/p' "$ws/app/state.blood" >>app/back.blood
+sed -n '/^fn phone_edges</,/^}/p; /^@derive(Copy, Eq) enum PhoneBack /p; /^fn App.phone_back(/,/^}/p; /^fn heard(/,/^}/p' "$ws/app/main.blood" >>app/back.blood
+cat >app/back_tests.blood <<'BLOOD'
+namespace app
+
+test "Back pops one Settings page at a time before closing search" {
+    let f = Front {}
+    f.s.path = [1, 2]
+    f.s.finding = true
+    f.s.fields[SEARCH].set("example")
+    for n in [1u64, 0u64] {
+        assert f.s.phone_back() == .Layer
+        let c = heard(mut f, .Escape, ui.Cmds<Msg> {})
+        assert c.actions == [Msg.Escape] && !c.cleared
+        assert f.s.path.len() == n && f.s.fields[SEARCH].value == "example"
+    }
+    assert f.s.phone_back() == .Search
+    let c = heard(mut f, .Escape, ui.Cmds<Msg> {})
+    assert c.cleared && f.had.is_none() && f.back.is_none()
+    assert c.actions == [Msg.Items { msg: .NoSearch }]
+}
+
+test "search never takes the dismissal from a camera, modal, alert or menu" {
+    let f = Front {}
+    f.s.finding = true
+    assert f.s.phone_back() == .Search
+    f.s.finding = false
+    assert f.s.phone_back() == .System
+    f.s.fields[SEARCH].set("sample")
+    assert f.s.phone_back() == .Search
+    f.s.items.eye.opened = true
+    assert f.s.phone_back() == .Layer
+    let c = heard(mut f, .Cancel, ui.Cmds<Msg> {})
+    assert !c.cleared && c.actions == [Msg.Cancel]
+    f.s.items.eye.opened = false
+    f.s.sheet = .Form
+    assert f.s.phone_back() == .Layer
+    f.s.sheet = .None
+    f.s.alert = true
+    assert f.s.phone_back() == .Layer
+    f.s.alert = false
+    f.s.items.rows.menu = .Some(1)
+    assert f.s.phone_back() == .Layer
+    let _ = heard(mut f, .Escape, ui.Cmds<Msg> {})
+    assert f.s.items.rows.menu.is_none() && f.s.phone_back() == .Search
+    f.s.screen = .Locked
+    assert f.s.phone_back() == .System
+    f.s.screen = .Setup
+    assert f.s.phone_back() == .Layer
+}
+
+test "keyboard animation uses the greater bottom inset and cancels touches only on reflow" {
+    let s = ui.Scene<Msg> {}
+    let edge = ui.android.Insets.zero()
+    let data: [u8; 64] = [0u8; 64]
+    std.bytes.store_u32_le_slice(mut data, 28u64, 384u32)
+    assert phone_edges(mut s, mut edge, data) && edge.bottom == 24.0
+    for h in [16u32, 32u32, 320u32, 320u32, 100u32, 0u32] {
+        std.bytes.store_u32_le_slice(mut data, 60u64, h * 16)
+        let height = std.num.max(24.0, h.to_f32())
+        let reflow = height != edge.bottom
+        assert phone_edges(mut s, mut edge, data) == reflow
+        assert edge.bottom == height
+    }
+    assert s.cancelled == 5
+}
+BLOOD
+blood test app
+# Record the actual toolkit key and system callbacks without Android.
+cat > Back.java <<'JAVA'
+class Build { static class VERSION { static int SDK_INT; } }
+class android {
+    static class window {
+        interface OnBackInvokedCallback { void onBackInvoked(); }
+        interface OnBackAnimationCallback extends OnBackInvokedCallback {
+            void onBackStarted(BackEvent e);
+            void onBackProgressed(BackEvent e);
+            void onBackCancelled();
+        }
+        static class BackEvent {
+            static final int EDGE_LEFT = 0, EDGE_RIGHT = 1;
+            int getSwipeEdge() { return EDGE_LEFT; }
+            float getProgress() { return 0.5f; }
+        }
+        static class OnBackInvokedDispatcher {
+            static final int PRIORITY_DEFAULT = 0;
+            OnBackInvokedCallback live;
+            void registerOnBackInvokedCallback(int priority, OnBackInvokedCallback c) {
+                assert priority == PRIORITY_DEFAULT && live == null;
+                live = c;
+            }
+            void unregisterOnBackInvokedCallback(OnBackInvokedCallback c) {
+                assert live == c;
+                live = null;
+            }
+        }
+    }
+}
+record KeyEvent(int getAction, int getRepeatCount, boolean isCanceled) {
+    static final int KEYCODE_BACK = 4, KEYCODE_TAB = 61, ACTION_DOWN = 0, ACTION_UP = 1;
+    int getKeyCode() { return KEYCODE_BACK; }
+    long getEventTime() { return 20; }
+    boolean isPrintingKey() { return false; }
+}
+class ViewConfiguration { static int getDoubleTapTimeout() { return 300; } }
+class Host {
+    boolean dispatchKeyEvent(KeyEvent e) { return false; }
+    boolean dispatchKeyEventPreIme(KeyEvent e) { return false; }
+}
+class Back extends Host {
+    boolean visible = true, changingFocus = true;
+    long lastNavigationKey;
+    Back editor = this;
+    boolean hasFocus() { return true; }
+    int events;
+    void send(int kind, int mods, int a, int b, long ns, byte[] data) {
+        assert kind == (events % 2 == 0 ? 7 : 18) && mods == 0 && a == 27 && b == 4;
+        events++;
+    }
+    android.window.OnBackInvokedDispatcher dispatcher = new android.window.OnBackInvokedDispatcher();
+    android.window.OnBackInvokedDispatcher findOnBackInvokedDispatcher() { return dispatcher; }
+JAVA
+sed -n '/^    private static final int FRAME =/p; /^    private static final int PREVIEW =/p; /^    private static final int BEGAN =/p; /^    private int backMode;/,/^    @Override public boolean dispatchKeyEvent(KeyEvent e) {/p; /^    @Override public boolean dispatchKeyEvent(KeyEvent e) {/,/^        }$/{ /^    @Override public boolean dispatchKeyEvent(KeyEvent e) {/!p; }' "$ui/java/org/bloodlang/ui/BloodView.java" >> Back.java
+cat >> Back.java <<'JAVA'
+        return false;
+    }
+    public static void main(String[] args) {
+        for (int api : new int[]{31,33,34}) {
+            Build.VERSION.SDK_INT = api;
+            Back v = new Back();
+            KeyEvent down = new KeyEvent(0,0,false), up = new KeyEvent(1,0,false);
+            assert !v.dispatchKeyEvent(down) && !v.dispatchKeyEvent(up);
+            v.backMode = BACK;
+            v.updateBack();
+            // IME must get first refusal even during an editor navigation burst.
+            assert !v.dispatchKeyEventPreIme(down) && !v.dispatchKeyEventPreIme(up);
+            assert v.dispatchKeyEvent(down) && v.dispatchKeyEvent(new KeyEvent(0,1,false));
+            assert v.dispatchKeyEvent(new KeyEvent(1,0,true)) && v.events == 0;
+            assert v.dispatchKeyEvent(down) && v.dispatchKeyEvent(up) && v.events == 2;
+            if (api >= 33) {
+                v.dispatcher.live.onBackInvoked();
+                assert v.events == 4;
+                v.backMode = 0;
+                v.updateBack();
+            }
+            assert v.dispatcher.live == null;
+        }
+        System.out.println("Back, cancellation, IME precedence and system callbacks passed on API 31, 33 and 34 paths");
+    }
+}
+JAVA
+java -XX:ActiveProcessorCount=1 -m jdk.compiler/com.sun.tools.javac.Main Back.java
+java -ea Back
