@@ -703,7 +703,17 @@ fn choose_image(s: App, mut v: ui.View<Msg>, en: str, on: bool, c: app.look.Ink)
 fn upload_word(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let words = v.measure_text(s.t("Upload a picture"), app.look.font(app.look.BODY, ui.FACE_REGULAR))
     let (sign, _) = app.look.sign_box("square.and.arrow.up", app.look.BODY, 0u8)
-    v.col("upload", ui.Box { w: .Hug, pad: ui.Insets { left: 0.0, top: 2.0, right: 0.0, bottom: 0.0 } }) { mut v => v.stack("b", ui.Box.fixed(words + sign + 5.0, 18.0)) { mut v =>
+    let width = words + sign + 5.0
+    let room = std.num.max(48.0, s.w - 48.0)
+    if s.words.os.phone() && (s.phone_action_pt != 15.0 || width > room) {
+        v.col("upload", ui.Box { w: .Fixed { pt: std.num.min(320.0, room) } }) { mut v =>
+            scan_action(s, mut v, c, "do", "Upload a picture", true, .Menu { which: MENU_UPLOAD })
+            menu_hears(s, mut v, MENU_UPLOAD, false, 0, false)
+        }
+        return
+    }
+    let height: f32 = if s.words.os == .Ios { 44.0 } else if s.words.os == .Android { 48.0 } else { 18.0 }
+    v.col("upload", ui.Box { w: .Hug, pad: ui.Insets { left: 0.0, top: 2.0, right: 0.0, bottom: 0.0 } }) { mut v => v.stack("b", ui.Box.fixed(width, height)) { mut v =>
         v.button_box("do", s.t("Upload a picture"), .Fill, .Fill, v.style(ui.Style { color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()) }), .Menu { which: MENU_UPLOAD })
         v.row("face", ui.Box { style: app.look.face_of(mut v), h: .Fill, gap: 5.0, align: .Center }) { mut v =>
             v.decorative()
@@ -712,6 +722,26 @@ fn upload_word(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         }
     }
     menu_hears(s, mut v, MENU_UPLOAD) }
+}
+
+fn key_open_actions(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let room = std.num.max(48.0, s.w - 48.0)
+    let scaled = s.phone_action_pt != 15.0
+    let phone = s.words.os.phone()
+    let image = "Choose your key"
+    if phone && (scaled || v.measure_text(s.t(image), app.look.font(app.look.BODY, ui.FACE_REGULAR)) + 41.0 > room) {
+        v.col("picture", ui.Box { w: .Fixed { pt: std.num.min(320.0, room) } }) { mut v =>
+            scan_action(s, mut v, c, "choose", image, !s.is_reading(), .Sharing { msg: .ChooseImage })
+        }
+    } else { choose_image(s, mut v, image, !s.is_reading(), c) }
+    let width = std.num.min(room, app.look.WIDE)
+    let lost = "Lost your key? Use your code"
+    if phone && (scaled || width < app.look.WIDE || v.measure_text(s.t("Cancel"), app.look.font(15.0, ui.FACE_MEDIUM)) > width) {
+        v.col("back", ui.Box { w: .Fixed { pt: width } }) { mut v => scan_action(s, mut v, c, "cancel", "Cancel", true, .Done) }
+    } else { say_button(s, mut v, "cancel", "Cancel", .Secondary, true, c, .Done) }
+    if phone && (s.words.os == .Android || scaled || width < app.look.WIDE || v.measure_text(s.t(lost), app.look.font(app.look.BODY, ui.FACE_MEDIUM)) > width) {
+        v.col("recovery", ui.Box { w: .Fixed { pt: width } }) { mut v => scan_action(s, mut v, c, "lost", lost, true, .Scan) }
+    } else { say_button(s, mut v, "lost", lost, .Quiet, true, c, .Scan) }
 }
 
 fn phone_scan_controls(s: App, mut v: ui.View<Msg>, c: app.look.Ink, paste: bool) {
@@ -758,9 +788,7 @@ fn draw_way_in(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             app.look.symbol(mut v, "sign", "key.horizontal.fill", 48.0, c.primary)
             app.look.guide(mut v, s.t("Open with your key"), s.t("Choose the picture key you saved, or drop it here"), c)
             if s.is_reading() { ui.kit.spinner(mut v, "busy", 24.0, c.primary) }
-            choose_image(s, mut v, "Choose your key", !s.is_reading(), c)
-            say_button(s, mut v, "cancel", "Cancel", .Secondary, true, c, .Done)
-            say_button(s, mut v, "lost", "Lost your key? Use your code", .Quiet, true, c, .Scan)
+            key_open_actions(s, mut v, c)
         },
         .EmergencyOpen { code } => draw_open(s, mut v, code, c),
         .EmergencyForm => draw_code_form(s, mut v, c),
