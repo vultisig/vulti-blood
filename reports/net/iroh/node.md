@@ -1274,3 +1274,38 @@ Patched Linux Blood 0.0.25 passed 43/43 standalone node and 40/40
 stream cases including loopback in debug and release. The real bquic
 graph passed. The debug trace contained three loopback binds, two
 sends, two successful receives and no connect calls.
+
+## Server endpoint and app worker
+
+The optional iroh_server package binds a nonblocking UDP driver to
+the app pump. Server.bind and the standalone Runner share one exclusive
+Hub claim. Duplicate claims close their new socket and poller. The app
+can still request shutdown while that slot drains. Server.close releases
+streams, socket and slot. The caller retains its existing bquic Endpoint.
+
+Use the same Endpoint on every Server.step. The worker exposes dials
+and refresh commands to the owner and gives socket I/O a turn between
+control requests. The owner decides admission on Opened and supplies
+the negotiated kind and path. The server borrows each connection only
+for its routed stream operations. Server.path propagates path changes.
+On retirement, Server.sweep returns connection and stream pairs for
+owner disposal. Unrouted client work is returned with the I/O outcome
+and still needs the owner's dispatch or cancellation. Treat a failed
+turn, socket error or transport fault as terminal.
+
+Run checks/net/iroh/stream/run.sh --server with or without --release.
+The first attempt omitted the server member from the temporary fixture
+workspace. The script now includes it only for this opt-in test. The
+server tests use real pollers and local UDP ports. Synthetic connections
+exchange test bytes, with write and finish on separate turns. The actual
+bquic graph has a separate check in checks/net/iroh/server/check-source.sh.
+No key, handshake, relay, external peer or application startup is tested.
+
+Patched Linux Blood 0.0.25 passed 2/2 server cases in native debug and
+release. The debug trace captured four ephemeral loopback binds, two
+sends, two successful receives and no connect calls. Cases cover the
+app request and reply, duplicate worker rollback, direct path changes,
+retirement, app shutdown and unclaimed writes during network refresh.
+The separate real Endpoint graph passed and debug loopback passed
+40/40 stream regressions. The node gate still covers 14/16 signatures,
+excluding the held key and startup entry points.
