@@ -217,3 +217,10 @@ Check that Back closes the top menu, camera or form before the page below
 it, then pops one Settings page per press. Repeat with gesture navigation
 and a physical keyboard. Verify that reversing the keyboard animation
 during a press never activates a control that moved under the finger.
+
+Run `sh android/ui_shell/tests/idle.sh` and
+`sh android/ui_shell/tests/keyboard.sh "$PHONE"` to exercise the
+repeat-tap keyboard path with synthetic events. On Android, dismiss the
+keyboard with Back while editing a plain note or a visible card field.
+Tap the same field again. The keyboard should reopen without changing
+the text. Scrolling or holding for Paste should leave the keyboard alone.

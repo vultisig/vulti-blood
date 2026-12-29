@@ -21,11 +21,12 @@ fn say_to(mut d: Droid, move m: Msg) {
     d.view.inner.window.routes += 1
 }
 struct App { typed: Vec<Typed> = [], secure: bool = false, menu: u64 = 0, items: Items = Items {}, open: Open = Open {} }
+struct Had { focus: ui.Id, typing: u32 }
 struct Front {
     presence: Presence = .Visible
     paste: Option<PasteOffer> = .None
     s: App = App {}
-    had: Option<u64> = .None
+    had: Option<Had> = .None
     said: bool = false
 }
 struct Droid { view: Surface = Surface {}, front: Front = Front {} }
@@ -128,5 +129,30 @@ test "changing a custom field, locking, masking or switching editor drops the of
         if n == 6 { d.view.inner.window.generation += 1 }
         paste_chosen(mut d, 99, 10)
         assert d.view.inner.window.routes == 0 && d.front.paste.is_none()
+    }
+}
+
+
+test "only a repeat tap on the same focused plain field asks for the dismissed keyboard" {
+    for at in [NOTES, ITEM] {
+        let d = custom(at)
+        let finger = Finger { a: 32, b: 0, since: 0 }
+        let up = ui.engine.HostEvent { kind: ui.engine.EV_UP, a: 32, b: 0, mods: 0, t_ns: 11 }
+        assert !repeat_field_tap(d, .Some(finger), up)
+        d.front.had = .Some(Had { focus: ui.Id { bits: at }, typing: ui.android.TYPING_TEXT })
+        assert repeat_field_tap(d, .Some(finger), up)
+        assert !repeat_field_tap(d, .None, up)
+        assert !repeat_field_tap(d, .Some(finger), ui.engine.HostEvent { kind: ui.engine.EV_MOVE, ..up })
+        assert !repeat_field_tap(d, .Some(finger), ui.engine.HostEvent { a: 1600, ..up })
+        assert !repeat_field_tap(d, .Some(Finger { a: 1600, ..finger }), up)
+        d.view.inner.window.focus = 13
+        assert !repeat_field_tap(d, .Some(finger), up)
+        d.view.inner.window.focus = at
+        d.view.mode = 1
+        assert !repeat_field_tap(d, .Some(finger), up)
+        d.view.mode = 0
+        d.front.s.secure = true
+        assert !repeat_field_tap(d, .Some(finger), up)
+        assert d.view.inner.window.reads == 0 && d.view.inner.window.routes == 0
     }
 }

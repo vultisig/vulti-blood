@@ -42,6 +42,21 @@ fn paste_target(s: App, field: u64, mode: u32) -> (u32, Option<u64>) {
     (ui.android.TYPING_TEXT, .Some(at))
 }
 
+// The system can dismiss the IME while Blood keeps the same field
+// focused. A tap entirely on that same custom field may ask for it again.
+// Never synthesize a tap after a hold, scroll, reflow or focus change.
+fn repeat_field_tap(d: Droid, start: Option<Finger>, ev: ui.engine.HostEvent) -> bool {
+    if ev.kind != ui.engine.EV_UP || d.front.presence != .Visible || d.front.paste.is_some() { return false }
+    let .Some(at) = start else { return false }
+    let .Some(old) = d.front.had else { return false }
+    if old.typing != ui.android.TYPING_TEXT || d.front.s.menu != 0 || d.front.s.items.rows.menu.is_some() { return false }
+    let key = old.focus.bits
+    if d.view.inner.window.focused().bits != key || paste_target(d.front.s, key, d.view.typing()).1.is_none() { return false }
+    let .Some(down) = d.view.inner.window.pick(.Control, at.a.to_f32() / 16.0, at.b.to_f32() / 16.0) else { return false }
+    let .Some(up) = d.view.inner.window.pick(.Control, ev.a.to_f32() / 16.0, ev.b.to_f32() / 16.0) else { return false }
+    down.target.owner.key == key && up.target.owner.key == key
+}
+
 fn paste_current(d: Droid, offer: PasteOffer) -> bool {
     if d.front.presence != .Visible || d.front.s.menu != 0 || d.front.s.items.rows.menu.is_some() { return false }
     let .Some(hit) = d.view.inner.window.pick(.Control, offer.x, offer.y) else { return false }
