@@ -1,0 +1,115 @@
+namespace ui_shell.jobs
+pub enum Job { Fetch { url: str, accept: str, most: u64 }, Pixels { image: Vec<u8>, side: u64 } }
+pub struct Pixels { width: u64, height: u64, rgba: Vec<u8> }
+pub fn Pixels.wipe(mut p: Pixels) { p.rgba.zeroize() }
+pub enum Answer { Failed, Bytes { bytes: Vec<u8> }, Pixels { pixels: Pixels } }
+
+namespace app.host
+pub service Host {
+    fn start(move job: ui_shell.jobs.Job) -> u64
+    fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer>
+}
+pub fn wipe(move a: ui_shell.jobs.Answer) {
+    match move a {
+        .Bytes { bytes } => { let b = move bytes; b.zeroize() }
+        .Pixels { pixels } => { let p = move pixels; p.wipe() }
+        _ => ()
+    }
+}
+pub layer Reply(step: u64): Host {
+    fn start(move job: ui_shell.jobs.Job) -> u64 {
+        match move job {
+            .Fetch { url, accept, most } => {
+                assert accept == "image/*" && most == 4000000
+                assert url == (if step == 1 { "https://synthetic.invalid/night" } else { "https://synthetic.invalid/day" })
+                if step == 5 { 0 } else { step + 1 }
+            }
+            .Pixels { image, side } => { assert image == [4u8, 5] && side == 1220; 50 }
+        }
+    }
+    fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> {
+        if step < 2 { return .None }
+        if ticket == 1 { return .Some(.Failed) }
+        if ticket == 50 {
+            let h = if step == 4 { 2u64 } else { 1u64 }
+            return .Some(.Pixels { pixels: ui_shell.jobs.Pixels { width: 1, height: h, rgba: [17, 2, 3, 255] } })
+        }
+        .Some(.Bytes { bytes: [4, 5] })
+    }
+}
+namespace app.call
+pub struct Fault {}
+namespace app
+@derive(Copy, Eq) pub enum Span { App }
+pub enum Wanted { System { wanted: app.system.Wanted } }
+fn App.trouble(_s: App, _f: app.call.Fault) { assert false }
+
+namespace app.system
+fn fixture() -> app.App {
+    let s = app.App {}
+    s.system.about.doc = .Some(app.help.Doc { subjects: [app.help.Subject { id: "one", image: .Some(app.help.Image { light: DAY, dark: NIGHT }) }] })
+    s.path = [.System { page: .Help { paper: .Subject { id: "one" } } }]
+    s
+}
+
+test "a delayed refusal cannot replace the newer day illustration after two theme changes" {
+    let s = fixture()
+    for step in 0..3 {
+        s.dark = step == 1
+        tend_shots(mut s)
+        provide { app.host.Reply(step) } { s.hear() }
+    }
+    assert s.asks.len() == 1 && s.system.about.main_shot.none.is_empty()
+    provide { app.host.Reply(3) } { s.hear() }
+    let log = std.sync.Shared.new_mutex<Vec<u64>>([])
+    defer std.sync.Shared.release_mutex<Vec<u64>>(move log)
+    provide { ui.Recording(log) } { phone_shots(mut s, 41) }
+    assert s.asks.is_empty() && s.todo.len() == 1 && s.system.about.main_shot.have.len() == 1
+    assert s.system.about.main_shot.have[0].id.raw == 17
+    let before = s.version
+    s.drawn()
+    assert s.version == before + 1 && s.todo.is_empty()
+}
+
+test "Help retries after returning to the page, never once per frame" {
+    let s = fixture()
+    for step in [5u64, 4, 3] {
+        tend_shots(mut s)
+        assert s.asks.len() == 1
+        provide { app.host.Reply(step) } { s.hear(); s.hear() }
+        assert s.asks.is_empty()
+        tend_shots(mut s)
+        assert s.asks.is_empty()
+        if step == 3 {
+            assert s.system.about.main_shot.none.is_empty()
+            assert s.system.about.main_shot.fresh.len() == 1
+        } else {
+            assert s.system.about.main_shot.none == [DAY]
+            assert s.system.about.main_shot.fresh.is_empty()
+        }
+        s.path = []
+        tend_shots(mut s)
+        assert s.system.about.main_shot.none.is_empty() && s.system.about.main_shot.fresh.is_empty()
+        s.path = [.System { page: .Help { paper: .Subject { id: "one" } } }]
+    }
+}
+
+test "a superseded decode is ignored without replacing a separate Help window's current request" {
+    let s = fixture()
+    s.system.about.window = true
+    s.system.about.over = [.Subject { id: "one" }]
+    tend_shots(mut s)
+    provide { app.host.Reply(3) } { s.hear() }
+    assert s.asks.len() == 2
+    // Both decoded results arrive after only the main page was left
+    // and reopened. That page has a new request for the identical URL.
+    s.path = []
+    tend_shots(mut s)
+    s.path = [.System { page: .Help { paper: .Subject { id: "one" } } }]
+    tend_shots(mut s)
+    provide { app.host.Reply(3) } { s.hear() }
+    assert s.system.about.window_shot.fresh.len() == 1
+    assert s.system.about.main_shot.fresh.is_empty() && s.asks.len() == 1
+    provide { app.host.Reply(3) } { s.hear() }
+    assert s.system.about.main_shot.fresh.len() == 1 && s.asks.is_empty()
+}

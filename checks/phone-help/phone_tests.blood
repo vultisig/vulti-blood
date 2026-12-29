@@ -34,6 +34,7 @@ pub enum Job { Shown }
 pub enum Work { Items { work: Job } }
 pub struct System { about: app.system.About = app.system.About {} }
 pub struct App {
+    version: u64 = 0, asks: Vec<Asked> = [], last_ask: u64 = 0
     system: System = System {}, open: Open = Open {}, path: Vec<Path> = []
     dark: bool = false, todo: Vec<Work> = []
 }
@@ -41,6 +42,8 @@ pub struct App {
 namespace app.system
 pub enum Page { Help { paper: Paper } }
 pub struct About {
+    window: bool = false, over: Vec<Paper> = []
+    main_shot_n: u64 = 0, window_shot_n: u64 = 0
     doc: Option<app.help.Doc> = .None
     main_shot: app.Pictures = app.Pictures {}
     window_shot: app.Pictures = app.Pictures {}

@@ -25,6 +25,8 @@ pub struct About {
     wide: f32 = 640.0
     over: Vec<Paper> = []
     /// The screenshot of the main window's page, and the help window's: each window has its own copy.
+    main_shot_n: u64 = 0
+    window_shot_n: u64 = 0
     main_shot: app.Pictures = app.Pictures {}
     window_shot: app.Pictures = app.Pictures {}
 }
