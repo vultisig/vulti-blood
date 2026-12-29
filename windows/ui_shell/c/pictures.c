@@ -130,9 +130,27 @@ int32_t vp_board(uint64_t *out, uint64_t one) {
     if (!open) return 0;
     SIZE_T n = 0; int32_t kind = 0; HANDLE h = on_board(CF_UNICODETEXT, &n);
     if (h) {
-        const wchar_t *w = GlobalLock(h); size_t k = 0; if (w) { while (k < n / 2 && w[k]) k++; int m = k && k < 1u << 20 ? WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, w, (int)k, NULL, 0, NULL, NULL) : 0;
-            uint8_t *b = m > 0 ? malloc((size_t)m) : NULL; if (b) { WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, w, (int)k, (char *)b, m, NULL, NULL); *out = given(b, (uint64_t)m, 0, 0); kind = *out ? 1 : 0; } GlobalUnlock(h); }
-    } else {
+        const wchar_t *w = GlobalLock(h);
+        if (w) {
+            // CF_UNICODETEXT includes its terminator. Bound the search even if
+            // another program supplied an oversized or malformed allocation.
+            size_t limit = min(n / sizeof(*w), 1u << 20), k = 0;
+            while (k < limit && w[k]) k++;
+            if (k && k < limit) {
+                int m = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, w, (int)k, NULL, 0, NULL, NULL);
+                uint8_t *b = m > 0 ? malloc((size_t)m) : NULL;
+                if (b) {
+                    if (WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, w, (int)k, (char *)b, m, NULL, NULL) == m) {
+                        *out = given(b, (uint64_t)m, 0, 0);
+                        if (*out) kind = 1;
+                    } else wiped(b, (size_t)m);
+                }
+            }
+            GlobalUnlock(h);
+        }
+    }
+    // An empty text slot may accompany a real image on the same clipboard.
+    if (!kind) {
         // A browser or editor may provide only its registered format.
         const wchar_t *names[] = {L"PNG", L"image/png", L"JFIF", L"image/jpeg", L"GIF", L"image/gif"};
         const size_t count = sizeof(names) / sizeof(names[0]);
