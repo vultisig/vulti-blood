@@ -1,0 +1,15 @@
+namespace mock
+test "Settings pages with a Back control keep its native material" {
+    assert has_page_bar(.Settings)
+    assert has_page_bar(.System { page: .Help { paper: .Docs } })
+    assert has_page_bar(.System { page: .BotAlways { member: "member" } })
+    assert has_page_bar(.System { page: .BotGrant { id: "id" } })
+    assert has_page_bar(.Sharing { page: .Backup })
+    assert has_page_bar(.Sharing { page: .Share })
+    assert has_page_bar(.Sharing { page: .ShareKind { kind: "file", member: "" } })
+    assert has_page_bar(.Sharing { page: .Member { id: "id" } })
+}
+test "standalone forms have no Back material" {
+    assert !has_page_bar(.System { page: .KeyForm { removing: 0 } })
+    assert !has_page_bar(.Sharing { page: .Rename })
+}

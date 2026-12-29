@@ -9,7 +9,21 @@ trap 'rm -rf "$out"' EXIT
 mkdir "$out/mock"
 cd "$out/mock"
 echo 'Package { name: "mock", src: ".", caps: [] }' > package.blood
-cp "$here/material_tests.blood" .
+cp "$here/material_tests.blood" "$here/pages_tests.blood" .
+# Use the actual page variants without importing the app or platform services.
+ui="$here/../../blood/ui_app"
+{
+    echo 'namespace mock.system'
+    sed -n '/^@derive(Eq) pub enum Paper /p' "$ui/screens/d_docs.blood"
+    sed -n '/^@derive(Eq) pub enum Page /p' "$ui/groups/system.blood"
+    for group in sharing items; do
+        echo "namespace mock.$group"
+        sed -n '/^@derive(Eq) pub enum Page /,/^}/p' "$ui/groups/$group.blood"
+    done
+    echo 'namespace mock'
+    sed -n '/^@derive(Eq) pub enum Page /,/^}/p' "$ui/state.blood" | sed 's/app\./mock./g'
+    sed -n '/^fn has_page_bar(/,/^}/p' "$ui/on_mac/native_bar.blood"
+} > pages.blood
 # Replace the runtime handles and C string literals at the binding boundary.
 {
     cat "$here/fake.blood"

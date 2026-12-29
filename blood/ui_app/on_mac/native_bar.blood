@@ -1,11 +1,28 @@
 // Shared by the AppKit and UIKit window callbacks only.
 namespace app
 
+/// The phone pushes Settings pages onto the stack. Only the standalone
+/// forms lack the Back control drawn by over(). Desktop sheets use the
+/// list bar underneath and never call this function.
+fn has_page_bar(last: Page) -> bool {
+    match last {
+        .System { page } => match page {
+            .Help { .. } | .BotAlways { .. } | .BotGrant { .. } => true,
+            .KeyForm { .. } => false,
+        },
+        .Sharing { page } => match page {
+            .Backup | .Share | .ShareKind { .. } | .Member { .. } => true,
+            .Rename => false,
+        },
+        _ => true,
+    }
+}
+
 /// The same choices as draw_detail, draw_file and draw_item. Only widths
 /// cross the native boundary, never a title, URL, entry or note.
 fn page_slots(s: App, mut v: ui.View<Msg>) -> Option<(f32, f32)> {
     let last = s.path[s.path.len() - 1]
-    if last is .System { .. } || last is .Sharing { .. } { return .None }
+    if !has_page_bar(last) { return .None }
     if last is .Items { page: .NewNote } {
         if s.items.note.text.is_none() { return .None }
         return .Some((0.0, 36.0))

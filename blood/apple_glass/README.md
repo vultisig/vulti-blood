@@ -3,6 +3,9 @@
 The Mac and iOS window callbacks place regular system glass behind the Lock,
 tools and Search controls in the vault list. Full pages reuse the same views
 for Back, Open site and Edit or More. A missing control releases its slot.
+On iPhone and iPad, Backup, Sharing, Help and helper permissions use
+the same Back material as Settings. Rename and the standalone key form
+omit it. On Mac the list toolbar remains behind the Settings sheet.
 Blood measures the localized labels, draws the content and owns
 the actions and accessibility tree. The package uses the existing Blood objc
 bindings and system frameworks. There are no new third-party runtime packages.
@@ -56,6 +59,7 @@ From the repository root, run `checks/apple-glass/test.sh [scratch-parent]` for 
 effect selection in debug and release. The check extracts both factories
 and substitutes Blood test bindings for Objective-C lookup and dispatch.
 It covers missing classes, selectors, allocation and layer failures, plus attachment to the wrong container.
+It also checks which Settings pages draw Back using the app's page types.
 
 Run `BLOOD_SRC=/path/to/apple-blood checks/apple-glass/feedback.sh` from
 the repository root. It checks the palette and hover and press styles
