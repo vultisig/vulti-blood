@@ -47,6 +47,7 @@ struct App {
     sheet: Sheet = .None
     sheet_no: u64 = 0
     items: Items = Items {}
+    sent: u64 = 0
     last_job: u64 = 0
     image: u64 = 0
     page: u64 = 0
@@ -224,7 +225,8 @@ test "a fresh two-finger gesture inside the image is required" {
 }
 
 @derive(Copy, Eq) enum Presence { Visible, Away }
-enum Msg { Unused }
+enum Msg { Unused, Items { msg: ItemMsg } }
+enum ItemMsg { PreviewTurn { key: str, forward: bool } }
 struct Rows { menu: Option<u64> = .None }
 struct Eye {}
 fn Eye.sheet(e: Eye) -> Option<u64> { .None }
@@ -437,4 +439,63 @@ test "gallery pinch requires a visible current image and leaves the bar outside 
         f.s.words.os = .Desktop
         assert !gallery_pinch_hit(f.s, scene, 100.0, 98.0)
     }
+}
+
+fn preview_keyboard(s: App, mut v: ui.View<Msg>) {
+    v.col("panel", ui.Box.fill()) { mut v =>
+        v.describe_dialog()
+        let (back, next) = preview_navigation(s)
+        preview_keys(s, mut v, back, next)
+    }
+}
+
+fn preview_message(mut s: App, move message: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    if message is .Items { msg: .PreviewTurn { key, forward } } {
+        s.sent += 1
+        preview_turn(mut s, key, forward)
+    }
+    move c
+}
+
+test "only exposed PDF pages take unmodified left and right" {
+    let s = model("sample.pdf")
+    phone_file(mut s)
+    let first = s.items.preview.key.clone()
+    preview_read(mut s, first.clone(), [1])
+    preview_pages(mut s, first, 3)
+    s.items.pictures.have = [Shown { key: first.clone(), id: 90 }]
+    let scene = ui.Scene.open<Msg>(64, 320.0, 400.0)
+    let host = ui.FakeShell {}
+    let left = ui.engine.HostEvent { kind: ui.engine.EV_KEY, mods: 0, a: 63234, b: 21, t_ns: 1 }
+    let right = ui.engine.HostEvent { a: 63235, b: 22, ..left }
+    for i in 0..8 {
+        s.covered = i == 0
+        s.menu = if i == 1 { 1 } else { 0 }
+        s.window = i != 2
+        s.screen = if i == 3 { .Locked } else { .Unlocked }
+        s.items.busy = i == 4
+        s.items.preview.kind = if i == 5 { .Text } else { .Pdf }
+        s.items.preview.zoom.scale = if i == 6 { 2.0 } else { 1.0 }
+        scene.invalidate()
+        let _ = scene.step_with(s, mut host, ui.OutlineText {}, preview_keyboard)
+        ui.android.route_text_with(mut scene, mut s, left, [], preview_keyboard, preview_message)
+        ui.android.route_text_with(mut scene, mut s, ui.engine.HostEvent { mods: 2, ..right }, [], preview_keyboard, preview_message)
+        assert s.sent == 0
+        ui.android.route_text_with(mut scene, mut s, right, [], preview_keyboard, preview_message)
+        if i < 7 { assert s.sent == 0 }
+    }
+    assert s.sent == 1 && s.items.preview.part == 1
+    let second = s.items.preview.key.clone()
+    preview_turn(mut s, first, true)
+    assert s.items.preview.key == second
+    scene.invalidate()
+    let _ = scene.step_with(s, mut host, ui.OutlineText {}, preview_keyboard)
+    ui.android.route_text_with(mut scene, mut s, right, [], preview_keyboard, preview_message)
+    assert s.sent == 1
+    no_picture(mut s, second)
+    scene.invalidate()
+    let _ = scene.step_with(s, mut host, ui.OutlineText {}, preview_keyboard)
+    ui.android.route_text_with(mut scene, mut s, left, [], preview_keyboard, preview_message)
+    assert s.sent == 2 && s.items.preview.part == 0
+    close_preview(mut s)
 }
