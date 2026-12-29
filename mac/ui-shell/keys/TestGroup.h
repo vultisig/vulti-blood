@@ -33,6 +33,35 @@ static BOOL VBTransferQuick(NSString *service, NSString *shared, NSString *keyGr
     NSData *check = CFBridgingRelease(back);
     return !rc && [source isEqualToData:check];
 }
+// Legacy 26.9 creates both colour markers before the first vault. Only
+// finish that pristine layout. A missing slot directory next to existing
+// vault data must still be rejected by the storage layer.
+static void VBPrepareEmptyHome(NSString *home, NSString *group) {
+    NSFileManager *fm = NSFileManager.defaultManager;
+    for (NSString *root in @[home, group]) {
+        NSArray *names = [fm contentsOfDirectoryAtPath:root error:nil];
+        if (!names) return;
+        for (NSString *name in @[@"vault.bin", @"slots", @"no-vault", @"blobs", @"quick.bin", @"front", @"main"])
+            if ([names containsObject:name]) return;
+        NSString *homes = [root stringByAppendingPathComponent:@"homes"];
+        if (![[fm attributesOfItemAtPath:homes error:nil].fileType isEqual:NSFileTypeDirectory]) return;
+        NSArray *dirs = [fm contentsOfDirectoryAtPath:homes error:nil];
+        if (dirs.count != 2 || ![dirs containsObject:@"0"] || ![dirs containsObject:@"moved"]) return;
+        if (![[fm attributesOfItemAtPath:[homes stringByAppendingPathComponent:@"moved"] error:nil].fileType isEqual:NSFileTypeRegular]) return;
+        NSString *zero = [homes stringByAppendingPathComponent:@"0"];
+        if (![[fm attributesOfItemAtPath:zero error:nil].fileType isEqual:NSFileTypeDirectory]) return;
+        if (![[fm contentsOfDirectoryAtPath:zero error:nil] isEqualToArray:@[@"home.json"]]) return;
+        NSString *meta = [zero stringByAppendingPathComponent:@"home.json"];
+        NSDictionary *attrs = [fm attributesOfItemAtPath:meta error:nil];
+        if (![attrs.fileType isEqual:NSFileTypeRegular] || attrs.fileSize > 1024) return;
+        NSData *data = [NSData dataWithContentsOfFile:meta];
+        id obj = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+        if (![obj isKindOfClass:NSDictionary.class] || ![obj[@"v"] isEqual:@1] ||
+            ![obj[@"colour"] isKindOfClass:NSString.class]) return;
+    }
+    [fm createDirectoryAtPath:[home stringByAppendingPathComponent:@"homes/0/slots"]
+       withIntermediateDirectories:NO attributes:@{NSFilePosixPermissions:@0700} error:nil];
+}
 static NSString *VBUpgradeGroup(NSString *home) {
 #if TARGET_OS_OSX
     NSString *identifier = @"org.vulti.blood.lab", *service = identifier;
@@ -61,6 +90,7 @@ static NSString *VBUpgradeGroup(NSString *home) {
     if (numbered) {
         for (NSString *root in @[home, dest])
             if (![fm fileExistsAtPath:[root stringByAppendingPathComponent:@"homes"]]) return nil;
+        VBPrepareEmptyHome(home, dest);
         return dest;
     }
     if ([fm fileExistsAtPath:[dest stringByAppendingPathComponent:@"front"]]) return nil;
