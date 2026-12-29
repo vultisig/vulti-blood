@@ -77,6 +77,11 @@ directories.
 
 Run `android/ui_shell/tests/background.sh [scratch-parent]` to check background locking with synthetic worker and app state. Pairing, sharing, sync or a pending prompt can defer locking. If the last exception clears in the background, the same event applies the usual lock or cleanup. Returning first cancels only the deferral. A Lock already queued behind a save stays queued.
 
+Run `sh android/ui_shell/tests/focus.sh "$W" [scratch-parent]` to compare
+the programmatic focus paths for wrapped phone views and the desktop with
+the toolkit’s view keys. Check Search and Next in the app itself, including
+when a status notice is visible.
+
 Run `sh android/ui_shell/tests/sheet-layout.sh [scratch-parent]` to check
 AutoFill geometry and scroll keys. On device, open the keyboard in split
 screen and verify that long results scroll, action buttons stay reachable
