@@ -1454,3 +1454,25 @@ cases cover actual worker threads on a one-byte pump, a blocked writer
 and waiting reader on cancellation, and rollback when thread creation
 is denied.
 The combined source graph passed with the vendored bquic owners.
+
+## Established app session adapter
+
+Established.open wraps one already admitted stream before either side
+has sent its first app frame. The app owns this value and serializes
+calls. send and next require the correct session ID, host flag and
+next frame number. A refused send or empty poll leaves its counter
+unchanged. over checks for a final status without consuming buffered
+frames. way reads the current direct or relay flag on a live binding.
+Explicit abort ends polling immediately. Close joins the app workers
+and clears any retained frame and session identifier.
+
+The opt-in --server check now compares the four method signatures
+against the current app Link declaration. A paired test supplies two
+established app handles and transfers their synthetic data over small
+pump batches. It exercises wrong IDs and sides, duplicate and skipped
+numbers, live path updates, a reply and EOF after outstanding frames.
+It does not implement discovery, negotiation, transport selection or
+the other Link methods. No app or Road provider changes are applied.
+
+Patched Linux Blood 0.0.25 passed 13/13 worker cases in both native
+modes and checked the combined source graph against vendored bquic.
