@@ -83,3 +83,31 @@ test "camera replies and frames require an owner and a complete payload" {
     assert frame_ticket(f) == 4294967303
     assert frame_ticket(f[0..20]) == 0
 }
+
+test "a camera that opens after permission still gets the cached surface position" {
+    let a = ui_shell.camera.of_the_phone(7)
+    let b = ui_shell.camera.of_the_phone(4294967303)
+    let slot = ui.engine.SurfacePlacement {
+        rect: ui.Rect { x: 5.0, y: 2.0, w: 120.0, h: 200.0 }
+        visible: true, leaving: false, radii: ui.CornerRadii { tl: 2.5 }
+    }
+    let pending = preview_slot(.None, .Some(slot))
+    assert placement(.None, pending).is_empty()
+    let opened = preview_slot(.Some(a), .Some(slot))
+    let first = placement(pending, opened)
+    assert first.len() == 28 && len4(first, 4) == 7
+    assert len4(first, 8) == 80 && len4(first, 12) == 32 && len4(first, 16) == 1920
+    assert len4(first, 20) == 3200 && len4(first, 24) == 40
+    assert placement(opened, opened).is_empty()
+    let next = preview_slot(.Some(b), .Some(slot))
+    let again = placement(opened, next)
+    assert len4(again, 0) == 1 && len4(again, 4) == 7 && len4(again, 16) == 1920
+    slot.radii.tl = 7.0
+    assert len4(placement(next, preview_slot(.Some(b), .Some(slot))), 24) == 112
+    slot.leaving = true
+    let hide = placement(next, preview_slot(.Some(b), .Some(slot)))
+    assert hide.len() == 28 && len4(hide, 0) == 1 && len4(hide, 16) == 0
+    slot.leaving = false
+    slot.visible = false
+    assert preview_slot(.Some(a), .Some(slot)).is_none()
+}

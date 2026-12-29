@@ -9,8 +9,19 @@ cd "$tmp"
 echo 'Package { name: "app", src: ".", caps: [] }' > package.blood
 {
     echo 'namespace app'
-    sed -n '/^pub struct Desk /,/^fn frame_ticket(/{ /^fn frame_ticket(/!p; }; /^fn frame_ticket(/,/^}/p; /^fn ticket_reply(/,/^}/p; /^fn len4(/p; /^fn reply_head(/,/^}/p; /^fn argb_over_white(/,/^}/p; /^fn pixel_reply(/,/^}/p; /^fn photo_reply(/,/^}/p; /^fn answered(/,/^}/p' "$here/../phone.blood"
+    sed -n '/^pub struct Desk /,/^fn frame_ticket(/{ /^fn frame_ticket(/!p; }; /^fn frame_ticket(/,/^}/p; /^fn ticket_reply(/,/^}/p; /^fn len4(/p; /^fn big(/p; /^fn big4(/p; /^fn reply_head(/,/^}/p; /^fn argb_over_white(/,/^}/p; /^fn pixel_reply(/,/^}/p; /^fn photo_reply(/,/^}/p; /^fn answered(/,/^}/p' "$here/../phone.blood"
+    echo '@derive(Copy, Eq)'
+    sed -n '/^pub struct PreviewSlot /,/^fn placement(/{ /^fn placement(/!p; }; /^fn placement(/,/^}/p' "$here/../phone.blood"
 } > decode.blood
+cat > geometry.blood <<'BLOOD'
+namespace ui
+@derive(Copy, Eq) pub struct Rect { x: f32, y: f32, w: f32, h: f32 }
+@derive(Copy, Eq) pub struct CornerRadii { tl: f32 }
+BLOOD
+cat > surface.blood <<'BLOOD'
+namespace ui.engine
+@derive(Copy) pub struct SurfacePlacement { rect: ui.Rect, radii: ui.CornerRadii, visible: bool, leaving: bool }
+BLOOD
 cat > picture.blood <<'BLOOD'
 namespace ui_shell.picture
 pub struct Pixels { width: u64, height: u64, rgba: Vec<u8> }

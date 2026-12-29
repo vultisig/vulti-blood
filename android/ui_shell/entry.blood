@@ -9,7 +9,7 @@ namespace app
 /// `said`: a message came, and a round of work follows it. `sized`: the room is another.
 /// `woken`: when the view will be told to look again, in milliseconds since the phone started; 0: it was not asked. `touched`: when a person last
 /// did something, by the same clock. `lit`: the screen was asked to stay on. `eye`: where the camera's picture was put last. `presence`: whether leaving the app still needs to lock it.
-struct Front { s: App, said: bool = false, sized: bool = false, woken: u64 = 0, touched: u64 = 0, lit: bool = false, eye: Option<ui.Rect> = .None, presence: Presence = .Visible, edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0, finger: Option<Finger> = .None, paste: Option<PasteOffer> = .None, had: Option<Had> = .None, back: Option<ui.Id> = .None }
+struct Front { s: App, said: bool = false, sized: bool = false, woken: u64 = 0, touched: u64 = 0, lit: bool = false, eye: Option<app.phone.PreviewSlot> = .None, presence: Presence = .Visible, edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0, finger: Option<Finger> = .None, paste: Option<PasteOffer> = .None, had: Option<Had> = .None, back: Option<ui.Id> = .None }
 /// What had the keys as the finger came down, and what the keyboard was open for. A press takes the keys at once; one that turns into a scroll gives them back.
 @derive(Copy) struct Had { focus: ui.Id, typing: u32 }
 /// A finger that is down and has not moved: where, and since when.
@@ -315,8 +315,9 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
     let r = d.view.requests(if d.front.had is .Some(x) { x.typing } else { typing_now(d) }, false)
     d.view.copied(h)
     if ev.kind == ui.engine.EV_TICK {
-        let (at, round): (Option<ui.Rect>, f32) = match d.view.inner.window.surface(app.host.CAMERA_SLOT) { .Some(p) => if p.visible && !p.leaving { (.Some(p.rect), p.radii.tl) } else { (.None, 0.0) }, .None => (.None, 0.0) }
-        if at != d.front.eye { d.front.eye = at; app.phone.place(if at is .Some(r) { .Some((r, round)) } else { .None }) }
+        let camera = d.front.s.items.eye.camera
+        let slot = d.view.inner.window.surface(app.host.CAMERA_SLOT)
+        app.phone.place(mut d.front.eye, camera, slot)
     }
     if d.front.presence == .Visible && (d.front.finger.is_some() || d.front.back.is_some() || d.front.said || d.front.sized || !d.front.s.todo.is_empty() || d.front.s.rang) { r = r | ui.android.REQ_WANTS_FRAME }
     // Answers ring. What does not is looked at now and then, and nothing else wakes a phone on which nothing moves.

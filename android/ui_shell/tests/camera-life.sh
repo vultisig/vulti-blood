@@ -29,7 +29,22 @@ JAVA
 sed -n '/^    boolean cameraVisible(/p' "$src/Main.java" >>Test.java
 cat >>Test.java <<'JAVA'
 }
+class FrameLayout {
+    static class LayoutParams {
+        int leftMargin, topMargin, width, height;
+        LayoutParams(int w, int h) { width=w; height=h; }
+    }
+}
 class Eye {
+    static class View {
+        FrameLayout.LayoutParams bounds;
+        int alpha, outlines;
+        void setLayoutParams(FrameLayout.LayoutParams p) { bounds=p; }
+        void invalidateOutline() { outlines++; }
+        void setAlpha(int a) { alpha=a; }
+    }
+    final View view = new View();
+    float radius;
     static int opened;
     static void open(Main m, long ticket, Came c) { opened++; now = new Eye(ticket, c); c.with(Phone.CAMERA_IS); }
     final Main main = new Main();
@@ -37,7 +52,7 @@ class Eye {
     Eye(long ticket, Came callback) { this.ticket=ticket; came=callback; streaming=true; }
     private void end() { over=true; if (now == this) now=null; }
 JAVA
-sed -n '/^    private volatile boolean streaming;/p; /^    static boolean current(long /,/^    }/p; /^    static void stop(Main /,/^    }/p; /^    private final long ticket;/p; /^    static void stop(long /,/^    }/p; /^    private void put(Image /,/^    }/p; /^    interface Came /p; /^    private volatile boolean over;/p; /^    private boolean told;/p; /^    private static volatile Eye now;/p; /^    private static byte\[\] last;/p; /^    private void tell(/p; /^    private void publish(/,/^    }/p' "$src/Eye.java" >>Test.java
+sed -n '/^    static void place(long /,/^    }/p; /^    private volatile boolean streaming;/p; /^    static boolean current(long /,/^    }/p; /^    static void stop(Main /,/^    }/p; /^    private final long ticket;/p; /^    static void stop(long /,/^    }/p; /^    private void put(Image /,/^    }/p; /^    interface Came /p; /^    private volatile boolean over;/p; /^    private boolean told;/p; /^    private static volatile Eye now;/p; /^    private static byte\[\] last;/p; /^    private void tell(/p; /^    private void publish(/,/^    }/p' "$src/Eye.java" >>Test.java
 cat >>Test.java <<'JAVA'
     static void frames() {
         byte[] first = {1}, next = {2}, stale = {3}, late = {4};
@@ -49,6 +64,16 @@ cat >>Test.java <<'JAVA'
         Eye after=now=new Eye(4294967303L, b -> replies[0]++);
         before.publish(stale);
         assert stale[0]==0 && next==last && next[0]==2;
+        place(7, 1, 2, 3, 4, 5f);
+        assert after.view.bounds == null && after.view.alpha == 0;
+        place(4294967303L, 10, 12, 240, 400, 5f);
+        assert after.view.alpha == 1 && after.view.outlines == 1 && after.radius == 5f;
+        assert after.view.bounds.leftMargin == 10 && after.view.bounds.topMargin == 12;
+        assert after.view.bounds.width == 240 && after.view.bounds.height == 400;
+        place(7, 0, 0, 0, 0, 0f);
+        assert after.view.alpha == 1;
+        place(4294967303L, 0, 0, 0, 0, 0f);
+        assert after.view.alpha == 0;
         stop(before.main);
         assert current(4294967303L) && !current(7);
         stop(7);
