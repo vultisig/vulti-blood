@@ -2,6 +2,23 @@
 
 The host checks at app commit `bb473657` used Android toolkit `4e5b53af`, Blood 0.0.25 from `f81cf33e`, std store `e480e909` and OpenJDK 21.0.13. These are component checks with synthetic input. No signing, installation, vault or device was involved.
 
+## Deferred keyboard and touch feedback
+
+With the visibility checks in Phone.java and Android toolkit
+`8b779f47`, SDK 36 produced a 222,700-byte phone DEX, up 216 bytes.
+English and German resources with the manifest stayed at 84,743 bytes.
+Wear preview sizes stayed at 102,528 and 895 bytes. All 45 form checks,
+nine JNI registrations and six callback descriptors passed. The
+132-entry synthetic ZIP passed 16 KiB alignment and content checks
+with a 3,176-byte test library.
+
+Both the keyboard and feedback recordings reproduced a stale request
+after stop and resume on the same Activity before the fix. After it,
+`tests/keyboard.sh` passed a repeated field tap and twelve stale or
+unnecessary requests. `tests/feedback.sh` passed two Blood tests and
+60 callbacks. `tests/awake.sh` passed two Blood tests and its window
+recording. Physical keyboard, IME and vibration checks remain open.
+
 ## Android default-network callback
 
 At `94efe4e6`, SDK 36 produced a 222,484-byte phone DEX, up 740 bytes
