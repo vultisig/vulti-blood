@@ -13,7 +13,7 @@ struct Front { s: App, said: bool = false, sized: bool = false, woken: u64 = 0, 
 /// What had the keys as the finger came down, and what the keyboard was open for. A press takes the keys at once; one that turns into a scroll gives them back.
 @derive(Copy) struct Had { focus: ui.Id, typing: u32 }
 /// A finger that is down and has not moved: where, and since when.
-@derive(Copy) struct Finger { a: i32, b: i32, since: u64 }
+@derive(Copy) struct Finger { a: i32, b: i32, since: u64, owner: Option<(u64, u64)> = .None }
 /// `ViewConfiguration.getLongPressTimeout`
 const HOLD_MS: u64 = 400
 struct Droid { front: Front, view: ui.android.Surface<Msg>, kept: u64, layout_pending: bool = false }
@@ -192,12 +192,29 @@ fn hear(mut k: Kept, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) -
 /// What the keyboard is for: the toolkit's own fields say it themselves; those that `fields.blood` makes out of what is typed are plain ones.
 fn typing_now(d: Droid) -> u32 { let own = d.view.typing(); if own != ui.android.TYPING_NONE { own } else if d.front.s.items.typing.is_some() { ui.android.TYPING_TEXT } else { own } }
 
-/// A finger was held on something: what a mouse's right button does. Where that opened a menu, the finger's own press is given up, and the phone ticks.
+// Remember the original control. A fresh row can occupy the same point
+// after an asynchronous list update, even under a stationary finger.
+fn finger_at(d: Droid, a: i32, b: i32, since: u64) -> Finger {
+    let owner: Option<(u64, u64)> = if d.view.inner.window.pick(.Control, a.to_f32() / 16.0, b.to_f32() / 16.0) is .Some(hit) {
+        .Some((hit.target.owner.key, hit.target.owner.gen))
+    } else { .None }
+    Finger { a, b, since, owner }
+}
+
 fn held(mut d: Droid, at: Finger, now: u64) needs { app.phone.Java, ui.WindowHost } {
-    if d.front.s.items.rows.menu.is_some() { return }
+    if d.front.presence != .Visible || d.front.paste.is_some() || d.front.s.items.rows.menu.is_some() { return }
+    let .Some((key, generation)) = at.owner else { return }
+    let .Some(hit) = d.view.inner.window.pick(.Control, at.a.to_f32() / 16.0, at.b.to_f32() / 16.0) else { return }
+    if hit.target.owner.key != key || hit.target.owner.gen != generation { return }
     if offer_paste(mut d, at) { app.phone.tick_felt(); return }
-    let right = 1u32 << ui.engine.BUTTON_SHIFT
-    for kind in [ui.engine.EV_DOWN, ui.engine.EV_UP] { ui.android.route_text_with(mut d.view.inner.window, mut d.front, ui.engine.HostEvent { kind, mods: right, a: at.a, b: at.b, t_ns: now }, [], picture_of, heard) }
+    if !d.front.s.row_accessible() { return }
+    // Invoke only a row with a menu action. An ordinary control gets
+    // no extra pointer events while waiting for the original release.
+    let e = ui.engine.HostEvent {
+        kind: ui.engine.EV_A11Y_ACTION, mods: ui.engine.A11Y_ACT_SHOW_MENU
+        a: key.to_u32().to_i32(), b: (key >> 32u64).to_u32().to_i32(), t_ns: now
+    }
+    ui.android.route_text_with(mut d.view.inner.window, mut d.front, e, [], picture_of, heard)
     if d.front.s.items.rows.menu.is_none() { return }
     ui.android.route_text_with(mut d.view.inner.window, mut d.front, ui.engine.HostEvent { kind: ui.engine.EV_BLUR, mods: ui.engine.BLUR_POINTER, a: 0, b: 0, t_ns: now }, [], picture_of, heard)
     app.phone.tick_felt()
@@ -358,7 +375,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
                 // An open menu stays where it opened.
                 if d.front.s.menu == 0 && d.front.s.items.rows.menu.is_none() { d.front.s.position_menu(ev.a.to_f32() / 16.0 - d.front.edge.left, ev.b.to_f32() / 16.0 - d.front.edge.top) }
                 d.front.had = .Some(Had { focus: d.view.inner.window.eph.focus, typing: typing_now(d) })
-                d.front.finger = .Some(Finger { a: ev.a, b: ev.b, since: app.phone.since_start_ms() })
+                d.front.finger = .Some(finger_at(d, ev.a, ev.b, app.phone.since_start_ms()))
             } else if ev.kind == ui.engine.EV_UP || ev.kind == ui.engine.EV_MOVE || ev.kind == ui.engine.EV_SCROLL || ev.kind == ui.engine.EV_BLUR || ev.kind == ui.android.EV_PINCH { d.front.finger = .None }
             if ev.kind == ui.android.EV_PINCH && (d.front.s.sheet is .Items { sheet: .Gallery { .. } } || !d.front.s.items.preview.key.is_empty()) {
                 if preview_pinch(mut d.front, d.view.inner.window, ev, text) { d.view.inner.window.invalidate() }
