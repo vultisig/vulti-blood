@@ -18,6 +18,7 @@ P
 # Shared screens with Android layout, touch targets and Back (decision 61).
 patch -d "$to/app" -p1 -s < "$here/phone.patch"
 patch -d "$to/app" -p1 -s -F0 < "$here/preview.patch"
+patch -d "$to/app" -p1 -s -F0 < "$here/preview-crawl.patch"
 patch -d "$to/app" -p1 -s -F0 < "$here/scan-paste.patch"
 patch -d "$to/app" -p1 -s -F0 < "$here/licence.patch"
 cp "$here/preview.blood" "$here/paste.blood" "$here/licence.blood" "$to/app/screens/"
