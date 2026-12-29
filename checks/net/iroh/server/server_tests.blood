@@ -443,3 +443,76 @@ test "aborting the frame port clears queued work without losing its node" {
         assert hub.close()
     }
 }
+
+test "the app session owns two real workers across a one byte pump and joins on shutdown" {
+    provide { std.sys.Host, std.sys.Threads.Live } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 1, per_stream: 1, total: 1, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let node = iroh_node.start(1)
+            let b = iroh_node.app_open()
+            defer iroh_node.app_close(b)
+            let h = iroh_node.app_attach(b, node)
+            let .Some(p) = hub.pump(node) else { assert false; return }
+            let .Some(id) = node.reserve_incoming(.Sync) else { assert false; return }
+            assert p.register(id) && id.offer_incoming()
+            let conn = iroh_node.app_accept(b, h, 1)
+            let .Some(s) = FrameSession.open(hub, b, conn, 2) else { assert false; return }
+            assert s.next().is_none() && !s.done()
+            assert s.send([2u8, 3]) == .Queued
+            s.finish()
+            let bytes: Vec<u8> = []
+            for _ in 0..6 {
+                let .Send { batch } = p.next_work(1, 3_000_000_000) else { break }
+                bytes.push_bytes(batch.data)
+                if !p.complete(batch, 1) { break }
+            }
+            assert bytes == [0, 0, 0, 2, 2, 3] && p.next_work(1, 3_000_000_000) is .Finish { .. }
+            for byte in [0u8, 0, 0, 1, 7] {
+                assert p.receive(id, [byte], 3_000_000_000) == .Accepted
+            }
+            assert p.eof(id)
+            let until = std.sys.Clock.now().saturating_add(3_000_000_000)
+            while !s.done() && std.sys.Clock.now() < until { std.sys.Clock.sleep(std.time.nanos(100_000)) }
+            let ready = s.done()
+            let reply = s.next()
+            let ended = s.next()
+            let clean = s.close()
+            assert ready && clean && ended is .Some(.End)
+            let .Some(.Frame { bytes: data }) = reply else { assert false; return }
+            assert data == [7] && !p.registered(id) && node.live()
+
+            let .Some(second) = node.reserve_incoming(.Qr) else { assert false; return }
+            assert p.register(second) && second.offer_incoming()
+            let handle = iroh_node.app_accept(b, h, 0)
+            let .Some(other) = FrameSession.open(hub, b, handle, 1) else { assert false; return }
+            assert other.send([9u8]) == .Queued
+            let work = p.next_work(1, 3_000_000_000)
+            other.abort()
+            let drained = other.close()
+            assert !drained && work is .Send { .. } && !p.registered(second) && node.live()
+        }
+        assert hub.close()
+    }
+}
+
+test "a denied app worker launch returns the stream slot" {
+    provide { std.sys.Host, std.sys.Threads.Denied } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 1, per_stream: 1, total: 1, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let node = iroh_node.start(1)
+            let b = iroh_node.app_open()
+            defer iroh_node.app_close(b)
+            let h = iroh_node.app_attach(b, node)
+            let .Some(p) = hub.pump(node) else { assert false; return }
+            let .Some(id) = node.reserve_incoming(.Qr) else { assert false; return }
+            assert p.register(id) && id.offer_incoming()
+            let conn = iroh_node.app_accept(b, h, 0)
+            match move FrameSession.open(hub, b, conn, 1) {
+                .Some(s) => { let _ = s.close(); assert false },
+                .None => {},
+            }
+            assert iroh_node.app_stream(b, conn).is_none() && !p.registered(id) && node.live()
+        }
+        assert hub.close()
+    }
+}
