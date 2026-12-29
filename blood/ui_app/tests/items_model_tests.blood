@@ -103,6 +103,37 @@ test "malformed UTF-8 at a preview boundary still uses replacement characters" {
     assert app.b.head_of(data).ends_with("x�\n…")
 }
 
+test "text previews respect explicit Unicode byte order marks without guessing unmarked encodings" {
+    assert app.b.head_of([0xff,0xfe, 65,0, 13,0, 10,0, 0x3d,0xd8, 0x33,0xdc]) == "A\n🐳"
+    assert app.b.head_of([0xfe,0xff, 0,65, 0,13, 0,10, 0xd8,0x3d, 0xdc,0x33]) == "A\n🐳"
+    assert app.b.head_of([0xef,0xbb,0xbf, 65]) == "A"
+    assert app.b.head_of([0xff,0xfe]) == "" && app.b.head_of([0xfe,0xff]) == ""
+    assert app.b.head_of([65,0,66]) == "A\0B"
+    assert app.b.head_of([0xff,0xfe, 65,0, 66]) == "A�"
+    assert app.b.head_of([0xfe,0xff, 0xdc,0, 0xd8,0, 0,65]) == "��A"
+    assert app.b.head_of([0xff,0xfe,0,0, 65,0,0,0]) == "��\0\0A\0\0\0"
+}
+
+test "UTF-16 file previews count the mark and stop before a split surrogate pair" {
+    let data: Vec<u8> = [0xff,0xfe]
+    for _ in 0..2046 { data.push(65); data.push(0) }
+    data.push_bytes([0x3d,0xd8])
+    assert data.len() == app.b.PEEK_BYTES
+    assert app.b.head_of(data).ends_with("A�")
+    data.push(0x33)
+    assert app.b.head_of(data).ends_with("A�\n…")
+    data.push(0xdc)
+    let prefix = std.text.repeat("A", 2046)
+    assert app.b.head_of(data) == "$prefix\n…"
+    data[4095] = 0
+    assert app.b.head_of(data) == "$prefix=\n…"
+    data[4092] = 0x3d
+    data[4093] = 0xd8
+    data[4094] = 0x33
+    data[4095] = 0xdc
+    assert app.b.head_of(data).ends_with("A🐳\n…")
+}
+
 test "a JPEG keeps its pixels and its colour profile, and no metadata" {
     let j: Vec<u8> = [0xFF, 0xD8, 0xFF, 0xE0, 0, 4, 1, 2, 0xFF, 0xE1, 0, 6, 69, 120, 105, 102, 0xFF, 0xFE, 0, 3, 9, 0xFF, 0xDB, 0, 3, 7, 0xFF, 0xDA, 0, 2, 5, 5, 0xFF, 0xD9]
     assert (app.b.strip(j) ?? []) == [0xFF, 0xD8, 0xFF, 0xE0, 0, 4, 1, 2, 0xFF, 0xDB, 0, 3, 7, 0xFF, 0xDA, 0, 2, 5, 5, 0xFF, 0xD9]
