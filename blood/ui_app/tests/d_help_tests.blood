@@ -86,6 +86,26 @@ test "a help sheet at every size of the window: its button in sight, Esc keeps t
     assert std.text.join(wrong, "\n") == ""
 }
 
+test "desktop first launch shows both opening captions above the fixed button" {
+    for os in [app.os.Os.Linux, .Windows] {
+        let s = app.App.new(app.words.Words.english())
+        s.words.os = os
+        s.screen = .Locked
+        s.system.help.known = true
+        let w = app.walk.Walk.new(move s, "")
+        w.resize(640.0, 760.0)
+        let topic = app.system.Topic.HowItWorks
+        w.send(.System { msg: .Help { topic } })
+        w.draw()
+        let .Some(button) = w.frame("Got it") else { assert false; return }
+        let all = topic.panels(w.s.words)
+        for i in 0..2 {
+            let .Some(line) = w.frame(all[i].0) else { assert false; return }
+            assert line.h > 0.0 && line.y + line.h <= button.y - 16.0
+        }
+    }
+}
+
 test "the two sheets that show themselves do so once, and never over something else; what was read is kept" {
     provide { std.sys.Host, std.os.Libc } {
         let dir = std.r#test.TempDir.with_prefix("help")?
