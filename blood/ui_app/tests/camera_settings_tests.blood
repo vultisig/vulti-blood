@@ -47,3 +47,27 @@ test "Camera settings ignores stale, covered, hidden and undenied scanner taps" 
     app.items.on(mut s, .CameraSettings { turn: 0 }, mut c)
     assert s.todo.is_empty()
 }
+
+test "A failed Windows settings launch leaves the denied scanner ready for another tap" {
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    for os in [app.os.Os.Android, .Ios, .Mac, .Windows, .Linux] {
+        let s = App.new(app.words.Words.english())
+        s.words.os = os
+        s.screen = .Scanning
+        s.items.eye.to = .Way
+        s.items.eye.turn = 7
+        s.items.eye.no = .NotAllowed
+        provide { app.host.Quiet } {
+            open_camera_settings(mut s, 6)
+            assert s.error.is_empty()
+            open_camera_settings(mut s, 7)
+        }
+        if os != .Windows { assert s.error.is_empty(); continue }
+        assert s.error == "Open Camera Settings — Failed" && !s.camera_settings_live(7)
+        s.error = ""
+        assert s.camera_settings_live(7)
+        provide { app.host.Told(table) } { open_camera_settings(mut s, 7) }
+        assert s.error.is_empty() && s.camera_settings_live(7)
+    }
+}
