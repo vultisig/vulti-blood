@@ -17,8 +17,9 @@ import java.util.concurrent.CountDownLatch;
 class Phone {
 JAVA
 sed -n '/^    static final int RANG =/p; /^    private static .*\(read(byte\|wipe(byte\|bytes(String\)/p; /^    private static byte\[\] frame(/,/^    }/p; /^    static String\[\] parts(/,/^    }/p; /^    private static final class CardRead/,/^    static boolean checked(/{ /^    static boolean checked(/!p; }' "$src/Phone.java" >> Cards.java
-sed -n '/^    private static byte\[\] yes(/p; /^    private static .*byte\[\] links;/p; /^    private static synchronized byte\[\] appLinks(/,/^    }/p' "$src/Phone.java" >> Cards.java
+sed -n '/^    private static volatile FillActivity over;/p; /^    static boolean current(FillActivity /p; /^    private static byte\[\] yes(/p; /^    private static .*byte\[\] links;/p; /^    private static synchronized byte\[\] appLinks(/,/^    }/p' "$src/Phone.java" >> Cards.java
 cat >>Cards.java <<'JAVA'
+    static void own(FillActivity a) { over = a; }
     static byte[] linksCall(byte[] a) {
         final int LINKS = 1;
         switch (LINKS) {
@@ -100,19 +101,21 @@ class FillActivity {
     Intent intent = new Intent();
     Form form;
     static final int RESULT_OK = 1;
-    boolean done, result;
+    boolean done, result, destroyed, delayed;
+    Runnable waiting;
     Intent getIntent() { return intent; }
     static final String CARDS = "cards";
     String[] asks() { throw new AssertionError(); }
     void finish() { done = true; }
     boolean isFinishing() { return done; }
-    void runOnUiThread(Runnable r) { r.run(); }
+    boolean isDestroyed() { return destroyed; }
+    void runOnUiThread(Runnable r) { if (delayed) waiting = r; else r.run(); }
     void setResult(int code, Intent i) { result = code == RESULT_OK; }
 JAVA
 sed -n '/^    private boolean cards(/p; /^    private boolean cardForm(/,/^    }/p; /^    private void carded(/,/^    }/p' "$src/FillActivity.java" >>Cards.java
 echo '    void start() {' >>Cards.java
 sed -n '/^        if (cards() ?/p' "$src/FillActivity.java" >>Cards.java
-echo '        if (isFinishing()) return;' >>Cards.java
+echo '        if (isFinishing()) return; Phone.own(this);' >>Cards.java
 sed -n '/^        if (cards()) { Phone.beside/p' "$src/FillActivity.java" >>Cards.java
 cat >>Cards.java <<'JAVA'
     }
@@ -134,6 +137,19 @@ cat >>Cards.java <<'JAVA'
             c.start();
             assert c.done && c.result == (test == 4);
             assert v.events == (test == 4 ? 1 : 0);
+        }
+        for (String mode : List.of("current", "closed", "destroyed", "replaced")) {
+            FillActivity a = new FillActivity();
+            a.intent.form = new AssistStructure();
+            a.intent.form.card = true;
+            a.delayed = true;
+            a.start();
+            assert a.waiting != null && !a.done && !a.result;
+            if (mode.equals("closed")) a.finish();
+            if (mode.equals("destroyed")) a.destroyed = true;
+            if (mode.equals("replaced")) Phone.own(new FillActivity());
+            a.waiting.run();
+            assert a.done && a.result == mode.equals("current") : mode;
         }
         v.stall = true;
         assert Phone.cards(true).length == 0;

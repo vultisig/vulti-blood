@@ -131,7 +131,7 @@ public class FillActivity extends Activity {
 
     /** Of each its name, number, expiry, code and holder, out of the open vault; there may be none any more. */
     private void carded(String[] a) {
-        if (isFinishing() || form == null) return;
+        if (!Phone.current(this) || form == null) return;
         FillResponse.Builder r = new FillResponse.Builder();
         boolean any = false;
         for (int i = 0; i + 5 <= a.length; i += 5) { Dataset d = Fill.card(this, form, a[i], a[i + 1], a[i + 2], a[i + 3], a[i + 4]); if (d != null) { r.addDataset(d); any = true; } }
