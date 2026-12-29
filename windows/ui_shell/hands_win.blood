@@ -23,11 +23,11 @@ const HANDS: u64 = 3
 pub const FROM: u64 = 1 << 41
 
 pub fn is_ours(j: ui_shell.jobs.Job) -> bool {
-    app.folder_desktop.handles(j) || j is .Code { .. } || j is .Pixels { .. } || j is .Page { .. } || j is .Photo { .. } || j is .Read { .. } || j is .Png { .. } || j is .Jpeg { .. } || j is .Fetch { .. } || j is .BreachRange { .. } || j is .Camera || j is .Join { .. } || j is .CameraStop { .. }
+    j is .Trash { .. } || app.folder_desktop.handles(j) || j is .Code { .. } || j is .Pixels { .. } || j is .Page { .. } || j is .Photo { .. } || j is .Read { .. } || j is .Png { .. } || j is .Jpeg { .. } || j is .Fetch { .. } || j is .BreachRange { .. } || j is .Camera || j is .Join { .. } || j is .CameraStop { .. }
 }
 
 pub struct Hands { line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.Shared<std.sync.Mutex<Desk>>, eye: std.sync.Shared<std.sync.Mutex<app.camera_win.Seen>>, all: Vec<std.sys.Thread<()>> }
-pub fn begin(bell: i32) -> Hands needs { std.sys.Fs, std.sys.Threads, std.os.Libc, std.sys.Clock, app.device.Codecs, app.camera_win.Mf, app.wifi_win.Wlan } {
+pub fn begin(bell: i32) -> Hands needs { app.host.Win32, std.sys.Fs, std.sys.Threads, std.os.Libc, std.sys.Clock, app.device.Codecs, app.camera_win.Mf, app.wifi_win.Wlan } {
     let line = std.sync.Shared.new<std.sync.Channel<Asked>>(std.sync.Channel.new<Asked>(0))
     let desk = std.sync.Shared.new_mutex<Desk>(Desk {})
     let eye = std.sync.Shared.new_mutex<app.camera_win.Seen>(app.camera_win.Seen.new())
@@ -123,7 +123,7 @@ fn claim(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, stop: bool) -> boo
     })
 }
 
-fn work(move h: Hand) needs { std.sys.Fs, std.os.Libc, std.sys.Threads, std.sys.Clock, app.device.Codecs, app.camera_win.Mf, app.wifi_win.Wlan } {
+fn work(move h: Hand) needs { app.host.Win32, std.sys.Fs, std.os.Libc, std.sys.Threads, std.sys.Clock, app.device.Codecs, app.camera_win.Mf, app.wifi_win.Wlan } {
     let Hand { line, desk, eye, bell } = move h
     loop {
         let next: Option<Asked> = .None
@@ -147,7 +147,8 @@ fn work(move h: Hand) needs { std.sys.Fs, std.os.Libc, std.sys.Threads, std.sys.
                         .None
                     })
                     if one is .Some(w) { app.camera_win.stop(eye, w) }
-                } else if app.folder_desktop.handles(job) { a = app.folder_desktop.run(move job) }
+                } else if job is .Trash { path } { a = app.host.recycle(path) }
+                else if app.folder_desktop.handles(job) { a = app.folder_desktop.run(move job) }
                 else { a = provide { app.device.Wic, app.device.Http } { done(move job) } }
             }
         }
