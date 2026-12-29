@@ -31,7 +31,11 @@ fn shade(mut v: ui.View<Msg>, c: app.look.Ink) -> ui.StyleId {
 }
 
 // Only the leading edge animates. Never leave a copy of a dismissed field.
-fn arrival(mut v: ui.View<Msg>) -> ui.StyleId {
+// AppKit and UIKit keep their material at its final coordinates. On
+// native bars slide only the content underneath, leaving the controls
+// and their input frames on the material throughout the transition.
+fn arrival(mut v: ui.View<Msg>, slide: bool = true) -> ui.StyleId {
+    if !slide { return ui.StyleId.none() }
     v.style(ui.Style { enter_dy: 10.0 })
 }
 

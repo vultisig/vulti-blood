@@ -1,0 +1,49 @@
+namespace app
+struct Arrival { visible: bool = false, replace: bool = false, native: bool, page: bool }
+fn show_arrival(a: Arrival, mut v: ui.View<Msg>) {
+    v.col("window", ui.Box.fill()) { mut v =>
+        if !a.visible { return }
+        v.col("content", ui.Box { style: arrival(mut v, !a.native), w: .Fill, h: .Fill }) { mut v =>
+            v.row("bar", ui.Box { h: .Fixed { pt: 52.0 }, align: .Center }) { mut v =>
+                v.button_box("button", "Back", .Fixed { pt: 36.0 }, .Fixed { pt: 36.0 }, ui.StyleId.none(), .Up)
+            }
+            let child = if a.replace { "next" } else { "body" }
+            let st = arrival(mut v, a.native)
+            if a.page {
+                v.scroll(child, ui.Box { style: st, h: .Fill }) { mut v => v.spacer("child", .Fill, .Fixed { pt: 900.0 }) }
+            } else {
+                v.stack(child, ui.Box { style: st, w: .Fill, h: .Fill }) { mut v => v.spacer("child", .Fill, .Fill) }
+            }
+        }
+    }
+}
+fn arrival_event(mut _a: Arrival, move _msg: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> { c }
+
+test "native toolbar controls stay on fixed glass while the body enters" {
+    for native in [false, true] { for page in [false, true] { for reduced in [false, true] {
+        let a = Arrival { native, page }
+        let w = ui.Scene.open<Msg>(128, 390.0, 640.0)
+        let sh = ui.FakeShell {}
+        w.prefer(if reduced { .Reduced } else { .Full })
+        let root = ui.key("window").child("content")
+        let face = root.child("bar").child("button")
+        for i in 1u64..12u64 {
+            if i == 2 { a.visible = true; w.invalidate() }
+            if native && i == 7 { a.replace = true; w.invalidate() }
+            w.input_with(mut a, .Tick { now_ns: i * 16666667 }, show_arrival, arrival_event)
+            let _ = w.step_with(a, mut sh, ui.OutlineText {}, show_arrival)
+            if !a.visible { continue }
+            let .Some(r) = w.rect_of(face) else { assert false; return }
+            let .Some(b) = w.rect_of(root.child(if a.replace { "next" } else { "body" })) else { assert false; return }
+            if native || reduced {
+                assert r.y == 8.0
+                let .Some(hit) = w.control(face) else { assert false; return }
+                assert w.pick(.Control, 18.0, 9.0) == .Some(hit)
+            } else if i == 2 { assert r.y > 8.0 }
+            // Blood suppresses enter tracks on a newly mounted parent's
+            // children. Swapping a page under an existing bar still slides.
+            if reduced || (native && !a.replace) { assert b.y == 52.0 }
+            if !reduced && ((!native && i == 2) || (native && i == 7)) { assert b.y > 52.0 }
+        }
+    } } }
+}

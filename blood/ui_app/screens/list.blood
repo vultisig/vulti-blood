@@ -116,7 +116,7 @@ fn App.center_search(s: App) -> bool {
 }
 
 fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
-    v.col("list", ui.Box { style: arrival(mut v), w: .Fill, h: .Fill }) { mut v =>
+    v.col("list", ui.Box { style: arrival(mut v, !native), w: .Fill, h: .Fill }) { mut v =>
         // Keep the same field ID and editor while it moves, including when
         // the keyboard resizes the safe area. Typing restores the results.
         if s.center_search() {
@@ -150,7 +150,7 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
             if s.bottom_search() { return }
             if bar.search == 36.0 { bar_button(s, mut v, "find", s.t("Search"), "magnifyingglass", app.look.plain(s.dark, c.raised, 0.68), c, .Find, false, true, native) } else { search_field(s, mut v, bar.search, c, native) }
         }
-        v.stack("mid", ui.Box.fill()) { mut v =>
+        v.stack("mid", ui.Box { style: arrival(mut v, native), w: .Fill, h: .Fill }) { mut v =>
             v.col("in", ui.Box.fill()) { mut v =>
                 if s.sharing.with_me_on || s.items.files {
                     // These have a list of their own under it.

@@ -71,7 +71,7 @@ fn bar_button(s: App, mut v: ui.View<Msg>, key: str, name: str, sign: str, ink: 
 fn over(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink, tools: |mut ui.View<Msg>| -> (), body: |mut ui.View<Msg>| -> ()) {
     let sheet = s.sheet_page().is_some()
     let settings = s.path.len() == 1 && s.path[0] == .Settings
-    v.col("over", ui.Box { style: arrival(mut v), w: .Fill, h: .Fill }) { mut v =>
+    v.col("over", ui.Box { style: arrival(mut v, !c.page_glass), w: .Fill, h: .Fill }) { mut v =>
         if sheet { v.describe_dialog(); v.describe_name(title) }
         // In a sheet the bar is macOS's, 48 with the line under it.
         let bar = if sheet { v.style(sheet_bar(s, c)) } else { ui.StyleId.none() }
@@ -91,7 +91,7 @@ fn over(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink, tools: |mut ui
             v.row("tools", ui.Box { w: .Hug, gap: action_gap(s, c.page_glass), align: .Center }) { mut v => tools(mut v) }
         }
         let side = s.side()
-        v.scroll(s.page_key(), ui.Box { h: .Fill, gap: 10.0, pad: ui.Insets { left: side, top: 20.0, right: side, bottom: 20.0 } }) { mut v => body(mut v) }
+        v.scroll(s.page_key(), ui.Box { style: arrival(mut v, c.page_glass), h: .Fill, gap: 10.0, pad: ui.Insets { left: side, top: 20.0, right: side, bottom: 20.0 } }) { mut v => body(mut v) }
         if sheet && s.path.len() == 1 && !settings {
             sheet_end(mut v, c) { mut v => app.look.button(mut v, "done", s.t("Done"), .Filled, true, c, .PageDone, "", 64.0) }
         }

@@ -95,3 +95,10 @@ also checks whether the list exposes Add under a sheet. On a phone,
 open Settings, a form and the scanner at narrow widths. Check the
 lower corners for any part of Add behind Done. Dismiss each sheet
 and verify Add returns with its menu and accessibility action.
+
+Run `checks/apple-glass/arrival.sh <assembled-Apple-workspace> [scratch-parent]`
+to check touch and control positions over successive frames. On first display
+the native toolbar stays fixed. When the page content changes under an
+existing toolbar, the body can slide independently. Reduce Motion keeps
+both stationary. On hardware, record the transition from list to detail
+and back, and check that labels stay centered on the material throughout.
