@@ -130,3 +130,15 @@ test "Linux preview samples only valid source pixels at odd row boundaries" {
     defer p.wipe()
     assert p.width == 321 && p.height == 2 && p.rgba[4 * (321 + 320)] == 41
 }
+
+test "Linux camera permission denial is distinct from missing hardware and abandoned requests" {
+    let desk = std.sync.Shared.new_mutex<Desk>(Desk { eye: Feed { ticket: 1 } })
+    defer std.sync.Shared.release_mutex<Desk>(move desk)
+    desk.with_mutex { mut d => finished_camera(mut d, 1, true, .Denied) }
+    assert taken(desk, 1) is .Some(.No)
+    desk.with_mutex { mut d => finished_camera(mut d, 2, true, .Missing) }
+    assert taken(desk, 2) is .Some(.Failed)
+    assert taken(desk, 3, true).is_none()
+    desk.with_mutex { mut d => finished_camera(mut d, 3, true, .Denied) }
+    assert taken(desk, 3).is_none() && desk.with_mutex({ mut d => d.left.is_empty() })
+}

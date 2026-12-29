@@ -142,7 +142,12 @@ test "why there is no picture: not allowed, with the way to the settings, or no 
         says(table, .No)
         assert w.press("Scan") == "" && seen(mut w).contains("Hold the Wi-Fi code up to the camera")
         for _ in 0..2 { app.work(mut w.s) }
-        assert seen(mut w).contains("Vulti is not allowed to use the camera.") && has(seen(mut w), "AXButton Choose image") && w.press("Open Camera Settings") == ""
+        let original = w.s.words.os
+        w.s.words.os = .Linux
+        assert seen(mut w).contains("Vulti is not allowed to use the camera.") && has(seen(mut w), "AXButton Choose image") && !seen(mut w).contains("Open Camera Settings")
+        w.s.words.os = if original == .Linux { .Windows } else { original }
+        assert w.press("Open Camera Settings") == ""
+        w.s.words.os = original
         w.send(.Cancel)
         says(table, .Failed)
         w.send(.Items { msg: .Scan { what: .Wifi } })

@@ -145,7 +145,7 @@ fn draw_eye(s: App, mut v: ui.View<Msg>, w: f32, h: f32, radius: f32) {
                 let why = s.t(if e.no == .NotAllowed { "Vulti is not allowed to use the camera. Allow it in System Settings, then open this again." } else { "No camera found." })
                 app.look.middle(mut v, "why", why, 14.0, ui.FACE_REGULAR, white)
                 // As the Swift draws it, in the dark colours.
-                if e.no == .NotAllowed { say_button(s, mut v, "settings", "Open Camera Settings", .Link, true, app.look.ink(true), .Items { msg: .CameraSettings }) }
+                if e.no == .NotAllowed && s.words.os.camera_settings() { say_button(s, mut v, "settings", "Open Camera Settings", .Link, true, app.look.ink(true), .Items { msg: .CameraSettings }) }
             }
             return
         }
