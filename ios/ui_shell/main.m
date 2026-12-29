@@ -9,7 +9,7 @@ void vb_drive(BloodView *view);     // drive.m: works the app by a script, in th
 #endif
 
 // entry.blood's numbers for BloodView.post.
-enum { Dark = 1, Light = 2 };
+enum { Dark = 1, Light = 2, Foreground = 5 };
 
 static NSString *const Name = @"Vulti Blood Screens";     // blood/ui_app/core/own_name.blood; build.sh refuses another
 
@@ -119,6 +119,7 @@ static NSString *const Name = @"Vulti Blood Screens";     // blood/ui_app/core/o
 - (void)sceneWillEnterForeground:(UIScene *)scene {
     (void)scene;
     BloodView *view = ((Page *)self.window.rootViewController).blood;
+    [view post:Foreground bytes:nil];
     view.away = NO;
     [view layoutIfNeeded];
     _cover.hidden = YES;

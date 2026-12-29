@@ -81,3 +81,21 @@ test "Reduce Motion snaps geometry and restores the iOS scene preference" {
     assert phone.window.motion.pref == .Full
     assert phone.window.motion.spring(.X).is_some()
 }
+
+test "iOS locks on the same hidden tick that observes pairing finished" {
+    provide { ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let dir = std.r#test.TempDir.with_prefix("phone")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let r = app.phone_walk.Rig.open(dir.join("test")?)
+        assert r.h != 0
+        std.hot.with_box_mut<app.Phone, ()>(r.h, |mut d: app.Phone| { d.front.s.flow.turn = .Hello })
+        app.phone_left(r.h)
+        assert !lock_waiting(r.h)
+        std.hot.with_box_mut<app.Phone, ()>(r.h, |mut d: app.Phone| { d.front.s.flow.turn = .None })
+        let _ = r.tick()
+        assert std.hot.with_box_mut<app.Phone, bool>(r.h, |mut d: app.Phone| -> bool { d.front.s.heeding })
+        let _ = r.tick()
+        assert !std.hot.with_box_mut<app.Phone, bool>(r.h, |mut d: app.Phone| -> bool { d.front.s.heeding })
+        assert r.close()
+    }
+}

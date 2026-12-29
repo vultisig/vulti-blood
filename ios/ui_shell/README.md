@@ -40,3 +40,9 @@ The device host also uses the shared Foundation formatters for dates,
 relative time, counts and file sizes. The local calendar determines Today
 and Yesterday. Headless walks keep their deterministic values. Verify an
 overnight date change and the preferred number format on a test phone.
+
+When backgrounding interrupts a pairing or sharing flow, the scene records
+a deferred lock. A worker tick that finishes the flow while hidden delivers
+the normal screen lock before drawing again. Returning during the flow
+cancels only the deferral. The scene posts the foreground event before
+removing the switcher cover.

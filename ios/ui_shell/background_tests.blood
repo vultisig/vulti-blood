@@ -1,0 +1,30 @@
+namespace app
+
+test "a background flow finishing without another lifecycle event locks once" {
+    let state = PhoneBackground.Visible
+    assert !state.leave(true)
+    assert !state.advance(true, false)
+    assert state.advance(false, false)
+    assert !state.advance(false, false)
+    assert !state.leave(false)
+    assert !state.advance(false, true)
+    assert state.leave(false)
+}
+
+test "returning during pairing only cancels the pending deferral" {
+    let state = PhoneBackground.Visible
+    assert !state.leave(true)
+    assert !state.advance(true, true)
+    assert !state.advance(false, false)
+    assert state == .Visible
+    assert state.leave(false)
+    assert !state.advance(false, true)
+}
+
+test "returning after the last flow finished still requires the lock" {
+    let state = PhoneBackground.Visible
+    assert !state.leave(true)
+    assert state.advance(false, true)
+    assert state == .Visible
+    assert !state.advance(false, false)
+}
