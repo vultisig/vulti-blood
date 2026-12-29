@@ -2,6 +2,24 @@
 
 The host checks at app commit `bb473657` used Android toolkit `4e5b53af`, Blood 0.0.25 from `f81cf33e`, std store `e480e909` and OpenJDK 21.0.13. These are component checks with synthetic input. No signing, installation, vault or device was involved.
 
+## Android default-network callback
+
+At `94efe4e6`, SDK 36 produced a 222,484-byte phone DEX, up 740 bytes
+from the screen-on check below. The linked English and German resources
+and manifest were 84,743 bytes. The Wear preview remained at 102,528
+and 895 bytes. All 45 form checks, nine JNI registrations and six
+callback descriptors passed. The synthetic 132-entry ZIP again passed
+the contents and 16 KiB alignment checks with a 3,176-byte JNI stub.
+
+`sh android/ui_shell/tests/changes.sh [scratch-parent]` passed two
+Blood tests and a Java recording. The active callback delivered all
+301 simulated updates. The recording also covered a failed registration,
+a failed unregister, descriptor reuse, repeated shutdown and 24 races
+between a pending write and close. The host releases the subscription
+after a failed open or after the last reader finishes. No network was
+used. A real Wi-Fi to cellular handoff, callback counts after restarts
+and pairing across devices remain unverified.
+
 ## Screen-on lifetime and camera callbacks
 
 At `79cc8821`, SDK 36 produced a 221,744-byte phone DEX, up 156 bytes
