@@ -39,7 +39,7 @@ static bool named(void) {
     return InitOnceExecuteOnce(&once, load_media, NULL, NULL) != FALSE;
 }
 
-enum { WANT_W = 1280, WANT_H = 720, MOST_MODES = 500, TRIES = 4, FIRST_MS = 5000, OPEN_MS = 15000, CLOSE_MS = 3000 };
+enum { WANT_W = 1280, WANT_H = 720, MOST_MODES = 500, TRIES = 4, FRAME_MS = 5000, OPEN_MS = 15000, CLOSE_MS = 3000 };
 enum { RUNS = 0, NOT_ALLOWED = 1, NONE = 2, FAILED_ = 3 };
 typedef struct {
     LONG refs, stop; SRWLOCK one; HANDLE thread, opened, fresh, bell; int32_t went;
@@ -131,10 +131,19 @@ static void real(Eye *e) {
     IMFMediaSource *s = NULL; IMFSourceReader *r = NULL; Shape sh = { 0 }; if (!named()) { told(e, NONE); return; } HRESULT h = mf.up(MF_VERSION, MFSTARTUP_LITE); bool up = SUCCEEDED(h);
     if (up) h = source_of(&s); if (h == (HRESULT)MF_E_NO_CAPTURE_DEVICES_AVAILABLE) { told(e, NONE); goto out; }
     if (SUCCEEDED(h)) h = reader_of(s, &r); if (SUCCEEDED(h)) h = choose(r); if (SUCCEEDED(h)) h = shape_of(r, &sh);
-    for (ULONGLONG end = GetTickCount64() + FIRST_MS; SUCCEEDED(h) && !stopped(e);) {
+    // Source ticks and unusable samples must not keep a stale photo alive.
+    // This deadline can only be checked when the synchronous driver call returns.
+    for (ULONGLONG end = GetTickCount64() + FRAME_MS; SUCCEEDED(h) && !stopped(e);) {
         DWORD at = 0, f = 0; LONGLONG when = 0; IMFSample *x = NULL; h = IMFSourceReader_ReadSample(r, (DWORD)MF_SOURCE_READER_FIRST_VIDEO_STREAM, 0, &at, &f, &when, &x);
-        if (SUCCEEDED(h) && (f & (MF_SOURCE_READERF_ERROR | MF_SOURCE_READERF_ENDOFSTREAM))) h = E_FAIL; if (SUCCEEDED(h) && (f & MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED)) h = shape_of(r, &sh);
-        if (SUCCEEDED(h) && x) take(e, x, &sh); if (x) IMFSample_Release(x); if (e->seq) told(e, RUNS); else if (GetTickCount64() > end) h = E_FAIL;
+        if (SUCCEEDED(h) && (f & (MF_SOURCE_READERF_ERROR | MF_SOURCE_READERF_ENDOFSTREAM))) h = E_FAIL;
+        if (SUCCEEDED(h) && (f & MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED)) h = shape_of(r, &sh);
+        uint64_t before = e->seq;
+        if (SUCCEEDED(h) && x) take(e, x, &sh);
+        if (x) IMFSample_Release(x);
+        if (e->seq != before) {
+            end = GetTickCount64() + FRAME_MS;
+            if (!before) told(e, RUNS);
+        } else if (SUCCEEDED(h) && GetTickCount64() > end) h = E_FAIL;
     }
     if (e->seq && !stopped(e)) lost(e);
     told(e, why(h));

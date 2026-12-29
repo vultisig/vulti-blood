@@ -42,7 +42,7 @@ static void release(void *p) {
 #define free release
 C
 src="$here/../../windows/ui_shell/c/camera.c"
-sed -n '/^enum { RUNS = /p; /^static int32_t why(/,/^$/p' "$src" >>"$t/test.c"
+sed -n '/^enum { WANT_W/p; /^enum { RUNS = /p; /^static int32_t why(/,/^$/p' "$src" >>"$t/test.c"
 sed -n '/^typedef struct {$/,/^} Eye;/p' "$src" >>"$t/test.c"
 awk '/^static int32_t why/ { exit } body { print } /^static void let_go/ { body = 1 }' "$src" >>"$t/test.c"
 cat >>"$t/test.c" <<'C'
@@ -63,7 +63,54 @@ static void blood_ui_clear_external_texture(uint64_t window, unsigned slot) {
 C
 sed -n '/^int32_t vk_view/,/^void vk_close/{ /^void vk_close/!p; }' "$src" >>"$t/test.c"
 cat >>"$t/test.c" <<'C'
+// Run the production read loop against source ticks and unusable samples.
+// The fake clock advances only inside ReadSample, with no wall-clock sleeps.
+typedef uint64_t ULONGLONG;
+typedef int64_t LONGLONG;
+typedef unsigned DWORD;
+typedef int IMFSample;
+enum { MF_SOURCE_READERF_ERROR = 1, MF_SOURCE_READERF_ENDOFSTREAM = 2,
+       MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED = 4, RUNNING = 0, E_FAIL = -1 };
+#define SUCCEEDED(h) ((h) >= 0)
+static uint64_t now;
+static unsigned reads, samples, accepted;
+static int sample;
+typedef struct { unsigned ms; int kind; } Step;
+enum { TICK, FRAME, INVALID };
+static const Step *script;
+static HRESULT read_sample(IMFSample **x) {
+    assert(!samples);
+    Step step = script[reads++];
+    assert(step.ms && step.ms > now);
+    now = step.ms;
+    if (step.kind != TICK) { sample = step.kind; *x = &sample; samples++; }
+    return RUNNING;
+}
+#define GetTickCount64() now
+#define IMFSourceReader_ReadSample(r,stream,flags,at,f,when,x) ((void)(at),(void)(when),read_sample(x))
+#define shape_of(r,sh) RUNNING
+#define IMFSample_Release(x) samples--
+#define take(e,x,sh) do { if (*(x) == FRAME) keep(e, pixels, 8, 2, 1); } while (0)
+#define told(e,state) do { assert((state) == RUNS); accepted++; } while (0)
+static void stream(const Step *steps, unsigned count, unsigned frames) {
+    Eye eye = {0}, *e = &eye;
+    HRESULT h = RUNNING;
+    now = reads = samples = accepted = 0;
+    script = steps;
+C
+sed -n '/^    for (ULONGLONG end = /,/^    if (e->seq .*lost(e);/p' "$src" >>"$t/test.c"
+cat >>"$t/test.c" <<'C'
+    assert(h == E_FAIL && reads == count && !samples && e->seq == frames);
+    assert(!e->px && !e->one && allocations == releases);
+    assert((accepted != 0) == (frames != 0) && stopped(e) == (frames != 0));
+}
 int main(void) {
+    stream((Step[]){{5000,TICK},{5001,INVALID},{0}}, 2, 0);
+    stream((Step[]){{1,FRAME},{5010,TICK},{0}}, 2, 1);
+    stream((Step[]){{1,FRAME},{1001,INVALID},{5001,INVALID},{5002,INVALID},{0}}, 4, 1);
+    // Recovery renews the deadline, even if the driver delivered the frame late.
+    stream((Step[]){{1,FRAME},{4001,INVALID},{4999,FRAME},{7000,TICK},{9999,INVALID},{10000,TICK},{0}}, 6, 2);
+    stream((Step[]){{1,FRAME},{8001,FRAME},{13000,TICK},{13010,TICK},{0}}, 4, 2);
     assert(why(E_ACCESSDENIED) == NOT_ALLOWED);
     assert(why(MF_E_CAMERA_PRIVACY_NOT_ALLOWED) == NOT_ALLOWED);
     assert(why(MF_E_NO_CAPTURE_DEVICES_AVAILABLE) == FAILED_);
