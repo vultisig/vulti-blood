@@ -296,7 +296,9 @@ action on enabled rows that advertise it. The anchor comes from the row
 frame, so it also works without a prior tap. Blood handles the selection.
 
 * Run `check/hold.sh ASSEMBLY` with a disposable iOS workspace. It uses
-  the toolkit's headless iOS surface and a synthetic button.
+  the toolkit's headless iOS surface and a synthetic button. Replacing
+  the entry in the same list slot cancels a hold. Redrawing the same
+  entry leaves its hold intact.
 * Run `check/voice.sh TOOLKIT/pkg/ui` with Clang 19. This checks the
   localized resources and compiles the unsigned host against test headers.
 * On device, use synthetic entries and folders. Compare taps, long presses,

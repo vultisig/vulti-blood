@@ -423,6 +423,14 @@ it, then pops one Settings page per press. Repeat with gesture navigation
 and a physical keyboard. Verify that reversing the keyboard animation
 during a press never activates a control that moved under the finger.
 
+Hold a synthetic list entry for 400 ms to open its menu. Blood checks
+the original control and its generation before asking for the menu.
+Refresh the list during a hold. A replacement entry in the same slot
+must receive neither a tap nor a menu. Redrawing the same entry should
+still let the hold complete. Use `sh android/ui_shell/tests/idle.sh`
+for the recording host and `sh android/ui_shell/tests/focus.sh "$PHONE"`
+for the button and keyboard focus IDs. Check touch and TalkBack on a device.
+
 Run `sh android/ui_shell/tests/idle.sh` and
 `sh android/ui_shell/tests/keyboard.sh "$PHONE"` to exercise the
 repeat-tap keyboard path with synthetic events. On Android, dismiss the

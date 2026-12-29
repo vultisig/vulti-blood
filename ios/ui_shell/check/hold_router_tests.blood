@@ -19,7 +19,7 @@ fn App.waits_high(_s: App) -> f32 { 2.0 }
 fn App.trouble_high(_s: App) -> f32 { 4.0 }
 struct Front {
     s: App = App {}, background: Background = .Visible, edge: ui.Insets = ui.Insets.all(1.0)
-    sized: bool = false, taps: u64 = 0, menus: u64 = 0, swapped: bool = false, plain: bool = false
+    sized: bool = false, taps: u64 = 0, menus: u64 = 0, swapped: bool = false, replaced: bool = false, plain: bool = false
 }
 struct Phone { hold: RowHold = RowHold {}, view: ui.ios.Surface<Msg>, front: Front = Front {} }
 fn picture_of(f: Front, mut v: ui.View<Msg>) {
@@ -28,7 +28,7 @@ fn picture_of(f: Front, mut v: ui.View<Msg>) {
     v.col("list", ui.Box.fill()) { mut v =>
         if f.edge.top > 1.0 { v.spacer("cutout", .Fill, .Fixed { pt: f.edge.top }) }
         v.stack(if f.swapped { "other" } else { "row" }, ui.Box { w: .Fill, h: .Fixed(60.0) }) { mut v =>
-            v.button_box("do", "Row", .Fill, .Fill, ui.StyleId.none(), .Tap)
+            v.button_box(entry_press(if f.replaced { "second" } else { "first" }), "Row", .Fill, .Fill, ui.StyleId.none(), .Tap)
             if !f.plain { v.on_action(ui.ACT_SHOW_MENU, .Menu) }
         }
     }
@@ -99,7 +99,7 @@ test "VoiceOver uses the live row rather than the last tap and honors sheets" {
     provide { ui.WindowHost } {
         let d = fresh(false)
         step(mut d, wire(ui.engine.EV_BLUR, 11))
-        let id = ui.key("list").child("row").child("do")
+        let id = ui.key("list").child("row").child(entry_press("first"))
         let menu = ui.engine.HostEvent {
             kind: ui.engine.EV_A11Y_ACTION, mods: ui.engine.A11Y_ACT_SHOW_MENU
             a: id.bits.to_u32().to_i32(), b: (id.bits >> 32u64).to_u32().to_i32(), t_ns: 20
@@ -138,5 +138,20 @@ test "a moved row cannot be tapped or held using the layout before the next fram
         step(mut d, ui.engine.HostEvent { b: 1600, ..wire(ui.engine.EV_DOWN, 18) })
         step(mut d, ui.engine.HostEvent { b: 1600, ..wire(ui.engine.EV_UP, 19) })
         assert d.front.taps == 1 && d.front.menus == 0
+    }
+}
+
+test "refilling one phone list slot rejects a replacement but permits the same entry to redraw" {
+    provide { ui.WindowHost } {
+        for changed in [false, true] {
+            let d = fresh(false)
+            d.front.replaced = changed
+            d.view.window.invalidate()
+            d.view.frame_with(d.front, 0u64, picture_of)
+            step(mut d, wire(ui.engine.EV_TICK, 400000010))
+            step(mut d, wire(ui.engine.EV_UP, 410000010))
+            assert d.front.taps == 0
+            assert d.front.menus == (if changed { 0u64 } else { 1u64 })
+        }
     }
 }

@@ -393,8 +393,22 @@ fn draw_lines(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 @derive(Copy, Eq) pub enum Hop { Up, Down, PageUp, PageDown, First, Last }
 const KEYS: [(ui.KeyIn, Hop); 6] = [(.Up, .Up), (.Down, .Down), (.PageUp, .PageUp), (.PageDown, .PageDown), (.Home, .First), (.End, .Last)]
 
+// The list reuses its slots after a refill. On a phone the original
+// entry must still own the press when the long-press timer fires.
+fn entry_press(id: str) -> str { "entry-$id" }
+
+fn list_press(os: app.os.Os, of: Option<RowOf>) -> str {
+    if os.phone() && of is .Some(owner) && owner is .Entry { id } { entry_press(id) } else { "do" }
+}
+
 /// Where line `i` of the list is pressed.
-fn App.row_id(s: App, i: u64) -> ui.Id { s.base().child("list").child("mid").child("in").child("lines").child("rows").index(i).child("do") }
+fn App.row_id(s: App, i: u64) -> ui.Id {
+    let slot = s.base().child("list").child("mid").child("in").child("lines").child("rows").index(i)
+    if s.words.os.phone() && i < s.lines.len() && s.lines[i] is .Entry { row, .. } && row < s.open.contents.entries.len() {
+        return slot.child(entry_press(s.open.contents.entries[row].id))
+    }
+    slot.child("do")
+}
 
 /// The line a key goes to: headings, notes and the letters are passed over. Where there is none, `from` itself.
 fn App.row_after(s: App, from: u64, to: Hop) -> u64 {
@@ -436,7 +450,7 @@ fn pressed_row(mut v: ui.View<Msg>, i: u64, of_list: bool, said: str, help: str,
             if !e.last { v.col("rule", ui.Box { h: .Fill, justify: .End, pad: ui.Insets.xy(if app.this_os.OS == .Ios { 20.0 } else { 10.0 }, 0.0) }) { mut v => v.rect("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.rule) }), h: .Fixed { pt: 1.0 } }) } }
         }
         let st = v.style(ui.Style { corners: if e.boxed { .Squircle } else { .Rounded }, radii: .Some(round), bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(app.look.row_press(c)) })
-        v.button_box("do", said, .Fill, .Fill, st, move msg)
+        v.button_box(list_press(os, of), said, .Fill, .Fill, st, move msg)
         v.describe_help(help)
         if of_list { for (key, to) in KEYS { v.on_key(key, ui.Mods {}, .Row { from: i, to }) } }
         if of is .Some(x) { row_commands(mut v, os, x, 60.0, 160.0) }
