@@ -62,3 +62,18 @@ test "toolbar leaves exactly one material under native controls" {
         assert fill.a > 0.0 && fallback.border_w > 0.0
     }
 }
+
+test "toolbar hover and press preserve the material on both themes" {
+    for dark in [true, false] {
+        let c = app.look.ink(dark)
+        let native = bar_control(c, true)
+        let fallback = bar_control(c, false)
+        assert native.hover_bg == .Some(ui.Color.clear())
+        let .Some(tint) = native.pressed_bg else { assert false; return }
+        assert tint.a == (if dark { 0.155 } else { 0.094 })
+        assert tint.r == tint.g && tint.g == tint.b
+        assert (if dark { tint.r > 0.99 } else { tint.r == 0.0 })
+        assert fallback.hover_bg == .Some(c.raised)
+        assert fallback.pressed_bg == .Some(app.look.plain(dark, c.raised, tint.a))
+    }
+}

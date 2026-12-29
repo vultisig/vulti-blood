@@ -68,7 +68,12 @@ pub fn plain(dark: bool, ground: ui.Color, a: f32) -> ui.Color { mixed(ground, r
 
 /// A row of a box while it is pressed, and a button of the window's bar.
 pub fn row_press(c: Ink) -> ui.Color { let dark = c.text.r > 0.5; plain(dark, c.box, if dark { 0.052 } else { 0.028 }) }
-pub fn bar_press(c: Ink) -> ui.Color { let dark = c.text.r > 0.5; plain(dark, c.raised, if dark { 0.155 } else { 0.094 }) }
+pub fn bar_press(c: Ink, native: bool = false) -> ui.Color {
+    let dark = c.text.r > 0.5
+    let amount: f32 = if dark { 0.155 } else { 0.094 }
+    // The native material supplies the ground under the Metal surface.
+    if native { ui.Color.from_rgb(if dark { 0xFFFFFF } else { 0 }, amount) } else { plain(dark, c.raised, amount) }
+}
 
 /// The system's ring round its search field, as it is seen over the bar.
 pub fn focus_ring(dark: bool) -> ui.Color { rgb(if dark { 0x205C83 } else { 0x99CFF8 }) }
