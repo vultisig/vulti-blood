@@ -48,6 +48,8 @@ fn App.row_menu_blocked(s: App) -> bool {
 }
 
 fn App.dismiss_menu(mut s: App, mut c: ui.Cmds<Msg>) {
+    if !s.list_back.is_none() && s.list_menu_ready(s.menu) { c.focus(s.list_back) }
+    s.list_back = ui.Id.none()
     let back = s.items.rows.back
     if s.items.rows.menu.is_some() && !back.is_none() && !s.row_menu_blocked() { c.focus(back) }
     s.items.rows.back = ui.Id.none()

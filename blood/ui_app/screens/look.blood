@@ -330,11 +330,12 @@ pub fn copy<Msg>(mut v: ui.View<Msg>, name: str, done: bool, c: Ink, move msg: M
 pub fn menu_icon<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: ui.Color, move msg: Msg) { icon_as(mut v, key, name, sign, color, .PopUpButton, move msg) }
 
 /// `wide`: how wide it is, 0 for as wide as the symbol. It answers the finger as `.press` does, and shows no ground.
-pub fn icon_as<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: ui.Color, role: ui.engine.Role, move msg: Msg, help: str = "", wide: f32 = 28.0, pt: f32 = BODY, weight: u8 = 0u8, high: f32 = 28.0) {
+pub fn icon_as<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: ui.Color, role: ui.engine.Role, move msg: Msg, help: str = "", wide: f32 = 28.0, pt: f32 = BODY, weight: u8 = 0u8, high: f32 = 28.0, move keys: Vec<(ui.KeyIn, Msg)> = []) {
     let (sign_w, _) = sign_box(sign, pt, weight)
     v.stack(key, ui.Box.fixed(if wide > 0.0 { wide } else { sign_w }, high)) { mut v =>
         let st = v.style(ui.Style { radius: 6.0, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()) })
         v.button_box("do", name, .Fill, .Fill, st, move msg)
+        for (k, m) in move keys { v.on_key(k, ui.Mods {}, move m) }
         if !(role is .Button) { v.describe_role(role) }
         if !help.is_empty() { v.describe_help(help) }
         v.row("face", ui.Box { style: face_of(mut v), h: .Fill, align: .Center, justify: .Center }) { mut v =>

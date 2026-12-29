@@ -181,6 +181,9 @@ pub enum Msg {
     MenuClosed
     RowShortcut { of: RowOf, source: ui.Id, x: f32, y: f32 }
     RowPicked { of: RowOf, n: u64, name: str }
+    ListShortcut { source: ui.Id, files: bool, which: u8, turn: u64 }
+    ListMenuFocus { n: u64, key: str, to: app.Hop, turn: u64 }
+    ListMenuPick { n: u64, key: str, turn: u64 }
     RowMenuFocus { of: RowOf, n: u64, name: str, to: app.Hop }
     /// The pointer came to a button that opens a menu: where that would be; of a field with choices, that of field `at`.
     MenuAt { x: f32, y: f32, which: u8, at: u64 = 0 }
@@ -404,6 +407,8 @@ pub struct App {
     version: u64 = 0
     path: Vec<Page> = []
     menu: u8 = 0
+    list_turn: u64 = 0
+    list_back: ui.Id = ui.Id.none()
     touch_x: f32 = 0.0
     touch_y: f32 = 0.0
     /// The field whose choices the menu shows.
@@ -1014,7 +1019,12 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     let dismiss = orbit_dismiss(msg)
     if msg is .Lock && s.open.there() { s.wave.lock_requested = true }
     if msg is .Lock || msg is .Sharing { msg: .Inbox } { s.wave.pending = .Some(s.wave.point(c.tap_origin(), s.w, s.tall)) }
+    let was_menu = s.menu
     turned(mut s, move msg, mut c)
+    // A queued key or selection belongs to one opening, even if the
+    // same menu has already reopened with exactly the same choices.
+    if s.menu != was_menu { s.list_turn += 1 }
+    if s.menu == 0 { s.list_back = ui.Id.none() }
     s.fit_list()
     s.count_openings()
     s.focus_changed(before, action, dismiss, c.tap_origin())
@@ -1199,8 +1209,35 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         }
 
         .Menu { which } => {
+            s.list_back = ui.Id.none()
             s.menu = if s.menu == which { 0 } else { which }
             if s.menu == MENU_KIND && s.open.there() { s.ways = try { app.listing.ways(s.open.index)? } catch { app.call.Fault { .. } => [] } }
+        }
+        .ListShortcut { source, files, which, turn } => {
+            if turn != s.list_turn || source.is_none() || s.menu != 0 || files != s.items.files { return }
+            if which == MENU_WAYS || !s.list_menu_ready(which) { return }
+            turned(mut s, .Menu { which }, mut c)
+            s.list_back = source
+            s.focus_list_choice(mut c)
+        }
+        .ListMenuFocus { n, key, to, turn } => {
+            if turn != s.list_turn || s.list_back.is_none() || !s.list_menu_ready(s.menu) { return }
+            let all = menu_choices(s)
+            if n >= all.len() || all[n].key != key || !all[n].on || all[n].msg.is_none() { return }
+            c.focus(s.list_choice_id(all[row_choice_after(all, n, to)]))
+        }
+        .ListMenuPick { n, key, turn } => {
+            if turn != s.list_turn || s.list_back.is_none() || !s.list_menu_ready(s.menu) { return }
+            let all = menu_choices(s)
+            if n >= all.len() || all[n].key != key || !all[n].on { return }
+            let .Some(m) = all[n].msg else { return }
+            let back = s.list_back
+            let which = s.menu
+            turned(mut s, m.clone(), mut c)
+            if which == MENU_KIND && s.menu == MENU_WAYS {
+                s.list_back = back
+                s.focus_list_choice(mut c)
+            } else if which != MENU_ADD && s.menu == 0 && s.list_menu_ready(which) { c.focus(back) }
         }
         .MenuClosed => s.dismiss_menu(mut c),
         .RowShortcut { of, source, x, y } => {
