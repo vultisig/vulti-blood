@@ -28,7 +28,13 @@ desktop-file-validate "$r/usr/share/applications/$name.desktop"
 says="Password manager kept across your devices (an experiment, for test vaults)"
 # It draws through Vulkan alone: Mesa's drivers have one that needs no graphics card. What it links, by the distribution's own tool; and what it calls by name or asks over D-Bus.
 mkdir -p "$t/debian"; echo "Source: $name" > "$t/debian/control"
-needs=$(cd "$t" && dpkg-shlibdeps -O -l"$o/lib" "$o"/bin/* "$o/lib/libwgpu_native.so" 2>/dev/null | sed 's/^shlibs:Depends=//')
+# Preserve the dependency scanner's exit status. A missing shared library
+# must stop the build even if the scanner produced partial output.
+if ! fields=$(cd "$t" && dpkg-shlibdeps -O -l"$o/lib" "$o"/bin/* "$o/lib/libwgpu_native.so" 2>"$t/dependencies.log"); then
+    cat "$t/dependencies.log" >&2
+    exit 1
+fi
+needs=$(printf '%s\n' "$fields" | sed -n 's/^shlibs:Depends=//p')
 install -d "$r/DEBIAN"; kb=$(du -sk --exclude=DEBIAN "$r" | cut -f1)
 cat > "$r/DEBIAN/control" <<C
 Package: $name
@@ -36,7 +42,7 @@ Version: $version-1
 Architecture: $arch
 Maintainer: vulti-admin <32980929+vulti-admin@users.noreply.github.com>
 Installed-Size: $kb
-Depends: $needs, libvulkan1, mesa-vulkan-drivers | vulkan-icd, xdg-utils, polkitd | policykit-1
+Depends: ${needs:+$needs, }libvulkan1, mesa-vulkan-drivers | vulkan-icd, xdg-utils, polkitd | policykit-1
 Recommends: xdg-desktop-portal, gnome-keyring | org.freedesktop.secrets, fonts-dejavu-core | fonts-liberation
 Section: utils
 Priority: optional
@@ -78,5 +84,8 @@ $(tail -n +2 "$f/after-install")
 %preun
 $(tail -n +2 "$f/before-remove")
 S
-rpmbuild -bb --quiet --define "_topdir $t/rpm" --define "_rpmdir $out" --define "_rpmfilename %{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}.rpm" --buildroot "$r" "$t/$name.spec"
+# Only the staged files are packaged. Keep RPM's scratch database and
+# temporary scripts in the same private build directory.
+mkdir -p "$t/rpmdb"
+rpmbuild -bb --quiet --define "_dbpath $t/rpmdb" --define "_tmppath $t" --define "_topdir $t/rpm" --define "_rpmdir $out" --define "_rpmfilename %{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}.rpm" --buildroot "$r" "$t/$name.spec"
 ls -l "$out"
