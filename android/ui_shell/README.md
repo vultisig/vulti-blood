@@ -31,6 +31,13 @@ Use the same exported toolkit settings for assembly and packaging. Set `EMULATOR
 See [Linux SDK checks](../../reports/android/linux-sdk.md) for the unsigned
 Java, DEX, resource and arm64 native host checks, measured sizes and tool versions.
 
+Run `sh android/ui_shell/tests/feedback.sh` with a JDK and Blood.
+On a test phone, open a menu by touch, copy synthetic text, open a
+delete confirmation and trigger a form validation error. Check feedback
+with system touch vibration enabled and disabled, and after switching
+away before a queued effect runs. Blood sends only a cue number to
+Android's View. Authentication results are excluded.
+
 With a hardware keyboard, focus a list row and try Home, End, Page Up
 and Page Down. Verify that a focused native editor retains those keys
 and the system Home key still belongs to Android. The host check in
