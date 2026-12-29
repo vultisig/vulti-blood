@@ -1785,3 +1785,19 @@ worker copies and vendored sources matched their originals after
 accounting for the temporary package namespaces. This exercise uses
 a local test factory and a simulated relay. It does not run discovery,
 production authentication, sealed app messaging or a live provider.
+
+## Open app messages over localhost UDP
+
+Use --consumer-loopback instead of --consumer in the endpoint
+harness. The existing application workers send different synthetic
+open errors and FIN in both directions. After the original fixture
+connection setup, each QUIC datagram crosses a pair of ephemeral
+localhost UDP sockets. Each side reports the supplied direct route
+and the guest checks the change from a previous relay route.
+
+Patched Linux Blood 0.0.25 passed this case in both native modes.
+Each trace showed two binds on 127.0.0.1, a 59-byte datagram one
+way and a 64-byte datagram back, with matching receives. There
+were no IP connect calls or other IP destinations. The socket
+hop is real. Addressing, timing and initial connection setup still
+use the TestNet fixture. This does not run the production provider.
