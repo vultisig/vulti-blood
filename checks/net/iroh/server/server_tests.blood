@@ -136,14 +136,14 @@ test "a dial can reuse a live server connection without disturbing incoming stre
 
 test "client and server workers carry both app handles through a loopback exchange" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
-        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 2, streams: 1, per_stream: 8, total: 8, peer_bytes: 16 }) else { assert false; return }
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 2, streams: 1, per_stream: 16, total: 16, peer_bytes: 16 }) else { assert false; return }
         provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
             let local = std.sys.SocketAddr.localhost(0)
             let a = iroh_node.start(1)
             let b = iroh_node.start(1)
-            let .Some(tx) = Client.bind(hub, a, local, 8)? else { assert false; return }
+            let .Some(tx) = Client.bind(hub, a, local, 16)? else { assert false; return }
             defer tx.close()
-            let .Some(rx) = Server.bind(hub, b, local, 8)? else { assert false; return }
+            let .Some(rx) = Server.bind(hub, b, local, 16)? else { assert false; return }
             defer rx.close()
             let left = iroh_node.app_open()
             defer iroh_node.app_close(left)
@@ -151,9 +151,9 @@ test "client and server workers carry both app handles through a loopback exchan
             defer iroh_node.app_close(right)
             let ah = iroh_node.app_attach(left, a)
             let bh = iroh_node.app_attach(right, b)
-            let c = bquic.synthetic(move [], 8, false)
+            let c = bquic.synthetic(move [], 16, false)
             defer c.release()
-            let e = bquic.server(bquic.conn_id(3), bquic.synthetic(move [], 8, false))
+            let e = bquic.server(bquic.conn_id(3), bquic.synthetic(move [], 16, false))
             defer e.release()
             c.peer = .Some(std.sys.SocketAddr.localhost(rx.local_port()?))
             e.connection.peer = .Some(std.sys.SocketAddr.localhost(tx.local_port()?))
@@ -181,22 +181,33 @@ test "client and server workers carry both app handles through a loopback exchan
             iroh_node.app_end(left, token)
             tx.path(false)
             assert !iroh_node.app_is_direct(left, sender)
-            assert iroh_node.app_write(left, sender, [1u8, 2, 3])
+            assert iroh_stream.send_frame(left, sender, [1u8, 2, 3])
+            assert iroh_stream.send_frame(left, sender, [])
             iroh_node.app_finish(left, sender)
             let .Io { output: write, .. } = tx.step(mut c, 0)? else { assert false; return }
             let .Io { result: sent, output: finish, .. } = tx.step(mut c, 0)? else { assert false; return }
             assert write == .Some(.Progress) && finish == .Some(.Finished) && sent.sent == 1
             let .Io { result, .. } = rx.step(mut e, 2_000_000_000)? else { assert false; return }
             assert result.received == 1 && result.events
+            // The production Road reader must accept the emitted frame bytes.
+            assert MAX_FRAME == iroh_stream.MAX_FRAME
+            let tcp = Tcp { dialing: [], out: std.bytes.Bytes.new(), into: std.bytes.Bytes.new(), ended: 0 }
+            let got: std.VecDeque<Vec<u8>> = std.VecDeque.new()
+            tcp.into.push_bytes(e.connection.input)
+            assert frames(mut tcp, mut got, 2) && tcp.into.len() == 0 && got.len() == 2
+            let .Some(first) = got.pop_front() else { assert false; return }
+            let .Some(second) = got.pop_front() else { assert false; return }
+            assert first == [1, 2, 3] && second.is_empty()
             let .Event { id, event } = rx.step(mut e, 0)? else { assert false; return }
             assert rx.admit(mut e, id, event, .Sync, true).is_some()
             let recipient = iroh_node.app_accept(right, bh, 1)
             assert recipient != 0
             let .Io { input, .. } = rx.step(mut e, 0)? else { assert false; return }
-            let bytes: Vec<u8> = [0, 0, 0]
-            assert input && iroh_node.app_read(right, recipient, mut bytes) == 3 && bytes == [1, 2, 3]
-            assert iroh_node.app_read(right, recipient, mut bytes) == 0
-            assert iroh_node.app_write(right, recipient, [4u8, 5])
+            let .Frame { bytes } = iroh_stream.receive_frame(right, recipient) else { assert false; return }
+            let .Frame { bytes: empty } = iroh_stream.receive_frame(right, recipient) else { assert false; return }
+            assert input && bytes == first && empty == second
+            assert iroh_stream.receive_frame(right, recipient) is .End
+            assert iroh_stream.send_frame(right, recipient, [4u8, 5])
             iroh_node.app_finish(right, recipient)
             let .Io { output: reply, .. } = rx.step(mut e, 0)? else { assert false; return }
             let .Io { result: flushed, .. } = rx.step(mut e, 0)? else { assert false; return }
@@ -204,8 +215,9 @@ test "client and server workers carry both app handles through a loopback exchan
             let .Io { result: response, .. } = tx.step(mut c, 2_000_000_000)? else { assert false; return }
             assert response.received == 1 && response.events
             let .Io { input: readable, .. } = tx.step(mut c, 0)? else { assert false; return }
-            assert readable && iroh_node.app_read(left, sender, mut bytes) == 2 && bytes[0] == 4 && bytes[1] == 5
-            assert iroh_node.app_read(left, sender, mut bytes) == 0
+            let .Frame { bytes: data } = iroh_stream.receive_frame(left, sender) else { assert false; return }
+            assert readable && data == [4, 5]
+            assert iroh_stream.receive_frame(left, sender) is .End
             iroh_node.app_end(left, sender)
             iroh_node.app_end(right, recipient)
             assert tx.sweep().len() == 1 && rx.sweep().len() == 1
@@ -296,6 +308,79 @@ test "a failed UDP send releases an app writer stalled behind a full queue" {
             assert !hub.close() && !iroh_node.app_write(b, conn, [3u8])
             let stopped = rx.step(mut e, 0)?
             assert stopped is .Stopped
+        }
+        assert hub.close()
+    }
+}
+
+test "framed app read survives a one byte queue and keeps its reply half" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 1, per_stream: 1, total: 1, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let node = iroh_node.start(1)
+            let b = iroh_node.app_open()
+            defer iroh_node.app_close(b)
+            let h = iroh_node.app_attach(b, node)
+            let .Some(p) = hub.pump(node) else { assert false; return }
+            let .Some(id) = node.reserve_incoming(.Sync) else { assert false; return }
+            assert p.register(id) && id.offer_incoming()
+            let conn = iroh_node.app_accept(b, h, 1)
+            assert conn != 0
+            scope {
+                let feeder = fork {
+                    let ok = true
+                    for byte in [0u8, 0, 0, 3, 6, 5, 4] {
+                        if p.receive(id, [byte], 3_000_000_000) != .Accepted { ok = false; break }
+                    }
+                    p.eof(id) && ok
+                }
+                let result = iroh_stream.receive_frame(b, conn)
+                let complete = std.tasks.Task.join_ok(move feeder)
+                let .Frame { bytes } = result else { assert false; return }
+                assert complete && bytes == [6, 5, 4]
+            }
+            assert iroh_stream.receive_frame(b, conn) is .End
+            scope {
+                let writer = fork {
+                    provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+                        iroh_stream.send_frame(b, conn, [3u8, 2])
+                    }
+                }
+                let received: Vec<u8> = []
+                for _ in 0..6 {
+                    let .Send { batch } = p.next_work(1, 3_000_000_000) else { break }
+                    received.push_bytes(batch.data)
+                    if !p.complete(batch, 1) { break }
+                }
+                if received.len() != 6 { iroh_node.app_end(b, conn) }
+                let sent = std.tasks.Task.join_ok(move writer)
+                assert sent && received == [0, 0, 0, 2, 3, 2]
+            }
+        }
+        assert hub.close()
+    }
+}
+
+test "bad lengths and premature EOF retire only the malformed app stream" {
+    provide { std.sys.Host } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 1, per_stream: 8, total: 8, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let node = iroh_node.start(1)
+            let b = iroh_node.app_open()
+            defer iroh_node.app_close(b)
+            let h = iroh_node.app_attach(b, node)
+            let .Some(p) = hub.pump(node) else { assert false; return }
+            assert iroh_stream.receive_frame(b, h) is .Failed && !iroh_stream.send_frame(b, h, [])
+            let bad: Vec<Vec<u8>> = [[0, 0], [0, 0, 0, 2, 8], [0, 16, 0, 1], [1, 0, 0, 0]]
+            for i in 0..bad.len() {
+                let .Some(id) = node.reserve_incoming(.Qr) else { assert false; return }
+                assert p.register(id) && id.offer_incoming()
+                let conn = iroh_node.app_accept(b, h, 0)
+                assert conn != 0 && p.receive(id, bad[i], 0) == .Accepted && p.eof(id)
+                let result = iroh_stream.receive_frame(b, conn)
+                if i < 2 { assert result is .Truncated } else { assert result is .TooLarge }
+                assert iroh_node.app_stream(b, conn).is_none() && node.live() && !p.registered(id)
+            }
         }
         assert hub.close()
     }

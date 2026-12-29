@@ -67,6 +67,14 @@ if [ "$target" = iroh_server ]; then
     mkdir server
     cp "$root"/blood/net/iroh/server/*.blood server/
     cp "$here"/../server/server_tests.blood server/
+    # Compare actual app bytes to the current Road frame parser in
+    # isolation. The test uses only its buffer, never its TCP backend.
+    {
+        echo 'namespace iroh_server'
+        sed -n -e '/^pub const MAX_FRAME:/p' -e '/^struct Tcp {/ ,/^}/p' \
+            -e '/^fn frames(/,/^}/p' "$root/blood/net/road/pipe.blood"
+    } >server/road.blood
+    grep -q '^fn frames(' server/road.blood
     sed -i 's/"datagram"/"datagram", "server"/' workspace.blood
 fi
 export BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 BLOOD_JOBS=1
