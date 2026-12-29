@@ -32,10 +32,8 @@ const BOOT: u32 = 12
 const TRASH: u32 = 13
 const SAVE_PANEL: u32 = 4
 const PHOTOS_PANEL: u32 = 5
-/// The largest photo that is read.
-const PHOTO_MOST: u64 = 1 << 27
 
-/// A panel that a person has open. SECRET: `bytes`, what is to be saved.
+/// A panel that a person has open. Window zero means its selection is on a worker. SECRET: `bytes`, what is to be saved.
 struct Panel { ticket: u64, window: u64, folder: bool, most: u64, bytes: Option<Vec<u8>>, photos: bool = false }
 pub struct Panels { open: Vec<Panel> = [], last: u64 = 0 }
 pub fn Panels.new() -> Panels { Panels {} }
@@ -74,11 +72,15 @@ pub layer Windows(root: str, table: std.sync.Shared<std.sync.Mutex<Table>>, pane
             j => if app.hands_win.is_ours(j) { app.hands_win.start(line, desk, move j) } else { by_desk(root, table, move j) }
         }
     }
-    fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> { if ticket >= app.hands_win.FROM { app.hands_win.answer(desk, ticket) } else if ticket < FROM { taken(table, ticket) } else { from_panel(panels, ticket) } }
+    fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> { if ticket >= app.hands_win.FROM { app.hands_win.answer(desk, ticket) } else if ticket < FROM { taken(table, ticket) } else { from_panel(panels, ticket, line, desk) } }
     fn leave(ticket: u64) {
         if ticket >= app.hands_win.FROM { app.hands_win.leave(line, desk, ticket); return }
         if ticket < FROM { if move taken(table, ticket) is .Some(a) { plain(move a) }; return }
-        if move closed(panels, ticket) is .Some(p) { let q = p; Win32.panel_leave(q.window); if move std.mem.replace(mut q.bytes, .None) is .Some(b) { let c = b; c.zeroize() } }
+        if move closed(panels, ticket) is .Some(p) {
+            if p.window == 0 { app.hands_win.leave(line, desk, ticket); return }
+            Win32.panel_leave(p.window)
+            if move std.mem.replace(mut p.bytes, .None) is .Some(b) { let c = move b; c.zeroize() }
+        }
     }
     fn end(move a: ui_shell.jobs.Answer) { app.hands_win.drop(line, desk, move a) }
     fn now(ask: Now) -> Said {
@@ -144,33 +146,30 @@ fn closed(panels: std.sync.Shared<std.sync.Mutex<Panels>>, ticket: u64) -> Optio
         .None
     })
 }
-fn from_panel(panels: std.sync.Shared<std.sync.Mutex<Panels>>, ticket: u64) -> Option<ui_shell.jobs.Answer> needs { std.sys.Fs, std.os.Libc, Win32 } {
+fn keep_panel(panels: std.sync.Shared<std.sync.Mutex<Panels>>, move panel: Panel) {
+    let one: Option<Panel> = .Some(move panel)
+    panels.with_mutex { mut p => if move std.mem.replace(mut one, .None) is .Some(x) { p.open.push(move x) } }
+}
+
+fn from_panel(panels: std.sync.Shared<std.sync.Mutex<Panels>>, ticket: u64, line: std.sync.Shared<std.sync.Channel<app.hands_win.Asked>>, desk: std.sync.Shared<std.sync.Mutex<app.hands_win.Desk>>) -> Option<ui_shell.jobs.Answer> needs { Win32 } {
     let .Some(p) = move closed(panels, ticket) else { return .Some(.Failed) }
+    if p.window == 0 {
+        let ready = app.hands_win.answer(desk, ticket)
+        if ready.is_none() { keep_panel(panels, move p) }
+        return move ready
+    }
     let out = std.Vec.zeroed_u8(if p.photos { 262144 } else { 4096 })
     let n = Win32.panel_answer(p.window, mut out)
-    if n == -2 { std.sync.Shared.with_mutex<Panels, ()>(panels, |mut all: Panels| all.open.push(p)); return .None }
-    let bytes = std.mem.replace(mut p.bytes, .None)
-    let path = if n > 0 { slashes(std.text.from_utf8_slice(out[0..n.to_u64()]) ?? "") } else { "" }
-    if move bytes is .Some(b) {
-        let c = b
-        defer c.zeroize()
-        if n == -1 { return .Some(.Cancelled) }
-        if path.is_empty() { return .Some(.Failed) }
-        return if (try app.win.save_atomic(path, c)) is .Ok(_) { .Some(.Saved { path }) } else { .Some(.Failed) }
-    }
-    if n == -1 { return .Some(.Cancelled) }
-    if path.is_empty() { return .Some(.Failed) }
-    if p.photos {
-        let all = ui_shell.show.Photos { files: [], missed: 0 }
-        for one in path.split("\n") {
-            let size = try { std.sys.Fs.stat(one)?.len } catch { _ => PHOTO_MOST + 1 }
-            if all.files.len() >= p.most || size > PHOTO_MOST { all.missed += 1; continue }
-            match move app.device.given_whole(one, PHOTO_MOST) { .Some(b) => all.files.push(move b), .None => all.missed += 1 }
-        }
-        return .Some(.Photos { photos: move all })
+    if n == -2 { keep_panel(panels, move p); return .None }
+    let path = if n > 0 && n.to_u64() <= out.len() { slashes(std.text.from_utf8_slice(out[0..n.to_u64()]) ?? "") } else { "" }
+    if path.is_empty() {
+        if move std.mem.replace(mut p.bytes, .None) is .Some(b) { let payload = move b; payload.zeroize() }
+        return if n == -1 { .Some(.Cancelled) } else { .Some(.Failed) }
     }
     if p.folder { return .Some(.Folder { path: path.clone(), bookmark: std.bytes.of_str(path) }) }
-    let size = try { std.sys.Fs.stat(path)?.len } catch { _ => return .Some(.Failed) }
-    if size > p.most { return .Some(.TooLarge { path }) }
-    match move app.device.given_whole(path, p.most) { .Some(b) => .Some(.File { path, bytes: move b }), .None => .Some(.Failed) }
+    let bytes = std.mem.replace(mut p.bytes, .None)
+    if !app.hands_win.selected(line, ticket, move path, p.most, p.photos, move bytes) { return .Some(.Failed) }
+    p.window = 0
+    keep_panel(panels, move p)
+    .None
 }
