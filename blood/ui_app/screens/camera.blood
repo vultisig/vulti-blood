@@ -154,7 +154,7 @@ fn request_camera_settings(mut s: App, turn: u64) {
 fn open_camera_settings(mut s: App, turn: u64) needs { app.host.Host } {
     if !s.camera_settings_live(turn) { return }
     let opened = app.host.Host.now(.CameraSettings) is .Yes
-    if !opened && s.words.os == .Windows { s.error = "${s.t("Open Camera Settings")} — ${s.t("Failed")}" }
+    if !opened && (s.words.os == .Windows || s.words.os == .Android) { s.error = "${s.t("Open Camera Settings")} — ${s.t("Failed")}" }
 }
 
 /// "Scan QR code", "Scan codes" and Scan on a form: the camera's sheet over it.
