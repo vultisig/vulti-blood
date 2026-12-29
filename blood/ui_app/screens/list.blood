@@ -24,6 +24,12 @@ fn bar_widths(s: App, lock: f32) -> (f32, f32) {
     (tools, if s.search_shut() { 36.0 } else { std.num.max(std.num.min(s.w - 452.0, find), 150.0) })
 }
 
+// A floating Add behind a phone sheet can peek out below Done. Omit
+// the control from the covered list, including its accessibility action.
+fn show_list_add(os: app.os.Os, page: bool, form: bool, scan: bool) -> bool {
+    !os.phone() || !(page || form || scan)
+}
+
 fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
     v.col("list", ui.Box.fill()) { mut v =>
         // Clear of the window's own buttons, which are over what is drawn. The places are the system's own toolbar's (list.tsv).
@@ -64,7 +70,9 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
             }
             // In the middle of the whole, as `.overlay` puts it.
             if s.open.contents.entries.is_empty() && !s.sharing.with_me_on && !s.items.files && s.fetching().is_none() { v.col("nothing", ui.Box { h: .Fill, align: .Center, justify: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: 8.5 } }) { mut v => app.look.say(mut v, "t", s.t("Nothing here yet"), app.look.BODY, ui.FACE_REGULAR, c.dim) } }
-            draw_plus(s, mut v, c)
+            if show_list_add(s.words.os, !s.path.is_empty(), s.sheet != .None, s.items.eye.sheet().is_some()) {
+                draw_plus(s, mut v, c)
+            }
         }
         v.row("foot", ui.Box { style: v.style(ui.Style { bg: .Some(c.bar) }), h: .Fixed { pt: s.foot_high() }, gap: 8.0, align: .Center, justify: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: 1.0 } }) { mut v =>
             if s.by_key {

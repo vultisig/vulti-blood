@@ -56,3 +56,11 @@ From the repository root, run `checks/apple-glass/test.sh [scratch-parent]` for 
 effect selection in debug and release. The check extracts both factories
 and substitutes Blood test bindings for Objective-C lookup and dispatch.
 It covers missing classes, selectors, allocation and layer failures, plus attachment to the wrong container.
+
+Run `BLOOD_SRC=/path/to/apple-blood checks/apple-glass/feedback.sh` from
+the repository root. It checks the palette and hover and press styles
+with the pinned color implementation and a minimal style record. It
+also checks whether the list exposes Add under a sheet. On a phone,
+open Settings, a form and the scanner at narrow widths. Check the
+lower corners for any part of Add behind Done. Dismiss each sheet
+and verify Add returns with its menu and accessibility action.

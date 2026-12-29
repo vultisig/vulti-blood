@@ -77,3 +77,17 @@ test "toolbar hover and press preserve the material on both themes" {
         assert fallback.pressed_bg == .Some(app.look.plain(dark, c.raised, tint.a))
     }
 }
+
+test "phone sheets hide the floating Add without changing the desktop list" {
+    for os in [app.os.Os.Ios, .Android] {
+        assert show_list_add(os, false, false, false)
+        assert !show_list_add(os, true, false, false)
+        assert !show_list_add(os, false, true, false)
+        assert !show_list_add(os, false, false, true)
+        assert !show_list_add(os, true, true, true)
+    }
+    for os in [app.os.Os.Mac, .Linux, .Windows] {
+        assert show_list_add(os, true, false, false)
+        assert show_list_add(os, false, true, true)
+    }
+}
