@@ -42,3 +42,8 @@ test "Android Files host keeps compact photo and file buttons above minimum touc
         assert height >= 48.0 && height <= 60.0
     }
 }
+
+test "Android Files host distinguishes preview from the file form in the crawler" {
+    assert app.crawl_tests.of_sheet(.Items { sheet: .FilePreview }) == "sheet file preview"
+    assert app.crawl_tests.of_sheet(.Items { sheet: .File { id: "" } }) == "form file"
+}

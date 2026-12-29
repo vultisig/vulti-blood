@@ -166,7 +166,7 @@ Run `android/ui_shell/tests/worker.sh [scratch-parent]` with the configured Bloo
 
 Run `sh android/ui_shell/tests/pins.sh [scratch-parent]` with both Android pins in the local toolkit clone to verify automatic selection and overrides.
 
-Use patched Blood 0.0.25, a local toolkit clone in `BLOOD_SRC` and its matching `BLOOD_STD_STORE`. The check needs no Android SDK. It verifies that all shared test sources survived assembly and that camera handles occur once, then runs `blood check app`. A test file keeps the desktop window type, menu builder and bundle language loader. The library uses the Android entry.
+Use patched Blood 0.0.25, a local toolkit clone in `BLOOD_SRC` and its matching `BLOOD_STD_STORE`. The check needs no Android SDK. It verifies every shared test source byte for byte except the single required Android FilePreview arm in the crawler, checks that exact addition and verifies that camera handles occur once, then runs `blood check app`. A test file keeps the desktop window type, menu builder and bundle language loader. The library uses the Android entry.
 
 ```sh
 export UI_REV=76356bef615faadd2eba64c9f2ffb58c4ce630a4
@@ -177,8 +177,8 @@ android/ui_shell/tests/workspace.sh "$W"
 (cd "$W" && blood test app --list -k "Android Files host")
 ```
 
-The last command checks discovery of three Android-specific tests. They
-exercise pending camera cancellation, Save eligibility and footer sizes
+The last command checks discovery of four Android-specific tests. They
+exercise camera cancellation, Save eligibility, preview naming and footer sizes
 using the staged app types. Listing them does not execute them. The
 recording-view and camera host tests run separately so their substitute
 types never enter the app library.

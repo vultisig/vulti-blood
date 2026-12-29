@@ -1,0 +1,6 @@
+--- a/tests/crawl_tests.blood
++++ b/tests/crawl_tests.blood
+@@ -50,2 +50,3 @@
+             .File { .. } => "form file", .ImportCodes => "sheet import codes", .AddCode => "sheet add code", .Gallery { .. } => "sheet photos", .WifiCode { .. } => "sheet Wi-Fi code"
++            .FilePreview => "sheet file preview"
+             // Linux and Windows only. desktop_tests reaches it outside the Mac crawl.
