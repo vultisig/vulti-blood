@@ -499,3 +499,72 @@ test "only exposed PDF pages take unmodified left and right" {
     assert s.sent == 2 && s.items.preview.part == 0
     close_preview(mut s)
 }
+
+fn preview_test_unit(mut data: Vec<u8>, little: bool, unit: u16) {
+    let lo = (unit & 255).to_u8()
+    let hi = (unit >> 8).to_u8()
+    if little { data.push(lo); data.push(hi) } else { data.push(hi); data.push(lo) }
+}
+
+test "marked UTF-16 pages use original byte offsets, preserve CRLF and never drop a split scalar" {
+    for little in [true, false] {
+        let data: Vec<u8> = []
+        preview_test_unit(mut data, little, 0xfeff)
+        for _ in 0..(PREVIEW_UNITS - 1) { preview_test_unit(mut data, little, 0x2764) }
+        let second = data.len()
+        preview_test_unit(mut data, little, 0xd83d)
+        preview_test_unit(mut data, little, 0xdc33)
+        for _ in 0..(PREVIEW_UNITS - 3) { preview_test_unit(mut data, little, 65) }
+        let third = data.len()
+        for unit in [13u16, 10, 0xfeff, 66] { preview_test_unit(mut data, little, unit) }
+        assert preview_start(data, 0) == 2 && preview_start(data, 1) == second
+        assert preview_start(data, 2) == third && preview_start(data, 3) == data.len()
+        let s = model("synthetic.txt")
+        phone_file(mut s)
+        let a = std.text.repeat("❤", PREVIEW_UNITS - 1)
+        let b = std.text.repeat("A", PREVIEW_UNITS - 3)
+        for expected in ["${a}\n…", "🐳${b}\n…", "\r\n\u{feff}B"] {
+            let key = s.items.preview.key.clone()
+            preview_read(mut s, key.clone(), data.clone())
+            let .Some(shown) = s.items.preview.text else { assert false; return }
+            assert shown.1.with_bytes(|bytes| bytes.len() <= PREVIEW_BYTES + 4 && std.bytes.eq(bytes, expected)) == .Some(true)
+            assert s.items.preview.more == (s.items.preview.part < 2)
+            if s.items.preview.more {
+                preview_turn(mut s, key, true)
+                assert !shown.1.is_live()
+            }
+        }
+        let back = s.items.preview.key.clone()
+        preview_turn(mut s, back, false)
+        preview_read(mut s, s.items.preview.key.clone(), data.clone())
+        let .Some(again) = s.items.preview.text else { assert false; return }
+        assert again.1.with_bytes(|bytes| std.bytes.eq(bytes, "🐳${b}\n…")) == .Some(true)
+        close_preview(mut s)
+        assert !again.1.is_live()
+    }
+}
+
+test "the first UTF-8 mark is skipped once and a page keeps CRLF together" {
+    let a = std.text.repeat("a", PREVIEW_BYTES - 1)
+    let data = std.bytes.of_str("\u{feff}${a}\r\n\u{feff}end")
+    let at = preview_start(data, 1)
+    assert preview_start(data, 0) == 3 && at == 3 + a.len()
+    assert std.bytes.eq(data[at..], "\r\n\u{feff}end")
+    assert preview_start([65,0,66], 0) == 0
+    assert preview_start([0xff,0xfe,0,0,65,0,0,0], 0) == 0
+    assert preview_start([0xff,0xfe], 0) == 2
+}
+
+test "a short UTF-16 page uses the same malformed-unit policy as the file detail" {
+    let s = model("synthetic.txt")
+    phone_file(mut s)
+    preview_read(mut s, s.items.preview.key.clone(), [0xfe,0xff, 0xdc,0, 0,65, 66])
+    let .Some(shown) = s.items.preview.text else { assert false; return }
+    assert !s.items.preview.more && shown.1.with_bytes(|bytes| std.bytes.eq(bytes, "�A�")) == .Some(true)
+    close_preview(mut s)
+    assert !shown.1.is_live()
+    phone_file(mut s)
+    preview_read(mut s, s.items.preview.key.clone(), [0xff,0xfe,0,0, 65,0,0,0])
+    assert s.items.preview.text.is_none()
+    close_preview(mut s)
+}
