@@ -389,7 +389,12 @@ void vw_remind(int64_t oldest, const uint8_t *words, uint64_t n, const uint8_t *
 enum { SLEEP = 1, OTHER_ACCOUNT = 2, SCREEN_LOCKED = 3 };
 static SRWLOCK g_lock_mu = SRWLOCK_INIT; static int g_events[16]; static int g_count; static HANDLE g_dealt; static int32_t g_lock_bell; static HANDLE g_lock_thread;
 static void heard(int e) {
-    AcquireSRWLockExclusive(&g_lock_mu); if (g_count < 16) g_events[g_count++] = e; ReleaseSRWLockExclusive(&g_lock_mu);
+    // The event and queue change together. Otherwise an empty poll can
+    // acknowledge a new suspend before the window thread sees it.
+    AcquireSRWLockExclusive(&g_lock_mu);
+    ResetEvent(g_dealt);
+    if (g_count < 16) g_events[g_count++] = e;
+    ReleaseSRWLockExclusive(&g_lock_mu);
     if (g_lock_bell) SetEvent((HANDLE)(LONG_PTR)g_lock_bell);
 }
 static LRESULT CALLBACK lock_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
@@ -398,7 +403,7 @@ static LRESULT CALLBACK lock_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == WM_POWERBROADCAST && w == PBT_APMSUSPEND) e = SLEEP;
     if (m == WM_ENDSESSION && w) e = OTHER_ACCOUNT;
     if (e) {
-        ResetEvent(g_dealt); heard(e);
+        heard(e);
         // Windows goes on when this returns, and gives a program two seconds before it sleeps: the vault locks first.
         if (e == SLEEP || m == WM_ENDSESSION) WaitForSingleObject(g_dealt, 1500);
     }
@@ -431,8 +436,8 @@ int32_t vw_lock_watch(int32_t bell) {
 int32_t vw_lock_next(void) {
     int e = 0; AcquireSRWLockExclusive(&g_lock_mu);
     if (g_count) { e = g_events[0]; g_count--; for (int i = 0; i < g_count; i++) g_events[i] = g_events[i + 1]; }
-    ReleaseSRWLockExclusive(&g_lock_mu);
     if (!e && g_dealt) SetEvent(g_dealt);
+    ReleaseSRWLockExclusive(&g_lock_mu);
     return e;
 }
 void vw_lock_end(void) { if (g_lock_window) PostMessageW(g_lock_window, WM_CLOSE, 0, 0); if (g_lock_thread) { WaitForSingleObject(g_lock_thread, 2000); CloseHandle(g_lock_thread); g_lock_thread = NULL; } }
