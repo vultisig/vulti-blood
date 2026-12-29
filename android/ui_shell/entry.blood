@@ -252,6 +252,7 @@ fn phone_touch_focus(mut f: Front, kind: u32, focus: ui.Id) {
 fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) -> u32 needs { app.phone.Java, ui.WindowHost, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     d.front.s.now = app.device.Now.seconds()
     if ev.kind == END { d.front.s.end_app(); return 0 }
+    let previous = phone_feedback(d.front.s, d.front.presence)
     let closing_paste = d.front.paste.is_some()
     // The Scan button must request a read during this event.
     d.front.scan_paste = false
@@ -375,11 +376,46 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
         let now_ms = app.phone.since_start_ms()
         app.phone.wake(mut d.front.woken, now_ms, ms)
     }
+    let cue = phone_cue(previous, phone_feedback(d.front.s, d.front.presence), ev.kind == ui.engine.EV_UP)
+    if cue != 0 { app.phone.tick_felt(cue) }
     let lit = d.front.s.in_flow() || !(d.front.s.screen is .Locked | .Unlocked)
     if lit != d.front.lit { d.front.lit = lit; app.phone.awake(lit) }
     if d.front.paste.is_some() || d.front.s.phone_back() != .System { r = r | ui.android.REQ_BACK }
     if ev.kind == ui.engine.EV_KEY && ev.a == 27 && closing_paste { r = r | ui.android.REQ_HANDLED }
     r
+}
+
+// Record only presentation flags. No label, clipboard value or platform
+// authentication result enters the haptic request.
+@derive(Copy) struct Feedback {
+    visible: bool = false
+    menu: bool = false
+    question: bool = false
+    error: bool = false
+    copies: u64 = 0
+}
+
+fn phone_feedback(s: App, presence: Presence) -> Feedback {
+    if presence != .Visible || !s.window || s.screen != .Unlocked || !s.open.there() || s.in_flow() ||
+        s.items.asked.piece.is_some() || !s.items.member.id.is_empty() || s.system.ssh.shown.is_some() || s.system.help.open.is_some() { return Feedback {} }
+    let form = match s.sheet {
+        .Item { .. } | .AskLabel => true,
+        .Items { sheet } => sheet is .File { .. } | .Move { .. } | .NewFolder { .. } | .Rename { .. },
+        _ => false,
+    }
+    let question = s.sheet is .AskDelete { .. } | .Items { sheet: .AskFolder { .. } }
+    if s.sheet != .None && !form && !question { return Feedback {} }
+    Feedback { visible: true, menu: s.menu != 0, question, copies: s.copies,
+        error: (form && !s.error.is_empty()) || !s.unfit.is_empty() }
+}
+
+fn phone_cue(before: Feedback, after: Feedback, tap: bool) -> u8 {
+    if !before.visible || !after.visible { return 0 }
+    if after.error && !before.error { return 4 }
+    if after.question && !before.question { return 3 }
+    if after.copies > before.copies { return 2 }
+    if tap && after.menu && !before.menu { return 1 }
+    0
 }
 
 /// Android sends one HIDDEN. A pairing, share, sync or prompt can finish

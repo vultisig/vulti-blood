@@ -46,6 +46,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import android.view.HapticFeedbackConstants;
 import org.bloodlang.ui.BloodView;
 
 /**
@@ -92,6 +93,28 @@ final class Phone {
     private static void wipe(byte[] b) { if (b != null) Arrays.fill(b, (byte) 0); }
     private static ByteBuffer read(byte[] b) { return ByteBuffer.wrap(b); }
 
+    // Use the framework preference checks, with no override flags.
+    private static boolean feel(byte[] code) {
+        Main owner = front;
+        BloodView target = view;
+        if (owner == null || target == null || code.length != 1) return false;
+        final int effect;
+        switch (code[0]) {
+            case 0: effect = HapticFeedbackConstants.LONG_PRESS; break;
+            case 1: effect = HapticFeedbackConstants.VIRTUAL_KEY; break;
+            case 2: effect = HapticFeedbackConstants.CONFIRM; break;
+            case 3: effect = HapticFeedbackConstants.CONTEXT_CLICK; break;
+            case 4: effect = HapticFeedbackConstants.REJECT; break;
+            default: return false;
+        }
+        return main.post(() -> {
+            if (!hosts(owner) || target != view || target.getContext() != owner ||
+                    owner.isFinishing() || owner.isDestroyed() || !target.isAttachedToWindow() ||
+                    !target.hasWindowFocus() || !target.isShown() || !target.isHapticFeedbackEnabled()) return;
+            target.performHapticFeedback(effect);
+        });
+    }
+
     /** Null: no, or it could not. Called by phone.c. */
     static byte[] ask(int what, byte[] a, byte[] b) {
         try {
@@ -132,7 +155,7 @@ final class Phone {
                 case RING: tell(RANG); return yes(true);
                 case SETTINGS: return yes(go(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.getPackageName(), null))));
                 case AWAKE: { Main m = front; if (m == null) return null; boolean on = a[0] != 0; main.post(() -> m.awake(on)); return yes(true); }
-                case FELT: { Main m = front; if (m != null) main.post(() -> m.getWindow().getDecorView().performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)); return yes(true); }
+                case FELT: return yes(feel(a));
                 case ASSET: try (InputStream in = app.getAssets().open(text(a))) { return whole(in, 16 << 20, Long.MAX_VALUE); }
                 case CAMERA_CURRENT: return yes(Eye.current(read(a).getLong()));
                 case FRAME: return Eye.frame(read(a).getLong());

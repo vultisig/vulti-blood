@@ -116,8 +116,8 @@ pub fn wake_sheet(ticket: u64, ms: u64) -> bool needs { Java } { asked(WAKE, big
 pub fn awake(on: bool) needs { Java } { let _ = asked(AWAKE, [if on { 1 } else { 0 }], []) }
 /// A tap on the same focused custom field after the keyboard was dismissed.
 pub fn reopen_keyboard() needs { Java } { let _ = asked(KEYBOARD, [], []) }
-/// The short knock under a finger that was held long enough.
-pub fn tick_felt() needs { Java } { let _ = asked(FELT, [], []) }
+/// The default is a held finger. Other cues follow visible UI transitions.
+pub fn tick_felt(cue: u8 = 0) needs { Java } { let _ = asked(FELT, [cue], []) }
 // ---- the sheet over another app (sheet.blood)
 
 /// The answer to the call of Java's that this thread is in.
