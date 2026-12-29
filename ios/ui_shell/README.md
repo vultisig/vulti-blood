@@ -183,3 +183,17 @@ first-use permission, denial and return from Settings, portrait orientation,
 clipping during transitions, repeated scans and dismissal during startup.
 Use synthetic codes. Background and close during scanning, check that the
 camera indicator clears and that no late result reaches a new screen.
+
+### Local Inbox reminders
+
+The live phone schedules the shared Blood reminders through UserNotifications.
+It asks for alerts asynchronously. Either user choice completes the question.
+A system error leaves the request eligible for retry on a later launch.
+The request body contains only the localized count and instructions.
+Turning reminders off removes scheduled and delivered notices. Scripted
+walks use the existing test host.
+
+Run `check/reminders.sh` for calendar and permission ownership tests.
+Check allow, deny, background during the prompt, locale, a time zone change
+and cancellation after a synthetic Inbox clears on an iPhone. The cloud
+checks do not request permission or send notifications.

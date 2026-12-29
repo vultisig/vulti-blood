@@ -1,0 +1,57 @@
+// Reuse the desktop calendar and request identifiers. UIKit asks permission
+// asynchronously, so the main thread never waits on a semaphore.
+namespace ui_shell.reminder
+
+struct Permission { answered: Option<bool> = .None }
+
+fn reply(slot: u64, ok: bool) {
+    loop {
+        match move std.hot.try_box_claim<Permission>(slot) {
+            .Invalid => return
+            .Busy => continue
+            .Claimed { value } => {
+                let p = move value
+                if p.answered.is_none() { p.answered = .Some(ok) }
+                let _ = std.hot.try_box_put<Permission>(slot, move p)
+                return
+            }
+        }
+    }
+}
+
+pub fn phone_answer(slot: u64, abandon: bool) -> Option<bool> {
+    loop {
+        match move std.hot.try_box_claim<Permission>(slot) {
+            .Invalid => return .Some(false)
+            .Busy => { if !abandon { return .None }; continue }
+            .Claimed { value } => {
+                let ready = value.answered.is_some()
+                let _ = std.hot.try_box_put<Permission>(slot, move value)
+                if !abandon && !ready { return .None }
+                if move std.hot.try_box_into_inner<Permission>(slot) is .Some(p) { return p.answered }
+                if !abandon { return .None }
+            }
+        }
+    }
+}
+
+fn authorize() -> u64 needs { Kit, ui_shell.app.Mac, ui_shell.cf.Sys, objc.BlockRuntime } {
+    let .Some(c) = center() else { return 0 }
+    let slot = std.hot.box_new_shared<Permission>(Permission {})
+    // As in Notices.Live, either user choice completes the question.
+    // An OS error must leave a future launch free to retry.
+    let b = Kit.answered() { _granted, error => reply(slot, error == 0) }
+    Kit.may(c, ALERT, b)
+    objc.once_block_release(move b)
+    slot
+}
+
+pub fn phone_authorize() -> u64 needs { std.Unsafe, std.os.Libc } {
+    provide { Kit, ui_shell.app.Mac, ui_shell.cf.Sys, objc.BlockSys, objc.DarwinBlockRuntime } { authorize() }
+}
+
+pub fn phone_schedule(waiting: Option<i64>, now: i64, body: str) needs { std.Unsafe, std.os.Libc } {
+    provide { Kit, ui_shell.app.Mac, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.Runtime, objc.DarwinAutoreleasePool, objc.BlockSys, objc.DarwinBlockRuntime } {
+        provide { Notices.Live } { reschedule(waiting, now, body) }
+    }
+}

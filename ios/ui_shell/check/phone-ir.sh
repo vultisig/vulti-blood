@@ -9,7 +9,7 @@ classes=$(LC_ALL=C grep -hoE 'OBJC_CLASS_\$_[A-Za-z0-9_]+' "$@" | cut -c14- | so
 for required in PHPickerViewController PHPickerConfiguration PHPickerFilter UIDocumentPickerViewController NSFileAccessIntent VNRecognizeTextRequest PDFDocument QLPreviewController; do
     echo "$classes" | grep -qx "$required" || { echo "Missing $required" >&2; exit 1; }
 done
-if echo "$classes" | grep -Ex 'NS(Application|Image|OpenPanel|SavePanel|SharingServicePicker|Window|Workspace)|QLPreviewPanel|SFSafariExtensionManager'; then
+if echo "$classes" | grep -Ex 'NS(Application|RunningApplication|Image|OpenPanel|SavePanel|SharingServicePicker|Window|Workspace)|QLPreviewPanel|SFSafariExtensionManager'; then
     echo 'Desktop class reached by phone code' >&2
     exit 1
 fi
@@ -19,7 +19,7 @@ for needle in "documentPicker:didPickDocumentsAtURLs:" "documentPickerWasCancell
     grep -Fqh "$needle" "$@" || { echo "Missing $needle" >&2; exit 1; }
 done
 echo 'Quick Look data source and share sheet present.'
-for required in AVCaptureDevice AVCaptureSession AVCaptureVideoDataOutput AVCaptureVideoPreviewLayer VNDetectBarcodesRequest CATransaction; do
+for required in UNUserNotificationCenter UNCalendarNotificationTrigger UNMutableNotificationContent UNNotificationRequest AVCaptureDevice AVCaptureSession AVCaptureVideoDataOutput AVCaptureVideoPreviewLayer VNDetectBarcodesRequest CATransaction; do
     echo "$classes" | grep -qx "$required" || { echo "Missing $required" >&2; exit 1; }
 done
 if echo "$classes" | grep -qx 'NSView'; then
@@ -32,4 +32,4 @@ done
 for needle in 'initForExportingURLs:asCopy:' 'addSublayer:' 'removeFromSuperlayer' 'captureOutput:didOutputSampleBuffer:fromConnection:'; do
     grep -Fqh "$needle" "$@" || { echo "Missing $needle" >&2; exit 1; }
 done
-echo 'Export, capture callbacks, Vision scanner and iOS preview present.'
+echo 'Export, capture callbacks, Vision scanner, iOS preview and local reminders present.'

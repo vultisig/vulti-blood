@@ -34,7 +34,7 @@ objects=$(cd "$o" && ls ./*.o)
 # VB_DEBUG=1 leaves both that and `strip` out, for a build that a debugger and a crash report can read.
 small="-Wl,-x -Wl,-deduplicate -Wl,-no_function_starts"; [ -z "${VB_DEBUG:-}" ] || small=
 (cd "$o" && cc -fobjc-arc -Wl,-dead_strip $small $objects libapp.a -framework UIKit -framework Foundation -framework Metal -framework QuartzCore -framework CoreText -framework CoreGraphics \
-    -framework QuickLook -framework PhotosUI -framework AuthenticationServices -framework PDFKit -framework Vision -framework AVFoundation -framework CoreMedia -framework ImageIO -framework UniformTypeIdentifiers -framework CoreVideo -framework IOSurface -o "$app/vulti-blood")
+    -framework QuickLook -framework PhotosUI -framework AuthenticationServices -framework PDFKit -framework Vision -framework UserNotifications -framework AVFoundation -framework CoreMedia -framework ImageIO -framework UniformTypeIdentifiers -framework CoreVideo -framework IOSurface -o "$app/vulti-blood")
 [ -z "${WORDS:-}" ] || cp -R "$WORDS" "$app/words"
 # The shaders, compiled here and not at the first start after an install, which they made some 0.6 s longer (reports/handoff/ios/opt-2.md). From the same
 # text the host has in it, by the toolkit's script; the host finds the file by that text's hash, and compiles the text itself without it.

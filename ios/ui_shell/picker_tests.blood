@@ -1,6 +1,12 @@
 namespace app.phone_media
 
 layer SyntheticPicker(mode: u64): app.PhoneSheets {
+    fn authorize() -> u64 { mode }
+    fn authorization(handle: u64, abandon: bool) -> Option<bool> {
+        assert handle == mode && (!abandon || mode == 1)
+        if mode == 1 { .None } else { .Some(mode == 2) }
+    }
+    fn schedule(_oldest: Option<i64>, _now: i64, _body: str) {}
     fn stop_camera(_camera: ui_shell.camera.Running) {}
     fn attach(_camera: ui_shell.camera.Running) -> Option<ui_shell.cf.Ref> { .None }
     fn detach(_layer: ui_shell.cf.Ref) {}
@@ -216,6 +222,27 @@ test "iOS scanner permission denial consumes the worker handle exactly once" {
         stop_sheet(q, t)
         assert poll(q, t).is_none()
         assert camera_view(q, .None) && preview_layer(q).is_none()
+    }
+    close(q)
+    release(move q)
+}
+
+test "iOS reminder authorization waits for one OS answer and reports errors" {
+    let q = empty(.None)
+    provide { SyntheticPicker(0) } { assert ask_to_notify(q) == 0 }
+    provide { SyntheticPicker(1) } {
+        let t = ask_to_notify(q)
+        assert owns(t) && scan(q) == 0 && poll(q, t).is_none()
+        stop_sheet(q, t, true)
+        assert poll(q, t) is .Some(.Cancelled)
+    }
+    provide { SyntheticPicker(2) } {
+        let t = ask_to_notify(q)
+        assert poll(q, t) is .Some(.Yes) && poll(q, t).is_none()
+    }
+    provide { SyntheticPicker(3) } {
+        let t = ask_to_notify(q)
+        assert poll(q, t) is .Some(.Failed)
     }
     close(q)
     release(move q)

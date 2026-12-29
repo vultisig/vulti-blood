@@ -17,6 +17,9 @@ pub fn main() -> u8 {
             let _ = ui_shell.show.document_next(select)
             ui_shell.show.document_end(select)
         }
+        let permission = ui_shell.reminder.phone_authorize()
+        if permission != 0 { let _ = ui_shell.reminder.phone_answer(permission, true) }
+        ui_shell.reminder.phone_schedule(.Some(1), 2, "sample")
         let scan = ui_shell.camera.phone_scan()
         if ui_shell.camera.phone_result(scan, false) is .Some(.Camera { camera }) {
             if ui_shell.show.scan_attach(camera) is .Some(layer) {

@@ -63,6 +63,7 @@ pub fn stop_sheet(q: Queue, ticket: u64 = 0, cancelled: bool = false) needs { ap
     })
     if current is .Some(p) {
         match p.kind {
+            .Notify => { let _ = app.PhoneSheets.authorization(p.handle, true) }
             .Camera => app.PhoneSheets.abandon(p.handle)
             .Save => app.PhoneSheets.stop_save(p.handle)
             .Document => app.PhoneSheets.stop_file(p.handle)
@@ -76,8 +77,16 @@ pub fn stop_sheet(q: Queue, ticket: u64 = 0, cancelled: bool = false) needs { ap
 pub fn poll(q: Queue, ticket: u64) -> Option<ui_shell.jobs.Answer> needs { app.PhoneSheets } {
     let current = q.inbox.with_mutex({ mut box => box.sheet })
     if current is .Some(p) && p.ticket == ticket {
-        if p.kind == .Camera {
-            let .Some(a) = move app.PhoneSheets.started(p.handle) else { return .None }
+        if p.kind == .Camera || p.kind == .Notify {
+            let answer: Option<ui_shell.jobs.Answer> = if p.kind == .Camera {
+                app.PhoneSheets.started(p.handle)
+            } else {
+                match app.PhoneSheets.authorization(p.handle, false) {
+                    .None => .None
+                    .Some(ok) => if ok { .Some(.Yes) } else { .Some(.Failed) }
+                }
+            }
+            let .Some(a) = move answer else { return .None }
             // The worker slot was consumed. Never abandon it a second time.
             q.inbox.with_mutex { mut box =>
                 box.sheet = .None
@@ -126,4 +135,13 @@ pub fn camera_view(q: Queue, camera: Option<ui_shell.camera.Running>) -> bool ne
     let .Some(layer) = app.PhoneSheets.attach(c) else { return false }
     q.inbox.with_mutex { mut box => box.layer = .Some(layer) }
     true
+}
+
+pub fn ask_to_notify(q: Queue) -> u64 needs { app.PhoneSheets } {
+    if q.inbox.with_mutex({ mut box => box.sheet.is_some() }) { return 0 }
+    let handle = app.PhoneSheets.authorize()
+    if handle == 0 { return 0 }
+    let ticket = reserve(q)
+    q.inbox.with_mutex { mut box => box.sheet = .Some(Presented { ticket, handle, kind: .Notify }) }
+    ticket
 }
