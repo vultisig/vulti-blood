@@ -1,0 +1,19 @@
+namespace app.host_linux
+
+test "Linux message locale and LANGUAGE strip encoding and modifiers independently" {
+    for base in ["C", "C.UTF-8", "POSIX", "POSIX.UTF-8"] {
+        assert preferred_locales(base, "fr.UTF-8:de") == ""
+    }
+    assert preferred_locales("de@euro", "") == "de"
+    assert preferred_locales("ja_JP.UTF-8", "fr.UTF-8:de_DE@euro:en") == "fr\nde_DE\nen"
+    assert app.words.pick(preferred_locales("ja_JP.UTF-8", "fr.UTF-8:de_DE@euro:en")) == "fr"
+    assert app.words.pick(preferred_locales("fr", "xx_YY.UTF-8:pt_BR.UTF-8:en")) == "pt-BR"
+    assert app.words.pick(preferred_locales("en", "zh_CN.UTF-8:ja")) == "zh-Hans"
+}
+
+test "Traditional Chinese does not select Simplified Chinese via Linux locale suffixes" {
+    for id in ["zh_TW.UTF-8", "zh_HK.UTF-8", "zh_MO@euro", "zh_Hant.UTF-8", "zh@Hant", "zh.UTF-8@traditional"] {
+        assert app.words.pick(preferred_locales(id, "")) == "en"
+        assert app.words.pick(preferred_locales("ja", "${id}:de.UTF-8")) == "de"
+    }
+}
