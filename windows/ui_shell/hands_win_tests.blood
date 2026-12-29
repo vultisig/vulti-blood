@@ -24,3 +24,38 @@ test "Windows polling does not cancel or consume another request" {
     assert answer(desk, FROM + 1) is .Some(.Yes)
     assert answer(desk, FROM + 1).is_none()
 }
+
+test "Windows cancelled queued work is skipped but a camera stop must still run" {
+    let desk = std.sync.Shared.new_mutex<Desk>(Desk {})
+    defer std.sync.Shared.release_mutex<Desk>(move desk)
+    let first = FROM + 1
+    let second = FROM + 2
+    assert take_answer(desk, first, true).is_none()
+    assert take_answer(desk, second, true).is_none()
+    assert !claim(desk, first, false)
+    assert claim(desk, second, true)
+    assert claim(desk, FROM + 3, false)
+    assert desk.with_mutex({ mut d => d.left.len() == 1 && d.left.contains(second) })
+    assert delivered(desk, second, .Yes) is .Some(.Yes)
+    assert desk.with_mutex({ mut d => d.left.is_empty() && d.came.is_empty() })
+}
+
+test "Windows shutdown skips waiting jobs without abandoning camera stops" {
+    let desk = std.sync.Shared.new_mutex<Desk>(Desk {})
+    defer std.sync.Shared.release_mutex<Desk>(move desk)
+    desk.with_mutex { mut d => d.closing = true }
+    assert !claim(desk, FROM + 1, false)
+    assert claim(desk, FROM + 2, true)
+}
+
+test "Windows rejects work on a full or closed queue without creating phantom answers" {
+    let line = std.sync.Shared.new<std.sync.Channel<Asked>>(std.sync.Channel.new<Asked>(1))
+    let desk = std.sync.Shared.new_mutex<Desk>(Desk {})
+    defer let_go(move line, move desk)
+    let first = start(line, desk, .Code { image: [1, 2, 3] })
+    assert first == FROM + 1
+    assert start(line, desk, .Code { image: [4] }) == 0
+    line.with({ c => std.sync.Channel.close(c) })
+    assert start(line, desk, .Code { image: [5] }) == 0
+    assert desk.with_mutex({ mut d => d.left.is_empty() && d.came.is_empty() })
+}
