@@ -1,5 +1,5 @@
-// Linux and Windows can open a local window even when no transport
-// started. There is no peer, and no filesystem or network capability.
+// A host can open its local UI without an available transport. There
+// is no peer and no filesystem or network capability.
 namespace app.link
 
 pub layer Offline(move called: str): Link {

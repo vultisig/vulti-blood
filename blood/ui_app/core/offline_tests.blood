@@ -1,6 +1,6 @@
 namespace app.link
 
-test "Offline desktop cannot send, consume a frame or report a local route" {
+test "Offline host cannot send, consume a frame or report a local route" {
     provide { Offline("fixture") } {
         assert Link.name() == "fixture"
         assert Link.address() is .Some(a) && a.is_empty()
@@ -15,7 +15,7 @@ test "Offline desktop cannot send, consume a frame or report a local route" {
     }
 }
 
-test "Offline desktop never schedules discovery or acknowledges an automatic connection" {
+test "Offline host never schedules discovery or acknowledges an automatic connection" {
     provide { Offline("fixture") } {
         Link.auto(true, true, 1, true, [(1, "unused")])
         Link.map_read("unused")
