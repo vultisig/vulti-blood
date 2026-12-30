@@ -194,8 +194,12 @@ test "numbered homes keep the selected vault pinned across the app and extension
                 assert app.device.Disk.read("main/vault.bin") == .Some(b"0".to_vec())
                 assert app.device.Disk.read("quick.bin").is_none()
             }
+            // Being removed (Homes.swift at v26.9): it is written no more, and the other is the one that is there.
             std.sys.Fs.write("$group/homes/removing", b"1 example")?
-            assert app.places.select_home(own, group).is_none()
+            std.sys.Fs.write("$group/homes/1/removing", b"example")?
+            std.sys.Fs.write("$group/front", b"1")?
+            let left = app.places.select_home(own, group) ?? { assert false; return }
+            assert left.suffix == "/homes/0"
             provide { app.places.Selected(selected) } { assert !app.device.Disk.write("main/vault.bin", b"x") }
         }?
     } }
@@ -211,8 +215,11 @@ test "a sole second home stays in place and an interrupted move never falls thro
             let selected = app.places.select_home(own, group) ?? { assert false; return }
             provide { app.places.Selected(selected) } { assert app.device.Disk.read("main/vault.bin") == .Some(b"one".to_vec()) }
             assert !there("$group/homes/0") && !there("$group/vault.bin")
-            std.sys.Fs.write("$group/front", b"../0")?
-            assert app.places.select_home(own, group).is_none()
+            // `front` that names no home there is: the one that is (`Homes.front`), and never a path of its own.
+            for bad in ["../0", "0", "2", ""] {
+                std.sys.Fs.write("$group/front", std.bytes.of_str(bad))?
+                assert chosen(own, group) == "/homes/1"
+            }
             std.sys.Fs.write("$group/front", b"1")?
             std.sys.Fs.write("$group/vault.bin", b"late save")?
             assert app.places.select_home(own, group).is_none()
@@ -241,6 +248,12 @@ test "numbered homes open a saved disposable vault and leave its original layout
             defer app.call.end(code)
             let h = app.places.select_home(own, group) ?? { assert false; return }
             provide { app.places.Selected(h.clone()) } {
+                // Joined by the released app and never opened here: the first unlock takes that note, the decoy's too.
+                std.sys.Fs.write("$dir/unopened", b"")?
+                assert app.places.select_home(own, group).is_some()
+                let d = app.core_tests.opens("some other name", code)?
+                assert d.stored.decoy && !there("$dir/unopened")
+                d.end()
                 let o = app.core_tests.opens(name, code)?
                 assert !o.stored.decoy
                 o.save(app.core_tests.login("fixture.example", "test", "local-test", "", 1766700005)?, 1766700006)?
@@ -310,5 +323,190 @@ test "switching vaults keeps the two stores separate and pins existing reads" {
                 assert std.sys.Fs.read("$group$suffix/vault.bin")? == b"first".to_vec()
             }?
         }
+    } }
+}
+
+/// Two homes as 26.7 and later leave them, `front` 0.
+fn homes(own: str, group: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    for n in ["0", "1"] {
+        std.sys.Fs.make_dir_all("$own/homes/$n/slots")?
+        std.sys.Fs.make_dir_all("$group/homes/$n")?
+        std.sys.Fs.write("$group/homes/$n/vault.bin", std.bytes.of_str(n))?
+    }
+    for r in [own.clone(), group.clone()] { std.sys.Fs.write("$r/homes/moved", b"")? }
+    std.sys.Fs.write("$group/front", b"0")?
+}
+fn chosen(own: str, group: str) -> str needs { std.sys.Fs } { if app.places.select_home(own, group) is .Some(h) { if h.suffix.is_empty() { "flat" } else { h.suffix.clone() } } else { "none" } }
+
+test "what the released app leaves behind beside a vault does not keep the vault shut: a home never opened, one never saved, one half removed, a late save at the root" {
+    provide { std.sys.Host, std.os.Libc } {
+        two() { own, group =>
+            homes(own, group)?
+            std.sys.Fs.write("$own/homes/1/unopened", b"")?
+            assert chosen(own, group) == "/homes/0"
+            std.sys.Fs.write("$group/front", b"1")?
+            assert chosen(own, group) == "/homes/1"
+        }?
+        two() { own, group =>
+            homes(own, group)?
+            // Begun and nothing saved: not a home, though it is in front. Saved, and stopped before the note went: one.
+            std.sys.Fs.write("$own/homes/1/new", b"aa\n")?
+            std.sys.Fs.write("$group/homes/1/home.json", b"{}")?
+            std.sys.Fs.write("$group/front", b"1")?
+            assert chosen(own, group) == "/homes/1"
+            std.os.unlink_quiet("$group/homes/1/vault.bin")
+            assert chosen(own, group) == "/homes/0"
+        }?
+        two() { own, group =>
+            homes(own, group)?
+            // The note without the folder's id is of a removal that ended.
+            std.sys.Fs.write("$own/homes/removing", b"0 ab12")?
+            assert chosen(own, group) == "/homes/0"
+            std.sys.Fs.write("$own/homes/0/removing", b"ff")?
+            assert app.places.going(own, "0") == false
+            std.sys.Fs.write("$own/homes/0/removing", b"ab12")?
+            assert app.places.going(own, "0") && chosen(own, group) == "/homes/1"
+        }?
+        two() { own, group =>
+            homes(own, group)?
+            // After the move nothing at the root is read again: a save that an old extension queued there, a file both had.
+            std.sys.Fs.make_dir_all("$group/inbox")?
+            std.sys.Fs.write("$group/quick.bin", b"old")?
+            std.sys.Fs.make_dir_all("$own/slots.aside")?
+            assert chosen(own, group) == "/homes/0"
+            // But slots there may be the only copy of a share, and without the note of the move nothing is known.
+            std.sys.Fs.make_dir_all("$own/slots")?
+            assert chosen(own, group) == "/homes/0"
+            std.sys.Fs.write("$own/slots/a", b"share")?
+            assert chosen(own, group) == "none"
+        }?
+        two() { own, group =>
+            homes(own, group)?
+            std.os.unlink_quiet("$group/homes/moved")
+            std.sys.Fs.write("$group/quick.bin", b"old")?
+            assert chosen(own, group) == "none"
+        }?
+    }
+}
+
+test "a second vault beside a flat one stays in reach after the released app moved the flat one into a home" {
+    provide { std.sys.Host, std.os.Libc } {
+        two() { own, group =>
+            std.sys.Fs.make_dir_all("$own/slots")?
+            std.sys.Fs.make_dir_all(group)?
+            std.sys.Fs.write("$own/slots/a", b"one")?
+            std.sys.Fs.write("$group/vault.bin", b"one")?
+            let first = app.places.select_home(own, group) ?? { assert false; return }
+            let second = first.other(true, "x") ?? { assert false; return }
+            std.sys.Fs.write("$group/second-vault/vault.bin", b"two")?
+            assert second.suffix == "/second-vault" && chosen(own, group) == "/second-vault"
+            // As Homes.swift moves in: what it knows by name, and nothing else.
+            for r in [own.clone(), group.clone()] { std.sys.Fs.make_dir_all("$r/homes/0")? }
+            std.sys.Fs.rename("$own/slots", "$own/homes/0/slots")?
+            std.sys.Fs.rename("$group/vault.bin", "$group/homes/0/vault.bin")?
+            for r in [own.clone(), group.clone()] { std.sys.Fs.write("$r/homes/moved", b"")? }
+            // The one that was in front still is, and each is reached from the other.
+            let now = app.places.select_home(own, group) ?? { assert false; return }
+            assert now.suffix == "/second-vault" && now.has_other()
+            let back = now.other(false, "") ?? { assert false; return }
+            assert back.suffix == "/homes/0" && chosen(own, group) == "/homes/0" && back.has_other()
+            let again = back.other(false, "") ?? { assert false; return }
+            assert again.suffix == "/second-vault"
+            // And with a second home of the released app's besides: all three, round and round.
+            std.sys.Fs.make_dir_all("$own/homes/1/slots")?
+            std.sys.Fs.make_dir_all("$group/homes/1")?
+            std.sys.Fs.write("$group/homes/1/vault.bin", b"three")?
+            let at = app.places.select_home(own, group) ?? { assert false; return }
+            let seen = ""
+            for _ in 0..3 { seen.push(at.suffix); at = at.other(false, "") ?? { assert false; return } }
+            assert seen == "/second-vault/homes/0/homes/1" && at.suffix == "/second-vault"
+        }?
+    }
+}
+
+fn listed(h: u64, m: str) -> app.ssh.Listed { app.ssh.Listed { blob: std.bytes.of_str("k$h$m"), name: "k$h", signer: "two", key_id: [], home: h, mark: m.clone() } }
+
+test "the device's own names stay at the root in a home, and the list of SSH keys has both vaults' and offers one's" {
+    provide { std.sys.Host, std.os.Libc } { provide { ui_shell.times.Times.Plain } {
+        two() { own, group =>
+            homes(own, group)?
+            std.sys.Fs.write("$group/front", b"1")?
+            let mine = app.auto.mark_of(b"1")
+            let at = app.places.select_home(own, group) ?? { assert false; return }
+            provide { app.places.Selected(at) } {
+                assert app.device.Disk.write("main/remind-off", b"") && there("$group/remind-off") && !there("$group/homes/1/remind-off")
+                assert app.device.Disk.write(app.ssh.LIST, app.ssh.encode([listed(0, "00ff"), listed(0, ""), listed(1, mine), listed(1, "aaaa")])) && there("$own/ssh-keys.json")
+                let l = app.ssh.load()
+                assert l.len() == 1 && l[0].mark == mine
+                app.ssh.clear()
+                assert app.ssh.decode(app.device.Disk.read(app.ssh.LIST) ?? []).len() == 2
+                // Delete vault knows 26.9's files too.
+                for f in app.places.LATER { assert app.device.Disk.write(f, b"x") }
+                app.beside.clear()
+                for f in app.places.LATER { assert app.device.Disk.read(f).is_none() }
+            }
+        }?
+    } }
+}
+
+/// What is not the app's own: those stay where they are.
+fn copied(from: str, to: str) -> u64 needs { std.sys.Fs } fails { std.sys.IoError } {
+    let n: u64 = 0
+    std.sys.Fs.make_dir_all(to)?
+    for e in std.sys.Fs.list(from)? {
+        let stays: Vec<str> = ["main", "slots", "blobs", "member", "help.json", "quick.bin"]
+        if stays.contains(e.name) { continue }
+        if inode("$from/${e.name}") != 0 { n += copied("$from/${e.name}", "$to/${e.name}")? } else { std.sys.Fs.write("$to/${e.name}", std.sys.Fs.read("$from/${e.name}")?)?; n += 1 }
+    }
+    n
+}
+fn inode(path: str) -> u64 needs { std.sys.Fs } { try { let s = std.sys.Fs.lstat(path)?; if s.kind is .Dir { s.inode } else { 0 } } catch { _ => 0 } }
+
+/// mac/ui-shell/keys/TestGroup.h leaves the originals of what it copies into the app group.
+test "what a move into the app group left behind goes once the copy was opened and saved, or the vault is deleted, and not before" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { provide { ui_shell.times.Times.Plain } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        // As an iPhone had it, `main` a folder of its own, and as a Mac had it, all at the root. Opened, or deleted.
+        for (mac, deleted) in [(false, false), (true, false), (false, true)] { two() { own, group => provide { app.device.Guarded(b.keys), app.host.Quiet } {
+            let code: u64 = 0
+            provide { app.places.Two(own.clone(), "") } {
+                let f = app.stored.find("the one")?
+                let a = app.keys.alone("the one", f.slot, f.decoy_slot, 1766700000)?
+                code = app.keys.open_code(a.seal_code("test phrase nine lamps")?, "test phrase nine lamps")?
+                let made = a.commit(1766700000)?
+                a.end()
+                made.end()
+                assert app.device.Disk.write("main/inbox/test", b"waits") && app.device.Disk.write("quick.bin", b"for Get") && app.device.Disk.write("help.json", b"{}") && app.device.Disk.write("member/blobs/x", b"the app's own")
+            }
+            defer app.call.end(code)
+            // Without a group all lies at the root, as on a Mac.
+            let from = if mac { own.clone() } else { "$own/main" }
+            if !mac {
+                assert copied(own, from)? > 3
+                for e in std.sys.Fs.list(from)? { std.sys.Fs.remove_tree("$own/${e.name}")? }
+            }
+            assert copied(from, group)? > 3
+            std.sys.Fs.write("$group/quick.bin", b"for Get")?
+            let home = app.places.select_home(own, group) ?? { assert false; return }
+            let old = ["$from/vault.bin", "$from/inbox/test", "$own/quick.bin"]
+            // Without the note that all was copied nothing goes.
+            provide { app.places.Selected(home.clone()) } { app.device.Disk.moved() }
+            for p in old { assert there(p) }
+            if !deleted { std.sys.Fs.write("$group/.blood-upgrade-v1", b"")? }
+            provide { app.places.Selected(home.clone()) } {
+                let o = app.core_tests.opens("the one", code)?
+                if deleted { std.sys.Fs.write("$group/.blood-upgrade-v1", b"")?; assert o.stored.remove()? } else { o.save(app.core_tests.login("amber.example", "ada", "disposable", "", 1766700005)?, 1766700006)? }
+                o.end()
+            }
+            for p in old { assert !there(p) }
+            assert !there("$from/inbox")
+            assert there("$own/help.json") && there("$own/member/blobs/x") && there("$own/slots") && there("$group/vault.bin") == !deleted
+            if !deleted { provide { app.places.Selected(home) } {
+                let o = app.core_tests.opens("the one", code)?
+                assert o.contents.entries.len() == 1 && app.device.Disk.read("main/inbox/test") == .Some(b"waits".to_vec())
+                o.end()
+            } }
+        } }? }
     } }
 }

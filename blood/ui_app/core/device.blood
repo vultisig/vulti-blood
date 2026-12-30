@@ -39,6 +39,8 @@ pub service Disk {
     fn package(_path: str) -> Option<bool> { .None }
     /// Takes away what a program that has ended left half written beside a file of the app's, and says which files those were, without their folder.
     fn half_made(_now: u64) -> Vec<str> { [] }
+    /// A vault was opened from here and written again, or is deleted: a copy that a move of the app's files left where they lay before goes too.
+    fn moved() { }
     /// The folder that the accounts of this Mac share (`app.accounts`). Without one there are no other accounts.
     fn others(_ask: app.accounts.Ask) -> app.accounts.Told { .Nothing }
 }

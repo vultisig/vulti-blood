@@ -1,0 +1,110 @@
+// The store of the released apps for Android, Windows and Linux, under its own names (DesktopStore.kt, FileStore.kt and Homes.kt at v26.9; the same names since
+// 26.6), so that a vault they stored opens here and what is written here opens there. The bytes are the same as on Apple's: only the names differ, and the list of
+// saves that were taken in, which is text there. Since 26.7 a vault's files are in `homes/0` or `homes/1`. Nothing is moved: a store at the root is used there, and the
+// released app moves it in at its next start, as it does its own.
+namespace app.released
+
+const HOME: str = "homes/"
+/// The app's name and the released one's. What is not here has the same name without `main/`.
+const NAMES: [(str, str); 6] = [("main/vault.bin", "main.vault"), ("main/roster.json", "main.roster"), ("main/done.json", DONE), ("main/member/membership.json", "member.json"), ("main/member/vault.bin", "member/main.vault"), ("main/member/pending.bin", "member/waiting.bin")]
+const DONE: str = "inbox-done.txt"
+/// The device's, once, at the root whatever the home is.
+const ONCE: [str; 5] = ["ssh-keys.json", "help.json", "main/device-name", "main/remind-off", "main/remind-asked"]
+/// `HomeNames.PER_HOME`: what an earlier version kept at the root for its one vault.
+const PER_HOME: [str; 23] = ["slots", "no-vault", "blobs", "main.vault", "quick.bin", "quick-decoy.bin", "quick-memo.bin", "inbox", "inbox-done.txt", "inbox.log", "activity.bin", "activity-peers.json", "uses.bin", "locked-recent.bin",
+    "main.roster", "main.log", "peers.json", "owner-keys.json", "device.bin", "member", "member.json", "passkeys.json", "app-links.bin"]
+
+/// The released name of one of the app's, in the vault's home. None: no name of the app's.
+pub fn of(name: str) -> Option<str> {
+    if app.places.of(name).is_none() || name.starts_with(HOME) { return .None }
+    for (a, b) in NAMES { if a == name { return .Some(b.clone()) } }
+    if name == "main" { return .Some(".") }
+    let at = if name.starts_with("main/") { name[5..].clone() } else { name.clone() }
+    // A save that waits is `<id>` there and `<id>.bin` here, and its id letters and digits alone (`removeInbox`).
+    if at.starts_with("inbox/") {
+        let leaf = at[6..].clone().replace("-", "").clone()
+        return .Some("inbox/${if leaf.ends_with(".bin") { leaf[..leaf.len() - 4].clone() } else { leaf }}")
+    }
+    // Another of the released names would be written over.
+    for n in PER_HOME { if at == n && name.starts_with("main/") != in_main(n) { return .None } }
+    .Some(at)
+}
+fn in_main(n: str) -> bool { for x in ["slots", "no-vault", "blobs", "quick.bin", "quick-decoy.bin", "quick-memo.bin"] { if x == n { return false } }; true }
+
+/// Which folder under the root the vault is in, "" for the root. None: it could not be told, and nothing may be read or written: the person is told so
+/// (`app.places.UNREAD`), and no vault is made or taken in.
+pub fn find(root: str) -> Option<str> needs { std.sys.Fs } {
+    if app.places.absent("$root/homes") && app.places.absent("$root/front") { return .Some("") }
+    // `stuck`, and `moveIn` before it has run to its end.
+    if app.places.unmoved(root, true, PER_HOME.to_vec()) { return .None }
+    let front = app.places.text("$root/front")
+    let found: Option<str> = .None
+    for n in ["0", "1"] {
+        let d = "$root/homes/$n"
+        if app.places.absent(d) || app.places.going(root, n) { continue }
+        if !app.places.absent("$d/new") { if !app.places.filled("$d/main.vault") { continue } } else if app.places.absent("$d/slots") { continue }
+        if found.is_none() || n == front { found = .Some("homes/$n") }
+    }
+    // Moved in, and its vault was deleted: a new one goes where the released app looks for it.
+    .Some(found ?? "homes/0")
+}
+
+/// The disk over the released store under `root`, of the vault in `home` (`find`).
+pub layer Store(move root: str, move home: str): app.device.Disk needs { std.sys.Fs, std.os.Libc } {
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> {
+        let f = under(home, name)?
+        let got = (provide { app.device.Folder(root.clone()) } { app.device.Disk.checked_read(f) })?
+        .Some(if got is .Some(b) { .Some(if name == app.inbox.DONE { as_json(b) } else { move b }) } else { .None })
+    }
+    fn checked_remove(name: str) -> Option<bool> { let f = under(home, name)?; provide { app.device.Folder(root.clone()) } { app.device.Disk.checked_remove(f) } }
+    fn read(name: str) -> Option<Vec<u8>> {
+        if name == app.places.NUMBER { return if home.is_empty() { .None } else { .Some(std.bytes.of_str(home[HOME.len()..].clone())) } }
+        let f = under(home, name)?
+        let b = (provide { app.device.Folder(root.clone()) } { app.device.Disk.read(f) })?
+        .Some(if name == app.inbox.DONE { as_json(b) } else { move b })
+    }
+    fn write(name: str, bytes: [u8]) -> bool {
+        let .Some(f) = under(home, name) else { return false }
+        provide { app.device.Folder(root.clone()) } { if name == app.inbox.DONE { app.device.Disk.write(f, as_text(bytes)) } else { app.device.Disk.write(f, bytes) } }
+    }
+    fn soon(name: str, bytes: [u8]) -> Option<bool> {
+        let .Some(f) = under(home, name) else { return .Some(false) }
+        if name == app.inbox.DONE { return .Some(provide { app.device.Folder(root.clone()) } { app.device.Disk.write(f, as_text(bytes)) }) }
+        // By the home's own folder, so that a slot there has a slot's rights.
+        provide { app.device.Folder(base(root, home, name)) } { app.device.Disk.soon(leaf(home, f), bytes) }
+    }
+    fn settled(folder: str) -> bool { let .Some(f) = under(home, folder) else { return false }; provide { app.device.Folder(root.clone()) } { app.device.Disk.settled(f) } }
+    fn remove(name: str) { if under(home, name) is .Some(f) { provide { app.device.Folder(root.clone()) } { app.device.Disk.remove(f) } } }
+    fn names(folder: str) -> Vec<str> {
+        let .Some(f) = under(home, folder) else { return [] }
+        let all = provide { app.device.Folder(root.clone()) } { app.device.Disk.names(f) }
+        if folder != app.inbox.FOLDER { return all }
+        let out: Vec<str> = []
+        for n in all { if !n.starts_with(".") && !n.ends_with(".tmp") { out.push(if n.contains(".") { n.clone() } else { "$n.bin" }) } }
+        out
+    }
+    fn changed(name: str) -> u64 { let .Some(f) = under(home, name) else { return 0 }; provide { app.device.Folder(root.clone()) } { app.device.Disk.changed(f) } }
+    fn alone(name: str, f: || -> ()) { let at = under(home, name) ?? return; provide { app.device.Folder(base(root, home, name)) } { app.device.Disk.alone(leaf(home, at), f) } }
+    fn one_time(names: [str]) {
+        let all: Vec<str> = []
+        for n in names { if under(home, n) is .Some(f) { all.push(f) } }
+        provide { app.device.Folder(root.clone()) } { app.device.Disk.one_time(all) }
+    }
+    fn half_made(now: u64) -> Vec<str> { let d = if home.is_empty() { root.clone() } else { "$root/$home" }; app.device.half_made_in([root.clone(), d.clone(), "$d/slots", "$d/blobs", "$d/inbox", "$d/member"], now) }
+    fn given(path: str) -> app.device.Given { app.device.given_there(path) }
+    fn given_bytes(path: str, most: u64) -> Option<Vec<u8>> { app.device.given_whole(path, most) }
+}
+
+fn once(name: str) -> bool { for n in ONCE { if n == name { return true } }; false }
+/// The released name under the root.
+fn under(home: str, name: str) -> Option<str> { let f = of(name)?; .Some(if home.is_empty() || once(name) { f } else { "$home/$f" }) }
+fn base(root: str, home: str, name: str) -> str { if home.is_empty() || once(name) { root.clone() } else { "$root/$home" } }
+fn leaf(home: str, f: str) -> str { if !home.is_empty() && f.starts_with("$home/") { f[home.len() + 1..].clone() } else { f.clone() } }
+
+/// `inbox-done.txt`: a hash a line. `done.json`: {"v":1,"done":["<hash>",...]}.
+fn as_json(b: [u8]) -> Vec<u8> {
+    let all: Vec<str> = []
+    for l in (std.text.from_utf8_slice(b) ?? "").split("\n") { if app.inbox.is_hash(l) { all.push(l.clone()) } }
+    std.bytes.of_str(if all.is_empty() { "{\"v\":1,\"done\":[]}" } else { "{\"v\":1,\"done\":[\"${std.text.join(all, "\",\"")}\"]}" })
+}
+fn as_text(b: [u8]) -> Vec<u8> { std.bytes.of_str(std.text.join(app.inbox.hashes_in(b), "\n")) }

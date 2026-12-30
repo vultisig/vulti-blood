@@ -336,6 +336,8 @@ pub struct App {
     /// When each entry was last used before it was opened now, 0 for never; and that in words, for the page that is up.
     used_before: std.Map<str, u64> = std.Map.new()
     used_said: Option<(str, str)> = .None
+    /// The storage could not be told: no vault is made or taken in, for there may be one (`app.places.Shut`).
+    unread: bool = false
     has_main: bool = false
     incoming: IncomingBackup = IncomingBackup {}
     wants_third: bool = false
@@ -1157,7 +1159,7 @@ fn App.fit_list(mut s: App) {
 fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     match move msg {
         .OrbitVault { choice } => s.choose_vault(choice)
-        .AskCreate => { if s.has_main || s.open.there() { return }; s.stop(); s.screen = .VaultName { create: true } }
+        .AskCreate => { if s.unread || s.has_main || s.open.there() { return }; s.stop(); s.screen = .VaultName { create: true } }
         .AskUnlock => {
             if s.open.there() { return }
             s.notice = ""
@@ -1166,7 +1168,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             s.screen = if s.main_one { .KeyOpen } else { .VaultName { create: false } }
             if !s.main_one { c.after(std.time.Duration { ns: 16000000 }, .FocusUnlock) }
         }
-        .Scan => { let keep = s.step; if s.incoming.pairing || keep != .None { return }; s.stop(); s.screen = .Scanning }
+        .Scan => { let keep = s.step; if s.unread || s.incoming.pairing || keep != .None { return }; s.stop(); s.screen = .Scanning }
         .BackupAction { action } => s.backup_action(action),
         .PreviewSetup { devices } => {
             if s.choosing_setup() && devices >= 1 && devices <= 3 && s.setup_choice != devices {

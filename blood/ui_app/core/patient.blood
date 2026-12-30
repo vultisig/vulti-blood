@@ -155,6 +155,8 @@ pub layer Asked(d: view Desk, l: view std.sync.Shared<std.sync.Mutex<Late>>): ap
     fn given(path: str) -> app.device.Given { app.device.Disk.given(path) }
     fn given_bytes(path: str, most: u64) -> Option<Vec<u8>> { app.device.Disk.given_bytes(path, most) }
     fn package(path: str) -> Option<bool> { app.device.Disk.package(path) }
+    // Where nothing reads or writes any more.
+    fn moved() { app.device.Disk.moved() }
     fn others(a: app.accounts.Ask) -> app.accounts.Told { app.device.Disk.others(a) }
 }
 
