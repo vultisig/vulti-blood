@@ -1,19 +1,30 @@
-// **The one setting of what this app is on a Mac.** Its folder, sockets, keychain items, app group, login item, settings and browsers' host all have these
-// names, so that it touches nothing of the first experiment app ("Vulti Blood", org.vulti.blood), which the owner runs beside it, and nothing of the
-// released one (reports/handoff/mac/APP-IDENTITY.md; reports/handoff/mac/ui/screens-mac.md, finding 1).
+// **The one place for every name an installed app is found by**: its folder, sockets, keychain items, groups, login item, settings, extensions and the
+// browsers' host. These are the RELEASE names, the ones of the Blood apps on people's devices (decision 82: org.vulti.blood; build 26.45 (4420) on the
+// owner's Mac, iPhone and Pixel uses exactly these, and a build that names one of them otherwise does not find that app's vault or keys).
 //
-// mac/ui-shell/bundle.sh, helpers.sh, extension/own.py and extensions/build.sh read them from here. On the day the owner says that this app replaces the
-// first one, these lines become "Vulti Blood", "org.vulti.blood", "org.vulti.blood.shared", "org.vulti.blood.safari", "/Users/Shared/Vulti Blood" and "com.vulti.blood.host", and nothing else changes.
+// A TRIAL build (every test build: VB_KIND=test, release/lib.sh) must never touch an installed app's data, so it gets other names, DERIVED from
+// these by release/names.py and by nothing else: "<NAME> Screens", "<ID>.screens" and what is made of them, "…screens.host". A workspace's copy of
+// this file has the names of its kind written in; scripts ask `release/names.py --say KEY` (lib.sh: vb_name; mac/ui-shell/own-name.sh). Nothing
+// else may spell one of these names. The released app's own (org.vulti.app, com.vulti.host) come in only with REPLACES_RELEASED=yes (decision 74).
 namespace app.own_name
 
-pub const NAME: str = "Vulti Blood Screens"
-pub const ID: str = "org.vulti.blood.screens"
-pub const SHARED: str = "org.vulti.blood.screens.shared"
+pub const NAME: str = "Vulti Blood"
+pub const ID: str = "org.vulti.blood"
+pub const SHARED: str = "org.vulti.blood.shared"
 /// The extension in Safari.
-pub const SAFARI: str = "org.vulti.blood.screens.safari"
+pub const SAFARI: str = "org.vulti.blood.safari"
 /// Where this Mac's accounts share (`ui_shell.shared`); every account can write there. The released app's is /Users/Shared/Vulti.
-pub const ACCOUNTS: str = "/Users/Shared/Vulti Blood Screens"
-pub const HOST: str = "com.vulti.blood.screens.host"
+pub const ACCOUNTS: str = "/Users/Shared/Vulti Blood"
+pub const HOST: str = "com.vulti.blood.host"
+
+/// **The iPhone app's.** `PHONE_GROUP` is the app group as iOS wants one named; the keychain's access group is `$TEAM.$PHONE_SHARED`. `PHONE_KEYS` is the
+/// keychain service of the device's own key (4420: the app's id itself; ios/ui_shell/check-device.sh holds a device build to these).
+pub const PHONE_ID: str = "org.vulti.blood"
+pub const PHONE_GROUP: str = "group.org.vulti.blood.shared"
+pub const PHONE_SHARED: str = "org.vulti.blood.shared"
+pub const PHONE_KEYS: str = "org.vulti.blood"
+/// The Apple team that signs the lab's builds. A release build has the owner's, from VULTI_TEAM (release/names.py), and no other.
+pub const TEAM: str = "243DQ8379V"
 
 /// Its folder in ~/Library/Application Support.
 pub fn folder(home: str) -> str { "$home/Library/Application Support/$NAME" }

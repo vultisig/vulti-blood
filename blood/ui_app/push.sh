@@ -13,6 +13,9 @@ here=$(cd "$(dirname "$0")" && pwd); ws=${1:?the workspace to make}
 root=$(git -C "$here" rev-parse --show-toplevel)
 [ -z "$(git -C "$root" status --porcelain --untracked-files=no)" ] || { echo "push: commit or put aside what is changed first" >&2; exit 2; }
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
+# No test, a Mac's above all, ever opens the installed app's folder or keychain: every workspace made here is held to the trial names.
+unset VB_OVER_INSTALLED VB_KIND VB_FOR REPLACES_RELEASED
+held() { python3 "$root/release/names.py" --check "$1" || { echo "push: $1 has not the names of a test build" >&2; exit 1; }; }
 export GIT_COMMITTER_NAME=vulti-admin GIT_COMMITTER_EMAIL=32980929+vulti-admin@users.noreply.github.com
 tested= commit= short=
 # No screen names another system's settings, keys or lock.
@@ -60,7 +63,7 @@ for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
             continue
         fi
     fi
-    rm -rf "$ws"; "$here/workspace.sh" "$ws"
+    rm -rf "$ws"; "$here/workspace.sh" "$ws"; held "$ws"
     now=$(files)
     if [ -n "$tested" ]; then short=1; fi
     if [ "$now" = "$tested" ]; then
@@ -70,7 +73,7 @@ for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
         continue
     fi
     # What only a Mac links is compiled beside the tests, up to Apple's linker: nothing else here would notice a mistake in it.
-    rm -rf "$ws.mac"; VB_FOR=macos "$here/workspace.sh" "$ws.mac" > /dev/null
+    rm -rf "$ws.mac"; VB_FOR=macos "$here/workspace.sh" "$ws.mac" > /dev/null; held "$ws.mac"
     (cd "$ws.mac" && blood build app.main --target macos-arm64 --emit ir -o "$ws.mac/ir") > "$out" 2>&1 & mac=$!
     "$fill/test.sh" "$ws.fill" > "$out.fill" 2>&1 & autofill=$!
     # Once: when main moved, what came was looked at by whoever pushed it.
