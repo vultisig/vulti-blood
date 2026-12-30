@@ -1,0 +1,39 @@
+mac/blood-ffi/freed/run.sh target/mac-diff/clang <work>: every block looked at as it is freed; 2026-12-30, Linux x86-64, compiler 907a23072 (blood 0.0.27 #df019716), vulti-blood 9c4ad59d, back end clang
+slice: 0 places free a secret, 0 a name
+entries: 0 places free a secret, 0 a name
+files: 0 places free a secret, 0 a name
+items: 0 places free a secret, 0 a name
+folders: 0 places free a secret, 0 a name
+imports: 0 places free a secret, 0 a name
+key: 0 places free a secret, 0 a name
+codes: 0 places free a secret, 0 a name
+ssh: 0 places free a secret, 0 a name
+sessions: 0 places free a secret, 0 a name
+emergency: 0 places free a secret, 0 a name
+cosign: 0 places free a secret, 0 a name
+pictures: 0 places free a secret, 0 a name
+opening: 0 places free a secret, 0 a name
+pairing: 0 places free a secret, 0 a name
+slots: 0 places free a secret, 0 a name
+passkeys: 0 places free a secret, 0 a name
+quick: 0 places free a secret, 0 a name
+sharing: 0 places free a secret, 0 a name
+list: 0 places free a secret, 0 a name
+hold: 0 places free a secret, 0 a name
+log: 0 places free a secret, 0 a name
+reconcile: 0 places free a secret, 0 a name
+activity: 0 places free a secret, 0 a name
+residue_key: 0 places free a secret, 0 a name
+residue_ssh: 0 places free a secret, 0 a name
+residue_emergency: 0 places free a secret, 0 a name
+residue_cosign: 0 places free a secret, 0 a name
+residue_opening: 0 places free a secret, 0 a name
+residue_pairing: 0 places free a secret, 0 a name
+residue_quick: 0 places free a secret, 0 a name
+residue_sharing: 0 places free a secret, 0 a name
+residue_activity: 0 places free a secret, 12 a name
+residue_log: 0 places free a secret, 0 a name
+residue_list: 0 places free a secret, 22 a name
+residue_short: 0 places free a secret, 0 a name
+no secret freed as it is
+clang rc=0

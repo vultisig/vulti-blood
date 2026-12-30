@@ -1,0 +1,28 @@
+The wipes of the library (mac/blood-ffi/build.sh, 182 gathered files), kind by kind. 2026-12-30, vulti-blood 9c4ad59d.
+
+In the source (the same text for both compilers: no port was changed; the 0.0.22 copy's counts are equal, diff -r of the two gathered folders: no source file differs)
+  std.mem.volatile_zero            322 lines
+  defer std.mem.volatile_zero      154 lines
+  \.wipe(                          423 lines
+  zeroize                          620 lines
+  fn wipe                           46 lines
+  @scrub                             0 lines
+  @constant_time                     0 lines
+  black_box                         53 lines
+  reserve_wiping                     0 lines
+  wipe_spare                         0 lines
+  trap_wipe                          0 lines
+
+In the code handed to LLVM and after optimisation (0.0.27: blood build vulti_mac --release --opt 3 --emit staticlib,ir with BLOOD_RELEASE_CC=clang, 188 units; 0.0.22: --emit cdylib --emit-ir, 194 units, then clang 18 with the manifest's flags):
+                                         0.0.22 handed  0.0.22 optimised  0.0.27 handed  0.0.27 optimised
+  volatile memset (std.mem.volatile_zero)        830              1448            876              1418
+     of them in the ports and the layer          721                 -            766                 -
+     of them in std                              109                 -            109                 -
+     in the runtime (__blood_trap_wipe)            0                 -              1                 -
+  calls of __blood_trap_wipe*                      0                 0              8                 9
+  calls of functions named wipe or zeroize      2142              1481           2259              1472
+  store volatile                                1670              2071           1003              1003
+
+store volatile is no wipe: it is the export frame's bookkeeping (jump buffer and saved state), five a call in 0.0.22 and three in 0.0.27, 334 exports.
+Fewer memsets in a function, read in emergency.seal_emergency_key (3 -> 2): the two failing exits now share one wipe; each of the three exits after the defer still passes one.
+Per function, handed to LLVM, the count went down in 5 functions (HiddenKey.seal 6->5, decoy_emergency_code 4->2, decoy_emergency_key 3->2, seal_emergency_key 3->2, seal3.public_one 3->2) and up in 27.

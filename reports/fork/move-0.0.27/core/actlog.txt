@@ -1,0 +1,56 @@
+harness-actlog on the Blood 0.0.27 fork: stored results
+date: 2026-12-30 UTC
+compiler: fork commit 907a23072 (vultisig/blood, branch vulti/all-0.0.27); blood 0.0.27 (#df019716, store vintage #b6a0044a)
+  as the build script printed it: blood: /home/user/w/tc/blood, blood 0.0.27 (#df019716, store vintage #b6a0044a)
+machine: Linux x86-64 (4 cores, 15 GB, shared with another job; no timings kept)
+
+commands (each after '. /home/user/w/env.sh'; CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2 set, which changes no result):
+  sh harness-actlog/build-blood.sh      # sync-copies.sh --check and check-clones.py passed
+  (cd harness-actlog && cargo test --release --locked -- --nocapture)   # reference: vultisig/vulti at 3f6bfc16 (the report used --profile diff: release without LTO)
+  (cd blood/actlog && blood test && blood test --release)
+
+build: build rc=0
+built libraries (sha256 first 16 hex, bytes, path):
+  763d59536460821d 2111214 target/m-actlog/blood/libva_actlog.a
+
+Rust tests, cargo test --release --locked -- --nocapture (cargo rc=0):
+  tests/activity.rs: test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/backup.rs: test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/boxes.rs: test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/pins.rs: test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/residue.rs: test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  (3 more binaries with 0 tests: ok)
+counts printed:
+  damaged records: cases=100000 compared=300000 mismatches=0 seed=0x56412d4143544c00 first=0
+  logs: cases=100000 compared=600000 mismatches=0 seed=0x56412d4143544c00 first=0
+  decoys: cases=10000 compared=60000 mismatches=0 seed=0x56412d4143544c00 first=0
+  vaults: cases=100000 compared=400000 mismatches=0 seed=0x56412d4143544c00 first=0
+  damaged publics: cases=200000 compared=200000 mismatches=0 seed=0x56412d4143544c00 first=0
+  files: cases=100000 compared=300000 mismatches=0 seed=0x56412d4143544c00 first=0
+  round trips: cases=50000 compared=356774 mismatches=0 seed=0x56412d4143544c00 first=0
+  damaged headers: cases=100000 compared=100000 mismatches=0 seed=0x56412d4143544c00 first=0
+  box bytes: cases=20000 compared=20000 mismatches=0 seed=0x56412d4143544c00 first=0
+  many records: cases=40 compared=40 mismatches=0 seed=0x56412d4143544c00 first=0
+  new boxes: cases=200 compared=200 mismatches=0 seed=0x56412d4143544c00 first=0
+  opened boxes: cases=400 compared=19137 mismatches=0 seed=0x56412d4143544c00 first=0
+  set_decoy and record: cases=40000 compared=120000 mismatches=0 seed=0x56412d4143544c00 first=0
+
+Blood tests (blood/actlog):
+  blood test:           ok listed=0 picked=24 executed=24 passed=24 failed=0 skipped=0 refused=0 (btdev rc=0)
+  blood test --release: ok listed=0 picked=24 executed=24 passed=24 failed=0 skipped=0 refused=0 (btrel rc=0)
+
+Sum: seed 0x56412d4143544c00: activity 4, backup 5, boxes 5, pins 1, residue 1 = 16 of 16 tests; 2,476,151
+  comparisons, 0 mismatches. (The "seconds=" each line prints is a timing and is left out.)
+  tests/residue.rs (keys_on_the_stack, passes; whole copies / longest run / different bytes, of 32):
+    set_decoy_with:  key 0, padded inner 0, padded outer 0, hash state inner 0 / 16 / 16, outer 1 / 32 / 32
+    keep_decoy_plan: all 0
+    the Rust hmac crate, one use: padded outer 0 / 8 / 8, state outer 0 / 24 / 24, the rest 0
+0.0.22 (reports/crypto/actlog.md; harness-actlog/results/differential-full.txt): first seed, the same 13 count
+  lines (0 differ; 2,476,151 of the 4,952,190 over two seeds), 0 mismatches; Blood's own tests 24, all passing.
+  Here: same, with ONE DIFFERENCE in what the residue test counts (it asserts nothing on these): after
+  `set_decoy_with` the inner hash state was 1 / 32 / 32 with 0.0.22 and is 0 / 16 / 16 here (half of it, no whole
+  copy); the outer state is 1 / 32 / 32 in both; keep_decoy_plan and the Rust crate's row are as in the report.
+  Not run here: the report's second seed.
+  The library's SHA-256 is of this compiler's output and is not expected to equal 0.0.22's.
+
+raw logs: /home/user/w/out/harness/actlog/ (not in the repository)

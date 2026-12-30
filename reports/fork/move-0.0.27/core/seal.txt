@@ -1,0 +1,48 @@
+harness-seal on the Blood 0.0.27 fork: stored results
+date: 2026-12-30 UTC
+compiler: fork commit 907a23072 (vultisig/blood, branch vulti/all-0.0.27); blood 0.0.27 (#df019716, store vintage #b6a0044a)
+  as the build script printed it: blood: /home/user/w/tc/blood, blood 0.0.27 (#df019716, store vintage #b6a0044a)
+machine: Linux x86-64 (4 cores, 15 GB, shared with another job; no timings kept)
+
+commands (each after '. /home/user/w/env.sh'; CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2 set, which changes no result):
+  sh harness-seal/build-blood.sh        # its sync-copies.sh --check passed
+  (cd harness-seal && cargo test --release --locked -- --nocapture)   # reference: vultisig/vulti at 3f6bfc16
+  (cd blood/seal && blood test && blood test --release)
+
+build: build rc=0
+built libraries (sha256 first 16 hex, bytes, path):
+  1184c71b7b24e642 2114716 target/m-seal/blood/libvs_seal.a
+
+Rust tests, cargo test --release --locked -- --nocapture (cargo rc=0):
+  tests/differential.rs: test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/kept.rs: test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/vectors.rs: test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  (4 more binaries with 0 tests: ok)
+counts printed:
+  opening_with_the_device: cases=20000 compared=66668 mismatches=0 seed=0x56532d5345414c00 first=0
+  pq_deal: cases=50000 compared=139151 mismatches=0 seed=0x56532d5345414c00 first=0
+  pq_interpolate: cases=50000 compared=50000 mismatches=0 seed=0x56532d5345414c00 first=0
+  pq_poly: cases=100000 compared=142654 mismatches=0 seed=0x56532d5345414c00 first=0
+  pq_reshare_across: cases=5000 compared=63786 mismatches=0 seed=0x56532d5345414c00 first=0
+  pq_reshare_part: cases=50000 compared=50000 mismatches=0 seed=0x56532d5345414c00 first=0
+  pq_sum: cases=50000 compared=50000 mismatches=0 seed=0x56532d5345414c00 first=0
+  random_scalars: cases=50000 compared=50000 mismatches=0 seed=0x56532d5345414c00 first=0
+  mutated_blobs: cases=100000 compared=518495 mismatches=0 seed=0x56532d5345414c00 first=0
+  seal_open_round_trips: cases=100000 compared=1070822 mismatches=0 seed=0x56532d5345414c00 first=0
+  kept_refusals: cases=50000 compared=100000 mismatches=0 seed=0x56532d4b45505400 first=0
+  kept_round_trips: cases=50000 compared=329047 mismatches=0 seed=0x56532d4b45505400 first=0
+
+Blood tests (blood/seal):
+  blood test:           ok listed=0 picked=16 executed=16 passed=16 failed=0 skipped=0 refused=0 (btdev rc=0)
+  blood test --release: ok listed=0 picked=16 executed=16 passed=16 failed=0 skipped=0 refused=0 (btrel rc=0)
+
+Sum: differential (seed 0x56532d5345414c00, 575,000 cases) 2,201,576 comparisons, 0 mismatches; kept (harness-seal's
+  seal_kept / open_kept) 329,047 + 100,000 comparisons, 0 mismatches; the core's fixtures (vectors) 4 of 4.
+0.0.22 (reports/crypto/seal.md, sshroot.md): 2,201,576 comparisons on this seed with the same ten per-test figures,
+  0 mismatches; vectors 4 of 4; kept 2 of 2 (329,047 and 100,000); Blood tests 16 of 16 dev and release.
+  Here: same in every figure. Not run here: the report's second seed (2,200,575 there).
+  The Blood tests ran at about 10:30 UTC, when the shared compiler cache was emptied by the main session; both
+  runs passed 16 of 16 and were not rerun.
+  The library's SHA-256 is of this compiler's output and is not expected to equal 0.0.22's.
+
+raw logs: /home/user/w/out/harness/seal/ (not in the repository)

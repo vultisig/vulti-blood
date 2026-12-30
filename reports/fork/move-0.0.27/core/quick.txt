@@ -1,0 +1,92 @@
+harness-quick on the Blood 0.0.27 fork: stored results
+date: 2026-12-30 UTC
+compiler: fork commit 907a23072 (vultisig/blood, branch vulti/all-0.0.27); blood 0.0.27 (#df019716, store vintage #b6a0044a)
+  as the build script printed it: 
+machine: Linux x86-64 (4 cores, 15 GB, shared with another job; no timings kept)
+
+commands (each after '. /home/user/w/env.sh'; CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2 set, which changes no result):
+  sh harness-quick/build-blood.sh       # sync-copies.sh --check and check-clones.py passed; the cdylib step fails to link
+                                        # (undefined vq_host_device_ecdh, vq_host_psl_domain: the harness's functions) and the
+                                        # script goes on, as reports/crypto/quick.md says it does on Linux
+  (cd harness-quick && cargo test --release --locked -- --nocapture)   # reference: vultisig/vulti at 3f6bfc16; rc 101 (tests/wipes.rs)
+  (cd blood/quick && blood test && blood test --release)
+  # the failing test again, and its three child runs one by one with their stderr kept:
+  <wipes test binary> --exact what_is_left --nocapture
+  VQ_WIPES_CHILD=<set> BLOOD_RT_NOCACHE=1 VQ_WIPES_WHAT="blood rebuild of many" <wipes test binary> --exact measure --nocapture --ignored
+  VQ_WIPES_COUNT=1 ... VQ_WIPES_WHAT="blood get of many" ...     # the harness's counts-only mode, three times
+
+build: build rc=0
+built libraries (sha256 first 16 hex, bytes, path):
+  0eeff2c7998a9479 2569412 target/m-quick/blood/libvq_quick.a
+
+Rust tests, cargo test --release --locked -- --nocapture (cargo rc=101):
+  tests/differential.rs: test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/fixtures.rs: test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/wipes.rs: test result: FAILED. 0 passed; 1 failed; 2 ignored; 0 measured; 0 filtered out
+  (2 more binaries with 0 tests: ok)
+counts printed:
+  blind_slot: cases=20000 compared=20000 mismatches=0 seed=0x56512d515549434b first=0
+  characters: cases=1114112 compared=5560320 mismatches=0 seed=0x56512d515549434b first=0
+  keys: cases=20000 compared=100000 mismatches=0 seed=0x56512d515549434b first=0
+  hosts: cases=500000 compared=2500000 mismatches=0 seed=0x56512d515549434b first=0
+  entries: cases=200000 compared=1200000 mismatches=0 seed=0x56512d515549434b first=0
+  edits: cases=25000 compared=187785 mismatches=0 seed=0x56512d515549434b first=0
+  rebuild_and_read: cases=100000 compared=517712 mismatches=0 seed=0x56512d515549434b first=0
+  damaged_stores: cases=100000 compared=400000 mismatches=0 seed=0x56512d515549434b first=0
+  damaged_arguments: cases=200000 compared=600000 mismatches=0 seed=0x56512d515549434b first=0
+  damaged_content: cases=100000 compared=390304 mismatches=0 seed=0x56512d515549434b first=0
+  platform_key: cases=10000 compared=183062 mismatches=0 seed=0x56512d515549434b first=0
+  blood rebuild of many (halves, stack/elsewhere): device_key=2/0 device_key_limbs=0/0 z=0/0 z_limbs=0/0 z_montgomery=0/0 prk=0/0 host_slot_key=0/0 name_slot_key=2/0 password=0/0 notes=0/0 file_key=0/0 passkey=0/0 passkey_hex=0/0 short_passwo
+  thread 'what_is_left' (21571) panicked at tests/wipes.rs:331:9:
+  ["blood rebuild of many", "blood get of many", "blood upsert of many"]
+
+Blood tests (blood/quick):
+  blood test:           ok listed=0 picked=9 executed=9 passed=9 failed=0 skipped=0 refused=0 (btdev rc=0)
+  blood test --release: ok listed=0 picked=9 executed=9 passed=9 failed=0 skipped=0 refused=0 (btrel rc=0)
+
+Differential: seed 0x56512d515549434b, 11 of 11 tests, 11,659,183 comparisons, 0 mismatches. Fixtures (the core's
+  known answers) 1 of 1. (The "seconds=" each line prints is a timing and is left out.)
+
+FAILURE: tests/wipes.rs, what_is_left: 0 passed, 1 failed, 2 ignored (the two it runs as children). Seen twice.
+  panicked at tests/wipes.rs:331:9: ["blood rebuild of many", "blood get of many", "blood upsert of many"]
+  The three are one child process each (stderr kept in the raw logs):
+    "blood rebuild of many" prints
+      blood rebuild of many (halves, stack/elsewhere): device_key=2/0 ... name_slot_key=2/0 ...;
+        (whole copies/longest run/bytes in all): device_key=1/32/32 of 32 name_slot_key=1/32/32 of 32
+      and panics at tests/wipes.rs:177:13: blood rebuild of many: name_slot_key is left on the stack
+    "blood get of many" and "blood upsert of many" print no count line and panic at tests/wipes.rs:163:5, the
+      assertion "something is found before the call" (they come after a `rebuild` of the same large set).
+  So after `rebuild` of the large set, built by this compiler, one whole 32-byte copy of a name's slot key is on
+  the dead stack, which the test allows only for the device key. Nothing is found on the heap ("elsewhere" 0 in
+  every line). In the harness's counts-only mode (VQ_WIPES_COUNT=1), three runs alike: after `get of many`
+  name_slot_key 0/0 halves, longest run 8 of 32 bytes; device_key 1 whole copy as in every other line.
+  The other 12 Blood calls measured pass (no name_slot_key on the stack where it is looked for).
+  No code was changed and nothing was worked round. Only counts are printed; the needles are the test's own random bytes.
+
+0.0.22 (reports/crypto/quick.md; harness-quick/results/differential-full.txt): 11,659,183 comparisons, 0
+  mismatches, and every count line with its per-kind breakdown equals the stored first-seed run (0 lines differ);
+  known answers pass; 9 Blood tests dev and release; "the wipes" passed there.
+  Here: differential, fixtures and Blood tests the same; the wipes test is DIFFERENT: it fails as above.
+  Not run here: the report's second seed (20261225; 11,659,154 there).
+  The library's SHA-256 is of this compiler's output and is not expected to equal 0.0.22's.
+
+controls (asked for by the main session; separate CARGO_TARGET_DIR and library folders outside the repository,
+/home/user/w/out/harness/quick-22 and quick-clang; target/m-quick was not touched and still holds the 0.0.27
+own build, sha256 0eeff2c7998a9479). Each: VQ_DYLIB=0 VQ_OUT=<folder>/blood sh harness-quick/build-blood.sh, then
+(cd harness-quick && VQ_BLOOD_LIB_DIR=<folder>/blood cargo test --release --locked --test wipes -- --nocapture).
+ (a) The installed stock compiler: PATH=/usr/local/bin first, BLOOD_STD_STORE and VB_BLOOD unset,
+     BLOOD_CACHE_DIR=/home/user/w/cache-22; blood 0.0.22 (#22a8a91f, store vintage #97d9c993).
+     Library sha256 072e46a220e10688, 2,861,438 bytes.
+     what_is_left: PASSES here (test result: ok. 1 passed; 0 failed; 2 ignored).
+     blood rebuild of many: name_slot_key=0/0 halves (stack/elsewhere), no piece of it found; device_key=2/0,
+     1 whole copy, as in every line. Counts-only run of `get of many`: device_key only.
+ (b) 0.0.27 (#df019716) with BLOOD_RELEASE_CC=clang. Library sha256 37b06bd2775c7dbc, 2,606,296 bytes.
+     what_is_left: FAILS (test result: FAILED. 0 passed; 1 failed; 2 ignored), panicked at tests/wipes.rs:331:9:
+     ["blood rebuild of many"]
+     blood rebuild of many: name_slot_key=2/0 halves, whole copies/longest run/bytes 1/32/32 of 32: the same
+     counts as the 0.0.27 own build. `get of many` and `upsert of many` pass in this build (device_key only),
+     where the own build fails them at "something is found before the call".
+ So on this machine and this tree the test passes with 0.0.22 and fails with 0.0.27 on both back ends, with one
+ whole copy of a name's slot key on the stack after `rebuild` of the large set.
+
+raw logs: /home/user/w/out/harness/quick/ (not in the repository)

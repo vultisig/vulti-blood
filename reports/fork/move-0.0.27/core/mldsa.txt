@@ -1,0 +1,139 @@
+harness-mldsa on the Blood 0.0.27 fork: stored results
+date: 2026-12-30 UTC
+compiler: fork commit 907a23072 (vultisig/blood, branch vulti/all-0.0.27); blood 0.0.27 (#df019716, store vintage #b6a0044a)
+  as the build script printed it: blood: /home/user/w/tc/blood, blood 0.0.27 (#df019716, store vintage #b6a0044a)
+machine: Linux x86-64 (4 cores, 15 GB, shared with another job; no timings kept)
+
+commands (each after '. /home/user/w/env.sh'; CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2 set, which changes no result):
+  sh harness-mldsa/build-blood.sh
+  (cd harness-mldsa && cargo test --release --locked -- --nocapture)
+  (cd blood/mldsa && blood test && blood test --release)
+  sh vectors/acvp/fetch.sh    # NIST usnistgov/ACVP-Server at 3adf0837732eab0f801b387692b2db2166687208; all 14 files "OK" against vectors/acvp/SHA256SUMS
+  (cd harness-mldsa && cargo test --release --locked --test acvp -- --ignored --nocapture)
+  (cd harness-mldsa && LIBCRUX_DISABLE_SIMD256=1 CARGO_TARGET_DIR=$PWD/../target/m-mldsa-portable cargo test --release --locked --test acvp -- --ignored --nocapture)
+
+build: build rc=0
+built libraries (sha256 first 16 hex, bytes, path):
+  2be3f881065abfa8 164944 target/m-mldsa/blood/libvd_mldsa.dylib
+  572f57b0bb641e88 943138 target/m-mldsa/blood/static/libvd_mldsa.a
+
+Rust tests, cargo test --release --locked -- --nocapture (cargo rc=0):
+  tests/acvp.rs: test result: ok. 0 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out
+  tests/differential.rs: test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/vectors.rs: test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  (6 more binaries with 0 tests: ok)
+counts printed:
+  field: cases=150000 comparisons=1914494 mismatches=0
+  long context: cases=500 comparisons=4500 mismatches=0
+  keygen: cases=50000 comparisons=150000 mismatches=0
+  transform: cases=2000 comparisons=8000 mismatches=0
+  verify: libcrux's answers by code (1 accepted, 2 malformed hint, 3 z out of range, 4 hash mismatch, -2 context too long): {-2: 4253, 1: 3504, 2: 35069, 3: 2835, 4: 54339}
+  verify: by change, refused / accepted:
+  verify: cases=100000 comparisons=100000 mismatches=0
+  sign: cases=50000 comparisons=290000 mismatches=0
+
+extra run acvp-libcrux-portable:
+  tests/acvp.rs: test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  ML-DSA-keyGen-FIPS204 tg  2 key generation: Blood: 25/25 cases, 50 comparisons
+  ML-DSA-keyGen-FIPS204 tg  2 key generation: libcrux: 25/25 cases, 50 comparisons
+  ML-DSA-sigGen-FIPS204 tg  3 signing, external pure, deterministic: Blood: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204 tg  3 signing, external pure, deterministic: libcrux: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204 tg 10 signing, internal message, deterministic: Blood: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204 tg 10 signing, internal message, deterministic: libcrux: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204 tg 15 signing, external pure, hedged: Blood: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204 tg 15 signing, external pure, hedged: libcrux: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204 tg 22 signing, internal message, hedged: Blood: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204 tg 22 signing, internal message, hedged: libcrux: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg  5 signing, external pure, deterministic, seed key: Blood: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg  5 signing, external pure, deterministic, seed key: libcrux: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg  7 signing, external pure, deterministic, expanded key: Blood: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg  7 signing, external pure, deterministic, expanded key: libcrux: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg 18 signing, internal message, deterministic, seed key: Blood: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg 18 signing, internal message, deterministic, seed key: libcrux: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg 20 signing, internal message, deterministic, expanded key: Blood: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg 20 signing, internal message, deterministic, expanded key: libcrux: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg 29 signing, external pure, hedged, seed key: Blood: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg 29 signing, external pure, hedged, seed key: libcrux: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg 31 signing, external pure, hedged, expanded key: Blood: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg 31 signing, external pure, hedged, expanded key: libcrux: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg 42 signing, internal message, hedged, seed key: Blood: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg 42 signing, internal message, hedged, seed key: libcrux: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg 44 signing, internal message, hedged, expanded key: Blood: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg 44 signing, internal message, hedged, expanded key: libcrux: 15/15 cases, 15 comparisons
+  ML-DSA-sigVer-FIPS204 tg  3 verification, external pure: Blood: 15/15 cases, 15 comparisons
+  ML-DSA-sigVer-FIPS204 tg  3 verification, external pure: libcrux: 15/15 cases, 15 comparisons
+  ML-DSA-sigVer-FIPS204 tg 10 verification, internal message: Blood: 15/15 cases, 15 comparisons
+  ML-DSA-sigVer-FIPS204 tg 10 verification, internal message: libcrux: 15/15 cases, 15 comparisons
+  TOTAL Blood: 235/235 cases, 260 comparisons
+  TOTAL libcrux: 235/235 cases, 260 comparisons
+  TOTAL not run: 210 cases
+  ML-DSA-sigGen-FIPS204 tg  4 pre-hash, external preHash, deterministic: libcrux SHAKE-128: 1/1 cases, 1 comparisons
+  ML-DSA-sigGen-FIPS204 tg 16 pre-hash, external preHash, hedged: libcrux SHAKE-128: 2/2 cases, 2 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg  6 pre-hash, external preHash, deterministic, seed key: libcrux SHAKE-128: 1/1 cases, 1 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg  8 pre-hash, external preHash, deterministic, expanded key: libcrux SHAKE-128: 1/1 cases, 1 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg 30 pre-hash, external preHash, hedged, seed key: libcrux SHAKE-128: 1/1 cases, 1 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg 32 pre-hash, external preHash, hedged, expanded key: libcrux SHAKE-128: 1/1 cases, 1 comparisons
+  ML-DSA-sigVer-FIPS204 tg  4 pre-hash, external preHash: libcrux SHAKE-128: 2/2 cases, 2 comparisons
+  TOTAL libcrux SHAKE-128: 9/9 cases, 9 comparisons
+  TOTAL not run: 0 cases
+
+extra run acvp:
+  tests/acvp.rs: test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  ML-DSA-keyGen-FIPS204 tg  2 key generation: Blood: 25/25 cases, 50 comparisons
+  ML-DSA-keyGen-FIPS204 tg  2 key generation: libcrux: 25/25 cases, 50 comparisons
+  ML-DSA-sigGen-FIPS204 tg  3 signing, external pure, deterministic: Blood: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204 tg  3 signing, external pure, deterministic: libcrux: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204 tg 10 signing, internal message, deterministic: Blood: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204 tg 10 signing, internal message, deterministic: libcrux: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204 tg 15 signing, external pure, hedged: Blood: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204 tg 15 signing, external pure, hedged: libcrux: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204 tg 22 signing, internal message, hedged: Blood: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204 tg 22 signing, internal message, hedged: libcrux: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg  5 signing, external pure, deterministic, seed key: Blood: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg  5 signing, external pure, deterministic, seed key: libcrux: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg  7 signing, external pure, deterministic, expanded key: Blood: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg  7 signing, external pure, deterministic, expanded key: libcrux: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg 18 signing, internal message, deterministic, seed key: Blood: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg 18 signing, internal message, deterministic, seed key: libcrux: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg 20 signing, internal message, deterministic, expanded key: Blood: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg 20 signing, internal message, deterministic, expanded key: libcrux: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg 29 signing, external pure, hedged, seed key: Blood: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg 29 signing, external pure, hedged, seed key: libcrux: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg 31 signing, external pure, hedged, expanded key: Blood: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg 31 signing, external pure, hedged, expanded key: libcrux: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg 42 signing, internal message, hedged, seed key: Blood: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg 42 signing, internal message, hedged, seed key: libcrux: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg 44 signing, internal message, hedged, expanded key: Blood: 15/15 cases, 15 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg 44 signing, internal message, hedged, expanded key: libcrux: 15/15 cases, 15 comparisons
+  ML-DSA-sigVer-FIPS204 tg  3 verification, external pure: Blood: 15/15 cases, 15 comparisons
+  ML-DSA-sigVer-FIPS204 tg  3 verification, external pure: libcrux: 15/15 cases, 15 comparisons
+  ML-DSA-sigVer-FIPS204 tg 10 verification, internal message: Blood: 15/15 cases, 15 comparisons
+  ML-DSA-sigVer-FIPS204 tg 10 verification, internal message: libcrux: 15/15 cases, 15 comparisons
+  TOTAL Blood: 235/235 cases, 260 comparisons
+  TOTAL libcrux: 235/235 cases, 260 comparisons
+  TOTAL not run: 210 cases
+  ML-DSA-sigGen-FIPS204 tg  4 pre-hash, external preHash, deterministic: libcrux SHAKE-128: 1/1 cases, 1 comparisons
+  ML-DSA-sigGen-FIPS204 tg 16 pre-hash, external preHash, hedged: libcrux SHAKE-128: 2/2 cases, 2 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg  6 pre-hash, external preHash, deterministic, seed key: libcrux SHAKE-128: 1/1 cases, 1 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg  8 pre-hash, external preHash, deterministic, expanded key: libcrux SHAKE-128: 1/1 cases, 1 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg 30 pre-hash, external preHash, hedged, seed key: libcrux SHAKE-128: 1/1 cases, 1 comparisons
+  ML-DSA-sigGen-FIPS204-tr1 tg 32 pre-hash, external preHash, hedged, expanded key: libcrux SHAKE-128: 1/1 cases, 1 comparisons
+  ML-DSA-sigVer-FIPS204 tg  4 pre-hash, external preHash: libcrux SHAKE-128: 2/2 cases, 2 comparisons
+  TOTAL libcrux SHAKE-128: 9/9 cases, 9 comparisons
+  TOTAL not run: 0 cases
+
+Blood tests (blood/mldsa):
+  blood test:           ok listed=0 picked=18 executed=18 passed=18 failed=0 skipped=0 refused=0 (btdev rc=0)
+  blood test --release: ok listed=0 picked=18 executed=18 passed=18 failed=0 skipped=0 refused=0 (btrel rc=0)
+
+Sums: differential 1,914,494 (field) + 4,500 (long context) + 150,000 (key generation) + 8,000 (transform)
+  + 100,000 (verification) + 290,000 (signing) = 2,466,994 comparisons, 0 mismatches. Known-answer tests 2 of 2.
+  NIST ACVP ML-DSA-65: Blood 235 of 235 cases (260 comparisons), libcrux 235 of 235 (260); not applicable
+  (pre-hash and external mu) 210 cases; libcrux's SHAKE-128 pre-hash alone 9 of 9. With libcrux built
+  without AVX2 (LIBCRUX_DISABLE_SIMD256=1): 235 of 235 on both sides again.
+0.0.22 (reports/crypto/linux-and-acvp.md, mldsa.md): 2,466,994 / 0 with the same split; ACVP 235 of 235 each,
+  210 not applicable, 9 of 9 SHAKE-128, portable 235 of 235; Blood tests 18 of 18 dev and release (mldsa.md,
+  after its last change; 16 of 16 in the older linux-and-acvp.md). Here: same in every figure.
+  The library's SHA-256 is of this compiler's output and is not expected to equal 0.0.22's.
+
+raw logs: /home/user/w/out/harness/mldsa/ (not in the repository)
