@@ -24,7 +24,7 @@ fn jpeg_quality(quality: f64) -> Option<u32> {
 layer Desktop: ui_shell.picture.Images {
     fn pixels(bytes: [u8], side: u64) -> Option<ui_shell.picture.Pixels> { decoded(bytes, side) }
     fn longest(bytes: [u8]) -> Option<u64> {
-        let header = image.probe(bytes, image.Caps.default())?
+        let header = image.probe(bytes, image.Caps { max_pixels: image.MAX_REDUCED_PIXELS })?
         .Some(std.num.max(header.w, header.h).to_u64())
     }
     fn png(p: ui_shell.picture.Pixels) -> Option<Vec<u8>> { encode(p, .None) }

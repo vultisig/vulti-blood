@@ -15,7 +15,8 @@ fn white(mut raster: image.Image) {
 
 pub fn decoded(bytes: [u8], side: u64) -> Option<ui_shell.picture.Pixels> {
     if side == 0 { return .None }
-    let src = try { image.decode(bytes, image.Caps.default())? } catch { _ => return .None }
+    // A photo of 50 or 108 million points comes out smaller, with its longest side still at least `side`.
+    let src = try { image.decode_reduced_secret(bytes, std.num.min(side, 65535).to_u32())? } catch { _ => return .None }
     defer src.pixels.zeroize()
     white(mut src)
     let w = src.w.to_u64()
@@ -25,7 +26,7 @@ pub fn decoded(bytes: [u8], side: u64) -> Option<ui_shell.picture.Pixels> {
     if longest <= side { return .Some(upright(mut src, turn)) }
     let width = std.num.max(1u64, (w * side + longest / 2) / longest)
     let height = std.num.max(1u64, (h * side + longest / 2) / longest)
-    let out = try { image.resize(src, width.to_u32(), height.to_u32())? } catch { _ => return .None }
+    let out = try { image.resize_secret(src, width.to_u32(), height.to_u32())? } catch { _ => return .None }
     defer out.pixels.zeroize()
     .Some(upright(mut out, turn))
 }
