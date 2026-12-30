@@ -208,7 +208,7 @@ pub enum Msg {
     Cancel
     // The detail.
     Reveal { key: str }
-    CardShow
+    CardShow { key: str }
     CardCopy { key: str }
     Copy { id: str, key: str }
     CopiedOver { n: u64 }
@@ -965,7 +965,10 @@ pub fn field_of(it: vault.entry.Item, key: str) -> str { if it.fields.get_view(k
 
 pub fn App.value(s: App, e: vault.entry.Entry, key: str) -> str {
     if key == "username" { return vault.text.own(e.username) }
-    if key == "password" { return vault.text.own(e.password) }
+    if key == "password" {
+        if e.item is .Some(it) { if it.kind == item.WIFI { return field_of(it,key) } }
+        return vault.text.own(e.password)
+    }
     if key == "site" { return e.host.clone() }
     if key == "code" {
         let .Some(t) = e.totp else { return "" }
@@ -1007,17 +1010,19 @@ pub fn App.field_id(s: App, at: u64) -> ui.Id {
     if at < TYPED && s.secure_now(at) { f.child("in") } else { f }
 }
 
-/// On iPhone even the visible card fields need a real editor to ask UIKit
+/// On iPhone the network name and visible card fields need a real editor to ask UIKit
 /// for a keyboard. They use the existing cell with its contents shown.
-fn App.card_text_input(s: App, at: u64) -> bool {
-    if at < ITEM || !s.phone_form() || !s.card_edit() { return false }
+fn App.visible_item_input(s: App, at: u64) -> bool {
+    if at < ITEM || !s.phone_form() { return false }
+    if s.sheet is .Item { kind, .. } { if kind == item.WIFI { return at == ITEM } }
+    if !s.card_edit() { return false }
     card_at("issuer") == .Some(at) || card_at("cardholder") == .Some(at) || card_at("expiry") == .Some(at)
 }
 
 /// Whether the field is drawn using a secure text cell.
 pub fn App.secure_now(s: App, at: u64) -> bool {
     if s.typed[at].cell.is_none() || s.typed[at].is_held() { return false }
-    if at < ITEM || s.card_text_input(at) { return true }
+    if at < ITEM || s.visible_item_input(at) { return true }
     let .Item { kind, .. } = s.sheet else { return true }
     let kinds = item.KINDS
     if item.kind(kinds, kind) is .Some(k) { if at - ITEM < k.fields.len() { return k.fields[at - ITEM].secret } }
@@ -1314,8 +1319,8 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             defer std.text.zeroize(mut t)
             if s.seen is .Some(cell) { if app.typed.holds(cell, t) { if !s.open.there() && key == "password" { app.items.copied_found(mut s) }; s.reveal = key } else { s.unfit = key } }
         }
-        .CardShow => if s.card_edit() {
-            let at = card_at("number") ?? return
+        .CardShow { key } => if s.card_edit() && (key == "number" || key == "cvv") {
+            let at = card_at(key) ?? return
             if !s.typed[at].is_held() { s.typed[at].shown = !s.typed[at].shown }
         }
         .CardCopy { key } => s.draft_card_copy(key,mut c)

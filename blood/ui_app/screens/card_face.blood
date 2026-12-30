@@ -2,7 +2,19 @@
 // number goes only to the secure text control and the timed clipboard.
 namespace app
 
-fn on_card_face(key: str) -> bool { key == "number" || key == "cardholder" || key == "expiry" }
+fn card_detail_key(key: str) -> bool {
+    key == "number" || key == "cardholder" || key == "expiry" || key == "network" || key == "cvv"
+}
+
+fn on_card_face(it: vault.entry.Item, key: str) -> bool {
+    // Imported cards may have a separate nickname. Preserve a distinct issuer.
+    card_detail_key(key) || (key == "issuer" && (it.title.is_empty() || it.title == field_of(it,"issuer")))
+}
+
+// The compact Mac editor keeps the CVV controls beside the input so the
+// Notes field stays in reach. Full-size drafts and saved cards have room.
+fn App.full_card_draft(s: App) -> bool { s.words.os.phone() || s.h >= 754.0 }
+
 fn card_copy_done(s: App,id: str,key: str) -> bool {
     if id.is_empty() { s.copied == "draft/$key" } else { s.copied == "$id/$key" }
 }
@@ -48,7 +60,7 @@ fn card_mask(number: str, brand: str) -> str {
     if brand == "Amex" { "•••• •••••• •$end" } else { "•••• •••• •••• $end" }
 }
 
-fn network_mark(mut v: ui.View<Msg>, name: str, ink: ui.Color) {
+fn network_mark(mut v: ui.View<Msg>, name: str, ink: ui.Color, copyable: bool) {
     if name.is_empty() {
         app.look.symbol(mut v,"generic","creditcard",19.0,ink)
         v.decorative()
@@ -60,7 +72,7 @@ fn network_mark(mut v: ui.View<Msg>, name: str, ink: ui.Color) {
                 g.tri_solid(ui.canvas.Pt.new(x,y),ui.canvas.Pt.new(u,b),ui.canvas.Pt.new(r,t),card_ink(0x1434CB),0)
             }
         }
-        v.describe_name(name)
+        if copyable { v.decorative() } else { v.describe_name(name) }
         return
     }
     // Interlocking discs and palette from https://upload.wikimedia.org/wikipedia/commons/2/2a/Mastercard-logo.svg
@@ -84,13 +96,14 @@ fn network_mark(mut v: ui.View<Msg>, name: str, ink: ui.Color) {
                 v.decorative()
             }
             v.text("network",name,v.style(ui.Style { color: .Some(ink),font: ui.Font.sized(10.0,ui.FACE_SEMIBOLD) }))
+            if copyable { v.decorative() }
         }
         return
     }
     let font = ui.Font.sized(13.0,ui.FACE_BOLD)
     let text = app.look.fit(mut v,name,font,88.0)
     v.text("network",text,v.style(ui.Style { font,color: .Some(ink) }))
-    v.describe_name(name)
+    if copyable { v.decorative() } else { v.describe_name(name) }
 }
 
 fn card_copy_msg(id: str,key: str) -> Msg {
@@ -104,19 +117,56 @@ fn card_copy_name(s: App,label: str) -> str {
 fn card_piece(s: App,mut v: ui.View<Msg>,id: str,key: str,label: str,value: str,wide: f32,ink: ui.Color) {
     if value.is_empty() || wide < 44.0 { v.spacer(key,.Fixed { pt: wide },.Fixed { pt: 1.0 }); return }
     let font = ui.Font.sized(13.0,ui.FACE_SEMIBOLD)
-    let text = app.look.fit(mut v,value,font,std.num.max(16.0,wide-24.0))
     let done = card_copy_done(s,id,key)
+    if key == "expiry" {
+        // The date stays separately readable. Give the copy icon its own bounds.
+        let edge = std.num.min(44.0,wide-42.0)
+        let text = app.look.fit(mut v,value,font,wide-edge)
+        v.row(key,ui.Box { w: .Fixed { pt: wide },h: .Fixed { pt: 44.0 },align: .Center }) { mut v =>
+            v.text_box("value",text,.Fixed { pt: wide-edge },.Hug,v.style(ui.Style { font,color: .Some(ink) }))
+            app.look.icon_as(mut v,"copy",card_copy_name(s,label),if done { "checkmark" } else { "doc.on.doc" },ink,.Button,card_copy_msg(id,key),"",edge,11.0,0u8,44.0)
+        }
+        return
+    }
+    let text = app.look.fit(mut v,value,font,std.num.max(16.0,wide-24.0))
     v.row(key,ui.Box { w: .Fixed { pt: wide },h: .Fixed { pt: 44.0 },gap: 5.0,align: .Center,style: v.style(ui.Style { pressed_opacity: .Some(0.48) }) }) { mut v =>
         v.text("value",text,v.style(ui.Style { font,color: .Some(ink) }))
+        v.decorative()
         app.look.symbol(mut v,"copy",if done { "checkmark" } else { "doc.on.doc" },11.0,ink)
         v.decorative()
     }
     v.on_click(card_copy_msg(id,key))
     v.describe_role(.Button)
     v.describe_name(card_copy_name(s,label))
+    v.describe(0,value)
 }
 
-fn card_face(s: App,mut v: ui.View<Msg>,id: str,title: str,network: str,holder: str,number: str,expiry: str) {
+fn card_cvv(s: App,mut v: ui.View<Msg>,id: str,ink: ui.Color) {
+    let draft = id.is_empty()
+    let at = card_at("cvv") ?? return
+    let cell = if draft { s.typed[at].cell } else { s.seen }
+    let visible = cell.is_some() && (if draft { s.typed[at].shown && !s.typed[at].is_held() } else { s.reveal == "cvv" })
+    let font = ui.Font.sized(15.0,ui.FACE_MONO)
+    v.row("cvv",ui.Box { w: .Hug,min_h: 44.0,align: .Center }) { mut v =>
+        v.text("label",s.t("CVV"),v.style(ui.Style { color: .Some(ink),font: ui.Font.sized(12.0,ui.FACE_SEMIBOLD) }))
+        v.spacer("gap",.Fixed { pt: 7.0 },.Fixed { pt: 1.0 })
+        if visible {
+            if cell is .Some(t) {
+                v.secret_lines("digits",s.t("CVV"),t,ui.SecretEditorSpec { width: 42.0,font,style: v.style(ui.Style { color: .Some(ink),bg: .Some(ui.Color.clear()),border_w: 0.0,pad: ui.Insets.xy(0.0,1.0) }),min_rows: 1u64 },true)
+            }
+        } else {
+            v.text_box("masked","•••",.Fixed { pt: 42.0 },.Hug,v.style(ui.Style { font,color: .Some(ink) }))
+            v.decorative()
+        }
+        let action = if draft { Msg.CardShow { key: "cvv" } } else { Msg.Reveal { key: "cvv" } }
+        let word = s.t(if visible { "Hide" } else { "Reveal" })
+        let label = s.t("CVV")
+        app.look.icon_as(mut v,"eye","$word $label",if visible { "eye.slash" } else { "eye" },ink,.Button,action,"",44.0,15.0,0u8,44.0)
+        app.look.icon_as(mut v,"copy",card_copy_name(s,"CVV"),if card_copy_done(s,id,"cvv") { "checkmark" } else { "doc.on.doc" },ink,.Button,card_copy_msg(id,"cvv"),"",44.0,15.0,0u8,44.0)
+    }
+}
+
+fn card_face(s: App,mut v: ui.View<Msg>,id: str,title: str,network: str,holder: str,number: str,expiry: str,has_cvv: bool,copy_issuer: bool) {
     let draft = id.is_empty()
     let brand = card_network_name(network,number)
     let at = card_at("number") ?? return
@@ -124,6 +174,7 @@ fn card_face(s: App,mut v: ui.View<Msg>,id: str,title: str,network: str,holder: 
     let w = std.num.clamp(room,160.0,428.0)
     // Keep the final Notes field in the Mac sheet's tab order at laptop heights.
     let full = std.num.clamp(w*0.603,173.0,246.0)
+    let cvv = has_cvv && (!draft || s.full_card_draft())
     let high = if draft && !s.words.os.phone() { std.num.clamp(s.h-564.0,144.0,full) } else { full }
     let compact = high < 166.0
     let pad = if w < 305.0 { 13.0f32 } else { 20.0f32 }
@@ -131,7 +182,7 @@ fn card_face(s: App,mut v: ui.View<Msg>,id: str,title: str,network: str,holder: 
     let ink = card_ink(0x281806)
     let name = if title.trim().is_empty() { s.t("Card") } else { title.trim().clone() }
     let head = ui.Font.sized(if w < 300.0 { 17.0 } else { 20.0 },ui.FACE_SEMIBOLD)
-    let fitted = app.look.fit(mut v,name,head,std.num.max(44.0,inner-96.0))
+    let fitted = app.look.fit(mut v,name,head,std.num.max(44.0,inner-(if copy_issuer { 120.0 } else { 96.0 })))
     let cell = if draft { s.typed[at].cell } else { s.seen }
     let visible = cell.is_some() && (if draft { s.typed[at].shown && !s.typed[at].is_held() } else { s.reveal == "number" })
     let mask = card_mask(number,brand)
@@ -150,9 +201,31 @@ fn card_face(s: App,mut v: ui.View<Msg>,id: str,title: str,network: str,holder: 
     v.col("card",ui.Box { align: .Center }) { mut v =>
         v.col("face",ui.Box { w: .Fixed { pt: w },min_h: high,style,justify: .SpaceBetween,pad: ui.Insets { left: pad,right: pad,top: if compact { 8.0 } else { 15.0 },bottom: if compact { 4.0 } else { 8.0 } } }) { mut v =>
             v.row("title",ui.Box { min_h: 39.0,align: .Center }) { mut v =>
-                v.text("issuer",fitted,v.style(ui.Style { font: head,color: .Some(ink) }))
+                v.row("titleCopy",ui.Box { w: .Hug,min_h: if draft { 39.0 } else { 44.0 },align: .Center,gap: 6.0 }) { mut v =>
+                    v.text("issuer",fitted,v.style(ui.Style { font: head,color: .Some(ink) }))
+                    if copy_issuer {
+                        v.decorative()
+                        app.look.symbol(mut v,"glyph",if card_copy_done(s,id,"issuer") { "checkmark" } else { "doc.on.doc" },12.0,ink)
+                        v.decorative()
+                    }
+                }
+                if copy_issuer {
+                    v.on_click(card_copy_msg(id,"issuer"))
+                    v.describe_role(.Button)
+                    v.describe_name(card_copy_name(s,"Bank or issuer"))
+                    v.describe(0,name)
+                }
                 v.spacer("space",.Fill,.Fixed { pt: 1.0 })
-                network_mark(mut v,brand,ink)
+                v.row("brand",ui.Box { w: .Hug,min_h: if draft { 39.0 } else { 44.0 },align: .Center,gap: 4.0 }) { mut v =>
+                    if card_copy_done(s,id,"network") { app.look.symbol(mut v,"ok","checkmark",11.0,ink); v.decorative() }
+                    network_mark(mut v,brand,ink,!draft && !network.is_empty())
+                }
+                if !draft && !network.is_empty() {
+                    v.on_click(card_copy_msg(id,"network"))
+                    v.describe_role(.Button)
+                    v.describe_name(card_copy_name(s,"Network"))
+                    v.describe(0,brand)
+                }
             }
             v.row("number",ui.Box { min_h: 48.0,align: .Center }) { mut v =>
                 if visible {
@@ -166,22 +239,38 @@ fn card_face(s: App,mut v: ui.View<Msg>,id: str,title: str,network: str,holder: 
                     app.look.icon_as(mut v,"copy",card_copy_name(s,"Number"),if card_copy_done(s,id,"number") { "checkmark" } else { "doc.on.doc" },ink,.Button,card_copy_msg(id,"number"),"",44.0,15.0,0u8,44.0)
                 }
             }
+            if cvv {
+                v.row("details",ui.Box { min_h: 44.0,align: .Center }) { mut v =>
+                    let space = if expiry.is_empty() { 0.0f32 } else { 86.0f32 }
+                    card_piece(s,mut v,id,"cardholder","Cardholder",holder,std.num.max(0.0,inner-space),ink)
+                    if space > 0.0 { card_piece(s,mut v,id,"expiry","Expiry",expiry,space,ink) }
+                }
+            }
             v.row("bottom",ui.Box { min_h: 44.0,align: .Center }) { mut v =>
-                let exp = if expiry.is_empty() { 0.0f32 } else { 69.0f32 }
+                let exp = if expiry.is_empty() { 0.0f32 } else { 86.0f32 }
                 let show = s.t(if visible { "Hide" } else { "Show" })
                 let font = ui.Font.sized(15.0,ui.FACE_SEMIBOLD)
                 let btn = std.num.max(52.0,v.measure_text(show,font)+12.0)
                 let left = std.num.max(0.0,inner-exp-btn)
-                card_piece(s,mut v,id,"cardholder","Cardholder",holder,left,ink)
-                if exp > 0.0 { card_piece(s,mut v,id,"expiry","Expiry",expiry,exp,ink) }
+                if cvv {
+                    card_cvv(s,mut v,id,ink)
+                    v.spacer("space",.Fill,.Fixed { pt: 1.0 })
+                } else {
+                    card_piece(s,mut v,id,"cardholder","Cardholder",holder,left,ink)
+                    if exp > 0.0 { card_piece(s,mut v,id,"expiry","Expiry",expiry,exp,ink) }
+                }
                 if !number.is_empty() {
-                    let msg = if draft { Msg.CardShow } else { Msg.Reveal { key: "number" } }
+                    let msg = if draft { Msg.CardShow { key: "number" } } else { Msg.Reveal { key: "number" } }
                     v.button_box("show",show,.Fixed { pt: btn },.Fixed { pt: 44.0 },v.style(ui.Style { font,pad: ui.Insets.xy(0.0,12.0),color: .Some(ink),bg: .Some(ui.Color.clear()),pressed_opacity: .Some(0.48) }),move msg)
+                    if !draft && !visible {
+                        v.describe_name(s.t("Reveal"))
+                        v.describe_help(s.t("Number"))
+                    }
                 }
             }
         }
     }
-    if on_card_face(s.unfit) || (draft && s.unfit == "cvv") { app.look.hint(mut v,"unfit",s.t(UNFIT),app.look.ink(s.dark)) }
+    if card_detail_key(s.unfit) || (copy_issuer && s.unfit == "issuer") { app.look.hint(mut v,"unfit",s.t(UNFIT),app.look.ink(s.dark)) }
 }
 
 fn App.draft_value(s: App,key: str) -> str {
@@ -194,7 +283,8 @@ fn draft_card(s: App,mut v: ui.View<Msg>) {
     let holder = s.draft_value("cardholder")
     let number = s.draft_value("number")
     let expiry = s.draft_value("expiry")
-    card_face(s,mut v,"",issuer,network,holder,number,expiry)
+    let cvv = card_at("cvv") ?? return
+    card_face(s,mut v,"",issuer,network,holder,number,expiry,!s.typed[cvv].is_empty(),false)
     std.text.zeroize(mut issuer);std.text.zeroize(mut network);std.text.zeroize(mut holder);std.text.zeroize(mut number);std.text.zeroize(mut expiry)
 }
 
@@ -204,7 +294,8 @@ fn saved_card(s: App,mut v: ui.View<Msg>,id: str,it: vault.entry.Item) {
     let holder = field_of(it,"cardholder")
     let number = field_of(it,"number")
     let expiry = field_of(it,"expiry")
-    card_face(s,mut v,id,if it.title.is_empty() { issuer.clone() } else { it.title.clone() },network,holder,number,expiry)
+    let cvv = if it.fields.get_view("cvv") is .Some(x) { !x.is_empty() } else { false }
+    card_face(s,mut v,id,if it.title.is_empty() { issuer.clone() } else { it.title.clone() },network,holder,number,expiry,cvv,!issuer.is_empty() && (it.title.is_empty() || it.title == issuer))
     std.text.zeroize(mut issuer);std.text.zeroize(mut network);std.text.zeroize(mut holder);std.text.zeroize(mut number);std.text.zeroize(mut expiry)
 }
 

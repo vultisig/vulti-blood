@@ -21,14 +21,18 @@ test "card face draft and saved copies keep the full card out of visible text" {
         assert w.press("Copy cvv") == ""
         assert app.screens_tests.holds(w.s.clip,"923")
         w.send(.Cancel)
-        w.s.open.save_all([made("0c01","card","Everyday",[("cardholder","Ada Example"),("number",raw.clone()),("expiry","03/31"),("cvv","923")])],T0+5)?
+        w.s.open.save_all([made("0c01","card","Everyday",[("network","Mastercard"),("issuer","Everyday"),("cardholder","Ada Example"),("number",raw.clone()),("expiry","03/31"),("cvv","923")])],T0+5)?
         w.s.fill()
         w.send(.Open { id: "0c01" })
-        for (label,expected) in [("Copy number",raw.clone()),("Copy cardholder","Ada Example"),("Copy expiry","03/31")] {
+        let saved = seen(mut w)
+        assert !saved.contains("923") && !app.screens_tests.has(saved,"AXStaticText Network")
+        for (label,expected) in [("Copy cvv","923"),("Copy network","Mastercard"),("Copy bank or issuer","Everyday"),("Copy number",raw.clone()),("Copy cardholder","Ada Example"),("Copy expiry","03/31")] {
             assert w.press(label) == "" && app.screens_tests.holds(w.s.clip,expected)
         }
         assert !seen(mut w).contains(raw)
-        assert w.press("Show") == ""
+        assert w.press("Reveal CVV") == "" && app.screens_tests.holds(w.s.seen,"923")
+        assert w.s.reveal == "cvv" && !seen(mut w).contains("923")
+        assert w.press("Reveal") == ""
         assert app.screens_tests.holds(w.s.seen,"5555 5555 5555 4444")
         assert w.press("Hide") == ""
         assert w.s.reveal.is_empty()

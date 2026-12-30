@@ -24,7 +24,7 @@ fn secret(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, sign: str, h: f32, 
 /// `hint`: what stands in a form's field while it is empty (`prompt:`); `wand`: Generate password after the eye.
 fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sign: str, h: f32, lines: bool, hidden: bool, wand: bool, c: app.look.Ink) {
     let t = s.typed[at]
-    let masks = hidden || s.card_text_input(at)
+    let masks = hidden || s.visible_item_input(at)
     if lines && masks && !t.is_held() { if t.cell is .Some(cell) { key_lines(s, mut v, at, prompt, hint, cell, c); return } }
     let page = h > 50.0 && h != LINE && !lines
     let focus = at == PASSWORD && masks && t.shown && !t.is_empty() && !t.is_held()
@@ -68,7 +68,7 @@ fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sig
             // A setup key is shown as it is typed (`TextField`, VaultViews.swift:1707): nothing to reveal.
             if !hidden || at == KEY { return }
             app.look.icon_as(mut v, "eye", s.t(if t.shown { "Hide" } else if page { "Show" } else { "Reveal" }), if t.shown { "eye.slash" } else { "eye" }, if page { c.soft } else { c.word }, .Button, .Eye { at }, "", 0.0, if focus { app.look.BODY } else { pt })
-            if at >= ITEM && s.card_edit() && card_at("cvv") == .Some(at) && !t.is_empty() {
+            if at >= ITEM && s.card_edit() && !s.full_card_draft() && card_at("cvv") == .Some(at) && !t.is_empty() {
                 let edge = if s.phone_form() { 44.0f32 } else { 28.0f32 }
                 let sign = if s.copied == "draft/cvv" { "checkmark" } else { "doc.on.doc" }
                 app.look.icon_as(mut v, "copy", card_copy_name(s,"CVV"), sign, c.primary, .Button, .CardCopy { key: "cvv" }, "", edge, pt, 0u8, edge)
