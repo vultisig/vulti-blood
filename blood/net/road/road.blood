@@ -826,7 +826,7 @@ fn rests(s: State, now: u64, mut fds: Vec<(i32, bool, bool)>) -> u64 needs { nea
     for x in s.sessions {
         if !x.host && !x.joined && !x.over { busy = true }
         // What is wrong at the relay is asked for; and a code's hosting ends by the clock.
-        if x.waits { t = std.num.min(t, s.heard + 1000) }
+        if x.waits && s.server != 0 { t = std.num.min(t, s.heard + 1000) }
         if x.auto && !x.over { if x.first_by != 0 { t = std.num.min(t, x.first_by) }; if !x.given { t = std.num.min(t, x.began + UNMET) } }
     }
     if s.waited != 0 && now < s.waited + LINGER { t = std.num.min(t, s.waited + LINGER) }
