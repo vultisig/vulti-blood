@@ -24,7 +24,7 @@ The bundle still names the test service (`mac/ui-shell/bundle.sh:146`). Names ar
 `org.vulti.blood.restoremac` lets its window be recorded (`own_name.blood:34`): no build for people may have that name.
 `keys/TestGroup.h` carries the quick key of the two experiments over: for people it is dead code.
 
-**iPhone.** `main` builds the simulator's app; `build.sh device` turns it into the phone's by 34 text replacements
+**iPhone.** `main` builds the simulator's app; `build.sh device` turns it into the phone's by some thirty text replacements
 (`enclave.py`, chosen by `VB_ENCLAVE=1`). What a proper switch has to choose in source:
 
 | Of | Simulator's | Phone's |

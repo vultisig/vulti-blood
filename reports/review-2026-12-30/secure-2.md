@@ -1,15 +1,17 @@
 # Secrets, second look: what main got after c513f7a1, and the phones' toolkit
 
-Branch `vulti-wip/review-secure`, on main b2dcff01. Linux only: no Mac, no phone, no PC with Windows. Test vaults only.
+Branch `vulti-wip/review-secure`, with main d550741f in it. Linux only: no Mac, no phone, no PC with Windows. Test vaults only.
 
 ## Read
 
 - In full: the changes of `linux/`, `windows/ui_shell`, `android/` (Blood and Java), `ios/ui_shell` (`entry.blood`, `main.m`, `workspace.sh`), `blood/net`;
   of `blood/ui_app`: `state`, `work`, `groups`, `core/patient`, and the screens for pictures, files, scans, notes, browsers, ways in, fields.
 - By search alone (secrets, copies, logs, disk): the lists, menus, folders, help and look of `blood/ui_app/screens`.
+- What came after b2dcff01 (files between devices, a second vault, messages in pieces, the card's face, the network's code on its page): `core`, `flow`,
+  `state`, `work`, `vaults`, `card_face` in full; of the other screens and `ios/` the changed lines that touch a secret, the disk, the clipboard or a log.
 - Not read: `mac/`, `web-demo/`, and tests.
 
-**Nothing new that shows, keeps or logs a secret was found in those changes.** What was found is older, and below.
+**One thing in them needs a decision** (last section). Nothing else new that shows, keeps or logs a secret was found; what was mended is older.
 
 ## Found and mended
 
@@ -18,6 +20,8 @@ Branch `vulti-wip/review-secure`, on main b2dcff01. Linux only: no Mac, no phone
 | The network's identity lay in an open file | Linux, Windows, Android | in each platform's own store: `production/doors.md`, last section |
 | A revealed password stayed as text, and as the picture of its line, in the text cache after it was hidden | Android toolkit | vultisig/blood `vulti/phone-forget-0.0.25` |
 | At a lock the words of earlier frames stayed in the host's text caches: the app asks for them to go, and the phones' hosts did nothing | Android and iOS toolkit | the same branch; the iOS half is not compiled |
+| The bytes behind a QR code went back to the allocator as they were. Now with every frame, since a network's code is on its page | `core/qr.blood` | 13 places before (`steps.py`, a pattern of its own), 0 after |
+| A card's digits, in the blocks that a growing text left behind | `last_four` | read, not measured: the search looks for whole numbers |
 
 ## Looked at in the Android toolkit, and as it should be
 
@@ -33,3 +37,20 @@ Branch `vulti-wip/review-secure`, on main b2dcff01. Linux only: no Mac, no phone
   in one scratch bitmap.
 - Two fields of the same kind, one after the other: the keyboard is not started anew between them, so a word that it still composes could land in the second one.
 - `deleteSurroundingText` presses Delete as often as the keyboard asks, without a limit.
+
+## To decide: a network's password is on its page as a code
+
+Since 31db50a2 the page of a saved network shows its join code at once, with the password masked in the line above it. Whoever sees the screen, or a
+picture of it, can read the password with a camera. Before, "Show QR" had to be pressed. A code that stays covered until the person asks, as the masked
+line does, would keep both.
+
+## Run, on this branch with main d550741f in it (Linux, Blood 0.0.23)
+
+| | |
+|---|---|
+| The walk; two and three devices | 489 of 489 lines; 185 and 174, none failed |
+| `steps.py`: 114 steps, 12 secrets | 0 freed as they are, 0 pages that leave more |
+| `leftovers.py` | nothing left after Lock |
+| `onlooker.py`: 8,432 values on the disk | 0 tell the vault from its decoy; the new `main/file-ids` is among what it reads |
+| The app's fast tests | 773 of 773, before the last two mends of the table |
+| `checks/linux/identity.py` | 6 of 6; the app before: 2 fail |
