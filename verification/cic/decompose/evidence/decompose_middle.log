@@ -1,0 +1,14 @@
+K2 direct-lib [pCIC]: 4 target(s), 463 linked fn(s) (admit=858ms select=9ms inspect=555ms link=109ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 1 file(s) (74 goal(s), 0 lemma(s), 0 theorem(s), 0 loop(s))
+PROVED vproof.agreement [pCIC total]: goals=8/8 paths=1 traps=0 safety=4 steps=180059 taint=public time=945814us
+PROVED vproof.normalize [pCIC total]: goals=9/9 paths=1 traps=0 safety=8 steps=144278 taint=public time=1057385us
+PROVED vproof.rust_split [pCIC total]: goals=37/37 paths=1 traps=0 safety=36 steps=1201772 taint=public time=4811106us
+PROVED vproof.decompose [pCIC total]: goals=38/38 paths=1 traps=0 safety=36 steps=1226115 taint=public time=4941027us
+MODULAR_CLOSURE ok (3 callee edge(s), all proved in this run)
+BOUNDARY ok=true headlines=96 spec_consts=12 contract_consts=96 axioms=[Classical.choice, Quot.sound, propext] time=10ms
+VC_LOCK root=d815a2544d7b9d4bf1e566fa1a437ff6e27058ac389c239a24d91a4ce1048e21 receipts=92 theorems=0 prove_total=15163ms
+SPEC_LOCK root=cc8446e8ea0e9e383f168ff9f20c5b5ffc2b16764cdabb3f4d39b2b62826873f spec_consts=12
+  wrote spec lock -> decompose_middle.spec.lock
+  wrote .bproof (1646018 B) -> decompose_middle.bproof

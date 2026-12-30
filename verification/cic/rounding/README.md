@@ -37,4 +37,4 @@ It reorders the original Rust limbs and compares all four signed outputs for
 each residue against the mldsa package. The other copies are covered by source
 hash checks only.
 
-[Signed Power2Round](../signed/README.md) now checks the original signed implementation against a translation of the portable Rust operation. The manual projections in this bundle remain independent checks.
+[Signed Power2Round](../signed/README.md) and [signed Decompose](../decompose/) check the original signed implementations against translations of the portable Rust operations. The manual projections in this bundle remain independent checks.

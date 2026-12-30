@@ -109,3 +109,12 @@ decoy_restore R ui_app swift_mirror_reuse swift_prepare swift_publish swift_reus
 decoy_selection P ui_app blood_admit blood_clear blood_find blood_switch
 decoy_selection M ui_app same_admit same_clear same_find same_switch
 decoy_selection R ui_app swift_admit swift_clear swift_find swift_switch
+decompose_zero I mldsa decompose
+decompose_zero R mldsa normalize rust_split
+decompose_zero M mldsa agreement
+decompose_middle I mldsa decompose
+decompose_middle R mldsa normalize rust_split
+decompose_middle M mldsa agreement
+decompose_wrap I mldsa decompose
+decompose_wrap R mldsa normalize rust_split
+decompose_wrap M mldsa agreement

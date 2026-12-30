@@ -1,6 +1,6 @@
 # Vulti Blood verification results
 
-**Partial coverage.** Blood discharged **3,766 verification conditions across 290 contract checks** in 52 proof bundles. The checker also accepted 68 derived theorems. Counts include two standard library contracts, projections and a repeated proof of the cosigner predicate required by a caller. The [workflow run](end-to-end.log) passed 21 tests, including 17 finite models with 1,524 transitions in total. These are separate from the [six earlier models](finite.log). No theorem establishes the security of the full application or all inputs to any complete cryptosystem.
+**Partial coverage.** Blood discharged **4,042 verification conditions across 302 contract checks** in 55 proof bundles. The checker also accepted 68 derived theorems. Counts include two standard library contracts, projections and a repeated proof of the cosigner predicate required by a caller. The [workflow run](end-to-end.log) passed 21 tests, including 17 finite models with 1,524 transitions in total. These are separate from the [six earlier models](finite.log). No theorem establishes the security of the full application or all inputs to any complete cryptosystem.
 
 [Package fingerprints](regressions.json) and [source hashes](inputs.json) identify the checked inputs. The original suites were developed in the build43 working tree. Historical logs refer to that checkout. Test data comes from public vectors and synthetic fixtures.
 
@@ -11,7 +11,7 @@ Start with the [comparison table](../README.md#port-verification) and [package i
 - [Vulti reference extraction](reference/) derives twelve contracts. [ID admission](cic/ids/) covers addressing and modeled membership.
 - [TOTP arithmetic](cic/gf256/) compares two production loops with translated Rust loops. [HChaCha20](cic/chacha_port/) compares RustCrypto and Blood at word level. [Truncation](cic/truncation/) and [ML-DSA rounding](cic/rounding/) use projections.
 - [Network handshakes](cic/handshake/), [pairing and unlock](cic/pair_port/) and [vault decisions](cic/vaultlife/) document which inputs and primitive results must correspond. The vault notes include known differences from Swift.
-- [Signed Power2Round](cic/signed/) checks the implementation and both output components against translated Rust. [Packed TOTP](cic/bulk_port/) checks the inner production loop. Separate Lean bit-vector checks use Lean.ofReduceBool and are excluded from the Blood totals.
+- [Signed Power2Round](cic/signed/) and [Decompose](cic/decompose/) check both output components against expressions extracted from Rust. [Packed TOTP](cic/bulk_port/) checks the inner production loop. Separate Lean bit-vector checks use Lean.ofReduceBool and are excluded from the Blood totals.
 - [QUIC wire](cic/quic_wire/) checks cursor movement, reserved bits, decoder range and a scalar varint round trip. [Decoy comparisons](cic/decoy_port/) establish 13 agreements and three exact conditions for disagreement in the modeled decisions.
 
 ## Additional proofs and fixes

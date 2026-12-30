@@ -1,0 +1,13 @@
+goal vproof.decompose.returns {
+    intros; cases pre { intro lower upper => {
+        have base_lo : (Int.le (Int.ofNat 63427) quot_1) := { omega };
+        have base_hi : (Int.le quot_1 (Int.ofNat 65472)) := { omega };
+        have tl : (Int.le (Int.ofNat 16) quot_7) := { omega };
+        have th : (Int.le quot_7 (Int.ofNat 16)) := { omega };
+        have top : (quot_7 = (Int.ofNat 16)) := { omega };
+        have mask : (quot_9 = (Int.ofNat 1)) := { omega };
+        have half : (div_15 = (Int.ofNat 4190208)) := { omega };
+        have fix : (quot_18 = (Int.negSucc 0)) := { omega };
+        split { omega; omega }
+    } }
+}

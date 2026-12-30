@@ -1,0 +1,17 @@
+goal vproof.decompose.returns {
+    intros; cases pre { intro lower upper => {
+        have base_lo : (Int.le (Int.ofNat 1) quot_1) := { omega };
+        have base_hi : (Int.le quot_1 (Int.ofNat 63426)) := { omega };
+        have q_lo : (Int.le (Int.ofNat 0) quot_7) := { omega };
+        have q_hi : (Int.le quot_7 (Int.ofNat 15)) := { omega };
+        have unmasked : (quot_9 = (Int.ofNat 0)) := { omega };
+        have ceil : (Int.le (Int.mul quot_7 (Int.ofNat 4092)) (Int.add quot_1 (Int.ofNat 2046))) := { omega };
+        have round_lo : (Int.lt (Int.sub (Int.mul quot_7 (Int.ofNat 4092)) (Int.ofNat 2046)) quot_1) := { omega };
+        have round_hi : (Int.le quot_1 (Int.add (Int.mul quot_7 (Int.ofNat 4092)) (Int.ofNat 2046))) := { omega };
+        have low : (Int.lt (Int.mul quot_7 (Int.ofNat 523776)) (Int.add local0 (Int.ofNat 261888))) := { omega };
+        have high : (Int.le local0 (Int.add (Int.mul quot_7 (Int.ofNat 523776)) (Int.ofNat 261888))) := { omega };
+        have half : (div_15 = (Int.ofNat 4190208)) := { omega };
+        have nofix : (quot_18 = (Int.ofNat 0)) := { omega };
+        split { split { split { split { omega; omega }; omega }; omega }; omega }
+    } }
+}

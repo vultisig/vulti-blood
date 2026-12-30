@@ -6,7 +6,7 @@ For each canonical coefficient from 0 through 8,380,416, [the extracted Blood im
 * The [reference target](stage.py) keeps Rust's initial modular normalization, subtract-before-add order and low-first tuple. It satisfies the same decomposition property. All intermediate signed results fit, including when the input is zero.
 * The comparison calls both functions with the same input and proves that subtracting the corresponding components returns two zeros. Both callees have proofs in this bundle.
 
-The [rounding stager](../rounding/stage.py) checks the original Cargo archive, arithmetic file digest, parameters, formula excerpts and six copies of the port. The Rust translation remains a human-reviewed step. A separate [native comparison](../rounding/compare.log) enumerates both output limbs of both rounding functions. Only Power2Round has a signed implementation certificate here. The Decompose function is available to the stager, with a [separate arithmetic projection](../rounding/README.md).
+The [rounding stager](../rounding/stage.py) checks the original Cargo archive, arithmetic file digest, parameters, formula excerpts and six copies of the port. The Rust translation remains a human-reviewed step. A separate [native comparison](../rounding/compare.log) enumerates both output limbs of both rounding functions. The [signed Decompose comparison](../decompose/) uses the same producer and [Rust expression extractor](../../reference/mldsa.py).
 
 ## Producer and trust boundary
 
