@@ -66,8 +66,8 @@ pub const DONE: i32 = 6
 pub const CARDS: i32 = 7
 pub const NIGHT: i32 = 8
 pub const DAY: i32 = 9
-/// Out of sight under a picker or a question of Android's that the app itself opened.
 pub const FIND: i32 = 10
+/// Out of sight under a picker or a question of Android's that the app itself opened.
 pub const COVERED: i32 = 11
 
 /// SECRET, some of it: the caller wipes it. None: no.
