@@ -31,5 +31,6 @@
   "This device's keys can't be written now. Try again.": "Teraz nie można zapisać kluczy tego urządzenia. Spróbuj ponownie.",
   "Use an original device": "Użyj pierwotnego urządzenia",
   "Use recovery keys": "Użyj kluczy odzyskiwania",
+  "Vault unavailable. Check storage and try again.": "Sejf niedostępny. Sprawdź pamięć masową i spróbuj ponownie.",
   "Waiting for this device's disk to finish saving…": "Oczekiwanie, aż dysk tego urządzenia skończy zapisywać…"
 }

@@ -31,5 +31,6 @@
   "This device's keys can't be written now. Try again.": "Ahora no se pueden escribir las claves de este dispositivo. Vuelve a intentarlo.",
   "Use an original device": "Usar un dispositivo original",
   "Use recovery keys": "Usar llaves de recuperación",
+  "Vault unavailable. Check storage and try again.": "Bóveda no disponible. Comprueba el almacenamiento y vuelve a intentarlo.",
   "Waiting for this device's disk to finish saving…": "Esperando a que el disco de este dispositivo termine de guardar…"
 }

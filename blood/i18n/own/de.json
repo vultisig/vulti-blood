@@ -31,5 +31,6 @@
   "This device's keys can't be written now. Try again.": "Die Schlüssel dieses Geräts können gerade nicht geschrieben werden. Versuche es erneut.",
   "Use an original device": "Ein ursprüngliches Gerät verwenden",
   "Use recovery keys": "Wiederherstellungsschlüssel verwenden",
+  "Vault unavailable. Check storage and try again.": "Tresor nicht verfügbar. Prüfe den Speicher und versuche es erneut.",
   "Waiting for this device's disk to finish saving…": "Warten, bis dieses Gerät fertig gesichert hat …"
 }

@@ -31,5 +31,6 @@
   "This device's keys can't be written now. Try again.": "De sleutels van dit apparaat kunnen nu niet worden geschreven. Probeer het opnieuw.",
   "Use an original device": "Gebruik een oorspronkelijk apparaat",
   "Use recovery keys": "Gebruik herstelsleutels",
+  "Vault unavailable. Check storage and try again.": "Kluis niet beschikbaar. Controleer de opslag en probeer het opnieuw.",
   "Waiting for this device's disk to finish saving…": "Wachten tot de schijf van dit apparaat klaar is met bewaren…"
 }

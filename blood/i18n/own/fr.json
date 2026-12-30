@@ -31,5 +31,6 @@
   "This device's keys can't be written now. Try again.": "Impossible d’écrire les clés de cet appareil pour le moment. Réessayez.",
   "Use an original device": "Utiliser un appareil d’origine",
   "Use recovery keys": "Utiliser les clés de récupération",
+  "Vault unavailable. Check storage and try again.": "Coffre indisponible. Vérifiez le stockage et réessayez.",
   "Waiting for this device's disk to finish saving…": "En attente de la fin de l’enregistrement sur le disque de cet appareil…"
 }

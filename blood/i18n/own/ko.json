@@ -31,5 +31,6 @@
   "This device's keys can't be written now. Try again.": "지금은 이 기기의 키를 쓸 수 없습니다. 다시 시도하세요.",
   "Use an original device": "원래 기기 사용",
   "Use recovery keys": "복구 키 사용",
+  "Vault unavailable. Check storage and try again.": "보관함을 사용할 수 없습니다. 저장 공간을 확인한 후 다시 시도하세요.",
   "Waiting for this device's disk to finish saving…": "이 기기의 디스크가 저장을 마칠 때까지 기다리는 중…"
 }

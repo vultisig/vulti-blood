@@ -31,5 +31,6 @@
   "This device's keys can't be written now. Try again.": "今はこのデバイスの鍵を書き込めません。もう一度お試しください。",
   "Use an original device": "元のデバイスを使用",
   "Use recovery keys": "復旧キーを使用",
+  "Vault unavailable. Check storage and try again.": "保管庫を利用できません。ストレージを確認して、もう一度お試しください。",
   "Waiting for this device's disk to finish saving…": "このデバイスのディスクへの保存が終わるのを待っています…"
 }

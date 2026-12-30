@@ -31,5 +31,6 @@
   "This device's keys can't be written now. Try again.": "目前无法写入此设备的密钥。请重试。",
   "Use an original device": "使用原设备",
   "Use recovery keys": "使用恢复密钥",
+  "Vault unavailable. Check storage and try again.": "保险库不可用。请检查存储空间后重试。",
   "Waiting for this device's disk to finish saving…": "正在等待此设备的磁盘完成存储…"
 }

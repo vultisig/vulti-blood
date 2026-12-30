@@ -31,5 +31,6 @@
   "This device's keys can't be written now. Try again.": "Al momento non si possono scrivere le chiavi di questo dispositivo. Riprova.",
   "Use an original device": "Usa un dispositivo originale",
   "Use recovery keys": "Usa le chiavi di recupero",
+  "Vault unavailable. Check storage and try again.": "Cassaforte non disponibile. Controlla lo spazio di archiviazione e riprova.",
   "Waiting for this device's disk to finish saving…": "In attesa che il disco di questo dispositivo finisca di salvare…"
 }
