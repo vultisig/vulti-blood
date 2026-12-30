@@ -1312,6 +1312,13 @@ start); iroh's fixes; the 0.0.27 password mend; the Windows and Linux release wo
 gate. Fast gate 817/817 on Linux; the Mac's part was compiled to IR only, never linked or run: your first build
 of it is a result. The slow gate is running; "main is green" follows from me. Picture alone is NOT on it.
 
+**117, the THIRD trial APK (2026-12-30 18:54 UTC): use this one, not f28ca5c9….** In both earlier files a tap
+on "Site, App or File" on Home ends the app once a vault is on the phone. Mended. With the owner as files:
+`vulti-blood-arm64.apk`, 13,908,381 bytes, SHA-256
+8bd6ffde7fb585d8a26062df50b96fb363b47ab873afa9b416c643b2734c322c; `org.vulti.blood.try`, 26.46 (4422), same key,
+installs over the earlier trial; beside `org.vulti.blood`, which is not touched. Check the hash. Everything else
+as the entry above says; add: tap "Site, App or File" with a vault on the phone (must not end the app).
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault

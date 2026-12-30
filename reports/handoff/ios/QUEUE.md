@@ -328,6 +328,11 @@ public relays, one pairing, no repeats. Send back: build output's end, size besi
 extension's messages in, iroh's fixes, the 0.0.27 password mend. The iPhone's part was never built from it: your
 first build is a result. The slow gate is running; "main is green" follows. Picture alone is NOT on it.
 
+**32, a change (2026-12-30 18:55 UTC).** Do the iroh part of 32 only from a head that has
+`vulti-wip/ios-judge` 1e522fc6d in it (Apple's trust evaluation judges the relay's chain on iOS, as decisions 29
+and 33 say; without it an iPhone got no iroh address). The shell session sends the steps for the judge itself
+(a relay with a good chain connects, one with a self-made chain does not): Apple's judge has never run.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
