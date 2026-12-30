@@ -1,6 +1,6 @@
 --- a/screens/list.blood
 +++ b/screens/list.blood
-@@ -557,2 +557,6 @@
+@@ -831,2 +831,6 @@
                          if x.apart { app.look.rule(mut v, "r$i", c) }
 +                        if s.handset && !held && phone_file_menu(s) && x.msg is .Some(m) {
 +                            phone_file_action(s, mut v, c, x.key.clone(), x.name, x.on, m.clone(), true)
