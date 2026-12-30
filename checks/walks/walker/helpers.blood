@@ -115,7 +115,8 @@ fn Dev.heard(mut d: Dev, mut saved: Vec<str>) -> Option<str> {
 fn World.note_yes(mut w: World, i: u64, step: [str]) {
     let s = w.devs[i].w.s
     if !(step[0] == "key" || (step[0] == "press" && at(step, 1) == "Allow")) { return }
-    if s.sheet == (app.Sheet.System { sheet: .BotAsk }) {
+    // A second Allow while the check of the first goes on is not heard: what was ticked at the first counts.
+    if s.sheet == (app.Sheet.System { sheet: .BotAsk }) && s.system.bots.allowing.is_none() {
         let ids: Vec<str> = []
         for e in s.open.contents.entries { if s.system.bots.ticked.contains(e.id) { ids.push(e.id.clone()) } }
         w.allowed.push((s.system.bots.shown.clone(), ids))

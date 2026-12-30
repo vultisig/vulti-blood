@@ -101,8 +101,14 @@ fn World.share(mut w: World, i: u64) -> str needs { std.sys.Fs, std.os.Libc, std
     }
     w.model.owed = left
     if w.leaks(i, !ill && !w.net_ill()) is .Some(x) { return "FAULT $x" }
-    // Kept by who saved it until the owner's package has it: Get there finds it as long as it is a member.
-    if w.devs[j].w.s.sharing.ship.is_some() { for x in w.typed { if x.0 == j && !x.3.is_empty() && !w.devs[j].finds_shared(app.quick.query(app.browse.site(x.1) ?? x.1)).contains(x.3) { return "FAULT LOST: ${letter(j)} saved ${flat(x.1)} for ${letter(i)}, and does not find it any more: ${flat(x.3)}" } } }
+    // Kept by who saved it until the owner has it in a login: Get there finds it as long as it is a member. After that it is the owner's to change.
+    let left_to: Vec<(u64, str, str, str)> = []
+    for x in std.mem.replace(mut w.typed, []) {
+        if x.0 != j || w.has_login(i, x.3) { if x.0 == j { w.knew.push((j, x.3.clone())) } else { left_to.push((x.0, x.1.clone(), x.2.clone(), x.3.clone())) }; continue }
+        if w.devs[j].w.s.sharing.ship.is_some() && !x.3.is_empty() && !w.devs[j].finds_shared(app.quick.query(app.browse.site(x.1) ?? x.1)).contains(x.3) { return "FAULT LOST: ${letter(j)} saved ${flat(x.1)} for ${letter(i)}, and does not find it any more: ${flat(x.3)}" }
+        left_to.push((x.0, x.1.clone(), x.2.clone(), x.3.clone()))
+    }
+    w.typed = left_to
     let n = w.devs[i].gives().len()
     w.model.count(if n == 0 { "shared nothing" } else if n < w.devs[i].last.len() { "shared some" } else { "shared all" })
     ""
@@ -112,6 +118,8 @@ fn World.net_ill(w: World) -> bool { std.sync.Shared.with_mutex<Net, bool>(w.net
 
 /// Whether it waits for `i` to say yes or no.
 fn World.waits(w: World, i: u64, password: str) -> bool { for p in w.devs[i].w.s.open.contents.pending { if p.password == password { return true } }; false }
-fn World.knows(w: World, j: u64, password: str) -> bool { for x in w.typed { if x.0 == j && x.3 == password { return true } }; false }
+fn World.knows(w: World, j: u64, password: str) -> bool { for x in w.typed { if x.0 == j && x.3 == password { return true } }; w.knew.contains((j, password.clone())) }
+/// As a login's password, or one of its past ones.
+fn World.has_login(w: World, i: u64, password: str) -> bool { for e in w.devs[i].w.s.open.contents.entries { if e.password == password { return true }; for h in e.password_history { if h.password == password { return true } } }; false }
 /// How many logins this device keeps for the owner of the shared ones.
 fn Dev.keeps(d: Dev) -> u64 { provide { app.device.Memory(d.files) } { app.member.mine().len() + app.member.queued().len() } }

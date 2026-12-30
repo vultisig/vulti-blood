@@ -23,6 +23,8 @@ pub struct World {
     gave: Vec<str> = []
     /// What each saved while locked for the other: the device, the site as it was typed, the user, the password. It is theirs to know, and to find again.
     typed: Vec<(u64, str, str, str)> = []
+    /// Those that the other has in a login since: who saved it, and the password.
+    knew: Vec<(u64, str)> = []
     /// What was ticked when Allow was said to a bot: the ask, and the logins.
     allowed: Vec<(str, Vec<str>)> = []
     model: Model = Model {}
