@@ -2091,3 +2091,42 @@ and checks that each slot retires exactly once.
 The 29 server cases passed on patched Linux Blood 0.0.25 in both
 native modes. The server sources are unchanged from the checked
 driver revision. Only the regression test and this note changed.
+
+## Two native socket drivers from the first packet
+
+Run checks/net/iroh/endpoint/offline.sh with the local compiler
+checkout and --consumer-drivers, adding --release for the second
+mode. Each native child owns a real UDP port, poller and driver.
+The previous peer harness transferred TestNet datagrams through its
+own loop. Here the driver calls the original QUIC connection or
+endpoint directly, including while establishing the connection.
+The existing test client clock origin is aligned with Clock.now().
+
+The bundled test factory targets 127.0.0.1 port 4433. The harness
+checks that exact address before binding. The server child must bind
+it and publish its port in this run's private directory before the
+guest can create its connection. The guest binds another ephemeral
+localhost port. Both children verify peer addresses. The Linux
+preflight skipped with exit 77 when a separate loopback socket
+already held the port. A bind failure also prevents client startup.
+Keep this test isolated from other users of the fixture port.
+
+The guest requests one numbered device through the test Link layer.
+An app dial and driver control event associate the first client
+bidirectional stream with sync. The host accepts it through Server.
+Both sides use Channel.send_open, Link.next and the app's parser
+for different synthetic error messages. Client.step_guest processes
+the response, reports FIN to the bounded guest and releases the slot.
+The host waits for its own write finish and the guest's end.
+
+The test uses the existing server, client, datagram, stream and
+session sources in the disposable bquic test namespace. It retains
+the original test setup and echo negotiation. It does not discover
+devices, negotiate a production stream kind, use a secure app session,
+authenticate through iroh, or enable an app provider.
+
+Patched Linux Blood 0.0.25 passed one case per native mode. Both
+traces showed two successful child waits, only the two expected
+localhost UDP ports and matching byte totals. Each guest sent
+2,527 bytes and received 1,466. The test did not contact an
+external service.
