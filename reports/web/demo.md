@@ -26,7 +26,13 @@ Pictures: `start.png`, `hand-code.png`, `hand-code-asked.png`, `guide-dark-step-
 
 **What is published:** `python3 web-demo/out.py <folder>`: `app.html` as `index.html`, without its own content policy (the host sends one and adds a script of its own), and the languages as JSON. Everything else is `page/`'s, byte for byte.
 
-@@APP
+**Checked, on the published files** (`PAGE=<folder> APP=1 node web-demo/test.cjs`, Chromium 159, headless, Linux; app `ad9ec761`, module 9,216,130 bytes, SHA-256 `ad823770d89c7b154b86e0d912f2805ef5d1af9f5b4075fe058955d6b1668203`): **515 checks in 33 walks, and 21 in the walk with one device (`KEYS=only`), 0 bad**, after mends of the walks alone.
+- `stays`: login, 2FA code, card, note and file made on two devices, the page loaded again, all there after an unlock; two vaults, loaded again; what lies in the browser is sealed, no word of it to be read; everything deleted; a second tab refused; resized while it starts.
+- `kept`: one device and its two keys, no phone at all: both keys saved, loaded again, opened by each as a file, a backup, everything deleted, had back from the backup (in its ZIP) and the keys, loaded again.
+- In the host's own viewer, run on this machine: starts, a vault with a login, a backup offered for download, loaded again, unlocked; no error. That viewer found a real fault that nothing else had: a frame resized while the page starts stopped the app. Mended.
+- Not tried: the page as the owner sees it on claude.ai, a person's hand, Safari, Firefox and phones with this page. 13 walks do not apply, since they press what this page does not have (AutoFill, extension, agents, ssh, the system's buttons, watch, guide).
+
+It is an artifact on claude.ai, private to its owner, who alone can share it. Not on GitHub Pages.
 
 ## What changed on December 30
 

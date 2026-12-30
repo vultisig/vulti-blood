@@ -234,7 +234,7 @@ async function byHand(t) {
   check('unlocked by the other device, both logins there', (await dev('laptop', 'text')).includes('bridge.example') && (await dev('phone', 'text')).includes('Linked'))
   await until('watch', 'Unlocked', 3000); check('the watch says Unlocked', true)
   await p.waitForTimeout(1500); await shot('open')
-  await p.click('#restart'); await p.waitForFunction(() => demo.ready && demo.all.phone.said.screen)
+  await p.click('#restart'); if (APP) { await p.click('#surely'); await p.waitForFunction(() => !demo.ready) } await p.waitForFunction(() => demo.ready && demo.all.phone.said.screen)
   check('Restart demo: no vault anywhere', !(await dev('laptop', 'vault')) && !(await dev('phone', 'vault')) && (await dev('laptop', 'text')).includes('Add vault'))
 }
 
@@ -365,7 +365,7 @@ async function three(t) {
   await p.click(APP ? '#morephone' : '#ghost'); await p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
   check('Add a phone: a second one, with the app\'s first page', (await dev('phone2', 'text')).includes('Add vault') && await p.textContent('#more') === 'Remove Phone 2')
   await p.waitForTimeout(300); check('it is told', /Phone 2 is there/.test(await p.textContent('#news')), await p.textContent('#news'))
-  check('all are whole in the window\'s width', await p.evaluate(() => [...document.querySelectorAll('.device:not([hidden])')].every(d => { const r = d.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth })))
+  check('all are whole in the window\'s width', await p.evaluate(() => [...document.querySelectorAll('.device:not([hidden])')].filter(d => d.checkVisibility()).every(d => { const r = d.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth })))
   await click('laptop', 'Add vault'); await click('laptop', 'This computer and two phones'); await click('laptop', 'Continue')
   await click('laptop', 'Vault name'); await type('Trio'); await click('laptop', 'Vault name again'); await type('Trio'); await click('laptop', 'Create vault')
   await until('laptop', 'setup2 | '); await p.waitForFunction(() => demo.all.laptop.code); await p.waitForSelector('#phone2 .under button'); await holdUp(p, 'phone')
@@ -393,7 +393,7 @@ async function three(t) {
   await p.waitForFunction(() => demo.all.laptop.code); await holdUp(p, 'phone'); await until('laptop', 'unlocked | '); check('the two that are left still open it', await dev('laptop', 'entries') === 2)
   await p.click('#morephone'); await p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
   check('Add again: a new phone, which knows nothing of the vault', !(await dev('phone2', 'vault')) && (await dev('phone2', 'text')).includes('Add vault'))
-  await p.click('#restart'); await p.waitForFunction(() => demo.ready && demo.all.phone.said.screen)
+  await p.click('#restart'); if (APP) { await p.click('#surely'); await p.waitForFunction(() => !demo.ready) } await p.waitForFunction(() => demo.ready && demo.all.phone.said.screen)
   check('Restart demo: one phone again', await p.evaluate(() => !demo.all.phone2 && document.getElementById('phone2').hidden))
   check('a phone more asks nothing of the network', await requests() === before, `${before} before and after`)
 }
