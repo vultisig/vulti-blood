@@ -541,6 +541,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .Take => {
             if !s.open.there() { return }
             let t = app.inbox.into_log(s.open)?
+            app.shares.note_from(mut s.open, t.own)
             // Those of members, which another device carried here, by the checks of who may.
             let theirs = app.share.Taking {}
             defer theirs.end()

@@ -114,3 +114,48 @@ test "who sent a save that waits is known when the activity has forgotten it, an
         t.end()
     } catch { e => why(e) } }
 }
+
+test "a save waits though the log has something left for the next reading; and one that a record in the meantime would apply at once is not taken" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k5 = app.core_tests.soft_of(5)?
+        let t = app.backup_tests.stage()?
+        let e = eve_joined(mut t, move k5)
+        let ant = app.share_tests.id_of(t, "ant.example")
+        // Hers is taken in as a new login; then the login that it was for comes from another device, older: the two are folded at the next reading, and what
+        // differs is found as a save that waits at the one after that.
+        assert app.share_host_tests.again(mut t, mut e, 110, [edit(t, ant, T0 + 200, |mut x| { x.edit_of = .None; x.host = "oak.example"; x.username = "eve"; x.password = "Test-1!oak hers" })]) == "oak.example Test-1!oak hers"
+        assert into(t, vault.entry.Entry { id: "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a", host: "www.oak.example", username: "eve", password: "Test-1!oak mine", quick: true, created_at: T0 + 20, updated_at: T0 + 20 })
+        let x = app.share.Taking { member: "a1a1", name: "Eve's phone", saves: [two(1, t, ant)] }
+        assert stepped(t, mut x)
+        assert x.held.len() == 1
+        x.end()
+
+        // The label and the password wait. Before they are put in, the login gets that very password from another device: only the label would be left of it.
+        let of = t.w.s.open.contents.entries[t.w.s.entry(ant) ?? 0].twin()
+        let y = app.share.Taking { member: "a1a1", name: "Eve's phone", saves: [edit(t, ant, T0 + 60, |mut x| { x.password = "Test-1!both"; x.label = "Hers" })] }
+        assert stepped(t, mut y)
+        assert y.held.len() == 1
+        of.password = "Test-1!both"
+        of.updated_at = t.w.s.now
+        assert into(t, of)
+        of.wipe()
+        assert ended(mut t, mut y)
+        let now = t.w.s.open.contents.entries[t.w.s.entry(ant) ?? 0]
+        assert now.password == "Test-1!both" && now.label.is_empty()
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+/// An entry of another device of the vault, into the log and nowhere else.
+fn into(t: app.backup_tests.Stage, e: vault.entry.Entry) -> bool needs { key_shares.Vc, std.sys.Random } {
+    let went: Result<(), app.call.Fault> = try { app.session.add(t.w.s.open.stored.log, app.session.sealed(t.w.s.open.unlocked, t.w.s.open.stored.vault, e)?)? }
+    went is .Ok(_)
+}
+fn stepped(t: app.backup_tests.Stage, mut x: app.share.Taking) -> bool needs { key_shares.Vc, std.tasks.Tasks } {
+    let went: Result<(), app.call.Fault> = try { provide { app.device.Memory(t.f), app.device.Guarded(t.k) } { for _ in 0..4 { let _ = x.step(t.w.s)? } } }
+    went is .Ok(_)
+}
+fn ended(mut t: app.backup_tests.Stage, mut x: app.share.Taking) -> bool needs { key_shares.Vc, std.tasks.Tasks } {
+    let went: Result<(), app.call.Fault> = try { provide { app.device.Memory(t.f), app.device.Guarded(t.k) } { let _ = x.finish(mut t.w.s)?; t.w.s.open.reconcile(t.w.s.now)? } }
+    went is .Ok(_)
+}

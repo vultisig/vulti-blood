@@ -934,12 +934,14 @@ fn take_saves(mut s: app.App, mut r: Run, m: app.link.In, then: After) needs { a
     let mark = app.inbox.mark_of(app.stored.blob_of_vault(s.open.stored.vault)?)
     r.after = then
     let theirs = app.share.Taking {}
+    let own: Vec<app.shares.From> = []
     let n: u64 = 0
     for c in app.inbox.offered(m) {
         if c.item.len() <= 8 || c.item[0..8] != mark || c.item.len() - 8 > app.share.SAVE_MOST { continue }
         n += 1
-        if c.member.is_empty() { app.session.add(s.open.stored.log, c.item[8..])? } else { theirs.saves.push(c.item[8..].to_vec()) }
+        if c.member.is_empty() { app.session.add(s.open.stored.log, c.item[8..])?; own.push(app.shares.From { record: app.beside.record_id(c.item[8..]), member: app.shares.OWN.clone() }) } else { theirs.saves.push(c.item[8..].to_vec()) }
     }
+    app.shares.note_from(mut s.open, own)
     if n > 0 { r.taking = .Some(move theirs); s.synced_at = s.now }
 }
 

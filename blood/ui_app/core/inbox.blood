@@ -195,6 +195,7 @@ fn is_members(at: str) -> bool needs { app.device.Disk } {
 pub fn take(mut o: app.session.Open, now: u64) -> u64 needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let t = into_log(o)?
     if t.names.is_empty() { return 0 }
+    app.shares.note_from(mut o, t.own)
     o.keep(now)?
     t.gone()
     t.names.len()
@@ -202,7 +203,8 @@ pub fn take(mut o: app.session.Open, now: u64) -> u64 needs { std.tasks.Tasks, a
 
 /// The saves whose records are in the vault's log now. They stay where they are until the vault is on the disk: then `gone`.
 /// `more`: there are more of the members' than one turn looks at.
-pub struct Taken { names: Vec<str> = [], hashes: Vec<str> = [], more: bool = false }
+/// `own`: the records of those that are the vault's own devices'.
+pub struct Taken { names: Vec<str> = [], hashes: Vec<str> = [], more: bool = false, own: Vec<app.shares.From> = [] }
 pub fn Taken.gone(t: Taken) needs { app.device.Disk, key_shares.Vc } {
     if t.names.is_empty() { return }
     for n in t.names { for end in ["bin", "note", "meta", "notes"] { app.device.Disk.remove("$FOLDER/$n.$end") } }
@@ -213,15 +215,17 @@ pub fn Taken.gone(t: Taken) needs { app.device.Disk, key_shares.Vc } {
 pub fn into_log(o: app.session.Open) -> Taken needs { app.device.Disk } fails { app.call.Fault } {
     let mine: Vec<str> = []
     let hashes: Vec<str> = []
+    let own: Vec<app.shares.From> = []
     for n in items(app.stored.blob_of_vault(o.stored.vault)?) {
         if is_members(n) { continue }
         let .Some(b) = app.device.Disk.read("$FOLDER/$n.bin") else { continue }
         app.session.add(o.stored.log, b[8..])?
+        own.push(app.shares.From { record: app.beside.record_id(b[8..]), member: app.shares.OWN.clone() })
         hashes.push(hash_of(b))
         mine.push(n.clone())
     }
     drop_strays()
-    Taken { names: mine, hashes }
+    Taken { names: mine, hashes, own }
 }
 
 /// The members' saves that wait here, without the vault's mark: into `saves`, and what they are called into `t`.

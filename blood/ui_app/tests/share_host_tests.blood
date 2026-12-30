@@ -77,7 +77,7 @@ fn read(b: [u8]) -> Option<Got> {
 fn kind(t: app.backup_tests.Stage) -> str { t.w.s.screen.kind() }
 fn state(t: app.backup_tests.Stage) -> mac.sharing.State { app.shares.state(t.w.s.open) }
 fn events(t: app.backup_tests.Stage, kind: str, name: str) -> u32 { let n: u32 = 0; for a in t.w.s.open.contents.activity { if a.kind == kind && a.name == name { n += std.num.max(a.count, 1) } }; n }
-fn from_of(t: app.backup_tests.Stage, record: str) -> app.shares.Sender { provide { app.device.Memory(t.f) } { app.shares.sender(state(t), app.shares.from(), record) } }
+fn from_of(t: app.backup_tests.Stage, record: str) -> app.shares.Sender { app.shares.sender(state(t), app.shares.from(t.w.s.open), record) }
 fn mark(t: app.backup_tests.Stage) -> str { try { std.enc.hex_str(app.inbox.mark_of(app.stored.blob_of_vault(t.w.s.open.stored.vault)?)) } catch { app.call.Fault { .. } => "" } }
 
 /// The pages to the code: the share's own, from Settings.

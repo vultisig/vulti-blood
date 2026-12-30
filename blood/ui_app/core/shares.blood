@@ -74,45 +74,52 @@ pub fn note_with(mut o: app.session.Open, all: [Done], now: u64) -> bool needs {
 /// name. It is a notice alone: the activity forgets, and a name can be somebody else's later.
 pub const HELD: str = "saves_held"
 
-/// Who sent the saves that wait: the record, and the member's id, "" for a member nobody could name. A file of this app's own, on the device that took them in:
-/// a line each. Of the main vault alone; another device of the vault does not know.
-pub const FROM: str = "main/held-from"
-const FROM_MOST: u64 = 400
+/// Who sent the saves that wait: the record, and the member's id, "" for a member nobody could name, `OWN` for this vault's own locked devices. In the vault's slot,
+/// so only the open vault knows them, and the decoy has its own; a field of this app's own, that a released version reads past. Another device of the vault does
+/// not know.
+const FROM: str = "held_from"
+const FROM_MOST: u64 = 200
+pub const OWN: str = "."
 @derive(Eq) pub struct From { record: str, member: str }
-pub fn from() -> Vec<From> needs { app.device.Disk } {
+pub fn from(o: app.session.Open) -> Vec<From> {
     let out: Vec<From> = []
-    let text = std.bytes.to_str(app.device.Disk.read(FROM) ?? { return out }) ?? { return out }
-    for l in text.lines() {
-        if out.len() == FROM_MOST { break }
-        let at = l.find(" ") ?? { continue }
-        let (record, member) = (l[..at].clone(), l[at + 1..].clone())
-        if is_record(record) && (member.is_empty() || app.inbox.is_member_id(member)) { out.push(From { record, member }) }
+    for x in o.stored.others {
+        if x.0 != FROM { continue }
+        let .Some(d) = key_shares.sjson.Doc.parse_text(std.bytes.of_str(x.1), key_shares.sjson.Limits {}) else { return out }
+        let it = d.root().members()
+        while it.next(d.root()) is .Some(m) {
+            if out.len() == FROM_MOST { break }
+            let (record, member) = (m.name.own() ?? "", m.value.own() ?? "?")
+            if is_record(record) && (member.is_empty() || member == OWN || app.inbox.is_member_id(member)) { out.push(From { record, member }) }
+        }
     }
     out
 }
 fn is_record(s: str) -> bool { if s.len() != 64 { return false }; for b in std.bytes.of_str(s) { if !(b >= 48 && b <= 57 || b >= 97 && b <= 102) { return false } }; true }
-/// Those that wait still, and `new`.
-pub fn note_from(o: app.session.Open, new: [From]) needs { app.device.Disk } {
-    if new.is_empty() || !app.beside.is_main(o.stored) { return }
-    let text = ""
-    let n: u64 = 0
-    let put = new.to_vec()
-    for f in from() { let waits = false; for p in o.contents.pending { if p.record == f.record { waits = true } }; if waits && !put.contains(f) { put.push(f.clone()) } }
-    for f in put { if n < FROM_MOST { text.push("${f.record} ${f.member}\n"); n += 1 } }
-    let _ = app.places.put(FROM, std.bytes.of_str(text))
+/// `new`, and those that wait still. It is on the disk with the vault's next save, which puts the records there too.
+pub fn note_from(mut o: app.session.Open, new: [From]) {
+    if new.is_empty() { return }
+    let all = new.to_vec()
+    for f in from(o) { let waits = false; for p in o.contents.pending { if p.record == f.record { waits = true } }; for n in new { if n.record == f.record { waits = false } }; if waits { all.push(f.clone()) } }
+    let b = std.bytes.Bytes.new()
+    b.push_byte('{')
+    for i in 0..std.num.min(all.len(), FROM_MOST) { if i > 0 { b.push_byte(',') }; b.push_str("\"${all[i].record}\":\"${all[i].member}\"") }
+    b.push_byte('}')
+    o.stored.others.retain { x => x.0 != FROM }
+    o.stored.others.push((FROM.clone(), b.to_str() ?? "{}"))
 }
 
 /// Who sent a save that waits. A device that does not know says so, and never that it is one's own.
-@derive(Eq) pub enum Sender { Unknown, Member { id: str, name: str } }
+@derive(Eq) pub enum Sender { Unknown, Own, Member { id: str, name: str } }
 pub fn sender(s: mac.sharing.State, all: [From], record: str) -> Sender {
-    for f in all { if f.record == record { for m in s.members { if m.id == f.member { return .Member { id: m.id.clone(), name: m.name.clone() } } } } }
+    for f in all { if f.record == record { if f.member == OWN { return .Own }; for m in s.members { if m.id == f.member { return .Member { id: m.id.clone(), name: m.name.clone() } } } } }
     .Unknown
 }
 
-/// How many of that member's wait; "": of all members'.
+/// How many of that member's wait; none: of all members'.
 pub fn held_of(c: app.session.Contents, all: [From], member: Option<str>) -> u64 {
     let n: u64 = 0
-    for p in c.pending { for f in all { if f.record == p.record && (member.is_none() || member == .Some(f.member.clone())) { n += 1; break } } }
+    for p in c.pending { for f in all { if f.record == p.record && f.member != OWN && (member.is_none() || member == .Some(f.member.clone())) { n += 1; break } } }
     n
 }
 

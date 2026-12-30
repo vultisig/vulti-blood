@@ -100,11 +100,11 @@ fn place(own: str, group: str, name: str) -> Option<(str, str)> {
 }
 
 /// Beside the slots: what tells by its time whether an unlock was the vault's or its decoy's, or that something was written while locked.
-pub const BESIDE: [str; 17] = ["main/held-from", "main/help-done.json", "ssh-keys.json", "ssh-device", "ssh-root.bin", "quick.bin", "quick-memo.bin", "quick-decoy.bin", "main/activity.bin", "main/uses.bin", "main/main.log", "main/inbox.log", "main/activity-peers.json", "main/news.json", "main/relay.json", "main/roster.json", "main/done.json"]
+pub const BESIDE: [str; 16] = ["main/help-done.json", "ssh-keys.json", "ssh-device", "ssh-root.bin", "quick.bin", "quick-memo.bin", "quick-decoy.bin", "main/activity.bin", "main/uses.bin", "main/main.log", "main/inbox.log", "main/activity-peers.json", "main/news.json", "main/relay.json", "main/roster.json", "main/done.json"]
 /// Of these, what a session of the main vault writes and no other session does. Each round over the slots writes them again: the numbers that a disk gives
 /// its files count up, and would say which files the last session wrote. The first go among the slots; the others after them and in this
 /// order, as the main vault's session writes them once it is saved: the SSH agent's, then the stores of Get.
-pub const AMONG: [str; 5] = ["main/main.log", "main/roster.json", "main/activity.bin", "main/done.json", "main/held-from"]
+pub const AMONG: [str; 4] = ["main/main.log", "main/roster.json", "main/activity.bin", "main/done.json"]
 pub const AFTER: [str; 6] = ["ssh-keys.json", "ssh-device", "ssh-root.bin", "quick.bin", "quick-memo.bin", "quick-decoy.bin"]
 
 /// The same bytes as they are there: nothing is written, or the file would be newer than what no other session writes.
