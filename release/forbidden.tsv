@@ -26,6 +26,8 @@ all	VULTI_TEST_CAMERA	a file in the place of the camera	windows/ui_shell/c/camer
 all	VULTI_BROWSER_SOCKET	a helper led to another socket	blood/helpers/relay/app.blood:54	vulti-mcp,vulti-native-host,vulti-mcp.exe,vulti-native-host.exe: the helpers hand the name to relay.socket, which reads no variable when IN_THE_APP is true; helpers.sh checks that line
 all	VULTI_AGENT_SOCKET	a helper led to another socket	blood/helpers/relay/app.blood:54	vulti-mcp,vulti-native-host,vulti-mcp.exe,vulti-native-host.exe: the helpers hand the name to relay.socket, which reads no variable when IN_THE_APP is true; helpers.sh checks that line
 all	VULTI_HELPER_OPEN	a helper told what to start	blood/helpers/relay/app.blood:60
+all	VULTI_NAME	the tests' driver	blood/ui_app/main.blood (driven)
+all	VULTI_PORT	the tests' driver	blood/ui_app/main.blood (driven)
 all	VULTI_ARGS	words handed to the driver through the library	mac/ext/one/main.c:18
 all	VB_SCRIPT	the scripted phone	ios/ui_shell/main.m:382
 all	VB_NO_COVER	the scripted phone	ios/ui_shell/main.m:425
@@ -43,8 +45,12 @@ reviewed	test vault	the lab's word for what it opens	ios/ui_shell/build.sh:88; l
 all	get-task-allow	a program a debugger may attach to	(signing)
 separate	6f3b1d2e-5a41-4c8e-9b77-2f0e8d1c4a90	the released Windows app's upgrade code	(decision 73)
 separate	com.vulti.host"	the released app's browser host	mac/ui-shell/extension/own.py:18
+all	window FOLDER	the tests' driver, by its usage text	blood/ui_app/on_mac/real_app.blood (USAGE)
+mac	BLOOD_UI_TEST_PASTEBOARD	what a person copies led to another pasteboard	the toolkit's pkg/ui/mac/secret_mac.h
+mac	BLOOD_UI_HEADLESS_SCRIPT	the toolkit's scripted events	the toolkit's pkg/ui/mac/shell_mac.m
+mac	/private/tmp/	a folder of the machine that built it	(the build)
 all	walk FOLDER	the tests' driver, by its usage text (the secure session's mark)	blood/ui_app/core/real_app.blood:4
-windows	drop.png	a file in the app's folder taken as dropped (the secure session's mark)	reports/production/doors.md on vulti-wip/review-secure
+windows,mac	drop.png	a file in the app's folder taken as dropped (the secure session's mark)	reports/production/doors.md on vulti-wip/review-secure
 all	Vulti Blood Lab	a lab's name	session A
 all	Lab  \xc2\xb7	the lab label	ios/ui_shell/main.m:359
 all	com.vulti.blood.screens	a lab's browser host	blood/ui_app/core/own_name.blood:15

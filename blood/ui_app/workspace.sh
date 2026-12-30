@@ -132,7 +132,12 @@ rm "$to/app/agent/sjson.blood"; sed -i.was -e 's/agent\.sjson/sjson/g' -e 's/\([
 for p in "$@"; do patch -s -d "$to/app" -p1 < "$p"; done
 # The build switch (release/lib.sh): VB_KIND=release lays in_release's files over the app's, as on_mac's are laid for a Mac, and takes the app's names
 # from the environment. Every platform's workspace begins here, so every platform has it. The version, from release/version, in both kinds.
-if vb_release; then cp "$here"/in_release/*.blood "$to/app/core/"; fi
+# The toolkit's own two doors for its tests on a Mac go too: a pasteboard of another name for what a person copies, and events that no person made.
+if vb_release; then
+    cp "$here"/in_release/*.blood "$to/app/core/"
+    find "$to/pkg/ui/mac" -name '*.[hm]' -exec sed -i.was -e 's/getenv("BLOOD_UI_TEST_PASTEBOARD")/NULL/' -e 's/getenv("BLOOD_UI_HEADLESS_SCRIPT")/NULL/' {} +
+    find "$to/pkg/ui/mac" -name '*.was' -exec rm {} +
+fi
 python3 "$root/release/names.py" "$to/app"
 echo "$VB_KIND" > "$to/kind"
 # One small sort in the place of std's, which is made anew for each of the app's 125 calls: half a megabyte.

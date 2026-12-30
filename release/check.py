@@ -2,7 +2,7 @@
 """release/check.py PLATFORM PATH...    is a built package fit to be a release?
 
 Every file of every PATH is searched, packages inside packages too (zip, apk, aab, jar, deb, rpm, tar, gz, xz, an NSIS
-installer's LZMA, and zlib streams of 1 KiB or more), for each needle of release/forbidden.tsv that is for PLATFORM, as ASCII and as UTF-16LE.
+installer's LZMA, a Mac's disk image, and zlib streams of 1 KiB or more), for each needle of release/forbidden.tsv that is for PLATFORM, as ASCII and as UTF-16LE.
 Then what only the package's own form can say: an Android manifest that can be debugged or is a test's, a version that
 is not release/version's (a Windows program's in its version resource), an Apple bundle with get-task-allow.
 
@@ -169,6 +169,34 @@ class Look:
             j = json.loads(z.read("manifest.json"))
             if j.get("version") != f"{v}.{n}": self.faults.append(f"{name}: extension version {j.get('version')} is not {v}.{n}")
 
+    def image(self, name, b):
+        """A Mac's disk image (UDIF: a last block of 512 bytes, "koly", then a property list with the blocks), made whole here and not mounted: mounting
+        would show macOS the app in it. Each file of the .app given beside it has to lie in it byte for byte, and was looked at there under its name;
+        what is left of the image is searched as one."""
+        import plistlib
+        u64 = lambda d, o: int.from_bytes(d[o:o + 8], "big"); u32 = lambda d, o: int.from_bytes(d[o:o + 4], "big")
+        koly = b[-512:]; fork = u64(koly, 24); xml = b[u64(koly, 216):u64(koly, 216) + u64(koly, 224)]; raw = {}
+        for part in plistlib.loads(xml)["resource-fork"]["blkx"]:
+            d = part["Data"]; first = u64(d, 8); base = u64(d, 24)
+            for i in range(u32(d, 200)):
+                o = 204 + 40 * i; kind, start, count, at, n = u32(d, o), u64(d, o + 8), u64(d, o + 16), u64(d, o + 24), u64(d, o + 32)
+                if kind in (0, 2, 0x7FFFFFFE, 0xFFFFFFFF) or not count: continue
+                got = b[fork + base + at:fork + base + at + n]
+                if kind == 0x80000005: got = zlib.decompress(got)
+                elif kind != 1: raise OSError(f"a block of kind {kind:#x}, which is not zlib")
+                if len(got) != 512 * count: raise OSError("a block is not as long as it says")
+                raw[512 * (first + start)] = got
+        whole = bytearray(max(o + len(g) for o, g in raw.items()))
+        for o, g in raw.items(): whole[o:o + len(g)] = g
+        absent = 0
+        for app in self.apps:
+            for f in sorted((f for f in app.rglob("*") if f.is_file() and not f.is_symlink()), key=lambda f: -f.stat().st_size):
+                d = f.read_bytes(); at = whole.find(d)
+                if len(d) < 64: continue
+                if at < 0: absent += 1; self.faults.append(f"{name}: {f} is not in it as it is beside it")
+                else: whole[at:at + len(d)] = bytes(len(d))
+        self.data(name + ("!(what is not the app's files)" if self.apps else "!(the image)"), bytes(whole))
+
     def path(self, p):
         p = Path(p)
         if p.is_dir():
@@ -176,7 +204,11 @@ class Look:
                 if f.is_file() and not f.is_symlink(): self.data(str(f), f.read_bytes())
             for plist in sorted(p.rglob("Info.plist")): self.plist(plist)
         elif p.is_file():
-            b = p.read_bytes(); self.data(str(p), b)
+            b = p.read_bytes()
+            if b[-512:-508] == b"koly":
+                try: self.image(str(p), b)
+                except Exception as e: self.faults.append(f"{p}: could not be opened as a disk image ({type(e).__name__}: {e})")
+            else: self.data(str(p), b)
             if p.suffix == ".deb": self.deb(p)
             if self.platform == "windows" and b[:2] == b"MZ" and NSIS not in b and not p.name.startswith("vulti-"): self.version_resource(str(p), b)
         else: self.faults.append(f"{p}: is not there")
@@ -202,6 +234,7 @@ def main(a):
     if len(a) < 2: print(__doc__, file=sys.stderr); return 2
     look = Look(a[0])
     if not look.needles: print("check: no needles", file=sys.stderr); return 2
+    look.apps = [Path(p) for p in a[1:] if p.endswith(".app") and Path(p).is_dir()]
     for p in a[1:]: look.path(p)
     if not look.files: print("check: nothing to look at", file=sys.stderr); return 2
     # A rehearsal says the lab's own team (VB_REHEARSAL=1 with VULTI_TEAM, release/lib.sh). It is told, not counted; without VB_REHEARSAL it is counted as ever.
