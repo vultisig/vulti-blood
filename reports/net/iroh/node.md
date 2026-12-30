@@ -2658,3 +2658,24 @@ release using `checks/net/iroh/stream/run.sh`.
 
 All four traces showed no IP activity. App activation, scheduling and
 the on-wire format are unchanged.
+
+### App pressure across independent sync registries
+
+A follow-up consumer case binds the original open-message caller to an
+offline SyncGuest and SyncSessions through separate local Link bindings.
+Each registry starts with its own node and connection, giving both sides
+the same local session name. Neither binding chooses the registry by
+that name. A crossed host flag fails without advancing either index.
+
+With progress withheld, both app senders reach Full. Each retries only
+the unaccepted message at its original index. Four differently tagged
+synthetic errors per direction traverse the segmented pumps and reach
+the original app reader in order. After the guest retires, its binding
+rejects another send. The host observes FIN and can still send one last
+reply. The test inspects that final frame at the host pump with the app
+reader. It does not claim delivery of the reply to the retired guest.
+
+The admission-aware bindings are confined to the test. The real app
+Link interface and production transport selection are unchanged.
+Patched Linux Blood 0.0.25 passed all five selected `--consumer`
+cases in debug and release. Both traces showed no IP traffic.
