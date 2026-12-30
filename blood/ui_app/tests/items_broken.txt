@@ -143,7 +143,7 @@ asks: a session kept for an ask never ends~app/core/auto.blood~s/\&\& !s.items.a
 asks: a locked owner's device is left at once~app/core/auto.blood~s/"share_held" => {.*/"share_held" => over(mut r)/~this device as the member
 activity: a device added is not noted~app/core/adding.blood~s/^    let _ = app.lockbox.record(actlog.activity.DEVICE_ADDED.*//~a vault on two devices gets its third
 activity: the login used last is not first~app/screens/activity.blood~s/b.0.cmp(a.0)/a.0.cmp(b.0)/~a login copied on the locked home is first
-files: its page does not hear that it came~app/core/auto.blood~s/; app.items.blob_came(mut s, f.0)//~files: of a save on a locked device
+files: its page does not hear that it came~app/core/auto.blood~/^        app.items.blob_came(mut s, f.0)$/d~files: of a save on a locked device
 camera: it is not ended when its sheet goes~app/screens/camera.blood~s/s.items.eye.ending.push(c); s.todo.push(.Items { work: .Eye })//~no camera is left running
 camera: one that comes too late runs on~app/screens/camera.blood~s/if !here { s.items.eye.ending.push(camera); s.todo.push(.Items { work: .Eye }); return }//~no camera is left running
 camera: its picture is not taken out before it ends~app/screens/camera.blood~s/let _ = app.host.Host.now(.CameraView { camera: .None, window: s.items.eye.window })//~a setup code held up to the camera
@@ -151,7 +151,7 @@ camera: a closed window leaves it running~app/state.blood~/s.window = false$/{n;
 camera: a code held still is taken again~app/screens/camera.blood~s/if std.bytes.eq(t, s.items.eye.last) { return }//~transfer codes one after another
 camera: the next transfer code is not looked for~app/screens/camera.blood~s/let on = s.items.eye.to == .*/let on = false/~transfer codes one after another
 camera: refused is told as none there~app/screens/camera.blood~s/s.items.eye.no = .NotAllowed }/s.items.eye.no = .NotFound }/~why there is no picture
-camera: its sheet lets a screen reader through~app/screens/camera.blood~s/^    let dim = shade(mut v, c)$/    let dim = v.style(ui.Style { overlay: true })/~the camera's sheet lies well
+camera: its sheet lets a screen reader through~app/screens/camera.blood~s/^    let dim = shade(mut v, c)$/    let dim = ui.StyleId.none()/; s/ui.Style { overlay: true, bg: .Some(c.surface), radius: 12.0/ui.Style { bg: .Some(c.surface), radius: 12.0/~the camera's sheet lies well
 camera: Escape closes the form with it~app/state.blood~s/if s.items.eye.sheet().is_some() { eye_close(mut s); return }//~no camera is left running
 phone: its photos are taken by a locked vault~app/screens/pictures.blood~s/let on = s.open.there() \&\& s.window/let on = s.window/~a photo from the person's iPhone
 phone: one opens over the sheet that is up~app/screens/pictures.blood~s/ || s.sheet != .None || s.items.picking/ || s.items.picking/~a photo from the person's iPhone
@@ -234,3 +234,5 @@ rest: the rings stand when the home is come back to~app/screens/motion.blood~/s.
 home: the wide gaps in the smallest window~app/screens/way_in.blood~s/{ 550.0f32 } else { 715.0 }/{ 550.0f32 } else { 0.0 }/~a lost key is said over every screen
 a window smaller than any page is tried in~app/main.blood~s/^const LEAST_W: f32 = 460.0/const LEAST_W: f32 = 320.0/~no window gets smaller
 Delete vault in the decoy: outside the slots' lock~app/core/stored.blood~s/app.device.Disk.alone(WRITING) { done = try all_held() }/done = try all_held()/~Delete vault in the decoy: every slot goes
+a record part that does not go in stops an ordinary Add device~app/core/adding.blood~s/e => { if a.strict { fail e } }/e => { fail e }/~a record part that does not go in
+a restore goes on without a record part~app/core/adding.blood~s/e => { if a.strict { fail e } }/_ => ()/~a record part that does not go in

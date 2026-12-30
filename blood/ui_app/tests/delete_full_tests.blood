@@ -37,7 +37,8 @@ layer Watched(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, l: std.s
     fn changed(name: str) -> u64 { provide { app.device.Memory(files) } { app.device.Disk.changed(name) } }
     fn alone(name: str, f: || -> ()) {
         if name != "slots" { f(); return }
-        if l.with_mutex { mut x => x.refuses } { return }
+        let refuses = l.with_mutex { mut x => x.refuses }
+        if refuses { return }
         l.with_mutex { mut x => x.held = true }
         f()
         l.with_mutex { mut x => x.held = false }
