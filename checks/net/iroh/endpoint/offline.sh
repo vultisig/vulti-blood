@@ -209,7 +209,7 @@ PEERS
             cp "$here/outage.blood" "$q/app_outage_tests.blood"
             cp "$here/reply_probe.blood" "$q/app_reply_probe_tests.blood"
             if [ "$drivers" = 1 ]; then
-                case_name="native drivers retire and reuse one app slot on a localhost connection"
+                case_name="native drivers reconnect and reuse one app slot across localhost connections"
                 cp "$here/native_drivers.blood" "$q/app_native_drivers_tests.blood"
                 for file in "$root"/blood/net/iroh/server/{client,server,sync_driver}.blood "$root"/blood/net/iroh/datagram/{io,driver}.blood; do
                     name=$(basename "$file" .blood)
