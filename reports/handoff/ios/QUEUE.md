@@ -240,6 +240,28 @@ The data the earlier build of main wrote on the owner's phone under "Vulti Blood
 `org.vulti.blood.enclave` is moved by no build: by hand, on the owner's word. Version: 26.46 (4421). Code goes to
 a `vulti-wip/` branch and through the gate session, not straight to main.
 
+**23, rebased (2026-12-30).** The branch is now `vulti-wip/names-on-main`, head 58df1816 (one commit on main
+70a55b4f; it replaces `vulti-wip/names-4420`). Nothing is left to write of (a) and (b): `main.m` and `TestGroup.h`
+are as 4bccc3d4 left them. Please build simulator and device from this branch, run `ios/lab/test-update.py` and
+`check-package.py` on it, and confirm that the names in the built app are unchanged against a build of main
+70a55b4f (the only intended difference: `release/names.py` is one function, `own_name.blood` holds the names).
+Still not on the owner's phone until "names ready".
+
+**23, once more (2026-12-30): no test build meets the installed app by default.** `vulti-wip/names-on-main` is
+at 0dc2ad9e. A device build (`ios/ui_shell/build.sh device`, `ios/lab/project.sh`, `ios/ext`) no longer gets the
+installed app's names by being for a phone: it must be `VB_KIND=release`, or say `VB_OVER_INSTALLED=yes`, which
+may be set ONLY when a queue entry says the owner asked for a build over the installed app; without it
+`check-device.sh` stops the build with a line saying so. The simulator's build has the trial names
+(`org.vulti.blood.screens`): check that `ios/ext` and `ios/lab`'s plists and entitlements follow the workspace's
+names in the simulator, and that 4bccc3d4's `test-update.py` and `check-package.py` still pass when the switch is
+set. A trial on a real phone needs an app id `org.vulti.blood.screens` with its extensions and group and a
+profile in the owner's team: the owner's yes; until then device test builds are simulator only.
+
+**24. Release builds and the toolkit's test switches (2026-12-30).** For a release build only: a release build passes `-DUI_RELEASE` to the toolkit's hosts (toolkit `vulti/ui-0.0.27` from 263af0cc; wired on
+`vulti-wip/release-all` 3dbfcd13; it compiles the test switches and the hosts' test command line out):
+in the iPhone's Xcode build add `-DUI_RELEASE` beside `-DVB_RELEASE`, then `strings` of the built app must hold none
+of `BLOOD_UI_FRAMES`, `BLOOD_UI_TEST_PASTEBOARD`, `--headless-render`. After the pins move.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

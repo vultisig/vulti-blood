@@ -14,6 +14,8 @@ pub struct State {
     /// Asks that wait for the person, in their order, and the one that is asked now.
     held: Vec<Held> = []
     looking: u64 = 0
+    /// A browser asked for the other vault: this one's window ends once it has its answer (`to_front`).
+    switches: bool = false
     /// Page's site, username, and the site the login is saved for: of the logins the last Get of each page found on one of
     /// their alternate sites (`BrowserHomes`).
     homes: Vec<(str, str, str)> = []

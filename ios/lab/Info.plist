@@ -59,7 +59,7 @@
 	<string>Vulti checks that your watch is near when it helps you unlock.</string>
 	<key>NSBonjourServices</key>
 	<array>
-		<string>_vultiblood._tcp</string>
+		<string>_vulti._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>Scan QR codes and take photos to add to Files.</string>

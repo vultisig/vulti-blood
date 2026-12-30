@@ -8,6 +8,7 @@ const T0: u64 = 1766700000
 fn act(w: app.browser.Want, mut said: str) -> app.browser.Answer {
     match w {
         .Status => .Status { locked: .Some(true) }
+        .Front { mark } => { said = "front $mark"; .Homes { locked: true, all: [app.device.Kept { home: 1, colour: "teal", mark: mark.clone(), active: true }, app.device.Kept { home: 0, colour: "gold", mark: "aa", active: false }] } }
         .Query { host } => {
             said = "query $host"
             if host == "none.org" { return .Failed { why: "Cancelled" } }

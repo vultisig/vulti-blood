@@ -28,8 +28,9 @@ app="$out/$name.app"
 if [ "$sdk" = iphoneos ]; then sh "$here/check-device.sh" "$w"; fi
 (cd "$w" && blood build app --target "$blood" --emit staticlib --emit-header "$o/BloodApp.h" -o "$o/libapp.a")
 cc() { xcrun -sdk "$sdk" clang -target "$target" "$@"; }
+if vb_release; then more="$more $w/app/no_switches.c"; fi
 for f in "$ui/ios/BloodView.m" "$ui/mac/metal_mac.m" "$here/main.m" "$here/WatchSeam.m" $more; do
-    cc -std=c23 -fobjc-arc -O2 -Wall -Wextra $extra -I"$o" -I"$ui/ios" -I"$ui/mac" -I"$ui" -c "$f" -o "$o/$(basename "$f" .m).o"
+    cc -std=c23 -fobjc-arc -O2 -Wall -Wextra $extra -I"$o" -I"$ui/ios" -I"$ui/mac" -I"$ui" -c "$f" -o "$o/$(basename "${f%.*}").o"
 done
 rm -rf "$app"; mkdir -p "$app"
 swiftflags=
@@ -104,7 +105,7 @@ cat > "$app/Info.plist" <<P
 <key>CFBundleShortVersionString</key><string>$VB_VERSION</string>
 <key>CFBundleVersion</key><string>$VB_BUILD</string>
 <key>NSLocalNetworkUsageDescription</key><string>Find other Vulti Blood devices on this Wi-Fi network for pairing and vault sync.</string>
-<key>NSBonjourServices</key><array><string>_vultiblood._tcp</string></array>
+<key>NSBonjourServices</key><array><string>_vulti._tcp</string></array>
 <key>CFBundleSupportedPlatforms</key><array><string>$platform</string></array>
 <key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>CFBundleLocalizations</key><array><string>en</string><string>de</string><string>es</string><string>fr</string><string>it</string><string>ja</string><string>ko</string><string>nl</string><string>pl</string><string>pt-BR</string><string>zh-Hans</string></array>

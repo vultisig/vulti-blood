@@ -36,7 +36,7 @@ test "phone worker can refuse a stalled disk and finish a dry job" {
         let answers = std.sync.Shared.new<std.sync.Channel<(u64, Answer)>>(std.sync.Channel.new<(u64, Answer)>(0))
         provide { Held(gate) } {
             scope {
-                let one = fork { jobs.with({ j => answers.with({ a => phone_jobs(j, a, late) }) }) }
+                let one = fork { jobs.with({ j => answers.with({ a => beside(j, a, late) }) }) }
                 provide { Lanes(jobs, answers, late) } {
                     Worker.start(1, .Read)
                     for _ in 0..2000 {

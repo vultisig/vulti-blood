@@ -6,6 +6,9 @@ namespace app.device
 /// The app's folder. A name is `slots/<tag>`, `main/vault.bin` and the like.
 @derive(Copy, Eq) pub struct VaultInfo { active: u8 = 0, other: u8 = 0, pending: bool = false }
 @derive(Copy, Eq) pub enum VaultAction { Status, Begin { colour: u8 }, Finish, Cancel, Switch }
+/// A vault of this device, as the browser is told of one (`BrowserVault`): its number, its colour's name, the mark of its public bytes, and whether it is the one
+/// in front. Nothing in it is secret, and no name.
+pub struct Kept { home: u64, colour: str, mark: str, active: bool }
 
 pub service Disk {
     /// Supported by the app only. Extensions always keep their original binding.
@@ -29,6 +32,10 @@ pub service Disk {
     /// `f` while nobody else, in this process or another, is in an `alone` of the same `name`: to read a file and write it again. Only this
     /// waits; `read` and `write` do not. Slot writes skip `f` when locking fails. In memory there is nobody else.
     fn alone(_name: str, f: || -> ()) { f() }
+    /// This device's vaults, the one in front first (`browserHomes`); none where it has one, or can have no more.
+    fn kept() -> Vec<Kept> { [] }
+    /// A check of a person's that is not the app's own (AutoFill's) holds the vault in front (`FrontHolds`).
+    fn held(_now: u64) -> bool { false }
     /// Gives these files and folders, of those that are there, one time: what was written last is not to be seen (`app.places.even`). On a real disk alone.
     fn one_time(_names: [str]) { }
     /// A file or folder of the person's own that they gave the app by its whole path (a drop, Open With): what is there; and a file, whole, if it
@@ -39,6 +46,8 @@ pub service Disk {
     fn package(_path: str) -> Option<bool> { .None }
     /// Takes away what a program that has ended left half written beside a file of the app's, and says which files those were, without their folder.
     fn half_made(_now: u64) -> Vec<str> { [] }
+    /// A vault was opened from here and written again, or is deleted: a copy that a move of the app's files left where they lay before goes too.
+    fn moved() { }
     /// The folder that the accounts of this Mac share (`app.accounts`). Without one there are no other accounts.
     fn others(_ask: app.accounts.Ask) -> app.accounts.Told { .Nothing }
 }

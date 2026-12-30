@@ -16,6 +16,9 @@ pub struct Kit {
     name: str
     /// Its account on the laptop's Mac; 0: it is no account there.
     account: u32 = 0
+    /// The bytes its keys are made of, to be kept (kept.blood), and which version was kept last.
+    raw: Vec<u8> = []
+    kept: u64 = 0
 }
 
 pub struct Dev {
@@ -48,13 +51,17 @@ pub bundle Given = { app.device.Disk, app.device.Keys, app.device.Board, app.lin
 pub struct World { devs: Vec<Dev> = [], fill: Option<Sheet> = .None, kits: Vec<Kit> = [], watch: Watch, canvas: Canvas, common: std.sync.Shared<std.sync.Mutex<Common>>, air: std.sync.Shared<std.sync.Mutex<Air>> }
 
 /// Keys made of the page's random bytes (crypto.getRandomValues), in memory.
-fn new_keys() -> app.device.Soft needs { key_shares.Vc } fails { app.call.Fault } {
+fn new_raw() -> Vec<u8> needs { key_shares.Vc } fails { app.call.Fault } {
     let d: [u8; 96] = [0; 96]
     defer std.mem.volatile_zero(mut d)
     try { key_shares.fill_bytes(mut d)? } catch { _ => { fail app.call.Fault { tag: app.call.BROKEN, why: "no random bytes" } } }
     // Below the group's order, as main.soft does it.
     d[0] = d[0] & 0x7F
     d[32] = d[32] & 0x7F
+    d.to_vec()
+}
+
+fn keys_of(d: [u8]) -> app.device.Soft fails { app.call.Fault } {
     let q: [u8; 32] = [0; 32]
     defer std.mem.volatile_zero(mut q)
     for i in 0..32 { q[i] = d[i] }
@@ -64,7 +71,8 @@ fn new_keys() -> app.device.Soft needs { key_shares.Vc } fails { app.call.Fault 
 const SOCKET: str = "/Users/demo/Library/Application Support/Vulti/ssh-agent.sock"
 
 pub fn World.add(mut w: World, name: str, width: f32, height: f32, dark: bool, still: bool) -> bool needs { key_shares.Vc } {
-    let k = try { new_keys()? } catch { _ => return false }
+    let raw = try { new_raw()? } catch { _ => return false }
+    let k = try { keys_of(raw)? } catch { _ => return false }
     k.strict = true
     let s = app.App.new(app.words.Words.english())
     s.dark = dark
@@ -91,6 +99,7 @@ pub fn World.add(mut w: World, name: str, width: f32, height: f32, dark: bool, s
         panel: std.sync.Shared.new_mutex<Panel>(Panel {})
         desk: move desk
         name: name.clone()
+        raw: move raw
     })
     if still { d.win.prefer(.Reduced) }
     d.send(.Size { info: ui.WindowInfo { w: width, h: height } })
@@ -240,7 +249,8 @@ fn Dev.gather(mut d: Dev) {
 
 /// Each thing a device held is let go of: its files, its keys, its clipboard.
 fn Kit.close(move d: Kit) {
-    let Kit { files, homes, keys, paper, table, waiting, panel, desk, .. } = move d
+    let Kit { files, homes, keys, paper, table, waiting, panel, desk, raw, .. } = move d
+    raw.zeroize()
     app.doors.end(move desk)
     std.sync.Shared.with_mutex<app.device.Soft, ()>(keys, |mut s: app.device.Soft| s.key.wipe())
     std.sync.Shared.release_mutex<app.device.Files>(move files)
