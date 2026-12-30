@@ -129,7 +129,7 @@ test "desktop Search keeps Clear under the pointer until release" {
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
     provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
         app.screens_tests.with_vault(0) { mut w =>
-            for os in [app.os.Os.Linux, .Windows] {
+            for os in [app.os.Os.Linux, .Windows, .Mac] {
                 w.s.words.os = os
                 w.resize(640.0, 760.0)
                 w.send(.Find)
