@@ -1,6 +1,6 @@
 #!/bin/sh
 # release/build.sh PLATFORM OUT      ONE release build of a platform, from a clean checkout, and the check that nothing of a test is in it.
-#   PLATFORM   linux-amd64 | linux-arm64 | windows-x64 | windows-arm64 | extensions | wasm | wear          (the others as they are added: release/README.md)
+#   PLATFORM   linux-amd64 | linux-arm64 | windows-x64 | windows-arm64 | android | extensions | wasm | wear          (the others as they are added: release/README.md)
 #   OUT        a new folder outside the checkout: the packages, SHA256SUMS, and work/ (which is not for keeping)
 # The names come from the environment and have no default (release/README.md). Nothing is signed for distribution, notarized or uploaded here:
 # those are the owner's steps, reports/production/release-steps.md.
@@ -17,6 +17,8 @@ sh "$vb_root/checks/notices/check.sh" > /dev/null || vb_die "checks/notices/chec
 case $platform in
     linux-amd64|linux-arm64) vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; sh "$here/linux.sh" "${platform#linux-}" "$out"; kind=linux ;;
     windows-x64|windows-arm64) vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; sh "$here/windows.sh" "${platform#windows-}" "$out"; kind=windows ;;
+    android) vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; sh "$here/android.sh" "$out"; kind=android
+        . "$here/tools.sh"; vb_android ;;   # the check reads the manifests back with the pinned aapt2 and bundletool
     extensions)
         . "$here/tools.sh"; src=$(vb_repo VULTI "$VB_PIN_VULTI_SRC"); mkdir -p "$out/work/src"
         git -C "$src" archive "$VB_PIN_VULTI_SRC" extension | tar -xf - -C "$out/work/src"

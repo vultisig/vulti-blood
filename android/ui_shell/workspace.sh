@@ -4,6 +4,9 @@
 # or UI_TREE=1 takes the checkout as it lies there.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd) to=${1:?the folder to make}; root=$here/../..
+vb_root=$root; . "$root/release/lib.sh"
+# A release build is of commits alone, and for phones alone.
+if vb_release; then for v in UI_TREE EMULATOR TEST_KEYS TEST_BROWSER; do eval "[ -z \"\${$v:-}\" ]" || vb_die "$v is a test's: a release build takes none"; done; fi
 . "$here/toolkit.sh"
 # BSD sed requires a suffix. BSD patch rejects some exact hunks that
 # have context only at the end. Apply these overlays with Git on macOS.
@@ -43,7 +46,7 @@ cp "$here/preview.blood" "$here/paste.blood" "$here/licence.blood" "$to/app/scre
 { echo 'namespace app'
   sed -n '/^@derive.*pub enum Win /p; /^fn words()/,/^}/p; /^fn menus(/,/^}/p' "$to/app/main.blood"
 } > "$to/app/tests/desktop_main_tests.blood"
-cp "$here/entry.blood" "$to/app/main.blood"; cp "$here/sheet_host.blood" "$to/app/"; cp "$here/phone.blood" "$here/this_os.blood" "$here/sheet.blood" "$here/sheet_scale.blood" "$here/passkeys.blood" "$to/app/core/"; rm -f "$to/app/core/real_app.blood" "$to/app/core/by_words.blood" "$to/app/core/watched.blood"     # what only the window's loop calls
+cp "$here/entry.blood" "$to/app/main.blood"; cp "$here/sheet_host.blood" "$to/app/"; cp "$here/phone.blood" "$here/tests_road.blood" "$here/this_os.blood" "$here/sheet.blood" "$here/sheet_scale.blood" "$here/passkeys.blood" "$to/app/core/"; rm -f "$to/app/core/real_app.blood" "$to/app/core/by_words.blood" "$to/app/core/watched.blood"     # what only the window's loop calls
 # The scaled sheet controls apply after the other shared screen overlays.
 overlay "$to/app" "$here/sheet-actions.patch"
 # Android carries its own request ticket, never a macOS address.
@@ -71,4 +74,11 @@ cp "$here/phone.c" "$to/app/android/"
 if [ "${EMULATOR:-0}" = 1 ]; then
     cp "$here/uname.c" "$here/emulator/f16.c" "$here/emulator/f16.S" "$to/app/android/"
     edit 's#"android/phone.c"\]#"android/phone.c", "android/uname.c", "android/f16.c", "android/f16.S"]#' "$to/app/package.blood"
+fi
+# The build switch (release/lib.sh), as blood/ui_app/workspace.sh has it: in a release build this folder's in_release files lie over the phone's of the same
+# name, with no test's door behind them, and the C beside them is compiled with VB_RELEASE.
+if vb_release; then
+    for f in "$here"/in_release/*.blood; do test -f "$to/app/core/$(basename "$f")"; cp "$f" "$to/app/core/"; done
+    edit 's#c_flags: \["-std=c23", "-DBLOOD_ANDROID_VIEW"\]#c_flags: ["-std=c23", "-DBLOOD_ANDROID_VIEW", "-DVB_RELEASE"]#' "$to/app/package.blood"
+    grep -q '"-DVB_RELEASE"' "$to/app/package.blood"
 fi
