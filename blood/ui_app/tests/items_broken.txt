@@ -5,7 +5,7 @@ an Amex is spaced as the others~app/screens/b_model.blood~s/let amex = .*/let am
 a file's name leads out of our folder~app/screens/b_model.blood~s/name.byte(i) != '\/' \&\& //~a file's name
 a photo keeps its metadata~app/screens/b_model.blood~s/m >= 0xE1/m >= 0xE2/~a JPEG keeps
 a login that is reused and weak counts twice~app/screens/b_model.blood~s/if h.reused > 0 || h.weak.is_some() { p.change += 1 }/if h.reused > 0 { p.change += 1 }; if h.weak.is_some() { p.change += 1 }/~logins that share
-the groups are not sorted~app/screens/b_model.blood~/tidy.by(mut out)/d~logins that share
+the groups are not sorted~app/screens/b_model.blood~/out.sort_by { a, b => b.len()/d~logins that share
 an old report is shown~app/screens/health.blood~s/if !s.report_is_new() { return .None }//~a login's page: what is wrong
 the login itself is among the others~app/screens/health.blood~s/if x != id \&\& left > 0/if left > 0/~a login's page: what is wrong
 the passkey goes without the question~app/groups/items.blood~s/        .Ask { sheet } => {/        .Ask { sheet } => { if sheet is .AskPasskey { id } { s.todo.push(.Items { work: .Delete { id: id.clone() } }) }/~a passkey of a login
@@ -14,8 +14,8 @@ a folder that goes takes the explorer nowhere~app/work_items.blood~/^    if s.it
 a login can be put in a folder~app/work_items.blood~s/ } else { return }$/ }/~a file moved
 the decoy's line says nothing of it~app/screens/activity.blood~s/in_decoy: e.in_decoy }/in_decoy: false }/~activity
 a message works with no vault open~app/groups/items.blood~s/    if !s.open.there() \&\& !(s.form/    if false \&\& !(s.form/~none of our messages
-the sheet is wider than the window asks~app/screens/entry.blood~s/std.num.min(SHEET, std.num.max(s.w, 200.0))/SHEET/~at every size
-the mode switch goes over the edge~app/screens/folders.blood~s/"mode", 26.5, 2/"mode", 96.0, 2/~at every size
+the sheet is wider than the window asks~app/screens/entry.blood~s/std.num.min(SHEET, wide)/SHEET/~at every size
+the mode switch goes over the edge~app/screens/folders.blood~s/phone_pills().mode } else { 26.5 }/phone_pills().mode } else { 96.0 }/~at every size
 items: a field we do not know is shown in the clear~app/screens/items.blood~s/copy_row(s, mut v, e.id, key, key, x, true, c)/copy_row(s, mut v, e.id, key, key, x, false, c)/~an item's page
 items: the photos' ids are listed~app/screens/items.blood~s/"photos", "type"/"photo", "type"/~an item's page
 items: a date that is none is saved~app/work_items.blood~s/        if x != was { return false }//~an ID's dates
@@ -32,7 +32,7 @@ files: a deleted file's blob stays~app/core/session.blood~/for g in o.contents.g
 files: an edit loses the key~app/screens/files.blood~s/    e.file = .Some(g)/    g.key = ""; e.file = .Some(g)/~files: an edit changes the label
 files: the question names no file~app/screens/entry.blood~s/ else if e.file is .Some(f) { f.label.clone() }//~files: an edit changes the label
 files: what was read stays after Back~app/state.blood~s/{ leave_file(mut s); s.reveal/{ s.reveal/~files: added from the panel
-files: the folder is forgotten~app/screens/files.blood~s/let folder = if s.items.files .*/let folder = ""/~files: added from the panel
+files: the folder is forgotten~app/screens/files.blood~s/ else if s.items.files { s.items.folder.clone() }//~files: added from the panel
 files: a refused save loses the file~app/screens/files.blood~s/if s.waits_for_file() { s.items.draft = move d } else { d.zeroize() }/d.zeroize()/~files: a full disk
 files: Export twice at once~app/screens/files.blood~s/here \&\& !s.items.busy/here/~files: Export writes
 files: a refused Export stays busy~app/groups/items.blood~s/.NotOut { fault } => { s.items.busy = false; /.NotOut { fault } => { /~files: Export writes
@@ -98,7 +98,7 @@ pictures: Lock forgets what the window holds~app/groups/items.blood~s/pictures: 
 pictures: asked again at each change~app/screens/pictures.blood~s/ || p.none.contains(key) || s.picture/ || s.picture/~pictures: one that cannot
 pictures: pixels that do not add up are drawn~app/screens/pictures.blood~s/ || p.rgba.len() != p.width \* p.height \* 4 {/ {/~pictures: one that cannot
 pictures: a PDF is read as an image~app/screens/pictures.blood~s/let job = if pdf/let job = if false/~pictures: a file's page
-pictures: the gallery goes past its end~app/screens/pictures.blood~s/    if next >= s.gallery().len() { return }//~pictures: a card's tiles
+pictures: the gallery goes past its end~app/screens/pictures.blood~s/if next < count { .Some(next) } else { .None }/.Some(next)/~pictures: a card's tiles
 pictures: the preview is as high as it likes~app/screens/files.blood~s/fitted(p, s.room(0.0), 280.0)/fitted(p, s.room(0.0), 2800.0)/~pictures: a file's page
 photos: a missed one is not said~app/screens/pictures.blood~s/    if missed > 0 { fail.*//~from Photos
 photos: Lock leaves them~app/groups/items.blood~s/    app.wipe_photos(mut s.items.plain)$//;s/^    s.items = State {/    let kept = move s.items.plain; s.items = State { plain: move kept,/~from Photos
@@ -151,7 +151,7 @@ camera: a closed window leaves it running~app/state.blood~/s.window = false$/{n;
 camera: a code held still is taken again~app/screens/camera.blood~s/if std.bytes.eq(t, s.items.eye.last) { return }//~transfer codes one after another
 camera: the next transfer code is not looked for~app/screens/camera.blood~s/let on = s.items.eye.to == .*/let on = false/~transfer codes one after another
 camera: refused is told as none there~app/screens/camera.blood~s/s.items.eye.no = .NotAllowed }/s.items.eye.no = .NotFound }/~why there is no picture
-camera: its sheet lets a screen reader through~app/screens/camera.blood~s/overlay: true, blocks_input: true, bg/bg/~the camera's sheet lies well
+camera: its sheet lets a screen reader through~app/screens/camera.blood~s/^    let dim = shade(mut v, c)$/    let dim = v.style(ui.Style { overlay: true })/~the camera's sheet lies well
 camera: Escape closes the form with it~app/state.blood~s/if s.items.eye.sheet().is_some() { eye_close(mut s); return }//~no camera is left running
 phone: its photos are taken by a locked vault~app/screens/pictures.blood~s/let on = s.open.there() \&\& s.window/let on = s.window/~a photo from the person's iPhone
 phone: one opens over the sheet that is up~app/screens/pictures.blood~s/ || s.sheet != .None || s.items.picking/ || s.items.picking/~a photo from the person's iPhone
@@ -165,14 +165,14 @@ held: the decoy's store stays when the vault's is erased~app/core/quick.blood~s/
 found: the QR sheet stays when what was found is gone~app/screens/camera.blood~s/^    if s.sheet == (Sheet.Items { sheet: .WifiCode.*//~Show QR of a network that Get found
 camera: it covers an ask that lies over it~app/screens/camera.blood~s/^        if s.asked_over() { return }$//~the camera's sheet lies well
 items: a form does not say what it is for~app/screens/items.blood~s/s.words.with("Edit {0}", \[s.t(name)\]) }$/"" }/~every form of an item says what it is
-form: its boxes stand closer~app/screens/entry.blood~s/max_h: most - SHEET_TOP - SHEET_END, gap: 10.0/max_h: most - SHEET_TOP - SHEET_END, gap: 8.0/~a form: its boxes 10 apart
-form: a row is higher than the Mac's~app/screens/fields.blood~s/^const LINE: f32 = 36.0/const LINE: f32 = 38.0/~a form: its boxes 10 apart
+form: its boxes stand closer~app/screens/entry.blood~s/SHEET_END }, gap: 10.0/SHEET_END }, gap: 8.0/~a form: its boxes 10 apart
+form: a row is higher than the Mac's~app/screens/fields.blood~s/^const LINE: f32 = PLAIN_ROW$/const LINE: f32 = 38.0/~a form: its boxes 10 apart
 form: a field is not found where it lies~app/state.blood~s/.child(s.box_of(at)).child("s")/.child("main").child("s")/~every form of an item says what it is
 form: every field has a caret, or none~app/screens/fields.blood~s/^            .Focus => .*/            .Focus => .Pass/~every form of an item says what it is
 form: no Generate beside a password that cannot be edited~app/screens/fields.blood~/It takes the value.s place/{n;d}~a password that cannot be edited
-value rows: as high as before~app/screens/entry.blood~s/^const VALUE_ROW: f32 = 37.5/const VALUE_ROW: f32 = 38.0/~rows with values, as on a Mac
+value rows: as high as before~app/screens/entry.blood~s/{ PLAIN_ROW } else { 37.5 }/{ PLAIN_ROW } else { 38.0 }/~rows with values, as on a Mac
 value rows: no line between the fields of a card~app/screens/items.blood~s/if !first { row_rule(mut v, .r-..f.key.., c) }//~rows with values, as on a Mac
-value rows: the copy sign as wide as any~app/screens/look.blood~s/"", 16.0) }/"", 28.0) }/~rows with values, as on a Mac
+value rows: the copy sign as wide as any~app/screens/look.blood~s/"", std.num.max(16.0, touch), BODY/"", std.num.max(28.0, touch), BODY/~rows with values, as on a Mac
 value rows: the code's name in the middle~app/screens/codes.blood~s/top: 10.0/top: 17.0/~rows with values, as on a Mac
 files: no line between folders and files~app/screens/folders.blood~/over-file/d~rows with values, as on a Mac
 files: a folder's box as high as another~app/state.blood~s/PILLS + 4.0/PILLS/~rows with values, as on a Mac
@@ -190,7 +190,7 @@ reach: no Card in the + menu, which every test but this makes by a message~app/s
 reach: no Secret key in the locked home's + menu~app/screens/menus.blood~s/add_kinds(s, mut out, \[\], \[item.NOTE, item.CARD\])/add_kinds(s, mut out, [], [item.NOTE, item.CARD, item.SECRET])/~every row of cards
 reach: an unused login has no Retire on the health page~app/screens/health.blood~/"retire", "Retire"/d~every row of cards
 opening: the vault from before a save is let go of at the next event~app/work.blood~s/ .. s.old_waits()//~opening and saving: the page is drawn
-reach: no Secret key in an open vault's + menu, as it was~app/screens/menus.blood~s/add_kinds(s, mut out, \[\], \[item.NOTE\])$/add_kinds(s, mut out, [], [item.NOTE, item.SECRET])/~every row of cards
+reach: no Secret key in an open vault's + menu, as it was~app/screens/menus.blood~s/add_kinds(s, mut out, \[\], \[\])/add_kinds(s, mut out, [], [item.SECRET])/~every row of cards
 past: an older one is copied as the newest~app/state.blood~s/own(e.password_history.n..password)/own(e.password_history[0].password)/~past passwords
 setup key: the first ten bytes cut without a look at the characters~app/screens/scan.blood~s/let link = is_setup_link(t)/let link = t.len() >= 10 \&\& t[0..10] == "otpauth:\/\/"/~a setup key with a character
 scanned code: the same in the import~app/screens/scan.blood~s/} else if is_setup_link(t) {/} else if t.len() >= 10 \&\& t[0..10] == "otpauth:\/\/" {/~the same in the import
@@ -233,3 +233,4 @@ rest: the rings of the locked home turn for ever~app/screens/motion.blood~s/^fn 
 rest: the rings stand when the home is come back to~app/screens/motion.blood~/s.orbit.left = SETTLE/d~screen motion: orbit
 home: the wide gaps in the smallest window~app/screens/way_in.blood~s/{ 550.0f32 } else { 715.0 }/{ 550.0f32 } else { 0.0 }/~a lost key is said over every screen
 a window smaller than any page is tried in~app/main.blood~s/^const LEAST_W: f32 = 460.0/const LEAST_W: f32 = 320.0/~no window gets smaller
+Delete vault in the decoy: outside the slots' lock~app/core/stored.blood~s/app.device.Disk.alone(WRITING) { done = try all_held() }/done = try all_held()/~Delete vault in the decoy: every slot goes
