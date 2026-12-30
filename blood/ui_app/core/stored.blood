@@ -559,6 +559,8 @@ pub fn decoy_of(real: Stored, v: u64) -> Stored needs { app.device.Disk } fails 
     d.share = app.call.made(|mut out| mac.key.vb_mac_key_share_from_bytes(share, mut out))?
     d.log = app.call.made(|mut out| mac.log.vb_mac_vault_log_new(mut out))?
     d.put_other(ALONE, other_field(real.others, ALONE))
+    // The vault's first backup is behind it: a decoy that owed one alone would tell itself (`backed_up`).
+    if real.picture_only() { if app.backup.kept(real).mark is .Some(m) { d.put_mark(app.backup.Mark { at: m.at, newest: 0, count: 0 }) } }
     d.decoy = true
     d
 }
