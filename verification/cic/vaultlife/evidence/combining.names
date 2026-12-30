@@ -1,0 +1,11 @@
+algorithm.verified
+replace_field.verified
+winner.verified
+include_version.verified
+birth.verified
+field_missing.verified
+merge_needed.verified
+keep_stamp.verified
+compact_read.verified
+winner.monotone
+winner.covers

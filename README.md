@@ -5,7 +5,7 @@
 
 An experiment: porting [Vulti](https://github.com/vultisig/vulti), a
 password manager, to the [Blood](https://github.com/anomalyco/blood)
-language. Each ported module is tested against Vulti's Rust core. This
+language. The parity harnesses compare individual ports with their reference implementations. This
 repo lives beside the shipping one and never modifies it.
 
 **Nothing here ships. Do not use it to protect real passwords.** The
@@ -25,18 +25,32 @@ cryptography is unaudited, in these ports and in Blood itself.
 [PHASES.md](PHASES.md) has the original plan and the gates, and
 [PORTING.md](PORTING.md) says how a module is ported.
 
-## The pin
+## Port verification
 
-Every Blood module is compared with Vulti's Rust at one commit:
+**Partial coverage.** We want to know whether each Blood port returns the same results and errors as its original library. The strongest results below cover individual operations. No complete cryptographic library, authenticated handshake or vault lifecycle has an end-to-end equivalence proof.
 
-- `vulti-core` from the local clone `/Users/dev/Dev/Vulti/vulti`
-- commit `e11f4134de84a6659061831409026c0c61bca185` (Vulti's `origin/main`)
-- set in [harness/Cargo.toml](harness/Cargo.toml)
+| Port and reference | What the Blood checker establishes | Remaining gap |
+| --- | --- | --- |
+| [TOTP share arithmetic](verification/cic/gf256/) · Vulti Rust | The extracted multiplication and inversion loops agree with translations of the Rust loops for all byte inputs. | Translation to Blood is trusted. [Truncation](verification/cic/truncation/) covers a selected window. Bulk operations and formatting have execution checks. |
+| [HChaCha20](verification/cic/chacha_port/) · RustCrypto 0.9.1 | For arbitrary key and nonce words, all 20 rounds and nonce splitting agree in the word model. | Blood cannot lower the production SIMD type here. The proof trusts scalar translation and word layout. AEAD has separate native tests. |
+| [ML-KEM](verification/reference/) · libcrux 0.0.12 | Scalar compression and decompression implement the rounding formulas at widths 1, 4, 5, 10 and 11. | All 19,767 scalar inputs also matched compiled Rust. The proof stops before packing, polynomial arithmetic and encapsulation. |
+| [ML-DSA](verification/cic/rounding/) · libcrux 0.0.12 | Normalized Power2Round and Decompose arithmetic satisfies exact quotient and remainder contracts. | Compiled functions agreed on both limbs for all 8,380,417 canonical inputs per operation. Signing and verification remain open. |
+| [Vulti predicates and codecs](verification/reference/) · Rust | Twelve contracts use upstream results or source expressions for pairing, IDs, passkeys, code presence, liveness, backup lengths, TOTP and control characters. | Reduced records omit payloads. [Device ID lists](verification/cic/ids/) assume bitmap storage implements membership. |
+| [Pairing and unlock](verification/cic/pair_port/) · Vulti Rust | 16 pairs of projections agree, including field positions, key roles, codes, counter histories and first failed partial. | Primitive outcomes are shared. Field positions do not prove byte equality. Blood caps DER output at 256 bytes and checks counter exhaustion earlier. |
+| [QUIC and TLS helpers](verification/reference/transport/) · bquic and Blood TLS | 14 QUIC and 14 TLS functions have checked contracts. A separate source audit matched their declarations byte for byte across upstream, port and proof inputs. | The contracts cover specific functions, including frame admission and DER decoding. Matching declarations alone cannot establish caller behavior. |
+| [Handshake decisions](verification/cic/handshake/) · bquic, Blood TLS, iroh and Tailcat | Shared server dispatch cases and selected Finished, key pin and admission decisions agree under the listed assumptions. | Message payloads, signature verification, transcript construction and full peer authentication remain open. |
+| [Vault lifecycle](verification/cic/vaultlife/) · Vulti Rust and Swift | 40 Rust and 18 Swift decision projections cover creation, merge, records, recovery, backups and key changes. | Shared operation results are assumed. Setup validation and Unicode passphrase length can differ. |
+| [Recovery](verification/cic/threshold/), [decoys](verification/cic/isolation/), [locking](verification/cic/concurrent/) and [storage](verification/cic/storage/) | Conditional invariants hold over arbitrary histories of modeled steps. | No proof of reconstructed key equality, complete isolation, real thread scheduling or crash durability. |
 
-To bump it: change `rev` there, run `cargo run --release --bin vectors`
-to regenerate the golden answers, review what changed in `vectors/`, then
-run `cargo test`. Bump on purpose, never in passing: a gate's numbers are
-only comparable at one pin.
+The backup pairing UI introduced in [1dc1bff6](https://github.com/vultisig/vulti-blood/commit/1dc1bff6baf18b52859fe37df9f83c0f2d7160cf) is outside these checks.
+
+**30 of 95 Blood packages** have at least one function or projection check. The 234 contract checks include 76 extracted functions, 126 projections, 21 reference targets, 9 models and 2 standard library checks. Counts include repeated checks and say nothing about how much of each library is equivalent.
+
+The [package inventory](verification/COVERAGE.md) lists each checked contract and shows packages without coverage. The [verification guide](verification/README.md) separates kernel replay, reference comparisons and ordinary tests. The kernel checks Blood statements. Source extraction, translation from other languages and the correspondence of projections to production code remain trusted.
+
+## Reference revisions
+
+Most Vulti comparisons here use [3f6bfc16](https://github.com/vultisig/vulti/tree/3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8). Individual harnesses can use other revisions, local dependencies or separate libraries. Read the linked harness manifests and lockfiles before comparing results. When changing a pin, regenerate vectors, review changes and rebuild the affected proofs.
 
 ## Layout
 

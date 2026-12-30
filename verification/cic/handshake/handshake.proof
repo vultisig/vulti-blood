@@ -1,0 +1,219 @@
+theorem vproof.quic_slot.empty :
+    (forall slots : (forall i : Nat, Nat),
+     forall complete : (forall i : Nat, Bool),
+     forall step : (forall i : Nat, (Specs.vproof.quic_slot.post (slots i) (complete i) (slots (Nat.succ i)))),
+     forall start : Nat, forall empty : ((slots start) = 0),
+     forall distance : Nat, ((slots (Nat.add start distance)) = 0)) := {
+    intro slots complete step start empty distance;
+    induction distance {
+        zero => exact empty,
+        succ k ih => {
+            have tr : (Specs.vproof.quic_slot.post (slots (Nat.add start k)) (complete (Nat.add start k)) (slots (Nat.succ (Nat.add start k)))) := { exact (step (Nat.add start k)) };
+            cases tr {
+                inl yes => cases yes { intro done cleared => exact cleared },
+                inr no => cases no { intro pending same => { rw [same]; exact ih } }
+            }
+        }
+    }
+}
+
+theorem vproof.quic_slot.consumed :
+    (forall slots : (forall i : Nat, Nat),
+     forall complete : (forall i : Nat, Bool),
+     forall step : (forall i : Nat, (Specs.vproof.quic_slot.post (slots i) (complete i) (slots (Nat.succ i)))),
+     forall start : Nat, forall done : ((complete start) = Bool.true),
+     forall distance : Nat, ((slots (Nat.add (Nat.succ start) distance)) = 0)) := {
+    intro slots complete step start done distance;
+    have tr : (Specs.vproof.quic_slot.post (slots start) (complete start) (slots (Nat.succ start))) := { exact (step start) };
+    have empty : ((slots (Nat.succ start)) = 0) := {
+        cases tr {
+            inl yes => cases yes { intro ready cleared => exact cleared },
+            inr no => cases no { intro pending same => contradiction }
+        }
+    };
+    exact (Proofs.vproof.quic_slot.empty slots complete step (Nat.succ start) empty distance)
+}
+
+theorem vproof.quic_connect.blocked :
+    (forall connected : (forall i : Nat, Nat),
+     forall complete : (forall i : Nat, Bool),
+     forall accepted : (forall i : Nat, Bool),
+     forall step : (forall i : Nat, (Specs.vproof.quic_connect.post (connected i) (complete i) (accepted i) (connected (Nat.succ i)))),
+     forall initial : ((connected 0) = 0),
+     forall blocked : (forall i : Nat, (Not (((complete i) = Bool.true) && ((accepted i) = Bool.true)))),
+     forall n : Nat, ((connected n) = 0)) := {
+    intro connected complete accepted step initial blocked n;
+    induction n {
+        zero => exact initial,
+        succ k ih => {
+            have tr : (Specs.vproof.quic_connect.post (connected k) (complete k) (accepted k) (connected (Nat.succ k))) := { exact (step k) };
+            have denied : (Not (((complete k) = Bool.true) && ((accepted k) = Bool.true))) := { exact (blocked k) };
+            cases tr {
+                inl yes => cases yes { intro ready success => contradiction },
+                inr no => cases no { intro failed same => { rw [same]; exact ih } }
+            }
+        }
+    }
+}
+
+theorem vproof.tls_verdict.closed :
+    (forall phase : (forall i : Nat, Nat),
+     forall yes : (forall i : Nat, Bool),
+     forall step : (forall i : Nat, (Specs.vproof.tls_verdict.post (phase i) (yes i) (phase (Nat.succ i)))),
+     forall start : Nat, forall closed : ((phase start) = 0),
+     forall distance : Nat, ((phase (Nat.add start distance)) = 0)) := {
+    intro phase yes step start closed distance;
+    induction distance {
+        zero => exact closed,
+        succ k ih => {
+            have tr : (Specs.vproof.tls_verdict.post (phase (Nat.add start k)) (yes (Nat.add start k)) (phase (Nat.succ (Nat.add start k)))) := { exact (step (Nat.add start k)) };
+            cases tr {
+                inl judging => cases judging { intro active change => omega },
+                inr other => cases other { intro inactive same => { rw [same]; exact ih } }
+            }
+        }
+    }
+}
+
+goal vproof.expects.returns {
+    intros; unfold [Specs.vproof.expects.post]; rw [sw_bb0_v0]; auto
+}
+
+goal vproof.expects.returns_1 {
+    intros; unfold [Specs.vproof.expects.post]; rw [sw_bb0_v1]; auto
+}
+
+goal vproof.expects.returns_2 {
+    intros; unfold [Specs.vproof.expects.post]; rw [sw_bb0_v2]; auto
+}
+
+goal vproof.expects.returns_3 {
+    intro st;
+    cases st { mk phase requested => cases requested {
+        false => intros; unfold [Specs.vproof.expects.post]; rw [sw_bb0_v2]; auto,
+        true => intros; contradiction
+    } }
+}
+
+goal vproof.expects.returns_6 {
+    intro st;
+    cases st { mk phase requested => cases requested {
+        false => intros; contradiction,
+        true => intros; unfold [Specs.vproof.expects.post]; rw [sw_bb0_v2]; auto
+    } }
+}
+
+goal vproof.expects.returns_8 {
+    intros; unfold [Specs.vproof.expects.post]; rw [sw_bb0_v2]; auto
+}
+
+goal vproof.expects.returns_9 {
+    intros; unfold [Specs.vproof.expects.post]; rw [sw_bb0_v3]; auto
+}
+
+goal vproof.expects.returns_10 {
+    intros; unfold [Specs.vproof.expects.post]; rw [sw_bb0_v4]; auto
+}
+
+goal vproof.expects.returns_11 {
+    intros; unfold [Specs.vproof.expects.post]; rw [sw_bb0_v5]; auto
+}
+
+goal vproof.expects.returns_12 {
+    intros; unfold [Specs.vproof.expects.post]; rw [sw_bb0_v6]; auto
+}
+
+goal vproof.server_expects.returns {
+    intros; unfold [Specs.vproof.server_expects.post]; rw [sw_bb0_v0]; auto
+}
+
+goal vproof.server_expects.returns_1 {
+    intros; unfold [Specs.vproof.server_expects.post]; rw [sw_bb0_v1]; auto
+}
+
+goal vproof.server_expects.returns_2 {
+    intros; unfold [Specs.vproof.server_expects.post]; rw [sw_bb0_v2]; auto
+}
+
+goal vproof.server_expects.returns_3 {
+    intros; unfold [Specs.vproof.server_expects.post]; rw [sw_bb0_v3]; auto
+}
+
+
+theorem vproof.tls_verdict.rejection :
+    (forall phase : (forall i : Nat, Nat),
+     forall yes : (forall i : Nat, Bool),
+     forall step : (forall i : Nat, (Specs.vproof.tls_verdict.post (phase i) (yes i) (phase (Nat.succ i)))),
+     forall start : Nat, forall pending : ((phase start) = 1),
+     forall rejected : (Not ((yes start) = Bool.true)),
+     forall distance : Nat, ((phase (Nat.add (Nat.succ start) distance)) = 0)) := {
+    intro phase yes step start pending rejected distance;
+    have tr : (Specs.vproof.tls_verdict.post (phase start) (yes start) (phase (Nat.succ start))) := { exact (step start) };
+    have closed : ((phase (Nat.succ start)) = 0) := {
+        cases tr {
+            inl active => cases active { intro waiting verdict => cases verdict {
+                inl allow => cases allow { intro granted open => contradiction },
+                inr deny => cases deny { intro failed clear => exact clear }
+            } },
+            inr other => cases other { intro inactive same => contradiction }
+        }
+    };
+    exact (Proofs.vproof.tls_verdict.closed phase yes step (Nat.succ start) closed distance)
+}
+
+theorem vproof.tailcat_hello.parity :
+    (forall length : Nat, forall zero_key : Bool, forall entries : Nat, forall listed : Bool,
+     forall port : Bool, forall upstream : Bool,
+     forall current : (Specs.vproof.tailcat_hello.post length zero_key entries listed port),
+     forall reference : (Specs.vproof.go_hello.post length zero_key entries listed upstream),
+     (port = upstream)) := {
+    intro length zero_key entries listed port upstream current reference;
+    cases current {
+        inl accept => cases accept { intro ok success => cases reference {
+            inl valid => cases valid { intro allowed agree => { rw [success, agree]; rfl } },
+            inr invalid => cases invalid { intro denied disagree => contradiction }
+        } },
+        inr reject => cases reject { intro bad failure => cases reference {
+            inl valid => cases valid { intro allowed disagree => contradiction },
+            inr invalid => cases invalid { intro denied agree => { rw [failure, agree]; rfl } }
+        } }
+    }
+}
+
+theorem vproof.tls_peer.parity :
+    (forall scheme : Bool, forall matches : Bool, forall trailing : Bool,
+     forall port : Bool, forall upstream : Bool,
+     forall current : (Specs.vproof.tls_peer.post scheme matches trailing port),
+     forall reference : (Specs.vproof.old_tls_peer.post scheme matches trailing upstream),
+     (port = upstream)) := {
+    intro scheme matches trailing port upstream current reference;
+    cases current {
+        inl accept => cases accept { intro ok success => cases reference {
+            inl valid => cases valid { intro allowed agree => { rw [success, agree]; rfl } },
+            inr invalid => cases invalid { intro denied disagree => contradiction }
+        } },
+        inr reject => cases reject { intro bad failure => cases reference {
+            inl valid => cases valid { intro allowed disagree => contradiction },
+            inr invalid => cases invalid { intro denied agree => { rw [failure, agree]; rfl } }
+        } }
+    }
+}
+
+theorem vproof.iroh_pin.parity :
+    (forall single : Bool, forall length : Nat, forall prefix_ok : Bool, forall empty : Bool, forall different : Bool,
+     forall port : Bool, forall upstream : Bool,
+     forall current : (Specs.vproof.iroh_pin.post single length prefix_ok empty different port),
+     forall reference : (Specs.vproof.rust_pin.post single length prefix_ok empty different upstream),
+     (port = upstream)) := {
+    intro single length prefix_ok empty different port upstream current reference;
+    cases current {
+        inl accept => cases accept { intro ok success => cases reference {
+            inl valid => cases valid { intro allowed agree => { rw [success, agree]; rfl } },
+            inr invalid => cases invalid { intro denied disagree => contradiction }
+        } },
+        inr reject => cases reject { intro bad failure => cases reference {
+            inl valid => cases valid { intro allowed disagree => contradiction },
+            inr invalid => cases invalid { intro denied agree => { rw [failure, agree]; rfl } }
+        } }
+    }
+}

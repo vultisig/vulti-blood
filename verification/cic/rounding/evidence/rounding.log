@@ -1,0 +1,19 @@
+K2 direct-lib [pCIC]: 6 target(s), 465 linked fn(s) (admit=2164ms select=8ms inspect=434ms link=125ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 1 file(s) (2 goal(s), 3 lemma(s), 0 theorem(s), 0 loop(s))
+LEMMA vproof.ceiling: steps=65692 axioms=3
+LEMMA vproof.product: steps=56673 axioms=3
+LEMMA vproof.mask_mod: steps=300 axioms=3
+PROVED vproof.high [pCIC total]: goals=3/3 paths=2 traps=0 safety=0 steps=65093 taint=public time=744190us
+PROVED vproof.low [pCIC total]: goals=8/8 paths=2 traps=0 safety=5 steps=284512 taint=public time=4749925us
+PROVED vproof.mask [pCIC total]: goals=1/1 paths=1 traps=0 safety=0 steps=157 taint=public time=593us
+PROVED vproof.power_high [pCIC total]: goals=4/4 paths=1 traps=0 safety=3 steps=85892 taint=public time=695278us
+PROVED vproof.power_low [pCIC total]: goals=5/5 paths=1 traps=0 safety=3 steps=98680 taint=public time=1252495us
+PROVED vproof.rounded [pCIC total]: goals=6/6 paths=1 traps=0 safety=5 steps=103806 taint=public time=513129us
+MODULAR_CLOSURE ok (3 callee edge(s), all proved in this run)
+BOUNDARY ok=true headlines=33 spec_consts=18 contract_consts=33 axioms=[Classical.choice, Quot.sound, propext] time=8ms
+VC_LOCK root=e5b1c65aed68fd764744ac20666fcbd9acf49acfd414af2f5993248c52dc44fc receipts=30 theorems=0 prove_total=12554ms
+SPEC_LOCK root=c2520d71ff7e196f1f5b19ce4b8fa83d36b24784cd74554f281ee4c5a9d1d1e4 spec_consts=18
+  wrote spec lock -> rounding.spec.lock
+  wrote .bproof (1486578 B) -> rounding.bproof

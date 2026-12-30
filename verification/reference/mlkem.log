@@ -1,0 +1,4 @@
+libcrux-ml-kem 0.0.12 portable outputs sha256=0e378d58e3ed31d5cc0a91c26e000663797fed028f6172422399c1e0aa0cc69a
+ok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0
+
+Agreement on 19767 scalar inputs across widths [1, 4, 5, 10, 11]

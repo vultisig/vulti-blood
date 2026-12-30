@@ -1,15 +1,23 @@
 # Vulti Blood verification results
 
-**Partial coverage.** Blood discharged **2,365 verification conditions across 103 contract checks** in 30 proof bundles. The checker also accepted 24 derived theorems. Counts include two standard library contracts, projections and a repeated proof of the cosigner predicate required by a caller. The [workflow run](end-to-end.log) passed 21 tests, including 17 finite models with 1,524 transitions in total. These are separate from the [six earlier models](finite.log). No theorem establishes the security of the full application or all inputs to any complete cryptosystem.
+**Partial coverage.** Blood discharged **3,320 verification conditions across 234 contract checks** in 45 proof bundles. The checker also accepted 66 derived theorems. Counts include two standard library contracts, projections and a repeated proof of the cosigner predicate required by a caller. The [workflow run](end-to-end.log) passed 21 tests, including 17 finite models with 1,524 transitions in total. These are separate from the [six earlier models](finite.log). No theorem establishes the security of the full application or all inputs to any complete cryptosystem.
 
 [Package fingerprints](regressions.json) and [source hashes](inputs.json) identify the checked inputs. The original suites were developed in the build43 working tree. Historical logs refer to that checkout. Test data comes from public vectors and synthetic fixtures.
+
+## Port equivalence
+
+Start with the [comparison table](../README.md#port-verification) and [package inventory](COVERAGE.md). Contracts include extracted functions, simplified projections, reference targets, models and standard library helpers. Adding these counts does not measure the fraction of a library proved equivalent.
+
+- [Vulti reference extraction](reference/) derives twelve contracts. [ID admission](cic/ids/) covers addressing and modeled membership.
+- [TOTP arithmetic](cic/gf256/) compares two production loops with translated Rust loops. [HChaCha20](cic/chacha_port/) compares RustCrypto and Blood at word level. [Truncation](cic/truncation/) and [ML-DSA rounding](cic/rounding/) use projections.
+- [Network handshakes](cic/handshake/), [pairing and unlock](cic/pair_port/) and [vault decisions](cic/vaultlife/) document which inputs and primitive results must correspond. The vault notes include known differences from Swift.
 
 ## Additional proofs and fixes
 
 - [Threshold recovery](cic/threshold/README.md) covers the projected admission gates for arbitrary prefix lengths across the three unlock implementations.
 - [Decoy isolation](cic/isolation/README.md) proves preservation across arbitrary histories of seven projected guards. The [contradiction tactic patch](cic/toolchain/contradiction.patch) constructs a reflexivity witness for negated self-equality.
 - [P-384 and shares JSON](cic/hexcodec/README.md) cover every 64-bit input to sign_mask and every nibble in both supported hex cases.
-- [ML-KEM compression](cic/universal_crypto/README.md) covers every canonical coefficient at the three supported widths.
+- [ML-KEM compression](cic/universal_crypto/README.md) covers every canonical coefficient at widths 1, 4 and 10. [Two more widths](cic/widecodec/codec_spec.blood) extend the scalar results to 5 and 11.
 - [Pairing counters](cic/history/README.md) cover arbitrary sequential histories, exact acceptance counts and cross-peer ordering under an explicit authenticated-origin assumption. Sending now rejects exhaustion before encryption.
 - [Slot locking](cic/concurrent/README.md) covers an admission predicate and a conditional mutual exclusion invariant. Disk callbacks previously ran after lock failure.
 - [Persistence](cic/storage/README.md) covers single-slot decisions, conditional epoch monotonicity and failure propagation through arbitrary sequences of represented writes. A simulated read failure let an older epoch overwrite a newer one. A failed unlink could be reported as successful. Ordinary slot operations now propagate these failures. Multi-file deletion can still partially complete. Decoy bulk removal remains outside this fix.
@@ -80,6 +88,8 @@ The proof boundary is Blood intermediate representation under the experimental t
 From the repository root, use Blood 0.0.22 (#609f4152) and a local Blood Git clone with the pinned upstream revisions. Set `VULTI_ROOT` to select a different port checkout. The stored hash check will report drift.
 
 ```sh
+export VULTI_RUST="$HOME/Dev/Vulti/vulti"
+export PATH="$HOME/.cargo/bin:$PATH"
 export BLOOD_SRC="$HOME/Dev/Vulti/blood-fork"
 python3 -B verification/check-evidence.py
 ./verification/cic/run.sh --replay > replay.log
@@ -94,6 +104,10 @@ python3 -B verification/check-evidence.py --workflow-log workflows.log
 PATH="$HOME/Dev/Vulti/blood-out/upstream-0.0.23:$PATH" ./verification/network/full.sh
 PATH="$HOME/.cargo/bin:$PATH" ./verification/build-seam.sh
 ```
+
+The [transport audit](reference/transport/) compares certified declarations with upstream. Full generation reads the original TLS Git revision and cached bquic declaration hashes. Set `BQUIC_SRC` to a checkout at fe89e484 for a fresh bquic comparison. Set `UPSTREAM_TREES` to the [five original trees](cic/handshake/README.md#reproduce) to recompute the handshake manifest and supply bquic together. Run `./verification/reference/transport.sh` to repeat just this audit.
+
+Full generation requires Python 3.11+, Rust, Vulti Git objects at the harness pin and a populated offline Cargo cache for the locked Rust dependencies. Replay uses only the pinned Blood toolchain and stored bundles. After rebuilding, run [test-reference.sh](cic/toolchain/test-reference.sh) with the printed build directory. It requires rejection of a widened bitmap offset and a cosigner predicate that incorrectly excludes the upper endpoint from the Rust reference.
 
 The [UI suite](cic/concurrent/README.md) uses the matching toolkit compiler and standard library store. Run `./verification/ui.sh` with that environment. The [tactic regression](cic/toolchain/test-contradiction.sh) takes the full proof build directory as its argument. It checks both the valid decoy theorem and the rejection of an invalid ordinary-session variant.
 

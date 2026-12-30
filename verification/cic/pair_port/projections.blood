@@ -1,0 +1,156 @@
+// Observables at pairing and unlock boundaries. The stager binds the names
+// and guard order to the pinned declarations. Zero denotes success.
+// Rust computes checked_add after sealing. Blood checks LAST first.
+fn rust_seal(counter: u64, sealed: bool) -> u64 {
+    if !sealed { return 1 }
+    if counter == LAST { return 1 }
+    0
+}
+fn port_seal(counter: u64, sealed: bool) -> u64 {
+    if counter == LAST { return 1 }
+    if !sealed { return 1 }
+    0
+}
+
+// On the Rust side the AEAD rejects inputs shorter than the 16-byte tag.
+fn rust_open(counter: u64, size: u64, auth: bool) -> u64 {
+    if counter == LAST { return 1 }
+    if !(size >= 16 && auth) { return 5 }
+    0
+}
+fn port_open(counter: u64, size: u64, auth: bool) -> u64 {
+    if counter == LAST { return 1 }
+    if size < 16 { return 5 }
+    if !auth { return 5 }
+    0
+}
+
+// Rust's checked_add(1) and Blood's guarded assignment represented as
+// post-counters. Either error path leaves the counter unchanged.
+fn rust_next(counter: u64, status: u64) -> u64 {
+    if status != 0 { return counter }
+    if counter == LAST { return counter }
+    counter + 1
+}
+fn port_next(counter: u64, status: u64) -> u64 {
+    if counter == LAST { return counter }
+    if status != 0 { return counter }
+    counter + 1
+}
+
+// The frame prefix is decoded before the signed trailer. BadPoint
+// therefore has priority over a short trailer in the response.
+fn rust_response(size: u64, ec: bool, eph: bool) -> u64 {
+    if size <= R_RESPONSE { return 1 }
+    if !ec { return 2 }
+    if !eph { return 2 }
+    if size - R_RESPONSE <= R_SIGNED { return 1 }
+    0
+}
+fn port_response(size: u64, ec: bool, eph: bool) -> u64 {
+    if size <= B_RESPONSE { return 1 }
+    if !ec { return 2 }
+    if !eph { return 2 }
+    if size - B_RESPONSE <= B_SIGNED { return 1 }
+    0
+}
+
+// peer_ec and peer_pq refer to the first matching pin, when present.
+fn rust_auth(pinned: bool, peer_ec: bool, peer_pq: bool, shared: bool, tag: bool, sig: bool, pq_sig: bool) -> u64 {
+    if pinned && !peer_ec { return 3 }
+    if pinned && !peer_pq { return 3 }
+    if !shared { return 2 }
+    if !tag { return 4 }
+    if !sig { return 4 }
+    if !pq_sig { return 4 }
+    0
+}
+fn port_auth(pinned: bool, peer_ec: bool, peer_pq: bool, shared: bool, tag: bool, sig: bool, pq_sig: bool) -> u64 {
+    if pinned {
+        if !peer_ec { return 3 }
+        if !peer_pq { return 3 }
+    }
+    if !shared { return 2 }
+    if !tag { return 4 }
+    if !sig { return 4 }
+    if !pq_sig { return 4 }
+    0
+}
+
+fn rust_complete(size: u64, pinned: bool, peer_pq: bool, tag: bool, sig: bool, pq_sig: bool) -> u64 {
+    if size <= R_CT { return 1 }
+    if size - R_CT <= R_SIGNED { return 1 }
+    if pinned && !peer_pq { return 3 }
+    if !tag { return 4 }
+    if !sig { return 4 }
+    if !pq_sig { return 4 }
+    0
+}
+fn port_complete(size: u64, pinned: bool, peer_pq: bool, tag: bool, sig: bool, pq_sig: bool) -> u64 {
+    if size <= B_CT { return 1 }
+    if size - B_CT <= B_SIGNED { return 1 }
+    if pinned { if !peer_pq { return 3 } }
+    if !tag { return 4 }
+    if !sig { return 4 }
+    if !pq_sig { return 4 }
+    0
+}
+
+// Unlock statuses are a separate namespace. Two functions model the
+// count/ID gate, two the loop and two the final conversion.
+fn rust_begin(need: u8, have: u64, ids: bool) -> u64 {
+    if have < need.to_u64() { return 1 }
+    if !ids { return 2 }
+    0
+}
+fn port_begin(need: u8, have: u64, ids: bool) -> u64 {
+    let n = need.to_u64()
+    if have < n { return 1 }
+    if !ids { return 2 }
+    0
+}
+
+// Stutter after an earlier error models the short-circuit return. The
+// device payload of BadPartial occupies the low byte of 256 + id.
+fn rust_partial(prev: u64, epoch: u32, wanted: u32, id: u8, member: bool, first: bool, second: bool, coefficient: bool) -> u64 {
+    if prev != 0 { return prev }
+    if epoch != wanted { return 3 }
+    if !member { return 256 + id.to_u64() }
+    if !(first && second) { return 256 + id.to_u64() }
+    if !coefficient { return 2 }
+    0
+}
+fn port_partial(prev: u64, epoch: u32, wanted: u32, id: u8, member: bool, first: bool, second: bool, coefficient: bool) -> u64 {
+    if prev != 0 { return prev }
+    if epoch != wanted { return 3 }
+    if !member { return 256 + id.to_u64() }
+    if !(first && second) { return 256 + id.to_u64() }
+    if !coefficient { return 2 }
+    0
+}
+
+fn rust_final(prev: u64, point: bool) -> u64 {
+    if prev != 0 { return prev }
+    if !point { return 4 }
+    0
+}
+fn port_final(prev: u64, point: bool) -> u64 {
+    if prev != 0 { return prev }
+    if !point { return 4 }
+    0
+}
+
+fn rust_contribute(member: bool, point: bool, a1: bool, a2: bool) -> u64 {
+    if !member { return 2 }
+    if !point { return 4 }
+    if !a1 { return 4 }
+    if !a2 { return 4 }
+    0
+}
+fn port_contribute(member: bool, point: bool, a1: bool, a2: bool) -> u64 {
+    if !member { return 2 }
+    if !point { return 4 }
+    if !a1 { return 4 }
+    if !a2 { return 4 }
+    0
+}

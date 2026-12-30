@@ -1,0 +1,112 @@
+{
+  "constants": [
+    "priv const CLIENT_HELLO: u8 = 1",
+    "priv const SERVER_HELLO: u8 = 2",
+    "priv const NEW_SESSION_TICKET: u8 = 4",
+    "priv const ENCRYPTED_EXTENSIONS: u8 = 8",
+    "priv const CERTIFICATE: u8 = 11",
+    "priv const CERTIFICATE_REQUEST: u8 = 13",
+    "priv const CERTIFICATE_VERIFY: u8 = 15",
+    "priv const FINISHED: u8 = 20"
+  ],
+  "files": {
+    "blood/pkg/tls/handshake.blood": "54e0df0181d70275ad4f29e6bac4ef3ed73e0584d39f7542691dfd37406edb52",
+    "blood/pkg/tls/handshake/wire.blood": "ba54c526ead94f666040557d59535ff61681c0b6128a67ed62da88f714b75a31",
+    "bquic/pkg/bquic/connection_handshake.blood": "443a5a05e767c8391cd3780330e37157ed7c2af328526b5682a0c78716774a26",
+    "bquic/pkg/bquic/tls/client.blood": "1eb9a7c355414b61bf45077035e648917af4a31a70d081b8783c2f4e21805416",
+    "bquic/pkg/bquic/tls/message.blood": "c5f7d587469d31b98b19d797dded5149d40a5b9510bb480edc7dc6875031eabe",
+    "bquic/pkg/bquic/tls/secrets.blood": "d618c008db7dac5fadd2361bfa10cb022d42e5178aa504495f2e10b6bdd6760c",
+    "bquic/pkg/bquic/tls/server.blood": "2ae1dd2fe7e59bf63f9fcca75d93c7254489aece66eb553ac0a35dbb198b8b94",
+    "iroh-1.7.0/src/tls/verifier.rs": "2d1af5d853a64e38e5b0e6e01919c7385aae091d0ba34b93fa9971ddcf4e1345",
+    "tailcat/disco.go": "b5b970d0c76a6126504b9a1e130676dd97e2e88d0f460d0646c1daf023de2892",
+    "tailcat/tailcat.go": "6eccb03ff991d7411bcde47dafd3ed5c420dae94a868ca026b35c7bd7c690878",
+    "tailscale/types/key/disco.go": "0a8c69b95fbb508993abf18df6b6d7c751af28834cc15388871803e268f404dc",
+    "tailscale/types/key/node.go": "195557799056273efab208fa1ff70f67684e47c82ffa7b4577147dba04229fec"
+  },
+  "functions": {
+    "ParseMeowPing": {
+      "original": "func ParseMeowPing(pkt []byte) (nodeKey key.NodePublic, discoKey key.DiscoPublic, ok bool) {\n\tif len(pkt) < 4+1+key.NodePublicRawLen+key.DiscoPublicRawLen {\n\t\treturn nodeKey, discoKey, false\n\t}\n\tif pkt[4] != meowTypePing {\n\t\treturn nodeKey, discoKey, false\n\t}\n\tdiscoKey = key.DiscoPublicFromRaw32(mem.B(pkt[5+key.NodePublicRawLen : 5+key.NodePublicRawLen+key.DiscoPublicRawLen]))\n\tif discoKey.IsZero() {\n\t\treturn key.NodePublic{}, key.DiscoPublic{}, false\n\t}\n\tnodeKey = key.NodePublicFromRaw32(mem.B(pkt[5 : 5+key.NodePublicRawLen]))\n\treturn nodeKey, discoKey, true\n}",
+      "path": "tailcat/disco.go",
+      "sha256": "b28160f9c58ffbc474a06aa068b07119f05bebfa6ce9a214182ed8915903f047"
+    },
+    "iroh/quic/connection_handshake/continue_as_client": {
+      "path": "bquic/pkg/bquic/connection_handshake.blood",
+      "sha256": "c0399efc15b8dee7e92f050c5c70ca8c213ce61f416a16da7dfbd69728c71f59"
+    },
+    "iroh/quic/tls/client/Phase": {
+      "path": "bquic/pkg/bquic/tls/client.blood",
+      "sha256": "158cc11cdb6abf6c2396882851d652623cf478ecf2de7f928fa5272f15002502"
+    },
+    "iroh/quic/tls/client/expects": {
+      "path": "bquic/pkg/bquic/tls/client.blood",
+      "sha256": "22995102cb2572d1f5b9d54772be946ef6da1245494e122c4d12b6a5c84afa59"
+    },
+    "iroh/quic/tls/client/finish_peer": {
+      "path": "bquic/pkg/bquic/tls/client.blood",
+      "sha256": "287ab244ea9cb4d1f4ff85c98bdadd01e379d1378faf69780887e837291efb2b"
+    },
+    "iroh/quic/tls/client/on_finished": {
+      "original": "priv fn on_finished(mut st: State, msg: [u8]) fails { HandshakeError } {\n    let .Some(suite) = st.suite else { fail broken(.InternalError) }\n    let len = suite.hash().len()\n    if msg.len() != 4 + len { fail broken(.Decode) }\n    let want = std.bytes.Bytes.with_capacity(52)\n    push_finished(st.transcript, st.server_secret[..len], mut want)\n    let matches = std.crypto.ct_eq(want, msg)\n    want.zeroize()\n    if !matches { fail broken(.BadFinished) }\n    st.transcript.update(msg)\n\n    let client: [u8; 48] = [0; 48]\n    defer std.mem.volatile_zero(mut client)\n    let server: [u8; 48] = [0; 48]\n    defer std.mem.volatile_zero(mut server)\n    derive_pair(st.schedule, st.transcript, \"c ap traffic\", \"s ap traffic\", mut client, mut server)\n    let pair = level_secrets(suite, client, server)?\n    set_secrets(mut st.one_rtt_secrets, .Some(move pair))\n\n    if st.certificate_requested {\n        // An empty Certificate declines the request (RFC 8446 section 4.4.2).\n        let declined: [u8; 8] = [CERTIFICATE, 0, 0, 4, 0, 0, 0, 0]\n        st.handshake_output.push_bytes(declined)\n        st.transcript.update(declined)\n    }\n    let finished_at = st.handshake_output.len()\n    push_finished(st.transcript, st.client_secret[..len], mut st.handshake_output)\n    st.transcript.update(st.handshake_output.view_of()[finished_at..])\n    derive_resumption(st.schedule, st.transcript, mut st.resumption)\n    wipe_handshake_secrets(mut st)\n    finish_peer(mut st, suite)?\n    // The connection keeps the handshake for its tickets, not its roots.\n    st.roots = tls.TrustStore.new()\n    st.phase = .Complete\n}",
+      "path": "bquic/pkg/bquic/tls/client.blood",
+      "sha256": "0e2c5ecee1c99ad482fd2cc8c0f8caa93356d17a0399cae03ae3e0645fea26ec"
+    },
+    "iroh/quic/tls/client/reading_level": {
+      "path": "bquic/pkg/bquic/tls/client.blood",
+      "sha256": "05695a5f496700a703e773554ceb3c3ebef19af75f79ac5ee3cc9c9aebdea53e"
+    },
+    "iroh/quic/tls/server/ServerHandshake.take_receive_secret": {
+      "path": "bquic/pkg/bquic/tls/server.blood",
+      "sha256": "54b1bec6706ab9b4914512d367eff113b707448a6950db4d2bb06481fc5577c6"
+    },
+    "iroh/quic/tls/server/ServerPhase": {
+      "original": "priv enum ServerPhase {\n    ClientHello\n    Finished\n    Complete\n    Failed { error: HandshakeError }\n}",
+      "path": "bquic/pkg/bquic/tls/server.blood",
+      "sha256": "698a3dcb2d528d1051d18eaabbcf84f06dddc007c0b0dd175b3b224be3baa9a2"
+    },
+    "iroh/quic/tls/server/client_level": {
+      "original": "priv fn client_level(phase: ServerPhase) -> Level {\n    match phase {\n        .ClientHello | .Failed(_) => .Initial\n        .Finished => .Handshake\n        .Complete => .OneRtt\n    }\n}",
+      "path": "bquic/pkg/bquic/tls/server.blood",
+      "sha256": "8b8178a1890d41aefd5c90745eaff00e3bd68c09288f5969ec352fc8830663b3"
+    },
+    "iroh/quic/tls/server/on_client_finished": {
+      "path": "bquic/pkg/bquic/tls/server.blood",
+      "sha256": "c40b812d39a4d79dcb2600daaad0ce9c5e0922e4576020b457d55e59aff54af9"
+    },
+    "iroh/quic/tls/server/read_client_messages": {
+      "original": "priv fn read_client_messages(mut st: ServerState, level: Level, bytes: [u8]) fails { HandshakeError } {\n    let at: u64 = 0\n    while at < bytes.len() {\n        // Also catches bytes left over when a message moved the handshake to the next level.\n        if level != client_level(st.phase) { fail .WrongLevel }\n        let expected = match st.phase {\n            .ClientHello => bytes[at] == CLIENT_HELLO\n            .Finished => bytes[at] == FINISHED\n            .Complete | .Failed(_) => false\n        }\n        if st.inbox.is_empty() && !expected { fail broken(.UnexpectedMessage) }\n        if take_message(mut st.inbox, bytes, mut at)? is .Some(msg) {\n            if st.phase is .ClientHello { on_client_hello(mut st, msg)? } else { on_client_finished(mut st, msg)? }\n        }\n    }\n}",
+      "path": "bquic/pkg/bquic/tls/server.blood",
+      "sha256": "4ca962044e60aba31802f1db56cf7240a2793da563700721163f9239da40a85a"
+    },
+    "onMeow": {
+      "original": "func (b *locoBackend) onMeow(src key.NodePublic, discoPub key.DiscoPublic) bool {\n\tb.logf(\"got meow from %v\", src.String())\n\tb.mu.Lock()\n\tdefer b.mu.Unlock()\n\tif _, ok := b.clients[src]; ok {\n\t\treturn true\n\t}\n\tif b.allowClient != nil {\n\t\tif b.pendingAllow[src] {\n\t\t\t// An earlier meow from src is still waiting on the\n\t\t\t// hook. Drop this one; src retries once a second.\n\t\t\treturn false\n\t\t}\n\t\t// Ask the hook with b.mu released: it may block, and it may\n\t\t// call Server methods that take b.mu. pendingAllow keeps a\n\t\t// second meow from src from racing us to add the client.\n\t\tmak.Set(&b.pendingAllow, src, true)\n\t\tb.mu.Unlock()\n\t\tallowed := b.allowClient(src)\n\t\tb.mu.Lock()\n\t\tdelete(b.pendingAllow, src)\n\t\tif !allowed {\n\t\t\tb.logf(\"ignoring meow from %v: rejected by AllowClient\", src.String())\n\t\t\treturn false\n\t\t}\n\t}\n",
+      "path": "tailcat/tailcat.go",
+      "sha256": "a5a4be19dfd3fc15e65fa4578ab5ddf76742e95b61f8b72c49c02f45e09407b6"
+    },
+    "tls/handshake/hs_check_finished": {
+      "path": "blood/pkg/tls/handshake.blood",
+      "sha256": "738c04d4b2ecc837f3ba456e0ffce765d301ff665f59c43b5a1437787eb164a5"
+    },
+    "tls/handshake/wire/hs_on_finished_inner": {
+      "original": "priv fn hs_on_finished_inner(mut fl: Flight, leaf: Leaf, msg: [u8], trailing: bool) -> PeerInfo fails { RuleBroken } {\n    // A leaf no CertificateVerify was checked under never proved its key (\u00a74.4.3).\n    let scheme: SigScheme = leaf.scheme ?? fail RuleBroken { rule: .UnexpectedMessage }\n    hs_check_finished(fl.transcript, fl.server_secret, msg)?\n    if trailing { fail RuleBroken { rule: Rule.KeyBoundary } }\n    fl.transcript.update(msg)\n    let alpn: Option<str> = match fl.alpn {\n        .Some(idx) => try { Option.Some(fl.cfg.alpn.swap_remove(idx)?) } catch { NotFound {} => Option.None }\n        .None => Option.None\n    }\n    fl.alpn = Option.None\n    PeerInfo { suite: fl.suite, group: fl.group, scheme, alpn, chain_len: leaf.chain_len, not_after: leaf.not_after }\n}",
+      "path": "blood/pkg/tls/handshake/wire.blood",
+      "sha256": "9b72ab9aa8a4105e94a876a792be1cf19ebae8db21c84375c137803b4b2995ad"
+    },
+    "verify_server_cert": {
+      "original": "    fn verify_server_cert(\n        &self,\n        end_entity: &Certificate,\n        intermediates: &[Certificate],\n        server_name: &rustls::pki_types::ServerName,\n        _ocsp_response: &[u8],\n        _now: rustls::pki_types::UnixTime,\n    ) -> Result<ServerCertVerified, rustls::Error> {\n        let rustls::pki_types::ServerName::DnsName(dns_name) = server_name else {\n            return Err(rustls::Error::UnsupportedNameType);\n        };\n        let Some(remote_peer_id) = super::name::decode(dns_name.as_ref()) else {\n            return Err(rustls::Error::InvalidCertificate(\n                CertificateError::NotValidForName,\n            ));\n        };\n\n        if !intermediates.is_empty() {\n            return Err(rustls::Error::InvalidCertificate(\n                CertificateError::UnknownIssuer,\n            ));\n        }\n\n        let end_entity_as_spki = SubjectPublicKeyInfoDer::from(end_entity.as_ref());\n        let remote_public_spki = rustls::sign::public_key_to_spki(\n            &webpki_types::alg_id::ED25519,\n            remote_peer_id.as_bytes(),\n        );\n\n        // This effectively checks that the `end_entity_as_spki` bytes have the expected\n        // (constant) 12 byte prefix (consisting of the Ed25519 public key ASN.1 object\n        // identifier, some ASN.1 DER encoding bytes signaling that this is a SPKI and\n        // consists of the object identifier and a bit sequence, a zero byte indicating\n        // that the bit sequence is padded with 0 additional bits) matches, as well as\n        // the public key bytes match the `remote_peer_id` public key bytes.\n        if remote_public_spki != end_entity_as_spki {\n            return Err(rustls::Error::InvalidCertificate(\n                CertificateError::UnknownIssuer,\n            ));\n        }\n\n        Ok(ServerCertVerified::assertion())\n    }",
+      "path": "iroh-1.7.0/src/tls/verifier.rs",
+      "sha256": "255be6eee05a954c750761bb709d625fc1b9d1ed764780bbe57dee22851ef2bb"
+    }
+  },
+  "level": "pub enum Level { Initial, Handshake, OneRtt }",
+  "revisions": {
+    "blood": "anomalyco/blood@f3fc22cb0beab5bef698feaf274a7d472deb61af",
+    "bquic": "deepso7/bquic@fe89e48440800beaf375b17074bf560dd1ab2761",
+    "iroh-1.7.0": "n0-computer/iroh@21eba9a79aacee3542db5ca2e820c8414e36f26f",
+    "tailcat": "tailscale/tailcat@b9491c13c63925af4119aca70bd21b1691ff3d5b",
+    "tailscale": "tailscale/tailscale@6a92f86aceb2"
+  },
+  "widths": {
+    "Disco": 32,
+    "Node": 32
+  }
+}

@@ -1,0 +1,93 @@
+# Suite  scope  primary package  target names (vproof prefix omitted)
+# I = extracted implementation, P = projection, M = model, R = reference, S = standard library
+access I quick padded_room
+access I sync Packed.is_at_end
+access P quick may_hold
+backup I actlog lengths
+concurrent I ui_app may_run
+concurrent M ui_app occupancy
+crypto I totp bits_of
+crypto I emergency capital
+crypto I passkey check_hash
+crypto P passkey check_id
+crypto I sshroot ident is_control
+crypto I ui_keys Move.uses_new
+crypto I pairing Purpose.from_u8 Purpose.to_u8
+decode I mlkem decompress
+der I net/tls tls.der_bool tls.der_context tls.der_item_in tls.der_item_shape_ok tls.der_null tls.DerReader.done tls.DerReader.enter tls.DerReader.finish tls.DerReader.new tls.DerReader.over tls.DerReader.peek tls.der_universal_ok
+expiry P ui_app Model.looks_on
+extra I cosign is_cosigner
+extra I ui_app third
+framing P xchacha open_size seal_size
+hexcodec I shares digit
+hexcodec I p384 sign_mask
+history P pairing receive_step send_step
+host_byte I net/derp host_byte
+isolation P ui_app protected_step
+keytags I keys Error.tag
+mirror P ui_app counted displayed emitted
+mirror P mac/blood-ffi copyable
+mirror M ui_app consistent
+network I net/iroh/node app_kind
+network I net/iroh/quic binders_len body_of check_data_end check_range initial_window is_worth_raising left max_body_len may_carry message_frame_limit min_window smaller_size varint_len
+network I net/libtailcat digit is_word
+network I net/wireguard is_due
+network I net/tcaddr lower
+network I net/nacl made
+network P net/tailcat relay_limit
+no_room I actlog no_room
+packet I net/iroh/quic packet_number_len
+pairtext I pairing is_white_space
+policy I quick inked
+policy I vault is_control is_cosigner
+policy I mac/blood-ffi later
+projected P vault is_live
+projected P ui_app Open.there opened Soft.may
+sealed_len I vaults sealed_len
+storage M ui_app ack_implies_recovery epoch_step recover
+storage P ui_app ack fold_slot installed prefer_disk saved
+threshold P unlock valid_partial sufficient
+threshold M unlock advance
+time S std std.u64.checked_add std.u64.saturating_add
+time I net/wireguard wireguard_after
+time I sync later
+time I merge after
+tls I net/tls tls.RecordKind.from_code tls.sealed_len
+token_byte I net/derp token_byte
+universal_crypto I mlkem compress
+vulti I net/iroh/quic aes_schedule_len
+vulti I ui_app due
+vulti I emergency is_key_id
+vulti I net/wireguard since
+wide I cosign is_cosigner
+wide I ui_app valid_id
+gf256 I totp gf_mul gf_inv
+gf256 R totp rust_mul rust_inv
+truncation P totp truncate
+widecodec I mlkem compress decompress
+ids P shares word offset mask
+ids M shares present admit
+handshake P net/iroh/quic client_finished client_level expects iroh_pin quic_connect quic_release quic_slot reading_level server_expects server_finished
+handshake R net/iroh/quic rust_pin
+handshake M net/iroh/quic server_dispatch_parity
+handshake P net/tls tls_peer tls_verdict
+handshake R net/tls old_tls_peer
+handshake P net/tailcat tailcat_hello tailcat_welcome
+handshake R net/tailcat go_hello
+formation P ui_app assigned create_ready guest_key guest_peer guest_share host_share one_device_agreement other_id ready
+combining P merge algorithm birth compact_read field_missing include_version keep_stamp merge_needed replace_field winner
+restore P actlog advance blob_accepted blob_entry no_trailer partition preamble same_keys
+restore P ui_app changed due_backup
+credentials P emergency body_size hidden_format opened_size restore_order root_check seal_code share_id wire_gate wire_size
+credentials P ui_app phrase_gate
+rotation P ui_app answer answer_step ask_since decoy_confirm expire_request pending previous_share unconfirmed
+records P vault authored cached cosigner_piece local_envelope persistable public_matches public_same quick_code record tombstone
+records I vault is_cosigner
+admission P vault create decoy_create unlock restore
+admission P actlog backup_header
+chacha_port P xchacha quarters
+pair_port P pairing port_purpose port_role port_code port_seal port_open port_next port_response port_auth port_complete port_offer_wire port_reply_wire port_finish_wire der_width
+pair_port R pairing rust_purpose rust_role rust_code rust_seal rust_open rust_next rust_response rust_auth rust_complete rust_offer_wire rust_reply_wire rust_finish_wire
+pair_port P unlock port_begin port_partial port_final port_contribute
+pair_port R unlock rust_begin rust_partial rust_final rust_contribute
+rounding P mldsa power_high power_low rounded mask high low

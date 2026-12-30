@@ -1,0 +1,17 @@
+namespace vproof
+priv fn comp_pre(x: u64, d: u64) -> bool { x < 3329 && (d == 5 || d == 11) }
+priv fn comp_post(x: u64, d: u64, ret: u64) -> bool {
+    if d == 5 { ret == ((x * 32 + 1664) / 3329) % 32 }
+    else { ret == ((x * 2048 + 1664) / 3329) % 2048 }
+}
+@derive(Copy)
+@verify.Contract(target: compress, pre: comp_pre, post: comp_post, total: true)
+priv struct CompressSpec {}
+priv fn decomp_pre(y: u64, d: u64) -> bool { (d == 5 && y < 32) || (d == 11 && y < 2048) }
+priv fn decomp_post(y: u64, d: u64, ret: u64) -> bool {
+    if d == 5 { ret == (3329 * y + 16) / 32 }
+    else { ret == (3329 * y + 1024) / 2048 }
+}
+@derive(Copy)
+@verify.Contract(target: decompress, pre: decomp_pre, post: decomp_post, total: true)
+priv struct DecompSpec {}

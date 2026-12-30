@@ -1,5 +1,7 @@
 """Extract the selected pure definitions, retaining the source except namespace qualification."""
 from pathlib import Path
+import json
+reference=json.loads((Path(__file__).resolve().parents[2]/"reference/vulti.json").read_text())["post"]
 import sys
 
 root, out = map(Path,sys.argv[1:3])
@@ -42,11 +44,11 @@ priv struct {name.title().replace('_','')}Spec {{}}
 ''')
 if group=='policy':
     take('blood/vault/session.blood','fn is_cosigner(')
-    contract('is_cosigner','id: u8','bool','ret == (id > 5 && id < 16)')
+    contract('is_cosigner','id: u8','bool',reference['is_cosigner'])
     take('mac/blood-ffi/sharing.blood','fn later(')
     contract('later','a: u64, x: bool, b: u64, y: bool','bool','if a == b { ret == (x && !y) } else { ret == (b < a) }')
     take('blood/vault/labels.blood','fn is_control(')
-    contract('is_control','c: u32','bool','ret == !(c >= 160 || (c > 31 && c <= 126))')
+    contract('is_control','c: u32','bool',reference['vault_control'])
     take('blood/quick/sites.blood','fn inked(')
     contract('inked','b: u8','bool','ret == (b >= 33 && b <= 126)')
 elif group=='projected':
@@ -79,7 +81,7 @@ elif group=='projected':
             original=line
         assert line==original
     body.append(original)
-    contract('is_live','e: Entry','bool','if ret { e.deleted == false && e.retired_at == 0 } else { e.deleted == true || e.retired_at > 0 }')
+    contract('is_live','e: Entry','bool',reference['is_live'])
 elif group=='keytags':
     take('blood/keys/keys.blood','@derive(Copy, Eq, Show) pub enum Error','pub fn Error.tag(')
     contract('Error.tag','e: Error','u8','ret >= 1 && ret <= 7')
@@ -87,17 +89,13 @@ elif group=='backup':
     take('blood/actlog/error.blood','@derive(Copy, Eq, Show) pub enum Error')
     take('blood/actlog/backup.blood','pub const MAX_HEADER:', 'pub const MAX_PUBLIC:', 'pub fn lengths(')
     body[-1]=body[-1].replace('actlog.Error','Error')
-    contract('lengths','public: u64, sealed: u64','Result<(u32, u32), Error>','''let ok = public < 4097 && sealed > 63 && sealed < 268435457
-    match ret {
-        .Ok(p) => ok && p.0.to_u64() == public && p.1.to_u64() == public + sealed + 4
-        .Err(e) => !ok && (e is .Malformed)
-    }''')
+    contract('lengths','public: u64, sealed: u64','Result<(u32, u32), Error>',reference['lengths'])
 elif group=='wide':
     take('blood/cosign/cosign.blood','pub const FIRST:', 'pub const LAST:', 'pub fn is_cosigner(')
     take('blood/ui_app/core/cosigners.blood','fn valid_id(')
     body[-1]=body[-1].replace('cosign.is_cosigner','is_cosigner')
-    contract('is_cosigner','id: u8','bool','ret == (id > 5 && id < 16)')
-    contract('valid_id','id: u64','bool','ret == (id > 5 && id < 16)')
+    contract('is_cosigner','id: u8','bool',reference['is_cosigner'])
+    contract('valid_id','id: u64','bool',reference['is_cosigner'])
 else:
     raise ValueError(group)
 (pkg/'body.blood').write_text('\n'.join(body)+'\n')

@@ -1,0 +1,125 @@
+namespace vproof
+priv fn reading_level_post(phase: Phase, ret: Level) -> bool {
+    if phase is .ServerHello { ret is .Initial } else if phase is .Failed(_) { ret is .Initial } else if phase is .Complete { ret is .OneRtt } else { ret is .Handshake }
+}
+@derive(Copy)
+@verify.Contract(target: reading_level, post: reading_level_post, total: true)
+priv struct ReadingLevelSpec {}
+
+priv fn client_level_post(phase: ServerPhase, ret: Level) -> bool {
+    if phase is .ClientHello { ret is .Initial } else if phase is .Failed(_) { ret is .Initial } else if phase is .Complete { ret is .OneRtt } else { ret is .Handshake }
+}
+@derive(Copy)
+@verify.Contract(target: client_level, post: client_level_post, total: true)
+priv struct ClientLevelSpec {}
+
+priv fn expects_post(st: State, ty: u8, ret: bool) -> bool {
+    if st.phase is .ServerHello { ret == (ty == 2) }
+    else if st.phase is .EncryptedExtensions { ret == (ty == 8) }
+    else if st.phase is .Certificate {
+        if ty == 11 { ret == true } else if ty == 13 { ret != st.certificate_requested } else { ret == false }
+    } else if st.phase is .CertificateVerify { ret == (ty == 15) }
+    else if st.phase is .Finished { ret == (ty == 20) }
+    else if st.phase is .Complete { ret == (ty == 4) } else { ret == false }
+}
+@derive(Copy)
+@verify.Contract(target: expects, post: expects_post, total: true)
+priv struct ExpectsSpec {}
+
+priv fn server_expects_post(phase: ServerPhase, ty: u8, ret: bool) -> bool {
+    if phase is .ClientHello { ret == (ty == 1) }
+    else if phase is .ClientKey { ret == (ty == 11) }
+    else if phase is .ClientProof(_) { ret == (ty == 15) }
+    else if phase is .Finished { ret == (ty == 20) } else { ret == false }
+}
+@derive(Copy)
+@verify.Contract(target: server_expects, post: server_expects_post, total: true)
+priv struct ServerExpectsSpec {}
+
+priv fn iroh_pin_post(single: bool, length: u64, prefix_ok: bool, empty: bool, different: bool, ret: bool) -> bool {
+    if single && length == 44 && prefix_ok && !empty && !different { ret == true } else { ret == false }
+}
+@derive(Copy)
+@verify.Contract(target: iroh_pin, post: iroh_pin_post, total: true)
+priv struct IrohPinSpec {}
+
+priv fn server_finished_post(length: u64, expected: u64, matches: bool, ret: bool) -> bool {
+    if length == expected && matches { ret == true } else { ret == false }
+}
+@derive(Copy)
+@verify.Contract(target: server_finished, post: server_finished_post, total: true)
+priv struct ServerFinishedSpec {}
+
+priv fn hash_bound(length: u64, hash_len: u64, matches: bool, rest_ok: bool, leaf: bool, params: bool, scheme: bool, resumed: bool) -> bool { hash_len <= 64 }
+priv fn client_finished_post(length: u64, hash_len: u64, matches: bool, rest_ok: bool, leaf: bool, params: bool, scheme: bool, resumed: bool, ret: bool) -> bool {
+    if length == hash_len + 4 && matches && rest_ok && leaf && params && (scheme || resumed) { ret == true } else { ret == false }
+}
+@derive(Copy)
+@verify.Contract(target: client_finished, pre: hash_bound, post: client_finished_post, total: true)
+priv struct ClientFinishedSpec {}
+
+priv fn quic_connect_post(connected: u64, complete: bool, accepted: bool, ret: u64) -> bool {
+    if complete && accepted { ret == 1 } else { ret == connected }
+}
+@derive(Copy)
+@verify.Contract(target: quic_connect, post: quic_connect_post, total: true)
+priv struct QuicConnectSpec {}
+
+priv fn quic_slot_post(slot: u64, complete: bool, ret: u64) -> bool {
+    if complete { ret == 0 } else { ret == slot }
+}
+@derive(Copy)
+@verify.Contract(target: quic_slot, post: quic_slot_post, total: true)
+priv struct QuicSlotSpec {}
+
+priv fn quic_release_post(slot: u64, complete: bool, ret: bool) -> bool {
+    if complete { ret == (slot == 1) } else { ret == false }
+}
+@derive(Copy)
+@verify.Contract(target: quic_release, post: quic_release_post, total: true)
+priv struct QuicReleaseSpec {}
+
+priv fn tls_peer_post(scheme: bool, matches: bool, trailing: bool, ret: bool) -> bool {
+    if scheme && matches && !trailing { ret == true } else { ret == false }
+}
+@derive(Copy)
+@verify.Contract(target: tls_peer, post: tls_peer_post, total: true)
+priv struct TlsPeerSpec {}
+
+priv fn tls_verdict_post(phase: u64, yes: bool, ret: u64) -> bool {
+    if phase == 1 { if yes { ret == 2 } else { ret == 0 } } else { ret == phase }
+}
+@derive(Copy)
+@verify.Contract(target: tls_verdict, post: tls_verdict_post, total: true)
+priv struct TlsVerdictSpec {}
+
+priv fn tailcat_hello_post(length: u64, zero_key: bool, entries: u64, listed: bool, ret: bool) -> bool {
+    if length >= 69 && !zero_key && (entries == 0 || listed) { ret == true } else { ret == false }
+}
+@derive(Copy)
+@verify.Contract(target: tailcat_hello, post: tailcat_hello_post, total: true)
+priv struct TailcatHelloSpec {}
+
+priv fn tailcat_welcome_post(known: bool, count: u64, place: bool, made: bool, ret: bool) -> bool {
+    if known || ((count < 256 || place) && made) { ret == true } else { ret == false }
+}
+@derive(Copy)
+@verify.Contract(target: tailcat_welcome, post: tailcat_welcome_post, total: true)
+priv struct TailcatWelcomeSpec {}
+
+priv fn dispatch_post(phase: OldPhase, ty: u8, ret: bool) -> bool { ret == true }
+@derive(Copy)
+@verify.Contract(target: server_dispatch_parity, post: dispatch_post, total: true)
+priv struct DispatchParitySpec {}
+
+@derive(Copy)
+@verify.Contract(target: go_hello, post: tailcat_hello_post, total: true)
+priv struct GoHelloSpec {}
+
+@derive(Copy)
+@verify.Contract(target: old_tls_peer, post: tls_peer_post, total: true)
+priv struct OldPeerSpec {}
+
+@derive(Copy)
+@verify.Contract(target: rust_pin, post: iroh_pin_post, total: true)
+priv struct RustPinSpec {}

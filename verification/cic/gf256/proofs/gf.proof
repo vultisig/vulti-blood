@@ -1,0 +1,76 @@
+lemma vproof.select :
+    (forall u : Nat, forall bit : Nat, (Nat.le u 255) -> (Nat.le bit 1) ->
+        ((Nat.land u (Nat.mod (Nat.sub (Nat.add 0 256) (Nat.mod bit 256)) 256)) = (Nat.mul u bit))) := {
+    intro u bit hu hb;
+    cases test : (Nat.ble bit 0) {
+        true => {
+            have eq : (bit = 0) := { omega };
+            rw [eq]; exact (Blood.Arith.nat_land_zero u)
+        },
+        false => {
+            have eq : (bit = 1) := { omega };
+            have fits : (Nat.lt u (Nat.pow 2 8)) := { omega };
+            have one : ((Nat.mul u 1) = u) := { omega };
+            rw [eq, one]; exact (Blood.Arith.nat_land_all_ones u 8 fits)
+        }
+    }
+}
+
+loop vproof.gf_mul 1 [2,3,4,7]
+inv (fun a : Nat => fun b : Nat => fun x : Nat => fun y : Nat => fun p : Nat => fun i : Nat =>
+    ((Nat.le i 8) && (forall k : Nat, ((Nat.add i k) = 8) ->
+        (Specs.vproof.gf_mul.post a b
+            (Nat.rec.{1}
+                (fun n : Nat => (forall u : Nat, forall v : Nat, forall w : Nat, Nat))
+                (fun u : Nat => fun v : Nat => fun w : Nat => w)
+                (fun n : Nat => fun f : (forall u : Nat, forall v : Nat, forall w : Nat, Nat) =>
+                 fun u : Nat => fun v : Nat => fun w : Nat =>
+                    (f (Nat.xor (Nat.mod (Nat.mul u 2) 256) (Nat.mul 27 (Nat.div u 128)))
+                       (Nat.div v 2)
+                       (Nat.xor w (Nat.mul u (Nat.mod v 2)))))
+                k x y p)))))
+decreases (fun a : Nat => fun b : Nat => fun x : Nat => fun y : Nat => fun p : Nat => fun i : Nat => (Nat.sub 8 i))
+
+goal vproof.gf_mul.loop_bb1_init_0 {
+    intro a ha b hb pre;
+    split { omega; intro k eq; have steps : (k = 8) := { omega }; rw [steps]; rfl }
+}
+
+goal vproof.gf_mul.loop_bb1_preserved_5 {
+    intro a ha b hb pre s8 h8 s9 h9 i hi p hp tmp ht x hx y hy inv br add r7 l1 r1;
+    cases inv { intro bound later =>
+        split { omega; intro k eq;
+            have more : ((Nat.add i (Nat.succ k)) = 8) := { omega };
+            have lo : ((Nat.land y 1) = (Nat.mod y 2)) := { exact (Blood.Arith.nat_land_mask y 1) };
+            have top : ((Nat.shiftRight x 7) = (Nat.div x 128)) := { exact (Blood.Arith.nat_shiftRight_eq x 7) };
+            have hiBit : (Nat.le (Nat.div x 128) 1) := { omega };
+            have loBit : (Nat.le (Nat.mod y 2) 1) := { omega };
+            have poly : (Nat.le 27 255) := { omega };
+            have dbl : ((Nat.shiftLeft x 1) = (Nat.mul x 2)) := { exact (Blood.Arith.nat_shiftLeft_eq x 1) };
+            have half : ((Nat.shiftRight y 1) = (Nat.div y 2)) := { exact (Blood.Arith.nat_shiftRight_eq y 1) };
+            rw [lo, top, dbl, half,
+                (Proofs.vproof.select x (Nat.mod y 2) hx loBit),
+                (Proofs.vproof.select 27 (Nat.div x 128) poly hiBit)];
+            exact (later (Nat.succ k) more)
+        }
+    }
+}
+
+goal vproof.gf_mul.loop_bb1_smaller_5 {
+    intro a ha b hb pre s8 h8 s9 h9 i hi p hp tmp ht x hx y hy inv br add r7 l1 r1;
+    have allow : (Nat.lt i 8) := { omega };
+    have finite : ((Blood.Arith.natForallLt 8 (fun n : Nat => (Nat.ble (Nat.succ (Nat.sub 8 (Nat.add n 1))) (Nat.sub 8 n)))) = Bool.true) := { rfl };
+    have smaller : ((Nat.ble (Nat.succ (Nat.sub 8 (Nat.add i 1))) (Nat.sub 8 i)) = Bool.true) := {
+        exact (Blood.Arith.natForallLt_sound 8 (fun n : Nat => (Nat.ble (Nat.succ (Nat.sub 8 (Nat.add n 1))) (Nat.sub 8 n))) finite i allow)
+    };
+    have decrease : (Nat.lt (Nat.sub 8 (Nat.add i 1)) (Nat.sub 8 i)) := { omega };
+    exact decrease
+}
+
+goal vproof.gf_mul.returns {
+    intro a ha b hb pre s8 h8 s9 h9 i hi p hp tmp ht x hx y hy inv br;
+    cases inv { intro bound later =>
+        have done : ((Nat.add i 0) = 8) := { omega };
+        exact (later 0 done)
+    }
+}

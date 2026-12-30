@@ -7,13 +7,10 @@ files that are yours.
 
 ## The reference
 
-Vulti's Rust at the pin: commit `336499a3f89d4d6bc3a84789e0e01a0dee2b19cf`
-of the local clone `/Users/dev/Dev/Vulti/vulti` (branch
-`usage-overflow`: Vulti's main plus the `usage.rs` overflow fix). Read it
-in the worktree `/Users/dev/Dev/Vulti/worktrees/usage-overflow` (read
-only; never edit or build there). A harness crate depends on it as
-
-    vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti", rev = "336499a3f89d4d6bc3a84789e0e01a0dee2b19cf" }
+Use the exact revision recorded in the module's harness Cargo.toml. Read
+the upstream implementation from that Git object. Record any local paths,
+patches and dependency lockfiles used. See [port verification](README.md#port-verification)
+for the reference used by each proof suite.
 
 If what you need from `vulti-core` is not `pub`, do not patch Vulti: copy
 the needed Rust into your harness crate under `src/reference/`, unchanged

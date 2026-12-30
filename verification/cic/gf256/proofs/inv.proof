@@ -1,0 +1,127 @@
+loop vproof.gf_inv 1 [1,2,3]
+inv (fun a : Nat => fun r : Nat => fun x : Nat => fun e : Nat =>
+    (Exists.{1} Nat (fun k : Nat => ((Nat.lt e (Nat.pow 2 k)) &&
+        (Specs.vproof.gf_inv.post a (Nat.rec.{1}
+          (fun i : Nat => (forall u : Nat, forall v : Nat, forall w : Nat, Nat))
+          (fun u : Nat => fun v : Nat => fun w : Nat => u)
+          (fun n : Nat => fun f : (forall u : Nat, forall v : Nat, forall w : Nat, Nat) =>
+           fun u : Nat => fun v : Nat => fun w : Nat =>
+            (Bool.rec.{1} (fun z : Bool => Nat) u
+              (f (Bool.rec.{1} (fun z : Bool => Nat) u (Specs.vproof.product u v) (Nat.beq (Nat.land w 1) 1))
+                 (Specs.vproof.product v v) (Nat.shiftRight w 1))
+              (Nat.ble (Nat.succ 0) w)))
+          k r x e))))))
+decreases (fun a : Nat => fun r : Nat => fun x : Nat => fun e : Nat => e)
+
+goal vproof.gf_inv.loop_bb1_init_0 {
+    intro a ha pre;
+    exists 8; split { omega; rfl }
+}
+
+goal vproof.gf_inv.loop_bb1_smaller_4 {
+    intro a ha pre tmp r hr x hx e he inv positive bit s hs result t ht square shift;
+    have diff : (Nat.lt (Nat.div e 2) e) := { omega };
+    have half : ((Nat.shiftRight e 1) = (Nat.div e 2)) := { exact (Blood.Arith.nat_shiftRight_eq e 1) };
+    rw [half]; exact diff
+}
+
+goal vproof.gf_inv.loop_bb1_preserved_4 {
+    intro a ha pre tmp r hr x hx e he inv positive bit s hs result t ht square shift;
+    cases inv { intro steps both => cases both { intro bound post =>
+        cases steps {
+            zero => { exfalso; omega },
+            succ k => {
+                exists k; split {
+                    have pow : ((Nat.pow 2 (Nat.succ k)) = (Nat.mul (Nat.pow 2 k) 2)) := { rfl };
+                    rw [pow] at bound;
+                    have half : ((Nat.shiftRight e 1) = (Nat.div e 2)) := { exact (Blood.Arith.nat_shiftRight_eq e 1) };
+                    rw [half]; omega;
+                    have step : (Specs.vproof.gf_inv.post a
+                (Bool.rec.{1} (fun z : Bool => Nat) r
+                    (Nat.rec.{1}
+          (fun i : Nat => (forall u : Nat, forall v : Nat, forall w : Nat, Nat))
+          (fun u : Nat => fun v : Nat => fun w : Nat => u)
+          (fun n : Nat => fun f : (forall u : Nat, forall v : Nat, forall w : Nat, Nat) =>
+           fun u : Nat => fun v : Nat => fun w : Nat =>
+            (Bool.rec.{1} (fun z : Bool => Nat) u
+              (f (Bool.rec.{1} (fun z : Bool => Nat) u (Specs.vproof.product u v) (Nat.beq (Nat.land w 1) 1))
+                 (Specs.vproof.product v v) (Nat.shiftRight w 1))
+              (Nat.ble (Nat.succ 0) w)))
+          k (Bool.rec.{1} (fun z : Bool => Nat) r (Specs.vproof.product r x) (Nat.beq (Nat.land e 1) 1))
+                            (Specs.vproof.product x x) (Nat.shiftRight e 1))
+                    (Nat.ble (Nat.succ 0) e))) := { exact post };
+                    rw [positive, bit] at step;
+                    have sq : (t = (Specs.vproof.product x x)) := { exact square };
+                    have mul : (s = (Specs.vproof.product r x)) := { exact result };
+                    rw [sq, mul]; exact step
+                }
+            }
+        }
+    } }
+}
+
+goal vproof.gf_inv.loop_bb1_smaller_7 {
+    intro a ha pre tmp r hr x hx e he inv positive bit t ht square shift;
+    have diff : (Nat.lt (Nat.div e 2) e) := { omega };
+    have half : ((Nat.shiftRight e 1) = (Nat.div e 2)) := { exact (Blood.Arith.nat_shiftRight_eq e 1) };
+    rw [half]; exact diff
+}
+
+goal vproof.gf_inv.loop_bb1_preserved_7 {
+    intro a ha pre tmp r hr x hx e he inv positive bit t ht square shift;
+    cases inv { intro steps both => cases both { intro bound post =>
+        cases steps {
+            zero => { exfalso; omega },
+            succ k => {
+                exists k; split {
+                    have pow : ((Nat.pow 2 (Nat.succ k)) = (Nat.mul (Nat.pow 2 k) 2)) := { rfl };
+                    rw [pow] at bound;
+                    have half : ((Nat.shiftRight e 1) = (Nat.div e 2)) := { exact (Blood.Arith.nat_shiftRight_eq e 1) };
+                    rw [half]; omega;
+                    have step : (Specs.vproof.gf_inv.post a
+                (Bool.rec.{1} (fun z : Bool => Nat) r
+                    (Nat.rec.{1}
+          (fun i : Nat => (forall u : Nat, forall v : Nat, forall w : Nat, Nat))
+          (fun u : Nat => fun v : Nat => fun w : Nat => u)
+          (fun n : Nat => fun f : (forall u : Nat, forall v : Nat, forall w : Nat, Nat) =>
+           fun u : Nat => fun v : Nat => fun w : Nat =>
+            (Bool.rec.{1} (fun z : Bool => Nat) u
+              (f (Bool.rec.{1} (fun z : Bool => Nat) u (Specs.vproof.product u v) (Nat.beq (Nat.land w 1) 1))
+                 (Specs.vproof.product v v) (Nat.shiftRight w 1))
+              (Nat.ble (Nat.succ 0) w)))
+          k (Bool.rec.{1} (fun z : Bool => Nat) r (Specs.vproof.product r x) (Nat.beq (Nat.land e 1) 1))
+                            (Specs.vproof.product x x) (Nat.shiftRight e 1))
+                    (Nat.ble (Nat.succ 0) e))) := { exact post };
+                    rw [positive, bit] at step;
+                    have sq : (t = (Specs.vproof.product x x)) := { exact square };
+                    rw [sq]; exact step
+                }
+            }
+        }
+    } }
+}
+
+goal vproof.gf_inv.returns {
+    intro a ha pre tmp r hr x hx e he inv done;
+    cases inv { intro steps both => cases both { intro bound post =>
+        cases steps {
+            zero => { exact post },
+            succ k => {
+                have step : (Specs.vproof.gf_inv.post a
+                (Bool.rec.{1} (fun z : Bool => Nat) r
+                    (Nat.rec.{1}
+          (fun i : Nat => (forall u : Nat, forall v : Nat, forall w : Nat, Nat))
+          (fun u : Nat => fun v : Nat => fun w : Nat => u)
+          (fun n : Nat => fun f : (forall u : Nat, forall v : Nat, forall w : Nat, Nat) =>
+           fun u : Nat => fun v : Nat => fun w : Nat =>
+            (Bool.rec.{1} (fun z : Bool => Nat) u
+              (f (Bool.rec.{1} (fun z : Bool => Nat) u (Specs.vproof.product u v) (Nat.beq (Nat.land w 1) 1))
+                 (Specs.vproof.product v v) (Nat.shiftRight w 1))
+              (Nat.ble (Nat.succ 0) w)))
+          k (Bool.rec.{1} (fun z : Bool => Nat) r (Specs.vproof.product r x) (Nat.beq (Nat.land e 1) 1))
+                            (Specs.vproof.product x x) (Nat.shiftRight e 1))
+                    (Nat.ble (Nat.succ 0) e))) := { exact post };
+                rw [done] at step; exact step
+            }
+        } } }
+}

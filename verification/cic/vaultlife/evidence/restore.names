@@ -1,0 +1,9 @@
+preamble.verified
+partition.verified
+same_keys.verified
+blob_entry.verified
+advance.verified
+blob_accepted.verified
+no_trailer.verified
+changed.verified
+due_backup.verified

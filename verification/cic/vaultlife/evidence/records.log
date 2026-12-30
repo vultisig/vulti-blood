@@ -1,0 +1,20 @@
+K2 direct-lib [pCIC]: 11 target(s), 470 linked fn(s) (admit=2125ms select=9ms inspect=416ms link=110ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+PROVED vproof.authored [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=2233 taint=public time=6446us
+PROVED vproof.cached [pCIC total]: goals=9/9 paths=9 traps=0 safety=0 steps=10897 taint=public time=42627us
+PROVED vproof.cosigner_piece [pCIC total]: goals=10/10 paths=9 traps=0 safety=0 steps=7558 taint=public time=50683us
+PROVED vproof.is_cosigner [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=18312 taint=public time=73179us
+PROVED vproof.local_envelope [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=35785 taint=public time=131864us
+PROVED vproof.persistable [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=12920 taint=public time=50253us
+PROVED vproof.public_matches [pCIC total]: goals=27/27 paths=27 traps=0 safety=0 steps=9446 taint=public time=33923us
+PROVED vproof.public_same [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=2063 taint=public time=6548us
+PROVED vproof.quick_code [pCIC total]: goals=24/24 paths=24 traps=0 safety=0 steps=18491 taint=public time=82270us
+PROVED vproof.record [pCIC total]: goals=8/8 paths=8 traps=0 safety=0 steps=7159 taint=public time=32106us
+PROVED vproof.tombstone [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=2576 taint=public time=16090us
+MODULAR_CLOSURE ok (1 callee edge(s), all proved in this run)
+BOUNDARY ok=true headlines=110 spec_consts=33 contract_consts=110 axioms=[Classical.choice, Quot.sound, propext] time=9ms
+VC_LOCK root=d441193e1273856b535f75203d85526dc28447307934e48a8a0487c8f7d6a497 receipts=99 theorems=0 prove_total=3883ms
+SPEC_LOCK root=23f4c3315994733b7fbf556266177b4dd4d7de79a96b40b9162b27763e3a12e8 spec_consts=33
+  wrote spec lock -> records.spec.lock
+  wrote .bproof (1514278 B) -> records.bproof

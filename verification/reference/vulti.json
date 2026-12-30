@@ -1,0 +1,30 @@
+{
+  "oracle_stdout_sha256": "34f0fc6aab23a04d1dbd541486e809b0e0ef905ed3112186cd8547034780eb78",
+  "post": {
+    "bits_of": "if l > 64 && l < 91 { ret == l - 65 } else if l > 49 && l < 56 { ret == l - 50 + 26 } else { ret == 255 }",
+    "check_hash": "match ret { .Ok(_) => h.len() == 32, .Err(e) => match e { .BadPasskey => h.len() != 32, _ => false } }",
+    "check_id": "match ret { .Ok(_) => p.credential_id.len() > 0 && p.credential_id.len() <= 1023, .Err(e) => match e { .BadPasskey => p.credential_id.len() == 0 || p.credential_id.len() > 1023, _ => false } }",
+    "decode": "match ret { .Ok(p) => match p { .Pair => v == 1, .Unlock => v == 2, .Reshare => v == 3, .Share => v == 4, .Sync => v == 5, .Cosign => v == 6 }, .Err(e) => match e { .Malformed => v != 1 && v != 2 && v != 3 && v != 4 && v != 5 && v != 6, _ => false } }",
+    "encode": "match p { .Pair => ret == 1, .Unlock => ret == 2, .Reshare => ret == 3, .Share => ret == 4, .Sync => ret == 5, .Cosign => ret == 6 }",
+    "is_cosigner": "ret == (id > 5 && id < 16)",
+    "is_key_id": "ret == (id >= 4 && id < 6)",
+    "is_live": "if ret { e.deleted == false && e.retired_at == 0 } else { e.deleted == true || e.retired_at > 0 }",
+    "lengths": "let ok = public < 4097 && sealed > 63 && sealed < 268435457\n    match ret {\n        .Ok(p) => ok && p.0.to_u64() == public && p.1.to_u64() == public + sealed + 4\n        .Err(e) => !ok && (e is .Malformed)\n    }",
+    "may_hold": "match t { .None => ret == false, .Some(x) => if ret { x.piece > 0 || x.alone == true } else { x.piece == 0 && x.alone == false } }",
+    "ssh_control": "ret == (c <= 31 || (c > 126 && c <= 159))",
+    "vault_control": "ret == !(c >= 160 || (c > 31 && c <= 126))"
+  },
+  "revision": "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8",
+  "source_sha256": {
+    "backup": "b827b9824f378cea00d771cefef8397182865dcd11bda3eebcf8d8e3a115339b",
+    "cosign": "c0728f55b141f617b3a7d90bf3d21da502ea45265cbd23675efd8a1846f140b6",
+    "emergency": "9f8b61a620a965265daa9e395f26ba98e7fac8bf66041eb38814835f39a8da2f",
+    "group": "860f1be9d22074127746ba1fd09029c445f1ff02b3196ab51232ab60e5139a4b",
+    "pairing": "8144ee4abb71b3774be188cdd0e0224a2a8a07f6f6792e82080db059b7925c19",
+    "passkey": "a7e0f9c3323a5e19063c50e807a9512e4993ca002abd959798e8ad6989d68b94",
+    "quick": "2bdf233c3d0a6677ea83bdda1a5ea543f8693500e06ae9f7279b6eb0603dd9f6",
+    "ssh": "59e704710284f162d8413da443371da9f03204a0d45ba1d7d93a50ba57e9ccd5",
+    "totp": "f6dc8461f14cf4b3f7a19bf1d08bf66627345a89419a2a7670928bbac8ed99c0",
+    "vault": "36037eb209e80830e908b8fdcfb85c5bdd9756bc9e1ee8ab08c318bb944b1010"
+  }
+}

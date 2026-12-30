@@ -1,0 +1,17 @@
+K2 direct-lib [pCIC]: 4 target(s), 463 linked fn(s) (admit=2893ms select=10ms inspect=711ms link=127ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 5 file(s) (20 goal(s), 1 lemma(s), 2 theorem(s), 4 loop(s))
+LEMMA vproof.select: steps=16809 axioms=3
+PROVED vproof.gf_inv [pCIC total]: goals=11/11 paths=1 traps=0 safety=2 steps=209520 taint=public time=1288985us
+PROVED vproof.gf_mul [pCIC total]: goals=8/8 paths=1 traps=0 safety=4 steps=190411 taint=public time=1012638us
+PROVED vproof.rust_inv [pCIC total]: goals=11/11 paths=1 traps=0 safety=2 steps=209520 taint=public time=1090669us
+PROVED vproof.rust_mul [pCIC total]: goals=8/8 paths=1 traps=0 safety=4 steps=190411 taint=public time=862298us
+THEOREM vproof.mul_agrees: steps=263 axioms=1
+THEOREM vproof.inv_agrees: steps=303 axioms=1
+MODULAR_CLOSURE ok (2 callee edge(s), all proved in this run)
+BOUNDARY ok=true headlines=44 spec_consts=13 contract_consts=44 axioms=[Classical.choice, Quot.sound, propext] time=11ms
+VC_LOCK root=0a4a9dc3a8363c4f04483f87ab3a9e6b11c6f0fd7566d964acab6b19f52e181a receipts=41 theorems=2 prove_total=9560ms
+SPEC_LOCK root=673154b4231808d2c937c365b6cfd0267ad4106898d59b3e2d18b81ae2a88e1d spec_consts=13
+  wrote spec lock -> gf256.spec.lock
+  wrote .bproof (1508237 B) -> gf256.bproof

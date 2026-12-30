@@ -13,6 +13,10 @@ echo "Proof build $dir"
 git -C "$BLOOD_SRC" archive "$rev" > "$dir/source.tar"
 tar -xf "$dir/source.tar" -C "$dir"
 root=$(cd "$root" && pwd)
+export VULTI_ROOT="$root"
+if [ "${1:-}" != "--replay" ]; then
+    sh "$here/../reference/transport.sh"
+fi
 cd "$dir"
 export BLOOD_STD_STORE=0
 ulimit -s 65520 || true
@@ -24,11 +28,18 @@ areas() {
 }
 if [ "${1:-}" = "--replay" ]; then
     areas --replay
+    for area in gf256 truncation handshake vaultlife chacha_port pair_port; do sh "$here/$area/run.sh" "$dir" "$root" --replay; done
+    sh "$here/rounding/run.sh" "$dir" "$root" --replay
     for cert in "$here"/evidence/*.bproof; do
         "$here/check.sh" "$dir/recheck" "$here/evidence" "$(basename "$cert" .bproof)"
     done
     exit
 fi
+python3 -B "$here/../reference/oracle.py"
+(
+    unset BLOOD_STD_STORE
+    python3 -B "$here/../reference/compare.py"
+)
 # Patch the producer only. The independent checker above is unmodified.
 patch -s -p1 <"$here/toolchain/path-budget.patch"
 blood build --dev blood.drive.main -o "$dir/prover"
@@ -95,3 +106,8 @@ areas
 patch -s -p1 <"$here/toolchain/contradiction.patch"
 blood build --dev blood.drive.main -o "$dir/prover"
 for suite in concurrent isolation threshold; do staged "$suite"; done
+for area in gf256 truncation handshake vaultlife chacha_port pair_port; do sh "$here/$area/run.sh" "$dir" "$root"; done
+patch -s -p1 <"$here/toolchain/mask-bound.patch"
+blood build --dev blood.drive.main -o "$dir/prover"
+for suite in ids widecodec; do staged "$suite"; done
+sh "$here/rounding/run.sh" "$dir" "$root"

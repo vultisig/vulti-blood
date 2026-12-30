@@ -1,0 +1,30 @@
+lemma vproof.ceiling :
+    (forall a : Nat, ((Nat.div (Nat.add (Nat.div (Nat.add a 127) 128) 2045) 4092) = (Nat.div (Nat.add a 261887) 523776))) := {
+    intro a;
+    omega
+}
+lemma vproof.product :
+    (forall t : Nat, (Nat.le t 65472) -> ((Nat.div (Nat.add (Nat.mul t 1025) 2097152) 4194304) = (Nat.div (Nat.add t 2045) 4092))) := {
+    intro t limit;
+    omega
+}
+goal vproof.rounded.returns {
+    intro a bound pre;
+    intros;
+    have small : (Nat.le (Nat.div (Nat.add a 127) 128) 65472) := { omega };
+    rw [(Proofs.vproof.product (Nat.div (Nat.add a 127) 128) small), (Proofs.vproof.ceiling a)];
+    split { omega; rfl }
+}
+lemma vproof.mask_mod :
+    (forall n : Nat, ((Nat.land n 15) = (Nat.mod n 16))) := {
+    intro n;
+    have power : ((Nat.pow 2 4) = 16) := { rfl };
+    have value : ((Nat.land n (Nat.sub (Nat.pow 2 4) 1)) = (Nat.mod n (Nat.pow 2 4))) := { exact (Blood.Arith.nat_land_mask n 4) };
+    rw [power] at value;
+    exact value
+}
+goal vproof.mask.returns {
+    intro a bound pre;
+    rw [(Proofs.vproof.mask_mod a)];
+    rfl
+}

@@ -1,0 +1,93 @@
+loop vproof.truncate 1 [4,7]
+inv (fun mac : (List.{0} Nat) => fun digits : Nat => fun modulus : Nat => fun i : Nat =>
+    ((Nat.le i digits) && ((modulus = (Nat.pow 10 i)) && (Nat.le 1 modulus))))
+decreases (fun mac : (List.{0} Nat) => fun digits : Nat => fun modulus : Nat => fun i : Nat => (Nat.sub 8 i))
+
+goal vproof.truncate.in_bounds_bb0_i10_2 {
+    intro mac max digits hd pre sub idx last;
+    cases pre { intro ranges widths => cases ranges { intro lens digitLimit => cases lens { intro minimum maximum =>
+        have offset : (Nat.le (Nat.land (Blood.Core.listGetD mac (Nat.sub (Blood.Core.listLen.{0} Nat mac) 1)) 15) 15) := {
+            exact (Blood.Arith.nat_land_le_right (Blood.Core.listGetD mac (Nat.sub (Blood.Core.listLen.{0} Nat mac) 1)) 15)
+        };
+        omega
+    } } }
+}
+
+goal vproof.truncate.in_bounds_bb0_i18_5 {
+    intro mac max digits hd pre sub idx last idx0 elem0 shift0 add0;
+    cases pre { intro ranges widths => cases ranges { intro lens digitLimit => cases lens { intro minimum maximum =>
+        have offset : (Nat.le (Nat.land (Blood.Core.listGetD mac (Nat.sub (Blood.Core.listLen.{0} Nat mac) 1)) 15) 15) := {
+            exact (Blood.Arith.nat_land_le_right (Blood.Core.listGetD mac (Nat.sub (Blood.Core.listLen.{0} Nat mac) 1)) 15)
+        };
+        omega
+    } } }
+}
+
+goal vproof.truncate.in_bounds_bb0_i26_8 {
+    intro mac max digits hd pre sub idx last idx0 elem0 shift0 add0 idx1 elem1 shift1 add1;
+    cases pre { intro ranges widths => cases ranges { intro lens digitLimit => cases lens { intro minimum maximum =>
+        have offset : (Nat.le (Nat.land (Blood.Core.listGetD mac (Nat.sub (Blood.Core.listLen.{0} Nat mac) 1)) 15) 15) := {
+            exact (Blood.Arith.nat_land_le_right (Blood.Core.listGetD mac (Nat.sub (Blood.Core.listLen.{0} Nat mac) 1)) 15)
+        };
+        omega
+    } } }
+}
+
+goal vproof.truncate.in_bounds_bb0_i34_11 {
+    intro mac max digits hd pre sub idx last idx0 elem0 shift0 add0 idx1 elem1 shift1 add1 idx2 elem2 shift2 add2;
+    cases pre { intro ranges widths => cases ranges { intro lens digitLimit => cases lens { intro minimum maximum =>
+        have offset : (Nat.le (Nat.land (Blood.Core.listGetD mac (Nat.sub (Blood.Core.listLen.{0} Nat mac) 1)) 15) 15) := {
+            exact (Blood.Arith.nat_land_le_right (Blood.Core.listGetD mac (Nat.sub (Blood.Core.listLen.{0} Nat mac) 1)) 15)
+        };
+        omega
+    } } }
+}
+
+goal vproof.truncate.overflow_mul_bb5_i2_14 {
+    intro mac max digits hd pre sub idx last idx0 elem0 shift0 add0 idx1 elem1 shift1 add1 idx2 elem2 shift2 add2 idx3 elem3 s8 h8 s9 h9 i hi m hm inv br add;
+    cases pre { intro ranges widths => cases ranges { intro lens limit =>
+        cases inv { intro idxLimit props => cases props { intro eq positive =>
+            have bound : (Nat.lt i 8) := { omega };
+            have finite : ((Blood.Arith.natForallLt 8 (fun n : Nat => (Nat.ble (Nat.mul (Nat.pow 10 n) 10) 4294967295))) = Bool.true) := { rfl };
+            have fits : ((Nat.ble (Nat.mul (Nat.pow 10 i) 10) 4294967295) = Bool.true) := {
+                exact (Blood.Arith.natForallLt_sound 8 (fun n : Nat => (Nat.ble (Nat.mul (Nat.pow 10 n) 10) 4294967295)) finite i bound)
+            };
+            rw [eq]; omega
+        } }
+    } }
+}
+
+goal vproof.truncate.loop_bb1_preserved_15 {
+    intro mac max digits hd pre sub idx last idx0 elem0 shift0 add0 idx1 elem1 shift1 add1 idx2 elem2 shift2 add2 idx3 elem3 s8 h8 s9 h9 i hi m hm inv br add fit;
+    cases inv { intro idxLimit props => cases props { intro eq positive =>
+        split { omega; split { rw [eq]; rfl; omega } }
+    } }
+}
+
+goal vproof.truncate.loop_bb1_smaller_15 {
+    intro mac max digits hd pre sub idx last idx0 elem0 shift0 add0 idx1 elem1 shift1 add1 idx2 elem2 shift2 add2 idx3 elem3 s8 h8 s9 h9 i hi m hm inv br add fit;
+    cases pre { intro ranges widths => cases ranges { intro lens limit =>
+        have allow : (Nat.lt i 8) := { omega };
+        have finite : ((Blood.Arith.natForallLt 8 (fun n : Nat => (Nat.ble (Nat.succ (Nat.sub 8 (Nat.add n 1))) (Nat.sub 8 n)))) = Bool.true) := { rfl };
+        have smaller : ((Nat.ble (Nat.succ (Nat.sub 8 (Nat.add i 1))) (Nat.sub 8 i)) = Bool.true) := {
+            exact (Blood.Arith.natForallLt_sound 8 (fun n : Nat => (Nat.ble (Nat.succ (Nat.sub 8 (Nat.add n 1))) (Nat.sub 8 n))) finite i allow)
+        };
+        have decrease : (Nat.lt (Nat.sub 8 (Nat.add i 1)) (Nat.sub 8 i)) := { omega };
+        exact decrease
+    } }
+}
+
+goal vproof.truncate.returns {
+    intro mac max digits hd pre sub idx last idx0 elem0 shift0 add0 idx1 elem1 shift1 add1 idx2 elem2 shift2 add2 idx3 elem3 s8 h8 s9 h9 i hi m hm inv br add;
+    cases inv { intro idxLimit props => cases props { intro eq positive =>
+        have stop : (i = digits) := { omega };
+        rw [eq, stop];
+        cases pre { intro ranges widths => cases widths {
+            inl low => cases low {
+                inl six => { rw [six]; left; left; split { rfl; rfl } },
+                inr seven => { rw [seven]; left; right; split { rfl; rfl } }
+            },
+            inr eight => { rw [eight]; right; split { rfl; rfl } }
+        } }
+    } }
+}

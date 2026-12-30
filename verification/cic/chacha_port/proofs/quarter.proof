@@ -1,0 +1,7 @@
+goal vproof.quarters.returns {
+    intros;
+    split {
+        split { split { split { rfl; rfl }; rfl }; rfl };
+        split { split { split { rfl; rfl }; rfl }; rfl }
+    }
+}

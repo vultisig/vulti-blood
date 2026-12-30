@@ -1,0 +1,36 @@
+goal vproof.algorithm.returns {
+    intro local0 pre;
+    cases local0 { Sha1 => rfl, Sha256 => rfl, Sha512 => rfl }
+}
+
+theorem vproof.winner.monotone :
+    (forall best : (forall i : Nat, Nat), forall change : (forall i : Nat, Nat),
+     forall tie : (forall i : Nat, Bool),
+     forall step : (forall i : Nat, (Specs.vproof.winner.post (best i) (change i) (tie i) (best (Nat.succ i)))),
+     forall start : Nat, forall distance : Nat,
+     (Nat.le (best start) (best (Nat.add start distance)))) := {
+    intro best change tie step start distance;
+    induction distance {
+        zero => exact (Nat.le_refl (best start)),
+        succ k ih => {
+            have tr : (Specs.vproof.winner.post (best (Nat.add start k)) (change (Nat.add start k)) (tie (Nat.add start k)) (best (Nat.succ (Nat.add start k)))) := { exact (step (Nat.add start k)) };
+            cases tr { intro bounds source => cases bounds { intro old incoming =>
+                exact (Nat.le_trans (best start) (best (Nat.add start k)) (best (Nat.succ (Nat.add start k))) ih old)
+            } }
+        }
+    }
+}
+
+theorem vproof.winner.covers :
+    (forall best : (forall i : Nat, Nat), forall change : (forall i : Nat, Nat),
+     forall tie : (forall i : Nat, Bool),
+     forall step : (forall i : Nat, (Specs.vproof.winner.post (best i) (change i) (tie i) (best (Nat.succ i)))),
+     forall start : Nat, forall distance : Nat,
+     (Nat.le (change start) (best (Nat.add (Nat.succ start) distance)))) := {
+    intro best change tie step start distance;
+    have tr : (Specs.vproof.winner.post (best start) (change start) (tie start) (best (Nat.succ start))) := { exact (step start) };
+    cases tr { intro bounds source => cases bounds { intro old incoming =>
+        exact (Nat.le_trans (change start) (best (Nat.succ start)) (best (Nat.add (Nat.succ start) distance)) incoming
+            (Proofs.vproof.winner.monotone best change tie step (Nat.succ start) distance))
+    } }
+}

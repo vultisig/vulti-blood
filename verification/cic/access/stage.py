@@ -1,4 +1,6 @@
 from pathlib import Path
+import json
+reference=json.loads((Path(__file__).resolve().parents[2]/"reference/vulti.json").read_text())["post"]
 import sys,shutil
 src,out=map(Path,sys.argv[1:])
 src=src/'blood'
@@ -35,5 +37,5 @@ if not {'piece: u8','alone: bool'} <= {f.strip() for f in fields}:
     raise ValueError('Totp projection changed')
 body.append('struct Totp { piece: u8, alone: bool }')
 take('quick/quick.blood','fn may_hold(')
-law('may_hold','t: Option<Totp>','match t { .None => ret == false, .Some(x) => if ret { x.piece > 0 || x.alone == true } else { x.piece == 0 && x.alone == false } }')
+law('may_hold','t: Option<Totp>',reference['may_hold'])
 (pkg/'body.blood').write_text('\n'.join(body)+'\n')

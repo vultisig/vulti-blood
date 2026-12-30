@@ -1,0 +1,40 @@
+theorem vproof.answer_step.absorbing :
+    (forall answered : (forall i : Nat, Bool),
+     forall same : (forall i : Nat, Bool),
+     forall live : (forall i : Nat, Bool),
+     forall step : (forall i : Nat, (Specs.vproof.answer_step.post (answered i) (same i) (live i) (answered (Nat.succ i)))),
+     forall start : Nat, forall yes : ((answered start) = Bool.true),
+     forall distance : Nat, ((answered (Nat.add start distance)) = Bool.true)) := {
+    intro answered same live step start yes distance;
+    induction distance {
+        zero => exact yes,
+        succ k ih => {
+            have tr : (Specs.vproof.answer_step.post (answered (Nat.add start k)) (same (Nat.add start k)) (live (Nat.add start k)) (answered (Nat.succ (Nat.add start k)))) := { exact (step (Nat.add start k)) };
+            cases tr { intro mp mpr =>
+                have reason : (((answered (Nat.add start k)) = Bool.true) || (((same (Nat.add start k)) = Bool.true) && ((live (Nat.add start k)) = Bool.true))) := { left; exact ih };
+                exact (mpr reason)
+            }
+        }
+    }
+}
+
+theorem vproof.unconfirmed.subset :
+    (forall pending : (forall i : Nat, Bool),
+     forall listed : (forall i : Nat, Bool),
+     forall ack : (forall i : Nat, Bool),
+     forall step : (forall i : Nat, (Specs.vproof.unconfirmed.post (pending i) (listed i) (ack i) (pending (Nat.succ i)))),
+     forall start : Nat, forall distance : Nat,
+     (((pending (Nat.add start distance)) = Bool.true) -> ((pending start) = Bool.true))) := {
+    intro pending listed ack step start distance;
+    induction distance {
+        zero => { intro yes; exact yes },
+        succ k ih => {
+            intro yes;
+            have tr : (Specs.vproof.unconfirmed.post (pending (Nat.add start k)) (listed (Nat.add start k)) (ack (Nat.add start k)) (pending (Nat.succ (Nat.add start k)))) := { exact (step (Nat.add start k)) };
+            cases tr { intro mp mpr =>
+                have result : ((((pending (Nat.add start k)) = Bool.true) && ((listed (Nat.add start k)) = Bool.true)) && (Not ((ack (Nat.add start k)) = Bool.true))) := { exact (mp yes) };
+                cases result { intro pair ignored => cases pair { intro prior some => exact (ih prior) } }
+            }
+        }
+    }
+}

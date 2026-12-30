@@ -1,0 +1,5 @@
+RustCrypto chacha20-0.9.1 sha256=c3613f74bd2eac03dad61bd53dbe620703d4371614fe0bc3b9f04dd36fe4e818, HChaCha20 source checked at 9 Blood paths
+RustCrypto outputs sha256=f3f459819db56f0e2547cef4c36a99d591a2bb55b00fe5186ea3481aac9f4705
+blood 0.0.22 (#609f4152, store vintage #97d9c993)
+ok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0
+Matched 256 native HChaCha20 subkeys, nonce splits, seals and opens

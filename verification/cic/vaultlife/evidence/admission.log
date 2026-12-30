@@ -1,0 +1,14 @@
+K2 direct-lib [pCIC]: 5 target(s), 464 linked fn(s) (admit=2277ms select=10ms inspect=608ms link=124ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 1 file(s) (6 goal(s), 0 lemma(s), 0 theorem(s), 0 loop(s))
+PROVED vproof.backup_header [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=3288 taint=public time=12014us
+PROVED vproof.create [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=1977 taint=public time=5312us
+PROVED vproof.decoy_create [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=3288 taint=public time=10803us
+PROVED vproof.restore [pCIC total]: goals=10/10 paths=10 traps=0 safety=0 steps=13501 taint=public time=124465us
+PROVED vproof.unlock [pCIC total]: goals=8/8 paths=8 traps=0 safety=0 steps=9791 taint=public time=66067us
+BOUNDARY ok=true headlines=34 spec_consts=15 contract_consts=34 axioms=[Classical.choice, Quot.sound, propext] time=8ms
+VC_LOCK root=a06b69b7971609bcbaa8e92613f572a416028b5a0b342ccb85dc727cd24d273b receipts=29 theorems=0 prove_total=4044ms
+SPEC_LOCK root=cac9f5b9532a34a65732bbd967ec790586320f58af6e89aba1d3fbaa73b20e11 spec_consts=15
+  wrote spec lock -> admission.spec.lock
+  wrote .bproof (1472862 B) -> admission.bproof
