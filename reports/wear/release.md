@@ -32,4 +32,4 @@ The Bluetooth service is the released one's, without the app's id. A watch app o
 
 ## Still owed
 
-- `THIRD-PARTY-NOTICES.md` is not on main yet: without it the script says "NOT FOR PEOPLE". The app carries what there is in its assets; it has no page that shows it.
+- `THIRD-PARTY-NOTICES.md` is on main and in the app's assets; the app has no page that shows it. With it and `built-with`, `wear/release.sh` ends 0: its own checks pass. That says nothing of the rows in `../production/watch-wear.md`.

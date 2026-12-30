@@ -2,7 +2,7 @@
 
 2026-12-30, for `BRIEF.md`. The Apple rows are the Apple Watch session's (`watch-apple.md`). No cryptographer has read any of it. **No real watch has run any of it: everything below is Linux, qemu or Google's emulator.**
 
-**In short:** on Wear OS a person gets the released app 26.9, its Kotlin screens and engine, with the Blood core in the place of the Rust (decisions 58, 65, 71), as an app of its own or, when the owner says so, in the released one's place (`../wear/release.md`). The Blood screens (`watch/wear-preview`) stay a preview and are not packaged. The figures are of the core on **Blood 0.0.27**, `vulti/targets-0.0.27` `0dda65b3`, compiler SHA-256 `eb60a19bae93625bf17239b2fc25478b135462f7334b263f800d99337d6f538f` (proposed, not final), libLLVM 20.1 and clang-18, unless a line names another. **No row is green.**
+**In short:** on Wear OS a person gets the released app 26.9, its Kotlin screens and engine, with the Blood core in the place of the Rust (decisions 58, 65, 71), as an app of its own or, when the owner says so, in the released one's place (`../wear/release.md`). The Blood screens (`watch/wear-preview`) stay a preview and are not packaged. The figures are of the core on **Blood 0.0.27**, `vulti/targets-0.0.27` `0dda65b3`, compiler SHA-256 `eb60a19bae93625bf17239b2fc25478b135462f7334b263f800d99337d6f538f` (proposed, not final), Blood's code by libLLVM 20.1, the C and the link by the NDK's own clang (r29, clang-21, as decided), core source `28fb4b46`, unless a line names another. **No row is green.**
 
 ## The bar
 
@@ -10,8 +10,8 @@
 |---|---|---|
 | Features | **all of 26.9**: its program is untouched | the released app, rebuilt from `fd40ba83`, one library exchanged |
 | Core against the Rust | arm64-v8a: nothing differs. **armeabi-v7a: not built**, the compiler has no such target yet | "On 0.0.27" below; `../wear/linux.md` |
-| Speed | 19 of the watch's 22 calls at or under the Rust, in instructions; all together 0.47. Over: `deviceId` and `epoch` (2,800 against 100, on purpose), and `packSummary` when it is a process's first. **No time from a watch** | below |
-| Size | library 1,423,856 bytes against 6,405,728; the app for one arm64 watch 4,159,037 against 9,135,582, both signed | built here |
+| Speed | 21 of the watch's 22 calls at or under the Rust, in instructions; all together 0.467. **One exception, accepted by the coordinating session:** `packSummary` when it is a process's first call, 0.4 million instructions once, as the runtime reads its settings; after that 6,588 against 6,911. `deviceId` and `epoch` 100 against 100. **No time from a watch** | below |
+| Size | library 1,408,976 bytes against 6,405,728; the app for one arm64 watch 4,150,920 against 9,135,582, both signed | built here |
 | Upgrade and back | 0.0.27, the packages of `wear/release.sh`, on one emulator of Wear OS 4: under the released id over one another, 26.6 Rust, Blood, 26.9 Rust, Blood, 26.9 Rust: the identity's file stayed the same and opened each time (the app opens its Bluetooth service only then). Under its own id beside the released app: an identity of its own, the released one's untouched, each opens its service when in front. **A watch that already helps a vault, too:** joined with the released Rust, Blood over it, the Rust, Blood: the vault opened each time ("In two emulators") | emulator; the recorded calls |
 | Pairs and syncs with a released device | the engine's co-signer and watch tests of 26.9 with both cores asked; a released phone whose watch already helps takes the Blood watch app beside it and lets the first go (below); a Rust phone with a Blood watch at the core's interface. **Over Bluetooth between two emulators** ("In two emulators"); never between real devices | below |
 | Secrets | nothing found in the core's memory after the watch's calls; nothing unexplained in the instructions they run (both below, arm64, with what they do not see). The layer in C gives back no block and keeps no buffer unwiped (`checks/wear/wiped.sh`: 2,373 blocks over 1,653 calls; both broken copies caught). The Kotlin's own copies are as in the released app | Linux |
@@ -22,13 +22,13 @@
 
 ## On 0.0.27
 
-First and second row on `0dda65b3`, and the last; the third on `907a2307`.
+On `0dda65b3` with the NDK's clang; the engine tests are x86-64, there clang-18.
 
 | | |
 |---|---|
 | Cases, arm64 library under Android 13's own C library | 503,836, 0 wrong, 0 traps |
 | A phone and a watch across the two cores | 60 rounds, 3,360 checks, 0 wrong, each core as the watch |
-| 26.9's own engine tests, part `cosign`, both cores asked | 132 of 132; the watch's 22 calls 1,500 times, 0 other answers |
+| 26.9's own engine tests, part `cosign`, both cores asked | 132 of 132; the watch's 22 calls 1,503 times, 0 other answers |
 | The recorded calls of 26.9 played to the arm64 library | 1,190, 0 wrong |
 
 **Correction.** Until today this page said four calls cost more than the Rust. `packSummary` was a fifth, on 0.0.25 too: 213,700 instructions a call against 18,400, and I had passed over it. The first call of a process that allocates in a certain way reads the environment for the runtime's settings, once, 0.4 million instructions; here that fell on `packSummary`. Its second call: 6,588 against 6,911.
@@ -52,7 +52,7 @@ The search does not see Java's copies.
 
 ## Constant time (`checks/wear/ct/run.sh`)
 
-A qemu plugin counts how often each instruction of the arm64 library runs and notes the stack and image addresses it uses; calls that differ only in their secrets must agree. **Nothing unexplained on 0.0.27** (`0dda65b3`; the planted leaks were tried on `907a2307`)**:**
+A qemu plugin counts how often each instruction of the arm64 library runs and notes the stack and image addresses it uses; calls that differ only in their secrets must agree. **Nothing unexplained on 0.0.27** (the planted leaks were tried on `907a2307`)**:**
 
 - `cosignUnlock`: one challenge, 33 shares: **no difference at all**. `openEnrollPart`, begin: none in 34 calls.
 - `openEnrollPart`, end: two courses, as in the Rust: the device's key gives x alone, so the even point is tried and then the odd one. One bit, known.
@@ -95,8 +95,8 @@ This part was run on 0.0.25 (`f81cf33e`).
 - **The package for people** installs, starts, and says "No wrist sensor": the released app helps no vault without that sensor, and an emulator has none. What follows is its twin, `WEAR_FOR_EMULATOR=yes` (debuggable: the released app then takes the watch as worn).
 - **First walk, 6 of 6:** joined after Yes on the watch, a one-time code with the watch's half, the vault opened (2.96 s) and the decoy (1.45 s), the nearby check passing over Bluetooth LE within its released 2.2 s.
 - **Upgrade of a watch that helps, 15 of 15 and then 16 of 16:** joined with the released Rust library in the same app; Blood installed over it; the Rust; Blood. Each time a session, the vault at the first try, a code. No crash.
-- **The same upgrade on `0dda65b3`, 16 of 16**, the stop at the end heard: the join with the Rust, then Blood, the Rust, Blood, by the packages of that compiler. The package for people installs and starts there. For this run the watch image's Bluetooth profiles for sound, calls and messages were switched off, and four of Google's own apps: with them its Bluetooth missed Android's 4 s limit and did not come on.
-- **Stopping from the watch:** the phone heard it in 5 of 6 runs: twice after a restart of the watch app (Blood, the Rust), once after a fresh join, twice after the upgrades. **In one, the first upgrade run, it did not**, and the cause was not found; the same run repeated was right.
+- **The same upgrade on `0dda65b3`, 16 of 16 twice**, with the core's C by clang-18 and then, 26.46 (4421), by the NDK's clang: the join with the Rust, then Blood, the Rust, Blood, and the stop. The package for people installs and starts. For these runs the images' Bluetooth profiles for sound, calls and messages were switched off, and four of Google's own apps: with them Bluetooth missed Android's 4 s limit and did not come on.
+- **Stopping from the watch:** heard by the phone each time it was pressed: twice after a restart of the watch app (Blood, the Rust), once after a fresh join, three times after the upgrades. In two of the runs the phone first heard nothing. The second time pictures showed why: a dialog of the emulator's own, "Wear OS keeps stopping", lay over the app and took the test's press; pressed again, the phone heard it within 2 s. The first was not looked into so; its repeat was right.
 - **Idle**, in front and connected: 2 wakings of the app's threads in 20 s or a little more, both Java's cleaners.
 
 **What it is not:** no phone app. The phone is a test app: the released 26.9 engine, the Rust, the released Bluetooth code, no screens. It waits longer than the released one, as the emulators have no hardware help: with the released 15 s for the watch's first word the join failed 4 of 4 times, since the emulated watch needs about 16. The watch app has every released limit. Android's pairing dialog did not come up; a helper said yes in its place. The images' setup wizard was switched off.
@@ -132,4 +132,4 @@ Small: a title with a line break or another control character shows Ready in the
 
 1. armeabi-v7a, when the targets session has a first program running.
 2. A real watch: `../wear/watch-entry.md`.
-3. `deviceId` and `epoch` **stay over the Rust, on purpose**: the library lends an object by moving it over the stack whole, so without the wipe the share's x and k are left there (measured, above). `splitQr` (0.93) and `newPqIdentitySeed` (0.79) are now under it.
+3. Nothing of speed is left. `deviceId` and `epoch` took 2,800 instructions. The wipe was 185 of them, not the cause, as this page used to say: the core lends the share whole. Both are public and fixed, so `wear/same.c` asks for them once, when a share is made (`fromBytes`, `enrollCosigner`; both stay under the Rust with it: 0.639, 0.381). Two broken copies of that caught: 84 and 123 wrong of 1,190.
