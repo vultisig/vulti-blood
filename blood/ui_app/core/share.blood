@@ -235,6 +235,8 @@ pub struct Taking {
     saves: Vec<Vec<u8>> = []
     looked: u64 = 0
     good: Vec<Vec<u8>> = []
+    /// Logins, or edits of one, that would change what is not shared with it: they wait for the owner, and what they would change is not told to the member.
+    held: Vec<Vec<u8>> = []
     ids: Vec<str> = []
     entries: std.bytes.Bytes = std.bytes.Bytes.new()
     entries_of: u64 = 0
@@ -251,7 +253,11 @@ pub fn saves_in(m: app.link.In) -> Vec<Vec<u8>> {
     out
 }
 
-/// Looks at the next of them: one that would change a login that is not shared with the member is dropped. True: all are
+/// As many of one member's wait at once for the owner. Whoever sends more has them not taken: a device of ours keeps its own copy then.
+const HELD_MOST: u64 = 20
+
+/// Looks at the next of them: one that would change a login that is not shared with the member waits for the owner (decision 72; the released app drops it).
+/// What does not open, and what is no login, is dropped. True: all are
 /// looked at. One in a round, since each reads every entry.
 pub fn Taking.step(mut t: Taking, s: app.App) -> bool fails { app.call.Fault } {
     if t.looked >= t.saves.len() { return true }
@@ -265,6 +271,12 @@ pub fn Taking.step(mut t: Taking, s: app.App) -> bool fails { app.call.Fault } {
         let i = mac.wire.In.new(app.call.answer(256, |mut out| mac.grants.vb_mac_unlocked_vault_accepted_id_of(s.open.unlocked, save, mut out))?)
         t.ids.push(i.text() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "accepted" } })
         t.good.push(save)
+    } else {
+        // The core says yes to any login where all are shared: so this one was refused for whose it is, and not for what it is.
+        theirs.all = true
+        let any = app.shares.state_frame(theirs)
+        let room = app.shares.held_of(s.open.contents, t.name) + t.held.len() < HELD_MOST
+        if room && app.call.flag(|mut out| mac.grants.vb_mac_unlocked_vault_member_save_allowed(s.open.unlocked, save, t.entries, any, mut out))? == 1 { t.held.push(save) }
     }
     t.looked >= t.saves.len()
 }
@@ -276,7 +288,14 @@ pub fn Taking.finish(mut t: Taking, mut s: app.App) -> Option<vault.entry.Entry>
     for g in t.good { app.session.add(s.open.stored.log, g)? }
     let next = if t.ids.is_empty() { state.clone() } else { app.shares.accepted(state, t.member, t.ids)? }
     if t.key is .Some(k) { if next.place(t.member) is .Some(i) { next.members[i].key = k.clone() } }
-    if !t.saves.is_empty() { let _ = app.shares.note_with(mut s.open, [app.shares.Done { kind: "saves_taken", name: t.name.clone(), count: t.saves.len() }], s.now) }
+    let said: Vec<app.shares.Done> = []
+    if !t.good.is_empty() { said.push(app.shares.Done { kind: "saves_taken", name: t.name.clone(), count: t.good.len() }) }
+    for h in t.held {
+        // Into the log as a locked device's own is: it waits there, on every device of the vault, and changes nothing. One that was settled does not come
+        // again. Its id is NOT among those that are shared: that could give the member a login of the owner's.
+        if app.call.flag(|mut out| mac.log.vb_mac_vault_log_add(s.open.stored.log, h, mut out))? == 1 { said.push(app.shares.Done { kind: app.shares.HELD.clone(), name: t.name.clone(), count: 1, id: app.shares.held_id(app.beside.record_id(h)) }) }
+    }
+    if !said.is_empty() { let _ = app.shares.note_with(mut s.open, said, s.now) }
     if next == state { .None } else { .Some(app.shares.record(next, s.now)?) }
 }
 

@@ -47,7 +47,8 @@ pub fn given(o: app.session.Open, id: str) -> std.BTreeSet<str> {
 }
 
 /// What goes into the vault's activity. `site` and `name` as `activityEvent` has them.
-pub struct Done { kind: str, site: str = "", name: str = "", count: u64 = 0 }
+/// `id`: 16 characters of its own, for one that is to be found again and is written once however often it is told; else it has a random one.
+pub struct Done { kind: str, site: str = "", name: str = "", count: u64 = 0, id: str = "" }
 
 /// Writes `all` in the vault's activity. One that cannot be written changes nothing else: it is no reason to stop.
 pub fn note(mut o: app.session.Open, all: [Done], now: u64) -> bool needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } {
@@ -61,12 +62,45 @@ pub fn note_with(mut o: app.session.Open, all: [Done], now: u64) -> bool needs {
     try {
         for d in all {
             let e = app.call.answer(512, |mut out| mac.activity.vb_mac_activity_event(std.bytes.of_str(d.kind), std.bytes.of_str(d.site), std.bytes.of_str(d.name), std.num.min(d.count, 4294967295), now, mut out))?
-            b.push_bytes(e)
+            // Its id is the first text of it.
+            if d.id.len() == 16 && e.len() > 20 && std.bytes.load_u32_le(e.view_of(), 0) == 16 { b.push_bytes(e.view_of()[0..4]); b.push_str(d.id); b.push_bytes(e.view_of()[20..]) } else { b.push_bytes(e) }
         }
         let r = app.call.checked(256, |mut out| mac.activity.vb_mac_unlocked_vault_add_activity(o.unlocked, o.stored.vault, o.stored.log, o.stored.device.to_u64(), b, now, mut out))?
         r.len() >= 2 && r.byte(1) != 0
     } catch { _ => false }
 }
+
+// ----------------------------------------------- a member's save that waits for the owner
+
+/// The event of a save that somebody else made and that the vault did not take by itself. A released version shows it by this name.
+pub const HELD: str = "saves_held"
+/// What that event is called by: of the record that waits, so that any device of the vault finds the one by the other.
+pub fn held_id(record: str) -> str { record[0..std.num.min(record.len(), 16)].clone() }
+
+/// Who sent the save that waits as `record`: "" for somebody, by a device that could not say who. None: nobody else did, as far as the activity goes back.
+pub fn sender(c: app.session.Contents, record: str) -> Option<str> {
+    let id = held_id(record)
+    for e in c.activity { if e.kind == HELD && e.id == id { return .Some(e.name.clone()) } }
+    .None
+}
+
+/// How many of `name`'s saves wait.
+pub fn held_of(c: app.session.Contents, name: str) -> u64 { let n: u64 = 0; for p in c.pending { if sender(c, p.record) == .Some(name.clone()) { n += 1 } }; n }
+
+/// "Keep both" of a save that a member sent: the login it became is the member's own, and is shared with it as one that was taken at once. Of two members
+/// of one name nobody knows whose it is: it stays unshared, as does whatever an Update changed.
+pub fn kept_both(o: app.session.Open, record: str, had: std.BTreeSet<str>, now: u64) -> Option<vault.entry.Entry> fails { app.call.Fault } {
+    let name = sender(o.contents, record) ?? { return .None }
+    let s = state(o)
+    let who: Vec<str> = []
+    for m in s.members { if m.name == name { who.push(m.id.clone()) } }
+    let new: Vec<str> = []
+    for e in o.contents.entries { if !e.deleted && !had.contains(e.id) { new.push(e.id.clone()) } }
+    if name.is_empty() || who.len() != 1 || new.len() != 1 { return .None }
+    let next = accepted(s, who[0], new)?
+    if next == s { .None } else { .Some(record_of(next, now)?) }
+}
+fn record_of(s: mac.sharing.State, now: u64) -> vault.entry.Entry fails { app.call.Fault } { record(s, now)? }
 
 // ----------------------------------------------------------- what is shared (`ShareOps`)
 

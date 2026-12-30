@@ -123,7 +123,9 @@ fn texts_in(file: str, key: str) -> Vec<str> needs { app.device.Disk } {
 /// written: then nothing is kept, and the person has to be told. For any thread.
 pub fn add(e: vault.entry.Entry, note_key: [u8], now: u64) -> str needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } { add_in("main", e, note_key, now)? }
 /// The same for the vault whose files are in `base`: `MEMBER`, for the owner of the shared logins.
-pub fn add_in(base: str, e: vault.entry.Entry, note_key: [u8], now: u64) -> str needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+pub fn add_in(base: str, e: vault.entry.Entry, note_key: [u8], now: u64) -> str needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } { add_at(base, e, note_key, now)?.0 }
+/// The same, and its file without the ending.
+pub fn add_at(base: str, e: vault.entry.Entry, note_key: [u8], now: u64) -> (str, str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let .Some(main) = app.device.Disk.read("$base/vault.bin") else { fail app.call.Fault { tag: app.call.OTHER, why: "No vault on this device" } }
     let v = app.stored.vault_from(main)?
     defer app.call.end(v)
@@ -156,7 +158,7 @@ pub fn add_in(base: str, e: vault.entry.Entry, note_key: [u8], now: u64) -> str 
     let meta = if blob.is_empty() { "" } else { "\"blob\":\"$blob\"" }
     if id != own { meta.push("${if meta.is_empty() { "" } else { "," }}\"id\":\"$id\"") }
     if !meta.is_empty() { let _ = app.device.Disk.write("$at.meta", std.bytes.of_str("{$meta}")) }
-    id
+    (id, at)
 }
 
 /// `acceptedSaveId`: a login's comes from its site and username, anything else's from the save.
@@ -367,6 +369,9 @@ fn row_of(x: Item, own: [u8]) -> Row needs { app.device.Disk, app.device.Keys } 
 
 /// `UnsyncedChange.otherDevice`: in English in the file, whatever the language.
 pub const OTHER_DEVICE: str = "another device"
+
+/// What a note says, or None.
+pub fn said_by(own: [u8], sealed: [u8]) -> Option<Row> needs { app.device.Keys } { let r: Result<Row, app.call.Fault> = try note_in(own, sealed); match move r { .Ok(x) => .Some(move x), .Err(_) => .None } }
 
 fn note_in(own: [u8], sealed: [u8]) -> Row needs { app.device.Keys } fails { app.call.Fault } {
     let p = app.call.checked(256, |mut out| mac.pairing.vb_mac_open_unsynced_note_begin(own, sealed, mut out))?

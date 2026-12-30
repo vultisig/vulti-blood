@@ -116,8 +116,59 @@ pub fn queued() -> Vec<Queued> needs { app.device.Disk } {
     }
     out
 }
-/// The owner has them.
-pub fn delivered(names: [str]) needs { app.device.Disk } { for n in names { for end in ["bin", "note", "meta", "notes"] { app.device.Disk.remove("$DIR/inbox/$n.$end") } } }
+/// The owner's device has them, or has seen them: it does not say which it took, and may not, since that would tell of logins that are not shared. A login of
+/// ours goes no more, and stays here (`.mine`) until a package has it (`arrived`); anything else goes.
+pub fn delivered(names: [str]) needs { app.device.Disk } {
+    for n in names {
+        let stays = app.device.Disk.read("$DIR/inbox/$n.mine").is_some() && app.device.Disk.write("$DIR/inbox/$n.sent", [])
+        for end in ["bin", "note", "meta", "notes"] { if !(stays && end == "note") { app.device.Disk.remove("$DIR/inbox/$n.$end") } }
+        if !stays { app.device.Disk.remove("$DIR/inbox/$n.mine") }
+    }
+}
+
+/// A login that this device saved for the owner and sent, and that no package has shown yet. `at`: when it went, 0 where the disk does not say.
+pub struct Sent { name: str, at: u64 }
+pub fn sent() -> Vec<Sent> needs { app.device.Disk } {
+    let out: Vec<Sent> = []
+    for f in app.device.Disk.names("$DIR/inbox") {
+        if !f.ends_with(".sent") { continue }
+        let n = f[0..f.len() - 5].clone()
+        out.push(Sent { name: n, at: app.device.Disk.changed("$DIR/inbox/$f") })
+    }
+    out.sort_by(|a: Sent, b: Sent| if a.at != b.at { a.at.cmp(b.at) } else { a.name.cmp(b.name) })
+    out
+}
+/// After this long the person is asked whether it is still wanted.
+pub const SENT_FOR: u64 = 30 * 86400
+/// The person does not want it any more.
+pub fn drop_sent(name: str) needs { app.device.Disk } { if app.filer.last(name) != name { return }; for end in ["sent", "mine", "note"] { app.device.Disk.remove("$DIR/inbox/$name.$end") } }
+
+/// The stores of what this device saved for the owner, sent or not: Get looks there too, until the owner's package has it.
+pub fn mine() -> Vec<str> needs { app.device.Disk } { let out: Vec<str> = []; for f in app.device.Disk.names("$DIR/inbox") { if f.ends_with(".mine") { out.push("$DIR/inbox/$f") } }; out }
+
+/// A package is taken: what is kept here and is in it, with its password, is the owner's now, and kept no more. The package of a scan is opened before what
+/// went with it is known as sent. Under the check that opened the package: two uses of the key for each.
+fn arrived(all: [vault.entry.Entry]) needs { app.device.Disk, app.device.Keys } {
+    let own = app.device.Keys.public()
+    for f in mine() {
+        let at = f[0..f.len() - 5].clone()
+        let note = app.device.Disk.read("$at.note") ?? continue
+        let r = app.inbox.said_by(own, note) ?? continue
+        defer r.wipe()
+        let site = r.site ?? continue
+        let there = false
+        for e in all {
+            if e.deleted || e.item.is_some() || e.file.is_some() || e.username != r.username || (app.browse.site(e.host) ?? "") != (app.browse.site(site) ?? "") { continue }
+            let kept = try { app.quick.find_in(f, app.quick.query(site))? } catch { _ => [] }
+            for k in kept { if k.username == e.username && k.password == e.password { there = true } }
+            app.quick.wipe(mut kept)
+        }
+        if there {
+            app.device.Disk.remove(f)
+            if app.device.Disk.read("$at.sent").is_some() { for end in ["sent", "note"] { app.device.Disk.remove("$at.$end") } }
+        }
+    }
+}
 
 /// The shared logins go from this device, with what was saved for their owner. Its own vault stays as it is.
 pub fn leave() needs { app.device.Disk } {
@@ -236,6 +287,8 @@ pub fn accept_from(p: Package, sealed: [u8], was: Option<Ship>, own: [u8], from:
     // Every file that it does not name goes.
     keep_only(p.blobs)
     app.device.Disk.remove(KEEP)
+    let i = mac.wire.In.new(p.entries)
+    if i.entries() is .Some(x) { let all = x; arrived(all); app.session.wipe_entries(mut all) }
     true
 }
 
