@@ -23,7 +23,7 @@ d = Desk("x11")
 try:
     C = d.T + "/config/chromium"; F = C + "/NativeMessagingHosts/" + HOST + ".json"; open(d.T + "/ask.js", "w").write(JS)
     def ask():
-        r = sp.run(["node", d.T + "/ask.js", C, X, HOST], env={**d.env, "NODE_PATH": os.environ.get("NODE_PATH", "")}, capture_output=True, text=True, timeout=60)
+        r = sp.run(["unshare", "--net", "node", d.T + "/ask.js", C, X, HOST], env={**d.env, "NODE_PATH": os.environ.get("NODE_PATH", "")}, capture_output=True, text=True, timeout=60)
         try: return json.loads(r.stdout.strip().split("\n")[-1])
         except ValueError: return {"e": r.stdout[-300:] + r.stderr[-600:]}
     os.makedirs(C); r = ask(); ok("before the app ran: the browser knows no such host", not r.get("r") and "not found" in str(r.get("e")), r)
