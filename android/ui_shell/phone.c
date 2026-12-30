@@ -3,10 +3,13 @@
 #include <android/log.h>
 #include <jni.h>
 #include <pthread.h>
+#include <signal.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/prctl.h>
 #include <time.h>
+#include <unistd.h>
 
 #define HIDDEN __attribute__((visibility("hidden")))
 
@@ -47,6 +50,17 @@ static jlong blood(JNIEnv *env, jclass unused, jint what, jlong n, jbyteArray a)
     return (jlong)r;
 }
 
+// Nothing of a vault is left behind by a crash (decision 63): the process ends at once, before Android writes its registers and the memory
+// near them into a report, and nobody may read its memory. What ART does with the same signals, it still does first.
+static void ended(int n) { _exit(128 + n); }
+static void JNICALL quiet(JNIEnv *env, jclass c) {
+    (void)env; (void)c;
+    (void)prctl(PR_SET_DUMPABLE, 0, 0, 0, 0);
+    struct sigaction a = {.sa_handler = ended, .sa_flags = SA_ONSTACK};
+    const int all[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGTRAP, SIGABRT, SIGSYS};
+    for (size_t i = 0; i < sizeof all / sizeof *all; i++) (void)sigaction(all[i], &a, NULL);
+}
+
 // In JNI_OnLoad, where the app's own classes are found.
 HIDDEN int32_t vulti_phone_load(uint64_t java) {
     vm = (JavaVM *)(uintptr_t)java;
@@ -57,8 +71,8 @@ HIDDEN int32_t vulti_phone_load(uint64_t java) {
     ask = (*env)->GetStaticMethodID(env, c, "ask", "(I[B[B)[B");
     if (!ask) { (*env)->ExceptionClear(env); return -1; }
     phone = (*env)->NewGlobalRef(env, c);
-    const JNINativeMethod call = {"blood", "(IJ[B)J", (void *)blood};
-    return (*env)->RegisterNatives(env, c, &call, 1) == JNI_OK ? 0 : -1;
+    const JNINativeMethod calls[] = {{"blood", "(IJ[B)J", (void *)blood}, {"quiet", "()V", (void *)quiet}};
+    return (*env)->RegisterNatives(env, c, calls, 2) == JNI_OK ? 0 : -1;
 }
 
 static void wipe_java(JNIEnv *env, jbyteArray a, jsize n) {

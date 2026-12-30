@@ -17,7 +17,7 @@ def verify(classes, android, *, wear=False):
         (view, "org/bloodlang/ui/BloodClipboard", 0, 3),
     ]
     if not wear:
-        hosts.append(((android / "phone.c").read_text(), "com/vulti/blood/Phone", 1, 1))
+        hosts.append(((android / "phone.c").read_text(), "com/vulti/blood/Phone", 2, 1))
     for source, name, count, lookups in hosts:
         if f'FindClass(env, "{name}")' not in source:
             raise SystemExit(f"JNI class lookup missing for {name}")

@@ -14,7 +14,7 @@ case "${1:-}" in --sideload|--release)
     case "$version" in ''|*[!0-9.]*|.*|*.|*..*) echo "invalid version" >&2; exit 2;; esac
     case "$build" in ''|*[!0-9]*|0*) echo "invalid build number" >&2; exit 2;; esac
     [ "$build" -le 2100000000 ] || exit 2
-    [ -z "${TEST_KEYS:-}${TEST_BROWSER:-}${EMULATOR:-}${APP_ID:-}" ] && [ "${ABI:-arm64-v8a}" = arm64-v8a ] ||
+    [ -z "${TEST_KEYS:-}${TEST_BROWSER:-}${EMULATOR:-}${APP_ID:-}${GIVEN_OUT:-}" ] && [ "${ABI:-arm64-v8a}" = arm64-v8a ] ||
         { echo "a build to give out is the normal arm64 device build without test overrides" >&2; exit 2; }
     : "${WORDS:?set WORDS}" "${VULTI_KEYSTORE:?set VULTI_KEYSTORE}" "${VULTI_ALIAS:?set VULTI_ALIAS}" "${VULTI_STORE_PASS_FILE:?set VULTI_STORE_PASS_FILE}"
     [ -r "$VULTI_KEYSTORE" ] && [ -r "$VULTI_STORE_PASS_FILE" ] || exit 2
@@ -69,7 +69,9 @@ if [ "$release" = yes ]; then
     done
 fi
 "$bt/aapt2" compile --dir "$resources/res" -o "$w/res.zip"
+# GIVEN_OUT=1: a test build that behaves as one that is given out: no debugging, no pictures of its screens, nothing left by a crash.
 set -- --debug-mode
+[ -z "${GIVEN_OUT:-}" ] || set --
 if [ "$sideload" = yes ]; then
     # Distinguish the preview in the launcher, share sheet and credential picker.
     python3 - "$resources/AndroidManifest.xml" "$name" <<'PYTHON'

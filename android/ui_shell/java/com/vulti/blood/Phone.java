@@ -267,6 +267,16 @@ final class Phone {
     private static final int SAY = 1, SERVES = 2, ASK = 3, RUN = 4, FORGET = 5, LISTS = 6;
     /** To Blood, never on the main thread; what there is to say of it is in `given`, on the same thread. phone.c. */
     private static native long blood(int what, long n, byte[] a);
+    private static native void quiet();
+
+    static boolean debuggable(Context c) { return (c.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0; }
+    /** The library; and in an app that is given out nothing is left behind by a crash. */
+    static void load() {
+        System.loadLibrary("app");
+        if (debuggable(app)) return;
+        quiet();
+        Thread.setDefaultUncaughtExceptionHandler((t, e) -> Runtime.getRuntime().halt(1));
+    }
     private static final ThreadLocal<byte[]> given = new ThreadLocal<>();
     static byte[] given() { byte[] b = given.get(); given.remove(); return b == null ? new byte[0] : b; }
 
@@ -312,7 +322,7 @@ final class Phone {
     static void under(FillActivity a) { if (over == a) { over = null; drawn = null; } }
     static void forget(long n) { blood(FORGET, n, null); }
 
-    private static synchronized void ready(Context c) { if (app == null) app = c.getApplicationContext(); System.loadLibrary("app"); }
+    private static synchronized void ready(Context c) { if (app == null) app = c.getApplicationContext(); load(); }
     private static String folder(Context c) { return c.getNoBackupFilesDir().getPath(); }
     private static String tongues(Context c) { return c.getResources().getConfiguration().getLocales().toLanguageTags(); }
 
