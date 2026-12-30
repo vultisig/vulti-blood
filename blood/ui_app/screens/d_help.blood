@@ -125,6 +125,8 @@ fn read_help(mut s: app.App) needs { app.host.Host } {
     s.system.help.known = true
     let version = app.host.Host.now(.Version).text()
     if !version.is_empty() { s.system.about.version = version }
+    // The browser extension's copies and the browsers' word of who may answer it, at each start (`BrowserService.start`).
+    if !s.words.os.phone() && app.host.Host.now(.InstallExtension).yes() { let _ = app.host.Host.now(.SetFlag { key: UPDATED.clone(), on: true }) }
     for t in TOPICS {
         if app.host.Host.now(.Flag { key: done_key(t) }).yes() { s.system.help.done.push(t) }
         if app.host.Host.now(.Flag { key: seen_key(t) }).yes() { s.system.help.seen.push(t) }

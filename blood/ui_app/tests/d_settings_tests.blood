@@ -263,6 +263,56 @@ test "the extension's two copies are exactly the bundle's, written when they dif
     assert (app.extension.chrome_id(std.bytes.of_str("{\"key\":\"$key\"}")) ?? "") == "lpoabbcehnneneflmhfkmfahdhieedgm"
 }
 
+test "an older copy of the extension is renewed once at each start, and the steps say so; a phone has none" {
+    provide { std.sys.Host, std.os.Libc } {
+        let dir = std.r#test.TempDir.with_prefix("renew")?
+        defer dir.close_quiet()
+        let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+        defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+        let from = "${dir.path()}/bundle/BrowserExtension"
+        std.sys.Fs.make_dir_all(from)?
+        std.sys.Fs.write("$from/manifest.json", std.bytes.of_str(MANIFEST))?
+        provide { app.host.Desk(dir.path().clone(), table) } {
+            for (js, there, os) in [("one", "", app.os.Os.Android), ("one", "one", app.os.Os.Mac), ("two", "two", app.os.Os.Mac), ("two", "two", app.os.Os.Mac), ("three", "two", app.os.Os.Ios), ("three", "three", app.os.Os.Linux)] {
+                std.sys.Fs.write("$from/background.js", std.bytes.of_str(js))?
+                let had = try { std.sys.Fs.read_text("${dir.path()}/Vulti Extension/background.js")? } catch { _ => "" }
+                let s = app.App.new(app.words.Words { os, ..app.words.Words.english() })
+                app.system.read_help(mut s)
+                app.system.read_help(mut s)
+                let now = try { std.sys.Fs.read_text("${dir.path()}/Vulti Extension/background.js")? } catch { _ => "" }
+                assert now == there
+                assert app.host.Host.now(.Flag { key: "extensionUpdated" }).yes() == (!had.is_empty() && had != now)
+                let _ = app.host.Host.now(.SetFlag { key: "extensionUpdated", on: false })
+            }
+        }
+    }
+}
+
+test "the word of the native host is put with each browser that is here, under this app's own name, and with no other" {
+    provide { std.sys.Host } {
+        let dir = std.r#test.TempDir.with_prefix("each")?
+        defer dir.close_quiet()
+        let from = "${dir.path()}/bundle"
+        std.sys.Fs.make_dir_all(from)?
+        std.sys.Fs.write("$from/manifest.json", std.bytes.of_str(MANIFEST))?
+        let all = [("Google/Chrome", "Google/Chrome/NativeMessagingHosts"), ("BraveSoftware/Brave-Browser", "BraveSoftware/Brave-Browser/NativeMessagingHosts"), ("Microsoft Edge", "Microsoft Edge/NativeMessagingHosts")
+            ("Chromium", "Chromium/NativeMessagingHosts"), ("Vivaldi", "Vivaldi/NativeMessagingHosts"), ("Arc/User Data", "Arc/User Data/NativeMessagingHosts"), ("Firefox", "Mozilla/NativeMessagingHosts")]
+        assert app.own_name.HOST != "com.vulti.host" && app.own_name.HOST != "com.vulti.host.dev"
+        for i in 0..all.len() {
+            let support = "${dir.path()}/$i"
+            std.sys.Fs.make_dir_all("$support/${all[i].0}")?
+            // The released app's own file beside it stays as it is.
+            std.sys.Fs.make_dir_all("$support/${all[i].1}")?
+            std.sys.Fs.write("$support/${all[i].1}/com.vulti.host.json", b"theirs")?
+            let _ = app.extension.hosts(from, support, "/A.app/Contents/MacOS/vulti-native-host")
+            assert std.sys.Fs.read_text("$support/${all[i].1}/${app.own_name.HOST}.json")?.contains("\"path\": \"/A.app/Contents/MacOS/vulti-native-host\"")
+            assert std.sys.Fs.read_text("$support/${all[i].1}/com.vulti.host.json")? == "theirs"
+            // Chrome's always, as the released app; nobody else's.
+            for n in 1..all.len() { if n != i { assert !std.sys.Fs.exists("$support/${all[n].1}/${app.own_name.HOST}.json")? } }
+        }
+    }
+}
+
 test "the menu bar in every language: no New, no item without words, Command-? for the help; its window comes and goes" {
     let first = ""
     for l in app.words.LANGUAGES {
