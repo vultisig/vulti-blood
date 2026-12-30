@@ -357,7 +357,7 @@ pub fn Stored.reread(mut s: Stored) -> Stored needs { app.device.Disk } fails { 
 /// `s` without all but its name and its slots, which go over to it, for `reread` later. SECRET.
 pub fn Stored.place(mut s: Stored) -> Stored {
     let v = Stored.empty()
-    v.name = s.name.clone()
+    v.name = vault.text.own(s.name)
     v.decoy = s.decoy
     v.slot = std.mem.replace(mut s.slot, 0)
     v.decoy_slot = std.mem.replace(mut s.decoy_slot, 0)

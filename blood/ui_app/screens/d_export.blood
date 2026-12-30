@@ -169,15 +169,17 @@ pub fn commit_new_keys(mut s: app.App) needs { app.device.Disk, app.device.Keys,
     let was = r
     defer was.at.end()
     defer app.call.end(was.key)
-    let v = was.at.reread()?
+    // Where it does not read either nothing is written, and the key is kept for another try.
+    let again: Result<app.stored.Stored, app.call.Fault> = try { was.at.reread()? }
+    let v = match move again {
+        .Ok(x) => move x
+        .Err(_) => { not_renewed(mut s, was.at.place(), std.mem.replace(mut was.key, 0)); return }
+    }
     let kept: Result<(), app.call.Fault> = try { if v.decoy { v.new_key_in_decoy(s.now)? } else { v.new_keys_boxed(app.stored.copy_share(s.alone.stored.share)?, v.roster.clone(), [], false, s.alone.sealed_code, s.now)? } }
     if kept is .Err(_) {
         let at = v.place()
         v.end()
-        s.system.keys.renew = .Some(Renew { at: move at, key: std.mem.replace(mut was.key, 0) })
-        s.step = .Picture
-        s.screen = .EmergencyPicture
-        s.picture_error = "Could not save the new key. Keep both pictures."
+        not_renewed(mut s, move at, std.mem.replace(mut was.key, 0))
         return
     }
     let decoy = v.decoy
@@ -197,6 +199,13 @@ pub fn commit_new_keys(mut s: app.App) needs { app.device.Disk, app.device.Keys,
     s.screen = .Working { title: s.t("Unlocking") }
     s.keep_check()
     let _ = s.start(.Run, .Enter { stored: move v, unlocked: u, now: s.now, then: .Key { share } })
+}
+/// The new key is on no disk: its picture stays up, and the next try begins with the same.
+fn not_renewed(mut s: app.App, move at: app.stored.Stored, key: u64) {
+    s.system.keys.renew = .Some(Renew { at: move at, key })
+    s.step = .Picture
+    s.screen = .EmergencyPicture
+    s.picture_error = "Could not save the new key. Keep both pictures."
 }
 fn open_with(v: app.stored.Stored, share: u64) -> u64 needs { key_shares.Vc } {
     try { let p = app.setup.own_part(v.vault, share)?; defer p.zeroize(); app.setup.open(v.vault, v.share, p)? } catch { app.call.Fault { .. } => 0 }

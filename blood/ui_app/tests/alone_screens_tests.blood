@@ -20,6 +20,16 @@ fn made() -> (app.walk.Walk, u64) needs { std.tasks.Tasks, app.device.Disk, app.
     s.fill()
     (app.screens_tests.walk(move s), picture)
 }
+/// A disk in memory whose slots do not answer.
+layer NoSlots(d: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.device.Disk {
+    fn write(name: str, bytes: [u8]) -> bool { provide { app.device.Memory(d) } { app.device.Disk.write(name, bytes) } }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { if name.starts_with("slots/") { .None } else { provide { app.device.Memory(d) } { app.device.Disk.checked_read(name) } } }
+    fn read(name: str) -> Option<Vec<u8>> { if name.starts_with("slots/") { .None } else { provide { app.device.Memory(d) } { app.device.Disk.read(name) } } }
+    fn checked_remove(name: str) -> Option<bool> { provide { app.device.Memory(d) } { app.device.Disk.checked_remove(name) } }
+    fn remove(name: str) { provide { app.device.Memory(d) } { app.device.Disk.remove(name) } }
+    fn names(folder: str) -> Vec<str> { provide { app.device.Memory(d) } { app.device.Disk.names(folder) } }
+    fn changed(_name: str) -> u64 { 0 }
+}
 /// Another vault's picture.
 fn strange() -> u64 needs { key_shares.Vc } fails { app.call.Fault } {
     let h = app.call.made(|mut out| mac.emergency.vb_mac_hidden_picture_decoy(mut out))?
@@ -125,6 +135,10 @@ test "a new key that the disk refuses: its picture stays up, both are to be kept
             let left = std.sync.Shared.new_mutex<u64>(0)
             defer std.sync.Shared.release_mutex<u64>(move left)
             provide { app.alone_key_tests.Fills(b.files, left) } { app.system.commit_new_keys(mut w.s)? }
+            // Nor is it lost where the slot does not even read.
+            assert app.system.renewing(w.s) && w.s.screen == .EmergencyPicture
+            w.s.picture_error = ""
+            provide { NoSlots(b.files) } { app.system.commit_new_keys(mut w.s)? }
             app.setup_screens_tests.asked_again(b.keys)
             assert w.s.screen == .EmergencyPicture && w.s.picture.is_some() && app.system.renewing(w.s) && !w.s.open.there()
             assert seen(mut w).contains("Could not save the new key. Keep both pictures.") && w.press("Next") == ""
