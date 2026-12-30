@@ -1294,6 +1294,18 @@ the screen and tailcat off, not begun or failed, the network thread wakes about 
 The mend is with the gate (`vulti-wip/road-spin-2`). Until I write that it landed: measure "at rest" and "locked"
 as asked, but mark any "with a code" number as taken before the mend, or wait for it.
 
+**133. Which C compiler builds what (2026-12-30; a few minutes; for the pins table).** Report into your next
+report: `xcrun clang --version`, `xcodebuild -version`, and which compiler builds the toolkit's Objective-C and
+the core's C in `mac/ext/one/build.sh` and `mac/ui-shell/bundle.sh` (`BLOOD_CC`, `BLOOD_RELEASE_CC`, `BLOOD_LIBLLVM` as set there), with the path and
+SHA-256 of each compiler file really used.
+
+**134. iroh in the Mac app (2026-12-30; in place of 118 (a) and (b)).** Branch `vulti-wip/iroh-apple` f8c731cd,
+trial names. (a) Build the trial app: does it link; its size beside main's. (b) `python3
+checks/net/iroh/app/once.py public IROH_CHECK` (the script is on `vulti-wip/windows-relays`; `IROH_CHECK` as in
+`checks/net/iroh/README.md`, "The app's calls"): ONE run, no repeat, test keys, the public relays; expected 0 bad.
+(c) 118's (c) to (e) as they stand. (d) The wakings of 127 with iroh on (mind the caution above). Settings must
+show iroh "On trial". Send back: sizes, the script's last lines, what was seen.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
