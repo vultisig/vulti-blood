@@ -4,6 +4,9 @@ namespace app.host_linux
 
 /// This app's own names on Linux, apart from the released app's (vulti, /opt/vulti, org.vulti.desktop.verify) as on the Mac (app.own_name).
 pub const ENTRY: str = "vulti-blood"
+/// The desktop's name for it: its .desktop file, icon and windows. It sorts after `vulti.desktop`: where the person never chose, a desktop opens an `otpauth:`
+/// link with the first of the two, which is to stay the released app (checks/linux/side.py).
+pub const DESKTOP: str = "vultiblood"
 pub const ACTION: str = "org.vulti.blood.desktop.verify"
 pub const RING: str = "vulti-blood"
 

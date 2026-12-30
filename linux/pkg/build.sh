@@ -11,7 +11,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); app=$1 helpers=$2 res=$3 wgpu=$4; mkdir -p "$5"; out=$(cd "$5" && pwd)
 vb_root=$here/../..; . "$vb_root/release/lib.sh"
-name=vulti-blood version=$VB_VERSION build=$VB_BUILD arch=${ARCH:-$(dpkg --print-architecture)}
+name=vulti-blood entry=vultiblood version=$VB_VERSION build=$VB_BUILD arch=${ARCH:-$(dpkg --print-architecture)}
 case $arch in amd64) rpmarch=x86_64 strip=strip ;; arm64) rpmarch=aarch64 strip=aarch64-linux-gnu-strip ;; *) vb_die "ARCH is $arch: amd64 or arm64" ;; esac
 if [ "$arch" = arm64 ]; then : "${SYSROOT:?the folder that arm64.sh makes}"; DEB_HOST_ARCH=arm64; export DEB_HOST_ARCH; else SYSROOT=; fi
 SOURCE_DATE_EPOCH=$(vb_epoch); export SOURCE_DATE_EPOCH TZ=UTC LC_ALL=C
@@ -40,21 +40,21 @@ fi
 python3 -B "$here/../../blood/i18n/pack.py" --check "$o/share/$name"
 sh "$here/../../windows/pkg/extension.sh" "${EXTENSION:?the folder extension/ of the released app}" "$o/share/$name/extension"
 f=$here/files
-install -D -m 0644 "$f/$name.desktop" "$r/usr/share/applications/$name.desktop"
+install -D -m 0644 "$f/$entry.desktop" "$r/usr/share/applications/$entry.desktop"
 if vb_reviewed; then
-    sed -i 's/ (an experiment, for test vaults)$//' "$r/usr/share/applications/$name.desktop"
-    ! grep -q experiment "$r/usr/share/applications/$name.desktop" || vb_die "$name.desktop is not as expected"
+    sed -i 's/ (an experiment, for test vaults)$//' "$r/usr/share/applications/$entry.desktop"
+    ! grep -q experiment "$r/usr/share/applications/$entry.desktop" || vb_die "$entry.desktop is not as expected"
 fi
-install -D -m 0644 "$f/$name.png" "$r/usr/share/icons/hicolor/512x512/apps/$name.png"
+install -D -m 0644 "$f/$entry.png" "$r/usr/share/icons/hicolor/512x512/apps/$entry.png"
 install -D -m 0644 "$f/org.vulti.blood.desktop.policy" "$r/usr/share/polkit-1/actions/org.vulti.blood.desktop.policy"
 install -D -m 0644 "$f/$name-remind.service" "$r/usr/lib/systemd/user/$name-remind.service"; install -D -m 0644 "$f/$name-remind.timer" "$r/usr/lib/systemd/user/$name-remind.timer"
-install -D -m 0644 "$f/copyright" "$r/usr/share/doc/$name/copyright"; install -m 0644 "$here/../../THIRD-PARTY-NOTICES.md" "$r/usr/share/doc/$name/"
+install -D -m 0644 "$f/copyright" "$r/usr/share/doc/$name/copyright"; install -m 0644 "$here/../../NOTICE" "$here/../../THIRD-PARTY-NOTICES.md" "$r/usr/share/doc/$name/"
 if vb_reviewed; then
     sed -i '1s/^Vulti Blood, an experiment\. /Vulti Blood. /' "$r/usr/share/doc/$name/copyright"
     ! head -1 "$r/usr/share/doc/$name/copyright" | grep -q experiment || vb_die "copyright is not as expected"
 fi
 find "$r" -type d -exec chmod 0755 {} +; find "$o/share" -type f -exec chmod 0644 {} +
-desktop-file-validate "$r/usr/share/applications/$name.desktop"
+desktop-file-validate "$r/usr/share/applications/$entry.desktop"
 says="Password manager kept across your devices$lab"
 if vb_reviewed; then long="The Vulti desktop app on the Blood core."; else long="The Vulti desktop app on the Blood core. For test vaults alone: nobody has read its cryptography yet."; fi
 # The commit's time on every file and folder, whatever the clock said when it was staged.
@@ -111,12 +111,13 @@ $long
 %files
 %defattr(-,root,root)
 /opt/$name
-/usr/share/applications/$name.desktop
-/usr/share/icons/hicolor/512x512/apps/$name.png
+/usr/share/applications/$entry.desktop
+/usr/share/icons/hicolor/512x512/apps/$entry.png
 /usr/share/polkit-1/actions/org.vulti.blood.desktop.policy
 /usr/lib/systemd/user/$name-remind.service
 /usr/lib/systemd/user/$name-remind.timer
 %doc /usr/share/doc/$name/copyright
+%doc /usr/share/doc/$name/NOTICE
 %doc /usr/share/doc/$name/THIRD-PARTY-NOTICES.md
 %post
 $(tail -n +2 "$f/after-install")

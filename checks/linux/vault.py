@@ -37,7 +37,7 @@ def locked_get(d, a):
     while d.pasted() == PASS and time.time() - t < 70: time.sleep(1)
     ok("get: gone from the clipboard after a minute", 50 < time.time() - t < 66, time.time() - t)
 def refused(d, a):
-    d.person(False); d.tap("Site, App or File"); d.type("amber"); d.tap("Get"); time.sleep(2); ok("refused: nothing is shown", USER not in repr(seen(d)) and d.asked() > 0, seen(d)); d.look(d.T + "/refused.png"); d.key("Escape"); ok("refused: Esc empties the field and goes back to the start", says(d, "Unlock", 4)); d.person(True); d.tap("Site, App or File"); d.type("amber"); d.tap("Get"); ok("refused: asked again, and allowed", says(d, USER), seen(d))
+    d.person(False); d.tap("Site, App or File"); d.type("amber"); d.tap("Get"); time.sleep(2); ok("refused: nothing is shown", USER not in repr(seen(d)) and d.asked() > 0, seen(d)); d.look(d.T + "/refused.png"); d.key("Escape"); n = d.asked(); d.person(True); d.tap("Get"); ok("refused: Esc left what was typed; asked again, and allowed", says(d, USER) and d.asked() > n, seen(d))
 def opened(d, a):
     unlock(d); d.tap(f"amber.example, {USER}"); d.tap("Copy username"); time.sleep(0.4); ok("open: the username is copied", d.pasted() == USER, d.pasted())
     d.tap("Copy password"); time.sleep(0.4); ok("open: the password is copied", d.pasted() == PASS); d.tap("Reveal"); time.sleep(0.4); ok("open: shown, and not told to a reader", PASS not in repr(d.tree()))

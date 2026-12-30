@@ -1,6 +1,6 @@
 # Linux: towards production
 
-30 December 2026. Branch `vulti-wip/linux-0.0.27`: Blood 0.0.27 (`vulti/all-0.0.27` `f26e8fb64`), toolkit `vulti/linux-0.0.27` `9ff78b25c` (on `vulti/ui-0.0.27` `63b83b6fe`). One container: Ubuntu 24.04, x86-64, 4 cores, no graphics card. Not ready: see "Owed".
+30 December 2026. Branch `vulti-wip/linux-2`, on main `6b5499ef`: Blood 0.0.27 (`vulti/all-0.0.27` `f26e8fb64`), toolkit `vulti/linux-0.0.27` `9ff78b25c` (on `vulti/ui-0.0.27` `63b83b6fe`). One container: Ubuntu 24.04, x86-64, 4 cores, no graphics card. Not ready: see "Owed".
 
 ## Blood 0.0.27 against 0.0.25
 
@@ -18,10 +18,26 @@ Same machine, `checks/linux/compare.py`, medians of 5. The new build also has th
 What broke: a layer that needs a raw `extern service` has to be handed it from `main` (the opener); `origin.patch` and some names, mended by the Android session's branch, which is merged here. Nothing else.
 
 Run on the packaged build: `vault.py` 30 of 30 on X11 and on Wayland, `doors.py` 11, `once.py` 10, `reminder.py` 14, `browser.py` 6, `identity.py` 6, `dumps.py --quiet` on the app and both helpers. The toolkit's `linux_shell_tests` 83 of 85; the two others (Compose sequences; a probe that clang 18 does not build) fail on `vulti/ui-0.0.27` without these commits too.
-Of the workspace's tests picked by name 169 of 172 pass, on the build before this one: `camera_tests:36` and `pictures_tests:133` fail on main with 0.0.25 too and are not looked into, `d_settings_tests:164` expects the Mac's rows.
+**The workspace's whole suite** (`blood test app --skip-tag slow`), run for the first time here: 828 of 851. The 23 reds are not looked into: 10 are `files_tests` (Quick Look and Export of a PDF), 3 `inbox_screens_tests`, the rest one each. `camera_tests`, `pictures_tests` and `d_settings_tests`, red before, are green: one was a fault (a passkey code before the camera was not told for what it is, on Linux and Windows), the others expected a Mac.
 
-- **The network's identity** is an item of the keyring (the secrets review's design). One that lay in a file goes in, and the file goes once the keyring gives it back. No keyring, a refusal, or one that nobody unlocks: the file stays. Seen with a stand-in, and with GNOME's own keyring for the first case. A new identity made by the network and kept was not seen: the tests have no network.
+- **The network's identity** is an item of the keyring (the secrets review's design). One that lay in a file goes in, and the file goes once the keyring gives it back. No keyring, a refusal, or one that nobody unlocks: the file stays. Seen with a stand-in, and with GNOME's own keyring for the first case. A new one: `checks/linux/identity_new.py`, 4 of 4, with a relay in a network that has nothing but itself: made when the first code is shown, in the keyring and in no file, the same at the next start, another where it was taken away.
 - **A missing header of the desktop** stops the build and is named: tried without Wayland's, wgpu's, D-Bus's, RandR's and HarfBuzz's. Before, the same build said "ok" and gave a program without a window.
+
+## arm64
+
+Built on this x86-64 machine (`linux/pkg/arm64.sh`): `.deb` 7,665,712 bytes, `.rpm` 7,680,673; the same files and the same dependencies as the x86-64 packages. The renderer's library is wgpu-native's own v29.0.1.1 for aarch64 (SHA-256 `015fcdf1…`, `release/pins`), the desktop's libraries are Ubuntu's from ports.ubuntu.com, whose lists apt checks by signature.
+
+Run under qemu's user mode, without a window: `blood/ui_app/walk.sh` 489 lines of 489, as on x86-64; a vault made on arm64 opens on x86-64 and the other way round (57 lines of 57 each); `vulti-mcp` starts and answers. **Not run on hardware: the window, the graphics, the keyring, the packages' installation, and every speed.**
+
+## Keys in a TPM
+
+Written, and OFF until its cryptography has been read: `reports/linux/tpm.md`.
+
+## Beside the released app on one computer (decision 73)
+
+No file of the two packages has the same path. Folder, keyring attribute (`vulti-blood`, not `vulti`), polkit action, timer, icon and window class are the app's own.
+
+**`otpauth:` links.** Both offer to open them, and where the person never chose, the desktop takes the first by file name. `vulti-blood.desktop` came before `vulti.desktop`, so installing this app took the links from the released one. The desktop's name for it (file, icon, window class) is therefore `vultiblood`, proposed for the owner to confirm; package, program and folders stay `vulti-blood`. `checks/linux/side.py`, 8 of 8, and red with the name of before. The released app offers no file types.
 
 ## arm64
 
