@@ -40,8 +40,8 @@ pub fn bring(mut w: app.walk.Walk, name: str, login: str) -> str needs { app.dev
         }
         "a new key's code" => { export(mut w); closed(mut w); w.s.screen = .System { screen: .KeyCode } }
         "making a new key" => { export(mut w); closed(mut w); w.s.screen = .System { screen: .KeyMaking } }
-        "Settings, a co-signer" => { watch(mut w); w.s.path = [.Settings] }
-        "Remove a co-signer" => { watch(mut w); w.s.path = [.Settings]; w.s.sheet = .System { sheet: .AskCosigner { id: 6 } } }
+        "Settings, a co-signer" => { watch(mut w); w.s.path = [.Settings, .System { page: .Preferences { section: .Devices } }] }
+        "Remove a co-signer" => { watch(mut w); w.s.path = [.Settings, .System { page: .Preferences { section: .Devices } }]; w.s.sheet = .System { sheet: .AskCosigner { id: 6 } } }
         "Remove a co-signer, its key" => { watch(mut w); w.s.system.keys.picture = true; w.s.path = [.Settings, .System { page: .KeyForm { removing: 6 } }] }
         "Sharing, another account" => { w.s.system.accounts.cards = [app.accounts.Card { id: 502, name: "Bob Lamp", key: [] }]; w.s.path = [.Settings, .Sharing { page: .Share }] }
         "what another account offers" => { closed(mut w); w.s.system.accounts.offers = [app.accounts.Offer { owner: 501, name: "Ada Lamp", mark: "0123456789abcdef" }] }

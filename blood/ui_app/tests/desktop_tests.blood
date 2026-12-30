@@ -269,7 +269,7 @@ test "desktop extension buttons leave the sheet up for retry and stop after dism
             let s = app.App.new(app.words.Words.english())
             s.words.os = os
             s.screen = .Unlocked
-            s.path = [.Settings]
+            s.path = [.Settings, .System { page: .Preferences { section: .Fill } }]
             s.sheet = .System { sheet: .Steps { browser } }
             let w = app.walk.Walk.new(move s, "")
             assert w.press(label) == "" && app.system.step_live(w.s, browser)

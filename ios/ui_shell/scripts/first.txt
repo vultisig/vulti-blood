@@ -2,6 +2,7 @@
 press Got it
 press Add vault
 press This device, a picture key and a QR code. Use the code or the key each time you open the vault
+press Continue
 press Vault name
 type phone one
 press Vault name again
@@ -18,20 +19,10 @@ press Save to Files
 wait 500
 press Next
 picture
-until Check both
+until Check key
 press Save to Files
-wait 1500
-press Check both
-until Choose image
-choose Emergency code.png
-until Passphrase
-press Passphrase
-type test phrase nine lamps
-press Check
-until Check your picture key
-choose Picture.png
-until Back up your vault
-press Not now
+until Create vault
+press Create vault
 until Add a second device
 press Not now
 until Filling in browsers

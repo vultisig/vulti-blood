@@ -1,6 +1,7 @@
 wait	locked	8
 press	Add vault
 press	This computer, a phone
+press	Continue
 type	Vault name	bench vault one
 type	Vault name again	bench vault one
 press	Create vault

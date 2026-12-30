@@ -79,6 +79,8 @@ pub enum Answer {
     Failed
     TooLarge { path: str }
     Saved { path: str }
+    /// A recovery export whose destination matched the exact bytes written.
+    CheckedSave { picture: bool }
     File { path: str, bytes: Vec<u8> }
     Folder { path: str, bookmark: Vec<u8> }
     Text { text: str }
@@ -90,6 +92,17 @@ pub enum Answer {
     Allowed { grant: ui_shell.auth.Passing }
     /// It runs until `CameraStop`.
     Camera { camera: ui_shell.camera.Running }
+}
+
+/// Verify only the two recovery exports, on the file worker. A provider may
+/// allow writing without reading. A plain Saved leaves the manual check in place.
+pub fn recovery_file(name: str) -> bool { name == "Emergency code.png" || name == "Picture.png" }
+pub fn saved(name: str, path: str, bytes: [u8]) -> Answer needs { std.sys.Fs } {
+    if !recovery_file(name) || bytes.is_empty() || bytes.len() > 32 * 1024 * 1024 { return .Saved { path: path.clone() } }
+    let copy = try { std.sys.Fs.read_regular_bounded(path,bytes.len())? } catch { _ => return .Saved { path: path.clone() } }
+    defer copy.zeroize()
+    if !std.bytes.eq(copy.view_of(),bytes) { return .Saved { path: path.clone() } }
+    .CheckedSave { picture: name == "Picture.png" }
 }
 
 /// What is asked of a person by macOS itself, besides the panels.
@@ -123,7 +136,7 @@ fn done(move job: Job, gone: ui_shell.wait.Semaphore, bell: Option<ui_shell.bell
         .Save { name, bytes } => {
             defer bytes.zeroize()
             let (how, path) = ui_shell.panel.export(name, bytes)
-            match how { .Saved => .Saved { path }, .Cancelled => .Cancelled, .Failed => .Failed }
+            match how { .Saved => saved(name,path,bytes), .Cancelled => .Cancelled, .Failed => .Failed }
         }
         .Trash { path } => yes(ui_shell.kept.Files.trash(path))
         .Write { bookmark, name, bytes } => {

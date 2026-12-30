@@ -455,7 +455,12 @@ test "an edit keeps what we do not know and drops an old name; a network shows i
         assert title == "" && field_of(w.s, "0c01", "loyalty") == "made-up-77" && field_of(w.s, "0c01", "network") == "Visa" && field_of(w.s, "0c01", "expiry") == "09/29"
         w.s.path = []
         w.send(.Open { id: "0c05" })
-        assert !seen(mut w).contains("made up") && w.press("Show QR") == ""
+        let preview = seen(mut w)
+        assert w.s.sheet == .None && has(preview, "AXImage Vulti code") && has(preview, "AXStaticText Scan with the camera to join")
+        assert !preview.contains("made up") && !preview.contains("WIFI:")
+        assert w.press("Copy password") == "" && app.screens_tests.holds(w.s.clip,"made up; words")
+        assert w.press("Reveal") == "" && app.screens_tests.holds(w.s.seen,"made up; words")
+        assert w.press("Hide") == "" && w.press("Show QR") == ""
         for size in app.walk.SIZES {
             w.resize(size.0, size.1)
             let t = seen(mut w)

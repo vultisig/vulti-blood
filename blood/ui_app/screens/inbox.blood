@@ -128,23 +128,13 @@ fn inbox_button(s: App, mut v: ui.View<Msg>, side: f32, pt: f32, ink: ui.Color, 
     }
 }
 
-/// On the locked home: over it, at the top right (RootView.swift 944-954).
+/// On the locked home: over it, at the top left below the window controls.
 fn inbox_corner(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    v.row("corner", ui.Box { h: .Fixed { pt: s.title_bar() + 50.0 }, align: .Start, justify: .End, pad: ui.Insets { left: 0.0, top: s.title_bar() + 6.0, right: 10.0, bottom: 0.0 } }) { mut v => inbox_button(s, mut v, 44.0, 19.0, c.soft, c) }
+    v.row("corner", ui.Box { h: .Fixed { pt: s.title_bar() + 50.0 }, align: .Start, justify: .Start, pad: ui.Insets { left: 10.0, top: s.title_bar() + 6.0, right: 0.0, bottom: 0.0 } }) { mut v => inbox_button(s, mut v, 44.0, 19.0, c.soft, c) }
 }
 
 /// While the way does not say how it goes nothing is said of it: no empty brackets.
 fn bracketed(t: str) -> str { t.replace(" ()", "").replace("()", "").replace("（）", "") }
-
-/// `UnsyncedLabel`: over the Get field, when the last automatic sync was, while nothing waits. Its place is always there.
-fn synced_line(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    let a = s.sharing.auto
-    let there = s.sharing.unsynced == 0 && !a.synced_said.is_empty()
-    if !there && s.h < 500.0 { return }
-    v.row("synced", ui.Box { h: .Fixed { pt: 32.0 }, align: .Center, justify: .Center }) { mut v =>
-        if there { app.look.hint(mut v, "t", bracketed("${s.words.with("Synced {0}", [a.synced_said.clone()])} (${if a.synced_way.is_empty() { "" } else { s.t(a.synced_way) }})"), c) }
-    }
-}
 
 // ---------------------------------------------------------------- the page
 
