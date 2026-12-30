@@ -4,7 +4,7 @@ android {
     namespace = "com.vulti.pair"
     compileSdk = 36
     ndkVersion = "29.0.14206865"
-    defaultConfig { applicationId = "org.vulti.blood.pair"; minSdk = 30; targetSdk = 36; versionCode = 1; versionName = "1"; ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") } }
+    defaultConfig { applicationId = "org.vulti.blood.pair"; minSdk = 30; targetSdk = 36; versionCode = 1; versionName = "1"; ndk { abiFilters += listOf("arm64-v8a", "x86_64") } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     packaging { jniLibs { useLegacyPackaging = true } }
     lint { checkReleaseBuilds = false }
