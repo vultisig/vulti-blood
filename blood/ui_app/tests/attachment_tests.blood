@@ -64,3 +64,48 @@ test "linked attachment sync rejects a corrupt source and retries after repair" 
         t.end()
     } catch { e => { std.sys.Stdio.eprintln(e.why); assert false } } }
 }
+
+@timeout(ms: 120000)
+test "linked attachment repair via Inbox with one or both vaults locked" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.made()?
+        let data = Vec.filled<u8>(1400000, 42)
+        let id = provide { app.device.Memory(t.a.f) } {
+            let file = app.blobs.seal(data, "locked.bin", "application/octet-stream")?
+            let id = file.blob.clone()
+            let e = login("", "")?
+            e.password = ""
+            e.file = .Some(move file)
+            t.a.w.s.open.save(e, T0 + 1)?
+            id
+        }
+        t.a.w.s.fill()
+        let unrelated = std.enc.hex_str(std.crypto.sha256(b"unrelated"))
+        put(t.a, "blobs/$unrelated", b"unrelated")
+        app.adding_tests.lock(mut t.b, t.wire)
+        app.adding_tests.lock(mut t.c, t.wire)
+        t.pass(3)
+        t.meet("Mac A", "Phone B")
+        let saw = false
+        for _ in 0..26 {
+            t.pass(1)
+            if t.b.w.s.file_progress().is_some() {
+                assert t.b.w.s.pairing_display()
+                saw = true
+            }
+        }
+        assert saw
+        assert has_blob(t.b, id) && !has_blob(t.b, unrelated)
+        assert read(t.a, "blobs/$id") == read(t.b, "blobs/$id")
+        assert !t.b.w.s.open.there() && t.b.w.s.file_progress().is_none()
+        app.adding_tests.lock(mut t.a, t.wire)
+        t.pass(2)
+        t.meet("Mac A", "Phone C")
+        t.pass(30)
+        assert !t.c.w.s.open.there() && !t.a.w.s.open.there()
+        assert has_blob(t.c, id) && !has_blob(t.c, unrelated)
+        assert read(t.c, "blobs/$id") == read(t.a, "blobs/$id")
+        assert !t.c.w.s.pairing_display() && !t.a.w.s.pairing_display()
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln(e.why); assert false } } }
+}

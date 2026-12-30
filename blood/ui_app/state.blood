@@ -1484,7 +1484,7 @@ pub fn App.check_idle(mut s: App, idle: u64) {
 // Keep visible pairing sessions awake, even before the first connection.
 // A linked vault doing ordinary background sync is not a pairing session.
 fn App.pairing_display(s: App) -> bool {
-    s.in_flow() || s.incoming.pairing || transfer_screen(s.screen)
+    s.in_flow() || s.incoming.pairing || transfer_screen(s.screen) || s.transferring()
 }
 
 fn transfer_screen(screen: Screen) -> bool {

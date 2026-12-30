@@ -66,6 +66,7 @@ pub struct Flow {
     /// A first sync over this link: how much of it has come.
     fetch: app.fetching.Fetch = app.fetching.Fetch {}
     files: LinkedFiles = LinkedFiles {}
+    sync_until: u64 = 0
 }
 
 /// An `unlock_request` whose challenge is this vault's: the share it is at (none: it did not say) and where the device is.
@@ -783,6 +784,7 @@ fn App.log_version(s: App) -> u64 { try { let b = app.call.answer(256, |mut out|
 
 fn App.send_summary(mut s: App) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
     let b = app.call.bytes(16384, |mut out| mac.log.vb_mac_vault_log_summary(s.open.stored.log, mut out))?
+    s.flow.sync_until = s.now + 30
     let m = app.link.message("summary")
     if s.is_own_device() { m.yes("files_v1") }
     m.bytes("summary", b)
@@ -821,9 +823,11 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
     }
     else if t == "delta" {
         let d = m.bytes("delta")?
+        s.flow.sync_until = s.now + 30
         let all_told = s.flow.told == s.log_version()
         let _ = app.call.checked(256, |mut out| mac.log.vb_mac_vault_log_apply(s.open.stored.log, s.open.stored.vault, d, mut out))?
         if s.flow.fetch.on() { s.flow.fetch.step(s.open.stored.log)?; s.version_up() }
+        if !s.flow.fetch.on() { s.flow.sync_until = 0 }
         // What came is the other side's own: it is not told of it, unless a change here waits to be told.
         if all_told { s.flow.told = s.log_version() }
         // Settings shows it as this device's last sync.
@@ -853,6 +857,11 @@ struct LinkedFiles {
     checked: u64 = 0
     local: Vec<str> = []
     remote: Vec<str> = []
+    outgoing: str = ""
+    sent_bytes: u64 = 0
+    sent_size: u64 = 0
+    sent_at: u64 = 0
+    incoming_size: u64 = 0
     wanted: str = ""
     seq: u64 = 0
     partial: Vec<u8> = []
@@ -861,6 +870,7 @@ struct LinkedFiles {
 }
 
 fn LinkedFiles.reset(mut f: LinkedFiles, retry: u64) {
+    f.incoming_size = 0
     f.wanted = ""
     f.seq = 0
     f.partial = []
@@ -901,6 +911,7 @@ fn App.file_turn(mut s: App) needs { app.device.Disk, app.link.Link } fails { ap
     for id in s.open.contents.blobs {
         if !s.flow.files.local.contains(id) && s.flow.files.remote.contains(id) && app.blobs.is_id(id) {
             s.flow.files.wanted = id.clone()
+            s.version_up()
             break
         }
     }
@@ -922,11 +933,20 @@ fn App.file_window(mut s: App, id: str, seq: u64) needs { app.device.Disk, app.l
     for i in 0..FILE_WINDOW {
         let to = std.num.min(at + FILE_BLOCK, b.len())
         let m = app.link.message("blob")
+        m.num("size", b.len())
         m.text("id", id)
         m.num("seq", seq + i)
         if to == b.len() { m.yes("last") }
         m.bytes("data", b[at..to])
         s.flow.ch.send(move m)?
+        if i == 0 {
+            s.flow.files.outgoing = id.clone()
+            s.flow.files.sent_at = s.now
+            s.flow.files.sent_size = b.len()
+            // Only earlier windows have been acknowledged by the receiver.
+            s.flow.files.sent_bytes = at
+            s.version_up()
+        }
         if to == b.len() { break }
         at = to
     }
@@ -936,6 +956,9 @@ fn App.file_message(mut s: App, m: app.link.In) needs { app.device.Disk, app.lin
     if !s.flow.files.enabled || !s.is_own_device() { return }
     if m.t() == "blob_have" {
         s.flow.files.remote = m.texts("ids")
+        if !s.flow.fetch.on() { s.flow.sync_until = 0 }
+        if s.flow.files.remote.contains(s.flow.files.outgoing) { s.flow.files.outgoing = "" }
+        s.version_up()
         s.file_turn()?
         return
     }
@@ -953,7 +976,13 @@ fn App.file_message(mut s: App, m: app.link.In) needs { app.device.Disk, app.lin
         s.flow.files.reset(s.now + 5)
         return
     }
+    // Optional display hint only. Never allocate or accept a file by this length.
+    if s.flow.files.seq == 0 && m.has("size") {
+        let size = m.num("size")?
+        if size <= FILE_LIMIT { s.flow.files.incoming_size = size }
+    }
     s.flow.files.partial.push_bytes(piece)
+    if s.flow.files.seq % 4 == 0 { s.version_up() }
     s.flow.files.seq += 1
     s.flow.files.progress = s.now
     if !last {
@@ -971,4 +1000,46 @@ fn App.file_message(mut s: App, m: app.link.In) needs { app.device.Disk, app.lin
     s.version_up()
     app.items.blob_came(mut s, id)
     s.file_turn()?
+}
+
+// A short lease covers the summary exchange and in-flight windows, never
+// pings. The shell owns visibility. The vault lock policy is unchanged.
+fn Flow.receiving(f: Flow, now: u64) -> bool {
+    f.turn == .Linked && !f.files.wanted.is_empty() && now < f.files.progress + 30
+}
+fn Flow.sending(f: Flow, now: u64) -> bool {
+    f.turn == .Linked && !f.files.outgoing.is_empty() && now < f.files.sent_at + 30
+}
+fn Flow.transferring(f: Flow, now: u64) -> bool {
+    f.turn == .Linked && (now < f.sync_until || f.receiving(now) || f.sending(now))
+}
+fn App.transferring(s: App) -> bool {
+    if app.auto.moving_files(s) { return true }
+    if !s.open.there() { return false }
+    if s.flow.transferring(s.now) { return true }
+    for f in s.sharing.links { if f.transferring(s.now) { return true } }
+    false
+}
+
+pub struct FileProgress { peer: u8, receiving: bool, done: u64, total: u64, fraction: f32 }
+fn Flow.file_progress(f: Flow, ids: [str], now: u64) -> Option<FileProgress> {
+    let incoming = f.receiving(now)
+    if ids.is_empty() || (!incoming && !f.sending(now)) { return .None }
+    let done: u64 = 0
+    for id in ids {
+        if (incoming && f.files.local.contains(id)) || (!incoming && f.files.remote.contains(id)) { done += 1 }
+    }
+    let bytes = if incoming { f.files.partial.len() } else { f.files.sent_bytes }
+    let size = if incoming { f.files.incoming_size } else { f.files.sent_size }
+    let part = if size == 0 || bytes >= size { 0.0 } else { bytes.to_f32() / size.to_f32() }
+    .Some(FileProgress { peer: f.peer, receiving: incoming, done, total: ids.len(), fraction: (done.to_f32() + part) / ids.len().to_f32() })
+}
+fn App.file_progress(s: App) -> Option<FileProgress> {
+    if app.auto.file_progress(s) is .Some(p) { return .Some(p) }
+    if !s.open.there() { return .None }
+    if s.flow.file_progress(s.open.contents.blobs, s.now) is .Some(p) { return .Some(p) }
+    for f in s.sharing.links {
+        if f.file_progress(s.open.contents.blobs, s.now) is .Some(p) { return .Some(p) }
+    }
+    .None
 }
