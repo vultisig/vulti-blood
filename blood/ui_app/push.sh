@@ -14,6 +14,10 @@ root=$(git -C "$here" rev-parse --show-toplevel)
 [ -z "$(git -C "$root" status --porcelain --untracked-files=no)" ] || { echo "push: commit or put aside what is changed first" >&2; exit 2; }
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 export GIT_COMMITTER_NAME=vulti-admin GIT_COMMITTER_EMAIL=32980929+vulti-admin@users.noreply.github.com
+# The verdicts on what stays in memory hold for the machine code of this compiler and this LLVM: both are said.
+echo "push: $(blood --version), SHA-256 $(sha256sum < "$(command -v blood)" | cut -c1-16); libLLVM: ${BLOOD_LIBLLVM:-not named, so the newest of $(ls /usr/lib/*/libLLVM.so.* 2> /dev/null | tr '\n' ' ')}; C: ${BLOOD_CC:-not named}; back end: ${BLOOD_RELEASE_CC:-not named}"
+# The workspaces are made anew each time; what Blood has compiled of them before stays in stores of our own (db.sh says why), one for each workspace's path. They answer by the content of each source, and the program is the same, byte for byte, with them and without (VB_DB=off).
+db_app=$("$here/db.sh" push-app "$ws"); db_mac=$("$here/db.sh" push-mac "$ws.mac")
 tested= commit= short=
 # No screen names another system's settings, keys or lock.
 python3 "$here/names.py" || { echo "push: a text that names something of a Mac's has no row in core/os.blood" >&2; exit 1; }
@@ -41,7 +45,7 @@ $(sed -n 's/^test "\([^"\\]*\).*/\1/p' "$root/$f")
 L
     done
     [ $# -gt 0 ] || { echo "push: neither side changed a test"; return 0; }
-    (cd "$ws" && blood test app --skip-tag slow "$@" < /dev/null)
+    (cd "$ws" && env ${db_app:+BLOOD_DB="$db_app"} blood test app --skip-tag slow "$@" < /dev/null)
 }
 # A rebase would take a merged branch apart, and make its commits anew: where there is a merge among ours, main is merged in instead.
 onto() {
@@ -71,32 +75,34 @@ for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
     fi
     # What only a Mac links is compiled beside the tests, up to Apple's linker: nothing else here would notice a mistake in it.
     rm -rf "$ws.mac"; VB_FOR=macos "$here/workspace.sh" "$ws.mac" > /dev/null
-    (cd "$ws.mac" && blood build app.main --target macos-arm64 --emit ir -o "$ws.mac/ir") > "$out" 2>&1 & mac=$!
+    (cd "$ws.mac" && env ${db_mac:+BLOOD_DB="$db_mac"} blood build app.main --target macos-arm64 --emit ir -o "$ws.mac/ir") > "$out" 2>&1 & mac=$!
     "$fill/test.sh" "$ws.fill" > "$out.fill" 2>&1 & autofill=$!
     # Once: when main moved, what came was looked at by whoever pushed it.
     next=; if [ -z "$short" ]; then "$here/next.sh" "$ws.next" > "$out.next" 2>&1 & next=$!; fi
     # The walks of checks/walks still build, and a few go.
     "$here/../../checks/walks/gate.sh" "$ws.steps" > "$out.steps" 2>&1 & steps=$!
     good=1
-    (cd "$ws" && blood build app.main -o "$ws/built") || { echo "push: it does not build; nothing is pushed" >&2; good=0; }
-    # Two and three devices, as programs of their own: on 2026-12-27 a fault of theirs that no test here has was pushed. Then on their folder, whether the disk
-    # tells a session of the vault from one of its decoy (ui_secure/app/onlooker.py; with one device, a minute and a half: slow.sh has both).
-    rm -rf "$ws.devices"; walks=
-    if [ $good = 1 ]; then { "$here/devices.sh" "$ws/built" "$ws.devices" && python3 "$here/../ui_secure/app/onlooker.py" "$ws/built" "$ws.devices" one; } > "$out.devices" 2>&1 & walks=$!; fi
-    if [ $good = 1 ] && [ -z "$short" ]; then (cd "$ws" && blood test app --skip-tag slow --slowest 6 < /dev/null) || { echo "push: not all green; nothing is pushed" >&2; good=0; }; fi
-    if [ $good = 1 ] && [ -n "$short" ]; then some || { echo "push: the two together are not green; nothing is pushed" >&2; good=0; }; fi
-    if [ -n "$walks" ]; then wait $walks || { cat "$out.devices" >&2; echo "push: two or three devices fail (devices.sh), or the disk tells the vault from its decoy (onlooker.py); nothing is pushed" >&2; good=0; }; fi
+    (cd "$ws" && env ${db_app:+BLOOD_DB="$db_app"} blood build app.main -o "$ws/built") || { echo "push: it does not build; nothing is pushed" >&2; good=0; }
+    # What compiles beside the debug build is waited for BEFORE the tests begin: tests that wait on clocks ran out of time with four compilers beside them
+    # (one of 27 s under a limit of 30, in 3 of 4 runs on 2026-12-30). On cores that are busy either way it costs nothing; with everything cached, a minute.
     wait $mac || { cat "$out" >&2; echo "push: the Mac's part does not compile; nothing is pushed" >&2; good=0; }
     wait $steps || { cat "$out.steps" >&2; echo "push: the walks (checks/walks/gate.sh); nothing is pushed" >&2; good=0; }
     wait $autofill || { cat "$out.fill" >&2; echo "push: AutoFill's library ($fill) fails; nothing is pushed" >&2; good=0; }
     if [ -n "$next" ]; then wait $next || { good=0; echo "push: Blood 0.0.25 (next.sh); nothing is pushed" >&2; }; cat "$out.next" >&2; fi
+    # Two and three devices, as programs of their own: on 2026-12-27 a fault of theirs that no test here has was pushed. Then on their folder, whether the disk
+    # tells a session of the vault from one of its decoy (ui_secure/app/onlooker.py; with one device, a minute and a half: slow.sh has both).
+    rm -rf "$ws.devices"; walks=
+    if [ $good = 1 ]; then { "$here/devices.sh" "$ws/built" "$ws.devices" && python3 "$here/../ui_secure/app/onlooker.py" "$ws/built" "$ws.devices" one; } > "$out.devices" 2>&1 & walks=$!; fi
+    if [ $good = 1 ] && [ -z "$short" ]; then (cd "$ws" && env ${db_app:+BLOOD_DB="$db_app"} blood test app --skip-tag slow --slowest 6 < /dev/null) || { echo "push: not all green; nothing is pushed" >&2; good=0; }; fi
+    if [ $good = 1 ] && [ -n "$short" ]; then some || { echo "push: the two together are not green; nothing is pushed" >&2; good=0; }; fi
+    if [ -n "$walks" ]; then wait $walks || { cat "$out.devices" >&2; echo "push: two or three devices fail (devices.sh), or the disk tells the vault from its decoy (onlooker.py); nothing is pushed" >&2; good=0; }; fi
     rm -rf "$ws.mac" "$ws.steps" "$ws.fill" "$ws.next" "$ws.next.said"
     [ $good = 1 ] || exit 1
     tested=$now; commit=$(git -C "$root" rev-parse HEAD)
     if git -C "$root" push -q origin HEAD:main; then
         [ -n "$short" ] || { echo "push: pushed"; exit 0; }
         echo "push: pushed after the tests of what changed; now all of them, on what was pushed"
-        (cd "$ws" && blood test app --skip-tag slow --slowest 6 < /dev/null) && { echo "push: all green"; exit 0; }
+        (cd "$ws" && env ${db_app:+BLOOD_DB="$db_app"} blood test app --skip-tag slow --slowest 6 < /dev/null) && { echo "push: all green"; exit 0; }
         echo "push: MAIN IS RED at $(git -C "$root" rev-parse --short HEAD). Mend or revert it now, and say so." >&2
         exit 4
     fi
