@@ -2834,3 +2834,31 @@ passed 12 of 12 in each mode with the same server changes. The separate
 offline server check reported `ok: check` against vendored dependencies.
 The two restart runs, both regression runs and the source check showed
 no IP activity in their network syscall traces.
+
+### Protect the initial announcement and close event
+
+The optional shared sync adapter now polls `met` and `over` with the same
+registry check as the bounded sender and frame reader. The check and
+the poll share one try-lock. A busy caller or mismatched registry sees
+no announcement and no closure indication. Poll again on a later turn.
+The directly owned SyncGuest and SyncSessions APIs are unchanged.
+
+A disposable debug control used the original offline Bound layer from
+02f6a9e0 with two distinct live registry handles and the same mutex.
+In all eight restart cases the mismatched binding could take the first
+announcement, leaving none for the correct caller, and could see the
+interrupted stream's end. This deliberately supplied a wrong binding to
+the test layer. It does not describe a running production client.
+
+The revised Linux peer tests each role with its mutex already held,
+then tries the unrelated registry before claiming each generation
+through the correct binding. Only the latter sees an announcement,
+exactly once. Only the matching binding reports the interrupted stream
+as over. These checks run inside the same WebAssembly restart commands
+above and keep the exact app request and reply checks.
+
+On patched Linux Blood 0.0.25 the revised peers each passed eight
+restarts and the runner reported 108 checked frame calls in both debug
+and release. The control and both revised runs showed no IP activity.
+The server code used in these runs was the offline subset selected by
+`restart.sh`. No live transport or app startup was enabled.

@@ -57,3 +57,31 @@ pub fn poll_table_frame(owner: view std.sync.Shared<std.sync.Mutex<SyncSessions>
         if state.owns(registry) { state.next(sid, host, n) } else { Option<Vec<u8>>.None }
     }) ?? .None
 }
+
+/// Poll one announcement. A busy lock or replaced registry leaves it pending.
+pub fn poll_guest_met(owner: view std.sync.Shared<std.sync.Mutex<SyncGuest>>, registry: u64) -> Option<(str, bool, u8)> {
+    owner.try_with_mutex({ mut state =>
+        if state.owns(registry) { state.met() } else { Option<(str, bool, u8)>.None }
+    }) ?? .None
+}
+
+/// Only the current owner can report EOF. A busy caller should poll again.
+pub fn poll_guest_over(owner: view std.sync.Shared<std.sync.Mutex<SyncGuest>>, registry: u64, sid: str) -> bool {
+    owner.try_with_mutex({ mut state =>
+        state.owns(registry) && state.over(sid)
+    }) ?? false
+}
+
+/// Poll one announcement. A busy lock or replaced registry leaves it pending.
+pub fn poll_table_met(owner: view std.sync.Shared<std.sync.Mutex<SyncSessions>>, registry: u64) -> Option<(str, bool, u8)> {
+    owner.try_with_mutex({ mut state =>
+        if state.owns(registry) { state.met() } else { Option<(str, bool, u8)>.None }
+    }) ?? .None
+}
+
+/// Only the current owner can report EOF. A busy caller should poll again.
+pub fn poll_table_over(owner: view std.sync.Shared<std.sync.Mutex<SyncSessions>>, registry: u64, sid: str) -> bool {
+    owner.try_with_mutex({ mut state =>
+        state.owns(registry) && state.over(sid)
+    }) ?? false
+}
