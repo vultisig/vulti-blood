@@ -1,67 +1,89 @@
 #!/usr/bin/env python3
-"""release/names.py APP-FOLDER    what the app is called and which version it is, written into a workspace's app.
+"""release/names.py    every name an installed app is found by, for the kind of build this is. THE one function for it.
 
-Always: core/build_version.blood, from release/version (the one place).
-In a release build (VB_KIND=release): the values of core/own_name.blood's constants, each from the environment; one that
-is not set, or is a lab's or the released app's, stops the build (release/lib.sh says which). Only lines of the form
-`pub const NAME: str = "..."` are touched, the lines every packaging script reads with the same pattern; each must be
-there exactly once. Test builds use the platform's installed identity."""
+  names.py APP-FOLDER     writes them into a workspace's app/core/own_name.blood, and app/core/build_version.blood from release/version
+  names.py --say KEY      prints one (NAME ID SHARED SAFARI ACCOUNTS HOST TEAM PHONE_ID PHONE_GROUP PHONE_SHARED PHONE_KEYS STORE_IDS PICTURED)
+  names.py --all          prints all of them, KEY=value
+
+The release names are the constants of blood/ui_app/core/own_name.blood, and nowhere else. Which a build gets:
+  release   VB_KIND=release; or VB_NAMES=release; or any build for an iPhone (VB_FOR=ios: it runs under the app's own id, over the vault and keys
+            that are there, as the Mac's commit 4bccc3d4 made it after the phone's fault; the simulator has its own container)
+            the tree's names. TEAM from VULTI_TEAM, STORE_IDS from VULTI_CHROME_ID and VULTI_EDGE_ID (or "-"): no default.
+            With REPLACES_RELEASED=yes (decision 74, the owner's alone): NAME, ID, HOST from VULTI_APP_NAME, VULTI_BUNDLE_ID, VULTI_HOST_NAME.
+  trial     every other build. Derived from the release names, so that a test can never touch an installed app's folder or keys:
+            "<NAME> Screens", "<ID>.screens" and what is made of the id, "….screens.host". The phone's names stay (a simulator's app has
+            its own container), as do TEAM and PICTURED."""
 import os, re, subprocess, sys
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
-app = Path(sys.argv[1])
-ver = dict(l.split("=", 1) for l in (root / "release/version").read_text().splitlines() if re.match(r"[A-Z]+=", l))
-(app / "core/build_version.blood").write_text(
-    "// Made by release/names.py from release/version: the one place for both.\nnamespace app.build_kind\n\n"
-    f'pub const VERSION: str = "{ver["VERSION"]}"\npub const BUILD: str = "{ver["BUILD"]}"\n'
-    "/// What stands behind the version where an app says it: nothing once the owner has said VULTI_REVIEWED=yes for a release build.\n"
-    f'pub const SAID: str = "{"" if os.environ.get("VB_KIND") == "release" and os.environ.get("VULTI_REVIEWED") == "yes" else ", an experiment"}"\n')
-if os.environ.get("VB_KIND", "test") != "release":
-    if os.environ.get("VB_FOR") == "ios":
-        # The Mac screens sandbox and the installed iPhone app have different
-        # identities. Apply this to both the host and its extension workspace.
-        p = app / "core/own_name.blood"
-        t = p.read_text()
-        ident = "org.vulti.blood"
-        for key, value in {
-            "NAME": "Vulti Blood", "ID": ident, "SHARED": ident + ".shared",
-            "SAFARI": ident + ".safari", "ACCOUNTS": "/Users/Shared/Vulti Blood",
-            "HOST": "com.vulti.blood.host", "PHONE_ID": ident,
-            "PHONE_SHARED": ident + ".shared", "PHONE_GROUP": "group." + ident + ".shared",
-        }.items():
-            line = f'pub const {key}: str = "{value}"'
-            t, count = re.subn(rf'(?m)^pub const {key}: str = ".*"$', line, t)
-            if count == 0 and key.startswith("PHONE_"):
-                t += "\n" + line + "\n"
-            elif count != 1:
-                sys.exit(f"iOS: own_name.blood has {count} lines for {key}")
-        p.write_text(t)
-    sys.exit(0)
+TREE = root / "blood/ui_app/core/own_name.blood"
+LINE = r'(?m)^pub const (\w+): str = "(.*)"$'
+
 
 def env(name, what):
     r = subprocess.run(["sh", "-c", f'vb_root="$1"; . "$1/release/lib.sh"; vb_id {name} "" "$2"', "sh", str(root), what], capture_output=True, text=True)
     if r.returncode: sys.exit(r.stderr.strip() or f"release: {name}")
     return r.stdout.strip()
 
-name, ident, host = env("VULTI_APP_NAME", "the name people see"), env("VULTI_BUNDLE_ID", "the app's identifier"), env("VULTI_HOST_NAME", "the browsers' native messaging host")
-# A store gives an extension its id at the first upload (reports/production/release-steps.md, B): 32 letters a to p; "-" says: not in that store.
-stores = []
-for var, what in (("VULTI_CHROME_ID", "the extension's id in the Chrome Web Store, or -"), ("VULTI_EDGE_ID", "the extension's id in Edge Add-ons, or -")):
-    v = os.environ.get(var, "")
-    if v != "-":
-        v = env(var, what)
-        if not re.fullmatch(r"[a-p]{32}", v): sys.exit(f"release: {var}={v} is no extension id (32 letters a to p), nor -")
-        stores.append(v)
-for v in (name, ident, host):
-    if re.search(r'["\\$\n]', v): sys.exit(f"release: {v!r} cannot be a name")
-team = env("VULTI_TEAM", "the Apple team") if "TEAM" in re.findall(r'(?m)^pub const (\w+): str', (app / "core/own_name.blood").read_text()) and (os.environ.get("VB_FOR") or os.uname().sysname) in ("ios", "macos", "Darwin") else ""
-want = {"TEAM": team, "NAME": name, "ID": ident, "SHARED": f"{ident}.shared", "SAFARI": f"{ident}.safari", "ACCOUNTS": f"/Users/Shared/{name}", "HOST": host, "PICTURED": "", "STORE_IDS": " ".join(stores),
-        "PHONE_ID": ident, "PHONE_GROUP": f"group.{ident}.shared", "PHONE_SHARED": f"{ident}.shared"}
-p = app / "core/own_name.blood"; t = p.read_text()
-for k, v in want.items():
-    t, n = re.subn(rf'(?m)^pub const {k}: str = ".*"$', f'pub const {k}: str = "{v}"', t)
-    if n != 1 and not (n == 0 and (k.startswith("PHONE_") or k == "TEAM")): sys.exit(f"release: own_name.blood has {n} lines for {k}")
-left = [l for l in re.findall(r'(?m)^pub const \w+: str = ".*"$', t) if not any(l.startswith(f"pub const {k}:") for k in want)]
-if left: sys.exit(f"release: own_name.blood has a name this script does not set: {left[0]}")
-p.write_text(t)
+
+def names(platform=None, only=None):
+    """`only`: the one name asked for; what it does not need of the environment is then not asked."""
+    n = dict(re.findall(LINE, TREE.read_text()))
+    for k in ("NAME", "ID", "SHARED", "SAFARI", "ACCOUNTS", "HOST"):
+        if k not in n: sys.exit(f"names: own_name.blood does not say {k}")
+    release = os.environ.get("VB_KIND", "test") == "release"
+    if not release and os.environ.get("VB_NAMES") != "release" and os.environ.get("VB_FOR") != "ios":
+        ident = n["ID"] + ".screens"; name = n["NAME"] + " Screens"
+        if not n["HOST"].endswith(".host"): sys.exit("names: HOST does not end in .host")
+        n.update(NAME=name, ID=ident, SHARED=ident + ".shared", SAFARI=ident + ".safari", ACCOUNTS="/Users/Shared/" + name, HOST=n["HOST"][:-5] + ".screens.host")
+        return n
+    n["PICTURED"] = ""
+    if not release: return n     # the release names in a test build (VB_NAMES=release, an iPhone): the lab's team, no store
+    if os.environ.get("REPLACES_RELEASED") == "yes":
+        name, ident, host = env("VULTI_APP_NAME", "the name people see"), env("VULTI_BUNDLE_ID", "the app's identifier"), env("VULTI_HOST_NAME", "the browsers' native messaging host")
+        for v in (name, ident, host):
+            if re.search(r'["\\$\n]', v): sys.exit(f"release: {v!r} cannot be a name")
+        n.update(NAME=name, ID=ident, SHARED=ident + ".shared", SAFARI=ident + ".safari", ACCOUNTS="/Users/Shared/" + name, HOST=host)
+        if "PHONE_ID" in n: n.update(PHONE_ID=ident, PHONE_GROUP=f"group.{ident}.shared", PHONE_SHARED=ident + ".shared", PHONE_KEYS=ident)
+    # A store gives an extension its id at the first upload (reports/production/release-steps.md, B): 32 letters a to p; "-" says: not in that store.
+    stores = []
+    for var, what in () if only not in (None, "STORE_IDS") else (("VULTI_CHROME_ID", "the extension's id in the Chrome Web Store, or -"), ("VULTI_EDGE_ID", "the extension's id in Edge Add-ons, or -")):
+        v = os.environ.get(var, "")
+        if v != "-":
+            v = env(var, what)
+            if not re.fullmatch(r"[a-p]{32}", v): sys.exit(f"release: {var}={v} is no extension id (32 letters a to p), nor -")
+            stores.append(v)
+    n["STORE_IDS"] = " ".join(stores)
+    if "TEAM" in n and only in (None, "TEAM"): n["TEAM"] = env("VULTI_TEAM", "the Apple team") if (platform or os.environ.get("VB_FOR") or os.uname().sysname) in ("ios", "macos", "Darwin") else ""
+    return n
+
+
+def main(a):
+    if a[:1] == ["--say"] and len(a) == 2:
+        n = names("macos" if a[1] == "TEAM" else None, a[1])
+        if a[1] not in n: sys.exit(f"names: own_name.blood does not say {a[1]}")
+        print(n[a[1]]); return
+    if a == ["--all"]:
+        for k, v in names().items(): print(f"{k}={v}")
+        return
+    if len(a) != 1: sys.exit(__doc__)
+    app = Path(a[0])
+    ver = dict(l.split("=", 1) for l in (root / "release/version").read_text().splitlines() if re.match(r"[A-Z]+=", l))
+    reviewed = os.environ.get("VB_KIND") == "release" and os.environ.get("VULTI_REVIEWED") == "yes"
+    (app / "core/build_version.blood").write_text(
+        "// Made by release/names.py from release/version: the one place for both.\nnamespace app.build_kind\n\n"
+        f'pub const VERSION: str = "{ver["VERSION"]}"\npub const BUILD: str = "{ver["BUILD"]}"\n'
+        "/// What stands behind the version where an app says it: nothing once the owner has said VULTI_REVIEWED=yes for a release build.\n"
+        f'pub const SAID: str = "{"" if reviewed else ", an experiment"}"\n')
+    n = names()
+    p = app / "core/own_name.blood"; t = p.read_text()
+    there = dict(re.findall(LINE, t))
+    for k in there:
+        if k not in n: sys.exit(f"names: the workspace's own_name.blood has {k}, which the tree's has not")
+        t, c = re.subn(rf'(?m)^pub const {k}: str = ".*"$', lambda m: f'pub const {k}: str = "{n[k]}"', t)
+        if c != 1: sys.exit(f"names: own_name.blood has {c} lines for {k}")
+    p.write_text(t)
+
+
+if __name__ == "__main__": main(sys.argv[1:])
