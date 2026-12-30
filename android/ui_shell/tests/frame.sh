@@ -90,6 +90,8 @@ blood test app
 # Feed the frame bit into the toolkit's real completion and scheduling
 # paths. The recording clock issues no callbacks on its own.
 src="$ws/pkg/ui/android/java/org/bloodlang/ui/BloodView.java"
+# The View of 0.0.27 arms the next display callback also while a frame is in flight.
+flying=false; ! grep -q 'private void armVsync()' "$src" || flying=true
 {
     cat <<'JAVA'
 class Schedule {
@@ -100,10 +102,15 @@ class Schedule {
     final Schedule clock = this;
     int posted;
     void postFrameCallback(Object callback) { assert callback == frame; posted++; }
+    static final long wakeNs = -2;
+    void postVsync() { postFrameCallback(frame); }
+    void cancelWake() {}
 JAVA
+    sed -n '/^    private void armVsync() {/,/^    }/p' "$src"
+    echo "    static final boolean FLYING = $flying;"
     sed -n '/^    private static final int FRAME =/p; /^    public void requestFrame()/,/^    }/p' "$src"
     echo '    void finish(int flags) {'
-    sed -n '/if (pending || (flags & FRAME) .*requestFrame();/p' "$src"
+    sed -n '/if (pending || (flags & FRAME) .*requestFrame();/p; /^ *boolean wantsMore = pending || (flags & FRAME)/ { p; s/.*/if (wantsMore) requestFrame();/p; }' "$src"
     cat <<'JAVA'
     }
     public static void main(String[] args) {
@@ -117,7 +124,7 @@ JAVA
             assert s.posted == 0 && !s.pending;
             s.finish(5);
             s.finish(5);
-            assert s.pending && s.posted == (mode == 0 ? 1 : 0);
+            assert s.pending && s.posted == (mode == 0 || mode == 3 && FLYING ? 1 : 0);
         }
         System.out.println("Android frame bit, duplicate callback, hidden and pending display states passed");
     }

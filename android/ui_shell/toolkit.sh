@@ -10,9 +10,9 @@ elif [ -z "${UI_REV:-}" ]; then
     UI_REV=ee1454eaf861a7956f04b145400d20c8ee45ae11
     if command -v blood >/dev/null 2>&1; then
         case "$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 blood --version)" in
-            "blood 0.0.25 "*) UI_REV=70cbb1b132a2d20f90e7b4eb04027284dc8d385d ;;
-            # From 0.0.27 on one toolkit serves every platform (vulti/ui-0.0.27).
-            "blood 0.0.27 "*) UI_REV=943b88c1085da5c828d96fee44b85bde8ae379cd ;;
+            "blood 0.0.25 "*) UI_REV=75359fbc67ba833a5634d09dab70ddffa243565f ;;
+            # From 0.0.27 on one toolkit serves every platform (vulti/ui-0.0.27); this is it with one mend (vulti/ui-android-0.0.27).
+            "blood 0.0.27 "*) UI_REV=1b7520d93c90646325aee4f6f2e5261aa30d7099 ;;
         esac
     fi
 fi

@@ -12,7 +12,8 @@ def verify(classes, android, *, wear=False):
     registered = set()
     calls = set()
     hosts = [
-        (view, "org/bloodlang/ui/BloodView", 8, 2),
+        # The View of 0.0.27 asks three times more: how long it waited, when to wake, and at what rate.
+        (view, "org/bloodlang/ui/BloodView", 11 if '"nextWakeDelayNs"' in view else 8, 2),
         (view, "org/bloodlang/ui/BloodClipboard", 0, 3),
     ]
     if not wear:
