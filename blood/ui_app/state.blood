@@ -518,6 +518,8 @@ pub struct App {
     heeding: bool = false
     /// When the vault last moved data with another device: idle time counts from there at the earliest.
     synced_at: u64 = 0
+    /// When the vault opened: idle time counts from there too. The last touch may be long before, while a picture was searched or another device fetched.
+    opened_at: u64 = 0
     sync_pulse: bool = false
     /// The bell rang: `work` looks what there is. `belled`: there is a bell, so what rings is not asked again and again.
     rang: bool = false
@@ -1573,7 +1575,7 @@ fn App.untouched(s: App, at: u64, stored: str) -> bool {
 pub fn App.check_idle(mut s: App, idle: u64) {
     s.look_idle = false
     if !s.open.there() || s.system.grant.is_some() { return }
-    let since = std.num.min(idle, (s.now - std.num.min(s.synced_at, s.now)) * 1000)
+    let since = std.num.min(idle, (s.now - std.num.min(std.num.max(s.synced_at, s.opened_at), s.now)) * 1000)
     if app.autolock.due(since, s.in_flow(), app.system.asked(s)) { s.todo.push(.Lock) }
 }
 

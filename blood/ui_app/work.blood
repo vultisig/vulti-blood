@@ -484,6 +484,7 @@ fn commit(mut s: App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys,
     if app.system.renewing(s) { app.system.commit_new_keys(mut s)?; return }
     let o = s.alone.commit(s.now)?
     s.open = move o
+    s.opened_at = s.now
     s.let_go(s.key_share)
     s.key_share = std.mem.replace(mut s.alone.code, 0)
     s.stop()
@@ -567,6 +568,7 @@ fn entered(mut s: App, move o: app.session.Open, move came: Vec<u8>, how: Enteri
         .Made { .. } | .Shown => s.by_key = false
     }
     s.open = move o
+    s.opened_at = s.now
     // Numbers that no vault opened before it had: what was done for one of them (the Get store, the agent's list) is not done for this one.
     s.openings += 1
     s.open.version += s.openings << 32
