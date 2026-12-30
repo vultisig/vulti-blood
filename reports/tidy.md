@@ -2,7 +2,7 @@
 
 Branch `vulti-wip/tidy`. The owner: "can you also tidy up the repo, it's a bit of a mess". Run on Linux x86-64, 4 cores, Blood
 0.0.22 (`#22a8a91f`, the pin), Rust 1.100.1. Nothing Apple, Android or Windows was built or run. The move was proved on main
-`1478e81a`; the branch was then made again on main `1cbf1eb4` (see "Main moved").
+`1478e81a`; the branch was then made again on main `1cbf1eb4`, and a third time on `3dfe4033` (see "Main moved").
 
 ## The layout
 
@@ -268,17 +268,36 @@ Its branch had not landed when this was written. Nothing of it is on this branch
 
 ## Duplicates
 
-### Test fixtures (2,549 lines): proposed, not done
+### Test fixtures: the largest one shared, the second written up
 
-The repeated fixture is the layer list of `provide { … }` in `blood/ui_app/tests` (117 files). One list alone, `std.sys.Host,
-std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System`, is written out 212 times
-by itself and as the head of some 150 longer lists. Blood has the means for one shared copy: `pub bundle Machine = { … }`
-once, then `provide { Machine }` (the language reference, "a bundle groups layers under one name").
+The repeated fixture is the layer list of `provide { … }` in `blood/ui_app/tests`: 1,125 lists, 275 distinct.
 
-Not done here, for two reasons. `blood/ui_app` is under the turn rule (a patch goes to the coordinating session, no push). And
-the change touches every test file of the app, whose tests need the fork's compiler, the toolkit and its store, which this
-machine does not have: it could not be shown green. It is a mechanical change (one declaration, one substitution) for the
-session that runs `push.sh`.
+**Done (a commit of its own in the series).** One list, the seven layers of the machine itself (`std.sys.Host, std.os.Libc,
+std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System`), was written out 415 times in 106 files (on main
+`3dfe4033`; 407 in 103 when first done), by itself or as the head of a longer list. It is now declared once, `pub bundle Real` in
+`blood/ui_app/tests/machine.blood`, and each place says `app.machine.Real`. Written by `reports/tidy/fixture.py`; 36 KB of
+repeated text gone. No test's body changed.
+
+- Before: `blood test app --skip-tag slow`, 782 of 782. After: 782 of 782. On main `3dfe4033`: 811 of 811 before and after. (`reports/tidy/ui-tests.txt`; the workspace
+  by `blood/ui_app/workspace.sh`, compiler the fork's 0.0.25 `f81cf33e` built here by `reports/fork/fork-0.0.25/setup.sh`,
+  SHA-256 `90155066…fd68` as recorded; toolkit `f29d7ce1` with its own std store.)
+- The check can fail: with two layers taken out of the bundle in a scratch copy, a test is refused
+  (`rejected service_wiring: this call needs key_shares.Vc`).
+- Not run: the slow tests (`slow.sh`), the Mac build of the tests, `next.sh`, and the other shells' workspaces
+  (Android keeps `app/tests`, so it gets the new file with the folder; not built here).
+- `blood/ui_app` is under the turn rule. This is on the branch, not on main: the gate session lands it in its turn or
+  leaves it out. It is a commit of its own so that it can be left out. A list written out in full still compiles, so a
+  branch in flight that adds a test the old way is not broken by it. To redo it on a newer main: add `tests/machine.blood`,
+  run `python3 reports/tidy/fixture.py`.
+
+**Not done.** The second fixture: `app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys),
+app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none")`, 182 times. Its layers
+take the test's own state, and a bundle has no parameters; sharing it needs a function that takes the test's body, which
+changes how every such test is written. For the app's sessions to judge.
+
+Downloaded for this, as decision 59 asks to be written down: `blood-0.0.23-linux-x86_64.tar.gz` from
+`github.com/anomalyco/blood/releases` (the seed, SHA-256 `22bc7b48…6ec9a`, checked by the setup script); `vultisig/blood`
+at `vulti/all-0.0.25` and commit `f29d7ce1` (read only).
 
 ### Per-package copies of core code (75,166 lines): a proposal with risks only
 
@@ -392,19 +411,33 @@ five small commits picked onto them. What that rests on:
 | `keys`, six targets one by one | 22 / 0 / 0 (all six link here now) | the same |
 | `mldsa/guards.sh` | exit 1: its NIST and Wycheproof tests find no vectors (`vectors/acvp/fetch.sh` was not run) | the same |
 
-- `python3 verification/check-evidence.py` is **red on main `1cbf1eb4` before this branch**: 78 pinned inputs no longer
+- `python3 verification/check-evidence.py` was **red on main `1cbf1eb4` before this branch** (green again since `215bb74c`): 78 pinned inputs no longer
   have the pinned digest (the first it names is `checkout/android/ui_shell/phone.blood`). On the branch the same 78, none
   more. The script replaces a digest only where the stored one matched the file before its own change.
 
-**To land when main has moved again**, do not merge: run it again, it is deterministic. On main:
+**A third time, on main `3dfe4033`** (203 commits later; the core, verification and wasm branches had landed). The same
+script: 987 files, 209 digests; then `python3 -B verification/pin-inputs.py --since 3dfe4033`, as the verification session
+asked (it had nothing more to change). `check-evidence.py` green (96 bundles; main is green since `215bb74c`), the root
+workspace resolves, no old name left. The files the core session named came out right by rule (`harness/mldsa/guards.sh`,
+`tests/acvp.rs`, `tests/refused.rs`, `checks/deleted/run.py`). The app's fast tests on this base: 811 of 811 without and
+with the fixtures commit. The harnesses were not all run a third time.
 
-    git show origin/vulti-wip/tidy:scripts/tidy-harness-paths.py > /tmp/t.py
+The branch keeps its pushed history: its tip is a merge whose **second parent is the linear series on `3dfe4033`** (move,
+rewrite, the small commits, the fixtures). To land:
+
+    git merge --ff-only "$(git rev-parse origin/vulti-wip/tidy^2)"        # if main is still 3dfe4033 (or the commit the tidy session names)
+
+and if main has moved, run it again, it is deterministic:
+
+    git show origin/vulti-wip/tidy:scripts/tidy-harness-paths.py > /tmp/t.py; B=$(git rev-parse HEAD)
     python3 /tmp/t.py --move && git commit -qm "Tidy: the 55 harness-<name>/ folders and the usage crate move under harness/ (moves only)"
-    python3 /tmp/t.py --rewrite && cp /tmp/t.py scripts/tidy-harness-paths.py && chmod +x scripts/tidy-harness-paths.py && git add scripts/tidy-harness-paths.py && git commit -qam "Tidy: every reference follows the harnesses to harness/<name>/ (scripts/tidy-harness-paths.py)"
-    git cherry-pick 8ac10dd8 26a54db0 23be30e6 e8cd0ed5 b765ad13    # and the report's commit after them
+    python3 /tmp/t.py --rewrite && cp /tmp/t.py scripts/tidy-harness-paths.py && chmod +x scripts/tidy-harness-paths.py && git add scripts/tidy-harness-paths.py && python3 -B verification/pin-inputs.py --since $B && git commit -qam "Tidy: every reference follows the harnesses to harness/<name>/ (scripts/tidy-harness-paths.py)"
 
-Then `cargo metadata --locked` and `git grep -nE '(^|[^A-Za-z0-9_-])harness-[a-z]' -- ':!reports' ':!*.log'` (it should name
-only records). The title of the second commit is what the one-line recipe above looks for.
+then `git cherry-pick` the commits of the linear series after its two (`.gitignore` may ask for the fuller list); for the
+app's tests do not pick: put `tests/machine.blood` there and run `python3 reports/tidy/fixture.py`. Then
+`python3 -B verification/check-evidence.py`, `cargo metadata --locked` and
+`git grep -nE '(^|[^A-Za-z0-9_-])harness-[a-z]' -- ':!reports' ':!*.log'` (it should name only records). The title of
+the second commit is what the one-line recipe above looks for.
 
 ## Not done, not checked
 
@@ -412,6 +445,6 @@ only records). The title of the second commit is what the one-line recipe above 
 - No harness was run in full: 5% of the long differential runs, and each side script at its smallest size or for 15 minutes.
 - Nothing on a Mac. The scripts under `reports/handoff/mac/` that name a harness were rewritten by the same rules and not run.
 - `reports/handoff/mac/QUEUE.md`, which only the coordinating session writes, has two lines rewritten by the script.
-- The fixtures, the stored proofs and the per-package copies, as above.
+- The second fixture, the stored proofs and the per-package copies, as above.
 - During the work I once ran `git checkout -- .` in my own new worktree to undo a trial of the script (the rules forbid
   it). Nothing but the trial's output was there; trials after that ran in a throwaway clone.
