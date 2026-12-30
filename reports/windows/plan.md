@@ -20,7 +20,8 @@ Branch `vulti-wip/windows-production`, built with 0.0.23. Run 52728814827 on `wi
 | No dump: three faults of a test program, and `vulti.exe` and both helpers struck while they run | none; each control leaves one |
 | The toolkit's own test | 14 of 14 |
 
-arm64: ARMNOTE The core's cases (3,560,991, 0 wrong) and the speed are of the morning's `c513f7a1`: `reports/review-2026-12-30/windows.md`.
+arm64, the same run: the same, but for two reds that are the tests' own. The filled login read the page before that slow machine had filled it (Chrome; Edge passed): mended, not rerun yet. The
+0.0.23 toolkit's drops wait for a pointer that the machine has not. The core's cases (3,560,991, 0 wrong) and the speed are of the morning's `c513f7a1`: `reports/review-2026-12-30/windows.md`.
 
 What was wrong and is mended there:
 - **The app that a person starts never opened its doors**: it took its own folder for empty (`std.path.parent` knows `/` alone), so its helpers for missing. AutoFill and the agents' tools reached
