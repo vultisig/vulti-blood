@@ -10,8 +10,8 @@
 <title>Vulti Blood (wasm)</title>
 <meta name="claude:search" content="A password manager that runs whole in the browser, built to WebAssembly: an experiment for test vaults only. A person makes a vault, adds logins, codes, notes, cards and files, searches, locks and unlocks it, and saves a backup. The vault stays in that one browser. It looks like a desktop app window that fills the page, with a red shield; other names: vault, password app, authenticator.">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="demo.css?v=7a10f406">
-<script type="module" src="demo.js?v=7a10f406"></script>
+<link rel="stylesheet" href="demo.css?v=0a3b7e0f">
+<script type="module" src="demo.js?v=0a3b7e0f"></script>
 </head>
 <body data-mode="app" data-linking="no">
 <header>
@@ -78,9 +78,9 @@
     <p>The Vulti Mac app's own screens and its own core, built to WebAssembly. No cryptographer has reviewed it. Nothing is claimed here about constant time or about wiping memory: a browser does as it likes with both.</p>
     <ul>
       <li><b>Where the vault is.</b> In this browser alone. A browser does not protect this device's keys as a phone or a computer does: anyone who can use this browser, or copy its profile, has them. For test vaults only. There is no Secure Enclave and no Touch ID; the fingerprint check always says yes.</li>
-      <li><b>It can be lost.</b> Clearing the browser's data deletes the vault, and a browser may clear it by itself. To keep a vault, save a backup and its keys.</li>
+      <li><b>It can be lost.</b> Clearing the browser's data deletes the vault, and a browser may clear it by itself. To keep a vault, save a backup and what opens it.</li>
       <li><b>Other devices.</b> There is no Bluetooth, and no sync with a real phone or the released app unless linking, below the app, is there and on. "Show a phone" gives you a phone, and one more, inside this page. They are the same app and talk only here.</li>
-      <li><b>One device alone</b> works with <b>One device and two keys</b>: save both keys, for you need one each time you unlock.</li>
+      <li><b>One device alone</b> works with <b>One device and a key</b>: a picture is the only key, and you need it each time you unlock. Save it in two places, and the backup in a third. The app can't see where a browser puts a download.</li>
       <li><b>Camera.</b> A code is read from a picture you choose, or off the other device on this page.</li>
       <li><b>Breached passwords</b> are looked up in a list of 20 well-known ones, not on the internet. Text in a photo of a card or passport is not read.</li>
       <li><b>Not here:</b> AutoFill, the browser extension, the SSH agent, AI agents, the menu bar, Quick Look, automatic updates. Settings shows some of them; they have nothing to work with.</li>
@@ -89,7 +89,7 @@
     </ul>
   </details>
   <p id="wayout">By keyboard: Escape, then Tab, leaves the app for the page. In the app, Escape also goes back or closes.</p>
-  <p id="build">Build 7a10f406, app 56cac62ea, 2026-12-30 15:26 UTC</p>
+  <p id="build">Build 0a3b7e0f, app fd72073f1, 2026-12-30 20:04 UTC</p>
 </footer>
 </body>
 </html>
