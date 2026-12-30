@@ -939,3 +939,9 @@ owner: "no tell them org.vulti.blood is their's, they own it".
   uploaded, notarized or published (decision 70: the owner's alone).
 - The trial names made today to stay out of its way ("Vulti Blood Try", `com.vulti.blood.screens.*`) are no longer
   needed for new work; names come from one place (`own_name`), and the release session sets them.
+
+**82, added (2026-12-30).** The owner: "it should be org.vulti.app for production and org.vulti.blood for this".
+So: `org.vulti.app` is the production identifier (the released app's today); a Blood build carries it only as the
+in-place replacement of decision 74 (`REPLACES_RELEASED=yes`), on the owner's word. `org.vulti.blood` is the Blood
+app as it is built, tested and handed out until then, on every platform (Android's package included). Trial builds
+derive their names from `org.vulti.blood`. No build takes `org.vulti.app` by default.
