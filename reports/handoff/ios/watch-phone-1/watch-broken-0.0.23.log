@@ -1,0 +1,23 @@
+ok listed=0 picked=4 executed=4 passed=4 failed=0 skipped=0 refused=0
+caught: another seed than the identity's (passed=1 failed=3 skipped=0 refused=0)
+caught: no signature of the device's (passed=1 failed=3 skipped=0 refused=0)
+caught: in the background too (passed=2 failed=2 skipped=0 refused=0)
+caught: whether it can be reached is not asked (passed=3 failed=1 skipped=0 refused=0)
+caught: a removed co-signer counts (passed=2 failed=2 skipped=0 refused=0)
+caught: without the epoch (passed=3 failed=1 skipped=0 refused=0)
+caught: a lost message counts as there (passed=3 failed=1 skipped=0 refused=0)
+caught: messages of 65,536 bytes (passed=3 failed=1 skipped=0 refused=0)
+caught: a token for any check (passed=3 failed=1 skipped=0 refused=0)
+caught: a check answered twice (passed=3 failed=1 skipped=0 refused=0)
+caught: an offer that waits is said once (passed=3 failed=1 skipped=0 refused=0)
+caught: the files are not read again (passed=3 failed=1 skipped=0 refused=0)
+caught: one that left another vault goes from this one (passed=3 failed=1 skipped=0 refused=0)
+caught: one that left another vault is forgotten (passed=3 failed=1 skipped=0 refused=0)
+caught: one that left is asked again (passed=3 failed=1 skipped=0 refused=0)
+caught: without a name, from any of two vaults (passed=3 failed=1 skipped=0 refused=0)
+caught: one that left is offered a session before it goes (passed=3 failed=1 skipped=0 refused=0)
+caught: Cancel is news without an offer (passed=3 failed=1 skipped=0 refused=0)
+caught: the clock never comes back (passed=2 failed=2 skipped=0 refused=0)
+caught: the end leaves the engine (passed=0 failed=4 skipped=0 refused=0)
+20 of 20 caught
+nice -n 15 python3 ios/ui_shell/check/watch-broken.py $S/vws-default $S/broke  291.60s user 24.58s system 289% cpu 1:49.09 total

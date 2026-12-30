@@ -886,3 +886,20 @@ The owner: "publish wasm, make sure it can run a full app in the browser". This 
   in, and the vault still there after a reload. What a browser cannot do is named on the page and in the report.
 - It goes out as a page private to the owner; sharing it further is the owner's own click. No other host.
 - "An experiment, for test vaults only" stays on the page (the release rule, until the owner sets otherwise).
+
+## 80. A backup that opens with the picture alone: choice D (2026-12-30)
+
+The owner: "btw make sure that vultibackups incorporate the code + passphrase so a user only needs a backup and a
+key, or vice versa", and, on the design `reports/design/backup-carries-a-share.md`: "go with D".
+
+- For one-device vaults the backup also carries both key shares, each sealed under the picture's key, in the
+  sealed-share form the released core already makes. Backup and picture then open the vault. No new primitive;
+  the backup stays version 2, and the released versions 26.6 to 26.9 read it and ignore the extra member (run).
+- The price, accepted by the owner's choice and said on the screen in plain words: whoever has the backup and the
+  picture has the vault, for good; a picture kept in the same cloud account as the backup gives that account all.
+- Coordinator's conditions (decisions 55, 71): offered at the backup step, not on by default; built behind a switch
+  that is off in every build handed out until a cryptographer has read it; the decoy's backup carries the same
+  boxes; a vault that exists gets it only at its next "Make a new code and key"; vaults on two or three devices
+  unchanged. Not A, never B.
+- "Vice versa" (backup, code and passphrase, no picture) needs a new printed code: later, after a cryptographer.
+- The released app does not have it: whether it gets it too is the owner's, with the private mends.

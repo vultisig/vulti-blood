@@ -1,0 +1,10 @@
+/Users/dev/Dev/Vulti/vulti-blood-ios-e15b/ios/ui_shell/WatchSeam.m:116:21: warning: implicit conversion from nullable pointer 'NSData * _Nullable' to non-nullable pointer type 'NSData * _Nonnull' [-Wnullable-to-nonnull-conversion]
+  116 |     [all appendData:[UIDevice.currentDevice.name dataUsingEncoding:NSUTF8StringEncoding]];
+      |                     ^
+/Users/dev/Dev/Vulti/vulti-blood-ios-e15b/ios/ui_shell/WatchSeam.m:198:89: warning: implicit conversion from nullable pointer 'NIDiscoveryToken * _Nullable' to non-nullable pointer type 'id _Nonnull' [-Wnullable-to-nonnull-conversion]
+  198 |     NSData *mine = session.discoveryToken ? [NSKeyedArchiver archivedDataWithRootObject:session.discoveryToken requiringSecureCoding:YES error:NULL] : nil;
+      |                                                                                         ^
+/Users/dev/Dev/Vulti/vulti-blood-ios-e15b/ios/ui_shell/WatchSeam.m:209:110: warning: implicit conversion from nullable pointer 'NIConfiguration * _Nullable' to non-nullable pointer type 'NIConfiguration * _Nonnull' [-Wnullable-to-nonnull-conversion]
+  209 |     if (reason == NINearbyObjectRemovalReasonTimeout && session.configuration) [session runWithConfiguration:session.configuration];
+      |                                                                                                              ^
+3 warnings generated.
