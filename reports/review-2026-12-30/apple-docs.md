@@ -204,7 +204,7 @@ Spot checks were run in a clean clone with 0.0.22. Full detail per claim is in t
     `PHASES.md`, `PORTING.md`, `HANDOFF.md`, `RULES.md`, `child-rules.md`. They are in `blood/ui_app/CONTRIBUTING.md:129-144`
     and in docstrings. `slow.sh:3` says sixteen minutes, `CONTRIBUTING.md:144` seven. `reports/walks/README.md:19,25` cite two
     commits that are not in the repository.
-11. **A new engineer cannot find**: a README for `linux/`, `windows/`, `wear/`, `web-demo/`, `desktop/`, `android-blood/`
+11. **A new engineer cannot find**: a README for `linux/`, `windows/`, `wear/`, `web-demo/`, `desktop/`, `android/link/`
     (the steps are in script headers); how to install the pinned compiler; which fork branch each platform's toolkit is;
     how to build `BLOOD_STD_STORE`; one line "run this before a push".
 12. Smaller, true: `android/ui_shell` `tests/changes.sh`, `awake.sh`, `feedback.sh` pass with the counts its README gives;

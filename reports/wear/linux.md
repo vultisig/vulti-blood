@@ -122,7 +122,7 @@ None of it goes into the app.
 
 ## Again
 
-`$W` a work folder, `$V` the app at 3f6bfc16 with `scripts/build-android.sh` run and `cargo build --release -p vulti-ffi`, the fork's `env.sh` and `ANDROID_NDK_HOME` set, `R64` a folder with Android's `system/bin/linker64` and `system/lib64` out of the image (`android-blood/super.py`, `debugfs`).
+`$W` a work folder, `$V` the app at 3f6bfc16 with `scripts/build-android.sh` run and `cargo build --release -p vulti-ffi`, the fork's `env.sh` and `ANDROID_NDK_HOME` set, `R64` a folder with Android's `system/bin/linker64` and `system/lib64` out of the image (`android/link/super.py`, `debugfs`).
 
 ```sh
 mac/blood-ffi/build.sh --with android/core --target android-arm64 -o $W/core; mac/blood-ffi/build.sh --with android/core -o $W/core-host
