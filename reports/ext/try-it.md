@@ -2,7 +2,7 @@
 
 30 December 2026. **Test vaults only**: an experiment, no cryptographer has reviewed it.
 
-First seen by a person's browser: Brave 159 on the owner's Mac, 30 December, by the Mac session (`reports/handoff/mac/chrome-try.md`): two login pages filled.
+In a real Brave (159, the owner's Mac, 30 December) the Mac session's script filled two login pages (`reports/handoff/mac/chrome-try.md`). No person has tried it yet.
 
 **No download is needed: the app brings the extension.** At each start it lays two folders beside its own files and tells the browsers which program answers. That needs a build with the
 extension in it (Mac: `mac/ui-shell/bundle.sh --extension blood/ext/browser`, or the Safari plugin; Windows: a test installer; Linux: the package). For a first start with no vault yet:
