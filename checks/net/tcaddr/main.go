@@ -1,7 +1,9 @@
 // Command vn-tcaddr compares blood/net/tcaddr with tailcat v0.8.0's own
-// address code.
+// address code, and with Vulti's Kotlin for the address inside the address.
 //
 //	vn-tcaddr SEED ROUNDS          tailcat, in this program
+//	vn-tcaddr SEED ROUNDS kotlin   writes questions to stdout, for kotlin.sh
+//	vn-tcaddr check FILE           Kotlin's answers against the Blood's
 //	vn-tcaddr bench                the time of each beside tailcat's
 //
 // All keys are random test keys. No network.
@@ -14,11 +16,14 @@ package main
 int64_t vn_tc_dump(const uint8_t*, size_t, uint8_t*, size_t);
 int64_t vn_tc_read(const uint8_t*, size_t);
 int64_t vn_tc_again(const uint8_t*, size_t, uint8_t*, size_t);
+int64_t vn_tc_join(const uint8_t*, size_t, const uint8_t*, size_t, uint8_t*, size_t);
+int64_t vn_tc_split(const uint8_t*, size_t, uint8_t*, size_t);
 int32_t blood_last_trap_code(void);
 */
 import "C"
 
 import (
+	"bufio"
 	"encoding/base64"
 	"fmt"
 	"math/rand/v2"
@@ -68,23 +73,24 @@ func again(s string) (string, int) {
 	o, c := p(out)
 	return done(C.vn_tc_again(a, n, o, c), out)
 }
-// join puts an iroh address into s as the released apps do (Iroh.swift, Iroh.kt): one more pair at the map's end.
+func split(s string) string {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	out := make([]byte, 8192)
+	a, n := p([]byte(s))
+	o, c := p(out)
+	r, _ := done(C.vn_tc_split(a, n, o, c), out)
+	return r
+}
 func join(s, vn string) string {
-	b, err := base64.RawURLEncoding.DecodeString(s[2:])
-	if err != nil || b[0] < 0xa0 || b[0] > 0xb6 {
-		panic("not tailcat's: " + s)
-	}
-	b[0]++
-	b = append(b, "\x62vn"...)
-	switch n := len(vn); {
-	case n < 24:
-		b = append(b, 0x60+byte(n))
-	case n < 256:
-		b = append(b, 0x78, byte(n))
-	default:
-		b = append(b, 0x79, byte(n>>8), byte(n))
-	}
-	return "tc" + base64.RawURLEncoding.EncodeToString(append(b, vn...))
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	out := make([]byte, 8192)
+	a, n := p([]byte(s))
+	b, m := p([]byte(vn))
+	o, c := p(out)
+	r, _ := done(C.vn_tc_join(a, n, b, m, o, c), out)
+	return r
 }
 
 // want is the dump of what tailcat reads, or false.
@@ -210,6 +216,10 @@ func (g gen) damage(s string) string {
 }
 
 func main() {
+	if os.Args[1] == "check" {
+		check(os.Args[2])
+		return
+	}
 	if os.Args[1] == "bench" {
 		bench()
 		return
@@ -217,13 +227,17 @@ func main() {
 	seed, _ := strconv.ParseUint(os.Args[1], 10, 64)
 	rounds, _ := strconv.Atoi(os.Args[2])
 	g := gen{rand.New(rand.NewPCG(seed, 7))}
+	if len(os.Args) > 3 {
+		questions(g, rounds)
+		return
+	}
 	wrong := 0
 	say := func(what string, why ...any) {
 		if wrong++; wrong <= 8 {
 			fmt.Println("MISMATCH", what, fmt.Sprintln(why...)) // random keys: nothing here is anyone's
 		}
 	}
-	same, written, joined, refusedRight, dmgSame, dmgBoth, stricter := 0, 0, 0, 0, 0, 0, map[int]int{}
+	same, written, refusedRight, dmgSame, dmgBoth, stricter := 0, 0, 0, 0, 0, map[int]int{}
 	for range rounds {
 		ci := g.info()
 		s := string(ci.Addr())
@@ -255,16 +269,6 @@ func main() {
 			} else {
 				say("written", s, a)
 			}
-			// As a released app gives it out, its iroh address in it.
-			if both := join(s, g.vn()); len(both) <= 600 {
-				if jd, code := dump(both); code != 0 || jd != w {
-					say("joined", code, both)
-				} else if jw, ok, _ := want(both); !ok || jw != w {
-					say("joined: tailcat reads it differently", both)
-				} else {
-					joined++
-				}
-			}
 		}
 		for range 6 {
 			x := g.damage(s)
@@ -284,8 +288,95 @@ func main() {
 			}
 		}
 	}
-	fmt.Printf("seed %d: read %d same, written %d same, with an iroh address in it %d same, %d refused as they should be; damaged: %d same, %d refused by both, stricter than tailcat: text %d, form %d, no key %d, hybrid %d; MISMATCHES %d\n",
-		seed, same, written, joined, refusedRight, dmgSame, dmgBoth, stricter[-1], stricter[-2], stricter[-3], stricter[-4], wrong)
+	fmt.Printf("seed %d: read %d same, written %d same, %d refused as they should be; damaged: %d same, %d refused by both, stricter than tailcat: text %d, form %d, no key %d, hybrid %d; MISMATCHES %d\n",
+		seed, same, written, refusedRight, dmgSame, dmgBoth, stricter[-1], stricter[-2], stricter[-3], stricter[-4], wrong)
+	if wrong > 0 {
+		os.Exit(1)
+	}
+}
+
+// questions: a line each, "S address" or "J address<tab>iroh address".
+func questions(g gen, rounds int) {
+	w := bufio.NewWriter(os.Stdout)
+	defer w.Flush()
+	clean := func(s string) string {
+		return strings.Map(func(r rune) rune {
+			if r < ' ' || r == 0xFFFD {
+				return -1
+			}
+			return r
+		}, s)
+	}
+	for range rounds {
+		ci := g.info()
+		s := string(ci.Addr())
+		vn := g.vn()
+		if g.IntN(20) == 0 {
+			vn = g.one("", "v", "vn", "vnx", "xx", strings.Repeat("vn", 201), "vn"+strings.Repeat("a", 398))
+		}
+		if len(s) <= 600 {
+			fmt.Fprintf(w, "J\t%s\t%s\n", s, vn)
+			fmt.Fprintf(w, "S\t%s\n", s)
+		}
+		both := join(s, vn)
+		if len(both) > 600 {
+			continue
+		}
+		fmt.Fprintf(w, "S\t%s\n", both)
+		fmt.Fprintf(w, "J\t%s\t%s\n", both, g.vn())
+		for range 3 {
+			if x := clean(g.damage(both)); len(x) <= 600 {
+				fmt.Fprintf(w, "S\t%s\n", x)
+				fmt.Fprintf(w, "J\t%s\t%s\n", x, vn)
+			}
+		}
+	}
+	// The edges: how many pairs the map may have, and where a text's header grows.
+	for n := 0x9e; n <= 0xba; n++ {
+		s := "tc" + base64.RawURLEncoding.EncodeToString([]byte{byte(n), 0x61, 'p', 0x01})
+		fmt.Fprintf(w, "J\t%s\tvnabc\nS\t%s\nS\t%s\n", s, s, "tc"+base64.RawURLEncoding.EncodeToString([]byte{byte(n), 0x61, 'p', 0x01, 0x62, 'v', 'n', 0x63, 'v', 'n', 'x'}))
+	}
+	for _, n := range []int{2, 3, 22, 23, 24, 25, 254, 255, 256, 257, 399, 400, 401} {
+		vn := "vn" + strings.Repeat("a", n-2)
+		fmt.Fprintf(w, "J\ttcoWFwAQ\t%s\nS\t%s\n", vn, join("tcoWFwAQ", vn))
+	}
+	for _, s := range []string{"", "t", "tc", "tcoQ", "tcoA", "tct3", "tc-", "vn", "vnx", "x", "tcoWJ2bg"} {
+		fmt.Fprintf(w, "S\t%s\nJ\t%s\tvnabc\n", s, s)
+	}
+}
+
+// check reads the questions with Kotlin's answers after them.
+func check(file string) {
+	f, err := os.Open(file)
+	if err != nil {
+		panic(err)
+	}
+	in := bufio.NewScanner(f)
+	in.Buffer(nil, 1<<20)
+	same, wrong, bits := 0, 0, 0
+	for in.Scan() {
+		c := strings.Split(in.Text(), "\t")
+		var mine, theirs string
+		one := strings.NewReplacer("\n", "\x01", "\r", "\x02", "\t", "\x03") // Main.kt's
+		if c[0] == "S" {
+			mine, theirs = one.Replace(split(c[1])), c[2]+"\x01"+c[3]
+		} else {
+			mine, theirs = one.Replace(join(c[1], c[2])), c[3]
+		}
+		if mine == theirs {
+			same++
+			continue
+		}
+		// Java's reader passes over "=" at the end and bits left over in the last letter; the Blood takes neither.
+		if _, err := base64.RawURLEncoding.Strict().DecodeString(strings.TrimPrefix(c[1], "tc")); err != nil && strings.HasPrefix(c[1], "tc") {
+			bits++
+			continue
+		}
+		if wrong++; wrong <= 8 {
+			fmt.Printf("MISMATCH %q\n  Blood  %q\n  Kotlin %q\n", c, mine, theirs)
+		}
+	}
+	fmt.Printf("Kotlin: %d same, %d where only Kotlin reads text that is not strict base64; MISMATCHES %d\n", same, bits, wrong)
 	if wrong > 0 {
 		os.Exit(1)
 	}

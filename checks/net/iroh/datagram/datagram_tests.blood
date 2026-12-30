@@ -136,3 +136,27 @@ test "driver disarms writable readiness after a blocked turn and wakes for shutd
         wake.wake()
     }
 }
+
+test "a datagram that cannot be sent is lost like any other, and the next one goes" {
+    provide { std.sys.Host } {
+        let a = Driver.bind(std.sys.SocketAddr.localhost(0))?
+        defer a.close()
+        let b = Port.bind(std.sys.SocketAddr.localhost(0))?
+        defer b.close()
+        let c = bquic.client()
+        defer c.release()
+        let server = bquic.server()
+        defer server.release()
+        // Larger than UDP allows: the system refuses it, on loopback too.
+        c.trace.queued.push(Vec.filled(65_536, 7u8), local(b))
+        c.trace.queued.push([1u8, 2], local(b))
+        let turn = a.client(mut c, 0)?
+        assert turn.sent == 2 && turn.lost == 1 && turn.why is .Some(_) && c.trace.sent_count == 2
+        let timer = std.time.Timer.start()
+        while server.trace.received.items.is_empty() && timer.elapsed_ns() < 2_000_000_000 {
+            if b.receive_server(mut server).count == 0 { std.sys.Clock.sleep(std.time.nanos(100_000)) }
+        }
+        assert server.trace.received.items.len() == 1
+        packet(server.trace.received, 0, local(a.port), [1u8, 2])
+    }
+}

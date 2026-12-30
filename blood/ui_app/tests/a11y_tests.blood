@@ -12,8 +12,8 @@ const NAME: str = "blood test one"
 fn key_lines() -> str { let t = ""; for n in 0..40u64 { t.push("test key line $n of forty, no key at all\n") }; t }
 
 /// The screens, by name: whose they are and in which file.
-pub const SCREENS: [(str, str, str); 85] = [
-    ("home", "A", "way_in"), ("home of a vault", "A", "way_in"), ("a missing key", "A", "own_keys"), ("a changed key, a login", "A", "own_keys"), ("Get, one login", "A", "way_in"), ("Get, one login, revealed", "A", "way_in"), ("Get, several", "A", "way_in"), ("Get, one card", "A", "way_in"), ("Get, one file", "A", "way_in")
+pub const SCREENS: [(str, str, str); 86] = [
+    ("home", "A", "way_in"), ("home of a vault", "A", "way_in"), ("a missing key", "A", "own_keys"), ("a vault that nothing opens", "A", "own_keys"), ("a changed key, a login", "A", "own_keys"), ("Get, one login", "A", "way_in"), ("Get, one login, revealed", "A", "way_in"), ("Get, several", "A", "way_in"), ("Get, one card", "A", "way_in"), ("Get, one file", "A", "way_in")
     ("Choose your setup", "A", "way_in"), ("Add vault", "A", "way_in"), ("Add vault, typed", "A", "way_in"), ("Unlock vault", "A", "way_in"), ("no vault", "A", "way_in"), ("no vault, the name again", "A", "way_in"), ("working", "A", "way_in"), ("scanning", "A", "way_in"), ("Open with your key", "A", "way_in")
     ("a passphrase", "A", "way_in"), ("a passphrase, typed", "A", "way_in"), ("the QR code", "A", "way_in"), ("a picture to choose", "A", "way_in"), ("the picture key", "A", "way_in"), ("check the QR code", "A", "way_in"), ("the check's camera", "A", "way_in"), ("check the QR code's passphrase", "A", "way_in")
     ("Emergency key", "A", "way_in"), ("a second device", "A", "way_in"), ("a backup to keep", "A", "way_in"), ("failed", "A", "way_in"), ("finished", "A", "way_in"), ("a code, joining", "A", "way_in")
@@ -73,8 +73,9 @@ pub fn bring(mut w: app.walk.Walk, name: str) -> str needs { app.device.Disk, ap
     match name {
         "home" => { w.s.close(); w.s.has_main = false; w.s.screen = .Locked }
         "home of a vault" => closed(mut w)
-        "a missing key" => { closed(mut w); w.s.keys_found(false, .Lost { missing: [] }, .Same, false) }
-        "a changed key, a login" => { page(mut w, .Entry { id: login }); w.settle(); w.s.keys_found(false, .Ready, .PqChanged, true) }
+        "a missing key" => { closed(mut w); w.s.keys_found(false, .Lost { missing: [] }, .Same, false, .No) }
+        "a vault that nothing opens" => { closed(mut w); w.s.keys_found(false, .Lost { missing: [app.device.QUICK_LOST.clone()] }, .Same, false, .Key) }
+        "a changed key, a login" => { page(mut w, .Entry { id: login }); w.settle(); w.s.keys_found(false, .Ready, .PqChanged, true, .No) }
         "Get, one login" | "Get, one login, revealed" | "Get, several" | "Get, one card" | "Get, one file" => {
             closed(mut w)
             w.s.fields[app.GET].set("amber.example")
@@ -87,13 +88,13 @@ pub fn bring(mut w: app.walk.Walk, name: str) -> str needs { app.device.Disk, ap
         "Choose your setup" => { closed(mut w); w.s.screen = .VaultName { create: true } }
         "Add vault" | "Add vault, typed" => {
             w.s.close(); w.s.has_main = false; w.s.screen = .Locked
-            let why = "${w.press("Add vault")}${w.press(app.this_os.OS.says("This computer and two phones"))}"
+            let why = "${w.press("Add vault")}${w.press(app.this_os.OS.says("This computer and two phones"))}${w.press("Continue")}"
             if !why.is_empty() { return why }
             if name != "Add vault" { return "${w.type_into("Vault name", NAME)}${w.type_into("Vault name again", "blood test tw")}" }
         }
         "Unlock vault" => { closed(mut w); w.s.main_one = false; return w.press("Unlock") }
         "no vault" => { closed(mut w); w.s.screen = .NoSuchVault }
-        "no vault, the name again" => { closed(mut w); w.s.screen = .NoSuchVault; return "${w.press(app.this_os.OS.says("This computer and two phones"))}${w.type_into("Vault name again", "blood test tw")}" }
+        "no vault, the name again" => { closed(mut w); w.s.screen = .NoSuchVault; return "${w.press(app.this_os.OS.says("This computer and two phones"))}${w.press("Continue")}${w.type_into("Vault name again", "blood test tw")}" }
         "working" => { closed(mut w); w.s.screen = .Working { title: "Unlocking" } }
         "scanning" => { closed(mut w); w.s.screen = .Scanning }
         "Open with your key" => { closed(mut w); w.s.screen = .KeyOpen }
@@ -140,7 +141,7 @@ pub fn bring(mut w: app.walk.Walk, name: str) -> str needs { app.device.Disk, ap
         "a login to edit, generated" => { page(mut w, .Entry { id: login }); let why = "${w.press("Edit")}${w.press("Generate password")}"; w.settle(); return why }
         "a setup key" => { page(mut w, .Entry { id: id_of(w.s, "amber.example", "bob") }); return "${w.press("Edit")}${w.press("Enter setup key")}" }
         "Delete a login" => { page(mut w, .Entry { id: login }); return w.press("Delete") }
-        "Delete vault" => { page(mut w, .Settings); return w.press("Delete vault") }
+        "Delete vault" => { page(mut w, .Settings); assert w.press("Devices and activity") == ""; return w.press("Delete vault") }
         "a card" => page(mut w, .Entry { id: "00c0ffee" })
         "a card to edit" => { page(mut w, .Entry { id: "00c0ffee" }); return w.press("Edit") }
         "an ID to edit" => { page(mut w, .Entry { id: "00c0ffe1" }); return w.press("Edit") }

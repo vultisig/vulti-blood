@@ -84,6 +84,9 @@ pub fn answer(d: std.sync.Shared<std.sync.Mutex<Table>>, n: u64, move reply: std
     r.zeroize()
 }
 
+/// The sockets' thread has taken every answer: it sends them before it looks whether it is to end.
+pub fn none_left(d: std.sync.Shared<std.sync.Mutex<Table>>) -> bool { d.with_mutex { mut t => t.done.is_empty() } }
+
 /// Turns the SSH agent's socket on, at `path`, or off with "". Connections that are open go on, as in the Swift.
 pub fn ssh(d: std.sync.Shared<std.sync.Mutex<Table>>, path: str) {
     d.with_mutex { mut t => t.ssh = path.clone(); if t.waker is .Some(w) { w.wake() } }

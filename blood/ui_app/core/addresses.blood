@@ -5,8 +5,11 @@ namespace app.addresses
 
 pub struct Book { tcs: Vec<(u8, str)> = [], at: Vec<(u8, u64)> = [] }
 
-/// `tc...`, 600 characters at most.
-pub fn is_address(s: str) -> bool { s.len() >= 1 && s.len() <= 600 && s.starts_with("tc") }
+/// `tc...`, which may have iroh's inside, or iroh's alone, `vn...`: an Apple device whose tailcat is not up gives out that one, and the wasm app has no other
+/// (Tailcat.swift 130, APP-PROTOCOL.md "Over iroh"). 600 characters at most. An app without iroh passes over the second kind, and so keeps the `tc...` it
+/// has, as the released app's Kotlin and a Swift build without iroh do.
+pub fn is_address(s: str) -> bool { counts(s, app.HAS_IROH) }
+pub fn counts(s: str, iroh: bool) -> bool { s.len() >= 1 && s.len() <= 600 && (s.starts_with("tc") || iroh && s.starts_with("vn")) }
 
 /// Out of the fields as they lie in a file or a message: devices 1 to 3 alone.
 pub fn read(m: app.link.In) -> Book {
@@ -64,6 +67,30 @@ pub fn Book.fields(b: Book, but: u8) -> (str, Option<str>) {
         if b.stamp(t.0) > 0 { at.push("${if at.is_empty() { "" } else { "," }}\"${t.0}\":${b.stamp(t.0)}") }
     }
     ("{$tcs}", if at.is_empty() { .None } else { .Some("{$at}") })
+}
+
+// ----------------------------------------------------------- while a vault is made, or a device added
+
+/// A device's own, in its `confirmed` (`tcField`). It says of none since when.
+pub fn say_own(mut m: app.link.Out) needs { app.link.Link } { if app.link.Link.address() is .Some(a) { if is_address(a) { m.text("tc", a) } } }
+/// What the host knows, its own with it, in `assigned` and `roster` (`tcsField`): two that never met have each other's from then on. Not what `to` said itself.
+pub fn Book.say_all(b: Book, mut m: app.link.Out, me: u8, to: u8) needs { app.link.Link } {
+    let all = Book { tcs: b.tcs.clone() }
+    if app.link.Link.address() is .Some(a) { if is_address(a) { all.put(me, a, 0) } }
+    let (tcs, _) = all.fields(to)
+    if tcs != "{}" { m.raw("tcs", std.bytes.of_str(tcs)) }
+}
+/// `confirmed` of device `id`.
+pub fn Book.own_of(mut b: Book, id: u8, m: app.link.In) { let t = m.maybe("tc") ?? ""; if is_address(t) { b.put(id, t, 0) } }
+/// `assigned` or `roster`, at device `me`.
+pub fn Book.told(mut b: Book, m: app.link.In, me: u8) { for t in read(m).tcs { if t.0 != me { b.put(t.0, t.1, 0) } } }
+/// Into the vault that comes of it: of a device whose key is new what was known is not its own any more.
+pub fn Book.keep(b: Book, mut s: app.stored.Stored, new: u8) {
+    let all = of_vault(s)
+    all.tcs.retain { t => t.0 != new }
+    all.at.retain { a => a.0 != new }
+    for t in b.tcs { for r in s.roster { if r.0 == t.0 && r.0 != s.device { all.put(t.0, t.1, all.stamp(t.0)) } } }
+    into_vault(mut s, all)
 }
 
 // ----------------------------------------------------------- where they lie

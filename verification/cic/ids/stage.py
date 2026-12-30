@@ -7,7 +7,7 @@ revision = '3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8'
 manifest = (root/'harness-shares/Cargo.toml').read_text()
 if not re.search(r'^vulti-core = .*rev = "'+revision+'"', manifest, re.M):
     raise ValueError('shares reference revision changed')
-rust = Path(os.environ.get('VULTI_RUST', Path.home()/'Dev/Vulti/vulti'))
+rust = Path(os.environ.get("VULTI_RUST") or sys.exit("Set VULTI_RUST to a clone of github.com/vultisig/vulti that holds 3f6bfc16"))
 path = 'crates/vulti-core/src/group.rs'
 original = subprocess.check_output(['git','-C',rust,'show',revision+':'+path]).decode()
 reference = """pub(crate) fn check_ids(ids: &[DeviceId]) -> Result<()> {

@@ -16,7 +16,7 @@ struct Front { s: App, said: bool = false, sized: bool = false, woken: u64 = 0, 
 @derive(Copy) struct Finger { a: i32, b: i32, since: u64, owner: Option<(u64, u64)> = .None }
 /// `ViewConfiguration.getLongPressTimeout`
 const HOLD_MS: u64 = 400
-struct Droid { front: Front, view: ui.android.Surface<Msg>, kept: u64, layout_pending: bool = false }
+struct Droid { front: Front, view: ui.android.Surface<Msg>, kept: u64, layout_pending: bool = false, reader: Reader = Reader {} }
 /// What the layers hold from one event to the next.
 struct Kept {
     folder: str
@@ -48,36 +48,54 @@ layer Lanes(jobs: std.sync.Shared<std.sync.Channel<(u64, Job)>>, answers: std.sy
     fn take() -> Option<(u64, Answer)> { answers.with({ c => match move c.try_recv() { .Ok(a) => .Some(move a), .Err(_) => .None } }) }
 }
 
-/// Jobs till there will be none, and the view told of each answer. As on the desktop, a job asks nothing of `app.host`.
-fn hand(move a: Hand) needs { std.sys.Fs, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, app.phone.Java } {
+/// What a job thread's disk thread is given.
+struct Drive { folder: str, desk: std.sync.Shared<app.patient.Desk>, late: std.sync.Shared<std.sync.Mutex<app.patient.Late>> }
+
+/// Jobs till there will be none, and the view told of each answer. As on the desktop, a job asks nothing of `app.host`. The disk has a thread of its own
+/// (`app.patient`): a task beside this one would put the wait for a job into a scope, and in a library that a host calls such a wait wakes fifty times a
+/// second to see whether it was cancelled, in the background too.
+fn hand(move a: Hand) needs { std.sys.Fs, std.sys.Random, std.sys.Threads, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, app.phone.Java } {
     let Hand { folder, late, keys, jobs, answers } = move a
-    let mine = std.sync.Shared.new_mutex<bool>(false)
-    provide { key_shares.System } { provide { app.phone.Lent(folder), app.phone.Keystore(keys, mine, true), app.host.Quiet } {
-        jobs.with({ j => answers.with({ a => phone_jobs(j, a, late) }) })
-    } }
+    let desk = std.sync.Shared.new<app.patient.Desk>(app.patient.Desk.new())
+    match move std.sys.Thread.spawn(Drive { folder: folder.clone(), desk: desk.share(), late: late.share() }, std.sys.Thread.Options { name: .Some("vulti-disk") }, { move d => drive(move d) }) {
+        .Ok(disk) => {
+            let mine = std.sync.Shared.new_mutex<bool>(false)
+            provide { key_shares.System } { provide { app.phone.Lent(folder), app.phone.Keystore(keys, mine, true), app.host.Quiet } {
+                jobs.with({ j => answers.with({ a => desk.with({ d => phone_jobs(d, j, a, late) }) }) })
+            } }
+            desk.with({ d => d.close() })
+            std.sys.Thread.join(move disk)
+            std.sync.Shared.release_mutex<bool>(move mine)
+        }
+        .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; driven(move arg) }
+    }
+    drop_desk(move desk)
     std.sync.Shared.release_mutex<app.patient.Late>(move late)
-    std.sync.Shared.release_mutex<bool>(move mine)
     std.sync.Shared.release_mutex<app.phone.Held>(move keys)
     let_go(move jobs, move answers)
 }
+fn drive(move a: Drive) needs { std.sys.Fs, std.os.Libc, app.phone.Java } {
+    provide { app.phone.Lent(a.folder.clone()) } { a.desk.with({ d => app.patient.serve(d, a.late) }) }
+    driven(move a)
+}
+fn driven(move a: Drive) {
+    let Drive { folder: _, desk, late } = move a
+    drop_desk(move desk)
+    std.sync.Shared.release_mutex<app.patient.Late>(move late)
+}
+fn drop_desk(move d: std.sync.Shared<app.patient.Desk>) { std.sync.Shared.release_with<app.patient.Desk>(move d, |move x| app.patient.Desk.release(move x)) }
+
 /// Like serve_with, but wake Android's view for each answer. A disk call can
-/// outlast Lock. Only the disk task waits for that call once the job is refused.
-fn phone_jobs(jobs: std.sync.Channel<(u64, Job)>, answers: std.sync.Channel<(u64, Answer)>, late: std.sync.Shared<std.sync.Mutex<app.patient.Late>>) needs { std.os.Libc, app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, app.phone.Java } {
-    let d = app.patient.Desk.new()
-    scope {
-        let disk = fork { app.patient.serve(d, late) }
-        provide { app.patient.Asked(d, late) } {
-            loop {
-                let (id, job) = try { jobs.recv()? } catch { _ => break }
-                d.begins(id, job is .End { .. })
-                match move answers.try_send(move (id, run(move job))) { .Ok(_) => (), .Err(_) => () }
-                app.phone.ring()
-            }
+/// outlast Lock. Only the disk's thread waits for that call once the job is refused.
+fn phone_jobs(d: app.patient.Desk, jobs: std.sync.Channel<(u64, Job)>, answers: std.sync.Channel<(u64, Answer)>, late: std.sync.Shared<std.sync.Mutex<app.patient.Late>>) needs { std.os.Libc, app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, app.phone.Java } {
+    provide { app.patient.Asked(d, late) } {
+        loop {
+            let (id, job) = try { jobs.recv()? } catch { _ => break }
+            d.begins(id, job is .End { .. })
+            match move answers.try_send(move (id, run(move job))) { .Ok(_) => (), .Err(_) => () }
+            app.phone.ring()
         }
-        d.close()
-        std.tasks.Task.join_ok(move disk)
     }
-    d.release()
 }
 
 fn let_go(move jobs: std.sync.Shared<std.sync.Channel<(u64, Job)>>, move answers: std.sync.Shared<std.sync.Channel<(u64, Answer)>>) {
@@ -138,7 +156,7 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
             }
         }
         let way = Vec.new_linear<road.Road>()
-        let held: app.net_identity.Held = provide { app.net_identity.Paper(folder.clone()) } { app.net_identity.read(app.net_identity.test_store()) }
+        let held: app.net_identity.Held = provide { app.phone.Network } { app.net_identity.begin(app.phone.network(), folder) }
         let called = app.phone.called()
         let changes = app.phone.Changes.empty()
         provide { std.Unsafe, std.sys.Threads.Live, libtailcat.Trust.System } { if move app.phone.open_road(folder, called, held.text, mut changes) is .Some(w) { way.push_linear(move w) } }
@@ -167,16 +185,22 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
 
 @export("blood_android_snapshot") pub fn droid_snapshot(_h: u64, mut _out: [u8]) -> u64 { 0 }
 
+@export("blood_android_reader")
+pub fn droid_reader(h: u64, mut out: [u8]) -> u64 {
+    if move std.hot.try_with_box_mut<Droid, Vec<u8>>(h, |mut d: Droid| -> Vec<u8> { d.reader.say(d.view, d.front.presence == .Visible && d.front.s.window) }) is .Some(tree) { return hand_over(move tree, mut out) }
+    if move std.hot.try_with_box_mut<Lying, Vec<u8>>(h, |mut d: Lying| -> Vec<u8> { d.reader.say(d.view, d.wake != .Finished) }) is .Some(tree) { return hand_over(move tree, mut out) }
+    0
+}
+
 @export("blood_android_event")
 pub fn droid_event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 {
     let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns: now }
     let .Some(at) = std.hot.try_with_box_mut<Droid, u64>(h, |mut d: Droid| -> u64 { d.kept }) else { return provide { ui.WindowHost, std.sys.Host, std.os.Libc, key_shares.Os, app.phone.Java } { sheet_event(h, ev, text, still) } ?? 0 }
     provide { ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.phone.Java } {
         std.hot.with_box_mut<Kept, u32>(at, |mut k: Kept| -> u32 {
-            let folder = k.folder.clone()
-            provide { app.net_identity.Paper(folder) } {
+            provide { app.phone.Network } {
                 if k.way.is_empty() { provide { app.link.Offline("") } { hear(mut k, h, ev, text, still) } }
-                else { provide { app.link.Real(k.way[0], k.held, app.net_identity.test_store(), k.logged) } { hear(mut k, h, ev, text, still) } }
+                else { provide { app.link.Real(k.way[0], k.held, app.phone.network(), k.logged) } { hear(mut k, h, ev, text, still) } }
             }
         })
     }
@@ -191,7 +215,14 @@ fn hear(mut k: Kept, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) -
 }
 
 /// What the keyboard is for: the toolkit's own fields say it themselves; those that `fields.blood` makes out of what is typed are plain ones.
-fn typing_now(d: Droid) -> u32 { let own = d.view.typing(); if own != ui.android.TYPING_NONE { own } else if d.front.s.items.typing.is_some() { ui.android.TYPING_TEXT } else { own } }
+fn typing_now(d: Droid) -> u32 {
+    let own = d.view.typing()
+    if own != ui.android.TYPING_NONE { return own }
+    let .Some(at) = d.front.s.items.typing else { return own }
+    // The app names a field when it puts the person there, also a secret one, and also where the keys never came to it. A secret one says so
+    // itself (`own`); a plain keyboard for it would be told a passphrase as ordinary text.
+    if d.front.s.secure_now(at) || d.view.inner.window.eph.focus != d.front.s.field_id(at) { own } else { ui.android.TYPING_TEXT }
+}
 
 // Remember the original control. A fresh row can occupy the same point
 // after an asynchronous list update, even under a stationary finger.
@@ -233,7 +264,7 @@ fn phone_menu_heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>, source: ui.
         let all = row_flat(f.s)
         for i in 0..all.len() {
             if all[i].on && all[i].msg.is_some() {
-                reply.focus(f.s.row_choice_id(i, all[i].msg))
+                reply.focus(f.s.row_choice_id(i, all[i]))
                 break
             }
         }
@@ -330,6 +361,8 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
     d.front.scan_paste = false
     phone_motion(mut d.view.inner.window, still)
     d.front.s.still = still
+    // Seen only now: while the app opens its frames lie under Android's own opening.
+    if ev.kind == ui.engine.EV_FOCUS && d.front.presence == .Visible { d.front.s.shown_again() }
     if ev.kind == ui.android.EV_EXTERNAL {
         if phone_theme(mut d.view, d.front.s.dark, ev.a) is .Some(dark) { say_to(mut d, .Look { dark }) }
         match ev.a {
@@ -341,11 +374,14 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
                 phone_photo_hidden(mut d.front.s)
                 item_camera_hidden(mut d.front.s)
                 d.layout_pending = true
+                d.reader.forget()
                 d.front.visible(false)
             }
+            app.phone.COVERED => { stop_pinch(mut d.front.s); ui.android.cancel(mut d.view.inner.window); dismiss_paste(mut d.front); d.reader.forget(); d.layout_pending = true; d.front.covered() }
             app.phone.SHOWN => {
                 d.front.lit = false
                 d.front.visible(true)
+                d.front.s.shown_again()
                 d.front.s.refresh_phone_dates()
             }
             app.phone.HANDS => hand_in(mut d.front.s)
@@ -360,8 +396,12 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
         if ev.a != app.phone.WOKE || app.phone.woke(mut d.front.woken, text) {
             d.front.said = true
             // Out of sight no frame comes, and a pair, a share or a sync goes on: its work is done here.
-            if d.front.presence != .Visible { d.front.s.rang = false; d.front.advance() }
+            if d.front.presence != .Visible { d.front.s.rang = false; d.front.idles(app.phone.since_start_ms()); d.front.advance() }
+            // Nor does a frame come to let go of a closed vault's pictures.
+            if d.front.presence != .Visible { for id in app.pictures_gone(mut d.front.s) { let _ = ui.WindowHost.release_image(h, id.raw.to_u64()) } }
         }
+    } else if d.reader.heard(mut d.view, ev, d.front.presence == .Visible && !d.layout_pending) {
+        if person_input(d.front.presence, ev) { d.front.touched = app.phone.since_start_ms() }
     } else if ev.kind == ui.android.EV_TEXT_SCALE {
         let action = phone_text_size(text, d.front.s.phone_action_pt, 15.0)
         let body = phone_text_size(text, d.front.s.preview_body_pt, app.look.BODY)
@@ -464,6 +504,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
         put_plain(mut d.front.s, h)
         pictures(mut d.front.s, h)
         d.view.frame_with(d.front, h, picture_of)
+        d.reader.stale = d.reader.on
         if d.front.presence == .Visible { d.layout_pending = false }
     }
     let r = d.view.requests(if d.front.had is .Some(x) { x.typing } else { typing_now(d) }, false)
@@ -494,7 +535,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
 // requests it again, even when a permission panel deferred the lock.
 // A refused UI post must not consume a transition.
 fn phone_light(mut f: Front) needs { app.phone.Java } {
-    let lit = f.presence == .Visible && f.s.window && (f.s.in_flow() || !(f.s.screen is .Locked | .Unlocked))
+    let lit = f.presence == .Visible && f.s.window && (f.s.pairing_display() || !(f.s.screen is .Locked | .Unlocked))
     if lit != f.lit && app.phone.awake(lit) { f.lit = lit }
 }
 
@@ -533,7 +574,8 @@ fn phone_cue(before: Feedback, after: Feedback, tap: bool) -> u8 {
 
 /// Android sends one HIDDEN. A pairing, share, sync or prompt can finish
 /// after it, with no further visibility event and no frame on the way.
-@derive(Copy, Eq) enum Presence { Visible, Deferred, Hidden }
+/// `Covered`: under a picker that the app itself opened. Leaving for it does not lock; being idle does.
+@derive(Copy, Eq) enum Presence { Visible, Covered, Deferred, Hidden }
 
 /// Window focus, keyboard layout and accessibility service notifications
 /// can arrive with nobody present. Only direct input renews the idle timer.
@@ -560,7 +602,20 @@ fn Front.visible(mut f: Front, shown: bool) {
     f.finger = .None
     f.had = .None
     f.back = .None
-    if f.presence == .Visible { f.presence = .Deferred }
+    if f.presence is .Visible | .Covered { f.presence = .Deferred }
+}
+
+fn Front.covered(mut f: Front) {
+    f.finger = .None
+    f.had = .None
+    f.back = .None
+    if f.presence == .Visible { f.presence = .Covered }
+}
+
+/// No tick comes out of sight: the idle timer is looked at whenever the view is woken (`autoLock` of the released app). An ask that held a lock off as the app
+/// was left holds it for its ten minutes more and no longer.
+fn Front.idles(mut f: Front, now: u64) {
+    if f.presence != .Visible && f.s.open.there() && !f.s.locks_next() { f.s.check_idle(now - std.num.min(f.touched, now)) }
 }
 
 /// Apply the usual background policy exactly once per absence. Only a
@@ -680,7 +735,7 @@ fn sized(mut d: Droid) {
 
 fn App.phone_back(s: App) -> PhoneBack {
     if s.menu != 0 || s.items.rows.menu.is_some() || s.asked_over() || s.items.eye.sheet().is_some() || s.sheet != .None { return .Layer }
-    if s.screen == .Locked { return if s.using_get() { .Layer } else { .System } }
+    if s.screen == .Locked { return if s.using_get() || s.picker.page != .None { .Layer } else { .System } }
     if s.screen != .Unlocked || !s.path.is_empty() { return .Layer }
     if s.finding || !s.fields[SEARCH].value.is_empty() { return .Search }
     if s.phone_folder_back() { return .Folder }

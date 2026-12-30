@@ -19,6 +19,9 @@ exec(src[:src.index("VERBOSE =")], g); sys.argv = argv
 F = g["FIND"]
 WORDS = {k: F[k] for k in ("password", "notes", "card number", "key", "key's passphrase", "one-time code's secret", "browser's password", "browser's setup key")}
 WORDS |= {"new password": "Next-3? copper " + "kettle", "new card number": "55555555" + "55554444", "wifi password": "tin roof " + "rain 882"}
+raw = lambda w: w if isinstance(w, bytes) else w.encode()
+# As a QR code has it before it is drawn: half a byte on (qr.blood, `encode`).
+shifted = raw(WORDS["wifi password"]); WORDS["wifi password in its code"] = bytes((a & 15) << 4 | b >> 4 for a, b in zip(shifted, shifted[1:]))
 FILES = {"pw": "new password", "card": "new card number", "wifi": "wifi password", "oldcard": "card number", "oldpw": "password"}
 card = lambda f: ["press\tTest Bank Visa •• %s" % ("1111" if f == "card" else "4444"), "press\tReveal", "read", "press\tEdit", f"typefile\t#2\t{f}", "press\tSave", "nav\tback"]
 login = lambda f: ["openentry\tamber.example", "press\tReveal", "read", "press\tEdit", f"typefile\t#2\t{f}", "press\tSave", "nav\tback"]
@@ -68,13 +71,13 @@ def look(p, i):
             try: mem.seek(a); b = mem.read(int(m[2], 16) - a)
             except OSError: continue
             for k, w in WORDS.items():
-                c[k] += b.count(w.encode())
+                c[k] += b.count(raw(w))
                 # A copy that is left after Lock: what lies around it names the record it was in. These are test values.
-                if ENDS.get(i) == "locked" and (o := b.find(w.encode())) >= 0: NEAR.append(f"{i} {k}, {m[4] or 'no name'} +{o:x}: {b[max(0, o - 64):o].hex(' ', 4)} | {len(w)} | {b[o + len(w.encode()):][:64].hex(' ', 4)}")
+                if ENDS.get(i) == "locked" and (o := b.find(raw(w))) >= 0: NEAR.append(f"{i} {k}, {m[4] or 'no name'} +{o:x}: {b[max(0, o - 64):o].hex(' ', 4)} | {len(w)} | {b[o + len(raw(w)):][:64].hex(' ', 4)}")
     return c
 
 def freed(k):
-    out = room / ("freed-" + re.sub(r"\W", "_", k)); word = "".join("%02x" % (b ^ 0x5A) for b in WORDS[k].encode())
+    out = room / ("freed-" + re.sub(r"\W", "_", k)); word = "".join("%02x" % (b ^ 0x5A) for b in raw(WORDS[k]))
     lines = lambda: out.read_text().count("\n") if out.exists() else 0
     at = run("run-" + out.name, lambda p, i: lines(), dict(FREED_PIECE="12", FREED_ONLY=app.name, FREED_TO=str(out), FREED_WORD=word, LD_PRELOAD=str(so)))
     if not Path(f"{out}.watched").exists(): sys.exit(f"{k}: nobody looked")
@@ -83,7 +86,7 @@ def freed(k):
     return at, calls
 
 def inline(k):
-    out = room / ("inline-" + re.sub(r"\W", "_", k)); word = "".join("%02x" % (b ^ 0x5A) for b in WORDS[k].encode())
+    out = room / ("inline-" + re.sub(r"\W", "_", k)); word = "".join("%02x" % (b ^ 0x5A) for b in raw(WORDS[k]))
     lines = lambda: out.read_text().splitlines() if out.exists() else []
     at = run("run-" + out.name, lambda p, i: len(lines()), dict(INLINE_TO=str(out), INLINE_WORD=word, LD_PRELOAD=str(flat)))
     names = sorted((int(p[0], 16), p[2]) for p in (l.split(" ", 2) for l in subprocess.run(["nm", "--defined-only", app], capture_output=True, text=True).stdout.splitlines()) if len(p) == 3 and p[1] in "tTwW")
@@ -98,9 +101,9 @@ def inline(k):
 wrong = 0
 with concurrent.futures.ThreadPoolExecutor(4) as pool:
     first = pool.submit(run, "places", look); gone = {k: pool.submit(freed, k) for k in WORDS}
-    flats = {k: pool.submit(inline, k) for k in WORDS if len(WORDS[k].encode()) <= 23}
+    flats = {k: pool.submit(inline, k) for k in WORDS if len(raw(WORDS[k])) <= 23 and isinstance(WORDS[k], str)}
     there = first.result(); flats = {k: v.result() for k, v in flats.items()}; gone = {k: v.result() for k, v in gone.items()}
-blind = [k for k in WORDS if not any(c[k] for c in there)]
+blind = [k for k in WORDS if isinstance(WORDS[k], str) and not any(c[k] for c in there)]
 if blind: sys.exit("the search does not find what is there: " + ", ".join(blind))
 first = {}
 for i, s in enumerate(STEPS):

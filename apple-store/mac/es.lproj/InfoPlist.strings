@@ -1,0 +1,3 @@
+/* From the released app's apple/Mac/es.lproj, by apple-store/make.py. */
+NSCameraUsageDescription = "Vulti escanea el código de tu otro dispositivo.";
+NSLocalNetworkUsageDescription = "Vulti se comunica con tus teléfonos en esta red.";

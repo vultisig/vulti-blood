@@ -1,0 +1,91 @@
+// The drawing knows which step is active and which devices have joined.
+// No QR payload, vault name, picture or secret field travels into the sketch.
+namespace app
+
+@derive(Copy, Eq, Show) pub enum Intro {
+    None, Choose, Name, Pair { total: u8, joined: u8 }, Sync, Passphrase, Code, Picture,
+    CheckCode, CheckPicture, Open, Backup, Restore, Second, Complete
+}
+
+pub struct IntroClock { part: Intro = .None, last: u64 = 0, seconds: f32 = 0.0, turn: f32 = 0.0 }
+fn IntroClock.advance(mut clock: IntroClock, part: Intro, now: u64) {
+    if clock.part != part { clock = IntroClock { part } }
+    let took = frame_time(clock.last, now)
+    if took > 0 {
+        let delta = took.to_f32()*0.000000001
+        clock.seconds = std.num.min(1.25,clock.seconds+delta)
+        if part == .Choose { clock.turn = (clock.turn+delta)%40.0 }
+    }
+    clock.last = now
+}
+
+fn App.intro(s: App) -> Intro {
+    if s.big { return .None }
+    if s.choosing_setup() { return .Choose }
+    match s.screen {
+        .VaultName { create: true } | .NoSuchVault => if s.h >= 640.0 { .Name } else { .None }
+        .EmergencyForm => if s.form_is_picture() { .Picture } else { .Passphrase }
+        .EmergencyKey => if s.h >= 700.0 { .Code } else { .None }
+        .EmergencyPicture => if s.picture.is_none() && !s.hiding { .Picture } else { .None }
+        .CheckKey { code } => {
+            if code { return .CheckCode }
+            if s.sharing.restoring is .Some(r) { return if r.first_picture { .CheckCode } else { .CheckPicture } }
+            if s.checks_picture() { .CheckPicture } else { .CheckCode }
+        }
+        .KeyOpen | .EmergencyOpen { .. } => .Open
+        .KeepBackup => .Backup
+        .RestoreOffer => .Restore
+        .SecondDevice => .Second
+        .Hosting => .Pair { total: 2, joined: 1 }
+        .Sharing { screen: .SetupCode { .. } } | .Sharing { screen: .Joining { .. } } => {
+            if s.sharing.renaming.on() || (s.h < 700.0 && s.screen is .Sharing { screen: .SetupCode { .. } }) { return .None }
+            let a = s.sharing.setup
+            .Pair { total: if a.two { 2 } else { 3 }, joined: std.num.min(a.joined.len(),3u64).to_u8() }
+        }
+        .Sharing { screen: .AddCode } | .Sharing { screen: .Adding } => {
+            if s.h < 700.0 && s.screen is .Sharing { screen: .AddCode } { return .None }
+            let a = s.sharing.adding
+            // Join.steps keeps the newcomer pending while it receives the vault.
+            let joined = 0u8
+            for item in a.joined { if item.0 != a.new || a.complete { joined += 1 } }
+            .Pair { total: if a.keyed { 2 } else { 3 }, joined }
+        }
+        .Unlocked => if s.sync_pulse && !s.sharing.linked.is_empty() && s.path.is_empty() { .Sync } else { .None }
+        .Finished { .. } => .Complete
+        _ => .None
+    }
+}
+
+fn App.intro_moves(s: App) -> bool {
+    if s.still || s.menu != 0 || s.sheet != .None || s.asked_over() { return false }
+    let part = s.intro()
+    part != .None && (part != s.lesson.part || s.lesson.seconds < 1.25)
+}
+fn App.intro_time(s: App, part: Intro) -> f32 {
+    if s.still { return 1.25 }
+    if s.lesson.part == part { s.lesson.seconds } else { 0.0 }
+}
+fn intro_art(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let part = s.intro()
+    if part == .None { return }
+    let art = app.sketch.Sketch.new(c,s.dark)
+    let elapsed = s.intro_time(part)
+    let size = if part == .Choose {
+        let choice = setups(s.words.os)[s.setup_choice.to_u64()-1]
+        art.configuration(c,choice.1,elapsed,if s.still { 0.0 } else { s.lesson.turn })
+        if s.h < 610.0 || s.screen == .NoSuchVault { 128.0f32 } else if s.h < 710.0 { 162.0 } else { 196.0 }
+    } else {
+        art.onboarding(c,part,elapsed,s.words.os.phone())
+        if s.h < 570.0 { 48.0 } else if (part is .Pair { .. }) || part == .Code { 64.0 } else { 86.0 }
+    }
+    let w: f32 = if part == .Choose { 200.0 } else { 280.0 }
+    let h: f32 = if part == .Choose { 200.0 } else { 100.0 }
+    app.sketch.show(mut v,"intro",art,w,h,std.num.min(size*w/h,std.num.max(120.0,s.w-52.0)))
+}
+
+fn intro_guide(s: App, mut v: ui.View<Msg>, title: str, hint: str, c: app.look.Ink) {
+    v.col("top",ui.Box { gap: 12.0, align: .Center }) { mut v =>
+        intro_art(s,mut v,c)
+        app.look.guide(mut v,title,hint,c)
+    }
+}

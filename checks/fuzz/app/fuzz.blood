@@ -13,9 +13,10 @@ pub fn fz_browser(d: [u8]) -> i32 {
     if d.len() == 0 { return 1 }
     let from_browser = d[0] & 1 != 0
     provide { NoPictures } {
-        match move app.browser.read(d[1..], from_browser) {
+        match move app.browser.heard(d[1..], from_browser) {
             .Err(b) => if json(b) { 1 } else { 2 },
-            .Ok(w) => {
+            .Ok(both) => {
+                let (w, mark) = move both
                 if w is .AgentFill { .. } { if !from_browser { return 3 } }
                 // The page's own texts, put into every kind of answer: it stays JSON.
                 let t = match w {
@@ -25,6 +26,7 @@ pub fn fz_browser(d: [u8]) -> i32 {
                     .Edit { site, .. } => site.clone(),
                     .CodeState { id } => id.clone(),
                     .AgentFilled { rotation, .. } => rotation.clone(),
+                    .Front { mark } => mark.clone(),
                     _ => "a",
                 }
                 let code: Option<vault.entry.Totp> = if w is .AddCode { code, .. } { .Some(code.clone()) } else { .None }
@@ -38,11 +40,12 @@ pub fn fz_browser(d: [u8]) -> i32 {
                     .Cards { all: [app.browser.Card { title: t.clone(), holder: t.clone(), number: t.clone(), expiry: t.clone(), cvv: t.clone() }] }
                     .Used { code: t.clone(), added: true }
                     .Asked { id: t.clone() }
+                    .Homes { locked: false, all: [app.device.Kept { home: 1, colour: t.clone(), mark: t.clone(), active: true }, app.device.Kept { home: 0, colour: "", mark: "", active: false }] }
                     .State { state: .Given { code: t.clone(), left: 3, next: t.clone(), period: 30 } }
                     .Fill { fill: .Some(app.browser.Fill { rotation: t.clone(), form: t.clone(), username: t.clone(), current: t.clone(), new: .Some(t.clone()), code: .Some(t.clone()) }) }
                 ]
                 w.wipe()
-                for a in move all { if !json(app.browser.reply(move a)) { return 4 } }
+                for a in move all { if !json(app.browser.served(move a, mark)) { return 4 } }
                 1
             },
         }
@@ -183,7 +186,7 @@ pub fn fz_notetext(d: [u8]) -> i32 {
         let e = edits[i]
         if e.at + e.len > n { return 100 + i.to_i32() }
         let u = e.on(t)
-        if u.len() != n - e.len + e.with.len() || (i < 5 && e.sel + e.sel_len > u.len()) { return 200 + i.to_i32() }
+        if u.len() != n - e.len + e.with.len() || e.sel + e.sel_len > u.len() { return 200 + i.to_i32() }
     }
     let _ = app.note_text.paste_link(d[3..], std.num.min(p, d.len() - 3), std.num.min(p + len, d.len() - 3), "https://a.example")
     1

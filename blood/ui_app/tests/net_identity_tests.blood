@@ -1,12 +1,13 @@
 /// The device's identity on the relay: in the keychain alone, as the Swift app keeps it.
 namespace app.net_identity_tests
 
-struct Chain { items: Vec<(str, bool, Vec<u8>)> = [], read: i32 = 0, write: i32 = 0, calls: u64 = 0 }
+struct Chain { items: Vec<(str, bool, Vec<u8>)> = [], read: i32 = 0, write: i32 = 0, calls: u64 = 0, asked: Vec<str> = [] }
 
 /// A keychain in memory. `read`, `write`: what it refuses with.
 layer Fake(c: std.sync.Shared<std.sync.Mutex<Chain>>): ui_shell.keychain.Items {
     fn copy(q: ui_shell.keychain.Query, mut into: std.bytes.Bytes) -> i32 {
         let (status, got) = std.sync.Shared.with_mutex<Chain, (i32, Vec<u8>)>(c, |mut c: Chain| -> (i32, Vec<u8>) {
+            c.asked.push(q.account.clone())
             if c.read != 0 { return (c.read, []) }
             for i in c.items { if i.0 == "${q.service}/${q.account}" && i.1 == q.data_protection { return (0, i.2.clone()) } }
             (ui_shell.keychain.NOT_FOUND, [])
@@ -71,9 +72,9 @@ test "the relay's identity: kept in the device's own store, back at the next sta
     }
 }
 
-test "the app's network: both ways, the relay map read by the app, and a service of its own" {
+test "the app's network: both ways, the relay map read by the app, and the released app's service" {
     let o = app.way_out("A Mac", 7, "kept")
-    assert o.local && o.tailcat && !o.relay_only && o.reads_map && o.kind == "_vultiblood._tcp" && o.port == 47823
+    assert o.local && o.tailcat && !o.relay_only && o.reads_map && o.kind == "_vulti._tcp" && o.port == 47823
     assert o.name == "A Mac" && o.bell == 7 && o.identity == "kept" && o.area.is_empty() && o.roots.is_empty()
 }
 
@@ -86,6 +87,71 @@ test "a program over a test folder is not met by the apps that a person runs, un
     }
     // A service's name has at most 15 letters between the underscore and the dot (RFC 6763, 7).
     assert app.TESTS.starts_with("_") && app.TESTS.ends_with("._tcp") && app.TESTS.len() <= 21
-    app.for_tests(mut o, .Some("_vultiblood._tcp"), .Some("47833"))
-    assert o.kind == "_vultiblood._tcp" && o.port == 47833 && o.local && o.tailcat && o.name == "A Mac"
+    app.for_tests(mut o, .Some("_vbother._tcp"), .Some("47833"))
+    assert o.kind == "_vbother._tcp" && o.port == 47833 && o.local && o.tailcat && o.name == "A Mac"
+}
+
+test "iroh's key: beside tailcat's, whole or not at all, and never over one that could not be read" {
+    let c = std.sync.Shared.new_mutex<Chain>(Chain {})
+    defer std.sync.Shared.release_mutex<Chain>(move c)
+    let s = ui_shell.keychain.Store { service: "org.vulti.blood.test" }
+    let key = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+    provide { Fake(c) } {
+        let h = app.net_identity.read(s)
+        assert h.iroh.is_empty() && h.may_keep_iroh
+        for bad in ["", "AAEC", "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\"", "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh88"] { assert app.net_identity.keep_iroh(s, h, bad).is_none() && app.net_identity.read(s).iroh.is_empty() }
+        assert app.net_identity.keep_iroh(s, h, key).is_none() && app.net_identity.keep(s, h, ONE).is_none()
+        let g = app.net_identity.read(s)
+        assert g.iroh == key && g.text == ONE
+        let o = app.way_out("A Mac", 7, g.text)
+        assert !o.iroh
+        app.with_iroh(mut o, g, false)
+        assert o.iroh && o.iroh_key == key
+        let off = app.way_out("A Mac", 7, g.text)
+        app.with_iroh(mut off, g, true)
+        assert !off.iroh && off.iroh_key.is_empty()
+        g.wipe()
+        assert g.iroh.is_empty()
+        std.sync.Shared.with_mutex<Chain, ()>(c, |mut c: Chain| { c.read = ui_shell.keychain.LOCKED; c.calls = 0; c.asked = [] })
+        let l = app.net_identity.read(s)
+        // One that does not answer is asked for the first of the two alone.
+        assert std.sync.Shared.with_mutex<Chain, bool>(c, |mut c: Chain| -> bool { !c.asked.is_empty() && !c.asked.contains(app.net_identity.IROH) })
+        assert l.iroh.is_empty() && !l.may_keep_iroh && app.net_identity.keep_iroh(s, l, key).is_none() && std.sync.Shared.with_mutex<Chain, u64>(c, |mut c: Chain| -> u64 { c.calls }) == 0
+    }
+}
+
+fn is_there(at: str) -> bool needs { std.sys.Fs } { (try std.sys.Fs.stat(at)) is .Ok(_) }
+
+test "an identity that lay in the open goes into the store, and its file only when the store has it" {
+    let c = std.sync.Shared.new_mutex<Chain>(Chain {})
+    defer std.sync.Shared.release_mutex<Chain>(move c)
+    let s = ui_shell.keychain.Store { service: "org.vulti.blood.test" }
+    provide { std.sys.Host, std.os.Libc, Fake(c) } {
+        let dir = std.r#test.TempDir.with_prefix("identity")?
+        defer dir.close_quiet()
+        let at = "${dir.path()}/${app.net_identity.ACCOUNT}"
+        // None: nothing is made of nothing.
+        assert app.net_identity.begin(s, dir.path()).text.is_empty()
+        // The store does not answer, or refuses it: the file stays, and this run has it. A store that did not answer is not written to either.
+        std.sys.Fs.write(at, std.bytes.of_str(ONE))?
+        std.sync.Shared.with_mutex<Chain, ()>(c, |mut c: Chain| { c.read = ui_shell.keychain.LOCKED; c.calls = 0 })
+        let shut = app.net_identity.begin(s, dir.path())
+        assert is_there(at) && shut.text == ONE && !shut.may_keep
+        assert std.sync.Shared.with_mutex<Chain, u64>(c, |mut c: Chain| -> u64 { c.calls }) == 0
+        std.sync.Shared.with_mutex<Chain, ()>(c, |mut c: Chain| { c.read = 0; c.write = ui_shell.keychain.LOCKED })
+        let no = app.net_identity.begin(s, dir.path())
+        assert is_there(at) && no.text == ONE && no.may_keep
+        // It takes it.
+        std.sync.Shared.with_mutex<Chain, ()>(c, |mut c: Chain| { c.write = 0 })
+        assert app.net_identity.begin(s, dir.path()).text == ONE
+        assert !is_there(at) && app.net_identity.read(s).text == ONE
+        // An older one that comes back does not go over the store's.
+        std.sys.Fs.write(at, std.bytes.of_str(TWO))?
+        assert app.net_identity.begin(s, dir.path()).text == ONE
+        assert !is_there(at) && app.net_identity.read(s).text == ONE
+        // Half of one is thrown away.
+        std.sys.Fs.write(at, std.bytes.of_str("{\"private_key\":\"x\"}"))?
+        assert app.net_identity.begin(s, dir.path()).text == ONE
+        assert !is_there(at)
+    }
 }

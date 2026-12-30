@@ -1,17 +1,33 @@
 namespace app.motion_tests
 
-test "screen motion: orbit pauses without jumping, wraps continuously and respects Reduce Motion" {
+test "screen motion: orbit pauses without jumping, comes to rest, wraps continuously and respects Reduce Motion" {
     let s = app.App.new(app.words.Words.english())
     s.screen = .Locked
     assert s.home_moves()
     s.orbit.step(1000000000)
     s.orbit.step(1050000000)
-    assert s.orbit.seconds == 0.05
+    let first = s.orbit.seconds
+    assert first > 0.2 && first < 0.3
     s.orbit.step(9000000000)
-    assert s.orbit.seconds == 0.05
+    assert s.orbit.seconds == first
     s.orbit.seconds = 119.99
     s.orbit.step(9050000000)
-    assert s.orbit.seconds > 0.03 && s.orbit.seconds < 0.05
+    assert s.orbit.seconds > 0.2 && s.orbit.seconds < 0.25
+    // Slower and slower, and then nothing asks for a frame.
+    let (now, last, frames) = (9050000000u64, s.orbit.seconds, 0u64)
+    let step = 1.0f32
+    while s.motion_active() && frames < 1000 {
+        now += 16666667
+        s.advance_motion(now)
+        assert s.orbit.seconds - last <= step + 0.0001
+        step = s.orbit.seconds - last
+        last = s.orbit.seconds
+        frames += 1
+    }
+    assert frames > 100 && frames < 200 && !s.home_moves() && step < 0.01
+    // Come back to, they turn again.
+    s.focus_changed(.Unlock, .Other, false, .None)
+    assert s.home_moves()
     s.still = true
     assert !s.home_moves()
     s.still = false
@@ -39,7 +55,7 @@ test "screen motion: both rings clear the shield and canvas edges through one cy
     }
 }
 
-test "focus wave: a tap on the magnifier focuses Get, Escape goes back to the same point" {
+test "focus wave: a tap on the magnifier focuses Get, Escape leaves what is typed there, and Clear goes back to the same point" {
     let s = app.App.new(app.words.Words.english())
     s.has_main = true
     s.screen = .Locked
@@ -59,7 +75,11 @@ test "focus wave: a tap on the magnifier focuses Get, Escape goes back to the sa
     w.s.advance_motion(1100000000)
     w.draw()
     assert w.s.wave.progress > 0.0 && w.s.wave.progress < 1.0
+    // As the released app, whose field has no use for that key.
+    assert w.type_into("Site, App or File", "elm.example") == ""
     app.list_keys_tests.key(mut w, .Escape)
+    assert w.s.using_get() && !w.s.wave.back && w.s.fields[app.GET].value == "elm.example"
+    w.send(.Items { msg: .NoGet })
     assert w.s.wave.back && !w.s.using_get()
     assert std.f32.abs(w.s.wave.x * w.s.w - x) < 0.1
     w.s.advance_motion(1200000000)

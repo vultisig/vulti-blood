@@ -1,13 +1,13 @@
 #!/bin/bash
 # runner-build.sh OUT   ARCH=x64 or arm64.       on Linux: every program that checks/windows/runner.sh starts on a real Windows, into OUT. After windows/pkg/toolchain/get.sh. WIN: the tools.
-# LICENSE: the text for the installer. EXTENSION: the released app's folder extension/. SYMBOLS: windows/ui_shell/symbols.py's font.
+# LICENSE: the text for the installer. EXTENSION: blood/ext/browser, also when it is not said. SYMBOLS: windows/ui_shell/symbols.py's font.
 # WORDS: optional translations for both the loose program and the installers.
 # WINDOWS_BLOOD_25=1: use the patched 0.0.25 blood on PATH for the app,
 # helpers and core, with BLOOD_STD_STORE and BLOOD_SRC set by the caller.
 # UI_REV or UI_TREE may override the Windows workspace's matching toolkit.
 # Keep BLOOD_CACHE_DIR outside any checkout. Each architecture gets its own cache.
 # WIN still provides the SDK, linker and CRT as for a stock run.
-set -eu; here=$(cd "$(dirname "$0")" && pwd) root=$(cd "$(dirname "$0")/../.." && pwd); export WIN=${WIN:-/opt/win}; mkdir -p "$1"; out=$(cd "$1" && pwd) W=$WIN
+set -eu; here=$(cd "$(dirname "$0")" && pwd) root=$(cd "$(dirname "$0")/../.." && pwd); export WIN=${WIN:-/opt/win}; export EXTENSION=${EXTENSION:-$root/blood/ext/browser}; mkdir -p "$1"; out=$(cd "$1" && pwd) W=$WIN
 export BLOOD_CC=$root/windows/pkg/toolchain/cc.sh BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_JOBS=${BLOOD_JOBS:-4}; t=$(mktemp -d)
 # For any PC that Windows 10 and 11 run on: what Blood builds for by itself needs AVX2, which many a cheaper one has not.
 export ARCH=${ARCH:-x64}; if [ $ARCH = x64 ]; then T=x86_64-pc-windows-msvc crt=crt; export BLOOD_CPU=${BLOOD_CPU:-x86-64-v2}; else T=aarch64-pc-windows-msvc crt=crt-arm64; unset BLOOD_CPU; fi
@@ -43,12 +43,16 @@ case ${WINDOWS_BLOOD_25:-0} in
 *) echo "WINDOWS_BLOOD_25 must be 0 or 1" >&2; exit 1 ;;
 esac
 mkdir -p "$t/bin"; ln -s "$core_bin" "$t/bin/blood"
+# What needs no Windows: our C beside a made-up one, and the installer's guards.
+for x in activation browser-path camera-preview extension session; do bash "$here/$x.sh"; done; python3 "$here/machines.py"
 # The app.
 (export PATH=$app_bin:$PATH BLOOD_STD_STORE=$app_store BLOOD_CACHE_DIR=$app_cache
  if [ "${WINDOWS_BLOOD_25:-0}" = 0 ]; then
     export BLOOD_SRC=$W/src-ui UI_REV=$(git -C "$W/src-ui" rev-parse HEAD)
  fi
  "$root/windows/ui_shell/workspace.sh" "$t/ws" > "$t/ws.log" 2>&1 || { tail -20 "$t/ws.log"; exit 1; }
+ # Its own tests, windows/ui_shell/*_tests.blood, which need no Windows: once, with this machine's compiler for C.
+ [ $ARCH = arm64 ] || (cd "$t/ws" && env -u BLOOD_CC -u BLOOD_CPU blood test app -k Windows -k Win32 > "$t/tests.log" 2>&1 && grep picked= "$t/tests.log") || { grep -v '^warning' "$t/tests.log" | tail -30; exit 1; }
  cd "$t/ws" && blood build app.main --target "windows-$ARCH" -o "$out/vulti.exe" > "$t/app.log" 2>&1 || { grep -v '^warning' "$t/app.log" | head -40; exit 1; }
  bash "$here/keys/build.sh" "$t/ws" "$out/keys-port.exe" > "$t/app.log" 2>&1 || { grep -v '^warning' "$t/app.log" | head -40; exit 1; })
 # The helpers: the installer's, and the same that go where a test's variables say.
@@ -61,7 +65,7 @@ if [ -n "${WORDS:-}" ]; then
     cp "$WORDS/en.json" "$out/words/en.json"
     python3 "$root/blood/i18n/pack.py" "$WORDS" "$out/words.pack"
 fi
-for v in 0.0.1 0.0.2; do HELPERS=$out/helpers "$root/windows/pkg/installer.sh" "$out/vulti.exe" "$SYMBOLS" "$out/setup-$v.exe" $v > /dev/null; done
+for v in 0.0.1 0.0.2; do MSI=$out/setup-$v.msi HELPERS=$out/helpers "$root/windows/pkg/installer.sh" "$out/vulti.exe" "$SYMBOLS" "$out/setup-$v.exe" $v > /dev/null; done
 # The core, its test, and what the speed table links: the library, the calls by name, the names of the C library that Windows' has not.
 (export PATH=$t/bin:$PATH BLOOD_STD_STORE=$core_store BLOOD_CACHE_DIR=$core_cache; "$here/core.sh" build "$t/core" > "$t/core.log" 2>&1 || { tail -30 "$t/core.log"; exit 1; })
 cp "$t/core/test.exe" "$out/"; cp "$t/core/libvulti_blood.a" "$out/vulti_blood.lib"
@@ -77,5 +81,6 @@ link "$t"/smoke/*.o -o "$out/smoke.exe" -ld3d12 -ldxgi -ldwrite -ldcomp -ldwmapi
 cp "$root/windows/ui_shell/c/system.c" "$t/"
 c -I"$t" -c "$here/reminder.c" -o "$t/r.o"; link "$t/r.o" -o "$out/reminder.exe"
 c -c "$here/fault.c" -o "$t/f.o"; link "$t/f.o" -o "$out/fault-control.exe"; c -DWITH -c "$here/fault.c" -o "$t/f.o"; link "$t/f.o" -o "$out/fault.exe"
+c -c "$here/strike.c" -o "$t/k.o"; link "$t/k.o" -o "$out/strike.exe"
 c -c "$here/cng.c" -o "$t/k.o"; link "$t/k.o" -o "$out/cng.exe"; c -c "$here/caller.c" -o "$t/c.o"; link "$t/c.o" -o "$out/caller.exe" -lws2_32; c -c "$here/as.c" -o "$t/as.o"; link "$t/as.o" -o "$out/as.exe"; c -c "$here/signs.c" -o "$t/signs.o"; link "$t/signs.o" -o "$out/signs.exe" -lversion; c -c "$here/hang.c" -o "$t/h.o"; link "$t/h.o" -o "$out/hang.exe"
 ls -l "$out"

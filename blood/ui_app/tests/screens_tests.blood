@@ -67,7 +67,7 @@ test "add a vault: a setup, the name twice, and never the name in the tree" {
     let w = at(.VaultName { create: true })
     let t = seen(mut w)
     assert has(t, "AXHeading Choose your setup") && has(t, "AXButton ${app.this_os.OS.says("This computer and two phones")}. Recommended. Any two of them open the vault")
-    assert w.press(app.this_os.OS.says("This computer, a picture key and a QR code")) == ""
+    assert w.press(app.this_os.OS.says("This computer, a picture key and a QR code")) == "" && w.press("Continue") == ""
     let u = seen(mut w)
     assert has(u, "AXHeading Add vault") && has(u, "AXButton Create vault (disabled)") && has(u, "AXStaticText This name can't be recovered")
     write(mut w, "Vault name", "blood test one")
@@ -207,7 +207,8 @@ test "a login's page masks its password until it is revealed; Edit fills the for
             assert has(t, "AXHeading amber.example") && has(t, "AXStaticText ada@mail.example") && !t.contains(SECRET) && has(t, "AXStaticText first note é ✓")
             assert w.press("Reveal") == ""
             // It is in the store, and drawn; the tree is not told what it is before a screen reader asks.
-            let _ = seen(mut w)
+            let shown = seen(mut w)
+            assert !shown.contains(SECRET) && !has(shown, "AXStaticText Password") && has(shown, "AXButton Copy password")
             assert w.s.reveal == "password" && holds(w.s.seen, SECRET)
             assert w.press("Hide") == "" && !seen(mut w).contains(SECRET) && holds(w.s.seen, "")
             assert w.press("Copy password") == "" && holds(w.s.clip, SECRET) && w.s.todo.is_empty()
@@ -268,7 +269,7 @@ test "settings: Delete vault only when DELETE is typed" {
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
     provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
         with_vault(0) { mut w =>
-            assert w.press("Settings") == "" && has(seen(mut w), "AXStaticText blood test one") && w.press("Delete vault") == ""
+            assert w.press("Settings") == "" && w.press("Devices and activity") == "" && has(seen(mut w), "AXStaticText blood test one") && w.press("Delete vault") == ""
             write(mut w, "Type DELETE", "delete")
             assert has(seen(mut w), "AXButton Delete vault (disabled)")
             write(mut w, "Type DELETE", "DELETE")
@@ -318,6 +319,8 @@ test "Get while locked: one login's card, masked; several as rows; none, and wha
         let u = seen(mut w)
         assert has(u, "AXHeading amber.example") && has(u, "AXButton Copy username") && has(u, "AXButton Copy password") && has(u, "AXButton 2 logins") && !u.contains(SECRET)
         assert w.press("Reveal") == "" && holds(w.s.seen, SECRET)
+        let shown = seen(mut w)
+        assert !shown.contains(SECRET) && !has(shown, "AXStaticText Password") && has(shown, "AXButton Hide")
         // Another site typed: what was found is gone.
         write(mut w, "#0", "nothere")
         assert w.s.got.is_none() && !seen(mut w).contains(SECRET) && holds(w.s.seen, "")
@@ -460,11 +463,11 @@ test "a screen's column, and a sheet, lie in the middle of the window; where the
     l.s.open.version = 1
     for (x, y) in app.layout.windows() {
         app.layout.size(mut p, x, y)
-        for k in ["badge", "guide", "fields", "buttons"] {
-            let r = if k == "badge" || k == "guide" { part(p, ["page", "mid", "top", k.clone()]) } else { part(p, ["page", "mid", k.clone()]) }
+        for k in ["intro", "guide", "fields", "buttons"] {
+            let r = if k == "intro" || k == "guide" { part(p, ["page", "mid", "top", k.clone()]) } else { part(p, ["page", "mid", k.clone()]) }
             assert r.w > 0.0 && std.f32.abs(r.x + r.w / 2.0 - x / 2.0) < 0.6
         }
-        let (a, b) = (part(p, ["page", "mid", "top", "badge"]), part(p, ["page", "mid", "buttons"]))
+        let (a, b) = (part(p, ["page", "mid", "top", "intro"]), part(p, ["page", "mid", "buttons"]))
         // Under the window's own bar, 32 high.
         assert a.y >= 32.0 + 23.9
         if b.y + b.h < y - 24.6 { assert std.f32.abs(a.y - 32.0 - (y - b.y - b.h)) < 0.6 }
@@ -477,6 +480,7 @@ test "a screen's column, and a sheet, lie in the middle of the window; where the
 
 /// A disk that is full: it reads, and writes nothing.
 layer Full(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.device.Disk {
+    fn checked_remove(_name: str) -> Option<bool> { .None }
     fn changed(_name: str) -> u64 { 0 }
     fn checked_read(name: str) -> Option<Option<Vec<u8>>> { provide { app.device.Memory(files) } { app.device.Disk.checked_read(name) } }
     fn read(name: str) -> Option<Vec<u8>> { std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get(name) }) }

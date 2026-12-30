@@ -1,0 +1,12 @@
+# name|file of the gathered core|sed|runs besides: a mistake put into a copy of the Blood core. Each must be seen by broken.sh's short runs against the released version.
+stamp: a save is not stamped after what was read|mac/reconcile.blood|s/let s = u.session.stamped(e)$/let s = e.clone()/
+quick: Quick turned over in each save|mac/opening.blood|s/sealed = try v.seal_entry(e)/let c = e.clone(); c.quick = !c.quick; sealed = try v.seal_entry(c)/
+history: a merge keeps one earlier password|vault/merge.blood|s/once.truncate(vault.entry.PASSWORD_HISTORY/once.truncate(1/
+tie: of two versions of one second the other record wins|sync/reconcile.blood|205s/std.text.cmp(found\[i\].record, v.record)/std.text.cmp(v.record, found[i].record)/
+newest: the older of two versions wins|sync/reconcile.blood|205s/found\[i\].entry.updated_at.cmp(v.entry.updated_at)/v.entry.updated_at.cmp(found[i].entry.updated_at)/
+retired: a retired login forgets when|vault/entry.blood|s/if e.retired_at != 0 { put_number(mut out, ",\\"retired_at\\":", e.retired_at) }//
+sites: the alternate sites are read as none|vault/entry.blood|s/e.alt_hosts = texts_or_none(m\[22\])?/let _ = texts_or_none(m[22])?/
+print: the log's fingerprint leaves out what was retired|sync/sketch.blood|s/    log.retired.for_each { id, _ => hash_item(mut h, mut b, GONE, id) }//
+sketch: a sketch says nothing of what was retired|sync/sketch.blood|s/    log.retired.for_each { id, _ => hashes.push(sketch_hash(mut b, GONE, id, n)) }//
+key: the picture key's share is not told|mac/key.blood|s/.Some(sealed.to_vec())/.None/|kinds
+photos: a card's second photo is left out|item/item.blood|s/if !id.contains(",") { item.text/if i != 1 \&\& !id.contains(",") { item.text/

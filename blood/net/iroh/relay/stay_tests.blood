@@ -156,3 +156,18 @@ test "64 packets wait for a relay that is lost, but not through 3 seconds of one
     h.age(s.dialling_since(), at(15_200))
     assert h.take().len() == 1
 }
+
+test "another network: the delay is over at once and starts anew, and a dial that is under way goes on" {
+    let s = Stay.new([5; 32], at(0))
+    for _ in 0..12 { let _ = s.turn(s.next()) }
+    let t = s.next()
+    if !(s.turn(t) is .Some(.GiveUp)) { s.lost(t) }
+    assert s.next().ns > t.ns + 100_000_000 && s.turn(t) is .None
+    s.hurry(t)
+    assert s.turn(t) == .Some(.Dial)
+    let until = s.next()
+    s.hurry(t)
+    assert s.next() == until && s.turn(t) is .None
+    s.lost(t)
+    assert s.next().ns - t.ns < 20_000_000
+}

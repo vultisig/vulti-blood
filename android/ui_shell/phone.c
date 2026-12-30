@@ -3,10 +3,13 @@
 #include <android/log.h>
 #include <jni.h>
 #include <pthread.h>
+#include <signal.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/prctl.h>
 #include <time.h>
+#include <unistd.h>
 
 #define HIDDEN __attribute__((visibility("hidden")))
 
@@ -31,7 +34,6 @@ static JNIEnv *env_of(void) {
 
 // From Phone.java to Blood (sheet_host.blood), on a thread that is not the main one. The copy of `a` here is wiped.
 extern int32_t blood_last_trap_code(void);
-extern const char *blood_last_trap_msg(void);
 extern uint64_t vulti_phone_call(uint32_t what, uint64_t n, const uint8_t *a, uint64_t an);
 static jlong blood(JNIEnv *env, jclass unused, jint what, jlong n, jbyteArray a) {
     (void)unused;
@@ -42,9 +44,22 @@ static jlong blood(JNIEnv *env, jclass unused, jint what, jlong n, jbyteArray a)
     uint64_t r = vulti_phone_call((uint32_t)what, (uint64_t)n, b, (uint64_t)len);
     wipe(b, (uint64_t)len);
     free(b);
-    // A trap ends the call and not the app: 0 is its answer, and what it was is said as the toolkit's host says it.
-    if (blood_last_trap_code()) { const char *m = blood_last_trap_msg(); __android_log_print(ANDROID_LOG_ERROR, "Vulti", "%s", m ? m : "trap"); }
+    // A trap ends the call and not the app: 0 is its answer. Its kind alone goes to the log (decision 63): its text has values in it, such as an index
+    // that was made from a secret.
+    int32_t kind = blood_last_trap_code();
+    if (kind) __android_log_print(ANDROID_LOG_ERROR, "Vulti", "trap %d", (int)kind);
     return (jlong)r;
+}
+
+// Nothing of a vault is left behind by a crash (decision 63): the process ends at once, before Android writes its registers and the memory
+// near them into a report, and nobody may read its memory. What ART does with the same signals, it still does first.
+static void ended(int n) { _exit(128 + n); }
+static void JNICALL quiet(JNIEnv *env, jclass c) {
+    (void)env; (void)c;
+    (void)prctl(PR_SET_DUMPABLE, 0, 0, 0, 0);
+    struct sigaction a = {.sa_handler = ended, .sa_flags = SA_ONSTACK};
+    const int all[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGTRAP, SIGABRT, SIGSYS};
+    for (size_t i = 0; i < sizeof all / sizeof *all; i++) (void)sigaction(all[i], &a, NULL);
 }
 
 // In JNI_OnLoad, where the app's own classes are found.
@@ -57,8 +72,8 @@ HIDDEN int32_t vulti_phone_load(uint64_t java) {
     ask = (*env)->GetStaticMethodID(env, c, "ask", "(I[B[B)[B");
     if (!ask) { (*env)->ExceptionClear(env); return -1; }
     phone = (*env)->NewGlobalRef(env, c);
-    const JNINativeMethod call = {"blood", "(IJ[B)J", (void *)blood};
-    return (*env)->RegisterNatives(env, c, &call, 1) == JNI_OK ? 0 : -1;
+    const JNINativeMethod calls[] = {{"blood", "(IJ[B)J", (void *)blood}, {"quiet", "()V", (void *)quiet}};
+    return (*env)->RegisterNatives(env, c, calls, 2) == JNI_OK ? 0 : -1;
 }
 
 static void wipe_java(JNIEnv *env, jbyteArray a, jsize n) {

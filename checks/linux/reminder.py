@@ -3,6 +3,8 @@
 import os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from desk import Desk
+# The notice comes after ten in the morning alone. Run earlier in the day, the test lives where it is afternoon: nothing of it is left out.
+if time.localtime().tm_hour < 11: os.environ["TZ"] = f"Etc/GMT{time.gmtime().tm_hour - 14:+d}"; time.tzset()
 bad = 0; app = os.path.abspath(sys.argv[1]) + "/bin/vulti-blood"
 def ok(name, good, saw=""):
     global bad

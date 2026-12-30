@@ -28,7 +28,7 @@ ws = Path(sys.argv[1])
 system = "std.sys.Host, std.os.Libc, ui_shell.times.Times.Plain, StandIn, ListStandIn" if sys.argv[2] == "stand" else """std.os.Libc, std.sys.SystemFs, std.sys.Random.Live, objc.Runtime, objc.ClassRuntime, objc.BlockSys, objc.DarwinBlockRuntime, objc.DarwinAutoreleasePool,
         ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.app.Mac, ui_shell.auth.La, ui_shell.notice.Sys, ui_shell.times.Sys, ui_shell.times.Times.Live, ui_shell.keychain.Sec, ui_shell.keychain.Items.Live, ui_shell.listed.Kit, ui_shell.listed.List.Live,
         ui_keys.Swift, ui_keys.Keys.Live, Clock, Live"""
-for f, n in [("fill_ext", 5), ("fill_stock_mac", 2)]:
+for f, n in [("fill_ext", 7), ("fill_stock_mac", 2)]:
     f = ws / "app" / (f + ".blood")
     if not f.exists(): continue
     t = f.read_text()
@@ -56,6 +56,8 @@ for f in ws.rglob("package.blood"):
 P
 for p in "$@"; do sh "$p" "$ws/app"; done
 cd "$ws"
+# The workspace is new each time; what was compiled of it before is kept in a store of our own (blood/ui_app/db.sh). Not for a broken copy.
+if [ $# = 0 ]; then db=$("$root/blood/ui_app/db.sh" "fill-$for" "$ws"); [ -z "$db" ] || export BLOOD_DB=$db; fi
 if [ "$for" != arm ]; then
     blood build app.fill_ext --release --emit staticlib --rt-prefix vulti_fill --emit-header "$ws/vulti_fill.h" -o "$ws/libvulti_fill.a"
     exit 0

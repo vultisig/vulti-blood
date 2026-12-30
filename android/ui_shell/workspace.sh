@@ -24,6 +24,11 @@ if [ -n "${UI_TREE:-}" ]; then
     fi
 fi
 edit 's#"pkg/ui/app",#"pkg/ui/app", "pkg/ui/android",#' "$to/workspace.blood"
+# From 0.0.27 on the Android toolkit's tests read XML.
+if grep -Fq 'Dep { name: "xml" }' "$ui/android/package.blood"; then
+    git -C "$BLOOD_SRC" archive "$UI_REV" pkg/xml | tar -xf - -C "$to"
+    edit 's#"pkg/ui/android",#"pkg/ui/android", "pkg/xml",#' "$to/workspace.blood"
+fi
 python3 - "$to/app/package.blood" "$here/package.blood" <<'P'
 import re, sys
 had = open(sys.argv[1]).read(); mine = open(sys.argv[2]).read()
@@ -41,9 +46,12 @@ cp "$here/preview.blood" "$here/paste.blood" "$here/licence.blood" "$to/app/scre
 # Keep the desktop menu and bundle language tests when replacing main. Their
 # declarations stay in a test file, outside Android's library.
 { echo 'namespace app'
-  sed -n '/^@derive.*pub enum Win /p; /^fn words()/,/^}/p; /^fn menus(/,/^}/p' "$to/app/main.blood"
+  sed -n '/^@derive.*pub enum Win /p; /^const LEAST_[WH]: /p; /^fn main_window_kind(/,/^}/p; /^fn words()/,/^}/p; /^fn menus(/,/^}/p' "$to/app/main.blood"
 } > "$to/app/tests/desktop_main_tests.blood"
-cp "$here/entry.blood" "$to/app/main.blood"; cp "$here/sheet_host.blood" "$to/app/"; cp "$here/phone.blood" "$here/this_os.blood" "$here/sheet.blood" "$here/sheet_scale.blood" "$here/passkeys.blood" "$to/app/core/"; rm -f "$to/app/core/real_app.blood" "$to/app/core/by_words.blood" "$to/app/core/watched.blood"     # what only the window's loop calls
+cp "$here/entry.blood" "$to/app/main.blood"; cp "$here/sheet_host.blood" "$here/reader.blood" "$to/app/"; cp "$here/phone.blood" "$here/this_os.blood" "$here/sheet.blood" "$here/sheet_scale.blood" "$here/passkeys.blood" "$to/app/core/"; rm -f "$to/app/core/real_app.blood" "$to/app/core/by_words.blood" "$to/app/core/watched.blood"     # what only the window's loop calls
+# The phone opens its way itself (phone.blood), without iroh.
+grep -q '^pub const HAS_IROH: bool = true$' "$to/app/core/open_road.blood"
+edit 's/^pub const HAS_IROH: bool = true$/pub const HAS_IROH: bool = false/' "$to/app/core/open_road.blood"
 # The scaled sheet controls apply after the other shared screen overlays.
 overlay "$to/app" "$here/sheet-actions.patch"
 # Android carries its own request ticket, never a macOS address.
@@ -67,6 +75,7 @@ mkdir -p "$to/app/android" "$to/app/mac"
 cp "$ui/ui_host_abi.h" "$ui/ui_host_abi_gen.h" "$ui/ui_clips.h" "$ui/ui_icons.h" "$to/app/"; cp "$ui/mac/ui_types.h" "$to/app/mac/"
 cp "$ui/android/AndroidApp.h" "$to/app/android/"; cp -R "$ui/android/host" "$to/app/android/"
 cp "$here/phone.c" "$to/app/android/"
+if [ "${VB_KIND:-test}" = release ]; then cat "$to/app/no_switches.c" >> "$to/app/android/phone.c"; fi
 # EMULATOR=1: also what an x86-64 emulator needs that translates arm64 code; emulator/f16.py puts it to use in the finished library.
 if [ "${EMULATOR:-0}" = 1 ]; then
     cp "$here/uname.c" "$here/emulator/f16.c" "$here/emulator/f16.S" "$to/app/android/"

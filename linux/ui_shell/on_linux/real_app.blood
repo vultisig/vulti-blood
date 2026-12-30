@@ -5,7 +5,10 @@ namespace app
 
 const USAGE: str = "vulti-blood [otpauth link] | walk FOLDER SCRIPT... | window FOLDER | plain FILE"
 
-fn real_app() -> u8 needs { std.sys.Process, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe } {
+shareable extern service Journal { priv fn none() = "vulti_linux_no_journal" }
+
+fn real_app() -> u8 needs { app.tpm_linux.Device, std.sys.Process, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe } {
+    provide { Journal } { Journal.none() }
     let at = app.host_linux.places()
     if !at.own.starts_with("/") || at.home.is_empty() { say("no home folder"); return 3 }
     // For this account alone, whatever its rights were.
@@ -30,31 +33,37 @@ fn real_app() -> u8 needs { std.sys.Process, std.sys.Stdio, std.sys.Env, std.sys
     defer std.sync.Shared.release_mutex<app.host.Table>(move table)
     provide { app.leave.C, app.device.Folder(at.own.clone()), app.device.Nowhere, app.device.Png, app.device.Untouched, app.device.Wall, app.host.Desk(at.own.clone(), table), std.sys.Threads.Live, libtailcat.Trust.System } {
         let called = "${std.sys.Env.var("USER") ?? "user"}@${try { std.sys.Fs.read_text("/proc/sys/kernel/hostname")?.trim().clone() } catch { _ => "PC" }}"
-        // The network's identity: STAND-IN, a file of the app's folder; the released app has it in the keyring.
-        provide { app.net_identity.Paper(at.own.clone()) } {
-            let store = app.net_identity.test_store()
-            let held = app.net_identity.read(store)
-            defer held.wipe()
-            let o = way_out(called, if bell is .Some(b) { b.raw() } else { -1 }, held.text)
-            app.by_proxy(mut o)
-            match move (try open_road(move o)) {
-                .Ok(way) => {
-                    let r = move way
-                    let logged = std.sync.Shared.new_mutex<str>("")
-                    defer std.sync.Shared.release_mutex<str>(move logged)
-                    let code = provide { app.link.Real(r, held, store, logged) } { on_threads(at.own, at.buses, bell, all) }
-                    r.close()
-                    code
+        let o = way_out(called, if bell is .Some(b) { b.raw() } else { -1 }, "")
+        app.by_proxy(mut o)
+        app.with_iroh(mut o, app.net_identity.Held {}, app.host.Host.now(.Flag { key: app.system.IROH_OFF }).yes())
+        o.later = true
+        match move (try open_road(move o)) {
+            .Ok(way) => {
+                let r = move way
+                let logged = std.sync.Shared.new_mutex<str>("")
+                defer std.sync.Shared.release_mutex<str>(move logged)
+                let held = std.sync.Shared.new_mutex<app.net_identity.Held>(app.net_identity.Held { may_keep: false, may_keep_iroh: false })
+                let over = std.sync.Shared.new_mutex<bool>(false)
+                match move std.sys.Thread.spawn(app.road_linux.Asks { at: at.buses.clone(), own: at.own.clone(), all: all.share(), held: held.share(), over: over.share(), later: r.later() }, std.sys.Thread.Options { name: .Some("vulti-road") }, { move a => app.road_linux.asks(move a) }) {
+                    .Ok(t) => app.host_linux.on_its_own(move t)
+                    .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; app.road_linux.never(move arg) }
                 }
-                // It opens all the same, with no other device in reach.
-                .Err(_) => { say("no network"); provide { app.link.Offline(called) } { on_threads(at.own, at.buses, bell, all) } }
+                let code = provide { app.identity_linux.Ring(at.buses.clone()) } { provide { app.road_linux.Late(r, held, app.identity_linux.store(), logged) } { on_threads(at.own, at.buses, bell, all) } }
+                over.with_mutex({ mut o => o = true })
+                std.sync.Shared.release_mutex<bool>(move over)
+                r.close()
+                held.with_mutex({ mut h => h.wipe() })
+                std.sync.Shared.release_mutex<app.net_identity.Held>(move held)
+                code
             }
+            // It opens all the same, with no other device in reach.
+            .Err(_) => { say("no network"); provide { app.link.Offline(called) } { on_threads(at.own, at.buses, bell, all) } }
         }
     }
 }
 
 /// `beside`, with this device's keys: each thread has the person's checks of its own.
-fn on_threads(own: str, buses: linux_shell.ask.Buses, bell: Option<ui_shell.bell.Bell>, all: std.sync.Shared<std.sync.Mutex<app.keys_linux.All>>) -> u8 needs { std.sys.Dns, std.sys.TlsRoots, app.leave.C, std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Net, app.device.Disk, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+fn on_threads(own: str, buses: linux_shell.ask.Buses, bell: Option<ui_shell.bell.Bell>, all: std.sync.Shared<std.sync.Mutex<app.keys_linux.All>>) -> u8 needs { std.sys.Threads, std.sys.Dns, std.sys.TlsRoots, app.leave.C, std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Net, app.device.Disk, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let jobs = std.sync.Channel.new<(u64, Job)>(0)
     let answers = std.sync.Channel.new<(u64, Answer)>(0)
     let late = app.patient.late()
@@ -64,8 +73,8 @@ fn on_threads(own: str, buses: linux_shell.ask.Buses, bell: Option<ui_shell.bell
         let one = fork { provide { app.host.Quiet, app.keys_linux.Real(buses.clone(), all, first) } { serve_with(jobs, answers, bell, late) } }
         let two = fork { provide { app.host.Quiet, app.keys_linux.Real(buses.clone(), all, second) } { serve_with(jobs, answers, bell, late) } }
         code = provide { app.keys_linux.Real(buses.clone(), all, drawn), app.Bounded(jobs, answers, late) } { watched(bell, own, true) }
-        if code == 3 { linux_shell.notice.window_error(buses, app.host_linux.ENTRY) }
-        end_now(late, code)
+        if code == 3 { linux_shell.notice.window_error(buses, app.host_linux.DESKTOP) }
+        end_now(late, code, own)
         std.sync.Channel.close(jobs)
         std.tasks.Task.join_ok(move one)
         std.tasks.Task.join_ok(move two)

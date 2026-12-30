@@ -1,6 +1,9 @@
 // In the place of core/watched.blood: the window, with what Windows tells and what it is asked for.
 namespace app
 
+/// Where the program lies, whose path Windows gives with its own strokes: `std.path.parent` knows the other kind alone.
+fn own_folder(program: str) -> str { std.path.parent_in(.Windows, program) ?? "" }
+
 fn watched(bell: Option<ui_shell.bell.Bell>, folder: str) -> u8 needs { std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let raw = if bell is .Some(b) { b.raw() } else { 0 }
     let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
@@ -11,7 +14,7 @@ fn watched(bell: Option<ui_shell.bell.Bell>, folder: str) -> u8 needs { std.sys.
     // The helpers' sockets, on a thread of their own. Without the helpers beside the program no door is opened.
     let d = app.doors.desk()
     defer app.doors.end(move d)
-    let programs = std.path.parent(try { std.os.self_path()? } catch { _ => "" }) ?? ""
+    let programs = own_folder(try { std.os.self_path()? } catch { _ => "" })
     let there = try { std.sys.Fs.exists("$programs\\vulti-native-host.exe")? } catch { _ => false }
     let doors: Option<std.sys.Thread<()>> = if !there { .None } else {
         provide { std.sys.Threads.Live, app.doors_win.Sockets } {
@@ -24,18 +27,23 @@ fn watched(bell: Option<ui_shell.bell.Bell>, folder: str) -> u8 needs { std.sys.
     let code = provide { app.host.Win32, app.browsers_win.Registry } {
         let told = app.host.Win32.lock_watch(raw) == 1
         let code = provide { app.device.Codecs, app.camera_win.Mf, app.wifi_win.Wlan, std.sys.Threads.Live } {
-            let hands = app.hands_win.begin(raw)
-            let code = provide { app.host.Windows(folder.clone(), table, panels, raw, if there { programs.replace("\\", "/") } else { "" }, hands.line, hands.desk, hands.eye) } {
-                if told { provide { Session } { window(bell, .Some(d), folder.replace("\\", "/")) } } else { provide { app.notices.Silent } { window(bell, .Some(d), folder.replace("\\", "/")) } }
-            }
-            app.hands_win.end(move hands)
-            code
+            with_windows(bell, folder, d, table, panels, raw, if there { programs.replace("\\", "/") } else { "" }, told)
         }
         app.host.Win32.lock_end()
         code
     }
     app.doors.stop(d)
     match move doors { .Some(t) => std.sys.Thread.join(move t), .None => () }
+    code
+}
+
+/// Windows' own calls come by name: since 0.0.27 a function gives out a layer over them only if it was handed them. `programs`: where the helpers lie, or "".
+fn with_windows(bell: Option<ui_shell.bell.Bell>, folder: str, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, panels: std.sync.Shared<std.sync.Mutex<app.host.Panels>>, raw: i32, programs: str, told: bool) -> u8 needs { std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, app.host.Win32, app.browsers_win.Registry, app.device.Codecs, app.camera_win.Mf, app.wifi_win.Wlan, std.sys.Threads } {
+    let hands = app.hands_win.begin(raw)
+    let code = provide { app.host.Windows(folder.clone(), table, panels, raw, programs.clone(), hands.line, hands.desk, hands.eye) } {
+        if told { provide { Session } { window(bell, .Some(d), folder.replace("\\", "/")) } } else { provide { app.notices.Silent } { window(bell, .Some(d), folder.replace("\\", "/")) } }
+    }
+    app.hands_win.end(move hands)
     code
 }
 

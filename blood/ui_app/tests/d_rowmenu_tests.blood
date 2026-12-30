@@ -455,6 +455,8 @@ test "a file dragged onto a folder, and onto the way up: the folder lights up, t
     defer b.end()
     provide { app.host.Quiet, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
+        // The steps and the words are a Mac's.
+        w.s.words.os = .Mac
         assert w.press("Files") == ""
         w.settle()
         let (x, y) = middle(mut w, "Passport")
@@ -627,11 +629,11 @@ test "desktop folders move only to a distinct available parent" {
             for i in 4..all.len() {
                 let x = all[i]
                 if x.name == "Taxes" || x.name == "Taxes/2025" || x.name == "Spare" { assert !x.on }
-                if x.name == "Files" { assert x.on && w.s.row_choice_id(3, x.msg) != w.s.row_choice_id(3, all[3].msg) }
+                if x.name == "Files" { assert x.on && w.s.row_choice_id(3, x) != w.s.row_choice_id(3, all[3]) }
                 if x.name == "Spare/Bank" { chosen = i }
             }
             assert chosen < all.len() && all[chosen].on
-            let origin = w.s.row_choice_id(chosen, all[chosen].msg)
+            let origin = w.s.row_choice_id(chosen, all[chosen])
             w.send(.RowPicked { of: of.clone(), n: chosen, name: "Spare/Bank", origin: .Some(origin) })
             let .Items { work: .MoveFolder { request } } = w.s.todo.pop() ?? { assert false; return } else { assert false; return }
             assert request.path == "Taxes" && request.parent == "Spare/Bank" && w.s.folder_move_ready(request)

@@ -66,6 +66,7 @@ test "Paste on the Scan page: on Linux and Windows alone; a code's text, a pictu
             assert asked(table, "paste 23") == pastes
             assert w.s.screen == .Scanning && asked(table, "code") == n + 1
             w.s.forget_image()
+            w.s.forget(.Run)
             w.send(.Items { msg: .PasteCode })
             for _ in 0..3 { app.work(mut w.s) }
             assert w.s.screen.kind() == "failed" && seen(mut w).contains("Not a Vulti code")
@@ -264,13 +265,19 @@ test "desktop extension buttons leave the sheet up for retry and stop after dism
     let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
     defer std.sync.Shared.release_mutex<app.host.Table>(move table)
     for os in [app.os.Os.Windows, .Linux] {
-        for (browser, folder, label) in [(0u64, false, "Open Extensions"), (0, true, "Show Folder"), (6, true, "Show File")] {
+        for (browser, folder, label) in [(0u64, false, "Open Extensions"), (6, false, "Open in Firefox"), (0, true, "Show Folder"), (6, true, "Show File")] {
             let s = app.App.new(app.words.Words.english())
             s.words.os = os
             s.screen = .Unlocked
-            s.path = [.Settings]
+            s.path = [.Settings, .System { page: .Preferences { section: .Fill } }]
             s.sheet = .System { sheet: .Steps { browser } }
             let w = app.walk.Walk.new(move s, "")
+            if os == .Linux && !folder && browser == 0 {
+                // Chromium's take that address from no other program: the step says it, and has no button.
+                assert w.press(label) != "" && seen(mut w).contains("Open Chrome's extensions page. chrome://extensions")
+                w.s.close()
+                continue
+            }
             assert w.press(label) == "" && app.system.step_live(w.s, browser)
             assert w.s.todo.len() == 1 && w.s.todo[0] is .System { work: .StepDo { browser: n, folder: f } } && n == browser && f == folder
             w.s.todo = []

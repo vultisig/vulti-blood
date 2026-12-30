@@ -203,3 +203,29 @@ test "TIFF chunks remain inside the PNG or RIFF envelope" {
     webp[4] = 4
     assert image_turn(webp) == 1
 }
+
+test "a photo of more than 32 million points becomes one of 4,096 a side, and a barcode is looked for in it" {
+    let src = image.Image { w: 7000, h: 5000, pixels: std.Vec.filled(7000 * 5000 * 4, 120) }
+    let file = image.jpeg_encode_420(src, 60)?
+    src.pixels.zeroize()
+    let .Bytes { bytes } = move run(.Photo { image: file.clone(), most: 1 << 27 }) else { assert false; return }
+    let clean = move bytes
+    defer clean.zeroize()
+    let .Some(h) = image.probe(clean, image.Caps.default()) else { assert false; return }
+    assert h.w == 4096 && h.h == 2926
+    let .Pixels { pixels } = move run(.Pixels { image: file.clone(), side: 700 }) else { assert false; return }
+    let p = move pixels
+    defer p.wipe()
+    assert p.width == 700 && p.height == 500
+    assert run(.Read { image: move file, barcodes: true }) is .No
+}
+
+test "a photo whose data breaks off opens as far as it goes, as the released app has it" {
+    let .Bytes { bytes: whole } = move run(.Jpeg { pixels: raster(1280, 720) }) else { assert false; return }
+    defer whole.zeroize()
+    let .Some(p) = move decoded(whole[0..whole.len() / 2], 640) else { assert false; return }
+    defer p.wipe()
+    assert p.width == 640 && p.height == 360
+    // Nothing of a row is there.
+    assert decoded(whole[0..200], 640).is_none()
+}

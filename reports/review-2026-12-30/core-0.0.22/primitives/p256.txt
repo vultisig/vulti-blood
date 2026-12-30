@@ -1,0 +1,47 @@
+p256
+compiler  blood 0.0.22 (#22a8a91f, store vintage #97d9c993), sha256 00ef5d447d5caaf6ee633e00cf645aeb4904c7fd9f0e381145721d99067bfc88
+sources   4d8d31ec1677906e7e489b86d40847b47dc4a223
+machine   Linux x86_64
+rust      ecdsa 0.17.0
+rust      p256 0.14.0
+rust      sha2 0.11.3
+field: seed 0x56502d5032353601, cases 0..1000000
+  comparisons 1000005, refused by both 115670, mismatches 0
+test field ... ok
+hash-to-curve: seed 0x56502d5032353608, cases 0..50000
+  comparisons 62439, refused by both 4375, mismatches 0
+test hash_to_curve ... ok
+mul: seed 0x56502d5032353604, cases 0..100000
+  comparisons 100000, refused by both 6810, mismatches 0
+test mul ... ok
+scalar: seed 0x56502d5032353602, cases 0..1000000
+  comparisons 1000005, refused by both 75200, mismatches 0
+test scalar ... ok
+scalar-type: seed 0x56502d5032353609, cases 0..1000000
+  comparisons 999215, refused by both 108413, mismatches 0
+test scalar_type ... ok
+points: seed 0x56502d5032353603, cases 0..100000
+  comparisons 300000, refused by both 56878, mismatches 0
+test points ... ok
+ecdh: seed 0x56502d5032353605, cases 0..100000
+  comparisons 119813, refused by both 15960, mismatches 0
+test ecdh ... ok
+point-eq: seed 0x56502d503235360a, cases 0..100000
+  comparisons 100000, refused by both 0, mismatches 0
+test point_eq ... ok
+sign: seed 0x56502d5032353606, cases 0..50000
+  comparisons 96606, refused by both 3394, mismatches 0
+test sign ... ok
+verify: seed 0x56502d5032353607, cases 0..100000
+  comparisons 200228, refused by both 99356, mismatches 0
+test verify ... ok
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 70.66s
+test doublings ... ok
+test rfc9380 ... ok
+test written_out_in_the_blood_tests ... ok
+test rfc6979 ... ok
+test siggen ... ok
+test k_g ... ok
+test wycheproof ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+pass

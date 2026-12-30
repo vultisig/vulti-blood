@@ -1,0 +1,67 @@
+namespace app.adding
+
+test "pairing rejects incomplete or invalid records before saving" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.backup_tests.stage()?
+        defer t.end()
+        let disk = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+        defer std.sync.Shared.release_mutex<app.device.Files>(move disk)
+        provide { app.device.Memory(disk), app.link.Wire(t.f, "Phone") } {
+            let a = none()
+            defer a.end()
+            let first = app.link.read(b"{\"t\":\"log\",\"delta\":\"eA==\",\"of\":2}")?
+            let wrong = app.link.read(b"{\"t\":\"log\",\"delta\":\"eA==\",\"of\":3}")?
+            let last = app.link.read(b"{\"t\":\"vault\"}")?
+            a.new_records(first, 1)?
+            assert (try a.new_records(wrong, 2)) is .Err(_)
+            assert (try a.new_records(last, 3)) is .Err(_)
+            a.new_records(first, 4)?
+            assert (try a.new_records(first, 5)) is .Err(_)
+            let v = app.stored.vault_from(app.stored.blob_of_vault(t.w.s.open.stored.vault)?)?
+            assert (try a.keep_new(v, 0)) is .Err(_)
+            assert !a.committed && !app.stored.has_main() && app.device.Disk.names("slots").is_empty()
+        }
+    } catch { e => { std.sys.Stdio.eprintln(e.why); assert false } } }
+}
+
+test "pairing blocks reject duplicates, gaps, forged progress and early saved" {
+    provide { std.sys.Host, std.os.Libc, key_shares.Os, key_shares.System } { try {
+        let disk = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+        defer std.sync.Shared.release_mutex<app.device.Files>(move disk)
+        let keys = app.core_tests.soft()?
+        provide { app.device.Software(keys), app.device.Memory(disk), app.link.Wire(disk, "Phone") } {
+            let a = none()
+            defer a.end()
+            let first = app.link.read(b"{\"t\":\"log\",\"delta\":\"eA==\",\"of\":2,\"part\":0,\"offset\":0,\"size\":1}")?
+            let gap = app.link.read(b"{\"t\":\"log\",\"delta\":\"eA==\",\"of\":2,\"part\":1,\"offset\":1,\"size\":2}")?
+            let short = app.link.read(b"{\"t\":\"log\",\"delta\":\"eA==\",\"of\":2,\"part\":1,\"offset\":0,\"size\":2}")?
+            let mixed = app.link.read(b"{\"t\":\"log\",\"delta\":\"eA==\",\"of\":2}")?
+            let ack = app.link.read(b"{\"t\":\"log_more\",\"blocks\":3}")?
+            let saved = app.link.read(b"{\"t\":\"saved\"}")?
+            a.new_records(first, 1)?
+            assert a.sequence == 1 && a.blocks && a.parts.len() == 1
+            assert (try a.new_records(first, 2)) is .Err(_)
+            assert (try a.new_records(gap, 3)) is .Err(_)
+            assert (try a.new_records(short, 4)) is .Err(_)
+            assert (try a.new_records(mixed, 5)) is .Err(_)
+            assert a.sequence == 1 && a.parts.len() == 1 && a.partial.is_empty()
+            let host = none()
+            defer host.end()
+            host.blocks = true
+            host.sequence = WINDOW
+            host.parts = [b"test".to_vec()]
+            assert (try host.new_saved(ack, 6)) is .Err(_)
+            assert (try host.new_saved(saved, 7)) is .Err(_)
+            host.sequence = WINDOW * 2
+            host.part_at = host.parts.len()
+            let first_ack = app.link.read(b"{\"t\":\"log_more\",\"blocks\":4}")?
+            let skipped = app.link.read(b"{\"t\":\"log_more\",\"blocks\":8}")?
+            assert (try host.new_saved(skipped, 8)) is .Err(_)
+            host.new_saved(first_ack, 9)?
+            assert host.acked == WINDOW && !host.parts.is_empty()
+            assert (try host.new_saved(first_ack, 10)) is .Err(_)
+            assert (try host.new_saved(saved, 11)) is .Err(_)
+            assert !host.committed && !app.stored.has_main()
+        }
+    } catch { e => { std.sys.Stdio.eprintln(e.why); assert false } } }
+}

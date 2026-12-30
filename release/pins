@@ -1,0 +1,69 @@
+# The one place for the compiler, the toolkit and every tool a release build downloads.
+# Read by release/lib.sh; `release/tools.sh` fetches each and refuses one whose SHA-256 is not the one here.
+# A line is NAME=value; nothing else is read. NOT FINAL: the commits are those the coordinating session gave on 2026-12-30
+# (the compiler suite and the core re-proof on them are still being counted); nothing built from them is for handing out.
+
+# Blood: github.com/vultisig/blood
+BLOOD=0.0.27
+BLOOD_REPO=https://github.com/vultisig/blood
+# vulti/all-0.0.27: compiler and std
+BLOOD_COMPILER=f26e8fb64d94a9c4f68500bafd2aaa888641f381
+# vulti/targets-0.0.27: iOS, watchOS, Android armv7 and x86-64, Windows, wasm. Not on the remote yet.
+BLOOD_TARGETS=
+# vulti/ui-0.0.27: the toolkit, one for every platform
+BLOOD_UI=c17aed840e7642dd893fe755c8a62b8bc0629593
+# upstream's release that builds the compiler (reports/fork/move-0.0.27/compiler.md)
+BLOOD_SEED_URL=https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-linux-x86_64.tar.gz
+BLOOD_SEED_SHA256=cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a
+# the compiler that comes out, Linux x86-64 (the same bytes wherever it is built)
+BLOOD_COMPILER_SHA256=ac131dc785dd3676c907c3597297b7383aa8f086d9dbef1becd260f29cffbaf4
+
+# The released app's repository: the translators' words and the browser extension's source come from it.
+VULTI_REPO=https://github.com/vultisig/vulti
+# v26.9
+VULTI_SRC=fd40ba83ed9e228facafff53b1f6b2c90b1c0f21
+
+# wgpu-native v29.0.1.1 (decision 62), the project's own release archives: github.com/gfx-rs/wgpu-native
+WGPU_AMD64_URL=https://github.com/gfx-rs/wgpu-native/releases/download/v29.0.1.1/wgpu-linux-x86_64-release.zip
+WGPU_AMD64_SHA256=95a4d90c071005a98d03eab348beaa6b07e16eb00d1dcdb9f8348f75eb97ec5a
+WGPU_ARM64_URL=https://github.com/gfx-rs/wgpu-native/releases/download/v29.0.1.1/wgpu-linux-aarch64-release.zip
+WGPU_ARM64_SHA256=015fcdf1dbae82e614a783cc38017e5399ae0927a889fe9b69c9b664bc61b47a
+
+# The symbols' font is made with these (PyPI, x86-64 wheels for Python 3.13 and abi3)
+FONTTOOLS=4.61.1
+FONTTOOLS_SHA256=64102ca87e84261419c3747a0d20f396eb024bdbeb04c2bfb37e2891f5fadcb5
+# The same version's wheel for Python 3.12 (Ubuntu 24.04, the workflows' machine); the one above is for 3.13.
+FONTTOOLS_312_SHA256=10d88e55330e092940584774ee5e8a6971b01fc2f4d3466a1d6c158230880796
+SKIA_PATHOPS=0.9.0
+SKIA_PATHOPS_SHA256=6a844c95984b60bc4c24de5a4c6eac51a040403e2f0ca42330695f9b1352e6ed
+
+# The C compiler for the toolkit's C (it needs #embed) and what Blood links with: apt.llvm.org, noble, signed by 6084F3CF814B57C1CF12EFD515CF4D18AF4F7421
+CLANG=clang-23
+CLANG_VERSION=23.1.8
+
+# Wear: the released app's Kotlin screens over the Blood core (wear/release.sh). A second checkout of vultisig/vulti, which android/bindings is written for.
+VULTI_BINDINGS=3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8
+# Gradle, for the Wear app alone. The SHA-256 is of the file the Wear session got; the publisher's own .sha256 could not be fetched here to compare.
+GRADLE_URL=https://services.gradle.org/distributions/gradle-9.9.2-bin.zip
+GRADLE_SHA256=971fcd7150ca4ba04852c0b2ca0d2d0ab9468e14b03473eab19528809914c76b
+# Its 356 libraries: wear/verification-metadata.xml, SHA-256 each. By version only: Android platform 36, build-tools 36.0.0, NDK 29.0.14206865, JDK 17.0.21.1+2.
+# The Windows cross tools (windows/pkg/toolchain/get.sh; reports/windows/tools.md). None goes into the app, except Microsoft's import libraries.
+# The compiler that main's Windows app is built with until BLOOD_TARGETS is there: upstream's 0.0.23, and the fork's two commits for it.
+WIN_SEED_URL=https://github.com/anomalyco/blood/releases/download/v0.0.23/blood-0.0.23-linux-x86_64.tar.gz
+WIN_SEED_SHA256=22bc7b4896607dfc0d69dab91db54416b94367b81646e77d12054f682866ec9a
+# vultisig/blood, vulti/all-0.0.23: for --emit staticlib (the core)
+WIN_FORK=ee53718285427d23b6ed0186e4393b4339b2b2a2
+# vultisig/blood, vulti/ui-windows: the toolkit and its std
+WIN_UI=8dce7591522532dcca8d48fdf7be5f4c1a06170b
+# llvm-mingw 20250709: clang 20.1.8, lld, llvm-lib, llvm-dlltool
+WIN_MINGW_URL=https://github.com/mstorsjo/llvm-mingw/releases/download/20250709/llvm-mingw-20250709-ucrt-ubuntu-22.04-x86_64.tar.xz
+WIN_MINGW_SHA256=60cafae6474c7411174cff1d4ba21a8e46cadbaeb05a1bace306add301628337
+# The Windows SDK 10.0.26100.1742 from nuget.org: headers, import libraries for x64 and for arm64
+WIN_SDK_URL=https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.cpp/10.0.26100.1742/microsoft.windows.sdk.cpp.10.0.26100.1742.nupkg
+WIN_SDK_SHA256=cea18bcdb33096a94e441a8fdf2db138e356b020a1b5f27d6ddfea1bcec48eb2
+WIN_SDK_X64_URL=https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.cpp.x64/10.0.26100.1742/microsoft.windows.sdk.cpp.x64.10.0.26100.1742.nupkg
+WIN_SDK_X64_SHA256=5d6f15177ff6a8bf7d8ac67b4cf204376fa0d6a09c103bb9e7d6250c4ec8a4b1
+WIN_SDK_ARM64_URL=https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.cpp.arm64/10.0.26100.1742/microsoft.windows.sdk.cpp.arm64.10.0.26100.1742.nupkg
+WIN_SDK_ARM64_SHA256=03e50505ec93d0f7dbcf46bf7c7ae5e47eaf921d015e05c68ad397d36a896343
+# NSIS, the installer's maker: Ubuntu 24.04's package
+NSIS=3.09

@@ -51,7 +51,8 @@ pub const STEP: u32 = 21
 pub const BOX: u32 = 16
 
 pub fn units(s: str) -> Vec<u16> { std.utf16.utf8_to_utf16(s) }
-/// Whoever has made units of a note wipes them.
+/// Whoever has made units of a note wipes them, and writes over the stack (`unlock.cover_stack`): `std.utf16` makes them in a list of its own there, and what is
+/// built there next, a job for one, carries a piece of the note along in the bytes that it does not use.
 fn forget(mut t: Vec<u16>) { std.mem.volatile_zero_slice(mut t); t.clear() }
 pub fn text(u: [u16]) -> str { std.utf16.utf16_to_utf8_lossy(u) }
 
@@ -275,7 +276,8 @@ fn row_marks(t: [u16], from: u64, to: u64, mut out: Vec<Look>) {
 
 /// Bold, italic, struck, code, links and addresses within a line.
 fn inline(t: [u16], from: u64, to: u64, mut out: Vec<Look>) {
-    let taken: Vec<(u64, u64)> = []
+    // Which letters a span has already; empty while there is none.
+    let taken: Vec<bool> = []
     let i = from
     // `code`
     while i < to {
@@ -287,7 +289,7 @@ fn inline(t: [u16], from: u64, to: u64, mut out: Vec<Look>) {
                 put(mut out, i + 1, e, .Back)
                 put(mut out, i, i + 1, .Hidden)
                 put(mut out, e, e + 1, .Hidden)
-                taken.push((i, e + 1))
+                take(mut taken, from, to, i, e + 1)
                 i = e + 1
                 continue
             }
@@ -296,20 +298,22 @@ fn inline(t: [u16], from: u64, to: u64, mut out: Vec<Look>) {
     }
     // ![a picture of another kind](anywhere)
     i = from
+    let ahead: [u64; 2] = [0; 2]
     while i < to {
-        if t[i] == 33 && i + 1 < to && t[i + 1] == OPEN { if link_of(t, i + 1, to, true) is .Some((_, _, end)) { if free(taken, i, end) { put(mut out, i, end, .Faint); taken.push((i, end)) }; i = end; continue } }
+        if t[i] == 33 && i + 1 < to && t[i + 1] == OPEN { if link_of(t, i + 1, to, true, mut ahead) is .Some((_, _, end)) { if free(taken, from, i, end) { put(mut out, i, end, .Faint); take(mut taken, from, to, i, end) }; i = end; continue } }
         i += 1
     }
     // [words](address)
     i = from
+    ahead = [0; 2]
     while i < to {
         if t[i] == OPEN && !(i > from && t[i - 1] == 33) {
-            if link_of(t, i, to, false) is .Some((label, url, end)) {
-                if free(taken, i, end) {
+            if link_of(t, i, to, false, mut ahead) is .Some((label, url, end)) {
+                if free(taken, from, i, end) {
                     put(mut out, i, i + 1, .Hidden)
                     put(mut out, label, end, .Hidden)
                     if openable(t[url..end - 1]) { put(mut out, i + 1, label, .Link, url, end - 1 - url) }
-                    taken.push((i, end))
+                    take(mut taken, from, to, i, end)
                 }
                 i = end
                 continue
@@ -319,18 +323,20 @@ fn inline(t: [u16], from: u64, to: u64, mut out: Vec<Look>) {
     }
     // https://an.address
     i = from
+    // `\b` looks past the marks that stand on a letter: `k` is where those before `i` begin.
+    let k = from
     while i < to {
-        // `\b` looks past the marks that stand on a letter.
-        let k = i
-        while k > from && t[k - 1] >= 0x300 && t[k - 1] <= 0x36F { k -= 1 }
+        if !(i > from && t[i - 1] >= 0x300 && t[i - 1] <= 0x36F) { k = i }
         let head: u64 = if word_before(t, k, from) { 0 } else if is(t, i, to, "https://") { 8 } else if is(t, i, to, "http://") || is(t, i, to, "mailto:") { 7 } else { 0 }
         if head > 0 {
             let e = i + head
             while e < to && !space(t[e]) && !among(t[e], "<>()[]") { e += 1 }
             while e > i + head && among(t[e - 1], ".,;:!?'\"") { e -= 1 }
             if e >= i + head + 2 {
-                if free(taken, i, e) { put(mut out, i, e, .Link, i, e - i); taken.push((i, e)) }
+                if free(taken, from, i, e) { put(mut out, i, e, .Link, i, e - i); take(mut taken, from, to, i, e) }
                 i = e
+                k = i
+                while k > from && t[k - 1] >= 0x300 && t[k - 1] <= 0x36F { k -= 1 }
                 continue
             }
         }
@@ -342,27 +348,35 @@ fn inline(t: [u16], from: u64, to: u64, mut out: Vec<Look>) {
 }
 
 fn among(u: u16, s: str) -> bool { for i in 0..s.len() { if s.byte(i).to_u16() == u { return true } }; false }
-fn free(taken: Vec<(u64, u64)>, from: u64, to: u64) -> bool { for x in taken { if from < x.1 && x.0 < to { return false } }; true }
+/// Whether no span has a letter of `i..end`; and gives them to one. `from..to`: the line, whose first letter is the first of `taken`.
+fn free(taken: Vec<bool>, from: u64, i: u64, end: u64) -> bool { if taken.is_empty() { return true }; for x in i..end { if taken[x - from] { return false } }; true }
+fn take(mut taken: Vec<bool>, from: u64, to: u64, i: u64, end: u64) { if taken.is_empty() { taken = Vec.filled(to - from, false) }; for x in i..end { taken[x - from] = true } }
+// Where a span may end does not depend on where it begins. So each search below remembers the end it found (`ahead`, 0 at first): from a later
+// beginning that is still the first, or the search goes on from there. A line is gone over once for each kind, however many marks it has.
 
 /// `[label](address)` at `i`: where the label ends, where the address begins, and the end of it all. `empty`: the label may be.
-fn link_of(t: [u16], i: u64, to: u64, empty: bool) -> Option<(u64, u64, u64)> {
-    let label = i + 1
+fn link_of(t: [u16], i: u64, to: u64, empty: bool, mut ahead: [u64; 2]) -> Option<(u64, u64, u64)> {
+    let label = std.num.max(i + 1, ahead[0])
     while label < to && t[label] != SHUT { label += 1 }
+    ahead[0] = label
     if (label == i + 1 && !empty) || !is(t, label, to, "](") { return .None }
-    let end = label + 2
+    let end = std.num.max(label + 2, ahead[1])
     while end < to && t[end] != 41 && !space(t[end]) { end += 1 }
+    ahead[1] = end
     if end >= to || t[end] != 41 || end == label + 2 { return .None }
     .Some((label, label + 2, end + 1))
 }
 
 /// Two marks of a kind with something between them: `**`, `__`; `*`, `_`; `~~`.
-fn pairs(t: [u16], from: u64, to: u64, taken: Vec<(u64, u64)>, what: What, mut out: Vec<Look>) {
+fn pairs(t: [u16], from: u64, to: u64, taken: Vec<bool>, what: What, mut out: Vec<Look>) {
     let i = from
+    // Of `*` and `_` each its own.
+    let ahead: [u64; 2] = [0; 2]
     while i < to {
-        let end = match what { .Bold => bold_of(t, i, to), .Struck => two_of(t, i, to, TILDE), _ => one_of(t, i, from, to) }
+        let end = match what { .Bold => bold_of(t, i, to, mut ahead), .Struck => two_of(t, i, to, TILDE, mut ahead[0]), _ => one_of(t, i, from, to, mut ahead) }
         if end == 0 { i += 1; continue }
         let n: u64 = if what == .Italic { 1 } else { 2 }
-        if free(taken, i, end) {
+        if free(taken, from, i, end) {
             put(mut out, i, end, what)
             put(mut out, i, i + n, .Hidden)
             put(mut out, end - n, end, .Hidden)
@@ -370,24 +384,27 @@ fn pairs(t: [u16], from: u64, to: u64, taken: Vec<(u64, u64)>, what: What, mut o
         i = end
     }
 }
-fn bold_of(t: [u16], i: u64, to: u64) -> u64 { let a = two_of(t, i, to, STAR); if a != 0 { a } else { two_of(t, i, to, UNDER) } }
+fn bold_of(t: [u16], i: u64, to: u64, mut ahead: [u64; 2]) -> u64 { let a = two_of(t, i, to, STAR, mut ahead[0]); if a != 0 { a } else { two_of(t, i, to, UNDER, mut ahead[1]) } }
 /// The end of a pair of `uu`, 0 for none.
-fn two_of(t: [u16], i: u64, to: u64, u: u16) -> u64 {
+fn two_of(t: [u16], i: u64, to: u64, u: u16, mut ahead: u64) -> u64 {
     if i + 5 > to || t[i] != u || t[i + 1] != u || space(t[i + 2]) { return 0 }
-    for e in i + 3..to - 1 { if t[e] == u && t[e + 1] == u && !space(t[e - 1]) { return e + 2 } }
-    0
+    let e = std.num.max(i + 3, ahead)
+    while e < to - 1 && !(t[e] == u && t[e + 1] == u && !space(t[e - 1])) { e += 1 }
+    ahead = e
+    if e < to - 1 { e + 2 } else { 0 }
 }
 /// The same of one `*` or `_`, which stands at the edge of a word.
-fn one_of(t: [u16], i: u64, from: u64, to: u64) -> u64 {
+fn one_of(t: [u16], i: u64, from: u64, to: u64, mut ahead: [u64; 2]) -> u64 {
     let u = t[i]
     if !(u == STAR || u == UNDER) || i + 2 >= to || word_before(t, i, from) || (i > from && t[i - 1] == u) || space(t[i + 1]) || t[i + 1] == u { return 0 }
-    for e in i + 2..to {
-        if t[e] != u || space(t[e - 1]) || t[e - 1] == u { continue }
-        if u == STAR && e + 1 < to && t[e + 1] == STAR { continue }
-        if u == UNDER && word_at(t, e + 1, to) { continue }
-        return e + 1
+    let own: u64 = if u == STAR { 0 } else { 1 }
+    let e = std.num.max(i + 2, ahead[own])
+    while e < to {
+        if t[e] == u && !space(t[e - 1]) && t[e - 1] != u && !(u == STAR && e + 1 < to && t[e + 1] == STAR) && !(u == UNDER && word_at(t, e + 1, to)) { break }
+        e += 1
     }
-    0
+    ahead[own] = e
+    if e < to { e + 1 } else { 0 }
 }
 
 /// Only web and mail addresses open; anything else in a note is just text.
@@ -539,10 +556,12 @@ pub fn line(t: [u16], at: u64, len: u64, kind: Kind) -> Edit {
         if r == 0 { first = with.len() }
     }
     if trailing { with.push(LF) }
-    // The selection keeps its letters: moved by what the first line grew, and longer by what the others did.
-    let (was, total) = ((rows[0].1 - rows[0].0).to_i64(), with.len().to_i64() - (end - from).to_i64())
-    let grew = first.to_i64() - was
-    Edit { at: from, len: end - from, with, sel: std.num.max(from.to_i64(), at.to_i64() + grew).to_u64(), sel_len: std.num.max(0, len.to_i64() + total - grew).to_u64() }
+    // The selection keeps its letters: its beginning is moved by what the first line grew, its end by what all of them did. One that began in a
+    // mark that is gone begins with the line, and ends where it did.
+    let total = with.len().to_i64() - (end - from).to_i64()
+    let grew = first.to_i64() - (rows[0].1 - rows[0].0).to_i64()
+    let sel = std.num.max(from.to_i64(), at.to_i64() + grew)
+    Edit { at: from, len: end - from, with, sel: sel.to_u64(), sel_len: std.num.max(0, (at + len).to_i64() + total - sel).to_u64() }
 }
 fn kind_of(t: [u16], r: (u64, u64)) -> Option<Kind> { if mark_of(t, r.0, r.1) is .Some(m) { .Some(m.kind) } else { .None } }
 
@@ -651,16 +670,18 @@ fn title_in(s: str) -> str {
         let out: Vec<u16> = Vec.with_capacity(to - from + 1)
         defer forget(mut out)
         let i = from
+        let ahead: [u64; 2] = [0; 2]
         while i < to {
-            if t[i] == 33 && i + 1 < to && t[i + 1] == OPEN { if link_of(t, i + 1, to, true) is .Some((_, _, e)) { i = e; continue } }
+            if t[i] == 33 && i + 1 < to && t[i + 1] == OPEN { if link_of(t, i + 1, to, true, mut ahead) is .Some((_, _, e)) { i = e; continue } }
             out.push(t[i])
             i += 1
         }
         let bare_: Vec<u16> = Vec.with_capacity(out.len() + 1)
         defer forget(mut bare_)
         i = 0
+        ahead = [0; 2]
         while i < out.len() {
-            if out[i] == OPEN && !(i > 0 && out[i - 1] == 33) { if link_of(out, i, out.len(), false) is .Some((label, _, e)) { for u in out[i + 1..label] { bare_.push(u) }; i = e; continue } }
+            if out[i] == OPEN && !(i > 0 && out[i - 1] == 33) { if link_of(out, i, out.len(), false, mut ahead) is .Some((label, _, e)) { for u in out[i + 1..label] { bare_.push(u) }; i = e; continue } }
             bare_.push(out[i])
             i += 1
         }
@@ -684,6 +705,12 @@ fn title_in(s: str) -> str {
 }
 /// The same of a text in UTF-8, reading no further than the line it is in.
 pub fn title_of(b: [u8]) -> str {
+    let x = title_read(b)
+    unlock.cover_stack()
+    x
+}
+@inline(never)
+fn title_read(b: [u8]) -> str {
     let at: u64 = 0
     while at < b.len {
         let end = at
@@ -708,7 +735,11 @@ fn first(s: str, n: u64) -> str {
 /// An older note kept its title apart from its text: the page shows it as the first line.
 pub fn opening(name: str, notes: str) -> str {
     let t = name.trim()
-    if t.is_empty() || title(notes) == t { return notes.clone() }
+    if t.is_empty() { return notes.clone() }
+    let first = title(notes)
+    let same = first == t
+    std.text.zeroize(mut first)
+    if same { return notes.clone() }
     under(t, notes)
 }
 /// The title, a line between, the text. Into all of its room at once: a text that is put together as it grows leaves blocks behind.
@@ -723,6 +754,12 @@ pub fn under(t: str, notes: str) -> str {
 
 /// The file entries of the pictures it shows, in their order.
 pub fn pictures(s: str) -> Vec<str> {
+    let all = pictures_read(s)
+    unlock.cover_stack()
+    all
+}
+@inline(never)
+fn pictures_read(s: str) -> Vec<str> {
     let t = units(s)
     defer forget(mut t)
     let out: Vec<str> = []

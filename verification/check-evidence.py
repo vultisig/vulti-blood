@@ -19,6 +19,15 @@ for p,h in manifest.items():
         file=root/p
     require(file.is_file(),'Missing evidence or source: '+p)
     require(digest(file)==h,'Changed input or certificate: '+p)
+# A bundle that pins whole sources names them in a source*.sha256 beside its stager. Those pins
+# must be of this tree too, or the proof is of older code while the hashes above still agree.
+for pins in sorted(certs.glob('*/source*.sha256')):
+    for line in pins.read_text().splitlines():
+        m=re.fullmatch(r'([0-9a-f]{64})\s+(\S+)',line)
+        if not m: continue
+        file=root.parent/m[2]
+        if file.is_file():
+            require(digest(file)==m[1],f'{pins.parent.name} pins another {m[2]}: run pin-inputs.py --since, then stagers.py')
 stats=json.loads((here/'regressions.json').read_text())
 for package,row in stats.items():
     require(fingerprint(root/package)==row['sha256'],'Changed package: '+package)
@@ -28,7 +37,7 @@ results=[line for line in runs if line.startswith('ok listed=')]
 require(len(results)==18 and all(' failed=0 skipped=0 refused=0' in r for r in results),'Incomplete finite test run')
 def check_workflows(path):
     lines=path.read_text().splitlines()
-    suites=[('lifecycle',4),('mirror',2),('recovery',2),('aead',2),('algorithms',3),('handshake',8)]
+    suites=[('lifecycle',4),('mirror',2),('recovery',2),('aead',2),('algorithms',5),('handshake',8)]
     wanted=[]
     for suite,n in suites:
         wanted.extend([f'Running {suite}',f'ok listed=0 picked={n} executed={n} passed={n} failed=0 skipped=0 refused=0'])
@@ -94,12 +103,14 @@ require(sorted(re.findall(r'^OPEN vproof[.](\w+) ',mutations,re.M))==['account',
 require('SPEC_LOCK '+(worker/'worker.spec.lock').read_text().splitlines()[1].replace('root ','root=')+' ' in mutations,
         'Worker negative controls used another specification')
 require(report(check_readme=True)==(here/'COVERAGE.md').read_text(),'Coverage inventory changed')
+import makeup
+require(makeup.current(here/'README.md')==makeup.text(),'README.md: the make-up of the counts is stale. Run makeup.py --write')
 print(f'Sources and receipts match. {len(bundles)} bundles, {len(names)} contract checks, {goals} goals, {len(theorems)} derived theorems.')
 if len(sys.argv)==1:
     print('Use cic/run.sh --replay for kernel replay.')
 elif len(sys.argv)==3 and sys.argv[1]=='--workflow-log':
     check_workflows(Path(sys.argv[2]))
-    print('All 21 end-to-end tests passed.')
+    print('All 23 end-to-end tests passed.')
 elif len(sys.argv)==3 and sys.argv[1] in ('--replay-log','--rebuild-log'):
     actual=Path(sys.argv[2]).read_text().splitlines()
     expected=[c.with_suffix('.recheck').read_text().splitlines()[0] for c in bundles]

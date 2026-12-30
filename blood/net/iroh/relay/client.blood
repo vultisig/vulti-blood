@@ -62,10 +62,31 @@ pub fn Client.new(url: RelayUrl, key: [u8; 32], seed: [u8; 32]) -> Client {
     let _ = std.slice.copy_bytes(mut nonce, both[..16])
     masks = std.hash.blake3_keyed(seed, "masks")
     Client {
-        phase: .Upgrade, url: url.clone(), key: std.crypto.Secret.new(key), id: std.crypto.ed25519_public(key),
+        phase: .Upgrade, url: url.clone(), key: std.crypto.Secret.init_with<[u8; 32]>([0; 32]) { mut k => let _ = std.slice.copy_bytes(mut k, key) }, id: std.crypto.ed25519_public(key),
         nonce: std.enc.base64_str(nonce, .Standard), masks: Masks { key: masks },
         rx: std.bytes.Bytes.new(), message: std.bytes.Bytes.new(), in_pieces: false,
     }
+}
+
+/// What a WebSocket of somebody else's asks a relay for, a browser's: `url` with `wss:`, and the versions.
+pub fn bare_url(url: RelayUrl) -> str { "${if url.tls { "wss" } else { "ws" }}://${url.authority()}${url.target()}" }
+pub const BARE_VERSIONS: str = VERSIONS
+
+/// For such a one, once it is open with the version `chosen`. Whole messages go in by `message`; those to send are each appended to `tx` after their length,
+/// 4 bytes, the highest first. There is no login ahead: a browser can export nothing from TLS, and the relay asks (iroh-relay, `handshake.rs`).
+pub fn Client.bare(url: RelayUrl, key: [u8; 32], chosen: str) -> Option<Client> {
+    let .Some(version) = version_of(chosen) else { return .None }
+    let c = Client.new(url, key, [0; 32])
+    c.masks.bare = true
+    c.phase = .Login { version, answered: false }
+    .Some(move c)
+}
+
+/// A whole message that came. After an error the connection is over.
+pub fn Client.message(mut c: Client, move message: Vec<u8>, mut tx: std.bytes.Bytes, mut events: Vec<Event>) fails { Error } {
+    if c.phase is .Over { fail .Closed }
+    if message.len() > MAX_PAYLOAD { c.phase = .Over; fail .BadFrame }
+    try { take_message(mut c, move message, mut tx, mut events)? } catch { e => { c.phase = .Over; fail e } }
 }
 
 pub fn Client.close(move c: Client) {
@@ -204,6 +225,11 @@ priv fn take_message(mut c: Client, move message: Vec<u8>, mut tx: std.bytes.Byt
 
 /// Appends a whole message.
 priv fn put(mut masks: Masks, opcode: u8, payload: [u8], mut tx: std.bytes.Bytes) {
+    if masks.bare {
+        tx.push_u32_be(payload.len().to_u32())
+        tx.push_bytes(payload)
+        return
+    }
     let mask = next_mask(mut masks)
     push_part_head(opcode, payload.len(), mask, mut tx)
     let start = tx.len()
@@ -214,6 +240,12 @@ priv fn put(mut masks: Masks, opcode: u8, payload: [u8], mut tx: std.bytes.Bytes
 /// Appends one QUIC packet for the endpoint `to`. False if it isn't sent: we aren't logged in, or it is empty or over `MAX_PACKET`.
 pub fn Client.send(mut c: Client, to: [u8; 32], packet: [u8], mut tx: std.bytes.Bytes, ecn: u8 = 0) -> bool {
     if !(c.phase is .Up) || packet.is_empty() || packet.len() > MAX_PACKET { return false }
+    if c.masks.bare {
+        tx.push_u32_be((PACKET_HEAD + packet.len()).to_u32())
+        push_packet_head(to, ecn & 3, mut tx)
+        tx.push_bytes(packet)
+        return true
+    }
     let mask = next_mask(mut c.masks)
     push_part_head(BINARY, PACKET_HEAD + packet.len(), mask, mut tx)
     let start = tx.len()

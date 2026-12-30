@@ -5,6 +5,7 @@ namespace app.web
 /// What a device has beside its app: its files, its keys, its clipboard, what it asked of the system, its jobs.
 pub struct Kit {
     files: std.sync.Shared<std.sync.Mutex<app.device.Files>>
+    homes: std.sync.Shared<std.sync.Mutex<Homes>>
     keys: std.sync.Shared<std.sync.Mutex<app.device.Soft>>
     paper: std.sync.Shared<std.sync.Mutex<app.device.Paper>>
     table: std.sync.Shared<std.sync.Mutex<app.host.Table>>
@@ -12,9 +13,14 @@ pub struct Kit {
     panel: std.sync.Shared<std.sync.Mutex<Panel>>
     /// Where other programs ask the app (`app.doors`): on a Mac sockets, here the page's own examples.
     desk: std.sync.Shared<std.sync.Mutex<app.doors.Table>>
+    /// Its way to devices elsewhere, off at first (far.blood).
+    far: std.sync.Shared<std.sync.Mutex<Far>>
     name: str
     /// Its account on the laptop's Mac; 0: it is no account there.
     account: u32 = 0
+    /// The bytes its keys are made of, to be kept (kept.blood), and which version was kept last.
+    raw: Vec<u8> = []
+    kept: u64 = 0
 }
 
 pub struct Dev {
@@ -47,13 +53,17 @@ pub bundle Given = { app.device.Disk, app.device.Keys, app.device.Board, app.lin
 pub struct World { devs: Vec<Dev> = [], fill: Option<Sheet> = .None, kits: Vec<Kit> = [], watch: Watch, canvas: Canvas, common: std.sync.Shared<std.sync.Mutex<Common>>, air: std.sync.Shared<std.sync.Mutex<Air>> }
 
 /// Keys made of the page's random bytes (crypto.getRandomValues), in memory.
-fn new_keys() -> app.device.Soft needs { key_shares.Vc } fails { app.call.Fault } {
+fn new_raw() -> Vec<u8> needs { key_shares.Vc } fails { app.call.Fault } {
     let d: [u8; 96] = [0; 96]
     defer std.mem.volatile_zero(mut d)
     try { key_shares.fill_bytes(mut d)? } catch { _ => { fail app.call.Fault { tag: app.call.BROKEN, why: "no random bytes" } } }
     // Below the group's order, as main.soft does it.
     d[0] = d[0] & 0x7F
     d[32] = d[32] & 0x7F
+    d.to_vec()
+}
+
+fn keys_of(d: [u8]) -> app.device.Soft fails { app.call.Fault } {
     let q: [u8; 32] = [0; 32]
     defer std.mem.volatile_zero(mut q)
     for i in 0..32 { q[i] = d[i] }
@@ -63,7 +73,8 @@ fn new_keys() -> app.device.Soft needs { key_shares.Vc } fails { app.call.Fault 
 const SOCKET: str = "/Users/demo/Library/Application Support/Vulti/ssh-agent.sock"
 
 pub fn World.add(mut w: World, name: str, width: f32, height: f32, dark: bool, still: bool) -> bool needs { key_shares.Vc } {
-    let k = try { new_keys()? } catch { _ => return false }
+    let raw = try { new_raw()? } catch { _ => return false }
+    let k = try { keys_of(raw)? } catch { _ => return false }
     k.strict = true
     let s = app.App.new(app.words.Words.english())
     s.dark = dark
@@ -82,13 +93,16 @@ pub fn World.add(mut w: World, name: str, width: f32, height: f32, dark: bool, s
     }
     w.kits.push(Kit {
         files: std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+        homes: std.sync.Shared.new_mutex<Homes>(Homes {})
         keys: std.sync.Shared.new_mutex<app.device.Soft>(move k)
         paper: std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
         table: std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
         waiting: std.sync.Shared.new_mutex<Queue>(Queue {})
         panel: std.sync.Shared.new_mutex<Panel>(Panel {})
         desk: move desk
+        far: std.sync.Shared.new_mutex<Far>(Far.new())
         name: name.clone()
+        raw: move raw
     })
     if still { d.win.prefer(.Reduced) }
     d.send(.Size { info: ui.WindowInfo { w: width, h: height } })
@@ -154,7 +168,7 @@ fn Dev.turn(mut d: Dev) needs { Given } {
 }
 
 /// One event of the page (0: none), the work it left, and the frame.
-pub fn Dev.step(mut d: Dev, canvas: Canvas, now_ns: u64, kind: u32, mods: u32, a: i32, b: i32) needs { Given, app.notices.Notices } {
+pub fn Dev.step(mut d: Dev, canvas: Canvas, now_ns: u64, kind: u32, mods: u32, a: i32, b: i32) needs { Given, app.notices.Notices, page.Page } {
     let t_ns = std.num.max(now_ns, d.at_ns)
     d.at_ns = t_ns
     let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns }
@@ -164,7 +178,9 @@ pub fn Dev.step(mut d: Dev, canvas: Canvas, now_ns: u64, kind: u32, mods: u32, a
     d.timers()
     d.turn()
     if app.dates.wants(d.s.words.book) { let now = d.s.now; if app.dates.tell(d.s.words.book, now) { d.s.version += 1; d.send(.Now { at: now }) } }
-    let _ = d.win.step_with(d.s, mut d.shell, canvas, app.draw)
+    // `main.window` asks for a frame each time while something moves (`Shell.each_frame`): the first page's planets, and the way from one page to another.
+    if d.s.motion_active() { d.s.advance_motion(t_ns); d.send(.OrbitFrame) }
+    provide { PageWidths } { let _ = d.win.step_on_canvas(d.s, mut d.shell, canvas, app.draw) }
     d.gather()
 }
 
@@ -175,7 +191,7 @@ fn Dev.carried(mut d: Dev, kind: u32, x: f32, y: f32) {
 }
 
 /// One event of the page for help's window. Its work is done in the device's next turn.
-pub fn Dev.step_help(mut d: Dev, canvas: Canvas, now_ns: u64, kind: u32, mods: u32, a: i32, b: i32) {
+pub fn Dev.step_help(mut d: Dev, canvas: Canvas, now_ns: u64, kind: u32, mods: u32, a: i32, b: i32) needs { page.Page } {
     let t_ns = std.num.max(now_ns, d.at_ns)
     d.at_ns = t_ns
     let h = move std.mem.replace(mut d.help, .None) ?? { return }
@@ -183,7 +199,7 @@ pub fn Dev.step_help(mut d: Dev, canvas: Canvas, now_ns: u64, kind: u32, mods: u
     if ui.engine.route_event_tick_with(ev, mut h.win, mut d.s, app.system.draw_help_window, heard) { let _ = ui.engine.dispatch_host_event_with(ev, mut h.win, mut d.s, app.system.draw_help_window, heard) }
     if kind == ui.engine.EV_RESIZE { d.send(.System { msg: .HelpSize { w: a.to_f32() / 16.0 } }) }
     ui.dispatch_with(mut h.win, mut d.s, .Now { at: d.s.now }, app.system.draw_help_window, heard)
-    let _ = h.win.step_with(d.s, mut h.shell, canvas, app.system.draw_help_window)
+    provide { PageWidths } { let _ = h.win.step_on_canvas(d.s, mut h.shell, canvas, app.system.draw_help_window) }
     h.text = if h.shell.core.fb.text.is_empty() { h.win.slab.v.decl.bytes.clone() } else { h.shell.core.fb.text.clone() }
     d.help = .Some(move h)
 }
@@ -236,7 +252,9 @@ fn Dev.gather(mut d: Dev) {
 
 /// Each thing a device held is let go of: its files, its keys, its clipboard.
 fn Kit.close(move d: Kit) {
-    let Kit { files, keys, paper, table, waiting, panel, desk, .. } = move d
+    let Kit { files, homes, keys, paper, table, waiting, panel, desk, raw, far, .. } = move d
+    raw.zeroize()
+    far.release_mutex_with({ move f => f.close() })
     app.doors.end(move desk)
     std.sync.Shared.with_mutex<app.device.Soft, ()>(keys, |mut s: app.device.Soft| s.key.wipe())
     std.sync.Shared.release_mutex<app.device.Files>(move files)
@@ -244,6 +262,7 @@ fn Kit.close(move d: Kit) {
     std.sync.Shared.release_mutex<app.device.Paper>(move paper)
     std.sync.Shared.release_mutex<app.host.Table>(move table)
     std.sync.Shared.release_mutex<Queue>(move waiting)
+    std.sync.Shared.release_mutex<Homes>(move homes)
     std.sync.Shared.with_mutex<Panel, ()>(panel, |mut p: Panel| p.wipe())
     std.sync.Shared.release_mutex<Panel>(move panel)
 }

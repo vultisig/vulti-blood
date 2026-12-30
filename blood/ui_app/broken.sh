@@ -53,8 +53,8 @@ whole: a username is saved from its field~app/work.blood~s/if !s.untouched(USER,
 whole: other sites are cleaned unasked~app/work.blood~s/if e.host != before.host || .*{ e.alt/if true { e.alt/~a login, opened in its form
 whole: a title is saved from its field~app/work_items.blood~s/else if !s.untouched(SITE, it.title) {/else {/~every kind of item, every
 layout: a setup screen lies at the top left~app/screens/way_in.blood~s/min_h: high, gap, align: .Center/min_h: high, gap, align: .Start/~a screen's column, and a sheet
-layout: Save scrolls out of view~app/screens/entry.blood~s/h: if high > 0.0 { .Fill } else { .Hug }, max_h: most - SHEET_TOP - SHEET_END, /h: .Hug, /~a form is a sheet
-layout: what is over the list is not counted~app/state.blood~s/+ GAP + s.over_list() + if s.shows_health()/+ GAP + if s.shows_health()/~the pill
+layout: Save scrolls out of view~app/screens/entry.blood~s/h: if height > 0.0 { .Fill } else { .Hug }, max_h: if phone { most - 84.0 } else { most - SHEET_TOP - SHEET_END }, /h: .Hug, /~a form is a sheet
+layout: what is over the list is not counted~app/state.blood~s/ + s.over_list() + if s.shows_health()/ + if s.shows_health()/~the pill
 idle: the vault never locks by itself~app/core/autolock.blood~s/!flow \&\& idle > .*$/false }/~the idle lock
 idle: an ask holds it open for ever~app/core/autolock.blood~s/if ask { AFTER + ASK }/if ask { idle }/~the idle lock
 idle: a grant does not hold it off~app/state.blood~s/ || s.system.grant.is_some() { return }$/ { return }/~the idle lock
@@ -79,7 +79,7 @@ in the decoy, what waits for the vault stays~app/core/stored.blood~s/^    for n 
 in the decoy, the files stay~app/core/stored.blood~s/^    for n in app.device.Disk.names("blobs") .*$//~Delete vault in the decoy: every
 in the decoy, a deletion that failed is said to be done~app/core/stored.blood~s/^    if still { fail unwritten() }$//~Delete vault in the decoy that the disk
 Delete vault takes the other vaults too~app/work.blood~s/^            let all = s.open.stored.decoy$/            let all = true/~Delete vault: that vault goes
-a deleted vault leaves one slot more~app/core/stored.blood~s/^        if app.device.Disk.read(file).is_none() { continue }$//~Delete vault: that vault goes
+a deleted vault leaves one slot more~app/core/stored.blood~s/\.Some(there) => if there { let _ = try filler() }/.Some(_) => { let _ = try filler() }/~Delete vault: that vault goes
 what was copied stays in the app after Lock~app/state.blood~s/^    if s.clip is .Some(cell) { cell.clear() }$//~a login's page masks
 a question is not left at Cancel~app/jobs.blood~s/if a.ticket != 0 { s.left_asks.push(a.ticket) }/if a.ticket != 0 { }/~what the system is asked
 an object in use is refused, not waited for~app/mac/patient.blood~s/.Busy => { rest(); .*$/.Busy => return false,/~an object in use
@@ -88,7 +88,7 @@ a cancelled job's answer lands~app/jobs.blood~s/if !wanted {/if false {/~opened 
 an agent's fill to a helper no browser started~app/screens/d_browser.blood~s/"agent-fill" => if from_browser {/"agent-fill" => if true {/~an agent's fill only
 the words sought where the app was started~app/main.blood~s/if end == 0 { "words" } else { "${t\[0..end\]}\/words" }/"words"/~the words come from the bundle
 the pack of the languages is not looked for~app/main.blood~s/try { std.sys.Fs.read("$folder.pack")? } catch { _ => return app.words.Words.english() }/return app.words.Words.english()/~the words come from the bundle
-the open vault's + has no Secret key~app/screens/menus.blood~s/add_kinds(s, mut out, \[\], \[item.NOTE\])$/add_kinds(s, mut out, [], [item.NOTE, item.SECRET])/~a key made on this Mac goes with its item
+the open vault's + has no Secret key~app/screens/menus.blood~s/add_kinds(s, mut out, \[\], \[\])/add_kinds(s, mut out, [], [item.SECRET])/~a key made on this Mac goes with its item
 a site's page takes a row's place for its entry's~app/screens/entry.blood~s/^            let row = all\[i\].0$/            let row = i/~a site with two accounts
 the gallery waits for something to wake it~app/work.blood~s/ || thumbs_due(s) || / || /~the gallery comes on by a press
 the home is as high as the window, whatever stands over it~app/screens/way_in.blood~s/^    let high = s.h$/    let high = v.vp().h/~a lost key is said over every screen
@@ -175,8 +175,8 @@ a key that was not saved stays~app/screens/d_ssh.blood~s/if m.here { s.system.ss
 a deleted item's key stays~app/screens/d_ssh.blood~s/if blob is .Some(b) { s.system.ssh.drop.push(b.clone()) }//~a key made on this Mac goes
 another device's key is offered~app/core/ssh.blood~s/if !two \&\& signer != device_signer(me) { continue }//~a key made on this Mac goes
 ssh's length is read little end first~app/screens/d_sockets.blood~s/if from != .Ssh { return 4 + std/if true { return 4 + std/~SSH agent's socket
-Esc takes the help's (?) away too~app/groups/system.blood~s/if got \&\& !s.system.help.done/if !s.system.help.done/~a help sheet at every size
-a help sheet comes at every start~app/screens/d_help.blood~s/if s.system.help.seen.contains(t) { return }//~the two sheets that show themselves
+Esc takes the help's (?) away too~app/groups/system.blood~s/if got \&\& has_help(s, t)/if has_help(s, t)/~a help sheet at every size
+a help sheet comes at every start~app/screens/d_help.blood~s/if s.system.help.seen.contains(t) || !has_help(s, t) { return }/if !has_help(s, t) { return }/~the two sheets that show themselves
 a page's link opens anything~app/core/help.blood~s/if to.starts_with("https:\/\/") { .Site/if true { .Site/~a line's bold
 help that is half there is shown~app/core/help.blood~s/id: t.get("id")?.own()?, group: t.get("group")?.own()?, title: t.get("title")?.own()?/id: t.get("id")?.own()?, group: t.get("group")?.own()?, title: ""/~help.json is read whole
 the extension's folder keeps what was added~app/core/extension.blood~s/if same(had, files) { return false }/if had.len() >= files.len() { return false }/~the extension's two copies
@@ -343,7 +343,7 @@ ssh: a key that the keychain keeps is not told~app/screens/d_ssh.blood~s/s.error
 a change: the form goes before the disk has it~app/work.blood~s/^    s.change_one(e.twin(), .Form.*$/    s.close_form(); s.change_one(e.clone(), .Nothing); let _ = at.len()/~a save that is refused
 a change: refused, the next try makes another login~app/saves.blood~s/if here { now_an_edit(mut s, id) }/()/~a save that is refused
 what needs a key does not wait for it~app/work.blood~s/if s.own.wait || (s.saving()/if (s.saving()/~a locked keychain is asked again
-a locked keychain is asked at every turn~app/own_keys.blood~s/s.own.again_at = s.now + 2; return/s.own.again_at = 1; return/~a locked keychain is asked again
+a locked keychain is asked at every turn~app/own_keys.blood~s/s.own.again_at = s.now + 2;/s.own.again_at = 1;/~a locked keychain is asked again
 a new identity is made unasked~app/own_keys.blood~s/begin(!make \&\& app.device_keys.vault_here())/begin(false)/~a lost key is said
 a keychain that refuses the new key is not told~app/own_keys.blood~s/if make { s.own.trouble = KEY_UNWRITTEN.clone() }/if make { s.own.trouble = "" }/~a lost key is said
 a key the others do not know is not told~app/own_keys.blood~s/^    if pinned.is_empty() || std.bytes.eq(own, pinned) { .Same }/    if true { .Same }/~this device
@@ -361,7 +361,7 @@ what was opened is not written~app/work.blood~s/then: .First { came } })$/then: 
 the link reads before the vault is open~app/flow.blood~s/^    if s.flow.turn == .Entering { return false }$/    if s.flow.turn == .Entering { fail app.call.Fault { tag: app.call.OTHER, why: "early" } }/~a second device: added
 the column is wider than the Mac's~app/state.blood~s/^pub const COLUMN: f32 = 704.0$/pub const COLUMN: f32 = 740.0/~the grouped column
 no line between two rows~app/state.blood~s/is_row(s.lines\[i + 1\]) { 1.0 } else { 0.0 } }$/is_row(s.lines[i + 1]) { 0.0 } else { 0.0 } }/~the grouped column
-a heading stands too high~app/screens/list.blood~s/left: s.list_side() + 10.0, top: 30.0,/left: s.list_side() + 10.0, top: 10.0,/~the grouped column
+a heading stands too high~app/screens/list.blood~s/s.list_pad(), top: 30.0,/s.list_pad(), top: 10.0,/~the grouped column
 what the list begins with is kept from the last frame~app/screens/list.blood~s/^    if at.first == 0 { v.col("lines"/    if false { v.col("lines"/~while an agent has access
 the real app does not read the relay map~app/core/way_out.blood~s/reads_map: true/reads_map: false/~the app's network
 a way of 2FA shows all codes~app/core/listing.blood~s/if way is .Some(x) { q.push_byte(1)/if way is .Some(x) \&\& false { q.push_byte(1)/~2FA by kind: the ways
@@ -463,7 +463,7 @@ wipe: the fields of a page's fill stay~app/screens/d_agent.blood~s/^    defer ap
 wipe: a card's holder stays~app/screens/d_browser.blood~s/ std.text.zeroize(mut k.holder) }/ }/~a wipe leaves nothing
 wipe: a card's field, a copy of it~app/screens/d_browser.blood~/^fn own_of(/,/^}/s/^    app.field_of(it, k)$/    let t = app.field_of(it, k); vault.text.own(t)/~a wipe leaves nothing
 wipe: a note's letters stay after its title~app/core/note_text.blood~/^fn title_in(/,/^}/s/^    defer forget(mut t)$//~a wipe leaves nothing
-wipe: a note's letters stay after its pictures~app/core/note_text.blood~/^pub fn pictures(/,/^}/s/^    defer forget(mut t)$//~a wipe leaves nothing
+wipe: a note's letters stay after its pictures~app/core/note_text.blood~/^fn pictures_read(/,/^}/s/^    defer forget(mut t)$//~a wipe leaves nothing
 wipe: what sign-in found keeps its notes~app/core/quick.blood~s/^    std.text.zeroize(mut f.notes)$//~a wipe leaves nothing
 check: the restored vault's is not kept~app/groups/sharing.blood~s/.Ok(alone) => { app.device.Keys.keep(); /.Ok(alone) => { /~slow:a vault restored from its backup, its code and its picture, by the screens
 check: the restored vault's is let go of~app/screens/restore.blood~s/^    s.keep_check()$//~a restore that is left

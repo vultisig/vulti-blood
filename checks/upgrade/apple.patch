@@ -1,0 +1,22 @@
+--- app/main.blood
++++ app/main.blood
+@@ -320,7 +320,10 @@
+     let folder = a[1].clone()
+     let scripts = a[2..].to_vec()
+     let walks = a[0] == "walk"
+-    provide { app.device.Folder(folder.clone()), app.device.Guarded(keys), app.device.Scrap(paper), app.device.Png, app.device.Tray(folder.clone()), app.device.Wall, app.host.Desk(folder.clone(), table) } {
++    let home = app.places.select_home("$folder/own", "$folder/group") ?? { say("the storage could not be told: the app stays at its welcome page"); return 7 }
++    let routes = std.sync.Shared.new_mutex<app.places.Mount>(app.places.Mount { active: home })
++    defer std.sync.Shared.release_mutex<app.places.Mount>(move routes)
++    provide { ui_shell.times.Times.Plain } { provide { app.places.Mounted(routes), app.device.Guarded(keys), app.device.Scrap(paper), app.device.Png, app.device.Tray(folder.clone()), app.device.Wall, app.host.Desk(folder.clone(), table) } {
+         let bell = ui_shell.bell.Bell.new()
+         let called = std.sys.Env.var("VULTI_NAME") ?? "This device"
+         // By the network only when asked: the walks have the folder. VULTI_NET: letters as in checks/net/road, or "lt" for all there is.
+@@ -350,6 +353,7 @@
+             code
+         }
+     }
++    }
+ }
+ 
+ fn go(walks: bool, folder: str, scripts: [str], given: u64, bell: Option<ui_shell.bell.Bell>) -> u8 needs { app.leave.C, std.Unsafe, std.sys.Poll, app.device.Board, app.device.Disk, app.device.Keys, app.device.Now, app.device.Panels, app.device.Pictures, app.host.Host, app.link.Link, key_shares.Vc, picture.Libm, picture.Libmf, std.os.Libc, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Random, std.sys.Stdio, std.tasks.Tasks, ui.WindowHost } {

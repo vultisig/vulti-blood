@@ -3,6 +3,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
+vb_root=$root; . "$root/release/lib.sh"
 out=${1:?pass a new build directory}
 : "${VULTI:?set VULTI to the reference checkout with i18n/words}"
 words=${VULTI_WORDS:-$VULTI/i18n/words}
@@ -25,4 +26,5 @@ mkdir -p "$out/xcode/words"
 cp "$here"/*.plist "$here"/*.entitlements "$here/project.yml" "$out/xcode/"
 python3 "$root/blood/i18n/pack.py" "$words" "$out/xcode/words.pack"
 cp "$words/en.json" "$out/xcode/words/"
+python3 "$here/check-package.py" "$out"
 (cd "$out/xcode" && xcodegen generate)

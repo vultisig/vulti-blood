@@ -143,7 +143,7 @@ test "a form is a sheet, 470 wide with a bar over and under it; a question is 26
             for (across, high) in [(900.0f32, 700.0f32), (460.0, 600.0)] {
                 w.resize(across, high)
                 w.s.path = []
-                let forms: Vec<(app.Sheet, f32)> = [(.Login { id: "" }, 612.0), (.Items { sheet: .NewFolder { inside: "" } }, 245.0), (.Item { id: "", kind: item.CARD }, 536.0), (.Item { id: "", kind: item.WIFI }, 425.0)]
+                let forms: Vec<(app.Sheet, f32)> = [(.Login { id: "" }, 612.0), (.Items { sheet: .NewFolder { inside: "" } }, 245.0), (.Item { id: "", kind: item.CARD }, 792.0), (.Item { id: "", kind: item.WIFI }, 425.0)]
                 for (sheet, tall) in forms {
                     w.s.sheet = sheet.clone()
                     w.draw()
@@ -217,6 +217,8 @@ test "a page and a form begin at their top each time they are opened; going back
             w.send(.Add)
             assert rolled(mut w, true, 0.0) == 0.0
             w.send(.Cancel)
+            // Use a short window so even the grouped menu needs scrolling.
+            w.resize(500.0, 430.0)
             w.send(.Settings)
             assert rolled(mut w, false, 200.0) > 20.0
             w.send(.Sharing { msg: .Page { page: .Backup } })
@@ -243,6 +245,8 @@ test "a page's rows with values, as on a Mac: 37.5 with a line of 1 between, the
         w.s.open.save_all([
             coded.clone()
             app.frames_b_tests.thing("0c01", item.CARD, "", [("issuer", "Test Bank"), ("cardholder", "Ada Example"), ("number", "4111 1111 1111 1111"), ("expiry", "12/30"), ("cvv", "123")], "")
+            app.frames_b_tests.thing("0c02", item.WIFI, "Test net", [("password", "made up 1")], "")
+            app.frames_b_tests.thing("0c03", item.IDENTITY, "Test ID", [("number", "X 1"), ("issuer", "Testland")], "")
             app.frames_b_tests.thing("0c04", item.SECRET, "Test API", [("type", "API key"), ("secret", "made-up-value-1")], "")
             app.frames_b_tests.file("0f01", "Contract", "Contract.pdf", "application/pdf", 48000, "Papers")
             app.frames_b_tests.file("0f02", "Receipt", "Receipt.txt", "text/plain", 380, "")
@@ -252,13 +256,28 @@ test "a page's rows with values, as on a Mac: 37.5 with a line of 1 between, the
             w.resize(across, 652.0)
             w.s.path = [.Entry { id: "0c01" }]
             w.draw()
-            // Five rows and four lines: 191.5 (card.tsv).
-            let (all, issuer, number) = (on_page(w, ["kind", "s", "rows"]), on_page(w, ["kind", "s", "rows", "issuer"]), on_page(w, ["kind", "s", "rows", "number"]))
-            assert near(all.h, 191.5) && near(issuer.h, 37.5) && near(number.y - issuer.y, 77.0)
-            let (eye, copy, value) = (on_page(w, ["kind", "s", "rows", "number", "eye"]), on_page(w, ["kind", "s", "rows", "number", "copy"]), on_page(w, ["kind", "s", "rows", "issuer", "value"]))
+            // A saved card keeps both actions on its face at both window widths.
+            let face = on_page(w, ["card", "face"])
+            let number = on_page(w, ["card", "face", "number"])
+            let copy = on_page(w, ["card", "face", "number", "copy"])
+            let show = on_page(w, ["card", "face", "bottom", "show"])
+            let wide = std.num.min(w.s.column(), 428.0)
+            assert near(face.w, wide) && near(face.h, std.num.clamp(wide * 0.603, 173.0, 246.0))
+            assert number.h >= 48.0 && near(copy.w, 44.0) && near(copy.h, 44.0)
+            assert near(copy.x + copy.w, face.x + face.w - 20.0) && near(show.x + show.w, copy.x + copy.w)
+            assert show.h == 44.0 && show.y >= number.y + number.h && show.y + show.h <= face.y + face.h
+            // Two rows with a line between; and a hidden one, of a network without its name: it has no code, and so no picture of one.
+            w.s.path = [.Entry { id: "0c03" }]
+            w.draw()
+            let (all, number, issuer) = (on_page(w, ["kind", "s", "rows"]), on_page(w, ["kind", "s", "rows", "number"]), on_page(w, ["kind", "s", "rows", "issuer"]))
+            assert near(all.h, 76.0) && near(issuer.h, 37.5) && near(issuer.y - number.y, 38.5)
+            let value = on_page(w, ["kind", "s", "rows", "issuer", "value"])
+            w.s.path = [.Entry { id: "0c02" }]
+            w.draw()
+            let (eye, copies) = (on_page(w, ["kind", "s", "rows", "password", "eye"]), on_page(w, ["kind", "s", "rows", "password", "copy"]))
             let edge = all.x + all.w
-            assert near(copy.x + copy.w, edge - 10.0) && near(copy.w, 16.0) && near(eye.x + eye.w, edge - 36.0) && near(eye.w, 20.0)
-            assert near(value.x + value.w, edge - 36.0) && copy.h == 28.0 && eye.h == 28.0
+            assert near(copies.x + copies.w, edge - 10.0) && near(copies.w, 16.0) && near(eye.x + eye.w, edge - 36.0) && near(eye.w, 20.0)
+            assert near(value.x + value.w, edge - 36.0) && copies.h == 28.0 && eye.h == 28.0
             // A value of several lines: its name and signs over it (secret.tsv).
             w.s.path = [.Entry { id: "0c04" }]
             w.draw()
@@ -267,8 +286,9 @@ test "a page's rows with values, as on a Mac: 37.5 with a line of 1 between, the
             // The code's row, its name where the others' are (login-code.tsv).
             w.s.path = [.Entry { id: coded.id.clone() }]
             w.draw()
+            let codes = on_page(w, ["totp", "rows"])
             let (code, name, sign) = (on_page(w, ["totp", "rows", "code"]), on_page(w, ["totp", "rows", "code", "name", "label"]), on_page(w, ["totp", "rows", "code", "copy"]))
-            assert near(code.h, 50.0) && near(name.y + name.h / 2.0 - code.y, 18.0) && near(sign.x + sign.w, edge - 10.0)
+            assert near(code.h, 50.0) && near(name.y + name.h / 2.0 - code.y, 18.0) && near(sign.x + sign.w, codes.x + codes.w - 10.0)
             w.s.path = [.Entry { id: "0f01" }]
             w.draw()
             assert near(on_page(w, ["head", "rows"]).h, 110.0) && near(on_page(w, ["head", "rows", "size"]).h, 36.0)

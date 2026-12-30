@@ -151,3 +151,19 @@ login, live relay or app backend is involved.
 Patched Linux Blood 0.0.25 passed 35/35 cases in native debug and
 release. The debug trace recorded no IPv4 or IPv6 sockets. Staging
 attempted local Unix socket lookups for the name service cache.
+
+## The app's calls
+
+`app/` tries `blood/net/iroh/app` against the released app's own library; numbers in `reports/net/iroh/app.md`. Everything that runs goes through `checks/net/tailcat-peer/loopback.sh`, in an empty folder.
+
+```sh
+app/released.sh VULTI OUT                          # VULTI: a checkout of vultisig/vulti at 3f6bfc16, only read
+app/stage.py WORKSPACE                             # then `blood pkg fetch` and `blood build iroh_check.main.main --release -o IROH_CHECK` there
+# The part `given_up` wants PEER=T/release/vn-iroh (above), and says so without it.
+app/app.py IROH_CHECK LIBVULTI_NET IROH_RELAY      # IROH_CHECK-silent, -wrong and -eager beside it: stage.py's other workspaces
+app/broken.py BLOOD FOLDER LIBVULTI_NET IROH_RELAY # STRANGERS=IROH_CHECK; not by loopback.sh, it does that itself
+app/speed.py, app/secrets.py
+app/bad.py IROH_CHECK LIBVULTI_NET IROH_RELAY far   # or slow, crawl, lossy, cut, hole
+app/public.py IROH_CHECK LIBVULTI_NET               # iroh's public relays: a few runs, never in a loop, and not by loopback.sh
+road/run.sh ROAD GO_FOLDER IROH_RELAY FOLDER second   # ROAD: stage.py WORKSPACE road
+```

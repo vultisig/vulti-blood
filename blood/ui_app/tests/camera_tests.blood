@@ -178,6 +178,8 @@ test "the camera's sheet lies well in every window, with its picture, without on
             w.s.items.eye.passkey = false
             app.layout.size(mut w, 1000.0, 700.0)
             let (big, _) = slot(w)
+            // A screen reader has the sheet and nothing of the form under it.
+            if form < 2 { assert w.find("Choose image").is_some() && w.find("Save").is_none() }
             // The Mac's view may lie over all that is drawn: the note is beside it, and it is away while a member's ask is up.
             w.s.items.eye.passkey = true
             app.layout.size(mut w, 1000.0, 700.0)
@@ -271,7 +273,7 @@ test "the Scan page has the camera while it is up: a passkey code is only told o
             assert told(table) == "camera, camera view" && w.s.items.eye.camera.is_some()
             held(table, "passkey")
             app.work(mut w.s)
-            assert seen(mut w).contains("That's a passkey sign-in code. Scan it with your iPhone's Camera app, then choose Vulti.") && w.s.screen == .Scanning && told(table) == ""
+            assert seen(mut w).contains(if w.s.words.os == .Linux || w.s.words.os == .Windows { "That's a passkey sign-in code. Scan it with your phone's Camera app, then choose Vulti." } else { "That's a passkey sign-in code. Scan it with your iPhone's Camera app, then choose Vulti." }) && w.s.screen == .Scanning && told(table) == ""
             for no in [app.NoEye.None, .NotAllowed, .NotFound] { for passkey in [false, true] {
                 w.s.items.eye.no = no
                 w.s.items.eye.passkey = passkey
@@ -366,12 +368,12 @@ test "a Wi-Fi code held up to the camera, and its form given up: nothing of the 
         std.text.zeroize(mut code)
         for _ in 0..3 { app.work(mut w.s) }
         let in_form = app.wipe_copies_tests.marks(1)
-        assert w.s.items.eye.camera.is_none() && in_form >= 55 && in_form < 60 + app.wipes_tests.BLOCK
+        assert w.s.items.eye.camera.is_none() && in_form == app.wipes_tests.FULL
         w.send(.Cancel)
         w.settle()
         let after = app.wipe_copies_tests.marks(1)
-        if after >= app.wipes_tests.BLOCK { std.sys.Stdio.eprintln("given up: $after") }
-        assert w.s.sheet == .None && after < app.wipes_tests.BLOCK
+        if after > 0 { std.sys.Stdio.eprintln("given up: $after") }
+        assert w.s.sheet == .None && after == 0
         w.s.close()
     }
 }

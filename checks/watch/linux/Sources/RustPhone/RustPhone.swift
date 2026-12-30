@@ -51,6 +51,17 @@ public final class RustVault: @unchecked Sendable {
         let seed = newEnrollSeed()
         return try k.prefix(2).map { try sealEnrollPart(part: try enrollPart(share: $0, participants: Data([1, 2]), newId: id, seed: seed), cosignerKey: key) }
     }
+    /// The co-signer's share as the released watch app makes and stores it: by the Rust core.
+    public func shareMadeByRust(_ id: UInt8) throws -> Data {
+        let seed = newEnrollSeed()
+        return try enrollCosigner(newId: id, publicShares: publicShares, parts: try k.prefix(2).map { try enrollPart(share: $0, participants: Data([1, 2]), newId: id, seed: seed) }).toBytes()
+    }
+    /// What the Rust core answers with a stored share, as after going back to the released app.
+    public func rustAnswers(_ stored: Data, allowed: [Data]) throws -> Data {
+        let share = try KeyShare.fromBytes(bytes: stored)
+        guard try share.toBytes() == stored, share.vaultPublicKey() == vaultKey else { throw CocoaError(.coderInvalidValue) }
+        return try cosignUnlock(share: share, challenge: challenge, allowed: allowed)
+    }
     /// The vault opens with this device's share and the watch's answer.
     public func opens(_ id: UInt8, with partial: Data) -> Bool {
         (try? vault.unlock(publicShares: try shareWithCosigner(share: k[0], id: id).publicShares(), partials: [try k[0].partialUnlock(challenge: challenge), partial])) != nil

@@ -139,6 +139,13 @@ pub fn Connection.has_unsent(c: Connection, s: Stream) -> bool {
     c.streams.slots[i].send.data.next < c.streams.slots[i].send.data.ring.end
 }
 
+/// VULTI: whether the peer has everything that was written to this stream, and knows of its end if it was finished. True also for a
+/// stream that is gone. Closing the connection then loses nothing of it.
+pub fn Connection.has_arrived(c: Connection, s: Stream) -> bool {
+    let .Some(i) = find_slot(c.streams, s) else { return true }
+    has_arrived(c.streams.slots[i].send)
+}
+
 /// Whether the peer has acknowledged everything that was written, and the end of each stream that was
 /// finished or reset. Messages only have to be on their way. After that, closing the connection loses nothing else.
 pub fn Connection.is_all_delivered(c: Connection) -> bool {

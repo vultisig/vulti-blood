@@ -1,4 +1,13 @@
-# Persistent slots and interrupted filler creation
+# Slot sizes, open guards and filler retry: projections, and a test of `prepare` on a synthetic disk
+
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** Cut from the source with substitutions: `sealed_len` (`blood/vaults/vaults.blood`), size lines and two guards of the Mac bridge (`mac/blood-ffi/slots.blood`), the decoy size expression, and the target and guard of `prepare` (`stored.blood`). Written for the proof: the open projections for Rust and Blood, the Swift and Blood visibility models, `retry`. The Rust side of the sizes is a formula written into the postcondition. Seven files are pinned by SHA-256.
+- **Shows:** The Blood size expressions equal the stated formulas. The two open projections agree. In the model, `prepare` leaves a folder of five or more as it is and otherwise fills to the target. `test.py` runs the real `prepare` text over a stub disk: five or more fillers in all 392 schedules.
+- **Assumes:** Lengths within the bridge's limits (larger ones, which Rust allows, are left out). Authentication is a shared input. The persistence theorem assumes that every later call obeys the model and nothing else changes the folder. The stored run on the older source (`evidence/pre-fix.log`) was made with the test's expectation rewritten to the old rule, so it passes there; it is not a red run.
+- **Does not show:** That Rust and Blood seal or open the same bytes, crash durability, or that the real `filler` and disk behave as the stubs. Recorded differences from the Swift app: it makes the folder whole and moves it in, and never tops one up; Blood draws the count as a byte modulo 7, which is not uniform.
+<!-- scope:end -->
 
 [Staging](stage.py) checks the [source hashes](sources.sha256) and reads
 upstream Vulti from Git. The vaults harness pins
@@ -27,7 +36,7 @@ tag selection and I/O. No native vault is accessed.
 
 | Source | Schedules | Successful retries below five |
 | --- | ---: | ---: |
-| [cd545c3b](evidence/pre-fix.log) | 392 | 196 |
+| [cd545c3b](evidence/pre-fix.log), run with the expectation rewritten to the old rule | 392 | 196 |
 | [Current prepare](evidence/retry.log) | 392 | 0 |
 
 The current guard skips setup only when at least five names are present.
@@ -37,7 +46,7 @@ replace the successful loop with its iteration count. They cover every
 entropy byte and every proper prefix under the model. A successful retry
 leaves five through eleven entries and cannot reduce the count. With
 fewer than five present it reaches the target drawn on retry.
-[Induction](init.proof) shows that subsequent prepare calls leave an
+[Induction](init.proof) shows that, if every later call obeys the retry rule and nothing else changes the folder, later calls leave an
 already adequate count unchanged for any number of calls.
 
 The `same_visible` comparison models an interrupted prefix of successful
@@ -59,7 +68,7 @@ locking, security of randomness, erasure, or atomicity across files.
 ## Slot representation
 
 * **store_layout** checks the extracted sealed-length expressions of the
-  Blood vaults package and Mac bridge against Rust's ceiling division.
+  Blood vaults package and Mac bridge against a formula for Rust's ceiling division written in the postcondition (the Rust text is checked by substring only).
   For every payload length fitting u32, the unframed size is 40 plus the
   least multiple of 4096 containing the payload and its four-byte length.
   The bridge adds five framing bytes. Its signed result length admits

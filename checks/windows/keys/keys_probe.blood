@@ -9,6 +9,17 @@ fn say(t: str) needs { std.sys.Stdio } { app.say(t) }
 struct Tally { good: u64 = 0, bad: u64 = 0 }
 fn Tally.ok(mut t: Tally, what: str, is: bool) needs { std.sys.Stdio } { if is { t.good += 1; say("ok   $what") } else { t.bad += 1; say("FAIL $what") } }
 
+/// `begin` as a new start of the app has it.
+fn begun(names: app.keys_win.Names, vault_here: bool) -> app.device.Loaded needs { std.sys.Fs, std.os.Libc, app.keys_win.Cng, key_shares.Vc } {
+    let fresh = std.sync.Shared.new_mutex<app.keys_win.All>(app.keys_win.All {})
+    let mine = std.sync.Shared.new_mutex<bool>(false)
+    let said = provide { Says(true), app.keys_win.Real(names, fresh, mine) } { app.device.Keys.begin(vault_here) }
+    std.sync.Shared.with_mutex<app.keys_win.All, ()>(fresh, |mut x: app.keys_win.All| x.end())
+    std.sync.Shared.release_mutex<app.keys_win.All>(move fresh)
+    std.sync.Shared.release_mutex<bool>(move mine)
+    said
+}
+
 pub fn run(what: str, folder: str) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.os.Libc, app.keys_win.Cng, key_shares.Vc } {
     let t = Tally {}
     let names = app.keys_win.Names { device: "Vulti Blood port test device", identity: "Vulti Blood port test identity", folder: "$folder/secrets" }
@@ -34,6 +45,21 @@ pub fn run(what: str, folder: str) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.
             let (id, own, public) = (app.device.Keys.identity(), app.device.Keys.identity_key(), app.device.Keys.public())
             t.ok("the identity has its 2,017 bytes", id.len() == 2017 && own.len() == 65 && public.len() == 65)
             if what == "make" { let _ = try std.sys.Fs.write("$folder/identity", id) } else { t.ok("it is the one from before", (try { std.sys.Fs.read("$folder/identity")? } catch { _ => [] }) == id) }
+            provide { app.keys_win.Items(folder.clone(), true) } {
+                let (store, name, text) = (app.net_identity.test_store(), app.net_identity.ACCOUNT, r#"{"private_key":"made-up-1","preshared_key":"made-up-2"}"#)
+                let open = "$folder/$name"
+                if what == "make" { let _ = try std.sys.Fs.write(open, std.bytes.of_str(text)) }
+                let held = app.net_identity.read(store)
+                t.ok("who it is on the relay: ${if what == "make" { "the open one is taken in" } else { "it is the one from before" }}", held.text == text && held.may_keep)
+                held.wipe()
+                t.ok("nothing of it lies in the open", (try std.sys.Fs.stat(open)) is .Err(_))
+                let plain = false
+                for f in (try { std.sys.Fs.list("$folder/secrets")? } catch { _ => [] }) {
+                    let b = try { std.sys.Fs.read("$folder/secrets/${f.name}")? } catch { _ => [] }
+                    for i in 0..b.len() { if i + 7 <= b.len() && std.bytes.eq(b[i..i + 7], b"made-up") { plain = true } }
+                }
+                t.ok("nor in the sealed files", !plain)
+            }
             say("     Windows Hello says it can ask here: ${app.keys_win.Cng.person(0, []) == 1}")
             say("     in the TPM: ${app.device.Keys.enclave()}")
             let raw: [u8; 256] = [0; 256]
@@ -76,6 +102,13 @@ pub fn run(what: str, folder: str) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.
         }
         // What is sealed is damaged: nothing opens, and nothing is made in its place.
         if what == "again" {
+            // The quick key alone is gone, over a vault: it is told, and none is made; with no vault there is a new one.
+            let why: [i32; 1] = [0]
+            let quick = app.keys_win.Cng.key(0, 1, 0, std.bytes.of_str(names.device), mut why)
+            if quick != 0 { app.keys_win.Cng.end(quick, 1) }
+            t.ok("a vault whose quick key is gone is told so, and that alone", begun(names, true) == (app.device.Loaded.Lost { missing: [app.device.QUICK_LOST.clone()] }))
+            t.ok("and none is made in its place", quick != 0 && app.keys_win.Cng.key(0, 1, 0, std.bytes.of_str(names.device), mut why) == 0 && why[0] == 0)
+            t.ok("with no vault there is a new one", begun(names, false) == .Ready && begun(names, true) == .Ready)
             for name in ["identity.pq.v1", "identitykey.provider"] {
                 let path = app.keys_win.place(names.folder, name)
                 let was = try { std.sys.Fs.read(path)? } catch { _ => [] }

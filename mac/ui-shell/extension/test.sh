@@ -1,8 +1,8 @@
 #!/bin/sh
 # A bundle with the extension, made by bundle.sh, and copies of it with one thing wrong: the check must let the first through alone.
-#   mac/ui-shell/extension/test.sh <the folder extension/ of vultisig/vulti>       any machine; it signs nothing
+#   mac/ui-shell/extension/test.sh       any machine; it signs nothing
 set -eu
-here=$(cd "$(dirname "$0")" && pwd); src=${1:?the extension}
+here=$(cd "$(dirname "$0")" && pwd); src=$here/../../../blood/ext/browser
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 printf 'program' > "$w/exe"
 bundle() { "$here/../bundle.sh" --exe "$w/exe" --out "$w/$1" --extension "$2" --no-sign ${3:+--helper "$3"}; }
@@ -11,7 +11,7 @@ app="$w/good/Vulti Blood.app"; e=Contents/Resources/BrowserExtension
 bad=0
 ok() { if eval "$2" > /dev/null 2>&1; then echo "$1: yes"; else echo "$1: NO"; bad=1; fi; }
 ok "the copy is the experiment's" 'python3 "$here/own.py" check "$app"'
-ok "only the manifest and one line differ" '[ "$(diff -rq "$src" "$app/$e" | wc -l)" -eq 2 ] && [ "$(diff "$src/background.js" "$app/$e/background.js" | grep -c "^>")" -eq 1 ]'
+ok "only the manifest and one line differ from blood/ext/browser" '[ "$(diff -rq "$src" "$app/$e" | wc -l)" -eq 2 ] && [ "$(diff "$src/background.js" "$app/$e/background.js" | grep -c "^>")" -eq 1 ]'
 host=$("$here/../own-name.sh" HOST)
 ok "it asks for the host that the app installs" 'grep -qx "const NATIVE_HOST = \"$host\";" "$app/$e/background.js"'
 broken() {
@@ -31,14 +31,22 @@ broken "the real id in the program" 'printf "x\0lpoabbcehnneneflmhfkmfahdhieedgm
 broken "the real host between other texts of the program" 'printf "stdiocom.vulti.hostpath" > ../../MacOS/vulti-blood'
 broken "the earlier id" 'echo "chrome-extension://cdjidhmjomifpbpcpkfaafcplpjeffge/" > ../hosts.json'
 broken "the real add-on in Firefox" 'echo "\"vulti@vulti.app\"" > ../firefox.json'
+broken "the released extension, whose version is the same" 'sed "s/^const API = .*/const API = 13;/" background.js > x; mv x background.js'
 broken "the extension cut short" 'rm background.js'
 # Ours has the same ending, and must pass.
 cp -R "$app" "$w/b.app"; echo '"vulti-blood@vulti.app" com.vulti.blood.host '"$host"'' > "$w/b.app/$e/../ours.json"
 ok "the experiment's own names pass" 'python3 "$here/own.py" check "$w/b.app"'
+# The released app's folder, as scripts give it: ours is taken.
+cp -R "$src" "$w/theirs"; echo "// theirs" >> "$w/theirs/background.js"
+ok "another source is not taken" 'python3 "$here/own.py" make "$w/theirs" "$w/o1" && python3 "$here/own.py" make "$w/o2" && diff -r "$w/o1" "$w/o2"'
 # bundle.sh itself: a helper that knows the real host ends it, and no bundle is left.
 printf 'x com.vulti.host' > "$w/vulti-native-host"
 if bundle worse "$src" "$w/vulti-native-host" > "$w/said" 2>&1; then echo "a helper with the real host: NOT CAUGHT"; bad=1; else ok "a helper with the real host ends it, and no bundle is left" '[ ! -e "$w/worse/Vulti Blood.app" ]'; fi
 # An extension that names its host elsewhere is not copied half changed.
 cp -R "$src" "$w/moved"; sed 's/const NATIVE_HOST/let NATIVE_HOST/' "$src/background.js" > "$w/moved/background.js"
-if bundle moved-out "$w/moved" > "$w/said" 2>&1; then echo "an extension that changed: NOT CAUGHT"; bad=1; else echo "an extension that changed: caught"; fi
+bundle moved-out "$w/moved" > "$w/said" 2>&1; ok "of an extension that changed, ours is taken" 'diff -r "$app" "$w/moved-out/Vulti Blood.app"'
+if python3 -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import own; from pathlib import Path; own.SOURCE = Path(sys.argv[2]); own.make(sys.argv[2], sys.argv[3])' "$here" "$w/moved" "$w/o3" > "$w/said" 2>&1; then echo "ours, changed: NOT CAUGHT"; bad=1; else ok "ours, changed: caught" 'grep -q "does not name its host" "$w/said"'; fi
+# The released app's older folder, which scripts were given before: what comes out is ours all the same.
+cp -R "$src" "$w/old"; sed 's/"version": "[^"]*"/"version": "26.6"/' "$src/manifest.json" > "$w/old/manifest.json"; echo "// older" >> "$w/old/popup.js"
+bundle older "$w/old" > "$w/said" 2>&1; ok "another version is not taken" 'diff -r "$app" "$w/older/Vulti Blood.app"'
 exit $bad

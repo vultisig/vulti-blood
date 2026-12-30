@@ -44,7 +44,7 @@ fn corner_free(mut w: app.walk.Walk) -> bool needs { std.sys.Stdio } {
         for z in app.layout.zooms() {
             app.layout.size(mut w, x / z, y / z)
             let .Some(r) = app.layout.place(w, "Inbox, 4 pending") else { return false }
-            if r.x + r.w > x / z - 9.0 || r.w < 44.0 || r.h < 44.0 || r.y < 5.0 { return false }
+            if r.x != 10.0 || r.x + r.w > x / z - 9.0 || r.w < 44.0 || r.h < 44.0 || r.y < 5.0 { return false }
             for n in w.tree() {
                 if n.text.is_empty() || n.text == "Inbox, 4 pending" { continue }
                 if w.scene.rect_of(ui.Id { bits: n.id }) is .Some(o) { if o.x < r.x + r.w && r.x < o.x + o.w && o.y < r.y + r.h && r.y < o.y + o.h { std.sys.Stdio.eprintln("the tray lies on ${n.text} at $x by $y, $z"); return false } }
@@ -81,6 +81,8 @@ test "the Inbox of a locked home: what waits, newest first, with no password; on
         defer b.end()
         provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
             let w = home()?
+            // The steps and the words are a Mac's.
+            w.s.words.os = .Mac
             w.settle()
             // Nothing waits: no check, and the page says so.
             std.sync.Shared.with_mutex<app.device.Soft, ()>(b.keys, |mut k: app.device.Soft| { k.yes = false })
@@ -199,6 +201,8 @@ test "the reminder: asked once, from the oldest save of this device's own, off b
         defer std.sync.Shared.release_mutex<Bells>(move bells)
         provide { Bell(bells), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
             let w = home()?
+            // The steps and the words are a Mac's.
+            w.s.words.os = .Mac
             w.settle()
             // At launch what was set before is taken back, and nobody is asked.
             assert set(bells) == ["none"] && asked(bells) == 0
@@ -277,6 +281,8 @@ test "the Inbox of an open vault: what the other devices used, by which, and the
         assert a.w.press("Inbox") == ""
         a.turn(wire)
         let t = a.seen()
+        // The steps and the words are a Mac's.
+        a.w.s.words.os = .Mac
         let name = "Phone B"
         for n in [(0u64, "1 minute"), (1, "2 minutes"), (3, "4 minutes"), (4, "5 minutes"), (5, "6 minutes")] { assert has(t, "AXStaticText n${n.0}.example, x, Used on $name, ${n.1} ago") }
         for n in [2u64, 6, 7] { assert !t.contains("AXStaticText n$n.example, x, Used") }
@@ -297,9 +303,10 @@ test "the Inbox of an open vault: what the other devices used, by which, and the
         // This fixture has file panels only. Permission was already granted.
         provide { app.device.Memory(a.f) } { app.inbox.now_asked(); let _ = app.inbox.set_reminds(false) }
         for on in [true, false] {
-            assert a.w.press("Settings") == "" && a.w.press(row) == ""
+            assert a.w.press("Settings") == "" && a.w.press("Devices and activity") == "" && a.w.press(row) == ""
             a.turn(wire)
             assert a.w.s.sharing.remind == on
+            assert a.w.press("Back") == "" && a.w.press("Done") == ""
         }
         a.w.send(.Sharing { msg: .Inbox })
         a.turn(wire)

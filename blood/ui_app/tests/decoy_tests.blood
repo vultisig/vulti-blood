@@ -40,6 +40,8 @@ test "Show in decoy: on a page and in a row's menu, the decoy has it or not; a r
             o.end()
 
             let w = window(NAME, code)?
+            // The steps and the words are a Mac's.
+            w.s.words.os = .Mac
             let (one, two, was) = (id_of(w.s, "one.example"), id_of(w.s, "two.example"), id_of(w.s, "old.example"))
             // On the page.
             w.send(.Open { id: one.clone() })
@@ -87,12 +89,14 @@ test "Show in decoy: on a page and in a row's menu, the decoy has it or not; a r
             d.s.close()
 
             let x = window(NAME, code)?
+            x.s.words.os = .Mac
             assert x.s.is_decoy(one)
             x.send(.Decoy { id: one.clone(), on: false })
             x.settle()
             assert !x.s.is_decoy(one) && x.s.open.contents.decoy_count() == 2
             // Settings: retired logins are not the decoy's any more. What was marked stays, and the retired one may be marked now.
             x.send(.Settings)
+            assert x.press("Decoy") == ""
             let t = app.screens_tests.seen(mut x)
             assert t.contains("AXHeading Decoy") && t.contains("Use retired logins as decoy, The decoy vault also shows every retired login.")
             for size in app.walk.SIZES { x.resize(size.0, size.1); assert x.outside().is_empty() && app.layout.wrong(x) == "" }
@@ -142,8 +146,8 @@ test "what is put in the decoy and taken out again leaves no copy of a password 
             assert !w.s.frames.report.is_empty()
             w.s.frames.wipe()
             let now = app.wipe_copies_tests.marks(1)
-            if now >= before + app.wipes_tests.BLOCK { std.sys.Stdio.eprintln("on $on: $before before, $now now") }
-            assert now < before + app.wipes_tests.BLOCK
+            if now > before { std.sys.Stdio.eprintln("on $on: $before before, $now now") }
+            assert now <= before
         }
         // And the lock wipes that frame too.
         w.send(.Decoy { id: id.clone(), on: true })
@@ -152,7 +156,7 @@ test "what is put in the decoy and taken out again leaves no copy of a password 
         w.s.close()
         w.settle()
         let after = app.wipe_copies_tests.marks(1)
-        if after >= app.wipes_tests.BLOCK { std.sys.Stdio.eprintln("shut: $after") }
-        assert after < app.wipes_tests.BLOCK
+        if after > 0 { std.sys.Stdio.eprintln("shut: $after") }
+        assert after == 0
     }
 }

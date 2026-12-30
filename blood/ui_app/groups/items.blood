@@ -362,7 +362,7 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
             // Merely tabbing through an empty field must not remove the
             // following controls. A click, Cmd-F or typing starts the task.
             let clicked = c.tap_origin().is_some()
-            if at == .Some(app.SEARCH) {
+            if at == .Some(app.PLAIN + app.SEARCH) {
                 s.items.typing = .None
                 if clicked { s.finding = true }
             } else if at == .Some(app.PLAIN + app.GET) && !clicked {
@@ -857,7 +857,7 @@ pub fn shell<Win>(s: app.App, mut sh: ui.app.Shell<Win, app.Msg>) {
 }
 /// What the system told: a file opened, a link, a drop. A link or a path is not for a log.
 pub fn heard_system(mut s: app.App, ev: ui.SystemEvent, mut _c: ui.Cmds<app.Msg>) {
-    if ev is .AlertText { text } { if s.sheet == .AskVault || s.sheet == .AskLabel { s.fields[app.WORD] = ui.TextField { value: text.clone() } } }
+    if ev is .AlertText { text } { if s.sheet == .AskVault || s.sheet == .AskAnew || s.sheet == .AskLabel { s.fields[app.WORD] = ui.TextField { value: text.clone() } } }
     if ev is .OpenLink { link } { app.setup_link(mut s, link) }
     if ev is .DatePicked { slot, day } { app.day_picked(mut s, slot, day) }
     if ev is .OpenFile { path } { app.files_given(mut s, [path.clone()]) }

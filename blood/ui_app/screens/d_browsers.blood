@@ -17,7 +17,7 @@ pub struct Browsers {
 const SAFARI: u64 = 99
 const UPDATED: str = "extensionUpdated"
 
-fn in_settings(s: app.App) -> bool { s.screen == .Unlocked && s.path.len() > 0 && s.path[s.path.len() - 1] == .Settings }
+fn in_settings(s: app.App) -> bool { s.screen == .Unlocked && s.path.len() > 0 && s.path[s.path.len() - 1] is .System { page: .Preferences { section: .Fill } } }
 fn settings_visible(s: app.App) -> bool {
     (s.words.os == .Android || s.words.os == .Mac || s.words.os == .Ios) && s.window && in_settings(s) && s.open.there() && !s.big &&
         !s.in_flow() && s.sheet == .None && s.menu == 0 && s.items.rows.menu.is_none() &&
@@ -104,7 +104,9 @@ pub struct SettingsText {
 }
 
 pub fn settings_text_active(s: app.App) -> bool {
-    in_settings(s) || (s.screen == .Unlocked && !s.path.is_empty() && s.path[s.path.len() - 1] is .System { page: .Help { .. } })
+    if s.screen != .Unlocked || s.path.is_empty() { return false }
+    let top = s.path[s.path.len() - 1]
+    top == .Settings || top is .System { page: .Preferences { .. } } || top is .System { page: .Help { .. } }
 }
 
 /// A row: a title, a line under it that wraps, and what stands at its end.
@@ -144,7 +146,7 @@ fn autofill_row(s: app.App, mut v: ui.View<app.Msg>, title: str, detail: str, c:
 
 pub fn draw_autofill(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     let os = s.words.os
-    app.look.section(mut v, "autofill", s.t("AutoFill"), c) { mut v =>
+    app.look.section(mut v, "autofill", "", c) { mut v =>
         // The words are the button (VaultViews.swift 1815 to 1828).
         if os.apple() || os.phone() {
             autofill_row(s, mut v, s.t("Safari and apps"), s.words.with("Turn on Vulti in {0}.", [autofill_settings(s.words)]), c)
@@ -196,8 +198,10 @@ fn steps(s: app.App, n: u64) -> Vec<(str, StepDo)> {
             (s.t("Firefox removes a temporary add-on when it quits: load it again after a restart."), .Nothing)
         ]
     }
+    let page = s.words.with("Open {0}'s extensions page.", [b.name.clone()])
     [
-        (s.words.with("Open {0}'s extensions page.", [b.name.clone()]), .Page { label: s.t("Open Extensions") }), (s.t("Turn on Developer mode (top right of that page)."), .Nothing)
+        // On Linux a browser of Chromium's opens its new-tab page when another program gives it this address: the person types it.
+        if s.words.os == .Linux { ("$page ${b.page}", .Nothing) } else { (page, .Page { label: s.t("Open Extensions") }) }, (s.t("Turn on Developer mode (top right of that page)."), .Nothing)
         (s.t("Drag the Vulti Extension folder onto the page, or click Load unpacked and choose it."), .Folder { label: s.t("Show Folder") })
         (s.t("Pin Vulti: click the puzzle piece in the toolbar, then the pin beside Vulti."), .Nothing)
     ]

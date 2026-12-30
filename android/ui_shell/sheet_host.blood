@@ -4,7 +4,7 @@ namespace app
 
 /// Made on one of Java's threads; the one that draws makes a `Lying` of it.
 struct Made { sheet: app.fill.Sheet, folder: str }
-struct Lying { ticket: u64, sheet: app.fill.Sheet, view: ui.android.Surface<app.fill.Tap>, look: Showing, folder: str, wake: SheetWake = .Idle }
+struct Lying { ticket: u64, sheet: app.fill.Sheet, view: ui.android.Surface<app.fill.Tap>, look: Showing, folder: str, wake: SheetWake = .Idle, reader: Reader = Reader {} }
 @derive(Copy) struct Showing { edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0, said: bool = true, now: u64 = 0, layout_pending: bool = false }
 struct Tapped { sheet: app.fill.Sheet, look: Showing, taps: Vec<app.fill.Tap> }
 struct Errands { errand: app.fill.Errand, words: app.words.Words, folder: str }
@@ -218,6 +218,7 @@ fn sheet_turn(mut d: Lying, h: u64, ev: ui.engine.HostEvent, text: [u8]) -> u32 
             } else { d.sheet.over = .Some(.Nothing) }
         }
         d.look.said = true
+    } else if d.reader.heard(mut d.view, ev, !d.look.layout_pending) {
     } else {
         let scaled = ev.kind == ui.android.EV_TEXT_SCALE && d.sheet.scale_text(text)
         if sheet_route(mut d.view.inner.window, mut d.look, ev, text, scaled) {
@@ -241,6 +242,7 @@ fn sheet_turn(mut d: Lying, h: u64, ev: ui.engine.HostEvent, text: [u8]) -> u32 
         if said { d.view.inner.send_with(mut t, .Look, { mut x, move m, mut c => { let had = std.mem.replace(mut c, ui.Cmds.new<app.fill.Tap>()); c = sheet_heard(mut x, move m, move had) } }) }
         d.view.frame_with(t, h, sheet_picture)
         d.look.layout_pending = false
+        d.reader.stale = d.reader.on
         d.sheet = std.mem.replace(mut t.sheet, app.fill.Sheet.none())
     }
     if d.wake.request(woke, ev.kind == ui.engine.EV_TICK, d.sheet.waits()) {

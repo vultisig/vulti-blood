@@ -7,7 +7,7 @@ module.exports = ({ check, save, holdUp }) => {
   const at = (t, d, screen, most = 20000) => t.p.waitForFunction(([d, s]) => new RegExp('^(' + s + ')$').test(demo.all[d].said.screen), [d, screen], { timeout: most }).catch(async () => { throw Error(`never ${screen} on ${d}: ${(await t.dev(d, 'text')).slice(0, 400)}`) })
   const put = async (t, d, field, text) => { await t.click(d, field); await t.type(text) }
   /// Add vault, the set-up, its name twice.
-  async function begin(t, d, setup, name) { await t.click(d, 'Add vault'); await t.click(d, setup); await put(t, d, 'Vault name', name); await put(t, d, 'Vault name again', name); await t.click(d, 'Create vault') }
+  async function begin(t, d, setup, name) { await t.click(d, 'Add vault'); await t.click(d, setup); await t.click(d, 'Continue'); await put(t, d, 'Vault name', name); await put(t, d, 'Vault name again', name); await t.click(d, 'Create vault') }
   const shelf = t => t.p.evaluate(() => [...document.querySelectorAll('#shelf .what')].map(x => x.firstChild.textContent))
   /// Save to Files: a real download, of the bytes that are on the shelf.
   async function keep(t, d, button, name) {
@@ -40,15 +40,18 @@ module.exports = ({ check, save, holdUp }) => {
     check('the saved code was checked', true)
     if (!(await t.dev(o, 'open')) || !(await t.dev(o, 'text')).startsWith('unlocked')) await t.click(o, 'Saved on my other device')
     await at(t, start, 'unlocked'); await at(t, o, 'unlocked'); await first(t, start, 'hazel.example', o)
-    await t.click(start, 'Settings'); await t.click(start, 'Backup and export'); const file = await keep(t, start, 'Save encrypted backup', /backup/i); await t.until(start, 'Backup saved as')
+    await t.settings(start); await t.click(start, 'Backup and export'); const file = await keep(t, start, 'Save encrypted backup', /backup/i); await t.until(start, 'Backup saved as')
     await choose(t, start, 'Restore from backup', file); await t.p.waitForTimeout(2500); const said = (await t.dev(start, 'text')).slice(0, 900); check('a backup is read back into the open vault', /restored|nothing|already|added|0 /i.test(said) && !/not a Vulti backup|failed/i.test(said), said)
     await leave(t, start)
     await lock(t, start, o)
     // On the other device, which did not make it: by a drag from the shelf.
-    const li = t.p.locator('#shelf li', { hasText: key }).first(), screen = t.p.locator(`#${o} .screen`)
-    await li.evaluate(e => scrollBy(0, e.getBoundingClientRect().bottom - innerHeight + 10)); await t.p.waitForTimeout(500)
-    const from = await li.locator('.what').boundingBox(), to = await screen.boundingBox()
-    await t.p.mouse.move(from.x + 20, from.y + 10); await t.p.mouse.down(); await t.p.mouse.move(from.x + 40, from.y - 20, { steps: 4 }); await t.p.mouse.move(to.x + to.width / 2, to.y + to.height - 40, { steps: 8 }); await t.p.waitForTimeout(100); await t.p.mouse.up()
+    if (process.env.CHANNEL) await giveTo(t, o, key) // The driver for Firefox starts a drag and never drops, on any page: by the button there.
+    else {
+      const li = t.p.locator('#shelf li', { hasText: key }).first(), screen = t.p.locator(`#${o} .screen`)
+      await li.evaluate(e => scrollBy(0, e.getBoundingClientRect().bottom - innerHeight + 10)); await t.p.waitForTimeout(500)
+      const from = await li.locator('.what').boundingBox(), to = await screen.boundingBox()
+      await t.p.mouse.move(from.x + 20, from.y + 10); await t.p.mouse.down(); await t.p.mouse.move(from.x + 40, from.y - 20, { steps: 4 }); await t.p.mouse.move(to.x + to.width / 2, to.y + to.height - 40, { steps: 8 }); await t.p.waitForTimeout(100); await t.p.mouse.up()
+    }
     await at(t, o, 'emergencyopen'); await put(t, o, 'Passphrase', WORDS); await put(t, o, 'Vault name', 'Coded'); await t.click(o, 'Open')
     await at(t, o, 'unlocked|failed', 25000); check(`the ${o} alone opens it with the emergency code`, await t.dev(o, 'open') && await t.dev(o, 'entries') === 1, (await t.dev(o, 'text')).slice(0, 160))
   }
@@ -71,8 +74,8 @@ module.exports = ({ check, save, holdUp }) => {
     for (const d of [o, start]) { await t.click(d, 'Saved on my other device'); await at(t, d, 'unlocked') }
     await first(t, start, 'jade.example', o)
     // A new phone joins the vault that is there.
-    await t.p.click('#more'); await t.p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
-    await t.click(start, 'Settings'); await t.click(start, 'Add device'); await t.until(start, 'Scan with your other device'); await code(t, start); await t.p.waitForTimeout(500); await holdUp(t.p, o)
+    await t.p.click('#morephone'); await t.p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
+    await t.settings(start); await t.click(start, 'Devices and activity'); await t.click(start, 'Add device'); await t.until(start, 'Scan with your other device'); await code(t, start); await t.p.waitForTimeout(500); await holdUp(t.p, o)
     await t.until(start, 'Now scan with the new device'); await code(t, start); await t.p.waitForTimeout(500); await holdUp(t.p, 'phone2')
     for (const d of [start, o, 'phone2']) await at(t, d, 'unlocked', 30000)
     check(`Phone 2 joined it from the ${start}, and has the login`, await t.dev('phone2', 'entries') === 1)
@@ -82,7 +85,7 @@ module.exports = ({ check, save, holdUp }) => {
   }
   /// Three devices, and any two open it.
   const three = start => async t => {
-    await t.p.click('#more'); await t.p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
+    await t.p.click('#morephone'); await t.p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
     const rest = ['laptop', 'phone', 'phone2'].filter(d => d !== start)
     await begin(t, start, 'This computer and two phones', 'Trio')
     await at(t, start, 'setup2'); await code(t, start); await t.p.waitForTimeout(400); await holdUp(t.p, rest[0])
@@ -107,16 +110,12 @@ module.exports = ({ check, save, holdUp }) => {
       await t.until(d, 'Check both', 118000)
       const b = await keep(t, d, 'Save to Files', /^Picture.*\.png$/); await t.click(d, 'Check both')
       await choose(t, d, 'Choose image', a); await put(t, d, 'Passphrase', WORDS); await t.click(d, 'Check'); await t.until(d, 'Check your picture key', 25000)
-      await choose(t, d, 'Choose image', b); await at(t, d, 'keepbackup|unlocked', 40000); check(`on the ${d}: the code and the picture were saved and checked`, true)
+      await choose(t, d, 'Choose image', b); await at(t, d, 'seconddevice|keepbackup|unlocked', 40000); check(`on the ${d}: the code and the picture were saved and checked`, true)
       return [a, b]
     }
     await begin(t, start, 'This computer, a picture key', 'Solo'); await at(t, start, 'emergencyformtrue')
     const [a, b] = await keys(start, start === 'phone' ? 'Photos' : ''); await t.shot('shelf')
-    if (start === 'phone') {
-      await t.click(start, 'Back up automatically'); await p.waitForFunction(() => document.querySelectorAll('#shelf li').length === 3, null, { timeout: 15000 })
-      check('automatic backup: written on the shelf', /vulti/i.test((await shelf(t))[2]), (await shelf(t))[2])
-    }
-    let file = start === 'laptop' ? await keep(t, start, 'Save encrypted backup', /backup/i) : (await shelf(t))[2]
+    let file
     await at(t, start, 'seconddevice'); await t.click(start, 'Not now'); await at(t, start, 'unlocked'); await first(t, start, 'lotus.example')
     // By the code, then by the picture, as on every day.
     for (const [key, name] of [[a, 'code'], [b, 'picture']]) {
@@ -127,7 +126,14 @@ module.exports = ({ check, save, holdUp }) => {
       await put(t, start, 'Vault name', 'Solo'); await t.click(start, 'Open')
       await at(t, start, 'unlocked', 40000); check(`opened with the ${name}`, await t.dev(start, 'entries') === 1)
     }
-    if (start === 'laptop') { await t.click(start, 'Settings'); await t.click(start, 'Backup and export'); file = await keep(t, start, 'Save encrypted backup', /backup/i) }
+    // An empty vault is not asked for a backup any more: it is made in Settings, on the laptop by hand, on the phone automatically.
+    await t.settings(start); await t.click(start, 'Backup and export')
+    if (start === 'laptop') file = await keep(t, start, 'Save encrypted backup', /backup/i)
+    else {
+      const had = (await shelf(t)).length
+      await t.click(start, 'Back up automatically'); await p.waitForFunction(n => document.querySelectorAll('#shelf li').length > n, had, { timeout: 15000 })
+      file = (await shelf(t)).find(n => /vulti/i.test(n)); check('automatic backup: written on the shelf', !!file, file)
+    }
     // The device is lost: on the other one, from the backup and both keys. The laptop's by its code first, the phone's by its picture.
     const byCode = start === 'laptop'
     await giveTo(t, o, byCode ? a : b); await at(t, o, 'emergencyopen', 40000); if (byCode) await put(t, o, 'Passphrase', WORDS); await put(t, o, 'Vault name', 'Solo'); await t.click(o, 'Open')
@@ -147,5 +153,36 @@ module.exports = ({ check, save, holdUp }) => {
     await at(t, o, 'unlocked', 40000); await p.waitForTimeout(1500); check('the restored vault opens again with its new picture, and the login of the backup is in it', (await t.dev(o, 'text')).includes('lotus.example'), `${await t.dev(o, 'entries')} entries`)
     await first(t, o, 'nettle.example')
   }
-  return { withCode, withPicture, two, three, alone }
+  /// The app's own page (app.html), with no phone at all: one device and its two keys. Saved to the disk, the page loaded again, opened with each key as a file,
+  /// a backup, everything deleted, and the vault had back from the backup and the keys.
+  const kept = async t => {
+    const p = t.p, d = 'laptop', fs = require('fs')
+    const down = async (button, name) => { const w = p.waitForEvent('download', { timeout: 30000 }); await t.click(d, button); const g = await w, f = { name: g.suggestedFilename(), mimeType: 'image/png', buffer: fs.readFileSync(await g.path()) }; check(`${button}: ${f.name.replace(/\d{4}.*(?=\.)/, '…')} is downloaded`, name.test(f.name) && f.buffer.length > 500, `${f.buffer.length} bytes`); if (!/\.png$/.test(f.name)) f.mimeType = 'application/octet-stream'; return f }
+    const from = async (button, f) => { await t.click(d, button); const w = p.waitForEvent('filechooser'); await p.locator(`#${d} .chooser button`, { hasText: 'A file of yours' }).click(); await (await w).setFiles(f) }
+    const keys = async () => {
+      await put(t, d, 'Passphrase', WORDS); await put(t, d, 'Repeat passphrase', WORDS); await t.click(d, 'Make code'); const a = await down('Save to Files', /^Emergency code.*\.png$/); await t.click(d, 'Next')
+      await t.click(d, 'Coast picture 2'); await t.until(d, 'Check both', 118000); const b = await down('Save to Files', /^Picture.*\.png$/); await t.click(d, 'Check both')
+      await from('Choose image', a); await put(t, d, 'Passphrase', WORDS); await t.click(d, 'Check'); await t.until(d, 'Check your picture key', 25000); await from('Choose image', b); await at(t, d, 'seconddevice|keepbackup|unlocked', 40000)
+      return [a, b]
+    }
+    const open = async (f, code) => {
+      await t.click(d, 'Unlock'); await at(t, d, 'keyopen'); if (code) { await t.click(d, 'Lost your key'); await at(t, d, 'scanning') }
+      await from(code ? 'Choose image' : 'Choose your key', f); await at(t, d, 'emergencyopen', 40000); if (code) await put(t, d, 'Passphrase', WORDS); await put(t, d, 'Vault name', 'Solo'); await t.click(d, 'Open'); await at(t, d, 'unlocked', 40000)
+    }
+    check('no phone is on the page until it is asked for', !(await p.locator('#phone').isVisible()))
+    await begin(t, d, 'This computer, a picture key', 'Solo'); await at(t, d, 'emergencyformtrue'); let [a, b] = await keys()
+    await at(t, d, 'seconddevice'); await t.click(d, 'Not now'); await at(t, d, 'unlocked'); await save(t, d, 'lotus.example'); await p.waitForTimeout(1500)
+    await t.again(); check('loaded again: the vault is there, locked, with one device', await t.dev(d, 'vault') && !(await t.dev(d, 'open')) && !(await p.locator('#phone').isVisible()))
+    await open(b, false); check('the picture key opens it, from a file', await t.dev(d, 'entries') === 1 && (await t.dev(d, 'text')).includes('lotus.example'))
+    await save(t, d, 'mint.example'); await p.waitForTimeout(1500); await t.again(); await open(a, true); check('loaded again, the emergency code opens it, with what was added since', await t.dev(d, 'entries') === 2)
+    await t.settings(d); await t.click(d, 'Backup and export'); const file = await down('Save encrypted backup', /backup/i)
+    await p.click('#restart'); await p.click('#surely'); await p.waitForFunction(() => demo.ready && demo.all.laptop.said.screen && !demo.all.laptop.vault, null, { timeout: 30000 }); check('everything is deleted', true)
+    await t.click(d, 'Scan'); await at(t, d, 'scanning'); await from('Choose image', a); await at(t, d, 'emergencyopen', 40000); await put(t, d, 'Passphrase', WORDS); await put(t, d, 'Vault name', 'Solo'); await t.click(d, 'Open'); await at(t, d, 'restoreoffer', 25000)
+    // As the page gives it where only known kinds of files are handed out: in a ZIP.
+    const zipped = Buffer.from(await p.evaluate(async ([name, b]) => { const { zip } = await import(performance.getEntriesByType('resource').map(e => e.name).find(n => n.includes('/zip.js'))); return Array.from(zip(name, Uint8Array.from(atob(b), c => c.charCodeAt(0)))) }, [file.name, file.buffer.toString('base64')]))
+    await from('Choose backup', { name: file.name + '.zip', mimeType: 'application/zip', buffer: zipped }); await at(t, d, 'checkkey'); await from('Choose image', b); await at(t, d, 'emergencyformtrue', 40000); [a, b] = await keys(); await at(t, d, 'unlocked|keepbackup', 30000); await p.waitForTimeout(3000)
+    await t.until(d, 'mint.example', 20000); check('had back from the backup and both keys: both logins', await t.dev(d, 'entries') === 2)
+    await p.waitForTimeout(1500); await t.again(); await open(b, false); check('and it stays: loaded again, opened with its new picture key', await t.dev(d, 'entries') === 2)
+  }
+  return { withCode, withPicture, two, three, alone, kept }
 }

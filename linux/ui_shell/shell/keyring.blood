@@ -15,7 +15,7 @@ const QUICK: u64 = 10_000
 pub enum Found { Missing, Unavailable, There { bytes: Vec<u8> } }
 
 /// `app`: the attribute that keeps this app's items apart from the released app's.
-pub linear struct Ring { priv bus: dbus.bus.Bus, priv session: str, priv app: str, priv under: bool, priv key: [u8; 16] }
+pub linear struct Ring { priv bus: dbus.bus.Bus, priv session: str, priv app: str, priv under: bool, priv key: [u8; 16], priv person: u64, priv quiet: bool = false }
 
 pub fn open(at: linux_shell.ask.Buses, app: str) -> Option<Ring> needs { std.os.Libc, std.sys.Net, std.sys.Clock, std.sys.Random } {
     let b = linux_shell.ask.bus(at, .Session)?
@@ -28,12 +28,12 @@ pub fn open(at: linux_shell.ask.Buses, app: str) -> Option<Ring> needs { std.os.
             let s = if r.at(1) is .Some(v) { v.text() } else { "" }
             let well = if r.at(0) is .Some(v) { if v.plain() is .Bytes { b: theirs } { linux_shell.agreed.key(theirs, mine, mut key) } else { false } } else { false }
             if s.is_empty() || !well { b.close(); return .None }
-            return .Some(Ring { bus: move b, session: s, app: app.clone(), under: true, key })
+            return .Some(Ring { bus: move b, session: s, app: app.clone(), under: true, key, person: PERSON })
         }
         .Err(e) => if e.name() != "org.freedesktop.DBus.Error.NotSupported" { b.close(); return .None }
     }
     match move try b.call(linux_shell.ask.to(NAME, ROOT, "$SERVICE.OpenSession", [dbus.wire.text("plain"), dbus.wire.variant(dbus.wire.text(""))]), 25_000) {
-        .Ok(r) => { let s = if r.at(1) is .Some(v) { v.text() } else { "" }; if s.is_empty() { b.close(); .None } else { .Some(Ring { bus: move b, session: s, app: app.clone(), under: false, key }) } }
+        .Ok(r) => { let s = if r.at(1) is .Some(v) { v.text() } else { "" }; if s.is_empty() { b.close(); .None } else { .Some(Ring { bus: move b, session: s, app: app.clone(), under: false, key, person: PERSON }) } }
         .Err(_) => { b.close(); .None }
     }
 }
@@ -43,6 +43,9 @@ pub fn Ring.close(move r: Ring) needs { std.os.Libc } {
     bus.close()
 }
 
+/// From here on nobody is asked: what a locked keyring has cannot be read.
+pub fn Ring.quietly(mut r: Ring) { r.quiet = true }
+
 fn Ring.about(r: Ring, name: str) -> dbus.wire.Value { dbus.wire.words([("app", r.app.clone()), ("name", name.clone()), ("xdg:schema", "org.vulti.Desktop")]) }
 /// For a search the two of its own alone: a GNOME keyring that is locked finds NOTHING when it is asked for `xdg:schema` too, though the item is there
 /// (46.1, seen here).
@@ -51,9 +54,10 @@ fn Ring.wanted(r: Ring, name: str) -> dbus.wire.Value { dbus.wire.words([("app",
 /// Waits for what the keyring asks of the person, if it asks anything. False: they closed it.
 fn Ring.prompted(mut r: Ring, prompt: str) -> bool needs { std.os.Libc, std.sys.Net, std.sys.Clock } fails { dbus.bus.Fault } {
     if prompt.is_empty() || prompt == "/" { return true }
+    if r.quiet { return false }
     r.bus.listen("type='signal',interface='org.freedesktop.Secret.Prompt',member='Completed',path='$prompt'")?
     let _ = r.bus.call(linux_shell.ask.to(NAME, prompt, "org.freedesktop.Secret.Prompt.Prompt", [dbus.wire.text("")]), QUICK)?
-    let until = std.sys.Clock.now() + PERSON * 1_000_000
+    let until = std.sys.Clock.now() + r.person * 1_000_000
     while std.sys.Clock.now() < until {
         let .Some(m) = r.bus.next(1000)? else { continue }
         if m.path == prompt && m.member == "Completed" { return if m.at(0) is .Some(v) { v.yes() == .Some(false) } else { false } }

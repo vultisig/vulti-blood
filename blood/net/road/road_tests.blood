@@ -23,3 +23,32 @@ test "a session that ends wipes its frames themselves: a wipe that needs new mem
     forget(mut x)
     assert std.perf.heap_allocs() == before && x.got.len() == 0
 }
+
+test "on the wanted port the name is the name; on another the port goes with it, within 63 bytes and at a character's edge" {
+    assert known_as("Ana's Mac", 47823, 47823) == "Ana's Mac" && known_as("Ana's Mac", 5, 0) == "Ana's Mac"
+    assert known_as("Ana's Mac", 38215, 47823) == "Ana's Mac (38215)" && known_as("Ana's Mac", 38216, 47823) != known_as("Ana's Mac", 38215, 47823)
+    let long = "é".repeat(31)
+    let k = known_as(long, 38215, 47823)
+    assert k.len() == 62 && k == "${"é".repeat(27)} (38215)" && known_as(long, 47823, 47823) == long
+}
+
+test "who this device is, told late, ends the thread's rest: the ways by a relay would begin ten seconds later" {
+    // No server, no other way and no local network: this road has nothing to do, and rests.
+    provide { std.sys.Host, std.sys.Threads.Live, libtailcat.Trust.System, road.second.None, nearby.Nobody } {
+        let woken = std.sys.Poll.open()?
+        let mine = woken.waker(std.sys.WAKE_TOKEN)?
+        let r = Road.open(Options { name: "Test", tailcat: false, local: false, later: true }) catch { _ => { mine.release(); assert false; return } }
+        r.all.with_mutex({ mut s => s.wake.push_linear(move mine) })
+        let events: Vec<std.sys.PollEvent> = []
+        let quiet = if (try std.sys.Poll.wait(mut woken, mut events, .Some(100_000_000))) is .Ok(n) { n } else { 9 }
+        r.later().tell("an identity", "a key")
+        let told = if (try std.sys.Poll.wait(mut woken, mut events, .Some(100_000_000))) is .Ok(n) { n } else { 9 }
+        let has = r.all.with_mutex({ mut s => !s.o.later && s.identity == "an identity" && s.far.key == "a key" })
+        // Once: what a second one says is not taken.
+        r.later().tell("another", "")
+        let kept = r.all.with_mutex({ mut s => s.identity == "an identity" })
+        r.close()
+        let _ = try std.sys.Poll.close(mut woken)
+        assert quiet == 0 && told == 1 && has && kept
+    }
+}

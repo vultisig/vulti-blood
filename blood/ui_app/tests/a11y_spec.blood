@@ -103,8 +103,8 @@ pub const SPEC: [Want; 150] = [
     Want { screen: "Import codes", role: BUTTON, name: "Choose an export file", at: "ImportViews 169" },
     // settings and backup
     Want { screen: "Settings", role: HEADING, name: "Settings", at: "VaultViews 1979" },
-    Want { screen: "Settings", role: BUTTON, name: "Backup and export{}", at: "VaultViews 2000" },
-    Want { screen: "Settings", role: BUTTON, name: "Delete vault", at: "VaultViews 1937" },
+    Want { screen: "Settings", role: BUTTON, name: "Backup and export", at: "VaultViews 2000" },
+    Want { screen: "Settings, a co-signer", role: BUTTON, name: "Delete vault", at: "VaultViews 1937" },
     Want { screen: "Backup and export", role: HEADING, name: "Backup and export", at: "VaultViews 2022" },
     Want { screen: "Settings", role: BUTTON, name: "Sharing, {}", at: "VaultViews 1840" },
     Want { screen: "Sharing", role: HEADING, name: "Sharing", at: "VaultViews 2210" },

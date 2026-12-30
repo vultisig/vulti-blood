@@ -54,6 +54,8 @@ test "a folder brings the files in it, each with its folder; hidden ones, links 
 
 /// A disk whose system calls "Trip.tour" one file, and "Old.app" a plain folder. Of the rest it says nothing.
 layer Told(root: str): app.device.Disk needs { std.sys.Fs } {
+    fn checked_read(_name: str) -> Option<Option<Vec<u8>>> { .None }
+    fn checked_remove(_name: str) -> Option<bool> { .None }
     fn read(_name: str) -> Option<Vec<u8>> { .None }
     fn write(_name: str, _bytes: [u8]) -> bool { false }
     fn remove(_name: str) { }

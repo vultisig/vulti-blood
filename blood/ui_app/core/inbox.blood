@@ -26,7 +26,7 @@ fn mark_of(vault_bytes: [u8]) -> Vec<u8> { std.crypto.sha256(vault_bytes)[0..8].
 /// `itemHash`: an item's name on every device.
 pub fn hash_of(item: [u8]) -> str { std.enc.hex_str(std.crypto.sha256(item)[0..16]) }
 
-fn is_hash(s: str) -> bool {
+pub fn is_hash(s: str) -> bool {
     if s.len() != 32 { return false }
     let b: [u8] = s
     for c in b { if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) { return false } }
@@ -86,12 +86,7 @@ fn site_of(address: str) -> Option<str> {
 }
 
 /// `Items.title`
-fn title_of(it: vault.entry.Item) -> str {
-    let b = std.bytes.Bytes.with_capacity(mac.wire.room_of_item(it))
-    defer b.zeroize()
-    mac.wire.put_item(mut b, it)
-    try { let v = app.call.plain(1024, |mut out| mac.items.vb_mac_item_title(b, mut out))?; std.text.from_utf8_slice(v)? } catch { _ => "" }
-}
+fn title_of(it: vault.entry.Item) -> str { app.listing.title_of(it) }
 
 pub fn sealed_note(to: [u8], note: [u8]) -> Vec<u8> needs { key_shares.Vc } fails { app.call.Fault } { app.call.bytes(512 + 2 * note.len(), |mut out| mac.pairing.vb_mac_seal_unsynced_note(to, note, mut out))? }
 
@@ -108,8 +103,12 @@ fn peers_in(file: str) -> Vec<Vec<u8>> needs { app.device.Disk } {
 
 /// The texts of the list `key` in a file of ours; none when it does not read.
 fn texts_in(file: str, key: str) -> Vec<str> needs { app.device.Disk } {
+    if app.device.Disk.read(file) is .Some(b) { texts_of(b, key) } else { [] }
+}
+/// The hashes in what `DONE` holds, for a store that keeps them as text (core/released.blood).
+pub fn hashes_in(b: [u8]) -> Vec<str> { let out = texts_of(b, "done"); out.retain { h => is_hash(h) }; out }
+fn texts_of(b: [u8], key: str) -> Vec<str> {
     let out: Vec<str> = []
-    let .Some(b) = app.device.Disk.read(file) else { return out }
     let .Some(d) = key_shares.sjson.Doc.parse_text(b, key_shares.sjson.Limits {}) else { return out }
     let .Some(l) = d.root().get(key) else { return out }
     if !l.is_array() { return out }

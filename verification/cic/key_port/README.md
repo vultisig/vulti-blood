@@ -1,4 +1,13 @@
-# Emergency key admission and recovery
+# Emergency keys: four guards cut from the source, four decision models
+
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** Frames: `is_key_id` whole, and three guards cut from `blood/emergency/emergency.blood`, against constants and four size arms read from `emergency.rs`. Recovery: `select_id`, `signing`, `restore`, `open_id` and their tables, all written by hand in `stage.py`. Both files are pinned by SHA-256.
+- **Shows:** The cut guards accept exactly the stated IDs, lengths, formats and work factors. Each hand-written decision function meets its hand-written table.
+- **Assumes:** In the recovery group, that the function and the table, two writings by one author, say what the Rust and the Blood do. Epochs, point equality, authentication and validity are free inputs.
+- **Does not show:** Anything about `share_for`, `restore_pair` or `HiddenKey.open` beyond the order of quoted fragments; decoding, the AEAD, or the key material returned.
+<!-- scope:end -->
 
 Eight total Blood contracts discharge 119 goals across 100 paths, including 19 safety checks. The reference is [Vulti emergency.rs](https://github.com/vultisig/vulti/blob/3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8/crates/vulti-core/src/emergency.rs) at the [emergency harness](../../../harness-emergency/Cargo.toml) pin. [Staging](stage.py) reads that Git object and the [Blood module](../../../blood/emergency/emergency.blood) and checks [both file hashes](sources.sha256). It reads the Rust ID order, format constants, size formulas and work bounds independently of Blood's constants.
 
@@ -22,7 +31,7 @@ All four versions require a log₂ iteration count from 10 through 24 inclusive.
 
 ## Recovery decisions
 
-The [recovery certificate](evidence/key_recover.log) checks manually translated control flow. Staging checks the ordered fragments in both sources. It unfolds the two key IDs and represents the outcomes of cryptographic or map operations as shared Boolean inputs. The Rust postconditions and Blood decision functions are independently written.
+The [recovery certificate](evidence/key_recover.log) checks manually translated control flow. Staging checks the ordered fragments in both sources. It unfolds the two key IDs and represents the outcomes of cryptographic or map operations as shared Boolean inputs. In the recovery group both the decision functions and their postconditions are written by hand in stage.py; neither is cut from emergency.rs or emergency.blood.
 
 * `open_id` tries ID 4 before 5. Failed authentication allows another attempt. A malformed body after successful authentication ends the search (1). Two failed attempts give Decrypt (0). Success identifies the chosen ID.
 * `select_id` requires equal epochs and picks the first matching P-384 verification share. Zero represents EpochMismatch. `signing` checks the signing root for that same ID when both parties have one. Its outcomes are EpochMismatch (0), omit root (1), and include root (2).
@@ -32,7 +41,7 @@ These contracts assume common observations for point operations, successful inve
 
 ## Reproduction
 
-Use the [parent toolchain](../run.sh) from the checkout. Rebuilding requires the upstream Git objects in `$VULTI_RUST`, defaulting to `$HOME/Dev/Vulti/vulti`.
+Use the [parent toolchain](../run.sh) from the checkout. Rebuilding requires the upstream Git objects in `$VULTI_RUST`.
 
 ```sh
 verification/cic/key_port/run.sh "$BLOOD_BUILD_ROOT" .

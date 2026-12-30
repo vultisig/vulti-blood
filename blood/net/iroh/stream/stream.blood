@@ -9,6 +9,8 @@ pub struct Binding {
     priv stream: bquic.Stream
     priv finished: bool = false
     priv ended: bool = false
+    /// The other side has all, and the app was told.
+    priv arrived: bool = false
 }
 
 @derive(Copy, Eq)
@@ -26,11 +28,17 @@ pub fn Binding.failed(x: Binding) -> Step needs { std.sys.Clock } {
     .Failed
 }
 
+/// The other side wants no more of what we write (STOP_SENDING). It may go on speaking, and the app reads on; only its writes fail, as with iroh.
+fn Binding.unwanted(x: Binding) -> Step needs { std.sys.Clock } {
+    x.pump.sever(x.id)
+    .Blocked
+}
+
 /// A short write leaves the suffix charged to this stream. Retry until
 /// zero progress, then wait for a Writable event on this same stream.
 pub fn Binding.send(x: Binding, mut c: bquic.Connection, batch: iroh_node.Dispatch) -> Step needs { std.sys.Clock } {
     if x.finished || batch.ticket() != x.id || !x.pump.current(batch) { return .Stale }
-    let sent = c.write(x.stream, batch.data) catch { _ => return x.failed() }
+    let sent = c.write(x.stream, batch.data) catch { bquic.StreamStopped { .. } => return x.unwanted(), _ => return x.failed() }
     if sent > batch.data.len() { return x.failed() }
     if !x.pump.complete(batch, sent) { return .Stale }
     if sent == 0 { .Blocked } else { .Progress }
@@ -38,7 +46,7 @@ pub fn Binding.send(x: Binding, mut c: bquic.Connection, batch: iroh_node.Dispat
 
 pub fn Binding.writable(x: Binding, mut c: bquic.Connection) -> Step needs { std.sys.Clock } {
     if x.finished || !x.id.ready() { return .Stale }
-    let room = c.writable(x.stream) catch { _ => return x.failed() }
+    let room = c.writable(x.stream) catch { bquic.StreamStopped { .. } => return x.unwanted(), _ => return x.failed() }
     if room == 0 { return .Blocked }
     if x.pump.writable(x.id) { .Progress } else { .Stale }
 }
@@ -77,7 +85,14 @@ pub fn Binding.readable(mut x: Binding, mut c: bquic.Connection, quantum: u64) -
 
 /// One table per connection, owned by the event loop. A stream identifier
 /// is meaningful only on that connection. Tickets select outgoing work.
-priv struct Route { binding: Binding, readable: bool = false, direct: Option<bool> = .None }
+priv struct Route {
+    binding: Binding
+    readable: bool = false
+    direct: Option<bool> = .None
+    /// What had come when the connection closed and the app has no room for yet, and whether the stream had ended properly.
+    rest: std.bytes.Bytes = std.bytes.Bytes.new()
+    fin: bool = false
+}
 
 pub struct Routes {
     priv pump: iroh_node.Pump
@@ -97,7 +112,7 @@ pub fn Routes.bind(mut r: Routes, id: iroh_node.Ticket, stream: bquic.Stream) ->
     true
 }
 
-fn Routes.empty(r: Routes) -> bool { r.entries.is_empty() }
+pub fn Routes.empty(r: Routes) -> bool { r.entries.is_empty() }
 
 pub fn Routes.has(r: Routes, id: iroh_node.Ticket) -> bool {
     for entry in r.entries { if entry.binding.id == id { return true } }
@@ -140,7 +155,7 @@ pub fn Routes.event(mut r: Routes, mut c: bquic.Connection, event: bquic.Event) 
             }
         },
         .Closed { .. } => {
-            r.retire()
+            r.keep_rest(mut c)
             return true
         },
         _ => {},
@@ -148,9 +163,59 @@ pub fn Routes.event(mut r: Routes, mut c: bquic.Connection, event: bquic.Event) 
     false
 }
 
+/// The connection has closed and may be gone at any time. Takes what had come, which the app may still read, as with iroh: the other side
+/// closes as soon as it knows that we have everything.
+priv fn Routes.keep_rest(mut r: Routes, mut c: bquic.Connection) needs { std.sys.Clock } {
+    if r.closed { return }
+    r.closed = true
+    for entry in mut r.entries {
+        while !entry.binding.ended && !entry.fin {
+            let got = c.read(entry.binding.stream, mut entry.rest, 1_048_576) catch { _ => break }
+            entry.fin = got.fin
+            if got.len == 0 { break }
+        }
+        r.pump.sever(entry.binding.id)
+    }
+    r.drain()
+}
+
+/// Whether the connection has closed. Then only `drain` and `sweep` have something to do, until `empty`.
+pub fn Routes.is_closed(r: Routes) -> bool { r.closed }
+
+/// Gives the app what was left when the connection closed, as it has room, and then the end.
+pub fn Routes.drain(mut r: Routes) needs { std.sys.Clock } {
+    if !r.closed { return }
+    for entry in mut r.entries {
+        if entry.binding.ended { continue }
+        while !entry.rest.is_empty() {
+            let n = std.num.min<u64>(r.pump.receive_room(entry.binding.id, 0) ?? 0, entry.rest.len())
+            if n == 0 { break }
+            if r.pump.receive(entry.binding.id, entry.rest.view_of()[..n], 0) != .Accepted { break }
+            entry.rest.consume(n)
+        }
+        if !entry.rest.is_empty() { continue }
+        entry.binding.ended = true
+        if entry.fin { let _ = r.pump.eof(entry.binding.id) } else { r.pump.cut(entry.binding.id) }
+    }
+}
+
+/// Tells whoever waits in `finish` that the other side has everything. An acknowledgment makes no event, so each turn looks.
+priv fn Routes.settle(mut r: Routes, c: bquic.Connection) needs { std.sys.Clock } {
+    for entry in mut r.entries {
+        if !entry.binding.finished || entry.binding.arrived || !c.has_arrived(entry.binding.stream) { continue }
+        entry.binding.arrived = true
+        r.pump.arrived(entry.binding.id)
+    }
+}
+
 /// Advance at most one quantum per call. A full lane stays eligible for
 /// the next consumer wake while other readable streams still get a turn.
 pub fn Routes.input(mut r: Routes, mut c: bquic.Connection, quantum: u64) -> Step needs { std.sys.Clock } {
+    if r.closed {
+        r.drain()
+        return .Blocked
+    }
+    r.settle(c)
     let count = r.entries.len()
     let result = Step.Blocked
     for turn in 0..count {

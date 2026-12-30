@@ -128,6 +128,34 @@ test "an open device and a locked one that stay connected: what is saved and cha
     } catch { e => why(e) } }
 }
 
+test "a package that waits for Get goes with an unlock: Get after it finds what the vault has, and not what it had" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        app.adding_tests.lock(mut t.b, t.wire)
+        change(mut t.a, "elm.example", T0 + 10)
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        // It is there, and nobody asks Get on B before its unlock.
+        assert provide { app.device.Memory(t.b.f) } { app.device.Disk.read(app.beside.PACKAGE).is_some() }
+        t.a.w.send(.Lock)
+        t.rounds(3)
+        assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
+        provide { app.device.Memory(t.b.f), app.device.Guarded(t.b.k) } { assert try {
+            let k = 0u64
+            for i in 0..t.b.w.s.open.contents.entries.len() { if t.b.w.s.open.contents.entries[i].host == "elm.example" { k = i } }
+            let e = t.b.w.s.open.contents.entries[k].clone()
+            e.password = "Test-2!newer"
+            t.b.w.s.open.save(e, T0 + 100)?
+            true
+        } catch { app.call.Fault { .. } => false } }
+        t.b.w.s.fill()
+        t.rounds(3)
+        app.adding_tests.lock(mut t.b, t.wire)
+        assert get(mut t.b, "elm.example", t.wire) == "x Test-2!newer"
+        t.end()
+    } catch { e => why(e) } }
+}
+
 test "two locked devices carry each other's saves and records; the one that unlocks first brings the vault both" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = Three.new(3, true)?
@@ -242,7 +270,7 @@ test "what changed elsewhere is on the locked home: counted, listed after one ch
         // The test's system has no clock's words.
         assert t.b.w.s.sharing.auto.synced_at > T0 && t.b.w.s.sharing.auto.synced_way == "local"
         t.b.w.s.sharing.auto.synced_said = "10:24"
-        assert news(t.b) == 2 && app.screens_tests.has(t.b.seen(), "AXButton Inbox, 2 pending") && t.b.seen().contains("AXStaticText Synced 10:24 (local)")
+        assert news(t.b) == 2 && app.screens_tests.has(t.b.seen(), "AXButton Inbox, 2 pending") && !t.b.seen().contains("AXStaticText Synced 10:24 (local)")
         // Its settings say so on the open one.
         assert t.a.w.s.sharing.connected == [("Phone B", "local")]
         assert t.b.w.press("Inbox, 2 pending") == ""
@@ -408,6 +436,15 @@ test "where the devices are: said at an unlock and in a session's first message,
     } catch { e => why(e) } }
 }
 
+test "an address of iroh's alone is one, for the wasm app and an Apple device whose tailcat is not up have no other" {
+    let long = "tc${"x".repeat(598)}"
+    for iroh in [true, false] {
+        for good in ["tcA", long.clone()] { assert app.addresses.counts(good, iroh) }
+        for bad in ["", "ab", "xvn1", "Vn1", "${long}x"] { assert !app.addresses.counts(bad, iroh) }
+        assert app.addresses.counts("vn${"ab".repeat(32)},https://relay.example/", iroh) == iroh
+    }
+}
+
 test "addresses: a newer one wins, an older one or one without a time does not, none of this device's own, and nothing that is no address" {
     let m = try { app.link.read(std.bytes.of_str("{\"tcs\":{\"1\":\"tcOne\",\"2\":\"tcTwo\",\"3\":\"http://x\",\"9\":\"tcNine\"},\"tcs_at\":{\"1\":50,\"2\":-1,\"3\":7}}"))? } catch { app.call.Fault { .. } => { assert false; return } }
     let b = app.addresses.read(m)
@@ -426,13 +463,20 @@ test "addresses: a newer one wins, an older one or one without a time does not, 
     assert mine.set(1, "tcNew", 0, 10) && mine.stamp(1) == 52 && !mine.set(1, "tcNew", 0, 99) && !mine.set(1, "x", 0, 99) && mine.set(1, "tcNew", 60, 99) && mine.stamp(1) == 60
 }
 
-test "addresses: a released device's comes with an iroh one inside it and goes on whole; an iroh one alone is none, and undoes nothing" {
+test "addresses: a released device's comes with an iroh one inside it and goes on whole; an iroh one alone counts too, by the same times, and in an app without iroh undoes nothing" {
     let both = "tcpGFwWCB7TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E2J2bmN2bng"
     let b = app.addresses.Book {}
     assert b.set(2, both, 50, 60) && b.fields(0) == ("{\"2\":\"$both\"}", .Some("{\"2\":50}"))
-    assert !b.set(2, "vn197f6b23e16c8532c6abc838facd5ea7,https://relay.example./", 70, 80) && b.of(2) == .Some(both.clone()) && b.stamp(2) == 50
+    let alone = "vn197f6b23e16c8532c6abc838facd5ea7,https://relay.example./"
+    assert !b.hear(app.addresses.Book { tcs: [(2, alone.clone())], at: [(2, 49)] }, 1, [(2, [2])]) && b.of(2) == .Some(both.clone()) && b.stamp(2) == 50
     let m = try { app.link.read(std.bytes.of_str("{\"tcs\":{\"1\":\"vn00,http://x/\",\"2\":\"$both\"}}"))? } catch { app.call.Fault { .. } => { assert false; return } }
-    assert app.addresses.read(m).tcs == [(2u8, both)]
+    if app.HAS_IROH {
+        assert b.set(2, alone, 70, 80) && b.of(2) == .Some(alone.clone()) && b.stamp(2) == 70
+        assert app.addresses.read(m).tcs == [(1u8, "vn00,http://x/"), (2u8, both)]
+    } else {
+        assert !b.set(2, alone, 70, 80) && b.of(2) == .Some(both.clone()) && b.stamp(2) == 50
+        assert app.addresses.read(m).tcs == [(2u8, both)]
+    }
 }
 
 test "a disk with no room: a copy that was not written is offered again; a save the vault did not take stays where it was made" {

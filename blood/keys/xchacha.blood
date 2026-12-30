@@ -159,6 +159,7 @@ pub fn hkdf(salt: [u8], ikm: [u8], info: [u8], mut okm: [u8]) fails { Error } {
 /// The 32 bytes of a key: `hkdf32` of vault3.rs, the keys of seal.rs,
 /// quick.rs.
 pub fn hkdf32(salt: [u8], ikm: [u8], info: [u8], mut key: [u8; 32]) {
-    // 32 bytes is a valid length: nothing can fail.
-    try { hkdf(salt, ikm, info, mut key)? } catch { _ => {} }
+    // 32 bytes is a valid length: nothing can fail. Were it to, the key would be
+    // zeros: stop, as the Rust does (`expect`).
+    try { hkdf(salt, ikm, info, mut key)? } catch { _ => { assert false } }
 }

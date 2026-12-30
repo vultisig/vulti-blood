@@ -1,6 +1,6 @@
 #!/bin/bash
 # runner.sh PROGRAMS STEP      on a real Windows, in Git Bash: one of the checks of reports/windows/needs-windows.md. PROGRAMS: runner-build.sh's folder.
-#   keys | port | door | accounts | pictures | web | walk | installer | browsers | fill | never | toolkit | fault | window     what each says is in its lines
+#   keys | port | door | accounts | pictures | web | walk | installer | msi | browsers | fill | never | toolkit | fault | window     what each says is in its lines
 #   rust                       builds the released app's crates here (mac/differential), for the two below
 #   cases                      the core's cases, 24 groups, two seeds, answered by the Rust of this machine. They are piped, never written to a file.
 #   speed                      the app's calls, Blood beside the Rust
@@ -19,6 +19,7 @@ web) bash "$here/web.sh" "$p" 2>&1 | tee "$t/said"; r=$?; say "a page of the web
 walk) bash "$root/blood/ui_app/walk.sh" "$p/vulti.exe" "$t/walk" > "$t/said" 2>&1; r=$?; cat "$t/said"; say "walk: $(head -1 "$t/said")"
     [ $r = 0 ] && grep -q ', 0 did not' "$t/said" || { grep -L '^ok ' "$t"/walk/log/*.txt | head -3 | xargs -r head -20; exit 1; } ;;
 installer) NATIVE=1 SIGNS="$p/signs.exe" bash "$here/installer.sh" "$p/setup-0.0.1.exe" "$p/setup-0.0.2.exe" | tee "$t/said"; r=$?; say "installer: $(tail -1 "$t/said")"; exit $r ;;
+msi) NATIVE=1 bash "$here/msi.sh" "$p/setup-0.0.1.msi" "$p/setup-0.0.2.msi" "$p/setup-0.0.2.exe" | tee "$t/said"; r=$?; say "the MSI: $(tail -1 "$t/said")"; exit $r ;;
 browsers) bash "$here/browsers.sh" "$p" | tee "$t/said"; r=$?; say "the browsers: $(tail -1 "$t/said")"; exit $r ;;
 fill) bash "$here/fill.sh" "$p" | tee "$t/said"; r=$?; say "a login filled by the app itself: $(tail -1 "$t/said")"; exit $r ;;
 never) bash "$here/never.sh" "$p" 2>&1 | tee "$t/said"; r=${PIPESTATUS[0]}; say "a disk that never answers: $(tail -1 "$t/said")"; exit $r ;;
@@ -27,7 +28,15 @@ fault) bad=0; D=$(cygpath -u "$LOCALAPPDATA")/CrashDumps Q=$(cygpath -u "$ALLUSE
     # This machine is told to keep a dump of every program that fails; the control shows that it does.
     MSYS2_ARG_CONV_EXCL='*' reg add "$k" /v DumpType /t REG_DWORD /d 2 /f > /dev/null; there() { find "$D" "$Q" "$U" -iname "*$1.exe*" 2>/dev/null | wc -l; }
     for x in n u a; do for e in fault-control fault; do b=$(there $e); r=$("$p/$e.exe" "!$x" 2>&1 | tr -d "\r"); for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do [ "$(there $e)" = "$b" ] || break; sleep 1; done; n=$(($(there $e) - b)); say "fault $x, $e: exit $r, $n new files of Windows' error reporting"
-        if [ $e = fault ]; then [ $n = 0 ] || bad=1; elif [ $n = 0 ]; then say "  the control left nothing: this fault proves nothing"; [ $x = a ] || bad=1; fi; done; done; MSYS2_ARG_CONV_EXCL='*' reg delete "$k" /f > /dev/null; exit $bad ;;
+        if [ $e = fault ]; then [ $n = 0 ] || bad=1; elif [ $n = 0 ]; then say "  the control left nothing: this fault proves nothing"; [ $x = a ] || bad=1; fi; done; done
+    # What a trap says does not reach whoever keeps standard error.
+    "$p/fault-control.exe" q 2> "$t/loud" > /dev/null; "$p/fault.exe" q 2> "$t/still" > /dev/null; say "last words: the control's $(wc -c < "$t/loud") bytes, ours $(wc -c < "$t/still")"; [ -s "$t/loud" ] && [ ! -s "$t/still" ] || bad=1
+    # The programs that ship, struck from outside while they run.
+    mkdir "$t/w"; printf 'hold\t60\nend\n' > "$t/w/s.txt"
+    for e in fault-control vulti-mcp vulti-native-host vulti; do
+        case $e in fault-control) set -- "$p/$e.exe" w;; vulti) set -- "$p/$e.exe" walk "$(cygpath -m "$t/w")" "$(cygpath -m "$t/w/s.txt")";; *) set -- "$p/helpers/$e.exe";; esac
+        b=$(there $e); r=$("$p/strike.exe" "$@" 2>&1 | tr -d '\r'); for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do [ "$(there $e)" = "$b" ] || break; sleep 1; done; n=$(($(there $e) - b)); say "struck, $e: exit $r, $n new files of Windows' error reporting"
+        [ "$r" = c0000005 ] || bad=1; if [ $e = fault-control ]; then [ $n != 0 ] || bad=1; else [ $n = 0 ] || bad=1; fi; done; MSYS2_ARG_CONV_EXCL='*' reg delete "$k" /f > /dev/null; exit $bad ;;
 window) (cd "$t" && "$p/vulti.exe" plain x.png; "$p/vulti.exe" window w > w.txt 2>&1 & echo $! > pid; sleep 15; powershell -NoProfile -File "$(cygpath -w "$here/picture.ps1")" "$(cygpath -w "$t/window.png")" | tr -d '\r' | tee colours; kill "$(cat pid)"; head -20 w.txt); mkdir -p "$p/pictures"; cp "$t/window.png" "$p/pictures/"; say "window: $(cat "$t/colours")"; [ "$(cut -d' ' -f1 "$t/colours")" -gt 200 ] ;;
 rust) rust build --release --locked ;;
 cases) gen=$R/release/vb-mac-cases.exe; export gen p

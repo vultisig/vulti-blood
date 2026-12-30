@@ -1,0 +1,76 @@
+# The Android app (2026-12-30)
+
+Branch `vulti-wip/android-production`; what is said here holds there, on main only once the gate has taken it. Toolkit: `vulti/ui-android-0.0.27` and
+`vulti/ui-android-0.0.25` of vultisig/blood. The second list holds at cebfb36b1 of the branch, with toolkit d8f45f35. Run on Linux x86-64 and on an Android 14 emulator (x86-64, software keystore). **No phone was used.**
+
+## Mended
+
+Each has a test. It was red before the mend, but for the crash and the screen reader, where the emulator showed the fault.
+
+| What | Shown by |
+|---|---|
+| The app ended itself after each AutoFill on Android 14 | `tests/once.sh`; emulator |
+| A screen reader found nothing | `tests/reader.sh` 4 of 4; emulator: names, roles and places of every control of Home, Open with your key and Emergency key; what a secret field holds is not in the tree, shown or not |
+| Under a chooser of Android's the open vault never locked | `tests/background.sh` 12 of 12: it locks once its idle time is over; leaving still locks at once |
+| A page that comes by itself (the passphrase after a code was picked) had no keyboard: the toolkit lost the focus | toolkit tests of Android 84 of 84; emulator |
+| A passphrase field was taken for the search field (every platform) | `ring_tests.blood`; shared suite 785 of 785 (before the changes of the orbit and of Back) |
+| A secret field took a tap only on its line of text | `secret_target_tests.blood` |
+| A picture that Android could not read was unpacked by us on the thread that draws, up to 32 million points | `picture_refused_tests.blood`; a good one of 32 million points (101 KB) on the emulator: 317 MB at most, no crash |
+| A crash left Android's report with registers and memory | emulator: the app as given out 0 reports and 0 lines after SIGSEGV and SIGABRT; the debug build, to compare, 2 reports and 75 lines after SIGSEGV |
+| Four threads woke some 40 times a second each while the app was locked and out of sight | a small program on Linux: 500 wakings in 10 s before, 0 after; emulator: the four threads 40 a second before, 0 after, the app's processor time 8% before, 2.7% after |
+| The orbit stood still where a frame takes 150 ms or more, and the app drew without end | `orbit_slow_tests.blood`; emulator: 54 frames and going before, 18 and then none after; it also turns when the app comes back to the front, a quarter turn of the inner ring. The owner's Pixel showed no orbit in the build before this; not yet seen there with it |
+| Of every list and file page a screen reader was told the + alone | `tests/reader-app.sh`: all 85 screens against what a Mac's reader is told, 6 of 6 |
+| Android's Back did nothing in Get, and left the app from the pages of Home's vault picker | `get_back_tests.blood`, `tests/back.sh` 15 of 15 |
+| Check scripts had fallen behind the sources | they run |
+
+Later the same day:
+
+| What | Shown by |
+|---|---|
+| All images of the window shared 16 MiB, and three copies of it: the second large photo of an item "could not be opened" | toolkit: `vulkan_android_test` part `images`; app: `pictures_tests.blood` 8 of 8. Now 64 MiB at most, one copy; what is released is wiped; a phone keeps the photos beside the one that is looked at |
+| "Save image" of the released app was missing beside "Save to Files" | `images_tests.blood`; emulator: the code's image is in Pictures |
+| The page of the picture key began at the top, not in the middle | the same test; emulator |
+| Over a vault whose quick key is gone another one was made, and no name found the vault | `tests/keys.sh` 6 of 6 (a keystore made up on the JDK) |
+| An update that finds neither vault nor keys looked like a new phone | the app's own test (`own_keys_tests.blood`); emulator: an updated copy without a vault starts as before |
+| The search for other devices was asked ten times a second whether it had news | `tests/nearby.sh` on API 31 and 34; **wakings not counted yet** |
+| iroh was not in the Android app | it is, its key sealed as tailcat's (`tests/network.sh` 14 of 14); **no connection made by it yet** |
+
+## The packaging
+
+The release session's: `android.md` beside this. The manifest here has the released app's backup rules, right-to-left, own names for AutoFill, passkeys and the
+share sheet, no claim of `otpauth:` and no verified link (decision 73).
+
+The package for people was made once by `release/build.sh android` with the pinned tools: org.vulti.blood 26.46 (4421), unsigned, APK 13,870,917 bytes
+(SHA-256 `5dbfecd3…f699`), bundle 8,010,618 bytes (`88ee2b69…8c19`); the check looks for 52 needles and finds none. It is installed nowhere.
+
+## Blood 0.0.27
+
+The one compiler, built here by the fork's recipe, has the announced hash (`eb60a19b…f538f`). The app is built with it for arm64 and x86-64, and the x86-64 one runs
+on the emulator. All scripts of `tests/` and Wear's: 54 runs, 54 green.
+
+## Not done, or not shown
+
+- **A new vault to its end on the emulator.** Hiding the key in a picture takes 74 s of processor time on this machine and most of an hour in the emulator, which
+  has no hardware help here. Lock, unlock, a login and AutoFill with a vault that the app itself made have not been seen. Two tries ended while it hid the key: the
+  second in the emulator's own Vulkan library, the first left no trace.
+- Pairing, backup and emergency kit with the released app, both ways: begun. 26.9 was built from its tag (debug and `profile`) and runs beside ours on the
+  emulator with the network cut; no vault has moved yet. Two Blood devices joining on Android 14.
+- Typing by voice or a switch into a field (`SET_TEXT`), and TalkBack itself (the emulator has none).
+- Features: most rows of `reports/ledger.md` still say part.
+- The look beside the Mac app, by pictures.
+
+## What needs a real arm64 phone (Android 12 or later; 14 for passkeys), with a test vault
+
+A test build that can be debugged. Between installing and the first start: `adb shell run-as <id> sh -c 'mkdir -p no_backup; touch no_backup/local-only'`, or the app asks
+the public relays (step 6 on mobile data needs them: the owner's word first).
+
+1. **Keystore.** Make a vault; Settings must not say "software key". Restart the phone; Get with the fingerprint. Remove the screen lock; the app must say that the quick key is gone and make another after a lock is set again.
+2. **Fingerprint and face.** Get, cancel once, fail three times, then the phone's PIN.
+3. **AutoFill** in Chrome (set as a third-party service) and in one app: fill, save, a second login, a code; the app must stay open.
+4. **Passkeys** at webauthn.io: make one, sign in, sign in while the vault is locked.
+5. **Camera.** Scan a code of another device at arm's length and in dim light; take a photo for a login; refuse the camera, then allow it in Settings.
+6. **Two phones.** Pair on one Wi-Fi; sync; one on mobile data.
+7. **Leaving.** Open the vault, press Home: locked on return. Open the photo chooser and wait 16 minutes: locked on return. The list of recent apps shows no content.
+8. **TalkBack.** On; open the vault without looking; the passphrase is said as dots.
+9. **Speed.** Cold start, opening 1,000 logins, scrolling them; frames by `adb shell dumpsys gfxinfo <id>`; the battery after a night with the app in the background.
+10. **Update.** Install a build with a higher number over it; the vault opens.
