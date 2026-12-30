@@ -80,6 +80,12 @@ ANDROID_BUILD_TOOLS_SHA256=5d9ac77fb6ff43d9da518a337b4fcf8f9097113df531d99ccefe8
 # NDK r29 (29.0.14206865): what Blood links the phone's library with
 ANDROID_NDK_URL=https://dl.google.com/android/repository/android-ndk-r29-linux.zip
 ANDROID_NDK_SHA256=4abbbcdc842f3d4879206e9695d52709603e52dd68d3c1fff04b3b5e7a308ecf
+# The C compiler for Android IS the NDK's own clang (decided by the coordinator, 2026-12-30): BLOOD_CC is unset there, not clang-18; the Blood code is by
+# libLLVM 20.1 as everywhere. release/android.sh refuses another NDK or another clang. Expected core objects with it: android-x64 b334a87c206cd99e,
+# android-arm64 4c430d8e53ee0e55 (the targets session's report). The clang is toolchains/llvm/prebuilt/linux-x86_64/bin/clang-21, 21.0.0, build 13989888.
+ANDROID_NDK_VERSION=29.0.14206865
+ANDROID_NDK_CLANG=toolchains/llvm/prebuilt/linux-x86_64/bin/clang-21
+ANDROID_NDK_CLANG_SHA256=d326ed4fc4f71e5315b9ce388fc23ec792f81652ca7b29e66294de6ed2520844
 # bundletool, the project's own release jar: github.com/google/bundletool. The sum is of the file that URL gave on 2026-12-30; no second source was at hand.
 BUNDLETOOL=1.18.3
 BUNDLETOOL_URL=https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
