@@ -326,5 +326,10 @@ start-up time; that no crash report is written (decision 63) by a forced trap.
 
 ## Run after this file was first written
 
-`blood test app` in the iPhone workspace (simulator form) and `blood check app --target ios-arm64` on the `VB_ENCLAVE=1`
-workspace were started and had not ended when this was committed (18 minutes, three jobs). Their result is added here when they end.
+Both on workspaces assembled from `c513f7a1`, compiler 0.0.25, std store of fork `cf3bd4f7`, three jobs, 4 cores.
+
+- `blood test app` in the iPhone workspace (simulator form, the 60 tests of `ios/ui_shell` among the app's): **no result**. It
+  was stopped by its limit after 40 minutes (108 minutes of processor time) having printed nothing. Neither passed nor failed
+  here. `ios/ui_shell/README.md` gives no duration for it.
+- `blood check app` in the workspace assembled with `VB_ENCLAVE=1` (the device form of finding 2): **ok**, 1 min 52 s, nothing
+  rejected. So the device form type-checks on Linux. It was not compiled for `ios-arm64`, linked or run, and it has no tests.
