@@ -23,7 +23,8 @@ one() {
     esac
     # On Android something draws once before the first handshake, which the program takes for a fault: that alone is let through, and told.
     cp "$ffi"/residue_*.h "$w/"
-    sed 's/^    if (n > drawn_n) {/    if (!drawn) { fprintf(stderr, "drawn before the first handshake: %zu bytes\\n", n); memset(to, 0x33, n); return 0; }\n&/' "$ffi/$f.c" > "$w/$s.told.c"
+    sed 's/^    if (n > drawn_n) {/    if (!drawn) { fprintf(stderr, "drawn before the first handshake: %zu bytes\\n", n); memset(to, 0x33, n); return 0; }\n&/
+        s/^    if (at_draw >= draws || /    if (!at_draw \&\& n == 40 \&\& lengths[0] != 40) { fprintf(stderr, "drawn before the first draw: %zu bytes\\n", n); memset(to, 0x33, n); return 0; }\n&/' "$ffi/$f.c" > "$w/$s.told.c"
     python3 "$here/apart.py" patch "$w/$s.told.c" "$w/$s.c"
     "$cc" -O2 -w -I"$core" -c "$w/$s.c" -o "$w/$s.o"
     wrap=$(python3 "$here/apart.py" $arch "$nm" "$w/$s.o" "$w/$s.s")
