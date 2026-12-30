@@ -415,7 +415,7 @@ android	44	built	part	reports/android/ui-plan.md	unlocking with the emergency co
 android	44	linux	part	reports/android/ui-plan.md	unlocking with the emergency code, the list, scrolling it, a login's page	list seen and scrolled; letter grid not named on the emulator
 android	59	built	part	reports/android/ui-plan.md	unlocking with the emergency code, the list, scrolling it, a login's page	a login's page seen on the emulator
 android	59	linux	part	reports/android/ui-plan.md	unlocking with the emergency code, the list, scrolling it, a login's page	a login's page seen on the emulator
-mac	65	built	part	blood/ui_app/screens/list.blood	menu_item(mut v, "none", s.t("No label"), s.label.is_empty()	no label of one's own can be given
+mac	65	built	yes	blood/ui_app/screens/menus.blood	out.push(line_of_menu("own", s.t("Your own…"), .OwnLabel	the list, and "Your own…" with its box (screens/entry.blood, AskLabel)
 mac	62	built	part	blood/ui_app/screens/list.blood	if e.retired_at != 0 { said.push(	the list row says 'Retired' to a screen reader, shows no tag
 mac	20	built	yes	blood/ui_app/tests/camera_tests.blood	test "why there is no picture: not allowed, with the way to the settings	camera stubbed on Linux
 mac	4	built	yes	blood/ui_app/tests/camera_tests.blood	test "a key's check has the camera on a page of its own	camera stubbed on Linux
@@ -940,7 +940,7 @@ ios	218	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds
 ios	219	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds, starts, and both scripts run to their end	shared screens in the simulator build; this row not seen
 ios	1	linux	yes	ios/ui_shell/entry_tests.blood	test "a fresh install, and a vault's name typed as the keyboard does"	
 ios	3	linux	part	ios/ui_shell/scripts/first.txt	# From a fresh install to a saved login. A TEST vault: its name and passphrase are these.	phone_walk script: name typed twice
-ios	4	linux	yes	ios/ui_shell/scripts/first.txt	press This computer, a picture key and a QR code. Use the code or the key each time	phone_walk: both checked; pictures chosen, no camera
+ios	4	linux	yes	ios/ui_shell/scripts/first.txt	press This device, a picture key and a QR code. Use the code or the key each time	phone_walk: both checked; pictures chosen, no camera
 ios	15	linux	part	ios/ui_shell/scripts/again.txt	# The app started again after first.txt: the vault opens with the picture key and its name.	phone_walk: picture key only
 ios	58	linux	yes	ios/ui_shell/scripts/first.txt	# From a fresh install to a saved login. A TEST vault: its name and passphrase are these.	phone_walk: login saved
 ios	59	linux	part	ios/ui_shell/scripts/again.txt	# The app started again after first.txt: the vault opens with the picture key and its name.	phone_walk: login opened; fields not asserted
@@ -1511,11 +1511,11 @@ mac	51	looks	no	reports/handoff/mac/ui/system-mac-11.md	The page is still two pl
 mac	59	linux	part	reports/walks/README.md	| 4 | 2026-12-27, seeds 21015 (two devices) and 21020 (three) |	open fault: revealed value stays old after password changes; mend not applied
 linux	59	linux	part	reports/walks/README.md	| 4 | 2026-12-27, seeds 21015 (two devices) and 21020 (three) |	open fault: revealed value stays old after password changes; mend not applied
 mac	59	built	yes	reports/walks/README.md	| `blood/ui_app/tests/reveal_tests.blood` | mended, `adc5f94` |	the stale revealed value is mended
-windows	14	built	part	reports/windows/plan.md	| Accounts of one PC, camera, codes in photos, PDF, Wi-Fi | not begun |	no camera on Windows yet
-windows	19	built	part	reports/windows/plan.md	| Accounts of one PC, camera, codes in photos, PDF, Wi-Fi | not begun |	no camera on Windows yet
-windows	92	built	part	reports/windows/plan.md	| Accounts of one PC, camera, codes in photos, PDF, Wi-Fi | not begun |	no codes/text from photos yet
-windows	101	built	part	reports/windows/plan.md	| Accounts of one PC, camera, codes in photos, PDF, Wi-Fi | not begun |	no PDF preview
-windows	149	built	no	reports/windows/plan.md	| Accounts of one PC, camera, codes in photos, PDF, Wi-Fi | not begun |	accounts of one PC not begun on Windows
+windows	14	built	part	reports/windows/plan.md	| Camera | Media Foundation, `camera_win.blood`, `c/camera.c`	the camera is written and was seen under Wine with a picture played to it; no real camera was ever opened
+windows	19	built	part	reports/windows/plan.md	| Camera | Media Foundation, `camera_win.blood`, `c/camera.c`	the camera is written and was seen under Wine with a picture played to it; no real camera was ever opened
+windows	92	built	part	reports/windows/plan.md	| Pictures, codes in photos, a PDF's page | by Windows' own codecs and PDF reader	codes in a photo by the ZXing port; no reader of words, so a card's photo is not read
+windows	101	built	part	reports/windows/plan.md	| Pictures, codes in photos, a PDF's page | by Windows' own codecs and PDF reader	a PDF's page by Windows' reader (pictures.sh, 17 of 17 on a real Windows); the preview window itself not shown there
+windows	149	built	part	reports/windows/plan.md	| Accounts of one PC that share | **on a real Windows, 23 checks of 23, with two real accounts**	the shared folder and its rights on a real Windows; the screens over it were not driven by two accounts
 android	83	built	yes	reports/android/ui-plan.md	| `otpauth:` links | **seen**, waiting for the unlock.	link seen on emulator, waiting for the unlock
 android	86	built	yes	reports/android/ui-plan.md	| Passkeys for browsers (Credential Manager, Android 14) | **seen** on an Android 14 emulator	made and signed in with on an emulator
 android	87	built	yes	reports/android/ui-plan.md	| Passkeys for browsers (Credential Manager, Android 14) | **seen** on an Android 14 emulator	made and signed in with on an emulator
