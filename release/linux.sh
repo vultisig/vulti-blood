@@ -10,8 +10,8 @@ w=$out/work; rm -rf "$w"; mkdir -p "$w/res" "$w/wgpu"
 # The renderer's headers and library, from the pinned archive and from nowhere else on this machine.
 unzip -q -o "$(vb_fetch WGPU_$wgpu)" 'include/*' lib/libwgpu_native.so -d "$w/wgpu"
 # Blood hands the C compiler no search path of ours: a wrapper, as pkg/ui/README.md says.
-cc=$(command -v "$VB_PIN_CLANG") || vb_die "no $VB_PIN_CLANG (release/pins)"
-case $("$cc" --version | head -1) in *" $VB_PIN_CLANG_VERSION "*) ;; *) vb_die "$cc is not $VB_PIN_CLANG_VERSION (release/pins)" ;; esac
+# Which compiler and which linker, held to release/pins: linux/pkg/cc.sh.
+cc=$(sh "$vb_root/linux/pkg/cc.sh")
 printf '#!/bin/sh\nexec %s -I"%s" -Wno-unused-command-line-argument -L"%s" "$@"\n' "$cc" "$w/wgpu/include" "$w/wgpu/lib" > "$w/cc"; chmod +x "$w/cc"
 BLOOD_CC=$w/cc sh "$vb_root/linux/ui_shell/build.sh" "$w/app"
 # None of them hears the runtime's switches. The app ends by itself when it is told words it does not know, the helpers when nobody speaks to them.
