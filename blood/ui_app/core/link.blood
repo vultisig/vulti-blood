@@ -547,6 +547,9 @@ fn Channel.accept_piece(mut c: Channel, m: In) -> bool fails { app.call.Fault } 
     let b = m.bytes("data")?
     defer b.zeroize()
     if b.len() != std.num.min(PIECE, total - at) { fail bad("message length") }
+    // Room for all of it at once: as it grew, it would leave copies of its beginning behind, which nobody wipes. At most MESSAGE_LIMIT, and from a
+    // device that has shown who it is.
+    if at == 0 { c.assembling = std.Vec.with_capacity(total) }
     c.expected = total
     c.assembling.push_bytes(b)
     c.assembling.len() == total
