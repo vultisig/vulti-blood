@@ -169,7 +169,13 @@ def portal():
                 "ret = {'org.freedesktop.appearance': {'color-scheme': dbus.UInt32(1), 'reduced-motion': dbus.UInt32(1)}}")
     ok("dark and reduced motion together", p("appearance") == "3")
     keys = [x for x in m.GetCalls() if x[1] == "ReadAll"][-1][2][0]
-    ok("only appearance was requested", list(keys) == ["org.freedesktop.appearance"])
+    ok("appearance and GNOME interface requested", list(keys) == ["org.freedesktop.appearance", "org.gnome.desktop.interface"])
+    m.AddMethod("org.freedesktop.portal.Settings", "ReadAll", "as", "a{sa{sv}}",
+                "ret = {'org.gnome.desktop.interface': {'gtk-theme': dbus.String('Adwaita-dark')}}")
+    ok("GNOME theme alone", p("appearance") == "1")
+    m.AddMethod("org.freedesktop.portal.Settings", "ReadAll", "as", "a{sa{sv}}",
+                "ret = {'org.freedesktop.appearance': {'color-scheme': dbus.UInt32(2)}, 'org.gnome.desktop.interface': {'gtk-theme': dbus.String('Adwaita-dark')}}")
+    ok("explicit light wins over a dark theme", p("appearance") == "0")
 
     # Open dialogs outlive the method call. If the desktop portal itself
     # goes away, it can no longer send the signal that normally ends them.
