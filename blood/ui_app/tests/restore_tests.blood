@@ -344,17 +344,18 @@ test "backup first: recover records and an attachment without choosing the backu
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
 
-test "backup first: two fresh devices verify both keys before ordinary Home Scan and save only the paired vault" {
+test "backup first: two and three devices scan once each and complete the selected setup" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let had = lost(1, NAME, true)?
-        for cancel in [true, false] {
+        for devices in [0u8, 2, 3] {
+            let cancel = devices == 0
             let t = fresh(4, 0)?
             let phone = app.setup_screens_tests.one(2, "Phone B")?
             t.w.s.rest()
             put(t, "given/saved.vultibackup", had.backup)
             t.w.send(.Items { msg: .Dropped { paths: ["/saved.vultibackup"] } })
             t.turn(100)
-            t.w.send(.Setup { devices: 2 })
+            t.w.send(.Setup { devices: if cancel { 2 } else { devices } })
             assert t.w.s.screen == .KeyOpen && t.w.s.shown_code().is_empty()
             t.w.send(.Image { bytes: app.device.png_of(had.image) ?? [] })
             t.turn(101)
@@ -367,13 +368,33 @@ test "backup first: two fresh devices verify both keys before ordinary Home Scan
             let qr = t.w.s.shown_code()
             defer std.text.zeroize(mut qr)
             assert t.w.s.sharing.adding.recovering && !qr.is_empty() && !qr.starts_with(app.adding.RESTORE_PREFIX)
-            assert app.backup_tests.seen(mut t.w).contains("Step 2 of 2") && app.layout.everywhere(mut t.w) == ""
+            assert app.backup_tests.seen(mut t.w).contains(if devices == 3 { "Step 2 of 3" } else { "Step 2 of 2" }) && app.layout.everywhere(mut t.w) == ""
             assert provide { app.device.Memory(t.f) } { !app.stored.has_main() && app.device.Disk.names("slots").is_empty() }
             if cancel {
                 assert t.w.press("Cancel") == ""
                 t.turn(104)
                 assert t.w.s.screen == .Locked && !t.w.s.has_main && t.w.s.incoming.file.is_empty() && !t.w.s.sharing.adding.on()
                 assert provide { app.device.Memory(t.f) } { !app.stored.has_main() && app.device.Disk.names("slots").is_empty() }
+            } else if devices == 3 {
+                phone.scan(qr, t.f)
+                for _ in 0..24 { t.turn(104); phone.turn(t.f) }
+                assert t.w.s.sharing.adding.step == .Ready && phone.w.s.sharing.adding.step == .ThirdAsk
+                assert t.w.s.shown_code().is_empty()
+                assert provide { app.device.Memory(t.f) } { app.device.Disk.read("blobs/${had.blob}").is_some() }
+                assert phone.w.press("Continue") == ""
+                for _ in 0..4 { phone.turn(t.f); t.turn(105) }
+                let offered = t.w.s.shown_code()
+                defer std.text.zeroize(mut offered)
+                assert !offered.is_empty() && offered != qr
+                assert app.backup_tests.seen(mut t.w).contains("Step 3 of 3")
+                let third = app.setup_screens_tests.one(3, "Phone C")?
+                third.scan(offered, t.f)
+                for _ in 0..24 { t.turn(106); phone.turn(t.f); third.turn(t.f) }
+                assert t.w.s.open.there() && phone.w.s.open.there() && third.w.s.open.there()
+                assert t.w.s.open.stored.roster.len() == 3 && t.w.s.open.stored.roster == phone.w.s.open.stored.roster
+                assert third.w.s.open.stored.roster == t.w.s.open.stored.roster
+                assert t.w.s.open.contents.entries.len() == 3 && phone.w.s.open.contents.entries.len() == 3 && third.w.s.open.contents.entries.len() == 3
+                third.end()
             } else {
                 phone.scan(qr, t.f)
                 for _ in 0..16 { t.turn(104); phone.turn(t.f) }

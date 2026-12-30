@@ -537,6 +537,7 @@ fn entered(mut s: App, move o: app.session.Open, move came: Vec<u8>, how: Enteri
     // The vault is open, whatever became of the other device meanwhile: it may have locked again. Then there is no link, as in the Swift (`attachLink`).
     if how is .Other { try { s.link_up()? } catch { app.call.Fault { .. } => s.flow.end() } }
     if how is .Made { key } { if key != 0 { s.new_key(key) } }
+    if s.sharing.adding.step == .ThirdFiles { s.screen = .Working { title: s.t("Restoring files") } }
     if how is .Shown { app.system.show_key(mut s) }
     // Written beside the window, as any change. Until then what waits for a save waits for this one.
     let notes = if how is .Other { s.unlock_event() } else { [] }

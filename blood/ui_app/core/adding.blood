@@ -26,6 +26,7 @@ namespace app.adding
     First, Ready, Second, Confirmed
     // Backup import reverses the transport, never who authorizes an addition.
     Invite, InviteName, ScanBackup, InviteFinish, InviteCheck
+    ThirdFiles, ThirdReady, ThirdAsk, ThirdWait
     /// The pieces go round.
     Making
     /// "SSH keys for two devices will stop working": the person is asked, here or on the other device.
@@ -84,6 +85,8 @@ pub struct Adding {
     parts: Vec<Vec<u8>> = []
     // Negotiated only on the authenticated link to a new device.
     blocks: bool = false
+    /// Continue a three-device restore over the first authenticated connection.
+    continue_three: bool = false
     part_at: u64 = 0
     offset: u64 = 0
     sequence: u64 = 0
@@ -174,7 +177,7 @@ fn Adding.heard(a: Adding, id: u8) -> str { for j in a.joined { if j.0 == id && 
 
 /// The run as its steps.
 pub fn Adding.join(a: Adding) -> app.joining.Join {
-    let order: Vec<u8> = if a.keyed && a.host != 0 && a.new != 0 { let p = pair(a.host, a.new); [p[0], p[1]] } else { [1, 2, 3] }
+    let order: Vec<u8> = if a.keyed && !a.continue_three && a.host != 0 && a.new != 0 { let p = pair(a.host, a.new); [p[0], p[1]] } else { [1, 2, 3] }
     app.joining.Join { joined: a.joined.clone(), newcomer: a.new, complete: a.complete, order, received: if a.complete { .None } else { a.received } }
 }
 
@@ -274,6 +277,24 @@ pub fn host_with_key(move stored: app.stored.Stored, key: u64, decoy: [u8], call
 /// The other device is here: it is told what for.
 fn Adding.first(mut a: Adding, m: app.link.In) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     a.sides[0].hello(m, peers(a.stored))?
+    a.identify()?
+}
+
+/// Reuse a verified connection only if its peer is still the other member of
+/// this exact vault. The third device still uses a fresh Add device offer.
+pub fn resume_three(move stored: app.stored.Stored, move side: app.pair.Side, move decoy: Vec<u8>, called: str) -> Adding needs { app.link.Link } fails { app.call.Fault } {
+    let a = Adding { role: .Host, step: .First, stored: move stored, decoy: move decoy, called: called.clone(), host_called: called.clone(), third: true, continue_three: true }
+    a.sides.push(move side)
+    errdefer a.end()
+    if !a.sides[0].open() || a.stored.roster.len() != 2 || a.stored.decoy { fail say("unknown device") }
+    a.me = a.stored.device
+    a.host = a.me
+    a.with(a.me, called)
+    a.identify()?
+    a
+}
+
+fn Adding.identify(mut a: Adding) needs { app.link.Link } fails { app.call.Fault } {
     a.other = id_of(a.stored.roster, a.sides[0].pin)
     if a.other == 0 || a.other == a.me || a.other > 3 || a.me == 0 || a.me > 3 { fail say("unknown device") }
     a.new = third(a.me, a.other)
@@ -291,6 +312,7 @@ fn Adding.first(mut a: Adding, m: app.link.In) needs { app.device.Keys, app.link
 fn Adding.confirmed(mut a: Adding, m: app.link.In) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     want(m, "confirmed")?
     a.blocks = m.yes("log_blocks_v1")
+    if a.recovering { a.continue_three = a.continue_three && m.yes("restore_three_v1") }
     let last = a.sides.len() - 1
     let pin = a.sides[last].pin.clone()
     if app.pair.same(pin, app.device.Keys.identity()) { fail say(NOT_NEW) }
@@ -522,7 +544,9 @@ fn Adding.new_saved(mut a: Adding, m: app.link.In, now: u64) needs { app.device.
 fn Adding.tell_done(mut a: Adding, at: u64) needs { app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let d = app.link.message("done")
     put_part(mut d, a.stored)
-    if a.made != 0 {
+    if a.recovering && a.continue_three {
+        d.yes("restore_three_v1")
+    } else if a.made != 0 {
         let b = app.call.bytes(4096, |mut out| mac.key.vb_mac_key_share_to_bytes(a.made, mut out))?
         defer b.zeroize()
         d.bytes("key", b)
@@ -723,6 +747,7 @@ fn Adding.finished(mut a: Adding, m: app.link.In) needs { app.link.Link, key_sha
 fn Adding.confirm_name(mut a: Adding) needs { app.link.Link } fails { app.call.Fault } {
     let c = app.link.message("confirmed")
     c.yes("log_blocks_v1")
+    c.yes("restore_three_v1")
     if !a.called.is_empty() { c.text("name", a.called) }
     a.sides[0].ch.send(move c)?
     a.step = .Assigned
@@ -893,6 +918,15 @@ fn Adding.keep_new(mut a: Adding, v: u64, decoy: u64) needs { app.device.Disk, k
 /// The host's `done`. Everything is saved here: a key that is not the vault's own is not shown.
 fn Adding.last(mut a: Adding, m: app.link.In) needs { key_shares.Vc } fails { app.call.Fault } {
     want(m, "done")?
+    if a.one && a.role == .New && !a.exists && a.stored.roster.len() == 2 && m.yes("restore_three_v1") {
+        // The first pairing is durable. The next addition needs explicit
+        // approval from this phone before it sends add_ready.
+        a.continue_three = true
+        a.until = .None
+        a.committed = false
+        a.step = .ThirdAsk
+        return
+    }
     a.keep_part(m)
     if a.role == .New && a.one && m.has("key") {
         try {
@@ -911,13 +945,14 @@ fn Adding.last(mut a: Adding, m: app.link.In) needs { key_shares.Vc } fails { ap
 
 /// The answer to `Ask`: go on, though SSH keys of two devices stop working.
 pub fn Adding.go_on(mut a: Adding) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    if a.step == .ThirdAsk { a.step = .ThirdWait; return }
     if a.step != .Ask { return }
     if a.role == .Host { a.hand_over()? } else { a.say_ready()? }
 }
 
 /// Takes what has come, one message. False: none has.
 pub fn Adding.take(mut a: Adding, now: u64) -> bool needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
-    if a.step == .Done || a.step == .Off { return false }
+    if a.step == .Done || a.step == .Off || a.step == .ThirdFiles || a.step == .ThirdAsk { return false }
     if a.step == .OtherSaves { return a.wait_for_other(now)? }
     for i in 0..a.sides.len() {
         if a.step == .ScanBackup && i + 1 == a.sides.len() { continue }
@@ -930,6 +965,15 @@ pub fn Adding.take(mut a: Adding, now: u64) -> bool needs { app.device.Disk, app
         // The other device says nothing out of its turn.
         if !last && !(a.step == .Making || a.step == .Ready) { fail app.pair.unexpected(m) }
         match a.step {
+            .ThirdWait => {
+                want(m, "add_request")?
+                if id_of(a.stored.roster, a.sides[0].pin) != a.host || a.host == a.me { fail say("unknown device") }
+                let side = a.sides.remove(0) ?? { fail say("Connection closed") }
+                let v = std.mem.replace(mut a.stored, app.stored.Stored.empty())
+                let next = other(move v, move side, a.host, m, a.called)?
+                a.end()
+                a = move next
+            }
             .Invite => {
                 a.sides[i].hello(m, app.pair.allowed(.None))?
                 let check = app.link.message("restore_request")

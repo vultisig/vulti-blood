@@ -795,7 +795,10 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
     let auto = a is .Read { auto: true, .. }
     if !auto { s.sharing.busy = false }
     let done: Result<(), app.call.Fault> = try landed(mut s, move a)
-    if done is .Err(e) { s.error = s.backup_said(e) }
+    if done is .Err(e) {
+        if s.sharing.adding.step == .ThirdFiles { s.stop(); s.rest() }
+        s.error = s.backup_said(e)
+    }
 }
 
 fn landed(mut s: app.App, move a: Answer) needs { app.link.Link, app.device.Disk, app.device.Keys, app.device.Panels, app.host.Host, key_shares.Vc } fails { app.call.Fault } {
@@ -821,6 +824,7 @@ fn landed(mut s: app.App, move a: Answer) needs { app.link.Link, app.device.Disk
             let _ = size
             begin(mut s, .Count)
             if cut { fail app.call.Fault { tag: app.call.OTHER, why: app.backup.CUT_SHORT } }
+            if s.sharing.adding.step == .ThirdFiles { s.sharing.adding.step = .ThirdReady; s.version += 1 }
         }
         .DroppedBackup { bytes } => match move bytes {
             .Some(b) => s.restore_chosen(.File { path: "", bytes: move b }),
