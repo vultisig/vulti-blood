@@ -1,0 +1,892 @@
+// The phone's side of its watch as a co-signer (CosignPhone.swift, WatchLink in CosignLink.swift, `HostServer.serve` and
+// `CosignHost.enroll`, all as of 26.9; docs/APP-PROTOCOL.md "A watch and its phone"). One session with the watch app is
+// kept while both apps are in front: over it the phone asks at an unlock and for a code, and adds the watch.
+//
+// It knows no window, no radio and no WatchConnectivity. The host puts in what came (`heard`, `active`, `delivered`,
+// `ranged`, `part`) and the time in milliseconds (`tick`), and takes what is to be done: `next_message`, one at a time,
+// each once the one before is delivered, and `news`. What is said on the link is sealed in the ordinary paired sessions.
+//
+// It keeps nothing on the disk: the co-signers it may talk to are given to it (`home`), and what changes is news.
+namespace app.wrist
+
+/// This device's identity: `app.device.Keys` has it. `seed` is the caller's to wipe.
+pub service Own {
+    fn identity_key() -> Vec<u8>;
+    fn seed() -> Vec<u8>;
+    fn sign(message: [u8]) -> Vec<u8>;
+}
+
+/// `CosignPhone.offerWait`, `Cosign.wait`, and how long a person's device may take over each step of an adding (ms).
+const OFFER_WAIT: u64 = 8000
+pub const WAIT: u64 = 3000
+const AGAIN: u64 = 1000
+const HELLO_WAIT: u64 = 15000
+const STEP_WAIT: u64 = 60000
+const SAVED_WAIT: u64 = 30000
+/// `Wire.maxFrame`, and what one stream may hold unread.
+const MAX_FRAME: u64 = 1 << 20
+const MAX_UNREAD: u64 = 8 << 20
+const MOST_STREAMS: u64 = 8
+const HEAD: u64 = 17
+const SYNC: u8 = 5
+const COSIGN: u8 = 6
+
+/// One the vault has: what a session with it is pinned to. The live ones alone.
+pub struct Known { id: u8, pin: Vec<u8>, name: str, epoch: u32 }
+
+/// What the host has to do or to know.
+pub enum News {
+    /// A session opened or ended (`connected` says which).
+    Changed
+    /// The nearby check: this device's radio advertises `token` for 2.7 s.
+    Advertise { token: Vec<u8> }
+    /// The same by UWB: a ranging session with the watch's token; its own token goes back by `ranged`, empty when this device has none. It decides nothing.
+    Range { ask: str, theirs: Vec<u8> }
+    /// It stopped being a co-signer: for the vault one of these marks names; with none, for the only vault here that it helps (`CosignPhone.left`).
+    Left { id: u8, pin: Vec<u8>, marks: Vec<str> }
+    /// The vault is open: an object of the core, the caller's to end.
+    Unlocked { unlocked: u64, id: u8, name: str, near: str }
+    /// It did not answer in time, refused, or its answer opened nothing: the QR comes next.
+    NoUnlock
+    /// SECRET: the whole code.
+    Code { totp: vault.entry.Totp, id: u8, name: str }
+    NoCode
+    /// Cancel on "Be a co-signer".
+    Declined
+    /// The other member's part for the new co-signer is wanted, sealed to `key` (`part`).
+    Part { id: u8, seed: Vec<u8>, key: Vec<u8>, pin: Vec<u8>, name: str }
+    Added { id: u8, pin: Vec<u8>, key: Vec<u8>, name: str, epoch: u32 }
+    NotAdded { why: str }
+}
+
+struct Message { bytes: Vec<u8>, stream: Vec<u8>, last: bool = false }
+
+/// One connection, as TCP would be.
+struct Stream {
+    id: Vec<u8>, buffer: Vec<u8> = [], taken: u32 = 0, sent: u32 = 0
+    since: u64
+    /// The core's session, once its handshake is through; what it is for; and whether the watch reads raw frames.
+    session: u64 = 0, purpose: u8 = 0, raw: bool = false
+    /// Closed at this time; 0: not.
+    until: u64 = 0
+}
+fn Stream.wipe(mut s: Stream) { s.buffer.zeroize(); app.call.end(s.session); s.session = 0 }
+
+/// A code that was given out and not answered yet: the core's initiator, and who may answer it.
+struct Offer { sid: str, half: u64, who: Vec<u8>, purpose: u8, until: u64, home: str }
+
+struct Helping { stream: Vec<u8>, id: u8, pin: Vec<u8>, name: str, left: bool = false }
+
+struct Unlocking { until: u64, share: u64, vault: u64, epoch: u32, mark: str, ask: str = "", id: u8 = 0, name: str = "", public: Vec<u8> = [], mine: Vec<u8> = [], challenge: Vec<u8> = [] }
+fn Unlocking.wipe(mut u: Unlocking) { u.mine.zeroize() }
+struct Coding { until: u64, ask: str, mine: vault.entry.Totp, id: u8, name: str }
+
+/// What a new co-signer is told of the vault, and by whom it is made.
+pub struct Vault {
+    /// Objects of the core, the caller's; they stay until `Added`, `NotAdded` or `cancel`. `unlocked` 0: of a decoy, no pieces.
+    share: u64, vault: u64, unlocked: u64 = 0
+    me: u8, epoch: u32
+    /// The vault's own devices and their names.
+    owners: Vec<(u8, Vec<u8>)>, names: Vec<(u8, str)>
+    vault_key: Vec<u8>
+    /// The second vault's challenge; empty: none is there.
+    decoy: Vec<u8> = []
+    /// Empty for a decoy.
+    mark: str = ""
+    /// The ids that were ever used here, removed ones too.
+    taken: Vec<u8> = []
+    /// The entries in the core's frame. SECRET, the caller's to wipe.
+    entries: Vec<u8> = []
+}
+@derive(Copy, Eq) enum Step { Offered, Hello, Part, Saved }
+struct Adding { vault: Vault, other: u8, id: u8, seed: Vec<u8>, step: Step = .Offered, until: u64 = 0, stream: Vec<u8> = [], key: Vec<u8> = [], pin: Vec<u8> = [], name: str = "" }
+fn Adding.wipe(mut a: Adding) { a.seed.zeroize(); a.vault.entries.zeroize() }
+
+pub struct Phone {
+    name: str, most: u64
+    out: Vec<Message> = [], going: bool = false
+    news: Vec<News> = []
+    streams: Vec<Stream> = [], offers: Vec<Offer> = []
+    here: bool = false
+    home: str = "", known: Vec<Known> = []
+    helping: Vec<Helping> = []
+    /// The offer of a new watch, until it is answered: said again whenever the watch app comes to the front.
+    pending: str = ""
+    connect_at: u64 = 0
+    pieces: Vec<u8> = []
+    unlocking: Vec<Unlocking> = [], coding: Vec<Coding> = [], adding: Vec<Adding> = []
+}
+
+/// `name`: this phone's. `most`: the largest message the link takes (60,000 bytes for WatchConnectivity).
+pub fn Phone.new(move name: str, most: u64) -> Phone { Phone { name, most: std.num.max(most, 64) } }
+
+/// One taken out of a list, the first unless said.
+fn taken<T>(mut all: Vec<T>, at: u64 = 0) -> Option<T> { if at >= all.len() { return .None }; try { .Some(all.remove(at)?) } catch { _ => .None } }
+
+/// The app ends. The core's objects and what was secret go.
+pub fn Phone.wipe(mut p: Phone) {
+    for s in mut p.streams { s.wipe() }
+    for o in p.offers { app.call.end(o.half) }
+    if move taken(mut p.unlocking) is .Some(it) { let x = it; x.wipe() }
+    if move taken(mut p.coding) is .Some(it) { let x = it; wipe_totp(mut x.mine) }
+    if move taken(mut p.adding) is .Some(it) { let x = it; x.wipe() }
+    while move taken(mut p.news) is .Some(n) { wipe_news(move n) }
+    p = Phone.new(p.name.clone(), p.most)
+}
+fn wipe_totp(mut t: vault.entry.Totp) { std.text.zeroize(mut t.secret) }
+/// Of one that nobody took.
+pub fn wipe_news(move n: News) {
+    match move n {
+        .Unlocked { unlocked, .. } => app.call.end(unlocked)
+        .Code { totp, .. } => { let t = move totp; wipe_totp(mut t) }
+        .Part { seed, .. } => { let x = move seed; x.zeroize() }
+        _ => ()
+    }
+}
+
+// ---------------------------------------------------------- what the host does
+
+/// The next message for the other app. The one before has to be `delivered` first.
+pub fn Phone.next_message(mut p: Phone) -> Option<Vec<u8>> {
+    if p.going || p.out.is_empty() { return .None }
+    p.going = true
+    .Some(p.out[0].bytes.clone())
+}
+/// The other app has the message, or did not get it.
+pub fn Phone.delivered(mut p: Phone, ok: bool, now: u64) {
+    if !p.going || p.out.is_empty() { return }
+    p.going = false
+    let .Some(m) = move taken(mut p.out) else { return }
+    if m.stream.is_empty() || (ok && !m.last) { return }
+    p.drop(m.stream, now)
+}
+pub fn Phone.next_news(mut p: Phone) -> Option<News> { taken(mut p.news) }
+
+/// The co-signer that a session is open with.
+pub fn Phone.connected(p: Phone) -> Option<u8> { if p.helping.is_empty() || p.helping[0].left { .None } else { .Some(p.helping[0].id) } }
+
+/// The vault in front: `mark` names it, and `known` are its live co-signers. Another vault: the session with the other one's ends (`CosignPhone.use`).
+pub fn Phone.home(mut p: Phone, mark: str, move known: Vec<Known>, now: u64) needs { Own, key_shares.Vc } {
+    let same = p.home == mark
+    p.home = mark.clone()
+    p.known = known
+    if same {
+        // Removed here: nothing more goes over its session.
+        let gone = if !p.helping.is_empty() { !p.knows(p.helping[0].pin) } else { false }
+        if gone { p.end_help(now, false) }
+    } else {
+        p.pieces = []
+        if !p.helping.is_empty() { p.end_help(now, false) }
+    }
+    p.connect(now)
+}
+fn Phone.knows(p: Phone, pin: [u8]) -> bool { for k in p.known { if std.bytes.eq(k.pin, pin) { return true } }; false }
+
+/// The phone app is in front and the watch app can be reached; or not, and then every session ends.
+pub fn Phone.active(mut p: Phone, on: bool, now: u64) needs { Own, key_shares.Vc } {
+    let was = p.here
+    p.here = on
+    if on { p.reached(now); return }
+    if !was { return }
+    if !p.helping.is_empty() { p.end_help(now, false) }
+    while !p.streams.is_empty() { let id = p.streams[0].id.clone(); p.drop(id, now) }
+}
+/// The watch app came to the front.
+fn Phone.reached(mut p: Phone, now: u64) needs { Own, key_shares.Vc } { if !p.pending.is_empty() { let t = p.pending.clone(); p.say_offer(t) } else { p.connect(now) } }
+
+/// The time went on.
+pub fn Phone.tick(mut p: Phone, now: u64) needs { Own, key_shares.Vc } {
+    let i: u64 = 0
+    while i < p.offers.len() {
+        if p.offers[i].until != 0 && now >= p.offers[i].until {
+            let .Some(o) = move taken(mut p.offers, i) else { return }
+            app.call.end(o.half)
+            p.connect_at = now + AGAIN
+        } else { i += 1 }
+    }
+    let over: Vec<Vec<u8>> = []
+    for s in p.streams { if (s.until != 0 && now >= s.until) || (s.purpose == 0 && now >= s.since + HELLO_WAIT) { over.push(s.id.clone()) } }
+    for id in over { p.drop(id, now) }
+    if p.connect_at != 0 && now >= p.connect_at { p.connect_at = 0; p.connect(now) }
+    if (!p.unlocking.is_empty() && (now >= p.unlocking[0].until)) { p.no_unlock() }
+    if (!p.coding.is_empty() && (now >= p.coding[0].until)) { p.no_code() }
+    if (!p.adding.is_empty() && (p.adding[0].until != 0 && now >= p.adding[0].until)) { p.not_added("Timed out", now) }
+}
+fn least(mut at: u64, t: u64) { if t != 0 && (at == 0 || t < at) { at = t } }
+/// The time of the next `tick` that has something to do; 0: none. The host need not look sooner.
+pub fn Phone.due(p: Phone) -> u64 {
+    let at: u64 = 0
+    for o in p.offers { least(mut at, o.until) }
+    for s in p.streams { least(mut at, s.until); if s.purpose == 0 { least(mut at, s.since + HELLO_WAIT) } }
+    least(mut at, p.connect_at)
+    if !p.unlocking.is_empty() { least(mut at, p.unlocking[0].until) }
+    if !p.coding.is_empty() { least(mut at, p.coding[0].until) }
+    if !p.adding.is_empty() { least(mut at, p.adding[0].until) }
+    at
+}
+
+// ------------------------------------------------------------------ the link
+
+/// A message of the other app: a kind, a stream's id, and a body.
+pub fn Phone.heard(mut p: Phone, m: [u8], now: u64) needs { Own, key_shares.Vc } {
+    if m.len() < HEAD { return }
+    let id = m[1..HEAD].to_vec()
+    match m[0] {
+        2 => p.reached(now)
+        6 => p.news.push(.Declined)
+        3 => {
+            if p.stream(id).is_some() || p.streams.len() >= MOST_STREAMS { return }
+            // Answered, when a watch is being added: the offer is used up.
+            p.pending = ""
+            p.streams.push(Stream { id, since: now })
+        },
+        4 => p.data(id, m[HEAD..], now)
+        5 => { if p.stream(id).is_some() { p.forget(id, now) } }
+        _ => ()
+    }
+}
+
+fn Phone.stream(p: Phone, id: [u8]) -> Option<u64> { for i in 0..p.streams.len() { if std.bytes.eq(p.streams[i].id, id) { return .Some(i) } }; .None }
+
+fn Phone.data(mut p: Phone, id: [u8], body: [u8], now: u64) needs { Own, key_shares.Vc } {
+    let .Some(i) = p.stream(id) else { return }
+    if body.len() < 4 { return }
+    let n = std.bytes.load_u32_be(body, 0)
+    if n != p.streams[i].taken || p.streams[i].buffer.len() >= MAX_UNREAD { p.drop(id, now); return }
+    p.streams[i].taken += 1
+    let whole = std.bytes.Bytes.with_capacity(p.streams[i].buffer.len() + body.len())
+    whole.push_bytes(p.streams[i].buffer)
+    whole.push_bytes(body[4..])
+    p.streams[i].buffer = whole.into_vec()
+    loop {
+        // What a frame called for may have ended the stream.
+        let .Some(at) = p.stream(id) else { return }
+        match p.streams[at].frame() {
+            .Wait => return
+            .Bad => { p.drop(id, now); return },
+            .Frame { raw, bytes } => {
+                let b = bytes
+                defer b.zeroize()
+                p.frame(id, raw, b, now)
+            },
+        }
+    }
+}
+
+enum Got { Wait, Bad, Frame { raw: bool, bytes: Vec<u8> } }
+/// The next whole frame, taken out. A first byte of 1 marks a raw sealed one.
+fn Stream.frame(mut s: Stream) -> Got {
+    if s.buffer.len() < 4 { return .Wait }
+    let raw = s.buffer[0] == 1
+    let n = (std.bytes.load_u32_be(s.buffer, 0) & (if raw { 0xffffff } else { 0xffffffff })).to_u64()
+    if n > MAX_FRAME { return .Bad }
+    if s.buffer.len() < 4 + n { return .Wait }
+    let bytes = s.buffer[4..4 + n].to_vec()
+    let rest = s.buffer[4 + n..].to_vec()
+    s.buffer = rest
+    .Frame { raw, bytes }
+}
+
+fn head(kind: u8, id: [u8], room: u64) -> std.bytes.Bytes { let b = std.bytes.Bytes.with_capacity(HEAD + room); b.push_byte(kind); b.push_bytes(id); b }
+fn Phone.push(mut p: Phone, move b: std.bytes.Bytes, stream: [u8], last: bool) { p.out.push(Message { bytes: b.into_vec(), stream: stream.to_vec(), last }) }
+
+/// A frame's bytes in messages that the link takes, each counted.
+fn Phone.write(mut p: Phone, id: [u8], frame: [u8], last: bool) {
+    let .Some(i) = p.stream(id) else { return }
+    let chunk = p.most - HEAD - 4
+    let at: u64 = 0
+    loop {
+        let end = std.num.min(at + chunk, frame.len())
+        let b = head(4, id, 4 + end - at)
+        b.push_u32_be(p.streams[i].sent)
+        b.push_bytes(frame[at..end])
+        p.streams[i].sent += 1
+        p.push(move b, id, last && end == frame.len())
+        at = end
+        if at >= frame.len() { return }
+    }
+}
+
+/// This side is done with a stream, and says so.
+fn Phone.drop(mut p: Phone, id: [u8], now: u64) {
+    if p.stream(id).is_none() { return }
+    p.forget(id, now)
+    p.push(move head(5, id, 0), [], false)
+}
+/// It is over: what hung on it ends.
+fn Phone.forget(mut p: Phone, id: [u8], now: u64) {
+    let .Some(i) = p.stream(id) else { return }
+    let .Some(s) = move taken(mut p.streams, i) else { return }
+    s.wipe()
+    // What still waits of it goes nowhere; the one that is under way stays first.
+    let first = p.going
+    let keep: Vec<Message> = []
+    for m in p.out { if first || !std.bytes.eq(m.stream, id) { keep.push(m.clone()) }; first = false }
+    p.out = keep
+    if (!p.helping.is_empty() && (std.bytes.eq(p.helping[0].stream, id))) {
+        let left = if !p.helping.is_empty() { p.helping[0].left } else { false }
+        p.helping = []
+        p.pieces = []
+        if (!p.unlocking.is_empty() && (!p.unlocking[0].ask.is_empty())) { p.no_unlock() }
+        if !p.coding.is_empty() { p.no_code() }
+        p.news.push(.Changed)
+        if !left { p.connect_at = now + AGAIN }
+    }
+    if (!p.adding.is_empty() && (std.bytes.eq(p.adding[0].stream, id) && p.adding[0].step != .Offered)) { p.not_added("Connection closed", now) }
+}
+fn Phone.end_help(mut p: Phone, now: u64, again: bool) {
+    if p.helping.is_empty() { return }
+    let id = p.helping[0].stream.clone()
+    p.drop(id, now)
+    if !again { p.connect_at = 0 }
+}
+
+// ----------------------------------------------------------------- sessions
+
+fn Phone.say_offer(mut p: Phone, code: str) {
+    let m = app.link.In {}
+    m.set("offer", json_of(code))
+    m.set("from", json_of(p.name))
+    let o = m.whole()
+    let b = head(1, [0u8; 16], o.len())
+    b.push_bytes(o)
+    p.push(move b, [], false)
+}
+
+/// A new code of this device's, held until it is answered.
+fn Phone.offer(mut p: Phone, purpose: u8, move who: Vec<u8>, until: u64) -> str needs { Own, key_shares.Vc } fails { app.call.Fault } {
+    let of: [u8] = [purpose]
+    let key = Own.identity_key()
+    let half = app.call.made(|mut out| mac.pairing.vb_mac_session_initiator_new(of, key, mut out))?
+    let bare = app.call.plain(1024, |mut out| mac.pairing.vb_mac_session_initiator_qr(half, mut out))?
+    defer bare.zeroize()
+    let info = app.call.checked(4096, |mut out| mac.pairing.vb_mac_read_offer(bare, mut out))?
+    let i = mac.wire.In.new(info.view_of()[1..])
+    let (.Some(_), .Some(_), .Some(sid)) = (i.byte(), i.bytes(), i.bytes()) else { app.call.end(half); fail no("offer") }
+    p.offers.push(Offer { sid: std.enc.hex_str(sid), half, who, purpose, until, home: p.home.clone() })
+    vault.text.of_bytes(bare) ?? ""
+}
+fn json_of(t: str) -> Vec<u8> { let b = std.bytes.Bytes.new(); std.json.push_str(mut b, t); b.into_vec() }
+fn is_one(m: app.link.In, k: str) -> bool { try { m.num(k)? == 1 } catch { app.call.Fault { .. } => false } }
+fn no(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: why.clone() } }
+
+/// Offers the watch a session, unless one is open or on its way, or there is no co-signer (`CosignPhone.connect`).
+fn Phone.connect(mut p: Phone, now: u64) needs { Own, key_shares.Vc } {
+    if !p.here || p.known.is_empty() || !p.helping.is_empty() { return }
+    for o in p.offers { if o.purpose == SYNC { return } }
+    let who = std.bytes.Bytes.new()
+    mac.wire.put_flag(mut who, true)
+    who.push_u32_le(p.known.len().to_u32())
+    for k in p.known { mac.wire.put_bytes(mut who, k.pin) }
+    let code = try { p.offer(SYNC, move who.into_vec(), now + OFFER_WAIT)? } catch { app.call.Fault { .. } => { p.connect_at = now + AGAIN; return } }
+    p.say_offer(code)
+    std.text.zeroize(mut code)
+}
+
+fn Phone.frame(mut p: Phone, id: [u8], raw: bool, bytes: [u8], now: u64) needs { Own, key_shares.Vc } {
+    let .Some(i) = p.stream(id) else { return }
+    if p.streams[i].session == 0 {
+        if raw { p.drop(id, now); return }
+        let went: Result<(), app.call.Fault> = try { p.hello(id, bytes, now)? }
+        if went is .Err(_) { p.drop(id, now) }
+        return
+    }
+    let session = p.streams[i].session
+    let opened: Result<app.link.In, app.call.Fault> = try { unsealed(session, raw, bytes)? }
+    match move opened {
+        .Err(_) => p.drop(id, now)
+        .Ok(m) => {
+            let x = m
+            defer x.wipe()
+            if x.t() == "error" { p.drop(id, now); return }
+            if (!p.helping.is_empty() && (std.bytes.eq(p.helping[0].stream, id))) { p.helped(x, now) } else { p.joining(id, x, now) }
+        },
+    }
+}
+
+/// A sealed frame's message. A raw one has its JSON's length before it, and may have bytes after it, in the field `_att` names.
+fn unsealed(session: u64, raw: bool, frame: [u8]) -> app.link.In fails { app.call.Fault } {
+    let sealed = if raw { frame.to_vec() } else {
+        let o = app.link.read(frame)?
+        if o.t() != "s" { return app.link.In {} }
+        o.bytes("c")?
+    }
+    let plain = app.call.bytes(64 + sealed.len(), |mut out| mac.pairing.vb_mac_secure_session_open(session, sealed, mut out))?
+    defer plain.zeroize()
+    if !raw { return app.link.read(plain)? }
+    if plain.len() < 4 { fail no("frame") }
+    let n = std.bytes.load_u32_be(plain, 0).to_u64()
+    if n > plain.len() - 4 { fail no("frame") }
+    let m = app.link.read(plain[4..4 + n])?
+    if m.has("_att") {
+        let k = m.maybe("_att") ?? ""
+        if k.is_empty() || k == "t" || m.has(k) { m.wipe(); fail no("attachment") }
+        m.drop("_att")
+        let t = "\"${std.enc.base64_str(plain[4 + n..], .Standard)}\""
+        m.set(k, std.bytes.of_str(t))
+        std.text.zeroize(mut t)
+    }
+    m
+}
+
+/// Seals a message and writes it, raw when the watch reads that. False: there is no session any more.
+fn Phone.send(mut p: Phone, id: [u8], move o: app.link.Out, last: bool) -> bool {
+    let plain = app.pieces.whole(move o)
+    defer plain.zeroize()
+    let .Some(i) = p.stream(id) else { return false }
+    let (session, raw) = (p.streams[i].session, p.streams[i].raw)
+    let went: Result<Vec<u8>, app.call.Fault> = try {
+        if raw {
+            let b = std.bytes.Bytes.with_capacity(4 + plain.len())
+            defer b.zeroize()
+            b.push_u32_be(plain.len().to_u32())
+            b.push_bytes(plain)
+            app.call.bytes(64 + b.len(), |mut out| mac.pairing.vb_mac_secure_session_seal(session, b.view_of(), mut out))?
+        } else {
+            let sealed = app.call.bytes(64 + plain.len(), |mut out| mac.pairing.vb_mac_secure_session_seal(session, plain, mut out))?
+            let f = app.link.message("s")
+            f.bytes("c", sealed)
+            app.pieces.whole(move f)
+        }
+    }
+    let .Ok(body) = went else { return false }
+    if body.len() > MAX_FRAME { return false }
+    p.write(id, framed(raw, body), last)
+    true
+}
+fn framed(raw: bool, body: [u8]) -> Vec<u8> {
+    let b = std.bytes.Bytes.with_capacity(4 + body.len())
+    b.push_u32_be(body.len().to_u32() | (if raw { 1 << 24 } else { 0 }))
+    b.push_bytes(body)
+    b.into_vec()
+}
+/// `sendAndClose` of a plain message.
+fn Phone.refuse(mut p: Phone, id: [u8], why: str) {
+    let m = app.link.message("error")
+    m.text("reason", why)
+    p.write(id, framed(false, app.pieces.whole(move m)), true)
+    if p.stream(id) is .Some(i) { p.streams[i].purpose = 255 }
+}
+
+/// `HostServer.serve`: the first frame answers one of this device's codes, and uses it up.
+fn Phone.hello(mut p: Phone, id: [u8], frame: [u8], now: u64) needs { Own, key_shares.Vc } fails { app.call.Fault } {
+    let .Some(i) = p.stream(id) else { return }
+    // One that was refused is on its way out.
+    if p.streams[i].purpose != 0 { return }
+    let m = app.link.read(frame)?
+    if m.t() != "hello" { fail no("hello") }
+    let sid = (m.maybe("sid") ?? "").lower()
+    let response = m.bytes("response")?
+    let at: Option<u64> = .None
+    for n in 0..p.offers.len() { if p.offers[n].sid == sid { at = .Some(n) } }
+    let .Some(n) = at else { p.refuse(id, "unknown session"); return }
+    let .Some(o) = move taken(mut p.offers, n) else { return }
+    let done: Result<(u64, Vec<u8>), app.call.Fault> = try { answered(o.half, response, o.who)? }
+    app.call.end(o.half)
+    match move done {
+        .Err(e) => {
+            p.refuse(id, if e.tag == 8 { "unknown device" } else { "handshake failed" })
+            if o.purpose == SYNC { p.connect_at = now + AGAIN } else { p.not_added(if e.tag == 8 { "unknown device" } else { "handshake failed" }, now) }
+        },
+        .Ok((session, finish)) => {
+            p.streams[i].session = session
+            p.streams[i].purpose = o.purpose
+            p.streams[i].raw = is_one(m, "raw")
+            let f = app.link.message("finish")
+            f.bytes("finish", finish)
+            f.num("raw", 1)
+            f.num("pack", 1)
+            f.num("sketch", 1)
+            p.write(id, framed(false, app.pieces.whole(move f)), false)
+            let pin = app.call.plain(4096, |mut out| mac.pairing.vb_mac_secure_session_peer_identity(session, mut out))?
+            if o.purpose == SYNC { p.opened(id, pin, o.home, now) } else if !p.adding.is_empty() {
+                if !p.adding.is_empty() { p.adding[0].step = .Hello; p.adding[0].stream = id.to_vec(); p.adding[0].pin = pin; p.adding[0].until = now + STEP_WAIT }
+            } else { p.drop(id, now) }
+        },
+    }
+}
+/// The core's three steps of `SessionInitiator.finish`, with this device's keys between them.
+fn answered(half: u64, response: [u8], who: [u8]) -> (u64, Vec<u8>) needs { Own, key_shares.Vc } fails { app.call.Fault } {
+    let h = app.call.made(|mut out| mac.pairing.vb_mac_session_initiator_finish_begin(half, response, who, mut out))?
+    defer app.call.end(h)
+    let seed = Own.seed()
+    defer seed.zeroize()
+    let to_sign = app.call.bytes(4096, |mut out| mac.pairing.vb_mac_session_initiator_finish_sign(h, seed, mut out))?
+    let signature = Own.sign(to_sign)
+    let b = app.call.checked(8192, |mut out| mac.pairing.vb_mac_session_initiator_finish_end(h, signature, mut out))?
+    let i = mac.wire.In.new(b.view_of()[1..])
+    let (.Some(session), .Some(finish)) = (i.u64(), i.bytes()) else { fail no("finish") }
+    (session, finish)
+}
+
+/// A session with the watch as a co-signer. Still for the vault it was offered for.
+fn Phone.opened(mut p: Phone, id: [u8], pin: [u8], home: str, now: u64) needs { key_shares.Vc } {
+    let who: Vec<Helping> = []
+    for k in p.known { if std.bytes.eq(k.pin, pin) { who = [Helping { stream: id.to_vec(), id: k.id, pin: k.pin.clone(), name: k.name.clone() }] } }
+    if who.is_empty() || !p.here || home != p.home { p.drop(id, now); return }
+    p.helping = who
+    p.pieces = []
+    p.news.push(.Changed)
+    p.ask_unlock(now)
+}
+
+// -------------------------------------------------------- what a co-signer says
+
+fn Phone.helped(mut p: Phone, m: app.link.In, now: u64) needs { key_shares.Vc } {
+    match m.t() {
+        "near_start" => p.near(m)
+        "cosign_left" => {
+            if !p.helping.is_empty() {
+                if p.helping[0].left { return }
+                p.helping[0].left = true
+                let marks: Vec<str> = []
+                for t in m.texts("marks") { if marks.len() < 8 { marks.push(t.clone()) } }
+                if m.maybe("mark") is .Some(t) { marks.push(t) }
+                p.news.push(.Left { id: p.helping[0].id, pin: p.helping[0].pin.clone(), marks })
+                p.news.push(.Changed)
+            }
+        },
+        "cosign_partial" => p.partial(m)
+        "cosign_piece" => p.piece(m)
+        "cosign_none" => {
+            let ask = m.maybe("id") ?? ""
+            if (!p.unlocking.is_empty() && (p.unlocking[0].ask == ask && !ask.is_empty())) { p.no_unlock() }
+            if (!p.coding.is_empty() && (p.coding[0].ask == ask)) { p.no_code() }
+        },
+        _ => ()
+    }
+    let _ = now
+}
+
+/// `NearCheck.answer`: ranges with the watch, or advertises the token it sent.
+fn Phone.near(mut p: Phone, m: app.link.In) {
+    let ask = m.maybe("id") ?? ""
+    let ble = m.bytes("ble") ?? []
+    if ask.is_empty() || ble.len() != 16 { return }
+    let theirs = m.bytes("uwb") ?? []
+    // Bluetooth is there for when this device has no UWB: `ranged` with nothing.
+    if !theirs.is_empty() { p.news.push(.Range { ask: "$ask ${std.enc.hex_str(ble)}", theirs }) } else { p.beacon(ask, move ble) }
+}
+fn Phone.beacon(mut p: Phone, ask: str, move ble: Vec<u8>) {
+    p.news.push(.Advertise { token: ble })
+    let o = app.link.message("near_started")
+    o.text("id", ask)
+    let _ = p.say(move o)
+}
+/// This device's UWB token for `Range`; empty: it has none.
+pub fn Phone.ranged(mut p: Phone, ask: str, token: [u8]) {
+    let parts = ask.split(" ")
+    if parts.len() != 2 { return }
+    if token.is_empty() { p.beacon(parts[0], move std.enc.hex_decode_vec(parts[1]) ?? []); return }
+    let o = app.link.message("near_started")
+    o.text("id", parts[0])
+    o.bytes("uwb", token)
+    let _ = p.say(move o)
+}
+/// Over the open session.
+fn Phone.say(mut p: Phone, move o: app.link.Out) -> bool {
+    let id: Vec<u8> = if !p.helping.is_empty() { p.helping[0].stream.clone() } else { [] }
+    if id.is_empty() { o.b.zeroize(); return false }
+    p.send(id, move o, false)
+}
+
+// ------------------------------------------------------------------- unlock
+
+/// Whether a live co-signer has a share of this epoch: only then is it worth asking.
+pub fn Phone.can_unlock(p: Phone, epoch: u32) -> Option<str> { for k in p.known { if k.epoch == epoch { return .Some(k.name.clone()) } }; .None }
+
+/// Unlock with the watch: `Unlocked` or `NoUnlock` within 3 s. `share`, `vault`: the core's objects of what is opened, the vault or its decoy, asked for
+/// the same way; they stay until then. `mark`: the real vault's, whichever of them it is.
+pub fn Phone.unlock(mut p: Phone, share: u64, vault: u64, epoch: u32, mark: str, now: u64) needs { Own, key_shares.Vc } {
+    if !p.unlocking.is_empty() { return }
+    p.unlocking.push(Unlocking { until: now + WAIT, share, vault, epoch, mark: mark.clone() })
+    if p.can_unlock(epoch).is_none() || !p.here { p.no_unlock(); return }
+    p.connect(now)
+    p.ask_unlock(now)
+}
+/// Cancel, or it is no longer wanted: no news of it.
+pub fn Phone.stop_unlock(mut p: Phone) { if move taken(mut p.unlocking) is .Some(it) { let x = it; x.wipe() } }
+fn Phone.no_unlock(mut p: Phone) { if !p.unlocking.is_empty() { p.stop_unlock(); p.news.push(.NoUnlock) } }
+
+/// The question goes over the session, once there is one.
+fn Phone.ask_unlock(mut p: Phone, now: u64) needs { key_shares.Vc } {
+    if p.unlocking.is_empty() { return }
+    if !p.unlocking[0].ask.is_empty() { return }
+    if p.helping.is_empty() { return }
+    let (id, name, epoch) = (p.helping[0].id, p.helping[0].name.clone(), p.unlocking[0].epoch)
+    let fits = false
+    for k in p.known { if k.id == id && k.epoch == epoch { fits = true } }
+    if !fits { p.no_unlock(); return }
+    let (share, vault, mark) = (p.unlocking[0].share, p.unlocking[0].vault, p.unlocking[0].mark.clone())
+    let made: Result<(Vec<u8>, Vec<u8>, Vec<u8>), app.call.Fault> = try {
+        let challenge = app.call.bytes(256, |mut out| mac.opening.vb_mac_vault_unlock_challenge(vault, mut out))?
+        let mine = app.call.bytes(4096, |mut out| mac.sessions.vb_mac_key_share_partial_unlock(share, challenge, mut out))?
+        let with = app.call.made(|mut out| mac.cosign.vb_mac_share_with_cosigner(share, id.to_u64(), mut out))?
+        defer app.call.end(with)
+        (challenge, mine, app.call.bytes(8192, |mut out| mac.key.vb_mac_key_share_public_shares(with, mut out))?)
+    }
+    let .Ok((challenge, mine, public)) = move made else { p.no_unlock(); return }
+    let ask = uuid()
+    let o = app.link.message("cosign_unlock")
+    o.text("id", ask)
+    o.bytes("challenge", challenge)
+    o.num("epoch", epoch.to_u64())
+    o.text("mark", mark)
+    if !p.unlocking.is_empty() { p.unlocking[0].ask = ask; p.unlocking[0].id = id; p.unlocking[0].name = name; p.unlocking[0].public = public; p.unlocking[0].mine = mine; p.unlocking[0].challenge = challenge }
+    if !p.say(move o) { p.no_unlock() }
+    let _ = now
+}
+
+fn Phone.partial(mut p: Phone, m: app.link.In) {
+    if p.unlocking.is_empty() { return }
+    if p.unlocking[0].ask.is_empty() || m.maybe("id") != .Some(p.unlocking[0].ask.clone()) { return }
+    let theirs = m.bytes("partial") ?? []
+    defer theirs.zeroize()
+    let vault = p.unlocking[0].vault
+    let both = app.call.list([p.unlocking[0].mine.clone(), theirs.clone()])
+    defer both.zeroize()
+    let public = p.unlocking[0].public.clone()
+    let opened: Result<u64, app.call.Fault> = try { app.call.made(|mut out| mac.opening.vb_mac_vault_unlock(vault, public, both.view_of(), mut out))? }
+    match opened {
+        .Err(_) => p.no_unlock()
+        .Ok(h) => {
+            let (id, name) = (p.unlocking[0].id, p.unlocking[0].name.clone())
+            p.stop_unlock()
+            p.news.push(.Unlocked { unlocked: h, id, name, near: m.maybe("near") ?? "" })
+        },
+    }
+}
+
+// -------------------------------------------------------------------- codes
+
+/// Names one of this device's own pieces beside the roster (`cosign_codes`): a locked Get gives a piece and not its entry's id (`CosignPhone.pieceId`).
+pub fn piece_name(t: vault.entry.Totp) -> str {
+    let b = std.bytes.Bytes.with_capacity(32 + t.secret.len())
+    defer b.zeroize()
+    b.push_str("vulti/cosign-piece/v1")
+    b.push_byte(t.piece)
+    b.push_str(t.secret)
+    std.enc.hex_str(std.crypto.sha256(b.view_of())[0..16])
+}
+
+/// Unlocked: the watch gets its piece of every code, when they changed. `unlocked` and `vault_key`: the open vault, never a decoy; `entries`: all of them,
+/// in the core's frame. `home`: the vault they are of: another in front by now is sent nothing.
+pub fn Phone.give_pieces(mut p: Phone, unlocked: u64, entries: [u8], home: str, vault_key: [u8]) {
+    if home != p.home { return }
+    let .Some(id) = p.connected() else { return }
+    let list: Result<Vec<u8>, app.call.Fault> = try { pieces_json(unlocked, entries, id)? }
+    let .Ok(all) = move list else { return }
+    let json = all
+    defer json.zeroize()
+    let now = std.crypto.sha256(json).to_vec()
+    if std.bytes.eq(now, p.pieces) { return }
+    let o = app.link.message("cosign_pieces")
+    o.raw("pieces", json)
+    if !home.is_empty() { o.text("mark", home) }
+    o.bytes("vault_key", vault_key)
+    p.pieces = if p.say(move o) { now } else { [] }
+}
+/// `[{"entry":..,"totp":{..}},..]`. SECRET.
+fn pieces_json(unlocked: u64, entries: [u8], id: u8) -> Vec<u8> fails { app.call.Fault } {
+    let b = app.call.checked(4096 + entries.len(), |mut out| mac.opening.vb_mac_unlocked_vault_cosigner_pieces(unlocked, entries, id.to_u64(), mut out))?
+    defer b.zeroize()
+    let i = mac.wire.In.new(b.view_of()[1..])
+    let .Some(n) = i.u32() else { fail no("pieces") }
+    let out = std.bytes.Bytes.with_capacity(64 + 12 * b.len())
+    out.push_byte('[')
+    for k in 0..n.to_u64() {
+        let (.Some(entry), .Some(code)) = (i.text(), i.totp()) else { out.zeroize(); fail no("pieces") }
+        let t = code
+        if k > 0 { out.push_byte(',') }
+        out.push_str("{\"entry\":")
+        std.json.push_str(mut out, entry)
+        out.push_str(",\"totp\":")
+        app.pieces.put_totp(mut out, t)
+        out.push_byte('}')
+        wipe_totp(mut t)
+    }
+    out.push_byte(']')
+    out.into_vec()
+}
+
+/// A code's other piece, asked of the watch: `Code` or `NoCode` within 3 s. `entry`: the login's id, by `cosign_codes`. `mine`: this device's piece.
+pub fn Phone.code(mut p: Phone, entry: str, mine: vault.entry.Totp, now: u64) needs { key_shares.Vc } {
+    if !p.coding.is_empty() { return }
+    if p.helping.is_empty() { p.news.push(.NoCode); return }
+    let ask = uuid()
+    p.coding.push(Coding { until: now + WAIT, ask: ask.clone(), mine: mine.clone(), id: p.helping[0].id, name: p.helping[0].name.clone() })
+    let o = app.link.message("cosign_code")
+    o.text("id", ask)
+    o.text("entry", entry)
+    if !p.home.is_empty() { o.text("mark", p.home) }
+    if !p.say(move o) { p.no_code() }
+}
+pub fn Phone.stop_code(mut p: Phone) { if move taken(mut p.coding) is .Some(it) { let x = it; wipe_totp(mut x.mine) } }
+fn Phone.no_code(mut p: Phone) { if !p.coding.is_empty() { p.stop_code(); p.news.push(.NoCode) } }
+
+fn Phone.piece(mut p: Phone, m: app.link.In) {
+    if p.coding.is_empty() { return }
+    if m.maybe("id") != .Some(p.coding[0].ask.clone()) { return }
+    let whole: Option<vault.entry.Totp> = .None
+    if m.raw("totp") is .Some(r) {
+        let json = r
+        defer json.zeroize()
+        if app.pieces.totp_of(json) is .Some(t) {
+            let theirs = t
+            defer wipe_totp(mut theirs)
+            if theirs.piece == p.coding[0].id { whole = joined(p.coding[0].mine, theirs) }
+        }
+    }
+    let (id, name) = (p.coding[0].id, p.coding[0].name.clone())
+    if move whole is .Some(t) { p.stop_code(); p.news.push(.Code { totp: move t, id, name }) } else { p.no_code() }
+}
+fn joined(a: vault.entry.Totp, b: vault.entry.Totp) -> Option<vault.entry.Totp> {
+    let (x, y) = (std.bytes.Bytes.with_capacity(app.pieces.room_of_totp(a)), std.bytes.Bytes.with_capacity(app.pieces.room_of_totp(b)))
+    defer x.zeroize()
+    defer y.zeroize()
+    mac.wire.put_totp(mut x, a)
+    mac.wire.put_totp(mut y, b)
+    let got = try { app.call.checked(4096, |mut out| mac.vb_mac_totp_join(x.view_of(), y.view_of(), mut out))? } catch { app.call.Fault { .. } => return .None }
+    defer got.zeroize()
+    let i = mac.wire.In.new(got.view_of()[1..])
+    i.totp()
+}
+
+// ------------------------------------------------------------------- adding
+
+/// Adds the watch to an open vault: its id and seed, for the vault's other device to be asked with (helper.blood), or none when there is no id left.
+/// Nothing is offered yet: that comes with `offer_watch`, when the second member is there.
+pub fn Phone.add(mut p: Phone, move of: Vault) -> Option<(u8, Vec<u8>)> needs { key_shares.Vc } {
+    p.cancel()
+    let share = of.share
+    let first = try { app.call.checked(256, |mut out| mac.cosign.vb_mac_next_cosigner_id(share, mut out))? } catch { app.call.Fault { .. } => return .None }
+    if first.len() < 2 { return .None }
+    let id = first.byte(1)
+    while of.taken.contains(id) && id < 255 { id += 1 }
+    if !cosign.is_cosigner(id) { return .None }
+    let seed = try { app.call.plain(256, |mut out| mac.cosign.vb_mac_new_enroll_seed(mut out))? } catch { app.call.Fault { .. } => return .None }
+    let back = seed.clone()
+    p.adding.push(Adding { vault: move of, other: 0, id, seed })
+    .Some((id, back))
+}
+/// The second member is ready: `other` is its id. The question goes to the watch, and again whenever its app comes to the front.
+pub fn Phone.offer_watch(mut p: Phone, other: u8, now: u64) needs { Own, key_shares.Vc } {
+    if p.adding.is_empty() { return }
+    if !p.adding.is_empty() { p.adding[0].other = other }
+    let any: [u8] = [0]
+    let code = try { p.offer(COSIGN, move any.to_vec(), 0)? } catch { app.call.Fault { .. } => { p.not_added("", now); return } }
+    p.pending = code.clone()
+    p.say_offer(code)
+    std.text.zeroize(mut code)
+}
+/// It is over, or not wanted any more: no news of it.
+pub fn Phone.cancel(mut p: Phone) {
+    std.text.zeroize(mut p.pending)
+    p.pending = ""
+    for o in p.offers { if o.purpose == COSIGN { app.call.end(o.half) } }
+    p.offers.retain { o => o.purpose != COSIGN }
+    if !p.adding.is_empty() {
+        let .Some(x) = move taken(mut p.adding, 0) else { return }
+        // The watch is told: it would wait for the rest.
+        if !x.stream.is_empty() { p.bye(x.stream, "Cancelled") }
+        x.wipe()
+    }
+}
+fn Phone.bye(mut p: Phone, id: [u8], why: str) {
+    let m = app.link.message("error")
+    m.text("reason", why)
+    let _ = p.send(id, move m, true)
+}
+fn Phone.not_added(mut p: Phone, why: str, now: u64) {
+    if p.adding.is_empty() { return }
+    p.cancel()
+    p.news.push(.NotAdded { why: why.clone() })
+    let _ = now
+}
+
+/// A message of a watch that joins.
+fn Phone.joining(mut p: Phone, id: [u8], m: app.link.In, now: u64) {
+    if p.adding.is_empty() { return }
+    if !std.bytes.eq(p.adding[0].stream, id) { return }
+    match (p.adding[0].step, m.t()) {
+        (.Hello, "cosign_hello") => {
+            let key = m.bytes("key") ?? []
+            if key.len() != 65 { p.not_added("Malformed message: key", now); return }
+            let name = app.link.clean(m.maybe("name") ?? "")
+            if name.is_empty() { name = "Other device" }
+            if !p.adding.is_empty() { p.adding[0].key = key; p.adding[0].name = name; p.adding[0].step = .Part; p.adding[0].until = now + STEP_WAIT }
+            if !p.adding.is_empty() { p.news.push(.Part { id: p.adding[0].id, seed: p.adding[0].seed.clone(), key: p.adding[0].key.clone(), pin: p.adding[0].pin.clone(), name: p.adding[0].name.clone() }) }
+        },
+        (.Saved, "cosign_saved") => {
+            let (nid, pin, key, name, epoch) = (p.adding[0].id, p.adding[0].pin.clone(), p.adding[0].key.clone(), p.adding[0].name.clone(), p.adding[0].vault.epoch)
+            // `closeSoon`: a moment for the network to carry the last one.
+            if p.stream(id) is .Some(i) { p.streams[i].until = now + AGAIN }
+            if move taken(mut p.adding) is .Some(it) { let y = it; y.wipe() }
+            p.news.push(.Added { id: nid, pin, key, name, epoch })
+        },
+        _ => ()
+    }
+}
+
+/// This device's own part for a co-signer, or that of an emergency key it has in hand: `share` with `other`, sealed to the co-signer's key.
+pub fn sealed_part(share: u64, me: u8, other: u8, id: u8, seed: [u8], key: [u8]) -> Vec<u8> needs { key_shares.Vc } fails { app.call.Fault } {
+    let pair: [u8] = if me < other { [me, other] } else { [other, me] }
+    let part = app.call.bytes(1024, |mut out| mac.cosign.vb_mac_enroll_part(share, pair, id.to_u64(), seed, mut out))?
+    defer part.zeroize()
+    app.call.bytes(2048, |mut out| mac.cosign.vb_mac_seal_enroll_part(part, key, mut out))?
+}
+
+/// The other member's part, sealed to the watch's key; empty: it is not given.
+pub fn Phone.part(mut p: Phone, theirs: [u8], now: u64) needs { key_shares.Vc } {
+    if p.adding.is_empty() { return }
+    if p.adding[0].step != .Part { return }
+    if theirs.is_empty() { p.not_added("Denied", now); return }
+    let made: Result<app.link.Out, app.call.Fault> = try { p.adding[0].enrolment(theirs)? }
+    let stream = p.adding[0].stream.clone()
+    match move made {
+        .Err(e) => p.not_added(e.why, now)
+        .Ok(o) => {
+            if !p.send(stream, move o, false) { p.not_added("Connection closed", now); return }
+            if !p.adding.is_empty() { p.adding[0].step = .Saved; p.adding[0].until = now + SAVED_WAIT }
+        },
+    }
+}
+fn Adding.enrolment(a: Adding, theirs: [u8]) -> app.link.Out needs { key_shares.Vc } fails { app.call.Fault } {
+    let v = a.vault
+    let mine = sealed_part(v.share, v.me, a.other, a.id, a.seed, a.key)?
+    let public = app.call.bytes(8192, |mut out| mac.key.vb_mac_key_share_public_shares(v.share, mut out))?
+    let real = app.call.bytes(256, |mut out| mac.opening.vb_mac_vault_unlock_challenge(v.vault, mut out))?
+    // In any order: the watch cannot tell the vault from its decoy (`cosignChallenges`).
+    let asks: Vec<str> = [std.enc.base64_str(real, .Standard)]
+    if !v.decoy.is_empty() {
+        let coin: [u8; 1] = [0]
+        try { key_shares.fill_bytes(mut coin)? } catch { _ => { fail no("no randomness") } }
+        let d = std.enc.base64_str(v.decoy, .Standard)
+        if coin[0] & 1 == 0 { asks.push(d) } else { let first: Vec<str> = [d]; first.push(asks[0].clone()); asks = first }
+    }
+    let o = app.link.message("cosign_enroll")
+    o.num("id", a.id.to_u64())
+    o.bytes("public", public)
+    o.raw("parts", app.link.texts_json([std.enc.base64_str(mine, .Standard), std.enc.base64_str(theirs, .Standard)]))
+    o.raw("challenges", app.link.texts_json(asks))
+    o.map("owners", v.owners)
+    o.names("names", v.names)
+    o.bytes("vault_key", v.vault_key)
+    if v.unlocked != 0 {
+        let json = pieces_json(v.unlocked, v.entries, a.id)?
+        defer json.zeroize()
+        o.raw("pieces", json)
+    } else { o.raw("pieces", std.bytes.of_str("[]")) }
+    if !v.mark.is_empty() { o.text("mark", v.mark) }
+    o
+}
+
+/// `UUID().uuidString`
+pub fn uuid() -> str needs { key_shares.Vc } {
+    let b: [u8; 16] = [0; 16]
+    try { key_shares.fill_bytes(mut b)? } catch { _ => () }
+    b[6] = (b[6] & 0x0f) | 0x40
+    b[8] = (b[8] & 0x3f) | 0x80
+    let h = std.enc.hex_str(b).upper()
+    "${h[0..8]}-${h[8..12]}-${h[12..16]}-${h[16..20]}-${h[20..32]}"
+}
