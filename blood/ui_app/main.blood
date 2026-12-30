@@ -215,6 +215,8 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
     let held_display = false
     defer { if held_display { app.host.Host.pairing_display(false) } }
     s.real = s.words.os.menus()
+    // Before the first turn, which a device without a vault may never have: nothing waits there.
+    app.system.at_start(mut s)
     while r.next(mut s, { s, mut sh =>
         if s.window {
             // VultiMacApp.swift:38; the first size is the system's choice there.
