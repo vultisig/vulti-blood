@@ -288,6 +288,16 @@ fn file_edited(mut s: App, id: str) needs { app.device.Disk, key_shares.Vc } fai
     s.change_one(e.twin(), .Form { turn: s.items.scan_turn, id: id.clone(), opens: false })
 }
 
+// Navigation can change the displayed folder while the job runs. Keep
+// the original path, but never recreate a folder deleted in the meantime.
+fn App.check_pick_folder(s: App, path: str) fails { app.call.Fault } {
+    if !s.words.os.desktop() || path.is_empty() { return }
+    let folders = s.file_folders()?
+    let present = folders.contains(path)
+    for x in mut folders { std.text.zeroize(mut x) }
+    if !present { fail app.call.Fault { tag: app.call.OTHER, why: s.t("Deleted") } }
+}
+
 /// The blob is in the store: now its entry. Refused, the form is as it was, for another try.
 fn file_sealed(mut s: App, move data: Vec<u8>, move file: vault.entry.FileRef, move notes: str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let blob_id = file.blob.clone()
@@ -301,7 +311,10 @@ fn file_sealed(mut s: App, move data: Vec<u8>, move file: vault.entry.FileRef, m
         s.keep_locked(e.twin(), [])
         return
     }
-    try { e.id = new_id()? } catch { f => { app.blobs.remove(blob_id); file_back(mut s, move data); fail f } }
+    try {
+        if e.file is .Some(f) { s.check_pick_folder(f.folder)? }
+        e.id = new_id()?
+    } catch { f => { app.blobs.remove(blob_id); file_back(mut s, move data); fail f } }
     // Once it is in the vault's log its entry names the blob, which stays, written to the disk or not. Refused, the
     // form goes on as an edit of it (`now_an_edit`), or with its bytes for another try.
     let here = s.waits_for_file()

@@ -326,6 +326,14 @@ pub fn site_url(e: vault.entry.Entry) -> Option<str> {
     i.text()
 }
 
+// The whole in-memory index, including empty folders created since
+// unlock. The explorer's visible rows may be filtered or out of date.
+fn App.file_folders(s: App) -> Vec<str> fails { app.call.Fault } {
+    let extra = std.bytes.Bytes.new()
+    mac.wire.put_texts(mut extra, s.items.empty)
+    texts_of(app.call.answer(4096, |mut out| mac.list.vb_mac_entry_index_folders(s.open.index, extra, mut out))?)
+}
+
 /// After the vault, the search or the folder changed: what the explorer shows, and which
 /// logins have a passkey of their own. Asked of the index, which is held; no entry is read.
 fn lay_out_files(mut s: App) {
@@ -337,9 +345,7 @@ fn lay_out_files(mut s: App) {
     let t = app.items.Tree {}
     let query = s.fields[SEARCH].value.trim()
     try {
-        let extra = std.bytes.Bytes.new()
-        mac.wire.put_texts(mut extra, s.items.empty)
-        t.all = texts_of(app.call.answer(4096, |mut out| mac.list.vb_mac_entry_index_folders(s.open.index, extra, mut out))?)
+        t.all = s.file_folders()?
         // The open folder went away (renamed or deleted elsewhere): back to the top.
         if !s.items.folder.is_empty() && !t.all.contains(s.items.folder) { s.items.folder = "" }
         if query.is_empty() {

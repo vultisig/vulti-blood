@@ -468,6 +468,7 @@ fn photos_saved(mut s: App, move files: Vec<vault.entry.FileRef>, folder: str, f
     let f = move files
     s.items.busy = false
     if fault is .Some(e) { fail e.clone() }
+    try { s.check_pick_folder(folder)? } catch { e => { forget_sealed(mut f); fail e } }
     let all: Vec<vault.entry.Entry> = []
     defer app.session.wipe_entries(mut all)
     for n in 0..f.len() {
