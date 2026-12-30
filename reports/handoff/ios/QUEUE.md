@@ -301,6 +301,12 @@ core for `watchos-arm64_32`, `lipo`/`otool`/`nm` and a link; (3) the owner's wat
 procedure, test vault only, development build, no upload. Do (1) first and commit its output; (2) and (3) when
 the targets session says the branch is ready for them.
 
+**29, the script for it (2026-12-30).** Branch `vulti-wip/watch-phone` has `watch/arm64-32-mac.sh`; page
+`reports/watch/arm64-32.md`. `watch/arm64-32-mac.sh <folder> sdk`: Xcode alone, about a minute, nothing built into
+an app: this IS sitting 1 (whether the wait call is there from watchOS 10.4, the sizes the runtime relies on).
+Then `core`, which needs the `vulti/targets-watch` compiler built on the Mac: sitting 2. Neither was ever tried on
+a Mac: a failure is a result, with its output.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
