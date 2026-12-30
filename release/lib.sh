@@ -69,7 +69,7 @@ vb_id() { # NAME LAB-VALUE [what it is]
     printf '%s\n' "$v"
 }
 # For every C and Objective-C compiler that a packaging script starts: what is a lab's or a test's stands in `#ifndef VB_RELEASE`.
-vb_cflags() { ! vb_release || echo -DVB_RELEASE; }
+vb_cflags() { ! vb_release || echo -DVB_RELEASE -DUI_RELEASE; }   # UI_RELEASE: the toolkit's own, for its hosts that an app's build compiles
 # The same commit, the same time in every file a package holds.
 vb_epoch() { git -C "$vb_root" log -1 --format=%ct "${VB_REV:-HEAD}"; }
 # A release build is of a commit, not of what lies in the folder.

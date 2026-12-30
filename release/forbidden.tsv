@@ -51,6 +51,12 @@ separate	com.vulti.host"	the released app's browser host	mac/ui-shell/extension/
 all	window FOLDER	the tests' driver, by its usage text	blood/ui_app/on_mac/real_app.blood (USAGE)
 all	BLOOD_UI_TEST_PASTEBOARD	what a person copies led to another pasteboard	the toolkit's pkg/ui/mac/secret_mac.h
 all	BLOOD_UI_HEADLESS_SCRIPT	the toolkit's scripted events	the toolkit's pkg/ui/mac/shell_mac.m
+all	BLOOD_UI_FRAMES	the toolkit's count of frames	the toolkit's pkg/ui/release.sh (out with -DUI_RELEASE, from 263af0cc)
+all	BLOOD_UI_METAL_TRACE	the toolkit's trace of its drawing on a Mac	the toolkit's pkg/ui/release.sh (out with -DUI_RELEASE, from 263af0cc)
+all	BLOOD_UI_START	the toolkit's measurement of the start	the toolkit's pkg/ui/release.sh (out with -DUI_RELEASE, from 263af0cc)
+all	BLOOD_UI_D3D12_DEBUG	the toolkit's debug layer on Windows	the toolkit's pkg/ui/release.sh (out with -DUI_RELEASE, from 263af0cc)
+all	--headless-render	the toolkit's drawing without a window	the toolkit's pkg/ui/release.sh (out with -DUI_RELEASE, from 263af0cc)
+all	--headless-daemon	the toolkit's service without a window	the toolkit's pkg/ui/release.sh (out with -DUI_RELEASE, from 263af0cc)
 mac	/private/tmp/	a folder of the machine that built it	(the build)
 all	walk FOLDER	the tests' driver, by its usage text (the secure session's mark)	blood/ui_app/core/real_app.blood:4
 windows,mac	drop.png	a file in the app's folder taken as dropped (the secure session's mark)	reports/production/doors.md on vulti-wip/review-secure
