@@ -438,7 +438,14 @@ test "a bounded app frame port reports backpressure and preserves the reply afte
             assert port.next().is_none()
             assert port.send([6u8, 5, 4]) == .Queued && port.send([]) == .Queued
             assert port.send([3u8]) == .Full
+            let large = Vec.filled<u8>(iroh_stream.MAX_FRAME, 42)
+            let before = std.perf.heap_allocs()
+            for _ in 0..32 { assert port.send(large) == .Full }
+            assert std.perf.heap_allocs() == before
             port.finish()
+            let stopped = std.perf.heap_allocs()
+            for _ in 0..32 { assert port.send(large) == .Closed }
+            assert std.perf.heap_allocs() == stopped && large[0] == 42
             assert port.send([7u8]) == .Closed
             let wrote = writer.run()
             assert p.receive(id, [0u8, 0, 0, 2, 8, 9], 0) == .Accepted && p.eof(id)
@@ -1576,6 +1583,63 @@ test "guest bounds retryable pressure to one sync generation while another drain
             let .Finish { id: final_id } = p.next_work(5, 2_000_000_000) else { assert false; return }
             assert final_id == ids[0] && g.flushed(final_id, 4)
             assert p.next_work(5, 0) is .Idle
+        }
+        assert hub.close()
+    }
+}
+
+test "frame port races retain complete frames while a worker drains or closes" {
+    provide { std.sys.Host, std.sys.Threads.Live } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 1, per_stream: 16, total: 16, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let node = iroh_node.start(1)
+            let b = iroh_node.app_open()
+            defer iroh_node.app_close(b)
+            let h = iroh_node.app_attach(b, node)
+            let .Some(p) = hub.pump(node) else { assert false; return }
+            for i in 0..24 {
+                let .Some(id) = node.reserve_incoming(.Sync) else { assert false; return }
+                assert p.register(id) && id.offer_incoming()
+                let conn = iroh_node.app_accept(b, h, 1)
+                let .Some((port, reader, writer)) = iroh_stream.FramePort.open(b, conn, 1) else { assert false; return }
+                defer port.close()
+                reader.release()
+                let drain = i % 2 == 0
+                if drain { assert port.send([1u8, 1, 1]) == .Queued }
+                // The app retains sole ownership of the port. Only the
+                // independent writer may make space or close the queue.
+                let thread = match move std.sys.Thread.spawn((hub, move writer, drain), std.sys.Thread.Options {}, { move args =>
+                    let (owner, w, run) = move args
+                    if run {
+                        run_writer((owner, move w))
+                    } else { w.release(); true }
+                }) {
+                    .Ok(t) => move t,
+                    .Err(error) => {
+                        let std.sys.Thread.SpawnError { arg, .. } = move error
+                        let (_, w, _) = move arg
+                        w.release()
+                        assert false
+                        return
+                    },
+                }
+                let second = port.send([2u8, 2, 2])
+                if drain { port.finish() }
+                assert std.sys.Thread.join(move thread)
+                assert port.send([]) == .Closed
+                if drain {
+                    assert second == .Queued || second == .Full
+                    let .Send { batch } = p.next_work(16, 0) else { assert false; return }
+                    assert batch.ticket() == id
+                    if second == .Queued {
+                        assert batch.data == [0u8, 0, 0, 3, 1, 1, 1, 0, 0, 0, 3, 2, 2, 2]
+                    } else { assert batch.data == [0u8, 0, 0, 3, 1, 1, 1] }
+                    assert p.complete(batch, batch.data.len())
+                    let .Finish { id: ended } = p.next_work(16, 0) else { assert false; return }
+                    assert ended == id
+                } else { assert second == .Queued || second == .Closed }
+                assert p.next_work(16, 0) is .Idle
+            }
         }
         assert hub.close()
     }
