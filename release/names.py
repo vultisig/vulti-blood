@@ -14,7 +14,9 @@ app = Path(sys.argv[1])
 ver = dict(l.split("=", 1) for l in (root / "release/version").read_text().splitlines() if re.match(r"[A-Z]+=", l))
 (app / "core/build_version.blood").write_text(
     "// Made by release/names.py from release/version: the one place for both.\nnamespace app.build_kind\n\n"
-    f'pub const VERSION: str = "{ver["VERSION"]}"\npub const BUILD: str = "{ver["BUILD"]}"\n')
+    f'pub const VERSION: str = "{ver["VERSION"]}"\npub const BUILD: str = "{ver["BUILD"]}"\n'
+    "/// What stands behind the version where an app says it: nothing once the owner has said VULTI_REVIEWED=yes for a release build.\n"
+    f'pub const SAID: str = "{"" if os.environ.get("VB_KIND") == "release" and os.environ.get("VULTI_REVIEWED") == "yes" else ", an experiment"}"\n')
 if os.environ.get("VB_KIND", "test") != "release": sys.exit(0)
 
 def env(name, what):

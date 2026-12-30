@@ -4,7 +4,7 @@
 # back to its built-in English, as in a standalone development build.
 # The staged font check needs fontTools, as does font generation.
 # VERSION: by default release/version's VERSION.BUILD. The names: blood/ui_app/core/own_name.blood's; in a release build (VB_KIND=release,
-# release/lib.sh) VULTI_APP_NAME, VULTI_BUNDLE_ID and VULTI_HOST_NAME, with no default, and no word of an experiment. Every file in it has the
+# release/lib.sh) VULTI_APP_NAME, VULTI_BUNDLE_ID and VULTI_HOST_NAME, with no default; the words "an experiment" stay until the owner says VULTI_REVIEWED=yes. Every file in it has the
 # commit's time, and the experiment's copy of the browser extension is left out. STAGE: a new folder to lay the installer's files in, which then stays; without it a temporary one.
 set -eu; here=$(cd "$(dirname "$0")" && pwd); exe=$(realpath "$1") sym=$(realpath "$2") out=$(realpath -m "$3")
 vb_root=$(cd "$here/../.." && pwd); . "$vb_root/release/lib.sh"
@@ -12,7 +12,7 @@ v=${4:-$VB_VERSION.$VB_BUILD}
 own() { sed -n "s/^pub const $1: str = \"\\(.*\\)\"\$/\\1/p" "$vb_root/blood/ui_app/core/own_name.blood"; }
 name=$(vb_id VULTI_APP_NAME "$(own NAME)" "the name people see") id=$(vb_id VULTI_BUNDLE_ID "$(own ID)" "the app's identifier") host=$(vb_id VULTI_HOST_NAME "$(own HOST)" "the browsers' native messaging host")
 for x in "$name" "$id" "$host"; do case $x in ''|*[\"\\\$\`]*) vb_die "'$x' cannot be a name in the installer" ;; esac; done
-if vb_release; then about=$name; else about="$name: an experiment, for test vaults alone"; fi
+if vb_reviewed; then about=$name; else about="$name: an experiment, for test vaults alone"; fi
 SOURCE_DATE_EPOCH=$(vb_epoch); export SOURCE_DATE_EPOCH TZ=UTC LC_ALL=C
 if [ -n "${STAGE:-}" ]; then mkdir -p "$STAGE"; [ -z "$(ls -A "$STAGE")" ] || vb_die "STAGE $STAGE is not empty"; w=$(cd "$STAGE" && pwd); else w=$(mktemp -d); trap 'rm -rf -- "$w"' EXIT; fi
 cp "$exe" "$w/vulti.exe"; python3 "$here/resources.py" "$w/vulti.exe" "$here/vulti.ico" "$name" "$v"; cp "$sym" "$w/symbols.otf"; cp "$here/vulti.ico" "$w/vulti.ico"; cp "${HELPERS:?the folder of windows/ui_shell/helpers.sh}"/vulti-{native-host,mcp}.exe "$w/"; cp "${LICENSE:?the text of the licence}" "$w/LICENSE.txt"
