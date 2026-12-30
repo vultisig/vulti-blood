@@ -44,7 +44,7 @@ cp "$here/find_tests.blood" "$here/photo_key_tests.blood" "$here/../hold.blood" 
     echo 'namespace app'
     sed -n '/^fn App.row_accessible(/,/^}/p' "$here/../../../blood/ui_app/screens/list.blood"
     sed -n '/^pub const SEARCH: /p' "$here/../../../blood/ui_app/state.blood"
-    sed -n '/^fn phone_wants_back(/,/^}/p; /^fn row_available(/,/^}/p; /^fn phone_find_ready(/,/^}/p; /^pub fn phone_can_find(/,/^}/p; /^fn phone_find(/,/^}/p' "$here/../entry.blood"
+    sed -n '/^fn phone_wants_back(/,/^}/p; /^fn phone_find_ready(/,/^}/p; /^pub fn phone_can_find(/,/^}/p; /^fn phone_find(/,/^}/p' "$here/../entry.blood"
     sed -n '/^fn phone_shortcut_ready(/,/^}/p; /^fn phone_photo_slot(/,/^}/p; /^pub fn phone_can_step_photo(/,/^}/p; /^fn phone_step_photo(/,/^}/p' "$here/../entry.blood"
     sed -n '/^fn gallery_target(/,/^}/p; /^fn gallery_arrow(/,/^}/p; /^fn step_gallery(/,/^}/p' "$here/../../../blood/ui_app/screens/pictures.blood"
     echo 'fn deliver(mut s: App, m: Msg, mut c: Cmds) { match m {'
