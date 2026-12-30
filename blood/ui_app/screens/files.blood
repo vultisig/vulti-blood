@@ -180,10 +180,10 @@ fn peek_box(s: App, mut v: ui.View<Msg>, f: vault.entry.FileRef, tall: f32, c: a
 
 // ------------------------------------------------------------- what they do
 
-// Only the desktop Files picker needs an explicit target. Locked Add and
-// the platform photo importers keep their existing routes.
+// A chooser or conversion can outlive the Files folder where it began.
+// Locked Add and the native Mac picker keep their existing routes.
 fn remember_pick(mut s: App) {
-    if s.words.os.desktop() && s.open.there() && s.items.files {
+    if (s.words.os.desktop() || s.words.os.phone()) && s.open.there() && s.items.files {
         s.items.picking_to = .Some((s.open.unlocked, s.items.folder.clone()))
         s.items.pick_visit = s.opened_n
     }

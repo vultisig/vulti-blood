@@ -317,7 +317,7 @@ pub struct State {
     picked_size: u64 = 0
     /// A file picker is open or an imported photo is being converted.
     picking: bool = false
-    /// Desktop chooser and draft destinations. The user may navigate before a reply.
+    /// Files chooser and draft destinations. The user may navigate before a reply.
     picking_to: Option<(u64, str)> = .None
     picked_to: Option<(u64, str)> = .None
     pick_visit: u64 = 0

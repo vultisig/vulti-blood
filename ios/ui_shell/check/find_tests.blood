@@ -4,18 +4,21 @@ namespace app
 @derive(Copy, Eq) enum Background { Visible, Waiting }
 @derive(Copy, Eq) enum Screen { Unlocked, Locked, Other }
 @derive(Copy, Eq) enum Sheet { None, Settings, Items { sheet: Page } }
-struct Rows { menu: Option<u64> = .None }
+struct Rows { carry: Vec<u64> = [], menu: Option<u64> = .None }
 @derive(Copy, Eq) enum For { Nothing, Way }
 struct Eye { to: For = .Nothing, dialog: Option<u64> = .None }
 fn Eye.sheet(e: Eye) -> Option<u64> { e.dialog }
-struct Items { pictures: Pictures = Pictures {}, rows: Rows = Rows {}, eye: Eye = Eye {}, typing: Option<u64> = .None }
+struct Tree { found: bool = false }
+struct Items { files: bool = false, folder: str = "", tree: Tree = Tree {}, pictures: Pictures = Pictures {}, rows: Rows = Rows {}, eye: Eye = Eye {}, typing: Option<u64> = .None }
 struct Open { ready: bool = true }
 fn Open.there(o: Open) -> bool { o.ready }
 struct Field { value: str = "" }
 struct Help { open: Option<u64> = .None }
 struct Prompt { shown: Option<u64> = .None }
 struct System { help: Help = Help {}, ssh: Prompt = Prompt {} }
+struct Sharing { with_me_on: bool = false }
 struct App {
+    sharing: Sharing = Sharing {}
     sheet_no: u64 = 1, words: Words = Words {}, requests: Vec<u64> = []
     error: str = "", system: System = System {}, fields: Vec<Field> = [], get_active: bool = false
     window: bool = true, screen: Screen = .Unlocked, path: Vec<u64> = [], menu: u8 = 0, sheet: Sheet = .None
@@ -115,6 +118,29 @@ test "list Escape can dismiss an error, Help or a blurred filter" {
     assert !phone_wants_back(f)
     f.s.finding = true
     assert phone_wants_back(f)
+}
+
+test "Back follows the exposed Files folder and stops at root" {
+    let f = Front {}
+    f.s.fields = [Field {}, Field {}, Field {}]
+    f.s.items.files = true
+    assert !phone_wants_back(f)
+    f.s.items.folder = "Trips/Åland"
+    assert phone_wants_back(f) && f.s.phone_folder_back()
+    f.s.fields[SEARCH].value = "note"
+    assert phone_wants_back(f) && !f.s.phone_folder_back()
+    f.s.fields[SEARCH].value = ""
+    f.s.sheet = .Settings
+    assert phone_wants_back(f) && !f.s.phone_folder_back()
+    f.s.sheet = .None
+    f.s.items.typing = .Some(1)
+    assert !phone_wants_back(f)
+    f.s.items.typing = .None
+    f.background = .Waiting
+    assert !phone_wants_back(f)
+    f.background = .Visible
+    f.s.items.files = false
+    assert !phone_wants_back(f)
 }
 
 test "only an exposed root list can request the extra Escape actions" {

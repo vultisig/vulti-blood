@@ -35,7 +35,7 @@ struct App {
     saving_now: bool = false, keeping_now: bool = false
     words: Words = Words {}, open: Open = Open {}, items: Items = Items {}
     handset: bool = true, menu: u64 = 0, sheet: Sheet = .None, error: str = ""
-    todo: Vec<Work> = [], sent: Vec<u64> = [], left: Vec<u64> = [], processed: u64 = 0
+    todo: Vec<Work> = [], sent: Vec<u64> = [], left: Vec<u64> = [], processed: u64 = 0, destinations: u64 = 0
 }
 fn App.saving(s: App) -> bool { s.saving_now }
 fn App.keeping(s: App) -> bool { s.keeping_now }
@@ -60,7 +60,8 @@ fn App.close_form(mut s: App) { s.sheet = .None; eye_close(mut s) }
 fn App.t(_s: App, en: str) -> str { en.clone() }
 fn pick_photos(mut _s: App, _camera: bool) { assert false }
 fn App.desktop_photo_ready(_s: App) -> bool { assert false; false }
-fn next_photo(mut s: App) { s.processed += 1 }
+fn remember_pick(mut s: App) { assert s.sheet == .None; s.destinations += 1 }
+fn next_photo(mut s: App) { s.processed += 1; assert s.destinations == s.processed }
 fn ready(mut s: App) {
     take_photo(mut s)
     let turn = s.items.eye.turn
@@ -140,7 +141,7 @@ test "A hidden activity leaves a ready JPEG even when locking is deferred" {
     phone_shutter(mut s)
     phone_photo_hidden(mut s)
     phone_picture(mut s, 0, TICKET, .Bytes { bytes: [1,2,3] })
-    assert s.processed == 0 && s.left == [2] && s.sheet == .None && s.items.eye.to == .Nothing
+    assert s.processed == 0 && s.destinations == 0 && s.left == [2] && s.sheet == .None && s.items.eye.to == .Nothing
     eye_open(mut s, .Way)
     phone_photo_hidden(mut s)
     assert s.items.eye.to == .Way

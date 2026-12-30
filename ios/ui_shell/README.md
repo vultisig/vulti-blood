@@ -310,7 +310,9 @@ and synthetic Blood tests. On a device verify both compact and wide lists,
 a focused editor, a presented picker, the app switcher and lock on return.
 Also verify VoiceOver Escape and a leading-edge swipe dismiss the Help or
 error overlay on the unlocked list, then clear a filter after Search blurs.
-An unfiltered root list should leave both gestures to the system.
+In Files, check both gestures from a nested folder. A menu or sheet
+should dismiss first. Each subsequent gesture should open just the
+parent folder. An unfiltered root list should leave both gestures to the system.
 
 With a hardware keyboard, try Left and Right in a synthetic photo gallery.
 Only an unmodified arrow with an adjacent photo should advance the current
