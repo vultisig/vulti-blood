@@ -64,6 +64,7 @@ fn shutter(mut s: App, turn: u64) needs { app.host.Host } fails { app.call.Fault
     s.close_form()
     s.sheet = .None
     if move shot is .Photo { bytes } {
+        remember_pick(mut s)
         s.items.many = false
         s.items.missed = 0
         s.items.raw = [move bytes]
