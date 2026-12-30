@@ -177,11 +177,13 @@ test "pictures: one that cannot be shown is not asked for again, and the gallery
     }
 }
 
-test "pictures: a file's page shows an image or a PDF's first page, 280 high at most, and opens it" {
+test "pictures: a Mac file page shows an image or a PDF first page, 280 high at most, and opens Quick Look" {
     let b = app.items_tests.bench()?
     defer b.end()
     provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
+        // This test presses the preview and checks the lifetime of the Quick Look copy.
+        w.s.words.os = .Mac
         let g = Glass {}
         for (name, what) in [("a plan.png", "pixels 840;"), ("a letter.pdf", "page 560;")] {
             // Three wide to four high.
@@ -343,4 +345,21 @@ test "Linux skips PDF preview reads without disabling Export or image previews" 
     let photo = vault.entry.FileRef { name: "sample.png", mime: "image/png", blob: "photo", ..f.clone() }
     app.want_picture(mut s, .Peek, photo)
     assert s.last_job == before + 2 && s.items.pictures.asked == [app.picture_key(.Peek, "photo")]
+}
+
+test "Windows asks for a PDF page inline and exports only on request" {
+    let s = app.App.new(app.words.Words.english())
+    s.words.os = .Windows
+    let e = app.items_tests.file("letter", "Letter", "")
+    let .Some(f) = e.file else { assert false; return }
+    s.open.contents.entries.push(e.clone())
+    s.path = [.Entry { id: "letter" }]
+    s.items.here = f.blob.clone()
+    let before = s.last_job
+    app.want_pictures(mut s)
+    assert s.items.pictures.asked == [app.picture_key(.Peek, f.blob)]
+    app.look_file(mut s)
+    assert !s.items.busy && s.last_job == before + 1
+    app.export_file(mut s)
+    assert s.items.busy && s.last_job == before + 2
 }
