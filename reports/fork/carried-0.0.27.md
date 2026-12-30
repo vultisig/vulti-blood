@@ -20,6 +20,9 @@ The first merge differs from upstream's tag in 101 files, 4,324 lines more and 3
 | `AesBlockKey`, one AES block with a public name | 4b2da821f | **kept** | Upstream lacks it |
 | std: `reserve_wiping`, `wipe_spare`, `trap_wipe_begin`, `trap_wipe_end` | cab85ffb9 | **kept, and moved here** | They were in the toolkit branches only, so a compiler branch could not build what needs them |
 | `std.mem.wiping`: every heap block freed while a closure runs is zeroed | 9862eec8, c4eab259 (merged in f26e8fb6) | **new, kept** | Upstream has only a debugging fill for the whole process. For codecs, whose own buffers a caller cannot reach. To offer upstream later as a feature issue |
+| Registers cleared when a call leaves a library | 249d5dfa | **new, kept** | Upstream has nothing like it. A secret left in a register reaches the stack through the next C function |
+| `@scrub` on Windows x64 keeps the caller's `xmm6` to `xmm15` | 249d5dfa | **mended** | A fault of our own `@scrub`, on every branch of ours that has it |
+| `android-arm64` for API 31 | abfcd1d6 | **new, kept** | Upstream: 28, where each thread-local is a call |
 | Our expectations in upstream's tests | 3b7956420, f81cf33ec | **changed** | Wire version, two golden hashes, sizes, 94 diagnostic codes |
 
 On the targets' branch, for the session that merges it: our own search for the futex number (in 314947e1e) is to be **dropped** for upstream's 501772e4.
