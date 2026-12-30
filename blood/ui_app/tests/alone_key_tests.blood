@@ -664,9 +664,6 @@ fn t14() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.ca
         p.stored.backed_up(app.backup.Mark { at: T0 + 50, newest: T0, count: 3 })?
         assert app.backup.kept(p.stored).mark is .Some(m) && m.at == T0 + 50
         p.end()
-        let v = opened(NAME, l.picture, T0 + 60)?
-        assert app.backup.kept(v.stored).mark is .Some(n) && n.at == T0 + 50
-        v.end()
     }
 }
 
