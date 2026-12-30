@@ -44,7 +44,7 @@ def make(src, to):
     if any(p.is_symlink() for p in src.rglob("*")):
         die("there is a link in the extension")
     if any(not (src / p.relative_to(SOURCE)).is_file() or p.read_bytes() != (src / p.relative_to(SOURCE)).read_bytes() for p in SOURCE.rglob("*") if p.is_file()):
-        # Scripts give the released app's folder, whose version can be the same as ours: it lacks what ours has.
+        # Scripts give the released app's folder, whose version can be the same as ours.
         print(f"extension: {src} is not blood/ext/browser; taken from there", file=sys.stderr)
         src = SOURCE
     shutil.copytree(src, to, ignore=shutil.ignore_patterns(".DS_Store"))

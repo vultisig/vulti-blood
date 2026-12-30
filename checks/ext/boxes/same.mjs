@@ -3,8 +3,7 @@
 //   node same.mjs <clone of vultisig/vulti at v26.9> [--extension FOLDER] [--forms N] [--seed N] [--no-sites] [--broken]
 //
 // Both stay as they are but for this: what they would type into is said, not typed. Pages: every page and step of the released flows/sites, each frame of them, and --forms
-// made-up forms (hidden, faded, shadow roots, words of the rules and beside them). One difference is meant: a card is not typed into a box that a person cannot see (faded out,
-// tiny, off the page). Where the two differ on a card, both are asked again with those boxes switched off, and then have to say the same; the count is told.
+// made-up forms (words of the rules and beside them, shadow roots, styles). Where ours was changed on purpose, both are asked once more on equal terms; the count is told.
 // --broken: copies of ours with one fault each, which have to differ on the made-up forms. Exit 0: no other difference. Needs Playwright's Chromium.
 import fs from "node:fs";
 import path from "node:path";
