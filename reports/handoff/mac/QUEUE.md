@@ -1263,6 +1263,21 @@ Test vaults only; a scratch copy of the released app under its own id, never the
 vault opens in place 24 of 24, across and back 27 of 27 for 26.6 to 26.9; none of it was run on a device. One
 report per entry.
 
+**131. Two small measurements (2026-12-30).** (a) With 127, on main: a second device appears at once in Nearby,
+automatic sync starts, and the wakings stay low (Linux: 0.2 a second at rest, 1.1 with a code); the same on the
+iPhone if it is at hand. (b) On the Pixel with the trial app, once the new APK is handed over: add a second large
+photo (2048x1536 or more) to an item: both show; `dumpsys gfxinfo` around adding and removing a photo: how many
+late frames per change (the cloud expects at most one).
+
+**117, a NEW trial APK (2026-12-30 17:41 UTC; replaces the one of this morning).** With the owner as files
+(not in the repository): `vulti-blood-arm64.apk`, 13,908,381 bytes, SHA-256
+f28ca5c9b9f1575c807edb0c301b15e00c10155e9d11c47a40a282eeea3a8502; id `org.vulti.blood.try`, "Vulti Blood Try",
+26.46 (4421), same signing key as the first (installs over it; a test vault stays); beside `org.vulti.blood`,
+which is not touched. Check the hash before `adb install`. Blood 0.0.27, new toolkit. It was NEVER started on
+arm64: the first start is itself the result. Then as 117 and 131(b), and also: how long "Hiding the key in your
+picture" takes; lock, unlock, a login, AutoFill in Brave/Chrome; an item with three large photos: each opens,
+leafing does not hitch; the orbit rings recorded.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
