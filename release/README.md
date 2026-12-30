@@ -5,6 +5,7 @@ for distribution, notarizes, uploads or publishes: those steps are the owner's, 
 `reports/production/release-steps.md`. Nothing here says the apps are ready: that is the ledger's to say.
 
     sh release/build.sh linux-amd64 /somewhere/new
+    sh release/build.sh windows-x64 /somewhere/new        # and windows-arm64
 
 | File | What it is |
 |---|---|
@@ -15,6 +16,7 @@ for distribution, notarizes, uploads or publishes: those steps are the owner's, 
 | `build.sh` | the one command; ends with the check |
 | `check.py`, `forbidden.tsv` | searches what was built, packages inside packages too, for everything of a test or a lab |
 | `names.py` | writes the version and, in a release build, the app's names into a workspace |
+| `linux.sh`, `windows.sh` | a platform's steps, called by `build.sh` |
 
 ## The switch
 
@@ -54,6 +56,23 @@ signing step takes the unsigned package.
 A release build is of a commit (`build.sh` refuses a checkout with changes), with the pinned compiler (checked by
 SHA-256 on Linux x86-64) and tools, and `SOURCE_DATE_EPOCH` = the commit's time. What was built twice and compared
 is in `reports/production/release.md`, with what is not reproducible and why.
+
+## Windows
+
+`build.sh windows-x64` and `windows-arm64` (`windows.sh`) make `<name>-<version>.<build>-windows-<arch>-setup.exe`: the NSIS installer for one
+account, UNSIGNED, with the app, its two helpers, the font, the words and the licence. On Linux, with the tools of
+`windows/pkg/toolchain/get.sh` (each download in `pins`), `makensis`, and `blood` on the path with `BLOOD_SRC` and `BLOOD_STD_STORE`.
+
+- **Version**: `VERSION.BUILD` (27.0.1) in the installer, in Windows' list of programs and in the program's version resource (27.0.1.0); the
+  app reads it from that resource, and from `app.build_kind` when no installer stamped it.
+- **Names**: `VULTI_APP_NAME` (the folder in `%LOCALAPPDATA%`, the shortcuts, the helpers' way to the app), `VULTI_BUNDLE_ID` (the uninstall key
+  and `Local\<id>`, the mutex of the one running app, which the installer looks for) and `VULTI_HOST_NAME`. `installer.nsi` holds no name.
+- **The switch**: `windows/ui_shell/in_release/kind_win.blood` over `kind_win.blood` (no `VULTI_TEST_KEYS`, no software keys, no "an experiment");
+  `-DVB_RELEASE` for the C (`cc.sh`; no `VULTI_TEST_CAMERA`); `--release` for the app and the helpers; no copy of the experiment's browser extension.
+- **The check** opens the installer (solid LZMA) and names each file in it. It is red on purpose on what is not done yet: the network identity in a
+  plain file (`org.vulti.blood.test`), the experiment's Firefox add-on id in the core, and the helpers' "(Blood experiment)".
+- **Not here**: an MSI (the released app ships one; `wixl` makes one for x64 from the staged folder, not for arm64, and not the same bytes twice);
+  signing. Nothing was run on a Windows: the workflow `windows` runs the test build's programs there.
 
 ## Rehearsal
 
