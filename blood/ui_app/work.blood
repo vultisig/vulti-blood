@@ -158,10 +158,14 @@ fn App.close_phone_dates(mut s: App) {
 
 /// The system calendar or time zone may have changed in the background.
 /// Keep the original timestamps and ask for new labels only when drawn.
-fn App.refresh_phone_dates(mut s: App) {
+fn App.refresh_dates(mut s: App) {
     app.dates.forget(s.words.book)
     s.used_said = .None
     s.version += 1
+}
+
+fn App.refresh_phone_dates(mut s: App) {
+    s.refresh_dates()
 }
 
 /// "today 14:05", "yesterday 09:30", or the day and time, as the system says them (`Dates.lastUsed`, EntryList.swift:524).

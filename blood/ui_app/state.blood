@@ -1382,6 +1382,9 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         }
         .Look { dark } => { s.dark = dark; s.version += 1 }
         .Size { info } => {
+            // A deactivated window can return after a time zone or locale
+            // change. Ordinary resizes must keep the cached labels.
+            if info.focused && !s.frontmost && s.words.book != 0 && s.words.os.desktop() { s.refresh_dates() }
             s.frontmost = info.focused
             if info.w < 1.0 || info.h < 1.0 { return }
             let below = s.bottom_search()
