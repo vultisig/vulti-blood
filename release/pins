@@ -6,17 +6,23 @@
 # Blood: github.com/vultisig/blood
 BLOOD=0.0.27
 BLOOD_REPO=https://github.com/vultisig/blood
-# vulti/all-0.0.27: compiler and std
-BLOOD_COMPILER=f26e8fb64d94a9c4f68500bafd2aaa888641f381
-# vulti/targets-0.0.27: iOS, watchOS, Android armv7 and x86-64, Windows, wasm. Not on the remote yet.
-BLOOD_TARGETS=
+# The ONE compiler for every platform: the head of vulti/targets-0.0.27 once it has vulti/all-0.0.27's 84a96f9c9 merged in.
+# HELD (the coordinator, 2026-12-30 19:21): one more commit comes onto vulti/targets-0.0.27 and the fork session announces the new hash; nothing is
+# final and no release is built twice until then. Below: the last proposal, its hash confirmed by four builds by the recipe; not final: the compiler's suite and
+# the core re-proof have not reported on it. Empty, a release build that is not a rehearsal stops.
+BLOOD_COMPILER=0dda65b329878f505922c087e0cc1ca4cb9c0161
 # vulti/ui-0.0.27: the toolkit, one for every platform
-BLOOD_UI=c17aed840e7642dd893fe755c8a62b8bc0629593
+# PROPOSED (the coordinator, 2026-12-30); the branch is closed. Has UI_RELEASE (from 263af0cc) and both X11 mends; the suite on 2579547b was 2,479 of
+# 2,480 (the known #embed). Since 2579547b: one commit for Android alone (d8f45f35), then the X11 late-click mend and a README line (83bd1933).
+# For Windows, Apple and wasm the IR is identical all along (the hashes: reports/fork/move-0.0.27/toolkit.md), so what was built and tested on
+# 2579547b or d8f45f35 for those stays valid as evidence; Android counts from d8f45f35, Linux rebuilds on 83bd1933.
+BLOOD_UI=83bd1933d897c1dc4a97bee1396fb72a8d340b04
 # upstream's release that builds the compiler (reports/fork/move-0.0.27/compiler.md)
 BLOOD_SEED_URL=https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-linux-x86_64.tar.gz
 BLOOD_SEED_SHA256=cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a
 # the compiler that comes out, Linux x86-64 (the same bytes wherever it is built)
-BLOOD_COMPILER_SHA256=ac131dc785dd3676c907c3597297b7383aa8f086d9dbef1becd260f29cffbaf4
+# 51,366,048 bytes; by libLLVM 20.1 and clang-18
+BLOOD_COMPILER_SHA256=eb60a19bae93625bf17239b2fc25478b135462f7334b263f800d99337d6f538f
 
 # The released app's repository: the translators' words and the browser extension's source come from it.
 VULTI_REPO=https://github.com/vultisig/vulti
@@ -40,6 +46,9 @@ SKIA_PATHOPS_SHA256=6a844c95984b60bc4c24de5a4c6eac51a040403e2f0ca42330695f9b1352
 # The C compiler for the toolkit's C (it needs #embed) and what Blood links with: apt.llvm.org, noble, signed by 6084F3CF814B57C1CF12EFD515CF4D18AF4F7421
 CLANG=clang-23
 CLANG_VERSION=23.1.8
+# The linker is an input too: Blood links with the newest lld it finds, and another lld gives other bytes (the fork's 0.0.25 compiler: 90155066 by
+# lld 18.1.3, 1b2eafdb by lld 23.1.8, from the same source). lld of the same LLVM, from the same archive.
+LLD=ld.lld-23
 
 # Wear: the released app's Kotlin screens over the Blood core (wear/release.sh). A second checkout of vultisig/vulti, which android/bindings is written for.
 VULTI_BINDINGS=3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8
@@ -67,3 +76,35 @@ WIN_SDK_ARM64_URL=https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.c
 WIN_SDK_ARM64_SHA256=03e50505ec93d0f7dbcf46bf7c7ae5e47eaf921d015e05c68ad397d36a896343
 # NSIS, the installer's maker: Ubuntu 24.04's package
 NSIS=3.09
+# Android: Google's SDK repository (dl.google.com/android/repository; the index named these sums on 2026-12-29, reports/android/linux-sdk.md)
+ANDROID_PLATFORM=android-36
+ANDROID_PLATFORM_URL=https://dl.google.com/android/repository/platform-36_r02.zip
+ANDROID_PLATFORM_SHA256=37607369a28c5b640b3a7998868d45898ebcb777565a0e85f9acf36f29631d2e
+ANDROID_BUILD_TOOLS=36.0.0
+ANDROID_BUILD_TOOLS_URL=https://dl.google.com/android/repository/build-tools_r36_linux.zip
+ANDROID_BUILD_TOOLS_SHA256=5d9ac77fb6ff43d9da518a337b4fcf8f9097113df531d99ccefe80ef7ce8250b
+# NDK r29 (29.0.14206865): what Blood links the phone's library with
+ANDROID_NDK_URL=https://dl.google.com/android/repository/android-ndk-r29-linux.zip
+ANDROID_NDK_SHA256=4abbbcdc842f3d4879206e9695d52709603e52dd68d3c1fff04b3b5e7a308ecf
+# The C compiler for Android IS the NDK's own clang (decided by the coordinator, 2026-12-30): BLOOD_CC is unset there, not clang-18; the Blood code is by
+# libLLVM 20.1 as everywhere. release/android.sh refuses another NDK or another clang. The clang is toolchains/llvm/prebuilt/linux-x86_64/bin/clang-21, 21.0.0, build 13989888.
+ANDROID_NDK_VERSION=29.0.14206865
+ANDROID_NDK_CLANG=toolchains/llvm/prebuilt/linux-x86_64/bin/clang-21
+ANDROID_NDK_CLANG_SHA256=d326ed4fc4f71e5315b9ce388fc23ec792f81652ca7b29e66294de6ed2520844
+# bundletool, the project's own release jar: github.com/google/bundletool. The sum is of the file that URL gave on 2026-12-30; no second source was at hand.
+BUNDLETOOL=1.18.3
+BUNDLETOOL_URL=https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+BUNDLETOOL_SHA256=a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29
+# javac and d8 run on a JDK of this major version, which is not downloaded here: the build log names the one used (17.0.21 gave the sums of reports/production/android.md).
+JDK=17
+
+# What makes the machine code (the fork session, 2026-12-30): Blood's back end is the libLLVM it loads, and clang for the C and the ThinLTO libraries;
+# with another of either the same source gives other code, not only another layout. The compiler pinned above is built with
+#   BLOOD_CC=/usr/bin/clang-18 BLOOD_RELEASE_CC=libllvm BLOOD_LIBLLVM=<LIBLLVM> BLOOD_TOOLCHAIN_AUTO=0, an empty BLOOD_CACHE_DIR
+# DECIDED for this pin (the coordinator, 2026-12-30; LLVM 23 was measured and gave no gain): the apps' Blood code by libLLVM 20.1 and clang-18, exactly as the
+# compiler's recipe and the proofs; clang 23 (CLANG above) only for a toolkit's host C, through a BLOOD_CC wrapper. release/lib.sh vb_llvm sets and checks them.
+# PROPOSED VALUES until the fork's suite and the core re-proof have reported on this compiler commit.
+LIBLLVM=/usr/lib/x86_64-linux-gnu/libLLVM.so.20.1
+LIBLLVM_PACKAGE=libllvm20_1:20.1.2-0ubuntu1
+LIBLLVM_SHA256=4b93481bd1c9d42c0951275dd275d4a9d30db78c309ae2cc0405669bc6dbbf8a
+COMPILER_CC=/usr/bin/clang-18

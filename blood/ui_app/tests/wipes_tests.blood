@@ -39,12 +39,16 @@ fn bytes(n: u8) -> std.bytes.Bytes needs { std.sys.Random } { let s = secret(n);
 
 /// How often each mark is in the memory this process can write to, in UTF-8 or in UTF-16. None: it cannot be read here.
 fn left(cases: u64) -> Option<Vec<u64>> needs { std.os.Libc, std.sys.Fs } {
+    let b: [u8; 65536] = [0; 65536]
+    left_by(cases, mut b)
+}
+/// The same with a room that was there before. `left`'s lies on the stack, over what the calls before it left there; with one from elsewhere that is seen too.
+fn left_by(cases: u64, mut b: [u8]) -> Option<Vec<u64>> needs { std.os.Libc, std.sys.Fs } {
     let maps = try { std.sys.Fs.read("/proc/self/maps")? } catch { std.sys.IoError { .. } => return .None }
     let f = try { std.os.Libc.open("/proc/self/mem", 0, 0)? } catch { std.os.Errno { .. } => return .None }
     let count: Vec<u64> = []
     for _ in 0..cases { count.push(0) }
-    let room = 65536u64
-    let b: [u8; 65536] = [0; 65536]
+    let room = b.len()
     for line in std.text.from_utf8_lossy(maps).split("\n") {
         let w = line.split(" ")
         if w.len() < 2 || !w[1].starts_with("rw") || line.contains("[v") { continue }

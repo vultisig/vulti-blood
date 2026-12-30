@@ -86,6 +86,7 @@
   "This device's keys can't be written now. Try again.": "Ahora no se pueden escribir las claves de este dispositivo. Vuelve a intentarlo.",
   "This is the vault's only device. Only a backup and your picture bring it back.": "Este es el único dispositivo de la bóveda. Solo una copia de seguridad y tu imagen la recuperan.",
   "This picture opens your vault. Save it in two places, away from this device.": "Esta imagen abre tu bóveda. Guárdala en dos lugares, fuera de este dispositivo.",
+  "This vault was written by a newer version of Vulti. Update Vulti on this device.": "Una versión más reciente de Vulti escribió esta bóveda. Actualiza Vulti en este dispositivo.",
   "This vault's backups no longer open with your picture. An older version of Vulti changed the vault. Make a new key now, then a new backup.": "Las copias de seguridad de esta bóveda ya no se abren con tu imagen. Una versión anterior de Vulti modificó la bóveda. Crea ahora una llave nueva y luego una copia de seguridad nueva.",
   "Type START": "Escribe START",
   "Use an original device": "Usar un dispositivo original",

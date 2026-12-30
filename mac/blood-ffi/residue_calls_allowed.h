@@ -57,7 +57,15 @@
 "passkey_create 1 freed",
 "passkey_create 2 freed",
 "passkey_create 3 freed",
-"entry_index_files_in 0 freed",
+"entry_index_files_in 0",
 "setup_session_new 0 freed",
 "setup_session_two_devices 0 freed",
 "setup_session_one_device 0 freed",
+/* Android's own calls (android/core): an address typed for a site; what Get is asked for; the kind and the origin of a passkey's client data, which
+ * go to the site as they are; words searched for; a login's site. */
+"site_typed_host 0",
+"site_query 0",
+"passkey_client_data_json 0 freed",
+"passkey_client_data_json 2 freed",
+"quick_find_in_entries 1 freed",
+"quick_store_put_finish 0 freed",

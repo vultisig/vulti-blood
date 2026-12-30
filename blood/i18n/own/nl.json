@@ -86,6 +86,7 @@
   "This device's keys can't be written now. Try again.": "De sleutels van dit apparaat kunnen nu niet worden geschreven. Probeer het opnieuw.",
   "This is the vault's only device. Only a backup and your picture bring it back.": "Dit is het enige apparaat van de kluis. Alleen een reservekopie en je afbeelding brengen de kluis terug.",
   "This picture opens your vault. Save it in two places, away from this device.": "Deze afbeelding opent je kluis. Bewaar haar op twee plekken, niet op dit apparaat.",
+  "This vault was written by a newer version of Vulti. Update Vulti on this device.": "Deze kluis is geschreven door een nieuwere versie van Vulti. Werk Vulti op dit apparaat bij.",
   "This vault's backups no longer open with your picture. An older version of Vulti changed the vault. Make a new key now, then a new backup.": "De reservekopieën van deze kluis gaan niet meer open met je afbeelding. Een oudere versie van Vulti heeft de kluis gewijzigd. Maak nu een nieuwe sleutel en daarna een nieuwe reservekopie.",
   "Type START": "Typ START",
   "Use an original device": "Gebruik een oorspronkelijk apparaat",

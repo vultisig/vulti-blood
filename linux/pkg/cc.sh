@@ -1,14 +1,10 @@
 #!/bin/sh
 # cc.sh      the C compiler of the Linux app, by its path: it compiles the toolkit's C, which needs #embed, and drives the link with the lld beside it.
-# release/pins names both and their SHA-256 (LINUX_CC, LINUX_CC_SHA256, LINUX_LD, LINUX_LD_SHA256). A release that is no rehearsal stops where a pin is empty or
-# a file is another one. Every other build takes the pinned one if it is there, and else clang-23.
+# release/pins names both and their version (CLANG, CLANG_VERSION, LLD). VB_CC_HELD=1 (release/linux.sh) stops at another version; any other build says so and goes on.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); vb_root=$here/../..; . "$vb_root/release/lib.sh"
-real=; if vb_release && [ -z "${VB_REHEARSAL:-}" ] && [ -z "${VB_GATE:-}" ]; then real=yes; fi
-held() { # PATH SHA256 NAME
-    if [ -z "$1" ] || [ -z "$2" ]; then [ -z "$real" ] || vb_die "release/pins has no $3 and $3_SHA256"; return 1; fi
-    if [ ! -f "$1" ]; then [ -z "$real" ] || vb_die "$1 is not there (release/pins: $3)"; return 1; fi
-    [ "$(sha256sum < "$(readlink -f "$1")" | cut -c1-64)" = "$2" ] || { [ -z "$real" ] || vb_die "$1 is not the pinned file's bytes (release/pins: $3)"; echo "cc.sh: $1 is not the pinned file: a test build only" >&2; }
-}
-held "${VB_PIN_LINUX_LD:-}" "${VB_PIN_LINUX_LD_SHA256:-}" LINUX_LD || true
-if held "${VB_PIN_LINUX_CC:-}" "${VB_PIN_LINUX_CC_SHA256:-}" LINUX_CC; then echo "$VB_PIN_LINUX_CC"; else command -v clang-23 || vb_die "no clang-23"; fi
+other() { [ -z "${VB_CC_HELD:-}" ] || vb_die "$1"; echo "cc.sh: $1: a test build only" >&2; }
+cc=$(command -v "$VB_PIN_CLANG") || vb_die "no $VB_PIN_CLANG (release/pins)"
+case $("$cc" --version | head -1) in *" $VB_PIN_CLANG_VERSION "*) ;; *) other "$cc is not $VB_PIN_CLANG_VERSION (release/pins)" ;; esac
+case $("$VB_PIN_LLD" --version 2> /dev/null) in *" $VB_PIN_CLANG_VERSION"*) ;; *) other "$VB_PIN_LLD is not lld $VB_PIN_CLANG_VERSION (release/pins): another linker gives other bytes" ;; esac
+echo "$cc"

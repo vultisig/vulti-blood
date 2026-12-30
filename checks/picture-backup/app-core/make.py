@@ -2,8 +2,8 @@
 import re,sys
 from pathlib import Path
 repo,to=map(Path,sys.argv[1:3]); ui=repo/'blood/ui_app'; (to/'core').mkdir(parents=True,exist_ok=True)
-for n in "keys renew backup stored keychange session call device places beside blobs lockbox orbit_selection alone_key build_kind".split():
-    if n in ("alone_key", "build_kind") and not (ui/f'core/{n}.blood').exists(): continue   # the core from before it
+for n in "keys renew backup stored keychange session call device places beside blobs lockbox orbit_selection alone_key build_kind given_back".split():
+    if n in ("alone_key", "build_kind", "given_back") and not (ui/f'core/{n}.blood').exists(): continue   # the core from before it
     (to/'core'/f'{n}.blood').write_text((ui/f'core/{n}.blood').read_text())
 t=(ui/'core/link.blood').read_text()
 for l in ('Real','Either'):

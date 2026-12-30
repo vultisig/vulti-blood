@@ -30,6 +30,9 @@ FAULTS = [
     (E, "e.relays[i].stay.lost(now())\n}", "e.relays[i].stay.lost(now())\n    e.relays[i].stay = iroh_relay.Stay.new([0u8; 32], std.time.Instant { ns: now().ns + 3_600_000_000_000 })\n}", "a lost relay is not dialled again", "relay_lost"),
     (E, "if e.relays[i].wire.len() > MOST_WAITING { continue }", "continue", "packets for a relay that is up are dropped", "far"),
     (E, "tls.TrustStore.from_pem(std.sys.Fs.read(file)?.view_of())?", "tls.TrustStore.system()?", "the relay's roots are not the ones given", "tls"),
+    (E, "if !e.desk.judge(mark, chain, host) { e.end_ping(i, .Failed) }", "()", "nobody is asked about a ping's relay", "judged"),
+    (H, "trusted: yes", "trusted: true", "the app's no is a yes", "judged"),
+    (E, "        .App => .App,", "        .App => .Blood,", "the app is not asked", "judged"),
     (A, "key.len() != 32 || std.crypto.ct_eq(key, [0u8; 32])", "key.len() != 32", "a node without a key", "nobody"),
     (A, "(!url.tls && !url.is_local())", "false", "a relay elsewhere in the clear", "nobody"),
 ]

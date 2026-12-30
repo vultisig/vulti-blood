@@ -55,7 +55,7 @@ def run(name, script):
         (Path(t) / "s.txt").write_text(script)
         for k, v in ASKS.items(): (at / f"{k}.json").write_text(json.dumps(v))
         p = subprocess.Popen([app, "walk", at, Path(t) / "s.txt"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        end = time.time() + 60
+        end = time.time() + 120
         while not (at / "held").exists():
             if p.poll() is not None or time.time() > end: p.kill(); sys.exit(f"{name}: it did not get there\n" + p.stdout.read().decode(errors="replace")[-1500:])
             time.sleep(0.05)
@@ -93,18 +93,19 @@ bad = 0
 # The note is written in again, and stands under a sheet when it locks.
 NOTE = "press\tFiles\npress\tslow heron\nsleep\t1\nread\npress\tBold\nsleep\t1\nread\npress\tMore\npress\tMove to\nsleep\t1\ntree\n"
 for name, what in [("locked, only opened", ""), ("locked, a note under a sheet", NOTE), ("locked, page, Reveal, form", LOOK % ""), ("locked, and copied", LOOK % COPY), ("locked, a login saved again", SAVED + "sleep\t1\nopenentry\tamber.example\nnav\tback\n"), ("locked right after Save", SAVED),
-                   ("locked, after what the browser asked", ask("query", "find", "code", "save", "edit"))] + [(f"locked, then the browser's {n}", (n,)) for n in ASKS]:
-    after, what = (ask(*what), "") if isinstance(what, tuple) else ("", what)
+                   ("locked, after what the browser asked", ask("query", "find", "code", "save", "edit"))] + [(f"locked, then the browser's {n}", (n,)) for n in ASKS] + [("locked, then the browser's query, and a minute", ("query", 0))]:
+    after, what = ((ask(what[0]) + ("sleep\t62\n" if len(what) > 1 else "")), "") if isinstance(what, tuple) else ("", what)
     f = run(name, OPEN + what + ("lock\n" if what == NOTE or "browser" in what else "press\tLock\n") + "wait\tlocked\t5\n" + after + HOLD)
     for k, v in f.items() if VERBOSE else []:
         for where, at in v: print(f"    {k}: {where} {at:x}")
-    # A user name and a file's name are short, and Blood keeps a text of up to 23 bytes in its struct: each move of an entry
-    # leaves one, on a stack or in a list that grew, which nobody can wipe. The core gives a password a block of its own for
-    # that (`In.secret`), and no name. The six in everyday use lie in the unused parts of the styles of longer frames (mended in the toolkit for 0.0.27);
-    # those after a browser's request in the emptied places of the lists of jobs. The toolkit's frames, before `forget_drawn`, were 16 to 19.
-    # What the browser asks of a locked app ends there: no later work covers it, and as many as 20 were counted.
-    left = [k for k in f if len(f[k]) > ((24 if after else 6) if k == "username" else 0)]
+    # A user name is short, and Blood keeps a text of up to 23 bytes in its struct: each move leaves one, on a stack or in a list that grew, which nobody
+    # can wipe. What the browser asked has them in blocks of their own since (`vault.text.own`), and nothing of it is left. After its query the half of the
+    # login's code is held for a minute, with the name, in case the page uses it (`app.pieces.HOLD_FOR`): 2 places, and none after that.
+    # The six in everyday use lay in the unused parts of the styles of longer frames, and are none with the toolkit for 0.0.27.
+    most = 0 if after else 6
+    if name.endswith("the browser's query"): most = 2
+    left = [k for k in f if len(f[k]) > (most if k == "username" else 0)]
     known = [f"{k} {len(f[k])}" for k in ("username",) if f[k] and k not in left]
-    if known: print("  KNOWN, open: " + ", ".join(known) + " (short texts, the core's to mend)")
+    if known: print("  KNOWN: " + ", ".join(known) + f" (of {most} allowed)")
     if left: bad = 1; print("  STILL THERE: " + ", ".join(left))
 sys.exit(bad)

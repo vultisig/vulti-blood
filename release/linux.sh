@@ -11,8 +11,10 @@ w=$out/work; rm -rf "$w"; mkdir -p "$w/res" "$w/wgpu"
 unzip -q -o "$(vb_fetch WGPU_$wgpu)" 'include/*' lib/libwgpu_native.so -d "$w/wgpu"
 # Blood hands the C compiler no search path of ours: a wrapper, as pkg/ui/README.md says.
 # Which compiler and which linker, held to release/pins: linux/pkg/cc.sh.
-cc=$(sh "$vb_root/linux/pkg/cc.sh")
-printf '#!/bin/sh\nexec %s -I"%s" -Wno-unused-command-line-argument -L"%s" "$@"\n' "$cc" "$w/wgpu/include" "$w/wgpu/lib" > "$w/cc"; chmod +x "$w/cc"
+cc=$(VB_CC_HELD=1 sh "$vb_root/linux/pkg/cc.sh")
+# -DUI_RELEASE: the toolkit (vulti/ui-0.0.27 from 263af0cc) leaves the switches of its tests and measurements out of its C; an older toolkit does not know it,
+# and release/forbidden.tsv has their names. Blood does not see this flag: the build below has a folder and a cache of its own.
+printf '#!/bin/sh\nexec %s -DUI_RELEASE -I"%s" -Wno-unused-command-line-argument -L"%s" "$@"\n' "$cc" "$w/wgpu/include" "$w/wgpu/lib" > "$w/cc"; chmod +x "$w/cc"
 BLOOD_CC=$w/cc sh "$vb_root/linux/ui_shell/build.sh" "$w/app"
 # None of them hears the runtime's switches. The app ends by itself when it is told words it does not know, the helpers when nobody speaks to them.
 python3 "$here/switches.py" "$w/app/vulti-blood" no such words

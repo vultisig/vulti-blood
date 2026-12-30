@@ -1,0 +1,4 @@
+// In the place of tests_road.blood in a release build. No file in the app's folder moves the phone to another network: the road is the one `app.way_out` gives.
+namespace app.phone
+
+fn tests_road(_folder: str, mut _o: road.Options) needs { std.sys.Fs } {}
