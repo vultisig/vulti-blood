@@ -388,7 +388,15 @@ fn sheet_bar(s: App, c: app.look.Ink) -> ui.Style { ui.Style { overlay: true, bg
 
 fn sheet_top(s: App, mut v: ui.View<Msg>, title: str, room: f32, c: app.look.Ink) {
     v.row("top", ui.Box { style: v.style(ui.Style { radii: .Some(ui.CornerRadii.new(ROUND, ROUND, 0.0, 0.0)), ..sheet_bar(s, c) }), h: .Fixed { pt: SHEET_TOP }, align: .Center, pad: ui.Insets { left: 48.0, top: 1.5, right: 20.0, bottom: 0.0 } }) { mut v =>
-        if !title.is_empty() { app.look.say(mut v, "name", app.look.fit(mut v, title, app.look.font(app.look.BODY, ui.FACE_BOLD), room), app.look.BODY, ui.FACE_BOLD, sheet_ink(s, c)); v.describe_heading() }
+        if !title.is_empty() {
+            // The Android body size already includes the system font curve.
+            let android = s.words.os == .Android
+            let pt = if android { std.num.min(s.system.settings_text.title, 35.0) } else { app.look.BODY }
+            let visible = app.look.fit(mut v, title, app.look.font(pt, ui.FACE_BOLD), room)
+            app.look.say(mut v, "name", visible, pt, ui.FACE_BOLD, sheet_ink(s, c))
+            v.describe_heading()
+            if android && visible != title { v.describe_name(title) }
+        }
     }
 }
 
