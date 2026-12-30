@@ -24,5 +24,5 @@ b=$bad; ok "off again" msi /x "$new"; [ $bad = $b ] || why; for f in $files; do 
 ok "the shortcuts are gone" no test -e "$menu"; ok "and the desktop's" no test -e "$U/Desktop/$N.lnk"; ok "what the browsers were told is gone" test "$(hosts)" = 0
 ok "nothing of it is in the registry" no wine reg query "$K"; ok "the vault's folder stays" test "$(cat "$L/$N/slots/a")" = vault
 ok "the EXE installs now" wine "$exe" /S; ok "and the MSI refuses beside it" no msi /i "$new"; ok "and has changed nothing here either" test -s "$D/uninstall.exe"
-wine "$(at "$D/uninstall.exe")" /S; for _ in 1 2 3 4 5 6 7 8 9 10; do [ -e "$D/vulti.exe" ] && sleep 1; done
+wine "$(at "$D/uninstall.exe")" /S; for _ in $(seq 20); do wine reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\org.vulti.blood.screens' > /dev/null 2>&1 || break; sleep 1; done
 rm "$L/$N/slots/a"; rmdir "$L/$N/slots" "$L/$N" "$D"; find "$D" "$L/$N" 2>/dev/null | head; echo "$good went well, $bad did not"; [ $bad = 0 ]

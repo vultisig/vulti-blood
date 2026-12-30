@@ -47,7 +47,7 @@ ok "the helper is there anew" test -s "$D/vulti-mcp.exe"
 ok "the version is the newer one's" test "$(reg DisplayVersion)" = 0.0.2
 if [ -n "${SIGNS:-}" ]; then ok "Windows finds its icon, its name and the version in it" test "$(wine "$SIGNS" "$(if [ -n "${NATIVE:-}" ]; then cygpath -w "$D/vulti.exe"; else echo "Z:$D/vulti.exe"; fi)" | tr -d '\r')" = "$N | 0.0.2, an experiment | 0.0.2.0 | 1 icon, its largest picture 67624 bytes | manifest there"; fi
 ok "the vault's folder is as it was" test "$(cat "$L/$N/slots/a")" = vault
-ok "off again" wine "$D/uninstall.exe" /S; for _ in 1 2 3 4 5 6 7 8 9 10; do [ -e "$D/vulti.exe" ] && sleep 1; done
+ok "off again" wine "$D/uninstall.exe" /S; for _ in $(seq 20); do wine reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\org.vulti.blood.screens' > /dev/null 2>&1 || break; sleep 1; done   # its last deed
 for f in vulti.exe vulti-native-host.exe vulti-mcp.exe symbols.otf vulti.ico LICENSE.txt uninstall.exe; do ok "$f is gone" no test -e "$D/$f"; done
 ok "the translation pack is gone" no test -e "$D/words.pack"
 ok "English plurals are gone" no test -e "$D/words/en.json"

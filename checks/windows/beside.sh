@@ -11,7 +11,7 @@ hosts() { for b in 'Google\Chrome' 'Microsoft\Edge' 'BraveSoftware\Brave-Browser
 # All that is the released app's: its files, its store, its entries in the registry, its shortcuts.
 theirs() { (cd "$L" && find ProgramsVulti Vulti -type f -print0 | sort -z | xargs -0 sha256sum); hosts | grep -v blood; reg query 'HKCU\Software\Classes\vulti' /s 2>/dev/null; reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall' /s 2>/dev/null | tr -d '\r' | grep -iE 'Vulti' | grep -v Blood
     find "$APPDATA/Microsoft/Windows/Start Menu" "$USERPROFILE/Desktop" -name '*Vulti*' ! -name '*Blood*' | sort; }
-ours_off() { if [ "$1" = exe ]; then "$D/uninstall.exe" /S; for _ in 1 2 3 4 5 6 7 8 9 10; do [ -e "$D/vulti.exe" ] && sleep 1; done; else msi /x "$p/release-setup.msi"; fi; }
+ours_off() { if [ "$1" = exe ]; then "$D/uninstall.exe" /S; for _ in $(seq 20); do reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\org.vulti.blood' > /dev/null 2>&1 || break; sleep 1; done; else msi /x "$p/release-setup.msi"; fi; }
 ours_on() { if [ "$1" = exe ]; then "$p/release-setup.exe" /S; else msi /i "$p/release-setup.msi"; fi; }
 runs() { "$1" & local k=$!; sleep 8; kill -0 $k 2>/dev/null; local r=$?; taskkill /F /T /PID "$(cat /proc/$k/winpid 2>/dev/null)" > /dev/null 2>&1; return $r; }
 ok "the released installer ends well" msi /i "$old"; ok "the released app is there" test -s "$O/Vulti.exe"
