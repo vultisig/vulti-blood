@@ -144,6 +144,8 @@ A copy of the core with a fault planted (`is_code_transfer` no longer lowers a l
 
 **On 837e89c1 and on f023ffaf,** before the fork's later commits, the same runs gave the same: `linux-x64`, `android-x64` (API 28, then 31) and `windows-x64` 24 parts and 0 wrong, both seeds on the first two; `linux-arm64` 24 parts and 0 wrong; `android-arm64` 6 parts and 0 wrong; the Apple and wasm objects all made; the planted fault caught.
 
+**What these hashes are of, since they were taken for another library's:** the whole file `libvulti_blood.a` that `mac/blood-ffi/build.sh --with for-tests/list_hold --with for-tests/shared_state [--target T]` makes, 335 `vb_mac_*` functions and two folders of test-only exports, from this repository at 27a30737 (0.0.27) and 1ad837e4 (0.0.25). It is the Mac library built for each target as a proof of the target. **It is not `android/core`, not the Wear library and not what any release script builds:** those have other hashes, and none of mine belongs in a pin as "expected". The Android ones are with the NDK r29's clang 21; the Windows ones with llvm-mingw's clang 20.1.8, which `checks/windows/core.sh` names; the Apple and wasm objects I made myself from Blood's IR with clang 18.1.3 (`-c -O2`), not by Blood's own pipeline, and no wasm module was linked.
+
 Sizes of `libvulti_blood.a`, bytes, and the first 16 digits of its SHA-256:
 
 | Target | 0.0.25 | 0.0.27 | |
@@ -223,10 +225,10 @@ Branch **`vulti/targets-watch`** of `vultisig/blood`, new, on 0dda65b3; **not** 
 
 `watchos-arm64_32`, `arm64_32-apple-watchos10.4`, CPU `apple-s4`: the 20th machine profile. It keeps the A64 processor and differs by pointer width; a new C convention, `Aapcs64Ilp32`, makes lengths and sizes cross to C as 32 bits.
 
-- **The core's IR for it: 188 pieces, and clang 18 makes an `arm64_32` Mach-O object of all 188** (9,241,236 bytes; for `watchos-arm64` 9,284,816). Before the new C convention 72 of the 188 failed, all on one fault: an entry's length parameter was declared 64 bits wide and read as 32.
+- **The core's IR for it: 188 pieces, and clang 18 makes an `arm64_32` Mach-O object of all 188** (at the head 9,252,384 bytes; for `watchos-arm64` 9,284,816). Before the new C convention 72 of the 188 failed, all on one fault: an entry's length parameter was declared 64 bits wide and read as 32.
 - The 5 test files that count targets pass again (3, 7 and 14 tests; in the other two only upstream's clang-23 tests fail, as on 0dda65b3).
 - **The calls to the system (step 1 below) are done.** In the core's IR for it, every C function is now declared as C declares it for `arm64_32`: a pointer where std holds an address in 64 bits, 32 bits for `size_t` and `long`. 17 functions changed (`mmap`, `munmap`, `mprotect`, `madvise`, `dlopen`, `dlsym`, `dlerror`, `pthread_self`, `pthread_setspecific`, `pthread_attr_setstacksize` and `setguardsize`, `sysconf`, `sysctl`, `sysctlbyname`, the `os_sync_*`), by the rule that was there for the C memory calls. The only 64-bit words left toward C are C's own (`off_t`, `uint64_t`, `long long`). 188 of 188 pieces still compile. Read against C's prototypes by me, **not yet against clang's IR with Apple's headers: that is the first Mac sitting.**
-- **The other targets do not move.** With the compiler of the first commit the core comes out byte for byte as with the pinned one for every other target: the six libraries (`linux-x64` `3c6dd0adde16db99`, `linux-arm64` `4f4b3a9cbc8b7ddd`, `android-arm64` `4c430d8e53ee0e55`, `android-x64` `b334a87c206cd99e`, `windows-x64` `815156cbeb28af68`, `windows-arm64` `5baf441ad3c6db79`), and IR and objects of the four Apple targets and of both wasm32 ones. With the compiler of the third commit (cfbef15ba) the same again, all twelve; with the second's, the six libraries (its Apple and wasm32 parts were not waited for). **For the head the whole comparison is running as this is written; until it is in, the rule is shown up to the third commit.**
+- **The other targets do not move.** With the compiler of the first commit the core comes out byte for byte as with the pinned one for every other target: the six libraries (`linux-x64` `3c6dd0adde16db99`, `linux-arm64` `4f4b3a9cbc8b7ddd`, `android-arm64` `4c430d8e53ee0e55`, `android-x64` `b334a87c206cd99e`, `windows-x64` `815156cbeb28af68`, `windows-arm64` `5baf441ad3c6db79`), and IR and objects of the four Apple targets and of both wasm32 ones. **With the compiler of the head (a82b9a630) the same again, all twelve: the rule holds for the branch as it stands.** (Also for the third commit, all twelve; for the second, the six libraries.) The compared compilers are `--dev` builds of the branch against the pinned compiler's output; the commit that goes into a pin is to be built by the recipe and compared once more.
 - Tests: the files that count targets or pin the runtime's C declarations pass (two expectations moved: the list of declarations that differ on 32 bits, and its fingerprint); in the others only upstream's clang-23 tests fail, the same ones as on 0dda65b3.
 - **Nothing was linked and nothing has run.** A watch of that kind is the only place it can run: the simulator is arm64.
 
@@ -248,18 +250,38 @@ What is left, in the order I would do it. Days are of one session; "Mac" means i
 
 **Of the work here, steps 1, 2, 6, 7 and 8 are done or read (30 December); what is left here waits for the Mac:** the records of step 4, the crash trace proper, and whatever sittings 1 and 2 show. Then the watch.
 
-### `armeabi-v7a` (Wear OS watches with a 32-bit processor): not begun
+### `armeabi-v7a` (Wear OS watches that run a 32-bit system): the plan
 
-A different case, and a larger one: another instruction set, not only another pointer width.
+No longer parked (the coordinator, 30 December: the released watch app ships `arm64-v8a` and `armeabi-v7a`, and the bar is the released apps). A second track, behind `arm64_32`. Branch `vulti/targets-armv7`, same byte rule, qemu from the first day. **Nothing is written yet.**
 
-- What exists is the owner's patch (`reports/fork/armv7/work-in-progress.patch` on `vulti-wip/targets`, 47 files), with nine faults listed in `../armv7.md`, five of them mended in the source. **It applies to `vulti/targets` on 0.0.25 and not to 0.0.27** (15 places, most where upstream's `TargetSpec` replaced what it edits). No program was ever made with it.
-- To bring it to 0.0.27: a new `TargetArch` (every list of processors in the compiler must state it: dozens of places), the target and its table rows as `android-x64` got them, ARM's rule for records, 64-bit numbers through `syscall()` (two registers each), 64-bit atomics, the float rule named to clang (`softfp`, VFPv3-D16), the wipes (`@scrub` and the clearing of registers have no ARM lines: r0 to r3, r12 and the vector registers, written by hand, as the fork session notes). It can run here under qemu from the first day, which `arm64_32` cannot.
-- **Two to three weeks, a guess.** **It is wanted** (the Wear session, 30 December): the released watch app ships `arm64-v8a` and `armeabi-v7a`, because many watches with a 64-bit processor run a 32-bit Wear OS and take `armeabi-v7a` alone. It blocks no arm64 watch. By the coordinator's word it stays not begun until a watch that people own is known to need it; `adb shell getprop ro.product.cpu.abilist` on the owner's watch says which kind that is.
+It is a larger case than `arm64_32`: another instruction set, not only another pointer width. What exists is the owner's patch (`reports/fork/armv7/work-in-progress.patch` on `vulti-wip/targets`, 47 files, 289 lines), with nine faults listed in `../armv7.md`. It applies to 0.0.25 and **not to 0.0.27** (15 places, most where upstream's `TargetSpec` replaced what it edits), and no program was ever made with it. It is read as a list of places, not merged.
+
+**One thing to decide first: it should stand on `vulti/targets-watch`, not on the bare pin.** The 32-bit forms of the system's calls (`mmap`, `dlsym`, `sysconf` and the rest) and the refusal of a C record by value are written there; on 0dda65b3 they would be written twice. Then armv7 cannot go into a pin without `arm64_32`. I begin it that way unless told otherwise.
+
+| | What | Days | Shown by |
+|---|---|---|---|
+| 1 | **The target:** `android-armv7`, `armv7-unknown-linux-androideabi31`. A third processor beside arm64 and x86-64: about 100 places in 23 files of the compiler choose by processor and must each say what ARM gets; the table rows as `android-x64` got them; data layout, errno, the NDK's files for it; C convention `Aapcs32`, a C record by value refused at first | 2 to 3 | the compiler builds; a "hello" runs under `qemu-arm` with the NDK's static Bionic |
+| 2 | **Calls to the system:** 64-bit numbers through `syscall()` take two registers each on ARM, so std's calls there (the futex among them) need 32-bit forms; ARM's own system call numbers; the old futex call's 32-bit time | 2 to 3 | the lock and the wait run under qemu |
+| 3 | **Records the system fills:** `stat`, `dirent`, `epoll_event` (16 bytes on ARM, the data at 8), `timespec`, `sigaction`, by clang's `sizeof` and `offsetof` with the NDK | 2 | a C file, as sitting 1 does for Apple; here it can be run |
+| 4 | **The runtime:** the `_setjmp` buffer, thread-locals, the stack probe, 64-bit atomics (ARMv7 has them; to be seen in the code), the crash trace as a stub | 2 | a trap on purpose comes back as an error under qemu |
+| 5 | **The wipes:** `@scrub` and the clearing of registers on return to C have x86-64 and arm64 lines only. ARM's are to be written by hand (r0 to r3, r12, the vector registers), as the fork session noted: LLVM has nothing for it there and would say nothing. The wipe at a trap works in 64-bit words and should serve | 3 | the fork's scrub tests for ARM, and a search of the stack after a call, under qemu |
+| 6 | **128-bit and 64-bit arithmetic on a 32-bit processor.** The core's own sources name no 128-bit number, but its IR multiplies in 128 bits 43 times (std's wide multiply) and never divides. LLVM must write those out in 32-bit steps; whether it does without a helper that the NDK lacks is the first thing qemu will say | 1, or more if a helper is missing | the core links |
+| 7 | **Constant time, anew and harder.** Every 64-bit add, compare and select becomes several 32-bit instructions, and LLVM may make a branch of a carry or a compare. The marks in the source (`@constant_time`) still hold; the machine code must be read again for this processor, as rule 5 says for any new code | 3, then the library session's reading | the Wear session's plugin on the armv7 code |
+| 8 | **The core proved:** the Mac library for `android-armv7`, all 24 parts against the Rust under `qemu-arm`, as for the other Androids | 1 | counts, 0 wrong |
+| 9 | **Speed:** field arithmetic in 64-bit limbs on 32 bits is several times slower by its nature; whether any call falls behind the Rust built for the same watch is not known | the Wear session's | its table |
+
+**About three weeks, a guess that step 6 and step 7 can each move.** It runs here from the first day, which `arm64_32` could not.
+
+**What the Wear session must supply:**
+- **Which watches:** `adb shell getprop ro.product.cpu.abilist` of a watch people own, and whether NEON may be taken for granted (the NDK's default for `armeabi-v7a` says yes; the processor floor follows it unless a watch says no).
+- **The 32-bit system to run under:** for arm64 it ran the library under emulation with Android 13's own libc; the same for `armeabi-v7a` (the linker and libraries of a 32-bit image), so that the proof is not only the NDK's static Bionic.
+- **Its checks with the ABI as a parameter:** `wear/lib.sh` takes it already; the recorded calls and the Rust's answers for them, built for `armeabi-v7a` too, for the speed table.
+- **The list of C functions its library asks the system for,** as the Apple Watch session gave for its own: it says which of steps 2 and 3 matter first.
 
 ### The rule (accepted by the coordinator)
 
 1. `arm64_32` goes into the next pin as one commit **only if every other target's core is byte-identical with and without it**; else the watch gets a compiler of its own for the watch's library, pinned beside the first. So far it is identical (above).
-2. `armeabi-v7a` after it, as a branch of its own over `vulti/targets-watch`.
+2. `armeabi-v7a` as its own track on `vulti/targets-armv7`, by the same rule.
 
 ### Three sittings at a Mac, for the iOS queue
 

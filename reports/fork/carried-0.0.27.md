@@ -26,7 +26,7 @@ The first merge differs from upstream's tag in 101 files, 4,324 lines more and 3
 | `android-arm64` for API 31 | abfcd1d6 | **new, kept** | Upstream: 28, where each thread-local is a call |
 | Our expectations in upstream's tests | 3b7956420, f81cf33ec | **changed** | Wire version, two golden hashes, sizes, 94 diagnostic codes |
 
-**The pinned compiler is `vulti/targets-0.0.27` at 0dda65b3:** the list above and the targets (`android-x64`, the CPU as a constant, a directory read on Apple app systems by a public call). What each of those became: `move-0.0.27/targets.md`.
+**The compiler to be pinned is `vulti/targets-0.0.27` at 565f42c7:** the list above and the targets (`android-x64`, the CPU as a constant, a directory read on Apple app systems by a public call). What each of those became: `move-0.0.27/targets.md`.
 
 ### For the next pin, not in this one
 
