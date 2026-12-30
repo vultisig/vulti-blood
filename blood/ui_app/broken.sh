@@ -343,7 +343,7 @@ ssh: a key that the keychain keeps is not told~app/screens/d_ssh.blood~s/s.error
 a change: the form goes before the disk has it~app/work.blood~s/^    s.change_one(e.twin(), .Form.*$/    s.close_form(); s.change_one(e.clone(), .Nothing); let _ = at.len()/~a save that is refused
 a change: refused, the next try makes another login~app/saves.blood~s/if here { now_an_edit(mut s, id) }/()/~a save that is refused
 what needs a key does not wait for it~app/work.blood~s/if s.own.wait || (s.saving()/if (s.saving()/~a locked keychain is asked again
-a locked keychain is asked at every turn~app/own_keys.blood~s/s.own.again_at = s.now + 2; return/s.own.again_at = 1; return/~a locked keychain is asked again
+a locked keychain is asked at every turn~app/own_keys.blood~s/s.own.again_at = s.now + 2;/s.own.again_at = 1;/~a locked keychain is asked again
 a new identity is made unasked~app/own_keys.blood~s/begin(!make \&\& app.device_keys.vault_here())/begin(false)/~a lost key is said
 a keychain that refuses the new key is not told~app/own_keys.blood~s/if make { s.own.trouble = KEY_UNWRITTEN.clone() }/if make { s.own.trouble = "" }/~a lost key is said
 a key the others do not know is not told~app/own_keys.blood~s/^    if pinned.is_empty() || std.bytes.eq(own, pinned) { .Same }/    if true { .Same }/~this device
