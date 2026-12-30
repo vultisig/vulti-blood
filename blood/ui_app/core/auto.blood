@@ -344,11 +344,8 @@ pub fn connected(s: app.App) -> Vec<(str, str)> needs { app.link.Link } {
 pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, app.host.Host, app.Worker, key_shares.Vc } {
     let had = s.sharing.auto.synced_at
     let now_open = opened(s)
-    // A save given up at Lock can still be waiting to open the roster. Do not open it again on
-    // the window thread. Close the old sessions as usual and resume once the disk answers.
-    let paused = app.Worker.stuck()
     // Locked or opened meanwhile: each side goes on in its new part, in new sessions.
-    for r in mut s.sharing.auto.runs { if paused || r.open != now_open { app.link.Link.done(r.ch.sid, r.again); bye(mut r) } }
+    for r in mut s.sharing.auto.runs { if r.open != now_open { app.link.Link.done(r.ch.sid, r.again); bye(mut r) } }
     if s.sharing.auto.held_open != now_open {
         s.sharing.auto.held_open = now_open
         s.sharing.auto.held = .None
@@ -358,11 +355,11 @@ pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
         s.sharing.auto.boxes_read = []
         s.sharing.auto.boxes_at = if now_open && !app.boxes.others().is_empty() { s.now + BOXES_AFTER } else { 0 }
     }
-    if !paused && s.has_main && !s.sharing.auto.named { s.sharing.auto.named = true; app.relay.note_name(app.link.Link.name()) }
-    if !paused && now_open { keep_lists(mut s); read_boxes(mut s) }
+    if s.has_main && !s.sharing.auto.named { s.sharing.auto.named = true; app.relay.note_name(app.link.Link.name()) }
+    if now_open { keep_lists(mut s); read_boxes(mut s) }
     let theirs = s.sharing.ship.is_some()
-    let mine = !paused && s.has_main && own(s).is_some()
-    let there = !paused && !busy(s) && (mine || theirs)
+    let mine = s.has_main && own(s).is_some()
+    let there = !busy(s) && (mine || theirs)
     s.sharing.auto.on = there
     let dial: Vec<(u8, str)> = []
     if there {
@@ -374,7 +371,7 @@ pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
     }
     // While a code of ours is on the screen the others of this vault are still told of it, each on a connection of its own
     // (docs/APP-PROTOCOL.md "On a connection of its own"): nobody finds this device meanwhile.
-    let asks = !paused && !there && s.has_main && tells_of_scan(s)
+    let asks = !there && s.has_main && tells_of_scan(s)
     if asks {
         let b = book(mut s)
         for t in b.tcs { if s.items.scans.wants(t.0, s.now) { dial.push((t.0, t.1.clone())) } }
