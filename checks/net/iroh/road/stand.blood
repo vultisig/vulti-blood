@@ -1,0 +1,52 @@
+// The real thing in the stand-in's place (../../road/stand.blood), so that road.py tries the road with it: run.sh. Its relays come from the
+// environment (ROAD_RELAYS, with commas), and so does what makes it slow or dead, as with the stand-in: STAND_UP, STAND_DIAL, STAND_DEAD.
+namespace road_check.stand
+
+/// Linux: a thread may not ask for the environment.
+fn var(name: str) -> str needs { std.sys.Fs } {
+    let all = std.sys.Fs.read("/proc/self/environ") catch { _ => return "" }
+    for l in std.text.from_utf8_lossy(all).split("\0") { if l.starts_with("$name=") { return l.replace("$name=", "") } }
+    ""
+}
+fn num(s: str) -> u64 { std.num.parse_u64(s) catch { _ => 0 } }
+fn ms() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000 }
+/// This process's number.
+fn me() -> str needs { std.sys.Fs } { (std.sys.Fs.read_text("/proc/self/stat") catch { _ => "" }).split(" ")[0].clone() }
+
+pub layer Stand: road.second.Second needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
+    fn there() -> bool { true }
+    fn open() -> u64 {
+        let relays: Vec<str> = []
+        for r in var("ROAD_RELAYS").split(",") { relays.push(r.clone()) }
+        iroh_app.open(iroh_app.Options { relays })
+    }
+    fn close(b: u64) { iroh_app.close(b) }
+    fn key() -> [u8; 32] { iroh_app.new_key() }
+    fn start(b: u64, key: [u8; 32], _relay_only: bool) -> u64 {
+        let n = iroh_app.start(b, key)
+        let _ = try std.sys.Fs.write("up-${me()}-$n", std.bytes.of_str("${ms()}"))
+        n
+    }
+    fn address(b: u64, node: u64) -> str {
+        let up = num(var("STAND_UP"))
+        if up > 0 && ms() < up + num(std.sys.Fs.read_text("up-${me()}-$node") catch { _ => "" }) { return "" }
+        iroh_app.address(b, node)
+    }
+    fn changed(b: u64, node: u64) { iroh_app.changed(b, node) }
+    fn dial(b: u64, node: u64, address: str, kind: u8, limit: u64, stop: u64) -> u64 {
+        let dead = var("STAND_DEAD")
+        // Nobody has this key.
+        if dead == "mute" { return iroh_app.dial(b, node, "vn${std.enc.hex_str(std.crypto.ed25519_public(iroh_app.new_key()))},${var("ROAD_RELAYS").split(",")[0]}", kind, limit, stop) }
+        if !dead.is_empty() { return 0 }
+        std.sys.Clock.sleep(std.time.nanos(num(var("STAND_DIAL")) * 1_000_000))
+        iroh_app.dial(b, node, address, kind, limit, stop)
+    }
+    fn accept(b: u64, node: u64, kind: u8) -> u64 { iroh_app.accept(b, node, kind) }
+    fn read(b: u64, conn: u64, mut into: [u8]) -> i64 { iroh_app.read(b, conn, mut into) }
+    fn write(b: u64, conn: u64, data: [u8]) -> bool { iroh_app.write(b, conn, data) }
+    fn finish(b: u64, conn: u64) { iroh_app.finish(b, conn) }
+    fn is_direct(b: u64, conn: u64) -> bool { iroh_app.is_direct(b, conn) }
+    fn stopper(b: u64) -> u64 { iroh_app.stopper(b) }
+    fn cancel(b: u64, stop: u64) { iroh_app.cancel(b, stop) }
+    fn end(b: u64, h: u64) { iroh_app.end(b, h) }
+}

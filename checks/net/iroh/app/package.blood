@@ -1,0 +1,12 @@
+/// blood/net/iroh/app by hand: its calls as lines of input (app.py). Not shipped.
+Package {
+    name: "iroh_check"
+    version: "0.1.0"
+    entry: "iroh_check.main"
+    caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler]
+    ffi: Ffi { symbols: ["iroh_check_*"] }
+    deps: [
+        Dep { name: "iroh_app", source: .Path { path: "../../../../blood/net/iroh/app" }, caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler], allow_ffi: true }
+        Dep { name: "libtailcat", source: .Path { path: "../../../../blood/net/libtailcat" }, caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler], allow_ffi: true }
+    ]
+}

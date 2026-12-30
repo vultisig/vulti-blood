@@ -1,0 +1,111 @@
+// The calls of `iroh_app` as lines on standard input: `TAG CALL ...`, answered by `TAG ANSWER`. Every line has a thread of its own, as the
+// road has, so that calls can wait beside each other.
+//   iroh-check RELAYS ROOTS      relays with commas; a file with the only roots, or ""
+//   start KEYHEX|new    address NODE MS [NOT]    dial NODE ADDRESS KIND MS STOP    accept NODE KIND    stopper    cancel STOP    changed NODE
+//   write CONN N SEED CHUNK    read CONN N SEED    eof CONN    echo CONN    finish CONN    direct CONN    end HANDLE    close
+namespace iroh_check.main
+
+fn say(s: str) needs { std.sys.Stdio } { let _ = try std.sys.Stdio.write_out("$s\n") }
+fn ms() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000 }
+fn num(s: str) -> u64 { std.num.parse_u64(s) catch { _ => 0 } }
+fn at(i: u64, seed: u64) -> u8 { (i * 31 + (i >> 8) * 7 + (i >> 16) + seed & 0xff).to_u8() }
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.sys.Threads.Live, std.os.Libc, libtailcat.Trust.System } {
+        let a = std.os.args()
+        if a.len() != 2 { return 2 }
+        let relays: Vec<str> = []
+        for r in a[0].split(",") { relays.push(r.clone()) }
+        let b = iroh_app.open(iroh_app.Options { relays, roots: a[1].clone() })
+        let all: Vec<std.sys.Thread<()>> = Vec.new_linear()
+        let buffer = std.bytes.Bytes.new()
+        while next_line(mut buffer) is .Some(line) {
+            match move std.sys.Thread.spawn((b, line), std.sys.Thread.Options { name: .Some("call") }, { move x =>
+                let (h, l) = move x
+                let w = l.trim().split(" ")
+                if w.len() > 1 { say("${w[0]} ${one(h, w)}") }
+            }) {
+                .Ok(t) => all.push_linear(move t),
+                .Err(bad) => { let std.sys.Thread.SpawnError { .. } = move bad },
+            }
+        }
+        iroh_app.close(b)
+        all.drain_with { move t => std.sys.Thread.join(move t) }
+        say("- over")
+        0
+    }
+}
+
+fn one(b: u64, w: [str]) -> str needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
+    let began = ms()
+    let n = if w.len() > 2 { num(w[2]) } else { 0 }
+    if w[1] == "start" {
+        let key: [u8; 32] = [0; 32]
+        if w[2] == "new" { key = iroh_app.new_key() } else { let _ = std.slice.copy_bytes(mut key, std.enc.hex_decode_vec(w[2]) ?? []) }
+        return "${iroh_app.start(b, key)}"
+    }
+    if w[1] == "address" {
+        let not = if w.len() > 4 { w[4].clone() } else { "" }
+        loop {
+            let a = iroh_app.address(b, n)
+            if a != not && !a.is_empty() || ms() >= began + num(w[3]) { return "$a ${ms() - began}" }
+            std.sys.Clock.sleep(std.time.nanos(1_000_000))
+        }
+    }
+    if w[1] == "dial" { let c = iroh_app.dial(b, n, w[3], num(w[4]).to_u8(), num(w[5]), num(w[6])); return "$c ${ms() - began}" }
+    if w[1] == "accept" { return "${iroh_app.accept(b, n, num(w[3]).to_u8())}" }
+    if w[1] == "stopper" { return "${iroh_app.stopper(b)}" }
+    if w[1] == "cancel" { iroh_app.cancel(b, n) }
+    if w[1] == "changed" { iroh_app.changed(b, n) }
+    if w[1] == "finish" { iroh_app.finish(b, n) }
+    if w[1] == "direct" { return "${iroh_app.is_direct(b, n)}" }
+    if w[1] == "end" { iroh_app.end(b, n) }
+    if w[1] == "close" { iroh_app.close(b) }
+    if w[1] == "write" {
+        let (all, seed, chunk) = (num(w[3]), num(w[4]), num(w[5]))
+        let i = 0u64
+        while i < all {
+            let some: Vec<u8> = []
+            while some.len() < chunk && i < all { some.push(at(i, seed)); i += 1 }
+            if !iroh_app.write(b, n, some.view_of()) { return "broken before $i" }
+        }
+        return "written ${ms() - began}"
+    }
+    let into = Vec.filled<u8>(65_536, 0)
+    if w[1] == "read" {
+        let (all, seed) = (num(w[3]), num(w[4]))
+        let i = 0u64
+        while i < all {
+            let got = iroh_app.read(b, n, mut into[0..std.num.min<u64>(all - i, 65_536)])
+            if got <= 0 { return "${if got == 0 { "ended" } else { "broken" }} after $i" }
+            for k in 0..got.to_u64() { if into[k] != at(i, seed) { return "WRONG at $i" }; i += 1 }
+        }
+        return "right ${ms() - began}"
+    }
+    if w[1] == "eof" { let got = iroh_app.read(b, n, mut into); return if got == 0 { "end ${ms() - began}" } else if got < 0 { "broken ${ms() - began}" } else { "$got more" } }
+    if w[1] == "echo" {
+        let sum = 0u64
+        loop {
+            let got = iroh_app.read(b, n, mut into)
+            if got <= 0 { if got == 0 { iroh_app.finish(b, n) }; return "${if got == 0 { "echoed" } else { "broken after" }} $sum" }
+            sum += got.to_u64()
+            if !iroh_app.write(b, n, into[..got.to_u64()]) { return "broken at $sum" }
+        }
+    }
+    "done ${ms() - began}"
+}
+
+fn next_line(mut b: std.bytes.Bytes) -> Option<str> needs { std.sys.Stdio } {
+    loop {
+        let all = b.view_of()
+        for i in 0..all.len() {
+            if all[i] == '\n' {
+                let line = std.text.from_utf8_lossy(all[0..i])
+                b.consume(i + 1)
+                return .Some(line)
+            }
+        }
+        let n = std.sys.Stdio.read_in(mut b) catch { _ => 0 }
+        if n == 0 { return .None }
+    }
+}
