@@ -1,0 +1,42 @@
+harness-pairing on the Blood 0.0.27 fork: stored results
+date: 2026-12-30 UTC
+compiler: fork commit 907a23072 (vultisig/blood, branch vulti/all-0.0.27); blood 0.0.27 (#df019716, store vintage #b6a0044a)
+  as the build script printed it: blood: /home/user/w/tc/blood, blood 0.0.27 (#df019716, store vintage #b6a0044a)
+machine: Linux x86-64 (4 cores, 15 GB, shared with another job; no timings kept)
+
+commands (each after '. /home/user/w/env.sh'; CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2 set, which changes no result):
+  sh harness-pairing/build-blood.sh     # its sync-copies.sh --check passed
+  (cd harness-pairing && cargo test --release --locked -- --nocapture)   # reference: vultisig/vulti at 3f6bfc16
+  (cd blood/pairing && blood test && blood test --release)
+
+build: build rc=0
+built libraries (sha256 first 16 hex, bytes, path):
+  a4b87a1f39720387 2968452 target/m-pairing/blood/libvpr_pairing.a
+
+Rust tests, cargo test --release --locked -- --nocapture (cargo rc=0):
+  tests/pairing.rs: test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/pins.rs: test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  (2 more binaries with 0 tests: ok)
+counts printed:
+  counters: 20000 cases from 0 (seed 0x5650522d70616972), 1200000 comparisons, 112434 refusals among them, 0 mismatches
+  forged: 20000 cases from 0 (seed 0x5650522d70616972), 30006 comparisons, 11761 refusals among them, 0 mismatches
+  identities: 10000 cases from 0 (seed 0x5650522d70616972), 41263 comparisons, 4998 refusals among them, 0 mismatches
+  handshakes: 20000 cases from 0 (seed 0x5650522d70616972), 288222 comparisons, 50049 refusals among them, 0 mismatches
+  offers: 200000 cases from 0 (seed 0x5650522d70616972), 1200000 comparisons, 347965 refusals among them, 0 mismatches
+  purposes: 20000 cases from 0 (seed 0x5650522d70616972), 20000 comparisons, 12900 refusals among them, 0 mismatches
+  rosters: 20000 cases from 0 (seed 0x5650522d70616972), 60000 comparisons, 0 refusals among them, 0 mismatches
+  order: 40000 cases from 0 (seed 0x5650522d70616972), 40000 comparisons, 36374 refusals among them, 0 mismatches
+  wrong: 60000 cases from 0 (seed 0x5650522d70616972), 126480 comparisons, 50556 refusals among them, 0 mismatches
+
+Blood tests (blood/pairing):
+  blood test:           ok listed=0 picked=10 executed=10 passed=10 failed=0 skipped=0 refused=0 (btdev rc=0)
+  blood test --release: ok listed=0 picked=10 executed=10 passed=10 failed=0 skipped=0 refused=0 (btrel rc=0)
+
+Sum: seed 0x5650522d70616972, pairing 9 of 9 tests + pins 1 of 1 (the core's six pinned outputs of a handshake);
+  3,005,971 comparisons, 0 mismatches.
+0.0.22 (reports/crypto/pairing.md; harness-pairing/results/differential-linux-x86_64.txt): this seed 3,005,971
+  comparisons, 0 mismatches, with the same nine per-test lines, refusals included (0 differ); Blood tests 10 of 10
+  dev and release. Here: same. Not run here: the report's second seed (3,005,204 there).
+  The library's SHA-256 is of this compiler's output and is not expected to equal 0.0.22's.
+
+raw logs: /home/user/w/out/harness/pairing/ (not in the repository)

@@ -63,6 +63,7 @@
 | Pictures themselves | Linux and Windows: the toolkit's `pkg/image` (PNG, JPEG, WebP, GIF, BMP, QOI, PPM), then `desktop/ui_shell`; Windows gives what is no WebP to its own decoder. Apple: ImageIO and Vision, no Blood | Pillow |
 | Notes, someone else's in a share | `blood/ui_app/core/note_text` | the Swift, not run here |
 | iroh: a relay's words and address, QUIC from anyone who reaches the node through a relay, a stream's first byte, its end, its reset | `blood/net/iroh/relay`, `quic`, `node`, `stream`, `app`. In the app beside tailcat, on unless switched off (`net.iroh.off`) | the real iroh by `checks/net/iroh`, not on this corpus |
+| the same for the web demo, by relays alone: a relay's messages, QUIC by it, frames, the `hello` at a code | `blood/net/iroh/page`. Off until it is turned on | none: two of its own and a hostile third |
 | A released device: files in pieces, the others' addresses, sketches in place of summaries | `blood/ui_app/core/auto` (`Pieces`), `addresses`, `flow`; the sketches themselves in `blood/sync` | the sketches **Rust** (`sync`); the rest by hand-made rules |
 | Messages between paired devices, `main/roster.json`, a slot's text, a scanned `VULTI-RESTORE-1:` | `blood/ui_app/core`: `link`, `beside`, `stored`, `adding`, `backup`, `places` | |
 | The watch: messages over WatchConnectivity, its hello, and what it says in the session; the other device that helps to add one | `blood/watch_phone/wrist`, `helper` | the Swift, not run here (`checks/watch/phone.sh` lays them side by side) |

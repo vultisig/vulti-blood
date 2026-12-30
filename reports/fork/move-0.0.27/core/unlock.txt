@@ -1,0 +1,53 @@
+harness-unlock on the Blood 0.0.27 fork: stored results
+date: 2026-12-30 UTC
+compiler: fork commit 907a23072 (vultisig/blood, branch vulti/all-0.0.27); blood 0.0.27 (#df019716, store vintage #b6a0044a)
+  as the build script printed it: blood: /home/user/w/tc/blood, blood 0.0.27 (#df019716, store vintage #b6a0044a)
+machine: Linux x86-64 (4 cores, 15 GB, shared with another job; no timings kept)
+
+commands (each after '. /home/user/w/env.sh'; CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2 set, which changes no result):
+  sh harness-unlock/build-blood.sh      # its sync-copies.sh --check passed; tools/overwrite.py on the built library: 3 lines "ok", none MISSING
+  (cd harness-unlock && cargo test --release --locked -- --nocapture)   # reference: vultisig/vulti at 3f6bfc16; whole, not in run-full.sh's slices
+  (cd blood/unlock && blood test && blood test --release)
+
+build: build rc=0
+built libraries (sha256 first 16 hex, bytes, path):
+  0c1e28930e08fb35 2677192 target/m-unlock/blood/libvun_unlock.a
+
+Rust tests, cargo test --release --locked -- --nocapture (cargo rc=0):
+  tests/unlock.rs: test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  (4 more binaries with 0 tests: ok)
+counts printed:
+  json-25519: seed 0x5653482d32353600, cases 0..100000
+  comparisons 200000, refused by both 70641, mismatches 0
+  json-256: seed 0x5653482d32353600, cases 0..100000
+  comparisons 200000, refused by both 71008, mismatches 0
+  tampered-25519: seed 0x5653482d32353600, cases 0..100000
+  comparisons 100000, refused by both 75138, mismatches 0
+  json-384: seed 0x5653482d32353600, cases 0..100000
+  comparisons 200000, refused by both 70348, mismatches 0
+  tampered-256: seed 0x5653482d32353600, cases 0..100000
+  comparisons 100000, refused by both 73499, mismatches 0
+  unlock-25519: seed 0x5653482d32353600, cases 0..25000
+  comparisons 79575, refused by both 431, mismatches 0
+  unlock-256: seed 0x5653482d32353600, cases 0..25000
+  comparisons 79175, refused by both 238, mismatches 0
+  tampered-384: seed 0x5653482d32353600, cases 0..100000
+  comparisons 100000, refused by both 73656, mismatches 0
+  unlock-384: seed 0x5653482d32353600, cases 0..25000
+  comparisons 79450, refused by both 210, mismatches 0
+
+Blood tests (blood/unlock):
+  blood test:           ok listed=0 picked=4 executed=4 passed=4 failed=0 skipped=0 refused=0 (btdev rc=0)
+  blood test --release: ok listed=0 picked=4 executed=4 passed=4 failed=0 skipped=0 refused=0 (btrel rc=0)
+
+Sum: first seed, 12 of 12 tests (nine with counts; hash_pins, known_answers, forgeries_are_careful without);
+  1,138,200 comparisons, refused by both 435,169, 0 mismatches.
+  The build script's check of the machine code (the stack overwrite after each `contribution`, which an optimiser
+  once removed: reports/crypto/unlock.md) passes on this compiler: u256, ued and u384 each "ok ... then 2 calls of
+  overwrite_stack".
+0.0.22 (reports/crypto/unlock.md; harness-unlock/results/differential-seed1-linux-x86_64.txt): first seed 1,138,200
+  comparisons, 0 mismatches, with the same nine per-test lines (0 differ); Blood tests 4 of 4 dev and release.
+  Here: same. Not run here: the report's second seed (1,137,950 there).
+  The library's SHA-256 is of this compiler's output and is not expected to equal 0.0.22's.
+
+raw logs: /home/user/w/out/harness/unlock/ (not in the repository)
