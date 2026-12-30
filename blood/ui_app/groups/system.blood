@@ -65,6 +65,8 @@ pub struct State {
     box_at: u64 = 0
     /// The check against known breaches (screens/d_breach.blood).
     breach: Breach = Breach {}
+    /// Iroh beside tailcat (screens/d_trial.blood).
+    trial: Trial = Trial {}
     /// Bots that ask for logins (screens/d_bots.blood).
     bots: Bots = Bots {}
     /// The vault's co-signers (screens/d_cosign.blood).
@@ -97,6 +99,8 @@ pub enum BotMsg {
 pub enum Msg {
     /// Settings, "Check for breached passwords".
     Breach { on: bool }
+    /// Settings, "Use iroh as well as tailcat".
+    Iroh { on: bool }
     Bot { msg: BotMsg }
     Tick { what: Tick }
     Filter { change: ui.FieldChange }
@@ -268,6 +272,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .SshAnswer { how } => answer_ssh(mut s, how)
         .BotDecline => decline_bot(mut s)
         .Breach { on } => switch_breach(mut s, on)
+        .Iroh { on } => switch_iroh(mut s, on)
         .BotAsk { member, first } => set_ask(mut s, member, first)?
         .BotAlways { member, id, on } => set_always(mut s, member, id, on)?
         .BotEnd { id } => end_bot(mut s, id)?

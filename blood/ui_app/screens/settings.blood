@@ -1,6 +1,5 @@
 // Settings (group D): the sections in the order of `SettingsView` (VaultViews.swift 1799 to 1942).
-// Sharing and the decoy's switch belong to other groups and are not here yet; "On trial" was iroh's
-// (reports/net/without-iroh.md).
+// Sharing and the decoy's switch belong to other groups and are not here yet.
 namespace app
 
 /// What Delete vault leaves (`SettingsView.keepsLine`).
@@ -18,6 +17,7 @@ fn draw_settings(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         }
     }) { mut v =>
         app.sharing.settings_first(s, mut v, c)
+        app.system.draw_trial(s, mut v, c)
         app.system.draw_autofill(s, mut v, c)
         app.system.draw_ssh_settings(s, mut v, c)
         app.system.draw_breach(s, mut v, c)

@@ -89,3 +89,30 @@ test "a program over a test folder is not met by the apps that a person runs, un
     app.for_tests(mut o, .Some("_vultiblood._tcp"), .Some("47833"))
     assert o.kind == "_vultiblood._tcp" && o.port == 47833 && o.local && o.tailcat && o.name == "A Mac"
 }
+
+test "iroh's key: beside tailcat's, whole or not at all, and never over one that could not be read" {
+    let c = std.sync.Shared.new_mutex<Chain>(Chain {})
+    defer std.sync.Shared.release_mutex<Chain>(move c)
+    let s = ui_shell.keychain.Store { service: "org.vulti.blood.test" }
+    let key = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+    provide { Fake(c) } {
+        let h = app.net_identity.read(s)
+        assert h.iroh.is_empty() && h.may_keep_iroh
+        for bad in ["", "AAEC", "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\"", "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh88"] { assert app.net_identity.keep_iroh(s, h, bad).is_none() && app.net_identity.read(s).iroh.is_empty() }
+        assert app.net_identity.keep_iroh(s, h, key).is_none() && app.net_identity.keep(s, h, ONE).is_none()
+        let g = app.net_identity.read(s)
+        assert g.iroh == key && g.text == ONE
+        let o = app.way_out("A Mac", 7, g.text)
+        assert !o.iroh
+        app.with_iroh(mut o, g, false)
+        assert o.iroh && o.iroh_key == key
+        let off = app.way_out("A Mac", 7, g.text)
+        app.with_iroh(mut off, g, true)
+        assert !off.iroh && off.iroh_key.is_empty()
+        g.wipe()
+        assert g.iroh.is_empty()
+        std.sync.Shared.with_mutex<Chain, ()>(c, |mut c: Chain| { c.read = ui_shell.keychain.LOCKED; c.calls = 0 })
+        let l = app.net_identity.read(s)
+        assert l.iroh.is_empty() && !l.may_keep_iroh && app.net_identity.keep_iroh(s, l, key).is_none() && std.sync.Shared.with_mutex<Chain, u64>(c, |mut c: Chain| -> u64 { c.calls }) == 0
+    }
+}
