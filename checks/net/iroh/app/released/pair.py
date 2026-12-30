@@ -1,10 +1,12 @@
 """An app of ours and the released app's engine as two devices of one vault, over iroh and tailcat alone:
 ../pair.sh IROH_RELAY python3 pair.py VULTI_UI WALK_FOLDER PEER_JAR JNA_JAR LIBS GO_PEER NEW_FOLDER iroh|both|tailcat|switch ours|theirs
+near.sh python3 pair.py VULTI_UI WALK_FOLDER PEER_JAR JARS LIBS - NEW_FOLDER near|taken ours|theirs
 LIBS: folders with the released libvulti_ffi, libvulti_net (../released.sh) and libtailcat, with colons. A code goes from one to the other as
 the picture that a person would scan (zxing-cpp). `iroh`: tailcat's relay goes away once the released engine has its address, so every session
 after that is iroh's. `both`: it stays, and whichever is first carries it. `tailcat`: our app
 has no iroh. `switch`: as `iroh`, and our app's switch is turned off in the first session, which goes on; the next start has no iroh, so it opens
-nothing. `ours`: our app made the vault and
+nothing. `near`: the local network alone, under the released app's own service name, each with a machine of its own (near.sh). `taken`: the
+same, with 47823 taken on both, so each has to follow the port that the other says. `ours`: our app made the vault and
 the released one is added; `theirs`: the other way round."""
 import json
 import os
@@ -35,17 +37,29 @@ def ok(what, good, why=""):
     return good
 
 
-relay = subprocess.Popen([os.path.abspath(go_peer), "serve", "-file", str(d / "real.json")], stdin=subprocess.PIPE, stdout=open(d / "relay.txt", "wb"), stderr=subprocess.STDOUT)
-while not (d / "real.json").exists() or not (d / "real.json").read_bytes():
-    time.sleep(0.1)
-real = json.load(open(d / "real.json"))
-(d / "root.pem").write_text(real["derp_tls_cert"])
-(d / "area.json").write_text(json.dumps({"RegionID": 900, "RegionCode": "test", "RegionName": "Test", "Nodes": [
-    {"Name": "900a", "RegionID": 900, "HostName": "127.0.0.1", "IPv4": "127.0.0.1", "IPv6": "none", "STUNPort": -1, "DERPPort": real["derp_tls_port"]}]}))
+local = mode in ("near", "taken")
+if local:
+    env_ours = {"VULTI_NET": "l", "VULTI_KIND": "_vulti._tcp", "VULTI_PORT": "47823"}
+else:
+    relay = subprocess.Popen([os.path.abspath(go_peer), "serve", "-file", str(d / "real.json")], stdin=subprocess.PIPE, stdout=open(d / "relay.txt", "wb"), stderr=subprocess.STDOUT)
+    while not (d / "real.json").exists() or not (d / "real.json").read_bytes():
+        time.sleep(0.1)
+    real = json.load(open(d / "real.json"))
+    (d / "root.pem").write_text(real["derp_tls_cert"])
+    (d / "area.json").write_text(json.dumps({"RegionID": 900, "RegionCode": "test", "RegionName": "Test", "Nodes": [
+        {"Name": "900a", "RegionID": 900, "HostName": "127.0.0.1", "IPv4": "127.0.0.1", "IPv6": "none", "STUNPort": -1, "DERPPort": real["derp_tls_port"]}]}))
+    env_ours = {"VULTI_NET": "t" if mode == "tailcat" else "ti", "VULTI_AREA": str(d / "area.json"), "VULTI_ROOTS": str(d / "root.pem")}
+
+# Both machines: a listener that has the port first, and counts who comes.
+BLOCK = "import socket\ns = socket.create_server(('0.0.0.0', 47823))\nprint('up', flush=True)\nwhile True: s.accept(); print('came', flush=True)"
+there = ["ip", "netns", "exec", "theirs"] if local else []
+blocks = [subprocess.Popen([*w, sys.executable, "-c", BLOCK], stdout=subprocess.PIPE, text=True) for w in ([], there)] if mode == "taken" else []
+for b in blocks:
+    assert b.stdout.readline() == "up\n"
 
 env = {k: v for k, v in os.environ.items() if "JAVA" not in k}
-released = subprocess.Popen(["java", f"-Djna.library.path={libs}", "-cp", f"{jar}:{jna}", "Peer", str(d / "area.json")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(d / "released.err", "wb"),
-                            text=True, env={**env, "SSL_CERT_FILE": str(d / "root.pem"), "VN_CA": CA, "VN_RELAYS": ",".join(f"https://{n}.relay.n0.iroh.link./" for n in NAMES)})
+released = subprocess.Popen([*there, "java", f"-Djna.library.path={libs}", "-cp", f"{jar}:{jna}", "Peer", str(d / "area.json")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(d / "released.err", "wb"),
+                            text=True, env={**env, **({"VB_NEAR": "1"} if local else {}), "SSL_CERT_FILE": str(d / "root.pem"), "VN_CA": CA, "VN_RELAYS": ",".join(f"https://{n}.relay.n0.iroh.link./" for n in NAMES)})
 
 
 def r(*a):
@@ -67,7 +81,7 @@ class App:
         f.write_text(script.strip("\n") + "\n")
         self.log = d / f"{self.name}-{self.n}.log"
         self.p = subprocess.Popen(["timeout", "120", ui, "walk", str(self.dir), str(f)], stdout=open(self.log, "wb"), stderr=subprocess.STDOUT, env={
-            **os.environ, "VULTI_NAME": "Ours", "VULTI_XFER": str(self.dir), "VULTI_LINK": str(d / "nobody"), "VULTI_NET": "t" if mode == "tailcat" else "ti", "VULTI_AREA": str(d / "area.json"), "VULTI_ROOTS": str(d / "root.pem")})
+            **os.environ, "VULTI_NAME": "Ours", "VULTI_XFER": str(self.dir), "VULTI_LINK": str(d / "nobody"), **env_ours})
         return self.done() if wait else None
 
     def done(self):
@@ -98,7 +112,7 @@ class App:
 
 def by(answer):
     a = answer.split()
-    return a[:1] == ["unlocked"] and (a[1] == ("iroh" if mode == "switch" else mode) if mode != "both" else a[1] in ("iroh", "tailcat"))
+    return a[:1] == ["unlocked"] and (a[1] == {"switch": "iroh", "near": "Wi-Fi", "taken": "Wi-Fi"}.get(mode, mode) if mode != "both" else a[1] in ("iroh", "tailcat"))
 
 
 def together(app, tag, start):
@@ -157,7 +171,10 @@ nav	back
         t = tag + who
         app.run(script, wait=False)
         if who == "h":
-            r("scan", app.code(f"{t}.png"))
+            code = app.code(f"{t}.png")
+            # A person needs some seconds; the script none, and then the released one may still know the last code's port alone.
+            time.sleep(float(os.environ.get("SCAN_AFTER", 3)))
+            r("scan", code)
         else:
             app.show(f"{t}.png", r("host", V))
         a = r("unlocked")
@@ -180,8 +197,9 @@ nav	back
 try:
     first = released.stdout.readline().strip()
     ok("the released engine is up with both ways", first == "open tailcat=true iroh=true", first)
-    a = r("address")
-    ok("it has an address with both in it", a == "true true", a)
+    if not local:
+        a = r("address")
+        ok("it has an address with both in it", a == "true true", a)
     if mode in ("iroh", "switch"):
         relay.terminate()
         relay.wait()
@@ -232,7 +250,11 @@ end
         ok("ours is added", a == "made", a)
         one.done()
         together(one, "b", 0)
-    print("      " + r("counts"), flush=True)
+    if not local:
+        print("      " + r("counts"), flush=True)
+    for w, b in zip(("ours", "theirs"), blocks):
+        b.kill()
+        ok(f"47823 was taken on {w} all the time, and nobody went there", "came" not in (said := b.stdout.read()), said)
 finally:
     r("counts") if released.poll() is None else None
     released.stdin.close()
@@ -240,7 +262,9 @@ finally:
         released.wait(10)
     except subprocess.TimeoutExpired:
         released.kill()
-    if relay.poll() is None:
+    for b in blocks:
+        b.kill()
+    if not local and relay.poll() is None:
         relay.terminate()
 print(f"{bad} did not go well")
 sys.exit(bad > 0)
