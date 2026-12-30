@@ -1089,6 +1089,17 @@ profile allows and fill one login in Safari; on the iPhone the same in Safari. T
 the SHA-256 of the package or of the app's program, and what did not work. A row with nothing installed says what is
 missing (a profile, a device).
 
+**115. The Chrome extension on this Mac, for the owner to try (2026-12-30; the owner: "do we have a chrome extension
+yet I can test with my mac?").** It has run only on Linux (Chromium 173 of 174 sites, Edge 174 of 174). On main as it
+is (after "main is green"; the extensions session's rebased branch if it has landed, else say which commit you used):
+build the Vulti Blood app, start it once, and show that it (a) writes Chrome's native-messaging host file under
+`~/Library/Application Support/Google/Chrome/NativeMessagingHosts/` naming the Blood host program and the
+extension's id, and (b) lays the extension's folder where a person can load it (chrome://extensions, Developer mode,
+Load unpacked). Then in Chrome with a TEST vault: fill a login on two sites, a locked app, a save offered, a code.
+Write `reports/handoff/mac/chrome-try.md`: the exact steps for the owner (five lines), what worked, what did not,
+with the commit. Chrome only reads; nothing of the real Vulti app's host file or extension is touched: if the
+released app's host file is there, say so and leave it (decision 73: the two must not fight).
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
