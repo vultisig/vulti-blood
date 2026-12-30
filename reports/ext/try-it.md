@@ -4,6 +4,11 @@
 
 In a real Brave (159, the owner's Mac, 30 December) the Mac session's script filled two login pages (`reports/handoff/mac/chrome-try.md`). No person has tried it yet.
 
+| What was tried | By whom, when, where | Result |
+|---|---|---|
+| `vulti-blood-try-26.46.4421.zip`, SHA-256 `fac04cc8ada682ad6af24ebcb96c80550483b34350f36a8368517a85655d3bf9`, built at 032d295f8 (another commit gives other bytes) | **scripts, no person**; the extensions session, 30 December, 17:30 to 17:50 UTC; Linux x86-64 in the cloud; beside the test app of `checks/ext/chrome`, not an installed package; made-up vaults | 26.9's sites: Chromium 174 of 174, Edge 159 174 of 174; locked 121 of 122 at once and `s148` in three tries of three; two vaults 12 of 12 |
+| the add-on as the app makes it, same sources | the same | Firefox 162.0.2: 173 of 174 at once, `s099` in three tries of three |
+
 **No download is needed: the app brings the extension.** At each start it lays two folders beside its own files and tells the browsers which program answers. That needs a build with the
 extension in it (Mac: `mac/ui-shell/bundle.sh --extension blood/ext/browser`, or the Safari plugin; Windows: a test installer; Linux: the package). For a first start with no vault yet:
 branch `vulti-wip/ext-brave`, 50d77dc56, or later.
