@@ -79,6 +79,9 @@ vb_compiler() {
         if vb_release && [ -z "${VB_REHEARSAL:-}" ]; then vb_die "$b is '$said'; the pin is $VB_PIN_BLOOD (release/pins)"; fi
         echo "release: $b is '$said', the pin is $VB_PIN_BLOOD: a test build only" >&2 ;;
     esac
+    if vb_release && [ -z "${VB_REHEARSAL:-}" ] && [ -z "${VB_PIN_BLOOD_COMPILER:-}${VB_PIN_BLOOD_COMPILER_SHA256:-}" ]; then
+        vb_die "release/pins names no compiler yet (awaiting the announced commit and SHA-256): only a rehearsal can be built (VB_REHEARSAL=1)"
+    fi
     if vb_release && [ -z "${VB_REHEARSAL:-}" ] && [ "$(uname -sm)" = "Linux x86_64" ] && [ -n "${VB_PIN_BLOOD_COMPILER_SHA256:-}" ]; then
         [ "$(sha256sum < "$(readlink -f "$b")" | cut -c1-64)" = "$VB_PIN_BLOOD_COMPILER_SHA256" ] || vb_die "$b is not the pinned compiler's bytes (release/pins)"
     fi
