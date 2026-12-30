@@ -243,6 +243,7 @@ class Driver : Side {
             "device" -> Device(a[0] as String, net(a[1] as Net))
             // As the apps are: tailcat on, any interface; what is on the local network is what the controller says.
             "deviceReal" -> Device(a[0] as String, net(a[1] as Net), config = EngineConfig(tailcat = a[2] as Boolean, autoDialMs = 5_000))
+            "net" -> net(a[0] as Net)
             // The relay a device of the test would have found nearest: ours, on this machine (DERPRegion).
             "relay" -> { val o = Tailcat; field(o, "relay").set(null, Json.parse(a[0] as String)); field(o, "relayAt").set(null, System.currentTimeMillis()); Tailcat.available }
             "tcOf" -> d!!.vaults.tailcat()?.address(waitMs = 30_000)
