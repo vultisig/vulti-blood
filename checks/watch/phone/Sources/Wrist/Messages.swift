@@ -22,6 +22,7 @@ func same(_ got: JSON?, _ want: JSON, _ what: String) { check(text(got) == text(
 func isUUID(_ v: Any?) -> Bool { (v as? String).flatMap { UUID(uuidString: $0)?.uuidString == $0 } ?? false }
 
 func messages(_ n: Int) async throws {
+    Heard.clear()
     let p = try Pair(most: 60_000), v = try BloodVault(codes: 1), s = try Same(v, codes: 1)
     defer { p.end() }
     guard let k = try await p.join(v, mark: "home"), let m = Heard.last("cosign_enroll") else { check(false, "messages: joined"); return }

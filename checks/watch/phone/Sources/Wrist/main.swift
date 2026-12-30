@@ -235,6 +235,8 @@ func two(_ n: Int) async throws {
 func refused(_ n: Int) async throws {
     let p = try Pair(most: 1500), v = try BloodVault(), owners: [UInt8: Data] = [1: p.phone.pin, 2: mac], names: [UInt8: String] = [1: "a", 2: "b"]
     defer { p.end() }
+    /// The watch's side of the one before is over: until then it takes no offer.
+    func over(_ what: String) async { check(await eventually { !p.room.joined.isEmpty } && p.room.joined.first != "", what + ": the watch's own end: \(p.room.joined)"); p.room.joined = []; try? await Task.sleep(nanoseconds: 20_000_000); p.phone.forget() }
     func isEnd(_ m: News) -> Bool { switch m { case .added, .notAdded, .declined: true; default: false } }
     p.phone.active(true)
     // Cancel on the watch; and Cancel is not the last word.
@@ -246,30 +248,32 @@ func refused(_ n: Int) async throws {
     check(part != nil, "the same offer again when the watch app comes to the front")
     // Cancelled on the phone, while the watch waits.
     p.phone.cancel()
-    check(await eventually { !p.room.joined.isEmpty } && p.room.joined.first != "" && p.store.all().isEmpty, "cancelled on the phone: the watch is told: \(p.room.joined)")
+    await over("cancelled on the phone")
+    check(p.store.all().isEmpty, "and the watch keeps nothing")
     // The other member says no.
-    p.room.joined = []; p.phone.forget()
     _ = p.phone.add(v, owners: owners, names: names, mark: "home"); p.phone.offerWatch(other: 2)
     part = await p.news { if case .part = $0 { true } else { false } }
     p.phone.part(Data())
     check(await p.news(isEnd) == .notAdded("Denied"), "the other member says no: the phone's own end")
-    check(await eventually { !p.room.joined.isEmpty } && p.room.joined.first != "", "the other member says no")
+    await over("the other member says no")
     // A part that is not one.
-    p.room.joined = []
     _ = p.phone.add(v, owners: owners, names: names, mark: "home"); p.phone.offerWatch(other: 2)
     part = await p.news { if case .part = $0 { true } else { false } }
     p.phone.part(Wire.random(200))
     let end = await p.news(isEnd)
     if case .notAdded? = end { check(p.store.all().isEmpty, "a bad part: \(end as Any)") } else { check(false, "a bad part: \(end as Any)") }
+    await over("a bad part")
     // The watch goes away in the middle; and nobody answers at all.
     _ = p.phone.add(v, owners: owners, names: names, mark: "home"); p.phone.offerWatch(other: 2)
     part = await p.news { if case .part = $0 { true } else { false } }
     p.watch.close()
     check(await p.news(isEnd) == .notAdded("Connection closed"), "the watch goes away")
+    await over("the watch goes away")
     _ = p.phone.add(v, owners: owners, names: names, mark: "home"); p.phone.offerWatch(other: 2)
     part = await p.news { if case .part = $0 { true } else { false } }
     p.phone.wait(61_000)
     check(await p.news(isEnd) == .notAdded("Timed out"), "nobody answers for a minute")
+    await over("nobody answers")
     // Every id was used.
     check(p.phone.add(v, owners: owners, names: names, mark: "home", taken: Array(6...15)) == nil, "no id is left")
     // Anything at all from the other side: it is refused, and the engine goes on.

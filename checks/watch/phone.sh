@@ -4,20 +4,16 @@
 #
 #   checks/watch/phone.sh <checkout of vultisig/vulti at v26.9> <libvulti_ffi.a> [rounds]
 #
-# Needs what swift.sh needs. STEP=blood|swift|run does one part. EDIT='sed script' breaks a copy of the engine first (phone-broken.sh);
-# OUT: another folder for the results.
+# Needs what swift.sh needs. STEP=blood|swift|run does one part. OUT: another folder for the results.
+# After it, phone/broken.py runs the same with the engine broken in one place at a time.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd)
 app=$(cd "$1" && pwd); rust=$(cd "$(dirname "$2")" && pwd)/$(basename "$2"); rounds=${3:-10} step=${STEP:-all}
 b=${OUT:-$root/target/watch-phone}; s=$b/Sources; mkdir -p "$b"
 if [ "$step" = all ] || [ "$step" = blood ]; then
     rm -rf "${b:?}/with"; mkdir -p "$b/with"; python3 "$here/phone/stage.py" "$b/with"
-    if [ -n "${EDIT:-}" ]; then
-        cp "$b/with/wrist_wrist.blood" "$b/before"; sed "$EDIT" "$b/before" > "$b/with/wrist_wrist.blood"
-        ! cmp -s "$b/before" "$b/with/wrist_wrist.blood" || { echo "phone: the edit changed nothing" >&2; exit 2; }
-    fi
     "$root/mac/blood-ffi/build.sh" --with "$b/with" -o "$b/lib" > "$b/blood.log" 2>&1 || { tail -20 "$b/blood.log"; exit 2; }
-    tail -1 "$b/blood.log"
+    tail -1 "$b/blood.log"; sh "$here/phone/shared.sh" "$b/lib"
 fi
 if [ "$step" = all ] || [ "$step" = swift ]; then
     rm -rf "${s:?}"; mkdir -p "$s/vulti_ffiFFI" "$s/rust_ffiFFI" "$s/WristRust" "$s/WristBlood"
@@ -48,10 +44,10 @@ PY
     cp "$rust" "$b/lib/libvulti_ffi.a"
     # SwiftPM does not see that a library changed: the programs are linked anew.
     rm -f "$b"/.build/release/WristRust "$b"/.build/release/WristBlood
-    (cd "$b" && swift build -c release ${ONLY:+--product "$ONLY"} -Xlinker -L"$b/lib" -Xlinker -lvulti_blood -Xlinker -lvulti_ffi -Xlinker -lm > "$b/swift.log" 2>&1) || { grep -aE "^/.*error" "$b/swift.log" | cut -c1-300 | sort -u | head -30; exit 2; }
+    (cd "$b" && swift build -c release ${ONLY:+--product "$ONLY"} -Xlinker -L"$b/lib/so" -Xlinker -L"$b/lib" -Xlinker -lvulti_blood -Xlinker -lvulti_ffi -Xlinker -lm > "$b/swift.log" 2>&1) || { grep -aE "^/.*error" "$b/swift.log" | cut -c1-300 | sort -u | head -30; exit 2; }
 fi
 if [ "$step" = all ] || [ "$step" = run ]; then
     bad=0
-    for c in Rust Blood; do echo "the watch on $c:"; timeout "${LIMIT:-300}" "$b/.build/release/Wrist$c" "$rounds" || bad=1; done
+    for c in Rust Blood; do echo "the watch on $c:"; LD_LIBRARY_PATH="$b/lib/so" timeout "${LIMIT:-300}" "$b/.build/release/Wrist$c" "$rounds" || bad=1; done
     exit $bad
 fi

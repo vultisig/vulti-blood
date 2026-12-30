@@ -36,6 +36,7 @@ enum Heard {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var all: [JSON] = []
     static func note(_ m: JSON) { lock.withLock { if all.count > 5000 { all = [] }; all.append(m) } }
+    static func clear() { lock.withLock { all = [] } }
     static func last(_ t: String) -> JSON? { lock.withLock { all.last { $0.t == t } } }
 }
 func text(_ j: Any?) -> String { j.flatMap { try? JSONSerialization.data(withJSONObject: $0, options: [.sortedKeys, .fragmentsAllowed]) }.map { String(decoding: $0, as: UTF8.self) } ?? "none" }
