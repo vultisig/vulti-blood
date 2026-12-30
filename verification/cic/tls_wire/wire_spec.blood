@@ -158,3 +158,10 @@ priv fn frame(rx: [u8], ret: Result<Frame, RuleBroken>) -> bool {
 @derive(Copy)
 @verify.Contract(target: record_frame, post: frame, total: true)
 priv struct FrameRead {}
+
+priv fn little(src: [u8], i: u64, ret: u16) -> bool {
+    ret == src[i+1].to_u16() * 256 + src[i].to_u16() && src[i].to_u16() < 256u16 && src[i+1].to_u16() < 256u16
+}
+@derive(Copy)
+@verify.Contract(target: std.bytes.load_u16_le, pre: enough, post: little, total: true)
+priv struct LoadLittle {}

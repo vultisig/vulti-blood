@@ -24,20 +24,20 @@ case ${3:-prove} in
             --prelude "$d/tools/verify/kernel-lean/reflect.bproof" \
             --check-lock "$here/tls_wire.spec.lock" --bproof "$cert" >tls_wire.log || { cat tls_wire.log; exit 1; }
         cat tls_wire.log
-        grep -q '^BOUNDARY ok=true headlines=121 ' tls_wire.log
-        grep -q '^VC_LOCK root=7407f43d5e3784dec62f618261daff8b3a009daa11006127699147097ce1e7d9 receipts=106 theorems=0 ' tls_wire.log
-        test "$(grep -c '^PROVED ' tls_wire.log)" = 15
+        grep -q '^BOUNDARY ok=true headlines=130 ' tls_wire.log
+        grep -q '^VC_LOCK root=c3a57885226309336468bc37e0fa0b519a6b667365518946884f34705fff8559 receipts=114 theorems=0 ' tls_wire.log
+        test "$(grep -c '^PROVED ' tls_wire.log)" = 16
         if grep -Eq '^(OPEN|FAIL|ASSUMED) |goals=0/|paths=0 ' tls_wire.log; then exit 1; fi
         ;;
     --replay) ;;
     *) echo 'Expected prove or --replay' >&2; exit 2 ;;
 esac
 set -- --spec-prefix Specs --contract-prefix Contracts
-for name in vproof.hs_alert_code.verified vproof.hs_u8.verified vproof.RecordKind.from_code.verified vproof.HashAlg.len.verified vproof.hs_done.verified vproof.hs_finished_size.verified vproof.record_frame.verified vproof.hs_alert_level.verified std.bytes.load_u16_be.verified std.bytes.load_u24_be.verified vproof.be16.verified vproof.handshake_ready.verified vproof.hs_take.verified vproof.be24.verified vproof.hs_u16.verified
+for name in vproof.hs_alert_code.verified vproof.hs_u8.verified vproof.RecordKind.from_code.verified vproof.HashAlg.len.verified vproof.hs_done.verified vproof.hs_finished_size.verified vproof.record_frame.verified vproof.hs_alert_level.verified std.bytes.load_u16_le.verified std.bytes.load_u16_be.verified std.bytes.load_u24_be.verified vproof.be16.verified vproof.handshake_ready.verified vproof.hs_take.verified vproof.be24.verified vproof.hs_u16.verified
 
 do
     set -- "$@" --headline "Contracts.$name:Proofs.$name"
 done
 "$d/recheck" "$@" "$cert" >recheck.log || { cat recheck.log; exit 1; }
 cat recheck.log
-grep -q '^PROOF_OK format=bproof.v1 strict=true .* spec_lock=f9850eefaf75d0dfda2ecd6f689c32ca6b8174eb4cbbd49a2721f965c4fba17b$' recheck.log
+grep -q '^PROOF_OK format=bproof.v1 strict=true .* spec_lock=b5a82e40f293c6fe0e5a385654b3cbebd26b5051e34e802abac763e388cbb7b8$' recheck.log

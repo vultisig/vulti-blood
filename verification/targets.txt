@@ -123,7 +123,7 @@ hint R mldsa rust_hint
 hint M mldsa compare_hint
 share_port P shares zero_factors at_factors
 tls_wire I net/tls hs_alert_code hs_u8 RecordKind.from_code HashAlg.len hs_done hs_finished_size record_frame hs_alert_level be16 handshake_ready hs_take be24 hs_u16
-tls_wire S std std.bytes.load_u24_be std.bytes.load_u16_be
+tls_wire S std std.bytes.load_u16_le std.bytes.load_u24_be std.bytes.load_u16_be
 slot_faults I ui_app may_run
 slot_authority P ui_app blood_confirmed blood_keep_previous blood_rename_copy blood_rotate_attempt blood_unlink_attempt
 slot_authority M ui_app same_confirmed same_keep_previous same_rename_copy same_rotate_attempt same_unlink_attempt

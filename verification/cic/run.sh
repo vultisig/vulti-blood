@@ -119,9 +119,12 @@ patch -s -p1 <"$here/toolchain/signed.patch"
 blood build --dev blood.drive.main -o "$dir/prover"
 sh "$here/signed/run.sh" "$dir" "$root"
 sh "$here/decompose/run.sh" "$dir" "$root"
-for area in share_port slot_port tls_wire; do
+for area in share_port slot_port; do
     sh "$here/$area/run.sh" "$dir" "$root"
 done
 patch -s -p1 <"$here/toolchain/signed-compare.patch"
 blood build --dev blood.drive.main -o "$dir/prover"
 sh "$here/hint/run.sh" "$dir" "$root"
+patch -s -p1 <"$here/toolchain/swap.patch"
+blood build --dev blood.drive.main -o "$dir/prover"
+sh "$here/tls_wire/run.sh" "$dir" "$root"

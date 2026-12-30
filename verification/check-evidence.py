@@ -66,7 +66,7 @@ for cert in sorted(bundles):
                       'decompose_zero','decompose_middle','decompose_wrap','hint','tls_wire',
                       'slot_fields','slot_history','slot_authority','slot_faults'):
         require('MODULAR_CLOSURE ok' in log and 'all proved in this run' in log,cert.name)
-require((len(bundles),len(names),goals,len(theorems))==(62,367,4336,77),'Unexpected theorem coverage')
+require((len(bundles),len(names),goals,len(theorems))==(62,368,4344,77),'Unexpected theorem coverage')
 require(report(check_readme=True)==(here/'COVERAGE.md').read_text(),'Coverage inventory changed')
 print(f'Sources and receipts match. {len(bundles)} bundles, {len(names)} contract checks, {goals} goals, {len(theorems)} derived theorems.')
 if len(sys.argv)==1:

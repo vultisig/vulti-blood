@@ -35,8 +35,3 @@ std=out/'std/bytes.blood'
 if std.exists():
     for name in support:
         if decl(std.read_bytes(),name)!=decl(ref,name):sys.exit('std changed: '+name)
-    old='std.bytes.load_u16_le(bytes, at).swap_bytes()'
-    new='(bytes[at].to_u16() << 8) | bytes[at + 1].to_u16()'
-    if std.read_text().count(old)!=1 or old not in decl(ref,'std.bytes.load_u16_be'):
-        sys.exit('unexpected std endian implementation')
-    std.write_text(std.read_text().replace(old,new))

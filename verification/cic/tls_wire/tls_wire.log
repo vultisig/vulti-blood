@@ -1,25 +1,26 @@
-K2 direct-lib [pCIC]: 15 target(s), 474 linked fn(s) (admit=2147ms select=10ms inspect=490ms link=112ms)
+K2 direct-lib [pCIC]: 16 target(s), 475 linked fn(s) (admit=2063ms select=9ms inspect=412ms link=114ms)
   tier: L2-BIR (interim M2 VCG, llvm-unverified)
   prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
-  proofs: 1 file(s) (13 goal(s), 0 lemma(s), 0 theorem(s), 0 loop(s))
-PROVED vproof.hs_alert_code [pCIC total]: goals=6/6 paths=3 traps=0 safety=2 steps=41219 taint=public time=253410us
-PROVED vproof.hs_u8 [pCIC total]: goals=4/4 paths=2 traps=0 safety=1 steps=81785 taint=public time=356062us
-PROVED vproof.RecordKind.from_code [pCIC total]: goals=5/5 paths=5 traps=0 safety=0 steps=491 taint=public time=2507us
-PROVED vproof.HashAlg.len [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=552 taint=public time=1520us
-PROVED vproof.hs_done [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=19813 taint=public time=82797us
-PROVED vproof.hs_finished_size [pCIC total]: goals=12/12 paths=7 traps=0 safety=2 steps=469460 taint=public time=2306424us
-PROVED vproof.record_frame [pCIC total]: goals=37/37 paths=26 traps=0 safety=9 steps=577833 taint=public time=3119185us
-PROVED vproof.hs_alert_level [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=27645 taint=public time=147874us
-PROVED std.bytes.load_u16_be [pCIC total]: goals=5/5 paths=1 traps=0 safety=4 steps=72522 taint=public time=391059us
-PROVED std.bytes.load_u24_be [pCIC total]: goals=5/5 paths=1 traps=0 safety=3 steps=67729 taint=public time=300514us
-PROVED vproof.be16 [pCIC total]: goals=4/4 paths=1 traps=1 safety=1 steps=21151 taint=public time=83834us
-PROVED vproof.handshake_ready [pCIC total]: goals=8/8 paths=5 traps=0 safety=2 steps=111030 taint=public time=467174us
-PROVED vproof.hs_take [pCIC total]: goals=4/4 paths=2 traps=0 safety=2 steps=60147 taint=public time=271701us
-PROVED vproof.be24 [pCIC total]: goals=4/4 paths=1 traps=1 safety=1 steps=21151 taint=public time=89031us
-PROVED vproof.hs_u16 [pCIC total]: goals=4/4 paths=2 traps=0 safety=0 steps=50599 taint=public time=240493us
-MODULAR_CLOSURE ok (12 callee edge(s), all proved in this run)
-BOUNDARY ok=true headlines=121 spec_consts=45 contract_consts=121 axioms=[Classical.choice, Quot.sound, propext] time=11ms
-VC_LOCK root=7407f43d5e3784dec62f618261daff8b3a009daa11006127699147097ce1e7d9 receipts=106 theorems=0 prove_total=12013ms
-SPEC_LOCK root=63621d68ff1884e542dfaf8f95faed74e3c1006664e108b9698cb54f044f7aea spec_consts=45
+  proofs: 1 file(s) (14 goal(s), 0 lemma(s), 0 theorem(s), 0 loop(s))
+PROVED vproof.hs_alert_code [pCIC total]: goals=6/6 paths=3 traps=0 safety=2 steps=41219 taint=public time=225865us
+PROVED vproof.hs_u8 [pCIC total]: goals=4/4 paths=2 traps=0 safety=1 steps=81785 taint=public time=327310us
+PROVED vproof.RecordKind.from_code [pCIC total]: goals=5/5 paths=5 traps=0 safety=0 steps=491 taint=public time=2305us
+PROVED vproof.HashAlg.len [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=552 taint=public time=1416us
+PROVED vproof.hs_done [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=19813 taint=public time=76014us
+PROVED vproof.hs_finished_size [pCIC total]: goals=12/12 paths=7 traps=0 safety=2 steps=469460 taint=public time=2310538us
+PROVED vproof.record_frame [pCIC total]: goals=37/37 paths=26 traps=0 safety=9 steps=577833 taint=public time=2675344us
+PROVED vproof.hs_alert_level [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=27645 taint=public time=125027us
+PROVED std.bytes.load_u16_le [pCIC total]: goals=10/10 paths=3 traps=0 safety=7 steps=199201 taint=public time=808005us
+PROVED std.bytes.load_u16_be [pCIC total]: goals=3/3 paths=1 traps=0 safety=1 steps=78068 taint=public time=349653us
+PROVED std.bytes.load_u24_be [pCIC total]: goals=5/5 paths=1 traps=0 safety=3 steps=67729 taint=public time=284710us
+PROVED vproof.be16 [pCIC total]: goals=4/4 paths=1 traps=1 safety=1 steps=21151 taint=public time=87252us
+PROVED vproof.handshake_ready [pCIC total]: goals=8/8 paths=5 traps=0 safety=2 steps=111030 taint=public time=503614us
+PROVED vproof.hs_take [pCIC total]: goals=4/4 paths=2 traps=0 safety=2 steps=60147 taint=public time=266049us
+PROVED vproof.be24 [pCIC total]: goals=4/4 paths=1 traps=1 safety=1 steps=21151 taint=public time=93490us
+PROVED vproof.hs_u16 [pCIC total]: goals=4/4 paths=2 traps=0 safety=0 steps=50599 taint=public time=246814us
+MODULAR_CLOSURE ok (13 callee edge(s), all proved in this run)
+BOUNDARY ok=true headlines=130 spec_consts=48 contract_consts=130 axioms=[Classical.choice, Quot.sound, propext] time=11ms
+VC_LOCK root=c3a57885226309336468bc37e0fa0b519a6b667365518946884f34705fff8559 receipts=114 theorems=0 prove_total=11834ms
+SPEC_LOCK root=8eb6577e4a45c3d0209ca8d32a5fe4ec2f9f273da0f2d55bc36c2a3efee80e74 spec_consts=48
   wrote spec lock -> tls_wire.spec.lock
-  wrote .bproof (1591115 B) -> tls_wire.bproof
+  wrote .bproof (1614535 B) -> tls_wire.bproof
