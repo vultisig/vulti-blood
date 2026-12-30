@@ -82,6 +82,12 @@ import re
 p = sys.argv[2]; t = open(p).read()
 for f in ("beside", "go"):
     t, n = re.subn(r"(?m)^(fn " + f + r"\(.*needs \{ )", r"\1std.sys.Net, std.sys.Dns, std.sys.TlsRoots, ", t); assert n == 1, f
+# The layer of this system's answers calls the toolkit's opener, a function in C: Blood 0.0.27 wants such a one handed on from `main`, beside the other that is.
+C, O = "app.leave.C, ", "app.leave.C, app.host_linux.Opener, "
+for q in (p, p.replace("main.blood", "core/by_words.blood"), p.replace("main.blood", "core/real_app.blood")):
+    w = t if q == p else open(q).read(); assert C in w, q
+    if q == p: t = w.replace(C, O)
+    else: open(q, "w").write(w.replace(C, O))
 put('if a.is_empty() { return provide', 'if a.is_empty() || (a.len() == 1 && (a[0] == "--remind" || a[0].lower().starts_with("otpauth:"))) { return provide')
 open(p, "w").write(t)
 P
