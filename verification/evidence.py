@@ -6,6 +6,7 @@ Each is about 1.4 MB and carries the same prelude, so 96 of them are 125 MB in t
 the SHA-256 of every certificate inside it is in inputs.json, as before.
 
     python3 -B verification/evidence.py fetch    put the certificates where the scripts read them
+    python3 -B verification/evidence.py verify   fail unless every certificate is here and is the named one
     python3 -B verification/evidence.py pack     make the archive anew, after a regeneration
 
 fetch takes the archive from EVIDENCE_ARCHIVE (a file) or from the branch of the remote
@@ -87,10 +88,23 @@ def fetch():
     print(f'{len(files)} certificates written under verification/cic, each as inputs.json names it.')
 
 
+def verify():
+    """Every certificate inputs.json names is in the tree, and is that certificate."""
+    for path, digest in sorted(named().items()):
+        file = top / path
+        if not file.is_file():
+            sys.exit(f'{path} is not here. Run: python3 -B verification/evidence.py fetch')
+        if sha(file.read_bytes()) != digest:
+            sys.exit(f'{path} is not the certificate inputs.json names')
+    print(f'{len(named())} certificates present, each as inputs.json names it.')
+
+
 if __name__ == '__main__':
-    if sys.argv[1:] == ['pack']:
+    if sys.argv[1:] == ['verify']:
+        verify()
+    elif sys.argv[1:] == ['pack']:
         pack()
     elif sys.argv[1:] == ['fetch']:
         fetch()
     else:
-        sys.exit('Usage: evidence.py fetch | pack')
+        sys.exit('Usage: evidence.py fetch | verify | pack')

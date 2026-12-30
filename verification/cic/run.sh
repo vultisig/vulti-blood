@@ -6,6 +6,8 @@ root=${VULTI_ROOT:-"$here/../.."}
 : "${BLOOD_SRC:?Set BLOOD_SRC to a Blood clone with feat/formal-verify}"
 rev=fe71aaefeb53982af2dd4b32ceaf81782250203c
 vt_proof
+# A replay of nothing is not a replay: every certificate must be here, and the named one.
+if [ "${1:-}" = "--replay" ]; then python3 -B "$here/../evidence.py" verify; fi
 dir=$(mktemp -d)
 echo "Proof build $dir"
 git -C "$BLOOD_SRC" archive "$rev" > "$dir/source.tar"
