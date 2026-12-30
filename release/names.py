@@ -2,7 +2,8 @@
 """release/names.py    every name an installed app is found by, for the kind of build this is. THE one function for it.
 
   names.py APP-FOLDER     writes them into a workspace's app/core/own_name.blood, and app/core/build_version.blood from release/version
-  names.py --say KEY      prints one (NAME ID SHARED SAFARI ACCOUNTS HOST TEAM PHONE_ID PHONE_GROUP PHONE_SHARED PHONE_KEYS STORE_IDS PICTURED)
+  names.py --say KEY      prints one (NAME ID SHARED SAFARI ACCOUNTS HOST TEAM PHONE_ID PHONE_GROUP PHONE_SHARED PHONE_KEYS STORE_IDS PICTURED
+                          WINDOWS_DEVICE_KEY WINDOWS_IDENTITY_KEY)
   names.py --all          prints all of them, KEY=value
   names.py --installed    holds the tree's names against release/installed, the record of the installed app's: exit 1 when one differs
   names.py --check WS     holds a workspace's names against its kind: exit 1 when a test build has a real name or a release build a trial one
@@ -63,6 +64,12 @@ def names(platform=None, only=None):
     return n
 
 
+# The names of the app's two keys in Windows' own key store, which is one for all apps of an account: made of the id by windows/ui_shell/keys_win.blood
+# (Names.of). The released app's are others: WindowsKeys.kt, DEVICE_KEY_NAME and IDENTITY_KEY_NAME.
+RELEASED_WINDOWS = ("Vulti device key v1", "Vulti identity key v1")
+def windows_keys(n): return {"WINDOWS_DEVICE_KEY": n["ID"] + " device key v1", "WINDOWS_IDENTITY_KEY": n["ID"] + " identity key v1"}
+
+
 SIX = ("NAME", "ID", "SHARED", "SAFARI", "ACCOUNTS", "HOST")
 PHONE = ("PHONE_ID", "PHONE_GROUP", "PHONE_SHARED", "PHONE_KEYS")
 
@@ -70,7 +77,7 @@ PHONE = ("PHONE_ID", "PHONE_GROUP", "PHONE_SHARED", "PHONE_KEYS")
 def installed():
     """--installed: the tree's names against release/installed, the record of the installed app's. The lines that differ; none when they agree."""
     rec = dict(l.split("=", 1) for l in (root / "release/installed").read_text().splitlines() if re.match(r"[A-Z_]+=", l))
-    real = dict(re.findall(LINE, TREE.read_text()))
+    real = dict(re.findall(LINE, TREE.read_text())); real.update(windows_keys(real))
     was = rec.pop("INSTALLED_BUILD", ""); rec.pop("INSTALLED_VERSION", None)
     now = dict(l.split("=", 1) for l in (root / "release/version").read_text().splitlines() if re.match(r"[A-Z]+=", l)).get("BUILD", "")
     if not (was.isdigit() and now.isdigit() and int(now) > int(was)):
@@ -100,6 +107,13 @@ def check(ws):
         if len(lines) != 1: bad.append(f"{k} is there {len(lines)} times")
         else: got[k] = lines[0]
         if real[k] == trial[k]: bad.append(f"the trial {k} is the real one: the rule derives nothing for it")
+    win = ws / "app/core/keys_win.blood"
+    if win.exists() and "ID" in got:
+        w = win.read_text(); mine = windows_keys(got)
+        for k, v in mine.items():
+            if v in RELEASED_WINDOWS: bad.append(f"{k} = {v} is the released app's")
+        if set(windows_keys(real).values()) & set(windows_keys(trial).values()): bad.append("a trial has the real app's keys in Windows' store")
+        if w.count('Names { device: "$id device key v1", identity: "$id identity key v1"') != 1 or "{ Names.of(app.own_name.ID, folder) }" not in w: bad.append("keys_win.blood does not make its keys' names of the app's id")
     over_it = kind == "test" and over and saved["VB_OVER_INSTALLED"] == "yes"
     for k, v in got.items():
         if kind == "test" and not over_it:
@@ -114,7 +128,7 @@ def check(ws):
 
 def main(a):
     if a[:1] == ["--say"] and len(a) == 2:
-        n = names("macos" if a[1] == "TEAM" else None, a[1])
+        n = names("macos" if a[1] == "TEAM" else None, a[1]); n.update(windows_keys(n))
         if a[1] not in n: sys.exit(f"names: own_name.blood does not say {a[1]}")
         print(n[a[1]]); return
     if a[:1] == ["--check"] and len(a) == 2: sys.exit(check(Path(a[1])))
@@ -123,7 +137,8 @@ def main(a):
         for b in bad: print(f"names: {b}")
         sys.exit(1 if bad else 0)
     if a == ["--all"]:
-        for k, v in names().items(): print(f"{k}={v}")
+        n = names(); n.update(windows_keys(n))
+        for k, v in n.items(): print(f"{k}={v}")
         return
     if len(a) != 1: sys.exit(__doc__)
     app = Path(a[0])
