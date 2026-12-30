@@ -17,6 +17,29 @@ moved there first. **Still proposals, the coordinator's to confirm:** the name p
 browsers' host `com.vulti.blood.host`, Windows' id `org.vulti.blood` and a new upgrade code, Linux's `vulti-blood`
 and desktop id `vultiblood`, the Firefox id `vulti-blood@vulti.app`.
 
+## The names an installed Blood app is found by (after 30 December's fault)
+
+Build 26.45 (4420) is on the owner's Mac, iPhone and Pixel under `org.vulti.blood`. A build of main installed over it
+on the iPhone did not open its vault: main named the data folder and the device key otherwise ("Vulti Blood
+Screens/enclave", `org.vulti.blood.enclave`) than 4420 ("Vulti Blood", `org.vulti.blood`). On branch
+`vulti-wip/names-4420` there is ONE place, `blood/ui_app/core/own_name.blood`, holding the release names = 4420's,
+and one function (`release/names.py`) from which every script reads; a test build gets trial names derived from
+them ("… Screens", "….screens", "….screens.host") and so cannot touch an installed app's data; a device build of the
+iPhone always has the release names, and `ios/ui_shell/check-device.sh` refuses one that has not.
+
+| Name | Release = 4420 | Where it was otherwise on main |
+|---|---|---|
+| name people see, data folder (Mac, iPhone) | Vulti Blood; `Application Support/Vulti Blood` | "Vulti Blood Screens"; iPhone also a folder `enclave` beneath (`ios/ui_shell/main.m`, Objective-C: still to change) |
+| app id (Mac, iPhone) | `org.vulti.blood` | Mac `org.vulti.blood.screens` |
+| shared group and service | `<team>.org.vulti.blood.shared`; `group.org.vulti.blood.shared`; service `org.vulti.blood.shared` | Mac `…screens.shared` |
+| device-key keychain service | `org.vulti.blood` (Mac: the app's id; iPhone: `PHONE_KEYS`) | iPhone `org.vulti.blood.enclave` (`enclave.py`, `TestGroup.h`: the latter still to change) |
+| Safari extension | `org.vulti.blood.safari` | `…screens.safari` |
+| browsers' host | `com.vulti.blood.host` | `com.vulti.blood.screens.host` |
+| Android package | `org.vulti.blood` (the Pixel's) | the manifest says `com.vulti.blood`; the script renames it at packaging. To Android another package is another app: its data folder and Keystore aliases (`vulti-identity`, `vulti-identity-pq`, `vulti-quick-tee`) belong to the package; also on it: the AutoFill and passkey services' component names, the reminder's action string, Play's listing and signing key (the owner's), the watch app's id |
+
+**Version, proposed (the coordinator's to confirm):** 26.46, in the released apps' line, with build number 4421:
+only the build number has to be above 4420. `release/version` on that branch says so.
+
 ## What a separate app needs
 
 | Platform | Identifier | Released app | Tree today | Proposal |

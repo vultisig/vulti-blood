@@ -4,5 +4,5 @@
 #   BUILD    a whole number, raised by one for every package handed to a store or put up for download;
 #            never lowered, never reused: Play's versionCode, Apple's CFBundleVersion, the fourth field on Windows,
 #            the Debian revision and the RPM release are all this number.
-VERSION=27.0
-BUILD=1
+VERSION=26.46
+BUILD=46
