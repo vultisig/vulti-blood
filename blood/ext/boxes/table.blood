@@ -1,0 +1,83 @@
+/// What boxes.js lists of a page: its boxes, its buttons, and the elements round them. No value of a box is in it, only whether it is empty or is the user name.
+namespace boxes.table
+
+/// An element that boxes and buttons lie in. `up`: its parent, `out`: the same, but from a shadow root on to its host; -1: none. The document is the first, a shadow root one too.
+/// `said`: its text with single blanks, "" when that is longer than 120; `len`: how long that is, `whole`: as the page has it. `named`: a form's id, name, class and action.
+pub struct Node { pub up: i64, pub out: i64, pub said: str, pub len: u64, pub whole: u64, pub named: str }
+/// `kind`: its attribute "type" in small letters, None: it has none; `is`: what the browser makes of it. `fills`: "autocomplete" as the browser reads it, `asks`: as it is written.
+pub struct Box {
+    pub at: i64, pub tag: u64, pub kind: Option<str>, pub is: str, pub fills: str, pub asks: str, pub name: str, pub id: str, pub hint: str, pub aria: str, pub title: str, pub labels: str
+    pub digits: bool, pub most: i64, pub bits: u64, pub form: i64, pub root: i64, pub before: Vec<u64>, pub beside: str, pub options: Vec<str>, pub counts: Vec<i64>
+}
+pub struct Button { pub at: i64, pub bits: u64, pub said: str }
+pub struct Table { pub nodes: Vec<Node>, pub boxes: Vec<Box>, pub buttons: Vec<Button> }
+
+// The bits of a box.
+pub const SEEN: u64 = 1        // it has a size, and no "hidden"
+pub const CLEAR: u64 = 2       // not faded out itself
+pub const PLAIN: u64 = 4       // the browser says that it can be seen
+pub const OFF: u64 = 8
+pub const FIXED: u64 = 16
+pub const EMPTY: u64 = 32
+pub const OLD: u64 = 64        // the user name that an edit changed
+pub const ROOM: u64 = 128      // large enough and on the page, for a card
+// Those of a button.
+pub const COUNTS: u64 = 2      // one that sends, for "is there a button here"
+pub const SAYS: u64 = 4        // one whose words are read
+
+pub const INPUT: u64 = 0
+pub const SELECT: u64 = 1
+
+fn text(v: sjson.Val, k: str) -> str { let x = v.get(k) ?? { return "" }; x.own() ?? "" }
+fn whole(v: sjson.Val, k: str) -> i64 {
+    let x = v.get(k) ?? { return -1 }
+    if x.as_u64() is .Some(n) { if n < 1 << 62 { return n.to_i64() } }
+    -1
+}
+fn count(v: sjson.Val, k: str) -> u64 { let n = whole(v, k); if n < 0 { 0 } else { n.to_u64() } }
+
+pub fn read(v: sjson.Val) -> Option<Table> {
+    let t = Table { nodes: [], boxes: [], buttons: [] }
+    let all = v.get("nodes")?
+    let i = all.elems()
+    while i.next(all) is .Some(x) { t.nodes.push(Node { up: whole(x, "up"), out: whole(x, "out"), said: text(x, "said"), len: count(x, "len"), whole: count(x, "whole"), named: text(x, "named") }) }
+    let of = v.get("boxes")?
+    let j = of.elems()
+    while j.next(of) is .Some(x) {
+        let b = Box {
+            at: whole(x, "at"), tag: count(x, "tag"), kind: if x.get("kind") is .Some(k) { k.own() } else { .None }, is: text(x, "is"), fills: text(x, "fills"), asks: text(x, "asks"), name: text(x, "name"), id: text(x, "id")
+            hint: text(x, "hint"), aria: text(x, "aria"), title: text(x, "title"), labels: text(x, "labels"), digits: count(x, "digits") == 1, most: whole(x, "most"), bits: count(x, "bits"), form: whole(x, "form"), root: whole(x, "root")
+            before: [], beside: text(x, "beside"), options: [], counts: []
+        }
+        if x.get("before") is .Some(l) { let k = l.elems(); while k.next(l) is .Some(n) { b.before.push(n.as_u64() ?? { return .None }) } }
+        if x.get("options") is .Some(l) { let k = l.elems(); while k.next(l) is .Some(n) { b.options.push(n.own() ?? "") } }
+        if x.get("counts") is .Some(l) { let k = l.elems(); while k.next(l) is .Some(n) { b.counts.push(if n.as_u64() is .Some(c) { if c < 1 << 32 { c.to_i64() } else { -1 } } else { -1 }) } }
+        t.boxes.push(move b)
+    }
+    let more = v.get("buttons")?
+    let k = more.elems()
+    while k.next(more) is .Some(x) { t.buttons.push(Button { at: whole(x, "at"), bits: count(x, "bits"), said: text(x, "said") }) }
+    // Nobody walks round in it: whoever is in another comes after it.
+    for n in 0..t.nodes.len() { if t.nodes[n].up >= n.to_i64() || t.nodes[n].out >= n.to_i64() { return .None } }
+    let last = t.nodes.len().to_i64()
+    for b in t.boxes { if b.at < 0 || b.at >= last || b.form >= last || b.root < 0 || b.root >= last { return .None }; for x in b.before { if x >= t.boxes.len() { return .None } } }
+    for b in t.buttons { if b.at < 0 || b.at >= last { return .None } }
+    .Some(t)
+}
+
+/// In that element, or in a shadow root in it.
+pub fn Table.within(t: Table, at: i64, area: i64) -> bool { let x = t.nodes[at.to_u64()].out; while x >= 0 { if x == area { return true }; x = t.nodes[x.to_u64()].out }; false }
+/// In that element's own page, as `contains` and `querySelectorAll` see it.
+pub fn Table.holds(t: Table, area: i64, at: i64) -> bool { let x = at; while x >= 0 { if x == area { return true }; x = t.nodes[x.to_u64()].up }; false }
+pub fn Box.has(b: Box, bit: u64) -> bool { b.bits & bit == bit }
+/// The form it belongs to, else the page or the shadow root it is in.
+pub fn Box.scope(b: Box) -> i64 { if b.form >= 0 { b.form } else { b.root } }
+pub fn Box.is_kind(b: Box, all: [str]) -> bool { if b.tag != INPUT { return false }; let k = b.kind ?? { return true }; all.any({ x => x == k }) }
+pub fn Box.secret(b: Box) -> bool { b.tag == INPUT && (b.kind ?? "") == "password" }
+
+/// `toLowerCase`, as far as the rules can see: letters of others that become one of a to z are two.
+pub fn lower(s: str) -> Vec<u16> {
+    let out: Vec<u16> = []
+    for c in boxes.pattern.units(s) { if c >= 65 && c <= 90 { out.push(c + 32) } else if c == 0x212a { out.push(107) } else if c == 0x130 { out.push(105); out.push(0x307) } else { out.push(c) } }
+    out
+}

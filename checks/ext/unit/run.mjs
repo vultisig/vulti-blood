@@ -36,6 +36,14 @@ once("  async page_cannot_ask() {", `  async also_page_went_elsewhere() {
     check(f.ok && f.vaults[0].mark === "m1" && !(await w.popup({ type: "state" })).last, "also: the other vault in front, and nothing left of the first one's login");
   },
   async page_cannot_ask() {`);
+// With the rules in Blood (blood/ext/boxes) the page functions have other names, and one fill is two of them. These checks script a page function's answer and look at the
+// worker round it: so the four that fill answer as the released ones do. The rules for hosts are the real ones.
+if (fs.existsSync(path.join(extension, "boxes.wasm"))) {
+  once('"background.js"), "utf8");', `"background.js"), "utf8") + [["loginIn", "fillInPage"], ["cardIn", "cardInPage"], ["changeIn", "fillChangeInPage"], ["stepIn", "stepProbe"]]
+    .map(([ours, theirs]) => \`\\n\${ours} = (target, args) => chrome.scripting.executeScript({ target, func: function \${theirs}() {}, args });\`).join("");`);
+  once("vm.runInContext(source,", 'vm.runInContext(source.replace(/const (loginIn|cardIn|changeIn|stepIn) = /g, "let $1 = "),');
+  once("    chrome, URL,", '    fetch: async () => new Response(fs.readFileSync(path.join(extDir, "boxes.wasm")), { headers: { "content-type": "application/wasm" } }), WebAssembly, TextDecoder,\n    chrome, URL,');
+}
 const at = path.join(released, "flows/drivers", `.vb-${process.pid}.mjs`);
 fs.writeFileSync(at, t);
 const r = spawnSync("node", [at], { env: { ...process.env, VULTI_EXTENSION_DIR: extension }, encoding: "utf8" });

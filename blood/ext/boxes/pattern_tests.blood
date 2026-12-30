@@ -1,0 +1,15 @@
+namespace boxes.pattern
+
+test "patterns as JavaScript has them" {
+    let all = [
+        ("a|bc", false, "xbcx", true), ("a|bc", false, "xbx", false), ("one.?time", true, "ONE-Time", true), ("one.?time", true, "one--time", false), ("one.?time", true, "one\ntime", false), ("one.?time", true, "onetime", true)
+        ("create.{0,12}account", true, "Create your account", true), ("create.{0,12}account", true, "Create 1234567890123account", false), ("create.{0,12}account", true, "createaccount", true)
+        ("(^|[^a-z])(cvv|cvc)([^a-z]|$)", false, "cvv", true), ("(^|[^a-z])(cvv|cvc)([^a-z]|$)", false, "acvv", false), ("(^|[^a-z])(cvv|cvc)([^a-z]|$)", false, "1cvc2", true), ("(^|[^a-z])(cvv|cvc)([^a-z]|$)", false, "xcvc cvv", true)
+        ("\\b(cvv|cvc)\\b|security code", false, "the cvv.", true), ("\\b(cvv|cvc)\\b|security code", false, "cvvx", false), ("go\\b", true, "Go", true), ("go\\b", true, "gone", false)
+        ("\\bmm\\s*[\\/\\- ]\\s*yy(yy)?\\b", false, "mm / yy", true), ("\\bmm\\s*[\\/\\- ]\\s*yy(yy)?\\b", false, "mm\u{a0}/yyyy", true), ("\\bmm\\s*[\\/\\- ]\\s*yy(yy)?\\b", false, "mm/yyy", false)
+        ("^(?:pass(?:word)?|pwd|pw)?(?:old|cur)(?:pass(?:word)?|pwd|pw)?$", false, "oldpass", true), ("^(?:pass(?:word)?|pwd|pw)?(?:old|cur)(?:pass(?:word)?|pwd|pw)?$", false, "passwordcurpwd", true)
+        ("^(?:pass(?:word)?|pwd|pw)?(?:old|cur)(?:pass(?:word)?|pwd|pw)?$", false, "holder", false), ("^(\\d{2}|20\\d{2})$", false, "2031", true), ("^(\\d{2}|20\\d{2})$", false, "203", false), ("^\\d+$", false, "", false), ("^\\d+$", false, "0123", true)
+        ("a+b", false, "aaab", true), ("a+b", false, "b", false), ("(a|b)*c", false, "ababc", true), ("(x(yy|z)*)+w", false, "xyyzxw", true), ("(x(yy|z)*)+w", false, "yyw", false), ("k", true, "\u{212a}", false), ("[^a-z]é", false, "é", false)
+    ]
+    for (p, i, t, want) in all { if of(p, i).in(units(t)) != want { assert p == t } }
+}

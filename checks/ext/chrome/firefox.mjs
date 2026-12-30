@@ -75,6 +75,7 @@ const OUTSIDE = `
     cookies: () => { Services.cookies.removeAll(); },
     watch: ({ target, source }) => { const b = of(target); watched.push([b, source]); return tell(b, { what: "watch", source }); },
     inside: ({ target, m }) => tell(of(target), m),
+    sleep: ({ id }) => WebExtensionPolicy.getByID(id).extension.terminateBackground(),
     base: ({ id }) => WebExtensionPolicy.getByID(id).getURL("").replace(/\\/$/, ""),
   };
   window.vb = async (call, args) => JSON.stringify([await calls[call](args || {})]);
@@ -114,6 +115,7 @@ export async function firefox(bin, dir, add, home, on, show) {
     "Target.closeTarget": (p) => call("close", { target: p.targetId }), "Target.activateTarget": (p) => call("front", { target: p.targetId }),
     "Target.attachToTarget": async (p) => ({ sessionId: p.targetId }),
     "Runtime.enable": async () => ({}), "Page.enable": async () => ({}), "Network.enable": async () => ({}),
+    "ServiceWorker.stopAllWorkers": () => call("sleep", { id: on }),
     "Network.clearBrowserCookies": () => call("cookies"),
     "Page.navigate": (p, t) => call("go", { target: t, url: p.url }),
     "Page.addScriptToEvaluateOnNewDocument": (p, t) => call("watch", { target: t, source: p.source.replace('addEventListener("pagehide", note);', 'for (const e of ["pagehide", "input", "change", "submit"]) addEventListener(e, note, true);') }),

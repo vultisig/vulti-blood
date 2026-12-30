@@ -1,0 +1,40 @@
+/// What the extension's worker calls. Texts in and out are JSON.
+namespace boxes.seam
+
+fn yes(v: sjson.Val, k: str) -> bool { let x = v.get(k) ?? { return false }; x.as_bool() ?? false }
+fn number(v: sjson.Val, k: str) -> u64 { let x = v.get(k) ?? { return 0 }; x.as_u64() ?? 0 }
+fn list(all: [u64]) -> str { let s = "["; for i in 0..all.len() { if i > 0 { s.push(",") }; s.push("${all[i]}") }; s.push("]"); s }
+
+/// `how`: 0 a sign-in, 1 its next step, 2 a card, 3 a change of password. How many bytes the answer has, also when `out` is too small; -1: not such a table.
+@export("vx_plan")
+pub fn vx_plan(how: i32, ask: [u8], table: [u8], mut out: [u8]) -> i32 {
+    let q = sjson.Doc.parse_text(ask, sjson.Limits {}) ?? { return -1 }
+    let d = sjson.Doc.parse_text(table, sjson.Limits {}) ?? { return -1 }
+    let t = boxes.table.read(d.root()) ?? { return -1 }
+    let a = q.root()
+    let s = if how == 0 {
+        let r = boxes.login(t, boxes.Ask { code: number(a, "code"), user: number(a, "user"), number: yes(a, "number"), code_only: yes(a, "codeOnly"), agent: yes(a, "agent") })
+        "{\"user\":${r.user},\"password\":${r.password},\"code\":${r.code},\"digits\":${list(r.digits)},\"signUp\":${r.sign_up},\"single\":${r.single},\"fresh\":${r.fresh},\"codes\":${list(r.codes)}}"
+    } else if how == 1 { let (p, c) = boxes.step(t); "{\"password\":$p,\"code\":$c}" }
+    else if how == 2 {
+        let (has, all) = boxes.card(t)
+        let l = ""
+        for x in all { l.push("${if l.is_empty() { "" } else { "," }}[${x.0},\"${x.1.name()}\"]") }
+        "{\"has\":$has,\"fields\":[$l]}"
+    } else {
+        let r = boxes.change(t, boxes.Change { current: yes(a, "current"), user: yes(a, "user"), mail: yes(a, "mail"), edit: yes(a, "edit") })
+        let l = ""
+        for x in r.users { l.push("${if l.is_empty() { "" } else { "," }}[${x.0},${x.1}]") }
+        "{\"current\":${list(r.current)},\"new\":${list(r.new)},\"secrets\":${list(r.secrets)},\"users\":[$l]}"
+    }
+    let b = std.bytes.of_str(s)
+    if b.len() <= out.len() { let _ = std.slice.copy_bytes(mut out, b) }
+    b.len().to_i32()
+}
+fn text(b: [u8]) -> str { try { std.text.from_utf8(b.to_vec())? } catch { std.Malformed { .. } => "" } }
+@export("vx_may_share")
+pub fn vx_may_share(a: [u8], b: [u8]) -> i32 { if boxes.may_share(text(a), text(b)) { 1 } else { 0 } }
+@export("vx_together")
+pub fn vx_together(a: [u8], b: [u8]) -> i32 { if boxes.together(text(a), text(b)) { 1 } else { 0 } }
+@export("vx_provider")
+pub fn vx_provider(host: [u8], mut out: [u8]) -> i32 { let b = std.bytes.of_str(boxes.provider(text(host))); std.slice.copy_bytes(mut out, b).to_i32() }

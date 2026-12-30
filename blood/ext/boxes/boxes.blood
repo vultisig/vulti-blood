@@ -1,0 +1,375 @@
+/// The rules, in the order and the patterns of the released page functions (blood/ext/browser/background.js), from which they are taken.
+namespace boxes
+
+const CODE: str = "otp|totp|2fa|mfa|one.?time"
+
+struct Rules { once: boxes.pattern.Pattern, code: boxes.pattern.Pattern, coded: boxes.pattern.Pattern, looks: boxes.pattern.Pattern, token: boxes.pattern.Pattern }
+fn Rules.new() -> Rules {
+    let p: fn(str) -> boxes.pattern.Pattern = { s => boxes.pattern.of(s, true) }
+    Rules { once: boxes.pattern.of("one-time-code", false), code: p(CODE), coded: p("otp|totp|2fa|mfa|one.?time|passcode|verif"), looks: p("otp|totp|2fa|mfa|one.?time|passcode|verif|backup.?code"), token: p("code|token") }
+}
+fn found(p: str, any_case: bool, t: str) -> bool { boxes.pattern.of(p, any_case).in(boxes.pattern.units(t)) }
+fn found_in(p: boxes.pattern.Pattern, t: str) -> bool { p.in(boxes.pattern.units(t)) }
+
+const TEXTISH: [str; 4] = ["text", "email", "tel", "number"]
+fn textish(b: boxes.table.Box) -> bool { b.is_kind(TEXTISH) }
+fn label(b: boxes.table.Box) -> str { "${b.name} ${b.id} ${b.hint} ${b.aria}" }
+fn usable(b: boxes.table.Box) -> bool { b.has(boxes.table.SEEN | boxes.table.CLEAR | boxes.table.PLAIN) && b.bits & (boxes.table.OFF | boxes.table.FIXED) == 0 }
+
+/// A one-time code's box that is drawn as a password's.
+fn dotted_code(r: Rules, b: boxes.table.Box) -> bool { found_in(r.once, b.fills) || found_in(r.code, label(b)) }
+fn short(b: boxes.table.Box) -> bool { b.digits || b.is == "tel" || b.is == "number" || (b.most >= 4 && b.most <= 10) }
+fn like_code(r: Rules, b: boxes.table.Box) -> bool { found_in(r.once, b.fills) || found_in(r.looks, label(b)) || (found_in(r.token, label(b)) && short(b)) }
+
+// ------------------------------------------------------------- signing in
+
+/// What a fill has: a code of so many digits (0: none), a user name of that length (0: none), whether that is a number; and what it is for.
+pub struct Ask { pub code: u64 = 0, pub user: u64 = 0, pub number: bool = false, pub code_only: bool = false, pub agent: bool = false }
+pub struct Login { pub user: i64 = -1, pub password: i64 = -1, pub code: i64 = -1, pub digits: Vec<u64> = [], pub sign_up: bool = false, pub single: bool = false, pub fresh: bool = false, pub codes: Vec<u64> = [] }
+
+pub fn login(t: boxes.table.Table, a: Ask) -> Login {
+    let r = Rules.new()
+    let o = Login {}
+    let (secrets, fields): (Vec<u64>, Vec<u64>) = ([], [])
+    let dotted: Vec<u64> = []
+    for i in 0..t.boxes.len() {
+        let b = t.boxes[i]
+        // Also one not on show: what is left empty is looked for once the page has taken the fill.
+        if (b.secret() || textish(b)) && like_code(r, b) { o.codes.push(i) }
+        if !usable(b) { continue }
+        if b.secret() { if dotted_code(r, b) { dotted.push(i) } else { secrets.push(i) } } else if textish(b) { fields.push(i) }
+    }
+    for i in dotted { fields.push(i) }
+    if a.code > 0 {
+        for i in fields { if found_in(r.once, t.boxes[i].fills) { o.code = i.to_i64(); break } }
+        if o.code < 0 { for i in fields { if found_in(r.coded, label(t.boxes[i])) { o.code = i.to_i64(); break } } }
+        if o.code < 0 { for i in fields { if found_in(r.token, label(t.boxes[i])) && short(t.boxes[i]) { o.code = i.to_i64(); break } } }
+        if o.code < 0 { let ones: Vec<u64> = []; for i in fields { if t.boxes[i].most == 1 { ones.push(i) } }; if ones.len() == a.code { o.digits = move ones } }
+    }
+    for i in secrets { if t.boxes[i].fills != "new-password" { o.password = i.to_i64(); break } }
+    if o.password < 0 && !secrets.is_empty() { o.password = secrets[0].to_i64() }
+    // Its form, else the page or the shadow root it is in; with no password's box on this step yet, the page.
+    let scope = if o.password >= 0 { t.boxes[o.password.to_u64()].scope() } else { 0 }
+    let may: Vec<u64> = []
+    for i in 0..t.boxes.len() {
+        let b = t.boxes[i]
+        if !textish(b) || !usable(b) || i.to_i64() == o.code || o.digits.contains(i) || like_code(r, b) || !t.within(b.at, scope) { continue }
+        // Too short for this user name, or for numbers alone when it is none: some other number's.
+        if a.user > 0 && ((b.most > 0 && b.most.to_u64() < a.user) || (b.is == "number" && !a.number)) { continue }
+        may.push(i)
+    }
+    if o.password >= 0 {
+        let named = boxes.pattern.of("username|email", false)
+        for i in may { if found_in(named, t.boxes[i].fills) { o.user = i.to_i64(); break } }
+        if o.user < 0 { for i in may { if t.boxes[i].before.contains(o.password.to_u64()) { o.user = i.to_i64() } } }
+    } else {
+        let named = boxes.pattern.of("username|email|tel", false)
+        let hinted = boxes.pattern.of("user|email|login|phone|mobile|tel", true)
+        for i in may { if found_in(named, t.boxes[i].fills) { o.user = i.to_i64(); break } }
+        if o.user < 0 { for i in may { if t.boxes[i].is == "email" || t.boxes[i].is == "tel" { o.user = i.to_i64(); break } } }
+        if o.user < 0 { for i in may { if found_in(hinted, label(t.boxes[i])) { o.user = i.to_i64(); break } } }
+    }
+    if a.code_only { o.user = -1; o.password = -1 }
+    if a.agent && !a.code_only && (o.password >= 0 || o.user >= 0) { o.sign_up = signs_up(t, r, if o.password >= 0 { o.password } else { o.user }) }
+    o.single = secrets.len() <= 1
+    if o.password >= 0 { let b = t.boxes[o.password.to_u64()]; o.fresh = b.fills == "new-password" || found("new|confirm|create|choose", true, "${b.name} ${b.id} ${b.hint}") }
+    o
+}
+
+fn sends_in(t: boxes.table.Table, area: i64) -> bool { t.buttons.any({ b => b.bits & (boxes.table.SEEN | boxes.table.COUNTS) == boxes.table.SEEN | boxes.table.COUNTS && t.within(b.at, area) }) }
+
+/// A form that makes an account, not one that signs in: two passwords, a form or its button named for signing up, or boxes for a name. A "Sign up" button beside the one that
+/// goes on is only the way over to the other form.
+fn signs_up(t: boxes.table.Table, r: Rules, i: i64) -> bool {
+    let b = t.boxes[i.to_u64()]
+    let area = b.form
+    if area < 0 {
+        area = t.nodes[b.at.to_u64()].up
+        for _ in 0..6 { if area < 0 || sends_in(t, area) { break }; area = t.nodes[area.to_u64()].up }
+    }
+    if area < 0 { return false }
+    let secrets: u64 = 0
+    for x in t.boxes { if x.secret() && usable(x) && !dotted_code(r, x) && t.within(x.at, area) { secrets += 1 } }
+    if secrets >= 2 { return true }
+    let makes = boxes.pattern.of("sign.?up|register|registration|create.{0,12}account|new.?account|join (now|us|free|today)|get started|free trial", true)
+    let named = if b.form >= 0 { t.nodes[b.form.to_u64()].named } else { "" }
+    if found_in(makes, named) && !found("sign.?in|log.?in|log.?on", true, named) { return true }
+    let goes = boxes.pattern.of("sign.?in|log.?in|log.?on|continue|next", true)
+    let other = boxes.pattern.of("google|apple|facebook|microsoft|github|sso|passkey", true)
+    let (up, on) = (false, false)
+    for x in t.buttons {
+        if x.bits & (boxes.table.SEEN | boxes.table.SAYS) != boxes.table.SEEN | boxes.table.SAYS || !t.within(x.at, area) || found_in(other, x.said) { continue }
+        if found_in(makes, x.said) { up = true }
+        if found_in(goes, x.said) { on = true }
+    }
+    if up && !on { return true }
+    let names = boxes.pattern.of("first.?name|last.?name|full.?name|given.?name|surname|company|confirm.?e?.?mail", true)
+    for x in t.boxes { if textish(x) && usable(x) && t.within(x.at, area) && names.in(no_address(boxes.pattern.units(label(x)))) { return true } }
+    false
+}
+/// Without what looks like a mail address: "name@company.com" as an example is no box for a company. (`/\S+@\S+/g`)
+fn no_address(t: Vec<u16>) -> Vec<u16> {
+    let out: Vec<u16> = []
+    let i: u64 = 0
+    while i < t.len() {
+        if boxes.pattern.is_blank(t[i]) { out.push(t[i]); i += 1; continue }
+        let end = i
+        let at = false
+        while end < t.len() && !boxes.pattern.is_blank(t[end]) { if t[end] == 64 && end > i && end + 1 < t.len() { if !boxes.pattern.is_blank(t[end + 1]) { at = true } }; end += 1 }
+        if at { out.push(32) } else { for k in i..end { out.push(t[k]) } }
+        i = end
+    }
+    out
+}
+
+/// A sign-in's next step: one password's box to type in, or one for a code.
+pub fn step(t: boxes.table.Table) -> (bool, bool) {
+    let codes = boxes.pattern.of("one-time-code|otp|totp|2fa|mfa|one.?time|verif", true)
+    let (n, code): (u64, bool) = (0, false)
+    for b in t.boxes {
+        if b.tag != boxes.table.INPUT || !b.has(boxes.table.SEEN | boxes.table.CLEAR) || b.bits & (boxes.table.OFF | boxes.table.FIXED) != 0 { continue }
+        let is_code = found_in(codes, "${b.name} ${b.id} ${b.hint} ${b.fills} ${b.aria}")
+        if b.is == "password" && !is_code && b.fills != "new-password" { n += 1 }
+        if is_code && b.is != "hidden" && b.is != "checkbox" && b.is != "radio" && b.is != "submit" && b.is != "button" { code = true }
+    }
+    (n == 1, code)
+}
+
+// ------------------------------------------------------------- a card
+
+@derive(Copy, Eq) pub enum Part { Number, Cvv, Month, Year, Expiry, Holder }
+pub fn Part.name(p: Part) -> str { match p { .Number => "number", .Cvv => "cvv", .Month => "month", .Year => "year", .Expiry => "expiry", .Holder => "holder" } }
+
+struct Card { by_name: Vec<(boxes.pattern.Pattern, Part)>, cvv: boxes.pattern.Pattern, number: boxes.pattern.Pattern, holder: boxes.pattern.Pattern, expiry: boxes.pattern.Pattern }
+fn Card.new() -> Card {
+    let p: fn(str) -> boxes.pattern.Pattern = { s => boxes.pattern.of(s, false) }
+    Card {
+        by_name: [
+            (p("card.?num|cc.?num|ccnumber|cardno"), .Number)
+            (p("(^|[^a-z])(cvv|cvc|cvn|csc|cvv2|cid)([^a-z]|$)|card.?(security|verification)|card.?code|security.?code"), .Cvv)
+            (p("(exp|expiry|expiration)[^a-z]?(date)?[^a-z]?(month|mm)|cc.?month|card.?month"), .Month)
+            (p("(exp|expiry|expiration)[^a-z]?(date)?[^a-z]?(year|yy)|cc.?year|card.?year"), .Year)
+            (p("cc.?exp|card.?exp|expiry.?date|expiration.?date|exp.?date"), .Expiry)
+            (p("card.?holder|name.?on.?card|cc.?name|holder.?name"), .Holder)
+        ]
+        cvv: p("\\b(cvv|cvc|cvn|csc|cvv2)\\b|security code|verification (number|code|value)")
+        number: p("(credit |debit )?card (number|no\\b)")
+        holder: p("card ?holder|name on (the )?card")
+        expiry: p("expir|\\bmm\\s*[\\/\\- ]\\s*yy(yy)?\\b")
+    }
+}
+/// By what the page asks the browser to fill, by its name or id, by its label.
+fn Card.part(c: Card, b: boxes.table.Box) -> Option<Part> {
+    let asks = boxes.table.lower(if b.fills.is_empty() { b.asks } else { b.fills })
+    for (word, part) in [("cc-number", Part.Number), ("cc-csc", Part.Cvv), ("cc-exp-month", Part.Month), ("cc-exp-year", Part.Year), ("cc-exp", Part.Expiry), ("cc-name", Part.Holder)] { if word_in(asks, word) { return .Some(part) } }
+    let name = boxes.table.lower("${b.name} ${b.id}")
+    for x in c.by_name { if x.0.in(name) { return .Some(x.1) } }
+    let said = boxes.table.lower("${b.labels} ${b.aria} ${b.hint} ${b.title}")
+    let list = b.tag == boxes.table.SELECT
+    if c.cvv.in(said) { .Some(.Cvv) } else if !list && c.number.in(said) { .Some(.Number) } else if c.holder.in(said) { .Some(.Holder) } else if !list && c.expiry.in(said) { .Some(.Expiry) } else { .None }
+}
+/// One of the words between white space.
+fn word_in(t: [u16], word: str) -> bool {
+    let w = std.bytes.of_str(word)
+    let i: u64 = 0
+    while i < t.len() {
+        while i < t.len() && boxes.pattern.is_blank(t[i]) { i += 1 }
+        let from = i
+        while i < t.len() && !boxes.pattern.is_blank(t[i]) { i += 1 }
+        if i - from == w.len() { let same = true; for k in 0..w.len() { if t[from + k] != w[k].to_u16() { same = false } }; if same { return true } }
+    }
+    false
+}
+fn open(b: boxes.table.Box) -> bool { b.has(boxes.table.SEEN) && (b.tag == boxes.table.SELECT || b.has(boxes.table.ROOM)) && b.bits & (boxes.table.OFF | boxes.table.FIXED) == 0 }
+
+/// The boxes of a payment form and what each is; the first says whether there is one for the number.
+pub fn card(t: boxes.table.Table) -> (bool, Vec<(u64, Part)>) {
+    let c = Card.new()
+    let out: Vec<(u64, Part)> = []
+    for i in 0..t.boxes.len() {
+        let b = t.boxes[i]
+        if b.tag > boxes.table.SELECT || !open(b) || b.is == "hidden" { continue }
+        // Many pages dot the CVV out: the only password's box that is a card's.
+        if c.part(b) is .Some(p) { if b.is != "password" || p == .Cvv { out.push((i, p)) } }
+    }
+    let number: Option<u64> = .None
+    for x in out { if x.1 == .Number { number = .Some(x.0); break } }
+    let .Some(n) = number else { return (false, out) }
+    let form = t.boxes[n].form
+    let area = if form >= 0 { form } else { 0 }
+    // A CVV's or the holder's box that nothing of its own names: by the text round it, up to where another box is too.
+    for i in 0..t.boxes.len() {
+        let b = t.boxes[i]
+        if (b.is != "text" && b.is != "tel" && b.is != "number" && b.is != "password") || !t.within(b.at, area) || !open(b) || out.any({ x => x.0 == i }) { continue }
+        let said = boxes.table.lower(near_card(t, i, form, area))
+        let part: Option<Part> = if boxes.pattern.of("\\b(cvv|cvc|cvn|csc|cvv2)\\b|security code", false).in(said) { .Some(.Cvv) } else if c.holder.in(said) { .Some(.Holder) } else { .None }
+        if part is .Some(p) { if !out.any({ x => x.1 == p }) && (b.is != "password" || p == .Cvv) { out.push((i, p)) } }
+    }
+    // Two lists that say nothing of themselves: the one of the twelve months, and the one of years.
+    if !out.any({ x => x.1 == .Month || x.1 == .Year || x.1 == .Expiry }) {
+        let (month, year): (Option<u64>, Option<u64>) = (.None, .None)
+        let lists: Vec<u64> = []
+        for i in 0..t.boxes.len() { let b = t.boxes[i]; if b.tag == boxes.table.SELECT && b.has(boxes.table.SEEN) && !b.has(boxes.table.OFF) && t.within(b.at, area) && c.part(b).is_none() { lists.push(i) } }
+        for i in lists { if months(t.boxes[i]) { month = .Some(i); break } }
+        let four = boxes.pattern.of("^(\\d{2}|20\\d{2})$", false)
+        for i in lists { if month != .Some(i) && years(t.boxes[i], four) { year = .Some(i); break } }
+        if month is .Some(m) { if year is .Some(y) { out.push((m, .Month)); out.push((y, .Year)) } }
+    }
+    (true, out)
+}
+fn months(b: boxes.table.Box) -> bool { if b.counts.len() != 12 { return false }; for i in 0..12 { if b.counts[i] != i.to_i64() + 1 { return false } }; true }
+fn years(b: boxes.table.Box, p: boxes.pattern.Pattern) -> bool {
+    if b.options.len() < 3 || b.counts.len() != b.options.len() { return false }
+    for i in 0..b.options.len() { if !found_in(p, b.options[i]) || (i > 0 && b.counts[i] != b.counts[i - 1] + 1) { return false } }
+    true
+}
+fn near_card(t: boxes.table.Table, i: u64, form: i64, area: i64) -> str {
+    let at = t.boxes[i].at
+    loop {
+        let up = t.nodes[at.to_u64()].up
+        if up < 0 || at == form { break }
+        let other = false
+        for k in 0..t.boxes.len() { if k != i && t.boxes[k].is != "hidden" && t.within(t.boxes[k].at, area) && t.holds(up, t.boxes[k].at) { other = true; break } }
+        if other { break }
+        at = up
+    }
+    // A box's name, not a sentence that mentions a CVV.
+    if at == t.boxes[i].at || t.nodes[at.to_u64()].len > 80 { "" } else { t.nodes[at.to_u64()].said.clone() }
+}
+
+// ------------------------------------------------------------- a new password
+
+/// `current`: there is one. `user`: a user name goes with it; `mail`: it is an address; `edit`: it takes the place of another.
+pub struct Change { pub current: bool = false, pub user: bool = false, pub mail: bool = false, pub edit: bool = false }
+/// `users`: where the user name goes, by the box that then holds a password; -1 before all: by none.
+pub struct Changed { pub current: Vec<u64> = [], pub new: Vec<u64> = [], pub secrets: Vec<u64> = [], pub users: Vec<(i64, i64)> = [] }
+
+/// A password's box and the whole words of its name, id, labels and the text beside it: not letters inside another word, "old" in "PlaceHolder" names nothing.
+struct Told { i: u64, words: Vec<Vec<u16>>, label: str }
+fn Told.says(b: Told, keys: str) -> bool {
+    let p = boxes.pattern.of("^(?:pass(?:word)?|pwd|pw)?(?:$keys)(?:pass(?:word)?|pwd|pw)?$$", false)
+    b.words.any({ w => p.in(w) })
+}
+fn Told.confirms(b: Told) -> bool { b.says("confirm|confirmation|reconfirm|repeat|again|retype|reenter|verify") || found("re[-_ ]?(enter|type)", true, b.label) }
+
+fn whole_label(b: boxes.table.Box) -> str { "${b.name} ${b.id} ${b.hint} ${b.aria} ${b.labels}" }
+fn words(s: str) -> Vec<Vec<u16>> {
+    let u = boxes.pattern.units(s)
+    let out: Vec<Vec<u16>> = []
+    let now: Vec<u16> = []
+    for i in 0..u.len() {
+        let c = if u[i] == 0x212a { 107 } else { u[i] }
+        let big = c >= 65 && c <= 90
+        if big && i > 0 { let b = u[i - 1]; if (b >= 97 && b <= 122) || (b >= 48 && b <= 57) { if !now.is_empty() { out.push(std.mem.replace(mut now, [])) } } }
+        if c == 0x130 { now.push(105); out.push(std.mem.replace(mut now, [])) } else if big { now.push(c + 32) } else if c >= 97 && c <= 122 { now.push(c) } else if !now.is_empty() { out.push(std.mem.replace(mut now, [])) }
+    }
+    if !now.is_empty() { out.push(move now) }
+    out
+}
+/// What the page writes beside it: the element just before it, and the nearest block that holds no other password's box.
+fn near_secret(t: boxes.table.Table, b: boxes.table.Box) -> str {
+    let s = b.beside.clone()
+    let at = t.nodes[b.at.to_u64()].up
+    for _ in 0..3 {
+        if at < 0 { break }
+        let n: u64 = 0
+        for x in t.boxes { if x.secret() && t.holds(at, x.at) { n += 1 } }
+        if n != 1 || t.nodes[at.to_u64()].whole > 120 { break }
+        s = "$s ${t.nodes[at.to_u64()].said}"
+        at = t.nodes[at.to_u64()].up
+    }
+    s
+}
+fn place(all: [Told], i: u64) -> i64 { for k in 0..all.len() { if all[k].i == i { return k.to_i64() } }; -1 }
+
+pub fn change(t: boxes.table.Table, a: Change) -> Changed {
+    let once = boxes.pattern.of("one-time-code", false)
+    let all: Vec<Told> = []
+    for i in 0..t.boxes.len() { let b = t.boxes[i]; if b.secret() && usable(b) && !found_in(once, b.fills) { let l = whole_label(b); all.push(Told { i, words: words("$l ${near_secret(t, b)}"), label: l }) } }
+    // Not the box that confirms closing the account, on the same page.
+    let ends: Vec<bool> = []
+    for b in all { ends.push(b.says("delete|deletion|remove|deactivate|close|terminate|destroy")) }
+    if ends.contains(false) { let kept: Vec<Told> = []; let k: u64 = 0; for b in move all { if !ends[k] { kept.push(move b) }; k += 1 }; all = move kept }
+    let (cur, new, rest): (Vec<u64>, Vec<u64>, Vec<u64>) = ([], [], [])
+    let second: Vec<u64> = []
+    for b in all {
+        let f = t.boxes[b.i].fills
+        if b.confirms() { second.push(b.i) }
+        if f == "current-password" || b.says("current|cur|old|existing|present") { cur.push(b.i) } else if f == "new-password" || b.says("new") || second.contains(b.i) { new.push(b.i) } else { rest.push(b.i) }
+    }
+    if !a.current { new = []; for b in all { if !cur.contains(b.i) { new.push(b.i) } }; cur = [] }
+    else if cur.is_empty() && new.is_empty() {
+        // Nothing says which is which: three are current, new, confirm; fewer are new and confirm.
+        let from: u64 = if all.len() >= 3 { cur.push(all[0].i); 1 } else { 0 }
+        for k in from..std.num.min(from + 2, all.len()) { new.push(all[k].i) }
+    } else if !rest.is_empty() {
+        let at: i64 = if new.len() == 1 && second.contains(new[0]) { place(all, new[0]) } else { -1 }
+        let next: Option<u64> = if new.len() == 1 && at < 0 { let k = place(all, new[0]) + 1; if k < all.len().to_i64() { .Some(all[k.to_u64()].i) } else { .None } } else { .None }
+        if at > 0 && rest.contains(all[(at - 1).to_u64()].i) {
+            // Only the confirming one is named: the one just before it is the new one, and one before the pair is the current one.
+            new = [all[(at - 1).to_u64()].i, new[0]]
+            if cur.is_empty() { for x in rest { if place(all, x) < at - 1 { cur.push(x); break } } }
+        } else if at >= 0 && !cur.is_empty() && rest.len() == 1 { new = [rest[0], new[0]] }
+        else if next.is_some() && !cur.is_empty() && rest.contains(next ?? 0) { new = [new[0], next ?? 0] }
+        else if cur.is_empty() && place(all, rest[0]) < place(all, new[0]) { cur = [rest[0]] }
+        else if new.is_empty() {
+            for k in (place(all, cur[0]) + 1).to_u64()..all.len() { if new.len() < 2 && !cur.contains(all[k].i) { new.push(all[k].i) } }
+            if new.is_empty() { for x in rest { if new.len() < 2 { new.push(x) } } }
+        }
+    }
+    cur.truncate(1)
+    new.truncate(2)
+    let o = Changed { current: move cur, new: move new }
+    for b in all { o.secrets.push(b.i) }
+    if a.user {
+        o.users.push((-1, user_for(t, a, .None)))
+        for b in o.secrets { o.users.push((b.to_i64(), user_for(t, a, .Some(b)))) }
+    }
+    o
+}
+fn for_mail(mail: boxes.pattern.Pattern, b: boxes.table.Box) -> bool { b.is == "email" || b.fills == "email" || found_in(mail, whole_label(b)) }
+/// A user name's box beside that password: plainly that box, never one for a name, an address or a phone.
+fn user_for(t: boxes.table.Table, a: Change, by: Option<u64>) -> i64 {
+    let kinds: [str; 2] = ["text", "email"]
+    let all: Vec<u64> = []
+    for i in 0..t.boxes.len() { let b = t.boxes[i]; if b.is_kind(kinds) && usable(b) { all.push(i) } }
+    if a.edit { for i in all { if t.boxes[i].has(boxes.table.OLD) { return i.to_i64() } } }
+    let .Some(p) = by else { return -1 }
+    let scope = t.boxes[p].scope()
+    let may: Vec<u64> = []
+    for i in all { let b = t.boxes[i]; if t.within(b.at, scope) && (b.has(boxes.table.EMPTY) || a.edit) { may.push(i) } }
+    let mail = boxes.pattern.of("e-?mail", true)
+    for i in may { let b = t.boxes[i]; if b.fills == "username" && (a.mail || b.is != "email") { return i.to_i64() } }
+    let named = boxes.pattern.of("user.?name|user.?id|login|handle|nick", true)
+    for i in may { let b = t.boxes[i]; if found_in(named, "${b.name} ${b.id}") && !for_mail(mail, b) { return i.to_i64() } }
+    if a.mail { for i in may { if for_mail(mail, t.boxes[i]) { return i.to_i64() } } }
+    else { let said = boxes.pattern.of("user.?name|login name|handle", true); for i in may { let b = t.boxes[i]; if found_in(said, whole_label(b)) && !for_mail(mail, b) { return i.to_i64() } } }
+    -1
+}
+
+// ------------------------------------------------------------- hosts
+
+fn last_two(host: str) -> str {
+    let n = if host.ends_with(".") { host.len() - 1 } else { host.len() }
+    let dots: u64 = 0
+    let i = n
+    while i > 0 { if host.byte(i - 1) == '.' { dots += 1; if dots == 2 { return host[i..n].clone() } }; i -= 1 }
+    host[0..n].clone()
+}
+/// Two hosts of one site end in the same two names: others are two sites, and the app need not be asked.
+pub fn may_share(a: str, b: str) -> bool { !a.is_empty() && !b.is_empty() && last_two(a) == last_two(b) }
+/// Whether a fill for one host may go to the other: the very same, or two of one owner, whose every host is known to be theirs. Apple's sign-in is a frame of another host.
+pub fn together(a: str, b: str) -> bool {
+    if a.is_empty() || b.is_empty() { return false }
+    a == b || (of_apple(a) && of_apple(b))
+}
+fn of_apple(h: str) -> bool { h == "apple.com" || h.ends_with(".apple.com") }
+/// The payment provider whose frame that is, or "".
+pub fn provider(host: str) -> str {
+    let all = [
+        ("^js\\.stripe\\.com$", "Stripe"), ("^assets\\.braintreegateway\\.com$", "Braintree"), ("^checkoutshopper-(live|test)(-[a-z]+)?\\.adyen\\.com$", "Adyen")
+        ("^(js|checkout-web-components)\\.checkout\\.com$", "Checkout.com"), ("^(sandbox\\.)?web\\.squarecdn\\.com$", "Square"), ("^www\\.(sandbox\\.)?paypal\\.com$", "PayPal"), ("^provider\\.vultipay\\.test$", "Test Pay")
+    ]
+    for (p, name) in all { if found(p, false, host) { return name.clone() } }
+    ""
+}

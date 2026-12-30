@@ -1,0 +1,160 @@
+/// JavaScript's patterns, as far as the released extension's rules use them: whether one is found anywhere in a text. No groups are told, so all ways are followed at once
+/// and no text takes long. A text is JavaScript's: 16 bits a unit.
+namespace boxes.pattern
+
+enum Step { One { set: Set }, Fork { a: u64, b: u64 }, Go { a: u64 }, Start, End, Edge, Found }
+/// Which units: those below 128 by their bit, all others by `rest`, the white space among them by `blank`.
+@derive(Copy) struct Set { low: u64 = 0, high: u64 = 0, rest: bool = false, blank: bool = false }
+pub struct Pattern { steps: Vec<Step> }
+
+fn Set.put(mut s: Set, c: u64) { if c < 64 { s.low = s.low | (1u64 << c) } else if c < 128 { s.high = s.high | (1u64 << (c - 64)) } }
+fn Set.has(s: Set, c: u16) -> bool {
+    let u = c.to_u64()
+    if u < 64 { (s.low >> u) & 1 == 1 } else if u < 128 { (s.high >> (u - 64)) & 1 == 1 } else { s.rest || (s.blank && is_blank(c)) }
+}
+fn Set.join(mut s: Set, o: Set) { s.low = s.low | o.low; s.high = s.high | o.high; s.rest = s.rest || o.rest; s.blank = s.blank || o.blank }
+/// JavaScript's `\s`.
+pub fn is_blank(c: u16) -> bool { (c >= 9 && c <= 13) || c == 32 || c == 0xA0 || c == 0x1680 || (c >= 0x2000 && c <= 0x200A) || c == 0x2028 || c == 0x2029 || c == 0x202F || c == 0x205F || c == 0x3000 || c == 0xFEFF }
+fn is_word(c: u16) -> bool { (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || c == 95 || (c >= 97 && c <= 122) }
+
+struct Reader { p: [u8], at: u64 = 0, any_case: bool, steps: Vec<Step> = [] }
+
+fn letter(c: u64, any_case: bool) -> Set {
+    let s = Set {}
+    s.put(c)
+    if any_case { if c >= 65 && c <= 90 { s.put(c + 32) } else if c >= 97 && c <= 122 { s.put(c - 32) } }
+    s
+}
+fn escaped(c: u8, any_case: bool) -> Set {
+    let s = Set {}
+    if c == 'd' { for x in 48..58 { s.put(x) } }
+    else if c == 's' { for x in 9..14 { s.put(x) }; s.put(32); s.blank = true }
+    else { s = letter(c.to_u64(), any_case) }
+    s
+}
+fn Reader.class(mut r: Reader) -> Set {
+    let s = Set {}
+    let not = r.p[r.at] == '^'
+    if not { r.at += 1 }
+    while r.p[r.at] != ']' {
+        if r.p[r.at] == '\\' { s.join(escaped(r.p[r.at + 1], r.any_case)); r.at += 2; continue }
+        let from = r.p[r.at].to_u64()
+        if r.p[r.at + 1] == '-' && r.p[r.at + 2] != ']' { for x in from..r.p[r.at + 2].to_u64() + 1 { s.join(letter(x, r.any_case)) }; r.at += 3 } else { s.join(letter(from, r.any_case)); r.at += 1 }
+    }
+    r.at += 1
+    if not { Set { low: ~s.low, high: ~s.high, rest: true } } else { s }
+}
+fn Reader.either(mut r: Reader) {
+    let start = r.steps.len()
+    let ends: Vec<u64> = []
+    loop {
+        while r.at < r.p.len() && r.p[r.at] != '|' && r.p[r.at] != ')' { r.part() }
+        if r.at >= r.p.len() || r.p[r.at] == ')' { break }
+        r.at += 1
+        // What was read is one way; a fork before it leads to the next.
+        r.steps.push(.Found)
+        let i = r.steps.len() - 1
+        while i > start { r.steps[i] = again(r.steps[i - 1], 0); i -= 1 }
+        shift(mut r.steps, start + 1, start, 1)
+        ends.push(r.steps.len())
+        r.steps.push(.Go { a: 0 })
+        r.steps[start] = .Fork { a: start + 1, b: r.steps.len() }
+        start = r.steps.len()
+    }
+    for e in ends { r.steps[e] = .Go { a: r.steps.len() } }
+}
+/// The steps from `from` on were moved by `by`: those they lead to, from `at` on, with them.
+fn shift(mut steps: Vec<Step>, from: u64, at: u64, by: u64) {
+    for i in from..steps.len() {
+        let s = match steps[i] { .Fork { a, b } => Option<Step>.Some(.Fork { a: if a >= at { a + by } else { a }, b: if b >= at { b + by } else { b } }), .Go { a } => Option<Step>.Some(.Go { a: if a >= at { a + by } else { a } }), _ => Option<Step>.None }
+        if s is .Some(x) { steps[i] = x }
+    }
+}
+fn again(s: Step, by: u64) -> Step { match s { .Fork { a, b } => .Fork { a: a + by, b: b + by }, .Go { a } => .Go { a: a + by }, .One { set } => .One { set }, .Start => .Start, .End => .End, .Edge => .Edge, .Found => .Found } }
+fn Reader.number(mut r: Reader) -> u64 { let n: u64 = 0; while r.p[r.at] >= '0' && r.p[r.at] <= '9' { n = n * 10 + (r.p[r.at] - '0').to_u64(); r.at += 1 }; n }
+fn Reader.part(mut r: Reader) {
+    let start = r.steps.len()
+    let c = r.p[r.at]
+    r.at += 1
+    if c == '(' { if r.p[r.at] == '?' { r.at += 2 }; r.either(); r.at += 1 }
+    else if c == '[' { let s = r.class(); r.steps.push(.One { set: s }) }
+    else if c == '.' { let s = Set { low: ~0u64, high: ~0u64, rest: true }; s.low = s.low & ~(1u64 << 10) & ~(1u64 << 13); r.steps.push(.One { set: s }) }
+    else if c == '^' { r.steps.push(.Start) }
+    else if c == '$' { r.steps.push(.End) }
+    else if c == '\\' { let e = r.p[r.at]; r.at += 1; if e == 'b' { r.steps.push(.Edge) } else { r.steps.push(.One { set: escaped(e, r.any_case) }) } }
+    else { r.steps.push(.One { set: letter(c.to_u64(), r.any_case) }) }
+    if r.at >= r.p.len() { return }
+    let q = r.p[r.at]
+    let (least, most) = if q == '?' { r.at += 1; (0u64, 1u64) } else if q == '*' { r.at += 1; (0u64, 0u64) } else if q == '+' { r.at += 1; (1u64, 0u64) }
+        else if q == '{' { r.at += 1; let a = r.number(); let b = a; if r.p[r.at] == ',' { r.at += 1; b = r.number() }; r.at += 1; (a, b) } else { return }
+    let one: Vec<Step> = []
+    while r.steps.len() > start { one.push(r.steps.pop() ?? break) }
+    let n = one.len()
+    // `one` lies from its end; written `k` times it leads into itself each time.
+    for k in 0..std.num.max(least, most) {
+        let at = r.steps.len()
+        if k >= least { r.steps.push(.Fork { a: at + 1, b: start + least * n + (most - least) * (n + 1) }) }
+        let by = r.steps.len() - start
+        for i in 0..n { r.steps.push(again(one[n - 1 - i], by)) }
+    }
+    if most == 0 {
+        // Without an end: the last one again and again.
+        let at = r.steps.len()
+        if least == 0 { r.steps.push(.Fork { a: at + 1, b: at + n + 2 }); for i in 0..n { r.steps.push(again(one[n - 1 - i], at + 1 - start)) }; r.steps.push(.Go { a: at }) }
+        else { r.steps.push(.Fork { a: at - n, b: at + 1 }) }
+    }
+}
+/// The rules' own patterns alone: one that is not whole traps.
+pub fn of(pattern: str, any_case: bool) -> Pattern {
+    let r = Reader { p: std.bytes.of_str(pattern), any_case }
+    r.either()
+    r.steps.push(.Found)
+    Pattern { steps: std.mem.replace(mut r.steps, []) }
+}
+
+pub fn units(s: str) -> Vec<u16> {
+    let out: Vec<u16> = Vec.with_capacity(s.len())
+    let i: u64 = 0
+    while i < s.len() {
+        let d = std.text.decode_char(s, i)
+        i += d.len
+        let c = d.c
+        if c < 0x10000 { out.push(c.to_u16()) } else { out.push((0xD800 + ((c - 0x10000) >> 10)).to_u16()); out.push((0xDC00 + ((c - 0x10000) & 0x3FF)).to_u16()) }
+    }
+    out
+}
+
+fn follow(p: Pattern, t: [u16], at: u64, from: u64, mut seen: Vec<bool>, mut on: Vec<u64>, mut stack: Vec<u64>) -> bool {
+    stack.push(from)
+    while !stack.is_empty() {
+        let i = stack.pop() ?? break
+        if seen[i] { continue }
+        seen[i] = true
+        match p.steps[i] {
+            .Found => return true
+            .Fork { a, b } => { stack.push(b); stack.push(a) }
+            .Go { a } => stack.push(a)
+            .Start => if at == 0 { stack.push(i + 1) }
+            .End => if at == t.len() { stack.push(i + 1) }
+            .Edge => { let before = at > 0 && is_word(t[at - 1]); let after = at < t.len() && is_word(t[at]); if before != after { stack.push(i + 1) } }
+            .One { .. } => on.push(i)
+        }
+    }
+    false
+}
+pub fn Pattern.in(p: Pattern, t: [u16]) -> bool {
+    let n = p.steps.len()
+    let on: Vec<u64> = []
+    let stack: Vec<u64> = []
+    let seen: Vec<bool> = []
+    for _ in 0..n { seen.push(false) }
+    for at in 0..t.len() + 1 {
+        if follow(p, t, at, 0, mut seen, mut on, mut stack) { return true }
+        if at == t.len() { break }
+        let next: Vec<u64> = []
+        for i in 0..n { seen[i] = false }
+        for i in on { if p.steps[i] is .One { set } { if set.has(t[at]) { if follow(p, t, at + 1, i + 1, mut seen, mut next, mut stack) { return true } } } }
+        on = move next
+    }
+    false
+}
