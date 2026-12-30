@@ -21,7 +21,8 @@ fn held(mut o: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex
         provide { Held(waiting) } { for _ in 0..3 { app.work(mut o.w.s) } }
         assert o.kind() == "working" && o.seen().contains(up) && app.setup_screens_tests.say(app.layout.everywhere(mut o.w))
         if said is .Some(b) { assert o.w.press(b) == "" }
-        provide { app.Inline(waiting) } { for _ in 0..4 { app.work(mut o.w.s) } }
+        provide { app.Inline(waiting) } { for _ in 0..4 { app.work(mut o.w.s) }; for _ in 0..200 { if o.w.s.running.is_empty() && o.w.s.out == 0 { break }; app.work(mut o.w.s) } }
+        // The pictures to choose a key from come one in a turn.
         assert o.w.s.running.is_empty() && o.w.s.out == 0
     }
 }
