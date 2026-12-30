@@ -392,6 +392,13 @@ test "a desktop file enlarges only its displayed image and releases it on lock" 
             let t = seen(mut w)
             assert t.contains("AXImage Photo") && t.contains("AXButton Done")
             assert !t.contains("Next photo") && !t.contains("Previous photo")
+            for ch in [102u32, 44u32] {
+                w.scene.input_with(mut w.s, .Key { key: .Char { ch }, mods: ui.Mods { cmd: true } }, app.draw, app.walk.on)
+                assert w.s.displayed_file(id, p.id, p.key).is_some() && !w.s.finding
+                w.send(if ch == 102 { .Find } else { .Settings })
+                assert w.s.sheet is .Items { sheet: .Gallery { .. } }
+                assert w.s.displayed_file(id, p.id, p.key).is_some() && !w.s.finding
+            }
             w.send(.Items { msg: .Step { forth: true } })
             assert w.s.gallery().is_empty() && w.s.displayed_file(id, p.id, p.key).is_some()
             assert !w.s.items.looking && app.device.Disk.names("looks").is_empty()
