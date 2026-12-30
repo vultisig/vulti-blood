@@ -102,6 +102,7 @@ With the compiler built from 907a23072 (SHA-256 `8f7c88375d6061b23a421abea1cdc0f
 | `tools/ui-frames`, its scenes | 5 of 5 |
 | `apps/bdu`, `apps/bpm`, `apps/bterm`, `pkg/terminal`, which use the toolkit | check |
 | Linux's window host with Wayland, X11 and xkbcommon | compiles, no warning (`-Wall -Wextra`) |
+| Broken copies (`mac/ui-probes/render/broken.py`): one line broken at a time | 136 of 136 noticed by a test; 3 for our dropped line pitch taken out |
 | Tests of either parent that are gone | none but the renamed ones and two of our Mac line pitch |
 
 The one that fails reads the shaders with C23's `#embed`, which clang 18 of this place does not know.
