@@ -50,21 +50,30 @@ fn search_motion(mut v: ui.View<Msg>, native: bool) -> ui.StyleId {
     v.style(ui.Style { animate: true })
 }
 
+// Seconds that the rings of the opening illustration take to come to rest.
+const SETTLE: f32 = 2.4
+
+// The rings turn as a page is arrived at, slower and slower, and then stand: nothing moves by itself at rest.
 struct Orbit {
     last: u64 = 0
     seconds: f32 = 0.0
+    left: f32 = SETTLE
 }
 
 // A long pause (occlusion or sleep) never advances the illustration.
 fn Orbit.step(mut o: Orbit, now: u64) {
     if o.last > 0 && now > o.last && now - o.last < 150000000 {
-        o.seconds = (o.seconds + (now - o.last).to_f32() / 1000000000.0) % 120.0
+        let d = std.num.min((now - o.last).to_f32() / 1000000000.0, o.left)
+        o.seconds = (o.seconds + d * o.left / SETTLE) % 120.0
+        o.left = if o.left - d < 0.02 { 0.0 } else { o.left - d }
     }
     o.last = now
 }
 
+fn Orbit.turns(o: Orbit) -> bool { o.left > 0.0 }
+
 fn App.home_moves(s: App) -> bool {
-    !s.still && !s.asked_over() && s.screen == .Locked && s.sheet == .None && s.menu == 0 && !s.form_locked() && !s.using_get()
+    s.orbit.turns() && !s.still && !s.asked_over() && s.screen == .Locked && s.sheet == .None && s.menu == 0 && !s.form_locked() && !s.using_get()
 }
 
 fn App.using_get(s: App) -> bool {
@@ -179,6 +188,7 @@ fn Wave.start(mut wave: Wave, back: bool, home: bool, point: (f32, f32)) {
 
 fn App.focus_changed(mut s: App, before: Focus, action: Focus, dismiss: bool, point: Option<(f32, f32)>) {
     let after = s.focus_scene()
+    if after == .Home && before != .Home { s.orbit.left = SETTLE }
     let at = s.wave.point(point, s.w, s.tall)
     if s.still || s.forget_drawn {
         let manual = s.wave.lock_requested && after == .Home && !s.still
