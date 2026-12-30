@@ -98,6 +98,8 @@ test "linked attachment repair via Inbox with one or both vaults locked" {
         assert has_blob(t.b, id) && !has_blob(t.b, unrelated)
         assert read(t.a, "blobs/$id") == read(t.b, "blobs/$id")
         assert !t.b.w.s.open.there() && t.b.w.s.file_progress().is_none()
+        // Which files the vault has is told by nothing on the disk: it would tell a decoy.
+        for o in ["main/file-ids"] { assert provide { app.device.Memory(t.a.f) } { app.device.Disk.read(o) }.is_none() && provide { app.device.Memory(t.b.f) } { app.device.Disk.read(o) }.is_none() }
         app.adding_tests.lock(mut t.a, t.wire)
         t.pass(2)
         t.meet("Mac A", "Phone C")
@@ -111,7 +113,7 @@ test "linked attachment repair via Inbox with one or both vaults locked" {
 }
 
 @timeout(ms: 120000)
-test "an open decoy, which never has a file, says nothing of those that the vault's devices send one another" {
+test "an open decoy says nothing of the files that the vault's devices send one another" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = Three.made()?
         provide { app.device.Memory(t.a.f) } {

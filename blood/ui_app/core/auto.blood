@@ -167,6 +167,9 @@ fn new_run() -> Run { Run { known: std.Set.new(), known_done: std.Set.new(), fil
 
 /// What the group keeps of it.
 pub struct Auto {
+    /// The files of the main vault whose mark is `files_of`, as it was last open: for a locked device to offer.
+    files_of: str = ""
+    file_ids: Vec<str> = []
     runs: Vec<Run> = []
     /// This device takes part now.
     on: bool = false
@@ -916,7 +919,7 @@ fn asks_came(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk
 fn keep_lists(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.Worker } {
     if s.sharing.auto.listed_at == s.open.version && s.open.version > 0 { return }
     s.sharing.auto.listed_at = s.open.version
-    remember_files(s)
+    remember_files(mut s)
     let all = app.relay.standing(s.open.contents, app.device.Keys.public(), s.now)
     let sum = app.relay.sum_of(all)
     if all.is_empty() || sum == s.sharing.auto.listed { for p in mut all { p.wipe() }; return }
@@ -1649,26 +1652,19 @@ fn file_came(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk
     }
 }
 
-// A locked Inbox cannot enumerate decrypted entries. Remember only the
-// current main vault's ciphertext IDs, bound to its public vault mark.
+// A locked Inbox cannot enumerate decrypted entries: it knows the main vault's files (names of ciphertext) from when the vault was last open since the app
+// began, and never from the disk. There the list would tell a decoy: with a file in the decoy and none in the vault it says "none", and the screen shows one.
 // Never enumerate the shared blob directory to infer vault membership.
-const FILE_IDS: str = "main/file-ids"
-fn remember_files(s: app.App) needs { app.device.Disk } {
+fn remember_files(mut s: app.App) needs { app.device.Disk } {
     if !opened(s) || !(try { s.open.stored.is_main()? } catch { _ => false }) { return }
-    let .Some(o) = own(s) else { return }
-    let b = std.bytes.of_str(o.mark)
-    b.push_bytes(app.link.texts_json(s.open.contents.blobs))
-    let _ = app.places.put_new(FILE_IDS, b)
+    let b = try { app.stored.blob_of_vault(s.open.stored.vault)? } catch { app.call.Fault { .. } => return }
+    s.sharing.auto.files_of = mark_of(b)
+    s.sharing.auto.file_ids = s.open.contents.blobs.clone()
 }
-fn known_files(s: app.App, o: Own) -> Vec<str> needs { app.device.Disk } {
+fn known_files(s: app.App, o: Own) -> Vec<str> {
     if opened(s) { return s.open.contents.blobs.clone() }
-    let .Some(b) = app.device.Disk.read(FILE_IDS) else { return [] }
-    let start = o.mark.len()
-    if start == 0 || b.len() < start + 2 || b[0..start] != std.bytes.of_str(o.mark) { return [] }
-    let data = std.bytes.of_str("{\"ids\":")
-    data.push_bytes(b[start..])
-    data.push('}')
-    try { let m = app.link.read(data)?; m.texts("ids") } catch { _ => [] }
+    if o.mark.is_empty() || s.sharing.auto.files_of != o.mark { return [] }
+    s.sharing.auto.file_ids.clone()
 }
 fn roster_run(r: Run, o: Own) -> bool {
     r.step == .Kept && !elsewhere(r) && r.peer != 0 && id_of(o, r.pin) == r.peer
@@ -1721,7 +1717,7 @@ fn inventory(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk
     s.version += 1
 }
 
-// Progress is based on files on disk, not on how many were queued. An open decoy says nothing of it: it never has a file, so these are another vault's.
+// Progress is based on files on disk, not on how many were queued. An open decoy says nothing of it: these are never its own.
 fn decoy_open(s: app.App) -> bool { s.open.there() && s.open.stored.decoy }
 pub fn moving_files(s: app.App) -> bool {
     if decoy_open(s) { return false }
