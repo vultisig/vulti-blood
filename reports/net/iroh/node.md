@@ -2627,3 +2627,34 @@ BLOOD_NO_VERDICT_CACHE=1 and the additional `established app sessions`
 boolean API test passed five of five in each mode. The syscall traces
 showed no IP traffic. The stream test workspace supplies a synthetic
 QUIC package. This check exercises byte queues, not QUIC networking.
+
+### Per-device frame admission under pressure
+
+`SyncSessions.try_send` and `SyncGuest.try_send` preserve the optional
+Established admission result. The table resolves only announced,
+non-leaving session names. Wrong names, sides and sequence numbers
+return None. The guest does not move a rejected write to another
+device or attempt. Existing boolean send methods accept only Queued.
+
+The transport-layer test deliberately holds the first five bytes of a
+six-byte frame in flight. A second frame occupies the one-item queue.
+A third returns Full without advancing the index. While blocked, another
+device sends and drains through FIN. Removing that device invalidates its
+name. The first device must still report Full until its own writer makes
+space. The test checks the complete output across the split, retries the
+third frame once and requires exactly one copy before FIN. It also checks
+that the boolean call remains false on Full. No app layer participates
+in this test.
+
+Patched Linux Blood 0.0.25 ran the following separately in debug and
+release using `checks/net/iroh/stream/run.sh`.
+
+- `--server -k "guest bounds" -k "automatic sync"` passed all five
+  transport cases in each mode.
+- `--consumer` passed all four app-facing cases in each mode. These
+  exercise the original app methods with offline adapters. The duplex
+  retry case uses Established directly. It does not prove a production
+  app caller consumes the new guest result.
+
+All four traces showed no IP activity. App activation, scheduling and
+the on-wire format are unchanged.

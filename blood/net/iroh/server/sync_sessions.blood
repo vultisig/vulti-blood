@@ -102,9 +102,15 @@ priv fn SyncSessions.slot(t: SyncSessions, sid: str) -> Option<u64> {
     .None
 }
 
+/// Preserve admission for the exact announced session. A missing or
+/// retiring generation is never a reason to retry a frame on a new one.
+pub fn SyncSessions.try_send(mut t: SyncSessions, sid: str, host: bool, n: u64, frame: [u8]) -> Option<iroh_stream.FrameAdmission> {
+    let i = t.slot(sid) ?? return .None
+    t.entries[i].session.try_send(sid, host, n, frame)
+}
+
 pub fn SyncSessions.send(mut t: SyncSessions, sid: str, host: bool, n: u64, frame: [u8]) -> bool {
-    let i = t.slot(sid) ?? return false
-    t.entries[i].session.send(sid, host, n, frame)
+    t.try_send(sid, host, n, frame) == .Some(.Queued)
 }
 
 pub fn SyncSessions.next(mut t: SyncSessions, sid: str, host: bool, n: u64) -> Option<Vec<u8>> {
