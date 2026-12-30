@@ -189,7 +189,8 @@ vault. App in front and locked 60 s; unlocked on the list 60 s; ten seconds afte
 and the template 'System Trace' for wakings by thread. Simulator:
 `top -l 7 -s 10 -pid <pid> -stats pid,cpu,idlew,power,threads`. Report CPU % and wakings a second, for the app and
 each thread by name. vulti-job and vulti-disk: near 0 a second on the branch, about 50 each on main. Any other
-thread above 5 a second is a find: name and stack. More in `reports/ios/idle.md` once that branch has landed.
+thread above 5 a second is a find: name and stack. `road` (the network's thread) is known: about 10 a second at rest, 50 with a code on the
+screen; the network session is mending it. More in `reports/ios/idle.md` once that branch has landed.
 
 ## Done
 
