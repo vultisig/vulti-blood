@@ -138,7 +138,7 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
             }
         }
         let way = Vec.new_linear<road.Road>()
-        let held: app.net_identity.Held = provide { app.net_identity.Paper(folder.clone()) } { app.net_identity.read(app.net_identity.test_store()) }
+        let held: app.net_identity.Held = provide { app.phone.Network } { app.net_identity.begin(app.phone.network(), folder) }
         let called = app.phone.called()
         let changes = app.phone.Changes.empty()
         provide { std.Unsafe, std.sys.Threads.Live, libtailcat.Trust.System } { if move app.phone.open_road(folder, called, held.text, mut changes) is .Some(w) { way.push_linear(move w) } }
@@ -173,10 +173,9 @@ pub fn droid_event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still
     let .Some(at) = std.hot.try_with_box_mut<Droid, u64>(h, |mut d: Droid| -> u64 { d.kept }) else { return provide { ui.WindowHost, std.sys.Host, std.os.Libc, key_shares.Os, app.phone.Java } { sheet_event(h, ev, text, still) } ?? 0 }
     provide { ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.phone.Java } {
         std.hot.with_box_mut<Kept, u32>(at, |mut k: Kept| -> u32 {
-            let folder = k.folder.clone()
-            provide { app.net_identity.Paper(folder) } {
+            provide { app.phone.Network } {
                 if k.way.is_empty() { provide { app.link.Offline("") } { hear(mut k, h, ev, text, still) } }
-                else { provide { app.link.Real(k.way[0], k.held, app.net_identity.test_store(), k.logged) } { hear(mut k, h, ev, text, still) } }
+                else { provide { app.link.Real(k.way[0], k.held, app.phone.network(), k.logged) } { hear(mut k, h, ev, text, still) } }
             }
         })
     }

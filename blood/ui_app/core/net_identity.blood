@@ -50,6 +50,26 @@ pub fn keep(s: ui_shell.keychain.Store, h: Held, text: str) -> Option<str> needs
     s.set(ACCOUNT, b).error()
 }
 
+/// `read`, where the platform's store took the place of `Paper`: what still lies in the open in `folder` goes into the store, and its file only once the store
+/// gives the same back. Where the store does not take it or does not answer, this run has the file's, so that the device keeps its address. The store is asked
+/// once: a locked one may ask the person, and there is no window yet.
+pub fn begin(s: ui_shell.keychain.Store, folder: str) -> Held needs { ui_shell.keychain.Items, std.sys.Fs, std.os.Libc } {
+    let h = read(s)
+    let at = "$folder/$ACCOUNT"
+    let open = try { std.sys.Fs.read(at)? } catch { _ => return h }
+    defer open.zeroize()
+    // The store's own is the later one.
+    if h.text.is_empty() && is_whole(open) {
+        h.text = vault.text.own(std.text.from_utf8_slice(open) ?? "")
+        if !h.may_keep || s.set(ACCOUNT, open).error().is_some() { return h }
+        let back = std.bytes.Bytes.with_capacity(4096)
+        defer back.zeroize()
+        if s.read(ACCOUNT, mut back) != .Found || !std.bytes.eq(back.view_of(), open) { return h }
+    }
+    if h.may_keep { try { std.os.unlink(at)? } catch { _ => () } }
+    h
+}
+
 /// STAND-IN for the keychain, for a program of test vaults: a file in its folder, as its other keys are. Never a real vault's.
 pub layer Paper(move folder: str): ui_shell.keychain.Items needs { std.sys.Fs, std.os.Libc } {
     fn copy(q: ui_shell.keychain.Query, mut into: std.bytes.Bytes) -> i32 {

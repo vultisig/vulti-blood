@@ -72,5 +72,14 @@ code 101 says that it was a trap (`checks/linux/dumps.py --quiet`). **Open: Wind
 
 ## The network's identity
 
-`tailcat.identity`: a node's private key and a pre-shared key. In the keychain on Apple. A plain file in the app's own folder on Android, Linux and
-Windows. How it moves to each platform's key store is a design before the coordinator, not done.
+`tailcat.identity`: a node's private key and a pre-shared key. In each platform's own store, never in the open:
+
+| | Where | Seen |
+|---|---|---|
+| Apple | the keychain | on a Mac |
+| Linux | the system's keyring (`identity_linux.blood`) | `checks/linux/identity.py`, a stand-in for the keyring; not a real one |
+| Windows | a file that DPAPI seals for this account (`keys_win.blood`, `Sealed`) | not run; its Blood compiles for Windows |
+| Android | a file sealed by a key of the keystore (`DeviceKeys.java`, `network`) | `tests/network.sh`, a keystore made up on the JDK; not a phone, and the library not linked (no NDK here) |
+
+A file from an earlier build of ours goes in at the first start, and only then is it unlinked (`net_identity.begin`; what lay on the disk may still be in
+its free blocks). `net_identity.Paper`, the plain file, stays for programs of test vaults: `blood/ui_app/main.blood`, and iOS before `enclave.py`.

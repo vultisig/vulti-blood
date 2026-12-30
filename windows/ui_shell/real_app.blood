@@ -70,7 +70,7 @@ fn opened(folder: str, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>, r
     defer std.sync.Shared.release_mutex<app.host.Table>(move table)
     let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
     defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
-    provide { app.device.Folder(folder.clone()), app.device.Scrap(paper), app.device.Tray(folder.clone()), app.device.Wall, app.host.Desk(folder.clone(), table), std.sys.Threads.Live, libtailcat.Trust.System, app.net_identity.Paper(folder.clone()) } {
+    provide { app.device.Folder(folder.clone()), app.device.Scrap(paper), app.device.Tray(folder.clone()), app.device.Wall, app.host.Desk(folder.clone(), table), std.sys.Threads.Live, libtailcat.Trust.System, app.keys_win.Sealed(names(folder).folder.clone()) } {
         // The other accounts of this PC, where Windows tells which one this is; else the app is as with one account.
         provide { app.accounts_win.Shared, app.device.Codecs } { provide { app.device.Shown } { if app.accounts_win.begin(app.own_name.NAME) { provide { app.accounts_win.Live } { provide { app.accounts.Beside } { on_road(folder, all, real) } } } else { on_road(folder, all, real) } } }
     }
@@ -79,8 +79,8 @@ fn opened(folder: str, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>, r
 fn on_road(folder: str, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>, real: bool) -> u8 needs { app.leave.C, app.device.Disk, app.device.Board, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, std.sys.Threads, ui_shell.keychain.Items, libtailcat.Trust, app.device.Keys, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe, app.keys_win.Cng } {
     let bell = ui_shell.bell.Bell.new()
     let called = std.sys.Env.var("COMPUTERNAME") ?? "PC"
-    let store = app.net_identity.test_store()
-    let held = app.net_identity.read(store)
+    let store = ui_shell.keychain.Store { service: "Vulti Blood" }
+    let held = app.net_identity.begin(store, folder)
     defer held.wipe()
     let o = way_out(called, if bell is .Some(b) { b.raw() } else { -1 }, held.text)
     app.by_proxy(mut o)
