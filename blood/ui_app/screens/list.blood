@@ -670,13 +670,19 @@ fn row_enabled(all: Vec<Choice>, n: u64, name: str) -> bool {
     n < all.len() && all[n].on && all[n].msg.is_some() && all[n].name == name
 }
 
-// Keyboard menus belong to the visible unlocked list. The locked Get
+// Keyboard menus belong to the visible unlocked list or an open note. The locked Get
 // screen has a separate Add control. Show can disappear after a filter.
 fn App.list_menu_ready(s: App, which: u8) -> bool {
     if !s.words.os.desktop() || !s.window || s.screen != .Unlocked || !s.open.there() ||
-        !s.path.is_empty() || s.finding || s.big || s.sharing.with_me_on ||
+        s.big || s.sharing.with_me_on ||
         s.sheet != .None || s.items.rows.menu.is_some() || s.items.eye.sheet().is_some() ||
         s.asked_over() || s.in_flow() || !s.no_panel() { return false }
+    if which == MENU_NOTE {
+        let .Of { at } = s.note_page() else { return false }
+        return s.items.note.on() && s.items.note.id == s.open.contents.entries[at].id &&
+            (s.menu != MENU_NOTE || s.list_back == s.note_more_id())
+    }
+    if !s.path.is_empty() || s.finding { return false }
     match which {
         MENU_ADD | MENU_MORE => true
         MENU_SORT => !s.items.files
@@ -688,6 +694,7 @@ fn App.list_menu_ready(s: App, which: u8) -> bool {
 // The window can change width while a keyboard menu is open. Return
 // to the control drawn now, using the same measured layout as the list.
 fn list_menu_back(s: App, mut v: ui.View<Msg>) -> ui.Id {
+    if s.menu == MENU_NOTE { return s.list_back }
     let bar = list_bar(s, mut v)
     if bar.alone { return ui.Id.none() }
     let top = s.base().child("list").child("top")
@@ -781,7 +788,7 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let adding = s.menu == MENU_ADD
     let row_keys = held && s.row_keys()
     let keyboard = !held && !s.list_back.is_none() && s.words.os.desktop() &&
-        (adding || s.menu == MENU_MORE || s.menu == MENU_SORT || s.menu == MENU_KIND || s.menu == MENU_WAYS)
+        (adding || s.menu == MENU_NOTE || s.menu == MENU_MORE || s.menu == MENU_SORT || s.menu == MENU_KIND || s.menu == MENU_WAYS)
     let picker = s.menu == MENU_SORT || s.menu == MENU_KIND || s.menu == MENU_LABEL || s.menu == MENU_FACTOR || s.menu == MENU_WAYS
     if (s.real && !adding) || (s.menu == 0 && !held) { return }
     let toolbar = keyboard && !adding

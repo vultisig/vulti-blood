@@ -484,6 +484,16 @@ fn note_looks_again(mut s: App) {
 
 // ---------------------------------------------------------------- drawn
 
+// Queued menu shortcuts and picks belong to this saved note. The editor
+// keeps its stable field ID and tend_note restores its selection on Escape.
+fn App.note_more_key(s: App) -> str {
+    if s.words.os.desktop() { "more-${s.items.note.id}" } else { "more" }
+}
+
+fn App.note_more_id(s: App) -> ui.Id {
+    s.base().child("note").child("top").child(s.note_more_key()).child("do")
+}
+
 fn draw_note(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let .Some(t) = s.items.note.text else { return }
     let name = { let x = t.with_bytes(|b| app.note_text.title_of(b)) ?? ""; if x.is_empty() { s.t("Note") } else { x } }
@@ -501,7 +511,7 @@ fn draw_note(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
             // A note that is not kept yet has nothing to choose.
             let kept = s.page_entry().is_some()
-            bar_button(s, mut v, "more", s.t("More"), "ellipsis.circle", c.primary, c, .Items { msg: .Note { msg: .More } }, true, kept)
+            bar_button(s, mut v, s.note_more_key(), s.t("More"), "ellipsis.circle", c.primary, c, .Items { msg: .Note { msg: .More } }, true, kept)
             if kept { menu_hears(s, mut v, MENU_NOTE) }
         }
         v.rect("edge", ui.Box { style: v.style(ui.Style { bg: .Some(if s.dark { ui.Color.from_rgb(0x232323, 1.0) } else { c.edge }) }), h: .Fixed { pt: 1.0 } })
