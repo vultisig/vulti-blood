@@ -2436,3 +2436,27 @@ Patched Linux Blood 0.0.25 passed all three isolated --consumer
 cases in both debug and release. Neither trace opened an Internet
 socket. The 55 combinations exercise application text selection on
 Linux. Device layouts and native accessibility remain untested here.
+
+## Language switch at the native recovery boundary
+
+The native guest loads French via the app's language picker using
+fr-CA and the same packaged translations. Trying must read
+“Connexion…” with no old timestamp and no lingering failure hint.
+After the silent stream's actual closed-channel fault, the fixture
+uses the existing Failed record and supplies the same fixed display
+time as in the isolated test. Try.line and hint must switch from
+“Failed, 10:24” and “Tries again every minute.” to
+“Échec, 10:24” and “Nouvel essai toutes les minutes.” Switching back
+must restore the English line without changing the record's time.
+
+The app scheduler must still report a one-millisecond wait both before
+and after that language switch at 59,999 simulated milliseconds. The
+new attempt removes the old display time. Completed exchanges must
+clear the record and leave the connected Inbox hint empty. This covers
+the app's text methods with a synthetic time and no real device name.
+
+Patched Linux Blood 0.0.25 passed the native test once per mode.
+The debug guest sent and received 2,711 and 1,621 bytes in the
+first generation, then 2,648 and 1,588. Release recorded 2,770
+and 1,825, then 2,794 and 1,593. Both traces showed matching peer
+totals, 15 host thread starts and only localhost UDP traffic.

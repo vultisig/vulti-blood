@@ -211,13 +211,14 @@ priv fn native_dial(index: u64, mut tx: bquic.iroh_server.Client, mut c: Connect
 priv struct DriverRetry {
     old: str = ""
     inbox: app.tries.Tries = app.tries.Tries {}
+    french: app.words.Words = app.words.Words.english()
     resume_at: u64 = 0
     pending: Option<bquic.iroh_server.SyncAttempt> = .None
 }
 
 /// Advance only the app clock. The native QUIC drivers have no synthetic
 /// timers or packet hooks. This fixture marker is never an app event.
-priv fn silent_retry(state: std.sync.Shared<std.sync.Mutex<bquic.iroh_server.SyncGuest>>, mut channel: app.link.Channel, admitted: u64, first: u64, mut inbox: app.tries.Tries) -> Option<bquic.iroh_server.SyncAttempt> needs { app.link.Link, std.sys.Clock } {
+priv fn silent_retry(state: std.sync.Shared<std.sync.Mutex<bquic.iroh_server.SyncGuest>>, mut channel: app.link.Channel, admitted: u64, first: u64, mut inbox: app.tries.Tries, french: app.words.Words) -> Option<bquic.iroh_server.SyncAttempt> needs { app.link.Link, std.sys.Clock } {
     let sid = channel.sid.clone()
     state.with_mutex({ mut g => g.tick(admitted + 9999) })
     if app.link.Link.over(sid) || app.link.Link.way(sid) != "direct" { return .None }
@@ -237,7 +238,16 @@ priv fn silent_retry(state: std.sync.Shared<std.sync.Mutex<bquic.iroh_server.Syn
     app.link.Link.keep([])
     let early = first + 59_999
     if state.with_mutex({ mut g => g.poll(early, false).is_some() }) { return .None }
-    if state.with_mutex({ mut g => g.wait_ns(early * 1_000_000, false, 2_000_000) }) != 1_000_000 { return .None }
+    let wait = state.with_mutex({ mut g => g.wait_ns(early * 1_000_000, false, 2_000_000) })
+    if wait != 1_000_000 { return .None }
+    // Only the display time is supplied by the fixture. Language changes
+    // must keep the attempt, its timestamp and the original dial deadline.
+    let en = app.words.Words.english()
+    inbox.all[0].said = "10:24"
+    if inbox.all[0].line(en) != "Failed, 10:24" || app.tries.hint(inbox.all, false, en) != "Tries again every minute." { return .None }
+    if inbox.all[0].line(french) != "Échec, 10:24" || app.tries.hint(inbox.all, false, french) != "Nouvel essai toutes les minutes." { return .None }
+    if inbox.all[0].line(en) != "Failed, 10:24" || inbox.all[0].at != admitted + 10_000 { return .None }
+    if state.with_mutex({ mut g => g.wait_ns(early * 1_000_000, false, 2_000_000) }) != wait { return .None }
     state.with_mutex({ mut g => g.poll(first + 60_000, false) })
 }
 
@@ -267,6 +277,8 @@ priv fn guest_driven(round: u64, state: std.sync.Shared<std.sync.Mutex<bquic.iro
             if !state.with_mutex({ mut g => g.current(attempt) }) { return false }
             if app.link.Link.tried(1) != "trying" || !note_attempt(mut retry.inbox, now) { return false }
             if retry.inbox.all.len() != 1 || retry.inbox.all[0].at != now || retry.inbox.all[0].what != .Trying { return false }
+            if !retry.inbox.all[0].said.is_empty() || retry.inbox.all[0].line(retry.french) != "Connexion…" { return false }
+            if !app.tries.hint(retry.inbox.all, false, retry.french).is_empty() { return false }
             let conn = native_dial(index, mut tx, mut c, registry, handle, hub)
             let .Some(id) = iroh_node.app_stream(registry, conn) else { return false }
             let admitted = std.num.max(now, std.sys.Clock.now() / 1_000_000)
@@ -306,7 +318,7 @@ priv fn guest_driven(round: u64, state: std.sync.Shared<std.sync.Mutex<bquic.iro
                 if index == 2 {
                     if app.link.Link.next(sid, false, 0).is_some() || app.link.Link.over(sid) { return false }
                     if (std.sys.Fs.read("server.silent") ?? []) != [1u8] { continue }
-                    let .Some(next) = silent_retry(state, mut channel, admitted, first, mut retry.inbox) else { return false }
+                    let .Some(next) = silent_retry(state, mut channel, admitted, first, mut retry.inbox, retry.french) else { return false }
                     if next == attempt || id.ready() || iroh_node.app_stream(registry, conn).is_some() { return false }
                     let gone = tx.sweep()
                     if gone.len() != 1 || gone[0].id() != 8 || !tx.sweep().is_empty() { return false }
@@ -330,6 +342,7 @@ priv fn guest_driven(round: u64, state: std.sync.Shared<std.sync.Mutex<bquic.iro
                 }
             }
             if !finished || !retry.inbox.keep([]) || retry.inbox.keep([]) { return false }
+            if !app.tries.hint(retry.inbox.all, true, retry.french).is_empty() { return false }
             retry.old = sid.clone()
             if index + 1 < count {
                 while (std.sys.Fs.read("server-$round-$index.retired") ?? []) != [1u8] {
@@ -366,6 +379,11 @@ priv fn run_drivers(client: bool, hub: bquic.iroh_stream.Hub) -> bool needs { st
         })
         defer release_incoming(move incoming)
         let retry = DriverRetry {}
+        if client {
+            let pack = std.sys.Fs.read("words.pack")?
+            let .Some(words) = app.words.Words.read(app.words.pick("fr-CA"), pack) else { return false }
+            retry.french = words
+        }
         if !driver_round(incoming, client, 1, registry, state, mut retry, hub)? { return false }
         if client {
             if retry.old.is_empty() || retry.pending.is_none() { return false }
