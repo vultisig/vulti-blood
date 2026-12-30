@@ -40,6 +40,7 @@ COPIES = [
     ("the pieces are not named beside the roster", W, "if ids != named(k) {", "if ids != named(k) && !BROKEN {", None),
     ("the pieces are given in every round", W, "if s.system.wrist.given == of { return }", "if (s.system.wrist.given == of) != BROKEN { return }", None),
     ("another vault's challenge is answered", W, 'if m.bytes("challenge")? != mine', 'if (m.bytes("challenge")? != mine) != BROKEN', None),
+    ("the decoy gives its part after a scan", W, "if s.flow.stored.decoy {", "if s.flow.stored.decoy && !BROKEN {", None),
     ("a scan's part is not waited for on the right channel", W, "if linked { say_link(mut s, to, move o) } else { s.system", "if linked || BROKEN { say_link(mut s, to, move o) } else { s.system", None),
     ("Cancel on the watch does nothing", W, 'way == .Part { watch_failed(mut s, say_no("Denied")) }', 'way == .Part { if !BROKEN { watch_failed(mut s, say_no("Denied")) } }', None),
     ("Unlock asks for the key and not for the name", W, "{ s.system.cosign.helped }", "{ s.system.cosign.helped && !BROKEN }", None),

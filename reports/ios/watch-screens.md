@@ -33,8 +33,8 @@ Compiler: the fork's 0.0.25 (`f81cf33e`, SHA-256 `901550667b71c4a2…`), std of 
 
 | | Result |
 |---|---|
-| `tests/d_watch_tests.blood`: two devices, their files and link, and a watch over the real core: each of the three second members; the three waiting pages; a silent linked device; Cancel on each side; unlocks of the vault and the decoy, by both radios, refused, silent, cancelled, out of reach; a locked Get's code; the code first, then what wanted it; added again; leaving | 6 of 6 on main d1c40a5d; 7 of 7 with picture alone, the seventh for a vault that has a picture and no code |
-| `watch-broken.py`: 43 places broken one at a time, all in one program, with every test for each | 43 of 43 caught, with picture alone. The first round, of 41, caught 40; one more check caught the last |
+| `tests/d_watch_tests.blood`: two devices, their files and link, and a watch over the real core: each of the three second members; the three waiting pages; a silent linked device; Cancel on each side; unlocks of the vault and the decoy, by both radios, refused, silent, cancelled, out of reach; a locked Get's code; the code first, then what wanted it; added again; leaving | 6 of 6 on main d1c40a5d; 7 of 7 with picture alone, the seventh for a vault that has a picture and no code; 8 of 8 with the watch session's, for a scan in the decoy vault |
+| `watch-broken.py`: 44 places broken one at a time, all in one program, with every test for each | 44 of 44 caught, with picture alone. The first round, of 41, caught 40; one more check caught the last |
 | The files of the app's tests nearest to it (18 more), on main d1c40a5d, before picture alone | 131 tests: 130 passed, 1 stopped at its 30 s while other builds ran (`scan_asks`: "Export and Add device say it before they lock"); alone it passes, in 15.7 s |
 | 14 more files of the app's tests, on the merge before that | 66 of 66 |
 | **Not run by me: the rest of the app's tests.** One program of all of them made no end here in 100 minutes with this compiler | the gate before main runs them |
