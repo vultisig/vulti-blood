@@ -69,13 +69,17 @@ host and a Blood vault, medians of the two runs in milliseconds.
 - From the owner: `archive.mozilla.org` allowed, for a real Firefox; whether an older Safari may keep the JavaScript one if wasm does not run there.
 - From the release session: one place for the extension's source. Mine to propose: `blood/ext/browser`, the released files at one commit with our changes in, in place of a patch over a clone.
 
+## Decided (30 December, decision 71): stop here
+The JavaScript ships. The branch `vulti-wip/ext-boxes` stays as the proof of what is possible and what it costs. In place of a shared program there is one list of the messages, which both sides are
+held to (`report.md`). Corrected the same day: step 1 was measured against our JavaScript, `blood/ext/browser`, and not against 26.9's files, as this page said first.
+
 ## Step 1, done and measured (30 December, Linux, compiler 0.0.23, branch `vulti-wip/ext-boxes` e60fc6566): which box is which, which hosts belong together
 The JavaScript extension stays the one that ships. `blood/ext/boxes` has the rules; `build.sh EXTENSION TO` puts them into a copy. A page function lists what a frame has (no value of a box; the
 user name and the code only as a length), the worker asks the wasm, a second page function looks at the boxes again and types. Pressing the button stays the released JavaScript, cut from the same file.
 
 | Bar | Result |
 |---|---|
-| Against the released functions on the same live page, Chromium | 174 sites with their steps and frames: 205,600 answers, **0 differences**. 8,000 made-up forms: 400,000 answers, **0** |
+| Against the page functions of our JavaScript, `blood/ext/browser`, on the same live page, Chromium | 174 sites with their steps and frames: 205,600 answers, **0 differences**. 8,000 made-up forms: 400,000 answers, **0** |
 | Host rules | 4,278 answers on 46 hosts, **0 differences** |
 | Copies with one fault | **17 of 17** noticed. At first 15: one needed a list of months written 01 to 12, which the made-up forms now have; one was no fault and another took its place |
 | 174 sites, extension and app | Chromium **174** at once, Edge **174**, Firefox **173** and `s099` in three tries of three by itself |
