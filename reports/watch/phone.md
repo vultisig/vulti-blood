@@ -55,7 +55,7 @@ Blood. The link and the radios are memory; the identities are software keys.
 | Broken copies (`phone/broken.py`) | 37 of 37 caught, the watch on Rust; 9 of them by the searches below alone |
 | Every block the library frees, searched (`phone/freed.c`) | about 105,000 blocks in 2 rounds, 0 with a secret |
 | The stack after each call, 160 KiB deep | about 10,000 calls, 0 with a secret |
-| On the fork's Blood 0.0.27 (f26e8fb6, compiler `ac131dc7…`), no line changed | 1,098 checks with the watch on Rust, 0 wrong; an unlock 0.52 to 0.57, a code 0.93 to 0.95, a session 0.68 to 0.83; both searches 0 |
+| On the fork's Blood 0.0.27 (f26e8fb6, compiler `ac131dc7…`), no line changed | 1,098 checks with the watch on Rust, 0 wrong; an unlock 0.55 to 0.56, a code 0.70 to 0.72, a session 0.81 to 0.86; both searches 0 |
 | Speed (`Wrist.. <n> --speed`; the released asking code and session on Rust, the same watch; medians of 100, 3 runs) | an unlock 0.56 to 0.57 of the time, a code 0.71 to 0.73, a session 0.76 to 0.91 (medians of 20) |
 
 A round: joining; unlocks by Bluetooth, by UWB, and where one side has no UWB; the second vault; too far, not in front, another vault's
