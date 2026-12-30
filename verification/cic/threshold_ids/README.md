@@ -1,6 +1,15 @@
-# Threshold ID admission against Vulti Rust
+# Device-ID check: a bitmap model and a written statement of Rust's rule accept the same lists
 
-For **every sequence of byte IDs, threshold and supplied count**, the Blood bitmap model and Rust suffix scan accept exactly the same prefixes. Admission requires enough supplied partials and no zero or repeated ID among the first threshold entries. Neither check constrains IDs beyond that prefix. A threshold of zero passes this gate with an empty prefix. This says nothing about whether later unlock operations succeed.
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** Nine theorems over two formulas written for the proof: a fold that sets and tests bits (the Blood scan) and "nonzero and different from every later entry" (Rust's rule). And three small contracts: the threshold gate of `combine`, the test-and-set lines of `check_ids` with the array word as a parameter, and one read. `unlock.rs` and `group.rs::check_ids` are pinned as text; nine Blood copies must be the same text.
+- **Shows:** The two formulas accept exactly the same lists. The gate is `threshold <= len`; the test and the update have the stated result.
+- **Assumes:** That the fold is what the loop over the four words does and the formula is what Rust's `contains` does. The two sides are different formulas and no hypothesis is the conclusion.
+- **Does not show:** That the shipped `check_ids` equals Rust's: that rests on reading and on a recorded native run on 131,328 lists (`evidence/compare.log`). Nothing after the ID check: epochs, proofs, interpolation.
+<!-- scope:end -->
+
+For **every sequence of byte IDs, threshold and supplied count**, a bitmap model of the Blood scan and a written statement of Rust's suffix rule, both made for the proof, accept exactly the same prefixes. Admission requires enough supplied partials and no zero or repeated ID among the first threshold entries. Neither check constrains IDs beyond that prefix. A threshold of zero passes this gate with an empty prefix. This says nothing about whether later unlock operations succeed.
 
 ## Evidence
 

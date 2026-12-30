@@ -1,5 +1,5 @@
-blood 0.0.22 (#609f4152, store vintage #97d9c993)
-Vulti b992abfdb19a65f3f753bc42e388cf46d1cef77a plus working tree
+blood 0.0.22 (#22a8a91f, store vintage #97d9c993)
+Vulti 57379f32775a1b13d67be1e5f1238b2c4a4527a7 plus working tree
 ML-DSA-keyGen-FIPS204/prompt.json: OK
 ML-DSA-sigGen-FIPS204-tr1/prompt.json: OK
 ML-DSA-sigGen-FIPS204/prompt.json: OK
@@ -16,5 +16,7 @@ ML-KEM-encapDecap-FIPS203/expectedResults.json: OK
 ML-KEM-keyGen-FIPS203/expectedResults.json: OK
 Selected {'dsa_keys': 25, 'signature': 180, 'verdict': 30, 'encap': 50, 'decap': 52, 'dk_check': 20, 'ek_check': 20, 'kem_keys': 25} Unsupported {'preHash': 105, 'externalMu': 105}
 TOTP cases: 432 settings and times, each with 9 ordered participant pairs
+mldsa_65_verify_test.json: OK
+Wycheproof ML-DSA-65 verification: 210 cases (79 valid, 131 invalid, 52 of them for the size of z)
 ok: check
-ok listed=0 picked=3 executed=3 passed=3 failed=0 skipped=0 refused=0
+ok listed=0 picked=5 executed=5 passed=5 failed=0 skipped=0 refused=0

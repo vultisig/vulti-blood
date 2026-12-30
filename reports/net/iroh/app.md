@@ -51,7 +51,37 @@ Against **the released app's own library**, `crates/vulti-net` at 3f6bfc16 with 
 | cut: reset every 1.5 to 4 s, 150 KB | 3.0 (2.8 to 3.6) | 3.3 (2.8 to 4.4) | 3.3 (2.8 to 4.7) | 3.8 (2.9 to 6.7) |
 | hole: all connections silent for good, 100 KB | 18.5 | 24.4 | 25.5 | 19.5 |
 
+**The silent connection, at several moments** (seconds from the silence until both sides have all; the row above has one moment alone, and there the difference between the pairs was chance):
+
+| | Blood to Blood | Blood to released | released to Blood | released to released |
+|---|---|---|---|---|
+| before | 23.2 (21.9 to 25.6), 4 | 22.7 (21.1 to 24.5), 4 | 22.9 (20.2 to 25.1), 4 | |
+| since | 17.2 (16.5 to 18.1), 4 | 22.5 (20.7 to 24.7), 12 | 20.5 (16.4 to 24.9), 12 | 21.4 (18.8 to 25.5), 12 |
+
+All are back at the relay after 15.5 s. The rest is QUIC's: after such a time its probes are seconds apart. Ours are now told when the relay is back or the network changed, and ask at once (`Connection.way_changed`; iroh does it when the network changes, not when the relay is back). A released device gets our packets then and says nothing until its own next probe, seen in what passed the relay; that part we cannot shorten. So mixed pairs are level with two released devices, and two of ours are faster.
+
 A silent relay connection is found by the ping after 15 s, as iroh does it; the app can shorten that with `changed`. TCP's own losses are made as stalls, for this machine's kernel cannot drop packets.
+
+**The app itself** (Linux, 0.0.23, no window, by `blood/ui_app/walk`; four real iroh-relays on this machine under the names of iroh's own, `pair.sh`):
+
+| | |
+|---|---|
+| fast tests of the app with iroh in it, since main's cf20c3c7 is in | 785 of 785 |
+| two of ours, iroh the only way | 185 of 185 lines |
+| the same with no way at all | 133 went well, 52 not |
+
+**The app and the released app's engine** (`released/pair.py`; vultisig/vulti at tag v26.9: its core, its Kotlin engine in a JVM with its own test's files and keys, its `vulti-net` with the change of `released.sh`). One is added to the other's vault, then two unlocks, each showing the code once, and in both a login made and changed on each side. The code goes over as the picture a person would scan.
+
+| ways | runs | checks | carried by |
+|---|---|---|---|
+| iroh; tailcat's relay is gone | 24, half with the vault made by each | 360 of 360 | iroh, all 48 unlocks |
+| both | 12, the same | 180 of 180 | iroh 11, tailcat 13 |
+| tailcat; ours has no iroh | 8, the vault theirs | 112 of 112 | tailcat, all 16 |
+| control: iroh wanted, ours has none | 1 | 12 fail | |
+
+With main merged in, one run more of each of the first two rows for each vault: 60 of 60, and two of ours 185 of 185. The switch, turned off in a session that iroh carries (`switch`): the session goes on and what is changed on each side still comes over; the next start has no iroh. 13 of 13, one run.
+
+With one relay process under all four names, about half of the runs over iroh failed: a connection came about and nothing followed. With four, as in the world, none in 24. The likely reason (READ, not traced) is that a relay gives a device's packets to its newest connection, and one device was there twice under two names. So earlier checks that used one relay under several names say less than they seem to. The released app's screens, its Swift engine, automatic sync between the two and any phone: not run.
 
 **The private key** (`secrets.py`): 3 copies in memory while a node runs, whatever was dialled or lost; none after it has ended, in 3 of 3 runs. Before, 2 stayed. An array given to a call leaves a copy on the caller's stack, so `iroh_app.start` takes a slice. So does `Second.start`; the road itself was not measured.
 

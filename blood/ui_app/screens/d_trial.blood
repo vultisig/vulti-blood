@@ -1,0 +1,49 @@
+// "On trial": iroh beside tailcat (VaultViews.swift 1804 to 1819, Iroh.swift `NetTrial`). The switch is this device's own and is read when
+// the app starts (`app.with_iroh`). Under it what each way did in dials that tried both: numbers only, no address, name or time.
+namespace app.system
+
+/// Set, this device uses tailcat alone. The released app's name for it.
+pub const IROH_OFF: str = "net.iroh.off"
+/// `NetTrial.Outcome`: "failed" is kept as "lost".
+const OUTCOMES: [str; 4] = ["first", "also", "late", "lost"]
+/// As often as the counts are looked at.
+const TRIAL_EVERY: u64 = 2
+
+pub struct Trial { known: bool = false, there: bool = false, on: bool = true, looked: u64 = 0, tailcat: [u64; 4] = [0; 4], iroh: [u64; 4] = [0; 4] }
+
+fn kept_count(way: str, i: u64) -> u64 needs { app.host.Host } { std.num.parse_u64(app.host.Host.now(.Kept { key: "net.trial.$way.${OUTCOMES[i]}" }).text()) ?? 0 }
+
+fn trial_turn(mut s: app.App) needs { app.host.Host, app.link.Link } {
+    if s.system.trial.known && s.now < s.system.trial.looked + TRIAL_EVERY && s.now >= s.system.trial.looked { return }
+    s.system.trial.looked = s.now
+    let .Some((tailcat, iroh)) = app.link.Link.trial() else { return }
+    if !s.system.trial.known {
+        s.system.trial.known = true
+        s.system.trial.there = true
+        s.system.trial.on = !app.host.Host.now(.Flag { key: IROH_OFF }).yes()
+        for i in 0..4 { s.system.trial.tailcat[i] = kept_count("tailcat", i); s.system.trial.iroh[i] = kept_count("iroh", i) }
+    }
+    for i in 0..4 {
+        if tailcat[i] > 0 { s.system.trial.tailcat[i] += tailcat[i]; let _ = app.host.Host.now(.Keep { key: "net.trial.tailcat.${OUTCOMES[i]}", value: s.system.trial.tailcat[i] }) }
+        if iroh[i] > 0 { s.system.trial.iroh[i] += iroh[i]; let _ = app.host.Host.now(.Keep { key: "net.trial.iroh.${OUTCOMES[i]}", value: s.system.trial.iroh[i] }) }
+    }
+}
+
+fn switch_iroh(mut s: app.App, on: bool) needs { app.host.Host } {
+    // Not kept: it is as it was, and says so.
+    if !app.host.Host.now(.SetFlag { key: IROH_OFF, on: !on }).yes() { s.error = s.t("Failed"); return }
+    s.system.trial.on = on
+}
+
+/// `NetTrial.line`, the same in every language there.
+fn trial_line(way: str, n: [u64; 4]) -> str { "$way: first ${n[0]}, also connected ${n[1]}, too slow ${n[2]}, failed ${n[3]}" }
+
+pub fn draw_trial(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    if !s.system.trial.there { return }
+    app.titled_over(mut v, "trial", s.t("On trial"), s.t("Between networks, Vulti tries both and uses the first to connect. Close and open Vulti after changing this."), 20.0, c) { mut v =>
+        app.toggle(s, mut v, "on", s.t("Use iroh as well as tailcat"), s.system.trial.on, .System { msg: .Iroh { on: !s.system.trial.on } }, true, false, true)
+        for (key, line) in [("iroh", trial_line("iroh", s.system.trial.iroh)), ("tailcat", trial_line("tailcat", s.system.trial.tailcat))] {
+            v.row(key, ui.Box { pad: ui.Insets.xy(0.0, 8.0) }) { mut v => app.look.wrap(mut v, "t", line, app.look.SUB, c.note) }
+        }
+    }
+}

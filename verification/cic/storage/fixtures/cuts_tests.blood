@@ -76,16 +76,19 @@ test "deletion rejects an unavailable writer lock or unreadable main metadata" {
 }
 
 test "deletion reports unlink and settlement errors even after partial progress" {
+    // As the source is since cb07527c: the main vault's files go first, every slot is tried, and a
+    // slot that could not be removed is reported at the end. What a full disk does to the round
+    // after it is not an error of the delete.
     let first = delete_case(app.device.Trace { reject_remove: "slots/1" }, false)
-    assert first.first == 4 && first.second == 4 && first.main_present
+    assert first.first == 4 && first.second == 0 && !first.main_present
     let second = delete_case(app.device.Trace { reject_remove: "slots/2" }, false)
-    assert second.first == 0 && second.second == 4 && second.main_present
+    assert second.first == 0 && second.second == 4 && !second.main_present
     let meta = delete_case(app.device.Trace { reject_remove: MAIN }, false)
-    assert meta.first == 0 && meta.second == 0 && meta.main_present
+    assert meta.first == 4 && meta.second == 4 && meta.main_present
     let roster = delete_case(app.device.Trace { reject_remove: ROSTER }, false)
-    assert !roster.main_present
-    let flush = delete_case(app.device.Trace { stop: 2 }, false)
-    assert !flush.durable
+    assert !roster.main_present && roster.first == 4 && roster.second == 4
+    let flush = delete_case(app.device.Trace { stop: 2 }, true)
+    assert !flush.durable && flush.first == 0 && flush.second == 0 && !flush.main_present
     let removed = delete_case(app.device.Trace {}, true)
     assert removed.first == 0 && removed.second == 0 && !removed.main_present
     let missing = delete_case(app.device.Trace { second: 0 }, true)

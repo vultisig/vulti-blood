@@ -19,7 +19,7 @@ All run on Linux and none goes into the app, except that 100 lines of our own st
 
 For arm64: microsoft.windows.sdk.cpp.arm64 10.0.26100.1742, api.nuget.org, `03e50505ec93d0f7dbcf46bf7c7ae5e47eaf921d015e05c68ad397d36a896343`.
 
-SHA-256 of the downloads other than the seed are what was received; their pages give none to compare with.
+SHA-256 of the downloads other than the seed are what was received; their pages give none to compare with. The URLs and SHA-256 that `get.sh` uses are in `release/pins` (`WIN_…`), the one place; this table says what they are.
 
 **Not to be had here:** Microsoft's own download hosts (`aka.ms`, `download.visualstudio.microsoft.com`) are refused by this environment, so Visual Studio's C runtime (`msvcrt.lib`, `vcruntime.lib`) is not used. `windows/pkg/toolchain/start.c` stands in for the few parts a Blood program needs. On a Windows machine with Visual Studio its own are linked, as upstream does.
 

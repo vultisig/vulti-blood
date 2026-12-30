@@ -45,10 +45,13 @@ module.exports = ({ check, save, holdUp }) => {
     await leave(t, start)
     await lock(t, start, o)
     // On the other device, which did not make it: by a drag from the shelf.
-    const li = t.p.locator('#shelf li', { hasText: key }).first(), screen = t.p.locator(`#${o} .screen`)
-    await li.evaluate(e => scrollBy(0, e.getBoundingClientRect().bottom - innerHeight + 10)); await t.p.waitForTimeout(500)
-    const from = await li.locator('.what').boundingBox(), to = await screen.boundingBox()
-    await t.p.mouse.move(from.x + 20, from.y + 10); await t.p.mouse.down(); await t.p.mouse.move(from.x + 40, from.y - 20, { steps: 4 }); await t.p.mouse.move(to.x + to.width / 2, to.y + to.height - 40, { steps: 8 }); await t.p.waitForTimeout(100); await t.p.mouse.up()
+    if (process.env.CHANNEL) await giveTo(t, o, key) // The driver for Firefox starts a drag and never drops, on any page: by the button there.
+    else {
+      const li = t.p.locator('#shelf li', { hasText: key }).first(), screen = t.p.locator(`#${o} .screen`)
+      await li.evaluate(e => scrollBy(0, e.getBoundingClientRect().bottom - innerHeight + 10)); await t.p.waitForTimeout(500)
+      const from = await li.locator('.what').boundingBox(), to = await screen.boundingBox()
+      await t.p.mouse.move(from.x + 20, from.y + 10); await t.p.mouse.down(); await t.p.mouse.move(from.x + 40, from.y - 20, { steps: 4 }); await t.p.mouse.move(to.x + to.width / 2, to.y + to.height - 40, { steps: 8 }); await t.p.waitForTimeout(100); await t.p.mouse.up()
+    }
     await at(t, o, 'emergencyopen'); await put(t, o, 'Passphrase', WORDS); await put(t, o, 'Vault name', 'Coded'); await t.click(o, 'Open')
     await at(t, o, 'unlocked|failed', 25000); check(`the ${o} alone opens it with the emergency code`, await t.dev(o, 'open') && await t.dev(o, 'entries') === 1, (await t.dev(o, 'text')).slice(0, 160))
   }

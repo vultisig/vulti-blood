@@ -1,0 +1,35 @@
+/// A thread of an embedded library waits inside a scope, and nothing comes.
+namespace wk;
+
+fn wait_poll(ms: u64) needs { std.sys.Poll } {
+    let p = try std.sys.Poll.open()
+    if p is .Ok(q) {
+        let out: Vec<std.sys.PollEvent> = []
+        let _ = try std.sys.Poll.wait(mut q, mut out, .Some(ms * 1000000u64))
+        let _ = try std.sys.Poll.close(mut q)
+    }
+}
+
+/// 0: nothing but the sleep. 1: a channel. 2: a flag. 3: a poll queue. 4: a channel with a limit of time. Each for `ms`.
+@export("wk_run")
+fn wk_run(kind: u64, ms: u64) -> u64 {
+    provide { std.tasks.PoolTasks, std.sys.Clock.Live, std.sys.Poll.Live } {
+        let ch = std.sync.Channel.new<u64>(4u64)
+        let f = std.sync.WaitFlag.new()
+        scope {
+            let t = fork {
+                if kind == 1u64 { let _ = try ch.recv() }
+                if kind == 2u64 { let _ = std.sync.WaitFlag.wait_cancel(f, .None) }
+                if kind == 3u64 { wait_poll(ms) }
+                if kind == 4u64 { let _ = ch.recv_timeout(ms * 1000000u64) }
+            }
+            std.time.sleep(std.time.millis(ms.to_i64()))
+            std.sync.Channel.close(ch)
+            f.notify_all()
+            std.tasks.Task.join_ok(move t)
+        }
+        std.sync.Channel.release(move ch)
+        std.sync.WaitFlag.close(move f)
+    }
+    1u64
+}
