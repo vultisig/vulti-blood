@@ -1,0 +1,68 @@
+goal vproof.hs_u8.returns {
+    intros;
+    rw [sw_bb0_v0] at call_0_post; cases call_0_post { intro bound taken => cases taken { intro both next => cases both { intro ok same => { rw [same]; rw [same] at next; auto } } } }
+}
+goal vproof.hs_u16.returns {
+    intros;
+    rw [sw_bb0_v0] at call_0_post; cases call_0_post { intro bound taken => cases taken { intro both next => cases both { intro ok same => { rw [same] at call_1_post; rw [same] at next; auto } } } }
+}
+goal std.bytes.load_u24_be.returns {
+    intros;
+    have big : ((Nat.pow 2 8) = 256) := { rfl };
+    have limit : (Nat.lt (Nat.shiftLeft call_0_ret 8) 4294967296) := { rw [(Blood.Arith.nat_shiftLeft_eq call_0_ret 8), big]; omega };
+    rw [(Blood.Arith.nat_mod_eq_of_lt (Nat.shiftLeft call_0_ret 8) 4294967296 limit), call_0_post]; auto
+}
+goal vproof.handshake_ready.returns_1 { intros; unfold [Specs.vproof.handshake_ready.post]; rw [call_0_post]; auto }
+goal vproof.handshake_ready.returns_2 { intros; unfold [Specs.vproof.handshake_ready.post]; rw [call_0_post]; auto }
+goal vproof.handshake_ready.returns_3 { intros; unfold [Specs.vproof.handshake_ready.post]; rw [call_0_post]; auto }
+goal vproof.handshake_ready.returns_4 { intros; unfold [Specs.vproof.handshake_ready.post]; rw [call_0_post]; auto }
+goal vproof.hs_finished_size.returns_3 {
+    intro bytes len hash;
+    cases hash {
+        Sha256 => intros; unfold [Specs.vproof.hs_finished_size.post]; rw [call_1_post]; auto,
+        Sha384 => intros; unfold [Specs.vproof.hs_finished_size.post]; rw [call_1_post]; auto,
+        Sha512 => intros; unfold [Specs.vproof.hs_finished_size.post]; rw [call_1_post]; auto
+    }
+}
+goal vproof.hs_finished_size.returns_4 {
+    intro bytes len hash;
+    cases hash {
+        Sha256 => intros; unfold [Specs.vproof.hs_finished_size.post]; rw [call_1_post]; auto,
+        Sha384 => intros; unfold [Specs.vproof.hs_finished_size.post]; rw [call_1_post]; auto,
+        Sha512 => intros; unfold [Specs.vproof.hs_finished_size.post]; rw [call_1_post]; auto
+    }
+}
+goal vproof.hs_finished_size.returns_5 {
+    intro bytes len hash;
+    cases hash {
+        Sha256 => intros; unfold [Specs.vproof.hs_finished_size.post]; rw [call_1_post]; auto,
+        Sha384 => intros; unfold [Specs.vproof.hs_finished_size.post]; rw [call_1_post]; auto,
+        Sha512 => intros; unfold [Specs.vproof.hs_finished_size.post]; rw [call_1_post]; auto
+    }
+}
+goal vproof.hs_finished_size.returns_6 {
+    intro bytes len hash;
+    cases hash {
+        Sha256 => intros; unfold [Specs.vproof.hs_finished_size.post]; rw [call_1_post]; auto,
+        Sha384 => intros; unfold [Specs.vproof.hs_finished_size.post]; rw [call_1_post]; auto,
+        Sha512 => intros; unfold [Specs.vproof.hs_finished_size.post]; rw [call_1_post]; auto
+    }
+}
+goal vproof.hs_finished_size.overflow_add_bb16_i4_4 { intro bytes len hash; cases hash { Sha256 => intros; auto, Sha384 => intros; auto, Sha512 => intros; auto } }
+goal std.bytes.load_u16_le.returns {
+    intros;
+    have big : ((Nat.pow 2 8) = 256) := { rfl };
+    have bound : (Nat.lt (Blood.Core.listGetD local0 local1) 256) := { omega };
+    have limit : (Nat.lt (Nat.shiftLeft (Blood.Core.listGetD local0 (Nat.add local1 1)) 8) 65536) := { rw [(Blood.Arith.nat_shiftLeft_eq (Blood.Core.listGetD local0 (Nat.add local1 1)) 8), big]; omega };
+    rw [(Blood.Arith.nat_mod_eq_of_lt (Nat.shiftLeft (Blood.Core.listGetD local0 (Nat.add local1 1)) 8) 65536 limit), (Blood.Arith.nat_shiftLeft_eq (Blood.Core.listGetD local0 (Nat.add local1 1)) 8), (Blood.Arith.nat_lor_add_of_lt (Blood.Core.listGetD local0 (Nat.add local1 1)) (Blood.Core.listGetD local0 local1) 8 bound), big]; auto
+}
+goal std.bytes.load_u16_be.returns {
+    intros;
+    unfold [Specs.std.bytes.load_u16_be.post];
+    cases call_0_post { intro both small => cases both { intro value bound => {
+        have big : ((Nat.pow 2 8) = 256) := { rfl };
+        have low : (swap_lo_1 = (Blood.Core.listGetD local0 local1)) := { omega };
+        have high : (swap_hi_1 = (Blood.Core.listGetD local0 (Nat.add local1 1))) := { omega };
+        rw [(Blood.Arith.nat_shiftLeft_eq (Blood.Core.listGetD local0 local1) 8), (Blood.Arith.nat_lor_add_of_lt (Blood.Core.listGetD local0 local1) (Blood.Core.listGetD local0 (Nat.add local1 1)) 8 small), big, low, high]; rfl
+    } } }
+}

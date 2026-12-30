@@ -91,3 +91,100 @@ pair_port R pairing rust_purpose rust_role rust_code rust_seal rust_open rust_ne
 pair_port P unlock port_begin port_partial port_final port_contribute
 pair_port R unlock rust_begin rust_partial rust_final rust_contribute
 rounding P mldsa power_high power_low rounded mask high low
+bulk_port P totp packed
+quic_wire I net/iroh/quic check_reserved_bits take_chunk decode_packet_number
+quic_wire P net/iroh/quic roundtrip
+signed I mldsa power2round
+signed R mldsa rust_power
+signed M mldsa delta
+decoy_mirror P ui_app blood_keep blood_show blood_stamp blood_toggle
+decoy_mirror M ui_app same_keep same_show same_stamp same_toggle
+decoy_mirror R ui_app swift_keep swift_show swift_stamp swift_toggle
+decoy_predicates P mac/blood-ffi blood_copy blood_device blood_retain blood_tombstone
+decoy_predicates M mac/blood-ffi same_copy same_device same_retain same_tombstone
+decoy_predicates R mac/blood-ffi rust_copy rust_device rust_retain rust_tombstone
+decoy_restore P ui_app blood_mirror_reuse blood_prepare blood_publish blood_reuse
+decoy_restore M ui_app same_mirror_reuse same_prepare same_publish same_reuse
+decoy_restore R ui_app swift_mirror_reuse swift_prepare swift_publish swift_reuse
+decoy_selection P ui_app blood_admit blood_clear blood_find blood_switch
+decoy_selection M ui_app same_admit same_clear same_find same_switch
+decoy_selection R ui_app swift_admit swift_clear swift_find swift_switch
+decompose_zero I mldsa decompose
+decompose_zero R mldsa normalize rust_split
+decompose_zero M mldsa agreement
+decompose_middle I mldsa decompose
+decompose_middle R mldsa normalize rust_split
+decompose_middle M mldsa agreement
+decompose_wrap I mldsa decompose
+decompose_wrap R mldsa normalize rust_split
+decompose_wrap M mldsa agreement
+hint P mldsa blood_hint
+hint R mldsa rust_hint
+hint M mldsa compare_hint
+share_port P shares zero_factors at_factors
+tls_wire I net/tls hs_alert_code hs_u8 RecordKind.from_code HashAlg.len hs_done hs_finished_size record_frame hs_alert_level be16 handshake_ready hs_take be24 hs_u16
+tls_wire S std std.bytes.load_u16_le std.bytes.load_u24_be std.bytes.load_u16_be
+slot_faults I ui_app may_run
+slot_authority P ui_app blood_confirmed blood_keep_previous blood_rename_copy blood_rotate_attempt blood_unlink_attempt
+slot_authority M ui_app same_confirmed same_keep_previous same_rename_copy same_rotate_attempt same_unlink_attempt
+slot_authority R ui_app swift_confirmed swift_keep_previous swift_rename_copy swift_rotate_attempt swift_unlink_attempt
+slot_faults P ui_app blood_acknowledge blood_callback blood_candidate blood_identity blood_interleaving
+slot_faults M ui_app same_acknowledge same_callback same_candidate same_identity same_interleaving
+slot_faults R ui_app swift_acknowledge swift_callback swift_candidate swift_identity swift_interleaving
+slot_fields P ui_app blood_backup_marker blood_flag blood_prior_field
+slot_fields M ui_app same_backup_marker same_flag same_prior_field
+slot_fields R ui_app swift_backup_marker swift_flag swift_prior_field
+slot_history P ui_app blood_epoch blood_prefer
+slot_history M ui_app same_epoch
+slot_history R ui_app swift_epoch swift_prefer
+key_frames I emergency is_key_id
+key_frames P emergency header code picture
+key_recover P emergency open_id restore select_id signing
+iroh_port P net/iroh/relay blood_action send_gate
+iroh_port I net/iroh/relay Client.is_up
+iroh_port R net/iroh/relay rust_action
+iroh_port M net/iroh/relay same_scope agrees step
+backup_search P sync advance last probe shrink walk
+backup_search M sync preserve
+backup_merge M sync order repeated
+backup_files P ui_app blood_added blood_check_file blood_collect blood_total blood_write
+backup_files M ui_app same_added same_check_file same_collect same_total same_write
+backup_files R ui_app swift_added swift_check_file swift_collect swift_total swift_write
+backup_merge P sync blood_apply blood_merge blood_send
+backup_merge M sync same_apply same_merge same_send
+backup_merge R sync rust_apply rust_merge rust_send
+backup_validate P sync blood_admit blood_batch blood_listing blood_promote
+backup_validate M sync same_admit same_batch same_listing same_promote
+backup_validate R sync rust_admit rust_batch rust_listing rust_promote
+make_hint_edge_set I mldsa make_hint
+make_hint_edge_set R mldsa compute_one_hint
+make_hint_edge_set M mldsa same_hint
+make_hint_edge_zero I mldsa make_hint
+make_hint_edge_zero R mldsa compute_one_hint
+make_hint_edge_zero M mldsa same_hint
+make_hint_inside I mldsa make_hint
+make_hint_inside R mldsa compute_one_hint
+make_hint_inside M mldsa same_hint
+make_hint_over I mldsa make_hint
+make_hint_over R mldsa compute_one_hint
+make_hint_over M mldsa same_hint
+make_hint_under I mldsa make_hint
+make_hint_under R mldsa compute_one_hint
+make_hint_under M mldsa same_hint
+mont_port P mldsa mont_reduce
+mont_port R mldsa rust_reduce
+mont_port M mldsa compare
+barrett_port I mldsa reduce32 caddq freeze
+barrett_port R mldsa rust_reduce
+barrett_port M mldsa compare_barrett
+kem_port P mlkem unpack valid pack4 unpack4 representative_delta
+tailcat_port I net/wireguard since
+tailcat_port P net/wireguard block blood_clear offset slot mask blood_take
+tailcat_port R net/wireguard go_clear go_take
+tailcat_port M net/wireguard same_clear advance same track
+vault_space I emergency is_white_space
+vault_phrase P emergency accept step
+vault_phrase R emergency char_step
+vault_seal P emergency code_request policy
+vault_seal P ui_app ui_check
+vault_opening P emergency body_part hidden_error open_error spare_bytes

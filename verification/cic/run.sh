@@ -29,7 +29,9 @@ areas() {
 if [ "${1:-}" = "--replay" ]; then
     areas --replay
     for area in gf256 truncation handshake vaultlife chacha_port pair_port; do sh "$here/$area/run.sh" "$dir" "$root" --replay; done
-    sh "$here/rounding/run.sh" "$dir" "$root" --replay
+    for area in rounding bulk_port quic_wire decoy_port signed decompose share_port slot_port tls_wire hint make_hint iroh_port backup_port key_port vault_port tailcat_port barrett_port mont_port kem_port; do
+        sh "$here/$area/run.sh" "$dir" "$root" --replay
+    done
     for cert in "$here"/evidence/*.bproof; do
         "$here/check.sh" "$dir/recheck" "$here/evidence" "$(basename "$cert" .bproof)"
     done
@@ -110,4 +112,33 @@ for area in gf256 truncation handshake vaultlife chacha_port pair_port; do sh "$
 patch -s -p1 <"$here/toolchain/mask-bound.patch"
 blood build --dev blood.drive.main -o "$dir/prover"
 for suite in ids widecodec; do staged "$suite"; done
-sh "$here/rounding/run.sh" "$dir" "$root"
+for area in rounding bulk_port quic_wire decoy_port; do
+    sh "$here/$area/run.sh" "$dir" "$root"
+done
+patch -s -p1 <"$here/toolchain/signed.patch"
+blood build --dev blood.drive.main -o "$dir/prover"
+sh "$here/signed/run.sh" "$dir" "$root"
+sh "$here/decompose/run.sh" "$dir" "$root"
+for area in share_port slot_port; do
+    sh "$here/$area/run.sh" "$dir" "$root"
+done
+patch -s -p1 <"$here/toolchain/signed-compare.patch"
+blood build --dev blood.drive.main -o "$dir/prover"
+sh "$here/hint/run.sh" "$dir" "$root"
+patch -s -p1 <"$here/toolchain/swap.patch"
+blood build --dev blood.drive.main -o "$dir/prover"
+sh "$here/tls_wire/run.sh" "$dir" "$root"
+for area in iroh_port backup_port key_port; do
+    sh "$here/$area/run.sh" "$dir" "$root"
+done
+patch -s -p1 <"$here/toolchain/signed-mask.patch"
+blood build --dev blood.drive.main -o "$dir/prover"
+sh "$here/make_hint/run.sh" "$dir" "$root"
+for area in vault_port tailcat_port barrett_port; do
+    sh "$here/$area/run.sh" "$dir" "$root"
+done
+patch -s -p1 <"$here/toolchain/signed-trunc.patch"
+blood build --dev blood.drive.main -o "$dir/prover"
+for area in mont_port kem_port; do
+    sh "$here/$area/run.sh" "$dir" "$root"
+done

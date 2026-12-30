@@ -37,9 +37,16 @@ fn bar_action(s: App, mut v: ui.View<Msg>, name: str, wide: f32, c: app.look.Ink
             if menu { v.describe_role(.PopUpButton) }
         }
     } else {
+        let more = live && menu && (msg is .Menu { which } && which == MENU_MORE)
+        let note = live && menu && msg is .Items { msg: .Note { msg: .More } }
         let st = v.style(bar_control(c, native))
         if !live { v.describe(ui.DISABLED, "") }
         v.button_box("do", name, .Fill, .Fill, st, if live { move msg } else { .Tick })
+        if more { mac_list_press(s, mut v, MENU_MORE) }
+        if (more || note) && s.words.os.desktop() {
+            let keys = list_keys(s, v.scope_id().child("do"), if note { MENU_NOTE } else { MENU_MORE })
+            for (key, message) in move keys { v.on_key(key, ui.Mods {}, move message) }
+        }
         if menu { v.describe_role(.PopUpButton) }
     }
 }
@@ -54,10 +61,11 @@ fn bar_gap(s: App, native: bool, compact: bool) -> f32 {
     if native && compact { 9.0 } else { 12.0 }
 }
 
-/// A button of the window's bar on a ground of its own: a symbol of 17 in a round of 36, or words.
-fn bar_button(s: App, mut v: ui.View<Msg>, key: str, name: str, sign: str, ink: ui.Color, c: app.look.Ink, move msg: Msg, menu: bool = false, live: bool = true, native: bool = false) {
-    let wide: f32 = if sign.is_empty() { v.measure_text(name, app.look.font(app.look.BODY, ui.FACE_SEMIBOLD)) + 16.0 } else { 36.0 }
-    v.stack(key, ui.Box.fixed(wide, 36.0)) { mut v =>
+/// The iPhone list uses 44-point faces. Other bars use 36-point faces
+/// with extra hit padding on phones.
+fn bar_button(s: App, mut v: ui.View<Msg>, key: str, name: str, sign: str, ink: ui.Color, c: app.look.Ink, move msg: Msg, menu: bool = false, live: bool = true, native: bool = false, side: f32 = 36.0) {
+    let wide: f32 = if sign.is_empty() { v.measure_text(name, app.look.font(app.look.BODY, ui.FACE_SEMIBOLD)) + 16.0 } else { side }
+    v.stack(key, ui.Box.fixed(wide, side)) { mut v =>
         bar_action(s, mut v, name, wide, c, move msg, menu, live, native || c.page_glass)
         v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center, pad: ui.Insets { left: if sign == "chevron.left" { 3.0 } else { 0.0 }, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
             v.decorative()
@@ -68,30 +76,31 @@ fn bar_button(s: App, mut v: ui.View<Msg>, key: str, name: str, sign: str, ink: 
 
 /// A page over the list: its name, and the way back.
 @inline
-fn over(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink, tools: |mut ui.View<Msg>| -> (), body: |mut ui.View<Msg>| -> ()) {
+fn over(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink, tools: |mut ui.View<Msg>| -> (), trailing: f32 = 0.0, body: |mut ui.View<Msg>| -> ()) {
     let sheet = s.sheet_page().is_some()
     let settings = s.path.len() == 1 && s.path[0] == .Settings
-    v.col("over", ui.Box { style: arrival(mut v), w: .Fill, h: .Fill }) { mut v =>
+    v.col("over", ui.Box { style: arrival(mut v, !c.page_glass), w: .Fill, h: .Fill }) { mut v =>
         if sheet { v.describe_dialog(); v.describe_name(title) }
         // In a sheet the bar is macOS's, 48 with the line under it.
         let bar = if sheet { v.style(sheet_bar(s, c)) } else { ui.StyleId.none() }
         v.row("top", ui.Box { style: bar, h: .Fixed { pt: if sheet { SHEET_TOP } else { 52.0 } }, gap: if sheet { 8.0 } else { 12.0 }, align: .Center, pad: ui.Insets { left: if settings { 16.0 } else if sheet { if s.path.len() > 1 { 10.0 } else { 48.0 } } else { s.bar_left() }, top: if sheet { 1.5 } else { 0.0 }, right: if sheet { 16.0 } else { 8.0 }, bottom: 0.0 } }) { mut v =>
             if !sheet && !settings { bar_button(s, mut v, "back", s.t("Back"), "chevron.left", bar_ink(s, c), c, .Up) } else if s.path.len() > 1 { v.row("up", ui.Box { w: .Hug, h: .Hug, pad: ui.Insets { left: 0.0, top: 1.0, right: 0.0, bottom: 0.0 } }) { mut v => app.look.round(mut v, "back", s.t("Back"), "chevron.left", c, .Up) } }
             let pt: f32 = if sheet { app.look.BODY } else { 15.0 }
-            // Beside the name a computer's page has its tools in words; a phone's has the way back and two signs.
-            let reserve: f32 = if settings { 64.0 + std.num.max(64.0, v.measure_text(s.t("Done"), app.look.font(app.look.BODY, ui.FACE_SEMIBOLD)) + 32.0) } else if sheet { 110.0 } else if s.words.os.phone() { 190.0 } else { 270.0 }
-            if c.page_glass && s.page_entry().is_some() {
+            // Phones reserve Back, the three row gaps, the right inset and only the tools shown.
+            let reserve: f32 = if settings { settings_reserve(s, mut v) } else if sheet { 110.0 } else if s.words.os.phone() { s.bar_left() + 80.0 + trailing } else { 270.0 }
+            if c.page_glass && !s.words.os.phone() && s.page_entry().is_some() {
                 // Back, three gaps, the right inset, Open site and a translated Edit.
                 reserve = std.num.max(reserve, s.bar_left() + 124.0 + edit_width(s, mut v))
             }
             let short = app.look.fit(mut v, title, app.look.font(pt, if sheet { ui.FACE_BOLD } else { ui.FACE_SEMIBOLD }), std.num.max(s.page_wide() - reserve, 14.0))
             app.look.say(mut v, "name", short, pt, if sheet { ui.FACE_BOLD } else { ui.FACE_SEMIBOLD }, if sheet { sheet_ink(s, c) } else { bar_ink(s, c) })
             v.describe_heading()
+            if settings && s.words.os == .Android && short != title { v.describe_name(title) }
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
             v.row("tools", ui.Box { w: .Hug, gap: action_gap(s, c.page_glass), align: .Center }) { mut v => tools(mut v) }
         }
         let side = s.side()
-        v.scroll(s.page_key(), ui.Box { h: .Fill, gap: 10.0, pad: ui.Insets { left: side, top: 20.0, right: side, bottom: 20.0 } }) { mut v => body(mut v) }
+        v.scroll(s.page_key(), ui.Box { style: arrival(mut v, c.page_glass), h: .Fill, gap: 10.0, pad: ui.Insets { left: side, top: 20.0, right: side, bottom: 20.0 } }) { mut v => body(mut v) }
         if sheet && s.path.len() == 1 && !settings {
             sheet_end(mut v, c) { mut v => app.look.button(mut v, "done", s.t("Done"), .Filled, true, c, .PageDone, "", 64.0) }
         }
@@ -172,14 +181,37 @@ fn can_open_site(e: vault.entry.Entry) -> bool {
     (e.passkey.is_none() || !e.password.is_empty()) && site_url(e).is_some()
 }
 
+// A click can outlive its page and the work queue can outlive the click.
+// Carry the opening and entry revision, never the destination, on both.
+fn App.desktop_site_ready(s: App, id: str, opening: u64, changed: u64) -> bool {
+    if !s.words.os.desktop() || !s.window || s.screen != .Unlocked || !s.open.there() ||
+        opening == 0 || opening != s.opened_n || s.path != s.path_was ||
+        s.sheet != .None || s.menu != 0 || s.big || s.items.rows.menu.is_some() ||
+        s.items.eye.sheet().is_some() || s.asked_over() || s.in_flow() || !s.no_panel() { return false }
+    let .Some(i) = s.page_entry() else { return false }
+    let e = s.open.contents.entries[i]
+    e.id == id && e.updated_at == changed && !e.deleted && e.item.is_none() && e.file.is_none() && can_open_site(e)
+}
+
 fn draw_detail(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
     let e = s.open.contents.entries[i]
     if e.item is .Some(it) { draw_item(s, mut v, e, it, c); return }
     if e.file is .Some(f) { draw_file(s, mut v, e, f, c); return }
+    let site = can_open_site(e)
+    let edit = e.passkey.is_none()
+    let trailing = if s.words.os.phone() {
+        (if site { 36.0 } else { 0.0 }) + (if edit { edit_width(s, mut v) } else { 0.0 }) +
+            (if site && edit { action_gap(s, c.page_glass) } else { 0.0 })
+    } else { 0.0 }
     over(s, mut v, app.listing.site_name(e.host), c, { mut v =>
-        if can_open_site(e) { bar_button(s, mut v, "site", s.t("Open site"), "safari", c.primary, c, .OpenSite) }
-        if e.passkey.is_none() { bar_button(s, mut v, "edit", s.t("Edit"), "", c.primary, c, .EditEntry) }
-    }) { mut v =>
+        if site {
+            let desktop = s.words.os.desktop()
+            let key = if desktop { "site-${s.opened_n}-${e.updated_at}" } else { "site" }
+            let request = if desktop { Msg.DesktopSite { id: e.id.clone(), opening: s.opened_n, changed: e.updated_at } } else { Msg.OpenSite }
+            bar_button(s, mut v, key, s.t("Open site"), "safari", c.primary, c, move request)
+        }
+        if edit { bar_button(s, mut v, "edit", s.t("Edit"), "", c.primary, c, .EditEntry) }
+    }, trailing) { mut v =>
         if e.retired_at > 0 {
             app.look.section(mut v, "retired", "", c) { mut v =>
                 v.row("when", ui.Box { h: .Fixed { pt: 44.0 }, align: .Center }) { mut v =>
@@ -219,10 +251,18 @@ fn draw_detail(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
         }
         shared_section(s, mut v, e.id, c)
         decoy_section(s, mut v, i, c)
-        app.look.section(mut v, "last", "", c) { mut v => v.row("end", ui.Box { h: .Fixed { pt: PLAIN_ROW }, gap: 16.0, align: .Center }) { mut v =>
-            if e.retired_at == 0 && e.passkey.is_none() { say_button(s, mut v, "retire", "Retire", .Link, true, c, .Retire { on: true }); v.spacer("gap", .Fill, .Fixed { pt: 1.0 }) }
-            say_button(s, mut v, "delete", "Delete", .Danger, true, c, .AskDelete)
-        } }
+        app.look.section(mut v, "last", "", c) { mut v =>
+            let retire = e.retired_at == 0 && e.passkey.is_none()
+            if s.words.os.phone() {
+                let room = s.column() - (if s.words.os == .Ios { 40.0 } else { 20.0 })
+                phone_detail_end(mut v, room, std.num.max(PLAIN_ROW, s.detail_touch()), retire, s.t("Retire"), s.t("Delete"), c)
+            } else {
+                v.row("end", ui.Box { h: .Fixed { pt: PLAIN_ROW }, gap: 16.0, align: .Center }) { mut v =>
+                    if retire { say_button(s, mut v, "retire", "Retire", .Link, true, c, .Retire { on: true }); v.spacer("gap", .Fill, .Fixed { pt: 1.0 }) }
+                    say_button(s, mut v, "delete", "Delete", .Danger, true, c, .AskDelete)
+                }
+            }
+        }
     }
 }
 
@@ -289,7 +329,7 @@ fn accounts(s: App, mut v: ui.View<Msg>, key: str, all: [(u64, u64)], from: u64,
                 if e.totp.is_some() { v.row("code", ui.Box { w: .Hug }) { mut v => app.look.symbol(mut v, "s", "clock.badge.checkmark", app.look.BODY, c.dim) } }
                 if s.is_shared(e.id) { tag(s, mut v, "shared", s.t("shared"), "", c.green); v.decorative() }
                 if s.is_decoy(e.id) { tag(s, mut v, "decoy", s.t("decoy"), "", c.decoy); v.decorative() }
-            }, .Some(.Entry { id: e.id.clone() }), Edge { boxed: true, first: i == from, last: i + 1 == to, side: 0.0 })
+            }, .Some(.Entry { id: e.id.clone(), site: s.row_site() }), Edge { boxed: true, first: i == from, last: i + 1 == to, side: 0.0 }, s.words.os)
         }
     }
 }
@@ -309,9 +349,12 @@ fn App.sheet_wide(s: App) -> f32 {
 
 /// What lies over the window and dims it, with `body` in the middle: a sheet, an alert.
 @inline
-fn over_all(mut v: ui.View<Msg>, c: app.look.Ink, body: |mut ui.View<Msg>| -> ()) {
+fn over_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink, body: |mut ui.View<Msg>| -> ()) {
+    // The host already subtracts the keyboard. Center the sheet in the
+    // space left after status strips above or below the phone content.
+    let room = if s.words.os.phone() { s.h } else { 0.0 }
     let dim = shade(mut v, c)
-    v.stack("sheet", ui.Box { style: dim, w: .Fill, h: .Fill }) { mut v => scroll_middle(mut v, "in", 0.0, 0.0) { mut v => body(mut v) } }
+    v.stack("sheet", ui.Box { style: dim, w: .Fill, h: .Fill }) { mut v => scroll_middle(mut v, "in", 0.0, 0.0, { mut v => body(mut v) }, room) }
 }
 
 /// A sheet as macOS has it: 470 wide, a bar with the title, what is in it, which scrolls, and a bar with the buttons at its
@@ -325,7 +368,7 @@ fn sheet_at(s: App, mut v: ui.View<Msg>, title: str, high: f32, bar: bool, c: ap
     let full = s.words.os == .Android || phone
     let most = std.num.max(if full { s.h } else { s.h - 16.0 }, 200.0)
     let height = if full { most } else { std.num.min(high, most) }
-    over_all(mut v, c) { mut v =>
+    over_all(s, mut v, c) { mut v =>
         let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: if phone { 32.0 } else if full { 0.0 } else { ROUND } })
         v.col("panel", ui.Box { style: st, w: .Fixed { pt: s.sheet_wide() }, h: if height > 0.0 { .Fixed { pt: height } } else { .Hug } }) { mut v =>
             v.describe_dialog()
@@ -354,7 +397,15 @@ fn sheet_bar(s: App, c: app.look.Ink) -> ui.Style { ui.Style { overlay: true, bg
 
 fn sheet_top(s: App, mut v: ui.View<Msg>, title: str, room: f32, c: app.look.Ink) {
     v.row("top", ui.Box { style: v.style(ui.Style { radii: .Some(ui.CornerRadii.new(ROUND, ROUND, 0.0, 0.0)), ..sheet_bar(s, c) }), h: .Fixed { pt: SHEET_TOP }, align: .Center, pad: ui.Insets { left: 48.0, top: 1.5, right: 20.0, bottom: 0.0 } }) { mut v =>
-        if !title.is_empty() { app.look.say(mut v, "name", app.look.fit(mut v, title, app.look.font(app.look.BODY, ui.FACE_BOLD), room), app.look.BODY, ui.FACE_BOLD, sheet_ink(s, c)); v.describe_heading() }
+        if !title.is_empty() {
+            // The Android body size already includes the system font curve.
+            let android = s.words.os == .Android
+            let pt = if android { std.num.min(s.system.settings_text.title, 35.0) } else { app.look.BODY }
+            let visible = app.look.fit(mut v, title, app.look.font(pt, ui.FACE_BOLD), room)
+            app.look.say(mut v, "name", visible, pt, ui.FACE_BOLD, sheet_ink(s, c))
+            v.describe_heading()
+            if android && visible != title { v.describe_name(title) }
+        }
     }
 }
 
@@ -366,14 +417,16 @@ fn sheet_end(mut v: ui.View<Msg>, c: app.look.Ink, buttons: |mut ui.View<Msg>| -
 
 /// The one field a question has: white, with what is wanted in it.
 fn word_field(s: App, mut v: ui.View<Msg>, hint: str, c: app.look.Ink) {
-    let st = v.style(ui.Style { caret_ink: .Some(c.primary), selection_ink: .Some(app.look.selected(c)), pad: ui.Insets.xy(6.0, 4.0), radius: 6.0, bg: .Some(if s.dark { c.high } else { ui.Color.from_rgb(0xFFFFFF, 1.0) }), color: .Some(c.word), border_w: 1.0, border: .Some(c.line), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) })
-    v.text_field("f$WORD", hint, s.fields[WORD], ui.FieldSpec { style: st, h: .Fixed { pt: 24.0 } }) { move change => .Edit { at: WORD, change: move change } }
+    let pt = if s.words.os == .Android { s.system.settings_text.title } else { app.look.BODY }
+    let high = if s.words.os.phone() { std.num.max(s.detail_touch(), app.look.line_of(pt) + 8.0) } else { 24.0 }
+    let st = v.style(ui.Style { caret_ink: .Some(c.primary), selection_ink: .Some(app.look.selected(c)), pad: ui.Insets.xy(6.0, 4.0), radius: 6.0, bg: .Some(if s.dark { c.high } else { ui.Color.from_rgb(0xFFFFFF, 1.0) }), color: .Some(c.word), border_w: 1.0, border: .Some(c.line), font: app.look.font(pt, ui.FACE_REGULAR) })
+    v.text_field("f$WORD", hint, s.fields[WORD], ui.FieldSpec { style: st, h: .Fixed { pt: high } }) { move change => .Edit { at: WORD, change: move change } }
 }
 
 /// A panel of its own look, no more than a title and what is in it (`InboxView`).
 @inline
-fn panel(mut v: ui.View<Msg>, name: str, w: f32, c: app.look.Ink, body: |mut ui.View<Msg>| -> ()) {
-    over_all(mut v, c) { mut v =>
+fn panel(s: App, mut v: ui.View<Msg>, name: str, w: f32, c: app.look.Ink, body: |mut ui.View<Msg>| -> ()) {
+    over_all(s, mut v, c) { mut v =>
         let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: ROUND, pad: ui.Insets.all(20.0) })
         v.col("panel", ui.Box { style: st, w: .Fixed { pt: w }, gap: 14.0 }) { mut v =>
             v.describe_dialog()
@@ -397,19 +450,32 @@ fn App.phone_form(s: App) -> bool {
     app.this_os.OS == .Ios && (s.sheet is .Login { .. } || s.sheet is .Item { .. } || (s.sheet == .AskLabel && s.under is .Login { .. }))
 }
 
-fn form_action(mut v: ui.View<Msg>, key: str, label: str, limit: f32, confirm: bool, on: bool, c: app.look.Ink, move msg: Msg) {
-    let font = app.look.font_at(app.look.BODY, if confirm { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, .Center)
-    let w = std.num.min(limit, v.measure_text(label, font) + 32.0)
+// Keep the full Android Settings action and its measured space in sync.
+fn App.form_action_pt(s: App) -> f32 {
+    if s.words.os == .Android { std.num.min(s.system.settings_text.title, 35.0) } else { app.look.BODY }
+}
+
+fn settings_reserve(s: App, mut v: ui.View<Msg>) -> f32 {
+    let w = std.num.max(64.0, v.measure_text(s.t("Done"), app.look.font(s.form_action_pt(), ui.FACE_SEMIBOLD)) + 32.0)
+    64.0 + if s.words.os == .Android { std.num.min(w, s.page_wide() * 0.5) } else { w }
+}
+
+fn form_action(s: App, mut v: ui.View<Msg>, key: str, label: str, limit: f32, confirm: bool, on: bool, c: app.look.Ink, move msg: Msg) {
+    let pt = s.form_action_pt()
+    let high = if s.words.os == .Android { 48.0 } else { 44.0 }
+    let font = app.look.font_at(pt, if confirm { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, .Center)
+    let label_w = v.measure_text(label, font) + 32.0
+    let w = std.num.min(limit, if s.words.os == .Android { std.num.max(label_w, high) } else { label_w })
     let title = app.look.fit(mut v, label, font, w - 20.0)
     let bg = if confirm && on { c.primary } else { c.box }
     let base = ui.Style { corners: .Capsule, bg: .Some(bg), border: .Some(app.look.mixed(bg, c.primary, 0.22)), border_w: 1.0 }
-    let words = ui.Style { font, color: .Some(if !on { app.look.mixed(bg, c.word, 0.38) } else if confirm { c.on_primary } else { c.primary }), pad: ui.Insets.xy(0.0, (44.0 - app.look.line_of(app.look.BODY)) / 2.0) }
+    let words = ui.Style { font, color: .Some(if !on { app.look.mixed(bg, c.word, 0.38) } else if confirm { c.on_primary } else { c.primary }), pad: ui.Insets.xy(0.0, (high - app.look.line_of(pt)) / 2.0) }
     if on {
-        v.button_box(key, title, .Fixed { pt: w }, .Fixed { pt: 44.0 }, v.style(ui.Style { font, pad: words.pad, color: words.color, pressed_bg: .Some(app.look.mixed(bg, c.word, 0.12)), ..base }), move msg)
+        v.button_box(key, title, .Fixed { pt: w }, .Fixed { pt: high }, v.style(ui.Style { font, pad: words.pad, color: words.color, pressed_bg: .Some(app.look.mixed(bg, c.word, 0.12)), ..base }), move msg)
     } else {
-        v.stack(key, ui.Box.fixed(w, 44.0)) { mut v =>
+        v.stack(key, ui.Box.fixed(w, high)) { mut v =>
             v.rect("bg", ui.Box { style: v.style(base), w: .Fill, h: .Fill })
-            v.text_box("t", title, .Fill, .Fixed { pt: 44.0 }, v.style(words))
+            v.text_box("t", title, .Fill, .Fixed { pt: high }, v.style(words))
             v.decorative()
         }
         v.describe(ui.DISABLED, "")
@@ -423,9 +489,9 @@ fn sheet_buttons(s: App, mut v: ui.View<Msg>, go: str, on: bool, c: app.look.Ink
     if on { v.key(.Enter, ui.Mods {}, msg.clone()) }
     if s.phone_form() {
         let limit = (s.sheet_wide() - 52.0) / 2.0
-        form_action(mut v, "cancel", s.t("Cancel"), limit, false, true, c, .Cancel)
+        form_action(s, mut v, "cancel", s.t("Cancel"), limit, false, true, c, .Cancel)
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-        form_action(mut v, "go", s.t(go), limit, true, on, c, move msg)
+        form_action(s, mut v, "go", s.t(go), limit, true, on, c, move msg)
         return
     } else if s.words.os == .Ios {
         ios_sheet_pair(mut v, s.sheet_wide(), s.t("Cancel"), s.t(go), on, c, move msg)
@@ -471,22 +537,29 @@ pub fn ask_shell<Win>(s: App, mut sh: ui.app.Shell<Win, Msg>) {
 /// The same where there is no such window.
 fn draw_asked(s: App, mut v: ui.View<Msg>, q: AskBox, c: app.look.Ink) {
     if s.real { return }
-    over_all(mut v, c) { mut v =>
+    over_all(s, mut v, c) { mut v =>
         let st = v.style(ui.Style { overlay: true, bg: .Some(c.raised), radius: ROUND, border_w: 1.0, border: .Some(c.rule), pad: ui.Insets { left: 15.0, top: 19.0, right: 15.0, bottom: 15.0 } })
-        v.col("panel", ui.Box { style: st, w: .Fixed { pt: std.num.min(260.0, std.num.max(s.w - 16.0, 200.0)) }, gap: 10.0 }) { mut v =>
+        let width = std.num.min(260.0, std.num.max(s.w - 16.0, 200.0))
+        v.col("panel", ui.Box { style: st, w: .Fixed { pt: width }, gap: 10.0 }) { mut v =>
             v.describe_dialog()
             v.describe_name(q.title)
             v.key(.Escape, ui.Mods {}, .Cancel)
+            let pt = if s.words.os == .Android { s.system.settings_text.title } else { app.look.BODY }
             v.col("words", ui.Box { gap: 10.0, pad: ui.Insets.xy(6.0, 0.0) }) { mut v =>
-                v.text_box("title", q.title, .Fill, .Hug, v.style(ui.Style { font: app.look.font_at(app.look.BODY, ui.FACE_BOLD, if q.text.is_empty() { .Center } else { .Left }), color: .Some(c.word) }))
+                v.text_box("title", q.title, .Fill, .Hug, v.style(ui.Style { font: app.look.font_at(pt, ui.FACE_BOLD, if q.text.is_empty() { .Center } else { .Left }), color: .Some(c.word) }))
                 v.describe_heading()
-                if !q.text.is_empty() { app.look.wrap(mut v, "text", q.text, app.look.BODY, c.word) }
+                if !q.text.is_empty() { app.look.wrap(mut v, "text", q.text, pt, c.word) }
                 if !q.field.is_empty() { word_field(s, mut v, s.t(q.field), c) }
             }
-            let f = app.look.font(app.look.BODY, ui.FACE_REGULAR)
-            let apart = v.measure_text(s.t(q.go), f) > 100.0 || v.measure_text(s.t(q.keep().0), f) > 100.0
             let (keep, does) = (s.t(q.keep().0), s.t(q.go))
             let no = q.keep().1
+            if s.words.os.phone() {
+                let side: f32 = if s.words.os == .Ios { 44.0 } else { 48.0 }
+                app.look.phone_alert(mut v, width - 30.0, side, pt, keep, does, q.on, !q.harmless, c, move no, q.msg.clone())
+                return
+            }
+            let f = app.look.font(app.look.BODY, ui.FACE_REGULAR)
+            let apart = v.measure_text(does, f) > 100.0 || v.measure_text(keep, f) > 100.0
             if apart {
                 v.col("buttons", ui.Box { gap: 6.0 }) { mut v =>
                     app.look.capsule(mut v, "go", does, true, q.on, c, q.msg.clone())
@@ -625,6 +698,10 @@ fn draw_bar(s: App, mut v: ui.View<Msg>, native: bool) {
                 v.rect("above", ui.Box { style: fill, w: .Fill, h: .Fixed { pt: s.top_inset() } })
                 v.spacer("material", .Fill, .Fixed { pt: s.bar_high() })
                 v.rect("below", ui.Box { style: fill, w: .Fill, h: .Fill })
+                if s.dock_glass() {
+                    v.spacer("search-material", .Fill, .Fixed { pt: s.search_high() })
+                    v.rect("software", ui.Box { style: fill, w: .Fill, h: .Fixed { pt: s.software_high() } })
+                }
             }
         }
         // Under all of it and round none of it: what is round a button passes the press of any other on to its sign.
@@ -695,7 +772,7 @@ fn draw_content(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
         v.key(.Escape, ui.Mods {}, .Escape)
         if s.path.is_empty() || s.sheet_page().is_some() { draw_list(s, mut v, c, native) }
         if s.sheet_page().is_some() {
-            let dim = shade(mut v, c)
+            let dim = shade(mut v, c, s.path[0] == .Settings)
             v.col("pages", ui.Box { style: dim, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
                 let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: ROUND, clip_children: true })
                 v.col("panel", ui.Box { style: st, w: .Fixed { pt: s.page_wide() }, h: .Fixed { pt: s.page_high() } }) { mut v =>

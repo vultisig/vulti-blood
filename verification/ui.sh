@@ -9,7 +9,7 @@ sh "$root/blood/ui_app/workspace.sh" "$out"
 cd "$out"
 blood check app
 set --
-for suite in a11y slot_lock one_round full_disk core alone places inbox files screens d_export; do
+for suite in phone_alert_input a11y slot_lock one_round full_disk core alone places inbox files screens d_export; do
     set -- "$@" "app/tests/${suite}_tests.blood"
 done
 # This case has a shorter source-level timeout, even with a global override.

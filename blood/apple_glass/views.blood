@@ -6,6 +6,8 @@ namespace apple_glass
 @repr(transparent) pub struct Object { priv raw: u64 }
 
 pub extern service Kit {
+    @objc("colorWithRed:green:blue:alpha:") priv fn rgb(cls: objc.ObjcClass, red: f64, green: f64, blue: f64, alpha: f64) -> Option<Object>
+    @objc("setBackgroundColor:") priv fn paint(v: Object, color: Object)
     @objc("title") priv fn title(w: Object) -> Object
     @objc("stringWithUTF8String:") priv fn text(c: objc.ObjcClass, s: std.ffi.CStr) -> Object
     @objc("isEqualToString:") priv fn equal(s: Object, t: Object) -> bool
@@ -41,6 +43,7 @@ pub extern service Kit {
     @objc("setBlendingMode:") priv fn blend(v: Object, mode: i64)
     @objc("setCornerCurve:") priv fn curve(v: Object, c: Object)
     @objc("setCornerRadius:") priv fn radius(v: Object, r: f64)
+    @objc("bounds") priv fn bounds(v: Object) -> objc.CgRect
     @objc("setFrame:") priv fn frame(v: Object, move rect: objc.CgRect)
     @objc("insertSubview:belowSubview:") priv fn below(p: Object, v: Object, metal: Object)
     @objc("addSubview:positioned:relativeTo:") priv fn under(p: Object, v: Object, order: i64, metal: Object)
@@ -149,7 +152,7 @@ fn phone_shape(v: Object, h: f32) -> bool needs { Kit, objc.Runtime } {
 fn create(phone: bool, base: bool) -> Option<Object> needs { Kit, objc.Runtime } {
     if !phone { return mac_material() }
     if base {
-        let .Some(view) = objc.Runtime.get_class(c"VultiBarSurface") else { return .None }
+        let .Some(view) = objc.Runtime.get_class(c"UIView") else { return .None }
         return Kit.make(view)
     }
     let .Some(view) = objc.Runtime.get_class(c"UIVisualEffectView") else { return .None }
@@ -169,7 +172,7 @@ fn clear(metal: Object, key: objc.ObjcSel) needs { Kit } {
     }
 }
 
-fn reuse(metal: Object, parent: Object, key: objc.ObjcSel, base: bool) -> Option<Object> needs { Kit, objc.Runtime } {
+fn reuse(metal: Object, parent: Object, key: objc.ObjcSel, base: bool, lower: bool = false) -> Option<Object> needs { Kit, objc.Runtime } {
     if Kit.get(metal, key) is .Some(old) {
         if attached(old, parent) { return .Some(old) }
         clear(metal, key)
@@ -178,23 +181,38 @@ fn reuse(metal: Object, parent: Object, key: objc.ObjcSel, base: bool) -> Option
     // controls would now sit behind the base. Reinsert them on top of it.
     if base {
         clear(metal, objc.Runtime.sel_register(c"vultiGlassSearch"))
+        if lower { return .None }
         clear(metal, objc.Runtime.sel_register(c"vultiGlassTools"))
         clear(metal, objc.Runtime.sel_register(c"vultiGlassLock"))
     }
     .None
 }
 
-fn place(metal: Object, parent: Object, key: objc.ObjcSel, phone: bool, base: bool, x: f32, y: f32, w: f32, h: f32) -> bool needs { Kit, objc.Runtime } {
+// UIKit reuses the same material for the 44-point list and 36-point pages.
+// The fallback layer has an explicit radius. Update it on a height change
+// without allocating a new capsule on every draw.
+fn fit_again(v: Object, phone: bool, base: bool, move frame: objc.CgRect) -> bool needs { Kit, objc.Runtime } {
+    let h = frame.size.height
+    let reshape = phone && !base && Kit.bounds(v).size.height != h
+    Kit.frame(v, frame)
+    !reshape || phone_shape(v, h.to_f32())
+}
+
+fn place(metal: Object, parent: Object, key: objc.ObjcSel, phone: bool, base: bool, x: f32, y: f32, w: f32, h: f32, rgb: Option<(f32, f32, f32)> = .None, lower: bool = false) -> bool needs { Kit, objc.Runtime } {
     if w <= 0.0 { clear(metal, key); return true }
     let frame = objc.CgRect.new(x.to_f64(), y.to_f64(), w.to_f64(), h.to_f64())
-    if reuse(metal, parent, key, base) is .Some(old) {
-        Kit.frame(old, frame)
-        return true
+    if reuse(metal, parent, key, base, lower) is .Some(old) {
+        return fit_again(old, phone, base, frame)
     }
     let .Some(v) = create(phone, base) else { return false }
     Kit.frame(v, frame)
     if phone {
         Kit.input(v, false)
+        if rgb is .Some(c) {
+            let .Some(cls) = objc.Runtime.get_class(c"UIColor") else { Kit.release(v); return false }
+            let .Some(color) = Kit.rgb(cls, c.0.to_f64(), c.1.to_f64(), c.2.to_f64(), 1.0) else { Kit.release(v); return false }
+            Kit.paint(v, color)
+        }
         if !base && !phone_shape(v, h) { Kit.release(v); return false }
         Kit.below(parent, v, metal)
     } else {
@@ -220,6 +238,7 @@ pub struct Bar {
     pub width: f32
     pub height: f32
     pub phone_list: bool = false
+    pub dock: Option<Dock> = .None
     pub lock_x: f32
     pub lock_w: f32
     pub tools_x: f32
@@ -228,28 +247,74 @@ pub struct Bar {
     pub search_w: f32
 }
 
-pub fn sync(phone: bool, bar: Option<Bar>) -> bool needs { Kit, objc.Runtime } {
+// Recreate the backing only on appearance changes or a detached view.
+// Search is inserted above its backing and stays below the Metal hit surface.
+fn place_search(m: Object, p: Object, key: objc.ObjcSel, phone: bool, b: Bar, y: f32) -> bool needs { Kit, objc.Runtime } {
+    if phone {
+        let light = objc.Runtime.sel_register(c"vultiGlassDock")
+        let dark = objc.Runtime.sel_register(c"vultiGlassDockDark")
+        if b.dock is .Some(d) {
+            clear(m, if d.dark { light } else { dark })
+            let base = if d.dark { dark } else { light }
+            if !place(m, p, base, true, true, b.left, d.top, b.width, d.height, .Some(d.rgb), true) { return false }
+        } else {
+            clear(m, dark)
+            clear(m, light)
+        }
+    }
+    let (x, top, wide, high) = search_frame(b, y)
+    place(m, p, key, phone, false, x, top, wide, high)
+}
+
+// Match the appearance of this Metal frame, including an in-app override.
+// The two association keys let a stable theme reuse its UIView and UIColor.
+@derive(Copy)
+pub struct Tint {
+    pub dark: bool
+    pub rgb: (f32, f32, f32)
+}
+
+fn base_key(m: Object, dark: bool) -> objc.ObjcSel needs { Kit, objc.Runtime } {
+    let day = objc.Runtime.sel_register(c"vultiGlassBase")
+    let night = objc.Runtime.sel_register(c"vultiGlassBaseDark")
+    clear(m, if dark { day } else { night })
+    if dark { night } else { day }
+}
+
+fn place_base(m: Object, p: Object, b: Bar, tint: Option<Tint>) -> bool needs { Kit, objc.Runtime } {
+    let .Some(t) = tint else { return false }
+    let key = base_key(m, t.dark)
+    place(m, p, key, true, true, b.left, b.top, b.width, 52.0, .Some(t.rgb))
+}
+
+pub fn sync(phone: bool, bar: Option<Bar>, tint: Option<Tint> = .None) -> bool needs { Kit, objc.Runtime } {
     let .Some(m) = surface(phone) else { return false }
     // A background worker wake can tick while the surface is covered.
     // BloodView forces a fresh layout on return. Leave UIKit untouched until then.
     if phone && Kit.away(m) { return false }
-    let base = objc.Runtime.sel_register(c"vultiGlassBase")
     let lock = objc.Runtime.sel_register(c"vultiGlassLock")
     let tools = objc.Runtime.sel_register(c"vultiGlassTools")
     let search = objc.Runtime.sel_register(c"vultiGlassSearch")
     if Kit.parent(m) is .Some(p) { if bar is .Some(b) && (phone || mac_transparency()) {
         let face = if phone && b.phone_list { 44.0f32 } else { 36.0 }
         let y = if phone && b.phone_list { b.top } else if phone || Kit.flipped(p) { b.top + 8.0 } else { b.height - b.top - 44.0 }
-        if (!phone || place(m, p, base, true, true, b.left, b.top, b.width, 52.0)) &&
+        if (!phone || place_base(m, p, b, tint)) &&
             place(m, p, lock, phone, false, b.left + b.lock_x, y, b.lock_w, face) &&
             place(m, p, tools, phone, false, b.left + b.tools_x, y, b.tools_w, face) &&
-            place(m, p, search, phone, false, b.left + b.search_x, y, b.search_w, 36.0) {
+            place_search(m, p, search, phone, b, y) {
             return true
         }
     } }
     clear(m, search)
+    if phone {
+        clear(m, objc.Runtime.sel_register(c"vultiGlassDock"))
+        clear(m, objc.Runtime.sel_register(c"vultiGlassDockDark"))
+    }
     clear(m, tools)
     clear(m, lock)
-    clear(m, base)
+    if phone {
+        clear(m, objc.Runtime.sel_register(c"vultiGlassBase"))
+        clear(m, objc.Runtime.sel_register(c"vultiGlassBaseDark"))
+    }
     false
 }

@@ -1,0 +1,53 @@
+namespace app
+
+const LONG_FOLDER_CAPTION: str = "A long translated folder name that would otherwise push the field away"
+
+fn draw_name_targets(s: App, mut v: ui.View<Msg>) {
+    let c = app.look.ink(false)
+    v.col("names", ui.Box.fill()) { mut v =>
+        v.col("folder", ui.Box {}) { mut v => name_field(s, mut v, if s.words.os.phone() { LONG_FOLDER_CAPTION } else { "Folder name" }, c) }
+        v.col("file", ui.Box {}) { mut v => name_field(s, mut v, "Label", c) }
+    }
+}
+
+test "folder and file names use the full phone field height and keep the accessible caption" {
+    for os in [app.os.Os.Android, .Ios, .Mac, .Linux, .Windows] {
+        for width in [200.0f32, 320.0, 600.0] {
+            let s = App.new(app.words.Words.english())
+            s.words.os = os
+            s.w = width
+            let wide = s.sheet_wide() - (if os == .Ios { 80.0 } else { 60.0 })
+            let scene = ui.Scene.open<Msg>(64, wide, 160.0)
+            let sh = ui.FakeShell {}
+            for value in ["", "Sample"] {
+                s.items.name.value = value.clone()
+                scene.invalidate()
+                let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_name_targets)
+                let nodes: Vec<ui.engine.A11yNode> = []
+                let removed: Vec<u64> = []
+                let bytes: Vec<u8> = []
+                let _ = scene.a11y.pack_full(mut nodes, mut removed, mut bytes)
+                for folder in [true, false] {
+                    let row = ui.key("names").child(if folder { "folder" } else { "file" }).child("named")
+                    let field = row.child("in")
+                    let frame = scene.rect_of(row) ?? ui.Rect.zero()
+                    let hit = scene.rect_of(field) ?? ui.Rect.zero()
+                    if !os.phone() { assert hit.h == app.look.line_of(app.look.BODY); continue }
+                    let label = scene.rect_of(row.child("name")) ?? ui.Rect.zero()
+                    assert hit.h == frame.h && hit.h >= s.detail_touch() && hit.w >= s.detail_touch()
+                    assert hit.y == frame.y && label.x + label.w <= hit.x && hit.x + hit.w <= wide
+                    let .Some(input) = scene.control(field) else { assert false; return }
+                    assert scene.pick(.Control, hit.x + 1.0, hit.y + 1.0) == .Some(input)
+                    assert scene.pick(.Control, hit.x + hit.w - 1.0, hit.y + hit.h - 1.0) == .Some(input)
+                    let named = false
+                    for node in nodes {
+                        if node.id != field.bits { continue }
+                        let text = std.text.from_utf8_slice(bytes[node.label_at.to_u64()..(node.label_at + node.label_len).to_u64()]) ?? ""
+                        named = text == (if folder { LONG_FOLDER_CAPTION } else { "Label" })
+                    }
+                    assert named
+                }
+            }
+        }
+    }
+}

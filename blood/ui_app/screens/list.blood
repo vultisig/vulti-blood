@@ -17,6 +17,9 @@ fn lock_width(s: App, mut v: ui.View<Msg>) -> f32 {
 }
 
 // Keep the grouped material at the same height as Lock and Search.
+const LIST_TRAIL: f32 = 8.0
+const TOOL_TRAIL: f32 = 6.0
+
 // On wide phones and tablets, each control owns a full touch target.
 @derive(Copy)
 struct ListTools {
@@ -41,6 +44,16 @@ fn list_tool_sizes(os: app.os.Os, files: bool, filter: bool) -> ListTools {
 
 fn ListTools.width(t: ListTools) -> f32 { t.sort + t.show + t.settings + t.end }
 
+fn list_keys(s: App, source: ui.Id, which: u8) -> Vec<(ui.KeyIn, Msg)> {
+    let out: Vec<(ui.KeyIn, Msg)> = []
+    if s.words.os.desktop() && !s.sharing.with_me_on {
+        for key in [ui.KeyIn.Enter, .Space] {
+            out.push((key, Msg.ListShortcut { source, files: s.items.files, which, turn: s.list_turn }))
+        }
+    }
+    out
+}
+
 fn list_tools(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool, filter: bool, width: f32 = 0.0) {
     let phone = s.iphone_list() && width > 0.0
     let t = list_tool_sizes(s.words.os, s.items.files, filter)
@@ -52,14 +65,16 @@ fn list_tools(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool, filter
         t.settings = unit
     }
     let pt = if phone { 20.0f32 } else { 17.0 }
-    v.row("set", ui.Box { w: .Hug, pad: ui.Insets { left: 0.0, top: 0.0, right: if phone { 0.0 } else { 6.0 }, bottom: 0.0 } }) { mut v =>
+    v.row("set", ui.Box { w: .Hug, pad: ui.Insets { left: 0.0, top: 0.0, right: if phone { 0.0 } else { TOOL_TRAIL }, bottom: 0.0 } }) { mut v =>
         v.row("tools", ui.Box { style: v.style(bar_style(c, native)), w: .Hug, h: .Fixed { pt: if phone { 44.0 } else { 36.0 } }, align: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: t.end, bottom: 0.0 } }) { mut v =>
             if t.sort > 0.0 {
-                app.look.icon_as(mut v, "sort", s.t("Sort"), "arrow.up.arrow.down", c.primary, .PopUpButton, .Menu { which: MENU_SORT }, "", t.sort, pt, 0u8, t.side)
+                let keys = list_keys(s, v.scope_id().child("sort").child("do"), MENU_SORT)
+                app.look.icon_input(mut v, "sort", s.t("Sort"), "arrow.up.arrow.down", c.primary, .PopUpButton, .Menu { which: MENU_SORT }, "", t.sort, pt, 0u8, t.side, move keys) { mut v => mac_list_press(s, mut v, MENU_SORT) }
                 menu_hears(s, mut v, MENU_SORT)
             }
             if t.show > 0.0 {
-                app.look.icon_as(mut v, "kind", s.t("Show"), s.filter_symbol(), c.primary, .PopUpButton, .Menu { which: MENU_KIND }, "", t.show, pt, 0u8, t.side)
+                let keys = list_keys(s, v.scope_id().child("kind").child("do"), MENU_KIND)
+                app.look.icon_input(mut v, "kind", s.t("Show"), s.filter_symbol(), c.primary, .PopUpButton, .Menu { which: MENU_KIND }, "", t.show, pt, 0u8, t.side, move keys) { mut v => mac_list_press(s, mut v, MENU_KIND) }
                 menu_hears(s, mut v, MENU_KIND)
             }
             app.look.icon_as(mut v, "settings", s.t("Settings"), "gearshape", c.primary, .Button, .Settings, "", t.settings, pt, 0u8, t.side)
@@ -81,19 +96,19 @@ fn list_bar(s: App, mut v: ui.View<Msg>) -> ListBar {
 fn measured_bar(s: App, lock: f32, title: f32) -> ListBar {
     let filter = s.shown.filter && s.sort != list_model.RETIRED
     let full = list_tool_sizes(s.words.os, s.items.files, filter).width()
-    let room = s.w - s.bar_left() - lock - 8.0
+    let room = s.w - s.bar_left() - lock - LIST_TRAIL
     if s.iphone_list() {
         let available = s.w - 40.0 - lock
         let name = if available >= full + title + 36.0 { title } else { 0.0 }
         let room_for_tools = available - if name > 0.0 { name + 36.0 } else { 24.0 }
         let compact = room_for_tools < full
-        return ListBar { lock, title: name, tools: if compact { 36.0 } else { std.num.min(room_for_tools, full * 60.0 / 44.0) }, search: 0.0, compact, alone: false }
+        return ListBar { lock, title: name, tools: if compact { 44.0 } else { std.num.min(room_for_tools, full * 60.0 / 44.0) }, search: 0.0, compact, alone: false }
     }
     if s.bottom_search() {
         return ListBar { lock, title: if room >= title + 36.0 + 36.0 { title } else { 0.0 }, tools: 36.0, search: 0.0, compact: true, alone: false }
     }
     if s.finding { return ListBar { lock, title: 0.0, tools: 0.0, search: std.num.max(room - 12.0, 80.0), compact: false, alone: true } }
-    let spare = room - title - 48.0 - full - 6.0
+    let spare = room - title - 48.0 - full - TOOL_TRAIL
     if spare >= 150.0 {
         let cap: f32 = if s.items.files || !filter { 325.0 } else { 301.0 }
         return ListBar { lock, title, tools: full, search: std.num.min(spare, cap), compact: false, alone: false }
@@ -115,8 +130,18 @@ fn App.center_search(s: App) -> bool {
     s.screen == .Unlocked && s.finding && s.fields[SEARCH].value.is_empty() && s.path.is_empty() && s.sheet == .None
 }
 
+const PHONE_SEARCH_SIDE: f32 = 28.0
+
+// Keep the native backing and the opening in Metal in agreement. If
+// the keyboard leaves less space than the fixed rows, retain the fill.
+fn App.dock_glass(s: App) -> bool {
+    s.iphone_list() && s.path.is_empty() && !s.center_search() &&
+        s.w >= 2.0 * PHONE_SEARCH_SIDE + 104.0 &&
+        s.h >= s.bar_high() + s.foot_high() + s.search_high()
+}
+
 fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
-    v.col("list", ui.Box { style: arrival(mut v), w: .Fill, h: .Fill }) { mut v =>
+    v.col("list", ui.Box { style: arrival(mut v, !native), w: .Fill, h: .Fill }) { mut v =>
         // Keep the same field ID and editor while it moves, including when
         // the keyboard resizes the safe area. Typing restores the results.
         if s.center_search() {
@@ -132,7 +157,7 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
         let tight = phone || s.w < 400.0
         let bar = list_bar(s, mut v)
         let filter = s.shown.filter && s.sort != list_model.RETIRED
-        v.row("top", ui.Box { h: .Fixed { pt: 52.0 }, gap: if phone { 12.0 } else { bar_gap(s, native, bar.compact) }, align: .Center, pad: ui.Insets { left: if phone { 20.0 } else { s.bar_left() }, top: 0.0, right: if phone { 20.0 } else { 8.0 }, bottom: if phone { 8.0 } else { 0.0 } } }) { mut v =>
+        v.row("top", ui.Box { h: .Fixed { pt: 52.0 }, gap: if phone { 12.0 } else { bar_gap(s, native, bar.compact) }, align: .Center, pad: ui.Insets { left: if phone { 20.0 } else { s.bar_left() }, top: 0.0, right: if phone { 20.0 } else { LIST_TRAIL }, bottom: if phone { 8.0 } else { 0.0 } } }) { mut v =>
             lock_button(s, mut v, tight, c, native, bar.lock)
             if s.finding && s.bottom_search() { return }
             if bar.alone { search_field(s, mut v, bar.search, c, native); return }
@@ -142,7 +167,7 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
             }
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
             if bar.compact {
-                bar_button(s, mut v, "more", s.t("More"), "chevron.right.2", app.look.plain(s.dark, c.raised, 0.51), c, .Menu { which: MENU_MORE }, true, true, native)
+                bar_button(s, mut v, "more", s.t("More"), "chevron.right.2", app.look.plain(s.dark, c.raised, 0.51), c, .Menu { which: MENU_MORE }, true, true, native, bar.tools)
                 menu_hears(s, mut v, MENU_MORE)
             } else {
                 list_tools(s, mut v, c, native, filter, bar.tools)
@@ -150,7 +175,7 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
             if s.bottom_search() { return }
             if bar.search == 36.0 { bar_button(s, mut v, "find", s.t("Search"), "magnifyingglass", app.look.plain(s.dark, c.raised, 0.68), c, .Find, false, true, native) } else { search_field(s, mut v, bar.search, c, native) }
         }
-        v.stack("mid", ui.Box.fill()) { mut v =>
+        v.stack("mid", ui.Box { style: arrival(mut v, native), w: .Fill, h: .Fill }) { mut v =>
             v.col("in", ui.Box.fill()) { mut v =>
                 if s.sharing.with_me_on || s.items.files {
                     // These have a list of their own under it.
@@ -176,9 +201,10 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
         }
         if phone { list_status(s, mut v, c) }
         if s.bottom_search() {
-            let side = if phone { 28.0f32 } else { 12.0 }
-            v.row("bottom", ui.Box { style: v.style(ui.Style { bg: if phone { .Some(app.look.dock(c)) } else { .None } }), h: .Fixed { pt: s.search_high() }, align: .Center, pad: ui.Insets.xy(side, 0.0) }) { mut v =>
-                search_field(s, mut v, s.w - 2.0 * side, c, false)
+            let side = if phone { PHONE_SEARCH_SIDE } else { 12.0 }
+            let glass = native && s.dock_glass()
+            v.row("bottom", ui.Box { style: v.style(ui.Style { bg: if phone && !glass { .Some(app.look.dock(c)) } else { .None } }), h: .Fixed { pt: s.search_high() }, align: .Center, pad: ui.Insets.xy(side, 0.0) }) { mut v =>
+                search_field(s, mut v, s.w - 2.0 * side, c, glass)
             }
         }
         if !phone { list_status(s, mut v, c) }
@@ -244,7 +270,7 @@ fn search_field(s: App, mut v: ui.View<Msg>, wide: f32, c: app.look.Ink, native:
     let high: f32 = if center { 58.0 } else if s.iphone_list() { 48.0 } else { 36.0 }
     let target: f32 = if s.words.os == .Ios { 44.0 } else { 48.0 }
     let round = v.style(ui.Style { pad: ui.Insets { left: if s.iphone_list() { 18.0 } else { 10.0 }, top: 0.0, right: if phone && (!empty || s.finding) { 0.0 } else { 10.0 }, bottom: 0.0 }, bg: .Some(if native { ui.Color.clear() } else if s.iphone_list() && !center { app.look.plain(s.dark, app.look.dock(c), 0.045) } else if s.finding && !s.dark { app.look.plain(false, c.raised, 0.016) } else { c.raised }), ..bar_style(c, native) })
-    v.stack("find", ui.Box { style: v.style(ui.Style { animate: true }), w: .Fixed { pt: wide }, h: .Fixed { pt: high } }) { mut v => v.row("in", ui.Box { style: round, w: .Fill, h: .Fill, align: .Center }) { mut v =>
+    v.stack("find", ui.Box { style: search_motion(mut v, native), w: .Fixed { pt: wide }, h: .Fixed { pt: high } }) { mut v => v.row("in", ui.Box { style: round, w: .Fill, h: .Fill, align: .Center }) { mut v =>
         app.look.symbol(mut v, "sign", "magnifyingglass", if s.iphone_list() { 16.0 } else { app.look.BODY }, app.look.plain(s.dark, c.raised, if s.dark { 0.55 } else { 0.5 }))
         v.on_click(.Find)
         v.no_tab_stop()
@@ -278,6 +304,8 @@ fn draw_plus(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             let st = v.style(ui.Style { corners: .Circle, bg: .Some(c.primary), color: .Some(ui.Color.clear()), shadow_blur: 12.0, shadow_dy: 3.0, shadow_alpha: 0.46, hover_bg: .Some(c.primary), pressed_bg: .Some(c.primary.with_alpha(0.55)), press: ui.Press { scale: 0.95, opacity: 1.0 } })
             v.button_box("do", s.t("Add"), .Fill, .Fill, st, .Menu { which: MENU_ADD })
             v.describe_role(.PopUpButton)
+            let keys = list_keys(s, v.last_id(), MENU_ADD)
+            for (key, m) in move keys { v.on_key(key, ui.Mods {}, move m) }
             menu_hears(s, mut v, MENU_ADD, false, 0, false)
             v.row("face", ui.Box { style: app.look.face_of(mut v), h: .Fill, align: .Center, justify: .Center, pad: ui.Insets { left: 1.0, top: 2.0, right: 0.0, bottom: 0.0 } }) { mut v => app.look.symbol_as(mut v, "s", "plus", if s.iphone_list() { 20.0 } else { 16.0 }, 2u8, c.on_primary) }
         }
@@ -379,8 +407,26 @@ fn draw_lines(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 @derive(Copy, Eq) pub enum Hop { Up, Down, PageUp, PageDown, First, Last }
 const KEYS: [(ui.KeyIn, Hop); 6] = [(.Up, .Up), (.Down, .Down), (.PageUp, .PageUp), (.PageDown, .PageDown), (.Home, .First), (.End, .Last)]
 
+// The list reuses its slots after a refill. On a phone the original
+// entry must still own the press when the long-press timer fires.
+fn entry_press(id: str) -> str { "entry-$id" }
+
+fn list_press(os: app.os.Os, of: Option<RowOf>) -> str {
+    if os.phone() && of is .Some(owner) && owner is .Entry { id, site } {
+        if site is .Some(at) { return "account-${at.bits}-$id" }
+        return entry_press(id)
+    }
+    "do"
+}
+
 /// Where line `i` of the list is pressed.
-fn App.row_id(s: App, i: u64) -> ui.Id { s.base().child("list").child("mid").child("in").child("lines").child("rows").index(i).child("do") }
+fn App.row_id(s: App, i: u64) -> ui.Id {
+    let slot = s.base().child("list").child("mid").child("in").child("lines").child("rows").index(i)
+    if s.words.os.phone() && i < s.lines.len() && s.lines[i] is .Entry { row, .. } && row < s.open.contents.entries.len() {
+        return slot.child(entry_press(s.open.contents.entries[row].id))
+    }
+    slot.child("do")
+}
 
 /// The line a key goes to: headings, notes and the letters are passed over. Where there is none, `from` itself.
 fn App.row_after(s: App, from: u64, to: Hop) -> u64 {
@@ -422,7 +468,7 @@ fn pressed_row(mut v: ui.View<Msg>, i: u64, of_list: bool, said: str, help: str,
             if !e.last { v.col("rule", ui.Box { h: .Fill, justify: .End, pad: ui.Insets.xy(if app.this_os.OS == .Ios { 20.0 } else { 10.0 }, 0.0) }) { mut v => v.rect("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.rule) }), h: .Fixed { pt: 1.0 } }) } }
         }
         let st = v.style(ui.Style { corners: if e.boxed { .Squircle } else { .Rounded }, radii: .Some(round), bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(app.look.row_press(c)) })
-        v.button_box("do", said, .Fill, .Fill, st, move msg)
+        v.button_box(list_press(os, of), said, .Fill, .Fill, st, move msg)
         v.describe_help(help)
         if of_list { for (key, to) in KEYS { v.on_key(key, ui.Mods {}, .Row { from: i, to }) } }
         if of is .Some(x) { row_commands(mut v, os, x, 60.0, 160.0) }
@@ -431,7 +477,9 @@ fn pressed_row(mut v: ui.View<Msg>, i: u64, of_list: bool, said: str, help: str,
             if e.boxed { app.look.go(mut v, c) }
         }
     }
-    if of is .Some(x) { row_hears(mut v, x, .None); return }
+    let list_wheel = wheel_to_list(os, of_list)
+    if of is .Some(x) { row_hears(mut v, x, .None, list_wheel); return }
+    if !list_wheel { return }
     v.on_input { move e => match e.kind { .Wheel { dy, .. } => ui.Reply.Send(.Wheel { dy }), _ => ui.Reply.Pass } }
     v.no_tab_stop()
 }
@@ -595,9 +643,15 @@ fn App.position_menu(mut s: App, x: f32, y: f32) {
     s.touch_y = y - s.top_inset()
 }
 
-fn App.row_accessible(s: App) -> bool {
+fn App.row_accessible(s: App, menu_open: bool = false) -> bool {
     s.screen == .Unlocked && s.path.is_empty() && s.sheet == .None && s.menu == 0 &&
-        s.items.rows.menu.is_none() && s.items.eye.sheet().is_none() && !s.asked_over()
+        s.items.rows.menu.is_some() == menu_open && s.items.eye.sheet().is_none() && !s.asked_over()
+}
+
+// Android keeps touch and reader menus independent of keyboard focus.
+fn App.row_keys(s: App) -> bool {
+    s.words.os.desktop() || (s.words.os == .Android && !s.items.rows.back.is_none() &&
+        s.items.rows.menu.is_some() && !s.row_menu_blocked())
 }
 
 /// A held row's menu, the places of "Move to" in the menu itself under its name.
@@ -616,6 +670,106 @@ fn row_enabled(all: Vec<Choice>, n: u64, name: str) -> bool {
     n < all.len() && all[n].on && all[n].msg.is_some() && all[n].name == name
 }
 
+// Keyboard menus belong to the visible unlocked list or an open note. The locked Get
+// screen has a separate Add control. Show can disappear after a filter.
+fn App.list_menu_ready(s: App, which: u8) -> bool {
+    if form_picker(which) {
+        return !s.list_picker.is_none() && s.list_picker == s.picker_owner(which, s.choosing)
+    }
+    if !s.words.os.desktop() || !s.window || s.screen != .Unlocked || !s.open.there() ||
+        s.big || s.sharing.with_me_on ||
+        s.sheet != .None || s.items.rows.menu.is_some() || s.items.eye.sheet().is_some() ||
+        s.asked_over() || s.in_flow() || !s.no_panel() { return false }
+    if which == MENU_NOTE {
+        let .Of { at } = s.note_page() else { return false }
+        return s.items.note.on() && s.items.note.id == s.open.contents.entries[at].id &&
+            (s.menu != MENU_NOTE || s.list_back == s.note_more_id())
+    }
+    if !s.path.is_empty() || s.finding { return false }
+    match which {
+        MENU_ADD | MENU_MORE => true
+        MENU_SORT => !s.items.files
+        MENU_KIND | MENU_WAYS => !s.items.files && s.shown.filter && s.sort != list_model.RETIRED
+        _ => false
+    }
+}
+
+// The window can change width while a keyboard menu is open. Return
+// to the control drawn now, using the same measured layout as the list.
+fn list_menu_back(s: App, mut v: ui.View<Msg>) -> ui.Id {
+    if s.menu == MENU_NOTE { return s.list_back }
+    let bar = list_bar(s, mut v)
+    if bar.alone { return ui.Id.none() }
+    let top = s.base().child("list").child("top")
+    if bar.compact { return top.child("more").child("do") }
+    let key = if s.items.files { "settings" }
+        else if s.menu == MENU_KIND || s.menu == MENU_WAYS { "kind" } else { "sort" }
+    top.child("set").child("tools").child(key).child("do")
+}
+
+fn App.list_choice_id(s: App, x: Choice) -> ui.Id {
+    let id = s.base().child("menu").child("place").child("items").child("all").child(x.key)
+    if x.sign.is_empty() { id } else { id.child("do") }
+}
+
+fn App.focus_list_choice(s: App, mut c: ui.Cmds<Msg>) {
+    let all = menu_choices(s)
+    if form_picker(s.menu) {
+        for x in all {
+            if x.on && x.ticked && x.msg.is_some() { c.focus(s.list_choice_id(x)); return }
+        }
+    }
+    for x in all {
+        if x.on && x.msg.is_some() { c.focus(s.list_choice_id(x)); break }
+    }
+}
+
+fn list_choice_keys(mut v: ui.View<Msg>, n: u64, key: str, turn: u64) {
+    for (arrow, to) in KEYS {
+        if to == .PageUp || to == .PageDown { continue }
+        v.on_key(arrow, ui.Mods {}, .ListMenuFocus { n, key: key.clone(), to, turn })
+    }
+}
+
+// During a press the move destinations can reorder, or a folder
+// named like the translated root can take its slot. Give each move its
+// own target before RowPicked checks the dispatched action again.
+fn row_choice_press(keyed: bool, i: u64, action: Option<Msg>) -> str {
+    if keyed && action is .Some(m) && m is .Items { msg: .MoveTo { id, folder, .. } } {
+        return "h$i-to-${id.len()}-$id-$folder"
+    }
+    if keyed && action is .Some(m) && m is .Items { msg: .MoveFolder { request } } {
+        return "h$i-folder-${request.opening}-${request.revision}-${request.version}-${request.path.len()}-${request.path}-${request.parent}"
+    }
+    "h$i"
+}
+
+fn App.row_choice_id(s: App, i: u64, action: Option<Msg> = .None) -> ui.Id {
+    let key = row_choice_press(s.words.os.phone() || s.words.os.desktop(), i, action)
+    s.base().child("menu").child("place").child("items").child("all").child(key)
+}
+
+fn row_choice_keys(mut v: ui.View<Msg>, back: ui.Id, of: RowOf, i: u64, name: str) {
+    let origin: Option<(ui.Id, ui.Id)> = .Some((back, v.last_id()))
+    for (arrow, to) in KEYS {
+        if to == .PageUp || to == .PageDown { continue }
+        v.on_key(arrow, ui.Mods {}, .RowMenuFocus { of: of.clone(), n: i, name: name.clone(), to, origin })
+    }
+}
+
+// Keyboard navigation stays inside the row menu. "Move to" is a heading
+// and the current folder is disabled, so neither can receive focus.
+fn row_choice_after(all: Vec<Choice>, from: u64, to: Hop) -> u64 {
+    if from >= all.len() || to == .PageUp || to == .PageDown { return from }
+    let forward = to == .Down || to == .First
+    let i = if to == .First { all.len() - 1 } else if to == .Last { 0 } else { from }
+    for _ in 0..all.len() {
+        i = if forward { (i + 1) % all.len() } else if i == 0 { all.len() - 1 } else { i - 1 }
+        if all[i].on && all[i].msg.is_some() { return i }
+    }
+    from
+}
+
 // A pointer or finger near an edge needs room for both the card and its
 // padding. Coordinates are relative to the list, below any status banners.
 fn menu_anchor(x: f32, y: f32, width: f32, height: f32, wide: f32) -> (f32, f32, bool, f32) {
@@ -626,17 +780,53 @@ fn menu_anchor(x: f32, y: f32, width: f32, height: f32, wide: f32) -> (f32, f32,
     (left, at, down, std.num.max(room, 1.0))
 }
 
+// Match the toolbar's trailing layout even on keyboard opens and after a
+// resize. A prior hover position can belong to another desktop width.
+fn picker_right(s: App, mut v: ui.View<Msg>, wide: f32) -> f32 {
+    if !s.words.os.desktop() || (s.menu != MENU_SORT && s.menu != MENU_KIND) || s.items.files { return 16.0 }
+    let bar = list_bar(s, mut v)
+    if bar.compact || bar.alone { return 16.0 }
+    let tools = list_tool_sizes(s.words.os, false, s.shown.filter && s.sort != list_model.RETIRED)
+    if s.menu == MENU_KIND && tools.show == 0.0 { return 16.0 }
+    let end = LIST_TRAIL + bar.search + bar_gap(s, false, false) + TOOL_TRAIL + bar.tools
+    let left = s.w - end + if s.menu == MENU_KIND { tools.sort } else { 0.0 }
+    std.num.clamp(s.w - wide - left, 16.0, std.num.max(16.0, s.w - wide - 8.0))
+}
+
+fn menu_label_room(wide: f32, adding: bool, android: bool, choice: Choice) -> f32 {
+    let taken = if adding { 76.0f32 } else if !choice.sign.is_empty() { 104.0 } else { 60.0 }
+    // Android glyph rows have 12 points of card padding, 24 of label
+    // padding, a 28-point symbol and a 12-point gap. A trailing mark
+    // adds the two gaps around the spacer and its own measured width.
+    if android && !choice.sign.is_empty() {
+        let mark = if choice.ticked { "checkmark" } else { "chevron.right" }
+        taken = 76.0
+        if choice.ticked || !choice.more.is_empty() {
+            taken = taken + 24.0 + app.look.sign_of(mark, 11.0, 3u8).w
+        }
+    }
+    std.num.max(1.0, wide - taken)
+}
+
 /// The menus where there is no window of the system's to show them (`menu_shell`).
 fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let phone = s.words.os.phone()
+    let android = s.words.os == .Android
+    let pt = if android { std.num.min(s.system.settings_text.title, 35.0) } else { app.look.BODY }
     let held = s.items.rows.menu.is_some() && (phone || s.words.os.desktop())
     let adding = s.menu == MENU_ADD
+    let row_keys = held && s.row_keys()
+    let keyboard = !held && !s.list_back.is_none() && s.words.os.desktop() &&
+        (adding || form_picker(s.menu) || s.menu == MENU_NOTE || s.menu == MENU_MORE || s.menu == MENU_SORT || s.menu == MENU_KIND || s.menu == MENU_WAYS)
     let picker = s.menu == MENU_SORT || s.menu == MENU_KIND || s.menu == MENU_LABEL || s.menu == MENU_FACTOR || s.menu == MENU_WAYS
     if (s.real && !adding) || (s.menu == 0 && !held) { return }
+    let toolbar = keyboard && !adding
+    let back = if toolbar && !form_picker(s.menu) { list_menu_back(s, mut v) } else { s.list_back }
+    let close = if toolbar { Msg.ListMenuReturn { turn: s.list_turn, back } } else { Msg.MenuClosed }
     let shade = v.style(ui.Style { overlay: true, blocks_input: true, enter_scale: if adding { 1.0 } else { 1.02 }, bg: .Some(if adding { app.look.mixed(c.surface, c.primary, 0.055) } else { c.surface.with_alpha(0.82) }) })
     v.stack("menu", ui.Box { style: shade, w: .Fill, h: .Fill }) { mut v =>
         v.rect("away", ui.Box.fill())
-        v.on_click(.MenuClosed)
+        v.on_click(close.clone())
         v.decorative()
         let wide = std.num.min(if s.menu == MENU_WAYS { 320.0f32 } else if adding { if phone { 324.0 } else { 300.0 } } else if picker { 296.0 } else { 240.0 }, std.num.max(1.0, s.w - 16.0))
         let (x, y) = if phone { (s.touch_x, s.touch_y) } else { (s.items.rows.x, s.items.rows.y - s.top_inset()) }
@@ -646,27 +836,35 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         let align = if adding { ui.Align.Center } else if anchored { ui.Align.Start } else { ui.Align.End }
         let justify = if adding { ui.Justify.Center } else if anchored && !down { ui.Justify.End } else { ui.Justify.Start }
         let pad = if adding { ui.Insets.all(8.0) }
-            else if !anchored { ui.Insets { left: 0.0, top: 48.0, right: 16.0, bottom: 0.0 } }
+            else if !anchored { ui.Insets { left: 0.0, top: 48.0, right: picker_right(s, mut v, wide), bottom: 0.0 } }
             else if down { ui.Insets { left, top: at + 16.0, right: 0.0, bottom: 0.0 } }
             else { ui.Insets { left, top: 0.0, right: 0.0, bottom: s.h - at + 16.0 } }
         v.col("place", ui.Box { h: .Fill, align, justify, pad }) { mut v =>
             let st = v.style(ui.Style { overlay: true, bg: .Some(c.card), radius: if adding { 22.0 } else { 10.0 }, border_w: 1.0, border: .Some(c.line), pad: ui.Insets.all(6.0) })
             v.col("items", ui.Box { style: st, w: .Fixed { pt: wide } }) { mut v =>
-                v.key(.Escape, ui.Mods {}, .MenuClosed)
+                v.key(.Escape, ui.Mods {}, close.clone())
                 let all = if held { row_flat(s) } else { menu_choices(s) }
                 v.scroll("all", ui.Box { h: .Hug, max_h: std.num.max(room, 1.0) }) { mut v =>
                     for i in 0..all.len() {
                         let x = all[i]
                         if x.apart { app.look.rule(mut v, "r$i", c) }
-                        let key = if held { "h$i" } else { x.key.clone() }
-                        let name = app.look.fit(mut v, x.name, app.look.font(app.look.BODY, ui.FACE_REGULAR), std.num.max(1.0, wide - (if adding { 76.0 } else if !x.sign.is_empty() { 104.0 } else { 60.0 })))
+                        let key = if held { row_choice_press(true, i, x.msg) } else { x.key.clone() }
+                        let name = app.look.fit(mut v, x.name, app.look.font(pt, ui.FACE_REGULAR), menu_label_room(wide, adding, android, x))
                         if x.on && x.msg is .Some(m) {
-                            let action = if held && s.items.rows.menu is .Some(of) { Msg.RowPicked { of: of.clone(), n: i, name: x.name.clone() } } else { m.clone() }
+                            let action = if held && s.items.rows.menu is .Some(of) { Msg.RowPicked { of: of.clone(), n: i, name: x.name.clone(), origin: if !phone || m is .Items { msg: .MoveFolder { .. } } { .Some(v.scope_id().child(key)) } else { .None } } }
+                                else if keyboard { Msg.ListMenuPick { n: i, key: key.clone(), turn: s.list_turn, back } }
+                                else { m.clone() }
                             if !x.sign.is_empty() {
                                 let high: f32 = if adding { if phone { 50.0 } else { 40.0 } } else if phone { 48.0 } else { 32.0 }
-                                symbol_menu_row(mut v, key, x, name, high, c, move action)
-                            } else { menu_item(mut v, key, name, x.ticked, c, move action, if phone { 48.0 } else { 28.0 }) }
-                        } else { app.look.say(mut v, key, name, app.look.BODY, ui.FACE_REGULAR, c.dim) }
+                                symbol_menu_row(mut v, key, x, name, high, c, move action, keyboard, i, s.list_turn, pt)
+                            } else {
+                                menu_item(mut v, key, name, x.ticked, c, move action, if phone { 48.0 } else { 28.0 }, if android { pt } else { 0.0 })
+                                if keyboard { list_choice_keys(mut v, i, key, s.list_turn) }
+                            }
+                            if row_keys && s.items.rows.menu is .Some(of) {
+                                row_choice_keys(mut v, s.items.rows.back, of, i, x.name)
+                            }
+                        } else { app.look.say(mut v, key, name, pt, ui.FACE_REGULAR, c.dim) }
                         // Fitting only changes the displayed text. Keep the complete
                         // menu item or heading for assistive technology.
                         if name != x.name { v.describe_name(x.name) }
@@ -677,27 +875,32 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     }
 }
 
-fn menu_item(mut v: ui.View<Msg>, key: str, name: str, on: bool, c: app.look.Ink, move msg: Msg, height: f32 = 28.0) {
-    let st = v.style(ui.Style { radius: 6.0, bg: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.14)), color: .Some(if on { c.primary } else { c.word }), pad: ui.Insets.xy(10.0, 6.0) })
-    v.button_box(key, name, .Fill, .Fixed { pt: height }, st, move msg)
+fn menu_item(mut v: ui.View<Msg>, key: str, name: str, on: bool, c: app.look.Ink, move msg: Msg, height: f32 = 28.0, android_pt: f32 = 0.0) {
+    let style = ui.Style { radius: 6.0, bg: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.14)), color: .Some(if on { c.primary } else { c.word }), pad: ui.Insets.xy(10.0, 6.0) }
+    if android_pt > 0.0 {
+        style.font = app.look.font(android_pt, ui.FACE_REGULAR)
+        style.pad = ui.Insets.xy(10.0, (height - app.look.line_of(android_pt)) / 2.0)
+    }
+    v.button_box(key, name, .Fill, .Fixed { pt: height }, v.style(style), move msg)
     v.describe_role(.MenuItem)
     if on { v.describe(ui.SELECTABLE | ui.SELECTED, "") }
 }
 
 /// Keep one full-width menu target. The glyph and visible label are decorative.
-fn symbol_menu_row(mut v: ui.View<Msg>, key: str, x: Choice, fitted: str, height: f32, c: app.look.Ink, move action: Msg) {
+fn symbol_menu_row(mut v: ui.View<Msg>, key: str, x: Choice, fitted: str, height: f32, c: app.look.Ink, move action: Msg, keyboard: bool, n: u64, turn: u64, pt: f32) {
     v.stack(key, ui.Box { w: .Fill, h: .Fixed { pt: height } }) { mut v =>
         let st = v.style(ui.Style { radius: 12.0, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.10)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
         v.button_box("do", fitted, .Fill, .Fill, st, move action)
         v.describe_role(.MenuItem)
         v.describe_name(x.name)
+        if keyboard { list_choice_keys(mut v, n, key, turn) }
         if x.ticked { v.describe(ui.SELECTABLE | ui.SELECTED, "") }
         v.row("label", ui.Box { w: .Fill, h: .Fill, align: .Center, gap: 12.0, pad: ui.Insets.xy(12.0, 0.0) }) { mut v =>
             v.decorative()
             v.row("glyph", ui.Box { w: .Fixed { pt: 28.0 }, h: .Fill, align: .Center, justify: .Center }) { mut v =>
                 app.look.symbol(mut v, "icon", x.sign, 15.0, c.primary)
             }
-            app.look.say(mut v, "text", fitted, app.look.BODY, ui.FACE_REGULAR, c.word)
+            app.look.say(mut v, "text", fitted, pt, ui.FACE_REGULAR, c.word)
             v.decorative()
             if x.ticked || !x.more.is_empty() {
                 v.spacer("gap", .Fill, .Fixed { pt: 1.0 })

@@ -1,0 +1,41 @@
+namespace app
+
+struct MoveSample { name: str, selected: Vec<u64> = [] }
+
+fn move_sample(s: MoveSample, mut v: ui.View<u64>) {
+    let tint = ui.Color.clear()
+    v.col("body", ui.Box { w: .Fill }) { mut v =>
+        ios_move_row(mut v, "", "Files", true, tint, 1)
+        ios_move_row(mut v, "old", "Current", false, tint, 2)
+        ios_move_row(mut v, s.name, s.name, true, tint, 3)
+    }
+}
+
+fn move_select(mut s: MoveSample, move m: u64, move c: ui.Cmds<u64>) -> ui.Cmds<u64> {
+    s.selected.push(m)
+    move c
+}
+
+test "iOS Move to wraps long paths and keeps distinct 44 point targets" {
+    for width in [128.0f32, 256.0, 340.0] {
+        for name in ["Annual reports/Supporting documentation and correspondence for March/Invoices", std.text.repeat("M", 72)] {
+            let s = MoveSample { name: name.clone() }
+            let scene = ui.Scene.open<u64>(64, width, 960.0)
+            let shell = ui.FakeShell {}
+            let _ = scene.step_with(s, mut shell, ui.OutlineText {}, move_sample)
+            let bottom = 0.0f32
+            for path in ["", "old", name.clone()] {
+                let id = ui.key("body").child("move-$path").child("to")
+                let rect = scene.rect_of(id) ?? ui.Rect.zero()
+                assert rect.w >= width - 0.01 && rect.x >= 0.0 && rect.x + rect.w <= width + 0.01
+                assert rect.h >= 44.0 && rect.y >= bottom
+                if path == name { assert rect.h > 44.0 }
+                bottom = rect.y + rect.h
+                let (x, y) = (rect.x + rect.w - 1.0, bottom - 1.0)
+                scene.input_with(mut s, .Down { x, y }, move_sample, move_select)
+                scene.input_with(mut s, .Up { x, y }, move_sample, move_select)
+            }
+            assert s.selected == [1u64, 3]
+        }
+    }
+}

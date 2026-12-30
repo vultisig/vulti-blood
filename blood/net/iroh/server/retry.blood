@@ -36,12 +36,17 @@ pub fn SyncRetries.open(registry: u64, round: u64, local: bool, now_ms: u64) -> 
     SyncRetries { registry, round, slots: [], now: now_ms, cadence: now_ms, period: if local { 1000 } else { 0 } }
 }
 
-priv fn SyncRetries.advance(mut r: SyncRetries, now_ms: u64) {
+priv const HURRY_MS: u64 = 5000
+
+priv fn dial_limit(target: SyncTarget) -> u64 {
+    if target is .Device { .. } { 10_000u64 } else { 6000u64 }
+}
+
+fn SyncRetries.advance(mut r: SyncRetries, now_ms: u64) {
     r.now = std.num.max(r.now, now_ms)
     for slot in mut r.slots {
         if !(slot.phase is .Trying) { continue }
-        let timeout = if slot.target is .Device { .. } { 10_000u64 } else { 6000u64 }
-        if r.now - slot.since >= timeout {
+        if r.now - slot.since >= dial_limit(slot.target) {
             slot.phase = .Failed
             slot.since = r.now
             slot.delay = .Some(5000)
@@ -94,7 +99,7 @@ pub fn SyncRetries.update(mut r: SyncRetries, round: u64, local: bool, targets: 
 pub fn SyncRetries.poll(mut r: SyncRetries, now_ms: u64, hurry: bool) -> Option<SyncAttempt> {
     r.advance(now_ms)
     let regular = r.now - r.cadence >= r.period
-    let urgent = hurry && (r.hurried.is_none() || r.now - (r.hurried ?? r.now) >= 5000)
+    let urgent = hurry && (r.hurried.is_none() || r.now - (r.hurried ?? r.now) >= HURRY_MS)
     if regular { r.cadence = r.now; r.period = 60_000 }
     if urgent { r.hurried = .Some(r.now) }
     if regular || urgent {
@@ -103,7 +108,12 @@ pub fn SyncRetries.poll(mut r: SyncRetries, now_ms: u64, hurry: bool) -> Option<
         }
     }
     if r.issued == std.u64.MAX { return .None }
-    for s in mut r.slots {
+    // A full guest window can span another hurry or regular round.
+    // Pick the least recently issued eligible target, keeping input
+    // order for ties. A retry cannot jump ahead of a queued first dial.
+    let selected: Option<u64> = .None
+    for i in 0..r.slots.len() {
+        let s = r.slots[i]
         if !s.wanted || s.phase is .Trying || s.phase is .Active { continue }
         if s.target is .Device { .. } {
             if !s.queued { continue }
@@ -111,14 +121,16 @@ pub fn SyncRetries.poll(mut r: SyncRetries, now_ms: u64, hurry: bool) -> Option<
             let .Some(delay) = s.delay else { continue }
             if r.now - s.since < delay { continue }
         }
-        r.issued += 1
-        s.serial = r.issued
-        s.phase = .Trying
-        s.queued = false
-        s.since = r.now
-        return .Some(SyncAttempt { target: s.target, registry: r.registry, serial: s.serial })
+        if selected is .Some(at) && r.slots[at].serial <= s.serial { continue }
+        selected = .Some(i)
     }
-    .None
+    let .Some(index) = selected else { return .None }
+    r.issued += 1
+    r.slots[index].serial = r.issued
+    r.slots[index].phase = .Trying
+    r.slots[index].queued = false
+    r.slots[index].since = r.now
+    .Some(SyncAttempt { target: r.slots[index].target, registry: r.registry, serial: r.issued })
 }
 
 /// Owners cancel outstanding dials when their token is no longer current.
@@ -191,4 +203,38 @@ pub fn SyncRetries.retire(mut r: SyncRetries, mut leaving: Departing, now_ms: u6
         return true
     }
     false
+}
+
+/// Include pending attempts and active sessions awaiting retirement.
+fn SyncRetries.room(r: SyncRetries, limit: u64) -> bool {
+    let busy = 0u64
+    for s in r.slots {
+        if s.phase is .Trying || s.phase is .Active { busy += 1 }
+    }
+    busy < limit
+}
+
+fn SyncRetries.issued_here(r: SyncRetries, attempt: SyncAttempt) -> bool {
+    attempt.registry == r.registry && attempt.serial > 0 && attempt.serial <= r.issued
+}
+
+/// Only numbered devices are eligible in SyncGuest. A full window
+/// blocks new dials but must still wake for pending attempts to expire.
+fn SyncRetries.device_wait_ms(r: SyncRetries, now: u64, limit: u64, hurry: bool) -> u64 {
+    let room = r.room(limit) && r.issued < std.u64.MAX
+    let wait = std.u64.MAX
+    for s in r.slots {
+        if s.phase is .Trying {
+            wait = std.num.min(wait, dial_limit(s.target).saturating_sub(now.saturating_sub(s.since)))
+            continue
+        }
+        if !room || !s.wanted || s.phase is .Active { continue }
+        if s.queued { return 0 }
+        wait = std.num.min(wait, r.period.saturating_sub(now.saturating_sub(r.cadence)))
+        if hurry {
+            let .Some(last) = r.hurried else { return 0 }
+            wait = std.num.min(wait, HURRY_MS.saturating_sub(now.saturating_sub(last)))
+        }
+    }
+    wait
 }

@@ -16,6 +16,6 @@ cp -R "$root/blood/mlkem" "$dir/blood/"
 # from the same fork revision as the compiler, without a Git mirror.
 git -C "$compiler" archive f81cf33ecc0d7737615fbbd2ed188653fbaedafd pkg/verify | tar -x -C "$dir"
 cd "$dir"
-sed -i 's#name: "verify", source: .Blood#name: "verify", source: .Path { path: "../../../../pkg/verify" }#' blood/net/iroh/quic/package.blood
+sed -i.bak 's#name: "verify", source: .Blood#name: "verify", source: .Path { path: "../../../../pkg/verify" }#' blood/net/iroh/quic/package.blood
 printf 'Workspace { toolchain: "0.0.25", members: ["blood/net/iroh/node", "blood/net/iroh/stream", "blood/net/iroh/datagram", "blood/net/iroh/server", "blood/net/iroh/quic", "blood/net/tls", "blood/mlkem", "pkg/verify"] }\n' >workspace.blood
 blood check blood/net/iroh/server/ --all-errors </dev/null

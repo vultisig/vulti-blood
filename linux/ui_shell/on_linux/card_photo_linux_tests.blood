@@ -1,0 +1,15 @@
+namespace app.host_linux
+
+test "Linux card attachments reject non-images before requesting a thumbnail" {
+    let ask = ui_shell.panel.Ask { kind: .Image, check_image: true }
+    assert picked_file(ask, "empty.png", []) is .Failed
+    assert picked_file(ask, "fake.png", b"not a picture".to_vec()) is .Failed
+    assert picked_file(ask, "short.png", [137,80,78,71]) is .Failed
+    assert picked_file(ask, "large", b"P6\n100000 100000\n255\nABC".to_vec()) is .Failed
+    let picture = b"P6\n1 1\n255\nABC".to_vec()
+    let .File { path, bytes } = picked_file(ask, "test", picture.clone()) else { assert false; return }
+    assert path == "test" && picture == bytes
+    // All other callers retain their own size and format checks.
+    assert picked_file(ui_shell.panel.Ask { kind: .Image }, "other", [7]) is .File { .. }
+    assert picked_file(ui_shell.panel.Ask {}, "other", [7]) is .File { .. }
+}

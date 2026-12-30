@@ -1,0 +1,21 @@
+K2 direct-lib [pCIC]: 12 target(s), 471 linked fn(s) (admit=2084ms select=9ms inspect=413ms link=114ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+PROVED vproof.blood_admit [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=70790 taint=public time=450215us
+PROVED vproof.blood_batch [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=64899 taint=public time=361220us
+PROVED vproof.blood_listing [pCIC total]: goals=5/5 paths=5 traps=0 safety=0 steps=95582 taint=public time=723897us
+PROVED vproof.blood_promote [pCIC total]: goals=29/29 paths=29 traps=0 safety=0 steps=200454 taint=public time=1025403us
+PROVED vproof.rust_admit [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=70790 taint=public time=436687us
+PROVED vproof.rust_batch [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=64899 taint=public time=358950us
+PROVED vproof.rust_listing [pCIC total]: goals=13/13 paths=13 traps=0 safety=0 steps=224784 taint=public time=1523341us
+PROVED vproof.rust_promote [pCIC total]: goals=9/9 paths=9 traps=0 safety=0 steps=196058 taint=public time=945197us
+PROVED vproof.same_admit [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=31635 taint=public time=153992us
+PROVED vproof.same_batch [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=24803 taint=public time=121010us
+PROVED vproof.same_listing [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=27845 taint=public time=141678us
+PROVED vproof.same_promote [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=39066 taint=public time=216834us
+MODULAR_CLOSURE ok (8 callee edge(s), all proved in this run)
+BOUNDARY ok=true headlines=96 spec_consts=36 contract_consts=96 axioms=[Classical.choice, Quot.sound, propext] time=9ms
+VC_LOCK root=13e7f77ef4f66d973ee31aa081947ca053c4034d7eb42c738047e74f33d485b7 receipts=84 theorems=0 prove_total=9883ms
+SPEC_LOCK root=fded811dabcff8188f75a8f5a7a0582613abbeaa352e5fefa8e9fa18cf865a59 spec_consts=36
+  wrote spec lock -> backup_validate.spec.lock
+  wrote .bproof (1545085 B) -> backup_validate.bproof

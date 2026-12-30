@@ -1,0 +1,7 @@
+rustc 1.100.0 (0ef1bc386 2026-11-09)
+Rust passphrase_bytes verified for 1112064 scalars in each of three positions
+Whitespace: 9 10 11 12 13 32 133 160 5760 8192 8193 8194 8195 8196 8197 8198 8199 8200 8201 8202 8232 8233 8239 8287 12288
+Threshold data SHA-256 51f017814742669c0dfb375b9fb800a820192a1fb1828c0bd0b8bd560a4d7ec9
+ok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0
+
+Blood and Rust agree for all 3336192 inputs

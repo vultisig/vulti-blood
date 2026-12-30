@@ -2,9 +2,16 @@
 // Photo with the computer's camera (`startPhoto`, `takePhoto`), from + where the files are.
 namespace app
 
+// Scan has no text field. An explicit Paste command belongs to the visible
+// scanner only, including when it reaches the host after the next frame.
+fn App.can_paste_code(s: App) -> bool {
+    s.screen == .Scanning && !s.is_reading() && (!s.words.os.desktop() ||
+        (s.window && !s.big && s.sheet == .None && s.menu == 0 && !s.asked_over() && s.no_panel()))
+}
+
 /// The code's text, or a picture of it. A picture goes the way of one that was chosen: with no code in it an emergency key is looked for.
 fn paste_code(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link, app.host.Host, key_shares.Vc } fails { app.call.Fault } {
-    if s.screen != .Scanning || s.is_reading() { return }
+    if !s.can_paste_code() { return }
     match move app.host.Host.now(.Pasted { window: s.items.eye.window }) {
         .Text { text } => {
             let t = move text
@@ -18,7 +25,17 @@ fn paste_code(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Lin
     }
 }
 
+// The Files Add row dispatches directly. A choice may also arrive after
+// dismissal, but it must not replace a newer menu, page or form.
+fn App.desktop_photo_ready(s: App) -> bool {
+    s.window && s.screen == .Unlocked && s.path.is_empty() && s.sheet == .None &&
+        s.items.files && !s.sharing.with_me_on && !s.finding && !s.big &&
+        (s.menu == 0 || s.menu == MENU_ADD) && s.items.rows.menu.is_none() &&
+        s.items.eye.to == .Nothing && !s.in_flow() && !s.asked_over() && s.no_panel()
+}
+
 fn take_photo(mut s: App) {
+    if s.words.os.desktop() && !s.desktop_photo_ready() { return }
     s.menu = 0
     // iOS owns the shutter and confirmation screen. Only an accepted
     // image enters the same processing path as a single library photo.
@@ -32,14 +49,22 @@ fn take_photo(mut s: App) {
     eye_open(mut s, .Shot)
 }
 
+// A pending click belongs to this visible sheet and this camera opening.
+fn App.shutter_ready(s: App, turn: u64) -> bool {
+    s.words.os.desktop() && s.window && s.open.there() && !s.asked_over() &&
+        s.sheet == (Sheet.Items { sheet: .TakePhoto }) && s.items.eye.to == .Shot &&
+        s.items.eye.turn == turn && s.items.eye.camera.is_some()
+}
+
 /// The picture as it is now, made plain as every photo is; then the form for one, as for a file that was chosen.
-fn shutter(mut s: App) needs { app.host.Host } fails { app.call.Fault } {
+fn shutter(mut s: App, turn: u64) needs { app.host.Host } fails { app.call.Fault } {
+    if !s.shutter_ready(turn) { return }
     let .Some(camera) = s.items.eye.camera else { return }
-    if s.items.eye.to != .Shot { return }
     let shot = move app.host.Host.now(.CameraShot { camera })
     s.close_form()
     s.sheet = .None
     if move shot is .Photo { bytes } {
+        remember_pick(mut s)
         s.items.many = false
         s.items.missed = 0
         s.items.raw = [move bytes]
@@ -48,7 +73,7 @@ fn shutter(mut s: App) needs { app.host.Host } fails { app.call.Fault } {
 }
 
 fn draw_take_photo(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    let on = s.items.eye.camera.is_some()
+    let on = s.shutter_ready(s.items.eye.turn)
     let w = std.num.min(420.0, s.sheet_wide() - 48.0)
     sheet(s, mut v, s.t("Take Photo"), 0.0, c, { mut v =>
         return_key(mut v, on, .Items { msg: .Shutter })

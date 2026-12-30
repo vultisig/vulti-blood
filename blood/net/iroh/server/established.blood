@@ -24,12 +24,20 @@ pub fn Established.open(hub: iroh_stream.Hub, b: u64, conn: u64, sid: str, host:
     .Some(Established { sid: sid.clone(), host, ticket, pump, session: move session })
 }
 
-/// Do not accept a frame twice. A rejected attempt does not consume n.
+/// None rejects the session, side or sequence before touching the queue.
+/// Only Full calls for retrying the same frame later. Queued transfers
+/// one complete copy to the writer and consumes n even if the stream
+/// subsequently fails. Never replay a partially transmitted frame.
+pub fn Established.try_send(mut s: Established, sid: str, host: bool, n: u64, frame: [u8]) -> Option<iroh_stream.FrameAdmission> {
+    if s.sid != sid || s.host != host || n != s.sent || n == std.u64.MAX { return .None }
+    let result = s.session.send(frame)
+    if result == .Queued { s.sent += 1 }
+    .Some(result)
+}
+
+/// Preserve the boolean app Link contract.
 pub fn Established.send(mut s: Established, sid: str, host: bool, n: u64, frame: [u8]) -> bool {
-    if s.sid != sid || s.host != host || n != s.sent || n == std.u64.MAX { return false }
-    if s.session.send(frame) != .Queued { return false }
-    s.sent += 1
-    true
+    s.try_send(sid, host, n, frame) == .Some(.Queued)
 }
 
 /// Observe a terminal status only after delivering earlier frames.

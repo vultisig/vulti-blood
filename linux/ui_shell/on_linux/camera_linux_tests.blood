@@ -143,3 +143,22 @@ test "contiguous 4:2:0 respects both chroma orders, row padding and shared chrom
         assert frame(uv, 4, 4, 18446744073709551615u64, .Limited709, order).is_none()
     }
 }
+
+test "Packed sRGB accepts both byte orders and ignores only row padding" {
+    let rgb: [u8] = [1,2,3, 4,5,6, 42,43, 7,8,9, 10,11,12]
+    let bgr: [u8] = [3,2,1, 6,5,4, 44,45, 9,8,7, 12,11,10]
+    let .Some(a) = move frame(rgb, 2, 2, 8, .Srgb, .Rgb24) else { assert false; return }
+    defer a.pixels.zeroize()
+    let .Some(b) = move frame(bgr, 2, 2, 8, .Srgb, .Bgr24) else { assert false; return }
+    defer b.pixels.zeroize()
+    assert a.pixels == [1u8,2,3,255, 4,5,6,255, 7,8,9,255, 10,11,12,255] && a.pixels == b.pixels
+    for order in [Order.Rgb24, .Bgr24] {
+        assert frame(rgb[0..13], 2, 2, 8, .Srgb, order).is_none()
+        assert frame(rgb, 2, 2, 5, .Srgb, order).is_none()
+        assert frame(rgb, 2, 2, 18446744073709551615u64, .Srgb, order).is_none()
+        assert frame(rgb, 2, 2, 8, .Limited709, order).is_none()
+        assert frame(rgb, 2, 2, 8, .Full601, order).is_none()
+        assert span(Format { w: 4096, h: 2160, stride: 12288, range: .Srgb, order }).is_none()
+    }
+    assert frame(rgb, 2, 2, 6, .Srgb, .Yuyv).is_none()
+}

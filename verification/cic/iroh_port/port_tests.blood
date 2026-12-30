@@ -1,0 +1,86 @@
+namespace iroh_relay
+
+priv fn tagged(tag: u8) -> Vec<u8> {
+    let payload = match tag {
+        0 => unhex("00${"07".repeat(16)}")
+        3 => unhex("0300")
+        6 => unhex("06${KEY_42}03$HELLO")
+        7 => unhex("07${KEY_42}030006$HELLO")
+        8 => unhex("08$KEY_42")
+        9 => unhex("092a2a2a2a2a2a2a2a")
+        10 => unhex("0a2a2a2a2a2a2a2a2a")
+        11 => unhex("0b")
+        12 => unhex("0c0000000a00000014")
+        13 => unhex("0d01")
+        _ => Vec.filled(1, tag)
+    }
+    served(BINARY, payload.view_of())
+}
+
+test "login responses match the extracted decisions before and after a challenge" {
+    for version in [Version.V1, Version.V2, Version.V3] {
+        for prior in [false, true] {
+            for i in 0..256u64 {
+                let c = new_client()?
+                defer c.close()
+                let (tx, events) = (std.bytes.Bytes.new(), Vec.new<Event>())
+                c.phase = .Login { version, answered: false }
+                let challenge = served(BINARY, unhex("00${"07".repeat(16)}").view_of())
+                if prior {
+                    c.receive(challenge.view_of(), mut tx, mut events)?
+                    assert sent(mut tx).len() == 1 && !c.is_up() && events.is_empty()
+                }
+                assert !c.send([1; 32], b"early", mut tx) && tx.is_empty()
+                let tag = i.to_u8()
+                let body = tagged(tag)
+                let outcome = try c.receive(body.view_of(), mut tx, mut events)
+                let action = blood_action(tag, prior)
+                assert step(if prior { 3 } else { 0 }, tag) == (if c.is_up() { 1 } else if c.phase is .Over { 2 } else { 3 })
+                assert action == rust_action(tag, prior)
+                if action == 1 {
+                    assert outcome is .Ok(_) && !c.is_up() && events.is_empty()
+                    let answer = sent(mut tx)
+                    assert answer.len() == 1 && answer[0].len() == 98
+                    let signature = answer[0].view_of()[34..98]
+                    let expected = login_text([7; 16], if version is .V3 { .Some(HERE) } else { .None })
+                    assert std.crypto.ed25519_verify_bytes(id_42(), expected, signature) is .Valid
+                    assert !c.send([1; 32], b"early", mut tx)
+                } else if action == 2 {
+                    assert outcome is .Ok(_) && c.is_up() && events.len() == 1 && tx.is_empty()
+                    assert c.send([1; 32], b"after", mut tx)
+                } else {
+                    if action == 3 { assert outcome == .Err(.Denied { why: "" }) } else { assert outcome == .Err(.BadFrame) }
+                    assert !c.is_up() && tx.is_empty() && events.is_empty()
+                    assert (try c.receive(served(BINARY, [2]).view_of(), mut tx, mut events)) == .Err(.Closed)
+                    assert !c.send([1; 32], b"late", mut tx)
+                }
+            }
+        }
+    }
+}
+
+test "established and terminal states agree with the step relation" {
+    for i in 0..256u64 {
+        let tag = i.to_u8()
+        let c = new_client()?
+        defer c.close()
+        let (tx, events) = (std.bytes.Bytes.new(), Vec.new<Event>())
+        c.phase = .Login { version: .V3, answered: false }
+        c.receive(tagged(2).view_of(), mut tx, mut events)?
+        assert c.is_up()
+        events.clear()
+        let outcome = try c.receive(tagged(tag).view_of(), mut tx, mut events)
+        if step(1, tag) == 1 {
+            assert outcome is .Ok(_) && c.is_up()
+            assert (try c.receive(tagged(2).view_of(), mut tx, mut events)) == .Err(.BadFrame)
+        } else {
+            assert outcome == .Err(.BadFrame)
+        }
+        assert c.phase is .Over && !c.is_up()
+        events.clear()
+        tx.clear()
+        assert (try c.receive(tagged(tag).view_of(), mut tx, mut events)) == .Err(.Closed)
+        assert step(2, tag) == 2 && c.phase is .Over
+        assert events.is_empty() && !c.send([1; 32], b"closed", mut tx) && tx.is_empty()
+    }
+}

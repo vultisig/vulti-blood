@@ -70,3 +70,115 @@ test "Linux accepts mixed-case local file schemes and localhost without folding 
         assert path_of(bad).is_none()
     }
 }
+
+fn shown(look: Option<Appearance>) -> Option<u64> { .Some(look?.bits()) }
+
+fn prefs(bits: u64) -> Appearance {
+    Appearance { preferred: if bits & 1 != 0 { .Some(true) } else { .None }, still: if bits & 2 != 0 { .Some(true) } else { .None } }
+}
+
+fn appearance_packet(move prefs: Vec<(str, dbus.wire.Value)>) -> dbus.wire.Message {
+    let pair: Vec<dbus.wire.Value> = [dbus.wire.text(APPEARANCE), dbus.wire.table(move prefs)]
+    dbus.wire.Message { kind: .Return, serial: 3, reply_to: 1, body: [.Array { of: "{sa{sv}}", items: [.Entry { pair: move pair }] }] }
+}
+
+test "Linux applies both portal appearance settings without clearing omitted preferences" {
+    let packet = appearance_packet([("color-scheme", .U32 { v: 1 }), ("reduced-motion", .U32 { v: 1 })])
+    let bytes = dbus.wire.pack(packet)
+    let r = dbus.wire.unpack(bytes.view_of())?
+    assert shown(settings(r, prefs(0))) == .Some(3)
+    assert shown(settings(appearance_packet([("color-scheme", .U32 { v: 2 })]), prefs(3))) == .Some(2)
+    assert shown(settings(appearance_packet([("reduced-motion", .U32 { v: 1 })]), prefs(1))) == .Some(3)
+    assert shown(settings(appearance_packet([("reduced-motion", .U32 { v: 9 })]), prefs(3))) == .Some(1)
+    assert settings(appearance_packet([("reduced-motion", .Bool { v: true })]), prefs(1)).is_none()
+    assert settings(appearance_packet([]), prefs(3)).is_none()
+}
+
+fn setting(key: str, n: u32) -> dbus.wire.Message {
+    dbus.wire.Message { kind: .Signal, serial: 4, path: PATH, interface: SETTINGS, member: "SettingChanged",
+        body: [dbus.wire.text(APPEARANCE), dbus.wire.text(key), dbus.wire.variant(.U32 { v: n })] }
+}
+
+test "Linux live changes preserve dark mode and reduced motion independently" {
+    let bytes = dbus.wire.pack(setting("reduced-motion", 1))
+    assert shown(changed(dbus.wire.unpack(bytes.view_of())?, prefs(1))) == .Some(3)
+    assert shown(changed(setting("color-scheme", 0), prefs(3))) == .Some(2)
+    assert shown(changed(setting("color-scheme", 1), prefs(2))) == .Some(3)
+    assert shown(changed(setting("reduced-motion", 0), prefs(3))) == .Some(1)
+    assert changed(setting("contrast", 1), prefs(3)).is_none()
+    let other = setting("reduced-motion", 1)
+    other.body[0] = dbus.wire.text("org.example.unrelated")
+    assert changed(other, prefs(1)).is_none()
+    let wrong = setting("color-scheme", 0)
+    wrong.kind = .Call
+    assert changed(wrong, prefs(3)).is_none()
+    assert changed(dbus.wire.Message { kind: .Signal, interface: SETTINGS, member: "SettingChanged" }, prefs(3)).is_none()
+}
+
+fn gnome_change(key: str, value: str) -> dbus.wire.Message {
+    dbus.wire.Message { kind: .Signal, serial: 5, path: PATH, interface: SETTINGS, member: "SettingChanged",
+        body: [dbus.wire.text(GNOME), dbus.wire.text(key), dbus.wire.variant(dbus.wire.text(value))] }
+}
+
+test "GTK dark theme fills in absent preferences without overriding explicit light" {
+    let standard: Vec<dbus.wire.Value> = [dbus.wire.text(APPEARANCE), dbus.wire.table([("color-scheme", .U32 { v: 2 }), ("reduced-motion", .U32 { v: 1 })])]
+    let pair: Vec<dbus.wire.Value> = [dbus.wire.text(GNOME), dbus.wire.table([("gtk-theme", dbus.wire.text("Adwaita-dark"))])]
+    let packet = dbus.wire.Message { kind: .Return, serial: 3, reply_to: 1, body: [.Array { of: "{sa{sv}}", items: [.Entry { pair: move standard }, .Entry { pair: move pair }] }] }
+    let bytes = dbus.wire.pack(packet)
+    let .Some(a) = settings(dbus.wire.unpack(bytes.view_of())?, Appearance {}) else { assert false; return }
+    assert a.bits() == 2
+    assert shown(changed(setting("color-scheme", 0), a)) == .Some(3)
+    let .Some(b) = changed(gnome_change("color-scheme", "prefer-light"), a) else { assert false; return }
+    assert shown(changed(setting("color-scheme", 0), b)) == .Some(2)
+    let .Some(c) = changed(gnome_change("color-scheme", "default"), b) else { assert false; return }
+    assert shown(changed(setting("color-scheme", 0), c)) == .Some(3)
+}
+
+test "GTK and GNOME live changes remember preferences masked by desktop settings" {
+    for theme in ["Arc-Dark", "Adwaita:dark", "Yaru_dark", "dark", "Yaru-blue-dark"] {
+        let bytes = dbus.wire.pack(gnome_change("gtk-theme", theme))
+        assert shown(changed(dbus.wire.unpack(bytes.view_of())?, Appearance {})) == .Some(1)
+    }
+    let .Some(a) = changed(gnome_change("color-scheme", "prefer-dark"), Appearance {}) else { assert false; return }
+    assert a.bits() == 1
+    let .Some(b) = changed(setting("color-scheme", 2), a) else { assert false; return }
+    assert b.bits() == 0
+    let .Some(c) = changed(gnome_change("gtk-theme", "Adwaita-dark"), b) else { assert false; return }
+    assert c.bits() == 0
+    let .Some(d) = changed(gnome_change("color-scheme", "default"), c) else { assert false; return }
+    let .Some(e) = changed(setting("color-scheme", 0), d) else { assert false; return }
+    assert e.bits() == 1
+    for theme in ["", "Adwaita", "Unknown", "Darkish", "NotDark", "light"] {
+        assert shown(changed(gnome_change("gtk-theme", theme), e)) == .Some(0)
+    }
+    assert changed(gnome_change("color-scheme", "unknown"), a).is_none()
+    assert changed(gnome_change("font-name", "dark"), a).is_none()
+    let wrong = setting("gtk-theme", 1)
+    wrong.body[0] = dbus.wire.text(GNOME)
+    assert changed(wrong, a).is_none()
+}
+
+fn gnome_animations(on: bool) -> dbus.wire.Message {
+    let m = gnome_change("enable-animations", "")
+    m.body[2] = dbus.wire.variant(.Bool { v: on })
+    m
+}
+
+test "Linux honors disabled GNOME animations without clearing a portal reduction request" {
+    let pair: Vec<dbus.wire.Value> = [dbus.wire.text(GNOME), dbus.wire.table([("enable-animations", .Bool { v: false })])]
+    let packet = dbus.wire.Message { kind: .Return, serial: 3, reply_to: 1, body: [.Array { of: "{sa{sv}}", items: [.Entry { pair: move pair }] }] }
+    let bytes = dbus.wire.pack(packet)
+    let .Some(a) = settings(dbus.wire.unpack(bytes.view_of())?, prefs(1)) else { assert false; return }
+    assert a.bits() == 3
+    assert shown(changed(gnome_animations(true), a)) == .Some(1)
+    assert changed(gnome_change("enable-animations", "false"), a).is_none()
+    let .Some(b) = changed(setting("reduced-motion", 1), a) else { assert false; return }
+    let .Some(c) = changed(gnome_animations(true), b) else { assert false; return }
+    assert c.bits() == 3
+    assert shown(changed(setting("reduced-motion", 0), c)) == .Some(1)
+    assert shown(changed(gnome_animations(false), c)) == .Some(3)
+    let .Some(d) = changed(setting("reduced-motion", 0), a) else { assert false; return }
+    assert d.bits() == 1
+    assert shown(changed(gnome_animations(false), d)) == .Some(1)
+    assert shown(changed(setting("reduced-motion", 99), d)) == .Some(3)
+}

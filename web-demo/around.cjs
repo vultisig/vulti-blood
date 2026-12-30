@@ -50,12 +50,59 @@ module.exports = ({ check, save, holdUp }) => {
       await vault(t); await save(t, 'laptop', 'cedar.example'); await until('laptop', 'cedar.example')
       await play(t, 'Close window'); await p.waitForSelector('#laptop .cover'); await shot('closed'); check('the window closes, and the vault with it', !(await dev('laptop', 'open'))); check('the phone, which nobody told anything, stays as it was', await dev('phone', 'open'))
       await p.click('#laptop .cover button'); await until('laptop', 'locked | '); check('opened again, it knows its vault', await dev('laptop', 'vault')); await unlock(t); check('with what was saved', await dev('laptop', 'entries') === 1)
-      await play(t, 'Quit'); await p.waitForSelector('#laptop .cover'); await p.click('#laptop .cover button'); await until('laptop', 'locked | '); await unlock(t); check('after Quit too', await dev('laptop', 'entries') === 1)
+      // A restart used to subtract another footer from the window each time.
+      const count = process.env.WASM ? 3 : 1
+      for (let i = 1; i <= count; i++) {
+        await play(t, 'Quit')
+        await p.click('#laptop .cover button')
+        await p.waitForSelector('#laptop .cover', { state: 'detached' })
+        await until('laptop', 'locked | ')
+        if (process.env.WASM) {
+          await until('laptop', 'Unlock')
+          const bounds = await p.evaluate(() => {
+            const d = demo.all.laptop, nodes = d.tree().nodes
+            const unlock = nodes.find(n => n.text === 'Unlock')
+            const footer = nodes.find(n => n.text === 'software key')
+            return { height: d.height, bottom: unlock && unlock.y + unlock.h, footer: footer?.y, end: footer && footer.y + footer.h }
+          })
+          check(`Unlock stays above the footer after restart ${i}`,
+            bounds.bottom <= bounds.footer && Math.abs(bounds.end - bounds.height) <= 2, JSON.stringify(bounds))
+        }
+      }
+      await unlock(t); check('after Quit too', await dev('laptop', 'entries') === 1)
     },
     /// A row's menu by the right button and by the keyboard; the decoy.
     async rows(t) {
       const { p, until, shot } = t, { go, put, sees } = more(t)
       await vault(t); await save(t, 'laptop', 'cedar.example'); await until('laptop', 'cedar.example'); await p.waitForTimeout(400)
+      if (process.env.WASM) {
+        const row = await p.evaluate(async () => {
+          const d = demo.all.laptop
+          const control = d.tree().nodes.find(n => n.role === 7 && n.text.includes('cedar.example') && !(n.flags & 8))
+          if (!control) return null
+          d.pen.focus({ preventScroll: true })
+          await d.act(control.id, true)
+          return d.focus?.id === control.id
+        })
+        check('a row can receive keyboard focus', row)
+        const quiet = await p.evaluate(() => {
+          const d = demo.all.laptop
+          return [{}, { shiftKey: true, ctrlKey: true }, { shiftKey: true, isComposing: true }].every(extra =>
+            d.pen.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', bubbles: true, cancelable: true, ...extra })))
+        })
+        check('ordinary F10, other shortcuts and composition stay with the browser', quiet)
+        await p.keyboard.press('Shift+F10')
+        await p.waitForSelector('#laptop .rowmenu', { timeout: 4000 })
+        check('Shift+F10 opens the focused row menu', (await lines(p)).join() === 'Share,Add to decoy')
+        await p.keyboard.press('Escape')
+        await p.waitForSelector('#laptop .rowmenu', { state: 'detached' })
+        check('Escape returns to input in the same device', await p.evaluate(() => document.activeElement === demo.all.laptop.pen))
+        await p.keyboard.press('ContextMenu')
+        await p.waitForSelector('#laptop .rowmenu', { timeout: 4000 })
+        check('the Menu key returns to the same row', (await lines(p)).join() === 'Share,Add to decoy')
+        await p.keyboard.press('Escape')
+        await p.waitForSelector('#laptop .rowmenu', { state: 'detached' })
+      }
       await right(t, 'laptop', 'cedar.example'); check('the right button opens a row\'s menu', (await lines(p)).join() === 'Share,Add to decoy', (await lines(p)).join(', ')); await shot('menu')
       await p.keyboard.press('Escape'); await p.waitForTimeout(400); check('Escape closes it', await p.locator('.rowmenu').count() === 0)
       await right(t, 'laptop', 'cedar.example'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await sees('what was chosen by the keyboard was done', 'laptop', /In decoy/); await p.waitForTimeout(900)
@@ -107,7 +154,7 @@ module.exports = ({ check, save, holdUp }) => {
     },
     async dates(t) {
       const { p, shot } = t, { go, sees } = more(t)
-      await vault(t); await go('laptop', 'Add', 'ID', 'Add date of birth'); await p.waitForSelector('#laptop input.day'); await p.waitForTimeout(300); await shot('field'); await p.fill('#laptop input.day', '1990-02-28'); await sees('the day chosen in the browser\'s field is the app\'s', 'laptop', /28 Feb 1990|Feb 28, 1990/)
+      await vault(t); await go('laptop', 'Add', 'ID', 'Add date of birth'); await p.waitForSelector('#laptop input.day'); await p.waitForTimeout(300); await shot('field'); await p.fill('#laptop input.day', '1990-02-28'); await t.settled(); await sees('the day chosen in the browser\'s field is the app\'s', 'laptop', /28 Feb 1990|Feb 28, 1990/)
     },
     async help(t) {
       const { p, dev, shot } = t, { go, sees } = more(t)
@@ -238,12 +285,17 @@ module.exports = ({ check, save, holdUp }) => {
     },
     /// Get for what is no login, for nothing, and held for the decoy.
     async gets(t) {
-      const { p, until, dev, shot } = t, { go, put, sees, act, talk, esc } = more(t), clear = async () => { await p.click('#laptop .screen', { position: { x: 300, y: 300 } }).catch(() => {}); await go('laptop', 'Site, App or File'); await p.keyboard.press('Control+a'); await p.keyboard.press('Backspace'); await p.waitForTimeout(300) }
+      const { p, until, dev, type } = t, { go, put, sees, act, talk, esc } = more(t)
+      // The former fixed point lands on Add when a query has no matches.
+      const next = () => go('laptop', 'Clear', 'Site, App or File')
       await vault(t); await save(t, 'laptop', 'amber.example'); await go('laptop', 'Add', 'Wi-Fi'); await put('laptop', 'Network name', 'Attic'); await put('laptop', 'Password', 'made-up-key'); await act('laptop', 'Save'); await until('laptop', 'Edit'); await p.waitForTimeout(2500); await p.evaluate(() => demo.all.laptop.lock()); await until('laptop', 'locked | ')
-      await put('laptop', 'Site, App or File', 'Attic'); await go('laptop', 'Get'); await sees('Get finds a Wi-Fi network', 'laptop', /Attic.*(QR|Password)/s); await talk(); await clear()
-      await p.keyboard.type('nobody.example'); await go('laptop', 'Get'); await sees('and says when there is none', 'laptop', /None found/); await talk(); await clear()
-      await p.keyboard.type('amber.example'); await p.waitForTimeout(300); const s = await t.spot('laptop', 'Get'); await p.mouse.move(s[0], s[1]); await p.mouse.down(); await p.waitForTimeout(900); await p.mouse.up(); await p.waitForTimeout(1500); await talk(); check('held, it looks in the decoy, which has none of it', !/Copy password/.test(await dev('laptop', 'text')))
-      await clear(); await go('laptop', 'Add', 'Secure note'); await p.waitForTimeout(400); await talk(); await esc(); await go('laptop', 'Add', 'Card'); await p.waitForTimeout(400); await sees('a card added while locked', 'laptop', /Cardholder/); await put('laptop', 'Number', '4111111111111111'); await act('laptop', 'Save'); await sees('joins at the next unlock', 'laptop', /Joins the vault at next unlock/)
+      await put('laptop', 'Site, App or File', 'Attic'); await go('laptop', 'Get'); await sees('Get finds a Wi-Fi network', 'laptop', /Attic.*(QR|Password)/s); await talk(); await next()
+      await type('nobody.example'); await go('laptop', 'Get'); await sees('and says when there is none', 'laptop', /None found/); await talk(); await next()
+      await type('amber.example'); await p.waitForTimeout(300)
+      const before = await dev('laptop', 'text')
+      check('the previous empty result has gone', before.includes('amber.example') && !before.includes('None found'))
+      const s = await t.spot('laptop', 'Get'); await p.mouse.move(s[0], s[1]); await p.mouse.down(); await t.settled(); await p.waitForTimeout(900); await p.mouse.up(); await t.settled(); await talk(); await sees('held, it looks in the decoy, which has none of it', 'laptop', /None found/)
+      await go('laptop', 'Clear', 'Add', 'Secure note'); await p.waitForTimeout(400); await talk(); await esc(); await go('laptop', 'Add', 'Card'); await p.waitForTimeout(400); await sees('a card added while locked', 'laptop', /Cardholder/); await put('laptop', 'Number', '4111111111111111'); await act('laptop', 'Save'); await sees('joins at the next unlock', 'laptop', /Joins the vault at next unlock/)
     },
     /// Folders and files once more, and a note's table and list.
     async papers(t) {

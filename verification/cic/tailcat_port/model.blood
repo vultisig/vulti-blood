@@ -1,0 +1,37 @@
+// "seen" is the incoming bit after clearing newly reached blocks.
+// Go compares old and new after setting this bit. Blood tests the old bit.
+fn blood_take(last: u64, counter: u64, age: u64, authentic: bool, seen: bool) -> bool {
+    if age > REJECT_AFTER_TIME { return false }
+    if !authentic { return false }
+    if counter >= REJECT_AFTER_MESSAGES { return false }
+    if counter > last { return !seen }
+    if last - counter > WINDOW { return false }
+    !seen
+}
+fn go_take(last: u64, counter: u64, age: u64, authentic: bool, seen: bool) -> bool {
+    if age > GO_AGE || !authentic { return false }
+    if counter >= GO_LIMIT { return false }
+    if counter <= last && last - counter > GO_WINDOW { return false }
+    let marked = seen || true
+    seen != marked
+}
+fn same(last: u64, counter: u64, age: u64, authentic: bool, seen: bool) -> bool {
+    blood_take(last,counter,age,authentic,seen) == go_take(last,counter,age,authentic,seen)
+}
+fn advance(last: u64, counter: u64, age: u64, authentic: bool) -> u64 {
+    if age > REJECT_AFTER_TIME || !authentic || counter >= REJECT_AFTER_MESSAGES { return last }
+    if counter > last { return counter }
+    last
+}
+fn blood_clear(diff: u64) -> u64 { if diff < BLOCKS { diff } else { BLOCKS } }
+fn go_clear(diff: u64) -> u64 { if diff > GO_BLOCKS { GO_BLOCKS } else { diff } }
+
+// Observe one fixed bit while its counter is live. Outside the window it is
+// irrelevant to future decisions, so this abstraction drops it immediately.
+fn track(target: u64, next: u64, seen: bool, counter: u64, accepted: bool) -> bool {
+    if next > target && next - target > WINDOW { return false }
+    if accepted && counter == target { return true }
+    seen
+}
+
+fn same_clear(diff: u64) -> bool { blood_clear(diff) == go_clear(diff) }

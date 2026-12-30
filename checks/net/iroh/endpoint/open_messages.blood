@@ -1,0 +1,51 @@
+/// Only an already established stream is available to this test layer.
+/// The two sides have separate worker pairs and no discovery or login.
+namespace bquic
+
+priv layer OpenFrames(state: std.sync.Shared<std.sync.Mutex<bquic.iroh_server.Established>>): app.link.Link needs { std.sys.Clock } {
+    fn name() -> str { "offline" }
+    fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool {
+        state.with_mutex({ mut side => side.send(sid, host, n, frame) })
+    }
+    fn way(sid: str) -> str { state.with_mutex({ mut side => side.way(sid) }) }
+    fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> {
+        state.with_mutex({ mut side => side.next(sid, host, n) })
+    }
+    fn over(sid: str) -> bool { state.with_mutex({ mut side => side.over(sid) }) }
+    fn address() -> Option<str> { .None }
+    fn dial(_sid: str, _address: str) {}
+    fn auto(_host: bool, _guest: bool, _round: u64, _hurry: bool, _dial: [(u8, str)]) {}
+    fn met() -> Option<(str, bool, u8)> { .None }
+    fn done(_sid: str, _again: Option<u64>) {}
+    fn tried(_id: u8) -> str { "" }
+    fn map_wanted() -> Option<str> { .None }
+    fn map_read(_text: str) {}
+    fn keep(_all: [(str, bool)]) {}
+}
+
+priv fn send_open_error(host: bool, reason: str, sid: str = "local-only") -> bool needs { app.link.Link } {
+    let channel = app.link.Channel { sid: sid.clone(), host }
+    if app.link.Link.way(channel.sid) != "relay" { return false }
+    if !host && !channel.turned("direct") { return false }
+    let out = app.link.message("error")
+    out.text("reason", reason)
+    channel.send_open(move out) catch { _ => return false }
+    channel.sent == 1
+}
+
+priv fn read_open_error(host: bool, reason: str, sid: str = "local-only") -> bool needs { app.link.Link, std.sys.Clock } {
+    let end = std.sys.Clock.now().saturating_add(3_000_000_000)
+    let got = false
+    while std.sys.Clock.now() < end {
+        if app.link.Link.next(sid, host, 0) is .Some(bytes) {
+            if got { return false }
+            let msg = app.link.read(bytes) catch { _ => return false }
+            defer msg.wipe()
+            if msg.t() != "error" || msg.maybe("reason") != .Some(reason.clone()) { return false }
+            got = true
+        }
+        if app.link.Link.over(sid) { return got }
+        std.sys.Clock.sleep(std.time.nanos(100_000))
+    }
+    false
+}

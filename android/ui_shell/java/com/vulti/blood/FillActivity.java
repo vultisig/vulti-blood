@@ -94,6 +94,7 @@ public class FillActivity extends Activity {
     private void draw(long n) {
         if (!Phone.current(this)) { Phone.forget(n); return; }
         BloodView v = new BloodView(this, BloodView.Blending.SRGB, BloodView.SurfaceMode.TRANSLUCENT);
+        Phone.protectReader(v);
         v.setId(2);
         long ticket = Phone.draws(this, v);
         if (ticket == 0) { Phone.forget(n); return; }

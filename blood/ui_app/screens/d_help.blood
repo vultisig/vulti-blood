@@ -196,14 +196,22 @@ pub fn heard_help(mut s: app.App, m: app.link.In) -> bool needs { app.device.Dis
     true
 }
 
+fn help_side(s: app.App) -> f32 { match s.words.os { .Android => 48.0, .Ios => 44.0, _ => 32.0 } }
+
 /// The (?) that opens a sheet; nothing once its Got it was pressed.
-pub fn help_button(s: app.App, mut v: ui.View<app.Msg>, t: Topic, c: app.look.Ink, side: f32 = 32.0) {
-    if has_help(s, t) { app.look.icon_as(mut v, "help", s.words.with("Help: {0}", [t.title(s.words)]), "questionmark.circle", c.primary, .Button, .System { msg: .Help { topic: t } }, "", side, 15.0, 0u8, side) }
+pub fn help_button(s: app.App, mut v: ui.View<app.Msg>, t: Topic, c: app.look.Ink, side: f32 = 0.0) {
+    let hit = if side > 0.0 { side } else { help_side(s) }
+    if has_help(s, t) { app.look.icon_as(mut v, "help", s.words.with("Help: {0}", [t.title(s.words)]), "questionmark.circle", c.primary, .Button, .System { msg: .Help { topic: t } }, "", hit, 15.0, 0u8, hit) }
 }
 
 /// A line of help in the middle of its screen with its (?) right after it.
 pub fn hint_help(s: app.App, mut v: ui.View<app.Msg>, key: str, text: str, t: Topic, c: app.look.Ink, pt: f32 = app.look.CALLOUT, gap: f32 = 4.0) {
-    let wide = std.num.min(std.f32.ceil(v.measure_text(text, app.look.font(pt, ui.FACE_REGULAR)) * 2.0) / 2.0 + 0.5, std.num.max(s.w - 80.0, 120.0))
+    // The home page has 16 points on each side. Reserve the gap and
+    // button only while the hint still has a Help action.
+    let room = if s.words.os.phone() {
+        std.num.max(1.0, s.w - 32.0 - (if has_help(s, t) { help_side(s) + gap } else { 0.0 }))
+    } else { std.num.max(s.w - 80.0, 120.0) }
+    let wide = std.num.min(std.f32.ceil(v.measure_text(text, app.look.font(pt, ui.FACE_REGULAR)) * 2.0) / 2.0 + 0.5, room)
     v.row(key, ui.Box { w: .Hug, gap, align: .Center }) { mut v =>
         v.text_box("t", text, .Fixed { pt: wide }, .Hug, v.style(ui.Style { font: app.look.font_at(pt, ui.FACE_REGULAR, .Center), color: .Some(c.soft) }))
         help_button(s, mut v, t, c)
@@ -215,10 +223,12 @@ pub fn hint_help(s: app.App, mut v: ui.View<app.Msg>, key: str, text: str, t: To
 fn explain(s: app.App, mut v: ui.View<app.Msg>, t: Topic, width: f32, c: app.look.Ink) {
     let panels = t.panels(s.words)
     let back = v.style(ui.Style { bg: .Some(c.card), radius: 18.0, clip_children: true })
+    let capped = s.words.os.desktop() && t == .HowItWorks
     if s.still {
+        let card: ui.Sizing = if capped { .Fixed { pt: width } } else { .Fill }
         for i in 0..panels.len() {
             v.col_ix(i, ui.Box { gap: 8.0, align: .Center }) { mut v =>
-                v.col("back", ui.Box { style: back }) { mut v => app.sketch.show(mut v, "picture", panels[i].1.drawn(s.words, c, s.dark), app.sketch.WIDTH, app.sketch.HEIGHT, width) }
+                v.col("back", ui.Box { style: back, w: card }) { mut v => app.sketch.show(mut v, "picture", panels[i].1.drawn(s.words, c, s.dark), app.sketch.WIDTH, app.sketch.HEIGHT, width) }
                 app.look.middle(mut v, "line", panels[i].0, app.look.CALLOUT, ui.FACE_REGULAR, c.text)
             }
         }
@@ -227,10 +237,11 @@ fn explain(s: app.App, mut v: ui.View<app.Msg>, t: Topic, width: f32, c: app.loo
     let play = s.system.help.play
     let at = std.num.min(play.panel, panels.len() - 1)
     let phase = if play.running() { play.elapsed.to_f32() / STEP_NS.to_f32() } else { 1.0 }
-    v.col("back", ui.Box { style: back, w: .Fixed { pt: width } }) { mut v =>
-        let art = panels[at].1.drawn(s.words, c, s.dark, phase)
-        app.sketch.show(mut v, "picture", art, app.sketch.WIDTH, app.sketch.HEIGHT, width)
-    }
+    let art = panels[at].1.drawn(s.words, c, s.dark, phase)
+    if capped {
+        // The capped drawing is narrower than the scroll content on wide desktops.
+        v.row("center", ui.Box { w: .Fill, justify: .Center }) { mut v => help_picture(mut v, art, width, back) }
+    } else { help_picture(mut v, art, width, back) }
     v.col("steps", ui.Box { gap: 4.0, w: .Fill }) { mut v =>
         for i in 0..panels.len() {
             let active = at == i
@@ -253,11 +264,36 @@ fn explain(s: app.App, mut v: ui.View<app.Msg>, t: Topic, width: f32, c: app.loo
     }
 }
 
+fn help_picture(mut v: ui.View<app.Msg>, art: app.sketch.Sketch, width: f32, back: ui.StyleId) {
+    v.col("back", ui.Box { style: back, w: .Fixed { pt: width } }) { mut v =>
+        app.sketch.show(mut v, "picture", art, app.sketch.WIDTH, app.sketch.HEIGHT, width)
+    }
+}
+
+fn help_done(s: app.App, mut v: ui.View<app.Msg>, wide: f32, short: bool, c: app.look.Ink) {
+    let name = s.t("Got it")
+    let close = app.Msg.System { msg: .HelpClose { got: true } }
+    if !s.words.os.phone() { app.look.button(mut v, "got", name, .Primary, true, c, move close); return }
+    let w = std.num.min(app.look.WIDE, wide - 24.0)
+    let pt = std.num.max(15.0, s.system.settings_text.title)
+    let font = app.look.font_at(pt, ui.FACE_SEMIBOLD, .Center)
+    let h: f32 = if short { 48.0 } else { 56.0 }
+    let st = v.style(ui.Style {
+        corners: .Capsule, radius: 6.0, font, color: .Some(c.on_primary)
+        bg: .Some(c.primary), hover_bg: .Some(c.primary), pressed_bg: .Some(c.primary.with_alpha(0.85))
+        press: app.look.press_of(true), pad: ui.Insets.xy(0.0, std.num.max(0.0, (h - app.look.line_of(pt)) / 2.0))
+    })
+    let label = app.look.fit(mut v, name, font, w - 16.0)
+    v.button_box("got", label, .Fixed { pt: w }, .Fixed { pt: h }, st, move close)
+    v.describe_name(name)
+}
+
 /// `HelpSheet`: 400 by 560 (HelpViews.swift:214), lower where the window is; its button stays in sight.
 fn draw_help(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     let t = s.system.help.open ?? { return }
     let dim = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
-    let (w, h) = (std.num.min(400.0, s.w - 24.0), std.num.min(560.0, s.h - 24.0))
+    let short = s.words.os.phone() && s.h < 240.0
+    let (w, h) = (std.num.min(400.0, s.w - 24.0), std.num.min(560.0, s.h - (if short { 8.0 } else { 24.0 })))
     // At full desktop width, enlarging the drawings beyond their grid
     // pushes the second caption under the fixed button on first open.
     let art = if s.words.os.desktop() && t == .HowItWorks { std.num.min(w - 40.0, app.sketch.WIDTH) } else { w - 40.0 }
@@ -268,12 +304,12 @@ fn draw_help(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
             v.describe_name(t.title(s.words))
             v.key(.Escape, ui.Mods {}, .System { msg: .HelpClose { got: false } })
             v.key(.Enter, ui.Mods {}, .System { msg: .HelpClose { got: true } })
-            v.scroll("in", ui.Box { w: .Fill, h: .Fill, gap: 18.0, align: .Center, pad: ui.Insets.xy(20.0, 24.0) }) { mut v =>
+            v.scroll("in", ui.Box { w: .Fill, h: .Fill, gap: 18.0, align: .Center, pad: ui.Insets.xy(20.0, if short { 8.0 } else { 24.0 }) }) { mut v =>
                 app.look.middle(mut v, "title", t.title(s.words), app.look.TITLE, ui.FACE_SEMIBOLD, c.text)
                 v.describe_heading()
                 explain(s, mut v, t, art, c)
             }
-            v.row("foot", ui.Box { pad: ui.Insets.xy(0.0, 16.0), justify: .Center }) { mut v => app.look.button(mut v, "got", s.t("Got it"), .Primary, true, c, .System { msg: .HelpClose { got: true } }) }
+            v.row("foot", ui.Box { pad: ui.Insets.xy(0.0, if short { 4.0 } else { 16.0 }), justify: .Center }) { mut v => help_done(s, mut v, w, short, c) }
         }
     }
 }
@@ -288,18 +324,46 @@ pub fn draw_over(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
 /// What went wrong, in one alert (RootView.swift 139 to 143): OK, Return and Esc put it away.
 fn draw_error(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     if s.error.is_empty() { return }
+    let phone = s.words.os.phone()
+    let short = phone && s.h < 240.0
+    let inset: f32 = if short { 8.0 } else { 20.0 }
+    let gap: f32 = if short { 6.0 } else { 12.0 }
+    let wide = std.num.min(280.0, s.w - 24.0)
     let dim = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
     v.col("alert", ui.Box { style: dim, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
-        let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: 12.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets.all(20.0) })
-        v.col("panel", ui.Box { style: st, w: .Fixed { pt: std.num.min(280.0, s.w - 24.0) }, gap: 12.0, align: .Center }) { mut v =>
+        let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: 12.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets.all(inset) })
+        v.col("panel", ui.Box { style: st, w: .Fixed { pt: wide }, gap, align: .Center }) { mut v =>
             v.describe_dialog()
             v.describe_name(s.t("Error"))
             v.key(.Escape, ui.Mods {}, .System { msg: .ErrorSeen })
             v.key(.Enter, ui.Mods {}, .System { msg: .ErrorSeen })
-            app.look.middle(mut v, "title", s.t("Error"), app.look.BODY, ui.FACE_SEMIBOLD, c.text)
-            v.describe_heading()
-            v.scroll("why", ui.Box { h: .Hug, max_h: std.num.max(s.h - 180.0, 60.0) }) { mut v => app.look.middle(mut v, "t", s.error, app.look.CALLOUT, ui.FACE_REGULAR, c.text) }
-            app.look.button(mut v, "ok", s.t("OK"), .Link, true, c, .System { msg: .ErrorSeen })
+            if phone {
+                // Leave a fixed dismissal target even with a keyboard or
+                // larger type. The heading and explanation can scroll together.
+                let text = s.system.settings_text
+                let line = app.look.line_of(text.title)
+                let side = std.num.max(if s.words.os == .Android { 48.0f32 } else { 44.0f32 }, line)
+                let room = s.h - 2.0 * inset - gap - side - (if short { 4.0 } else { 24.0 })
+                v.scroll("why", ui.Box { h: .Hug, max_h: std.num.max(room, 1.0), gap }) { mut v =>
+                    app.look.middle(mut v, "title", s.t("Error"), text.title, ui.FACE_SEMIBOLD, c.text)
+                    v.describe_heading()
+                    app.look.middle(mut v, "t", s.error, text.callout, ui.FACE_REGULAR, c.text)
+                }
+                let font = app.look.font_at(text.title, ui.FACE_REGULAR, .Center)
+                let style = v.style(ui.Style {
+                    font, color: .Some(c.primary), bg: .Some(ui.Color.clear())
+                    pad: ui.Insets.xy(0.0, (side - line) / 2.0), press: ui.Press { scale: 0.95, opacity: 0.55 }
+                })
+                let ok = s.t("OK")
+                let label = app.look.fit(mut v, ok, font, wide - 2.0 * inset)
+                v.button_box("ok", label, .Fill, .Fixed { pt: side }, style, .System { msg: .ErrorSeen })
+                v.describe_name(ok)
+            } else {
+                app.look.middle(mut v, "title", s.t("Error"), app.look.BODY, ui.FACE_SEMIBOLD, c.text)
+                v.describe_heading()
+                v.scroll("why", ui.Box { h: .Hug, max_h: std.num.max(s.h - 180.0, 60.0) }) { mut v => app.look.middle(mut v, "t", s.error, app.look.CALLOUT, ui.FACE_REGULAR, c.text) }
+                app.look.button(mut v, "ok", s.t("OK"), .Link, true, c, .System { msg: .ErrorSeen })
+            }
         }
     }
 }

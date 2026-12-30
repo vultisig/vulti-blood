@@ -1,0 +1,18 @@
+namespace vproof
+
+test "every adjacent byte pair agrees with standard and TLS big endian loads" {
+    for i in 0..65536u64 {
+        let data: [u8; 4] = [9, (i >> 8).to_u8(), (i & 255).to_u8(), 196]
+        let expected = (data[1].to_u16() << 8) | data[2].to_u16()
+        assert expected.to_u64() == i
+        assert std.bytes.load_u16_be(data, 1) == expected
+        assert be16(data, 1) == expected
+        assert be24(data, 1) == ((expected.to_u32() << 8) | 196)
+        let r = HsReader { at: 1, end: 4 }
+        let word = hs_u16(mut r, data)?
+        assert word == expected && r.at == 3
+        let tail = hs_u8(mut r, data)?
+        assert tail == 196 && r.at == 4
+        hs_done(r)?
+    }
+}

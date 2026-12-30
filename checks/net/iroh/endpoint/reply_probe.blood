@@ -1,0 +1,61 @@
+/// Observe only frame metadata in the server's recovery queue.
+/// Each recorded packet must contain the complete reply on stream
+/// zero, starting at offset zero and ending at the same FIN.
+namespace bquic
+
+priv const DELAY_READER: bool = false
+
+priv fn reply_sizes(sent: SentPackets) -> Vec<u8> {
+    let out = std.bytes.Bytes.new()
+    for i in 0..sent.sent {
+        let packet = sent.packets.items[sent.packets.head + i]
+        let frames: Vec<SentFrame> = []
+        copy_frames(sent, packet, mut frames)
+        let found = false
+        let ack = false
+        for f in frames {
+            if f is .Ack { .. } { ack = true }
+            if f is .Stream { stream, range, fin } {
+                if found || stream.id() != 0 || range.start != 0 || range.end != 30 || !fin { return [] }
+                found = true
+            }
+        }
+        if found {
+            out.push_u32_be(packet.bytes)
+            out.push_byte(if ack { 1u8 } else { 0u8 })
+        }
+    }
+    out.into_vec()
+}
+
+priv fn mark_repeated(mut n: TestNet) -> bool needs { std.sys.Fs } {
+    let id = n.host.connected[0]
+    let sizes = n.server.with(id) { mut c => reply_sizes(c.recovery.spaces[2]) } ?? return false
+    if sizes.len() < 10 { return false }
+    std.sys.Fs.write("reply.sizes", sizes) catch { _ => return false }
+    true
+}
+
+/// Keep the guest timer running but withhold reads until the host's
+/// regular probe timer repeats the reply. Then pass every queued
+/// datagram through the existing connection before the app reads.
+priv fn delayed_packets(mut n: TestNet, fd: std.os.Fd, remote: std.sys.SocketAddr) -> bool needs { std.sys.Clock, std.sys.Net, std.sys.Fs } {
+    let begin = std.sys.Clock.now()
+    let base = n.ms
+    while std.sys.Clock.now() - begin < 2_000_000_000 {
+        n.ms = base + (std.sys.Clock.now() - begin) / 1_000_000
+        let sizes = std.sys.Fs.read("reply.sizes") ?? []
+        if sizes.len() >= 10 {
+            let before = n.guests[0].c.stats().datagrams_received
+            for _ in 0..64 {
+                let last = n.guests[0].c.stats().datagrams_received
+                if !get_app_packet(mut n, true, fd, remote) { return false }
+                if n.guests[0].c.stats().datagrams_received == last { return last - before >= 2 }
+            }
+            return false
+        }
+        if !flush_app_peer(mut n, true, fd, remote) { return false }
+        std.sys.Clock.sleep(std.time.nanos(500_000))
+    }
+    false
+}

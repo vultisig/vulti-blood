@@ -274,6 +274,7 @@ fn opened(begun: [u8], previous: u64 = 0, wake: Option<ui_shell.bell.Bell> = .No
         told: std.sync.Shared.new_mutex<Vec<ui_shell.lock_on.Event>>([])
     }) { .Ok(at) => at, .Err(back) => { ended(move back); return 0 } }
     let s = App.new(words(line[1], line[2]))
+    if !scripted { s.words.book = app.dates.open() }
     s.view_root = ui.key("phone").child("in").child("root")
     s.dark = line[3] == "dark"
     provide { app.device.Folder(folder.clone()) } { s.load() }
@@ -409,15 +410,20 @@ pub fn phone_edges<M>(mut scene: ui.Scene<M>, mut edge: ui.Insets, data: [u8]) -
     true
 }
 
-fn phone_theme<M>(mut view: ui.ios.Surface<M>, current: bool, dark: bool) -> bool {
+// Return true only when the app's palette changes. An accessibility
+// change needs a fresh PhoneBar.apply even when the palette stays put.
+fn phone_theme<M>(mut view: ui.ios.Surface<M>, current: bool, event: i32) -> bool {
+    if event == TRANSPARENCY { view.window.invalidate(); return false }
+    let dark = event == DARK
     if current == dark { return false }
     view.shell.core.theme = app.look.theme(dark)
     view.window.invalidate()
     true
 }
 
-fn row_available(f: Front) -> bool {
-    f.background == .Visible && f.s.row_accessible()
+fn row_available(f: Front, holding: bool = false) -> bool {
+    if f.background != .Visible { return false }
+    if holding { f.s.phone_hold() } else { f.s.row_accessible() }
 }
 
 // Only the original control can receive the hold. Use the same action the
@@ -437,6 +443,13 @@ fn row_held(mut d: Phone, at: Contact, now: u64) {
 }
 
 fn phone_input(mut d: Phone, ev: ui.engine.HostEvent, text: [u8]) {
+    // Insets or a resize moved the row, but hit testing still sees the
+    // preceding frame. Keep keyboard and VoiceOver events on their normal path.
+    if d.front.sized && (ev.kind == ui.engine.EV_DOWN || ev.kind == ui.engine.EV_UP) {
+        ui.ios.cancel(mut d.view.window)
+        d.hold = RowHold {}
+        return
+    }
     // VoiceOver need not touch the screen. Anchor the menu on the current
     // row and ignore actions delivered after the row or page disappeared.
     if ev.kind == ui.engine.EV_A11Y_ACTION && ev.mods == ui.engine.A11Y_ACT_SHOW_MENU {
@@ -452,7 +465,7 @@ fn phone_input(mut d: Phone, ev: ui.engine.HostEvent, text: [u8]) {
             d.front.s.position_menu(ev.a.to_f32() / 16.0 - d.front.edge.left, ev.b.to_f32() / 16.0 - d.front.edge.top)
         }
         d.hold = RowHold {}
-        if row_available(d.front) && d.view.window.pick(.Control, ev.a.to_f32() / 16.0, ev.b.to_f32() / 16.0) is .Some(hit) {
+        if row_available(d.front, true) && d.view.window.pick(.Control, ev.a.to_f32() / 16.0, ev.b.to_f32() / 16.0) is .Some(hit) {
             d.hold.begin(true, ev.a, ev.b, ev.t_ns, hit.target.owner.key, hit.target.owner.gen)
         }
     } else if ev.kind != ui.engine.EV_TICK && ev.kind != ui.engine.EV_UP { d.hold.cancel() }
@@ -460,8 +473,73 @@ fn phone_input(mut d: Phone, ev: ui.engine.HostEvent, text: [u8]) {
         ui.ios.route_text_with(mut d.view.window, mut d.front, ev, text, picture_of, heard)
     }
     if ev.kind == ui.engine.EV_TICK && d.hold.pending.is_some() {
-        if d.hold.due(row_available(d.front), ev.t_ns) is .Some(at) { row_held(mut d, at, ev.t_ns) }
+        if d.hold.due(row_available(d.front, true), ev.t_ns) is .Some(at) { row_held(mut d, at, ev.t_ns) }
     }
+}
+
+// Both VoiceOver Escape and the leading-edge swipe need REQ_BACK.
+// On the root list the help and error layers already bind Escape. A
+// filter can also outlive the keyboard when the search field blurs.
+fn phone_wants_back(f: Front) -> bool {
+    if f.s.menu != 0 || f.s.items.rows.menu.is_some() || f.s.sheet != .None { return true }
+    if f.s.screen == .Locked { return f.s.using_get() }
+    if f.s.screen != .Unlocked || !f.s.path.is_empty() || f.s.finding { return true }
+    if f.background != .Visible || !f.s.window || !f.s.open.there() || f.s.big || f.s.in_flow() ||
+        !f.s.no_panel() || f.s.items.eye.to != .Nothing || f.s.system.ssh.shown.is_some() { return false }
+    if !f.s.error.is_empty() || f.s.system.help.open.is_some() { return true }
+    f.s.phone_folder_back() || (!f.s.asked_over() && f.s.fields.len() > SEARCH && !f.s.fields[SEARCH].value.is_empty())
+}
+
+fn phone_shortcut_ready(d: Phone) -> bool {
+    d.front.background == .Visible && d.front.s.window && !d.front.sized &&
+        d.front.s.screen == .Unlocked && d.front.s.open.there() &&
+        !d.front.s.big && !d.front.s.in_flow() && d.front.s.no_panel() &&
+        d.front.s.items.eye.to == .Nothing && d.front.s.items.typing.is_none() &&
+        d.view.typing() == 0 && !d.view.window.needs_routes_step() &&
+        d.view.window.pressed().is_none() && d.hold.pending.is_none() && !d.hold.consumed
+}
+
+// Cmd+F is the list's own search action. It clears the path, so it must
+// never replace a detail or a covered list. Validate again at delivery.
+fn phone_find_ready(d: Phone) -> bool {
+    phone_shortcut_ready(d) && !d.front.s.finding && d.front.s.row_accessible()
+}
+
+@export("vulti_ios_can_find")
+pub fn phone_can_find(h: u64) -> bool {
+    std.hot.try_with_box<Phone, bool>(h, |d: Phone| -> bool { phone_find_ready(d) }) ?? false
+}
+
+fn phone_find(mut d: Phone, text: [u8]) {
+    if text.is_empty() && phone_find_ready(d) {
+        say_to(mut d, .Find)
+        d.front.said = true
+    }
+}
+
+// Anchor hardware arrows to the same rendered image as the pinch
+// delegate. A replaced sheet, a pending decode or a gesture keeps them
+// in the responder chain. The message carries the sheet and slot.
+fn phone_photo_slot(d: Phone, forth: bool) -> Option<u64> {
+    let .Items { sheet: .Gallery { at, .. } } = d.front.s.sheet else { return .None }
+    if !phone_shortcut_ready(d) || d.front.s.sheet_no == 0 || d.pinch.last.is_some() { return .None }
+    let .Some((_, image)) = gallery_bounds(d.front.s, d.view.window) else { return .None }
+    let zoom = gallery_zoom(d.front.s.items.pictures.zoom, image)
+    if zoom.armed || zoom.scale > 1.0 || gallery_target(at, d.front.s.gallery().len(), forth).is_none() { return .None }
+    .Some(at)
+}
+
+@export("vulti_ios_can_step_photo")
+pub fn phone_can_step_photo(h: u64, forth: bool) -> bool {
+    std.hot.try_with_box<Phone, bool>(h, |d: Phone| -> bool { phone_photo_slot(d, forth).is_some() }) ?? false
+}
+
+fn phone_step_photo(mut d: Phone, forth: bool, text: [u8]) {
+    if !text.is_empty() { return }
+    let .Some(at) = phone_photo_slot(d, forth) else { return }
+    let m = gallery_arrow(d.front.s, at, forth)
+    say_to(mut d, move m)
+    d.front.said = true
 }
 
 // The delegate can decline a pinch without cancelling the underlying
@@ -489,10 +567,14 @@ fn phone_pinch(mut d: Phone, kind: i32, data: [u8]) {
 
 fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, bell: Option<ui_shell.bell.Bell>, notices: std.sync.Shared<std.sync.Mutex<Vec<ui_shell.lock_on.Event>>>) -> u32 needs { BarMaterial, ui.WindowHost, app.notices.Notices, std.os.Libc, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     d.front.s.now = app.device.Now.seconds()
-    if ev.kind == END { d.selection.clear(); d.front.s.end_app(); return 0 }
+    if ev.kind == END { d.selection.clear(); app.system.phone_shots(mut d.front.s, h, true); d.front.s.end_app(); d.front.s.close_phone_dates(); return 0 }
     phone_motion(mut d.view.window, still)
     d.front.s.still = still
-    if ev.kind == ui.ios.EV_EXTERNAL {
+    if ev.kind == ui.ios.EV_EXTERNAL && ev.a == FIND_LIST {
+        phone_find(mut d, text)
+    } else if ev.kind == ui.ios.EV_EXTERNAL && (ev.a == PHOTO_LEFT || ev.a == PHOTO_RIGHT) {
+        phone_step_photo(mut d, ev.a == PHOTO_RIGHT, text)
+    } else if ev.kind == ui.ios.EV_EXTERNAL {
         d.hold.cancel()
         match ev.a {
             PINCH_BEGIN | PINCH_MOVE | PINCH_END => phone_pinch(mut d, ev.a, text),
@@ -520,13 +602,15 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
                 }
             }
             FOREGROUND => {
+                d.front.s.refresh_phone_dates()
+                d.front.s.system.about.site_hidden = false
                 d.front.s.items.scans.suspended = false
                 if d.front.s.screen == .Scanning && d.front.s.items.scans.waits.is_some() { d.front.s.rest() }
                 eye_of_scan(mut d.front.s)
                 if d.front.background.advance(d.front.s.in_flow(), true) { queue_lock(notices) }
             }
-            DARK | LIGHT => {
-                if phone_theme(mut d.view, d.front.s.dark, ev.a == DARK) {
+            DARK | LIGHT | TRANSPARENCY => {
+                if phone_theme(mut d.view, d.front.s.dark, ev.a) {
                     d.front.s.dark = ev.a == DARK
                     d.front.s.version += 1
                 }
@@ -551,6 +635,7 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
         d.front.s.heed()
         if move d.selection.take() is .Some(b) { say_to(mut d, .Image { bytes: move b }); d.front.said = true }
         let visible = d.front.background == .Visible
+        if !visible { d.front.s.system.browsers.settings_ask = 0 }
         if visible && d.front.s.motion_active() {
             d.front.s.advance_motion(ev.t_ns)
             d.view.window.invalidate()
@@ -585,15 +670,14 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
     }
     let r = d.view.requests(d.view.typing(), false)
     // Clock labels need ticks only on a visible screen. Workers ring the bell.
-    if d.hold.pending.is_some() || d.front.said || d.front.sized || !d.front.s.todo.is_empty() || d.front.s.heeding || d.front.s.polls() || (bell is .None && (d.front.s.waits() || (d.front.background == .Visible && d.front.s.has_main))) || (d.front.background == .Visible && (d.front.s.ticks() || d.front.s.motion_active())) { r = r | ui.ios.REQ_WANTS_FRAME }
-    if d.front.s.menu != 0 || d.front.s.items.rows.menu.is_some() || d.front.s.sheet != .None ||
-        (d.front.s.screen == .Locked && d.front.s.using_get()) ||
-        (d.front.s.screen != .Locked && (d.front.s.screen != .Unlocked || !d.front.s.path.is_empty() || d.front.s.finding)) { r = r | ui.ios.REQ_BACK }
+    if d.hold.pending.is_some() || d.front.said || d.front.sized || !d.front.s.todo.is_empty() || d.front.s.heeding || d.front.s.polls() || (bell is .None && (d.front.s.waits() || (d.front.background == .Visible && d.front.s.has_main))) || (d.front.background == .Visible && (d.front.s.ticks() || d.front.s.motion_active() || app.dates.wants(d.front.s.words.book))) { r = r | ui.ios.REQ_WANTS_FRAME }
+    if phone_wants_back(d.front) { r = r | ui.ios.REQ_BACK }
     r
 }
 
 /// The pictures that the next frame shows, from their bytes: `app.items.window` of the desktop's loop.
 fn pictures(mut s: App, h: u64) needs { ui.WindowHost } {
+    app.system.phone_shots(mut s, h)
     for id in app.pictures_gone(mut s) { let _ = ui.WindowHost.release_image(h, id.raw.to_u64()) }
     loop {
         let .Some(f) = move app.next_picture(mut s) else { break }
@@ -617,7 +701,12 @@ fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> { let 
         .Type { .. } | .Edit { .. } | .Secret { .. } | .Wheel { .. } | .Now { .. } | .MenuAt { .. } | .RevealRow { .. } => ()
         _ => f.feedback = true
     }
-    on(mut f.s, move m, mut k)
+    if m is .Escape && f.s.phone_folder_back() {
+        if f.background == .Visible && f.s.items.eye.to == .Nothing {
+            let path = app.b.parent(f.s.items.folder)
+            on(mut f.s, .Items { msg: .Folder { path } }, mut k)
+        }
+    } else { on(mut f.s, move m, mut k) }
     move k }
 
 /// The app inside the bars, the cutout and the keyboard; behind them its colour, a sheet's dim, or the home screen's grid.
@@ -819,6 +908,10 @@ const END: u32 = 0
 /// main.m's own events, `EV_EXTERNAL`: iOS's look.
 const DARK: i32 = 1
 const LIGHT: i32 = 2
+const TRANSPARENCY: i32 = 12
+const FIND_LIST: i32 = 13
+const PHOTO_LEFT: i32 = 14
+const PHOTO_RIGHT: i32 = 15
 const FOREGROUND: i32 = 5
 /// STAND-INS for the photo picker and for Files, for scripts: a picture is chosen, or the file of that name that the app has saved.
 const PICTURE: i32 = 3
@@ -870,6 +963,10 @@ fn left(h: u64) {
         d.hold.cancel()
         pinch_end(mut d)
         d.selection.clear()
+        // A public Help link queued before leaving belongs to the old visit.
+        d.front.s.system.about.site_hidden = true
+        d.front.s.system.about.site_visit += 1
+        d.front.s.system.browsers.settings_ask = 0
         d.front.s.items.scans.suspend(d.front.s.screen == .Scanning)
         if d.front.background.leave(d.front.s.in_flow()) { d.kept } else { 0 }
     })

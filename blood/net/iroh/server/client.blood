@@ -46,6 +46,12 @@ pub fn Client.sweep(mut s: Client) -> Vec<bquic.Stream> needs { std.sys.Clock } 
 /// One command or event and one input/output quantum. The datagram
 /// driver alone owns expiry. Stop on Closed, socket errors or faults.
 pub fn Client.step(mut s: Client, mut c: bquic.Connection, wait_ns: u64) -> ClientTurn needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError } {
+    let finished: Option<iroh_node.Ticket> = .None
+    s.step_ticket(mut c, wait_ns, mut finished)?
+}
+
+fn Client.step_ticket(mut s: Client, mut c: bquic.Connection, wait_ns: u64, mut finished: Option<iroh_node.Ticket>) -> ClientTurn needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError } {
+    finished = .None
     if !s.owner.node().live() { return .Stopped }
     errdefer s.abort()
     let busy = s.after_control
@@ -85,7 +91,11 @@ pub fn Client.step(mut s: Client, mut c: bquic.Connection, wait_ns: u64) -> Clie
         busy = true
     }
     let result = s.io.client(mut c, if busy || input { 0u64 } else { wait_ns })?
-    if result.socket_error || result.fault.is_some() { s.abort() }
+    if result.socket_error || result.fault.is_some() {
+        s.abort()
+    } else if output == .Some(.Finished) && work is .Finish { id } {
+        finished = .Some(id)
+    }
     .Io { result, input, output }
 }
 
@@ -98,3 +108,29 @@ pub fn Client.close(move s: Client) needs { std.sys.Net, std.sys.Poll, std.sys.C
 /// Cancel the node on a terminal owner error. Still call close to
 /// dispose of the port. Safe after application shutdown or a lost race.
 pub fn Client.abort(s: Client) needs { std.sys.Clock } { s.owner.abort() }
+
+/// Binding a pending dial to an already selected connection. The caller
+/// retains the command and decides how to retry or retire its ticket.
+pub enum DialBinding {
+    Ignored
+    Blocked
+    Closed
+    Bound { stream: bquic.Stream }
+    Unbound { stream: bquic.Stream }
+}
+
+/// Use only with this driver's connection and the peer and kind already
+/// verified by its owner. No discovery or negotiation here. Ignored means
+/// no allocation. Retry Blocked when stream credit returns. A cancellation
+/// can race open, so return any Unbound stream to its owner for disposal.
+pub fn Client.open_dial(mut s: Client, mut c: bquic.Connection, command: iroh_stream.Command, verified_peer: str, kind: iroh_node.Kind, direct: bool) -> DialBinding needs { std.sys.Clock } {
+    let .Dial { id, peer } = command else { return .Ignored }
+    if peer.is_empty() || peer != verified_peer || id.kind() != kind || id.node() != s.owner.node() { return .Ignored }
+    if !s.owner.pump().registered(id) || !(id.wait_connected(0) is .Interrupted) { return .Ignored }
+    let stream = c.open(.Bidi) catch {
+        bquic.StreamLimit {} => return .Blocked,
+        bquic.Closed {} => return .Closed,
+    }
+    if !s.associate(id, stream, direct) { return .Unbound { stream } }
+    .Bound { stream }
+}

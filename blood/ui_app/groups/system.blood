@@ -54,6 +54,7 @@ pub struct State {
     /// Docs, Privacy, Terms and the version (screens/d_docs.blood); the browsers here (screens/d_browsers.blood).
     about: About = About {}
     browsers: Browsers = Browsers {}
+    settings_text: SettingsText = SettingsText {}
     /// Changes that helpers asked for, while they are saved (screens/d_work.blood).
     telling: Vec<Telling> = []
     /// The vault's version at the last whole turn: another since, and there is one more to come.
@@ -122,8 +123,8 @@ pub enum Msg {
     HelpLink { to: str, window: bool }
     HelpTech
     HelpBack
-    HelpAgain
-    HelpSite
+    HelpAgain { window: bool }
+    HelpSite { window: bool }
     DesktopHelp
     HelpWindow { on: bool }
     HelpSize { w: f32 }
@@ -149,7 +150,7 @@ pub enum Msg {
     CopyPrompt
 }
 /// What needs the device or the core, right after the turn. Short: see `Job`.
-pub enum Do { ShareAccount { id: u32 }, Allow, AllowSite { yes: bool }, EndAgent, SshAgent { on: bool }, SshNew { two: bool }, SshAnswer { how: How }, HelpDone { topic: Topic }, LoadHelp, Site { url: str }, Steps { browser: u64 }, StepDo { browser: u64, folder: bool }, Breach { on: bool }, BotDecline, BotAsk { member: str, first: bool }, BotAlways { member: str, id: str, on: bool }, BotEnd { id: str }, RemoveCosigner { id: u8 }, ExportKey, NewKeys { removing: u8 } }
+pub enum Do { ShareAccount { id: u32 }, Allow, AllowSite { yes: bool }, EndAgent, SshAgent { on: bool }, SshNew { two: bool }, SshAnswer { how: How }, HelpDone { topic: Topic }, LoadHelp, Site { url: str, window: bool, source: Option<HelpSource> = .None }, Steps { browser: u64 }, StepDo { browser: u64, folder: bool }, Breach { on: bool }, BotDecline, BotAsk { member: str, first: bool }, BotAlways { member: str, id: str, on: bool }, BotEnd { id: str }, RemoveCosigner { id: u8 }, ExportKey, NewKeys { removing: u8 } }
 /// Work beside the window. It has all it needs in itself, and never the app's state.
 pub enum Job {
     /// The person's yes to a helper's ask, and what the locked store has for it.
@@ -169,6 +170,8 @@ pub enum Answer { Accounts { came: AccountAnswer }, Looked { n: u64, seen: app.b
 pub fn Screen.kind(s: Screen) -> str { match s { .KeyCode => "showqr", .KeyMaking => "working" } }
 
 fn help_window_on(mut s: app.App, on: bool) {
+    s.system.about.browser_failed = false
+    if s.words.os.desktop() && s.system.about.window != on { s.system.about.window_visit += 1 }
     s.system.about.window = on
     if on { s.todo.push(.System { work: .LoadHelp }) }
 }
@@ -206,14 +209,21 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .HelpTo { paper, window } => { s.todo.push(.System { work: .LoadHelp }); to_paper(mut s, paper, window) }
         .HelpLink { to, window } => follow(mut s, to, window)
         .HelpTech => s.system.about.tech = !s.system.about.tech
-        .HelpBack => if (try s.system.about.over.pop()) is .Err(_) { s.system.about.window = false }
-        .HelpAgain => s.todo.push(.System { work: .LoadHelp })
-        .HelpSite => s.todo.push(.System { work: .Site { url: app.help.DOCS_PAGE.clone() } })
+        .HelpBack => {
+            if s.words.os.desktop() { s.system.about.window_visit += 1 }
+            s.system.about.browser_failed = false
+            if (try s.system.about.over.pop()) is .Err(_) { s.system.about.window = false }
+        }
+        .HelpAgain { window } => {
+            if window { s.system.about.browser_failed = false }
+            s.todo.push(.System { work: .LoadHelp })
+        }
+        .HelpSite { window } => request_help_site(mut s, app.help.DOCS_PAGE.clone(), window)
         .DesktopHelp => if s.desktop_help_ready() { help_window_on(mut s, true) }
         .HelpWindow { on } => help_window_on(mut s, on),
         .HelpSize { w } => if std.f32.is_finite(w) { s.system.about.wide = std.num.clamp(w, 200.0, 10000.0) }
         .ErrorSeen => s.error = ""
-        .AutofillSettings => s.ask(.App, .AutofillSettings, .System { wanted: .Nothing })
+        .AutofillSettings => ask_autofill_settings(mut s)
         .Steps { browser } => s.todo.push(.System { work: .Steps { browser } })
         .StepDo { browser, folder } => if step_live(s, browser) { s.todo.push(.System { work: .StepDo { browser, folder } }) }
         .Bot { msg } => on_bot(mut s, move msg)
@@ -267,7 +277,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .NewKeys { removing } => new_keys(mut s, removing)?
         .LoadHelp => load_help(mut s)
         // `Host` opens http and https alone.
-        .Site { url } => { let _ = app.host.Host.now(.Site { url }) }
+        .Site { url, window, source } => open_help_site(mut s, move url, window, source),
         .Steps { browser } => open_steps(mut s, browser)
         .StepDo { browser, folder } => step_does(mut s, browser, folder)
         .HelpDone { topic } => {
@@ -313,13 +323,14 @@ pub fn draw_screen(s: app.App, mut v: ui.View<app.Msg>, t: Screen, c: app.look.I
 }
 
 /// What the group asked the system for (`App.ask`), so that the answer finds its way.
-pub enum Wanted { Nothing, SafariOn, Help, Range { prefix: str, turn: u64 }, Shot { url: str, window: bool } }
+pub enum Wanted { Nothing, SafariOn, AutofillSettings { n: u64, page: u64 }, Help, Range { prefix: str, turn: u64 }, Shot { url: str, window: bool, n: u64 } }
 
 /// The answer to it. Its bytes are this function's to wipe.
 pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    if w is .AutofillSettings { n, page } { autofill_reply(mut s, n, page, a) }
     if w is .SafariOn { s.system.browsers.safari = if a is .Yes { .Some(true) } else if a is .No { .Some(false) } else { .None } }
     if w is .Help { if a is .Bytes { bytes } { help_came(mut s, bytes) } else { help_came(mut s, []) } }
-    if w is .Shot { url, window } { shot_came(mut s, url, window, move a); return }
+    if w is .Shot { url, window, n } { shot_came(mut s, url, window, n, move a); return }
     if w is .Range { prefix, turn } { range_came(mut s, prefix, turn, if a is .Bytes { bytes } { app.system.reply_of(bytes) } else { .None }) }
     app.host.wipe(move a)
 }

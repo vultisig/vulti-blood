@@ -1,0 +1,65 @@
+/// Only application traffic after the bundled endpoint setup.
+/// Three equal-sized JSON bodies make each pump turn one whole frame.
+namespace bquic
+
+priv fn queue_errors() -> bool needs { app.link.Link } {
+    let channel = app.link.Channel { sid: "local-only" }
+    if app.link.Link.way(channel.sid) != "direct" || !channel.turned("relay") { return false }
+    for reason in ["A", "B", "C"] {
+        let out = app.link.message("error")
+        out.text("reason", reason)
+        channel.send_open(move out) catch { _ => return false }
+    }
+    channel.sent == 3
+}
+
+/// Drop the first data packet, then deliver the third before the
+/// second. Leave all subsequent work to the original QUIC timers.
+priv fn disrupt(mut n: TestNet, mut tx: bquic.iroh_stream.Routes, p: iroh_node.Pump, fd: std.os.Fd, remote: std.sys.SocketAddr) -> bool needs { std.sys.Clock, std.sys.Net } {
+    if !n.air.is_empty() { return false }
+    let start = n.sent
+    n.weather.drop_nth = .Some(start)
+    for i in 0..3 {
+        let .Send { batch } = p.next_work(30, 3_000_000_000) else { return false }
+        if batch.data.len() != 30 || tx.output(mut n.guests[0].c, .Send { batch }) != .Progress { return false }
+        if i == 2 && tx.output(mut n.guests[0].c, p.next_work(30, 3_000_000_000)) != .Finished { return false }
+        // Give the sender up to 10 logical milliseconds for pacing.
+        for _ in 0..10 {
+            guest_turn(mut no_chance(), mut n, 0)
+            if n.sent > start + i { break }
+            n.ms += 1
+        }
+        if n.sent != start + i + 1 || n.air.len() != i { return false }
+    }
+    n.weather.drop_nth = .None
+    if !n.air[0].to_server || !n.air[1].to_server { return false }
+    // Reverse the two surviving datagrams on the actual socket.
+    for i in [1u64, 0] {
+        let bytes = n.air[i].bytes.view_of()
+        if bytes.len() <= 30 { return false }
+        let sent = std.sys.Net.send_to(fd, remote, bytes) ?? return false
+        if sent != bytes.len() { return false }
+    }
+    n.air.clear()
+    true
+}
+
+priv fn ordered_errors() -> bool needs { app.link.Link, std.sys.Clock } {
+    let sid = "local-only"
+    let end = std.sys.Clock.now().saturating_add(3_000_000_000)
+    let want = ["A", "B", "C"]
+    let count = 0u64
+    while std.sys.Clock.now() < end {
+        if app.link.Link.next(sid, true, count) is .Some(bytes) {
+            if count >= want.len() { return false }
+            let msg = app.link.read(bytes) catch { _ => return false }
+            defer msg.wipe()
+            if msg.t() != "error" || msg.maybe("reason") != .Some(want[count].clone()) { return false }
+            count += 1
+            continue
+        }
+        if app.link.Link.over(sid) { return count == 3 }
+        std.sys.Clock.sleep(std.time.nanos(100_000))
+    }
+    false
+}

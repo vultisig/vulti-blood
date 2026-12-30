@@ -1,0 +1,10 @@
+{
+  "revision": "fe89e48440800beaf375b17074bf560dd1ab2761",
+  "files": {
+    "varint.blood": "b45a507ac8618c04d8a0f304b007762e039393041ce12cd7609c3dc3e091c2a9",
+    "packet_number.blood": "cbeacd1bf60f85311c07b1174cdeb704797041e47809786012ab9a3db77b170b",
+    "packet.blood": "eca6fced4000104ca22b7a1bf76be2bb4dc0e231eb9face54cfed82c93e06e35",
+    "error.blood": "a1dd0b6860f730d31edda7d0e9a84fcefd17629a748dabca3978f7ddb191d36c",
+    "wire.blood": "08bfa0691acfdc981ce70eab096bd3855fc501a770abc27da2608edc06965113"
+  }
+}

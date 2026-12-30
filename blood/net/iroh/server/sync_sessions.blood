@@ -48,6 +48,21 @@ pub fn SyncSessions.admit_at(mut t: SyncSessions, conn: u64, host: bool, device:
     true
 }
 
+priv fn first_frame_ms(given: bool, host: bool) -> u64 {
+    if given && host { 15_000u64 } else { 10_000u64 }
+}
+
+fn SyncSessions.wait_ms(t: SyncSessions, now: u64) -> u64 {
+    let wait = std.u64.MAX
+    for i in 0..t.entries.len() {
+        if t.entries[i].leaving { return 0 }
+        if t.entries[i].checked { continue }
+        let limit = first_frame_ms(t.entries[i].given, t.entries[i].host)
+        wait = std.num.min(wait, limit.saturating_sub(now.saturating_sub(t.entries[i].began_ms)))
+    }
+    wait
+}
+
 /// Scan live generations only. Unannounced sessions go directly to
 /// depart. For an announced session the app still needs to observe over
 /// and supply its retry hint before keep removes the session.
@@ -56,13 +71,11 @@ pub fn SyncSessions.expire(mut t: SyncSessions, now_ms: u64) -> u64 needs { std.
     for i in 0..t.entries.len() {
         if t.entries[i].leaving || t.entries[i].checked || now_ms < t.entries[i].began_ms { continue }
         let elapsed = now_ms - t.entries[i].began_ms
+        if elapsed < first_frame_ms(t.entries[i].given, t.entries[i].host) { continue }
         if !t.entries[i].given {
-            if elapsed < 10_000 { continue }
             t.entries[i].given = true
             t.entries[i].leaving = true
         } else {
-            let limit = if t.entries[i].host { 15_000u64 } else { 10_000u64 }
-            if elapsed < limit { continue }
             t.entries[i].checked = true
             if !t.entries[i].session.silent() { continue }
         }
@@ -89,9 +102,15 @@ priv fn SyncSessions.slot(t: SyncSessions, sid: str) -> Option<u64> {
     .None
 }
 
+/// Preserve admission for the exact announced session. A missing or
+/// retiring generation is never a reason to retry a frame on a new one.
+pub fn SyncSessions.try_send(mut t: SyncSessions, sid: str, host: bool, n: u64, frame: [u8]) -> Option<iroh_stream.FrameAdmission> {
+    let i = t.slot(sid) ?? return .None
+    t.entries[i].session.try_send(sid, host, n, frame)
+}
+
 pub fn SyncSessions.send(mut t: SyncSessions, sid: str, host: bool, n: u64, frame: [u8]) -> bool {
-    let i = t.slot(sid) ?? return false
-    t.entries[i].session.send(sid, host, n, frame)
+    t.try_send(sid, host, n, frame) == .Some(.Queued)
 }
 
 pub fn SyncSessions.next(mut t: SyncSessions, sid: str, host: bool, n: u64) -> Option<Vec<u8>> {
@@ -150,6 +169,14 @@ pub fn SyncSessions.depart(mut t: SyncSessions) -> Option<Departing> {
         return .Some(Departing { registry: t.registry, conn, session: move session, device, reported, again })
     }
     .None
+}
+
+/// Consume a removed session after transport shutdown or cancellation.
+/// Apply any retry hint before closing. Join outside the table mutex.
+/// True requires a clean reader EOF and a finished writer.
+pub fn Departing.close(move out: Departing) -> bool needs { std.sys.Clock } {
+    let Departing { session, .. } = move out
+    session.close()
 }
 
 /// On shutdown cancel and join all streams still owned by the table.

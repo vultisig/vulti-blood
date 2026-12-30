@@ -87,6 +87,37 @@ test "Docs, a subject, Privacy and Terms at every size, in Settings and in the w
 
 fn draw_window(s: app.App, mut v: ui.View<app.Msg>) { app.system.draw_help_window(s, mut v) }
 
+test "A failed browser launch is reported in the Help window that asked" {
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    for os in [app.os.Os.Windows, .Linux, .Mac, .Android, .Ios] {
+        let s = app.App.new(app.words.Words.english())
+        s.words.os = os
+        s.screen = .Unlocked
+        s.path = [.Settings, .System { page: .Help { paper: .Docs } }]
+        s.system.about.window = true
+        s.system.about.failed = true
+        let secondary = app.system.help_source(s, true)
+        let primary: Option<app.system.HelpSource> = if os.desktop() { app.system.help_source(s) } else { .None }
+        provide { app.host.Quiet } { app.system.open_help_site(mut s, "", true, secondary) }
+        assert s.error.is_empty() && s.system.about.browser_failed == os.desktop()
+        provide { app.host.Quiet } { app.system.open_help_site(mut s, "", false, primary) }
+        assert s.error == (if os.desktop() { "Open in browser — Failed" } else { "" })
+        if !os.desktop() { continue }
+        let k = app.walk.Walk.new(move s, "")
+        let _ = k.scene.step_with(k.s, mut k.shell, ui.OutlineText {}, draw_window)
+        assert k.tree().any({ n => n.text.contains("Open in browser — Failed") })
+        provide { app.host.Told(table) } { app.system.open_help_site(mut k.s, "", true, secondary) }
+        assert !k.s.system.about.browser_failed && !k.s.error.is_empty()
+        k.s.error = ""
+        provide { app.host.Quiet } { app.system.open_help_site(mut k.s, "", true, secondary) }
+        k.send(.System { msg: .HelpBack })
+        assert !k.s.system.about.browser_failed && !k.s.system.about.window
+        provide { app.host.Quiet } { app.system.open_help_site(mut k.s, "", true, secondary) }
+        assert !k.s.system.about.browser_failed && k.s.error.is_empty()
+    }
+}
+
 test "the help window draws every page at its smallest and its first size, and says so when there is nothing" {
     for (w, h) in [(480.0f32, 520.0f32), (640.0, 760.0)] {
         let s = app.App.new(app.words.Words.english())
@@ -237,5 +268,69 @@ test "the menu bar in every language: no New, no item without words, Command-? f
         s.system.about.window = true
         app.system.help_window(s, mut sh, app.Win.Help)
         assert sh.len() == 1
+    }
+}
+
+test "Phone reports a browser refusal only for the Help page that asked" {
+    for os in [app.os.Os.Android, .Ios] { check_help_refusal(os) }
+}
+
+fn check_help_refusal(os: app.os.Os) {
+    for i in 0..13 {
+        let s = app.App.new(app.words.Words.english())
+        s.words.os = os
+        s.screen = .Unlocked
+        s.path = [.Settings, .System { page: .Help { paper: .Docs } }]
+        app.system.request_help_site(mut s, "synthetic", false)
+        let .System { work: .Site { url, window, source } } = s.todo.pop() ?? { assert false; return } else { assert false; return }
+        assert source.is_some() && !window
+        match i {
+            1 => s.screen = .Locked
+            2 => s.path = [.Settings]
+            3 => s.path = [.Settings, .System { page: .Help { paper: .Terms } }]
+            4 => s.system.about.site_hidden = true
+            5 => s.system.about.site_visit += 1
+            6 => s.opened_n += 1
+            7 => s.sheet = .AskLabel
+            8 => s.menu = 1
+            9 => s.window = false
+            10 => s.error = "other"
+            11 => s.path.push(.System { page: .Help { paper: .Docs } })
+            12 => { s.path = [.Settings]; app.system.to_paper(mut s, .Docs, false) }
+            _ => ()
+        }
+        provide { app.host.Quiet } { app.system.open_help_site(mut s, move url, window, source) }
+        assert s.error == (if i == 0 { "Open in browser — Failed" } else if i == 10 { "other" } else { "" })
+        assert !s.system.about.browser_failed
+    }
+}
+
+test "desktop Help links stay in the window and visit that requested them" {
+    for os in [app.os.Os.Linux, .Windows] {
+        check_help_refusal(os)
+        for n in 0..5 {
+            let s = app.App.new(app.words.Words.english())
+            s.words.os = os
+            s.system.about.window = true
+            app.system.request_help_site(mut s, "synthetic", true)
+            let .System { work: .Site { url, window, source } } = s.todo.pop() ?? { assert false; return } else { assert false; return }
+            assert window && source.is_some()
+            let c = ui.Cmds.new<app.Msg>()
+            match n {
+                1 => app.system.to_paper(mut s, .Terms, true)
+                2 => {
+                    app.system.to_paper(mut s, .Terms, true)
+                    app.system.on(mut s, .HelpBack, mut c)
+                }
+                3 => {
+                    app.system.help_window_on(mut s, false)
+                    app.system.help_window_on(mut s, true)
+                }
+                4 => app.system.help_window_on(mut s, false)
+                _ => { s.window = false; s.opened_n += 1 }
+            }
+            provide { app.host.Quiet } { app.system.open_help_site(mut s, move url, window, source) }
+            assert s.system.about.browser_failed == (n == 0) && s.error.is_empty()
+        }
     }
 }

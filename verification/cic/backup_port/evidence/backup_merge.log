@@ -1,0 +1,27 @@
+K2 direct-lib [pCIC]: 11 target(s), 470 linked fn(s) (admit=2000ms select=9ms inspect=405ms link=110ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 1 file(s) (0 goal(s), 0 lemma(s), 6 theorem(s), 0 loop(s))
+PROVED vproof.blood_apply [pCIC total]: goals=9/9 paths=9 traps=0 safety=0 steps=103038 taint=public time=529523us
+PROVED vproof.blood_merge [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=47713 taint=public time=199227us
+PROVED vproof.blood_send [pCIC total]: goals=9/9 paths=9 traps=0 safety=0 steps=103039 taint=public time=508476us
+PROVED vproof.order [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=37267 taint=public time=156470us
+PROVED vproof.repeated [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=55413 taint=public time=232473us
+PROVED vproof.rust_apply [pCIC total]: goals=6/6 paths=6 traps=0 safety=0 steps=103086 taint=public time=520358us
+PROVED vproof.rust_merge [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=47713 taint=public time=188606us
+PROVED vproof.rust_send [pCIC total]: goals=15/15 paths=15 traps=0 safety=0 steps=130465 taint=public time=619429us
+PROVED vproof.same_apply [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=20810 taint=public time=84304us
+PROVED vproof.same_merge [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=20810 taint=public time=81250us
+PROVED vproof.same_send [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=19648 taint=public time=78283us
+THEOREM vproof.same_merge.history: steps=1144 axioms=0
+THEOREM vproof.blood_merge.monotone: steps=20178 axioms=3
+THEOREM vproof.blood_merge.retired: steps=14083 axioms=3
+THEOREM vproof.blood_merge.delivered: steps=20737 axioms=3
+THEOREM vproof.blood_merge.covered: steps=61836 axioms=3
+THEOREM vproof.same_merge.reordered: steps=19073 axioms=3
+MODULAR_CLOSURE ok (13 callee edge(s), all proved in this run)
+BOUNDARY ok=true headlines=77 spec_consts=33 contract_consts=77 axioms=[Classical.choice, Quot.sound, propext] time=8ms
+VC_LOCK root=16205359a57be9496f5fd4f7592c26aa9e55cdd8c6bb55833f75a73742424689 receipts=66 theorems=6 prove_total=7044ms
+SPEC_LOCK root=439bc42c6afff29be3a1163f876f9f50b5bf1a93f923f032dd5ae05d60bc1a3b spec_consts=33
+  wrote spec lock -> backup_merge.spec.lock
+  wrote .bproof (1501792 B) -> backup_merge.bproof

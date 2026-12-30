@@ -1,0 +1,22 @@
+namespace vproof
+priv fn canonical(a: i32) -> bool { a >= 0 && a < 8380417 }
+priv fn power(a: i32, ret: (i32, i32)) -> bool {
+    ret.0 >= 0 && ret.0 <= 1023 && ret.1 + 4096 > 0 && ret.1 <= 4096 &&
+    a == ret.0 * 8192 + ret.1
+}
+@derive(Copy)
+@verify.Contract(target: power2round, pre: canonical, post: power, total: true)
+priv struct PowerSpec {}
+
+priv fn reference(a: i32, ret: (i32, i32)) -> bool {
+    ret.1 >= 0 && ret.1 <= 1023 && ret.0 + 4096 > 0 && ret.0 <= 4096 &&
+    a == ret.1 * 8192 + ret.0
+}
+@derive(Copy)
+@verify.Contract(target: rust_power, pre: canonical, post: reference, total: true)
+priv struct RefSpec {}
+
+priv fn equal(a: i32, ret: (i32, i32)) -> bool { ret.0 == 0 && ret.1 == 0 }
+@derive(Copy)
+@verify.Contract(target: delta, pre: canonical, post: equal, total: true)
+priv struct Same {}

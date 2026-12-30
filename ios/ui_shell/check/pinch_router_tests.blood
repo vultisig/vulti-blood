@@ -7,7 +7,16 @@ namespace app
 @derive(Copy, Eq) enum Screen { Unlocked, Locked }
 enum Page { Gallery { at: u64 }, Other }
 enum Sheet { None, Items { sheet: Page } }
-struct Open {}
+struct File { blob: str = "sample" }
+struct Entry { file: Option<File> = .Some(File {}) }
+struct Contents { entries: Vec<Entry> = [Entry {}] }
+struct Open { contents: Contents = Contents {} }
+enum View { Gallery }
+struct Shown { id: ui.ImageId }
+fn App.gallery(_s: App) -> Vec<u64> { [0] }
+fn App.picture(s: App, _kind: View, _blob: str) -> Option<Shown> {
+    if s.image.is_none() { .None } else { .Some(Shown { id: s.image }) }
+}
 fn Open.there(_o: Open) -> bool { true }
 struct OS {}
 fn OS.phone(_os: OS) -> bool { true }
@@ -18,6 +27,7 @@ fn Eye.sheet(_e: Eye) -> Option<u64> { .None }
 struct Pictures { zoom: PreviewZoom = PreviewZoom {} }
 struct Items { pictures: Pictures = Pictures {}, rows: Rows = Rows {}, eye: Eye = Eye {} }
 struct App {
+    image: ui.ImageId = ui.ImageId { raw: 1 }
     items: Items = Items {}, screen: Screen = .Unlocked, window: bool = true
     sheet: Sheet = .Items { sheet: .Gallery { at: 0 } }, sheet_no: u64 = 1
     words: Words = Words {}, open: Open = Open {}, menu: u8 = 0
@@ -33,7 +43,7 @@ fn frame(s: App, mut v: ui.View<Msg>) {
             v.col("sheet", ui.Box.fill()) { mut v =>
                 v.col("page", ui.Box.fill()) { mut v =>
                     v.col("photo", ui.Box.fill()) { mut v =>
-                        zoom_image(mut v, gallery_zoom_key(s, 0), ui.Size { w: 200.0, h: 100.0 }, ui.ImageId { raw: 1 }, s.items.pictures.zoom, "Sample")
+                        zoom_image(mut v, gallery_zoom_key(s, 0, s.image), ui.Size { w: 200.0, h: 100.0 }, s.image, gallery_zoom(s.items.pictures.zoom, s.image), "Sample")
                     }
                 }
             }
@@ -55,7 +65,7 @@ test "iOS gallery zoom requires an active touch on the current visible image" {
     assert d.front.s.items.pictures.zoom.scale == 2.0
     phone_pinch(mut d, PINCH_END, [])
     assert !d.front.s.items.pictures.zoom.armed
-    for i in 0..7 {
+    for i in 0..9 {
         phone_pinch(mut d, PINCH_BEGIN, a)
         assert d.front.s.items.pictures.zoom.armed
         match i {
@@ -65,10 +75,13 @@ test "iOS gallery zoom requires an active touch on the current visible image" {
             3 => d.front.s.screen = .Locked,
             4 => d.front.s.sheet_no = 2,
             5 => d.front.s.window = false,
+            6 => d.front.s.image = ui.ImageId { raw: 2 },
+            7 => d.front.s.image = ui.ImageId.none(),
             _ => d.front.s.sheet = .Items { sheet: .Gallery { at: 1 } },
         }
         phone_pinch(mut d, PINCH_MOVE, b)
         assert !d.front.s.items.pictures.zoom.armed && d.front.s.items.pictures.zoom.scale == 2.0
+        d.front.s.image = ui.ImageId { raw: 1 }
         d.front.sized = false
         d.front.s.menu = 0
         d.front.s.window = true
@@ -79,4 +92,14 @@ test "iOS gallery zoom requires an active touch on the current visible image" {
         phone_pinch(mut d, PINCH_MOVE, a)
         assert d.front.s.items.pictures.zoom.scale == 2.0
     }
+    // A refresh can replace the image while the sheet and page stay put.
+    d.front.s.image = ui.ImageId { raw: 2 }
+    d.view.window.invalidate()
+    assert !app.gallery_pinch_hit(d.front.s, d.view.window, 64.0, 32.0)
+    let _ = d.view.window.step_with(d.front.s, mut sh, ui.OutlineText {}, frame)
+    assert app.gallery_pinch_hit(d.front.s, d.view.window, 64.0, 32.0)
+    phone_pinch(mut d, PINCH_BEGIN, a)
+    assert d.front.s.items.pictures.zoom.armed && d.front.s.items.pictures.zoom.scale == 1.0
+    phone_pinch(mut d, PINCH_MOVE, b)
+    assert d.front.s.items.pictures.zoom.scale == 2.0
 }

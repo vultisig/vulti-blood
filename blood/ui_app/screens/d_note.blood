@@ -21,6 +21,9 @@ pub struct Note {
     /// The pictures' entries that were added on this page.
     added: Vec<str> = []
     picking: bool = false
+    // A note can be replaced while its desktop picker or worker is busy.
+    picture_ask: u64 = 0
+    picture_job: u64 = 0
     /// A menu, a sheet or an error lies over it. When it goes the cursor is in the text again, as AppKit has it.
     under: bool = false
 }
@@ -78,7 +81,10 @@ fn tend_note(mut s: App, mut c: ui.Cmds<Msg>) {
             .New => s.items.note.id.is_empty() || !s.items.note.there
             .Of { at } => s.open.contents.entries[at].id == s.items.note.id
         }
-        if !same { leave_note(mut s) }
+        if !same {
+            if (s.words.os.phone() || s.words.os.desktop()) && s.items.note.picture_ask != 0 { s.unask(s.items.note.picture_ask) }
+            leave_note(mut s)
+        }
         else {
             if !s.items.note.id.is_empty() && !s.items.note.there && s.entry(s.items.note.id).is_some() { s.items.note.there = true }
             // Saved for the first time: from here on it is its entry's page.
@@ -308,12 +314,26 @@ fn gone_with_note(s: App, i: u64) -> Vec<vault.entry.Entry> {
 fn pick_note_picture(mut s: App) {
     if s.items.note.picking || !s.items.note.on() { return }
     s.items.note.picking = true
-    s.ask(.Vault, .Photos { most: 1 }, .Items { wanted: .NotePicture { step: 0 } })
+    ask_note_picture(mut s, .Photos { most: 1 }, 0)
+}
+
+fn ask_note_picture(mut s: App, move job: ui_shell.jobs.Job, step: u8) {
+    let n = s.ask_one(.Vault, move job, .Items { wanted: .NotePicture { step } })
+    s.items.note.picture_ask = n
+}
+
+// A late worker reply still needs the usual cleanup for an unused file.
+// Check the job number, since two consecutive notes may both be new.
+fn App.left_note_picture(s: App, id: u64, a: Answer) -> bool {
+    if !(s.words.os.phone() || s.words.os.desktop()) || s.items.note.picture_job == id { return false }
+    if a is .Items { answer } { return answer is .NotePictureSealed { .. } }
+    false
 }
 
 /// The photo, then its pixels at 2048 at most, then those as a JPEG that says nothing else (`addPicture`).
 fn note_picture_came(mut s: App, step: u8, move a: ui_shell.jobs.Answer) needs { app.host.Host } fails { app.call.Fault } {
     if !s.items.note.on() { app.host.wipe(move a); return }
+    s.items.note.picture_ask = 0
     match move a {
         .Cancelled => { s.items.note.picking = false; return }
         .Photos { photos } => {
@@ -321,12 +341,16 @@ fn note_picture_came(mut s: App, step: u8, move a: ui_shell.jobs.Answer) needs {
             if !p.files.is_empty() {
                 let image = try { p.files.remove(0)? } catch { _ => return }
                 for f in mut p.files { f.zeroize() }
-                s.ask(.Vault, .Pixels { image: move image, side: NOTE_SIDE }, .Items { wanted: .NotePicture { step: 1 } })
+                ask_note_picture(mut s, .Pixels { image: move image, side: NOTE_SIDE }, 1)
                 return
             }
         }
-        .Pixels { pixels } => { s.ask(.Vault, .Jpeg { pixels: move pixels }, .Items { wanted: .NotePicture { step: 2 } }); return }
-        .Bytes { bytes } => { let _ = s.start(.Vault, .Items { job: .SealNotePicture { photos: [move bytes], now: s.now } }); return }
+        .Pixels { pixels } => { ask_note_picture(mut s, .Jpeg { pixels: move pixels }, 2); return }
+        .Bytes { bytes } => {
+            let id = s.start(.Vault, .Items { job: .SealNotePicture { photos: [move bytes], now: s.now } })
+            s.items.note.picture_job = id
+            return
+        }
         x => app.host.wipe(move x)
     }
     s.items.note.picking = false
@@ -336,6 +360,7 @@ fn note_picture_came(mut s: App, step: u8, move a: ui_shell.jobs.Answer) needs {
 /// Sealed: its entry, and its mark at the cursor.
 fn note_picture_sealed(mut s: App, move files: Vec<vault.entry.FileRef>, fault: Option<app.call.Fault>) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let f = move files
+    s.items.note.picture_job = 0
     s.items.note.picking = false
     if fault is .Some(e) { fail e.clone() }
     if !s.items.note.on() || !s.open.there() || f.is_empty() { forget_sealed(mut f); return }
@@ -353,8 +378,23 @@ fn note_picture_sealed(mut s: App, move files: Vec<vault.entry.FileRef>, fault: 
 }
 
 /// Of the pictures whose lines have none to draw, those that are here.
-fn want_note_pictures(mut s: App, ids: Vec<str>) {
-    for id in ids { if s.entry(id) is .Some(k) { if s.open.contents.entries[k].file is .Some(f) { let g = f.clone(); want_picture(mut s, .Note, g) } } }
+fn want_note_pictures(mut s: App, ids: Vec<str>, only: str = "") {
+    for id in ids {
+        let .Some(k) = s.entry(id) else { continue }
+        let .Some(f) = s.open.contents.entries[k].file else { continue }
+        if !only.is_empty() && picture_key(.Note, f.blob) != only { continue }
+        let g = f.clone()
+        want_picture(mut s, .Note, g)
+    }
+}
+
+// A transfer need not change the note or its entry. Ask only the lines
+// still displaying picture placeholders in the current editor.
+fn retry_note_picture(mut s: App, key: str) {
+    let .Some(t) = s.items.note.text else { return }
+    let want: Vec<str> = []
+    t.relook(.Some(TAP_PICTURE), |x, mut f, mut out| note_looks(s, x, mut f, mut out, mut want))
+    want_note_pictures(mut s, want, key)
 }
 
 // ---------------------------------------------------------------- its looks
@@ -444,6 +484,16 @@ fn note_looks_again(mut s: App) {
 
 // ---------------------------------------------------------------- drawn
 
+// Queued menu shortcuts and picks belong to this saved note. The editor
+// keeps its stable field ID and tend_note restores its selection on Escape.
+fn App.note_more_key(s: App) -> str {
+    if s.words.os.desktop() { "more-${s.items.note.id}" } else { "more" }
+}
+
+fn App.note_more_id(s: App) -> ui.Id {
+    s.base().child("note").child("top").child(s.note_more_key()).child("do")
+}
+
 fn draw_note(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let .Some(t) = s.items.note.text else { return }
     let name = { let x = t.with_bytes(|b| app.note_text.title_of(b)) ?? ""; if x.is_empty() { s.t("Note") } else { x } }
@@ -454,12 +504,14 @@ fn draw_note(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         v.row("top", ui.Box { style: v.style(ui.Style { bg: .Some(if c.page_glass { ui.Color.clear() } else { c.foot }) }), h: .Fixed { pt: 51.0 }, gap: 12.0, align: .Center, pad: ui.Insets { left: s.bar_left(), top: 1.0, right: 8.0, bottom: 0.0 } }) { mut v =>
             let c = if s.dark { app.look.Ink { raised: ui.Color.from_rgb(0x252B2E, 1.0), shine: ui.Color.from_rgb(0x343E44, 1.0), ..c } } else { c }
             bar_button(s, mut v, "back", s.t("Back"), "chevron.left", bar_ink(s, c), c, .Up)
-            app.look.say(mut v, "name", app.look.fit(mut v, name, app.look.font(15.0, ui.FACE_SEMIBOLD), std.num.max(s.w - 270.0, 80.0)), 15.0, ui.FACE_SEMIBOLD, bar_ink(s, c))
+            // On a phone reserve two 36-point faces, three gaps and the right inset.
+            let width = if s.words.os.phone() { std.num.max(s.w - s.bar_left() - 116.0, 0.0) } else { std.num.max(s.w - 270.0, 80.0) }
+            app.look.say(mut v, "name", app.look.fit(mut v, name, app.look.font(15.0, ui.FACE_SEMIBOLD), width), 15.0, ui.FACE_SEMIBOLD, bar_ink(s, c))
             v.describe_heading()
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
             // A note that is not kept yet has nothing to choose.
             let kept = s.page_entry().is_some()
-            bar_button(s, mut v, "more", s.t("More"), "ellipsis.circle", c.primary, c, .Items { msg: .Note { msg: .More } }, true, kept)
+            bar_button(s, mut v, s.note_more_key(), s.t("More"), "ellipsis.circle", c.primary, c, .Items { msg: .Note { msg: .More } }, true, kept)
             if kept { menu_hears(s, mut v, MENU_NOTE) }
         }
         v.rect("edge", ui.Box { style: v.style(ui.Style { bg: .Some(if s.dark { ui.Color.from_rgb(0x232323, 1.0) } else { c.edge }) }), h: .Fixed { pt: 1.0 } })

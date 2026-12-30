@@ -1,0 +1,53 @@
+--- a/compiler/proof/cic/lower.blood
++++ b/compiler/proof/cic/lower.blood
+@@ -1065,6 +1065,17 @@
+                     // Signed operations use mathematical Int only after proving
+                     // that machine wrap is unreachable. Reject unsupported forms.
+                     if m.types[operand_ty.to_u64()] is .Scalar { scalar: sc } && sint_bits(sc) is .Some(sw) {
++                        if op is .Eq | .Ne | .Lt | .Le | .Gt | .Ge {
++                            let cmp = match op {
++                                .Eq | .Ne => mk_nat_bin(mut env, "Blood.Arith.intBeq", a, b)?
++                                .Lt => mk_nat_bin(mut env, "Blood.Arith.intBlt", a, b)?
++                                .Gt => mk_nat_bin(mut env, "Blood.Arith.intBlt", b, a)?
++                                .Le => mk_nat_bin(mut env, "Blood.Arith.intBle", a, b)?
++                                _ => mk_nat_bin(mut env, "Blood.Arith.intBle", b, a)?
++                            }
++                            regs[dst.to_u64()] = .Some(if op is .Ne { mk_bool_not(mut env, cmp)? } else { cmp })
++                            continue
++                        }
+                         let zero = mk_int_lit(mut env, std.bigint.BigInt.zero()) catch { e => fail lk(e) }
+                         let one = mk_int_lit(mut env, std.bigint.BigInt.one()) catch { e => fail lk(e) }
+                         let v = match op {
+@@ -1447,6 +1458,27 @@
+                 }
+                 let bt = binders.clone(); add_hyp(mut env, mut tc, mut bt, "br_bb${blk.id}_t", mk_bool_eq(mut env, cv, true)?)?
+                 let be = move binders; add_hyp(mut env, mut tc, mut be, "br_bb${blk.id}_f", mk_bool_eq(mut env, cv, false)?)?
++                // Expose the exact signed branch predicate to integer arithmetic.
++                if match_const_app(env, cv) is .Some((nm, _, args)) && args.len() == 2 {
++                    let pred = env.format_name(nm)
++                    let x = args[0]
++                    let y = args[1]
++                    if pred == "Blood.Arith.intBlt" || pred == "Blood.Arith.intBle" {
++                        let strict = pred == "Blood.Arith.intBlt"
++                        let yes = mk_nat_bin(mut env, if strict { "Int.lt" } else { "Int.le" }, x, y)?
++                        let no = mk_nat_bin(mut env, if strict { "Int.le" } else { "Int.lt" }, y, x)?
++                        add_hyp(mut env, mut tc, mut bt, "cmp_bb${blk.id}_t", yes)?
++                        add_hyp(mut env, mut tc, mut be, "cmp_bb${blk.id}_f", no)?
++                    }
++                    if pred == "Blood.Arith.intBeq" {
++                        let ie = req_const(mut env, "Int", [])?
++                        let eq = mk_eq(mut env, proof.LEVEL_ONE, ie, x, y) catch { e => fail lk(e) }
++                        let lt = mk_nat_bin(mut env, "Int.lt", x, y)?
++                        let gt = mk_nat_bin(mut env, "Int.lt", y, x)?
++                        add_hyp(mut env, mut tc, mut bt, "cmp_bb${blk.id}_t", eq)?
++                        add_hyp(mut env, mut tc, mut be, "cmp_bb${blk.id}_f", mk_nat_bin(mut env, "Or", lt, gt)?)?
++                    }
++                }
+                 let nlt = prune_loops(loops.view_of(), active_loops.view_of(), tp)
+                 let nle = prune_loops(loops.view_of(), active_loops.view_of(), ep)
+                 work.push(LFrame { bb_pos: ep, slots: slots.clone(), regs: regs.clone(), binders: move be, active_loops: move nle, tag_of: tag_of.clone(), known_enum: known_enum.clone(), ranged: ranged.clone(), steps })
+--- a/compiler/drive/prove_cic.blood
++++ b/compiler/drive/prove_cic.blood
+@@ -369 +369 @@
+-    let env = proof.Env.new(4_000_000)
++    let env = proof.Env.new(budget.max_exprs)

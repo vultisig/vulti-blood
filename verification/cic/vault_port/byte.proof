@@ -1,0 +1,53 @@
+lemma vproof.byte_mask :
+    (forall n : Nat, (Nat.lt n 256) -> ((Nat.land n 192) = (Nat.mul (Nat.div n 64) 64))) := {
+    intro n bound;
+    have finite : ((Blood.Arith.natForallLt 256 (fun m : Nat => (Nat.beq (Nat.land m 192) (Nat.mul (Nat.div m 64) 64)))) = Bool.true) := { rfl };
+    have ok : ((Nat.beq (Nat.land n 192) (Nat.mul (Nat.div n 64) 64)) = Bool.true) := { exact (Blood.Arith.natForallLt_sound 256 (fun m : Nat => (Nat.beq (Nat.land m 192) (Nat.mul (Nat.div m 64) 64))) finite n bound) };
+    omega
+}
+
+goal vproof.step.returns {
+    intros;
+    have fit : (Nat.lt local1 256) := { omega };
+    rw [(Proofs.vproof.byte_mask local1 fit)] at br_bb0_t;
+    left; split { split { omega; omega }; rfl }
+}
+goal vproof.step.returns_1 {
+    intros;
+    have fit : (Nat.lt local1 256) := { omega };
+    rw [(Proofs.vproof.byte_mask local1 fit)] at br_bb0_f;
+    right; split { intro both; cases both { intro lo hi => { have eq : ((Nat.mul (Nat.div local1 64) 64) = 128) := { omega }; exact ((Blood.Arith.nat_ne_of_beq_false (Nat.mul (Nat.div local1 64) 64) 128 br_bb0_f) eq) } }; rfl }
+}
+
+theorem vproof.step.history :
+    (forall a : (forall i : Nat, Nat),
+     forall b : (forall i : Nat, Nat),
+     forall proposal : (forall i : Nat, Nat),
+     forall sa : (forall i : Nat, (Specs.vproof.char_step.post (a i) (proposal i) (a (Nat.succ i)))),
+     forall sb : (forall i : Nat, (Specs.vproof.step.post (b i) (proposal i) (b (Nat.succ i)))),
+     forall first : Nat, forall equal : ((a first) = (b first)), forall distance : Nat,
+     ((a (Nat.add first distance)) = (b (Nat.add first distance)))) := {
+    intro a b proposal sa sb first equal distance;
+    induction distance {
+        zero => exact equal,
+        succ k ih => {
+            have leftstep : (Specs.vproof.char_step.post (a (Nat.add first k)) (proposal (Nat.add first k)) (a (Nat.succ (Nat.add first k)))) := { exact (sa (Nat.add first k)) };
+            have rightstep : (Specs.vproof.step.post (b (Nat.add first k)) (proposal (Nat.add first k)) (b (Nat.succ (Nat.add first k)))) := { exact (sb (Nat.add first k)) };
+            rw [ih] at leftstep;
+            cases leftstep {
+                inl old => cases old { intro cond same =>
+                    cases rightstep {
+                        inl other => cases other { intro ok eq => rw [same, eq]; rfl },
+                        inr other => cases other { intro bad eq => contradiction }
+                    }
+                },
+                inr fresh => cases fresh { intro cond same =>
+                    cases rightstep {
+                        inl other => cases other { intro bad eq => contradiction },
+                        inr other => cases other { intro ok eq => rw [same, eq]; rfl }
+                    }
+                }
+            }
+        }
+    }
+}

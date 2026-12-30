@@ -1,0 +1,21 @@
+K2 direct-lib [pCIC]: 12 target(s), 471 linked fn(s) (admit=3832ms select=11ms inspect=680ms link=153ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+PROVED vproof.blood_keep [pCIC total]: goals=5/5 paths=5 traps=0 safety=0 steps=82157 taint=public time=1406347us
+PROVED vproof.blood_show [pCIC total]: goals=8/8 paths=8 traps=0 safety=0 steps=55867 taint=public time=780227us
+PROVED vproof.blood_stamp [pCIC total]: goals=3/3 paths=2 traps=0 safety=1 steps=21053 taint=public time=141275us
+PROVED vproof.blood_toggle [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=34705 taint=public time=553973us
+PROVED vproof.same_keep [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=38751 taint=public time=879714us
+PROVED vproof.same_show [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=19122 taint=public time=285996us
+PROVED vproof.same_stamp [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=23505 taint=public time=478418us
+PROVED vproof.same_toggle [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=23205 taint=public time=246446us
+PROVED vproof.swift_keep [pCIC total]: goals=5/5 paths=5 traps=0 safety=0 steps=82204 taint=public time=1112225us
+PROVED vproof.swift_show [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=46188 taint=public time=760170us
+PROVED vproof.swift_stamp [pCIC total]: goals=3/3 paths=2 traps=0 safety=1 steps=21481 taint=public time=174406us
+PROVED vproof.swift_toggle [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=35106 taint=public time=504216us
+MODULAR_CLOSURE ok (8 callee edge(s), all proved in this run)
+BOUNDARY ok=true headlines=58 spec_consts=36 contract_consts=58 axioms=[Classical.choice, Quot.sound, propext] time=11ms
+VC_LOCK root=3d2ff405e9db3203cfac9711ef53edcb6c59962f389ce043334447869cd2fa8f receipts=46 theorems=0 prove_total=15365ms
+SPEC_LOCK root=de7a2e8d012fce43fbfe8d17b28420a5f0ee98f197f1cad52be07d1dff458206 spec_consts=36
+  wrote spec lock -> decoy_mirror.spec.lock
+  wrote .bproof (1496001 B) -> decoy_mirror.bproof

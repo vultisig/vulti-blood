@@ -1,0 +1,8 @@
+/// A linear record can only be unpacked in its defining namespace.
+/// The peer fixture drains its final frames after the app retires it.
+namespace bquic.iroh_server
+
+pub fn take_departing_session(move out: Departing) -> Established {
+    let Departing { session, .. } = move out
+    move session
+}

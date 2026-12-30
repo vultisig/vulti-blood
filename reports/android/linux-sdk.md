@@ -2,6 +2,44 @@
 
 The host checks at app commit `bb473657` used Android toolkit `4e5b53af`, Blood 0.0.25 from `f81cf33e`, std store `e480e909` and OpenJDK 21.0.13. These are component checks with synthetic input. No signing, installation, vault or device was involved.
 
+## Hardware keys and the expanded symbol set
+
+At `dcceb580`, SDK 36 and D8 checked both Java hosts with the Android
+toolkit at `8b779f47`. The 45 form cases passed, and the nine JNI
+registrations and six static callbacks matched the compiled classes.
+AAPT2 linked all 145 phone symbols. All 28 additions since
+`0e39b8ee` and two earlier symbols passed individual compiled XML
+path checks.
+
+| Host | Minimum API | Unsigned DEX bytes | Default resources and manifest bytes |
+| --- | --- | --- | --- |
+| Phone | 31 | 223,000 | 101,711 |
+| Standalone Wear preview | 28 | 102,528 | 931 |
+
+`python3 android/ui_shell/tests/catalogs.py` passed with one, four
+and eleven synthetic languages. Resources and manifest measured
+101,711, 102,164 and 102,240 bytes respectively. These figures exclude
+the separate text assets and native library. This run produced no APK.
+
+At `b4c9f0f8` the focused Android preview suite passed 15 cases on
+patched Blood 0.0.25. The test routed hardware arrow events through
+the toolkit into a synthetic PDF preview. It covered pending and failed
+pages, a stale page identifier, zoom, focus and overlay restrictions.
+All eight Back and visibility cases passed, alongside the API 31, 33
+and 34 callback recordings. A JVM recording of BloodView mapped both
+directional keys and left the focused editor in control.
+
+Pass the assembled Android workspace to both checks.
+
+```sh
+sh android/ui_shell/tests/preview.sh "$ws"
+sh android/ui_shell/tests/back.sh "$ws"
+```
+
+On device, verify the keyboard,
+IME, modal overlays and a synthetic multipage PDF. A physical Wear
+device is still needed for Back, rotary input and spoken labels.
+
 ## Deferred keyboard and touch feedback
 
 With the visibility checks in Phone.java and Android toolkit
@@ -423,7 +461,88 @@ python3 android/ui_shell/tests/native-library.py "$WEAR/libwatch_preview.so"
 
 The check needs GNU readelf and the Linux x86-64 NDK sysroot. It inspects ELF architecture, load segments for 16 KiB pages, the JNI entry and direct dependencies. It compares strong imports with the NDK platform stubs at API 31 for the phone or API 28 for the Wear fixture. A versioned reference must resolve against the named system library and version. Runtime loading of Vulkan, ZIP alignment, renderer behavior and actual device compatibility need separate checks. The raw DEFLATE figure describes only the library. The test packaging script stores the native library without compression.
 
+For the phone, the checker requires the JNI entry, the four Blood view
+callbacks and `vulti_phone_call`. Wear uses the same four view callbacks
+plus its screen reader. Each must be a defined, globally exported function.
+An optional weak reference to the reader on the phone does not publish
+a TalkBack tree. Run `python3 android/ui_shell/tests/native-callbacks.py`
+with the Linux NDK to check each omission and reject weak and data
+substitutes. This checks the symbol table only. Calling conventions and
+runtime dispatch still need a device test.
+
+On Android 14 and later both phone activities mark the Blood host, editor
+and surface as sensitive before the initial snapshot. The Android 0.0.25
+toolkit carries the setting into the root, virtual nodes and their events.
+Run the recording checks with an absolute path to the assembled workspace.
+
+```sh
+sh android/ui_shell/tests/reader-host.sh "$SCRATCH" "$PHONE"
+```
+
+These exercise call order, both sensitivity settings and API 31 through 36.
+On older versions the setter is unavailable. The phone still publishes no
+virtual reader tree. Before enabling it, verify declared-tool access on device,
+including virtual nodes and events, and keep hidden fields out of the projection.
+
 Two synthetic NDK JNI fixtures at API 28 and 31 passed this ELF check. It rejected four separate invalid samples with a missing JNI entry, wrong architecture, 4 KiB load alignment or extra direct library. The patched Blood compiler linked a separate synthetic arm64 test library. Its target list rejected `android-armv7` before compilation, so this pin does not cover 32-bit Wear devices.
+
+### Unsigned phone package with Android Files navigation
+
+On December 30, Linux built the phone from `a627a5b0` with the Files
+keyboard changes and Android toolkit `70cbb1b1`. Across 914 staged files,
+only the Android README and the pin test differed from `a9883e66`.
+Checksums of the assembled sources matched before and after compilation.
+The build used patched Blood 0.0.25 at `f81cf33e`, store `e480e909`, NDK
+r29 and SDK 36. The package test used synthetic English and German
+Sample tables. Subsequent app changes require a fresh build.
+
+| Check | Result |
+| --- | --- |
+| ARM64 library | 14,056,312 bytes |
+| Raw DEFLATE level 9, library alone | 7,745,137 bytes |
+| ELF load alignment | 16 KiB on all three segments |
+| Strong imports resolved against API 31 | 157, including 120 versioned |
+| Phone DEX | 223,728 bytes |
+| Phone resources and manifest | 102,132 bytes |
+| Temporary unsigned ZIP | 160 entries, 16 KiB alignment passed |
+
+The Java host passed 45 form cases. Nine JNI registrations and six
+static callbacks matched the classes. All 145 Android symbol names and
+compiled paths passed. The five direct imports were libandroid, libc,
+libdl, liblog and libm. This check cannot rule out statically linked
+code. The app reader symbol remained weak and undefined, so these
+results do not establish TalkBack support. The Wear host check produced
+a 103,248-byte DEX and 983 bytes of resources and manifest.
+
+The temporary ZIP was discarded. These component sizes exclude store
+processing. No signing, installation or device execution was involved.
+
+### Unsigned phone package at b9377ed2
+
+The December 30 Linux build paired the app at `b9377ed2` with Android
+toolkit `e988eb06`, patched Blood 0.0.25 at `f81cf33e`, store `e480e909`
+and NDK r29. The source checksums matched before and after compilation.
+The SDK 36 unsigned check used that workspace's own library plus the
+synthetic English and German Sample tables from its fixture. Include
+`blood/i18n/pack.py` from the same revision when staging a partial checkout.
+
+| Check | Result |
+| --- | --- |
+| AArch64 library | 14,035,640 bytes |
+| Library alone with raw DEFLATE level 9 | 7,730,928 bytes |
+| ELF load alignment | 16 KiB on all three segments |
+| Strong imports found at API 31 | 157, including 120 versioned |
+| Native bindings | 9 JNI registrations and 6 static callbacks |
+| Phone DEX | 223,148 bytes |
+| Linked resources and manifest | 102,132 bytes |
+| Temporary unsigned archive | 160 entries, 16 KiB alignment passed |
+
+The library directly imports only Android's libandroid, libc, libdl, liblog
+and libm. All 45 form checks and 145 symbol checks passed. The test discarded
+the archive. These figures exclude the full translation catalog and do not
+measure a store download. Later keyboard and calendar changes need another
+build. Installation, runtime loading, rendering and accessibility on a
+phone remain unverified.
 
 ### Phone arm64 result at bf22d1c9
 

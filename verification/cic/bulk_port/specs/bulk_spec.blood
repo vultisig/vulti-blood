@@ -1,0 +1,24 @@
+namespace vproof
+priv fn post(word: u64, x: u8, ret: u64) -> bool {
+    let a0 = word
+    let p0: u64 = 0
+    let p1 = p0 ^ (a0 & 0u64.wrapping_sub((x.to_u64() >> 0) & 1))
+    let a1 = (a0 & 0x7f7f7f7f7f7f7f7f).wrapping_mul(2) ^ (((a0 >> 7) & 0x0101010101010101) * 27)
+    let p2 = p1 ^ (a1 & 0u64.wrapping_sub((x.to_u64() >> 1) & 1))
+    let a2 = (a1 & 0x7f7f7f7f7f7f7f7f).wrapping_mul(2) ^ (((a1 >> 7) & 0x0101010101010101) * 27)
+    let p3 = p2 ^ (a2 & 0u64.wrapping_sub((x.to_u64() >> 2) & 1))
+    let a3 = (a2 & 0x7f7f7f7f7f7f7f7f).wrapping_mul(2) ^ (((a2 >> 7) & 0x0101010101010101) * 27)
+    let p4 = p3 ^ (a3 & 0u64.wrapping_sub((x.to_u64() >> 3) & 1))
+    let a4 = (a3 & 0x7f7f7f7f7f7f7f7f).wrapping_mul(2) ^ (((a3 >> 7) & 0x0101010101010101) * 27)
+    let p5 = p4 ^ (a4 & 0u64.wrapping_sub((x.to_u64() >> 4) & 1))
+    let a5 = (a4 & 0x7f7f7f7f7f7f7f7f).wrapping_mul(2) ^ (((a4 >> 7) & 0x0101010101010101) * 27)
+    let p6 = p5 ^ (a5 & 0u64.wrapping_sub((x.to_u64() >> 5) & 1))
+    let a6 = (a5 & 0x7f7f7f7f7f7f7f7f).wrapping_mul(2) ^ (((a5 >> 7) & 0x0101010101010101) * 27)
+    let p7 = p6 ^ (a6 & 0u64.wrapping_sub((x.to_u64() >> 6) & 1))
+    let a7 = (a6 & 0x7f7f7f7f7f7f7f7f).wrapping_mul(2) ^ (((a6 >> 7) & 0x0101010101010101) * 27)
+    let p8 = p7 ^ (a7 & 0u64.wrapping_sub((x.to_u64() >> 7) & 1))
+    ret == p8
+}
+@derive(Copy)
+@verify.Contract(target: packed, post: post, total: true)
+priv struct Packed {}

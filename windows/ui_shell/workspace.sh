@@ -15,7 +15,7 @@ else
         # toolkit for the earlier compiler and honor explicit revisions.
         UI_REV=8dce7591522532dcca8d48fdf7be5f4c1a06170b
         case "$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 blood --version)" in
-            'blood 0.0.25 '*) UI_REV=3c1f9dbb434685403a5cdfd09b2113a08de6aa4e ;;
+            'blood 0.0.25 '*) UI_REV=65f5328b18ca099d9223bd291f5f4a16e6881a64 ;;
         esac
     fi
     UI_REV=$(git -C "$BLOOD_SRC" rev-parse --verify "$UI_REV^{commit}")
@@ -37,6 +37,8 @@ cp "$root"/desktop/ui_shell/*.blood "$to/app/core/"
 sed -i 's/std\.os\.save_atomic(/app.win.save_atomic(/g; s/std\.os\.rmdir(/app.win.rmdir(/g; s/if mode != 384 { std\.os\.fchmod(fd\.borrow()\.raw_fd(), mode)? }; /let _ = mode; /' "$to"/app/core/*.blood
 if grep -nE 'std\.os\.(save_atomic|rmdir|fchmod)\(' "$to"/app/core/*.blood | grep -v '//' >&2; then echo "a call that Windows has not is left" >&2; exit 1; fi
 cp "$here"/shell/*.blood "$to/shell/ui_shell/"
+# Only Windows supplies indexed PDF rendering for the desktop inline preview.
+patch -s -F0 -d "$to" -p1 < "$here/patches/pdf.patch"
 # A camera is a number here (camera_win.blood); the Mac's is made of handles whose parts no other file may make.
 cat >> "$to/shell/ui_shell/wait.blood" <<'E'
 pub fn numbered(n: u64) -> (Semaphore, Queue) { (Semaphore { raw: n }, Queue { raw: n }) }

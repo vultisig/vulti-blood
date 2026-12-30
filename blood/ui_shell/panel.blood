@@ -32,6 +32,9 @@ pub fn Kind.types(k: Kind) -> Vec<str> {
 pub struct Ask {
     pub kind: Kind = Kind.Any
     pub many: bool = false
+    /// Linux card attachments use the desktop image decoder. Check the
+    /// container on the chooser worker before offering a thumbnail.
+    pub check_image: bool = false
     /// A line in the panel and its button's word, in the app's language; "" for the system's.
     pub message: str = ""
     pub button: str = ""
@@ -102,7 +105,7 @@ pub layer Panels.Live: Panels needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispat
     }
 }
 
-fn copied(a: Ask) -> Ask { Ask { kind: a.kind, many: a.many, message: a.message.clone(), button: a.button.clone(), folder: a.folder.clone() } }
+fn copied(a: Ask) -> Ask { Ask { kind: a.kind, many: a.many, check_image: a.check_image, message: a.message.clone(), button: a.button.clone(), folder: a.folder.clone() } }
 
 fn show(move a: Ask, move name: Option<str>) -> Vec<str> needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.wait.Main, objc.BlockRuntime } fails { NoPanel } {
     let box = std.hot.box_new_shared<Shown>(Shown { ask: move a, name: move name, panel: .None, paths: [] })

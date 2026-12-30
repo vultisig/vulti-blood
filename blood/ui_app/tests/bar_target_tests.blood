@@ -210,3 +210,97 @@ test "vault settings Done stays top right on phones with a full touch target" {
     let .Some(id) = scene.control(done) else { assert false; return }
     assert scene.pick(.Control, r.x+r.w*0.5, r.y+22.0) == .Some(id)
 }
+
+fn draw_narrow_more(s: App, mut v: ui.View<Msg>) {
+    // Exercise the light native material and the dark opaque fallback.
+    let native = !s.dark
+    let c = app.look.ink(s.dark)
+    let bar = measured_bar(s, 44.0, 38.0)
+    v.row("top", ui.Box { h: .Fixed { pt: 52.0 }, align: .Center, pad: ui.Insets { left: 20.0, right: 20.0, top: 0.0, bottom: 8.0 } }) { mut v =>
+        v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+        bar_button(s, mut v, "more", "More", "chevron.right.2", c.primary, c, .Menu { which: MENU_MORE }, true, true, native, bar.tools)
+    }
+}
+
+test "iPhone compact More face and touch target fit the same 44 point glass" {
+    let s = App.new(app.words.Words.english())
+    s.words.os = .Ios
+    s.shown.filter = true
+    for width in [200.0f32, 220.0, 239.0, 240.0, 320.0] {
+        s.w = width
+        let bar = measured_bar(s, 44.0, 38.0)
+        assert bar.compact == (width < 240.0)
+        if !bar.compact { assert bar.tools >= 132.0; continue }
+        assert bar.tools == 44.0
+        for dark in [false, true] {
+            s.dark = dark
+            let scene = ui.Scene.open<Msg>(64, width, 52.0)
+            let sh = ui.FakeShell {}
+            let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_narrow_more)
+            let more = ui.key("top").child("more")
+            let key = more.child("touch").child("do")
+            let .Some(button) = scene.control(key) else { assert false; return }
+            for id in [more, key] {
+                let r = scene.rect_of(id) ?? ui.Rect.zero()
+                assert r.w == bar.tools && r.h == 44.0 && r.y == 0.0
+                assert r.x + r.w == width - 20.0
+            }
+            assert scene.pick(.Control, width - 63.0, 1.0) == .Some(button)
+            assert scene.pick(.Control, width - 21.0, 43.0) == .Some(button)
+        }
+    }
+}
+
+fn draw_phone_page_title(s: App, mut v: ui.View<Msg>) {
+    let c = app.look.Ink { page_glass: s.words.os == .Ios && s.dark, ..app.look.ink(s.dark) }
+    if s.path[0] == .Health {
+        over(s, mut v, "A long heading with room for several more words on this page", c, { _v => () }) { _v => () }
+    } else { draw_detail(s, mut v, 0, c) }
+}
+
+test "phone page titles use the space left by Back and the visible actions" {
+    for os in [app.os.Os.Ios, .Android] {
+        for dark in [false, true] {
+            for width in [240.0f32, 320.0, 390.0] {
+                for actions in [0u64, 1, 2] {
+                    let s = App.new(app.words.Words.english())
+                    s.words.os = os
+                    s.dark = dark
+                    s.w = width
+                    s.h = 640.0
+                    s.path = [.Health]
+                    if actions > 0 {
+                        s.path = [.Entry { id: "sample" }]
+                        let e = vault.entry.Entry { id: "sample", host: "a-long-sample-domain-for-the-toolbar.example" }
+                        if actions == 1 {
+                            e.file = .Some(vault.entry.FileRef { label: "Holiday plans and a very long list of nearby beaches", name: "places.txt", mime: "text/plain", size: 1, blob: "sample", key: "", folder: "" })
+                        }
+                        s.open.contents.entries.push(move e)
+                    }
+                    let scene = ui.Scene.open<Msg>(512, width, s.h)
+                    scene.prefer(.Instant)
+                    let sh = ui.FakeShell {}
+                    let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_phone_page_title)
+                    let top = ui.key("over").child("top")
+                    let name = scene.rect_of(top.child("name")) ?? ui.Rect.zero()
+                    let tools = top.child("tools")
+                    let limit = width - 8.0
+                    if actions > 0 {
+                        let edit = scene.rect_of(tools.child("edit")) ?? ui.Rect.zero()
+                        assert edit.w > 0.0 && std.f32.abs(edit.x + edit.w - limit) < 0.01
+                        limit = edit.x
+                        if actions == 2 {
+                            let site = scene.rect_of(tools.child("site")) ?? ui.Rect.zero()
+                            assert site.w == 36.0 && std.f32.abs(site.x + site.w + action_gap(s, false) - limit) < 0.01
+                            limit = site.x
+                        }
+                    }
+                    assert name.x == s.bar_left() + 48.0 && name.w > 0.0
+                    assert name.x + name.w <= limit - 24.0 + 0.01
+                    if actions == 0 { assert name.w > width - 150.0 }
+                    if actions == 1 { assert name.w > width - 190.0 }
+                }
+            }
+        }
+    }
+}

@@ -1,6 +1,6 @@
 # Vulti Blood verification results
 
-**Partial coverage.** Blood discharged **3,320 verification conditions across 234 contract checks** in 45 proof bundles. The checker also accepted 66 derived theorems. Counts include two standard library contracts, projections and a repeated proof of the cosigner predicate required by a caller. The [workflow run](end-to-end.log) passed 21 tests, including 17 finite models with 1,524 transitions in total. These are separate from the [six earlier models](finite.log). No theorem establishes the security of the full application or all inputs to any complete cryptosystem.
+**Partial coverage.** Blood discharged **5,290 verification conditions across 479 contract checks** in 82 proof bundles. The checker also accepted 94 derived theorems. Counts include five standard library checks, projections and a repeated proof of the cosigner predicate required by a caller. The [workflow run](end-to-end.log) passed 21 tests, including 17 finite models with 1,524 transitions in total. These are separate from the [six earlier models](finite.log). No theorem establishes the security of the full application or all inputs to any complete cryptosystem.
 
 [Package fingerprints](regressions.json) and [source hashes](inputs.json) identify the checked inputs. The original suites were developed in the build43 working tree. Historical logs refer to that checkout. Test data comes from public vectors and synthetic fixtures.
 
@@ -11,6 +11,19 @@ Start with the [comparison table](../README.md#port-verification) and [package i
 - [Vulti reference extraction](reference/) derives twelve contracts. [ID admission](cic/ids/) covers addressing and modeled membership.
 - [TOTP arithmetic](cic/gf256/) compares two production loops with translated Rust loops. [HChaCha20](cic/chacha_port/) compares RustCrypto and Blood at word level. [Truncation](cic/truncation/) and [ML-DSA rounding](cic/rounding/) use projections.
 - [Network handshakes](cic/handshake/), [pairing and unlock](cic/pair_port/) and [vault decisions](cic/vaultlife/) document which inputs and primitive results must correspond. The vault notes include known differences from Swift.
+- [Signed Power2Round](cic/signed/) and [Decompose](cic/decompose/) check both output components against expressions extracted from Rust. [Packed TOTP](cic/bulk_port/) checks the inner production loop. Separate Lean bit-vector checks use Lean.ofReduceBool and are excluded from the Blood totals.
+- [QUIC wire](cic/quic_wire/) checks cursor movement, reserved bits, decoder range and a scalar varint round trip. [Decoy comparisons](cic/decoy_port/) establish 13 agreements and three exact conditions for disagreement in the modeled decisions.
+
+- [UseHint](cic/hint/) compares the two continuations after decomposition for both bits and all signed low limbs. [Share interpolation](cic/share_port/) compares coefficient schedules and weighted point sums under common primitive operations.
+- [TLS framing](cic/tls_wire/) proves exact parsing decisions shared with Blood 0.0.23. [Slot storage](cic/slot_port/) compares save histories with Swift and lists ten conditional differences in projected decisions.
+
+- [Barrett](cic/barrett_port/) and [Montgomery](cic/mont_port/) compare signed results against libcrux. The [producer patch](cic/toolchain/signed-trunc.patch) adds signed casts and narrow wrapping multiplication. The stock checker verifies all eight contracts.
+- [ML-KEM](cic/kem_port/) checks coefficient wire expressions, local admission and the signed correction before the final cast.
+- [Tailcat](cic/tailcat_port/) checks WireGuard replay decisions and a per-key history model. Generation needs the Tailscale wireguard-go source at a1800e9c5305 in the Go cache or WIREGUARD_GO_SRC. Run `sh verification/cic/tailcat_port/test.sh .` for the original filters.
+- [Emergency keys](cic/vault_port/) compares passphrase rules, code requests and selected opening decisions. Run `python3 verification/cic/vault_port/compare.py .` for the Unicode boundary cases.
+- [MakeHint](cic/make_hint/) proves equality with the translated libcrux decision on five disjoint regions, including the negative boundary. The [signed mask patch](cic/toolchain/signed-mask.patch) adds OR bounds and checked restrictions for AND and XOR.
+- [iroh relay login](cic/iroh_port/) compares decoded actions with iroh-relay 1.7.0. The client previously answered a repeated challenge. It now rejects that message before signing again. The rechecked history theorem permits at most one answer per modeled connection.
+- [Emergency keys](cic/key_port/) covers frame admission and recovery decisions. [Backup restore](cic/backup_port/) compares per-record merge and selected file operations, including the difference between checking existence and checking readability.
 
 ## Additional proofs and fixes
 
@@ -81,16 +94,17 @@ The proof boundary is Blood intermediate representation under the experimental t
 
 [Field merge](overlays/merge/verification_tests.blood) checked 512 three-writer edit patterns, all six arrival orders, and duplicate replay for notes, label and password at distinct timestamps. This leaves ties, arbitrary histories and crash recovery open. Other direct checks enumerate selected arithmetic domains, key and signature framing, unlock combinations, code eligibility, decoy separation, TLS framing, Tailcat admission and iroh relay behavior. The linked area reports define their bounds. Passing a finite graph covers exactly its modeled states and actions.
 
-**Regression evidence.** 727 ordinary tests passed across 48 [core packages](regressions.json) with Blood 0.0.22. A fresh test-mode Rust seam was built against the pinned local vulti-core revision after an older library failed a cryp test. Another [898 network tests](network/regression.log) passed with Blood 0.0.23, including the QUIC tree. The network workspace excludes three undeclared CLI entry files in bonjour, derp and tcp6. Test counts are separate from proof counts.
+**Regression evidence.** 727 ordinary tests passed across 48 [core packages](regressions.json) with Blood 0.0.22. A fresh test-mode Rust seam was built against the pinned local vulti-core revision after an older library failed a cryp test. Another [907 network tests](network/regression.log) passed with Blood 0.0.23, including the QUIC tree. The network workspace excludes three undeclared CLI entry files in bonjour, derp and tcp6. Test counts are separate from proof counts.
 
 ## Reproduction
 
-From the repository root, use Blood 0.0.22 (#609f4152) and a local Blood Git clone with the pinned upstream revisions. Set `VULTI_ROOT` to select a different port checkout. The stored hash check will report drift.
+These commands were checked on macOS. The current bootstrap checks require Blood 0.0.22 (#609f4152), which differs from the Linux release identifier. From the repository root, use that compiler and a local Blood Git clone with the pinned upstream revisions. Set `VULTI_ROOT` to select a different port checkout. The stored hash check will report drift.
 
 ```sh
 export VULTI_RUST="$HOME/Dev/Vulti/vulti"
 export PATH="$HOME/.cargo/bin:$PATH"
 export BLOOD_SRC="$HOME/Dev/Vulti/blood-fork"
+export BLOOD_NET="$HOME/Dev/Vulti/blood-out/upstream-0.0.23/blood"
 python3 -B verification/check-evidence.py
 ./verification/cic/run.sh --replay > replay.log
 python3 -B verification/check-evidence.py --replay-log replay.log
@@ -107,9 +121,13 @@ PATH="$HOME/.cargo/bin:$PATH" ./verification/build-seam.sh
 
 The [transport audit](reference/transport/) compares certified declarations with upstream. Full generation reads the original TLS Git revision and cached bquic declaration hashes. Set `BQUIC_SRC` to a checkout at fe89e484 for a fresh bquic comparison. Set `UPSTREAM_TREES` to the [five original trees](cic/handshake/README.md#reproduce) to recompute the handshake manifest and supply bquic together. Run `./verification/reference/transport.sh` to repeat just this audit.
 
-Full generation requires Python 3.11+, Rust, Vulti Git objects at the harness pin and a populated offline Cargo cache for the locked Rust dependencies. Replay uses only the pinned Blood toolchain and stored bundles. After rebuilding, run [test-reference.sh](cic/toolchain/test-reference.sh) with the printed build directory. It requires rejection of a widened bitmap offset and a cosigner predicate that incorrectly excludes the upper endpoint from the Rust reference.
+Full generation needs the checksum-pinned iroh-relay 1.7.0 Cargo archive in the registry cache or at `IROH_RELAY_CRATE`. Run `sh verification/cic/iroh_port/test.sh .` for the separate relay tests. Full generation requires Python 3.11+, Rust, Vulti Git objects at the harness pin and a populated offline Cargo cache for the locked Rust dependencies. Replay builds the independent checker from the pinned Blood Git revision in `BLOOD_SRC` using the bootstrap compiler, then reads the stored bundles. It does not need the Rust or Swift originals. After rebuilding, run [test-reference.sh](cic/toolchain/test-reference.sh) with the printed build directory. It requires rejection of a widened bitmap offset and a cosigner predicate that incorrectly excludes the upper endpoint from the Rust reference.
 
-The [UI suite](cic/concurrent/README.md) uses the matching toolkit compiler and standard library store. Run `./verification/ui.sh` with that environment. The [tactic regression](cic/toolchain/test-contradiction.sh) takes the full proof build directory as its argument. It checks both the valid decoy theorem and the rejection of an invalid ordinary-session variant.
+[Two negative controls](cic/toolchain/port-drift.log) deliberately restore the repeated login response and remove the retirement guard from the backup apply projection. Both fail under the original contracts. Run `./verification/cic/toolchain/test-port-drift.sh "$build"` to repeat them.
+
+The signed producer regression runs with `./verification/cic/toolchain/test-signed.sh "$build"` after a full build. Additional checks include `python3 -B verification/cic/rounding/compare.py`, `python3 -B verification/cic/share_port/compare.py .`, `sh verification/cic/tls_wire/test.sh .`, `./verification/cic/quic_wire/test.sh .` with Blood 0.0.23 and `./verification/cic/bulk_port/check-lean.sh .` with Lean 4.21.
+
+The [UI suite](cic/concurrent/README.md) documents the exact Blood 0.0.25 compiler and UI standard library revisions for `./verification/ui.sh`. The [tactic regression](cic/toolchain/test-contradiction.sh) takes the full proof build directory as its argument. It checks both the valid decoy theorem and the rejection of an invalid ordinary-session variant.
 
 The workflow command also requires Blood 0.0.23 (#219fa5d2) for the network packages, configurable with `BLOOD_NET`. The XChaCha model reads a digest-pinned RustCrypto test file from Cargo's cache or `XCHACHA_VECTORS`. The ACVP script fetches missing pinned public vectors. Supply a populated `ACVP_DIR` to run offline. The combined runner disables verdict caching and checks each suite's exact pass count.
 

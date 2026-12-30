@@ -798,7 +798,7 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
     if done is .Err(e) { s.error = s.backup_said(e) }
 }
 
-fn landed(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Panels, app.host.Host, key_shares.Vc } fails { app.call.Fault } {
+fn landed(mut s: app.App, move a: Answer) needs { app.link.Link, app.device.Disk, app.device.Keys, app.device.Panels, app.host.Host, key_shares.Vc } fails { app.call.Fault } {
     match move a {
         .Counted { n, size } => { s.sharing.file_count = n; s.sharing.file_bytes = size }
         .Read { read, auto } => if auto { s.write_auto(move read) } else { s.save_backup(move read)? },
@@ -826,7 +826,7 @@ fn landed(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Ke
             .Some(b) => s.restore_chosen(.File { path: "", bytes: move b }),
             .None => s.restore_chosen(.Failed),
         }
-        .Renewed { alone, file } => s.renewed(move alone, move file),
+        .Renewed { alone, file } => if s.incoming.devices > 1 { try { s.pair_recovered(move alone, move file)? } catch { e => s.fail(s.backup_said(e)) } } else { s.renewed(move alone, move file) },
         .NotRenewed { restoring, fault } => {
             s.sharing.restoring = .Some(move restoring)
             s.check_error = if fault is .Some(f) { s.restore_said(f) } else { "" }

@@ -271,6 +271,7 @@ test "backup first: a keyed owner scans the importing device and the backup surv
         t.b.incoming = app.IncomingBackup { file: saved.data.clone() }
         t.b.screen = .VaultName { create: true }
         do(mut t.b, .Setup { devices: 2 })
+        do(mut t.b, .BackupAction { action: .Owner })
         do(mut t.a, .AddDevice)
         t.both(2)
         assert t.b.screen.kind() == "showqr" && t.a.sharing.adding.keyed

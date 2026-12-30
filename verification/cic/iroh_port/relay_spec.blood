@@ -1,0 +1,53 @@
+namespace vproof
+
+priv fn rust(tag: u8, answered: bool, ret: u8) -> bool {
+    if tag == 2 { ret == 2 } else if tag == 3 { ret == 3 } else if tag == 0 && !answered { ret == 1 } else { ret == 0 }
+}
+@derive(Copy)
+@verify.Contract(target: rust_action, post: rust, total: true)
+priv struct Rust {}
+
+priv fn blood(tag: u8, answered: bool, ret: u8) -> bool {
+    if tag == 2 { ret == 2 } else if tag == 3 { ret == 3 } else if tag == 0 && !answered { ret == 1 } else { ret == 0 }
+}
+@derive(Copy)
+@verify.Contract(target: blood_action, post: blood, total: true)
+priv struct Blood {}
+
+priv fn parity(tag: u8, answered: bool, ret: bool) -> bool {
+    ret
+}
+@derive(Copy)
+@verify.Contract(target: agrees, post: parity, total: true)
+priv struct Parity {}
+
+priv fn transition(phase: u8, tag: u8, ret: u8) -> bool {
+    (phase != 2 || ret == 2) && (phase == 1 || tag == 2 || ret != 1) && (
+    ret != 0 && (phase == 0 || ret != 3) && (
+    (ret == 2 && !(phase == 0 && (tag == 0 || tag == 2)) && !(phase == 3 && tag == 2) && !(phase == 1 && tag >= 6 && tag <= 13)) ||
+    (phase == 0 && tag == 0 && ret == 3) ||
+    ((phase == 0 || phase == 3) && tag == 2 && ret == 1) ||
+    (phase == 1 && tag >= 6 && tag <= 13 && ret == 1)))
+}
+@derive(Copy)
+@verify.Contract(target: step, post: transition, total: true)
+priv struct Step {}
+
+priv fn version(n: u8) -> bool { n >= 1 && n <= 3 }
+priv fn scope(n: u8, ret: bool) -> bool { ret }
+@derive(Copy)
+@verify.Contract(target: same_scope, pre: version, post: scope, total: true)
+priv struct Scope {}
+
+priv fn up(c: Client, ret: bool) -> bool { if c.phase is .Up { ret } else { !ret } }
+@derive(Copy)
+@verify.Contract(target: Client.is_up, post: up, total: true)
+priv struct Up {}
+
+priv fn admit(c: Client, packet: [u8], ret: bool) -> bool {
+    if ret { c.phase is .Up && packet.len > 0 && packet.len + 34 <= 65536 }
+    else { !(c.phase is .Up) || packet.len == 0 || packet.len > 65502 }
+}
+@derive(Copy)
+@verify.Contract(target: send_gate, post: admit, total: true)
+priv struct Admit {}

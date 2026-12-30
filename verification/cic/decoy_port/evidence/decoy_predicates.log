@@ -1,0 +1,21 @@
+K2 direct-lib [pCIC]: 12 target(s), 471 linked fn(s) (admit=4457ms select=17ms inspect=910ms link=302ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+PROVED vproof.blood_copy [pCIC total]: goals=18/18 paths=18 traps=0 safety=0 steps=50202 taint=public time=838445us
+PROVED vproof.blood_device [pCIC total]: goals=20/20 paths=20 traps=0 safety=0 steps=113036 taint=public time=2229576us
+PROVED vproof.blood_retain [pCIC total]: goals=10/10 paths=10 traps=0 safety=0 steps=73367 taint=public time=1099657us
+PROVED vproof.blood_tombstone [pCIC total]: goals=6/6 paths=6 traps=0 safety=0 steps=28150 taint=public time=414372us
+PROVED vproof.rust_copy [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=46329 taint=public time=719821us
+PROVED vproof.rust_device [pCIC total]: goals=20/20 paths=20 traps=0 safety=0 steps=112492 taint=public time=1920834us
+PROVED vproof.rust_retain [pCIC total]: goals=5/5 paths=5 traps=0 safety=0 steps=70627 taint=public time=1131328us
+PROVED vproof.rust_tombstone [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=26858 taint=public time=333148us
+PROVED vproof.same_copy [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=19649 taint=public time=200539us
+PROVED vproof.same_device [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=25364 taint=public time=344911us
+PROVED vproof.same_retain [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=21939 taint=public time=284274us
+PROVED vproof.same_tombstone [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=17461 taint=public time=324894us
+MODULAR_CLOSURE ok (8 callee edge(s), all proved in this run)
+BOUNDARY ok=true headlines=110 spec_consts=36 contract_consts=110 axioms=[Classical.choice, Quot.sound, propext] time=12ms
+VC_LOCK root=4e484bb280a49d356fa77d17f8abe72ed801ca3851d2437741afcad12de21132 receipts=98 theorems=0 prove_total=20007ms
+SPEC_LOCK root=dfcd827c20e3fcdaf4c6774da7406bcaa3bb44dde74f398ae3fcda72b18f4e30 spec_consts=36
+  wrote spec lock -> decoy_predicates.spec.lock
+  wrote .bproof (1528104 B) -> decoy_predicates.bproof

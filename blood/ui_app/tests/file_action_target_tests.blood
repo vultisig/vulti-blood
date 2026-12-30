@@ -1,0 +1,70 @@
+namespace app
+
+struct DetailTap { s: App, enabled: bool, taps: Vec<u64> = [] }
+
+fn detail_tap_draw(t: DetailTap, mut v: ui.View<Msg>) {
+    let c = app.look.ink(false)
+    v.col("body", ui.Box { w: .Fill }) { mut v =>
+        if t.s.words.os == .Ios {
+            file_link_action(t.s, mut v, "open", "Open", t.enabled, c, .Items { msg: .OpenFile })
+            file_link_action(t.s, mut v, "export", "Export", t.enabled, c, .Items { msg: .Export })
+        }
+        phone_plain_action(mut v, "long", "b", "Den ausgewählten Anhang auf diesem Gerät öffnen", t.s.detail_touch(), true, c.primary, .Up)
+        delete_row(t.s, mut v, c)
+    }
+}
+
+fn detail_tap_heard(mut t: DetailTap, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match m {
+        .Items { msg: .OpenFile } => t.taps.push(1)
+        .Items { msg: .Export } => t.taps.push(2)
+        .Up => t.taps.push(3)
+        .AskDelete => t.taps.push(4)
+        _ => { assert false }
+    }
+    move c
+}
+
+test "phone detail actions wrap and preserve availability and confirmation" {
+    for os in [app.os.Os.Ios, .Android] {
+        for width in [128.0f32, 256.0] {
+            for enabled in [false, true] {
+                let t = DetailTap { s: App.new(app.words.Words.english()), enabled }
+                t.s.words.os = os
+                let scene = ui.Scene.open<Msg>(128, width, 640.0)
+                let sh = ui.FakeShell {}
+                let _ = scene.step_with(t, mut sh, ui.OutlineText {}, detail_tap_draw)
+                let root = ui.key("body")
+                let nodes: Vec<ui.engine.A11yNode> = []
+                let removed: Vec<u64> = []
+                let bytes: Vec<u8> = []
+                let _ = scene.a11y.pack_full(mut nodes, mut removed, mut bytes)
+                let bottom = 0.0f32
+                for key in ["open", "export", "long", "delete"] {
+                    let file = key == "open" || key == "export"
+                    if file && os != .Ios { continue }
+                    let parent = if key == "delete" { root.child("end").child("rows") } else { root }
+                    let id = parent.child(key).child("b")
+                    let r = scene.rect_of(id) ?? ui.Rect.zero()
+                    assert r.h >= t.s.detail_touch() && r.y >= bottom && r.w >= 44.0
+                    assert r.x >= 0.0 && r.x + r.w <= width + 0.01
+                    if key == "long" { assert r.h > t.s.detail_touch() }
+                    bottom = r.y + r.h
+                    let named = false
+                    for n in nodes {
+                        if n.id != id.bits { continue }
+                        assert (n.flags & ui.DISABLED == 0) == (!file || enabled)
+                        let label = std.text.from_utf8_slice(bytes[n.label_at.to_u64()..(n.label_at + n.label_len).to_u64()]) ?? ""
+                        named = label == (if key == "open" { "Open" } else if key == "export" { "Export" } else if key == "delete" { "Delete" } else { "Den ausgewählten Anhang auf diesem Gerät öffnen" })
+                    }
+                    assert named
+                    let (x, y) = (r.x + r.w - 1.0, bottom - 1.0)
+                    scene.input_with(mut t, .Down { x, y }, detail_tap_draw, detail_tap_heard)
+                    scene.input_with(mut t, .Up { x, y }, detail_tap_draw, detail_tap_heard)
+                }
+                if os == .Ios && enabled { assert t.taps == [1u64, 2, 3, 4] }
+                else { assert t.taps == [3u64, 4] }
+            }
+        }
+    }
+}

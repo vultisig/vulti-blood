@@ -8,6 +8,7 @@ pub linear struct FramePort {
     priv conn: u64
     priv input: std.sync.Channel<FrameRead>
     priv output: std.sync.Channel<Vec<u8>>
+    priv capacity: u64
 }
 
 pub linear struct FrameReader {
@@ -33,7 +34,7 @@ pub fn FramePort.open(b: u64, conn: u64, capacity: u64) -> Option<(FramePort, Fr
     let output = std.sync.Channel.new<Vec<u8>>(capacity)
     let reader = FrameReader { b, conn, incoming: input.sink(), stop: output.sink() }
     let writer = FrameWriter { b, conn, outgoing: output.with_receiver({ r => r.share() }), stop: output.sink() }
-    let port = FramePort { b, conn, input: move input, output: move output }
+    let port = FramePort { b, conn, capacity, input: move input, output: move output }
     .Some((move port, move reader, move writer))
 }
 
@@ -50,6 +51,14 @@ pub enum FrameAdmission { Queued, Full, TooLarge, Closed }
 /// Never waits for room. The caller keeps its own copy on every outcome.
 pub fn FramePort.send(port: FramePort, frame: [u8]) -> FrameAdmission {
     if frame.len() > MAX_FRAME { return .TooLarge }
+    // Avoid copying and wiping a potentially large frame on every
+    // blocked retry. A snapshot never admits a frame: another sender
+    // or close may win before try_send. Still wipe rejected copies.
+    if port.output.is_closed() { return .Closed }
+    if port.output.len() >= port.capacity {
+        if port.output.is_closed() { return .Closed }
+        return .Full
+    }
     match move port.output.try_send(frame.to_vec()) {
         .Ok(_) => .Queued,
         .Err(reason) => match move reason {

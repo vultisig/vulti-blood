@@ -14,7 +14,7 @@ screens=$ws/app/screens
 {
     sed -n '/^namespace app/,$p' "$screens/item_camera.blood"
     sed -n '/^fn eye_close(/,/^}/p; /^fn camera_came(/,/^}/p' "$screens/camera.blood"
-    sed -n '/^fn phone_folder_ready(/,/^}/p' "$screens/file_actions.blood"
+    sed -n '/^fn phone_folder_ready(/,/^}/p' "$screens/folders.blood"
     sed -n '/^@derive(Copy, Eq) pub enum Scan /p' "$screens/scan.blood"
 } | sed 's/app.host.Host/Host/g; s/ui_shell.jobs.Answer/Answer/g; s/ui_shell.picture.Read/Read/g; s/app.host.wipe/wipe/g' >app/item_camera.blood
 grep -q 'item_camera_hidden(mut d.front.s)' "$ws/app/main.blood"

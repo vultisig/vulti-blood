@@ -1,0 +1,12 @@
+K2 direct-lib [pCIC]: 4 target(s), 463 linked fn(s) (admit=2195ms select=8ms inspect=416ms link=115ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+PROVED vproof.open_id [pCIC total]: goals=5/5 paths=5 traps=0 safety=0 steps=3060 taint=public time=21761us
+PROVED vproof.restore [pCIC total]: goals=6/6 paths=6 traps=0 safety=0 steps=45644 taint=public time=208678us
+PROVED vproof.select_id [pCIC total]: goals=7/7 paths=6 traps=0 safety=0 steps=32764 taint=public time=227699us
+PROVED vproof.signing [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=2524 taint=public time=11690us
+BOUNDARY ok=true headlines=26 spec_consts=12 contract_consts=26 axioms=[Classical.choice, Quot.sound, propext] time=7ms
+VC_LOCK root=2d98523ca593641c738d26ba8ee7845e3beae77009d4d12d48841ec1ffa3adbb receipts=22 theorems=0 prove_total=3900ms
+SPEC_LOCK root=0c2b54929fe25dad95f42e25551ef1e1ba2cec2bddf4551fe703646c075a67ab spec_consts=12
+  wrote spec lock -> key_recover.spec.lock
+  wrote .bproof (1456266 B) -> key_recover.bproof
