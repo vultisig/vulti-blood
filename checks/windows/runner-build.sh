@@ -15,7 +15,7 @@ c() { "$BLOOD_CC" --target=$T -O2 -fms-runtime-lib=dll -Wno-everything "$@"; }
 LIBS="-luser32 -lole32 -loleaut32 -lshell32 -lshlwapi -lsecur32 -lwtsapi32 -luuid -ladvapi32 -lncrypt -lbcrypt -lcrypt32 -lkernel32 -llegacy_stdio_definitions -lmsvcrt -lucrt -lvcruntime"
 link() { "$BLOOD_CC" --target=$T -fms-runtime-lib=dll -fuse-ld=lld -Wl,/NODEFAULTLIB:libcmt "$@" $LIBS; }
 # Four toolkits' own tests, and nothing else.
-for r in 55f6d22996131b4919be9c332fde34fe4a2b3123 8dce7591522532dcca8d48fdf7be5f4c1a06170b; do
+for r in 85fa3f52697c38c81322d22ed0d9e7c2de44fcbf; do
     n=${r:0:8}; git -C "$W/src-ui" cat-file -e $r 2>/dev/null || git -C "$W/src-ui" fetch -q --depth 1 origin $r; mkdir -p "$t/$n/o"; git -C "$W/src-ui" archive $r pkg/ui | tar -xf - -C "$t/$n"; cp "$here/boom.c" "$t/$n/pkg/ui/"
     for f in boom linux/wayland_stubs win/d3d12_win win/text_win win/shell_win win/uia_win win/smoke_shell_win; do (cd "$t/$n/pkg/ui" && c -std=c23 -DWIN32_LEAN_AND_MEAN -DNOMINMAX -DUNICODE -D_UNICODE -DCOBJMACROS -I. -Iwin -Imac -c -o "$t/$n/o/$(basename $f).o" $f.c); done
     link "$t/$n"/o/*.o -o "$out/smoke-$n.exe" "-Wl,/MAP:$out/smoke-$n.map" -ld3d12 -ldxgi -ldwrite -ldcomp -ldwmapi -limm32 -ldxguid -lgdi32 -luiautomationcore
