@@ -65,9 +65,11 @@ as it is in the app; `freed.c` turned it off until now, and saw nothing.
 (`core/given_back.blood`). `on_27/lists.py` puts it into the workspace's copy of the core, so the core's own files are as they were. A first mend had it around every call of the core, and cost 40 ms at each unlock:
 that zeroed the log too, which is still encrypted then.
 
+Fast tests, `pieces.py`, the walk, `steps.py` and `leftovers.py` ran on the last state, 41d811ea6; the 20 runs and the broken copies before the last merges of main.
+
 | Check, on 0.0.27 with the mend | Result |
 |---|---|
-| Fast tests | 815 of 815 (0.0.23, where the mend does nothing: 815 of 815) |
+| Fast tests | 818 of 818 (0.0.23, where the mend does nothing: 815 of 815, before the last merge of main and that of the list of jobs) |
 | The five memory tests | 20 of 20 runs, ordinary build; 1 of 1 optimised |
 | `pieces.py` | 0 places in 4 tests; without the mend 2 of them fail |
 | `limits_broken.py` | 10 of 10 broken copies are seen |
@@ -80,7 +82,10 @@ A test of its own now looks at the stack itself ("the title of an item leaves no
 **A user name after a browser's request to a locked app** was in 1 to 4 places: `clone` of a text of up to 23 bytes lies in the struct, and each move leaves it. They have blocks of their own now, and are wiped with the passwords.
 `leftovers.py`: 0 after find, save, edit and code. After a query 2, on purpose: the half of the login's code is held for a minute with the name, in case the page uses it. 0 after that minute.
 
-**What it costs.** Medians of 9 runs, release builds, 10,000 logins, ms, one shared Linux machine. "Settled": nothing left to do on any thread.
+**A file's name, in 4 of 96 runs after Lock.** Found by `leftovers.py` in the last run, and older than this branch: `App.hand_out` gave the list of jobs back with what the jobs taken out of it had left there. It goes back
+zeroed on 0.0.27: `freed.c` finds 0 places with that name in that walk (1 before), and 0 of 144 runs have it. On 0.0.23 it can still happen.
+
+**What it costs.** Medians of 9 runs, release builds, 10,000 logins, ms, one shared Linux machine, before that last change. "Settled": nothing left to do on any thread.
 
 | Step | 0.0.23 | 0.0.27, no mend | with it |
 |---|--:|--:|--:|
