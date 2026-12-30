@@ -67,7 +67,8 @@ try {
     if (-not $g) { Bad 'no pictures to choose from' }; $g.e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Ok 'a picture is chosen'
     Press 'Save to Files' 60; File "$folder\picture.png" 'the picture key is saved'
     foreach ($f in 'code', 'picture') { if ((Test-Path "$folder\$f.png") -and (Get-Item "$folder\$f.png").Length -gt 1000) { Ok "$f.png is a file" } else { Bad "$f.png is not there, or empty" } }
-    Press 'Create vault'; Press 'Not now' 40
+    Press 'Check both'; Press 'Choose image'; File "$folder\code.png" 'the code is chosen'; Field 'Passphrase' $phrase; Press 'Check'
+    Press 'Choose image' 30; File "$folder\picture.png" 'the picture is chosen'; Press 'Not now' 40
     if (-not (Find 'Lock' 'Button' 30)) { Bad 'the new vault is not open' }; Ok 'the new vault is open'
     Press 'Add'; $m = Find 'Login' 'MenuItem' 5; if (-not $m) { $m = Find 'Login' 'Button' 2 }; if (-not $m) { Bad 'no menu of what can be added' }
     $m.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 700
