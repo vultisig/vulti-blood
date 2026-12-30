@@ -60,6 +60,8 @@ Against **the released app's own library**, `crates/vulti-net` at 3f6bfc16 with 
 
 All are back at the relay after 15.5 s. The rest is QUIC's: after such a time its probes are seconds apart. Ours are now told when the relay is back or the network changed, and ask at once (`Connection.way_changed`; iroh does it when the network changes, not when the relay is back). A released device gets our packets then and says nothing until its own next probe, seen in what passed the relay; that part we cannot shorten. So mixed pairs are level with two released devices, and two of ours are faster.
 
+Measured again on 2026-12-30 with the silence at 0.3 to 1.0 s after the start: a mixed pair 18.0 to 25.9 s, median 23.2, 48 runs, none lost. **Tried and left out:** if our probes repeat the last acknowledgment, a mixed pair is back after 17.7 to 18.9 s, but 4 of 48 sessions were lost, all of them with the silence at the earliest moment: the late acknowledgment is a round trip of 15 s to the other side, and it may then wait for longer than the 30 s that a connection lives. A session that comes back late is better than one that does not.
+
 A silent relay connection is found by the ping after 15 s, as iroh does it; the app can shorten that with `changed`. TCP's own losses are made as stalls, for this machine's kernel cannot drop packets.
 
 **The app itself** (Linux, 0.0.23, no window, by `blood/ui_app/walk`; four real iroh-relays on this machine under the names of iroh's own, `pair.sh`):

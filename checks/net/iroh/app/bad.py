@@ -4,7 +4,8 @@ pairings. Both devices reach the relay by a front that makes the network bad; a 
 loopback.sh in an empty folder; the networks may run beside each other. NETWORK:
   far    300 ms there and back to the relay        slow   1 Mbit/s and 100 ms        crawl  64 kbit/s and 200 ms
   lossy  60 ms, and 3 of 100 pieces stall for 0.2 to 0.9 s, with all behind them
-  cut    every connection is reset after 1.5 to 4 s        hole   once, 0.5 s after the start, all connections go silent for good; new ones work"""
+  cut    every connection is reset after 1.5 to 4 s        hole   once, all connections go silent for good; new ones work. 0.3 s after
+the start, and in each round 0.13 s later: the moment decides much. FROM: the first round's number."""
 import os, random, socket, sys, threading, time
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -74,8 +75,10 @@ for A, B in ((Blood, Blood), (Blood, Released), (Released, Blood), (Released, Re
         a, b = (X([url], **(dict(relay_only=True) if X is Released else {})) for X in (A, B)); to = b.address(20000); a.address(20000)
         t = time.time(); c, d = both(lambda: a.dial(to, 0, 20000), lambda: b.accept(0)); ups.append(time.time() - t)
         if not (c and d): wrong.append(f"no connection {getattr(a, 'why', '')}"); a.close(); b.close(); continue
-        if what == "hole": threading.Timer(0.5, front.silence).start()
-        t = time.time(); x = both(lambda: a.write(c, size, 1), lambda: b.read(d, size, 1), lambda: b.write(d, size, 2), lambda: a.read(c, size, 2)); t = time.time() - t; ts.append(t)
+        # Not one that is left from a round that was over before it.
+        hole = threading.Timer(0.3 + 0.13 * (i + int(os.environ.get("FROM", 0))), front.silence)
+        if what == "hole": hole.start()
+        t = time.time(); x = both(lambda: a.write(c, size, 1), lambda: b.read(d, size, 1), lambda: b.write(d, size, 2), lambda: a.read(c, size, 2)); t = time.time() - t; ts.append(t); hole.cancel()
         if not (x[0] and x[2] and x[1].startswith("right") and x[3].startswith("right")) or t > late: wrong.append((x, round(t, 1)))
         a.close(); b.close()
     bad += len(wrong)
