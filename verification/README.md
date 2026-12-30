@@ -41,15 +41,11 @@ Start with the [comparison table](../README.md#port-verification) and [package i
 - [iroh relay login](cic/iroh_port/) compares two generated decision tables with iroh-relay 1.7.0. The client answered a repeated challenge; it now refuses that message before signing again, as upstream does. A theorem about a hand-written step model allows an answer only as the first step; that the client follows the model is tested, not proved.
 - [Emergency keys](cic/key_port/) covers four frame guards cut from the source and four hand-written models of recovery decisions. [Backup restore](cic/backup_port/) compares hand projections of per-record merge and selected file operations, including the difference between checking existence and checking readability.
 
-### Added since, not yet read
-
-These bundles came to main after the reading that the lines above rest on. Their lines are the author's own, unchanged, and their READMEs have no statement of scope yet. Read them as claims.
-
-- [QUIC recovery](cic/quic_port/) checks the sender and decoder interval with a separate [Blood mask proof](cic/quic_align/).
-- [Device IDs](cic/threshold_ids/) relates the bitmap scan to Rust for arbitrary lists. [Decoy state](cic/decoy_state/) compares activity and held Get decisions. [Disk workers](cic/worker/) covers timeout ordering and serialized accounting.
-- [Key admission](cic/kem_key/) proves agreement of the two translated folds over the entire ML-KEM key. [Canonical coefficients](cic/canon_port/) covers the final cast and includes explicit precondition witnesses. The producer previously interpreted a literal signed difference as natural subtraction. The [controls](cic/toolchain/signed-controls.log) check rejection of the resulting false claim.
-- [TLS protected flight](cic/tls_state/) checks message order and projected state updates. The full comparison runs 84 upstream tests per package.
-- [Persistent storage](cic/store_port/) covers retry after interrupted setup, slot lengths and opening checks. [Disk adapters](cic/storage/#disk-adapters) have separate execution tests.
+- [QUIC recovery](cic/quic_port/) shows that the decoder's adjustment branches, on an arithmetic candidate, return the number within the receiver's window, and that the sender's chosen width lies in that window under stated bounds; these are separate certificates, and `decode_packet_number` as a whole is not a target. A separate [mask proof](cic/quic_align/) covers the candidate at four fixed widths.
+- [Device IDs](cic/threshold_ids/) proves that a bitmap model and a written statement of Rust's rule accept the same lists; neither is the shipped code. [Decoy state](cic/decoy_state/) compares hand projections of activity and held Get decisions. [Disk workers](cic/worker/) proves six state updates cut from the source and a counter model that assumes each update follows the counting rule.
+- [Key admission](cic/kem_key/) proves that two hand-written fold models agree over 384 coefficient pairs. [Canonical coefficients](cic/canon_port/) covers the final cast on -3,328..3,328 and has a witness that its precondition can hold. The contract reader took a difference of two untyped literals in a signed comparison (`0 - 3328`) as natural subtraction, so the bound became 0 and the precondition was narrower than written; `elab-signed.patch` changes that. No other bundle's contract has such a difference, and none was regenerated.
+- [TLS protected flight](cic/tls_state/) checks six helper functions and message order in a step model in which validity is an input.
+- [Persistent storage](cic/store_port/) covers slot lengths and opening checks as projections, and retry after an interrupted setup in a model and on a synthetic disk. [Disk adapters](cic/storage/#disk-adapters) have separate execution tests of the two forwarded methods over a memory disk.
 
 ## Further proofs, and the changes to the code that came with them
 
@@ -64,7 +60,7 @@ These bundles came to main after the reading that the lines above rest on. Their
 
 ## The prover patches
 
-The certificates were made by upstream's prover at fe71aaef with eight patches of ours applied in turn ([cic/toolchain](cic/toolchain/), order in [cic/run.sh](cic/run.sh)). The checker is built from the same revision before any patch. It checks that a proof proves the statement in the certificate. It does not check that the statement is what the function does: that translation is `compiler/proof/cic/lower.blood`, and six patches change it.
+The certificates were made by upstream's prover at fe71aaef with ten patches of ours applied in turn ([cic/toolchain](cic/toolchain/), order in [cic/run.sh](cic/run.sh)). The checker is built from the same revision before any patch. It checks that a proof proves the statement in the certificate. It does not check that the statement is what the function does: that translation is `compiler/proof/cic/lower.blood`, and seven patches change it; an eighth, `elab-signed`, changes how a contract's own text is read.
 
 | Patch | Changes | Statement or search |
 | --- | --- | --- |
@@ -76,6 +72,8 @@ The certificates were made by upstream's prover at fe71aaef with eight patches o
 | signed-compare | signed comparisons, with facts added to each branch | statement |
 | signed-mask | bounds assumed for signed OR, AND, XOR | statement |
 | swap | the 16-bit byte swap | statement |
+| lower-signed | a widening signed-to-unsigned cast, with an obligation that the value is not negative | statement |
+| elab-signed | sums, differences and products of untyped literals in a signed comparison are integers | statement, on the contract's side |
 
 A mistake in a patch that changes the statement could make a false claim about the code provable, and the checker would still accept it. Read by hand, the rules are right; they have not been reviewed by the authors of the prover.
 

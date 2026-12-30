@@ -540,7 +540,7 @@
   "verification/algorithms/wycheproof_tests.blood": "d3f60f9e380263a58fb5cfb3f03622a556abf17fed1df78977fd82f865f05a90",
   "verification/build-seam.sh": "80854d3b6d695d1fd1d547c507a365fd1d89a7c537a3ce087d48841098da1c5b",
   "verification/check-evidence.py": "ebbd2f0684ea8bd2352946321f9424a152a029ea2ef162386fa12150d052ccef",
-  "verification/cic/README.md": "ceeb7779d78d2f002dd35fbb37a9a3b32cbab339bce5071564debf3db937cde9",
+  "verification/cic/README.md": "b224eccc9297fc9bccb4d94f6ea1a5bd23f519c9ed4bff07593bde31ee673a46",
   "verification/cic/access/stage.py": "6ffbde804f12b99aa81226f959a9cea4c19141ec02a9aa6dc2ce5cb3136dbcee",
   "verification/cic/backup_port/evidence/backup_files.bproof": "74393c065d965b882aaf541ef9b6218527ac19934a66a0fd40cf0710963c9a3d",
   "verification/cic/backup_port/evidence/backup_files.log": "e5983fcbbdb3927562c24d38508c22e7f11acc8f6585f2ff25456a8c26c21550",
