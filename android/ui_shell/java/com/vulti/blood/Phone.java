@@ -287,7 +287,11 @@ final class Phone {
     }
     /** Before anything of ours is written: the app, this one or the one before it, has run here. A store may update an app that nobody opened yet. */
     private static boolean looked, ran;
-    private static boolean holds(File folder) { String[] all = folder.list(); return all != null && all.length != 0; }
+    private static boolean holds(File folder) {
+        String[] all = folder.list();
+        // A test lays `local-only` there before the first start.
+        return all != null && Arrays.stream(all).anyMatch(n -> !n.equals("local-only"));
+    }
     private static boolean updated() throws Exception {
         android.content.pm.PackageInfo p = app.getPackageManager().getPackageInfo(app.getPackageName(), 0);
         return p.firstInstallTime != p.lastUpdateTime;

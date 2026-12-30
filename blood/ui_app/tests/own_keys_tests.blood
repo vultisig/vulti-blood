@@ -168,6 +168,11 @@ test "a vault whose key is gone, or that lies under another name: one page says 
             let fit = app.layout.everywhere(mut w)
             if !fit.is_empty() { std.sys.Stdio.eprintln(fit) }
             assert fit.is_empty() && app.os_names.on_each(mut w).is_empty()
+            // In the middle, across and down.
+            let (first, last) = (w.frame(app.SHUT), w.frame(app.ANEW))
+            if first is .Some(f) && last is .Some(l) {
+                assert (l.x + l.w / 2.0 - w.s.w / 2.0).abs() < 1.0 && (f.y + (l.y + l.h - f.y) / 2.0 - w.s.h / 2.0).abs() < 40.0
+            } else { assert false }
             // No message leads past it, nor does another start.
             w.s.todo.push(.Generate)
             for m in [app.Msg.AskCreate, .Scan, .Get, .NewKey, .StartAnew] { w.send(m.clone()) }
