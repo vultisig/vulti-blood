@@ -12,6 +12,7 @@
 #   --code     1 to 999999999, not used before for this id
 # Leaves in the folder: watch-unsigned.apk, watch-unsigned.aab (Play takes this), mapping.txt (R8's, to read a stack trace), built.txt.
 # Ends with 3 when all is built and looked at but must not be given to people, and says why (NOT FOR PEOPLE); with 1 or 2 when nothing is.
+# WEAR_FOR_EMULATOR=yes makes it debuggable: without a wrist sensor the released app helps no vault otherwise.
 # Signs nothing, uploads nothing, reads no key. Needs ANDROID_HOME (platform 36), ANDROID_NDK_HOME (29.0.14206865), Java 17, python3.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/.." && pwd); app= pin= cores= id= label= version= code= out=
@@ -67,7 +68,8 @@ z = zipfile.ZipFile(f"{out}/watch-unsigned.apk"); names = z.namelist()
 said = subprocess.run([f"{bt}/aapt2", "dump", "badging", f"{out}/watch-unsigned.apk"], capture_output=True, text=True).stdout
 if f"package: name='{id}' versionCode='{1000000000 + int(code)}' versionName='{version}'" not in said: die("another id or version: " + said[:200])
 if f"application-label:'{label}'" not in said: die("another name: " + str(re.findall("application-label:.*", said)))
-if "application-debuggable" in said: die("debuggable")
+emulator = subprocess.os.environ.get("WEAR_FOR_EMULATOR") == "yes"
+if ("application-debuggable" in said) != emulator: die("debuggable, or not, and should be otherwise")
 allowed = {"android.permission.BLUETOOTH_CONNECT", "android.permission.BLUETOOTH_SCAN", f"{id}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"}
 asked = set(re.findall(r"uses-permission: name='([^']+)'", said))
 if asked != allowed: die(f"permissions: {sorted(asked ^ allowed)}")
@@ -87,4 +89,5 @@ lines = [f"{f}  {Path(f'{out}/{f}').stat().st_size:,} bytes  sha256 {text(f)}" f
 lines += [f"notices: {', '.join(n[7:] for n in names if n.startswith('assets/') and n[7:] in ('LICENSE', 'NOTICE', 'THIRD-PARTY-NOTICES.md')) or 'NONE'}", f"{label}, id {id}, version {version} ({code}), {' '.join(abis)}"]
 Path(f"{out}/built.txt").write_text("\n".join(lines) + "\n"); print("\n".join(lines))
 P
+if [ "${WEAR_FOR_EMULATOR:-}" = yes ]; then echo "release: NOT FOR PEOPLE: debuggable, for an emulator (WEAR_FOR_EMULATOR)" >&2; people=no; fi
 [ $people = yes ] || { echo "release: NOT FOR PEOPLE, as said above" >&2; exit 3; }
