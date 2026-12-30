@@ -237,7 +237,12 @@ fn Walk.put_into(mut w: Walk, name: str, text: str, whole: bool) -> str {
     if w.scene.focused() != id { return "no focus" }
     // Everything that is there is replaced, a character at a time, as keys do it.
     w.scene.input_with(mut w.s, .Key { key: .Char { ch: 97 }, mods: ui.Mods { cmd: true } }, app.draw, on)
-    if whole { w.scene.input_with(mut w.s, .Commit { text: text.clone() }, app.draw, on); return "" }
+    if whole {
+        let one = ""
+        one.push(text)
+        w.scene.input_with(mut w.s, .Commit { text: move one }, app.draw, on)
+        return ""
+    }
     let k: u64 = 0
     while k < text.len() {
         let d = std.text.decode_char(text, k)
