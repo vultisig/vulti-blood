@@ -83,3 +83,26 @@ vb_compiler() {
         [ "$(sha256sum < "$(readlink -f "$b")" | cut -c1-64)" = "$VB_PIN_BLOOD_COMPILER_SHA256" ] || vb_die "$b is not the pinned compiler's bytes (release/pins)"
     fi
 }
+# What makes the machine code (release/pins: LIBLLVM, COMPILER_CC, CLANG, LLD). Blood takes the newest libLLVM and clang a machine has, and other ones
+# give other code than was counted and read: a release build names them, and stops where they are not the pinned ones. A script that needs another
+# C compiler for its C (the Linux toolkit: #embed; Windows: the cross clang) sets BLOOD_CC itself, after this, and says so in BUILT-WITH.
+vb_llvm() {
+    vb_release || return 0
+    [ -f "$VB_PIN_LIBLLVM" ] || vb_die "$VB_PIN_LIBLLVM is not there (release/pins: LIBLLVM, $VB_PIN_LIBLLVM_PACKAGE)"
+    [ "$(sha256sum < "$VB_PIN_LIBLLVM" | cut -c1-64)" = "$VB_PIN_LIBLLVM_SHA256" ] || vb_die "$VB_PIN_LIBLLVM is not the pinned library's bytes (release/pins)"
+    [ -x "$VB_PIN_COMPILER_CC" ] || vb_die "$VB_PIN_COMPILER_CC is not there (release/pins: COMPILER_CC)"
+    BLOOD_RELEASE_CC=libllvm; BLOOD_LIBLLVM=$VB_PIN_LIBLLVM; BLOOD_CC=${BLOOD_CC:-$VB_PIN_COMPILER_CC}; BLOOD_TOOLCHAIN_AUTO=0
+    export BLOOD_RELEASE_CC BLOOD_LIBLLVM BLOOD_CC BLOOD_TOOLCHAIN_AUTO
+}
+# What this build was made with, a line each: written beside the packages (BUILT-WITH), and release/check.py holds it against release/pins.
+vb_built_with() {
+    b=$(command -v blood 2> /dev/null || true)
+    echo "commit=$(git -C "$vb_root" rev-parse HEAD)"
+    echo "version=$VB_VERSION build=$VB_BUILD kind=$VB_KIND"
+    [ -z "$b" ] || echo "blood=$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 "$b" --version) sha256=$(sha256sum < "$(readlink -f "$b")" | cut -c1-64)"
+    echo "libllvm=${BLOOD_LIBLLVM:-the newest of this machine} sha256=$([ -f "${BLOOD_LIBLLVM:-/nonexistent}" ] && sha256sum < "$BLOOD_LIBLLVM" | cut -c1-64)"
+    echo "release_cc=${BLOOD_RELEASE_CC:-what the compiler chooses}"
+    echo "cc=${BLOOD_CC:-what this machine has} $( (${BLOOD_CC:-cc} --version 2> /dev/null || true) | head -1)"
+    echo "clang=$( ($VB_PIN_CLANG --version 2> /dev/null || true) | head -1)"
+    echo "lld=$( ($VB_PIN_LLD --version 2> /dev/null || true) | head -1)"
+}

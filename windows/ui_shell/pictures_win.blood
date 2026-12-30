@@ -71,12 +71,16 @@ fn webp_file(bytes: [u8]) -> bool {
     bytes.len() >= 12 && std.bytes.eq(bytes[0..4], b"RIFF") && std.bytes.eq(bytes[8..12], b"WEBP")
 }
 
+fn jpeg_file(bytes: [u8]) -> bool { bytes.len() >= 3 && bytes[0] == 255 && bytes[1] == 216 && bytes[2] == 255 }
+
 fn win_pixels(bytes: [u8], side: u64) -> Option<ui_shell.picture.Pixels> needs { Codecs } {
     if side == 0 || side > 16384 { return .None }
     if webp_file(bytes) {
         if move app.picture_desktop.decoded(bytes, side) is .Some(p) { return .Some(move p) }
     }
-    as_pixels(Codecs.decoded(bytes, side))
+    if move as_pixels(Codecs.decoded(bytes, side)) is .Some(p) { return .Some(move p) }
+    // Windows gives nothing of a JPEG that breaks off; as in the released app it opens as far as it goes.
+    if jpeg_file(bytes) { app.picture_desktop.decoded(bytes, side) } else { .None }
 }
 
 // Match ScanReader's limit. Only upright opaque pixels go to the local
@@ -124,7 +128,7 @@ pub layer Wic: ui_shell.picture.Images needs { Codecs } {
     fn pixels(image: [u8], side: u64) -> Option<ui_shell.picture.Pixels> { win_pixels(image, side) }
     fn longest(bytes: [u8]) -> Option<u64> {
         if webp_file(bytes) {
-            if image.probe(bytes, image.Caps.default()) is .Some(h) { return .Some(std.num.max(h.w, h.h).to_u64()) }
+            if image.probe(bytes, image.Caps { max_pixels: image.MAX_REDUCED_PIXELS }) is .Some(h) { return .Some(std.num.max(h.w, h.h).to_u64()) }
         }
         let n = Codecs.long(bytes)
         if n == 0 { .None } else { .Some(n) }

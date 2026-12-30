@@ -8,6 +8,17 @@ is "what is clear lies on white" "4x2 ff0000 7fff7f ffffff 0a141e bfbfbf ffffff 
 is "a palette, one colour of it clear" "3x1 ff0000 00ff00 ffffff" "$(ask at "$f/palette.png" 100 '0,0;1,0;2,0')"
 is "of two codes in a photo the 2FA setup's" "otpauth://totp/Example:ann?secret=JBSWY3DPEHPK3PXP&issuer=Example" "$(ask code "$f/codes.jpg")"
 is "no code, no picture, half a picture, an empty file" "no no no no" "$(: > "$here/pictures/empty.tmp"; ask code "$f/no-code.jpg" code "$f/words.txt" at "$f/cut.jpg" 0 '0,0' code "$f/empty.tmp" | paste -sd' '; rm "$here/pictures/empty.tmp")"
+# What the released app opens too: a JPEG that breaks off, as far as it goes, and a picture of 108 million points.
+python3 -I - "$here/pictures" <<'P'
+import struct, sys, zlib
+d = sys.argv[1]; b = open(d + "/codes.jpg", "rb").read(); open(d + "/half.tmp", "wb").write(b[:len(b) // 2])
+part = lambda k, v: struct.pack(">I", len(v)) + k + v + struct.pack(">I", zlib.crc32(k + v)); z = zlib.compressobj(1)
+rows = b"".join(z.compress((b"\0" + b"\0" * 750 + b"\xff" * 750) * 1000) for _ in range(9)) + z.flush()
+open(d + "/large.tmp", "wb").write(b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", 12000, 9000, 1, 3, 0, 0, 0)) + part(b"PLTE", bytes([255, 0, 0, 0, 255, 0])) + part(b"IDAT", rows) + part(b"IEND", b""))
+P
+is "a JPEG that breaks off opens as far as it goes" "$(ask at "$f/codes.jpg" 1100 '5,5;600,20')" "$(ask at "$f/half.tmp" 1100 '5,5;600,20')"
+is "a picture of 108 million points opens, made smaller" "2000x1500 ff0000 00ff00" "$(ask at "$f/large.tmp" 2000 '500,700;1500,700')"
+rm "$here/pictures/half.tmp" "$here/pictures/large.tmp"
 is "and is made smaller until it fits" "1 0" "$(ask photo "$f/codes.jpg" 60000 | tee /dev/stderr | grep -c ', fits, tells nothing$') $(ask photo "$f/codes.jpg" 60000 | grep -c '^1100x')"
 is "a photo that cannot fit, and what is none" "too large no" "$(ask photo "$f/codes.jpg" 100 photo "$f/words.txt" 9999 | paste -sd' ')"
 is "a picture as a PNG and back is the same" "apart by at most 0 apart by at most 0" "$(ask again "$f/codes.jpg" again "$f/clear.png" | paste -sd' ')"
