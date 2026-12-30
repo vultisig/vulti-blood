@@ -394,7 +394,12 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             s.generated = true
         }
         .AddKey => add_key(mut s),
-        .OpenSite { id } => app.items.work(mut s, .OpenSite { id })?,
+        .OpenSite { id, opening, changed } => {
+            if s.words.os.desktop() || opening != 0 {
+                if !s.desktop_site_ready(id, opening, changed) { return }
+            }
+            app.items.work(mut s, .OpenSite { id })?
+        }
         .Lock => s.lock(),
         .Health => ask_report(mut s),
         .NewKey => if s.own.lost { s.look_for_keys(true) }

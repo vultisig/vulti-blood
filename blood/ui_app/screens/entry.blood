@@ -178,12 +178,29 @@ fn can_open_site(e: vault.entry.Entry) -> bool {
     (e.passkey.is_none() || !e.password.is_empty()) && site_url(e).is_some()
 }
 
+// A click can outlive its page and the work queue can outlive the click.
+// Carry the opening and entry revision, never the destination, on both.
+fn App.desktop_site_ready(s: App, id: str, opening: u64, changed: u64) -> bool {
+    if !s.words.os.desktop() || !s.window || s.screen != .Unlocked || !s.open.there() ||
+        opening == 0 || opening != s.opened_n || s.path != s.path_was ||
+        s.sheet != .None || s.menu != 0 || s.big || s.items.rows.menu.is_some() ||
+        s.items.eye.sheet().is_some() || s.asked_over() || s.in_flow() || !s.no_panel() { return false }
+    let .Some(i) = s.page_entry() else { return false }
+    let e = s.open.contents.entries[i]
+    e.id == id && e.updated_at == changed && !e.deleted && e.item.is_none() && e.file.is_none() && can_open_site(e)
+}
+
 fn draw_detail(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
     let e = s.open.contents.entries[i]
     if e.item is .Some(it) { draw_item(s, mut v, e, it, c); return }
     if e.file is .Some(f) { draw_file(s, mut v, e, f, c); return }
     over(s, mut v, app.listing.site_name(e.host), c, { mut v =>
-        if can_open_site(e) { bar_button(s, mut v, "site", s.t("Open site"), "safari", c.primary, c, .OpenSite) }
+        if can_open_site(e) {
+            let desktop = s.words.os.desktop()
+            let key = if desktop { "site-${s.opened_n}-${e.updated_at}" } else { "site" }
+            let request = if desktop { Msg.DesktopSite { id: e.id.clone(), opening: s.opened_n, changed: e.updated_at } } else { Msg.OpenSite }
+            bar_button(s, mut v, key, s.t("Open site"), "safari", c.primary, c, move request)
+        }
         if e.passkey.is_none() { bar_button(s, mut v, "edit", s.t("Edit"), "", c.primary, c, .EditEntry) }
     }) { mut v =>
         if e.retired_at > 0 {
