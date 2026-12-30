@@ -10,8 +10,8 @@
 <title>Vulti Blood (wasm)</title>
 <meta name="claude:search" content="A password manager that runs whole in the browser, built to WebAssembly: an experiment for test vaults only. A person makes a vault, adds logins, codes, notes, cards and files, searches, locks and unlocks it, and saves a backup. The vault stays in that one browser. It looks like a desktop app window that fills the page, with a red shield; other names: vault, password app, authenticator.">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="demo.css?v=ba794900">
-<script type="module" src="demo.js?v=ba794900"></script>
+<link rel="stylesheet" href="demo.css?v=0e406f65">
+<script type="module" src="demo.js?v=0e406f65"></script>
 </head>
 <body data-mode="app">
 <header>
@@ -72,7 +72,8 @@
     <summary>What this is, and what a browser cannot do</summary>
     <p>The Vulti Mac app's own screens and its own core, built to WebAssembly. No cryptographer has reviewed it. Nothing is claimed here about constant time or about wiping memory: a browser does as it likes with both.</p>
     <ul>
-      <li><b>Where the vault is.</b> In this browser alone, sealed by the app. Clearing the browser's data deletes it. Whoever can use this browser has this device's part of the vault: there is no Secure Enclave and no Touch ID, and the fingerprint check always says yes.</li>
+      <li><b>Where the vault is.</b> In this browser alone. A browser does not protect this device's keys as a phone or a computer does: anyone who can use this browser, or copy its profile, has them. For test vaults only. There is no Secure Enclave and no Touch ID; the fingerprint check always says yes.</li>
+      <li><b>It can be lost.</b> Clearing the browser's data deletes the vault, and a browser may clear it by itself. To keep a vault, save a backup and its keys.</li>
       <li><b>Other devices.</b> There is no network in it, no Bluetooth and no sync with a real phone or the released app. "Show a phone" gives you a phone, and one more, inside this page. They are the same app and talk only here.</li>
       <li><b>One device alone</b> works with <b>One device and two keys</b>: save both keys, for you need one each time you unlock.</li>
       <li><b>Camera.</b> A code is read from a picture you choose, or off the other device on this page.</li>
@@ -82,7 +83,7 @@
     </ul>
   </details>
   <p id="wayout">By keyboard: Escape, then Tab, leaves the app for the page. In the app, Escape also goes back or closes.</p>
-  <p id="build">Build ba794900, app ad9ec761, 2026-12-30 12:35 UTC</p>
+  <p id="build">Build 0e406f65, app ad9ec761, 2026-12-30 12:51 UTC</p>
 </footer>
 </body>
 </html>

@@ -1,6 +1,7 @@
 // The app in a page (app.html): what its devices have on their disks, kept in this browser (IndexedDB) and nowhere else. Each is sealed with AES-GCM
-// under a key that the browser made and does not hand out. That keeps it from who copies the browser's files without the browser; it does not
-// keep it from who sits at this browser, nor from another script of this page's address. The vaults themselves are sealed by the app besides.
+// under a key that the browser made and gives to no script. THAT DOES NOT PROTECT IT FROM WHO COPIES THE BROWSER'S PROFILE: Chromium writes such a key
+// in the open into the same files (the secure session read it there). Nor from who sits at this browser, nor from another script of this page's
+// address. What it does: nothing of a vault lies there as plain text. The vaults' files are sealed by the app besides; the device's keys are not.
 const NAME = 'vulti-blood-wasm', enc = new TextEncoder()
 const done = r => new Promise((y, n) => { r.onsuccess = () => y(r.result); r.onerror = () => n(r.error); r.onblocked = () => n(Error('blocked')) })
 const ended = t => new Promise((y, n) => { t.oncomplete = () => y(); t.onerror = t.onabort = () => n(t.error || Error('not written')) })
@@ -10,6 +11,8 @@ export async function store() {
   const r = indexedDB.open(NAME, 1)
   r.onupgradeneeded = () => { r.result.createObjectStore('key'); r.result.createObjectStore('disk') }
   const db = await done(r)
+  // Asked for, not promised: without it a browser short of room may clear all of this.
+  navigator.storage?.persist?.().catch(() => {})
   let key = await done(db.transaction('key').objectStore('key').get('disk'))
   if (!key) {
     key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
