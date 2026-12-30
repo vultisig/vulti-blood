@@ -65,7 +65,6 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
     agent_turn(mut s)
     agent_words(mut s)
     breach_turn(mut s)
-    trial_turn(mut s)
     box_turn(mut s)
     bots_turn(mut s)
     if s.saving() { return }
