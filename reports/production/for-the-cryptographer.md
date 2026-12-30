@@ -247,6 +247,12 @@ need: the key share under another name (`"share2"` in the place of `"share"`) fo
 write it. The price: whoever goes back to an older build cannot open that vault there at all. It changes the slot's
 format, so it waits for this reader and the owner. Read, not run.
 
+**What the decoy's silence costs.** `alone.bin` cannot say whether the vault or its decoy made the new key, or it would tell the decoy. The vault
+finds out inside the seal: the decoy's own box is marked there. If that decoy lies beside a vault that still has a code, and an older build then
+drops the mark from the decoy's slot, the vault takes itself for one that lost its box: it refuses backups and asks for a new key, though its
+code still works. Nothing is lost by it. For the same reason the locked screen of every one-device vault is to offer a way in with a code,
+also where there is none. Both accepted by the coordinator, 30 December.
+
 **We ask:**
 
 1. Is 128 bits in a picture, beside a file meant for a cloud folder, enough as the only thing between them and the vault?
