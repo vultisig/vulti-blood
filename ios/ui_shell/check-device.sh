@@ -16,16 +16,18 @@ fi
 own="$1/app/core/own_name.blood"
 test -s "$own" || { echo "Missing device identity" >&2; exit 1; }
 here=$(cd "$(dirname "$0")" && pwd)
-if grep -Fxq 'pub const NAME: str = "Vulti Blood"' "$own"; then
-    require_line() {
-        grep -Fq "$2" "$1" || { echo "Incompatible Vulti Blood $3" >&2; exit 1; }
-    }
-    require_line "$own" 'pub const PHONE_ID: str = "org.vulti.blood"' 'bundle ID'
-    require_line "$own" 'pub const PHONE_GROUP: str = "group.org.vulti.blood.shared"' 'app group'
-    require_line "$own" 'pub const PHONE_SHARED: str = "org.vulti.blood.shared"' 'shared service'
-    require_line "$entry" 'ui_shell.keychain.Store { service: "org.vulti.blood" }' 'device key service'
-    require_line "$entry" 'ui_shell.keychain.Store { service: "org.vulti.blood.shared", group: "243DQ8379V.org.vulti.blood.shared" }' 'shared key service'
-    require_line "$here/main.m" 'static NSString *const Name = @"Vulti Blood";' 'folder'
-    require_line "$here/main.m" 'NSString *home = [NSString stringWithFormat:@"%@/Library/Application Support/%@", NSHomeDirectory(), Name];' 'storage path'
-    require_line "$here/../../mac/ui-shell/keys/TestGroup.h" 'NSString *identifier = @"org.vulti.blood", *service = @"org.vulti.blood";' 'migration service'
-fi
+require_line() {
+    grep -Fq "$2" "$1" || { echo "Incompatible Vulti Blood $3" >&2; exit 1; }
+}
+require_line "$own" 'pub const PHONE_ID: str = "org.vulti.blood"' 'bundle ID'
+require_line "$own" 'pub const PHONE_GROUP: str = "group.org.vulti.blood.shared"' 'app group'
+require_line "$own" 'pub const PHONE_SHARED: str = "org.vulti.blood.shared"' 'shared service'
+require_line "$entry" 'ui_shell.keychain.Store { service: "org.vulti.blood" }' 'device key service'
+require_line "$entry" 'ui_shell.keychain.Store { service: "org.vulti.blood.shared", group: "243DQ8379V.org.vulti.blood.shared" }' 'shared key service'
+require_line "$here/main.m" 'static NSString *const Name = @"Vulti Blood";' 'folder'
+require_line "$here/main.m" 'NSString *home = [NSString stringWithFormat:@"%@/Library/Application Support/%@", NSHomeDirectory(), Name];' 'storage path'
+require_line "$here/../../mac/ui-shell/keys/TestGroup.h" 'NSString *identifier = @"org.vulti.blood", *service = @"org.vulti.blood";' 'migration service'
+require_line "$own" 'pub const NAME: str = "Vulti Blood"' 'app name'
+require_line "$own" 'pub const ID: str = "org.vulti.blood"' 'app identifier'
+require_line "$own" 'pub const SAFARI: str = "org.vulti.blood.safari"' 'Safari identifier'
+require_line "$own" 'pub const SHARED: str = "org.vulti.blood.shared"' 'shared identifier'

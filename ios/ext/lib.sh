@@ -11,13 +11,10 @@ out=${1:?a new folder}; for=${2:?sim, device, stand or ir}; shift 2
 [ ! -e "$out" ] || { echo "lib: $out is there already" >&2; exit 1; }
 mkdir -p "$out"; out=$(cd "$out" && pwd); ws=$out/ws
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
-# Without it a short password stays in memory once after AutoFill has filled it: till it is in blood/ui_app.
+# The host and extensions share release/names.py. Extra patches are optional.
 set -- "$@" --
-for p in ${VB_APP_PATCHES:+"$VB_APP_PATCHES"/[0-9]*-app-*.patch} ${VB_APP_PATCHES:-"$root/reports/handoff/ios/stage-2/4-app-own-name.patch"}; do
+for p in ${VB_APP_PATCHES:+"$VB_APP_PATCHES"/[0-9]*-app-*.patch}; do
     [ -f "$p" ] || continue
-    case "$p" in
-        *4-app-own-name.patch) grep -q PHONE_ID "$root/blood/ui_app/core/own_name.blood" && continue ;;
-    esac
     sed 's#\([ab]\)/blood/ui_app/#\1/#g' "$p" > "$out/$(basename "$p")"; set -- "$@" "$out/$(basename "$p")"
 done
 # The breaking scripts stand before the --, the patches after it.

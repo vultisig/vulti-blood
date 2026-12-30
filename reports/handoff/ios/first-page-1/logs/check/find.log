@@ -1,0 +1,14 @@
+read: find.m
+query-v2 test scope=workspace
+app.Back follows the exposed Files folder and stops at root (depth 0, Direct) unprepared
+app.list Escape can dismiss an error, Help or a blurred filter (depth 0, Direct) unprepared
+app.locked, menu and page Escape behavior stays unchanged (depth 0, Direct) unprepared
+app.only an exposed root list can request the extra Escape actions (depth 0, Direct) unprepared
+refused app.Back follows the exposed Files folder and stops at root: [check] rejected unknown_field: no `picker` field on app.App: it has `sharing`, `sheet_no`, `words`, ... (20 fields) (app.phone_wants_back) at find.blood:22:58 (expr 36)
+  --> find.blood:22:58
+   |
+22 |     if f.s.screen == .Locked { return f.s.using_get() || f.s.picker.page != .None }
+refused app.list Escape can dismiss an error, Help or a blurred filter: same as above
+refused app.locked, menu and page Escape behavior stays unchanged: same as above
+refused app.only an exposed root list can request the extra Escape actions: same as above
+listed=0 picked=10 executed=6 passed=6 failed=0 skipped=0 refused=4

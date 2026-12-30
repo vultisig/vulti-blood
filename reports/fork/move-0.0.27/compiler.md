@@ -9,7 +9,7 @@
 - Seed: upstream's `blood-0.0.27-linux-x86_64.tar.gz`, SHA-256 `cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a`, the same as in the release's `SHA256SUMS.txt`.
 - `blood build blood.drive.main` (Release) with that seed, 8 minutes and about 7.7 GB of memory. Then its own std store.
 - **The compiler to use, from 84a96f9c:** 51,363,680 bytes, SHA-256 `cef42de1d259ad7e0f0ea1307dfbc2cf66125f96c1ca9426fe3ea2e7a12ca923`, `blood 0.0.27 (#57eae7df)`. It takes the place of `a74e7938…85f6` (abfcd1d6), `ac131dc7…baf4` (f26e8fb6) and `8f7c8837…e49d9` (b44d6799).
-- The one from abfcd1d6 built its own tree again (50,915,936 bytes, `45906c8b…35ad`; the two differ, since the first is upstream's machine code for our source and the second is ours). The same with 84a96f9c is running.
+- It builds its own tree again: 50,915,808 bytes, `55c0016b…9086`. The two differ, since the first is upstream's machine code for our source and the second is ours. Whether a third build equals the second was not tried.
 
 ## The recipe that gives this compiler on every machine
 
@@ -35,6 +35,7 @@ What moves the bytes, each seen on abfcd1d6:
 | nothing | `78b5c2cb` | `3f410313` | `a74e7938` |
 | lld 23.1.8 in place of 18.1.3 | the same | the same | `0285ca63` |
 | lld 23.1.8 and libLLVM 18.1.3 in place of 20.1.2 | **another** (`1acba7cf`) | `2f535f3a` | `cfcfd93a` |
+| `BLOOD_RELEASE_CC=clang`, clang 18.1.3 in place of libLLVM (the wasm session, on f26e8fb6, where the recipe gives `ac131dc7` and `101b7abd`) | not compared | `c799d64d` | `b53437c7` |
 | a used cache and an old store in the tree (the toolkit session's) | the same | `423322bb` | `4824c93f` |
 
 - Blood takes the newest libLLVM and lld it finds, 23 before all others. `BLOOD_LD` and `COMPILER_PATH` did not change that here; with clang 23 first in `PATH` it drives the link, and an older lld is then refused. So the C compiler is named.
