@@ -1,0 +1,26 @@
+/// Writes a vault's files, its backup and what opens it, for another version of the core.
+namespace app.compat_write_tests
+const DIR: str = "@DIR@"
+const T0: u64 = 1766700000
+test "writes" { provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { try { w()? } catch { app.call.Fault { tag, why } => { std.sys.Stdio.eprintln("$tag $why"); assert false } } } }
+fn w() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random, std.sys.Fs } fails { app.call.Fault } {
+    let k = app.core_tests.soft_of(1)?
+    let d = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    provide { app.device.Memory(d), app.device.Software(k) } {
+        let f = app.stored.find("blood test one")?
+        let a = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
+        put("code", std.bytes.of_str(a.seal_code("test phrase nine lamps")?))
+        put("picture", app.call.plain(64, |mut out| mac.emergency.vb_mac_hidden_picture_bytes(a.picture, mut out))?)
+        let o = a.commit(T0)?
+        a.end()
+        o.save(app.core_tests.login("amber.example", "ada", "Test-1!amber lamp", "", T0 + 1)?, T0 + 3)?
+        put("backup", app.backup.make(o, true, T0 + 10)?.data)
+        o.end()
+    }
+    let all = std.sync.Shared.with_mutex<app.device.Files, Vec<(str, Vec<u8>)>>(d, |mut f: app.device.Files| -> Vec<(str, Vec<u8>)> { let x: Vec<(str, Vec<u8>)> = []; f.at.for_each { (k: str, v: Vec<u8>) -> () => x.push((k.clone(), v.clone())) }; x })
+    let list = ""
+    for i in 0..all.len() { list.push("${all[i].0}\n"); put("f$i", all[i].1) }
+    put("list", std.bytes.of_str(list))
+}
+fn put(n: str, b: [u8]) needs { std.sys.Fs } { try { std.sys.Fs.write("$DIR/$n", b.to_vec())? } catch { _ => assert false } }

@@ -16,9 +16,36 @@ fn App.offer_restore(mut s: App, move name: str, key: u64, picture: bool) {
     }
     let file = std.mem.replace(mut s.incoming.file, [])
     let loaded = !file.is_empty()
-    s.sharing.restoring = .Some(app.sharing.Restoring { name, first: key, first_picture: picture, file: move file })
+    let r = app.sharing.Restoring { name, first: key, first_picture: picture, file: move file }
     s.check_error = ""
-    s.screen = if loaded { .CheckKey { code: false } } else { .RestoreOffer }
+    if loaded { s.restore_next(move r) } else { s.sharing.restoring = .Some(move r); s.screen = .RestoreOffer }
+}
+
+/// The backup is here, and one key. A backup says itself whether the picture is all it needs (decision 81), or a code too, as those of released versions do.
+fn App.restore_next(mut s: App, move r: app.sharing.Restoring) {
+    let x = move r
+    let alone: Result<bool, app.call.Fault> = try { !app.backup.needs_code(x.file)? }
+    match move alone {
+        .Err(e) => { x.file = []; s.check_error = s.restore_said(e); s.sharing.restoring = .Some(move x); s.screen = .RestoreOffer }
+        .Ok(one) => if one && x.first_picture { s.restore_now(move x, 0) } else { s.sharing.restoring = .Some(move x); s.screen = .CheckKey { code: false } }
+    }
+}
+/// The person is asked, then the vault is opened. `other`: the second key, the job's from here on, or 0.
+fn App.restore_now(mut s: App, move r: app.sharing.Restoring, other: u64) {
+    let x = move r
+    s.check_error = ""
+    let reason = s.words.with("Restore {0}?", [x.name.clone()])
+    s.sharing.busy = true
+    s.screen = .Working { title: s.t("Restoring") }
+    let _ = s.start(.Run, .Sharing { job: .Renew { reason, restoring: move x, other, now: s.now } })
+}
+/// It did not open, or the person said no. Where the picture was all it needed there is no other key to ask for: another backup may be chosen.
+pub fn App.not_restored(mut s: App, move r: app.sharing.Restoring, fault: Option<app.call.Fault>) {
+    let x = move r
+    s.check_error = if fault is .Some(f) { s.restore_said(f) } else { "" }
+    let alone = x.first_picture && (try { !app.backup.needs_code(x.file)? } catch { app.call.Fault { .. } => false })
+    if alone { x.file = []; s.screen = .RestoreOffer } else { s.screen = .CheckKey { code: false } }
+    s.sharing.restoring = .Some(move x)
 }
 
 /// `RestoreOnNewDevice.describe`
@@ -57,8 +84,8 @@ fn App.restore_chosen(mut s: App, move a: ui_shell.jobs.Answer) needs { app.devi
             let .Some(r) = std.mem.replace(mut s.sharing.restoring, .None) else { return }
             let x = r
             x.file = b
-            s.sharing.restoring = .Some(move x)
-            s.screen = .CheckKey { code: false }
+            s.check_error = ""
+            s.restore_next(move x)
         }
     }
     s.version += 1
@@ -73,15 +100,18 @@ fn App.restore_with(mut s: App, key: u64, picture: bool) fails { app.call.Fault 
     if picture == r.first_picture {
         fail app.call.Fault { tag: app.call.OTHER, why: s.t(if picture { "That's the same key. Use your QR code" } else { "That's the same code. Use your picture key" }) }
     }
-    s.screen = .CheckKey { code: false }
-    s.check_error = ""
-    let reason = s.words.with("Restore {0}?", [r.name.clone()])
     let .Some(mine) = std.mem.replace(mut s.sharing.restoring, .None) else { return }
+    let x = move mine
     let given = other
     other = 0
-    s.sharing.busy = true
-    s.screen = .Working { title: s.t("Restoring") }
-    let _ = s.start(.Run, .Sharing { job: .Renew { reason, restoring: move mine, other: given, now: s.now } })
+    // A code came first, perhaps of an older key, and the backup needs the picture alone: a code that does not fit would refuse the right picture.
+    if picture && (try { !app.backup.needs_code(x.file)? } catch { app.call.Fault { .. } => false }) {
+        app.call.end(x.first)
+        x.first = given
+        x.first_picture = true
+        given = 0
+    }
+    s.restore_now(move x, given)
 }
 
 /// The recovery keys have unlocked the backup. Keep the recovered vault in
@@ -104,15 +134,15 @@ fn App.pair_recovered(mut s: App, move alone: app.keys.Alone, move file: Vec<u8>
     s.add_screen()
 }
 
-/// The vault is open in memory, with a new code and key: a first vault's key screens follow.
+/// The vault is open in memory, with a new key: a first vault's key screens follow.
 fn App.renewed(mut s: App, move alone: app.keys.Alone, move file: Vec<u8>) {
     s.stop()
     // The new vault is written with this check (`Commit`).
     s.keep_check()
     s.sharing.after = file
     s.alone = move alone
-    s.step = .Code
-    s.screen = .EmergencyForm
+    s.step = .Picture
+    s.screen = .EmergencyPicture
 }
 
 /// The restored vault is saved and open: the backup's files, then the list, not the first vault's questions.
@@ -120,7 +150,7 @@ fn App.after_restore(mut s: App) {
     if s.sharing.after.is_empty() { return }
     let file = std.mem.replace(mut s.sharing.after, [])
     // The paired flow is already showing its final emergency key.
-    if s.open.stored.one_device() { s.screen = .Unlocked }
+    if s.open.stored.one_device() { s.screen = if s.open.stored.owes_backup() { .KeepBackup } else { .Unlocked } }
     s.clear_backup()
     s.sharing.busy = s.restore_from(move file)
     s.version += 1
@@ -136,7 +166,7 @@ fn why_not(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 
 fn draw_restore(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     page(s, mut v, 28.0) { mut v =>
-        intro_guide(s, mut v, s.t("No vault here"), s.t("Restore it from a backup and your other key"), c)
+        intro_guide(s, mut v, s.t("No vault here"), s.t(if s.sharing.restoring is .Some(r) && r.first_picture { "Restore it from a backup and your picture" } else { "Restore it from a backup and your other key" }), c)
         why_not(s, mut v, c)
         v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
             say_button(s, mut v, "go", "Choose backup", .Primary, !s.sharing.busy, c, .Sharing { msg: .RestoreFile })

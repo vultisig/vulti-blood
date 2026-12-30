@@ -1,0 +1,421 @@
+// A door for the fuzzer into iroh for a program without sockets (blood/net/iroh/page): `Lane` as it is, its clock the input's. Device 0 is the one asked. Device 1
+// is another `Lane`, and honest. Device 2 has the node alone, and through it says what it likes: frames, bytes that are none, and QUIC with the session's keys. The
+// relay between them does what a relay does, unless the input speaks for it. (checks/fuzz/net/build.sh puts it there, and nowhere else.)
+namespace iroh_page
+
+priv const URL_A: str = "http://127.0.0.1:4270/"
+priv const URL_B: str = "http://127.0.0.1:4271/"
+priv const SIDS: [str; 3] = ["ab01", "ab02", "ab03"]
+
+priv layer Rolled(at: std.sync.Shared<std.sync.Mutex<u64>>): std.sys.Random {
+    fn bytes(n: u64) -> Vec<u8> fails { std.os.Errno } { std.rand.stream_bytes(at.with_mutex({ mut x => x += 1; x }), n) }
+}
+
+/// A WebSocket: whose it is, its number there, at which relay, and under which key it has logged in.
+priv struct Wire { dev: u64, n: u32, b: bool, id: Vec<u8> = [] }
+/// One end of a session that the two honest devices have: how many frames it said and has read, and whose they are.
+priv struct End { sid: str, host: bool, sent: u64 = 0, read: u64 = 0, next: u64 = 0, from: Option<u8> = .None, must: bool = false }
+
+priv linear struct Page {
+    /// 0 and 1.
+    lanes: Vec<Lane>,
+    /// 2.
+    bad: Vec<Node>,
+    wires: Vec<Wire>,
+    ends: Vec<Vec<End>>,
+    last: Vec<u32>,
+    now: u64,
+    down: bool,
+    lose: u64,
+    /// The input spoke for the relay, a line broke or much time went by: then not everything has to come.
+    rough: bool,
+    /// The third may have taken a code, or all the room there is at the door. How often it dialled, and whether its first byte was another from the start.
+    meddled: bool,
+    dials: u64,
+    odd: bool,
+    wrong: i32,
+}
+
+priv fn Page.node_turn(mut p: Page, d: u64) needs { std.sys.Random } { if d < 2 { p.lanes[d].turn(p.now) } else { p.bad[0].turn(p.now) } }
+priv fn Page.tell(mut p: Page, d: u64, n: u32, m: [u8]) { if d < 2 { p.lanes[d].message(n, m, p.now) } else { p.bad[0].message(n, m, p.now) } }
+priv fn Page.shut(mut p: Page, d: u64, n: u32) { if d < 2 { p.lanes[d].closed(n, p.now) } else { p.bad[0].closed(n, p.now) } }
+priv fn Page.wire(p: Page, d: u64, n: u32) -> Option<u64> { for i in 0..p.wires.len() { if p.wires[i].dev == d && p.wires[i].n == n { return .Some(i) } }; .None }
+
+/// All that is due for all three, and what the page does for it. False: nothing was.
+priv fn Page.round(mut p: Page) -> bool needs { std.sys.Random } {
+    let moved = false
+    for d in 0..3u64 {
+        p.node_turn(d)
+        let acts = if d < 2 { p.lanes[d].take() } else { p.bad[0].take() }
+        for a in acts {
+            moved = true
+            match a {
+                .Open { n, url } => {
+                    if n <= p.last[d] { p.wrong = 3 }
+                    p.last[d] = n
+                    let b = url.starts_with("ws://127.0.0.1:4271/")
+                    if !b && !url.starts_with("ws://127.0.0.1:4270/") { p.wrong = 4 }
+                    // One line to a relay is enough.
+                    if p.wires.any({ w => w.dev == d && w.b == b }) { p.wrong = 5 }
+                    if p.down { p.shut(d, n); continue }
+                    p.wires.push(Wire { dev: d, n, b })
+                    if d < 2 { p.lanes[d].opened(n, "iroh-relay-v3", p.now) } else { p.bad[0].opened(n, "iroh-relay-v3", p.now) }
+                    let ask: Vec<u8> = Vec.filled(17, 7u8)
+                    ask[0] = 0
+                    p.tell(d, n, ask)
+                }
+                .Send { n, bytes } => {
+                    if p.wire(d, n) is .None { p.wrong = 6; continue }
+                    let at: u64 = 0
+                    while at < bytes.len() {
+                        if bytes.len() - at < 4 { p.wrong = 7; break }
+                        let len = std.bytes.load_u32_be(bytes, at).to_u64()
+                        if len == 0 || len > bytes.len() - at - 4 { p.wrong = 7; break }
+                        p.relay(d, n, bytes[at + 4..at + 4 + len])
+                        at += 4 + len
+                    }
+                }
+                .Close { n } => { if p.wire(d, n) is .None { p.wrong = 8 }; p.wires.retain { w => w.dev != d || w.n != n } }
+            }
+        }
+    }
+    moved
+}
+
+/// What the relay does with a message of device `d`.
+priv fn Page.relay(mut p: Page, d: u64, n: u32, m: [u8]) {
+    let .Some(k) = p.wire(d, n) else { return }
+    // Nothing but the login before the login.
+    if m[0] != 1 && p.wires[k].id.is_empty() { p.wrong = 9; return }
+    match m[0] {
+        1 => { if m.len() != 98 { p.wrong = 9; return }; p.wires[k].id = m[1..33].to_vec(); p.tell(d, n, [2]) }
+        4 => {
+            if m.len() < 35 { p.wrong = 9; return }
+            if p.lose > 0 { p.lose -= 1; return }
+            for i in 0..p.wires.len() {
+                if i >= p.wires.len() || p.wires[i].b != p.wires[k].b || !std.bytes.eq(p.wires[i].id, m[1..33]) { continue }
+                let out: Vec<u8> = [6]
+                out.push_bytes(p.wires[k].id)
+                out.push_bytes(m[33..])
+                let (to, by) = (p.wires[i].dev, p.wires[i].n)
+                p.tell(to, by, out)
+            }
+        }
+        9 => { let out = m.to_vec(); out[0] = 10; p.tell(d, n, out) }
+        10 => {}
+        _ => p.wrong = 9,
+    }
+}
+
+priv fn Page.when(p: Page) -> u64 { std.num.min(p.bad[0].next_at(), std.num.min(p.lanes[0].next_at(), p.lanes[1].next_at())) }
+
+/// Until everything has been said, and then for `span` more. Whoever asks to be called at once, again and again with nothing to do, never sleeps.
+priv fn Page.pass(mut p: Page, span: u64) -> i32 needs { std.sys.Random } {
+    let end = p.now + span
+    let idle: u64 = 0
+    for _ in 0..20_000 {
+        if p.round() { idle = 0; if p.wrong != 1 { return p.wrong }; continue }
+        let t = p.when()
+        if t <= p.now { idle += 1; if idle > 50 { return p.awake() }; continue }
+        idle = 0
+        // QUIC paces what it sends: a few ms more belong to what was said before.
+        if t > std.num.max(end, p.now + 60_000_000) { p.now = std.num.max(p.now, end); return 1 }
+        if t > end && span == 0 { end = p.now + 60_000_000 }
+        if t > end { p.now = end; return 1 }
+        p.now = t
+    }
+    11
+}
+
+/// Which clock never sleeps: 100 for each device, and in it the search for a home, QUIC as a server or a client, a connection's own time, a relay's, a session's.
+priv fn Page.awake(p: Page) -> i32 {
+    for d in 0..2u64 { if p.lanes[d].next_at() <= p.now { return (100 * (d + 1)).to_i32() + awake_in(p.lanes[d].node, p.now) } }
+    300 + awake_in(p.bad[0], p.now)
+}
+priv fn awake_in(e: Node, t: u64) -> i32 {
+    if (if e.seek_end != 0 { e.seek_end } else { e.seek_at }) <= t { return 1 }
+    if e.seek_at <= t { return 7 }
+    if e.endpoint.deadline() is .Some(x) && x.ns <= t { return 2 }
+    for i in 0..e.conns.len_linear() {
+        if !e.conns[i].own.is_empty_linear() && e.conns[i].own[0].deadline() is .Some(x) && x.ns <= t { return 3 }
+        if !e.conns[i].ended && (e.conns[i].left || !e.conns[i].open) && e.conns[i].until <= t { return 4 }
+    }
+    if e.next_at() <= t { 5 } else { 6 }
+}
+
+/// `d`, the session's number in the order of the ends, and the frame's place are in it; the rest follows from them.
+priv fn letter(d: u64, tag: u8, n: u64, len: u64) -> Vec<u8> {
+    let v: Vec<u8> = [0xd1, d.to_u8(), tag, (n >> 8).to_u8(), (n & 255).to_u8()]
+    for i in 0..len { v.push(((i * 31 + n * 7 + d * 13 + (i >> 8)) & 255).to_u8()) }
+    v
+}
+priv fn hello_of(sid: str) -> Vec<u8> { std.bytes.of_str("{\"t\":\"hello\",\"sid\":\"$sid\"}") }
+
+/// Whether the other end of a session of device `d` is the honest device of the two, by the key that QUIC knows it by.
+priv fn Page.honest(p: Page, d: u64, sid: str, host: bool) -> bool {
+    let .Some(i) = p.lanes[d].place(sid, host) else { return false }
+    let .Some(c) = p.lanes[d].node.of(p.lanes[d].sessions[i].conn) else { return false }
+    let peer = p.lanes[d].node.peers[p.lanes[d].node.conns[c].peer].id
+    peer == p.lanes[1 - d].node.id
+}
+
+priv fn Page.end_of(p: Page, d: u64, sid: str, host: bool) -> Option<u64> { for i in 0..p.ends[d].len() { if p.ends[d][i].sid == sid && p.ends[d][i].host == host { return .Some(i) } }; .None }
+
+/// Device `d` reads its session `i`. 2: there was something.
+priv fn Page.reads(mut p: Page, d: u64, i: u64) -> i32 {
+    let (sid, host, n) = (p.ends[d][i].sid.clone(), p.ends[d][i].host, p.ends[d][i].next)
+    let sure = p.honest(d, sid, host)
+    let .Some(f) = p.lanes[d].next(sid, host, n) else { return 1 }
+    p.ends[d][i].next += 1
+    if f.len() > MAX_FRAME { return 12 }
+    if n == 0 && !sid.starts_with("iroh-") {
+        // Who comes in at a code said which; who scanned it gets one of two answers.
+        let (what, which) = said(f)
+        if host && (what != "hello" || which != sid) { return 13 }
+        if !host && p.lanes[d].way(sid) != "" && what != "finish" { return 14 }
+        if host { let _ = p.lanes[d].send(sid, true, 0, std.bytes.of_str("{\"t\":\"finish\"}")) }
+        return 2
+    }
+    if !sure { return 2 }
+    if f.len() < 5 || f[0] != 0xd1 || f[1].to_u64() != 1 - d { return 15 }
+    if p.ends[d][i].from is .Some(t) { if t != f[2] { return 16 } } else { p.ends[d][i].from = .Some(f[2]) }
+    let at = f[3].to_u64() << 8 | f[4].to_u64()
+    if at != p.ends[d][i].read { return 17 }
+    if f != letter(1 - d, f[2], at, f.len() - 5) { return 18 }
+    p.ends[d][i].read += 1
+    2
+}
+
+priv fn Page.writes(mut p: Page, d: u64, i: u64, len: u64) {
+    let (sid, host, n) = (p.ends[d][i].sid.clone(), p.ends[d][i].host, p.ends[d][i].sent)
+    // Its tag says which session it is of, that none gets another's.
+    let f = letter(d, (std.hash.blake3(std.bytes.of_str(sid))[0]) ^ (if host { 1 } else { 0 }), n, len)
+    // A host answers the hello before anything else.
+    if host && !sid.starts_with("iroh-") && p.ends[d][i].next == 0 { return }
+    if p.lanes[d].way(sid) == "relay" && p.lanes[d].send(sid, host, n + 1, f) { p.ends[d][i].sent += 1 }
+}
+
+priv fn Page.keep(mut p: Page, d: u64) { let all: Vec<(str, bool)> = []; for e in p.ends[d] { all.push((e.sid.clone(), e.host)) }; p.lanes[d].keep(all) }
+priv fn Page.drop_end(mut p: Page, d: u64, i: u64) { let _ = p.ends[d].remove(i) ?? return; p.keep(d) }
+
+/// Automatic sync gave out new sessions.
+priv fn Page.meets(mut p: Page) -> i32 {
+    for d in 0..2u64 {
+        while p.lanes[d].met() is .Some((sid, host, device)) {
+            if !sid.starts_with("iroh-") || host != (device == 0) || p.end_of(d, sid, host) is .Some(_) { return 19 }
+            p.ends[d].push(End { sid, host })
+        }
+    }
+    1
+}
+
+priv fn Page.look(mut p: Page) -> i32 {
+    if p.wrong != 1 { return p.wrong }
+    let r = p.meets()
+    if r != 1 { return r }
+    for d in 0..2u64 {
+        let l = p.lanes[d].node.conns.len_linear()
+        if p.lanes[d].doors.len() > MOST_DOORS || l > 2 * MOST_CONNS || p.lanes[d].node.peers.len() > MOST_PEERS || p.lanes[d].node.relays.len_linear() > 2 { return 20 }
+        for i in 0..l { if p.lanes[d].node.conns[i].into.len() > MOST_READ + PIECE { return 21 } }
+        if p.odd { for i in 0..l { if p.lanes[d].node.conns[i].id is .Some(_) && p.lanes[d].node.conns[i].open && p.lanes[d].node.peers[p.lanes[d].node.conns[i].peer].id == p.bad[0].id { return 31 } } }
+        for x in p.lanes[d].doors { if p.now > x.since + ANSWER { return 32 } }
+        let a = p.lanes[d].node.address()
+        if !a.is_empty() && !(parse(a) is .Some(_)) { return 22 }
+        // A session has a frame for its caller, or it is one that never was.
+        for s in p.lanes[d].sessions { if s.host && s.joined && !s.auto && s.taken == 0 && s.got.len() == 0 { return 23 } }
+    }
+    1
+}
+
+priv fn ended(mut c: bquic.Connection, s: bquic.Stream, how: u64, t: std.time.Instant) { match how { 0 => c.finish(s), 1 => c.reset(s, 7), 2 => c.stop(s, 7), _ => c.disconnect(9, "x", t) } }
+
+priv fn Page.step(mut p: Page, kind: u8, b: [u8]) -> i32 needs { std.sys.Random } {
+    let d = (kind >> 7).to_u64()
+    let x = (kind >> 4).to_u64() & 7
+    let one: u64 = if b.is_empty() { 0 } else { b[0].to_u64() }
+    let sid = SIDS[(x & 3) % 3]
+    let span: u64 = 0
+    match kind & 15 {
+        // A code is on the screen of `d`.
+        0 => if p.end_of(d, sid, true) is .None && p.end_of(d, sid, false) is .None { p.ends[d].push(End { sid: sid.clone(), host: true }); p.keep(d) }
+        // Device `d` scans the code of the other honest one, or of the third.
+        1 => if p.end_of(d, sid, false) is .None && p.end_of(d, sid, true) is .None {
+            let a = if one & 1 == 0 { p.lanes[1 - d].node.address() } else { p.bad[0].address() }
+            let shown = one & 3 == 0 && !p.rough && !p.meddled && p.end_of(1 - d, sid, true) is .Some(_) && p.lanes[1 - d].way(sid) == ""
+            if p.lanes[d].dial(sid, a) { p.ends[d].push(End { sid: sid.clone(), host: false, must: shown }); if !p.lanes[d].send(sid, false, 0, hello_of(if one & 2 == 0 { sid } else { "other" })) { return 24 } } else if parse(a) is .Some(_) { return 25 }
+        }
+        2 | 3 => if !p.ends[d].is_empty() { let i = one % p.ends[d].len(); p.writes(d, i, b.len() * (if kind & 15 == 3 { 700 } else { 3 })) }
+        4 => if !p.ends[d].is_empty() { let i = one % p.ends[d].len(); for _ in 0..b.len() { let r = p.reads(d, i); if r > 2 { return r }; if r != 2 { break } } }
+        5 => if !p.ends[d].is_empty() { let i = one % p.ends[d].len(); p.drop_end(d, i); p.rough = true }
+        // The third dials.
+        6 => {
+            if p.dials == 0 && x & 2 != 0 && one != FIRST.to_u64() { p.odd = true; p.bad[0].first = one.to_u8() }
+            p.dials += 1
+            if p.dials > 3 { p.meddled = true }
+            let a = p.lanes[d].node.address(); let _ = p.bad[0].dial(a, if x & 1 == 0 { .Qr } else { .Sync }, DIAL, p.now)
+        }
+        // It says a frame, or bytes that are none, or lets all it has be heard.
+        7 | 8 => if !p.bad[0].conns.is_empty_linear() {
+            p.meddled = true
+            let i = one % p.bad[0].conns.len_linear()
+            let rest = if b.is_empty() { b } else { b[1..] }
+            if kind & 15 == 8 { p.bad[0].conns[i].out.push_bytes(rest) } else {
+                let n = p.bad[0].conns[i].n
+                match x & 3 {
+                    0 => { let _ = p.bad[0].send(n, hello_of(SIDS[rest.len() % 3])) }
+                    1 => { let _ = p.bad[0].send(n, "{\"t\":\"finish\"}") }
+                    2 => { let _ = p.bad[0].send(n, rest) }
+                    // Longer than a frame may be, from 210 on.
+                    _ => { p.bad[0].conns[i].out.push_u32_be((rest.len() * 5000).to_u32()); p.bad[0].conns[i].out.push_bytes(Vec.filled(rest.len() * 5000, 0x41u8)) }
+                }
+            }
+        }
+        // It ends, or takes what came.
+        9 => if !p.bad[0].conns.is_empty_linear() {
+            let i = one % p.bad[0].conns.len_linear()
+            let n = p.bad[0].conns[i].n
+            match x & 3 {
+                0 => p.bad[0].leave(n, false, p.now)
+                1 => p.bad[0].leave(n, true, p.now)
+                2 => while p.bad[0].next(n) is .Some(_) {},
+                _ => if p.bad[0].conns[i].stream is .Some(s) {
+                    let t = at(p.now)
+                    let how = b.len() % 4
+                    if !p.bad[0].conns[i].own.is_empty_linear() { ended(mut p.bad[0].conns[i].own[0], s, how, t) } else if p.bad[0].conns[i].id is .Some(id) { let _ = p.bad[0].endpoint.with(id) { mut c => ended(mut c, s, how, t) } }
+                }
+            }
+        }
+        // It has the session's keys, and says with them what it likes.
+        10 => {
+            let _ = p.bad[0].accept()
+            p.meddled = true
+            for i in 0..p.bad[0].conns.len_linear() {
+                let out = bquic.Batch.new()
+                let to = made_up(p.bad[0].conns[i].peer)
+                for _ in 0..(if x & 1 == 1 { 30u64 } else { 1 }) {
+                    if !p.bad[0].conns[i].own.is_empty_linear() { let _ = bquic.fuzz_say(mut p.bad[0].conns[i].own[0], b, mut out, to, x & 1) } else if p.bad[0].conns[i].id is .Some(id) { let _ = p.bad[0].endpoint.with(id) { mut c => bquic.fuzz_say(mut c, b, mut out, to, x & 1) } }
+                }
+                p.bad[0].out = out
+                p.bad[0].pack(p.now)
+                p.bad[0].out.clear()
+            }
+        }
+        // The relay's own words, or a stranger's packet by it.
+        11 | 12 => for w in p.wires.clone() {
+            if w.dev != d || w.b != (x & 1 == 1) { continue }
+            if kind & 15 == 11 { p.rough = true; p.tell(d, w.n, b) } else {
+                let m: Vec<u8> = [6]
+                let id = if x & 2 == 0 { p.bad[0].id } else { p.lanes[1 - d].node.id }
+                if x & 4 == 0 { m.push_bytes(id) } else { m.push_bytes(Vec.filled(32, 0x77u8)) }
+                m.push_byte(0)
+                m.push_bytes(b)
+                p.tell(d, w.n, m)
+            }
+        }
+        13 => match x {
+            0 => p.lose = b.len(),
+            1 => { p.rough = true; p.down = true; for w in p.wires.clone() { p.shut(w.dev, w.n) }; p.wires = [] }
+            2 => p.down = false,
+            3 => {
+                p.lanes[d].changed(p.now)
+                // And the lines break before the node has its next turn.
+                if one == 1 { for w in p.wires.clone() { if w.dev == d { p.rough = true; p.wires.retain { v => v.dev != d || v.n != w.n }; p.shut(d, w.n) } } }
+            }
+            4 => for w in p.wires.clone() { if w.dev == d { p.lanes[d].waiting(w.n, one << 15); if one > 100 { p.rough = true } } }
+            // A line that is none any more, or was none ever.
+            5 => { p.lanes[d].closed((one + 1000).to_u32(), p.now); p.lanes[d].message(0, b, p.now); p.lanes[d].opened(0, "iroh-relay-v3", p.now) }
+            6 => for w in p.wires.clone() { if w.dev == d { p.rough = true; p.wires.retain { v => v.dev != d || v.n != w.n }; p.shut(d, w.n) } }
+            _ => { let _ = p.lanes[d].address() }
+        }
+        // Automatic sync, on or off, with addresses of one or both of the others.
+        14 => {
+            p.rough = true
+            let to: Vec<(u8, str)> = []
+            if one & 8 != 0 { to.push((3, p.lanes[1 - d].node.address())) }
+            if one & 16 != 0 { to.push((4, p.bad[0].address())) }
+            p.lanes[d].auto(one & 1 != 0, one & 2 != 0, one >> 5, one & 4 != 0, to)
+        }
+        _ => { span = (1 + b.len()) * (if x & 1 == 0 { 20_000_000 } else { 500_000_000 }); if x & 1 == 1 { p.rough = true } }
+    }
+    let r = p.pass(span)
+    if r != 1 { return r }
+    p.look()
+}
+
+/// Everything that one honest device said to the other comes, once it is read.
+priv fn Page.rest(mut p: Page) -> i32 needs { std.sys.Random } {
+    p.lose = 0
+    // After a loss QUIC tries again later and later.
+    let quiet: u64 = 0
+    for _ in 0..200 {
+        let more = false
+        for d in 0..2u64 { for i in 0..p.ends[d].len() { while true { let r = p.reads(d, i); if r > 2 { return r }; if r != 2 { break }; more = true } } }
+        let r = p.pass(if quiet == 0 { 100_000_000 } else { SECOND })
+        if r != 1 { return r }
+        let r = p.look()
+        if r != 1 { return r }
+        if more { quiet = 0 } else { quiet += 1; if quiet > 8 { break } }
+    }
+    if p.rough { return 1 }
+    for d in 0..2u64 {
+        for e in p.ends[d] {
+            // Who scans a code that is shown gets in.
+            if e.must && !p.meddled && p.end_of(1 - d, e.sid, true) is .Some(_) && (p.lanes[d].way(e.sid) != "relay" || p.lanes[1 - d].way(e.sid) != "relay") { return 33 }
+            if !p.honest(d, e.sid, e.host) { continue }
+            let .Some(i) = p.end_of(1 - d, e.sid, !e.host) else { continue }
+            if !p.honest(1 - d, e.sid, !e.host) { continue }
+            if p.ends[1 - d][i].read != e.sent { return 26 }
+        }
+    }
+    1
+}
+
+/// The callers are done, and automatic sync is off. Nothing is left after the times that QUIC and the page wait, and a relay is there again.
+priv fn Page.leave(mut p: Page) -> i32 needs { std.sys.Random } {
+    p.down = false
+    for d in 0..2u64 { p.ends[d] = []; p.lanes[d].auto(false, false, 99, false, []) }
+    for _ in 0..12 {
+        for d in 0..2u64 { while p.lanes[d].met() is .Some(_) {}; p.lanes[d].keep([]) }
+        p.bad_goes()
+        let r = p.pass(15 * SECOND)
+        if r != 1 { return r }
+    }
+    for d in 0..2u64 {
+        if !p.lanes[d].sessions.is_empty() || !p.lanes[d].doors.is_empty() { return 27 }
+        if !p.lanes[d].node.conns.is_empty_linear() { return 28 }
+        if p.lanes[d].node.endpoint.connection_count() != 0 { return 29 }
+        if !p.lanes[d].is_up() { return 30 }
+    }
+    1
+}
+priv fn Page.bad_goes(mut p: Page) { for i in 0..p.bad[0].conns.len_linear() { let n = p.bad[0].conns[i].n; p.bad[0].leave(n, true, p.now) } }
+
+pub fn fuzz_page(d: [u8]) -> i32 {
+    let roll = std.sync.Shared.new_mutex<u64>(7)
+    let r = provide { Rolled(roll) } { of_page(d) }
+    roll.release_mutex()
+    r
+}
+priv fn of_page(d: [u8]) -> i32 needs { std.sys.Random } {
+    let p = Page { lanes: Vec.new_linear<Lane>(), bad: Vec.new_linear<Node>(), wires: [], ends: [[], []], last: [0, 0, 0], now: SECOND, down: false, lose: 0, rough: false, meddled: false, dials: 0, odd: false, wrong: 1 }
+    let r = 1i32
+    for _ in 0..2 { let made = Lane.new(new_key(), [URL_A, URL_B], p.now); if move made is .Some(l) { p.lanes.push_linear(move l) } else { r = 40 } }
+    let made = Node.new(new_key(), [URL_A, URL_B], p.now)
+    if move made is .Some(n) { p.bad.push_linear(move n) } else { r = 40 }
+    if r == 1 { r = p.pass(100_000_000) }
+    if r == 1 && (!p.lanes[0].is_up() || !p.lanes[1].is_up()) { r = 41 }
+    let at_: u64 = 0
+    let n: u64 = 0
+    while r == 1 && d.len() - at_ >= 2 && n < 50 {
+        n += 1
+        let len = std.num.min(d[at_ + 1].to_u64(), d.len() - at_ - 2)
+        r = p.step(d[at_], d[at_ + 2..at_ + 2 + len])
+        at_ += 2 + len
+    }
+    if r == 1 { r = p.rest() }
+    if r == 1 { r = p.leave() }
+    let Page { lanes, bad, .. } = move p
+    lanes.drain_with { move l => l.close() }
+    bad.drain_with { move b => b.close() }
+    r
+}

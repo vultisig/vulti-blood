@@ -309,7 +309,7 @@ fn App.gather(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.B
 fn App.land(mut s: App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     match move a {
         .Hidden { picture } => s.hidden(move picture),
-        .Sealed { text } => { s.code_saved = false; s.code = text; s.typed[PHRASE].wipe(); s.typed[PHRASE_AGAIN].wipe(); s.screen = .EmergencyKey }
+        .Sealed { text } => { s.code = text; s.typed[PHRASE].wipe(); s.typed[PHRASE_AGAIN].wipe(); s.screen = .EmergencyKey }
         .Key { key, picture } => key_read(mut s, key, picture)?,
         .File { name, bytes } => s.ask(.Run, .Save { name, bytes: move bytes }, .Sharing { wanted: .KeySaved }),
         .Entered { open, came, then } => entered(mut s, move open, move came, then)?,

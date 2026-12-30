@@ -23,7 +23,8 @@ mkdir -p "$w" "$o"; "$here/workspace.sh" "$w"; ui=$w/pkg/ui
 own() { sed -n "s/^pub const $1: str = \"\(.*\)\"$/\1/p" "$w/app/core/own_name.blood"; }
 name=$(own NAME) id=$(own PHONE_ID); [ -n "$id" ] || id=$(own ID)
 case "$id" in org.vulti.blood|org.vulti.blood.*) ;; *) die "the id $id is not the experiment's" ;; esac
-grep -q "Name = @\"$name\"" "$here/main.m" || die "main.m has another name than own_name.blood"
+# main.m spells the folder on a phone alone: the simulator's is a trial build, with a trial name.
+[ "$kind" = sim ] || grep -q "Name = @\"$name\"" "$here/main.m" || die "main.m has another name than own_name.blood"
 app="$out/$name.app"
 if [ "$sdk" = iphoneos ]; then sh "$here/check-device.sh" "$w"; fi
 (cd "$w" && blood build app --target "$blood" --emit staticlib --emit-header "$o/BloodApp.h" -o "$o/libapp.a")

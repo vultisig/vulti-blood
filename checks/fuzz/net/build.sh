@@ -18,13 +18,13 @@ part() { awk -v from="$2" 'index($0, from) == 1 { on = 1 } on { print } on && (/
 { echo "namespace x"; echo "pub struct Bad {}"; echo "fn bad(_s: str) -> Bad { Bad {} }"; L=blood/ui_app/core/link.blood; part $L "pub struct In"; part $L "pub fn read("; part $L "pub fn In.whole"; } | sed 's/app.call.Fault/Bad/' | as hello
 { echo "namespace x"; part blood/net/iroh/app/app.blood "pub fn parse("; } | as irohaddress
 # iroh's packages lie a folder deeper: beside the others, without their tests, and QUIC with a door for the fuzzer.
-for q in relay:iroh_relay quic:bquic node:iroh_node stream:iroh_stream link:iroh_link app:iroh_app; do cp -r "$root/blood/net/iroh/${q%:*}" "$stage/blood/net/${q#*:}"; done
+for q in relay:iroh_relay quic:bquic node:iroh_node stream:iroh_stream link:iroh_link app:iroh_app page:iroh_page; do cp -r "$root/blood/net/iroh/${q%:*}" "$stage/blood/net/${q#*:}"; done
 Q=$stage/blood/net/bquic; T=blood/net/iroh/quic/connection_random_tests.blood
 { cat "$here/iroh/quic_door.blood"; for f in most_unread check_streams check_sizes; do part $T "priv fn $f("; echo; done; } > "$Q/door.blood"
 rm -f "$Q"/*_tests.blood "$Q"/tls/*_tests.blood "$stage"/blood/net/iroh_relay/*_tests.blood
 sed -i 's#path: "../../tls"#path: "../tls"#; s#path: "../../../mlkem"#path: "../../mlkem"#; /test_caps/d; /test_deps/d' "$Q/package.blood"
-for q in node stream link app; do f=$stage/blood/net/iroh_$q/package.blood; rm -f "$stage/blood/net/iroh_$q"/*_tests.blood; sed -i 's#path: "../\.\./#path: "../#; /test_caps/d; /test_deps/d; s#path: "../\(node\|stream\|relay\|link\)"#path: "../iroh_\1"#; s#path: "../quic"#path: "../bquic"#' "$f"; done
-cp "$here/iroh/engine_door.blood" "$stage/blood/net/iroh_app/door.blood"
+for q in node stream link app page; do f=$stage/blood/net/iroh_$q/package.blood; rm -f "$stage/blood/net/iroh_$q"/*_tests.blood; sed -i 's#path: "../\.\./#path: "../#; /test_caps/d; /test_deps/d; s#path: "../\(node\|stream\|relay\|link\)"#path: "../iroh_\1"#; s#path: "../quic"#path: "../bquic"#' "$f"; done
+cp "$here/iroh/page_door.blood" "$stage/blood/net/iroh_page/door.blood"; cp "$here/iroh/engine_door.blood" "$stage/blood/net/iroh_app/door.blood"
 # Small buffers, so that a few KB fill them: nothing else of the node is changed.
 sed -i 's/limits: bquic.Limits { bidi_streams: \([01]\), uni_streams: 0 }/limits: bquic.Limits { bidi_streams: \1, uni_streams: 0, stream_window: 4000, connection_window: 8000, send_buffer: 2000, max_window: 0 }/' "$stage/blood/net/iroh_app/engine.blood"
 [ "$(grep -c 'send_buffer: 2000' "$stage/blood/net/iroh_app/engine.blood")" = 2 ] || { echo "net/build: the node's limits are written otherwise now"; exit 1; }

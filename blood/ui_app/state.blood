@@ -55,12 +55,20 @@ pub fn Screen.kind(s: Screen) -> str {
 
 /// One-device setup: which of its key screens is on (`OneKeyStep`).
 @derive(Copy, Eq) pub enum Step {
-    None, Code, Picture, CheckCode, CheckPicture
+    /// The key of a vault on one device: its picture, and the picture read back.
+    None, Picture, CheckPicture
+    /// The app asked whether the person still has the picture, with the vault open (`App.asks_copy`).
+    Copy
     /// A vault on two devices: its new emergency key, as a code.
     Setup
     /// An emergency key that was just exported (`app.system.Keys`).
     Made
 }
+
+/// The places the new picture is saved in before the app goes on.
+pub const COPIES: u8 = 2
+/// A vault that was just made, one with a new key, one from a backup; None: opened as ever, and its backup is owed still.
+@derive(Copy, Eq) pub enum CameFrom { None, New, Renewed, Restored }
 
 /// A page over the list.
 @derive(Eq) pub enum Page {
@@ -134,7 +142,7 @@ pub enum Msg {
     Done
     Back
     // The keys.
-    ToPicture
+    
     Hide { picture: u64 }
     ToCheck
     ScanCheck { on: bool }
@@ -350,13 +358,21 @@ pub struct App {
     wants_third: bool = false
     route: VaultRoute = VaultRoute {}
     main_one: bool = false
+    /// The vault that another device is being added to had a code.
+    had_code: bool = false
     open: app.session.Open
     error: str = ""
 
     // A row can change the illustration without starting creation.
     setup_choice: u8 = 3
-    code_saved: bool = false
-    picture_saved: bool = false
+    /// How often the new picture was saved: two places are asked for.
+    pictures_kept: u8 = 0
+    /// Where, as far as the system says it: the same file twice is one place.
+    kept_at: Vec<str> = []
+    /// SECRET: the key that the check read out of the picture, until the first backup is saved: that backup is tried with it.
+    proof: u64 = 0
+    /// Why the page of the first backup is up.
+    came_from: CameFrom = .None
     lesson: IntroClock = IntroClock {}
 
     // Setup and the keys.
@@ -567,8 +583,10 @@ pub fn App.stop(mut s: App) {
     s.step = .None
     std.text.zeroize(mut s.code)
     s.code = ""
-    s.code_saved = false
-    s.picture_saved = false
+    s.pictures_kept = 0
+    s.kept_at = []
+    // An open vault may owe its first backup still.
+    if !s.open.there() { s.end_proof() }
     s.drop_picture()
     s.hiding = false
     s.forget_image()
@@ -641,6 +659,8 @@ pub fn App.close(mut s: App) {
     // The toolkit took the copy at the end of the turn it was asked in; what is on the clipboard has its minute.
     if s.clip is .Some(cell) { cell.clear() }
     s.stop()
+    s.end_proof()
+    s.came_from = .None
     s.close_form()
     if s.flow.on() { s.leave() }
     let version = s.open.version + 1
@@ -684,7 +704,15 @@ pub fn App.close(mut s: App) {
 pub fn App.rest(mut s: App) { s.screen = if s.open.there() { .Unlocked } else { .Locked } }
 
 /// The setup's page of the backup is done with (`backupStepDone`).
-pub fn App.backup_step_done(mut s: App) { if s.screen == .KeepBackup { s.screen = .SecondDevice } }
+pub fn App.backup_step_done(mut s: App) {
+    if s.screen != .KeepBackup || s.open.stored.owes_backup() || s.open.stored.boxes_lost { return }
+    s.screen = if s.came_from == .New { .SecondDevice } else { .Unlocked }
+    // What is to be said of the old picture is said now that there is a new backup (`first_backup_turn`).
+    if s.came_from != .Renewed { s.came_from = .None }
+    // What was saved while it was locked could not join it until now.
+    s.todo.push(.Sharing { work: .Take })
+}
+fn App.end_proof(mut s: App) { s.let_go(s.proof); s.proof = 0 }
 
 pub fn App.fail(mut s: App, why: str) {
     s.clear_backup()
@@ -1205,22 +1233,17 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .SavedElsewhere => if s.step == .Setup { s.todo.push(.SavedElsewhere) },
         .Back => { s.devices = 0; s.typed[AGAIN].wipe() }
 
-        .ToPicture => if s.step == .Code && s.screen == .EmergencyKey { s.step = .Picture; s.screen = .EmergencyPicture },
         .Hide { picture } => if s.screen == .EmergencyPicture && !s.hiding { s.hiding = true; s.picture_error = ""; s.todo.push(.Hide { picture }) },
         // The check's camera, and back to the choice (`scanForCheck`, `leaveCheckScan`, EmergencyModel.swift:550 to 563).
         .ScanCheck { on } => if on { if s.screen == (Screen.CheckKey { code: false }) && !s.is_reading() { s.check_error = ""; s.screen = .CheckScan } }
             else if s.screen == .CheckScan { s.check_error = ""; s.screen = .CheckKey { code: false } },
         .ToCheck => if s.step == .Picture && s.picture.is_some() {
-            s.check_error = ""
-            if s.code_saved && s.picture_saved { s.finish_creation() }
-            else {
-                s.step = if s.code_saved { .CheckPicture } else { .CheckCode }
-                s.screen = .CheckKey { code: false }
-            }
+            // One copy is no copy: a lost picture is a lost vault.
+            if s.pictures_kept >= COPIES { s.check_error = ""; s.step = .CheckPicture; s.screen = .CheckKey { code: false } }
         }
             else if s.key_ends_checked() && (s.screen == .EmergencyKey || (s.screen == .EmergencyPicture && s.picture.is_some() && !s.key_waits()) || (s.screen is .Sharing { screen: .PictureMadeOn { .. } } && !s.sharing.pics.receiving)) { s.check_error = ""; s.screen = .CheckKey { code: false } },
         .SaveKey => if s.screen == .EmergencyKey || (s.screen == .EmergencyPicture && s.picture.is_some()) { s.todo.push(.SaveKey) },
-        .NotNow => { if s.screen == .KeepBackup { s.screen = .SecondDevice } else if s.screen == .SecondDevice { s.wants_third = false; s.screen = .Unlocked } }
+        .NotNow => { if s.screen == .KeepBackup && s.open.stored.boxes_lost { s.screen = .Unlocked } else if s.screen == .SecondDevice { s.wants_third = false; s.screen = .Unlocked } }
         .Image { bytes } => {
             if s.screen == .CheckScan { s.screen = .CheckKey { code: false } }
             if s.screen is .Scanning || s.screen is .KeyOpen || s.screen is .CheckKey { .. } || s.screen == .EmergencyPicture || s.screen == .Locked {
@@ -1657,7 +1680,7 @@ fn submit(mut s: App, mut _c: ui.Cmds<Msg>) {
             else { s.screen = .Working { title: "" }; s.todo.push(.ShowCode) }
         }
         .NoSuchVault => { s.screen = .Working { title: s.t("Creating vault") }; s.todo.push(.Create) }
-        .EmergencyForm => if s.form_is_picture() { s.to_picture() } else if s.step == .Code || s.step == .Setup { s.todo.push(.MakeCode) },
+        .EmergencyForm => if s.form_is_picture() { s.to_picture() } else if s.step == .Setup { s.todo.push(.MakeCode) },
         .CheckKey { .. } => s.todo.push(.CheckCode),
         .EmergencyOpen { .. } => { s.screen = .Working { title: "" }; s.todo.push(.OpenVault) }
         _ => ()

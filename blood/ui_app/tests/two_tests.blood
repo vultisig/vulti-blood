@@ -45,6 +45,7 @@ fn two() -> Two needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails {
         t.a.now = T0
         let f = app.stored.find(NAME)?
         t.a.alone = app.keys.alone(NAME, f.slot, f.decoy_slot, T0)?
+        t.a.alone.with_code = true
         t.code = t.a.alone.seal_code(PHRASE)?
         app.commit(mut t.a)?
         t.a.open.save_all([app.core_tests.login("amber.example", "ada", "Test-1!amber lamp", "", T0 + 1)?], T0 + 2)?

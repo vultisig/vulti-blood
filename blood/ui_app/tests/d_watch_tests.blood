@@ -329,7 +329,7 @@ test "the watch opens a one-device vault by its name; silent or away, the code; 
         assert t.a.can_add_device() && app.system.wants_code(t.a)
         do(mut t, .AddDevice)
         go(mut t, mut w, 1)?
-        let c = app.Screen.System { screen: .CodeOpen { hint: "Adding a device needs it" } }
+        let c = app.Screen.System { screen: .CodeOpen { hint: "Adding a device needs it", code: true } }
         assert t.a.screen == c && !t.a.open.there()
         let x = seen(mut t.a)
         for l in ["AXHeading Scan your code", "AXStaticText Adding a device needs it", "AXButton Scan code", "AXButton Use a picture key", "AXButton Cancel"] { assert has(x, l) }
@@ -351,14 +351,14 @@ test "the watch opens a one-device vault by its name; silent or away, the code; 
         assert t.a.open.there()
         do(mut t, .System { msg: .NewKeys })
         go(mut t, mut w, 1)?
-        assert t.a.screen == (app.Screen.System { screen: .CodeOpen { hint: "Making new keys needs it" } })
+        assert t.a.screen == (app.Screen.System { screen: .CodeOpen { hint: "Making new keys needs it", code: true } })
         do(mut t, .Done)
         assert t.a.screen == .Locked && t.a.system.wrist.after == .Nothing
         // It says no: the code at once.
         w.refuses = true
         unlock(mut t)
         go(mut t, mut w, 2)?
-        assert t.a.screen == (app.Screen.System { screen: .CodeOpen { hint: "" } }) && t.a.flow.stored.vault == 0
+        assert t.a.screen == (app.Screen.System { screen: .CodeOpen { hint: "", code: true } }) && t.a.flow.stored.vault == 0
         let y = seen(mut t.a)
         for l in ["AXHeading Your watch didn't answer", "AXStaticText Open Vulti on your watch and hold it near, or scan your code", "AXButton Try again", "AXButton Scan code", "AXButton Use a picture key", "AXButton Cancel"] { assert has(y, l) }
         // Try again asks for the same vault, with no name to type.
@@ -378,7 +378,7 @@ test "the watch opens a one-device vault by its name; silent or away, the code; 
         go(mut t, mut w, 2, 1400)?
         assert t.a.screen == (app.Screen.Working { title: "Asking Ada's Watch" })
         go(mut t, mut w, 2, 200)?
-        assert t.a.screen == (app.Screen.System { screen: .CodeOpen { hint: "" } })
+        assert t.a.screen == (app.Screen.System { screen: .CodeOpen { hint: "", code: true } })
         watch(mut t, .Picture)
         assert t.a.screen == .KeyOpen
         do(mut t, .Done)
@@ -396,7 +396,53 @@ test "the watch opens a one-device vault by its name; silent or away, the code; 
         let asked = w.asked("cosign_unlock")
         unlock(mut t)
         go(mut t, mut w, 2)?
-        assert t.a.screen == (app.Screen.System { screen: .CodeOpen { hint: "" } }) && w.asked("cosign_unlock") == asked
+        assert t.a.screen == (app.Screen.System { screen: .CodeOpen { hint: "", code: true } }) && w.asked("cosign_unlock") == asked
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+/// The same pair, and A's vault as a new one is: its picture alone, and no code (decision 83).
+fn pictured() -> app.two_tests.Two needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let t = app.two_tests.Two { code: "", a: app.App.new(app.words.Words.english()), b: app.App.new(app.words.Words.english()), da: app.two_tests.files(), db: app.two_tests.files(), wire: app.two_tests.files(), ka: app.two_tests.key_of(1)?, kb: app.two_tests.key_of(2)? }
+    errdefer app.two_tests.Two.end(move t)
+    provide { app.device.Memory(t.da), app.device.Guarded(t.ka) } {
+        t.a.now = T0
+        let f = app.stored.find(NAME)?
+        t.a.alone = app.keys.alone(NAME, f.slot, f.decoy_slot, T0)?
+        app.commit(mut t.a)?
+        t.a.fill()
+        t.a.screen = .Unlocked
+    }
+    t.b.screen = .Locked
+    t
+}
+
+test "a vault with a picture and no code: the watch opens it, and nothing asks for a code that is not there" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = pictured()?
+        errdefer app.two_tests.Two.end(move t)
+        let w = Wrist.new()?
+        defer w.end()
+        assert t.a.open.stored.no_code() && t.a.key_share != 0
+        helped(mut t, mut w)?
+        locked(mut t, mut w)?
+        unlock(mut t)
+        go(mut t, mut w, 5, 400)?
+        assert t.a.open.there() && app.system.wants_code(t.a)
+        do(mut t, .AddDevice)
+        go(mut t, mut w, 1)?
+        assert t.a.screen == .KeyOpen && !t.a.open.there() && t.a.system.wrist.after == .Device
+        do(mut t, .Done)
+        assert t.a.system.wrist.after == .Nothing
+        w.refuses = true
+        unlock(mut t)
+        go(mut t, mut w, 2)?
+        assert t.a.screen == (app.Screen.System { screen: .CodeOpen { hint: "", code: false } })
+        let x = seen(mut t.a)
+        for l in ["AXHeading Your watch didn't answer", "AXStaticText Choose the picture key you saved, or drop it here", "AXButton Try again", "AXButton Use a picture key", "AXButton Cancel"] { assert has(x, l) }
+        assert !has(x, "AXButton Scan code")
+        watch(mut t, .Picture)
+        assert t.a.screen == .KeyOpen
         t.end()
     } catch { e => app.devices_tests.told(e) } }
 }

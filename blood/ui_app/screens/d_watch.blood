@@ -120,11 +120,12 @@ fn on_watch(mut s: app.App, m: WatchMsg) {
     }
 }
 
-/// It locks and asks for the code, then goes on (`needsCode`).
+/// It locks and asks for the code, then goes on (`needsCode`). A vault that has no code (decision 83) opens with its picture alone.
 fn need_code(mut s: app.App, hint: str, then: After) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    let picture = s.open.stored.no_code()
     s.lock()
     s.system.wrist.after = then
-    s.screen = .System { screen: .CodeOpen { hint: hint.clone() } }
+    s.screen = if picture { .KeyOpen } else { .System { screen: .CodeOpen { hint: hint.clone(), code: true } } }
 }
 /// Add device, New keys and Remove, where the vault was opened by its watch. True: the code is asked for first.
 pub fn code_first(mut s: app.App, then: After) -> bool needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
@@ -361,8 +362,9 @@ fn watch_asked(mut s: app.App) -> bool needs { app.device.Keys, key_shares.Vc } 
 /// A vault on this device alone has no other to scan with: the code.
 fn watch_silent(mut s: app.App) {
     let v = std.mem.replace(mut s.flow.stored, app.stored.Stored.empty())
+    let code = !v.no_code()
     v.end()
-    s.screen = .System { screen: .CodeOpen { hint: "" } }
+    s.screen = .System { screen: .CodeOpen { hint: "", code } }
 }
 fn ask_again(mut s: app.App) {
     let name = vault.text.own(s.system.wrist.name)
@@ -688,16 +690,16 @@ fn draw_watch_scan(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     }
 }
 
-/// `CodeOpenView`: the watch did not answer (`hint` empty), or something needs the code's share.
-fn draw_code_open(s: app.App, mut v: ui.View<app.Msg>, hint: str, c: app.look.Ink) {
+/// `CodeOpenView`: the watch did not answer (`hint` empty), or something needs the code's share. Without `code` the picture is all there is.
+fn draw_code_open(s: app.App, mut v: ui.View<app.Msg>, hint: str, code: bool, c: app.look.Ink) {
     let silent = hint.is_empty()
     app.page(s, mut v, 28.0) { mut v =>
-        if silent { app.look.badged(mut v, "applewatch", s.t("Your watch didn't answer"), s.t("Open Vulti on your watch and hold it near, or scan your code"), c) }
+        if silent { app.look.badged(mut v, "applewatch", s.t("Your watch didn't answer"), if code { s.t("Open Vulti on your watch and hold it near, or scan your code") } else { s.t("Choose the picture key you saved, or drop it here") }, c) }
         else { app.look.badged(mut v, "qrcode", s.t("Scan your code"), s.t(hint), c) }
         v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
             if silent { app.say_button(s, mut v, "again", "Try again", .Primary, true, c, .System { msg: .Watch { msg: .Again } }) }
-            app.look.button(mut v, "scan", s.t("Scan code"), if silent { .Secondary } else { .Primary }, true, c, .Scan, "qrcode.viewfinder")
-            app.say_button(s, mut v, "picture", "Use a picture key", .Quiet, true, c, .System { msg: .Watch { msg: .Picture } })
+            if code { app.look.button(mut v, "scan", s.t("Scan code"), if silent { .Secondary } else { .Primary }, true, c, .Scan, "qrcode.viewfinder") }
+            app.say_button(s, mut v, "picture", "Use a picture key", if code { .Quiet } else { .Secondary }, true, c, .System { msg: .Watch { msg: .Picture } })
             app.say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
         }
     }
