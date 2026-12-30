@@ -145,6 +145,29 @@ def released():
     g.end(), h.end()
 
 
+def away():
+    """Away from home nobody answers on the local network: how long it is waited for before tailcat has the word, as in the released app
+    (Tailcat.swift: helloHold and headStart, 1 s), and not at all when a person waits."""
+    h, g = Road("t"), Road("lt", "Phone")
+    h.address()
+    h("keep a501:1")
+    time.sleep(0.5)
+    took, why = met(h, g, "a501", h.address_file)
+    ok("a scanned code: the hello by tailcat after 1 s", took is not None and 0.8 < took < 2.2, f"{why} {took and round(took, 2)}")
+    h.end(), g.end()
+    for hurry, low, high in ((0, 0.8, 2.2), (1, 0, 0.8)):
+        h, g = Road("t"), Road("lt", "Phone")
+        h.address(), g.address()
+        h("auto 1 0 1 0")
+        time.sleep(0.5)
+        began = time.monotonic()
+        g(f"auto 0 1 1 {hurry} 2:{h.address_file}")
+        m = g("met 12000")
+        took = time.monotonic() - began
+        ok("automatic sync: " + ("at once when a person waits" if hurry else "after 1 s"), m.startswith("met") and low <= took < high, f"{m} {took:.2f}")
+        h.end(), g.end()
+
+
 def two_hosts():
     """Two devices with codes on one network: the guest asks both, one says no."""
     a, b, g = Road("l", "One"), Road("l", "One", 47823), Road("l", "Phone")
@@ -709,7 +732,7 @@ def quits():
         g.end()
 
 
-todo = dict(hasty=hasty, ways=ways, released=released, two_hosts=two_hosts, heirs=heirs, apart=apart, changes=changes, rings=rings, sync_near=sync_near, sync_far=sync_far, sync_both=sync_both, refused=refused, nobody=nobody, told_why=told_why, dies=dies, strangers=strangers, goes=goes, keeps=keeps, quits=quits)
+todo = dict(hasty=hasty, ways=ways, away=away, released=released, two_hosts=two_hosts, heirs=heirs, apart=apart, changes=changes, rings=rings, sync_near=sync_near, sync_far=sync_far, sync_both=sync_both, refused=refused, nobody=nobody, told_why=told_why, dies=dies, strangers=strangers, goes=goes, keeps=keeps, quits=quits)
 for name, f in todo.items():
     part(name, f)
 for i in range(1, Road.n + 1):
