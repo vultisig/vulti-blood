@@ -319,6 +319,11 @@ report: `xcrun clang --version`, `xcodebuild -version`, and which compiler build
 the core's C in `ios/ui_shell/build.sh` and `ios/ext/build.sh` (`BLOOD_CC`, `BLOOD_RELEASE_CC`, `BLOOD_LIBLLVM` as set there), with the path and
 SHA-256 of each compiler file really used.
 
+**32. iroh in the iPhone app (2026-12-30).** Branch `vulti-wip/iroh-apple` f8c731cd (never compiled for iOS:
+the first build is the result). Simulator build, trial names; a code from it scanned by the Mac's trial app with
+the simulator's local network left out, so that the link goes by iroh; Settings shows "On trial". Test vaults,
+public relays, one pairing, no repeats. Send back: build output's end, size beside main's, what was seen.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
