@@ -107,7 +107,7 @@ module.exports = ({ check, save, holdUp }) => {
     },
     async dates(t) {
       const { p, shot } = t, { go, sees } = more(t)
-      await vault(t); await go('laptop', 'Add', 'ID', 'Add date of birth'); await p.waitForSelector('#laptop input.day'); await p.waitForTimeout(300); await shot('field'); await p.fill('#laptop input.day', '1990-02-28'); await sees('the day chosen in the browser\'s field is the app\'s', 'laptop', /28 Feb 1990|Feb 28, 1990/)
+      await vault(t); await go('laptop', 'Add', 'ID', 'Add date of birth'); await p.waitForSelector('#laptop input.day'); await p.waitForTimeout(300); await shot('field'); await p.fill('#laptop input.day', '1990-02-28'); await t.settled(); await sees('the day chosen in the browser\'s field is the app\'s', 'laptop', /28 Feb 1990|Feb 28, 1990/)
     },
     async help(t) {
       const { p, dev, shot } = t, { go, sees } = more(t)

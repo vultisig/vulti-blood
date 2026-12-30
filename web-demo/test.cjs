@@ -19,8 +19,11 @@ async function visit(browser, base, name, options, walk) {
   await p.waitForFunction(() => window.demo?.ready, null, { timeout: 60000 })
   await p.waitForTimeout(300)
   const loaded = asked.length
+  // The worker processes messages in order. A read-only reply means that
+  // pointer or keyboard events already sent have reached the Blood app.
+  const settled = () => p.evaluate(() => demo.ask('info')).then(() => {})
   const t = {
-    p, dev: (d, f) => p.evaluate(([d, f]) => { const x = demo.all[d]; return f === 'text' ? x.tree().screen + ' | ' + x.tree().nodes.map(n => n.text).filter(Boolean).join(' · ') : x[f] }, [d, f]),
+    p, settled, dev: (d, f) => p.evaluate(([d, f]) => { const x = demo.all[d]; return f === 'text' ? x.tree().screen + ' | ' + x.tree().nodes.map(n => n.text).filter(Boolean).join(' · ') : x[f] }, [d, f]),
     spot: (d, text) => p.evaluate(([d, text, PRESSED]) => {
       const x = demo.all[d], n = x.tree().nodes.filter(n => n.text && !(n.flags & 8) && (PRESSED.includes(n.role) || [0, 8, 72].includes(n.role)))
       const m = n.find(q => q.text === text) || n.find(q => q.text.startsWith(text))
@@ -41,13 +44,13 @@ async function visit(browser, base, name, options, walk) {
           await p.evaluate(y => { if (y > innerHeight - 20 || y < 20) scrollBy(0, y - innerHeight / 2) }, (await t.spot(d, text))?.[1] ?? 100)
           await p.waitForTimeout(350)
           const s = await t.spot(d, text)
-          if (s) { options.hasTouch ? await p.touchscreen.tap(s[0], s[1]) : await p.mouse.click(s[0], s[1]); await p.waitForTimeout(100); return }
+          if (s) { options.hasTouch ? await p.touchscreen.tap(s[0], s[1]) : await p.mouse.click(s[0], s[1]); await settled(); await p.waitForTimeout(100); return }
         }
         await p.waitForTimeout(80)
       }
       throw Error(`no "${text}" on the ${d}: ${await t.dev(d, 'text')}`)
     },
-    type: text => p.keyboard.type(text),
+    async type(text) { await p.keyboard.type(text); await settled() },
     async until(d, text, most = 15000) { const end = Date.now() + most; const there = s => text.endsWith(' | ') ? s.startsWith(text) : s.includes(text); while (!there(await t.dev(d, 'text'))) { if (Date.now() > end) throw Error(`never "${text}" on the ${d}: ${await t.dev(d, 'text')}`); await p.waitForTimeout(60) } },
     shot: n => OUT && p.screenshot({ path: path.join(OUT, `${name}-${n}.png`) }),
   }
