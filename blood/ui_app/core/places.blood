@@ -50,6 +50,7 @@ pub layer Two(move own: str, move group: str): app.device.Disk needs { std.sys.F
         let .Some((root, at)) = place(own, group, folder) else { return [] }
         provide { app.device.Folder(if at.is_empty() { std.path.parent(root) ?? "" } else { root.clone() }) } { app.device.Disk.names(if at.is_empty() { root[(root.rfind("/") ?? 0) + 1..].clone() } else { at.clone() }) }
     }
+    fn moved() { drop_moved(own, group) }
     fn half_made(now: u64) -> Vec<str> {
         let all: Vec<str> = []
         if !own.is_empty() { all.push(own.clone()); all.push("$own/slots"); all.push("$own/blobs"); if group.is_empty() { all.push("$own/main") } }
@@ -90,6 +91,26 @@ fn lock_of(own: str, group: str, name: str) -> Option<std.os.Fd> needs { std.sys
         let _ = try std.sys.Fs.lock(fd, .Exclusive)
         .Some(move fd)
     } catch { _ => .None }
+}
+
+/// What mac/ui-shell/keys/TestGroup.h copied out of the app's own folder into the app group, once: it compared each and then wrote `MOVED`. It leaves the originals,
+/// so that a copy that does not open can be done again; once it has, or the vault is deleted, they would be an older vault that nothing reaches. The device's
+/// name is no vault's, and `member/blobs` is the app's own there to this day.
+const MOVED: str = ".blood-upgrade-v1"
+const COPIED: [str; 23] = ["vault.bin", "main.log", "roster.json", "roster.count", "inbox", "inbox.log", "member", "activity.bin", "activity-peers.json", "uses.bin", "peers.json", "done.json", "device.bin", "device.json", "codes-in.json", "codes-out.json", "lost-kept.json", "news-uses.json", "news.json", "relay.json", "help-done.json", "remind-asked", "remind-off"]
+fn drop_moved(own: str, group: str) needs { std.sys.Fs } {
+    if own.is_empty() || group.is_empty() || own == group || !regular("$group/$MOVED") { return }
+    // Get's stores first: they say which vault it was.
+    for n in IN_GROUP { drop("$own/$n") }
+    // An iPhone had the vault's in `main`, a Mac at the root.
+    for n in COPIED { drop("$own/main/$n"); drop("$own/$n") }
+}
+/// A file, or the files of a folder and of those in it. One that cannot be taken away is tried again the next time.
+fn drop(path: str) needs { std.sys.Fs } {
+    if inode(path) == 0 { if regular(path) { let _ = try std.sys.Fs.remove(path) }; return }
+    let there: Vec<std.sys.DirEntry> = try { std.sys.Fs.list(path)? } catch { _ => return }
+    for n in there { if !(n.name == "blobs" && path.ends_with("/member")) { drop("$path/${n.name}") } }
+    let _ = try std.sys.Fs.remove(path)
 }
 
 fn place(own: str, group: str, name: str) -> Option<(str, str)> {
@@ -135,7 +156,7 @@ pub struct Home {
 fn inode(path: str) -> u64 needs { std.sys.Fs } {
     try { let s = std.sys.Fs.lstat(path)?; if s.kind is .Dir { s.inode } else { 0 } } catch { _ => 0 }
 }
-fn absent(path: str) -> bool needs { std.sys.Fs } {
+pub fn absent(path: str) -> bool needs { std.sys.Fs } {
     (try std.sys.Fs.lstat(path)) is .Err(std.sys.IoError { kind: .NotFound, .. })
 }
 fn regular(path: str) -> bool needs { std.sys.Fs } {
@@ -143,6 +164,26 @@ fn regular(path: str) -> bool needs { std.sys.Fs } {
 }
 fn clear(root: str) -> bool needs { std.sys.Fs } {
     root.is_empty() || (absent("$root/homes") && absent("$root/front"))
+}
+
+pub fn text(path: str) -> str needs { std.sys.Fs } { try { std.sys.Fs.read_text(path)?.trim().clone() } catch { _ => "" } }
+
+/// Home `n` of that root is being removed: the note has its number and an id, and the folder the same id. A note without its folder is of one that went, or of
+/// one that was made since, and removes nothing (APP-PROTOCOL.md at v26.9, "Deleting a home").
+pub fn going(root: str, n: str) -> bool needs { std.sys.Fs } {
+    if root.is_empty() { return false }
+    let note = text("$root/homes/removing")
+    let at = note.find(" ") ?? return false
+    let id = note[at + 1..].clone()
+    note[..at] == n && !id.is_empty() && text("$root/homes/$n/removing") == id
+}
+/// What an earlier version kept at a root and no pass moved in yet (`Homes.awaitsMove`). Slots at the app's own root may be the only copy of a share whatever
+/// the note says (`Homes.unmoved`); anything else that lies there once the move is done is never read again.
+pub fn unmoved(root: str, own: bool, names: [str]) -> bool needs { std.sys.Fs } {
+    if own && (try { !std.sys.Fs.list("$root/slots")?.is_empty() } catch { _ => !absent("$root/slots") }) { return true }
+    if regular("$root/homes/moved") { return false }
+    for leaf in names { if !absent("$root/$leaf") { return true } }
+    false
 }
 
 /// Extensions see only the group. A partial move must never look like a new installation.
@@ -170,40 +211,33 @@ fn choose_home(own: str, group: str, preferred: str) -> Option<Home> needs { std
     if clear(group) && clear(own) { return flat_home(own,group,preferred) }
     for root in [own.clone(), group.clone()] {
         if root.is_empty() { continue }
-        if inode("$root/homes") == 0 || !absent("$root/homes/removing") { return .None }
-        for leaf in ["vault.bin", "slots", "quick.bin", "blobs", "no-vault", "main/vault.bin"] {
-            if !absent("$root/$leaf") { return .None }
-        }
+        if inode("$root/homes") == 0 || unmoved(root, root == own, ["vault.bin", "slots", "quick.bin", "blobs", "no-vault", "main/vault.bin"]) { return .None }
     }
-    let choice = "0"
-    if !absent("$group/front") {
-        let st = try { std.sys.Fs.lstat("$group/front")? } catch { _ => return .None }
-        if !(st.kind is .File) || st.len > 16 { return .None }
-        let raw = try { std.sys.Fs.read_text("$group/front")? } catch { _ => return .None }
-        choice = raw.trim().clone()
-        if choice != "0" && choice != "1" { return .None }
-    }
-    if !preferred.is_empty() { choice = preferred.clone() }
+    // The second vault that this app put beside a flat one, before the released app moved that one into a home: still there, and in front if it was.
+    let beside = sibling(own, group, SECOND)
+    if beside.is_some() && (preferred == SECOND || (preferred.is_empty() && text("$group/$ACTIVE") == "1")) { return beside }
+    // The home in front; missing, or naming one that is not there: the one that is, the lower of two (`Homes.front`).
+    let front = if preferred.is_empty() { text("$group/front") } else { preferred.clone() }
     let found: Option<Home> = .None
-    for n in ["0", "1"] {
-        let suffix = "/homes/$n"
-        let a = "$own$suffix"
-        let g = "$group$suffix"
-        if absent(g) && (own.is_empty() || absent(a)) { continue }
-        let shared_id = inode(g)
-        let private_id = if own.is_empty() { 0 } else { inode(a) }
-        if shared_id == 0 || !absent("$g/removing") || !absent("$g/new") || !absent("$g/unopened") { return .None }
-        if !own.is_empty() {
-            if private_id == 0 || !absent("$a/removing") || !absent("$a/new") || !absent("$a/unopened") { return .None }
-            if inode("$a/slots") == 0 || (!absent("$a/blobs") && inode("$a/blobs") == 0) { return .None }
-        }
-        if !regular("$g/vault.bin") && !(absent("$g/vault.bin") && regular("$g/home.json")) { return .None }
-        if found.is_none() || n == choice {
-            found = .Some(Home { own: own.clone(), group: group.clone(), suffix, private_id, shared_id })
-        }
-    }
+    for n in ["0", "1"] { if numbered(own, group, n) is .Some(h) { if found.is_none() || n == front { found = .Some(h) } } }
     found
 }
+
+/// Home `n`, where it is whole and has a vault or waits for its first.
+fn numbered(own: str, group: str, n: str) -> Option<Home> needs { std.sys.Fs } {
+    let suffix = "/homes/$n"
+    let a = "$own$suffix"
+    let g = "$group$suffix"
+    let shared_id = inode(g)
+    let private_id = if own.is_empty() { 0 } else { inode(a) }
+    if shared_id == 0 || going(group, n) || going(own, n) { return .None }
+    // Begun by "Add another vault" and nothing saved in it: the released app takes it away. With a vault in it, it is one.
+    if (!absent("$g/new") || (!own.is_empty() && !absent("$a/new"))) && !filled("$g/vault.bin") { return .None }
+    if !own.is_empty() && (private_id == 0 || inode("$a/slots") == 0 || (!absent("$a/blobs") && inode("$a/blobs") == 0)) { return .None }
+    if !regular("$g/vault.bin") && !(absent("$g/vault.bin") && regular("$g/home.json")) { return .None }
+    .Some(Home { own: own.clone(), group: group.clone(), suffix, private_id, shared_id })
+}
+pub fn filled(path: str) -> bool needs { std.sys.Fs } { try { let s = std.sys.Fs.lstat(path)?; s.kind is .File && s.len > 0 } catch { _ => false } }
 
 fn Home.live(h: Home) -> bool needs { std.sys.Fs } {
     if h.own.is_empty() && h.group.is_empty() { return false }
@@ -211,11 +245,30 @@ fn Home.live(h: Home) -> bool needs { std.sys.Fs } {
     let g = h.group
     let a = h.own
     let tail = h.suffix
-    if tail == SECOND && (!clear(g) || !clear(a)) { return false }
-    if inode("$g$tail") != h.shared_id || !absent("$g/homes/removing") || !absent("$g$tail/removing") { return false }
-    a.is_empty() || (inode("$a$tail") == h.private_id && absent("$a/homes/removing") && absent("$a$tail/removing"))
+    if inode("$g$tail") != h.shared_id || !absent("$g$tail/removing") { return false }
+    a.is_empty() || (inode("$a$tail") == h.private_id && absent("$a$tail/removing"))
 }
 
+/// Asked of the disk: the number of this vault's home, by which the list of SSH keys tells the two vaults apart (core/ssh.blood). None: the only one, at the root.
+pub const NUMBER: str = "homes/number"
+/// Asked of the disk: there may be a vault that could not be told (`Shut`). The person is told so (`Homes.unreadMessage`), and none is made or taken in.
+pub const UNREAD: str = "homes/unread"
+pub const UNREAD_SAID: str = "Vulti could not read its storage. Unlock this device and open Vulti again."
+/// The disk of a program whose storage could not be told: nothing is read or written.
+pub layer Shut: app.device.Disk {
+    fn checked_read(_name: str) -> Option<Option<Vec<u8>>> { .None }
+    fn checked_remove(_name: str) -> Option<bool> { .None }
+    fn read(name: str) -> Option<Vec<u8>> { if name == UNREAD { .Some([]) } else { .None } }
+    fn write(_name: str, _bytes: [u8]) -> bool { false }
+    fn soon(_name: str, _bytes: [u8]) -> Option<bool> { .Some(false) }
+    fn remove(_name: str) { }
+    fn names(_folder: str) -> Vec<str> { [] }
+    fn changed(_name: str) -> u64 { 0 }
+}
+/// A vault that came with the released app's "Add another vault" and was not opened here yet: that app offers to remove it, until its first unlock, the decoy's too.
+pub const UNOPENED: str = "unopened"
+/// The vault's, made by 26.9 alone: logins sealed to the device for a bot's asks, and what was allowed while locked.
+pub const LATER: [str; 2] = ["main/locked-bots.bin", "main/locked-grants.json"]
 fn mark_at(root: str) -> Option<str> needs { std.sys.Fs } { .Some(app.auto.mark_of(app.device.given_whole("$root/vault.bin", 65536)?)) }
 
 /// Its colour's name, as the app shows it: a sheet outside the app is tinted so (`activeTint`), and a browser told.
@@ -272,9 +325,10 @@ pub fn Home.held(h: Home, now: i64) -> bool needs { std.sys.Fs } {
 fn Home.roots(h: Home, name: str) -> Option<(str, str)> needs { std.sys.Fs } {
     if !h.live() || name == "homes" || name.starts_with("homes/") || name == "front" || name == ACTIVE || name == "main/active-vault" || name == "second-vault" || name.starts_with("second-vault/") || name.starts_with("main/second-vault") { return .None }
     if h.suffix.is_empty() { return .Some((h.own.clone(), h.group.clone())) }
-    let local = name == "slots" || name.starts_with("slots/") || name == "blobs" || name.starts_with("blobs/") || name == "no-vault"
+    let local = name == "slots" || name.starts_with("slots/") || name == "blobs" || name.starts_with("blobs/") || name == "no-vault" || name == UNOPENED
     let own = if local && !h.own.is_empty() { "${h.own}${h.suffix}" } else { h.own.clone() }
-    let shared = if name == "main/device-name" { h.group.clone() } else { "${h.group}${h.suffix}" }
+    // The name, and the reminder's switches, are the device's.
+    let shared = if name == "main/device-name" || name == "main/remind-off" || name == "main/remind-asked" { h.group.clone() } else { "${h.group}${h.suffix}" }
     .Some((own, shared))
 }
 
@@ -288,6 +342,7 @@ pub layer Selected(move home: Home): app.device.Disk needs { std.sys.Fs, std.os.
         provide { Two(a, g) } { app.device.Disk.checked_remove(name) }
     }
     fn read(name: str) -> Option<Vec<u8>> {
+        if name == NUMBER { return if home.suffix.starts_with("/homes/") { .Some(std.bytes.of_str(home.suffix[7..].clone())) } else if home.suffix == SECOND { .Some(b"1".to_vec()) } else { .None } }
         let (a, g) = home.roots(name)?
         provide { Two(a, g) } { app.device.Disk.read(name) }
     }
@@ -319,6 +374,7 @@ pub layer Selected(move home: Home): app.device.Disk needs { std.sys.Fs, std.os.
         let (a, g) = home.roots(name) ?? return
         provide { Two(a, g) } { app.device.Disk.alone(name) { f() } }
     }
+    fn moved() { if home.suffix.is_empty() { drop_moved(home.own, home.group) } }
     fn kept() -> Vec<app.device.Kept> { home.kept() }
     fn held(now: u64) -> bool { home.held(now.to_i64()) }
     fn half_made(now: u64) -> Vec<str> {
@@ -344,6 +400,7 @@ pub layer Selected(move home: Home): app.device.Disk needs { std.sys.Fs, std.os.
 }
 
 fn sibling(own: str, group: str, suffix: str) -> Option<Home> needs { std.sys.Fs } {
+    if suffix.starts_with("/homes/") { return numbered(own, group, suffix[7..]) }
     let a = "$own$suffix"
     let g = "$group$suffix"
     if inode(g) == 0 || (!regular("$g/vault.bin") && !(absent("$g/vault.bin") && regular("$g/home.json"))) { return .None }
@@ -355,9 +412,15 @@ fn sibling(own: str, group: str, suffix: str) -> Option<Home> needs { std.sys.Fs
     .Some(Home { own: own.clone(), group: group.clone(), suffix: suffix.clone(), private_id: if own.is_empty() { 0 } else { inode(a) }, shared_id: inode(g) })
 }
 
-fn Home.other_suffix(h: Home) -> str {
-    if h.suffix.is_empty() { SECOND.clone() } else if h.suffix == SECOND { "" }
-    else if h.suffix == "/homes/0" { "/homes/1" } else { "/homes/0" }
+/// The vault after this one, of those that are there; with none, where a second goes. There may be three: two homes, and the one this app put beside a flat
+/// vault that the released app moved into a home since.
+fn Home.other_suffix(h: Home) -> str needs { std.sys.Fs } {
+    let homes = !clear(h.group) || !clear(h.own)
+    let all: Vec<str> = if homes { ["/homes/0", "/homes/1", SECOND.clone()] } else { ["", SECOND.clone()] }
+    let at: u64 = 0
+    for i in 0..all.len() { if all[i] == h.suffix { at = i } }
+    for k in 1..all.len() { let s = all[(at + k) % all.len()].clone(); if s.is_empty() || !absent("${h.group}$s") { return s } }
+    if !homes { SECOND.clone() } else if h.suffix == "/homes/0" { "/homes/1" } else { "/homes/0" }
 }
 
 pub fn Home.has_other(h: Home) -> bool needs { std.sys.Fs } {
@@ -392,8 +455,7 @@ pub fn Home.other(h: Home, create: bool, expected: str) -> Option<Home> needs { 
         let raw = app.device.given_whole("$g/vault.bin", 65536)?
         if !app.backup.belongs(expected, raw) { return .None }
     }
-    let n = if tail == SECOND || tail == "/homes/1" { "1" } else { "0" }
     if !target.live() { return .None }
-    try { std.os.save_atomic("$group/$marker", std.bytes.of_str(n))? } catch { _ => return .None }
+    if !point(target) { return .None }
     .Some(target)
 }

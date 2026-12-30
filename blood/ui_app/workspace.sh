@@ -139,7 +139,15 @@ rm "$to/app/agent/sjson.blood"; sed -i.was -e 's/agent\.sjson/sjson/g' -e 's/\([
 for p in "$@"; do patch -s -d "$to/app" -p1 < "$p"; done
 # The build switch (release/lib.sh): VB_KIND=release lays in_release's files over the app's, as on_mac's are laid for a Mac, and takes the app's names
 # from the environment. Every platform's workspace begins here, so every platform has it. The version, from release/version, in both kinds.
-if vb_release; then cp "$here"/in_release/*.blood "$to/app/core/"; fi
+if vb_release; then
+    cp "$here"/in_release/*.blood "$to/app/core/"
+    # Nothing that the runtime or the toolkit would take from the environment. The phones have a package file of their own, and put it in there.
+    cp "$here/in_release/no_switches.c" "$to/app/"
+    case ${VB_FOR:-$(uname -s)} in ios|android) ;; *)
+        sed -i.was 's/^    ffi: Ffi { symbols: \[/    ffi: Ffi { common: Link { c_sources: ["no_switches.c"] }, symbols: [/' "$to/app/package.blood"; rm "$to/app/package.blood.was"
+        grep -q '"no_switches.c"' "$to/app/package.blood" || vb_die "package.blood is not as expected" ;;
+    esac
+fi
 python3 "$root/release/names.py" "$to/app"
 echo "$VB_KIND" > "$to/kind"
 # One small sort in the place of std's, which is made anew for each of the app's 125 calls: half a megabyte.

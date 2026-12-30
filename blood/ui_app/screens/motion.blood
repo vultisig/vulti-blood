@@ -56,6 +56,8 @@ fn search_motion(mut v: ui.View<Msg>, native: bool) -> ui.StyleId {
 
 // Seconds that the rings of the opening illustration take to come to rest.
 const SETTLE: f32 = 2.4
+// How much faster than their old steady pace they set off: a quarter turn of the inner ring in all, which a person sees.
+const LIVELY: f32 = 5.0
 
 // The rings turn as a page is arrived at, slower and slower, and then stand: nothing moves by itself at rest.
 struct Orbit {
@@ -64,17 +66,26 @@ struct Orbit {
     left: f32 = SETTLE
 }
 
-// A long pause (occlusion or sleep) never advances the illustration.
+// What an illustration's clock takes of the time since its last frame: all of it, or 150 ms where a phone draws slower than that, for
+// what took no step at all stood still for good and asked for one frame after another. A long pause (occlusion or sleep) advances nothing.
+pub fn frame_time(last: u64, now: u64) -> u64 {
+    if last == 0 || now <= last || now - last >= 1000000000 { 0 } else { std.num.min(now - last, 150000000u64) }
+}
+
 fn Orbit.step(mut o: Orbit, now: u64) {
-    if o.last > 0 && now > o.last && now - o.last < 150000000 {
-        let d = std.num.min((now - o.last).to_f32() / 1000000000.0, o.left)
-        o.seconds = (o.seconds + d * o.left / SETTLE) % 120.0
+    let took = frame_time(o.last, now)
+    if took > 0 {
+        let d = std.num.min(took.to_f32() / 1000000000.0, o.left)
+        o.seconds = (o.seconds + d * LIVELY * o.left / SETTLE) % 120.0
         o.left = if o.left - d < 0.02 { 0.0 } else { o.left - d }
     }
     o.last = now
 }
 
 fn Orbit.turns(o: Orbit) -> bool { o.left > 0.0 }
+
+/// The app is in front again: opening it is what set the rings turning the first time too.
+fn App.shown_again(mut s: App) { if s.focus_scene() == .Home { s.orbit.left = SETTLE; s.orbit.last = 0 } }
 
 fn App.home_moves(s: App) -> bool {
     (s.orbit.turns() || s.picker.progress < 1.0) && !s.still && !s.asked_over() && s.screen == .Locked && s.sheet == .None && s.menu == 0 && !s.form_locked() && !s.using_get()

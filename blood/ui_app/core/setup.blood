@@ -45,6 +45,8 @@ pub struct Setup {
     /// 2 and 3: their own session.
     peer: app.pair.Peer = app.pair.Peer {}
     joined: Vec<(u8, str)> = []
+    /// The others' addresses on the relay, as they came.
+    book: app.addresses.Book = app.addresses.Book {}
     roster: Vec<(u8, Vec<u8>)> = []
     dealings: Vec<(u8, Vec<u8>)> = []
     /// SECRET: the pieces for this device, and for the emergency key.
@@ -155,6 +157,8 @@ fn Setup.confirmed(mut s: Setup, n: u8, i: u64, m: app.link.In) needs { app.devi
     a.bytes("setup_id", s.id)
     a.names("names", s.joined)
     if s.two { a.num("devices", 2) }
+    s.book.own_of(n, m)
+    s.book.say_all(mut a, 1, n)
     s.sides[i].1.ch.send(move a)?
     if !s.two && n == 2 { s.show(3)?; return }
 
@@ -165,6 +169,7 @@ fn Setup.confirmed(mut s: Setup, n: u8, i: u64, m: app.link.In) needs { app.devi
         r.map("devices", s.roster)
         r.names("names", s.joined)
         if s.two { r.raw("members", std.bytes.of_str("[1,2,$K]")) }
+        s.book.say_all(mut r, 1, s.sides[k].0)
         s.sides[k].1.ch.send(move r)?
     }
     s.dealings = [(1, dealing(s.mine)?)]
@@ -316,6 +321,7 @@ fn Setup.finished(mut s: Setup, m: app.link.In) needs { app.link.Link, key_share
     s.sides[0].1.finish(m)?
     let c = app.link.message("confirmed")
     if !s.called.is_empty() { c.text("name", s.called) }
+    app.addresses.say_own(mut c)
     s.sides[0].1.ch.send(move c)?
     s.step = .Assigned
 }
@@ -340,6 +346,7 @@ fn Setup.assigned(mut s: Setup, m: app.link.In) fails { app.call.Fault } {
 
 /// The names the host sends of those who have joined; this device's own stays.
 fn Setup.heard(mut s: Setup, m: app.link.In) {
+    s.book.told(m, s.me)
     for n in m.names("names") {
         if n.0 == s.me { continue }
         let id = n.0
@@ -535,6 +542,7 @@ pub fn Setup.save(mut s: Setup) -> app.stored.Stored needs { app.device.Disk, ke
     errdefer v.end()
     // The names the others gave themselves; a name nobody gave is none.
     for j in s.joined { if j.0 != s.me && j.1 != FALLBACK { v.names.push((j.0, j.1.clone())) } }
+    s.book.keep(mut v, 0)
     if s.keyed { v.key_unchecked = .Some(v.epoch()?) }
     if s.decoy != 0 {
         let d = app.stored.decoy_of(v, s.decoy)?

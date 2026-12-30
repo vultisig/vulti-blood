@@ -15,7 +15,7 @@ echo 'Package { name: "app", src: "." }' >app/package.blood
     sed -n '/^pub const REQ_WANTS_FRAME:/p' "$ws/pkg/ui/android/android.blood"
     sed -n '/^pub const EV_TICK:/p' "$ws/pkg/ui/window/core.blood"
     sed -n '/^@derive.* enum Presence /p' "$ws/app/main.blood"
-    sed -n '/^const SETTLE:/p; /^struct Orbit {/,/^}/p; /^fn Orbit.step(/,/^}/p; /^fn Orbit.turns(/p; /^fn App.motion_active(/p; /^fn App.advance_motion(/,/^}/p' "$ws/app/screens/motion.blood"
+    sed -n '/^const \(SETTLE\|LIVELY\):/p; /^pub fn frame_time(/,/^}/p; /^struct Orbit {/,/^}/p; /^fn Orbit.step(/,/^}/p; /^fn Orbit.turns(/p; /^fn App.motion_active(/p; /^fn App.advance_motion(/,/^}/p' "$ws/app/screens/motion.blood"
     cat <<'BLOOD'
 struct Wave { live: bool = false, began: u64 = 0, back: bool = false, progress: f32 = 0.0, from: f32 = 0.0 }
 struct Play { running: bool = false, time: u64 = 0 }
