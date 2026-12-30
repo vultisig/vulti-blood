@@ -4,12 +4,20 @@ options:
     iOS: "17.4"
 settings:
   base:
-    CURRENT_PROJECT_VERSION: 42
-    MARKETING_VERSION: "26.6"
+    CURRENT_PROJECT_VERSION: "${VB_BUILD}"
+    MARKETING_VERSION: "${VB_VERSION}"
 targets:
   VultiBlood:
     type: application
     platform: iOS
+    preBuildScripts:
+      - name: Verify vault storage and Keychain identity
+        basedOnDependencyAnalysis: false
+        script: |
+          set -eu
+          test "$PRODUCT_BUNDLE_IDENTIFIER" = org.vulti.blood
+          test "$DEVELOPMENT_TEAM" = 243DQ8379V
+          python3 "$SRCROOT/../source/ios/lab/check-package.py" "$SRCROOT/.."
     sources:
       - path: words.pack
         buildPhase: resources
