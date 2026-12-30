@@ -1,7 +1,7 @@
 # What our fork carries on 0.0.27
 
 2026-12-30. Branch `vulti/all-0.0.27` of `vultisig/blood`: upstream's tag `v0.0.27` (635fdfc3) merged with `vulti/aes-block-0.0.25` (4b2da821f, which is `vulti/all-0.0.25` and the AES block).
-101 files differ from upstream's tag, 4,324 lines more and 321 fewer. The tests are in `move-0.0.27/compiler.md`.
+The first merge differs from upstream's tag in 101 files, 4,324 lines more and 321 fewer; `std.mem.wiping` came after it. The tests are in `move-0.0.27/compiler.md`.
 
 ## The list
 
@@ -19,6 +19,7 @@
 | arm64: 32- and 64-lane masks from bytes | 5f5b3f091 | **kept** | Upstream lacks it |
 | `AesBlockKey`, one AES block with a public name | 4b2da821f | **kept** | Upstream lacks it |
 | std: `reserve_wiping`, `wipe_spare`, `trap_wipe_begin`, `trap_wipe_end` | cab85ffb9 | **kept, and moved here** | They were in the toolkit branches only, so a compiler branch could not build what needs them |
+| `std.mem.wiping`: every heap block freed while a closure runs is zeroed | 9862eec8, c4eab259 (merged in f26e8fb6) | **new, kept** | Upstream has only a debugging fill for the whole process. For codecs, whose own buffers a caller cannot reach. To offer upstream later as a feature issue |
 | Our expectations in upstream's tests | 3b7956420, f81cf33ec | **changed** | Wire version, two golden hashes, sizes, 94 diagnostic codes |
 
 On the targets' branch, for the session that merges it: our own search for the futex number (in 314947e1e) is to be **dropped** for upstream's 501772e4.
@@ -39,4 +40,4 @@ Lines with each word in `compiler`, `std` and `pkg`, tests and pages left out:
 | `@constant_time` | 0 | 33 | 0 | 33 |
 | `reserve_wiping`, `wipe_spare`, `trap_wipe_begin`, `trap_wipe_end` | 0 | 0 | 0 | 1, 1, 2, 2 |
 
-The one `@scrub` less is the error text about continuations. Of the 4,271 lines our 0.0.25 commits added, each one that is not in the merge word for word was looked at: all were replaced for a reason in the list above. The toolkit's wipes, with the clearing of the colour glyph texture, are the toolkit branch's to count.
+The one `@scrub` less is the error text about continuations. Of the 4,271 lines our 0.0.25 commits added, each one that is not in the merge word for word was looked at: all were replaced for a reason in the list above. The table is of the merge itself; `std.mem.wiping` adds to it and takes nothing away. The toolkit's wipes, with the clearing of the colour glyph texture, are the toolkit branch's to count.

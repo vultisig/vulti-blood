@@ -102,7 +102,7 @@ fn World.setup(mut w: World) -> str needs { std.sys.Fs, std.os.Libc, std.tasks.T
         return w.rounds(2, 0)
     }
     let n = w.devs.len()
-    for a in [["button", "Add vault"].to_vec(), ["button", if n == 3 { "This computer and two phones" } else { "This computer, a phone" }].to_vec(), ["type", "0", NAME].to_vec(), ["type", "1", NAME].to_vec(), ["button", "Create vault"].to_vec()] {
+    for a in [["button", "Add vault"].to_vec(), ["button", if n == 3 { "This computer and two phones" } else { "This computer, a phone" }].to_vec(), ["button", "Continue"].to_vec(), ["type", "0", NAME].to_vec(), ["type", "1", NAME].to_vec(), ["button", "Create vault"].to_vec()] {
         let r = w.devs[0].act(a, "", w.net, w.dice)
         if !r.is_empty() { return "FAULT setup: ${a[1]}: $r" }
     }

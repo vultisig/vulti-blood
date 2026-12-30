@@ -64,7 +64,7 @@ layer Rows.One(ok: bool): ui_shell.exchange.Rows { fn bought(token: [u8]) -> Opt
 
 fn word(a: Answer) -> str {
     match a {
-        .Yes => "yes", .No => "no", .Unknown => "unknown", .Cancelled => "cancelled", .Failed => "failed", .TooLarge { path } => "too large $path", .Saved { path } => "saved $path"
+        .Yes => "yes", .No => "no", .Unknown => "unknown", .Cancelled => "cancelled", .Failed => "failed", .TooLarge { path } => "too large $path", .Saved { path } => "saved $path", .CheckedSave { .. } => "checked"
         .File { path, bytes } => "file $path ${bytes.len()}", .Folder { path, bookmark } => "folder $path ${bookmark.len()}", .Text { text } => "text $text", .Bytes { bytes } => "bytes ${bytes.len()}"
         .Pixels { pixels } => "pixels ${pixels.width}", .Read { read } => "read ${read.lines.len()}", .Photos { photos } => "photos ${photos.files.len()} ${photos.missed}", .Allowed { grant: _ } => "allowed", .Camera { camera: _ } => "camera"
     }

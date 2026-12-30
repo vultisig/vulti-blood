@@ -22,15 +22,17 @@ fn secret(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, sign: str, h: f32, 
 }
 
 /// `hint`: what stands in a form's field while it is empty (`prompt:`); `wand`: Generate password after the eye.
-fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sign: str, h: f32, lines: bool, masks: bool, wand: bool, c: app.look.Ink) {
+fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sign: str, h: f32, lines: bool, hidden: bool, wand: bool, c: app.look.Ink) {
     let t = s.typed[at]
+    let masks = hidden || s.visible_item_input(at)
     if lines && masks && !t.is_held() { if t.cell is .Some(cell) { key_lines(s, mut v, at, prompt, hint, cell, c); return } }
     let page = h > 50.0 && h != LINE && !lines
-    let leading = s.phone_form() && (at == PASSWORD || at == NOTES)
+    let focus = at == PASSWORD && masks && t.shown && !t.is_empty() && !t.is_held()
+    let leading = focus || (s.phone_form() && (at == PASSWORD || at == NOTES))
     // An item's field of several lines has its name over it.
     let under = lines && at >= ITEM
-    let open = lines || !masks || t.shown
-    let pt = if page { 15.0 } else { app.look.BODY }
+    let open = lines || !hidden || t.shown
+    let pt = if focus { PASSWORD_PT } else if page { 15.0 } else { app.look.BODY }
     let st = if page {
         v.style(app.look.capsule_field(s.items.typing == .Some(at), c))
     } else { v.style(ui.Style { pad: if under { KEY_PAD } else { ui.Insets.xy(0.0, if lines { 10.0 } else { 0.0 }) } }) }
@@ -56,16 +58,21 @@ fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sig
         if s.secure_now(at) && masks && !lines {
             if t.cell is .Some(cell) {
                 // The system's own caret in a secure field is its blue, in the light and in the dark.
-                let inner = v.style(ui.Style { caret_ink: .Some(if t.shown || at == KEY { c.primary } else { app.look.system_blue() }), selection_ink: .Some(app.look.selected(c)), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets.all(0.0), color: .Some(if t.count() == 0 { if page { app.look.prompt_ink(c) } else { c.dim } } else { c.word }), font: app.look.font(pt, ui.FACE_REGULAR), text_align: if page || leading { .None } else { .Some(.Right) } })
-                v.secret_field("in", if page || leading { prompt } else { hint }, cell, t.shown || at == KEY, ui.FieldSpec { style: inner, h: .Fixed { pt: app.look.line_of(pt) } }) { move change => .Secret { at, change: move change } }
+                let inner = v.style(ui.Style { caret_ink: .Some(if !hidden || t.shown || at == KEY { c.primary } else { app.look.system_blue() }), selection_ink: .Some(app.look.selected(c)), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets.all(0.0), color: .Some(if t.count() == 0 { if page { app.look.prompt_ink(c) } else { c.dim } } else { c.word }), font: app.look.font(pt, if focus { ui.FACE_MONO } else { ui.FACE_REGULAR }), text_align: if page || leading { .None } else { .Some(.Right) } })
+                v.secret_field("in", if page || leading { prompt } else { hint }, cell, !hidden || t.shown || at == KEY, ui.FieldSpec { style: inner, h: .Fixed { pt: app.look.line_of(pt) } }) { move change => .Secret { at, change: move change } }
                 if !page { v.describe_name(prompt) }
                 // Here, since a key comes to the field that has the focus and not to what is round it.
                 v.on_key(.Enter, ui.Mods {}, .Next { at }) // `.onSubmit`: RootView.swift:715, 718
                 v.on_input { move e => match e.kind { .Focus => ui.Reply.Send(.Items { msg: .Typing { at: .Some(at) } }), .Blur => ui.Reply.Send(.Items { msg: .Typing { at: .None } }), _ => ui.Reply.Pass } }
             }
             // A setup key is shown as it is typed (`TextField`, VaultViews.swift:1707): nothing to reveal.
-            if at == KEY { return }
-            app.look.icon_as(mut v, "eye", s.t(if t.shown { "Hide" } else if page { "Show" } else { "Reveal" }), if t.shown { "eye.slash" } else { "eye" }, if page { c.soft } else { c.word }, .Button, .Eye { at }, "", 0.0, pt)
+            if !hidden || at == KEY { return }
+            app.look.icon_as(mut v, "eye", s.t(if t.shown { "Hide" } else if page { "Show" } else { "Reveal" }), if t.shown { "eye.slash" } else { "eye" }, if page { c.soft } else { c.word }, .Button, .Eye { at }, "", 0.0, if focus { app.look.BODY } else { pt })
+            if at >= ITEM && s.card_edit() && !s.full_card_draft() && card_at("cvv") == .Some(at) && !t.is_empty() {
+                let edge = if s.phone_form() { 44.0f32 } else { 28.0f32 }
+                let sign = if s.copied == "draft/cvv" { "checkmark" } else { "doc.on.doc" }
+                app.look.icon_as(mut v, "copy", card_copy_name(s,"CVV"), sign, c.primary, .Button, .CardCopy { key: "cvv" }, "", edge, pt, 0u8, edge)
+            }
             if wand { wand_of(s, mut v, c) }
             return
         }
@@ -74,7 +81,7 @@ fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sig
         let room = if page { 300.0 } else { std.num.max(s.sheet_wide() - 60.0 - v.measure_text(prompt, app.look.font(pt, ui.FACE_REGULAR)) - 60.0, 60.0) }
         if t.is_held() {
             let dots = std.text.repeat("•", std.num.min(t.count(), 24))
-            if masks { app.look.say(mut v, "text", dots, pt, ui.FACE_REGULAR, c.dim) } else { let x = t.text(); app.look.say(mut v, "text", app.look.fit(mut v, x, app.look.font(pt, ui.FACE_REGULAR), room), pt, ui.FACE_REGULAR, c.dim); std.text.zeroize(mut x) }
+            if hidden { app.look.say(mut v, "text", dots, pt, ui.FACE_REGULAR, c.dim) } else { let x = t.text(); app.look.say(mut v, "text", app.look.fit(mut v, x, app.look.font(pt, ui.FACE_REGULAR), room), pt, ui.FACE_REGULAR, c.dim); std.text.zeroize(mut x) }
             if page { v.spacer("gap", .Fill, .Fixed { pt: 1.0 }) }
             app.look.icon(mut v, "clear", s.words.with("Clear {0}", [app.b.inline(s.words, prompt)]), "xmark.circle.fill", c.dim, .Erase { at })
             // It takes the value's place, so it stands here too.
@@ -92,7 +99,7 @@ fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sig
             if lines { v.text_box("text", x, .Fill, .Hug, v.style(ui.Style { font: app.look.font_at(pt, ui.FACE_REGULAR, if leading { .Left } else { .Right }), color: .Some(c.word) })) }
             else { let short = if page { x.clone() } else { app.look.fit(mut v, x, app.look.font(pt, ui.FACE_REGULAR), room) }; app.look.say(mut v, "text", short, pt, if at == PASSWORD { ui.FACE_MONO } else { ui.FACE_REGULAR }, c.word); std.text.zeroize(mut short) }
             // The field says it, as its value.
-            if !masks { v.decorative() }
+            if !hidden { v.decorative() }
             std.text.zeroize(mut x)
         } else {
             let dots = ""
@@ -136,7 +143,7 @@ fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sig
     if !secure {
         v.describe_role(.TextField)
         v.describe_name(prompt)
-        if !masks { let x = t.text(); v.describe(0, x); std.text.zeroize(mut x) }
+        if !hidden { let x = t.text(); v.describe(0, x); std.text.zeroize(mut x) }
     }
 }
 

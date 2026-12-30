@@ -4,8 +4,9 @@ Branch `vulti/ui-0.0.27` in vultisig/blood: the joined 0.0.25 toolkit (`vulti/ui
 `vulti/ui-ios-mac`, the Android reader's mend (48fbf072) and the Windows wipe mend (55f6d229) taken in, then upstream's tag
 v0.0.27 merged by way of the fork's `vulti/all-0.0.27` 907a23072. No branch was replaced.
 
-**Head 4713847eb.** The merge of upstream is 943b88c10; on it stand the Linux session's mend (any number of links at once, less motion
-where the processor draws), the Windows session's test of the drops, and three more of Android's own role names. The suite is green on Linux, frames are faster than on e83a66ea, no wipe is lost.
+**Head 75d21a8fe.** The merge of upstream is 943b88c10; on it stand the Linux session's mend (any number of links at once, less motion
+where the processor draws), the Windows session's test of the drops, three more of Android's own role names, and the secrets session's change: the phone hosts log a trap's number, not its text,
+and Android's View host exits without a crash record. The suite is green on Linux, frames are faster than on e83a66ea, no wipe is lost.
 It has not run on a Mac, on Windows or on a screen.
 
 ## Dropped: upstream has it now
@@ -101,6 +102,7 @@ With the compiler built from 907a23072 (SHA-256 `8f7c88375d6061b23a421abea1cdc0f
 | What | Result |
 |---|---|
 | `pkg/ui`, whole suite in four parts | 2,469 run, 2,468 pass, 1 fails, 2 skipped |
+| On the head after the last merge, the tests of the phone hosts and of all that reads their files | 165 of 165 (the whole suite ran one merge before, on 4713847eb) |
 | `pkg/motion` | 51 of 51 |
 | `tools/ui-frames`, its scenes | 5 of 5 |
 | `apps/bdu`, `apps/bpm`, `apps/bterm`, `pkg/terminal`, which use the toolkit | check |
@@ -149,7 +151,7 @@ parents: none is new, so no name was lost in the merge; types of the real header
 does not have our shader changes. Until then our drawing on a Mac is not to be judged.
 
 **Open on Android:** a link, a tab and a menu item still are buttons to TalkBack. Android has no class for them, and a word for them must
-come from the app in the person's language; the toolkit has no way to give it yet. The Java compiles against android-36; no phone ran it.
+come from the app in the person's language; the toolkit has no way to give it yet. `view_jni.inc` was not compiled with the NDK. The Java compiles against android-36; no phone ran it.
 
 ## What the apps must change when the pin moves
 

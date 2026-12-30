@@ -114,10 +114,12 @@ pub const FIELDS: u64 = 8
 
 pub enum Msg {
     // The way in.
+    OrbitVault { choice: VaultChoice }
     AskCreate
     BackupAction { action: BackupAction }
     AskUnlock
     Scan
+    PreviewSetup { devices: u8 }
     Setup { devices: u8 }
     Submit
     /// The locked home's lookup, and one of several logins it found.
@@ -213,6 +215,8 @@ pub enum Msg {
     Cancel
     // The detail.
     Reveal { key: str }
+    CardShow { key: str }
+    CardCopy { key: str }
     Copy { id: str, key: str }
     CopiedOver { n: u64 }
     /// The window's: time to look whether anybody is there; closed; the app is to end; what the system tells.
@@ -235,6 +239,7 @@ pub enum Msg {
     // From the loop.
     Now { at: u64 }
     /// Nothing: the loop looks at the clock and the panels.
+    FocusUnlock
     OrbitFrame
     Tick
     Look { dark: bool }
@@ -299,6 +304,8 @@ pub const MENU_UPLOAD: u8 = 10
 pub const MENU_FACTOR: u8 = 6
 
 pub struct App {
+    vaults: app.device.VaultInfo = app.device.VaultInfo {}
+    picker: VaultPicker = VaultPicker {}
     words: app.words.Words
     /// Identity of draw_bar's root stack. Mobile hosts wrap it in safe-area
     /// stacks, which participate in every descendant's focus key.
@@ -336,6 +343,12 @@ pub struct App {
     main_one: bool = false
     open: app.session.Open
     error: str = ""
+
+    // A row can change the illustration without starting creation.
+    setup_choice: u8 = 3
+    code_saved: bool = false
+    picture_saved: bool = false
+    lesson: IntroClock = IntroClock {}
 
     // Setup and the keys.
     devices: u8 = 0
@@ -478,6 +491,7 @@ pub struct App {
     heeding: bool = false
     /// When the vault last moved data with another device: idle time counts from there at the earliest.
     synced_at: u64 = 0
+    sync_pulse: bool = false
     /// The bell rang: `work` looks what there is. `belled`: there is a bell, so what rings is not asked again and again.
     rang: bool = false
     belled: bool = false
@@ -544,6 +558,8 @@ pub fn App.stop(mut s: App) {
     s.step = .None
     std.text.zeroize(mut s.code)
     s.code = ""
+    s.code_saved = false
+    s.picture_saved = false
     s.drop_picture()
     s.hiding = false
     s.forget_image()
@@ -555,6 +571,9 @@ pub fn App.stop(mut s: App) {
     s.let_go(s.key)
     s.key = 0
     s.devices = 0
+    s.setup_choice = 3
+    s.lesson = IntroClock {}
+    s.sync_pulse = false
     s.let_go(s.setup_key)
     s.setup_key = 0
     s.drop_found()
@@ -965,7 +984,10 @@ pub fn field_of(it: vault.entry.Item, key: str) -> str { if it.fields.get_view(k
 
 pub fn App.value(s: App, e: vault.entry.Entry, key: str) -> str {
     if key == "username" { return vault.text.own(e.username) }
-    if key == "password" { return vault.text.own(e.password) }
+    if key == "password" {
+        if e.item is .Some(it) { if it.kind == item.WIFI { return field_of(it,key) } }
+        return vault.text.own(e.password)
+    }
     if key == "site" { return e.host.clone() }
     if key == "code" {
         let .Some(t) = e.totp else { return "" }
@@ -1007,11 +1029,19 @@ pub fn App.field_id(s: App, at: u64) -> ui.Id {
     if at < TYPED && s.secure_now(at) { f.child("in") } else { f }
 }
 
-/// Whether the field is drawn as `ui`'s secure one: all but the notes, and an
-/// item's fields that show what is in them.
+/// On iPhone the network name and visible card fields need a real editor to ask UIKit
+/// for a keyboard. They use the existing cell with its contents shown.
+fn App.visible_item_input(s: App, at: u64) -> bool {
+    if at < ITEM || !s.phone_form() { return false }
+    if s.sheet is .Item { kind, .. } { if kind == item.WIFI { return at == ITEM } }
+    if !s.card_edit() { return false }
+    card_at("issuer") == .Some(at) || card_at("cardholder") == .Some(at) || card_at("expiry") == .Some(at)
+}
+
+/// Whether the field is drawn using a secure text cell.
 pub fn App.secure_now(s: App, at: u64) -> bool {
     if s.typed[at].cell.is_none() || s.typed[at].is_held() { return false }
-    if at < ITEM { return true }
+    if at < ITEM || s.visible_item_input(at) { return true }
     let .Item { kind, .. } = s.sheet else { return true }
     let kinds = item.KINDS
     if item.kind(kinds, kind) is .Some(k) { if at - ITEM < k.fields.len() { return k.fields[at - ITEM].secret } }
@@ -1126,6 +1156,7 @@ fn App.fit_list(mut s: App) {
 
 fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     match move msg {
+        .OrbitVault { choice } => s.choose_vault(choice)
         .AskCreate => { if s.has_main || s.open.there() { return }; s.stop(); s.screen = .VaultName { create: true } }
         .AskUnlock => {
             if s.open.there() { return }
@@ -1133,18 +1164,28 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             s.stop()
             // A one-device vault opens with its key, the picture.
             s.screen = if s.main_one { .KeyOpen } else { .VaultName { create: false } }
+            if !s.main_one { c.after(std.time.Duration { ns: 16000000 }, .FocusUnlock) }
         }
         .Scan => { let keep = s.step; if s.incoming.pairing || keep != .None { return }; s.stop(); s.screen = .Scanning }
         .BackupAction { action } => s.backup_action(action),
+        .PreviewSetup { devices } => {
+            if s.choosing_setup() && devices >= 1 && devices <= 3 && s.setup_choice != devices {
+                s.setup_choice = devices
+                // Pull the new symbols in without winding the orbit back.
+                s.lesson.seconds = 0.0
+            }
+        }
         .Setup { devices } => if !s.incoming.reading {
-            if s.incoming.file.is_empty() { s.devices = devices }
-            else if s.setup_choice() && !s.has_main && !s.open.there() && !s.sharing.busy && !s.saving() && devices >= 1 && devices <= 3 {
+            if s.incoming.file.is_empty() {
+                if s.choosing_setup() && devices == s.setup_choice && devices >= 1 && devices <= 3 { s.devices = devices }
+            }
+            else if s.choosing_setup() && !s.has_main && !s.open.there() && !s.sharing.busy && !s.saving() && devices >= 1 && devices <= 3 {
                 s.incoming.devices = devices
                 s.screen = .KeyOpen
             }
         },
         .Submit => submit(mut s, mut c),
-        .Done => { s.wants_third = false; s.clear_backup(); s.stop(); empty(mut s.fields[GET]); s.rest() }
+        .Done => { s.picker.page = .None; s.wants_third = false; s.clear_backup(); s.stop(); empty(mut s.fields[GET]); s.rest() }
         .Get => get_pressed(mut s, false),
         .Pick { n } => { s.hide(); s.picked = .Some(n); s.todo.push(.Items { work: .CodePicked }) }
         .NotPicked => { s.hide(); s.picked = .None }
@@ -1157,7 +1198,14 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         // The check's camera, and back to the choice (`scanForCheck`, `leaveCheckScan`, EmergencyModel.swift:550 to 563).
         .ScanCheck { on } => if on { if s.screen == (Screen.CheckKey { code: false }) && !s.is_reading() { s.check_error = ""; s.screen = .CheckScan } }
             else if s.screen == .CheckScan { s.check_error = ""; s.screen = .CheckKey { code: false } },
-        .ToCheck => if s.step == .Picture && s.picture.is_some() { s.step = .CheckCode; s.check_error = ""; s.screen = .CheckKey { code: false } }
+        .ToCheck => if s.step == .Picture && s.picture.is_some() {
+            s.check_error = ""
+            if s.code_saved && s.picture_saved { s.finish_creation() }
+            else {
+                s.step = if s.code_saved { .CheckPicture } else { .CheckCode }
+                s.screen = .CheckKey { code: false }
+            }
+        }
             else if s.key_ends_checked() && (s.screen == .EmergencyKey || (s.screen == .EmergencyPicture && s.picture.is_some() && !s.key_waits()) || (s.screen is .Sharing { screen: .PictureMadeOn { .. } } && !s.sharing.pics.receiving)) { s.check_error = ""; s.screen = .CheckKey { code: false } },
         .SaveKey => if s.screen == .EmergencyKey || (s.screen == .EmergencyPicture && s.picture.is_some()) { s.todo.push(.SaveKey) },
         .NotNow => { if s.screen == .KeepBackup { s.screen = .SecondDevice } else if s.screen == .SecondDevice { s.wants_third = false; s.screen = .Unlocked } }
@@ -1221,6 +1269,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .PageDone => { while !s.path.is_empty() { s.up() } }
         .Find => { if !s.exit_detail() { return }; s.path = []; s.finding = true; c.focus(s.search_id()) }
         .Escape => {
+            if s.picker.page != .None { s.picker.page = .None; return }
             if s.menu != 0 || s.items.rows.menu.is_some() { s.dismiss_menu(mut c) }
             else if s.sheet != .None { cancel(mut s) }
             else if !s.path.is_empty() { s.up() }
@@ -1282,7 +1331,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             let all = row_flat(s)
             for i in 0..all.len() {
                 if all[i].on && all[i].msg.is_some() {
-                    c.focus(s.row_choice_id(i, all[i].msg))
+                    c.focus(s.row_choice_id(i, all[i]))
                     break
                 }
             }
@@ -1292,9 +1341,9 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             let all = row_flat(s)
             if !row_enabled(all, n, name) { return }
             let .Some((back, source)) = origin else { return }
-            if back != s.items.rows.back || source != s.row_choice_id(n, all[n].msg) { return }
+            if back != s.items.rows.back || source != s.row_choice_id(n, all[n]) { return }
             let next = row_choice_after(all, n, to)
-            c.focus(s.row_choice_id(next, all[next].msg))
+            c.focus(s.row_choice_id(next, all[next]))
         }
         .RowPicked { of, n, name, origin } => {
             if s.items.rows.menu != .Some(of) { return }
@@ -1306,7 +1355,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             // A translated root label can match a real folder at the same index.
             let folder = all[n].msg is .Some(.Items { msg: .MoveFolder { .. } })
             if (s.words.os.desktop() || (s.words.os.phone() && (folder || origin.is_some()))) &&
-                origin != .Some(s.row_choice_id(n, all[n].msg)) { return }
+                origin != .Some(s.row_choice_id(n, all[n])) { return }
             if all[n].msg is .Some(m) { turned(mut s, m.clone(), mut c) }
         }
         .MenuAt { x, y, which, at, pressed } => {
@@ -1363,6 +1412,11 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             defer std.text.zeroize(mut t)
             if s.seen is .Some(cell) { if app.typed.holds(cell, t) { if !s.open.there() && key == "password" { app.items.copied_found(mut s) }; s.reveal = key } else { s.unfit = key } }
         }
+        .CardShow { key } => if s.card_edit() && (key == "number" || key == "cvv") {
+            let at = card_at(key) ?? return
+            if !s.typed[at].is_held() { s.typed[at].shown = !s.typed[at].shown }
+        }
+        .CardCopy { key } => s.draft_card_copy(key,mut c)
         .Copy { id, key } => {
             let t = if id.is_empty() { s.found_value(key) } else if s.entry(id) is .Some(i) { s.value(s.open.contents.entries[i], key) } else { "" }
             defer std.text.zeroize(mut t)
@@ -1395,6 +1449,11 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Lock => if s.open.there() { s.todo.push(.Lock) },
 
         .Now { at } => s.now = at,
+        // The Home button can still own native focus until the unlock page is mounted.
+        .FocusUnlock => {
+            if s.screen == (Screen.VaultName { create: false }) && s.sheet == .None && !s.asked_over() &&
+                s.items.typing == .Some(NAME) && s.typed[NAME].is_empty() { s.enter(NAME, mut c) }
+        }
         .OrbitFrame => (),
         .Tick => (),
         .Rang => s.rang = true,

@@ -33,6 +33,7 @@ pub fn draw_adding(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         .New => (s.t(if a.me == 0 { "Finding your device" } else { "Adding this device" }), "")
     }
     page(s, mut v, 24.0) { mut v =>
+        intro_art(s,mut v,c)
         if a.joined.is_empty() { ui.kit.spinner(mut v, "busy", 32.0, c.primary) } else { draw_steps(s, mut v, a.join(), c) }
         app.look.guide(mut v, title, hint, c)
         say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
