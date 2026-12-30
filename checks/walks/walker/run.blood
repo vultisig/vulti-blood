@@ -224,6 +224,8 @@ fn World.locks(mut w: World, i: u64) -> Option<str> {
 fn a_codes(step: [str]) -> bool { !step.is_empty() && step[0] == "codes" }
 
 /// What the model says of a device now, after `step` of its own (empty: of another's).
+/// What the other of two people saved came just now: by automatic sync, in the middle of whatever this one does.
+fn World.visited(w: World, i: u64, now: [Fact]) -> bool { if w.apart { for f in now { if !f.password.is_empty() && has(w.devs[i].last, f.id).is_none() && w.knows(1 - i, f.password) { return true } } }; false }
 fn World.look(mut w: World, i: u64, step: [str]) -> Option<str> {
     w.turn_to(i)
     if w.locks(i) is .Some(x) { return .Some(x) }
@@ -240,7 +242,7 @@ fn World.look(mut w: World, i: u64, step: [str]) -> Option<str> {
     let now = w.devs[i].facts()
     let opened = !w.devs[i].held_there
     // The first time there is nothing to hold it against but what others have.
-    let y = w.model.looked(if opened { w.devs[i].held.clone() } else { w.devs[i].last.clone() }, now, step, w.devs[i].noted, opened, w.single() && !w.devs[i].loose, w.devs[i].half, w.devs[i].n)
+    let y = w.model.looked(if opened { w.devs[i].held.clone() } else { w.devs[i].last.clone() }, now, step, w.devs[i].noted, opened, w.single() && !w.devs[i].loose && !w.visited(i, now), w.devs[i].half, w.devs[i].n)
     w.devs[i].half = false
     if !y.is_empty() { return .Some("${letter(i)}: $y") }
     w.devs[i].held_there = true

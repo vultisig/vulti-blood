@@ -162,7 +162,7 @@ fn World.forge(mut w: World, j: u64, what: str, n: u64) -> str {
     e.created_at = w.devs[j].w.s.now
     e.updated_at = w.devs[j].w.s.now
     match what {
-        "label" => { std.text.zeroize(mut e.password); e.keeps_password = true; e.label = "Hers" }
+        "label" => { std.text.zeroize(mut e.password); e.password = "not known"; e.changes = ["label"]; e.label = "Hers" }
         "labelled" => e.label = "Hers"
         "same" => ()
         "retire" => e.retired_at = w.devs[j].w.s.now
@@ -172,7 +172,9 @@ fn World.forge(mut w: World, j: u64, what: str, n: u64) -> str {
     match went { .Ok(_) => { w.model.count("forged $what"); "" }, .Err(f) => "not laid: ${f.why}" }
 }
 /// The logins that are not shared, as they are: no scan of the other changes one.
-fn Dev.own(d: Dev) -> Vec<Fact> { let given = d.gives(); let marked = d.marked(); let out: Vec<Fact> = []; for f in d.facts() { if !f.password.is_empty() && !given.contains(f.id) && !marked.contains(f.id) { out.push(f.clone()) } }; out }
+fn Dev.own(d: Dev) -> Vec<Fact> { let given = d.gives(); let marked = d.marked(); let out: Vec<Fact> = []; for f in d.facts() { if !f.password.is_empty() && !given.contains(f.id) && !marked.contains(f.id) && !d.twin(f) { out.push(f.clone()) } }; out }
+/// Another login has the same site and user name: an edit names neither of them, and this rule holds for those that are alone.
+fn Dev.twin(d: Dev, f: Fact) -> bool { for g in d.facts() { if g.id != f.id && same_login(g.login, f.login) { return true } }; false }
 
 /// How many have not gone yet.
 fn sent(d: Dev) -> u64 { provide { app.device.Memory(d.files) } { app.member.queued().len() } }
