@@ -2130,3 +2130,28 @@ traces showed two successful child waits, only the two expected
 localhost UDP ports and matching byte totals. Each guest sent
 2,527 bytes and received 1,466. The test did not contact an
 external service.
+
+## Reusing the only slot on a live native connection
+
+The current --consumer-drivers case extends the preceding single
+exchange. The same two processes now send two different requests
+and receive two different replies on streams 0 and 4 of the same
+connection. Each app registry and node has one stream slot. After
+each exchange the driver must consume a retirement control turn,
+remove precisely that stream and find nothing on a second sweep.
+The host writes a one-byte readiness marker after the first sweep.
+The guest verifies its regular retry is still pending, uses the
+existing urgent poll and rejects sends and reads on the old name.
+After both rounds each child requires Hub.close to succeed.
+
+An initial test called sweep without consuming the retirement
+notification. It completed the first exchange but failed before
+the next request, with the parent child-status assertion reporting
+`1 != 0`. Waiting for the expected Refresh on both sides before
+each sweep fixes the fixture. The socket driver API is unchanged.
+
+Patched Linux Blood 0.0.25 passed the extended test once in each
+native mode. Each trace recorded two successful child waits and
+only the expected localhost UDP pair. The guest sent 2,648 bytes
+and received 1,587 in each mode. The server recorded matching totals.
+The same synthetic endpoint and open-message limits apply.
