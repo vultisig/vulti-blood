@@ -38,3 +38,10 @@ SKIA_PATHOPS_SHA256=6a844c95984b60bc4c24de5a4c6eac51a040403e2f0ca42330695f9b1352
 # The C compiler for the toolkit's C (it needs #embed) and what Blood links with: apt.llvm.org, noble, signed by 6084F3CF814B57C1CF12EFD515CF4D18AF4F7421
 CLANG=clang-23
 CLANG_VERSION=23.1.8
+
+# Wear: the released app's Kotlin screens over the Blood core (wear/release.sh). A second checkout of vultisig/vulti, which android/bindings is written for.
+VULTI_BINDINGS=3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8
+# Gradle, for the Wear app alone. The SHA-256 is of the file the Wear session got; the publisher's own .sha256 could not be fetched here to compare.
+GRADLE_URL=https://services.gradle.org/distributions/gradle-9.9.2-bin.zip
+GRADLE_SHA256=971fcd7150ca4ba04852c0b2ca0d2d0ab9468e14b03473eab19528809914c76b
+# Its 356 libraries: wear/verification-metadata.xml, SHA-256 each. By version only: Android platform 36, build-tools 36.0.0, NDK 29.0.14206865, JDK 17.0.21.1+2.

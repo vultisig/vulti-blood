@@ -35,7 +35,7 @@ def version():
 
 class Look:
     def __init__(self, platform):
-        self.needles, self.found, self.named, self.files, self.bytes, self.faults = needles(platform), {}, {}, 0, 0, []
+        self.platform = platform; self.needles, self.found, self.named, self.files, self.bytes, self.faults = needles(platform), {}, {}, 0, 0, []
 
     def data(self, name, b, depth=0):
         """Returns the needles in `b`. One that a package holds only because a file inside it does is told once, for that file."""
@@ -118,6 +118,7 @@ class Look:
             if "application-debuggable" in said: self.faults.append(f"{name}: can be debugged")
             if "testOnly='-1'" in said or "testOnly" in said.split("\n")[0]: self.faults.append(f"{name}: is marked a test's")
             m = re.search(r"versionCode='(\d+)' versionName='([^']*)'", said)
+            if self.platform == "wear": n = str(1000000000 + int(n))     # as the released watch app counts
             if not m or (m[2], m[1]) != (v, n): self.faults.append(f"{name}: version {m and (m[2], m[1])} is not release/version's {(v, n)}")
         if "manifest.json" in names:
             import json
