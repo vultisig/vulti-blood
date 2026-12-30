@@ -40,6 +40,19 @@ Against **the released app's own library**, `crates/vulti-net` at 3f6bfc16 with 
 
 **Size**: the road's test program with and without it, stripped: 1,065,728 bytes more by libllvm, 1,113,408 by clang.
 
+**Bad networks** (`bad.py`, both devices' ways to the relay made bad by a front of this test, medians in seconds with least and most; every session came through whole, 98 of 98 on 0.0.23 and 16 of 16 on 0.0.25, where `lossy` and `hole` were not run):
+
+| | Blood to Blood | Blood to released | released to Blood | released to released |
+|---|---|---|---|---|
+| far: 300 ms to the relay and back, 300 KB each way | 1.6 | 1.7 | 1.7 | 1.8 |
+| slow: 1 Mbit/s, 150 KB | 1.5 | 1.5 | 1.4 | 1.5 |
+| crawl: 64 kbit/s, 10 KB | 1.8 | 1.8 | 1.6 | 1.7 |
+| lossy: 3 of 100 pieces stall 0.2 to 0.9 s, 300 KB | 13.1 (10.3 to 15.6) | 12.0 (9.2 to 15.7) | 11.9 (9.3 to 13.4) | 11.6 (10.4 to 15.3) |
+| cut: reset every 1.5 to 4 s, 150 KB | 3.0 (2.8 to 3.6) | 3.3 (2.8 to 4.4) | 3.3 (2.8 to 4.7) | 3.8 (2.9 to 6.7) |
+| hole: all connections silent for good, 100 KB | 18.5 | 24.4 | 25.5 | 19.5 |
+
+A silent relay connection is found by the ping after 15 s, as iroh does it; the app can shorten that with `changed`. TCP's own losses are made as stalls, for this machine's kernel cannot drop packets.
+
 **The private key** (`secrets.py`): 3 copies in memory while a node runs, whatever was dialled or lost; none after it has ended, in 3 of 3 runs. Before, 2 stayed. An array given to a call leaves a copy on the caller's stack, so `iroh_app.start` takes a slice. So does `Second.start`; the road itself was not measured.
 
 ## Not as iroh
@@ -51,7 +64,7 @@ Against **the released app's own library**, `crates/vulti-net` at 3f6bfc16 with 
 
 ## Open
 
-- No bad network, no phone. No proxy, as in the released app: the road goes by tailcat there.
+- No phone, and no real mobile network. No proxy, as in the released app: the road goes by tailcat there.
 - `close` waits for a lookup or a connection that is under way: 1.5 s for each address, and as long as the resolver takes.
 
 ## What `iroh/server` had that this does not (READ, main at fbdc5ef3; dropped on 2026-12-30, last in e1ff0590)
