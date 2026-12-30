@@ -12,7 +12,7 @@ fn Tally.ok(mut t: Tally, what: str, is: bool) needs { std.sys.Stdio } { if is {
 /// The public halves of both keys that lie in the software store under these names; "" where one is not there.
 fn halves(n: app.keys_win.Names) -> Vec<u8> needs { app.keys_win.Cng } {
     let out: Vec<u8> = []
-    for x in [(n.device, 0u32), (n.identity, 1u32)] {
+    for x in [(n.device.clone(), 0u32), (n.identity.clone(), 1u32)] {
         let why: [i32; 1] = [0]
         let p: [u8; 65] = [0; 65]
         let k = app.keys_win.Cng.key(x.1, 1, 0, std.bytes.of_str(x.0), mut why)
@@ -25,7 +25,7 @@ fn halves(n: app.keys_win.Names) -> Vec<u8> needs { app.keys_win.Cng } {
 /// Takes both away. False where one was not there, or is there still.
 fn gone(n: app.keys_win.Names) -> bool needs { app.keys_win.Cng } {
     let all = true
-    for x in [(n.device, 0u32), (n.identity, 1u32)] {
+    for x in [(n.device.clone(), 0u32), (n.identity.clone(), 1u32)] {
         let why: [i32; 1] = [0]
         let k = app.keys_win.Cng.key(x.1, 1, 0, std.bytes.of_str(x.0), mut why)
         if k == 0 { all = false; continue }
