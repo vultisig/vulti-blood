@@ -1350,3 +1350,67 @@ test "crossed guest turns cannot retire the same handle number in another regist
         assert hub.close()
     }
 }
+
+test "a lost route after peer EOF frees the guest slot before the drain deadline" {
+    provide { std.sys.Host, std.sys.Threads.Live } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 1, per_stream: 16, total: 16, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let node = iroh_node.start(1)
+            let .Some(s) = Server.bind(hub, node, std.sys.SocketAddr.localhost(0), 16)? else { assert false; return }
+            defer s.close()
+            let b = iroh_node.app_open()
+            defer iroh_node.app_close(b)
+            let h = iroh_node.app_attach(b, node)
+            let .Some(p) = hub.pump(node) else { assert false; return }
+            let now = std.sys.Clock.now() / 1_000_000
+            let .Some(g) = SyncGuest.open(hub, b, 1, 2, 1, false, now) else { assert false; return }
+            defer g.close()
+            assert g.update(1, [1u8], now)
+            let .Some(attempt) = g.poll(now, false) else { assert false; return }
+            let peer = bquic.conn_id(9)
+            let e = bquic.server(peer, bquic.synthetic(move [], 16, false))
+            defer e.release()
+            let .Some(id) = s.admit(mut e, peer, .Opened { stream: bquic.sample(0) }, .Sync, true) else { assert false; return }
+            let conn = iroh_node.app_accept(b, h, 1)
+            assert g.admit(attempt, conn, now)
+            let .Some((old, _, _)) = g.met() else { assert false; return }
+            assert p.eof(id)
+            let until = std.sys.Clock.now().saturating_add(2_000_000_000)
+            while !g.over(old) && std.sys.Clock.now() < until { std.sys.Clock.sleep(std.time.nanos(100_000)) }
+            assert g.over(old)
+            g.done(old, .None)
+            g.keep([])
+            let .Finish { id: pending } = p.next_work(16, 1_000_000_000) else { assert false; return }
+            // Both workers are done, but FIN has not reached the owner.
+            assert pending == id && g.poll(now, true).is_none()
+            assert p.registered(id) && iroh_node.app_stream(b, conn) == .Some(id)
+            e.connection.post(.Closed { cause: .Test })
+            let turn = s.step_guest(mut e, mut g, false, 0)?
+            assert turn is .Event { event: .Closed { .. }, .. }
+            assert !p.registered(id) && !id.ready() && node.live()
+            assert iroh_node.app_stream(b, conn).is_none()
+            let again = std.sys.Clock.now() / 1_000_000
+            assert again - now < 15_000
+            let .Some(retry) = g.poll(again, true) else { assert false; return }
+            let next = bquic.conn_id(10)
+            let fresh = bquic.server(next, bquic.synthetic(move [], 16, false))
+            defer fresh.release()
+            let .Some(other) = s.admit(mut fresh, next, .Opened { stream: bquic.sample(0) }, .Sync, true) else { assert false; return }
+            assert other != id && g.admit(retry, iroh_node.app_accept(b, h, 1), again)
+            let .Some((sid, _, _)) = g.met() else { assert false; return }
+            assert sid != old && !g.flushed(pending, again) && g.way(sid) == "direct"
+            assert p.receive(other, [0u8, 0, 0, 1, 8], 0) == .Accepted
+            let end = std.sys.Clock.now().saturating_add(2_000_000_000)
+            let received = false
+            while !received && std.sys.Clock.now() < end {
+                assert g.next(old, false, 0).is_none()
+                if g.next(sid, false, 0) is .Some(frame) {
+                    assert frame == [8u8]
+                    received = true
+                } else { std.sys.Clock.sleep(std.time.nanos(100_000)) }
+            }
+            assert received
+        }
+        assert hub.close()
+    }
+}

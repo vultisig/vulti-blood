@@ -2155,3 +2155,32 @@ native mode. Each trace recorded two successful child waits and
 only the expected localhost UDP pair. The guest sent 2,648 bytes
 and received 1,587 in each mode. The server recorded matching totals.
 The same synthetic endpoint and open-message limits apply.
+
+## Lost route while the guest is draining
+
+A clean incoming EOF can finish the app reader before the worker
+queues the outgoing FIN. If the endpoint loses its connection now,
+the route closes the ticket and releases its pump queues. Both app
+workers may already have returned. The local numeric handle can
+remain in the registry, so its presence alone could keep a guest
+slot occupied for the full 15-second drain interval.
+
+The focused case in checks/net/iroh/server/server_tests.blood
+failed before the change at the assertion
+`iroh_node.app_stream(b, conn).is_none()` after the connection
+close event. The guest now checks that the registered ticket is
+still open before waiting for a transport FIN. A live stream
+continues to wait for FIN or the same deadline as before.
+
+The test uses the real server driver, registry, pump and app
+workers with the existing synthetic endpoint. It withholds the
+outgoing FIN and confirms no early retry while the ticket is live.
+It then closes the connection, checks immediate release of the
+old handle, retries on a fresh connection and delivers a synthetic
+frame. A late FIN and app read for the old generation must both
+be rejected. This case does not initiate external traffic or
+change app activation.
+
+Patched Linux Blood 0.0.25 passed all 30 isolated server cases in
+debug and release. The original QUIC source graph passed the server
+check with --all-errors.
