@@ -86,3 +86,44 @@ test "status strips leave the phone form and Inbox panel centered in the availab
         }
     }
 }
+
+test "Android fitted sheet headings use the system body size and keep their full name" {
+    for os in [app.os.Os.Android, .Ios, .Mac, .Linux, .Windows] {
+        for width in [200.0f32, 320.0] {
+            let s = App.new(app.words.Words.english())
+            s.words.os = os
+            s.w = width
+            for pt in [app.look.BODY, 26.0, 46.0] {
+                s.system.settings_text.title = pt
+                for title in ["A", "Beispiel eines sehr langen übersetzten Titels über mehrere Wörter"] {
+                    let scene = ui.Scene.open<Msg>(64, width, 200.0)
+                    let shell = ui.FakeShell {}
+                    let _ = scene.step_with(s, mut shell, ui.OutlineText {}, { state, mut v =>
+                        v.col("room", ui.Box.fill()) { mut v =>
+                            sheet_top(state, mut v, title, width - 68.0, app.look.ink(false))
+                        }
+                    })
+                    let heading = ui.key("room").child("top").child("name")
+                    let box = scene.rect_of(heading) ?? ui.Rect.zero()
+                    let size = if os == .Android { std.num.min(pt, 35.0) } else { app.look.BODY }
+                    assert box.x >= 47.5 && box.x + box.w <= width - 19.0
+                    assert box.y >= 0.0 && box.y + box.h <= SHEET_TOP + 0.5
+                    assert std.f32.abs(box.h - app.look.line_of(size)) <= 1.0
+                    if os != .Android { continue }
+                    let nodes: Vec<ui.engine.A11yNode> = []
+                    let gone: Vec<u64> = []
+                    let bytes: Vec<u8> = []
+                    let _ = scene.a11y.pack_full(mut nodes, mut gone, mut bytes)
+                    let found = false
+                    for node in nodes {
+                        if node.id != heading.bits { continue }
+                        let label = std.text.from_utf8_slice(bytes[node.label_at.to_u64()..(node.label_at + node.label_len).to_u64()]) ?? ""
+                        assert node.role == 5 && label == title
+                        found = true
+                    }
+                    assert found
+                }
+            }
+        }
+    }
+}
