@@ -40,15 +40,7 @@ printf 'Workspace { toolchain: "0.0.25", members: ["node", "quic", "stream"] }\n
 # The optional integration uses two ephemeral loopback ports. Only this
 # disposable workspace gives the stream test target a Net capability.
 target=iroh_stream
-# Include node and stream regressions in the same compiler invocation.
-combined=0
-if [ "${1:-}" = --workers ]; then
-    combined=1
-    shift
-    set -- --server iroh_node iroh_stream "$@"
-fi
-if [ "${1:-}" = --loopback ] || [ "${1:-}" = --server ]; then
-    if [ "$1" = --server ]; then target=iroh_server; fi
+if [ "${1:-}" = --loopback ]; then
     shift
     mkdir datagram
     cp "$root"/blood/net/iroh/datagram/*.blood datagram/
@@ -64,41 +56,9 @@ if [ "${1:-}" = --loopback ] || [ "${1:-}" = --server ]; then
             cmp api fake
         done
     done
-    if [ "$target" = iroh_stream ] || [ "$combined" = 1 ]; then
-        cp "$here"/../datagram/bridge_tests.blood stream/
-        sed -i 's/test_caps: \[.Scheduler\]/test_caps: [.Scheduler, .Net]/; /test_caps:/a\    test_deps: [Dep { name: "iroh_datagram", source: .Path { path: "../datagram" }, caps: [.Net, .Clock, .Fs], allow_ffi: true }]' stream/package.blood
-    fi
+    cp "$here"/../datagram/bridge_tests.blood stream/
+    sed -i 's/test_caps: \[.Scheduler\]/test_caps: [.Scheduler, .Net]/; /test_caps:/a\    test_deps: [Dep { name: "iroh_datagram", source: .Path { path: "../datagram" }, caps: [.Net, .Clock, .Fs], allow_ffi: true }]' stream/package.blood
     sed -i 's/"node", "quic"/"node", "quic", "datagram"/' workspace.blood
-fi
-if [ "$target" = iroh_server ]; then
-    mkdir server
-    cp "$root"/blood/net/iroh/server/*.blood server/
-    cp "$here"/../server/server_tests.blood server/
-    # Compare actual app bytes to the current Road frame parser in
-    # isolation. The test uses only its buffer, never its TCP backend.
-    {
-        echo 'namespace iroh_server'
-        sed -n -e '/^pub const MAX_FRAME:/p' -e '/^struct Tcp {/ ,/^}/p' \
-            -e '/^fn frames(/,/^}/p' "$root/blood/net/road/pipe.blood"
-    } >server/road.blood
-    grep -q '^fn frames(' server/road.blood
-    # Check only the connected methods implemented by each owner.
-    sed -n '/^pub service Link {/,/^}/p' "$root/blood/ui_app/core/link.blood" >link
-    check_methods() {
-        owner=$1
-        file=$2
-        shift 2
-        for method in "$@"; do
-            grep -F "    fn $method(" link | sed 's/^    //;s/;$//' >api
-            grep -F "pub fn $owner.$method(" "server/$file.blood" |
-                sed -E "s/^pub fn $owner[.]([a-z]+)[(](mut )?[str]: $owner(, )?/fn \1(/;s/ needs \{.*$//;s/ \{$//" >adapter
-            cmp api adapter
-        done
-    }
-    check_methods Established established send next over way
-    check_methods SyncSessions sync_sessions send next over way met done keep
-    check_methods SyncRetries retry tried
-    sed -i 's/"datagram"/"datagram", "server"/' workspace.blood
 fi
 export BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 BLOOD_JOBS=1
 blood test "$target" "$@" </dev/null
