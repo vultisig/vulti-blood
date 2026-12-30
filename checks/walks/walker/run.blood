@@ -39,6 +39,8 @@ pub fn World.new(seed: u64, n: u64) -> World fails { app.call.Fault } {
     let devs: Vec<Dev> = []
     errdefer { for d in move devs { d.end() } }
     for i in 0..n { devs.push(Dev.new((i + 1).to_u8(), names[i])?) }
+    // One seed in four has the desktop app for its first device: Join, Take Photo and Paste are there.
+    if seed % 4 == 3 { devs[0].desktop = true }
     World { devs: move devs, net: std.sync.Shared.new_mutex<Net>(Net { now: T0 }), dice: std.sync.Shared.new_mutex<Dice>(Dice { s: seed.wrapping_mul(7919) }), lot: Dice { s: seed } }
 }
 pub fn World.end(move w: World) {
@@ -150,7 +152,7 @@ fn World.settle(mut w: World) -> str needs { std.sys.Fs, std.os.Libc, std.tasks.
             if w.devs[i].missing(w.model.kept) is .Some(x) { return "FAULT LOST: a password that was saved is nowhere: $x" }
         }
         // What one saved for the other, or for their own, is with one of them.
-        if !w.apart { for o in w.model.owed { if !w.devs[0].turned_up(o.password) { return "FAULT LOST: a login saved while locked is nowhere" } }; return "" }
+        if !w.apart { for o in w.model.owed { if !w.devs[0].turned_up(o.password) { return "FAULT LOST: a login saved while locked is nowhere: ${flat(o.password)}" } }; return "" }
         for i in 0..2u64 { let r = w.share(i); if r.starts_with("FAULT") { return r }
             // Who was removed is told so by the first scan, and can be let in again by the next.
             if !r.is_empty() { r = w.share(i); if r.starts_with("FAULT") { return r } }
@@ -177,7 +179,7 @@ fn World.settle(mut w: World) -> str needs { std.sys.Fs, std.os.Libc, std.tasks.
         if !r.is_empty() { return r }
         for i in [p.0, p.1] { if n == order.len() - 1 { if w.devs[i].missing(w.model.kept) is .Some(x) { return "FAULT LOST: a password that was saved is nowhere: $x" } }; if w.look(i, []) is .Some(x) { return "FAULT $x" }; last[i] = w.devs[i].facts() }
         if differ(last[p.0], last[p.1]) is .Some(x) { return "FAULT ${letter(p.0)} and ${letter(p.1)} are linked and do not hold the same: $x" }
-        for o in w.model.owed { if (o.on.to_u64() == p.0 + 1 || o.on.to_u64() == p.1 + 1) && !w.devs[p.0].turned_up(o.password) { return "FAULT LOST: a login saved while ${letter(o.on.to_u64() - 1)} was locked is nowhere" } }
+        for o in w.model.owed { if (o.on.to_u64() == p.0 + 1 || o.on.to_u64() == p.1 + 1) && !w.devs[p.0].turned_up(o.password) { return "FAULT LOST: a login saved while ${letter(o.on.to_u64() - 1)} was locked is nowhere: ${flat(o.password)}" } }
         let r = w.close_all()
         if !r.is_empty() { return r }
     }
@@ -276,6 +278,13 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
             "settle" => return w.settle()
             "pass" => w.rounds(std.num.min(std.num.parse_u64(at(a, 2)) ?? 1, 120), 1)
             "unlock" => { let (.Some(x), .Some(y)) = (w.by(at(a, 2)), w.by(at(a, 3))) else { return "no such device" }; w.unlock(x, y) }
+            "carry" => {
+                // The backup of one, in the hands of the other.
+                let (.Some(x), .Some(y)) = (w.by(at(a, 2)), w.by(at(a, 3))) else { return "no such device" }
+                let b = provide { app.device.Memory(w.devs[x].files) } { app.device.Disk.read("given/tmp/saved.vultibackup") } ?? { return "no backup" }
+                let _ = provide { app.device.Memory(w.devs[y].files) } { app.device.Disk.write("given/tmp/saved.vultibackup", b) }
+                return ""
+            }
             "share" => { let .Some(x) = w.by(at(a, 2)) else { return "no such device" }; w.share(x) }
             "ill" => {
                 let ill: Ill = match at(a, 2) { "drop" => .Drop, "double" => .Double, "swap" => .Swap, "break" => .Break, "vanish" => .Vanish, _ => return "no such illness" }
@@ -315,7 +324,13 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
     if w.allowed.len() > had_yes.0 { w.model.count("allowed to a bot") }
     if w.devs[i].granted.len() > had_yes.1 { w.model.count("allowed to an agent") }
     // Just before the step, and not as at the last look: over a dead disk nobody looks.
-    let before = if a[1] == "agent" && w.devs[i].up && w.devs[i].w.s.open.there() { w.devs[i].facts() } else { [] }
+    let before = if (a[1] == "agent" || a[1] == "restore") && w.devs[i].up && w.devs[i].w.s.open.there() { w.devs[i].facts() } else { [] }
+    // Deleted by hand: what was saved for that same login before, on whatever device, does not bring it back.
+    if w.model.asked { if w.devs[i].w.s.sheet is .AskDelete { id } { if has(w.devs[i].last, id) is .Some(k) {
+        let l = w.devs[i].last[k].login.clone()
+        let at_ = l.find("|") ?? 0
+        if at_ > 0 { let (site, user) = (l[..at_].lower(), l[at_ + 1..].trim().clone()); w.model.owed.retain { o => o.site.is_empty() || !(o.site.lower().contains(site) && o.user.trim() == user) } }
+    } } }
     let said = match a[1] {
         "kill" => { if !w.devs[i].up { return "it is down" }; w.devs[i].kill(w.net, w.dice); w.devs[i].held_there = false; return "" }
         "quit" => { if !w.devs[i].up { return "it is down" }; w.devs[i].quit(w.net, w.dice); w.devs[i].held_there = false; return "" }
@@ -380,6 +395,10 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
     // Edited by hand, a note says something else.
     if w.devs[i].noted && (a[1] == "type" || a[1] == "paste" || a[1] == "key" || a[1] == "press") { w.model.written = [] }
     if may_delete(step) || a[1] == "kill" || a[1] == "row" || a[1] == "free" { w.model.written = [] }
+    if a[1] == "restore" {
+        w.model.count(if said.is_empty() { "a backup restored" } else if said.starts_with("another") { "another vault's backup" } else { "a backup not taken" })
+        if !said.is_empty() && !said.starts_with("no ") && w.devs[i].w.s.open.there() && w.single() { if differ(before, w.devs[i].facts()) is .Some(x) { return "FAULT ${letter(i)}: a backup that was not restored ($said) has changed the vault: $x" } }
+    }
     let saved: Vec<str> = []
     w.devs[i].news = []
     if w.devs[i].heard(mut saved) is .Some(x) { return "FAULT ${letter(i)}: $x" }

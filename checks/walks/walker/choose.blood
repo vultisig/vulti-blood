@@ -105,6 +105,11 @@ pub fn World.choose(mut w: World) -> str {
     if there && !form && screen == "unlocked" && !app.shares.state(s.open).members.is_empty() && w.lot.once(12) { return "$me\tpage\tsharing\t${if w.lot.once(3) { "" } else { "${w.lot.below(3)}" }}" }
     let busy = w.devs[i].w.s.system.grant.is_some()
     if !w.apart && w.lot.once(if busy { 5 } else { 9 }) { let l = w.helper_line(there, form, busy); if !l.is_empty() { return "$me\t$l" } }
+    if (there && screen == "unlocked" || screen == "locked") && !form {
+        if there && w.lot.once(45) { return "$me\tbackup" }
+        if w.lot.once(if there { 45 } else { 90 }) { return "$me\trestore" }
+        if w.apart && w.lot.once(40) { return "W\tcarry\t$me\t${letter(1 - i)}" }
+    }
     if there && screen == "unlocked" {
         // Some vaults are large, with several logins of one site: a list has other ways then.
         if !form && s.open.contents.entries.len() < 60 && w.lot.once(160) { return "$me\tmany\t${40 + w.lot.below(160)}" }
