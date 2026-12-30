@@ -413,3 +413,47 @@ test "a desktop file enlarges only its displayed image and releases it on lock" 
         assert w.s.sheet == .None
     }
 }
+
+test "desktop choosers keep their original Files folder through conversion and Save" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        w.s.items.files = true
+        for os in [app.os.Os.Linux, .Windows] {
+            w.s.words.os = os
+            w.s.items.tree.all = ["One/A", "Two/A"]
+            w.s.items.folder = "One/A"
+            app.remember_pick(mut w.s)
+            assert w.s.pick_current(false)
+            w.s.items.folder = "Two/A"
+            assert !w.s.pick_current(false) && w.s.pick_current(true)
+            app.file_picked(mut w.s, .File { path: "file.txt", bytes: [1] })?
+            assert w.s.sheet == .None && w.s.items.draft.is_empty() && w.s.items.picking_to.is_none()
+
+            app.remember_pick(mut w.s)
+            w.s.items.many = true
+            w.s.items.plain = [[1]]
+            w.s.items.raw = [[2]]
+            w.s.items.folder = ""
+            w.s.items.tree.all = ["One/A"]
+            let jobs = w.s.last_job
+            app.next_photo(mut w.s)?
+            assert w.s.items.raw.is_empty() && w.s.items.plain.is_empty() && !w.s.items.picking
+            assert w.s.items.picking_to.is_none() && w.s.last_job == jobs
+
+            w.s.items.folder = "One/A"
+            app.remember_pick(mut w.s)
+            app.file_picked(mut w.s, .File { path: "file.txt", bytes: [1] })?
+            assert w.s.sheet == (app.Sheet.Items { sheet: .File { id: "" } })
+            w.s.items.tree.all = []
+            w.s.items.folder = ""
+            app.save_file(mut w.s, "")
+            assert !w.s.items.busy && !w.s.error.is_empty() && w.s.last_job == jobs
+            w.s.error = ""
+            w.s.close_form()
+            assert w.s.items.picked_to.is_none()
+        }
+        w.s.close()
+    }
+}
