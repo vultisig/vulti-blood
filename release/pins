@@ -11,8 +11,10 @@ BLOOD_REPO=https://github.com/vultisig/blood
 # the core re-proof have not reported on it. Empty, a release build that is not a rehearsal stops.
 BLOOD_COMPILER=0dda65b329878f505922c087e0cc1ca4cb9c0161
 # vulti/ui-0.0.27: the toolkit, one for every platform
-# PROPOSED (the coordinator, 2026-12-30): has UI_RELEASE (from 263af0cc) and the X11 mend; its suite 2,479 of 2,480 (the known #embed).
-BLOOD_UI=2579547b59aae8aa497e64111da0df1e452a9729
+# PROPOSED (the coordinator, 2026-12-30): has UI_RELEASE (from 263af0cc) and the X11 mend; the suite on 2579547b was 2,479 of 2,480 (the known #embed).
+# It is 2579547b with ONE commit for Android alone: for Linux, Windows, Apple and wasm the program or IR is byte-identical (the hashes:
+# reports/fork/move-0.0.27/toolkit.md), so builds and tests already made on 2579547b for those stay valid as evidence.
+BLOOD_UI=d8f45f3591a5a737156be7fe68e4ecd69b32b94c
 # upstream's release that builds the compiler (reports/fork/move-0.0.27/compiler.md)
 BLOOD_SEED_URL=https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-linux-x86_64.tar.gz
 BLOOD_SEED_SHA256=cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a
