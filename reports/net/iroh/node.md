@@ -2208,3 +2208,31 @@ order assertion at server_tests.blood:1429. No dials leave the test.
 Linux Blood 0.0.25 passed all 31 isolated server cases in debug
 and release. The server check with the actual QUIC sources passed
 with --all-errors.
+
+## Native driver reconnect under a continuing app registry
+
+The --consumer-drivers fixture runs two consecutive endpoint pairs
+inside the same two child processes. Each child keeps one Hub and one
+app registry with a single stream slot. The guest retains its SyncGuest
+and changes the desired round through the existing Link.auto test layer.
+Both sides close their first drivers and retire the old nodes, then bind
+new sockets and use a fresh instance of the existing QUIC test factory.
+Each connection must start on stream 0 and continue on stream 4.
+The second pair exchanges distinct messages and must reject the stale
+guest session name for reads, writes and path lookup.
+
+Only localhost is allowed. Each round has private port and sweep markers.
+The first server holds the test port until the client closes its socket.
+The replacement client requires a different ephemeral port and waits for
+the second server bind before connecting to the factory's localhost:4433.
+An occupied port still skips the run. Both children must close their Hub
+successfully. This is an orderly restart using the bundled synthetic test
+setup. It does not test production identity, negotiation, resumption,
+external peers or automatic recovery from unannounced packet loss.
+
+Linux Blood 0.0.25 passed this case once in debug and once in release.
+Each trace contained successful waits for the same two socket owners
+through both rounds and only the expected loopback UDP sockets.
+The client sent 2,648 bytes in each round. It received 1,588 then
+1,587 bytes in debug, and 1,587 in both release rounds. Server totals
+matched in each direction and each round.
