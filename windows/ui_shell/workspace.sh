@@ -37,6 +37,8 @@ cp "$root"/desktop/ui_shell/*.blood "$to/app/core/"
 sed -i 's/std\.os\.save_atomic(/app.win.save_atomic(/g; s/std\.os\.rmdir(/app.win.rmdir(/g; s/if mode != 384 { std\.os\.fchmod(fd\.borrow()\.raw_fd(), mode)? }; /let _ = mode; /' "$to"/app/core/*.blood
 if grep -nE 'std\.os\.(save_atomic|rmdir|fchmod)\(' "$to"/app/core/*.blood | grep -v '//' >&2; then echo "a call that Windows has not is left" >&2; exit 1; fi
 cp "$here"/shell/*.blood "$to/shell/ui_shell/"
+# Only Windows supplies indexed PDF rendering for the desktop inline preview.
+patch -s -F0 -d "$to" -p1 < "$here/patches/pdf.patch"
 # A camera is a number here (camera_win.blood); the Mac's is made of handles whose parts no other file may make.
 cat >> "$to/shell/ui_shell/wait.blood" <<'E'
 pub fn numbered(n: u64) -> (Semaphore, Queue) { (Semaphore { raw: n }, Queue { raw: n }) }

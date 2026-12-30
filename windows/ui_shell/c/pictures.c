@@ -1,4 +1,4 @@
-// Pictures by Windows' own codecs (WIC), a PDF's first page by Windows' own reader (Windows.Data.Pdf), and a public page of the web by WinHTTP, for
+// Pictures by Windows' own codecs (WIC), a PDF page by Windows' own reader (Windows.Data.Pdf), and a public page of the web by WinHTTP, for
 // windows/ui_shell/hands_win.blood. All in memory: no file is written, and what this file holds is wiped. Each call waits, so none is made on the thread that draws.
 #define WIN32_LEAN_AND_MEAN
 #define COBJMACROS
@@ -15,6 +15,7 @@
 #include <winstring.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -193,28 +194,37 @@ static bool over(void *op, DWORD ms) {
     for (ULONGLONG end = GetTickCount64() + ms;; Sleep(5)) { AsyncStatus s = Error; if (FAILED(IAsyncInfo_get_Status(i, &s)) || s != Started) { ok = s == Completed; break; } if (GetTickCount64() > end) { IAsyncInfo_Cancel(i); break; } }
     IAsyncInfo_Release(i); return ok;
 }
-// Its first page, the longest side `side`, on white. 0: none, or one with a password.
-uint64_t vp_page(const uint8_t *b, uint64_t n, uint64_t side) {
-    if (!side || side > 8192) return 0;
+// One zero-based page on white. Report the count only with decoded pixels.
+// The async reader takes a copy and never retains the caller's output slice.
+uint64_t vp_page_at(const uint8_t *b, uint64_t n, uint64_t side, uint64_t page, uint32_t *count, uint64_t len) {
+    if (!count || len != 1) return 0;
+    *count = 0;
+    if (!b || !n || n >= (1u << 31) || !side || side > 8192 || page >= UINT32_MAX) return 0;
     HRESULT ro = RoInitialize(RO_INIT_MULTITHREADED); uint64_t r = 0; HSTRING_HEADER h; HSTRING s; PDF(PdfDocumentStatics) *f = NULL; PDF(PdfPageRenderOptions) *how = NULL; IInspectable *made = NULL; PDF(PdfDocument) *d = NULL; PDF(PdfPage) *p = NULL;
     __x_ABI_CWindows_CStorage_CStreams_CIRandomAccessStream *in = NULL, *out = NULL; __FIAsyncOperation_1_Windows__CData__CPdf__CPdfDocument *load = NULL; __x_ABI_CWindows_CFoundation_CIAsyncAction *draw = NULL; __x_ABI_CWindows_CFoundation_CSize size = { 0, 0 };
     // A copy: a reader that did not stop in time still holds the stream, not the caller's bytes.
-    Mem *from = memory(NULL, 0), *to = memory(NULL, 0); bool ok = from && to && n && n < 1u << 31 && room(from, n); if (ok) { memcpy(from->b, b, (size_t)n); from->n = n; }
+    Mem *from = memory(NULL, 0), *to = memory(NULL, 0); bool ok = from && to && room(from, n); if (ok) { memcpy(from->b, b, (size_t)n); from->n = n; }
 #define NAMED(x) SUCCEEDED(WindowsCreateStringReference(x, ARRAYSIZE(x) - 1, &h, &s))
     ok = ok && NAMED(RuntimeClass_Windows_Data_Pdf_PdfDocument) && SUCCEEDED(RoGetActivationFactory(s, &READER, (void **)&f)) && NAMED(RuntimeClass_Windows_Data_Pdf_PdfPageRenderOptions) && SUCCEEDED(RoActivateInstance(s, &made)) && SUCCEEDED(IInspectable_QueryInterface(made, &HOW, (void **)&how));
     ok = ok && SUCCEEDED(CreateRandomAccessStreamOverStream(&from->i, BSOS_DEFAULT, &RANDOM, (void **)&in)) && SUCCEEDED(CreateRandomAccessStreamOverStream(&to->i, BSOS_DEFAULT, &RANDOM, (void **)&out));
     ok = ok && SUCCEEDED(f->lpVtbl->LoadFromStreamAsync(f, in, &load)) && over(load, 20000) && SUCCEEDED(load->lpVtbl->GetResults(load, &d)) && d;
     boolean locked = 1; UINT32 pages = 0; ok = ok && SUCCEEDED(d->lpVtbl->get_IsPasswordProtected(d, &locked)) && !locked && SUCCEEDED(d->lpVtbl->get_PageCount(d, &pages)) && pages;
-    ok = ok && SUCCEEDED(d->lpVtbl->GetPage(d, 0, &p)) && p && SUCCEEDED(p->lpVtbl->get_Size(p, &size)) && size.Width >= 1 && size.Height >= 1;
+    ok = ok && page < pages && SUCCEEDED(d->lpVtbl->GetPage(d, (UINT32)page, &p)) && p && SUCCEEDED(p->lpVtbl->get_Size(p, &size)) && isfinite(size.Width) && isfinite(size.Height) && size.Width >= 1 && size.Height >= 1;
     if (ok) {
         double k = (double)side / max(size.Width, size.Height); __x_ABI_CWindows_CUI_CColor white = { 255, 255, 255, 255 };
         ok = SUCCEEDED(how->lpVtbl->put_DestinationWidth(how, max(1u, (UINT32)(size.Width * k + 0.5)))) && SUCCEEDED(how->lpVtbl->put_DestinationHeight(how, max(1u, (UINT32)(size.Height * k + 0.5)))) && SUCCEEDED(how->lpVtbl->put_BackgroundColor(how, white)) && SUCCEEDED(how->lpVtbl->put_IsIgnoringHighContrast(how, 1))
             && SUCCEEDED(p->lpVtbl->RenderWithOptionsToStreamAsync(p, out, how, &draw)) && over(draw, 20000) && SUCCEEDED(draw->lpVtbl->GetResults(draw));
     }
-    if (ok) { to->at = 0; r = decoded(&to->i, side); }
+    if (ok) { to->at = 0; r = decoded(&to->i, side); if (r) *count = pages; }
 #define GO(x) if (x) (x)->lpVtbl->Release(x)
     GO(draw); GO(p); GO(d); GO(load); GO(in); GO(out); GO(how); GO(made); GO(f); if (from) IStream_Release(&from->i); if (to) IStream_Release(&to->i); if (SUCCEEDED(ro)) RoUninitialize();
     return r;
+}
+
+// Keep the first-page entry point for the standard Images service.
+uint64_t vp_page(const uint8_t *b, uint64_t n, uint64_t side) {
+    uint32_t count;
+    return vp_page_at(b, n, side, 0, &count, 1);
 }
 
 // ---- The local language packs, via Windows.Media.Ocr. The SDK declares

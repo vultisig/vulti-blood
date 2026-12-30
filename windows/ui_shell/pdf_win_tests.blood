@@ -1,0 +1,35 @@
+namespace app
+
+test "PDF turns stop at the first and last pages and reject old or pending requests" {
+    let p = PdfBook { pages: 3, revision: 7 }
+    assert p.destination(7, false).is_none() && p.destination(7, true) == .Some(1)
+    p.page = 1
+    assert p.destination(7, false) == .Some(0) && p.destination(7, true) == .Some(2)
+    assert p.destination(6, false).is_none() && p.destination(8, true).is_none()
+    p.pending = "pdf/8"
+    assert p.destination(7, false).is_none() && p.destination(7, true).is_none()
+    p.pending = ""
+    p.page = 2
+    assert p.destination(7, false) == .Some(1) && p.destination(7, true).is_none()
+    p.page = 3
+    assert p.destination(7, false).is_none() && p.destination(7, true).is_none()
+    p.page = 0
+    for n in [0u64, 1] {
+        p.pages = n
+        assert p.destination(7, false).is_none() && p.destination(7, true).is_none()
+    }
+}
+
+test "closed PDF drops a late image and preserves the next preview" {
+    let s = App.new(app.words.Words.english())
+    let keep = ui.ImageId { raw: 9 }
+    let old = ui.ImageId { raw: 10 }
+    s.items.pictures.have.push(Shown { key: "peek/new", w: 20.0, h: 30.0, id: keep })
+    s.items.pictures.pdf = PdfBook { owner: "peek/new", pending: "pdf/4", pages: 2 }
+    picture_in(mut s, "pdf/3", 80, 90, old)
+    assert s.items.pictures.gone == [old] && s.items.pictures.have.len() == 1
+    assert s.items.pictures.have[0].id == keep && s.items.pictures.pdf.pending == "pdf/4"
+    forget_pictures(mut s.items.pictures)
+    assert s.items.pictures.pdf.owner.is_empty() && s.items.pictures.pdf.pending.is_empty()
+    assert s.items.pictures.gone == [old, keep]
+}

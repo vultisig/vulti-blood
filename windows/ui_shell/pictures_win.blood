@@ -6,6 +6,7 @@ pub shareable extern service Codecs {
     fn decoded(b: [u8], side: u64) -> u64 = "vp_pixels"
     fn long(b: [u8]) -> u64 = "vp_longest"
     fn words(gray: [u8], width: u32, height: u32, wait_ms: u32, lines: u32, mut out: [u8]) -> u64 = "vp_words"
+    fn page_at(b: [u8], side: u64, page: u64, mut count: [u32]) -> u64 = "vp_page_at"
     fn first_page(b: [u8], side: u64) -> u64 = "vp_page"
     fn web(url: [u8], headers: [u8], most: u64, moved: u32) -> u64 = "vp_web"
     fn stop() = "vp_stop"
@@ -27,6 +28,16 @@ fn taken(at: u64) -> Option<(Vec<u8>, u64, u64)> needs { Codecs } {
 }
 fn as_pixels(at: u64) -> Option<ui_shell.picture.Pixels> needs { Codecs } { match move taken(at) { .Some(t) => { let (rgba, width, height) = move t; .Some(ui_shell.picture.Pixels { width, height, rgba }) }, .None => .None } }
 fn as_file(at: u64) -> Option<Vec<u8>> needs { Codecs } { match move taken(at) { .Some(t) => { let (b, _, _) = move t; .Some(b) }, .None => .None } }
+
+/// One page per request. Keep no native document or decrypted stream between turns.
+pub fn pdf_page(data: [u8], side: u64, page: u64) -> Option<ui_shell.picture.Pixels> needs { Codecs } {
+    if data.is_empty() || data.len() >= 2147483648 || side == 0 || side > 8192 || page >= 4294967295 { return .None }
+    let count: [u32; 1] = [0]
+    let p = as_pixels(Codecs.page_at(data, side, page, mut count))?
+    if count[0].to_u64() <= page { p.wipe(); return .None }
+    p.pages = count[0].to_u64()
+    .Some(move p)
+}
 
 // The shell accepts 0..1. JPEG accepts 1..100. A tiny quality is still JPEG.
 fn jpeg_quality(quality: f64) -> Option<u32> {
