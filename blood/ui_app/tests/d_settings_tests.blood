@@ -277,7 +277,9 @@ test "an older copy of the extension is renewed once at each start, and the step
                 std.sys.Fs.write("$from/background.js", std.bytes.of_str(js))?
                 let had = try { std.sys.Fs.read_text("${dir.path()}/Vulti Extension/background.js")? } catch { _ => "" }
                 let s = app.App.new(app.words.Words { os, ..app.words.Words.english() })
-                app.system.read_help(mut s)
+                // A start with no vault, on which nothing waits; and the first turn after it does nothing more.
+                assert !s.has_main && !s.looks()
+                app.system.at_start(mut s)
                 app.system.read_help(mut s)
                 let now = try { std.sys.Fs.read_text("${dir.path()}/Vulti Extension/background.js")? } catch { _ => "" }
                 assert now == there

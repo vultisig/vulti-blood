@@ -49,7 +49,7 @@ pub enum Job {
     Sharing { job: app.sharing.Job }
     System { job: app.system.Job }
     /// This device's keys (own_keys.blood).
-    OwnKeys { make: bool }
+    OwnKeys { make: bool, aside: str }
 }
 
 pub enum Answer {
@@ -79,7 +79,7 @@ pub enum Answer {
     Kept { turn: u64, edit: bool, yes: bool, shared: bool }
     Sharing { answer: app.sharing.Answer }
     System { answer: app.system.Answer }
-    OwnKeys { make: bool, found: app.device.Loaded, known: Known, software: bool }
+    OwnKeys { make: bool, found: app.device.Loaded, known: Known, software: bool, stop: Stopped }
 }
 
 /// How a vault was opened, and what is to come of it (`entered`).
@@ -325,7 +325,7 @@ fn App.land(mut s: App, move a: Answer) needs { app.device.Disk, app.device.Keys
         .Kept { turn, edit, yes, shared } => { kept_locked(mut s, turn, edit, yes, shared); if yes { app.sharing.work(mut s, .Unsynced)? } }
         .Sharing { answer } => app.sharing.land(mut s, move answer)?,
         .System { answer } => app.system.land(mut s, move answer)?,
-        .OwnKeys { make, found, known, software } => s.keys_found(make, found, known, software),
+        .OwnKeys { make, found, known, software, stop } => s.keys_found(make, found, known, software, stop),
     }
 }
 
@@ -455,7 +455,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
         }
         .Sharing { job } => .Sharing { answer: app.sharing.run(move job)? },
         .System { job } => .System { answer: app.system.run(move job)? },
-        .OwnKeys { make } => run_keys(make),
+        .OwnKeys { make, aside } => run_keys(make, aside),
     }
 }
 

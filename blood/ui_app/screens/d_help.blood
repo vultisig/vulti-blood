@@ -121,6 +121,9 @@ fn Help.show_topic(mut h: Help, t: Topic, w: app.words.Words) {
 fn done_key(t: Topic) -> str { "help.done.${t.name()}" }
 fn seen_key(t: Topic) -> str { "help.seen.${t.name()}" }
 
+/// Once at each start, with a vault here or none (`BrowserService.start`).
+pub fn at_start(mut s: app.App) needs { app.host.Host } { read_help(mut s) }
+
 fn read_help(mut s: app.App) needs { app.host.Host } {
     if s.system.help.known { return }
     s.system.help.known = true
