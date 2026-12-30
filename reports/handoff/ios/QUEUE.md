@@ -87,6 +87,13 @@ profiles, the `otpauth:` claim, TestFlight or any upload. Entry 7 and the watch'
 commits here (`vulti/all-0.0.27`, `vulti/targets-0.0.27`, `vulti/ui-0.0.27`), rebuild the iOS and watch libraries and
 apps on them and repeat your runs, with sizes and speed against the Rust for the same target.
 
+**11. The watch: entry W (2026-12-30).** The watch session's page `reports/production/watch-apple.md` (branch
+`vulti-wip/watch-26.9`, 92012a79, until A lands it) holds entry W, which takes the place of A3 to A6: build the
+watch app of 26.9 over the Blood core with `watch/drop-in.sh`, the quiet speed run, the paired run to its end,
+upgrade and back in the simulator, the device library. `watch/view`, `watch/layout` and `watch/apple-preview` are
+drawings with fixed examples, not the app: build nothing from them. No arm64_32 slice exists yet (the targets session
+works on it), so a real Series 6 to 8 or SE 2 cannot run it; the simulator and an arm64 watch can.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
