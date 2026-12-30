@@ -243,7 +243,7 @@ fn preview_scene(f: Front, mut v: ui.View<Msg>) {
                     v.col("mid", ui.Box {}) { mut v =>
                         v.col("panel", ui.Box.fixed(200.0, 120.0)) { mut v =>
                             v.scroll(f.s.rows_key(), ui.Box.fill()) { mut v =>
-                                preview_image(mut v, ui.Size { w: 200.0, h: 100.0 }, ui.ImageId { raw: 1 }, f.s.items.preview.zoom, "Synthetic")
+                                zoom_image(mut v, preview_zoom_key(f.s.items.preview.key), ui.Size { w: 200.0, h: 100.0 }, ui.ImageId { raw: 1 }, f.s.items.preview.zoom, "Synthetic")
                             }
                         }
                     }
@@ -256,15 +256,20 @@ fn preview_scene(f: Front, mut v: ui.View<Msg>) {
 test "only the live image zooms and its clipping frame stays put" {
     let f = Front { s: model("example.png") }
     phone_file(mut f.s)
+    f.s.items.pictures.asked = []
+    f.s.items.pictures.have = [Shown { key: f.s.items.preview.key.clone(), id: 1 }]
     let scene = ui.Scene.open<Msg>(64, 200.0, 120.0)
     let host = ui.FakeShell {}
     let _ = scene.step_with(f, mut host, ui.OutlineText {}, preview_scene)
-    let box = f.s.base().child("sheet").child("in").child("mid").child("panel").child("rows0").child("zoom")
+    let box = f.s.base().child("sheet").child("in").child("mid").child("panel").child("rows0").child(preview_zoom_key(f.s.items.preview.key))
     let .Some(frame) = scene.rect_of(box) else { assert false; return }
     let begin = ui.engine.HostEvent { kind: ui.android.EV_PINCH, a: 1600, b: 800, mods: 0x3f800000u32, t_ns: 0 }
     let event = ui.engine.HostEvent { mods: 0x40000000u32, ..begin }
     let pan: [u8; 8] = [0u8; 8]
     assert !preview_pinch(mut f, scene, begin, [])
+    assert f.s.items.preview.zoom.armed
+    scene.invalidate()
+    let _ = scene.step_with(f, mut host, ui.OutlineText {}, preview_scene)
     assert preview_pinch(mut f, scene, event, pan)
     scene.invalidate()
     let _ = scene.step_with(f, mut host, ui.OutlineText {}, preview_scene)
@@ -279,6 +284,44 @@ test "only the live image zooms and its clipping frame stays put" {
     close_preview(mut f.s)
     assert f.s.items.preview.zoom == PreviewZoom {}
     assert !preview_pinch(mut f, scene, begin, []) && !f.s.items.preview.zoom.armed
+}
+
+test "A stale PDF frame cannot start or continue a pinch across replacement or coverage" {
+    let begin = ui.engine.HostEvent { kind: ui.android.EV_PINCH, a: 1600, b: 800, mods: 0x3f800000u32, t_ns: 0 }
+    let event = ui.engine.HostEvent { mods: 0x40000000u32, ..begin }
+    let pan: [u8; 8] = [0u8; 8]
+    for n in 0..8 {
+        let f = Front { s: model("sample.pdf") }
+        phone_file(mut f.s)
+        f.s.items.pictures.asked = []
+        f.s.items.pictures.have = [Shown { key: f.s.items.preview.key.clone(), id: 1 }]
+        let scene = ui.Scene.open<Msg>(64, 200.0, 120.0)
+        let host = ui.FakeShell {}
+        let _ = scene.step_with(f, mut host, ui.OutlineText {}, preview_scene)
+        assert !preview_pinch(mut f, scene, begin, []) && f.s.items.preview.zoom.armed
+        match n {
+            0 => f.s.items.pictures.have = []
+            1 => f.s.items.busy = true
+            2 => f.s.window = false
+            3 => f.s.screen = .Locked
+            4 => f.paste = .Some(1)
+            5 => f.presence = .Away
+            6 => f.s.covered = true
+            _ => {
+                request_preview(mut f.s, 1)
+                f.s.items.pictures.asked = []
+                f.s.items.pictures.have = [Shown { key: f.s.items.preview.key.clone(), id: 2 }]
+            }
+        }
+        assert !preview_pinch(mut f, scene, event, pan) && !f.s.items.preview.zoom.armed
+        assert !preview_pinch(mut f, scene, begin, []) && !f.s.items.preview.zoom.armed
+        if n == 7 {
+            scene.invalidate()
+            let _ = scene.step_with(f, mut host, ui.OutlineText {}, preview_scene)
+            assert !preview_pinch(mut f, scene, begin, []) && f.s.items.preview.zoom.armed
+            assert preview_pinch(mut f, scene, event, pan)
+        }
+    }
 }
 
 test "PDF navigation is enabled only after matching metadata and a visible image" {

@@ -741,14 +741,13 @@ fn preview_pinch(mut f: Front, scene: ui.Scene<Msg>, ev: ui.engine.HostEvent, pa
         let (dx, dy) = if pan.is_empty() { (0.0f32, 0.0f32) } else { (pan_delta(pan, 0), pan_delta(pan, 4)) }
         return gallery_pinch(mut f.s, scene, pan.is_empty(), std.f32.from_bits(ev.mods), ev.a.to_f32() / 16.0, ev.b.to_f32() / 16.0, dx, dy)
     }
-    if f.presence != .Visible || f.s.asked_over() || f.s.items.eye.sheet().is_some() ||
-        f.s.menu != 0 || f.s.items.rows.menu.is_some() || !preview_current(f.s, f.s.items.preview.key) {
+    if f.presence != .Visible || f.paste.is_some() || !preview_zoom_live(f.s) {
         f.s.items.preview.zoom.armed = false
         return false
     }
     let rows = f.s.base().child("sheet").child("in").child("mid").child("panel").child(f.s.rows_key())
     let .Some(view) = scene.rect_of(rows) else { f.s.items.preview.zoom.armed = false; return false }
-    let .Some(frame) = scene.rect_of(rows.child("zoom")) else { f.s.items.preview.zoom.armed = false; return false }
+    let .Some(frame) = scene.rect_of(rows.child(preview_zoom_key(f.s.items.preview.key))) else { f.s.items.preview.zoom.armed = false; return false }
     let x = ev.a.to_f32() / 16.0
     let y = ev.b.to_f32() / 16.0
     if pan.is_empty() && !view.contains(x, y) { f.s.items.preview.zoom.armed = false; return false }
