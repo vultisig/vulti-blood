@@ -2460,3 +2460,67 @@ The debug guest sent and received 2,711 and 1,621 bytes in the
 first generation, then 2,648 and 1,588. Release recorded 2,770
 and 1,825, then 2,794 and 1,593. Both traces showed matching peer
 totals, 15 host thread starts and only localhost UDP traffic.
+
+### Offline app frame library on Linux and WebAssembly
+
+The private test under `checks/net/iroh/frame-abi` builds a reusable
+single-frame ABI. The isolated workspace takes the original node package,
+stream `app.blood` and `frames.blood`, and the exact prefix of
+`owner.blood` ending before the QUIC runner. Each call supplies a fresh
+synthetic incoming Sync ticket, an app handle and the real QueuedOwner
+and PumpWorker. The test clock is fixed and rejects sleeps. Encoding
+calls `send_frame` and drains the output pump. Decoding supplies the
+input and EOF to the pump and requires `receive_frame` to return one
+frame followed by End. The byte buffers take the place of the network.
+
+With patched Blood 0.0.25 (store vintage e480e909), a C compiler, GNU
+binutils, wasm-ld 19 and Node 24, set BLOOD_WASM_LD to the linker if
+needed. In a private scratch directory outside the repository, choose
+a fresh output path. Run from the repository root.
+
+```sh
+out=$(mktemp -d)/frame
+bash checks/net/iroh/frame-abi/build.sh "$out"
+bash checks/net/iroh/frame-abi/check.sh "$out"
+```
+
+Use the generated `frame_probe.h` and disjoint input and output buffers.
+`iroh_frame` mode 1 encodes and mode 0 decodes. The return value is
+the written byte count, -1 for invalid input, -2 for insufficient
+output room or -3 for a local owner failure. Check the native trap code
+immediately because zero is also a valid empty payload length.
+
+The Linux x86-64 and wasm32-unknown-unknown release builds with
+`--opt z --emit cdylib` passed 40 calls. Each sender's bytes matched
+an independently constructed big-endian length and payload and went
+directly to the other build's decoder. Cases included empty, binary,
+the synthetic reply sync JSON from the consumer test and 1 MiB.
+The readers rejected missing, partial, oversized, duplicate and trailing
+frames. Both targets rejected short output buffers without writing
+anything and passed a fresh exchange after the errors. The C caller
+uses a new process per call. The WebAssembly instance is reused.
+The network syscall trace of the check showed local Unix socket
+pairs for subprocess pipes, no IP sockets, binds or connections.
+
+| Target | File bytes as emitted | Required dynamic libraries or imports |
+| --- | ---: | --- |
+| Linux x86-64 | 313,520 | libc.so.6 and ld-linux-x86-64.so.2 |
+| WebAssembly | 57,476 | None |
+| Android ARM64 | 269,952 | libdl.so and libc.so |
+
+The Android row is cross-build and inspection only. With ANDROID_NDK_HOME
+pointing to r29, run the following in the same output directory.
+
+```sh
+BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 BLOOD_JOBS=1 blood build frame_probe \
+  --target android-arm64 --emit cdylib --release --opt z \
+  --emit-header frame_probe-android.h -o libframe_probe-android.so
+readelf -h -d --dyn-syms --wide libframe_probe-android.so
+```
+
+The ELF was AArch64 with the global iroh_frame function. The generated
+headers differed only in the filename-derived include guard. No Android
+device executed the artifact. The C and JavaScript callers are test
+tools only. The sizes cover only this Blood framing adapter including
+its runtime. They exclude QUIC, relay, identity, discovery, app message
+processing and the rest of the app. Production activation is unchanged.
