@@ -25,6 +25,7 @@ All it needs of the core is in the Mac library; nothing of key handling, formats
    Once it is ready `offer_watch(other, now)`; at `Part` its part is asked for and given with `part(..)`; for a key in hand it is `sealed_part(..)`.
    `Added`: keep it with `added(..)`, tell the other device (`Asking.done`), and call `home` again.
 9. The other device: `Helper.linked` on each open link of the real vault, or `Helper.scanned` after a scan whose first message is `cosign_request`.
+   Never in the decoy vault: over a link `linked` sees to it, after a scan the app refuses (`stored.decoy`).
 
 ## The system's side
 
@@ -77,5 +78,9 @@ engine's own next steps in the same call write over it. **In registers something
 seed, from copying it and from reading its base64. The next code that uses those registers writes over them.
 The fork's compiler from abfcd1d6 on empties them before each exported function returns: **0 in 7,597 calls** with it. That holds for a library, as the watch's
 core is. **In the iPhone app the engine is Blood called by Blood, with no exported function between: there nothing empties them.** Memory that is still in use is not searched: there the engine keeps what it needs.
+
+**Changed on 30 December, evening** (Blood 0.0.27, abfcd1d6): a watch that is added again while its session is open (the screens' session found it): the session is the
+new number's from then on, and gets its pieces (`Phone.home`); while its own number is still a live one it keeps that, or two records of one watch take turns. With the
+released watch's Swift, on Rust and on Blood: **12 rounds, 1,170 checks each, 0 wrong**; both searches 0 secrets, registers 0.
 
 Not tested: a real WatchConnectivity, UWB or Bluetooth; Secure Enclave keys; the app around the engine; an emergency key as the second member.

@@ -44,7 +44,10 @@ static u32 s_memchr(u32 a, int c, u32 n) { return low(memchr(P(a), c, n)); }
 static u32 s_strlen(u32 a) { return (u32)strlen(P(a)); }
 static int s_getentropy(u32 to, u32 n) { return getentropy(P(to), n); }
 static u32 next_map = 0x31000000;
+// NO_MAP=k: the k-th call and all after it get MAP_FAILED, as when the system has no room.
 static u32 s_mmap(u32 at, u32 n, int prot, int flags, int fd, u64 off) {
+    static long calls, none = -1; if (none < 0) none = getenv("NO_MAP") ? atol(getenv("NO_MAP")) : 0;
+    if (none && ++calls >= none) { if (calls == none) fprintf(stderr, "loader: mmap call %ld gets MAP_FAILED\n", calls); my_errno = 12; return (u32)-1; }
     (void)off; if (!(flags & 0x1000) || fd != -1) { my_errno = 22; return (u32)-1; }                     // MAP_ANON alone
     n = (n + 0x3fff) & ~0x3fffu; if (!(flags & 0x10)) { at = next_map; next_map += n + 0x4000; if (next_map > 0x5f000000u) { fprintf(stderr, "loader: no room\n"); _exit(3); } }
     void *p = mmap(P(at), n, prot & 7, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0); return p == MAP_FAILED ? (u32)-1 : low(p);

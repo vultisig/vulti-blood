@@ -30,6 +30,8 @@ if [ ! -e "$w/host" ]; then
 fi
 echo "$(llvm-otool-18 -hv "$w/program" | tail -1 | awk '{ print $1, $2, $5 }'), $(wc -c < "$w/program") bytes, $(wc -l < "$w/binds") names of Apple's to put in; $(llvm-objdump-18 -d --no-show-raw-insn --mcpu=apple-m1 "$w/program" | awk '{ i = $2 } i ~ /^(aes|pmull)/ { a++ } i ~ /^sha(1|256)/ { s++ } i ~ /^(sdot|udot|eor3|rax1|xar|bcax|sha512)/ { n++ } END { printf "%d AES, %d SHA-1 or SHA-2, %d instructions that a Series 4 has not", a, s, n }')"
 W32="$w" qemu-aarch64-static "$w/trap" 2> "$w/trap.told" || { bad=1; tail -3 "$w/trap.told"; }
+# The system has no room for the runtime's first mapping, or for its second: MAP_FAILED has to be seen for what it is, and the calls go on.
+for k in 1 2; do NO_MAP=$k W32="$w" qemu-aarch64-static "$w/trap" > "$w/nomap.said" 2>&1 && grep -q MAP_FAILED "$w/nomap.said" && echo "mmap $k fails: $(tail -1 "$w/nomap.said")" || { bad=1; echo "mmap $k fails: NOT borne"; tail -2 "$w/nomap.said"; }; done
 [ $# -gt 0 ] || set -- slice entries files items folders imports key codes ssh sessions emergency cosign opening pairing slots passkeys quick sharing list hold log reconcile activity
 k=0; for p in "$@"; do k=$((k + 1))
     ("$gen" "${SEED:-1}" 1 "$p" 2> /dev/null | W32="$w" qemu-aarch64-static "$w/host" > "$w/$p.said" 2>&1 || echo FAILED >> "$w/$p.said") &
