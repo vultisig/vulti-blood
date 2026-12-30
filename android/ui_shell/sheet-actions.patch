@@ -1,6 +1,6 @@
 --- a/screens/entry.blood
 +++ b/screens/entry.blood
-@@ -427,4 +427,8 @@
+@@ -435,4 +435,8 @@
  fn sheet_buttons(s: App, mut v: ui.View<Msg>, go: str, on: bool, c: app.look.Ink, move msg: Msg) {
      if on { v.key(.Enter, ui.Mods {}, msg.clone()) }
 +    if s.handset {
