@@ -1,0 +1,20 @@
+lemma vproof.fold :
+    (forall init : Nat,
+     forall port : (forall idx : Nat, forall acc : Nat, Nat),
+     forall rust : (forall idx : Nat, forall acc : Nat, Nat),
+     forall agree : (forall idx : Nat, forall acc : Nat, ((port idx acc) = (rust idx acc))),
+     forall n : Nat,
+       ((Nat.rec.{1} (fun i : Nat => Nat) init port n) =
+        (Nat.rec.{1} (fun i : Nat => Nat) init rust n))) := {
+    intro init port rust agree n;
+    induction n {
+        zero => { rfl },
+        succ k ih => {
+            have next : ((port k (Nat.rec.{1} (fun i : Nat => Nat) init port k)) =
+                         (rust k (Nat.rec.{1} (fun i : Nat => Nat) init rust k))) := {
+                rw [ih]; exact (agree k (Nat.rec.{1} (fun i : Nat => Nat) init rust k))
+            };
+            exact next
+        }
+    }
+}

@@ -16,6 +16,11 @@ echo 'Workspace { members: ["std", "pkg/verify", "apps/vproof"] }' >workspace.bl
 cat >apps/vproof/body.blood <<'BLOOD'
 namespace vproof
 @overflow(wrap)
+fn classify(x: i32) -> i32 {
+    if x == 0 { return 1 }
+    if x > 0 { 2 } else { 0 }
+}
+@overflow(wrap)
 fn half(x: i32) -> i32 { x >> 1 }
 @overflow(wrap)
 fn sign(x: i32) -> i32 { (x >> 31) & 27 }
@@ -26,6 +31,12 @@ fn increment(x: i32) -> i32 { x + 1 }
 BLOOD
 cat >apps/vproof/specs/signed_spec.blood <<'BLOOD'
 namespace vproof
+priv fn classified(x: i32, ret: i32) -> bool {
+    (x == 0 && ret == 1) || (x > 0 && ret == 2) || (x < 0 && ret == 0)
+}
+@derive(Copy)
+@verify.Contract(target: classify, post: classified, total: true)
+priv struct Classification {}
 priv fn halves(x: i32, ret: i32) -> bool { ret * 2 <= x && x < ret * 2 + 2 }
 priv fn signs(x: i32, ret: i32) -> bool { ret >= 0 && ret <= 27 }
 priv fn range_ok(x: i32, ret: i32) -> bool { ret >= 0 && ret <= 15 }
@@ -49,13 +60,13 @@ prove() {
 }
 prove valid || { cat valid.log; exit 1; }
 set -- --spec-prefix Specs --contract-prefix Contracts
-for target in half sign residue increment; do
+for target in classify half sign residue increment; do
     set -- "$@" --headline "Contracts.vproof.$target.verified:Proofs.vproof.$target.verified"
 done
 "$d/recheck" "$@" valid.bproof
-sed 's/x < 2147483647/x <= 2147483647/;s/ret <= 27/ret <= 26/;s/ret <= 15/ret < 15/;s/ret \* 2 + 2/ret * 2 + 1/' apps/vproof/specs/signed_spec.blood > changed
+sed 's/x > 0 \&\& ret == 2/x > 1 \&\& ret == 2/;s/x < 2147483647/x <= 2147483647/;s/ret <= 27/ret <= 26/;s/ret <= 15/ret < 15/;s/ret \* 2 + 2/ret * 2 + 1/' apps/vproof/specs/signed_spec.blood > changed
 mv changed apps/vproof/specs/signed_spec.blood
 if prove invalid; then echo 'Unexpected success on false signed contracts' >&2; exit 1; fi
-for target in half sign residue increment; do grep -F "OPEN vproof.$target " invalid.log; done
+for target in classify half sign residue increment; do grep -F "OPEN vproof.$target " invalid.log; done
 grep -F 'open goal `vproof.increment.signed_high_' invalid.log
 test ! -e invalid.bproof

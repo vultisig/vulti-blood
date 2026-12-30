@@ -118,3 +118,22 @@ decompose_middle M mldsa agreement
 decompose_wrap I mldsa decompose
 decompose_wrap R mldsa normalize rust_split
 decompose_wrap M mldsa agreement
+hint P mldsa blood_hint
+hint R mldsa rust_hint
+hint M mldsa compare_hint
+share_port P shares zero_factors at_factors
+tls_wire I net/tls hs_alert_code hs_u8 RecordKind.from_code HashAlg.len hs_done hs_finished_size record_frame hs_alert_level be16 handshake_ready hs_take be24 hs_u16
+tls_wire S std std.bytes.load_u24_be std.bytes.load_u16_be
+slot_faults I ui_app may_run
+slot_authority P ui_app blood_confirmed blood_keep_previous blood_rename_copy blood_rotate_attempt blood_unlink_attempt
+slot_authority M ui_app same_confirmed same_keep_previous same_rename_copy same_rotate_attempt same_unlink_attempt
+slot_authority R ui_app swift_confirmed swift_keep_previous swift_rename_copy swift_rotate_attempt swift_unlink_attempt
+slot_faults P ui_app blood_acknowledge blood_callback blood_candidate blood_identity blood_interleaving
+slot_faults M ui_app same_acknowledge same_callback same_candidate same_identity same_interleaving
+slot_faults R ui_app swift_acknowledge swift_callback swift_candidate swift_identity swift_interleaving
+slot_fields P ui_app blood_backup_marker blood_flag blood_prior_field
+slot_fields M ui_app same_backup_marker same_flag same_prior_field
+slot_fields R ui_app swift_backup_marker swift_flag swift_prior_field
+slot_history P ui_app blood_epoch blood_prefer
+slot_history M ui_app same_epoch
+slot_history R ui_app swift_epoch swift_prefer

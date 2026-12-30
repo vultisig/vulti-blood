@@ -1,0 +1,24 @@
+K2 direct-lib [pCIC]: 15 target(s), 474 linked fn(s) (admit=2406ms select=10ms inspect=460ms link=122ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+PROVED vproof.blood_confirmed [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=53803 taint=public time=354072us
+PROVED vproof.blood_keep_previous [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=52219 taint=public time=313199us
+PROVED vproof.blood_rename_copy [pCIC total]: goals=6/6 paths=6 traps=0 safety=0 steps=28150 taint=public time=170686us
+PROVED vproof.blood_rotate_attempt [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=26583 taint=public time=148664us
+PROVED vproof.blood_unlink_attempt [pCIC total]: goals=6/6 paths=6 traps=0 safety=0 steps=39200 taint=public time=255336us
+PROVED vproof.same_confirmed [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=17982 taint=public time=111441us
+PROVED vproof.same_keep_previous [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=20903 taint=public time=118361us
+PROVED vproof.same_rename_copy [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=17461 taint=public time=97142us
+PROVED vproof.same_rotate_attempt [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=29252 taint=public time=297076us
+PROVED vproof.same_unlink_attempt [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=29778 taint=public time=360868us
+PROVED vproof.swift_confirmed [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=54406 taint=public time=348942us
+PROVED vproof.swift_keep_previous [pCIC total]: goals=7/7 paths=7 traps=0 safety=0 steps=52638 taint=public time=378597us
+PROVED vproof.swift_rename_copy [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=26858 taint=public time=200887us
+PROVED vproof.swift_rotate_attempt [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=14168 taint=public time=98028us
+PROVED vproof.swift_unlink_attempt [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=71963 taint=public time=626416us
+MODULAR_CLOSURE ok (10 callee edge(s), all proved in this run)
+BOUNDARY ok=true headlines=73 spec_consts=45 contract_consts=73 axioms=[Classical.choice, Quot.sound, propext] time=9ms
+VC_LOCK root=d49d6c120ff6de98207fc424d4661dee2e075aba61ad8810413f340c4c8496b2 receipts=58 theorems=0 prove_total=7907ms
+SPEC_LOCK root=2af3cb757a471ba77c94c79f3e2925b603ba233372a133e9a1924cdd13246f87 spec_consts=45
+  wrote spec lock -> slot_authority.spec.lock
+  wrote .bproof (1504965 B) -> slot_authority.bproof

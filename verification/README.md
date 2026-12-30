@@ -1,6 +1,6 @@
 # Vulti Blood verification results
 
-**Partial coverage.** Blood discharged **4,042 verification conditions across 302 contract checks** in 55 proof bundles. The checker also accepted 68 derived theorems. Counts include two standard library contracts, projections and a repeated proof of the cosigner predicate required by a caller. The [workflow run](end-to-end.log) passed 21 tests, including 17 finite models with 1,524 transitions in total. These are separate from the [six earlier models](finite.log). No theorem establishes the security of the full application or all inputs to any complete cryptosystem.
+**Partial coverage.** Blood discharged **4,336 verification conditions across 367 contract checks** in 62 proof bundles. The checker also accepted 77 derived theorems. Counts include four standard library checks including one expanded load, projections and a repeated proof of the cosigner predicate required by a caller. The [workflow run](end-to-end.log) passed 21 tests, including 17 finite models with 1,524 transitions in total. These are separate from the [six earlier models](finite.log). No theorem establishes the security of the full application or all inputs to any complete cryptosystem.
 
 [Package fingerprints](regressions.json) and [source hashes](inputs.json) identify the checked inputs. The original suites were developed in the build43 working tree. Historical logs refer to that checkout. Test data comes from public vectors and synthetic fixtures.
 
@@ -13,6 +13,9 @@ Start with the [comparison table](../README.md#port-verification) and [package i
 - [Network handshakes](cic/handshake/), [pairing and unlock](cic/pair_port/) and [vault decisions](cic/vaultlife/) document which inputs and primitive results must correspond. The vault notes include known differences from Swift.
 - [Signed Power2Round](cic/signed/) and [Decompose](cic/decompose/) check both output components against expressions extracted from Rust. [Packed TOTP](cic/bulk_port/) checks the inner production loop. Separate Lean bit-vector checks use Lean.ofReduceBool and are excluded from the Blood totals.
 - [QUIC wire](cic/quic_wire/) checks cursor movement, reserved bits, decoder range and a scalar varint round trip. [Decoy comparisons](cic/decoy_port/) establish 13 agreements and three exact conditions for disagreement in the modeled decisions.
+
+- [UseHint](cic/hint/) compares the two continuations after decomposition for both bits and all signed low limbs. [Share interpolation](cic/share_port/) compares coefficient schedules and weighted point sums under common primitive operations.
+- [TLS framing](cic/tls_wire/) proves exact parsing decisions shared with Blood 0.0.23. [Slot storage](cic/slot_port/) compares save histories with Swift and lists ten conditional differences in projected decisions.
 
 ## Additional proofs and fixes
 
@@ -111,7 +114,7 @@ The [transport audit](reference/transport/) compares certified declarations with
 
 Full generation requires Python 3.11+, Rust, Vulti Git objects at the harness pin and a populated offline Cargo cache for the locked Rust dependencies. Replay uses only the pinned Blood toolchain and stored bundles. After rebuilding, run [test-reference.sh](cic/toolchain/test-reference.sh) with the printed build directory. It requires rejection of a widened bitmap offset and a cosigner predicate that incorrectly excludes the upper endpoint from the Rust reference.
 
-The signed producer regression runs with `./verification/cic/toolchain/test-signed.sh "$build"` after a full build. The two independent additional checks are `./verification/cic/quic_wire/test.sh .` with Blood 0.0.23 and `./verification/cic/bulk_port/check-lean.sh .` with Lean 4.21.
+The signed producer regression runs with `./verification/cic/toolchain/test-signed.sh "$build"` after a full build. Additional checks include `python3 -B verification/cic/rounding/compare.py`, `python3 -B verification/cic/share_port/compare.py .`, `sh verification/cic/tls_wire/test.sh .`, `./verification/cic/quic_wire/test.sh .` with Blood 0.0.23 and `./verification/cic/bulk_port/check-lean.sh .` with Lean 4.21.
 
 The [UI suite](cic/concurrent/README.md) uses the matching toolkit compiler and standard library store. Run `./verification/ui.sh` with that environment. The [tactic regression](cic/toolchain/test-contradiction.sh) takes the full proof build directory as its argument. It checks both the valid decoy theorem and the rejection of an invalid ordinary-session variant.
 

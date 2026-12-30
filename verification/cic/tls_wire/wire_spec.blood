@@ -1,0 +1,160 @@
+namespace vproof
+
+priv fn ok(r: HsReader, n: u64) -> bool { r.at <= r.end }
+priv fn taken(r: HsReader, n: u64, after: HsReader, ret: Result<u64, RuleBroken>) -> bool {
+    after.end == r.end && match ret {
+        .Ok(at) => n <= r.end - r.at && at == r.at && after.at == at + n
+        .Err(e) => n > r.end - r.at && after.at == r.at && e.rule is .Decode
+    }
+}
+@derive(Copy)
+@verify.Contract(target: hs_take, pre: ok, post: taken, total: true)
+priv struct Taken {}
+
+priv fn bounds(r: HsReader, src: [u8]) -> bool { r.at <= r.end && r.end <= src.len }
+priv fn byte(r: HsReader, src: [u8], after: HsReader, ret: Result<u8, RuleBroken>) -> bool {
+    after.end == r.end && match ret {
+        .Ok(b) => r.at < r.end && b == src[r.at] && after.at == r.at + 1
+        .Err(e) => r.at == r.end && after.at == r.at && e.rule is .Decode
+    }
+}
+@derive(Copy)
+@verify.Contract(target: hs_u8, pre: bounds, post: byte, total: true)
+priv struct Byte {}
+
+priv fn word(r: HsReader, src: [u8], after: HsReader, ret: Result<u16, RuleBroken>) -> bool {
+    after.end == r.end && match ret {
+        .Ok(b) => r.end - r.at >= 2 && b == ((src[r.at].to_u16() << 8) | src[r.at+1].to_u16()) && after.at == r.at + 2
+        .Err(e) => r.end - r.at < 2 && after.at == r.at && e.rule is .Decode
+    }
+}
+@derive(Copy)
+@verify.Contract(target: hs_u16, pre: bounds, post: word, total: true)
+priv struct Word {}
+
+priv fn done(r: HsReader, ret: Result<(), RuleBroken>) -> bool {
+    match ret {
+        .Ok(_) => r.at == r.end
+        .Err(e) => r.at != r.end && e.rule is .Decode
+    }
+}
+@derive(Copy)
+@verify.Contract(target: hs_done, post: done, total: true)
+priv struct Done {}
+
+priv fn alert(content: [u8], ret: Result<u8, RuleBroken>) -> bool {
+    match ret {
+        .Ok(b) => content.len == 2 && (content[0] == 1 || content[0] == 2) && b == content[1]
+        .Err(e) => if content.len != 2 { e.rule is .Decode } else { content[0] != 1 && content[0] != 2 && e.rule is .IllegalParameter }
+    }
+}
+@derive(Copy)
+@verify.Contract(target: hs_alert_code, post: alert, total: true)
+priv struct Alert {}
+
+priv fn ready(inbox: [u8], ret: Result<Option<u64>, RuleBroken>) -> bool {
+    let n = ((((inbox[1].to_u16() << 8) | inbox[2].to_u16()).to_u32() << 8) | inbox[3].to_u32()).to_u64()
+    match ret {
+        .Ok(o) => match o {
+            .None => inbox.len < 4 || (n <= 65536 && inbox.len < n + 4)
+            .Some(k) => n <= 65536 && inbox.len >= n + 4 && k == n + 4
+        }
+        .Err(e) => inbox.len >= 4 && n > 65536 && (if inbox[0] == 11 { e.rule is .ChainTooLarge } else { e.rule is .Decode })
+    }
+}
+@derive(Copy)
+@verify.Contract(target: handshake_ready, post: ready, total: true)
+priv struct Ready {}
+
+priv fn level(a: u8, ret: Result<(), RuleBroken>) -> bool {
+    match ret {
+        .Ok(_) => a == 1 || a == 2
+        .Err(e) => a != 1 && a != 2 && e.rule is .IllegalParameter
+    }
+}
+@derive(Copy)
+@verify.Contract(target: hs_alert_level, post: level, total: true)
+priv struct Level {}
+
+priv fn enough(src: [u8], i: u64) -> bool { i <= src.len && src.len - i >= 2 }
+priv fn pair(src: [u8], i: u64, ret: u16) -> bool {
+    ret == ((src[i].to_u16() << 8) | src[i+1].to_u16())
+}
+@derive(Copy)
+@verify.Contract(target: be16, pre: enough, post: pair, total: true)
+priv struct Pair {}
+@derive(Copy)
+@verify.Contract(target: std.bytes.load_u16_be, pre: enough, post: pair, total: true)
+priv struct LoadPair {}
+priv fn enough3(src: [u8], i: u64) -> bool { i <= src.len && src.len - i >= 3 }
+priv fn triple(src: [u8], i: u64, ret: u32) -> bool {
+    ((((src[i].to_u16() << 8) | src[i+1].to_u16()).to_u32() << 8) | src[i+2].to_u32()) == ret
+}
+@derive(Copy)
+@verify.Contract(target: std.bytes.load_u24_be, pre: enough3, post: triple, total: true)
+priv struct LoadTriple {}
+@derive(Copy)
+@verify.Contract(target: be24, pre: enough3, post: triple, total: true)
+priv struct Triple {}
+
+priv fn digest(h: HashAlg, ret: u64) -> bool {
+    match h { .Sha256 => ret == 32, .Sha384 => ret == 48, .Sha512 => ret == 64 }
+}
+@derive(Copy)
+@verify.Contract(target: HashAlg.len, post: digest, total: true)
+priv struct Digest {}
+
+priv fn finished(inbox: [u8], h: HashAlg, ret: Result<Option<u64>, RuleBroken>) -> bool {
+    let n = ((((inbox[1].to_u16() << 8) | inbox[2].to_u16()).to_u32() << 8) | inbox[3].to_u32()).to_u64()
+    let correct = match h { .Sha256 => n == 32, .Sha384 => n == 48, .Sha512 => n == 64 }
+    match ret {
+        .Ok(o) => match o {
+            .None => inbox.len == 0 || (inbox[0] == 20 && (inbox.len < 4 || (correct && inbox.len < n + 4)))
+            .Some(k) => inbox[0] == 20 && correct && inbox.len == n + 4 && k == n + 4
+        }
+        .Err(e) => inbox.len > 0 && (if inbox[0] != 20 { e.rule is .UnexpectedMessage } else { inbox.len >= 4 && (if correct { inbox.len > n + 4 && e.rule is .KeyBoundary } else { e.rule is .Decode }) })
+    }
+}
+@derive(Copy)
+@verify.Contract(target: hs_finished_size, post: finished, total: true)
+priv struct Finished {}
+
+priv fn codes(b: u8, ret: Option<RecordKind>) -> bool {
+    match ret {
+        .None => (b != 20 && b != 21 && b != 22 && b != 23)
+        .Some(k) => match k {
+            .ChangeCipherSpec => b == 20
+            .Alert => b == 21
+            .Handshake => b == 22
+            .ApplicationData => b == 23
+        }
+    }
+}
+@derive(Copy)
+@verify.Contract(target: RecordKind.from_code, post: codes, total: true)
+priv struct Codes {}
+
+priv fn frame(rx: [u8], ret: Result<Frame, RuleBroken>) -> bool {
+    let b = rx[0]
+    let n = ((rx[3].to_u16() << 8) | rx[3+1].to_u16()).to_u64()
+    let valid = (b >= 20 && b < 23 && n > 0 && n <= 16384) || (b == 23 && n <= 16640)
+    match ret {
+        .Ok(f) => match f {
+            .Partial => rx.len < 5 || (valid && rx.len < 5 + n)
+            .Whole { kind, len } => valid && rx.len >= 5 + n && len == n && match kind {
+                .ChangeCipherSpec => b == 20
+                .Alert => b == 21
+                .Handshake => b == 22
+                .ApplicationData => b == 23
+            }
+        }
+        .Err(e) => rx.len >= 5 && match e.rule {
+            .BadRecord => (b != 20 && b != 21 && b != 22 && b != 23) || (b != 23 && n == 0)
+            .RecordOverflow => (b >= 20 && b < 23 && n > 16384) || (b == 23 && n > 16640)
+            _ => false
+        }
+    }
+}
+@derive(Copy)
+@verify.Contract(target: record_frame, post: frame, total: true)
+priv struct FrameRead {}

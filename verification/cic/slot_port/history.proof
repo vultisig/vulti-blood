@@ -1,0 +1,33 @@
+theorem vproof.same_epoch.history :
+    (forall a : (forall i : Nat, Nat),
+     forall b : (forall i : Nat, Nat),
+     forall proposal : (forall i : Nat, Nat),
+     forall installed : (forall i : Nat, Nat),
+     forall sa : (forall i : Nat, (Specs.vproof.swift_epoch.post (a i) (proposal i) (installed i) (a (Nat.succ i)))),
+     forall sb : (forall i : Nat, (Specs.vproof.blood_epoch.post (b i) (proposal i) (installed i) (b (Nat.succ i)))),
+     forall first : Nat, forall equal : ((a first) = (b first)), forall distance : Nat,
+     ((a (Nat.add first distance)) = (b (Nat.add first distance)))) := {
+    intro a b proposal installed sa sb first equal distance;
+    induction distance {
+        zero => exact equal,
+        succ k ih => {
+            have leftstep : (Specs.vproof.swift_epoch.post (a (Nat.add first k)) (proposal (Nat.add first k)) (installed (Nat.add first k)) (a (Nat.succ (Nat.add first k)))) := { exact (sa (Nat.add first k)) };
+            have rightstep : (Specs.vproof.blood_epoch.post (b (Nat.add first k)) (proposal (Nat.add first k)) (installed (Nat.add first k)) (b (Nat.succ (Nat.add first k)))) := { exact (sb (Nat.add first k)) };
+            rw [ih] at leftstep;
+            cases leftstep {
+                inl old => cases old { intro cond same =>
+                    cases rightstep {
+                        inl other => cases other { intro ok eq => rw [same, eq]; rfl },
+                        inr other => cases other { intro bad eq => contradiction }
+                    }
+                },
+                inr fresh => cases fresh { intro cond same =>
+                    cases rightstep {
+                        inl other => cases other { intro bad eq => contradiction },
+                        inr other => cases other { intro ok eq => rw [same, eq]; rfl }
+                    }
+                }
+            }
+        }
+    }
+}

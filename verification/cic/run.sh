@@ -29,7 +29,7 @@ areas() {
 if [ "${1:-}" = "--replay" ]; then
     areas --replay
     for area in gf256 truncation handshake vaultlife chacha_port pair_port; do sh "$here/$area/run.sh" "$dir" "$root" --replay; done
-    for area in rounding bulk_port quic_wire decoy_port signed decompose; do
+    for area in rounding bulk_port quic_wire decoy_port signed decompose share_port slot_port tls_wire hint; do
         sh "$here/$area/run.sh" "$dir" "$root" --replay
     done
     for cert in "$here"/evidence/*.bproof; do
@@ -119,3 +119,9 @@ patch -s -p1 <"$here/toolchain/signed.patch"
 blood build --dev blood.drive.main -o "$dir/prover"
 sh "$here/signed/run.sh" "$dir" "$root"
 sh "$here/decompose/run.sh" "$dir" "$root"
+for area in share_port slot_port tls_wire; do
+    sh "$here/$area/run.sh" "$dir" "$root"
+done
+patch -s -p1 <"$here/toolchain/signed-compare.patch"
+blood build --dev blood.drive.main -o "$dir/prover"
+sh "$here/hint/run.sh" "$dir" "$root"
