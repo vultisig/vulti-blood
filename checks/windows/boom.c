@@ -13,4 +13,6 @@ static LONG CALLBACK fell(EXCEPTION_POINTERS *e) {
 #endif
     (void)at; s[k++] = '\n'; DWORD d; WriteFile(GetStdHandle(STD_ERROR_HANDLE), s, k, &d, NULL); TerminateProcess(GetCurrentProcess(), 99); return EXCEPTION_CONTINUE_SEARCH;
 }
-__attribute__((constructor)) static void begin(void) { setvbuf(stdout, NULL, _IONBF, 0); AddVectoredExceptionHandler(1, fell); }
+// Nobody moves the mouse of a runner, and OLE asks a drag's source again only when input comes.
+static DWORD WINAPI nudge(void *x) { (void)x; for (;;) { mouse_event(MOUSEEVENTF_MOVE, 0, 0, 0, 0); Sleep(100); } }
+__attribute__((constructor)) static void begin(void) { setvbuf(stdout, NULL, _IONBF, 0); AddVectoredExceptionHandler(1, fell); CloseHandle(CreateThread(NULL, 0, nudge, NULL, 0, NULL)); }
