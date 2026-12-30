@@ -2388,3 +2388,27 @@ and new workers can reuse the app names on fresh handles.
 Linux Blood 0.0.25 passed both --consumer cases in debug and release.
 Neither trace opened an Internet socket. This is the existing app
 open-frame slice, with no secure-session substitutes.
+
+## App fault at the native guest's timeout
+
+The guest now retains the actual app.link.Channel that sent its open
+request. The silent host has already read that request. When the
+10-second app deadline expires, the guest observes Link.over and no
+reply. Before Link.done or Link.keep removes the session, it attempts
+another Channel.send_open at the next frame number. The original
+method must raise app.call.OTHER with reason "Connection closed".
+It must leave sent at one and got at zero. The transport pump must
+be idle after removal, with no extra bytes or FIN to dispatch.
+
+The test records Failed only after checking the app's exact fault.
+It still supplies that Inbox classification. In the full app, Failed
+is a Run field default and auto.one also depends on device, vault and
+secure-session operations. This check invokes none of those and
+does not substitute any session operations. The scheduled same-round
+retry must still complete both exchanges on the new connection.
+
+Patched Linux Blood 0.0.25 passed this native test in debug and
+release. The first connection recorded 2,707 client bytes sent
+and 1,621 received in debug, 2,707 and 1,620 in release. Both
+reconnects recorded 2,648 sent and 1,588 received. Traces showed
+equal server totals, localhost UDP only and 15 host thread starts.

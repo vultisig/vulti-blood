@@ -217,13 +217,19 @@ priv struct DriverRetry {
 
 /// Advance only the app clock. The native QUIC drivers have no synthetic
 /// timers or packet hooks. This fixture marker is never an app event.
-priv fn silent_retry(state: std.sync.Shared<std.sync.Mutex<bquic.iroh_server.SyncGuest>>, sid: str, admitted: u64, first: u64, mut inbox: app.tries.Tries) -> Option<bquic.iroh_server.SyncAttempt> needs { app.link.Link, std.sys.Clock } {
+priv fn silent_retry(state: std.sync.Shared<std.sync.Mutex<bquic.iroh_server.SyncGuest>>, mut channel: app.link.Channel, admitted: u64, first: u64, mut inbox: app.tries.Tries) -> Option<bquic.iroh_server.SyncAttempt> needs { app.link.Link, std.sys.Clock } {
+    let sid = channel.sid.clone()
     state.with_mutex({ mut g => g.tick(admitted + 9999) })
     if app.link.Link.over(sid) || app.link.Link.way(sid) != "direct" { return .None }
     state.with_mutex({ mut g => g.tick(admitted + 10_000) })
     if !app.link.Link.over(sid) || app.link.Link.next(sid, false, 0).is_some() { return .None }
-    // The dial connected. A silent app session is a failed attempt,
-    // not an unanswered dial. Use only a synthetic local device tag.
+    // Use the original Channel and its next frame number. The app must
+    // report a closed connection without advancing either counter.
+    let late: Result<(), app.call.Fault> = try channel.send_open(app.link.message("error"))
+    let .Err(fault) = late else { return .None }
+    if fault.tag != app.call.OTHER || fault.why != "Connection closed" { return .None }
+    if channel.sent != 1 || channel.got != 0 { return .None }
+    // Record the observed failure with a synthetic local device tag.
     if !inbox.note(1, [1u8], .Failed, admitted + 10_000) { return .None }
     if inbox.note(1, [1u8], .Failed, admitted + 10_001) { return .None }
     if inbox.all.len() != 1 || inbox.all[0].at != admitted + 10_000 || inbox.all[0].what != .Failed { return .None }
@@ -271,7 +277,12 @@ priv fn guest_driven(round: u64, state: std.sync.Shared<std.sync.Mutex<bquic.iro
             if !retry.old.is_empty() && (app.link.Link.way(retry.old) != "" || app.link.Link.send(retry.old, false, 0, [0u8])) { return false }
             let request = driver_request(round, index)
             let response = if round == 1 { if index == 0 { "B" } else { "D" } } else { if index == 0 { "F" } else { "H" } }
-            if !send_open_error(false, request, sid) { return false }
+            let channel = app.link.Channel { sid: sid.clone() }
+            if app.link.Link.way(sid) != "direct" || !channel.turned("relay") { return false }
+            let message = app.link.message("error")
+            message.text("reason", request)
+            channel.send_open(move message) catch { _ => return false }
+            if channel.sent != 1 || channel.got != 0 { return false }
             let heard = false
             let closing = false
             let finished = false
@@ -295,10 +306,12 @@ priv fn guest_driven(round: u64, state: std.sync.Shared<std.sync.Mutex<bquic.iro
                 if index == 2 {
                     if app.link.Link.next(sid, false, 0).is_some() || app.link.Link.over(sid) { return false }
                     if (std.sys.Fs.read("server.silent") ?? []) != [1u8] { continue }
-                    let .Some(next) = silent_retry(state, sid, admitted, first, mut retry.inbox) else { return false }
+                    let .Some(next) = silent_retry(state, mut channel, admitted, first, mut retry.inbox) else { return false }
                     if next == attempt || id.ready() || iroh_node.app_stream(registry, conn).is_some() { return false }
                     let gone = tx.sweep()
                     if gone.len() != 1 || gone[0].id() != 8 || !tx.sweep().is_empty() { return false }
+                    let .Some(pump) = hub.pump(id.node()) else { return false }
+                    if !(pump.next_work(128, 0) is .Idle) { return false }
                     retry.resume_at = first + 60_000
                     retry.pending = .Some(next)
                     retry.old = sid.clone()
