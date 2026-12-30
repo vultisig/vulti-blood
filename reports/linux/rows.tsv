@@ -18,8 +18,10 @@ row	feature	state	seen by	stand-ins
 60	Edit a login	works	checks/linux/vault.py opened	
 69	Open the site	works	checks/linux/vault.py opened	xdg-open is a stand-in that notes the address
 83	Add a code from an otpauth link opened on the Mac	part	checks/linux/once.py: the link arrives and waits for the unlock. Adding it to a login is not run	
+93	Add a Wi-Fi network, by hand or from its code	part	checks/linux/vault.py join: by hand, and Join on its page. From a code's picture not run	NetworkManager is a stand-in
 125	Choose the key's form: a picture, or a QR with a passphrase of 8 or more	part	checks/linux/vault.py make: both forms made; the limit of 8 is not tried	
 126	Hide the key in a gallery picture or one of your own	part	checks/linux/vault.py make: from the gallery. One's own picture not run	
 127	Save the key image: file, drag out, or full screen	part	checks/linux/vault.py make: to a file. Dragging out is not built	file dialogs by a stand-in portal
 140	Any other valid name opens the decoy vault; it looks like a real one	works	checks/linux/vault.py wrong	
 170	Remind me about unsynced passwords (daily at 10:00, once a save is 12 hours old)	part	checks/linux/reminder.py, X11 alone: the rule, the notice, a click; the note it reads is the test's own. Not run by a real systemd timer	the notification service is a stand-in
+182	Steps to add the extension, per browser	part	checks/linux/browser.py: a real Chromium with the packaged extension is answered by the app. The steps themselves are not walked; no Firefox, no Flatpak	
