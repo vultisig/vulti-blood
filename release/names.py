@@ -14,7 +14,10 @@ The release names are the constants of blood/ui_app/core/own_name.blood, and now
             With REPLACES_RELEASED=yes (decision 74, the owner's alone): NAME, ID, HOST from VULTI_APP_NAME, VULTI_BUNDLE_ID, VULTI_HOST_NAME.
   trial     every other build, on every platform, the iPhone included. Derived from the release names, so that a test can never touch an
             installed app's folder or keys: "<NAME> Screens", "<ID>.screens" and what is made of the id (the phone's id, groups and key
-            service too), "….screens.host". TEAM and PICTURED stay."""
+            service too), "….screens.host". TEAM and PICTURED stay.
+            VB_TRIAL=try: the second trial set, for a build a person installs BESIDE the installed app on a real device (the Pixel, a Mac's
+            browsers): "<NAME> Try", "<ID>.try", "….try.host", derived the same way. No other word is taken; a workspace records its word
+            (the file `trial`) and --check holds it to that one."""
 import os, re, subprocess, sys
 from pathlib import Path
 
@@ -36,11 +39,13 @@ def names(platform=None, only=None):
         if k not in n: sys.exit(f"names: own_name.blood does not say {k}")
     release = os.environ.get("VB_KIND", "test") == "release"
     if not release and os.environ.get("VB_OVER_INSTALLED") != "yes":
-        ident = n["ID"] + ".screens"; name = n["NAME"] + " Screens"
+        word = os.environ.get("VB_TRIAL") or "screens"
+        if word not in TRIALS: sys.exit(f"names: VB_TRIAL={word} is no trial set ({' or '.join(TRIALS)})")
+        ident = n["ID"] + "." + word; name = n["NAME"] + " " + word.capitalize()
         # The phone's too: a trial on a phone is another app, with its own id, folder, key service and groups (and needs its own profile).
         if "PHONE_ID" in n: n.update(PHONE_ID=ident, PHONE_GROUP=f"group.{ident}.shared", PHONE_SHARED=ident + ".shared", PHONE_KEYS=ident)
         if not n["HOST"].endswith(".host"): sys.exit("names: HOST does not end in .host")
-        n.update(NAME=name, ID=ident, SHARED=ident + ".shared", SAFARI=ident + ".safari", ACCOUNTS="/Users/Shared/" + name, HOST=n["HOST"][:-5] + ".screens.host")
+        n.update(NAME=name, ID=ident, SHARED=ident + ".shared", SAFARI=ident + ".safari", ACCOUNTS="/Users/Shared/" + name, HOST=n["HOST"][:-5] + "." + word + ".host")
         return n
     n["PICTURED"] = ""
     if not release: return n     # VB_OVER_INSTALLED=yes in a test build: the installed app's names, the lab's team, no store
@@ -63,6 +68,7 @@ def names(platform=None, only=None):
     return n
 
 
+TRIALS = ("screens", "try")
 SIX = ("NAME", "ID", "SHARED", "SAFARI", "ACCOUNTS", "HOST")
 PHONE = ("PHONE_ID", "PHONE_GROUP", "PHONE_SHARED", "PHONE_KEYS")
 
@@ -89,8 +95,15 @@ def check(ws):
         print(f"names: {ws} cannot be read: {e}"); return 2
     if kind not in ("test", "release"): print(f"names: {ws}/kind says {kind!r}"); return 2
     real = dict(re.findall(LINE, TREE.read_text()))
-    saved = {k: os.environ.pop(k, None) for k in ("VB_KIND", "VB_OVER_INSTALLED", "VB_FOR", "REPLACES_RELEASED")}
-    trial = names()     # with nothing in the environment: the derived ones
+    saved = {k: os.environ.pop(k, None) for k in ("VB_KIND", "VB_OVER_INSTALLED", "VB_FOR", "REPLACES_RELEASED", "VB_TRIAL")}
+    # The trial set the workspace was made as (the file `trial`; one made before there were two has none and is "screens"), whatever is set now.
+    word = (ws / "trial").read_text().strip() if (ws / "trial").is_file() else "screens"
+    if word not in TRIALS: print(f"names: {ws}/trial says {word!r}"); return 2
+    every = {}          # with nothing else in the environment: the derived ones, of each trial set
+    for w in TRIALS:
+        os.environ["VB_TRIAL"] = w; every[w] = names()
+    del os.environ["VB_TRIAL"]
+    trial = every[word]
     for k, v in saved.items():
         if v is not None: os.environ[k] = v
     keys = [k for k in SIX + PHONE if k in real]
@@ -105,7 +118,7 @@ def check(ws):
         if kind == "test" and not over_it:
             if v == real[k]: bad.append(f"a test build has the real {k} = {v}" + (" (made with VB_OVER_INSTALLED=yes; the check was not)" if over else ""))
             elif v != trial[k]: bad.append(f"a test build's {k} = {v} is not the derived {trial[k]}")
-        elif v == trial[k]: bad.append(f"a build over the installed app has the trial {k} = {v}" if over_it else f"a release build has the trial {k} = {v}")
+        elif any(v == e[k] for e in every.values()): bad.append(f"a build over the installed app has the trial {k} = {v}" if over_it else f"a release build has the trial {k} = {v}")
         elif over_it and v != real[k]: bad.append(f"a build over the installed app has {k} = {v}, not its {real[k]}")
     for b in bad: print(f"names: {ws}: {b}")
     if over_it and not bad: print(f"names: {ws}: A TEST BUILD UNDER THE INSTALLED APP'S NAMES (VB_OVER_INSTALLED=yes): IT GOES OVER THAT APP'S VAULT AND KEYS")
