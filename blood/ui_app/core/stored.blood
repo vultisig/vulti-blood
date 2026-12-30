@@ -340,7 +340,8 @@ fn newer_in_slot(s: Stored) -> Option<Stored> needs { app.device.Disk } fails { 
     let .Some(blob) = move found else { return .None }
     // As this object left it, or found it: then its share is no later than `s`'s, which only goes up.
     if s.on_disk is .Some(d) { if std.bytes.eq(d.mark, mark_of(blob)) { return .None } }
-    let there = load_from(s.slot, blob, s.name, false)?
+    // One that does not read has no share: it is written over, as the released app does (`newerInSlot`).
+    let there = try { load_from(s.slot, blob, s.name, false)? } catch { app.call.Fault { .. } => return .None }
     // The slot's number is `s`'s own.
     there.slot = 0
     let later = there.epoch()? > s.epoch()? && blob_of_vault(there.vault)? == blob_of_vault(s.vault)?
@@ -525,10 +526,17 @@ pub fn Stored.set_main(s: Stored) needs { app.device.Disk } fails { app.call.Fau
     if new { app.beside.keep_empty_log()? }
 }
 
+/// What lies in the slot of `real`'s decoy. One that is damaged is as none, as everywhere in the released app (`try? load`): the vault does not depend on
+/// it, and its next save makes the decoy anew.
+fn held_decoy(real: Stored) -> Option<Stored> needs { app.device.Disk } {
+    if real.decoy || real.decoy_slot == 0 { return .None }
+    try { load(real.decoy_slot, real.name)? } catch { app.call.Fault { .. } => .None }
+}
+
 /// The decoy vault of `real` as it is stored here, or a new and empty copy of it.
 /// Its vault is `v`, the caller's: end it by `end_keeping_vault`.
 pub fn decoy_of(real: Stored, v: u64) -> Stored needs { app.device.Disk } fails { app.call.Fault } {
-    let held = load(real.decoy_slot, real.name)?
+    let held = held_decoy(real)
     if move held is .Some(h) {
         let d = move h
         if blob_of_vault(d.vault)? == blob_of_vault(v)? {
