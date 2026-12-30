@@ -654,6 +654,7 @@ pub fn App.copy_saved(mut s: App, path: str) {
         s.kept_at.push(path.clone())
     }
     if s.pictures_kept < 255 { s.pictures_kept += 1 }
+    s.picture_error = ""
     s.version += 1
 }
 

@@ -106,6 +106,7 @@ test "a new key that the disk refuses: its picture stays up, both are to be kept
         defer b.end()
         provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.filer.Clerk(b.files), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
             let (w, old) = made()?
+            app.device.Disk.write("panel/folder", std.bytes.of_str("kept"))
             w.s.screen = .Unlocked
             if auto {
                 let k = app.backup.kept(w.s.open.stored)
@@ -136,6 +137,12 @@ test "a new key that the disk refuses: its picture stays up, both are to be kept
                 assert w.s.screen == .KeepBackup && w.s.open.stored.owes_backup() && seen(mut w).contains(app.BOTH_PICTURES) && !seen(mut w).contains("Destroy")
                 assert w.press("Save a backup…") == ""
                 w.settle()
+            } else {
+                // Its folder's backup waits a moment; the old picture is not spoken of before it.
+                assert w.s.screen == .Unlocked && w.s.open.stored.owes_backup() && w.s.came_from == .Renewed && w.s.sharing.auto_at is .Some(_)
+                w.s.sharing.auto_at = .Some(T0)
+                app.work(mut w.s)
+                w.settle()
             }
             assert w.s.error.is_empty() && !w.s.open.stored.owes_backup() && w.s.screen is .Finished { .. } && seen(mut w).contains(app.OLD_PICTURE) && app.layout.everywhere(mut w) == ""
             w.send(.Done)
@@ -164,8 +171,10 @@ test "an automatic folder that refuses the first backup brings its page, and onc
         w.settle()
         assert w.s.sharing.auto_failed && w.s.sheet is .Login { .. } && w.s.screen == .Unlocked
         w.send(.Cancel)
+        // Nothing else is to be done: the window takes a turn for this alone.
+        assert w.s.waits() && w.s.first_backup_due()
         w.settle()
-        assert w.s.screen == .KeepBackup && seen(mut w).contains("Automatic backup failed. Choose the folder again.") && has(seen(mut w), "AXButton Save a backup…")
+        assert !w.s.first_backup_due() && w.s.screen == .KeepBackup && seen(mut w).contains("Automatic backup failed. Choose the folder again.") && has(seen(mut w), "AXButton Save a backup…")
         app.device.Disk.remove("panel/broken")
         assert w.press("Save a backup…") == ""
         w.settle()

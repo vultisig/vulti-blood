@@ -254,5 +254,6 @@ picture alone: a restore asks for a code it does not need~app/screens/restore.bl
 picture alone: the first backup leaves the files out~app/screens/backup.blood~s/ || !read.blobs.is_empty() || read.missing > 0)$/)/~its code and its picture, by the screens
 picture alone: the same file twice is two places~app/screens/way_in.blood~s/if s.kept_at.contains(path) {/if false {/~is saved twice before the app goes on
 picture alone: the old picture is to be destroyed too early~app/screens/way_in.blood~s/s.t(BOTH_PICTURES)/s.t(OLD_PICTURE)/~a new key that the disk refuses
-picture alone: a folder that refuses the first backup brings no page~app/screens/backup.blood~s/if s.sharing.auto_failed { s.screen = .KeepBackup; s.version += 1 }//~refuses the first backup brings its page
+picture alone: a folder that refuses the first backup brings no page~app/screens/backup.blood~s/{ s.sharing.auto_failed } else { s.came_from/{ false } else { s.came_from/~refuses the first backup brings its page
+picture alone: the page of a refused backup waits for something else to do~app/work.blood~s/ || s.first_backup_due() || / || /~refuses the first backup brings its page
 picture alone: an old code refuses the right picture~app/screens/restore.blood~s/^    if picture \&\& (try { !app.backup.needs_code/    if false \&\& (try { !app.backup.needs_code/~a code of an older key came first

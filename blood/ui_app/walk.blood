@@ -127,7 +127,7 @@ pub fn Walk.settle(mut w: Walk) needs { app.device.Disk, app.device.Keys, app.de
     for _ in 0..16 {
         w.draw()
         if w.once { return }
-        if w.s.todo.is_empty() && !w.s.items.report_due && !w.s.quick_due() && !w.s.uses_due() && !w.s.old_waits() && w.s.running.is_empty() && w.s.asks.is_empty() { return }
+        if w.s.todo.is_empty() && !w.s.first_backup_due() && !w.s.items.report_due && !w.s.quick_due() && !w.s.uses_due() && !w.s.old_waits() && w.s.running.is_empty() && w.s.asks.is_empty() { return }
         app.work(mut w.s)
         w.forget_drawn()
         // As the window does after it (`main.window`).
@@ -148,7 +148,7 @@ fn Walk.settle_beside(mut w: Walk) needs { app.device.Disk, app.device.Keys, app
         if now - from > w.longest { w.longest = now - from }
         if now - from >= FELT { w.held = now }
         if w.once || now - began > 60000000000 { return }
-        if w.s.todo.is_empty() && !w.s.items.report_due && !w.s.quick_due() && !w.s.uses_due() && !w.s.old_waits() && w.s.running.is_empty() && w.s.asks.is_empty() { return }
+        if w.s.todo.is_empty() && !w.s.first_backup_due() && !w.s.items.report_due && !w.s.quick_due() && !w.s.uses_due() && !w.s.old_waits() && w.s.running.is_empty() && w.s.asks.is_empty() { return }
         // Nothing but jobs that are out: the window sleeps till one rings.
         if w.s.waits() && !w.s.polls() { try { std.tasks.sleep(std.time.Duration { ns: 1000000 })? } catch { std.tasks.Cancelled { .. } => () } }
         from = std.perf.now_ns()

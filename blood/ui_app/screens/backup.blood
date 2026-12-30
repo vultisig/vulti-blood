@@ -348,13 +348,17 @@ fn App.backed_up(mut s: App, mark: app.backup.Mark) needs { app.device.Disk, key
     s.end_proof()
 }
 
+/// Whether the turn below has something to do. The window takes a turn for it (`App.waits`): a form that is closed leaves nothing else to do.
+pub fn App.first_backup_due(s: App) -> bool {
+    if !s.open.there() || s.screen != .Unlocked || !s.path.is_empty() || s.sheet != .None || s.menu != 0 || !s.error.is_empty() || s.saving() { return false }
+    if s.open.stored.owes_backup() { s.sharing.auto_failed } else { s.came_from == .Renewed }
+}
+
 /// Over a list that nothing lies over: an automatic folder that refused the first backup brings its page; and once there is a backup with a new key, the
 /// person is told what to do with the old picture. Not before.
 pub fn App.first_backup_turn(mut s: App) {
-    if s.screen != .Unlocked || !s.path.is_empty() || s.sheet != .None || s.menu != 0 || !s.error.is_empty() || s.saving() { return }
-    if s.open.stored.owes_backup() {
-        if s.sharing.auto_failed { s.screen = .KeepBackup; s.version += 1 }
-    } else if s.came_from == .Renewed {
+    if !s.first_backup_due() { return }
+    if s.open.stored.owes_backup() { s.screen = .KeepBackup; s.version += 1 } else {
         s.came_from = .None
         s.screen = .Finished { title: s.t("New key checked"), hint: s.t(OLD_PICTURE) }
         s.version += 1
