@@ -132,3 +132,28 @@ test "returning to a phone refreshes formatted labels and cancels outstanding da
         }
     }
 }
+
+test "a desktop without relative text never shows tomorrow as the last sync" {
+    for os in [app.os.Os.Linux, .Windows] {
+        let w = app.words.Words.english()
+        w.os = os
+        assert app.devices.ago(w, 86400, 86399) == "now"
+        w.language = "de"
+        assert app.devices.ago(w, 86400, 86399) == "1970-01-01"
+        assert app.devices.ago(w, std.u64.MAX, 0) == "1970-01-01"
+        assert app.devices.ago(w, 86399, 86400) == "1970-01-01"
+        let asked = std.sync.Shared.new_mutex<Vec<str>>([])
+        defer std.sync.Shared.release_mutex<Vec<str>>(move asked)
+        w.book = app.dates.open()
+        defer app.dates.close(w.book)
+        provide { Says(asked, true) } {
+            assert app.devices.ago(w, 172800, 86398) == "1970-01-01" && app.dates.tell(w.book, 86398)
+            assert app.devices.ago(w, 172800, 86399) == "1970-01-01" && !app.dates.wants(w.book)
+            assert app.devices.ago(w, 172800, 86400) == "1970-01-02" && app.dates.tell(w.book, 86400)
+        }
+        provide { Says(asked, false) } {
+            assert app.devices.ago(w, 6000, 6060) == "1970-01-01" && app.dates.tell(w.book, 6060)
+            assert app.devices.ago(w, 6000, 6060) == "vor 60 s"
+        }
+    }
+}
