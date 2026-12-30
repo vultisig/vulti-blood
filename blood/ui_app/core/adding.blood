@@ -740,12 +740,17 @@ fn Adding.take_piece(mut a: Adding, m: app.link.In, from: u8) fails { app.call.F
 
 fn Adding.new_records(mut a: Adding, m: app.link.In, now: u64) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if m.t() == "log" {
-        a.parts.push(m.bytes("delta")?)
         let of = if m.has("of") { m.num("of")? } else { 0 }
-        if of > 1 && a.parts.len() <= of { a.received = .Some((a.parts.len(), of)) }
+        // Older peers omit the total. A declared total must stay consistent.
+        if a.received is .Some(n) {
+            if of != n.1 || n.0 >= of { fail say("Incomplete vault transfer") }
+        } else if of != 0 && !a.parts.is_empty() { fail say("Incomplete vault transfer") }
+        a.parts.push(m.bytes("delta")?)
+        if of > 0 { a.received = .Some((a.parts.len(), of)) }
         return
     }
     want(m, "vault")?
+    if a.received is .Some(n) { if n.0 != n.1 { fail say("Incomplete vault transfer") } }
     let v = app.stored.vault_from(m.bytes("vault")?)?
     let decoy: u64 = 0
     defer app.call.end(decoy)
@@ -781,8 +786,9 @@ fn Adding.keep_new(mut a: Adding, v: u64, decoy: u64) needs { app.device.Disk, k
     a.stored.share = std.mem.replace(mut a.share, 0)
     a.stored.log = app.call.made(|mut out| mac.log.vb_mac_vault_log_new(mut out))?
     for p in a.parts {
-        // A part that does not go in is left out: the next link brings what is missing.
-        try { let _ = app.call.checked(256, |mut out| mac.log.vb_mac_vault_log_apply(a.stored.log, a.stored.vault, p, mut out))? } catch { app.call.Fault { .. } => () }
+        // An importing host waits for saved before committing. Never acknowledge
+        // a record set that did not apply completely on the new device.
+        let _ = app.call.checked(256, |mut out| mac.log.vb_mac_vault_log_apply(a.stored.log, a.stored.vault, p, mut out))?
     }
     a.parts = []
     for j in a.joined { if j.0 != a.me && j.1 != app.setup.FALLBACK { a.stored.call_it(j.0, j.1) } }

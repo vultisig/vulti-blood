@@ -1,0 +1,25 @@
+namespace app.adding
+
+test "pairing rejects incomplete or invalid records before saving" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.backup_tests.stage()?
+        defer t.end()
+        let disk = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+        defer std.sync.Shared.release_mutex<app.device.Files>(move disk)
+        provide { app.device.Memory(disk), app.link.Wire(t.f, "Phone") } {
+            let a = none()
+            defer a.end()
+            let first = app.link.read(b"{\"t\":\"log\",\"delta\":\"eA==\",\"of\":2}")?
+            let wrong = app.link.read(b"{\"t\":\"log\",\"delta\":\"eA==\",\"of\":3}")?
+            let last = app.link.read(b"{\"t\":\"vault\"}")?
+            a.new_records(first, 1)?
+            assert (try a.new_records(wrong, 2)) is .Err(_)
+            assert (try a.new_records(last, 3)) is .Err(_)
+            a.new_records(first, 4)?
+            assert (try a.new_records(first, 5)) is .Err(_)
+            let v = app.stored.vault_from(app.stored.blob_of_vault(t.w.s.open.stored.vault)?)?
+            assert (try a.keep_new(v, 0)) is .Err(_)
+            assert !a.committed && !app.stored.has_main() && app.device.Disk.names("slots").is_empty()
+        }
+    } catch { e => { std.sys.Stdio.eprintln(e.why); assert false } } }
+}

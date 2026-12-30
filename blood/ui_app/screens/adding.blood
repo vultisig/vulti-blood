@@ -220,7 +220,18 @@ fn App.finish_left(mut s: App) needs { app.device.Disk, app.device.Keys, app.lin
 }
 
 fn App.add_failed(mut s: App, e: app.call.Fault) needs { app.link.Link } {
-    let why = s.t(s.said(e))
+    let step = s.sharing.adding.step
+    let why = if e.why == "decryption failed" {
+        let stage = match step {
+            .Finish | .Confirmed | .Assigned => "Pairing interrupted during device confirmation"
+            .Roster | .Peer => "Pairing interrupted during device verification"
+            .Making | .Dealings | .Pieces => "Pairing interrupted during key exchange"
+            .Records => "Vault transfer interrupted"
+            .Last | .NewSaves | .OtherSaves => "Pairing confirmation interrupted. Check both devices"
+            _ => "Pairing interrupted"
+        }
+        s.t(stage)
+    } else { s.t(s.said(e)) }
     // An open vault goes on, unless this device has its new share: what is open is from before it.
     let open = s.open.there() && !s.sharing.adding.committed
     s.sharing.adding.fail_with("could not go on")
