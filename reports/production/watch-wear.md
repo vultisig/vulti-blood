@@ -11,10 +11,10 @@
 | Features | **all of 26.9**: its program is untouched | the released app, rebuilt from `fd40ba83`, one library exchanged |
 | Core against the Rust | arm64-v8a: nothing differs. **armeabi-v7a: not built**, the compiler has no such target yet | "On 0.0.27" below; `../wear/linux.md` |
 | Speed | 17 of the watch's 22 calls at or under the Rust, in instructions; all together 0.47. Over: `deviceId`, `epoch`, `splitQr`, `newPqIdentitySeed`, and `packSummary` when it is a process's first. **No time from a watch** | below |
-| Size | library 1,403,328 bytes against 6,405,728; the app for one arm64 watch 4,121,108 against 9,135,582 | built here |
+| Size | library 1,403,328 bytes against 6,405,728; the app for one arm64 watch 4,138,557 against 9,135,582, both signed | built here |
 | Upgrade and back | 0.0.25, on one emulator, over one another: 26.6 Rust, 26.9 Blood, 26.9 Rust, 26.6 Blood. The identity's file stayed the same and opened each time (the app opens its Bluetooth service only then). A share's bytes, read and written by Blood as by the Rust of the pin and of 26.9. **Not: a watch that already helps a vault, upgraded over itself** (no phone there) | emulator; the recorded calls |
 | Pairs and syncs with a released device | the engine's co-signer and watch tests of 26.9 with both cores asked; a released phone whose watch already helps takes the Blood watch app beside it and lets the first go (below); a Rust phone with a Blood watch at the core's interface. **Not over Bluetooth** | below |
-| Secrets | nothing found in the core's memory after the watch's calls; nothing unexplained in the instructions they run (both below, arm64, with what they do not see). The layer in C gives back no block and keeps no buffer unwiped (0.0.25: 2,373 blocks over 1,653 calls; both broken copies caught). The Kotlin's own copies are as in the released app | Linux |
+| Secrets | nothing found in the core's memory after the watch's calls; nothing unexplained in the instructions they run (both below, arm64, with what they do not see). The layer in C gives back no block and keeps no buffer unwiped (`checks/wear/wiped.sh`: 2,373 blocks over 1,653 calls; both broken copies caught). The Kotlin's own copies are as in the released app | Linux |
 | No test door | the library exports the 701 names of the app's Kotlin and nothing else (held against it at each build). The preview is another package | `wear/lib.sh` |
 | Look | the app: the released one. Blood screens: below | |
 | Massive testing, real hardware | **none on hardware** | `../wear/watch-entry.md` |
@@ -33,7 +33,16 @@
 
 ## Memory (`checks/wear/residue.sh`)
 
-The Mac's search (`mac/blood-ffi/residue_*.c`) on arm64 for the parts the watch calls: key shares, pairing and sessions, co-signing. Each first shows that it finds the secrets while they are there. **After everything has ended: nothing**, on 0.0.25 (key) and 0.0.27 (all three: 17, 40 and 21 looks). A core whose `cover_stack` does nothing is caught: a share's root, twice on the stack. The search sees the core, not Java's copies and not registers.
+The Mac's search (`mac/blood-ffi/residue_*.c`) for the parts the watch calls: key shares, pairing and sessions, co-signing. **As it was, it could miss what a call leaves on the stack:** it opens a file on that same stack before it looks. It said "nothing" of a core that leaves a share there. `checks/wear/apart.py` runs each call on a stack of its own and keeps the registers as the call left them; the programs and the core are unchanged.
+
+| 0.0.27 | On the stack after any call | Anywhere once all has ended |
+|---|---|---|
+| x86-64: key, pairing, co-signing | nothing | nothing |
+| arm64: key, pairing, co-signing | nothing | nothing |
+| a core without the wipe in `of_key`, both machines | the share's x and k: caught | |
+| a core whose `cover_stack` does nothing, arm64 | | a share's root: caught |
+
+**Not covered: registers.** Pieces of 8 bytes of a secret stay in some after `enrollPart`, `openEnrollPart`, `newPqIdentitySeed` and, on arm64, `KeyShare.fromBytes`, until other code uses them. Nothing here wipes registers. The Rust was not measured. Nor does the search see Java's copies.
 
 ## Constant time (`checks/wear/ct/run.sh`)
 
@@ -102,5 +111,5 @@ Small: a title with a line break or another control character shows Ready in the
 
 1. armeabi-v7a, when the targets session has a first program running.
 2. A real watch: `../wear/watch-entry.md`.
-3. The four small calls over the Rust: `deviceId` and `epoch` wipe the stack, 3,600 instructions, for a number that is no secret; the others are 1,000 apart.
-4. On 0.0.27 still: the upgrade in the emulator, the wipes of the layer in C.
+3. The small calls over the Rust. `deviceId` and `epoch` **stay over it, on purpose**: the library lends an object by moving it over the stack whole, so without the wipe, 3,600 instructions, the share's x and k are left there (measured, above). `splitQr` and `newPqIdentitySeed` are 1,000 over.
+4. On 0.0.27 still: the upgrade in the emulator (running).
