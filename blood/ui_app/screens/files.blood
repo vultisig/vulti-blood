@@ -115,7 +115,7 @@ fn file_peek(s: App, mut v: ui.View<Msg>, f: vault.entry.FileRef, c: app.look.In
 
 fn preview_hint(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let hint = if s.words.os.phone() {
-        let inset: f32 = if s.words.os == .Ios { 40.0 } else { 20.0 }
+        let inset: f32 = 2.0 * s.words.os.pad()
         let room = std.num.max(1.0, s.column() - inset)
         app.look.fit(mut v, s.t("Open"), app.look.font(10.0, ui.FACE_REGULAR), room)
     } else { s.t("Click to open") }

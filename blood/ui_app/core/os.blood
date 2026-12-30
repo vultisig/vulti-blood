@@ -24,6 +24,9 @@ pub fn Os.desktop(o: Os) -> bool { o == .Linux || o == .Windows }
 /// caller draws where a pointer presses it. The screens ask this, and write neither number.
 pub fn Os.target(o: Os, pointer: f32) -> f32 { match o { .Ios => 44.0, .Android => 48.0, _ => pointer } }
 
+/// The room at each side of a list's row or a page's column: an iPhone's grouped lists stand 20 points in, every other system's 10.
+pub fn Os.pad(o: Os) -> f32 { if o == .Ios { 20.0 } else { 10.0 } }
+
 /// The Linux Camera portal provides a stream, without a settings page.
 pub fn Os.camera_settings(o: Os) -> bool { o != .Linux }
 

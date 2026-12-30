@@ -4,3 +4,13 @@ test "a finger's target is 44 points on an iPhone, 48 on Android, and the caller
     assert app.os.Os.Ios.target(16.0) == 44.0 && app.os.Os.Android.target(16.0) == 48.0
     for o in [app.os.Os.Mac, app.os.Os.Linux, app.os.Os.Windows] { assert o.target(16.0) == 16.0 && o.target(36.0) == 36.0 }
 }
+
+test "an iPhone's rows stand 20 points in and every other system's 10, and the sums the screens make of it are what they wrote before" {
+    for o in app.os_names.ALL {
+        let ios = o == app.os.Os.Ios
+        assert o.pad() == (if ios { 20.0 } else { 10.0 })
+        assert 2.0 * o.pad() == (if ios { 40.0 } else { 20.0 })
+        assert 40.0 + 2.0 * o.pad() == (if ios { 80.0 } else { 60.0 })
+        assert 48.0 + 2.0 * o.pad() == (if ios { 88.0 } else { 68.0 })
+    }
+}

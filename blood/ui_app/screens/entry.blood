@@ -254,7 +254,7 @@ fn draw_detail(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
         app.look.section(mut v, "last", "", c) { mut v =>
             let retire = e.retired_at == 0 && e.passkey.is_none()
             if s.words.os.phone() {
-                let room = s.column() - (if s.words.os == .Ios { 40.0 } else { 20.0 })
+                let room = s.column() - 2.0 * s.words.os.pad()
                 phone_detail_end(mut v, room, std.num.max(PLAIN_ROW, s.detail_touch()), retire, s.t("Retire"), s.t("Delete"), c)
             } else {
                 v.row("end", ui.Box { h: .Fixed { pt: PLAIN_ROW }, gap: 16.0, align: .Center }) { mut v =>
@@ -669,7 +669,7 @@ fn login_rows(s: App, mut v: ui.View<Msg>, editing: bool, c: app.look.Ink) {
 /// The selected value has the same sign in the editor and on a saved login.
 fn label_picker(s: App, mut v: ui.View<Msg>, key: str, label: str, c: app.look.Ink, width: f32) {
     let title = s.t("Label")
-    let insets = if app.this_os.OS == .Ios { 40.0f32 } else { 20.0f32 }
+    let insets = 2.0f32 * app.this_os.OS.pad()
     let room = width - insets - v.measure_text(title, app.look.font(app.look.BODY, ui.FACE_REGULAR)) - 8.0
     v.row(key, ui.Box { h: .Fixed { pt: VALUE_ROW }, align: .Center }) { mut v =>
         pop_up(s, mut v, "pick", title, app.listing.label_name(label, list_model.LABEL, s.words), c, .Menu { which: MENU_LABEL }, label_symbol(label), std.num.max(room, 1.0))

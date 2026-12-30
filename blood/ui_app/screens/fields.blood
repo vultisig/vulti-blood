@@ -189,7 +189,7 @@ fn name_field(s: App, mut v: ui.View<Msg>, label: str, c: app.look.Ink) {
     v.row("named", ui.Box { h: .Fixed { pt: high }, gap: 8.0, align: .Center }) { mut v =>
         if touch > 0.0 {
             // Reserve at least half the row after the sheet, section and gap.
-            let insets: f32 = if s.words.os == .Ios { 80.0 } else { 60.0 }
+            let insets: f32 = 40.0 + 2.0 * s.words.os.pad()
             let room = std.num.max(1.0, (s.sheet_wide() - insets - 8.0) * 0.5)
             let shown = app.look.fit(mut v, label, app.look.font(app.look.BODY, ui.FACE_REGULAR), room)
             row_name(mut v, shown, c)

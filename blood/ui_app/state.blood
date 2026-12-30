@@ -748,7 +748,7 @@ fn App.iphone_list(s: App) -> bool { s.words.os == .Ios && s.bottom_search() }
 fn App.search_high(s: App) -> f32 { if s.iphone_list() { 48.0 } else if s.bottom_search() { 52.0 } else { 0.0 } }
 fn App.list_lead(s: App) -> f32 { if s.iphone_list() { 38.0 } else { ASIDE } }
 fn App.pill_gap(s: App) -> f32 { if s.iphone_list() { 35.0 } else { GAP } }
-fn App.list_pad(s: App) -> f32 { if s.words.os == .Ios { 20.0 } else { 10.0 } }
+fn App.list_pad(s: App) -> f32 { s.words.os.pad() }
 fn App.tile_edge(s: App) -> f32 { if s.iphone_list() { 20.0 } else { 0.0 } }
 
 /// How many letter tiles stand beside one another.

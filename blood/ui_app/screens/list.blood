@@ -465,14 +465,14 @@ fn pressed_row(mut v: ui.View<Msg>, i: u64, of_list: bool, said: str, help: str,
         let round = ui.CornerRadii { tl: up, tr: up, br: down, bl: down }
         if e.boxed {
             v.rect("bg", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), corners: .Squircle, radii: .Some(round) }), w: .Fill, h: .Fill })
-            if !e.last { v.col("rule", ui.Box { h: .Fill, justify: .End, pad: ui.Insets.xy(if app.this_os.OS == .Ios { 20.0 } else { 10.0 }, 0.0) }) { mut v => v.rect("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.rule) }), h: .Fixed { pt: 1.0 } }) } }
+            if !e.last { v.col("rule", ui.Box { h: .Fill, justify: .End, pad: ui.Insets.xy(app.this_os.OS.pad(), 0.0) }) { mut v => v.rect("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.rule) }), h: .Fixed { pt: 1.0 } }) } }
         }
         let st = v.style(ui.Style { corners: if e.boxed { .Squircle } else { .Rounded }, radii: .Some(round), bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(app.look.row_press(c)) })
         v.button_box(list_press(os, of), said, .Fill, .Fill, st, move msg)
         v.describe_help(help)
         if of_list { for (key, to) in KEYS { v.on_key(key, ui.Mods {}, .Row { from: i, to }) } }
         if of is .Some(x) { row_commands(mut v, os, x, 60.0, 160.0) }
-        v.row("face", ui.Box { h: if e.boxed { .Fixed { pt: h } } else { .Fill }, gap: 8.0, align: .Center, pad: ui.Insets.xy(if e.boxed && app.this_os.OS != .Ios { 10.0 } else { 20.0 }, 0.0) }) { mut v =>
+        v.row("face", ui.Box { h: if e.boxed { .Fixed { pt: h } } else { .Fill }, gap: 8.0, align: .Center, pad: ui.Insets.xy(if e.boxed { app.this_os.OS.pad() } else { 20.0 }, 0.0) }) { mut v =>
             body(mut v)
             if e.boxed { app.look.go(mut v, c) }
         }
