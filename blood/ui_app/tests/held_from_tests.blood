@@ -35,12 +35,12 @@ test "an edit of a login that is not shared, which the vault would take at once 
         let e = eve_joined(mut t, move k5)
         let ant = app.share_tests.id_of(t, "ant.example")
         let before = all_of(t)
-        let label = edit(t, ant, T0 + 50, |mut x| { x.password = ""; x.keeps_password = true; x.label = "Hers" })
+        let label = edit(t, ant, T0 + 50, |mut x| { x.password = "Test-1!not known"; x.changes = ["label"]; x.label = "Hers" })
         let both = edit(t, ant, T0 + 51, |mut x| { x.label = "Hers" })
         let same = edit(t, ant, T0 + 52, |mut _x| { })
-        let empty = edit(t, ant, T0 + 53, |mut x| { x.password = ""; x.keeps_password = true })
+        let nothing = edit(t, ant, T0 + 53, |mut x| { x.password = "Test-1!not known"; x.changes = ["notes"] })
         let at: u64 = 110
-        for save in [label.clone(), both.clone(), same.clone(), empty.clone()] {
+        for save in [label.clone(), both.clone(), same.clone(), nothing.clone()] {
             assert !save.is_empty()
             assert app.share_host_tests.again(mut t, mut e, at, [save.clone()]) == ""
             assert t.w.s.open.contents.pending.is_empty()
@@ -50,7 +50,7 @@ test "an edit of a login that is not shared, which the vault would take at once 
         assert app.share_host_tests.events(t, "saves_held", "Eve's phone") == 0 && app.share_host_tests.events(t, "saves_taken", "Eve's phone") == 0
         // One that does wait still does, beside one that does not; and once it is settled it is not told again.
         let real = edit(t, ant, T0 + 60, |mut x| { x.password = "Test-1!hers" })
-        assert app.share_host_tests.again(mut t, mut e, 160, [label.clone(), real.clone(), empty.clone()]) == ""
+        assert app.share_host_tests.again(mut t, mut e, 160, [label.clone(), real.clone(), nothing.clone()]) == ""
         assert t.w.s.open.contents.pending.len() == 1 && all_of(t) == before && app.share_host_tests.events(t, "saves_held", "Eve's phone") == 1
         app.share_host_tests.settled(mut t, 170, .Reject)
         assert app.share_host_tests.again(mut t, mut e, 180, [real]) == "" && t.w.s.open.contents.pending.is_empty() && app.share_host_tests.events(t, "saves_held", "Eve's phone") == 1

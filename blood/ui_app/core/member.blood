@@ -120,7 +120,9 @@ pub fn queued() -> Vec<Queued> needs { app.device.Disk } {
 /// ours goes no more, and stays here (`.mine`) until a package has it (`arrived`); anything else goes.
 pub fn delivered(names: [str]) needs { app.device.Disk } {
     for n in names {
-        let stays = app.device.Disk.read("$DIR/inbox/$n.mine").is_some() && app.device.Disk.write("$DIR/inbox/$n.sent", [])
+        let stays = app.device.Disk.read("$DIR/inbox/$n.mine").is_some()
+        // The disk cannot say that it went: it goes again, and nothing of it is lost here. Sent twice it is one.
+        if stays && !app.device.Disk.write("$DIR/inbox/$n.sent", []) { continue }
         for end in ["bin", "note", "meta", "notes"] { if !(stays && end == "note") { app.device.Disk.remove("$DIR/inbox/$n.$end") } }
         if !stays { app.device.Disk.remove("$DIR/inbox/$n.mine") }
     }
