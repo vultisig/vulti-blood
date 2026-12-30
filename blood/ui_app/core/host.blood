@@ -87,6 +87,7 @@ pub fn Said.yes(s: Said) -> bool { s is .Yes }
 pub fn Said.text(s: Said) -> str { if s is .Text { text } { text.clone() } else { "" } }
 
 pub service Host {
+    fn pairing_display(_on: bool) {}
     /// Something that waits, for a person or for the system. Its number; 0: it could not be asked.
     fn start(move job: ui_shell.jobs.Job) -> u64;
     /// The answer once it is there, and once. Does not wait.
@@ -112,7 +113,7 @@ pub fn plain(move a: ui_shell.jobs.Answer) {
         .Photos { photos } => { let p = move photos; for f in mut p.files { f.zeroize() } }
         .Read { read } => { let r = move read; r.wipe() }
         .Allowed { .. } | .Camera { .. } => ()
-        .Yes | .No | .Unknown | .Cancelled | .Failed | .TooLarge { .. } | .Saved { .. } | .Folder { .. } | .Text { .. } => ()
+        .Yes | .No | .Unknown | .Cancelled | .Failed | .TooLarge { .. } | .Saved { .. } | .CheckedSave { .. } | .Folder { .. } | .Text { .. } => ()
     }
 }
 
@@ -326,7 +327,7 @@ fn by_itself(root: str, move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer nee
         .Save { name, bytes } => {
             let b = move bytes
             defer b.zeroize()
-            match app.filer.save_as(root, name, b) { .File { path, .. } => .Saved { path: path.clone() }, .Cancelled => .Cancelled, .Failed => .Failed }
+            match app.filer.save_as(root, name, b) { .File { path, .. } => ui_shell.jobs.saved(name,path,b), .Cancelled => .Cancelled, .Failed => .Failed }
         }
         .Trash { path } => yes(app.filer.trash(root, path))
         .Folder { .. } => match move app.filer.folder(root) { .Some(b) => .Folder { path: "$root/kept", bookmark: move b }, .None => .Failed }

@@ -4,7 +4,12 @@
 namespace app.device
 
 /// The app's folder. A name is `slots/<tag>`, `main/vault.bin` and the like.
+@derive(Copy, Eq) pub struct VaultInfo { active: u8 = 0, other: u8 = 0, pending: bool = false }
+@derive(Copy, Eq) pub enum VaultAction { Status, Begin { colour: u8 }, Finish, Cancel, Switch }
+
 pub service Disk {
+    /// Supported by the app only. Extensions always keep their original binding.
+    fn vaults(_action: VaultAction) -> Option<VaultInfo> { .None }
     fn read(name: str) -> Option<Vec<u8>>;
     /// Outer None is an I/O failure. Only a confirmed missing file is Some(None).
     fn checked_read(name: str) -> Option<Option<Vec<u8>>>;

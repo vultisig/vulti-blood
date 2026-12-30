@@ -188,7 +188,7 @@ test "desktop Note More returns Escape to the editor with its selection" {
                 w.scene.input_with(mut w.s, .Focus { id: source }, app.draw, app.walk.on)
                 key(mut w, k, false, false)
                 w.draw()
-                assert w.s.menu == app.MENU_NOTE && w.scene.focused() == menu.child("move")
+                assert w.s.menu == app.MENU_NOTE && w.scene.focused() == menu.child("move").child("do")
                 let old = w.s.list_turn
                 key(mut w, .End, false, false)
                 w.draw()

@@ -43,3 +43,50 @@ test "desktop Settings dims the list while other sheets keep an opaque backdrop"
         }
     }
 }
+
+test "Settings keeps the main choices visible and platform-specific tools on their own pages" {
+    for os in [app.os.Os.Mac, .Linux, .Windows, .Ios, .Android] {
+        let s = App.new(app.words.Words.english())
+        s.words.os = os
+        s.screen = .Unlocked
+        s.path = [.Settings]
+        let w = app.walk.Walk.new(move s, "")
+        w.resize(if os.phone() { 320.0 } else { 500.0 }, 652.0)
+        let agent = false
+        let source = false
+        for n in w.tree() {
+            if n.text == "SSH agent" { agent = true }
+            if n.text == "Source" { source = true; assert n.y >= 0.0 && n.y + n.h <= 652.0 }
+            assert n.text != "Delete vault" && n.text != "Add device"
+        }
+        assert agent == os.agent() && source && w.outside().is_empty()
+        assert w.press("AutoFill") == "" && w.s.path.len() == 2
+        assert w.press("Back") == "" && w.s.path == [app.Page.Settings]
+        assert w.press("Done") == "" && w.s.path.is_empty()
+    }
+}
+
+test "Settings values leave room before the chevron even when the vault name is truncated" {
+    for width in [400.0f32, 470.0] {
+        for name in ["test", "This vault name is too long to fit in the remaining space"] {
+            let s = App.new(app.words.Words.english())
+            s.words.os = .Mac
+            s.screen = .Unlocked
+            s.path = [.Settings]
+            s.open.stored.name = name.clone()
+            s.w = width
+            s.h = 652.0
+            s.tall = 652.0
+            let scene = ui.Scene.open<Msg>(4096, width, s.h)
+            let sh = ui.FakeShell {}
+            let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_settings_targets)
+            let rows = ui.key("over").child(s.page_key()).child("vault").child("rows")
+            for key in ["Devices and activity", "share"] {
+                let face = rows.child(key).child("face")
+                let value = scene.rect_of(face.child("value")) ?? ui.Rect.zero()
+                let arrow = scene.rect_of(face.child("go")) ?? ui.Rect.zero()
+                assert value.w > 0.0 && arrow.x - (value.x + value.w) >= 9.9
+            }
+        }
+    }
+}

@@ -13,7 +13,7 @@ cp "$core"/offline*.blood "$d/"
 grep -Fq '\nlight\n\nscript' "$here/../phone_walk.blood"
 cat >"$d/phone_tests.blood" <<'BLOOD'
 namespace app
-struct Mode { scripted: bool }
+struct Mode { scripted: bool, way: Vec<u8> = [] }
 fn probe() -> bool needs { app.link.Link } {
     assert app.link.Link.name() == "This device"
     if !app.link.Link.send("test", true, 1, [4, 5, 6]) { return false }
@@ -22,8 +22,18 @@ fn probe() -> bool needs { app.link.Link } {
 }
 fn route(k: Mode, folder: str) -> bool needs { std.sys.Fs, std.os.Libc } {
 BLOOD
-sed -n '/^                let flags = if k.scripted {/,/^                }$/p' "$here/../entry.blood" |
-    sed 's/turn(mut d, h, ev, text, still, bell, notices)/probe()/g' >>"$d/phone_tests.blood"
+# Preserve all three dispatch conditions. The fixture has no live Road.
+# Fail if it tries the network, or if extraction no longer sees Real.
+awk '
+    /^                let flags = if k.scripted {/ { emit=1 }
+    emit && /^                } else if !k.way.is_empty\(\) {/ { print; real=1; next }
+    real && /provide .*app.link.Real\(/ { found=1 }
+    real && /^                } else {/ { print "                    { assert false; false }"; real=0 }
+    emit && !real { print }
+    emit && /^                }$/ { emit=0 }
+    END { if (!found || real) exit 1 }
+' "$here/../entry.blood" >"$d/dispatch.txt"
+sed 's/turn(mut d, h, ev, text, still, bell, notices)/probe()/g' "$d/dispatch.txt" >>"$d/phone_tests.blood"
 cat >>"$d/phone_tests.blood" <<'BLOOD'
     flags
 }

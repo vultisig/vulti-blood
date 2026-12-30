@@ -1,15 +1,5 @@
 namespace app
 
-// The code screen can be held up to another device. Never extend the
-// display timeout for ordinary unlocked content or an emergency key.
-fn transfer_screen(screen: Screen) -> bool {
-    match screen {
-        .Hosting | .Sharing { screen: .SetupCode { .. } } | .Sharing { screen: .AddCode } |
-        .Sharing { screen: .ShareCode } | .System { screen: .KeyCode } => true
-        _ => false
-    }
-}
-
 extern service DisplayKit {
     fn reduce_transparency() -> bool = "UIAccessibilityIsReduceTransparencyEnabled"
     @objc("isIdleTimerDisabled") fn disabled(app: LinkObject) -> bool

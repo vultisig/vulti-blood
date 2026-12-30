@@ -38,6 +38,7 @@ fn wrong() -> Vec<str> needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, p
         if w.s.path.len() > 1 { out.push("a page of Settings: Escape does nothing") }
         // An alert over the sheet: it alone is told, Tab goes round in it, Return deletes nothing, Escape leaves the sheet there.
         w.s.path = [.Settings]; w.draw()
+        assert w.press("Devices and activity") == ""
         for x in [w.press("Delete vault")] { if !x.is_empty() { out.push("Delete vault: $x") } }
         w.settle()
         if boxes(mut w) != ["Delete vault"] { out.push("the alert: dialogs ${std.text.join(boxes(mut w), ", ")}") }
@@ -47,7 +48,7 @@ fn wrong() -> Vec<str> needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, p
         key(mut w, .Enter)
         if w.s.sheet == .None { out.push("the alert: Return did something") }
         key(mut w, .Escape)
-        if w.s.sheet != .None || w.s.path.len() != 1 { out.push("the alert: Escape closes it and nothing else") }
+        if w.s.sheet != .None || w.s.path.len() != 2 { out.push("the alert: Escape closes it and nothing else") }
         w.s.path = [.Settings, .Sharing { page: .Backup }]; w.s.sheet = .Sharing { sheet: .AskCsv }; w.draw()
         key(mut w, .Enter)
         if w.s.sheet == .None || !w.s.todo.is_empty() { out.push("Export every password: Return does it") }

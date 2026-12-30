@@ -136,6 +136,30 @@ fn export_file(q: Queue, ticket: u64, root: str, move job: ui_shell.jobs.Job) ne
     else if !path.is_empty() { let _ = app.save_stage.clear(root) }
 }
 
+// Vision can miss even the unmodified square PNG that Save to Files writes.
+// Try Vulti's existing PNG reader for that geometry on the media worker.
+// Screenshots, photos and other formats continue to use the system reader.
+fn exported_code(image: [u8]) -> Option<Vec<u8>> {
+    if image.len() < 24 || image.len() > 2 * 1024 * 1024 || !std.bytes.eq(image[0..8], b"\x89PNG\r\n\x1a\n") { return .None }
+    if !std.bytes.eq(image[12..16], b"IHDR") || !std.bytes.eq(image[16..20],image[20..24]) || image[16] != 0 || image[17] != 0 { return .None }
+    // Code.pixels(8) adds eight modules to the 21, 25, …, 177 symbol.
+    let side = image[18].to_u64()*256+image[19].to_u64()
+    if side < 232 || side > 1480 || (side-232)%32 != 0 { return .None }
+    let text = provide { app.device.Png } { app.device.Pictures.code_in(image) } ?? return .None
+    defer std.text.zeroize(mut text)
+    .Some(std.bytes.of_str(text))
+}
+
+fn decode(move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer needs { ui_shell.jobs.Decoder } {
+    if job is .Code { image } {
+        if exported_code(image) is .Some(bytes) {
+            app.host.spent(move job)
+            return .Bytes { bytes: move bytes }
+        }
+    }
+    ui_shell.jobs.Decoder.run(move job)
+}
+
 fn work(move q: Queue) needs { ui_shell.jobs.Decoder, std.sys.Fs, std.os.Libc } {
     loop {
         let next: Option<Request> = .None
@@ -147,7 +171,7 @@ fn work(move q: Queue) needs { ui_shell.jobs.Decoder, std.sys.Fs, std.os.Libc } 
             export_file(q, ticket, export_root, move job)
             continue
         }
-        let answer = move ui_shell.jobs.Decoder.run(move job)
+        let answer = move decode(move job)
         if deliver(q, ticket, move answer) { ui_shell.bell.ring(q.bell) }
     }
     release(move q)

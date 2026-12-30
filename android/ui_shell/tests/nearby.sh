@@ -8,7 +8,15 @@ trap 'rm -rf "$d"' EXIT
 cd "$d"
 sed -n '/^import java\./p; /^final class Nearby {/,/Android owns the pipe/ { /Android owns the pipe/!p; }' "$src" > Test.java
 cat >>Test.java <<'JAVA'
-    static void drained() throws Exception { resolver.submit(() -> {}).get(10, TimeUnit.SECONDS); }
+    static void drained() throws Exception {
+        CountDownLatch barrier = new CountDownLatch(RESOLVERS);
+        for (int i = 0; i < RESOLVERS; ++i) resolver.execute(() -> {
+            barrier.countDown();
+            try { barrier.await(10, TimeUnit.SECONDS); }
+            catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        });
+        assert barrier.await(10, TimeUnit.SECONDS);
+    }
     static void stop() { resolver.shutdownNow(); }
 }
 class Build { static class VERSION { static int SDK_INT; } }
@@ -56,13 +64,13 @@ class NsdManager {
     }
     DiscoveryListener listener;
     final java.util.concurrent.LinkedBlockingQueue<Object> calls = new java.util.concurrent.LinkedBlockingQueue<>();
-    int removed;
+    java.util.concurrent.atomic.AtomicInteger removed = new java.util.concurrent.atomic.AtomicInteger();
     void registerService(NsdServiceInfo s, int p, RegistrationListener l) {}
     void unregisterService(RegistrationListener l) {}
     void discoverServices(String k, int p, DiscoveryListener l) { listener = l; }
     void stopServiceDiscovery(DiscoveryListener l) {}
     void registerServiceInfoCallback(NsdServiceInfo s, java.util.concurrent.Executor executor, ServiceInfoCallback l) { calls.add(l); }
-    void unregisterServiceInfoCallback(ServiceInfoCallback l) { removed++; }
+    void unregisterServiceInfoCallback(ServiceInfoCallback l) { removed.incrementAndGet(); }
     void resolveService(NsdServiceInfo s, ResolveListener l) { calls.add(l); }
     Object take() throws Exception {
         Object call = calls.poll(10, TimeUnit.SECONDS);
@@ -81,6 +89,21 @@ class Test {
         NsdManager n = context.nsd;
         long h = Nearby.look(context, "_test._tcp");
         NsdServiceInfo i = new NsdServiceInfo();
+        if (api >= 34) {
+            NsdServiceInfo stale = new NsdServiceInfo();
+            stale.name = "stale";
+            n.listener.onServiceFound(stale);
+            Object first = n.take();
+            n.listener.onServiceFound(i);
+            Object second = n.calls.poll(2, TimeUnit.SECONDS);
+            assert second != null;
+            success(second, i);
+            assert Nearby.next(h)[0] == 2;
+            ((NsdManager.ServiceInfoCallback) first).onServiceLost();
+            Nearby.drained();
+            assert n.removed.get() == 2;
+            n.removed.set(0);
+        }
         n.listener.onServiceFound(i);
         Object old = n.take();
         n.listener.onServiceLost(i);
@@ -115,16 +138,16 @@ class Test {
         success(late, i);
         Nearby.drained();
         assert Nearby.next(h) == null && n.calls.isEmpty();
-        assert n.removed == (api >= 34 ? 5 : 0);
+        assert n.removed.get() == (api >= 34 ? 5 : 0);
     }
     public static void main(String[] args) throws Exception {
         try {
-            run(31);
-            run(34);
-            System.out.println("Android discovery loss, replacement, failure, timeout, duplicates and stop passed on both callback paths");
+            run(Integer.parseInt(args[0]));
+            System.out.println("Android discovery loss, replacement, failure, timeout, duplicates and stop passed on API " + args[0]);
         } finally { Nearby.stop(); }
     }
 }
 JAVA
 java -XX:ActiveProcessorCount=1 -m jdk.compiler/com.sun.tools.javac.Main Test.java
-java -ea Test
+java -ea Test 31
+java -ea Test 34

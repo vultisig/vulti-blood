@@ -76,7 +76,7 @@ JNA in the Wear repack is taken under Apache-2.0. "Named" = in `NOTICE` on main 
 | The released Swift watch app | Apple Watch (`watch/project.py`) | Apache-2.0 (same authors) | `LICENSE` | - | - |
 | compiler-rt builtins (`libclang_rt.osx.a`, `mac/ui-shell/link/clang:19`) | Mac, iPhone | Apache-2.0 WITH LLVM-exception (no notice needed in object form) | - | - | - |
 | Originals the ports were written after: RustCrypto, libcrux, curve25519-dalek, frost; tailcat, Tailscale, wireguard-go, gVisor, x/crypto; ZXing; ONNX Runtime; JmDNS; dbus-java | every app, as Blood | MIT, Apache-2.0, BSD-3-Clause | no | no / yes | no |
-| BIP-39 English list | every app | **unknown** (the released app's own notes leave it to the owner) | - | no / yes | no |
+| BIP-39 English list (same SHA-256 as bitcoin/bips `bip-0039/english.txt`, `2f5eed53…`; the BIP says "License: MIT"; read 30 December) | every app | MIT | words in `THIRD-PARTY-NOTICES.md` (branch) | no / yes | no |
 | Fonts | none shipped (CoreText, DirectWrite, fontconfig, Android `Typeface`) | - | - | - | - |
 | System libraries, dynamic (glibc, libdbus-1, wayland, xcb, xkbcommon, harfbuzz, fontconfig, freetype, Vulkan; UCRT; bionic) | not contained | - | - | - | - |
 | Not in any build: AndroidX, Kotlin, JNA, CameraX, ONNX Runtime, PaddleOCR models, `libc++_shared` (phone APK: `apk.sh:43-45`, `android/ui_shell/package.blood:15`); Rust, Go, tailcat, iroh binaries (Apple) | - | - | - | - | - |
@@ -95,8 +95,8 @@ Per platform, "shows the notices as the released app does" (released: Docs, "Ope
 
 Owed after the branch: carry `THIRD-PARTY-NOTICES.md` in each package (one line each in `linux/pkg/build.sh`,
 `installer.nsi`, `bundle.sh`, `ios/ui_shell/build.sh`, `apk.sh`, `web-demo/build.sh`); a page of the app's own that
-shows it; NOTICE files of ZXing, PaddleOCR and gVisor; copyright lines read from JNA and JmDNS; NSIS's text; the BIP-39
-question for the owner. The fork's own notice file calls text-input-v3 MIT and omits fractional-scale and viewporter.
+shows it; NOTICE files of ZXing, PaddleOCR and gVisor; copyright lines read from JNA and JmDNS; NSIS's text. Settled since: the BIP-39 list is MIT
+(above); decision 74 gives the copyright holder and the export answer, written into `apple-store/*/keys.plist`. The fork's own notice file calls text-input-v3 MIT and omits fractional-scale and viewporter.
 
 ## 2. Per store
 
@@ -112,8 +112,8 @@ question for the owner. The fork's own notice file calls text-input-v3 MIT and o
 | GREEN | Camera, Face ID, local network, Bonjour strings present and each used | `ios/lab/Info.plist:58-67`, `ios/ui_shell/build.sh:88-96` |
 | RED | `NSPhotoLibraryAddUsageDescription` absent; the share sheet is given a PNG | `ios/ui_shell/activity_ios.blood:61` |
 | RED | Strings say "test vault"; no `InfoPlist.strings` for the 11 languages declared | `ios/lab/Info.plist:17-30,65` |
-| RED | `ITSAppUsesNonExemptEncryption` absent everywhere (released: `false` in phone and watch) | `ios/lab/Info.plist`, `ios/ui_shell/build.sh:83-108` |
-| UNKNOWN | Whether "exempt" holds for own-code ChaCha20, P-256/384, ML-KEM, ML-DSA, TLS 1.3, WireGuard, QUIC: the owner's and counsel's | - |
+| RED | `ITSAppUsesNonExemptEncryption` absent everywhere (released: `false` in phone and watch; decision 74: the same; `apple-store/ios/keys.plist` on the branch, wired into no build) | `ios/lab/Info.plist`, `ios/ui_shell/build.sh:83-108` |
+| settled | Export answer: as the released app, by decision 74 | `reports/decisions.md` (74) |
 | GREEN | AutoFill: extension point, capabilities (passwords, passkeys, codes, save), entitlement on app and extension, groups | `ios/lab/VultiAutoFill.plist:43-63`, `VultiAutoFill.entitlements:5-14`, `App.entitlements:5-15` |
 | GREEN | Share activation rule is a count of web URLs, not TRUEPREDICATE; extension ids prefixed by the app's | `ios/lab/VultiShare.plist:47-51`, `project.yml:28,67,93` |
 | RED | Versions by hand: 42 in the lab project; `build.sh` app 41, extensions 1; Mac appex 26.6/1 | `project.yml:7`, `ios/ui_shell/build.sh:42,94`, `ios/ext/build.sh:39`, `mac/ext/plugins.sh:53-54` |

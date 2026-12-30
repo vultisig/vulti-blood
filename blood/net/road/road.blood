@@ -35,7 +35,8 @@ pub struct Options {
 
 // The Swift app's times, in ms: Tailcat.swift 36, 47, 115; HostLocator.swift 77, 88, 243, 255; HostServer.swift 205.
 const HOST_WAIT: u64 = 4000
-const HELLO_HOLD: u64 = 1000
+// Allow Bonjour and Android NSD to resolve before releasing the relay hello.
+const HELLO_HOLD: u64 = 4000
 const DIAL: u64 = 25_000
 const SEARCH: u64 = 30_000
 const CONNECT: u64 = 6000
