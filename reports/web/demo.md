@@ -155,9 +155,9 @@ Walked by mouse and keys (`web-demo/vaults.cjs`), from the first page to a first
 
 | Way | Laptop | Phone |
 |---|---|---|
-| This device alone: a code with a passphrase, and a picture key; both saved, given back, checked | PASS | PASS, with a picture of the visitor's own by Photos |
-| ... opened with the code, then with the picture | PASS | PASS |
-| ... with a backup at the end of set-up | PASS, saved | PASS, automatic |
+| This device alone: a picture as the only key, saved twice, one copy given back and checked | PASS | PASS, with a picture of the visitor's own by Photos |
+| ... opened with the picture | PASS | PASS |
+| ... with a backup at the end of set-up, which is not passed by | PASS, asked for again after a Lock | PASS |
 | A phone and an emergency key as a QR code | PASS | PASS |
 | ... as a picture | PASS | PASS |
 | ... the other device alone opens the vault with it | PASS, code by a drag, picture by its button | PASS, the same |
