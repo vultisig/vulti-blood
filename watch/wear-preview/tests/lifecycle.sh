@@ -74,5 +74,5 @@ public class BloodView {
     public boolean requestFocus() { return focus = true; }
 }
 JAVA
-(cd "$d" && java -m jdk.compiler/com.sun.tools.javac.Main -source 17 -target 17 -nowarn -d . *.java android/*/*.java org/bloodlang/ui/*.java)
+(cd "$d" && java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -source 17 -target 17 -nowarn -d . *.java android/*/*.java org/bloodlang/ui/*.java)
 java -cp "$d" org.vulti.watchpreview.Lifecycle

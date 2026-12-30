@@ -128,6 +128,34 @@ test "an open device and a locked one that stay connected: what is saved and cha
     } catch { e => why(e) } }
 }
 
+test "a package that waits for Get goes with an unlock: Get after it finds what the vault has, and not what it had" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        app.adding_tests.lock(mut t.b, t.wire)
+        change(mut t.a, "elm.example", T0 + 10)
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        // It is there, and nobody asks Get on B before its unlock.
+        assert provide { app.device.Memory(t.b.f) } { app.device.Disk.read(app.beside.PACKAGE).is_some() }
+        t.a.w.send(.Lock)
+        t.rounds(3)
+        assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
+        provide { app.device.Memory(t.b.f), app.device.Guarded(t.b.k) } { assert try {
+            let k = 0u64
+            for i in 0..t.b.w.s.open.contents.entries.len() { if t.b.w.s.open.contents.entries[i].host == "elm.example" { k = i } }
+            let e = t.b.w.s.open.contents.entries[k].clone()
+            e.password = "Test-2!newer"
+            t.b.w.s.open.save(e, T0 + 100)?
+            true
+        } catch { app.call.Fault { .. } => false } }
+        t.b.w.s.fill()
+        t.rounds(3)
+        app.adding_tests.lock(mut t.b, t.wire)
+        assert get(mut t.b, "elm.example", t.wire) == "x Test-2!newer"
+        t.end()
+    } catch { e => why(e) } }
+}
+
 test "two locked devices carry each other's saves and records; the one that unlocks first brings the vault both" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = Three.new(3, true)?
@@ -242,7 +270,7 @@ test "what changed elsewhere is on the locked home: counted, listed after one ch
         // The test's system has no clock's words.
         assert t.b.w.s.sharing.auto.synced_at > T0 && t.b.w.s.sharing.auto.synced_way == "local"
         t.b.w.s.sharing.auto.synced_said = "10:24"
-        assert news(t.b) == 2 && app.screens_tests.has(t.b.seen(), "AXButton Inbox, 2 pending") && t.b.seen().contains("AXStaticText Synced 10:24 (local)")
+        assert news(t.b) == 2 && app.screens_tests.has(t.b.seen(), "AXButton Inbox, 2 pending") && !t.b.seen().contains("AXStaticText Synced 10:24 (local)")
         // Its settings say so on the open one.
         assert t.a.w.s.sharing.connected == [("Phone B", "local")]
         assert t.b.w.press("Inbox, 2 pending") == ""

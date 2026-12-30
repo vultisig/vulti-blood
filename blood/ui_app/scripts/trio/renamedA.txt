@@ -1,6 +1,7 @@
 wait	locked	8
 press	Add vault
 press	This computer and two phones
+press	Continue
 type	Vault name	blood test three
 type	Vault name again	blood test three
 press	Create vault
@@ -10,6 +11,7 @@ wait	setup3	30
 savekey	/x/three.png
 wait	unlocked	40
 nav	settings
+press	Devices and activity
 press	Edit
 type	New name	blood test renamed
 type	New name again	blood test renamed

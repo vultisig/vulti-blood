@@ -74,6 +74,7 @@ test "Settings lists them under the devices; one that an earlier key change left
         let r = t.w.s.system.cosign.rows
         assert r[0].dead && r[0].left_out && !r[1].left_out && r[3].left_out && !r[3].dead
         t.w.send(.Settings)
+        assert t.w.press("Devices and activity") == ""
         let x = seen(mut t.w)
         for l in ["AXStaticText Watch 6, Left out by a key change", "AXStaticText Watch 7, Helped 2 hours ago", "AXStaticText Watch 8, Not used yet", "AXStaticText Watch 9, Left out by a key change"] { assert has(x, l) }
         // CosignerModel.swift 95 to 98, VaultViews.swift 1883: none is added again, for `platform.watch` is nil on a Mac.

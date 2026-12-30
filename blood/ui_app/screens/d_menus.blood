@@ -42,7 +42,7 @@ fn standard(w: app.words.Words, en: str) -> str {
 /// Help > Vulti Help, Command-?.
 pub fn help_menu<Win>(s: app.App, mut sh: ui.app.Shell<Win, app.Msg>) {
     sh.help_menu(standard(s.words, "Help"))
-    sh.item_with(s.t("Vulti Help"), ui.MenuItem { key: "?" }, .System { msg: .HelpWindow { on: true } })
+    sh.item_with(s.t("Vulti Help"), ui.MenuItem { key: "?", symbol: "questionmark.circle" }, .System { msg: .HelpWindow { on: true } })
     sh.end_menu()
 }
 

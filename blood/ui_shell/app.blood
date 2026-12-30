@@ -6,9 +6,7 @@ namespace ui_shell.app
 const ALL_WINDOWS: u64 = 1
 
 extern service Mac {
-    @objc("vbPrepareGroup") priv fn prepare(c: objc.ObjcClass) -> bool
-    @objc("vbProviderState") priv fn status(c: objc.ObjcClass) -> i32
-    @objc("vbEnableProvider") priv fn enable(c: objc.ObjcClass)
+    @objc("vbPairingDisplay:") priv fn display(c: objc.ObjcClass, on: bool)
     @objc_class("NSRunningApplication") priv fn running_class() -> objc.ObjcClass
     @objc_class("NSFileManager") priv fn files_class() -> objc.ObjcClass
     @objc("runningApplicationsWithBundleIdentifier:") priv fn running(c: objc.ObjcClass, id: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
@@ -87,15 +85,7 @@ fn folder(group: str) -> Option<str> needs { Mac, ui_shell.cf.Sys } fails { ui_s
     match Mac.container(m, id.lend()) { .Some(u) => ui_shell.cf.url_path(u), .None => .None }
 }
 
-pub fn autofill_status() -> i32 needs { Mac, objc.Runtime } {
-    let .Some(cls) = objc.Runtime.get_class(c"VBAutoFillStatus") else { return -1 }
-    Mac.status(cls)
-}
-pub fn enable_autofill() needs { Mac, objc.Runtime } {
-    if objc.Runtime.get_class(c"VBAutoFillStatus") is .Some(cls) { Mac.enable(cls) }
-}
-
-pub fn prepare_group() -> bool needs { Mac, objc.Runtime } {
-    let .Some(cls) = objc.Runtime.get_class(c"VBAutoFillStatus") else { return false }
-    Mac.prepare(cls)
+/// Keeps the Mac and its display awake while a code is shown (mac/ui-shell/keys/Awake.m).
+pub fn pairing_display(on: bool) needs { Mac, objc.Runtime } {
+    if objc.Runtime.get_class(c"VBAwake") is .Some(cls) { Mac.display(cls, on) }
 }

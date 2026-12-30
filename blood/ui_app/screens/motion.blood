@@ -2,7 +2,12 @@ namespace app
 
 // Separate decoration from controls. Focus, scrolling and native overlays
 // keep their original scope, and no previous vault contents are captured.
-fn draw_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
+fn draw_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool, full_home: bool) {
+    if !full_home { draw_ground(s, mut v, c, s.w, s.h) }
+    draw_content(s, mut v, c, native)
+}
+
+fn draw_ground(s: App, mut v: ui.View<Msg>, c: app.look.Ink, width: f32, height: f32) {
     let page = s.screen == .Unlocked && s.sheet_page().is_none() && !s.path.is_empty()
     let depth = if page { 1 + s.path.len().to_i32() } else if s.screen == .Locked { 0 } else { 1 }
     let trail = ui.PAGE_ENTER
@@ -17,10 +22,9 @@ fn draw_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink, native: bool) {
         v.stack("ground", ui.Box.fill()) { mut v =>
             v.rect("wash", ui.Box { style: v.style(ui.Style { gradient: .Some(g) }), w: .Fill, h: .Fill })
             v.decorative()
-            if s.screen == .Locked && !s.using_get() { lattice(s, mut v, c) }
+            if s.screen == .Locked && !s.using_get() { lattice(s, mut v, c, width, height) }
         }
     }
-    draw_content(s, mut v, c, native)
 }
 
 // Desktop Settings sits over the current list, including when navigating
@@ -73,7 +77,7 @@ fn Orbit.step(mut o: Orbit, now: u64) {
 fn Orbit.turns(o: Orbit) -> bool { o.left > 0.0 }
 
 fn App.home_moves(s: App) -> bool {
-    s.orbit.turns() && !s.still && !s.asked_over() && s.screen == .Locked && s.sheet == .None && s.menu == 0 && !s.form_locked() && !s.using_get()
+    (s.orbit.turns() || s.picker.progress < 1.0) && !s.still && !s.asked_over() && s.screen == .Locked && s.sheet == .None && s.menu == 0 && !s.form_locked() && !s.using_get()
 }
 
 fn App.using_get(s: App) -> bool {
@@ -103,7 +107,7 @@ fn App.end_search(mut s: App, mut c: ui.Cmds<Msg>) {
 enum Focus { Other, Home, Vault, Unlock, Scan, Get, Add, Inbox, Settings, Search }
 
 fn App.focus_scene(s: App) -> Focus {
-    if s.items.eye.sheet().is_some() || s.big { return .Other }
+    if s.picker.page != .None || s.items.eye.sheet().is_some() || s.big { return .Other }
     if s.screen == .Unlocked && !s.path.is_empty() {
         if s.path.len() == 1 && s.path[0] == .Settings && s.sheet == .None { return .Settings }
         return .Other
@@ -225,11 +229,15 @@ fn App.help_moves(s: App) -> bool {
         && s.items.asked.piece.is_none() && s.items.member.id.is_empty()
 }
 
-fn App.motion_active(s: App) -> bool { s.home_moves() || s.help_moves() || s.wave.live }
+fn App.motion_active(s: App) -> bool { s.home_moves() || s.intro_moves() || s.help_moves() || s.wave.live }
 
 fn App.advance_motion(mut s: App, now: u64) {
-    if s.still { s.wave.live = false; return }
-    if s.home_moves() { s.orbit.step(now) }
+    if s.still { s.wave.live = false; s.picker.progress = 1.0; return }
+    if s.home_moves() { s.orbit.step(now); s.picker.advance(now) }
+    if s.intro_moves() {
+        s.lesson.advance(s.intro(),now)
+        if s.lesson.part == .Sync && s.lesson.seconds >= 1.25 { s.sync_pulse = false }
+    }
     if s.help_moves() { s.system.help.play.advance(now) }
     if !s.wave.live { return }
     if s.wave.began == 0 || now < s.wave.began { s.wave.began = now }
@@ -272,7 +280,7 @@ fn Flight.brand(f: Flight, mut art: app.sketch.Sketch, s: App, c: app.look.Ink) 
     for (name, radius, r, angle) in app.sketch.planets(s.orbit.seconds) {
         f.icon(mut art, c, name, mid+k*radius*std.f32.cos(angle), center+k*radius*std.f32.sin(angle), r*k, 15.0*k)
     }
-    if s.gets() { f.icon(mut art, c, "tray", s.w-32.0, s.top_inset()+s.title_bar()+28.0, 0.0, 19.0) }
+    if s.gets() { f.icon(mut art, c, "tray", 32.0, s.top_inset()+s.title_bar()+28.0, 0.0, 19.0) }
     let foot = s.top_inset()+s.h-86.0
     if s.has_main { f.icon(mut art, c, "lock.fill", mid-86.0, foot, 0.0, 16.0) }
     f.icon(mut art, c, "qrcode.viewfinder", mid+23.0, foot, 0.0, 16.0)
@@ -283,7 +291,7 @@ fn Flight.tools(f: Flight, mut art: app.sketch.Sketch, s: App, c: app.look.Ink) 
     let y = s.top_inset()+26.0
     let right = s.w-32.0
     f.icon(mut art, c, "lock.fill", s.bar_left()+18.0, y, 15.0, 15.0)
-    f.icon(mut art, c, "tray", s.w-TRAY_INSET-s.tray_side()*0.5, s.top_inset()+s.h-s.foot_high()*0.5-(if s.iphone_list() { s.search_high() } else { 0.0 }), 15.0, 16.0)
+    f.icon(mut art, c, "tray", TRAY_INSET+s.tray_side()*0.5, s.top_inset()+s.h-s.foot_high()*0.5-(if s.iphone_list() { s.search_high() } else { 0.0 }), 15.0, 16.0)
     f.icon(mut art, c, "gearshape", right, y, 15.0, 16.0)
     f.icon(mut art, c, "plus", right-12.0, s.top_inset()+s.h-s.search_high()-s.foot_high()-48.0, 20.0, 19.0)
     f.icon(mut art, c, "key.fill", 42.0, s.tall*0.62, 15.0, 15.0)

@@ -1,6 +1,9 @@
 // In the place of core/watched.blood: the window, with what Windows tells and what it is asked for.
 namespace app
 
+/// Where the program lies, whose path Windows gives with its own strokes: `std.path.parent` knows the other kind alone.
+fn own_folder(program: str) -> str { std.path.parent_in(.Windows, program) ?? "" }
+
 fn watched(bell: Option<ui_shell.bell.Bell>, folder: str) -> u8 needs { std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let raw = if bell is .Some(b) { b.raw() } else { 0 }
     let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
@@ -11,7 +14,7 @@ fn watched(bell: Option<ui_shell.bell.Bell>, folder: str) -> u8 needs { std.sys.
     // The helpers' sockets, on a thread of their own. Without the helpers beside the program no door is opened.
     let d = app.doors.desk()
     defer app.doors.end(move d)
-    let programs = std.path.parent(try { std.os.self_path()? } catch { _ => "" }) ?? ""
+    let programs = own_folder(try { std.os.self_path()? } catch { _ => "" })
     let there = try { std.sys.Fs.exists("$programs\\vulti-native-host.exe")? } catch { _ => false }
     let doors: Option<std.sys.Thread<()>> = if !there { .None } else {
         provide { std.sys.Threads.Live, app.doors_win.Sockets } {

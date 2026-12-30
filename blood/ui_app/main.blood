@@ -103,7 +103,7 @@ fn App.ticks(s: App) -> bool {
 }
 
 /// The window on this thread, and the jobs on others until it closes.
-fn beside(folder: str, bell: Option<ui_shell.bell.Bell>) -> u8 needs { app.leave.C, std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+fn beside(folder: str, bell: Option<ui_shell.bell.Bell>) -> u8 needs { std.sys.Threads, app.leave.C, std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let jobs = std.sync.Channel.new<(u64, Job)>(0)
     let answers = std.sync.Channel.new<(u64, Answer)>(0)
     let late = app.patient.late()
@@ -115,7 +115,7 @@ fn beside(folder: str, bell: Option<ui_shell.bell.Bell>) -> u8 needs { app.leave
         let one = fork { provide { app.host.Quiet } { serve_with(jobs, answers, bell, late) } }
         let two = fork { provide { app.host.Quiet } { serve_with(jobs, answers, bell, late) } }
         code = provide { app.Bounded(jobs, answers, late) } { watched(bell, folder) }
-        end_now(late, code)
+        end_now(late, code, folder)
         std.sync.Channel.close(jobs)
         std.tasks.Task.join_ok(move one)
         std.tasks.Task.join_ok(move two)
@@ -201,12 +201,18 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
     s.load()
     s.route.enabled = route.enabled
     s.route.other = route.other
+    if route.transition.action != .Status {
+        s.arrive(route.transition)
+        route.transition = VaultTransition {}
+    }
     if route.failed { s.error = s.t("Could not switch vaults. Check the backup and try again."); route.failed = false }
     if !route.next.file.is_empty() {
         s.incoming = std.mem.replace(mut route.next, IncomingBackup {})
         s.incoming.same = s.has_main
         s.screen = if s.has_main { .RestoreOffer } else { .VaultName { create: true } }
     }
+    let held_display = false
+    defer { if held_display { app.host.Host.pairing_display(false) } }
     s.real = s.words.os.menus()
     while r.next(mut s, { s, mut sh =>
         if s.window {
@@ -242,6 +248,7 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
         else { s.now = app.device.Now.seconds(); on(mut s, move m, mut c) } }) {
         if s.route.switch && !s.saving() && !s.halfway() && !s.unsaved {
             route.next = std.mem.replace(mut s.route.next, IncomingBackup {})
+            route.transition = s.route.transition.clone()
             route.switch = true
             break
         }
@@ -259,6 +266,11 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
         if !s.todo.is_empty() || s.heeding || std.mem.replace(mut s.rang, false) { work(mut s); let _ = r.send(mut s, .Main, .Now { at: s.now }, on) }
         else if s.looks() { work(mut s); let _ = r.send(mut s, .Main, .Now { at: s.now }, on) }
         else if s.ticks() && app.device.Now.seconds() != s.now { let _ = r.send(mut s, .Main, .Now { at: app.device.Now.seconds() }, on) }
+        let display = s.window && s.pairing_display()
+        if display != held_display {
+            app.host.Host.pairing_display(display)
+            held_display = display
+        }
         let _ = r.with_window(.Main) { mut w => put_plain(mut s, w); app.items.window(mut s, mut w); app.sharing.window(mut s, mut w); app.system.window(mut s, mut w) }
         let more = false
         // Closed, the help window took its picture with it.
@@ -342,7 +354,7 @@ fn driven(a: [str]) -> u8 needs { app.leave.C, std.sys.Stdio, std.sys.Env, std.s
     }
 }
 
-fn go(walks: bool, folder: str, scripts: [str], given: u64, bell: Option<ui_shell.bell.Bell>) -> u8 needs { app.leave.C, std.Unsafe, std.sys.Poll, app.device.Board, app.device.Disk, app.device.Keys, app.device.Now, app.device.Panels, app.device.Pictures, app.host.Host, app.link.Link, key_shares.Vc, picture.Libm, picture.Libmf, std.os.Libc, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Random, std.sys.Stdio, std.tasks.Tasks, ui.WindowHost } {
+fn go(walks: bool, folder: str, scripts: [str], given: u64, bell: Option<ui_shell.bell.Bell>) -> u8 needs { std.sys.Threads, app.leave.C, std.Unsafe, std.sys.Poll, app.device.Board, app.device.Disk, app.device.Keys, app.device.Now, app.device.Panels, app.device.Pictures, app.host.Host, app.link.Link, key_shares.Vc, picture.Libm, picture.Libmf, std.os.Libc, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Random, std.sys.Stdio, std.tasks.Tasks, ui.WindowHost } {
     if walks && std.sys.Env.var("VULTI_THREADS").is_some() {
         // As `beside`, without the window: for compare.sh, whose times are to be those of the app.
         let jobs = std.sync.Channel.new<(u64, Job)>(0)
@@ -353,7 +365,7 @@ fn go(walks: bool, folder: str, scripts: [str], given: u64, bell: Option<ui_shel
             let one = fork { provide { app.host.Quiet } { serve_with(jobs, answers, .None, late) } }
             let two = fork { provide { app.host.Quiet } { serve_with(jobs, answers, .None, late) } }
             code = provide { app.Bounded(jobs, answers, late) } { walk(folder, scripts, true) }
-            end_now(late, code)
+            end_now(late, code, folder)
             std.sync.Channel.close(jobs)
             std.tasks.Task.join_ok(move one)
             std.tasks.Task.join_ok(move two)

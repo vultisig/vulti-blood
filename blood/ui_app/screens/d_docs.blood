@@ -60,9 +60,9 @@ fn to_paper(mut s: app.App, move p: Paper, window: bool) {
 
 fn browser_error(s: app.App) -> str { "${s.t("Open in browser")} — ${s.t("Failed")}" }
 
-@derive(Eq) pub struct HelpSource { opening: u64, depth: u64, paper: Paper, visit: u64 }
+@derive(Eq) pub struct HelpSource { opening: u64, depth: u64, paper: Paper, visit: u64, settings: bool = false }
 
-fn help_source(s: app.App, window: bool = false) -> Option<HelpSource> {
+fn help_source(s: app.App, window: bool = false, settings: bool = false) -> Option<HelpSource> {
     if window {
         if !s.words.os.desktop() || !s.system.about.window { return .None }
         let depth = s.system.about.over.len()
@@ -72,20 +72,25 @@ fn help_source(s: app.App, window: bool = false) -> Option<HelpSource> {
     let depth = s.path.len()
     if depth == 0 || !s.window || s.system.about.site_hidden || s.screen != .Unlocked || s.big ||
         s.in_flow() || s.sheet != .None || s.menu != 0 || s.asked_over() { return .None }
+    if settings {
+        if s.path[depth - 1] != .Settings { return .None }
+        return .Some(HelpSource { opening: s.opened_n, depth, paper: .Docs, visit: s.system.about.site_visit, settings: true })
+    }
     let .System { page: .Help { paper } } = s.path[depth - 1] else { return .None }
     .Some(HelpSource { opening: s.opened_n, depth, paper: paper.clone(), visit: s.system.about.site_visit })
 }
 
-fn request_help_site(mut s: app.App, move url: str, window: bool) {
-    let checked = s.words.os.phone() || s.words.os.desktop()
-    let source: Option<HelpSource> = if checked { help_source(s, window) } else { .None }
+fn request_help_site(mut s: app.App, move url: str, window: bool, settings: bool = false) {
+    let checked = settings || s.words.os.phone() || s.words.os.desktop()
+    let source: Option<HelpSource> = if checked { help_source(s, window, settings) } else { .None }
     if checked && source.is_none() { return }
     s.todo.push(.System { work: .Site { url: move url, window, source: move source } })
 }
 
 fn open_help_site(mut s: app.App, move url: str, window: bool, source: Option<HelpSource> = .None) needs { app.host.Host } {
     let phone = s.words.os.phone()
-    if (phone || s.words.os.desktop()) && (source.is_none() || source != help_source(s, window)) { return }
+    let settings = if source is .Some(from) { from.settings } else { false }
+    if (settings || phone || s.words.os.desktop()) && (source.is_none() || source != help_source(s, window, settings)) { return }
     let opened = app.host.Host.now(.Site { url: move url }).yes()
     if !phone && !s.words.os.desktop() { return }
     if window { s.system.about.browser_failed = !opened }
@@ -414,20 +419,33 @@ pub fn draw_help_window(s: app.App, mut v: ui.View<app.Msg>) {
     }
 }
 
-/// Settings, About.
+/// Keep the help and project links visible without opening another settings page.
 pub fn draw_about(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
-    app.look.section(mut v, "about", s.t("About"), c) { mut v =>
-        paper_link(s, mut v, "docs", "book", s.t("Docs"), c, .Docs, false)
-        app.row_rule(mut v, "r privacy", c)
-        paper_link(s, mut v, "privacy", "hand.raised", s.t("Privacy"), c, .Privacy, false)
-        app.row_rule(mut v, "r terms", c)
-        paper_link(s, mut v, "terms", "doc.text", s.t("Terms"), c, .Terms, false)
-        app.row_rule(mut v, "r version", c)
-        v.row("version", ui.Box { h: .Fixed { pt: app.PLAIN_ROW }, align: .Center }) { mut v =>
-            app.look.row_sign(mut v, "info.circle", app.look.BODY, c.word)
-            app.look.say(mut v, "label", s.t("Version"), app.look.BODY, ui.FACE_REGULAR, c.word)
-            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-            app.look.say(mut v, "value", s.system.about.version, app.look.BODY, ui.FACE_REGULAR, c.dim)
+    let names = [s.t("Docs"), s.t("Privacy"), s.t("Terms"), s.t("Source")]
+    let pt = if s.words.os == .Android { std.num.min(s.system.settings_text.title, 35.0) } else { app.look.BODY }
+    let hit = if s.words.os == .Android { 48.0f32 } else { 44.0f32 }
+    let font = app.look.font_at(pt, ui.FACE_REGULAR, .Center)
+    let width: f32 = 0.0
+    for label in names { width += std.num.max(hit, v.measure_text(label, font) + 16.0) }
+    let per: u64 = if width <= s.column() { 4 } else { 2 }
+    v.col("about", ui.Box { align: .Center }) { mut v =>
+        for row in 0..4u64/per {
+            v.row("links$row", ui.Box { justify: .Center, align: .Center }) { mut v =>
+                for i in row*per..(row+1)*per {
+                    let msg: Msg = match i {
+                        0 => .HelpTo { paper: .Docs, window: false }
+                        1 => .HelpTo { paper: .Privacy, window: false }
+                        2 => .HelpTo { paper: .Terms, window: false }
+                        _ => .Source
+                    }
+                    let w = std.num.min(std.num.max(hit, v.measure_text(names[i], font) + 16.0), if per == 2 { s.column()*0.5 } else { s.column() })
+                    let st = v.style(ui.Style { font, color: .Some(c.primary), bg: .Some(ui.Color.clear()), radius: 8.0, pressed_bg: .Some(app.look.row_press(c)) })
+                    let label = app.look.fit(mut v, names[i], font, std.num.max(1.0, w - 8.0))
+                    v.button_box("link$i", label, .Fixed { pt: w }, .Fixed { pt: hit }, st, .System { msg: move msg })
+                    v.describe_name(names[i])
+                }
+            }
         }
+        app.look.say(mut v, "version", "${s.t("Version")} ${s.system.about.version}", app.look.SUB, ui.FACE_REGULAR, c.dim)
     }
 }

@@ -1,6 +1,6 @@
 #!/bin/sh
 # The Mac agent's scripts of the Swift app (reports/handoff/mac/first-build-probe-3/scripts),
-# unchanged, on this app with no window and test vaults of its own.
+# with the current setup and Settings paths, on test vaults of their own.
 #   walk.sh <vulti-ui> <folder>     logs in <folder>/log; about a minute and a half on 4 cores,
 #                                   nearly all of it one key hidden in a picture
 # The vault is made once and copied, so that the scenarios run beside one another.
@@ -12,7 +12,7 @@ mkdir -p "$2/log"; cd "$2"
 mkdir base
 "$app" plain base/42-totp.png
 run() { d=$1; shift; for s in "$@"; do "$app" walk "$d" "$s" > "log/$(basename "$s" .txt).txt" 2>&1 || true; done; }
-run base "$R/create.txt"
+run base "$here/scripts/create.txt"
 for d in main reopen wrong; do cp -R base $d; done
 mkdir none
 # Not "press Unlock": a device with no vault has no such button, in the Swift app either (RootView.swift 883).
@@ -20,7 +20,9 @@ grep -v '^press	Unlock$' "$R/novault.txt" > novault.txt
 # again.txt starts where one login is there: login.txt up to its first save.
 sed '/^compare/q' "$R/login.txt" > first.txt
 run main "$R/login.txt" "$R/items.txt" "$R/get.txt" "$here/scripts/got.txt" "$R/edit.txt" "$R/look.txt" "$R/decoy.txt" & a=$!
-run reopen first.txt "$R/again.txt" "$R/delete.txt" & b=$!
+# Delete now lives under Devices and activity.
+awk '{print} $0 == "nav\tsettings" {print "press\tDevices and activity"}' "$R/delete.txt" > delete.txt
+run reopen first.txt "$R/again.txt" delete.txt & b=$!
 run wrong "$R/wrong.txt" "$here/scripts/open-with-code.txt" & c=$!
 run none novault.txt
 wait $a; wait $b; wait $c

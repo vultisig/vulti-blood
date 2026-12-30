@@ -6,6 +6,11 @@ out = sys.argv[1]; n = {}
 def put(t, b):
     os.makedirs(f"{out}/{t}", exist_ok=True); n[t] = n.get(t, 0) + 1; open(f"{out}/{t}/hand-{n[t]:03}", "wb").write(b)
 def both(t, b):
+    if t in ("png", "gif"): put("rows", struct.pack("<HH", n.get(t, 0) * 5, n.get(t, 0) * 3) + b)
+    if t == "jpeg":
+        for i in range(4): put("cut", struct.pack("<BHH", i, len(b) * (3 + i) // 8, len(b) - 9 - 40 * i) + b)
+        i = b.find(b"\xff\xda") + 2
+        while (i := b.find(b"\xff\xda", i) + 3) > 2: put("cut", struct.pack("<BHH", 3, i - 2, i) + b); put("cut", struct.pack("<BHH", 3, i, i + 9) + b)
     put(t, b); put("photo", struct.pack("<H", 40 + 90 * (n[t] % 7)) + b)
     if len(b) < 3000: put("image", b)
 def saved(im, kind, **k):
@@ -46,12 +51,14 @@ for e in "<>":
     for n_ in (2, 3):
         x = tiff(e, n_)
         put("photo", b"\x20\0\xff\xd8\xff\xe1" + struct.pack(">H", len(x) + 8) + b"Exif\0\0" + x + b"\xff\xd9"); put("photo", b"\x20\0\x89PNG\r\n\x1a\n" + chunk(b"eXIf", x) + chunk(b"IEND", b"")); put("photo", b"\x20\0RIFF" + struct.pack("<I", 12 + len(x)) + b"WEBPEXIF" + struct.pack("<I", len(x)) + x)
+for i, b in enumerate(bmps): put("rows", struct.pack("<HH", 3 + i, 9) + b)
 for b in bmps: put("board", b"\1" + b); put("board", b"\0" + b)
 v5 = bytearray(saved(drawn("RGB", 3, 3), "BMP")); body = v5[54:]; head = struct.pack("<IiiHHIIiiII", 124, 3, 3, 1, 32, 3, 36, 0, 0, 0, 0) + struct.pack("<IIII", 0xff0000, 0xff00, 0xff, 0xff000000) + bytes(68)
 put("board", b"\0" + bytes(14) + head + bytes(36)); put("board", b"\0" + bytes(14) + struct.pack("<IiiHHIIiiII", 40, 2, 2, 1, 16, 3, 8, 0, 0, 0, 0) + bytes(12) + bytes(8))
 for e in ("II*\0", "MM\0*"): put("board", b"\2" + e.encode() + struct.pack("<I" if e[0] == "I" else ">I", 8) + struct.pack("<H" if e[0] == "I" else ">H", 1) + bytes(20))
 put("board", b"\2" + b"".join(struct.pack("<I", len(l)) + l for l in (b"ANN EXAMPLE", b"4111 1111", "Zoë".encode())))
 for f in sorted(glob.glob(f"{sys.argv[2]}/fixtures/**/*.*", recursive=True)) if len(sys.argv) > 2 else []:
+    if "/rows/" in f: put("rows", struct.pack("<HH", 18, 14) + open(f, "rb").read())
     b = open(f, "rb").read(); t = {"jpg": "jpeg", "webp": "webp", "gif": "gif"}.get(f.rsplit(".", 1)[1])
     if t and len(b) < 16000: both(t, b)
 print(" ".join(f"{t}:{c}" for t, c in sorted(n.items())))

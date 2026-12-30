@@ -531,7 +531,7 @@ test "the ask, the foot, the settings and the form at every size of the window: 
         s.screen = .Unlocked
         s.system.ssh.on = true
         s.system.ssh.path = "/Users/a-rather-long-name/Library/Application Support/Vulti Blood/ssh-agent.sock"
-        s.path = [.Settings]
+        s.path = [.Settings, .System { page: .Preferences { section: .Agent } }]
         let w = app.walk.Walk.new(move s, "")
         w.resize(size.0, size.1)
         w.draw()

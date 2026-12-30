@@ -64,6 +64,7 @@ So the last 4 checks ran on neither core there; on Linux all 151 pass on both. W
 **Over 1.00:**
 
 - `deviceId`, `epoch`: 4,100 instructions against 100. Nearly all of it is the wipe of the stack after a call that touches a key share. Leaving it out is a question of secrets, so for the library's session and the owner, not done here.
+- `packSummary`, left out of this list until 30 December: 242,700 against 17,600, nearly all of it once in a process (`../production/watch-wear.md`). No message to or from a watch has it.
 - `splitQr` and `newPqIdentitySeed` (once in a watch's life): about 1,500 and 1,000 more, the way through the layer in C and its wipes.
 - `vaultPublicKey` is even (1.02).
 - `cosignerFirstId`, `cosignerLastId` are at 16 in the library with every call: the watch's now remembers the two constants (`wear/same.c`) and is even.

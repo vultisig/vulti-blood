@@ -2,9 +2,11 @@
 
 Branch `vulti/ui-0.0.27` in vultisig/blood: the joined 0.0.25 toolkit (`vulti/ui-one-0.0.25` 418ac329), with `vulti/ui-text`,
 `vulti/ui-ios-mac`, the Android reader's mend (48fbf072) and the Windows wipe mend (55f6d229) taken in, then upstream's tag
-v0.0.27 merged by way of the fork's `vulti/all-0.0.27` 907a23072. No branch was replaced.
+v0.0.27 merged by way of the fork's `vulti/all-0.0.27`, 907a23072 and then f26e8fb64. No branch was replaced.
 
-**Commit 943b88c1085da5c828d96fee44b85bde8ae379cd.** The suite is green on Linux, frames are faster than on e83a66ea, no wipe is lost.
+**Head 518400d1d,** on the fork's f26e8fb64 (`std.mem.wiping`), with the secure session's codecs for a secret picture (`pkg/image/secret.blood`) and the Linux session's `image.decode_reduced` for pictures of up to 268 million points. The merge of upstream is 943b88c10; on it stand the Linux session's mend (any number of links at once, less motion
+where the processor draws), the Windows session's test of the drops, three more of Android's own role names, and the secrets session's change: the phone hosts log a trap's number, not its text,
+and Android's View host exits without a crash record; and the phones forget what was drawn, Android a secret as soon as it is hidden. The suite is green on Linux, frames are faster than on e83a66ea, no wipe is lost.
 It has not run on a Mac, on Windows or on a screen.
 
 ## Dropped: upstream has it now
@@ -18,6 +20,7 @@ It has not run on a Mac, on Windows or on a screen.
 | Linux: Ctrl shortcuts by layout, no repeat for Quit and Full Screen | 8bda5388e, 531c15109 |
 | Mac: the Edit menu's items sent to the app by us | abf7b0ec7 |
 | Android: the stand-in for `blood_ui_field_offsets` | 802e2628a |
+| Clearing the colour glyph texture when it is made | upstream's direct upload clears it (`ensure_color_glyph_atlas`); our smoke test of it stays |
 | `Runner.end_on` | 1709d7e5a (upstream took it out; nobody used it) |
 | Linux: wiping the fixed input method buffers at a forget | d6822a0b1 made them grow; ours wipes them as they change |
 
@@ -45,7 +48,8 @@ It has not run on a Mac, on Windows or on a screen.
   letters drawn before the frame that needs them, start steps.
 - **Motion:** pages, sheets, swaps, press, rows that move, easing curves, `enter_scale`, frame recorder.
 - **Text:** rich editor, slanted and bold monospaced faces, what an input method replaces, a selection has no caret beside it.
-- **Reader:** roles, ranges, actions, help, level, tags, focus after a sheet; Android tells a radio button and an image as such.
+- **Reader:** roles, ranges, actions, help, level, tags, focus after a sheet; Android tells a radio
+  button, a tick box, an image, a list of tabs and a pop-up as such.
 - **Linux, Windows, Android, iOS hosts:** as in the joined branch (clipboard pictures, drops, AT-SPI additions, UI Automation
   additions, Compose and text-input-v3 focus, single start, fractional density, room of the keyboard).
 
@@ -91,20 +95,40 @@ Fewer places in five rows, no fewer wipes: upstream joined the code that drops a
 New: every step of the input method's growing buffers (`ui_ime.h`), the encoder's copy on the Mac, two copies on Linux,
 the Windows glyph buffers' real size and what growing leaves behind.
 
+**Android, a leak that only the join would have made:** upstream's atlas of text now makes room by moving the lines in use to its top. Joined as
+it stood with the wipe of a hidden secret, that left copies of keys and pixels in freed memory, forgot that a line was a secret's, and left
+its old rows in the texture. Mended, with a test that is red without either half.
+The buffers by which pixels go to the GPU are wiped too: while a secret is shown, as soon as the GPU is done with one; the frame that
+hides it, and a lock, wait for that. A frame without any text now takes the secret from the texture as well. Each of the five parts of
+this, taken out alone, turns a test red. Not compiled with the NDK here.
+
+**A lock, and the unused parts of a `Style`:** what lay on the stack where a style was made stays in the bytes of its empty optional parts, a
+user name for one. `forget_drawn` makes the tables of styles anew and zeroes the old ones (the secrets session's find). As it came, it also
+did so when a window closed, where nothing may be allocated: an app would have stopped at each window it closed. A closed window's
+tables are now zeroed and freed, with a test.
+
+**From outside:** a message sent from outside the tree can focus a field of the page that it brings (the Android session's; iOS has it too).
+On Linux `blood_linux_open_in_firefox` opens Firefox's own pages.
+
 ## Checked
 
-With the compiler built from 907a23072 (SHA-256 `8f7c88375d6061b23a421abea1cdc0f1afaaf37129958c343f9677c21bee49d9`, the one announced):
+With the compiler built here from f26e8fb64 (SHA-256 `ac131dc785dd3676c907c3597297b7383aa8f086d9dbef1becd260f29cffbaf4`, the one announced;
+built inside the toolkit's own tree it differs in one 256-byte identity stamp, and in no machine code):
 
 | What | Result |
 |---|---|
-| `pkg/ui`, whole suite in four parts | 2,467 run, 2,466 pass, 1 fails, 2 skipped |
-| `pkg/motion` | 51 of 51 |
+| `pkg/ui`, whole suite in four parts | 2,476 run on the head, 2,474 pass, 2 fail, 2 skipped |
+| `pkg/image`, `pkg/motion` | 486 of 486, 51 of 51 |
 | `tools/ui-frames`, its scenes | 5 of 5 |
 | `apps/bdu`, `apps/bpm`, `apps/bterm`, `pkg/terminal`, which use the toolkit | check |
 | Linux's window host with Wayland, X11 and xkbcommon | compiles, no warning (`-Wall -Wextra`) |
+| Broken copies (`mac/ui-probes/render/broken.py`): one line broken at a time | 136 of 136 noticed by a test; 3 for our dropped line pitch taken out |
 | Tests of either parent that are gone | none but the renamed ones and two of our Mac line pitch |
 
-The one that fails reads the shaders with C23's `#embed`, which clang 18 of this place does not know.
+The second to fail is a speed test: a key in a note of 100,000 bytes in less than 1 ms, in an unoptimised build. It failed in two of eight runs of the
+whole suite, beside the rest. Alone it passes each time, at 0.74 ms; before the last commits it was 0.73 ms.
+
+The other one reads the shaders with C23's `#embed`, which clang 18 of this place does not know.
 
 One expected number changed for a reason worth knowing: a mouse drag of 36 points in a field scrolled to its end now selects five
 letters, not six. The field stands scrolled a little otherwise; the selection still ends where the pointer is, with no lag.
@@ -133,7 +157,16 @@ The plain list runs first, and this machine is slow at the start of about half t
 (11 of 24). The seven runs' medians fell on the slow side for the new one (0.105) and the quick side for the old (0.076). 24 more runs of
 that scene each, in turn, gave the row above, for the quick runs; the slow ones are 0.13 before and 0.11 now.
 
-Allocations in a frame are the same in every scene. The program: 1,606,232 bytes before, 1,640,136 now (+2.1 %).
+Measured on 943b88c10, and again on the head, nine runs each in turn: no scene differs by more than the noise, so `std.mem.wiping` costs
+the toolkit nothing. Allocations in a frame are the same in every scene. The program: 1,606,232 bytes before, 1,640,328 now (+2.1 %).
+
+## A JPEG that breaks off (decision 67)
+
+`JpegOptions { cut: true }`, or the last argument of `image.decode_reduced` and `decode_reduced_secret`, opens a JPEG whose data ends too
+early, as the released app does: what is there, and gray below. `decode` and a camera's frames refuse it as before. Compared with
+Pillow and libjpeg-turbo at 19 places in each of 8 files: the baseline ones are the same in every point but for the one group of blocks
+that the data ends in, which libjpeg fills from bits that are not there; an unfinished progressive one differs, as libjpeg smooths it.
+Refused still: no whole first row of blocks, wrong data before the end, an end marker in place with data missing.
 
 ## Not checked here
 
@@ -144,8 +177,17 @@ parents: none is new, so no name was lost in the merge; types of the real header
 **A Mac must build `pkg/ui/mac/shaders.metallib` again** (`sh pkg/ui/mac/build-metallib.sh`): the one in the branch is upstream's and
 does not have our shader changes. Until then our drawing on a Mac is not to be judged.
 
+**Android's words for roles:** a link, a tab and a menu item are buttons to TalkBack unless the app says its word:
+`v.describe_role_word(word)` beside `v.describe_role(.Link)`, in the person's language. The Java compiles against android-36; no phone ran
+it. `view_jni.inc` was not compiled with the NDK.
+
 ## What the apps must change when the pin moves
 
+- `blood/ui_app/origin.patch` is in the toolkit now (`Cmds.tap_origin`, `Cmds.pressed_control`, `Cmds.key_activation`); every
+  `workspace.sh` already leaves it out where it finds `fn Cmds.tap_origin`. It can go with the old pins. `Cmds.scope` hands these on, and
+  the time, which was 0 there before.
+- Pictures that a person opens: pass `cut` as true, `image.decode_reduced(bytes, side, max_pixels, true)`; not for a camera's frames.
+- Android: `v.describe_role_word` for links, tabs and menu items.
 - `ui.Alert` → `ui.AppAlert`: `blood/ui_app/screens/entry.blood:530`, `mac/ui-probes/system/main.blood:132-134`.
 - `ui.FieldSelection` → `ui.doc.Selection`; `ui.sat_add_u64` → `std.u64.saturating_add`.
 - `size_milli` divided by 64, no longer 16: `blood/ui_secure/linux_text/words.c` and others.

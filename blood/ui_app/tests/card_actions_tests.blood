@@ -1,0 +1,41 @@
+namespace app.items_tests
+
+test "card face draft and saved copies keep the full card out of visible text" {
+    let b = bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0+100) } {
+        let w = opened()?
+        let raw = "5555555555554444"
+        w.send(.AddItem { kind: "card" })
+        for (i,value) in [(0u64,"Everyday"),(2,"Ada Example"),(3,raw.clone()),(4,"03/31"),(5,"923")] {
+            let _ = w.s.typed[app.ITEM+i].set(value)
+        }
+        let first = seen(mut w)
+        assert !first.contains(raw) && first.contains("4444") && first.contains("Mastercard")
+        assert w.press("Copy number") == "" && app.screens_tests.holds(w.s.clip,raw)
+        assert !w.s.typed[app.ITEM+3].shown
+        assert w.press("Show") == ""
+        assert w.s.typed[app.ITEM+3].shown
+        assert w.press("Hide") == ""
+        assert !w.s.typed[app.ITEM+3].shown
+        assert w.press("Copy cvv") == ""
+        assert app.screens_tests.holds(w.s.clip,"923")
+        w.send(.Cancel)
+        w.s.open.save_all([made("0c01","card","Everyday",[("network","Mastercard"),("issuer","Everyday"),("cardholder","Ada Example"),("number",raw.clone()),("expiry","03/31"),("cvv","923")])],T0+5)?
+        w.s.fill()
+        w.send(.Open { id: "0c01" })
+        let saved = seen(mut w)
+        assert !saved.contains("923") && !app.screens_tests.has(saved,"AXStaticText Network")
+        for (label,expected) in [("Copy cvv","923"),("Copy network","Mastercard"),("Copy bank or issuer","Everyday"),("Copy number",raw.clone()),("Copy cardholder","Ada Example"),("Copy expiry","03/31")] {
+            assert w.press(label) == "" && app.screens_tests.holds(w.s.clip,expected)
+        }
+        assert !seen(mut w).contains(raw)
+        assert w.press("Reveal CVV") == "" && app.screens_tests.holds(w.s.seen,"923")
+        assert w.s.reveal == "cvv" && !seen(mut w).contains("923")
+        assert w.press("Reveal") == ""
+        assert app.screens_tests.holds(w.s.seen,"5555 5555 5555 4444")
+        assert w.press("Hide") == ""
+        assert w.s.reveal.is_empty()
+        w.s.close()
+    }
+}

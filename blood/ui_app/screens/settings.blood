@@ -1,5 +1,3 @@
-// Settings (group D): the sections in the order of `SettingsView` (VaultViews.swift 1799 to 1942).
-// Sharing and the decoy's switch belong to other groups and are not here yet.
 namespace app
 
 /// What Delete vault leaves (`SettingsView.keepsLine`).
@@ -16,13 +14,90 @@ fn draw_settings(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             else { app.look.button(mut v, "done", s.t("Done"), .Filled, true, c, .PageDone, "", 64.0) }
         }
     }) { mut v =>
-        app.sharing.settings_first(s, mut v, c)
+        app.look.section_at(mut v, "vault", s.t("This vault"), 0.0, c) { mut v =>
+            let lost = s.lost_devices()
+            preference_row(s, mut v, .Devices, "laptopcomputer.and.iphone", s.open.stored.name, c)
+            for d in lost {
+                v.row("warning${d.id}", ui.Box { pad: ui.Insets.xy(0.0, 6.0) }) { mut v => app.look.wrap(mut v, "lost", s.lost_line(d), app.look.SUB, c.review) }
+            }
+            row_rule(mut v, "share-rule", c)
+            settings_link(s, mut v, "share", "person.2", s.t("Sharing"), s.share_summary(), c, .Sharing { msg: .Page { page: .Share } })
+            row_rule(mut v, "backup-rule", c)
+            settings_link(s, mut v, "backup", "externaldrive", s.t("Backup and export"), "", c, .Sharing { msg: .Page { page: .Backup } })
+        }
+        app.look.section(mut v, "passwords", s.t("Passwords"), c) { mut v =>
+            preference_row(s, mut v, .Fill, "key.viewfinder", "", c)
+            row_rule(mut v, "health-rule", c)
+            preference_row(s, mut v, .Health, "checkmark.shield", "", c)
+            row_rule(mut v, "decoy-rule", c)
+            preference_row(s, mut v, .Decoy, "shield.lefthalf.filled", "", c)
+        }
+        if s.words.os.agent() {
+            app.look.section(mut v, "app", "Vulti", c) { mut v =>
+                preference_row(s, mut v, .Agent, "terminal", "", c)
+            }
+        }
         app.system.draw_trial(s, mut v, c)
-        app.system.draw_autofill(s, mut v, c)
-        app.system.draw_ssh_settings(s, mut v, c)
-        app.system.draw_breach(s, mut v, c)
-        app.sharing.settings(s, mut v, c)
-        titled_over(mut v, "gone", "", s.keeps_line(), 0.0, c) { mut v => v.row("row", ui.Box { h: .Fixed { pt: PLAIN_ROW }, align: .Center }) { mut v => say_button(s, mut v, "delete", "Delete vault", .Danger, true, c, .AskVault) } }
         app.system.draw_about(s, mut v, c)
+    }
+}
+
+@derive(Eq) pub enum Preference { Devices, Fill, Health, Decoy, Agent }
+
+fn preference_name(w: app.words.Words, section: Preference) -> str {
+    match section {
+        .Devices => {
+            // In app.words.LANGUAGES order.
+            let labels = ["Devices and activity", "Geräte und Aktivitäten", "Dispositivos y actividad", "Appareils et activité", "Dispositivi e attività", "デバイスとアクティビティ", "기기 및 활동", "Apparaten en activiteit", "Urządzenia i aktywność", "Dispositivos e atividade", "设备与活动"]
+            for i in 0..app.words.LANGUAGES.len() { if w.language == app.words.LANGUAGES[i] { return labels[i].clone() } }
+            labels[0].clone()
+        }
+        .Fill => w.t("AutoFill"), .Health => w.t("Password health"), .Decoy => w.t("Decoy")
+        .Agent => w.t("SSH agent")
+    }
+}
+
+fn preference_row(s: App, mut v: ui.View<Msg>, move section: Preference, sign: str, value: str, c: app.look.Ink) {
+    let title = preference_name(s.words, section)
+    settings_link(s, mut v, title, sign, title, value, c, .System { msg: .Preferences { section } })
+}
+
+fn settings_link(s: App, mut v: ui.View<Msg>, key: str, sign: str, title: str, value: str, c: app.look.Ink, move msg: Msg) {
+    let pt = s.form_action_pt()
+    let said = if value.is_empty() { title.clone() } else { "$title, $value" }
+    press_apart(mut v, key, said, if s.words.os.phone() { 48.0 } else { 44.0 }, 0.0, c, move msg) { mut v =>
+        v.row("icon", ui.Box { w: .Fixed { pt: 30.0 }, align: .Center }) { mut v => app.look.symbol(mut v, "s", sign, app.look.BODY, c.primary) }
+        let font = app.look.font(pt, ui.FACE_REGULAR)
+        let room = s.room(if s.words.os.phone() { 70.0 } else { 52.0 })
+        app.look.say(mut v, "label", app.look.fit(mut v, title, font, room), pt, ui.FACE_REGULAR, c.word)
+        v.decorative()
+        v.spacer("space", .Fill, .Fixed { pt: 1.0 })
+        let left = room - v.measure_text(title, font) - 8.0
+        if !value.is_empty() && left > 28.0 {
+            app.look.say(mut v, "value", app.look.fit(mut v, value, font, left), pt, ui.FACE_REGULAR, c.dim)
+            v.decorative()
+            v.spacer("chevron-gap", .Fixed { pt: 10.0 }, .Fixed { pt: 1.0 })
+        }
+        app.look.go(mut v, c, 6.0)
+    }
+}
+
+pub fn draw_preference(s: App, mut v: ui.View<Msg>, section: Preference, c: app.look.Ink) {
+    over(s, mut v, preference_name(s.words, section), c, { _v => () }) { mut v =>
+        match section {
+            .Devices => {
+                settings_remind(s, mut v, c)
+                settings_devices(s, mut v, c)
+                titled_over(mut v, "gone", "", s.keeps_line(), 0.0, c) { mut v =>
+                    v.row("row", ui.Box { h: .Fixed { pt: PLAIN_ROW }, align: .Center }) { mut v =>
+                        say_button(s, mut v, "delete", "Delete vault", .Danger, true, c, .AskVault)
+                    }
+                }
+            }
+            .Fill => app.system.draw_autofill(s, mut v, c)
+            .Health => app.system.draw_breach(s, mut v, c)
+            .Decoy => settings_decoy(s, mut v, c)
+            .Agent => app.system.draw_ssh_settings(s, mut v, c)
+        }
     }
 }

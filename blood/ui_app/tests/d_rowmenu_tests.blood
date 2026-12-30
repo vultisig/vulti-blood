@@ -627,11 +627,11 @@ test "desktop folders move only to a distinct available parent" {
             for i in 4..all.len() {
                 let x = all[i]
                 if x.name == "Taxes" || x.name == "Taxes/2025" || x.name == "Spare" { assert !x.on }
-                if x.name == "Files" { assert x.on && w.s.row_choice_id(3, x.msg) != w.s.row_choice_id(3, all[3].msg) }
+                if x.name == "Files" { assert x.on && w.s.row_choice_id(3, x) != w.s.row_choice_id(3, all[3]) }
                 if x.name == "Spare/Bank" { chosen = i }
             }
             assert chosen < all.len() && all[chosen].on
-            let origin = w.s.row_choice_id(chosen, all[chosen].msg)
+            let origin = w.s.row_choice_id(chosen, all[chosen])
             w.send(.RowPicked { of: of.clone(), n: chosen, name: "Spare/Bank", origin: .Some(origin) })
             let .Items { work: .MoveFolder { request } } = w.s.todo.pop() ?? { assert false; return } else { assert false; return }
             assert request.path == "Taxes" && request.parent == "Spare/Bank" && w.s.folder_move_ready(request)

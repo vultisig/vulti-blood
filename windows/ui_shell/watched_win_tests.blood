@@ -1,0 +1,7 @@
+namespace app
+
+test "Windows: the helpers are looked for beside the program" {
+    assert own_folder("C:\\Users\\a b\\AppData\\Local\\Programs\\Vulti\\vulti.exe") == "C:\\Users\\a b\\AppData\\Local\\Programs\\Vulti"
+    assert own_folder("\\\\?\\C:\\x\\vulti.exe") == "\\\\?\\C:\\x"
+    assert own_folder("").is_empty()
+}

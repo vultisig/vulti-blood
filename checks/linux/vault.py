@@ -20,13 +20,13 @@ def unlock(d, name=NAME, key="picture.png"): d.tap("Unlock"); files(d, f"{W}/key
 
 def make():
     """The vault, by hand; about a minute, most of it the key that is hidden in a picture."""
-    os.makedirs(W + "/keys"); d = Desk("x11", keep=W + "/made"); d.reader(); a = d.app(APP); d.tap("Got it"); d.tap("Add vault"); d.tap(WAY)
+    os.makedirs(W + "/keys"); d = Desk("x11", keep=W + "/made"); d.reader(); a = d.app(APP); d.tap("Got it"); d.tap("Add vault"); d.tap(WAY); d.tap("Continue")
     d.type(NAME); d.tap("Vault name again"); d.type(NAME); d.tap("Create vault"); d.tap("Passphrase"); d.type(PHRASE); d.tap("Repeat passphrase"); d.type(PHRASE); d.tap("Make code")
     files(d, W + "/keys/code.png"); d.tap("Save to Files"); d.wait(lambda: os.path.exists(W + "/keys/code.png"), "the code's file"); d.tap("Next"); time.sleep(3)
     files(d, W + "/keys/picture.png"); d.tap("Dunes picture 3"); d.tap("Save to Files", t=90); d.wait(lambda: os.path.exists(W + "/keys/picture.png"), "the key's file")
     ok("both keys' files are this account's alone", all(os.stat(f"{W}/keys/{f}").st_mode & 0o777 == 0o600 for f in ("code.png", "picture.png")))
     d.tap("Check both"); files(d, W + "/keys/code.png"); d.tap("Choose image"); d.tap("Passphrase"); d.type(PHRASE); d.tap("Check"); ok("the code's file opens the vault", says(d, "Check your picture key"))
-    files(d, W + "/keys/picture.png"); d.tap("Choose image"); d.tap("Not now", t=30); d.tap("Not now"); d.tap("Got it")
+    files(d, W + "/keys/picture.png"); d.tap("Choose image"); d.tap("Not now", t=30); d.tap("Got it")
     d.tap("Add"); d.tap("Login"); d.tap("Site"); d.type("www.amber.example"); d.key("Tab"); d.type(USER); d.key("Tab"); d.type(PASS); d.tap("Notes"); d.type("first note"); d.tap("Save")
     ok("a login is there after its save", says(d, f"amber.example, {USER}")); d.tap("Lock"); ok("locked", says(d, "Unlock")); time.sleep(1); a.terminate(); a.wait(); d.close()
 

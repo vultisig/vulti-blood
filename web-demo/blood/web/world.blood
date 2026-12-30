@@ -154,7 +154,7 @@ fn Dev.turn(mut d: Dev) needs { Given } {
 }
 
 /// One event of the page (0: none), the work it left, and the frame.
-pub fn Dev.step(mut d: Dev, canvas: Canvas, now_ns: u64, kind: u32, mods: u32, a: i32, b: i32) needs { Given, app.notices.Notices } {
+pub fn Dev.step(mut d: Dev, canvas: Canvas, now_ns: u64, kind: u32, mods: u32, a: i32, b: i32) needs { Given, app.notices.Notices, page.Page } {
     let t_ns = std.num.max(now_ns, d.at_ns)
     d.at_ns = t_ns
     let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns }
@@ -164,7 +164,9 @@ pub fn Dev.step(mut d: Dev, canvas: Canvas, now_ns: u64, kind: u32, mods: u32, a
     d.timers()
     d.turn()
     if app.dates.wants(d.s.words.book) { let now = d.s.now; if app.dates.tell(d.s.words.book, now) { d.s.version += 1; d.send(.Now { at: now }) } }
-    let _ = d.win.step_with(d.s, mut d.shell, canvas, app.draw)
+    // `main.window` asks for a frame each time while something moves (`Shell.each_frame`): the first page's planets, and the way from one page to another.
+    if d.s.motion_active() { d.s.advance_motion(t_ns); d.send(.OrbitFrame) }
+    provide { PageWidths } { let _ = d.win.step_on_canvas(d.s, mut d.shell, canvas, app.draw) }
     d.gather()
 }
 
@@ -175,7 +177,7 @@ fn Dev.carried(mut d: Dev, kind: u32, x: f32, y: f32) {
 }
 
 /// One event of the page for help's window. Its work is done in the device's next turn.
-pub fn Dev.step_help(mut d: Dev, canvas: Canvas, now_ns: u64, kind: u32, mods: u32, a: i32, b: i32) {
+pub fn Dev.step_help(mut d: Dev, canvas: Canvas, now_ns: u64, kind: u32, mods: u32, a: i32, b: i32) needs { page.Page } {
     let t_ns = std.num.max(now_ns, d.at_ns)
     d.at_ns = t_ns
     let h = move std.mem.replace(mut d.help, .None) ?? { return }
@@ -183,7 +185,7 @@ pub fn Dev.step_help(mut d: Dev, canvas: Canvas, now_ns: u64, kind: u32, mods: u
     if ui.engine.route_event_tick_with(ev, mut h.win, mut d.s, app.system.draw_help_window, heard) { let _ = ui.engine.dispatch_host_event_with(ev, mut h.win, mut d.s, app.system.draw_help_window, heard) }
     if kind == ui.engine.EV_RESIZE { d.send(.System { msg: .HelpSize { w: a.to_f32() / 16.0 } }) }
     ui.dispatch_with(mut h.win, mut d.s, .Now { at: d.s.now }, app.system.draw_help_window, heard)
-    let _ = h.win.step_with(d.s, mut h.shell, canvas, app.system.draw_help_window)
+    provide { PageWidths } { let _ = h.win.step_on_canvas(d.s, mut h.shell, canvas, app.system.draw_help_window) }
     h.text = if h.shell.core.fb.text.is_empty() { h.win.slab.v.decl.bytes.clone() } else { h.shell.core.fb.text.clone() }
     d.help = .Some(move h)
 }

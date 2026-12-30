@@ -116,3 +116,39 @@ test "iroh's key: beside tailcat's, whole or not at all, and never over one that
         assert l.iroh.is_empty() && !l.may_keep_iroh && app.net_identity.keep_iroh(s, l, key).is_none() && std.sync.Shared.with_mutex<Chain, u64>(c, |mut c: Chain| -> u64 { c.calls }) == 0
     }
 }
+
+fn is_there(at: str) -> bool needs { std.sys.Fs } { (try std.sys.Fs.stat(at)) is .Ok(_) }
+
+test "an identity that lay in the open goes into the store, and its file only when the store has it" {
+    let c = std.sync.Shared.new_mutex<Chain>(Chain {})
+    defer std.sync.Shared.release_mutex<Chain>(move c)
+    let s = ui_shell.keychain.Store { service: "org.vulti.blood.test" }
+    provide { std.sys.Host, std.os.Libc, Fake(c) } {
+        let dir = std.r#test.TempDir.with_prefix("identity")?
+        defer dir.close_quiet()
+        let at = "${dir.path()}/${app.net_identity.ACCOUNT}"
+        // None: nothing is made of nothing.
+        assert app.net_identity.begin(s, dir.path()).text.is_empty()
+        // The store does not answer, or refuses it: the file stays, and this run has it. A store that did not answer is not written to either.
+        std.sys.Fs.write(at, std.bytes.of_str(ONE))?
+        std.sync.Shared.with_mutex<Chain, ()>(c, |mut c: Chain| { c.read = ui_shell.keychain.LOCKED; c.calls = 0 })
+        let shut = app.net_identity.begin(s, dir.path())
+        assert is_there(at) && shut.text == ONE && !shut.may_keep
+        assert std.sync.Shared.with_mutex<Chain, u64>(c, |mut c: Chain| -> u64 { c.calls }) == 0
+        std.sync.Shared.with_mutex<Chain, ()>(c, |mut c: Chain| { c.read = 0; c.write = ui_shell.keychain.LOCKED })
+        let no = app.net_identity.begin(s, dir.path())
+        assert is_there(at) && no.text == ONE && no.may_keep
+        // It takes it.
+        std.sync.Shared.with_mutex<Chain, ()>(c, |mut c: Chain| { c.write = 0 })
+        assert app.net_identity.begin(s, dir.path()).text == ONE
+        assert !is_there(at) && app.net_identity.read(s).text == ONE
+        // An older one that comes back does not go over the store's.
+        std.sys.Fs.write(at, std.bytes.of_str(TWO))?
+        assert app.net_identity.begin(s, dir.path()).text == ONE
+        assert !is_there(at) && app.net_identity.read(s).text == ONE
+        // Half of one is thrown away.
+        std.sys.Fs.write(at, std.bytes.of_str("{\"private_key\":\"x\"}"))?
+        assert app.net_identity.begin(s, dir.path()).text == ONE
+        assert !is_there(at)
+    }
+}

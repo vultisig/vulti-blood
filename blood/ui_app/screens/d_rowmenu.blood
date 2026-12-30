@@ -178,9 +178,15 @@ fn folder_targets(s: App, path: str) -> Vec<Choice> {
         let on = folder_parent(path, parent) && !taken.contains(app.b.under(parent, leaf))
         if on { any = true }
         let request = FolderMove { path: path.clone(), parent: parent.clone(), revision: s.items.file_revision, opening: s.opened_n, version: s.open.version }
-        out.push(Choice { name: if i == 0 { s.t("Files") } else { parent.clone() }, on, msg: .Some(.Items { msg: .MoveFolder { request } }) })
+        out.push(Choice { name: if i == 0 { s.t("Files") } else { parent.clone() }, sign: if i == 0 { "folder.fill" } else { "folder" }, on, msg: .Some(.Items { msg: .MoveFolder { request } }) })
     }
     if any { out } else { [] }
+}
+
+fn move_choices(s: App, id: str, here: str) -> Choice {
+    let to: Vec<Choice> = [Choice { name: s.t("Files"), sign: "folder.fill", on: !here.is_empty(), msg: .Some(.Items { msg: .MoveTo { id: id.clone(), folder: "" } }) }]
+    for p in s.items.tree.all { to.push(Choice { name: p.clone(), sign: "folder", on: p != here, msg: .Some(.Items { msg: .MoveTo { id: id.clone(), folder: p.clone() } }) }) }
+    Choice { key: "move", name: s.t("Move to"), sign: "folder", more: to }
 }
 
 /// What the open menu has.
@@ -189,10 +195,10 @@ pub fn row_choices(s: App) -> Vec<Choice> {
     let .Some(of) = s.items.rows.menu else { return out }
     match of {
         .Folder { path } => {
-            out.push(Choice { name: s.t("Rename…"), msg: .Some(.Items { msg: .Ask { sheet: .Rename { path: path.clone() } } }) })
-            out.push(Choice { name: s.t("Delete"), msg: .Some(.Items { msg: .Ask { sheet: .AskFolder { path: path.clone() } } }) })
+            out.push(Choice { name: s.t("Rename…"), sign: "pencil", msg: .Some(.Items { msg: .Ask { sheet: .Rename { path: path.clone() } } }) })
+            out.push(Choice { name: s.t("Delete"), sign: "trash", msg: .Some(.Items { msg: .Ask { sheet: .AskFolder { path: path.clone() } } }) })
             let to = folder_targets(s, path)
-            if !to.is_empty() { out.push(Choice { name: s.t("Move to"), more: to }) }
+            if !to.is_empty() { out.push(Choice { name: s.t("Move to"), sign: "folder", more: to }) }
         }
         .Entry { id, .. } => {
             let .Some(i) = s.entry(id) else { return out }
@@ -201,17 +207,15 @@ pub fn row_choices(s: App) -> Vec<Choice> {
                 let state = app.shares.state(s.open)
                 if !app.shares.is_on(state, kind) {
                     let on = state.ids.contains(id)
-                    out.push(Choice { name: s.t(if on { "Stop sharing" } else { "Share" }), msg: .Some(.Items { msg: .Row { msg: .Share { id: id.clone(), on: !on } } }) })
+                    out.push(Choice { name: s.t(if on { "Stop sharing" } else { "Share" }), sign: if on { "person.2.slash" } else { "person.2" }, msg: .Some(.Items { msg: .Row { msg: .Share { id: id.clone(), on: !on } } }) })
                 }
             } }
             if s.open.contents.entries[i].file.is_none() {
                 let on = s.is_decoy(id)
-                out.push(Choice { name: s.t(if on { "Remove from decoy" } else { "Add to decoy" }), on: !s.decoy_fixed(i), msg: .Some(.Decoy { id: id.clone(), on: !on }) })
+                out.push(Choice { name: s.t(if on { "Remove from decoy" } else { "Add to decoy" }), sign: if on { "theatermasks.fill" } else { "theatermasks" }, on: !s.decoy_fixed(i), msg: .Some(.Decoy { id: id.clone(), on: !on }) })
             }
             if folder_of(s.open.contents.entries[i]) is .Some(here) {
-                let to: Vec<Choice> = [Choice { name: s.t("Files"), on: !here.is_empty(), msg: .Some(.Items { msg: .MoveTo { id: id.clone(), folder: "" } }) }]
-                for p in s.items.tree.all { to.push(Choice { name: p.clone(), on: p != here, msg: .Some(.Items { msg: .MoveTo { id: id.clone(), folder: p.clone() } }) }) }
-                out.push(Choice { name: s.t("Move to"), more: to })
+                out.push(move_choices(s, id, here))
             }
         }
     }
@@ -225,9 +229,9 @@ pub fn row_shell<Win>(s: App, mut sh: ui.app.Shell<Win, Msg>) {
         for x in row_choices(s) {
             if !x.more.is_empty() {
                 sh.submenu(x.name)
-                for y in x.more { if y.msg is .Some(m) { sh.item_with(y.name, ui.MenuItem { enabled: y.on }, m.clone()) } }
+                for y in x.more { if y.msg is .Some(m) { sh.item_with(y.name, ui.MenuItem { enabled: y.on, symbol: y.sign.clone() }, m.clone()) } }
                 sh.end_menu()
-            } else if x.msg is .Some(m) { sh.item_with(x.name, ui.MenuItem { enabled: x.on }, m.clone()) }
+            } else if x.msg is .Some(m) { sh.item_with(x.name, ui.MenuItem { enabled: x.on, symbol: x.sign.clone() }, m.clone()) }
         }
     }
     if !s.items.rows.carry.is_empty() { sh.carry("$CARRIED${s.items.rows.carry}") }

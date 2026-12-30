@@ -75,7 +75,7 @@ let bad = 0
       }, async () => { await t.act('phone', 'Cancel'); await t.until('phone', '^locked') })
     },
     async lift() {
-      const t = await page(), begin = async () => { await t.act('laptop', 'Add vault'); await t.act('laptop', 'This computer, a phone'); await t.type('laptop', 'Vault name', 'Lift'); await t.type('laptop', 'Vault name again', 'Lift'); await t.act('laptop', 'Create vault'); await t.p.waitForFunction(() => demo.all.laptop.code && document.querySelector('#phone.lift, #phone .under button')) }
+      const t = await page(), begin = async () => { await t.act('laptop', 'Add vault'); await t.act('laptop', 'This computer, a phone'); await t.act('laptop', 'Continue'); await t.type('laptop', 'Vault name', 'Lift'); await t.type('laptop', 'Vault name again', 'Lift'); await t.act('laptop', 'Create vault'); await t.p.waitForFunction(() => demo.all.laptop.code && document.querySelector('#phone.lift, #phone .under button')) }
       const again = async () => { await t.p.click('#restart'); await t.p.waitForFunction(() => demo.ready && demo.all.phone.said.screen); await t.p.waitForTimeout(200) }
       for (const [name, how] of [['by its edge', { frame: 3 }], ['by its screen', [.5, .4]], ['by its name', null]]) await times(`the phone dragged onto the laptop's code ${name}`, Math.ceil(N / 3), async () => {
         await begin(); const [x, y] = how ? await t.place('phone', how) : await t.p.locator('#phone figcaption').boundingBox().then(b => [b.x + b.width / 2, b.y + 8]), l = await t.p.locator('#laptop').boundingBox()
