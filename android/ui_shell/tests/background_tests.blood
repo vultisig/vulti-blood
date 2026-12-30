@@ -12,7 +12,7 @@ struct Ssh { shown: Option<u64> = .None }
 struct Bots { shown: Vec<u64> = [] }
 struct Browsers { settings_ask: u64 = 0 }
 struct About { site_hidden: bool = false, site_visit: u64 = 0 }
-struct System { about: About = About {}, browsers: Browsers = Browsers {}, asking: Option<u64> = .None, ssh: Ssh = Ssh {}, bots: Bots = Bots {}, export: Flow = Flow {} }
+struct System { about: About = About {}, browsers: Browsers = Browsers {}, asking: Option<u64> = .None, ssh: Ssh = Ssh {}, bots: Bots = Bots {}, export: Flow = Flow {}, grant: Option<u64> = .None }
 
 pub struct App {
     open: Open = Open {}
@@ -22,6 +22,10 @@ pub struct App {
     sharing: Sharing = Sharing {}
     system: System = System {}
     finish: bool = false
+    look_idle: bool = false
+    rang: bool = false
+    now: u64 = 1766700100
+    synced_at: u64 = 0
     held: bool = false
     locks: u64 = 0
     drops: u64 = 0
@@ -168,4 +172,31 @@ test "a Help browser request cannot outlive switching away and returning" {
     assert f.s.system.about.site_hidden
     f.visible(true)
     assert !f.s.system.about.site_hidden && f.s.system.about.site_visit != first
+}
+
+test "under a chooser of Android's the vault stays open until its idle time is over, and then locks" {
+    let f = Front { presence: .Covered }
+    f.unseen(app.autolock.AFTER)
+    assert f.s.locks == 0 && f.s.open.there() && f.s.turns == 1 && f.presence == .Covered
+    f.unseen(app.autolock.AFTER + 1)
+    assert f.s.locks == 1 && !f.s.open.there()
+    f.unseen(app.autolock.AFTER * 2)
+    assert f.s.locks == 1
+}
+
+test "leaving for good from under a chooser locks at once" {
+    let f = Front { presence: .Covered }
+    f.visible(false)
+    f.advance()
+    assert f.s.locks == 1 && f.presence == .Hidden
+}
+
+test "out of sight an ask holds the lock off for ten minutes more and no longer" {
+    let f = Front {}
+    f.s.system.asking = .Some(1)
+    f.visible(false)
+    f.unseen(app.autolock.AFTER + app.autolock.ASK)
+    assert f.s.locks == 0 && f.presence == .Deferred
+    f.unseen(app.autolock.AFTER + app.autolock.ASK + 1)
+    assert f.s.locks == 1
 }

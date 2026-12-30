@@ -89,7 +89,7 @@ public final class Main extends Activity {
         displayTurn++;
         awake(false);
         Eye.stop(this);
-        if (!isChangingConfigurations() && leave == null && !Phone.picking(this)) Phone.tell(Phone.HIDDEN);
+        if (!isChangingConfigurations()) Phone.tell(leave != null || Phone.picking(this) ? Phone.COVERED : Phone.HIDDEN);
         super.onStop();
     }
 
