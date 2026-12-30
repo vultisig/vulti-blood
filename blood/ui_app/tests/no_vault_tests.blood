@@ -7,7 +7,7 @@ const NAME: str = "blood test one"
 fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
 
 test "Unlock finds no vault here: one is made of the name just typed, typed once more" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+    provide { app.machine.Real } {
         let b = app.items_tests.bench()?
         defer b.end()
         provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0) } {

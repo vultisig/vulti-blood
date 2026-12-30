@@ -9,7 +9,7 @@ fn hosts(s: app.App) -> Vec<str> { let out: Vec<str> = []; for l in s.lines { if
 test "2FA by kind: the ways there are with their counts, one shows its logins, a kind takes it off, and nothing stays after Lock" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.machine.Real, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let s = app.a11y_tests.full(0)?
         let more: Vec<vault.entry.Entry> = []
         for (host, method, to) in [("mail1.example", "email", "Ada@mail.example"), ("mail2.example", "email", "ada@mail.example"), ("text.example", "sms", "+1 555 0100"), ("app.example", "app", "")] {
@@ -44,7 +44,7 @@ test "2FA by kind: the ways there are with their counts, one shows its logins, a
 test "a store that takes longer than a moment is told over the list, and no more when it is made" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.machine.Real, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = provide { app.Inline(b.waiting) } { app.items_tests.opened()? }
         provide { app.Inline(b.waiting) } { w.settle() }
         w.s.open.version += 1

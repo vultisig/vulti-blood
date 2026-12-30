@@ -233,19 +233,19 @@ fn one(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, pers
 }
 
 test "the popup's asks while the vault is open: each after one check, whose words name the site" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.Reads)? }
+    provide { app.machine.Real } { play(.Reads)? }
 }
 test "a check that is refused gives nothing and changes nothing" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.Refused)? }
+    provide { app.machine.Real } { play(.Refused)? }
 }
 test "the popup's save, edit, 2FA code and use of a login, in the open vault" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.Writes)? }
+    provide { app.machine.Real } { play(.Writes)? }
 }
 test "a lock while the person is asked: the ask is answered and nothing is written; what a locked vault gives" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.Locked)? }
+    provide { app.machine.Real } { play(.Locked)? }
 }
 test "one check at a time, and an answer for each ask" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.One)? }
+    provide { app.machine.Real } { play(.One)? }
 }
 
 /// What changes the vault is saved beside the window: nobody is told before the disk has it, and what comes meanwhile waits.
@@ -299,4 +299,4 @@ fn beside(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, f
     assert said(d, h) == r#"{"ok":true,"locked":false}"# && s.system.telling.is_empty()
 }
 
-test "a helper's change is saved beside the window: it is told when the disk has it or refused it, and what comes meanwhile waits" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.Beside)? } }
+test "a helper's change is saved beside the window: it is told when the disk has it or refused it, and what comes meanwhile waits" { provide { app.machine.Real } { play(.Beside)? } }

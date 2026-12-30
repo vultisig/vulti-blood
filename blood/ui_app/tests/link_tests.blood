@@ -20,7 +20,7 @@ fn route(code: str) -> str fails { app.call.Fault } {
 }
 
 test "a code waits for this device's address and has it; the other device seeks that one; what is left is hung up" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
@@ -66,7 +66,7 @@ test "a code waits for this device's address and has it; the other device seeks 
 }
 
 test "a connection that is over ends the wait, but not before what had come is taken" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
@@ -89,7 +89,7 @@ test "a connection that is over ends the wait, but not before what had come is t
 }
 
 test "a code whose host is nowhere: Other device not found, where one that was there and went is a lost connection" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         for before in [true, false] {
@@ -125,7 +125,7 @@ test "what is wrong at the relay is logged once, and again when it comes back" {
 }
 
 test "a link says every 20 s that it is there, and is lost after 50 s in which nothing came" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
@@ -231,7 +231,7 @@ test "a message of a newer app is passed over, inside and outside; one that is k
 }
 
 test "what two devices of the vault ask each other for an SSH key goes over their link, and over no other; the end of the app is told" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
@@ -275,7 +275,7 @@ test "what two devices of the vault ask each other for an SSH key goes over thei
 }
 
 test "linked attachment transport carries a large summary within Road frames" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
@@ -304,7 +304,7 @@ test "linked attachment transport carries a large summary within Road frames" {
 }
 
 test "to a device that has not said that it reads pieces a message goes whole or not at all" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)

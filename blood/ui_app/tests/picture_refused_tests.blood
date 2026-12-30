@@ -1,7 +1,7 @@
 namespace app.picture_refused_tests
 
 test "a picture that Android itself could not read is not unpacked a second time here, on the thread that draws" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+    provide { app.machine.Real } {
         for os in [app.os.Os.Android, .Linux] {
             let b = app.items_tests.bench()?
             defer b.end()

@@ -33,7 +33,7 @@ test "the help's screenshot: the light's or the dark's, 280 wide at most, its pl
     defer b.end()
     let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
     defer std.sync.Shared.release_mutex<app.host.Table>(move table)
-    provide { app.host.Told(table), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.host.Told(table), app.machine.Real, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
         w.s.system.about.doc = app.help.read(std.bytes.of_str(HELP))
         w.settle()

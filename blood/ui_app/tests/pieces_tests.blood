@@ -176,7 +176,7 @@ fn gets(mut o: app.setup_screens_tests.One, site: str, wire: std.sync.Shared<std
 }
 
 test "two devices, both locked: Get on one shows an ask on the other, which shows the code on both; the store holds no whole code" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.auto_tests.Three.new(2, false)?
         with_code(mut t.a, "elm.example", "ada", T0 + 10, false)
         t.rounds(4)
@@ -222,7 +222,7 @@ test "two devices, both locked: Get on one shows an ask on the other, which show
 }
 
 test "one open, one locked: the open one shows its whole code; the ask outlives its Lock, the code does not" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.auto_tests.Three.new(2, false)?
         with_code(mut t.a, "elm.example", "ada", T0 + 10, false)
         app.adding_tests.lock(mut t.b, t.wire)
@@ -265,7 +265,7 @@ test "one open, one locked: the open one shows its whole code; the ask outlives 
 test "an ask for a login that is not here says so; Share sends its code back and closes; ten minutes are its end; no message is a trap" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.files_tests.Person(b.files), app.machine.Real, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
         let e = app.core_tests.login("elm.example", "ada", "Test-1!amber", "", T0)?
         e.totp = .Some(code(0, WHOLE))
@@ -317,7 +317,7 @@ test "an ask for a login that is not here says so; Share sends its code back and
 test "what the AutoFill sheet left goes to the others, once; the code that comes back is left for it" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.files_tests.Person(b.files), app.machine.Real, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
         let id = app.fill.leave_piece(found("elm.example", "ada", code(1, "AAAA")), true, w.s.now)
         assert !id.is_empty() && app.fill.has_left()

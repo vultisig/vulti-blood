@@ -59,7 +59,7 @@ const STATES: [str; 21] = ["card", "id", "wifi", "secret", "file", "card-new", "
 test "the pages of the Mac's reference, in its two windows: each is there, with something on it" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.files_tests.Person(b.files), app.machine.Real, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let to = std.sys.Env.var("VULTI_FRAMES") ?? ""
         let w = app.items_tests.opened()?
         w.s.open.save_all([

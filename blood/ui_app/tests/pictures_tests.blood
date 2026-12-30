@@ -47,7 +47,7 @@ fn card(mut w: app.walk.Walk, mut g: Glass, n: u64) -> str needs { app.device.Di
 test "pictures: a card's tiles are cut to four by three, once each; the gallery goes by arrows and Escape; Lock gives all of it back" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.files_tests.Person(b.files), app.machine.Real, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
         let g = Glass {}
         pixels(8, 3)
@@ -120,7 +120,7 @@ test "pictures: a card's tiles are cut to four by three, once each; the gallery 
 test "pictures: a file arriving during a miss or a pending read refreshes only its visible preview" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.files_tests.Person(b.files), app.machine.Real, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
         // A picture and no PDF, which the Linux app does not preview.
         let scan = app.items_tests.file("0b0b0b0c", "Scan", "")
@@ -159,7 +159,7 @@ test "pictures: a file arriving during a miss or a pending read refreshes only i
 test "pictures: one that cannot be shown is not asked for again, and the gallery says so; pixels that do not add up are none" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.files_tests.Person(b.files), app.machine.Real, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         for (x, y, short) in [(9u8, 9u8, 9u8), (0, 3, 0), (4, 3, 1)] {
             let w = app.items_tests.opened()?
             let g = Glass {}
@@ -185,7 +185,7 @@ test "pictures: one that cannot be shown is not asked for again, and the gallery
 test "pictures: a Mac file page shows an image or a PDF first page, 280 high at most, and opens Quick Look" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.files_tests.Person(b.files), app.machine.Real, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
         // This test presses the preview and checks the lifetime of the Quick Look copy.
         w.s.words.os = .Mac
@@ -235,7 +235,7 @@ fn px(w: u64, h: u64) -> Vec<u8> { let v: Vec<u8> = []; for y in 0..h { for x in
 test "iOS Files offers one confirmed camera photo through the normal import form" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.files_tests.Person(b.files), app.machine.Real, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
         let had = files(w.s)
         assert app.device.Disk.write("picture/plain", [0xFF, 0xD8, 5, 0xFF, 0xD9])
@@ -267,7 +267,7 @@ test "iOS Files offers one confirmed camera photo through the normal import form
 test "from Photos: one opens the form, several are saved at once in the folder that is open, those that cannot be read are counted" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.files_tests.Person(b.files), app.machine.Real, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
         let had = files(w.s)
         assert app.device.Disk.write("picture/plain", [0xFF, 0xD8, 5, 0xFF, 0xD9])
@@ -372,7 +372,7 @@ test "Windows asks for a PDF page inline and exports only on request" {
 test "a desktop file enlarges only its displayed image and releases it on lock" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.files_tests.Person(b.files), app.machine.Real, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
         let g = Glass {}
         w.s.words.os = .Linux
@@ -422,7 +422,7 @@ test "a desktop file enlarges only its displayed image and releases it on lock" 
 test "phone and desktop choosers keep their original Files folder through conversion and Save" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.files_tests.Person(b.files), app.machine.Real, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
         w.s.items.files = true
         for os in [app.os.Os.Linux, .Windows, .Android, .Ios] {

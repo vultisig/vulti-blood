@@ -295,17 +295,17 @@ test "upwards: in one column and one scroll area alone; a secret alone in its sc
 // In parts: the runner gives a test thirty seconds.
 // However many screens there are, the seven parts take them all.
 const PART: u64 = (SCREENS.len() + 6) / 7
-test "screens as a screen reader and the Tab key have them, part 1 of 7: no fault but those that are known" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert sweep(0)?.is_empty() } }
-test "screens as a screen reader and the Tab key have them, part 2 of 7: no fault but those that are known" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert sweep(1)?.is_empty() } }
-test "screens as a screen reader and the Tab key have them, part 3 of 7: no fault but those that are known" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert sweep(2)?.is_empty() } }
-test "screens as a screen reader and the Tab key have them, part 4 of 7: no fault but those that are known" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert sweep(3)?.is_empty() } }
-test "screens as a screen reader and the Tab key have them, part 5 of 7: no fault but those that are known" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert sweep(4)?.is_empty() } }
-test "screens as a screen reader and the Tab key have them, part 6 of 7: no fault but those that are known" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert sweep(5)?.is_empty() } }
-test "screens as a screen reader and the Tab key have them, part 7 of 7: no fault but those that are known" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert sweep(6)?.is_empty() } }
+test "screens as a screen reader and the Tab key have them, part 1 of 7: no fault but those that are known" { provide { app.machine.Real } { assert sweep(0)?.is_empty() } }
+test "screens as a screen reader and the Tab key have them, part 2 of 7: no fault but those that are known" { provide { app.machine.Real } { assert sweep(1)?.is_empty() } }
+test "screens as a screen reader and the Tab key have them, part 3 of 7: no fault but those that are known" { provide { app.machine.Real } { assert sweep(2)?.is_empty() } }
+test "screens as a screen reader and the Tab key have them, part 4 of 7: no fault but those that are known" { provide { app.machine.Real } { assert sweep(3)?.is_empty() } }
+test "screens as a screen reader and the Tab key have them, part 5 of 7: no fault but those that are known" { provide { app.machine.Real } { assert sweep(4)?.is_empty() } }
+test "screens as a screen reader and the Tab key have them, part 6 of 7: no fault but those that are known" { provide { app.machine.Real } { assert sweep(5)?.is_empty() } }
+test "screens as a screen reader and the Tab key have them, part 7 of 7: no fault but those that are known" { provide { app.machine.Real } { assert sweep(6)?.is_empty() } }
 
-test "more screens as a screen reader and the Tab key have them, part 1 of 3: no fault but those that are known" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert sweep(7)?.is_empty() } }
-test "more screens as a screen reader and the Tab key have them, part 2 of 3: no fault but those that are known" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert sweep(8)?.is_empty() } }
-test "more screens as a screen reader and the Tab key have them, part 3 of 3: no fault but those that are known" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert sweep(9)?.is_empty() } }
+test "more screens as a screen reader and the Tab key have them, part 1 of 3: no fault but those that are known" { provide { app.machine.Real } { assert sweep(7)?.is_empty() } }
+test "more screens as a screen reader and the Tab key have them, part 2 of 3: no fault but those that are known" { provide { app.machine.Real } { assert sweep(8)?.is_empty() } }
+test "more screens as a screen reader and the Tab key have them, part 3 of 3: no fault but those that are known" { provide { app.machine.Real } { assert sweep(9)?.is_empty() } }
 
 /// What a line of the Swift's is about: "swift: button 'Help: {}'". That it is there now in another way is no new
 /// fault; that it went is one.

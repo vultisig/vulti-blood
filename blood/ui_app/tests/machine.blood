@@ -1,0 +1,6 @@
+/// The layers of the machine itself that the app's tests stand on, named once: the system, libc, the worker
+/// threads, the two maths libraries the pictures call, and the system's side of the key shares. A test writes
+/// `provide { app.machine.Real } { .. }`, or names it first in a longer list; a layer every test needs is added here.
+namespace app.machine
+
+pub bundle Real = { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System }

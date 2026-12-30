@@ -113,7 +113,7 @@ test "every page, sheet and form is reached by pressing, from an open vault" {
         at += 1
         let b = app.items_tests.bench()?
         defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Fixed(1766700100), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
+    provide { app.machine.Real, app.host.Quiet, app.device.Fixed(1766700100), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
             let w = app.walk.Walk.new(move whole()?, "")
             w.settle()
             let ok = true

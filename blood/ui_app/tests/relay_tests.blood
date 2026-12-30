@@ -14,7 +14,7 @@ fn list_for(o: app.setup_screens_tests.One, whom: app.setup_screens_tests.One) -
 fn uses_for(o: app.setup_screens_tests.One, whom: app.setup_screens_tests.One) -> u64 { let id = app.inbox.key_id(key(whom)); let n: u64 = 0; for u in held(o).uses { if u.to == id { n += 1 } }; n }
 
 test "what changed goes by way of a locked device: asked for, answered and sealed by an open one, carried, and listed after one check" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.auto_tests.Three.new(3, true)?
         // B and C meet, both locked: each has what the other last saw.
         t.meet("Phone B", "Phone C")
@@ -58,7 +58,7 @@ test "what changed goes by way of a locked device: asked for, answered and seale
 }
 
 test "with every device locked: the one that locks last has a list for each of the others, for those it never met too" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.auto_tests.Three.new(3, true)?
         // A knows C's key alone, and nothing of what it saw.
         provide { app.device.Memory(t.a.f) } { app.inbox.remember_keys([key(t.c)], key(t.a)) }
@@ -80,7 +80,7 @@ test "with every device locked: the one that locks last has a list for each of t
 }
 
 test "a login used on a locked device: told to each of the others, carried by a third, listed under Used with the device, and not where it was used" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.auto_tests.Three.new(3, false)?
         app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
         t.rounds(2)
@@ -127,7 +127,7 @@ fn list(to: str, seen: u64, at: u64, news: u64) -> app.relay.List { app.relay.Li
 fn of(id: u8, seq: u64, box: [u8]) -> app.boxes.Box { app.boxes.Box { id, seq, box: box.to_vec() } }
 
 test "asks, lists and uses: which stands, which is dropped, how many are held" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.auto_tests.Three.new(2, true)?
         let (own, other) = (key(t.a), key(t.b))
         let to = app.inbox.key_id(other)
@@ -192,7 +192,7 @@ fn shows(o: app.setup_screens_tests.One, kind: str, site: str) -> bool { for a i
 fn recent(o: app.setup_screens_tests.One, site: str) -> u64 { for e in o.w.s.open.contents.entries { if e.host == site { return o.w.s.open.stored.recent.lookup(e.id) ?? 0 } }; 0 }
 
 test "what was done on a locked device reaches an open one by way of another locked one: its activity, once, and Recent" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.auto_tests.Three.made()?
         app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
         t.rounds(2)
@@ -218,7 +218,7 @@ test "what was done on a locked device reaches an open one by way of another loc
 }
 
 test "a box that changed: its number is higher, only what is new is added" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.auto_tests.Three.made()?
         app.adding_tests.lock(mut t.b, t.wire)
         app.adding_tests.lock(mut t.c, t.wire)
@@ -245,7 +245,7 @@ test "a box that changed: its number is higher, only what is new is added" {
 
 @tag("slow")
 test "a box that an open device has read already: its own device, once open, adds nothing twice" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.auto_tests.Three.made()?
         app.adding_tests.lock(mut t.b, t.wire)
         app.adding_tests.lock(mut t.c, t.wire)
@@ -264,7 +264,7 @@ test "a box that an open device has read already: its own device, once open, add
 }
 
 test "boxes: only of a device of the vault, of the right size, and newer; the file is the Swift app's" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.auto_tests.Three.new(2, true)?
         provide { app.device.Memory(t.a.f), app.device.Guarded(t.a.k) } {
             app.lockbox.ensure()
@@ -292,7 +292,7 @@ fn end_message(id: str, until: u64) -> Vec<u8> { std.bytes.of_str("{\"t\":\"logi
 fn ended(o: app.setup_screens_tests.One, id: str) -> bool { o.w.s.system.bots.model.is_ended(id) }
 
 test "what is for all the vault's devices goes to each there is a way to, linked or locked, and again to one that comes later; what is a member's goes to none of them" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.auto_tests.Three.new(3, false)?
         // A is linked to B; C is locked and in a session with A.
         t.meet("Phone B", "Mac A")
@@ -317,7 +317,7 @@ test "what is for all the vault's devices goes to each there is a way to, linked
 }
 
 test "what still waits goes first over a way that has just opened, and with no way it is kept" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.auto_tests.Three.new(2, false)?
         app.adding_tests.lock(mut t.b, t.wire)
         t.rounds(2)

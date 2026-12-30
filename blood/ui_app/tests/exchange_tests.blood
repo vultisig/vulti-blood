@@ -124,7 +124,7 @@ test "an export from another app: shown, imported in one save, nothing for the T
     defer b.end()
     let sent = std.sync.Shared.new_mutex<Export>(Export { token: "", frame: swifts().view_of().to_vec() })
     defer std.sync.Shared.release_mutex<Export>(move sent)
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, Other(sent), app.device.Fixed(1766700100), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
+    provide { app.machine.Real, Other(sent), app.device.Fixed(1766700100), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
         let w = app.walk.Walk.new(move app.a11y_tests.full(0)?, "")
         w.s.open.save_all([app.core_tests.login("hidden.example", "h", "hidden-pw", "", T0)?], T0 + 6)?
         w.settle()
@@ -156,7 +156,7 @@ test "an export while the vault is locked: only the token waits, and it is fetch
     defer b.end()
     let sent = std.sync.Shared.new_mutex<Export>(Export { token: "", frame: swifts().view_of().to_vec() })
     defer std.sync.Shared.release_mutex<Export>(move sent)
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, Other(sent), app.device.Fixed(1766700100), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
+    provide { app.machine.Real, Other(sent), app.device.Fixed(1766700100), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
         let w = app.walk.Walk.new(move app.a11y_tests.full(0)?, "")
         w.settle()
         let open = std.mem.replace(mut w.s.open, app.session.Open.none())
@@ -192,7 +192,7 @@ test "an export that comes over a form leaves the form alone, and is shown once 
     defer b.end()
     let sent = std.sync.Shared.new_mutex<Export>(Export { token: "", frame: swifts().view_of().to_vec() })
     defer std.sync.Shared.release_mutex<Export>(move sent)
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, Other(sent), app.device.Fixed(1766700100), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
+    provide { app.machine.Real, Other(sent), app.device.Fixed(1766700100), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
         let w = app.walk.Walk.new(move app.a11y_tests.full(0)?, "")
         w.settle()
         w.send(.Add)

@@ -98,7 +98,7 @@ fn meet(mut t: app.backup_tests.Stage, mut e: Eve, at: u64, move h: app.link.Out
 }
 
 test "a new person's device: the code, Share, the package it opens, a file, and what the owner's page says then" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let (k5, k7, k1) = (app.core_tests.soft_of(5)?, app.core_tests.soft_of(7)?, app.core_tests.soft_of(1)?)
         let t = app.backup_tests.stage()?
         assert app.share_tests.stock(mut t)
@@ -170,7 +170,7 @@ test "a new person's device: the code, Share, the package it opens, a file, and 
 }
 
 test "a member again: no question, its saves join and are its own, one that changes what it may not is dropped" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let (k5, k7, k1) = (app.core_tests.soft_of(5)?, app.core_tests.soft_of(7)?, app.core_tests.soft_of(1)?)
         let t = app.backup_tests.stage()?
         assert app.share_tests.stock(mut t)
@@ -229,7 +229,7 @@ fn vault_of(t: app.backup_tests.Stage) -> Vec<u8> { try { app.stored.blob_of_vau
 fn purpose(code: str) -> u8 { try { app.pair.offer_of(code)?.purpose } catch { app.call.Fault { .. } => 0 } }
 
 test "Don't, a device of the vault itself, a member of another vault, a bot, a bad key, and one that goes away" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let (k5, k7, k1) = (app.core_tests.soft_of(5)?, app.core_tests.soft_of(7)?, app.core_tests.soft_of(1)?)
         let t = app.backup_tests.stage()?
         assert app.share_tests.stock(mut t)
@@ -299,7 +299,7 @@ fn asked(mut t: app.backup_tests.Stage, table: std.sync.Shared<std.sync.Mutex<ap
 }
 
 test "Send code: the system's menu gets the code once, at the button; sent or closed says nothing, and one that did not come is told" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.backup_tests.stage()?
         let code = show(mut t, 100)
         // The menu's place is the button's own, near enough to point at it.

@@ -46,7 +46,7 @@ fn get(mut w: app.walk.Walk, site: str) needs { app.device.Disk, app.device.Keys
 }
 
 test "only shared logins here: Get, the marks, who shares them; a save goes to them; a file opened and saved; Leave" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = shared()?
         // The steps and the words are a Mac's.
         t.c.w.s.words.os = .Mac
@@ -225,7 +225,7 @@ fn beside(k: std.sync.Shared<std.sync.Mutex<app.device.Soft>>) needs { app.devic
 }
 
 test "beside a vault of its own: Save to, kept for the next one, each into its own place; with me in the open vault" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = shared()?
         let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
         defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)

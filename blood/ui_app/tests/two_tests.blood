@@ -119,7 +119,7 @@ fn Two.show(mut t: Two) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, 
 }
 
 test "a second device: added, both open; its new code checked; an unlock by the other; a change on each side" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = two()?
         t.add()
         assert added(t.a) && added(t.b)
@@ -170,7 +170,7 @@ test "a second device: added, both open; its new code checked; an unlock by the 
 }
 
 test "a run that is left, broken or answered by a stranger leaves the vault as it was" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         // Cancel on the device that shows the code: nothing changed, and it may be asked again.
         let t = two()?
         do(mut t.a, .AddDevice)
@@ -224,7 +224,7 @@ test "a run that is left, broken or answered by a stranger leaves the vault as i
 }
 
 test "opened beside the window: the vault lands; one that was cancelled meanwhile is let go, and a wrong passphrase says so" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = two()?
         do(mut t.a, .Lock)
         turn(mut t.a, t.da, t.ka, t.wire, "Mac A")
@@ -250,7 +250,7 @@ test "opened beside the window: the vault lands; one that was cancelled meanwhil
 }
 
 test "backup first: a three-device choice offers the third after securing the second" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = two()?
         t.a.wants_third = true
         t.a.screen = .SecondDevice
@@ -266,7 +266,7 @@ test "backup first: a three-device choice offers the third after securing the se
 }
 
 test "backup first: a keyed owner scans the importing device and the backup survives emergency key setup" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = two()?
         let saved = provide { app.device.Memory(t.da) } { app.backup.make(t.a.open, false, T0 + 3)? }
         t.b.incoming = app.IncomingBackup { file: saved.data.clone() }
@@ -298,7 +298,7 @@ fn file_of(id: str, data: [u8]) -> vault.entry.Entry needs { app.device.Disk, st
 
 /// The other side does as the released apps do: its summary has no `files_v1`, it asks with `ids`, and sends no `blob_have`.
 test "files go over the link of an unlock with a released device, both ways" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = two()?
         let big: Vec<u8> = Vec.filled(600000, 7)
         provide { app.device.Memory(t.da), app.device.Guarded(t.ka) } {
@@ -371,7 +371,7 @@ fn hear(mut t: Two) -> Vec<(str, app.link.In)> needs { std.sys.Fs } {
 
 /// As every released version does since 26.6: a sketch in place of a summary, which would name every record and does not fit a frame in a vault of ten thousand logins.
 test "over the link of an unlock with a released device a sketch goes, and is answered, in place of a summary" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = two()?
         t.add()
         t.lock()

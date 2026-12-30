@@ -13,7 +13,7 @@ fn part(t: str, from_: str, to: str) -> str { let a = t.find(from_) ?? { return 
 
 @timeout(ms: 90000)
 test "a page's 2FA field while both devices are locked: the other one shows who asks, and its Share gives the field the code" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.auto_tests.Three.new(2, false)?
         app.pieces_tests.with_code(mut t.a, "elm.example", "ada", T0 + 10, false)
         t.rounds(4)
@@ -62,7 +62,7 @@ fn raw(mut e: app.share_host_tests.Eve, wire: std.sync.Shared<std.sync.Mutex<app
 
 @timeout(ms: 90000)
 test "a bot's ask over its session: Allow sends it the grant after its package, sealed to its key, with the login it asked for alone" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let k = app.core_tests.soft_of(9)?
         let t = app.auto_tests.Three.new(2, false)?
         let e = app.share_host_tests.eve(move k)
@@ -105,7 +105,7 @@ test "a bot's ask over its session: Allow sends it the grant after its package, 
 
 @timeout(ms: 90000)
 test "a browser beside a device that has shared logins alone: it fills them, finds them, and what it saves goes to their owner" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.with_me_tests.shared()?
         assert !t.c.w.s.has_main && t.c.w.s.gets()
         let d = app.doors.desk()
@@ -136,7 +136,7 @@ test "a browser beside a device that has shared logins alone: it fills them, fin
 
 @timeout(ms: 90000)
 test "a browser and AutoFill beside a locked app have what the other device saved meanwhile" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         for sheet in [false, true] {
             let t = app.auto_tests.Three.new(2, false)?
             app.adding_tests.lock(mut t.b, t.wire)

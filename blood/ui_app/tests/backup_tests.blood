@@ -73,7 +73,7 @@ pub fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
 pub fn has(tree: str, line: str) -> bool { app.screens_tests.has(tree, line) }
 
 test "the list asks for a backup; Back up saves one, and it asks no more" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = stage()?
         assert has(seen(mut t.w), "AXStaticText No backup yet. Your keys don't hold your passwords; a backup does.")
         // Closed by the person: nothing said, still asked.
@@ -97,7 +97,7 @@ test "the list asks for a backup; Back up saves one, and it asks no more" {
 }
 
 test "Not now hides the line until the next unlock" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = stage()?
         let long = t.w.s.top_high()
         assert t.w.press("Not now") == "" && !seen(mut t.w).contains("No backup yet") && t.w.s.top_high() < long
@@ -109,7 +109,7 @@ test "Not now hides the line until the next unlock" {
 }
 
 test "the page: a backup, a restore of it, a file that is none, and the folder that is written after each change" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = stage()?
         assert t.w.press("Settings") == "" && t.w.press("Backup and export") == ""
         t.turn(100)
@@ -167,7 +167,7 @@ test "the page: a backup, a restore of it, a file that is none, and the folder t
 }
 
 test "the CSV: asked first, saved, then to the Trash or kept" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = stage()?
         t.w.send(.Settings)
         assert t.w.press("Backup and export") == ""
@@ -203,7 +203,7 @@ test "the CSV: asked first, saved, then to the Trash or kept" {
 }
 
 test "import: the sheet's counts, no password told, saved once, the file to the Trash" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = stage()?
         put(t.f, "files/Passwords.csv", "Title,URL,Username,Password,Notes,OTPAuth\r\nElm,https://elm.example/in,eve,Fresh-7 word,,\r\nElm,https://elm.example/in,eve,Fresh-7 word,,\r\nA,https://amber.example,bob,other pass 99,,\r\n,,,,,\r\n")
         put(t.f, "panel/csv", "Passwords.csv")
@@ -248,7 +248,7 @@ test "sizes as macOS says them" {
 fn say_and(t: str) -> bool needs { std.sys.Stdio } { if !t.is_empty() { std.sys.Stdio.eprintln(t) }; t.is_empty() }
 
 test "nothing clipped, nothing over another, in any window and at any zoom" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = stage()?
         assert say_and(app.layout.everywhere(mut t.w))
         t.w.send(.Settings)
@@ -291,7 +291,7 @@ test "nothing clipped, nothing over another, in any window and at any zoom" {
 }
 
 test "the line that asks for a backup is whole, with its buttons, before anyone scrolls, in any window" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = stage()?
         for (x, y) in app.layout.windows() { for z in app.layout.zooms() {
             app.layout.size(mut t.w, x / z, y / z)
@@ -311,7 +311,7 @@ fn every() -> Vec<app.sharing.Msg> {
 }
 
 test "no message of these pages, whatever is on, open or not, is a trap; and closed, nothing is left to do" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = stage()?
         put(t.f, "files/b.csv", "URL,Username,Password\r\noak.example,x,y\r\n")
         // Each after each other one, with no work and with all of it done; the panels give a file that suits one of them alone.

@@ -268,7 +268,7 @@ fn scene1(mut a: Side, mut b: Side) needs { key_shares.Vc, std.sys.Random, std.t
 }
 
 test "a key made on this Mac: listed with nobody asked, signs what is SSH after one check that says so, and goes with its item" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { both(1)? }
+    provide { app.machine.Real } { both(1)? }
 }
 
 fn scene2(mut a: Side, mut b: Side) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
@@ -300,7 +300,7 @@ fn scene2(mut a: Side, mut b: Side) needs { key_shares.Vc, std.sys.Random, std.t
 }
 
 test "a key made on this Mac goes with its item; another device's and a pasted one are not offered" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { both(2)? }
+    provide { app.machine.Real } { both(2)? }
 }
 
 /// A key for two devices, made on A and known to B.
@@ -383,7 +383,7 @@ fn scene3(mut a: Side, mut b: Side) needs { key_shares.Vc, std.sys.Random, std.t
 }
 
 test "two devices sign together, both locked: each asks its person once, and neither signs alone" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { both(3)? }
+    provide { app.machine.Real } { both(3)? }
 }
 
 fn scene4(mut a: Side, mut b: Side) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
@@ -431,7 +431,7 @@ fn scene4(mut a: Side, mut b: Side) needs { key_shares.Vc, std.sys.Random, std.t
 }
 
 test "allowed for 15 minutes: that key for that device alone, said on the screen, until the time, End or a lock" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { both(4)? }
+    provide { app.machine.Real } { both(4)? }
 }
 
 fn scene5(mut a: Side, mut b: Side) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
@@ -467,7 +467,7 @@ fn scene5(mut a: Side, mut b: Side) needs { key_shares.Vc, std.sys.Random, std.t
 }
 
 test "an ask that is not whole, for a key that is not ours, or no SSH request is dropped with no answer; one sent twice shows once" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { both(5)? }
+    provide { app.machine.Real } { both(5)? }
 }
 
 test "the agent's list is the Swift's file, both ways" {
@@ -590,7 +590,7 @@ test "the menu bar has Vulti while the agent is on, and only then; the switch is
 }
 
 test "no message of the group is a trap, on any screen, with any sheet, with nothing there" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+    provide { app.machine.Real } {
         for state in 0..6 {
             let s = app.App.new(app.words.Words.english())
             if state >= 1 { s.screen = .Unlocked }

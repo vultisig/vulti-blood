@@ -62,7 +62,7 @@ test "what waits for a co-signer is passed on until it has caught up or is gone"
 fn put(all: [app.cosigners.Entry]) needs { app.device.Disk } { let _ = app.cosigners.hear(message(json(all))); app.beside.change() { mut k => k.set("cosign_used", std.bytes.of_str("{\"7\":${T0 - 7200}}")); true } }
 
 test "Settings lists them under the devices; one that an earlier key change left out goes with a yes; the decoy only stops listing it; a Mac offers no watch" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.backup_tests.stage()?
         t.turn(100)
         provide { app.device.Memory(t.f) } { put([one(6, 5, 0), one(7, 5, 1), one(8, 5, 1), one(9, 5, 2), one(10, 5, 1, true)]) }
@@ -132,7 +132,7 @@ fn strange(m: app.link.In) -> bool needs { std.tasks.Tasks, app.device.Disk, key
 }
 
 test "two open devices tell each other, one that says it without the open vault's proof is not heard, and a removal reaches the other" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.two_tests.two()?
         t.add()
         t.lock()
@@ -183,7 +183,7 @@ fn asked(mut t: app.two_tests.Two, move o: app.link.Out) -> Option<app.link.In> 
 }
 
 test "an open device gives its part when the other one adds a watch: with nothing asked, only for the open vault's proof, once for a request, and it keeps the watch" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.two_tests.two()?
         errdefer app.two_tests.Two.end(move t)
         t.add()

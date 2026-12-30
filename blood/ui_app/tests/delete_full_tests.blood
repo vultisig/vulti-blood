@@ -25,7 +25,7 @@ fn key(home: u64, name: str) -> app.ssh.Listed { app.ssh.Listed { blob: std.byte
 test "Delete vault and the names of its SSH keys: with another vault's in the list, on a disk that takes no write, and on one that does not let go" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.machine.Real, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let both = app.ssh.encode([key(0, "mine"), key(1, "the other's")])
         // It takes a write: the other's stay. It takes none: the list goes whole.
         assert app.device.Disk.write(app.ssh.LIST, both) && app.ssh.clear()
@@ -47,7 +47,7 @@ test "Delete vault and the names of its SSH keys: with another vault's in the li
 test "Delete vault on a full disk: what the person deleted cannot be opened, and is not offered either" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.machine.Real, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let (w, code) = provide { app.Inline(b.waiting) } { app.saves_tests.vault()? }
         let slot = app.stored.file_of(w.s.open.stored.slot)?
         app.call.end(code)
@@ -85,7 +85,7 @@ test "Delete vault in the decoy: every slot goes while no other program can writ
     defer b.end()
     let l = std.sync.Shared.new_mutex<Lock>(Lock {})
     defer std.sync.Shared.release_mutex<Lock>(move l)
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, Watched(b.files, l), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100), app.Inline(b.waiting) } {
+    provide { app.machine.Real, app.host.Quiet, Watched(b.files, l), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100), app.Inline(b.waiting) } {
         let (w, code) = app.saves_tests.vault()?
         app.call.end(code)
         w.s.close()

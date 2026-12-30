@@ -136,7 +136,7 @@ fn owner(mut w: app.walk.Walk) needs { std.tasks.Tasks, app.device.Disk, key_sha
 test "the owner's sheet: Share sends the code and closes, closing declines; the next one follows; an ask that is over goes by itself" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.files_tests.Person(b.files), app.machine.Real, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
         owner(mut w)?
         for m in [app.items.Msg.ShareMember, app.items.Msg.CloseMember, app.items.Msg.AskOwner] { w.send(.Items { msg: m.clone() }); w.settle() }
@@ -176,7 +176,7 @@ test "the owner's sheet: Share sends the code and closes, closing declines; the 
 }
 
 test "a locked device: its half goes to the other one, which says who asks, joins the two and gives the code; and the member's row" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.auto_tests.Three.new(2, false)?
         app.pieces_tests.with_code(mut t.a, "elm.example", "ada", T0 + 10, false)
         app.adding_tests.lock(mut t.b, t.wire)
@@ -227,7 +227,7 @@ test "a locked device: its half goes to the other one, which says who asks, join
 fn hello(e: app.share_host_tests.Eve, mark: str, id: str, host: str) -> app.link.Out { let h = app.share_host_tests.hello("Eve's phone", e.public, "a1a1", mark, "", 0, []); h.raw("asks", std.bytes.of_str("[{\"id\":\"$id\",\"host\":\"$host\",\"username\":\"ada\"}]")); h }
 
 test "a member's session, at an open device and at a locked one: its ask is shown, the code goes to it alone, and the locked one ends then" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let k = app.core_tests.soft_of(9)?
         let t = app.auto_tests.Three.new(2, false)?
         let e = app.share_host_tests.eve(move k)
@@ -288,7 +288,7 @@ test "a member's session, at an open device and at a locked one: its ask is show
 }
 
 test "this device as the member: it asks its owner's device by name, open and locked, and the code comes to its Get; nothing else does" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.with_me_tests.shared()?
         app.pieces_tests.with_code(mut t.a, "otp.example", "ada", T0 + 40, false)
         let s = app.joined_tests.state(t.a)

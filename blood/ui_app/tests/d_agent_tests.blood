@@ -295,14 +295,14 @@ fn allow_after_lock(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.
 
 fn run(n: u8) needs { std.sys.Fs, std.os.Libc, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } { app.d_work_tests.play(.Agent { n })? }
 
-test "an agent asks for access: the sheet names every login, and only the ticked ones are given, by a press and not at once" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { run(1)? } }
-test "after three sheets closed in a row there is none until the person opens the window, or for ten minutes" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { run(2)? } }
-test "an agent changes a password it never sees: held, filled once on the login's site, kept with the old one in the history" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { run(3)? } }
-test "a password goes to a site the agent moved the login to only after the person's yes" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { run(4)? } }
-test "a lock while the access sheet is up is a no, and a locked vault gives nothing" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { run(5)? } }
-test "an agent's change pushes no password out of a full history; access ends at its time" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { run(6)? } }
-test "an agent sorts logins, and adds and retires; the rest of a login stays" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { run(7)? } }
-test "a question waits for another sheet to go, and there is one at a time" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { run(8)? } }
+test "an agent asks for access: the sheet names every login, and only the ticked ones are given, by a press and not at once" { provide { app.machine.Real } { run(1)? } }
+test "after three sheets closed in a row there is none until the person opens the window, or for ten minutes" { provide { app.machine.Real } { run(2)? } }
+test "an agent changes a password it never sees: held, filled once on the login's site, kept with the old one in the history" { provide { app.machine.Real } { run(3)? } }
+test "a password goes to a site the agent moved the login to only after the person's yes" { provide { app.machine.Real } { run(4)? } }
+test "a lock while the access sheet is up is a no, and a locked vault gives nothing" { provide { app.machine.Real } { run(5)? } }
+test "an agent's change pushes no password out of a full history; access ends at its time" { provide { app.machine.Real } { run(6)? } }
+test "an agent sorts logins, and adds and retires; the rest of a login stays" { provide { app.machine.Real } { run(7)? } }
+test "a question waits for another sheet to go, and there is one at a time" { provide { app.machine.Real } { run(8)? } }
 
 /// What does not lie well in the window (app.layout.wrong): over an edge, over another, or where nobody can scroll to.
 pub fn cut_off(w: app.walk.Walk) -> str { app.layout.wrong(w) }

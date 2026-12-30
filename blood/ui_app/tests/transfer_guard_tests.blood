@@ -1,7 +1,7 @@
 namespace app.adding
 
 test "pairing rejects incomplete or invalid records before saving" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = app.backup_tests.stage()?
         defer t.end()
         let disk = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())

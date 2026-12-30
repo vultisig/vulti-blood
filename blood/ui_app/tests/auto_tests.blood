@@ -83,7 +83,7 @@ fn get(mut o: app.setup_screens_tests.One, site: str, wire: std.sync.Shared<std.
 fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false }
 
 test "an open device and a locked one: its saves join the vault, and Get there finds what is new" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = Three.new(2, false)?
         // B locks, and A goes on alone.
         app.adding_tests.lock(mut t.b, t.wire)
@@ -102,7 +102,7 @@ test "an open device and a locked one: its saves join the vault, and Get there f
 }
 
 test "an open device and a locked one that stay connected: what is saved and changed meanwhile goes too, and the lock ends it" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = Three.new(2, false)?
         app.adding_tests.lock(mut t.b, t.wire)
         change(mut t.a, "elm.example", T0 + 10)
@@ -129,7 +129,7 @@ test "an open device and a locked one that stay connected: what is saved and cha
 }
 
 test "a package that waits for Get goes with an unlock: Get after it finds what the vault has, and not what it had" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = Three.new(2, false)?
         app.adding_tests.lock(mut t.b, t.wire)
         change(mut t.a, "elm.example", T0 + 10)
@@ -157,7 +157,7 @@ test "a package that waits for Get goes with an unlock: Get after it finds what 
 }
 
 test "two locked devices carry each other's saves and records; the one that unlocks first brings the vault both" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = Three.new(3, true)?
         save(mut t.a, "elm.example", t.wire)
         save(mut t.c, "fir.example", t.wire)
@@ -191,7 +191,7 @@ test "two locked devices carry each other's saves and records; the one that unlo
 }
 
 test "two open devices are linked, once, by whoever comes first, and a change reaches the other" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = Three.new(2, false)?
         change(mut t.a, "elm.example", T0 + 10)
         change(mut t.b, "fir.example", T0 + 11)
@@ -208,7 +208,7 @@ test "two open devices are linked, once, by whoever comes first, and a change re
 }
 
 test "a third open device gets a link of its own: a change reaches all, and one that goes leaves the other" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let foreign = app.core_tests.soft_of(4)?.identity.clone()
         let t = Three.made()?
         for x in [("Phone B", "Mac A"), ("Phone C", "Phone B"), ("Phone C", "Mac A")] { t.meet(x.0, x.1); t.pass(6) }
@@ -259,7 +259,7 @@ fn read(o: app.setup_screens_tests.One, file: str) -> Vec<u8> { std.sync.Shared.
 fn frame(t: Three, id: str) -> str { std.text.from_utf8_lossy(std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(t.wire, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get(id) }) ?? []) }
 
 test "what changed elsewhere is on the locked home: counted, listed after one check, and when it was last synced; an unlock ends it" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = Three.new(2, false)?
         app.adding_tests.lock(mut t.b, t.wire)
         change(mut t.a, "elm.example", T0 + 10)
@@ -293,7 +293,7 @@ test "what changed elsewhere is on the locked home: counted, listed after one ch
 }
 
 test "files: of a save on a locked device, to an open one and to a locked one, whole and in pieces; one that is not what it says is not kept" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = Three.new(3, true)?
         let small = save_file(mut t.c, 1000, t.wire)
         let large = save_file(mut t.c, 600000, t.wire)
@@ -322,7 +322,7 @@ test "files: of a save on a locked device, to an open one and to a locked one, w
 }
 
 test "nobody else: a device of another vault is not spoken to, another vault's gets nothing, silence ends it, and noise changes nothing" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = Three.new(2, true)?
         // C has a vault of its own.
         provide { app.device.Memory(t.c.f), app.device.Guarded(t.c.k) } { assert try { let o = app.keep_tests.open("blood test nine")?; o.end(); true } catch { app.call.Fault { .. } => false } }
@@ -373,7 +373,7 @@ test "nobody else: a device of another vault is not spoken to, another vault's g
 }
 
 test "how it goes is said by the one that dialled, when it changes; when a session is over, when to try again; a new round after a lock" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = Three.new(2, false)?
         assert frame(t, "auto.Mac A").starts_with("host guest ") 
         let before = frame(t, "auto.Phone B")
@@ -406,7 +406,7 @@ test "how it goes is said by the one that dialled, when it changes; when a sessi
 fn at(t: Three, device: str, address: str) { std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| f.set("address.$device", std.bytes.of_str(address))) }
 
 test "where the devices are: said at an unlock and in a session's first message, passed on, the newest kept, and dialled when there is no session" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = Three.new(3, true)?
         at(t, "Mac A", "tcAAA")
         at(t, "Phone B", "tcBBB")
@@ -480,7 +480,7 @@ test "addresses: a released device's comes with an iroh one inside it and goes o
 }
 
 test "a disk with no room: a copy that was not written is offered again; a save the vault did not take stays where it was made" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let f = app.setup_screens_tests.files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move f)
         let k = app.core_tests.soft()?
@@ -522,7 +522,7 @@ test "a disk with no room: a copy that was not written is offered again; a save 
 }
 
 test "the other device locks while this one is still opening: it opens all the same, without a link, and no error is shown" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = Three.new(2, true)?
         t.a.w.send(.AskUnlock)
         assert t.a.w.type_into("Vault name", app.adding_tests.NAME) == ""
@@ -542,7 +542,7 @@ test "the other device locks while this one is still opening: it opens all the s
 }
 
 test "Got it follows paired devices and merges offline topics without syncing Cancel" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+    provide { app.machine.Real } { try {
         let t = Three.new(3, true)?
         t.a.w.send(.System { msg: .Help { topic: .Unlocking } })
         t.a.w.send(.System { msg: .HelpClose { got: true } })

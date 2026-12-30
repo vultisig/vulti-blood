@@ -500,7 +500,7 @@ test "a save that is refused says so in the form, which keeps what was typed; a 
     let b = app.items_tests.bench()?
     defer b.end()
     let files = b.files
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Memory(files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
+    provide { app.machine.Real, app.host.Quiet, app.device.Memory(files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
         let s = full(100)?
         let w = walk(move s)
         provide { app.Inline(b.waiting) } { w.settle() }

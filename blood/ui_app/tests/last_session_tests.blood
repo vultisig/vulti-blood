@@ -31,7 +31,7 @@ test "a session of the vault and one of its decoy leave the files beside the slo
     defer b.end()
     let said: std.sync.Shared<std.sync.Mutex<Vec<str>>> = std.sync.Shared.new_mutex<Vec<str>>([])
     defer std.sync.Shared.release_mutex<Vec<str>>(move said)
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.one_round_tests.Counted(b.files, said), app.device.Guarded(b.keys) } {
+    provide { app.machine.Real, app.host.Quiet, app.one_round_tests.Counted(b.files, said), app.device.Guarded(b.keys) } {
         let phrase = "test phrase nine lamps"
         let f = app.stored.find("blood test one")?
         let a = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
@@ -119,7 +119,7 @@ test "without a main vault, or one that nobody noted a time for, another vault's
 }
 
 test "a help sheet that was read is kept the same way in the vault and in its decoy" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+    provide { app.machine.Real } {
         for decoy in [false, true] {
             let b = app.items_tests.bench()?
             defer b.end()
