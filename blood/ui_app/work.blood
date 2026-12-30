@@ -13,6 +13,7 @@ fn App.said(s: App, e: app.call.Fault) -> str {
         "no key in this picture" => return s.t("This picture doesn't open a vault")
         "this picture can't hold a key" => return s.t("This picture can't hold the key. Try another, or pick one below")
         "Not a site" => return s.t("Not a site")
+        x if x == app.stored.NEWER => return s.t(app.stored.NEWER)
         "unknown device" => return s.t("Not one of your devices")
         "No host" => return s.t("Other device not found")
         "Connection closed" => return s.t("Connection lost")

@@ -1,5 +1,6 @@
-/// The decoy's slot does not read: cut, damaged, or written by nobody we know. As in the released app that is a decoy that is not there: the vault opens,
-/// is saved, and changes its keys, and the next save makes the decoy anew. Without a screen.
+/// A slot that does not load. The decoy's, damaged: a decoy that is not there; the vault opens, is saved and changes its keys, and its next save makes the
+/// decoy anew. The vault's own, damaged: refused, and left as it is. Either, written by a later version: refused by that name, and never written over.
+/// Without a screen.
 namespace app.decoy_slot_tests
 
 const T0: u64 = 1766700000
@@ -40,6 +41,8 @@ fn shows(name: str, key: u64, now: u64) -> (bool, u64) needs { std.tasks.Tasks, 
 }
 /// The ways a file is no slot.
 const WAYS: u64 = 5
+/// The one that changes a byte in the middle alone.
+const ITS_OWN: u64 = 3
 fn spoil(slot: str, how: u64) needs { app.device.Disk } {
     let b = app.device.Disk.read(slot) ?? []
     assert b.len() > 100
@@ -141,4 +144,99 @@ fn opened_with(v: app.stored.Stored, share: u64) -> u64 needs { key_shares.Vc } 
     defer parts.zeroize()
     let public = app.call.bytes(8192, |mut out| mac.key.vb_mac_key_share_public_shares(v.share, mut out))?
     app.call.made(|mut out| mac.opening.vb_mac_vault_unlock(v.vault, public, parts, mut out))?
+}
+
+/// The file of the slot of `s` itself.
+fn own_file(slot: u64) -> str fails { app.call.Fault } { "slots/${std.text.from_utf8_slice(app.call.plain(256, |mut out| mac.slots.vb_mac_vault_slot_tag(slot, mut out))?) ?? ""}" }
+
+/// Slots that some program wrote and this version cannot read: another number, a share of another kind, a share under another name, no JSON.
+const LATER: u64 = 4
+fn by_a_later_one(slot: u64, how: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let file = own_file(slot)?
+    let blob = app.device.Disk.read(file) ?? []
+    let t = std.text.from_utf8_lossy(app.call.bytes(blob.len() + 64, |mut out| mac.slots.vb_mac_vault_slot_open(slot, blob, mut out))?)
+    let n = match how { 0 => t.replace("\"v\":1,", "\"v\":2,"), 1 => t.replace("\"share\":\"", "\"share\":\"AAAA"), 2 => t.replace("\"share\":", "\"share2\":"), _ => "later" }
+    assert n != t
+    let x = app.call.bytes(2 * n.len() + 8192, |mut out| mac.slots.vb_mac_vault_slot_seal(slot, std.bytes.of_str(n), mut out))?
+    assert app.device.Disk.write(file, x)
+}
+fn why(r: Result<(), app.call.Fault>) -> str { match r { .Ok(_) => "", .Err(e) => e.why.clone() } }
+
+/// The vault open as the app has it.
+fn shown(name: str, key: u64, now: u64) -> app.session.Open needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let v = found(name)?
+    let (u, share) = app.keys.unlock_with(v, key)?
+    app.call.end(share)
+    let (o, _) = app.keys.enter_shown(move v, u, now)?
+    move o
+}
+
+test "a decoy that a later version wrote is never written over, and said to be that; the vault's own slot is written all the same" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { for how in 0..LATER { went(try { later_decoy(how)? }) } }
+}
+fn later_decoy(how: u64) needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let k = app.core_tests.soft_of(1)?
+    let d = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    provide { app.device.Memory(d), app.device.Software(k) } {
+        let (key, slot) = made()?
+        defer app.call.end(key)
+        let v = found(NAME)?
+        defer v.end()
+        by_a_later_one(v.decoy_slot, how)?
+        let was = app.device.Disk.read(slot)
+        let o = shown(NAME, key, T0 + 20)?
+        app.session.add(o.stored.log, app.session.sealed(o.unlocked, o.stored.vault, app.core_tests.login("copper.example", "bob", "other pass 99", "", T0 + 22)?)?)?
+        for i in 0u64..3 { assert why(try o.keep(T0 + 23 + i)) == app.stored.NEWER }
+        o.end()
+        assert app.device.Disk.read(slot) == was
+        let p = shown(NAME, key, T0 + 30)?
+        assert p.contents.entries.len() == 2
+        p.end()
+        // No new keys either: nothing is written of them, in neither slot.
+        let share = app.call.made(|mut out| mac.emergency.vb_mac_emergency_key_share_for(key, v.share, mut out))?
+        defer app.call.end(share)
+        let m = app.renew.reshare(v.share, share)?
+        defer m.end()
+        let epoch = v.epoch()?
+        assert why(try v.new_keys(app.stored.copy_share(m.share)?, v.roster.clone(), [2], false)) == app.stored.NEWER
+        let w = found(NAME)?
+        assert w.epoch()? == epoch && app.device.Disk.read(slot) == was
+        w.end()
+        assert why(try { let x = found(OTHER_NAME)?; x.end() }) == app.stored.NEWER
+    }
+}
+
+test "the slot of what is open, the vault or the decoy, is left as it is when it does not load any more: damaged, or by a later version" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } {
+        for name in [NAME, OTHER_NAME] { for how in 0..WAYS + LATER { went(try { own_slot(name, how)? }) } }
+    }
+}
+fn own_slot(name: str, how: u64) needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let k = app.core_tests.soft_of(1)?
+    let d = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    provide { app.device.Memory(d), app.device.Software(k) } {
+        let (key, _) = made()?
+        defer app.call.end(key)
+        let o = shown(name, key, T0 + 20)?
+        defer o.end()
+        o.keep(T0 + 21)?
+        let file = own_file(o.stored.slot)?
+        if how < WAYS { spoil(file, how) } else { by_a_later_one(o.stored.slot, how - WAYS)? }
+        let was = app.device.Disk.read(file)
+        let e = app.core_tests.login("copper.example", "bob", "other pass 99", "", T0 + 22)?
+        let said = why(try o.save(e, T0 + 23))
+        if how == ITS_OWN {
+            // Its nonce and its tag are those this very session sealed it with: no later share can lie there, and it is written whole again.
+            assert said.is_empty()
+            let x = found(name)?
+            x.end()
+            return
+        }
+        assert !said.is_empty() && (said == app.stored.NEWER) == (how >= WAYS)
+        assert app.device.Disk.read(file) == was
+        let again = why(try { let x = found(name)?; x.end() })
+        assert !again.is_empty() && (again == app.stored.NEWER) == (how >= WAYS)
+    }
 }
