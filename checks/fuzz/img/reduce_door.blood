@@ -1,0 +1,76 @@
+// A door for the fuzzer into the toolkit's pkg/image: pictures made smaller while they are read (reduce.blood). Small files take that way only by its
+// own functions, as reduce_tests.blood calls them. build.sh puts this file into its copy of the package when that has a reduce.blood.
+namespace image
+
+/// The first four bytes: the size that is to come out. Then a picture. 1, or the number of a promise that does not hold.
+pub fn fuzz_reduced(d: [u8]) -> i32 {
+    if d.len() < 5 { return 1 }
+    let b = d[4..]
+    let caps = Caps { max_pixels: 40_000, max_chunks: 4096 }
+    let whole = try decode(b, caps)
+    let source = try image_source(b, caps)
+    let .Ok(source) = move source else { return if whole is .Ok(_) { 2 } else { 1 } }
+    let h = source.header
+    let ow = 1 + std.bytes.load_u16_le(d, 0).to_u32() % h.w
+    let oh = 1 + std.bytes.load_u16_le(d, 2).to_u32() % h.h
+    let laced = false
+    let small: Result<Image, Error> = match move source.raster {
+        .Png(frame) => { laced = frame.interlace != 0; try png_decode_frame_reduced(b, h, frame, ow, oh, caps) }
+        .Bmp => try bmp_decode_reduced(b, h, ow, oh, caps)
+        .Gif => try gif_decode_reduced(b, h, ow, oh, caps)
+        _ => return 1
+    }
+    let .Ok(whole) = move whole else {
+        // What decode refuses is refused by rows; of an interlaced PNG the last passes are not looked at.
+        return if small is .Ok(_) && !laced { 3 } else { 1 }
+    }
+    let .Ok(s) = move small else { return 4 }
+    if laced {
+        // Every second point of every second row.
+        if s.w != (whole.w + 1) / 2 || s.h != (whole.h + 1) / 2 { return 5 }
+        for y in 0..s.h.to_u64() { for x in 0..s.w.to_u64() {
+            let (i, j) = ((y * s.w.to_u64() + x) * 4, (y * 2 * whole.w.to_u64() + x * 2) * 4)
+            if !std.bytes.eq(s.pixels[i..i + 4], whole.pixels[j..j + 4]) { return 6 }
+        } }
+        return 1
+    }
+    if s.w == whole.w && s.h == whole.h && (ow != s.w || oh != s.h) { return if std.bytes.eq(s.pixels, whole.pixels) { 1 } else { 7 } }   // runs of a BMP: whole
+    if s.w != ow || s.h != oh || s.pixels.len() != 4 * ow.to_u64() * oh.to_u64() { return 8 }
+    if whole.w.to_u64() * whole.h.to_u64() * 4 > 40_000 { return 1 }
+    if ow == whole.w && oh == whole.h && std.bytes.eq(s.pixels, whole.pixels) { return 1 }
+    if !std.bytes.eq(s.pixels, slow_mean(whole, ow, oh)) { return 9 }
+    1
+}
+
+/// The mean of the area that each point covers, from the whole picture: the toolkit's own check in reduce_tests.blood, `averaged`.
+priv fn slow_mean(src: Image, ow: u32, oh: u32) -> Vec<u8> {
+    let out: Vec<u8> = []
+    let (w, h, ow, oh) = (src.w.to_u64(), src.h.to_u64(), ow.to_u64(), oh.to_u64())
+    for oy in 0..oh { for ox in 0..ow {
+        let a: u64 = 0
+        let sums = [0u64; 3]
+        for y in oy * h / oh..((oy + 1) * h + oh - 1) / oh { for x in ox * w / ow..((ox + 1) * w + ow - 1) / ow {
+            let part = (std.num.min((x + 1) * ow, (ox + 1) * w) - std.num.max(x * ow, ox * w)) * (std.num.min((y + 1) * oh, (oy + 1) * h) - std.num.max(y * oh, oy * h))
+            let i = (y * w + x) * 4
+            let q = src.pixels[i + 3].to_u64() * part
+            a += q
+            for c in 0..3u64 { sums[c] += src.pixels[i + c].to_u64() * q }
+        } }
+        for c in 0..3u64 { out.push(if a == 0 { 0 } else { ((sums[c] + a / 2) / a).to_u8() }) }
+        out.push(((a + w * h / 2) / (w * h)).to_u8())
+    } }
+    out
+}
+
+/// The public way in: what it takes, `decode` takes alike, up to the usual limit.
+pub fn fuzz_large(d: [u8]) -> i32 {
+    if d.len() < 5 { return 1 }
+    let b = d[4..]
+    let side = std.bytes.load_u16_le(d, 0).to_u32()
+    let (one, two) = (try decode(b, Caps { max_pixels: 40_000 }), try decode_reduced(b, side, 40_000))
+    match (move one, move two) {
+        (.Ok(x), .Ok(y)) => if x.w == y.w && x.h == y.h && std.bytes.eq(x.pixels, y.pixels) { 1 } else { 10 }
+        (.Err(_), .Err(_)) => 1
+        _ => 11
+    }
+}

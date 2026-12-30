@@ -93,6 +93,7 @@ test "Show in decoy: on a page and in a row's menu, the decoy has it or not; a r
             assert !x.s.is_decoy(one) && x.s.open.contents.decoy_count() == 2
             // Settings: retired logins are not the decoy's any more. What was marked stays, and the retired one may be marked now.
             x.send(.Settings)
+            assert x.press("Decoy") == ""
             let t = app.screens_tests.seen(mut x)
             assert t.contains("AXHeading Decoy") && t.contains("Use retired logins as decoy, The decoy vault also shows every retired login.")
             for size in app.walk.SIZES { x.resize(size.0, size.1); assert x.outside().is_empty() && app.layout.wrong(x) == "" }

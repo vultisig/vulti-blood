@@ -191,7 +191,14 @@ fn hear(mut k: Kept, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) -
 }
 
 /// What the keyboard is for: the toolkit's own fields say it themselves; those that `fields.blood` makes out of what is typed are plain ones.
-fn typing_now(d: Droid) -> u32 { let own = d.view.typing(); if own != ui.android.TYPING_NONE { own } else if d.front.s.items.typing.is_some() { ui.android.TYPING_TEXT } else { own } }
+fn typing_now(d: Droid) -> u32 {
+    let own = d.view.typing()
+    if own != ui.android.TYPING_NONE { return own }
+    let .Some(at) = d.front.s.items.typing else { return own }
+    // The app names a field when it puts the person there, also a secret one, and also where the keys never came to it. A secret one says so
+    // itself (`own`); a plain keyboard for it would be told a passphrase as ordinary text.
+    if d.front.s.secure_now(at) || d.view.inner.window.eph.focus != d.front.s.field_id(at) { own } else { ui.android.TYPING_TEXT }
+}
 
 // Remember the original control. A fresh row can occupy the same point
 // after an asynchronous list update, even under a stationary finger.
@@ -233,7 +240,7 @@ fn phone_menu_heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>, source: ui.
         let all = row_flat(f.s)
         for i in 0..all.len() {
             if all[i].on && all[i].msg.is_some() {
-                reply.focus(f.s.row_choice_id(i, all[i].msg))
+                reply.focus(f.s.row_choice_id(i, all[i]))
                 break
             }
         }
@@ -494,7 +501,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
 // requests it again, even when a permission panel deferred the lock.
 // A refused UI post must not consume a transition.
 fn phone_light(mut f: Front) needs { app.phone.Java } {
-    let lit = f.presence == .Visible && f.s.window && (f.s.in_flow() || !(f.s.screen is .Locked | .Unlocked))
+    let lit = f.presence == .Visible && f.s.window && (f.s.pairing_display() || !(f.s.screen is .Locked | .Unlocked))
     if lit != f.lit && app.phone.awake(lit) { f.lit = lit }
 }
 

@@ -186,7 +186,7 @@ true upper bound. This needs Blood to keep state between calls, or a
 Rust/C shim that does it. **Open question; settle it before writing the
 generator.** The same applies to the handle table: whether Blood can hold
 global mutable state has not been verified (no toolchain yet, see
-`reports/phase-0.md`).
+`reports/archive/early/phase-0.md`).
 
 **Callbacks in detail.**
 

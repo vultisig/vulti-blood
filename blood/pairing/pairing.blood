@@ -949,13 +949,12 @@ pub fn Session.release(move s: Session) {
 const LAST: u64 = 18446744073709551615
 
 pub fn Session.seal(mut s: Session, plaintext: [u8]) -> Vec<u8> fails { Error } {
-    // Exhaustion also forbids retries from invoking AEAD with the last nonce.
-    if s.send.counter == LAST { fail .Malformed }
     let out: Vec<u8> = std.Vec.zeroed_u8(plaintext.len() + 16)
     let key: [u8; 32] = [0; 32]
     defer std.mem.volatile_zero(mut key)
     key_of(s.send.key, mut key)
     try { std.crypto.chacha20_poly1305_seal_into(key, s.send.nonce(), s.session_id, plaintext, mut out)? } catch { _ => { fail .Malformed } }
+    if s.send.counter == LAST { fail .Malformed }
     s.send.counter = s.send.counter + 1
     out
 }

@@ -120,7 +120,7 @@ ALONE = "wait\tlocked\t8\npress\tUnlock\nwait\tkeyopen\t3\ndrop\tpicture.png\nwa
 HOST = "wait\tlocked\t8\npress\tUnlock\nwait\tnamefalse\t3\ntype\tVault name\t{name}\npress\tUnlock\nwait\thosting\t10\nsavekey\tu.png\nwait\tunlocked\t20\nexpect\tLinked to Mac B\t5\nsleep\t1  <- open"
 LOCK = "press\tLock\nwait\tlocked\t5  <- lock"
 GET = "type\t#0\t{site}\n{get}\nexpect\tCopy password\t3  <- Get\npress\tCopy password  <- Get, copied"
-MORE = f"{save('new.example', 'Onlooker pass 77 x')}\nwaitentries\t{{n}}\t10\nsleep\t1  <- save\nopenentry\tnew.example\npress\tCopy password  <- copy\npress\tEdit\ntype\t#2\tOnlooker pass 78 y\npress\tSave\nnav\tback\nsleep\t1  <- change"
+MORE = f"{save('new.example', 'Onlooker pass 77 x')}\nwaitentries\t{{n}}\t10\nsleep\t1  <- save\nopenentry\tnew.example\npress\tCopy password  <- copy\nnav\tback\npress\tHelp: Your vault\npress\tGot it  <- help\nopenentry\tnew.example\npress\tEdit\ntype\t#2\tOnlooker pass 78 y\npress\tSave\nnav\tback\nsleep\t1  <- change"
 SYNC = "waitentries\t{m}\t10\nsleep\t1  <- sync"
 SITE = {False: "amber.example", True: "copper.example"}; SEED = [save("ember.example", "Ember pass 1"), "waitentries\t{n}\t10"]; SHOW = ["openentry\t{site}", "press\tShow in decoy", "nav\tback"]
 # How many logins are open: in the vault, and in the decoy after a session of the vault, which leaves it what it shows, and after one of its own.

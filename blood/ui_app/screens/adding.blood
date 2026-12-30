@@ -8,6 +8,7 @@ pub fn draw_add_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let a = s.sharing.adding
     let qr = a.code()
     defer std.text.zeroize(mut qr)
+    if a.continue_three && a.role == .Host { draw_pairing_code(s, mut v, a.join(), setup_title(1), qr, c); return }
     if a.recovering {
         let two = s.incoming.devices == 2
         let steps = app.joining.Join { joined: a.joined.clone(), order: if two { [1, 2] } else { [1, 2, 3] } }
@@ -27,12 +28,15 @@ pub fn draw_add_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 pub fn draw_adding(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let a = s.sharing.adding
     let host = if a.host_called.is_empty() || a.host_called == app.setup.FALLBACK { s.t("Other device") } else { a.host_called.clone() }
-    let (title, hint) = match a.role {
+    let (title, hint) = if a.step == .Ready && a.continue_three { (s.t("Preparing to pair"), "") }
+        else if a.step == .ThirdWait { (s.t("Waiting for your third device"), "") }
+        else { match a.role {
         .Host | .Keyed => (s.t("Adding the new device"), "")
         .Other => (s.t("Adding a device"), s.words.with("Now scan {0} with the new device", [host]))
         .New => (s.t(if a.me == 0 { "Finding your device" } else { "Adding this device" }), "")
-    }
+    } }
     page(s, mut v, 24.0) { mut v =>
+        intro_art(s,mut v,c)
         if a.joined.is_empty() { ui.kit.spinner(mut v, "busy", 32.0, c.primary) } else { draw_steps(s, mut v, a.join(), c) }
         app.look.guide(mut v, title, hint, c)
         say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
@@ -182,7 +186,7 @@ fn App.add_screen(mut s: App) {
         .Ask => .RootAsk
         _ => .Adding
     }
-    s.screen = .Sharing { screen: to }
+    s.screen = .Sharing { screen: if s.sharing.adding.step == .Ready && s.sharing.adding.continue_three { .Adding } else { to } }
 }
 
 /// Continue, on the question about SSH keys.
@@ -220,7 +224,22 @@ fn App.finish_left(mut s: App) needs { app.device.Disk, app.device.Keys, app.lin
 }
 
 fn App.add_failed(mut s: App, e: app.call.Fault) needs { app.link.Link } {
-    let why = s.t(s.said(e))
+    let step = s.sharing.adding.step
+    let why = if e.why == "decryption failed" {
+        let stage = match step {
+            .Finish | .Confirmed | .Assigned => "Pairing interrupted during device confirmation"
+            .Roster | .Peer => "Pairing interrupted during device verification"
+            .Making | .Dealings | .Pieces => "Pairing interrupted during key exchange"
+            .Records => {
+                let n = s.sharing.adding.sequence
+                if n == 0 { "Vault transfer interrupted at the first message" }
+                else { "Vault transfer interrupted after $n blocks" }
+            }
+            .Last | .NewSaves | .OtherSaves => "Pairing confirmation interrupted. Check both devices"
+            _ => "Pairing interrupted"
+        }
+        s.t(stage)
+    } else { s.t(s.said(e)) }
     // An open vault goes on, unless this device has its new share: what is open is from before it.
     let open = s.open.there() && !s.sharing.adding.committed
     s.sharing.adding.fail_with("could not go on")
@@ -230,6 +249,20 @@ fn App.add_failed(mut s: App, e: app.call.Fault) needs { app.link.Link } {
 }
 
 fn App.add_step(mut s: App) -> bool needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    if s.sharing.adding.step == .ThirdReady {
+        // Only continue after the imported records and attachments are durable.
+        if !s.open.there() || s.open.stored.roster.len() != 2 { fail app.call.Fault { tag: app.call.OTHER, why: "No vault" } }
+        let decoy: Vec<u8> = if s.open.contents.decoy is .Some(d) { d.vault.clone() } else { [] }
+        let v = s.held(s.open.stored.name)?
+        let side = s.sharing.adding.sides.remove(0) ?? { let old = move v; old.end(); fail app.call.Fault { tag: app.call.OTHER, why: "Connection closed" } }
+        let next = app.adding.resume_three(move v, move side, move decoy, app.link.Link.name())?
+        s.sharing.adding.end()
+        s.stop()
+        s.close()
+        s.sharing.adding = move next
+        s.add_screen()
+        return true
+    }
     if s.sharing.adding.step != .Done {
         if !s.sharing.adding.take(s.now)? { return false }
         if s.sharing.adding.step != .Done { s.add_screen() }
@@ -247,6 +280,12 @@ fn App.add_step(mut s: App) -> bool needs { app.device.Disk, app.device.Keys, ap
         let who = if name == app.setup.FALLBACK { s.t("Other device") } else { name.clone() }
         s.fail(s.words.with("{0} did not confirm the key change. Bring it back with Add device", [who]))
         return true
+    }
+    if next && a.recovering && a.continue_three && a.unlocked != 0 {
+        s.sharing.adding.sides = std.mem.replace(mut a.sides, [])
+        s.sharing.adding.step = .ThirdFiles
+        s.wants_third = false
+        app.call.end(std.mem.replace(mut a.made, 0))
     }
     let key = std.mem.replace(mut a.made, 0)
     if a.recovering {

@@ -90,7 +90,7 @@ typedef NSString *NSAttributedStringKey;
 @interface NSData (Empty) + (instancetype)data; @end
 @interface NSMutableData : NSData
 - (void)appendData:(NSData *)d;
-@property(readonly) void *mutableBytes;
+@property(readonly) void *mutableBytes; - (void)resetBytesInRange:(NSRange)r; + (instancetype)dataWithLength:(NSUInteger)n;
 @end
 @interface NSNumber : NSObject <NSCopying>
 @property(readonly) double doubleValue; @property(readonly) int intValue;
@@ -119,6 +119,7 @@ typedef NSString *NSAttributedStringKey;
 - (void)setObject:(V)o forKeyedSubscript:(K)k;
 @end
 @interface NSSet<__covariant T> : NSObject
+- (NSUInteger)countByEnumeratingWithState:(NSFastEnumerationState *)s objects:(id __unsafe_unretained [])b count:(NSUInteger)n;
 @property(readonly) NSUInteger count;
 @property(readonly) T anyObject;
 - (BOOL)containsObject:(T)o;
@@ -160,3 +161,5 @@ void dispatch_after(dispatch_time_t t, dispatch_queue_t q, void (^b)(void));
 @interface NSError : NSObject @property(readonly) NSInteger code; @end
 @interface NSKeyedArchiver : NSObject + (NSData *)archivedDataWithRootObject:(id)o requiringSecureCoding:(BOOL)y error:(NSError **)e; @end
 @interface NSKeyedUnarchiver : NSObject + (id)unarchivedObjectOfClass:(Class)c fromData:(NSData *)d error:(NSError **)e; @end
+@interface NSString (Main) - (NSString *)stringByAppendingString:(NSString *)s; @property(readonly, copy) NSString *lowercaseString; @end
+@interface NSURL : NSObject @property(readonly) NSString *scheme, *absoluteString; @end

@@ -57,7 +57,7 @@ jobs:
           for i in 1 2 3 4; do git fetch -q --depth 1 --filter=blob:none origin 3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8 && break; sleep 15; done
           git checkout -q FETCH_HEAD -- extension
       - name: The programs
-        run: checks/windows/runner-build.sh "$RUNNER_TEMP/out"
+        run: PATH=/opt/win/py/bin:$PATH checks/windows/runner-build.sh "$RUNNER_TEMP/out"   # the installer reads the font: fontTools
         env: { LICENSE: "${{ github.workspace }}/LICENSE", EXTENSION: /tmp/vulti/extension, SYMBOLS: /opt/win/symbols.otf }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
         with: { name: "programs-${{ matrix.arch }}", path: "${{ runner.temp }}/out", retention-days: 1, if-no-files-found: error }

@@ -15,6 +15,12 @@ part() { awk -v from="$2" 'index($0, from) == 1 { on = 1 } on { print } on && (/
 { cat "$root/blood/net/libtailcat/proxy.blood"; part blood/net/libtailcat/text.blood "fn digit("; } | as proxy; as wire < "$root/linux/ui_shell/dbus/wire.blood"; as sjson < "$root/blood/sjson/sjson.blood"
 { echo "namespace x"; echo "const MAX_FRAME: u64 = 1 << 20"; part blood/net/road/pipe.blood "struct Tcp {"; part blood/net/road/pipe.blood "fn frames("; } | as frames
 { echo "namespace x"; echo "pub struct Bad {}"; echo "fn bad(_s: str) -> Bad { Bad {} }"; L=blood/ui_app/core/link.blood; part $L "pub struct In"; part $L "pub fn read("; part $L "pub fn In.whole"; } | sed 's/app.call.Fault/Bad/' | as hello
+# iroh's packages lie a folder deeper: beside the others, without their tests, and QUIC with a door for the fuzzer.
+for q in relay:iroh_relay quic:bquic; do cp -r "$root/blood/net/iroh/${q%:*}" "$stage/blood/net/${q#*:}"; done
+Q=$stage/blood/net/bquic; T=blood/net/iroh/quic/connection_random_tests.blood
+{ cat "$here/iroh/quic_door.blood"; for f in most_unread check_streams check_sizes; do part $T "priv fn $f("; echo; done; } > "$Q/door.blood"
+rm -f "$Q"/*_tests.blood "$Q"/tls/*_tests.blood "$stage"/blood/net/iroh_relay/*_tests.blood
+sed -i 's#path: "../../tls"#path: "../tls"#; s#path: "../../../mlkem"#path: "../../mlkem"#; /test_caps/d; /test_deps/d' "$Q/package.blood"
 echo 'Workspace { members: ["blood/xchacha", "blood/mlkem", "blood/net/*", "net_fuzz"] }' > "$stage/workspace.blood"
 if [ -n "${FZ_EDIT:-}" ]; then cp "$stage/$FZ_FILE" "$stage/before"; sed -i "$FZ_EDIT" "$stage/$FZ_FILE"; ! cmp -s "$stage/before" "$stage/$FZ_FILE" || { echo "the edit changed nothing"; exit 1; }; fi
 cd "$stage/net_fuzz"; (cd "$stage" && blood pkg fetch > "$out/$name.log" 2>&1) || { cat "$out/$name.log"; exit 1; }

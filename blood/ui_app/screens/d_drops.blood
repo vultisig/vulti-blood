@@ -59,7 +59,7 @@ fn files_given(mut s: App, paths: [str]) {
         let _ = s.start(.Run, .Sharing { job: .ReadBackup { path: paths[0].clone() } })
         return
     }
-    if backup || s.setup_choice() { s.pick_backup(paths); return }
+    if backup || s.choosing_setup() { s.pick_backup(paths); return }
     let first = s.items.drops.paths.is_empty()
     for p in paths { s.items.drops.paths.push(p.clone()) }
     if first { s.todo.push(.Items { work: .Given }) }

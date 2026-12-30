@@ -1,0 +1,14 @@
+namespace app
+test "card face masks short and complete numbers and respects an explicit network" {
+    assert card_mask("0420","Visa") == "•••• •••• •••• ••••"
+    assert card_mask("4111-1111-1111-0420","Visa") == "•••• •••• •••• 0420"
+    assert card_mask("378282246310005","Amex") == "•••• •••••• •0005"
+    assert card_network_name("","4111 1111 1111 1111") == "Visa"
+    assert card_network_name("","5555555555554444") == "Mastercard"
+    assert card_network_name("Visa","5555555555554444") == "Visa"
+    let kinds = item.KINDS
+    let k = item.kind(kinds,item.CARD) ?? { assert false; return }
+    for i in 0..k.fields.len() {
+        if k.fields[i].key != "pin" { assert card_at(k.fields[i].key) == .Some(ITEM+i) }
+    }
+}

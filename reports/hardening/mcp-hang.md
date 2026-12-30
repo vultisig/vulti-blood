@@ -1,7 +1,7 @@
 # The hang in `vulti-mcp`, the id of a line too long, and the Rust relay
 
 2026-12-25. Branch `harden-mcp-hang`, from `3f6bfc16`, tip `8261e5a51338e9c59c07a1d96734c49cd291489f`. Not pushed by its author.
-The first findings are those of `reports/helpers-2-mcp.md`, "Found in Vulti".
+The first findings are those of `reports/archive/early/helpers-2-mcp.md`, "Found in Vulti".
 
 ## State at hand-off
 

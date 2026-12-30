@@ -66,6 +66,7 @@ test "Paste on the Scan page: on Linux and Windows alone; a code's text, a pictu
             assert asked(table, "paste 23") == pastes
             assert w.s.screen == .Scanning && asked(table, "code") == n + 1
             w.s.forget_image()
+            w.s.forget(.Run)
             w.send(.Items { msg: .PasteCode })
             for _ in 0..3 { app.work(mut w.s) }
             assert w.s.screen.kind() == "failed" && seen(mut w).contains("Not a Vulti code")
@@ -268,7 +269,7 @@ test "desktop extension buttons leave the sheet up for retry and stop after dism
             let s = app.App.new(app.words.Words.english())
             s.words.os = os
             s.screen = .Unlocked
-            s.path = [.Settings]
+            s.path = [.Settings, .System { page: .Preferences { section: .Fill } }]
             s.sheet = .System { sheet: .Steps { browser } }
             let w = app.walk.Walk.new(move s, "")
             assert w.press(label) == "" && app.system.step_live(w.s, browser)

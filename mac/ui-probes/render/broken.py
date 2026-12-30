@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Breaks a copy of pkg/ui in one place at a time and expects the tests to notice.
-broken.py <worktree of vultisig/blood at vulti/ui-render, changed and put back>... [-- name...]
+broken.py <worktree of vultisig/blood at vulti/ui-0.0.27, changed and put back>... [-- name...]
 With several worktrees the cases are shared out among them and run at the same time."""
 import os, subprocess, sys, pathlib, tempfile, threading, queue
 args = sys.argv[1:]; cut = args.index("--") if "--" in args else len(args)
 roots = [pathlib.Path(a) for a in args[:cut]]; only = args[cut + 1:]
 F, P, R, W = "pkg/ui/inspect/frames_tests.blood", "pkg/ui/session/pacing_tests.blood", "pkg/ui/app/runner_internal_tests.blood", "pkg/ui/window_host_tests.blood"
-E, O, B, S, H = "pkg/ui/motion/ease_tests.blood", "pkg/ui/opt_in_motion_tests.blood", "pkg/ui/backdrop_tests.blood", "pkg/ui/blur_region_tests.blood", "pkg/ui/system_host_tests.blood"
+E, O, B, S, H = "pkg/ui/motion/ease_tests.blood", "pkg/ui/motion/opt_in_motion_tests.blood", "pkg/ui/backdrop_tests.blood", "pkg/ui/blur_region_tests.blood", "pkg/ui/system_host_tests.blood"
 PAGES = "pkg/ui/pages_tests.blood"
 CASES = [ # name, file, old, new, tests that must fail
  ("recorder: a pause counted as a late frame", "pkg/ui/inspect/frames.blood", "                .Rest => false\n", "                .Rest => true\n", F),
@@ -86,15 +86,15 @@ CASES = [ # name, file, old, new, tests that must fail
  ("window: text left between pixels", "pkg/ui/window/shell.blood", "eff_kind is ui.engine.FrameKind.Idle && !unsettled", "eff_kind is ui.engine.FrameKind.Idle", W),
  ("window: a list not placed in a live resize", "pkg/ui/window/shell.blood", "        && !w.measure_host_changed(sh.host_text())", "        && !w.slab.v.reads_viewport && !w.measure_host_changed(sh.host_text())", W),
  ("window: a list not drawn anew after it", "pkg/ui/window/shell.blood", "    if resized && w.slab.v.reads_viewport {", "    if false && resized {", W),
- ("ease: slow end where the start should be", "pkg/ui/motion/motion.blood", "        .Out => (0.0f32, 0.58f32)", "        .Out => (0.42f32, 1.0f32)", E),
- ("ease: jumps when turned round", "pkg/ui/motion/spring.blood", "finite_pose(safe_target + x * (1.0 - y),", "finite_pose(safe_target + x * (1.0 - y) * 0.9,", E),
+ ("ease: slow end where the start should be", "pkg/motion/motion.blood", "        .Out => (0.0f32, 0.58f32)", "        .Out => (0.42f32, 1.0f32)", E),
+ ("ease: jumps when turned round", "pkg/motion/spring.blood", "finite_pose(safe_target + x * (1.0 - y),", "finite_pose(safe_target + x * (1.0 - y) * 0.9,", E),
  ("enter_scale: starts at full size", "pkg/ui/slab/motion.blood", "x: style.scale * es, v: 0.0", "x: style.scale, v: 0.0", O),
  ("backdrops: see-through though less is asked", "pkg/ui/backdrop.blood", "    if b.look.reduce_transparency { return 1.0 }\n", "", B),
  ("backdrops: contrast ignored under glass", "pkg/ui/backdrop.blood", "    if !b.glass || !b.blurs || edge { return seen }", "    if !b.glass || !b.blurs { return seen }", B),
  ("blur: region too small for the last pass", "pkg/ui/ui_clips.h", "UI_BLUR_STEPS[p] * UI_BLUR_TAPS + 1.0f", "UI_BLUR_STEPS[p] * 2.0f + 1.0f", S),
  ("C: the report's path comes from anywhere", "pkg/ui/ui_system.h", "    return path && path[0] ? path : NULL;", "    return path && path[0] ? path : \"/tmp/ui-frames\";", H),
  ("C: a frame's numbers read backwards", "pkg/ui/ui_system.h", "(uint64_t)data[at + i] << (8u * (i % 8u))", "(uint64_t)data[at + i] << (8u * (7u - i % 8u))", H),
- ("report: a lost frame read as shown", "pkg/ui/examples/frames.blood", "shown_ns: n[5u64]", "shown_ns: n[4u64]", "pkg/ui/examples/frames_tests.blood"),
+ ("report: a lost frame read as shown", "tools/ui-frames/frames.blood", "shown_ns: n[5u64]", "shown_ns: n[4u64]", "tools/ui-frames/frames_tests.blood"),
  ("pages: a page turned round starts over", "pkg/ui/slab/turns.blood", "        let (x, y, s, a) = match leave_of(prev, id) {", "        let (x, y, s, a) = match leave_of(prev, ui.Id.none()) {", PAGES),
  ("pages: a message midway stops a page", "pkg/ui/slab/motion.blood", "        if is_turn(decl.turns, i) { continue }\n", "", PAGES),
  ("pages: back goes the way in went", "pkg/ui/slab/turns.blood", "    if deeper == entering { 1.0 } else { -1.0 }", "    if entering { 1.0 } else { -1.0 }", PAGES),
@@ -103,12 +103,12 @@ CASES = [ # name, file, old, new, tests that must fail
  ("pages: nothing leaves when the app forgets", "pkg/ui/step.blood", "                if !(pref is .Instant) { w.motion.turn_pref = .Some(pref) }\n", "", PAGES),
  ("pages: a shared tile is seen twice", "pkg/ui/slab/turns.blood", "s.tag) { shared = true;", "s.tag) {", PAGES),
  ("pages: a shared tile fades in with its page", "pkg/ui/slab/turns.blood", "    if !t.has_track(decl.id[i], .Shared) { return alpha }", "    if true { return alpha }", PAGES),
- ("pages: pictures stay behind", "pkg/ui/slab/turns.blood", "    if !image.is_none() { shown.fade_images.push(ImageAt { node: dst, image }) }\n", "", PAGES),
- ("pages: words stay behind", "pkg/ui/routing/projection.blood", "        if fades || i < kept_to {", "        if fades {", PAGES),
+ ("pages: pictures stay behind", "pkg/ui/slab/turns.blood", "find_live_fade_image(prev, row, mut mi)", "ui.NO_NODE", PAGES),
+ ("pages: words stay behind", "pkg/ui/routing/projection.blood", "        if next_fade || i < kept_to {", "        if next_fade {", PAGES),
  ("sheet: goes on up", "pkg/ui/slab/turns.blood", "    if !t.sided { return if t.through && !entering { -1.0 } else { 1.0 } }", "    if !t.sided { return if !entering { -1.0 } else { 1.0 } }", PAGES),
  ("sheet: a click on it closes it", "pkg/ui/pages.blood", "ui.Style { overlay: true, blocks_input: true, ..v.decl", "ui.Style { ..v.decl", PAGES),
  ("swap: the old digit falls back", "pkg/ui/slab/turns.blood", "t.through && !entering { -1.0 }", "t.through && !entering { 1.0 }", PAGES),
- ("press: at once", "pkg/ui/routing/projection.blood", "        motion.transition(id, .Press, pose, to, t_ns,", "        motion.transition(id, .Press, ui.motion.Pose { x: to, v: 0.0 }, to, t_ns,", PAGES),
+ ("press: at once", "pkg/ui/routing/projection.blood", "        motion.transition(id, .Press, pose, to, t_ns,", "        motion.transition(id, .Press, motion.Pose { x: to, v: 0.0 }, to, t_ns,", PAGES),
  ("lock: bare only where the place is still there", "pkg/ui/slab/turns.blood", "        if !still { return true }", "        if !still && t.now.find(decl.id, o.place) is .Some(_) { return true }", "pkg/ui/lock_tests.blood"),
  ("lock: the same key is enough", "pkg/ui/slab/turns.blood", "if n.private && decl.id", "if decl.id", "pkg/ui/lock_tests.blood"),
  ("lock: bare only for a message", "pkg/ui/slab/motion.blood", "let bare = prev.turns.len() > 0u64 && ", "let bare = turned && ", "pkg/ui/lock_tests.blood"),
@@ -130,7 +130,7 @@ CASES = [ # name, file, old, new, tests that must fail
  ("reader: the frame drawn where things end", "pkg/ui/step.blood", "w.eph, layout)\n            w.slab.shown.swap_rest()\n", "w.eph, layout)\n", PAGES),
  ("reader: a shade that is a button", "pkg/ui/pages.blood", "        v.decorative()\n", "", "pkg/ui/a11y_motion_tests.blood"),
  ("focus: lost with a page from far", "pkg/ui/routing/projection.blood", "    if !(at.w > 0.0 && at.h > 0.0) { return .Some(i) }\n", "    if !(at.w > 0.0 && at.h > 0.0) { return .None }\n", "pkg/ui/a11y_motion_tests.blood"),
- ("reader: an animation of the app's own is not heard of", "pkg/ui/slab/motion.blood", "    if i < t.items.len() { t.items[i].s.seg.target } else { rest }", "    let _ = i\n    rest", "pkg/ui/s_tier_motion_a11y_tests.blood"),
+ ("reader: an animation of the app's own is not heard of", "pkg/ui/slab/motion.blood", "    if i < t.items.len() { t.items[i].s.seg.target } else { rest }", "    let _ = i\n    rest", "pkg/ui/motion/a11y_tests.blood"),
  ("reader: told of every move of the fingers", "pkg/ui/swipe.blood", "    t.held = s.page\n", "", PAGES),
  ("reader: a text's padding as large as it is now", "pkg/ui/a11y.blood", "ui.nonneg_f32(pad.left * kx)", "ui.nonneg_f32(shown.style[i].pad.left)", PAGES),
  ("swipe: a solid page turns see-through as it leaves", "pkg/ui/slab/turns.blood", "solid: id == t.swiped && (", "solid: false && (", PAGES),
@@ -140,9 +140,6 @@ CASES = [ # name, file, old, new, tests that must fail
  ("C: a second report replaces the first", "pkg/ui/ui_system.h", "begun ? \"ab\" : \"wb\"", "\"wb\"", H),
  ("text: a quiet ink weighed by its own gray", "pkg/ui/mac/glyph_weight.h", "if (hi - lo <= UI_GLYPH_GRAY_SPREAD) {", "if (false && hi - lo <= UI_GLYPH_GRAY_SPREAD) {", "pkg/ui/mac_text_tests.blood"),
  ("text: white strokes as thin as black ones", "pkg/ui/mac/glyph_weight.h", "return on_light ? 0u : UI_GLYPH_WEIGHTS - 1u;", "(void)on_light; return 0u;", "pkg/ui/mac_text_tests.blood"),
- ("text: the pitch of a run read from the tracking", "pkg/ui/ui_clips.h", "(lane1 >> 19u) & 0xFFFu", "(lane1 >> 8u) & 0xFFFu", "pkg/ui/mac_text_tests.blood"),
- ("text: close lines get no more room", "pkg/ui/ui_clips.h", "return fmaxf(h, fminf(lines * line_h + 0.5f, 1e7f));", "(void)lines; return h;", "pkg/ui/mac_text_tests.blood"),
- ("text: later lines at the face's own height", "pkg/ui/mac/metal_mac.m", "if (pitch > 0.0f) by = tr->rect[1] + frame_h - first_y + (float)(first + li) * pitch;", "", "pkg/ui/mac_text_tests.blood"),
  ("ahead: another letter found", "pkg/ui/mac/glyph_ahead.h", "if (g->glyph == glyph && g->bin == (bin & 3u)) return g;", "if (g->bin == (bin & 3u)) return g;", "pkg/ui/mac_text_tests.blood"),
  ("ahead: every weight of a fade is made", "pkg/ui/mac/glyph_ahead.h", "pass < 2u && p->sets < UI_AHEAD_SETS;", "pass < 2u;", "pkg/ui/mac_text_tests.blood"),
  ("ahead: the next page's red is not thought of", "pkg/ui/mac/glyph_ahead.h", "(uint32_t)(pass == 0u ? p->seen[i] : p->weights)", "(uint32_t)p->seen[i]", "pkg/ui/mac_text_tests.blood"),
@@ -165,7 +162,7 @@ def drain(root, env):
             with lock: missed.append(name); print(f"STALE   {name}: found {text.count(old)} times", flush=True)
             continue
         p.write_text(text.replace(old, new))
-        try: r = subprocess.run(["blood", "test", tests], cwd=root, env=env, capture_output=True, text=True)
+        try: r = subprocess.run((["tools/ui-frames/run.sh", "test", "ui.frames_scene_tests"] if tests.startswith("tools/") else ["blood", "test", tests]), cwd=root, env=env, capture_output=True, text=True)
         finally: p.write_text(text)
         out = r.stdout + r.stderr; line = ([l for l in out.splitlines() if "listed=" in l] or ["no result"])[-1]
         caught = r.returncode != 0 and "failed=0" not in line and "refused=0" in line

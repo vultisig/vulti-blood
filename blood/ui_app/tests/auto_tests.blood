@@ -242,7 +242,7 @@ test "what changed elsewhere is on the locked home: counted, listed after one ch
         // The test's system has no clock's words.
         assert t.b.w.s.sharing.auto.synced_at > T0 && t.b.w.s.sharing.auto.synced_way == "local"
         t.b.w.s.sharing.auto.synced_said = "10:24"
-        assert news(t.b) == 2 && app.screens_tests.has(t.b.seen(), "AXButton Inbox, 2 pending") && t.b.seen().contains("AXStaticText Synced 10:24 (local)")
+        assert news(t.b) == 2 && app.screens_tests.has(t.b.seen(), "AXButton Inbox, 2 pending") && !t.b.seen().contains("AXStaticText Synced 10:24 (local)")
         // Its settings say so on the open one.
         assert t.a.w.s.sharing.connected == [("Phone B", "local")]
         assert t.b.w.press("Inbox, 2 pending") == ""

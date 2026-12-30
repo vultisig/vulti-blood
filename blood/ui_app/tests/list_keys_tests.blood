@@ -59,6 +59,8 @@ test "keys in the list: each row in its turn, in sight; to the ends, by pages, a
             let original = w.s.words.os
             for os in [app.os.Os.Windows, .Linux] {
                 w.s.words.os = os
+                // The rows are kept from frame to frame, and no app changes its system.
+                w.s.version += 1
                 w.draw()
                 w.scene.input_with(mut w.s, .Focus { id: w.s.row_id(at - 1) }, app.draw, app.walk.on)
                 w.scene.input_with(mut w.s, .Key { key: .F { n: 10 }, mods: ui.Mods { shift: true } }, app.draw, app.walk.on)
@@ -71,6 +73,7 @@ test "keys in the list: each row in its turn, in sight; to the ends, by pages, a
                 key(mut w, .Up)
             }
             w.s.words.os = original
+            w.s.version += 1
             w.draw()
             // Return, and Space as in the Swift (reports/handoff/mac/ui/reference-mac.md, entry 28).
             for opens in [ui.KeyIn.Enter, .Space] {

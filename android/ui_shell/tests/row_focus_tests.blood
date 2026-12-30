@@ -6,7 +6,7 @@ enum RowMsg { Open { of: RowOf, x: f32, y: f32 } }
 enum ItemMsg { Row { msg: RowMsg }, MoveTo { id: str, folder: str }, MoveFolder { request: FolderMove } }
 enum Msg { RowMenuFocus { of: RowOf, n: u64, name: str, to: app.Hop, origin: Option<(ui.Id, ui.Id)> = .None }
     Items { msg: ItemMsg }, RowPicked { of: RowOf, n: u64, name: str, origin: Option<ui.Id> = .None }, MenuClosed }
-struct Choice { name: str, on: bool = true, msg: Option<Msg> = .None, more: Vec<Choice> = [] }
+struct Choice { name: str = "", sign: str = "", on: bool = true, msg: Option<Msg> = .None, more: Vec<Choice> = [] }
 struct Rows { menu: Option<RowOf> = .None, back: ui.Id = ui.Id.none(), x: f32 = 0.0, y: f32 = 0.0 }
 struct Eye { busy: bool = false }
 fn Eye.sheet(e: Eye) -> Option<u64> { if e.busy { .Some(1) } else { .None } }
@@ -48,7 +48,7 @@ test "Shift F10 focuses the first enabled destination and returns to its own row
         assert source == row
         f.s.choices = [Choice { name: "Move to", more: [
             Choice { name: "Current", on: false, msg: .Some(target("current")) }
-            Choice { name: "Next", on: mode != 5, msg: .Some(target("next")) }
+            Choice { name: "Next", sign: "folder", on: mode != 5, msg: .Some(target("next")) }
         ] }]
         if mode == 6 { f.s.choices = [] }
         let at = open_row(mut f, if mode == 4 { ui.Id.none() } else { source })
@@ -57,8 +57,8 @@ test "Shift F10 focuses the first enabled destination and returns to its own row
             assert f.s.items.rows.back.is_none() == (mode != 5)
             continue
         }
-        assert at == f.s.base().child("menu").child("place").child("items").child("all").child("h2-to-5-entry-next")
-        assert at != f.s.row_choice_id(2, .Some(target("other")))
+        assert at == f.s.base().child("menu").child("place").child("items").child("all").child("h2-to-5-entry-next").child("do")
+        assert at != f.s.row_choice_id(2, Choice { sign: "folder", msg: .Some(target("other")) })
         assert phone_menu_event(f, 0, row, false, key).is_none()
         if mode == 0 {
             let back = heard(mut f, .MenuClosed, ui.Cmds<Msg> {})
@@ -79,10 +79,10 @@ test "desktop Move to shortcuts keep the destination except on native Mac menus"
     for os in [app.os.Os.Mac, .Linux, .Windows] {
         let s = App {}
         s.words.os = os
-        let next = s.row_choice_id(2, .Some(target("next")))
-        assert (s.row_choice_id(2) == next) == (os == .Mac)
-        assert (s.row_choice_id(2, .Some(target("other"))) == next) == (os == .Mac)
-        assert s.row_choice_id(2, .Some(.MenuClosed)) == s.row_choice_id(2)
+        let next = s.row_choice_id(2, Choice { msg: .Some(target("next")) })
+        assert (s.row_choice_id(2, Choice {}) == next) == (os == .Mac)
+        assert (s.row_choice_id(2, Choice { msg: .Some(target("other")) }) == next) == (os == .Mac)
+        assert s.row_choice_id(2, Choice { msg: .Some(.MenuClosed) }) == s.row_choice_id(2, Choice {})
     }
 }
 
@@ -98,17 +98,17 @@ test "keyboard navigation skips headings and disabled destinations and dismisses
             Choice { name: "Disabled", on: false, msg: .Some(target("two")) }
             Choice { name: "Last", msg: .Some(target("three")) }
         ] }]
-        assert open_row(mut f, row) == f.s.row_choice_id(1, .Some(target("one")))
+        assert open_row(mut f, row) == f.s.row_choice_id(1, Choice { msg: .Some(target("one")) })
         assert f.s.row_keys()
         let all = row_flat(f.s)
-        let v = ui.View<Msg> { id: f.s.row_choice_id(start, all[start].msg) }
+        let v = ui.View<Msg> { id: f.s.row_choice_id(start, all[start]) }
         row_choice_keys(mut v, row, .Entry { id: "entry" }, start, all[start].name)
         assert v.keys.len() == 4
         for (key, m) in v.keys {
             let next = match key { .Up | .Down => 4u64 - start, .Home => 1u64, .End => 3u64, _ => 0u64 }
             assert next != 0
             let c = heard(mut f, m.clone(), ui.Cmds<Msg> {})
-            assert c.at == f.s.row_choice_id(next, all[next].msg) && c.sent.is_empty()
+            assert c.at == f.s.row_choice_id(next, all[next]) && c.sent.is_empty()
             // Same public caption, different destination or a different opener.
             f.s.choices[0].more[start - 1].msg = .Some(target("other"))
             assert heard(mut f, m.clone(), ui.Cmds<Msg> {}).at.is_none()
@@ -146,7 +146,7 @@ test "queued desktop moves distinguish the translated root from a folder with th
             f.s.words.os = os
             f.s.items.rows.menu = .Some(.Entry { id: "entry" })
             f.s.choices = [Choice { name: "Files", msg: .Some(target("")) }]
-            let from = f.s.row_choice_id(0, .Some(target(if stale { "Files" } else { "" })))
+            let from = f.s.row_choice_id(0, Choice { msg: .Some(target(if stale { "Files" } else { "" })) })
             let c = heard(mut f, .RowPicked { of: .Entry { id: "entry" }, n: 0, name: "Files", origin: .Some(from) }, ui.Cmds<Msg> {})
             assert f.s.items.rows.menu.is_none()
             assert c.sent.len() == (if stale { 0u64 } else { 1u64 })
@@ -239,7 +239,7 @@ test "Accounts Shift F10 returns to its own row and declines focus after navigat
         assert phone_menu_target(f.s, true) && !phone_menu_target(f.s, false)
         let open = Msg.Items { msg: .Row { msg: .Open { of: of.clone(), x: 0.0, y: 0.0 } } }
         let reply = phone_menu_heard(mut f, move open, ui.Cmds<Msg> {}, row)
-        let first = f.s.row_choice_id(0, .Some(target("one")))
+        let first = f.s.row_choice_id(0, Choice { msg: .Some(target("one")) })
         assert f.s.row_keys() && reply.at == first
         assert !phone_menu_target(f.s, true) && !phone_menu_target(f.s, false)
         if mode == 1 { f.s.path = [] }
@@ -248,7 +248,7 @@ test "Accounts Shift F10 returns to its own row and declines focus after navigat
         let next = heard(mut f, move down, ui.Cmds<Msg> {})
         let back = heard(mut f, .MenuClosed, ui.Cmds<Msg> {})
         if mode == 0 {
-            assert next.at == f.s.row_choice_id(2, .Some(target("three"))) && back.at == row
+            assert next.at == f.s.row_choice_id(2, Choice { msg: .Some(target("three")) }) && back.at == row
         } else { assert next.at.is_none() && back.at.is_none() }
         assert f.s.items.rows.menu.is_none() && phone_menu_target(f.s, false) == (mode == 1)
     }
@@ -265,8 +265,8 @@ test "desktop row menus stay with the list or Accounts page that opened them" {
             let of = RowOf.Entry { id: "same", site: f.s.row_site() }
             let open = Msg.Items { msg: .Row { msg: .Open { of: of.clone(), x: 1.0, y: 1.0 } } }
             let row = ui.key("owner")
-            let first = f.s.row_choice_id(0, .Some(target("one")))
-            let second = f.s.row_choice_id(1, .Some(target("two")))
+            let first = f.s.row_choice_id(0, Choice { msg: .Some(target("one")) })
+            let second = f.s.row_choice_id(1, Choice { msg: .Some(target("two")) })
             for dismiss in [true, false] {
                 if mode == 0 { f.s.path = [] } else { f.s.path = [.Site { name: "a.invalid" }] }
                 let _ = heard(mut f, open.clone(), ui.Cmds<Msg> {})
@@ -313,7 +313,7 @@ test "a phone folder move uses the rendered destination and Files revision" {
             if k == 3 { r.version += 1 }
             if k == 4 { r.revision += 1 }
             if k == 5 { r.path = "Other" }
-            let origin = f.s.row_choice_id(0, .Some(.Items { msg: .MoveFolder { request: r } }))
+            let origin = f.s.row_choice_id(0, Choice { msg: .Some(.Items { msg: .MoveFolder { request: r } }) })
             let pick = Msg.RowPicked { of, n: 0, name: "Files", origin: if k == 6 { .None } else { .Some(origin) } }
             let c = heard(mut f, move pick, ui.Cmds<Msg> {})
             assert f.s.items.rows.menu.is_none()

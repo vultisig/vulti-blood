@@ -89,7 +89,7 @@ The answers used below:
 | Safari extension: state, settings page | `BrowserExtensionViews.swift:49, 65` | objc, **built, new** (`open.blood`) |
 | Passkeys and code logins listed with the system | `PasskeyList.swift:24-121` | objc, **built, new** (`listed.blood`) |
 | Import from Passwords | `CredentialExchange.swift:10-19` | the activity is objc; the import itself **Swift only** |
-| Helper programs `vulti-native-host`, `vulti-mcp` | `NativeHost/`, `MCP/`, `Helpers/` | **already Blood:** `blood/helpers`, compared with the Swift (`reports/helpers.md`). `mac/ui-shell/helpers.sh` makes the ones for the app, with the app's own socket; the others go only where a test says |
+| Helper programs `vulti-native-host`, `vulti-mcp` | `NativeHost/`, `MCP/`, `Helpers/` | **already Blood:** `blood/helpers`, compared with the Swift (`reports/archive/early/helpers.md`). `mac/ui-shell/helpers.sh` makes the ones for the app, with the app's own socket; the others go only where a test says |
 
 ## Network
 

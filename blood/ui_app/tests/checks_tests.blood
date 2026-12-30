@@ -107,7 +107,7 @@ test "the user check of Add vault: Cancel and no make none, yes goes on with the
         let a = app.setup_screens_tests.one(1, "Mac A")?
         for setup in ["This computer and two phones", "This computer, a picture key and a QR code"] {
             for said in ["no", "cancel", "yes"] {
-                assert app.setup_screens_tests.say(a.w.press("Add vault")) && app.setup_screens_tests.say(a.w.press(app.this_os.OS.says(setup)))
+                assert app.setup_screens_tests.say(a.w.press("Add vault")) && app.setup_screens_tests.say(a.w.press(app.this_os.OS.says(setup))) && a.w.press("Continue") == ""
                 assert a.w.type_into("Vault name", NAME) == "" && a.w.type_into("Vault name again", NAME) == "" && a.w.press("Create vault") == ""
                 says(a, said != "no")
                 held(mut a, wire, if said == "cancel" { .Some("Cancel") } else { .None }, "Cancel")

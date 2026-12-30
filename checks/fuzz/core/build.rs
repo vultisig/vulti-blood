@@ -30,12 +30,21 @@ fn main() {
             let z = a + out[a..].find("\n}").unwrap();
             out.replace_range(a..z, "    let mut out = crate::CASES.lock().unwrap_or_else(|e| e.into_inner());\n    out.extend((f.0.len() as u32).to_le_bytes());\n    out.extend(&f.0);");
         }
+        // The generators' draws come out of the input (`crate::drawn`), a text may be the input's own (`crate::typed`), and one call is one round.
+        if name == "common" { out = replaced(&out, "    pub fn next(&mut self) -> u64 {\n", "    pub fn next(&mut self) -> u64 {\n        if let Some(n) = crate::drawn(8) { return n; }\n");
+            out = replaced(&out, "    pub fn below(&mut self, n: u64) -> u64 { self.next() % n }", "    pub fn below(&mut self, n: u64) -> u64 { if let Some(x) = crate::drawn(if n <= 256 { 1 } else if n <= 65536 { 2 } else { 8 }) { return x % n; } self.next() % n }"); }
+        if ["entries", "list", "reconcile", "folders", "slice", "quick", "passkeys"].contains(&name.as_str()) {
+            out = out.lines().map(|l| if l.contains("fn ") && l.contains("(r: &mut Rng") && l.contains(") -> String {") { l.replacen(") -> String {", ") -> String { if let Some(t) = crate::typed() { return t; }", 1) + "\n" } else { format!("{l}\n") }).collect();
+        }
+        while let Some(z) = out.find(" * scale") { let a = out[..z].rfind(|c: char| !c.is_ascii_digit() && c != '_').unwrap() + 1; assert!(a < z); out.replace_range(a..z + 3, ""); }
         out = out.lines().map(|l| if let Some(r) = l.strip_prefix("//!") { format!("//{r}\n") } else { format!("{l}\n") }).collect();
         fs::write(to.join(format!("{name}.rs")), out).unwrap();
         mods += &format!("#[path = {:?}] pub mod {name};\n", to.join(format!("{name}.rs")));
     }
     fs::write(to.join("mods.rs"), mods).unwrap();
 }
+
+fn replaced(text: &str, from: &str, to: &str) -> String { assert_eq!(text.matches(from).count(), 1, "{from}"); text.replace(from, to) }
 
 /// Fields with `pub`: after the start, and after a comma outside any bracket.
 fn open_fields(rest: &str) -> String {
