@@ -461,6 +461,15 @@ python3 android/ui_shell/tests/native-library.py "$WEAR/libwatch_preview.so"
 
 The check needs GNU readelf and the Linux x86-64 NDK sysroot. It inspects ELF architecture, load segments for 16 KiB pages, the JNI entry and direct dependencies. It compares strong imports with the NDK platform stubs at API 31 for the phone or API 28 for the Wear fixture. A versioned reference must resolve against the named system library and version. Runtime loading of Vulkan, ZIP alignment, renderer behavior and actual device compatibility need separate checks. The raw DEFLATE figure describes only the library. The test packaging script stores the native library without compression.
 
+For the phone, the checker requires the JNI entry, the four Blood view
+callbacks and `vulti_phone_call`. Wear uses the same four view callbacks
+plus its screen reader. Each must be a defined, globally exported function.
+An optional weak reference to the reader on the phone does not publish
+a TalkBack tree. Run `python3 android/ui_shell/tests/native-callbacks.py`
+with the Linux NDK to check each omission and reject weak and data
+substitutes. This checks the symbol table only. Calling conventions and
+runtime dispatch still need a device test.
+
 Two synthetic NDK JNI fixtures at API 28 and 31 passed this ELF check. It rejected four separate invalid samples with a missing JNI entry, wrong architecture, 4 KiB load alignment or extra direct library. The patched Blood compiler linked a separate synthetic arm64 test library. Its target list rejected `android-armv7` before compilation, so this pin does not cover 32-bit Wear devices.
 
 ### Phone arm64 result at bf22d1c9

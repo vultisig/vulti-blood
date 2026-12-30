@@ -56,7 +56,13 @@ def fixture(tmp):
     print("SYNTHETIC JNI FIXTURE AND TEST TEXT. No application library or app size estimate.", flush=True)
     llvm = Path(os.environ["ANDROID_NDK_HOME"]) / "toolchains/llvm/prebuilt/linux-x86_64"
     source = tmp / "fixture.c"
+    # Symbol-only stand-ins. No fixture function is called or installed.
     source.write_text('#include <jni.h>\n#include <unistd.h>\n'
+                      'void blood_android_open(void) {}\n'
+                      'void blood_android_event(void) {}\n'
+                      'void blood_android_close(void) {}\n'
+                      'void blood_android_snapshot(void) {}\n'
+                      'void vulti_phone_call(void) {}\n'
                       'JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {\n'
                       '    return getpid() ? JNI_VERSION_1_6 : JNI_ERR;\n}\n')
     lib = tmp / "libapp.so"

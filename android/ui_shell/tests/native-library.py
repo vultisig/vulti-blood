@@ -31,7 +31,7 @@ def version_owners(path):
     return owners
 
 
-def symbols(path, owners=None):
+def symbols(path, owners=None, *, host=False):
     exported, required = set(), set()
     for row in inspect(path, "--dyn-syms").splitlines():
         columns = row.split()
@@ -48,6 +48,8 @@ def symbols(path, owners=None):
                 check(owner and symbol.endswith("@" + version), f"missing version owner for {symbol}")
             required.add((owner, symbol))
         elif columns[4] in ("GLOBAL", "WEAK") and columns[5] in ("DEFAULT", "PROTECTED"):
+            if host and columns[3:5] != ["FUNC", "GLOBAL"]:
+                continue
             # An @@ default export can also satisfy an unversioned import.
             exported.add(symbol.replace("@@", "@"))
             if "@@" in symbol:
@@ -74,12 +76,15 @@ def run(lib, api, entry="JNI_OnLoad"):
     print(f"{lib.name}: {lib.stat().st_size:,} bytes, LOAD alignment {alignment}")
     print("Direct imports:", ", ".join(needed))
     check(needed, "no system imports found")
-    exported, required = symbols(lib, version_owners(lib))
+    exported, required = symbols(lib, version_owners(lib), host=True)
     check(entry in exported, f"missing host entry {entry}")
+    callbacks = {"blood_android_" + name for name in ("open", "event", "snapshot", "close")}
     if lib.name == "libwatch_preview.so":
         # The reader is weakly linked in the generic host but required for TalkBack here.
-        callbacks = {"blood_android_" + name for name in ("open", "event", "reader", "snapshot", "close")}
-        check(callbacks <= exported, f"Missing Wear callbacks: {sorted(callbacks - exported)}")
+        callbacks.add("blood_android_reader")
+    else:
+        callbacks.add("vulti_phone_call")
+    check(callbacks <= exported, f"Missing {lib.name} callbacks: {sorted(callbacks - exported)}")
     sysroot = (Path(os.environ["ANDROID_NDK_HOME"]) / "toolchains/llvm/prebuilt/linux-x86_64"
                / "sysroot/usr/lib/aarch64-linux-android" / str(api))
     available = set()
