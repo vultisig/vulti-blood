@@ -1437,3 +1437,73 @@ test "persistent hurry cannot starve queued devices after a dial times out" {
         assert hub.close()
     }
 }
+
+test "a verified client dial requires a live pending ticket on its own driver" {
+    provide { std.sys.Host } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 2, streams: 2, per_stream: 8, total: 16, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let node = iroh_node.start(2)
+            let other = iroh_node.start(2)
+            let .Some(tx) = Client.bind(hub, node, std.sys.SocketAddr.localhost(0), 8)? else { assert false; return }
+            defer tx.close()
+            let .Some(rx) = Client.bind(hub, other, std.sys.SocketAddr.localhost(0), 8)? else { assert false; return }
+            defer rx.close()
+            let c = bquic.synthetic(move [], 8, false)
+            defer c.release()
+            let peer = "loop.invalid"
+            let .Some(id) = iroh_node.begin(node, peer, .Sync) else { assert false; return }
+            let .Some(foreign) = iroh_node.begin(other, peer, .Sync) else { assert false; return }
+            let .Control { command } = tx.step(mut c, 0)? else { assert false; return }
+            assert rx.open_dial(mut c, command, peer, .Sync, true) is .Ignored
+            assert tx.open_dial(mut c, command, "other.invalid", .Sync, true) is .Ignored
+            assert tx.open_dial(mut c, command, peer, .Qr, true) is .Ignored
+            assert tx.open_dial(mut c, .Idle, peer, .Sync, true) is .Ignored
+            assert !foreign.ready() && !id.ready() && c.opened == 0
+            c.credit = 0
+            assert tx.open_dial(mut c, command, peer, .Sync, true) is .Blocked
+            assert !id.ready() && c.opened == 0
+            c.credit = 1
+            let .Bound { stream } = tx.open_dial(mut c, command, peer, .Sync, true) else { assert false; return }
+            assert stream.id() == 0 && id.ready() && iroh_node.direct(id)
+            assert tx.open_dial(mut c, command, peer, .Sync, false) is .Ignored
+            assert iroh_node.direct(id) && !foreign.ready() && c.opened == 1
+            iroh_node.disconnect(id)
+            assert tx.sweep() == [stream]
+            let .Some(fresh) = iroh_node.begin(node, peer, .Qr) else { assert false; return }
+            assert tx.open_dial(mut c, command, peer, .Sync, true) is .Ignored
+            assert !fresh.ready() && c.opened == 1
+            let pending = iroh_stream.Command.Dial { id: fresh, peer: peer.clone() }
+            c.broken = true
+            assert tx.open_dial(mut c, pending, peer, .Qr, false) is .Closed
+            iroh_node.disconnect(fresh)
+            assert tx.open_dial(mut c, pending, peer, .Qr, false) is .Ignored
+            assert tx.sweep().is_empty()
+        }
+        assert hub.close()
+    }
+}
+
+test "a client returns an unbound stream without retiring another ticket" {
+    provide { std.sys.Host } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 2, per_stream: 8, total: 16, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let node = iroh_node.start(2)
+            let .Some(tx) = Client.bind(hub, node, std.sys.SocketAddr.localhost(0), 8)? else { assert false; return }
+            defer tx.close()
+            let c = bquic.synthetic(move [], 8, false)
+            defer c.release()
+            let .Some(a) = iroh_node.begin(node, "loop.invalid", .Sync) else { assert false; return }
+            let .Some(b) = iroh_node.begin(node, "loop.invalid", .Sync) else { assert false; return }
+            // Preinstall a conflicting identifier to force refusal after open.
+            assert tx.associate(a, bquic.sample(0), true)
+            let request = iroh_stream.Command.Dial { id: b, peer: "loop.invalid" }
+            let .Unbound { stream } = tx.open_dial(mut c, request, "loop.invalid", .Sync, false) else { assert false; return }
+            assert stream.id() == 0 && c.opened == 1 && !b.ready()
+            iroh_node.disconnect(b)
+            assert a.ready() && iroh_node.direct(a) && tx.sweep().is_empty()
+            iroh_node.disconnect(a)
+            assert tx.sweep() == [stream]
+        }
+        assert hub.close()
+    }
+}
