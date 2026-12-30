@@ -244,6 +244,8 @@ The restore, above, and four of drawing are mended.
 
 The rows marked "not walked" in the table. A real screen reader, input methods, slow networks, the computer's own camera, Safari, Edge, dragging in Firefox, a real phone. No person has used it here, only scripts.
 
+**Open: a pasted password stays in the page's memory.** One of up to 23 bytes that is pasted is still whole in the module's memory after both devices are locked, every time (found by the secrets session in Chromium, a test vault; typed or longer ones are not). It is the toolkit's; a mend is made for the toolkit of 0.0.27 and comes with the page's next module on it. The module here and the artifact have the fault. Nothing was ever claimed about wiping in a browser; test vaults only.
+
 ## Needs a Mac
 
 Safari and a real phone. Nothing is installed but, if wanted, Playwright's own browsers.
