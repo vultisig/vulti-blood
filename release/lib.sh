@@ -79,6 +79,9 @@ vb_compiler() {
         if vb_release && [ -z "${VB_REHEARSAL:-}" ]; then vb_die "$b is '$said'; the pin is $VB_PIN_BLOOD (release/pins)"; fi
         echo "release: $b is '$said', the pin is $VB_PIN_BLOOD: a test build only" >&2 ;;
     esac
+    if vb_release && [ -z "${VB_REHEARSAL:-}" ] && [ -z "${VB_PIN_BLOOD_COMPILER:-}${VB_PIN_BLOOD_COMPILER_SHA256:-}" ]; then
+        vb_die "release/pins names no compiler yet (awaiting the announced commit and SHA-256): only a rehearsal can be built (VB_REHEARSAL=1)"
+    fi
     if vb_release && [ -z "${VB_REHEARSAL:-}" ] && [ "$(uname -sm)" = "Linux x86_64" ] && [ -n "${VB_PIN_BLOOD_COMPILER_SHA256:-}" ]; then
         [ "$(sha256sum < "$(readlink -f "$b")" | cut -c1-64)" = "$VB_PIN_BLOOD_COMPILER_SHA256" ] || vb_die "$b is not the pinned compiler's bytes (release/pins)"
     fi
@@ -100,9 +103,9 @@ vb_built_with() {
     echo "commit=$(git -C "$vb_root" rev-parse HEAD)"
     echo "version=$VB_VERSION build=$VB_BUILD kind=$VB_KIND"
     [ -z "$b" ] || echo "blood=$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 "$b" --version) sha256=$(sha256sum < "$(readlink -f "$b")" | cut -c1-64)"
-    echo "libllvm=${BLOOD_LIBLLVM:-the machine's newest} sha256=$([ -f "${BLOOD_LIBLLVM:-/nonexistent}" ] && sha256sum < "$BLOOD_LIBLLVM" | cut -c1-64)"
-    echo "release_cc=${BLOOD_RELEASE_CC:-the compiler's own choice}"
-    echo "cc=${BLOOD_CC:-the machine's} $( (${BLOOD_CC:-cc} --version 2> /dev/null || true) | head -1)"
+    echo "libllvm=${BLOOD_LIBLLVM:-the newest on the machine} sha256=$([ -f "${BLOOD_LIBLLVM:-/nonexistent}" ] && sha256sum < "$BLOOD_LIBLLVM" | cut -c1-64)"
+    echo "release_cc=${BLOOD_RELEASE_CC:-what Blood chooses}"
+    echo "cc=${BLOOD_CC:-cc of the machine} $( (${BLOOD_CC:-cc} --version 2> /dev/null || true) | head -1)"
     echo "clang=$( ($VB_PIN_CLANG --version 2> /dev/null || true) | head -1)"
     echo "lld=$( ($VB_PIN_LLD --version 2> /dev/null || true) | head -1)"
 }

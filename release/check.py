@@ -245,6 +245,10 @@ def main(a):
         for key in CARRIED[a[0]]:
             said = subprocess.run([sys.executable, str(here / "names.py"), "--say", key], capture_output=True, text=True, env=dict(os.environ, VB_KIND="release"))
             if said.returncode: look.faults.append(f"names.py --say {key}: {said.stderr.strip()[:120]}"); continue
+            # Android's id comes from the environment (VULTI_ANDROID_ID, android/ui_shell/apk.sh): another one is another app to Android. Said, not refused.
+            asked = os.environ.get("VULTI_ANDROID_ID", "")
+            if a[0] == "android" and asked and asked != said.stdout.strip():
+                print(f"check: THE PACKAGE WAS ASKED FOR AS {asked}, NOT THE INSTALLED APP'S {said.stdout.strip()}: to Android it is another app, with no vault and no keys of that one"); continue
             if said.stdout.strip() not in look.names_seen: look.faults.append(f"the release name {key} = {said.stdout.strip()} is in nothing that was built")
     # Every package carries the notices of what it is made from. A lone program or a folder of work is no package.
     if not must and a[0] != "gate":
