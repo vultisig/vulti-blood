@@ -1028,3 +1028,7 @@ difference 17. Findings about the released app are with the owner in chat, in no
 - **iroh:** stage 1 done but for the 15 app calls. **Wear OS:** arm64 passes on 0.0.25; armv7 waits for the fork.
 - **Render, secure, library, extensions, ledger:** stopped; what is next is in their own pages.
 - **For the owner, new:** Linux's keyring session code (`linux/ui_shell/shell/agreed.blood`) for the cryptographer.
+
+## Cloud integration, 30 December 2026
+
+Resume on app main. Read the [cloud handoff and platform gaps](cloud-2026-12-30.md) before restarting the platform queues. The combined app and offline transport work is integrated. Keep the platform toolkit pins in the separate Blood fork. Release and live transport activation remain on hold.
