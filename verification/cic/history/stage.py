@@ -16,8 +16,11 @@ def project(method, direction, signature, outcome, digest):
     if hashlib.sha256(function.encode()).hexdigest() != digest:
         sys.exit(f"Session.{method} changed. Review counter projection before updating.")
     state = f"s.{direction}.counter"
-    if function.index(f"if {state} == LAST {{ fail .Malformed }}") >= function.index("try { std.crypto."):
-        sys.exit(f"Session.{method} must reject exhaustion before AEAD.")
+    # open refuses an exhausted counter before the AEAD call; seal calls the AEAD and then
+    # refuses, as the Rust does (checked_add after encrypt). The projection keeps each order.
+    first = function.index(f"if {state} == LAST {{ fail .Malformed }}") < function.index("try { std.crypto.")
+    if first != (method == "open"):
+        sys.exit(f"Session.{method}: the order of the exhaustion check and the AEAD call changed.")
     body.append(f"fn {signature} -> u64 {{")
     # Preserve the order of the guards and of the AEAD call. Failure
     # projects to the old counter, successful assignment to its RHS.
@@ -37,5 +40,5 @@ def project(method, direction, signature, outcome, digest):
 project("open", "recv", "receive_step(counter: u64, size: u64, authenticated: bool)",
         "authenticated", "32936bf9aba67d2eb9506d90acc00e08bbe49fff261376efbdeda7b63a11f282")
 project("seal", "send", "send_step(counter: u64, sealed: bool)",
-        "sealed", "c415dea3e198d2d290d3c4359f5ae8b5d231ecf7b78b50b83ae17012deab7dc1")
+        "sealed", "94deb57a7bbddb497f818f25e68e677a2c024a392317bbeda573495721449216")
 (out / "apps/vproof/body.blood").write_text("\n".join(body) + "\n")

@@ -27,7 +27,7 @@ case ${3:-prove} in
             --check-lock "$here/pair_port.spec.lock" --bproof "$cert" >pair_port.log || { cat pair_port.log; exit 1; }
         cat pair_port.log
         grep -q '^BOUNDARY ok=true headlines=276 ' pair_port.log
-        grep -q '^VC_LOCK root=3743570330d373ff2138bf57578fa225f12d3fa030999d44cf0c86568b7629ea receipts=243 theorems=19 ' pair_port.log
+        grep -q '^VC_LOCK root=da6b01f688bda85c4a3d4c6fd4f0a16cb15d76a23527d32145226af67053c7ef receipts=243 theorems=19 ' pair_port.log
         test "$(grep -c '^PROVED ' pair_port.log)" = 33
         if grep -Eq '^(OPEN|FAIL|ASSUMED) |goals=0/|paths=0 ' pair_port.log; then exit 1; fi
         ;;
@@ -50,4 +50,4 @@ do
 done
 "$d/recheck" "$@" "$cert" >recheck.log || { cat recheck.log; exit 1; }
 cat recheck.log
-grep -q '^PROOF_OK format=bproof.v1 strict=true .* spec_lock=e425d14ef2c59cd481711dfa8747a2bc2b0e04237654f190fca35ddb46305563$' recheck.log
+grep -q '^PROOF_OK format=bproof.v1 strict=true .* spec_lock=50aa39641f1c78ab571153ea32096345f5b448ce27bf11f62aae51067f8f9073$' recheck.log

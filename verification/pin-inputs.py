@@ -16,6 +16,11 @@ def file_of(p):
     return root / p
 changed = 0
 for p in sorted(manifest):
+    if not file_of(p).is_file():
+        print('gone', p)   # a file that was removed on purpose leaves the manifest
+        del manifest[p]
+        changed += 1
+for p in sorted(manifest):
     h = hashlib.sha256(file_of(p).read_bytes()).hexdigest()
     if manifest[p] != h:
         print('changed' if manifest[p] else 'new', p)
