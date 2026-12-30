@@ -37,7 +37,7 @@ sshroot sync totp unlock vault vault3 vaults xchacha""".split()
 # Files that record what was run or seen: never rewritten.
 RECORD = re.compile(r"""(\.log|\.bproof|\.recheck|\.spec\.lock|\.patch|\.diff|\.snapshot\.rs)$
     |(^|/)results/ |(^|/)evidence/ |^reports/.*\.(txt|tsv|json|jsonl|csv|out|err)$
-    |^reports/archive/ |^scripts/tidy-harness-paths\.py$ |^reports/tidy\.md$""", re.X)
+    |^reports/archive/ |^scripts/tidy-harness-paths\.py$ |^reports/tidy\.md$ |^reports/tidy/""", re.X)
 
 # What sits at the repository's root (a `../` chain that reaches one of these has left the harness).
 ROOT = set("""blood seam vectors target BLOOD_VERSION crypto-seam reports PORTING.md PHASES.md README.md

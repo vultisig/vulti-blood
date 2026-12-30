@@ -1,0 +1,57 @@
+actlog | build-blood rc=0 cargo-test rc=0 | passed/failed/ignored 16 0 0
+agent-blood | cargo-test rc=0 | passed/failed/ignored 0 0 0
+agent-net | cargo-test rc=0 | passed/failed/ignored 0 0 0
+agent-tools | cargo-test rc=0 | passed/failed/ignored 0 0 0
+behind | cargo-test rc=0 | passed/failed/ignored 15 0 0
+blob | cargo-test rc=0 | passed/failed/ignored 6 0 0
+code_import | cargo-test rc=0 | passed/failed/ignored 11 0 1
+cosign | build-blood rc=0 cargo-test rc=0 | passed/failed/ignored 5 0 0
+csv | cargo-test rc=0 | passed/failed/ignored 15 0 0
+ct | cargo-test rc=101 | passed/failed/ignored 0 0 0
+device | cargo-test rc=0 | passed/failed/ignored 7 0 0
+emergency | build-blood rc=0 cargo-test rc=0 | passed/failed/ignored 9 0 0
+frost | build-blood rc=0 cargo-test rc=0 | passed/failed/ignored 11 0 0
+genpass | cargo-test rc=0 | passed/failed/ignored 14 0 0
+health | cargo-test rc=0 | passed/failed/ignored 9 0 0
+helpers | cargo-test rc=0 | passed/failed/ignored 0 0 0
+idscan | cargo-test rc=0 | passed/failed/ignored 8 0 0
+import-rust | cargo-test rc=0 | passed/failed/ignored 0 0 0
+item | cargo-test rc=0 | passed/failed/ignored 9 0 0
+keys | build-blood rc=0 cargo-test rc=101 | passed/failed/ignored 0 0 0
+kit | cargo-test rc=0 | passed/failed/ignored 10 0 1
+list-rust | cargo-test rc=0 | passed/failed/ignored 0 0 0
+list_model | cargo-test rc=0 | passed/failed/ignored 10 0 0
+login_page | cargo-test rc=0 | passed/failed/ignored 10 0 0
+merge | cargo-test rc=0 | passed/failed/ignored 18 0 0
+mldsa | build-blood rc=0 cargo-test rc=0 | passed/failed/ignored 9 0 2
+mlkem | build-blood rc=0 cargo-test rc=0 | passed/failed/ignored 7 0 1
+nonce-residue | cargo-test rc=0 | passed/failed/ignored 0 0 0
+p256 | build-blood rc=0 cargo-test rc=0 | passed/failed/ignored 17 0 0
+p384 | build-blood rc=0 cargo-test rc=0 | passed/failed/ignored 16 0 0
+pairing | build-blood rc=0 cargo-test rc=0 | passed/failed/ignored 10 0 0
+passkey | build-blood rc=0 cargo-test rc=0 | passed/failed/ignored 10 0 0
+password_import | cargo-test rc=0 | passed/failed/ignored 12 0 0
+picture | cargo-test rc=0 | passed/failed/ignored 27 0 4
+picture_gallery | cargo-test rc=143 | passed/failed/ignored 31 1 0
+picture_key | cargo-test rc=143 | passed/failed/ignored 1 0 0
+pqid | build-blood rc=0 cargo-test rc=0 | passed/failed/ignored 8 0 0
+psl | cargo-test rc=0 | passed/failed/ignored 2 0 0
+quick | build-blood rc=0 cargo-test rc=0 | passed/failed/ignored 13 0 2
+rules | cargo-test rc=0 | passed/failed/ignored 0 0 0
+seal | build-blood rc=0 cargo-test rc=0 | passed/failed/ignored 16 0 0
+seal3 | build-blood rc=0 cargo-test rc=0 | passed/failed/ignored 9 0 0
+share | cargo-test rc=0 | passed/failed/ignored 7 0 0
+shares | build-blood rc=0 cargo-test rc=0 | passed/failed/ignored 33 0 0
+siterules | build-blood rc=0 cargo-test rc=0 | passed/failed/ignored 4 0 0
+sites | cargo-test rc=0 | passed/failed/ignored 0 0 0
+sjson | cargo-test rc=0 | passed/failed/ignored 12 0 0
+sshroot | build-blood rc=0 cargo-test rc=0 | passed/failed/ignored 11 0 0
+sync | build-blood rc=0 cargo-test rc=101 | passed/failed/ignored 12 1 1
+totp | cargo-test rc=0 | passed/failed/ignored 9 0 0
+unlock | build-blood rc=0 cargo-test rc=0 | passed/failed/ignored 12 0 0
+usage | cargo-test rc=0 | passed/failed/ignored 14 0 0
+vault | build-blood rc=0 cargo-test rc=0 | passed/failed/ignored 16 0 1
+vault3 | build-blood rc=0 cargo-test rc=0 | passed/failed/ignored 6 0 0
+vaults | cargo-test rc=0 | passed/failed/ignored 9 0 0
+xchacha | build-blood rc=0 cargo-test rc=0 | passed/failed/ignored 6 0 0
+DONE

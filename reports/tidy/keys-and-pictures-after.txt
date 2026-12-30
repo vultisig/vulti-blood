@@ -1,0 +1,9 @@
+keys/differential rc=0 4 0 0
+keys/pbkdf2 rc=0 5 0 0
+keys/random rc=101 
+keys/release rc=101 0 1 0
+keys/vectors rc=0 5 0 0
+keys/wipe rc=101 
+picture_gallery(release) rc=101 35 1 5
+picture_key(release) rc=124 59 0 5
+DONE

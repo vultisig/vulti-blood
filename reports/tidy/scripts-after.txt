@@ -1,0 +1,19 @@
+keys-nocompile rc=0 | PASS  13_dbg                       want trait_impl             got trait_impl
+actlog-broken rc=0 | head-one-short: caught by files: 149 mismatches, 5000 cases
+seal-broken rc=0 |     fixtures failed: hash_pins_seal_is_reproduced every_error_is_its_own known_answers_sealed1_opens the_repos_vectors_of_share_and_device; Blood's ow
+cosign-broken rc=0 | 0 the mask added by both | places 2 | blood ['passed=2 failed=3'] | tampered 205/6271, enrollment 747/6811 | parts seen 3, tests failed 3
+siterules-broken rc=0 | password_left: caught, 0 mismatches 
+pqid-broken rc=0 | other_context: caught=yes by: any_context_signs_identically_or_fails_the_same_way changed_inputs_get_the_same_answer_and_error identity_signatures_are
+quick-broken rc=0 |     entries: cases=2000 compared=12000 mismatches=2
+passkey-broken rc=0 | list-not-round: lists 182 of 1200; ties 288 of 800; malformed 31 of 4242;  CAUGHT
+ct-check-p256 rc=0 | ok: 7 functions, 72 places in four builds, all accepted
+sshroot-ct-check rc=0 | ok: 8 functions, 66 places in four builds, all accepted
+sync-run-tests rc=0 | 14 tests: all passed
+shares-loops rc=0 | 25519 check_ids                       4.1        2.5    1.63
+siterules-bench rc=0 | | from_text | shared text | 154 (151) | 83 (80) | 0.54 (0.53) |
+cosign-run-full rc=0 | no slice failed
+emergency-broken rc=0 | a-member-twice: caught by small: 2603 mismatches, 5000 cases
+vault-broken rc=0 | | authored-without-tag | authored | 47 / 3000 |
+p384-broken rc=0 |     Blood's own tests: passed=19 failed=10
+kit-tests rc=0 | test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+DONE
