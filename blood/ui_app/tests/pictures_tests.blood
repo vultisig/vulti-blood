@@ -134,7 +134,12 @@ test "pictures: a file arriving during a miss or a pending read refreshes only i
     defer b.end()
     provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
-        w.send(.Open { id: "0b0b0b02" })
+        // A picture and no PDF, which the Linux app does not preview.
+        let scan = app.items_tests.file("0b0b0b0c", "Scan", "")
+        if scan.file is .Some(f) { let g = f.clone(); g.name = "scan.png"; g.mime = "image/png"; scan.file = .Some(move g) }
+        w.s.open.save_all([scan], T0 + 6)?
+        w.s.fill()
+        w.send(.Open { id: "0b0b0b0c" })
         w.settle()
         let blob = std.text.repeat("ab", 32)
         let key = "peek/$blob"

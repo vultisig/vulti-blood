@@ -213,6 +213,7 @@ class Look:
         elif p.is_file():
             b = p.read_bytes(); self.data(str(p), b)
             if p.suffix == ".deb": self.deb(p)
+            if p.suffix == ".msi": self.msi(p)
             if self.platform == "windows" and b[:2] == b"MZ" and NSIS not in b and not p.name.startswith("vulti-"): self.version_resource(str(p), b)
         else: self.faults.append(f"{p}: is not there")
 
@@ -220,6 +221,17 @@ class Look:
         v, n = version()
         said = subprocess.run(["dpkg-deb", "-f", str(p), "Version"], capture_output=True, text=True).stdout.strip()
         if said != f"{v}-{n}": self.faults.append(f"{p}: version {said} is not release/version's {v}-{n}")
+
+    def msi(self, p):
+        import tempfile
+        v, n = version()
+        said = [l.split("\t")[1].strip() for l in subprocess.run(["msiinfo", "export", str(p), "Property"], capture_output=True, text=True).stdout.splitlines() if l.startswith("ProductVersion\t")]
+        if said != [f"{v}.{n}"]: self.faults.append(f"{p}: version {said} is not release/version's {v}.{n}")
+        with tempfile.TemporaryDirectory() as t:
+            r = subprocess.run(["msiextract", "-C", t, str(p)], capture_output=True)
+            held = sorted(f for f in Path(t).rglob("*") if f.is_file())
+            if r.returncode or not held: self.faults.append(f"{p}: cannot be opened")
+            for f in held: self.data(f"{p}!{f.name}", f.read_bytes())
 
     def plist(self, p):
         import plistlib

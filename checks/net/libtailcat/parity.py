@@ -8,6 +8,7 @@ Prints figures, and FAILED only where nothing came back; which library is better
   mute      the relay's connections stay open and carry nothing any more; new ones are good
   asleep    the client's process stands still for 200 s in the middle of a connection, as a machine that sleeps
   idle      an open connection with nothing to say for 60 s: processor time and wakeups of server and client together
+  reset     300 connections, one after another, each hung up by the client over what it was sent; then a good one
   proxy     the way out is an HTTP proxy (HTTPS_PROXY), as in some companies: is it taken?
   oldtls    the relay speaks TLS 1.2 and nothing later (as some companies' filters in the way do)
   quiet     what a run writes to standard output and error, and whether a key or an address is in it
@@ -222,6 +223,48 @@ def idle():
     b = used()
     rss = int(re.search(r"VmRSS:\s+(\d+)", open("/proc/self/status").read())[1])
     ok(f"{pair}: 60 s with nothing to say", True, f"{(b[0] - a[0]) * 1000:.0f} ms of processor, {b[1] - a[1]} waits, {len(os.listdir('/proc/self/task'))} threads, {rss // 1024} MB with Python")
+
+
+def reset():
+    sl, cl = lib(sn), lib(cn)
+    s, address = server(sl, relay["derp_tls_port"], **keys(sl))
+    ln = U64(need(sl.handle("server_listen", s, NONE, 47823, 1)))
+    seen, good = {}, []
+
+    def one(h):
+        # Told by its first byte: g is echoed, x gets more than it will read.
+        first = sl.read_all(h, NONE, 1)
+        if first[1] == b"g":
+            sl.write_all(h, NONE, b"g")
+        else:
+            sl.write_all(h, NONE, b"y" * 1000)
+        r = sl.read_all(h, NONE, 1)
+        seen[r[0]] = seen.get(r[0], 0) + 1
+        sl.close(h)
+
+    def serve():
+        while True:
+            r, h = sl.handle("listener_accept", ln, NONE)
+            if r != OK:
+                return
+            threading.Thread(target=one, args=(h,), daemon=True).start()
+    threading.Thread(target=serve, daemon=True).start()
+    c = client(cl, address)
+    done = 0
+    for i in range(301):
+        r = cl.handle("client_dial", c, cl.token(10), 47823, 1)
+        if r[0] != OK:
+            break
+        cl.write_all(r[1], NONE, b"x" if i < 300 else b"g")
+        if i < 300:
+            # Some of it has come and is not read.
+            cl.read_all(r[1], NONE, 1)
+            done += 1
+        else:
+            good.append(cl.read_all(r[1], NONE, 1)[1])
+        cl.close(r[1])
+    time.sleep(1)
+    ok(f"{pair}: 300 hung up over what they were sent, and then a good one", done == 300 and good == [b"g"], f"{done}, {good}; how the server's reads ended: {seen}")
 
 
 def proxy():

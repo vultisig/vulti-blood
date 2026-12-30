@@ -1,60 +1,83 @@
-// The browsers on Linux: which are here, the extension put where they can load it, and which program may answer it (`LinuxPlatform.registerBrowserHost` and
-// NativeHost.kt of the released app, 26.9): a manifest in the folder of each browser that has run here once. None is opened at its extensions page: a browser takes
-// no such address from another program, and shows a new tab instead.
+// The browsers on Linux: which are here, and which program may answer the extension in each (LinuxPlatform.kt `registerBrowserHost`, NativeHost.kt): a file
+// for each browser in the account's own folders, written at every start where it is not there as it is to be. The names are the experiment's own.
+//
+// A browser in a Flatpak can't start a program of the computer's: its file names a small script that asks `flatpak-spawn --host`, which works once the person
+// has allowed that browser to talk to org.freedesktop.Flatpak. A Snap's can't at all, and a Firefox in either is not registered, as in the released app.
 namespace app.browsers_linux
 
-/// The screens' name of a browser (`ui_shell.open.BROWSERS`), its folder in the configuration, and the Flatpak's name.
-const BROWSERS: [(str, str, str); 4] = [
+/// The screens' name of a browser (`ui_shell.open.BROWSERS`), its folder of settings, and its name as a Flatpak.
+const CHROMIUM: [(str, str, str); 4] = [
     ("com.google.Chrome", "google-chrome", "com.google.Chrome"), ("org.chromium.Chromium", "chromium", "org.chromium.Chromium")
     ("com.brave.Browser", "BraveSoftware/Brave-Browser", "com.brave.Browser"), ("com.microsoft.edgemac", "microsoft-edge", "com.microsoft.Edge")
 ]
 const FIREFOX: str = "org.mozilla.firefox"
 
-/// `home`: the person's. `config`: `$XDG_CONFIG_HOME`, else ~/.config.
-pub struct Where { home: str, config: str }
-pub fn places(home: str) -> Where needs { std.sys.Env } { let c = std.sys.Env.var("XDG_CONFIG_HOME") ?? ""; Where { home: home.clone(), config: if c.starts_with("/") { c } else { "$home/.config" } } }
+/// A folder itself: not a link to one.
+fn is_dir(path: str) -> bool needs { std.sys.Fs } { try { std.sys.Fs.lstat(path)?.kind == .Dir } catch { _ => false } }
 
-/// A folder itself, no link to one.
-fn folder(path: str) -> bool needs { std.sys.Fs } { try { std.sys.Fs.lstat(path)?.kind == .Dir } catch { _ => false } }
+/// Firefox reads ~/.mozilla alone, wherever its profiles are. Where that folder is missing it is not made: Firefox would take it for its old place, and start
+/// with a new, empty profile.
+fn firefox(home: str, config: str) -> bool needs { std.sys.Fs } {
+    is_dir("$home/.mozilla") && (is_dir("$home/.mozilla/firefox") || is_dir("$config/mozilla/firefox"))
+}
 
-/// Firefox reads a host's file in ~/.mozilla alone, also when its profiles lie in the configuration (147 and later). That folder is never made: a Firefox that finds it
-/// looks for its profiles there, and would start with none. One in a Snap or a Flatpak starts no program, and is not here for us.
-fn firefox(w: Where) -> bool needs { std.sys.Fs } { folder("${w.home}/.mozilla") && (folder("${w.home}/.mozilla/firefox") || folder("${w.config}/mozilla/firefox")) }
-
-pub fn has(w: Where, id: str) -> bool needs { std.sys.Fs } {
-    if !w.home.starts_with("/") { return false }
-    if id == FIREFOX { return firefox(w) }
-    for b in BROWSERS { if b.0 == id { return folder("${w.config}/${b.1}") || folder("${w.home}/.var/app/${b.2}/config/${b.1}") } }
+/// Whether the extension can be used in that browser here.
+pub fn has(id: str, home: str, config: str) -> bool needs { std.sys.Fs } {
+    if id == FIREFOX { return firefox(home, config) }
+    for (name, dir, flatpak) in CHROMIUM { if name == id && (is_dir("$config/$dir") || is_dir("$home/.var/app/$flatpak/config/$dir")) { return true } }
     false
 }
 
-/// What a browser in a Flatpak starts: it leaves the sandbox, once the person allowed that browser `--talk-name=org.freedesktop.Flatpak`.
-fn wrapper(helper: str) -> Vec<u8> { std.bytes.of_str("#!/bin/sh\n# Written by Vulti: runs the relay outside the browser's Flatpak sandbox.\nexec flatpak-spawn --host '${helper.replace("'", "'\\''")}' \"$$@\"\n") }
+fn quoted(s: str) -> str { "'${s.replace("'", "'\\''")}'" }
+fn wrapper(helper: str) -> str {
+    "#!/bin/sh\n# Written by Vulti Blood: runs its helper outside the browser's Flatpak sandbox.\nexec flatpak-spawn --host ${quoted(helper)} \"$$@\"\n"
+}
 
-/// `from`: the extension beside the program. `own`: the app's folder. `helper`: the program that may answer it. True: an older copy of it was replaced.
-pub fn install(w: Where, from: str, own: str, helper: str) -> bool needs { std.sys.Fs, std.os.Libc } {
-    if !w.home.starts_with("/") || !helper.starts_with("/") { return false }
-    let replaced = app.extension.install(from, own) == .Some(true)
-    let manifest = try { std.sys.Fs.read("$from/manifest.json")? } catch { _ => return replaced }
-    let id = app.extension.chrome_id(manifest) ?? { return replaced }
-    for b in BROWSERS {
-        let at = "${w.config}/${b.1}"
-        if folder(at) { let _ = put("$at/NativeMessagingHosts", "${app.own_name.HOST}.json", app.extension.host_file(helper, id, false), false) }
-        at = "${w.home}/.var/app/${b.2}/config/${b.1}"
-        if folder(at) {
-            let of = "${w.home}/.var/app/${b.2}/data/${app.host_linux.ENTRY}"
-            if put(of, "vulti-native-host", wrapper(helper), true) { let _ = put("$at/NativeMessagingHosts", "${app.own_name.HOST}.json", app.extension.host_file("$of/vulti-native-host", id, false), false) }
+/// There, and as it is to be. `mode`: whose it is to read or start.
+fn put(folder: str, name: str, bytes: [u8], mode: u32) -> bool needs { std.sys.Fs } {
+    let (path, next) = ("$folder/$name", "$folder/.$name.new")
+    let right = try { let s = std.sys.Fs.stat(path)?; s.kind == .File && s.mode & 0o777 == mode } catch { _ => false }
+    if right { if (try std.sys.Fs.read(path)) is .Ok(had) { if std.bytes.eq(had, bytes) { return true } } }
+    try {
+        std.sys.Fs.make_dir_all(folder)?
+        // What a start that was cut short left behind, with its rights.
+        let _ = try std.sys.Fs.remove(next)
+        let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(next), .ReadWriteCreateNoFollow, mode)?
+        let written = try std.sys.Fs.write_all(fd, bytes)
+        std.sys.Fs.close(move fd)?
+        if written is .Err(e) { fail e }
+        std.sys.Fs.rename(next, path)?
+        true
+    } catch { _ => { let _ = try std.sys.Fs.remove(next); false } }
+}
+
+/// In how many browsers `helper` may now answer the extension of the package at `from`, whose id alone may talk to it.
+pub fn register(from: str, helper: str, home: str, config: str) -> u64 needs { std.sys.Fs } {
+    let manifest = try { std.sys.Fs.read("$from/manifest.json")? } catch { _ => return 0 }
+    let file = "${app.own_name.HOST}.json"
+    let n: u64 = 0
+    if app.extension.chrome_id(manifest) is .Some(id) {
+        for (_, dir, flatpak) in CHROMIUM {
+            if is_dir("$config/$dir") && put("$config/$dir/NativeMessagingHosts", file, app.extension.host_file(helper, id, false), 0o644) { n += 1 }
+            let theirs = "$home/.var/app/$flatpak"
+            if !is_dir("$theirs/config/$dir") { continue }
+            let (folder, name) = ("$theirs/data/${app.host_linux.ENTRY}", "vulti-native-host")
+            if put(folder, name, std.bytes.of_str(wrapper(helper)), 0o700) && put("$theirs/config/$dir/NativeMessagingHosts", file, app.extension.host_file("$folder/$name", id, false), 0o644) { n += 1 }
         }
     }
-    if firefox(w) { let _ = put("${w.home}/.mozilla/native-messaging-hosts", "${app.own_name.HOST}.json", app.extension.host_file(helper, app.extension.FIREFOX_ID, true), false) }
-    replaced
+    if firefox(home, config) && put("$home/.mozilla/native-messaging-hosts", file, app.extension.host_file(helper, app.extension.FIREFOX_ID, true), 0o644) { n += 1 }
+    n
 }
-/// There, and as it is to be: the person's alone, as the browser is.
-fn put(folder: str, name: str, bytes: [u8], runs: bool) -> bool needs { std.sys.Fs, std.os.Libc } {
-    let at = "$folder/$name"
-    try {
-        let there = if (try std.sys.Fs.read(at)) is .Ok(had) { std.bytes.eq(had, bytes) } else { false }
-        if !there { std.sys.Fs.make_dir_all(folder)?; std.os.save_atomic(at, bytes)? }
-        if runs { let fd = std.os.open(at, std.os.O_RDONLY, 0)?; let done = try { std.os.fchmod(fd.borrow().raw_fd(), 0o700)?; true } catch { _ => false }; std.os.close_quiet(move fd); done } else { true }
-    } catch { _ => false }
+
+/// The folder of settings of this account's programs.
+pub fn config_home(home: str) -> str needs { std.sys.Env } {
+    let c = std.sys.Env.var("XDG_CONFIG_HOME") ?? ""
+    if c.starts_with("/") { c } else { "$home/.config" }
+}
+
+/// What the desktop's file window is to show for one of the extension's two folders, which the screens look for beside the helpers' sockets: here they lie in
+/// the app's own folder. None: another path.
+pub fn shown(path: str, own: str) -> Option<str> {
+    if path.ends_with("/${app.extension.FIREFOX_FOLDER}/manifest.json") { return .Some("$own/${app.extension.FIREFOX_FOLDER}") }
+    if path.ends_with("/${app.extension.FOLDER}") { .Some(own.clone()) } else { .None }
 }

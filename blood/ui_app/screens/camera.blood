@@ -220,11 +220,17 @@ fn draw_eye(s: App, mut v: ui.View<Msg>, w: f32, h: f32, radius: f32) {
         if s.asked_over() { return }
         v.col("shown", ui.Box { w: .Fill, h: .Fill }) { mut v =>
             if e.passkey {
-                v.col("note", ui.Box { pad: ui.Insets.xy(28.0, 12.0), w: .Fill }) { mut v => app.look.middle(mut v, "t", s.t("That's a passkey sign-in code. Scan it with your iPhone's Camera app, then choose Vulti."), app.look.BODY, ui.FACE_REGULAR, white) }
+                v.col("note", ui.Box { pad: ui.Insets.xy(28.0, 12.0), w: .Fill }) { mut v => app.look.middle(mut v, "t", passkey_words(s), app.look.BODY, ui.FACE_REGULAR, white) }
             }
             v.surface_styled("picture", app.host.CAMERA_SLOT, .Fill, .Fill, v.style(ui.Style { radius }))
         }
     }
+}
+
+/// What it is and where to scan it. Two texts in the released app of a computer that is no Mac: a title and what stands under it (DesktopModel.kt 2063).
+fn passkey_words(s: App) -> str {
+    let how = s.t("That's a passkey sign-in code. Scan it with your iPhone's Camera app, then choose Vulti.")
+    if s.words.os == .Linux || s.words.os == .Windows { "${s.t("That's a passkey sign-in code")}. $how" } else { how }
 }
 
 /// The sheet over a form, which is seen under it.

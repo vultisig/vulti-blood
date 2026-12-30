@@ -29,6 +29,22 @@ The runs marked * are of the branch, with main 6b5499ef and later in it. Release
 
 Two released devices sync 10,000. They send a **sketch**, some 14 bits a record, where the app sent a summary that names every record; the app now does as they do. `message_piece` was no way out: a released device passes it over. Main at 8aa6c2dc sends pieces only to who reads them, which should mend the row of 8,200 by itself; that was read, not run. A held save (`vulti-wip/held-saves`) was not run beside a released device.
 
+**Two vaults, both on a released device and both in the app** (`two.py`, app at 606068ccc; 26.6 has one vault a device): 63 of 63 checks with each of 26.7, 26.8 and 26.9. The app is added to both; unlocks of each by codes that either side shows, a login each way; then each side in the other one's vault: nothing crosses, and what was made meanwhile comes with that vault's next unlock. At the end every login of both vaults, on both sides, by name.
+**One difference:** a code of the vault that is not in front. The released app looks in both and brings the right one to the front; ours says "Not your vault", and the person has to change vaults first. Nothing is lost. Not mended.
+
+**A link that goes silent** (`silent.py`, app at 606068ccc; tailcat over a relay on this machine, no local network, times as shipped). Every connection is dropped without being closed, new ones go through; both sides save a login 4 s later. Seconds from the silence until both have both:
+
+| First device, second device | Rounds | Seconds |
+|---|---|---|
+| 26.9, 26.9 | 4 | 106, 112, 161, 166 |
+| app, app | 4 | 157, 161, 164, 167 |
+| app, 26.9 | 4 | 107, 112, 115, 160 |
+| 26.9, app | 2 | 166, 167 |
+| 26.7, app | 1 | 110 |
+| 26.6, app | 4 | 163, 166, 167, 170 |
+
+No login was lost. A mixed pair is no slower than two of ours. The time is the road's: Tailscale's client and ours both give up a relay 120 s after the last word from it, and the devices dial once a minute, so it is one minute's try or the next. Which of the two changes from round to round, in mixed and unmixed pairs alike. The network gone altogether for 30 s: 32 to 35 s, once 106; for 90 s: 105 to 157 s. Over iroh alone the iroh session measured 18 to 26 s for a mixed pair.
+
 **Side by side on one device:** by reading alone (`reports/production/identifiers.md`). Not run.
 
 ## (a2) Our own builds, one over the other
@@ -69,14 +85,26 @@ The core of main 6b5499ef: 50 vaults of each version, seeds 401 to 450: 236,926 
 
 **Addresses.** After a setup or Add device shown by the app, the others had no relay address of each other until a first unlock on one network or by a scanned code. Mended on the branch: the released messages' own `tc` and `tcs`. Beside 26.6 to 26.9: the released device has the app's address right after the setup, where before it had none.
 
+## An update that finds no vault
+
+`app.device.Disk.updated()`: this start follows an update, not a first install. With no vault, no slots and the keys gone, the app then says that the vault is gone; where it is false, a person sees the first page, which offers a new vault.
+
+| System | How it could tell | Done |
+|---|---|---|
+| Android | the package's times of install and update, and a trace of the app from before this start | yes, 92ed6abe2 on `vulti-wip/android-production`, not on main; a real phone not run |
+| Windows | only by traces of the app in its folder; no installer keeps a record. They are there too after a start without a vault, and after an uninstall. A mark written when the first vault is saved would tell | no: the first page |
+| Linux, Mac, iPhone | asked, not answered yet | no: the first page |
+
+Windows' and Android's rows are as their sessions say.
+
 ## Can the checks fail?
 
 27 mistakes put into the app, one at a time (`broken_app.py`): 27 of 27 seen by its tests. 11 put into the core on 27 December (`broken.sh`): 10 of 11 (`at-9ad025cc.md`). And every row above marked * was red before its mend.
 
 ## Open
 
-1. The branch is on main up to f6c53d1f (merge daacd1f75); "with the branch" above is main from there on. Its whole fast suite at f6c53d1f: 808 of 808. The slow part was not run here.
-2. The time a silent connection takes to come back in a mixed pair (the iroh session saw 24 to 26 s against 18.5 to 19.5 s): not measured here.
+1. The branch is on main up to f6c53d1f (merge daacd1f75); "with the branch" above is main from there on. Its whole fast suite at f6c53d1f: 808 of 808. The slow part, main at 1a70d7dc8: 14 tests, 0 failed, and every check on the release program went well.
+2. A code of the vault that is not in front (above). An updated app that finds no vault says so only where the system can tell (above).
 3. Automatic sync of a large vault with a released device; `VULTI-RESTORE-1` shown to one: not run.
 4. Files that today's app adds beside a released store (`slots.lock`, `.<name>.lock`, `ssh-device`): the released version opens the vault with them there; whether its own Delete vault takes them away was not looked at.
 5. A released device beside a held save, side by side on one device, and everything that needs a Mac, a phone, a keychain or a keystore: not run.

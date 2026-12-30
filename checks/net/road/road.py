@@ -910,6 +910,10 @@ def idle():
     n("keep a301:1")
     time.sleep(6)
     quiet("a code on the screen, and the local network alone", n, 3)
+    # Nor is anyone dialled by itself while the code is there, whose time comes all the same.
+    n("auto 1 1 1 1 2:nobody")
+    time.sleep(6)
+    quiet("the same, with automatic sync", n, 3)
     n.end()
     # With the real iroh (../iroh/road/run.sh) this is a device that no relay answers; the stand-in has an address at once.
     f = Road("i", ROAD_RELAYS="http://127.0.0.1:9/")
