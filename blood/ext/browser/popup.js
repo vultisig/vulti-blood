@@ -258,7 +258,7 @@ async function pollAsk() {
   }
   asking = false;
   if (reply.state === "given") {
-    showCode({ code: reply.code, remaining: reply.remaining, next: reply.next, asked: true });
+    showCode({ code: reply.code, remaining: reply.remaining, next: reply.next, period: reply.period, asked: true });
     askStatus(reply.filledCode ? tr("Filled 2FA code") : "");
   } else if (reply.state === "declined") {
     askStatus(askOwn ? tr("Declined on your other device.") : tr("Declined."), true);

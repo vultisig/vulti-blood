@@ -47,6 +47,7 @@ fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
                 defer held.wipe()
                 let o = way_out(called, if bell is .Some(b) { b.raw() } else { -1 }, held.text)
                 app.by_proxy(mut o)
+                app.with_iroh(mut o, held, app.host.Host.now(.Flag { key: app.system.IROH_OFF }).yes())
                 // macOS tells of another network, so the road need not look every five seconds. The road alone reads it, until it is closed.
                 let changes = ui_shell.notice.watch(ui_shell.notice.NETWORK)
                 defer { if move changes is .Some(w) { w.end() } }

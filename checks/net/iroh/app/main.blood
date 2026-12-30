@@ -10,8 +10,25 @@ fn ms() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000 }
 fn num(s: str) -> u64 { std.num.parse_u64(s) catch { _ => 0 } }
 fn at(i: u64, seed: u64) -> u8 { (i * 31 + (i >> 8) * 7 + (i >> 16) + seed & 0xff).to_u8() }
 
+/// STAND-IN for Apple's judge if the folder it runs in has a file `answer`: `ANSWER MILLISECONDS`, and the file `asked` gets a line for each question.
+layer Told: libtailcat.Trust needs { std.sys.Clock, std.sys.Fs } {
+    fn who() -> libtailcat.Who { if (std.sys.Fs.read_text("answer") catch { _ => "" }) != "" { .App } else { .System } }
+    fn trusts(chain: Vec<Vec<u8>>, host: str) -> bool {
+        let w = (std.sys.Fs.read_text("answer") catch { _ => "no 0" }).split(" ")
+        let note = host.clone()
+        for c in chain { note.push(" ${std.enc.hex_str(c)}") }
+        try {
+            let f = std.sys.Fs.open("asked", .Append)?
+            defer std.sys.Fs.close_quiet(move f)
+            std.sys.Fs.write_all(f, "$note\n")?
+        } catch { _ => {} }
+        std.sys.Clock.sleep(std.time.nanos(num(w[1]) * 1_000_000))
+        w[0] == "yes"
+    }
+}
+
 pub fn main() -> u8 {
-    provide { std.sys.Host, std.sys.Threads.Live, std.os.Libc, libtailcat.Trust.System } {
+    provide { std.sys.Host, std.sys.Threads.Live, std.os.Libc, Told } {
         let a = std.os.args()
         if a.len() != 2 { return 2 }
         let relays: Vec<str> = []

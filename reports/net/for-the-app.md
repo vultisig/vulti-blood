@@ -127,14 +127,8 @@ Lock: end the connections of the vault. The server may stay up, as in the Swift 
 
 ## iOS: Apple judges the relay (decision 29)
 
-macOS and Linux: `Trust.System`, nothing to do. On iOS `Trust.System` says `Nobody`, and **every relay is refused**. The app provides a layer instead:
-
-```blood
-layer Apple: libtailcat.Trust needs { ... } {
-    fn who() -> libtailcat.Who { .App }
-    fn trusts(chain: Vec<Vec<u8>>, host: str) -> bool { ... }   // DER, the relay's own first; Apple's SecTrust over the shim
-}
-```
+macOS and Linux: `Trust.System`, nothing to do. An iPhone is a macOS to Blood, but tells no roots: with `Trust.System` the built-in ones of Let's Encrypt
+are all there is there, and Apple is not asked. So the app provides a layer, `AskApple` in `ios/ui_shell/entry.blood`, over `ui_shell.judge` (Security's C functions, as `ChainJudge.swift`).
 
 - It is asked on a thread of its own, and may wait. After 8 s without an answer the connection is given up; a later yes counts for nothing. At most 8 wait at once.
 - A yes is for this connection's chain and host alone; nothing is kept. Before it nothing but the first words of TLS goes out.
@@ -142,7 +136,9 @@ layer Apple: libtailcat.Trust needs { ... } {
 - **Say yes to nothing Apple has not judged**: no pins, no exceptions, and no when in doubt.
 - **Open, for the iOS step: this covers the relay only.** The app's other HTTPS requests (upstream's `http`: the Help download, the breach check) do not
   pass Apple's judge; they go by the roots `TlsRoots` gives. Before an iOS app makes one, it has to be decided how they are judged; decision 29 speaks of the relay.
-- RAN on Linux with a stand-in judge, 9 of 9 on both back ends (`live.sh ... trust WAY`); not with Apple's.
+- RAN on Linux with a stand-in judge: tailcat 9 of 9 on both back ends (`live.sh ... trust WAY`); iroh `app.py ... judged`, 18 of 18. That one found that iroh's port never asked about
+  the relay it measures, so with a judge it had no home and no address; mended. `ui_shell.judge` over stand-ins for Apple's functions: `checks/apple-judge/run.sh`, 12 of 12.
+- The iPhone app compiles for ios-arm64 with it, with four functions of the fork's std stood in for, up to Apple's `libtool`. **Not run with Apple's judge, on an iPhone, a simulator or a Mac.**
 
 ## What is the app's in any case (docs/APP-PROTOCOL.md)
 

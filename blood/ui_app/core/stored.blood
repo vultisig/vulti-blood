@@ -20,6 +20,8 @@ pub struct Stored {
     log: u64 = 0
     names: Vec<(u8, str)> = []
     decoy: bool = false
+    /// A decoy just made in the place of one that is not there or is damaged.
+    anew: bool = false
     /// The epoch at which the code (`key`) and the picture key (`spare`) are not checked yet.
     key_unchecked: Option<u32> = .None
     spare_unchecked: Option<u32> = .None
@@ -46,6 +48,10 @@ fn mark_of(blob: [u8]) -> Vec<u8> {
     b.push_bytes(blob[blob.len() - n..])
     b.into_vec()
 }
+
+/// Room for the log's bytes: what a slot of this length can have in it (its length begins the mark; the log is in there in base64), and a save more. A room that is
+/// too small is asked for again four times as large, and is zeroed and wiped as a whole: of a big vault's log that was most of a tenth of a second.
+fn Stored.log_room(s: Stored) -> u64 { if s.on_disk is .Some(d) { std.bytes.load_u64_le(d.mark, 0) / 4 * 3 + 65536 } else { 65536 } }
 
 /// Whether Recent is in the slot as it is here: for that alone it is written at Lock (`saveRecent`, Storage.swift:542).
 pub fn Stored.recent_is_kept(s: Stored) -> bool {
@@ -244,7 +250,24 @@ fn load_with(slot: u64, name: str, log: bool) -> Option<Stored> needs { app.devi
 fn load_from(slot: u64, blob: [u8], name: str, log: bool) -> Stored fails { app.call.Fault } {
     let plain = opened_of(slot, blob)?
     defer plain.zeroize()
+    try { loaded(slot, blob, plain, name, log)? } catch { e => if e.tag == app.call.MALFORMED || e.tag == app.call.OTHER { fail app.call.Fault { tag: app.call.OTHER, why: NEWER } } else { fail e } }
+}
+
+/// The seal vouches for every byte of a slot. One that it does not open is damaged. One that it opens is as a program wrote it: if this version cannot read
+/// it, a later one did, and it is never written over. (A later version that sealed in another way could not be told from damage: a slot shows nothing
+/// of itself to one who has not its key.)
+pub const NEWER: str = "This vault was written by a newer version of Vulti. Update Vulti on this device."
+
+/// Whether the file is no slot any more. A fault of another kind says nothing of the file.
+fn is_damaged(slot: u64, blob: [u8]) -> bool {
+    // A nonce and a tag.
+    if blob.len() < 40 { return true }
+    try { let p = opened_of(slot, blob)?; p.zeroize(); false } catch { e => e.tag == app.call.OTHER && e.why == "decryption failed" }
+}
+
+fn loaded(slot: u64, blob: [u8], plain: [u8], name: str, log: bool) -> Stored fails { app.call.Fault } {
     let .Some(d) = key_shares.sjson.Doc.parse_text(plain, key_shares.sjson.Limits {}) else { fail bad() }
+    if d.root().get("v") is .Some(v) { if v.as_u64() != .Some(1) { fail bad() } }
     let s = Stored.empty()
     errdefer s.end()
     let share = bytes_at(d, "share")?
@@ -342,7 +365,8 @@ fn newer_in_slot(s: Stored) -> Option<Stored> needs { app.device.Disk } fails { 
     let .Some(blob) = move found else { return .None }
     // As this object left it, or found it: then its share is no later than `s`'s, which only goes up.
     if s.on_disk is .Some(d) { if std.bytes.eq(d.mark, mark_of(blob)) { return .None } }
-    let there = load_from(s.slot, blob, s.name, false)?
+    // A damaged one is written over by a decoy that was made anew for it, and by nothing else: what it had, a later share perhaps, is not known.
+    let there = try { load_from(s.slot, blob, s.name, false)? } catch { e => if s.anew && is_damaged(s.slot, blob) { return .None } else { fail e } }
     // The slot's number is `s`'s own.
     there.slot = 0
     let later = there.epoch()? > s.epoch()? && blob_of_vault(there.vault)? == blob_of_vault(s.vault)?
@@ -372,7 +396,7 @@ pub struct Sealed { file: str, bytes: std.bytes.Bytes, log: Vec<u8> = [], on_dis
 
 /// Nothing is written yet. SECRET is nothing of it.
 pub fn Stored.sealed(s: Stored) -> Sealed needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
-    let log = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(s.log, mut out))?
+    let log = app.call.bytes(s.log_room(), |mut out| mac.log.vb_mac_vault_log_to_bytes(s.log, mut out))?
     if move newer_in_slot(s)? is .Some(n) {
         let at = move n
         defer at.end()
@@ -402,7 +426,7 @@ fn Stored.write_at(keys: Stored, s: Stored, slot: u64) needs { app.device.Disk, 
     let done: Result<(), app.call.Fault> = .Err(unwritten())
     app.device.Disk.alone(WRITING) {
         done = try {
-            let log = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(s.log, mut out))?
+            let log = app.call.bytes(s.log_room(), |mut out| mac.log.vb_mac_vault_log_to_bytes(s.log, mut out))?
             if !app.device.Disk.write(file_of(slot)?, body(keys.sealed_in(s, slot, log)?)) { fail unwritten() }
         }
     }
@@ -528,10 +552,24 @@ pub fn Stored.set_main(s: Stored) needs { app.device.Disk } fails { app.call.Fau
     if new { app.beside.keep_empty_log()? }
 }
 
+/// What lies in the slot of `real`'s decoy. A damaged one is as none: the vault does not depend on it, and its next save makes the decoy anew. One that a
+/// later version wrote is refused.
+fn held_decoy(real: Stored) -> Option<Stored> needs { app.device.Disk } fails { app.call.Fault } {
+    if real.decoy || real.decoy_slot == 0 { return .None }
+    let .Some(blob) = app.device.Disk.read(file_of(real.decoy_slot)?) else { return .None }
+    try { .Some(load_from(real.decoy_slot, blob, real.name, true)?) } catch { e => if is_damaged(real.decoy_slot, blob) { .None } else { fail e } }
+}
+
+/// Whether there is one that can be read.
+pub fn Stored.has_decoy(s: Stored) -> bool needs { app.device.Disk } fails { app.call.Fault } {
+    let held = held_decoy(s)?
+    if move held is .Some(h) { let d = move h; d.end_keeping_slot(); true } else { false }
+}
+
 /// The decoy vault of `real` as it is stored here, or a new and empty copy of it.
 /// Its vault is `v`, the caller's: end it by `end_keeping_vault`.
 pub fn decoy_of(real: Stored, v: u64) -> Stored needs { app.device.Disk } fails { app.call.Fault } {
-    let held = load(real.decoy_slot, real.name)?
+    let held = held_decoy(real)?
     if move held is .Some(h) {
         let d = move h
         if blob_of_vault(d.vault)? == blob_of_vault(v)? {
@@ -545,6 +583,7 @@ pub fn decoy_of(real: Stored, v: u64) -> Stored needs { app.device.Disk } fails 
     }
     let d = Stored.empty()
     errdefer d.end_keeping_vault()
+    d.anew = true
     d.name = real.name.clone()
     d.slot = real.decoy_slot
     d.device = real.device
@@ -556,6 +595,8 @@ pub fn decoy_of(real: Stored, v: u64) -> Stored needs { app.device.Disk } fails 
     d.share = app.call.made(|mut out| mac.key.vb_mac_key_share_from_bytes(share, mut out))?
     d.log = app.call.made(|mut out| mac.log.vb_mac_vault_log_new(mut out))?
     d.put_other(ALONE, other_field(real.others, ALONE))
+    // The vault's first backup is behind it: a decoy that owed one alone would tell itself (`backed_up`).
+    if real.picture_only() { if app.backup.kept(real).mark is .Some(m) { d.put_mark(app.backup.Mark { at: m.at, newest: 0, count: 0 }) } }
     d.decoy = true
     d
 }

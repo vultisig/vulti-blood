@@ -51,6 +51,7 @@ for x in activation browser-path camera-preview extension session; do bash "$her
     export BLOOD_SRC=$W/src-ui UI_REV=$(git -C "$W/src-ui" rev-parse HEAD)
  fi
  "$root/windows/ui_shell/workspace.sh" "$t/ws" > "$t/ws.log" 2>&1 || { tail -20 "$t/ws.log"; exit 1; }
+ python3 "$root/release/names.py" --check "$t/ws" || exit 1
  # Its own tests, windows/ui_shell/*_tests.blood, which need no Windows: once, with this machine's compiler for C.
  [ $ARCH = arm64 ] || (cd "$t/ws" && env -u BLOOD_CC -u BLOOD_CPU blood test app -k Windows -k Win32 > "$t/tests.log" 2>&1 && grep picked= "$t/tests.log") || { grep -v '^warning' "$t/tests.log" | tail -30; exit 1; }
  cd "$t/ws" && blood build app.main --target "windows-$ARCH" -o "$out/vulti.exe" > "$t/app.log" 2>&1 || { grep -v '^warning' "$t/app.log" | head -40; exit 1; }

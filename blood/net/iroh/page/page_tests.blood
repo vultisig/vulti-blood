@@ -249,3 +249,58 @@ test "a device whose first byte is another is no device of ours" {
         assert x.until(5000, { mut n => n.devs[1].over("ab10") }) && x.devs[0].next("ab10", true, 0) is .None && x.devs[0].node.conns.is_empty_linear()
     }
 }
+
+/// Of `ms`, in how many rounds of 5 ms a device asks to be called again at once, though it has just been.
+fn Net.awake(mut x: Net, ms: u64) -> u64 needs { std.sys.Random } {
+    let n: u64 = 0
+    for _ in 0..ms / 5 { x.step(); for d in 0..x.devs.len_linear() { if x.devs[d].next_at() <= x.now { n += 1 } } }
+    n
+}
+
+test "it sleeps while no relay answers, after an address asked for in vain, and while a code is shown with automatic sync on" {
+    provide { std.sys.Random.Live } {
+        let x = net(1)
+        defer x.close()
+        x.down = [HERE.clone(), THERE.clone()]
+        // A search takes 10 s.
+        assert x.awake(9000) < 40
+        assert x.devs[0].address() is .None
+        assert x.awake(20_000) < 80
+        assert x.devs[0].address() == .Some("")
+        x.down = []
+        assert x.until(40_000, { mut n => n.devs[0].is_up() })
+        let nobody = "vn${"11".repeat(32)},${x.devs[0].node.home}"
+        x.devs[0].auto(true, true, 1, false, [(3, nobody)])
+        assert x.until(1000, { mut n => n.devs[0].tried(3) == "trying" }) && x.until(40_000, { mut n => n.devs[0].tried(3) != "trying" })
+        x.devs[0].keep([("ab09", true)])
+        assert x.awake(150_000) < 200 && x.devs[0].tried(3) != "trying"
+        // The code is gone: the device is dialled again, and at once, for its time came long ago.
+        x.devs[0].keep([])
+        assert x.devs[0].next_at() <= x.now && x.until(20, { mut n => n.devs[0].tried(3) == "trying" })
+    }
+}
+
+test "a session ends while its device is dialled anew: that dial is not lost sight of" {
+    provide { std.sys.Random.Live } {
+        let x = net(2)
+        defer x.close()
+        assert x.until(2000, { mut n => n.devs[0].is_up() && n.devs[1].is_up() })
+        // `hurry` counts from 5 s on.
+        let _ = x.until(6000, { mut _n => false })
+        let a = x.devs[0].address() ?? ""
+        x.devs[0].auto(true, false, 1, false, [])
+        x.devs[1].auto(false, true, 1, false, [(3, a.clone())])
+        assert x.until(3000, { mut n => n.devs[1].met() is .Some(_) })
+        x.devs[1].auto(false, true, 2, false, [(3, a.clone())])
+        x.step()
+        assert x.devs[1].tried(3) == "trying"
+        x.devs[1].keep([])
+        x.devs[1].auto(false, true, 2, true, [(3, a.clone())])
+        x.step()
+        // The first, which is ending, and the one that is dialled.
+        assert x.devs[1].node.conns.len_linear() == 2
+        x.devs[1].auto(false, false, 3, false, [])
+        for _ in 0..12 { for d in 0..2u64 { while x.devs[d].met() is .Some(_) {}; x.devs[d].keep([]) }; let _ = x.until(5000, { mut _n => false }) }
+        assert x.devs[0].node.conns.is_empty_linear() && x.devs[1].node.conns.is_empty_linear()
+    }
+}

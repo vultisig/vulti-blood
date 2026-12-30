@@ -99,7 +99,7 @@ pub fn Stored.new_keys_boxed(mut s: Stored, share: u64, roster: [(u8, Vec<u8>)],
     let before = share_bytes(s.share)?
     defer before.zeroize()
     if share_epoch(share)? <= s.epoch()? { waiting = [] }
-    let held = if s.decoy_slot != 0 { load(s.decoy_slot, s.name)? } else { Option<Stored>.None }
+    let held = held_decoy(s)?
     s.change(share, roster, before, waiting)
     s.boxed_anew(boxed, now)
     s.key_unchecked = if unchecked { .Some(s.epoch()?) } else { .None }
@@ -139,7 +139,7 @@ fn Stored.change(mut s: Stored, share: u64, roster: [(u8, Vec<u8>)], before: [u8
 pub fn Stored.confirmed(mut s: Stored, ids: Option<Vec<u8>>) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     if s.confirm(ids) { s.save()? }
     if s.decoy || s.decoy_slot == 0 { return }
-    let held = load(s.decoy_slot, s.name)?
+    let held = held_decoy(s)?
     if move held is .Some(h) {
         let d = move h
         defer d.end_keeping_slot()
@@ -151,7 +151,7 @@ pub fn Stored.confirmed(mut s: Stored, ids: Option<Vec<u8>>) needs { app.device.
 /// `VaultStore.repinned`, the decoy's half: the vault's own slot is saved already.
 pub fn Stored.repin_decoy(s: Stored, roster: [(u8, Vec<u8>)]) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     if s.decoy || s.decoy_slot == 0 { return }
-    let held = load(s.decoy_slot, s.name)?
+    let held = held_decoy(s)?
     if move held is .Some(h) {
         let d = move h
         defer d.end_keeping_slot()

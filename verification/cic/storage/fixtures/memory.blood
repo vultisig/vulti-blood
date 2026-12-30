@@ -10,6 +10,8 @@ pub service Disk {
     fn settled(folder: str) -> bool;
     fn remove(name: str);
     fn alone(_name: str, f: || -> ()) { f() }
+    // The app's disk has it since 484cc674: a copy a move left behind goes too. Here there is none.
+    fn moved() { }
 }
 pub struct Trace {
     first: u8 = 4, second: u8 = 4, writes: u64 = 0,

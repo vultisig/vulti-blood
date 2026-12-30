@@ -362,6 +362,10 @@ the iPhone Simulator: `xcrun simctl pbcopy booted` with `Quill-7? heron gate`, P
 login's Password, Save, Lock, 3 s, then `blood/ui_secure/left.c` on the app's process; and once a fill from the
 Passwords bar. Expected by reading: 1 or more with today's toolkit, 0 with `vulti/ui-0.0.27` 7877893dc. Say the counts.
 
+**38. main is green: 2c0d0c6f5 (2026-12-30 22:47 UTC), with Apple's judge and iroh for the iPhone in it.**
+Entries 32 and 35 run from main now, no branch needed (`reports/ios/relay-judge.md` is on main). The gate now
+checks the iPhone app's source, but links nothing: your build is still the first.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

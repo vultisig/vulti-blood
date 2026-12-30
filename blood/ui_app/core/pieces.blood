@@ -27,7 +27,9 @@ pub struct Out { to: u8, message: Vec<u8> }
 
 /// A half that came. `back`: a code field waits there for the code. SECRET.
 pub struct Piece { id: str = "", host: str, username: str, totp: vault.entry.Totp, at: u64, back: bool = false }
-pub fn Piece.wipe(mut p: Piece) { std.text.zeroize(mut p.totp.secret) }
+pub fn Piece.wipe(mut p: Piece) { std.text.zeroize(mut p.totp.secret); std.text.zeroize(mut p.username) }
+/// One of its own, as `app.quick.Found.twin`.
+pub fn Piece.twin(p: Piece) -> Piece { Piece { id: p.id.clone(), host: p.host.clone(), username: vault.text.own(p.username), totp: p.totp.twin(), at: p.at, back: p.back } }
 
 /// A code made there: the one now, the next, and when this one ends. A CVV has no end (0). SECRET.
 pub struct Shown { code: str, next: str = "", until: u64 = 0, period: u64 = 30 }
@@ -209,7 +211,8 @@ pub fn Model.found(mut m: Model, all: [app.quick.Found], w: Who, now: u64) needs
         return
     }
     let halves: Vec<Piece> = []
-    for f in all { if f.totp is .Some(t) { halves.push(Piece { host: f.site.clone(), username: f.username.clone(), totp: t.clone(), at: now }) } }
+    // Halves alone: a whole code's copy would be dropped by `hold` as it is.
+    for f in all { if f.totp is .Some(t) { if t.piece != 0 { halves.push(Piece { host: f.site.clone(), username: vault.text.own(f.username), totp: t.twin(), at: now }) } } }
     m.hold("", move halves, now)
 }
 /// The same of a browser's Get on `host`: its own login is told by `used`.
@@ -221,7 +224,7 @@ pub fn Model.hold(mut m: Model, host: str, move all: Vec<Piece>, now: u64) {
 fn Model.of_held(m: Model, host: str, username: str, picked: bool, now: u64) -> Option<Piece> {
     let .Some(h) = m.held else { return .None }
     if now >= h.at + HOLD_FOR || (!picked && h.host != host) { return .None }
-    for p in h.all { if p.username == username && (!picked || p.host == host) { return .Some(p.clone()) } }
+    for p in h.all { if p.username == username && (!picked || p.host == host) { return .Some(p.twin()) } }
     .None
 }
 /// One of several was opened from the list.
