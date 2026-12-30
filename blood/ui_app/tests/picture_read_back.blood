@@ -1,0 +1,11 @@
+// For the tests alone: a picture's key as `app.keys.find` gives it, read out of no picture. Hiding a key in one takes a minute.
+namespace mac.emergency
+
+pub fn read_back_for_tests(picture: u64) -> u64 fails { app.call.Fault } {
+    let b = app.call.plain(64, |mut out| vb_mac_hidden_picture_bytes(picture, mut out))?
+    defer b.zeroize()
+    app.call.made(|mut out| match move emergency.HiddenKey.from_bytes(b) {
+        .Some(key) => mac.held.hold<Opened>(Opened.Hidden { key: move key }, |move o| o.release(), mut out),
+        .None => -1,
+    })?
+}

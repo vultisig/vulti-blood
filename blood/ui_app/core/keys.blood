@@ -1,6 +1,7 @@
 // The keys of a vault on one device (Setup.swift's `SetupHost.prepareAlone` and
 // `commit`, EmergencyKey.swift): it is made here with its code and its picture
-// key, saved only once both are read back, and opened with either.
+// key, saved only once both are read back, and opened with either. Since decision 81 a new one is made with its
+// picture key alone: share 4 is sealed for the vault's backups (core/alone_key.blood), and no code of it is shown.
 namespace app.keys
 
 /// A one-device vault made and not saved. SECRET: `end` it.
@@ -12,6 +13,8 @@ pub struct Alone {
     /// The picture's key, and share 5 sealed under it.
     picture: u64 = 0
     sealed_spare: Vec<u8> = []
+    /// Share 4 sealed under it too.
+    sealed_code: Vec<u8> = []
     decoy: u64 = 0
 }
 
@@ -58,6 +61,7 @@ pub fn alone(name: str, slot: u64, decoy_slot: u64, now: u64) -> Alone needs { a
 
     a.picture = app.call.made(|mut out| mac.emergency.vb_mac_hidden_picture_new(mut out))?
     a.sealed_spare = app.call.bytes(1024, |mut out| mac.emergency.vb_mac_hidden_picture_seal(a.picture, spare, mut out))?
+    a.sealed_code = app.call.bytes(1024, |mut out| mac.emergency.vb_mac_hidden_picture_seal(a.picture, a.code, mut out))?
     let with = app.call.made(|mut out| mac.key.vb_mac_key_share_with_sealed_key(a.stored.share, a.sealed_spare, mut out))?
     app.call.end(a.stored.share)
     a.stored.share = with
@@ -93,6 +97,8 @@ fn share_of(me: u64, at: u64, ids: [u64], sessions: [u64], dealings: [u8]) -> u6
 
 /// Both keys were read back: the vault and its decoy are written, and it opens.
 pub fn Alone.commit(mut a: Alone, now: u64) -> app.session.Open needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    // The decoy's slot gets the same with it.
+    a.stored.keep_box(a.sealed_code, now)
     let d = app.stored.decoy_of(a.stored, a.decoy)?
     defer d.end_keeping_vault()
     let _ = a.stored.saved_with(.Some(d.sealed()?))?

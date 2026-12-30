@@ -263,7 +263,7 @@ fn load_from(slot: u64, blob: [u8], name: str, log: bool) -> Stored fails { app.
         let it = r.members()
         while it.next(r) is .Some(m) { if m.name.own() is .Some(id) { if m.value.as_u64() is .Some(at) { s.recent.insert(id, at) } } }
     }
-    for k in ["addrs", "tcs", "tcs_at", "backup", "prev"] {
+    for k in ["addrs", "tcs", "tcs_at", "backup", "alone", "prev"] {
         if d.root().get(k) is .Some(v) { s.others.push((k.clone(), std.text.from_utf8_slice(v.raw()) ?? "null")) }
     }
     s.slot = slot
@@ -552,6 +552,7 @@ pub fn decoy_of(real: Stored, v: u64) -> Stored needs { app.device.Disk } fails 
     defer share.zeroize()
     d.share = app.call.made(|mut out| mac.key.vb_mac_key_share_from_bytes(share, mut out))?
     d.log = app.call.made(|mut out| mac.log.vb_mac_vault_log_new(mut out))?
+    d.put_other(ALONE, other_field(real.others, ALONE))
     d.decoy = true
     d
 }

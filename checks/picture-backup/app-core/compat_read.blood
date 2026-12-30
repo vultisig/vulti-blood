@@ -1,0 +1,44 @@
+/// Opens what the other version wrote.
+namespace app.compat_read_tests
+const DIR: str = "@DIR@"
+const T0: u64 = 1766700000
+test "reads" { provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { try { r()? } catch { app.call.Fault { tag, why } => { std.sys.Stdio.eprintln("$tag $why"); assert false } } } }
+fn get(n: str) -> Vec<u8> needs { std.sys.Fs } { try { std.sys.Fs.read("$DIR/$n")? } catch { _ => { assert false; [] } } }
+fn r() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random, std.sys.Fs, std.sys.Stdio } fails { app.call.Fault } {
+    let k = app.core_tests.soft_of(1)?
+    let d = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    let i = 0u64
+    for l in (std.text.from_utf8_slice(get("list")) ?? "").split("\n") { if !l.is_empty() { let (n, b) = (l.clone(), get("f$i")); std.sync.Shared.with_mutex<app.device.Files, ()>(d, |mut f: app.device.Files| f.set(n, b)); i += 1 } }
+    let code = app.keys.open_code(std.text.from_utf8_slice(get("code")) ?? "", "test phrase nine lamps")?
+    let hidden = app.call.made(|mut out| mac.emergency.vb_mac_hidden_picture_from_bytes(get("picture"), mut out))?
+    let picture = mac.emergency.read_back_for_tests(hidden)?
+    provide { app.device.Memory(d), app.device.Software(k) } {
+        for (name, n) in [("blood test one", 1u64), ("some other name", 0u64)] {
+            for key in [code, picture] {
+                let g = app.stored.find(name)?
+                let .Some(v) = move g.vault else { assert false; return }
+                let (u, share) = app.keys.unlock_with(v, key)?
+                app.call.end(share)
+                let o = app.keys.enter(move v, u, T0 + 20)?
+                assert o.contents.entries.len() == n
+                @SAME@
+                // Written again by this version, and opened once more by the next round of the loop.
+                o.save_all([], T0 + 21)?
+                o.stored.save()?
+                o.end()
+            }
+        }
+    }
+    let k2 = app.core_tests.soft_of(2)?
+    let e = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move e)
+    provide { app.device.Memory(e), app.device.Software(k2) } {
+        let a = app.renew.restore(get("backup"), code, picture, "blood test one", T0 + 40)?
+        let o = a.commit(T0 + 41)?
+        a.end()
+        assert o.contents.entries.len() == 1
+        o.end()
+    }
+    std.sys.Stdio.eprintln("read: $i files, both slots with both keys, and the backup with the code and the picture")
+}

@@ -1,0 +1,71 @@
+// The picture key as the only key of a vault on one device (decisions 81 and 83, reports/design/backup-carries-a-share.md).
+// Share 4, which used to be a code, is sealed under the picture's key as share 5 is. The sealed share 5 goes with the device's
+// key share; the sealed share 4 is kept here, in the vault's slot and its decoy's, and both go into every backup, so that the
+// backup and the picture open the vault on a new device. A vault without this field has a code, and its backups are as they were.
+//
+//   "alone": {"four":"<b64>","seen":N}
+namespace app.stored
+
+const ALONE: str = "alone"
+/// How long the app waits before it asks again whether the person still has the picture.
+pub const ASK_AFTER: u64 = 30 * 24 * 3600
+
+/// `four`: the sealed share 4, no secret. `seen`: when the person last showed the picture because the app asked, or when it was made.
+struct Boxed { four: Vec<u8>, seen: u64 }
+
+fn Stored.boxed(s: Stored) -> Option<Boxed> {
+    let raw = other_field(s.others, ALONE)?
+    let d = key_shares.sjson.Doc.parse_text(std.bytes.of_str(raw), key_shares.sjson.Limits {})?
+    let four = un64(text_at(d, "four")?)?
+    if four.is_empty() { return .None }
+    .Some(Boxed { four, seen: d.root().get("seen")?.as_u64()? })
+}
+
+pub fn Stored.keep_box(mut s: Stored, four: [u8], now: u64) { s.put_other(ALONE, .Some("{\"four\":\"${b64(four)}\",\"seen\":$now}")) }
+
+fn Stored.boxed_anew(mut s: Stored, four: [u8], now: u64) {
+    if four.is_empty() { return }
+    s.keep_box(four, now)
+    s.forget_backup()
+}
+
+/// The last backup has the keys from before: another is owed. The folder of automatic backup stays.
+pub fn Stored.forget_backup(mut s: Stored) {
+    let k = app.backup.kept(s)
+    k.mark = .None
+    app.backup.keep(mut s, k)
+}
+
+/// Whether the vault is on this device alone and opens with its picture key alone: it has no code.
+pub fn Stored.picture_only(s: Stored) -> bool { s.one_device() && s.boxed().is_some() }
+
+/// What a backup of it carries: shares 4 and 5, sealed; empty for a vault that has a code or another device. Fails rather than leave them out of a
+/// vault that has no code: such a backup would open for nobody.
+pub fn Stored.boxes(s: Stored) -> Vec<u8> fails { app.call.Fault } {
+    if !s.one_device() { return [] }
+    let .Some(b) = s.boxed() else {
+        if other_field(s.others, ALONE).is_some() { fail bad() }
+        return []
+    }
+    let k = app.call.answer(1024, |mut out| mac.key.vb_mac_key_share_sealed_key(s.share, mut out))?
+    let i = mac.wire.In.new(k)
+    let (.Some(true), .Some(five)) = (i.flag(), i.bytes()) else { fail bad() }
+    let all = b.four
+    all.push_bytes(five)
+    all
+}
+
+/// Whether the vault's first backup is owed: without one, a lost device is a lost vault. Also after a new key, and for a vault with nothing in it.
+pub fn Stored.owes_backup(s: Stored) -> bool { s.picture_only() && app.backup.kept(s).mark.is_none() }
+
+/// Whether to ask for the picture, with the vault open: only then can a lost one still be replaced. Opening the vault with it does not count: that
+/// shows one of its two copies, and it is the other that nobody looks at.
+pub fn Stored.asks_picture(s: Stored, now: u64) -> bool {
+    if !s.picture_only() { return false }
+    let .Some(b) = s.boxed() else { return false }
+    // A clock that was far ahead: never due, and no sum that overflows.
+    now >= b.seen && now - b.seen >= ASK_AFTER
+}
+
+/// The picture was read and is this vault's; or the person put the question off. The caller saves the vault.
+pub fn Stored.picture_seen(mut s: Stored, now: u64) { if s.boxed() is .Some(b) { s.keep_box(b.four, now) } }
