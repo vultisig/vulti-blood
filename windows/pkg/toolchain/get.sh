@@ -20,4 +20,4 @@ WIN=$W "$BASH" "$here/crt.sh"
 [ "$(sha256sum < "$VB_PIN_LIBLLVM" | cut -c1-64)" = "$VB_PIN_LIBLLVM_SHA256" ] || vb_die "$VB_PIN_LIBLLVM is not the library of release/pins ($VB_PIN_LIBLLVM_PACKAGE)"
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_JOBS=${BLOOD_JOBS:-4} BLOOD_RELEASE_CC=libllvm BLOOD_LIBLLVM=$VB_PIN_LIBLLVM BLOOD_CC=$VB_PIN_COMPILER_CC; unset BLOOD_STD_STORE
 [ -x fork/blood ] || (cd src-fork && BLOOD_CACHE_DIR=$W/cache/seed ../seed/blood build blood.drive.main -o "$W/fork/blood")
-[ -e fork/std-store/sysroot.k2 ] || (cd src-ui && BLOOD_CACHE_DIR=$W/cache/fork ../fork/blood build --std-store "$W/fork/std-store")
+[ -e fork/std-store/sysroot.k2 ] || (cd src-fork && BLOOD_CACHE_DIR=$W/cache/fork ../fork/blood build --std-store "$W/fork/std-store")
