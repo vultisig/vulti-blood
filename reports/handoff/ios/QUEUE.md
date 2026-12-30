@@ -477,3 +477,24 @@ A6 (compiler 0.0.25), entry 4 (card reader, a quiet Mac). On the id: the owner a
 **Handover (2026-12-28).** By the owner's word the iPhone and watch work on the Mac passes to another agent.
 `reports/handoff/ios/handover.md`, commit 18615dd8: the rules as given to me, what is where on the Mac, where the work
 stands and the order of what is next.
+
+**17, the look (2026-12-30).** The owner's iPhone, read only: iPhone Air (iPhone18,4), iOS 26.5.2 (23F84), paired,
+developer mode on. On it: `org.vulti.blood` "Vulti Blood" version 26.45 build 4420. Nothing installed or changed; the
+owner has not yet said yes to replacing it.
+
+**15 (b), part.** `reports/handoff/ios/watch-phone-1.md`, commit 36739866, on be1f9cec. The Mac had only compiler 0.0.23, which
+refuses the iPhone entry (on main and on both branches alike): with toolkit 1137f818 `[load] rejected unbound_name:
+ui.engine.BLUR_POINTER (app/main.blood) at app/main.blood:447:71`; with b403ece4 `[access] rejected block_expand ...
+(vulti_app:app.turn) at app/main.blood:670:9`. So no app, no whole link, no simulator run yet: an agent of mine is
+building the fork's 0.0.25 (f81cf33e) here now, and 15 (a), (c) and the rest of (b) follow it.
+- Apple's compiler on the Objective-C, the build's own flags: `WatchSeam.m` 0 errors 0 warnings, simulator and device;
+  `main.m`, `drive.m`, `BloodView.m`, `metal_mac.m` clean but for device `main.m:76:12: error: use of undeclared
+  identifier 'vulti_ios_storage_ready'`, which is the stand-in `check/BloodApp.h` lacking that export. A part link
+  leaves only Blood's own names open (11 simulator, 12 device).
+- `check/watch.sh`: 4 passed, 0 failed (with 0.0.23). It is mode 100644 and the entry's command runs it directly:
+  "Permission denied"; `check/first-page.sh` the same. Patch in the folder.
+- `os_sync_wait_on_address`: yes, from exactly iOS 17.4 and watchOS 10.4; the header is the same in both SDKs:
+  `__API_AVAILABLE(macos(14.4), ios(17.4), tvos(17.4), watchos(10.4))`, before the wait, its timeout and deadline
+  forms and both wakes.
+- For the merge: the branch's `main.m:148` logs the trap's text again (`NSLog(@"Vulti Blood: %@", why)`); main logs
+  only the code since e3221d05 (decision 63). Keep main's line and add `vb_watch_end();`.

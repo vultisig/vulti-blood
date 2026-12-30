@@ -1,0 +1,29 @@
+Undefined symbols for architecture arm64:
+  "_blood_ios_close", referenced from:
+      -[BloodView close] in BloodView.o
+      -[BloodView dealloc] in BloodView.o
+  "_blood_ios_event", referenced from:
+      -[BloodView send:mods:a:b:bytes:length:] in BloodView.o
+  "_blood_ios_open", referenced from:
+      -[BloodView layoutSubviews] in BloodView.o
+  "_blood_last_trap_code", referenced from:
+      -[BloodView send:mods:a:b:bytes:length:] in BloodView.o
+  "_blood_last_trap_msg", referenced from:
+      -[BloodView layoutSubviews] in BloodView.o
+      -[BloodView send:mods:a:b:bytes:length:] in BloodView.o
+  "_vulti_ios_bell", referenced from:
+      ___16-[Page loadView]_block_invoke_2 in main.o
+  "_vulti_ios_busy", referenced from:
+      ___26-[Scene endWhenNotSharing]_block_invoke in main.o
+  "_vulti_ios_can_find", referenced from:
+      -[Page canFindInList] in main.o
+  "_vulti_ios_can_step_photo", referenced from:
+      -[Page pressesBegan:withEvent:] in main.o
+  "_vulti_ios_gallery_hit", referenced from:
+      -[Page gestureRecognizerShouldBegin:] in main.o
+  "_vulti_ios_left", referenced from:
+      -[Scene sceneDidEnterBackground:] in main.o
+  "_vulti_ios_storage_ready", referenced from:
+      -[Page loadView] in main.o
+ld: symbol(s) not found for architecture arm64
+clang: error: linker command failed with exit code 1 (use -v to see invocation)
