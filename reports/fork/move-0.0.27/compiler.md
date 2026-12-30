@@ -11,6 +11,38 @@
 - **The compiler to use, from abfcd1d6:** 51,363,808 bytes, SHA-256 `a74e793878986398ff0df51862175ade960b4c284ccc881a3efe3bc2554085f6`, `blood 0.0.27 (#3f410313)`. It takes the place of `ac131dc7…baf4` (f26e8fb6) and `8f7c8837…e49d9` (b44d6799).
 - That compiler builds the same tree again: 50,915,936 bytes, `45906c8b…35ad`. The two differ, since the first is upstream's machine code for our source and the second is ours. Whether a third build equals the second was not tried.
 
+## The recipe that gives this compiler on every machine
+
+Ubuntu 24.04, x86-64, with `clang-18` and `lld-18` 1:18.1.3-1ubuntu1 and `libllvm20` 1:20.1.2-0ubuntu1~24.04.3 (`libLLVM.so.20.1`, SHA-256 `4b93481bd1c9d42c0951275dd275d4a9d30db78c309ae2cc0405669bc6dbbf8a`). clang 23, lld 23 and libllvm23 may be installed beside them.
+
+```sh
+git worktree add --detach FRESH abfcd1d60     # a new checkout, never one that was built in
+cd FRESH
+unset BLOOD_STD_STORE BLOOD_DB BLOOD_CPU BLOOD_LTO
+export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_CACHE_DIR=EMPTY \
+  BLOOD_CC=/usr/bin/clang-18 BLOOD_RELEASE_CC=libllvm \
+  BLOOD_LIBLLVM=/usr/lib/x86_64-linux-gnu/libLLVM.so.20.1
+SEED/blood build --release blood.drive.main -o OUT   # SEED: upstream's own 0.0.27
+sha256sum OUT     # a74e793878986398ff0df51862175ade960b4c284ccc881a3efe3bc2554085f6
+```
+
+Run so with clang 23 and lld 23 first in `PATH`: that hash. Without the three names and without LLVM 23 on the machine it comes out too, in four builds by three sessions.
+
+What moves the bytes, each seen:
+
+| What differs | Code (`.text`) | `#` of `--version` | SHA-256 |
+|---|---|---|---|
+| nothing | `78b5c2cb` | `3f410313` | `a74e7938` |
+| lld 23.1.8 in place of 18.1.3 | the same | the same | `0285ca63` |
+| lld 23.1.8 and libLLVM 18.1.3 in place of 20.1.2 | **another** (`1acba7cf`) | `2f535f3a` | `cfcfd93a` |
+| a used cache and an old store in the tree (the toolkit session's) | the same | `423322bb` | `4824c93f` |
+
+- Blood takes the newest libLLVM and lld it finds, 23 before all others. `BLOOD_LD` and `COMPILER_PATH` did not change that here; with clang 23 first in `PATH` it drives the link, and an older lld is then refused. So the C compiler is named.
+- **Not the CPU:** code is built for `x86-64-v3` whatever the machine has, unless `BLOOD_CPU` says otherwise. Machines with two different Xeons gave one hash (`8f7c8837…`, of b44d6799).
+- The `#` is a digest of the compiler's own units and types and of the LLVM it was built with, of no time or path. How an old store or cache moves it was not looked into; it is upstream's code and stays as it is.
+- The 0.0.25 compiler `1b2eafdb…` in place of `90155066…` is lld 23.1.8 too (its `.comment` says so, and `../fork-0.0.25/res-D3/README.md`).
+- **It holds for what the compiler builds as well.** An app or a core built with another libLLVM or clang is other machine code, so counts, sizes and the constant-time reading are true for the versions they were made with. A release build must name them.
+
 ## Tests of what we carry
 
 34 files: the 33 test files that differ from upstream's, and `cfg/emit_bir_tests`. **All pass.** By name: `scrub_e2e`, `llvm_scrub`, `trap_wipe_e2e`, `llvm_trap_wipe`, `rt/trap_wipe`, `secret_flow` (32 tests), `ct`, `aes`, `slab`, `elf_archive`, `ar_write`, `link_policy`, `emit_ir`, `llvm_simd` (45).
