@@ -1,0 +1,43 @@
+/// Single-send observation point for the real open-message writer. No
+/// discovery, session setup, path lookup or reverse link is available.
+namespace frame_probe
+
+priv layer Capture(body: std.sync.Shared<std.sync.Mutex<Vec<u8>>>): app.link.Link {
+    fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool {
+        if sid != "local-only" || host || n != 0 || frame.len == 0 { return false }
+        body.with_mutex({ mut bytes =>
+            if !bytes.is_empty() { false } else { bytes.push_bytes(frame); true }
+        })
+    }
+    fn name() -> str { assert false; "" }
+    fn next(_sid: str, _host: bool, _n: u64) -> Option<Vec<u8>> { assert false; .None }
+    fn address() -> Option<str> { assert false; .None }
+    fn dial(_sid: str, _address: str) { assert false }
+    fn over(_sid: str) -> bool { assert false; false }
+    fn way(_sid: str) -> str { assert false; "" }
+    fn auto(_host: bool, _guest: bool, _round: u64, _hurry: bool, _dial: [(u8, str)]) { assert false }
+    fn met() -> Option<(str, bool, u8)> { assert false; .None }
+    fn done(_sid: str, _again: Option<u64>) { assert false }
+    fn tried(_id: u8) -> str { assert false; "" }
+    fn map_wanted() -> Option<str> { assert false; .None }
+    fn map_read(_text: str) { assert false }
+    fn keep(_all: [(str, bool)]) { assert false }
+}
+
+@export("iroh_error_frame")
+pub fn error_frame(input: [u8], mut out: [u8]) -> i32 {
+    if input.len > iroh_stream.MAX_FRAME { return -1 }
+    let reason = std.text.from_utf8_slice(input) catch { _ => return -4 }
+    let channel = app.link.Channel { sid: "local-only" }
+    let msg = app.link.message("error")
+    msg.text("reason", reason)
+    let body = std.sync.Shared.new_mutex<Vec<u8>>([])
+    defer body.release_mutex()
+    provide { Capture(body) } {
+        channel.send_open(move msg) catch { _ => return -3 }
+    }
+    if channel.sent != 1 || channel.got != 0 { return -3 }
+    let frame = body.with_mutex({ mut bytes => bytes.clone() })
+    defer frame.zeroize()
+    run(1, frame, mut out)
+}
