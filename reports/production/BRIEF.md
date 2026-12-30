@@ -18,8 +18,9 @@ only through the app gate's push turn (session A), one session at a time.
    ran, where, with counts:
    - features: all that the released apps up to 26.9 have (decision 67); nothing new the released app lacks is
      switched on without the coordinator's word
-   - an upgrade from each released version keeps every vault readable, and going back does too (hard rule: nothing
-     a released version stored may become unreadable); a Blood device and a released device pair and sync
+   - separate apps (decision 73): a vault moves from each released version (26.6 to 26.9) to the Blood app and
+     back by pairing, backup and emergency kit; a Blood device and a released device pair and sync; both apps
+     installed side by side do not fight (hard rule: whatever a released version wrote, the Blood app reads)
    - secrets: no leftover in memory, on disk, in logs, in the clipboard beyond what the released app leaves; Lock
      means locked; the decoy cannot be told from the vault; no crash report or dump (decision 63)
    - no stand-in key, test door, lab identity or scripted mode reachable in a build meant for people

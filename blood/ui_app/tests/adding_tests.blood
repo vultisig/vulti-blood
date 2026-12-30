@@ -80,6 +80,7 @@ test "a vault on two devices gets its third: who scans when, every size, and all
         let before = slot(a)?
         let old = copy_of(a)?
         a.w.send(.Settings)
+        assert a.w.press("Devices and activity") == ""
         assert a.seen().contains("Adds a third device.") && a.w.press("Add device") == ""
         a.turn(wire)
         // It locked first: its open copy has the share from before.
@@ -409,7 +410,7 @@ test "Replace device with the emergency key: read on the check, another vault's 
         a.turn(wire)
         // Settings asks for a device that has not synced for a month, with both answers under it.
         a.w.s.open.contents.devices = [app.session.Seen { id: 2, name: "Phone B", synced_at: a.w.s.now - 31 * 86400, watermark: 0 }]
-        assert a.w.press("Settings") == "" && has(a.seen(), "AXStaticText Phone B hasn't synced in a month. Still have it?")
+        assert a.w.press("Settings") == "" && a.w.press("Devices and activity") == "" && has(a.seen(), "AXStaticText Phone B hasn't synced in a month. Still have it?")
         assert a.w.press("I still have it") == ""
         a.turn(wire)
         assert a.w.s.sharing.lost_kept.len() == 1 && !a.seen().contains("Still have it?") && a.w.s.sheet == .None

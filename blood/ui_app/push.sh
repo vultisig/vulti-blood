@@ -17,6 +17,9 @@ export GIT_COMMITTER_NAME=vulti-admin GIT_COMMITTER_EMAIL=32980929+vulti-admin@u
 tested= commit= short=
 # No screen names another system's settings, keys or lock.
 python3 "$here/names.py" || { echo "push: a text that names something of a Mac's has no row in core/os.blood" >&2; exit 1; }
+# Every disk that a program gives the core can say whether a file is there (a save asks); every symbol has a shape on the systems that lack Apple's.
+python3 "$here/disks.py" || { echo "push: a disk without checked_read or checked_remove" >&2; exit 1; }
+python3 "$here/symbols.py" || { echo "push: a symbol without a shape" >&2; exit 1; }
 # The AutoFill extension's library is made of this folder's core too, and nothing of the app calls it: a new need of app.fill's shows there alone.
 fill=$root/mac/ui-shell/extensions/fill
 out=$(mktemp); trap 'rm -f "$out" "$out.fill" "$out.devices" "$out.next"' EXIT

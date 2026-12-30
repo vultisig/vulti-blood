@@ -66,7 +66,7 @@ ROWS
     sed -n '/^        s.view_root =/p' "$here/../entry.blood"
     echo '}'
     sed -n '/pub enum Hop {/p; /^const KEYS:/p; /^fn App.row_keys(/,/^}/p; /^fn App.row_accessible(/,/^}/p; /^fn row_choice_keys(/,/^}/p; /^fn row_choice_after(/,/^}/p' "$list"
-    sed -n '/^fn row_choice_press(/,/^}/p; /^fn App.row_choice_id(/,/^}/p; /^fn row_flat(/,/^}/p; /^fn row_enabled(/,/^}/p' "$list"
+    sed -n '/^fn choice_button(/,/^}/p; /^fn row_choice_press(/,/^}/p; /^fn App.row_choice_id(/,/^}/p; /^fn row_flat(/,/^}/p; /^fn row_enabled(/,/^}/p' "$list"
     sed -n '/^fn row_action(/,/^}/p; /^fn phone_menu_event(/,/^}/p; /^fn phone_menu_target(/,/^}/p; /^fn phone_menu_heard(/,/^}/p' "$here/../entry.blood"
     sed -n '/^fn App.row_site(/,/^}/p; /^fn App.row_owner(/,/^}/p; /^fn App.phone_hold(/,/^}/p; /^fn App.row_menu_blocked(/,/^}/p; /^fn App.dismiss_menu(/,/^}/p' "$(dirname "$list")/d_rowmenu.blood"
     echo 'fn route(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) { match move msg {'

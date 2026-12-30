@@ -680,9 +680,9 @@ async function login(d, [site, user, code]) {
 }
 
 const STEPS = [
-  { title: 'Make a vault', at: 'laptop', say: 'On the laptop press <b>Add vault</b>, then <b>This computer, a phone and an emergency key</b>, and give it a name.',
+  { title: 'Make a vault', at: 'laptop', say: 'On the laptop press <b>Add vault</b>, choose <b>Two devices and a key</b>, then press <b>Continue</b> and give it a name.',
     done: s => s.vault || all.laptop.code,
-    async show(l) { await press(l, 'Add vault'); await press(l, 'This computer, a phone'); await write(l, 'Vault name', 'Demo'); await write(l, 'Vault name again', 'Demo'); await press(l, 'Create vault'); await until(() => l.code) } },
+    async show(l) { await press(l, 'Add vault'); await press(l, 'This computer, a phone'); await press(l, 'Continue'); await write(l, 'Vault name', 'Demo'); await write(l, 'Vault name again', 'Demo'); await press(l, 'Create vault'); await until(() => l.code) } },
   { title: 'Add the phone', at: 'phone', say: 'The laptop shows a code. Hold the phone up to it: drag the phone onto the laptop, or press the button on it.',
     done: s => s.both,
     async show(l, p) { await until(() => l.code); await hold([l, p]); await until(() => seen.both) } },

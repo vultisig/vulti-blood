@@ -94,6 +94,45 @@ upgrade and back in the simulator, the device library. `watch/view`, `watch/layo
 drawings with fixed examples, not the app: build nothing from them. No arm64_32 slice exists yet (the targets session
 works on it), so a real Series 6 to 8 or SE 2 cannot run it; the simulator and an arm64 watch can.
 
+**12. Blood 0.0.27: the commits (2026-12-30).** vultisig/blood: compiler `vulti/all-0.0.27` 907a23072 (seed: upstream's
+official 0.0.27; `blood 0.0.27 (#df019716)`), toolkit `vulti/ui-0.0.27` 943b88c1 (all platforms in one branch; text
+parity, the colour texture's first clearing and the Windows wipe mend are in it); targets `vulti/targets-0.0.27` is
+not pushed yet. NOT final: one std addition (`std.mem.wiping`) is still to come into the compiler branch, and main's
+pins have not moved. But a first Mac build is wanted now, as a report under `reports/handoff/ios/move-0.0.27/`: build
+the compiler; FIRST rebuild the shaders (`sh pkg/ui/mac/build-metallib.sh`: the metallib in the branch is upstream's);
+note `ui.Alert` is now `ui.AppAlert`, EV_SYSTEM and EV_DROP are 64 and 65; build the app from main with these two;
+then the simulator run of the app and the toolkit's iOS tests; sizes. Say what does not compile, with its output.
+
+**13. One release build of the iPhone app; the device entry is source now (release session, 2026-12-30).** After 12.
+Branch `vulti-wip/release` (fb45e8f or later); read `release/README.md` first. `ios/ui_shell/enclave.py` is gone:
+`entry.blood` holds the 67 items both builds share, `entry_sim.blood` the simulator's 12 (stand-in keys, the scripted
+phone), `entry_device.blood` the phone's 15 (what enclave.py made); `workspace.sh` copies one of the two beside the
+entry (`VB_ENCLAVE=1`, or a release build). Checked on Linux only as text: the item sets are exactly the old entry's
+and enclave.py's output. NOT compiled: no iOS SDK there.
+(a) Simulator build and your runs, then the device build, on this branch: both must compile and behave as before the
+split. The module tests (`*_tests.blood` but `entry_tests`) now stay in a device workspace: say whether `blood test
+app` runs there and its counts.
+(b) `ios/lab`: `project.yml`, the plists and entitlements name no identifier or team any more (`$(VB_APP_ID)`,
+`$(DEVELOPMENT_TEAM)`, set by `project.sh` from `release/lib.sh`: the lab's in a test build). Generate the project,
+build it as you did: the same bundle ids, groups and keychain groups as before? (`codesign -d --entitlements -` of app
+and both extensions, before and after.)
+(c) `ios/ui_shell/main.m` and `mac/ui-shell/keys/TestGroup.h` still hold lab things nobody could compile there: the
+name literal `Vulti Blood Screens` (take CFBundleName), `org.vulti.blood` / the team in `VBUpgradeGroup` (take the
+bundle's identifier and its `AppIdentifierPrefix`), the "Lab ·" label, `getenv("VB_SCRIPT")` outside `VB_DRIVE`
+(main.m:382), "test vault" in the Face ID text. `ios/ui_shell/build.sh` passes `-DVB_RELEASE` in a release build: put
+the lab-only parts under `#ifndef VB_RELEASE`, keep the app-group folder lookup. (The UIKit first page with "Lab" is
+being taken out by the cloud's iOS shell session: do not duplicate that; say if you already did.)
+(d) Write `release/ios.sh OUT`, called by `release/build.sh ios OUT`: with `VB_KIND=release VB_REHEARSAL=1
+VULTI_APP_NAME="Vulti Blood" VULTI_BUNDLE_ID=org.vulti.blood VULTI_HOST_NAME=com.vulti.blood.host VULTI_TEAM=<the
+lab's, for this rehearsal only>` it makes the inputs of an archive: `OUT/xcode` (the generated project with libapp.a,
+the extensions, words) and, if it can be done without a distribution identity, `OUT/VultiBlood.xcarchive` by
+`xcodebuild archive` with development signing. Then `python3 release/check.py ios OUT` (and `--must-find` on a
+simulator build).
+(e) libapp.a twice from two clean checkouts: same bytes?
+(f) The watch app is not in this project (entry 11 stands). Say what embedding it needs once it exists.
+Not to be done: any identifier, group or profile registered beyond what the lab has, distribution signing, upload to
+App Store Connect or TestFlight.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

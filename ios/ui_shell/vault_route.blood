@@ -12,22 +12,29 @@ fn switch_phone(h: u64) -> bool needs { std.Unsafe, std.sys.Net, std.sys.Poll, s
     let incoming = std.hot.with_box_mut<Phone, IncomingBackup>(h, |mut d: Phone| -> IncomingBackup {
         std.mem.replace(mut d.front.s.route.next, IncomingBackup {})
     })
-    let (disk, launch, bell) = std.hot.with_box_mut<Kept, (app.places.Home, Vec<u8>, Option<ui_shell.bell.Bell>)>(at, |mut k: Kept| {
-        (k.group.clone(), k.launch.clone(), k.bell)
+    let transition = std.hot.with_box_mut<Phone, VaultTransition>(h, |mut d: Phone| -> VaultTransition { d.front.s.route.transition })
+    let (routes, launch, bell) = std.hot.with_box_mut<Kept, (std.sync.Shared<std.sync.Mutex<app.places.Mount>>, Vec<u8>, Option<ui_shell.bell.Bell>)>(at, |mut k: Kept| {
+        (k.routes.share(), k.launch.clone(), k.bell)
     })
     let create = !incoming.file.is_empty()
     let id = if create { app.backup.identifier(incoming.file) ?? "" } else { "" }
     // Finish outstanding work on the old, pinned store.
     let _ = event(h, END, 0, 0, 0, 0, false, [])
     ui.forget_pictures()
-    let switched = (!create || !id.is_empty()) && disk.other(create, id).is_some()
-    let ok = start_phone(launch, h, bell) != 0
+    let mount = app.places.mounted_state(routes)
+    std.sync.Shared.release_mutex<app.places.Mount>(move routes)
+    let orbit = transition.action != .Status
+    let switched = if orbit { mount.route(transition.action).is_some() }
+        else { (!create || !id.is_empty()) && mount.active.other(create, id).is_some() }
+    let ok = start_phone(launch, h, bell, if orbit { .Some(mount) } else { .None }) != 0
     let pending = move incoming
     std.hot.with_box_mut<Phone, ()>(h, |mut d: Phone| {
         if !ok || !switched {
             pending.file.zeroize()
             d.front.s.error = d.front.s.t("Could not switch vaults. Check the backup and try again.")
             d.front.s.rest()
+        } else if orbit {
+            d.front.s.arrive(transition)
         } else if create {
             d.front.s.incoming = std.mem.replace(mut pending, IncomingBackup {})
             d.front.s.incoming.same = d.front.s.has_main

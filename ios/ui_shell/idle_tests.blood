@@ -1,12 +1,17 @@
 namespace app
 
 test "iOS stays awake only for transfer screens" {
+    assert transfer_screen(.Scanning)
+    assert transfer_screen(.Sharing { screen: .Joining { title: "", hint: "" } })
+    assert transfer_screen(.Sharing { screen: .Adding })
+    assert transfer_screen(.Sharing { screen: .RootAsk })
+    assert transfer_screen(.Sharing { screen: .ShareFiles { done: 1, total: 2 } })
     assert transfer_screen(.Hosting)
     assert transfer_screen(.Sharing { screen: .SetupCode { slot: 2 } })
     assert transfer_screen(.Sharing { screen: .ShareCode })
     assert transfer_screen(.Sharing { screen: .AddCode })
     assert transfer_screen(.System { screen: .KeyCode })
-    for screen in [Screen.Locked, .Unlocked, .EmergencyKey, .EmergencyPicture, .Scanning, .Loading] {
+    for screen in [Screen.Locked, .Unlocked, .EmergencyKey, .EmergencyPicture, .Loading] {
         assert !transfer_screen(screen)
     }
 }

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """i18n/words/*.json of vultisig/vulti as one file, words.pack. The translators' files do not change.
+What the released app does not say, own/<language>.json beside this file has; where both have a text, the translators' stands.
 
   pack.py <words folder> <out> [--store]
   pack.py --check <staged resources folder>
@@ -17,6 +18,7 @@ from pathlib import Path
 MAX_BLOCKS = 64
 MAX_BLOCK_BYTES = 4194304
 MAX_KEYS = 65536
+OWN = Path(__file__).resolve().parent / "own"
 
 
 def entries(path):
@@ -50,6 +52,9 @@ def pack(folder, store=False):
         if p.stem == "keys" or len(p.stem.encode()) > 8:
             raise ValueError(f"{p.name}: 'keys' is reserved and language names must fit in 8 bytes")
     tables = {p.stem: entries(p) for p in paths}
+    for name, t in tables.items():
+        own = OWN / f"{name}.json"
+        if own.is_file(): tables[name] = entries(own) | t
     keys = sorted(set().union(*tables.values()))
     if len(keys) > MAX_KEYS:
         raise ValueError("more than 65536 keys including plural forms")
