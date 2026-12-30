@@ -185,12 +185,18 @@ fn open_gallery(mut s: App, at: u64) {
     want_gallery(mut s, at)
 }
 
+// A refresh can remove the current slot before a queued arrow arrives.
+// Check both slots before changing the sheet or starting another request.
+fn gallery_target(at: u64, count: u64, forth: bool) -> Option<u64> {
+    if at >= count || (!forth && at == 0) { return .None }
+    let next = if forth { at + 1 } else { at - 1 }
+    if next < count { .Some(next) } else { .None }
+}
+
 fn step_gallery(mut s: App, forth: bool) {
     let .Items { sheet: .Gallery { id, at } } = s.sheet else { return }
-    let (same, now) = (id.clone(), at)
-    if !forth && now == 0 { return }
-    let next = if forth { now + 1 } else { now - 1 }
-    if next >= s.gallery().len() { return }
+    let .Some(next) = gallery_target(at, s.gallery().len(), forth) else { return }
+    let same = id.clone()
     s.items.pictures.zoom = PreviewZoom {}
     s.sheet = .Items { sheet: .Gallery { id: same, at: next } }
     want_gallery(mut s, next)
