@@ -54,7 +54,6 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     s.drop_check()
     // The last program ended in the middle of a save. The person is told, once: the files go with it.
     if std.mem.replace(mut s.look_back, false) && app.device.Disk.half_made(s.now).any({ n => app.stored.of_a_save(n) }) { s.error = s.t(UNSAVED_LOCK) }
-    app.system.place_at_start(mut s)
     if s.items.report_due { s.items.report_due = false; ask_report(mut s) }
     for todo in move std.mem.replace(mut s.todo, []) {
         // The vault is being saved: this, and what comes after it, once that is done.

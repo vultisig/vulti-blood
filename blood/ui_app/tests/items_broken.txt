@@ -236,5 +236,4 @@ a window smaller than any page is tried in~app/main.blood~s/^const LEAST_W: f32 
 Delete vault in the decoy: outside the slots' lock~app/core/stored.blood~s/app.device.Disk.alone(WRITING) { done = try all_held() }/done = try all_held()/~Delete vault in the decoy: every slot goes
 a record part that does not go in stops an ordinary Add device~app/core/adding.blood~s/e => { if a.strict { fail e } }/e => { fail e }/~a record part that does not go in
 a restore goes on without a record part~app/core/adding.blood~s/e => { if a.strict { fail e } }/_ => ()/~a record part that does not go in
-extension: put in place in every turn~app/screens/d_browsers.blood~s/ || !std.mem.replace(mut s.system.browsers.due, false)//~the extension and the browsers
-extension: put in place by its step alone~app/work.blood~/app.system.place_at_start(mut s)/d~a start puts the browsers
+extension: put in place by its step alone~app/screens/d_help.blood~/InstallExtension/d~an older copy of the extension is renewed

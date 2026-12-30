@@ -30,7 +30,7 @@ def declaration(source, header):
 (ws / "package.blood").write_text('Package { name: "app", src: ".", caps: [], test_caps: [.Scheduler] }\n')
 (ws / "patient.blood").write_text((src / "core/patient.blood").read_text())
 disk = declaration((src / "core/device.blood").read_text(), "pub service Disk")
-(ws / "device.blood").write_text("namespace app.device\npub enum Given { Nothing }\npub enum VaultAction { Nothing }\npub struct VaultInfo {}\n" + disk + "\n")
+(ws / "device.blood").write_text("namespace app.device\npub enum Given { Nothing }\npub enum VaultAction { Nothing }\npub struct VaultInfo {}\npub struct Kept {}\n" + disk + "\n")
 (ws / "account.blood").write_text("namespace app.accounts\npub enum Ask { Nothing }\npub enum Told { Nothing }\n")
 (ws / "phone.blood").write_text("namespace app.phone\npub fn ring() {}\n")
 

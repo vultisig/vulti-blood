@@ -10,8 +10,6 @@ pub struct Browsers {
     safari: Option<bool> = .None
     /// The app's copy of the extension is newer than what a browser may run: said once.
     updated: bool = false
-    /// This run has not put the extension and the browsers' files in place yet.
-    due: bool = true
     /// Only the most recent AutoFill tap may show a failed-launch alert.
     settings_ask: u64 = 0
 }
@@ -76,19 +74,6 @@ fn step_live(s: app.App, n: u64) -> bool {
         s.sheet == (app.Sheet.System { sheet: .Steps { browser: n } }) && !s.asked_over()
 }
 
-/// The extension's folder and each browser's file that lets it talk to this app, as they are in this version: at every start, as the released app does
-/// (BrowserService.swift, `start`), and when a step asks for the folder. Else a browser that was installed later, or an extension that was loaded
-/// without these steps, would find no app.
-fn place_extension() needs { app.host.Host } {
-    // InstallExtension reports whether an older copy was replaced.
-    if app.host.Host.now(.InstallExtension).yes() { let _ = app.host.Host.now(.SetFlag { key: UPDATED.clone(), on: true }) }
-}
-/// Once in a run, in the first turn that has a window.
-pub fn place_at_start(mut s: app.App) needs { app.host.Host } {
-    if !s.window || s.words.os.phone() || !std.mem.replace(mut s.system.browsers.due, false) { return }
-    place_extension()
-}
-
 /// A step's button opens the browser's own page or reveals the extension.
 fn step_does(mut s: app.App, n: u64, folder: bool) needs { app.host.Host } {
     if !step_live(s, n) { return }
@@ -98,7 +83,8 @@ fn step_does(mut s: app.App, n: u64, folder: bool) needs { app.host.Host } {
     let opened = if !folder {
         app.host.Host.now(.SiteIn { url: b.page.clone(), app: b.id.clone() }).yes()
     } else {
-        place_extension()
+        // InstallExtension reports whether an older copy was replaced.
+        if app.host.Host.now(.InstallExtension).yes() { let _ = app.host.Host.now(.SetFlag { key: UPDATED.clone(), on: true }) }
         let at = folder_of(s)
         app.host.Host.now(.Finder { path: if b.firefox { "$at/${app.extension.FIREFOX_FOLDER}/manifest.json" } else { "$at/${app.extension.FOLDER}" } }).yes()
     }
