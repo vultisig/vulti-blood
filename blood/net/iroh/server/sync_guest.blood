@@ -61,7 +61,14 @@ pub fn SyncGuest.tick(mut g: SyncGuest, now_ms: u64) needs { std.sys.Clock } {
     }
     let i = 0u64
     while i < g.draining.len() {
-        if g.now - g.draining[i].since >= DRAIN_MS || iroh_node.app_stream(g.registry, g.draining[i].out.conn).is_none() {
+        // After peer EOF both frame workers may already be done. A
+        // lost route then closes the ticket without removing its app
+        // handle. No transport can accept the queued FIN in that case.
+        let open = match iroh_node.app_stream(g.registry, g.draining[i].out.conn) {
+            .Some(id) => id.ready(),
+            .None => false,
+        }
+        if !open || g.now - g.draining[i].since >= DRAIN_MS {
             g.retire(i)
         } else { i += 1 }
     }
