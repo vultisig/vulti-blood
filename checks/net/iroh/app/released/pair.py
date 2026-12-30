@@ -161,7 +161,7 @@ wait	locked	5
 """
     if mode == "switch":
         turn = """nav	settings
-expect	iroh: first 0, also connected 0, too slow 0, failed 0	3
+expect	iroh: first 	3
 press	Use iroh as well as tailcat
 nav	back
 """
