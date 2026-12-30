@@ -395,10 +395,15 @@ test "backup first: recover records and an attachment without choosing the backu
         scan(mut t, had.code)
         assert t.w.type_into("Passphrase", PHRASE) == "" && t.w.press("Check") == ""
         t.turn(103)
-        assert t.w.s.screen == .EmergencyForm && !t.w.s.has_main
+        // The restored vault has a new picture as its only key, and owes a backup that opens with it.
+        assert t.w.s.screen == .EmergencyPicture && t.w.s.step == .Picture && !t.w.s.has_main
         t.w.s.todo.push(.Commit)
         t.turn(104)
-        assert t.w.s.screen == .Unlocked && t.w.s.has_main && t.w.s.open.contents.entries.len() == 3
+        assert t.w.s.screen == .KeepBackup && t.w.s.has_main && t.w.s.open.stored.owes_backup() && t.w.s.open.contents.entries.len() == 3
+        put(t, "panel/folder", std.bytes.of_str("kept"))
+        assert t.w.press("Save a backup…") == ""
+        t.turn(104)
+        assert t.w.s.screen == .Unlocked && !t.w.s.open.stored.owes_backup() && t.w.s.error.is_empty()
         assert provide { app.device.Memory(t.f) } { app.device.Disk.read("blobs/${had.blob}").is_some() }
         let same = provide { app.device.Memory(t.f) } { app.backup.make(t.w.s.open, true, T0 + 200)? }
         put(t, "given/same.vultibackup", same.data)
