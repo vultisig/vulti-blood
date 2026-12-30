@@ -1156,6 +1156,24 @@ login page of a test site click the button (not Command-Shift-L if the released 
 it). Report: does the app ask for Touch ID and fill; "app isn't reachable" (then quit and open the app, restart
 Brave, say whether that cured it); the lines of `chrome-try.md` as in 115. Test vault only.
 
+**120. `org.vulti.blood` is yours (2026-12-30; decision 82; the owner: "tell them org.vulti.blood is their's, they
+own it").** Build, development-sign, install and replace under `org.vulti.blood` on the owner's Mac, iPhone and
+Android phone without asking each time. Test vaults only. Set the build's version above the one it replaces (the
+iPhone has 26.45 (4420)) rather than removing the app; before any app data is deleted, write what was there into
+your report. Never the released app's identifier or files. No upload, notarization or publication.
+
+**121. The shared library the same twice (2026-12-30; from the release session, after your 112).** Low priority,
+after 115, 117, 118. Apple's ld writes a random LC_UUID and, in a dylib, times and paths. Try in this order and
+compare `shasum` of two builds from two folders: (i) `ZERO_AR_DATE=1` in the environment of every link and
+`ar`/`libtool` call; (ii) `-Wl,-reproducible` on the link line (the new linker of Xcode 15+); (iii)
+`-Wl,-oso_prefix,<build folder>/` and `-fdebug-prefix-map=<build folder>=.` so no folder name is in the file; (iv)
+`-Wl,-install_name,@rpath/<name>` fixed, and `-Wl,-current_version` / `-compatibility_version` from
+`release/version`; then `otool -l` of both and `cmp -l | head` to see which load command still differs.
+Assets.car: `actool` is not deterministic: compile the icon once, keep the .car's SHA-256 in the report, and compare
+the two builds' .car by `assetutil --info` instead of bytes. Do not land release-apple yourself: the release session
+has merged it as `vulti-wip/release-all` and tightened VB_REHEARSAL (it stops together with REPLACES_RELEASED or
+VULTI_REVIEWED); work on from that branch once it is pushed.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault

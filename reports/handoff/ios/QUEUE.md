@@ -192,6 +192,12 @@ each thread by name. vulti-job and vulti-disk: near 0 a second on the branch, ab
 thread above 5 a second is a find: name and stack. `road` (the network's thread) is known: about 10 a second at rest, 50 with a code on the
 screen; the network session is mending it. More in `reports/ios/idle.md` once that branch has landed.
 
+**20. `org.vulti.blood` is yours (2026-12-30; decision 82; the owner: "tell them org.vulti.blood is their's, they
+own it").** Build, development-sign, install and replace under `org.vulti.blood` on the owner's Mac, iPhone and
+Android phone without asking each time. Test vaults only. Set the build's version above the one it replaces (the
+iPhone has 26.45 (4420)) rather than removing the app; before any app data is deleted, write what was there into
+your report. Never the released app's identifier or files. No upload, notarization or publication.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

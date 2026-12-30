@@ -925,3 +925,17 @@ give the user *another* thing to use / they still need two things (backup and ke
   the code); the two apps still exchange vaults by Add device. The setup screens differ from the released ones here
   on purpose: a row for `reports/ui/visual-differences.md`.
 - Vaults on two or three devices and their emergency key: unchanged.
+
+## 82. `org.vulti.blood` belongs to the Blood apps (2026-12-30)
+
+Asked whether the iPhone build should go beside the app that is on the owner's phone as `org.vulti.blood`, the
+owner: "no tell them org.vulti.blood is their's, they own it".
+
+- `org.vulti.blood` is the Blood apps' own identifier on the owner's Mac, iPhone and Android phone (decision 73's
+  "own identifiers" is thereby named). The two local agents build, sign for development, install and replace under
+  it on those devices without asking each time. This is not the released app's identifier, which stays untouched.
+- Coordinator's conditions: test vaults only; a build's version is set above the one it replaces rather than the
+  app being removed; before an app's data is deleted, what is there is written into the report; nothing is
+  uploaded, notarized or published (decision 70: the owner's alone).
+- The trial names made today to stay out of its way ("Vulti Blood Try", `com.vulti.blood.screens.*`) are no longer
+  needed for new work; names come from one place (`own_name`), and the release session sets them.
