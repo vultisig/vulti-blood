@@ -1,7 +1,7 @@
-// A COPY of blood/unlock/seam_curve_p384.blood (harness-unlock/sync-copies.sh): edit there.
+// A COPY of blood/unlock/seam_curve_p384.blood (harness/unlock/sync-copies.sh): edit there.
 // EXPERIMENT, not shipped: the part of seam.blood each curve has its own of.
 // THE SOURCE is seam_curve_p384.blood; the other two are made by
-// harness-unlock/sync-copies.sh.
+// harness/unlock/sync-copies.sh.
 namespace unlock.seamed
 
 fn point_of(text: [u8]) -> unlock.shares.ced.Public fails { unlock.shares.Error } {

@@ -3,13 +3,13 @@
 # own (Blood takes no path out of a package). The sources are read-only here:
 # edit them there, then run this.
 #
-#   harness-vault/sync-copies.sh           write the copies
-#   harness-vault/sync-copies.sh --check   say which differ, and fail
+#   harness/vault/sync-copies.sh           write the copies
+#   harness/vault/sync-copies.sh --check   say which differ, and fail
 #
 # blood/shares is copied whole (reports/crypto/sharing.md, "Building on it"):
 # P-384 and the JSON reader are inside it, and everything here uses those.
 set -eu
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 check=${1:-}
 # `put` runs at the end of a pipe, in a shell of its own: what it finds goes
 # through a file, not a variable.
@@ -18,7 +18,7 @@ trap 'rm -f "$stale"' EXIT
 d=blood/vault
 put() {
     # $1 source, $2 copy; the copy's text on stdin
-    { printf '// A COPY of %s (harness-vault/sync-copies.sh): edit the source.\n' "$1"; cat; } > "$2.new"
+    { printf '// A COPY of %s (harness/vault/sync-copies.sh): edit the source.\n' "$1"; cat; } > "$2.new"
     if [ "$check" = --check ]; then
         cmp -s "$2.new" "$2" || { echo "sync-copies: $2 is not a copy of $1" >&2; echo "$2" >> "$stale"; }
         rm "$2.new"
@@ -36,7 +36,7 @@ sed -e 's/^namespace p384$/namespace vault.shares.p384/' blood/p384/ecdsa.blood 
 sed -e 's/^namespace merge\.entry$/namespace vault.entry/' -e 's/merge\.sjson\./vault.shares.sjson./g; s/merge\.entry\./vault.entry./g' \
     blood/merge/entry.blood | put blood/merge/entry.blood $d/entry.blood
 sed -e 's/^namespace merge\.activity$/namespace vault.activity/' blood/merge/activity.blood | put blood/merge/activity.blood $d/activity.blood
-# merge.blood, CHANGED as harness-sync/sync-copies.sh changes it: `combine`
+# merge.blood, CHANGED as harness/sync/sync-copies.sh changes it: `combine`
 # asks the copy of sites.rs, `is_app_record` is pub(crate) at this commit.
 sed -e 's/^namespace merge$/namespace vault.merge/' \
     -e 's/merge\.entry\./vault.entry./g; s/merge\.activity\./vault.activity./g' \

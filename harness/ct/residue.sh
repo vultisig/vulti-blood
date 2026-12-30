@@ -2,7 +2,7 @@
 # Fails if signing (or P-256's ECDH, with `ecdh`) leaves on the stack anything that gives the key: the key,
 # the nonces, or what is made of them on the way (tools/at_return.py says how it
 # looks). The registers are printed, not judged: no wipe in Blood reaches them.
-#   harness-ct/residue.sh <p256|p384|frost> <work dir of check.sh for that port> [ecdh]
+#   harness/ct/residue.sh <p256|p384|frost> <work dir of check.sh for that port> [ecdh]
 # After check.sh, whose four builds it uses. Needs gdb. Six sets of inputs: one
 # was not enough (reports/crypto/sign-patch-or-scrub.md).
 set -eu

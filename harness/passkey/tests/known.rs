@@ -26,6 +26,6 @@ fn the_cores_known_answers_are_blood_s_too() {
 
 #[test]
 fn the_blood_vectors_are_what_the_rust_gives_now() {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../blood/passkey/vectors_tests.blood");
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../blood/passkey/vectors_tests.blood");
     assert!(std::fs::read_to_string(path).unwrap() == blood_tests(), "blood/passkey/vectors_tests.blood is stale: run gen_vectors");
 }

@@ -2,7 +2,7 @@
 """The differential tests in parallel: the same cases as one full run
 (a case depends on the seed and its number only), split by VS_FIRST.
 
-    python3 harness-seal/tools/split.py <differential test binary> <vectors test binary> [jobs] [percent]
+    python3 harness/seal/tools/split.py <differential test binary> <vectors test binary> [jobs] [percent]
 
 Prints each test's counts summed over its parts, the notes too, and fails if
 any part fails, prints no counts, or a test did not run all its cases.

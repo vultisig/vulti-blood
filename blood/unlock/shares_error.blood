@@ -1,4 +1,4 @@
-// A COPY of blood/shares/error.blood (harness-unlock/sync-copies.sh): edit there.
+// A COPY of blood/shares/error.blood (harness/unlock/sync-copies.sh): edit there.
 // EXPERIMENT, not shipped (reports/crypto/group.md).
 //
 // The errors of vulti-core's error.rs that group.rs and sharing.rs raise,

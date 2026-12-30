@@ -1,4 +1,4 @@
-// Unicode 18.0.0, from Rust's std: written by harness-list_model's
+// Unicode 18.0.0, from Rust's std: written by harness/list_model's
 // `tables` binary, never by hand.
 namespace list_model.tables
 

@@ -1,5 +1,5 @@
 /* For wipe.rs: logins with made-up passwords through the calls of
- * ../../seam/health.h that read one, each call in a run of its own; then this
+ * ../../../seam/health.h that read one, each call in a run of its own; then this
  * program wipes its buffers and looks through all the memory it can write.
  * argv: the library; the call, or "control" (one copy left on purpose); the
  * letters in a password. Prints the result, then the places off the stack that

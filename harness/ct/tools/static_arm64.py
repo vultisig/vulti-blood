@@ -2,7 +2,7 @@
 """The static half of the review for AArch64, on a static library that Blood
 built (nothing is run, so it needs no arm64 machine):
     blood build <port> --release --emit staticlib --target aarch64-unknown-linux-gnu -o lib.a
-    python3 -I harness-ct/tools/static_arm64.py <port> <lib.a>... [--show <function>]
+    python3 -I harness/ct/tools/static_arm64.py <port> <lib.a>... [--show <function>]
 For every function of the port: instructions, conditional branches, divisions,
 memory operands with an index register, and selects, one column a library.
 --show prints each branch and indexed access of a function with the four

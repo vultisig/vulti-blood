@@ -2,8 +2,8 @@ Package {
     name: "vault"
     version: "0.1.0"
     // EXPERIMENT (reports/crypto/vault.md): vulti-core's vault.rs in Blood on
-    // the Blood primitives and modules (copies: harness-vault/sync-copies.sh),
-    // exported for the differential harness (../../harness-vault). Not
+    // the Blood primitives and modules (copies: harness/vault/sync-copies.sh),
+    // exported for the differential harness (../../harness/vault). Not
     // shipped. (blood/vaults is another thing: the list of vaults.)
     ffi: Ffi { symbols: ["vv_*", "getentropy"] }
 }

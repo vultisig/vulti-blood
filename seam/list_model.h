@@ -1,7 +1,7 @@
 /* The seam for the vault's list and its files: what vulti-core's
  * list_model.rs answers, one function for each question vulti-ffi's
  * EntryIndex takes and each of its functions without an index. The Blood port
- * (blood/list_model) exports exactly these symbols; harness-list_model
+ * (blood/list_model) exports exactly these symbols; harness/list_model
  * compares it with the Rust, called directly.
  *
  * There is no index: the list's rows come with each question. Rows come back

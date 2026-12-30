@@ -1,11 +1,11 @@
-// A COPY of blood/unlock/unlock_p384.blood (harness-unlock/sync-copies.sh): edit there.
+// A COPY of blood/unlock/unlock_p384.blood (harness/unlock/sync-copies.sh): edit there.
 // EXPERIMENT, not shipped (reports/crypto/unlock.md).
 //
 // vulti-core's unlock.rs: threshold unlock (threshold ECDH). Each member uses
 // its share to compute a contribution to one wrapper and proves the
 // calculation; `threshold` of them combine into x·R without anyone putting x
 // together. THE SOURCE is unlock_p384.blood; the copies for P-256 and Ed25519
-// are made by harness-unlock/sync-copies.sh (Rust's is generic).
+// are made by harness/unlock/sync-copies.sh (Rust's is generic).
 //
 // A device answering a partial-unlock request is a decryption oracle for the
 // requester. Callers MUST authenticate the requester as a paired device and

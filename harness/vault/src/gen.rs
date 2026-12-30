@@ -1,5 +1,5 @@
 //! Random entries, vaults and damaged JSON. (`letter`, `text`, `clock` and
-//! `damage` are harness-actlog's.)
+//! `damage` are harness/actlog's.)
 
 use crate::Rng;
 use vulti_core::blob::FileRef;

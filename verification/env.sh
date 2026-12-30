@@ -2,7 +2,7 @@
 # nothing is looked up in a home folder, and no build hash is compared (it differs by platform).
 #
 #   blood        on PATH: the core compiler. Its version is the one in ../BLOOD_VERSION,
-#                or VB_BLOOD=<version> to try another (as harness-*/build-blood.sh).
+#                or VB_BLOOD=<version> to try another (as harness/*/build-blood.sh).
 #                cic/run.sh builds the proof tools with Blood 0.0.22 on PATH whatever that file
 #                says (VB_BLOOD_PROOF=<version> to try another).
 #   BLOOD_NET    the compiler for the network packages, version 0.0.23,

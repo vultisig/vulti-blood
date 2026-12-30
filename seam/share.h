@@ -1,7 +1,7 @@
 /* The seam for vulti-core's `share` module: what is sealed to a device's key.
  *
  * Both sides export exactly these symbols: the Rust reference
- * (harness-share/src/lib.rs) and the Blood port (blood/share), which has its
+ * (harness/share/src/lib.rs) and the Blood port (blood/share), which has its
  * cryptography from seam/crypto.h. Buffers are the caller's; nothing is
  * allocated across the boundary and no pointer is kept after a call returns.
  *

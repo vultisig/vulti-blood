@@ -1,6 +1,6 @@
 /* The seam for the import of logins from another password manager: what
  * vulti-core's password_import.rs does. The Blood port (blood/password_import)
- * exports exactly these symbols; harness-password_import compares it with the
+ * exports exactly these symbols; harness/password_import compares it with the
  * Rust, called directly.
  *
  * What the Rust asks of its other modules is asked of the caller, so an

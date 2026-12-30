@@ -1,4 +1,4 @@
-/* check LIBVB_TOTP: every call of ../../seam/totp.h with a made-up secret,
+/* check LIBVB_TOTP: every call of ../../../seam/totp.h with a made-up secret,
  * each in a process of its own, and what is left of the secret after it:
  *   heap   places in writable memory that hold it (Blood keeps freed memory
  *          in a pool of its own, so this is where a copy would be)
@@ -8,7 +8,7 @@
  * The first calls are none ("nothing") and a control that leaves a copy on
  * purpose, which must be seen.
  * Exit 1 if heap or freed is not 0 for a call, or the control is missed. */
-#include "../../seam/totp.h"
+#include "../../../seam/totp.h"
 #include <dlfcn.h>
 #include "vb_scan.h"
 #include <stdio.h>

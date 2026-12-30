@@ -69,7 +69,7 @@ def inputs():
         'go': (go.is_dir(), f'go mod download {GO.split("@")[0]}@a1800e9c5305   (into Go\'s module cache)'),
     }
     for name in CRATES:
-        found[name] = (crate(name), f'cargo fetch --locked in harness-mldsa, harness-mlkem and harness-xchacha puts {name}.crate into Cargo\'s cache')
+        found[name] = (crate(name), f'cargo fetch --locked in harness/mldsa, harness/mlkem and harness/xchacha puts {name}.crate into Cargo\'s cache')
     return found
 
 

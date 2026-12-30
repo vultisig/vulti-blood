@@ -24,7 +24,7 @@ fn the_copy_is_the_pinned_source() {
             .output()
             .expect("git runs");
         assert!(out.status.success(), "git show {f}");
-        let copy = std::fs::read(root.join("harness-picture/src/reference").join(f)).expect(f);
+        let copy = std::fs::read(root.join("harness/picture/src/reference").join(f)).expect(f);
         assert!(copy == out.stdout, "{f} differs from the pin");
     }
 }

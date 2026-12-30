@@ -49,7 +49,7 @@ fn retire_key(m: &[u8]) -> p384::ecdsa::SigningKey {
 enum Do {
     /// Two versions of one login, nothing else in the log.
     Plain,
-    /// harness-sync's log: locked saves for a new and for a known login, too.
+    /// harness/sync's log: locked saves for a new and for a known login, too.
     Saves,
     /// That log, and the save for the known login accepted.
     Resolve,

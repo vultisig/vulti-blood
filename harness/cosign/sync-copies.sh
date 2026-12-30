@@ -4,17 +4,17 @@
 # of a package): edit there, then run this. seal's own copy of blood/p256 is
 # the one inside blood/shares, so it is not taken twice.
 #
-#   harness-cosign/sync-copies.sh           write the copies
-#   harness-cosign/sync-copies.sh --check   say which differ, and fail
+#   harness/cosign/sync-copies.sh           write the copies
+#   harness/cosign/sync-copies.sh --check   say which differ, and fail
 set -eu
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 check=${1:-}
 pkg=cosign
 bad=0
 copy() {
     # $1 source, $2 copy, then sed arguments
     src=$1; dst=blood/$pkg/$2; shift 2
-    { echo "// A COPY of $src (harness-$pkg/sync-copies.sh): edit there."
+    { echo "// A COPY of $src (harness/$pkg/sync-copies.sh): edit there."
       sed "$@" "$src"; } > "$dst.new"
     if [ "$check" = --check ]; then
         cmp -s "$dst.new" "$dst" || { echo "sync-copies: $dst is not a copy of $src" >&2; bad=1; }

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds blood/sshroot (release) as the static library this crate links.
-# Blood must be installed already (../BLOOD_VERSION).
+# Blood must be installed already (../../BLOOD_VERSION).
 #
 #   target/m-sshroot/blood/libvr_sshroot.a
 #
@@ -10,7 +10,7 @@
 # With the word `bench`: the package and bench/seam_bench.blood, into
 # target/m-sshroot/blood-bench, for the benchmark only.
 set -eu
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 PATH="$PATH:$HOME/.blood/bin"
 export PATH BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 echo "blood: $(command -v blood), $(blood --version)" >&2   # the caller's, else the installed one; the hash tells the fork from upstream's
@@ -21,11 +21,11 @@ have=$(blood --version | sed 's/(#[0-9a-f]*, /(/')
     "blood ${VB_BLOOD:-none} "*) ;;
     *) echo "this is '$have', pinned is '$want': VB_BLOOD=<version> to build with it" >&2; exit 1 ;;
 esac
-if [ -z "${VR_PKG:-}" ]; then harness-sshroot/sync-copies.sh --check; fi
+if [ -z "${VR_PKG:-}" ]; then harness/sshroot/sync-copies.sh --check; fi
 if [ "${1:-}" = bench ]; then
     VR_PKG=$(pwd)/target/m-sshroot/bench-pkg VR_OUT=$(pwd)/target/m-sshroot/blood-bench
     rm -rf "$VR_PKG"; mkdir -p "$VR_PKG"
-    cp blood/sshroot/*.blood harness-sshroot/bench/seam_bench.blood "$VR_PKG/"
+    cp blood/sshroot/*.blood harness/sshroot/bench/seam_bench.blood "$VR_PKG/"
 fi
 out=${VR_OUT:-$(pwd)/target/m-sshroot/blood}
 mkdir -p "$out"

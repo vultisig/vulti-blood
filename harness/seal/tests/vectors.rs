@@ -107,7 +107,7 @@ fn seam_stream(seed: &[u8], blocks: u64) -> Vec<u8> {
 fn the_repos_vectors_of_share_and_device() {
     let mut total = [0u64; 4];
     for (file, aad) in [("share.tsv", rust::SHARE_AAD), ("device.tsv", rust::DEVICE_PACKAGE_AAD)] {
-        let path = format!("{}/../vectors/{file}", env!("CARGO_MANIFEST_DIR"));
+        let path = format!("{}/../../vectors/{file}", env!("CARGO_MANIFEST_DIR"));
         let text = std::fs::read_to_string(&path).expect(&path);
         let (mut seals, mut opens, mut refused) = (0, 0, 0);
         for (n, line) in text.lines().enumerate() {

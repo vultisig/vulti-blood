@@ -105,7 +105,7 @@ impl Runners {
             .find(|p| p.is_file())
             .expect("libvb_sites.dylib: cargo build --release -p vb-sites");
         if !dir.join("swift").is_file() || !dir.join("kotlin.jar").is_file() {
-            let mut c = Command::new(root.join("harness-sites/build-runners.sh"));
+            let mut c = Command::new(root.join("harness/sites/build-runners.sh"));
             c.arg(&dir).arg(cdylib);
             if released {
                 c.arg("released");
@@ -139,7 +139,7 @@ impl Runners {
         self.run(kotlin, &f("texts"), &f("kotlin.out"));
         self.run(Command::new(f("swift")), &f("texts"), &f("swift.out"));
         let mut node = Command::new("node");
-        node.arg("--max-old-space-size=4096").arg(vb_kit::repo_root().join("harness-sites/node/main.mjs"));
+        node.arg("--max-old-space-size=4096").arg(vb_kit::repo_root().join("harness/sites/node/main.mjs"));
         self.run(node, &f("texts"), &f("node.out"));
         let k = read_answers(&f("kotlin.out"), per);
         let s = read_answers(&f("swift.out"), per);

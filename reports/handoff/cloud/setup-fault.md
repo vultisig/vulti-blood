@@ -124,7 +124,7 @@ Each failure also happens at `align-core`, by my own rerun there:
 `W` is a worktree of the branch, made with `git am` as above; the core's debug library must be built in it.
 
 ```
-cd vulti-blood/harness-agent-tools/suites
+cd vulti-blood/harness/agent-tools/suites
 bash real.sh  $W /tmp/real-on  on       # the unmodified harness; Mac unlocked; then again with off
 bash apple.sh $W /tmp/ap on             # typechecks, and the harness on a copy; then off
 # Forced order: the Swift hosts stand still 500 ms after the first roster. In a scratch worktree S, never the branch.

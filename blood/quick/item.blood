@@ -1,4 +1,4 @@
-// A COPY of blood/item/item.blood (harness-quick/sync-copies.sh): edit the source.
+// A COPY of blood/item/item.blood (harness/quick/sync-copies.sh): edit the source.
 // Typed items: payment cards, IDs, Wi-Fi networks, secure notes, secret
 // keys (private keys, API keys, seed phrases) and SSH keys, carried on an
 // ordinary entry (vulti-core's `vault::Entry::item`).

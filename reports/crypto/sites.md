@@ -29,7 +29,7 @@ function, `psl::domain_str`, which the caller provides. The Rust's `in_place_of`
 
 ## Speed against Rust
 
-`harness-siterules/bench.sh`: nanoseconds a text, median (fastest) of 61 runs, both
+`harness/siterules/bench.sh`: nanoseconds a text, median (fastest) of 61 runs, both
 sides in turn and each in its own loop, the Rust with LTO; 4-core Xeon 2.10 GHz, a
 shared machine, load about 1. Both ask the same `psl` crate, Blood through C.
 
@@ -69,11 +69,11 @@ and `trim` of text that is not ASCII 1.8.
 
 ## Checks
 
-- `harness-siterules`, all 18 functions through one seam. `ends_in_number`, `ipv4` and
+- `harness/siterules`, all 18 functions through one seam. `ends_in_number`, `ipv4` and
   `site_name`, which the core keeps private, are of the same file built into the
   harness; each random text also checks that that file and the core agree.
   - Random texts (addresses, hosts, shared text, words, damaged ones; the generator
-    is harness-sites'), 2,000,000 with each of seeds 1 and 20261225: 36,000,000
+    is harness/sites'), 2,000,000 with each of seeds 1 and 20261225: 36,000,000
     comparisons each, 0 mismatches.
   - Every character there is, alone and in two places, and those under U+3000 in four
     more: 17,565,696, 0. By hand: 1,386, 0.

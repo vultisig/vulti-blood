@@ -3,7 +3,7 @@ Package {
     version: "0.1.0"
     // EXPERIMENT (reports/crypto/vault3.md): vulti-core's vault3.rs in Blood
     // on copies of blood/shares, blood/seal3, blood/pqid and what they stand
-    // on, exported for the differential harness (../../harness-vault3). Not
+    // on, exported for the differential harness (../../harness/vault3). Not
     // shipped.
     ffi: Ffi { symbols: ["vk3_*", "getentropy"] }
 }

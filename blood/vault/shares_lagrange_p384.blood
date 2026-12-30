@@ -1,9 +1,9 @@
-// A COPY of blood/shares/lagrange_p384.blood (harness-vault/sync-copies.sh): edit the source.
+// A COPY of blood/shares/lagrange_p384.blood (harness/vault/sync-copies.sh): edit the source.
 // EXPERIMENT, not shipped (reports/crypto/group.md).
 //
 // group.rs's helpers over any curve: device ids as scalars, and Lagrange
 // coefficients. THE SOURCE is lagrange_p384.blood; the copies for the other
-// two curves are made by harness-shares/sync-copies.sh.
+// two curves are made by harness/shares/sync-copies.sh.
 //
 // Everything here is public: ids are.
 namespace vault.shares.c384

@@ -3,7 +3,7 @@
 Read against `crates/vulti-core/src/vaults.rs` at 336499a. No change was needed:
 lengths are checked before they are used, the padded state is wiped on every
 path (`tests/small_wipe.rs`, `a_vaults_state_is_not_left_behind`, passed on the
-code as it was), and nothing prints a slot. `harness-vaults` is pinned to
+code as it was), and nothing prints a slot. `harness/vaults` is pinned to
 `harden-small3` (`11be36880d641294fcc551c5f0a9710c4d901ddf`), whose `vaults.rs`
 is the pin's. Against 336499a itself: 0 differences in 423 vectors and 5,000
 random cases.

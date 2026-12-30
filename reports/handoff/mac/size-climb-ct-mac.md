@@ -44,9 +44,9 @@ None of these depends on the value of a secret.
 | Tool | What it proves | Here |
 |---|---|---|
 | Fork's `ct-test` | Nothing yet: the branch holds a design, no code | Cannot be run |
-| `tools/ctgrind`, `harness-ct/check.sh` and the harnesses' `taint.py` (Valgrind) | No branch or address on marked secrets, on the paths run | x86-64 Linux only; not run |
+| `tools/ctgrind`, `harness/ct/check.sh` and the harnesses' `taint.py` (Valgrind) | No branch or address on marked secrets, on the paths run | x86-64 Linux only; not run |
 | `tools/binsec` | The same for all paths of small functions | x86-64 Linux only; not run |
-| `harness-ct/tools/static_arm64.py` | Counts branches, divisions, indexed accesses and selects; not which depend on a secret | **Run on both programs**, from a scratch copy that reads names from the link map |
+| `harness/ct/tools/static_arm64.py` | Counts branches, divisions, indexed accesses and selects; not which depend on a secret | **Run on both programs**, from a scratch copy that reads names from the link map |
 | `secret-lint` | Reads source, not machine code | Same source, so no difference possible; not run |
 
 The Valgrind and binsec tools also build each port as a library of its own. The source is the same at both commits, so they would not see this difference on Linux either.

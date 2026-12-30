@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Sorts what harness-ct's tools/taint.py found in src/bin/secrets.rs by whose
+"""Sorts what harness/ct's tools/taint.py found in src/bin/secrets.rs by whose
 code it is in. A sync reads and writes entries with keys: everything decrypted
 is marked too, and is handled as text, as serde_json does. What matters is what
 the KEYS do, and only the cryptography below sync.rs's part has them: each place
 there is listed, to be read. The rest is counted.
 
-    python3 -I harness-sync/tools/sort_taint.py <taint.txt>"""
+    python3 -I harness/sync/tools/sort_taint.py <taint.txt>"""
 import collections
 import re
 import sys

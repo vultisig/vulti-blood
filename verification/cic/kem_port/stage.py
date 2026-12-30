@@ -6,7 +6,7 @@ import os, re, shutil, sys, tarfile, tomllib
 root,out = map(Path,sys.argv[1:])
 here = Path(__file__).resolve().parent
 lib = 'libcrux-ml-kem'
-harness = root/'harness-mlkem'
+harness = root/'harness/mlkem'
 dep, = (d for d in tomllib.loads((harness/'Cargo.lock').read_text())['package'] if d['name']==lib)
 version = dep['version']
 manifest = tomllib.loads((harness/'Cargo.toml').read_text())['dependencies'][lib]

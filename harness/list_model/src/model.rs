@@ -1,5 +1,5 @@
 //! Entries, and the asks and answers of the apps' runners with their frames
-//! (whole entries in): what the generators make, and what harness-list-rust
+//! (whole entries in): what the generators make, and what harness/list-rust
 //! compares the apps with the core by. The port's own seam is core.rs's.
 
 use std::collections::BTreeMap;

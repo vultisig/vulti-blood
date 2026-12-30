@@ -72,7 +72,7 @@ covered by it.
 
 ## How it was measured
 
-- **Search:** `harness-ct/tools/at_return.py`, at the very instruction the call
+- **Search:** `harness/ct/tools/at_return.py`, at the very instruction the call
   returns to: 64 KiB of stack filled with a pattern before, and the general
   and vector registers, zmm16 to zmm31 among them. Looked for: key, nonce, r d,
   z + r d, 1 / k, each as bytes, limbs and Montgomery limbs; 8 bytes in a row

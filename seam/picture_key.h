@@ -2,7 +2,7 @@
  * picture/hidden/{embed,read,mod}.rs, over the base of seam/picture.h.
  *
  * Both sides export exactly these symbols: the Rust reference
- * (harness-picture_key/src/seam_c.rs, over a copy of the Rust files, which
+ * (harness/picture_key/src/seam_c.rs, over a copy of the Rust files, which
  * are private in vulti-core) and the Blood port
  * (blood/picture_key/seam.blood).
  *

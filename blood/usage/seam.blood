@@ -3,7 +3,7 @@
 // everything else is framed: integers little-endian, a byte string as its
 // u32 length then its bytes, a list as its u32 count then its items.
 // The glue between the port (usage.blood) and whatever calls it; the
-// Rust side's twin is harness/src/usage.rs and seam_c.rs.
+// Rust side's twin is harness/usage/src/usage.rs and seam_c.rs.
 namespace usage.seam
 
 const NONE: i32 = -1

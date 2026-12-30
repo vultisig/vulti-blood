@@ -1,4 +1,4 @@
-// A COPY of blood/mlkem/poly.blood (harness-seal3/sync-copies.sh): edit there.
+// A COPY of blood/mlkem/poly.blood (harness/seal3/sync-copies.sh): edit there.
 // Polynomials: storage, sampling, compression and the byte encodings.
 namespace seal3.mlkem
 

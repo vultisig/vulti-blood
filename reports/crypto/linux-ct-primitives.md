@@ -35,15 +35,15 @@ timing was measured; Linux arm64 was not looked at.
   were made faster (P-256's and P-384's inversion, FROST's carries). All were
   found by the taint run and closed. `reports/fork/black-box-list.md` names
   every place that rests on hiding a value from the optimiser.
-- `harness-ct/check.sh` now fails on a place nobody accepted, in four builds:
+- `harness/ct/check.sh` now fails on a place nobody accepted, in four builds:
   the two of this page, each with Blood's own LLVM and with clang.
-- `harness-ct/results/` holds the runs on the new code, with what is left on
+- `harness/ct/results/` holds the runs on the new code, with what is left on
   the stack counted three ways: whole copies, longest run, bytes found in all.
 
 ## Method
 
-Harness: `harness-ct`, a crate of its own over the bindings of the ports' own
-harnesses. `harness-ct/run.sh <port> <output dir> [library dir]` does all of it.
+Harness: `harness/ct`, a crate of its own over the bindings of the ports' own
+harnesses. `harness/ct/run.sh <port> <output dir> [library dir]` does all of it.
 
 1. **Watched.** The secret inputs of each public call are marked undefined for
    valgrind's memcheck, which reports each branch on, and address made from,
@@ -157,7 +157,7 @@ refused". In the baseline their number is the same in every function but
 again; the rest were compared by count.
 
 Per function, with every skipped branch printed beside its test:
-`harness-ct/results/x86-64-v3/` and `results/x86-64/`. The core arithmetic
+`harness/ct/results/x86-64-v3/` and `results/x86-64/`. The core arithmetic
 (`mmul`, `add`, `double`, `lt`, `sswu`, `field.mul`, `scalar.mont`,
 `edwards.mul`, `ntt`, `inv_ntt`, `reduce`, `norm_exceeds`, `differ`) ran
 completely: its few branches are loop counters.
@@ -226,7 +226,7 @@ Heap and registers were not searched.
    worse. Any other setting needs this check again.
 3. **The compiler has now undone branch-free source in two places** (`lt`, and
    `digit_of` on one target only). Nothing in the language prevents a third.
-   `harness-ct/run.sh` can be rerun after each compiler or source change.
+   `harness/ct/run.sh` can be rerun after each compiler or source change.
 4. **FROST nonces left on the stack** after `commit` and `sign`.
 5. **Is DOITM (and DIT on arm64) wanted** for the multiplications?
 
@@ -235,12 +235,12 @@ Heap and registers were not searched.
 ```sh
 export PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 for p in keys mlkem mldsa frost p256 p384; do
-  harness-$p/build-blood.sh && harness-ct/run.sh $p /tmp/ct/v3; done
+  harness/$p/build-blood.sh && harness/ct/run.sh $p /tmp/ct/v3; done
 # the baseline, one port (keys: from target/m-keys/pkg-testmode, as libvk_keys_test.a)
 mkdir -p /tmp/ct/lib && (cd blood/p256 && BLOOD_CPU=-march=x86-64 blood build p256 --release --emit staticlib -o /tmp/ct/lib/libvp_p256.a)
-CARGO_TARGET_DIR=$PWD/target/m-ct-base harness-ct/run.sh p256 /tmp/ct/base /tmp/ct/lib
+CARGO_TARGET_DIR=$PWD/target/m-ct-base harness/ct/run.sh p256 /tmp/ct/base /tmp/ct/lib
 # copies with a leak: build, then run.sh with <dir>/<name>/lib as the library dir
-python3 -I harness-ct/tools/leaky.py . /tmp/ct/leaky
+python3 -I harness/ct/tools/leaky.py . /tmp/ct/leaky
 ```
 
 Needs valgrind (3.22 here) and objdump. Under a minute a port once built.

@@ -1,7 +1,7 @@
 # Porting a module
 
 How one module of `vulti-core` is ported to Blood here. Read this, then
-`blood/usage` and `harness/` (the first port) as the worked example.
+`blood/usage` and `harness/usage/` (the first port) as the worked example.
 Several people or agents port different modules at once: stay inside the
 files that are yours.
 
@@ -22,7 +22,7 @@ apart from visibility and paths, and say so in your report.
 |---|---|
 | `seam/m.h` | The C functions both sides export, `vb_m_<op>`. |
 | `blood/m/` | The Blood package: the port in files named after the Rust files, their tests in `*_tests.blood`, and the exports in `seam.blood`. Built to `target/blood/libvb_m.dylib` by `scripts/build-blood.sh m`. |
-| `harness-m/` | A Rust crate `vb-m` (`crate-type = ["lib", "cdylib"]`): the Rust reference behind the same C symbols, an input generator, the vectors writer, the tests and a timing binary. |
+| `harness/m/` | A Rust crate `vb-m` (`crate-type = ["lib", "cdylib"]`): the Rust reference behind the same C symbols, an input generator, the vectors writer, the tests and a timing binary. |
 | `vectors/m.*` | Golden answers written by the Rust reference. Deterministic. |
 
 Keep the port and the glue in separate files: the gate counts the Blood
@@ -58,7 +58,7 @@ a different shape, say where and why.
 
 ## The harness crate
 
-`harness-kit/` (crate `vb-kit`) has the shared pieces: loading a Blood
+`harness/kit/` (crate `vb-kit`) has the shared pieces: loading a Blood
 library and finding symbols, the trap check, the growing output buffer,
 a deterministic generator, the mismatch tally and timing. Read its
 `src/lib.rs` for exact signatures. If it is not there yet when you reach
@@ -232,14 +232,14 @@ These replace what earlier sections say where they disagree.
   `blood/behind/SERDE.md`.
 - **Secrets and Blood's std.** `std.json.Doc` cannot be wiped: use
   `blood/sjson`, and test with `vb_kit::escaped_leaks`
-  (`harness-merge/tests/escaped.rs`);
+  (`harness/merge/tests/escaped.rs`);
   `std.text.push_utf8` frees an unwiped copy of text over 46 bytes;
   `from_utf8_slice` and `.to_owned()` make copies that need wiping;
   strings up to 23 bytes live inline in their list, so a list that grows
   leaves them behind (reserve the full room first); a `u32` cannot be
   wiped; the stack is not wiped. Blood has its own slab allocator, so a
   `malloc`/`free` hook reports "clean" falsely: scan memory instead
-  (`harness-csv/tests/wipe.c`, reused by totp, item, idscan, code_import).
+  (`harness/csv/tests/wipe.c`, reused by totp, item, idscan, code_import).
   Make secret-holding types `linear struct`s with a `wipe`.
 - **Maths.** For bit-equality with Rust on macOS call the C library's
   functions, and where Rust takes sine and cosine of one angle call

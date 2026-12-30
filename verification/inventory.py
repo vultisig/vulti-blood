@@ -49,7 +49,7 @@ def report(check_readme=False):
         answer.extend([f'## {section}', '', '| Package | Harness | Regression tests | Contract checks |','| --- | --- | ---: | --- |'])
         for pkg in group:
             path='blood/'+pkg if pkg in packages else pkg
-            h='harness' if pkg=='usage' else 'harness-'+pkg
+            h='harness/'+pkg
             manifest=root/h/'Cargo.toml'
             link='—'
             if manifest.is_file():

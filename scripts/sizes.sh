@@ -94,7 +94,7 @@ fi
 
 ref="$here/target/release/libvb_harness.dylib"
 if [ -f "$ref" ]; then
-  pin="$(sed -n 's/.*vulti-core.*rev *= *"\([0-9a-f]\{7,40\}\)".*/\1/p' "$here/harness/Cargo.toml" | head -1)"
+  pin="$(sed -n 's/.*vulti-core.*rev *= *"\([0-9a-f]\{7,40\}\)".*/\1/p' "$here/harness/usage/Cargo.toml" | head -1)"
   at="$(git -C "$here" rev-parse --short HEAD 2>/dev/null || echo "no commit yet")"
   [ -z "$(git -C "$here" status --porcelain 2>/dev/null)" ] || at="$at, uncommitted changes"
   row "\`libvb_harness.dylib\` (Rust reference behind the seam)" "$ref" \

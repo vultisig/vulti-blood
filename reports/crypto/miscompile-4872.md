@@ -131,7 +131,7 @@ and downloads were not allowed. Their 0 mismatches are the earlier reports'.
 ### The three pair-shaped loops against the Rust
 
 `checks/miscompile/pair-sites` runs them through the library's own exports
-(`homog`, `lattices`) against the Rust reference kept in `harness-picture_key`,
+(`homog`, `lattices`) against the Rust reference kept in `harness/picture_key`,
 bit for bit. The reference names `sha2` and `zeroize`; stand-ins replace them.
 The one for `sha2` panics if used, so no result rests on it.
 

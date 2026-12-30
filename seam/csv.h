@@ -1,7 +1,7 @@
 /* The seam for vulti-core's `csv` module.
  *
  * Both sides export exactly these symbols: the Rust reference
- * (harness-csv/src/seam_c.rs) and the Blood port (blood/csv). Framing,
+ * (harness/csv/src/seam_c.rs) and the Blood port (blood/csv). Framing,
  * results and traps are as PORTING.md says ("The seam").
  *
  * The output holds every password in plain text: that is what the

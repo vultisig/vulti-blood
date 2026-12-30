@@ -1,5 +1,5 @@
 #!/bin/sh
-# COPY of mac/blood-ffi/residue.sh for arm64 under qemu (move to 0.0.27): the compiler is harness-ct/arm64/cc.sh and each program runs under $QEMU;
+# COPY of mac/blood-ffi/residue.sh for arm64 under qemu (move to 0.0.27): the compiler is harness/ct/arm64/cc.sh and each program runs under $QEMU;
 # inputs are those residue.sh made in target/mac-residue (run it first). Nothing else differs.
 # Every search for what the library leaves in memory, on both back ends.
 #
@@ -15,7 +15,7 @@ libs=${1:-$root/target/mac-diff} gen=${VB_CASES:-$root/target/mac-cases/release/
 t=$root/target/mac-residue; o=${2:?work folder}; mkdir -p "$o"
 bad=0; export MANY=1
 for v in own clang; do for s in residue residue_key residue_ssh residue_sessions residue_emergency residue_cosign residue_opening residue_pairing residue_quick residue_sharing residue_activity residue_log residue_list residue_short residue_calls; do
-    bash "$root/harness-ct/arm64/cc.sh" -O2 -I"$libs/$v" "$here/$s.c" "$libs/$v/libvulti_blood.a" -o "$o/$s-$v" -lm -lpthread -ldl
+    bash "$root/harness/ct/arm64/cc.sh" -O2 -I"$libs/$v" "$here/$s.c" "$libs/$v/libvulti_blood.a" -o "$o/$s-$v" -lm -lpthread -ldl
     case $s in
         residue|residue_calls) set -- ;;
         residue_key) set -- "$t/key/share.json" "$t/key/patterns" ;;

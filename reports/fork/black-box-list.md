@@ -29,19 +29,19 @@ compiler keeps (`secret-lint.md`, `ct-test.md`), or a refusal to compile.
 p384's `divsteps` makes the same choices as p256's without hiding them; no
 branch was seen in any of the four builds below.
 
-**The test.** `harness-ct/check.sh <port> <work dir>` builds a port four ways
+**The test.** `harness/ct/check.sh <port> <work dir>` builds a port four ways
 (default processor and plain x86-64, each with Blood's own LLVM and with
 clang), runs every operation under valgrind with the secrets marked undefined,
 and fails if a branch or an address depends on them in a place that
-`harness-ct/accepted/<port>.txt` does not name. With
+`harness/ct/accepted/<port>.txt` does not name. With
 `black_box` taken out of `back` (frost) it fails in both builds for the
 default processor (6 places in `times_16`), and with it taken out of the three
 signs of `minv` (p256) in all four (2 places). So clang makes these branches
-as Blood's own LLVM does. `harness-ct/tools/branch_budget.py` (p384) is the
+as Blood's own LLVM does. `harness/ct/tools/branch_budget.py` (p384) is the
 static counterpart: it counts the branches of each function.
 
 What it does not see: a branch the four compilers did not make, arm64, and
-operations or paths that `harness-ct` does not call.
+operations or paths that `harness/ct` does not call.
 
 **A minimal case** was looked for and not found, here as in
 `select-to-branch.md`: sums mod 2^255 - 19 alone in a function, four in a row,

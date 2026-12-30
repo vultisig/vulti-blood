@@ -1,7 +1,7 @@
 # totp, hardened
 
 The Rust is fixed on Vulti's branch `harden-totp` (from 336499a, last commit
-`5c9db3517de212527bc3c5ffb2d1bc200d0f8ede`, which `harness-totp` is pinned
+`5c9db3517de212527bc3c5ffb2d1bc200d0f8ede`, which `harness/totp` is pinned
 to); the Blood here does the same. "Fails before" is measured: each test was
 run on the code of the commit before its own.
 
@@ -16,7 +16,7 @@ ones in words. K is `GEZDGNBVGY3TQOJQ`, L is `otpauth://totp/x?secret=K`.
 | 2 | A link with its secret, digits, period or algorithm twice: the last one won | `L&secret=JBSWY3DPEHPK3PXP` | Refused, `BadOtpauth`. `issuer` twice: still the last | ec2f09f | `a_link_that_gives_its_key_twice_is_refused` | Nothing stored is affected |
 | 3 | A setup key of an odd length was stored with the letters that count for nothing, and one with dashes was refused | `MZX`, K + `G`, `GEZD-GNBV` | Taken as Google Authenticator takes it, below. (a3e7365 refused odd lengths; 31341e3 replaced that) | a3e7365, 31341e3 | `a_setup_key_of_any_length_gives_google_authenticators_codes`, `dashes_and_typed_look_alikes_are_as_in_google_authenticator` | Stored ones are decoded as before; the same key added now gives the same codes |
 | 4 | One key was stored as many texts, so two entries of it compared as different | `gezd gnbv gy3t qojq=` | New saves: upper case, no white space, no padding. | 3eae6e0 | `one_key_is_stored_one_way_however_it_came_in` | Not rewritten on reading: merge compares the text, so a device that rewrote would differ from one that did not. The new form is one that older versions read |
-| 5 | The decoded key, its text, the pieces' bytes and the hash's output were left in freed memory | any code | Wiped, below | 6dd57ab | `tests/totp_wipe.rs`; here `harness-totp/tests/wipe.rs` | No change |
+| 5 | The decoded key, its text, the pieces' bytes and the hash's output were left in freed memory | any code | Wiped, below | 6dd57ab | `tests/totp_wipe.rs`; here `harness/totp/tests/wipe.rs` | No change |
 | 6 | `{:?}` of a `Totp` printed the secret | `format!("{t:?}")` | `[hidden]`, the rest as before. `Algorithm`, the file's other type, holds no secret | f75b880 | `debug_does_not_show_the_secret` | No change |
 | 7 | The code of a shared login that is with its owner read as a damaged one | `Totp::owner_marker().code_at(59)` | `Error::CodeWithOwner` (new) | 08cd442 | `a_code_that_is_with_its_owner_says_so` | vulti-ffi maps it to the existing `Other`, so what the bindings export is the same. The apps never see a marker: ffi takes it out |
 | 8 | A link in capitals was refused | `OTPAUTH://TOTP/x?SECRET=K` | Scheme and host in either case (RFC 3986) | 8ba3434 | `a_link_in_capitals_is_the_same_link` | No change |
@@ -48,7 +48,7 @@ error.
 - Rust: `tests/totp_wipe.rs` looks at every block as it is freed. The base32
   crate leaves copies when its buffer grows, so `totp.rs` has its own encode
   and decode, tested against the crate's.
-- Blood: `harness-totp/wipe/check.c` scans the process's writable memory after
+- Blood: `harness/totp/wipe/check.c` scans the process's writable memory after
   each call of the seam. 0 copies; the library of 99e7735 leaves them. It
   found one that reading the code had not: an `if` that yields a slice makes
   a copy. The JSON is read by `sjson.blood`, which holds no text;

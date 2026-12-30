@@ -2,7 +2,7 @@
 //! List. And vault3's functions as far as the TESTS need them (the keys of a
 //! session, to sign batches and forge records): they are `pub(crate)`, so they
 //! are transcribed here from vault3.rs. Blood does not use them. (From
-//! harness-vault.)
+//! harness/vault.)
 
 use crate::Rng;
 use p384::elliptic_curve::ops::Reduce;

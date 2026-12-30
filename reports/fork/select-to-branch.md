@@ -24,7 +24,7 @@ sign of f, reloading d from the stack when it was positive:
 ```
 
 The sign of f at the end depends on the number inverted, a secret (a key, a
-nonce). The two paths differ by six loads. harness-ct's static listing
+nonce). The two paths differ by six loads. harness/ct's static listing
 showed the branch as one more conditional branch than the loop counter.
 
 **Fix (in the source, kept).** The bit is made opaque first:

@@ -3,7 +3,7 @@
 built library that calls a `contribution` must call `overwrite_stack` after it,
 once for each way out at least, and all three curves must be there.
 
-    python3 -I harness-unlock/tools/overwrite.py <libvun_unlock.a>"""
+    python3 -I harness/unlock/tools/overwrite.py <libvun_unlock.a>"""
 import re, subprocess, sys
 text = subprocess.run(["objdump", "-dr", "--no-show-raw-insn", sys.argv[1]], stdout=subprocess.PIPE, text=True, check=True).stdout
 curves, bad, fn, calls = set(), 0, None, []

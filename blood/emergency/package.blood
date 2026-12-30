@@ -2,7 +2,7 @@ Package {
     name: "emergency"
     version: "0.1.0"
     // EXPERIMENT (reports/crypto/emergency.md): vulti-core's emergency.rs in
-    // Blood, exported for the differential harness (../../harness-emergency).
+    // Blood, exported for the differential harness (../../harness/emergency).
     // Not shipped. (`getentropy`: shares.System, which nothing here provides.)
     ffi: Ffi { symbols: ["vem_*", "getentropy"] }
 }

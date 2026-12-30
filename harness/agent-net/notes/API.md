@@ -9,7 +9,7 @@ Namespace `agent`. You provide the services `Core` (vault, network, crypto) and 
 - `serve(mut a, input: Fd, output: Fd) needs {Core, Files, Libc}`: MCP over stdio until the input ends
 - `Agent.close(move a)`: stops sync, wipes
 - `block(n)`, `add(mut out, bytes)`, `add_json(mut out, bytes)`: buffers that are wiped when outgrown
-- `Core.call(request: [u8]) -> Bytes`: framing is at the top of core.blood; the calls it must answer are those in harness-helpers/src/core.rs
+- `Core.call(request: [u8]) -> Bytes`: framing is at the top of core.blood; the calls it must answer are those in harness/helpers/src/core.rs
 
 ## The desktop's 20 tools (rotations). Done; namespace `agent.desk`
 Not needed for the remote agent; nothing above depends on it. You provide the service `Host` (`call(request: [u8]) -> Bytes`; requests: seam/helpers_agent_desk.h). One thread.

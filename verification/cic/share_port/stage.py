@@ -18,7 +18,7 @@ for name in ("proofs", "specs"):
 PIN = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8"
 repo = Path(os.environ.get("VULTI_RUST") or sys.exit("Set VULTI_RUST to a clone of github.com/vultisig/vulti that holds 3f6bfc16"))
 for harness in ("shares", "unlock"):
-    if f'rev = "{PIN}"' not in (root / f"harness-{harness}/Cargo.toml").read_text():
+    if f'rev = "{PIN}"' not in (root / f"harness/{harness}/Cargo.toml").read_text():
         raise ValueError(f"Unexpected {harness} reference")
 rust = {}
 for module, digest in {

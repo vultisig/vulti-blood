@@ -10,7 +10,7 @@ publish = false
 [workspace]
 
 [dependencies]
-# The real modules. Cargo.lock began as a copy of harness-quick's, which began
+# The real modules. Cargo.lock began as a copy of harness/quick's, which began
 # as that commit's: no crate the locks of this repo do not already have.
 vulti-core = { git = "https://github.com/vultisig/vulti", rev = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8" }
 psl = "=2.1.265"          # the Public Suffix List the Blood side asks for

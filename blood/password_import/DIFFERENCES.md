@@ -1,12 +1,12 @@
 # Password import: what this is a port of
 
 vulti-core's `password_import.rs` at `3f6bfc16`, and of `sites.rs` what it calls
-(`sites.blood`). `harness-password_import` compares the two directly.
+(`sites.blood`). `harness/password_import` compares the two directly.
 
 It was first a port of the apps' own importers (`PasswordImport.kt` and
 `PasswordImport.swift`, before the core had one), and keeps their order. The core
 and those apps part on the site rule alone, as decided in
-`reports/alignment/sites.md`; `harness-password_import/src/bin/apps.rs` counts it.
+`reports/alignment/sites.md`; `harness/password_import/src/bin/apps.rs` counts it.
 
 ## Not in the port, asked of the caller
 

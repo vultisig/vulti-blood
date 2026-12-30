@@ -38,7 +38,7 @@ def interval(values):
 
 def derive():
     for module in "cosign emergency pairing passkey quick vault shares actlog totp sshroot".split():
-        cargo = (ROOT / f"harness-{module}/Cargo.toml").read_text()
+        cargo = (ROOT / f"harness/{module}/Cargo.toml").read_text()
         require(one(r'^vulti-core = .*rev = "([0-9a-f]+)"',cargo) == PIN, module)
     sources = {m:read(m) for m in "cosign emergency group pairing passkey quick totp vault ssh backup".split()}
     group, pair = sources["group"], sources["pairing"]

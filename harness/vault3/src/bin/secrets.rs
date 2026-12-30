@@ -1,5 +1,5 @@
 //! What the compiled code does with secrets, looked at while it runs: the
-//! seal harness's check (harness-seal/src/bin/secrets.rs) on vault3.
+//! seal harness's check (harness/seal/src/bin/secrets.rs) on vault3.
 //!
 //!   secrets taint <blood|rust> <operation> 0     under valgrind (tools/taint.py)
 //!       The secret inputs are marked "undefined" for memcheck, which then
@@ -15,7 +15,7 @@ use sha2::{Digest, Sha256};
 use std::hint::black_box;
 use vk3_vault3::*;
 
-#[path = "../../../harness-ct/heap.rs"]
+#[path = "../../../ct/heap.rs"]
 mod heap;
 
 const OPS: [&str; 5] = ["from_m", "random", "decoy", "wrap", "unwrap"];

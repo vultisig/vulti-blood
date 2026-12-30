@@ -1,5 +1,5 @@
 // EXPERIMENT, not shipped: this package as C functions, for the differential
-// harness (../../harness-shares) and nothing else.
+// harness (../../harness/shares) and nothing else.
 //
 // Every function gives the count of bytes it wrote into `out`, or a code
 // below zero. A trap gives 0 and blood_last_trap_code() says which; nothing
@@ -7,7 +7,7 @@
 // `out` shares no byte with an input.
 //
 // `curve` is 256, 384 or 25519; seam_curve_p384.blood has the part that is
-// the same for the three (its copies made by harness-shares/sync-copies.sh).
+// the same for the three (its copies made by harness/shares/sync-copies.sh).
 //
 // Random bytes are an ARGUMENT (`random`): the layer `Given` hands them out
 // in order, as Rust's generator is asked for them, and `used` (8 bytes,

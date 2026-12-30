@@ -1,6 +1,6 @@
 // The seam (../../seam/share.h): the operations of `share` as C functions.
 // The glue between the port (share.blood) and whatever calls it; the Rust
-// side's twin is harness-share/src/lib.rs.
+// side's twin is harness/share/src/lib.rs.
 namespace share.seam
 
 const NONE: i32 = -1

@@ -10,7 +10,7 @@ use vb_harness::gen;
 use vb_harness::usage::RustRef;
 
 fn main() {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../vectors/usage.jsonl");
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/usage.jsonl");
     let mut text = Vec::new();
     let mut count = std::collections::BTreeMap::new();
     let mut none = 0;

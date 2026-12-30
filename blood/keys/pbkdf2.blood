@@ -10,7 +10,7 @@
 // keyed SHA-256 states, forks them for each iteration, and wipes them, the
 // running block and the result's accumulator on every way out. Rust does the
 // same work on the bare compression function (sha2's block_api), two
-// compressions an iteration; the bytes are the same (harness-keys).
+// compressions an iteration; the bytes are the same (harness/keys).
 //
 // The time it takes depends on the count and on the lengths of the
 // passphrase and the salt, never on their bytes.

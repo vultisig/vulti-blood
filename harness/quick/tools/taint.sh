@@ -1,11 +1,11 @@
 #!/bin/sh
 # The places of blood/quick where a branch or an address depends on the device
 # key, with each of the two compilers Blood builds a release with. Needs valgrind.
-#   harness-quick/tools/taint.sh <scratch folder> [package dir]
+#   harness/quick/tools/taint.sh <scratch folder> [package dir]
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$1"; out=$(cd "$1" && pwd)
-src=${2:-$here/../../blood/quick}
+src=${2:-$here/../../../blood/quick}
 for cc in own clang; do
     if [ $cc = clang ]; then export BLOOD_RELEASE_CC=clang; else unset BLOOD_RELEASE_CC; fi
     VQ_SRC=$src VQ_OUT=$out/$cc VQ_DYLIB=0 "$here/../build-blood.sh" > "$out/$cc.build"

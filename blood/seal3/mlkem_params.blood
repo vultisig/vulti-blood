@@ -1,4 +1,4 @@
-// A COPY of blood/mlkem/params.blood (harness-seal3/sync-copies.sh): edit there.
+// A COPY of blood/mlkem/params.blood (harness/seal3/sync-copies.sh): edit there.
 // ML-KEM (FIPS 203) parameters. EXPERIMENT: not reviewed, not for production.
 //
 // The parameter set is chosen here and nowhere else. ML-KEM-768 is what

@@ -21,12 +21,12 @@ p256 = ["dep:vp-p256"]
 p384 = ["dep:vq-p384"]
 
 [dependencies]
-vk-keys = { path = "../harness-keys", optional = true }
-vb-mlkem = { path = "../harness-mlkem", optional = true }
-vd-mldsa = { path = "../harness-mldsa", optional = true }
-vf-frost = { path = "../harness-frost", optional = true }
-vp-p256 = { path = "../harness-p256", optional = true }
-vq-p384 = { path = "../harness-p384", optional = true }
+vk-keys = { path = "../keys", optional = true }
+vb-mlkem = { path = "../mlkem", optional = true }
+vd-mldsa = { path = "../mldsa", optional = true }
+vf-frost = { path = "../frost", optional = true }
+vp-p256 = { path = "../p256", optional = true }
+vq-p384 = { path = "../p384", optional = true }
 libcrux-sha3 = { version = "=0.0.12", optional = true }
 
 [profile.release]

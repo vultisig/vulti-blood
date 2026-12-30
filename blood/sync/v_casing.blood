@@ -1,4 +1,4 @@
-// A COPY of blood/item/casing.blood (harness-sync/sync-copies.sh): edit the source.
+// A COPY of blood/item/casing.blood (harness/sync/sync-copies.sh): edit the source.
 // Unicode 18.0.0's casing data that Blood's std does not have, read off
 // Rust's own `to_lowercase` character by character (it decides which
 // characters around a "Σ" it looks past, and which count as letters).

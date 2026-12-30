@@ -1,8 +1,8 @@
 //! What the compiled code does with secrets, looked at while it runs (the
-//! checks of harness-vault, for a sync), as harness-ct's tools ask for it:
+//! checks of harness/vault, for a sync), as harness/ct's tools ask for it:
 //!
 //!   secrets list
-//!   secrets taint <blood|rust> <operation>   under valgrind (../harness-ct/tools/taint.py)
+//!   secrets taint <blood|rust> <operation>   under valgrind (../ct/tools/taint.py)
 //!       The session's m and k are marked "undefined" for memcheck, which then
 //!       reports every branch on, and every address made from, anything
 //!       computed from them: every key of the session.
@@ -22,7 +22,7 @@ use vulti_core::vault::{Entry, VaultPublic};
 use vy_sync::sessions::{self, Op};
 use vy_sync::*;
 
-#[path = "../../../harness-ct/heap.rs"]
+#[path = "../../../ct/heap.rs"]
 mod heap;
 
 /// The passwords of the case, 32 bytes each, by what becomes of them.
@@ -187,7 +187,7 @@ fn left_by(f: &mut dyn FnMut(), copy: &mut [u8]) {
 }
 
 /// Whole copies; the longest run of its bytes, of 8 or more; how many of its
-/// bytes can be put together from all such runs (harness-ct's).
+/// bytes can be put together from all such runs (harness/ct's).
 fn find(hay: &[u8], needle: &[u8]) -> (usize, usize, usize) {
     let (a, b, c, _) = find_at(hay, needle);
     (a, b, c)
@@ -276,7 +276,7 @@ fn sc(b: &[u8]) -> p384::Scalar {
 /// What an operation works out from its secrets and that gives them, or what
 /// they protect, by itself: the point agreed for every record it opens or
 /// seals, and the nonce and the products of every retirement's signature. Made
-/// with the crates, from the log before and the log after. (As harness-vault's.)
+/// with the crates, from the log before and the log after. (As harness/vault's.)
 fn derived(before: &[u8], after: &[u8], keys: &[u8]) -> Named {
     use sha2::Digest;
     let mut out = Named::new();

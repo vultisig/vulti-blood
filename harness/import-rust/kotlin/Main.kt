@@ -1,6 +1,6 @@
 // The Kotlin runner: `PasswordImport` as the engine at the commit it is built
 // from has it, over a file of framed cases (the formats:
-// ../../harness-password_import/src/lib.rs), with the project's own bindings
+// ../../password_import/src/lib.rs), with the project's own bindings
 // and library.
 //   run CASES ANSWERS     every case's answer
 //   bench CASES WARM RUNS the first case's plan() and what saving takes from

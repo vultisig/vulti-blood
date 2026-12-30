@@ -1,5 +1,5 @@
-// A COPY of blood/seal/xchacha.blood (harness-cosign/sync-copies.sh): edit there.
-// A COPY of blood/xchacha/xchacha.blood (harness-seal/sync-copies.sh): edit there.
+// A COPY of blood/seal/xchacha.blood (harness/cosign/sync-copies.sh): edit there.
+// A COPY of blood/xchacha/xchacha.blood (harness/seal/sync-copies.sh): edit there.
 // EXPERIMENT, not shipped (reports/crypto/xchacha.md).
 //
 // XChaCha20-Poly1305 (draft-irtf-cfrg-xchacha-03) and HKDF-SHA256 in the

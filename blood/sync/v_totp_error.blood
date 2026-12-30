@@ -1,4 +1,4 @@
-// A COPY of blood/totp/error.blood (harness-sync/sync-copies.sh): edit the source.
+// A COPY of blood/totp/error.blood (harness/sync/sync-copies.sh): edit the source.
 // The errors of vulti-core's error.rs that totp.rs raises.
 namespace sync.vault.totp
 

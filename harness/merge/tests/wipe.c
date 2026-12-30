@@ -1,5 +1,5 @@
 /* For wipe.rs: entries full of made-up secrets through every call of
- * ../../seam/merge.h, each call in a run of its own; then this program wipes
+ * ../../../seam/merge.h, each call in a run of its own; then this program wipes
  * its buffers and looks through all the memory it can write.
  * argv: the library; the call, or "control" (one copy left on purpose); the
  * letters in a secret. Prints the result, then for each secret its name, the

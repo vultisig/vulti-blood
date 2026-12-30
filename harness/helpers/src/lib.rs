@@ -18,7 +18,7 @@ use std::path::PathBuf;
 pub fn bin(name: &str) -> PathBuf {
     let dir = std::env::var_os("VB_HELPERS_BIN").map(PathBuf::from).unwrap_or_else(|| vb_kit::repo_root().join("target/m-helpers/bin"));
     let p = dir.join(name);
-    assert!(p.exists(), "{} is not built: harness-helpers/build.sh", p.display());
+    assert!(p.exists(), "{} is not built: harness/helpers/build.sh", p.display());
     p
 }
 

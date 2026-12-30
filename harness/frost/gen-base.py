@@ -4,7 +4,7 @@ arithmetic: (j + 1) 256^i B for i from 0 to 31 and j from 0 to 7, and
 (2 j + 1) B for j from 0 to 63, each point as y + x, y - x and 2 d x y mod p
 in four words. Prints what the file should have; --check compares.
 frost_tests.blood works the points out again in Blood.
-    python3 -I harness-frost/gen-base.py [--check]"""
+    python3 -I harness/frost/gen-base.py [--check]"""
 import os, sys
 p = 2**255 - 19
 d = -121665 * pow(121666, -1, p) % p
@@ -32,6 +32,6 @@ def table(name, l):
         f"    [{words(y + x)}, {words(y - x)}, {words(2 * d * x * y)}],\n" for x, y in l) + "]\n"
 text = table("BASE", rows) + "\n/// (2 j + 1) B for j from 0 to 63, in the same form.\n" + table("ODD", odd)
 if "--check" in sys.argv:
-    have = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../blood/frost/edwards.blood")).read()
+    have = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../blood/frost/edwards.blood")).read()
     sys.exit(0 if text in have else "blood/frost/edwards.blood has another table")
 print(text, end="")

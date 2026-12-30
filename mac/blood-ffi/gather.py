@@ -5,7 +5,7 @@ them carry.
   gather.py <ports folder> <package folder> [--app]
 
 A port that stands on another has its files as copies in a namespace of its own
-(harness-*/sync-copies.sh), so `cosign.shares.s384.KeyShare` and
+(harness/*/sync-copies.sh), so `cosign.shares.s384.KeyShare` and
 `emergency.shares.s384.KeyShare` are two types of one text. Here such a namespace
 is called by its source's name again (blood/shares's is `key_shares` here: other
 ports have variables named `shares`), and a file whose text is then the same as

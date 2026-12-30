@@ -1,6 +1,6 @@
 // The seam (../../seam/csv.h): `logins_csv` and `export_logins` as C
 // functions. The glue between the port (csv.blood) and whatever calls it;
-// the Rust side's twin is harness-csv/src/seam_c.rs.
+// the Rust side's twin is harness/csv/src/seam_c.rs.
 //
 // It wipes what it allocates: the entries and the text. The caller wipes its
 // own two buffers.

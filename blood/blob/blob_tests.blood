@@ -1,4 +1,4 @@
-// Files by hand; harness-blob compares with Rust. Run with
+// Files by hand; harness/blob compares with Rust. Run with
 //   BLOOD_TEST_VM=1 DYLD_LIBRARY_PATH=../../target/crypto blood test
 namespace blob.tests
 

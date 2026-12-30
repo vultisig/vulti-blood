@@ -1,5 +1,5 @@
 // A tool of the harness, not part of a helper: what the relays read out of a
-// message, in the form harness-helpers/swift/rawjson.swift gives it.
+// message, in the form harness/helpers/swift/rawjson.swift gives it.
 namespace mcp
 
 fn show(mut out: std.bytes.Bytes, r: Option<relay.Range>) {

@@ -20,17 +20,17 @@ EXPERIMENT. Nothing here ships and nothing is production ready.
 
 | Copy | What its script needs |
 |---|---|
-| `blood/passkey` | drop the `patch ... sjson-passed-over.patch` line (and the file) from `harness-passkey/sync-copies.sh`: the source has it, so `patch` now stops with "previously applied". Then run it |
-| `blood/shares` | the same, in `harness-shares/sync-copies.sh` |
-| `blood/actlog` | run `harness-actlog/sync-copies.sh`; until then it still has the fault |
+| `blood/passkey` | drop the `patch ... sjson-passed-over.patch` line (and the file) from `harness/passkey/sync-copies.sh`: the source has it, so `patch` now stops with "previously applied". Then run it |
+| `blood/shares` | the same, in `harness/shares/sync-copies.sh` |
+| `blood/actlog` | run `harness/actlog/sync-copies.sh`; until then it still has the fault |
 
 Passkey and shares already behave as the source now does.
 `Entry.parse` in `entry.blood` still reads bytes, so nothing else changes for them.
 Each owner should look once at whether the Rust they port has `from_slice` or
 `from_str` at each place, and use `parse_text` for the second.
 
-**Not checked:** the agent against its Kotlin original (`harness-helpers`'s
-`agent` and `harness-agent-blood` need the JVM program and a Vulti commit that
+**Not checked:** the agent against its Kotlin original (`harness/helpers`'s
+`agent` and `harness/agent-blood` need the JVM program and a Vulti commit that
 is not on GitHub); `blood/sync` has no harness and was only type-checked; the
 memory-wipe tests (`escaped.rs`, `wipe.rs`) are macOS only and ran 0 tests.
 
@@ -59,11 +59,11 @@ with the UTF-8 checks taken out, which is what copying it everywhere without
 
 | Test | Old reader | Swept | Fixed |
 |---|---|---|---|
-| `harness-sjson` `texts_that_are_not_utf8_agree`, 500,000 documents, three ways each | fails | fails | 0 differ |
-| `harness-sjson` `the_modules_that_read_text_refuse_what_is_not_utf8` (merge, item, totp) | 0 differ | fails: `Entry` 4,161 of 10,000 | 0 differ |
-| `harness-device` `entries_that_are_not_utf8` | 26,038 of 40,000 differ | not run | 0 differ |
-| `harness-share` `notes_that_are_not_utf8` | 3,202 of 5,000 differ | not run | 0 differ |
-| `harness-csv`, `harness-health` `entries_that_are_not_utf8` | 0 differ | both fail | 0 differ |
+| `harness/sjson` `texts_that_are_not_utf8_agree`, 500,000 documents, three ways each | fails | fails | 0 differ |
+| `harness/sjson` `the_modules_that_read_text_refuse_what_is_not_utf8` (merge, item, totp) | 0 differ | fails: `Entry` 4,161 of 10,000 | 0 differ |
+| `harness/device` `entries_that_are_not_utf8` | 26,038 of 40,000 differ | not run | 0 differ |
+| `harness/share` `notes_that_are_not_utf8` | 3,202 of 5,000 differ | not run | 0 differ |
+| `harness/csv`, `harness/health` `entries_that_are_not_utf8` | 0 differ | both fail | 0 differ |
 | Blood test in `helpers/agent` | not run | fails | passes |
 
 The documents come from `vb_kit::ill_formed`: eleven ill-formed byte strings,
@@ -73,7 +73,7 @@ reader.
 
 ## Counts after the fix
 
-`harness-sjson`, 5 fuzz tests, 0 differ in all:
+`harness/sjson`, 5 fuzz tests, 0 differ in all:
 
 | Test | Documents | As a value | As a struct from bytes | As a struct from text |
 |---|---|---|---|---|
@@ -88,11 +88,11 @@ always said; it had been `from_str`, which is why this was not seen.
 
 | Harness | Random cases | Vectors | Ill-formed documents | Mismatches |
 |---|---|---|---|---|
-| `merge` | 5,000, and 40,000 triples of its merge laws | 1,000 | (in harness-sjson) | 0 |
-| `item` | 5,000, and every character | 1,373 | (in harness-sjson) | 0 |
+| `merge` | 5,000, and 40,000 triples of its merge laws | 1,000 | (in harness/sjson) | 0 |
+| `item` | 5,000, and every character | 1,373 | (in harness/sjson) | 0 |
 | `health` | 19,004 calls on 3,000 vaults | 802 | 20,000 | 0 |
 | `csv` | 10,000, 5,000 damaged, 2,000 round trips | 1,520 | 40,000 | 0 |
-| `totp` | 5,000 | 2,068 | (in harness-sjson) | 0 |
+| `totp` | 5,000 | 2,068 | (in harness/sjson) | 0 |
 | `code_import` | 5,000 | 1,370 | none: see the table above | 0 |
 | `device` | 5,000 | 532 | 40,000 | 0 |
 | `share` | 5,000 | 432 | 5,000 | 0 |
@@ -113,7 +113,7 @@ quick 9. `sync`: `blood check`.
 - `device` and `share` link `libvulti_crypto` through a macOS stub. They were
   built from a scratch copy of the package with a `linux: Link` beside the
   `macos:` one; the packages here were not changed.
-- `harness-agent-blood` (7d46538) and `harness-agent-tools` (5438597) pin Vulti
+- `harness/agent-blood` (7d46538) and `harness/agent-tools` (5438597) pin Vulti
   commits that are not on GitHub, which stops cargo for the whole workspace.
   They were excluded locally, not in the commit.
 

@@ -2,7 +2,7 @@
 
 2026-12-25. Linux x86-64 only, rustc 1.100.1, crates as locked by Vulti at `3f6bfc16`: p384 0.14.0, p256 0.14.0, ecdsa 0.17.0, rfc6979 0.6.0,
 elliptic-curve 0.14.3, primeorder 0.14.0, primefield 0.14.0, crypto-bigint 0.7.11, zeroize 1.9.2. k256 is not in the lock file: not measured.
-Test keys only, made in each run. Nothing here computes a key from what is left. Program: `harness-nonce-residue/`.
+Test keys only, made in each run. Nothing here computes a key from what is left. Program: `harness/nonce-residue/`.
 Draft for upstream: `rust-nonce-residue-upstream-draft.md`.
 
 ## Answer
@@ -15,7 +15,7 @@ Draft for upstream: `rust-nonce-residue-upstream-draft.md`.
 3. **The caller's wipe works.** The signature in a function never inlined, then `zeroize_stack::<16 KiB>()`: nothing left, both curves, both builds.
    Signing used at most 6,023 bytes of stack. Wiping variables inside the crates does not do it (below).
 4. **vulti-core:** a passkey sign-in (`Passkey::assert`, P-256) leaves the whole nonce after the passkey is dropped, 20 of 20. The P-384 retirement left
-   **nothing** in the two builds made here, though harness-sync's build did leave part: it depends on the build.
+   **nothing** in the two builds made here, though harness/sync's build did leave part: it depends on the build.
 
 ## For the owner
 
@@ -89,7 +89,7 @@ Each step run alone (`results/lto.txt`, `release.txt`), then `zeroize` added at 
 
 ## 4. vulti-core
 
-`harness-nonce-residue/core`, public API, a new test vault or passkey each time, 20 each, built with `lto = true` as Vulti is and once without. The signature found in
+`harness/nonce-residue/core`, public API, a new test vault or passkey each time, 20 each, built with `lto = true` as Vulti is and once without. The signature found in
 the result is checked to be the one searched for. The same binary finds a bare signature's nonce, so the search works there.
 
 | operation | nonce left |
@@ -134,7 +134,7 @@ A copy left on purpose is found (whole, 20 of 20, each curve and build). After a
 
 **Correction:** `SoftwareIdentity` is "for tests and development only" by its own comment. "For the owner" above gave it the same weight as the others; the passkey is the one that matters.
 
-Longest run / places, 20 keys each, `harness-nonce-residue/fix`, places in `results/fix-*`. The scanner calls `sign_retirement` through a function added to scratch copies only (`tools/probe.rs`).
+Longest run / places, 20 keys each, `harness/nonce-residue/fix`, places in `results/fix-*`. The scanner calls `sign_retirement` through a function added to scratch copies only (`tools/probe.rs`).
 
 | path | build | nonce before | key before | after, all forms |
 |---|---|---|---|---|
@@ -147,7 +147,7 @@ Longest run / places, 20 keys each, `harness-nonce-residue/fix`, places in `resu
 | | s; 2 | none | none | nothing |
 | `UnlockedVault::sign_retirement` | all four | **none** | none | nothing |
 
-- **The retirement has no residue to show here.** Its ML-DSA half runs next and uses about 137 KB of the same stack. The one sighting is harness-sync's (sync.md), in another build.
+- **The retirement has no residue to show here.** Its ML-DSA half runs next and uses about 137 KB of the same stack. The one sighting is harness/sync's (sync.md), in another build.
   That commit rests on it, and has no test that fails without it; its message says so. The wipe covers the ECDSA half only: what ML-DSA leaves was not looked for.
 - **Outputs unchanged:** 200 fixed seeds a path, the same digest of all outputs before and after in the four builds; every signature verified (ML-DSA's too), and equal to the one
   the crate makes with the same key.
@@ -248,7 +248,7 @@ The whole suite was not run again: only this test file differs from what section
 ### For the Mac session
 
 ```
-cd harness-nonce-residue/core      # its vulti-core pointed at a scratch tree with vulti-stack.patch, as before
+cd harness/nonce-residue/core      # its vulti-core pointed at a scratch tree with vulti-stack.patch, as before
 cargo run --release                # Passkey::assert: expected "nothing" in the last three blocks
 cargo test -p vulti-core --test nonce_wipe            # in the patched tree, dev; and again with --release
 ```
@@ -311,7 +311,7 @@ cargo test -p vulti-core --release                                # the whole su
 ## Run it again
 
 ```
-cd harness-nonce-residue
+cd harness/nonce-residue
 cargo build --locked --release && cargo build --locked --profile lto
 target/lto/nonce-residue [sign|keep]
 python3 tools/summary.py results/*.txt

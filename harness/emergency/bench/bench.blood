@@ -1,5 +1,5 @@
 // For `bench` alone: loops over the operations. In a library of its own
-// (VE_BENCH=1 harness-emergency/build-blood.sh), since a loop changes what is
+// (VE_BENCH=1 harness/emergency/build-blood.sh), since a loop changes what is
 // inlined, and so what the checked library leaves on the stack.
 namespace emergency.seam
 

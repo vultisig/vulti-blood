@@ -1,5 +1,5 @@
 // EXPERIMENT, not shipped: the C functions of the pq_identity port, for the
-// Rust differential harness (../../harness-pqid) and nothing else.
+// Rust differential harness (../../harness/pqid) and nothing else.
 //
 // Each returns 1 on success, 2..5 for the module's four errors, and -1 when
 // a buffer of the seam itself (an output, the randomness) has the wrong

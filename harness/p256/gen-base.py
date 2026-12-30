@@ -3,7 +3,7 @@
 and j from 0 to 7, affine, in Montgomery form, by schoolbook arithmetic. Prints
 what the file should have; --check compares. p256_tests.blood works the rows
 out again in Blood.
-    python3 -I harness-p256/gen-base.py [--check]"""
+    python3 -I harness/p256/gen-base.py [--check]"""
 import os, sys
 N = 4
 q = 2**256 - 2**224 + 2**192 + 2**96 - 1
@@ -26,6 +26,6 @@ for i in range(8 * N + 1):
 limbs = lambda v: ", ".join("0x%016x" % ((v << 64 * N) % q >> 64 * i & 2**64 - 1) for i in range(N))
 text = "pub const BASE: [[u64; %d]; %d] = [\n" % (2 * N, len(rows)) + "".join(f"    [{limbs(x)}, {limbs(y)}],\n" for x, y in rows) + "]\n"
 if "--check" in sys.argv:
-    have = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../blood/p256/params.blood")).read()
+    have = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../blood/p256/params.blood")).read()
     sys.exit(0 if text in have else "blood/p256/params.blood has another table")
 print(text, end="")

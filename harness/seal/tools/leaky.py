@@ -4,11 +4,11 @@ give the right answers but not in constant time, shows that
 Blood's own tests still pass, and lists what memcheck says of `seal` and
 `open_secret` in each beside the unbroken package.
 
-    CARGO_TARGET_DIR=<dir> python3 harness-seal/tools/leaky.py <scratch dir>"""
+    CARGO_TARGET_DIR=<dir> python3 harness/seal/tools/leaky.py <scratch dir>"""
 import os, re, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROOT = os.path.dirname(HERE)
+ROOT = os.path.dirname(os.path.dirname(HERE))
 POINT, MONT = "p256_point.blood", "p256_mont.blood"
 PICK = """        for j in 0..8 {
             let m = mask_of(std.crypto.ct_is_zero_u64((j + 1) ^ size))

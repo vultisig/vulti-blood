@@ -1,4 +1,4 @@
-// A COPY of blood/vault/public.blood (harness-sync/sync-copies.sh): edit the source.
+// A COPY of blood/vault/public.blood (harness/sync/sync-copies.sh): edit the source.
 // EXPERIMENT, not shipped (reports/crypto/vault.md).
 //
 // vulti-core's vault.rs `VaultPublic`: the vault's public material, sealing an

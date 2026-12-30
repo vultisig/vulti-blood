@@ -2,7 +2,7 @@
 //
 // group.rs's helpers over any curve: device ids as scalars, and Lagrange
 // coefficients. THE SOURCE is lagrange_p384.blood; the copies for the other
-// two curves are made by harness-shares/sync-copies.sh.
+// two curves are made by harness/shares/sync-copies.sh.
 //
 // Everything here is public: ids are.
 namespace shares.c384

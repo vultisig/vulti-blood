@@ -1,7 +1,7 @@
 # EXPERIMENT (reports/crypto/sshroot.md): blood/sshroot against the real
 # modules ssh.rs and frost.rs of vulti-core. A crate of its own, outside the
-# repo's workspace; its Cargo.lock is harness-seal's (align-core's) with
-# ed25519-dalek 3.0.0 added, as in harness-frost's.
+# repo's workspace; its Cargo.lock is harness/seal's (align-core's) with
+# ed25519-dalek 3.0.0 added, as in harness/frost's.
 [package]
 name = "vr-sshroot"
 version = "0.0.0"

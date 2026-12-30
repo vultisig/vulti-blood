@@ -85,7 +85,7 @@ stand-in). There are no WebAuthn specification vectors in the crate sources.
 
 ## Broken copies
 
-`harness-passkey/broken-copies.sh <empty folder>` (about 10 minutes) breaks
+`harness/passkey/broken-copies.sh <empty folder>` (about 10 minutes) breaks
 one place at a time, outside the repo, and runs the differential tests at 10
 percent of the counts. Mismatches found:
 
@@ -261,7 +261,7 @@ was trimmed to only these functions.
 - **The Public Suffix List is not ported.** `folds` takes what the list says
   as a parameter (`passkey.sites.Domain`), as `blood/merge/quick.blood` does;
   the harness supplies it from the `psl` crate. `check_rp_id` needs no list.
-- **Copies** (made by `harness-passkey/sync-copies.sh`, `--check` verifies):
+- **Copies** (made by `harness/passkey/sync-copies.sh`, `--check` verifies):
   `blood/p256/{mont,params,point,ecdsa}.blood` at 6648ead as `p256_*.blood`
   (namespace `passkey.p256`); `blood/sjson/sjson.blood` at 5ef0227;
   `blood/merge/entry.blood` at a1c96fa; the IP-address part of
@@ -275,9 +275,9 @@ New code of this package: `passkey.blood`, `sites.blood`, `given.blood`,
 ## Rebuild and rerun
 
     export VB_REQUIRE_BLOOD=1      # other harnesses skip without Blood unless set; this one links it, so cannot
-    harness-passkey/build-blood.sh                 # library into target/m-passkey/blood
+    harness/passkey/build-blood.sh                 # library into target/m-passkey/blood
     (cd blood/passkey && blood test)               # 22 tests
-    cd harness-passkey
+    cd harness/passkey
     export CARGO_TARGET_DIR=$PWD/../target/m-passkey
     cargo fetch --locked                           # once: vulti-core at 3f6bfc16
     cargo test --offline --release -- --nocapture  # all, about 70 s after building

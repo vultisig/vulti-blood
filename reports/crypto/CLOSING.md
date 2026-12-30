@@ -143,7 +143,7 @@ checks by another session: `passkey-scrub.md`.
   judge the emitted LLVM code, so the run says nothing about the fork
   there.
 - The "gets no secret" mark is listed, not built (decision 16).
-- The marks are applied by scripts (for seal, `harness-passkey/scrub/
+- The marks are applied by scripts (for seal, `harness/passkey/scrub/
   mark_seal.py`); the ports' sources stay buildable with stock 0.0.22.
 
 ## arm64

@@ -1,5 +1,5 @@
 // What the comments of sites.blood say, with a list of a few suffixes. The rest
-// is held against the Rust itself (../../harness-siterules).
+// is held against the Rust itself (../../harness/siterules).
 namespace sites
 
 layer Few: sites.rules.Psl {

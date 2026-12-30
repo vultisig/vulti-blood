@@ -5,7 +5,7 @@ written with masks into a branch on a secret, as it did in the safegcd
 inversion (reports/fork/select-to-branch.md). Every allowed branch is a loop
 counter or a public test, read by hand once; a new one must be read again.
 
-    python3 -I harness-ct/tools/branch_budget.py <port> <library.a>...
+    python3 -I harness/ct/tools/branch_budget.py <port> <library.a>...
 
 A listed function that is not in the library (inlined) also fails: its code
 is in a caller and must be read there. Exit 1 if anything fails."""

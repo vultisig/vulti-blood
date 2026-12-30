@@ -1,5 +1,5 @@
 //! What the compiled code does with secrets, looked at while it runs: the
-//! seal harness's check (harness-seal/src/bin/secrets.rs) on seal3.
+//! seal harness's check (harness/seal/src/bin/secrets.rs) on seal3.
 //!
 //!   secrets taint <blood|rust> <operation> <plaintext bytes>   under valgrind (tools/taint.py)
 //!       The secret inputs are marked "undefined" for memcheck, which then
@@ -19,7 +19,7 @@ use sha2::{Digest, Sha256};
 use std::hint::black_box;
 use vs3_seal3::*;
 
-#[path = "../../../harness-ct/heap.rs"]
+#[path = "../../../ct/heap.rs"]
 mod heap;
 
 const AAD: &[u8] = b"known aad";

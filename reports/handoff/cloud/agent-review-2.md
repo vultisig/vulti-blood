@@ -37,7 +37,7 @@ A page that steers the agent is enough. 0 questions were asked, and it was still
 3. **Not a history that keeps the displaced password beyond ten.** The cut to ten is in the vault and in merging (`carry_password_history`, `merge.rs`, `sync.rs`), so an older device would drop it again and devices could disagree.
 4. "Only unconfirmed rotations count" is weaker than it sounds: the only confirmation is the agent's word or the same report. Count them all.
 
-The model run in `harness-agent-tools` goes at most 8 acts deep, so it cannot see this. A rule there, "the password at the access is still somewhere", with sessions of 11 commits, would.
+The model run in `harness/agent-tools` goes at most 8 acts deep, so it cannot see this. A rule there, "the password at the access is still somewhere", with sessions of 11 commits, would.
 
 ### 2. MEDIUM. The agent can discard a password a page has, if it was saved as an Edit
 **Paths:** on and off (desktop); Swift off (read). **Where:** core 2278 (`!p.edit`), Kotlin off 764, Swift off 1007. **Decision 12 (i) does not hold here.**
@@ -122,7 +122,7 @@ No new hole of their own. What I tried:
 
 ## 3. Do the core and the old Kotlin agree?
 
-`harness-agent-tools`, core and runners at `044750d`, 20,000 sessions each, new seeds:
+`harness/agent-tools`, core and runners at `044750d`, 20,000 sessions each, new seeds:
 
 | Runner | Seed | Ops | Not decided | Fills | Rule broken | 23 attacks |
 |---|---|---|---|---|---|---|

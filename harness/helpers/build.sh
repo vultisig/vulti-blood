@@ -21,7 +21,7 @@ parts=" ${*:-relays agents} "
 clone="${VULTI_CLONE:-/Users/dev/Dev/Vulti/vulti}"
 jobs="${JOBS:-4}"
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 MACOSX_DEPLOYMENT_TARGET=14.0
-export VB_HELPERS_LIBS="$out" CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$here/../target/m-helpers}"
+export VB_HELPERS_LIBS="$out" CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$here/../../target/m-helpers}"
 
 if [[ $parts == *" relays "* ]]; then
   # In a workspace of their own, so that they build whatever state the other
@@ -29,11 +29,11 @@ if [[ $parts == *" relays "* ]]; then
   blood="$out/blood-src"
   mkdir -p "$blood"
   if command -v rsync > /dev/null; then
-    rsync -a --delete "$here"/../blood/helpers/{relay,mcp,native_host} "$blood/"
+    rsync -a --delete "$here"/../../blood/helpers/{relay,mcp,native_host} "$blood/"
   else
     # Into an empty folder, so that nothing old is built.
     [ -z "$(ls "$blood")" ] || { echo "build: no rsync, and $blood is not empty: name another folder" >&2; exit 1; }
-    cp -R "$here"/../blood/helpers/{relay,mcp,native_host} "$blood/"
+    cp -R "$here"/../../blood/helpers/{relay,mcp,native_host} "$blood/"
   fi
   echo 'Workspace { members: ["relay", "mcp", "native_host"] }' > "$blood/workspace.blood"
   cd "$blood"
@@ -74,16 +74,16 @@ if [[ $parts == *" relays "* ]]; then
 fi
 
 if [[ $parts == *" agents "* ]]; then
-  cd "$here/../blood/helpers"
+  cd "$here/../../blood/helpers"
   blood build ssh_agent --release --emit staticlib -o "$out/libvb_ssh.a"
   blood build agent --release --emit staticlib -o "$out/libvb_agent.a"
   "$here/kotlin/build.sh" "$out/kt"
 fi
 
 if [ "$(uname -s)" = Darwin ]; then
-  xcrun clang -dynamiclib -O1 -Wall -I "$here/../harness-kit/wipe" -o "$out/scan.dylib" "$here/wipe/scan.c"
+  xcrun clang -dynamiclib -O1 -Wall -I "$here/../kit/wipe" -o "$out/scan.dylib" "$here/wipe/scan.c"
 else
-  cc -shared -fPIC -D_GNU_SOURCE -O1 -Wall -I "$here/../harness-kit/wipe" -o "$out/scan.so" "$here/wipe/scan.c" -lpthread
+  cc -shared -fPIC -D_GNU_SOURCE -O1 -Wall -I "$here/../kit/wipe" -o "$out/scan.so" "$here/wipe/scan.c" -lpthread
 fi
-cd "$here/.."
+cd "$here/../.."
 cargo build --release --offline -j "$jobs" -p vb-helpers

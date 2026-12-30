@@ -337,7 +337,7 @@ arm64; clang 23; `--lto`; `pick` and `identities` (marked in few, but their
 unmarked readers handle a stored key and were not searched); the other fork
 branches on their own; whether passwords, not keys, are left by `folds`.
 
-    harness-passkey/scrub/build.sh $dev $F few few hex        # dev, store and cache from vulti/all
+    harness/passkey/scrub/build.sh $dev $F few few hex        # dev, store and cache from vulti/all
     UNRESOLVED=1 ...at_return.py                              # needs RUSTFLAGS="-C relro-level=partial -C link-arg=-z -C link-arg=lazy"
 
 # First check: `vulti/scrub` at aece3d4
@@ -375,7 +375,7 @@ itself. It calls itself `blood 0.0.22 (#401ad4a6, store vintage #ce5d0f30)`.
 
 ## The marked copies
 
-`harness-passkey/scrub/mark.py <new folder> <level>` makes them from
+`harness/passkey/scrub/mark.py <new folder> <level>` makes them from
 `blood/passkey`, which is not touched; stock Blood does not compile them, so
 they are not kept in the repo.
 
@@ -562,9 +562,9 @@ fork itself.
 
     F=<work folder>; dev=<blood-dev built from vulti/scrub>
     export BLOOD_CACHE_DIR=$F/cache BLOOD_STD_STORE=<as reports/fork/read-optimized-code.md says>
-    harness-passkey/scrub/build.sh $dev $F middle middle      # or none, holders, all; BLOOD_RELEASE_CC=clang; SCRUB_OPT=z
+    harness/passkey/scrub/build.sh $dev $F middle middle      # or none, holders, all; BLOOD_RELEASE_CC=clang; SCRUB_OPT=z
     $F/middle.secrets residue
     $F/middle.secrets needles json 1 $F/n $F/g                # or: json 1 id|high|long|tail
-    NEEDLES=$F/n GIVEN=$F/g OP=json gdb -batch -x harness-passkey/notes/at_return.py $F/middle.secrets
+    NEEDLES=$F/n GIVEN=$F/g OP=json gdb -batch -x harness/passkey/notes/at_return.py $F/middle.secrets
     $F/middle.bench
-    BLOOD_DEV=$dev BROKEN_FROM=$F/middle harness-passkey/broken-copies.sh <empty folder>
+    BLOOD_DEV=$dev BROKEN_FROM=$F/middle harness/passkey/broken-copies.sh <empty folder>

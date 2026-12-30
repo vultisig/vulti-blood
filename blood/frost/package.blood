@@ -3,7 +3,7 @@ Package {
     version: "0.1.0"
     // EXPERIMENT (reports/crypto/frost.md): the Ed25519 group and
     // FROST(Ed25519, SHA-512) in Blood, exported for the differential
-    // harness (../../harness-frost).
+    // harness (../../harness/frost).
     ffi: Ffi { symbols: [
         "vf_*",
     ] }

@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::process::Command;
 
 fn lib(dir: &str, name: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../target/m-keys").join(dir).join(name)
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/m-keys").join(dir).join(name)
 }
 
 fn nm(path: &PathBuf, args: &[&str]) -> String {

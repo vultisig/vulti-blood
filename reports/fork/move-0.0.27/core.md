@@ -8,12 +8,12 @@ Nothing here ships; no cryptographer has reviewed it. Files named below are in `
 
 ## What is not green
 
-1. **`harness-quick`, `tests/wipes.rs` fails on 0.0.27** (`quick.txt`). After `rebuild` of the large set one whole 32-byte copy of a name's slot key is on the dead stack; the test allows that for the device key only. With stock 0.0.22 on this machine the test passes (0 pieces); with 0.0.27 it fails on both back ends. Nothing on the heap. The library's own memory search finds nothing for the app's calls (point 3), so it is the standalone quick library's `rebuild` frame as the new compiler lays it out. A mend (a wipe of that frame, or `@scrub`) is a change of a port: not made.
+1. **`harness/quick`, `tests/wipes.rs` fails on 0.0.27** (`quick.txt`). After `rebuild` of the large set one whole 32-byte copy of a name's slot key is on the dead stack; the test allows that for the device key only. With stock 0.0.22 on this machine the test passes (0 pieces); with 0.0.27 it fails on both back ends. Nothing on the heap. The library's own memory search finds nothing for the app's calls (point 3), so it is the standalone quick library's `rebuild` frame as the new compiler lays it out. A mend (a wipe of that frame, or `@scrub`) is a change of a port: not made.
 2. **Speed: six rows are over the Rust** on this machine, on 0.0.27 and on 0.0.22 alike (point 4). 0.0.27 puts no further row over. Eleven rows are slower than on 0.0.22 beyond what the runs differ; no cause was proved.
 3. **Three checks fail as written, by their own text and not by the library:**
    - `mac/blood-ffi/threads.sh` cannot build its broken copies: 0.0.27 refuses a cache inside the checkout (`cache directory ".../target/mac-threads/broken/cache" is inside checkout`). With the same loop and the cache outside: 5 of 5 caught.
    - `mac/blood-ffi/broken/items.txt` line 20 (`cos` of an `f32` in place of the `f64` one) is no longer broken: upstream's `std/math/trig.blood` now reduces in `f64` (`cos_kernel32(r: f64)`), and the picture is the same. MISSED; it needs another edit.
-   - `harness-ct/check.sh mldsa` says NOT ACCEPTED: the same places under other function names (point 5). `harness-ct/accepted/mldsa.txt` needs the new names.
+   - `harness/ct/check.sh mldsa` says NOT ACCEPTED: the same places under other function names (point 5). `harness/ct/accepted/mldsa.txt` needs the new names.
 4. **Not finished when this was written:** see "Still running" at the end.
 
 ## 1. The library against the Rust
@@ -32,7 +32,7 @@ The arm64 library is cross-built by the fork (`--target aarch64-unknown-linux-gn
 
 ## 2. The harnesses
 
-All 23 `harness-*` that have a `build-blood.sh`: built, `cargo test --release --locked`, the port's own `blood test` and `blood test --release`. One stored file each (`<name>.txt`: commands, counts, library hashes, compiler commit, date). **Every comparison with the Rust: 0 mismatches**, counts as in the 0.0.22 reports.
+All 23 `harness/*` that have a `build-blood.sh`: built, `cargo test --release --locked`, the port's own `blood test` and `blood test --release`. One stored file each (`<name>.txt`: commands, counts, library hashes, compiler commit, date). **Every comparison with the Rust: 0 mismatches**, counts as in the 0.0.22 reports.
 
 | Harness | Rust tests | Comparisons | Vectors | Blood tests |
 |---|--:|--:|---|--:|
@@ -128,7 +128,7 @@ Not measured: arm64 (emulation says nothing), a Mac, the primitive harnesses' ow
 
 A new compiler makes new code, so all of it was traced or read again (`ct/`).
 
-**Traced** (`harness-ct/check.sh`: valgrind with the secrets marked undefined; four builds each: default processor and plain x86-64, own LLVM and clang; `ct/x64-taint.txt`, and the places of the default build in `ct/x64-<port>-default-taint.txt`):
+**Traced** (`harness/ct/check.sh`: valgrind with the secrets marked undefined; four builds each: default processor and plain x86-64, own LLVM and clang; `ct/x64-taint.txt`, and the places of the default build in `ct/x64-<port>-default-taint.txt`):
 
 | Port | Places in the four builds | Against the accepted list |
 |---|--:|---|
@@ -174,7 +174,7 @@ The 0.0.22 figure is the core report's to the byte. The Rust's (8,447,976) was n
 | raw.githubusercontent.com/usnistgov/ACVP-Server at 3adf0837 | 14 JSON files | `vectors/acvp/SHA256SUMS` |
 | crates.io, github.com/vultisig/vulti | what the lock files name | by the lock files |
 
-Each Ubuntu package against the archive's own `Packages` index; unpacked with `dpkg-deb -x`, nothing installed. As in `reports/crypto/linux-arm64.md`, GCC's unwinder is `harness-ct/arm64/unwind.c`.
+Each Ubuntu package against the archive's own `Packages` index; unpacked with `dpkg-deb -x`, nothing installed. As in `reports/crypto/linux-arm64.md`, GCC's unwinder is `harness/ct/arm64/unwind.c`.
 
 ## How it ran, and what went wrong on the way
 

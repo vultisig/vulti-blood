@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Shows the harness can fail: builds copies of blood/sshroot with one
 deliberate fault each, outside the repo, and runs the tests that should catch
-it. (Those of seal_kept and open_kept are harness-seal's.)
+it. (Those of seal_kept and open_kept are harness/seal's.)
 
-    python3 -I harness-sshroot/broken.py <scratch folder> [name...]
+    python3 -I harness/sshroot/broken.py <scratch folder> [name...]
 
 Runs at VR_PERCENT percent of the counts (4, unless given)."""
 import os
@@ -13,7 +13,7 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(HERE)
+REPO = os.path.dirname(os.path.dirname(HERE))
 # name: file, what is there, what is put there, the test file
 FAULTS = {
     'space-1681': ('ssh.blood', 'c == 0x1680', 'c == 0x1681', 'ssh'),

@@ -4,7 +4,7 @@
 # against SHA256SUMS beside this script. About 25 MB, so they are not
 # committed. Needs curl, and sha256sum (Linux) or shasum (macOS).
 #   vectors/acvp/fetch.sh [output dir]      default: target/acvp
-# Used by the ignored tests acvp.rs of harness-mlkem and harness-mldsa.
+# Used by the ignored tests acvp.rs of harness/mlkem and harness/mldsa.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 out=${1:-"$here/../../target/acvp"}

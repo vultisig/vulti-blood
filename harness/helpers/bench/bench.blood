@@ -1,6 +1,6 @@
 // The functions of `ssh_agent` in loops of their own, for `ssh speed`: most take
 // less than the call through C does. Not in blood/helpers/ssh_agent, so that no
-// measuring changes that library (harness-helpers/bench-ssh.sh puts it beside a
+// measuring changes that library (harness/helpers/bench-ssh.sh puts it beside a
 // copy).
 namespace ssh_agent.seam
 

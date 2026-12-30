@@ -1,6 +1,6 @@
 // quick.rs's own unit test and the core's tests/quick.rs and
 // tests/quick_items.rs, in Blood, where they need nothing but this module.
-// The comparison with the Rust is harness-quick's; here the list of public
+// The comparison with the Rust is harness/quick's; here the list of public
 // suffixes is a table that knows what these tests ask.
 namespace quick.tests
 

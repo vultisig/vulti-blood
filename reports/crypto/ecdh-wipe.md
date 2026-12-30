@@ -11,7 +11,7 @@ older than the short texts' mend. Nobody had seen it, because `quick` had never 
 
 | Check | 0.0.22 | 0.0.23 |
 |---|---|---|
-| `harness-ct/residue.sh p256 ecdh` (new), 4 builds, 6 sets of inputs | nothing on the stack; before: left in every one of the 24 | nothing |
+| `harness/ct/residue.sh p256 ecdh` (new), 4 builds, 6 sets of inputs | nothing on the stack; before: left in every one of the 24 | nothing |
 | the same for `sign` | nothing | nothing |
 | `check.sh p256`: branches on secrets | 72 places, all accepted; `ecdh`'s three are the same three under the new name `ecdh_frame` | the same |
 | `quick`'s memory test, built-in and clang | passes; no longer excuses the x-coordinate on the stack | passes |

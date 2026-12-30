@@ -7,7 +7,7 @@
 | `std.hot` handles | none | **yes**: the Mac session builds on them | a wiping end for every object; a lock in Swift |
 | `tools/blood-swift` | `vbgen` | no; its handle class as a model | `blood-swift.md` |
 | `Secret<T>`, `Wipe` | `volatile_zero` by hand: 1,383 mentions in `blood/`, counting packages' copies of each other | not for the frozen ports; for new code, yes | below |
-| `tools/ctgrind` | `harness-ct` | no, it is the same method | |
+| `tools/ctgrind` | `harness/ct` | no, it is the same method | |
 | `tools/binsec` | nothing | **worth having**, for the small kernels | a download the rules do not allow today |
 | `tools/wycheproof` | vectors in the harnesses | no | |
 
@@ -37,7 +37,7 @@ vectors, residue, machine code, speed. For ports frozen byte by byte against the
 
 ## The checking tools (read)
 
-- **ctgrind** marks secrets as undefined and runs under Valgrind: what `harness-ct` does. Its 33 suites are upstream's own `std.crypto` and TLS, which the ports lean on
+- **ctgrind** marks secrets as undefined and runs under Valgrind: what `harness/ct` does. Its 33 suites are upstream's own `std.crypto` and TLS, which the ports lean on
   for SHA-2, HMAC, HKDF and ChaCha20-Poly1305. Upstream runs it on its own builds; we have not.
 - **binsec** proves, for one length of input, that no branch or address depends on a secret *for every value of it*, and that a wipe leaves nothing in memory. We have
   no such proof: ours sees the runs it makes. It fits `csel`, `reduce_once`, `ct_eq` and the wipe helpers; whether it copes with a whole scalar multiplication is

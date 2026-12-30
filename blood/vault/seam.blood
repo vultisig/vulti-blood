@@ -1,5 +1,5 @@
 // EXPERIMENT, not shipped: this package as one C function, for the
-// differential harness (../../harness-vault) and nothing else.
+// differential harness (../../harness/vault) and nothing else.
 //
 // `vv_call` gives the count of bytes it wrote into `out`, never 0, or a code
 // below zero (`Error.code`, or one of those here). `Upstream` is an argument
@@ -345,7 +345,7 @@ fn session_call(mut u: vault.UnlockedVault, op: i64, n: u64, a: [u8], b: [u8], c
 }
 
 /// This is test code, but what it leaves would hide what the port leaves
-/// (harness-ct/heap.rs).
+/// (harness/ct/heap.rs).
 fn wipe_entries(mut list: Vec<vault.entry.Entry>) { for e in mut list { vault.zeroize_entry(mut e) } }
 
 /// For the JSON of one of the entries `b` holds, so that it never moves: every

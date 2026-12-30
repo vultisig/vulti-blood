@@ -1,7 +1,7 @@
 // Tests of labels, credential, public and session.blood. FOR TESTS ONLY.
 //
 // The keys and the seals are the real ones, from fixed "random" bytes. Unlock
-// is tested by ../../harness-vault, against the core. No key here is anybody's.
+// is tested by ../../harness/vault, against the core. No key here is anybody's.
 namespace vault
 
 /// The same byte again and again.

@@ -1,5 +1,5 @@
-// A COPY of blood/shares/p256_point.blood (harness-emergency/sync-copies.sh): edit there.
-// A COPY of blood/p256/point.blood (harness-shares/sync-copies.sh): edit there.
+// A COPY of blood/shares/p256_point.blood (harness/emergency/sync-copies.sh): edit there.
+// A COPY of blood/p256/point.blood (harness/shares/sync-copies.sh): edit there.
 // EXPERIMENT, not shipped (reports/crypto/p256.md).
 //
 // Points of the curve y^2 = x^3 - 3x + b: SEC1 decoding and encoding, the

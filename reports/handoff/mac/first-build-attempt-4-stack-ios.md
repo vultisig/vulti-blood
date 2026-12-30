@@ -22,7 +22,7 @@ Test keys made in each run; offsets, lengths and counts only. No cryptography ch
 
 ### Row 4: the scanner
 
-`harness-nonce-residue/core`, release (LTO), 20 keys, its `vulti-core` pointed at the scratch tree by path. "Old" is the scanner of `5452d5b2`, which the first Mac run used; "mended" is today's (`5c8e3db0`), which makes the key on another thread and reads it after the run.
+`harness/nonce-residue/core`, release (LTO), 20 keys, its `vulti-core` pointed at the scratch tree by path. "Old" is the scanner of `5452d5b2`, which the first Mac run used; "mended" is today's (`5c8e3db0`), which makes the key on another thread and reads it after the run.
 
 Left after `Passkey::assert` and a 16 KiB `zeroize_stack` (the last two blocks):
 

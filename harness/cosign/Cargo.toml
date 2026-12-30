@@ -1,6 +1,6 @@
 # EXPERIMENT (reports/crypto/cosign.md): blood/cosign against the real
 # cosign.rs of vulti-core. A crate of its own, outside the repo's workspace;
-# its Cargo.lock is a copy of harness-shares's.
+# its Cargo.lock is a copy of harness/shares's.
 [package]
 name = "vco-cosign"
 version = "0.0.0"

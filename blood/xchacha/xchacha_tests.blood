@@ -1,6 +1,6 @@
 // The published vectors, tampering and the lengths at the edges of a block.
 // Every vector typed here is also checked against the Rust crates by
-// harness-xchacha (tests/vectors.rs), so a typing error in one cannot agree
+// harness/xchacha (tests/vectors.rs), so a typing error in one cannot agree
 // with a bug in the other.
 namespace xchacha.tests
 

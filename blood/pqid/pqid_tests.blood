@@ -237,7 +237,7 @@ test "the debug text is the first eight bytes in hex" {
 // ---- known answers ----------------------------------------------------------
 //
 // SHA3-256 of the public key and of the signature. The digests are libcrux's
-// (blood/mldsa's table, rows 0 to 2); harness-pqid/tests/vectors.rs asserts
+// (blood/mldsa's table, rows 0 to 2); harness/pqid/tests/vectors.rs asserts
 // the same table against the Rust pq_identity itself.
 
 fn is_hex(d: [u8], want: str) -> bool {

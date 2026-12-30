@@ -4,10 +4,10 @@ use std::path::PathBuf;
 
 fn main() {
     let dir = std::env::var("VY_BLOOD_LIB_DIR").map(PathBuf::from).unwrap_or_else(|_| {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../target/m-sync/blood")
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/m-sync/blood")
     });
     let lib = dir.join("libvy_sync.a");
-    assert!(lib.exists(), "{} is missing: run harness-sync/build-blood.sh first", lib.display());
+    assert!(lib.exists(), "{} is missing: run harness/sync/build-blood.sh first", lib.display());
     println!("cargo:rustc-link-search=native={}", dir.display());
     println!("cargo:rustc-link-lib=static=vy_sync");
     println!("cargo:rerun-if-changed={}", lib.display());

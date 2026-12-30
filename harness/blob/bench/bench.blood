@@ -1,5 +1,5 @@
 // What of `blob` is over in under a microsecond, in loops of their own for
-// harness-blob's bin/small.rs: not in blood/blob, so that no measuring changes
+// harness/blob's bin/small.rs: not in blood/blob, so that no measuring changes
 // the library (crypto-seam/bench-small.sh puts it beside a copy).
 namespace blob.bench
 

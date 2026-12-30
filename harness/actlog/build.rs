@@ -4,10 +4,10 @@ use std::path::PathBuf;
 
 fn main() {
     let dir = std::env::var("VA_BLOOD_LIB_DIR").map(PathBuf::from).unwrap_or_else(|_| {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../target/m-actlog/blood")
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/m-actlog/blood")
     });
     let lib = dir.join("libva_actlog.a");
-    assert!(lib.exists(), "{} is missing: run harness-actlog/build-blood.sh first", lib.display());
+    assert!(lib.exists(), "{} is missing: run harness/actlog/build-blood.sh first", lib.display());
     println!("cargo:rustc-link-search=native={}", dir.display());
     println!("cargo:rustc-link-lib=static=va_actlog");
     println!("cargo:rerun-if-changed={}", lib.display());

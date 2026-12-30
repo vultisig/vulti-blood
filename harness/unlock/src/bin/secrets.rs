@@ -1,5 +1,5 @@
 //! What the compiled code does with secrets, looked at while it runs: the
-//! seal harness's check (harness-seal/src/bin/secrets.rs) on this module.
+//! seal harness's check (harness/seal/src/bin/secrets.rs) on this module.
 //!
 //!   secrets taint <blood|rust> <operation> 0   under valgrind (tools/taint.py)
 //!       The secret inputs are marked "undefined" for memcheck, which then
@@ -19,7 +19,7 @@
 use std::hint::black_box;
 use vun_unlock::*;
 
-#[path = "../../../harness-ct/heap.rs"]
+#[path = "../../../ct/heap.rs"]
 mod heap;
 
 const OPS: [&str; 3] = ["partial_unlock-384", "partial_unlock-256", "partial_unlock-25519"];

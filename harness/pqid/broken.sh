@@ -2,7 +2,7 @@
 # Proves the harness can fail: builds deliberately broken copies of blood/pqid
 # outside the repository's sources and runs the tests against each. Every one
 # must be caught.
-#   harness-pqid/broken.sh <scratch folder> [copy ...]
+#   harness/pqid/broken.sh <scratch folder> [copy ...]
 # VQ_SCALE (default 5) percent of the differential counts. `none` is the control.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -21,7 +21,7 @@ PY
 missed=0
 for name in "$@"; do
     src=$scratch/$name/pqid; mkdir -p "$src"
-    cp "$here"/../blood/pqid/*.blood "$src"
+    cp "$here"/../../blood/pqid/*.blood "$src"
     want=yes
     case $name in
         none) want=no ;;

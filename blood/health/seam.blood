@@ -1,6 +1,6 @@
 // The seam (../../seam/health.h): the operations of `health` as C
 // functions. The glue between the port (health.blood) and whatever calls
-// it; the Rust side's twin is harness-health/src/seam_c.rs.
+// it; the Rust side's twin is harness/health/src/seam_c.rs.
 namespace health.seam
 
 const NONE: i32 = -1

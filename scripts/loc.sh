@@ -10,7 +10,7 @@
 # nothing in it is touched.
 #
 # Pins: each ported module is set beside the Rust at ITS OWN pin (the rev of
-# harness-<module>/Cargo.toml, harness/ for usage, or the PIN of its
+# harness/<module>/Cargo.toml, or the PIN of its
 # tests/reference.rs where it copies the Rust instead), since hardening
 # changed the Rust. The tier table is all at harness/'s pin.
 #
@@ -46,8 +46,7 @@ core=crates/vulti-core/src
 
 # The commit one module's Rust is read at.
 pin_of() {
-  d="$here/harness-$1"
-  [ "$1" = usage ] && d="$here/harness"
+  d="$here/harness/$1"
   r="$(sed -E -n 's/^vulti-(core|ffi) *=.*rev *= *"([0-9a-f]{40})".*/\2/p' "$d/Cargo.toml" 2>/dev/null | head -1)"
   [ -n "$r" ] || r="$(sed -E -n 's/.*const PIN.*"([0-9a-f]{40})".*/\1/p' "$d/tests/reference.rs" 2>/dev/null | head -1)"
   echo "$r"
@@ -184,11 +183,11 @@ blood_counts() {
 }
 
 # The seam glue of the Rust reference, kept apart from its harness only for
-# usage: harness/src/usage.rs and the exports of harness/src/seam_c.rs.
+# usage: harness/usage/src/usage.rs and the exports of harness/usage/src/seam_c.rs.
 rust_glue() {
   [ "$1" = usage ] || { echo "-"; return; }
-  g="$(wc -l < "$here/harness/src/usage.rs")"
-  echo $((g + $(awk '/^\/\/\/ The seam called through its C symbols/ { exit } { n++ } END { print n + 0 }' "$here/harness/src/seam_c.rs")))
+  g="$(wc -l < "$here/harness/usage/src/usage.rs")"
+  echo $((g + $(awk '/^\/\/\/ The seam called through its C symbols/ { exit } { n++ } END { print n + 0 }' "$here/harness/usage/src/seam_c.rs")))
 }
 
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/vb-loc.XXXXXX")"

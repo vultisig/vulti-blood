@@ -1,4 +1,4 @@
-// A COPY of blood/merge/merge.blood (harness-vault/sync-copies.sh): edit the source.
+// A COPY of blood/merge/merge.blood (harness/vault/sync-copies.sh): edit the source.
 // Field-by-field merge of an entry's versions (SPEC.md 6.34).
 //
 // A port of vulti-core's merge.rs (see ../../PORTING.md for the pin), kept

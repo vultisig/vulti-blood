@@ -7,7 +7,7 @@
 # runners are missing.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
-root=$(dirname "$here")
+root=$(dirname "$(dirname "$here")")
 REPO=${VULTI_REPO:-/Users/dev/Dev/Vulti/vulti}
 JNA=${VB_JNA:-$REPO/bindings/kotlin-smoke/lib/jna-5.17.0.jar}
 apps=${VB_APPS_COMMIT:-$(cat "$here/APPS_COMMIT")}

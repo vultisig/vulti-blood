@@ -11,8 +11,8 @@ main, 2026-12-26; all the other harnesses' checks are clean:
 
 ## What a resync needs
 
-1. `harness-vault/sync-copies.sh`, `harness-sync/sync-copies.sh`, and one run of both harnesses.
-2. `harness-sync/login_page_patch.py` mended for that (this report first said that it still applied: I had compared its output as text and not built it; the session that resyncs found it). It can go only if `blood/login_page` stands on `blood/sites`: it still takes both sites from its caller, having no
+1. `harness/vault/sync-copies.sh`, `harness/sync/sync-copies.sh`, and one run of both harnesses.
+2. `harness/sync/login_page_patch.py` mended for that (this report first said that it still applied: I had compared its output as text and not built it; the session that resyncs found it). It can go only if `blood/login_page` stands on `blood/sites`: it still takes both sites from its caller, having no
    Public Suffix List.
 
 The session that moves the fork to 0.0.23 resyncs and reruns both.

@@ -1,7 +1,7 @@
 // EXPERIMENT, not shipped (reports/crypto/actlog.md). activity.blood's own
 // tests: those of vulti-core's tests/activity.rs and activity_hardening.rs
 // that need no vault, and what the module's limits and orders say. The
-// proof that it does what the Rust does is ../../harness-actlog.
+// proof that it does what the Rust does is ../../harness/actlog.
 namespace actlog.activity
 
 /// Enough of a suffix list for these: the last two labels.

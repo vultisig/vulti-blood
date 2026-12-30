@@ -41,7 +41,7 @@ row was asked about three times.
 - For the record: a quarter of those made-up files get another answer from the core's importer than
   from the port, before and after alike. The port follows the apps as they were
   before the core had one, with other site rules (reports/alignment/import.md).
-- Broken copies, `harness-password_import/broken.py`: 8 of 8 caught, the control
+- Broken copies, `harness/password_import/broken.py`: 8 of 8 caught, the control
   passes.
 - Not done: this package wipes nothing and has no residue check; that was so before.
 
@@ -60,7 +60,7 @@ Nothing in them was changed.
 
 ## The SSH agent's library, beside vulti-core's ssh.rs
 
-Loops inside a library of its own (`harness-helpers/bench-ssh.sh`); nanoseconds; static
+Loops inside a library of its own (`harness/helpers/bench-ssh.sh`); nanoseconds; static
 archives by the built-in back end. With clang, before the last change to the blobs and to
 `key_line_blob`, the ratios were within 0.05 but for the blob and the signature of an Ed25519 key, 2.0.
 
@@ -88,11 +88,11 @@ keys out of bytes, which an app would not; most of the 7.0 was a 64 KB buffer th
 - `ssh cases`, `vectors`, `chars` (2,215,606 and 1,112,064), `fuzz` 1,000,000 with seeds
   1 and 20261225: 0 mismatches, 0 traps. `ssh e2e` did not run: it needs OpenSSH's
   `ssh-add`, which is not here.
-- 13 broken copies (`harness-helpers/ssh-broken.py`). Two were **not** caught at
+- 13 broken copies (`harness/helpers/ssh-broken.py`). Two were **not** caught at
   first: a comment that ends in a plain space, and white space of more than one byte
   on a line. 3,744 cases with such are in `ssh cases` now, and all 13 are caught.
 
-## The agent's tools, beside the core's own (harness-agent-blood)
+## The agent's tools, beside the core's own (harness/agent-blood)
 
 Microseconds a call, 21 runs of each side in turn; the machine's speed changed during them.
 
@@ -121,9 +121,9 @@ each call, and the whole state reported after each step. What is Blood's own is
 
 ```
 cargo run --release -p vb-import-rust --bin importspeed      # or: check 50000 1
-harness-helpers/bench-ssh.sh <folder>
-VB_HELPERS_BIN=.. VB_HELPERS_TMP=.. bench relays             # harness-helpers/build.sh first
-harness-agent-blood/build.sh <new folder>; target/m-agentblood/release/bench
-python3 -I harness-helpers/ssh-broken.py <folder>
-python3 -I harness-password_import/broken.py <folder>        # VB_PI_JAVA, VB_PI_JNA
+harness/helpers/bench-ssh.sh <folder>
+VB_HELPERS_BIN=.. VB_HELPERS_TMP=.. bench relays             # harness/helpers/build.sh first
+harness/agent-blood/build.sh <new folder>; target/m-agentblood/release/bench
+python3 -I harness/helpers/ssh-broken.py <folder>
+python3 -I harness/password_import/broken.py <folder>        # VB_PI_JAVA, VB_PI_JNA
 ```

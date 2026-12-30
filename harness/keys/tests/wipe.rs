@@ -11,7 +11,7 @@
 //! last search, because computing them puts them in Rust's memory.
 //!
 //! Two controls show the search can find what a missing wipe leaves:
-//! vkt_leak_heap and vkt_leak_stack (harness-keys/testmode/testseam.blood).
+//! vkt_leak_heap and vkt_leak_stack (harness/keys/testmode/testseam.blood).
 //!
 //! One test, alone in its binary: a second thread would spoil the search.
 

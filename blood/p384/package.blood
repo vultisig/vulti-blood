@@ -2,7 +2,7 @@ Package {
     name: "p384"
     version: "0.1.0"
     // EXPERIMENT (reports/crypto/p384.md): NIST P-384 in Blood, exported for
-    // the differential harness (../../harness-p384). Not shipped.
+    // the differential harness (../../harness/p384). Not shipped.
     ffi: Ffi { symbols: [
         "vq_field",
         "vq_scalar",

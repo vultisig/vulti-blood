@@ -1,5 +1,5 @@
 //! What an open vault does with its log: `seal_entry`, `reconcile`, `resolve`, `mirror`. Logs of a few entries
-//! that meet each other: small sets of ids, sites, names, passwords and dates, as harness-sync has them, so that
+//! that meet each other: small sets of ids, sites, names, passwords and dates, as harness/sync has them, so that
 //! every rule has its cases; the app's own records, whole and damaged; and now and then very many.
 //!
 //! After each call the whole log is compared. A list's number is an object's in the library, in the Rust a count:

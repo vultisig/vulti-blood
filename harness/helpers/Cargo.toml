@@ -5,7 +5,7 @@ edition = "2021"
 publish = false
 
 [dependencies]
-vb-kit = { path = "../harness-kit" }
+vb-kit = { path = "../kit" }
 libc = "0.2"
 # Error replies and tool results are compared as JSON values where the original
 # writes its keys in no fixed order.

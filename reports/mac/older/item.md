@@ -34,7 +34,7 @@ Lines are the Rust's `item.rs` at 3f6bfc16. Read line by line, one is missing, i
 | 633 a Wi-Fi code's key and value as they are read | the key is a view; `value` | there |
 | 638 to 653 its name, password and type | `Code.wipe`, also when it is refused | there |
 
-**Missing: `blood/item/item.blood`, `search_text`.** What stays is the title, the kind's name and the fields that are not secret; card numbers and keys are never in it. `harness-quick/sync-copies.sh` copies the file into blood/quick, which is frozen. The change would be: room for all parts at once, then a wipe.
+**Missing: `blood/item/item.blood`, `search_text`.** What stays is the title, the kind's name and the fields that are not secret; card numbers and keys are never in it. `harness/quick/sync-copies.sh` copies the file into blood/quick, which is frozen. The change would be: room for all parts at once, then a wipe.
 
 Texts handed out (a title, the search text) are the caller's to wipe in the Rust. The seam, which is that caller here, frees them as they are.
 

@@ -58,7 +58,7 @@ Seed `0x56512d515549434b`; a case depends on the seed and its number only, and
 a failing one replays alone (the head of `tests/differential.rs` says how).
 Both sides get the same random bytes and must take the same number of them.
 Every Blood call is followed by a read of `blood_last_trap_code()`: no call
-trapped. The raw output is `harness-quick/results/differential-full.txt`, with
+trapped. The raw output is `harness/quick/results/differential-full.txt`, with
 how often each answer and each error came: for example in `damaged_content`
 `get` read 64,334 slots and refused 35,666 as malformed; in `damaged_stores`
 70,830 stores were read and 29,170 refused; `rebuild_and_read` found something
@@ -105,7 +105,7 @@ seam's result buffer grew and left old copies of a login on the heap.
 
 ## The harness can fail
 
-`harness-quick/broken.sh <scratch folder>` builds the copies outside the
+`harness/quick/broken.sh <scratch folder>` builds the copies outside the
 sources and runs every test at 2% of the counts:
 
 | Broken copy | Caught by (mismatches / comparisons) |
@@ -125,7 +125,7 @@ sources and runs every test at 2% of the counts:
 
 Read: the release library, Blood 0.0.22, by listing each function's conditional
 jumps, `div`s and indexed memory operands with the compare in front of each
-(`harness-seal/tools/ct-objdump.py`, pointed at this package), then the code
+(`harness/seal/tools/ct-objdump.py`, pointed at this package), then the code
 itself where the operand could be secret.
 
 | Functions | Conditional branches are on |
@@ -156,7 +156,7 @@ checker. This is one author's reading of one compiler's output.
 
 ## Wipes (measured)
 
-`harness-quick/tests/wipes.rs` runs one call in a process of its own, zeroes
+`harness/quick/tests/wipes.rs` runs one call in a process of its own, zeroes
 the buffers it lent, and searches every writable page for both halves of each
 secret: the device key, the shared x-coordinate (as bytes, limbs and in
 Montgomery form), the HKDF key, slot keys, a password, notes, a file key, a
@@ -222,7 +222,7 @@ nothing else of mine running. "Before" is this port before the speed work of 202
 | `SoftwareDeviceKey`: `ecdh` | | 136.0 | 168.7 | 0.81 | |
 
 What is too short to time through the harness's buffers loops inside the library
-(`harness-quick/bench-hosts.sh`, a library of its own). Nanoseconds a host, the crossing
+(`harness/quick/bench-hosts.sh`, a library of its own). Nanoseconds a host, the crossing
 into Rust for the Public Suffix List included on Blood's side:
 
 | | Blood before | Blood | Rust | Ratio |
@@ -282,7 +282,7 @@ the heap is clean):
 The Rust leaves two whole copies of the key and one of its limbs in each call measured. No
 slot key, HKDF key, password, note, file key or passkey was found after any call of Blood.
 
-**Constant time.** `harness-quick/tools/taint.sh` marks the device key as unknown and has
+**Constant time.** `harness/quick/tools/taint.sh` marks the device key as unknown and has
 valgrind report what depends on it, in `vq_key`'s four operations and `blind_slot`, with
 Blood's own back end and with clang: 14 places each, all of them accepting or refusing a key or a result
 (`scalar_of`, `secret_of`, `ecdh` and `encode` for the point at infinity, and the harness's seam);
@@ -322,10 +322,10 @@ not guaranteed.
 | `blood/quick/sites.blood` | what quick.rs calls of sites.rs, vault.rs and passkey.rs |
 | `blood/quick/seam.blood` | the C exports of the harness |
 | `blood/quick/quick_tests.blood` | 9 tests: quick.rs's own unit test and most of `tests/quick.rs` and `quick_items.rs` that need this module alone. Not ported: file and alternate-site tests, `Debug` output (Blood's types have none) |
-| the other `.blood` files | copies, by `harness-quick/sync-copies.sh` (`--check` finds a stale one): `blood/p256` without `ecdsa` (last changed in `3cac255`), `blood/xchacha` (`6117630`), `blood/sjson`, `blood/merge/entry`, `blood/item` (`70ec577`) |
-| `harness-quick/src/lib.rs` | both sides of each call, random inputs |
-| `harness-quick/tests/` | `differential`, `fixtures`, `wipes` |
-| `harness-quick/broken.sh`, `src/bin/bench.rs` | the broken copies, the speed table |
+| the other `.blood` files | copies, by `harness/quick/sync-copies.sh` (`--check` finds a stale one): `blood/p256` without `ecdsa` (last changed in `3cac255`), `blood/xchacha` (`6117630`), `blood/sjson`, `blood/merge/entry`, `blood/item` (`70ec577`) |
+| `harness/quick/src/lib.rs` | both sides of each call, random inputs |
+| `harness/quick/tests/` | `differential`, `fixtures`, `wipes` |
+| `harness/quick/broken.sh`, `src/bin/bench.rs` | the broken copies, the speed table |
 
 Choices to know: `DeviceKey` is a service and `SoftwareDeviceKey` its layer; the
 Public Suffix List is a service too (`quick.sites.Psl`); randomness is a byte
@@ -337,10 +337,10 @@ padding, format or parameter differs from the Rust.
 
 ```
 export PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1   # Blood 0.0.22
-harness-quick/sync-copies.sh --check
+harness/quick/sync-copies.sh --check
 (cd blood/quick && blood test && blood test --release)
-VQ_DYLIB=0 harness-quick/build-blood.sh          # target/m-quick/blood/libvq_quick.a
-cd harness-quick
+VQ_DYLIB=0 harness/quick/build-blood.sh          # target/m-quick/blood/libvq_quick.a
+cd harness/quick
 export CARGO_TARGET_DIR=../target/m-quick/cargo
 cargo test --offline --locked -- --nocapture --test-threads=1     # VQ_PERCENT=5 for a quick one
 ./broken.sh <scratch folder>

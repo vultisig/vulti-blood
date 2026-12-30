@@ -3,7 +3,7 @@
 # Without a library it takes the one of this repository's release build. Blood
 # links only what lies in the package, so the library is copied there.
 set -e
-here=$(cd "$(dirname "$0")/.." && pwd)
+here=$(cd "$(dirname "$0")/../.." && pwd)
 lib=${2:-$here/target/release/libvb_agent_net.a}
 export PATH="$PATH:$HOME/.blood/bin" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 echo "blood: $(command -v blood), $(blood --version)" >&2   # the caller's, else the installed one; the hash tells the fork from upstream's

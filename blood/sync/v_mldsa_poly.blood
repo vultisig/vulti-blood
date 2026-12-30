@@ -1,4 +1,4 @@
-// A COPY of blood/mldsa/poly.blood (harness-sync/sync-copies.sh): edit the source.
+// A COPY of blood/mldsa/poly.blood (harness/sync/sync-copies.sh): edit the source.
 // Polynomials: storage, the samplers of FIPS 204 section 7.3, and the bit
 // packings of section 7.1/7.2.
 namespace sync.vault.pqid.mldsa
@@ -363,7 +363,7 @@ fn expand_s(mut s1: PolyVec, mut s2: PolyVec, seed: [u8]) {
 /// many were kept: as in `sample_eta`, and in libcrux, which looks its shuffle
 /// up by it, what shows is which positions of the stream were refused, and so
 /// how many. No kept value decides a branch or an address. A function of its
-/// own so that harness-ct's list of accepted places names this one alone.
+/// own so that harness/ct's list of accepted places names this one alone.
 @inline(never)
 @overflow(wrap)
 fn eta_block(mut r: Poly, n0: u64, s: [u64; 100], l: u64) -> u64 {

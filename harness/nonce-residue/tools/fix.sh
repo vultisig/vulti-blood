@@ -6,8 +6,8 @@ here=$(cd "$(dirname "$0")/.." && pwd) vulti=$1 out=$2
 mkdir -p "$out"
 for t in before after both; do
     git clone -q "$vulti" "$out/tree-$t"
-    [ $t = after ] && git -C "$out/tree-$t" apply "$here/../reports/crypto/rust-nonce-residue/vulti-stack.patch"
-    [ $t = both ] && for p in vulti-stack vulti-stack-keys; do git -C "$out/tree-$t" apply "$here/../reports/crypto/rust-nonce-residue/$p.patch"; done
+    [ $t = after ] && git -C "$out/tree-$t" apply "$here/../../reports/crypto/rust-nonce-residue/vulti-stack.patch"
+    [ $t = both ] && for p in vulti-stack vulti-stack-keys; do git -C "$out/tree-$t" apply "$here/../../reports/crypto/rust-nonce-residue/$p.patch"; done
     cat "$here/tools/probe.rs" >> "$out/tree-$t/crates/vulti-core/src/vault.rs"
     mkdir -p "$out/$t" && cp -r "$here/src" "$out/$t/" && cp -r "$here/fix" "$out/$t/"
     sed -i "s|CORE|$out/tree-$t|" "$out/$t/fix/Cargo.toml"

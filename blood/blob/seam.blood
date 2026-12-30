@@ -1,6 +1,6 @@
 // The seam (../../seam/blob.h): the operations of `blob` as C functions. The
 // glue between the port (blob.blood) and whatever calls it; the Rust side's
-// twin is harness-blob/src/lib.rs.
+// twin is harness/blob/src/lib.rs.
 namespace blob.seam
 
 const NONE: i32 = -1

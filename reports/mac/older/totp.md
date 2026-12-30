@@ -6,7 +6,7 @@
 `otpauth://totp/a?secret=MY&encoder=steam` gave an ordinary code of digits, where Steam shows letters. An `encoder` with nothing in it, or white space, changes nothing. The other five changed lines
 name the HMAC crate's traits.
 
-**Changed.** `blood/totp/totp.blood` (3 lines), its tests; `harness-totp` (pin, cases, two broken copies); `vectors/totp.txt`, written again: 2,068 to 2,104 cases, 36 new ones for `encoder`,
+**Changed.** `blood/totp/totp.blood` (3 lines), its tests; `harness/totp` (pin, cases, two broken copies); `vectors/totp.txt`, written again: 2,068 to 2,104 cases, 36 new ones for `encoder`,
 and the random ones drawn anew because the generator has one more choice.
 
 **The cases reach it.** The old port on them: 14 wrong of the 511 links in the vectors, 2,987 of 300,481 random links.
@@ -42,7 +42,7 @@ Every wipe in `totp.rs`, read from top to bottom, and the port's (`totp.blood`).
 - **Two copies of the port's own:** `rest[..].clone()` copies the link's parameters twice, and one was never wiped: the whole secret stayed after some refused links. And short texts, above.
 - **Not wiped in the Rust, so not here:** a parameter's name, the issuer and account of a refused link, the copy `algorithm` is compared in.
 
-**The old port on the new cases** (`harness-totp/wipe/check.c`, 7 more): 4 leave a copy, on either back end: the secret in the label, the same not UTF-8, the secret given twice, a link refused at its last
+**The old port on the new cases** (`harness/totp/wipe/check.c`, 7 more): 4 leave a copy, on either back end: the secret in the label, the same not UTF-8, the secret given twice, a link refused at its last
 value. On Blood's own back end a secret of 16 letters was on the stack as well (2 places). The new port: 0, stack too.
 
 | Run | Result |

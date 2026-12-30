@@ -39,7 +39,7 @@ scratch folder, nothing installed:
 | static.rust-lang.org | `rust-std-1.100.1-aarch64-unknown-linux-gnu.tar.xz`, SHA-256 `0d313349...74b6ec26` | 31,528,640 |
 
 **The unwinder is a stub.** GCC's `libgcc_s` was not among the permitted
-downloads, so `harness-ct/arm64/unwind.c` stands in for it and cannot unwind. A
+downloads, so `harness/ct/arm64/unwind.c` stands in for it and cannot unwind. A
 Rust panic prints its message and ends the program. A failing test still
 fails, but a test that expects a panic and catches it cannot run, and the tests
 after a failure in the same program do not run either.
@@ -141,7 +141,7 @@ cases a test). Sources of main at b07c2d15; mismatches 0 in every row.
 
 ## What stays in memory, measured on arm64
 
-`harness-ct`'s stack search ran under emulation, own and clang, with its controls
+`harness/ct`'s stack search ran under emulation, own and clang, with its controls
 passing. The two back ends agree.
 
 - **P-256:** nothing after signing, ECDH, k G or k P.
@@ -160,7 +160,7 @@ passing. The two back ends agree.
 
 Both back ends, built from 227a213, before the last changes to P-256, P-384,
 FROST and ML-DSA (read again below), listed with
-`harness-ct/tools/static_arm64.py`. "Branches" are conditional ones. The table
+`harness/ct/tools/static_arm64.py`. "Branches" are conditional ones. The table
 counts each port's own functions; Blood's `std` is separate, below.
 
 | Port | Functions | Branches, built-in LLVM / clang | Divisions |
@@ -233,8 +233,8 @@ four together.
 
     # A64_ROOT: the four Ubuntu packages unpacked with dpkg-deb -x
     # SYSROOT: the installed Rust sysroot's files with the aarch64 std added
-    export A64_ROOT=... A64_GLUE=... SYSROOT=... CC=$PWD/harness-ct/arm64/cc.sh
-    $CC -c -O2 -fPIC harness-ct/arm64/unwind.c -o $A64_GLUE/unwind.o
+    export A64_ROOT=... A64_GLUE=... SYSROOT=... CC=$PWD/harness/ct/arm64/cc.sh
+    $CC -c -O2 -fPIC harness/ct/arm64/unwind.c -o $A64_GLUE/unwind.o
     llvm-ar rcs $A64_GLUE/libgcc_s.a $A64_GLUE/unwind.o
     cp $A64_GLUE/libgcc_s.a $A64_GLUE/libgcc.a
     export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=$CC
@@ -245,11 +245,11 @@ four together.
     # tests ignore the sysroot
     (cd blood/p256 && blood build p256 --release --emit staticlib \
         --target aarch64-unknown-linux-gnu -o $LIB/libvp_p256.a)
-    (cd harness-p256 && VP_BLOOD_LIB_DIR=$LIB CARGO_TARGET_DIR=$NEW cargo test \
+    (cd harness/p256 && VP_BLOOD_LIB_DIR=$LIB CARGO_TARGET_DIR=$NEW cargo test \
         --offline --locked --release --no-fail-fast \
         --target aarch64-unknown-linux-gnu --tests -- --include-ignored --nocapture)
     # the code
-    python3 -I harness-ct/tools/static_arm64.py p256 $LIB/libvp_p256.a
+    python3 -I harness/ct/tools/static_arm64.py p256 $LIB/libvp_p256.a
 
 `keys` also needs `crypto-seam` built for arm64, named in `VK_SEAM_LIB`, with
 `VK_REQUIRE_SEAM=1`.

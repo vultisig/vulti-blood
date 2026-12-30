@@ -10,7 +10,7 @@
 #   blood/merge/quick.blood, from "IP addresses" on (Rust's IpAddr reader and
 #   writer)                                     -> ip.blood       passkey.sites
 set -eu
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 bad=0
 put() {
     if [ "${check:-}" = --check ]; then
@@ -23,19 +23,19 @@ put() {
 check=${1:-}
 d=blood/passkey
 for f in mont params point ecdsa; do
-    { echo "// A COPY of blood/p256/$f.blood (harness-passkey/sync-copies.sh): do not edit."
+    { echo "// A COPY of blood/p256/$f.blood (harness/passkey/sync-copies.sh): do not edit."
       sed -e 's/^namespace p256$/namespace passkey.p256/' blood/p256/$f.blood; } > $d/p256_$f.blood.new
     put $d/p256_$f.blood
 done
-{ echo "// A COPY of blood/sjson/sjson.blood (harness-passkey/sync-copies.sh): do not edit."
+{ echo "// A COPY of blood/sjson/sjson.blood (harness/passkey/sync-copies.sh): do not edit."
   sed -e 's/^namespace sjson$/namespace passkey.sjson/' blood/sjson/sjson.blood; } > $d/sjson.blood.new
 put $d/sjson.blood
-{ echo "// A COPY of blood/merge/entry.blood (harness-passkey/sync-copies.sh): do not edit."
+{ echo "// A COPY of blood/merge/entry.blood (harness/passkey/sync-copies.sh): do not edit."
   sed -e 's/^namespace merge\.entry$/namespace passkey.entry/' \
       -e 's/merge\.sjson\./passkey.sjson./g; s/merge\.entry\./passkey.entry./g' blood/merge/entry.blood; } > $d/entry.blood.new
 put $d/entry.blood
 { echo "// A COPY of blood/merge/quick.blood from its part \"IP addresses\" on"
-  echo "// (harness-passkey/sync-copies.sh): do not edit. Rust's core::net::parser"
+  echo "// (harness/passkey/sync-copies.sh): do not edit. Rust's core::net::parser"
   echo "// (\`IpAddr::from_str\`) and \`Display\`, step for step."
   echo "namespace passkey.sites"
   echo

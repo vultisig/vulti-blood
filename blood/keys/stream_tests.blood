@@ -1,7 +1,7 @@
 // FOR TESTS ONLY. A file named *_tests.blood is in the test batch, which a
 // build of this package skips: the release library has no byte of this
-// (harness-keys/tests/release.rs looks). `blood test` compiles it, and
-// harness-keys/build-blood.sh copies it into the separate test-mode package
+// (harness/keys/tests/release.rs looks). `blood test` compiles it, and
+// harness/keys/build-blood.sh copies it into the separate test-mode package
 // it assembles under target/, as crypto-seam's cargo feature `test-mode`
 // does on the Rust side.
 //

@@ -1,4 +1,4 @@
-// The C functions of the harness (../../harness-siterules): one for all, by
+// The C functions of the harness (../../harness/siterules): one for all, by
 // number. `extern` below is the Public Suffix List, which the harness has.
 namespace sites.seam
 

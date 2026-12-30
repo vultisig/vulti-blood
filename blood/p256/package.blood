@@ -2,7 +2,7 @@ Package {
     name: "p256"
     version: "0.1.0"
     // EXPERIMENT (reports/crypto/p256.md): NIST P-256 in Blood, exported for
-    // the differential harness (../../harness-p256). Not shipped.
+    // the differential harness (../../harness/p256). Not shipped.
     ffi: Ffi { symbols: [
         "vp_field",
         "vp_scalar",

@@ -1,6 +1,6 @@
 // Tests of vault3.blood. The generator here repeats and is FOR TESTS ONLY.
 // The pins are what the core's vault3.rs gives for the same inputs
-// (harness-vault3/tests/pins.rs prints and checks them).
+// (harness/vault3/tests/pins.rs prints and checks them).
 //
 // Nothing here prints a key.
 namespace vault3

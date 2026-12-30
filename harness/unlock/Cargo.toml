@@ -1,6 +1,6 @@
 # EXPERIMENT (reports/crypto/unlock.md): blood/unlock against the real
 # unlock.rs of vulti-core. A crate of its own, outside the repo's workspace;
-# its Cargo.lock is a copy of harness-shares's.
+# its Cargo.lock is a copy of harness/shares's.
 [package]
 name = "vun-unlock"
 version = "0.0.0"

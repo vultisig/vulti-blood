@@ -1,5 +1,5 @@
 //! What the compiled code does with secrets, looked at while it runs: the
-//! shares harness's check (harness-shares/src/bin/secrets.rs) on emergency.rs.
+//! shares harness's check (harness/shares/src/bin/secrets.rs) on emergency.rs.
 //!
 //!   secrets taint <blood|rust> <operation> <n>   under valgrind (tools/taint.py)
 //!       The secret inputs are marked "undefined" for memcheck, which then
@@ -15,7 +15,7 @@ use std::hint::black_box;
 use vem_emergency::gen::*;
 use vem_emergency::*;
 
-#[path = "../../../harness-ct/heap.rs"]
+#[path = "../../../ct/heap.rs"]
 mod heap;
 
 const OPS: [&str; 7] = ["hidden_random", "hidden_seal", "hidden_open", "hidden_share_for", "restore_pair", "open", "decoy_key"];

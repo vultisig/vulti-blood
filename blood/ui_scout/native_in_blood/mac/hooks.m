@@ -3,7 +3,7 @@
 // screen or to another program. NIB_LIMIT is a number of seconds after which
 // the program ends itself, whatever became of the script that started it.
 #import "nib.h"
-#include "../../../../harness-kit/wipe/vb_scan.h"
+#include "../../../../harness/kit/wipe/vb_scan.h"
 #include <Carbon/Carbon.h>
 #import <QuartzCore/QuartzCore.h>
 

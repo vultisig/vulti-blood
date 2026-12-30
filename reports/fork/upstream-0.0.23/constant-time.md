@@ -4,7 +4,7 @@
 
 ## Run
 
-| Port | `harness-ct/check.sh`: places where a branch or address depends on a secret, four builds | Against the list accepted for 0.0.22 | `residue.sh`: stack after signing |
+| Port | `harness/ct/check.sh`: places where a branch or address depends on a secret, four builds | Against the list accepted for 0.0.22 | `residue.sh`: stack after signing |
 |---|---:|---|---|
 | keys | 12 | the same | |
 | mlkem | 93 | the same | |
@@ -40,7 +40,7 @@ Valgrind watches only what it runs, so what it did not reach has to be read. **R
 - `scalar_of_digest`, `reduce_wide` and the ECDH entry of p256 and p384 (built-in back end);
 - `Key.from_hex`, `KeyRef.open`, `expand` of keys and `expand_s` of mldsa (built-in back end; the nine of `expand_s` are the 256-count tests of its sampling loop).
 
-Each tests a length, a count, a result's tag, or the state flag of an HMAC. None tests a secret's value. **xchacha,** which `harness-ct` does not cover: every conditional branch of
+Each tests a length, a count, a result's tag, or the state flag of an HMAC. None tests a secret's value. **xchacha,** which `harness/ct` does not cover: every conditional branch of
 its four working functions, both back ends: lengths, the round counter, the outcome of opening.
 
 **Not read again:** the exported wrappers' unreached branches; the clang builds of the second and third line above; the default-processor and plain x86-64 builds were

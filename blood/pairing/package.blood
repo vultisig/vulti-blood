@@ -2,8 +2,8 @@ Package {
     name: "pairing"
     version: "0.1.0"
     // EXPERIMENT (reports/crypto/pairing.md): vulti-core's pairing.rs in
-    // Blood on the Blood primitives (copies: harness-pairing/sync-copies.sh),
-    // exported for the differential harness (../../harness-pairing). Not
+    // Blood on the Blood primitives (copies: harness/pairing/sync-copies.sh),
+    // exported for the differential harness (../../harness/pairing). Not
     // shipped. `getentropy` is the one C function it calls.
     ffi: Ffi { symbols: ["getentropy", "vpr_*"] }
 }

@@ -73,7 +73,7 @@ Random tokens still kept, of 10,000 each:
 
 ## Old and new devices
 
-`harness-login_page/tests/compat.rs` compares the released code
+`harness/login_page/tests/compat.rs` compares the released code
 (`src/released/`) with this one, over the vector cases and 200,000 random
 ones:
 

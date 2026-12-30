@@ -2,7 +2,7 @@
 //! [`blood`], the functions blood/cosign exports, and [`rust`], the real
 //! `vulti_core::cosign`, through its public functions; and the key shares they
 //! need, made by the real `vulti_core::sharing`. Key shares, parts and proofs
-//! cross as serde JSON. As harness-shares' src/lib.rs, which says more.
+//! cross as serde JSON. As harness/shares' src/lib.rs, which says more.
 //!
 //! Nothing here prints a key, a share or a nonce: a failing case is named by
 //! its seed and number, which replay it.

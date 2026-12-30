@@ -1,6 +1,6 @@
 /*
  * The C seam of `code_import`: what both the Rust reference
- * (harness-code_import) and the Blood library (target/blood/libvb_code_import)
+ * (harness/code_import) and the Blood library (target/blood/libvb_code_import)
  * export. See PORTING.md, "The seam", for the rules every seam keeps.
  *
  * Inputs and results hold one-time code secrets. Neither side logs them, and

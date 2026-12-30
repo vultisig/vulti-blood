@@ -2,7 +2,7 @@
 # Proves the harness can fail: builds deliberately broken copies of blood/quick
 # outside the repository's sources and runs the tests against each. Every one
 # must be caught.
-#   harness-quick/broken.sh <scratch folder> [copy ...]
+#   harness/quick/broken.sh <scratch folder> [copy ...]
 # VQ_PERCENT (default 2) of the differential counts.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -22,7 +22,7 @@ missed=0
 for name in "$@"; do
     src=$scratch/$name/quick
     rm -rf "$scratch/$name/quick"; mkdir -p "$src"
-    cp "$here"/../blood/quick/*.blood "$src"
+    cp "$here"/../../blood/quick/*.blood "$src"
     case $name in
         dst) edit quick.blood 'vulti/quick/v1/P256_XMD' 'vulti/quick/v2/P256_XMD' ;;
         step) edit quick.blood 'const SLOT_STEP: u64 = 16' 'const SLOT_STEP: u64 = 8' ;;

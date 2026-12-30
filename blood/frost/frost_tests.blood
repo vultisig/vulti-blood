@@ -89,7 +89,7 @@ fn cat(a: [u8], b: [u8]) -> Vec<u8> {
 
 // RFC 8032 7.1, tests 1 to 3, typed here; each is checked three ways: the
 // key and the signature against std.crypto's Ed25519 from the seed, the
-// verification by this package, and again in harness-frost against
+// verification by this package, and again in harness/frost against
 // ed25519-dalek.
 fn rfc8032(seed: str, key: str, msg: str, sig: str) {
     let m = unhex(msg)
@@ -395,7 +395,7 @@ test "scalar: the edges of l" {
     assert sc_hex(frost.scalar.invert(frost.scalar.zero())) == sc_hex(frost.scalar.zero())
     assert sc_hex(frost.scalar.invert(m1)) == sc_hex(m1)
     // 2^512 - 1 mod l (computed apart; checked against curve25519-dalek by
-    // harness-frost's scalar test, which feeds it the same 64 bytes).
+    // harness/frost's scalar test, which feeds it the same 64 bytes).
     let ff: [u8; 64] = [255; 64]
     assert sc_hex(frost.scalar.from_wide(ff)) == "000f9c44e31106a447938568a71b0ed065bef517d273ecce3d9a307c1b419903"
     let w = frost.scalar.from_u64(77)

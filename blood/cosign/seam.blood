@@ -1,5 +1,5 @@
 // EXPERIMENT, not shipped: this package as C functions, for the differential
-// harness (../../harness-cosign) and nothing else. As blood/shares/seam.blood:
+// harness (../../harness/cosign) and nothing else. As blood/shares/seam.blood:
 // a count of bytes written, or a code below zero; 0 is a trap; the random
 // bytes are an argument. Key shares, parts and proofs cross as their JSON.
 // The device's key is the HOST's: `vco_open_part` asks the C function

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # Can the harness fail? Builds deliberately broken copies of blood/actlog in a
 # scratch folder (never in the repo) and runs the test that should catch each.
-#   python3 -I harness-actlog/broken.py <scratch folder> [name ...]
+#   python3 -I harness/actlog/broken.py <scratch folder> [name ...]
 # A copy that is NOT caught, or an edit that no longer applies, is an error.
 import os, re, shutil, subprocess, sys
-root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 A, B = "activity.blood", "backup.blood"
 # name: (file, from, to, test file, test)
 BROKEN = {
@@ -57,14 +57,14 @@ for name in names:
     assert text.count(old) == 1, f"{name}: the text to break is there {text.count(old)} times"
     open(f"{pkg}/{file}", "w").write(text.replace(old, new))
     env = dict(os.environ, VA_PKG=pkg, VA_OUT=out, VA_BLOOD_LIB_DIR=out)
-    b = subprocess.run([f"{root}/harness-actlog/build-blood.sh"], env=env, capture_output=True, text=True)
+    b = subprocess.run([f"{root}/harness/actlog/build-blood.sh"], env=env, capture_output=True, text=True)
     if b.returncode:
         print(f"{name}: DOES NOT BUILD\n{b.stdout[-1500:]}{b.stderr[-1500:]}", flush=True)
         bad = 1
         continue
     env.setdefault("VA_PERCENT", "25" if test == "many_records" else "5")
     r = subprocess.run(["cargo", "test", "--offline", "--profile", "diff", "--test", tests, test, "--", "--exact", "--nocapture"],
-                       cwd=f"{root}/harness-actlog", env=env, capture_output=True, text=True)
+                       cwd=f"{root}/harness/actlog", env=env, capture_output=True, text=True)
     m = re.search(r"cases=(\d+) compared=(\d+) mismatches=(\d+)", r.stdout)
     caught = r.returncode != 0 and m and int(m[3]) > 0
     bad |= not caught

@@ -1,6 +1,6 @@
 // The seam (../../seam/totp.h): the operations of `totp` as C functions.
 // The glue between the port (totp.blood) and whatever calls it; the Rust
-// side's twin is harness-totp/src/seam_c.rs.
+// side's twin is harness/totp/src/seam_c.rs.
 namespace totp.seam
 
 const NONE: i32 = -1

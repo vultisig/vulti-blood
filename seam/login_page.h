@@ -1,7 +1,7 @@
 /* The seam for vulti-core's `login_page` module.
  *
  * Both sides export exactly these symbols: the Rust reference
- * (harness-login_page/src/seam_c.rs) and the Blood port
+ * (harness/login_page/src/seam_c.rs) and the Blood port
  * (blood/login_page). See PORTING.md, "The seam", for the common rules.
  *
  * Inputs: each is plain UTF-8, a pointer and a length, not terminated. An

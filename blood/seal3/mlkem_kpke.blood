@@ -1,4 +1,4 @@
-// A COPY of blood/mlkem/kpke.blood (harness-seal3/sync-copies.sh): edit there.
+// A COPY of blood/mlkem/kpke.blood (harness/seal3/sync-copies.sh): edit there.
 // K-PKE (FIPS 203 section 5): the public-key encryption scheme inside ML-KEM.
 // Lengths are checked by the callers in mlkem.blood.
 namespace seal3.mlkem

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The differential tests over the cores, and the fixture tests.
 
-    cd harness-vault3 && CARGO_TARGET_DIR=<dir> python3 -I tools/run.py [seed or -] [percent] [jobs]
+    cd harness/vault3 && CARGO_TARGET_DIR=<dir> python3 -I tools/run.py [seed or -] [percent] [jobs]
 
 Builds the tests, runs each differential test in slices (VK3_SPLIT: a case
 depends on the seed and its number only), adds the slices up and fails if a

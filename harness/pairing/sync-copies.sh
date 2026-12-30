@@ -12,16 +12,16 @@
 #   blood/mldsa, all but package, seam, tests    -> pqid_mldsa_*.blood  pairing.pqid.mldsa
 #   blood/mlkem, all but package, seam, tests    -> mlkem_*.blood   pairing.mlkem
 #
-#   harness-pairing/sync-copies.sh           write the copies
-#   harness-pairing/sync-copies.sh --check   say which differ, and fail
+#   harness/pairing/sync-copies.sh           write the copies
+#   harness/pairing/sync-copies.sh --check   say which differ, and fail
 set -eu
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 check=${1:-}
 bad=0
 copy() {
     # $1 source, $2 copy, then sed arguments
     src=$1; dst=blood/pairing/$2; shift 2
-    { echo "// A COPY of $src (harness-pairing/sync-copies.sh): edit there."
+    { echo "// A COPY of $src (harness/pairing/sync-copies.sh): edit there."
       sed "$@" "$src"; } > "$dst.new"
     if [ "$check" = --check ]; then
         cmp -s "$dst.new" "$dst" || { echo "sync-copies: $dst is not a copy of $src" >&2; bad=1; }

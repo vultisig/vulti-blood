@@ -2,10 +2,10 @@
 """Runs `secrets taint` (src/main.rs) under valgrind's memcheck for every
 operation, the secrets marked undefined, and lists each place where a branch
 or an address depended on one: function, offset in it, the instruction, and
-its callers. From harness-shares/tools/taint.py; this one also reads the
+its callers. From harness/shares/tools/taint.py; this one also reads the
 instruction out of the program and knows no operation names.
 
-    python3 -I harness-ct/tools/taint.py <binary> [blood|rust|both] [operations...]"""
+    python3 -I harness/ct/tools/taint.py <binary> [blood|rust|both] [operations...]"""
 import bisect, collections, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 

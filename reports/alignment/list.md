@@ -1,7 +1,7 @@
 # The vault list: one rule, in the Rust core
 
 2026-12-25. Branch `align-list` from `6bf6508e0c89b8612d4f04b6509dc084c312478d` (tip of `align-sites`), not pushed. The rule is
-`crates/vulti-core/src/list_model.rs`, exported by `crates/vulti-ffi/src/list_model.rs`; the comparison is `harness-list-rust/` here.
+`crates/vulti-core/src/list_model.rs`, exported by `crates/vulti-ffi/src/list_model.rs`; the comparison is `harness/list-rust/` here.
 
 ## State
 

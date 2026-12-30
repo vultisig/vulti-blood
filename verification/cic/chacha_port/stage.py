@@ -22,7 +22,7 @@ AEAD_SHA = "10cd79432192d1c0f4e1a0fef9527696cc039165d729fb41b3f4f4f354c2dc35"
 upstream = Path(os.environ.get("VULTI_RUST") or sys.exit("Set VULTI_RUST to a clone of github.com/vultisig/vulti that holds 3f6bfc16"))
 reference_lock = subprocess.check_output(
     ["git", "-C", upstream, "show", f"{PIN}:Cargo.lock"], text=True)
-for lockfile in (reference_lock, (root / "harness-xchacha/Cargo.lock").read_text()):
+for lockfile in (reference_lock, (root / "harness/xchacha/Cargo.lock").read_text()):
     entry = lockfile.split('name = "chacha20"\nversion = "0.9.1"')[1].split("[[package]]")[0]
     aead = lockfile.split('name = "chacha20poly1305"\nversion = "0.10.1"')[1].split("[[package]]")[0]
     if CHECKSUM not in entry or AEAD_SHA not in aead:
@@ -38,7 +38,7 @@ if archive is None:
 lock = (root / "Cargo.lock").read_text().split('name = "chacha20"\nversion = "0.9.1"')[1].split("[[package]]")[0]
 if f'checksum = "{CHECKSUM}"' not in lock:
     raise ValueError("Cargo.lock no longer pins this archive")
-if 'chacha20 = "=0.9.1"' not in (root / "harness-xchacha/Cargo.toml").read_text():
+if 'chacha20 = "=0.9.1"' not in (root / "harness/xchacha/Cargo.toml").read_text():
     raise ValueError("Harness reference version changed")
 with tarfile.open(archive, "r:gz") as src:
     rust = src.extractfile(f"{crate}/src/xchacha.rs").read().decode()

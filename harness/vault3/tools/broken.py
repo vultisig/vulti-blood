@@ -3,13 +3,13 @@
 one change, builds it, and runs Blood's own tests, 5% of every differential
 and the fixtures on it.
 
-    python3 -I harness-vault3/tools/broken.py <scratch folder> [<k>/<n>] [names...]   the copies whose number is k mod n
+    python3 -I harness/vault3/tools/broken.py <scratch folder> [<k>/<n>] [names...]   the copies whose number is k mod n
 
 `intact` must pass; every other must be caught. Exit 1 if not."""
 import os, re, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROOT = os.path.dirname(HERE)
+ROOT = os.path.dirname(os.path.dirname(HERE))
 V, S3 = "vault3.blood", "seal3.blood"
 BROKEN = [
     ("intact", "nothing (control)", []),

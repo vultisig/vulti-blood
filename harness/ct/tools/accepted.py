@@ -4,7 +4,7 @@ the accepted ones. A line of the accepted list: branch or address, function,
 and in how many places in the four builds. The number must be the same, not
 only no higher: changed code may lose places and gain a leak (seen with a
 branch on a kept half-byte put into ML-DSA's `eta_block`: 3 places for 10).
-    python3 -I harness-ct/tools/accepted.py <list> <work>/<port> [--accept]"""
+    python3 -I harness/ct/tools/accepted.py <list> <work>/<port> [--accept]"""
 import collections, os, re, sys
 path, work = sys.argv[1:3]
 BUILDS = ["default", "x86-64", "clang", "clang-x86-64"]

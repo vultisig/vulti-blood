@@ -1,4 +1,4 @@
-// A COPY of blood/seal3/seal3.blood (harness-sync/sync-copies.sh): edit the source.
+// A COPY of blood/seal3/seal3.blood (harness/sync/sync-copies.sh): edit the source.
 // EXPERIMENT, not shipped (reports/crypto/seal3.md).
 //
 // vulti-core's seal3.rs: hybrid public-key sealing, P-384 ECDH + ML-KEM-768,

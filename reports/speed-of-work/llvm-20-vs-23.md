@@ -202,7 +202,7 @@ The core for arm64, the debug app, the std stores and the frame benchmark were b
   `pqid.mldsa.eta_block` 13 to 17. `encode_bits` was read: its loop is unrolled by four and the new jumps compare counters and
   lengths. The others were **not** read. This is a count; what a jump depends on is the constant-time reading's to say, and that
   reading is of the machine code of one LLVM: on 23 it has to be made again, with the proofs.
-- `checks/miscompile/arm64_code.sh`, `harness-ct` (valgrind) and the differential runs against the Rust were not run.
+- `checks/miscompile/arm64_code.sh`, `harness/ct` (valgrind) and the differential runs against the Rust were not run.
 
 ## By the coordinator's rule
 

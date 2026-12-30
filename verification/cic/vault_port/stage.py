@@ -6,7 +6,7 @@ root, group = Path(sys.argv[1]), sys.argv[2]
 here = Path(__file__).resolve().parent
 rev = '3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8'
 repo = Path(os.environ.get("VULTI_RUST") or sys.exit("Set VULTI_RUST to a clone of github.com/vultisig/vulti that holds 3f6bfc16"))
-if not re.search('^vulti-core = .*rev = "'+rev+'"', (root/'harness-emergency/Cargo.toml').read_text(), re.M):
+if not re.search('^vulti-core = .*rev = "'+rev+'"', (root/'harness/emergency/Cargo.toml').read_text(), re.M):
     raise ValueError("review emergency harness pin")
 source = {}
 for row in (here/'sources.sha256').read_text().splitlines():

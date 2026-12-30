@@ -1,6 +1,6 @@
 // The seam (../../seam/behind.h): the operations of `behind` as C
 // functions. The glue between the port (behind.blood, lib.blood) and
-// whatever calls it; the Rust side's twin is harness-behind/src/lib.rs
+// whatever calls it; the Rust side's twin is harness/behind/src/lib.rs
 // and seam_c.rs.
 namespace behind.seam
 

@@ -5,7 +5,7 @@ edition = "2021"
 publish = false
 
 [dependencies]
-vb-kit = { path = "../../harness-kit" }
+vb-kit = { path = "../../harness/kit" }
 vc-crypto = { path = "..", features = ["test-mode"] }
 rand_core = "=0.10.1"
 getrandom = "=0.4.3"

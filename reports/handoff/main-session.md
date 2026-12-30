@@ -60,7 +60,7 @@ and their `-delete` twins: all contained in `integrate-hardening` /
 
 ### Agent tools in the core (`align-agent`) — the most important open item
 Report: `reports/alignment/agent-tools.md` (threat model, suite table,
-"State at hand-off"). Harness: `harness-agent-tools/`.
+"State at hand-off"). Harness: `harness/agent-tools/`.
 
 - `align-agent` `5438597`: complete, **not fully verified**, fails clippy on
   one test helper's name. `align-agent-wip` `9cd3328` = that plus the
@@ -96,7 +96,7 @@ Report: `reports/alignment/agent-tools.md` (threat model, suite table,
   ten translations are machine-made; nobody has seen it on a screen.
 
 ### Small rules (`align-rules`)
-Report: `reports/alignment/rules.md`. Harness: `harness-rules/`.
+Report: `reports/alignment/rules.md`. Harness: `harness/rules/`.
 See the table at the end of this file for tips and what each commit holds.
 
 ### Relay and helper fixes (`harden-mcp-hang`)
@@ -112,10 +112,10 @@ than 64 KiB on an oversized line comes back as `null`.
   against the originals at `3f6bfc16`. Following `harden-mcp-hang`: see the
   table at the end.
 - Desktop agent's 20 tools: `reports/archive/early/helpers-2-agent-tools.md`,
-  `harness-agent-blood/`. 0 mismatches over 500,000 sessions against the
+  `harness/agent-blood/`. 0 mismatches over 500,000 sessions against the
   core at `7d46538`. Does not yet have the lost-edit fix of `6c6d2f9`.
 - `vulti-agent` program: `reports/archive/early/helpers-2-agent-program.md`,
-  `blood/helpers/agent_net`, `harness-agent-net/`. Runs start to exit; mDNS
+  `blood/helpers/agent_net`, `harness/agent-net/`. Runs start to exit; mDNS
   is a stand-in, tailcat and iroh not done, tool replies follow `336499a`.
   Linux programs link but were never run.
 - Judgement so far: Vulti's own Rust `vulti-relay` already does both relay
@@ -191,7 +191,7 @@ than 64 KiB on an oversized line comes back as `null`.
 - Timings in the 2026-12-25 reports were taken at load 40–160: comparison
   only.
 - Blood toolchain 0.0.22 is needed for anything under `blood/`; see
-  `harness-helpers/build.sh` for how it is invoked.
+  `harness/helpers/build.sh` for how it is invoked.
 
 ## Suggested order
 1. Verify and land `align-agent` (above), then merge `align-rules` and
@@ -215,7 +215,7 @@ than 64 KiB on an oversized line comes back as `null`.
 - WIP commits: compared with old Swift and Kotlin, 200,000 cases for each
   of 7 groups; typechecks and two desktop classes passed. Not run:
   workspace tests, clippy, full desktop, engine-test, Apple harness.
-- No deletion branch yet: `harness-rules/tools/del.py` makes the edits; the
+- No deletion branch yet: `harness/rules/tools/del.py` makes the edits; the
   result was never compiled. Scripts there hold Mac paths.
 - Skipped on purpose: random-character passwords (cryptographer first),
   "can this item be saved" (slower through the core), item dates (locale).
@@ -225,7 +225,7 @@ than 64 KiB on an oversized line comes back as `null`.
   guess): `reports/alignment/rules.md`.
 
 ### Blood `vulti-mcp` — follows the fixed Swift
-`harness-helpers/APPS_COMMIT` = `22917303f5acb2bb9fd9b4b8d6efc51caa32b197`
+`harness/helpers/APPS_COMMIT` = `22917303f5acb2bb9fd9b4b8d6efc51caa32b197`
 (an ancestor of `harden-mcp-hang`). The new unmodified `HelpersTest.swift`
 passes 14 of 14 on the Blood programs; 0 mismatches in every comparison.
 The update runs were small (12 and 6 sessions): rerun `mcp update 150 82`
@@ -296,7 +296,7 @@ Android SDK 36, `jna-5.17.0.jar` (CI's checksum). Suites: `cloud/suite.sh`.
 ### Needs a Mac (running list)
 - `6505d9a` and `adb9b1e`: `apple.sh` on and off (six typechecks, harness on a copy); `real.sh` on and off (unmodified harness; switch on never run; `net-lab` and `whole` never finished off). Commands: `reports/alignment/agent-tools.md`, "How to run".
 - `8261e5a`: `mcp-hang-tools/build.sh`, `pair.py 11`, the memory scan of the final Swift helper, `mcp update 25 23`.
-- Blood `vulti-mcp`: `mcp update 150 82`, `mcp swap 60 92`, `relay_wipe ssh`, the `agents` part of `harness-helpers/build.sh`.
+- Blood `vulti-mcp`: `mcp update 150 82`, `mcp swap 60 92`, `relay_wipe ssh`, the `agents` part of `harness/helpers/build.sh`.
 - `protocol_wipes` on a Mac in DEBUG as well as release, to compare with the Linux failures.
 - Every Blood port: the arm64 machine code after today's changes.
 
@@ -403,7 +403,7 @@ Passkey reverted its register speed-up (residue 24 bytes against 16): register 3
 seal 15 -> 0, passkey assert 3 -> 0, vault3 deep key 2 -> 0; cost +3 to +6% on big calls; callers must
 be marked; traps and heap not covered; not on arm64. Independent check on passkey assigned
 (`reports/crypto/passkey-scrub.md` when it lands). Ports stay on stock 0.0.22 until the owner decides.
-secret-lint does not see the select-to-branch case; `harness-ct/tools/branch_budget.py` does.
+secret-lint does not see the select-to-branch case; `harness/ct/tools/branch_budget.py` does.
 
 **Needs a Mac, added since 09:52:** Apple harness + six typechecks on/off at `harden-sync-tie`,
 `harden-passkey-rpid`, `align-rules-delete` (Swift never compiled) and, when it exists,
@@ -495,7 +495,7 @@ made as patches (`cloud/locked-code.md`).
 
 **Blood:** `blood/shares` FINAL on main 3743bdb (seed 1 full 4,856,051, seed 2 25% 1,175,006, 0
 mismatches; 14/14 broken; every operation 0.07-0.88 of Rust with changing inputs, b24e227); coordinator's
-`harness-shares/sync-copies.sh --check` exit 0. Dependants released for the final resync: vault, sshroot,
+`harness/shares/sync-copies.sh --check` exit 0. Dependants released for the final resync: vault, sshroot,
 totp, emergency, actlog, seal3, vault3, sync, pairing; unlock and cosign by the sharing session.
 p384 final at 06de23b (signed-windows patch refused). seal3 30ac985 and vault3 38725f5 at 0.50-0.73.
 mldsa: eta sampling taken, keygen 0.69. Fork: `vulti/all` merges seven branches; scrub clears zmm16-31.
@@ -577,7 +577,7 @@ session's own unless marked "coordinator".
   closing status `reports/fork/cloud-status.md`; the compiler's own suite
   on that tip is still running. "gets no secret" mark: listed, not built.
 - arm64 under qemu: running, 0 mismatches so far; unwinder is a stub.
-- Root workspace was broken by harness-nonce-residue from 5452d5b to
+- Root workspace was broken by harness/nonce-residue from 5452d5b to
   88aa56f (coordinator's fix: added to `exclude`).
 
 **Rust nonce residue** (`reports/crypto/rust-nonce-residue.md`, 5452d5b):
@@ -725,7 +725,7 @@ Drafts not posted: 11 (iOS trust, waits for a simulator run), 12
 **Needs a Mac, added**
 - Attempt 2 of the first build; the direct-path tailcat build; a run
   between two real networks.
-- `harness-nonce-residue/core` re-run (section 8); the Blood passkey
+- `harness/nonce-residue/core` re-run (section 8); the Blood passkey
   residue scan on arm64.
 - iOS: `checks/net/tls/roots-probe/run.sh` in a simulator; `judge-mac.sh`;
   `ChainJudge.swift` compiled.

@@ -1,4 +1,4 @@
-// A COPY of blood/shares/json.blood (harness-sync/sync-copies.sh): edit the source.
+// A COPY of blood/shares/json.blood (harness/sync/sync-copies.sh): edit the source.
 // EXPERIMENT, not shipped (reports/crypto/sharing.md).
 //
 // What the JSON forms of group.rs's and sharing.rs's types share: hex both

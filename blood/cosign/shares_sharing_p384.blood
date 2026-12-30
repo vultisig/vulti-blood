@@ -1,9 +1,9 @@
-// A COPY of blood/shares/sharing_p384.blood (harness-cosign/sync-copies.sh): edit there.
+// A COPY of blood/shares/sharing_p384.blood (harness/cosign/sync-copies.sh): edit there.
 // EXPERIMENT, not shipped (reports/crypto/sharing.md).
 //
 // vulti-core's sharing.rs: distributed key generation and resharing for the
 // threshold vault key. THE SOURCE is sharing_p384.blood; the copies for
-// P-256 and Ed25519 are made by harness-shares/sync-copies.sh (in Rust it is
+// P-256 and Ed25519 are made by harness/shares/sync-copies.sh (in Rust it is
 // one file, generic over the curve).
 //
 // Both are built from one step, a DEALING: a device picks a polynomial of

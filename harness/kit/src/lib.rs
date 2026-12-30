@@ -41,7 +41,8 @@ pub const VB_TOO_SMALL: i32 = -2;
 pub fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
-        .expect("harness-kit is one folder below the root")
+        .and_then(Path::parent)
+        .expect("harness/kit is two folders below the root")
         .to_path_buf()
 }
 
@@ -349,7 +350,7 @@ impl Lib {
 // ------------------------------------------------------------ wipe checks
 
 /// Builds a module's memory check, a C program that loads the Blood library
-/// itself and looks through its own memory (`harness-kit/wipe/vb_scan.h` is
+/// itself and looks through its own memory (`harness/kit/wipe/vb_scan.h` is
 /// on its include path). Gives the program and the library's path, which
 /// honours `VB_BLOOD_LIB_M` as [`Lib::path`] does. Never `None`
 /// ([`Lib::load_or_skip`]). `args` are the compiler's further arguments: more
@@ -362,7 +363,7 @@ pub fn wipe_program(module: &str, source: &Path, args: &[&std::ffi::OsStr], out:
         // vb_scan.h's Linux side needs what glibc keeps behind it.
         .args(if cfg!(target_os = "linux") { &["-D_GNU_SOURCE"][..] } else { &[] })
         .arg("-I")
-        .arg(repo_root().join("harness-kit/wipe"))
+        .arg(repo_root().join("harness/kit/wipe"))
         .arg("-o")
         .arg(&program)
         .arg(source)
@@ -378,7 +379,7 @@ pub fn wipe_program(module: &str, source: &Path, args: &[&std::ffi::OsStr], out:
 pub struct EscapedCall<'a> {
     /// The function's symbol, `vb_m_op`.
     pub symbol: &'a str,
-    /// What it takes: one of `harness-kit/wipe/escaped.c`'s `shape`s.
+    /// What it takes: one of `harness/kit/wipe/escaped.c`'s `shape`s.
     pub shape: &'a str,
     /// The JSON; each `@` stands for the secret.
     pub json: &'a str,
@@ -387,7 +388,7 @@ pub struct EscapedCall<'a> {
     pub answers: bool,
 }
 
-/// The escapes `harness-kit/wipe/escaped.c` writes a secret with: each kind
+/// The escapes `harness/kit/wipe/escaped.c` writes a secret with: each kind
 /// JSON has, a surrogate pair, every letter as `\uXXXX`, and a quote after each
 /// (so that what is written again is longer than it was).
 pub const ESCAPES: [&str; 14] = [
@@ -403,7 +404,7 @@ pub const ESCAPES: [&str; 14] = [
 /// Panics when a call traps, gives no result where it `answers`, or when a copy left on purpose is not
 /// found (for each escape and length, so that a clean result means something).
 pub fn escaped_leaks(module: &str, calls: &[EscapedCall], out: &Path) -> Option<Vec<String>> {
-    let (program, lib) = wipe_program(module, &repo_root().join("harness-kit/wipe/escaped.c"), &[], out)?;
+    let (program, lib) = wipe_program(module, &repo_root().join("harness/kit/wipe/escaped.c"), &[], out)?;
     let run = |c: &EscapedCall, escape: &str, letters: &str, what: &str| -> [i64; 3] {
         let ran = std::process::Command::new(&program)
             .arg(&lib)
@@ -832,7 +833,7 @@ impl<'a> Reader<'a> {
 // -------------------------------------------------------------- generator
 
 /// splitmix64: the same values on every run and every machine, so a
-/// vectors file is stable. (The algorithm of `harness/src/gen.rs`.)
+/// vectors file is stable. (The algorithm of `harness/usage/src/gen.rs`.)
 #[derive(Clone, Debug)]
 pub struct Rng(pub u64);
 

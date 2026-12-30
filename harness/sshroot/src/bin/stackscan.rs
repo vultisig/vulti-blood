@@ -105,7 +105,7 @@ fn main() {
     if args == ["list"] {
         return println!("commit sign_share cosign");
     }
-    // `<op>`, or `taint blood <op>` as harness-ct/tools/taint.py asks (ct-check.sh).
+    // `<op>`, or `taint blood <op>` as harness/ct/tools/taint.py asks (ct-check.sh).
     if let Some(op) = args.last() {
         return taint(op, a, b, &key_id, &data, &blob, &parts, &ca, ra, rb);
     }

@@ -1,7 +1,7 @@
 //! Items, IDs and Wi-Fi codes read from a photo, and the gallery's pictures.
 //!
 //! The generators of zones, barcodes, printed text and Wi-Fi codes are those of
-//! harness-idscan and harness-item; the fixed inputs for IDs are the vectors'
+//! harness/idscan and harness/item; the fixed inputs for IDs are the vectors'
 //! of idscan, answered here anew by vulti-ffi.
 
 use crate::common::*;
@@ -47,7 +47,7 @@ fn zone_case(lines: &[String], at: i64) {
     case("id_from_text", &[&F::default().texts(lines).0], &[now], found.map(|i| F::default().item(&i).0));
 }
 
-// ------------------------------------------- harness-idscan's generators
+// ------------------------------------------- harness/idscan's generators
 
 trait More {
     fn range(&mut self, lo: u64, hi: u64) -> u64;
