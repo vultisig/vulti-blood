@@ -1,0 +1,42 @@
+harness-passkey on the Blood 0.0.27 fork: stored results
+date: 2026-12-30 UTC
+compiler: fork commit 907a23072 (vultisig/blood, branch vulti/all-0.0.27); blood 0.0.27 (#df019716, store vintage #b6a0044a)
+  as the build script printed it: blood: /home/user/w/tc/blood, blood 0.0.27 (#df019716, store vintage #b6a0044a)
+machine: Linux x86-64 (4 cores, 15 GB, shared with another job; no timings kept)
+
+commands (each after '. /home/user/w/env.sh'; CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2 set, which changes no result):
+  sh harness-passkey/build-blood.sh     # its sync-copies.sh --check and scripts/check-clones.py passed
+  (cd harness-passkey && cargo test --release --locked -- --nocapture)   # reference: vultisig/vulti at 3f6bfc16
+  (cd blood/passkey && blood test && blood test --release)
+
+build: build rc=0
+built libraries (sha256 first 16 hex, bytes, path):
+  f835aa80f26f6830 654592 target/m-passkey/blood/dylib/libvpk_passkey.dylib
+  95043ee7a3203ac0 2633016 target/m-passkey/blood/libvpk_passkey.a
+
+Rust tests, cargo test --release --locked -- --nocapture (cargo rc=0):
+  tests/differential.rs: test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/known.rs: test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  (8 more binaries with 0 tests: ok)
+counts printed:
+  cbor: 20000 cases from 0 (seed 0x56504b2d70617315), 23000 comparisons, 0 refusals among them, 0 mismatches
+  creations: 50000 cases from 0 (seed 0x56504b2d70617362), 381408 comparisons, 2656 refusals among them, 0 mismatches
+  lists: 20000 cases from 0 (seed 0x56504b2d70617337), 60000 comparisons, 0 refusals among them, 0 mismatches
+  malformed: 100000 cases from 0 (seed 0x56504b2d70617340), 216907 comparisons, 128770 refusals among them, 0 mismatches
+  passed over: 200000 cases from 0 (seed 0x56504b2d70617304), 400000 comparisons, 149935 refusals among them, 0 mismatches
+  texts: 60000 cases from 0 (seed 0x56504b2d70617326), 60000 comparisons, 21528 refusals among them, 0 mismatches
+  ties: 20000 cases from 0 (seed 0x56504b2d706173fb), 40000 comparisons, 0 refusals among them, 0 mismatches
+  assertions: 50000 cases from 0 (seed 0x56504b2d70617351), 250000 comparisons, 0 refusals among them, 0 mismatches
+
+Blood tests (blood/passkey):
+  blood test:           ok listed=0 picked=22 executed=22 passed=22 failed=0 skipped=0 refused=0 (btdev rc=0)
+  blood test --release: ok listed=0 picked=22 executed=22 passed=22 failed=0 skipped=0 refused=0 (btrel rc=0)
+
+Sum (default seed): creations 381,408 + assertions 250,000 + malformed 216,907 + passed over 400,000 + lists 60,000
+  + ties 40,000 + texts 60,000 + cbor 23,000 = 1,431,315 comparisons, 0 mismatches. Known answers 2 of 2.
+0.0.22 (reports/crypto/passkey.md): default seed 1,431,315 with the same eight per-test figures, 0 mismatches;
+  known 2 of 2; Blood tests 22 of 22. Here: same in every figure.
+  Not run here: the report's second seed (VPK_SEED=20261225; 1,431,094 comparisons there).
+  The library's SHA-256 is of this compiler's output and is not expected to equal 0.0.22's.
+
+raw logs: /home/user/w/out/harness/passkey/ (not in the repository)

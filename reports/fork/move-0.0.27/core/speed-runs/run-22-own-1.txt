@@ -1,0 +1,93 @@
+| Call | Rust µs | Blood µs | Blood / Rust |
+|---|--:|--:|--:|
+| totpCode | 0.46 | 0.42 | 0.90 |
+| parseOtpauth | 0.59 | 0.64 | 1.08 |
+| generatePassword | 1.54 | 0.57 | 0.37 |
+| passwordHealth, 1,000 logins | 43251.22 | 21887.47 | 0.51 |
+| loginsCsv, 1,000 logins | 1993.04 | 1930.67 | 0.97 |
+| newLogin | 0.93 | 1.70 | 1.82 |
+| totpFromSecret | 0.20 | 0.22 | 1.09 |
+| normalizeVaultName | 0.10 | 0.08 | 0.79 |
+| siteLabels | 0.29 | 0.29 | 0.99 |
+| sealFile, 1 MB | 3040.58 | 1885.47 | 0.62 |
+| openFile, 1 MB | 2298.10 | 1801.94 | 0.78 |
+| planPasswordImport, 1,000 rows | 3059.48 | 3446.56 | 1.13 |
+| a device's part of a setup: new, dealing, 3 shares | 2743.84 | 435.83 | 0.16 |
+| SetupSession.finalize | 28003.44 | 2318.60 | 0.08 |
+| createVaultUnlocked | 1545.91 | 658.30 | 0.43 |
+| KeyShare.fromBytes | 175.84 | 184.51 | 1.05 |
+| Vault.fromBytes | 3.29 | 1.85 | 0.56 |
+| KeyShare.partialUnlock | 2566.53 | 788.11 | 0.31 |
+| Vault.unlock | 9526.64 | 3360.30 | 0.35 |
+| Vault.sealEntry | 1109.72 | 471.37 | 0.42 |
+| Vault.unlock and the first reconcile, 1000 logins | 1176752.95 | 160453.44 | 0.14 |
+| reconcile again, nothing new, 1000 logins | 29409.70 | 9872.43 | 0.34 |
+| lock: the end of a session that has read 1000 logins | 909.20 | 547.94 | 0.60 |
+| VaultLog.fromBytes, 1000 logins | 2345.33 | 1632.84 | 0.70 |
+| VaultLog.toBytes, 1000 logins | 3001.88 | 1110.60 | 0.37 |
+| VaultLog.summary, 1000 logins | 288.93 | 105.17 | 0.36 |
+| VaultLog.sketch, 1000 logins | 544.38 | 454.77 | 0.84 |
+| VaultLog.fingerprint, 1000 logins | 140.50 | 113.84 | 0.81 |
+| VaultLog.deltaPartsFor a new device, 1000 logins | 4343.89 | 1567.98 | 0.36 |
+| VaultLog.apply to an empty log, 1000 logins | 38926.95 | 8769.92 | 0.23 |
+<!-- 1000 logins: the log is 3025956 bytes, the slot's JSON 4038704 -->
+| one save: UnlockedVault.sealEntry, 1000 logins | 1151.96 | 506.21 | 0.44 |
+| one save: reconcile with one login changed, 1000 logins | 54993.67 | 22546.67 | 0.41 |
+| one save: VaultSlot.open, 1000 logins | 7538.52 | 5199.01 | 0.69 |
+| one save: VaultSlot.seal, 1000 logins | 8136.52 | 5312.32 | 0.65 |
+| one save: entryIndex of the new list, 1000 logins | 2341.51 | 1375.01 | 0.59 |
+| one save, all of it, 1000 logins | 70407.91 | 33162.23 | 0.47 |
+| EntryIndex.init, 1000 logins | 4097.10 | 2727.19 | 0.67 |
+| EntryIndex.view, by name, 1000 logins | 39.41 | 21.68 | 0.55 |
+| EntryIndex.view, by date, 1000 logins | 34.53 | 23.83 | 0.69 |
+| EntryIndex.view, a search, 1000 logins | 12.67 | 7.32 | 0.58 |
+| EntryIndex.view, "a" typed, 1000 logins | 77.79 | 26.86 | 0.35 |
+| EntryIndex.view, "mail" typed, 1000 logins | 51.23 | 22.32 | 0.44 |
+| EntryIndex.view, "amber" typed, 1000 logins | 24.90 | 9.59 | 0.39 |
+| lock: the end of an EntryIndex, 1000 logins | 233.82 | 36.62 | 0.16 |
+| open one letter: a view and siteLabels of its 51 rows, 1000 logins | 57.91 | 36.39 | 0.63 |
+| QuickStore.rebuildWith, no memo yet, 1000 logins | 67816.28 | 55470.03 | 0.82 |
+| QuickStore.rebuildWith, a memo of all, 1000 logins | 67329.26 | 13187.66 | 0.20 |
+| QuickStore.get, 1000 logins | 534.91 | 49.89 | 0.09 |
+| QuickStore.find, 1000 logins | 514.13 | 45.18 | 0.09 |
+| QuickStore.toBytes, 1000 logins | 1146.27 | 566.56 | 0.49 |
+| lock: QuickKeyMemo.clear, 1000 logins | 83.20 | 8.20 | 0.10 |
+| Vault.unlock and the first reconcile, 10000 logins | 11912624.46 | 1563260.47 | 0.13 |
+| reconcile again, nothing new, 10000 logins | 381599.17 | 181535.48 | 0.48 |
+| lock: the end of a session that has read 10000 logins | 16289.04 | 6933.91 | 0.43 |
+| VaultLog.fromBytes, 10000 logins | 24530.57 | 21717.20 | 0.89 |
+| VaultLog.toBytes, 10000 logins | 40930.32 | 20784.88 | 0.51 |
+| VaultLog.summary, 10000 logins | 5963.38 | 2258.87 | 0.38 |
+| VaultLog.sketch, 10000 logins | 10313.78 | 6420.66 | 0.62 |
+| VaultLog.fingerprint, 10000 logins | 3785.69 | 1659.77 | 0.44 |
+| VaultLog.deltaPartsFor a new device, 10000 logins | 55716.83 | 35107.15 | 0.63 |
+| VaultLog.apply to an empty log, 10000 logins | 363162.32 | 85982.35 | 0.24 |
+<!-- 10000 logins: the log is 30323448 bytes, the slot's JSON 40435360 -->
+| one save: UnlockedVault.sealEntry, 10000 logins | 1383.74 | 709.12 | 0.51 |
+| one save: reconcile with one login changed, 10000 logins | 372026.18 | 175766.74 | 0.47 |
+| one save: VaultSlot.open, 10000 logins | 92904.69 | 47849.72 | 0.52 |
+| one save: VaultSlot.seal, 10000 logins | 115497.72 | 53285.12 | 0.46 |
+| one save: entryIndex of the new list, 10000 logins | 49047.99 | 15540.50 | 0.32 |
+| one save, all of it, 10000 logins | 715907.08 | 389997.24 | 0.54 |
+| EntryIndex.init, 10000 logins | 155322.96 | 85192.04 | 0.55 |
+| EntryIndex.view, by name, 10000 logins | 3386.79 | 1779.41 | 0.53 |
+| EntryIndex.view, by date, 10000 logins | 2631.31 | 1111.13 | 0.42 |
+| EntryIndex.view, a search, 10000 logins | 881.46 | 298.69 | 0.34 |
+| EntryIndex.view, "a" typed, 10000 logins | 2814.56 | 1098.25 | 0.39 |
+| EntryIndex.view, "mail" typed, 10000 logins | 975.89 | 398.76 | 0.41 |
+| EntryIndex.view, "amber" typed, 10000 logins | 545.18 | 112.96 | 0.21 |
+| lock: the end of an EntryIndex, 10000 logins | 6245.20 | 449.70 | 0.07 |
+| open one letter: a view and siteLabels of its 634 rows, 10000 logins | 3636.39 | 2221.92 | 0.61 |
+| QuickStore.rebuildWith, no memo yet, 10000 logins | 740652.77 | 661066.97 | 0.89 |
+| QuickStore.rebuildWith, a memo of all, 10000 logins | 965914.68 | 213408.97 | 0.22 |
+| QuickStore.get, 10000 logins | 15444.82 | 100.63 | 0.01 |
+| QuickStore.find, 10000 logins | 16769.60 | 88.42 | 0.01 |
+| QuickStore.toBytes, 10000 logins | 33471.76 | 22054.96 | 0.66 |
+| lock: QuickKeyMemo.clear, 10000 logins | 2063.49 | 105.52 | 0.05 |
+| a session of two devices, both sides | 9188.28 | 4619.52 | 0.50 |
+| SecureSession.seal and open, 900 KB | 2840.01 | 2247.18 | 0.79 |
+| an SSH signature by two devices: sign, cosign, finish | 4937.44 | 2531.34 | 0.51 |
+| sealEmergencyKey | 226459.21 | 187141.54 | 0.83 |
+| emergencyGalleryPicture, 1024 x 1024 | 528897.83 | 575958.99 | 1.09 |
+| HiddenPicture.hide, 1024 x 1024 | 19225313.86 | 18837189.09 | 0.98 |
+| EmergencyKey.fromPicture | 811592.59 | 845865.37 | 1.04 |
