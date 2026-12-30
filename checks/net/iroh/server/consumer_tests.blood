@@ -233,3 +233,53 @@ test "open app errors survive a truncated peer frame and a fresh worker generati
         assert hub.close()
     }
 }
+
+/// Validate the same calls used by the Inbox after an unanswered dial.
+/// Language and platform changes must not postpone the scheduled retry.
+test "open app errors show timed-out dials in each Inbox language without changing the retry" {
+    provide { std.sys.Host } {
+        let pack = std.sys.Fs.read("words.pack")?
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 1, per_stream: 16, total: 16, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let b = iroh_node.app_open()
+            defer iroh_node.app_close(b)
+            let .Some(g) = SyncGuest.open(hub, b, 1, 2, 1, false, 0) else { assert false; return }
+            defer g.close()
+            assert g.update(1, [1u8], 0)
+            let .Some(first) = g.poll(0, false) else { assert false; return }
+            let inbox = app.tries.Tries {}
+            assert g.tried(1) == "trying" && inbox.note(1, [1u8], .Trying, 0)
+            let en = app.words.Words.english()
+            assert inbox.all[0].line(en) == "Connecting…" && app.tries.hint(inbox.all, false, en).is_empty()
+            g.tick(9999)
+            assert g.current(first) && g.tried(1) == "trying"
+            g.tick(10_000)
+            assert !g.current(first) && g.tried(1) == "no answer"
+            assert inbox.note(1, [1u8], .NoAnswer, 10_000)
+            inbox.all[0].said = "10:24"
+            assert g.wait_ns(10_000_000_000, false, 60_000_000_000) == 50_000_000_000
+            for language in app.words.LANGUAGES {
+                let .Some(w) = app.words.Words.read(language, pack) else { assert false; return }
+                for os in [app.os.Os.Mac, .Ios, .Android, .Linux, .Windows] {
+                    w.os = os
+                    let line = inbox.all[0].line(w)
+                    let hint = app.tries.hint(inbox.all, false, w)
+                    assert line == w.with("No answer, {0}", ["10:24"]) && line.contains("10:24")
+                    assert hint == w.t("Open Vulti on the other device.") && !hint.is_empty()
+                    if language != "en" { assert line != inbox.all[0].line(en) && hint != app.tries.hint(inbox.all, false, en) }
+                    assert !inbox.note(1, [1u8], .NoAnswer, 10_001)
+                    assert inbox.all[0].at == 10_000 && inbox.all[0].said == "10:24"
+                }
+            }
+            assert inbox.all[0].line(en) == "No answer, 10:24"
+            assert g.wait_ns(10_000_000_000, false, 60_000_000_000) == 50_000_000_000
+            assert g.poll(59_999, false).is_none()
+            let .Some(next) = g.poll(60_000, false) else { assert false; return }
+            assert next != first && g.tried(1) == "trying" && inbox.note(1, [1u8], .Trying, 60_000)
+            assert inbox.all[0].said.is_empty() && inbox.all[0].line(en) == "Connecting…"
+            assert app.tries.hint(inbox.all, false, en).is_empty() && inbox.keep([])
+            assert app.tries.hint(inbox.all, true, en).is_empty()
+        }
+        assert hub.close()
+    }
+}

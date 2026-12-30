@@ -26,6 +26,7 @@ sed 's/^namespace shares.sjson$/namespace key_shares.sjson/' "$root/blood/shares
 echo 'Package { name: "key_shares", caps: [] }' >key_shares/package.blood
 echo 'Package { name: "app", caps: [], deps: [Dep { name: "key_shares", source: .Path { path: "../key_shares" }, caps: [] }] }' >app/package.blood
 if [ "${2:-}" = --packages ]; then exit 0; fi
+bash "$root/checks/net/iroh/server/inbox.sh" "$root"
 cp "$root/checks/net/iroh/server/consumer_tests.blood" server/
 sed -i '/^    deps:/i\    test_deps: [Dep { name: "app", source: .Path { path: "../app" }, caps: [] }]' server/package.blood
 sed -i 's/"server"/"server", "app", "key_shares"/' workspace.blood

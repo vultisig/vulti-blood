@@ -2412,3 +2412,27 @@ release. The first connection recorded 2,707 client bytes sent
 and 1,621 received in debug, 2,707 and 1,620 in release. Both
 reconnects recorded 2,648 sent and 1,588 received. Traces showed
 equal server totals, localhost UDP only and 15 host thread starts.
+
+## Inbox wording on an unanswered dial
+
+The --consumer runner now stages the real app's Try.line, hint and
+Words lookup methods along with its OS rules and the checked-in
+web-demo/page/words.pack. Only the disposable test workspace gets
+these files. The test never loads a device name or calls pairing,
+identity or vault routines.
+
+A single desired device goes unanswered. The normal SyncGuest
+scheduler still reports trying at 9,999 ms and no answer at 10,000.
+The fixture translates that state into a Tries.note entry, supplies
+a fixed display time and calls the Inbox line and hint functions.
+It checks the no-answer message and instruction in all 11 languages
+under the Mac, iOS, Android, Linux and Windows wording rules. None
+of the 50 non-English combinations may fall back to English. Changing
+languages and repeating a note must preserve both the original time
+and the 50 seconds left before the next dial. The next attempt at
+60,000 ms must clear the old time and no-answer hint.
+
+Patched Linux Blood 0.0.25 passed all three isolated --consumer
+cases in both debug and release. Neither trace opened an Internet
+socket. The 55 combinations exercise application text selection on
+Linux. Device layouts and native accessibility remain untested here.
