@@ -22,3 +22,21 @@ irohrelay|blood/net/iroh_relay/client.blood|s/_ if !is_up => fail .BadFrame/_ if
 irohrelay|blood/net/iroh_relay/client.blood|s/if at < message.len() {/if true {/
 irohaddress|net_fuzz/irohaddress.blood|s/ || (!url.tls \&\& !url.is_local())//
 irohaddress|blood/net/iroh_relay/url.blood|s/    if !u.dot { return text }/    if true { return text }/
+irohnode|blood/net/iroh_app/engine.blood|s/first.byte(0) == FIRST \&\& //
+irohnode|blood/net/iroh_app/engine.blood|s/since + SILENT_NS { e.dismiss/since + 100 * SILENT_NS { e.dismiss/
+irohnode|blood/net/iroh_app/engine.blood|s/if info.alpn == ALPN_SYNC { .Sync } else { .Qr }/if info.alpn == ALPN_SYNC { .Qr } else { .Sync }/
+irohnode|blood/net/iroh_stream/stream.blood|s/r.entries\[i\].readable = answer == .Progress/r.entries[i].readable = false/
+irohnode|blood/net/iroh_stream/stream.blood|s/if !entry.rest.is_empty() { continue }//
+irohnode|blood/net/iroh_stream/stream.blood|s/if entry.fin { let _ = r.pump.eof(entry.binding.id) } else { r.pump.cut(entry.binding.id) }/let _ = r.pump.eof(entry.binding.id)/
+irohnode|blood/net/iroh_node/pump.blood|s/    let ok = q.outgoing.pause(id, false)/    let ok = true/
+irohnode|blood/net/iroh_stream/stream.blood|s/bquic.StreamStopped { .. } => return x.unwanted(), //
+irohpage|blood/net/iroh_page/node.blood|s/if into.view_of()\[0\] == FIRST {/if true {/
+irohpage|blood/net/iroh_page/node.blood|s/if info.alpn == ALPN_SYNC { .Sync } else { .Qr }/if info.alpn == ALPN_SYNC { .Qr } else { .Sync }/
+irohpage|blood/net/iroh_page/node.blood|s/    if len > MAX_FRAME {/    if len > 4 * MAX_FRAME {/
+irohpage|blood/net/iroh_page/node.blood|s/e.conns\[i\].into.consume(4 + len)/e.conns[i].into.consume(4 + len + (if len == 8 { 1 } else { 0 }))/
+irohpage|blood/net/iroh_page/node.blood|s/e.peers\[k\].relay == relay \&\& e.peers\[k\].id == id/e.peers[k].relay == relay/
+irohpage|blood/net/iroh_page/node.blood|s/    e.relays\[i\].tx = std.bytes.Bytes.new()$//
+irohpage|blood/net/iroh_page/lane.blood|s/l.sessions\[i\].waits \&\& l.sessions\[i\].sid == sid/l.sessions[i].waits/
+irohpage|blood/net/iroh_page/lane.blood|s/ || l.now >= d.since + ANSWER { l.node.leave/ { l.node.leave/
+irohpage|blood/net/iroh_page/lane.blood|s/    if c != 0 { l.node.leave(c, !l.sessions\[i\].joined, l.now) }//
+irohpage|blood/net/iroh_page/lane.blood|s/l.sessions\[i\].conn = d.conn/l.sessions[i].conn = 1/

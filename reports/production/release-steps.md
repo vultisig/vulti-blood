@@ -12,7 +12,7 @@ Every package comes from one command, on a clean checkout of the release commit,
 ## 0. Once, before any build
 
 1. **Decide the names**: `identifiers.md` (one page; proposals in its right column) and the version in
-   `release/version` (now 27.0, build 1; raise BUILD by one for every package you hand out).
+   `release/version` (26.46, build 4421, decision 84; raise BUILD by one for every package you hand out, never lower it).
 2. **Register them** (step 1 of each platform below).
 3. **A cryptographer's sign-off**, on `for-the-cryptographer.md` (the coordinator prepares it). Until you set
    `VULTI_REVIEWED=yes` in the release environment, every package's texts keep "an experiment, for test vaults".

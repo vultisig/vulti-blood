@@ -728,6 +728,14 @@ pub fn fz_quicframes(d: [u8]) -> i32 { bquic.fuzz_frames(d) }
 @export("fz_quicpackets")
 pub fn fz_quicpackets(d: [u8]) -> i32 { bquic.fuzz_packets(d) }
 
+/// iroh's node whole, but for its sockets (iroh/engine_door.blood).
+@export("fz_irohnode")
+pub fn fz_irohnode(d: [u8]) -> i32 { provide { std.sys.Net.Live, std.sys.Poll.Live, std.sys.Random.Live } { iroh_app.fuzz_node(d) } }
+
+/// iroh for a program without sockets, the wasm app (iroh/page_door.blood).
+@export("fz_irohpage")
+pub fn fz_irohpage(d: [u8]) -> i32 { iroh_page.fuzz_page(d) }
+
 /// Client and server meet honestly for as many steps as the first byte says, then the input speaks.
 @export("fz_quic")
 pub fn fz_quic(d: [u8]) -> i32 {

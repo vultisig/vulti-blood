@@ -9,8 +9,39 @@ An experiment: nothing ships, no cryptographer has reviewed it. Linux x86-64, 4 
 **A second, in the port alone, mended too: iroh's relay client stopped at a status line that ends in half a character** (`read_upgrade`, `trap: utf8_boundary`). Found by the iroh session with `irohrelay`, and by the run here on its own; on main since `4ee6c1cde`,
 and its input (`found/irohrelay/half-a-character`) is green.
 
-Apart from these two: no crash, trap or memory fault in the port, and no difference from the Rust, in 1,644 million inputs and 43 core hours. That is little for the crypto targets, which take some 100 to 1,700 a second.
+**A third, in the port alone, mended by the iroh session, on main since `e40af32ae`: iroh's node kept a connection whose stream the other side had reset** (`blood/net/iroh/app/engine.blood`). `Routes.input` takes the failed stream out of the table; `Engine.sweep` ends a connection only when it finds a
+stream to take out, so it never ends this one, `clear_away` waits for `over`, and the app has no handle to it any more. QUIC's own heartbeat then keeps it for as long as the other side answers: one of 128 places for those who dial us, or the relay's connection for one that
+we dialled. No secret and no data is touched. Inputs `found/irohnode/reset-keeps-our-dial` (5 bytes) and `reset-keeps-their-dial` (12) were red and are green on main at `1bea08b0a`; 1,977 kept inputs and 52,000 by search find nothing more. There a device that wants to hear no more may still speak, and the target now asks for that too.
+
+**A fourth, three times over, in the port alone and open: iroh for a program without sockets (`blood/net/iroh/page`, the web demo's; an experiment, off until it is turned on) asks to be called again at once, over and over, with nothing to do.** `next_at` names a time that has passed:
+| Input in `found/irohpage/` | When | Where |
+|---|---|---|
+| `awake-while-it-seeks` (5 bytes) | no relay answers: all of each search for one, 10 s, then a pause of 1 to 60 s, then again | `Node.next_at` counts `seek_at`, which is when the search under way began |
+| `awake-with-a-code` (5 bytes) | a code is on the screen, automatic sync is on both ways and knows another device: as long as the code is there | `Lane.next_at` counts `next_round`, which `Lane.reach` lets pass while a code waits |
+| `awake-after-an-address-in-vain` (46 bytes) | the address was asked for without a relay, and then no more: from 4 s on until it is asked for again | `Lane.next_at` counts `asked + HOST_WAIT`, which only `Lane.address` takes away |
+
+The page then sets a timer of 1 ms each time (`vd_link_turn`). It costs power, and nothing is lost, sent or shown by it. The third shows alone only once the first is mended. With the three lines mended in a copy, the inputs are green and the search goes on without a stop.
+
+Apart from these: no crash, trap or memory fault in the port, and no difference from the Rust, in 2,103 million inputs and 62 core hours. That is little for the crypto targets, which take some 100 to 1,700 a second.
 This page is about the port. What concerns the released app goes to the coordinating session, not into a file.
+
+**30 December, late, main at `1bea08b0a`:** `core`, `net` and `app` built anew; the inputs in `found/` of before are green. One new target, `irohpage`: the web demo's iroh, two honest devices and a third that has the node alone, with a relay in memory. The third dials, says frames and bytes that are none, forges with the session's keys;
+the relay says what it likes, breaks, loses packets, is away; codes are shown and scanned, automatic sync goes on and off, time goes by. It stops on a trap; a frame lost, changed, out of order or in another session; a code answered by a `hello` that is not its own; a code shown and scanned that does not connect;
+a stranger without the first byte let in, or kept at the door over 15 s; a frame over 1 MiB given out; a WebSocket used after it closed, or two to one relay; something left when all are gone; and a clock that never sleeps, which is what it found. The ten faults planted for it are caught.
+The address sanitizer has nothing to say of its 1,699 kept inputs. All but the first look ran with the three lines mended in the copy, and so does the long run. It is slow, some 50 inputs a second.
+
+**30 December, night, main at `3dfe4033d`:** `core`, `net`, `help` and `app` built anew. Four new targets, and `browser` now also asks the extension's new `mark`, `front` and `homes`:
+
+| New | What | What stops it |
+|---|---|---|
+| `irohnode` | iroh's node as the app runs it, without its sockets: three other devices with real QUIC and keys of their own dial it and are dialled, send, end, reset, stop, throw garbage, forge with the session's keys, lose packets, let time go by; the app accepts, reads, writes, hangs up | a trap; a stream given to the app without its first byte or as the wrong kind; bytes lost, changed or out of order either way; an end that comes early; a silent caller kept over 15 s; a connection that is left when all are gone |
+| `fileparts` | a file in pieces from a released device | a file taken that is not the one asked for; a whole one not taken; one still waited for that is not |
+| `addresses` | the other devices' relay addresses, in three kinds of message, and as they lie in the vault | this device's own changed by another; a device not of the vault; not the same when read again |
+| `kept` | the SSH agent's list, a parked passkey list, the saves taken in | not the same when written and read again |
+
+`irohnode` is some 110 inputs a second. Buffers are made small in the copy, so that a few KB fill them. The 18 faults planted for these are caught.
+
+The address sanitizer has nothing to say of the kept inputs of the app's 13 targets and iroh's 7: 92,401, at most 6,000 a target by lot (`irohnode` with the open fault mended in the copy).
 
 **30 December, evening, main at `1cbf1eb41`:** `core`, `net`, `help`, `app` and `pkg` built anew and the 105,154 kept inputs of their 80 targets given to them: no trap, no difference from the Rust; and the three inputs in `found/` are green. A note's selections are now asked to end inside the text in every case.
 Three new targets, for what came to main that day. In all three the other side holds true keys, so that what it says is opened:
@@ -57,11 +88,14 @@ Photos of 108 million points broken off in the middle: at most 0.5 s and 340 MB,
 **The core on Blood 0.0.27** (a trial; the app is still on its pins): it builds with nothing changed, and the kept inputs of its 40 targets, 45,708, give no trap and no difference from the Rust. The compiler is the fork's, built here from `vulti/all-0.0.27` `f26e8fb6`. For comparison I took upstream's own
 release of 0.0.27 for Linux from github.com/anomalyco/blood (tag `v0.0.27`), SHA-256 `cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a`; it is a tool here and nothing ships from it.
 
+**`net`, `app` and `pkg` on Blood 0.0.27** (the same compiler, of `f26e8fb6`; the pins have a later one, `0dda65b3`, that I have not run): they build with nothing changed in `blood/`, and the kept inputs of their 45 targets, 602,331, give no trap and break no promise. The packages are main's at `1a70d7dc8`, iroh's of `b6a51172`.
+`net` takes `cbor` from beside the toolkit there (`FZ_CBOR`), as the app does. `help` was not tried on it.
+
 Small files that say they are large, at the app's own limit of 32 million points: at most 1.5 s and 390 MB (a 16-bit PNG of 240 KB).
 Four parsers of `blood/net` take a little more than the originals do; none of it matters by what I can see (below).
 
 **Stops looked at and found to be the harness's own** (each mended, and what it asks made exact): a password "nobody granted" that the same input had stored itself; a timer "never done" that was a packet waiting to be sent;
-a TCP answer to a sender I had not expected; an address that leaves out a relay's name, as tailcat's own do; a line past a limit, cut otherwise; a TLS record one byte longer than there may be, which my stand-in server had asked the port itself to seal; a sealed text that looked like my own mark for an object; an alarm that looked at the test's own clock; a clean QR code that is not read, by the original neither.
+a TCP answer to a sender I had not expected; an address that leaves out a relay's name, as tailcat's own do; a line past a limit, cut otherwise; a TLS record one byte longer than there may be, which my stand-in server had asked the port itself to seal; a sealed text that looked like my own mark for an object; an alarm that looked at the test's own clock (twice: `things` sets it too); a clean QR code that is not read, by the original neither.
 
 ## Can it fail?
 
@@ -77,6 +111,8 @@ Planted faults, one at a time (`checks/fuzz/broken.txt`, `net/broken.txt`, by `b
 | a JPEG that breaks off | **7 of 7** | among the seeds; one was missed until a seed broke off inside a later scan's mark, and one planted change that alters nothing was replaced |
 | iroh | **11 of 11** | two among the seeds, the others by search in up to 37,000 inputs; five were missed at first |
 | the watch, its helper, pieces | **11 of 11** | among the seeds; four were missed until the inputs could change one byte of a proof, a key or a length; a twelfth did no harm that can be seen and was taken out |
+| iroh's node | **8 of 8** | six among the seeds, two by search in up to 4,300 inputs, all on the mended branch; two were missed until the buffers were small, and one planted change that alters nothing was taken out |
+| a released device's files and addresses, the lists, the extension's mark | **10 of 10** | seven among the seeds, three by search in up to 2.1 million inputs; one that alters nothing was replaced |
 | the app's new readers | **7 of 7** | five among the seeds, two by search; one was missed at first |
 | the network packages | **7 of 8** | 3 among the seeds (one is a parser that never ends), 4 by search, each in under 2,500 inputs |
 
@@ -88,108 +124,116 @@ Planted faults, one at a time (`checks/fuzz/broken.txt`, `net/broken.txt`, by `b
 
 "Edges": of the coverage in both sides together. "Corpus": inputs kept. "Stops": times it stopped on something.
 
-2026-12-27T17:56:00 to 2026-12-30T12:20:38 UTC
+2026-12-27T17:56:00 to 2026-12-30T19:37:53 UTC
 
 | Program | Target | Core hours | Inputs | A second | Edges | Features | Corpus | Stops |
 |---|---|--:|--:|--:|--:|--:|--:|--:|
-| app | backupid | 0.08 | 5,425,788 | 17,847 | 1,119 | 16,177 | 9,472 | 0 |
-| app | browser | 0.39 | 32,936,620 | 23,260 | 3,203 | 35,471 | 33,289 | 0 |
-| app | message | 0.08 | 4,511,968 | 14,842 | 1,744 | 25,932 | 12,423 | 0 |
-| app | notetext | 0.08 | 580,169 | 1,902 | 2,102 | 22,041 | 7,577 | 0 |
-| app | places | 0.08 | 2,927,419 | 9,629 | 953 | 15,409 | 5,641 | 0 |
-| app | scanned | 0.08 | 2,391,910 | 7,868 | 932 | 16,222 | 7,151 | 0 |
-| app | slottext | 0.08 | 12,100,667 | 39,804 | 1,234 | 16,760 | 11,459 | 0 |
-| core | activitybox | 0.13 | 12,961,311 | 27,695 | 73 | 429 | 187 | 0 |
-| core | backup | 1.85 | 1,717,860 | 258 | 1,724 | 18,119 | 9,888 | 0 |
-| core | backuphead | 0.16 | 16,565,497 | 28,124 | 82 | 784 | 1,799 | 0 |
-| core | barcode | 0.58 | 13,752,311 | 6,634 | 1,060 | 16,470 | 30,993 | 0 |
-| core | codefile | 0.56 | 13,276,132 | 6,628 | 2,616 | 38,189 | 49,232 | 0 |
-| core | codeplan | 0.03 | 298,906 | 2,450 | 1,940 | 19,197 | 3,397 | 0 |
-| core | csv | 0.56 | 3,595,262 | 1,794 | 3,730 | 40,045 | 25,788 | 0 |
-| core | dealing | 1.82 | 10,800,984 | 1,645 | 1,185 | 15,866 | 21,878 | 0 |
-| core | entries | 0.03 | 73,009 | 593 | 3,013 | 9,990 | 1,910 | 0 |
-| core | folders | 0.03 | 50,996 | 418 | 906 | 2,520 | 1,511 | 0 |
-| core | getstore | 0.03 | 5,296 | 43 | 4,896 | 35,615 | 1,334 | 0 |
-| core | handshake | 1.85 | 2,655,898 | 399 | 2,048 | 18,895 | 9,655 | 0 |
-| core | health | 0.03 | 39,154 | 320 | 1,746 | 7,975 | 1,074 | 0 |
-| core | hidden | 0.13 | 11,380,305 | 24,265 | 174 | 1,132 | 1,263 | 0 |
-| core | listing | 0.03 | 46,363 | 380 | 5,253 | 46,628 | 3,717 | 0 |
-| core | log | 0.56 | 28,255,269 | 14,092 | 1,981 | 23,670 | 39,360 | 0 |
-| core | merging | 0.20 | 2,184 | 3 | 11,027 | 63,986 | 710 | 0 |
-| core | mirroring | 0.45 | 402 | 0 | 9,387 | 57,711 | 200 | 0 |
-| core | note | 0.47 | 1,869,267 | 1,099 | 1,167 | 13,226 | 9,065 | 0 |
-| core | otp | 0.58 | 12,702,362 | 6,127 | 1,507 | 23,345 | 41,058 | 0 |
-| core | package | 0.50 | 1,866,844 | 1,041 | 1,789 | 15,606 | 9,322 | 0 |
-| core | pairtext | 0.52 | 31,379,920 | 16,664 | 974 | 17,147 | 20,464 | 0 |
-| core | passkey | 0.03 | 190,797 | 1,563 | 1,583 | 5,056 | 1,605 | 0 |
-| core | printed | 0.55 | 5,501,651 | 2,789 | 1,714 | 23,489 | 32,105 | 0 |
-| core | quick | 0.56 | 5,340,924 | 2,663 | 2,108 | 20,969 | 19,469 | 0 |
-| core | record | 1.85 | 647,231 | 97 | 5,098 | 31,348 | 7,139 | 0 |
-| core | share | 0.56 | 29,419,439 | 14,695 | 1,691 | 19,861 | 35,353 | 0 |
-| core | shared | 0.47 | 1,821,779 | 1,071 | 1,817 | 16,077 | 9,017 | 0 |
-| core | sharing | 0.03 | 8,404 | 68 | 4,638 | 21,859 | 1,172 | 0 |
-| core | site | 0.56 | 8,687,462 | 4,339 | 2,521 | 32,627 | 23,006 | 0 |
-| core | slot | 0.35 | 6,780,225 | 5,406 | 503 | 4,637 | 1,896 | 1 |
-| core | ssh | 0.52 | 14,171,079 | 7,529 | 869 | 15,683 | 23,456 | 0 |
-| core | sync | 1.85 | 10,264,132 | 1,540 | 3,595 | 32,352 | 33,192 | 0 |
-| core | text | 0.56 | 14,874,879 | 7,430 | 4,279 | 36,572 | 31,923 | 0 |
-| core | things | 0.03 | 235,400 | 1,929 | 3,684 | 13,235 | 4,812 | 0 |
-| core | transfer | 0.58 | 12,553,100 | 6,052 | 1,336 | 19,486 | 21,455 | 0 |
-| core | unlock | 1.47 | 49,050,954 | 9,261 | 1,954 | 21,541 | 34,565 | 0 |
-| core | vault | 0.56 | 33,583,565 | 16,775 | 1,302 | 19,348 | 40,813 | 0 |
-| core | wifi | 0.58 | 32,044,653 | 15,450 | 467 | 8,227 | 17,381 | 0 |
-| core | zone | 0.52 | 3,188,372 | 1,689 | 1,948 | 21,708 | 19,000 | 1 |
-| help | mcp | 1.51 | 7,079,239 | 1,299 | 3,071 | 38,083 | 52,562 | 1 |
-| help | member | 0.39 | 137,402,444 | 97,104 | 242 | 2,913 | 8,557 | 0 |
-| img | board | 0.08 | 19,579,422 | 64,405 | 441 | 7,229 | 3,994 | 0 |
-| img | cut | 0.28 | 572,985 | 571 | 1,964 | 24,812 | 5,965 | 0 |
-| img | gif | 0.20 | 3,899,489 | 5,523 | 2,938 | 26,900 | 4,741 | 0 |
-| img | image | 0.08 | 445,118 | 1,459 | 7,039 | 47,859 | 6,858 | 0 |
-| img | jpeg | 0.17 | 5,879,511 | 9,718 | 4,184 | 35,404 | 5,818 | 0 |
-| img | photo | 0.08 | 365,236 | 1,201 | 5,322 | 37,579 | 5,374 | 0 |
-| img | png | 0.20 | 9,941,948 | 14,102 | 3,196 | 22,311 | 4,678 | 0 |
-| img | rows | 0.20 | 10,842,411 | 15,445 | 1,326 | 17,990 | 15,622 | 0 |
-| img | webp | 0.20 | 6,911,512 | 9,803 | 5,003 | 37,747 | 4,823 | 0 |
-| net | bonjour | 0.49 | 10,490,537 | 5,950 | 1,369 | 16,751 | 13,269 | 0 |
-| net | cert | 0.44 | 25,695,697 | 16,079 | 1,499 | 19,583 | 15,546 | 0 |
-| net | dbus | 0.37 | 135,188,283 | 100,511 | 947 | 7,147 | 2,405 | 1 |
-| net | derp | 0.49 | 6,068,291 | 3,447 | 1,699 | 18,789 | 19,148 | 0 |
-| net | disco | 0.49 | 5,765,570 | 3,274 | 367 | 4,234 | 6,188 | 0 |
-| net | dns | 0.49 | 20,897,980 | 11,873 | 538 | 8,109 | 10,695 | 0 |
-| net | fetch | 0.45 | 3,666,647 | 2,274 | 884 | 16,541 | 34,130 | 1 |
-| net | frames | 0.41 | 34,431,438 | 23,311 | 1,043 | 14,441 | 14,228 | 0 |
-| net | hello | 0.41 | 40,753,603 | 27,610 | 977 | 16,547 | 25,334 | 0 |
-| net | irohrelay | 0.04 | 770,990 | 5,711 | 1,101 | 12,150 | 3,473 | 3 |
-| net | node | 1.67 | 2,248,529 | 373 | 2,309 | 22,454 | 9,729 | 1 |
-| net | proxy | 0.39 | 11,247,556 | 7,943 | 1,557 | 22,532 | 50,773 | 0 |
-| net | quic | 0.33 | 661,829 | 549 | 5,164 | 37,229 | 8,655 | 0 |
-| net | quicframes | 0.08 | 6,812,512 | 22,409 | 435 | 9,239 | 5,932 | 0 |
-| net | quicpackets | 0.08 | 3,705,249 | 12,188 | 217 | 2,334 | 667 | 0 |
-| net | relaymap | 0.47 | 30,706,182 | 18,073 | 2,042 | 23,537 | 52,682 | 0 |
-| net | relayurl | 0.08 | 2,770,556 | 9,113 | 2,657 | 27,865 | 12,544 | 0 |
-| net | tcaddr | 0.46 | 115,180,911 | 69,469 | 944 | 11,652 | 13,431 | 1 |
-| net | tcp | 0.47 | 14,626,023 | 8,608 | 978 | 13,774 | 18,854 | 0 |
-| net | tls | 1.52 | 16,125,261 | 2,947 | 2,218 | 21,196 | 16,280 | 1 |
-| net | wireguard | 0.47 | 1,875,144 | 1,103 | 703 | 7,925 | 4,740 | 0 |
-| pkg | boxes | 0.34 | 15,988,383 | 13,170 | 263 | 2,665 | 4,020 | 0 |
-| pkg | group | 0.34 | 39,968,698 | 32,923 | 675 | 9,036 | 21,769 | 0 |
-| pkg | letters | 0.34 | 54,501,980 | 44,931 | 279 | 2,144 | 2,236 | 0 |
-| pkg | mend | 0.34 | 1,306,444 | 1,077 | 311 | 3,748 | 936 | 0 |
-| pkg | modules | 0.33 | 225,645 | 191 | 2,126 | 21,362 | 3,470 | 2 |
-| pkg | pdftext | 0.34 | 12,115,745 | 9,980 | 740 | 9,348 | 11,857 | 0 |
-| pkg | pixels | 0.34 | 2,818,492 | 2,321 | 1,447 | 11,321 | 5,605 | 0 |
-| pkg | qrtext | 0.34 | 15,732,141 | 12,958 | 484 | 7,130 | 5,280 | 0 |
-| pkg | round | 0.34 | 573,953 | 472 | 1,822 | 18,556 | 2,734 | 0 |
-| twin | cert | 0.28 | 61,256,067 | 59,996 | 886 | 10,200 | 15,549 | 0 |
-| twin | disco | 0.36 | 4,469,924 | 3,401 | 372 | 4,501 | 6,386 | 0 |
-| twin | fetch | 0.36 | 27,193,648 | 20,695 | 665 | 12,515 | 34,439 | 0 |
-| twin | proxy | 0.34 | 10,683,333 | 8,735 | 1,578 | 21,592 | 51,015 | 0 |
-| twin | relaymap | 0.36 | 25,288,421 | 19,245 | 2,193 | 26,465 | 53,077 | 0 |
-| twin | stun | 0.39 | 141,348,521 | 99,892 | 287 | 2,013 | 856 | 0 |
-| twin | tcaddr | 0.39 | 86,215,291 | 60,886 | 946 | 12,623 | 13,464 | 0 |
-| **all** | 95 | 42.68 | 1,644,828,908 | | | | | 13 |
+| app | addresses | 0.07 | 2,363,335 | 9,685 | 1,654 | 21,730 | 13,957 | 0 |
+| app | backupid | 0.19 | 13,887,377 | 20,727 | 1,147 | 17,337 | 16,509 | 0 |
+| app | browser | 0.49 | 39,722,230 | 22,290 | 3,314 | 35,544 | 39,822 | 0 |
+| app | fileparts | 0.07 | 1,308,219 | 5,361 | 1,190 | 14,113 | 7,037 | 0 |
+| app | helper | 0.10 | 932,034 | 2,546 | 2,145 | 26,809 | 7,972 | 0 |
+| app | kept | 0.07 | 4,927,020 | 20,192 | 1,907 | 17,093 | 13,731 | 0 |
+| app | message | 0.19 | 8,383,610 | 12,512 | 1,761 | 27,766 | 17,774 | 0 |
+| app | notetext | 0.19 | 1,473,237 | 2,195 | 2,218 | 24,466 | 11,761 | 0 |
+| app | pieces | 0.10 | 16,754 | 45 | 2,464 | 15,933 | 753 | 0 |
+| app | places | 0.19 | 4,880,753 | 7,284 | 955 | 16,358 | 9,856 | 0 |
+| app | scanned | 0.19 | 5,466,522 | 8,146 | 970 | 17,514 | 13,001 | 0 |
+| app | slottext | 0.19 | 24,151,495 | 36,047 | 1,252 | 17,818 | 22,167 | 0 |
+| app | wrist | 0.10 | 76,916 | 210 | 5,169 | 39,091 | 3,399 | 0 |
+| core | activitybox | 0.16 | 16,646,199 | 28,261 | 73 | 429 | 251 | 0 |
+| core | backup | 2.52 | 2,199,507 | 242 | 1,726 | 18,119 | 11,396 | 0 |
+| core | backuphead | 0.20 | 20,208,782 | 27,951 | 82 | 784 | 1,833 | 0 |
+| core | barcode | 0.76 | 17,279,508 | 6,297 | 1,060 | 16,470 | 34,893 | 0 |
+| core | codefile | 0.74 | 15,962,677 | 5,967 | 2,622 | 38,668 | 54,159 | 0 |
+| core | codeplan | 0.19 | 1,869,568 | 2,786 | 1,945 | 20,127 | 8,303 | 0 |
+| core | csv | 0.74 | 4,429,264 | 1,656 | 3,736 | 40,191 | 28,631 | 0 |
+| core | dealing | 2.43 | 14,416,327 | 1,650 | 1,217 | 16,168 | 25,565 | 0 |
+| core | entries | 0.19 | 415,467 | 618 | 3,037 | 29,765 | 6,698 | 0 |
+| core | folders | 0.19 | 256,146 | 381 | 924 | 16,383 | 5,121 | 0 |
+| core | getstore | 0.19 | 32,641 | 48 | 4,935 | 36,787 | 2,109 | 0 |
+| core | handshake | 2.52 | 3,404,537 | 375 | 2,050 | 19,047 | 10,984 | 0 |
+| core | health | 0.19 | 179,240 | 267 | 1,749 | 19,879 | 2,792 | 0 |
+| core | hidden | 0.16 | 14,848,453 | 25,209 | 174 | 1,137 | 1,509 | 0 |
+| core | listing | 0.19 | 304,333 | 453 | 5,382 | 50,638 | 7,166 | 0 |
+| core | log | 0.73 | 35,987,610 | 13,756 | 1,984 | 23,670 | 44,056 | 0 |
+| core | merging | 0.87 | 11,152 | 3 | 11,260 | 66,224 | 962 | 0 |
+| core | mirroring | 1.80 | 1,809 | 0 | 9,387 | 57,788 | 200 | 0 |
+| core | note | 0.64 | 2,378,379 | 1,029 | 1,168 | 13,521 | 10,430 | 0 |
+| core | otp | 0.76 | 15,841,474 | 5,768 | 1,507 | 23,356 | 44,852 | 0 |
+| core | package | 0.67 | 2,382,609 | 991 | 1,789 | 15,792 | 10,858 | 0 |
+| core | pairtext | 0.71 | 41,885,072 | 16,399 | 995 | 17,747 | 24,288 | 0 |
+| core | passkey | 0.17 | 923,884 | 1,514 | 1,672 | 17,466 | 5,799 | 0 |
+| core | printed | 0.73 | 6,692,455 | 2,532 | 1,718 | 23,606 | 35,581 | 0 |
+| core | quick | 0.73 | 6,251,181 | 2,390 | 2,112 | 20,969 | 21,147 | 0 |
+| core | record | 2.52 | 824,102 | 90 | 5,139 | 31,540 | 7,891 | 0 |
+| core | share | 0.73 | 37,883,457 | 14,503 | 1,691 | 19,861 | 39,252 | 0 |
+| core | shared | 0.64 | 2,333,560 | 1,010 | 1,819 | 16,092 | 10,239 | 0 |
+| core | sharing | 0.19 | 38,039 | 56 | 4,706 | 40,138 | 2,181 | 0 |
+| core | site | 0.74 | 11,208,640 | 4,191 | 2,521 | 32,841 | 25,544 | 0 |
+| core | slot | 0.52 | 9,640,958 | 5,172 | 503 | 4,637 | 2,262 | 1 |
+| core | ssh | 0.69 | 18,717,621 | 7,511 | 873 | 15,683 | 25,162 | 0 |
+| core | sync | 2.52 | 13,170,936 | 1,451 | 3,613 | 32,741 | 37,483 | 0 |
+| core | text | 0.74 | 19,007,193 | 7,110 | 4,279 | 36,572 | 34,645 | 0 |
+| core | things | 0.16 | 978,456 | 1,684 | 3,750 | 29,514 | 10,584 | 1 |
+| core | transfer | 0.76 | 15,837,943 | 5,767 | 1,353 | 19,997 | 24,277 | 0 |
+| core | unlock | 2.14 | 70,709,987 | 9,173 | 1,955 | 21,541 | 41,263 | 0 |
+| core | vault | 0.74 | 41,244,898 | 15,424 | 1,302 | 19,348 | 45,177 | 0 |
+| core | wifi | 0.76 | 40,819,428 | 14,865 | 467 | 8,227 | 18,827 | 0 |
+| core | zone | 0.71 | 4,035,539 | 1,577 | 1,951 | 21,729 | 21,746 | 1 |
+| help | mcp | 1.92 | 8,370,299 | 1,214 | 3,072 | 38,482 | 57,691 | 1 |
+| help | member | 0.49 | 163,957,215 | 92,059 | 242 | 2,924 | 8,972 | 0 |
+| img | board | 0.19 | 44,586,919 | 66,448 | 441 | 7,229 | 6,792 | 0 |
+| img | cut | 0.38 | 801,202 | 585 | 1,967 | 25,031 | 6,884 | 0 |
+| img | gif | 0.30 | 4,771,041 | 4,450 | 3,319 | 32,651 | 13,981 | 0 |
+| img | image | 0.19 | 1,077,526 | 1,601 | 7,092 | 52,507 | 12,460 | 0 |
+| img | jpeg | 0.27 | 6,932,277 | 7,131 | 4,528 | 38,368 | 10,631 | 0 |
+| img | photo | 0.19 | 935,154 | 1,395 | 5,671 | 43,840 | 10,893 | 0 |
+| img | png | 0.30 | 14,656,263 | 13,671 | 3,384 | 26,533 | 14,679 | 0 |
+| img | rows | 0.30 | 15,952,327 | 14,936 | 1,453 | 18,536 | 20,434 | 0 |
+| img | webp | 0.30 | 7,440,157 | 6,940 | 5,400 | 45,617 | 10,520 | 0 |
+| net | bonjour | 0.61 | 11,740,158 | 5,358 | 1,378 | 16,939 | 15,689 | 0 |
+| net | cert | 0.56 | 32,830,404 | 16,212 | 1,652 | 21,485 | 17,594 | 0 |
+| net | dbus | 0.48 | 160,021,015 | 93,524 | 948 | 7,188 | 2,566 | 1 |
+| net | derp | 0.61 | 6,958,619 | 3,180 | 1,716 | 18,882 | 20,716 | 0 |
+| net | disco | 0.61 | 6,763,215 | 3,091 | 370 | 4,234 | 7,295 | 0 |
+| net | dns | 0.62 | 26,126,917 | 11,622 | 550 | 8,109 | 12,141 | 0 |
+| net | fetch | 0.58 | 3,966,154 | 1,908 | 884 | 16,541 | 38,618 | 1 |
+| net | frames | 0.53 | 41,840,501 | 21,975 | 1,046 | 14,776 | 17,069 | 0 |
+| net | hello | 0.53 | 49,065,253 | 25,769 | 978 | 16,793 | 28,578 | 0 |
+| net | irohaddress | 0.10 | 1,694,779 | 4,617 | 2,809 | 32,325 | 10,029 | 0 |
+| net | irohnode | 0.15 | 44,936 | 82 | 6,227 | 44,954 | 3,651 | 0 |
+| net | irohrelay | 0.14 | 2,390,177 | 4,770 | 1,115 | 13,532 | 6,807 | 3 |
+| net | node | 2.27 | 2,534,320 | 309 | 2,342 | 22,694 | 10,291 | 1 |
+| net | proxy | 0.50 | 12,587,312 | 7,059 | 1,558 | 22,919 | 54,890 | 0 |
+| net | quic | 0.74 | 1,229,930 | 464 | 5,219 | 38,153 | 11,548 | 0 |
+| net | quicframes | 0.19 | 12,873,256 | 19,213 | 435 | 9,239 | 8,139 | 0 |
+| net | quicpackets | 0.19 | 7,253,252 | 10,825 | 218 | 2,334 | 736 | 0 |
+| net | relaymap | 0.59 | 34,377,752 | 16,170 | 2,049 | 23,772 | 57,964 | 0 |
+| net | relayurl | 0.19 | 4,527,064 | 6,756 | 2,711 | 32,041 | 17,233 | 0 |
+| net | tcaddr | 0.58 | 136,922,819 | 65,638 | 953 | 11,857 | 14,584 | 1 |
+| net | tcp | 0.59 | 17,000,972 | 7,996 | 995 | 13,774 | 20,767 | 0 |
+| net | tls | 1.92 | 19,038,461 | 2,752 | 2,249 | 21,247 | 18,005 | 1 |
+| net | wireguard | 0.59 | 2,117,710 | 989 | 707 | 8,115 | 5,172 | 0 |
+| pkg | boxes | 0.44 | 21,416,844 | 13,554 | 263 | 2,665 | 5,012 | 0 |
+| pkg | group | 0.44 | 52,177,931 | 33,024 | 675 | 9,051 | 24,781 | 0 |
+| pkg | letters | 0.44 | 65,169,149 | 41,272 | 279 | 2,151 | 2,990 | 0 |
+| pkg | mend | 0.44 | 1,660,596 | 1,051 | 311 | 3,748 | 1,151 | 0 |
+| pkg | modules | 0.43 | 259,846 | 168 | 2,128 | 21,363 | 3,552 | 2 |
+| pkg | pdftext | 0.44 | 15,363,298 | 9,723 | 740 | 9,354 | 13,453 | 0 |
+| pkg | pixels | 0.44 | 3,592,283 | 2,273 | 1,509 | 13,836 | 6,821 | 0 |
+| pkg | qrtext | 0.44 | 19,632,131 | 12,425 | 484 | 7,171 | 6,018 | 0 |
+| pkg | round | 0.44 | 641,969 | 406 | 1,822 | 18,911 | 2,958 | 0 |
+| twin | cert | 0.39 | 81,073,525 | 58,452 | 1,012 | 12,181 | 17,463 | 0 |
+| twin | disco | 0.47 | 6,754,519 | 4,020 | 375 | 4,524 | 7,291 | 0 |
+| twin | fetch | 0.47 | 33,116,265 | 19,712 | 665 | 12,515 | 38,550 | 0 |
+| twin | proxy | 0.44 | 12,317,811 | 7,751 | 1,579 | 22,010 | 55,185 | 0 |
+| twin | relaymap | 0.47 | 30,439,325 | 18,118 | 2,207 | 27,096 | 57,717 | 0 |
+| twin | stun | 0.49 | 168,292,601 | 94,493 | 290 | 2,033 | 945 | 0 |
+| twin | tcaddr | 0.49 | 108,935,045 | 61,130 | 950 | 12,623 | 14,440 | 0 |
+| **all** | 103 | 61.67 | 2,103,077,027 | | | | | 14 |
 
-Of the 13 stops two are the QR reader's one fault and 3 are the relay client's; eight were the harness's own (above).
+Of the 14 stops two are the QR reader's one fault and 3 are the relay client's; nine were the harness's own (above).
 
 - **Under the address sanitizer:** the corpus of every target of `core` (27, about 169,000 inputs) and `net` (16, 37,475 inputs) once each: clean. Blood has an allocator of its own, so this sees the stack, the C side and reads past an
   argument, not every overrun inside Blood's heap; there Blood's own bounds checks stand, and one that fails is a trap. `core` is built without the checks of globals.

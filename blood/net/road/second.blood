@@ -21,6 +21,8 @@ pub shareable service Second {
     fn start(b: u64, key: [u8], relay_only: bool) -> u64;
     /// `vn` and what is needed to dial it, as it is now; "" while no relay has answered. It changes with the relay.
     fn address(b: u64, node: u64) -> str;
+    /// The addresses of the vault's own devices: their connections are taken whatever strangers do.
+    fn known(_b: u64, _node: u64, _addresses: [str]) {}
     /// The network may be another.
     fn changed(b: u64, node: u64);
     /// 0: nobody, `limit` ms are over, or `stop` was cancelled.

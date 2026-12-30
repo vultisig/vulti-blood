@@ -24,6 +24,8 @@ pub fn Held.wipe(mut h: Held) { std.text.zeroize(mut h.text); h.text = ""; std.t
 /// `identity()`: what was kept, if it reads and has both keys.
 pub fn read(s: ui_shell.keychain.Store) -> Held needs { ui_shell.keychain.Items } {
     let h = read_tailcat(s)
+    // A store that did not answer is not asked again: on Linux each question may wait 20 seconds for the person, and there is no window yet.
+    if !h.may_keep { h.may_keep_iroh = false; return h }
     let b = std.bytes.Bytes.with_capacity(4096)
     defer b.zeroize()
     match s.read(IROH, mut b) {

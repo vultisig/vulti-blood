@@ -1,0 +1,56 @@
+/// A trial (reports/ext/blood-plan.md): what the popup shows when it opens, decided here and shown by the browser's own controls. The first half of `init` in
+/// blood/ext/browser/popup.js. In: the worker's answer to "state". Out: a list of steps, which popup.js does in their order:
+///   ["t", id, text, what stands for {0}]   ["show", id]   ["hide", id]   ["value", id, text]   ["note", text]   ["vaults"]   ["reload"]   ["last"]   ["ask"]   ["why", text]
+namespace first
+
+const API: u64 = 14
+
+struct Steps { b: std.bytes.Bytes, n: u64 }
+fn Steps.add(mut s: Steps, words: [str]) {
+    s.b.push_str(if s.n == 0 { "[" } else { ",[" })
+    s.n += 1
+    for i in 0..words.len() { if i > 0 { s.b.push_str(",") }; std.json.push_str(mut s.b, words[i]) }
+    s.b.push_str("]")
+}
+fn text(v: sjson.Val, name: str) -> str { let x = v.get(name) ?? { return "" }; x.own() ?? "" }
+fn yes(v: sjson.Val, name: str) -> bool { let x = v.get(name) ?? { return false }; x.as_bool() ?? !x.is_null() }
+
+fn steps(v: sjson.Val, mut s: Steps) {
+    let api: u64 = if v.get("api") is .Some(x) { x.as_u64() ?? 0 } else { 0 }
+    if api != API { s.add(["note", "Vulti was updated. Open it again."]); s.add(["hide", "actions"]); s.add(["reload"]); return }
+    let host = text(v, "host")
+    if !host.is_empty() { s.add(["t", "host", "{0}", host.clone()]); s.add(["show", "host"]); s.add(["value", "add-site", host.clone()]); s.add(["t", "get-label", "Get: {0}", host.clone()]) }
+    if text(v, "app") == "missing" {
+        s.add(["note", "The Vulti app isn't reachable. Open or install it, then try again."])
+        let why = text(v, "appError")
+        if !why.is_empty() { s.add(["why", why]) }
+        s.add(["hide", "actions"])
+        return
+    }
+    s.add(["vaults"])
+    s.add(["show", "search-box"])
+    if host.is_empty() { s.add(["note", "Get and Add work on https pages only."]); s.add(["hide", "actions"]); return }
+    if text(v, "app") == "dev" { s.add(["note", "Development build: logins are kept without biometric protection."]) }
+    if v.get("pending") is .Some(p) { if p.is_object() {
+        let who = text(p, "username")
+        if who.is_empty() { s.add(["t", "pending-text", "Save the login you just used?", ""]) } else { s.add(["t", "pending-text", "Save the login you just used as {0}?", who]) }
+        s.add(["show", "pending"])
+    } }
+    s.add([if yes(v, "cardForm") { "show" } else { "hide" }, "fill-card"])
+    let via = text(v, "cardVia")
+    if via.is_empty() { s.add(["t", "card-label", "Fill card", ""]) } else { s.add(["t", "card-label", "Fill card ({0})", via]) }
+    if yes(v, "last") { s.add(["last"]) } else if yes(v, "ask") { s.add(["ask"]) }
+}
+
+/// How many bytes; none are written when `out` is too small.
+@export("vp_first")
+pub fn vp_first(state: [u8], mut out: [u8]) -> i64 {
+    let d = sjson.Doc.parse_text(state, sjson.Limits {}) ?? { return 0 - 1 }
+    let s = Steps { b: std.bytes.Bytes.with_capacity(1024), n: 0 }
+    defer s.b.zeroize()
+    s.b.push_str("[")
+    steps(d.root(), mut s)
+    s.b.push_str("]")
+    if s.b.len() <= out.len() { let _ = std.slice.copy_bytes(mut out, s.b.view_of()) }
+    s.b.len().to_i64()
+}

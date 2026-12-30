@@ -6,8 +6,10 @@ namespace app.addresses
 pub struct Book { tcs: Vec<(u8, str)> = [], at: Vec<(u8, u64)> = [] }
 
 /// `tc...`, which may have iroh's inside, or iroh's alone, `vn...`: an Apple device whose tailcat is not up gives out that one, and the wasm app has no other
-/// (Tailcat.swift 130, APP-PROTOCOL.md "Over iroh"). 600 characters at most. The released app's Kotlin takes the first kind alone, and passes over the other.
-pub fn is_address(s: str) -> bool { s.len() >= 1 && s.len() <= 600 && (s.starts_with("tc") || s.starts_with("vn")) }
+/// (Tailcat.swift 130, APP-PROTOCOL.md "Over iroh"). 600 characters at most. An app without iroh passes over the second kind, and so keeps the `tc...` it
+/// has, as the released app's Kotlin and a Swift build without iroh do.
+pub fn is_address(s: str) -> bool { counts(s, app.HAS_IROH) }
+pub fn counts(s: str, iroh: bool) -> bool { s.len() >= 1 && s.len() <= 600 && (s.starts_with("tc") || iroh && s.starts_with("vn")) }
 
 /// Out of the fields as they lie in a file or a message: devices 1 to 3 alone.
 pub fn read(m: app.link.In) -> Book {

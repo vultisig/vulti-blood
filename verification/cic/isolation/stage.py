@@ -9,6 +9,9 @@ dst = out / 'apps/vproof'
 for name in ['specs/isolation_spec.blood','proofs/isolation.proof']:
     shutil.copyfile(here / Path(name).name, dst / name)
 shutil.copyfile(here.parent / 'time/package.blood', dst / 'package.blood')
+ALLOWED = '''    // Before anything asks which of the two was opened.
+    if app.device.Disk.read(app.places.UNOPENED).is_some() { app.device.Disk.remove(app.places.UNOPENED) }
+'''
 ops = [
     ('stored', 'Stored.set_main', 'return'),
     ('stored', 'Stored.is_main', 'return false'),
@@ -22,6 +25,16 @@ lines = ['namespace vproof', 'fn protected_step(decoy: bool, op: u8, slot: u64, 
 guards = []
 for i, (module, name, stop) in enumerate(ops):
     src = (root / 'blood/ui_app/core' / (module+'.blood')).read_text()
+    # One statement may stand before the guard, word for word, in Stored.set_main alone (ruled
+    # 30 December, since 484cc674): it removes the home's marker `unopened`. It reads nothing of
+    # `s`, so it does the same whichever vault was opened; left to a real session only, the file
+    # still being there would say that the decoy was opened. Anything else before a guard is refused.
+    if name == 'Stored.set_main':
+        start = src.index('pub fn Stored.set_main(')
+        head = src[start:src.index('\n}', start)].split('\n', 1)[1]
+        if not head.startswith(ALLOWED) or src.count(ALLOWED) != 1:
+            sys.exit("Stored.set_main: the removal of `unopened` must stand first, before the decoy guard, word for word")
+        src = src.replace(ALLOWED, '', 1)
     guard, = re.findall(r'^(?:pub )?fn '+re.escape(name)+r'\([^\n]+ \{\n    if (.+?) \{ '+re.escape(stop)+r' \}$', src, re.M)
     guard = re.sub(r'\b(?:o\.stored|s|v)\.decoy_slot\b','slot',guard)
     guard = re.sub(r'\b(?:o\.stored|s|v)\.decoy\b','decoy',guard)

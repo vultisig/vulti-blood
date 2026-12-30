@@ -123,19 +123,19 @@ class Desk:
             n = s.there(name, role, max(0, end - time.time()))
             if not n: raise RuntimeError(f"no {name!r}: {[(x['role'], x['name']) for x in s.tree()]!r}")
             now = (n["box"], s.corner(), "sensitive" in n["states"])
-            if now == was and now[2]: break
+            if now == was and now[1] and now[2]: break
             if time.time() > end: raise RuntimeError(f"{name!r} never stands still, or cannot be pressed: {now}")
             was = now; time.sleep(0.12)
         x, y, w, h = n["box"]; ox, oy = now[1]; s.click(x + ox + w // 2, y + oy + h // 2); return n
     def corner(s):
-        """Where a Wayland window's corner is: the window itself is not told."""
+        """Where a Wayland window's corner is: the window itself is not told. None: it is not on the screen yet, though a reader may have its tree."""
         if s.how == "x11": return 0, 0
         def find(n):
             if n.get("pid") and n.get("app_id") is not None: return n["rect"]["x"] + n["window_rect"]["x"], n["rect"]["y"] + n["window_rect"]["y"]
             for k in n.get("nodes", []) + n.get("floating_nodes", []):
                 r = find(k)
                 if r: return r
-        return find(json.loads(s.run("swaymsg", "-t", "get_tree").stdout)) or (0, 0)
+        return find(json.loads(s.run("swaymsg", "-t", "get_tree").stdout))
 
     # ---- the person
     def look(s, to=None):

@@ -207,6 +207,15 @@ pub fn quick(s: ui_shell.keychain.Store, create: bool) -> Option<Key> needs { Ke
     made(s, .Quick, QUICK_ENCLAVE, QUICK_SOFTWARE)
 }
 
+/// Both places answered, and neither has a quick key. False too where one could not be read.
+pub fn quick_absent(s: ui_shell.keychain.Store) -> bool needs { ui_shell.keychain.Items } {
+    let (enclave, software) = (read(s, QUICK_ENCLAVE), read(s, QUICK_SOFTWARE))
+    let none = enclave is .Missing && software is .Missing
+    enclave.wipe()
+    software.wipe()
+    none
+}
+
 // ------------------------------------------------------------- SSH keys
 
 const SSH_ENCLAVE: u8 = 1

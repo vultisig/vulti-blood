@@ -23,7 +23,7 @@ vb_repo() { # NAME COMMIT
 vb_python() {
     v=$vb_tools/python-$VB_PIN_FONTTOOLS-$VB_PIN_SKIA_PATHOPS
     if [ ! -x "$v/bin/python3" ]; then
-        python3 -m venv "$v.part" && printf 'fonttools==%s --hash=sha256:%s\nskia-pathops==%s --hash=sha256:%s\n' "$VB_PIN_FONTTOOLS" "$VB_PIN_FONTTOOLS_SHA256" "$VB_PIN_SKIA_PATHOPS" "$VB_PIN_SKIA_PATHOPS_SHA256" > "$v.part/req.txt" \
+        python3 -m venv "$v.part" && printf 'fonttools==%s --hash=sha256:%s --hash=sha256:%s\nskia-pathops==%s --hash=sha256:%s\n' "$VB_PIN_FONTTOOLS" "$VB_PIN_FONTTOOLS_SHA256" "$VB_PIN_FONTTOOLS_312_SHA256" "$VB_PIN_SKIA_PATHOPS" "$VB_PIN_SKIA_PATHOPS_SHA256" > "$v.part/req.txt" \
             && "$v.part/bin/pip" install -q --disable-pip-version-check --no-deps --only-binary :all: --require-hashes -r "$v.part/req.txt" >&2 || vb_die "the pinned fonttools could not be installed"
         mv "$v.part" "$v"; sed -i "s|$v.part|$v|g" "$v/bin/"* 2> /dev/null || true
     fi

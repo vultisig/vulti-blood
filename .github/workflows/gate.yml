@@ -1,0 +1,81 @@
+# The app's fast gate on a machine of GitHub's, so that a red main is seen within minutes whoever pushed (checks/ci/fast.sh says what it runs and what it
+# leaves to blood/ui_app/push.sh). By night the same with nothing kept from before, and the slow tests. Under decision 68's limits: this repository's
+# code only, no secrets, nothing signed, published or released, actions pinned by commit id, read-only; test vaults and made-up keys alone.
+# Kept between runs (actions/cache, written by main alone): the tools by their pins, and Blood's stores, which answer by the content of each source
+# (blood/ui_app/db.sh). The nightly run takes neither store, so what a store could hide shows within a day.
+# On main at every push; on a branch only by hand (Run workflow): each run holds one runner for 7 to 12 minutes, and main's own run should not wait behind
+# the branches'.
+name: gate
+on:
+  push:
+    branches: [main]
+    paths: ["blood/**", "mac/blood-ffi/**", "checks/ci/**", ".github/workflows/gate.yml"]
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: gate-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+env: { VT: /opt/vt-gate, BLOOD_CACHE_DIR: /opt/vt-gate/cache, VB_DB: /opt/vt-gate/db }
+jobs:
+  fast:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with: { persist-credentials: false }
+      - run: sudo mkdir -p "$VT" && sudo chown "$USER" "$VT"
+      - id: tools
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with:
+          path: |
+            /opt/vt-gate/dl
+            /opt/vt-gate/seed
+            /opt/vt-gate/src
+            /opt/vt-gate/std
+            /opt/vt-gate/std-of
+          key: gate-tools-${{ hashFiles('checks/ci/tools.sh', 'blood/ui_app/workspace.sh') }}
+      - name: Tools
+        run: checks/ci/tools.sh
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        if: steps.tools.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+        with:
+          path: |
+            /opt/vt-gate/dl
+            /opt/vt-gate/seed
+            /opt/vt-gate/src
+            /opt/vt-gate/std
+            /opt/vt-gate/std-of
+          key: gate-tools-${{ hashFiles('checks/ci/tools.sh', 'blood/ui_app/workspace.sh') }}
+      - name: Blood's stores from the last run on main
+        if: github.event_name == 'push'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        with:
+          path: |
+            /opt/vt-gate/cache
+            /opt/vt-gate/db
+          key: gate-stores-${{ hashFiles('checks/ci/tools.sh', 'blood/ui_app/workspace.sh') }}-${{ github.sha }}
+          restore-keys: gate-stores-${{ hashFiles('checks/ci/tools.sh', 'blood/ui_app/workspace.sh') }}-
+      - name: The fast part
+        run: . "$VT/env.sh" && checks/ci/fast.sh "$RUNNER_TEMP/ws"
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        if: "!cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main'"
+        with:
+          path: |
+            /opt/vt-gate/cache
+            /opt/vt-gate/db
+          key: gate-stores-${{ hashFiles('checks/ci/tools.sh', 'blood/ui_app/workspace.sh') }}-${{ github.sha }}
+  slow:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with: { persist-credentials: false }
+      - run: sudo mkdir -p "$VT" && sudo chown "$USER" "$VT"
+      - name: Tools
+        run: checks/ci/tools.sh
+      - name: The slow tests, the walks, what stays in memory
+        run: . "$VT/env.sh" && VB_DB=off blood/ui_app/slow.sh "$RUNNER_TEMP/ws"

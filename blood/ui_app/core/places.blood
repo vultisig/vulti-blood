@@ -51,6 +51,8 @@ pub layer Two(move own: str, move group: str): app.device.Disk needs { std.sys.F
         provide { app.device.Folder(if at.is_empty() { std.path.parent(root) ?? "" } else { root.clone() }) } { app.device.Disk.names(if at.is_empty() { root[(root.rfind("/") ?? 0) + 1..].clone() } else { at.clone() }) }
     }
     fn moved() { drop_moved(own, group) }
+    fn strays() -> Vec<str> { strays_in(own) }
+    fn set_aside(to: str) -> Option<str> { aside_two(own, group, to) }
     fn half_made(now: u64) -> Vec<str> {
         let all: Vec<str> = []
         if !own.is_empty() { all.push(own.clone()); all.push("$own/slots"); all.push("$own/blobs"); if group.is_empty() { all.push("$own/main") } }
@@ -91,6 +93,62 @@ fn lock_of(own: str, group: str, name: str) -> Option<std.os.Fd> needs { std.sys
         let _ = try std.sys.Fs.lock(fd, .Exclusive)
         .Some(move fd)
     } catch { _ => .None }
+}
+
+/// What of a vault lies at a root: all that no other app of ours, and no other vault, needs. The slots last: while they are there, so is the vault.
+pub const ALL: [str; 18] = ["main", "member", "blobs", "no-vault", "quick.bin", "quick-memo.bin", "quick-decoy.bin", "ssh-root.bin", "ssh-device", "ssh-keys.json", "front", "active-vault", "second-vault", "slots.aside", "homes", "main.vault", "main.roster", "slots"]
+
+/// Moves `names`, those that are there, out of each root into `<root>/<to>`: `to`, `to-2` and so on, the first that no root has.
+pub fn aside(from: [(str, Vec<str>)], to: str) -> Option<str> needs { std.sys.Fs } {
+    let name = to.clone()
+    for i in 2..1000u64 {
+        let free = true
+        for r in from { if !absent("${r.0}/$name") { free = false } }
+        if free { break }
+        name = "$to-$i"
+    }
+    let all = true
+    for r in from {
+        if r.0.is_empty() { continue }
+        for n in r.1 {
+            if absent("${r.0}/$n") { continue }
+            try { std.sys.Fs.make_dir_all("${r.0}/$name")?; std.sys.Fs.rename("${r.0}/$n", "${r.0}/$name/$n")? } catch { _ => { all = false } }
+        }
+    }
+    if all { .Some(name) } else { .None }
+}
+/// The app's own folder and the group's. The group's first, for the slots are in the other.
+fn aside_two(own: str, group: str, to: str) -> Option<str> needs { std.sys.Fs } {
+    let shared = COPIED.to_vec()
+    for n in IN_GROUP { shared.push(n.clone()) }
+    for n in ["front", ACTIVE, "second-vault", "homes", MOVED] { shared.push(n.clone()) }
+    // In a build without a group all is at the root.
+    let mine: Vec<str> = if group.is_empty() { shared.clone() } else { [] }
+    for n in ALL { mine.push(n.clone()) }
+    if group.is_empty() { return aside([(own.clone(), mine)], to) }
+    aside([(group.clone(), shared), (own.clone(), mine)], to)
+}
+
+/// What some builds of ours had in their folder. What they call it: `app.build_kind.folders`.
+const UNDER: [str; 3] = ["", "/enclave", "/test"]
+
+/// A build that calls its folder by another name than the one before it finds nothing in its own. An iPhone's folders are this app's alone; on a Mac those beside
+/// are other apps', a trial's beside the real one among them, and nobody looks into them.
+pub fn strays_in(own: str) -> Vec<str> needs { std.sys.Fs } {
+    if !own.starts_with("/var/mobile/") && !own.starts_with("/private/var/mobile/") { return [] }
+    let up = std.path.parent(own) ?? return []
+    strays_beside(up, own)
+}
+/// Those of our own names under `up` with a vault's slots and no note that it was deleted; but for `own`.
+pub fn strays_beside(up: str, own: str) -> Vec<str> needs { std.sys.Fs } {
+    let out: Vec<str> = []
+    for n in app.build_kind.folders() { for m in UNDER { if "$up/$n$m" != own && holds("$up/$n$m") { out.push("$n$m") } } }
+    out
+}
+fn holds(at: str) -> bool needs { std.sys.Fs } {
+    if !absent("$at/no-vault") { return false }
+    for d in ["slots", "homes/0/slots", "homes/1/slots"] { if (try { !std.sys.Fs.list("$at/$d")?.is_empty() } catch { _ => false }) { return true } }
+    false
 }
 
 /// What mac/ui-shell/keys/TestGroup.h copied out of the app's own folder into the app group, once: it compared each and then wrote `MOVED`. It leaves the originals,
@@ -375,6 +433,8 @@ pub layer Selected(move home: Home): app.device.Disk needs { std.sys.Fs, std.os.
         provide { Two(a, g) } { app.device.Disk.alone(name) { f() } }
     }
     fn moved() { if home.suffix.is_empty() { drop_moved(home.own, home.group) } }
+    fn strays() -> Vec<str> { strays_in(home.own) }
+    fn set_aside(to: str) -> Option<str> { aside_two(home.own, home.group, to) }
     fn kept() -> Vec<app.device.Kept> { home.kept() }
     fn held(now: u64) -> bool { home.held(now.to_i64()) }
     fn half_made(now: u64) -> Vec<str> {

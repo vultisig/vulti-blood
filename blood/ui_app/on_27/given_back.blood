@@ -1,0 +1,11 @@
+/// In the place of core/given_back.blood, from Blood 0.0.27 on: memory that is given back is zeroed first.
+namespace app.given_back
+
+/// Runs `f`, which waits for nothing and has nobody else work for it: what counts is what this thread gives back meanwhile.
+@inline
+pub fn zeroed<T>(f: || -> T) -> T { std.mem.wiping(f) }
+
+/// The list goes, and is empty then.
+pub fn list<T>(mut all: Vec<T>) { if all.cap() > 0 { std.mem.wiping(|| gone(mut all)) } }
+@inline(never)
+fn gone<T>(mut all: Vec<T>) { all = [] }
