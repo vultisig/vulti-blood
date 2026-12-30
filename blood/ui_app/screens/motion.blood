@@ -39,6 +39,13 @@ fn arrival(mut v: ui.View<Msg>, slide: bool = true) -> ui.StyleId {
     v.style(ui.Style { enter_dy: 10.0 })
 }
 
+// The editor keeps its identity as it moves out of centered Search.
+// Cancel even an unfinished transition when it joins the native toolbar.
+fn search_motion(mut v: ui.View<Msg>, native: bool) -> ui.StyleId {
+    if native { return v.style(ui.Style { transition: .Snap }) }
+    v.style(ui.Style { animate: true })
+}
+
 struct Orbit {
     last: u64 = 0
     seconds: f32 = 0.0

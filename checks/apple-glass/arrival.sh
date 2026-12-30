@@ -9,6 +9,7 @@ export BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 BLOOD_NO_VERDICT_CACHE=1
 out=$(mktemp -d "${2:-${TMPDIR:-/tmp}}/apple-arrival.XXXXXXXX")
 trap 'rm -rf "$out"' EXIT
 grep -Fq 'v.col("list", ui.Box { style: arrival(mut v, !native)' "$ui/list.blood"
+grep -Fq 'v.stack("find", ui.Box { style: search_motion(mut v, native)' "$ui/list.blood"
 grep -Fq 'v.stack("mid", ui.Box { style: arrival(mut v, native)' "$ui/list.blood"
 grep -Fq 'v.col("over", ui.Box { style: arrival(mut v, !c.page_glass)' "$ui/entry.blood"
 grep -Fq 'v.scroll(s.page_key(), ui.Box { style: arrival(mut v, c.page_glass)' "$ui/entry.blood"
@@ -20,7 +21,7 @@ echo 'Package { name: "app", deps: [Dep { name: "ui", allow_ffi: true }, Dep { n
 {
     echo 'namespace app'
     echo 'enum Msg { Up }'
-    sed -n '/^fn arrival(/,/^}/p' "$ui/motion.blood"
+    sed -n '/^fn arrival(/,/^}/p; /^fn search_motion(/,/^}/p' "$ui/motion.blood"
 } >"$out/app/arrival.blood"
 cd "$out"
 blood test app

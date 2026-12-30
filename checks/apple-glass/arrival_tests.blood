@@ -47,3 +47,47 @@ test "native toolbar controls stay on fixed glass while the body enters" {
         }
     } } }
 }
+
+struct SearchPosition { stage: u64 = 0, material: bool }
+fn search_position(a: SearchPosition, mut v: ui.View<Msg>) {
+    let centered = a.stage == 0
+    let wide: f32 = if centered { 480.0 } else if a.stage == 1 { 301.0 } else { 226.0 }
+    let high: f32 = if centered { 58.0 } else { 36.0 }
+    let native = a.material && !centered
+    v.col("list", ui.Box.fill()) { mut v =>
+        if centered { v.spacer("above", .Fill, .Fill) }
+        v.row("top", ui.Box { h: .Fixed { pt: if centered { 60.0 } else { 52.0 } }, align: .Center, justify: if centered { .Center } else { .End }, pad: ui.Insets { left: 0.0, right: if centered { 0.0 } else { 8.0 }, top: 0.0, bottom: 0.0 } }) { mut v =>
+            v.stack("find", ui.Box { style: search_motion(mut v, native), w: .Fixed { pt: wide }, h: .Fixed { pt: high } }) { mut v =>
+                v.button_box("input", "Search", .Fill, .Fill, ui.StyleId.none(), .Up)
+            }
+        }
+        v.spacer("below", .Fill, .Fill)
+    }
+}
+fn search_event(mut _a: SearchPosition, move _msg: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> { c }
+
+test "the editor follows native glass on the first frame after centering and resizing" {
+    for material in [true, false] { for reduced in [false, true] {
+        let w = ui.Scene.open<Msg>(128, 768.0, 640.0)
+        let sh = ui.FakeShell {}
+        w.prefer(if reduced { .Reduced } else { .Full })
+        let a = SearchPosition { material }
+        let id = ui.key("list").child("top").child("find")
+        for i in 1u64..10u64 {
+            if i == 2 || i == 6 { a.stage = 1; w.invalidate() }
+            if i == 3 { a.stage = 2; w.invalidate() }
+            if i == 5 { a.stage = 0; w.invalidate() }
+            w.input_with(mut a, .Tick { now_ns: i * 16666667 }, search_position, search_event)
+            let _ = w.step_with(a, mut sh, ui.OutlineText {}, search_position)
+            let .Some(r) = w.rect_of(id) else { assert false; return }
+            if a.stage == 0 { continue }
+            if material || reduced {
+                let x: f32 = if a.stage == 1 { 459.0 } else { 534.0 }
+                assert r.x == x
+                assert r.y == 8.0 && r.h == 36.0 && r.x + r.w == 760.0
+                let .Some(hit) = w.control(id.child("input")) else { assert false; return }
+                assert w.pick(.Control, 758.0, 26.0) == .Some(hit)
+            } else if i == 2 { assert r.x == 144.0 && r.y == 1.0 }
+        }
+    } }
+}
