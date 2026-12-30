@@ -59,7 +59,7 @@ fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sig
             if t.cell is .Some(cell) {
                 // The system's own caret in a secure field is its blue, in the light and in the dark.
                 let inner = v.style(ui.Style { caret_ink: .Some(if !hidden || t.shown || at == KEY { c.primary } else { app.look.system_blue() }), selection_ink: .Some(app.look.selected(c)), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets.all(0.0), color: .Some(if t.count() == 0 { if page { app.look.prompt_ink(c) } else { c.dim } } else { c.word }), font: app.look.font(pt, if focus { ui.FACE_MONO } else { ui.FACE_REGULAR }), text_align: if page || leading { .None } else { .Some(.Right) } })
-                v.secret_field("in", if page || leading { prompt } else { hint }, cell, !hidden || t.shown || at == KEY, ui.FieldSpec { style: inner, h: .Fixed { pt: app.look.line_of(pt) } }) { move change => .Secret { at, change: move change } }
+                v.secret_field("in", if page || leading { prompt } else { hint }, cell, !hidden || t.shown || at == KEY, ui.FieldSpec { style: inner, h: .Fixed { pt: if s.words.os.phone() { high } else { app.look.line_of(pt) } } }) { move change => .Secret { at, change: move change } }
                 if !page { v.describe_name(prompt) }
                 // Here, since a key comes to the field that has the focus and not to what is round it.
                 v.on_key(.Enter, ui.Mods {}, .Next { at }) // `.onSubmit`: RootView.swift:715, 718

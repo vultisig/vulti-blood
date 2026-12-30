@@ -1,0 +1,88 @@
+namespace app
+
+struct Demo { secret: ui.SecretText, second: bool = false }
+enum Tap { Press, Type(ui.FieldChange) }
+
+fn picture(s: Demo, mut v: ui.View<Tap>) {
+    v.stack("root", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        v.text("head", "Northbank", ui.StyleId.none())
+        v.describe_heading()
+        v.button("open", if s.second { "Second page" } else { "Open vault" }, .Press)
+        v.secret_field("word", "Passphrase", s.secret, false, ui.FieldSpec {}) { move change => .Type(move change) }
+        v.secret_field("seen", "Recovery key", s.secret, true, ui.FieldSpec {}) { move change => .Type(move change) }
+    }
+}
+
+fn on(mut _s: Demo, move _m: Tap, move c: ui.Cmds<Tap>) -> ui.Cmds<Tap> { move c }
+fn ev(kind: u32, a: i32, b: i32, t: u64) -> ui.engine.HostEvent { ui.engine.HostEvent { kind, mods: 0, a, b, t_ns: t } }
+fn holds(tree: [u8], s: str) -> bool { std.text.from_utf8_lossy(tree).contains(s) }
+
+/// As BloodView asks: the length, then the bytes.
+fn read(mut r: Reader, view: ui.android.Surface<Tap>, shown: bool) -> Vec<u8> {
+    let none: Vec<u8> = []
+    let n = hand_over(r.say(view, shown), mut none)
+    let out = Vec.filled(n, 0u8)
+    assert hand_over(r.say(view, shown), mut out) == n
+    move out
+}
+
+struct Bench { view: ui.android.Surface<Tap>, app: Demo, shell: ui.FakeShell, r: Reader }
+fn bench(book: ui.Secrets) -> Bench {
+    let cell = book.text()
+    assert (try cell.set(std.bytes.of_str("correct horse"))) is .Ok(_)
+    let b = Bench { view: ui.android.Surface.new<Tap>(64, .Dark), app: Demo { secret: cell }, shell: ui.FakeShell {}, r: Reader {} }
+    b.view.inner.window.prefer(.Instant)
+    ui.android.route_with(mut b.view.inner.window, mut b.app, ev(ui.engine.EV_RESIZE, 300 * 16, 600 * 16, 1), picture, on)
+    frame(mut b)
+    b
+}
+fn frame(mut b: Bench) { let _ = b.view.inner.window.step_with(b.app, mut b.shell, ui.OutlineText {}, picture); b.r.stale = b.r.on }
+
+test "a reader gets names once it is there, never a secret, and nothing when it left or the app is away" {
+    let book = ui.Secrets.new()
+    let b = bench(book)
+    assert read(mut b.r, b.view, true).is_empty()
+    assert b.r.heard(mut b.view, ev(ui.android.EV_ACCESS, 1, 0, 2), true)
+    frame(mut b)
+    let t = read(mut b.r, b.view, true)
+    assert holds(t, "Northbank") && holds(t, "Open vault") && holds(t, "Passphrase") && holds(t, "Recovery key")
+    assert !holds(t, "correct") && !holds(t, "horse")
+    // Away: nothing, and nothing kept. Back again: the tree is made anew.
+    assert read(mut b.r, b.view, false).is_empty() && b.r.tree.is_empty()
+    assert holds(read(mut b.r, b.view, true), "Open vault")
+    assert b.r.heard(mut b.view, ev(ui.android.EV_ACCESS, 0, 0, 3), true)
+    assert read(mut b.r, b.view, true).is_empty() && b.r.tree.is_empty()
+}
+
+test "the tree follows the frame, and waits while Android says that it is late" {
+    let book = ui.Secrets.new()
+    let b = bench(book)
+    assert b.r.heard(mut b.view, ev(ui.android.EV_ACCESS, 1, 0, 2), true)
+    frame(mut b)
+    assert holds(read(mut b.r, b.view, true), "Open vault")
+    assert b.r.heard(mut b.view, ev(ui.android.EV_ACCESS, 1, 1, 3), true)
+    b.app.second = true
+    b.view.inner.window.invalidate()
+    frame(mut b)
+    assert !holds(read(mut b.r, b.view, true), "Second page")
+    assert b.r.heard(mut b.view, ev(ui.android.EV_ACCESS, 1, 0, 4), true)
+    frame(mut b)
+    assert holds(read(mut b.r, b.view, true), "Second page") && !holds(read(mut b.r, b.view, true), "Open vault")
+}
+
+test "a buffer that is too small gets the length and no byte" {
+    let book = ui.Secrets.new()
+    let b = bench(book)
+    assert b.r.heard(mut b.view, ev(ui.android.EV_ACCESS, 1, 0, 2), true)
+    frame(mut b)
+    let small: [u8; 8] = [7u8; 8]
+    assert hand_over(b.r.say(b.view, true), mut small) > 8
+    for x in small { assert x == 7 }
+}
+
+test "a reader's scroll is its own event, and every other one is the app's" {
+    let book = ui.Secrets.new()
+    let b = bench(book)
+    assert b.r.heard(mut b.view, ev(ui.android.EV_ACCESS_ACTION, 1, 1, 2), true)
+    for kind in [ui.engine.EV_DOWN, ui.engine.EV_A11Y_ACTION, ui.engine.EV_KEY] { assert !b.r.heard(mut b.view, ev(kind, 0, 0, 3), true) }
+}

@@ -1,0 +1,84 @@
+namespace app.browsers_linux
+
+/// The key of a made-up extension, and what Chrome makes of it.
+const MANIFEST: str = "{\"manifest_version\": 3, \"name\": \"x\", \"key\": \"AAAA\"}"
+
+fn text(path: str) -> str needs { std.sys.Fs } { try { std.sys.Fs.read_text(path)? } catch { _ => "" } }
+
+test "each browser that is here learns which helper may answer, and none that is not" {
+    provide { std.sys.Host } {
+        let dir = std.r#test.TempDir.new_in("/tmp", "browsers")?
+        defer dir.close_quiet()
+        let (home, from) = (dir.path(), "${dir.path()}/extension")
+        let config = "$home/.config"
+        let helper = "/opt/it's/vulti-native-host"
+        let file = "${app.own_name.HOST}.json"
+        std.sys.Fs.make_dir_all(from)?
+        // No extension: nothing is written.
+        std.sys.Fs.make_dir_all("$config/google-chrome")?
+        assert register(from, helper, home, config) == 0 && !std.sys.Fs.exists("$config/google-chrome/NativeMessagingHosts")?
+        std.sys.Fs.write("$from/manifest.json", std.bytes.of_str(MANIFEST))?
+        let id = app.extension.chrome_id(std.bytes.of_str(MANIFEST)) ?? ""
+        assert id.len() == 32
+        assert register(from, helper, home, config) == 1
+        let chrome = text("$config/google-chrome/NativeMessagingHosts/$file")
+        assert chrome.contains("\"chrome-extension://$id/\"") && chrome.contains("\"path\": \"$helper\"") && chrome.contains("\"name\": \"${app.own_name.HOST}\"")
+        assert !std.sys.Fs.exists("$config/chromium")? && !std.sys.Fs.exists("$home/.mozilla")? && !std.sys.Fs.exists("$home/.var")?
+        // An old file, a link in its place and wrong rights are mended; what is right is not written again.
+        std.sys.Fs.write("$config/google-chrome/NativeMessagingHosts/$file", std.bytes.of_str("{}"))?
+        assert register(from, helper, home, config) == 1 && text("$config/google-chrome/NativeMessagingHosts/$file") == chrome
+        // Not written again: a write would have to make its new file beside it.
+        std.sys.Fs.make_dir_all("$config/google-chrome/NativeMessagingHosts/.$file.new/in the way")?
+        assert register(from, helper, home, config) == 1
+        std.sys.Fs.remove_tree("$config/google-chrome/NativeMessagingHosts/.$file.new")?
+        for (which, dir) in [("org.chromium.Chromium", "chromium"), ("com.brave.Browser", "BraveSoftware/Brave-Browser"), ("com.microsoft.edgemac", "microsoft-edge")] {
+            assert !has(which, home, config)
+            std.sys.Fs.make_dir_all("$config/$dir")?
+            assert has(which, home, config)
+        }
+        assert has("com.google.Chrome", home, config) && !has("com.vivaldi.Vivaldi", home, config) && !has("", home, config)
+        assert register(from, helper, home, config) == 4
+    }
+}
+
+test "a browser in a Flatpak is given a script that leaves its sandbox" {
+    provide { std.sys.Host } {
+        let dir = std.r#test.TempDir.new_in("/tmp", "browsers")?
+        defer dir.close_quiet()
+        let (home, from) = (dir.path(), "${dir.path()}/extension")
+        std.sys.Fs.make_dir_all(from)?
+        std.sys.Fs.write("$from/manifest.json", std.bytes.of_str(MANIFEST))?
+        let theirs = "$home/.var/app/com.brave.Browser"
+        std.sys.Fs.make_dir_all("$theirs/config/BraveSoftware/Brave-Browser")?
+        assert has("com.brave.Browser", home, "$home/.config")
+        assert register(from, "/opt/it's/vulti-native-host", home, "$home/.config") == 1
+        let script = "$theirs/data/vulti-blood/vulti-native-host"
+        assert std.sys.Fs.stat(script)?.mode & 0o777 == 0o700
+        assert text(script).ends_with("\nexec flatpak-spawn --host '/opt/it'\\''s/vulti-native-host' \"$$@\"\n")
+        assert text("$theirs/config/BraveSoftware/Brave-Browser/NativeMessagingHosts/${app.own_name.HOST}.json").contains("\"path\": \"$script\"")
+    }
+}
+
+test "Firefox is told only where its old folder is there already" {
+    provide { std.sys.Host } {
+        let dir = std.r#test.TempDir.new_in("/tmp", "browsers")?
+        defer dir.close_quiet()
+        let (home, from) = (dir.path(), "${dir.path()}/extension")
+        let config = "$home/.config"
+        std.sys.Fs.make_dir_all(from)?
+        std.sys.Fs.write("$from/manifest.json", std.bytes.of_str(MANIFEST))?
+        std.sys.Fs.make_dir_all("$config/mozilla/firefox")?
+        // Its profiles lie in the new place: making ~/.mozilla would give it an empty one.
+        assert !has(FIREFOX, home, config) && register(from, "/h", home, config) == 0 && !std.sys.Fs.exists("$home/.mozilla")?
+        std.sys.Fs.make_dir_all("$home/.mozilla")?
+        assert has(FIREFOX, home, config) && register(from, "/h", home, config) == 1
+        let file = text("$home/.mozilla/native-messaging-hosts/${app.own_name.HOST}.json")
+        assert file.contains("\"allowed_extensions\": [\"${app.extension.FIREFOX_ID}\"]") && !file.contains("chrome-extension")
+    }
+}
+
+test "the extension's folders are shown where they lie, and no other path is changed" {
+    assert shown("/run/user/7/vulti-blood/Vulti Extension", "/home/a/own") == .Some("/home/a/own")
+    assert shown("/run/user/7/vulti-blood/Vulti Extension (Firefox)/manifest.json", "/home/a/own") == .Some("/home/a/own/Vulti Extension (Firefox)")
+    assert shown("/home/a/Vulti Extension/x", "/o").is_none() && shown("/home/a/report.pdf", "/o").is_none()
+}

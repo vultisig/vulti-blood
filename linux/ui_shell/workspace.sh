@@ -19,6 +19,7 @@ else
         UI_REV=027f9d954aa46ae1d4b598279e7c45c3db557631
         case "$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 blood --version)" in
             'blood 0.0.25 '*) UI_REV=bb982646c28e786eddab15b2a7151a4b93958813 ;;
+            'blood 0.0.27 '*) UI_REV=9ff78b25c6b906266f898e441a65d8e64d8f84fc ;;
         esac
     fi
     UI_REV=$(git -C "$BLOOD_SRC" rev-parse --verify "$UI_REV^{commit}")
@@ -50,6 +51,10 @@ cp "$here/camera_linux.c" "$here/no_dumps_linux.c" "$to/app/"
 if ! grep -q '^uint64_t blood_linux_set_app_id(' "$to/pkg/ui/linux/wayland_linux.c"; then
     sed -i '/priv fn set_app_id(.*blood_linux_set_app_id/d; /Look.set_app_id(/d' "$to/app/core/watched.blood"
 fi
+# Older ones can't start Firefox with a page of its own.
+if ! grep -q '^uint64_t blood_linux_open_in_firefox(' "$to/pkg/ui/linux/shell_linux.c"; then
+    sed -i '/priv fn firefox(.*blood_linux_open_in_firefox/d; s/ && Opener.firefox(std.bytes.of_str(url)) == 1/ \&\& false/' "$to/app/core/host_linux.blood"
+fi
 # Earlier Linux hosts support text alone. Keep their paste path without linking a missing function.
 if grep -q '^uint64_t blood_linux_clipboard_image(' "$to/pkg/ui/linux/shell_linux.c"; then
     cp "$here/clipboard_linux.blood" "$to/app/core/"
@@ -71,13 +76,19 @@ def put(a, b):
 put('caps: [.Random, .Clock, .Stdio, .Fs, .Env, .Scheduler, .Net]', 'caps: [.Random, .Clock, .Stdio, .Fs, .Env, .Scheduler, .Net, .Process]')
 put('        Dep { name: "ui_shell", allow_ffi: true }\n', '        Dep { name: "ui_shell", allow_ffi: true }\n        Dep { name: "dbus", caps: [.Net, .Clock, .Env, .Scheduler], allow_ffi: true }\n'
     '        Dep { name: "linux_shell", caps: [.Net, .Clock, .Env, .Fs, .Scheduler, .Process, .Stdio, .Random], allow_ffi: true }\n')
-put('symbols: ["vc_*", ', 'linux: Link { c_sources: ["camera_linux.c", "no_dumps_linux.c"] }, symbols: ["vc_*", "vulti_camera_*", "vulti_linux_no_journal", "blood_linux_set_look", "blood_linux_set_app_id", "blood_linux_set_symbols", "blood_linux_open_with_desktop", "blood_linux_clipboard_image", "blood_linux_clipboard_png", "blood_linux_started_again", "getsockopt", "getuid", "statx", "renameat2", ')
+put('symbols: ["vc_*", ', 'linux: Link { c_sources: ["camera_linux.c", "no_dumps_linux.c"] }, symbols: ["vc_*", "vulti_camera_*", "vulti_linux_no_journal", "blood_linux_set_look", "blood_linux_set_app_id", "blood_linux_set_symbols", "blood_linux_open_with_desktop", "blood_linux_open_in_firefox", "blood_linux_clipboard_image", "blood_linux_clipboard_png", "blood_linux_started_again", "getsockopt", "getuid", "statx", "renameat2", ')
 open(p, "w").write(t)
 # The desktop is asked over a socket: the two functions on the way from `main` to the window hand the network on.
 import re
 p = sys.argv[2]; t = open(p).read()
 for f in ("beside", "go"):
     t, n = re.subn(r"(?m)^(fn " + f + r"\(.*needs \{ )", r"\1std.sys.Net, std.sys.Dns, std.sys.TlsRoots, ", t); assert n == 1, f
+# The layer of this system's answers calls the toolkit's opener, a function in C: Blood 0.0.27 wants such a one handed on from `main`, beside the other that is.
+C, O = "app.leave.C, ", "app.leave.C, app.host_linux.Opener, "
+for q in (p, p.replace("main.blood", "core/by_words.blood"), p.replace("main.blood", "core/real_app.blood")):
+    w = t if q == p else open(q).read(); assert C in w, q
+    if q == p: t = w.replace(C, O)
+    else: open(q, "w").write(w.replace(C, O))
 put('if a.is_empty() { return provide', 'if a.is_empty() || (a.len() == 1 && (a[0] == "--remind" || a[0].lower().starts_with("otpauth:"))) { return provide')
 open(p, "w").write(t)
 P

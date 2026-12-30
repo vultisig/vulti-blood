@@ -12,7 +12,7 @@ struct Ssh { shown: Option<u64> = .None }
 struct Bots { shown: Vec<u64> = [] }
 struct Browsers { settings_ask: u64 = 0 }
 struct About { site_hidden: bool = false, site_visit: u64 = 0 }
-struct System { about: About = About {}, browsers: Browsers = Browsers {}, asking: Option<u64> = .None, grant: Option<u64> = .None, ssh: Ssh = Ssh {}, bots: Bots = Bots {}, export: Flow = Flow {} }
+struct System { about: About = About {}, browsers: Browsers = Browsers {}, asking: Option<u64> = .None, ssh: Ssh = Ssh {}, bots: Bots = Bots {}, export: Flow = Flow {}, grant: Option<u64> = .None }
 
 pub struct App {
     open: Open = Open {}
@@ -22,10 +22,11 @@ pub struct App {
     sharing: Sharing = Sharing {}
     system: System = System {}
     finish: bool = false
-    held: bool = false
     look_idle: bool = false
-    now: u64 = 100000
+    rang: bool = false
+    now: u64 = 1766700100
     synced_at: u64 = 0
+    held: bool = false
     locks: u64 = 0
     drops: u64 = 0
     stops: u64 = 0
@@ -34,7 +35,6 @@ pub struct App {
 struct Front {
     s: App = App {}
     presence: Presence = .Visible
-    touched: u64 = 0
     finger: Option<u64> = .None
     had: Option<u64> = .None
     back: Option<u64> = .None
@@ -174,48 +174,29 @@ test "a Help browser request cannot outlive switching away and returning" {
     assert !f.s.system.about.site_hidden && f.s.system.about.site_visit != first
 }
 
-/// The view is woken, as every 30 seconds with an open vault.
-fn woken(mut f: Front, now: u64) { f.idles(now); f.advance() }
-
-test "under the app's own picker leaving does not lock, and the idle timer does, with no frame" {
-    let f = Front { touched: 5000, finger: .Some(5) }
-    f.covered()
-    woken(mut f, 5000 + app.autolock.AFTER)
-    assert f.s.open.there() && f.s.locks == 0 && f.finger.is_none()
-    woken(mut f, 5001 + app.autolock.AFTER)
+test "under a chooser of Android's the vault stays open until its idle time is over, and then locks" {
+    let f = Front { presence: .Covered }
+    f.unseen(app.autolock.AFTER)
+    assert f.s.locks == 0 && f.s.open.there() && f.s.turns == 1 && f.presence == .Covered
+    f.unseen(app.autolock.AFTER + 1)
     assert f.s.locks == 1 && !f.s.open.there()
-    woken(mut f, 9000 + app.autolock.AFTER)
+    f.unseen(app.autolock.AFTER * 2)
     assert f.s.locks == 1
-    f.visible(true)
+}
+
+test "leaving for good from under a chooser locks at once" {
+    let f = Front { presence: .Covered }
     f.visible(false)
     f.advance()
-    assert f.s.drops == 1
+    assert f.s.locks == 1 && f.presence == .Hidden
 }
 
-test "a pair under a picker is not cut off, and an ask has its ten minutes more" {
+test "out of sight an ask holds the lock off for ten minutes more and no longer" {
     let f = Front {}
-    f.covered()
-    f.s.flow.turn = .Hello
-    woken(mut f, 2 * app.autolock.AFTER)
-    assert f.s.locks == 0
-    f.s.flow.turn = .None
     f.s.system.asking = .Some(1)
-    woken(mut f, app.autolock.AFTER + app.autolock.ASK)
-    assert f.s.locks == 0
-    woken(mut f, app.autolock.AFTER + app.autolock.ASK + 1)
+    f.visible(false)
+    f.unseen(app.autolock.AFTER + app.autolock.ASK)
+    assert f.s.locks == 0 && f.presence == .Deferred
+    f.unseen(app.autolock.AFTER + app.autolock.ASK + 1)
     assert f.s.locks == 1
-}
-
-test "back from the picker in time the vault is open, and a lock that waits is asked for once" {
-    let f = Front {}
-    f.covered()
-    woken(mut f, 1000)
-    f.visible(true)
-    f.advance()
-    assert f.s.open.there() && f.s.locks == 0
-    f.covered()
-    f.s.held = true
-    woken(mut f, app.autolock.AFTER + 1)
-    woken(mut f, app.autolock.AFTER + 30001)
-    assert f.s.todo.len() == 1
 }

@@ -16,7 +16,7 @@ struct Front { s: App, said: bool = false, sized: bool = false, woken: u64 = 0, 
 @derive(Copy) struct Finger { a: i32, b: i32, since: u64, owner: Option<(u64, u64)> = .None }
 /// `ViewConfiguration.getLongPressTimeout`
 const HOLD_MS: u64 = 400
-struct Droid { front: Front, view: ui.android.Surface<Msg>, kept: u64, layout_pending: bool = false }
+struct Droid { front: Front, view: ui.android.Surface<Msg>, kept: u64, layout_pending: bool = false, reader: Reader = Reader {} }
 /// What the layers hold from one event to the next.
 struct Kept {
     folder: str
@@ -138,7 +138,7 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
             }
         }
         let way = Vec.new_linear<road.Road>()
-        let held: app.net_identity.Held = provide { app.phone.Network } { app.net_identity.begin(app.phone.network(), folder) }
+        let held: app.net_identity.Held = provide { app.net_identity.Paper(folder.clone()) } { app.net_identity.read(app.net_identity.test_store()) }
         let called = app.phone.called()
         let changes = app.phone.Changes.empty()
         provide { std.Unsafe, std.sys.Threads.Live, libtailcat.Trust.System } { if move app.phone.open_road(folder, called, held.text, mut changes) is .Some(w) { way.push_linear(move w) } }
@@ -167,15 +167,23 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
 
 @export("blood_android_snapshot") pub fn droid_snapshot(_h: u64, mut _out: [u8]) -> u64 { 0 }
 
+@export("blood_android_reader")
+pub fn droid_reader(h: u64, mut out: [u8]) -> u64 {
+    if move std.hot.try_with_box_mut<Droid, Vec<u8>>(h, |mut d: Droid| -> Vec<u8> { d.reader.say(d.view, d.front.presence == .Visible && d.front.s.window) }) is .Some(tree) { return hand_over(move tree, mut out) }
+    if move std.hot.try_with_box_mut<Lying, Vec<u8>>(h, |mut d: Lying| -> Vec<u8> { d.reader.say(d.view, d.wake != .Finished) }) is .Some(tree) { return hand_over(move tree, mut out) }
+    0
+}
+
 @export("blood_android_event")
 pub fn droid_event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 {
     let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns: now }
     let .Some(at) = std.hot.try_with_box_mut<Droid, u64>(h, |mut d: Droid| -> u64 { d.kept }) else { return provide { ui.WindowHost, std.sys.Host, std.os.Libc, key_shares.Os, app.phone.Java } { sheet_event(h, ev, text, still) } ?? 0 }
     provide { ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.phone.Java } {
         std.hot.with_box_mut<Kept, u32>(at, |mut k: Kept| -> u32 {
-            provide { app.phone.Network } {
+            let folder = k.folder.clone()
+            provide { app.net_identity.Paper(folder) } {
                 if k.way.is_empty() { provide { app.link.Offline("") } { hear(mut k, h, ev, text, still) } }
-                else { provide { app.link.Real(k.way[0], k.held, app.phone.network(), k.logged) } { hear(mut k, h, ev, text, still) } }
+                else { provide { app.link.Real(k.way[0], k.held, app.net_identity.test_store(), k.logged) } { hear(mut k, h, ev, text, still) } }
             }
         })
     }
@@ -347,9 +355,17 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
                 phone_photo_hidden(mut d.front.s)
                 item_camera_hidden(mut d.front.s)
                 d.layout_pending = true
+                d.reader.forget()
                 d.front.visible(false)
             }
-            app.phone.COVERED => { stop_pinch(mut d.front.s); ui.android.cancel(mut d.view.inner.window); dismiss_paste(mut d.front); d.front.covered() }
+            app.phone.COVERED => {
+                stop_pinch(mut d.front.s)
+                ui.android.cancel(mut d.view.inner.window)
+                d.layout_pending = true
+                d.reader.forget()
+                d.front.finger = .None
+                if d.front.presence == .Visible { d.front.presence = .Covered }
+            }
             app.phone.SHOWN => {
                 d.front.lit = false
                 d.front.visible(true)
@@ -367,8 +383,14 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
         if ev.a != app.phone.WOKE || app.phone.woke(mut d.front.woken, text) {
             d.front.said = true
             // Out of sight no frame comes, and a pair, a share or a sync goes on: its work is done here.
-            if d.front.presence != .Visible { d.front.s.rang = false; d.front.idles(app.phone.since_start_ms()); d.front.advance() }
+            if d.front.presence != .Visible {
+                d.front.unseen(app.phone.since_start_ms() - d.front.touched)
+                // Nor does one come to let go of a closed vault's pictures.
+                for id in app.pictures_gone(mut d.front.s) { let _ = ui.WindowHost.release_image(h, id.raw.to_u64()) }
+            }
         }
+    } else if d.reader.heard(mut d.view, ev, d.front.presence == .Visible && !d.layout_pending) {
+        if person_input(d.front.presence, ev) { d.front.touched = app.phone.since_start_ms() }
     } else if ev.kind == ui.android.EV_TEXT_SCALE {
         let action = phone_text_size(text, d.front.s.phone_action_pt, 15.0)
         let body = phone_text_size(text, d.front.s.preview_body_pt, app.look.BODY)
@@ -471,6 +493,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
         put_plain(mut d.front.s, h)
         pictures(mut d.front.s, h)
         d.view.frame_with(d.front, h, picture_of)
+        d.reader.stale = d.reader.on
         if d.front.presence == .Visible { d.layout_pending = false }
     }
     let r = d.view.requests(if d.front.had is .Some(x) { x.typing } else { typing_now(d) }, false)
@@ -540,7 +563,7 @@ fn phone_cue(before: Feedback, after: Feedback, tap: bool) -> u8 {
 
 /// Android sends one HIDDEN. A pairing, share, sync or prompt can finish
 /// after it, with no further visibility event and no frame on the way.
-/// `Covered`: under a picker that the app itself opened. Leaving for it does not lock; being idle does.
+// Covered: a chooser of Android's own lies over the app, opened from here. As in the Kotlin app that alone locks nothing, but the idle time runs on.
 @derive(Copy, Eq) enum Presence { Visible, Covered, Deferred, Hidden }
 
 /// Window focus, keyboard layout and accessibility service notifications
@@ -568,19 +591,7 @@ fn Front.visible(mut f: Front, shown: bool) {
     f.finger = .None
     f.had = .None
     f.back = .None
-    if f.presence is .Visible | .Covered { f.presence = .Deferred }
-}
-
-fn Front.covered(mut f: Front) {
-    f.finger = .None
-    f.had = .None
-    f.back = .None
-    if f.presence == .Visible { f.presence = .Covered }
-}
-
-/// No tick comes under a picker: the idle timer is looked at whenever the view is woken (`autoLock` of the released app).
-fn Front.idles(mut f: Front, now: u64) {
-    if f.presence == .Covered && f.s.open.there() && !f.s.locks_next() { f.s.check_idle(now - std.num.min(f.touched, now)) }
+    if f.presence == .Visible || f.presence == .Covered { f.presence = .Deferred }
 }
 
 /// Apply the usual background policy exactly once per absence. Only a
@@ -603,6 +614,13 @@ fn Front.advance(mut f: Front) needs { app.device.Disk, app.device.Keys, app.dev
     let _ = f.finish_hiding()
     work(mut f.s)
     if f.finish_hiding() { work(mut f.s) }
+}
+
+/// No frame comes out of sight, and an open vault locks there too once nobody has touched anything for long enough.
+fn Front.unseen(mut f: Front, idle: u64) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    f.s.rang = false
+    f.s.check_idle(idle)
+    f.advance()
 }
 
 /// What another app gave. A login that was typed there, or a page that was shared: into the app's own form, for the person to look at and save

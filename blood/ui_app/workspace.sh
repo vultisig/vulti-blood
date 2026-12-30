@@ -19,6 +19,8 @@ if [ -z "${UI_REV:-}" ] && command -v blood >/dev/null 2>&1; then
             # The web pin compares stroke ink using its binary16 representation.
             if [ "${VB_FOR:-}" = web ]; then PIN=d72370d7309c04b6323f345bdbed611d1b1b61e3; fi
             ;;
+        # One toolkit for every platform (vulti/ui-0.0.27).
+        'blood 0.0.27 '*) PIN=943b88c1085da5c828d96fee44b85bde8ae379cd ;;
     esac
 fi
 : "${BLOOD_SRC:?a clone of vultisig/blood with the selected UI commit}"
@@ -48,7 +50,8 @@ BLOOD
 fi
 # Keep the pointer origin in the command sink, including a field's Focus message.
 if ! grep -q 'fn Cmds.tap_origin' "$to/pkg/ui/app.blood"; then
-    patch -s -d "$to/pkg/ui" -p1 < "$here/origin.patch"
+    if grep -q 'fn dispatch_enqueue<' "$to/pkg/ui/step.blood"; then patch -s -F0 -d "$to/pkg/ui" -p1 < "$here/origin-27.patch"
+    else patch -s -d "$to/pkg/ui" -p1 < "$here/origin.patch"; fi
 fi
 # The 0.0.25 toolkit split these packages out of ui. Use the selected
 # manifest so the old and new pins cannot silently mix their dependencies.
@@ -137,4 +140,10 @@ python3 "$root/release/names.py" "$to/app"
 echo "$VB_KIND" > "$to/kind"
 # One small sort in the place of std's, which is made anew for each of the app's 125 calls: half a megabyte.
 python3 "$here/tidy.py" "$to/app"
+if grep -q 'fn dispatch_enqueue<' "$to/pkg/ui/step.blood"; then
+    find "$to/app" -name '*.blood' -exec sed -i.was -f "$here/names-27.sed" {} +
+    find "$to/app" -name '*.was' -exec rm {} +
+    sed -i.was 's/^        Dep { name: "ui.tokens" }$/&\
+        Dep { name: "ui.doc" }/' "$to/app/package.blood"; rm "$to/app/package.blood.was"
+fi
 echo 'Workspace { members: ['"${ui_deps}"'"pkg/abi", "pkg/verify", "pkg/image", "pkg/ui", "pkg/ui/app", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens", "pkg/objc", "pkg/cbor", "shell/ui_shell", "shell/ui_keys", "blood/xchacha", "blood/mlkem", "blood/pkg_zxing", "blood/net/*", "app"] }' > "$to/workspace.blood"
