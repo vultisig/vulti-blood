@@ -1,6 +1,7 @@
 # Release builds: what there is and what ran
 
-2026-12-30, release session; branch `vulti-wip/release` (not on main until session A lands it). Linux x86-64, this
+2026-12-30, release session; branch `vulti-wip/release-2` (a748b343, one commit on main efc0f2f7, waiting for session A's
+gate) and `vulti-wip/release-apple` (8a4197db, the Apple files, for after a Mac agent has run them). Linux x86-64, this
 machine: 4 processors, no Mac, no Windows, no phone. **Every build below is a rehearsal**: main does not build on
 the pinned Blood 0.0.27 toolkit yet, so the compiler was 0.0.23 and the packages are named `REHEARSAL-…`; they are
 for nobody. Nothing was signed for distribution, notarized, uploaded or published; no identifier was registered.
@@ -26,6 +27,10 @@ Nothing here says ready.
 | Linux app, release build | **1** left: `org.vulti.blood.test`, the network identity kept in a plain file (`linux/ui_shell/on_linux/real_app.blood:33`); two helper programs hold a test variable's *name* and read no variable (allowed by name, with the reason, in `forbidden.tsv`). The program is 1.3 MB smaller: no driver |
 | `release/build.sh linux-amd64` | .deb 8.3 MB and .rpm 8.3 MB, version 27.0-1 from the one file; **ends red**, as it must, on the line above |
 | …twice, in two separate clean checkouts and folders | **the same bytes**: .deb `84242eb1…`, .rpm `1b24b895…`; program, helpers, font, words each the same |
+| `release/build.sh windows-x64`, `windows-arm64` | NSIS installer 6.5 MB / 6.0 MB, version 27.0.1.0 in program and installer; app and helpers with `--release`; **ends red** on the same line (`org.vulti.blood.test`). Test build 26 marks, release 1. `VULTI_TEST_KEYS`, `VULTI_TEST_CAMERA`, the driver, the lab's names: 0. The release app is 4.7 MB smaller (x64 21.8 → 17.0 MB). **Nothing ran on Windows** |
+| …twice, two folders, fresh caches | **the same bytes**, both processors: installer, program, both helpers (x64 installer `a2f91e87…`, arm64 `8be5be92…`) |
+| `release/build.sh web` | the demo's page as one archive, 14 MB; check **0**; twice: the same bytes (`9981f468…`), `demo.wasm` and `hide.wasm` too |
+| `release/build.sh android` (branch `vulti-wip/release-android-2`) | unsigned APK 14.6 MB and bundle 8.2 MB, arm64-v8a, versionCode 1 / 27.0, id and label from the environment, not debuggable; compiler 0.0.25. Check: test build 5 marks and 4 faults, release **1** mark (the same plain-file identity). Twice from two clones with empty caches: **the same bytes**. Installed on nothing. Detail: `android.md` |
 | `release/build.sh extensions` | Chrome, Edge, Firefox packages, version 27.0.1; check **0**; twice: the same bytes |
 | `release/gate.sh` | test program: 21 needles (must be ≥ 10); the Mac app compiled in release kind to IR (291 MB, 311 files): **0**. 3.5 minutes |
 | iPhone entry | `enclave.py` deleted; `entry.blood` (67 items) + `entry_sim.blood` (12) or `entry_device.blood` (15). The item sets equal the old entry's and enclave.py's output, compared as text. **Not compiled** (no iOS SDK on Linux) |
@@ -67,7 +72,16 @@ named constant that a release build empties), and a release Mac build did not co
 - Linux arm64: the app (15.5 MB, with its window host) and a helper cross-build on this machine (`--target
   linux-arm64`, clang 23 for aarch64, Ubuntu's arm64 -dev packages unpacked into a folder, wgpu's aarch64 archive).
   Not packaged, not started (no arm64 machine or emulator here).
-- `release/build.sh web`: written, not run yet.
+- Windows: merged from a worker's branch; `check.py` opens NSIS installers. A release installer carries **no browser
+  extension** yet (the bundled copy has the lab's key and names). An MSI is not built: `wixl` made a per-user x64 one
+  from the staged files in seconds, but refuses arm64 and stamps a random product code and the clock.
+- After rebasing on main: the extension tests 6/6, the gate 0 of 40 marks in 296 MB. The platform builds were not
+  repeated on the rebased head.
+- The Linux session has taken the plain-file identity out (a keyring item, `vulti-wip/linux-0.0.27`), makes a missing
+  header a build error, and takes arm64 packaging and `linux/pkg/build.sh` from here.
+- Wear: `release/build.sh wear` calls the Wear session's `wear/release.sh` (on `vulti-wip/wear-production`); not run.
+- The iPhone entry split was redone on the entry as the other agent left it at 09:47; `entry_device.blood` still
+  names the lab's team and keychain services, as `enclave.py` wrote them: a release check will find them.
 
 ## Did not do
 

@@ -100,7 +100,7 @@ fn place(own: str, group: str, name: str) -> Option<(str, str)> {
 }
 
 /// Beside the slots: what tells by its time whether an unlock was the vault's or its decoy's, or that something was written while locked.
-pub const BESIDE: [str; 17] = ["main/file-ids", "main/help-done.json", "ssh-keys.json", "ssh-device", "ssh-root.bin", "quick.bin", "quick-memo.bin", "quick-decoy.bin", "main/activity.bin", "main/uses.bin", "main/main.log", "main/inbox.log", "main/activity-peers.json", "main/news.json", "main/relay.json", "main/roster.json", "main/done.json"]
+pub const BESIDE: [str; 16] = ["main/help-done.json", "ssh-keys.json", "ssh-device", "ssh-root.bin", "quick.bin", "quick-memo.bin", "quick-decoy.bin", "main/activity.bin", "main/uses.bin", "main/main.log", "main/inbox.log", "main/activity-peers.json", "main/news.json", "main/relay.json", "main/roster.json", "main/done.json"]
 /// Of these, what a session of the main vault writes and no other session does. Each round over the slots writes them again: the numbers that a disk gives
 /// its files count up, and would say which files the last session wrote. The first go among the slots; the others after them and in this
 /// order, as the main vault's session writes them once it is saved: the SSH agent's, then the stores of Get.
@@ -116,6 +116,8 @@ pub fn put(name: str, bytes: [u8]) -> bool needs { app.device.Disk } { let ok = 
 /// Gives every slot's file, the folder they lie in and those beside them one creation, modification and access time: the newest that any of them
 /// has. For the end of each rewriting of the slots, each unlock, real or decoy, and each rebuild of the store. It changes no file, so it may run beside a save.
 pub fn even() needs { app.device.Disk } {
+    // A list that builds of 30 December wrote. It told a decoy; it goes at any unlock.
+    app.device.Disk.remove("main/file-ids")
     let all: Vec<str> = []
     for n in app.device.Disk.names("slots") { all.push("slots/$n") }
     for n in BESIDE { all.push(n.clone()) }

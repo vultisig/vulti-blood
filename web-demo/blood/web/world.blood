@@ -5,6 +5,7 @@ namespace app.web
 /// What a device has beside its app: its files, its keys, its clipboard, what it asked of the system, its jobs.
 pub struct Kit {
     files: std.sync.Shared<std.sync.Mutex<app.device.Files>>
+    homes: std.sync.Shared<std.sync.Mutex<Homes>>
     keys: std.sync.Shared<std.sync.Mutex<app.device.Soft>>
     paper: std.sync.Shared<std.sync.Mutex<app.device.Paper>>
     table: std.sync.Shared<std.sync.Mutex<app.host.Table>>
@@ -82,6 +83,7 @@ pub fn World.add(mut w: World, name: str, width: f32, height: f32, dark: bool, s
     }
     w.kits.push(Kit {
         files: std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+        homes: std.sync.Shared.new_mutex<Homes>(Homes {})
         keys: std.sync.Shared.new_mutex<app.device.Soft>(move k)
         paper: std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
         table: std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
@@ -238,7 +240,7 @@ fn Dev.gather(mut d: Dev) {
 
 /// Each thing a device held is let go of: its files, its keys, its clipboard.
 fn Kit.close(move d: Kit) {
-    let Kit { files, keys, paper, table, waiting, panel, desk, .. } = move d
+    let Kit { files, homes, keys, paper, table, waiting, panel, desk, .. } = move d
     app.doors.end(move desk)
     std.sync.Shared.with_mutex<app.device.Soft, ()>(keys, |mut s: app.device.Soft| s.key.wipe())
     std.sync.Shared.release_mutex<app.device.Files>(move files)
@@ -246,6 +248,7 @@ fn Kit.close(move d: Kit) {
     std.sync.Shared.release_mutex<app.device.Paper>(move paper)
     std.sync.Shared.release_mutex<app.host.Table>(move table)
     std.sync.Shared.release_mutex<Queue>(move waiting)
+    std.sync.Shared.release_mutex<Homes>(move homes)
     std.sync.Shared.with_mutex<Panel, ()>(panel, |mut p: Panel| p.wipe())
     std.sync.Shared.release_mutex<Panel>(move panel)
 }

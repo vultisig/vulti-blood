@@ -13,7 +13,7 @@ Linux walk program (0.0.23, `--symbols`), and the two Linux helpers. No app for 
 | `VULTI_WORDS`, `VULTI_LANGUAGE`: the words come from another folder | `main.blood:38-39` | each name | **yes, the real app too, on every desktop** |
 | `VULTI_DARK` | `main.blood:187` | the name | yes, harmless |
 | `Tray`: a picture `drop.png` in the app's folder is taken as dropped | `core/device.blood:438` | `drop.png` | **Windows: yes** (`windows/ui_shell/real_app.blood:73`) |
-| The network's identity in a plain file | `core/net_identity.blood:53-67` | `org.vulti.blood.test` | **Android, Linux, Windows: always on**, below |
+| The network's identity in a plain file | `core/net_identity.blood:53-67` | `org.vulti.blood.test` | with the driver, and the iPhone's before `enclave.py`; the real apps have a store each, below |
 | Test Bonjour service | `core/way_out.blood:10` | `_vbuitest._tcp` | with the driver alone |
 
 ## By platform
@@ -35,14 +35,15 @@ The bundle still names the test service (`mac/ui-shell/bundle.sh:146`). Names ar
 | `script` as the sixth line of the start, and `scripted` in `Kept` (about 20 places) | there | gone; the sixth line is the group's folder |
 | `drive.m`, `VB_SCRIPT`, `VB_NO_COVER` | `-DVB_DRIVE` (`build.sh:12`) | not compiled |
 
-Left in the phone's build: one `getenv("VB_SCRIPT")` outside `#ifdef VB_DRIVE` (`main.m:382`), which only skips the welcome page: **reached**
+The settings page says "Lab" before the version (`main.m:359`). Left in the phone's build: one `getenv("VB_SCRIPT")` outside `#ifdef VB_DRIVE` (`main.m:382`), which only skips the welcome page: **reached**
 by whoever starts the app from Xcode, no one else. `TestGroup.h` (`main.m:5`). The Face ID text speaks of "your test vault" (`build.sh:88`).
 A gate can look for `test-key`, `VB_SCRIPT`, `drive: ` and `org.vulti.blood.test`: none may be there.
 
 **Android.** No environment and no command line. By the build alone: `TEST_KEYS=1` (keys in the open, `emulator/keys/DeviceKeys.java`, file
 `test-key`), `TEST_BROWSER`, `EMULATOR`, `APP_ID`; `apk.sh --sideload` refuses all four and checks that the package is not debuggable.
 **Without `--sideload` the package is debuggable** (`apk.sh:52`), and a debuggable one lets the screen be recorded (`Main.java:27`,
-`FillActivity.java:32`): on purpose, for tests, and so no build for people. Marks: `application-debuggable` in `aapt2 dump badging`; `test-key` in `classes.dex`.
+`FillActivity.java:32`): on purpose, for tests, and so no build for people. **Reached:** a file `local-only` in the app's own folder moves it to the tests' network and
+switches the relay off (`phone.blood:703`); who can write there needs a debuggable build or root. Marks: `application-debuggable` in `aapt2 dump badging`; `test-key` in `classes.dex`.
 
 **Windows.** `VULTI_TEST_KEYS=1` in the environment starts the real app with software keys in a file and asks nobody
 (`real_app.blood:45`); with it, `VULTI_TEST_CAMERA` is a picture in place of the camera (`c/camera.c:153-165`, UTF-16 in the program).
