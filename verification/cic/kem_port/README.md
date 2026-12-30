@@ -9,7 +9,7 @@
 - **Does not show:** `check_ek` as a whole, or that it accepts the keys Rust's `validate_public_key` accepts (Rust compares a reserialized key); the loops of the codecs; `canon` after its cast.
 <!-- scope:end -->
 
-[Five total Blood contracts](evidence/kem_port.log) compare the ML-KEM-768 port with the portable implementation in libcrux-ml-kem 0.0.12. The proof covers 34 goals, including 23 arithmetic safety checks. [Strict replay](evidence/kem_port.recheck) checks each named contract.
+[Five total Blood contracts](evidence/kem_port.log) compare five expression fragments of the ML-KEM-768 port with right-hand sides read from the portable implementation in libcrux-ml-kem 0.0.12. The proof covers 34 goals, including 23 arithmetic safety checks. [Strict replay](evidence/kem_port.recheck) checks each named contract.
 
 ## What the certificate establishes
 

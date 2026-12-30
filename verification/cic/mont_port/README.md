@@ -9,9 +9,9 @@
 - **Does not show:** Anything outside the range, that callers stay in it, the NTT, or compiled code.
 <!-- scope:end -->
 
-Blood shifts a difference. Portable libcrux-ml-dsa 0.0.12 subtracts two high words. The [three contracts](evidence/mont_port.log) prove equal signed results for every integer input with absolute value below 17,996,808,470,921,216.
+Blood shifts a difference. Portable libcrux-ml-dsa 0.0.12 subtracts two high words. The [three contracts](evidence/mont_port.log) show that a staged variant of the Blood function (one more output, wider types) and a hand transcription of the libcrux routine return equal signed results for every integer input with absolute value below 17,996,808,470,921,216.
 
-[Staging](stage.py) checks six Blood copies, exposes the existing signed multiplier as a second result, and widens both outputs to i64. The reference translation masks the low 32 bits of a signed input in place of casting to u64 before masking. Its nonnegative product fits in i64. Staging checks the original expressions and constants in the locked Rust crate.
+[Staging](stage.py) checks six Blood copies, exposes the existing signed multiplier as a second result, and widens both outputs to i64. The reference translation masks the low 32 bits of a signed input in place of casting to u64 before masking. Its nonnegative product fits in i64. Staging checks that eight Rust lines and the constant occur in the checksum-pinned crate; the reference in Blood syntax is written by hand.
 
 Each side satisfies `a = result × 2^32 + multiplier × 8380417`, with absolute result below 8,380,417 and a signed 32-bit multiplier. The [comparison proof](mont.proof) uses `58728449 × 8380417 − 114592 × 2^32 = 1` to show that the multipliers differ by a multiple of 2^32. Their bounds force equality, so the outputs coincide too.
 

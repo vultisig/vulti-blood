@@ -34,7 +34,7 @@ records in VaultLog, before reconciliation into visible entries.
   A signed batch that carries it may change.
 * Each `merge` calls its own proved send and apply projections. Both compute
   the larger of the two states. The paired check compares the results.
-  `repeated` proves replay is idempotent and `order` compares Rust merging in
+  `repeated` shows that the three-state Blood model returns the same state when one proposal is merged twice and `order` compares Rust merging in
   one direction with Blood merging in the opposite direction.
 
 [Six history results](merge.proof) quantify over
@@ -62,7 +62,7 @@ recovery and interrupted writes.
 
 ## Validation and searches
 
-The validation bundle compares four decisions.
+The validation bundle compares four decisions. The `admit` pair is the same text on both sides.
 
 * The batch identifier must match even for cached batches. Uncached
   batches additionally require successful verification.

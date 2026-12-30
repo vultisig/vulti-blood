@@ -31,7 +31,7 @@ All four versions require a log₂ iteration count from 10 through 24 inclusive.
 
 ## Recovery decisions
 
-The [recovery certificate](evidence/key_recover.log) checks manually translated control flow. Staging checks the ordered fragments in both sources. It unfolds the two key IDs and represents the outcomes of cryptographic or map operations as shared Boolean inputs. The Rust postconditions and Blood decision functions are independently written.
+The [recovery certificate](evidence/key_recover.log) checks manually translated control flow. Staging checks the ordered fragments in both sources. It unfolds the two key IDs and represents the outcomes of cryptographic or map operations as shared Boolean inputs. In the recovery group both the decision functions and their postconditions are written by hand in stage.py; neither is cut from emergency.rs or emergency.blood.
 
 * `open_id` tries ID 4 before 5. Failed authentication allows another attempt. A malformed body after successful authentication ends the search (1). Two failed attempts give Decrypt (0). Success identifies the chosen ID.
 * `select_id` requires equal epochs and picks the first matching P-384 verification share. Zero represents EpochMismatch. `signing` checks the signing root for that same ID when both parties have one. Its outcomes are EpochMismatch (0), omit root (1), and include root (2).

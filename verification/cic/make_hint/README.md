@@ -9,7 +9,7 @@
 - **Does not show:** That the signer calls `make_hint` within these bounds; gamma2 = 95,232; anything about signing, timing or compiled code.
 <!-- scope:end -->
 
-The six pinned Blood copies have the same [branchless implementation](../../../blood/mldsa/field.blood#L244). The [stager](stage.py) copies that function and its parameters. It checks the exact portable libcrux-ml-dsa 0.0.12 `compute_one_hint` decision in the [locked Rust source](../../reference/mldsa.py), then translates the short-circuit tests to early returns. Each bundle proves the two results separately and proves that their difference is zero using both contracts.
+The six Blood copies, required to be the same text but not pinned by hash, have the same [branchless implementation](../../../blood/mldsa/field.blood#L244). The [stager](stage.py) copies that function and its parameters. It checks the exact portable libcrux-ml-dsa 0.0.12 `compute_one_hint` decision in the [locked Rust source](../../reference/mldsa.py), then translates the short-circuit tests to early returns. Each bundle shows that both functions return the same stated constant on that region.
 
 For every high limb from 0 to 15 the covered low interval is **−2,147,221,759 through 2,147,221,759 inclusive**. These bounds keep the intermediate addition, subtraction and negation in range for γ₂ = 261,888. The propositions use mathematical integers. No theorem here proves that the signer always meets the preconditions.
 

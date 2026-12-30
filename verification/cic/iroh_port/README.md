@@ -11,7 +11,7 @@
 
 The original Rust [iroh-relay 1.7.0 client](https://github.com/n0-computer/iroh/blob/21eba9a79aacee3542db5ca2e820c8414e36f26f/iroh-relay/src/protos/handshake.rs#L370-L409) accepts a challenge, confirmation or denial after the upgrade. After answering a challenge, it accepts only confirmation or denial. Vulti's [Blood client](../../../blood/net/iroh/relay/client.blood) now follows this rule.
 
-Before this correction the Blood client remained in the same login state after answering. The original comparison found precisely one disagreement in the decoded login decision table, tag 0 after a previous response. The in-memory client reproduced it for v1, v2 and v3. The corrected private Login state carries an answered bit. A second challenge fails before signing, the receive path closes the connection, and a subsequent confirmation cannot reopen it. Immediate confirmation without a challenge still works for the TLS exporter path. No public API changed.
+Before this correction the Blood client remained in the same login state after answering. An earlier comparison, of which no run is stored, is reported to have found one disagreement in the decoded login decision table, tag 0 after a previous response. The in-memory client reproduced it for v1, v2 and v3. The corrected private Login state carries an answered bit. A second challenge fails before signing, the receive path closes the connection, and a subsequent confirmation cannot reopen it. Immediate confirmation without a challenge still works for the TLS exporter path. No public API changed.
 
 ## What the kernel checked
 

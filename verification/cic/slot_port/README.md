@@ -15,8 +15,7 @@ emergency harness pins. [Hashes](sources.sha256) cover the full reference
 and Blood source files. The worker's `may_run` function is copied verbatim.
 The two newer-share comparisons are extracted with scalar substitutions.
 Other control flow is manually projected after checking ordered source
-fragments. The kernel checks those projections, including agreement and
-disagreement. Connecting them to the complete programs is a review step.
+fragments. The kernel checks properties of the projections. Whether they match the programs is a matter of reading. Connecting them to the complete programs is a review step.
 
 ## Arbitrary-length serialized histories
 

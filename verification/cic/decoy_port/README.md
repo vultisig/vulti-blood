@@ -18,8 +18,7 @@ Rust and Blood retention and existing-device update predicates preserve the
 source connectives by substituting scalar atoms into the extracted expressions.
 
 Each comparison has three total pCIC contracts. The two implementations have
-separate outcome specifications. A third function calls both and proves either
-unconditional agreement or an exact condition for disagreement. Check the
+separate outcome specifications. A third function calls both projections and shows that they return equal values, or states the combination of flags on which they differ. Check the
 `same_*` postcondition before interpreting a headline. A verified difference
 means that the projections make different decisions given those inputs.
 It does not establish that the inputs arise in a native session.

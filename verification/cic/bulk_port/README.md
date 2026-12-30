@@ -9,7 +9,7 @@
 - **Does not show:** That `gf_mul_all` equals bytewise `gf_mul`: the outer loop, loads, stores and the partial tail are outside.
 <!-- scope:end -->
 
-The [production implementation](../../../blood/totp/totp.blood#L296) multiplies up to eight bytes by a single multiplier at once. Two proof systems check different parts of this correspondence.
+The [production implementation](../../../blood/totp/totp.blood#L296) multiplies up to eight bytes by a single multiplier at once. Two proof systems check two separate statements; the step that joins them (the Lean `packed` is the Blood postcondition, the Lean `rust` is the Rust `gf_mul`) is by reading.
 
 ## Blood pCIC
 

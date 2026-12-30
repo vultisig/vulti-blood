@@ -9,7 +9,7 @@
 - **Does not show:** That `decode_packet_number` returns the nearest packet number, that the real encoder and decoder round-trip on bytes, or any comparison with another QUIC implementation.
 <!-- scope:end -->
 
-All five [pinned files](bquic.json) match their complete originals in [deepso7/bquic fe89e484](https://github.com/deepso7/bquic/tree/fe89e48440800beaf375b17074bf560dd1ab2761/pkg/bquic) byte for byte. The [stager](stage.py) checks their SHA-256 digests and copies the declarations into an isolated namespace. The [contracts](wire_spec.blood) and [proof steps](wire.proof) cover 183 conditions.
+All five [pinned files](bquic.json) match the recorded digests of [deepso7/bquic fe89e484](https://github.com/deepso7/bquic/tree/fe89e48440800beaf375b17074bf560dd1ab2761/pkg/bquic); they are compared with a bquic checkout only when BQUIC_SRC is set. The [stager](stage.py) checks their SHA-256 digests and copies the declarations into an isolated namespace. The [contracts](wire_spec.blood) and [proof steps](wire.proof) cover 183 conditions.
 
 | Target | Conditions | Claim |
 | --- | ---: | --- |

@@ -34,9 +34,7 @@ the specification. A table change fails the rebuild.
   over all 256 byte values. The step leaves the count unchanged exactly
   for bytes 128–191 and increments for every other byte. The counter must
   have room for one more byte. A separate contract checks the minimum of
-  eight against the Rust constant. Induction proves equal counters at
-  every finite prefix when starting equal and taking corresponding steps
-  over the same bytes.
+  eight against the Rust constant. An induction shows that two sequences obeying the same step rule on the same bytes stay equal; the Rust side of the rule is a hand model.
 
 The Rust count is translated as counting non-continuation bytes of a
 valid UTF-8 string. The kernel does not establish UTF-8 validity, Rust
