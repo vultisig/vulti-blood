@@ -1,6 +1,6 @@
 // The app's page on a host of our own (out.py --host): opened once, then without any server; a newer build; whether a browser would install it.
 //   node host.cjs <folder of out.py --host> [folder of a newer build]      BROWSER=firefox CHANNEL=moz-firefox BROWSER_PATH=… as in test.cjs
-const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), playwright = require('playwright')
+const net = require('net'), http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), playwright = require('playwright')
 const [, , FIRST, NEXT] = process.argv, TYPES = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' }
 let good = 0, bad = 0, here = FIRST, asked = [], outside = []
 const check = (what, ok, more = '') => { ok ? good++ : bad++; console.log(ok ? 'ok  ' : 'FAIL', what, more) }
@@ -10,7 +10,12 @@ const up = () => new Promise(y => { server = http.createServer(handler); server.
 const down = () => new Promise(y => { server.closeAllConnections(); server.close(y) })
 ;(async () => {
   await up()
-  const kind = process.env.BROWSER || 'chromium', b = await playwright[kind].launch({ executablePath: process.env.BROWSER_PATH || undefined, channel: process.env.CHANNEL || undefined }), c = await b.newContext({ viewport: { width: 1280, height: 860 } }), url = `http://127.0.0.1:${port}/`
+  // Whatever the browser wants outside of this machine goes to a proxy of this script, which counts it by its name and refuses it: no relay is ever asked.
+  // It has to be named to the browser: one that takes the machine's own proxy would reach the real relays.
+  const knocks = { relay: 0, other: 0 }, gate = http.createServer((q, r) => { r.statusCode = 502; r.end() })
+  gate.on('connect', (q, s) => { s.on('error', () => {}); /\.relay\.n0\.iroh\.link\.?:443$/.test(q.url) ? knocks.relay++ : /^other\.example\.?:443$/.test(q.url) && knocks.other++; s.end('HTTP/1.1 502 no\r\n\r\n') })
+  await new Promise(y => gate.listen(0, '127.0.0.1', y))
+  const kind = process.env.BROWSER || 'chromium', b = await playwright[kind].launch({ proxy: { server: `http://127.0.0.1:${gate.address().port}`, bypass: '127.0.0.1' }, executablePath: process.env.BROWSER_PATH || undefined, channel: process.env.CHANNEL || undefined }), c = await b.newContext({ viewport: { width: 1280, height: 860 } }), url = `http://127.0.0.1:${port}/`
   console.log(kind, b.version())
   c.on('request', r => { if (!r.url().startsWith(url) && !/^(blob|data):/.test(r.url())) outside.push(r.url()) })
   const wrong = [], open = async () => {
@@ -50,7 +55,20 @@ const down = () => new Promise(y => { server.closeAllConnections(); server.close
       check('the old build is thrown away', await p.evaluate(async () => (await caches.keys()).length) === 1)
       await p.close(); await down(); p = await open(); check('the new one opens without a network as well', await build(p) !== old)
     }
+    {
+      const RELAYS = ['use1-1', 'usw1-1', 'euc1-1', 'aps1-1'].map(n => `https://${n}.relay.n0.iroh.link./`), there = q => q.waitForFunction(() => window.demo?.ready, null, { timeout: 30000 }).then(() => q.waitForTimeout(1500))
+      check('linking is off, and no relay was asked in all of this', !await p.isChecked('#link') && !knocks.relay, `${knocks.relay}`)
+      await p.evaluate(u => demo.all.laptop.link(u), RELAYS); await p.waitForTimeout(3000); check('off, not even a page that tries reaches one: the policy stops it', !knocks.relay && await p.evaluate(() => demo.all.laptop.linked) !== 'up', `${knocks.relay} knocks`)
+      check('until here nothing but its own host was asked', !outside.length, outside.join(' '))
+      await p.click('#link'); await p.waitForURL('**/link.html'); await there(p); await p.waitForTimeout(1500)
+      check('turned on: the page says so, and the relays are asked', /^On\./.test(await p.textContent('#linked')) && knocks.relay > 0, `${await p.textContent('#linked')} ${knocks.relay} knocks`)
+      const took = await p.evaluate(async () => { await demo.all.laptop.link([]); for (let i = 0; i < 40; i++) { if (await demo.all.laptop.link(['https://other.example./'])) return true; await new Promise(r => setTimeout(r, 100)) } return false }); await p.waitForTimeout(2500); check('on, a host that the page does not name is not reached', took && !knocks.other, `taken: ${took}, ${knocks.other} knocks`)
+      check('the vault is there', await p.evaluate(() => demo.all.laptop.vault))
+      await p.click('#link'); await p.waitForURL(url); await there(p); const n = knocks.relay; await p.waitForTimeout(3000); check('turned off: nobody is asked any more', knocks.relay === n && !await p.isChecked('#link') && await p.evaluate(() => demo.all.laptop.vault), `${knocks.relay - n}`)
+      // What was stopped by the policy is said in the console: that is what this asked for.
+      for (let i = wrong.length - 1; i >= 0; i--) if (/relay\.n0\.iroh\.link|other\.example/.test(wrong[i])) wrong.splice(i, 1)
+    }
   } catch (e) { check('the whole path', false, e.message.slice(0, 700)) }
-  check('nothing but its own host was asked', !outside.length, outside.join(' ')); check('no error', !wrong.length, wrong.join(' / ').slice(0, 600))
-  await b.close(); server.close(); console.log(`${good} good, ${bad} bad`); process.exit(bad ? 1 : 0)
+  const strange = outside.filter(u => !/^(https|wss):\/\/(use1|usw1|euc1|aps1)-1\.relay\.n0\.iroh\.link\//.test(u)); check('and then the four relays, no other', !strange.length, strange.join(' ')); check('no error', !wrong.length, wrong.join(' / ').slice(0, 600))
+  await b.close(); server.close(); gate.close(); console.log(`${good} good, ${bad} bad`); process.exit(bad ? 1 : 0)
 })()
