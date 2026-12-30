@@ -35,6 +35,7 @@ layer Sd.Script(box: u64): Sd {
         for x in move mine { post(inbox, move x) }
         code
     }
+    fn socket(_op: Op) -> i32 { -1 }
     fn close(op: Op) {
         std.hot.with_box_mut<Script, ()>(box) { mut s =>
             // Each once.

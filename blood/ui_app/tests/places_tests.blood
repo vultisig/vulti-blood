@@ -438,7 +438,7 @@ test "the device's own names stay at the root in a home, and the list of SSH key
                 assert app.device.Disk.write(app.ssh.LIST, app.ssh.encode([listed(0, "00ff"), listed(0, ""), listed(1, mine), listed(1, "aaaa")])) && there("$own/ssh-keys.json")
                 let l = app.ssh.load()
                 assert l.len() == 1 && l[0].mark == mine
-                app.ssh.clear()
+                assert app.ssh.clear()
                 assert app.ssh.decode(app.device.Disk.read(app.ssh.LIST) ?? []).len() == 2
                 // Delete vault knows 26.9's files too.
                 for f in app.places.LATER { assert app.device.Disk.write(f, b"x") }
@@ -508,5 +508,39 @@ test "what a move into the app group left behind goes once the copy was opened a
                 o.end()
             } }
         } }? }
+    } }
+}
+
+test "a store of ours under another folder's name is found, one that was deleted or is another's is not; and a store goes aside whole" {
+    provide { std.sys.Host, std.os.Libc } { provide { ui_shell.times.Times.Plain } {
+        two() { own, group =>
+            let up = std.path.parent(own) ?? { assert false; return }
+            // What a build under the name before left; one that says the vault was deleted; an empty one; a file; and this build's own.
+            for d in ["Vulti Blood Screens/enclave/slots", "Vulti Blood Lab/homes/1/slots", "Another app/slots", "Vulti Blood Screens/test/slots", "Vulti Blood Lab/test/slots", "Vulti Blood/slots"] { std.sys.Fs.make_dir_all("$up/$d")? }
+            for f in ["Vulti Blood Screens/enclave/slots/a", "Vulti Blood Lab/homes/1/slots/a", "Another app/slots/a", "Vulti Blood Screens/test/slots/a", "Vulti Blood Screens/test/no-vault", "Vulti Blood/slots/a", "a file"] { std.sys.Fs.write("$up/$f", b"x")? }
+            assert app.places.strays_beside(up, own) == ["Vulti Blood Screens/enclave", "Vulti Blood Lab"]
+            // Outside of an iPhone's own container nobody looks.
+            assert app.places.strays_in(own).is_empty()
+
+            // The whole of it, two homes and what lies flat, and only a vault's.
+            homes(own, group)?
+            for (r, f) in [(own.clone(), "help.json"), (own.clone(), "tailcat.json"), (own.clone(), "blobs/b"), (group.clone(), "vault.bin"), (group.clone(), "device-name"), (group.clone(), "inbox/w"), (group.clone(), "quick.bin")] {
+                std.sys.Fs.make_dir_all(std.path.parent("$r/$f") ?? "")?
+                std.sys.Fs.write("$r/$f", b"kept")?
+            }
+            let at = app.places.Home { own: own.clone(), group: group.clone() }
+            for want in ["before-2026-12-30", "before-2026-12-30-2"] {
+                provide { app.places.Selected(at.clone()) } { assert app.device.Disk.set_aside("before-2026-12-30") == .Some(want.clone()) }
+                if want == "before-2026-12-30" {
+                    for f in ["$own/$want/slots/a", "$own/$want/blobs/b", "$own/$want/homes/0/slots", "$group/$want/homes/1/vault.bin", "$group/$want/vault.bin", "$group/$want/inbox/w", "$group/$want/quick.bin", "$own/help.json", "$own/tailcat.json", "$group/device-name"] { assert there(f) }
+                    for f in ["$own/slots", "$own/homes", "$own/blobs", "$group/homes", "$group/front", "$group/vault.bin", "$group/inbox", "$group/quick.bin"] { assert !there(f) }
+                    assert chosen(own, group) == "flat"
+                    // A second one on the same day does not touch the first.
+                    std.sys.Fs.make_dir_all("$own/slots")?
+                    std.sys.Fs.write("$own/slots/b", b"y")?
+                }
+            }
+            assert there("$own/before-2026-12-30/slots/a") && there("$own/before-2026-12-30-2/slots/b") && !there("$own/slots")
+        }?
     } }
 }
