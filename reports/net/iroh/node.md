@@ -2373,3 +2373,18 @@ socket owners performed UDP I/O, all on localhost. The debug client
 sent and received 2,707 and 1,620 bytes, then 2,648 and 1,621.
 Release totals were 2,707 and 1,621, then 2,648 and 1,615. Each
 server's corresponding counters matched exactly.
+
+## Closed app channel after a truncated QR frame
+
+The paired worker check now sends one open frame on the original
+app.link.Channel and acknowledges its pump batch before injecting a
+truncated reply. The next send uses that same channel with frame
+number one. The unchanged Channel.send_open method must return the
+actual app.call.OTHER fault with reason "Connection closed". The test
+requires sent to remain one, got to remain zero and the pump to have
+neither data nor a FIN queued. The separate sync stream still works,
+and new workers can reuse the app names on fresh handles.
+
+Linux Blood 0.0.25 passed both --consumer cases in debug and release.
+Neither trace opened an Internet socket. This is the existing app
+open-frame slice, with no secure-session substitutes.
