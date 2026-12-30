@@ -150,3 +150,32 @@ test "a disappeared gallery slot still offers Done without stale navigation" {
         }
     }
 }
+
+test "gallery arrows need both the displayed slot and its destination after a refresh" {
+    for count in 0..5 {
+        for at in 0..6 {
+            let before = gallery_target(at, count, false)
+            let after = gallery_target(at, count, true)
+            if at >= count {
+                assert before.is_none() && after.is_none()
+                continue
+            }
+            if at == 0 { assert before.is_none() } else { assert before == .Some(at - 1) }
+            if at + 1 == count { assert after.is_none() } else { assert after == .Some(at + 1) }
+        }
+    }
+    assert gallery_target(0xFFFFFFFFFFFFFFFFu64, 4, true).is_none()
+}
+
+test "phone gallery arrows belong to the displayed sheet and slot" {
+    for os in [app.os.Os.Android, .Ios, .Linux, .Mac, .Windows] {
+        let s = App.new(app.words.Words.english())
+        s.words.os = os
+        s.sheet_no = 17
+        for forth in [true, false] {
+            let .Items { msg: .Step { forth: next, origin } } = gallery_arrow(s, 2, forth) else { assert false; return }
+            assert next == forth
+            if os.phone() { assert origin == .Some((17u64, 2u64)) } else { assert origin.is_none() }
+        }
+    }
+}

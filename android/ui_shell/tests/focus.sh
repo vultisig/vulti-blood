@@ -13,10 +13,28 @@ cd "$d"
 echo 'Package { name: "app", src: ".", caps: [] }' >package.blood
 {
     echo 'namespace ui'
+    sed -n '/^pub const NO_KEY:/p; /^pub fn Id.none(/,/^}/p; /^pub fn Id.is_none(/,/^}/p' "$ui"
     sed -n '/^pub const ROOT_KEY:/p; /^@derive(Ord, Hash, std.Default, Show, Copy)/,/^}/p; /^impl std.Eq for Id /,/^}/p; /^priv fn avalanche(/,/^}/p; /^priv fn step_key(/,/^}/p; /^pub fn Id.root(/,/^}/p; /^pub fn Id.child(/,/^}/p; /^pub fn Id.index(/,/^}/p; /^pub fn key(/,/^}/p' "$ui"
+    echo 'pub struct Cmds<M> { at: Id = Id.none(), sent: Vec<M> = [] }'
+    echo 'pub fn Cmds.focus<M>(mut c: Cmds<M>, id: Id) { c.at = id }'
+    cat <<'KEYS'
+@derive(Copy, Eq) pub enum KeyIn { Up, Down, PageUp, PageDown, Home, End }
+pub struct Mods {}
+pub struct View<M> { id: Id, keys: Vec<(KeyIn, M)> = [] }
+pub fn View.last_id<M>(v: View<M>) -> Id { v.id }
+pub fn View.on_key<M>(mut v: View<M>, key: KeyIn, _mods: Mods, move msg: M) {
+    v.keys.push((key, move msg))
+}
+KEYS
 } >id.blood
 {
-    sed -n '/^namespace app.os/p; /pub enum Os {/p; /^pub fn Os.phone(/p' "$here/../../../blood/ui_app/core/os.blood"
+    echo 'namespace ui.engine'
+    sed -n '/^pub const EV_KEY:/p; /^pub const HOST_KEY_F10:/p; /^pub const EV_A11Y_ACTION:/p; /^pub const A11Y_ACT_SHOW_MENU:/p; /^pub fn a11y_event_id(/,/^}/p' "$(dirname "$ui")/window/core.blood"
+    echo '@derive(Copy)'
+    sed -n '/^pub struct HostEvent {/,/^}/p' "$(dirname "$ui")/gpu/abi.blood"
+} >engine.blood
+{
+    sed -n '/^namespace app.os/p; /pub enum Os {/p; /^pub fn Os.phone(/p; /^pub fn Os.desktop(/p' "$here/../../../blood/ui_app/core/os.blood"
     echo 'namespace app'
     sed -n '/pub enum RowOf {/p' "$here/../../../blood/ui_app/screens/d_rowmenu.blood"
     cat <<'ROWS'
@@ -28,6 +46,10 @@ enum Line { Entry { row: u64, recent: bool = false }, Other }
 pub struct App {
     open: Open = Open {}
     lines: Vec<Line> = []
+    items: Items = Items {}, menu: u8 = 0, list_back: ui.Id = ui.Id.none()
+    choices: Vec<Choice> = []
+    window: bool = true, screen: Screen = .Unlocked, path: Vec<u64> = []
+    big: bool = false, sheet: Sheet = .None, alert: bool = false
     words: Words = Words {}
     w: f32 = 640.0
 ROWS
@@ -35,13 +57,27 @@ ROWS
     echo '    edge: bool = false'
     echo '}'
     echo 'fn App.has_edge(s: App) -> bool { s.edge }'
-    sed -n '/^fn App.bottom_search(/p; /^fn App.base(/p; /^pub fn App.search_id(/p; /^pub fn App.get_id(/p; /^pub fn App.plus_id(/p' "$state"
+    sed -n '/^fn App.bottom_search(/p; /^fn App.base(/p; /^fn App.search_inner(/p; /^pub fn App.search_id(/p; /^pub fn App.get_id(/p; /^pub fn App.plus_id(/p' "$state"
     list=$here/../../../blood/ui_app/screens/list.blood
     sed -n '/^fn entry_press(/p; /^fn list_press(/,/^}/p; /^fn App.row_id(/,/^}/p' "$list"
     echo 'fn android(mut s: App) {'
     sed -n '/^        s.view_root =/p' "$here/../entry.blood"
     echo '}'
+    sed -n '/pub enum Hop {/p; /^const KEYS:/p; /^fn App.row_keys(/,/^}/p; /^fn App.row_accessible(/,/^}/p; /^fn row_choice_keys(/,/^}/p; /^fn row_choice_after(/,/^}/p' "$list"
+    sed -n '/^fn row_choice_press(/,/^}/p; /^fn App.row_choice_id(/,/^}/p; /^fn row_flat(/,/^}/p; /^fn row_enabled(/,/^}/p' "$list"
+    sed -n '/^fn row_action(/,/^}/p; /^fn phone_menu_event(/,/^}/p; /^fn phone_menu_heard(/,/^}/p' "$here/../entry.blood"
+    sed -n '/^fn App.dismiss_menu(/,/^}/p' "$(dirname "$list")/d_rowmenu.blood"
+    echo 'fn route(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) { match move msg {'
+    sed -n '/^        \.RowMenuFocus { of, n, name, to, origin } => {/,/^        }/p' "$state"
+    sed -n '/^        \.RowPicked { of, n, name } => {/,/^        }/p' "$state"
+    echo '    .MenuClosed => s.dismiss_menu(mut c)'
+    echo '    .Items { msg: .Row { msg: opening } } => match move opening {'
+    sed -n '/^        \.Open { of, x, y } => {/,/^        }/p' "$(dirname "$list")/d_rowmenu.blood"
+    echo '    }'
+    echo '    _ => ()'
+    echo '} }'
 } >focus.blood
+cp "$here/row_focus_tests.blood" .
 cat >focus_tests.blood <<'BLOOD'
 namespace app
 test "phone focus follows the current entry in a reused list slot while desktop paths stay unchanged" {

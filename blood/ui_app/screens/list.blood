@@ -627,9 +627,15 @@ fn App.position_menu(mut s: App, x: f32, y: f32) {
     s.touch_y = y - s.top_inset()
 }
 
-fn App.row_accessible(s: App) -> bool {
+fn App.row_accessible(s: App, menu_open: bool = false) -> bool {
     s.screen == .Unlocked && s.path.is_empty() && s.sheet == .None && s.menu == 0 &&
-        s.items.rows.menu.is_none() && s.items.eye.sheet().is_none() && !s.asked_over()
+        s.items.rows.menu.is_some() == menu_open && s.items.eye.sheet().is_none() && !s.asked_over()
+}
+
+// Android keeps touch and reader menus independent of keyboard focus.
+fn App.row_keys(s: App) -> bool {
+    s.words.os.desktop() || (s.words.os == .Android && !s.items.rows.back.is_none() &&
+        s.window && !s.big && !s.in_flow() && s.open.there() && s.row_accessible(true))
 }
 
 /// A held row's menu, the places of "Move to" in the menu itself under its name.
@@ -703,8 +709,17 @@ fn row_choice_press(phone: bool, i: u64, action: Option<Msg>) -> str {
     "h$i"
 }
 
-fn App.row_choice_id(s: App, i: u64) -> ui.Id {
-    s.base().child("menu").child("place").child("items").child("all").child("h$i")
+fn App.row_choice_id(s: App, i: u64, action: Option<Msg> = .None) -> ui.Id {
+    let key = row_choice_press(s.words.os.phone(), i, action)
+    s.base().child("menu").child("place").child("items").child("all").child(key)
+}
+
+fn row_choice_keys(mut v: ui.View<Msg>, phone: bool, back: ui.Id, of: RowOf, i: u64, name: str) {
+    let origin: Option<(ui.Id, ui.Id)> = if phone { .Some((back, v.last_id())) } else { .None }
+    for (arrow, to) in KEYS {
+        if to == .PageUp || to == .PageDown { continue }
+        v.on_key(arrow, ui.Mods {}, .RowMenuFocus { of: of.clone(), n: i, name: name.clone(), to, origin })
+    }
 }
 
 // Keyboard navigation stays inside the row menu. "Move to" is a heading
@@ -735,6 +750,7 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let phone = s.words.os.phone()
     let held = s.items.rows.menu.is_some() && (phone || s.words.os.desktop())
     let adding = s.menu == MENU_ADD
+    let row_keys = held && s.row_keys()
     let keyboard = !held && !s.list_back.is_none() && s.words.os.desktop() &&
         (adding || s.menu == MENU_MORE || s.menu == MENU_SORT || s.menu == MENU_KIND || s.menu == MENU_WAYS)
     let picker = s.menu == MENU_SORT || s.menu == MENU_KIND || s.menu == MENU_LABEL || s.menu == MENU_FACTOR || s.menu == MENU_WAYS
@@ -780,11 +796,8 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                                 menu_item(mut v, key, name, x.ticked, c, move action, if phone { 48.0 } else { 28.0 })
                                 if keyboard { list_choice_keys(mut v, i, key, s.list_turn) }
                             }
-                            if held && s.words.os.desktop() && s.items.rows.menu is .Some(of) {
-                                for (arrow, to) in KEYS {
-                                    if to == .PageUp || to == .PageDown { continue }
-                                    v.on_key(arrow, ui.Mods {}, .RowMenuFocus { of: of.clone(), n: i, name: x.name.clone(), to })
-                                }
+                            if row_keys && s.items.rows.menu is .Some(of) {
+                                row_choice_keys(mut v, phone, s.items.rows.back, of, i, x.name)
                             }
                         } else { app.look.say(mut v, key, name, app.look.BODY, ui.FACE_REGULAR, c.dim) }
                         // Fitting only changes the displayed text. Keep the complete

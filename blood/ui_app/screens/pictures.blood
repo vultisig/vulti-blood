@@ -185,12 +185,26 @@ fn open_gallery(mut s: App, at: u64) {
     want_gallery(mut s, at)
 }
 
-fn step_gallery(mut s: App, forth: bool) {
+// A refresh can remove the current slot before a queued arrow arrives.
+// Check both slots before changing the sheet or starting another request.
+fn gallery_target(at: u64, count: u64, forth: bool) -> Option<u64> {
+    if at >= count || (!forth && at == 0) { return .None }
+    let next = if forth { at + 1 } else { at - 1 }
+    if next < count { .Some(next) } else { .None }
+}
+
+// Touch and keyboard arrows can be queued before the next phone frame.
+// A reopening has a new sheet number even when the slot is the same.
+fn gallery_arrow(s: App, at: u64, forth: bool) -> Msg {
+    let origin: Option<(u64, u64)> = if s.words.os.phone() { .Some((s.sheet_no, at)) } else { .None }
+    .Items { msg: .Step { forth, origin } }
+}
+
+fn step_gallery(mut s: App, forth: bool, origin: Option<(u64, u64)>) {
     let .Items { sheet: .Gallery { id, at } } = s.sheet else { return }
-    let (same, now) = (id.clone(), at)
-    if !forth && now == 0 { return }
-    let next = if forth { now + 1 } else { now - 1 }
-    if next >= s.gallery().len() { return }
+    if origin is .Some((sheet, slot)) && (sheet == 0 || sheet != s.sheet_no || slot != at) { return }
+    let .Some(next) = gallery_target(at, s.gallery().len(), forth) else { return }
+    let same = id.clone()
     s.items.pictures.zoom = PreviewZoom {}
     s.sheet = .Items { sheet: .Gallery { id: same, at: next } }
     want_gallery(mut s, next)
@@ -246,8 +260,8 @@ fn gallery_panel(s: App, mut v: ui.View<Msg>, at: u64, available: u64, body: |mu
         v.describe_name(gallery_position(s, at, count))
         v.key(.Escape, ui.Mods {}, .Cancel)
         if count > 0 {
-            v.key(.Left, ui.Mods {}, .Items { msg: .Step { forth: false } })
-            v.key(.Right, ui.Mods {}, .Items { msg: .Step { forth: true } })
+            v.key(.Left, ui.Mods {}, gallery_arrow(s, at, false))
+            v.key(.Right, ui.Mods {}, gallery_arrow(s, at, true))
         }
         gallery_frame(s, mut v, wide, high, if count > 0 { at } else { 0 }, count) { mut v, w, h =>
             if count == 0 { gallery_unavailable(s, mut v) } else { body(mut v, w, h) }
@@ -304,18 +318,18 @@ fn gallery_frame(s: App, mut v: ui.View<Msg>, wide: f32, high: f32, at: u64, cou
     let bottom = if touch > 0.0 && sides { std.num.min(12.0, std.num.max(high - 2.0 * top, 0.0)) } else { 12.0 }
     let height = high - top - bottom - (if below { top } else { 0.0 })
     v.row("page", ui.Box { w: .Fill, h: .Fill, gap: 8.0, align: .Center, pad: ui.Insets { left: 8.0, top: 0.0, right: 8.0, bottom } }) { mut v =>
-        if sides { arrow(s, mut v, "before", "chevron.left", "Previous photo", at > 0, count > 1, .Items { msg: .Step { forth: false } }) }
+        if sides { arrow(s, mut v, "before", "chevron.left", "Previous photo", at > 0, count > 1, gallery_arrow(s, at, false)) }
         v.row("photo", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
             let least: f32 = if touch > 0.0 { 1.0 } else { 40.0 }
             body(mut v, std.num.max(width, least), std.num.max(height, least))
         }
-        if sides { arrow(s, mut v, "after", "chevron.right", "Next photo", at + 1 < count, count > 1, .Items { msg: .Step { forth: true } }) }
+        if sides { arrow(s, mut v, "after", "chevron.right", "Next photo", at + 1 < count, count > 1, gallery_arrow(s, at, true)) }
     }
     if below {
         v.row("steps", ui.Box { h: .Fixed { pt: top }, pad: ui.Insets.xy(8.0, 0.0) }) { mut v =>
-            arrow(s, mut v, "before", "chevron.left", "Previous photo", at > 0, true, .Items { msg: .Step { forth: false } })
+            arrow(s, mut v, "before", "chevron.left", "Previous photo", at > 0, true, gallery_arrow(s, at, false))
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-            arrow(s, mut v, "after", "chevron.right", "Next photo", at + 1 < count, true, .Items { msg: .Step { forth: true } })
+            arrow(s, mut v, "after", "chevron.right", "Next photo", at + 1 < count, true, gallery_arrow(s, at, true))
         }
     }
 }
