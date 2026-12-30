@@ -10,7 +10,7 @@ here=$(cd "$(dirname "$0")" && pwd); program=${1:?the test build}; work=${2:?a f
 python3 "$here/check.py" --must-find 10 gate "$program" > "$work.blind" 2>&1 || { tail -3 "$work.blind"; echo "release gate: the check finds too little in a test build: it has gone blind"; exit 1; }
 rm -rf "$work"
 # The Mac app, as push.sh compiles it on any system (its IR): on_mac/real_app.blood reaches every screen, which the stand-in app of other systems does not.
-VB_FOR=macos VB_KIND=release VB_GATE=1 VULTI_APP_NAME="Vulti Gate" VULTI_BUNDLE_ID=org.vulti.gate VULTI_HOST_NAME=org.vulti.gate.host VULTI_TEAM=GATE000000 VULTI_CHROME_ID=- VULTI_EDGE_ID=- \
+VB_FOR=macos VB_KIND=release VB_GATE=1 VULTI_TEAM=GATE000000 VULTI_CHROME_ID=- VULTI_EDGE_ID=- \
     sh "$here/../blood/ui_app/workspace.sh" "$work" > "$work.log" 2>&1 || { tail -5 "$work.log"; exit 1; }
 (cd "$work" && blood build app.main --target macos-arm64 --emit ir -o "$work/ir") > "$work.log" 2>&1 || { grep -v '^$' "$work.log" | head -20; exit 1; }
 [ "$(find "$work/ir" -type f | xargs cat | wc -c)" -gt 20000000 ] || { echo "release gate: the release build's IR is too small to be the app"; exit 1; }
