@@ -649,11 +649,21 @@ fn point_of(p: key_shares.c384.Public) -> actlog.backup.Point {
 @export("vb_mac_unlocked_vault_backup_header")
 pub fn vb_mac_unlocked_vault_backup_header(h: u64, vault: u64, share: u64, log: u64, blobs: [u8], with_files: u64, now: u64, mut out: [u8]) -> i32 {
     defer unlock.cover_stack()
-    provide { key_shares.System } { backup_header_(h, vault, share, log, blobs, with_files, now, mut out) }
+    provide { key_shares.System } { backup_header_(h, vault, share, log, blobs, with_files, now, [], mut out) }
+}
+
+/// `backup_header` of a one-device vault that opens with the backup and its picture (decision 81; not in vulti-ffi):
+/// `boxes` are its shares 4 and 5, each sealed under the picture's key (`hidden_picture_seal`), one after the other.
+/// They go into the public part as a member that a released version passes over (`mac.picture_backup`).
+@export("vb_mac_unlocked_vault_backup_header_with_keys")
+pub fn vb_mac_unlocked_vault_backup_header_with_keys(h: u64, vault: u64, share: u64, log: u64, blobs: [u8], with_files: u64, now: u64, boxes: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    if !mac.picture_backup.are_boxes(boxes) { return NONE }
+    provide { key_shares.System } { backup_header_(h, vault, share, log, blobs, with_files, now, boxes, mut out) }
 }
 
 @inline(never)
-fn backup_header_(h: u64, main: u64, share: u64, log: u64, blobs: [u8], with_files: u64, now: u64, mut out: [u8]) -> i32 needs { key_shares.Vc } {
+fn backup_header_(h: u64, main: u64, share: u64, log: u64, blobs: [u8], with_files: u64, now: u64, boxes: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
     if with_files > 1 { return NONE }
     let .Some(list) = read_blobs(blobs) else { return NONE }
     let .Some(v) = public_vault(main) else { return mac.held.CLOSED }
@@ -680,11 +690,12 @@ fn backup_header_(h: u64, main: u64, share: u64, log: u64, blobs: [u8], with_fil
     body.push_str(if with_files == 1 { ",\"with_files\":true,\"blobs\":" } else { ",\"with_files\":false,\"blobs\":" })
     actlog.backup.put_blobs(mut body, list)
     body.push_byte('}')
-    let public = std.bytes.Bytes.with_capacity(512)
+    let public = std.bytes.Bytes.with_capacity(2048)
     try {
         actlog.backup.check_blobs(list)?
         actlog.backup.BackupPublic { p3: point_of(group), wrapped_m: v.wrapped_secret()? }.write_json(mut public)
     } catch { _ => return mac.opening.refusal(.Malformed, mut out) }
+    if boxes.len() != 0 { public = mac.picture_backup.with_boxes(public, boxes) }
     // The record around the body: `{"body":"..","auth":".."}`, 21 bytes and the 64 of the tag, where a quote and a backslash take two.
     let room = 5 + actlog.backup.PREAMBLE_LEN + 4 + public.len() + vault.seal3.OVERHEAD + 85 + body.len()
     for c in body.view_of() { if c == '"' || c == '\\' { room = room + 1 } }

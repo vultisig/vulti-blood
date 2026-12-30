@@ -148,6 +148,16 @@ result = "bytes"
 throws = "MacError"
 
 [[functions]]
+name = "unlocked_vault_backup_header_with_keys"
+doc = "Not in vulti-ffi: decision 81."
+params = [
+  { name = "unlocked", type = "u64" }, { name = "vault", type = "u64" }, { name = "share", type = "u64" }, { name = "log", type = "u64" },
+  { name = "blobs", type = "list<BackupBlob>" }, { name = "with_files", type = "bool" }, { name = "now", type = "u64" }, { name = "boxes", type = "bytes" },
+]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
 name = "unlocked_vault_open_backup"
 params = [{ name = "unlocked", type = "u64" }, { name = "vault", type = "u64" }, { name = "head", type = "bytes" }]
 result = "OpenedBackup"
