@@ -96,7 +96,7 @@ public final class Passkeys extends CredentialProviderService {
     /** `CreateEntry.toSlice`. */
     private Slice making() {
         Slice.Builder s = new Slice.Builder(Uri.EMPTY, new SliceSpec("CreateEntry", 1));
-        text(s, NEW + "USER_PROVIDER_ACCOUNT_NAME", "Vulti");
+        text(s, NEW + "USER_PROVIDER_ACCOUNT_NAME", getApplicationInfo().loadLabel(getPackageManager()).toString());
         text(s, NEW + "NOTE", Phone.words(this, "Save in Vulti")[0]);
         s.addAction(opens(""), new Slice.Builder(s).addHints(List.of(NEW + "PENDING_INTENT")).build(), null);
         text(s, NEW + "AUTO_SELECT_ALLOWED", "false");
