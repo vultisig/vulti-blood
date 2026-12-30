@@ -42,7 +42,7 @@ const GET: u64 = 1
 const PLAIN: u64 = 2
 @derive(Copy, Eq) enum Screen { Locked, Unlocked, Setup }
 @derive(Copy, Eq) enum Sheet { None, Form }
-@derive(Copy, Eq) enum ItemMsg { FileHop { revision: u64 }, NoSearch, PreviewTurn { forward: bool }, PreviewRetry { key: u64 }, PasteCode, TakePhoto, Shutter, StartItemCamera { owner: u64 }, ItemShutter { owner: u64 } }
+@derive(Copy, Eq) enum ItemMsg { Gallery { at: u64 }, Step { forth: bool, origin: Option<(u64, u64)> }, FileHop { revision: u64 }, NoSearch, PreviewTurn { forward: bool }, PreviewRetry { key: u64 }, PasteCode, TakePhoto, Shutter, StartItemCamera { owner: u64 }, ItemShutter { owner: u64 } }
 @derive(Copy, Eq) enum Presence { Visible, Hidden, Deferred }
 @derive(Copy, Eq) enum Msg { Escape, Cancel, PhonePaste, RowMenuFocus { n: u64 }, Items { msg: ItemMsg } }
 struct Field { value: str = "" }
@@ -131,6 +131,32 @@ test "a covered preview cannot change pages or dismiss Paste" {
         f.s.alert = false
         let active = heard(mut f, turn, ui.Cmds<Msg> {})
         assert active.actions == [turn]
+    }
+}
+
+test "queued gallery taps and arrows leave covered and background views alone" {
+    for msg in [ItemMsg.Gallery { at: 2 }, .Step { forth: true, origin: .Some((1, 2)) }, .Step { forth: false, origin: .Some((1, 2)) }] {
+        let turn = Msg.Items { msg }
+        for n in 0..9 {
+            let f = Front {}
+            match n {
+                0 => f.presence = .Hidden,
+                1 => f.presence = .Deferred,
+                2 => f.paste = .Some(PasteOffer {}),
+                3 => f.s.window = false,
+                4 => f.s.screen = .Locked,
+                5 => f.s.alert = true,
+                6 => f.s.menu = 1,
+                7 => f.s.items.rows.menu = .Some(1),
+                _ => f.s.items.eye.opened = true
+            }
+            let blocked = heard(mut f, turn, ui.Cmds<Msg> {})
+            assert blocked.actions.is_empty()
+            if n == 2 { assert f.paste.is_some() }
+        }
+        let f = Front {}
+        let shown = heard(mut f, turn, ui.Cmds<Msg> {})
+        assert shown.actions == [turn]
     }
 }
 

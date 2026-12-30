@@ -312,6 +312,12 @@ Also verify VoiceOver Escape and a leading-edge swipe dismiss the Help or
 error overlay on the unlocked list, then clear a filter after Search blurs.
 An unfiltered root list should leave both gestures to the system.
 
+With a hardware keyboard, try Left and Right in a synthetic photo gallery.
+Only an unmodified arrow with an adjacent photo should advance the current
+rendered slot. A pending image, active pinch, zoomed view, text editor or
+covering sheet should leave the key to UIKit. Test both ends, switch apps
+and return, then close and reopen the gallery while a frame is pending.
+
 * Run `check/hold.sh ASSEMBLY` with a disposable iOS workspace. It uses
   the toolkit's headless iOS surface and a synthetic button. Replacing
   the entry in the same list slot cancels a hold. Redrawing the same

@@ -471,14 +471,19 @@ fn phone_wants_back(f: Front) -> bool {
     !f.s.asked_over() && f.s.fields.len() > SEARCH && !f.s.fields[SEARCH].value.is_empty()
 }
 
-// Cmd+F is the list's own search action. It clears the path, so it must
-// never replace a detail or a covered list. Validate again at delivery.
-fn phone_find_ready(d: Phone) -> bool {
-    row_available(d.front) && d.front.s.window && !d.front.sized && !d.front.s.finding &&
-        d.front.s.open.there() && !d.front.s.big && !d.front.s.in_flow() && d.front.s.no_panel() &&
+fn phone_shortcut_ready(d: Phone) -> bool {
+    d.front.background == .Visible && d.front.s.window && !d.front.sized &&
+        d.front.s.screen == .Unlocked && d.front.s.open.there() &&
+        !d.front.s.big && !d.front.s.in_flow() && d.front.s.no_panel() &&
         d.front.s.items.eye.to == .Nothing && d.front.s.items.typing.is_none() &&
         d.view.typing() == 0 && !d.view.window.needs_routes_step() &&
         d.view.window.pressed().is_none() && d.hold.pending.is_none() && !d.hold.consumed
+}
+
+// Cmd+F is the list's own search action. It clears the path, so it must
+// never replace a detail or a covered list. Validate again at delivery.
+fn phone_find_ready(d: Phone) -> bool {
+    phone_shortcut_ready(d) && !d.front.s.finding && d.front.s.row_accessible()
 }
 
 @export("vulti_ios_can_find")
@@ -491,6 +496,31 @@ fn phone_find(mut d: Phone, text: [u8]) {
         say_to(mut d, .Find)
         d.front.said = true
     }
+}
+
+// Anchor hardware arrows to the same rendered image as the pinch
+// delegate. A replaced sheet, a pending decode or a gesture keeps them
+// in the responder chain. The message carries the sheet and slot.
+fn phone_photo_slot(d: Phone, forth: bool) -> Option<u64> {
+    let .Items { sheet: .Gallery { at, .. } } = d.front.s.sheet else { return .None }
+    if !phone_shortcut_ready(d) || d.front.s.sheet_no == 0 || d.pinch.last.is_some() { return .None }
+    let .Some((_, image)) = gallery_bounds(d.front.s, d.view.window) else { return .None }
+    let zoom = gallery_zoom(d.front.s.items.pictures.zoom, image)
+    if zoom.armed || zoom.scale > 1.0 || gallery_target(at, d.front.s.gallery().len(), forth).is_none() { return .None }
+    .Some(at)
+}
+
+@export("vulti_ios_can_step_photo")
+pub fn phone_can_step_photo(h: u64, forth: bool) -> bool {
+    std.hot.try_with_box<Phone, bool>(h, |d: Phone| -> bool { phone_photo_slot(d, forth).is_some() }) ?? false
+}
+
+fn phone_step_photo(mut d: Phone, forth: bool, text: [u8]) {
+    if !text.is_empty() { return }
+    let .Some(at) = phone_photo_slot(d, forth) else { return }
+    let m = gallery_arrow(d.front.s, at, forth)
+    say_to(mut d, move m)
+    d.front.said = true
 }
 
 // The delegate can decline a pinch without cancelling the underlying
@@ -523,6 +553,8 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
     d.front.s.still = still
     if ev.kind == ui.ios.EV_EXTERNAL && ev.a == FIND_LIST {
         phone_find(mut d, text)
+    } else if ev.kind == ui.ios.EV_EXTERNAL && (ev.a == PHOTO_LEFT || ev.a == PHOTO_RIGHT) {
+        phone_step_photo(mut d, ev.a == PHOTO_RIGHT, text)
     } else if ev.kind == ui.ios.EV_EXTERNAL {
         d.hold.cancel()
         match ev.a {
@@ -850,6 +882,8 @@ const DARK: i32 = 1
 const LIGHT: i32 = 2
 const TRANSPARENCY: i32 = 12
 const FIND_LIST: i32 = 13
+const PHOTO_LEFT: i32 = 14
+const PHOTO_RIGHT: i32 = 15
 const FOREGROUND: i32 = 5
 /// STAND-INS for the photo picker and for Files, for scripts: a picture is chosen, or the file of that name that the app has saved.
 const PICTURE: i32 = 3

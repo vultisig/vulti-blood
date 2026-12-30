@@ -1,14 +1,14 @@
 namespace app
 
-@derive(Copy, Eq) enum Msg { Find }
+@derive(Copy, Eq) enum Msg { Find, Items { msg: PictureMsg } }
 @derive(Copy, Eq) enum Background { Visible, Waiting }
 @derive(Copy, Eq) enum Screen { Unlocked, Locked, Other }
-@derive(Copy, Eq) enum Sheet { None, Settings }
+@derive(Copy, Eq) enum Sheet { None, Settings, Items { sheet: Page } }
 struct Rows { menu: Option<u64> = .None }
 @derive(Copy, Eq) enum For { Nothing, Way }
 struct Eye { to: For = .Nothing, dialog: Option<u64> = .None }
 fn Eye.sheet(e: Eye) -> Option<u64> { e.dialog }
-struct Items { rows: Rows = Rows {}, eye: Eye = Eye {}, typing: Option<u64> = .None }
+struct Items { pictures: Pictures = Pictures {}, rows: Rows = Rows {}, eye: Eye = Eye {}, typing: Option<u64> = .None }
 struct Open { ready: bool = true }
 fn Open.there(o: Open) -> bool { o.ready }
 struct Field { value: str = "" }
@@ -16,6 +16,7 @@ struct Help { open: Option<u64> = .None }
 struct Prompt { shown: Option<u64> = .None }
 struct System { help: Help = Help {}, ssh: Prompt = Prompt {} }
 struct App {
+    sheet_no: u64 = 1, words: Words = Words {}, requests: Vec<u64> = []
     error: str = "", system: System = System {}, fields: Vec<Field> = [], get_active: bool = false
     window: bool = true, screen: Screen = .Unlocked, path: Vec<u64> = [], menu: u8 = 0, sheet: Sheet = .None
     items: Items = Items {}, open: Open = Open {}, big: bool = false, finding: bool = false
@@ -29,13 +30,13 @@ fn App.search_id(_s: App) -> u64 { 42 }
 struct Cmds { target: u64 = 0, calls: u64 = 0 }
 fn Cmds.focus(mut c: Cmds, id: u64) { c.target = id; c.calls += 1 }
 struct Front { s: App = App {}, background: Background = .Visible, sized: bool = false, said: bool = false }
-struct Scene { press: Option<u64> = .None, routing: bool = false }
+struct Scene { visible_sheet: u64 = 1, visible_slot: u64 = 0, press: Option<u64> = .None, routing: bool = false }
 fn Scene.pressed(w: Scene) -> Option<u64> { w.press }
 fn Scene.needs_routes_step(w: Scene) -> bool { w.routing }
 struct View { window: Scene = Scene {}, ime: u32 = 0 }
 fn View.typing(v: View) -> u32 { v.ime }
-struct Phone { hold: RowHold = RowHold {}, view: View = View {}, front: Front = Front {}, cmds: Cmds = Cmds {} }
-fn say_to(mut d: Phone, m: Msg) { deliver(mut d.front.s, m, mut d.cmds) }
+struct Phone { pinch: Stream = Stream {}, hold: RowHold = RowHold {}, view: View = View {}, front: Front = Front {}, cmds: Cmds = Cmds {} }
+fn say_to(mut d: Phone, move m: Msg) { deliver(mut d.front.s, m, mut d.cmds) }
 
 test "list Find focuses the current search control exactly once" {
     let d = Phone {}
