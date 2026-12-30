@@ -192,8 +192,8 @@ pub enum Who {
     Nobody,
 }
 
-/// The program's own word on it. On iOS it needs a layer that asks Apple (reports/net/for-the-app.md); without one every relay is
-/// refused there. The layer has no state, and is called on threads of its own, several at once.
+/// The program's own word on it. On iOS it needs a layer that asks Apple (reports/net/for-the-app.md); without one only the built-in roots of
+/// Let's Encrypt count there. The layer has no state, and is called on threads of its own, several at once.
 pub shareable service Trust default Trust.System {
     fn who() -> Who
     /// Whether the system trusts these certificates, the relay's own first, as DER, for a TLS server at `host`, now. Asked once for

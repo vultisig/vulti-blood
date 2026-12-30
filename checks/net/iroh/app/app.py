@@ -55,6 +55,41 @@ def certs():
         os.mkdir("certs"); subprocess.run(["sh", os.path.join(os.path.dirname(os.path.abspath(__file__)), "../relay/certs.sh"), "certs"], check=True)
     return os.path.abspath("certs")
 
+def judged():
+    """The app judges the relay's certificates, as on an iPhone, which tells no roots: a stand-in (main.blood) that says what the file says."""
+    import ssl
+    c = certs(); wrong = c + "-other"; os.makedirs(wrong, exist_ok=True)
+    for x in ("pem", "key"): open(f"{wrong}/good.{x}", "w").write(open(f"{c}/other.{x}").read())
+    r, r2, w = Relay(4180, c), Relay(4181, c), Relay(4182, wrong); time.sleep(0.4)
+    der = ssl.PEM_cert_to_DER_cert(open(f"{c}/good.pem").read()).hex()
+    def node(judge, *relays):
+        node.n += 1; f = f"judge{node.n}"; os.mkdir(f); open(f"{f}/answer", "w").write(judge); open(f"{f}/asked", "w").close()
+        b = Blood([x.url for x in relays], cwd=f); b.asked = lambda: [l.split(" ") for l in open(f"{f}/asked").read().split("\n") if l]
+        return b
+    node.n = 0
+    for name, A, B in (("two of ours", lambda: node("yes 0", r), lambda: node("yes 0", r)), ("with the released", lambda: node("yes 0", r), lambda: Released([r.url], f"{c}/ca.pem"))):
+        a, b = A(), B(); t = time.time(); at = a.address(); t = time.time() - t
+        ok(f"a yes, {name}: an address after {t * 1000:.0f} ms", at and t < 1.5, at)
+        q = a.asked(); ok("  asked with this relay's own certificate and host, and nothing else", q and all(x == ["localhost", der] for x in q), [(x[0], len(x)) for x in q])
+        x, y = joined(a, b); ok("  connected", x and y, (x, y))
+        z = both(lambda: a.write(x, 200_000, 1), lambda: b.read(y, 200_000, 1), lambda: b.write(y, 200_000, 2), lambda: a.read(x, 200_000, 2)) if x and y else [0, "", 0, ""]
+        ok("  200 KB each way", z[1].startswith("right") and z[3].startswith("right"), z)
+        x, y = joined(b, a); ok("  and dialled the other way", x and y, (x, y))
+        a.close(); b.close()
+    a = node("yes 0", r, r2); at = a.address(); ok("two relays: one is the home", at.endswith((r.url, r2.url)), at)
+    (r if at.endswith(r.url) else r2).down(); then = a.address(60000, at); ok("  it goes: the other one", then and then != at, then); a.close()
+    (r if at.endswith(r.url) else r2).up(); time.sleep(0.4)
+    a = node("yes 1000", r); t = time.time(); at = a.address(12000); t = time.time() - t
+    ok(f"a yes that takes a second each time: an address after {t:.1f} s", at and 1 < t < 4, at); a.close()
+    a = node("no 0", r); at = a.address(4000); ok("a no: no address", at == "" and a.asked(), (at, len(a.asked())))
+    ok(f"  and it is not asked without end ({len(a.asked())} times in 4 s)", len(a.asked()) < 25); a.close()
+    a = node("yes 0", w); at = a.address(3000); ok("a certificate for another host: refused, nobody is asked", at == "" and a.asked() == [], (at, len(a.asked()))); a.close()
+    a = Blood([r.url]); at = a.address(3000); ok("no judge, and the system does not know its root: refused", at == "", at); a.close()
+    a = node("yes 6000", r); at = a.address(2000); t = time.time(); a(f"end {a.node}"); t = time.time() - t; gone, code = a.close()
+    # The very last call waits for it, as for a name lookup, and as tailcat's does.
+    ok(f"it does not answer for 6 s: no address, the node ends in {t:.2f} s, the program after {gone:.1f} s", at == "" and t < 0.3 and code == 0 and gone < 7, (at, t, gone, code))
+    for x in (r, r2, w): x.down()
+
 def far():
     """Each at a relay of its own: the dialler joins the other's."""
     x, y = Relay(4120), Relay(4121); time.sleep(0.4)
@@ -252,7 +287,7 @@ def crowd():
         p.stdin.write("\n"); p.stdin.flush(); print("   ", p.stdout.readline().strip(), "at the end", flush=True); p.wait(); own.close(); other.close(); b.close()
     r.down()
 
-parts = dict(plain=plain, tls=tls, far=far, ends=ends, nobody=nobody, relay_lost=relay_lost, home=home, changed=changed, many=many, strangers=strangers, together=together, given_up=given_up, crowd=crowd)
+parts = dict(plain=plain, tls=tls, judged=judged, far=far, ends=ends, nobody=nobody, relay_lost=relay_lost, home=home, changed=changed, many=many, strangers=strangers, together=together, given_up=given_up, crowd=crowd)
 for p in sys.argv[4:] or parts:
     print(f"-- {p}", flush=True)
     try: parts[p]()

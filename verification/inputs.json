@@ -260,7 +260,7 @@
   "net/iroh/stream/package.blood": "94b3c88659cb77c1765c3f8e52e93f6bb5fc807b64efc3b865332556423a4187",
   "net/iroh/stream/stream.blood": "2d73363b7a5a0b1057782b090e9dc72a4c6b0998665593f519417cdd600c85bd",
   "net/libtailcat/api.blood": "bdac43515fcf1e5315c5ff20a1e7ee8084dc6e74ca7eaa9f389fca7d0ecb5c0f",
-  "net/libtailcat/direct.blood": "9c1263fb00f8ae0180b1f9249b9418617ab4de5c3284deabab21d824ca05355b",
+  "net/libtailcat/direct.blood": "7d7a90fd3c7e010d3679dbb84a997d83492cfeb51ac1b0d3f480c56bcad0e5e7",
   "net/libtailcat/engine.blood": "92bee6dff1f0ec48c12bd6b5d056f2e2010f04e7e4d9861e236129db0146e182",
   "net/libtailcat/in_c.blood": "67ae172ff767e578d1055c546727d457d9bf9d1d0568a58cb7a959b8d90c43ff",
   "net/libtailcat/letsencrypt.blood": "7cf95a79d57775ddce9b46d96beac0987c37fee65cbe5e07baa0f0091ae0f749",

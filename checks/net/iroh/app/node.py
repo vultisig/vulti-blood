@@ -6,8 +6,8 @@ def pattern(n, seed, at=0):
 
 class Blood:
     program = None
-    def __init__(self, relays, ca="", key="new", **env):
-        self.p = subprocess.Popen([Blood.program, ",".join(relays), ca], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env={**os.environ, **env})
+    def __init__(self, relays, ca="", key="new", cwd=None, **env):
+        self.p = subprocess.Popen([Blood.program, ",".join(relays), ca], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, cwd=cwd, env={**os.environ, **env})
         self.lock, self.answers, self.n = threading.Condition(), {}, 0
         threading.Thread(target=self.listen, daemon=True).start()
         self.node = self("start " + key)
