@@ -7,13 +7,13 @@
   names.py --check WS     holds a workspace's names against its kind: exit 1 when a test build has a real name or a release build a trial one
 
 The release names are the constants of blood/ui_app/core/own_name.blood, and nowhere else. Which a build gets:
-  release   VB_KIND=release; or VB_NAMES=release; or any build for an iPhone (VB_FOR=ios: it runs under the app's own id, over the vault and keys
-            that are there, as the Mac's commit 4bccc3d4 made it after the phone's fault; the simulator has its own container)
+  release   VB_KIND=release. Also a TEST build made with VB_OVER_INSTALLED=yes: one that is meant to be put over the installed app, on the
+            owner's word alone (an iPhone test build under the app's own id is such a one); it says so in capitals wherever it is checked.
             the tree's names. TEAM from VULTI_TEAM, STORE_IDS from VULTI_CHROME_ID and VULTI_EDGE_ID (or "-"): no default.
             With REPLACES_RELEASED=yes (decision 74, the owner's alone): NAME, ID, HOST from VULTI_APP_NAME, VULTI_BUNDLE_ID, VULTI_HOST_NAME.
-  trial     every other build. Derived from the release names, so that a test can never touch an installed app's folder or keys:
-            "<NAME> Screens", "<ID>.screens" and what is made of the id, "….screens.host". The phone's names stay (a simulator's app has
-            its own container), as do TEAM and PICTURED."""
+  trial     every other build, on every platform, the iPhone included. Derived from the release names, so that a test can never touch an
+            installed app's folder or keys: "<NAME> Screens", "<ID>.screens" and what is made of the id (the phone's id, groups and key
+            service too), "….screens.host". TEAM and PICTURED stay."""
 import os, re, subprocess, sys
 from pathlib import Path
 
@@ -34,13 +34,15 @@ def names(platform=None, only=None):
     for k in ("NAME", "ID", "SHARED", "SAFARI", "ACCOUNTS", "HOST"):
         if k not in n: sys.exit(f"names: own_name.blood does not say {k}")
     release = os.environ.get("VB_KIND", "test") == "release"
-    if not release and os.environ.get("VB_NAMES") != "release" and os.environ.get("VB_FOR") != "ios":
+    if not release and os.environ.get("VB_OVER_INSTALLED") != "yes":
         ident = n["ID"] + ".screens"; name = n["NAME"] + " Screens"
+        # The phone's too: a trial on a phone is another app, with its own id, folder, key service and groups (and needs its own profile).
+        if "PHONE_ID" in n: n.update(PHONE_ID=ident, PHONE_GROUP=f"group.{ident}.shared", PHONE_SHARED=ident + ".shared", PHONE_KEYS=ident)
         if not n["HOST"].endswith(".host"): sys.exit("names: HOST does not end in .host")
         n.update(NAME=name, ID=ident, SHARED=ident + ".shared", SAFARI=ident + ".safari", ACCOUNTS="/Users/Shared/" + name, HOST=n["HOST"][:-5] + ".screens.host")
         return n
     n["PICTURED"] = ""
-    if not release: return n     # the release names in a test build (VB_NAMES=release, an iPhone): the lab's team, no store
+    if not release: return n     # VB_OVER_INSTALLED=yes in a test build: the installed app's names, the lab's team, no store
     if os.environ.get("REPLACES_RELEASED") == "yes":
         name, ident, host = env("VULTI_APP_NAME", "the name people see"), env("VULTI_BUNDLE_ID", "the app's identifier"), env("VULTI_HOST_NAME", "the browsers' native messaging host")
         for v in (name, ident, host):
@@ -61,37 +63,39 @@ def names(platform=None, only=None):
 
 
 SIX = ("NAME", "ID", "SHARED", "SAFARI", "ACCOUNTS", "HOST")
+PHONE = ("PHONE_ID", "PHONE_GROUP", "PHONE_SHARED", "PHONE_KEYS")
 
 
 def check(ws):
-    """--check WORKSPACE: the six names in the workspace's own app/core/own_name.blood against its kind (the file `kind`) and what it was made for
-    (the file `for`). 1: a test workspace has a real name, or a release one a trial name, or a line is missing or there twice. 2: it cannot be read.
-    An iPhone's test workspace has the real names on purpose (the app runs under its own id): said in a line, and only when it was made for ios."""
+    """--check WORKSPACE: the names in the workspace's own app/core/own_name.blood against its kind (the file `kind`). 1: a test workspace has a
+    real name, or a release one a trial name, or a line is missing or there twice. 2: it cannot be read. A test workspace with the installed app's
+    names passes only if it was made with VB_OVER_INSTALLED=yes (the file `over-installed`) AND the check is run with it: then it says so in capitals."""
     try:
-        kind = (ws / "kind").read_text().strip(); made_for = (ws / "for").read_text().strip(); t = (ws / "app/core/own_name.blood").read_text()
+        kind = (ws / "kind").read_text().strip(); over = (ws / "over-installed").read_text().strip() == "yes"; t = (ws / "app/core/own_name.blood").read_text()
     except OSError as e:
         print(f"names: {ws} cannot be read: {e}"); return 2
     if kind not in ("test", "release"): print(f"names: {ws}/kind says {kind!r}"); return 2
-    got, bad = {}, []
-    for k in SIX:
-        lines = re.findall(rf'(?m)^pub const {k}: str = "(.*)"$', t)
-        if len(lines) != 1: bad.append(f"{k} is there {len(lines)} times")
-        else: got[k] = lines[0]
     real = dict(re.findall(LINE, TREE.read_text()))
-    saved = {k: os.environ.pop(k, None) for k in ("VB_KIND", "VB_NAMES", "VB_FOR", "REPLACES_RELEASED")}
+    saved = {k: os.environ.pop(k, None) for k in ("VB_KIND", "VB_OVER_INSTALLED", "VB_FOR", "REPLACES_RELEASED")}
     trial = names()     # with nothing in the environment: the derived ones
     for k, v in saved.items():
         if v is not None: os.environ[k] = v
-    for k in SIX:
+    keys = [k for k in SIX + PHONE if k in real]
+    got, bad = {}, []
+    for k in keys:
+        lines = re.findall(rf'(?m)^pub const {k}: str = "(.*)"$', t)
+        if len(lines) != 1: bad.append(f"{k} is there {len(lines)} times")
+        else: got[k] = lines[0]
         if real[k] == trial[k]: bad.append(f"the trial {k} is the real one: the rule derives nothing for it")
-    ios = made_for == "ios"
+    installed = kind == "test" and over and saved["VB_OVER_INSTALLED"] == "yes"
     for k, v in got.items():
-        if kind == "test" and not ios and v == real[k]: bad.append(f"a test build has the real {k} = {v}")
-        if kind == "test" and not ios and v != trial[k]: bad.append(f"a test build's {k} = {v} is not the derived {trial[k]}")
-        if (kind == "release" or ios) and v == trial[k]: bad.append(f"a {kind} build made for {made_for} has the trial {k} = {v}")
-        if ios and kind == "test" and v != real[k]: bad.append(f"an iPhone's build has {k} = {v}, not the installed app's {real[k]}")
+        if kind == "test" and not installed:
+            if v == real[k]: bad.append(f"a test build has the real {k} = {v}" + (" (made with VB_OVER_INSTALLED=yes; the check was not)" if over else ""))
+            elif v != trial[k]: bad.append(f"a test build's {k} = {v} is not the derived {trial[k]}")
+        elif v == trial[k]: bad.append(f"a build over the installed app has the trial {k} = {v}" if installed else f"a release build has the trial {k} = {v}")
+        elif installed and v != real[k]: bad.append(f"a build over the installed app has {k} = {v}, not its {real[k]}")
     for b in bad: print(f"names: {ws}: {b}")
-    if ios and kind == "test" and not bad: print("iOS: a test build under the installed app's names")
+    if installed and not bad: print(f"names: {ws}: A TEST BUILD UNDER THE INSTALLED APP'S NAMES (VB_OVER_INSTALLED=yes): IT GOES OVER THAT APP'S VAULT AND KEYS")
     return 1 if bad else 0
 
 
