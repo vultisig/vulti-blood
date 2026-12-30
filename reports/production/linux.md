@@ -25,6 +25,14 @@ Run on the packaged build: `vault.py` 29 of 29 on X11 and on Wayland, `doors.py`
 - **The network's identity** is an item of the keyring (the secrets review's design). One that lay in a file goes in, and the file goes once the keyring gives it back. No keyring, a refusal, or one that nobody unlocks: the file stays. Seen with a stand-in, and with GNOME's own keyring for the first case. A new one: `checks/linux/identity_new.py`, 5 of 5, with a relay in a network that has nothing but itself: made when the first code is shown, in the keyring and in no file, the same at the next start, another where it was taken away.
 - **A missing header of the desktop** stops the build and is named: tried without Wayland's, wgpu's, D-Bus's, RandR's and HarfBuzz's. Before, the same build said "ok" and gave a program without a window.
 
+## Installed and removed in a clean system
+
+30 December 2026, version 27.0-1 from `16eee985`. Ubuntu 24.04 made by debootstrap, in a chroot; what the package depends on was there already from an earlier run.
+`.deb` `dce43f7ae8caf0e892de759ec4ca0550a17e5a5531bc7887e61e47cc4823c6fb`, `.rpm` `1f9aa6e96066f353b7e8b6b3c11e7bbf4d0cba7dcc7b24e46af78f7d8eb17068`.
+
+- `package-deb.sh` 15 of 15: installed, installed again, removed, purged; a link in the shared folder's place is refused. `package-rpm.sh` 13 of 13, with rpm on that Ubuntu.
+- The app as it was installed there, with that system's libraries: a new vault made, locked, opened again after a new start, a login added, found by Get and edited. `vault.py`: 4 of 4 while the vault is made, then 29 of 29 on X11 and on Wayland. From outside came the screen, the keyring and the other services of the test, and a Vulkan driver, since Ubuntu's own does not run on this machine's processor.
+
 ## arm64
 
 Built on this x86-64 machine (`linux/pkg/arm64.sh`): `.deb` 7,665,712 bytes, `.rpm` 7,680,673; the same files and the same dependencies as the x86-64 packages. The renderer's library is wgpu-native's own v29.0.1.1 for aarch64 (SHA-256 `015fcdf1…`, `release/pins`), the desktop's libraries are Ubuntu's from ports.ubuntu.com, whose lists apt checks by signature.
@@ -40,22 +48,6 @@ Written, and OFF until its cryptography has been read: `reports/linux/tpm.md`.
 No file of the two packages has the same path. Folder, keyring attribute (`vulti-blood`, not `vulti`), polkit action, timer, icon and window class are the app's own.
 
 **`otpauth:` links.** Both offer to open them, and where the person never chose, the desktop takes the first by file name. `vulti-blood.desktop` came before `vulti.desktop`, so installing this app took the links from the released one. The desktop's name for it (file, icon, window class) is therefore `vultiblood`, proposed for the owner to confirm; package, program and folders stay `vulti-blood`. `checks/linux/side.py`, 8 of 8, and red with the name of before. The released app offers no file types.
-
-## arm64
-
-Built on this x86-64 machine (`linux/pkg/arm64.sh`): `.deb` 7,665,712 bytes, `.rpm` 7,680,673; the same files and the same dependencies as the x86-64 packages. The renderer's library is wgpu-native's own v29.0.1.1 for aarch64 (SHA-256 `015fcdf1…`, `release/pins`), the desktop's libraries are Ubuntu's from ports.ubuntu.com, whose lists apt checks by signature.
-
-Run under qemu's user mode, without a window: `blood/ui_app/walk.sh` 489 lines of 489, as on x86-64; a vault made on arm64 opens on x86-64 and the other way round (57 lines of 57 each); `vulti-mcp` starts and answers. **Not run on hardware: the window, the graphics, the keyring, the packages' installation, and every speed.**
-
-## Keys in a TPM
-
-Written, and OFF until its cryptography has been read: `reports/linux/tpm.md`.
-
-## Beside the released app on one computer (decision 73)
-
-No file of the two packages has the same path. Folder, keyring attribute (`vulti-blood`, not `vulti`), polkit action, timer, icon and window class are the app's own.
-
-**For the owner: `otpauth:` links.** Both offer to open them, and where the person never chose, the desktop takes the first by file name: `vulti-blood.desktop` comes before `vulti.desktop`, so installing this app takes the links from the released one. A name that sorts after it (`vulti_blood`, `vultiblood`) leaves them there; `org.vulti.blood` does not. Tried with `update-desktop-database`, `gio` and `xdg-mime`.
 
 ## Start and rest, beside the released app
 
@@ -90,7 +82,7 @@ Of the Linux workspace's tests picked by name, 120 of 122 pass. The two others f
 
 ## Owed
 
-- **Install and remove in a clean system were not run for this build** (0.3.1), nor for 0.3.2 and 0.3.3: the sandbox refused the command, for the removals in it. The build of this morning passed 14 of 14 and 10 of 10. Four new checks in `package-deb.sh` and `package-rpm.sh` have therefore never run.
+- The `.rpm` on a Fedora: here it went into Ubuntu with rpm and without asking for what it needs (`--nodeps`). Graphics by a computer's own driver.
 - TPM keys: written, off, not read by a cryptographer, no real TPM asked.
 - arm64 on a real machine.
 - Upgrade from a released version and back: nothing run on Linux.
