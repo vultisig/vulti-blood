@@ -36,6 +36,17 @@ Pictures: `start.png`, `hand-code.png`, `hand-code-asked.png`, `guide-dark-step-
 `node web-demo/host.cjs <folder> <folder of a newer build>`: Chromium 159: 14 checks, Firefox 162.0.2: 13, 0 bad: opened once, the tab closed, the server stopped, opened again, the vault unlocked with its login, another language, a newer build taken with the vault as it was, no request but to its own host. Chromium names nothing that keeps it from installing; **nobody has installed it**. Not tried: Safari, a phone, https.
 The release archive (`sh release/build.sh wasm OUT`) is this build. On the unpacked archive, app `ebddf5951`, Blood 0.0.23 with libLLVM 20.1, module 9,241,109 bytes: the same two runs, `stays` (30) and `kept` (21): 0 bad; not the other walks. Built twice with empty caches: the same bytes.
 
+**Linking with devices elsewhere** ("Link devices (on trial)"), by iroh's relays alone: off at first, and only in the build for a host of our own. On claude.ai the setting is there, greyed, with the reason: that host lets a page reach no other. No artifact has it yet.
+- Off is `index.html`, whose policy names no other host; on is `link.html`, whose policy names four relays. **A page's policy in its own text does not bind its worker,** and the worker is what would call: so the service worker gives `worker.js` the policy as a header. **On the very first visit, before the service worker is at work, only our own code keeps it from calling, no policy of the browser.**
+- `host.cjs`, on app `56cac62ea`, module 10,109,440 bytes, SHA-256 `20574f6d2243bc0bbf2e63a185fdcee86985ffa1ae1a25e9db075aae58a4a7d2`: off, no relay is asked, not even when the page is told to; on, the four and no other, a host that the page does not name is not reached; off again, nobody is asked. Every ask ends at a proxy of the test, which refuses it. A build without the header fails two of these checks. Chromium: 22 checks, 0 bad, twice; Firefox 162.0.2: 21, 0 bad, 8 runs of 8.
+- The first versions of this test went through this machine's own proxy and logged in to a public relay three or four times, with keys made for the moment and nothing of a vault. They should not have.
+- Playwright's Firefox freezes the page's worker (3 of 47 loads: the page has its tab lock, the worker is silent); the test then loads the page again in the same tab, and fails for anything else. A Firefox that nothing drives started 89 times of 89, the setting turned on and off and the page loaded again in turn, with no vault in it.
+- Pairing with our Linux app and the released engine, on relays of this machine: the iroh session's run, before this setting was made (`reports/net/iroh/browser.md`). **Not run: pairing with this setting and the service worker, a public relay, Firefox or Safari with a relay that answers, a phone.**
+
+**Both pages on that module**, Chromium 159: `index.html` 736 checks in 45 walks, 71 with keys, 23 long, `drops.cjs` 383 of 383; the app's page (the artifact's form of it) 515 in 33 walks and 21 with one device; 0 bad.
+
+**A fault of the page, found by these runs and mended:** with a newer build waiting, a page that was loaded again no longer said so (`install.js` told only of one that came while it looked). It was taken all the same once every tab was closed. The new check was red before, in Chromium. **Seen once and not explained:** in one Firefox run of 21 with a newer build, the old build's store was still there right after the new one had opened. It did not come again; the check now waits up to 10 s for it and names what it finds.
+
 It is an artifact on claude.ai, private to its owner, who alone can share it. Not on GitHub Pages.
 
 ## What changed on December 30
@@ -189,7 +200,7 @@ xchacha and p256 alone, in node and Chromium: 74 checks each, 0 wrong.
 
 | | |
 |---|---|
-| `demo.wasm` | **9,216,130 bytes (the two before it: 9,181,105, or 2,552,182 with brotli)** (8,803,086 on December 27) |
+| `demo.wasm` | **10,109,440 bytes with linking; 9,216,130 without, as in the artifact (the two before it: 9,181,105, or 2,552,182 with brotli)** (8,803,086 on December 27) |
 | `hide.wasm` | 466,084; 172,260; 134,959 |
 | the eleven languages, one pack | 219,898, packed already; 33 texts more that the released app lacks |
 | the whole page | 10,153,905 bytes; 4.15 MB with gzip, about 2.98 MB with brotli |

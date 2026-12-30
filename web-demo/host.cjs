@@ -18,13 +18,19 @@ const down = () => new Promise(y => { server.closeAllConnections(); server.close
   const kind = process.env.BROWSER || 'chromium', b = await playwright[kind].launch({ proxy: { server: `http://127.0.0.1:${gate.address().port}`, bypass: '127.0.0.1' }, executablePath: process.env.BROWSER_PATH || undefined, channel: process.env.CHANNEL || undefined }), c = await b.newContext({ viewport: { width: 1280, height: 860 } }), url = `http://127.0.0.1:${port}/`
   console.log(kind, b.version())
   c.on('request', r => { if (!r.url().startsWith(url) && !/^(blob|data):/.test(r.url())) outside.push(r.url()) })
-  const wrong = [], open = async () => {
-    for (let i = 0; ; i++) {
-      const p = await c.newPage(); p.on('pageerror', e => wrong.push(e.message)); p.on('console', m => { if (m.type() === 'error') wrong.push(m.text()) })
-      await p.goto(url); if (await p.waitForFunction(() => window.demo?.ready, null, { timeout: 15000 }).then(() => true, () => false)) { await p.waitForTimeout(600); return p }
-      const said = await p.textContent('#loading').catch(() => ''); await p.close()
-      if (!process.env.CHANNEL || i > 3) throw Error('never ready: ' + said); console.log('     opened again: the driver froze it')
+  // Only a worker that Playwright's Firefox froze is loaded again: one that answers, or a page that says why it does not start, is a fault.
+  // In the same tab: to close the last one would let a newer build take over.
+  const there = async p => {
+    for (let i = 0; !await p.waitForFunction(() => window.demo?.ready, null, { timeout: 15000 }).then(() => true, () => false); i++) {
+      const state = await p.evaluate(async () => ({ said: document.getElementById('loading')?.textContent, worker: await Promise.race([Promise.resolve().then(() => demo.ask('info')).then(() => 'answers', e => 'fails ' + e.message), new Promise(r => setTimeout(() => r('silent'), 3000))]) }))
+      if (!process.env.CHANNEL || i > 3 || state.worker !== 'silent' || state.said !== 'Loading the app…') throw Error('never ready: ' + JSON.stringify(state))
+      console.log('     loaded again: the driver froze it'); await p.reload()
     }
+    await p.waitForTimeout(1500)
+  }
+  const wrong = [], open = async () => {
+    const p = await c.newPage(); p.on('pageerror', e => wrong.push(e.message)); p.on('console', m => { if (m.type() === 'error') wrong.push(m.text()) })
+    await p.goto(url); await there(p); return p
   }
   const act = (p, d, ...names) => names.reduce((w, n) => w.then(() => p.evaluate(async ([d, n]) => { const end = Date.now() + 15000; for (;;) { const x = demo.all[d], a = x.tree().nodes.filter(m => [7, 8, 9, 12, 65, 66, 69, 72, 73].includes(m.role) && !(m.flags & 8)), m = a.find(m => m.text === n) || a.find(m => m.text.startsWith(n)); if (m) { await x.act(m.id, [8, 72].includes(m.role)); await new Promise(r => setTimeout(r, 400)); return } if (Date.now() > end) throw Error('no ' + n + ': ' + x.tree().nodes.map(q => q.text).join('|').slice(0, 300)); await new Promise(r => setTimeout(r, 80)) } }, [d, n])), Promise.resolve())
   const type = async (p, d, field, text) => { await act(p, d, field); await p.evaluate(async ([d, t]) => { await demo.all[d].type(t); await new Promise(r => setTimeout(r, 250)) }, [d, text]) }
@@ -50,21 +56,14 @@ const down = () => new Promise(y => { server.closeAllConnections(); server.close
       const build = q => q.textContent('#build'), old = await build(p)
       await p.close(); here = NEXT; await up(); asked = []
       p = await open(); check('a newer build on the server: the page that opens is still the old one, whole', await build(p) === old); check('and it says that a newer one is ready', await said(p, 'A newer version is ready: close all its tabs and open it again.'), await p.textContent('#offline'))
+      await p.reload(); await there(p); check('loaded again before that: still the old one, and it still says so', await said(p, 'A newer version is ready: close all its tabs and open it again.') && await build(p) === old, await p.textContent('#offline'))
       await unlock(p); await p.close(); await new Promise(r => setTimeout(r, 1500))
       p = await open(); check('closed and opened: the new one', await build(p) !== old, await build(p)); await unlock(p); check('with the vault as it was', true)
-      check('the old build is thrown away', await p.evaluate(async () => (await caches.keys()).length) === 1)
+      const stores = await p.evaluate(async () => { for (let i = 0; ; i++) { const k = await caches.keys(); if (k.length === 1 || i > 40) return k; await new Promise(r => setTimeout(r, 250)) } }); check('the old build is thrown away', stores.length === 1, stores.join(', '))
       await p.close(); await down(); p = await open(); check('the new one opens without a network as well', await build(p) !== old)
     }
     {
-      const RELAYS = ['use1-1', 'usw1-1', 'euc1-1', 'aps1-1'].map(n => `https://${n}.relay.n0.iroh.link./`), there = async q => {
-        for (let i = 0; !await q.waitForFunction(() => window.demo?.ready, null, { timeout: 15000 }).then(() => true, () => false); i++) {
-          // Only a worker that Playwright's Firefox froze is loaded again: one that answers, or a page that says why it does not start, is a fault.
-          const state = await q.evaluate(async () => ({ said: document.getElementById('loading')?.textContent, worker: await Promise.race([Promise.resolve().then(() => demo.ask('info')).then(() => 'answers', e => 'fails ' + e.message), new Promise(r => setTimeout(() => r('silent'), 3000))]) }))
-          if (!process.env.CHANNEL || i > 3 || state.worker !== 'silent' || state.said !== 'Loading the app…') throw Error('never ready: ' + JSON.stringify(state))
-          console.log('     loaded again: the driver froze it'); await q.reload()
-        }
-        await q.waitForTimeout(1500)
-      }
+      const RELAYS = ['use1-1', 'usw1-1', 'euc1-1', 'aps1-1'].map(n => `https://${n}.relay.n0.iroh.link./`)
       check('linking is off, and no relay was asked in all of this', !await p.isChecked('#link') && !knocks.relay, `${knocks.relay}`)
       await p.evaluate(u => demo.all.laptop.link(u), RELAYS); await p.waitForTimeout(3000); check('off, not even a page that tries reaches one: the policy stops it', !knocks.relay && await p.evaluate(() => demo.all.laptop.linked) !== 'up', `${knocks.relay} knocks`)
       check('until here nothing but its own host was asked', !outside.length, outside.join(' '))
