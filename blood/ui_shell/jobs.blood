@@ -13,6 +13,8 @@ pub enum Job {
     Folder { ask: ui_shell.panel.Ask }
     /// Saved, Cancelled or Failed. `bytes` are wiped here afterwards.
     Save { name: str, bytes: Vec<u8> }
+    /// A picture straight into the phone's gallery, with nothing asked: Yes or Failed. Only a phone has it. `bytes` are wiped here afterwards.
+    ToPhotos { name: str, bytes: Vec<u8> }
     /// Yes or No: No means that it is where it was.
     Trash { path: str }
     /// Over the last one of that name in the kept folder: Yes or No. `bytes` are wiped here afterwards.
@@ -138,6 +140,7 @@ fn done(move job: Job, gone: ui_shell.wait.Semaphore, bell: Option<ui_shell.bell
             let (how, path) = ui_shell.panel.export(name, bytes)
             match how { .Saved => saved(name,path,bytes), .Cancelled => .Cancelled, .Failed => .Failed }
         }
+        .ToPhotos { name: _, bytes } => { let b = move bytes; b.zeroize(); .Failed }
         .Trash { path } => yes(ui_shell.kept.Files.trash(path))
         .Write { bookmark, name, bytes } => {
             defer bytes.zeroize()

@@ -32,6 +32,19 @@ fn say_button(s: App, mut v: ui.View<Msg>, key: str, en: str, face: app.look.Fac
     app.look.button(mut v, key, s.t(en), face, on, c, move msg)
 }
 
+/// The emergency key as a file; on Android into the gallery too, side by side where the words have room (`KeySaveRow`).
+pub fn save_buttons(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    if s.words.os != .Android { say_button(s, mut v, "save", "Save to Files", .Quiet, true, c, .SaveKey); return }
+    let font = app.look.font(app.look.BODY, ui.FACE_SEMIBOLD)
+    let wide = v.measure_text(s.t("Save image"), font) + v.measure_text(s.t("Save to Files"), font) + 4.0 * 24.0 + 4.0
+    if wide <= s.w - 48.0 { v.row("saves", ui.Box { w: .Hug, gap: 4.0, align: .Center }) { mut v => both_saves(s, mut v, c) } }
+    else { v.col("saves", ui.Box { w: .Hug, gap: 8.0, align: .Center }) { mut v => both_saves(s, mut v, c) } }
+}
+fn both_saves(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    say_button(s, mut v, "gallery", "Save image", .Quiet, true, c, .KeyToPhotos)
+    say_button(s, mut v, "save", "Save to Files", .Quiet, true, c, .SaveKey)
+}
+
 /// How high the window's own bar is on a screen without tools: what SwiftUI lays out begins under it.
 const TITLE_BAR: f32 = 32.0
 /// Of it, what a line that stands over every screen leaves (`fit_height`).
@@ -640,7 +653,7 @@ fn draw_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         v.describe_help(s.t("Shows it full screen"))
         app.look.warning(mut v, "warn", s.t(if setup { "With its passphrase and one of your devices, this opens the vault. Keep it off your devices." } else { "With its passphrase and this device, this opens the vault. Print it, or keep it on another screen. Not on this device." }), c)
         if !s.picture_error.is_empty() { app.look.hint(mut v, "why", s.t(s.picture_error), c) }
-        say_button(s, mut v, "save", "Save to Files", .Quiet, true, c, .SaveKey)
+        save_buttons(s, mut v, c)
         if made && s.sharing.pics.live.on {
             say_button(s, mut v, "picture", "Show picture key", .Primary, true, c, .System { msg: .ShowCopy { picture: true } })
         }
@@ -659,8 +672,9 @@ pub fn App.recovery_saved(mut s: App, picture: bool) {
     s.version += 1
 }
 
+/// From the top, and in the middle on Android (`CenteredPage`).
 fn draw_picture(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    v.col("page", ui.Box { w: .Fill, h: .Fill }) { mut v => v.scroll("in", ui.Box { h: .Fill }) { mut v => v.col("mid", ui.Box { gap: 14.0, align: .Center, pad: ui.Insets { left: 24.0, top: s.title_bar() + 13.5, right: 24.0, bottom: 24.0 } }) { mut v =>
+    v.col("page", ui.Box { w: .Fill, h: .Fill }) { mut v => v.scroll("in", ui.Box { h: .Fill }) { mut v => v.col("mid", ui.Box { min_h: if s.words.os == .Android { s.h } else { 0.0 }, gap: 14.0, align: .Center, justify: if s.words.os == .Android { .Center } else { .Start }, pad: ui.Insets { left: 24.0, top: s.title_bar() + 13.5, right: 24.0, bottom: 24.0 } }) { mut v =>
         let made = s.picture.is_some()
         let more = s.on_shared_key()
         let hint = if s.hiding { "" } else if !made { s.t("Choose a picture to hide it in") } else if !more { s.t("Your spare, for when the QR code is lost") } else if s.sharing.pics.from.is_empty() { "" } else { s.words.with("Made on {0}", [s.called(s.sharing.pics.from)]) }
@@ -680,7 +694,7 @@ fn draw_picture(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             if more { draw_shared_key(s, mut v, c); return }
             app.look.warning(mut v, "warn", s.t("With this device, this picture opens the vault, with no passphrase. Keep it off this device, somewhere other than the QR code."), c)
             if !s.picture_error.is_empty() { app.look.hint(mut v, "why", s.t(s.picture_error), c) }
-            say_button(s, mut v, "save", "Save to Files", .Quiet, true, c, .SaveKey)
+            save_buttons(s, mut v, c)
             let action = if s.code_saved && s.picture_saved { "Create vault" } else if s.code_saved { "Check key" } else if s.picture_saved { "Check code" } else { "Check both" }
             say_button(s, mut v, "check", action, .Primary, true, c, .ToCheck)
             return

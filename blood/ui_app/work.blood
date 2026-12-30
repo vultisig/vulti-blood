@@ -339,6 +339,14 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             }
             if app.device.code_png(s.code) is .Some(b) { s.ask(.Run, .Save { name: "Emergency code.png", bytes: b }, .Sharing { wanted: .KeySaved }) }
         }
+        // Save image of the Android app: into the gallery, under its plain names. The pixels go as for a file.
+        .KeyToPhotos => {
+            s.picture_error = ""
+            if s.screen == .EmergencyKey {
+                if app.device.code_png(s.code) is .Some(b) { s.ask(.Run, .ToPhotos { name: "emergency-code.png", bytes: b }, .Sharing { wanted: .KeyInPhotos }) }
+            } else if s.key_file() is .Some(f) { s.ask(.Run, .ToPhotos { name: if f.0.ends_with(".png") { IN_GALLERY } else { "picture.jpg" }, bytes: f.1 }, .Sharing { wanted: .KeyInPhotos }) }
+            else if s.picture is .Some(p) { s.ask(.Run, .Png { pixels: ui_shell.picture.Pixels { width: p.width, height: p.height, rgba: p.rgba.clone() } }, .Way { wanted: .Png { name: IN_GALLERY } }) }
+        }
         .OpenVault => open_vault(mut s)?,
         .SaveLogin => save_login(mut s)?,
         .SaveItem => save_item(mut s)?,

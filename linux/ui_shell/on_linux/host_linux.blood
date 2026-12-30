@@ -305,6 +305,7 @@ fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.B
         // Apple's own way for logins from app to app.
         .Exchange { token } => { let b = move token; b.zeroize(); .Failed }
         .Share { what, at: _ } => { what.wipe(); .Failed }
+        .ToPhotos { name: _, bytes } => { let b = move bytes; b.zeroize(); .Failed }
         .ListAdd { .. } | .ListPick { .. } | .ListClear | .SafariOn { .. } | .AutofillSettings | .Touch { .. } => .Failed
     }
 }

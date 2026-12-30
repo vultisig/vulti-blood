@@ -69,6 +69,35 @@ test "the key's file is made by the system or by ourselves, and its name tells n
     }
 }
 
+test "on Android the key goes into the gallery as well, under the released app's names" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.filer.Clerk(b.files), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0) } {
+        let w = at_picture()?
+        w.s.picture = .Some(grey(24))
+        assert !has(seen(mut w), "Save image")
+        w.s.words.os = .Android
+        assert has(seen(mut w), "AXButton Save image") && has(seen(mut w), "AXButton Save to Files")
+        assert w.press("Save image") == ""
+        w.settle()
+        let .Some(file) = app.device.Disk.read("gallery/picture.png") else { assert false; return }
+        let p = app.device.Pictures.pixels(file) ?? { assert false; return }
+        assert p.width == 24 && p.rgba == grey(24).rgba && w.s.picture_error == "Saved to your gallery"
+        // While a key is hidden, what is said stands in the middle.
+        w.s.hiding = true
+        let _ = seen(mut w)
+        let at = w.frame("Hiding the key in your picture") ?? { assert false; return }
+        assert (at.y + at.h / 2.0 - w.s.h / 2.0).abs() < 60.0
+        w.s.hiding = false
+        // A gallery that refuses is told.
+        assert app.device.Disk.write("panel/broken", [])
+        assert w.press("Save image") == ""
+        w.settle()
+        assert w.s.picture_error == "Couldn't save to your gallery" && has(seen(mut w), "AXStaticText Couldn't save to your gallery")
+        w.s.end_app()
+    }
+}
+
 test "an image without a key on the check: it is read, said, and the check goes on; the backup's page has its two buttons" {
     let b = app.items_tests.bench()?
     defer b.end()

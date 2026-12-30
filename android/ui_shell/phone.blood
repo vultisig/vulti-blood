@@ -474,6 +474,7 @@ fn started(move job: ui_shell.jobs.Job, root: str) -> u64 needs { Java, std.sys.
     match move job {
         .Open { ask, most } => begin(1, big(most), std.bytes.of_str(match ask.kind { .Image => "image/*", _ => "" }))
         .Save { name, bytes } => begin(2, std.bytes.of_str(name), move bytes)
+        .ToPhotos { name, bytes } => begin(22, std.bytes.of_str(name), move bytes)
         .Folder { .. } => begin(3, [], [])
         .Photos { most, camera, shutter } => {
             if !camera && shutter == 0 { begin(4, big(most), []) }

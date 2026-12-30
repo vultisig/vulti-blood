@@ -355,7 +355,7 @@ fn draw_shared_key(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         app.look.warning(mut v, "same", s.t("Do not proceed unless all devices have the same key displayed here"), c)
     }
     if !s.picture_error.is_empty() { app.look.hint(mut v, "why", s.t(s.picture_error), c) }
-    say_button(s, mut v, "save", "Save to Files", .Quiet, true, c, .SaveKey)
+    save_buttons(s, mut v, c)
     if s.key_waits() { app.look.hint(mut v, "wait", s.t("Waiting for every device to get this picture"), c) }
     else { way_on(s, mut v, c) }
 }

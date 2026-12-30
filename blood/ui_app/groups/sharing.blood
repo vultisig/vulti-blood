@@ -1024,7 +1024,7 @@ pub enum Wanted {
     /// The folder of automatic backup, what it is called, and whether the last one was written there.
     Folder, FolderName { folder: Vec<u8> }, AutoWritten { mark: app.backup.Mark }
     /// The emergency key's picture or code as a file; and an image that was chosen.
-    KeySaved, Image
+    KeySaved, KeyInPhotos, Image
     /// The picture key's copy for the other devices; and the pixels of the picture `n` that came from one.
     KeyCopy, KeyCame { n: u64 }
     /// The code was given to the system's share menu.
@@ -1088,7 +1088,7 @@ fn panel(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) -> bool n
             s.lay_out()
             s.version += 1
         }
-        .Nothing | .Notify | .RelayMap | .RestoreFile | .KeySaved | .Image | .SentCode | .KeyCopy | .Exchanged | .KeyCame { .. } => app.host.wipe(move a)
+        .Nothing | .Notify | .RelayMap | .RestoreFile | .KeySaved | .KeyInPhotos | .Image | .SentCode | .KeyCopy | .Exchanged | .KeyCame { .. } => app.host.wipe(move a)
     }
     false
 }
@@ -1118,6 +1118,10 @@ pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs
         .KeySaved => {
             s.picture_error = if a is .Failed { "Not saved" } else { "" }
             if a is .CheckedSave { picture } { s.recovery_saved(picture) }
+            app.host.wipe(move a)
+        }
+        .KeyInPhotos => {
+            s.picture_error = if a is .Yes { "Saved to your gallery" } else { "Couldn't save to your gallery" }
             app.host.wipe(move a)
         }
         .KeyCopy => s.key_copy(move a),
