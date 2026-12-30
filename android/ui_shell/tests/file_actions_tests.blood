@@ -26,6 +26,7 @@ struct Items { here: str = "local", looking: bool = false, eye: Eye = Eye {}, tr
 @derive(Eq) enum Task { Items { work: Placement } }
 fn App.close_form(mut s: App) { s.sheet = .None }
 struct App {
+    error: str = ""
     screen: Screen = .List
     todo: Vec<Task> = []
     sheet_no: u64 = 0, menu: u8 = 0, words: Words = Words {}, handset: bool = true, sheet: Sheet = .None, items: Items = Items {}, open: Open = Open {}
@@ -155,9 +156,12 @@ test "Move dispatch ignores stale taps and preserves direct menu moves" {
     assert direct.todo == [Task.Items { work: .Place { id: "synthetic", folder: "" } }]
 }
 
-test "Text changes cancel gestures on every camera surface and file preview" {
+test "Text changes cancel gestures on errors, camera surfaces and file previews" {
     let s = App { active: false }
     assert !phone_text_reflows(s)
+    s.error = "synthetic"
+    assert phone_text_reflows(s)
+    s.error = ""
     for target in [For.Way, .Form { what: 1 }, .Shot] {
         s.items.eye.to = target
         assert phone_text_reflows(s)
