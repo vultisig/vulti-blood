@@ -2,5 +2,5 @@
 namespace app
 
 pub fn open_road(move o: road.Options) -> road.Road needs { std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.os.Libc, libtailcat.Trust } fails { libtailcat.Bad } {
-    provide { nearby_apple.Calls, nearby_apple.Sd.Live, nearby_apple.System, road.Bell.Pipe, road.second.None } { road.Road.open_ringing(move o)? }
+    provide { nearby_apple.Calls, nearby_apple.Sd.Live, nearby_apple.System, road.Bell.Pipe, iroh_app.Iroh } { road.Road.open_ringing(move o)? }
 }
