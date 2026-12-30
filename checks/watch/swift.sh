@@ -2,7 +2,7 @@
 # The watch's Swift, compiled and run on Linux: its nine engine files as they are, the drop-in, and the Blood library,
 # with a phone on UniFFI's Swift and the Rust library (linux/). Then watch/Speed.swift on both cores.
 #
-#   checks/watch/swift.sh <checkout of vultisig/vulti at 3f6bfc16> <folder of mac/blood-ffi/build.sh -o> <libvulti_ffi.a> [rounds]
+#   checks/watch/swift.sh <checkout of vultisig/vulti: v26.9, or 3f6bfc16> <folder of mac/blood-ffi/build.sh -o> <libvulti_ffi.a> [rounds]
 #
 # Needs Swift (6.4.2 was used) in PATH, and swift-crypto from github.com/apple at the first run.
 # libvulti_ffi.a: `cargo build --release --locked -p vulti-ffi --lib` in the checkout. STEP=build|talk|speed runs one part.
@@ -14,6 +14,7 @@ if [ "$step" = all ] || [ "$step" = build ]; then
     mkdir -p "$b"; rm -rf "${s:?}"; cp -r "$here/linux/Sources" "$here/linux/Package.swift" "$b/"; [ ! -f "$here/linux/Package.resolved" ] || cp "$here/linux/Package.resolved" "$b/"
     mkdir -p "$s/vulti_ffiFFI" "$s/rust_ffiFFI" "$s/RustCore" "$s/SpeedBlood" "$s/SpeedRust" "$b/lib"
     for f in Async Connection Cosigner CosignLink CosignWatch Identity TotpWire Wire Words; do cp "$app/apple/Shared/Core/$f.swift" "$s/WatchTalk/"; done
+    if grep -q "enum Which" "$s/WatchTalk/Cosigner.swift"; then cp "$here/linux/Marks.swift" "$s/WatchTalk/"; else cp "$here/linux/NoMarks.swift" "$s/WatchTalk/"; fi
     cp "$root/mac/swift/Sources/CVbMac/vb_mac.h" "$s/vulti_ffiFFI/"; cp "$app/bindings/swift/vulti_ffiFFI.h" "$s/rust_ffiFFI/"
     printf 'module vulti_ffiFFI {\n    header "vb_mac.h"\n    export *\n}\n' > "$s/vulti_ffiFFI/module.modulemap"
     printf 'module rust_ffiFFI {\n    header "vulti_ffiFFI.h"\n    export *\n}\n' > "$s/rust_ffiFFI/module.modulemap"

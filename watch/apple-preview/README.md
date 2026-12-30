@@ -1,5 +1,7 @@
 # Standalone watchOS presentation fixture
 
+**A preview, not the watch app.** The app is made by `watch/drop-in.sh`: the released SwiftUI over the Blood core.
+
 The default preview uses four fixed, public examples. A second entry point
 accepts localized display text. Both paths run without a paired model,
 phone session, credentials, device checks or live approvals. The existing
@@ -20,6 +22,8 @@ fixture, using a new view identity each time. Modes 1–4 are Ready, Help
 Test Phone unlock?, Unlocked, and Code sent. The fixed fixtures use the version caption Preview.
 
 ## Checks
+
+**The std store must be built from fork commit `cf3bd4f7`** (branch `vulti/apple-ui-0.0.25`), the compiler from `f81cf33e` or that same commit: the store of `f81cf33e` lacks `std.crypto.wipe_spare` and is refused, though both print `e480e909`.
 
 Use the patched 0.0.25 compiler, its own std store, a local Blood checkout
 at `BLOOD_SRC` containing the iOS toolkit commit `b403ece4`, and an empty
