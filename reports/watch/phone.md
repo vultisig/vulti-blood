@@ -74,7 +74,8 @@ itself; seeing, it found two places in the engine, both mended: a code taken out
 value), and the entries when no id was left. Each call runs on a stack
 of its own that nothing else writes to, with the vector registers empty before it. A planted code 4 KB down is found; one right below is gone, because the
 engine's own next steps in the same call write over it. **In registers something is left:** in 446 of the 10,329 calls 8 bytes or more of the enrolment's
-seed, from copying it and from reading its base64. The next code that uses those registers writes over them. The compiler of the app cannot clear them;
-the fork's `@scrub` can. Memory that is still in use is not searched: there the engine keeps what it needs.
+seed, from copying it and from reading its base64. The next code that uses those registers writes over them.
+The fork's compiler from abfcd1d6 on empties them before each exported function returns: **0 in 7,597 calls** with it. That holds for a library, as the watch's
+core is. **In the iPhone app the engine is Blood called by Blood, with no exported function between: there nothing empties them.** Memory that is still in use is not searched: there the engine keeps what it needs.
 
 Not tested: a real WatchConnectivity, UWB or Bluetooth; Secure Enclave keys; the app around the engine; an emergency key as the second member.

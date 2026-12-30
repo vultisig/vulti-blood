@@ -40,6 +40,13 @@ makes a branch of a mask, which the fork forbids (61e40d02d). Built with upstrea
 
 arm64, which a watch has: the Wear session's look at the same calls (`checks/wear/ct`, on fork commit 907a2307) says nothing unexplained. Not repeated here.
 
+## With the registers emptied (abfcd1d6, compiler `a74e7938…85f6`, the same bytes as the fork session's)
+
+The probe of `checks/watch/phone/freed.c` found 8 bytes or more of a seed in ymm8 or ymm3 after 456 of 12,032 calls on f26e8fb6. On abfcd1d6: **0 of 7,597, and 0 of 7,589 in a second run**, the
+general registers included; nothing on the stack, nothing in freed blocks. The phone's engine with the watch on Rust: 1,098 checks, 0 wrong. Three runs: an unlock 0.56 to 0.57 of the
+released code's time, a code 0.70 to 0.72, a session 0.81 to 0.89: no slower than before beyond what runs differ by. The library is 11,208 bytes larger (15,021,072).
+The broken copies, the library's cases and constant time were not run again on this commit.
+
 ## Tools fetched
 
 The 163 packages of `harness-ct/Cargo.lock` that were not here, from crates.io, each checked by cargo against the hash in that file. Upstream's
