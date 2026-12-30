@@ -1334,7 +1334,7 @@
   "verification/overlays/sshroot/verification_tests.blood": "5de0ae7032891ba9814604e164979c5d68ae6957d699932dd0bb830e4c928346",
   "verification/overlays/sync/verification_tests.blood": "5da6e29b748c4118e517aec730778dddbba9d97f6638d0a37b58224d158f4e77",
   "verification/overlays/unlock/verification_tests.blood": "61f9b91c7346a837fd7d98176eb86ee9f0b3a7dae446b939ac31cea881626573",
-  "verification/pin-inputs.py": "82e7715a3911f8bf2618f71048785599c7190aba08aaef93d3e445c8ba2d4253",
+  "verification/pin-inputs.py": "e671f94022b7c9355c43d4c0874da913aaf449388e33bfc8d1ab57426c2fb1f7",
   "verification/recovery/package.blood": "56885f401d6532193f76971289c590a94968a0bcd31c5a04ce8fe49625b5b50e",
   "verification/recovery/recovery_tests.blood": "f5db8857e335d3d2a0a93d7ccb4e8dfd87a9f229e7cd5b5f558fb8781a24a66c",
   "verification/recovery/run.log": "b3763de13b973fc3336005d88a8a58ba8513541139078a23dfbd3ca62fcd5d3b",
