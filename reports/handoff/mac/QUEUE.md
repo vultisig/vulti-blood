@@ -1182,6 +1182,17 @@ change no keys, start no new vault in it. Allowed meanwhile, read only: compare 
 groups and keychain groups (names only, no contents), and say for each device whether main's build would find the
 installed app's vault. Work that needs an app on the device goes under the trial name beside it.
 
+**123. The hold stands, and why (2026-12-30).** A build of main (26.6 (42)) installed over 26.45 (4420) on the
+iPhone did NOT open its vault and made a new device key: same app id, team and groups, but other names inside
+(data folder "Vulti Blood Screens" against "Vulti Blood"; key store `org.vulti.blood.enclave` against none of that
+name; Safari `org.vulti.blood.screens.safari` against `org.vulti.blood.safari`). Until main uses the installed
+builds' names or moves the old data, with a test that a build of main opens a vault 4420 made: replace NOTHING
+under `org.vulti.blood` on any device, and remove nothing (the old key and files are probably still there under the
+old names). Wanted from you, read only, into your report: every name the 4420 build uses on your device (data
+folder, app group, keychain service and access group names, extension ids, host file names, defaults domain;
+names only, no contents), and the same list for a build of main; and the names the earlier agent's packaging
+patch sets (its diff of names only: no keys, no profiles). Putting 4420 back on a device is the owner's word to you.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
