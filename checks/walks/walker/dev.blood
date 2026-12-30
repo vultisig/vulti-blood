@@ -562,7 +562,7 @@ pub fn Dev.alone(mut d: Dev, dice: std.sync.Shared<std.sync.Mutex<Dice>>) -> str
         let f = app.stored.find(NAME)?
         d.w.s.alone = app.keys.alone(NAME, f.slot, f.decoy_slot, d.w.s.now)?
         // With a code, as the released app makes one: its backup is not asked for first.
-        d.w.s.alone.sealed_code = []
+        d.w.s.alone.with_code = true
         code = d.w.s.alone.seal_code(PHRASE)?
         app.commit(mut d.w.s)?
         d.w.s.screen = .Unlocked

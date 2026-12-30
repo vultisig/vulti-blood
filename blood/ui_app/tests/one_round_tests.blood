@@ -212,7 +212,7 @@ test "a new vault and its decoy are written in one round" {
         let f = app.stored.find("blood test one")?
         let a = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
         // With a code, as the released app makes one: its backup is not asked for first.
-        a.sealed_code = []
+        a.with_code = true
         let o = a.commit(T0)?
         a.end()
         // And one once it is open.

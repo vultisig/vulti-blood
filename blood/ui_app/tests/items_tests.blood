@@ -28,7 +28,7 @@ fn full() -> app.App needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, 
     let f = app.stored.find("blood test one")?
     s.alone = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
     // With a code, as the released app makes one: its backup is not asked for first.
-    s.alone.sealed_code = []
+    s.alone.with_code = true
     app.commit(mut s)?
     let all: Vec<vault.entry.Entry> = []
     for n in 0..3 { all.push(login("same$n.example", "ada", SHARED, T0 + 1)?) }

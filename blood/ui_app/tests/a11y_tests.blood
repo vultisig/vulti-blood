@@ -40,7 +40,7 @@ pub fn full(more: u64) -> app.App needs { std.tasks.Tasks, app.device.Disk, app.
     let f = app.stored.find(NAME)?
     s.alone = app.keys.alone(NAME, f.slot, f.decoy_slot, T0)?
     // With a code, as the released app makes one: its backup is not asked for first.
-    s.alone.sealed_code = []
+    s.alone.with_code = true
     app.commit(mut s)?
     let all: Vec<vault.entry.Entry> = []
     let one = app.core_tests.login("amber.example", "ada@mail.example", PASS, "first note", T0 + 1)?

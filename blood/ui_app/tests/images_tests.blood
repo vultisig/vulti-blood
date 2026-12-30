@@ -61,10 +61,10 @@ test "the key's file is made by the system or by ourselves, and its name tells n
         let p = app.device.Pictures.pixels(file) ?? { assert false; return }
         assert p.width == 24 && p.rgba == grey(24).rgba && w.s.picture_error.is_empty()
         // A disk that refuses is told.
-        assert app.device.Disk.write("panel/broken", [])
-        assert w.press("Save to Files") == ""
+        assert w.s.pictures_kept == 1 && app.device.Disk.write("panel/broken", [])
+        assert w.press("Save a second copy") == ""
         w.settle()
-        assert w.s.picture_error == "Not saved" && has(seen(mut w), "AXStaticText Not saved")
+        assert w.s.pictures_kept == 1 && w.s.picture_error == "Not saved" && has(seen(mut w), "AXStaticText Not saved")
         w.s.end_app()
     }
 }

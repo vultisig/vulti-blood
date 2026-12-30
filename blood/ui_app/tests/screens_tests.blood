@@ -33,7 +33,7 @@ pub fn full(n: u64) -> app.App needs { std.tasks.Tasks, app.device.Disk, app.dev
     let f = app.stored.find("blood test one")?
     s.alone = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
     // With a code, as the released app makes one: its backup is not asked for first.
-    s.alone.sealed_code = []
+    s.alone.with_code = true
     app.commit(mut s)?
     let all: Vec<vault.entry.Entry> = []
     all.push(app.core_tests.login("amber.example", "ada@mail.example", SECRET, "first note é ✓", T0 + 1)?)
@@ -69,7 +69,7 @@ test "add a vault: a setup, the name twice, and never the name in the tree" {
     let w = at(.VaultName { create: true })
     let t = seen(mut w)
     assert has(t, "AXHeading Choose your setup") && has(t, "AXButton ${app.this_os.OS.says("This computer and two phones")}. Recommended. Any two of them open the vault")
-    assert w.press(app.this_os.OS.says("This computer, a picture key and a QR code")) == "" && w.press("Continue") == ""
+    assert w.press(app.this_os.OS.says("This computer and a picture key")) == "" && w.press("Continue") == ""
     let u = seen(mut w)
     assert has(u, "AXHeading Add vault") && has(u, "AXButton Create vault (disabled)") && has(u, "AXStaticText This name can't be recovered")
     write(mut w, "Vault name", "blood test one")
@@ -144,7 +144,7 @@ test "a key that was read asks for the vault's name, a code for its passphrase t
     let f = seen(mut at(.Failed { why: "No key in this picture" }))
     assert has(f, "AXHeading No key in this picture") && has(f, "AXButton Done")
     let b = seen(mut at(.KeepBackup))
-    assert has(b, "AXHeading Back up your vault") && has(b, "AXButton Back up automatically…") && has(b, "AXButton Save encrypted backup…") && has(b, "AXButton Not now")
+    assert has(b, "AXHeading Back up your vault") && has(b, "AXButton Back up automatically…") && has(b, "AXButton Save a backup…") && has(b, "AXButton Lock") && !has(b, "AXButton Not now")
 }
 
 /// `body` over an open vault of `n` made logins and three more, in memory.

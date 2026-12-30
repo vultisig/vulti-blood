@@ -36,7 +36,7 @@ test "a session of the vault and one of its decoy leave the files beside the slo
         let f = app.stored.find("blood test one")?
         let a = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
         // With a code, as the released app makes one: its backup is not asked for first.
-        a.sealed_code = []
+        a.with_code = true
         let code = app.keys.open_code(a.seal_code(phrase)?, phrase)?
         let made = a.commit(T0)?
         a.end()
@@ -152,7 +152,7 @@ fn there(b: app.items_tests.Bench, refuse: bool) -> str needs { std.tasks.Tasks,
         let f = app.stored.find("blood test one")?
         let a = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
         // With a code, as the released app makes one: its backup is not asked for first.
-        a.sealed_code = []
+        a.with_code = true
         let code = app.keys.open_code(a.seal_code(phrase)?, phrase)?
         let o = a.commit(T0)?
         a.end()

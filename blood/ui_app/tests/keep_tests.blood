@@ -11,7 +11,7 @@ pub fn open(name: str) -> app.session.Open needs { std.tasks.Tasks, app.device.D
     let f = app.stored.find(name)?
     let a = app.keys.alone(name, f.slot, f.decoy_slot, T0)?
     // With a code, as the released app makes one: its backup is not asked for first.
-    a.sealed_code = []
+    a.with_code = true
     let o = a.commit(T0)?
     a.end()
     o.save_all([
@@ -178,7 +178,7 @@ test "the CSV: written, read back into another vault, and nothing twice" {
             let f = app.stored.find("second vault")?
             let a = app.keys.alone("second vault", f.slot, f.decoy_slot, T0)?
             // With a code, as the released app makes one: its backup is not asked for first.
-            a.sealed_code = []
+            a.with_code = true
             let o = a.commit(T0)?
             a.end()
             // The second row twice, and one that is empty.

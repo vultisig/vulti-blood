@@ -24,7 +24,7 @@ fn lost(n: u8, name: str, whole: bool, coded: bool = true) -> Kept needs { key_s
         // About a minute: the one slow step of these tests.
         let image = if whole { app.keys.hide(a.picture, app.keys.gallery(2, 256)?)? } else { app.keys.Pixels {} }
         let picture = if whole { app.keys.find(image)? } else { 0 }
-        if coded { a.sealed_code = [] }
+        if coded { a.with_code = true }
         let o = a.commit(T0)?
         a.end()
         o.save_all([app.core_tests.login("amber.example", "ada", "Test-1!amber lamp", "", T0 + 1)?, app.core_tests.login("copper.example", "bob", "other pass 99", "", T0 + 2)?], T0 + 3)?
