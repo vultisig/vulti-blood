@@ -804,3 +804,21 @@ The owner: "I'll go with your recommendations". So:
   privately; none is pushed to a public repository or written into this one.
 - Devices we lack (an arm64 Android phone, a Wear OS watch, a Windows 11 PC) stay listed with exact steps in each
   platform's report until the owner has them.
+
+## 73. The Blood apps ship as separate apps (2026-12-30)
+
+The owner, asked whether the Blood apps ship as updates of the released apps or beside them: "Separate apps".
+Also: "get this thing production ready on 0.0.27, ready to ship to app/play stores and release binaries".
+
+What follows:
+
+- Each Blood app has identifiers of its own (bundle id, application id, groups, keychain groups, Windows upgrade
+  code, Linux package name, extension ids) and takes nothing from the released app on the same device. Which
+  identifiers, and registering them, is the owner's.
+- A person moves a vault across by what the released app already offers: pairing a new device, a backup, the
+  emergency kit. So these must work between a released app (26.6 to 26.9) and a Blood app, both ways, on the same
+  device and across devices; that replaces "upgrade in place" on the bar. The hard rule stays: whatever a released
+  version wrote (a backup, a share, a pairing message, a synced vault) the Blood app reads, and what the Blood app
+  writes to a released device the released app reads.
+- Both apps may be installed side by side: AutoFill, passkeys, the browser's native host, the URL schemes and
+  file associations must not fight (`otpauth:` is not claimed: decision 42).
