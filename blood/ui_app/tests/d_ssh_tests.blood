@@ -503,6 +503,8 @@ test "the ask, the foot, the settings and the form at every size of the window: 
             let key = app.ssh.Listed { blob: [], name: "a rather long name of a key that somebody gave it, longer than its line", signer: "two", key_id: [1] }
             s.system.ssh.shown = .Some(app.system.Incoming { id: "x", key, what: .Login { user: "a-user-with-a-very-long-name-that-goes-on-and-on-and-on", host: [1, 2, 3] }, from: 2, device: "somebody@a-computer-with-a-long-name", program: "ssh (git)", at: 100, data: [], commitment: [] })
             let w = app.walk.Walk.new(move s, "")
+            // The steps and the words are a Mac's.
+            w.s.words.os = .Mac
             w.resize(size.0, size.1)
             w.draw()
             let out = app.d_agent_tests.cut_off(w)
@@ -533,6 +535,7 @@ test "the ask, the foot, the settings and the form at every size of the window: 
         s.system.ssh.path = "/Users/a-rather-long-name/Library/Application Support/Vulti Blood/ssh-agent.sock"
         s.path = [.Settings, .System { page: .Preferences { section: .Agent } }]
         let w = app.walk.Walk.new(move s, "")
+        w.s.words.os = .Mac
         w.resize(size.0, size.1)
         w.draw()
         let lines = false

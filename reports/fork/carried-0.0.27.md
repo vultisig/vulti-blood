@@ -26,13 +26,24 @@ The first merge differs from upstream's tag in 101 files, 4,324 lines more and 3
 | `android-arm64` for API 31 | abfcd1d6 | **new, kept** | Upstream: 28, where each thread-local is a call |
 | Our expectations in upstream's tests | 3b7956420, f81cf33ec | **changed** | Wire version, two golden hashes, sizes, 94 diagnostic codes |
 
-On the targets' branch, for the session that merges it: our own search for the futex number (in 314947e1e) is to be **dropped** for upstream's 501772e4.
+**The pinned compiler is `vulti/targets-0.0.27` at 0dda65b3:** the list above and the targets (`android-x64`, the CPU as a constant, a directory read on Apple app systems by a public call). What each of those became: `move-0.0.27/targets.md`.
+
+### For the next pin, not in this one
+
+| What | Our commit | Whose |
+|---|---|---|
+| Every Apple processor name has AES and SHA-2. The compiler takes them as a default of `apple-m*` alone, so code for `apple-s4` hashed in software; clang 18 has both for every `apple-` name | cfbef15b, on `vulti/targets-watch` | Upstream's rule: may be offered. No target of the pin names such a processor by default, so nothing of ours is slower for it today |
+| `@scrub` on `arm64_32`. It was refused for want of a "64-bit native stack", a rule written for wasm; the stack's words and the registers there are arm64's. Compiled, never run | 81d797d6, same branch | Ours alone: `@scrub` is our own. Upstream has no such target |
+| A process clock on Windows, so that an idle pool sleeps (below) | not made yet | Upstream's |
+
 
 No cryptographic primitive, format, nonce, parameter or random generation of ours was changed by the merge.
 
 ## Faults of upstream's 0.0.27 that we meet
 
 - **`std.os.write_all` in a layer is refused for Windows** unless `Stdio` and `Tty` are held; 0.0.23 and our 0.0.25 accept it. Upstream's: its own compiler refuses the same program, and we change nothing in the parts that decide it. Not mended in the fork. In our code: `std.sys.Fs.write_all`, which needs `Fs` alone. Draft: `upstream-issues-0.0.23/19-windows-write-all-reach.md`.
+
+- **An idle program on Windows is woken about 6 times a second by the pool's own monitor thread** while something that holds a place in the pool sits in a C call the runtime is not told of (a window's message wait). The monitor's sleep grows from 0.46 to 5 s when the process uses no CPU time, and `std.rt.proc_cpu_ns` is 0 on Windows, so it never grows. The Windows session counted 28 to 36 in 5 s on real x64 and arm64. On Linux, one job in `usleep`: 2 in 5 s, and 32 with that clock made to answer 0. Upstream's development branch of 30 December (5bf70f89) has the same line. Not mended in the fork yet; a draft is to be written.
 
 ## No wipe is lost
 

@@ -87,6 +87,8 @@ test "every row of cards, codes, files, notes and health is reached by what is o
         assert app.device.Disk.write("picture/plain", [0xFF, 0xD8, 1, 0xFF, 0xD9])
         let missing: Vec<str> = []
         for (row, way, want) in WAYS {
+            // Quick Look is a Mac's: elsewhere the page of a file that is no picture has no Open.
+            if row == "101" && w.s.words.os.desktop() { continue }
             // As a person starts anew; the way itself is pressed.
             for _ in 0..3 { w.send(.Cancel) }
             w.s.items.folder = ""

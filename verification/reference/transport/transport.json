@@ -6,7 +6,7 @@
       "local": "ef8413374b4f87ff1a361250a9e7c945c80374fbc5a94709609abf99b9bc58bf"
     },
     "iroh/node/node.blood": {
-      "local": "e4460beaed715b07d00a36ad1df0889abf0fe42af0ca439796c04544bbb4612c"
+      "local": "8d4382de95baf306e02b118d6add2974210368798d84fdcfa285a9e79151efa0"
     },
     "iroh/quic/congestion.blood": {
       "local": "aa859361620f0f1a8588cec0cfa7a1f345fb8f91ccb60b463cce285cdbda909c",
@@ -81,7 +81,7 @@
       "local": "c83553b23905a48a8556dce57c6f901a157326315571f0c589d9a11217156c36"
     },
     "tcaddr/tcaddr.blood": {
-      "local": "3adf1df78445357444152b06ce6cc64e2d488a74aabba6c5570fa4edf86f9724"
+      "local": "bd5b544fefc364ce08abe330d9365eb0ca5227f932cc9833e3d9728e35f05f15"
     },
     "tls/der.blood": {
       "local": "fa1c009c3a4f59b884dab1c1b0cb9350619e2ec098b9746bd56d5b2c67524015",

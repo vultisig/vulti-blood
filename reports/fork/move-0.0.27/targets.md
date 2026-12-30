@@ -213,37 +213,40 @@ Wine 9.0 of Ubuntu stops with "free(): invalid pointer" when `/run/user/<uid>` i
 
 ## The watch: `arm64_32` and `armeabi-v7a`
 
-Branch **`vulti/targets-watch`** of `vultisig/blood`, new, on 0dda65b3; **not** part of the pinned compiler. Head 847194a4a9a57d9d8c3d22dcb451e3e4673b22d9, one commit. It is for the next pin or for a watch compiler of its own; my proposal is below.
+Branch **`vulti/targets-watch`** of `vultisig/blood`, new, on 0dda65b3; **not** part of the pinned compiler. Head a82b9a6309ca673f2cbd8c9c176294fd4935f378, five commits (847194a4a: the target; 7d3aa027c: the system's calls; cfbef15ba: the processor's AES and SHA-2; 81d797d6d: `@scrub`; a82b9a630: no crash trace). It is for the next pin or for a watch compiler of its own, by the rule at the end.
 
 ### What 0dda65b3 does for them: nothing
 
 `arm64_32` is refused by name ("Apple app slices are arm64 LP64 only"), `armv7k` and `armv7` are no processor the compiler knows. Upstream 0.0.27 has nothing towards either: its only 32-bit targets are the two wasm32 ones, which is why pointer width is already a fact of a target and Blood's own code (layouts, strings, the allocator) is written for both widths.
 
-### `arm64_32`: the first step is done
+### `arm64_32`: the target is there and the system's calls are C's
 
 `watchos-arm64_32`, `arm64_32-apple-watchos10.4`, CPU `apple-s4`: the 20th machine profile. It keeps the A64 processor and differs by pointer width; a new C convention, `Aapcs64Ilp32`, makes lengths and sizes cross to C as 32 bits.
 
 - **The core's IR for it: 188 pieces, and clang 18 makes an `arm64_32` Mach-O object of all 188** (9,241,236 bytes; for `watchos-arm64` 9,284,816). Before the new C convention 72 of the 188 failed, all on one fault: an entry's length parameter was declared 64 bits wide and read as 32.
 - The 5 test files that count targets pass again (3, 7 and 14 tests; in the other two only upstream's clang-23 tests fail, as on 0dda65b3).
+- **The calls to the system (step 1 below) are done.** In the core's IR for it, every C function is now declared as C declares it for `arm64_32`: a pointer where std holds an address in 64 bits, 32 bits for `size_t` and `long`. 17 functions changed (`mmap`, `munmap`, `mprotect`, `madvise`, `dlopen`, `dlsym`, `dlerror`, `pthread_self`, `pthread_setspecific`, `pthread_attr_setstacksize` and `setguardsize`, `sysconf`, `sysctl`, `sysctlbyname`, the `os_sync_*`), by the rule that was there for the C memory calls. The only 64-bit words left toward C are C's own (`off_t`, `uint64_t`, `long long`). 188 of 188 pieces still compile. Read against C's prototypes by me, **not yet against clang's IR with Apple's headers: that is the first Mac sitting.**
+- **The other targets do not move.** With the compiler of the first commit the core comes out byte for byte as with the pinned one for every other target: the six libraries (`linux-x64` `3c6dd0adde16db99`, `linux-arm64` `4f4b3a9cbc8b7ddd`, `android-arm64` `4c430d8e53ee0e55`, `android-x64` `b334a87c206cd99e`, `windows-x64` `815156cbeb28af68`, `windows-arm64` `5baf441ad3c6db79`), and IR and objects of the four Apple targets and of both wasm32 ones. With the compiler of the third commit (cfbef15ba) the same again, all twelve; with the second's, the six libraries (its Apple and wasm32 parts were not waited for). **For the head the whole comparison is running as this is written; until it is in, the rule is shown up to the third commit.**
+- Tests: the files that count targets or pin the runtime's C declarations pass (two expectations moved: the list of declarations that differ on 32 bits, and its fingerprint); in the others only upstream's clang-23 tests fail, the same ones as on 0dda65b3.
 - **Nothing was linked and nothing has run.** A watch of that kind is the only place it can run: the simulator is arm64.
 
 What is left, in the order I would do it. Days are of one session; "Mac" means it cannot be decided here.
 
 | | What | Size | Where |
 |---|---|---|---|
-| 1 | **The runtime's own C declarations.** Seven are still written for 64 bits: `mmap`, `munmap`, `dlsym`, `dlerror`, `pthread_setspecific` and the three `os_sync_*`. All their arguments travel in registers, so they are wrong on paper and most likely right in effect; a pointer that comes back in a 64-bit register is the one to check. The memory calls (`malloc`, `posix_memalign`, `memcmp`, `memchr`, `getentropy`, `write`) are already 32-bit, by the rule made for wasm | 1 day | here, read against clang's IR for the same C |
-| 2 | **The processor in the code.** The link flag says `apple-s4`; the functions' own attribute still says `apple-a12`, as for every Apple app target. No dot product or SHA-3 is in the core's IR for it, but the lists that choose them name the LP64 rows | half a day | here |
+| 1 | **The runtime's own C declarations. DONE** (7d3aa027c), 17 functions; to be confirmed by the first Mac sitting | done | here; then the Mac |
+| 2 | **The processor in the code. DONE** (cfbef15ba). `apple-a12` in the functions' attribute is right: it is LLVM's own name for `apple-s4`. But the compiler took AES and SHA-2 as a default of `apple-m*` alone, so the watch hashed in software; clang 18 enables both for every `apple-` name. Now the core's objects for `arm64_32` have the SHA-1 and SHA-256 instructions (464 `sha256h`, as the LP64 watch's have), and by their mnemonics no instruction the S4 lacks: no dot product, no SHA-3, no SHA-512. Atomics are the S4's own (`casal`, `ldaddal`) | done | here |
 | 3 | **The link on a Mac:** `libtool`, `lipo -info`, `otool -hv` (it must say `ARM64_32`), then into the watch app beside the arm64 slice | half a day | Mac |
 | 4 | **Records of std that the system fills:** `timespec` for `clock_gettime` (whether `time_t` is 32 or 64 bits there), `stat`, `dirent`, the thread types. The watch's library calls 15 C functions (the watch session's list); of those only the clock and the thread key carry a record | 1 to 2 days | Mac: `sizeof` and `offsetof` by clang with the SDK |
 | 5 | **The wait:** `os_sync_wait_on_address` is there from watchOS 10.4 as far as I know, which is why the floor is 10.4. To be read in the SDK | an hour | Mac |
-| 6 | **The trap path:** `_setjmp` and `_longjmp`, the buffer's size, and the wipe at a trap, whose two words of the thread block are found by offsets that assume nothing about pointers but were never used with 32-bit ones | 1 day | here to read, the watch to run |
-| 7 | **`@scrub` and the clearing of registers on return to C:** the registers are arm64's, so the arm64 lines serve as they are (the fork session says the same). The frame's wipe counts bytes by pointer width: to read | half a day | here |
-| 8 | **The crash trace:** stubbed for this target; its record layout is arm64's and wrong here | half a day to stub, 3 days to do | here, then the watch |
+| 6 | **The trap path. READ, nothing to change.** The buffer for `_setjmp` is 256 bytes on every Darwin target and the header's is 192 as far as I know (sitting 1 says). The wipe at a trap is emitted for `arm64_32` word for word as for arm64: the thread's block is 64 words of 64 bits on every target, its list's nodes five such words, and an address is made of a word only where it is used | read; the run is the watch's | the watch |
+| 7 | **`@scrub` and the clearing of registers on return to C. DONE as far as it can be here** (81d797d6d). The clearing of registers is in the core's code for `arm64_32` as for arm64: x0 to x17, all of v0 to v7 and of v16 on, the upper halves of v8 to v15; it is called in 670 places. **`@scrub` was refused there** ("needs a 64-bit native stack", a rule written for wasm): it is let through now, since the stack's words and the registers are arm64's. A library of seven `@scrub` functions compiles for it, and a wrapper's machine code is the LP64 watch's step for step, with 32-bit loads of the two stack addresses. The core's own sources use no `@scrub`. **Never run** | done; the run is the watch's | here, then the watch |
+| 8 | **The crash trace. STUBBED** (a82b9a630): `arm64_32` had arm64's offsets for `sigaction`, `stack_t` and `ucontext_t`, which are not its own; it has none now, by the stubs wasm has. A trap inside an entry still comes back as an error (that is `_setjmp`'s work). **What is lost: a fault of the processor, a stack that runs out among them, is no longer turned into a message; the system ends the app as it would any other.** To do it properly: 3 days after sitting 1 gives the offsets | stubbed | here, then the watch |
 | 9 | **A C record by value:** refused now. The watch's 28 entries pass none | 1 to 2 days, when wanted | here, against clang |
 | 10 | **Tasks and preemption:** they must compile (they do) and need not be right: no thread starts in a whole phone-and-watch talk | later | |
 | 11 | **The proof:** the watch session's cases on the owner's watch; Blood's 32-bit pointer code by itself can be tried before, by the core's cases on wasm32 (the watch session offered) | the watch session's | watch |
 
-**About a week of work here and two or three sittings at a Mac, then the watch.** The first Mac sitting (3, 4, 5) decides whether a week is right.
+**Of the work here, steps 1, 2, 6, 7 and 8 are done or read (30 December); what is left here waits for the Mac:** the records of step 4, the crash trace proper, and whatever sittings 1 and 2 show. Then the watch.
 
 ### `armeabi-v7a` (Wear OS watches with a 32-bit processor): not begun
 
@@ -251,10 +254,92 @@ A different case, and a larger one: another instruction set, not only another po
 
 - What exists is the owner's patch (`reports/fork/armv7/work-in-progress.patch` on `vulti-wip/targets`, 47 files), with nine faults listed in `../armv7.md`, five of them mended in the source. **It applies to `vulti/targets` on 0.0.25 and not to 0.0.27** (15 places, most where upstream's `TargetSpec` replaced what it edits). No program was ever made with it.
 - To bring it to 0.0.27: a new `TargetArch` (every list of processors in the compiler must state it: dozens of places), the target and its table rows as `android-x64` got them, ARM's rule for records, 64-bit numbers through `syscall()` (two registers each), 64-bit atomics, the float rule named to clang (`softfp`, VFPv3-D16), the wipes (`@scrub` and the clearing of registers have no ARM lines: r0 to r3, r12 and the vector registers, written by hand, as the fork session notes). It can run here under qemu from the first day, which `arm64_32` cannot.
-- **Two to three weeks, a guess.** Whether it is wanted depends on whether the watches meant run a 32-bit system; the Wear session knows its watch.
+- **Two to three weeks, a guess.** **It is wanted** (the Wear session, 30 December): the released watch app ships `arm64-v8a` and `armeabi-v7a`, because many watches with a 64-bit processor run a 32-bit Wear OS and take `armeabi-v7a` alone. It blocks no arm64 watch. By the coordinator's word it stays not begun until a watch that people own is known to need it; `adb shell getprop ro.product.cpu.abilist` on the owner's watch says which kind that is.
 
-### Proposal
+### The rule (accepted by the coordinator)
 
-1. `arm64_32` first, on `vulti/targets-watch`, since the owner's watch needs it and a week is in sight. Its changes touch 19 files and add one row beside each LP64 one; for the other targets the compiler's output should not move, **which is to be shown by building the core for them with both compilers and comparing bytes** before it is merged anywhere.
-2. If that comparison holds, it goes into the next pin as one commit: one compiler stays one. If it does not, the watch gets a compiler of its own for the watch's library alone, pinned beside the first.
-3. `armeabi-v7a` after it, as a branch of its own over `vulti/targets-watch`, when the Wear session says its watch needs it.
+1. `arm64_32` goes into the next pin as one commit **only if every other target's core is byte-identical with and without it**; else the watch gets a compiler of its own for the watch's library, pinned beside the first. So far it is identical (above).
+2. `armeabi-v7a` after it, as a branch of its own over `vulti/targets-watch`.
+
+### Three sittings at a Mac, for the iOS queue
+
+Each stands alone. `B` is a checkout of `vultisig/blood` at `vulti/targets-watch` a82b9a6309ca673f2cbd8c9c176294fd4935f378, `V` this repository.
+
+**Sitting 1: what C says for `arm64_32` (15 minutes, no Blood needed).** Nothing runs; clang writes the facts into IR.
+
+```sh
+mkdir -p /tmp/a32 && cd /tmp/a32      # facts.c: the file below
+xcrun --sdk watchos clang -target arm64_32-apple-watchos10.4 -S -emit-llvm -O1 facts.c -o facts.ll
+xcrun --sdk watchos clang --version; xcrun --sdk watchos --show-sdk-version
+grep -rn -B2 -A6 'os_sync_wait_on_address(' "$(xcrun --sdk watchos --show-sdk-path)/usr/include/os/os_sync_wait_on_address.h" | head -40
+```
+
+Send back: `facts.ll` whole, the two version lines, and the header lines (they say from which watchOS the wait exists: our floor of 10.4 rests on it). If `facts.c` does not compile, the error and which line: a header that is not on watchOS is an answer too.
+
+```c
+#include <stddef.h>
+#include <stdint.h>
+#include <time.h>
+#include <setjmp.h>
+#include <signal.h>
+#include <pthread.h>
+#include <dirent.h>
+#include <dlfcn.h>
+#include <unistd.h>
+#include <sys/stat.h>
+#include <sys/mman.h>
+#include <sys/sysctl.h>
+#include <sys/random.h>
+#include <sys/resource.h>
+#include <os/os_sync_wait_on_address.h>
+#define SZ(n, t) int sz_##n = sizeof(t); int al_##n = _Alignof(t);
+#define OFF(n, t, f) int off_##n = offsetof(t, f);
+SZ(long, long) SZ(size_t, size_t) SZ(ptr, void *) SZ(time_t, time_t) SZ(off_t, off_t)
+SZ(timespec, struct timespec) OFF(timespec_nsec, struct timespec, tv_nsec)
+SZ(jmp_buf, jmp_buf) SZ(sigjmp_buf, sigjmp_buf)
+SZ(pthread_t, pthread_t) SZ(pthread_key_t, pthread_key_t) SZ(pthread_attr_t, pthread_attr_t)
+SZ(stat, struct stat) OFF(stat_mode, struct stat, st_mode) OFF(stat_size, struct stat, st_size) OFF(stat_mtim, struct stat, st_mtimespec) OFF(stat_ino, struct stat, st_ino)
+SZ(dirent, struct dirent) OFF(dirent_reclen, struct dirent, d_reclen) OFF(dirent_type, struct dirent, d_type) OFF(dirent_name, struct dirent, d_name)
+SZ(sigaction, struct sigaction) OFF(sigaction_mask, struct sigaction, sa_mask) OFF(sigaction_flags, struct sigaction, sa_flags)
+SZ(stack_t, stack_t) OFF(stack_size, stack_t, ss_size) OFF(stack_flags, stack_t, ss_flags)
+SZ(sigset_t, sigset_t) SZ(rlimit, struct rlimit)
+void *rtld_default = RTLD_DEFAULT;
+extern jmp_buf jb;
+/* One call of each C function the watch's library uses: the IR shows how clang declares it. */
+void *calls(void *p, size_t n, pthread_key_t k, uint64_t v, struct timespec *ts, int *sl) {
+    void *m = mmap(p, n, PROT_READ, MAP_PRIVATE | MAP_ANON, -1, 0);
+    munmap(m, n); mprotect(m, n, PROT_NONE); madvise(m, n, MADV_FREE);
+    getentropy(p, n); clock_gettime(CLOCK_MONOTONIC, ts);
+    pthread_key_create(&k, 0); pthread_setspecific(k, p);
+    os_sync_wait_on_address(p, v, 4, OS_SYNC_WAIT_ON_ADDRESS_NONE);
+    os_sync_wait_on_address_with_timeout(p, v, 4, OS_SYNC_WAIT_ON_ADDRESS_NONE, OS_CLOCK_MACH_ABSOLUTE_TIME, v);
+    os_sync_wake_by_address_any(p, 4, OS_SYNC_WAKE_BY_ADDRESS_NONE);
+    os_sync_wake_by_address_all(p, 4, OS_SYNC_WAKE_BY_ADDRESS_NONE);
+    size_t len = sizeof(int); sysctlbyname("hw.ncpu", sl, &len, 0, 0);
+    pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setstacksize(&a, n);
+    if (_setjmp(jb)) return (void *)dlerror();
+    return (char *)dlsym(RTLD_DEFAULT, "x") + sysconf(_SC_PAGESIZE) + (size_t)pthread_self();
+}
+```
+
+This file was written on Linux and **never compiled against Apple's headers.**
+
+**Sitting 2: the library linked (about 40 minutes, most of it building).**
+
+```sh
+git -C B fetch origin vulti/targets-watch && git -C B checkout a82b9a6309ca673f2cbd8c9c176294fd4935f378
+unset BLOOD_STD_STORE BLOOD_DB BLOOD_LTO BLOOD_CC BLOOD_CPU; export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
+(cd B && BLOOD_CACHE_DIR=/tmp/a32/cache-seed <upstream's blood 0.0.27> build --dev blood.drive.main -o /tmp/a32/bin/blood)
+(cd B && BLOOD_CACHE_DIR=/tmp/a32/cache /tmp/a32/bin/blood build --std-store /tmp/a32/std-store)
+export PATH=/tmp/a32/bin:$PATH BLOOD_STD_STORE=/tmp/a32/std-store BLOOD_CACHE_DIR=/tmp/a32/cache VB_BLOOD=0.0.27
+cd V && sh mac/blood-ffi/build.sh --target watchos-arm64_32 -o /tmp/a32/lib 2>&1 | tail -5
+lipo -info /tmp/a32/lib/libvulti_blood.a; ls -l /tmp/a32/lib/libvulti_blood.a
+mkdir /tmp/a32/x && cd /tmp/a32/x && ar x ../lib/libvulti_blood.a && otool -hv "$(ls | head -1)" | tail -2
+nm -u ../lib/libvulti_blood.a | sort -u > ../undefined.txt; wc -l ../undefined.txt
+printf 'int main(void){return 0;}\n' > m.c
+xcrun --sdk watchos clang -target arm64_32-apple-watchos10.4 m.c -Wl,-force_load,../lib/libvulti_blood.a -o ../linked 2>&1 | tail -20
+```
+
+Send back: the `build.sh` lines, `lipo` (it must say `arm64_32`), `otool` (`ARM64_32`), `undefined.txt`, and what the link says. If a step stops, its last 30 lines. This is a `--dev` compiler for a first look, not the pinned recipe: nothing built with it is for release.
+
+**Sitting 3: on the owner's watch.** Only after 1 and 2 are read here and what they show is mended. The watch session's own procedure (`reports/production/watch-apple.md` on `vulti-wip/watch-26.9`) with the library of sitting 2 in the watch app's `arm64_32` slice: its recorded calls against the Rust's answers, a deliberate trap through an entry (the app must go on, the error must come back), and the watch session's stack and memory searches. Send back: the counts, and for anything wrong the entry's name and the first differing bytes.

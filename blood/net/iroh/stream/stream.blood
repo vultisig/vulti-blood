@@ -28,11 +28,17 @@ pub fn Binding.failed(x: Binding) -> Step needs { std.sys.Clock } {
     .Failed
 }
 
+/// The other side wants no more of what we write (STOP_SENDING). It may go on speaking, and the app reads on; only its writes fail, as with iroh.
+fn Binding.unwanted(x: Binding) -> Step needs { std.sys.Clock } {
+    x.pump.sever(x.id)
+    .Blocked
+}
+
 /// A short write leaves the suffix charged to this stream. Retry until
 /// zero progress, then wait for a Writable event on this same stream.
 pub fn Binding.send(x: Binding, mut c: bquic.Connection, batch: iroh_node.Dispatch) -> Step needs { std.sys.Clock } {
     if x.finished || batch.ticket() != x.id || !x.pump.current(batch) { return .Stale }
-    let sent = c.write(x.stream, batch.data) catch { _ => return x.failed() }
+    let sent = c.write(x.stream, batch.data) catch { bquic.StreamStopped { .. } => return x.unwanted(), _ => return x.failed() }
     if sent > batch.data.len() { return x.failed() }
     if !x.pump.complete(batch, sent) { return .Stale }
     if sent == 0 { .Blocked } else { .Progress }
@@ -40,7 +46,7 @@ pub fn Binding.send(x: Binding, mut c: bquic.Connection, batch: iroh_node.Dispat
 
 pub fn Binding.writable(x: Binding, mut c: bquic.Connection) -> Step needs { std.sys.Clock } {
     if x.finished || !x.id.ready() { return .Stale }
-    let room = c.writable(x.stream) catch { _ => return x.failed() }
+    let room = c.writable(x.stream) catch { bquic.StreamStopped { .. } => return x.unwanted(), _ => return x.failed() }
     if room == 0 { return .Blocked }
     if x.pump.writable(x.id) { .Progress } else { .Stale }
 }

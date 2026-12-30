@@ -124,7 +124,7 @@ priv fn mask_from(mut out: std.bytes.Bytes, start: u64, mask: [u8; 4]) {
 }
 
 /// The masks of the frames we send, which nobody may be able to foretell (section 5.3): ChaCha20's stream.
-priv struct Masks { priv key: [u8; 32], priv block: [u8; 64] = [0; 64], priv used: u64 = 64, priv count: u64 = 0 }
+priv struct Masks { priv key: [u8; 32], priv block: [u8; 64] = [0; 64], priv used: u64 = 64, priv count: u64 = 0, priv bare: bool = false }
 
 priv fn next_mask(mut m: Masks) -> [u8; 4] {
     if m.used == 64 {
