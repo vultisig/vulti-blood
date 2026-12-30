@@ -72,6 +72,14 @@ test "toolbar placement reserves Mac window buttons only on desktop" {
 test "toolbar uses the red palette and the target system's dark row colors" {
     let light = app.look.ink(false)
     let dark = app.look.ink(true)
+    let day = app.look.encoded_rgb(light.surface)
+    let night = app.look.encoded_rgb(dark.surface)
+    assert std.f32.abs(day.0 * 255.0 - 254.0) < 0.5
+    assert std.f32.abs(day.1 * 255.0 - 245.0) < 0.5
+    assert std.f32.abs(day.2 * 255.0 - 246.0) < 0.5
+    assert std.f32.abs(night.0 * 255.0 - 18.0) < 0.5
+    assert std.f32.abs(night.1 * 255.0 - 8.0) < 0.5
+    assert std.f32.abs(night.2 * 255.0 - 9.0) < 0.5
     assert light.primary == ui.Color.from_rgb(0xB3122A, 1.0)
     assert dark.primary == ui.Color.from_rgb(0xFF4A55, 1.0)
     assert light.error == ui.Color.from_rgb(0x8B1D8F, 1.0)

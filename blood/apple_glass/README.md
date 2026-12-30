@@ -118,3 +118,11 @@ both appearances, Reduce Transparency, keyboard show and hide, rotation
 and navigation to Settings and back on the device. The focused outline
 and Clear should track the capsule. Check that the dock and status row
 meet without an extra stripe, and that neither remains on a detail page.
+
+## iOS toolbar background
+
+Blood supplies the surface color for a plain UIKit view under the top
+controls. The same theme drives Metal and UIKit on the next live frame.
+Switching themes removes the previous backing and reinserts its controls.
+A missing tint keeps the opaque Blood toolbar. Check appearance changes
+with the list and detail visible and after resuming from the background.

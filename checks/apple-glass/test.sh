@@ -32,7 +32,7 @@ ui="$here/../../blood/ui_app"
 } > api.blood
 {
     cat "$here/slots_tests.blood"
-    sed -n '/^fn attached(/,/^}/p; /^fn clear(/,/^}/p; /^fn reuse(/,/^}/p' "$here/../../blood/apple_glass/views.blood" |
+    sed -n '/^fn attached(/,/^}/p; /^fn clear(/,/^}/p; /^fn base_key(/,/^}/p; /^fn reuse(/,/^}/p' "$here/../../blood/apple_glass/views.blood" |
         sed 's/{ Kit, objc.Runtime }/{ Kit }/g; s/objc.Runtime\./Kit./g; s/objc.ObjcSel/str/g; s/(c"/("/g'
 } > slots_tests.blood
 blood test

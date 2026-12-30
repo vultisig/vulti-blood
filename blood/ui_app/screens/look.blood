@@ -91,7 +91,10 @@ pub fn dock(c: Ink) -> ui.Color { mixed(c.box, c.bar, 0.56) }
 
 // UIKit's colorWithRed:green:blue:alpha: takes encoded sRGB.
 pub fn dock_srgb(c: Ink) -> (f32, f32, f32) {
-    let d = dock(c)
+    encoded_rgb(dock(c))
+}
+
+pub fn encoded_rgb(d: ui.Color) -> (f32, f32, f32) {
     (coded(d.r), coded(d.g), coded(d.b))
 }
 

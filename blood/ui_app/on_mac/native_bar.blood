@@ -65,5 +65,9 @@ fn native_bar(s: App, mut v: ui.View<Msg>, phone: bool, edge: ui.Insets) -> bool
             bar = apple_glass.page(edge.left, y, s.w, s.tall, s.bar_left(), pair.0, pair.1)
         }
     }
-    provide { apple_glass.Kit, objc.Runtime } { apple_glass.sync(phone, bar) }
+    let tint = Option<apple_glass.Tint>.None
+    if phone && bar.is_some() {
+        tint = .Some(apple_glass.Tint { dark: s.dark, rgb: app.look.encoded_rgb(app.look.ink(s.dark).surface) })
+    }
+    provide { apple_glass.Kit, objc.Runtime } { apple_glass.sync(phone, bar, tint) }
 }

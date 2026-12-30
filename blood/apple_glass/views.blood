@@ -152,7 +152,7 @@ fn phone_shape(v: Object, h: f32) -> bool needs { Kit, objc.Runtime } {
 fn create(phone: bool, base: bool) -> Option<Object> needs { Kit, objc.Runtime } {
     if !phone { return mac_material() }
     if base {
-        let .Some(view) = objc.Runtime.get_class(c"VultiBarSurface") else { return .None }
+        let .Some(view) = objc.Runtime.get_class(c"UIView") else { return .None }
         return Kit.make(view)
     }
     let .Some(view) = objc.Runtime.get_class(c"UIVisualEffectView") else { return .None }
@@ -198,19 +198,19 @@ fn fit_again(v: Object, phone: bool, base: bool, move frame: objc.CgRect) -> boo
     !reshape || phone_shape(v, h.to_f32())
 }
 
-fn place(metal: Object, parent: Object, key: objc.ObjcSel, phone: bool, base: bool, x: f32, y: f32, w: f32, h: f32, dock: Option<Dock> = .None) -> bool needs { Kit, objc.Runtime } {
+fn place(metal: Object, parent: Object, key: objc.ObjcSel, phone: bool, base: bool, x: f32, y: f32, w: f32, h: f32, rgb: Option<(f32, f32, f32)> = .None, lower: bool = false) -> bool needs { Kit, objc.Runtime } {
     if w <= 0.0 { clear(metal, key); return true }
     let frame = objc.CgRect.new(x.to_f64(), y.to_f64(), w.to_f64(), h.to_f64())
-    if reuse(metal, parent, key, base, dock.is_some()) is .Some(old) {
+    if reuse(metal, parent, key, base, lower) is .Some(old) {
         return fit_again(old, phone, base, frame)
     }
     let .Some(v) = create(phone, base) else { return false }
     Kit.frame(v, frame)
     if phone {
         Kit.input(v, false)
-        if dock is .Some(d) {
+        if rgb is .Some(c) {
             let .Some(cls) = objc.Runtime.get_class(c"UIColor") else { Kit.release(v); return false }
-            let .Some(color) = Kit.rgb(cls, d.rgb.0.to_f64(), d.rgb.1.to_f64(), d.rgb.2.to_f64(), 1.0) else { Kit.release(v); return false }
+            let .Some(color) = Kit.rgb(cls, c.0.to_f64(), c.1.to_f64(), c.2.to_f64(), 1.0) else { Kit.release(v); return false }
             Kit.paint(v, color)
         }
         if !base && !phone_shape(v, h) { Kit.release(v); return false }
@@ -256,7 +256,7 @@ fn place_search(m: Object, p: Object, key: objc.ObjcSel, phone: bool, b: Bar, y:
         if b.dock is .Some(d) {
             clear(m, if d.dark { light } else { dark })
             let base = if d.dark { dark } else { light }
-            if !place(m, p, base, true, true, b.left, d.top, b.width, d.height, b.dock) { return false }
+            if !place(m, p, base, true, true, b.left, d.top, b.width, d.height, .Some(d.rgb), true) { return false }
         } else {
             clear(m, dark)
             clear(m, light)
@@ -266,19 +266,39 @@ fn place_search(m: Object, p: Object, key: objc.ObjcSel, phone: bool, b: Bar, y:
     place(m, p, key, phone, false, x, top, wide, high)
 }
 
-pub fn sync(phone: bool, bar: Option<Bar>) -> bool needs { Kit, objc.Runtime } {
+// Match the appearance of this Metal frame, including an in-app override.
+// The two association keys let a stable theme reuse its UIView and UIColor.
+@derive(Copy)
+pub struct Tint {
+    pub dark: bool
+    pub rgb: (f32, f32, f32)
+}
+
+fn base_key(m: Object, dark: bool) -> objc.ObjcSel needs { Kit, objc.Runtime } {
+    let day = objc.Runtime.sel_register(c"vultiGlassBase")
+    let night = objc.Runtime.sel_register(c"vultiGlassBaseDark")
+    clear(m, if dark { day } else { night })
+    if dark { night } else { day }
+}
+
+fn place_base(m: Object, p: Object, b: Bar, tint: Option<Tint>) -> bool needs { Kit, objc.Runtime } {
+    let .Some(t) = tint else { return false }
+    let key = base_key(m, t.dark)
+    place(m, p, key, true, true, b.left, b.top, b.width, 52.0, .Some(t.rgb))
+}
+
+pub fn sync(phone: bool, bar: Option<Bar>, tint: Option<Tint> = .None) -> bool needs { Kit, objc.Runtime } {
     let .Some(m) = surface(phone) else { return false }
     // A background worker wake can tick while the surface is covered.
     // BloodView forces a fresh layout on return. Leave UIKit untouched until then.
     if phone && Kit.away(m) { return false }
-    let base = objc.Runtime.sel_register(c"vultiGlassBase")
     let lock = objc.Runtime.sel_register(c"vultiGlassLock")
     let tools = objc.Runtime.sel_register(c"vultiGlassTools")
     let search = objc.Runtime.sel_register(c"vultiGlassSearch")
     if Kit.parent(m) is .Some(p) { if bar is .Some(b) && (phone || mac_transparency()) {
         let face = if phone && b.phone_list { 44.0f32 } else { 36.0 }
         let y = if phone && b.phone_list { b.top } else if phone || Kit.flipped(p) { b.top + 8.0 } else { b.height - b.top - 44.0 }
-        if (!phone || place(m, p, base, true, true, b.left, b.top, b.width, 52.0)) &&
+        if (!phone || place_base(m, p, b, tint)) &&
             place(m, p, lock, phone, false, b.left + b.lock_x, y, b.lock_w, face) &&
             place(m, p, tools, phone, false, b.left + b.tools_x, y, b.tools_w, face) &&
             place_search(m, p, search, phone, b, y) {
@@ -292,6 +312,9 @@ pub fn sync(phone: bool, bar: Option<Bar>) -> bool needs { Kit, objc.Runtime } {
     }
     clear(m, tools)
     clear(m, lock)
-    clear(m, base)
+    if phone {
+        clear(m, objc.Runtime.sel_register(c"vultiGlassBase"))
+        clear(m, objc.Runtime.sel_register(c"vultiGlassBaseDark"))
+    }
     false
 }

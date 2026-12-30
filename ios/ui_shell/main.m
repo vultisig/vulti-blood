@@ -15,21 +15,6 @@ enum { Dark = 1, Light = 2, Foreground = 5, CameraLeft = 6, CameraRight = 7, Set
 
 static NSString *const Name = @"Vulti Blood Screens";     // blood/ui_app/core/own_name.blood; build.sh refuses another
 
-// Match app.look.ink().surface under UIKit glass, including appearance changes.
-@interface VultiBarSurface : UIView
-@end
-@implementation VultiBarSurface
-- (instancetype)initWithFrame:(CGRect)frame {
-    if ((self = [super initWithFrame:frame])) {
-        self.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *tc) {
-            unsigned hex = tc.userInterfaceStyle == UIUserInterfaceStyleDark ? 0x120809 : 0xFEF5F6;
-            return [UIColor colorWithRed:(hex >> 16) / 255.0 green:((hex >> 8) & 255) / 255.0 blue:(hex & 255) / 255.0 alpha:1];
-        }];
-    }
-    return self;
-}
-@end
-
 // The preview is above Metal. Place the two scanner controls above it too,
 // and keep their actions in Blood so every scan flow uses the same cleanup.
 #import <objc/runtime.h>
