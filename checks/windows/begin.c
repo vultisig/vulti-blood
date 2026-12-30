@@ -31,6 +31,13 @@ static void each(HANDLE job, const char *say) {
         if (!*(ULONG *)q) break; }
     if (say) fprintf(stderr, "\n");
 }
+// Each window of the job's that Windows calls visible: where it is, whether it is cloaked (kept from the screen till it is drawn), and whose window lies over its middle.
+static BOOL CALLBACK window(HWND h, LPARAM job) {
+    DWORD id = 0, cloaked = 0; BOOL in = FALSE; GetWindowThreadProcessId(h, &id); HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, id); if (p) { IsProcessInJob(p, (HANDLE)job, &in); CloseHandle(p); } if (!in || !IsWindowVisible(h)) return TRUE;
+    typedef HRESULT (WINAPI *Dwm)(HWND, DWORD, void *, DWORD); static Dwm dwm; if (!dwm) dwm = (Dwm)(void *)GetProcAddress(LoadLibraryW(L"dwmapi.dll"), "DwmGetWindowAttribute"); if (dwm) dwm(h, 14, &cloaked, sizeof cloaked);
+    RECT r; GetWindowRect(h, &r); POINT m = { (r.left + r.right) / 2, (r.top + r.bottom) / 2 }; HWND over = GetAncestor(WindowFromPoint(m), GA_ROOT); char mine[64] = "", its[64] = ""; GetClassNameA(h, mine, 64); if (over) GetClassNameA(over, its, 64);
+    fprintf(stderr, "window %s, %ld,%ld to %ld,%ld, cloaked %lu, %s\n", mine, r.left, r.top, r.right, r.bottom, cloaked, over == h ? "on top" : its); return TRUE;
+}
 int main(int n, char **a) {
     if (n != 3) return 2;
     int r = -1, g = 0, b = 0; if (strcmp(a[1], "red")) sscanf(a[1], "%d,%d,%d", &r, &g, &b);
@@ -48,6 +55,7 @@ int main(int n, char **a) {
         if (k > 100) { shown = t - t0; break; }
         Sleep(5);
     }
+    EnumWindows(window, (LPARAM)job);
     if (shown < 0) {   // what is on the screen instead: the colours that are seen most
         static struct { unsigned c; int n; } all[4096]; int m = 0; for (int y = 0; y < h; y += 4) for (int x = 0; x < w; x += 4) { unsigned c = ((unsigned *)bits)[(size_t)y * w + x] & 0xFFFFFF; int j = 0; while (j < m && all[j].c != c) j++; if (j == m) { if (m == 4096) continue; all[m++].c = c; } all[j].n++; }
         for (int k = 0; k < 14; k++) { int b = 0; for (int j = 1; j < m; j++) if (all[j].n > all[b].n) b = j; if (m) { fprintf(stderr, "%06x %d; ", all[b].c, all[b].n); all[b].n = 0; } } fprintf(stderr, "of %d colours\n", m);
