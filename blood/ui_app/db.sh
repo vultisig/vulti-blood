@@ -9,7 +9,7 @@
 #   So the path is part of the store's name here, and no script names a store by itself. At its own path, in a root made anew, a changed source,
 #   a changed toolkit and a deleted file each give what an empty cache gives, byte for byte.
 #   The name is for people: what the workspace is (push-app, push-mac, fill-stand, next, walks, slow-app ...). Under the compiler's own hash: another compiler, another store. In the machine's scratch (VB_DB, by default
-#   ~/.cache/vulti-blood-db), never in a checkout. A store nothing has used for VB_DB_DAYS (7) days goes. VB_DB=off: no store is named, as before.
+#   ~/.cache/vulti-blood-db), never in a checkout. A store nothing has used for VB_DB_DAYS (7) days goes, and one over VB_DB_GB (8) begins again. VB_DB=off: no store is named, as before.
 # NEVER for building the compiler we pin: that wants an empty cache and store.
 set -eu
 name=${1:?the name}; ws=${2:?the workspace}
@@ -18,6 +18,8 @@ root=${VB_DB:-$HOME/.cache/vulti-blood-db}
 sum=$(sha256sum < "$(command -v blood)" | cut -c1-16)
 # The path as Blood sees it: the folder is there when a build is.
 mkdir -p "$ws"; name=$name-$(cd "$ws" && pwd -P | sha256sum | cut -c1-12)
+# A store grows with every state of the sources it has seen (the app's: 3 GB after two runs, 4.3 GB after seven): over VB_DB_GB (8) it begins again.
+if [ -d "$root/$sum/$name" ] && [ "$(du -sm "$root/$sum/$name" | cut -f1)" -gt $((${VB_DB_GB:-8} * 1024)) ]; then rm -rf "$root/$sum/$name"; fi
 mkdir -p "$root/$sum/$name"; touch "$root/$sum/$name"
 find "$root" -mindepth 2 -maxdepth 2 -type d -mtime +"${VB_DB_DAYS:-7}" -exec rm -rf {} + 2> /dev/null || :
 find "$root" -mindepth 1 -maxdepth 1 -type d -empty -delete 2> /dev/null || :
