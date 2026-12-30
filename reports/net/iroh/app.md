@@ -1,6 +1,6 @@
 # iroh behind the road's 15 calls
 
-2026-12-30, Linux x86-64, one machine, a network of loopback alone but where it says otherwise, Blood 0.0.23 and 0.0.25, release. **Unaudited; no app provides it: they have `road.second.None`.** By a relay alone; direct paths are stage 2. RAN = run here, READ = read in source.
+2026-12-30, run again after main's e1ff0590 came in, Linux x86-64, one machine, a network of loopback alone but where it says otherwise, Blood 0.0.23 and 0.0.25, release. **Unaudited; no app provides it: they have `road.second.None`.** By a relay alone; direct paths are stage 2. RAN = run here, READ = read in source.
 
 `blood/net/iroh/app` (`iroh_app.Iroh`, a `road.second.Second`) is what vulti-net is to the released app: its protocol names, first byte, address, 15 s for a silent stranger, 16 waiting for each kind, 5 s for `finish`, close code 0. One thread for a node; name lookups, TCP connections and iOS's word on a certificate have threads of their own.
 
@@ -21,7 +21,7 @@ Against **the released app's own library**, `crates/vulti-net` at 3f6bfc16 with 
 | `home` | 6 | the home relay is gone for good: the address names the other after 20 s, the released app's after 47 to 51 s |
 | `changed` | 1 | the relay is back but the next attempt is seconds off: `changed` tries at once |
 
-138 of 138, each on both compilers. `broken.py`: 15 of 15 planted faults seen. Unit tests: app 4, relay 37, node 43, stream 42, datagram 5, all pass.
+138 of 138, each on both compilers. The relay's client refuses a second login challenge since c00ddcc0, and still gets in everywhere: 39 of 39 in `relay-live.sh`, `relay-tls.sh`, `relay-lost.sh` and `live.sh`. `broken.py`: 15 of 15 planted faults seen. Unit tests: app 4, relay 38, link 4, node 43, stream 15, datagram 5, all pass.
 
 **In the road** (`checks/net/iroh/road/run.sh`): `road.py`'s part `second` with the port in the stand-in's place, 25 of 25 on both compilers. When both ways answer, the first to connect carries the session and the other is counted beside it, as in the released apps. "iroh first, tailcat too" was a race that tailcat won 7 times of 7 with the stand-in too; now tailcat's relay is 0.1 s further away in that check, and iroh is first every time (3 runs with the stand-in, 3 with the port).
 
@@ -53,9 +53,8 @@ Against **the released app's own library**, `crates/vulti-net` at 3f6bfc16 with 
 
 - No bad network, no phone. No proxy, as in the released app: the road goes by tailcat there.
 - `close` waits for a lookup or a connection that is under way: 1.5 s for each address, and as long as the resolver takes.
-- `stream/runner.blood`, `source.blood` and `worker.blood`, 472 lines, and some 28 of the stream's tests, are used by nothing any more.
 
-## What `iroh/server` has that this does not (READ, main at fbdc5ef3)
+## What `iroh/server` had that this does not (READ, main at fbdc5ef3; dropped on 2026-12-30, last in e1ff0590)
 
 1. **For a user of the app: nothing.** No app calls it, it uses no relay and finds nobody: its owner has to bring addresses, dials and the choice of protocol.
 2. Its rules for automatic sync are the road's (a round each minute, 5 s for `hurry`, 32 sessions), written a second time; `road/auto` has them, for tailcat and iroh alike.
