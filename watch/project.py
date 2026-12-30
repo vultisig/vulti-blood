@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turns a checkout of vultisig/vulti (3f6bfc16, for this alone) into one whose WATCH app has the
+"""Turns a checkout of vultisig/vulti (v26.9 or 3f6bfc16, for this alone) into one whose WATCH app has the
 Blood core, under the experiment's own names. The iPhone app keeps the Rust core: the two cores
 then talk to each other. Called by drop-in.sh; changes text only and stops when a place is not as it knows it.
 
@@ -59,7 +59,7 @@ if not rust:
     p = once(p, "WATCHOS_DEPLOYMENT_TARGET = 10.0;", f"WATCHOS_DEPLOYMENT_TARGET = {floor};", "the watch's floor", 2)
 
 # ---------------------------------------------------------------- names
-RENAME = [("org.vulti.app", "org.vulti.blood"), ("org.vulti.otpauth", "org.vulti.blood.otpauth"), ("_vulti._tcp", "_vultiblood._tcp")]
+RENAME = [("org.vulti.app", "org.vulti.blood"), ("org.vulti.otpauth", "org.vulti.blood.otpauth")]
 
 
 def renamed(s):

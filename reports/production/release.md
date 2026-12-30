@@ -30,6 +30,7 @@ Nothing here says ready.
 | `release/build.sh windows-x64`, `windows-arm64` | NSIS installer 6.5 MB / 6.0 MB, version 27.0.1.0 in program and installer; app and helpers with `--release`; **ends red** on the same line (`org.vulti.blood.test`). Test build 26 marks, release 1. `VULTI_TEST_KEYS`, `VULTI_TEST_CAMERA`, the driver, the lab's names: 0. The release app is 4.7 MB smaller (x64 21.8 → 17.0 MB). **Nothing ran on Windows** |
 | …twice, two folders, fresh caches | **the same bytes**, both processors: installer, program, both helpers (x64 installer `a2f91e87…`, arm64 `8be5be92…`) |
 | `release/build.sh web` | the demo's page as one archive, 14 MB; check **0**; twice: the same bytes (`9981f468…`), `demo.wasm` and `hide.wasm` too |
+| `release/build.sh android` (branch `vulti-wip/release-android-2`) | unsigned APK 14.6 MB and bundle 8.2 MB, arm64-v8a, versionCode 1 / 27.0, id and label from the environment, not debuggable; compiler 0.0.25. Check: test build 5 marks and 4 faults, release **1** mark (the same plain-file identity). Twice from two clones with empty caches: **the same bytes**. Installed on nothing. Detail: `android.md` |
 | `release/build.sh extensions` | Chrome, Edge, Firefox packages, version 27.0.1; check **0**; twice: the same bytes |
 | `release/gate.sh` | test program: 21 needles (must be ≥ 10); the Mac app compiled in release kind to IR (291 MB, 311 files): **0**. 3.5 minutes |
 | iPhone entry | `enclave.py` deleted; `entry.blood` (67 items) + `entry_sim.blood` (12) or `entry_device.blood` (15). The item sets equal the old entry's and enclave.py's output, compared as text. **Not compiled** (no iOS SDK on Linux) |
@@ -81,6 +82,24 @@ named constant that a release build empties), and a release Mac build did not co
 - Wear: `release/build.sh wear` calls the Wear session's `wear/release.sh` (on `vulti-wip/wear-production`); not run.
 - The iPhone entry split was redone on the entry as the other agent left it at 09:47; `entry_device.blood` still
   names the lab's team and keychain services, as `enclave.py` wrote them: a release check will find them.
+
+## What makes the machine code (found 12:00 to 12:30 UTC)
+
+Blood takes the newest libLLVM a machine has as its back end and calls clang for its C and ThinLTO libraries; another
+of either gives other machine code from the same source (here: the 0.0.27 compiler at 907a2307 was `8f7c8837…` in the
+morning and `54320c6f…` after libllvm23 was installed for the Linux toolkit's C; the fork session found the cause).
+So: every same-bytes result on this page holds **under one unchanged setup on this machine**, and all but the first
+Linux pair were built with libllvm23 present; none is comparable with another machine's yet. The mechanism is in
+(`vulti-wip/release-android-2`): `release/pins` names libLLVM (path, package, SHA-256), the C compiler and lld;
+`release/lib.sh` sets `BLOOD_RELEASE_CC`, `BLOOD_LIBLLVM`, `BLOOD_CC` in every release build and refuses a machine
+where the pinned files are missing or differ; each build writes `OUT/BUILT-WITH`, which `release/check.py` holds
+against the pins. **Which** LLVM (20.1, as the compiler's recipe and the proofs so far, or 23.1.8) is open again:
+the owner asked for a measurement first. No platform has been rebuilt under the pinned set.
+
+One Linux release build was made under the named set (libLLVM 20.1, the toolkit's C by clang 23.1.8, lld 23.1.8;
+compiler 0.0.23; commit 2b87cc4): it builds (the app in 2m49s from an empty cache), `BUILT-WITH` is written and
+checked, and on today's main the check finds **0 of 41 marks** in the Linux packages: the app no longer keeps the
+network identity in a file. Its two faults are the notices, which the Linux packages do not carry yet. Built once.
 
 ## Did not do
 

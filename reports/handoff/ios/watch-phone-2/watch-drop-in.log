@@ -1,0 +1,24 @@
+build: /Users/dev/Dev/Vulti/blood-out/all-0.0.25/bin/blood, blood 0.0.25 (#54359f13, store vintage #e480e909)
+gathered 182 files, 225 copies left out
+ok: check
+ok: built vulti_mac -> /Users/dev/Dev/Vulti/vulti-blood-ios-e15b/target/watch/watchos-sim-arm64/libvulti_blood.a
+/Users/dev/Dev/Vulti/vulti-blood-ios-e15b/target/watch/watchos-sim-arm64/vb_mac.h: the same 331 functions
+built 331 functions, 10334856 bytes, sha256 67dc8afc1a93bd77
+project: the watch app has the Blood core, the iPhone app the Rust one; 15 files, project.yml and the Xcode project have the names org.vulti.blood*
+internal-wrapper: `public` taken off 1376 declarations
+words: de.json: 49 of 1689 entries, 3314 of 121658 bytes
+words: en.json: 0 of 64 entries, 3 of 7632 bytes
+words: es.json: 49 of 1689 entries, 3171 of 119602 bytes
+words: fr.json: 49 of 1689 entries, 3137 of 122790 bytes
+words: it.json: 49 of 1689 entries, 3225 of 118642 bytes
+words: ja.json: 49 of 1689 entries, 3876 of 136546 bytes
+words: ko.json: 49 of 1689 entries, 3416 of 124406 bytes
+words: nl.json: 49 of 1689 entries, 3154 of 117489 bytes
+words: pl.json: 49 of 1689 entries, 3218 of 119483 bytes
+words: pt-BR.json: 49 of 1689 entries, 3189 of 118036 bytes
+words: zh-Hans.json: 49 of 1689 entries, 2980 of 110220 bytes
+words: 15 Swift files, 49 keys kept, ready-made family not needed; 32683 of 1216504 bytes; 3 calls that are a file's own function; manifest /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/bindings/blood/words-watch.json
+words: the watch target now takes bindings/blood/words
+xcframework successfully written out to: /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/bindings/blood/VultiBloodWatch.xcframework
+drop-in: done. The Rust core for the iPhone app: scripts/build-ios.sh in the checkout.
+VB_BLOOD=0.0.25 nice -n 15 watch/drop-in.sh $V watchos-sim-arm64  90.06s user 6.23s system 475% cpu 20.235 total

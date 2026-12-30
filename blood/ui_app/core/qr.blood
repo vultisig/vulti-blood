@@ -205,9 +205,15 @@ fn penalty(g: Grid) -> u64 {
 }
 
 /// The code of `text`, or none: longer than a code can hold.
-pub fn encode(text: [u8]) -> Option<Code> { encode_with(text, .None) }
+/// The stack that made it is written over: what is made there next would carry pieces of the text along.
+pub fn encode(text: [u8]) -> Option<Code> {
+    let q = encode_with(text, .None)
+    unlock.cover_stack()
+    q
+}
 
 /// `only`: with this mask, whatever another would look like.
+@inline(never)
 pub fn encode_with(text: [u8], only: Option<u64>) -> Option<Code> {
     let v: u64 = 1
     let room: u64 = 0

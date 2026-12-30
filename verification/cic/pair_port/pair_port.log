@@ -1,40 +1,40 @@
-K2 direct-lib [pCIC]: 33 target(s), 492 linked fn(s) (admit=2186ms select=14ms inspect=632ms link=141ms)
+K2 direct-lib [pCIC]: 33 target(s), 492 linked fn(s) (admit=12022ms select=41ms inspect=2681ms link=364ms)
   tier: L2-BIR (interim M2 VCG, llvm-unverified)
-  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  prelude: /tmp/tmp.ewjN9edNsX/tools/verify/kernel-lean/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
   proofs: 1 file(s) (0 goal(s), 0 lemma(s), 19 theorem(s), 0 loop(s))
-PROVED vproof.der_width [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=10704 taint=public time=51278us
-PROVED vproof.port_auth [pCIC total]: goals=12/12 paths=12 traps=0 safety=0 steps=16631 taint=public time=145170us
-PROVED vproof.port_begin [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=25925 taint=public time=114650us
-PROVED vproof.port_code [pCIC total]: goals=2/2 paths=1 traps=0 safety=1 steps=3513 taint=public time=15735us
-PROVED vproof.port_complete [pCIC total]: goals=12/12 paths=11 traps=0 safety=1 steps=150189 taint=public time=4523589us
-PROVED vproof.port_contribute [pCIC total]: goals=5/5 paths=5 traps=0 safety=0 steps=4822 taint=public time=20942us
-PROVED vproof.port_final [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=17000 taint=public time=85160us
-PROVED vproof.port_finish_wire [pCIC total]: goals=7/7 paths=6 traps=0 safety=1 steps=140271 taint=public time=1533857us
-PROVED vproof.port_next [pCIC total]: goals=4/4 paths=3 traps=0 safety=1 steps=31475 taint=public time=198163us
-PROVED vproof.port_offer_wire [pCIC total]: goals=7/7 paths=7 traps=0 safety=0 steps=130961 taint=public time=610234us
-PROVED vproof.port_open [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=47727 taint=public time=251978us
-PROVED vproof.port_partial [pCIC total]: goals=16/16 paths=12 traps=0 safety=4 steps=116790 taint=public time=603519us
-PROVED vproof.port_purpose [pCIC total]: goals=7/7 paths=7 traps=0 safety=0 steps=31715 taint=public time=2249229us
-PROVED vproof.port_reply_wire [pCIC total]: goals=9/9 paths=8 traps=0 safety=1 steps=223575 taint=public time=2142893us
-PROVED vproof.port_response [pCIC total]: goals=6/6 paths=5 traps=0 safety=1 steps=57375 taint=public time=886082us
-PROVED vproof.port_role [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=1876 taint=public time=7936us
-PROVED vproof.port_seal [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=14646 taint=public time=86483us
-PROVED vproof.rust_auth [pCIC total]: goals=23/23 paths=23 traps=0 safety=0 steps=25462 taint=public time=182270us
-PROVED vproof.rust_begin [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=25925 taint=public time=105563us
-PROVED vproof.rust_code [pCIC total]: goals=2/2 paths=1 traps=0 safety=1 steps=3513 taint=public time=13849us
-PROVED vproof.rust_complete [pCIC total]: goals=12/12 paths=11 traps=0 safety=1 steps=150189 taint=public time=4636517us
-PROVED vproof.rust_contribute [pCIC total]: goals=5/5 paths=5 traps=0 safety=0 steps=4822 taint=public time=19527us
-PROVED vproof.rust_final [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=17000 taint=public time=75850us
-PROVED vproof.rust_finish_wire [pCIC total]: goals=7/7 paths=6 traps=0 safety=1 steps=140271 taint=public time=1645752us
-PROVED vproof.rust_next [pCIC total]: goals=4/4 paths=3 traps=0 safety=1 steps=31883 taint=public time=167239us
-PROVED vproof.rust_offer_wire [pCIC total]: goals=7/7 paths=7 traps=0 safety=0 steps=130961 taint=public time=695608us
-PROVED vproof.rust_open [pCIC total]: goals=7/7 paths=7 traps=0 safety=0 steps=46602 taint=public time=256711us
-PROVED vproof.rust_partial [pCIC total]: goals=16/16 paths=12 traps=0 safety=4 steps=116790 taint=public time=593401us
-PROVED vproof.rust_purpose [pCIC total]: goals=7/7 paths=7 traps=0 safety=0 steps=31715 taint=public time=1895427us
-PROVED vproof.rust_reply_wire [pCIC total]: goals=9/9 paths=8 traps=0 safety=1 steps=223575 taint=public time=2335705us
-PROVED vproof.rust_response [pCIC total]: goals=6/6 paths=5 traps=0 safety=1 steps=57375 taint=public time=854878us
-PROVED vproof.rust_role [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=1876 taint=public time=7697us
-PROVED vproof.rust_seal [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=14970 taint=public time=73037us
+PROVED vproof.der_width [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=10704 taint=public time=115288us
+PROVED vproof.port_auth [pCIC total]: goals=12/12 paths=12 traps=0 safety=0 steps=16631 taint=public time=292462us
+PROVED vproof.port_begin [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=25925 taint=public time=241747us
+PROVED vproof.port_code [pCIC total]: goals=2/2 paths=1 traps=0 safety=1 steps=3513 taint=public time=33937us
+PROVED vproof.port_complete [pCIC total]: goals=12/12 paths=11 traps=0 safety=1 steps=150189 taint=public time=9696292us
+PROVED vproof.port_contribute [pCIC total]: goals=5/5 paths=5 traps=0 safety=0 steps=4822 taint=public time=41123us
+PROVED vproof.port_final [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=17000 taint=public time=178141us
+PROVED vproof.port_finish_wire [pCIC total]: goals=7/7 paths=6 traps=0 safety=1 steps=140271 taint=public time=3414173us
+PROVED vproof.port_next [pCIC total]: goals=4/4 paths=3 traps=0 safety=1 steps=31475 taint=public time=507359us
+PROVED vproof.port_offer_wire [pCIC total]: goals=7/7 paths=7 traps=0 safety=0 steps=130961 taint=public time=1387542us
+PROVED vproof.port_open [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=47727 taint=public time=609631us
+PROVED vproof.port_partial [pCIC total]: goals=16/16 paths=12 traps=0 safety=4 steps=116790 taint=public time=1320577us
+PROVED vproof.port_purpose [pCIC total]: goals=7/7 paths=7 traps=0 safety=0 steps=31715 taint=public time=4130817us
+PROVED vproof.port_reply_wire [pCIC total]: goals=9/9 paths=8 traps=0 safety=1 steps=223575 taint=public time=4921410us
+PROVED vproof.port_response [pCIC total]: goals=6/6 paths=5 traps=0 safety=1 steps=57375 taint=public time=2291954us
+PROVED vproof.port_role [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=1876 taint=public time=18268us
+PROVED vproof.port_seal [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=14970 taint=public time=174319us
+PROVED vproof.rust_auth [pCIC total]: goals=23/23 paths=23 traps=0 safety=0 steps=25462 taint=public time=438671us
+PROVED vproof.rust_begin [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=25925 taint=public time=277839us
+PROVED vproof.rust_code [pCIC total]: goals=2/2 paths=1 traps=0 safety=1 steps=3513 taint=public time=38135us
+PROVED vproof.rust_complete [pCIC total]: goals=12/12 paths=11 traps=0 safety=1 steps=150189 taint=public time=10904822us
+PROVED vproof.rust_contribute [pCIC total]: goals=5/5 paths=5 traps=0 safety=0 steps=4822 taint=public time=43786us
+PROVED vproof.rust_final [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=17000 taint=public time=178040us
+PROVED vproof.rust_finish_wire [pCIC total]: goals=7/7 paths=6 traps=0 safety=1 steps=140271 taint=public time=3230232us
+PROVED vproof.rust_next [pCIC total]: goals=4/4 paths=3 traps=0 safety=1 steps=31883 taint=public time=329845us
+PROVED vproof.rust_offer_wire [pCIC total]: goals=7/7 paths=7 traps=0 safety=0 steps=130961 taint=public time=1263394us
+PROVED vproof.rust_open [pCIC total]: goals=7/7 paths=7 traps=0 safety=0 steps=46602 taint=public time=530467us
+PROVED vproof.rust_partial [pCIC total]: goals=16/16 paths=12 traps=0 safety=4 steps=116790 taint=public time=1232608us
+PROVED vproof.rust_purpose [pCIC total]: goals=7/7 paths=7 traps=0 safety=0 steps=31715 taint=public time=3902403us
+PROVED vproof.rust_reply_wire [pCIC total]: goals=9/9 paths=8 traps=0 safety=1 steps=223575 taint=public time=4619417us
+PROVED vproof.rust_response [pCIC total]: goals=6/6 paths=5 traps=0 safety=1 steps=57375 taint=public time=2011799us
+PROVED vproof.rust_role [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=1876 taint=public time=16532us
+PROVED vproof.rust_seal [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=14970 taint=public time=155832us
 THEOREM vproof.port_purpose.parity: steps=672 axioms=0
 THEOREM vproof.port_role.parity: steps=650 axioms=0
 THEOREM vproof.port_code.parity: steps=256 axioms=0
@@ -54,8 +54,8 @@ THEOREM vproof.port_offer_wire.parity: steps=2609 axioms=0
 THEOREM vproof.port_reply_wire.parity: steps=3021 axioms=0
 THEOREM vproof.port_finish_wire.parity: steps=2229 axioms=0
 THEOREM vproof.port_contribute.parity: steps=1080 axioms=0
-BOUNDARY ok=true headlines=276 spec_consts=99 contract_consts=276 axioms=[Classical.choice, Quot.sound, propext] time=13ms
-VC_LOCK root=3743570330d373ff2138bf57578fa225f12d3fa030999d44cf0c86568b7629ea receipts=243 theorems=19 prove_total=31864ms
+BOUNDARY ok=true headlines=276 spec_consts=99 contract_consts=276 axioms=[Classical.choice, Quot.sound, propext] time=25ms
+VC_LOCK root=da6b01f688bda85c4a3d4c6fd4f0a16cb15d76a23527d32145226af67053c7ef receipts=243 theorems=19 prove_total=68264ms
 SPEC_LOCK root=7c91be0113cad21a16d57c7231796d698c1d133b1d8ae920ff34c6a80d7bc830 spec_consts=99
-  wrote spec lock -> pair_port.spec.lock
-  wrote .bproof (1720966 B) -> pair_port.bproof
+  spec lock matches /home/user/vulti-blood/verification/cic/pair_port/pair_port.spec.lock
+  wrote .bproof (1720623 B) -> pair_port.bproof

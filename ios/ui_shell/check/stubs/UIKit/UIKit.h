@@ -85,7 +85,7 @@ typedef NS_OPTIONS(NSUInteger, UIRectEdge) { UIRectEdgeLeft = 2 };
 @property(readonly) UITraitCollection *traitCollection;
 @property(class, readonly) Class layerClass;
 - (instancetype)initWithFrame:(CGRect)f;
-@property(nonatomic) CGRect frame, bounds; @property(readonly) CALayer *layer; @property(readonly) UIWindow *window; @property(copy) UIColor *backgroundColor;
+@property(nonatomic) CGRect frame, bounds; @property(readonly) CALayer *layer; @property(readonly) UIWindow *window; @property(copy) UIColor *backgroundColor; @property(strong) UIColor *tintColor;
 @property(getter=isHidden) BOOL hidden; @property(getter=isMultipleTouchEnabled) BOOL multipleTouchEnabled; @property BOOL translatesAutoresizingMaskIntoConstraints;
 @property(readonly) UIEdgeInsets safeAreaInsets; - (void)safeAreaInsetsDidChange;
 @property(readonly) NSArray<__kindof UIView *> *subviews; - (void)addSubview:(UIView *)v; - (void)addGestureRecognizer:(UIGestureRecognizer *)g; - (void)didMoveToWindow; - (void)setNeedsLayout; - (void)layoutSubviews; - (void)layoutIfNeeded;
@@ -194,3 +194,24 @@ typedef NS_ENUM(NSInteger, UISceneActivationState) { UISceneActivationStateForeg
 @end
 @protocol UIWindowSceneDelegate <UISceneDelegate> @optional @property(nonatomic, strong) UIWindow *window; @end
 int UIApplicationMain(int c, char **v, NSString *p, NSString *d);
+// ---- the two buttons over the camera, links from other apps, and the folder that is not there (main.m)
+typedef NS_OPTIONS(NSUInteger, UIViewAutoresizing) { UIViewAutoresizingFlexibleWidth = 1 << 1, UIViewAutoresizingFlexibleHeight = 1 << 4 };
+@interface UIView (Main)
+- (void)removeFromSuperview; @property(nonatomic) NSInteger tag; @property(nonatomic) UIViewAutoresizing autoresizingMask; @property(nonatomic) BOOL accessibilityViewIsModal;
+@property(readonly) UILayoutGuide *safeAreaLayoutGuide; @property(readonly) NSLayoutAnchor *widthAnchor, *heightAnchor;
+@end
+@interface NSLayoutAnchor (Main) - (NSLayoutConstraint *)constraintEqualToConstant:(CGFloat)c; - (NSLayoutConstraint *)constraintEqualToAnchor:(id)o constant:(CGFloat)c; @end
+@interface UIColor (Main) + (UIColor *)colorWithWhite:(CGFloat)w alpha:(CGFloat)a; @property(class, readonly) UIColor *whiteColor; @end
+@interface UIImage : NSObject + (UIImage *)systemImageNamed:(NSString *)n; @end
+@interface UIAction : NSObject + (instancetype)actionWithHandler:(void (^)(__kindof UIAction *a))h; @end
+typedef NS_ENUM(NSInteger, UIButtonConfigurationCornerStyle) { UIButtonConfigurationCornerStyleCapsule = 4 };
+@interface UIButtonConfiguration : NSObject <NSCopying>
+@property(class, readonly) UIButtonConfiguration *filledButtonConfiguration; @property UIButtonConfigurationCornerStyle cornerStyle;
+@property(strong) UIColor *baseBackgroundColor, *baseForegroundColor; @property(strong) UIImage *image;
+@end
+@interface UIButton : UIView @property(copy) NSString *accessibilityLabel; + (instancetype)buttonWithConfiguration:(UIButtonConfiguration *)c primaryAction:(UIAction *)a; @end
+@interface UIOpenURLContext : NSObject @property(readonly) NSURL *URL; @end
+@interface UISceneConnectionOptions : NSObject @property(readonly) NSSet<UIOpenURLContext *> *URLContexts; @end
+@interface UIContentUnavailableConfiguration : NSObject + (instancetype)emptyConfiguration; @property(copy) NSString *text; @end
+@interface UIViewController (Main) @property(copy) id contentUnavailableConfiguration; @end
+extern NSNotificationName const UIAccessibilityReduceTransparencyStatusDidChangeNotification;

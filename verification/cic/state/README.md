@@ -1,4 +1,13 @@
-# Blood pCIC certificates for vault state
+# Vault state one-liners
+
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** Twelve functions cut from the shipped source (`actlog`, `keys`, `vault`, `quick`, `cosign`, `ui_app`, and `later` from `mac/blood-ffi`). Four run against hand-written stand-in structs; the tie for those is that the field names occur somewhere in the source file.
+- **Shows:** Each returns what its postcondition says. Six postconditions are generated from the Rust at 3f6bfc16; `Error.tag` is only shown to lie in 1..7.
+- **Assumes:** Nothing beyond the argument types.
+- **Does not show:** That error tags are distinct, or anything about how these predicates are used. `is_live` is compared across four copies; a fifth, `blood/sync/v_labels.blood`, is not.
+<!-- scope:end -->
 
 The [stager](stage.py) reads the Vulti checkout and creates a separate package per suite. The [evidence](evidence/) covers build43 at `b992abfd` using the experimental Blood prover at `fe71aaef`. Each function has a total contract over its input type. The five bundles contain 12 checked targets and 64 verification obligations. Four targets use projected structs. One callee, `cosign.is_cosigner`, also occurs in the parent `extra` suite.
 
@@ -10,7 +19,7 @@ The [stager](stage.py) reads the Vulti checkout and creates a separate package p
 | keytags | `keys/keys.Error.tag` | All error variants, including the native error payload, return a nonzero tag in 1–7. No assertion about uniqueness or payload encoding. |
 | projected | `Open.there`, `auto.opened`, `Soft.may`, `is_live` | A session is present exactly for a nonzero unlocked handle. The automatic sharing predicate additionally excludes decoys. Strict software key access requires either the job's own approval or kept approval. A live entry is neither deleted nor retired. |
 
-The scalar and enum function bodies come from the selected source files, with namespaces adjusted. For the projected group the stager uses only fields the predicate reads. It checks consistency of the four copies of `is_live` in vault, quick, passkey and device and proves the common predicate once. The projection itself relies on source inspection. It does not establish behavior of other fields, callers, concurrent state changes or the native keystore.
+The scalar and enum function bodies come from the selected source files, with namespaces adjusted. For the projected group the stager uses only fields the predicate reads. It checks consistency of four of the five copies of `is_live` (`blood/sync/v_labels.blood` is not compared) in vault, quick, passkey and device and proves the common predicate once. The projection itself relies on source inspection. It does not establish behavior of other fields, callers, concurrent state changes or the native keystore.
 
 ## Reproduction
 

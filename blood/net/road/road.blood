@@ -217,7 +217,7 @@ pub fn Road.open_ringing(move o: Options) -> Road needs { std.sys.Net, std.sys.P
     let want_server = o.tailcat
     let b = if o.iroh && road.second.Second.there() { road.second.Second.open() } else { 0 }
     let on = b != 0
-    let far = Far { on, b, want: on, key: std.text.concat(o.iroh_key, "") }
+    let far = Far { there: road.second.Second.there(), on, b, want: on, key: std.text.concat(o.iroh_key, "") }
     let all = std.sync.Shared.new_mutex<State>(State {
         o, net, server: 0, listener: 0, token: 0, address: "", failed: false, want_server, calls: [], sync_calls: [], since: 0, far, graces: Vec.new_linear<Grace>(), auto: Auto {}, sync_tcp: Vec.new_linear<std.os.Fd>(), knocks: Vec.new_linear<Knock>(), asked: 0, late: false, identity, fresh: false, wanted_map: "", map: .None,
         last: 0, sessions: [], held: Vec.new_linear<Held>(), tries: Vec.new_linear<Try>(), doors: Vec.new_linear<Door>(), leaving: Vec.new_linear<Leaving>(), tcp: Vec.new_linear<std.os.Fd>(),
@@ -412,6 +412,9 @@ pub fn Road.iroh_key(r: Road) -> Option<str> {
         .Some(s.far.key.clone())
     })
 }
+
+/// Whether this build has iroh, switched on or not: Settings shows its section then.
+pub fn Road.has_iroh(r: Road) -> bool { r.all.with_mutex({ mut s => s.far.there }) }
 
 /// What was counted since the last time, tailcat's and iroh's, for the lines in Settings: the caller adds it to what it keeps.
 pub fn Road.counted(r: Road) -> (road.second.Counts, road.second.Counts) {
@@ -858,7 +861,7 @@ fn host(mut s: State, now: u64) needs { std.sys.Net, nearby.Nearby } {
         }
     }
     if s.tcp.len() > 0 && s.announced == 0 && now >= s.announce_at {
-        s.announced = nearby.Nearby.announce(s.o.name, s.o.kind, s.port, [])
+        s.announced = nearby.Nearby.announce(known_as(s.o.name, s.port, s.o.port), s.o.kind, s.port, [])
         if s.announced == 0 { s.announce_at = now + 5000 }
     }
     while s.announced != 0 && move nearby.Nearby.next(s.announced) is .Some(e) {
@@ -879,6 +882,15 @@ fn host(mut s: State, now: u64) needs { std.sys.Net, nearby.Nearby } {
         }
     }
     Vec.drain_with(move came) { move d => s.doors.push_linear(move d) }
+}
+
+/// The name to be found by. Where the wanted port was not to be had, the one there is goes behind the name: a released app on Windows or Linux keeps the
+/// port that it once saw under a name, also when that name comes back with another within some seconds (JmDNS 3.6.5), and is refused there from then on.
+fn known_as(name: str, port: u16, wanted: u16) -> str {
+    if wanted == 0 || port == wanted { return name.clone() }
+    let tail = " ($port)"
+    // A name has 63 bytes in DNS.
+    std.text.concat(name[0..name.floor_char_boundary(std.num.min(name.len(), 63 - tail.len()))], tail)
 }
 
 /// The wanted port, bound without reuse, so that two programs never share it; else any. IPv6 and IPv4 at once where the system has both.

@@ -1,6 +1,15 @@
-# ML-KEM-768 public-key validation
+# ML-KEM-768 key check: two hand-written fold models agree; the length gate and byte reads of `check_ek`
 
-Blood pCIC proves the two **admission models** agree for arbitrary input across all 384 coefficient pairs. The [Blood implementation](../../../blood/mlkem/mlkem.blood#L11) scans for a 12-bit value at or above 3,329. The portable Rust implementation subtracts 3,329 once from every such value, serializes the result, appends the original 32-byte seed and compares the entire key. Both admit exactly the 1,184-byte keys with all 768 coefficients below 3,329. This statement concerns key format only.
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** Two contracts on text cut from `check_ek` in `blood/mlkem/mlkem.blood`: the length gate, and the three byte reads with the index step. And twelve theorems over two folds written for the proof: a "port" fold (reject if a 12-bit value is 3329 or more) and a "rust" fold (reject unless the bytes equal the repacked reduced pair). The Rust side is transcribed by hand; the stager checks that substrings occur in order in the checksum-pinned crate.
+- **Shows:** The two folds return the same value for every prefix, so for all 384 coefficient pairs. The gate is `len == 1184`; the reads are in bounds and the index advances by 3.
+- **Assumes:** That each fold says what its program does (loop order, Rust's 24-byte chunks, whole-key comparison). `admission` puts the same length test on both sides and compares the suffix with itself; it adds nothing.
+- **Does not show:** That `check_ek`'s loop is the port fold or that libcrux's `validate_public_key` is the rust fold. `evidence/compare.log` records a native run of both on 3,162,113 keys; that is a test.
+<!-- scope:end -->
+
+Blood pCIC proves the two **admission models** agree for arbitrary input across all 384 coefficient pairs. The [Blood implementation](../../../blood/mlkem/mlkem.blood#L11) scans for a 12-bit value at or above 3,329. The portable Rust implementation subtracts 3,329 once from every such value, serializes the result, appends the original 32-byte seed and compares the entire key. Both models admit exactly the 1,184-byte keys with all 768 coefficients below 3,329; that the two programs are these models is read, not proved. This statement concerns key format only.
 
 ## What the kernel checks
 

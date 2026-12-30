@@ -698,6 +698,53 @@ pub fn listing(entries: [vault.entry.Entry]) -> ui_shell.jobs.Job {
     .List { passkeys, logins }
 }
 
+/// Of a device with two vaults the system lists the one in front alone. What was listed for each is kept in the keychain under its mark, as the released app
+/// parks it (`parked`, `account`), and comes back when that vault is in front again. Site, credential id, user handle and user name of each passkey, never its key;
+/// site and name of each login with a code, never the code.
+pub fn list_account(mark: str) -> str { "passkeys.$mark" }
+fn list_put(mut b: std.bytes.Bytes, name: str, value: str) { b.push_str(name); std.json.push_str(mut b, value) }
+/// SECRET, as the user names are.
+pub fn list_text(passkeys: [ui_shell.listed.Passkey], logins: [ui_shell.listed.Code]) -> str {
+    let b = std.bytes.Bytes.with_capacity(4096)
+    defer b.zeroize()
+    b.push_str("{\"v\":1,\"passkeys\":[")
+    for i in 0..passkeys.len() {
+        if i > 0 { b.push_str(",") }
+        list_put(mut b, "{\"rp\":", passkeys[i].site)
+        list_put(mut b, ",\"user\":", passkeys[i].user)
+        list_put(mut b, ",\"id\":", std.enc.base64_str(passkeys[i].id, .Standard))
+        list_put(mut b, ",\"handle\":", std.enc.base64_str(passkeys[i].handle, .Standard))
+        b.push_str("}")
+    }
+    b.push_str("],\"codes\":[")
+    for i in 0..logins.len() {
+        if i > 0 { b.push_str(",") }
+        list_put(mut b, "{\"host\":", logins[i].site)
+        list_put(mut b, ",\"label\":", logins[i].label)
+        b.push_str("}")
+    }
+    b.push_str("]}")
+    std.text.from_utf8_lossy(b.view_of())
+}
+fn list_raw(v: key_shares.sjson.Val, key: str) -> Option<Vec<u8>> { try { .Some(std.enc.base64_decode_vec(v.get(key)?.own()?, .Standard)?) } catch { std.Malformed { .. } => .None } }
+/// None: nothing is kept for this vault, and the system's list stays as it is until the next rebuild (`replacesAtSwitch`).
+pub fn listed_before(text: str) -> Option<ui_shell.jobs.Job> {
+    let d = key_shares.sjson.Doc.parse_text(std.bytes.of_str(text), key_shares.sjson.Limits {})?
+    let r = d.root()
+    if std.text.from_utf8_lossy(r.get("v")?.raw()) != "1" { return .None }
+    let passkeys: Vec<ui_shell.listed.Passkey> = []
+    let logins: Vec<ui_shell.listed.Code> = []
+    let all = r.get("passkeys")?
+    if !all.is_array() { return .None }
+    let keys = all.elems()
+    while keys.next(all) is .Some(k) { passkeys.push(ui_shell.listed.Passkey { site: k.get("rp")?.own()?, user: k.get("user")?.own()?, id: list_raw(k, "id")?, handle: list_raw(k, "handle")? }) }
+    let rest = r.get("codes")?
+    if !rest.is_array() { return .None }
+    let codes = rest.elems()
+    while codes.next(rest) is .Some(c) { logins.push(ui_shell.listed.Code { site: c.get("host")?.own()?, label: c.get("label")?.own()? }) }
+    .Some(.List { passkeys, logins })
+}
+
 /// And for the fields of codes: one line for each site that has a login with a code (`codeLogins`, `codeLabels`). A site's
 /// only one by its username; of several the one last signed in with there (`picked`: site and label, as the system lists it
 /// now), else the site itself.

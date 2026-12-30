@@ -49,7 +49,7 @@ for name in ("proofs", "specs"):
 
 if f'rev = "{PIN}"' not in (root / "harness-totp/Cargo.toml").read_text():
     raise ValueError("TOTP harness pin changed")
-repo = Path(os.environ.get("VULTI_RUST", Path.home() / "Dev/Vulti/vulti"))
+repo = Path(os.environ.get("VULTI_RUST") or sys.exit("Set VULTI_RUST to a clone of github.com/vultisig/vulti that holds 3f6bfc16"))
 source = subprocess.check_output(["git", "-C", repo, "show", f"{PIN}:{PATH}"])
 if hashlib.sha256(source).hexdigest() != DIGEST:
     raise ValueError(f"Unexpected upstream file {PATH}")

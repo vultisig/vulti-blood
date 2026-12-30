@@ -1,6 +1,6 @@
 # In-memory authenticated channel checks
 
-Run [run.sh](run.sh) from the workspace with a local Blood clone in `BLOOD_SRC`, a Vulti port checkout in `VULTI_ROOT` and the Blood 0.0.23 executable in `BLOOD_NET`. Defaults use the repository root and the developer's upstream Blood build. The [recorded run](run.log) uses compiler 219fa5d2, upstream verify and cbor packages at f3fc22cb0beab5bef698feaf274a7d472deb61af, and the build43 working tree at b992abfd.
+Run [run.sh](run.sh) from the workspace with a local Blood clone in `BLOOD_SRC`, a Vulti port checkout in `VULTI_ROOT` and the Blood 0.0.23 executable in `BLOOD_NET`. The Vulti checkout defaults to the repository root; the other two must be set. The [recorded run](run.log) uses compiler 219fa5d2, upstream verify and cbor packages at f3fc22cb0beab5bef698feaf274a7d472deb61af, and the build43 working tree at b992abfd.
 
 The runner uses a temporary workspace, redirects dependencies to the local copies, adds test dependencies and excludes two CLI entry files from derp and tcp6. The transport and pairing implementations are unchanged. All endpoints, keys, clocks and messages are fixtures. The runner uses no sockets, public relays or real vaults. It disables cached verdicts and requires eight tests executed and passed.
 

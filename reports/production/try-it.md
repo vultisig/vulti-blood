@@ -3,7 +3,7 @@
 2026-12-30, first version, with holes (decision 78). Kept by the release session from what each platform session
 sends. **Test vaults only**; these are separate apps (decision 73) that call themselves an experiment; nothing is
 signed for distribution. **A row is filled only when somebody installed that very build and opened a test vault
-with it**: who, where, when. Today no row is filled: the commands below make the packages (those marked *built*
+with it**: who, where, when. Today three rows are filled in part, each by scripts and none by a person (the wasm app, Linux amd64, Wear's emulator twin); for the others: the commands below make the packages (those marked *built*
 were made here, twice, with the same bytes), but nobody has installed one of them and opened a vault.
 
 Before any command, once (the names of the test builds; none is the released app's):
@@ -17,14 +17,14 @@ in a plain file, which does not stop a try with a test vault.
 
 | What | The command, and what comes out | Installed and a test vault opened? | Missing |
 |---|---|---|---|
-| Linux .deb, .rpm, amd64 | `sh release/build.sh linux-amd64 OUT` → `OUT/*.deb`, `OUT/*.rpm`. *Built.* | no | an install in a clean Ubuntu and Fedora and a walk with a test vault (the Linux session has the rig; its four package checks are listed, not run) |
-| Linux arm64 | none yet (app and helpers cross-build; no package) | no | the packaging (Linux session); an arm64 machine: **the owner's, or a rented one** |
+| Linux .deb, .rpm, amd64 | `sh release/build.sh linux-amd64 OUT` → `OUT/*.deb`, `OUT/*.rpm`. *Built.* | **yes, a test build by hand, by scripts**: the Linux session, 2026-12-30 about 13:30 UTC, a clean Ubuntu 24.04 (debootstrap, a chroot in a cloud container, x86-64): .deb installed, again, removed, purged 15 of 15; .rpm 13 of 13 (rpm on that Ubuntu, `--nodeps`); the installed app made a new test vault, locked, unlocked, added, restarted, found, edited, on X11 and Wayland (29 of 29 each). vulti-blood 27.0-1 from `vulti-wip/linux-2` 16eee985, Blood 0.0.27 f26e8fb6; .deb `dce43f7a…c6fb`, .rpm `1f9aa6e9…7068` | not that very build by `release/build.sh` (built with the two Linux scripts by hand, the back end by clang, not the pinned libLLVM); no Fedora; screen, keyring and Vulkan driver from outside the chroot; no graphics card, no real polkit; a person |
+| Linux arm64 | on `vulti-wip/linux-2`: `linux/pkg/arm64.sh`, then `ARCH=arm64` builds (`linux/README.md`); not yet behind `release/build.sh linux-arm64` | no | an arm64 machine: **the owner's, or a rented one**; nothing arm64 has been started anywhere |
 | Windows EXE, x64 and arm64 | `sh release/build.sh windows-x64 OUT`, `windows-arm64` → `OUT/*-setup.exe`. *Built.* | no | a run on Windows: the workflow's runners can install and walk (Windows session); TPM and Windows Hello need **a real PC, the owner's** |
-| Windows MSI | none yet | no | `windows/pkg/msi.sh` (Windows session) |
-| Android APK, arm64 | `sh release/build.sh android OUT` (in work) | no | the script (a worker is on it); an arm64 phone: **the owner's**; the emulator here is x86-64 |
+| Windows MSI, x64 and arm64 | the same command makes it beside the EXE, with `VULTI_WINDOWS_UPGRADE_CODE=<a GUID>` (branch `vulti-wip/windows-release`, 6a6fb8bf; the Windows session: same bytes twice, per user, EXE and MSI refuse beside each other) | no | the Windows session's check that installs EXE then MSI on the workflow's runners and makes, locks and opens a test vault: written, not run yet; an update of the MSI could not be shown under Wine |
+| Android APK, arm64 | `sh release/build.sh android OUT` → `OUT/*.apk` (unsigned: sign with a test key, `apksigner sign --ks …`, then `adb install`). *Built* (branch `vulti-wip/release-android-2`) | no | an arm64 phone: **the owner's**; the emulator here is x86-64 |
 | Android APK, x86-64 | none | no | a Blood target for Android x86-64 (targets session) |
-| Wear OS | `sh release/build.sh wear OUT` → `watch-unsigned.apk` (Wear session's script; needs its branch) | no | a Wear watch or emulator run; **a watch is the owner's** |
-| Web (wasm) app | `sh release/build.sh web OUT` → one zip of the page; open `index.html` from any web server. *Built.* | no | someone to open it in a browser and open an example vault (the web session has the tests) |
+| Wear OS | `sh release/build.sh wear OUT` → `watch-unsigned.apk`, `.aab` (the Wear session's `wear/release.sh`, branch `vulti-wip/wear-production`) | **its emulator twin only, not the package for people**: the Wear session, 2026-12-30 13:23 UTC, Google's Wear OS 4 emulator (clean image, x86-64 translating ARM) with a second emulator as the phone over virtual Bluetooth: paired, Yes on the watch, a one-time code, the vault opened (2.96 s), the decoy opened (1.45 s), "Unlocked". The twin is the same sources and core built debuggable (`WEAR_FOR_EMULATOR=yes`; twin `688f0241…`); the package for people (`643e9429…ad22`, org.vulti.blood, arm64-v8a, compiler abfcd1d6, libLLVM 20.1.2) installs and starts and says "No wrist sensor", as the released app does on any emulator | a real watch and phone: **the owner's**; the phone side was a test app with the released engine, not the Blood phone app; the join failed four times at the released 15 s limit (the emulated watch needs about 16 s); the notices; a 32-bit build |
+| The wasm app | `sh release/build.sh wasm OUT` → one zip of the full app (vaults stay in the browser; it installs and opens without a network); unpack and serve from localhost. *Built* (branch `vulti-wip/wasm`, 64757a47; twice, the same bytes; check 0 of 28 files) | **yes, by a script, not a person**: the wasm session, 2026-12-30 13:39 UTC, Linux x86-64, on the unpacked archive with a server of its own: Chromium 159.0.8154.112 (14 checks, and two long walks of 30 and 21) and Firefox 162.0.2 (13), 0 bad. Step 4 holds: a new vault, a login, the tab closed, the server stopped, opened again, unlocked, the login found. Package `dd5b7473…1840` (Blood 0.0.23, libLLVM 20.1, a rehearsal) | a person; a real install; https; Safari, Edge, a phone's browser. The vault and the device's keys lie in the browser's profile: a copied profile has the keys (the page says so) |
 | Chrome, Edge, Firefox extensions | `sh release/build.sh extensions OUT` → two zips and an .xpi. *Built.* Load unpacked (Chrome, Edge) or as a temporary add-on (Firefox) | no | a desktop app built with the same host name beside it; the extensions session |
 | Safari extension | inside the Mac app | no | the Mac row |
 | Mac app (.app, .dmg) | on a Mac: `sh release/build.sh mac OUT` (asked of the Mac agent: queue 112) | no | the script and a run, on the Mac; a provisioning profile for AutoFill: **the owner's** |
@@ -43,6 +43,20 @@ in a plain file, which does not stop a try with a test vault.
    Never a real vault: no cryptographer has reviewed this.
 4. Lock, unlock, add a login, close and open the app, find the login again.
 5. Write into this page's row: who, which machine, the date, the package's SHA-256 from `OUT/SHA256SUMS`.
+
+## Seeing iroh work (the iroh session; done by nobody with an installed package yet)
+
+It is in a build only where the app has it: Linux once `vulti-wip/iroh-on` is on main; Mac with `vulti-wip/iroh-mac`
+(never run on a Mac); not yet in Android, Windows, iPhone or AutoFill; never in the watches.
+
+1. Settings, "On trial": the switch "Use iroh as well as tailcat" is on; under it two lines, "iroh: first 0, also
+   connected 0, too slow 0, failed 0" and the same for tailcat.
+2. Two devices with one test vault on two networks (one on Wi-Fi, one on a phone's hotspot). Unlock one with the
+   other's code.
+3. On the device that scanned, "first" has gone up by one for iroh or for tailcat; either is right. iroh only ever
+   saying "failed" or "too slow" is worth a report.
+4. Turn the switch off, close and open the app, repeat step 2: it works by tailcat and the counts stay.
+iroh goes by its public relays only so far, so a large file may be slower than with the released app.
 
 ## Rows that cannot be filled without the owner
 

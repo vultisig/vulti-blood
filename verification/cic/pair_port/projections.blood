@@ -1,14 +1,14 @@
 // Observables at pairing and unlock boundaries. The stager binds the names
 // and guard order to the pinned declarations. Zero denotes success.
-// Rust computes checked_add after sealing. Blood checks LAST first.
+// Rust computes checked_add after sealing, and so does Blood: the two are one text.
 fn rust_seal(counter: u64, sealed: bool) -> u64 {
     if !sealed { return 1 }
     if counter == LAST { return 1 }
     0
 }
 fn port_seal(counter: u64, sealed: bool) -> u64 {
-    if counter == LAST { return 1 }
     if !sealed { return 1 }
+    if counter == LAST { return 1 }
     0
 }
 

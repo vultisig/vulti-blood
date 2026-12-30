@@ -1,7 +1,7 @@
 // The page: the devices' frames, the visitor's fingers and keys, and a path of a few steps that nobody has to take.
-import { around } from './around.js?v=a8beca62'
-import { samples } from './samples.js?v=a8beca62'
-import { programs } from './programs.js?v=a8beca62'
+import { around } from './around.js?v=7f53da37'
+import { samples } from './samples.js?v=7f53da37'
+import { programs } from './programs.js?v=7f53da37'
 const EV = { move: 3, down: 4, up: 5, scroll: 6, key: 7, blur: 12, action: 17 }
 const SHOW_MENU = 6
 
@@ -57,7 +57,7 @@ function fresh(id) {
 async function open() {
   const mine = ++run
   try {
-    worker ||= new Worker('worker.js?v=a8beca62', { type: 'module' })
+    worker ||= new Worker('worker.js?v=7f53da37', { type: 'module' })
     worker.onerror = e => { worker = null; for (const [, not] of asked.values()) not(Error(e.message || 'the worker could not start')); asked.clear() }
     worker.onmessage = ({ data: m }) => {
       const d = all[m.key]

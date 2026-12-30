@@ -2,12 +2,10 @@
 # Blood finite conformance models for complete production-source operations.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
+. "$here/../env.sh"
 root=${VULTI_ROOT:-"$here/../.."}
 root=$(cd "$root" && pwd)
-case "$(blood --version)" in
-  "blood 0.0.22 (#609f4152,"*|"blood 0.0.22 (#22a8a91f,"*) ;;
-  *) echo 'Use the Vulti Blood 0.0.22 #609f4152 or #22a8a91f pin' >&2; exit 1 ;;
-esac
+vt_core
 blood --version
 echo "Vulti $(git -C "$root" rev-parse HEAD) plus working tree"
 work=$(mktemp -d)
@@ -36,9 +34,12 @@ mkdir "$work/kat"
 cp "$here/"*.blood "$work/kat/"
 python3 "$here/vectors.py" "$vectors" "$work/kat/fixture_tests.blood"
 python3 "$here/codes.py" "$work/kat/codes_tests.blood"
+wycheproof=${WYCHEPROOF_DIR:-"$work/wycheproof"}
+sh "$here/../../vectors/wycheproof/fetch.sh" "$wycheproof"
+python3 "$here/wycheproof.py" "$wycheproof" "$work/kat/wycheproof_rows_tests.blood"
 cd "$work"
 echo 'Workspace { members: ["pkg/verify", "kat", "mlkem", "mldsa", "totp"] }' > workspace.blood
 blood check kat
 blood test kat --timeout 180 >run.log 2>&1 || { cat run.log; exit 1; }
 cat run.log
-grep -q 'passed=3 failed=0 skipped=0 refused=0' run.log
+grep -q 'passed=5 failed=0 skipped=0 refused=0' run.log
