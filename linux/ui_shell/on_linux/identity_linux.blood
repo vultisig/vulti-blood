@@ -1,0 +1,36 @@
+// The network's identity (app.net_identity) on Linux: an item of the system's keyring beside the device's keys (keys_linux.blood), and no file. Named as the
+// experiment's own: what the released app keeps is neither read nor written.
+namespace app.identity_linux
+
+/// It is read before there is a window. A keyring that is locked asks the person then; who does not answer has the window after this long,
+/// and the network an identity that is not kept.
+const PATIENCE: u64 = 20_000
+
+/// The keyring as the one store of `ui_shell.keychain`, which asks for each item in two places: here there is one.
+pub layer Ring(move at: linux_shell.ask.Buses): ui_shell.keychain.Items needs { std.os.Libc, std.sys.Net, std.sys.Clock, std.sys.Random } {
+    fn copy(q: ui_shell.keychain.Query, mut into: std.bytes.Bytes) -> i32 {
+        if !q.data_protection { return ui_shell.keychain.NOT_FOUND }
+        let .Some(r) = move linux_shell.keyring.open(at, app.host_linux.RING) else { return ui_shell.keychain.LOCKED }
+        r.patience(PATIENCE)
+        let status = match move r.read(q.account) {
+            .There { bytes } => { let b = move bytes; into.push_bytes(b); b.zeroize(); ui_shell.keychain.OK }
+            .Missing => ui_shell.keychain.NOT_FOUND
+            .Unavailable => ui_shell.keychain.LOCKED
+        }
+        r.close()
+        status
+    }
+    fn made_at(_q: ui_shell.keychain.Query) -> Option<f64> { .None }
+    /// Over what is there: a write that fails leaves the old one.
+    fn add(q: ui_shell.keychain.Query, value: [u8], _access: ui_shell.keychain.Access) -> i32 {
+        let .Some(r) = move linux_shell.keyring.open(at, app.host_linux.RING) else { return ui_shell.keychain.LOCKED }
+        r.patience(PATIENCE)
+        let kept = r.write(q.account, value)
+        r.close()
+        if kept { ui_shell.keychain.OK } else { ui_shell.keychain.LOCKED }
+    }
+    fn update(_q: ui_shell.keychain.Query, _value: [u8]) -> i32 { ui_shell.keychain.NOT_FOUND }
+    /// `Store.set` takes the old one away first: `add` goes over it by itself.
+    fn remove(_q: ui_shell.keychain.Query) -> i32 { ui_shell.keychain.NOT_FOUND }
+}
+pub fn store() -> ui_shell.keychain.Store { ui_shell.keychain.Store { service: app.host_linux.RING } }

@@ -474,7 +474,8 @@ pub fn code<Msg>(mut v: ui.View<Msg>, text: str, said: str, side: f32, c: Ink) {
     let link = pairing.qr_link(text)
     defer std.text.zeroize(mut link)
     let made = app.qr.encode(link)
-    let .Some(q) = made else { return }
+    let .Some(q) = move made else { return }
+    defer q.wipe()
     let card = v.style(ui.Style { bg: .Some(rgb(0xFFFFFF)), radius: 20.0, border_w: 1.0, border: .Some(c.primary.with_alpha(0.35)), pad: ui.Insets.all(18.0) })
     v.col("code", ui.Box { style: card, w: .Fixed { pt: side + 36.0 }, h: .Fixed { pt: side + 36.0 } }) { mut v =>
         let dark = v.style(ui.Style { bg: .Some(rgb(0x1F1810)) })

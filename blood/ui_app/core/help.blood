@@ -61,9 +61,9 @@ fn screenshot(v: Option<key_shares.sjson.Val>) -> Option<Option<Screenshot>> {
     .Some(.Some(Screenshot { light: x.get("light")?.own()?, dark: x.get("dark")?.own()?, alt: x.get("alt")?.own()? }))
 }
 
-/// Where a screenshot is fetched: beside the help's own file, or at an https address of its own.
+/// Where a screenshot is fetched: from the help's own site and no other, however the file names it.
 pub fn address(path: str) -> Option<str> {
-    if path.starts_with("https://") { return .Some(path.clone()) }
+    if path.starts_with("https://vulti.org/") { return .Some(path.clone()) }
     if path.is_empty() || path.contains("://") || path.starts_with("//") { return .None }
     .Some(if path.starts_with("/") { "https://vulti.org$path" } else { "https://vulti.org/$path" })
 }

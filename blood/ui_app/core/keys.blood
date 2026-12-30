@@ -112,12 +112,23 @@ pub fn least_passphrase() -> u64 { emergency.MIN_PASSPHRASE }
 @derive(Copy, Eq) pub enum Problem { Short, Name }
 
 pub fn problem(passphrase: str, name: str) -> Option<Problem> {
-    let n: u64 = 0
-    let b: [u8] = emergency.trim(passphrase)
-    for c in b { if c & 0xC0 != 0x80 { n += 1 } }
+    // Swift's count (`EmergencyKeys.problem`): what a person sees as one character is one, however many code points it is made of. The core's own
+    // rule counts those, and so never refuses what is let through here.
+    let (at, n): (u64, u64) = (0, 0)
+    let p = trimmed(passphrase)
+    while at < p.len() { at = p.next_grapheme(at); n += 1 }
     if n < emergency.MIN_PASSPHRASE { return .Some(.Short) }
     if same_name(passphrase, name) { return .Some(.Name) }
     .None
+}
+
+/// `.whitespacesAndNewlines`: the core's white space, and the zero width space that Foundation counts to it.
+fn blank(c: u32) -> bool { emergency.is_white_space(c) || c == 0x200B }
+fn trimmed(s: str) -> view str {
+    let (from, to): (u64, u64) = (0, s.len())
+    while from < to { let d = std.text.decode_char(s, from); if !blank(d.c) { break }; from += d.len }
+    while to > from { let at = s.floor_char_boundary(to - 1); if !blank(std.text.decode_char(s, at).c) { break }; to = at }
+    s[from..to]
 }
 
 /// `normalizeVaultName`, or none: not a name.

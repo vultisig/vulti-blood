@@ -4,9 +4,9 @@ Branch `vulti/ui-0.0.27` in vultisig/blood: the joined 0.0.25 toolkit (`vulti/ui
 `vulti/ui-ios-mac`, the Android reader's mend (48fbf072) and the Windows wipe mend (55f6d229) taken in, then upstream's tag
 v0.0.27 merged by way of the fork's `vulti/all-0.0.27`, 907a23072 and then f26e8fb64. No branch was replaced.
 
-**Head 13460f1dc,** on the fork's f26e8fb64 (`std.mem.wiping`), with the secure session's codecs for a secret picture (`pkg/image/secret.blood`). The merge of upstream is 943b88c10; on it stand the Linux session's mend (any number of links at once, less motion
+**Head c17aed840,** on the fork's f26e8fb64 (`std.mem.wiping`), with the secure session's codecs for a secret picture (`pkg/image/secret.blood`). The merge of upstream is 943b88c10; on it stand the Linux session's mend (any number of links at once, less motion
 where the processor draws), the Windows session's test of the drops, three more of Android's own role names, and the secrets session's change: the phone hosts log a trap's number, not its text,
-and Android's View host exits without a crash record. The suite is green on Linux, frames are faster than on e83a66ea, no wipe is lost.
+and Android's View host exits without a crash record; and the phones forget what was drawn, Android a secret as soon as it is hidden. The suite is green on Linux, frames are faster than on e83a66ea, no wipe is lost.
 It has not run on a Mac, on Windows or on a screen.
 
 ## Dropped: upstream has it now
@@ -95,6 +95,11 @@ Fewer places in five rows, no fewer wipes: upstream joined the code that drops a
 New: every step of the input method's growing buffers (`ui_ime.h`), the encoder's copy on the Mac, two copies on Linux,
 the Windows glyph buffers' real size and what growing leaves behind.
 
+**Android, a leak that only the join would have made:** upstream's atlas of text now makes room by moving the lines in use to its top. Joined as
+it stood with the wipe of a hidden secret, that left copies of keys and pixels in freed memory, forgot that a line was a secret's, and left
+its old rows in the texture. Mended, with a test that is red without either half. Not wiped yet: the buffers by which pixels go to the GPU
+(`staging` in `vulkan_text_android.c`, one for each frame in flight), until later lines overwrite them.
+
 ## Checked
 
 With the compiler built here from f26e8fb64 (SHA-256 `ac131dc785dd3676c907c3597297b7383aa8f086d9dbef1becd260f29cffbaf4`, the one announced;
@@ -102,7 +107,7 @@ built inside the toolkit's own tree it differs in one 256-byte identity stamp, a
 
 | What | Result |
 |---|---|
-| `pkg/ui`, whole suite in four parts | 2,469 run, 2,468 pass, 1 fails, 2 skipped |
+| `pkg/ui`, whole suite in four parts | 2,470 run, 2,469 pass, 1 fails, 2 skipped |
 | `pkg/image` and `pkg/motion` | 524 of 524 |
 | `tools/ui-frames`, its scenes | 5 of 5 |
 | `apps/bdu`, `apps/bpm`, `apps/bterm`, `pkg/terminal`, which use the toolkit | check |

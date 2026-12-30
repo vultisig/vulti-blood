@@ -403,7 +403,8 @@ static NSString *VBReadyFolder(NSString *home) {
     UIPinchGestureRecognizer *pinch = [[UIPinchGestureRecognizer alloc] initWithTarget:self action:@selector(pinch:)];
     pinch.delegate = self;
     [view addGestureRecognizer:pinch];
-    view.failed = ^(NSString *why) { NSLog(@"Vulti Blood: %@", why); };
+    // The kind alone (decision 63): `why` may be a trap's text, which has values in it.
+    view.failed = ^(NSString *why) { (void)why; NSLog(@"Vulti Blood: the view failed, trap %d", (int)blood_last_trap_code()); };
     __weak Page *page = self;
     view.opened = ^(uint64_t handle) { [page listen:vulti_ios_bell(handle)]; dispatch_async(dispatch_get_main_queue(), ^{ [page deliverSetup]; }); };
     [self registerForTraitChanges:@[ UITraitUserInterfaceStyle.class ] withHandler:^(id<UITraitEnvironment> now, UITraitCollection *was) {
