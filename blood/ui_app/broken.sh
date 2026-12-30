@@ -230,9 +230,9 @@ locked activity: a filled login is not in Recent~app/core/lockbox.blood~s/if use
 locked activity: it shows the kinds nobody should see~app/core/lockbox.blood~s/if e.kind == ALT_SITE {/if e.kind == "none" {/~AutoFill: a site's one
 saves: a save beside a locked app without a check~app/core/browse.blood~s/^    if !app.device.Keys.person(l.reason) { return Seen {} }$//~the browser saves, edits
 saves: an edit that does not reach the vault~app/core/browse.blood~s/^                let _ = app.inbox.add(e, app.device.Keys.public(), now)?$//~the browser saves, edits
-saves: a code is no change of its login~app/core/browse.blood~s/^            e.edit_of = .Some(all\[k\].username.clone())$//~the browser saves, edits
+saves: a code is no change of its login~app/core/browse.blood~s/^            e.edit_of = .Some(vault.text.own(all\[k\].username))$//~the browser saves, edits
 saves: a code goes on whichever login is first~app/core/browse.blood~s/if names.len() > 1 { return .Pick/if false { return .Pick/~the browser saves, edits
-saves: Get does not know the edit~app/core/browse.blood~s/^                app.fill.put_in(s, host, .Some(before.clone()).*$//~the browser saves, edits
+saves: Get does not know the edit~app/core/browse.blood~s/^                app.fill.put_in(s, host, .Some(vault.text.own(before)).*$//~the browser saves, edits
 codes out: the app and AutoFill write at once~app/core/device.blood~s/^        let held = try std.sys.Fs.lock_path.*$/        let held: Result<(), ()> = .Err(())/; s/^        match move held .*$/        if held is .Ok(_) { return }/~two that write the codes
 roster: a save is noted without the lock~app/core/beside.blood~s/{ app.device.Disk.alone(ROSTER) { put_mine(ids) } }/{ put_mine(ids) }/~two that note their saves
 uses: one is added without the lock~app/core/relay.blood~s/{ app.device.Disk.alone(OWN_USES) { put_own(sealed) } }/{ put_own(sealed) }/~two that note their saves
