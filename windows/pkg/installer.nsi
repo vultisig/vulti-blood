@@ -47,6 +47,13 @@ FunctionEnd
 !insertmacro CLOSED "un."
 
 Function .onInit
+    ; The same app may be here by the MSI (msi.py), in the same folder: Windows' own list would then name files that another program replaced.
+    ReadRegDWORD $0 HKCU "Software\${ID}" "Msi"
+    ${If} $0 == 1
+        MessageBox MB_OK|MB_ICONSTOP "${NAME} is installed already, by its MSI. Uninstall it in Settings, Apps first: the vaults stay." /SD IDOK
+        SetErrorLevel 4
+        Quit
+    ${EndIf}
 !ifdef ARM64
     ${IfNot} ${IsNativeARM64}
         MessageBox MB_OK|MB_ICONSTOP "This is ${NAME} for PCs with an ARM processor. This PC needs the other one." /SD IDOK
@@ -127,9 +134,8 @@ Section
     File /r "${FROM}/extension"
 !endif
     File "${FROM}/LICENSE.txt"
-!ifdef NOTICES
+    File "${FROM}/NOTICE"
     File "${FROM}/THIRD-PARTY-NOTICES.md"
-!endif
     File "${ICON}"
     WriteUninstaller "$INSTDIR\uninstall.exe"
     CreateShortcut "$SMPROGRAMS\${NAME}.lnk" "$INSTDIR\vulti.exe" "" "$INSTDIR\vulti.ico"
@@ -164,10 +170,11 @@ Section "Uninstall"
     DeleteRegKey HKCU "Software\Chromium\NativeMessagingHosts\${HOST}"
     DeleteRegKey HKCU "Software\Mozilla\NativeMessagingHosts\${HOST}"
     Delete "$INSTDIR\LICENSE.txt"
+    Delete "$INSTDIR\NOTICE"
     Delete "$INSTDIR\THIRD-PARTY-NOTICES.md"
     Delete "$INSTDIR\vulti.ico"
     Delete "$INSTDIR\uninstall.exe"
-    RMDir "$INSTDIR"
+    RMDir /REBOOTOK "$INSTDIR"   ; with a helper still open: at the next restart, as its file; one that holds a person's own file stays
     Delete "$SMPROGRAMS\${NAME}.lnk"
     Delete "$DESKTOP\${NAME}.lnk"
     DeleteRegKey HKCU "${KEEP}"

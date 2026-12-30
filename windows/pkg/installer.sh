@@ -5,7 +5,7 @@
 # The staged font check needs fontTools, as does font generation.
 # VERSION: by default release/version's VERSION.BUILD. The names: blood/ui_app/core/own_name.blood's; in a release build (VB_KIND=release,
 # release/lib.sh) VULTI_APP_NAME, VULTI_BUNDLE_ID and VULTI_HOST_NAME, with no default; the words "an experiment" stay until the owner says VULTI_REVIEWED=yes. Every file in it has the
-# commit's time, and the experiment's copy of the browser extension is left out. STAGE: a new folder to lay the installer's files in, which then stays; without it a temporary one.
+# commit's time, and the experiment's copy of the browser extension is left out. MSI: a path; then the same files go into an MSI there too (msi.py). STAGE: a new folder to lay the installer's files in, which then stays; without it a temporary one.
 set -eu; here=$(cd "$(dirname "$0")" && pwd); exe=$(realpath "$1") sym=$(realpath "$2") out=$(realpath -m "$3")
 vb_root=$(cd "$here/../.." && pwd); . "$vb_root/release/lib.sh"
 v=${4:-$VB_VERSION.$VB_BUILD}
@@ -20,7 +20,7 @@ python3 -B "$here/../../linux/ui_shell/symbols.py" "$here/../../android/ui_shell
 # The extension that a test build carries has the experiment's key, name and host (mac/ui-shell/extension/own.py). A release build's comes from the
 # browsers' stores (release/extensions.py) and is not in the installer.
 tables=; ext=
-if ! vb_release; then sh "$here/extension.sh" "${EXTENSION:?the folder extension/ of the released app}" "$w/extension"; ext=-DEXTENSION; fi
+if ! vb_release; then sh "$here/extension.sh" "${EXTENSION:-$vb_root/blood/ext/browser}" "$w/extension"; ext=-DEXTENSION; fi
 if [ -n "${WORDS:-}" ]; then
     # The shared Blood reader checks an individual file first, then the
     # pack. Keep the English plural forms beside the pack as on macOS.
@@ -29,8 +29,9 @@ if [ -n "${WORDS:-}" ]; then
     python3 "$here/../../blood/i18n/pack.py" "$WORDS" "$w/words.pack"
     tables=-DPACKED_WORDS
 fi
-notices=$here/../../THIRD-PARTY-NOTICES.md; if [ -s "$notices" ]; then cp "$notices" "$w/"; tables="$tables -DNOTICES"; else echo "no THIRD-PARTY-NOTICES.md: this installer is not for people" >&2; fi
+cp "$vb_root/NOTICE" "$vb_root/THIRD-PARTY-NOTICES.md" "$w/"
 arm=$(python3 "$here/machines.py" "$w")
 # The same commit, the same bytes: NSIS keeps each file's time, and stamps the installer and the uninstaller with SOURCE_DATE_EPOCH.
 find "$w" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 makensis -V2 -NOCD $arm $tables $ext "-DNAME=$name" "-DID=$id" "-DHOST=$host" "-DABOUT=$about" "-DFROM=$w" "-DICON=$w/vulti.ico" "-DOUT=$out" "-DVERSION=$v" "$here/installer.nsi"; ls -l "$out"
+[ -z "${MSI:-}" ] || { HOST=$host python3 "$here/msi.py" "$w" "$MSI" "$name" "$id" "$v" "$([ -n "$arm" ] && echo arm64 || echo x64)"; ls -l "$MSI"; }

@@ -366,13 +366,6 @@ static HWND main_window(bool here) {
     }
     return NULL;
 }
-// The app's one mutex of this session, held till the program ends: `name` is Local\<the app's identifier>, which the installer looks for too
-// (windows/pkg/installer.nsi). 0: there is none; GetLastError says whether another program had it first.
-uint64_t vw_hold(const uint8_t *name, uint64_t n) {
-    wchar_t *w = wide(name, n); if (!w) { SetLastError(ERROR_INVALID_NAME); return 0; }
-    HANDLE m = CreateMutexW(NULL, FALSE, w); DWORD e = GetLastError(); free(w); SetLastError(e);
-    return (uint64_t)(uintptr_t)m;
-}
 uint64_t vw_main_window(void) { return (uint64_t)(uintptr_t)main_window(false); }
 
 static void bring_window(void) {
@@ -380,6 +373,13 @@ static void bring_window(void) {
     if (!w) return;
     if (IsIconic(w)) ShowWindow(w, SW_RESTORE);
     SetForegroundWindow(w);
+}
+// The app's one mutex of this session, held till the program ends: `name` is Local\<the app's identifier>, which the installer looks for too
+// (windows/pkg/installer.nsi). 0: there is none; GetLastError says whether another program had it first.
+uint64_t vw_hold(const uint8_t *name, uint64_t n) {
+    wchar_t *w = wide(name, n); if (!w) { SetLastError(ERROR_INVALID_NAME); return 0; }
+    HANDLE m = CreateMutexW(NULL, FALSE, w); DWORD e = GetLastError(); free(w); SetLastError(e);
+    return (uint64_t)(uintptr_t)m;
 }
 // What waits now. `oldest`: when its oldest save was made, -1 for nothing. `path`: where it is kept when the reminder was last shown.
 void vw_remind(int64_t oldest, const uint8_t *words, uint64_t n, const uint8_t *path, uint64_t pn) {
