@@ -1,9 +1,10 @@
 // The wasm app in a browser, driven by lines on the input: node page.js PAGE_FOLDER. An answer for each line: "ok ..." or "no ...". pair.py drives it.
+// A folder of `out.py --host` is opened as its visitors have it: link.html, on from the start, loaded again once its service worker holds it.
 const { chromium } = require('playwright'), fs = require('fs'), http = require('http'), path = require('path'), rl = require('readline')
 const TYPES = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json' }
 const RELAYS = ['use1-1', 'usw1-1', 'euc1-1', 'aps1-1'].map(n => `https://${n}.relay.n0.iroh.link./`), PRESSED = [7, 9, 12, 64, 65, 66, 69, 73, 0, 8, 72]
 ;(async () => {
-  const here = path.resolve(process.argv[2])
+  const here = path.resolve(process.argv[2]), hosted = fs.existsSync(path.join(here, 'sw.js'))
   const site = http.createServer((q, r) => { const f = path.join(here, q.url.split('?')[0]); fs.readFile(f, (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); r.end(b) }) }).listen(0, '127.0.0.1')
   await new Promise(ok => site.once('listening', ok))
   const by = process.env.HTTPS_PROXY, local = !!process.env.LOCAL
@@ -17,9 +18,33 @@ const RELAYS = ['use1-1', 'usw1-1', 'euc1-1', 'aps1-1'].map(n => `https://${n}.r
   const spot = want => p.evaluate(([want, PRESSED]) => { const x = demo.all.laptop, n = x.tree().nodes.filter(n => n.text && !(n.flags & 8) && PRESSED.includes(n.role)), m = n.find(q => q.text === want) || n.find(q => q.text.startsWith(want)); return m && [m.x + m.w / 2, m.y + m.h / 2, x.height] }, [want, PRESSED])
   const settled = () => p.evaluate(() => demo.ask('info')).then(() => {})
   const until = async (f, ms) => { for (const end = Date.now() + ms; Date.now() < end; await p.waitForTimeout(60)) { const v = await f(); if (v) return v } return null }
+  /// The policy that the page's worker came with, and that it came from the service worker.
+  const worker = async go => {
+    let r = null
+    const see = x => { if (/\/worker\.js/.test(x.url())) r = x }
+    c.on('response', see); await go(); c.off('response', see)
+    return !r ? 'no worker.js was asked for' : !r.fromServiceWorker() ? 'not from the service worker' : r.headers()['content-security-policy'] || 'no policy'
+  }
   const DO = {
-    async load() { await p.goto(`http://127.0.0.1:${site.address().port}/index.html`); await p.waitForFunction(() => window.demo?.ready, null, { timeout: 60000 }); return 'ok' },
-    async link(on) { return await p.evaluate(u => demo.all.laptop.link(u), on === 'on' ? RELAYS : []) ? 'ok' : 'no' },
+    async load() {
+      const own = `http://127.0.0.1:${site.address().port}/`, open = async name => { await p.goto(own + name); await p.waitForFunction(() => window.demo?.ready, null, { timeout: 60000 }) }
+      await open('index.html')
+      if (!hosted) return 'ok'
+      await p.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 60000 })
+      // Off: whatever the worker is told, its policy lets it reach nobody.
+      const off = await worker(() => open('index.html'))
+      if (off.includes('wss:') || !off.includes("connect-src 'self'")) return 'no off: ' + off
+      await p.evaluate(u => demo.all.laptop.link(u), RELAYS)
+      if (await until(() => p.evaluate(() => demo.all.laptop.linked === 'up'), 4000)) return 'no it reached a relay while off'
+      wrong.length = 0
+      return 'ok'
+    },
+    async link(on) {
+      if (!hosted) return await p.evaluate(u => demo.all.laptop.link(u), on === 'on' ? RELAYS : []) ? 'ok' : 'no'
+      if (on !== 'on') return await p.evaluate(() => demo.all.laptop.link([])) ? 'ok' : 'no'
+      const has = await worker(async () => { await p.click('#link'); await p.waitForURL('**/link.html'); await p.waitForFunction(() => window.demo?.ready, null, { timeout: 60000 }) })
+      return has.includes('wss://use1-1.relay.n0.iroh.link') ? 'ok' : 'no ' + has
+    },
     async linked(want, ms) { return await until(() => p.evaluate(w => demo.all.laptop.linked === w, want), +ms || 10000) ? 'ok' : 'no ' + await p.evaluate(() => demo.all.laptop.linked) },
     async click(want) {
       const s = await until(() => spot(want), 15000)
