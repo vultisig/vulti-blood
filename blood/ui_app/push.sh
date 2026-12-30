@@ -64,6 +64,8 @@ first=$(git -C "$root" merge-base HEAD origin/main)
 for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
     git -C "$root" fetch -q origin main || { echo "push: no answer from GitHub" >&2; sleep 3; continue; }
     onto || { echo "push: a conflict to mend" >&2; exit 1; }
+    # Asked with what goes out, after each merge: a commit that once is in main's history can't be taken out of it.
+    python3 "$here/kept_out.py" HEAD || { echo "push: nothing is pushed" >&2; exit 1; }
     if [ -n "$tested" ]; then
         # Nothing came that the program is built from: pushed at once, before main moves again.
         if ! git -C "$root" diff --name-only "$commit" HEAD | grep -qE '^(blood|mac/blood-ffi|mac/ui-shell/extensions/fill)/'; then
