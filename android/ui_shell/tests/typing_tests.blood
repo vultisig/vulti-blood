@@ -1,0 +1,22 @@
+namespace app.typing_tests
+
+test "Android's keyboard is for the field that has the focus, and a field that has not got it yet ends nothing" {
+    let s = app.App.new(app.words.Words.english())
+    s.words.os = .Android
+    let nobody = ui.key("nobody")
+    let named: Vec<u64> = []
+    for at in 0..app.TYPED { named.push(at) }
+    // Home's Get and the search are named by a tap, a turn before the toolkit gives them the focus.
+    for at in 0..app.FIELDS { named.push(app.PLAIN + at) }
+    for screen in [app.Screen.Locked, app.Screen.Unlocked] {
+        s.screen = screen.clone()
+        for at in named {
+            s.items.typing = .Some(at)
+            assert app.typing_for(s, ui.android.TYPING_NONE, nobody) == ui.android.TYPING_NONE
+            assert app.typing_for(s, ui.android.TYPING_TEXT, nobody) == ui.android.TYPING_TEXT
+            if at < app.TYPED && !s.secure_now(at) { assert app.typing_for(s, ui.android.TYPING_NONE, s.field_id(at)) == ui.android.TYPING_TEXT }
+        }
+    }
+    s.items.typing = .None
+    assert app.typing_for(s, ui.android.TYPING_NONE, nobody) == ui.android.TYPING_NONE
+}

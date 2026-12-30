@@ -324,6 +324,10 @@ the first build is the result). Simulator build, trial names; a code from it sca
 the simulator's local network left out, so that the link goes by iroh; Settings shows "On trial". Test vaults,
 public relays, one pairing, no repeats. Send back: build output's end, size beside main's, what was seen.
 
+**33. Main moved: 2743efe2 (2026-12-30 18:45 UTC).** As Mac 135: the wakes with a code shown mended, the
+extension's messages in, iroh's fixes, the 0.0.27 password mend. The iPhone's part was never built from it: your
+first build is a result. The slow gate is running; "main is green" follows. Picture alone is NOT on it.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
