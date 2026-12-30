@@ -22,6 +22,8 @@ pub struct About {
     /// A hidden phone cannot dispatch a previous page's request.
     site_hidden: bool = false
     site_visit: u64 = 0
+    /// The secondary window navigates independently of Settings.
+    window_visit: u64 = 0
     wide: f32 = 640.0
     over: Vec<Paper> = []
     /// The screenshot of the main window's page, and the help window's: each window has its own copy.
@@ -51,7 +53,8 @@ fn help_came(mut s: app.App, bytes: [u8]) needs { app.device.Disk } {
 /// `window`: the page is the help window's.
 fn to_paper(mut s: app.App, move p: Paper, window: bool) {
     s.system.about.tech = false
-    if !window && s.words.os.phone() { s.system.about.site_visit += 1 }
+    if window && s.words.os.desktop() { s.system.about.window_visit += 1 }
+    if !window && (s.words.os.phone() || s.words.os.desktop()) { s.system.about.site_visit += 1 }
     if window { s.system.about.browser_failed = false; s.system.about.over.push(move p) } else { s.path.push(.System { page: .Help { paper: move p } }) }
 }
 
@@ -59,7 +62,13 @@ fn browser_error(s: app.App) -> str { "${s.t("Open in browser")} — ${s.t("Fail
 
 @derive(Eq) pub struct HelpSource { opening: u64, depth: u64, paper: Paper, visit: u64 }
 
-fn help_source(s: app.App) -> Option<HelpSource> {
+fn help_source(s: app.App, window: bool = false) -> Option<HelpSource> {
+    if window {
+        if !s.words.os.desktop() || !s.system.about.window { return .None }
+        let depth = s.system.about.over.len()
+        let paper: Paper = if depth == 0 { .Docs } else { s.system.about.over[depth - 1].clone() }
+        return .Some(HelpSource { opening: 0, depth, paper, visit: s.system.about.window_visit })
+    }
     let depth = s.path.len()
     if depth == 0 || !s.window || s.system.about.site_hidden || s.screen != .Unlocked || s.big ||
         s.in_flow() || s.sheet != .None || s.menu != 0 || s.asked_over() { return .None }
@@ -68,22 +77,15 @@ fn help_source(s: app.App) -> Option<HelpSource> {
 }
 
 fn request_help_site(mut s: app.App, move url: str, window: bool) {
-    let source: Option<HelpSource> = if s.words.os.phone() { help_source(s) } else { .None }
-    if s.words.os.phone() && (window || source.is_none()) { return }
+    let checked = s.words.os.phone() || s.words.os.desktop()
+    let source: Option<HelpSource> = if checked { help_source(s, window) } else { .None }
+    if checked && source.is_none() { return }
     s.todo.push(.System { work: .Site { url: move url, window, source: move source } })
 }
 
 fn open_help_site(mut s: app.App, move url: str, window: bool, source: Option<HelpSource> = .None) needs { app.host.Host } {
     let phone = s.words.os.phone()
-    if phone && (window || source.is_none() || source != help_source(s)) { return }
-    if s.words.os.desktop() {
-        if window {
-            if !s.system.about.window { return }
-        } else {
-            let n = s.path.len()
-            if !s.window || n == 0 || !(s.path[n - 1] is .System { page: .Help { .. } }) { return }
-        }
-    }
+    if (phone || s.words.os.desktop()) && (source.is_none() || source != help_source(s, window)) { return }
     let opened = app.host.Host.now(.Site { url: move url }).yes()
     if !phone && !s.words.os.desktop() { return }
     if window { s.system.about.browser_failed = !opened }
