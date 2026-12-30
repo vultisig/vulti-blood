@@ -15,9 +15,13 @@ set -eu
 name=${1:?the name}; ws=${2:?the workspace}
 [ "${VB_DB:-}" != off ] || exit 0
 root=${VB_DB:-$HOME/.cache/vulti-blood-db}
-sum=$(sha256sum < "$(command -v blood)" | cut -c1-16)
+# A Mac has shasum and no sha256sum. With neither, or a sum that is not one, no store is named: a name without the path in it is the fault above.
+if command -v sha256sum > /dev/null; then sha() { sha256sum; }; elif command -v shasum > /dev/null; then sha() { shasum -a 256; }; else exit 0; fi
+sum=$(sha < "$(command -v blood)" | cut -c1-16)
 # The path as Blood sees it: the folder is there when a build is.
-mkdir -p "$ws"; name=$name-$(cd "$ws" && pwd -P | sha256sum | cut -c1-12)
+mkdir -p "$ws"; at=$(cd "$ws" && pwd -P | sha | cut -c1-12)
+case "$sum$at" in *[!0-9a-f]*) exit 0 ;; esac; [ ${#sum} = 16 ] && [ ${#at} = 12 ] || exit 0
+name=$name-$at
 # A store grows with every state of the sources it has seen (the app's: 3 GB after two runs, 4.3 GB after seven): over VB_DB_GB (8) it begins again.
 if [ -d "$root/$sum/$name" ] && [ "$(du -sm "$root/$sum/$name" | cut -f1)" -gt $((${VB_DB_GB:-8} * 1024)) ]; then rm -rf "$root/$sum/$name"; fi
 mkdir -p "$root/$sum/$name"; touch "$root/$sum/$name"
