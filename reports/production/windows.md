@@ -10,7 +10,7 @@ Compiler `0dda65b3` (`eb60a19b…`), libLLVM 20.1, toolkit `2579547b` or `d8f45f
 | Real Windows | x64 | arm64 | Run |
 |---|--:|--:|---|
 | The core's cases against the Rust: 3,560,991 each | 0 wrong | 0 wrong | 52798050623 |
-| **An installed test build by its window alone**, from the EXE and from the MSI: a new vault, both keys saved and read back, a login, lock, unlock, a new start | 52 of 52, twice | 52 of 52, twice | 52831303469 |
+| **An installed test build by its window alone**, from the EXE and from the MSI: a new vault, both keys saved and read back, a login, lock, unlock, "On trial" (iroh) switched off in Settings, a new start: the login is there and the switch still off | 58 of 58, twice | 58 of 58, twice | 52839567128 |
 | An installed release build the same way, up to the page that asks for Windows Hello; it makes no vault without | 11, twice | 11, twice | same |
 | A login filled by the app itself, Chrome and Edge | 8 | 8 | same |
 | MSI; EXE | 48; 44 | 48; 44 | 52798050623 |
@@ -25,7 +25,7 @@ Compiler `0dda65b3` (`eb60a19b…`), libLLVM 20.1, toolkit `2579547b` or `d8f45f
 has held a vault on Windows yet**: that wants a PC with Hello and a person (`reports/windows/on-a-pc.md`).
 
 Chrome's filled login on arm64 was red now and then: the extension fills and then signs in, the test's page went on, and a slow machine read it too late. The page
-stays now; that mend has not run yet.
+stays now: green on both in 52839463873 and 52839567128.
 
 ## Beside the released 26.9
 
@@ -66,5 +66,4 @@ another one, as the Rust's own times say, so this shows neither a loss nor none.
 - A person at a PC: TPM, Hello, a release build with a vault, camera, Wi-Fi, Narrator, SmartScreen, a graphics card, more than one screen.
 - The way to a public relay from Windows, never tried. Until `windows-relays` lands, the app on Windows trusts no relay's certificate, and so would reach other
   devices on the local network alone: read in the code by the iroh session, not run.
-- "On trial" (iroh) in Settings, and that its switch stays off after a restart: not looked at.
 - The released store taken over in place (decision 74): not begun here. Signing: the owner's.
