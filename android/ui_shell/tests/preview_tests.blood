@@ -26,7 +26,7 @@ struct Items {
 }
 @derive(Eq) enum Panel { FilePreview, Gallery { id: str, at: u64 } }
 @derive(Eq) enum Sheet { None, Items { sheet: Panel } }
-enum View { PhoneFile }
+enum View { PhoneFile, Gallery }
 fn View.side(v: View) -> u64 { 2048 }
 enum Span { Vault }
 enum Work { ReadPicture { key: str, file: File, kind: View, pdf: bool } }
@@ -419,8 +419,20 @@ test "A failed PDF page permits Back only while the same preview remains active"
     close_preview(mut s)
 }
 
+struct GalleryImage { id: ui.ImageId }
+fn App.gallery(s: App) -> Vec<u64> { [0] }
+fn App.picture(s: App, k: View, blob: str) -> Option<GalleryImage> {
+    if k is .Gallery {
+        for p in s.items.pictures.have {
+            if p.key == "gallery/$blob" { return .Some(GalleryImage { id: ui.ImageId { raw: p.id.to_u32() } }) }
+        }
+    }
+    .None
+}
+
 fn gallery_scene(f: Front, mut v: ui.View<Msg>) {
     let .Items { sheet: .Gallery { at, .. } } = f.s.sheet else { return }
+    let .Some(image) = gallery_image(f.s, at) else { return }
     v.stack("phone", ui.Box.fill()) { mut v =>
         v.stack("root", ui.Box.fill()) { mut v =>
             v.col("gallery", ui.Box.fill()) { mut v =>
@@ -428,7 +440,7 @@ fn gallery_scene(f: Front, mut v: ui.View<Msg>) {
                     v.rect("bar", ui.Box { h: .Fixed { pt: 48.0 } })
                     v.row("page", ui.Box.fill()) { mut v =>
                         v.row("photo", ui.Box.fill()) { mut v =>
-                            zoom_image(mut v, gallery_zoom_key(f.s, at), ui.Size { w: 200.0, h: 100.0 }, ui.ImageId { raw: 1 }, f.s.items.pictures.zoom, "Synthetic")
+                            zoom_image(mut v, gallery_zoom_key(f.s, at, image), ui.Size { w: 200.0, h: 100.0 }, image, gallery_zoom(f.s.items.pictures.zoom, image), "Synthetic")
                         }
                     }
                 }
@@ -443,6 +455,7 @@ test "gallery pinch requires a visible current image and leaves the bar outside 
         f.s.words.os = os
         f.s.sheet = .Items { sheet: .Gallery { id: "sample", at: 0 } }
         f.s.sheet_no = 1
+        f.s.items.pictures.have = [Shown { key: "gallery/one", id: 1 }]
         let scene = ui.Scene.open<Msg>(64, 200.0, 160.0)
         let host = ui.FakeShell {}
         let _ = scene.step_with(f, mut host, ui.OutlineText {}, gallery_scene)
@@ -481,6 +494,42 @@ test "gallery pinch requires a visible current image and leaves the bar outside 
         f.s.open.live = true
         f.s.words.os = .Desktop
         assert !gallery_pinch_hit(f.s, scene, 100.0, 98.0)
+    }
+}
+
+test "a retained gallery frame cannot arm a different image at the same index" {
+    for os in [Os.Android, .Ios] {
+        let f = Front { s: model("sample.png") }
+        f.s.words.os = os
+        f.s.sheet = .Items { sheet: .Gallery { id: "sample", at: 0 } }
+        f.s.sheet_no = 1
+        f.s.items.pictures.have = [Shown { key: "gallery/one", id: 1 }, Shown { key: "gallery/two", id: 2 }]
+        let scene = ui.Scene.open<Msg>(64, 200.0, 160.0)
+        let host = ui.FakeShell {}
+        let _ = scene.step_with(f, mut host, ui.OutlineText {}, gallery_scene)
+        assert gallery_pinch_hit(f.s, scene, 100.0, 98.0)
+        assert !gallery_pinch(mut f.s, scene, true, 1.0, 100.0, 98.0, 0.0, 0.0)
+        assert gallery_pinch(mut f.s, scene, false, 2.0, 100.0, 98.0, 0.0, 0.0)
+        scene.invalidate()
+        let _ = scene.step_with(f, mut host, ui.OutlineText {}, gallery_scene)
+        assert gallery_pinch(mut f.s, scene, false, 1.5, 100.0, 98.0, 0.0, 0.0)
+        assert f.s.items.pictures.zoom.scale == 3.0
+        f.s.open.contents.entries[0].file = .Some(File { name: "sample2.png", blob: "two" })
+        scene.invalidate()
+        assert !gallery_pinch_hit(f.s, scene, 100.0, 98.0)
+        assert !gallery_pinch(mut f.s, scene, false, 2.0, 100.0, 98.0, 0.0, 0.0)
+        assert !f.s.items.pictures.zoom.armed
+        let _ = scene.step_with(f, mut host, ui.OutlineText {}, gallery_scene)
+        assert gallery_pinch_hit(f.s, scene, 100.0, 98.0)
+        assert gallery_zoom(f.s.items.pictures.zoom, ui.ImageId { raw: 2 }).scale == 1.0
+        assert !gallery_pinch(mut f.s, scene, false, 2.0, 100.0, 98.0, 0.0, 0.0)
+        assert !gallery_pinch(mut f.s, scene, true, 1.0, 100.0, 98.0, 0.0, 0.0)
+        assert gallery_pinch(mut f.s, scene, false, 2.0, 100.0, 98.0, 0.0, 0.0)
+        assert f.s.items.pictures.zoom.scale == 2.0
+        f.s.items.pictures.have.clear()
+        assert !gallery_pinch_hit(f.s, scene, 100.0, 98.0)
+        assert !gallery_pinch(mut f.s, scene, false, 2.0, 100.0, 98.0, 0.0, 0.0)
+        assert !f.s.items.pictures.zoom.armed
     }
 }
 

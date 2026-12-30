@@ -217,7 +217,7 @@ fn draw_gallery(s: App, mut v: ui.View<Msg>, at: u64) {
             let name = if f.label.is_empty() { s.t("Photo") } else { f.label.clone() }
             if s.picture(.Gallery, f.blob) is .Some(p) {
                 if s.words.os.phone() {
-                    zoom_image(mut v, gallery_zoom_key(s, at), fitted(p, w, h), p.id, s.items.pictures.zoom, name)
+                    zoom_image(mut v, gallery_zoom_key(s, at, p.id), fitted(p, w, h), p.id, gallery_zoom(s.items.pictures.zoom, p.id), name)
                 } else {
                     v.image("image", fitted(p, w, h), p.id)
                     v.describe_image(name)
