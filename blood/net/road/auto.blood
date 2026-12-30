@@ -6,7 +6,7 @@ namespace road
 const SYNC_PORT: u16 = 47824
 
 // AS 2104-2111, 2141; Tailcat.swift 32, 42, and the 60 s of Tailcat.syncInterval.
-const HEAD_START: u64 = 1000
+const HEAD_START: u64 = HELLO_HOLD
 const ROUND: u64 = 60_000
 const SYNC_DIAL: u64 = 10_000
 const OFFER: u64 = 10_000
@@ -38,6 +38,7 @@ struct Auto {
     again_at: u64 = 0,
     seen: Vec<Seen> = [],
     dials: Vec<Dialled> = [],
+    local_until: u64 = 0,
     next_round: u64 = 0,
     hurried: u64 = 0,
 }
@@ -49,7 +50,7 @@ linear struct Knock { pipe: road.pipe.Pipe, instance: Vec<u8>, id: u8, since: u6
 
 /// What this device does of automatic sync, each round of the caller's. `host`: it announces itself, under a new name for each `round`, and
 /// takes connections. `guest`: it looks for hosts and connects to each, and dials the devices of `dial` (their ids and tailcat addresses,
-/// SECRET; none that has a session): a second after it began, then every minute, with `hurry` at once.
+/// SECRET; none that has a session): after local discovery, then every minute or on `hurry`.
 pub fn Road.auto(r: Road, host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]) {
     r.all.with_mutex({ mut s =>
         if s.auto.host != host || s.auto.guest != guest || s.auto.round != round { s.auto.changed = true }
@@ -122,7 +123,8 @@ fn sync(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
         s.auto.changed = false
         // A new round: another name, and every host is new.
         stop_auto(mut s, now)
-        s.auto.next_round = now + if s.o.local { HEAD_START } else { 0 }
+        s.auto.local_until = now + if s.o.local { HEAD_START } else { 0 }
+        s.auto.next_round = s.auto.local_until
     }
     let shows = false
     for x in s.sessions { if x.waits { shows = true } }
@@ -258,7 +260,7 @@ fn reach(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Cloc
         s.auto.seen[i].next_at = now + NEXT_ADDRESS
         if move road.pipe.Pipe.dial(h.at[h.next]) is .Some(p) { s.knocks.push_linear(Knock { pipe: p, instance: h.instance.clone(), id: 0, since: now }) }
     }
-    let hurry = s.auto.hurry && now >= s.auto.hurried + HURRY
+    let hurry = s.auto.hurry && now >= s.auto.local_until && now >= s.auto.hurried + HURRY
     if now >= s.auto.next_round || hurry {
         if hurry { s.auto.hurried = now }
         if now >= s.auto.next_round { s.auto.next_round = now + ROUND }

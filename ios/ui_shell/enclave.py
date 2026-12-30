@@ -55,8 +55,8 @@ sub('let Kept { routes, way,', 'let Kept { launch: _, routes, way,')
 sub('app.places.Mounted(routes) } { s.load() }', '''app.places.Mounted(routes) } { s.load() }
     s.route.enabled = true
     s.route.other = group.has_other()''')
-sub('if kind == ui.engine.EV_TICK { phone_display(h, false) }', '''if kind == ui.engine.EV_TICK {
-            phone_display(h, false)
+sub('        phone_display(h, false)', '''        phone_display(h, false)
+        if kind == ui.engine.EV_TICK {
             if switch_phone(h) { return flags | ui.ios.REQ_WANTS_FRAME }
         }''')
 (entry.parent / 'vault_route.blood').write_text(Path(__file__).with_name('vault_route.blood').read_text())

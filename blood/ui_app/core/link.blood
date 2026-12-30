@@ -393,10 +393,10 @@ pub fn clean(name: str) -> str {
 // -------------------------------------------------------------- the channel
 
 /// One side of a session. `session`: the core's, 0 until both sides have shown their keys.
-pub struct Channel { sid: str = "", host: bool = false, session: u64 = 0, sent: u64 = 0, got: u64 = 0 }
+pub struct Channel { sid: str = "", host: bool = false, session: u64 = 0, sent: u64 = 0, got: u64 = 0, assembling: Vec<u8> = [], expected: u64 = 0 }
 
 pub fn Channel.there(c: Channel) -> bool { !c.sid.is_empty() }
-pub fn Channel.end(mut c: Channel) { app.call.end(c.session); c = Channel {} }
+pub fn Channel.end(mut c: Channel) { app.call.end(c.session); c.assembling.zeroize(); c = Channel {} }
 
 /// A frame as it is: `offer`, `hello`, `finish` and `error` alone.
 pub fn Channel.send_open(mut c: Channel, move o: Out) needs { Link } fails { app.call.Fault } {
@@ -420,6 +420,30 @@ pub fn Channel.send(mut c: Channel, move o: Out) needs { Link } fails { app.call
 
 /// A message that is whole JSON already. The caller wipes a secret one.
 pub fn Channel.send_whole(mut c: Channel, m: [u8]) needs { Link } fails { app.call.Fault } {
+    // A summary can exceed Road's 1 MiB after both base64 encodings.
+    // Keep normal frames unchanged. Each fragment travels inside its own
+    // authenticated envelope, in order on this one session.
+    if m.len() <= WHOLE_LIMIT { c.seal_frame(m)?; return }
+    if m.len() > MESSAGE_LIMIT { fail bad("message too large") }
+    let at: u64 = 0
+    while at < m.len() {
+        let to = std.num.min(at + PIECE, m.len())
+        let f = message("message_piece")
+        defer f.b.zeroize()
+        f.num("at", at)
+        f.num("size", m.len())
+        f.bytes("data", m[at..to])
+        f.b.push_byte('}')
+        c.seal_frame(f.b.view_of())?
+        at = to
+    }
+}
+
+const WHOLE_LIMIT: u64 = 700000
+const PIECE: u64 = 1 << 18
+const MESSAGE_LIMIT: u64 = 1 << 25
+
+fn Channel.seal_frame(mut c: Channel, m: [u8]) needs { Link } fails { app.call.Fault } {
     let sealed = app.call.bytes(64 + m.len(), |mut out| mac.pairing.vb_mac_secure_session_seal(c.session, m, mut out))?
     let f = message("s")
     f.bytes("c", sealed)
@@ -440,7 +464,7 @@ pub fn Channel.turned(c: Channel, told: str) -> bool needs { Link } { if c.host 
 
 /// The messages of the protocol that this app knows, or has to refuse. One of another name comes from
 /// a newer app and is passed over (docs/APP-PROTOCOL.md); so is `ping`, which says only that it came.
-const KNOWN: [str; 91] = ["help_done", "error", "confirmed", "assigned", "roster", "relay", "peer", "peer_offer", "peer_response", "peer_finish", "dealing",
+const KNOWN: [str; 92] = ["help_done", "error", "confirmed", "assigned", "roster", "relay", "peer", "peer_offer", "peer_response", "peer_finish", "dealing",
     "dealings", "share", "ready", "vault", "log", "saved", "done", "restore_request", "restore_vault", "add_request", "add_ready", "add_commit", "rename_request", "rename_ready",
     "rename_commit", "renamed", "rename_done", "unlock_request", "partial", "denied", "summary", "delta", "changed", "bye",
     "emergency_request", "emergency_ready", "emergency_deal", "emergency_commit", "cosign_request", "hello", "finish",
@@ -449,7 +473,7 @@ const KNOWN: [str; 91] = ["help_done", "error", "confirmed", "assigned", "roster
     "ssh_ask", "ssh_signed", "ssh_declined", "ssh_done", "login_ask_done", "login_end"
     // Automatic sync's (core/auto.blood).
     "sync_hello", "sync_none", "device_hello", "device_package", "device_same", "device_more", "device_done", "inbox"
-    "log_summary", "log_more", "records", "activity_have", "activity", "blob_want", "blob", "blob_none", "share_hello"
+    "log_summary", "log_more", "records", "activity_have", "activity", "blob_have", "blob_want", "blob", "blob_none", "share_hello"
     // Another person's device (core/share.blood).
     "share_package", "share_denied", "share_removed", "share_progress", "share_done", "share_held"
     "login_ask", "login_ask_end", "login_used"
@@ -486,6 +510,16 @@ pub fn Channel.next(mut c: Channel) -> Option<In> needs { Link } fails { app.cal
         let plain = app.call.bytes(64 + sealed.len(), |mut out| mac.pairing.vb_mac_secure_session_open(c.session, sealed, mut out))?
         defer plain.zeroize()
         let inner = read(plain)?
+        if inner.t() == "message_piece" {
+            let ready = c.accept_piece(inner)?
+            inner.wipe()
+            if !ready { continue }
+            let joined = std.mem.replace(mut c.assembling, [])
+            defer joined.zeroize()
+            c.expected = 0
+            inner = read(joined)?
+            if inner.t() == "message_piece" { fail bad("nested message") }
+        } else if c.expected != 0 { fail bad("incomplete message") }
         if inner.t() == "error" { fail app.call.Fault { tag: app.call.OTHER, why: "Other device: ${inner.maybe("reason") ?? ""}" } }
         if is_known(inner.t()) { return .Some(move inner) }
         inner.wipe()
@@ -494,3 +528,16 @@ pub fn Channel.next(mut c: Channel) -> Option<In> needs { Link } fails { app.cal
 
 /// The other device's identity, 2,017 bytes.
 pub fn Channel.peer(c: Channel) -> Vec<u8> fails { app.call.Fault } { app.call.plain(4096, |mut out| mac.pairing.vb_mac_secure_session_peer_identity(c.session, mut out))? }
+
+fn Channel.accept_piece(mut c: Channel, m: In) -> bool fails { app.call.Fault } {
+    let at = m.num("at")?
+    let total = m.num("size")?
+    if total <= WHOLE_LIMIT || total > MESSAGE_LIMIT || at != c.assembling.len() ||
+        at >= total || (at != 0 && total != c.expected) { fail bad("message range") }
+    let b = m.bytes("data")?
+    defer b.zeroize()
+    if b.len() != std.num.min(PIECE, total - at) { fail bad("message length") }
+    c.expected = total
+    c.assembling.push_bytes(b)
+    c.assembling.len() == total
+}

@@ -87,6 +87,7 @@ pub fn Said.yes(s: Said) -> bool { s is .Yes }
 pub fn Said.text(s: Said) -> str { if s is .Text { text } { text.clone() } else { "" } }
 
 pub service Host {
+    fn pairing_display(_on: bool) {}
     /// Something that waits, for a person or for the system. Its number; 0: it could not be asked.
     fn start(move job: ui_shell.jobs.Job) -> u64;
     /// The answer once it is there, and once. Does not wait.
