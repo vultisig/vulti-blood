@@ -414,13 +414,13 @@ test "a desktop file enlarges only its displayed image and releases it on lock" 
     }
 }
 
-test "desktop choosers keep their original Files folder through conversion and Save" {
+test "phone and desktop choosers keep their original Files folder through conversion and Save" {
     let b = app.items_tests.bench()?
     defer b.end()
     provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
         w.s.items.files = true
-        for os in [app.os.Os.Linux, .Windows] {
+        for os in [app.os.Os.Linux, .Windows, .Android, .Ios] {
             w.s.words.os = os
             w.s.items.tree.all = ["One/A", "Two/A"]
             w.s.items.folder = "One/A"
