@@ -189,6 +189,55 @@ only says so for its own keys?
 - **Linux:** an item of the system's keyring (Secret Service), beside the seed (`linux/ui_shell/on_linux/identity_linux.blood`). Whatever runs as this person can
   read it while the keyring is open.
 
+### 11.3 One-device vaults: the backup and the picture are the whole vault
+
+The owner's decisions 81 and 83, 30 December. **The released apps do not have this.** Design, alternatives and what was
+run: `reports/design/backup-carries-a-share.md`. Code: `mac/blood-ffi/picture_backup.blood`, `emergency.blood`
+(`pair_from_boxes`), `opening.blood` (`vb_mac_restore_with_picture`), `activity.blood`
+(`vb_mac_unlocked_vault_backup_header_with_keys`).
+
+A one-device vault is shared 2 of 3: the device (1), a code on paper under a passphrase (4), a picture (5). The picture
+holds a random 128-bit key `K`, not a share; share 5 lies sealed under `K` on the device and in the code. Released: a new
+device needs the backup, the code, its passphrase and the picture. Here a new vault has no code. Share 4 is sealed under
+`K` too, and both boxes stand in the public part of every backup:
+
+    {"p3": .., "wrapped_m": "..", "keys": ["<share 4>", "<share 5>"]}
+    box = 4 (1) || nonce (12) || ChaCha20-Poly1305(HKDF-SHA256(K, "vulti/emergency/key/v2"), nonce,
+          epoch || s || k_s || r_s, AAD "vulti/emergency/key/v2" || share's number || 4) || tag
+
+The box is the released core's (`HiddenKey::seal`), byte for byte its form. New is what is sealed (share 4 also), where it
+lies, and what follows from it.
+
+**What then protects the vault:**
+
+| Someone has | They get |
+|---|---|
+| the backup | nothing to guess but `K`, 128 random bits |
+| the picture | nothing |
+| **the backup and the picture** | **the vault**: no device, no passphrase, no approval |
+| the device, past its lock, and the picture | the vault, as in the released apps |
+
+**It cannot be revoked.** `P` and `m` do not change with new keys, so an old backup's boxes and its old picture open any
+later backup of the vault too (run). In the released apps the same holds for an old code and an old picture.
+
+**A lost picture is a lost vault, with the device in hand.** No second share is left. The owner knows it (decision 83).
+
+**We ask:**
+
+1. Is 128 bits in a picture, beside a file meant for a cloud folder, enough as the only thing between them and the vault?
+   The reader that finds `K` in a picture is open source, and every picture in an account can be tried.
+2. Two plaintexts under one key derived from `K`, with random 12-byte nonces and the share's number in the AAD. Today one.
+3. The boxes are read before anything vouches for them. The header's seal covers the public part, but opens last. A
+   changed box can only fail, as far as we see; ChaCha20-Poly1305 does not commit to its key.
+4. Should "Make a new key" also give the vault a new `m`, so that old pairs stop to open new backups?
+5. The decoy's backup carries the same boxes, since the decoy lies under the same threshold key. Whoever is made to open
+   it with the real picture gives away what opens the real backup.
+
+**Run** (Linux x86-64, compiler 0.0.22, both back ends): `checks/picture-backup/run.py`, 20 checks, and ten broken copies of
+the library, each caught; the unchanged cores of 26.6 to 26.9 open such a backup with the code and the picture; the search
+of memory, after each call and with freed blocks held, finds nothing that is not allowed. **Not run:** the compiler the apps
+ship with, arm64, the apps' screens (not built when this was written). Nobody outside has read it.
+
 ## Where to read
 
 `reports/crypto/CLOSING.md`; `reports/crypto/{xchacha,mlkem,mldsa,p256,p384,frost,keys,pairing,seal}.md`; `reports/crypto/linux-ct-primitives.md`, `linux-and-acvp.md`, `copies-review.md`; `reports/fork/{black-box-list,mask-branches,dropped-wipe}.md`; `reports/fuzz/status.md`; `reports/review-2026-12-30/{core,secure,net,verification,verification-fixes}.md`; `verification/README.md`, `verification/cic/README.md`, `verification/{algorithms,aead}/README.md` with their `evidence.log`; `seam/crypto.h`; `harness-ct/`.
