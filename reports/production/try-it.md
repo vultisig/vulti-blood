@@ -44,6 +44,18 @@ in a plain file, which does not stop a try with a test vault.
 4. Lock, unlock, add a login, close and open the app, find the login again.
 5. Write into this page's row: who, which machine, the date, the package's SHA-256 from `OUT/SHA256SUMS`.
 
+## Known limits
+
+- **From builds of main d8705d51 on (backup D, decisions 81 and 83).** Do not open a new one-device vault with an older
+  build, or with the released app, on the same device. An older build drops what the vault's backups need. Vulti
+  notices the next time you open the vault and asks you to make a new key; backups made by the older build in between
+  cannot be opened on a new device.
+  (The core session, run with today's Blood core. The upgrade session ran the released engines 26.6 to 26.9 on such a
+  vault over the desktop store on Linux: they drop the data as said, and Vulti put it back by itself from the decoy's
+  copy, 4 of 4. A released version that rewrites both copies was not run, and the released Mac app itself was read
+  from its source, not run: so the line stays on the safe side. No package in the table above is of d8705d51 or later
+  yet.)
+
 ## Seeing iroh work (the iroh session; done by nobody with an installed package yet)
 
 It is in a build only where the app has it: Linux once `vulti-wip/iroh-on` is on main; Mac with `vulti-wip/iroh-mac`
