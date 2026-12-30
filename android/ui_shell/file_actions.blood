@@ -2,32 +2,11 @@
 // Recheck state on dispatch as well as draw, including the gap before a frame.
 namespace app
 
-fn phone_folder_ready(s: App) -> bool {
-    s.open.there() && !s.items.picking && !s.items.busy && !s.keeping() && !s.saving()
-}
-
 fn phone_file_live(s: App) -> bool { s.sheet == .None && phone_folder_ready(s) }
 
 fn phone_folder_form(s: App) -> bool {
     if s.sheet is .Items { sheet } { return sheet is .NewFolder { .. } || sheet is .Rename { .. } || sheet is .Move { .. } }
     false
-}
-
-// Direct row-menu moves have no sheet. A destination from Move to must
-// still belong to that opening, even if the item was opened again.
-fn phone_move_allowed(s: App, id: str, folder: str, sheet_no: u64) -> bool {
-    if !phone_folder_ready(s) { return false }
-    if sheet_no == 0 {
-        if s.sheet != .None { return false }
-    } else {
-        if sheet_no != s.sheet_no { return false }
-        let .Items { sheet: .Move { id: shown } } = s.sheet else { return false }
-        if shown != id { return false }
-    }
-    if !folder.is_empty() && !s.items.tree.all.contains(folder) { return false }
-    let .Some(i) = s.entry(id) else { return false }
-    let .Some(here) = folder_of(s.open.contents.entries[i]) else { return false }
-    here != folder
 }
 
 fn phone_file_menu(s: App) -> bool { s.menu == MENU_ADD && s.items.files && s.open.there() }

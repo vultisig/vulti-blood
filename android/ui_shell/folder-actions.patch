@@ -12,20 +12,11 @@
                  if s.words.os == .Ios {
 --- a/groups/items.blood
 +++ b/groups/items.blood
-@@ -57,3 +57,3 @@
-     Go
--    MoveTo { id: str, folder: str }
-+    MoveTo { id: str, folder: str, sheet_no: u64 = 0 }
-     // Health.
-@@ -383,3 +383,7 @@
-         .Go => app.items_go(mut s),
--        .MoveTo { id, folder } => { s.close_form(); s.todo.push(.Items { work: .Place { id, folder } }) }
-+        .MoveTo { id, folder, sheet_no } => {
-+            if s.handset && !app.phone_move_allowed(s, id, folder, sheet_no) { return }
-+            s.close_form()
-+            s.todo.push(.Items { work: .Place { id, folder } })
-+        }
-         .Page { page } => {
+@@ -415,3 +415,3 @@
+         .MoveTo { id, folder, sheet_no } => {
+-            if sheet_no != 0 && !app.phone_move_allowed(s, id, folder, sheet_no) { return }
++            if (s.handset || sheet_no != 0) && !app.phone_move_allowed(s, id, folder, sheet_no) { return }
+             s.close_form()
 --- a/work_items.blood
 +++ b/work_items.blood
 @@ -389,2 +389,3 @@

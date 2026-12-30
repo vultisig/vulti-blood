@@ -40,10 +40,15 @@ cp "$ws/app/screens/wrapped_action.blood" "$here/file_actions.blood" "$here/test
     echo '@derive(Eq) enum MoveMsg {'
     sed -n '/^    MoveTo { id: str, folder: str, sheet_no: u64 = 0 }$/p' "$ws/app/groups/items.blood"
     echo '}'
+    sed -n '/^fn phone_folder_ready(/,/^}/p; /^fn phone_move_allowed(/,/^}/p' "$ws/app/screens/folders.blood"
+    echo 'fn dispatch_sheet_move(mut s: App, move m: MoveMsg) { match move m {'
+    sed -n '/^        \.MoveTo { id, folder, sheet_no } => {/,/^        }$/p' "$here/../../blood/ui_app/groups/items.blood"
+    echo '} }'
     echo 'fn dispatch_move(mut s: App, move m: MoveMsg) { match move m {'
     sed -n '/^        \.MoveTo { id, folder, sheet_no } => {/,/^        }$/p' "$ws/app/groups/items.blood"
     echo '} }'
 } >pair.blood
+grep -Fq 'ios_move_row(mut v, path, name, on, c.primary, .Items { msg: .MoveTo { id: id.clone(), folder: path.clone(), sheet_no: s.sheet_no } })' "$ws/app/screens/folders.blood"
 grep -Fq 'v.row("move-$path", ui.Box { min_h: 48.0' "$ws/app/screens/folders.blood"
 grep -Fq 'folder: path, sheet_no: s.sheet_no' "$ws/app/screens/folders.blood"
 grep -Fq 's.handset && phone_folder_form(s) && !phone_folder_ready(s)' "$ws/app/work_items.blood"
