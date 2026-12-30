@@ -14,5 +14,8 @@ VB_FOR=macos VB_KIND=release VB_GATE=1 VULTI_TEAM=GATE000000 VULTI_CHROME_ID=- V
     sh "$here/../blood/ui_app/workspace.sh" "$work" > "$work.log" 2>&1 || { tail -5 "$work.log"; exit 1; }
 (cd "$work" && blood build app.main --target macos-arm64 --emit ir -o "$work/ir") > "$work.log" 2>&1 || { grep -v '^$' "$work.log" | head -20; exit 1; }
 [ "$(find "$work/ir" -type f | xargs cat | wc -c)" -gt 20000000 ] || { echo "release gate: the release build's IR is too small to be the app"; exit 1; }
+# The toolkit's host sources lie beside the IR as text (ir/native): what of them is compiled, and with which switch, is the Mac build's to show
+# (release/build.sh mac ends with the same check over the built app). Here: the Blood code.
+rm -rf "$work/ir/native"
 python3 "$here/check.py" gate "$work/ir" || { echo "release gate: a release build holds what it may not"; exit 1; }
 rm -rf "$work" "$work.log" "$work.blind"
