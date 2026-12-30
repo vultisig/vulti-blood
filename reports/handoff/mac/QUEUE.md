@@ -1306,6 +1306,12 @@ checks/net/iroh/app/once.py public IROH_CHECK` (the script is on `vulti-wip/wind
 (c) 118's (c) to (e) as they stand. (d) The wakings of 127 with iroh on (mind the caution above). Settings must
 show iroh "On trial". Send back: sizes, the script's last lines, what was seen.
 
+**135. Main moved: 2743efe2 (2026-12-30 18:45 UTC).** On it: the road's wakes with a code shown are mended (the
+caution above for 127 and 131(a) is lifted: measure on this main or later); the extension's messages (132 may
+start); iroh's fixes; the 0.0.27 password mend; the Windows and Linux release work; the proofs' stagers in the
+gate. Fast gate 817/817 on Linux; the Mac's part was compiled to IR only, never linked or run: your first build
+of it is a result. The slow gate is running; "main is green" follows from me. Picture alone is NOT on it.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
