@@ -1,8 +1,8 @@
 // The page: the devices' frames, the visitor's fingers and keys, and a path of a few steps that nobody has to take.
-import { around } from './around.js?v=0e406f65'
-import { samples } from './samples.js?v=0e406f65'
-import { programs } from './programs.js?v=0e406f65'
-import { zip, unzip } from './zip.js?v=0e406f65'
+import { around } from './around.js?v=c74a554e'
+import { samples } from './samples.js?v=c74a554e'
+import { programs } from './programs.js?v=c74a554e'
+import { zip, unzip } from './zip.js?v=c74a554e'
 const EV = { move: 3, down: 4, up: 5, scroll: 6, key: 7, blur: 12, action: 17 }
 const SHOW_MENU = 6
 
@@ -71,7 +71,7 @@ async function open() {
   const mine = ++run
   opened = false
   try {
-    worker ||= new Worker('worker.js?v=0e406f65', { type: 'module' })
+    worker ||= new Worker('worker.js?v=c74a554e', { type: 'module' })
     worker.onerror = e => { worker = null; for (const [, not] of asked.values()) not(Error(e.message || 'the worker could not start')); asked.clear() }
     worker.onmessage = ({ data: m }) => {
       const d = all[m.key]
@@ -198,6 +198,8 @@ for (const id of ['more', 'ghost']) $(id).onpointerdown = $(id).onmousedown = e 
 function fit() {
   // A frame may be resized while the module is on its way: the devices are not there yet, and are fitted as soon as they are.
   if (!all.watch || !worker || !opened) return
+  // A frame that is folded away keeps the last good size.
+  if (APP && $('stage').clientWidth <= 24) return
   if (APP) return Promise.all(Object.keys(all).map(id => {
     const d = all[id], [w, h] = SIZE[id](small.matches), z = id === 'laptop' ? Math.min(1, ($('stage').clientWidth || w) / w) : id === 'help' || id === 'fill' ? 1 : phoneScale()
     d.screen.style.width = w * z + 'px'; d.screen.style.height = h * z + 'px'; d.width = w; d.height = h
