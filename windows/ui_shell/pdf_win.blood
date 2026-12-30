@@ -39,7 +39,14 @@ fn PdfBook.destination(p: PdfBook, revision: u64, forward: bool) -> Option<u64> 
     .Some(if forward { p.page + 1 } else { p.page - 1 })
 }
 
-fn pdf_turn(mut s: App, source: str, revision: u64, forward: bool) {
+// A keyboard command belongs to one detail opening. A pointer click
+// or screen reader activation still uses the buttons' own route.
+fn App.pdf_key_scope(s: App, opening: u64) -> bool {
+    opening == s.opened_n && !s.big && s.items.typing.is_none() && !s.items.picking && !s.items.looking
+}
+
+fn pdf_turn(mut s: App, source: str, revision: u64, forward: bool, opening: Option<u64> = .None) {
+    if opening is .Some(n) && !s.pdf_key_scope(n) { return }
     let .Some(n) = s.items.pictures.pdf_at(picture_key(.Peek, s.items.here)) else { return }
     let .Some(next) = s.items.pictures.books[n].destination(revision, forward) else { return }
     if s.items.busy || !s.no_panel() || !s.pdf_visible(s.items.pictures.books[n]) { return }
@@ -105,6 +112,17 @@ fn pdf_uploaded(mut s: App, key: str, w: u64, h: u64, id: ui.ImageId) {
     pdf_missed(mut s, key)
 }
 
+// View.key yields to the focused editor and modal barriers. Bind only
+// the unmodified arrows that can turn the currently displayed page.
+fn pdf_keys(s: App, mut v: ui.View<Msg>, source: str, p: PdfBook) {
+    if !s.pdf_key_scope(s.opened_n) || s.items.busy || !s.no_panel() || !s.pdf_visible(p) { return }
+    for (key, forward) in [(ui.KeyIn.Left, false), (.Right, true)] {
+        if p.destination(p.revision, forward).is_some() {
+            v.key(key, ui.Mods {}, .Items { msg: .PdfTurn { source: source.clone(), revision: p.revision, forward, opening: .Some(s.opened_n) } })
+        }
+    }
+}
+
 fn pdf_controls(s: App, mut v: ui.View<Msg>, source: str, f: vault.entry.FileRef, c: app.look.Ink) {
     let .Some(n) = s.items.pictures.pdf_at(picture_key(.Peek, f.blob)) else { return }
     let p = s.items.pictures.books[n]
@@ -112,6 +130,7 @@ fn pdf_controls(s: App, mut v: ui.View<Msg>, source: str, f: vault.entry.FileRef
     let ready = p.pending.is_empty() && !s.items.busy
     let revision = p.revision
     v.row("pdf", ui.Box { h: .Fixed { pt: 48.0 }, align: .Center }) { mut v =>
+        pdf_keys(s, mut v, source, p)
         if ready && p.page > 0 {
             app.look.icon_as(mut v, "back", s.t("Back"), "chevron.left", c.primary, .Button, .Items { msg: .PdfTurn { source: source.clone(), revision, forward: false } }, "", 48.0, 18.0, 1u8, 48.0)
         } else { v.spacer("start", .Fixed { pt: 48.0 }, .Fixed { pt: 1.0 }) }
