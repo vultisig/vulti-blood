@@ -83,13 +83,13 @@ fn turn_files(mut s: App, revision: u64, forward: bool, mut c: ui.Cmds<Msg>) {
     s.version += 1
     // A fresh scroll starts at the top and removes both old controls.
     // Keep keyboard focus on the same direction until the last such page.
-    if s.words.os.desktop() && c.key_activation {
+    if c.key_activation && (s.words.os.desktop() || (s.words.os == .Android && s.file_keyboard())) {
         c.focus(file_pager_id(s.base(), s.items, forward))
     }
 }
 
 fn App.file_keyboard(s: App) -> bool {
-    s.words.os.desktop() && !s.big && !s.in_flow() && s.no_panel() &&
+    (s.words.os.desktop() || s.words.os == .Android) && !s.big && !s.in_flow() && s.no_panel() &&
         s.window && s.open.there() && s.items.files && !s.sharing.with_me_on && !s.center_search() &&
         s.row_accessible() && s.items.rows.carry.is_empty()
 }

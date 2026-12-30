@@ -96,6 +96,15 @@ Verify that a focused native editor retains the navigation keys
 and the system Home key still belongs to Android. The host check in
 `sh "$BLOOD_SRC/pkg/ui/android/tests/navigation.sh"` uses a JDK only.
 
+In Files, focus a folder and use Up and Down to move between folders and
+files. Page Up and Page Down move within the displayed page. Home and End
+focus its first and last available rows. Press Enter on a folder, then
+activate the parent folder button and check that focus returns to the
+original folder. With more than 500 rows, press Enter on Next. Focus should
+stay on the new top pager and switch to Back at the end. A tap on Next
+should not move keyboard focus to Back. Repeat while a sheet is open and
+check that the covered rows stay still.
+
 In a regular Blood text field, place the cursor before the middle
 letter of `aéb`. One press of physical forward Delete should leave
 `ab`. Releasing the key, switching focus or pressing Delete at the

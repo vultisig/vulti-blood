@@ -42,7 +42,7 @@ const GET: u64 = 1
 const PLAIN: u64 = 2
 @derive(Copy, Eq) enum Screen { Locked, Unlocked, Setup }
 @derive(Copy, Eq) enum Sheet { None, Form }
-@derive(Copy, Eq) enum ItemMsg { NoSearch, PreviewTurn { forward: bool }, PreviewRetry { key: u64 }, PasteCode, TakePhoto, Shutter, StartItemCamera { owner: u64 }, ItemShutter { owner: u64 } }
+@derive(Copy, Eq) enum ItemMsg { FileHop { revision: u64 }, NoSearch, PreviewTurn { forward: bool }, PreviewRetry { key: u64 }, PasteCode, TakePhoto, Shutter, StartItemCamera { owner: u64 }, ItemShutter { owner: u64 } }
 @derive(Copy, Eq) enum Presence { Visible, Hidden, Deferred }
 @derive(Copy, Eq) enum Msg { Escape, Cancel, PhonePaste, RowMenuFocus { n: u64 }, Items { msg: ItemMsg } }
 struct Field { value: str = "" }
@@ -244,15 +244,18 @@ test "Get keeps Back only while editing or showing a result" {
     }
 }
 
-test "menu navigation waits for the active list with no press or paste offer" {
-    for n in 0..5 {
+test "menu and file navigation wait for the active list with no press, editing or paste offer" {
+    for n in 0..6 {
         let f = Front {}
         if n == 1 { f.presence = .Hidden }
         if n == 2 { f.presence = .Deferred }
         if n == 3 { f.finger = .Some(1) }
         if n == 4 { f.paste = .Some(PasteOffer {}) }
-        let c = heard(mut f, .RowMenuFocus { n: 0 }, ui.Cmds<Msg> {})
-        assert c.actions.is_empty() == (n != 0)
+        if n == 5 { f.s.items.typing = .Some(1) }
+        for m in [Msg.RowMenuFocus { n: 0 }, .Items { msg: .FileHop { revision: 1 } }] {
+            let c = heard(mut f, m, ui.Cmds<Msg> {})
+            assert c.actions.is_empty() == (n != 0)
+        }
         assert f.paste.is_some() == (n == 4)
     }
 }
