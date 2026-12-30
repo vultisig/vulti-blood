@@ -64,3 +64,66 @@ test "another two-factor way: chosen, asked where it goes, saved, shown, changed
         }
     }
 }
+
+fn picker_input(mut w: app.walk.Walk, e: ui.Input) {
+    w.scene.input_with(mut w.s, e, app.draw, app.walk.on)
+    w.draw()
+}
+fn picker_source(mut w: app.walk.Walk, prefix: str) -> ui.Id {
+    w.draw()
+    for n in w.tree() { if n.text.starts_with(prefix) { return ui.Id { bits: n.id } } }
+    ui.Id.none()
+}
+
+test "desktop form pickers focus the current choice and reject keys from another opening" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+            let w = app.items_tests.opened()?
+            w.settle()
+            for os in [app.os.Os.Linux, .Windows] {
+                w.s.words.os = os
+                w.send(.Add)
+                let label = picker_source(mut w, "Label, ")
+                assert !label.is_none()
+                picker_input(mut w, .Focus { id: label })
+                picker_input(mut w, .Key { key: .Space })
+                assert w.s.menu == app.MENU_LABEL && !w.scene.focused().is_none()
+                picker_input(mut w, .Key { key: .Escape })
+                assert w.s.menu == 0 && w.scene.focused() == label
+                let method = picker_source(mut w, "Method, None")
+                assert !method.is_none()
+                picker_input(mut w, .Focus { id: method })
+                picker_input(mut w, .Key { key: .Enter })
+                assert w.s.menu == app.MENU_FACTOR
+                picker_input(mut w, .Key { key: .Down })
+                let selected = w.scene.focused()
+                picker_input(mut w, .Key { key: .Enter })
+                assert w.s.menu == 0 && w.s.factor == "app" && w.scene.focused() == method
+                picker_input(mut w, .Key { key: .Space })
+                assert w.s.menu == app.MENU_FACTOR && w.scene.focused() == selected
+                picker_input(mut w, .Key { key: .Escape })
+                w.send(.Cancel)
+                w.send(.AddItem { kind: "card" })
+                let network = picker_source(mut w, "Network, —")
+                assert !network.is_none()
+                picker_input(mut w, .Focus { id: network })
+                picker_input(mut w, .Key { key: .Enter })
+                assert w.s.menu == app.MENU_CHOICE
+                let owner = w.s.list_picker
+                let at = w.s.choosing
+                picker_input(mut w, .Key { key: .Down })
+                picker_input(mut w, .Key { key: .Space })
+                assert w.s.menu == 0 && w.scene.focused() == network
+                assert picker_source(mut w, "Network, Visa") == network
+                w.send(.Cancel)
+                w.send(.AddItem { kind: "card" })
+                w.send(.PickerShortcut { source: network, which: app.MENU_CHOICE, at, owner, turn: w.s.list_turn })
+                assert w.s.menu == 0
+                w.send(.Cancel)
+            }
+            w.s.close()
+        }
+    }
+}
