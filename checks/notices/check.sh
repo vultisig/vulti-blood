@@ -5,7 +5,8 @@
 #   2. every origin in must-name.txt is named in THIRD-PARTY-NOTICES.md;
 #   3. every licence that THIRD-PARTY-NOTICES.md says a part is under has its words there, or a link where the
 #      licence itself allows a link (MPL-2.0);
-#   4. NOTICE sends the reader to THIRD-PARTY-NOTICES.md.
+#   4. the app's own page, blood/ui_app/core/components.blood, is what THIRD-PARTY-NOTICES.md says;
+#   5. NOTICE sends the reader to THIRD-PARTY-NOTICES.md.
 # It does not know what a build links: that is reports/production/store-rules.md, by reading the build scripts.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(git -C "$here" rev-parse --show-toplevel); cd "$root"
@@ -27,6 +28,7 @@ for words in 'Permission is hereby granted, free of charge' 'Redistribution and 
     'Apache License, Version 2.0'; do
     t=$((t + 1)); grep -qF -- "$words" "$tp" || say "THIRD-PARTY-NOTICES.md lacks a licence's words: $words"
 done
+python3 "$root/blood/ui_app/components.py" --check > /dev/null || say "the app's components page is stale"
 grep -qF THIRD-PARTY-NOTICES.md NOTICE || say "NOTICE does not send the reader to THIRD-PARTY-NOTICES.md"
 echo "notices: files=$n origins=$m texts=$t missing=$bad"
 [ "$bad" -eq 0 ]

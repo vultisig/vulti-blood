@@ -40,6 +40,8 @@ in a built app (which functions a given build reaches was not traced):
 
 ## 2. In every app: the network
 
+`blood/net/iroh` is in no app's build yet (no app package depends on it); its rows are here for when it is.
+
 | What here | From | Licence |
 |---|---|---|
 | `blood/net/iroh/quic`, all of it but our changes | [deepso7/bquic](https://github.com/deepso7/bquic) at `fe89e484`. Copyright (c) 2026 Deepso | MIT (`blood/net/iroh/quic/LICENSE`) |
