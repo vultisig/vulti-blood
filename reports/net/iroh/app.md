@@ -23,7 +23,9 @@ Against **the released app's own library**, `crates/vulti-net` at 3f6bfc16 with 
 
 138 of 138, each on both compilers. `broken.py`: 15 of 15 planted faults seen. Unit tests: app 4, relay 37, node 43, stream 42, datagram 5, all pass.
 
-**In the road** (`checks/net/iroh/road/run.sh`): `road.py`'s part `second` with the port in the stand-in's place, 25 checks. 24 pass every time. "iroh first, tailcat too" passed in 1 of 5 runs: it expects iroh to win a race that the stand-in always won, and here tailcat mostly does, by milliseconds. Its frames and its counts are right.
+**In the road** (`checks/net/iroh/road/run.sh`): `road.py`'s part `second` with the port in the stand-in's place, 25 of 25 on both compilers. When both ways answer, the first to connect carries the session and the other is counted beside it, as in the released apps. On one machine that is mostly tailcat, by milliseconds, so there the check "iroh first, tailcat too" takes either order; with the stand-in it still wants iroh first.
+
+**Fuzzing** (`checks/fuzz/net`, 2026-12-30): two targets, about a minute each without and with AddressSanitizer, nothing found. `irohrelay`, what a relay sends, whole and cut in two, 277,000 and 187,000 inputs; `irohaddress`, a device's address, a relay's URL and the answer to a ping, 1.7 million and 610,000. An address cannot add a line to our requests. 7 of 7 planted faults caught; 1 MB of the smallest frames takes under 0.5 s.
 
 **Speed** (`speed.py`, 7 rounds, medians, relay alone), 16 MiB one way, ms:
 
@@ -36,7 +38,7 @@ Against **the released app's own library**, `crates/vulti-net` at 3f6bfc16 with 
 
 **Size**: the road's test program with and without it, stripped: 1,065,728 bytes more by libllvm, 1,113,408 by clang.
 
-**The private key** (`secrets.py`): 3 copies in memory while a node runs, whatever was dialled or lost; none after it has ended, in 3 of 3 runs. Before, 2 stayed. An array given to a call leaves a copy on the caller's stack, so `iroh_app.start` takes a slice. `Second.start` still takes an array, and so its caller in the road may keep a copy on its stack: not measured.
+**The private key** (`secrets.py`): 3 copies in memory while a node runs, whatever was dialled or lost; none after it has ended, in 3 of 3 runs. Before, 2 stayed. An array given to a call leaves a copy on the caller's stack, so `iroh_app.start` takes a slice. So does `Second.start`; the road itself was not measured.
 
 ## Not as iroh
 
@@ -47,7 +49,14 @@ Against **the released app's own library**, `crates/vulti-net` at 3f6bfc16 with 
 
 ## Open
 
-- No public relay, no bad network, no phone. No proxy, as in the released app: the road goes by tailcat there.
+- No public relay: this session's network refuses them. No bad network, no phone. No proxy, as in the released app: the road goes by tailcat there.
 - `close` waits for a lookup or a connection that is under way: 1.5 s for each address, and as long as the resolver takes.
 - `stream/runner.blood`, `source.blood` and `worker.blood`, 472 lines, and some 28 of the stream's tests, are used by nothing any more.
-- The relay's and the address's parsers have no fuzz target yet.
+
+## What `iroh/server` has that this does not (READ, main at fbdc5ef3)
+
+1. **For a user of the app: nothing.** No app calls it, it uses no relay and finds nobody: its owner has to bring addresses, dials and the choice of protocol.
+2. Its rules for automatic sync are the road's (a round each minute, 5 s for `hurry`, 32 sessions), written a second time; `road/auto` has them, for tailcat and iroh alike.
+3. It can carry a code's session and automatic sync on one QUIC connection. The released app opens one for each, and so do we.
+4. It tells a sender that its queue is full, so that it can try again. The road queues, and says only sent or over.
+5. Of use later: it drives QUIC over a UDP socket of its own, a part of stage 2, but without finding or checking paths. Its tests of lost and reordered packets could be kept for that.
