@@ -1174,6 +1174,14 @@ the two builds' .car by `assetutil --info` instead of bytes. Do not land release
 has merged it as `vulti-wip/release-all` and tightened VB_REHEARSAL (it stops together with REPLACES_RELEASED or
 VULTI_REVIEWED); work on from that branch once it is pushed.
 
+**122. HOLD on replacing `org.vulti.blood` where it may hold a vault (2026-12-30, after 120).** The app that is on
+the owner's iPhone (26.45 (4420)), and maybe the ones on the Mac and the Android phone, were updated in place by
+the earlier agent and may hold a vault that is paired with the owner's other devices: not a test vault. Until the
+owner has said what those vaults are: install NOTHING over `org.vulti.blood` on a device, delete no data of it,
+change no keys, start no new vault in it. Allowed meanwhile, read only: compare the two builds' data folders, app
+groups and keychain groups (names only, no contents), and say for each device whether main's build would find the
+installed app's vault. Work that needs an app on the device goes under the trial name beside it.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault

@@ -198,6 +198,14 @@ Android phone without asking each time. Test vaults only. Set the build's versio
 iPhone has 26.45 (4420)) rather than removing the app; before any app data is deleted, write what was there into
 your report. Never the released app's identifier or files. No upload, notarization or publication.
 
+**21. HOLD on replacing `org.vulti.blood` where it may hold a vault (2026-12-30, after 20).** The app that is on
+the owner's iPhone (26.45 (4420)), and maybe the ones on the Mac and the Android phone, were updated in place by
+the earlier agent and may hold a vault that is paired with the owner's other devices: not a test vault. Until the
+owner has said what those vaults are: install NOTHING over `org.vulti.blood` on a device, delete no data of it,
+change no keys, start no new vault in it. Allowed meanwhile, read only: compare the two builds' data folders, app
+groups and keychain groups (names only, no contents), and say for each device whether main's build would find the
+installed app's vault. Work that needs an app on the device goes under the trial name beside it.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
