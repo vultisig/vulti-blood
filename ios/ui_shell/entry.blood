@@ -458,6 +458,19 @@ fn phone_input(mut d: Phone, ev: ui.engine.HostEvent, text: [u8]) {
     }
 }
 
+// Both VoiceOver Escape and the leading-edge swipe need REQ_BACK.
+// On the root list the help and error layers already bind Escape. A
+// filter can also outlive the keyboard when the search field blurs.
+fn phone_wants_back(f: Front) -> bool {
+    if f.s.menu != 0 || f.s.items.rows.menu.is_some() || f.s.sheet != .None { return true }
+    if f.s.screen == .Locked { return f.s.using_get() }
+    if f.s.screen != .Unlocked || !f.s.path.is_empty() || f.s.finding { return true }
+    if f.background != .Visible || !f.s.window || !f.s.open.there() || f.s.big || f.s.in_flow() ||
+        !f.s.no_panel() || f.s.items.eye.to != .Nothing || f.s.system.ssh.shown.is_some() { return false }
+    if !f.s.error.is_empty() || f.s.system.help.open.is_some() { return true }
+    !f.s.asked_over() && f.s.fields.len() > SEARCH && !f.s.fields[SEARCH].value.is_empty()
+}
+
 // Cmd+F is the list's own search action. It clears the path, so it must
 // never replace a detail or a covered list. Validate again at delivery.
 fn phone_find_ready(d: Phone) -> bool {
@@ -607,9 +620,7 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
     let r = d.view.requests(d.view.typing(), false)
     // Clock labels need ticks only on a visible screen. Workers ring the bell.
     if d.hold.pending.is_some() || d.front.said || d.front.sized || !d.front.s.todo.is_empty() || d.front.s.heeding || d.front.s.polls() || (bell is .None && (d.front.s.waits() || (d.front.background == .Visible && d.front.s.has_main))) || (d.front.background == .Visible && (d.front.s.ticks() || d.front.s.motion_active() || app.dates.wants(d.front.s.words.book))) { r = r | ui.ios.REQ_WANTS_FRAME }
-    if d.front.s.menu != 0 || d.front.s.items.rows.menu.is_some() || d.front.s.sheet != .None ||
-        (d.front.s.screen == .Locked && d.front.s.using_get()) ||
-        (d.front.s.screen != .Locked && (d.front.s.screen != .Unlocked || !d.front.s.path.is_empty() || d.front.s.finding)) { r = r | ui.ios.REQ_BACK }
+    if phone_wants_back(d.front) { r = r | ui.ios.REQ_BACK }
     r
 }
 

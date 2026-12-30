@@ -308,6 +308,9 @@ again on delivery so a shortcut cannot return from a detail or replace a
 sheet. Run `check/find.sh ASSEMBLY/pkg/ui` for the UIKit declaration check
 and synthetic Blood tests. On a device verify both compact and wide lists,
 a focused editor, a presented picker, the app switcher and lock on return.
+Also verify VoiceOver Escape and a leading-edge swipe dismiss the Help or
+error overlay on the unlocked list, then clear a filter after Search blurs.
+An unfiltered root list should leave both gestures to the system.
 
 * Run `check/hold.sh ASSEMBLY` with a disposable iOS workspace. It uses
   the toolkit's headless iOS surface and a synthetic button. Replacing

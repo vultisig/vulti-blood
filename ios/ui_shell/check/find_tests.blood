@@ -2,7 +2,7 @@ namespace app
 
 @derive(Copy, Eq) enum Msg { Find }
 @derive(Copy, Eq) enum Background { Visible, Waiting }
-@derive(Copy, Eq) enum Screen { Unlocked, Locked }
+@derive(Copy, Eq) enum Screen { Unlocked, Locked, Other }
 @derive(Copy, Eq) enum Sheet { None, Settings }
 struct Rows { menu: Option<u64> = .None }
 @derive(Copy, Eq) enum For { Nothing, Way }
@@ -11,12 +11,18 @@ fn Eye.sheet(e: Eye) -> Option<u64> { e.dialog }
 struct Items { rows: Rows = Rows {}, eye: Eye = Eye {}, typing: Option<u64> = .None }
 struct Open { ready: bool = true }
 fn Open.there(o: Open) -> bool { o.ready }
+struct Field { value: str = "" }
+struct Help { open: Option<u64> = .None }
+struct Prompt { shown: Option<u64> = .None }
+struct System { help: Help = Help {}, ssh: Prompt = Prompt {} }
 struct App {
+    error: str = "", system: System = System {}, fields: Vec<Field> = [], get_active: bool = false
     window: bool = true, screen: Screen = .Unlocked, path: Vec<u64> = [], menu: u8 = 0, sheet: Sheet = .None
     items: Items = Items {}, open: Open = Open {}, big: bool = false, finding: bool = false
     alert: bool = false, panel: bool = false, flow: bool = false
 }
-fn App.asked_over(s: App) -> bool { s.alert }
+fn App.using_get(s: App) -> bool { s.get_active }
+fn App.asked_over(s: App) -> bool { s.alert || !s.error.is_empty() || s.system.help.open.is_some() || s.system.ssh.shown.is_some() }
 fn App.in_flow(s: App) -> bool { s.flow }
 fn App.no_panel(s: App) -> bool { !s.panel }
 fn App.search_id(_s: App) -> u64 { 42 }
@@ -88,4 +94,70 @@ test "native validation rejects unknown, retired and reentrant handles" {
     assert !phone_can_find(h)
     std.hot.box_drop<Phone>(h)
     assert !phone_can_find(h)
+}
+
+test "list Escape can dismiss an error, Help or a blurred filter" {
+    let f = Front {}
+    assert !phone_wants_back(f)
+    f.s.error = "test"
+    assert phone_wants_back(f)
+    f.s.error = ""
+    assert !phone_wants_back(f)
+    f.s.system.help.open = .Some(1)
+    assert phone_wants_back(f)
+    f.s.system.help.open = .None
+    assert !phone_wants_back(f)
+    f.s.fields = [Field {}, Field {}, Field { value: "test" }]
+    assert phone_wants_back(f)
+    f.s.fields[SEARCH].value = ""
+    assert !phone_wants_back(f)
+    f.s.finding = true
+    assert phone_wants_back(f)
+}
+
+test "only an exposed root list can request the extra Escape actions" {
+    for n in 0..8 {
+        let f = Front {}
+        match n {
+            0 => f.background = .Waiting,
+            1 => f.s.window = false,
+            2 => f.s.open.ready = false,
+            3 => f.s.big = true,
+            4 => f.s.flow = true,
+            5 => f.s.panel = true,
+            6 => f.s.items.eye.to = .Way,
+            _ => f.s.system.ssh.shown = .Some(1)
+        }
+        f.s.error = "test"
+        assert !phone_wants_back(f)
+        f.s.error = ""
+        f.s.system.help.open = .Some(1)
+        assert !phone_wants_back(f)
+    }
+    let f = Front {}
+    f.s.fields = [Field {}, Field {}, Field { value: "test" }]
+    f.s.alert = true
+    assert !phone_wants_back(f)
+}
+
+test "locked, menu and page Escape behavior stays unchanged" {
+    let f = Front {}
+    f.s.screen = .Locked
+    f.s.error = "test"
+    assert !phone_wants_back(f)
+    f.s.get_active = true
+    assert phone_wants_back(f)
+    f.s.get_active = false
+    f.s.menu = 1
+    assert phone_wants_back(f)
+    f.s.menu = 0
+    f.s.sheet = .Settings
+    assert phone_wants_back(f)
+    f.s.sheet = .None
+    f.s.screen = .Other
+    assert phone_wants_back(f)
+    f.s.screen = .Unlocked
+    f.s.error = ""
+    f.s.path.push(1)
+    assert phone_wants_back(f)
 }
