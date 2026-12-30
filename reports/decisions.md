@@ -836,3 +836,8 @@ we are ready". So:
   released app's place. So the move to the released app's identifiers is kept prepared and tested (same
   identifiers and groups, the released store read in place), switched by the release environment, not built by
   default. When, is the owner's word.
+
+## 75. It is the wasm app, not a "web demo" (2026-12-30)
+
+The owner: "don't call it web-demo, it's just wasm". The browser build is the wasm target of the same app: named
+`wasm` in folders, scripts, reports and the ledger from here on. Decision 52 stands: it is not published.
