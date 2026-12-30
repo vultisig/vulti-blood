@@ -32,6 +32,7 @@ function Into { Press 'Unlock'; Press 'Choose your key'; File "$folder\picture.p
 New-Item -ItemType Directory -Force $folder | Out-Null
 try {
     Start-App; Ok 'it starts and shows a window'
+    if (Find 'Got it' 'Button' 5) { Press 'Got it' }   # what a first start tells
     Press 'Add vault'; Press 'This computer, a picture key and a QR code'; Press 'Continue'
     Field 'Vault name' $name; Field 'Vault name again' $name; Press 'Create vault'
     Field 'Passphrase' $phrase; Field 'Repeat passphrase' $phrase; Press 'Make code'
