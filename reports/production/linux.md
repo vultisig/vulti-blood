@@ -1,6 +1,6 @@
 # Linux: towards production
 
-30 December 2026. Branch `vulti-wip/linux-3`: Blood 0.0.27, the one compiler for every platform (`vulti/targets-0.0.27` `0dda65b32`, built here by the recipe with the same hash `eb60a19b…`), back end libLLVM 20.1.2; the toolkit's own C by clang 23.1.8, since clang 18 has no `#embed`. Toolkit `vulti/linux-x11-side-0.0.27` `a099afadd`, on `vulti/ui-0.0.27` `d8f45f35`. One container: Ubuntu 24.04, x86-64, 4 cores, no graphics card. Not ready: see "Owed".
+30 December 2026. Branch `vulti-wip/linux-3`: Blood 0.0.27, the one compiler for every platform. Two commits of it were tried, both built here by the recipe with the announced hashes: `0dda65b32` (`eb60a19b…`) and the candidate `565f42c7` (`f77f9ca7…`); from the same source they give the same app and helpers, byte for byte. Back end libLLVM 20.1.2; the toolkit's own C and the link by clang and lld 23.1.8, since clang 18 has no `#embed` (`linux/pkg/cc.sh` holds both to `release/pins`). Toolkit `vulti/ui-0.0.27` `83bd1933`. One container: Ubuntu 24.04, x86-64, 4 cores, no graphics card. Not ready: see "Owed".
 
 ## Blood 0.0.27 against 0.0.25
 
@@ -17,7 +17,7 @@ Same machine, `checks/linux/compare.py`, medians of 5. The new build also has th
 
 What broke: a layer that needs a raw `extern service` has to be handed it from `main` (the opener); `origin.patch` and some names, mended by the Android session's branch, which is merged here. Nothing else.
 
-Run on a release build (`VB_KIND=release`, names of a trial, packaged) and on a test build: `vault.py` 29 of 29 on X11 and on Wayland, `doors.py` 11, `once.py` 10, `reminder.py` 14, `browser.py` 6, `identity.py` 12, `identity_new.py` 5, `side.py` 8. `release/check.py linux` finds nothing in either package. App 16,197,632 bytes, `.deb` 7,645,912, `.rpm` 8,042,445 without the translators' tables; a test build's app has 17,381,424.
+Run on a release build (`VB_KIND=release`, names of a trial, packaged) and on a test build: `vault.py` 29 of 29 on X11 and on Wayland, `doors.py` 11, `once.py` 10, `reminder.py` 14, `browser.py` 6, `identity.py` 12, `identity_new.py` 5, `side.py` 8. `release/check.py linux` finds nothing in either package. App 16,202,880 bytes, `.deb` 7,645,244, `.rpm` 8,043,925 without the translators' tables; a test build's app has 17,381,424.
 The toolkit's `linux_shell_tests` 83 of 85; the two others (Compose sequences; a probe that clang 18 does not build) fail without the Linux commits too.
 The release build is compiled with `-DUI_RELEASE` whoever starts it, and stops if one of the toolkit's switches is still in the program: `BLOOD_UI_FRAMES`, `BLOOD_UI_HEADLESS_SCRIPT`, `--headless-render` and `--headless-daemon` were.
 **A release build did not go through** before: its workspace stopped at the words of the tests' driver, which a release has not. And the extension in the package had the test build's name and host, so the app would not have answered it; `release/check.py` found that. Both mended. `VB_LINUX_TPM=1` with `VB_KIND=release` stops with an error before anything is made.
@@ -41,9 +41,9 @@ The release build is compiled with `-DUI_RELEASE` whoever starts it, and stops i
 
 ## arm64
 
-Built on this x86-64 machine (`linux/pkg/arm64.sh`): `.deb` 7,665,712 bytes, `.rpm` 7,680,673; the same files and the same dependencies as the x86-64 packages. The renderer's library is wgpu-native's own v29.0.1.1 for aarch64 (SHA-256 `015fcdf1…`, `release/pins`), the desktop's libraries are Ubuntu's from ports.ubuntu.com, whose lists apt checks by signature.
+Built on this x86-64 machine (`linux/pkg/arm64.sh`), on compiler `0dda65b32`: `.deb` 8,040,596 bytes, `.rpm` 8,035,869, a test build. The desktop's libraries are 161 packages of Ubuntu's, each held to its SHA-256 (`linux/pkg/arm64.debs`), from the archive's snapshot of 30 December; before, whatever the archive had on the day. The link is by the same lld as on x86-64; before, by the cross binutils' `ld`, which nothing had pinned. The renderer's library is wgpu-native's own v29.0.1.1 for aarch64 (SHA-256 `015fcdf1…`, `release/pins`).
 
-Run under qemu's user mode, without a window: `blood/ui_app/walk.sh` 489 lines of 489, as on x86-64; a vault made on arm64 opens on x86-64 and the other way round (57 lines of 57 each); `vulti-mcp` starts and answers. **Not run on hardware: the window, the graphics, the keyring, the packages' installation, and every speed.**
+Run under qemu's user mode, without a window: `blood/ui_app/walk.sh` 489 lines of 489, as on x86-64, on this build; with the build before, a vault made on arm64 opens on x86-64 and the other way round (57 lines of 57 each); `vulti-mcp` starts and answers. **Not run on hardware: the window, the graphics, the keyring, the packages' installation, and every speed.**
 
 ## Keys in a TPM
 
