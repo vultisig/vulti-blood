@@ -905,6 +905,12 @@ def idle():
     got = g("next a301 g 1 3000")
     ok("  a frame on it is there within 0.1 s", got.startswith("frame 5000") and time.monotonic() - t < 0.1, f"{got} {time.monotonic() - t:.3f}")
     h.end(), g.end()
+    # No relay is asked how it is: tailcat is switched off here, and in use it has not begun, or cannot.
+    n = Road("l")
+    n("keep a301:1")
+    time.sleep(6)
+    quiet("a code on the screen, and the local network alone", n, 3)
+    n.end()
     # With the real iroh (../iroh/road/run.sh) this is a device that no relay answers; the stand-in has an address at once.
     f = Road("i", ROAD_RELAYS="http://127.0.0.1:9/")
     time.sleep(14)
