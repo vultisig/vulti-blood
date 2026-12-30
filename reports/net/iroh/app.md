@@ -51,6 +51,15 @@ Against **the released app's own library**, `crates/vulti-net` at 3f6bfc16 with 
 | cut: reset every 1.5 to 4 s, 150 KB | 3.0 (2.8 to 3.6) | 3.3 (2.8 to 4.4) | 3.3 (2.8 to 4.7) | 3.8 (2.9 to 6.7) |
 | hole: all connections silent for good, 100 KB | 18.5 | 24.4 | 25.5 | 19.5 |
 
+**The silent connection, at several moments** (seconds from the silence until both sides have all; the row above has one moment alone, and there the difference between the pairs was chance):
+
+| | Blood to Blood | Blood to released | released to Blood | released to released |
+|---|---|---|---|---|
+| before | 23.2 (21.9 to 25.6), 4 | 22.7 (21.1 to 24.5), 4 | 22.9 (20.2 to 25.1), 4 | |
+| since | 17.2 (16.5 to 18.1), 4 | 22.5 (20.7 to 24.7), 12 | 20.5 (16.4 to 24.9), 12 | 21.4 (18.8 to 25.5), 12 |
+
+All are back at the relay after 15.5 s. The rest is QUIC's: after such a time its probes are seconds apart. Ours are now told when the relay is back or the network changed, and ask at once (`Connection.way_changed`; iroh does it when the network changes, not when the relay is back). A released device gets our packets then and says nothing until its own next probe, seen in what passed the relay; that part we cannot shorten. So mixed pairs are level with two released devices, and two of ours are faster.
+
 A silent relay connection is found by the ping after 15 s, as iroh does it; the app can shorten that with `changed`. TCP's own losses are made as stalls, for this machine's kernel cannot drop packets.
 
 **The private key** (`secrets.py`): 3 copies in memory while a node runs, whatever was dialled or lost; none after it has ended, in 3 of 3 runs. Before, 2 stayed. An array given to a call leaves a copy on the caller's stack, so `iroh_app.start` takes a slice. So does `Second.start`; the road itself was not measured.
