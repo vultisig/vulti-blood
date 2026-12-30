@@ -98,6 +98,21 @@ def same(want, got, what, new):
         print("       ", k, "\n         want", want[k][:300], "\n         got ", got.get(k, "(none)")[:300])
 
 
+def alone(app):
+    """Whether this build gives a vault on one device a picture key alone (decision 81), with no code and no passphrase."""
+    return b"Save a second copy" in pathlib.Path(app).read_bytes()
+
+
+def new_keys(app, code="newcode.png", picture="newpicture.png", restored=False):
+    """From the form that a restore or a new vault on one device ends in, to the open vault: its new keys made, saved, and shown once."""
+    choose = ["wait\temergencypicture,failed\t60", "sleep\t2", "press\tpicture 3", "waitpicture\t60", f"savekey\t{picture}"]
+    if alone(app):
+        return choose + ["press\tSave to Files", "sleep\t1", "press\tSave a second copy", "sleep\t1", "press\tNext", "wait\tcheckkey\t5", f"drop\t{picture}", "wait\tkeepbackup,failed\t60", "state",
+                         "press\tSave a backup…", "wait\tseconddevice,unlocked,failed\t60", "state"] + ([] if restored else ["press\tNot now"]) + ["wait\tunlocked\t10"]
+    return ["wait\temergencyformtrue,failed\t60", "state", f"type\tPassphrase\t{NEW}", f"type\tRepeat passphrase\t{NEW}", "press\tMake code", "wait\temergencykey\t20", f"savekey\t{code}", "press\tNext"] + choose + [
+        "press\tCheck both", "wait\tcheckkey\t5", f"drop\t{code}", "sleep\t1", f"type\tPassphrase\t{NEW}", "press\tCheck", "sleep\t2", "state", f"drop\t{picture}", "wait\tkeepbackup,seconddevice,unlocked\t60", "state", "press\tNot now", "wait\tunlocked\t10"]
+
+
 def add(host, word):
     return ["nav\tadd", f"type\t#0\t{host}", "type\t#1\tme", f"type\t#2\t{word}", "press\tSave"]
 
@@ -114,10 +129,7 @@ for kind in ("any", "backup"):
 
 # ---- backup out: the code first, then the backup and the picture; new keys for the new device
 text = blood("b1", ["wait\tlocked\t8", "press\tScan", "drop\tcode.png", "wait\temergencyopen\t5", f"type\tPassphrase\t{PASS}", f"type\tVault name\t{NAME}", "press\tOpen", "wait\trestoreoffer\t20",
-                    "press\tChoose backup", "sleep\t1", "state", "drop\tpicture.png", "wait\temergencyformtrue,emergencykey,failed\t60", "state",
-                    f"type\tPassphrase\t{NEW}", f"type\tRepeat passphrase\t{NEW}", "press\tMake code", "wait\temergencykey\t20", "savekey\tnewcode.png", "press\tNext", "wait\temergencypicture\t10", "sleep\t2", "press\tpicture 3", "waitpicture\t60", "savekey\tnewpicture.png",
-                    "press\tCheck both", "wait\tcheckkey\t5", "drop\tnewcode.png", "sleep\t1", f"type\tPassphrase\t{NEW}", "press\tCheck", "sleep\t2", "state", "drop\tnewpicture.png", "wait\tkeepbackup,seconddevice,unlocked\t60", "state",
-                    "press\tNot now", "wait\tunlocked\t10", f"waitentries\t{entries(A)}\t20", "state"] + compares(A) + add("blood1.example", "Blood-1!word") + [f"waitentries\t{entries(A) + 1}\t8", "lock", "wait\tlocked\t5"], "restore")
+                    "press\tChoose backup", "sleep\t1", "state", "drop\tpicture.png"] + new_keys(app, restored=True) + [f"waitentries\t{entries(A)}\t20", "state"] + compares(A) + add("blood1.example", "Blood-1!word") + [f"waitentries\t{entries(A) + 1}\t8", "lock", "wait\tlocked\t5"], "restore")
 check(text.count("as typed") == len(compares(A)), f"backup out: {text.count('as typed')} of {len(compares(A))} logins as typed")
 
 # ---- backup back
@@ -126,12 +138,14 @@ def opened():
 
 
 blood("b1", opened() + ["nav\tsettings", "sleep\t1", "press\tBackup and export", "press\tSave encrypted backup…", "sleep\t2", "lock", "wait\tlocked\t5"], "backup")
-saved = list((at / "b1/saved").glob("*"))
+saved = sorted((at / "b1/saved").glob("*.vultibackup"), key=lambda p: p.stat().st_mtime)[-1:]
 check(len(saved) == 1, f"backup back: the app saved {[p.name for p in saved]}")
 if saved:
     shutil.copy(saved[0], at / "b.vultibackup")
-    ask("restore", "R", "b.vultibackup", "newcode.png", NEW, "newpicture.png", NAME)
-    if ask("shown", "R", "r.tsv") == "shown":
+    if alone(app):
+        # There is no code, and the released versions ask for one: such a vault moves back by Add device alone (decision 81, the owner was told).
+        check(ask("restore", "R", "b.vultibackup", "newpicture.png", NEW, "newpicture.png", NAME).startswith("FAILED"), "backup back: a backup that opens with the picture alone is refused by the released version")
+    elif ask("restore", "R", "b.vultibackup", "newcode.png", NEW, "newpicture.png", NAME) and ask("shown", "R", "r.tsv") == "shown":
         same(A, tsv("r.tsv"), "backup back", ["Blood-1!word"])
 
 

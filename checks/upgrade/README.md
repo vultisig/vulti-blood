@@ -17,6 +17,10 @@ Report: `reports/upgrade/report.md`. Test vaults only; nothing here reaches anot
 
     checks/upgrade/installed.py OLDER_UI NEWER_UI DIR NEW [apple]   # an older build of ours made the vault, a newer one is installed over it; DIR: what move.py left in NEW/run
 
+    checks/upgrade/older.py DESK_UI W/desk W NEW [versions]     # a vault whose only key is its picture (decision 81): a released version opens and saves it; then ours, and a backup of it on a new device
+
+`move.py`, `installed.py` and `older.py` walk both kinds of key pages: with a code and its passphrase, and with the picture alone (`alone` in move.py looks which a program has).
+
 The programs that run against a released device, in a network of this machine alone (`T`: the folder of libtailcat.so and tailcat-peer):
 
     GO_LIB=$T checks/net/libtailcat/live.sh $T/libtailcat.so $T/libtailcat.so $T/tailcat-peer NEW with python3 $PWD/checks/upgrade/TOOL ...

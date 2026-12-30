@@ -511,7 +511,7 @@ pub fn main_one_device() -> bool needs { app.device.Disk } {
 }
 
 pub fn Stored.set_main(s: Stored) needs { app.device.Disk } fails { app.call.Fault } {
-    // Before anything asks which of the two was opened.
+    // Before anything asks which of the two was opened. In a decoy too: the file still there after an unlock would tell it.
     if app.device.Disk.read(app.places.UNOPENED).is_some() { app.device.Disk.remove(app.places.UNOPENED) }
     if s.decoy { return }
     let blob = blob_of_vault(s.vault)?
