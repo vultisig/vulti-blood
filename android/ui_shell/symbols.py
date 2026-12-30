@@ -67,6 +67,15 @@ OWN |= {
         "M20,1L20.8,3.2L23,4L20.8,4.8L20,7L19.2,4.8L17,4L19.2,3.2Z"
     ),
 }
+# The marks that the screens of 29 December name.
+OWN |= {
+    "minus.circle": "M12,2a10,10 0 1,0 0,20a10,10 0 1,0 0,-20zM12,4a8,8 0 1,0 0,16a8,8 0 1,0 0,-16zM7,11h10v2H7z",
+    "plus.circle": "M12,2a10,10 0 1,0 0,20a10,10 0 1,0 0,-20zM12,4a8,8 0 1,0 0,16a8,8 0 1,0 0,-16zM11,7h2v4h4v2h-4v4h-2v-4H7v-2h4z",
+    "line.3.horizontal.decrease.circle.fill": "M12,2a10,10 0 1,0 0,20a10,10 0 1,0 0,-20zM6,8h12v2H6zM8,11.5h8v2H8zM10,15h4v2h-4z",
+    "number.square": "M3,3h18v18H3zM5,5h14v14H5zM13,17h-2V9H9V7h4z",
+    "creditcard.fill": "M20,4H4c-1.11,0 -1.99,0.89 -1.99,2L2,18c0,1.11 0.89,2 2,2h16c1.11,0 2,-0.89 2,-2V6c0,-1.11 -0.89,-2 -2,-2zM2,8h20v3H2z",
+    "tag.slash": "M17.63,5.84C17.27,5.33 16.67,5 16,5L5,5.01C3.9,5.01 3,5.9 3,7v10c0,1.1 0.9,1.99 2,1.99L16,19c0.67,0 1.27,-0.33 1.63,-0.84L22,12l-4.37,-6.16zM3.4,3.6L4.8,2.2L21.4,18.8L20,20.2z",
+}
 # Vulti's mark, on a grid of 100: VultiMark of the app's Screens.kt, its keyhole cut out.
 MARK = "M50,10L84,22L84,46C84,68 70,84 50,92C30,84 16,68 16,46L16,22zM50,40a8,8 0 0,0 -4.6,14.55L43.5,68L56.5,68L54.6,54.55A8,8 0 0,0 50,40z"
 
