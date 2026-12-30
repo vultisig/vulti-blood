@@ -179,9 +179,40 @@ fn peek_box(s: App, mut v: ui.View<Msg>, f: vault.entry.FileRef, tall: f32, c: a
 
 // ------------------------------------------------------------- what they do
 
+// Only the desktop Files picker needs an explicit target. Locked Add and
+// the platform photo importers keep their existing routes.
+fn remember_pick(mut s: App) {
+    if s.words.os.desktop() && s.open.there() && s.items.files {
+        s.items.picking_to = .Some((s.open.unlocked, s.items.folder.clone()))
+        s.items.pick_visit = s.opened_n
+    }
+}
+
+fn forget_pick(mut target: Option<(u64, str)>) {
+    if move std.mem.replace(mut target, .None) is .Some((_, folder)) {
+        let name = move folder
+        std.text.zeroize(mut name)
+    }
+}
+
+fn App.pick_exists(s: App, of: u64, path: str) -> bool {
+    s.open.there() && s.open.unlocked == of && s.items.files &&
+        (path.is_empty() || s.items.tree.all.contains(path))
+}
+
+fn App.pick_current(s: App, many: bool) -> bool {
+    let .Some((of, path)) = s.items.picking_to else { return true }
+    if !s.pick_exists(of, path) { return false }
+    // A batch can finish in its original folder. A single result opens
+    // an editor and must never close another form or cover a later page.
+    many || (s.window && !s.big && !s.in_flow() && !s.sharing.with_me_on &&
+        s.opened_n == s.items.pick_visit && s.items.folder == path && s.row_accessible())
+}
+
 /// The panel for a file to add (`AppModel.pickedFile`). One at a time.
 fn pick_file(mut s: App) {
     if !(s.open.there() || (s.at_locked_home() && s.has_main)) || s.sheet != .None || s.items.busy || s.items.picking { return }
+    remember_pick(mut s)
     s.items.picking = true
     s.ask(.Vault, .Open { ask: ui_shell.panel.Ask {}, most: blob.MAX_FILE }, .Items { wanted: .File })
 }
@@ -190,11 +221,17 @@ fn pick_file(mut s: App) {
 fn file_picked(mut s: App, move a: ui_shell.jobs.Answer) needs { app.host.Host } fails { app.call.Fault } {
     s.items.picking = false
     // Another screen by now, or another form.
-    if !(s.open.there() || s.at_locked_home()) || s.sheet != .None { app.host.wipe(move a); return }
+    if !s.pick_current(false) || !(s.open.there() || s.at_locked_home()) || s.sheet != .None {
+        forget_pick(mut s.items.picking_to)
+        app.host.wipe(move a)
+        return
+    }
+    if !(a is .File { .. }) { forget_pick(mut s.items.picking_to) }
     match move a {
         .File { path, bytes } => {
             let name = app.filer.last(path)
             s.close_form()
+            s.items.picked_to = std.mem.replace(mut s.items.picking_to, .None)
             s.items.picked = name.clone()
             s.items.picked_size = bytes.len()
             s.items.draft = move bytes
@@ -225,8 +262,11 @@ fn edit_file(mut s: App) {
 fn save_file(mut s: App, id: str) {
     s.error = ""
     if !id.is_empty() { s.todo.push(.Items { work: .SaveFile { id: id.clone() } }); return }
+    let folder = if s.items.picked_to is .Some((of, path)) {
+        if !s.pick_exists(of, path) { s.error = s.t("Deleted"); return }
+        path.clone()
+    } else if s.items.files { s.items.folder.clone() } else { "" }
     s.items.busy = true
-    let folder = if s.items.files { s.items.folder.clone() } else { "" }
     let _ = s.start(.Vault, .Items { job: .SealFile { data: move std.mem.replace(mut s.items.draft, []), name: s.items.picked.clone(), label: s.items.name.value.trim().clone(), notes: s.typed[NOTES].text(), folder } })
 }
 

@@ -376,6 +376,7 @@ const PICK_MOST: u64 = 20
 
 fn pick_photos(mut s: App, camera: bool = false) {
     if !s.open.there() || s.items.picking || s.items.busy || !s.items.raw.is_empty() { return }
+    remember_pick(mut s)
     s.items.picking = true
     s.error = ""
     s.notice = ""
@@ -384,6 +385,7 @@ fn pick_photos(mut s: App, camera: bool = false) {
 
 fn photos_picked(mut s: App, move a: ui_shell.jobs.Answer) needs { app.host.Host } fails { app.call.Fault } {
     s.items.picking = false
+    if !(a is .Photos { .. }) { forget_pick(mut s.items.picking_to) }
     match move a {
         .Photos { photos } => {
             let p = move photos
@@ -416,6 +418,15 @@ fn phone_turn(mut s: App) needs { app.host.Host } {
 
 /// One after another, so that no more than one is large in the memory of the system's part.
 fn next_photo(mut s: App) fails { app.call.Fault } {
+    if !s.pick_current(s.items.many) {
+        wipe_photos(mut s.items.raw)
+        wipe_photos(mut s.items.plain)
+        s.items.picking = false
+        s.items.many = false
+        s.items.missed = 0
+        forget_pick(mut s.items.picking_to)
+        return
+    }
     if !s.items.raw.is_empty() {
         let image = try { s.items.raw.remove(0)? } catch { _ => return }
         // The last raw image has left the queue, but its reply still
@@ -431,6 +442,7 @@ fn next_photo(mut s: App) fails { app.call.Fault } {
     if !s.items.many && all.len() == 1 {
         let one = try { all.remove(0)? } catch { _ => return }
         s.close_form()
+        s.items.picked_to = std.mem.replace(mut s.items.picking_to, .None)
         s.items.picked = app.b.photo_name(s.now, 0)
         s.items.picked_size = one.len()
         s.items.draft = move one
@@ -438,9 +450,11 @@ fn next_photo(mut s: App) fails { app.call.Fault } {
         s.sheet = .Items { sheet: .File { id: "" } }
     } else if !all.is_empty() {
         s.items.busy = true
-        let folder = if s.items.files { s.items.folder.clone() } else { "" }
+        let folder = if s.items.picking_to is .Some((_, path)) { path.clone() }
+            else if s.items.files { s.items.folder.clone() } else { "" }
         let _ = s.start(.Vault, .Items { job: .SealMany { photos: move all, now: s.now, folder } })
     }
+    forget_pick(mut s.items.picking_to)
     if missed > 0 { fail app.call.Fault { tag: app.call.OTHER, why: s.words.count(missed, "{0} photos could not be read", []) } }
 }
 
