@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>application-identifier</key>
+	<string>243DQ8379V.org.vulti.blood.autofill</string>
+	<key>com.apple.developer.authentication-services.autofill-credential-provider</key>
+	<true/>
+	<key>com.apple.developer.team-identifier</key>
+	<string>243DQ8379V</string>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.org.vulti.blood.shared</string>
+	</array>
+	<key>get-task-allow</key>
+	<true/>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>243DQ8379V.org.vulti.blood.shared</string>
+	</array>
+</dict>
+</plist>

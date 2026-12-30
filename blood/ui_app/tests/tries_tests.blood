@@ -138,7 +138,8 @@ test "a first sync says how much has come: from whom, a bar and a count over the
             }
             assert t.a.w.s.fetching().is_none()
         }
-        assert seen.len() >= 2 && seen[0].0 == 0 && seen[0].1 == 130 && seen[1].0 > 0 && shown.contains("Getting your vault from Mac A, 0 of 130 changes")
+        // How many come stands in the first part of the answer: what is shown first has that part in it.
+        assert seen.len() >= 2 && seen[0].1 == 130 && seen[1].0 > seen[0].0 && shown.contains("Getting your vault from Mac A, ${seen[0].0} of 130 changes")
         assert t.b.w.s.fetching().is_none() && !t.b.seen().contains("Getting your vault") && t.b.w.s.open.contents.entries.len() == 131
         // One change more: nothing is said.
         app.auto_tests.change(mut t.a, "yew.example", T0 + 60)

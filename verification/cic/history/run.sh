@@ -27,7 +27,7 @@ case ${3:-prove} in
         grep -q '^BOUNDARY ok=true headlines=21 ' history.log
         grep -q '^PROVED vproof.receive_step .*goals=5/5 paths=4 ' history.log
         grep -q '^PROVED vproof.send_step .*goals=4/4 paths=3 ' history.log
-        grep -q '^VC_LOCK root=925cb9b1942628bb0f5b585ac7643c1f4eeb5a827d023d44ff86c0a6b70af126 receipts=19 theorems=10 ' history.log
+        grep -q '^VC_LOCK root=07386c7162aaa181a4ea68847a26ccbeb270120f1ee0a95f8f625bd8fd154298 receipts=19 theorems=10 ' history.log
         ;;
     --replay) ;;
     *) echo 'Expected prove or --replay' >&2; exit 2 ;;
@@ -41,4 +41,4 @@ do
 done
 "$d/recheck" "$@" "$cert" >recheck.log || { cat recheck.log; exit 1; }
 cat recheck.log
-grep -q '^PROOF_OK format=bproof.v1 strict=true .* spec_lock=77c023eb7650c5a9d079d8561cd399da9e4050102cfdaa538ce4952ecf297606$' recheck.log
+grep -q '^PROOF_OK format=bproof.v1 strict=true .* spec_lock=303a87e91e51442972e42527cbe0e4b8fd4f9f1f77745b126008413848a4741e$' recheck.log

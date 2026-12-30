@@ -37,6 +37,9 @@ pub service Link {
     /// TLS 1.3. What came goes to `map_read` within 8 s, "" if nothing did.
     fn map_wanted() -> Option<str>;
     fn map_read(text: str);
+    /// None: this build has no iroh. Else what each way did since the last time, of dials that tried both: tailcat's and iroh's
+    /// `first`, `also`, `late` and `failed` (`NetTrial`). It goes back to 0 with that.
+    fn trial() -> Option<([u64; 4], [u64; 4])> { .None }
     /// The sessions still in use, after each round; true: its `hello` is waited for. Any other is hung up,
     /// once what was sent has gone.
     fn keep(all: [(str, bool)]);
@@ -88,12 +91,18 @@ pub layer Real(way: road.Road, held: app.net_identity.Held, store: ui_shell.keyc
     fn tried(id: u8) -> str { way.tried(id) }
     fn map_wanted() -> Option<str> { way.map_wanted() }
     fn map_read(text: str) { way.map_read(text) }
+    fn trial() -> Option<([u64; 4], [u64; 4])> {
+        if !way.has_iroh() { return .None }
+        let (t, i) = way.counted()
+        .Some(([t.first, t.also, t.late, t.failed], [i.first, i.also, i.late, i.failed]))
+    }
     fn keep(all: [(str, bool)]) {
         way.keep(all)
         // What is wrong at the relay goes to the log alone, once, as in the Swift app (Tailcat.swift:886). It names no address and no key.
         if news(logged, way.trouble()) is .Some(t) { std.sys.Stdio.eprintln("[vulti] relay: $t") }
         // It could not be kept: the address is another at the next start, and nothing is said of it, as in the Swift app.
         if way.identity() is .Some(i) { let t = i; let _ = app.net_identity.keep(store, held, t); std.text.zeroize(mut t) }
+        if way.iroh_key() is .Some(k) { let t = k; let _ = app.net_identity.keep_iroh(store, held, t); std.text.zeroize(mut t) }
     }
 }
 
@@ -114,6 +123,7 @@ pub layer Either(way: Option<road.Road>, held: app.net_identity.Held, store: ui_
     fn tried(id: u8) -> str { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.tried(id) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.tried(id) } } }
     fn map_wanted() -> Option<str> { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.map_wanted() } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.map_wanted() } } }
     fn map_read(text: str) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.map_read(text) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.map_read(text) } } }
+    fn trial() -> Option<([u64; 4], [u64; 4])> { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.trial() } } else { .None } }
     fn keep(all: [(str, bool)]) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.keep(all) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.keep(all) } } }
 }
 
@@ -393,11 +403,13 @@ pub fn clean(name: str) -> str {
 // -------------------------------------------------------------- the channel
 
 /// One side of a session. `session`: the core's, 0 until both sides have shown their keys. `pieces`: the other side has said that it reads
-/// `message_piece`.
-pub struct Channel { sid: str = "", host: bool = false, session: u64 = 0, sent: u64 = 0, got: u64 = 0, assembling: Vec<u8> = [], expected: u64 = 0, pieces: bool = false }
+/// `message_piece`. `sketches`: it said in its `hello` or `finish` that it reads sketches, as this side does in its own (flow.blood).
+pub struct Channel { sid: str = "", host: bool = false, session: u64 = 0, sent: u64 = 0, got: u64 = 0, assembling: Vec<u8> = [], expected: u64 = 0, pieces: bool = false, sketches: bool = false }
 
 pub fn Channel.there(c: Channel) -> bool { !c.sid.is_empty() }
 pub fn Channel.end(mut c: Channel) { app.call.end(c.session); c.assembling.zeroize(); c = Channel {} }
+
+pub fn Channel.heard(mut c: Channel, m: In) { c.sketches = m.has("sketch") && (try { m.num("sketch")? == 1 } catch { app.call.Fault { .. } => false }) }
 
 /// A frame as it is: `offer`, `hello`, `finish` and `error` alone.
 pub fn Channel.send_open(mut c: Channel, move o: Out) needs { Link } fails { app.call.Fault } {
@@ -473,9 +485,9 @@ pub fn Channel.turned(c: Channel, told: str) -> bool needs { Link } { if c.host 
 
 /// The messages of the protocol that this app knows, or has to refuse. One of another name comes from
 /// a newer app and is passed over (docs/APP-PROTOCOL.md); so is `ping`, which says only that it came.
-const KNOWN: [str; 98] = ["help_done", "error", "confirmed", "assigned", "roster", "relay", "peer", "peer_offer", "peer_response", "peer_finish", "dealing",
+const KNOWN: [str; 100] = ["help_done", "error", "confirmed", "assigned", "roster", "relay", "peer", "peer_offer", "peer_response", "peer_finish", "dealing",
     "dealings", "share", "ready", "vault", "log", "saved", "done", "restore_request", "restore_vault", "add_request", "add_ready", "add_commit", "rename_request", "rename_ready",
-    "rename_commit", "renamed", "rename_done", "unlock_request", "partial", "denied", "summary", "delta", "changed", "bye",
+    "rename_commit", "renamed", "rename_done", "unlock_request", "partial", "denied", "summary", "sketch", "fp", "delta", "changed", "bye",
     "emergency_request", "emergency_ready", "emergency_deal", "emergency_commit", "cosign_request", "cosign_ready", "cosign_key", "cosign_part", "cosign_done", "cosign_end", "cosign_none", "hello", "finish",
     // The picture key, on every device that holds it (core/picture_link.blood).
     "picture_made", "picture", "key_checked", "picture_got", "picture_everywhere",

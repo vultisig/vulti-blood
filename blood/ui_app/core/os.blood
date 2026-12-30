@@ -57,7 +57,7 @@ pub const ROWS: [(str, [str; 4]); 43] = [
     ("Get finds a login without unlocking, with just {0}.", [SAME, "Get finds a login without unlocking, with just your fingerprint.", SAME, SAME])
     // The panel over another app, which Apple's systems alone have.
     ("Sign in with Touch ID", [NONE, NONE, NONE, NONE])
-    ("You sign in to {0} with Touch ID, no password. The passkey joins your vault at its next unlock and works on your other devices then.", ["You sign in to {0} with Face ID, no password. The passkey joins your vault at its next unlock and works on your other devices then.", NONE, NONE, NONE])
+    ("You sign in to {0} with Touch ID, no password.", ["You sign in to {0} with Face ID, no password.", NONE, NONE, NONE])
     // Filling in.
     ("System Settings › General › AutoFill & Passwords", ["Settings › General › AutoFill & Passwords", NONE, NONE, NONE])
     ("Turn on Vulti in {0}. Once per device.", [SAME, ANDROID_FILL, NONE, NONE])

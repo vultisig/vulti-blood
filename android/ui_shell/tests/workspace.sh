@@ -11,6 +11,12 @@ import sys
 from pathlib import Path
 
 source, ws = map(Path, sys.argv[1:])
+# The names of the 0.0.27 toolkit (names-27.sed), where it is that one.
+new = b"fn dispatch_enqueue<" in (ws / "pkg/ui/step.blood").read_bytes()
+names = [tuple(x.replace("\\.", ".").encode() for x in line.split("/")[1:3]) for line in (source.parent / "names-27.sed").read_text().splitlines() if line.startswith("s/")]
+def named(b):
+    for a, c in names if new else []: b = b.replace(a, c)
+    return b
 if 'name: "apple_glass"' in (ws / "app/package.blood").read_text() or '"apple_glass"' in (ws / "workspace.blood").read_text():
     sys.exit("unexpected Apple window dependency in Android workspace")
 tests = sorted(source.rglob("*.blood"))
@@ -19,7 +25,7 @@ if crawl not in tests:
     sys.exit("missing shared crawl test")
 for test in tests:
     copy = ws / "app/tests" / test.relative_to(source)
-    expected = test.read_bytes()
+    expected = named(test.read_bytes())
     if test == crawl:
         marker = b'            // Linux and Windows only. desktop_tests reaches it outside the Mac crawl.\n'
         arm = b'            .FilePreview => "sheet file preview"\n'

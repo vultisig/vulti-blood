@@ -286,3 +286,135 @@ test "backup first: a keyed owner scans the importing device and the backup surv
         t.end()
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
+
+fn blobs(disk: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> Vec<str> { let all = provide { app.device.Memory(disk) } { app.device.Disk.names("blobs") }; all.sort(); all }
+
+fn file_of(id: str, data: [u8]) -> vault.entry.Entry needs { app.device.Disk, std.sys.Random } fails { app.call.Fault } {
+    let e = vault.entry.Entry { id: id.clone(), created_at: T0 + 3, updated_at: T0 + 3 }
+    e.file = .Some(app.blobs.seal(data, "$id.bin", "text/plain")?)
+    e
+}
+
+/// The other side does as the released apps do: its summary has no `files_v1`, it asks with `ids`, and sends no `blob_have`.
+test "files go over the link of an unlock with a released device, both ways" {
+    provide { app.machine.Real } { try {
+        let t = two()?
+        let big: Vec<u8> = Vec.filled(600000, 7)
+        provide { app.device.Memory(t.da), app.device.Guarded(t.ka) } {
+            t.a.open.save_all([file_of("f1", big)?, file_of("f2", b"a file's words")?], T0 + 3)?
+            t.a.fill()
+        }
+        t.add()
+        t.lock()
+        t.show()
+        scan(mut t.b, t.a.shown_code())
+        t.both(12)
+        assert t.a.screen == .Unlocked && t.b.screen == .Unlocked && blobs(t.da).len() == 2
+        // A lacks the big one; B's side of the link is spoken by hand from here on.
+        let (large, small) = ("", "")
+        let whole: Vec<u8> = []
+        provide { app.device.Memory(t.da) } { for n in app.device.Disk.names("blobs") {
+            let x = app.device.Disk.read("blobs/$n") ?? []
+            if x.len() > 100000 { large = n.clone(); whole = move x; app.device.Disk.remove("blobs/$n") } else { small = n.clone() }
+        } }
+        // Another vault's file lies there too: it is not given.
+        let other = std.enc.hex_str(std.crypto.sha256(b"another vault's"))
+        provide { app.device.Memory(t.da) } { assert app.device.Disk.write("blobs/$other", b"another vault's") }
+        provide { app.link.Wire(t.wire, "Mac B") } {
+            while t.b.flow.ch.next()? is .Some(m) { m.wipe() }
+            // As if it had said nothing of files from the start.
+            t.a.flow.files.enabled = false
+            let sum = app.link.message("summary")
+            sum.bytes("summary", app.call.bytes(16384, |mut out| mac.log.vb_mac_vault_log_summary(t.b.open.stored.log, mut out))?)
+            t.b.flow.ch.send(move sum)?
+            let want = app.link.message("blob_want")
+            want.raw("ids", app.link.texts_json([small.clone(), "../main/vault.bin", other.clone()]))
+            t.b.flow.ch.send(move want)?
+        }
+        let said: Vec<str> = []
+        for _ in 0..8 {
+            turn(mut t.a, t.da, t.ka, t.wire, "Mac A")
+            provide { app.link.Wire(t.wire, "Mac B") } { while t.b.flow.ch.next()? is .Some(m) {
+                if m.t() == "blob_want" {
+                    assert m.texts("ids") == [large.clone()]
+                    let (at, seq) = (0u64, 0u64)
+                    while at < whole.len() {
+                        let to = std.num.min(at + 262144, whole.len())
+                        let p = app.link.message("blob")
+                        p.text("id", large)
+                        p.num("seq", seq)
+                        p.raw("last", std.bytes.of_str(if to == whole.len() { "true" } else { "false" }))
+                        p.bytes("data", whole[at..to])
+                        t.b.flow.ch.send(move p)?
+                        at = to
+                        seq += 1
+                    }
+                }
+                if m.t() == "blob" { assert m.maybe("id") == .Some(small.clone()) && m.yes("last") && std.enc.hex_str(std.crypto.sha256(m.bytes("data")?)) == small }
+                if m.t().starts_with("blob") { said.push(m.t()) }
+                m.wipe()
+            } }
+        }
+        said.sort()
+        assert said == ["blob", "blob_none", "blob_none", "blob_want"]
+        provide { app.device.Memory(t.da) } { assert app.device.Disk.read("blobs/$large") == .Some(whole.clone()) }
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+fn hear(mut t: Two) -> Vec<(str, app.link.In)> needs { std.sys.Fs } {
+    let all: Vec<(str, app.link.In)> = []
+    provide { app.link.Wire(t.wire, "Mac B") } { try { while t.b.flow.ch.next()? is .Some(m) { all.push((m.t(), move m)) } } catch { app.call.Fault { .. } => all.push(("ended", app.link.In {})) } }
+    all
+}
+
+/// As every released version does since 26.6: a sketch in place of a summary, which would name every record and does not fit a frame in a vault of ten thousand logins.
+test "over the link of an unlock with a released device a sketch goes, and is answered, in place of a summary" {
+    provide { app.machine.Real } { try {
+        let t = two()?
+        t.add()
+        t.lock()
+        t.show()
+        scan(mut t.b, t.a.shown_code())
+        t.both(12)
+        assert t.a.screen == .Unlocked && t.b.screen == .Unlocked
+        // B's side is spoken by hand from here on.
+        for x in hear(mut t) { assert x.0 != "summary" }
+        provide { app.device.Memory(t.da), app.device.Guarded(t.ka) } { t.a.open.save_all([app.core_tests.login("new.example", "ada", "from-A 1!", "", T0 + 9)?], T0 + 9)?; t.a.fill() }
+        let b_log = t.b.open.stored.log
+        let mine = app.call.plain(32, |mut out| mac.log.vb_mac_vault_log_fingerprint(b_log, mut out))?
+        provide { app.link.Wire(t.wire, "Mac B") } {
+            let m = app.link.message("sketch")
+            m.bytes("sketch", app.call.plain(4096, |mut out| mac.log.vb_mac_vault_log_sketch(b_log, mut out))?)
+            t.b.flow.ch.send(move m)?
+        }
+        for _ in 0..3 { turn(mut t.a, t.da, t.ka, t.wire, "Mac A") }
+        let deltas: u64 = 0
+        let theirs: Vec<u8> = []
+        for x in hear(mut t) {
+            assert x.0 != "summary" && x.0 != "ended"
+            if x.0 == "delta" {
+                deltas += 1
+                assert x.1.num("n")? == 1
+                let d = x.1.bytes("delta")?
+                let _ = app.call.checked(256, |mut out| mac.log.vb_mac_vault_log_apply(b_log, t.b.open.stored.vault, d, mut out))?
+            }
+            if x.0 == "fp" { theirs = x.1.bytes("fp")? }
+        }
+        // All that B lacked came, and by the fingerprint B knows that it did.
+        assert deltas == 1 && theirs != mine && theirs == app.call.plain(32, |mut out| mac.log.vb_mac_vault_log_fingerprint(b_log, mut out))?
+        // A change there: A says what it has, by a sketch. And one more when the two differ after all was quiet, once.
+        provide { app.link.Wire(t.wire, "Mac B") } { t.b.flow.ch.send(app.link.message("changed"))? }
+        turn(mut t.a, t.da, t.ka, t.wire, "Mac A")
+        let told: Vec<str> = []
+        for x in hear(mut t) { if x.0 == "sketch" || x.0 == "summary" { told.push(x.0.clone()) } }
+        assert told == ["sketch"]
+        t.a.flow.sketches.moved = 0
+        provide { app.link.Wire(t.wire, "Mac B") } { let m = app.link.message("fp"); m.bytes("fp", mine); t.b.flow.ch.send(move m)? }
+        for _ in 0..4 { turn(mut t.a, t.da, t.ka, t.wire, "Mac A") }
+        told = []
+        for x in hear(mut t) { if x.0 == "sketch" || x.0 == "summary" { told.push(x.0.clone()) } }
+        assert told == ["sketch"]
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}

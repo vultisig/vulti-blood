@@ -1,6 +1,15 @@
-# ML-KEM coefficient decoding, packing and sign correction
+# ML-KEM: five expression fragments against libcrux right-hand sides
 
-[Five total Blood contracts](evidence/kem_port.log) compare the ML-KEM-768 port with the portable implementation in libcrux-ml-kem 0.0.12. The proof covers 34 goals, including 23 arithmetic safety checks. [Strict replay](evidence/kem_port.recheck) checks each named contract.
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** Fragments cut from `blood/mlkem` with slice reads replaced by byte parameters: the 12-bit unpack and the range test of `check_ek`, the 4-bit pack and unpack, and the sign correction of `canon` before its last cast. The Rust expressions are read by regular expression from the checksum-pinned libcrux-ml-kem 0.0.12, with their casts deleted; the sign-correction formula is written by the stager.
+- **Shows:** Each fragment equals the Rust right-hand side, for all bytes (4-bit pack: for nibbles).
+- **Assumes:** `pack4`: both nibbles below 16. That deleting the Rust casts changes nothing. The narrowing rules of `signed-trunc.patch`.
+- **Does not show:** `check_ek` as a whole, or that it accepts the keys Rust's `validate_public_key` accepts (Rust compares a reserialized key); the loops of the codecs; `canon` after its cast.
+<!-- scope:end -->
+
+[Five total Blood contracts](evidence/kem_port.log) compare five expression fragments of the ML-KEM-768 port with right-hand sides read from the portable implementation in libcrux-ml-kem 0.0.12. The proof covers 34 goals, including 23 arithmetic safety checks. [Strict replay](evidence/kem_port.recheck) checks each named contract.
 
 ## What the certificate establishes
 

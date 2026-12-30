@@ -1,0 +1,4 @@
+/Users/dev/Dev/Vulti/vulti-blood-ios-e15b/ios/ui_shell/main.m:76:12: error: use of undeclared identifier 'vulti_ios_storage_ready'
+   76 |     return vulti_ios_storage_ready(a.bytes, a.length, g.bytes, g.length) ? dest : nil;
+      |            ^~~~~~~~~~~~~~~~~~~~~~~
+1 error generated.

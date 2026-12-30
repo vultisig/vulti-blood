@@ -1,0 +1,1771 @@
+query-v2 test scope=reaching
+app.a background flow finishing without another lifecycle event locks once (depth 0, Direct) native
+app.an iOS row hold fires once then consumes only its own release (depth 0, Direct) native
+app.an unavailable menu never swallows a new tap (depth 0, Direct) native
+app.drops.Explorer keeps verbatim disk paths while only the file name becomes a label (depth 0, Direct) native
+app.edge_tests.iOS changed insets cancel a tap already down on the old layout (depth 0, Direct) native
+app.entry_tests.Reduce Motion snaps geometry and restores the iOS scene preference (depth 0, Direct) native
+app.entry_tests.a folder that cannot be is refused, and a window that is gone answers nothing (depth 0, Direct) native
+app.entry_tests.a fresh install, and a vault's name typed as the keyboard does (depth 0, Direct) native
+app.entry_tests.backgrounding defers the lock during pairing but not once linked (depth 0, Direct) native
+app.entry_tests.iOS idle frames process a network bell without a touch (depth 0, Direct) native
+app.entry_tests.iOS locks on the same hidden tick that observes pairing finished (depth 0, Direct) native
+app.entry_tests.iOS scanner owns the full display on the first tap and can cancel before the camera opens (depth 0, Direct) native
+app.entry_tests.iOS setup links wait for unlock and do not add a login silently (depth 0, Direct) native
+app.entry_tests.in the background a job goes on and the vault's lock is asked for once (depth 0, Direct) native
+app.headless phone links defer to the recording host (depth 0, Direct) native
+app.iOS countdown pauses offscreen and repaints on return (depth 0, Direct) native
+app.iOS display timeout changes once per visible code and restores only its own setting (depth 0, Direct) native
+app.iOS idle countdown sends one update per displayed second (depth 0, Direct) native
+app.iOS idle scanner checks for codes without a host ticket or UI input (depth 0, Direct) native
+app.iOS mail links cannot request another scheme or contain raw controls (depth 0, Direct) native
+app.iOS pending selections expire on hide or failed replacement (depth 0, Direct) native
+app.iOS pinch samples convert cumulative scale and moving center into one relative step (depth 0, Direct) native
+app.iOS scanner stops checking while covered and resets across sessions (depth 0, Direct) native
+app.iOS scripted Files selection accepts a single component (depth 0, Direct) native
+app.iOS selected image is consumed only once on the next visible frame (depth 0, Direct) native
+app.iOS stays awake only for transfer screens (depth 0, Direct) native
+app.iOS web links accept only web addresses (depth 0, Direct) native
+app.incomplete, invalid or stale iOS gestures never continue a prior pinch (depth 0, Direct) native
+app.link.Offline host cannot send, consume a frame or report a local route (depth 0, Direct) native
+app.link.Offline host never schedules discovery or acknowledges an automatic connection (depth 0, Direct) native
+app.phone dates and quantities reach the right formatter (depth 0, Direct) native
+app.phone day labels use the local midnight boundary (depth 0, Direct) native
+app.phone_media.Files save is pending until the user chooses a destination (depth 0, Direct) native
+app.phone_media.Files selection keeps its limit and ticket until the provider finishes (depth 0, Direct) native
+app.phone_media.Quick Look cannot finish early or close another sheet (depth 0, Direct) native
+app.phone_media.backgrounding closes the active picker and delivers one cancellation (depth 0, Direct) native
+app.phone_media.iOS activity distinguishes user dismissal, completed activity and platform error (depth 0, Direct) native
+app.phone_media.iOS activity reserves presentation until completion or background (depth 0, Direct) native
+app.phone_media.iOS media worker delivers from its thread and drains on close (depth 0, Direct) native
+app.phone_media.iOS opt-in health requests use cancellable download tickets (depth 0, Direct) native
+app.phone_media.iOS photo picker distinguishes cancellation and partial import (depth 0, Direct) native
+app.phone_media.iOS photo picker isolates media tickets and closes only its own request (depth 0, Direct) native
+app.phone_media.iOS photo picker refuses unsupported counts and failed presentation (depth 0, Direct) native
+app.phone_media.iOS public help downloads coexist with a picker and cancel independently (depth 0, Direct) native
+app.phone_media.iOS reminder authorization waits for one OS answer and reports errors (depth 0, Direct) native
+app.phone_media.iOS scanner cancellation returns once and prevents concurrent presentation (depth 0, Direct) native
+app.phone_media.iOS scanner permission denial consumes the worker handle exactly once (depth 0, Direct) native
+app.phone_media.iOS settings dispatch answers cannot displace a photo or survive leave (depth 0, Direct) native
+app.phone_media.iOS still capture accepts one image and cancels independently of the library (depth 0, Direct) native
+app.phone_media.installing the decoder twice keeps the same running queue (depth 0, Direct) native
+app.phone_media.late or failed staging cannot open Files or satisfy a newer save (depth 0, Direct) native
+app.phone_media.media cancellation before work during work and after delivery (depth 0, Direct) native
+app.phone_media.media queue saturation and shutdown leave no orphaned requests (depth 0, Direct) native
+app.phone_media.media tickets have a separate range and each reply is taken once (depth 0, Direct) native
+app.phone_media.only the single backup folder request may receive the bookmark (depth 0, Direct) native
+app.phone_media.orbit onboarding exported code PNG is readable without Vision (depth 0, Direct) native
+app.phone_media.serial worker stages a private file without reporting a save (depth 0, Direct) native
+app.phone_media.single-library choices never implicitly invoke the camera (depth 0, Direct) native
+app.phone_media.the headless iPhone provider cannot start a network request (depth 0, Direct) native
+app.phone_media.worker returning after cancellation removes the source before the next write (depth 0, Direct) native
+app.returning after the last flow finished still requires the lock (depth 0, Direct) native
+app.returning during pairing only cancels the pending deferral (depth 0, Direct) native
+app.save_stage.Files staging has one private source and never touches the chosen destination (depth 0, Direct) native
+app.taps, scrolling, a covered row or a clock reset cancel the pending hold (depth 0, Direct) native
+app.watch_host_tests.a session with the device's own identity, one message at a time, and the background ends it (depth 0, Direct) native
+app.watch_host_tests.a watch that is none of the vault's, or that hears no, gets no session (depth 0, Direct) native
+app.watch_host_tests.nothing is said without a watch, a vault or a co-signer, and to a watch app that is not in front (depth 0, Direct) native
+app.watch_host_tests.one that left goes from its own vault alone, and a co-signer removed here loses its session (depth 0, Direct) native
+refused app.a background flow finishing without another lifecycle event locks once: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-3659550419487549710/selected.bin)
+refused app.an iOS row hold fires once then consumes only its own release: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-6466840849278873343/selected.bin)
+refused app.an unavailable menu never swallows a new tap: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-8267008461529782334/selected.bin)
+refused app.drops.Explorer keeps verbatim disk paths while only the file name becomes a label: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-17918738401304906661/selected.bin)
+refused app.edge_tests.iOS changed insets cancel a tap already down on the old layout: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in od6f736e7d443740cdd5a569d22f05054dd8e6381ce88444334d9bec61dfef82c.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in od6f736e7d443740cdd5a569d22f05054dd8e6381ce88444334d9bec61dfef82c.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o5ab049ad679ea5bdcaaf6155b0cddf89680c3016a312ba15963327e1bdc54c7b.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-5883315427484482081/selected.bin)
+refused app.entry_tests.Reduce Motion snaps geometry and restores the iOS scene preference: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-12192071091522116204/selected.bin)
+refused app.entry_tests.a folder that cannot be is refused, and a window that is gone answers nothing: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-7667011757567821315/selected.bin)
+refused app.entry_tests.a fresh install, and a vault's name typed as the keyboard does: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-14105067393902944830/selected.bin)
+refused app.entry_tests.backgrounding defers the lock during pairing but not once linked: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-2964487409167821269/selected.bin)
+refused app.entry_tests.iOS idle frames process a network bell without a touch: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-4274571768005850163/selected.bin)
+refused app.entry_tests.iOS locks on the same hidden tick that observes pairing finished: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-16627449317459113887/selected.bin)
+refused app.entry_tests.iOS scanner owns the full display on the first tap and can cancel before the camera opens: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in ob90e310b7c65589057e74468052b8a70d4d00e2e7dac783753d4298989f92c87.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in ob90e310b7c65589057e74468052b8a70d4d00e2e7dac783753d4298989f92c87.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o5ab049ad679ea5bdcaaf6155b0cddf89680c3016a312ba15963327e1bdc54c7b.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-6582548296298196828/selected.bin)
+refused app.entry_tests.iOS setup links wait for unlock and do not add a login silently: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-12896430568326003118/selected.bin)
+refused app.entry_tests.in the background a job goes on and the vault's lock is asked for once: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-12164728702189505061/selected.bin)
+refused app.headless phone links defer to the recording host: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-8605426611319627284/selected.bin)
+refused app.iOS countdown pauses offscreen and repaints on return: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-18435328825991476292/selected.bin)
+refused app.iOS display timeout changes once per visible code and restores only its own setting: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-13856152480946023647/selected.bin)
+refused app.iOS idle countdown sends one update per displayed second: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-11073070457966435786/selected.bin)
+refused app.iOS idle scanner checks for codes without a host ticket or UI input: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-11925915798904783326/selected.bin)
+refused app.iOS mail links cannot request another scheme or contain raw controls: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-12988146845978594178/selected.bin)
+refused app.iOS pending selections expire on hide or failed replacement: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-6896670265564495128/selected.bin)
+refused app.iOS pinch samples convert cumulative scale and moving center into one relative step: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-5087774951619337125/selected.bin)
+refused app.iOS scanner stops checking while covered and resets across sessions: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-16678843277942509463/selected.bin)
+refused app.iOS scripted Files selection accepts a single component: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-14853002849139762828/selected.bin)
+refused app.iOS selected image is consumed only once on the next visible frame: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-6303839383796782502/selected.bin)
+refused app.iOS stays awake only for transfer screens: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o1d925d2b09a8e1875feb90861a8398186663196a355b88844afd236c21c4e73c.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-17646301671395922262/selected.bin)
+refused app.iOS web links accept only web addresses: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-12718480256864038375/selected.bin)
+refused app.incomplete, invalid or stale iOS gestures never continue a prior pinch: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-5713460938267184804/selected.bin)
+refused app.link.Offline host cannot send, consume a frame or report a local route: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-13035824303605389482/selected.bin)
+refused app.link.Offline host never schedules discovery or acknowledges an automatic connection: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-15002278116730119972/selected.bin)
+refused app.phone dates and quantities reach the right formatter: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-2120069202007197736/selected.bin)
+refused app.phone day labels use the local midnight boundary: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-13028664633552571630/selected.bin)
+refused app.phone_media.Files save is pending until the user chooses a destination: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-3433168018215260649/selected.bin)
+refused app.phone_media.Files selection keeps its limit and ticket until the provider finishes: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-14691426495769792171/selected.bin)
+refused app.phone_media.Quick Look cannot finish early or close another sheet: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-6302987463248991560/selected.bin)
+refused app.phone_media.backgrounding closes the active picker and delivers one cancellation: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-4201887018782398671/selected.bin)
+refused app.phone_media.iOS activity distinguishes user dismissal, completed activity and platform error: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-2072117468299064890/selected.bin)
+refused app.phone_media.iOS activity reserves presentation until completion or background: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-3130688481809602341/selected.bin)
+refused app.phone_media.iOS media worker delivers from its thread and drains on close: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-8055225432396853011/selected.bin)
+refused app.phone_media.iOS opt-in health requests use cancellable download tickets: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-17559691843870986492/selected.bin)
+refused app.phone_media.iOS photo picker distinguishes cancellation and partial import: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-5686753919102535558/selected.bin)
+refused app.phone_media.iOS photo picker isolates media tickets and closes only its own request: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-12448356245931334257/selected.bin)
+refused app.phone_media.iOS photo picker refuses unsupported counts and failed presentation: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-15752572486994554903/selected.bin)
+refused app.phone_media.iOS public help downloads coexist with a picker and cancel independently: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-7430261245493624547/selected.bin)
+refused app.phone_media.iOS reminder authorization waits for one OS answer and reports errors: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-13755483322146722691/selected.bin)
+refused app.phone_media.iOS scanner cancellation returns once and prevents concurrent presentation: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-1506671014474575941/selected.bin)
+refused app.phone_media.iOS scanner permission denial consumes the worker handle exactly once: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-7563964083037835028/selected.bin)
+refused app.phone_media.iOS settings dispatch answers cannot displace a photo or survive leave: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-9996047634577802165/selected.bin)
+refused app.phone_media.iOS still capture accepts one image and cancels independently of the library: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-14823425589301520162/selected.bin)
+refused app.phone_media.installing the decoder twice keeps the same running queue: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-16586650632051718708/selected.bin)
+refused app.phone_media.late or failed staging cannot open Files or satisfy a newer save: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-8391299783134362110/selected.bin)
+refused app.phone_media.media cancellation before work during work and after delivery: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-4093152590950652133/selected.bin)
+refused app.phone_media.media queue saturation and shutdown leave no orphaned requests: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-4060527646349139486/selected.bin)
+refused app.phone_media.media tickets have a separate range and each reply is taken once: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-2432987114470534282/selected.bin)
+refused app.phone_media.only the single backup folder request may receive the bookmark: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-17301810381505275168/selected.bin)
+refused app.phone_media.orbit onboarding exported code PNG is readable without Vision: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-4195126691236467670/selected.bin)
+refused app.phone_media.serial worker stages a private file without reporting a save: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-9785939350721852275/selected.bin)
+refused app.phone_media.single-library choices never implicitly invoke the camera: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-11609948904972890871/selected.bin)
+refused app.phone_media.the headless iPhone provider cannot start a network request: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-5903960236722908650/selected.bin)
+refused app.phone_media.worker returning after cancellation removes the source before the next write: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-11599474082112726618/selected.bin)
+refused app.returning after the last flow finished still requires the lock: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-15546976306998181187/selected.bin)
+refused app.returning during pairing only cancels the pending deferral: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in ofcf2ee4ff212746d164cf94da0033670dc21f94778bc75621920ca8423a66be5.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-746643048176567116/selected.bin)
+refused app.save_stage.Files staging has one private source and never touches the chosen destination: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-18035020369326117161/selected.bin)
+refused app.taps, scrolling, a covered row or a clock reset cancel the pending hold: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in occ6fe3e161d63a3a0d864292c529e1645275dcd3c8e4ba4e6ebe105aad750f02.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-17320516098668666403/selected.bin)
+refused app.watch_host_tests.a session with the device's own identity, one message at a time, and the background ends it: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in odd9b123b65fca73f73acfb2f6d4105bc9a0943d391740fd7d9c42a0d4bf3363b.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in odd9b123b65fca73f73acfb2f6d4105bc9a0943d391740fd7d9c42a0d4bf3363b.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in odd9b123b65fca73f73acfb2f6d4105bc9a0943d391740fd7d9c42a0d4bf3363b.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in odd9b123b65fca73f73acfb2f6d4105bc9a0943d391740fd7d9c42a0d4bf3363b.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in odd9b123b65fca73f73acfb2f6d4105bc9a0943d391740fd7d9c42a0d4bf3363b.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-15844145927903022778/selected.bin)
+refused app.watch_host_tests.a watch that is none of the vault's, or that hears no, gets no session: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in odd9b123b65fca73f73acfb2f6d4105bc9a0943d391740fd7d9c42a0d4bf3363b.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in odd9b123b65fca73f73acfb2f6d4105bc9a0943d391740fd7d9c42a0d4bf3363b.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in odd9b123b65fca73f73acfb2f6d4105bc9a0943d391740fd7d9c42a0d4bf3363b.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in odd9b123b65fca73f73acfb2f6d4105bc9a0943d391740fd7d9c42a0d4bf3363b.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in odd9b123b65fca73f73acfb2f6d4105bc9a0943d391740fd7d9c42a0d4bf3363b.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-1773382997506936721/selected.bin)
+refused app.watch_host_tests.nothing is said without a watch, a vault or a co-signer, and to a watch app that is not in front: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in oeb0c62f0991b63cdcc2b3aea080cbaf44b5542b7abc5d3ebb6a6482ac9d14f17.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in odd9b123b65fca73f73acfb2f6d4105bc9a0943d391740fd7d9c42a0d4bf3363b.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in odd9b123b65fca73f73acfb2f6d4105bc9a0943d391740fd7d9c42a0d4bf3363b.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in odd9b123b65fca73f73acfb2f6d4105bc9a0943d391740fd7d9c42a0d4bf3363b.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in odd9b123b65fca73f73acfb2f6d4105bc9a0943d391740fd7d9c42a0d4bf3363b.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in odd9b123b65fca73f73acfb2f6d4105bc9a0943d391740fd7d9c42a0d4bf3363b.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-12353732793996220255/selected.bin)
+refused app.watch_host_tests.one that left goes from its own vault alone, and a co-signer removed here loses its session: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+  "_OBJC_CLASS_$_QLPreviewController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_OBJC_CLASS_$_UIColor", referenced from:
+       in o8263bfd0192090e89b25631780d4891688492328844d75efae5b650643ccacfe.o
+  "_OBJC_CLASS_$_UIDocumentPickerViewController", referenced from:
+       in occcbc2597221fca43544321f4d0a16caaabda5070efc5998c4864c7d9142c692.o
+  "_OBJC_CLASS_$_UIImage", referenced from:
+       in oa1c8c8cc8e343cdef36e3a2090772ca5ead133ded4a30df1643d2472ac9096e8.o
+  "_OBJC_CLASS_$_UIImagePickerController", referenced from:
+       in o5d432829cf97a29bfb45fffc39935183243084b3bd1e0425b5047ab8ac16eca9.o
+  "_UIAccessibilityIsReduceTransparencyEnabled", referenced from:
+      _blood$vulti_app_app.PhoneBar_bdda151df716019b41c4864968fd725347f5e4114$ed9424563f42bfae8897a27a67381e2d in o7cb9c2122ca073ae1ebb60618ec8b9ccd6281c98f558afb346c04174d554cb92.o
+  "_vulti_ios_watch_advertise", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in odd9b123b65fca73f73acfb2f6d4105bc9a0943d391740fd7d9c42a0d4bf3363b.o
+  "_vulti_ios_watch_range", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in odd9b123b65fca73f73acfb2f6d4105bc9a0943d391740fd7d9c42a0d4bf3363b.o
+  "_vulti_ios_watch_say", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in odd9b123b65fca73f73acfb2f6d4105bc9a0943d391740fd7d9c42a0d4bf3363b.o
+  "_vulti_ios_watch_took", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in odd9b123b65fca73f73acfb2f6d4105bc9a0943d391740fd7d9c42a0d4bf3363b.o
+  "_vulti_ios_watch_wait", referenced from:
+      _blood$vulti_app_app.watch_out$16035a5c21fb3c37fa66b706dfdfec82 in odd9b123b65fca73f73acfb2f6d4105bc9a0943d391740fd7d9c42a0d4bf3363b.o
+ld: symbol(s) not found for architecture arm64
+ (link /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/.k2-test.blood-tmp-53431-17561293040762105754/selected.bin)
+listed=0 picked=68 executed=0 passed=0 failed=0 skipped=0 refused=68
+nice -n 15 blood test app  785.69s user 141.73s system 367% cpu 4:12.05 total

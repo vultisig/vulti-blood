@@ -886,3 +886,79 @@ The owner: "publish wasm, make sure it can run a full app in the browser". This 
   in, and the vault still there after a reload. What a browser cannot do is named on the page and in the report.
 - It goes out as a page private to the owner; sharing it further is the owner's own click. No other host.
 - "An experiment, for test vaults only" stays on the page (the release rule, until the owner sets otherwise).
+
+## 80. A backup that opens with the picture alone: choice D (2026-12-30)
+
+The owner: "btw make sure that vultibackups incorporate the code + passphrase so a user only needs a backup and a
+key, or vice versa", and, on the design `reports/design/backup-carries-a-share.md`: "go with D".
+
+- For one-device vaults the backup also carries both key shares, each sealed under the picture's key, in the
+  sealed-share form the released core already makes. Backup and picture then open the vault. No new primitive;
+  the backup stays version 2, and the released versions 26.6 to 26.9 read it and ignore the extra member (run).
+- The price, accepted by the owner's choice and said on the screen in plain words: whoever has the backup and the
+  picture has the vault, for good; a picture kept in the same cloud account as the backup gives that account all.
+- Coordinator's conditions (decisions 55, 71): offered at the backup step, not on by default; built behind a switch
+  that is off in every build handed out until a cryptographer has read it; the decoy's backup carries the same
+  boxes; a vault that exists gets it only at its next "Make a new code and key"; vaults on two or three devices
+  unchanged. Not A, never B.
+- "Vice versa" (backup, code and passphrase, no picture) needs a new printed code: later, after a cryptographer.
+- The released app does not have it: whether it gets it too is the owner's, with the private mends.
+
+## 81. One-device vaults: the backup and the picture key, no code and passphrase (2026-12-30)
+
+The owner, told that D adds a second way beside the code: "so we are retiring the code+passphrase? we will just use
+a key?", and then: "I think that's fine, the backup can be saved somewhere, the key can be saved elsewhere / why
+give the user *another* thing to use / they still need two things (backup and key) / simplifies things".
+
+- A NEW one-device vault in the Blood apps is set up with the picture key alone: no QR code, no passphrase. Its
+  backup always carries both shares sealed under the picture's key (choice D of decision 80, now not an option but
+  the way). Restore: the backup and the picture.
+- This replaces two conditions of decision 80: "offered, not on by default" and "off in every build handed out".
+  The page for the cryptographer stays owed before a release (decision 70), with the price in plain words.
+- Nothing of the arithmetic changes: the shares are those the released core makes; only what is shown and where
+  the two are kept. No primitive, derivation or format version changes; if building it needs one, it stops and
+  comes to the coordinator.
+- What existed stays readable: a vault made with a code and passphrase (released app or earlier Blood build) keeps
+  them and restores by them as before, and "Make a new code and key" on it gives, from now on, a key alone and a
+  backup of the new kind. A restore from a released backup with code and picture still works.
+- Known cost, told to the owner: a vault made this way cannot be restored INTO the released app (26.6 to 26.9 need
+  the code); the two apps still exchange vaults by Add device. The setup screens differ from the released ones here
+  on purpose: a row for `reports/ui/visual-differences.md`.
+- Vaults on two or three devices and their emergency key: unchanged.
+
+## 82. `org.vulti.blood` belongs to the Blood apps (2026-12-30)
+
+Asked whether the iPhone build should go beside the app that is on the owner's phone as `org.vulti.blood`, the
+owner: "no tell them org.vulti.blood is their's, they own it".
+
+- `org.vulti.blood` is the Blood apps' own identifier on the owner's Mac, iPhone and Android phone (decision 73's
+  "own identifiers" is thereby named). The two local agents build, sign for development, install and replace under
+  it on those devices without asking each time. This is not the released app's identifier, which stays untouched.
+- Coordinator's conditions: test vaults only; a build's version is set above the one it replaces rather than the
+  app being removed; before an app's data is deleted, what is there is written into the report; nothing is
+  uploaded, notarized or published (decision 70: the owner's alone).
+- The trial names made today to stay out of its way ("Vulti Blood Try", `com.vulti.blood.screens.*`) are no longer
+  needed for new work; names come from one place (`own_name`), and the release session sets them.
+
+**82, added (2026-12-30).** The owner: "it should be org.vulti.app for production and org.vulti.blood for this".
+So: `org.vulti.app` is the production identifier (the released app's today); a Blood build carries it only as the
+in-place replacement of decision 74 (`REPLACES_RELEASED=yes`), on the owner's word. `org.vulti.blood` is the Blood
+app as it is built, tested and handed out until then, on every platform (Android's package included). Trial builds
+derive their names from `org.vulti.blood`. No build takes `org.vulti.app` by default.
+
+## 83. No code at all for one-device vaults (2026-12-30)
+
+Told that without the code a lost picture is a lost vault, and offered the code as an optional spare, the owner:
+"remove code, not needed, will take your recommendation son the rest".
+
+- Decision 81 stands as written: a new one-device vault has the picture key and the backup, no QR code and no
+  passphrase, and no optional spare in Settings.
+- Coordinator's safeguards (the owner takes the recommendations): setup asks for the picture to be saved in two
+  places and checks it; setup does not end without a saved backup or the automatic folder; while the vault is
+  open the app asks for the picture now and then (a new key can still be made then) and says plainly that a
+  lost picture ALONE is a lost vault, with the device in hand (only Get still finds passwords; corrected the
+  same day, by the core session): "Without this picture nobody can open this vault, not even on this device.
+  Keep it in two places."; a second device is offered at the end of setup.
+- Unchanged for now: a phone with a watch (the code is its required key today) and the emergency key of two- and
+  three-device vaults; vaults that already have a code keep it until their next "Make a new key".
+- The page for the cryptographer stays owed before a release.

@@ -16,12 +16,9 @@ Blood 0.0.22 and the matching `pkg/verify` passed nine checks. The first two row
 | [iroh queue](../../blood/net/iroh/relay/held.blood) | Capacity, ordered drain, expiration and second drain | 0–66 queued packets across five dial ages around the three-second expiration point. |
 
 [907 package tests](regression.log) passed with Blood 0.0.23 using
-[the offline runner](full.sh). The four shared-owner polling adapters in
-[admission.blood](../../blood/net/iroh/server/admission.blood) explicitly type
-the nested option returned by the mutex. This preserves the difference between
-lock contention and an empty poll before both yield an empty public result.
-The [server source check](../../checks/net/iroh/server/check-source.sh) also
-passed with the patched 0.0.25 compiler. Neither check establishes scheduling
+[the offline runner](full.sh). That count was recorded while `blood/net/iroh/server` was in the tree; the package has
+since been removed (the network review), so the count is of an older tree and
+has not been taken again here. Neither check establishes scheduling
 or liveness guarantees.
 
 ## Remaining obligations
@@ -32,7 +29,7 @@ The following inventory covers the package directories in `blood/net`. A passing
 | --- | --- |
 | tls, secure | Certificate path and hostname validation, platform trust decisions, key updates, session state, record protection and secret disposal |
 | iroh/quic, iroh/relay | Handshake and connection state, stream limits, ACK scheduling, key epochs, retry and migration, relay login binding and framing |
-| iroh/datagram, iroh/link, iroh/node, iroh/server, iroh/stream | Peer identity propagation, lifecycle and cancellation, capability ownership, flow control and concurrency |
+| iroh/datagram, iroh/link, iroh/node, iroh/stream | Peer identity propagation, lifecycle and cancellation, capability ownership, flow control and concurrency |
 | tailcat, libtailcat, wireguard, nacl, disco, derp, relaymap, tcaddr, tcp6 | Peer binding through transport, path changes and reconnect, cryptographic operations, transport reassembly, region selection, C interface and resource lifetime |
 | bonjour, here, nearby, nearby_apple, road | Discovery trust, local route selection, session binding and cancellation of losing connections |
 

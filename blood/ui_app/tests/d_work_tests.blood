@@ -144,7 +144,7 @@ fn reads(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, pe
     assert f.contains(r#""site":"shop.example","username":"ada""#) && !f.contains("Test card") && asked(person) == "Get shop"
     // Cards: never the PIN.
     let c = ask(mut s, d, r#"{"type":"cards","host":"shop.example"}"#)?
-    assert c == r#"{"ok":true,"cards":[{"title":"Test card","holder":"A Test","number":"4111111111111111","expiry":"","cvv":"123"}]}"# && asked(person) == "Fill a card on shop.example"
+    assert c == r#"{"ok":true,"cards":[{"title":"Test card","holder":"A Test","number":"4111111111111111","expiry":"","cvv":"123","mark":"MARK"}]}"#.replace("MARK", app.brought.mark()) && asked(person) == "Fill a card on shop.example"
     assert ask(mut s, d, r#"{"type":"status"}"#)? == r#"{"ok":true,"locked":false}"#
     // A new password asks nobody, and the popup's options become the kept ones.
     let g = ask(mut s, d, r#"{"type":"generate","style":{"words":9,"digits":false}}"#)?

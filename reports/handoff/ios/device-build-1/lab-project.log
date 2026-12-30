@@ -1,0 +1,14 @@
+gathered 168 files, 239 copies left out
+331 functions of the core, called as Blood; 172 wait for an object in use
+122 sorts by tidy.by
+ok: built vulti_app -> /private/tmp/claude-501/s/190793729218/scratchpad/e15/lab/phone/libapp.a
+ok: built app.fill_ext -> /private/tmp/claude-501/s/190793729218/scratchpad/e15/lab/ioext/work/lib/libvulti_fill.a
+build: not signed; it cannot be installed like that
+2302760 bytes: Frameworks/VultiFill.framework/VultiFill
+71848 bytes: PlugIns/VultiAutoFill.appex/VultiAutoFill
+69136 bytes: PlugIns/VultiShare.appex/VultiShare
+⚙️  Generating plists...
+⚙️  Generating project...
+⚙️  Writing project...
+Created project at /tmp/claude-501/s/190793729218/scratchpad/e15/lab/xcode/VultiBlood.xcodeproj
+nice -n 15 sh ios/lab/project.sh $S/lab  127.64s user 8.58s system 342% cpu 39.745 total

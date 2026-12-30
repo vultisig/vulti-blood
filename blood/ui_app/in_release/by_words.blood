@@ -1,0 +1,8 @@
+// In the place of core/by_words.blood (and of on_mac/by_words.blood) in a release build. The program takes no words: the tests' driver (`driven` in
+// main.blood: walks, a window over a test folder with its key in a file, the pictures) is called by nobody, so it is not in the program.
+namespace app
+
+/// What a Mac's program says when it is started outside its bundle (on_mac/real_app.blood).
+const ALONE: str = "It starts in its bundle, with nothing said to it"
+
+fn by_words(_a: [str]) -> u8 { 2 }

@@ -1,5 +1,5 @@
 #!/bin/sh
-# build.sh sim|device OUT      makes "OUT/Vulti Blood Screens.app" without an Xcode project. On a Mac with Xcode. Nothing is installed, registered or launched.
+# build.sh sim|device OUT      makes "OUT/Vulti Blood.app" without an Xcode project. On a Mac with Xcode. Nothing is installed, registered or launched.
 #   BLOOD_SRC         a clone of vultisig/blood that has workspace.sh's PIN      BLOOD_STD_STORE   made from that commit: blood build --std-store FOLDER
 #   WORDS             i18n/words of vultisig/vulti at 3f6bfc16; without it the app speaks English
 #   VB_DEBUG=1        not stripped, with every name in it
@@ -8,6 +8,7 @@
 set -eu
 die() { echo "build: $*" >&2; exit 1; }
 kind=${1:-} out=${2:?sim or device, and the folder to make}; here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd)
+vb_root=$root; . "$root/release/lib.sh"
 case "$kind" in
     sim) sdk=iphonesimulator target=arm64-apple-ios17.4-simulator blood=ios-sim-arm64 extra=-DVB_DRIVE more="$here/drive.m" platform=iPhoneSimulator ;;
     device) export VB_ENCLAVE=1; sdk=iphoneos target=arm64-apple-ios17.4 blood=ios-arm64 extra= more= platform=iPhoneOS ;;
@@ -16,8 +17,7 @@ esac
 case "$out" in /Applications*) die "not there" ;; esac
 mkdir -p "$out"; out=$(cd "$out" && pwd); w=$out/work; o=$out/objects-$kind
 mkdir -p "$w" "$o"; "$here/workspace.sh" "$w"; ui=$w/pkg/ui
-# The names, from the workspace's copy of own_name.blood: with reports/handoff/ios/stage-2/4-app-own-name.patch on it the iPhone app has an
-# identifier of its own (PHONE_ID, the owner's org.vulti.blood); without, the Mac's (ID).
+# Use the platform identity assembled by release/names.py.
 own() { sed -n "s/^pub const $1: str = \"\(.*\)\"$/\1/p" "$w/app/core/own_name.blood"; }
 name=$(own NAME) id=$(own PHONE_ID); [ -n "$id" ] || id=$(own ID)
 case "$id" in org.vulti.blood|org.vulti.blood.*) ;; *) die "the id $id is not the experiment's" ;; esac
@@ -26,8 +26,9 @@ app="$out/$name.app"
 if [ "$sdk" = iphoneos ]; then sh "$here/check-device.sh" "$w"; fi
 (cd "$w" && blood build app --target "$blood" --emit staticlib --emit-header "$o/BloodApp.h" -o "$o/libapp.a")
 cc() { xcrun -sdk "$sdk" clang -target "$target" "$@"; }
+if vb_release; then more="$more $w/app/no_switches.c"; fi
 for f in "$ui/ios/BloodView.m" "$ui/mac/metal_mac.m" "$here/main.m" $more; do
-    cc -std=c23 -fobjc-arc -O2 -Wall -Wextra $extra -I"$o" -I"$ui/ios" -I"$ui/mac" -I"$ui" -c "$f" -o "$o/$(basename "$f" .m).o"
+    cc -std=c23 -fobjc-arc -O2 -Wall -Wextra $extra -I"$o" -I"$ui/ios" -I"$ui/mac" -I"$ui" -c "$f" -o "$o/$(basename "${f%.*}").o"
 done
 rm -rf "$app"; mkdir -p "$app"
 swiftflags=
@@ -90,10 +91,10 @@ cat > "$app/Info.plist" <<P
 <key>CFBundleExecutable</key><string>vulti-blood</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-<key>CFBundleShortVersionString</key><string>26.6</string>
-<key>CFBundleVersion</key><string>41</string>
+<key>CFBundleShortVersionString</key><string>$VB_VERSION</string>
+<key>CFBundleVersion</key><string>$VB_BUILD</string>
 <key>NSLocalNetworkUsageDescription</key><string>Find other Vulti Blood devices on this Wi-Fi network for pairing and vault sync.</string>
-<key>NSBonjourServices</key><array><string>_vultiblood._tcp</string></array>
+<key>NSBonjourServices</key><array><string>_vulti._tcp</string></array>
 <key>CFBundleSupportedPlatforms</key><array><string>$platform</string></array>
 <key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>CFBundleLocalizations</key><array><string>en</string><string>de</string><string>es</string><string>fr</string><string>it</string><string>ja</string><string>ko</string><string>nl</string><string>pl</string><string>pt-BR</string><string>zh-Hans</string></array>

@@ -10,3 +10,13 @@ test rc=0 | ok listed=0 picked=782 executed=782 passed=782 failed=0 skipped=0 re
 DONE
 control, the bundle short of key_shares.Os and key_shares.System, one test:
 listed=0 picked=1 executed=0 passed=0 failed=0 skipped=0 refused=1
+on main 3dfe4033 with the move, before the bundle:
+workspace rc=0
+build rc=0
+test rc=0 | ok listed=0 picked=811 executed=811 passed=811 failed=0 skipped=0 refused=0
+DONE
+after:
+workspace rc=0
+build rc=0
+test rc=0 | ok listed=0 picked=811 executed=811 passed=811 failed=0 skipped=0 refused=0
+DONE

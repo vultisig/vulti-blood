@@ -6,9 +6,9 @@ namespace road
 const EXTRA_WAIT: u64 = 1500
 const RACE_GRACE: u64 = 4000
 
-/// `on`: the switch, and the build has it. `b`: `Second.open`'s. SECRET: `key`, in base64, and `vn`, this device's iroh address.
+/// `there`: the build has it. `on`: that, and the switch. `b`: `Second.open`'s. SECRET: `key`, in base64, and `vn`, this device's iroh address.
 struct Far {
-    on: bool = false, b: u64 = 0, want: bool = false, failed: bool = false, node: u64 = 0,
+    there: bool = false, on: bool = false, b: u64 = 0, want: bool = false, failed: bool = false, node: u64 = 0,
     key: str = "", fresh: bool = false,
     vn: str = "", looked: u64 = 0,
     tailcat: road.second.Counts = road.second.Counts {}, iroh: road.second.Counts = road.second.Counts {},

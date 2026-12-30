@@ -2,7 +2,7 @@
 
 Branch `vulti-wip/tidy`. The owner: "can you also tidy up the repo, it's a bit of a mess". Run on Linux x86-64, 4 cores, Blood
 0.0.22 (`#22a8a91f`, the pin), Rust 1.100.1. Nothing Apple, Android or Windows was built or run. The move was proved on main
-`1478e81a`; the branch was then made again on main `1cbf1eb4` (see "Main moved").
+`1478e81a`; the branch was then made again on main `1cbf1eb4`, and a third time on `3dfe4033` (see "Main moved").
 
 ## The layout
 
@@ -155,7 +155,7 @@ The three figures are passed, failed, ignored. `picture_key` reaches my 40-minut
 
 Not green before, and the same after (none is caused by the move):
 
-- `sync`, `reconcile_and_resolve`: fails at `tests/reconcile.rs:370` in a plain `cargo test` at 5%; `harness/sync/run-tests.py` (the harness's own way to run it) passes 14 of 14.
+- `sync`, `reconcile_and_resolve`: not a mismatch. A plain `cargo test` builds with overflow checks, and the test's own Rust stops with `attempt to add with overflow` at `tests/reconcile.rs:370` before it tallies anything. `harness/sync/run-tests.py` (release, the harness's own way) passes 14 of 14. The core session has it.
 - `keys`: `tests/wipe.rs` and `tests/random.rs` do not link off a Mac (`mach_task_self_`, `__error`), and `tests/release.rs` fails `the_release_library_has_no_test_mode`.
 - `ct`: needs a port given as a feature; run through `check.sh` below.
 - `picture_gallery`: `the_copy_is_the_pinned_source` fails; five tests are ignored ("the file holds the answers of the Mac's libm").
@@ -272,13 +272,13 @@ Its branch had not landed when this was written. Nothing of it is on this branch
 
 The repeated fixture is the layer list of `provide { … }` in `blood/ui_app/tests`: 1,125 lists, 275 distinct.
 
-**Done (the last commit of the branch).** One list, the seven layers of the machine itself (`std.sys.Host, std.os.Libc,
-std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System`), was written out 407 times in 103 files,
-by itself (225) or as the head of a longer list. It is now declared once, `pub bundle Real` in
+**Done (a commit of its own in the series).** One list, the seven layers of the machine itself (`std.sys.Host, std.os.Libc,
+std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System`), was written out 415 times in 106 files (on main
+`3dfe4033`; 407 in 103 when first done), by itself or as the head of a longer list. It is now declared once, `pub bundle Real` in
 `blood/ui_app/tests/machine.blood`, and each place says `app.machine.Real`. Written by `reports/tidy/fixture.py`; 36 KB of
 repeated text gone. No test's body changed.
 
-- Before: `blood test app --skip-tag slow`, 782 of 782. After: 782 of 782. (`reports/tidy/ui-tests.txt`; the workspace
+- Before: `blood test app --skip-tag slow`, 782 of 782. After: 782 of 782. On main `3dfe4033`: 811 of 811 before and after. (`reports/tidy/ui-tests.txt`; the workspace
   by `blood/ui_app/workspace.sh`, compiler the fork's 0.0.25 `f81cf33e` built here by `reports/fork/fork-0.0.25/setup.sh`,
   SHA-256 `90155066…fd68` as recorded; toolkit `f29d7ce1` with its own std store.)
 - The check can fail: with two layers taken out of the bundle in a scratch copy, a test is refused
@@ -286,7 +286,7 @@ repeated text gone. No test's body changed.
 - Not run: the slow tests (`slow.sh`), the Mac build of the tests, `next.sh`, and the other shells' workspaces
   (Android keeps `app/tests`, so it gets the new file with the folder; not built here).
 - `blood/ui_app` is under the turn rule. This is on the branch, not on main: the gate session lands it in its turn or
-  leaves it out. It is the last commit so that it can be left out. A list written out in full still compiles, so a
+  leaves it out. It is a commit of its own so that it can be left out. A list written out in full still compiles, so a
   branch in flight that adds a test the old way is not broken by it. To redo it on a newer main: add `tests/machine.blood`,
   run `python3 reports/tidy/fixture.py`.
 
@@ -327,6 +327,52 @@ Recommended: 1, one leaf at a time, `sjson` first (21 copies, no secret arithmet
 0.0.27 is done, and each step only with the differential counts, the speed table and the size table unchanged or better.
 Not now: it would move every measured figure while the review's mends are still landing.
 
+## Personal paths and pinned revisions (a proposal; nothing changed)
+
+Asked by the coordinating session with the release session. Counted on main `3dfe4033`.
+
+**Paths on the owner's Mac in tracked files outside `reports/`: 127 lines.**
+
+| Where | Lines | What |
+|---|--:|---|
+| 13 `Cargo.toml` | 17 | `git = "file:///Users/dev/Dev/Vulti/vulti"`: `crypto-seam`, and the harnesses `usage`, `agent-net`, `behind`, `blob`, `device`, `genpass`, `helpers`, `idscan`, `picture_gallery`, `share`, `sites`, `vaults` |
+| 3 lock files | 32 | `source = "git+file:///Users/dev/…"`: the root `Cargo.lock` (29), `checks/fuzz/help/Cargo.lock`, `harness/agent-net/notes/workspace.Cargo.lock` |
+| 27 scripts, 5 `.rs`, 5 `.md` | 46 | defaults such as `${VULTI_REPO:-/Users/dev/Dev/Vulti/vulti}`, `${VB_IOS:-/Users/dev/Dev/Vulti/vulti-new/bindings/ios}`, the JNA jar under `…/vulti/bindings/kotlin-smoke/lib/` (7 times), two worktrees |
+| 30 Blood lines | 30 | made-up paths in tests (`/Users/a/Vulti Blood`, `/Users/ada/a.pdf`): data, not a personal path. Leave |
+
+Another 142 files under `reports/` name such paths; they are records.
+
+**Pinned revisions in Cargo files: 11, all fetchable by a session.**
+
+| Revision | Named through | Manifests and locks | Where it is |
+|---|---|--:|---|
+| `3f6bfc16` | `https://github.com/vultisig/vulti` | 56 | vultisig/vulti |
+| `3f6bfc16`, `336499a3`, `11be3688`, `fac1e20a`, `65ca4bde`, `76ab7eab`, `a7ca1a97`, `eabe8e01` | `file:///Users/dev/Dev/Vulti/vulti` | 5, 6, 4, 3, 2, 2, 2, 2 | every one is in vultisig/vulti as cargo fetches it (checked in its clone here) |
+| `7d46538e` | `https://github.com/vultisig/vulti-blood` | 2 (`harness/agent-blood`) | not in vultisig/vulti; on 12 `vulti-wip/align-agent*` branches of vulti-blood |
+| `6d59c64a` | `https://github.com/vultisig/vulti-blood` | 2 (`harness/agent-tools`) | not in vultisig/vulti; on 7 `vulti-wip/align-agent*` branches of vulti-blood |
+
+The two that are only in vulti-blood are named through vulti-blood's own address, so cargo finds them (the root workspace
+resolved here with `--locked`). By the owner's rule they stay there. They hold only as long as those branches do: a branch
+deleted takes its revision with it, so one of them should be kept under a name that says so.
+
+**One way for all, proposed:**
+
+1. In the 13 manifests, `git = "https://github.com/vultisig/vulti"` in place of the `file://` address, the revisions as
+   they are. Cargo then rewrites 32 `source` lines of three lock files; no version and no commit changes. `3f6bfc16` is
+   today named through both addresses, which cargo takes for two sources and builds twice: that goes too.
+2. A session that has a local clone and no network says so outside the repository, once:
+   `git config --global url."file:///<its clone>".insteadOf https://github.com/vultisig/vulti` with
+   `CARGO_NET_GIT_FETCH_WITH_CLI=true`. A `[patch]` to a path does not serve here: the manifests pin eight revisions of one
+   crate, and a path is one of them.
+3. In scripts, one variable for the released app's sources, `VULTI_REPO`, which `scripts/loc.sh`, `scripts/sizes.sh` and
+   two `build-refs.sh` have already, with the default `scripts/sizes.sh` uses (`<this repository>/../vulti`), never a
+   personal path; `VB_IOS` and the JNA jar default to places under it, or the script says what to set and stops.
+4. `verification/inputs.json` pins the root `Cargo.lock` and 11 manifests: `pin-inputs.py` after the change.
+
+Risks: a lock file changed by hand instead of by cargo; a script's default that worked on the Mac by accident (the Mac
+agent's queue runs several). Proof wanted: `cargo metadata --locked` for every workspace, and the harness table of this
+report again. Here the `file://` address was served by a local mirror of cargo's own clone, made for these runs.
+
 ## Dead code: candidates only
 
 No other tracked file names these, and no folder glob that I found reaches them. Not checked by a build. Each area's
@@ -365,20 +411,33 @@ five small commits picked onto them. What that rests on:
 | `keys`, six targets one by one | 22 / 0 / 0 (all six link here now) | the same |
 | `mldsa/guards.sh` | exit 1: its NIST and Wycheproof tests find no vectors (`vectors/acvp/fetch.sh` was not run) | the same |
 
-- `python3 verification/check-evidence.py` is **red on main `1cbf1eb4` before this branch**: 78 pinned inputs no longer
+- `python3 verification/check-evidence.py` was **red on main `1cbf1eb4` before this branch** (green again since `215bb74c`): 78 pinned inputs no longer
   have the pinned digest (the first it names is `checkout/android/ui_shell/phone.blood`). On the branch the same 78, none
   more. The script replaces a digest only where the stored one matched the file before its own change.
 
-**To land when main has moved again**, do not merge: run it again, it is deterministic. On main:
+**A third time, on main `3dfe4033`** (203 commits later; the core, verification and wasm branches had landed). The same
+script: 987 files, 209 digests; then `python3 -B verification/pin-inputs.py --since 3dfe4033`, as the verification session
+asked (it had nothing more to change). `check-evidence.py` green (96 bundles; main is green since `215bb74c`), the root
+workspace resolves, no old name left. The files the core session named came out right by rule (`harness/mldsa/guards.sh`,
+`tests/acvp.rs`, `tests/refused.rs`, `checks/deleted/run.py`). The app's fast tests on this base: 811 of 811 without and
+with the fixtures commit. The harnesses were not all run a third time.
 
-    git show origin/vulti-wip/tidy:scripts/tidy-harness-paths.py > /tmp/t.py
+The branch keeps its pushed history: its tip is a merge whose **second parent is the linear series on `3dfe4033`** (move,
+rewrite, the small commits, the fixtures). To land:
+
+    git merge --ff-only "$(git rev-parse origin/vulti-wip/tidy^2)"        # if main is still 3dfe4033 (or the commit the tidy session names)
+
+and if main has moved, run it again, it is deterministic:
+
+    git show origin/vulti-wip/tidy:scripts/tidy-harness-paths.py > /tmp/t.py; B=$(git rev-parse HEAD)
     python3 /tmp/t.py --move && git commit -qm "Tidy: the 55 harness-<name>/ folders and the usage crate move under harness/ (moves only)"
-    python3 /tmp/t.py --rewrite && cp /tmp/t.py scripts/tidy-harness-paths.py && chmod +x scripts/tidy-harness-paths.py && git add scripts/tidy-harness-paths.py && git commit -qam "Tidy: every reference follows the harnesses to harness/<name>/ (scripts/tidy-harness-paths.py)"
-    git cherry-pick 9eb59bc6..origin/vulti-wip/tidy    # the small commits after the two; the last one (the app's tests) is the app gate's to take or leave
+    python3 /tmp/t.py --rewrite && cp /tmp/t.py scripts/tidy-harness-paths.py && chmod +x scripts/tidy-harness-paths.py && git add scripts/tidy-harness-paths.py && python3 -B verification/pin-inputs.py --since $B && git commit -qam "Tidy: every reference follows the harnesses to harness/<name>/ (scripts/tidy-harness-paths.py)"
 
-Main was 203 commits further again (22 files of harnesses or of the app's tests) when this was last pushed.
-Then `cargo metadata --locked` and `git grep -nE '(^|[^A-Za-z0-9_-])harness-[a-z]' -- ':!reports' ':!*.log'` (it should name
-only records). The title of the second commit is what the one-line recipe above looks for.
+then `git cherry-pick` the commits of the linear series after its two (`.gitignore` may ask for the fuller list); for the
+app's tests do not pick: put `tests/machine.blood` there and run `python3 reports/tidy/fixture.py`. Then
+`python3 -B verification/check-evidence.py`, `cargo metadata --locked` and
+`git grep -nE '(^|[^A-Za-z0-9_-])harness-[a-z]' -- ':!reports' ':!*.log'` (it should name only records). The title of
+the second commit is what the one-line recipe above looks for.
 
 ## Not done, not checked
 

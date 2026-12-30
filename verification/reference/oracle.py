@@ -1,10 +1,11 @@
 """Derive Blood postconditions from the actual harness pin. No network or checkout writes."""
+import sys
 import hashlib, json, os, re, shutil, subprocess, tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("VULTI_ROOT", HERE.parents[1])).resolve()
-RUST = Path(os.environ.get("VULTI_RUST", Path.home() / "Dev/Vulti/vulti"))
+RUST = Path(os.environ.get("VULTI_RUST") or sys.exit("Set VULTI_RUST to a clone of github.com/vultisig/vulti that holds 3f6bfc16"))
 PIN = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8"
 
 

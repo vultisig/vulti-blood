@@ -1,4 +1,5 @@
 """Validate the pinned originals and extract reference constants independently."""
+import sys
 import ast
 from hashlib import sha256
 import os
@@ -8,7 +9,7 @@ import subprocess
 
 REV = '3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8'
 HERE = Path(__file__).resolve().parent
-REPO = Path(os.environ.get('VULTI_RUST', Path.home()/'Dev/Vulti/vulti'))
+REPO = Path(os.environ.get("VULTI_RUST") or sys.exit("Set VULTI_RUST to a clone of github.com/vultisig/vulti that holds 3f6bfc16"))
 RUST = 'crates/vulti-core/src/'
 APPLE = 'apple/Shared/Core/'
 

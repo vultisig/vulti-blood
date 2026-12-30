@@ -60,7 +60,7 @@ ordered(rust('complete'),'finish.len() <= CT_LEN','split_signed(&finish[CT_LEN..
 ordered(fn('Responder.completed'),'finish.len() <= CT_LEN','split_signed(finish, CT_LEN)?','check_pq(', 'believe(')
 ordered(fn('believe'),'if !same_tag(', 'fail .HandshakeFailed','verify_both(')
 ordered(rust('seal'),'.encrypt(', '&self.send.nonce()', 'aad: &self.session_id','Error::Malformed','self.send.counter.checked_add(1).ok_or(Error::Malformed)?','Ok(ct)')
-ordered(fn('Session.seal'),'s.send.counter == LAST { fail .Malformed }','chacha20_poly1305_seal_into(key, s.send.nonce(), s.session_id, plaintext', 'fail .Malformed', 's.send.counter = s.send.counter + 1')
+ordered(fn('Session.seal'),'chacha20_poly1305_seal_into(key, s.send.nonce(), s.session_id, plaintext', 'fail .Malformed', 's.send.counter == LAST { fail .Malformed }', 's.send.counter = s.send.counter + 1')
 ordered(rust('open'),'self.recv.counter.checked_add(1).ok_or(Error::Malformed)?','.decrypt(', '&self.recv.nonce()', 'aad: &self.session_id', 'Error::Decrypt','self.recv.counter = next')
 ordered(fn('Session.open'),'s.recv.counter == LAST { fail .Malformed }','ciphertext.len() < 16 { fail .Decrypt }','chacha20_poly1305_open_into(key, s.recv.nonce(), s.session_id, ciphertext','fail .Decrypt','s.recv.counter = s.recv.counter + 1')
 ordered(rust('nonce'),'[0u8; 12]', 'n[4..].copy_from_slice(&self.counter.to_be_bytes())')

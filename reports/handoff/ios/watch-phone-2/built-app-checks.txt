@@ -1,0 +1,48 @@
+  "CFBundleIdentifier" => "org.vulti.blood.watch"
+  "CFBundleShortVersionString" => "26.6"
+  "CFBundleVersion" => "41"
+  "MinimumOSVersion" => "10.4"
+  "NSBluetoothAlwaysUsageDescription" => "Vulti checks that your iPhone is near when it helps unlock."
+  "NSNearbyInteractionUsageDescription" => "Vulti measures how near your iPhone is, so it helps unlock only when it's with you."
+  "WKApplication" => true
+  "WKCompanionAppBundleIdentifier" => "org.vulti.blood"
+-- phone
+  "CFBundleIdentifier" => "org.vulti.blood"
+  "MinimumOSVersion" => "17.4"
+  "NSBluetoothAlwaysUsageDescription" => "Vulti checks that your watch is near when it helps you unlock."
+  "NSCameraUsageDescription" => "Scan QR codes and take photos to add to Files."
+  "NSFaceIDUsageDescription" => "Confirm your identity to unlock your test vault and approve protected actions."
+  "NSLocalNetworkUsageDescription" => "Find other Vulti Blood devices on this Wi-Fi network for pairing and vault sync."
+  "NSNearbyInteractionUsageDescription" => "Vulti measures how near your watch is, so it helps you unlock only when it's with you."
+-- strings
+      11
+{
+  "NSBluetoothAlwaysUsageDescription" => "Vulti checks that your watch is near when it helps you unlock."
+  "NSNearbyInteractionUsageDescription" => "Vulti measures how near your watch is, so it helps you unlock only when it's with you."
+}
+{
+  "NSBluetoothAlwaysUsageDescription" => "Vulti prüft, ob deine Uhr in der Nähe ist, wenn sie dir beim Entsperren hilft."
+  "NSNearbyInteractionUsageDescription" => "Vulti misst, wie nah deine Uhr ist, damit sie dir nur beim Entsperren hilft, wenn sie bei dir ist."
+}
+{
+  "NSBluetoothAlwaysUsageDescription" => "Vultiは、ウォッチがロック解除を手伝うときに、近くにあることを確認します。"
+  "NSNearbyInteractionUsageDescription" => "Vultiはウォッチとの距離を測り、手元にあるときだけロック解除を手伝うようにします。"
+}
+{
+  "NSBluetoothAlwaysUsageDescription" => "Vulti 会在手表协助你解锁时检查它是否在附近。"
+  "NSNearbyInteractionUsageDescription" => "Vulti 会测量你的手表有多近，仅当它在你身边时才协助你解锁。"
+}
+  11 2
+Identifier=org.vulti.blood
+Signature=adhoc
+TeamIdentifier=not set
+Identifier=org.vulti.blood.watch
+Signature=adhoc
+TeamIdentifier=not set
+verify-ok
+21156	/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vpw25/Vulti Blood Screens.app
+3124	/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vpw25/Vulti Blood Screens.app/Watch/VultiWatch.app
+2937984 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vpw25/Vulti Blood Screens.app/Watch/VultiWatch.app/VultiWatch
+13569968 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vpw25/Vulti Blood Screens.app/vulti-blood
+264
+0

@@ -1,5 +1,14 @@
 # TOTP dynamic truncation
 
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** `truncate`, cut from `blood/totp/totp.blood` with the formatting tail removed. Its postcondition is the Rust `truncate` at 3f6bfc16 (pinned by SHA-256) after seven fixed text substitutions.
+- **Shows:** The number the shipped function computes equals that expression, for MACs of 20 to 64 bytes and 6, 7 or 8 digits.
+- **Assumes:** That the substitution preserves the Rust's meaning; `10u32.pow(digits)` is replaced by three literals.
+- **Does not show:** The zero-padded text. `compare.py` compares the full strings with the compiled Rust on 8,640 sampled cases.
+<!-- scope:end -->
+
 [Blood discharged 19 goals](truncation.log) for the numeric part of [truncate](../../../blood/totp/totp.blood#L334), including 15 safety checks. For **every MAC of 20 through 64 bytes and widths 6, 7 or 8**, the projected port computes the numeric value passed to Rust's decimal formatter. This includes every byte pattern at the three digest lengths used by `Totp.code_at`.
 
 ## Checked correspondence
@@ -14,7 +23,7 @@ The theorem ends at L2-BIR for the numeric projection. String formatting, caller
 
 ## Reproduction
 
-Use the [parent proof build](../run.sh) from the Vulti Blood checkout. Set `VULTI_RUST` if the upstream Git clone is elsewhere than `$HOME/Dev/Vulti/vulti`.
+Use the [parent proof build](../run.sh) from the Vulti Blood checkout. Set `VULTI_RUST` to the upstream Git clone.
 
 ```sh
 verification/cic/truncation/run.sh "$BLOOD_BUILD_ROOT" .

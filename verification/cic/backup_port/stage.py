@@ -4,7 +4,7 @@ from pathlib import Path
 root, group = Path(sys.argv[1]), sys.argv[2]
 here = Path(__file__).resolve().parent
 rev = '3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8'
-repo = Path(os.environ.get('VULTI_RUST', Path.home()/'Dev/Vulti/vulti'))
+repo = Path(os.environ.get("VULTI_RUST") or sys.exit("Set VULTI_RUST to a clone of github.com/vultisig/vulti that holds 3f6bfc16"))
 for package in ('merge','actlog'):
     if not re.search('^vulti-core = .*rev = "'+rev+'"', (root/f'harness/{package}/Cargo.toml').read_text(), re.M):
         raise ValueError(package)

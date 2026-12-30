@@ -1,5 +1,11 @@
 # AutoFill, Safari and Chrome on the Mac: what to do
 
+**30 December.** What changed since: the extension's source is `blood/ext/browser`, so give `--browser blood/ext/browser` to `plugins.sh` and no clone of the released app; the team, ids and
+host are what `own_name.blood` says in the tree that is built. Brave was tried (`reports/handoff/mac/chrome-try.md`). In steps 8 to 10 look for these too:
+- the panel and its buttons are in the vault's own colour; a warning too, but orange in a gold vault;
+- with two vaults: while the panel is up the app does not change vaults; after a change the Mac's own suggestions of passkeys and codes are those of the vault in front;
+- the passkey page says "You sign in to … with Touch ID, no password." and no more.
+
 For the queue. Nothing here has run on a Mac: the Mac's sources were compiled on Linux for arm64 up to Apple's linker, and the Objective-C was read over hand-written
 shapes. An experiment; test vaults only. **Never the released app, its ids (`org.vulti.app*`, `org.vulti.mac`, `org.vulti.shared`) or team 5BP27CHH4Y.**
 

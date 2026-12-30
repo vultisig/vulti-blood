@@ -1,0 +1,2 @@
+ok listed=0 picked=68 executed=68 passed=68 failed=0 skipped=0 refused=0
+nice -n 15 blood test app --release  222.77s user 12.88s system 419% cpu 56.137 total

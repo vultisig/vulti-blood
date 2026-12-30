@@ -272,6 +272,8 @@ test "desktop extension buttons leave the sheet up for retry and stop after dism
             s.path = [.Settings, .System { page: .Preferences { section: .Fill } }]
             s.sheet = .System { sheet: .Steps { browser } }
             let w = app.walk.Walk.new(move s, "")
+            // No program can open that page of a browser on Linux: the step says it, and has no button.
+            if os == .Linux && !folder { assert w.press(label) != ""; w.s.close(); continue }
             assert w.press(label) == "" && app.system.step_live(w.s, browser)
             assert w.s.todo.len() == 1 && w.s.todo[0] is .System { work: .StepDo { browser: n, folder: f } } && n == browser && f == folder
             w.s.todo = []

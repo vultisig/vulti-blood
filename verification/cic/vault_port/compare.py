@@ -5,7 +5,7 @@ sys.dont_write_bytecode=True
 from oracle import check
 here=Path(__file__).resolve().parent
 root=Path(sys.argv[1]).resolve() if len(sys.argv)>1 else here.parents[2]
-repo=Path(os.environ.get('VULTI_RUST',Path.home()/'Dev/Vulti/vulti'))
+repo=Path(os.environ.get("VULTI_RUST") or sys.exit("Set VULTI_RUST to a clone of github.com/vultisig/vulti that holds 3f6bfc16"))
 rev='3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8'
 if rev not in (root/'harness/emergency/Cargo.toml').read_text(): raise ValueError('wrong revision')
 pins={p:h for h,p in (row.split() for row in (here/'sources.sha256').read_text().splitlines())}
