@@ -29,3 +29,27 @@ vb_python() {
     fi
     printf '%s\n' "$v/bin/python3"
 }
+# vb_unpacked NAME FOLDER: the pinned archive NAME unpacked once, its one top folder as $vb_tools/FOLDER; the path.
+vb_unpacked() {
+    eval "sum=\${VB_PIN_$1_SHA256:-}"; d=$vb_tools/$2-$(printf %s "$sum" | cut -c1-12)
+    if [ ! -d "$d" ]; then
+        z=$(vb_fetch "$1") || exit 64; rm -rf "$d.part"; mkdir -p "$d.part"
+        unzip -q "$z" -d "$d.part" || vb_die "$z could not be unpacked"
+        [ "$(ls "$d.part" | wc -l)" = 1 ] || vb_die "$z has more than one top folder"
+        mv "$d.part"/* "$d"; rmdir "$d.part"
+    fi
+    printf '%s\n' "$d"
+}
+# vb_android: ANDROID_HOME and ANDROID_NDK_HOME of the pinned platform, build tools and NDK, and VB_BUNDLETOOL; whatever the environment had is not used.
+vb_android() {
+    p=$(vb_unpacked ANDROID_PLATFORM android-platform) || exit 64; b=$(vb_unpacked ANDROID_BUILD_TOOLS android-build-tools) || exit 64
+    ANDROID_NDK_HOME=$(vb_unpacked ANDROID_NDK android-ndk) || exit 64
+    ANDROID_HOME=$vb_tools/android-sdk-$(printf %s "$VB_PIN_ANDROID_PLATFORM_SHA256$VB_PIN_ANDROID_BUILD_TOOLS_SHA256" | sha256sum | cut -c1-12)
+    if [ ! -d "$ANDROID_HOME" ]; then
+        mkdir -p "$ANDROID_HOME.part/platforms" "$ANDROID_HOME.part/build-tools"
+        ln -s "$p" "$ANDROID_HOME.part/platforms/$VB_PIN_ANDROID_PLATFORM"; ln -s "$b" "$ANDROID_HOME.part/build-tools/$VB_PIN_ANDROID_BUILD_TOOLS"
+        mv "$ANDROID_HOME.part" "$ANDROID_HOME"
+    fi
+    VB_BUNDLETOOL=$(vb_fetch BUNDLETOOL) || exit 64
+    export ANDROID_HOME ANDROID_NDK_HOME VB_BUNDLETOOL
+}

@@ -264,7 +264,7 @@ pub layer Network: ui_shell.keychain.Items needs { Java } {
     fn update(_q: ui_shell.keychain.Query, _value: [u8]) -> i32 { ui_shell.keychain.NOT_FOUND }
     fn remove(_q: ui_shell.keychain.Query) -> i32 { ui_shell.keychain.NOT_FOUND }
 }
-pub fn network() -> ui_shell.keychain.Store { ui_shell.keychain.Store { service: "com.vulti.blood" } }
+pub fn network() -> ui_shell.keychain.Store { ui_shell.keychain.Store { service: "network" } }
 
 // ------------------------------------------------------------- files
 
@@ -712,11 +712,11 @@ pub fn Changes.finish(mut c: Changes) needs { Java } {
     if b.len() == 12 { let _ = asked(CHANGES, b, []) }
 }
 
-/// Both ways to another device, as the other apps have them (`app.way_out`). `folder`: with a file `local-only` in it, as a test has, tailcat is left out, and
-/// nothing outside of this network is ever asked.
+/// Both ways to another device, as the other apps have them (`app.way_out`). What a test may change of them is in tests_road.blood, which a release build
+/// has without it.
 pub fn open_road(folder: str, called: str, identity: str, mut changes: Changes) -> Option<road.Road> needs { Java, std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.os.Libc, libtailcat.Trust } {
     let o = app.way_out(called, -1, identity)
-    if (try { std.sys.Fs.exists("$folder/local-only")? } catch { _ => false }) { o.tailcat = false; o.kind = app.TESTS.clone(); o.port = 0 }
+    tests_road(folder, mut o)
     o.changes = changes.watch()
     match move (try opened(move o)) { .Ok(r) => .Some(move r), .Err(_) => .None }
 }

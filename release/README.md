@@ -6,6 +6,7 @@ for distribution, notarizes, uploads or publishes: those steps are the owner's, 
 
     sh release/build.sh linux-amd64 /somewhere/new
     sh release/build.sh windows-x64 /somewhere/new        # and windows-arm64
+    sh release/build.sh android /somewhere/new        # an unsigned .apk and .aab for arm64-v8a: reports/production/android.md
 
 | File | What it is |
 |---|---|
@@ -26,10 +27,12 @@ for distribution, notarizes, uploads or publishes: those steps are the owner's, 
   `blood/ui_app/in_release/*.blood` over the app's files of the same name, the way `on_mac/` is laid for a Mac.
   `in_release/by_words.blood` calls no driver, so the compiler leaves the driver out (walks, the window over a test
   folder with its key in a file, the tests' network names); `in_release/build_kind.blood` hears no test variable.
-  A platform adds its own `in_release/` beside its workspace script.
+  A platform adds its own `in_release/` beside its workspace script: `android/ui_shell/in_release/` is laid over the
+  phone's files by `android/ui_shell/workspace.sh`.
 - **the switches of Blood's runtime and toolkit** (`BLOOD_RT_*`, `BLOOD_PROFILE_*`, most of `BLOOD_UI_*`): `blood/ui_app/in_release/no_switches.c`, in the
   app and its helpers, takes them out of the environment before the runtime looks. Their names stay in the program, so `switches.py` runs what was
   built and wants 0 bytes of a profile; `--must-write` on a test build is the check of that check.
+- **the C beside it**: `#ifndef VB_RELEASE`, and `-DVB_RELEASE` from the workspace script (`android/ui_shell/phone.c`), with `-DUI_RELEASE` for the toolkit's host.
 - **every packaging script**, through `lib.sh`: version from `version`; names from the environment; the commit's
   time on every file.
 
@@ -47,7 +50,7 @@ app's (decision 73) stops the build with a message.
 | `VULTI_BUNDLE_ID` | the app's identifier; extensions, groups and keychain names are made from it | Apple, Windows |
 | `VULTI_HOST_NAME` | the browsers' native messaging host | desktop apps, extensions |
 | `VULTI_TEAM` | the Apple team | Mac, iPhone, watch |
-| `VULTI_ANDROID_ID` | the application id | Android, Wear |
+| `VULTI_ANDROID_ID` | the application id; on Android also what `VULTI_BUNDLE_ID` would be, if that is not set | Android, Wear |
 | `VULTI_CHROME_ID`, `VULTI_EDGE_ID` | the extension's ids as the two stores gave them at the first upload (`-`: not in that store); the app's host file allows them | desktop apps |
 | `VULTI_WINDOWS_UPGRADE_CODE` | the MSI's upgrade code | Windows |
 
