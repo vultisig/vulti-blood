@@ -1,6 +1,7 @@
 #!/bin/sh
 # idle-net.sh ASSEMBLED     how often the network's threads wake while nothing goes over them: road and libtailcat, as the app has them, in a static library
-# that a C program calls, on Linux, ten seconds each: at rest; automatic sync on (host and guest); a code on the screen. It measures and does not judge.
+# that a C program calls, on Linux, ten seconds each: at rest; automatic sync on (host and guest); a code on the screen.
+# MOST=5: fails if a thread wakes more often than that a second; without it, it only counts.
 # Nothing outside is reached: the relay is a port of this computer where nobody listens, the local kind is the tests'. So it does not say what a relay
 # that answers costs, and Bonjour here is Blood's own, with a thread that a phone does not have. ASSEMBLED: an iOS workspace (workspace.sh).
 set -eu
@@ -57,10 +58,11 @@ static int look(struct one *o) {
     closedir(t); return k;
 }
 int main(void) {
+    double most = getenv("MOST") ? atof(getenv("MOST")) : 1e9; int bad = 0;
     const char *say[] = { "at rest", "automatic sync on", "a code on the screen" }; uint64_t h = idle_open(); if (!h) { puts("idle-net: not opened"); return 2; }
     for (int w = 0; w < 3; w++) { struct one a[64], b[64]; idle_do(h, (uint32_t)w); sleep(8); int n = look(a); sleep(10); int m = look(b); printf("%s\n", say[w]);
-        for (int j = 0; j < m; j++) for (int i = 0; i < n; i++) if (a[i].id == b[j].id) printf("  %-16s %6.1f a second\n", b[j].name, (b[j].n - a[i].n) / 10.0); fflush(stdout); }
-    idle_close(h); puts("closed"); return 0;
+        for (int j = 0; j < m; j++) for (int i = 0; i < n; i++) if (a[i].id == b[j].id) { double k = (b[j].n - a[i].n) / 10.0; bad += k > most; printf("  %-16s %6.1f a second%s\n", b[j].name, k, k > most ? "  TOO OFTEN" : ""); } fflush(stdout); }
+    idle_close(h); printf("closed; too often: %d\n", bad); return bad != 0;
 }
 C
 (cd "$d" && blood build app --emit staticlib -o "$d/libidle.a" >"$d/log" 2>&1) || { grep -v "^ *|" "$d/log" | head -${N:-30}; exit 2; }
