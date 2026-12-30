@@ -11,7 +11,11 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); app=$1 helpers=$2 res=$3 wgpu=$4; mkdir -p "$5"; out=$(cd "$5" && pwd)
 vb_root=$here/../..; . "$vb_root/release/lib.sh"
-name=vulti-blood entry=vultiblood version=$VB_VERSION build=$VB_BUILD arch=${ARCH:-$(dpkg --print-architecture)}
+# The names are the app's own (host_linux.blood); what is written in files/ has to agree.
+own() { sed -n "s/^pub const $1: str = \"\([a-z-]*\)\"\$/\1/p" "$here/../ui_shell/on_linux/host_linux.blood"; }
+name=$(own ENTRY) entry=$(own DESKTOP); [ -n "$name" ] && [ -n "$entry" ] || vb_die "host_linux.blood is not as expected"
+for w in "StartupWMClass=$entry" "Icon=$entry" "Exec=/opt/$name/bin/$name %u"; do grep -qxF "$w" "$here/files/$entry.desktop" || vb_die "$entry.desktop does not say $w"; done
+version=$VB_VERSION build=$VB_BUILD arch=${ARCH:-$(dpkg --print-architecture)}
 case $arch in amd64) rpmarch=x86_64 strip=strip ;; arm64) rpmarch=aarch64 strip=aarch64-linux-gnu-strip ;; *) vb_die "ARCH is $arch: amd64 or arm64" ;; esac
 if [ "$arch" = arm64 ]; then : "${SYSROOT:?the folder that arm64.sh makes}"; DEB_HOST_ARCH=arm64; export DEB_HOST_ARCH; else SYSROOT=; fi
 SOURCE_DATE_EPOCH=$(vb_epoch); export SOURCE_DATE_EPOCH TZ=UTC LC_ALL=C
