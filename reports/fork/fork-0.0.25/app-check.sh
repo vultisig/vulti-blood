@@ -13,4 +13,7 @@ if [ "$(cat $R/app-check-of 2>/dev/null)" != $pin ]; then
  (cd $S && $B build --std-store $R/app-check-std); echo $pin > $R/app-check-of
 fi
 export BLOOD_STD_STORE=$R/app-check-std BLOOD_SRC=$R/src-fork; mkdir -p $R/app-check-bin; ln -sfn $B $R/app-check-bin/blood; export PATH=$R/app-check-bin:$PATH
-sh $root/blood/ui_app/workspace.sh $to > /dev/null; cd $to; blood check $p
+sh $root/blood/ui_app/workspace.sh $to > /dev/null; cd $to
+# The workspace is new each time; what was checked of it before is kept in a store of our own (blood/ui_app/db.sh).
+db=$(sh $root/blood/ui_app/db.sh next $to); [ -z "$db" ] || export BLOOD_DB=$db
+blood check $p

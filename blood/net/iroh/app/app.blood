@@ -12,7 +12,9 @@ pub const RELAYS: [str; 4] = [
 pub struct Options { pub relays: Vec<str>, pub roots: str = "" }
 
 /// What a node's thread tells the calls.
-struct Told { address: str = "" }
+///
+/// `known`: the keys of the vault's own devices, which the calls tell it.
+struct Told { address: str = "", known: Vec<[u8; 32]> = [] }
 
 linear struct Known { h: u64, node: iroh_node.Node, told: std.sync.Shared<std.sync.Mutex<Told>> }
 
@@ -25,6 +27,7 @@ linear struct App {
 }
 const APP: std.hot.BoxKey<App> = std.hot.box_key<App>()
 
+const MOST_KNOWN: u64 = 64
 const LIMITS: iroh_stream.Limits = iroh_stream.Limits { nodes: 4, streams: 64, per_stream: 262_144, total: 4_194_304, peer_bytes: 1024 }
 
 pub fn open(o: Options) -> u64 needs { std.sys.Clock } {
@@ -128,6 +131,15 @@ pub fn address(b: u64, h: u64) -> str needs { std.sys.Clock } {
         t.release_mutex()
     }
     text
+}
+
+/// The addresses of the vault's own devices, all of them each time. What strangers do keeps none of them out. What is no address is passed over.
+pub fn known(b: u64, h: u64, addresses: [str]) needs { std.sys.Clock } {
+    let keys: Vec<[u8; 32]> = []
+    for a in addresses { if parse(a) is .Some((id, _)) && !keys.contains(id) && keys.len() < MOST_KNOWN { keys.push(id) } }
+    let .Some((lease, a)) = claim(b) else { return }
+    for k in a.nodes { if k.h == h { k.told.with_mutex({ mut t => t.known = keys.clone() }) } }
+    std.hot.box_restore(move lease, move a)
 }
 
 pub fn changed(b: u64, h: u64) needs { std.sys.Clock } {
