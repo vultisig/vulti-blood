@@ -6,6 +6,8 @@ namespace app
 /// What the app says its version is.
 pub fn version_said(version: str) -> str { "$version, an experiment" }
 
+const STAND_INS: bool = true
+
 /// With VULTI_TEST_KEYS=1 this device's keys are a STAND-IN: software keys in a file of `folder` and nobody asked, for a machine without Hello, and FOR
 /// TEST VAULTS ALONE. The app never falls back to them by itself. `.None`: the variable is not set, and the keys are Windows' own.
 fn stand_in(folder: str) -> Option<u8> needs { app.leave.C, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe } {
