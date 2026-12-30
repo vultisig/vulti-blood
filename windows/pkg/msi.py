@@ -47,16 +47,19 @@ def link(where, c):
     parts.append(c)
     return f'<Component Id="{c}" Guid="{of("link " + where)}">{reg("link " + where)}<Shortcut Id="s{c}" Directory="{where}" Name={q(name)} Target="[INSTALLDIR]vulti.exe" WorkingDirectory="INSTALLDIR" Icon="vulti.ico"/></Component>'
 links = link("ProgramMenuFolder", "cmenu") + link("DesktopFolder", "cdesk")
-parts.append("cmark"); mark = f'<Component Id="cmark" Guid="{of("mark")}"><RegistryValue Root="HKCU" Key={q(mine)} Name="Msi" Type="integer" Value="1" KeyPath="yes"/></Component>'
+# What the app told the browsers goes with it ("-": the key, when the part goes).
+parts.append("cmark"); mark = f'<Component Id="cmark" Guid="{of("mark")}"><RegistryValue Root="HKCU" Key={q(mine)} Name="Msi" Type="integer" Value="1" KeyPath="yes"/>' + "".join(f'<RegistryValue Root="HKCU" Key={q(h + chr(92) + "NativeMessagingHosts" + chr(92) + host)} Name="-" Type="string" Value=""/>' for h in HOSTS) + "</Component>"
 wxs = f'''<?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
 <Product Id="{of(f"product {version} {arch}")}" Name={q(name)} Language="1033" Version="{version}" Manufacturer="The Vulti contributors" UpgradeCode="{{{str(code).upper()}}}">
 <Package Id="{of(f"package {version} {arch}")}" Description={q(name)} Manufacturer="The Vulti contributors" InstallerVersion="{500 if arch == "arm64" else 200}" Compressed="yes" InstallScope="perUser"/>
 <MajorUpgrade DowngradeErrorMessage={q(f"A newer {name} is installed.")}/>
+<!-- An update puts the new version on before the old one goes: what both have, the word to the browsers among it, then stays. -->
+<InstallExecuteSequence><InstallExecute Sequence="6500"/><RemoveExistingProducts Sequence="6550"/></InstallExecuteSequence>
 <Media Id="1" Cabinet="vulti.cab" EmbedCab="yes"/>
 <Icon Id="vulti.ico" SourceFile={q(str(stage / "vulti.ico"))}/>
 <Property Id="ARPPRODUCTICON" Value="vulti.ico"/><Property Id="ARPNOMODIFY" Value="1"/><Property Id="ARPNOREPAIR" Value="1"/>
-<Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable"/><Property Id="REINSTALLMODE" Value="amus"/>
+<Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable"/><Property Id="REINSTALLMODE" Value="amus"/><!-- a: every file is laid anew. wixl says no file's version, and Windows would keep the old program, which has one -->
 <Property Id="BYEXE"><RegistrySearch Id="byexe" Root="HKCU" Key={q("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\" + ident)} Name="UninstallString" Type="raw"/></Property>
 <Property Id="BUILD" Value="0"><RegistrySearch Id="build" Root="HKLM" Key="SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion" Name="CurrentBuildNumber" Type="raw"/></Property>
 <Condition Message={q(f"{name} is installed already, by its EXE. Uninstall it in Settings, Apps first: the vaults stay.")}>Installed OR NOT BYEXE</Condition>
@@ -69,13 +72,7 @@ with tempfile.TemporaryDirectory() as t:
     src = Path(t) / "vulti.wxs"; src.write_text(wxs)
     if os.environ.get("KEEP_WXS"): Path(os.environ["KEEP_WXS"]).write_text(wxs)
     subprocess.run(clock + ["wixl", "-a", "x64", "-o", out, str(src)], check=True)
-# What wixl has no word for: what the app told the browsers goes with it ("-": the key, when the part goes), and no administrator is asked for (bit 8).
-sql = [f"INSERT INTO `Registry` (`Registry`, `Root`, `Key`, `Name`, `Component_`) VALUES ('b{i}', 1, '{h}\\NativeMessagingHosts\\{host}', '-', 'cmark')" for i, h in enumerate(HOSTS)]
-# An update puts the new version on before the old one goes: what both have, the word to the browsers among it, then stays.
-# (REINSTALLMODE a: every file is laid anew. wixl says no file's version, and Windows would keep the old program, which has one, before a new one that says none.)
-sql.append("INSERT INTO `InstallExecuteSequence` (`Action`, `Sequence`) VALUES ('InstallExecute', 6500)")
-sql.append("UPDATE `InstallExecuteSequence` SET `Sequence` = 6550 WHERE `Action` = 'RemoveExistingProducts'")
-for s in sql: subprocess.run(clock + ["msibuild", out, "-q", s], check=True)
+# No row is put in afterwards: Windows wants each table in the order of its strings' numbers, and refuses the package otherwise (2211).
 # wixl knows no arm64, though nothing but this word differs; and it draws the package's code by chance: here it is of what the package holds.
 held = hashlib.sha256(wxs.replace(str(stage), "").encode())
 for f in sorted(x for x in stage.rglob("*") if x.is_file()): held.update(f.relative_to(stage).as_posix().encode() + b"\0" + hashlib.sha256(f.read_bytes()).digest())
