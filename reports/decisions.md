@@ -793,3 +793,14 @@ on 30 December:
 Not changed by this, still the owner's own act each time: registering app identifiers, groups or profiles;
 signing for distribution, notarization, any upload or publication; a cryptographer; counsel's questions
 (export compliance); words to upstream; allowing network hosts when a session's prompt asks.
+
+## 72. Open questions from before the break (2026-12-30)
+
+The owner: "I'll go with your recommendations". So:
+
+- A member's save that the owner's device does not take is no longer dropped in silence in the Blood apps: it is
+  kept and shown to the vault's owner for review, and the member is not told it was taken until it is.
+- Mends for faults of the released core are prepared as patches with a test red before, and handed to the owner
+  privately; none is pushed to a public repository or written into this one.
+- Devices we lack (an arm64 Android phone, a Wear OS watch, a Windows 11 PC) stay listed with exact steps in each
+  platform's report until the owner has them.
