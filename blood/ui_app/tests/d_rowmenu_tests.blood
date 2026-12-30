@@ -491,3 +491,14 @@ test "a file's row is opened by a click, also one that trembles; a pull that com
         assert n == 1
     }
 }
+
+fn wheel() -> ui.InputEvent {
+    ui.InputEvent { kind: .Wheel { dx: 0.0, dy: 24.0, precise: false }, x: 0.0, y: 0.0, rect: ui.Rect.zero(), mods: ui.Mods {}, time_ns: 0 }
+}
+
+test "file and account rows pass the wheel to their enclosing scroll, Passwords handles it" {
+    let of = app.RowOf.Entry { id: "sample" }
+    assert app.file_event(wheel(), of, 0) is .Pass
+    assert app.row_event(wheel(), of, .None, false) is .Pass
+    if app.row_event(wheel(), of, .None, true) is .Send(.Wheel { dy }) { assert dy == 24.0 } else { assert false }
+}
