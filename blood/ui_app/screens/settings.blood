@@ -2,7 +2,8 @@ namespace app
 
 /// What Delete vault leaves (`SettingsView.keepsLine`).
 fn App.keeps_line(s: App) -> str {
-    s.t(if s.open.stored.one_device() { "This is the vault's only device. Only a backup and the code and the key bring it back." }
+    s.t(if s.open.stored.no_code() { "This is the vault's only device. Only a backup and your picture bring it back." }
+        else if s.open.stored.one_device() { "This is the vault's only device. Only a backup and the code and the key bring it back." }
         else if s.open.stored.roster.len() == 2 { "Your other device keeps the vault." }
         else { "Your other two devices keep the vault." })
 }

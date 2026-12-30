@@ -274,7 +274,7 @@ a new key: the vault stays open while its keys change~app/screens/d_export.blood
 a new key: any passphrase does~app/screens/d_export.blood~s/&& phrase_line(s).is_empty() //~a vault on two devices: a new code
 a new key: the decoy's is saved~app/core/keychange.blood~s/^    if s.decoy { app.call.end(share); return }$//~in the decoy a new key
 a new key: the decoy takes any code as its own~app/screens/d_export.blood~s/mut out))? == epoch }/mut out))? != 0 }/~in the decoy a new key
-new keys: saved before they are checked~app/screens/d_export.blood~s/^    s.screen = .EmergencyForm$/    s.screen = .EmergencyForm; s.todo.push(.Commit)/~new keys on one device
+new keys: saved before they are checked~app/screens/d_export.blood~s/^    s.screen = .EmergencyPicture$/    s.screen = .EmergencyPicture; s.todo.push(.Commit)/~new keys on one device
 new keys: the old code passes for the new~app/screens/d_export.blood~s/if epoch == 0 { return app.keys.fits(key, share) }/if epoch == 0 { return true }/~new keys on one device
 new keys: the co-signer stays~app/screens/d_export.blood~s/if removing != 0 { cosigner_gone(mut s, removing, decoy) }//~new keys on one device
 co-signers: a list without the open vault's proof is taken~app/core/cosigners.blood~s/if good != 1 { return false }//~two open devices tell each other
@@ -351,7 +351,7 @@ an image without a key is not said~app/images.blood~s/^const NO_KEY: str = .*/co
 a key's file that is not saved is not told~app/groups/sharing.blood~s/if a is .Failed { "Not saved" } else { "" }/""/~the key's file is made
 the key's file has a telling name~app/work.blood~s/name: "Picture.png"/name: "Emergency key.png"/~the key's file is made
 what is no picture is not told~app/images.blood~s/s.picture_error = "That file isn't a picture"/s.picture_error = ""/~a picture of one
-the backup's page stays after a backup~app/state.blood~s/if s.screen == .KeepBackup { s.screen = .SecondDevice } }$/}/~an image without a key
+the backup's page stays after a backup~app/state.blood~s/^    s.screen = if s.came_from == .New { .SecondDevice } else { .Unlocked }$//~an image without a key
 Lock does not end a rebuild~app/core/quick.blood~s/if unlocked != 0 \&\& mac.patient.state(unlocked) == .Gone {/if false {/~Lock ends a rebuild
 the last run's end takes the new run's check~app/flow.blood~s/^    s.let_key = went is .Err(_)$/    s.let_key = true/~a check that comes at once
 the check goes a turn too late~app/work.blood~/^    \/\/ Before a job may ask for the next one.$/,+1d~a check that comes at once

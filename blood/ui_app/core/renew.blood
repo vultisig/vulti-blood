@@ -5,8 +5,8 @@
 // screens and checks, and `Alone.commit` writes it once both are read back.
 namespace app.renew
 
-/// This device's new share, the new code's, and the picture's with share 5 sealed under it. SECRET.
-pub struct Made { share: u64 = 0, code: u64 = 0, picture: u64 = 0, sealed_spare: Vec<u8> = [] }
+/// This device's new share, share 4, and the picture's key with shares 5 and 4 sealed under it. SECRET.
+pub struct Made { share: u64 = 0, code: u64 = 0, picture: u64 = 0, sealed_spare: Vec<u8> = [], sealed_code: Vec<u8> = [] }
 
 pub fn Made.end(mut m: Made) {
     for h in [m.share, m.code, m.picture] { app.call.end(h) }
@@ -40,6 +40,7 @@ pub fn reshare(a: u64, b: u64) -> Made needs { key_shares.Vc } fails { app.call.
     for h in [bare, m.code, spare] { if app.keys.public_key(h)? != key { fail app.call.Fault { tag: app.call.OTHER, why: "vault key" } } }
     m.picture = app.call.made(|mut out| mac.emergency.vb_mac_hidden_picture_new(mut out))?
     m.sealed_spare = app.call.bytes(1024, |mut out| mac.emergency.vb_mac_hidden_picture_seal(m.picture, spare, mut out))?
+    m.sealed_code = app.call.bytes(1024, |mut out| mac.emergency.vb_mac_hidden_picture_seal(m.picture, m.code, mut out))?
     m.share = app.call.made(|mut out| mac.key.vb_mac_key_share_with_sealed_key(bare, m.sealed_spare, mut out))?
     m
 }
@@ -61,8 +62,8 @@ fn finalize(me: u8, old: [u8], both: [u8], dealings: [u8], first: u64, second: u
 fn broken(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.BROKEN, why: why.clone() } }
 
 /// `RestoreOnNewDevice.prepare`: the vault in the backup's `head`, opened with its
-/// code and its picture key (`a` and `b`, in either order, the caller's), and given
-/// new ones. The slots are the vault's from here on, also when it fails.
+/// code and its picture key (`a` and `b`, in either order, the caller's), or with the
+/// picture key `a` alone where `b` is 0 (`app.backup.needs_code`), and given new ones. The slots are the vault's from here on, also when it fails.
 pub fn from_backup(head: [u8], a: u64, b: u64, name: str, slot: u64, decoy_slot: u64, now: u64) -> app.keys.Alone needs { std.tasks.Tasks, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     let v = app.keys.Alone.none()
     errdefer v.end()
@@ -71,7 +72,7 @@ pub fn from_backup(head: [u8], a: u64, b: u64, name: str, slot: u64, decoy_slot:
     v.stored.decoy_slot = decoy_slot
     v.stored.device = 1
     v.stored.roster = [(1, app.device.Keys.identity())]
-    let r = app.call.checked(256, |mut out| mac.opening.vb_mac_restore_unlock(head, a, b, mut out))?
+    let r = app.call.checked(256, |mut out| if b == 0 { mac.opening.vb_mac_restore_with_picture(head, a, mut out) } else { mac.opening.vb_mac_restore_unlock(head, a, b, mut out) })?
     if r.len() != 33 { fail broken("no numbers") }
     let (key, spare) = (std.bytes.load_u64_le(r, 1), std.bytes.load_u64_le(r, 9))
     defer app.call.end(key)
@@ -83,6 +84,7 @@ pub fn from_backup(head: [u8], a: u64, b: u64, name: str, slot: u64, decoy_slot:
     v.code = made.code
     v.picture = made.picture
     v.sealed_spare = made.sealed_spare.clone()
+    v.sealed_code = made.sealed_code.clone()
 
     let held = app.backup.log_of(v.unlocked, v.stored.vault, head)?
     defer app.call.end(held)
@@ -95,8 +97,9 @@ pub fn from_backup(head: [u8], a: u64, b: u64, name: str, slot: u64, decoy_slot:
     defer b.zeroize()
     if app.session.read_contents(b.view_of()[1..], mut c).is_none() { fail broken("contents") }
     // The answer's list (`c.list`) is the session's own: it goes with it.
-    if c.decoy is .Some(d) { v.decoy = app.call.made(|mut out| mac.opening.vb_mac_vault_from_bytes(d.vault, mut out))? }
-    else {
+    // One that does not read is none, as in the Swift app (`try?`): a decoy's own record names no vault, and a refusal would tell its backup from the real one.
+    if c.decoy is .Some(d) { v.decoy = try { app.call.made(|mut out| mac.opening.vb_mac_vault_from_bytes(d.vault, mut out))? } catch { app.call.Fault { .. } => 0 } }
+    if v.decoy == 0 {
         v.decoy = app.call.made(|mut out| mac.activity.vb_mac_unlocked_vault_create_decoy(v.unlocked, v.stored.share, mut out))?
         let e = app.session.decoy_record(app.stored.blob_of_vault(v.decoy)?, now)?
         app.session.add(v.stored.log, app.session.sealed(v.unlocked, v.stored.vault, e)?)?

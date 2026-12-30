@@ -252,7 +252,17 @@ What is left, in the order I would do it. Days are of one session; "Mac" means i
 
 ### `armeabi-v7a` (Wear OS watches that run a 32-bit system): the plan
 
-No longer parked (the coordinator, 30 December: the released watch app ships `arm64-v8a` and `armeabi-v7a`, and the bar is the released apps). A second track, behind `arm64_32`. Branch `vulti/targets-armv7`, same byte rule, qemu from the first day. **Nothing is written yet.**
+No longer parked (the coordinator, 30 December: the released watch app ships `arm64-v8a` and `armeabi-v7a`, and the bar is the released apps). A second track, behind `arm64_32`. Branch **`vulti/targets-armv7`**, head 45c43e62382b7def4adeb0bc0282cd3b893b641a, one commit on `vulti/targets-watch` a82b9a630; same byte rule, qemu from the first day.
+
+**The first day (30 December): the target is in and its code compiles; no Blood program runs on ARM yet.**
+- `android-armv7`, `armv7-unknown-linux-androideabi31`: a third processor in the compiler. Its own checker named the 32 places that choose by processor; each now says what ARM gets. The tests that count targets pass.
+- A first program's IR is 33 pieces. The NDK's clang makes an ARM object of each and links them with static Bionic into a 32-bit ARM program. A C program built the same way runs under `qemu-arm`.
+- **The Blood program starts, reaches Blood's runtime and stops in the allocator's first mapping.** Two faults found by the system calls qemu shows, both of step 2:
+  - std passes `mmap` a 64-bit offset; 32-bit Bionic's `mmap` takes 32 bits, so the arguments do not lie where it reads them, and it refuses the call. (`mmap64` is the one with 64.)
+  - std has no fact that says "the processor is ARM" and takes x86-64's futex number, 202, which on ARM is `getegid32`: seen as exactly that call with a futex's arguments.
+- **Blood's own link step refuses the objects:** it reads 64-bit ELF only. The IR and the NDK's clang go round it for now.
+- **A fault that `arm64_32` shares, found here:** when `mmap` fails it answers -1 as a 32-bit pointer; std compares with -1 in 64 bits, does not see the failure, and traps a step later in place of reporting "no memory". It fails closed, but it is wrong, and is to be mended on `vulti/targets-watch` first.
+- The byte comparison for the other targets and the whole core's IR for ARM are running as this is written.
 
 It is a larger case than `arm64_32`: another instruction set, not only another pointer width. What exists is the owner's patch (`reports/fork/armv7/work-in-progress.patch` on `vulti-wip/targets`, 47 files, 289 lines), with nine faults listed in `../armv7.md`. It applies to 0.0.25 and **not to 0.0.27** (15 places, most where upstream's `TargetSpec` replaced what it edits), and no program was ever made with it. It is read as a list of places, not merged.
 

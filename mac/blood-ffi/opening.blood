@@ -250,19 +250,57 @@ pub fn vb_mac_restore_unlock(head: [u8], a: u64, b: u64, mut out: [u8]) -> i32 {
 @inline(never)
 fn restore_unlock_(head: [u8], a: u64, b: u64, mut out: [u8]) -> i32 needs { vault.Up, key_shares.Vc } {
     if out.len() < ANY { return TOO_SMALL }
-    let public = try { actlog.backup.backup_public(head)? } catch {
-        actlog.Error.NotBackup => return mac.key.refused(OTHER, "this file is not a Vulti backup", mut out),
-        actlog.Error.BackupVersion => return mac.key.refused(OTHER, "this backup is from a version of Vulti this one can't read", mut out),
-        actlog.Error.Malformed => return failed(.Malformed, mut out),
-        actlog.Error.Decrypt => return failed(.Decrypt, mut out),
-        actlog.Error.OtherVault => return failed(.OtherVault, mut out),
-    }
+    let public = try { actlog.backup.backup_public(head)? } catch { e => return no_head(e, mut out) }
     let group = try { key_shares.c384.decode(public.p3.b)? } catch { _ => return failed(.BadPoint, mut out) }
     match move mac.emergency.pair_from(a, b, group) {
         .None => mac.held.CLOSED,
         .Some(.Err(e)) => mac.emergency.failed(e, mut out),
         .Some(.Ok(p)) => restored(move p, public.wrapped_m, mut out),
     }
+}
+
+/// Why a head cannot be read.
+fn no_head(e: actlog.Error, mut out: [u8]) -> i32 {
+    match e {
+        .NotBackup => mac.key.refused(OTHER, "this file is not a Vulti backup", mut out),
+        .BackupVersion => mac.key.refused(OTHER, "this backup is from a version of Vulti this one can't read", mut out),
+        .Malformed => failed(.Malformed, mut out),
+        .Decrypt => failed(.Decrypt, mut out),
+        .OtherVault => failed(.OtherVault, mut out),
+    }
+}
+
+/// `restore_unlock` from the backup and the picture alone (decision 81; not in vulti-ffi): the head carries both
+/// shares sealed under the picture's key. The same four objects, the same refusals.
+@export("vb_mac_restore_with_picture")
+pub fn vb_mac_restore_with_picture(head: [u8], picture: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { Shamir, key_shares.System } { restore_with_picture_(head, picture, mut out) }
+}
+
+@inline(never)
+fn restore_with_picture_(head: [u8], picture: u64, mut out: [u8]) -> i32 needs { vault.Up, key_shares.Vc } {
+    if out.len() < ANY { return TOO_SMALL }
+    let public = try { actlog.backup.backup_public(head)? } catch { e => return no_head(e, mut out) }
+    let .Some(boxes) = mac.picture_backup.boxes_of(head) else { return mac.key.refused(OTHER, "this backup needs its code", mut out) }
+    let group = try { key_shares.c384.decode(public.p3.b)? } catch { _ => return failed(.BadPoint, mut out) }
+    let half = boxes.len() / 2
+    match move mac.emergency.pair_from_boxes(picture, boxes[..half], boxes[half..boxes.len()], group) {
+        .None => mac.held.CLOSED,
+        .Some(.Err(e)) => mac.emergency.failed(e, mut out),
+        .Some(.Ok(p)) => restored(move p, public.wrapped_m, mut out),
+    }
+}
+
+/// What a backup needs to open on a new device, before anything is asked: u8 0 and the two boxes, none where it needs its code.
+@export("vb_mac_backup_key_boxes")
+pub fn vb_mac_backup_key_boxes(head: [u8], mut out: [u8]) -> i32 {
+    try { let _ = actlog.backup.backup_public(head)? } catch { e => return no_head(e, mut out) }
+    let boxes: Vec<u8> = mac.picture_backup.boxes_of(head) ?? []
+    let b = std.bytes.Bytes.with_capacity(5 + boxes.len())
+    b.push_byte(OK)
+    mac.wire.put_bytes(mut b, boxes)
+    mac.wire.put(b, mut out)
 }
 
 fn restored(move p: emergency.Pair, wrapped_m: [u8], mut out: [u8]) -> i32 needs { vault.Up, key_shares.Vc } {

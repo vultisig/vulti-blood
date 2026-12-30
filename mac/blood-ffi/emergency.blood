@@ -492,6 +492,23 @@ fn with_spare(code: emergency.OpenedKey, picture: emergency.HiddenKey, group: ke
     emergency.restore_pair(code, spare, group)?
 }
 
+/// Shares 4 and 5 from the two boxes of a backup, both sealed under the picture `h` is of (`mac.picture_backup`).
+/// None: `h` is closed. A code is no picture, and a picture that does not open them not this vault's: `.NotAPair`.
+pub fn pair_from_boxes(h: u64, four: [u8], five: [u8], group: key_shares.c384.Public) -> Option<Result<emergency.Pair, emergency.Error>> {
+    std.hot.try_with_box<Opened, Result<emergency.Pair, emergency.Error>>(h, |o| match o {
+        .Share { .. } => .Err(.NotAPair),
+        .Hidden { key } => try both_boxes(key, four, five, group),
+    })
+}
+
+fn both_boxes(picture: emergency.HiddenKey, four: [u8], five: [u8], group: key_shares.c384.Public) -> emergency.Pair fails { emergency.Error } {
+    let a = try { picture.open(four)? } catch { _ => { fail .NotAPair } }
+    defer a.release()
+    let b = try { picture.open(five)? } catch { _ => { fail .NotAPair } }
+    defer b.release()
+    emergency.restore_pair(a, b, group)?
+}
+
 /// `pair_of` the objects `a` and `b`, which may be one.
 pub fn pair_from(a: u64, b: u64, group: key_shares.c384.Public) -> Option<Result<emergency.Pair, emergency.Error>> {
     if a == b { return std.hot.try_with_box<Opened, Result<emergency.Pair, emergency.Error>>(a, |x| try pair_of(x, x, group)) }
