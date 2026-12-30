@@ -61,7 +61,8 @@ check('ack_implies_recovery','old: u64, fresh: u64, prefix: bool, accepted: bool
 # Pin complete functions used by the following control-flow projections.
 pins={
     'Stored.saved_with': 'deba04b1661603ba60acc7fbe7ac2ec78c7f15774ca1e968c98731b147cedc2f',
-    'newer_in_slot': '32c1043f7793344579e6f5fc779b7cfc257874b9eb22baf2ce9c89b254f15471',
+    # Since 8f8fce83 a slot that is there and does not load is as none: the save writes over it.
+    'newer_in_slot': '04192b3f2b6034bf2b0f4eef160150de50a721f0dcc058b98816ee0017b60804',
     # Since the secure session's change the room for the log's bytes is s.log_room(), not 65536: the
     # order of the read, the seal and the mark, which the model follows, is as it was.
     'Stored.sealed': '993e65b1820f591a063c8864eeb3a1e5cbe4323f40b773d78a5ed3d462bb9441',
@@ -76,6 +77,9 @@ for name,expected in pins.items():
 # Existing slot, same vault. A sound cache hit means no more recent
 # disk share. All other successful reads take the original comparison.
 # survives accounts for all remaining operations as one outcome.
+# readable is false when the disk gives no answer: then nothing is written. A slot that is there
+# and does not load is no step of this model: it has no epoch to compare, and since 8f8fce83 the
+# save writes the local share over it. The statement is of slots that load.
 check('epoch_step',
     'disk: u32, local: u32, held: bool, readable: bool, marked: bool, survives: bool',
     """if !held { return disk }

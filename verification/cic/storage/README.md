@@ -4,9 +4,9 @@
 **What this is a proof of.**
 
 - **Of:** Five Boolean expressions cut from `again`, `moved_in`, `newer_in_slot` and `round` in `blood/ui_app/core`. And `recover`, `ack_implies_recovery`, `epoch_step`: models written in `stage.py`. Four functions of `stored.blood` are pinned by SHA-256; `mark_of`, `round`, `write_held`, `load_from` and the lock are not.
-- **Shows:** The five expressions are the stated conjunctions. In the epoch model, the stored epoch does not go down across any sequence of steps.
+- **Shows:** The five expressions are the stated conjunctions. In the epoch model, the stored epoch does not go down across any sequence of steps. The model's steps are of slots that load.
 - **Assumes:** For a save that finds its own mark on disk, precondition `marked == false || disk <= local` and the same as hypothesis `sound`: the disk is not ahead. That is the property; it is assumed there. The model also reads the slot under the lock, which the decoy's `sealed()` and `write_at` do not.
-- **Does not show:** That the program refines the model, durability on a real file system, or the lock. `test.sh` runs the shipped `round`, `saved_with`, `newer_in_slot` and `remove` over a fixture disk; `../../red-before.sh` shows three of its six tests fail on the source before cd545c3b.
+- **Does not show:** Anything of a slot that is there and does not load: since 8f8fce83 the save writes the local share over it, and the model has no such step (it has no epoch to compare). That the program refines the model, durability on a real file system, or the lock. `test.sh` runs the shipped `round`, `saved_with`, `newer_in_slot` and `remove` over a fixture disk; `../../red-before.sh` shows three of its six tests fail on the source before cd545c3b.
 <!-- scope:end -->
 
 Run from the repository root with the experimental prover and checker described in the parent suite, plus Blood on PATH for the fixtures.

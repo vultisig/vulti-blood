@@ -3,12 +3,12 @@
 **Partial coverage, of small things.** The proofs here are of single functions or fragments of functions, many one line long, and of models written for the purpose. The largest are field reductions and rounding steps of ML-DSA and ML-KEM on stated ranges of input. None is of a whole algorithm, a key derivation, a MAC or an AEAD computation, and none shows that the port behaves as the Rust or Swift original does. The [workflow run](end-to-end.log) passed 23 tests, including 17 finite models with 1,524 transitions in total and the 210 Wycheproof verification cases of ML-DSA-65. These are separate from the [six earlier models](finite.log). No theorem establishes the security of the full application or all inputs to any complete cryptosystem.
 
 <!-- makeup:begin (written by makeup.py) -->
-**What the counts are.** 5,896 path obligations in 564 contract checks and 96 bundles, and 127 derived theorems. An obligation is one branch path of one function; the count grows with the number of branches, not with what is shown. The four largest contracts, `token_byte` (1,443), `host_byte` (228), `decode_packet_number` (165), `is_white_space` (78), are 1,914 of them (32%).
+**What the counts are.** 5,895 path obligations in 564 contract checks and 96 bundles, and 127 derived theorems. An obligation is one branch path of one function; the count grows with the number of branches, not with what is shown. The four largest contracts, `token_byte` (1,443), `host_byte` (228), `decode_packet_number` (165), `is_white_space` (78), are 1,914 of them (32%).
 
 | The contract is about | Contracts | Obligations |
 | --- | ---: | ---: |
 | functions cut from the shipped source at staging time | 119 | 2,948 |
-| projections (a copy that keeps selected inputs or branches, written or assembled for the proof) | 245 | 1,660 |
+| projections (a copy that keeps selected inputs or branches, written or assembled for the proof) | 245 | 1,659 |
 | reference targets (the original's behaviour, transcribed) | 93 | 683 |
 | models | 102 | 582 |
 | standard library functions | 5 | 23 |
@@ -31,7 +31,7 @@ Start with the [comparison table](../README.md#port-verification) and [package i
 - [QUIC wire](cic/quic_wire/) proves contracts for three helper functions and a one-word model of the varint mask; the encoder and decoder themselves are not targets. [Decoy comparisons](cic/decoy_port/) show 14 pairs of hand-written projections equal and two pairs unequal on stated inputs.
 
 - [UseHint](cic/hint/) compares the step after decomposition for a hint of 0 or 1 and all low limbs. [Share interpolation](cic/share_port/) shows two fold terms built by the stager equal when every scalar and point operation is the same abstract function on both sides.
-- [TLS framing](cic/tls_wire/) proves contracts written here for 13 helper functions whose text is that of Blood 0.0.23. [Slot storage](cic/slot_port/) compares hand projections of save decisions with Swift and lists ten differences between the projections.
+- [TLS framing](cic/tls_wire/) proves contracts written here for 13 helper functions whose text is that of Blood 0.0.23. [Slot storage](cic/slot_port/) compares hand projections of save decisions with Swift and lists nine differences between the projections.
 
 - [Barrett](cic/barrett_port/) shows the Blood formula and the libcrux one, which are the same expression, equal where neither overflows. [Montgomery](cic/mont_port/) compares a staged variant of the Blood function with a hand transcription of libcrux. The [producer patch](cic/toolchain/signed-trunc.patch) adds signed casts and narrow wrapping multiplication. The unpatched checker accepts all eight contracts.
 - [ML-KEM](cic/kem_port/) compares five expression fragments (coefficient unpacking, the range test, 4-bit packing, the sign correction before the last cast) with right-hand sides read from libcrux.

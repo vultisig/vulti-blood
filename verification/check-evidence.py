@@ -95,7 +95,7 @@ for cert in sorted(bundles):
                       'decompose_zero','decompose_middle','decompose_wrap','hint','tls_wire',
                       'slot_fields','slot_history','slot_authority','slot_faults'):
         require('MODULAR_CLOSURE ok' in log and 'all proved in this run' in log,cert.name)
-require((len(bundles),len(names),goals,len(theorems))==(96,564,5896,127),'Unexpected theorem coverage')
+require((len(bundles),len(names),goals,len(theorems))==(96,564,5895,127),'Unexpected theorem coverage')
 worker=certs/'worker/evidence'
 mutations=(worker/'mutation.log').read_text()
 require(sorted(re.findall(r'^OPEN vproof[.](\w+) ',mutations,re.M))==['account','claim','complete','dispatch'],

@@ -103,7 +103,7 @@ elif group=='restore':
         'ret')
     sequence('Storage','func newDecoy(', 'log: VaultLog()', 'isDecoy: true', 'func saveSetup(', 'try save(v)', 'let d = newDecoy(of: v, vault: decoy)', 'try save(d)')
     sequence('keys','fn Alone.commit(', 'let d = app.stored.decoy_of(a.stored, a.decoy)?', 'a.stored.saved_with(.Some(d.sealed()?))?', 'a.stored.set_main()?')
-    sequence('stored','fn decoy_of(', 'let held = load(real.decoy_slot, real.name)?','if move held is .Some(h)', 'if blob_of_vault(d.vault)? == blob_of_vault(v)?','d.decoy = true','return d','let d = Stored.empty()', 'd.slot = real.decoy_slot','vb_mac_vault_log_new(', 'd.decoy = true')
+    sequence('stored','fn decoy_of(', 'let held = held_decoy(real)','if move held is .Some(h)', 'if blob_of_vault(d.vault)? == blob_of_vault(v)?','d.decoy = true','return d','let d = Stored.empty()', 'd.slot = real.decoy_slot','vb_mac_vault_log_new(', 'd.decoy = true')
     # Prepared restores began with no slot. A later insertion is a distinct input.
     pair('reuse','held equal',
         '0',

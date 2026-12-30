@@ -4,7 +4,7 @@
 **What this is a proof of.**
 
 - **Of:** Flag projections written by hand in `stage.py` for both sides. From the sources: `may_run` (cut from `patient.blood`) and the newer-share comparison (from `Storage.swift` and `stored.blood`, with scalars substituted). Two Swift and seven Blood files are pinned by SHA-256; substrings must occur in order.
-- **Shows:** For four pairs the two projections return the same value on all flags. For ten pairs they differ exactly on the stated flags; the README lists those ten differences.
+- **Shows:** For five pairs the two projections return the same value on all flags. For nine pairs they differ exactly on the stated flags; the README lists those nine differences.
 - **Assumes:** That each projection says what its program does. The history theorem assumes that both sequences obey the same one-step rule (the two rules are the same text) on the same inputs from the same start, with the same vault; that is its conclusion for one step.
 - **Does not show:** That Swift and Blood saves give the same slot contents or epochs, that writers are kept apart, crash behaviour, or whether any listed difference can be reached.
 <!-- scope:end -->
@@ -48,12 +48,12 @@ without assuming every input state is reachable.
 | --- | --- |
 | epoch | Equal under the history assumptions above. |
 | callback | After Swift has acquired its in-process lock, its callback runs. Blood skips the slot callback if root preparation, opening the sentinel or exclusive locking fails. The direct worker predicate separately requires a held response for slots. |
-| candidate | Confirmed absence selects local, a valid read selects disk only when preferred. A shared read or decode failure means Swift falls back to local and Blood aborts. This concerns newer-share lookup during save, without a cached mark. |
+| candidate | Confirmed absence selects local, a slot that loads selects disk only when preferred, and a slot that is there and does not load selects local on both sides (Blood since 8f8fce83; before it, Blood aborted). They differ only when the disk gives no answer: Swift falls back to local and Blood aborts. This concerns newer-share lookup during save, without a cached mark. |
 | identity | For a strictly newer share, different decisions occur exactly when share public-key equality differs from serialized vault equality. The proof does not assume these identities are interchangeable. |
 | acknowledge | Given a single changed file, otherwise successful work and matched write outcomes, only Blood additionally requires directory settlement. A rejected result does not imply rollback. |
 | interleaving | For a matching companion at a common prepared epoch, a successful installation differs exactly when the slot epoch at lock acquisition is higher. |
 | keep_previous | Both retain the previous share on rotation only in a real vault with other devices pending and a strict epoch increase. |
-| rotate_attempt | A companion load that throws prevents Blood's real save attempt. Swift tries the real save first. Decoy sessions do neither. A missing file is distinct from a thrown load. |
+| rotate_attempt | Equal since 8f8fce83: a companion whose load throws is as none on both sides, and the real save is tried. Decoy sessions do not try it. Before that commit the pair differed: the thrown load stopped Blood's save. |
 | confirmed | The local pending set changes when it exists and confirmation includes all devices or overlaps pending devices. This compares successful parsing and membership, excluding reloads and epoch selection by callers. |
 | rename_copy | Both skip copying in decoy mode and on identical slot tags. |
 | unlink_attempt | Given the same rename authorization and destination observation, only Blood attempts deletion when the old file is already absent. This compares attempts. Swift checks existence, Blood reads the destination, and their error behavior may also differ. |
