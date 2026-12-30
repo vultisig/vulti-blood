@@ -200,7 +200,10 @@ fi
 # Without the symbols of functions, which only a debugger reads: a trap still says where it was. The programs given stay as they are.
 for f in "$c/MacOS"/* "$c/Frameworks"/*; do [ ! -f "$f" ] || strip -x "$f"; done
 # From the inside out: the libraries first. macOS loads one only into a program of the same team, so with "-" for a certificate the app with one does not start.
-while read -r l; do codesign --force --options runtime "$timestamp" --sign "$sign" "$c/Frameworks/$(basename "$l")"; done < "$lists/libraries"
+# Its identifier is said: signed with "-", a name without a dot gets a number of codesign's own behind it.
+while read -r l; do
+    f=$(basename "$l" .dylib); codesign --force --options runtime "$timestamp" --sign "$sign" --identifier "$id.$(echo "${f#lib}" | tr _ -)" "$c/Frameworks/$(basename "$l")"
+done < "$lists/libraries"
 # The helpers' identifiers are what the app's socket check asks for; the extensions keep theirs.
 while read -r h; do
     f=$(basename "$h"); codesign --force --options runtime "$timestamp" --sign "$sign" --identifier "org.vulti.blood.${f#vulti-}" "$c/MacOS/$f"

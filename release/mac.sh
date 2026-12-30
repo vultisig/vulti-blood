@@ -29,7 +29,7 @@ mv "$w/bundle/$name.app" "$out/"
 # From the inside out, as bundle.sh signs. What, its identifier, its entitlements in sign/, whether a profile goes in; "." is the app itself.
 {
     echo "# what	identifier	entitlements	profile"
-    echo "Contents/Frameworks/libvulti_blood.dylib	libvulti_blood	-	-"
+    echo "Contents/Frameworks/libvulti_blood.dylib	$id.vulti-blood	-	-"
     echo "Contents/MacOS/vulti-mcp	org.vulti.blood.mcp	-	-"
     echo "Contents/MacOS/vulti-native-host	org.vulti.blood.native-host	-	-"
     echo "Contents/PlugIns/VultiSafari.appex	$id.safari	VultiSafari.entitlements	-"
