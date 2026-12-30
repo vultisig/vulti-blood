@@ -1,0 +1,12 @@
+K2 direct-lib [pCIC]: 2 target(s), 461 linked fn(s) (admit=4367ms select=10ms inspect=676ms link=157ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 2 file(s) (2 goal(s), 1 lemma(s), 0 theorem(s), 0 loop(s))
+LEMMA vproof.quotient: steps=53749 axioms=3
+PROVED vproof.compress [pCIC total]: goals=1/1 paths=1 traps=0 safety=0 steps=117271 taint=public time=2763042us
+PROVED vproof.decompress [pCIC total]: goals=1/1 paths=1 traps=0 safety=0 steps=42252 taint=public time=657745us
+BOUNDARY ok=true headlines=4 spec_consts=6 contract_consts=4 axioms=[Classical.choice, Quot.sound, propext] time=10ms
+VC_LOCK root=967891a98dbafc8c6799f544e03bb37b17ad67fd4b7d00f3429a562f05e73e3e receipts=3 theorems=0 prove_total=9176ms
+SPEC_LOCK root=e2b315a0e9b2cd18b1bac7dd8d7608ca6a6f8a28b62a37f198436b85b1c7442e spec_consts=6
+  wrote spec lock -> widecodec.spec.lock
+  wrote .bproof (1474058 B) -> widecodec.bproof

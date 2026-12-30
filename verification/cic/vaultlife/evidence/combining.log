@@ -1,0 +1,20 @@
+K2 direct-lib [pCIC]: 9 target(s), 468 linked fn(s) (admit=3033ms select=10ms inspect=667ms link=253ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 1 file(s) (1 goal(s), 0 lemma(s), 2 theorem(s), 0 loop(s))
+PROVED vproof.algorithm [pCIC total]: goals=1/1 paths=1 traps=0 safety=0 steps=218 taint=public time=541us
+PROVED vproof.birth [pCIC total]: goals=7/7 paths=7 traps=0 safety=0 steps=72017 taint=public time=1258339us
+PROVED vproof.compact_read [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=20242 taint=public time=172053us
+PROVED vproof.field_missing [pCIC total]: goals=7/7 paths=7 traps=0 safety=0 steps=3666 taint=public time=19970us
+PROVED vproof.include_version [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=2625 taint=public time=12846us
+PROVED vproof.keep_stamp [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=31335 taint=public time=361041us
+PROVED vproof.merge_needed [pCIC total]: goals=5/5 paths=5 traps=0 safety=0 steps=4196 taint=public time=55646us
+PROVED vproof.replace_field [pCIC total]: goals=7/7 paths=7 traps=0 safety=0 steps=45692 taint=public time=382295us
+PROVED vproof.winner [pCIC total]: goals=14/14 paths=14 traps=0 safety=0 steps=39078 taint=public time=264673us
+THEOREM vproof.winner.monotone: steps=554 axioms=0
+THEOREM vproof.winner.covers: steps=277 axioms=0
+BOUNDARY ok=true headlines=61 spec_consts=27 contract_consts=61 axioms=[Classical.choice, Quot.sound, propext] time=10ms
+VC_LOCK root=e2b5aaad3e72c0dbac8b44a7ea9f62d34c91ec0951360ca19ded5bc05f5e3be5 receipts=52 theorems=2 prove_total=8131ms
+SPEC_LOCK root=ae0fc57ae108c53f5b6042fcacf73a1bbbf05cd5b08ec6b121e96daec941b140 spec_consts=27
+  wrote spec lock -> combining.spec.lock
+  wrote .bproof (1475699 B) -> combining.bproof

@@ -1,0 +1,19 @@
+K2 direct-lib [pCIC]: 8 target(s), 467 linked fn(s) (admit=2884ms select=11ms inspect=704ms link=146ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 1 file(s) (0 goal(s), 0 lemma(s), 2 theorem(s), 0 loop(s))
+PROVED vproof.answer [pCIC total]: goals=9/9 paths=8 traps=0 safety=1 steps=27988 taint=public time=212462us
+PROVED vproof.answer_step [pCIC total]: goals=8/8 paths=8 traps=0 safety=0 steps=3585 taint=public time=14828us
+PROVED vproof.ask_since [pCIC total]: goals=5/5 paths=4 traps=0 safety=1 steps=44418 taint=public time=272827us
+PROVED vproof.decoy_confirm [pCIC total]: goals=15/15 paths=15 traps=0 safety=0 steps=46337 taint=public time=291990us
+PROVED vproof.expire_request [pCIC total]: goals=2/2 paths=1 traps=0 safety=1 steps=31885 taint=public time=204741us
+PROVED vproof.pending [pCIC total]: goals=6/6 paths=6 traps=0 safety=0 steps=52239 taint=public time=374828us
+PROVED vproof.previous_share [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=11191 taint=public time=155543us
+PROVED vproof.unconfirmed [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=2325 taint=public time=9092us
+THEOREM vproof.answer_step.absorbing: steps=499 axioms=0
+THEOREM vproof.unconfirmed.subset: steps=576 axioms=0
+BOUNDARY ok=true headlines=60 spec_consts=24 contract_consts=60 axioms=[Classical.choice, Quot.sound, propext] time=11ms
+VC_LOCK root=d2f1415864465bca78cba9631127b39344e115e96e2141f4685af9e0632f9148 receipts=52 theorems=2 prove_total=6725ms
+SPEC_LOCK root=00d57bee143598596b5b33fd74675c908028e8d8442f5c3cda1ee1465d7209af spec_consts=24
+  wrote spec lock -> rotation.spec.lock
+  wrote .bproof (1487496 B) -> rotation.bproof

@@ -1,0 +1,641 @@
+theorem vproof.port_purpose.parity :
+    (forall v : Nat,
+     forall a : Nat, forall b : Nat,
+     forall a0 : (Specs.vproof.rust_purpose.post v a),
+     forall b0 : (Specs.vproof.port_purpose.post v b),
+     (a = b)) := {
+    intro v a b a0 b0;
+    cases a0 {
+        inl ax0 => cases ax0 { intro ay0 ok0 => cases b0 {
+            inl bx0 => cases bx0 { intro by0 same0 => { rw [ok0, same0]; rfl } },
+            inr br0 => cases br0 { intro bn0 other0 => contradiction }
+        } },
+        inr ar0 => cases ar0 { intro an0 a1 => cases b0 {
+            inl byes0 => cases byes0 { intro dy0 other0 => contradiction },
+            inr bno0 => cases bno0 { intro dn0 b1 => { rw [a1, b1]; rfl } }
+        } }
+    }
+}
+
+theorem vproof.port_role.parity :
+    (forall initiator : Bool, forall sending : Bool, forall i2r : Nat, forall r2i : Nat,
+     forall a : Nat, forall b : Nat,
+     forall a0 : (Specs.vproof.rust_role.post initiator sending i2r r2i a),
+     forall b0 : (Specs.vproof.port_role.post initiator sending i2r r2i b),
+     (a = b)) := {
+    intro initiator sending i2r r2i a b a0 b0;
+    cases a0 {
+        inl ax0 => cases ax0 { intro ay0 ok0 => cases b0 {
+            inl bx0 => cases bx0 { intro by0 same0 => { rw [ok0, same0]; rfl } },
+            inr br0 => cases br0 { intro bn0 other0 => contradiction }
+        } },
+        inr ar0 => cases ar0 { intro an0 a1 => cases b0 {
+            inl byes0 => cases byes0 { intro dy0 other0 => contradiction },
+            inr bno0 => cases bno0 { intro dn0 b1 => { rw [a1, b1]; rfl } }
+        } }
+    }
+}
+
+theorem vproof.port_code.parity :
+    (forall word : Nat,
+     forall a : Nat, forall b : Nat,
+     forall a0 : (Specs.vproof.rust_code.post word a),
+     forall b0 : (Specs.vproof.port_code.post word b),
+     (a = b)) := {
+    intro word a b a0 b0;
+    have aa : (a = (Nat.mod word 1000000)) := { exact a0 }; have bb : (b = (Nat.mod word 1000000)) := { exact b0 }; rw [aa, bb]; rfl
+}
+
+theorem vproof.port_seal.parity :
+    (forall counter : Nat, forall sealed : Bool,
+     forall a : Nat, forall b : Nat,
+     forall a0 : (Specs.vproof.rust_seal.post counter sealed a),
+     forall b0 : (Specs.vproof.port_seal.post counter sealed b),
+     (a = b)) := {
+    intro counter sealed a b a0 b0;
+    cases a0 {
+        inl ax0 => cases ax0 { intro ay0 ok0 => cases b0 {
+            inl bx0 => cases bx0 { intro by0 same0 => { rw [ok0, same0]; rfl } },
+            inr br0 => cases br0 { intro bn0 other0 => contradiction }
+        } },
+        inr ar0 => cases ar0 { intro an0 a1 => cases b0 {
+            inl byes0 => cases byes0 { intro dy0 other0 => contradiction },
+            inr bno0 => cases bno0 { intro dn0 b1 => { rw [a1, b1]; rfl } }
+        } }
+    }
+}
+
+theorem vproof.port_open.parity :
+    (forall counter : Nat, forall size : Nat, forall auth : Bool,
+     forall a : Nat, forall b : Nat,
+     forall a0 : (Specs.vproof.rust_open.post counter size auth a),
+     forall b0 : (Specs.vproof.port_open.post counter size auth b),
+     (a = b)) := {
+    intro counter size auth a b a0 b0;
+    cases a0 {
+        inl ax0 => cases ax0 { intro ay0 ok0 => cases b0 {
+            inl bx0 => cases bx0 { intro by0 same0 => { rw [ok0, same0]; rfl } },
+            inr br0 => cases br0 { intro bn0 other0 => contradiction }
+        } },
+        inr ar0 => cases ar0 { intro an0 a1 => cases b0 {
+            inl byes0 => cases byes0 { intro dy0 other0 => contradiction },
+            inr bno0 => cases bno0 { intro dn0 b1 => cases a1 {
+        inl ax1 => cases ax1 { intro ay1 ok1 => cases b1 {
+            inl bx1 => cases bx1 { intro by1 same1 => { rw [ok1, same1]; rfl } },
+            inr br1 => cases br1 { intro bn1 other1 => contradiction }
+        } },
+        inr ar1 => cases ar1 { intro an1 a2 => cases b1 {
+            inl byes1 => cases byes1 { intro dy1 other1 => contradiction },
+            inr bno1 => cases bno1 { intro dn1 b2 => { rw [a2, b2]; rfl } }
+        } }
+    } }
+        } }
+    }
+}
+
+theorem vproof.port_next.parity :
+    (forall counter : Nat, forall status : Nat,
+     forall a : Nat, forall b : Nat,
+     forall a0 : (Specs.vproof.rust_next.post counter status a),
+     forall b0 : (Specs.vproof.port_next.post counter status b),
+     (a = b)) := {
+    intro counter status a b a0 b0;
+    cases a0 {
+        inl ax0 => cases ax0 { intro ay0 ok0 => cases b0 {
+            inl bx0 => cases bx0 { intro by0 same0 => { rw [ok0, same0]; rfl } },
+            inr br0 => cases br0 { intro bn0 other0 => contradiction }
+        } },
+        inr ar0 => cases ar0 { intro an0 a1 => cases b0 {
+            inl byes0 => cases byes0 { intro dy0 other0 => contradiction },
+            inr bno0 => cases bno0 { intro dn0 b1 => { rw [a1, b1]; rfl } }
+        } }
+    }
+}
+
+theorem vproof.port_response.parity :
+    (forall size : Nat, forall ec : Bool, forall eph : Bool,
+     forall a : Nat, forall b : Nat,
+     forall a0 : (Specs.vproof.rust_response.post size ec eph a),
+     forall b0 : (Specs.vproof.port_response.post size ec eph b),
+     (a = b)) := {
+    intro size ec eph a b a0 b0;
+    cases a0 {
+        inl ax0 => cases ax0 { intro ay0 ok0 => cases b0 {
+            inl bx0 => cases bx0 { intro by0 same0 => { rw [ok0, same0]; rfl } },
+            inr br0 => cases br0 { intro bn0 other0 => contradiction }
+        } },
+        inr ar0 => cases ar0 { intro an0 a1 => cases b0 {
+            inl byes0 => cases byes0 { intro dy0 other0 => contradiction },
+            inr bno0 => cases bno0 { intro dn0 b1 => cases a1 {
+        inl ax1 => cases ax1 { intro ay1 ok1 => cases b1 {
+            inl bx1 => cases bx1 { intro by1 same1 => { rw [ok1, same1]; rfl } },
+            inr br1 => cases br1 { intro bn1 other1 => contradiction }
+        } },
+        inr ar1 => cases ar1 { intro an1 a2 => cases b1 {
+            inl byes1 => cases byes1 { intro dy1 other1 => contradiction },
+            inr bno1 => cases bno1 { intro dn1 b2 => cases a2 {
+        inl ax2 => cases ax2 { intro ay2 ok2 => cases b2 {
+            inl bx2 => cases bx2 { intro by2 same2 => { rw [ok2, same2]; rfl } },
+            inr br2 => cases br2 { intro bn2 other2 => contradiction }
+        } },
+        inr ar2 => cases ar2 { intro an2 a3 => cases b2 {
+            inl byes2 => cases byes2 { intro dy2 other2 => contradiction },
+            inr bno2 => cases bno2 { intro dn2 b3 => { rw [a3, b3]; rfl } }
+        } }
+    } }
+        } }
+    } }
+        } }
+    }
+}
+
+theorem vproof.port_auth.parity :
+    (forall pinned : Bool, forall peer_ec : Bool, forall peer_pq : Bool, forall shared : Bool, forall tag : Bool, forall sig : Bool, forall pq_sig : Bool,
+     forall a : Nat, forall b : Nat,
+     forall a0 : (Specs.vproof.rust_auth.post pinned peer_ec peer_pq shared tag sig pq_sig a),
+     forall b0 : (Specs.vproof.port_auth.post pinned peer_ec peer_pq shared tag sig pq_sig b),
+     (a = b)) := {
+    intro pinned peer_ec peer_pq shared tag sig pq_sig a b a0 b0;
+    cases a0 {
+        inl ax0 => cases ax0 { intro ay0 ok0 => cases b0 {
+            inl bx0 => cases bx0 { intro by0 same0 => { rw [ok0, same0]; rfl } },
+            inr br0 => cases br0 { intro bn0 other0 => contradiction }
+        } },
+        inr ar0 => cases ar0 { intro an0 a1 => cases b0 {
+            inl byes0 => cases byes0 { intro dy0 other0 => contradiction },
+            inr bno0 => cases bno0 { intro dn0 b1 => cases a1 {
+        inl ax1 => cases ax1 { intro ay1 ok1 => cases b1 {
+            inl bx1 => cases bx1 { intro by1 same1 => { rw [ok1, same1]; rfl } },
+            inr br1 => cases br1 { intro bn1 other1 => contradiction }
+        } },
+        inr ar1 => cases ar1 { intro an1 a2 => cases b1 {
+            inl byes1 => cases byes1 { intro dy1 other1 => contradiction },
+            inr bno1 => cases bno1 { intro dn1 b2 => cases a2 {
+        inl ax2 => cases ax2 { intro ay2 ok2 => cases b2 {
+            inl bx2 => cases bx2 { intro by2 same2 => { rw [ok2, same2]; rfl } },
+            inr br2 => cases br2 { intro bn2 other2 => contradiction }
+        } },
+        inr ar2 => cases ar2 { intro an2 a3 => cases b2 {
+            inl byes2 => cases byes2 { intro dy2 other2 => contradiction },
+            inr bno2 => cases bno2 { intro dn2 b3 => { rw [a3, b3]; rfl } }
+        } }
+    } }
+        } }
+    } }
+        } }
+    }
+}
+
+theorem vproof.port_complete.parity :
+    (forall size : Nat, forall pinned : Bool, forall peer_pq : Bool, forall tag : Bool, forall sig : Bool, forall pq_sig : Bool,
+     forall a : Nat, forall b : Nat,
+     forall a0 : (Specs.vproof.rust_complete.post size pinned peer_pq tag sig pq_sig a),
+     forall b0 : (Specs.vproof.port_complete.post size pinned peer_pq tag sig pq_sig b),
+     (a = b)) := {
+    intro size pinned peer_pq tag sig pq_sig a b a0 b0;
+    cases a0 {
+        inl ax0 => cases ax0 { intro ay0 ok0 => cases b0 {
+            inl bx0 => cases bx0 { intro by0 same0 => { rw [ok0, same0]; rfl } },
+            inr br0 => cases br0 { intro bn0 other0 => contradiction }
+        } },
+        inr ar0 => cases ar0 { intro an0 a1 => cases b0 {
+            inl byes0 => cases byes0 { intro dy0 other0 => contradiction },
+            inr bno0 => cases bno0 { intro dn0 b1 => cases a1 {
+        inl ax1 => cases ax1 { intro ay1 ok1 => cases b1 {
+            inl bx1 => cases bx1 { intro by1 same1 => { rw [ok1, same1]; rfl } },
+            inr br1 => cases br1 { intro bn1 other1 => contradiction }
+        } },
+        inr ar1 => cases ar1 { intro an1 a2 => cases b1 {
+            inl byes1 => cases byes1 { intro dy1 other1 => contradiction },
+            inr bno1 => cases bno1 { intro dn1 b2 => cases a2 {
+        inl ax2 => cases ax2 { intro ay2 ok2 => cases b2 {
+            inl bx2 => cases bx2 { intro by2 same2 => { rw [ok2, same2]; rfl } },
+            inr br2 => cases br2 { intro bn2 other2 => contradiction }
+        } },
+        inr ar2 => cases ar2 { intro an2 a3 => cases b2 {
+            inl byes2 => cases byes2 { intro dy2 other2 => contradiction },
+            inr bno2 => cases bno2 { intro dn2 b3 => { rw [a3, b3]; rfl } }
+        } }
+    } }
+        } }
+    } }
+        } }
+    }
+}
+
+theorem vproof.port_begin.parity :
+    (forall need : Nat, forall have : Nat, forall ids : Bool,
+     forall a : Nat, forall b : Nat,
+     forall a0 : (Specs.vproof.rust_begin.post need have ids a),
+     forall b0 : (Specs.vproof.port_begin.post need have ids b),
+     (a = b)) := {
+    intro need have ids a b a0 b0;
+    cases a0 {
+        inl ax0 => cases ax0 { intro ay0 ok0 => cases b0 {
+            inl bx0 => cases bx0 { intro by0 same0 => { rw [ok0, same0]; rfl } },
+            inr br0 => cases br0 { intro bn0 other0 => contradiction }
+        } },
+        inr ar0 => cases ar0 { intro an0 a1 => cases b0 {
+            inl byes0 => cases byes0 { intro dy0 other0 => contradiction },
+            inr bno0 => cases bno0 { intro dn0 b1 => cases a1 {
+        inl ax1 => cases ax1 { intro ay1 ok1 => cases b1 {
+            inl bx1 => cases bx1 { intro by1 same1 => { rw [ok1, same1]; rfl } },
+            inr br1 => cases br1 { intro bn1 other1 => contradiction }
+        } },
+        inr ar1 => cases ar1 { intro an1 a2 => cases b1 {
+            inl byes1 => cases byes1 { intro dy1 other1 => contradiction },
+            inr bno1 => cases bno1 { intro dn1 b2 => { rw [a2, b2]; rfl } }
+        } }
+    } }
+        } }
+    }
+}
+
+theorem vproof.port_partial.parity :
+    (forall prev : Nat, forall epoch : Nat, forall wanted : Nat, forall id : Nat, forall member : Bool, forall first : Bool, forall second : Bool, forall coefficient : Bool,
+     forall a : Nat, forall b : Nat,
+     forall a0 : (Specs.vproof.rust_partial.post prev epoch wanted id member first second coefficient a),
+     forall b0 : (Specs.vproof.port_partial.post prev epoch wanted id member first second coefficient b),
+     (a = b)) := {
+    intro prev epoch wanted id member first second coefficient a b a0 b0;
+    cases a0 {
+        inl ax0 => cases ax0 { intro ay0 ok0 => cases b0 {
+            inl bx0 => cases bx0 { intro by0 same0 => { rw [ok0, same0]; rfl } },
+            inr br0 => cases br0 { intro bn0 other0 => contradiction }
+        } },
+        inr ar0 => cases ar0 { intro an0 a1 => cases b0 {
+            inl byes0 => cases byes0 { intro dy0 other0 => contradiction },
+            inr bno0 => cases bno0 { intro dn0 b1 => cases a1 {
+        inl ax1 => cases ax1 { intro ay1 ok1 => cases b1 {
+            inl bx1 => cases bx1 { intro by1 same1 => { rw [ok1, same1]; rfl } },
+            inr br1 => cases br1 { intro bn1 other1 => contradiction }
+        } },
+        inr ar1 => cases ar1 { intro an1 a2 => cases b1 {
+            inl byes1 => cases byes1 { intro dy1 other1 => contradiction },
+            inr bno1 => cases bno1 { intro dn1 b2 => cases a2 {
+        inl ax2 => cases ax2 { intro ay2 ok2 => cases b2 {
+            inl bx2 => cases bx2 { intro by2 same2 => { rw [ok2, same2]; rfl } },
+            inr br2 => cases br2 { intro bn2 other2 => contradiction }
+        } },
+        inr ar2 => cases ar2 { intro an2 a3 => cases b2 {
+            inl byes2 => cases byes2 { intro dy2 other2 => contradiction },
+            inr bno2 => cases bno2 { intro dn2 b3 => cases a3 {
+        inl ax3 => cases ax3 { intro ay3 ok3 => cases b3 {
+            inl bx3 => cases bx3 { intro by3 same3 => { rw [ok3, same3]; rfl } },
+            inr br3 => cases br3 { intro bn3 other3 => contradiction }
+        } },
+        inr ar3 => cases ar3 { intro an3 a4 => cases b3 {
+            inl byes3 => cases byes3 { intro dy3 other3 => contradiction },
+            inr bno3 => cases bno3 { intro dn3 b4 => { rw [a4, b4]; rfl } }
+        } }
+    } }
+        } }
+    } }
+        } }
+    } }
+        } }
+    }
+}
+
+theorem vproof.port_final.parity :
+    (forall prev : Nat, forall point : Bool,
+     forall a : Nat, forall b : Nat,
+     forall a0 : (Specs.vproof.rust_final.post prev point a),
+     forall b0 : (Specs.vproof.port_final.post prev point b),
+     (a = b)) := {
+    intro prev point a b a0 b0;
+    cases a0 {
+        inl ax0 => cases ax0 { intro ay0 ok0 => cases b0 {
+            inl bx0 => cases bx0 { intro by0 same0 => { rw [ok0, same0]; rfl } },
+            inr br0 => cases br0 { intro bn0 other0 => contradiction }
+        } },
+        inr ar0 => cases ar0 { intro an0 a1 => cases b0 {
+            inl byes0 => cases byes0 { intro dy0 other0 => contradiction },
+            inr bno0 => cases bno0 { intro dn0 b1 => cases a1 {
+        inl ax1 => cases ax1 { intro ay1 ok1 => cases b1 {
+            inl bx1 => cases bx1 { intro by1 same1 => { rw [ok1, same1]; rfl } },
+            inr br1 => cases br1 { intro bn1 other1 => contradiction }
+        } },
+        inr ar1 => cases ar1 { intro an1 a2 => cases b1 {
+            inl byes1 => cases byes1 { intro dy1 other1 => contradiction },
+            inr bno1 => cases bno1 { intro dn1 b2 => { rw [a2, b2]; rfl } }
+        } }
+    } }
+        } }
+    }
+}
+
+theorem vproof.port_partial.unlock_history :
+    (forall original : (forall i : Nat, Nat),
+     forall port : (forall i : Nat, Nat),
+     forall need : Nat, forall available : Nat, forall ids : Bool,
+     forall begin_r : (Specs.vproof.rust_begin.post need available ids (original 0)),
+     forall begin_b : (Specs.vproof.port_begin.post need available ids (port 0)),
+     forall epoch : (forall i : Nat, Nat),
+     forall wanted : Nat, forall id : (forall i : Nat, Nat),
+     forall member : (forall i : Nat, Bool), forall first : (forall i : Nat, Bool),
+     forall second : (forall i : Nat, Bool), forall coefficient : (forall i : Nat, Bool),
+     forall step_r : (forall i : Nat, (Specs.vproof.rust_partial.post (original i) (epoch i) wanted (id i) (member i) (first i) (second i) (coefficient i) (original (Nat.succ i)))),
+     forall step_b : (forall i : Nat, (Specs.vproof.port_partial.post (port i) (epoch i) wanted (id i) (member i) (first i) (second i) (coefficient i) (port (Nat.succ i)))),
+     forall point : Bool, forall a : Nat, forall b : Nat,
+     forall finish_r : (Specs.vproof.rust_final.post (original need) point a),
+     forall finish_b : (Specs.vproof.port_final.post (port need) point b),
+     (a = b)) := {
+    intro original port need available ids begin_r begin_b epoch wanted id member first second coefficient step_r step_b point a b finish_r finish_b;
+    have all : (forall n : Nat, ((original n) = (port n))) := {
+        intro n;
+        induction n {
+            zero => exact (Proofs.vproof.port_begin.parity need available ids (original 0) (port 0) begin_r begin_b),
+            succ k ih => {
+                have tr : (Specs.vproof.rust_partial.post (original k) (epoch k) wanted (id k) (member k) (first k) (second k) (coefficient k) (original (Nat.succ k))) := { exact (step_r k) };
+                rw [ih] at tr;
+                exact (Proofs.vproof.port_partial.parity (port k) (epoch k) wanted (id k) (member k) (first k) (second k) (coefficient k) (original (Nat.succ k)) (port (Nat.succ k)) tr (step_b k))
+            }
+        }
+    };
+    have same : ((original need) = (port need)) := { exact (all need) };
+    rw [same] at finish_r;
+    exact (Proofs.vproof.port_final.parity (port need) point a b finish_r finish_b)
+}
+
+theorem vproof.port_open.history :
+    (forall original : (forall i : Nat, Nat),
+     forall port : (forall i : Nat, Nat),
+     forall initial : ((original 0) = (port 0)),
+     forall size : (forall i : Nat, Nat), forall ok : (forall i : Nat, Bool),
+     forall a : (forall i : Nat, Nat), forall b : (forall i : Nat, Nat),
+     forall check_r : (forall i : Nat, (Specs.vproof.rust_open.post (original i) (size i) (ok i) (a i))),
+     forall check_b : (forall i : Nat, (Specs.vproof.port_open.post (port i) (size i) (ok i) (b i))),
+     forall step_r : (forall i : Nat, (Specs.vproof.rust_next.post (original i) (a i) (original (Nat.succ i)))),
+     forall step_b : (forall i : Nat, (Specs.vproof.port_next.post (port i) (b i) (port (Nat.succ i)))),
+     forall n : Nat, (((original n) = (port n)) && ((a n) = (b n)))) := {
+    intro original port initial size ok a b check_r check_b step_r step_b n;
+    have outcome : (forall i : Nat, ((original i) = (port i)) -> ((a i) = (b i))) := {
+        intro i equal;
+        have result : (Specs.vproof.rust_open.post (original i) (size i) (ok i) (a i)) := { exact (check_r i) };
+        rw [equal] at result;
+        exact (Proofs.vproof.port_open.parity (port i) (size i) (ok i) (a i) (b i) result (check_b i))
+    };
+    induction n {
+        zero => split { exact initial; exact (outcome 0 initial) },
+        succ k ih => cases ih { intro equal same => {
+            have tr : (Specs.vproof.rust_next.post (original k) (a k) (original (Nat.succ k))) := { exact (step_r k) };
+            rw [equal, same] at tr;
+            have after : ((original (Nat.succ k)) = (port (Nat.succ k))) := {
+                exact (Proofs.vproof.port_next.parity (port k) (b k) (original (Nat.succ k)) (port (Nat.succ k)) tr (step_b k))
+            };
+            split { exact after; exact (outcome (Nat.succ k) after) }
+        } }
+    }
+}
+
+theorem vproof.port_seal.history :
+    (forall original : (forall i : Nat, Nat),
+     forall port : (forall i : Nat, Nat),
+     forall initial : ((original 0) = (port 0)),
+     forall ok : (forall i : Nat, Bool),
+     forall a : (forall i : Nat, Nat), forall b : (forall i : Nat, Nat),
+     forall check_r : (forall i : Nat, (Specs.vproof.rust_seal.post (original i) (ok i) (a i))),
+     forall check_b : (forall i : Nat, (Specs.vproof.port_seal.post (port i) (ok i) (b i))),
+     forall step_r : (forall i : Nat, (Specs.vproof.rust_next.post (original i) (a i) (original (Nat.succ i)))),
+     forall step_b : (forall i : Nat, (Specs.vproof.port_next.post (port i) (b i) (port (Nat.succ i)))),
+     forall n : Nat, (((original n) = (port n)) && ((a n) = (b n)))) := {
+    intro original port initial ok a b check_r check_b step_r step_b n;
+    have outcome : (forall i : Nat, ((original i) = (port i)) -> ((a i) = (b i))) := {
+        intro i equal;
+        have result : (Specs.vproof.rust_seal.post (original i) (ok i) (a i)) := { exact (check_r i) };
+        rw [equal] at result;
+        exact (Proofs.vproof.port_seal.parity (port i) (ok i) (a i) (b i) result (check_b i))
+    };
+    induction n {
+        zero => split { exact initial; exact (outcome 0 initial) },
+        succ k ih => cases ih { intro equal same => {
+            have tr : (Specs.vproof.rust_next.post (original k) (a k) (original (Nat.succ k))) := { exact (step_r k) };
+            rw [equal, same] at tr;
+            have after : ((original (Nat.succ k)) = (port (Nat.succ k))) := {
+                exact (Proofs.vproof.port_next.parity (port k) (b k) (original (Nat.succ k)) (port (Nat.succ k)) tr (step_b k))
+            };
+            split { exact after; exact (outcome (Nat.succ k) after) }
+        } }
+    }
+}
+
+theorem vproof.port_offer_wire.parity :
+    (forall pos : Nat,
+     forall a : Nat, forall b : Nat,
+     forall a0 : (Specs.vproof.rust_offer_wire.post pos a),
+     forall b0 : (Specs.vproof.port_offer_wire.post pos b),
+     (a = b)) := {
+    intro pos a b a0 b0;
+    cases a0 {
+        inl ax0 => cases ax0 { intro ay0 ok0 => cases b0 {
+            inl bx0 => cases bx0 { intro by0 same0 => { rw [ok0, same0]; rfl } },
+            inr br0 => cases br0 { intro bn0 other0 => contradiction }
+        } },
+        inr ar0 => cases ar0 { intro an0 a1 => cases b0 {
+            inl byes0 => cases byes0 { intro dy0 other0 => contradiction },
+            inr bno0 => cases bno0 { intro dn0 b1 => cases a1 {
+        inl ax1 => cases ax1 { intro ay1 ok1 => cases b1 {
+            inl bx1 => cases bx1 { intro by1 same1 => { rw [ok1, same1]; rfl } },
+            inr br1 => cases br1 { intro bn1 other1 => contradiction }
+        } },
+        inr ar1 => cases ar1 { intro an1 a2 => cases b1 {
+            inl byes1 => cases byes1 { intro dy1 other1 => contradiction },
+            inr bno1 => cases bno1 { intro dn1 b2 => cases a2 {
+        inl ax2 => cases ax2 { intro ay2 ok2 => cases b2 {
+            inl bx2 => cases bx2 { intro by2 same2 => { rw [ok2, same2]; rfl } },
+            inr br2 => cases br2 { intro bn2 other2 => contradiction }
+        } },
+        inr ar2 => cases ar2 { intro an2 a3 => cases b2 {
+            inl byes2 => cases byes2 { intro dy2 other2 => contradiction },
+            inr bno2 => cases bno2 { intro dn2 b3 => cases a3 {
+        inl ax3 => cases ax3 { intro ay3 ok3 => cases b3 {
+            inl bx3 => cases bx3 { intro by3 same3 => { rw [ok3, same3]; rfl } },
+            inr br3 => cases br3 { intro bn3 other3 => contradiction }
+        } },
+        inr ar3 => cases ar3 { intro an3 a4 => cases b3 {
+            inl byes3 => cases byes3 { intro dy3 other3 => contradiction },
+            inr bno3 => cases bno3 { intro dn3 b4 => cases a4 {
+        inl ax4 => cases ax4 { intro ay4 ok4 => cases b4 {
+            inl bx4 => cases bx4 { intro by4 same4 => { rw [ok4, same4]; rfl } },
+            inr br4 => cases br4 { intro bn4 other4 => contradiction }
+        } },
+        inr ar4 => cases ar4 { intro an4 a5 => cases b4 {
+            inl byes4 => cases byes4 { intro dy4 other4 => contradiction },
+            inr bno4 => cases bno4 { intro dn4 b5 => cases a5 {
+        inl ax5 => cases ax5 { intro ay5 ok5 => cases b5 {
+            inl bx5 => cases bx5 { intro by5 same5 => { rw [ok5, same5]; rfl } },
+            inr br5 => cases br5 { intro bn5 other5 => contradiction }
+        } },
+        inr ar5 => cases ar5 { intro an5 a6 => cases b5 {
+            inl byes5 => cases byes5 { intro dy5 other5 => contradiction },
+            inr bno5 => cases bno5 { intro dn5 b6 => { rw [a6, b6]; rfl } }
+        } }
+    } }
+        } }
+    } }
+        } }
+    } }
+        } }
+    } }
+        } }
+    } }
+        } }
+    }
+}
+
+theorem vproof.port_reply_wire.parity :
+    (forall pos : Nat, forall width : Nat,
+     forall a : Nat, forall b : Nat,
+     forall a0 : (Specs.vproof.rust_reply_wire.post pos width a),
+     forall b0 : (Specs.vproof.port_reply_wire.post pos width b),
+     (a = b)) := {
+    intro pos width a b a0 b0;
+    cases a0 {
+        inl ax0 => cases ax0 { intro ay0 ok0 => cases b0 {
+            inl bx0 => cases bx0 { intro by0 same0 => { rw [ok0, same0]; rfl } },
+            inr br0 => cases br0 { intro bn0 other0 => contradiction }
+        } },
+        inr ar0 => cases ar0 { intro an0 a1 => cases b0 {
+            inl byes0 => cases byes0 { intro dy0 other0 => contradiction },
+            inr bno0 => cases bno0 { intro dn0 b1 => cases a1 {
+        inl ax1 => cases ax1 { intro ay1 ok1 => cases b1 {
+            inl bx1 => cases bx1 { intro by1 same1 => { rw [ok1, same1]; rfl } },
+            inr br1 => cases br1 { intro bn1 other1 => contradiction }
+        } },
+        inr ar1 => cases ar1 { intro an1 a2 => cases b1 {
+            inl byes1 => cases byes1 { intro dy1 other1 => contradiction },
+            inr bno1 => cases bno1 { intro dn1 b2 => cases a2 {
+        inl ax2 => cases ax2 { intro ay2 ok2 => cases b2 {
+            inl bx2 => cases bx2 { intro by2 same2 => { rw [ok2, same2]; rfl } },
+            inr br2 => cases br2 { intro bn2 other2 => contradiction }
+        } },
+        inr ar2 => cases ar2 { intro an2 a3 => cases b2 {
+            inl byes2 => cases byes2 { intro dy2 other2 => contradiction },
+            inr bno2 => cases bno2 { intro dn2 b3 => cases a3 {
+        inl ax3 => cases ax3 { intro ay3 ok3 => cases b3 {
+            inl bx3 => cases bx3 { intro by3 same3 => { rw [ok3, same3]; rfl } },
+            inr br3 => cases br3 { intro bn3 other3 => contradiction }
+        } },
+        inr ar3 => cases ar3 { intro an3 a4 => cases b3 {
+            inl byes3 => cases byes3 { intro dy3 other3 => contradiction },
+            inr bno3 => cases bno3 { intro dn3 b4 => cases a4 {
+        inl ax4 => cases ax4 { intro ay4 ok4 => cases b4 {
+            inl bx4 => cases bx4 { intro by4 same4 => { rw [ok4, same4]; rfl } },
+            inr br4 => cases br4 { intro bn4 other4 => contradiction }
+        } },
+        inr ar4 => cases ar4 { intro an4 a5 => cases b4 {
+            inl byes4 => cases byes4 { intro dy4 other4 => contradiction },
+            inr bno4 => cases bno4 { intro dn4 b5 => cases a5 {
+        inl ax5 => cases ax5 { intro ay5 ok5 => cases b5 {
+            inl bx5 => cases bx5 { intro by5 same5 => { rw [ok5, same5]; rfl } },
+            inr br5 => cases br5 { intro bn5 other5 => contradiction }
+        } },
+        inr ar5 => cases ar5 { intro an5 a6 => cases b5 {
+            inl byes5 => cases byes5 { intro dy5 other5 => contradiction },
+            inr bno5 => cases bno5 { intro dn5 b6 => cases a6 {
+        inl ax6 => cases ax6 { intro ay6 ok6 => cases b6 {
+            inl bx6 => cases bx6 { intro by6 same6 => { rw [ok6, same6]; rfl } },
+            inr br6 => cases br6 { intro bn6 other6 => contradiction }
+        } },
+        inr ar6 => cases ar6 { intro an6 a7 => cases b6 {
+            inl byes6 => cases byes6 { intro dy6 other6 => contradiction },
+            inr bno6 => cases bno6 { intro dn6 b7 => { rw [a7, b7]; rfl } }
+        } }
+    } }
+        } }
+    } }
+        } }
+    } }
+        } }
+    } }
+        } }
+    } }
+        } }
+    } }
+        } }
+    }
+}
+
+theorem vproof.port_finish_wire.parity :
+    (forall pos : Nat, forall width : Nat,
+     forall a : Nat, forall b : Nat,
+     forall a0 : (Specs.vproof.rust_finish_wire.post pos width a),
+     forall b0 : (Specs.vproof.port_finish_wire.post pos width b),
+     (a = b)) := {
+    intro pos width a b a0 b0;
+    cases a0 {
+        inl ax0 => cases ax0 { intro ay0 ok0 => cases b0 {
+            inl bx0 => cases bx0 { intro by0 same0 => { rw [ok0, same0]; rfl } },
+            inr br0 => cases br0 { intro bn0 other0 => contradiction }
+        } },
+        inr ar0 => cases ar0 { intro an0 a1 => cases b0 {
+            inl byes0 => cases byes0 { intro dy0 other0 => contradiction },
+            inr bno0 => cases bno0 { intro dn0 b1 => cases a1 {
+        inl ax1 => cases ax1 { intro ay1 ok1 => cases b1 {
+            inl bx1 => cases bx1 { intro by1 same1 => { rw [ok1, same1]; rfl } },
+            inr br1 => cases br1 { intro bn1 other1 => contradiction }
+        } },
+        inr ar1 => cases ar1 { intro an1 a2 => cases b1 {
+            inl byes1 => cases byes1 { intro dy1 other1 => contradiction },
+            inr bno1 => cases bno1 { intro dn1 b2 => cases a2 {
+        inl ax2 => cases ax2 { intro ay2 ok2 => cases b2 {
+            inl bx2 => cases bx2 { intro by2 same2 => { rw [ok2, same2]; rfl } },
+            inr br2 => cases br2 { intro bn2 other2 => contradiction }
+        } },
+        inr ar2 => cases ar2 { intro an2 a3 => cases b2 {
+            inl byes2 => cases byes2 { intro dy2 other2 => contradiction },
+            inr bno2 => cases bno2 { intro dn2 b3 => cases a3 {
+        inl ax3 => cases ax3 { intro ay3 ok3 => cases b3 {
+            inl bx3 => cases bx3 { intro by3 same3 => { rw [ok3, same3]; rfl } },
+            inr br3 => cases br3 { intro bn3 other3 => contradiction }
+        } },
+        inr ar3 => cases ar3 { intro an3 a4 => cases b3 {
+            inl byes3 => cases byes3 { intro dy3 other3 => contradiction },
+            inr bno3 => cases bno3 { intro dn3 b4 => cases a4 {
+        inl ax4 => cases ax4 { intro ay4 ok4 => cases b4 {
+            inl bx4 => cases bx4 { intro by4 same4 => { rw [ok4, same4]; rfl } },
+            inr br4 => cases br4 { intro bn4 other4 => contradiction }
+        } },
+        inr ar4 => cases ar4 { intro an4 a5 => cases b4 {
+            inl byes4 => cases byes4 { intro dy4 other4 => contradiction },
+            inr bno4 => cases bno4 { intro dn4 b5 => { rw [a5, b5]; rfl } }
+        } }
+    } }
+        } }
+    } }
+        } }
+    } }
+        } }
+    } }
+        } }
+    }
+}
+
+theorem vproof.port_contribute.parity :
+    (forall member : Bool, forall point : Bool, forall a1 : Bool, forall a2 : Bool,
+     forall a : Nat, forall b : Nat,
+     forall a0 : (Specs.vproof.rust_contribute.post member point a1 a2 a),
+     forall b0 : (Specs.vproof.port_contribute.post member point a1 a2 b),
+     (a = b)) := {
+    intro member point a1 a2 a b a0 b0;
+    cases a0 {
+        inl ax0 => cases ax0 { intro ay0 ok0 => cases b0 {
+            inl bx0 => cases bx0 { intro by0 same0 => { rw [ok0, same0]; rfl } },
+            inr br0 => cases br0 { intro bn0 other0 => contradiction }
+        } },
+        inr ar0 => cases ar0 { intro an0 a1 => cases b0 {
+            inl byes0 => cases byes0 { intro dy0 other0 => contradiction },
+            inr bno0 => cases bno0 { intro dn0 b1 => cases a1 {
+        inl ax1 => cases ax1 { intro ay1 ok1 => cases b1 {
+            inl bx1 => cases bx1 { intro by1 same1 => { rw [ok1, same1]; rfl } },
+            inr br1 => cases br1 { intro bn1 other1 => contradiction }
+        } },
+        inr ar1 => cases ar1 { intro an1 a2 => cases b1 {
+            inl byes1 => cases byes1 { intro dy1 other1 => contradiction },
+            inr bno1 => cases bno1 { intro dn1 b2 => { rw [a2, b2]; rfl } }
+        } }
+    } }
+        } }
+    }
+}

@@ -1,0 +1,74 @@
+--- a/compiler/proof/cic/reflect.blood
++++ b/compiler/proof/cic/reflect.blood
+@@ -853,6 +853,31 @@
+         }
+     }
+-
++
++    // Reified bitwise expressions are opaque arithmetic atoms. Supply the
++    // kernel-checked upper bound for AND with a literal mask.
++    if env.contains_dotted("Blood.Arith.nat_land_le_right") {
++        for (ne, id) in rf.nat_atoms {
++            let .Some((nm, _, args)) = match_const_app(env, ne) else { continue }
++            if args.len() != 2 || env.format_name(nm) != "Nat.land" { continue }
++            let .Some(mask) = extract_nat_const(env, args[1]) else { continue }
++            let res = try {
++                let x = mk_aexpr_var(mut env, id)?
++                let limit = mk_aexpr_const(mut env, mask)?
++                let af = mk_afact_ge_sub(mut env, limit, x, false)?
++                let le = env.mk_const_dotted("Blood.Arith.nat_land_le_right", [])?
++                let bound = env.mk_app_slice(le, [args[0], args[1]])?
++                let cast = env.mk_const_dotted("Blood.Arith.nat_of_le", [])?
++                (af, env.mk_app_slice(cast, [ne, args[1], bound])?)
++            }
++            if res is .Ok((af, pf)) {
++                let limit = blood.proof.kernel.Poly.from_big(mask)
++                if (try limit.sub(blood.proof.kernel.Poly.var(id), mut kb)) is .Ok(p) {
++                    h_afacts.push(af); h_kfacts.push(.GeZero { p }); h_pfs.push(pf)
++                }
++            }
++        }
++    }
++
+     // Inject `0 <= Int.ofNat x` for every discovered `Nat` atom!
+     for (ne, id) in rf.nat_atoms {
+         let add_nn = try {
+@@ -873,7 +898,7 @@
+     let solve_b = blood.proof.kernel.Budget.default_budget()
+     let steps = match (try blood.proof.solve.prove_arith_auto(h_kfacts.view_of(), g_kf, solve_b)) {
+         .Ok(s) => s
+-        .Err(.Counterexample { detail, model }) => {
++        .Err(.Counterexample { model, .. }) => {
+             let cex: Vec<(str, str)> = []
+             if !dropped_hyps && !(g_wrap is .ExFalso) {
+                 for (vid, val) in model {
+@@ -882,7 +907,7 @@
+                     }
+                 }
+             }
+-            return mk_open(env, g, "omega: $detail", cex)
++            return mk_open(env, g, "omega: arithmetic abstraction unresolved", cex)
+         }
+         .Err(.Unsolved { detail }) => return mk_open(env, g, "omega: $detail", [])
+         .Err(.Kernel { err }) => return mk_open(env, g, "omega: $err", [])
+--- a/compiler/proof/cic/tactic.blood
++++ b/compiler/proof/cic/tactic.blood
+@@ -236,7 +236,7 @@
+         }
+         out.push("  goal:\n    ${og.target}\n")
+         if og.counterexample.len() > 0 {
+-            out.push("  counterexample (goal is FALSE under known facts):\n")
++            out.push("  candidate arithmetic model (may contain unconstrained expressions):\n")
+             for (k, v) in og.counterexample { out.push("    $k = $v\n") }
+         }
+         let rbase = if og.root_name.len() > 0 { og.root_name.clone() } else { og.name.clone() }
+@@ -1938,7 +1938,7 @@
+             }
+         }
+     }
+-    mk_open(env, g, if cex.len() > 0 { "auto: refuted with counterexample" } else { "auto: could not close goal" }, cex)
++    mk_open(env, g, if cex.len() > 0 { "auto: unresolved, candidate arithmetic model" } else { "auto: could not close goal" }, cex)
+ }
+-
++
+ /// Rattle-style `needs.f` runner: discharges each `Obligation` using `answers[ob.name]`

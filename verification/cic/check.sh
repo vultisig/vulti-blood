@@ -5,6 +5,14 @@ checker=$1
 dir=$2
 suite=$3
 case "$suite" in
+    widecodec) names="vproof.compress vproof.decompress" ;;
+    ids)
+        set -- --spec-prefix Specs --contract-prefix Contracts
+        for name in admit.verified mask.verified offset.verified present.verified word.verified present.sticky present.duplicate present.reserved offset.unique present.fresh admit.complete; do
+            set -- "$@" --headline "Contracts.vproof.${name}:Proofs.vproof.${name}"
+        done
+        "$checker" "$@" "$dir/$suite.bproof"
+        exit ;;
     threshold)
         set -- --spec-prefix Specs --contract-prefix Contracts
         for name in sufficient.verified valid_partial.verified advance.verified advance.backward advance.required advance.quorum; do

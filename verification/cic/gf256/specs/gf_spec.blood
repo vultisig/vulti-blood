@@ -1,0 +1,63 @@
+namespace vproof
+priv fn product(a: u64, b: u64) -> u64 {
+    let x0 = a
+    let y0 = b
+    let p0: u64 = 0
+    let p1 = p0 ^ (x0 * (y0 % 2))
+    let x1 = ((x0 * 2) % 256) ^ (27 * (x0 / 128))
+    let y1 = y0 / 2
+    let p2 = p1 ^ (x1 * (y1 % 2))
+    let x2 = ((x1 * 2) % 256) ^ (27 * (x1 / 128))
+    let y2 = y1 / 2
+    let p3 = p2 ^ (x2 * (y2 % 2))
+    let x3 = ((x2 * 2) % 256) ^ (27 * (x2 / 128))
+    let y3 = y2 / 2
+    let p4 = p3 ^ (x3 * (y3 % 2))
+    let x4 = ((x3 * 2) % 256) ^ (27 * (x3 / 128))
+    let y4 = y3 / 2
+    let p5 = p4 ^ (x4 * (y4 % 2))
+    let x5 = ((x4 * 2) % 256) ^ (27 * (x4 / 128))
+    let y5 = y4 / 2
+    let p6 = p5 ^ (x5 * (y5 % 2))
+    let x6 = ((x5 * 2) % 256) ^ (27 * (x5 / 128))
+    let y6 = y5 / 2
+    let p7 = p6 ^ (x6 * (y6 % 2))
+    let x7 = ((x6 * 2) % 256) ^ (27 * (x6 / 128))
+    let y7 = y6 / 2
+    let p8 = p7 ^ (x7 * (y7 % 2))
+    p8
+}
+priv fn mul_post(a: u8, b: u8, ret: u8) -> bool {
+    ret.to_u64() == product(a.to_u64(), b.to_u64())
+}
+@derive(Copy)
+@verify.Contract(target: gf_mul, post: mul_post, total: true)
+priv struct MulSpec {}
+
+priv fn inv_post(a: u8, ret: u8) -> bool {
+    let x1 = a.to_u64()
+    let x2 = product(x1, x1)
+    let x4 = product(x2, x2)
+    let x8 = product(x4, x4)
+    let x16 = product(x8, x8)
+    let x32 = product(x16, x16)
+    let x64 = product(x32, x32)
+    let x128 = product(x64, x64)
+    let p2 = product(1, x2)
+    let p6 = product(p2, x4)
+    let p14 = product(p6, x8)
+    let p30 = product(p14, x16)
+    let p62 = product(p30, x32)
+    let p126 = product(p62, x64)
+    ret.to_u64() == product(p126, x128)
+}
+@derive(Copy)
+@verify.Contract(target: gf_inv, post: inv_post, total: true)
+priv struct InvSpec {}
+
+@derive(Copy)
+@verify.Contract(target: rust_mul, post: mul_post, total: true)
+priv struct RustMulSpec {}
+@derive(Copy)
+@verify.Contract(target: rust_inv, post: inv_post, total: true)
+priv struct RustInvSpec {}

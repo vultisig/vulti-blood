@@ -1,4 +1,6 @@
 from pathlib import Path
+import json
+reference=json.loads((Path(__file__).resolve().parents[1]/"reference/vulti.json").read_text())["post"]
 import sys
 root,out=map(Path,sys.argv[1:])
 pkg=out/'apps/vproof'
@@ -15,7 +17,7 @@ body=['namespace vproof',
     *get('vaults/vaults.blood','pub const BUCKET:', 'pub fn sealed_len(')]
 (pkg/'body.blood').write_text('\n'.join(body).replace('vaults.cryp.XCHACHA_OVERHEAD','XCHACHA_OVERHEAD')+'\n')
 for name, args, pre, ret, post in [
-    ('is_cosigner','id: u8','','bool','ret == (id > 5 && id < 16)'),
+    ('is_cosigner','id: u8','','bool',reference['is_cosigner']),
     ('third','a: u8, b: u8','a >= 1 && a <= 3 && b >= 1 && b <= 3 && a != b','u8','ret >= 1 && ret <= 3 && ret != a && ret != b'),
     ('no_room','x: u64, d: u64','d <= 9','bool','ret == (x > (18446744073709551615 - d) / 10)'),
     ('sealed_len','n: u64','n <= 4294967295','u64','ret == 40 + 4096 * (1 + (n + 3) / 4096)'),

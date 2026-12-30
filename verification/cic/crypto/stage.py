@@ -1,5 +1,7 @@
 """Stage unchanged Vulti function bodies. See README for the check_id type projection."""
 from pathlib import Path
+import json
+reference=json.loads((Path(__file__).resolve().parents[2]/"reference/vulti.json").read_text())["post"]
 import sys
 import re
 
@@ -20,8 +22,8 @@ specs.mkdir(parents=True, exist_ok=True)
 
 contracts = {
     "capital": ("emergency/emergency", "n <= 15", "if n <= 9 { ret == n + 48 } else { ret == n + 55 }"),
-    "is_control": ("sshroot/ssh", "", "ret == (c <= 31 || (c > 126 && c <= 159))"),
-    "bits_of": ("totp/totp", "", "if l > 64 && l < 91 { ret == l - 65 } else if l > 49 && l < 56 { ret == l - 50 + 26 } else { ret == 255 }"),
+    "is_control": ("sshroot/ssh", "", reference["ssh_control"]),
+    "bits_of": ("totp/totp", "", reference["bits_of"]),
 }
 
 body = ["namespace vproof"]
@@ -64,10 +66,9 @@ priv fn {key}_post({args}) -> bool {{ {post} }}
 priv struct {key.title().replace('_','')}Spec {{}}
 ''')
 
-cases = '.Pair => ret == 1, .Unlock => ret == 2, .Reshare => ret == 3, .Share => ret == 4, .Sync => ret == 5, .Cosign => ret == 6'
-add('Purpose.to_u8','p: Purpose, ret: u8','match p { '+cases+' }')
-add('Purpose.from_u8','v: u8, ret: Result<Purpose, Error>','match ret { .Ok(p) => match p { '+cases.replace('ret ==','v ==')+' }, .Err(e) => match e { .Malformed => v != 1 && v != 2 && v != 3 && v != 4 && v != 5 && v != 6, _ => false } }')
-add('check_hash','h: [u8], ret: Result<(), PasskeyError>', 'match ret { .Ok(_) => h.len() == 32, .Err(e) => match e { .BadPasskey => h.len() != 32, _ => false } }')
+add('Purpose.to_u8','p: Purpose, ret: u8',reference['encode'])
+add('Purpose.from_u8','v: u8, ret: Result<Purpose, Error>',reference['decode'])
+add('check_hash','h: [u8], ret: Result<(), PasskeyError>', reference['check_hash'])
 add('ident','id: u8, ret: Result<u16, SshError>','match ret { .Ok(n) => id > 0 && n == id.to_u16(), .Err(e) => match e { .BadDeviceId => id == 0, _ => false } }')
 def line(file,prefix):
     line, = [s for s in (root / 'blood' / (file+'.blood')).read_text().splitlines() if s.startswith(prefix)]
@@ -79,5 +80,5 @@ add('Move.uses_new','m: Move, ret: bool', 'match m { .Done => ret, .OldLeft { ..
 if 'credential_id: Vec<u8>' not in exact('passkey/entry','@derive(Eq) pub struct Passkey '):
     raise ValueError('Review the passkey projection before continuing')
 body.extend([exact('passkey/passkey','fn check_id(').replace('passkey.entry.Passkey','Passkey').replace('fails { Error }','fails { PasskeyError }'),line('passkey/passkey','const MAX_CREDENTIAL_ID:'),'pub struct Passkey { credential_id: [u8] }'])
-add('check_id','p: Passkey, ret: Result<(), PasskeyError>', 'match ret { .Ok(_) => p.credential_id.len() > 0 && p.credential_id.len() <= 1023, .Err(e) => match e { .BadPasskey => p.credential_id.len() == 0 || p.credential_id.len() > 1023, _ => false } }')
+add('check_id','p: Passkey, ret: Result<(), PasskeyError>', reference['check_id'])
 (pkg/'body.blood').write_text('\n'.join(body)+'\n')

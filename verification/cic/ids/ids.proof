@@ -1,0 +1,159 @@
+theorem vproof.present.sticky :
+    (forall seen : (forall i : Nat, Bool),
+     forall hit : (forall i : Nat, Bool),
+     forall step : (forall i : Nat, (Specs.vproof.present.post (seen i) (hit i) (seen (Nat.succ i)))),
+     forall start : Nat, forall set : ((seen start) = Bool.true),
+     forall distance : Nat, ((seen (Nat.add start distance)) = Bool.true)) := {
+    intro seen hit step start set distance;
+    induction distance {
+        zero => exact set,
+        succ k ih => {
+            have tr : (Specs.vproof.present.post (seen (Nat.add start k)) (hit (Nat.add start k)) (seen (Nat.succ (Nat.add start k)))) := { exact (step (Nat.add start k)) };
+            cases tr { intro forward reverse => { have either : (((seen (Nat.add start k)) = Bool.true) || ((hit (Nat.add start k)) = Bool.true)) := { left; exact ih };
+                exact (reverse either) } }
+        }
+    }
+}
+
+lemma vproof.mask_mod :
+    (forall n : Nat, ((Nat.land n 63) = (Nat.mod n 64))) := {
+    intro n;
+    have power : ((Nat.pow 2 6) = 64) := { rfl };
+    have value : ((Nat.land n (Nat.sub (Nat.pow 2 6) 1)) = (Nat.mod n (Nat.pow 2 6))) := { exact (Blood.Arith.nat_land_mask n 6) };
+    rw [power] at value;
+    exact value
+}
+
+goal vproof.word.returns {
+    intro n hn pre shift;
+    have power : ((Nat.pow 2 6) = 64) := { rfl };
+    rw [(Blood.Arith.nat_shiftRight_eq n 6), power];
+    split { omega; rfl }
+}
+
+goal vproof.offset.returns {
+    intro n hn pre;
+    rw [(Proofs.vproof.mask_mod n)];
+    split { omega; rfl }
+}
+
+
+goal vproof.mask.returns {
+    intro n hn pre shift;
+    rw [(Proofs.vproof.mask_mod n)];
+    have bound : (Nat.lt (Nat.mod n 64) 64) := { omega };
+    have finite : ((Blood.Arith.natForallLt 64 (fun i : Nat => (Nat.ble (Nat.shiftLeft 1 i) 18446744073709551615))) = Bool.true) := { rfl };
+    have fits : ((Nat.ble (Nat.shiftLeft 1 (Nat.mod n 64)) 18446744073709551615) = Bool.true) := {
+        exact (Blood.Arith.natForallLt_sound 64 (fun i : Nat => (Nat.ble (Nat.shiftLeft 1 i) 18446744073709551615)) finite (Nat.mod n 64) bound)
+    };
+    have small : (Nat.lt (Nat.shiftLeft 1 (Nat.mod n 64)) 18446744073709551616) := { omega };
+    exact (Blood.Arith.nat_mod_eq_of_lt (Nat.shiftLeft 1 (Nat.mod n 64)) 18446744073709551616 small)
+}
+
+theorem vproof.present.duplicate :
+    (forall seen : (forall i : Nat, Bool),
+     forall hit : (forall i : Nat, Bool),
+     forall step : (forall i : Nat, (Specs.vproof.present.post (seen i) (hit i) (seen (Nat.succ i)))),
+     forall start : Nat, forall first : ((hit start) = Bool.true),
+     forall distance : Nat, forall next : Nat,
+     forall later : ((Nat.add (Nat.succ start) distance) = next),
+     forall repeat : ((hit next) = Bool.true),
+     forall gate : (Specs.vproof.admit.post (seen next) (hit next) Bool.true),
+     False) := {
+    intro seen hit step start first distance next later repeat gate;
+    have tr : (Specs.vproof.present.post (seen start) (hit start) (seen (Nat.succ start))) := { exact (step start) };
+    have set : ((seen (Nat.succ start)) = Bool.true) := {
+        cases tr { intro forward reverse => {
+            have either : (((seen start) = Bool.true) || ((hit start) = Bool.true)) := { right; exact first };
+            exact (reverse either)
+        } }
+    };
+    have marked : ((seen (Nat.add (Nat.succ start) distance)) = Bool.true) := { exact (Proofs.vproof.present.sticky seen hit step (Nat.succ start) set distance) };
+    rw [later] at marked;
+    cases gate { intro forward reverse => {
+        have yes : (Bool.true = Bool.true) := { rfl };
+        have blocked : (((seen next) = Bool.true) && ((hit next) = Bool.true)) := { split { exact marked; exact repeat } };
+        exact (forward yes blocked)
+    } }
+}
+
+theorem vproof.present.reserved :
+    (forall seen : (forall i : Nat, Bool),
+     forall hit : (forall i : Nat, Bool),
+     forall step : (forall i : Nat, (Specs.vproof.present.post (seen i) (hit i) (seen (Nat.succ i)))),
+     forall zero : ((seen 0) = Bool.true),
+     forall k : Nat, forall hitZero : ((hit (Nat.add 0 k)) = Bool.true),
+     forall gate : (Specs.vproof.admit.post (seen (Nat.add 0 k)) (hit (Nat.add 0 k)) Bool.true),
+     False) := {
+    intro seen hit step zero k hitZero gate;
+    have marked : ((seen (Nat.add 0 k)) = Bool.true) := { exact (Proofs.vproof.present.sticky seen hit step 0 zero k) };
+    cases gate { intro forward reverse => {
+        have yes : (Bool.true = Bool.true) := { rfl };
+        have blocked : (((seen (Nat.add 0 k)) = Bool.true) && ((hit (Nat.add 0 k)) = Bool.true)) := { split { exact marked; exact hitZero } };
+        exact (forward yes blocked)
+    } }
+}
+
+theorem vproof.offset.unique :
+    (forall a : Nat, forall b : Nat, forall at : Nat, forall bit : Nat,
+     forall wa : (Specs.vproof.word.post a at),
+     forall wb : (Specs.vproof.word.post b at),
+     forall oa : (Specs.vproof.offset.post a bit),
+     forall ob : (Specs.vproof.offset.post b bit),
+     (a = b)) := {
+    intro a b at bit wa wb oa ob;
+    cases wa { intro la qa => cases wb { intro lb qb => cases oa { intro ma ra => cases ob { intro mb rb => omega } } } }
+}
+
+theorem vproof.present.fresh :
+    (forall seen : (forall i : Nat, Bool),
+     forall hit : (forall i : Nat, Bool),
+     forall step : (forall i : Nat, (Specs.vproof.present.post (seen i) (hit i) (seen (Nat.succ i)))),
+     forall nonzero : ((seen 0) = Bool.false),
+     forall n : Nat,
+     (forall i : Nat, (Nat.lt i n) -> ((hit i) = Bool.true) -> False) ->
+     ((seen n) = Bool.true) -> False) := {
+    intro seen hit step nonzero n;
+    induction n {
+        zero => { intro absent yes; rw [nonzero] at yes; contradiction },
+        succ k ih => {
+            intro absent yes;
+            have tr : (Specs.vproof.present.post (seen k) (hit k) (seen (Nat.succ k))) := { exact (step k) };
+            cases tr { intro forward reverse => {
+                have either : (((seen k) = Bool.true) || ((hit k) = Bool.true)) := { exact (forward yes) };
+                cases either {
+                    inl earlier => {
+                        have prefix : (forall j : Nat, (Nat.lt j k) -> ((hit j) = Bool.true) -> False) := {
+                            intro j lt present;
+                            have bound : (Nat.lt j (Nat.succ k)) := { omega };
+                            exact (absent j bound present)
+                        };
+                        exact (ih prefix earlier)
+                    },
+                    inr last => {
+                        have lt : (Nat.lt k (Nat.succ k)) := { omega };
+                        exact (absent k lt last)
+                    }
+                }
+            } }
+        }
+    }
+}
+
+theorem vproof.admit.complete :
+    (forall seen : (forall i : Nat, Bool),
+     forall hit : (forall i : Nat, Bool),
+     forall step : (forall i : Nat, (Specs.vproof.present.post (seen i) (hit i) (seen (Nat.succ i)))),
+     forall nonzero : ((seen 0) = Bool.false),
+     forall n : Nat,
+     forall absent : (forall i : Nat, (Nat.lt i n) -> ((hit i) = Bool.true) -> False),
+     forall result : Bool,
+     forall gate : (Specs.vproof.admit.post (seen n) (hit n) result),
+     (result = Bool.true)) := {
+    intro seen hit step nonzero n absent result gate;
+    have clear : ((((seen n) = Bool.true) && ((hit n) = Bool.true)) -> False) := {
+        intro both;
+        cases both { intro prior now => exact (Proofs.vproof.present.fresh seen hit step nonzero n absent prior) }
+    };
+    cases gate { intro forward reverse => exact (reverse clear) }
+}

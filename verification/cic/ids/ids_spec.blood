@@ -1,0 +1,21 @@
+namespace vproof
+priv fn bucket(id: u8, ret: u64) -> bool { ret < 4 && ret == id.to_u64() / 64 }
+@derive(Copy)
+@verify.Contract(target: word, post: bucket, total: true)
+priv struct Word {}
+priv fn position(id: u8, ret: u64) -> bool { ret < 64 && ret == id.to_u64() % 64 }
+@derive(Copy)
+@verify.Contract(target: offset, post: position, total: true)
+priv struct Position {}
+priv fn one_hot(id: u8, ret: u64) -> bool { ret == 1u64 << (id.to_u64() % 64) }
+@derive(Copy)
+@verify.Contract(target: mask, post: one_hot, total: true)
+priv struct Mask {}
+priv fn contains(seen: bool, matches: bool, ret: bool) -> bool { ret == (seen || matches) }
+@derive(Copy)
+@verify.Contract(target: present, post: contains, total: true)
+priv struct Present {}
+priv fn allowed(seen: bool, matches: bool, ret: bool) -> bool { ret == !(seen && matches) }
+@derive(Copy)
+@verify.Contract(target: admit, post: allowed, total: true)
+priv struct Admit {}

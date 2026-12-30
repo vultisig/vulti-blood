@@ -1,0 +1,39 @@
+goal vproof.decompress.returns {
+  intro y hy d hdmax pre;
+  cases pre {
+      inl a => cases a { intro hd h => {
+      rw [hd];
+      have half : (Eq.{1} Nat (Nat.mod (Nat.shiftLeft 1 (Nat.mod (Nat.mod (Nat.sub (Nat.add 5 18446744073709551616) (Nat.mod 1 18446744073709551616)) 18446744073709551616) 64)) 18446744073709551616) 16) := { rfl };
+      rw [half];
+      have amount : (Eq.{1} Nat (Nat.mod 5 64) 5) := { rfl };
+      rw [amount];
+      have a : (Nat.lt (Nat.mul y 3329) 18446744073709551616) := { omega };
+      have b : (Nat.lt (Nat.add (Nat.mul y 3329) 16) 18446744073709551616) := { omega };
+      rw [(Blood.Arith.nat_mod_eq_of_lt (Nat.mul y 3329) 18446744073709551616 a)];
+      rw [(Blood.Arith.nat_mod_eq_of_lt (Nat.add (Nat.mul y 3329) 16) 18446744073709551616 b)];
+      rw [(Blood.Arith.nat_shiftRight_eq (Nat.add (Nat.mul y 3329) 16) 5)];
+      have prod : (Eq.{1} Nat (Nat.mul y 3329) (Nat.mul 3329 y)) := { ring };
+      rw [prod];
+      have div : (Eq.{1} Nat (Nat.pow 2 5) 32) := { rfl };
+      rw [div];
+      auto
+    } },
+      inr b => cases b { intro hd h => {
+      rw [hd];
+      have half : (Eq.{1} Nat (Nat.mod (Nat.shiftLeft 1 (Nat.mod (Nat.mod (Nat.sub (Nat.add 11 18446744073709551616) (Nat.mod 1 18446744073709551616)) 18446744073709551616) 64)) 18446744073709551616) 1024) := { rfl };
+      rw [half];
+      have amount : (Eq.{1} Nat (Nat.mod 11 64) 11) := { rfl };
+      rw [amount];
+      have a : (Nat.lt (Nat.mul y 3329) 18446744073709551616) := { omega };
+      have b : (Nat.lt (Nat.add (Nat.mul y 3329) 1024) 18446744073709551616) := { omega };
+      rw [(Blood.Arith.nat_mod_eq_of_lt (Nat.mul y 3329) 18446744073709551616 a)];
+      rw [(Blood.Arith.nat_mod_eq_of_lt (Nat.add (Nat.mul y 3329) 1024) 18446744073709551616 b)];
+      rw [(Blood.Arith.nat_shiftRight_eq (Nat.add (Nat.mul y 3329) 1024) 11)];
+      have prod : (Eq.{1} Nat (Nat.mul y 3329) (Nat.mul 3329 y)) := { ring };
+      rw [prod];
+      have div : (Eq.{1} Nat (Nat.pow 2 11) 2048) := { rfl };
+      rw [div];
+      auto
+    } }
+  }
+}

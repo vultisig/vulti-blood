@@ -1,0 +1,199 @@
+namespace vproof
+
+priv fn purpose_post(v: u8, ret: u64) -> bool {
+    if v == 1 || v == 2 || v == 3 || v == 4 || v == 5 || v == 6 { ret == v.to_u64() } else { ret == 0 }
+}
+
+@derive(Copy)
+@verify.Contract(target: rust_purpose, post: purpose_post, total: true)
+priv struct RustPurposeSpec {}
+
+@derive(Copy)
+@verify.Contract(target: port_purpose, post: purpose_post, total: true)
+priv struct PortPurposeSpec {}
+
+priv fn role_post(initiator: bool, sending: bool, i2r: u64, r2i: u64, ret: u64) -> bool {
+    if initiator == sending { ret == i2r } else { ret == r2i }
+}
+
+@derive(Copy)
+@verify.Contract(target: rust_role, post: role_post, total: true)
+priv struct RustRoleSpec {}
+
+@derive(Copy)
+@verify.Contract(target: port_role, post: role_post, total: true)
+priv struct PortRoleSpec {}
+
+priv fn code_post(word: u32, ret: u32) -> bool {
+    ret == word % 1000000
+}
+
+@derive(Copy)
+@verify.Contract(target: rust_code, post: code_post, total: true)
+priv struct RustCodeSpec {}
+
+@derive(Copy)
+@verify.Contract(target: port_code, post: code_post, total: true)
+priv struct PortCodeSpec {}
+
+priv fn seal_post(counter: u64, sealed: bool, ret: u64) -> bool {
+    if counter == 18446744073709551615 || !sealed { ret == 1 } else { ret == 0 }
+}
+
+@derive(Copy)
+@verify.Contract(target: rust_seal, post: seal_post, total: true)
+priv struct RustSealSpec {}
+
+@derive(Copy)
+@verify.Contract(target: port_seal, post: seal_post, total: true)
+priv struct PortSealSpec {}
+
+priv fn open_post(counter: u64, size: u64, auth: bool, ret: u64) -> bool {
+    if counter == 18446744073709551615 { ret == 1 } else { if size < 16 || !auth { ret == 5 } else { ret == 0 } }
+}
+
+@derive(Copy)
+@verify.Contract(target: rust_open, post: open_post, total: true)
+priv struct RustOpenSpec {}
+
+@derive(Copy)
+@verify.Contract(target: port_open, post: open_post, total: true)
+priv struct PortOpenSpec {}
+
+priv fn next_post(counter: u64, status: u64, ret: u64) -> bool {
+    if counter < 18446744073709551615 && status == 0 { ret == counter + 1 } else { ret == counter }
+}
+
+@derive(Copy)
+@verify.Contract(target: rust_next, post: next_post, total: true)
+priv struct RustNextSpec {}
+
+@derive(Copy)
+@verify.Contract(target: port_next, post: next_post, total: true)
+priv struct PortNextSpec {}
+
+priv fn response_post(size: u64, ec: bool, eph: bool, ret: u64) -> bool {
+    if size <= 1266 { ret == 1 } else { if !ec || !eph { ret == 2 } else { if size <= 6559 { ret == 1 } else { ret == 0 } } }
+}
+
+@derive(Copy)
+@verify.Contract(target: rust_response, post: response_post, total: true)
+priv struct RustResponseSpec {}
+
+@derive(Copy)
+@verify.Contract(target: port_response, post: response_post, total: true)
+priv struct PortResponseSpec {}
+
+priv fn auth_post(pinned: bool, peer_ec: bool, peer_pq: bool, shared: bool, tag: bool, sig: bool, pq_sig: bool, ret: u64) -> bool {
+    if pinned && (!peer_ec || !peer_pq) { ret == 3 } else { if !shared { ret == 2 } else { if !tag || !sig || !pq_sig { ret == 4 } else { ret == 0 } } }
+}
+
+@derive(Copy)
+@verify.Contract(target: rust_auth, post: auth_post, total: true)
+priv struct RustAuthSpec {}
+
+@derive(Copy)
+@verify.Contract(target: port_auth, post: auth_post, total: true)
+priv struct PortAuthSpec {}
+
+priv fn complete_post(size: u64, pinned: bool, peer_pq: bool, tag: bool, sig: bool, pq_sig: bool, ret: u64) -> bool {
+    if size <= 6381 { ret == 1 } else { if pinned && !peer_pq { ret == 3 } else { if !tag || !sig || !pq_sig { ret == 4 } else { ret == 0 } } }
+}
+
+@derive(Copy)
+@verify.Contract(target: rust_complete, post: complete_post, total: true)
+priv struct RustCompleteSpec {}
+
+@derive(Copy)
+@verify.Contract(target: port_complete, post: complete_post, total: true)
+priv struct PortCompleteSpec {}
+
+priv fn begin_post(need: u8, have: u64, ids: bool, ret: u64) -> bool {
+    if have < need.to_u64() { ret == 1 } else { if !ids { ret == 2 } else { ret == 0 } }
+}
+
+@derive(Copy)
+@verify.Contract(target: rust_begin, post: begin_post, total: true)
+priv struct RustBeginSpec {}
+
+@derive(Copy)
+@verify.Contract(target: port_begin, post: begin_post, total: true)
+priv struct PortBeginSpec {}
+
+priv fn partial_post(prev: u64, epoch: u32, wanted: u32, id: u8, member: bool, first: bool, second: bool, coefficient: bool, ret: u64) -> bool {
+    if prev != 0 { ret == prev } else { if epoch != wanted { ret == 3 } else { if !member || !first || !second { ret == 256 + id.to_u64() } else { if !coefficient { ret == 2 } else { ret == 0 } } } }
+}
+
+@derive(Copy)
+@verify.Contract(target: rust_partial, post: partial_post, total: true)
+priv struct RustPartialSpec {}
+
+@derive(Copy)
+@verify.Contract(target: port_partial, post: partial_post, total: true)
+priv struct PortPartialSpec {}
+
+priv fn final_post(prev: u64, point: bool, ret: u64) -> bool {
+    if prev != 0 { ret == prev } else { if !point { ret == 4 } else { ret == 0 } }
+}
+
+@derive(Copy)
+@verify.Contract(target: rust_final, post: final_post, total: true)
+priv struct RustFinalSpec {}
+
+@derive(Copy)
+@verify.Contract(target: port_final, post: final_post, total: true)
+priv struct PortFinalSpec {}
+
+priv fn offer_wire_post(pos: u64, ret: u64) -> bool {
+    if pos < 1 { ret == 9 } else { if pos < 2 { ret == 10 } else { if pos < 18 { ret == 11 } else { if pos < 51 { ret == 1 } else { if pos < 100 { ret == 2 } else { if pos < 116 { ret == 12 } else { ret == 0 } } } } } }
+}
+
+@derive(Copy)
+@verify.Contract(target: rust_offer_wire, post: offer_wire_post, total: true)
+priv struct RustOffer_WireSpec {}
+
+@derive(Copy)
+@verify.Contract(target: port_offer_wire, post: offer_wire_post, total: true)
+priv struct PortOffer_WireSpec {}
+
+priv fn reply_wire_post(pos: u64, width: u64, ret: u64) -> bool {
+    if pos < 33 { ret == 1 } else { if pos < 82 { ret == 2 } else { if pos < 1266 { ret == 3 } else { if pos < 3218 { ret == 5 } else { if pos < 3250 { ret == 6 } else { if pos < 6559 { ret == 7 } else { if pos - 6559 < width { ret == 8 } else { ret == 0 } } } } } } }
+}
+
+@derive(Copy)
+@verify.Contract(target: rust_reply_wire, post: reply_wire_post, total: true)
+priv struct RustReply_WireSpec {}
+
+@derive(Copy)
+@verify.Contract(target: port_reply_wire, post: reply_wire_post, total: true)
+priv struct PortReply_WireSpec {}
+
+priv fn finish_wire_post(pos: u64, width: u64, ret: u64) -> bool {
+    if pos < 1088 { ret == 4 } else { if pos < 3040 { ret == 5 } else { if pos < 3072 { ret == 6 } else { if pos < 6381 { ret == 7 } else { if pos - 6381 < width { ret == 8 } else { ret == 0 } } } } }
+}
+
+@derive(Copy)
+@verify.Contract(target: rust_finish_wire, post: finish_wire_post, total: true)
+priv struct RustFinish_WireSpec {}
+
+@derive(Copy)
+@verify.Contract(target: port_finish_wire, post: finish_wire_post, total: true)
+priv struct PortFinish_WireSpec {}
+
+priv fn contribute_post(member: bool, point: bool, a1: bool, a2: bool, ret: u64) -> bool {
+    if !member { ret == 2 } else { if !point || !a1 || !a2 { ret == 4 } else { ret == 0 } }
+}
+
+@derive(Copy)
+@verify.Contract(target: rust_contribute, post: contribute_post, total: true)
+priv struct RustContributeSpec {}
+
+@derive(Copy)
+@verify.Contract(target: port_contribute, post: contribute_post, total: true)
+priv struct PortContributeSpec {}
+priv fn der_post(n: u64, ret: u64) -> bool {
+    if n <= 256 { ret == n } else { ret == 256 && ret < n }
+}
+@derive(Copy)
+@verify.Contract(target: der_width, post: der_post, total: true)
+priv struct DerWidthSpec {}

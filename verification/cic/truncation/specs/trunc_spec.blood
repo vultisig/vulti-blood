@@ -1,0 +1,15 @@
+namespace vproof
+priv fn valid(mac: [u8], digits: u64) -> bool {
+    mac.len() >= 20 && mac.len() <= 64 && digits <= 8 && (digits == 6 || digits == 7 || digits == 8)
+}
+priv fn numeric(mac: [u8], digits: u64, ret: u32) -> bool {
+    let offset = (mac[mac.len() - 1] & 15).to_u64()
+    let bin = (((mac[offset] & 127).to_u64() << 24).to_u32()
+        | (mac[offset + 1].to_u64() << 16).to_u32()
+        | (mac[offset + 2].to_u64() << 8).to_u32()
+        | mac[offset + 3].to_u32())
+    (digits == 6 && ret == bin % 1000000) || (digits == 7 && ret == bin % 10000000) || (digits == 8 && ret == bin % 100000000)
+}
+@derive(Copy)
+@verify.Contract(target: truncate, pre: valid, post: numeric, total: true)
+priv struct TruncSpec {}

@@ -1,0 +1,21 @@
+K2 direct-lib [pCIC]: 5 target(s), 464 linked fn(s) (admit=2116ms select=8ms inspect=450ms link=123ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 1 file(s) (3 goal(s), 1 lemma(s), 6 theorem(s), 0 loop(s))
+LEMMA vproof.mask_mod: steps=300 axioms=3
+PROVED vproof.admit [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=1118 taint=public time=3677us
+PROVED vproof.mask [pCIC total]: goals=2/2 paths=1 traps=0 safety=1 steps=23879 taint=public time=91202us
+PROVED vproof.offset [pCIC total]: goals=1/1 paths=1 traps=0 safety=0 steps=5903 taint=public time=24229us
+PROVED vproof.present [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=696 taint=public time=2416us
+PROVED vproof.word [pCIC total]: goals=2/2 paths=1 traps=0 safety=1 steps=20425 taint=public time=85511us
+THEOREM vproof.present.sticky: steps=474 axioms=0
+THEOREM vproof.present.duplicate: steps=413 axioms=0
+THEOREM vproof.present.reserved: steps=225 axioms=0
+THEOREM vproof.offset.unique: steps=39755 axioms=3
+THEOREM vproof.present.fresh: steps=10856 axioms=3
+THEOREM vproof.admit.complete: steps=250 axioms=3
+BOUNDARY ok=true headlines=20 spec_consts=15 contract_consts=20 axioms=[Classical.choice, Quot.sound, propext] time=8ms
+VC_LOCK root=36eea399b0d8c80a8108d101f260bdd81e214f404d7496d2ee6a6fc20f23f75f receipts=16 theorems=6 prove_total=4287ms
+SPEC_LOCK root=99d73679772e5b374990ea1d2a4bec9fe4acab15fe9dbbafd1fd414a243766ef spec_consts=15
+  wrote spec lock -> ids.spec.lock
+  wrote .bproof (1451894 B) -> ids.bproof

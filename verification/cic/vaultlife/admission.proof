@@ -1,0 +1,30 @@
+goal vproof.restore.returns_6 {
+    intros;
+    unfold [Specs.vproof.restore.post];
+    right; split { auto; right; split { auto; right; split { auto; right; split { auto; right; split { auto; right; split { auto; left; split { auto; rfl } } } } } } }
+}
+goal vproof.restore.returns_7 {
+    intros;
+    unfold [Specs.vproof.restore.post];
+    right; split { auto; right; split { auto; right; split { auto; right; split { auto; right; split { auto; right; split { auto; right; split { auto; left; split { auto; rfl } } } } } } } }
+}
+goal vproof.restore.returns_8 {
+    intros;
+    unfold [Specs.vproof.restore.post];
+    right; split { auto; right; split { auto; right; split { auto; right; split { auto; right; split { auto; right; split { auto; right; split { auto; right; split { auto; left; split { auto; rfl } } } } } } } } }
+}
+goal vproof.restore.returns_9 {
+    intros;
+    unfold [Specs.vproof.restore.post];
+    right; split { auto; right; split { auto; right; split { auto; right; split { auto; right; split { auto; right; split { auto; right; split { auto; right; split { auto; right; split { auto; rfl } } } } } } } } }
+}
+goal vproof.unlock.returns_6 {
+    intros;
+    unfold [Specs.vproof.unlock.post];
+    right; split { auto; right; split { auto; right; split { auto; right; split { auto; right; split { auto; right; split { auto; left; split { auto; rfl } } } } } } }
+}
+goal vproof.unlock.returns_7 {
+    intros;
+    unfold [Specs.vproof.unlock.post];
+    right; split { auto; right; split { auto; right; split { auto; right; split { auto; right; split { auto; right; split { auto; right; split { auto; rfl } } } } } } }
+}

@@ -1,0 +1,7 @@
+Reference 3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8:crates/vulti-core/src/totp.rs sha256=f6dc8461f14cf4b3f7a19bf1d08bf66627345a89419a2a7670928bbac8ed99c0
+rustc 1.100.0 (0ef1bc386 2026-11-09)
+Reference outputs sha256=b7c87bee9b098c26f4e022daad67a50b452098144afc74a255a346ca58e0db38
+blood 0.0.22 (#609f4152, store vintage #97d9c993)
+ok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0
+Matched Rust for every input of gf_mul (65536) and gf_inv (256)
+Matched gf_mul_all for 256 full buffers and 1048576 short buffers

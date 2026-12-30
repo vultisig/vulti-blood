@@ -1,0 +1,19 @@
+theorem vproof.mul_agrees :
+    (forall a : Nat, forall b : Nat, forall port : Nat, forall reference : Nat,
+        (Specs.vproof.gf_mul.post a b port) ->
+        (Specs.vproof.rust_mul.post a b reference) ->
+        (port = reference)) := {
+    intro a b port reference prod orig;
+    have one : (port = (Specs.vproof.product a b)) := { exact prod };
+    have two : (reference = (Specs.vproof.product a b)) := { exact orig };
+    rw [one, two]; rfl
+}
+
+theorem vproof.inv_agrees :
+    (forall a : Nat, forall port : Nat, forall reference : Nat,
+        (Specs.vproof.gf_inv.post a port) ->
+        (Specs.vproof.rust_inv.post a reference) ->
+        (port = reference)) := {
+    intro a port reference prod orig;
+    rw [prod]; rw [orig]; rfl
+}

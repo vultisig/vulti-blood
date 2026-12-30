@@ -26,3 +26,5 @@ verification/cic/universal_crypto/run.sh "$BLOOD_BUILD_ROOT" . --replay
 [Proof log](universal_crypto.log) · [Contract lock](universal_crypto.spec.lock) · [Bundle](universal_crypto.bproof) · [Strict replay](universal_crypto.recheck)
 
 The standalone replay checks the stored proof independently of the source. The fresh build reconnects it to the current extracted function. Both rely on Blood's interim BIR translation and kernel. Neither certifies machine code, constant-time behavior or cryptographic strength. No verifier changes, added axioms or assumed callees were needed.
+
+[Additional contracts](../widecodec/codec_spec.blood) extend both scalar directions to widths 5 and 11. [Reference comparison](../../reference/README.md) records the separate exhaustive execution against libcrux.

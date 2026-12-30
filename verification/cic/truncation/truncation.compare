@@ -1,0 +1,6 @@
+Reference 3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8:crates/vulti-core/src/totp.rs sha256=f6dc8461f14cf4b3f7a19bf1d08bf66627345a89419a2a7670928bbac8ed99c0
+rustc 1.100.0 (0ef1bc386 2026-11-09)
+Reference outputs sha256=a66bf94be1a23eb0ec61ebe82bc034e501ae0aaab39d8719fd6d8582506abf27
+blood 0.0.22 (#609f4152, store vintage #97d9c993)
+ok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0
+Matched 8640 formatted Rust codes across all 16 offsets and widths 6, 7, 8
