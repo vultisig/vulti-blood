@@ -9,6 +9,7 @@ export ARCH=${ARCH:-x64}; if [ $ARCH = x64 ]; then T=x86_64-pc-windows-msvc crt=
 c() { "$BLOOD_CC" --target=$T -O2 -fms-runtime-lib=dll -Wno-everything "$@"; }
 LIBS="-luser32 -lole32 -loleaut32 -lshell32 -lshlwapi -lsecur32 -lwtsapi32 -luuid -ladvapi32 -lncrypt -lbcrypt -lcrypt32 -lkernel32 -llegacy_stdio_definitions -lmsvcrt -lucrt -lvcruntime"
 link() { "$BLOOD_CC" --target=$T -fms-runtime-lib=dll -fuse-ld=lld -Wl,/NODEFAULTLIB:libcmt "$@" $LIBS; }
+[ "${ONLY:-}" != probe ] || { python3 "$here/msi_probe.py" "$out"; exit; }
 vb_root=$root; . "$root/release/lib.sh"
 # One compiler for the app, its helpers and the core, with its std and the toolkit: get.sh's.
 export BLOOD_RELEASE_CC=libllvm BLOOD_LIBLLVM=$VB_PIN_LIBLLVM VB_BLOOD=$VB_PIN_BLOOD PATH=$W/fork:$PATH BLOOD_STD_STORE=$W/fork/std-store BLOOD_SRC=$W/src-ui BLOOD_CACHE_DIR=$W/cache/fork UI_REV=$(git -C "$W/src-ui" rev-parse HEAD) ui=$W/src-ui/pkg/ui

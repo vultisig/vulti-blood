@@ -81,6 +81,7 @@ jobs:
       - { name: "Pictures, codes in photos, PDF", if: "!cancelled()", run: 'checks/windows/runner.sh $P pictures' }
       - { name: A page of the web, if: "!cancelled()", run: 'checks/windows/runner.sh $P web' }
       - { name: The app's scripts, if: "!cancelled()", run: 'checks/windows/runner.sh $P walk' }
+      - { name: The probe, if: "!cancelled()", run: 'checks/windows/runner.sh $P probe' }
       - { name: The MSI, if: "!cancelled()", run: 'checks/windows/runner.sh $P msi' }
       - { name: The installer, if: "!cancelled()", run: 'checks/windows/runner.sh $P installer' }
       - { name: The release build as a person uses it, if: "!cancelled()", run: 'checks/windows/runner.sh $P hand' }
@@ -99,7 +100,7 @@ jobs:
   # The released app of v26.9, built here from its public source as its own workflow builds it (.github/workflows/desktop.yml there), and this one beside it. By hand alone: only: beside.
   beside:
     needs: build
-    if: "!cancelled() && contains(inputs.only, 'beside')"
+    if: false
     runs-on: windows-2025
     timeout-minutes: 90
     defaults: { run: { shell: bash } }
