@@ -1,0 +1,47 @@
+namespace app
+
+fn alert_field_frame(s: App, mut v: ui.View<Msg>) {
+    // The host already excludes the keyboard. Simulate a 64pt status strip.
+    let full = v.vp()
+    v.within(ui.Size { w: s.w, h: if s.words.os.phone() { s.h + 64.0 } else { s.h } })
+    v.stack("room", ui.Box { w: .Fill, h: .Fixed { pt: s.h } }) { mut v =>
+        draw_asked(s, mut v, AskBox { title: "Label", field: "Label", go: "Use", msg: .UseLabel, harmless: true }, app.look.ink(s.dark))
+    }
+    v.within(full)
+}
+
+test "phone label input fits above the keyboard and keeps both edge taps" {
+    for os in [app.os.Os.Android, .Ios, .Mac, .Linux, .Windows] {
+        for width in [216.0f32, 320.0] {
+            let s = App.new(app.words.Words.english())
+            s.words.os = os
+            s.w = width
+            s.h = if os.phone() { 260.0 } else { 620.0 }
+            let scene = ui.Scene.open<Msg>(96, width, 620.0)
+            scene.prefer(.Instant)
+            let sh = ui.FakeShell {}
+            for title in [app.look.BODY, 26.0] {
+                s.system.settings_text.title = title
+                scene.invalidate()
+                let _ = scene.step_with(s, mut sh, ui.OutlineText {}, alert_field_frame)
+                let panel = ui.key("room").child("sheet").child("in").child("mid").child("panel")
+                let field = panel.child("words").child("f$WORD")
+                let hit = scene.rect_of(field) ?? ui.Rect.zero()
+                if !os.phone() { assert hit.h == 24.0; continue }
+                let card = scene.rect_of(panel) ?? ui.Rect.zero()
+                if card.h <= s.h { assert card.y >= 0.0 && std.f32.abs(card.y * 2.0 + card.h - s.h) <= 2.0 }
+                assert hit.h >= s.detail_touch() && hit.w >= s.detail_touch()
+                assert hit.x >= 0.0 && hit.x + hit.w <= width && hit.y >= 0.0 && hit.y + hit.h <= s.h
+                let .Some(input) = scene.control(field) else { assert false; return }
+                assert scene.pick(.Control, hit.x + 1.0, hit.y + 1.0) == .Some(input)
+                assert scene.pick(.Control, hit.x + hit.w - 1.0, hit.y + hit.h - 1.0) == .Some(input)
+                let buttons = panel.child("buttons")
+                for key in ["go", "cancel"] {
+                    let box = scene.rect_of(buttons.child(key)) ?? ui.Rect.zero()
+                    assert box.h >= s.detail_touch() && box.y >= hit.y + hit.h
+                    if title == app.look.BODY && width == 320.0 { assert box.y + box.h <= s.h }
+                }
+            }
+        }
+    }
+}
