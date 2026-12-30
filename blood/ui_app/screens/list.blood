@@ -659,6 +659,18 @@ fn App.list_menu_ready(s: App, which: u8) -> bool {
     }
 }
 
+// The window can change width while a keyboard menu is open. Return
+// to the control drawn now, using the same measured layout as the list.
+fn list_menu_back(s: App, mut v: ui.View<Msg>) -> ui.Id {
+    let bar = list_bar(s, mut v)
+    if bar.alone { return ui.Id.none() }
+    let top = s.base().child("list").child("top")
+    if bar.compact { return top.child("more").child("do") }
+    let key = if s.items.files { "settings" }
+        else if s.menu == MENU_KIND || s.menu == MENU_WAYS { "kind" } else { "sort" }
+    top.child("set").child("tools").child(key).child("do")
+}
+
 fn App.list_choice_id(s: App, x: Choice) -> ui.Id {
     let id = s.base().child("menu").child("place").child("items").child("all").child(x.key)
     if x.sign.is_empty() { id } else { id.child("do") }
@@ -723,10 +735,13 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         (adding || s.menu == MENU_MORE || s.menu == MENU_SORT || s.menu == MENU_KIND || s.menu == MENU_WAYS)
     let picker = s.menu == MENU_SORT || s.menu == MENU_KIND || s.menu == MENU_LABEL || s.menu == MENU_FACTOR || s.menu == MENU_WAYS
     if (s.real && !adding) || (s.menu == 0 && !held) { return }
+    let toolbar = keyboard && !adding
+    let back = if toolbar { list_menu_back(s, mut v) } else { s.list_back }
+    let close = if toolbar { Msg.ListMenuReturn { turn: s.list_turn, back } } else { Msg.MenuClosed }
     let shade = v.style(ui.Style { overlay: true, blocks_input: true, enter_scale: if adding { 1.0 } else { 1.02 }, bg: .Some(if adding { app.look.mixed(c.surface, c.primary, 0.055) } else { c.surface.with_alpha(0.82) }) })
     v.stack("menu", ui.Box { style: shade, w: .Fill, h: .Fill }) { mut v =>
         v.rect("away", ui.Box.fill())
-        v.on_click(.MenuClosed)
+        v.on_click(close.clone())
         v.decorative()
         let wide = std.num.min(if s.menu == MENU_WAYS { 320.0f32 } else if adding { if phone { 324.0 } else { 300.0 } } else if picker { 296.0 } else { 240.0 }, std.num.max(1.0, s.w - 16.0))
         let (x, y) = if phone { (s.touch_x, s.touch_y) } else { (s.items.rows.x, s.items.rows.y - s.top_inset()) }
@@ -742,7 +757,7 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         v.col("place", ui.Box { h: .Fill, align, justify, pad }) { mut v =>
             let st = v.style(ui.Style { overlay: true, bg: .Some(c.card), radius: if adding { 22.0 } else { 10.0 }, border_w: 1.0, border: .Some(c.line), pad: ui.Insets.all(6.0) })
             v.col("items", ui.Box { style: st, w: .Fixed { pt: wide } }) { mut v =>
-                v.key(.Escape, ui.Mods {}, .MenuClosed)
+                v.key(.Escape, ui.Mods {}, close.clone())
                 let all = if held { row_flat(s) } else { menu_choices(s) }
                 v.scroll("all", ui.Box { h: .Hug, max_h: std.num.max(room, 1.0) }) { mut v =>
                     for i in 0..all.len() {
@@ -752,7 +767,7 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                         let name = app.look.fit(mut v, x.name, app.look.font(app.look.BODY, ui.FACE_REGULAR), std.num.max(1.0, wide - (if adding { 76.0 } else if !x.sign.is_empty() { 104.0 } else { 60.0 })))
                         if x.on && x.msg is .Some(m) {
                             let action = if held && s.items.rows.menu is .Some(of) { Msg.RowPicked { of: of.clone(), n: i, name: x.name.clone() } }
-                                else if keyboard { Msg.ListMenuPick { n: i, key: key.clone(), turn: s.list_turn } }
+                                else if keyboard { Msg.ListMenuPick { n: i, key: key.clone(), turn: s.list_turn, back } }
                                 else { m.clone() }
                             if !x.sign.is_empty() {
                                 let high: f32 = if adding { if phone { 50.0 } else { 40.0 } } else if phone { 48.0 } else { 32.0 }

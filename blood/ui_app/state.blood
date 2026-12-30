@@ -183,7 +183,8 @@ pub enum Msg {
     RowPicked { of: RowOf, n: u64, name: str }
     ListShortcut { source: ui.Id, files: bool, which: u8, turn: u64 }
     ListMenuFocus { n: u64, key: str, to: app.Hop, turn: u64 }
-    ListMenuPick { n: u64, key: str, turn: u64 }
+    ListMenuPick { n: u64, key: str, turn: u64, back: ui.Id }
+    ListMenuReturn { turn: u64, back: ui.Id }
     RowMenuFocus { of: RowOf, n: u64, name: str, to: app.Hop }
     /// The pointer came to a button that opens a menu: where that would be; of a field with choices, that of field `at`.
     MenuAt { x: f32, y: f32, which: u8, at: u64 = 0 }
@@ -1226,19 +1227,24 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             if n >= all.len() || all[n].key != key || !all[n].on || all[n].msg.is_none() { return }
             c.focus(s.list_choice_id(all[row_choice_after(all, n, to)]))
         }
-        .ListMenuPick { n, key, turn } => {
+        .ListMenuPick { n, key, turn, back } => {
             if turn != s.list_turn || s.list_back.is_none() || !s.list_menu_ready(s.menu) { return }
             let all = menu_choices(s)
             if n >= all.len() || all[n].key != key || !all[n].on { return }
             let .Some(m) = all[n].msg else { return }
-            let back = s.list_back
+            let origin = s.list_back
             let which = s.menu
             turned(mut s, m.clone(), mut c)
             if (which == MENU_MORE && (s.menu == MENU_SORT || s.menu == MENU_KIND)) ||
                 (which == MENU_KIND && s.menu == MENU_WAYS) {
-                s.list_back = back
+                s.list_back = origin
                 s.focus_list_choice(mut c)
-            } else if which != MENU_ADD && s.menu == 0 && s.list_menu_ready(which) { c.focus(back) }
+            } else if which != MENU_ADD && s.menu == 0 && !back.is_none() && s.list_menu_ready(which) { c.focus(back) }
+        }
+        .ListMenuReturn { turn, back } => {
+            if turn != s.list_turn || s.list_back.is_none() { return }
+            s.list_back = back
+            s.dismiss_menu(mut c)
         }
         .MenuClosed => s.dismiss_menu(mut c),
         .RowShortcut { of, source, x, y } => {
