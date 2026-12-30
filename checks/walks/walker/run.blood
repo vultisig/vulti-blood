@@ -21,6 +21,8 @@ pub struct World {
     whose: u64 = 0
     codes: Vec<str> = []
     gave: Vec<str> = []
+    /// What each saved while locked for the other: the device, the site as it was typed, the user, the password. It is theirs to know, and to find again.
+    typed: Vec<(u64, str, str, str)> = []
     /// What was ticked when Allow was said to a bot: the ask, and the logins.
     allowed: Vec<(str, Vec<str>)> = []
     model: Model = Model {}
@@ -346,7 +348,9 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
         "open" => { if w.devs[i].holds() { return "the worker is held" }; w.devs[i].act(step, if i < w.codes.len() { w.codes[i].clone() } else { "" }, w.net, w.dice) }
         "add" => {
             let locked = !w.devs[i].w.s.open.there()
+            let had = w.devs[i].keeps()
             let r = w.devs[i].act(step, "", w.net, w.dice)
+            if w.apart && locked && w.devs[i].keeps() > had { w.typed.push((i, at(step, 1), at(step, 2), at(step, 3))) }
             // Said to be saved: from then on it is owed.
             if locked && r.is_empty() && w.devs[i].at_rest() && w.devs[i].w.s.sheet == .None && w.devs[i].w.s.error.is_empty() && w.devs[i].trouble().0 != DEAD && !at(step, 3).is_empty() { w.model.owed.push(Owed { password: at(step, 3), on: w.devs[i].n, site: at(step, 1), user: at(step, 2) }) }
             r

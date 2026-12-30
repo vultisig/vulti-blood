@@ -405,6 +405,9 @@ fn step(mut w: app.walk.Walk, a: [str], with: str, held: bool, mut form: Form) -
         // It is dropped on the window, and Restore said where it is offered.
         "restore" => {
             if w.s.sheet != .None || !(w.s.screen == .Unlocked || w.s.screen == .Locked) { "no place for a backup" } else {
+                // An alert of before would lie over it, and so would a page of the help.
+                if !w.s.error.is_empty() { let _ = press(mut w, "OK", 0) }
+                let _ = press(mut w, "Got it", 0)
                 w.send(.Items { msg: .Dropped { paths: ["/tmp/saved.vultibackup"] } })
                 let _ = go(mut w, held)
                 if w.s.screen != .RestoreOffer { "not offered: ${w.s.error}" } else {

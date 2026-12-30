@@ -51,6 +51,8 @@ fn World.leaks(mut w: World, i: u64, whole: bool) -> Option<str> {
         let there = w.devs[j].finds_shared(q)
         for g in mine {
             if g.password.is_empty() || !there.contains(g.password) { continue }
+            // What it saved here for them it knows.
+            if w.knows(j, g.password) { continue }
             if !w.gave.contains(g.password) { return .Some("LEAK: ${letter(j)} finds ${flat(g.login)} of ${letter(i)}, which was never given") }
             let given = false
             for h in mine { if h.password == g.password && now.contains(h.id) { given = true } }
@@ -93,9 +95,14 @@ fn World.share(mut w: World, i: u64) -> str needs { std.sys.Fs, std.os.Libc, std
     // What the other saved for this one is here now; whoever saved it knows it.
     w.turn_to(j)
     let left: Vec<Owed> = []
-    for o in std.mem.replace(mut w.model.owed, []) { if w.not_its(i, o) { w.model.count("not taken from the other") } else if !w.devs[i].turned_up(o.password) { left.push(o.clone()) } else if !w.gave.contains(o.password) { w.gave.push(o.password.clone()) } }
+    for o in std.mem.replace(mut w.model.owed, []) {
+        // In the vault, or it waits there for the owner (decision 72): then it is seen, whatever they do with it.
+        if w.devs[i].turned_up(o.password) { if w.waits(i, o.password) { w.model.count("waits for the owner") } } else { left.push(o.clone()) }
+    }
     w.model.owed = left
     if w.leaks(i, !ill && !w.net_ill()) is .Some(x) { return "FAULT $x" }
+    // Kept by who saved it until the owner's package has it: Get there finds it as long as it is a member.
+    if w.devs[j].w.s.sharing.ship.is_some() { for x in w.typed { if x.0 == j && !x.3.is_empty() && !w.devs[j].finds_shared(app.quick.query(app.browse.site(x.1) ?? x.1)).contains(x.3) { return "FAULT LOST: ${letter(j)} saved ${flat(x.1)} for ${letter(i)}, and does not find it any more: ${flat(x.3)}" } } }
     let n = w.devs[i].gives().len()
     w.model.count(if n == 0 { "shared nothing" } else if n < w.devs[i].last.len() { "shared some" } else { "shared all" })
     ""
@@ -103,13 +110,8 @@ fn World.share(mut w: World, i: u64) -> str needs { std.sys.Fs, std.os.Libc, std
 
 fn World.net_ill(w: World) -> bool { std.sync.Shared.with_mutex<Net, bool>(w.net, |mut n: Net| -> bool { let away = false; for s in n.seen { if s.away { away = true } }; !(n.ill is .None) || away }) }
 
-/// By the rule of docs/APP-PROTOCOL.md, "The owner taking in a member's saves": one that would change a login which is not shared with them is not taken.
-fn World.not_its(w: World, i: u64, o: Owed) -> bool {
-    let site = o.site.lower()
-    let given = w.devs[i].gives()
-    for f in w.devs[i].facts() {
-        let k = f.login.find("|") ?? { continue }
-        if !o.site.is_empty() && !given.contains(f.id) && site.contains(f.login[..k].lower()) && f.login[k + 1..].trim() == o.user.trim() { return true }
-    }
-    false
-}
+/// Whether it waits for `i` to say yes or no.
+fn World.waits(w: World, i: u64, password: str) -> bool { for p in w.devs[i].w.s.open.contents.pending { if p.password == password { return true } }; false }
+fn World.knows(w: World, j: u64, password: str) -> bool { for x in w.typed { if x.0 == j && x.3 == password { return true } }; false }
+/// How many logins this device keeps for the owner of the shared ones.
+fn Dev.keeps(d: Dev) -> u64 { provide { app.device.Memory(d.files) } { app.member.mine().len() + app.member.queued().len() } }
