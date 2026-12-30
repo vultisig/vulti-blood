@@ -1037,3 +1037,95 @@ test "a parked previous session cannot strand a returned host or a new sync roun
         assert hub.close()
     }
 }
+
+test "guest bounds in-flight work and discards only unclaimed stale sync handles" {
+    provide { std.sys.Host, std.sys.Threads.Live } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 1, per_stream: 16, total: 16, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let node = iroh_node.start(1)
+            let b = iroh_node.app_open()
+            defer iroh_node.app_close(b)
+            let h = iroh_node.app_attach(b, node)
+            let .Some(p) = hub.pump(node) else { assert false; return }
+            let .Some(g) = SyncGuest.open(hub, b, 1, 2, 1, false, 0) else { assert false; return }
+            defer g.close()
+            assert g.update(1, [1u8, 2], 0)
+            assert !g.update(2, [1u8, 1], 0) && !g.update(2, [0u8], 0)
+            let .Some(first) = g.poll(0, false) else { assert false; return }
+            assert g.current(first) && g.tried(1) == "trying" && g.poll(9999, false).is_none()
+            let .Some(second) = g.poll(10_000, false) else { assert false; return }
+            assert !g.current(first) && g.tried(1) == "no answer" && g.tried(2) == "trying"
+            let .Some(late) = node.reserve_incoming(.Sync) else { assert false; return }
+            assert p.register(late) && late.offer_incoming()
+            let old = iroh_node.app_accept(b, h, 1)
+            let foreign = SyncRetries.open(if b == 1 { 2 } else { 1 }, 1, false, 0)
+            assert foreign.update(1, false, [.Device { id: 1 }], 0)
+            let .Some(other) = foreign.poll(0, false) else { assert false; return }
+            assert old != 0 && !g.admit(other, old, 10_000) && p.registered(late)
+            assert !g.admit(first, old, 10_000)
+            assert !p.registered(late) && iroh_node.app_stream(b, old).is_none()
+            let .Some(id) = node.reserve_incoming(.Sync) else { assert false; return }
+            assert p.register(id) && id.offer_incoming() && p.path(id, true)
+            let conn = iroh_node.app_accept(b, h, 1)
+            assert g.admit(second, conn, 10_001) && !g.admit(second, conn, 10_002)
+            let .Some((sid, host, device)) = g.met() else { assert false; return }
+            assert !host && device == 2 && g.met().is_none() && g.way(sid) == "direct"
+            assert g.send(sid, false, 0, [1u8])
+            g.done(sid, .None)
+            g.keep([])
+            assert g.poll(10_003, true).is_none() && !g.flushed(late, 10_003)
+            let .Send { batch } = p.next_work(16, 1_000_000_000) else { assert false; return }
+            assert batch.data.len() == 5 && p.complete(batch, 5)
+            let .Finish { id: ended } = p.next_work(16, 1_000_000_000) else { assert false; return }
+            assert ended == id && g.flushed(ended, 10_004) && !g.flushed(ended, 10_004)
+            assert !p.registered(id) && g.way(sid) == ""
+            let .Some(next) = g.poll(10_004, true) else { assert false; return }
+            assert g.update(2, [1u8], 10_005) && !g.failed(next, 10_005)
+            assert !g.current(next) && g.poll(10_005, false).is_some()
+        }
+        assert hub.close()
+    }
+}
+
+priv fn guest_shutdown(hub: iroh_stream.Hub, node: iroh_node.Node, b: u64, h: u64, p: iroh_node.Pump, mut ids: Vec<iroh_node.Ticket>, stall: bool) -> bool needs { std.sys.Clock, std.sys.Threads, iroh_node.Worker } {
+    let .Some(g) = SyncGuest.open(hub, b, 2, 2, 1, true, 0) else { return false }
+    defer g.close()
+    if !(g.update(1, [1u8, 2], 0) && g.poll(999, false).is_none()) { return false }
+    for i in 0..2 {
+        let .Some(attempt) = g.poll(1000, false) else { return false }
+        let .Some(id) = node.reserve_incoming(.Sync) else { return false }
+        ids.push(id)
+        if !(p.register(id) && id.offer_incoming()) { return false }
+        let conn = iroh_node.app_accept(b, h, 1)
+        if !g.admit(attempt, conn, 1000) { return false }
+        if g.met().is_none() { return false }
+        if i == 0 { g.keep([]) }
+    }
+    g.tick(1000)
+    if stall {
+        g.tick(15_999)
+        if !p.registered(ids[0]) { return false }
+        g.tick(16_000)
+        if p.registered(ids[0]) { return false }
+    }
+    true
+}
+
+test "guest bounds a stalled FIN and joins active and draining sessions on shutdown" {
+    provide { std.sys.Host, std.sys.Threads.Live } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 2, per_stream: 16, total: 32, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            for turn in 0..2 {
+                let node = iroh_node.start(2)
+                let b = iroh_node.app_open()
+                defer iroh_node.app_close(b)
+                let h = iroh_node.app_attach(b, node)
+                let .Some(p) = hub.pump(node) else { assert false; return }
+                let ids: Vec<iroh_node.Ticket> = []
+                assert guest_shutdown(hub, node, b, h, p, mut ids, turn == 0)
+                assert !p.registered(ids[0]) && !p.registered(ids[1]) && node.live()
+            }
+        }
+        assert hub.close()
+    }
+}

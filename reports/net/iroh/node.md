@@ -1959,3 +1959,34 @@ ports and matching sends and receives for each connection. In debug
 the guest sent 2,581 then 2,465 bytes and received 1,436 on each
 connection. In release it sent 2,465 bytes twice and received
 1,435 then 1,436.
+
+## Numbered guest lifecycle
+
+SyncGuest is an optional transport owner in the server package.
+One instance spans the lifetime of its registry. The caller supplies
+numbered targets and the round, handles actual dialing and cancels
+attempts that are no longer current. No address, discovery or app
+provider is installed. The existing SyncRetries policy determines
+when to try each device. SyncSessions owns the frame workers.
+
+One window counts attempts, live streams and departing streams. On
+each turn the owner advances both sets of deadlines, including when
+the window is full. A timed-out dial completion releases a still
+unclaimed sync ticket. A repeated completion cannot close an admitted
+reader and writer. The transport acknowledges FIN by ticket only
+after accepting it for the stream. Without that notification the
+owner allows the 15 seconds used by Road's LEAVE interval, then
+cancels the remaining workers. This is a local drain deadline, with
+no claim of network acknowledgement.
+
+Use checks/net/iroh/stream/run.sh --server. The guest cases exercise
+timeout at a full window, stale and foreign results, duplicate
+admission, queued data before FIN, generation checks, a stuck FIN
+and shutdown with active and retiring workers. The harness compares
+eight guest methods to app.link.Link. It uses a stand-in packet
+endpoint and synthetic stream handles. The separate real source
+check compiles the server graph without starting a connection.
+
+Patched Linux Blood 0.0.25 passed all 25 server cases once in debug
+and once in release, including both new guest cases. The separate
+real server graph passed blood check --all-errors.

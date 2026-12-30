@@ -97,13 +97,14 @@ if [ "$target" = iroh_server ]; then
         for method in "$@"; do
             grep -F "    fn $method(" link | sed 's/^    //;s/;$//' >api
             grep -F "pub fn $owner.$method(" "server/$file.blood" |
-                sed -E "s/^pub fn $owner[.]([a-z]+)[(](mut )?[str]: $owner(, )?/fn \1(/;s/ needs \{.*$//;s/ \{$//" >adapter
+                sed -E "s/^pub fn $owner[.]([a-z]+)[(](mut )?[strg]: $owner(, )?/fn \1(/;s/ needs \{.*$//;s/ \{$//" >adapter
             cmp api adapter
         done
     }
     check_methods Established established send next over way
     check_methods SyncSessions sync_sessions send next over way met done keep
     check_methods SyncRetries retry tried
+    check_methods SyncGuest sync_guest send next over way met done keep tried
     check_methods QrSessions qr_tests send next over way keep
     sed -i 's/"datagram"/"datagram", "server"/' workspace.blood
 fi
