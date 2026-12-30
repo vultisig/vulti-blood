@@ -65,10 +65,11 @@ What ran on 0.0.27 with the mend, on Linux only:
 
 | Check | Result |
 |---|---|
-| Fast tests | 811 of 811 (also 811 of 811 on 0.0.23, where the mend does nothing) |
-| The five memory tests, optimised build | passed in 40 of 40 runs; before the mend 28 of 40 |
-| The walk through the app | 489 passed, 0 failed, with a build that also had the change to the list of jobs, since taken out; not run again without it |
-| `steps.py` (114 steps, 12 secrets) | 0 left, run before the mend; not run again after it |
+| Fast tests | 814 of 814 with main as of 942288ecf; on 0.0.23, where the mend does nothing, 811 of 811 with the earlier main |
+| The five memory tests, optimised build | passed, run twice with the mend, the second time with main as of 942288ecf |
+| The five memory tests, ordinary build | before the mend 28 of 40 runs passed; with it 40 of 40, and 20 of 20 more with main as of 942288ecf |
+| The walk through the app | 489 passed, 0 failed, with main as of 942288ecf |
+| `steps.py` (114 steps, 12 secrets) | 0 left, with main as of 942288ecf |
 
 **What it costs**, release builds, 10,000 logins, medians of 6 runs each, a shared machine: the first step of an unlock 148 ms before and 191 ms after; a cleared search 1.4 and 2.7 ms to the drawing;
 saving a new login 769 and 843 ms until all is done; locking 139 and 152 ms. The second step of an unlock (1,229 and 1,180 ms) and opening a login did not get slower. Nothing else moved by more than 1 ms.
