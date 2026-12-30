@@ -61,5 +61,5 @@ beside "off again"
 # What this test made, by name.
 if [ -n "$BESIDE" ]; then theirs | while read -r f; do rm "$f"; done; rmdir "$L/Vulti/secrets" "$L/Vulti" "$L/Programs/Vulti" "$U/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Vulti" 2>/dev/null
     for b in 'Google\Chrome' 'Microsoft\Edge' Mozilla; do wine reg delete "HKCU\\Software\\$b\\NativeMessagingHosts\\com.vulti.host" /f > /dev/null; done; fi
-rm "$L/$N/slots/a" "$D/mine.txt"; rmdir "$L/$N/slots" "$L/$N" "$D" 2>/dev/null
+rm "$L/$N/slots/a" "$D/mine.txt"; rmdir "$L/$N/slots" "$L/$N" "$D"; find "$D" "$L/$N" 2>/dev/null | head
 echo "$good went well, $bad did not"; [ $bad = 0 ]

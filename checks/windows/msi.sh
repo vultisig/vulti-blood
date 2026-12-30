@@ -5,7 +5,7 @@ set -u; W=${WIN:-/opt/win} old=$(realpath "$1") new=$(realpath "$2") exe=$(realp
 if [ -n "${NATIVE:-}" ]; then wine() { timeout 200 "$@" 2>/dev/null; }; at() { cygpath -w "$1"; }; L=$(cygpath -u "$LOCALAPPDATA"); else wine() { timeout 200 "$W/wine.sh" "$@" 2>/dev/null; }; at() { echo "Z:$1" | tr / '\\'; }; wine wineboot -i > /dev/null; L=$(ls -d "$WINEPREFIX"/drive_c/users/*/AppData/Local | grep -v Public | head -1); fi
 ok() { if "${@:2}"; then good=$((good + 1)); echo "ok   $1"; else bad=$((bad + 1)); echo "FAIL $1"; fi; }; no() { ! "$@"; }
 D="$L/Programs/$N" U=$(dirname "$(dirname "$L")"); menu="$U/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/$N.lnk"
-[ ! -e "$D" ] && [ ! -e "$L/$N" ] || { echo "the app is here already: this test would take it off"; exit 2; }
+[ ! -e "$D" ] && [ ! -e "$L/$N" ] || { find "$D" "$L/$N" 2>/dev/null | head; echo "the app is here already: this test would take it off"; exit 2; }
 msi() { wine msiexec "$1" "$(at "$2")" /qn /norestart; }
 hosts() { local n=0; for b in 'Google\Chrome' 'BraveSoftware\Brave-Browser' 'Microsoft\Edge' Chromium Mozilla; do wine reg query "HKCU\\Software\\$b\\NativeMessagingHosts\\com.vulti.blood.screens.host" /ve > /dev/null && n=$((n + 1)); done; echo $n; }
 files="vulti.exe vulti-native-host.exe vulti-mcp.exe symbols.otf vulti.ico LICENSE.txt NOTICE THIRD-PARTY-NOTICES.md extension/manifest.json"
@@ -23,4 +23,4 @@ ok "the shortcuts are gone" no test -e "$menu"; ok "and the desktop's" no test -
 ok "nothing of it is in the registry" no wine reg query "$K"; ok "the vault's folder stays" test "$(cat "$L/$N/slots/a")" = vault
 ok "the EXE installs now" wine "$exe" /S; ok "and the MSI refuses beside it" no msi /i "$new"; ok "and has changed nothing here either" test -s "$D/uninstall.exe"
 wine "$(at "$D/uninstall.exe")" /S; for _ in 1 2 3 4 5 6 7 8 9 10; do [ -e "$D/vulti.exe" ] && sleep 1; done
-rm "$L/$N/slots/a"; rmdir "$L/$N/slots" "$L/$N" "$D" 2>/dev/null; echo "$good went well, $bad did not"; [ $bad = 0 ]
+rm "$L/$N/slots/a"; rmdir "$L/$N/slots" "$L/$N" "$D"; find "$D" "$L/$N" 2>/dev/null | head; echo "$good went well, $bad did not"; [ $bad = 0 ]
