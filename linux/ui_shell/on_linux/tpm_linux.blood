@@ -1,0 +1,211 @@
+// This device's keys in the computer's TPM 2.0, as the released app makes and uses them (TpmKeys.kt, TpmWire.kt): the same two templates under the same storage
+// key, the same words kept of them, the same commands. It goes through tpm2-tss; this file writes the commands itself (TPM 2.0 Library, Part 3), so that
+// nothing new is linked. checks/linux/tpm.py holds the bytes of both against each other. OFF: keys_linux.blood, `TPM`.
+//
+// What a TPM keeps: the private half never leaves it. What it does not: who asks. The keys have no password, and the person's check is polkit's, in code.
+namespace app.tpm_linux
+
+/// The kernel's own manager of the TPM: what one program loaded goes when it closes the device.
+pub const PATH: str = "/dev/tpmrm0"
+
+pub shareable extern service Device {
+    priv fn open(path: std.ffi.CStr, flags: i32) -> i32 = "open"
+    priv fn read(fd: i32, mut into: [u8]) -> i64 = "read"
+    priv fn write(fd: i32, what: [u8]) -> i64 = "write"
+    priv fn close(fd: i32) -> i32 = "close"
+}
+const READ_AND_WRITE: i32 = 0o2000002       // O_RDWR | O_CLOEXEC
+
+/// Refused: the TPM's own number. Broken: it answered something else than was asked for.
+@derive(Eq, Show) pub enum Fault { None, Gone, Refused { code: u32 }, Broken }
+
+@derive(Copy) pub struct Tpm { priv fd: i32, priv parent: u32 }
+/// `kept`: the public and the private part, each with its length, as the released app keeps them. The private one is under the storage key: of use in this TPM alone.
+pub struct Child { pub kept: Vec<u8>, pub public: Vec<u8>, priv at: u32 = 0 }
+
+const OWNER: u32 = 0x40000001
+const CREATE_PRIMARY: u32 = 0x131
+const CREATE: u32 = 0x153
+const SIGN: u32 = 0x15D
+const LOAD: u32 = 0x157
+const ECDH_ZGEN: u32 = 0x154
+const MOST: u64 = 4096
+
+fn u16(mut b: Vec<u8>, v: u64) { b.push((v >> 8).to_u8()); b.push((v & 255).to_u8()) }
+fn u32(mut b: Vec<u8>, v: u32) { u16(mut b, (v >> 16).to_u64()); u16(mut b, (v & 0xffff).to_u64()) }
+fn sized(mut b: Vec<u8>, what: [u8]) { u16(mut b, what.len()); b.push_bytes(what) }
+
+/// Where one stands in an answer, read from its front. Past its end every number is 0 and every part empty, and `well` is false.
+struct At { at: u64 = 0, well: bool = true }
+fn At.u16(mut r: At, b: [u8]) -> u64 { let n = r.at; if n + 2 > b.len() { r.well = false; return 0 }; r.at = n + 2; (b[n].to_u64() << 8) | b[n + 1].to_u64() }
+fn At.u32(mut r: At, b: [u8]) -> u32 { let high = r.u16(b); ((high << 16) | r.u16(b)).to_u32() }
+fn At.part(mut r: At, b: [u8], n: u64) -> (u64, u64) { let from = r.at; if n > b.len() - from { r.well = false; return (0, 0) }; r.at = from + n; (from, from + n) }
+fn At.sized(mut r: At, b: [u8]) -> (u64, u64) { let n = r.u16(b); r.part(b, n) }
+
+// TPMA_OBJECT: fixedTPM, fixedParent, sensitiveDataOrigin, userWithAuth, noDA; and then what the key is for.
+const STORAGE: u32 = 0x00030472
+const AGREES: u32 = 0x00020472
+const SIGNS: u32 = 0x00040472
+pub enum For { Agreeing, Signing }
+
+/// TPM2B_PUBLIC of a P-256 key with SHA-256 names and no policy. The storage key's is TCG's own, whose point is 64 zero bytes: the same key at each start.
+fn template(what: u32) -> Vec<u8> {
+    let t: Vec<u8> = []
+    u16(mut t, 0x23); u16(mut t, 0x0B); u32(mut t, what); sized(mut t, [])
+    if what == STORAGE { u16(mut t, 6); u16(mut t, 128); u16(mut t, 0x43) } else { u16(mut t, 0x10) }
+    if what == SIGNS { u16(mut t, 0x18); u16(mut t, 0x0B) } else { u16(mut t, 0x10) }
+    u16(mut t, 3); u16(mut t, 0x10)
+    let point: Vec<u8> = std.Vec.zeroed_u8(if what == STORAGE { 32 } else { 0 })
+    sized(mut t, point); sized(mut t, point)
+    let b: Vec<u8> = []
+    sized(mut b, t)
+    b
+}
+
+/// One command to one handle, with the empty password that every key here has. What comes back is the caller's to wipe. A TPM that is busy is asked again, as tpm2-tss does.
+fn Tpm.ask(t: Tpm, code: u32, handle: u32, what: [u8], names: bool) -> Vec<u8> needs { Device, std.sys.Clock } fails { Fault } {
+    let q: Vec<u8> = []
+    u16(mut q, 0x8002); u32(mut q, (10 + 4 + 4 + 9 + what.len()).to_u32()); u32(mut q, code); u32(mut q, handle)
+    u32(mut q, 9); u32(mut q, 0x40000009); u16(mut q, 0); q.push(0); u16(mut q, 0)
+    q.push_bytes(what)
+    defer q.zeroize()
+    for again in 0u64..5 {
+        let a: Vec<u8> = std.Vec.zeroed_u8(MOST)
+        defer a.zeroize()
+        let n = exchange(t.fd, q, mut a)
+        let r = At {}
+        let (tag, all, said) = (r.u16(a[0..n]), r.u32(a[0..n]), r.u32(a[0..n]))
+        if !r.well || all.to_u64() != n { fail .Gone }
+        if said == 0x922 || said == 0x90A || said == 0x908 { std.sys.Clock.sleep(std.time.millis(20i64 << again.to_i64())); continue }
+        if said != 0 { fail .Refused { code: said } }
+        if tag != 0x8002 { fail .Broken }
+        // A command that makes an object names it before the length of the rest.
+        let own = if names { r.u32(a[0..n]) } else { 0 }
+        let long = r.u32(a[0..n]).to_u64()
+        let (from, to) = r.part(a[0..n], long)
+        if !r.well { fail .Broken }
+        let out: Vec<u8> = Vec.with_capacity_u8(4 + to - from)
+        if names { u32(mut out, own) }
+        out.push_bytes(a[from..to])
+        return out
+    }
+    fail .Gone
+}
+fn exchange(fd: i32, q: [u8], mut a: [u8]) -> u64 needs { Device } {
+    if Device.write(fd, q) != q.len().to_i64() { return 0 }
+    let n = 0u64
+    // The device gives an answer whole; its length is in its head.
+    loop {
+        let most = a.len()
+        let got = Device.read(fd, mut a[n..most])
+        if got <= 0 { return 0 }
+        n += got.to_u64()
+        if n >= 6 { let r = At {}; let all = r.u32(a[2..6]).to_u64(); if n >= all { return n } }
+        if n == a.len() { return 0 }
+    }
+}
+
+/// Opens it and has it make the storage key, which takes a TPM up to half a second. None of the computer's own state is changed.
+pub fn open(path: str) -> Tpm needs { Device, std.sys.Clock } fails { Fault } {
+    let fd = provide { std.mem.Arena } { match try std.ffi.CStr.from_str(path) { .Ok(p) => Device.open(p, READ_AND_WRITE), .Err(_) => -1 } }
+    if fd < 0 { fail .Gone }
+    let t = Tpm { fd, parent: 0 }
+    match move try t.ask(CREATE_PRIMARY, OWNER, asked_of(STORAGE), true) {
+        .Ok(a) => { let r = At {}; t.parent = r.u32(a); if !r.well { t.close(); fail .Broken }; t }
+        .Err(e) => { t.close(); fail e }
+    }
+}
+/// What was loaded goes with it.
+pub fn Tpm.close(mut t: Tpm) needs { Device } { if t.fd >= 0 { let _ = Device.close(t.fd); t.fd = -1 } }
+
+/// No password and no data of ours, the template, no words from outside, no state of the computer that the key would be bound to.
+fn asked_of(what: u32) -> Vec<u8> { let b: Vec<u8> = []; u16(mut b, 4); u32(mut b, 0); b.push_bytes(template(what)); u16(mut b, 0); u32(mut b, 0); b }
+
+/// A new key, not loaded.
+pub fn Tpm.make(t: Tpm, what: For) -> Child needs { Device, std.sys.Clock } fails { Fault } {
+    let a = t.ask(CREATE, t.parent, asked_of(match what { .Agreeing => AGREES, .Signing => SIGNS }), false)?
+    let r = At {}
+    let (p0, p1) = r.sized(a)
+    let (q0, q1) = r.sized(a)
+    if !r.well { fail .Broken }
+    let kept: Vec<u8> = []
+    u32(mut kept, (q1 - q0 + 2).to_u32()); sized(mut kept, a[q0..q1]); u32(mut kept, (p1 - p0 + 2).to_u32()); sized(mut kept, a[p0..p1])
+    child(kept)?
+}
+/// From what was kept.
+pub fn child(kept: [u8]) -> Child fails { Fault } {
+    let (end, _) = halves(kept)?
+    Child { kept: kept.to_vec(), public: point_of(kept[4..end])? }
+}
+/// Where the public part ends and where the private one begins, in what was kept: each has its length before it.
+fn halves(kept: [u8]) -> (u64, u64) fails { Fault } {
+    let r = At {}
+    let n = r.u32(kept); let (_, public) = r.part(kept, n.to_u64())
+    let m = r.u32(kept); let (private, _) = r.part(kept, m.to_u64())
+    if !r.well || r.at != kept.len() { fail .Broken }
+    (public, private)
+}
+/// The X9.63 point of a TPM2B_PUBLIC.
+fn point_of(public: [u8]) -> Vec<u8> fails { Fault } {
+    let whole = At {}
+    let (from, to) = whole.sized(public)
+    let inner = public[from..to]; let r = At {}
+    if !whole.well || r.u16(inner) != 0x23 { fail .Broken }
+    let _ = r.u16(inner); let _ = r.u32(inner); let _ = r.sized(inner)
+    if r.u16(inner) != 0x10 { let _ = r.u32(inner) }
+    if r.u16(inner) != 0x10 { let _ = r.u16(inner) }
+    if r.u16(inner) != 3 { fail .Broken }
+    if r.u16(inner) != 0x10 { let _ = r.u16(inner) }
+    let out: Vec<u8> = [4]
+    for _i in 0..2 { let (a, b) = r.sized(inner); let n: [u8; 32] = [0; 32]; if !r.well || !padded(public[from + a..from + b], mut n) { fail .Broken }; out.push_bytes(n) }
+    out
+}
+/// A number of a TPM, which may come without its leading zeros, in 32 bytes.
+fn padded(n: [u8], mut out: [u8]) -> bool {
+    let from = 0u64
+    while n.len() - from > 32 { if n[from] != 0 { return false }; from += 1 }
+    let _ = std.slice.copy_bytes(mut out[32 - (n.len() - from)..32], n[from..n.len()])
+    true
+}
+
+/// Loads it, if this session has not.
+pub fn Tpm.ready(t: Tpm, mut c: Child) needs { Device, std.sys.Clock } fails { Fault } {
+    if c.at != 0 { return }
+    let b: Vec<u8> = []
+    let (public, private) = halves(c.kept)?
+    b.push_bytes(c.kept[private..c.kept.len()]); b.push_bytes(c.kept[4..public])
+    let a = t.ask(LOAD, t.parent, b, true)?
+    let r = At {}
+    c.at = r.u32(a)
+    if !r.well || c.at == 0 { fail .Broken }
+}
+/// After the device was closed.
+pub fn Child.forget(mut c: Child) { c.at = 0 }
+
+/// The x-coordinate of the key times `peer` (X9.63), which the caller has looked at: 32 bytes into `out`.
+pub fn Tpm.agree(t: Tpm, c: Child, peer: [u8], mut out: [u8]) needs { Device, std.sys.Clock } fails { Fault } {
+    if peer.len() != 65 || peer[0] != 4 || out.len() < 32 { fail .Broken }
+    let b: Vec<u8> = []
+    u16(mut b, 68); sized(mut b, peer[1..33]); sized(mut b, peer[33..65])
+    let a = t.ask(ECDH_ZGEN, c.at, b, false)?
+    defer a.zeroize()
+    let r = At {}
+    let point = r.u16(a)
+    let (from, to) = r.sized(a)
+    if !r.well || point + 2 != a.len() || from == to || !padded(a[from..to], mut out[0..32]) { fail .Broken }
+}
+
+/// ECDSA over a SHA-256 digest: r and s, 32 bytes each.
+pub fn Tpm.sign(t: Tpm, c: Child, digest: [u8; 32]) -> [u8; 64] needs { Device, std.sys.Clock } fails { Fault } {
+    let b: Vec<u8> = []
+    // By the key's own scheme; and no ticket, since the key may sign what the TPM did not hash.
+    sized(mut b, digest); u16(mut b, 0x10); u16(mut b, 0x8024); u32(mut b, 0x40000007); u16(mut b, 0)
+    let a = t.ask(SIGN, c.at, b, false)?
+    let r = At {}
+    let kind = r.u16(a); let _ = r.u16(a)
+    let (r0, r1) = r.sized(a)
+    let (s0, s1) = r.sized(a)
+    let out: [u8; 64] = [0; 64]
+    if !r.well || kind != 0x18 || !padded(a[r0..r1], mut out[0..32]) || !padded(a[s0..s1], mut out[32..64]) { fail .Broken }
+    out
+}

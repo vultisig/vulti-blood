@@ -293,6 +293,41 @@ Test vaults only; a scratch copy of the released app under its own id, never the
 vault opens in place 24 of 24, across and back 27 of 27 for 26.6 to 26.9; none of it was run on a device. One
 report per entry.
 
+**29. The 32-bit watch target, three sittings (2026-12-30; after 25, which reads the watch's model).**
+`reports/fork/move-0.0.27/targets.md`, last section, has them written as entries with commands and what to send
+back: (1) a C file clang turns into facts for arm64_32 (sizes, offsets, declarations, from which watchOS
+`os_sync_wait_on_address` exists): 15 minutes, no Blood; (2) build the fork's branch `vulti/targets-watch`, the
+core for `watchos-arm64_32`, `lipo`/`otool`/`nm` and a link; (3) the owner's watch, by the watch session's
+procedure, test vault only, development build, no upload. Do (1) first and commit its output; (2) and (3) when
+the targets session says the branch is ready for them.
+
+**29, the script for it (2026-12-30).** Branch `vulti-wip/watch-phone` has `watch/arm64-32-mac.sh`; page
+`reports/watch/arm64-32.md`. `watch/arm64-32-mac.sh <folder> sdk`: Xcode alone, about a minute, nothing built into
+an app: this IS sitting 1 (whether the wait call is there from watchOS 10.4, the sizes the runtime relies on).
+Then `core`, which needs the `vulti/targets-watch` compiler built on the Mac: sitting 2. Neither was ever tried on
+a Mac: a failure is a result, with its output.
+
+**30. The iPhone's two extensions, seen for the first time (from the extensions session).** They are in the builds of `ios/lab` already (`project.sh` calls `ios/ext/build.sh`), so also in the one on the owner's iPhone; nobody has reported them used. Test vault only.
+Simulator first, without the owner, a clean one with iOS 26.2 or later, trial names: the app with `ios/ext/build.sh sim OUT` copied in (PlugIns and Frameworks, then sign the app). (a) Does it build with 0 errors and no `the SDK has no ...`? Sizes that the script prints. (b) Does the app start? Make a test vault with two logins for one site, one with a 2FA code. (c) Settings, General, AutoFill & Passwords: is it listed, with an icon? Switch it on. (d) Safari, a made-up login page, the key over the keyboard: the panel opens, the site's logins are there, one fills both boxes; search; a code box. (e) A passkey made and used on a test page. (f) A page that asks for a new password: does iOS offer to save, does the form open, and does the app have it after its next unlock? (g) Share, from Safari: Get; New login with Generate; Copy, and after 70 seconds the clipboard is empty. (h) The simulator in German: is the panel in German? English means that the extension could not read the app's words. (i) If a simulator of iOS 17.4 can be had: does the app start, and does a login fill?
+Then on the iPhone, with the owner's yes and hands: c, d, g with Face ID, and once with Face ID cancelled: nothing may be filled.
+Known and not to be reported: a code that needs another device is not fetched by the panel; iOS suggests no passkeys or codes above the keyboard by itself yet.
+Send back: iOS's version, the commit, one line for each letter with what was SEEN (a picture of the panel from the simulator, made-up vault only), any crash log whole, `footprint` of VultiAutoFill with its panel up.
+(Written by the extensions session from the scripts; nothing in it was run. 2026-12-30.)
+
+**31. Which C compiler builds what (2026-12-30; a few minutes; for the pins table).** Report into your next
+report: `xcrun clang --version`, `xcodebuild -version`, and which compiler builds the toolkit's Objective-C and
+the core's C in `ios/ui_shell/build.sh` and `ios/ext/build.sh` (`BLOOD_CC`, `BLOOD_RELEASE_CC`, `BLOOD_LIBLLVM` as set there), with the path and
+SHA-256 of each compiler file really used.
+
+**32. iroh in the iPhone app (2026-12-30).** Branch `vulti-wip/iroh-apple` f8c731cd (never compiled for iOS:
+the first build is the result). Simulator build, trial names; a code from it scanned by the Mac's trial app with
+the simulator's local network left out, so that the link goes by iroh; Settings shows "On trial". Test vaults,
+public relays, one pairing, no repeats. Send back: build output's end, size beside main's, what was seen.
+
+**33. Main moved: 2743efe2 (2026-12-30 18:45 UTC).** As Mac 135: the wakes with a code shown mended, the
+extension's messages in, iroh's fixes, the 0.0.27 password mend. The iPhone's part was never built from it: your
+first build is a result. The slow gate is running; "main is green" follows. Picture alone is NOT on it.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

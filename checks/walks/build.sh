@@ -9,6 +9,8 @@ export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 [ -n "${VB_MADE:-}" ] || "$here/../../blood/ui_app/workspace.sh" "$ws" $([ -n "${AS_IS:-}" ] || ls "$here"/mends/*.patch 2> /dev/null)
 rm -rf "$ws/app/walks"; mkdir "$ws/app/walks"; cp "$here"/walker/*.blood "$ws/app/walks/"
 cd "$ws"
+# The workspace is new each time; what was compiled of it before is kept in a store of our own (blood/ui_app/db.sh).
+db=$("$here/../../blood/ui_app/db.sh" "walks${how:---release}" "$ws"); [ -z "$db" ] || export BLOOD_DB=$db
 case $how in
     --check) blood check app ;;
     --debug) blood build app.walks.main -o "$out" ;;

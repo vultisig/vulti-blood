@@ -76,7 +76,7 @@ pub fn wipe_entry(mut e: vault.entry.Entry) {
     if std.mem.replace(mut e.file, .None) is .Some(f) { let x = f; wipe_file(mut x) }
     e.wipe()
 }
-pub fn wipe_entries(mut all: Vec<vault.entry.Entry>) { for e in mut all { wipe_entry(mut e) }; mac.wire.wipe_all(mut all) }
+pub fn wipe_entries(mut all: Vec<vault.entry.Entry>) { for e in mut all { wipe_entry(mut e) }; mac.wire.wipe_all(mut all); app.given_back.list(mut all) }
 
 pub fn Contents.wipe(mut c: Contents) {
     wipe_entries(mut c.entries)
@@ -87,6 +87,7 @@ pub fn Contents.wipe(mut c: Contents) {
         if std.mem.replace(mut p.title, .None) is .Some(t) { let x = t; std.text.zeroize(mut x) }
     }
     for a in mut c.activity { std.text.zeroize(mut a.site); std.text.zeroize(mut a.name) }
+    app.given_back.list(mut c.pending)
     c = Contents {}
 }
 

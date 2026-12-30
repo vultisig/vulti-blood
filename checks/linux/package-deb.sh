@@ -4,7 +4,7 @@
 set -eu
 pkg=$1 bad=0; export DEBIAN_FRONTEND=noninteractive
 ok() { n=$1; shift; if "$@" >/dev/null 2>&1; then echo "PASS $n"; else echo "FAIL $n"; bad=$((bad + 1)); fi; }
-files="/usr/share/polkit-1/actions/org.vulti.blood.desktop.policy /usr/share/applications/vulti-blood.desktop /usr/share/icons/hicolor/512x512/apps/vulti-blood.png /usr/lib/systemd/user/vulti-blood-remind.service /usr/lib/systemd/user/vulti-blood-remind.timer"
+files="/usr/share/polkit-1/actions/org.vulti.blood.desktop.policy /usr/share/applications/vultiblood.desktop /usr/share/icons/hicolor/512x512/apps/vultiblood.png /usr/lib/systemd/user/vulti-blood-remind.service /usr/lib/systemd/user/vulti-blood-remind.timer"
 all() { for f in $files; do [ -f "$f" ] || return 1; done; }
 none() { for f in $files /opt/vulti-blood; do [ ! -e "$f" ] || return 1; done; }
 shared() { [ "$(stat -c '%a %U %G %F' /var/lib/vulti-blood/shared)" = "1777 root root directory" ]; }

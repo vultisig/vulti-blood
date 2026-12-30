@@ -22,6 +22,8 @@ pub struct Options {
     pub iroh: bool = false,
     /// SECRET: what `iroh_key` gave last. Empty: a new one is made.
     pub iroh_key: str = "",
+    /// True: `identity` and `iroh_key` are not known yet. The local network is there at once; tailcat and iroh begin when `Later.tell` has said them.
+    pub later: bool = false,
     /// For tests: a region instead of a choice by the map, a PEM file instead of the system's roots, no direct paths.
     pub area: str = "",
     pub roots: str = "",
@@ -252,6 +254,28 @@ pub fn Road.open_ringing(move o: Options) -> Road needs { std.sys.Net, std.sys.P
     }
     Road { all, net, runner }
 }
+
+/// For a thread that finds out who this device is (`Options.later`), while the road is another's.
+pub struct Later { priv all: std.sync.Shared<std.sync.Mutex<State>> }
+pub fn Road.later(r: Road) -> Later { Later { all: r.all.share() } }
+/// Empty ones: new ones are made.
+pub fn Later.tell(move l: Later, identity: str, iroh_key: str) needs { std.sys.Net, std.sys.Poll } {
+    let Later { all } = move l
+    all.with_mutex({ mut s =>
+        if s.o.later && !s.closing {
+            std.text.zeroize(mut s.identity)
+            s.identity = std.text.concat(identity, "")
+            std.text.zeroize(mut s.far.key)
+            s.far.key = std.text.concat(iroh_key, "")
+            s.o.later = false
+            // The thread rests until something is due, and what waited for this is due now.
+            s.rouse()
+        }
+    })
+    let_go_of(move all)
+}
+/// It was not found out: the road stays as it is, or ended meanwhile.
+pub fn Later.drop(move l: Later) needs { std.sys.Net, std.sys.Poll } { let Later { all } = move l; let_go_of(move all) }
 
 /// Ends every session: what was sent has a second to leave. Waits for that.
 pub fn Road.close(move r: Road) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
@@ -707,10 +731,10 @@ fn run(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, st
         let (over, want, want_far, (b, node), until, news, bell) = all.with_mutex({ mut s =>
             if s.closing { (true, false, false, (0u64, 0u64), 0u64, false, -1i32) } else {
                 turn(mut s, now)
-                let want = s.want_server
-                s.want_server = false
-                let want_far = s.far.want
-                s.far.want = false
+                let told = !s.o.later
+                let want = s.want_server && told
+                let want_far = s.far.want && told
+                if told { s.want_server = false; s.far.want = false }
                 (false, want, want_far, (s.far.b, s.far.node), rests(s, now, mut fds), std.mem.replace(mut s.news, false), s.o.bell)
             }
         })
@@ -790,6 +814,7 @@ fn let_go_of(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.N
         std.text.zeroize(mut key)
         std.text.zeroize(mut far.key)
         std.text.zeroize(mut far.vn)
+        for a in mut far.kin { std.text.zeroize(mut a) }
         Vec.drain_with(move graces) { move g => { let Grace { pipe, .. } = move g; pipe.close() } }
         std.text.zeroize(mut by)
         Vec.drain_with(move held) { move h => { let Held { pipe, .. } = move h; pipe.close() } }
@@ -826,14 +851,16 @@ fn rests(s: State, now: u64, mut fds: Vec<(i32, bool, bool)>) -> u64 needs { nea
     for x in s.sessions {
         if !x.host && !x.joined && !x.over { busy = true }
         // What is wrong at the relay is asked for; and a code's hosting ends by the clock.
-        if x.waits { t = std.num.min(t, s.heard + 1000) }
+        if x.waits && s.server != 0 { t = std.num.min(t, s.heard + 1000) }
         if x.auto && !x.over { if x.first_by != 0 { t = std.num.min(t, x.first_by) }; if !x.given { t = std.num.min(t, x.began + UNMET) } }
     }
     if s.waited != 0 && now < s.waited + LINGER { t = std.num.min(t, s.waited + LINGER) }
     if s.asked != 0 && !s.late { t = std.num.min(t, s.asked + HOST_WAIT) }
     if s.far.node != 0 { t = std.num.min(t, s.far.looked + far_every(s, now)) }
     for a in [s.announce_at, s.look_at, s.auto.again_at] { if a > now { t = std.num.min(t, a) } }
-    if s.auto.guest {
+    // `reach` does what is due here, and only then.
+    let shows = s.sessions.any({ x => x.waits })
+    if s.auto.can_dial(shows) {
         t = std.num.min(t, s.auto.next_round)
         if s.auto.hurry && s.auto.dials.len() > 0 { t = std.num.min(t, s.auto.hurried + HURRY) }
         for h in s.auto.seen { if h.busy { if h.next < h.at.len() { t = std.num.min(t, h.next_at) } else { busy = true } } else { t = std.num.min(t, h.due) } }

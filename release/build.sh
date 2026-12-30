@@ -21,11 +21,11 @@ case $platform in
     android) vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; sh "$here/android.sh" "$out"; kind=android
         . "$here/tools.sh"; vb_android ;;   # the check reads the manifests back with the pinned aapt2 and bundletool
     extensions)
-        . "$here/tools.sh"; src=$(vb_repo VULTI "$VB_PIN_VULTI_SRC"); mkdir -p "$out/work/src"
-        git -C "$src" archive "$VB_PIN_VULTI_SRC" extension | tar -xf - -C "$out/work/src"
+        mkdir -p "$out/work/src"
+        git -C "$vb_root" archive HEAD:blood/ext browser | tar -xf - -C "$out/work/src"
         VB_NAME=$(vb_name NAME) VB_HOST=$(vb_name HOST) \
             VB_GECKO=$(sed -n 's/^pub const FIREFOX_ID: str = "\(.*\)"$/\1/p' "$vb_root/blood/ui_app/core/extension.blood") VB_EXT_VERSION=$VB_VERSION.$VB_BUILD SOURCE_DATE_EPOCH=$(vb_epoch) \
-            python3 -I "$here/extensions.py" "$out/work/src/extension" "$out"; kind=ext ;;
+            python3 -I "$here/extensions.py" "$out/work/src/browser" "$out"; kind=ext ;;
     wear) vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; notfor=0; sh "$here/wear.sh" "$out" || notfor=$?; [ "$notfor" = 0 ] || [ "$notfor" = 3 ] || exit "$notfor"; kind=wear ;;
     wasm) vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; sh "$here/wasm.sh" "$out"; kind=web ;;
     *) vb_die "no release build for $platform yet" ;;

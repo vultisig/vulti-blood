@@ -25,8 +25,11 @@ What still looks by the clock: 50 ms while a connection is being made or let go;
 | `road.py`, all 22 parts | 172 of 172 |
 | `../iroh/road/run.sh`, the real iroh beside tailcat: `second hasty ways sync_far`; `idle` | 70 of 70; 7 of 7 |
 | `../direct/direct.py` | 33 of 33; the example had not compiled since iroh joined the road |
-| Tests of the app without the slow ones; of `road`; of `nearby_apple` | 795; 6; 12 |
-| Our app with the engine of the released one (v26.9), one run each: iroh alone, both ways, tailcat alone, iroh switched off meanwhile, the local network twice | 16, 14, 16, 13, 15, 13: all |
+| Tests of `road`; of `nearby_apple` | 6; 12 |
+| On b6a51172, which has this change committed: tests of the app without the slow ones | 814 of 814 |
+| The same: our app with the engine of the released one (v26.9), ten runs: iroh alone 16, 14, 16; both ways 16, 14; tailcat alone 16; iroh switched off meanwhile 13; the local network 15, 13; with its port taken 17 | 150 of 150 |
+
+The last two rows stood here before with other numbers. Those runs were of no worth: `blood/ui_app/workspace.sh` takes `blood/net` from the last commit, and the change was not committed yet.
 
 Two faults of the new wait were found by `sync_far` and mended: a sync that came in by tailcat did not wake the thread, and a device that did not answer was dialled again before "no answer" was told.
 

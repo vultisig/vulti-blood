@@ -72,7 +72,7 @@ fn watched(bell: Option<ui_shell.bell.Bell>, folder: str, live_web: bool = false
         // The look is asked before the window opens, so that it does not open light and turn dark.
         let look = linux_shell.portal.Appearance {}
         if move linux_shell.ask.bus(at.buses, .Session) is .Some(b) { let c = move b; look = read_look(mut c, look); c.close() }
-        let _ = Look.set_app_id(std.bytes.of_str(app.host_linux.ENTRY))
+        let _ = Look.set_app_id(std.bytes.of_str(app.host_linux.DESKTOP))
         if !at.res.is_empty() { let _ = Look.set_symbols(std.bytes.of_str("${at.res}/symbols.otf")) }
         let own = if folder.is_empty() { at.own.clone() } else { folder.clone() }
         let heard = std.sync.Shared.new_mutex<Heard>(Heard {})
