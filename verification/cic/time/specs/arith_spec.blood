@@ -1,0 +1,18 @@
+namespace vproof
+
+priv fn checked_post(a: u64, b: u64, ret: Result<u64, std.Overflow>) -> bool {
+    match ret {
+        .Ok(s) => b <= 18446744073709551615 - a && s == a + b
+        .Err(_) => b > 18446744073709551615 - a
+    }
+}
+@derive(Copy)
+@verify.Contract(target: std.u64.checked_add, post: checked_post, total: true)
+priv struct CheckedSpec {}
+
+priv fn sat_post(a: u64, b: u64, ret: u64) -> bool {
+    if b > 18446744073709551615 - a { ret == 18446744073709551615 } else { ret == a + b }
+}
+@derive(Copy)
+@verify.Contract(target: std.u64.saturating_add, post: sat_post, total: true)
+priv struct SaturatingSpec {}

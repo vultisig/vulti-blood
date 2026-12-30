@@ -1,0 +1,20 @@
+blood 0.0.22 (#609f4152, store vintage #97d9c993)
+Vulti b992abfdb19a65f3f753bc42e388cf46d1cef77a plus working tree
+ML-DSA-keyGen-FIPS204/prompt.json: OK
+ML-DSA-sigGen-FIPS204-tr1/prompt.json: OK
+ML-DSA-sigGen-FIPS204/prompt.json: OK
+ML-DSA-sigVer-FIPS204/prompt.json: OK
+ML-KEM-encapDecap-FIPS203-tr1/prompt.json: OK
+ML-KEM-encapDecap-FIPS203/prompt.json: OK
+ML-KEM-keyGen-FIPS203/prompt.json: OK
+ML-DSA-keyGen-FIPS204/expectedResults.json: OK
+ML-DSA-sigGen-FIPS204-tr1/expectedResults.json: OK
+ML-DSA-sigGen-FIPS204/expectedResults.json: OK
+ML-DSA-sigVer-FIPS204/expectedResults.json: OK
+ML-KEM-encapDecap-FIPS203-tr1/expectedResults.json: OK
+ML-KEM-encapDecap-FIPS203/expectedResults.json: OK
+ML-KEM-keyGen-FIPS203/expectedResults.json: OK
+Selected {'dsa_keys': 25, 'signature': 180, 'verdict': 30, 'encap': 50, 'decap': 52, 'dk_check': 20, 'ek_check': 20, 'kem_keys': 25} Unsupported {'preHash': 105, 'externalMu': 105}
+TOTP cases: 432 settings and times, each with 9 ordered participant pairs
+ok: check
+ok listed=0 picked=3 executed=3 passed=3 failed=0 skipped=0 refused=0

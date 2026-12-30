@@ -317,6 +317,8 @@ test "files: an edit changes the label and the notes alone; a delete asks by its
 /// The store takes what `yes` begins, and nothing else.
 layer Only(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move yes: str): app.device.Disk {
     fn changed(_name: str) -> u64 { 0 }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { provide { app.device.Memory(files) } { app.device.Disk.checked_read(name) } }
+    fn checked_remove(name: str) -> Option<bool> { provide { app.device.Memory(files) } { app.device.Disk.checked_remove(name) } }
     fn read(name: str) -> Option<Vec<u8>> { std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get(name) }) }
     fn write(name: str, bytes: [u8]) -> bool {
         if !name.starts_with(yes) { return false }

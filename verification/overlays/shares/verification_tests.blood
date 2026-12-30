@@ -1,0 +1,11 @@
+namespace shares
+
+test "verification participant pair domain" {
+    for i in 0..256u64 {
+        for j in 0..256u64 {
+            let ids: [u8; 2] = [i.to_u8(), j.to_u8()]
+            if i == 0 || j == 0 || i == j { assert (try check_ids(ids)) is .Err(.BadDeviceId) }
+            else { check_ids(ids)? }
+        }
+    }
+}

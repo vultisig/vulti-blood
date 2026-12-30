@@ -1,0 +1,106 @@
+namespace mirror
+
+layer Synthetic(b: u8): sync.vault.shares.Vc {
+    fn entropy(mut buf: [u8]) -> i32 {
+        for i in 0..buf.len() { buf[i] = b }
+        0
+    }
+}
+layer Plain: sync.vault.sites.Psl {
+    fn domain(name: str) -> Option<str> { .Some(name.clone()) }
+}
+
+fn selected(mask: u64) -> Vec<sync.vault.entry.Entry> {
+    let out: Vec<sync.vault.entry.Entry> = []
+    for i: u64 in 0..2 {
+        if mask & (1u64 << i) == 0 { continue }
+        let e = sync.vault.entry.Entry { id: "id$i", host: "host$i.test", username: "user$i", password: "pw$i", created_at: 1, updated_at: 2 }
+        e.password_history.push(sync.vault.entry.PastPassword { password: "old", replaced_at: 2 })
+        e.totp = .Some(sync.vault.entry.Totp { secret: "", piece: 0, issuer: "hidden", account: "hidden", digits: 6, period: 30, algorithm: .Sha1, alone: true, fixed: false })
+        out.push(move e)
+    }
+    out.push(sync.vault.entry.Entry { id: "gone", deleted: true, password: "hidden" })
+    out.push(sync.vault.entry.Entry { id: "file", file: .Some(sync.vault.entry.FileRef { label: "hidden", name: "private", mime: "", size: 1, blob: "b", key: "k", folder: "" }) })
+    out
+}
+
+fn observed(r: sync.Reconciled) -> u64 {
+    if r.dropped != 0 || !r.pending.is_empty() { return 4 }
+    let seen = 0u64
+    for e in r.entries {
+        let bit = if e.id == "id0" && e.password == "pw0" { 1u64 } else if e.id == "id1" && e.password == "pw1" { 2u64 } else { return 4 }
+        if seen & bit != 0 || !e.password_history.is_empty() || e.file.is_some() || e.totp.is_some() { return 4 }
+        seen = seen | bit
+    }
+    seen
+}
+
+fn apply(mut u: sync.vault.UnlockedVault, v: sync.vault.VaultPublic, before: u64, after: u64) -> u64
+    needs { sync.vault.sites.Psl, sync.vault.shares.Vc } fails { sync.Error }
+{
+    let l = sync.VaultLog {}
+    let _ = mirrored(mut u, v, mut l, selected(before), 10)?
+    let first = sync.reconcile_copies(mut u, v, mut l, 15)?
+    defer first.wipe()
+    if observed(first) != before { return 4 }
+    let changed = mirrored(mut u, v, mut l, selected(after), 20)?
+    if changed != (before != after) { return 4 }
+    let b = std.bytes.Bytes.new()
+    l.write_json(mut b)
+    let .Some(fresh) = sync.VaultLog.parse(b.view_of()) else { return 4 }
+    let empty: std.BTreeMap<str,bool> = std.BTreeMap.new()
+    u.trim_opened(empty)
+    let last = sync.reconcile_copies(mut u, v, mut fresh, 25)?
+    defer last.wipe()
+    if observed(last) != after || mirrored(mut u, v, mut fresh, selected(after), 30)? { return 4 }
+    // Recreate removed entries at the same time as deletion. The mirror
+    // must resolve ties and suppress history from the old password.
+    let _ = mirrored(mut u, v, mut fresh, selected(before), 20)?
+    let restored = sync.reconcile_copies(mut u, v, mut fresh, 35)?
+    defer restored.wipe()
+    if observed(restored) != before { return 4 }
+    let _ = mirrored(mut u, v, mut fresh, selected(after), 40)?
+    let final_view = sync.reconcile_copies(mut u, v, mut fresh, 45)?
+    defer final_view.wipe()
+    if observed(final_view) != after { return 4 }
+    after
+}
+
+fn run(o: sync.vault.Opened, g: sync.vault.shares.c384.Public, s: u64, target: u64) -> u64
+    needs { sync.vault.sites.Psl, sync.vault.shares.Vc } fails { sync.vault.Error }
+{
+    let v = o.session.create_decoy(g)?
+    let u = o.session.open_decoy(v)?
+    let result = try { apply(mut u, v, s, target)? } catch { _ => 4u64 }
+    u.release()
+    result
+}
+
+@derive(Copy)
+struct Selection {}
+impl verify.Named<u64> for Selection {
+    fn action_name(_m: Self, a: u64) -> str { "select $a" }
+}
+impl verify.Model<u64,u64> for Selection {
+    fn init(_m: Self, mut out: Vec<u64>) { out.push(0) }
+    fn actions(_m: Self, _s: u64, mut out: Vec<u64>) { for a: u64 in 0..4 { out.push(a) } }
+    fn step(_m: Self, s: u64, a: u64) -> Option<u64> {
+        provide { Synthetic(12), Plain } {
+            let g = try { sync.vault.shares.c384.public(sync.vault.shares.c384.generator())? } catch { _ => { return .Some(4) } }
+            let o = try { sync.vault.VaultPublic.create(g, sync.vault.shares.p256.Scalar.from_u64(7))? } catch { _ => { return .Some(4) } }
+            let result = try { run(o,g,s,a)? } catch { _ => 4u64 }
+            o.release()
+            .Some(result)
+        }
+    }
+    fn check(_m: Self, s: u64, mut bad: Vec<verify.FailureId>) {
+        if s >= 4 { bad.push(verify.FailureId.invariant("decoy selection", verify.FailureKind.Custom("unexpected content after reload"))) }
+    }
+}
+
+test "decoy mirror changes selection, drops private metadata and stabilizes after log reload" {
+    let r = verify.spec<Selection,u64,u64>(Selection {}).try_explore(.{ name: "mirror" })
+    if r.verdict is verify.Proof.Proved { stats: verify.ProofStats.Graph { states, edges, .. } } {
+        assert states == 4 && edges == 16
+    } else { assert false }
+}

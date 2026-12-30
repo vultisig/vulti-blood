@@ -1,0 +1,5 @@
+Package {
+    name: "lifecycle"
+    caps: []
+    deps: [Dep { name: "verify" }, Dep { name: "vault", allow_ffi: true }]
+}

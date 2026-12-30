@@ -1,0 +1,99 @@
+namespace app.slot_lock_tests
+
+test "a refused slot lock never starts a write on either disk layer" {
+    provide { std.sys.Host, std.os.Libc, ui_shell.times.Times.Plain } {
+        let dir = std.r#test.TempDir.with_prefix("slot-lock")?
+        defer dir.close_quiet()
+        let path = dir.path().clone()
+        std.sys.Fs.make_dir_all("$path/slots.lock")?
+        let hits = 0u64
+        provide { app.device.Folder(path.clone()) } { app.device.Disk.alone("slots") { hits += 1 } }
+        provide { app.places.Two(path.clone(), "") } { app.device.Disk.alone("slots") { hits += 1 } }
+        assert hits == 0
+        let ok = "$path/ok"
+        provide { app.device.Folder(ok.clone()) } { app.device.Disk.alone("slots") { hits += 1 } }
+        provide { app.places.Two(ok.clone(), "") } { app.device.Disk.alone("slots") { hits += 1 } }
+        assert hits == 2
+    }
+}
+
+test "worker reports refused slot locks even when nested and accepts the next job" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, ui_shell.times.Times.Plain } {
+        let dir = std.r#test.TempDir.with_prefix("slot-worker")?
+        defer dir.close_quiet()
+        let path = dir.path().clone()
+        std.sys.Fs.make_dir_all("$path/slots.lock")?
+        provide { app.places.Two(path.clone(), "") } {
+            let d = app.patient.Desk.new()
+            let late = app.patient.late()
+            let hits = 0u64
+            scope {
+                let disk = fork { app.patient.serve(d, late) }
+                provide { app.patient.Asked(d, late) } {
+                    d.begins(1, false)
+                    app.device.Disk.alone("slots") { hits += 1 }
+                    app.device.Disk.alone("outer") {
+                        hits += 10
+                        app.device.Disk.alone("slots") { hits += 1 }
+                    }
+                    d.begins(2, false)
+                    app.device.Disk.alone("another") { hits += 100 }
+                }
+                d.close()
+                std.tasks.Task.join_ok(move disk)
+            }
+            d.release()
+            std.sync.Shared.release_mutex<app.patient.Late>(move late)
+            assert hits == 110
+        }
+    }
+}
+
+test "slot I/O distinguishes a missing file, regular bytes and a directory error" {
+    provide { std.sys.Host, std.os.Libc, ui_shell.times.Times.Plain } {
+        let dir = std.r#test.TempDir.with_prefix("slot-results")?
+        defer dir.close_quiet()
+        let path = dir.path().clone()
+        std.sys.Fs.make_dir_all("$path/slots/invalid")?
+        provide { app.places.Two(path.clone(), "") } {
+            assert app.device.Disk.checked_read("slots/missing") == .Some(.None)
+            assert app.device.Disk.checked_remove("slots/missing") == .Some(false)
+            assert app.device.Disk.checked_read("slots/invalid").is_none()
+            assert app.device.Disk.checked_remove("slots/invalid").is_none()
+            assert app.device.Disk.write("slots/ok", [3])
+            assert app.device.Disk.checked_read("slots/ok") == .Some(.Some([3u8]))
+            assert app.device.Disk.checked_remove("slots/ok") == .Some(true)
+            assert app.device.Disk.checked_read("slots/ok") == .Some(.None)
+        }
+    }
+}
+
+fn increment() -> u64 needs { app.device.Disk } {
+    let count = 0u64
+    for _ in 0..15 {
+        app.device.Disk.alone("slots") {
+            let .Some(b) = app.device.Disk.read("slots/count") else { return }
+            if app.device.Disk.write("slots/count", [b[0] + 1]) { count += 1 }
+        }
+    }
+    count
+}
+
+test "two folder implementations serialize updates under one slot sentinel" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, ui_shell.times.Times.Plain } {
+        let dir = std.r#test.TempDir.with_prefix("slot-serialize")?
+        defer dir.close_quiet()
+        let path = dir.path().clone()
+        provide { app.device.Folder(path.clone()) } {
+            assert app.device.Disk.write("slots/count", [0])
+            scope {
+                let x = fork { increment() }
+                let y = fork { provide { app.places.Two(path.clone(), "") } { increment() } }
+                let a = std.tasks.Task.join_ok(move x)
+                let b = std.tasks.Task.join_ok(move y)
+                assert a == 15 && b == 15
+            }
+            assert app.device.Disk.read("slots/count") == .Some([30u8])
+        }
+    }
+}

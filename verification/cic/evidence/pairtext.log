@@ -1,0 +1,48 @@
+K2 direct-lib [pCIC]: 1 target(s), 460 linked fn(s) (admit=905ms select=12ms inspect=721ms link=122ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: BLOOD_SOURCE/tools/verify/kernel-lean/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 1 file(s) (2 goal(s), 0 lemma(s), 0 theorem(s), 0 loop(s))
+fn vproof.is_white_space (def=425, blocks=37, params=1, slots=4)
+  bb0 (b0): Const LoadPlace Binary -> br bb3/bb4
+  bb1 (b1): Const StorePlace -> jump bb36
+  bb2 (b2): Const StorePlace -> jump bb7
+  bb3 (b3): Const LoadPlace Binary -> br bb5/bb6
+  bb4 (b4): -> jump bb2
+  bb5 (b5): Const StorePlace -> jump bb7
+  bb6 (b6): -> jump bb2
+  bb7 (b7): TakeSlot -> br bb8/bb9
+  bb8 (b8): -> jump bb1
+  bb9 (b9): Const LoadPlace Binary -> br bb10/bb11
+  bb10 (b10): -> jump bb1
+  bb11 (b11): Const LoadPlace Binary -> br bb12/bb13
+  bb12 (b12): -> jump bb1
+  bb13 (b13): Const LoadPlace Binary -> br bb14/bb15
+  bb14 (b14): -> jump bb1
+  bb15 (b15): Const LoadPlace Binary -> br bb16/bb17
+  bb16 (b16): -> jump bb1
+  bb17 (b17): Const LoadPlace Binary -> br bb19/bb20
+  bb18 (b18): Const StorePlace -> jump bb23
+  bb19 (b19): Const LoadPlace Binary -> br bb21/bb22
+  bb20 (b20): -> jump bb18
+  bb21 (b21): Const StorePlace -> jump bb23
+  bb22 (b22): -> jump bb18
+  bb23 (b23): TakeSlot -> br bb24/bb25
+  bb24 (b24): -> jump bb1
+  bb25 (b25): Const LoadPlace Binary -> br bb26/bb27
+  bb26 (b26): -> jump bb1
+  bb27 (b27): Const LoadPlace Binary -> br bb28/bb29
+  bb28 (b28): -> jump bb1
+  bb29 (b29): Const LoadPlace Binary -> br bb30/bb31
+  bb30 (b30): -> jump bb1
+  bb31 (b31): Const LoadPlace Binary -> br bb32/bb33
+  bb32 (b32): -> jump bb1
+  bb33 (b33): Const LoadPlace Binary -> br bb34/bb35
+  bb34 (b34): -> jump bb1
+  bb35 (b35): Const StorePlace -> jump bb36
+  bb36 (b36): TakeSlot -> ret
+PROVED vproof.is_white_space [pCIC total]: goals=78/78 paths=78 traps=0 safety=0 steps=285023 taint=public time=11676633us
+BOUNDARY ok=true headlines=79 spec_consts=3 contract_consts=79 axioms=[Classical.choice, Quot.sound, propext] time=9ms
+VC_LOCK root=e3552f9d02f042725f411d0c3c113c64cb6e201803fcd9f51d377c68141a27d4 receipts=78 theorems=0 prove_total=15281ms
+SPEC_LOCK root=782ef65f78b2c179971d62e83c5a1455b1ede2521bf7bd8e07add40781e8bc77 spec_consts=3
+  wrote spec lock -> pairtext.spec.lock
+  wrote .bproof (1483017 B) -> pairtext.bproof

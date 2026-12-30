@@ -19,6 +19,8 @@ pub fn give_up(l: std.sync.Shared<std.sync.Mutex<Late>>, job: u64) { l.with_mute
 
 enum Call {
     Read { name: str }
+    CheckedRead { name: str }
+    CheckedRemove { name: str }
     Write { name: str, bytes: Vec<u8> }
     Soon { name: str, bytes: Vec<u8> }
     Settled { folder: str }
@@ -30,7 +32,7 @@ enum Call {
     Alone { name: str }
     Free
 }
-enum Said { Bytes { b: Option<Vec<u8>> }, Good { yes: bool }, Soon { yes: Option<bool> }, Names { all: Vec<str> }, At { at: u64 }, Held, Done, Never }
+enum Said { Checked { b: Option<Option<Vec<u8>>> }, Removed { result: Option<bool> }, Bytes { b: Option<Vec<u8>> }, Good { yes: bool }, Soon { yes: Option<bool> }, Names { all: Vec<str> }, At { at: u64 }, Held, Done, Never }
 
 /// Between a job's thread and its disk's.
 pub struct Desk { calls: std.sync.Channel<(u64, Call)>, said: std.sync.Channel<(u64, Said)>, state: std.sync.Shared<std.sync.Mutex<State>> }
@@ -90,6 +92,8 @@ fn ask(d: Desk, l: std.sync.Shared<std.sync.Mutex<Late>>, move call: Call) -> Sa
 
 /// A job's disk.
 pub layer Asked(d: view Desk, l: view std.sync.Shared<std.sync.Mutex<Late>>): app.device.Disk needs { app.device.Disk } {
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { if move ask(d, l, .CheckedRead { name: name.clone() }) is .Checked { b } { move b } else { .None } }
+    fn checked_remove(name: str) -> Option<bool> { if move ask(d, l, .CheckedRemove { name: name.clone() }) is .Removed { result } { result } else { .None } }
     fn read(name: str) -> Option<Vec<u8>> { if move ask(d, l, .Read { name: name.clone() }) is .Bytes { b } { move b } else { .None } }
     fn write(name: str, bytes: [u8]) -> bool { if move ask(d, l, .Write { name: name.clone(), bytes: bytes.to_vec() }) is .Good { yes } { yes } else { false } }
     fn soon(name: str, bytes: [u8]) -> Option<bool> { if move ask(d, l, .Soon { name: name.clone(), bytes: bytes.to_vec() }) is .Soon { yes } { yes } else { .Some(false) } }
@@ -100,7 +104,7 @@ pub layer Asked(d: view Desk, l: view std.sync.Shared<std.sync.Mutex<Late>>): ap
     fn one_time(names: [str]) { let _ = ask(d, l, .OneTime { names: names.to_vec() }) }
     fn alone(name: str, f: || -> ()) {
         let held = ask(d, l, .Alone { name: name.clone() }) is .Held
-        f()
+        if may_run(name == "slots", held) { f() }
         // Whatever became of the job: nobody waits for this one.
         if held { let _ = d.calls.try_send((0, .Free)) }
     }
@@ -110,6 +114,9 @@ pub layer Asked(d: view Desk, l: view std.sync.Shared<std.sync.Mutex<Late>>): ap
     fn package(path: str) -> Option<bool> { app.device.Disk.package(path) }
     fn others(a: app.accounts.Ask) -> app.accounts.Told { app.device.Disk.others(a) }
 }
+
+/// Non-slot calls retain their existing best-effort behavior.
+fn may_run(slot: bool, held: bool) -> bool { !slot || held }
 
 /// The disk's thread, until the desk is closed.
 pub fn serve(d: Desk, l: std.sync.Shared<std.sync.Mutex<Late>>) needs { app.device.Disk } { while one(d, l) != .Closed { } }
@@ -123,8 +130,10 @@ fn one(d: Desk, l: std.sync.Shared<std.sync.Mutex<Late>>) -> After needs { app.d
     let (n, call) = move got
     if call is .Alone { name } {
         let end = After.Next
+        let entered = false
         // Nobody holds what a job that is given up asked for.
-        app.device.Disk.alone(name) { if !came(d, l, n, .Held) { loop { end = second(d, l); if end != .Next || d.is_over() { break } } } }
+        app.device.Disk.alone(name) { entered = true; if !came(d, l, n, .Held) { loop { end = second(d, l); if end != .Next || d.is_over() { break } } } }
+        if !entered { let _ = came(d, l, n, .Never) }
         return if end == .Closed { .Closed } else { .Next }
     }
     plain(d, l, n, move call)
@@ -134,7 +143,9 @@ fn second(d: Desk, l: std.sync.Shared<std.sync.Mutex<Late>>) -> After needs { ap
     let (n, call) = move got
     if call is .Alone { name } {
         let end = After.Next
-        app.device.Disk.alone(name) { if !came(d, l, n, .Held) { loop { end = third(d, l); if end != .Next || d.is_over() { break } } } }
+        let entered = false
+        app.device.Disk.alone(name) { entered = true; if !came(d, l, n, .Held) { loop { end = third(d, l); if end != .Next || d.is_over() { break } } } }
+        if !entered { let _ = came(d, l, n, .Never) }
         return if end == .Closed { .Closed } else { .Next }
     }
     plain(d, l, n, move call)
@@ -149,6 +160,8 @@ fn Desk.is_over(d: Desk) -> bool { d.state.with_mutex { mut s => s.over } }
 
 fn plain(d: Desk, l: std.sync.Shared<std.sync.Mutex<Late>>, n: u64, move call: Call) -> After needs { app.device.Disk } {
     let said: Said = match move call {
+        .CheckedRead { name } => .Checked { b: app.device.Disk.checked_read(name) }
+        .CheckedRemove { name } => .Removed { result: app.device.Disk.checked_remove(name) }
         .Read { name } => .Bytes { b: app.device.Disk.read(name) }
         .Write { name, bytes } => .Good { yes: app.device.Disk.write(name, bytes) }
         .Soon { name, bytes } => .Soon { yes: app.device.Disk.soon(name, bytes) }

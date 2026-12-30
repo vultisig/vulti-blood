@@ -1,0 +1,37 @@
+namespace vpnetwork
+
+@derive(Copy)
+struct Alphabet { admit_cr: bool }
+
+impl verify.Named<u64> for Alphabet {
+    fn action_name(_m: Self, _a: u64) -> str { "check host and token byte" }
+}
+
+impl verify.Model<u64, u64> for Alphabet {
+    fn init(_m: Self, mut out: Vec<u64>) { out.push(0) }
+    fn actions(_m: Self, _s: u64, mut out: Vec<u64>) {
+        for b: u64 in 0..256 { out.push(b) }
+    }
+    fn step(m: Self, _s: u64, b: u64) -> Option<u64> {
+        // Visible ASCII minus HTTP separators.
+        let token = b >= 33 && b <= 126 && b != 34 && b != 40 && b != 41 &&
+            b != 44 && b != 47 && !(b >= 58 && b <= 64) &&
+            !(b >= 91 && b <= 93) && b != 123 && b != 125
+        let host = (b >= 45 && b <= 58 && b != 47) || (b >= 65 && b <= 91) ||
+            b == 93 || b == 95 || (b >= 97 && b <= 122)
+        if token_byte(b.to_u8()) != token || (host_byte(b.to_u8()) || (m.admit_cr && b == 13)) != host { return .Some(1) }
+        .Some(0)
+    }
+    fn check(_m: Self, s: u64, mut broken: Vec<verify.FailureId>) {
+        if s != 0 { broken.push(verify.FailureId.invariant("DERP byte", verify.FailureKind.Custom("wrong alphabet"))) }
+    }
+}
+
+test "DERP host and token alphabets over every byte" {
+    let result = verify.spec<Alphabet, u64, u64>(Alphabet { admit_cr: false }).try_explore(.{ name: "alphabet" })
+    if result.verdict is verify.Proof.Proved { stats: verify.ProofStats.Graph { states, edges, .. } } {
+        assert states == 1 && edges == 256
+    } else { assert false }
+    let bad = verify.spec<Alphabet, u64, u64>(Alphabet { admit_cr: true }).try_explore(.{ name: "admit CR" })
+    assert bad.verdict is verify.Proof.Violated { .. }
+}

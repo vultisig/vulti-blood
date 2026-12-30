@@ -1,0 +1,21 @@
+namespace vpcrypto.mlkem
+
+test "ML-KEM centered reduction on every signed 16-bit input" {
+    for i in 0..65536u64 {
+        let a = i.to_i32() - 32768
+        let b = barrett_reduce(a.to_i16()).to_i32()
+        assert b >= -1664 && b <= 1664
+        assert (a - b) % 3329 == 0
+        assert canon(b.to_i16()) == ((a + 33290) % 3329).to_u64()
+    }
+}
+
+test "ML-KEM Montgomery multiplication on every pair of canonical coefficients" {
+    for i in 0..3329u64 {
+        for j in 0..3329u64 {
+            let r = fqmul(i.to_i16(), j.to_i16()).to_i64()
+            assert r > -3329 && r < 3329
+            assert (r * 65536 - (i * j).to_i64()) % 3329 == 0
+        }
+    }
+}

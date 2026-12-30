@@ -1,0 +1,16 @@
+namespace vproof
+priv fn gate_post(slot: bool, held: bool, ret: bool) -> bool {
+    if slot { ret == held } else { ret == true }
+}
+@derive(Copy)
+@verify.Contract(target: may_run, post: gate_post, total: true)
+priv struct Gate {}
+priv fn allowed(active: u64, grant: bool, leave: bool) -> bool {
+    active <= 1 && (grant == false || active == 0)
+}
+priv fn counted(active: u64, grant: bool, leave: bool, ret: u64) -> bool {
+    ret <= 1 && (if leave { ret == 0 } else if grant { ret == 1 } else { ret == active })
+}
+@derive(Copy)
+@verify.Contract(target: occupancy, pre: allowed, post: counted, total: true)
+priv struct Occupancy {}

@@ -1,0 +1,16 @@
+namespace passkey.tests
+
+test "verification WebAuthn client hash framing for registration and assertion" {
+    let p = key()?
+    defer passkey.wipe(mut p)
+    let h: [u8; 256] = [1; 256]
+    for i in 0..257u64 {
+        if i == 32 {
+            let _ = passkey.register(p, h[..i])?
+            let _ = passkey.assert(p, h[..i])?
+        } else {
+            assert (try passkey.register(p, h[..i])) is .Err(.BadPasskey)
+            assert (try passkey.assert(p, h[..i])) is .Err(.BadPasskey)
+        }
+    }
+}

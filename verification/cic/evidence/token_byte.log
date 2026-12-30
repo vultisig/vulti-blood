@@ -1,0 +1,10 @@
+K2 direct-lib [pCIC]: 1 target(s), 460 linked fn(s) (admit=2195ms select=8ms inspect=406ms link=117ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: BLOOD_SOURCE/tools/verify/kernel-lean/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 1 file(s) (2 goal(s), 0 lemma(s), 0 theorem(s), 0 loop(s))
+PROVED vproof.token_byte [pCIC total]: goals=1443/1443 paths=1443 traps=0 safety=0 steps=2315674 taint=public time=50836399us
+BOUNDARY ok=true headlines=1444 spec_consts=3 contract_consts=1444 axioms=[Classical.choice, Quot.sound, propext] time=39ms
+VC_LOCK root=e9577655ef5f09d1d7504997329d3a555f21e585354983b5f20ee1998fb22c52 receipts=1443 theorems=0 prove_total=54388ms
+SPEC_LOCK root=8cf70c911dc79f9891b4506f031e128399886588e529580305fd2638ebf0c7d3 spec_consts=3
+  wrote spec lock -> token_byte.spec.lock
+  wrote .bproof (1995092 B) -> token_byte.bproof

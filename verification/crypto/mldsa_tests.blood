@@ -1,0 +1,14 @@
+namespace vpcrypto.mldsa
+
+test "ML-DSA-65 rounding contracts on every canonical coefficient" {
+    for i in 0..8380417u64 {
+        let a = i.to_i32()
+        let (hi, lo) = power2round(a)
+        assert hi * 8192 + lo == a && lo > -4096 && lo <= 4096
+        let (h, l) = decompose(a)
+        assert h >= 0 && h < 16 && l >= -261888 && l <= 261888
+        assert l != -261888 || h == 0
+        assert (h * 523776 + l - a) % 8380417 == 0
+        assert freeze(a) == a
+    }
+}

@@ -1,0 +1,17 @@
+K2 direct-lib [pCIC]: 9 target(s), 468 linked fn(s) (admit=3763ms select=15ms inspect=815ms link=212ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+PROVED vproof.bits_of [pCIC total]: goals=12/12 paths=7 traps=0 safety=5 steps=108494 taint=public time=1138189us
+PROVED vproof.capital [pCIC total]: goals=5/5 paths=2 traps=0 safety=3 steps=43877 taint=public time=300143us
+PROVED vproof.check_hash [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=14244 taint=public time=85477us
+PROVED vproof.check_id [pCIC total]: goals=6/6 paths=6 traps=0 safety=0 steps=20667 taint=public time=254366us
+PROVED vproof.ident [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=9664 taint=public time=99185us
+PROVED vproof.is_control [pCIC total]: goals=7/7 paths=7 traps=0 safety=0 steps=36029 taint=public time=254513us
+PROVED vproof.Move.uses_new [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=782 taint=public time=3132us
+PROVED vproof.Purpose.from_u8 [pCIC total]: goals=7/7 paths=7 traps=0 safety=0 steps=720 taint=public time=5802us
+PROVED vproof.Purpose.to_u8 [pCIC total]: goals=6/6 paths=6 traps=0 safety=0 steps=1104 taint=public time=3630us
+BOUNDARY ok=true headlines=59 spec_consts=27 contract_consts=59 axioms=[Classical.choice, Quot.sound, propext] time=11ms
+VC_LOCK root=9f409fbc649f9b85a96e2d94811b878a98de934a2445a6c9827f53bec576054d receipts=50 theorems=0 prove_total=10197ms
+SPEC_LOCK root=be761f6efa301bb5f5bc411ecdc3efdb59e9a667f314c7143f0fcbb370f85817 spec_consts=27
+  wrote spec lock -> crypto.spec.lock
+  wrote .bproof (1470604 B) -> crypto.bproof

@@ -1,0 +1,23 @@
+theorem vproof.occupancy.exclusive :
+    (forall active : (forall i : Nat, Nat),
+     forall grant : (forall i : Nat, Bool),
+     forall leave : (forall i : Nat, Bool),
+     forall initial : (Nat.le (active 0) 1),
+     forall mutex : (forall i : Nat, (((grant i) = Bool.false) || ((active i) = 0))),
+     forall step : (forall i : Nat,
+         (Specs.vproof.occupancy.pre (active i) (grant i) (leave i)) ->
+         (Specs.vproof.occupancy.post (active i) (grant i) (leave i) (active (Nat.succ i)))),
+     forall n : Nat, (Nat.le (active n) 1)) := {
+    intro active grant leave initial mutex step n;
+    induction n {
+        zero => exact initial,
+        succ k ih => {
+            have ok : (Specs.vproof.occupancy.pre (active k) (grant k) (leave k)) := {
+                unfold [Specs.vproof.occupancy.pre];
+                split { exact ih; exact (mutex k) }
+            };
+            have tr : (Specs.vproof.occupancy.post (active k) (grant k) (leave k) (active (Nat.succ k))) := { exact (step k ok) };
+            cases tr { intro bound rest => exact bound }
+        }
+    }
+}

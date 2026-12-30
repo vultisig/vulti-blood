@@ -1,0 +1,9 @@
+K2 direct-lib [pCIC]: 1 target(s), 460 linked fn(s) (admit=1581ms select=15ms inspect=1221ms link=315ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: ../tools/verify/kernel-lean/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+PROVED vproof.no_room [pCIC total]: goals=7/7 paths=7 traps=0 safety=0 steps=127723 taint=public time=1173433us
+BOUNDARY ok=true headlines=8 spec_consts=3 contract_consts=8 axioms=[Classical.choice, Quot.sound, propext] time=11ms
+VC_LOCK root=e0b186936e2a1e710eb222579459d75f46a09cb2f1b60357593ba93cf753e494 receipts=7 theorems=0 prove_total=8812ms
+SPEC_LOCK root=2cce266b7698bcbbe8ca16b63bb5af03eb46081dbc0ed49b61cb9dcf886e3a6a spec_consts=3
+  wrote spec lock -> no_room.spec.lock
+  wrote .bproof (1441996 B) -> no_room.bproof

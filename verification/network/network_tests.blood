@@ -1,0 +1,181 @@
+namespace vpnetwork
+
+// A finite history is a set of already processed authenticated numbers 60..67.
+// Each edge rebuilds both implementations, then applies a real operation and
+// compares the representation to an independently calculated set.
+@derive(Copy)
+struct Replay { bypass: bool }
+
+impl verify.Named<u64> for Replay {
+    fn action_name(_m: Self, a: u64) -> str {
+        if a == 8 { "over limit" } else if a == 9 { "new epoch" } else { "deliver" }
+    }
+}
+
+fn consistent(w: Window, r: ReceivedNumbers, seen: u64) -> bool {
+    let top = 0u64
+    let count = 0u64
+    let start = 0u64
+    for i: u64 in 0..8 {
+        if seen & (1u64 << i) != 0 {
+            top = 60 + i
+            if i == 0 || seen & (1u64 << (i - 1)) == 0 { start = top }
+            if seen & (2u64 << i) == 0 {
+                if count >= r.ranges.len() || r.ranges[count].smallest != start || r.ranges[count].largest != top { return false }
+                count += 1
+            }
+        }
+    }
+    if r.floor != 0 || r.ranges.len() != count || w.last != top { return false }
+    if seen == 0 && r.largest.is_some() { return false }
+    if seen != 0 && r.largest != .Some(top) { return false }
+    if w.ring[0] != ((seen & 15) << 60) || w.ring[1] != (seen >> 4) { return false }
+    for i in 2..128u64 { if w.ring[i] != 0 { return false } }
+    true
+}
+
+impl verify.Model<u64, u64> for Replay {
+    fn init(_m: Self, mut out: Vec<u64>) { out.push(0) }
+    fn actions(_m: Self, _s: u64, mut out: Vec<u64>) {
+        for a: u64 in 0..10 { out.push(a) }
+    }
+    fn step(m: Self, s: u64, a: u64) -> Option<u64> {
+        let w = Window.new()
+        let r = ReceivedNumbers { max_delay: std.time.millis(0) }
+        let now = std.time.Instant { ns: 1 }
+        for i: u64 in 0..8 {
+            if s & (1u64 << i) != 0 {
+                if !w.take(60 + i, 68) { return .Some(256) }
+                record_received(mut r, 60 + i, false, now)
+            }
+        }
+        let next = s
+        if a == 9 {
+            w.reset()
+            r = ReceivedNumbers { max_delay: std.time.millis(0) }
+            next = 0
+        } else if a == 8 {
+            if w.take(68, 68) { return .Some(256) }
+        } else {
+            let fresh = s & (1u64 << a) == 0
+            let accepted = w.take(60 + a, 68)
+            if (accepted || m.bypass) != fresh || is_new_number(r, 60 + a) != fresh { return .Some(256) }
+            record_received(mut r, 60 + a, false, now)
+            next = s | (1u64 << a)
+        }
+        if !consistent(w, r, next) { return .Some(256) }
+        .Some(next)
+    }
+    fn check(_m: Self, s: u64, mut broken: Vec<verify.FailureId>) {
+        if s > 255 { broken.push(verify.FailureId.invariant("authenticated packet history", verify.FailureKind.Custom("wrong acceptance or state"))) }
+    }
+}
+
+test "QUIC and WireGuard agree with the seen set across the 64-bit boundary" {
+    let result = verify.spec<Replay, u64, u64>(Replay { bypass: false }).try_explore(.{ name: "delivery" })
+    if result.verdict is verify.Proof.Proved { stats: verify.ProofStats.Graph { states, edges, .. } } {
+        assert states == 256 && edges == 2560
+    } else { assert false }
+}
+
+test "a caller ignoring duplicate rejection is detected" {
+    let result = verify.spec<Replay, u64, u64>(Replay { bypass: true }).try_explore(.{ name: "bypass" })
+    assert result.verdict is verify.Proof.Violated { .. }
+}
+
+test "QUIC forgotten ranges and WireGuard window edge" {
+    let w = Window.new()
+    let r = ReceivedNumbers { max_delay: std.time.millis(0) }
+    for i in 0..130u64 {
+        record_received(mut r, i * 2, false, std.time.Instant { ns: 1 })
+    }
+    assert !is_new_number(r, 0) && !is_new_number(r, 1)
+    forget_received(mut r, 250)
+    for i in 0..251u64 { assert !is_new_number(r, i) }
+    assert is_new_number(r, 251)
+    assert w.take(0, 10000)
+    assert w.take(8192, 10000)
+    assert !w.take(63, 10000)
+    assert w.take(64, 10000)
+    assert !w.take(64, 10000)
+    assert !w.take(8192, 10000)
+}
+
+test "Tailcat server hello admission prefix" {
+    for role in 0..2u64 {
+        for listed in 0..3u64 {
+            for n in 0..71u64 {
+                for ty in 0..4u64 {
+                    for valid in 0..2u64 {
+                        let packet: [u8; 70] = [0; 70]
+                        let _ = std.slice.copy_bytes(mut packet, "meow")
+                        packet[4] = ty.to_u8()
+                        packet[68] = valid.to_u8()
+                        let g = Gate { server: role == 1, welcome: [] }
+                        if listed != 0 { g.welcome.push([listed.to_u8(); 32]) }
+                        gate(mut g, [1; 32], packet[..n])
+                        assert g.reached == (role == 1 && listed != 2 && n >= 69 && ty == 1 && valid == 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+test "iroh relay holds at most 64 packets and expires them per dial interval" {
+    for n in 0..67u64 {
+        for elapsed in [0u64, 2999999999, 3000000000, 3000000001, 6000000000] {
+            let h = Held.new()
+            for i in 0..n { h.put([i.to_u8(); 32], [i.to_u8()]) }
+            h.age(.Some(std.time.Instant { ns: 10 }), std.time.Instant { ns: 10 + elapsed })
+            let packets = h.take()
+            let count = if elapsed < 3000000000 { std.num.min(n, 64) } else { 0 }
+            assert packets.len() == count
+            for i in 0..count {
+                assert packets[i].to[0] == i.to_u8() && packets[i].bytes[0] == i.to_u8()
+            }
+            assert h.take().is_empty()
+        }
+    }
+}
+
+test "TLS all outer type and length pairs at header arrival" {
+    let header: [u8; 5] = [0, 3, 3, 0, 0]
+    for code in 0..256u64 {
+        header[0] = code.to_u8()
+        for n in 0..65536u64 {
+            header[3] = (n >> 8).to_u8()
+            header[4] = (n & 255).to_u8()
+            let parsed = try { record_frame(header)? } catch { e => {
+                if code < 20 || code > 23 || (n == 0 && code != 23) {
+                    assert e.rule == Rule.BadRecord
+                } else {
+                    assert e.rule == Rule.RecordOverflow
+                    assert n > (if code == 23 { 16640u64 } else { 16384u64 })
+                }
+                continue
+            } }
+            assert code >= 20 && code <= 23
+            assert n <= (if code == 23 { 16640u64 } else { 16384u64 })
+            if n == 0 {
+                assert code == 23 && parsed == Frame.Whole { kind: .ApplicationData, len: 0 }
+            } else { assert parsed == .Partial }
+        }
+    }
+}
+
+test "TLS every permitted nonempty length needs its last byte" {
+    let buf: [u8; 16645] = [0; 16645]
+    for code in 20..24u64 {
+        buf[0] = code.to_u8()
+        let end = if code == 23 { 16641u64 } else { 16385u64 }
+        for n in 1..end {
+            buf[3] = (n >> 8).to_u8()
+            buf[4] = (n & 255).to_u8()
+            assert record_frame(buf[..4 + n])? == .Partial
+            if record_frame(buf[..5 + n])? is .Whole { kind, len } {
+                assert kind.code() == buf[0] && len == n
+            } else { assert false }
+        }
+    }
+}

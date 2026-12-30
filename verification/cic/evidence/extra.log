@@ -1,0 +1,10 @@
+K2 direct-lib [pCIC]: 2 target(s), 461 linked fn(s) (admit=5273ms select=67ms inspect=1083ms link=282ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: ../tools/verify/kernel-lean/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+PROVED vproof.is_cosigner [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=22559 taint=public time=361107us
+PROVED vproof.third [pCIC total]: goals=3/3 paths=1 traps=0 safety=2 steps=195449 taint=public time=3878964us
+BOUNDARY ok=true headlines=8 spec_consts=6 contract_consts=8 axioms=[Classical.choice, Quot.sound, propext] time=21ms
+VC_LOCK root=3dabf353c93bdf3754d167e060a1cd13f9b83c67616361f3ad22f4e7bec9fdaa receipts=6 theorems=0 prove_total=16888ms
+SPEC_LOCK root=83bea70a33c94b79f1bcfedc959c8195628e19e0768e01b5c3a7af6b7f78dc0c spec_consts=6
+  wrote spec lock -> extra.spec.lock
+  wrote .bproof (1449187 B) -> extra.bproof

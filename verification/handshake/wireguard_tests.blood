@@ -1,0 +1,58 @@
+namespace wireguard
+
+// One bit for each peer's configured public key and one for the shared key.
+@derive(Copy)
+struct TunnelGate {}
+impl verify.Named<u64> for TunnelGate {
+    fn action_name(_m: Self, a: u64) -> str { "WireGuard peer settings $a" }
+}
+
+fn check_tunnel(a: u64) -> u64 needs { std.sys.Random } fails { BadKey } {
+    let left = Tunnel.new(key(1), std.crypto.x25519_public(key(if a & 1 == 0 { 2 } else { 3 })), key(9))?
+    defer Tunnel.wipe(move left)
+    let right = Tunnel.new(key(2), std.crypto.x25519_public(key(if a & 2 == 0 { 1 } else { 3 })), key(if a & 4 == 0 { 9 } else { 8 }))?
+    defer Tunnel.wipe(move right)
+    let rx: Vec<Vec<u8>> = []
+    let ry: Vec<Vec<u8>> = []
+    let start = put(mut left, packet(88, 1), T0)
+    if start.len() != 1 { return 3 }
+    let answer = take(mut right, start, T0 + 30, mut ry)
+    if right.is_up(T0 + 30) || !ry.is_empty() { return 3 }
+    let first = take(mut left, answer, T0 + 60, mut rx)
+    let _ = take(mut right, first, T0 + 90, mut ry)
+    if a != 0 {
+        if !rx.is_empty() || !ry.is_empty() || left.is_up(T0 + 90) || right.is_up(T0 + 90) { return 3 }
+        return 2
+    }
+    if !left.is_up(T0 + 90) || !right.is_up(T0 + 90) { return 3 }
+    if ry.len() != 1 || !std.bytes.eq(ry[0], packet(88, 1)) { return 3 }
+    let reply = put(mut right, packet(97, 2), T0 + 120)
+    let _ = take(mut left, reply, T0 + 150, mut rx)
+    let _ = take(mut left, reply, T0 + 180, mut rx)
+    if rx.len() != 1 || !std.bytes.eq(rx[0], packet(97, 2)) { return 3 }
+    1
+}
+
+impl verify.Model<u64, u64> for TunnelGate {
+    fn init(_m: Self, mut out: Vec<u64>) { out.push(0) }
+    fn actions(_m: Self, s: u64, mut out: Vec<u64>) {
+        if s == 0 { for a in 0..8u64 { out.push(a) } } else { out.push(8) }
+    }
+    fn step(_m: Self, s: u64, a: u64) -> Option<u64> {
+        if s != 0 { return .Some(0) }
+        let status = provide { std.sys.Random.Fixed } {
+            try { check_tunnel(a)? } catch { _ => 3 }
+        }
+        .Some(status)
+    }
+    fn check(_m: Self, s: u64, mut broken: Vec<verify.FailureId>) {
+        if s == 3 { broken.push(verify.FailureId.invariant("tunnel", verify.FailureKind.Custom("peer binding, traffic or duplicate delivery"))) }
+    }
+}
+
+test "handshake tunnel peer matrix" {
+    let checked = verify.spec<TunnelGate, u64, u64>(TunnelGate {}).try_explore(.{ name: "WireGuard identity" })
+    if checked.verdict is verify.Proof.Proved { stats: verify.ProofStats.Graph { states, edges, .. } } {
+        assert states == 3 && edges == 10
+    } else { assert false }
+}

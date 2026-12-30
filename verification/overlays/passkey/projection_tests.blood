@@ -1,0 +1,13 @@
+namespace passkey
+
+test "verification actual credential length guard agrees with the projected contract" {
+    let p = passkey.entry.Passkey {
+        rp_id: "example.test", credential_id: [], user_handle: [],
+        user_name: "", user_display_name: "", private_key: [], created_at: 0,
+    }
+    for i in 0..2049u64 {
+        if i > 0 && i <= 1023 { check_id(p)? }
+        else { assert (try check_id(p)) is .Err(.BadPasskey) }
+        p.credential_id.push(0)
+    }
+}

@@ -1,0 +1,12 @@
+namespace keys.pbkdf2
+
+test "verification rejected PBKDF2 counters preserve caller storage" {
+    let before: [u8; 32] = [165; 32]
+    let key: [u8; 32] = [165; 32]
+    assert (try derive(b"synthetic", b"salt", 0, mut key)) is .Err(.Iterations)
+    assert key == before
+    for i in 32..256u64 {
+        assert (try stretch(b"synthetic", b"salt", i.to_u8(), mut key)) is .Err(.Iterations)
+        assert key == before
+    }
+}

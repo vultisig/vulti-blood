@@ -1,0 +1,191 @@
+goal vproof.relay_limit.returns {
+    intro n;
+    cases n {
+        mk state began joined allowed heard =>
+            cases state {
+                Joining => intros; auto,
+                Calling => intros; contradiction,
+                Up => intros; contradiction,
+                NoAnswer => intros; contradiction,
+                Failed => intros; contradiction,
+                RelaySilent => intros; contradiction,
+                Rejoining => intros; contradiction
+            }
+    }
+}
+
+goal vproof.relay_limit.returns_1 {
+    intro n;
+    cases n {
+        mk state began joined allowed heard =>
+            cases state {
+                Joining => intros; contradiction,
+                Calling => cases allowed { false => intros; auto, true => intros; contradiction },
+                Up => intros; contradiction,
+                NoAnswer => intros; contradiction,
+                Failed => intros; contradiction,
+                RelaySilent => intros; contradiction,
+                Rejoining => intros; contradiction
+            }
+    }
+}
+
+goal vproof.relay_limit.returns_2 {
+    intro n;
+    cases n {
+        mk state began joined allowed heard =>
+            cases state {
+                Joining => intros; contradiction,
+                Calling => cases allowed { false => intros; contradiction, true => intros; auto },
+                Up => intros; contradiction,
+                NoAnswer => intros; contradiction,
+                Failed => intros; contradiction,
+                RelaySilent => intros; contradiction,
+                Rejoining => intros; contradiction
+            }
+    }
+}
+
+goal vproof.relay_limit.returns_3 {
+    intro n;
+    cases n {
+        mk state began joined allowed heard =>
+            cases state {
+                Joining => intros; contradiction,
+                Calling => intros; contradiction,
+                Up => cases allowed { false => intros; auto, true => intros; contradiction },
+                NoAnswer => intros; contradiction,
+                Failed => intros; contradiction,
+                RelaySilent => intros; contradiction,
+                Rejoining => intros; contradiction
+            }
+    }
+}
+
+goal vproof.relay_limit.returns_4 {
+    intro n;
+    cases n {
+        mk state began joined allowed heard =>
+            cases state {
+                Joining => intros; contradiction,
+                Calling => intros; contradiction,
+                Up => cases allowed { false => intros; contradiction, true => intros; auto },
+                NoAnswer => intros; contradiction,
+                Failed => intros; contradiction,
+                RelaySilent => intros; contradiction,
+                Rejoining => intros; contradiction
+            }
+    }
+}
+
+goal vproof.relay_limit.returns_5 {
+    intro n;
+    cases n {
+        mk state began joined allowed heard =>
+            cases state {
+                Joining => intros; contradiction,
+                Calling => intros; contradiction,
+                Up => intros; contradiction,
+                NoAnswer => cases allowed { false => intros; auto, true => intros; contradiction },
+                Failed => intros; contradiction,
+                RelaySilent => intros; contradiction,
+                Rejoining => intros; contradiction
+            }
+    }
+}
+
+goal vproof.relay_limit.returns_6 {
+    intro n;
+    cases n {
+        mk state began joined allowed heard =>
+            cases state {
+                Joining => intros; contradiction,
+                Calling => intros; contradiction,
+                Up => intros; contradiction,
+                NoAnswer => cases allowed { false => intros; contradiction, true => intros; auto },
+                Failed => intros; contradiction,
+                RelaySilent => intros; contradiction,
+                Rejoining => intros; contradiction
+            }
+    }
+}
+
+goal vproof.relay_limit.returns_7 {
+    intro n;
+    cases n {
+        mk state began joined allowed heard =>
+            cases state {
+                Joining => intros; contradiction,
+                Calling => intros; contradiction,
+                Up => intros; contradiction,
+                NoAnswer => intros; contradiction,
+                Failed => cases allowed { false => intros; auto, true => intros; contradiction },
+                RelaySilent => intros; contradiction,
+                Rejoining => intros; contradiction
+            }
+    }
+}
+
+goal vproof.relay_limit.returns_8 {
+    intro n;
+    cases n {
+        mk state began joined allowed heard =>
+            cases state {
+                Joining => intros; contradiction,
+                Calling => intros; contradiction,
+                Up => intros; contradiction,
+                NoAnswer => intros; contradiction,
+                Failed => cases allowed { false => intros; contradiction, true => intros; auto },
+                RelaySilent => intros; contradiction,
+                Rejoining => intros; contradiction
+            }
+    }
+}
+
+goal vproof.relay_limit.returns_9 {
+    intro n;
+    cases n {
+        mk state began joined allowed heard =>
+            cases state {
+                Joining => intros; contradiction,
+                Calling => intros; contradiction,
+                Up => intros; contradiction,
+                NoAnswer => intros; contradiction,
+                Failed => intros; contradiction,
+                RelaySilent => cases allowed { false => intros; auto, true => intros; contradiction },
+                Rejoining => intros; contradiction
+            }
+    }
+}
+
+goal vproof.relay_limit.returns_10 {
+    intro n;
+    cases n {
+        mk state began joined allowed heard =>
+            cases state {
+                Joining => intros; contradiction,
+                Calling => intros; contradiction,
+                Up => intros; contradiction,
+                NoAnswer => intros; contradiction,
+                Failed => intros; contradiction,
+                RelaySilent => cases allowed { false => intros; contradiction, true => intros; auto },
+                Rejoining => intros; contradiction
+            }
+    }
+}
+
+goal vproof.relay_limit.returns_11 {
+    intro n;
+    cases n {
+        mk state began joined allowed heard =>
+            cases state {
+                Joining => intros; contradiction,
+                Calling => intros; contradiction,
+                Up => intros; contradiction,
+                NoAnswer => intros; contradiction,
+                Failed => intros; contradiction,
+                RelaySilent => intros; contradiction,
+                Rejoining => intros; auto
+            }
+    }
+}

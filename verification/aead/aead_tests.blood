@@ -1,0 +1,95 @@
+namespace vkaead
+
+fn decoded(s: str) -> Vec<u8> {
+    let .Ok(bytes) = try std.enc.hex_decode_vec(s) else { assert false; return [] }
+    bytes
+}
+
+fn filled(out: [u8], value: u8) -> bool {
+    for b in out { if b != value { return false } }
+    true
+}
+
+// The supplied slice includes two extra bytes. Two more lie outside the
+// caller's slice to detect writes beyond its end.
+fn rejected(key: [u8; 32], aad: [u8], frame: [u8], n: u64) -> bool {
+    let buf: [u8; 132] = [165; 132]
+    let result = try xchacha.open(key, aad, frame, mut buf[..n + 2])
+    (result is .Err(.Decrypt)) && filled(buf[..n + 2], 0) && filled(buf[n + 2..], 165)
+}
+
+fn check_row(k: str, iv: str, ad: str, msg: str, packet: str, valid: bool) -> bool {
+    let key: [u8; 32] = [0; 32]
+    let nonce: [u8; 24] = [0; 24]
+    if std.slice.copy_bytes(mut key, decoded(k)) != 32 { return false }
+    if std.slice.copy_bytes(mut nonce, decoded(iv)) != 24 { return false }
+    let aad = decoded(ad)
+    let plain = decoded(msg)
+    let frame = decoded(packet)
+    let n = plain.len()
+    let m = frame.len()
+    if n > 128 || m != n + 40 || !std.bytes.eq(frame[..24], nonce) { return false }
+    if !valid { return rejected(key, aad, frame, n) }
+
+    // Both directions use independent, original inputs. Every capacity
+    // shorter than the expected output must give Room and preserve memory.
+    let out: [u8; 172] = [165; 172]
+    for room in 0..m {
+        let r = try xchacha.seal(key, nonce, aad, plain, mut out[..room])
+        if !(r is .Err(.Room)) || !filled(out, 165) { return false }
+    }
+    let back: [u8; 132] = [165; 132]
+    for room in 0..n {
+        let r = try xchacha.open(key, aad, frame, mut back[..room])
+        if !(r is .Err(.Room)) || !filled(back, 165) { return false }
+    }
+    for extra in 0..3u64 {
+        let sealed: [u8; 172] = [165; 172]
+        let .Ok(wrote) = try xchacha.seal(key, nonce, aad, plain, mut sealed[..m + extra]) else { return false }
+        if wrote != m || !std.bytes.eq(sealed[..m], frame) || !filled(sealed[m..], 165) { return false }
+        let opened: [u8; 132] = [165; 132]
+        let .Ok(read) = try xchacha.open(key, aad, frame, mut opened[..n + extra]) else { return false }
+        if read != n || !std.bytes.eq(opened[..n], plain) || !filled(opened[n..], 165) { return false }
+    }
+
+    // Change one byte at a time using a fixed single-bit difference.
+    for i in 0..32u64 {
+        key[i] = key[i] ^ 1
+        if !rejected(key, aad, frame, n) { return false }
+        key[i] = key[i] ^ 1
+    }
+    for i in 0..m {
+        frame[i] = frame[i] ^ 1
+        if !rejected(key, aad, frame, n) { return false }
+        frame[i] = frame[i] ^ 1
+    }
+    for i in 0..aad.len() {
+        aad[i] = aad[i] ^ 1
+        if !rejected(key, aad, frame, n) { return false }
+        aad[i] = aad[i] ^ 1
+    }
+    aad.push(0)
+    rejected(key, aad, frame, n)
+}
+
+@derive(Copy)
+struct Corpus {}
+impl verify.Named<u64> for Corpus {
+    fn action_name(_m: Self, i: u64) -> str { "Wycheproof row ${i}" }
+}
+impl verify.Model<u64, u64> for Corpus {
+    fn init(_m: Self, mut out: Vec<u64>) { out.push(0) }
+    fn actions(_m: Self, _s: u64, mut out: Vec<u64>) {
+        for i in 0..280u64 { out.push(i) }
+    }
+    fn step(_m: Self, _s: u64, i: u64) -> Option<u64> {
+        if run_case(i) { .Some(0) } else { .Some(i + 1) }
+    }
+    fn check(_m: Self, s: u64, mut broken: Vec<verify.FailureId>) {
+        if s > 0 { broken.push(verify.FailureId.invariant("XChaCha", verify.FailureKind.Custom("row failed"))) }
+    }
+}
+test "complete XChaCha20-Poly1305 corpus and authenticated frame checks" {
+    let graph = verify.spec<Corpus, u64, u64>(Corpus {}).explore(.{ name: "XChaCha" })
+    assert graph.states_len() == 1 && graph.generated_edges() == 280 && graph.is_exhausted()
+}

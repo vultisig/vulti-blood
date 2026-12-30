@@ -1,0 +1,47 @@
+namespace vpcrypto
+
+@derive(Copy)
+struct Framing {}
+
+// Synthetic fixed key and all-zero inputs only. Test output lengths 0..32,
+// input lengths 0..72. A failed check goes to the single error state.
+impl verify.Named<u64> for Framing {
+    fn action_name(_m: Self, _a: u64) -> str { "open" }
+}
+
+impl verify.Model<u64, u64> for Framing {
+    fn init(_m: Self, mut out: Vec<u64>) { out.push(0) }
+    fn actions(_m: Self, _s: u64, mut out: Vec<u64>) {
+        for a in 0..2409u64 { out.push(a) }
+    }
+    fn step(_m: Self, _s: u64, a: u64) -> Option<u64> {
+        let n = a / 33
+        let room = a % 33
+        let key: [u8; 32] = [0; 32]
+        let input: [u8; 72] = [0; 72]
+        let output: [u8; 33] = [165; 33]
+        let expect = if n < 40 { vpcrypto.xchacha.Error.Malformed }
+            else if n > room + 40 { vpcrypto.xchacha.Error.Room }
+            else { vpcrypto.xchacha.Error.Decrypt }
+        let matches = try {
+            let _ = vpcrypto.xchacha.open(key, input[..0], input[..n], mut output[..room])?
+            false
+        } catch { e => e == expect }
+        if !matches { return .Some(1) }
+        for i in 0..33u64 {
+            let wipe = i < room && expect == vpcrypto.xchacha.Error.Decrypt
+            if output[i] != (if wipe { 0u8 } else { 165u8 }) { return .Some(1) }
+        }
+        .Some(0)
+    }
+    fn check(_m: Self, s: u64, mut broken: Vec<verify.FailureId>) {
+        if s != 0 { broken.push(verify.FailureId.invariant("open", verify.FailureKind.Custom("framing"))) }
+    }
+}
+
+test "XChaCha20-Poly1305 malformed frames, short buffers and failed tag wiping" {
+    let r = verify.spec<Framing, u64, u64>(Framing {}).try_explore(.{ name: "framing" })
+    if r.verdict is verify.Proof.Proved { stats: verify.ProofStats.Graph { states, edges, .. } } {
+        assert states == 1 && edges == 2409
+    } else { assert false }
+}

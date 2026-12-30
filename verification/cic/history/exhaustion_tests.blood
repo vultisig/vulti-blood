@@ -1,0 +1,21 @@
+namespace pairing
+
+test "last permitted message advances both counters and exhaustion rejects every retry" {
+    let (m, p) = connect(.Sync, me(1), me(2), .None, .None, 30)?
+    defer m.release()
+    defer p.release()
+    m.send.counter = LAST - 1
+    p.recv.counter = LAST - 1
+    let final_message = m.seal("final")?
+    assert opens(mut p, final_message, "final")
+    assert m.send.counter == LAST && p.recv.counter == LAST
+    for i in 0..3u64 {
+        let result = try m.seal("retry $i")
+        assert result is .Err(.Malformed)
+        assert fails_with(mut p, final_message, .Malformed)
+        assert m.send.counter == LAST && p.recv.counter == LAST
+    }
+    let other = p.seal("reply")?
+    assert opens(mut m, other, "reply")
+    assert p.send.counter == 1 && m.recv.counter == 1
+}

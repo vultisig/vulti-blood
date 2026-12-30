@@ -1,0 +1,8 @@
+namespace app.rng
+pub service Vc { fn next() -> u8; }
+pub layer Order(n: u8): Vc { fn next() -> u8 { n } }
+pub fn fill_bytes(mut b: [u8]) needs { Vc } fails { app.call.Fault } {
+    let n = Vc.next()
+    if n == 255 { fail app.call.Fault { tag: 1, why: "no entropy" } }
+    b[0] = n
+}

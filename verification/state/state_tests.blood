@@ -1,0 +1,226 @@
+namespace vpstate
+
+// A mask denotes the devices already taking part, excluding the recovery ID.
+// Each action prepends a device or the recovery ID to the existing export.
+// Replay and out-of-order additions exercise sorting and duplicate handling.
+@derive(Copy)
+struct Export {}
+
+impl verify.Named<u64> for Export {
+    fn action_name(_m: Self, a: u64) -> str { "add $a" }
+}
+
+impl verify.Model<u64, u64> for Export {
+    fn init(_m: Self, mut out: Vec<u64>) { out.push(0) }
+    fn actions(_m: Self, _s: u64, mut out: Vec<u64>) {
+        for id: u64 in 1..5 { out.push(id) }
+    }
+    fn step(_m: Self, s: u64, id: u64) -> Option<u64> {
+        let input: Vec<u8> = [id.to_u8()]
+        for i: u64 in 0..3 { if (s & (1u64 << i)) != 0 { input.push((i+1).to_u8()) } }
+        input.push(4)
+        let got = emergency.export_members(input)
+        let want = s
+        if id < 4 { want = s | (1u64 << (id-1)) }
+        let index: u64 = 0
+        for i: u64 in 0..3 {
+            if (want & (1u64 << i)) != 0 {
+                if index >= got.len() || got[index] != (i+1).to_u8() { return .Some(8) }
+                index += 1
+            }
+        }
+        if got.len() != index + 1 || got[index] != 4 { return .Some(8) }
+        .Some(want)
+    }
+    fn check(_m: Self, s: u64, mut broken: Vec<verify.FailureId>) {
+        if s > 7 { broken.push(verify.FailureId.invariant("roster", verify.FailureKind.Custom("export"))) }
+    }
+}
+
+test "all three-device roster additions preserve exactly one recovery recipient" {
+    let r = verify.spec<Export, u64, u64>(Export {}).try_explore(.{ name: "export" })
+    if r.verdict is verify.Proof.Proved { stats: verify.ProofStats.Graph { states, edges, .. } } {
+        assert states == 8 && edges == 32
+    } else { assert false }
+}
+
+test "recovery IDs, picture key lengths, and one-device roles" {
+    assert emergency.ONE_DEVICE_MEMBERS == [1, 4, 5]
+    for n: u64 in 0..256 {
+        assert emergency.is_key_id(n.to_u8()) == (n == 4 || n == 5)
+        let b: [u8; 255] = [3; 255]
+        let k = emergency.HiddenKey.from_bytes(b[0..n])
+        match move k { .Some(key) => { key.release(); assert n == 16 }, .None => { assert n != 16 } }
+    }
+}
+
+test "autolock at both time boundaries for every flow and prompt combination" {
+    for flow in [false, true] {
+        for ask in [false, true] {
+            for t: u64 in [0u64, 899999, 900000, 900001, 1499999, 1500000, 1500001, 18446744073709551615] {
+                let expected = !flow && t > 900000 && (!ask || t > 1500000)
+                assert app.autolock.due(t, flow, ask) == expected
+            }
+        }
+    }
+}
+
+test "backup framing respects public and sealed length limits" {
+    for p: u64 in 0..4098 {
+        for n: u64 in [0u64, 63, 64, 65, 268435455, 268435456, 268435457, 18446744073709551615] {
+            let ok = p <= 4096 && n >= 64 && n <= 268435456
+            match try actlog.backup.lengths(p,n) {
+                .Ok((a,b)) => { assert ok && a.to_u64() == p && b.to_u64() == 4+p+n }
+                .Err(e) => { assert !ok && e == actlog.Error.Malformed }
+            }
+        }
+    }
+}
+
+// Synthetic entropy for deterministic fixture creation only.
+layer Synthetic(seed: u8): vault.shares.Vc {
+    fn entropy(mut buf: [u8]) -> i32 {
+        for i in 0..buf.len() { buf[i] = seed }
+        0
+    }
+}
+
+// Insufficient partials must be rejected before any call to interpolation.
+layer Unreachable: vault.Up {
+    fn interpolate(shares: [u8], mut out: [u8]) -> i64 { assert false; -1 }
+}
+
+fn check_codes(u: vault.UnlockedVault) fails { vault.Error } {
+    let e = vault.entry.Entry { id: "test", host: "a.test", username: "A", password: "", created_at: 1, updated_at: 1 }
+    for flags: u64 in 0..8 {
+        e.deleted = (flags & 1) != 0
+        e.totp = .Some(vault.entry.Totp { secret: "MZXW6", issuer: "I", account: "A", digits: 6, period: 30,
+            algorithm: .Sha1, piece: 0, alone: (flags & 2) != 0, fixed: (flags & 4) != 0 })
+        let entries = [e.clone()]
+        for id: u64 in 0..256 {
+            match try u.cosigner_pieces(entries, id.to_u8()) {
+                .Err(err) => { assert (id < 6 || id > 15) && err == vault.Error.BadDeviceId }
+                .Ok(pieces) => {
+                    assert id >= 6 && id <= 15
+                    if flags == 0 {
+                        assert pieces.len() == 1
+                        assert pieces[0].code.piece == id.to_u8()
+                        assert pieces[0].code.issuer == "" && pieces[0].code.account == ""
+                    } else { assert pieces.is_empty() }
+                }
+            }
+        }
+    }
+}
+
+fn check_sessions(o: vault.Opened, v: vault.shares.c384.Public) needs { vault.shares.Vc } fails { vault.Error } {
+    let d = o.session.create_decoy(v)?
+    assert o.session.owns(o.vault) && !o.session.owns(d) && !o.vault.same_keys(d)
+    let other = o.session.open_decoy(d)?
+    assert other.owns(d) && !other.owns(o.vault)
+    other.release()
+    let denied: Option<vault.Error> = try { o.session.open_decoy(o.vault)?.release(); .None } catch { e => .Some(e) }
+    assert denied == .Some(.Decrypt)
+    provide { Unreachable } {
+        let roster = vault.shares.s384.PublicShares { epoch: 0, threshold: 2, group_public: v,
+            verification_shares: vault.shares.s384.Points.new(), cosigners: vault.shares.s384.Points.new() }
+        let err: Option<vault.Error> = try { o.vault.unlock(roster, [], [])?.release(); .None } catch { e => .Some(e) }
+        assert err == .Some(.NotEnoughDevices { need: 2, have: 0 })
+        // Shape-only values. None of these should reach proof evaluation.
+        let part = vault.unlock.u384.PartialUnlock { id: 1, epoch: 0, point: v,
+            proof: vault.unlock.u384.DleqProof { a1: v, a2: v, s: vault.shares.p384.Scalar.one() } }
+        let lone: Option<vault.Error> = try { o.vault.unlock(roster, [part], [])?.release(); .None } catch { e => .Some(e) }
+        assert lone == .Some(.NotEnoughDevices { need: 2, have: 1 })
+        let dup: Option<vault.Error> = try { o.vault.unlock(roster, [part, part], [])?.release(); .None } catch { e => .Some(e) }
+        assert dup == .Some(.BadDeviceId)
+        let stale = part
+        stale.id = 2
+        stale.epoch = 1
+        let epoch: Option<vault.Error> = try { o.vault.unlock(roster, [stale, part], [])?.release(); .None } catch { e => .Some(e) }
+        assert epoch == .Some(.EpochMismatch)
+    }
+    check_codes(o.session)?
+}
+
+test "create, decoy separation, insufficient partials and code distribution" {
+    provide { Synthetic(9) } {
+        let v = vault.shares.c384.public(vault.shares.c384.generator())?
+        let o = vault.VaultPublic.create(v, vault.shares.p256.Scalar.from_u64(7))?
+        let result = try check_sessions(o, v)
+        o.release()
+        assert result is .Ok(_)
+    }
+}
+
+// Toggle each component of the supplied public vault independently.
+// Only a rewrap may change while restoring an otherwise identical vault.
+@derive(Copy)
+struct Restore { point: actlog.backup.Point }
+
+fn fixture(p: actlog.backup.Point, mask: u64) -> actlog.backup.VaultPublic {
+    let q = p
+    if (mask & 4) != 0 { q.b[96] = q.b[96] ^ 1 }
+    actlog.backup.VaultPublic {
+        entry3: if (mask & 1) == 0 { "01" } else { "02" },
+        retire_pq: if (mask & 2) == 0 { "03" } else { "04" },
+        retire_ec: q,
+        wrapped_m: if (mask & 8) == 0 { "05" } else { "06" },
+    }
+}
+impl verify.Named<u64> for Restore {
+    fn action_name(_m: Self, a: u64) -> str { "toggle field $a" }
+}
+impl verify.Model<u64, u64> for Restore {
+    fn init(_m: Self, mut out: Vec<u64>) { out.push(0) }
+    fn actions(_m: Self, _s: u64, mut out: Vec<u64>) {
+        for n: u64 in 0..4 { out.push(n) }
+    }
+    fn step(_m: Self, s: u64, a: u64) -> Option<u64> { .Some(s ^ (1u64 << a)) }
+    fn check(m: Self, s: u64, mut broken: Vec<verify.FailureId>) {
+        let log = actlog.backup.VaultLog { records: std.BTreeMap.new(), retired: std.BTreeMap.new(), batches: std.BTreeMap.new() }
+        let good = try {
+            let h = actlog.backup.header_parts(fixture(m.point, 0), m.point, log, [], false, 17)?
+            let b = actlog.backup.read_header(h.body.view_of(), fixture(m.point, s))?
+            (s == 0 || s == 8) && b.created_at == 17
+        } catch { e => e == actlog.Error.OtherVault && (s & 7) != 0 }
+        if !good { broken.push(verify.FailureId.invariant("restore", verify.FailureKind.Custom("vault identity"))) }
+    }
+}
+
+test "an opened backup header matches entry and both retirement keys across rewraps" {
+    let g = std.enc.hex_decode_vec("03aa87ca22be8b05378eb1c71ef320ad746e1d3b628ba79b9859f741e082542a385502f25dbf55296c3a545e3872760ab7")?
+    let .Some(p) = actlog.backup.Point.of_sec1(g) else { assert false; return }
+    let r = verify.spec<Restore, u64, u64>(Restore { point: p }).try_explore(.{ name: "backup" })
+    if r.verdict is verify.Proof.Proved { stats: verify.ProofStats.Graph { states, edges, .. } } {
+        assert states == 16 && edges == 64
+    } else { assert false }
+}
+
+test "vault names exclude the reserved decoy prefix and respect normalized length" {
+    let name = std.text.with_capacity(72)
+    for n: u64 in 0..67 {
+        match try vaults.normalize_vault_name("  $name  ") {
+            .Ok(x) => {
+                assert n >= 1 && n <= 64
+                assert x == name && vaults.normalize_vault_name(x)? == x
+                assert vaults.split_qr_route(vaults.qr_with_vault("OFFER", x)?)?.name == x
+            }
+            .Err(e) => { assert (n == 0 || n > 64) && e == vaults.cryp.Error.BadVaultName }
+        }
+        assert (try vaults.normalize_vault_name("$name\u{0}decoy")) == .Err(.BadVaultName)
+        name.push("a")
+    }
+    assert vaults.normalize_vault_name("  My  VaULT\t")? == "my vault"
+}
+
+test "threshold participant pairs require nonzero distinct IDs" {
+    for i: u64 in 0..256 {
+        for j: u64 in 0..256 {
+            let ok = i != j && i != 0 && j != 0
+            match try vault.shares.check_ids([i.to_u8(),j.to_u8()]) {
+                .Ok(_) => { assert ok }
+                .Err(e) => { assert !ok && e == vault.shares.Error.BadDeviceId }
+            }
+        }
+    }
+}

@@ -1,0 +1,96 @@
+namespace sync
+
+// Construct representatives independently of delta_for and apply.
+fn representative(s: u64, retired: str) -> VaultLog {
+    if s == 0 { return VaultLog {} }
+    if s == 1 { return t_log(["one"]) }
+    let .Some(log) = VaultLog.parse(retired) else { assert false; return VaultLog {} }
+    move log
+}
+
+fn edge(mut target: VaultLog, peer: VaultLog, v: sync.vault.VaultPublic, proof: VaultLog, old: u64, src: u64, op: u64) {
+    let before = t_json(target)
+    let expected = old
+    match op {
+        0 => {
+            assert target.add("one") == (old != 2)
+            expected = std.num.max(old, 1)
+        },
+        1 => {
+            let d = proof.delta_for(Summary {})
+            try { let _ = target.apply(v, d)? } catch { _ => { assert false } }
+            expected = 2
+        },
+        2 => {
+            let d = Delta {}
+            d.retired.push(Retired { id: record_id("one"), value: "b:absent" })
+            let rejected = try { let _ = target.apply(v, d)?; false } catch { e => e == Error.BadRetirement }
+            assert rejected && before == t_json(target)
+        },
+        _ => {
+            try { let _ = target.merge_from(v, peer)? } catch { _ => { assert false } }
+            expected = std.num.max(old, src)
+        },
+    }
+    assert t_json(target) == t_json(representative(expected, t_json(proof)))
+}
+
+test "verification: concrete replay of every one-record policy edge" {
+    provide { Same(7) } {
+        let o = t_open()?
+        let proof = t_log(["one"])
+        try { proof.retire_all(o.vault, o.session, [record_id("one")])? } catch { _ => { assert false } }
+        let j = t_json(proof)
+        let count: u64 = 0
+        for l: u64 in 0..3 {
+            for r: u64 in 0..3 {
+                for a: u64 in 0..8 {
+                    let x = representative(l, j)
+                    let y = representative(r, j)
+                    if a < 4 { edge(mut x, y, o.vault, proof, l, r, a) }
+                    else { edge(mut y, x, o.vault, proof, r, l, a - 4) }
+                    count = count + 1
+                }
+            }
+        }
+        assert count == 72
+        for s: u64 in 0..3 {
+            let log = representative(s, j)
+            let before = t_json(log)
+            let d = proof.delta_for(Summary {})
+            d.records.push("not hex")
+            let refused = try { let _ = log.apply(o.vault, d)?; false } catch { e => e == MALFORMED }
+            assert refused && before == t_json(log)
+        }
+        o.release()
+    }
+}
+
+test "verification: authorized batch cannot retire its live neighbor, before or after reload" {
+    provide { Same(7) } {
+        let o = t_open()?
+        let a = t_log(["one", "two"])
+        try { a.retire_all(o.vault, o.session, [record_id("one")])? } catch { _ => { assert false } }
+        let b = t_log(["two", "three"])
+        let d = a.delta_for(b.summary())
+        assert d.retired.len() == 1
+        // A second request referring to the same genuine batch, for a different record.
+        let wrong = a.delta_for(b.summary())
+        wrong.retired[0] = Retired { id: record_id("two"), value: d.retired[0].value.clone() }
+        let before = t_json(b)
+        let refused = try { let _ = b.apply(o.vault, wrong)?; false } catch { e => e == Error.BadRetirement }
+        assert refused && t_json(b) == before
+        try {
+            let _ = b.apply(o.vault, d)?
+            let _ = a.merge_from(o.vault, b)?
+        } catch { _ => { assert false } }
+        assert t_json(a) == t_json(b) && b.len() == 2 && b.version() == 3
+        let .Some(c) = VaultLog.parse(t_json(b)) else { assert false; return }
+        c.mend(o.vault)
+        let cached = Delta {}
+        cached.retired.push(Retired { id: record_id("two"), value: d.retired[0].value.clone() })
+        let denied = try { let _ = c.apply(o.vault, cached)?; false } catch { e => e == Error.BadRetirement }
+        assert denied && !c.add("one") && t_json(c) == t_json(a)
+        o.release()
+    }
+}

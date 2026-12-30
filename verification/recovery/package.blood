@@ -1,0 +1,10 @@
+Package {
+    name: "recovery"
+    caps: []
+    deps: [
+        Dep { name: "verify" }
+        Dep { name: "vault", allow_ffi: true }
+        Dep { name: "actlog", allow_ffi: true }
+        Dep { name: "seal", allow_ffi: true }
+    ]
+}

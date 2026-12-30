@@ -1,0 +1,10 @@
+K2 direct-lib [pCIC]: 1 target(s), 460 linked fn(s) (admit=981ms select=13ms inspect=792ms link=128ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 1 file(s) (3 goal(s), 0 lemma(s), 0 theorem(s), 0 loop(s))
+PROVED vproof.Model.looks_on [pCIC total]: goals=4/4 paths=2 traps=0 safety=2 steps=22749 taint=public time=143795us
+BOUNDARY ok=true headlines=5 spec_consts=3 contract_consts=5 axioms=[Classical.choice, Quot.sound, propext] time=9ms
+VC_LOCK root=0a7729056f81418d16c90be1f717c309fc39f0a2f65a99286eb0944d20d6e20a receipts=4 theorems=0 prove_total=4641ms
+SPEC_LOCK root=69f014af4524456a76e0d9d7a6afd705c7537c30066fe3ee127e5c8d4663d643 spec_consts=3
+  wrote spec lock -> expiry.spec.lock
+  wrote .bproof (1438214 B) -> expiry.bproof

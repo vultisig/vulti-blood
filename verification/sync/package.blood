@@ -1,0 +1,5 @@
+Package {
+    name: "pilot"
+    caps: []
+    deps: [Dep { name: "verify" }]
+}

@@ -1,0 +1,27 @@
+namespace unlock.tests
+
+test "verification two of three with all ordered pairs and epoch flags" {
+    let st = start()
+    defer std.sync.Shared.release_mutex<At>(move st)
+    provide { Fixed(12, st) } {
+        let s = dkg()?
+        defer drop_all(move s)
+        let q = s[0].public.clone()
+        let (ch, want) = challenge(q.group_public)?
+        let p: Vec<unlock.u384.PartialUnlock> = []
+        for i in 0..3 { p.push(unlock.u384.partial_unlock(s[i], ch)?) }
+        for i in 0..3 {
+            for j in 0..3 {
+                for flags in 0..4u64 {
+                    let x = p[i]
+                    let y = p[j]
+                    if flags & 1 != 0 { x.epoch = x.epoch ^ 1 }
+                    if flags & 2 != 0 { y.epoch = y.epoch ^ 1 }
+                    if i == j { assert said(q, ch, [x, y]) == "id" }
+                    else if flags != 0 { assert said(q, ch, [x, y]) == "epoch" }
+                    else { assert same(unlock.u384.combine(q, ch, [x, y])?, want) }
+                }
+            }
+        }
+    }
+}

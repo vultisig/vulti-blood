@@ -1,0 +1,18 @@
+namespace vpcrypto.frost.scalar
+
+test "FROST scalar encoding and arithmetic for all pairs of one-byte values" {
+    for i in 0..256u64 {
+        let a = from_u64(i)
+        let b: [u8; 32] = [0; 32]
+        encode(a, mut b)
+        assert b[0] == i.to_u8()
+        for k in 1..32u64 { assert b[k] == 0 }
+        let (ok, c) = from_canonical(b)
+        assert ok == ~0u64 && eq_mask(a, c) == ~0u64
+        for j in 0..256u64 {
+            let x = from_u64(j)
+            assert eq_mask(add(a, x), from_u64(i + j)) == ~0u64
+            assert eq_mask(mul(a, x), from_u64(i * j)) == ~0u64
+        }
+    }
+}

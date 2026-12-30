@@ -1,0 +1,19 @@
+namespace vpcrypto.p256
+
+test "P-256 import, export and comparison of all single-bit words" {
+    for i in 0..256u64 {
+        let a: [u8; 32] = [0; 32]
+        a[BYTES - 1 - i / 8] = (1u64 << (i % 8)).to_u8()
+        let x = limbs_of(a)
+        assert x[i / 64] == 1u64 << (i % 64)
+        let b: [u8; 32] = [0; 32]
+        bytes_of(x, mut b)
+        assert b == a
+        for j in 0..256u64 {
+            let y: [u64; 4] = [0; 4]
+            y[j / 64] = 1u64 << (j % 64)
+            assert (lt(x, y) == 1) == (i < j)
+            assert (eq(x, y) == 1) == (i == j)
+        }
+    }
+}

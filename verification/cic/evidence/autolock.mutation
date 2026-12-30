@@ -1,0 +1,47 @@
+K2 direct-lib [pCIC]: 4 target(s), 463 linked fn(s) (admit=3748ms select=10ms inspect=739ms link=170ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: ../tools/verify/kernel-lean/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+PROVED vproof.aes_schedule_len [pCIC total]: goals=12/12 paths=3 traps=3 safety=6 steps=118943 taint=public time=1225875us
+OPEN vproof.due [pCIC total]: goals=4/6 open=2 taint=public time=239241us
+open goal `vproof.due.returns.0.1` (auto: could not close goal)
+  known:
+    local0 : @Nat
+    local0_hi : (@Nat.le local0 18446744073709551615)
+    local1 : @Bool
+    local2 : @Bool
+    br_bb2_t : (@Eq.{1} @Bool local2 @Bool.true)
+    ok_add_0 : (@Nat.le (@Nat.add 900000 600000) 18446744073709551615)
+    br_bb7_t : (@Eq.{1} @Bool (@Nat.ble (@Nat.add 900000 600000) local0) @Bool.true)
+    br_bb0_t : (@Eq.{1} @Bool local1 @Bool.false)
+    pre : (@Specs.vproof.due.pre local0 @Bool.false @Bool.true)
+    h : (@Eq.{1} @Bool @Bool.true @Bool.true)
+  goal:
+    (@Or (@Not (@Eq.{1} @Bool @Bool.true @Bool.true)) (@Nat.lt 1500000 local0))
+  paste:
+    goal vproof.due.returns {
+      ?
+    }
+open goal `vproof.due.returns_2.0.0.1` (auto: could not close goal)
+  known:
+    local0 : @Nat
+    local0_hi : (@Nat.le local0 18446744073709551615)
+    local1 : @Bool
+    local2 : @Bool
+    br_bb2_f : (@Eq.{1} @Bool local2 @Bool.false)
+    br_bb7_t : (@Eq.{1} @Bool (@Nat.ble 900000 local0) @Bool.true)
+    br_bb0_t : (@Eq.{1} @Bool local1 @Bool.false)
+    pre : (@Specs.vproof.due.pre local0 @Bool.false @Bool.false)
+    h : (@Eq.{1} @Bool @Bool.true @Bool.true)
+  goal:
+    (@Nat.lt 900000 local0)
+  paste:
+    goal vproof.due.returns_2 {
+      ?
+    }
+PROVED vproof.is_key_id [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=30433 taint=public time=259859us
+PROVED vproof.since [pCIC total]: goals=3/3 paths=2 traps=0 safety=1 steps=23745 taint=public time=206521us
+BOUNDARY ok=true headlines=25 spec_consts=12 contract_consts=25 axioms=[Classical.choice, Quot.sound, propext] time=12ms
+VC_LOCK root=9a9bca2a398eeeadcdb1f53866477334c95762e2e52390893f3844823c6c3804 receipts=22 theorems=0 prove_total=8619ms
+SPEC_LOCK root=e7920d3045e6270c55c88e0d479d8468130c392a7d02025a524b964dc6765bcd spec_consts=12
+  spec lock matches ../mini/vulti.spec.lock
+  skipped writing proof bundle (1 failure(s))

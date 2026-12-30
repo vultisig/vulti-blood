@@ -333,7 +333,8 @@ fn put(mut b: std.bytes.Bytes, key: str, value: [u8]) {
 /// The slot's share, when that is the same vault's at a later key change than
 /// `s`'s: `s` is a copy from before it, and must not put the older one back.
 fn newer_in_slot(s: Stored) -> Option<Stored> needs { app.device.Disk } fails { app.call.Fault } {
-    let .Some(blob) = app.device.Disk.read(file_of(s.slot)?) else { return .None }
+    let .Some(found) = app.device.Disk.checked_read(file_of(s.slot)?) else { fail unwritten() }
+    let .Some(blob) = move found else { return .None }
     // As this object left it, or found it: then its share is no later than `s`'s, which only goes up.
     if s.on_disk is .Some(d) { if std.bytes.eq(d.mark, mark_of(blob)) { return .None } }
     let there = load_from(s.slot, blob, s.name, false)?
@@ -556,7 +557,8 @@ pub fn Stored.end_keeping_vault(mut s: Stored) {
 /// Whether it is the one `main/vault.bin` names (`isMain`). A decoy never is.
 pub fn Stored.is_main(s: Stored) -> bool needs { app.device.Disk } fails { app.call.Fault } {
     if s.decoy { return false }
-    app.device.Disk.read(MAIN) == .Some(blob_of_vault(s.vault)?)
+    let .Some(found) = app.device.Disk.checked_read(MAIN) else { fail unwritten() }
+    found == .Some(blob_of_vault(s.vault)?)
 }
 
 /// Delete vault, pressed in the decoy (`deleteEverything`, Storage.swift:791; decision 42): a real vault's slot cannot be found
@@ -587,21 +589,26 @@ pub fn remove_all() needs { app.device.Disk, key_shares.Vc } fails { app.call.Fa
 /// number stays the same. The main vault's files go with the main vault alone. True: it was that one.
 /// In the decoy it is `remove_all`.
 pub fn Stored.remove(s: Stored) -> bool needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let done: Result<bool, app.call.Fault> = .Err(unwritten())
+    app.device.Disk.alone(WRITING) { done = try s.remove_held() }
+    match move done { .Ok(main) => main, .Err(e) => fail move e }
+}
+
+fn Stored.remove_held(s: Stored) -> bool needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let main = s.is_main()?
+    for h in [s.slot, s.decoy_slot] {
+        if h == 0 { continue }
+        let .Some(removed) = app.device.Disk.checked_remove(file_of(h)?) else { fail unwritten() }
+        // No previous slot means no replacement filler.
+        if removed { filler()? }
+    }
     if main {
-        app.device.Disk.remove(MAIN)
-        app.device.Disk.remove(ROSTER)
+        for f in [MAIN, ROSTER] {
+            if app.device.Disk.checked_remove(f).is_none() { fail unwritten() }
+        }
         app.beside.clear()
         let _ = app.device.Disk.write(NO_VAULT, [])
     }
-    for h in [s.slot, s.decoy_slot] {
-        if h == 0 { continue }
-        let file = file_of(h)?
-        // None there: a filler for it would be one more than before.
-        if app.device.Disk.read(file).is_none() { continue }
-        app.device.Disk.remove(file)
-        filler()?
-    }
-    level()
+    if !round([]) { fail unwritten() }
     main
 }

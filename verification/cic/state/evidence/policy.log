@@ -1,0 +1,12 @@
+K2 direct-lib [pCIC]: 4 target(s), 463 linked fn(s) (admit=3080ms select=16ms inspect=632ms link=138ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+PROVED vproof.inked [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=21944 taint=public time=131088us
+PROVED vproof.is_control [pCIC total]: goals=7/7 paths=7 traps=0 safety=0 steps=35490 taint=public time=206810us
+PROVED vproof.is_cosigner [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=22559 taint=public time=140649us
+PROVED vproof.later [pCIC total]: goals=9/9 paths=9 traps=0 safety=0 steps=52622 taint=public time=303635us
+BOUNDARY ok=true headlines=26 spec_consts=12 contract_consts=26 axioms=[Classical.choice, Quot.sound, propext] time=8ms
+VC_LOCK root=3c857b1109347f90bf29609947858f6fd9572940f4aab185c32470775d07fa47 receipts=22 theorems=0 prove_total=6677ms
+SPEC_LOCK root=28649e91848fbf657d47730bcbe8b3fb204297247b6add12a1b7056b89b382ed spec_consts=12
+  wrote spec lock -> policy.spec.lock
+  wrote .bproof (1452849 B) -> policy.bproof

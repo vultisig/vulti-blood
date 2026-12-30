@@ -1,0 +1,97 @@
+namespace kat
+
+fn decoded(s: str) -> Vec<u8> {
+    let .Ok(v) = try std.enc.hex_decode_vec(s) else { assert false; return [] }
+    v
+}
+
+fn kem_keys(d: str, z: str, ek: str, dk: str) -> bool {
+    let e: [u8; 1184] = [0; 1184]
+    let k: [u8; 2400] = [0; 2400]
+    if (try mlkem.keygen_internal(decoded(d), decoded(z), mut e, mut k)) is .Err(_) { return false }
+    std.bytes.eq(e, decoded(ek)) && std.bytes.eq(k, decoded(dk))
+}
+
+fn ek_check(e: str, valid: bool) -> bool { mlkem.check_ek(decoded(e)) == valid }
+fn dk_check(d: str, valid: bool) -> bool { mlkem.check_dk(decoded(d)) == valid }
+
+fn encap(ek: str, m: str, c: str, k: str) -> bool {
+    let ct: [u8; 1088] = [0; 1088]
+    let secret: [u8; 32] = [0; 32]
+    if (try mlkem.encaps(decoded(ek), decoded(m), mut ct, mut secret)) is .Err(_) { return false }
+    std.bytes.eq(ct, decoded(c)) && std.bytes.eq(secret, decoded(k))
+}
+
+fn decap(dk: str, seed: bool, c: str, k: str) -> bool {
+    let key = decoded(dk)
+    if seed {
+        let e: [u8; 1184] = [0; 1184]
+        let expanded = std.Vec.zeroed_u8(2400)
+        if (try mlkem.keygen_internal(key[..32], key[32..64], mut e, mut expanded)) is .Err(_) { return false }
+        key = move expanded
+    }
+    let checked: [u8; 32] = [0; 32]
+    let internal: [u8; 32] = [0; 32]
+    if (try mlkem.decaps(key, decoded(c), mut checked)) is .Err(_) { return false }
+    if (try mlkem.decaps_internal(key, decoded(c), mut internal)) is .Err(_) { return false }
+    std.bytes.eq(checked, decoded(k)) && std.bytes.eq(internal, decoded(k))
+}
+
+fn dsa_keys(seed: str, pk: str, sk: str) -> bool {
+    let p: [u8; 1952] = [0; 1952]
+    let s: [u8; 4032] = [0; 4032]
+    if (try mldsa.keygen_internal(decoded(seed), mut p, mut s)) is .Err(_) { return false }
+    std.bytes.eq(p, decoded(pk)) && std.bytes.eq(s, decoded(sk))
+}
+
+fn signature(sk: str, seed: bool, msg: str, ctx: str, ext: bool, rnd: str, want: str) -> bool {
+    let key = decoded(sk)
+    if seed {
+        let p: [u8; 1952] = [0; 1952]
+        let expanded = std.Vec.zeroed_u8(4032)
+        if (try mldsa.keygen_internal(key, mut p, mut expanded)) is .Err(_) { return false }
+        key = move expanded
+    }
+    let sig: [u8; 3309] = [0; 3309]
+    if ext {
+        if (try mldsa.sign(key, decoded(msg), decoded(ctx), decoded(rnd), mut sig)) is .Err(_) { return false }
+    } else {
+        if (try mldsa.sign_internal(key, decoded(msg), decoded(rnd), mut sig)) is .Err(_) { return false }
+    }
+    std.bytes.eq(sig, decoded(want))
+}
+
+fn verdict(pk: str, msg: str, ctx: str, ext: bool, sig: str, valid: bool) -> bool {
+    let result = if ext { try mldsa.verify(decoded(pk), decoded(msg), decoded(ctx), decoded(sig)) }
+        else { try mldsa.verify_internal(decoded(pk), decoded(msg), decoded(sig)) }
+    match result {
+        .Ok(_) => valid,
+        .Err(e) => !valid && (e == .MalformedHint || e == .ZBound || e == .Mismatch),
+    }
+}
+
+@derive(Copy)
+struct Cases {}
+impl verify.Named<u64> for Cases {
+    fn action_name(_m: Self, i: u64) -> str { label(i) }
+}
+impl verify.Model<u64, u64> for Cases {
+    fn init(_m: Self, mut out: Vec<u64>) { out.push(0) }
+    fn actions(_m: Self, _s: u64, mut out: Vec<u64>) {
+        for i in 0..402u64 { out.push(i) }
+    }
+    fn step(_m: Self, _s: u64, i: u64) -> Option<u64> {
+        if run_case(i) { .Some(0) } else { .Some(i + 1) }
+    }
+    fn check(_m: Self, s: u64, mut broken: Vec<verify.FailureId>) {
+        if s > 0 { broken.push(verify.FailureId.invariant("ACVP", verify.FailureKind.Custom(label(s - 1)))) }
+    }
+}
+
+test "NIST ACVP all applicable ML-KEM-768 and ML-DSA-65 cases" {
+    let sp = verify.spec<Cases, u64, u64>(Cases {})
+    let graph = sp.explore(.{ name: "ACVP" })
+    assert graph.states_len() == 1
+    assert graph.generated_edges() == 402
+    assert graph.is_exhausted()
+}

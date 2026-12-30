@@ -1,0 +1,20 @@
+namespace vproof
+
+priv fn later_post(now: u64, than: u64, ret: u64) -> bool { if than == 18446744073709551615 { ret == than } else { if now > than { ret == now } else { ret == than + 1 } } }
+@derive(Copy)
+@verify.Contract(target: later, post: later_post, total: true)
+priv struct LaterSpec {}
+
+priv fn after_post(t: u64, ret: u64) -> bool {
+    if t >= 18446744073709551614 { ret == 18446744073709551615 } else { ret == t + 2 }
+}
+@derive(Copy)
+@verify.Contract(target: after, post: after_post, total: true)
+priv struct MergeAfterSpec {}
+
+priv fn deadline_post(now: u64, wait: u64, ret: u64) -> bool {
+    if wait > 18446744073709551615 - now { ret == 18446744073709551615 } else { ret == now + wait }
+}
+@derive(Copy)
+@verify.Contract(target: wireguard_after, post: deadline_post, total: true)
+priv struct DeadlineSpec {}

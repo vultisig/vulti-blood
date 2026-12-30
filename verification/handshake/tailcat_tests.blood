@@ -1,0 +1,61 @@
+namespace tailcat.node_tests
+
+// Reuse the in-memory DERP hub. Being answered by a relay differs from
+// establishing a tunnel that can deliver application bytes.
+@derive(Copy)
+struct Admission {}
+impl verify.Named<u64> for Admission {
+    fn action_name(_m: Self, a: u64) -> str { "tailcat settings $a" }
+}
+
+fn accept_path(a: u64) -> u64 needs { std.sys.Random } fails { std.Malformed, std.NotFound, tailcat.Error } {
+    let expected = a % 2 == 0
+    let h = hub(0)
+    let (s, c) = two(mut h, if expected { PSK } else { [0x23; 32] })?
+    defer s.close()
+    defer c.close()
+    if a >= 2 { s.allow([5; 32]) }
+    if a >= 4 { s.allow(c.public_key()) }
+    let echo: Vec<tcp6.Id> = []
+    run(mut h, mut s, mut c, 3000, mut echo)?
+    if a == 2 || a == 3 {
+        if c.state() is .Calling && s.peer_count() == 0 && echo.is_empty() { return 1 }
+        return 4
+    }
+    if !(c.state() is .Up) || s.peer_count() != 1 { return 4 }
+    let .Some(x) = c.connect(tailcat.QR_PORT, h.now) else { return 4 }
+    run(mut h, mut s, mut c, 1500, mut echo)?
+    if !expected {
+        if c.connection(x) is .Connecting && echo.is_empty() && c.readable(x) == 0 { return 2 }
+        return 4
+    }
+    let plain: [u8] = "synthetic"
+    if echo.len() != 1 || c.write(x, plain) != plain.len() { return 4 }
+    run(mut h, mut s, mut c, 500, mut echo)?
+    let back = std.bytes.Bytes.new()
+    let _ = c.read(x, mut back, 128)
+    if std.bytes.eq(back, plain) { 3 } else { 4 }
+}
+impl verify.Model<u64, u64> for Admission {
+    fn init(_m: Self, mut out: Vec<u64>) { out.push(0) }
+    fn actions(_m: Self, s: u64, mut out: Vec<u64>) {
+        if s == 0 { for a in 0..6u64 { out.push(a) } } else { out.push(6) }
+    }
+    fn step(_m: Self, s: u64, a: u64) -> Option<u64> {
+        if s != 0 { return .Some(0) }
+        let status = provide { std.sys.Random.Fixed } {
+            try { accept_path(a)? } catch { _ => 4 }
+        }
+        .Some(status)
+    }
+    fn check(_m: Self, s: u64, mut broken: Vec<verify.FailureId>) {
+        if s == 4 { broken.push(verify.FailureId.invariant("tailcat", verify.FailureKind.Custom("allowlist, tunnel or echo"))) }
+    }
+}
+
+test "handshake tailcat allowlist and tunnel matrix" {
+    let checked = verify.spec<Admission, u64, u64>(Admission {}).try_explore(.{ name: "Tailcat identity" })
+    if checked.verdict is verify.Proof.Proved { stats: verify.ProofStats.Graph { states, edges, .. } } {
+        assert states == 4 && edges == 9
+    } else { assert false }
+}

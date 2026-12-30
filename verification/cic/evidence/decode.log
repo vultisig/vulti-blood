@@ -1,0 +1,12 @@
+K2 direct-lib [pCIC]: 1 target(s), 460 linked fn(s) (admit=873ms select=13ms inspect=825ms link=122ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: BLOOD_SOURCE/tools/verify/kernel-lean/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 1 file(s) (1 goal(s), 0 lemma(s), 0 theorem(s), 0 loop(s))
+fn vproof.decompress (def=282, blocks=1, params=2, slots=2)
+  bb0 (b0): Const LoadPlace Binary Const Const LoadPlace Binary Binary Binary LoadPlace Binary -> ret
+PROVED vproof.decompress [pCIC total]: goals=1/1 paths=1 traps=0 safety=0 steps=65319 taint=public time=737551us
+BOUNDARY ok=true headlines=2 spec_consts=3 contract_consts=2 axioms=[Classical.choice, Quot.sound, propext] time=7ms
+VC_LOCK root=e147cf3083964227c09285ee58d70b484e39087e8877cd5e5758db4e5633c846 receipts=1 theorems=0 prove_total=4604ms
+SPEC_LOCK root=4e1c464deb886b84d0b5c081d8e5be12140e19009e44daa180ed6320805345fd spec_consts=3
+  wrote spec lock -> decode.spec.lock
+  wrote .bproof (1452637 B) -> decode.bproof

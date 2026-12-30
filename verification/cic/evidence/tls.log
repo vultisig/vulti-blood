@@ -1,0 +1,12 @@
+K2 direct-lib [pCIC]: 2 target(s), 461 linked fn(s) (admit=6273ms select=30ms inspect=1205ms link=200ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: ../tools/verify/kernel-lean/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 1 file(s) (1 goal(s), 0 lemma(s), 1 theorem(s), 0 loop(s))
+PROVED tls.RecordKind.from_code [pCIC total]: goals=5/5 paths=5 traps=0 safety=0 steps=491 taint=public time=7109us
+PROVED tls.sealed_len [pCIC total]: goals=11/11 paths=2 traps=0 safety=9 steps=234648 taint=public time=3827162us
+THEOREM tls.sealed_len.satisfiable: steps=4019 axioms=3
+BOUNDARY ok=true headlines=19 spec_consts=6 contract_consts=19 axioms=[Classical.choice, Quot.sound, propext] time=13ms
+VC_LOCK root=9a5f0f65ed136ee66f96b5a58e156ed240ad1f10623c3874bd0297403442dbeb receipts=17 theorems=1 prove_total=17703ms
+SPEC_LOCK root=2af582c81c70bffd7cd8fc313cede8e850940ad67d5be27a5e20e3f65f02082a spec_consts=6
+  wrote spec lock -> tls.spec.lock
+  wrote .bproof (1456802 B) -> tls.bproof

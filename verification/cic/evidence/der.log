@@ -1,0 +1,25 @@
+K2 direct-lib [pCIC]: 12 target(s), 471 linked fn(s) (admit=51082ms select=139ms inspect=2829ms link=320ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: BLOOD_SOURCE/tools/verify/kernel-lean/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 2 file(s) (3 goal(s), 0 lemma(s), 4 theorem(s), 0 loop(s))
+PROVED tls.der_bool [pCIC total]: goals=7/7 paths=5 traps=0 safety=1 steps=78233 taint=public time=996282us
+PROVED tls.der_context [pCIC total]: goals=3/3 paths=2 traps=1 safety=0 steps=18068 taint=public time=212136us
+PROVED tls.der_item_in [pCIC total]: goals=5/5 paths=3 traps=0 safety=1 steps=34589 taint=public time=370376us
+PROVED tls.der_item_shape_ok [pCIC total]: goals=9/9 paths=5 traps=0 safety=4 steps=128337 taint=public time=1446633us
+PROVED tls.der_null [pCIC total]: goals=4/4 paths=3 traps=0 safety=0 steps=26613 taint=public time=352135us
+PROVED tls.DerReader.done [pCIC total]: goals=1/1 paths=1 traps=0 safety=0 steps=5480 taint=public time=51572us
+PROVED tls.DerReader.enter [pCIC total]: goals=17/17 paths=12 traps=0 safety=1 steps=181823 taint=public time=2334788us
+PROVED tls.DerReader.finish [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=19683 taint=public time=319862us
+PROVED tls.DerReader.new [pCIC total]: goals=2/2 paths=1 traps=1 safety=0 steps=6024 taint=public time=62924us
+PROVED tls.DerReader.over [pCIC total]: goals=11/11 paths=7 traps=0 safety=4 steps=77809 taint=public time=1151088us
+PROVED tls.DerReader.peek [pCIC total]: goals=4/4 paths=3 traps=0 safety=1 steps=45997 taint=public time=657503us
+PROVED tls.der_universal_ok [pCIC total]: goals=9/9 paths=9 traps=0 safety=0 steps=178493 taint=public time=14125403us
+THEOREM tls.der_context.satisfiable: steps=2558 axioms=3
+THEOREM tls.der_bool.satisfiable: steps=11063 axioms=3
+THEOREM tls.der_bool.x690_roundtrip: steps=7236 axioms=3
+MODULAR_CLOSURE ok (5 callee edge(s), all proved in this run)
+BOUNDARY ok=true headlines=89 spec_consts=38 contract_consts=89 axioms=[Classical.choice, Quot.sound, propext] time=17ms
+VC_LOCK root=94f61ed65f1c9423db402fed0a78e818d2a2793958c8d81a42bebce72d4a3069 receipts=77 theorems=3 prove_total=32757ms
+SPEC_LOCK root=5bff171b86ead1142d54434f914c67beacded7f9cd9dd3702cb3eb673f79b1bd spec_consts=38
+  wrote spec lock -> der.spec.lock
+  wrote .bproof (1573373 B) -> der.bproof

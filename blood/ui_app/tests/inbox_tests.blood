@@ -13,6 +13,8 @@ fn ending(end: str) -> Vec<str> needs { app.device.Disk } { let out: Vec<str> = 
 /// A disk with no room: it reads and lists, and writes nothing.
 layer NoRoom(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.device.Disk {
     fn changed(_name: str) -> u64 { 0 }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { provide { app.device.Memory(files) } { app.device.Disk.checked_read(name) } }
+    fn checked_remove(name: str) -> Option<bool> { provide { app.device.Memory(files) } { app.device.Disk.checked_remove(name) } }
     fn read(name: str) -> Option<Vec<u8>> { std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get(name) }) }
     fn write(name: str, bytes: [u8]) -> bool { name.is_empty() && bytes.is_empty() }
     fn remove(name: str) { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| { let _ = f.take(name) }) }

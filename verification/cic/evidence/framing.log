@@ -1,0 +1,34 @@
+K2 direct-lib [pCIC]: 2 target(s), 461 linked fn(s) (admit=2160ms select=9ms inspect=461ms link=125ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: BLOOD_SOURCE/tools/verify/kernel-lean/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+fn vproof.open_size (def=253, blocks=13, params=2, slots=6)
+  bb0 (b0): LoadConstDef LoadPlace Binary -> br bb2/bb3
+  bb1 (b1): Const StorePlace -> jump bb4
+  bb2 (b2): MakeEnum MakeEnum -> ret
+  bb3 (b3): -> jump bb1
+  bb4 (b4): TakeSlot LoadConstDef LoadPlace Binary StorePlace LoadConstDef LoadPlace Binary -> br bb6/bb7
+  bb5 (b5): Const StorePlace -> jump bb8
+  bb6 (b6): MakeEnum MakeEnum -> ret
+  bb7 (b7): -> jump bb5
+  bb8 (b8): TakeSlot LoadPlace LoadPlace Binary -> br bb10/bb11
+  bb9 (b9): Const StorePlace -> jump bb12
+  bb10 (b10): MakeEnum MakeEnum -> ret
+  bb11 (b11): -> jump bb9
+  bb12 (b12): TakeSlot LoadPlace MakeEnum -> ret
+fn vproof.seal_size (def=730, blocks=9, params=2, slots=5)
+  bb0 (b0): LoadConstDef LoadPlace Binary -> br bb2/bb3
+  bb1 (b1): Const StorePlace -> jump bb4
+  bb2 (b2): MakeEnum MakeEnum -> ret
+  bb3 (b3): -> jump bb1
+  bb4 (b4): TakeSlot LoadConstDef LoadPlace Binary StorePlace LoadPlace LoadPlace Binary -> br bb6/bb7
+  bb5 (b5): Const StorePlace -> jump bb8
+  bb6 (b6): MakeEnum MakeEnum -> ret
+  bb7 (b7): -> jump bb5
+  bb8 (b8): TakeSlot LoadPlace MakeEnum -> ret
+PROVED vproof.open_size [pCIC total]: goals=5/5 paths=4 traps=0 safety=1 steps=78435 taint=public time=380652us
+PROVED vproof.seal_size [pCIC total]: goals=4/4 paths=3 traps=0 safety=1 steps=40724 taint=public time=192899us
+BOUNDARY ok=true headlines=11 spec_consts=6 contract_consts=11 axioms=[Classical.choice, Quot.sound, propext] time=8ms
+VC_LOCK root=4deb2730d0036710578770354436cd22a052635f7d8423aee1b42f417c6ac85f receipts=9 theorems=0 prove_total=4594ms
+SPEC_LOCK root=d408d65230bee37199051612206e25e5815e207343e93f36efda44c2cbeb6b2c spec_consts=6
+  wrote spec lock -> framing.spec.lock
+  wrote .bproof (1442446 B) -> framing.bproof

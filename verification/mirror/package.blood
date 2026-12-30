@@ -1,0 +1,5 @@
+Package {
+    name: "mirror"
+    caps: []
+    deps: [Dep { name: "verify" }, Dep { name: "sync", allow_ffi: true }, Dep { name: "actlog", allow_ffi: true }, Dep { name: "behind", allow_ffi: true }]
+}

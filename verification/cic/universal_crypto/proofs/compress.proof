@@ -1,0 +1,72 @@
+lemma vproof.quotient :
+    (forall n : Nat, (Nat.le n 3409536) -> ((Nat.div (Nat.mul n 2580335) 8589934592) = (Nat.div n 3329))) := {
+    intro n bounded; omega
+}
+
+goal vproof.compress.returns {
+    intro x xh d dh pre;
+    cases pre { intro hx widths => cases widths {
+        inl half => cases half {
+            inl hd => {
+        have shift : ((Nat.mod 4 64) = 4) := { rfl };
+        have scale : ((Nat.pow 2 4) = 16) := { rfl };
+        have mask : ((Nat.mod (Nat.sub (Nat.add (Nat.mod (Nat.shiftLeft 1 4) 18446744073709551616) 18446744073709551616) (Nat.mod 1 18446744073709551616)) 18446744073709551616) = (Nat.sub (Nat.pow 2 4) 1)) := { rfl };
+        have small : (Nat.lt (Nat.mul x 16) 18446744073709551616) := { omega };
+        have fits : (Nat.lt (Nat.add (Nat.mul x 16) 1664) 18446744073709551616) := { omega };
+        have wide : (Nat.lt (Nat.mul (Nat.add (Nat.mul x 16) 1664) 2580335) 18446744073709551616) := { omega };
+        have high : ((Nat.mod 33 64) = 33) := { rfl };
+        have exp : ((Nat.pow 2 33) = 8589934592) := { rfl };
+        have smalltop : (Nat.le (Nat.add (Nat.mul x 16) 1664) 3409536) := { omega };
+        have quotient : ((Nat.div (Nat.mul (Nat.add (Nat.mul x 16) 1664) 2580335) 8589934592) = (Nat.div (Nat.add (Nat.mul x 16) 1664) 3329)) := { exact (Proofs.vproof.quotient (Nat.add (Nat.mul x 16) 1664) smalltop) };
+        have modulus : ((Nat.land (Nat.div (Nat.mul (Nat.add (Nat.mul x 16) 1664) 2580335) 8589934592) (Nat.sub (Nat.pow 2 4) 1)) = (Nat.mod (Nat.div (Nat.mul (Nat.add (Nat.mul x 16) 1664) 2580335) 8589934592) 16)) := { exact (Blood.Arith.nat_land_mask (Nat.div (Nat.mul (Nat.add (Nat.mul x 16) 1664) 2580335) 8589934592) 4) };
+        rw [hd, shift, (Blood.Arith.nat_shiftLeft_eq x 4), scale,
+            (Blood.Arith.nat_mod_eq_of_lt (Nat.mul x 16) 18446744073709551616 small),
+            (Blood.Arith.nat_mod_eq_of_lt (Nat.add (Nat.mul x 16) 1664) 18446744073709551616 fits),
+            (Blood.Arith.nat_mod_eq_of_lt (Nat.mul (Nat.add (Nat.mul x 16) 1664) 2580335) 18446744073709551616 wide),
+            high, (Blood.Arith.nat_shiftRight_eq (Nat.mul (Nat.add (Nat.mul x 16) 1664) 2580335) 33), exp, mask,
+            modulus, quotient];
+        left; split { rfl; rfl }
+    },
+            inr hd => {
+        have shift : ((Nat.mod 10 64) = 10) := { rfl };
+        have scale : ((Nat.pow 2 10) = 1024) := { rfl };
+        have mask : ((Nat.mod (Nat.sub (Nat.add (Nat.mod (Nat.shiftLeft 1 10) 18446744073709551616) 18446744073709551616) (Nat.mod 1 18446744073709551616)) 18446744073709551616) = (Nat.sub (Nat.pow 2 10) 1)) := { rfl };
+        have small : (Nat.lt (Nat.mul x 1024) 18446744073709551616) := { omega };
+        have fits : (Nat.lt (Nat.add (Nat.mul x 1024) 1664) 18446744073709551616) := { omega };
+        have wide : (Nat.lt (Nat.mul (Nat.add (Nat.mul x 1024) 1664) 2580335) 18446744073709551616) := { omega };
+        have high : ((Nat.mod 33 64) = 33) := { rfl };
+        have exp : ((Nat.pow 2 33) = 8589934592) := { rfl };
+        have smalltop : (Nat.le (Nat.add (Nat.mul x 1024) 1664) 3409536) := { omega };
+        have quotient : ((Nat.div (Nat.mul (Nat.add (Nat.mul x 1024) 1664) 2580335) 8589934592) = (Nat.div (Nat.add (Nat.mul x 1024) 1664) 3329)) := { exact (Proofs.vproof.quotient (Nat.add (Nat.mul x 1024) 1664) smalltop) };
+        have modulus : ((Nat.land (Nat.div (Nat.mul (Nat.add (Nat.mul x 1024) 1664) 2580335) 8589934592) (Nat.sub (Nat.pow 2 10) 1)) = (Nat.mod (Nat.div (Nat.mul (Nat.add (Nat.mul x 1024) 1664) 2580335) 8589934592) 1024)) := { exact (Blood.Arith.nat_land_mask (Nat.div (Nat.mul (Nat.add (Nat.mul x 1024) 1664) 2580335) 8589934592) 10) };
+        rw [hd, shift, (Blood.Arith.nat_shiftLeft_eq x 10), scale,
+            (Blood.Arith.nat_mod_eq_of_lt (Nat.mul x 1024) 18446744073709551616 small),
+            (Blood.Arith.nat_mod_eq_of_lt (Nat.add (Nat.mul x 1024) 1664) 18446744073709551616 fits),
+            (Blood.Arith.nat_mod_eq_of_lt (Nat.mul (Nat.add (Nat.mul x 1024) 1664) 2580335) 18446744073709551616 wide),
+            high, (Blood.Arith.nat_shiftRight_eq (Nat.mul (Nat.add (Nat.mul x 1024) 1664) 2580335) 33), exp, mask,
+            modulus, quotient];
+        right; split { exact (Blood.Arith.nat_ne_of_beq_false 10 4 (Eq.refl.{1} Bool Bool.false)); left; split { rfl; rfl } }
+    }
+        },
+        inr hd => {
+        have shift : ((Nat.mod 1 64) = 1) := { rfl };
+        have scale : ((Nat.pow 2 1) = 2) := { rfl };
+        have mask : ((Nat.mod (Nat.sub (Nat.add (Nat.mod (Nat.shiftLeft 1 1) 18446744073709551616) 18446744073709551616) (Nat.mod 1 18446744073709551616)) 18446744073709551616) = (Nat.sub (Nat.pow 2 1) 1)) := { rfl };
+        have small : (Nat.lt (Nat.mul x 2) 18446744073709551616) := { omega };
+        have fits : (Nat.lt (Nat.add (Nat.mul x 2) 1664) 18446744073709551616) := { omega };
+        have wide : (Nat.lt (Nat.mul (Nat.add (Nat.mul x 2) 1664) 2580335) 18446744073709551616) := { omega };
+        have high : ((Nat.mod 33 64) = 33) := { rfl };
+        have exp : ((Nat.pow 2 33) = 8589934592) := { rfl };
+        have smalltop : (Nat.le (Nat.add (Nat.mul x 2) 1664) 3409536) := { omega };
+        have quotient : ((Nat.div (Nat.mul (Nat.add (Nat.mul x 2) 1664) 2580335) 8589934592) = (Nat.div (Nat.add (Nat.mul x 2) 1664) 3329)) := { exact (Proofs.vproof.quotient (Nat.add (Nat.mul x 2) 1664) smalltop) };
+        have modulus : ((Nat.land (Nat.div (Nat.mul (Nat.add (Nat.mul x 2) 1664) 2580335) 8589934592) (Nat.sub (Nat.pow 2 1) 1)) = (Nat.mod (Nat.div (Nat.mul (Nat.add (Nat.mul x 2) 1664) 2580335) 8589934592) 2)) := { exact (Blood.Arith.nat_land_mask (Nat.div (Nat.mul (Nat.add (Nat.mul x 2) 1664) 2580335) 8589934592) 1) };
+        rw [hd, shift, (Blood.Arith.nat_shiftLeft_eq x 1), scale,
+            (Blood.Arith.nat_mod_eq_of_lt (Nat.mul x 2) 18446744073709551616 small),
+            (Blood.Arith.nat_mod_eq_of_lt (Nat.add (Nat.mul x 2) 1664) 18446744073709551616 fits),
+            (Blood.Arith.nat_mod_eq_of_lt (Nat.mul (Nat.add (Nat.mul x 2) 1664) 2580335) 18446744073709551616 wide),
+            high, (Blood.Arith.nat_shiftRight_eq (Nat.mul (Nat.add (Nat.mul x 2) 1664) 2580335) 33), exp, mask,
+            modulus, quotient];
+        right; split { exact (Blood.Arith.nat_ne_of_beq_false 1 4 (Eq.refl.{1} Bool Bool.false)); right; split { exact (Blood.Arith.nat_ne_of_beq_false 1 10 (Eq.refl.{1} Bool Bool.false)); rfl } }
+    }
+    } }
+}

@@ -1,0 +1,93 @@
+namespace app.stored
+
+fn save_case(t: app.device.Trace, draw: u8) -> (app.device.Trace,bool) {
+    let state = std.sync.Shared.new_mutex<app.device.Trace>(t.clone())
+    defer std.sync.Shared.release_mutex<app.device.Trace>(move state)
+    let ok = provide { app.device.Memory(state), app.rng.Order(draw) } {
+        let s = Stored { recent: std.Map.new() }
+        let d = Sealed { file: "slots/2", bytes: packet(7) }
+        try { let _ = s.saved_with(.Some(move d))?; true } catch { _ => false }
+    }
+    let r = std.sync.Shared.with_mutex<app.device.Trace,app.device.Trace>(state, |mut x: app.device.Trace| -> app.device.Trace { x.clone() })
+    (move r,ok)
+}
+
+test "two slot writes and a directory flush, every prefix and either single write failure" {
+    let seen: [bool; 3] = [false; 3]
+    for draw: u8 in 0..6 {
+        for fallback in [true,false] {
+            for stop: u64 in 0..4 {
+                for reject: u64 in 0..3 {
+                    let (r,ok) = save_case(app.device.Trace { stop, reject, fallback }, draw)
+                    assert ok == (reject == 0 && stop == 3)
+                    assert r.marker != ok
+                    assert r.durable == (stop == 3)
+                    assert r.writes == 2
+                    seen[r.first_written] = true
+                    for id: u64 in 1..3 {
+                        let at: u64 = if r.first_written == id { 1 } else { 2 }
+                        let value = if id == 1 { r.first } else { r.second }
+                        assert value == (if at <= stop && reject != id { 7 } else { 4 })
+                    }
+                    if stop == 1 && reject == 0 { assert !ok && r.first != r.second }
+                }
+            }
+        }
+    }
+    assert seen[1] && seen[2]
+}
+
+test "unavailable shuffle entropy leaves slot images alone" {
+    let (r,ok) = save_case(app.device.Trace {}, 255)
+    assert !ok && r.first == 4 && r.second == 4 && r.writes == 0 && r.marker
+}
+
+test "newer epochs survive both a successful read and an unavailable read" {
+    let (read,ok) = save_case(app.device.Trace { first: 9 }, 0)
+    assert ok && read.first == 9
+    let (lost,written) = save_case(app.device.Trace { first: 9, missing_read: true }, 0)
+    assert !written && lost.first == 9 && lost.writes == 0
+    let (absent,created) = save_case(app.device.Trace { first: 0 }, 0)
+    assert created && absent.first == 7
+}
+
+test "a skipped lock callback refuses the save" {
+    let (r,ok) = save_case(app.device.Trace { locked: false }, 0)
+    assert !ok && r.writes == 0 && r.marker
+}
+
+fn delete_case(t: app.device.Trace, expect_ok: bool) -> app.device.Trace {
+    let state = std.sync.Shared.new_mutex<app.device.Trace>(t.clone())
+    defer std.sync.Shared.release_mutex<app.device.Trace>(move state)
+    provide { app.device.Memory(state), app.rng.Order(0) } {
+        let s = Stored { recent: std.Map.new() }
+        let outcome = try s.remove()
+        assert (outcome is .Ok(true)) == expect_ok
+        assert (outcome is .Err(_)) != expect_ok
+    }
+    std.sync.Shared.with_mutex<app.device.Trace,app.device.Trace>(state, |mut x: app.device.Trace| -> app.device.Trace { x.clone() })
+}
+
+test "deletion rejects an unavailable writer lock or unreadable main metadata" {
+    let blocked = delete_case(app.device.Trace { locked: false }, false)
+    assert blocked.first == 4 && blocked.second == 4 && blocked.main_present
+    let unreadable = delete_case(app.device.Trace { unreadable_main: true }, false)
+    assert unreadable.first == 4 && unreadable.second == 4 && unreadable.main_present
+}
+
+test "deletion reports unlink and settlement errors even after partial progress" {
+    let first = delete_case(app.device.Trace { reject_remove: "slots/1" }, false)
+    assert first.first == 4 && first.second == 4 && first.main_present
+    let second = delete_case(app.device.Trace { reject_remove: "slots/2" }, false)
+    assert second.first == 0 && second.second == 4 && second.main_present
+    let meta = delete_case(app.device.Trace { reject_remove: MAIN }, false)
+    assert meta.first == 0 && meta.second == 0 && meta.main_present
+    let roster = delete_case(app.device.Trace { reject_remove: ROSTER }, false)
+    assert !roster.main_present
+    let flush = delete_case(app.device.Trace { stop: 2 }, false)
+    assert !flush.durable
+    let removed = delete_case(app.device.Trace {}, true)
+    assert removed.first == 0 && removed.second == 0 && !removed.main_present
+    let missing = delete_case(app.device.Trace { second: 0 }, true)
+    assert missing.first == 0 && missing.second == 0 && !missing.main_present
+}

@@ -1,0 +1,19 @@
+namespace seal3
+
+test "verification hybrid truncation and version domain" {
+    let k = known()?
+    let frame = sealed_by(8, k, b"", b"")
+    assert frame.len() == 1154
+    let out: [u8; 1] = [165]
+    for n in 0..1154u64 {
+        assert (try open(k, frame[..n], b"", mut out)) is .Err(.Malformed)
+        assert out[0] == 165
+    }
+    for i in 0..256u64 {
+        frame[0] = i.to_u8()
+        if i == 3 { assert (try open(k, frame, b"", mut out)) is .Ok(0) }
+        else { assert (try open(k, frame, b"", mut out)) is .Err(.Malformed) }
+        assert out[0] == 165
+    }
+    k.release()
+}

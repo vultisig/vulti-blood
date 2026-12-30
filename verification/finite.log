@@ -1,0 +1,66 @@
+Checking build43 at b992abfdb19a65f3f753bc42e388cf46d1cef77a including working tree
+ok: check
+Checking sync
+ok listed=0 picked=3 executed=3 passed=3 failed=0 skipped=0 refused=0
+Checking crypto
+ok listed=0 picked=9 executed=9 passed=9 failed=0 skipped=0 refused=0
+Checking network
+ok listed=0 picked=9 executed=9 passed=9 failed=0 skipped=0 refused=0
+Checking state
+ok listed=0 picked=8 executed=8 passed=8 failed=0 skipped=0 refused=0
+Checking cosign in package
+ok: check
+ok listed=0 picked=6 executed=6 passed=6 failed=0 skipped=0 refused=0
+Checking emergency in package
+ok: check
+ok listed=0 picked=7 executed=7 passed=7 failed=0 skipped=0 refused=0
+Checking keys in package
+ok: check
+ok listed=0 picked=22 executed=22 passed=22 failed=0 skipped=0 refused=0
+Checking merge in package
+ok: check
+query-v2 test scope=workspace
+merge.merging is the same in any order, and of a version with itself is that version (depth 0, Direct) native
+  pass cases=8
+merge.whatever is merged first, the merge is the same (depth 0, Direct) native
+  pass cases=8
+ok listed=0 picked=30 executed=30 passed=30 failed=0 skipped=0 refused=0
+Checking pairing in package
+ok: check
+ok listed=0 picked=11 executed=11 passed=11 failed=0 skipped=0 refused=0
+Checking passkey in package
+ok: check
+ok listed=0 picked=24 executed=24 passed=24 failed=0 skipped=0 refused=0
+Checking pqid in package
+ok: check
+ok listed=0 picked=10 executed=10 passed=10 failed=0 skipped=0 refused=0
+Checking quick in package
+ok: check
+ok listed=0 picked=10 executed=10 passed=10 failed=0 skipped=0 refused=0
+Checking seal in package
+ok: check
+query-v2 test scope=workspace
+seal.a kept share opens on its own device, once per question, and is a seal under its label (depth 0, Direct) native
+  pass cases=8
+seal.any two shares give k and a reshare keeps it (depth 0, Direct) native
+  pass cases=8
+seal.deal: shares come in order of id whatever the order of members; a Poly gives the same (depth 0, Direct) native
+  pass cases=8
+seal.seal and open: every length, both parities of the shared point (depth 0, Direct) native
+  pass cases=8
+ok listed=0 picked=17 executed=17 passed=17 failed=0 skipped=0 refused=0
+Checking seal3 in package
+ok: check
+ok listed=0 picked=10 executed=10 passed=10 failed=0 skipped=0 refused=0
+Checking shares in package
+ok: check
+ok listed=0 picked=11 executed=11 passed=11 failed=0 skipped=0 refused=0
+Checking sshroot in package
+ok: check
+ok listed=0 picked=18 executed=18 passed=18 failed=0 skipped=0 refused=0
+Checking sync in package
+ok: check
+ok listed=0 picked=14 executed=14 passed=14 failed=0 skipped=0 refused=0
+Checking unlock in package
+ok: check
+ok listed=0 picked=5 executed=5 passed=5 failed=0 skipped=0 refused=0

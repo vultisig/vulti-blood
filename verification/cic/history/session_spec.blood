@@ -1,0 +1,18 @@
+namespace vproof
+priv fn receive_post(counter: u64, size: u64, authenticated: bool, ret: u64) -> bool {
+    ret >= counter && ret <= 18446744073709551615 &&
+    (if counter < 18446744073709551615 && size >= 16 && authenticated { ret == counter + 1 } else { ret == counter })
+}
+@derive(Copy)
+@verify.Contract(target: receive_step, post: receive_post, total: true)
+priv struct ReceiveSpec {}
+
+priv fn send_post(counter: u64, sealed: bool, ret: u64) -> bool {
+    // Successful sealing contributes a complete tag. Specialize the common
+    // transition relation at its minimum full length.
+    ret >= counter && ret <= 18446744073709551615 &&
+    (if counter < 18446744073709551615 && 16u64 >= 16 && sealed { ret == counter + 1 } else { ret == counter })
+}
+@derive(Copy)
+@verify.Contract(target: send_step, post: send_post, total: true)
+priv struct SendSpec {}

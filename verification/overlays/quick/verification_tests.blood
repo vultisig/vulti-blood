@@ -1,0 +1,36 @@
+namespace quick
+
+test "verification: full TOTP flags and Quick inclusion decisions" {
+    for raw: u64 in 0..257 {
+        for mask: u64 in 0..64 {
+            let local = (mask & 1) != 0
+            let fixed = (mask & 2) != 0
+            let typed = (mask & 4) != 0
+            let pass = (mask & 8) != 0
+            let key = (mask & 16) != 0
+            let quick_flag = (mask & 32) != 0
+            let e = quick.entry.Entry { quick: quick_flag }
+            if raw < 256 {
+                e.totp = .Some(quick.entry.Totp {
+                    issuer: "", account: "", secret: "fixture", digits: 6, period: 30,
+                    algorithm: .Sha1, piece: raw.to_u8(), alone: local, fixed,
+                })
+            }
+            if typed {
+                e.item = .Some(quick.entry.Item { kind: "note", title: "", fields: std.BTreeMap.new(), folder: "" })
+            }
+            if key {
+                e.passkey = .Some(quick.entry.Passkey {
+                    rp_id: "example.invalid", credential_id: [], user_handle: [], user_name: "",
+                    user_display_name: "", private_key: [], created_at: 0,
+                })
+            }
+            if pass { e.password = "test" }
+            let code = raw < 256 && (local || raw > 0)
+            assert may_hold(e.totp) == code
+            let login = !typed && (pass || code || key)
+            assert in_quick(e) == login
+            assert from_share(e) == (quick_flag && !login)
+        }
+    }
+}

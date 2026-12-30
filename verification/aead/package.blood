@@ -1,0 +1,8 @@
+Package {
+    name: "vkaead"
+    caps: []
+    deps: [
+        Dep { name: "verify" }
+        Dep { name: "xchacha", allow_ffi: true }
+    ]
+}

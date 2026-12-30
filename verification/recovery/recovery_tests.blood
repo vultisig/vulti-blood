@@ -1,0 +1,281 @@
+namespace recovery
+
+// Test entropy only. One deterministic counter shared by the two service
+// implementations. No test reads keys, files, or randomness from the host.
+@derive(Copy) struct Draws { next: u64 }
+
+fn draw(state: std.sync.Shared<std.sync.Mutex<Draws>>, mut out: [u8]) -> i32 {
+    let offset: u64 = 0
+    while offset < out.len() {
+        let n = std.sync.Shared.with_mutex<Draws, u64>(state, |mut s: Draws| -> u64 {
+            s.next += 1
+            s.next
+        })
+        let block: [u8; 16] = [73; 16]
+        std.bytes.store_u64_le_slice(mut block, 0, n)
+        let bytes = std.crypto.sha512(block)
+        for i in 0..64 {
+            if offset == out.len() { break }
+            out[offset] = bytes[i]
+            offset += 1
+        }
+    }
+    0
+}
+layer VaultStream(state: std.sync.Shared<std.sync.Mutex<Draws>>): vault.shares.Vc {
+    fn entropy(mut buf: [u8]) -> i32 { draw(state, mut buf) }
+}
+layer SealStream(state: std.sync.Shared<std.sync.Mutex<Draws>>): seal.Vc {
+    fn entropy(mut buf: [u8]) -> i32 { draw(state, mut buf) }
+}
+
+const CTX: [u8] = b"vulti-recovery-test"
+
+
+fn drop_all(move shares: Vec<vault.shares.s384.KeyShare>) {
+    Vec.drain_with(move shares) { move k => k.release() }
+}
+
+fn as_scalar(s: seal.Scalar) -> vault.shares.p256.Scalar fails { vault.shares.Error } {
+    let buf: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut buf)
+    s.to_bytes(mut buf)
+    vault.shares.c256.scalar(buf)?
+}
+
+// Every recipient receives its actual contribution from every dealer.
+fn deal(ids: [u8], poly: seal.Poly) -> Vec<vault.shares.s384.KeyShare>
+    needs { vault.shares.Vc } fails { vault.shares.Error, seal.Error }
+{
+    let all: Vec<vault.shares.s384.Dealing> = []
+    let deals = Vec.new_linear<vault.shares.s384.Dealt>()
+    defer Vec.drain_with(move deals) { move d => d.release() }
+    for id in ids {
+        let d = vault.shares.s384.dkg_deal(id, 2, CTX)?
+        all.push(d.dealing.clone())
+        deals.push_linear(move d)
+    }
+    let out = Vec.new_linear<vault.shares.s384.KeyShare>()
+    errdefer drop_all(move out)
+    for id in ids {
+        let mine = vault.shares.s384.Shares.new()
+        defer mine.release()
+        for i in 0..ids.len() { mine.insert(ids[i], deals[i].secret.share_for(id)?) }
+        let pq = poly.share_for(id)?
+        defer pq.wipe()
+        let scalar = as_scalar(pq)?
+        let k = vault.shares.s384.dkg_finalize(id, 2, ids, CTX, all, mine)?
+        out.push_linear(k.with_pq(scalar))
+    }
+    move out
+}
+
+fn encode(k: vault.shares.s384.KeyShare, mut out: [u8]) {
+    let .Some(s) = k.pq_scalar() else { assert false; return }
+    out[0] = k.id
+    s.to_bytes(mut out[1..33])
+    s.wipe()
+}
+
+fn point(p: vault.shares.c384.Public) -> actlog.backup.Point fails { actlog.Error } {
+    let b: [u8; 49] = [0; 49]
+    vault.shares.c384.encode(p, mut b)
+    let .Some(q) = actlog.backup.Point.of_sec1(b) else { fail .Malformed }
+    q
+}
+
+fn public_of(v: vault.VaultPublic) -> actlog.backup.VaultPublic fails { actlog.Error } {
+    actlog.backup.VaultPublic { entry3: v.entry3.clone(), wrapped_m: v.wrapped_m.clone(),
+        retire_ec: point(v.retire_ec)?, retire_pq: v.retire_pq.clone() }
+}
+
+struct BackupFixture { frame: std.bytes.Bytes, id: str }
+
+fn make_backup(o: vault.Opened, group: vault.shares.c384.Public) -> BackupFixture
+    needs { vault.shares.Vc } fails { vault.Error, actlog.Error }
+{
+    assert o.session.owns(o.vault)
+    let item = vault.entry.Entry { id: "synthetic", host: "sample.test", username: "example", password: "test-only", created_at: 1, updated_at: 2 }
+    let sealed = o.session.seal_entry(o.vault, item)?
+    let id = std.enc.hex_str(std.crypto.sha256(sealed))
+    let log = actlog.backup.VaultLog { records: std.BTreeMap.new(), retired: std.BTreeMap.new(), batches: std.BTreeMap.new() }
+    log.records.insert(id.clone(), std.enc.hex_str(sealed))
+    let h = actlog.backup.header_parts(public_of(o.vault)?, point(group)?, log, [], false, 17)?
+    let box = o.session.seal_authored(o.vault, h.body, h.aad)?
+    BackupFixture { frame: actlog.backup.frame(h.public, box)?, id: move id }
+}
+
+fn check_backup(session: vault.UnlockedVault, v: vault.VaultPublic, backup: BackupFixture)
+    fails { vault.Error, actlog.Error, std.Malformed }
+{
+    assert session.owns(v)
+    let frame = backup.frame.view_of()
+    let end = actlog.backup.parts(frame)?
+    let under = actlog.backup.aad(frame[(actlog.backup.PREAMBLE_LEN + 4)..end])
+    let body = session.open_authored(frame[end..frame.len()], under)?
+    let opened = actlog.backup.read_header(body, public_of(v)?)?
+    assert opened.created_at == 17 && !opened.with_files && opened.log.records.len() == 1
+    let .Some(blob) = opened.log.records.get_cloned(backup.id) else { assert false; return }
+    let sealed = std.enc.hex_decode_vec(blob)?
+    assert std.enc.hex_str(std.crypto.sha256(sealed)) == backup.id
+    let (entry, authenticated) = session.open_record(sealed)?
+    assert authenticated && entry.id == "synthetic" && entry.password == "test-only"
+}
+
+fn pair(a: vault.shares.s384.KeyShare, b: vault.shares.s384.KeyShare, v: vault.VaultPublic, wrapped: [u8], other_wrapped: [u8], backup: BackupFixture) -> bool
+    needs { vault.shares.Vc, vault.Up } fails { vault.Error, vault.shares.Error, actlog.Error, std.Malformed }
+{
+    let r = v.challenge()?
+    let pa = vault.unlock.u384.partial_unlock(a, r)?
+    let pb = vault.unlock.u384.partial_unlock(b, r)?
+    let ks: [u8; 66] = [0; 66]
+    defer std.mem.volatile_zero(mut ks)
+    encode(a, mut ks[0..33])
+    encode(b, mut ks[33..66])
+    if a.id == b.id {
+        let u: Option<vault.Error> = try { v.unlock(a.public, [pa,pb], ks)?.release(); .None } catch { e => .Some(e) }
+        let w: Option<vault.Error> = try { vault.VaultPublic.restore(a,b,wrapped)?.release(); .None } catch { e => .Some(e) }
+        if u.is_none() || w.is_none() { return true }
+        if u != .Some(.BadDeviceId) || w != .Some(.BadDeviceId) { fail vault.Error.Malformed }
+        return false
+    }
+    let stale = pa
+    stale.epoch += 1
+    let expired: Option<vault.Error> = try { v.unlock(a.public, [stale,pb], ks)?.release(); .None } catch { e => .Some(e) }
+    assert expired == .Some(.EpochMismatch)
+    let short: Option<vault.Error> = try { v.unlock(a.public, [pa,pb], ks[0..33])?.release(); .None } catch { e => .Some(e) }
+    assert short == .Some(.Decrypt)
+    // Another independently wrapped vault in the same threshold group, with
+    // its own Shamir key. The same pair must not restore its contents.
+    let other: Option<vault.Error> = try { vault.VaultPublic.restore(a,b,other_wrapped)?.release(); .None } catch { e => .Some(e) }
+    assert other == .Some(.OtherVault)
+    let session = v.unlock(a.public, [pa,pb], ks)?
+    defer session.release()
+    assert session.owns(v)
+    check_backup(session,v,backup)?
+    let restored = vault.VaultPublic.restore(a,b,wrapped)?
+    defer restored.release()
+    assert restored.vault.same_keys(v) && restored.session.owns(v)
+    check_backup(restored.session,restored.vault,backup)?
+    true
+}
+
+// 0 means waiting for a first participant. 1..n remembers that participant.
+// n+1 denotes a validated successful recovery. The reset edge is abstract.
+// Real key shares are decoded independently for each edge, with no live
+// unlocked session in the model.
+struct Matrix {
+    ids: Vec<u8>,
+    shares: Vec<std.bytes.Bytes>,
+    vault_info: vault.VaultPublic,
+    wrapped: Vec<u8>,
+    other: Vec<u8>,
+    backup: BackupFixture,
+    confuse: bool,
+}
+
+const BROKEN: u64 = 100
+
+impl verify.Named<u64> for Matrix {
+    fn action_name(m: Self, action: u64) -> str {
+        if action == 0 { "reset" } else { "participant ${m.ids[action-1]}" }
+    }
+}
+
+fn attempt(m: Matrix, state: u64, action: u64) -> u64
+    needs { vault.shares.Vc, vault.Up } fails { vault.shares.Error, vault.Error, actlog.Error, std.Malformed }
+{
+    let b = vault.shares.s384.KeyShare.from_json(m.shares[action-1])?
+    defer b.release()
+    if b.id != m.ids[action-1] { return BROKEN }
+    if state == 0 {
+        let p = vault.unlock.u384.partial_unlock(b, m.vault_info.challenge()?)?
+        let ks: [u8; 33] = [0; 33]
+        defer std.mem.volatile_zero(mut ks)
+        encode(b, mut ks)
+        let denied: Option<vault.Error> = try { m.vault_info.unlock(b.public, [p], ks)?.release(); .None } catch { e => .Some(e) }
+        if denied != .Some(.NotEnoughDevices { need: 2, have: 1 }) { return BROKEN }
+        return action
+    }
+    let a = vault.shares.s384.KeyShare.from_json(m.shares[state-1])?
+    defer a.release()
+    if a.id != m.ids[state-1] { return BROKEN }
+    let accepted = pair(a, b, m.vault_info, m.wrapped, m.other, m.backup)?
+    // Negative control deliberately grants access after a rejected duplicate.
+    let granted = accepted || m.confuse
+    if granted != (state != action) { return BROKEN }
+    if granted { m.ids.len()+1 } else { 0 }
+}
+
+impl verify.Model<u64,u64> for Matrix {
+    fn init(_m: Self, mut out: Vec<u64>) { out.push(0) }
+    fn actions(m: Self, s: u64, mut out: Vec<u64>) {
+        if s > m.ids.len() { out.push(0); return }
+        for id: u64 in 1..(m.ids.len()+1) { out.push(id) }
+    }
+    fn step(m: Self, s: u64, action: u64) -> Option<u64> {
+        if action == 0 { return .Some(0) }
+        let draws = std.sync.Shared.new_mutex<Draws>(Draws { next: 1000000 * (s*10+action) })
+        defer std.sync.Shared.release_mutex<Draws>(move draws)
+        provide { VaultStream(draws), Shamir } {
+            .Some(try { attempt(m,s,action)? } catch { _ => BROKEN })
+        }
+    }
+    fn check(m: Self, s: u64, mut bad: Vec<verify.FailureId>) {
+        if s > m.ids.len()+1 { bad.push(verify.FailureId.invariant("threshold", verify.FailureKind.Custom("unexpected recovery result"))) }
+    }
+}
+
+fn fixture(ids: [u8], confuse: bool) needs { vault.shares.Vc, seal.Vc, vault.Up } fails { vault.Error, vault.shares.Error, seal.Error, std.Malformed, actlog.Error } {
+    let k = seal.random_scalar()?
+    defer k.wipe()
+    let poly = seal.Poly.new(k, 2)?
+    defer poly.release()
+    let s = deal(ids, poly)?
+    defer drop_all(move s)
+    let other_key = seal.random_scalar()?
+    defer other_key.wipe()
+    let other = vault.VaultPublic.create(s[0].public.group_public, as_scalar(other_key)?)?
+    let other_text = other.vault.wrapped_m.clone()
+    other.release()
+    let other_wrapped = std.enc.hex_decode_vec(other_text)?
+    let made = vault.VaultPublic.create(s[0].public.group_public, as_scalar(k)?)?
+    let v = made.vault.clone()
+    let backup = {
+        defer made.release()
+        make_backup(made, s[0].public.group_public)?
+    }
+    let head = actlog.backup.backup_public(backup.frame)?
+    assert head.p3.is(point(s[0].public.group_public)?)
+    let empty: Option<vault.Error> = try { v.unlock(s[0].public, [], [])?.release(); .None } catch { e => .Some(e) }
+    assert empty == .Some(.NotEnoughDevices { need: 2, have: 0 })
+    let shares: Vec<std.bytes.Bytes> = []
+    for i in 0..ids.len() { shares.push(s[i].to_json()) }
+    let m = Matrix { ids: ids.to_vec(), shares: move shares, vault_info: move v, wrapped: head.wrapped_m.clone(),
+        other: move other_wrapped, backup: move backup, confuse }
+    let result = verify.spec<Matrix,u64,u64>(move m).try_explore(.{ name: "recovery" })
+    if confuse { assert result.verdict is verify.Proof.Violated { .. }; return }
+    if result.verdict is verify.Proof.Proved { stats: verify.ProofStats.Graph { states, edges, .. } } {
+        let n = ids.len()
+        assert states == n+2 && edges == n+n*n+1
+    } else { assert false }
+}
+
+test "threshold recovery matrix" {
+    let state = std.sync.Shared.new_mutex<Draws>(Draws { next: 0 })
+    defer std.sync.Shared.release_mutex<Draws>(move state)
+    provide { VaultStream(state), SealStream(state), Shamir } {
+        fixture([1,4,5], false)?
+        fixture([1,2,4], false)?
+        fixture([1,2,3], false)?
+        fixture([1,2,3,4], false)?
+    }
+}
+
+test "reject granting a session to a repeated ID" {
+    let state = std.sync.Shared.new_mutex<Draws>(Draws { next: 8000 })
+    defer std.sync.Shared.release_mutex<Draws>(move state)
+    provide { VaultStream(state), SealStream(state), Shamir } {
+        fixture([1,2,3], true)?
+    }
+}

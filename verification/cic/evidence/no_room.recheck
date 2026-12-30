@@ -1,0 +1,1 @@
+PROOF_OK format=bproof.v1 strict=true consts=2659 ind=109 def=1043 thm=1222 opaque=1 quot=1 nat_reduce=true unpinned_nat=false steps=2242276 exprs=1548699 axioms=[Classical.choice, Quot.sound, propext] spec_consts=3 contract_consts=8 spec_lock=c0cd24163c1f8ceb8e1159dfc5f1640d479a359aa396ec880cb8ae668e10653c

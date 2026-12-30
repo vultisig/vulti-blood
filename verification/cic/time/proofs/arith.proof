@@ -1,0 +1,14 @@
+goal std.u64.checked_add.returns {
+    intro a ha b hb;
+    intros;
+    have h : (Nat.le 1 (Nat.div (Nat.add a b) 18446744073709551616)) := { omega };
+    have h2 : (Nat.le 18446744073709551616 (Nat.add a b)) := { omega };
+    auto
+}
+goal std.u64.checked_add.returns_1 {
+    intro a ha b hb;
+    intros;
+    have h : (Nat.le (Nat.div (Nat.add a b) 18446744073709551616) 0) := { omega };
+    have h2 : (Nat.lt (Nat.add a b) 18446744073709551616) := { omega };
+    auto
+}

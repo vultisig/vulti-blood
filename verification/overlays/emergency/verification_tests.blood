@@ -1,0 +1,5 @@
+namespace emergency
+
+test "verification complete emergency ID domain" {
+    for i in 0..256u64 { assert is_key_id(i.to_u8()) == (i == 4 || i == 5) }
+}

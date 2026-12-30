@@ -1,0 +1,6 @@
+blood 0.0.23 (#219fa5d2, store vintage #ce5d0f30)
+ok: check
+query-v2 test scope=reaching
+wireguard.hours over a bad network (depth 0, Direct) native
+  pass cases=8
+ok listed=0 picked=898 executed=898 passed=898 failed=0 skipped=0 refused=0

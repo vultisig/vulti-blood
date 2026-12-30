@@ -1,0 +1,66 @@
+namespace pilot
+
+// One ciphertext ID, two replicas. 0 absent, 1 live, 2 retired.
+// 3 is an error marker for a rejected transition property.
+@derive(Eq, Ord, Hash, Copy)
+struct Pair { left: u64, right: u64 }
+
+@derive(Copy)
+struct Policy { resurrect: bool, accept_bad: bool }
+
+impl verify.Named<u64> for Policy {
+    fn action_name(_m: Self, a: u64) -> str {
+        match a % 4 {
+            0 => "add or replay",
+            1 => "valid retirement",
+            2 => "invalid retirement",
+            _ => "receive peer state",
+        }
+    }
+}
+
+impl verify.Model<Pair, u64> for Policy {
+    fn init(_m: Self, mut out: Vec<Pair>) { out.push(Pair { left: 0, right: 0 }) }
+    fn actions(_m: Self, _s: Pair, mut out: Vec<u64>) {
+        for a: u64 in 0..8 { out.push(a) }
+    }
+    fn step(m: Self, s: Pair, a: u64) -> Option<Pair> {
+        let left = a < 4
+        let old = if left { s.left } else { s.right }
+        let peer = if left { s.right } else { s.left }
+        let op = a % 4
+        let next = old
+        if op == 0 && (old != 2 || m.resurrect) { next = 1 }
+        if op == 1 || (op == 2 && m.accept_bad) { next = 2 }
+        if op == 3 && peer > old { next = peer }
+        // Check edge properties before state deduplication.
+        if next < old || (op == 2 && next != old)
+            || (next == 2 && old != 2 && op != 1 && !(op == 3 && peer == 2)) {
+            next = 3
+        }
+        if left { .Some(Pair { left: next, right: peer }) }
+        else { .Some(Pair { left: peer, right: next }) }
+    }
+    fn check(_m: Self, s: Pair, mut broken: Vec<verify.FailureId>) {
+        if s.left == 3 || s.right == 3 {
+            broken.push(verify.FailureId.invariant("retirement", verify.FailureKind.Custom("policy")))
+        }
+    }
+}
+
+test "exhaust both replicas and all offered transitions" {
+    let m = Policy { resurrect: false, accept_bad: false }
+    let result = verify.spec<Policy, Pair, u64>(m).try_explore(.{ name: "sync" })
+    if result.verdict is verify.Proof.Proved { stats: verify.ProofStats.Graph { states, edges, .. } } {
+        assert states == 9
+        assert edges == 72
+    } else { assert false }
+}
+
+fn must_break(m: Policy) {
+    let result = verify.spec<Policy, Pair, u64>(m).try_explore(.{ name: "mutant" })
+    assert result.verdict is verify.Proof.Violated { .. }
+}
+
+test "catch resurrection" { must_break(Policy { resurrect: true, accept_bad: false }) }
+test "catch unauthorized retirement" { must_break(Policy { resurrect: false, accept_bad: true }) }

@@ -7,6 +7,8 @@ const T0: u64 = 1766700000
 /// Files in memory, and the name of each one that is written, in its order.
 layer Counted(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, said: std.sync.Shared<std.sync.Mutex<Vec<str>>>): app.device.Disk {
     fn changed(_name: str) -> u64 { 0 }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { provide { app.device.Memory(files) } { app.device.Disk.checked_read(name) } }
+    fn checked_remove(name: str) -> Option<bool> { provide { app.device.Memory(files) } { app.device.Disk.checked_remove(name) } }
     fn read(name: str) -> Option<Vec<u8>> { std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get(name) }) }
     fn write(name: str, bytes: [u8]) -> bool {
         std.sync.Shared.with_mutex<Vec<str>, ()>(said, |mut s: Vec<str>| s.push(name.clone()))
@@ -192,6 +194,8 @@ layer NoChance: key_shares.Vc { fn entropy(mut _buf: [u8]) -> i32 { -1 } }
 /// Nobody knows whether what was written is on the medium.
 layer Unsettled(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.device.Disk {
     fn changed(_name: str) -> u64 { 0 }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { provide { app.device.Memory(files) } { app.device.Disk.checked_read(name) } }
+    fn checked_remove(name: str) -> Option<bool> { provide { app.device.Memory(files) } { app.device.Disk.checked_remove(name) } }
     fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Memory(files) } { app.device.Disk.read(name) } }
     fn write(name: str, bytes: [u8]) -> bool { provide { app.device.Memory(files) } { app.device.Disk.write(name, bytes) } }
     fn remove(name: str) { provide { app.device.Memory(files) } { app.device.Disk.remove(name) } }

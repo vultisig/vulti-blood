@@ -1,0 +1,108 @@
+namespace mirror
+
+fn pending_entry(id: str, pw: str, at: u64) -> sync.vault.entry.Entry {
+    sync.vault.entry.Entry { id: id.clone(), host: "same.test", username: "name", password: pw.clone(), created_at: at, updated_at: at }
+}
+
+fn resolve_case(mut o: sync.vault.Opened, code: u64) -> bool
+    needs { sync.vault.sites.Psl, sync.vault.shares.Vc } fails { sync.Error }
+{
+    let initial = pending_entry("a", "old", 10)
+    let proposal = pending_entry("b", "new", 30)
+    let x = try { o.session.seal_entry(o.vault, initial)? } catch { _ => { return false } }
+    let y = try { o.vault.seal_entry(proposal)? } catch { _ => { return false } }
+    let l = sync.VaultLog {}
+    if code & 1 == 0 { let _ = l.add(x); let _ = l.add(y) }
+    else { let _ = l.add(y); let _ = l.add(x) }
+    let r = sync.reconcile(mut o.session, o.vault, mut l, 40)?
+    defer r.wipe()
+    if r.pending.len() != 1 || r.entries.len() != 1 || r.entries[0].password != "old" || r.pending[0].password != "new" { return false }
+    let record = r.pending[0].record
+    let b = std.bytes.Bytes.new()
+    l.write_json(mut b)
+    let .Some(log) = sync.VaultLog.parse(b.view_of()) else { return false }
+    let empty: std.BTreeMap<str,bool> = std.BTreeMap.new()
+    o.session.trim_opened(empty)
+    let choice = (code >> 1) % 4
+    let now = if code < 8 { 5u64 } else { 50u64 }
+    if choice == 3 {
+        let denied = try { sync.resolve(mut o.session,o.vault,mut log,record,.Update { entry_id: "missing" },now)?; false } catch { e => e == sync.Error.NoSuchRecord }
+        let unchanged = std.bytes.Bytes.new()
+        log.write_json(mut unchanged)
+        if !denied || !std.bytes.eq(unchanged.view_of(), b.view_of()) { return false }
+    } else {
+        let decision: sync.Resolution = if choice == 0 { .Reject } else if choice == 1 { .Update { entry_id: "a" } } else { .AddAsNew }
+        sync.resolve(mut o.session, o.vault, mut log, record, decision, now)?
+    }
+    if choice == 1 {
+        let versions = log.delta_for(sync.Summary {})
+        let writes: u64 = 0
+        for text in versions.records {
+            let .Ok(bytes) = try std.enc.hex_decode_vec(text) else { return false }
+            let .Ok((entry, auth)) = try o.session.open_record(bytes) else { return false }
+            if !auth { return false }
+            if entry.password == "new" {
+                writes += 1
+                if entry.updated_at != std.num.max(now, 11) || entry.password_history.len() != 1 ||
+                    entry.password_history[0].replaced_at != now { return false }
+            }
+        }
+        if writes != 1 { return false }
+    }
+    let out = std.bytes.Bytes.new()
+    log.write_json(mut out)
+    let .Some(recovered) = sync.VaultLog.parse(out.view_of()) else { return false }
+    o.session.trim_opened(empty)
+    if choice != 3 {
+        let _ = recovered.add(y)
+        let twice = try { sync.resolve(mut o.session, o.vault, mut recovered, record, .Reject, now)?; false } catch { e => e == sync.Error.NoSuchRecord }
+        if !twice { return false }
+    }
+    let result = sync.reconcile(mut o.session, o.vault, mut recovered, 60)?
+    defer result.wipe()
+    if result.pending.len() != (if choice == 3 { 1u64 } else { 0u64 }) || result.dropped != 0 { return false }
+    if choice == 2 {
+        if result.entries.len() != 2 { return false }
+        let a = result.entries[0]
+        let b2 = result.entries[1]
+        return (a.id == "a" && a.password == "old" && b2.password == "new" && b2.id != a.id) ||
+            (b2.id == "a" && b2.password == "old" && a.password == "new" && a.id != b2.id)
+    }
+    if result.entries.len() != 1 || result.entries[0].id != "a" { return false }
+    let e = result.entries[0]
+    if choice != 1 { return e.password == "old" && e.updated_at == 10 && e.password_history.is_empty() }
+    // At time 5 the version advances to 11. Reconciling history keeps the
+    // later date 10 for the old password and dates the merge two ticks later.
+    let when = if now < 10 { 13u64 } else { now }
+    e.password == "new" && e.updated_at == when && e.password_history.len() == 1 &&
+        e.password_history[0].password == "old" && e.password_history[0].replaced_at == std.num.max(now, 10)
+}
+
+@derive(Copy)
+struct Decisions {}
+impl verify.Named<u64> for Decisions {
+    fn action_name(_m: Self, n: u64) -> str { "resolve $n" }
+}
+impl verify.Model<u64,u64> for Decisions {
+    fn init(_m: Self, mut out: Vec<u64>) { out.push(0) }
+    fn actions(_m: Self, _s: u64, mut out: Vec<u64>) { for n: u64 in 0..16 { out.push(n) } }
+    fn step(_m: Self, _s: u64, n: u64) -> Option<u64> {
+        provide { Synthetic(16), Plain } {
+            let g = try { sync.vault.shares.c384.public(sync.vault.shares.c384.generator())? } catch { _ => { return .Some(1) } }
+            let o = try { sync.vault.VaultPublic.create(g, sync.vault.shares.p256.Scalar.from_u64(7))? } catch { _ => { return .Some(1) } }
+            let ok = try { resolve_case(mut o,n)? } catch { _ => false }
+            o.release()
+            .Some(if ok { 0u64 } else { 1u64 })
+        }
+    }
+    fn check(_m: Self, s: u64, mut bad: Vec<verify.FailureId>) {
+        if s != 0 { bad.push(verify.FailureId.invariant("locked proposal", verify.FailureKind.Custom("wrong effect after reload"))) }
+    }
+}
+
+test "locked proposals remain pending until resolved and decisions survive replay" {
+    let r = verify.spec<Decisions,u64,u64>(Decisions {}).try_explore(.{ name: "resolution" })
+    if r.verdict is verify.Proof.Proved { stats: verify.ProofStats.Graph { states, edges, .. } } {
+        assert states == 1 && edges == 16
+    } else { assert false }
+}

@@ -1,0 +1,49 @@
+namespace kat
+
+fn code_matches(secret: str, algorithm: totp.Algorithm, digits: u8, period: u32, now: u64, want: str, left: u32) -> bool {
+    let t = totp.Totp { secret: secret.clone(), algorithm, digits, period }
+    let .Ok(code) = try t.code_at(now) else { return false }
+    if code.code != want || code.remaining != left { return false }
+    let key: [u8; 32] = [3; 32]
+    let pieces: Vec<totp.Totp> = []
+    for id in 1..4u64 {
+        let .Ok(piece) = try t.piece_for(id.to_u8(), key) else { return false }
+        if !((try piece.code_at(now)) is .Err(.CodeNeedsTwoDevices)) { return false }
+        pieces.push(move piece)
+    }
+    for i in 0..3u64 {
+        for j in 0..3u64 {
+            if i == j {
+                if (try totp.Totp.join(pieces[i], pieces[j])) is .Ok(_) { return false }
+            } else {
+                let .Ok(joined) = try totp.Totp.join(pieces[i], pieces[j]) else { return false }
+                let .Ok(result) = try joined.code_at(now) else { return false }
+                if result.code != want || result.remaining != left { return false }
+            }
+        }
+    }
+    true
+}
+
+@derive(Copy)
+struct CodeCases {}
+impl verify.Named<u64> for CodeCases {
+    fn action_name(_m: Self, i: u64) -> str { "TOTP case ${i}" }
+}
+impl verify.Model<u64, u64> for CodeCases {
+    fn init(_m: Self, mut out: Vec<u64>) { out.push(0) }
+    fn actions(_m: Self, _s: u64, mut out: Vec<u64>) {
+        for i in 0..432u64 { out.push(i) }
+    }
+    fn step(_m: Self, _s: u64, i: u64) -> Option<u64> {
+        if code_case(i) { .Some(0) } else { .Some(i + 1) }
+    }
+    fn check(_m: Self, s: u64, mut broken: Vec<verify.FailureId>) {
+        if s > 0 { broken.push(verify.FailureId.invariant("TOTP", verify.FailureKind.Custom("wrong code, timing or authorization"))) }
+    }
+}
+
+test "TOTP independent HMAC reference across whole and two-part codes" {
+    let graph = verify.spec<CodeCases, u64, u64>(CodeCases {}).explore(.{ name: "TOTP" })
+    assert graph.states_len() == 1 && graph.generated_edges() == 432 && graph.is_exhausted()
+}

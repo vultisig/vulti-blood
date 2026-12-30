@@ -1,0 +1,232 @@
+namespace lifecycle
+
+// Only deterministic test sessions, never provision a user vault.
+layer Fixture(seed: u8): vault.shares.Vc {
+    fn entropy(mut out: [u8]) -> i32 {
+        for i in 0..out.len() { out[i] = seed }
+        0
+    }
+}
+
+fn reload(v: vault.VaultPublic) -> vault.VaultPublic fails { vault.Error } {
+    let buf = std.bytes.Bytes.new()
+    v.write_json(mut buf)
+    let .Some(p) = vault.VaultPublic.parse(buf.view_of()) else { fail .Malformed }
+    if !v.same_keys(p) { fail .Decrypt }
+    p
+}
+
+fn login(at: u64, pw: str) -> vault.entry.Entry {
+    vault.entry.Entry { id: "same", host: "test.invalid", username: "example", password: pw.clone(), created_at: 1, updated_at: at }
+}
+
+fn record(v: vault.VaultPublic, u: vault.UnlockedVault, i: u64) -> Vec<u8> fails { vault.Error } {
+    provide { Fixture((21+i).to_u8()) } {
+        if i == 0 { return u.seal_entry(v, login(10, "first"))? }
+        if i == 1 { return u.seal_entry(v, login(20, "second"))? }
+        v.seal_entry(login(30, "proposal"))?
+    }
+}
+
+fn read(mut u: vault.UnlockedVault, bytes: [u8], i: u64) -> bool fails { vault.Error } {
+    let (e, auth) = u.open_record_cached(bytes)?
+    e.id == "same" && auth == (i != 2) && e.updated_at == 10 * (i+1) &&
+        e.password == (if i == 0 { "first" } else if i == 1 { "second" } else { "proposal" })
+}
+
+fn consistent(u: vault.UnlockedVault, mask: u64) -> bool {
+    let count = (mask & 1) + ((mask >> 1) & 1) + ((mask >> 2) & 1)
+    let timestamp = if (mask & 2) != 0 { 20u64 } else if (mask & 1) != 0 { 10u64 } else { 40u64 }
+    let edit = u.stamped(login(40, "third"))
+    u.remembered() == count && edit.stamps.get_cloned("host") == .Some(timestamp) &&
+        edit.stamps.get_cloned("password") == .Some(40)
+}
+
+// Reconstruct one canonical cache per subset, apply an action and observe
+// both the cardinality and the implicit version selected for the next edit.
+fn edge(v: vault.VaultPublic, mut u: vault.UnlockedVault, mask: u64, action: u64, confuse: bool) -> u64 fails { vault.Error } {
+    let rows: Vec<Vec<u8>> = []
+    for i: u64 in 0..3 {
+        rows.push(record(v, u, i)?)
+    }
+    for i: u64 in 0..3 {
+        if mask & (1u64 << i) != 0 && !read(mut u, rows[i], i)? { return 8 }
+    }
+    if !consistent(u, mask) { return 8 }
+    let next = mask
+    if action < 3 {
+        if confuse && action == 2 { let _ = read(mut u, rows[0], 0)? }
+        if !read(mut u, rows[action], action)? { return 8 }
+        next = mask | (1u64 << action)
+    } else if action < 6 {
+        next = mask & (7 ^ (1u64 << (action - 3)))
+        let live: std.BTreeMap<str, bool> = std.BTreeMap.new()
+        for j: u64 in 0..3 {
+            if next & (1u64 << j) != 0 { live.insert(std.enc.hex_str(std.crypto.sha256(rows[j])), true) }
+        }
+        u.trim_opened(live)
+    } else {
+        let bad = rows[0].clone()
+        bad[bad.len()-1] ^= 1
+        let rejected = try { let _ = u.open_record_cached(bad)?; false } catch { e => e == vault.Error.Decrypt }
+        if !rejected { return 8 }
+    }
+    if !consistent(u, next) { return 8 }
+    for j: u64 in 0..3 {
+        if next & (1u64 << j) != 0 && !read(mut u, rows[j], j)? { return 8 }
+    }
+    if consistent(u, next) { next } else { 8 }
+}
+
+fn explore(mask: u64, a: u64, confuse: bool) -> u64 needs { vault.shares.Vc } fails { vault.Error } {
+    let group = try { vault.shares.c384.public(vault.shares.c384.generator())? } catch { _ => { fail .Malformed } }
+    let made = vault.VaultPublic.create(group, vault.shares.p256.Scalar.from_u64(7))?
+    let result = try edge(made.vault, mut made.session, mask, a, confuse)
+    made.release()
+    match result { .Ok(n) => n, .Err(e) => { fail e } }
+}
+
+@derive(Copy)
+struct Cache { confuse: bool }
+impl verify.Named<u64> for Cache {
+    fn action_name(_m: Self, a: u64) -> str { "cache $a" }
+}
+impl verify.Model<u64,u64> for Cache {
+    fn init(_m: Self, mut out: Vec<u64>) { out.push(0) }
+    fn actions(_m: Self, _s: u64, mut out: Vec<u64>) {
+        for a: u64 in 0..7 { out.push(a) }
+    }
+    fn step(m: Self, s: u64, a: u64) -> Option<u64> {
+        provide { Fixture(9) } {
+            let got = try { explore(s, a, m.confuse)? } catch { _ => 8u64 }
+            .Some(got)
+        }
+    }
+    fn check(_m: Self, s: u64, mut bad: Vec<verify.FailureId>) {
+        if s >= 8 { bad.push(verify.FailureId.invariant("record cache", verify.FailureKind.Custom("wrong binding or mutation"))) }
+    }
+}
+
+test "cache admits authenticated records and proposals separately across eviction and replay" {
+    let r = verify.spec<Cache,u64,u64>(Cache { confuse: false }).try_explore(.{ name: "cache" })
+    if r.verdict is verify.Proof.Proved { stats: verify.ProofStats.Graph { states, edges, .. } } {
+        assert states == 8 && edges == 56
+    } else { assert false }
+}
+
+test "contaminating proposal reads with an unrelated authenticated version is detected" {
+    let r = verify.spec<Cache,u64,u64>(Cache { confuse: true }).try_explore(.{ name: "confuse" })
+    assert r.verdict is verify.Proof.Violated { .. }
+}
+
+fn both(v: vault.VaultPublic, mut real: vault.UnlockedVault, d: vault.VaultPublic, mut other: vault.UnlockedVault, s: u64, a: u64) -> u64 needs { vault.shares.Vc } fails { vault.Error } {
+    if !real.owns(v) || real.owns(d) || !other.owns(d) || other.owns(v) || v.same_keys(d) { return 4 }
+    let x = real.seal_entry(v, login(10, "real"))?
+    let y = other.seal_entry(d, login(20, "decoy"))?
+    let next = s
+    if s & 1 != 0 || a == 0 {
+        let (e, auth) = real.open_record_cached(x)?
+        if !auth || e.password != "real" { return 4 }
+        next = next | 1
+    }
+    if s & 2 != 0 || a == 1 {
+        let (e, auth) = other.open_record_cached(y)?
+        if !auth || e.password != "decoy" { return 4 }
+        next = next | 2
+    }
+    if a == 2 {
+        let refused = try { let _ = real.open_record_cached(y)?; false } catch { e => e == vault.Error.Decrypt }
+        if !refused { return 4 }
+    } else if a == 3 {
+        let refused = try { let _ = other.open_record_cached(x)?; false } catch { e => e == vault.Error.Decrypt }
+        if !refused { return 4 }
+    } else if a == 4 || a == 5 {
+        let empty: std.BTreeMap<str,bool> = std.BTreeMap.new()
+        if a == 4 { real.trim_opened(empty); next = next & 2 }
+        else { other.trim_opened(empty); next = next & 1 }
+    }
+    if !consistent(real, next & 1) || !consistent(other, next & 2) { return 4 }
+    next
+}
+
+fn pair(mut o: vault.Opened, group: vault.shares.c384.Public, s: u64, a: u64) -> u64 needs { vault.shares.Vc } fails { vault.Error } {
+    let v = reload(o.vault)?
+    let d = reload(o.session.create_decoy(group)?)?
+    let other = o.session.open_decoy(d)?
+    let result = try both(v, mut o.session, d, mut other, s, a)
+    other.release()
+    match result { .Ok(n) => n, .Err(e) => { fail e } }
+}
+
+fn separated(s: u64, a: u64) -> u64 needs { vault.shares.Vc } fails { vault.Error } {
+    let g = try { vault.shares.c384.public(vault.shares.c384.generator())? } catch { _ => { fail .Malformed } }
+    let o = vault.VaultPublic.create(g, vault.shares.p256.Scalar.from_u64(7))?
+    let result = try pair(mut o, g, s, a)
+    o.release()
+    match result { .Ok(n) => n, .Err(e) => { fail e } }
+}
+
+@derive(Copy)
+struct Isolation {}
+impl verify.Named<u64> for Isolation {
+    fn action_name(_m: Self, a: u64) -> str { "read or evict $a" }
+}
+impl verify.Model<u64,u64> for Isolation {
+    fn init(_m: Self, mut out: Vec<u64>) { out.push(0) }
+    fn actions(_m: Self, _s: u64, mut out: Vec<u64>) {
+        for a: u64 in 0..6 { out.push(a) }
+    }
+    fn step(_m: Self, s: u64, a: u64) -> Option<u64> {
+        provide { Fixture(17) } {
+            .Some(try { separated(s,a)? } catch { _ => 4u64 })
+        }
+    }
+    fn check(_m: Self, s: u64, mut bad: Vec<verify.FailureId>) {
+        if s >= 4 { bad.push(verify.FailureId.invariant("isolation", verify.FailureKind.Custom("session crossed vault boundary"))) }
+    }
+}
+
+test "real and decoy records with the same logical ID stay separate" {
+    let r = verify.spec<Isolation,u64,u64>(Isolation {}).try_explore(.{ name: "separation" })
+    if r.verdict is verify.Proof.Proved { stats: verify.ProofStats.Graph { states, edges, .. } } {
+        assert states == 4 && edges == 24
+    } else { assert false }
+}
+
+fn domains(a: vault.UnlockedVault, v: vault.VaultPublic, b: vault.UnlockedVault, parent: bool) needs { vault.shares.Vc } fails { vault.Error } {
+    let sealed = a.seal_local("quick", "fixture")?
+    assert std.bytes.eq(a.open_local("quick", sealed)?, "fixture")
+    let foreign = try { let _ = b.open_local("quick", sealed)?; false } catch { e => e == vault.Error.Decrypt }
+    assert foreign
+    let backup = a.seal_authored(v, "payload", "vulti/backup/v1")?
+    assert a.open_authored(backup, "vulti/backup/v1")? == "payload"
+    let denied = try { let _ = b.open_authored(backup, "vulti/backup/v1")?; false } catch { e => e == vault.Error.Decrypt }
+    assert denied
+    let proof = a.cosign_proof("same request")
+    assert a.cosign_proof_ok("same request", proof) && !b.cosign_proof_ok("same request", proof)
+    if !parent { return }
+    let back = try { b.open_decoy(v)?.release(); false } catch { e => e == vault.Error.Decrypt }
+    assert back
+}
+
+fn check_pair(o: vault.Opened, group: vault.shares.c384.Public) needs { vault.shares.Vc } fails { vault.Error } {
+    let d = reload(o.session.create_decoy(group)?)?
+    let other = o.session.open_decoy(d)?
+    let result: Option<vault.Error> = try {
+        domains(o.session, o.vault, other, true)?
+        domains(other, d, o.session, false)?
+        .None
+    } catch { e => .Some(e) }
+    other.release()
+    if result is .Some(e) { fail e }
+}
+
+test "decoy and parent separate local data, authored backup payloads, and cosigner proofs" {
+    provide { Fixture(28) } {
+        let g = vault.shares.c384.public(vault.shares.c384.generator())?
+        let o = vault.VaultPublic.create(g, vault.shares.p256.Scalar.from_u64(7))?
+        let result = try check_pair(o,g)
+        o.release()
+        assert result is .Ok(_)
+    }
+}

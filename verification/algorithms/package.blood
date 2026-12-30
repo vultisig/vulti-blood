@@ -1,0 +1,10 @@
+Package {
+    name: "kat"
+    caps: []
+    deps: [
+        Dep { name: "verify" }
+        Dep { name: "mlkem", allow_ffi: true }
+        Dep { name: "mldsa", allow_ffi: true }
+        Dep { name: "totp", allow_ffi: true }
+    ]
+}

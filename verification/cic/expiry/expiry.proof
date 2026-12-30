@@ -1,0 +1,17 @@
+goal vproof.Model.looks_on.returns {
+    intros;
+    unfold [Specs.vproof.Model.looks_on.post];
+    rw [sw_bb0_v0];
+    auto
+}
+goal vproof.Model.looks_on.overflow_add_bb2_i5_1 {
+    intros;
+    rw [sw_bb0_v1] at pre;
+    auto
+}
+goal vproof.Model.looks_on.returns_1 {
+    intros;
+    unfold [Specs.vproof.Model.looks_on.post];
+    rw [sw_bb0_v1];
+    auto
+}

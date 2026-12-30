@@ -1,0 +1,5 @@
+namespace cosign
+
+test "verification complete cosigner ID domain" {
+    for i in 0..256u64 { assert is_cosigner(i.to_u8()) == (i >= 6 && i <= 15) }
+}

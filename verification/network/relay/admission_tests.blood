@@ -1,0 +1,30 @@
+namespace vpnetwork.relay
+
+test "iroh packet events require Up and confirmations require Login" {
+    let url = RelayUrl.parse("https://relay.example.com")?
+    let c = Client.new(url, [42; 32], [22; 32])
+    defer c.close()
+    let tx = std.bytes.Bytes.new()
+    for phase in [Phase.Upgrade, Phase.Login { version: .V1 }, Phase.Login { version: .V2 }, Phase.Login { version: .V3 }, Phase.Up, Phase.Over] {
+        for code in [2u8, 6u8, 7u8] {
+            for length in 1..40u64 {
+                c.phase = phase
+                let bytes: [u8; 40] = [0; 40]
+                bytes[0] = code
+                let events: Vec<Event> = []
+                let result = try take_message(mut c, bytes[..length].to_vec(), mut tx, mut events)
+                let confirm = code == 2 && phase is .Login { .. }
+                let data = code == 6 || code == 7
+                let header = if code == 6 { 34u64 } else { 36u64 }
+                let deliver = data && phase is .Up && length > header
+                assert result.is_ok() == (confirm || (data && phase is .Up && length >= header))
+                assert c.is_up() == (confirm || phase is .Up)
+                if confirm {
+                    assert events.len() == 1 && events[0] is .Up { .. }
+                } else if deliver {
+                    assert events.len() == 1 && events[0] is .Packets { bytes: payload, .. } && payload.len() == length - header
+                } else { assert events.is_empty() }
+            }
+        }
+    }
+}

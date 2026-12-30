@@ -1,0 +1,37 @@
+namespace secure.channel_tests
+
+// Each edge uses secure.Channel against the repository's in-memory TLS server.
+// Bits 0..2 select the wrong name, unknown issuer and expiry independently.
+@derive(Copy)
+struct Authority {}
+impl verify.Named<u64> for Authority {
+    fn action_name(_m: Self, a: u64) -> str { "TLS trust combination $a" }
+}
+impl verify.Model<u64, u64> for Authority {
+    fn init(_m: Self, mut out: Vec<u64>) { out.push(0) }
+    fn actions(_m: Self, s: u64, mut out: Vec<u64>) {
+        if s == 0 { for a in 0..32u64 { out.push(a) } } else { out.push(32) }
+    }
+    fn step(_m: Self, s: u64, a: u64) -> Option<u64> {
+        if s != 0 { return .Some(0) }
+        let host = if a & 1 == 0 { "example.test" } else { "other.test" }
+        let stamp = if a & 4 == 0 { NOW } else { NOW + 20 * 365 * 86400 }
+        let chunks = [1u64, 5, 1000, 1000000]
+        let status = try {
+            let trust = if a & 2 == 0 { roots()? } else { tls.TrustStore.new() }
+            meet(host, move trust, stamp, chunks[a / 8])?
+        } catch { _ => "unexpected error" }
+        if a % 8 == 0 && status == "talked" { return .Some(1) }
+        if a % 8 != 0 && std.text.starts_with(status, "Error.BadCertificate") { return .Some(2) }
+        .Some(3)
+    }
+    fn check(_m: Self, s: u64, mut broken: Vec<verify.FailureId>) {
+        if s == 3 { broken.push(verify.FailureId.invariant("relay", verify.FailureKind.Custom("TLS name, trust, expiry or transport"))) }
+    }
+}
+test "handshake relay trust matrix" {
+    let checked = verify.spec<Authority, u64, u64>(Authority {}).try_explore(.{ name: "TLS authority" })
+    if checked.verdict is verify.Proof.Proved { stats: verify.ProofStats.Graph { states, edges, .. } } {
+        assert states == 3 && edges == 34
+    } else { assert false }
+}

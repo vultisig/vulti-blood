@@ -1,0 +1,45 @@
+--- a/compiler/proof/cic/lower.blood
++++ b/compiler/proof/cic/lower.blood
+@@ -71,7 +71,10 @@
+-
++
+ @derive(Copy, Eq, Show)
+ pub struct LowerOptions {
+-    pub max_paths: u64 = 512,
++    /// Maximum symbolic paths, including pending paths and loop cut points.
++    pub max_paths: u64 = 4096,
++    /// Independent bound for repeated block visits, including empty jumps.
++    pub max_block_visits: u64 = 65536,
+     pub max_steps: u64 = 8192,
+     /// When `false`, skips `Nat.le`/`Int.le` range assumptions (only for
+     /// standalone tests without `reflect.bproof` that use `Bool`/`Struct`/`Enum`).
+@@ -922,11 +925,17 @@
+     let ret_seq: u64 = 0
+     let trap_paths: u64 = 0
+     let safety_obs: u64 = 0
+-    let visited_paths: u64 = 0
++    let block_visits: u64 = 0
++    let loop_cuts: u64 = 0
+-
++
+     while work.len() > 0 {
+-        visited_paths += 1
+-        if visited_paths > options.max_paths {
++        block_visits += 1
++        if block_visits > options.max_block_visits {
++            fail .BoundExceeded { fn_name, what: "max_block_visits (${options.max_block_visits})" }
++        }
++        // An unconditional jump continues a path. A branch replaces the
++        // popped frame with one pending path per successor.
++        if ret_seq + trap_paths + loop_cuts + work.len() > options.max_paths {
+             fail .BoundExceeded { fn_name, what: "max_paths (${options.max_paths})" }
+         }
+         let LFrame { bb_pos, slots, regs, binders, active_loops, tag_of, known_enum, ranged, steps } = work.pop() catch { std.NotFound => break }
+@@ -947,6 +956,7 @@
+                     emit_ob(mut env, tc, mut obs, "loop_bb${lp.header_id}_smaller_$seq", "loop measure decreases", binders.view_of(), lt, def, blk.loop_origin)?
+                 }
+                 seq += 1
++                loop_cuts += 1
+                 continue
+             } else {
+                 let inv_init = apply_loop_fn(mut env, fn_name, ls.inv, entry_params.view_of(), slots.view_of(), ls.slot_order.view_of())?

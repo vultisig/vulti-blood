@@ -1,0 +1,16 @@
+K2 direct-lib [pCIC]: 7 target(s), 466 linked fn(s) (admit=2612ms select=11ms inspect=494ms link=129ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+PROVED vproof.ack_implies_recovery [pCIC total]: goals=4/4 paths=2 traps=0 safety=0 steps=8283 taint=public time=47962us
+PROVED vproof.ack [pCIC total]: goals=4/4 paths=4 traps=0 safety=0 steps=3253 taint=public time=9769us
+PROVED vproof.fold_slot [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=1075 taint=public time=2969us
+PROVED vproof.installed [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=1109 taint=public time=3625us
+PROVED vproof.prefer_disk [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=17708 taint=public time=81532us
+PROVED vproof.recover [pCIC total]: goals=7/7 paths=7 traps=0 safety=0 steps=2743 taint=public time=17757us
+PROVED vproof.saved [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=427 taint=public time=1653us
+MODULAR_CLOSURE ok (2 callee edge(s), all proved in this run)
+BOUNDARY ok=true headlines=32 spec_consts=21 contract_consts=32 axioms=[Classical.choice, Quot.sound, propext] time=8ms
+VC_LOCK root=a86beaf5be8e2fb25b5dc49fff1c7abfa7624308dda56363357416e9193cda99 receipts=25 theorems=0 prove_total=4426ms
+SPEC_LOCK root=8ce8c7998045c8d9a5cb3800bf10d0fd7e712aa4aab3d8fb5a2e4f7288a9b691 spec_consts=21
+  wrote spec lock -> storage.spec.lock
+  wrote .bproof (1456924 B) -> storage.bproof

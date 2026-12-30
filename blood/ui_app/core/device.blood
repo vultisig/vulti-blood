@@ -6,6 +6,10 @@ namespace app.device
 /// The app's folder. A name is `slots/<tag>`, `main/vault.bin` and the like.
 pub service Disk {
     fn read(name: str) -> Option<Vec<u8>>;
+    /// Outer None is an I/O failure. Only a confirmed missing file is Some(None).
+    fn checked_read(_name: str) -> Option<Option<Vec<u8>>> { .None }
+    /// Some(true) removed a file, Some(false) found none. None is a failure.
+    fn checked_remove(_name: str) -> Option<bool> { .None }
     /// Whole, or as it was.
     fn write(name: str, bytes: [u8]) -> bool;
     /// The same for bytes that lie elsewhere too, so that nobody waits until they are on the medium: after a power cut the file is whole, as it was
@@ -18,7 +22,7 @@ pub service Disk {
     /// When it was last written, in Unix seconds; 0 when that is not known, or there is no such file.
     fn changed(name: str) -> u64;
     /// `f` while nobody else, in this process or another, is in an `alone` of the same `name`: to read a file and write it again. Only this
-    /// waits; `read` and `write` do not. In memory there is nobody else.
+    /// waits; `read` and `write` do not. Slot writes skip `f` when locking fails. In memory there is nobody else.
     fn alone(_name: str, f: || -> ()) { f() }
     /// Gives these files and folders, of those that are there, one time: what was written last is not to be seen (`app.places.even`). On a real disk alone.
     fn one_time(_names: [str]) { }
@@ -166,8 +170,29 @@ pub service Now { fn seconds() -> u64; }
 
 // ------------------------------------------------------------- stand-ins
 
+/// All vault slot writers share the same sentinel, including the test folder.
+/// A skipped callback leaves the save's initial unwritten error intact.
+pub fn with_slots(root: str, f: || -> ()) needs { std.sys.Fs } {
+    if root.is_empty() { return }
+    if (try std.sys.Fs.make_dir_all(root)) is .Err(_) { return }
+    let .Ok(fd) = try std.sys.Fs.open_mode_os(std.path.OsPath.from_str("$root/slots.lock"), .ReadWriteCreateNoFollow, 0o600) else { return }
+    let held = (try std.sys.Fs.lock(fd, .Exclusive)) is .Ok(_)
+    if held { f() }
+    std.sys.Fs.close_quiet(move fd)
+}
+
 /// Files under `root`, each written beside its place and moved in.
 pub layer Folder(move root: str): Disk needs { std.sys.Fs, std.os.Libc } {
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> {
+        try { .Some(.Some(std.sys.Fs.read("$root/$name")?)) } catch {
+            std.sys.IoError { kind, .. } => if kind is std.sys.IoKind.NotFound { .Some(.None) } else { .None }
+        }
+    }
+    fn checked_remove(name: str) -> Option<bool> {
+        try { std.os.unlink("$root/$name")?; .Some(true) } catch {
+            std.os.Errno { code } => if code == std.os.ENOENT { .Some(false) } else { .None }
+        }
+    }
     fn read(name: str) -> Option<Vec<u8>> { try { .Some(std.sys.Fs.read("$root/$name")?) } catch { _ => .None } }
     fn write(name: str, bytes: [u8]) -> bool {
         try {
@@ -207,6 +232,7 @@ pub layer Folder(move root: str): Disk needs { std.sys.Fs, std.os.Libc } {
     /// The lock is a file of its own beside it, `.<name>.lock`, which stays. Where it cannot be made it goes on without, as the Swift app does
     /// (SharedContainer.swift:517).
     fn alone(name: str, f: || -> ()) {
+        if name == "slots" { with_slots(root, f); return }
         let _ = try std.sys.Fs.make_dir_all(std.path.parent("$root/$name") ?? root)
         let held = try std.sys.Fs.lock_path("$root/$name")
         f()
@@ -224,6 +250,12 @@ pub fn Files.written(mut f: Files, name: str, at: u64) { f.times.retain { x => x
 pub fn Files.get(f: Files, name: str) -> Option<Vec<u8>> { f.at.get_cloned(name) }
 
 pub layer Memory(files: std.sync.Shared<std.sync.Mutex<Files>>): Disk {
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> {
+        .Some(std.sync.Shared.with_mutex<Files, Option<Vec<u8>>>(files, |mut f: Files| -> Option<Vec<u8>> { f.get(name) }))
+    }
+    fn checked_remove(name: str) -> Option<bool> {
+        .Some(std.sync.Shared.with_mutex<Files, bool>(files, |mut f: Files| -> bool { f.take(name).is_some() }))
+    }
     fn read(name: str) -> Option<Vec<u8>> { std.sync.Shared.with_mutex<Files, Option<Vec<u8>>>(files, |mut f: Files| -> Option<Vec<u8>> { f.get(name) }) }
     fn write(name: str, bytes: [u8]) -> bool {
         std.sync.Shared.with_mutex<Files, ()>(files, |mut f: Files| { f.at.insert(name.clone(), bytes.to_vec()) })

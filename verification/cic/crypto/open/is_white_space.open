@@ -1,0 +1,162 @@
+OPEN vproof.is_white_space [pCIC total]: goals=76/78 open=6 taint=public time=14013659us
+open goal `vproof.is_white_space.returns_44.1.inl.inl.inl.inl.inr` (auto: could not close goal)
+  known:
+    local0 : @Nat
+    local0_hi : (@Nat.le local0 4294967295)
+    pre : (@Specs.vproof.is_white_space.pre local0)
+    br_bb0_t : (@Eq.{1} @Bool (@Nat.ble 9 local0) @Bool.true)
+    br_bb3_f : (@Eq.{1} @Bool (@Nat.ble local0 13) @Bool.false)
+    br_bb7_f : (@Eq.{1} @Bool @Bool.false @Bool.false)
+    br_bb9_f : (@Eq.{1} @Bool (@Nat.beq local0 32) @Bool.false)
+    br_bb11_f : (@Eq.{1} @Bool (@Nat.beq local0 133) @Bool.false)
+    br_bb13_f : (@Eq.{1} @Bool (@Nat.beq local0 160) @Bool.false)
+    br_bb15_f : (@Eq.{1} @Bool (@Nat.beq local0 5760) @Bool.false)
+    br_bb17_t : (@Eq.{1} @Bool (@Nat.ble 8192 local0) @Bool.true)
+    br_bb19_f : (@Eq.{1} @Bool (@Nat.ble local0 8202) @Bool.false)
+    br_bb23_f : (@Eq.{1} @Bool @Bool.false @Bool.false)
+    br_bb25_f : (@Eq.{1} @Bool (@Nat.beq local0 8232) @Bool.false)
+    br_bb27_f : (@Eq.{1} @Bool (@Nat.beq local0 8233) @Bool.false)
+    br_bb29_f : (@Eq.{1} @Bool (@Nat.beq local0 8239) @Bool.false)
+    br_bb31_f : (@Eq.{1} @Bool (@Nat.beq local0 8287) @Bool.false)
+    br_bb33_f : (@Eq.{1} @Bool (@Nat.beq local0 12288) @Bool.false)
+    h : (@Eq.{1} @Nat local0 8232)
+  goal:
+    (@Eq.{1} @Bool @Bool.false @Bool.true)
+  paste:
+    goal vproof.is_white_space.returns_44 {
+      ?
+    }
+open goal `vproof.is_white_space.returns_44.1.inl.inl.inl.inr` (auto: could not close goal)
+  known:
+    local0 : @Nat
+    local0_hi : (@Nat.le local0 4294967295)
+    pre : (@Specs.vproof.is_white_space.pre local0)
+    br_bb0_t : (@Eq.{1} @Bool (@Nat.ble 9 local0) @Bool.true)
+    br_bb3_f : (@Eq.{1} @Bool (@Nat.ble local0 13) @Bool.false)
+    br_bb7_f : (@Eq.{1} @Bool @Bool.false @Bool.false)
+    br_bb9_f : (@Eq.{1} @Bool (@Nat.beq local0 32) @Bool.false)
+    br_bb11_f : (@Eq.{1} @Bool (@Nat.beq local0 133) @Bool.false)
+    br_bb13_f : (@Eq.{1} @Bool (@Nat.beq local0 160) @Bool.false)
+    br_bb15_f : (@Eq.{1} @Bool (@Nat.beq local0 5760) @Bool.false)
+    br_bb17_t : (@Eq.{1} @Bool (@Nat.ble 8192 local0) @Bool.true)
+    br_bb19_f : (@Eq.{1} @Bool (@Nat.ble local0 8202) @Bool.false)
+    br_bb23_f : (@Eq.{1} @Bool @Bool.false @Bool.false)
+    br_bb25_f : (@Eq.{1} @Bool (@Nat.beq local0 8232) @Bool.false)
+    br_bb27_f : (@Eq.{1} @Bool (@Nat.beq local0 8233) @Bool.false)
+    br_bb29_f : (@Eq.{1} @Bool (@Nat.beq local0 8239) @Bool.false)
+    br_bb31_f : (@Eq.{1} @Bool (@Nat.beq local0 8287) @Bool.false)
+    br_bb33_f : (@Eq.{1} @Bool (@Nat.beq local0 12288) @Bool.false)
+    h : (@Eq.{1} @Nat local0 8233)
+  goal:
+    (@Eq.{1} @Bool @Bool.false @Bool.true)
+  paste:
+    goal vproof.is_white_space.returns_44 {
+      ?
+    }
+open goal `vproof.is_white_space.returns_44.1.inl.inl.inr` (auto: could not close goal)
+  known:
+    local0 : @Nat
+    local0_hi : (@Nat.le local0 4294967295)
+    pre : (@Specs.vproof.is_white_space.pre local0)
+    br_bb0_t : (@Eq.{1} @Bool (@Nat.ble 9 local0) @Bool.true)
+    br_bb3_f : (@Eq.{1} @Bool (@Nat.ble local0 13) @Bool.false)
+    br_bb7_f : (@Eq.{1} @Bool @Bool.false @Bool.false)
+    br_bb9_f : (@Eq.{1} @Bool (@Nat.beq local0 32) @Bool.false)
+    br_bb11_f : (@Eq.{1} @Bool (@Nat.beq local0 133) @Bool.false)
+    br_bb13_f : (@Eq.{1} @Bool (@Nat.beq local0 160) @Bool.false)
+    br_bb15_f : (@Eq.{1} @Bool (@Nat.beq local0 5760) @Bool.false)
+    br_bb17_t : (@Eq.{1} @Bool (@Nat.ble 8192 local0) @Bool.true)
+    br_bb19_f : (@Eq.{1} @Bool (@Nat.ble local0 8202) @Bool.false)
+    br_bb23_f : (@Eq.{1} @Bool @Bool.false @Bool.false)
+    br_bb25_f : (@Eq.{1} @Bool (@Nat.beq local0 8232) @Bool.false)
+    br_bb27_f : (@Eq.{1} @Bool (@Nat.beq local0 8233) @Bool.false)
+    br_bb29_f : (@Eq.{1} @Bool (@Nat.beq local0 8239) @Bool.false)
+    br_bb31_f : (@Eq.{1} @Bool (@Nat.beq local0 8287) @Bool.false)
+    br_bb33_f : (@Eq.{1} @Bool (@Nat.beq local0 12288) @Bool.false)
+    h : (@Eq.{1} @Nat local0 8239)
+  goal:
+    (@Eq.{1} @Bool @Bool.false @Bool.true)
+  paste:
+    goal vproof.is_white_space.returns_44 {
+      ?
+    }
+open goal `vproof.is_white_space.returns_44.1.inl.inr` (auto: could not close goal)
+  known:
+    local0 : @Nat
+    local0_hi : (@Nat.le local0 4294967295)
+    pre : (@Specs.vproof.is_white_space.pre local0)
+    br_bb0_t : (@Eq.{1} @Bool (@Nat.ble 9 local0) @Bool.true)
+    br_bb3_f : (@Eq.{1} @Bool (@Nat.ble local0 13) @Bool.false)
+    br_bb7_f : (@Eq.{1} @Bool @Bool.false @Bool.false)
+    br_bb9_f : (@Eq.{1} @Bool (@Nat.beq local0 32) @Bool.false)
+    br_bb11_f : (@Eq.{1} @Bool (@Nat.beq local0 133) @Bool.false)
+    br_bb13_f : (@Eq.{1} @Bool (@Nat.beq local0 160) @Bool.false)
+    br_bb15_f : (@Eq.{1} @Bool (@Nat.beq local0 5760) @Bool.false)
+    br_bb17_t : (@Eq.{1} @Bool (@Nat.ble 8192 local0) @Bool.true)
+    br_bb19_f : (@Eq.{1} @Bool (@Nat.ble local0 8202) @Bool.false)
+    br_bb23_f : (@Eq.{1} @Bool @Bool.false @Bool.false)
+    br_bb25_f : (@Eq.{1} @Bool (@Nat.beq local0 8232) @Bool.false)
+    br_bb27_f : (@Eq.{1} @Bool (@Nat.beq local0 8233) @Bool.false)
+    br_bb29_f : (@Eq.{1} @Bool (@Nat.beq local0 8239) @Bool.false)
+    br_bb31_f : (@Eq.{1} @Bool (@Nat.beq local0 8287) @Bool.false)
+    br_bb33_f : (@Eq.{1} @Bool (@Nat.beq local0 12288) @Bool.false)
+    h : (@Eq.{1} @Nat local0 8287)
+  goal:
+    (@Eq.{1} @Bool @Bool.false @Bool.true)
+  paste:
+    goal vproof.is_white_space.returns_44 {
+      ?
+    }
+open goal `vproof.is_white_space.returns_44.1.inr` (auto: could not close goal)
+  known:
+    local0 : @Nat
+    local0_hi : (@Nat.le local0 4294967295)
+    pre : (@Specs.vproof.is_white_space.pre local0)
+    br_bb0_t : (@Eq.{1} @Bool (@Nat.ble 9 local0) @Bool.true)
+    br_bb3_f : (@Eq.{1} @Bool (@Nat.ble local0 13) @Bool.false)
+    br_bb7_f : (@Eq.{1} @Bool @Bool.false @Bool.false)
+    br_bb9_f : (@Eq.{1} @Bool (@Nat.beq local0 32) @Bool.false)
+    br_bb11_f : (@Eq.{1} @Bool (@Nat.beq local0 133) @Bool.false)
+    br_bb13_f : (@Eq.{1} @Bool (@Nat.beq local0 160) @Bool.false)
+    br_bb15_f : (@Eq.{1} @Bool (@Nat.beq local0 5760) @Bool.false)
+    br_bb17_t : (@Eq.{1} @Bool (@Nat.ble 8192 local0) @Bool.true)
+    br_bb19_f : (@Eq.{1} @Bool (@Nat.ble local0 8202) @Bool.false)
+    br_bb23_f : (@Eq.{1} @Bool @Bool.false @Bool.false)
+    br_bb25_f : (@Eq.{1} @Bool (@Nat.beq local0 8232) @Bool.false)
+    br_bb27_f : (@Eq.{1} @Bool (@Nat.beq local0 8233) @Bool.false)
+    br_bb29_f : (@Eq.{1} @Bool (@Nat.beq local0 8239) @Bool.false)
+    br_bb31_f : (@Eq.{1} @Bool (@Nat.beq local0 8287) @Bool.false)
+    br_bb33_f : (@Eq.{1} @Bool (@Nat.beq local0 12288) @Bool.false)
+    h : (@Eq.{1} @Nat local0 12288)
+  goal:
+    (@Eq.{1} @Bool @Bool.false @Bool.true)
+  paste:
+    goal vproof.is_white_space.returns_44 {
+      ?
+    }
+open goal `vproof.is_white_space.returns_51.1.inl.inl.inl.inl.inl.inl.inr` (auto: could not close goal)
+  known:
+    local0 : @Nat
+    local0_hi : (@Nat.le local0 4294967295)
+    pre : (@Specs.vproof.is_white_space.pre local0)
+    br_bb0_t : (@Eq.{1} @Bool (@Nat.ble 9 local0) @Bool.true)
+    br_bb3_f : (@Eq.{1} @Bool (@Nat.ble local0 13) @Bool.false)
+    br_bb7_f : (@Eq.{1} @Bool @Bool.false @Bool.false)
+    br_bb9_f : (@Eq.{1} @Bool (@Nat.beq local0 32) @Bool.false)
+    br_bb11_f : (@Eq.{1} @Bool (@Nat.beq local0 133) @Bool.false)
+    br_bb13_f : (@Eq.{1} @Bool (@Nat.beq local0 160) @Bool.false)
+    br_bb15_f : (@Eq.{1} @Bool (@Nat.beq local0 5760) @Bool.false)
+    br_bb17_f : (@Eq.{1} @Bool (@Nat.ble 8192 local0) @Bool.false)
+    br_bb23_f : (@Eq.{1} @Bool @Bool.false @Bool.false)
+    br_bb25_f : (@Eq.{1} @Bool (@Nat.beq local0 8232) @Bool.false)
+    br_bb27_f : (@Eq.{1} @Bool (@Nat.beq local0 8233) @Bool.false)
+    br_bb29_f : (@Eq.{1} @Bool (@Nat.beq local0 8239) @Bool.false)
+    br_bb31_f : (@Eq.{1} @Bool (@Nat.beq local0 8287) @Bool.false)
+    br_bb33_f : (@Eq.{1} @Bool (@Nat.beq local0 12288) @Bool.false)
+    h : (@Eq.{1} @Nat local0 5760)
+  goal:
+    (@Eq.{1} @Bool @Bool.false @Bool.true)
+  paste:
+    goal vproof.is_white_space.returns_51 {
+      ?
+    }

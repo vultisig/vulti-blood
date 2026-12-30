@@ -1,0 +1,64 @@
+namespace bquic.tls
+
+// Test the boundary after a raw-key server flight and before the client proof.
+@derive(Copy)
+priv struct RawGate {}
+impl verify.Named<u64> for RawGate {
+    fn action_name(_m: Self, a: u64) -> str { "QUIC raw key scenario $a" }
+}
+priv fn raw_gate(a: u64) -> u64 fails { BadServerConfig, BadClientConfig, SetupFailed, HandshakeError } {
+    let cuts = [0u64, 1, 7, 1200]
+    let cut = cuts[a / 2]
+    let correct = a % 2 == 0
+    let config = raw_server()?
+    defer config.release()
+    let expect = if correct { public_of(SERVER_KEY) } else { public_of(CLIENT_KEY) }
+    let c = raw_client(expect)?
+    defer c.wipe()
+    let s = raw_start(config)?
+    defer s.wipe()
+    let flight = raw_answer(mut c, mut s, cut)?
+    if !correct {
+        let why = received(mut c, .Handshake, flight.view_of())
+        if why != .Some(.Certificate { fault: .UnknownIssuer, depth: 0 }) { return 3 }
+        if c.is_complete() || c.peer().is_some() || !output(mut c, .Handshake).is_empty() || s.is_complete() { return 3 }
+        return 2
+    }
+    if !same_secrets(c.take_secrets(.Handshake), s.take_handshake_secrets()) { return 3 }
+    feed(mut c, .Handshake, flight.view_of(), cut)?
+    if !c.is_complete() || s.is_complete() { return 3 }
+    let early = s.take_receive_secret()
+    let withheld = early is .None
+    end_secret(move early)
+    if !withheld { return 3 }
+    let reply = output(mut c, .Handshake)
+    feed_server(mut s, .Handshake, reply.view_of(), cut)?
+    if !(s.is_complete() && s.client() is .Some(peer) && peer.key == .Some(RawKey { bytes: public_of(CLIENT_KEY) })) { return 3 }
+    let (send, receive) = (s.take_send_secret(), s.take_receive_secret())
+    let app = c.take_secrets(.OneRtt)
+    let agree = app is .Some(pair) && send is .Some(tx) && receive is .Some(rx) && std.bytes.eq(pair.server.bytes[0], tx.bytes[0]) && std.bytes.eq(pair.client.bytes[0], rx.bytes[0])
+    end_secrets(move app)
+    end_secret(move send)
+    end_secret(move receive)
+    if agree { 1 } else { 3 }
+}
+impl verify.Model<u64, u64> for RawGate {
+    fn init(_m: Self, mut out: Vec<u64>) { out.push(0) }
+    fn actions(_m: Self, s: u64, mut out: Vec<u64>) {
+        if s == 0 { for a in 0..8u64 { out.push(a) } } else { out.push(8) }
+    }
+    fn step(_m: Self, s: u64, a: u64) -> Option<u64> {
+        if s != 0 { return .Some(0) }
+        let result = try { raw_gate(a)? } catch { _ => 3 }
+        .Some(result)
+    }
+    fn check(_m: Self, s: u64, mut broken: Vec<verify.FailureId>) {
+        if s == 3 { broken.push(verify.FailureId.invariant("QUIC", verify.FailureKind.Custom("raw peer or secret mismatch"))) }
+    }
+}
+test "handshake raw peer matrix" {
+    let checked = verify.spec<RawGate, u64, u64>(RawGate {}).try_explore(.{ name: "QUIC identity" })
+    if checked.verdict is verify.Proof.Proved { stats: verify.ProofStats.Graph { states, edges, .. } } {
+        assert states == 3 && edges == 10
+    } else { assert false }
+}

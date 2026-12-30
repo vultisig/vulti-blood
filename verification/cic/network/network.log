@@ -1,0 +1,29 @@
+K2 direct-lib [pCIC]: 20 target(s), 479 linked fn(s) (admit=908ms select=46ms inspect=622ms link=119ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 1 file(s) (12 goal(s), 0 lemma(s), 0 theorem(s), 0 loop(s))
+PROVED vproof.app_kind [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=17852 taint=public time=87234us
+PROVED vproof.binders_len [pCIC total]: goals=2/2 paths=1 traps=0 safety=1 steps=11553 taint=public time=52826us
+PROVED vproof.body_of [pCIC total]: goals=1/1 paths=1 traps=0 safety=0 steps=173 taint=public time=666us
+PROVED vproof.check_data_end [pCIC total]: goals=7/7 paths=6 traps=0 safety=1 steps=51639 taint=public time=232769us
+PROVED vproof.check_range [pCIC total]: goals=6/6 paths=6 traps=0 safety=0 steps=38437 taint=public time=159208us
+PROVED vproof.digit [pCIC total]: goals=28/28 paths=15 traps=0 safety=13 steps=281024 taint=public time=1402988us
+PROVED vproof.initial_window [pCIC total]: goals=6/6 paths=4 traps=0 safety=2 steps=70080 taint=public time=347636us
+PROVED vproof.is_due [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=7207 taint=public time=28561us
+PROVED vproof.is_word [pCIC total]: goals=66/66 paths=66 traps=0 safety=0 steps=183817 taint=public time=791733us
+PROVED vproof.is_worth_raising [pCIC total]: goals=5/5 paths=3 traps=0 safety=2 steps=77664 taint=public time=326170us
+PROVED vproof.left [pCIC total]: goals=2/2 paths=1 traps=0 safety=1 steps=131 taint=public time=497us
+PROVED vproof.lower [pCIC total]: goals=4/4 paths=3 traps=0 safety=1 steps=29179 taint=public time=131370us
+PROVED vproof.made [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=10843 taint=public time=43920us
+PROVED vproof.max_body_len [pCIC total]: goals=6/6 paths=6 traps=0 safety=0 steps=39564 taint=public time=477308us
+PROVED vproof.may_carry [pCIC total]: goals=23/23 paths=23 traps=0 safety=0 steps=82020 taint=public time=373611us
+PROVED vproof.message_frame_limit [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=11142 taint=public time=42317us
+PROVED vproof.min_window [pCIC total]: goals=2/2 paths=1 traps=0 safety=1 steps=12068 taint=public time=44832us
+PROVED vproof.relay_limit [pCIC total]: goals=24/24 paths=12 traps=0 safety=12 steps=97500 taint=public time=1315533us
+PROVED vproof.smaller_size [pCIC total]: goals=6/6 paths=4 traps=0 safety=2 steps=77246 taint=public time=332164us
+PROVED vproof.varint_len [pCIC total]: goals=5/5 paths=5 traps=0 safety=0 steps=55925 taint=public time=243298us
+BOUNDARY ok=true headlines=222 spec_consts=60 contract_consts=222 axioms=[Classical.choice, Quot.sound, propext] time=12ms
+VC_LOCK root=4104811b0e3bb667b92ee811d7c9013f699dec20d58f337182f25c5d5cbdcd14 receipts=202 theorems=0 prove_total=10281ms
+SPEC_LOCK root=9104f35d627f84c223edafdcee9f1c5c7142c64abf415cedb62b5f29335d57ec spec_consts=60
+  wrote spec lock -> network.spec.lock
+  wrote .bproof (1598008 B) -> network.bproof

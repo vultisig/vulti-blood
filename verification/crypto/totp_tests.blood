@@ -1,0 +1,22 @@
+namespace vpcrypto.totp
+
+test "TOTP byte share arithmetic for every coefficient and device byte" {
+    for i in 0..256u64 {
+        let x = i.to_u8()
+        if i > 0 { assert gf_mul(x, gf_inv(x)) == 1 }
+        let block: [u8; 256] = [0; 256]
+        for j in 0..256u64 { block[j] = j.to_u8() }
+        gf_mul_all(mut block, x)
+        for j in 0..256u64 {
+            let product: u64 = 0
+            for k in 0..8u64 {
+                if (j >> k) & 1 == 1 { product = product ^ (i << k) }
+            }
+            for k in 0..7u64 {
+                if (product >> (14 - k)) & 1 == 1 { product = product ^ (0x11bu64 << (6 - k)) }
+            }
+            assert block[j] == product.to_u8()
+            assert gf_mul(x, j.to_u8()) == product.to_u8()
+        }
+    }
+}

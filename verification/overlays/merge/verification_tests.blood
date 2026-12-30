@@ -1,0 +1,43 @@
+namespace merge
+
+// Exhaust the Cartesian product of three device edits. Distinct timestamps
+// avoid assuming a tie-break policy. Check every ordering and duplicate replay.
+fn variant(base: merge.entry.Entry, mask: u64, at: u64, value: str) -> merge.entry.Entry {
+    let v = base.clone()
+    v.updated_at = at
+    if (mask & 1) != 0 { v.notes = value.clone() }
+    if (mask & 2) != 0 { v.label = value.clone() }
+    if (mask & 4) != 0 { v.password = value.clone() }
+    stamped(v, .Some(base.clone()))
+}
+
+fn winner(a: u64, b: u64, c: u64, bit: u64, fallback: str) -> str {
+    if (c & bit) != 0 { return "C" }
+    if (b & bit) != 0 { return "B" }
+    if (a & bit) != 0 { return "A" }
+    fallback.clone()
+}
+
+test "verification: independent winners on 512 three-writer edit patterns" {
+    let base = stamped(login("id", "original", 1), .None)
+    for a: u64 in 0..8 {
+        for b: u64 in 0..8 {
+            for c: u64 in 0..8 {
+                let versions: Vec<merge.entry.Entry> = [variant(base, a, 2, "A"), variant(base, b, 3, "B"), variant(base, c, 4, "C")]
+                for i: u64 in 0..3 {
+                    for j: u64 in 0..3 {
+                        if i == j { continue }
+                        let k = 3 - i - j
+                        let got = reconciled([versions[i].clone(), versions[j].clone(), versions[k].clone()])
+                        assert got.id == "id"
+                        assert got.notes == winner(a,b,c,1,base.notes)
+                        assert got.label == winner(a,b,c,2,base.label)
+                        assert got.password == winner(a,b,c,4,base.password)
+                        let again = reconciled([versions[i].clone(), versions[j].clone(), versions[k].clone(), versions[i].clone()])
+                        assert again.notes == got.notes && again.label == got.label && again.password == got.password
+                    }
+                }
+            }
+        }
+    }
+}

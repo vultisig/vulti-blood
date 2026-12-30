@@ -1,0 +1,6 @@
+namespace vproof
+priv fn Model_looks_on_pre(m: Model, now: u64) -> bool { now < 18446744073709551615 && (match m.mine { .None => true, .Some(x) => x.at <= 18446744073709551495 }) }
+priv fn Model_looks_on_post(m: Model, now: u64, ret: bool) -> bool { match m.mine { .None => ret == false, .Some(x) => ret == (now < x.at + 119) } }
+@derive(Copy)
+@verify.Contract(target: Model.looks_on, pre: Model_looks_on_pre, post: Model_looks_on_post, total: true)
+priv struct ModelLooksOnSpec {}

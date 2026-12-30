@@ -1,0 +1,9 @@
+K2 direct-lib [pCIC]: 1 target(s), 460 linked fn(s) (admit=896ms select=8ms inspect=566ms link=112ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+PROVED vproof.packet_number_len [pCIC total]: goals=22/22 paths=12 traps=0 safety=10 steps=861068 taint=public time=4163564us
+BOUNDARY ok=true headlines=23 spec_consts=3 contract_consts=23 axioms=[Classical.choice, Quot.sound, propext] time=8ms
+VC_LOCK root=4a40fb6e44cdfcbebb4badff02e4461390b21f44187d24aa4d42a8ae1c447a80 receipts=22 theorems=0 prove_total=7982ms
+SPEC_LOCK root=8243c3d2003026cc34250496e120ce3fb13cf4ef8dc091fe9bd492597b1c719a spec_consts=3
+  wrote spec lock -> packet.spec.lock
+  wrote .bproof (1498751 B) -> packet.bproof

@@ -1,0 +1,14 @@
+namespace sshroot.ssh
+
+test "verification SSH Ed25519 key framing" {
+    let fixture: [u8; 32] = [1; 32]
+    let blob = ed25519_blob(fixture)
+    for n in 0..51u64 {
+        assert (try key_type(blob[..n])) is .Err(.BadSshKey)
+    }
+    for i in 0..256u64 {
+        blob[18] = i.to_u8()
+        if i == 32 { assert (try key_type(blob)) is .Ok(.Ed25519) }
+        else { assert (try key_type(blob)) is .Err(.BadSshKey) }
+    }
+}

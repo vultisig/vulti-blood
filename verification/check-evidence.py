@@ -1,0 +1,80 @@
+"""Fail on stale inputs or missing receipts. Replay the certificates separately."""
+from pathlib import Path
+import hashlib, json, os, re, sys
+from sweep import fingerprint
+here=Path(__file__).resolve().parent
+root=Path(os.environ.get('VULTI_ROOT',here.parent))/'blood'
+certs=here/'cic'
+def require(ok, why):
+    if not ok: sys.exit(why)
+def digest(p): return hashlib.sha256(p.read_bytes()).hexdigest()
+manifest=json.loads((here/'inputs.json').read_text())
+for p,h in manifest.items():
+    if p.startswith('verification/'):
+        file=here.parent/p
+    elif p.startswith('checkout/'):
+        file=root.parent/p[len('checkout/'):]
+    else:
+        file=root/p
+    require(file.is_file(),'Missing evidence or source: '+p)
+    require(digest(file)==h,'Changed input or certificate: '+p)
+stats=json.loads((here/'regressions.json').read_text())
+for package,row in stats.items():
+    require(fingerprint(root/package)==row['sha256'],'Changed package: '+package)
+    require(row['check'][0]==row['test'][0]==0,'Missing regression pass: '+package)
+runs=(here/'finite.log').read_text().splitlines()
+results=[line for line in runs if line.startswith('ok listed=')]
+require(len(results)==18 and all(' failed=0 skipped=0 refused=0' in r for r in results),'Incomplete finite test run')
+def check_workflows(path):
+    lines=path.read_text().splitlines()
+    suites=[('lifecycle',4),('mirror',2),('recovery',2),('aead',2),('algorithms',3),('handshake',8)]
+    wanted=[]
+    for suite,n in suites:
+        wanted.extend([f'Running {suite}',f'ok listed=0 picked={n} executed={n} passed={n} failed=0 skipped=0 refused=0'])
+    require([l for l in lines if l.startswith('Running ') or 'picked=' in l]==wanted,
+            'Missing or incomplete end-to-end suite')
+check_workflows(here/'end-to-end.log')
+bundles=set(certs.rglob('*.bproof'))
+require(bundles=={here.parent/p for p in manifest if p.endswith('.bproof')},'Certificate inventory changed')
+goals=0
+names=set()
+for cert in sorted(bundles):
+    for suffix in ('.log','.spec.lock','.recheck'):
+        require(str(cert.with_suffix(suffix).relative_to(here.parent)) in manifest,'Unpinned receipt for '+cert.name)
+    log=cert.with_suffix('.log').read_text()
+    require(f'wrote .bproof ({cert.stat().st_size} B)' in log,'Wrong certificate size for '+cert.name)
+    verdict=cert.with_suffix('.recheck').read_text()
+    require('BOUNDARY ok=true' in log and verdict.startswith('PROOF_OK format=bproof.v1 strict=true'),cert.name)
+    require(not re.search(r'^(OPEN|FAIL|ASSUMED) |skipped writing proof',log,re.M),cert.name)
+    lock=cert.with_suffix('.spec.lock').read_text().splitlines()[1].split()[1]
+    require('SPEC_LOCK root='+lock in log,cert.name)
+    rows=re.findall(r'^PROVED (\S+) \[pCIC total\]: goals=(\d+)/(\d+) paths=(\d+)',log,re.M)
+    require(rows and f': {len(rows)} target(s)' in log,cert.name)
+    for name,a,b,paths in rows:
+        key=(cert,name)
+        require(key not in names and a==b and int(a)>0 and int(paths)>0,name)
+        goals+=int(a)
+        names.add(key)
+    if cert.stem in ('time','wide','mirror','concurrent','storage'):
+        require('MODULAR_CLOSURE ok' in log and 'all proved in this run' in log,cert.name)
+require((len(bundles),len(names),goals)==(27,96,2333),'Unexpected theorem coverage')
+print(f'Sources and receipts match. {len(bundles)} bundles, {len(names)} contract checks, {goals} goals.')
+if len(sys.argv)==1:
+    print('Use cic/run.sh --replay for kernel replay.')
+elif len(sys.argv)==3 and sys.argv[1]=='--workflow-log':
+    check_workflows(Path(sys.argv[2]))
+    print('All 21 end-to-end tests passed.')
+elif len(sys.argv)==3 and sys.argv[1] in ('--replay-log','--rebuild-log'):
+    actual=Path(sys.argv[2]).read_text().splitlines()
+    expected=[c.with_suffix('.recheck').read_text().splitlines()[0] for c in bundles]
+    require(sorted(expected)==sorted(line for line in actual if line.startswith('PROOF_OK ')),
+            'Missing or changed standalone checker result')
+    if sys.argv[1]=='--rebuild-log':
+        def roots(lines):
+            return sorted(line.split()[1] for line in lines if line.startswith('VC_LOCK root='))
+        receipts=[line for c in bundles for line in c.with_suffix('.log').read_text().splitlines()]
+        require(len(roots(receipts))==len(bundles) and roots(receipts)==roots(actual),
+                'Missing or changed verification conditions')
+    print('Run matches all stored bundles.')
+else:
+    sys.exit('Expected --workflow-log FILE, --replay-log FILE or --rebuild-log FILE')

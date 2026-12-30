@@ -1,0 +1,9 @@
+K2 direct-lib [pCIC]: 1 target(s), 462 linked fn(s) (admit=1839ms select=13ms inspect=1145ms link=188ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: ../tools/verify/kernel-lean/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+FAIL vproof.later: lower: LowerErr.MissingCalleeContract { caller: vproof.later, callee: std.u64.saturating_add }
+BOUNDARY ok=true headlines=0 spec_consts=3 contract_consts=0 axioms=[Classical.choice, Quot.sound, propext] time=11ms
+VC_LOCK root=c7bf14661898c84a04bc59e65bd40228ccc247cd1fa72eb874685b9983630c49 receipts=0 theorems=0 prove_total=9372ms
+SPEC_LOCK root=38f372497cb5c0578a06b80524bff906545f2d445ef222a606d6ebeccfd9f1b1 spec_consts=3
+  wrote spec lock -> later.spec.lock
+  skipped writing proof bundle (1 failure(s))

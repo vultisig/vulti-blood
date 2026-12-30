@@ -1,0 +1,180 @@
+namespace pairing
+
+// A finite sequence of attempts. Each edge out of Idle runs both in-memory peers.
+// Outcome states 1..6 are completed purposes, 7 is rejection, 8 is a violation.
+// Leaving an outcome discards both sessions and begins a fresh attempt.
+@derive(Copy)
+struct PinPolicy { ignore_remote_denial: bool }
+
+impl verify.Named<u64> for PinPolicy {
+    fn action_name(_m: Self, a: u64) -> str {
+        if a == 96 { "reset" } else { "pin matrix $a" }
+    }
+}
+
+// 0: expected key pair, 1: no authorized peers, 2: another device,
+// 3: expected classical public key paired with a different post-quantum key.
+fn pin_list(id: u8, policy: u64) -> Vec<Pin> fails { Error } {
+    if policy == 1 { return [] }
+    if policy == 2 { return [pin(me(3))?] }
+    if policy == 3 { return [pin(Dev { shows: id, ec: id, pq: 3 })?] }
+    [pin(me(3))?, pin(me(id))?]
+}
+
+fn traffic(mut a: Session, mut b: Session) -> bool fails { Error } {
+    let one = a.seal("initiator")?
+    let two = a.seal("next")?
+    let reply = b.seal("responder")?
+    if !fails_with(mut b, two, .Decrypt) || !fails_with(mut a, one, .Decrypt) { return false }
+    if a.recv.counter != 0 || b.recv.counter != 0 { return false }
+    if !opens(mut b, one, "initiator") || !opens(mut a, reply, "responder") { return false }
+    if !fails_with(mut b, one, .Decrypt) || !fails_with(mut a, reply, .Decrypt) { return false }
+    if !opens(mut b, two, "next") { return false }
+    a.send.counter == 2 && b.recv.counter == 2 && b.send.counter == 1 && a.recv.counter == 1
+}
+
+fn attempt(index: u64, mutant: bool) -> u64 fails { Error } {
+    let purpose_id = 1 + index / 16
+    let purpose = Purpose.from_u8(purpose_id.to_u8())?
+    let ap = (index / 4) % 4
+    let bp = index % 4
+    let a = pin_list(2, ap)?
+    let b = pin_list(1, if mutant { 0 } else { bp })?
+    match try connect(purpose, me(1), me(2), .Some(a), .Some(b), 200 + 3 * index) {
+        .Err(e) => {
+            if e != .UnknownDevice || (ap == 0 && bp == 0) { return 8 }
+            7
+        }
+        .Ok(pair) => {
+            let (left, right) = move pair
+            defer left.release()
+            defer right.release()
+            if ap != 0 || bp != 0 { return 8 }
+            if !Pin.of(left).same(pin(me(2))?) || !Pin.of(right).same(pin(me(1))?) { return 8 }
+            if left.purpose != purpose || right.purpose != purpose { return 8 }
+            if left.session_id != right.session_id || left.code != right.code || left.code.len() != 6 { return 8 }
+            if !traffic(mut left, mut right)? { return 8 }
+            purpose_id
+        }
+    }
+}
+
+impl verify.Model<u64, u64> for PinPolicy {
+    fn init(_m: Self, mut out: Vec<u64>) { out.push(0) }
+    fn actions(_m: Self, s: u64, mut out: Vec<u64>) {
+        if s == 0 { for a in 0..96u64 { out.push(a) } } else { out.push(96) }
+    }
+    fn step(m: Self, s: u64, a: u64) -> Option<u64> {
+        if s != 0 { return .Some(0) }
+        let outcome = try { attempt(a, m.ignore_remote_denial)? } catch { _ => 8 }
+        .Some(outcome)
+    }
+    fn check(_m: Self, s: u64, mut broken: Vec<verify.FailureId>) {
+        if s == 8 {
+            broken.push(verify.FailureId.invariant("pairing", verify.FailureKind.Custom("pin, transcript or traffic mismatch")))
+        }
+    }
+}
+
+test "handshake matrix checks authenticated peer binding and traffic" {
+    let checked = verify.spec<PinPolicy, u64, u64>(PinPolicy { ignore_remote_denial: false }).try_explore(.{ name: "pairing" })
+    if checked.verdict is verify.Proof.Proved { stats: verify.ProofStats.Graph { states, edges, .. } } {
+        assert states == 8 && edges == 103
+    } else { assert false }
+}
+
+test "handshake matrix detects an ignored refusal" {
+    let checked = verify.spec<PinPolicy, u64, u64>(PinPolicy { ignore_remote_denial: true }).try_explore(.{ name: "ignored denial" })
+    assert checked.verdict is verify.Proof.Violated { .. }
+}
+
+// Keep identical deterministic entropy and identities in separate fixtures for
+// distinct purposes. Check both directions before accepting the proper frames.
+test "purpose and session separation across encrypted traffic" {
+    let a = pin_list(2, 0)?
+    let b = pin_list(1, 0)?
+    for i in 1..7u64 {
+        for j in 1..7u64 {
+            let (x, y) = connect(Purpose.from_u8(i.to_u8())?, me(1), me(2), .Some(a), .Some(b), 700)?
+            defer x.release()
+            defer y.release()
+            let other = if i == j { 900u64 } else { 700u64 }
+            let (u, v) = connect(Purpose.from_u8(j.to_u8())?, me(1), me(2), .Some(a), .Some(b), other)?
+            defer u.release()
+            defer v.release()
+            assert (x.session_id == u.session_id) == (i != j)
+            let outbound = x.seal("first")?
+            let inbound = v.seal("other")?
+            assert fails_with(mut v, outbound, .Decrypt) && fails_with(mut x, inbound, .Decrypt)
+            assert v.recv.counter == 0 && x.recv.counter == 0
+            assert opens(mut y, outbound, "first") && opens(mut u, inbound, "other")
+            let valid_v = u.seal("right peer")?
+            let valid_x = y.seal("left peer")?
+            assert opens(mut v, valid_v, "right peer") && opens(mut x, valid_x, "left peer")
+        }
+    }
+}
+
+// Explore two independent directional receive counters. Each state is rebuilt
+// from the same authenticated handshake and a canonical prefix. Every offered
+// delivery calls Session.open and checks both counters against the oracle.
+@derive(Copy)
+struct Delivery {}
+
+impl verify.Named<u64> for Delivery {
+    fn action_name(_m: Self, a: u64) -> str { "deliver $a" }
+}
+
+fn deliver(s: u64, a: u64) -> u64 fails { Error } {
+    let p = pin_list(2, 0)?
+    let q = pin_list(1, 0)?
+    let (x, y) = connect(.Sync, me(1), me(2), .Some(p), .Some(q), 1000)?
+    defer x.release()
+    defer y.release()
+    let xy = [x.seal("a")?, x.seal("b")?]
+    let yx = [y.seal("c")?, y.seal("d")?]
+    let expected = ["a", "b", "c", "d"]
+    let left = s % 3
+    let right = s / 3
+    for i in 0..left { if !opens(mut x, yx[i], expected[i + 2]) { return 9 } }
+    for i in 0..right { if !opens(mut y, xy[i], expected[i]) { return 9 } }
+    let i = a % 2
+    let toward_x = a < 4
+    let from_y = (a % 4) < 2
+    let wire = if from_y { yx[i].clone() } else { xy[i].clone() }
+    let ok = if toward_x { left == i && from_y } else { right == i && !from_y }
+    if toward_x {
+        if ok {
+            if !opens(mut x, wire, expected[i + 2]) { return 9 }
+            left += 1
+        } else if !fails_with(mut x, wire, .Decrypt) { return 9 }
+    } else {
+        if ok {
+            if !opens(mut y, wire, expected[i]) { return 9 }
+            right += 1
+        } else if !fails_with(mut y, wire, .Decrypt) { return 9 }
+    }
+    if x.recv.counter != left || y.recv.counter != right || x.send.counter != 2 || y.send.counter != 2 { return 9 }
+    left + 3 * right
+}
+
+impl verify.Model<u64, u64> for Delivery {
+    fn init(_m: Self, mut out: Vec<u64>) { out.push(0) }
+    fn actions(_m: Self, _s: u64, mut out: Vec<u64>) {
+        for i in 0..8u64 { out.push(i) }
+    }
+    fn step(_m: Self, s: u64, a: u64) -> Option<u64> {
+        let outcome = try { deliver(s, a)? } catch { _ => 9 }
+        .Some(outcome)
+    }
+    fn check(_m: Self, s: u64, mut broken: Vec<verify.FailureId>) {
+        if s == 9 { broken.push(verify.FailureId.invariant("traffic", verify.FailureKind.Custom("unexpected delivery or counters"))) }
+    }
+}
+
+test "authenticated channel delivery graph" {
+    let checked = verify.spec<Delivery, u64, u64>(Delivery {}).try_explore(.{ name: "delivery" })
+    if checked.verdict is verify.Proof.Proved { stats: verify.ProofStats.Graph { states, edges, .. } } {
+        assert states == 9 && edges == 72
+    } else { assert false }
+}

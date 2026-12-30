@@ -1,0 +1,13 @@
+namespace vpcrypto.blob
+
+test "verification every byte in each blob name position" {
+    let id: [u8; 65] = [48; 65]
+    for n in 0..66u64 { assert is_blob_id(id[..n]) == (n == 64) }
+    for i in 0..64u64 {
+        for j in 0..256u64 {
+            id[i] = j.to_u8()
+            assert is_blob_id(id[..64]) == ((j >= 48 && j <= 57) || (j >= 97 && j <= 102))
+        }
+        id[i] = 48
+    }
+}

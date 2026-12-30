@@ -1,0 +1,12 @@
+Package {
+    name: "vpstate"
+    caps: []
+    deps: [
+        Dep { name: "verify" }
+        Dep { name: "app" }
+        Dep { name: "emergency", allow_ffi: true }
+        Dep { name: "actlog", allow_ffi: true }
+        Dep { name: "vault", allow_ffi: true }
+        Dep { name: "vaults", allow_ffi: true }
+    ]
+}

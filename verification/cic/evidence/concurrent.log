@@ -1,0 +1,13 @@
+K2 direct-lib [pCIC]: 2 target(s), 461 linked fn(s) (admit=2072ms select=8ms inspect=410ms link=110ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: BLOOD_SOURCE/tools/verify/kernel-lean/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 1 file(s) (0 goal(s), 0 lemma(s), 1 theorem(s), 0 loop(s))
+PROVED vproof.may_run [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=1611 taint=public time=4337us
+PROVED vproof.occupancy [pCIC total]: goals=5/5 paths=3 traps=0 safety=1 steps=20488 taint=public time=91451us
+THEOREM vproof.occupancy.exclusive: steps=398 axioms=0
+MODULAR_CLOSURE ok (1 callee edge(s), all proved in this run)
+BOUNDARY ok=true headlines=11 spec_consts=6 contract_consts=11 axioms=[Classical.choice, Quot.sound, propext] time=7ms
+VC_LOCK root=9fce154d2018b01ade7ba351501a061c04f0459409a0679b55e51e861ff57f89 receipts=9 theorems=1 prove_total=3588ms
+SPEC_LOCK root=00b391b4ce3c3fd53c8314ab5e0fc57c4c1fd2296691f9087594c067afac8716 spec_consts=6
+  wrote spec lock -> concurrent.spec.lock
+  wrote .bproof (1444142 B) -> concurrent.bproof

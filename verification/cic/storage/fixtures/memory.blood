@@ -1,0 +1,94 @@
+namespace app.device
+
+pub service Disk {
+    fn names(folder: str) -> Vec<str>;
+    fn read(name: str) -> Option<Vec<u8>>;
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>>;
+    fn checked_remove(name: str) -> Option<bool>;
+    fn write(name: str, bytes: [u8]) -> bool;
+    fn soon(name: str, bytes: [u8]) -> Option<bool>;
+    fn settled(folder: str) -> bool;
+    fn remove(name: str);
+    fn alone(_name: str, f: || -> ()) { f() }
+}
+pub struct Trace {
+    first: u8 = 4, second: u8 = 4, writes: u64 = 0,
+    reject: u64 = 0, stop: u64 = 3, durable: bool = false,
+    fallback: bool = false, missing_read: bool = false, reject_remove: str = "", unreadable_main: bool = false, locked: bool = true,
+    main_present: bool = true, marker: bool = true, first_written: u64 = 0,
+}
+fn save(mut r: Trace, name: str, data: [u8]) -> bool {
+    if !name.starts_with("slots/") { return false }
+    r.writes += 1
+    let id: u64 = if name == "slots/1" { 1 } else { 2 }
+    if r.writes == 1 { r.first_written = id }
+    if id == r.reject || r.writes > r.stop { return false }
+    if id == 1 { r.first = data[0] } else { r.second = data[0] }
+    true
+}
+pub layer Memory(t: std.sync.Shared<std.sync.Mutex<Trace>>): Disk {
+    fn alone(name: str, f: || -> ()) {
+        let allowed = std.sync.Shared.with_mutex<Trace,bool>(t, |mut r: Trace| -> bool { r.locked })
+        if allowed { f() }
+    }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> {
+        std.sync.Shared.with_mutex<Trace,Option<Option<Vec<u8>>>>(t, |mut r: Trace| -> Option<Option<Vec<u8>>> {
+            if name == "main/vault.bin" && r.unreadable_main { return .None }
+            if name == "main/vault.bin" && r.main_present { return .Some(.Some([1])) }
+            if name == "slots/1" && r.missing_read { r.missing_read = false; return .None }
+            if name == "slots/1" && r.first != 0 { return .Some(.Some([r.first])) }
+            .Some(.None)
+        })
+    }
+    fn checked_remove(name: str) -> Option<bool> {
+        std.sync.Shared.with_mutex<Trace,Option<bool>>(t, |mut r: Trace| -> Option<bool> {
+            if name == r.reject_remove { return .None }
+            if name == "main/vault.bin" { r.main_present = false; return .Some(true) }
+            if name == "main/roster.count" { return .Some(false) }
+            if name == "slots/1" && r.first != 0 { r.first = 0; return .Some(true) }
+            if name == "slots/2" && r.second != 0 { r.second = 0; return .Some(true) }
+            .Some(false)
+        })
+    }
+    fn names(folder: str) -> Vec<str> {
+        std.sync.Shared.with_mutex<Trace,Vec<str>>(t, |mut r: Trace| -> Vec<str> {
+            let ns: Vec<str> = []
+            if r.first != 0 { ns.push("1") }
+            if r.second != 0 { ns.push("2") }
+            ns
+        })
+    }
+    fn read(name: str) -> Option<Vec<u8>> {
+        std.sync.Shared.with_mutex<Trace,Option<Vec<u8>>>(t, |mut r: Trace| -> Option<Vec<u8>> {
+            if name == "main/vault.bin" && r.main_present { return .Some([1]) }
+            if name == "slots/1" && r.missing_read { r.missing_read = false; return .None }
+            if name == "slots/1" && r.first != 0 { return .Some([r.first]) }
+            if name == "slots/2" && r.second != 0 { return .Some([r.second]) }
+            .None
+        })
+    }
+    fn write(name: str, bytes: [u8]) -> bool {
+        if !name.starts_with("slots/") { return true }
+        std.sync.Shared.with_mutex<Trace,bool>(t, |mut r: Trace| -> bool { save(mut r,name,bytes) })
+    }
+    fn soon(name: str, bytes: [u8]) -> Option<bool> {
+        std.sync.Shared.with_mutex<Trace,Option<bool>>(t, |mut r: Trace| -> Option<bool> {
+            if r.fallback { return .None }
+            .Some(save(mut r,name,bytes))
+        })
+    }
+    fn settled(folder: str) -> bool {
+        std.sync.Shared.with_mutex<Trace,bool>(t, |mut r: Trace| -> bool {
+            r.durable = folder == "slots" && r.stop > 2
+            r.durable
+        })
+    }
+    fn remove(name: str) {
+        std.sync.Shared.with_mutex<Trace,()>(t, |mut r: Trace| {
+            if name == "main/vault.bin" { r.main_present = false }
+            if name == "no-vault" { r.marker = false }
+            if name == "slots/1" && name != r.reject_remove { r.first = 0 }
+            if name == "slots/2" && name != r.reject_remove { r.second = 0 }
+        })
+    }
+}

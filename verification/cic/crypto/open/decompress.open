@@ -1,0 +1,43 @@
+OPEN vproof.decompress [pCIC total]: goals=0/1 open=3 taint=public time=241146us
+open goal `vproof.decompress.returns.inl.inl.intro` (auto: could not close goal)
+  known:
+    local0 : @Nat
+    local0_hi : (@Nat.le local0 18446744073709551615)
+    local1 : @Nat
+    local1_hi : (@Nat.le local1 18446744073709551615)
+    left : (@Eq.{1} @Nat local1 4)
+    right : (@Nat.lt local0 16)
+  goal:
+    (@Specs.vproof.decompress.post local0 local1 (@Nat.shiftRight (@Nat.mod (@Nat.add (@Nat.mod (@Nat.mul local0 3329) 18446744073709551616) (@Nat.mod (@Nat.shiftLeft 1 (@Nat.mod (@Nat.mod (@Nat.sub (@Nat.add local1 18446744073709551616) (@Nat.mod 1 18446744073709551616)) 18446744073709551616) 64)) 18446744073709551616)) 18446744073709551616) (@Nat.mod local1 64)))
+  paste:
+    goal vproof.decompress.returns {
+      ?
+    }
+open goal `vproof.decompress.returns.inl.inr.intro` (auto: could not close goal)
+  known:
+    local0 : @Nat
+    local0_hi : (@Nat.le local0 18446744073709551615)
+    local1 : @Nat
+    local1_hi : (@Nat.le local1 18446744073709551615)
+    left : (@Eq.{1} @Nat local1 10)
+    right : (@Nat.lt local0 1024)
+  goal:
+    (@Specs.vproof.decompress.post local0 local1 (@Nat.shiftRight (@Nat.mod (@Nat.add (@Nat.mod (@Nat.mul local0 3329) 18446744073709551616) (@Nat.mod (@Nat.shiftLeft 1 (@Nat.mod (@Nat.mod (@Nat.sub (@Nat.add local1 18446744073709551616) (@Nat.mod 1 18446744073709551616)) 18446744073709551616) 64)) 18446744073709551616)) 18446744073709551616) (@Nat.mod local1 64)))
+  paste:
+    goal vproof.decompress.returns {
+      ?
+    }
+open goal `vproof.decompress.returns.inr.intro` (auto: could not close goal)
+  known:
+    local0 : @Nat
+    local0_hi : (@Nat.le local0 18446744073709551615)
+    local1 : @Nat
+    local1_hi : (@Nat.le local1 18446744073709551615)
+    left : (@Eq.{1} @Nat local1 1)
+    right : (@Nat.lt local0 2)
+  goal:
+    (@Specs.vproof.decompress.post local0 local1 (@Nat.shiftRight (@Nat.mod (@Nat.add (@Nat.mod (@Nat.mul local0 3329) 18446744073709551616) (@Nat.mod (@Nat.shiftLeft 1 (@Nat.mod (@Nat.mod (@Nat.sub (@Nat.add local1 18446744073709551616) (@Nat.mod 1 18446744073709551616)) 18446744073709551616) 64)) 18446744073709551616)) 18446744073709551616) (@Nat.mod local1 64)))
+  paste:
+    goal vproof.decompress.returns {
+      ?
+    }

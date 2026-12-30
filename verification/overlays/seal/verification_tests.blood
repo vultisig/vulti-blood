@@ -1,0 +1,8 @@
+namespace seal
+
+test "verification every short ephemeral length" {
+    let input: [u8; 33] = [0; 33]
+    for n in 0..33u64 {
+        assert (try ephemeral_of(input[..n])) is .Err(.Malformed)
+    }
+}

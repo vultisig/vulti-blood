@@ -1,0 +1,5 @@
+namespace vproof
+priv fn is_white_space_post(c: u32, ret: bool) -> bool { ret == ((c > 8 && c < 14) || c == 32 || c == 133 || c == 160 || c == 5760 || (c > 8191 && c < 8203) || c == 8232 || c == 8233 || c == 8239 || c == 8287 || c == 12288) }
+@derive(Copy)
+@verify.Contract(target: is_white_space, post: is_white_space_post, total: true)
+priv struct IsWhiteSpaceSpec {}

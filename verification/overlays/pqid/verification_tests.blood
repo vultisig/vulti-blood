@@ -1,0 +1,13 @@
+namespace pqid
+
+test "verification public identity and signature lengths" {
+    let bytes: [u8; 3310] = [0; 3310]
+    let p = PqPublic.from_bytes(bytes[..1952])?
+    for i in 0..3311u64 {
+        if i != 1952 { assert (try PqPublic.from_bytes(bytes[..i])) is .Err(.Malformed) }
+        if i != 3309 {
+            assert (try p.verify(b"test", bytes[..i])) is .Err(.HandshakeFailed)
+            assert (try p.verify_in(b"ctx", b"test", bytes[..i])) is .Err(.BadRetirement)
+        }
+    }
+}

@@ -1,0 +1,99 @@
+theorem vproof.receive_step.monotone :
+    (forall trace : (forall i : Nat, Nat),
+     forall size : (forall i : Nat, Nat),
+     forall auth : (forall i : Nat, Bool),
+     forall step : (forall i : Nat, (Specs.vproof.receive_step.post (trace i) (size i) (auth i) (trace (Nat.succ i)))),
+     forall start : Nat,
+     forall distance : Nat,
+     (Nat.le (trace start) (trace (Nat.add start distance)))) := {
+    intro trace size auth step start distance;
+    induction distance {
+        zero => exact (Nat.le_refl (trace start)),
+        succ k ih => {
+            have tr : (Specs.vproof.receive_step.post (trace (Nat.add start k)) (size (Nat.add start k)) (auth (Nat.add start k)) (trace (Nat.succ (Nat.add start k)))) := { exact (step (Nat.add start k)) };
+            cases tr { intro both rest => cases both { intro forward bounded => exact (Nat.le_trans (trace start) (trace (Nat.add start k)) (trace (Nat.succ (Nat.add start k))) ih forward) } }
+        }
+    }
+}
+
+theorem vproof.receive_step.success :
+    (forall before : Nat, forall size : Nat, forall auth : Bool, forall after : Nat,
+     forall tr : (Specs.vproof.receive_step.post before size auth after),
+     forall allowed : (((Nat.lt before 18446744073709551615) && (Nat.le 16 size)) && (auth = Bool.true)),
+     (Nat.lt before after)) := {
+    intro before size auth after tr allowed;
+    cases tr {
+        intro bounds result => cases result {
+            inl yes => cases yes { intro ok succ => omega },
+            inr no => cases no { intro forbidden same => contradiction }
+        }
+    }
+}
+
+theorem vproof.receive_step.no_reuse :
+    (forall trace : (forall i : Nat, Nat),
+     forall size : (forall i : Nat, Nat),
+     forall auth : (forall i : Nat, Bool),
+     forall step : (forall i : Nat, (Specs.vproof.receive_step.post (trace i) (size i) (auth i) (trace (Nat.succ i)))),
+     forall start : Nat,
+     forall allowed : (((Nat.lt (trace start) 18446744073709551615) && (Nat.le 16 (size start))) && ((auth start) = Bool.true)),
+     forall distance : Nat,
+     (Nat.lt (trace start) (trace (Nat.add (Nat.succ start) distance)))) := {
+    intro trace size auth step start allowed distance;
+    exact (Nat.lt_of_lt_of_le (trace start) (trace (Nat.succ start)) (trace (Nat.add (Nat.succ start) distance))
+        (Proofs.vproof.receive_step.success (trace start) (size start) (auth start) (trace (Nat.succ start)) (step start) allowed)
+        (Proofs.vproof.receive_step.monotone trace size auth step (Nat.succ start) distance))
+}
+
+theorem vproof.receive_step.exhaustion :
+    (forall trace : (forall i : Nat, Nat),
+     forall size : (forall i : Nat, Nat),
+     forall auth : (forall i : Nat, Bool),
+     forall step : (forall i : Nat, (Specs.vproof.receive_step.post (trace i) (size i) (auth i) (trace (Nat.succ i)))),
+     forall start : Nat,
+     forall exhausted : ((trace start) = 18446744073709551615),
+     forall distance : Nat,
+     ((trace (Nat.add start distance)) = 18446744073709551615)) := {
+    intro trace size auth step start exhausted distance;
+    cases distance {
+        zero => exact exhausted,
+        succ k => {
+            have tr : (Specs.vproof.receive_step.post (trace (Nat.add start k)) (size (Nat.add start k)) (auth (Nat.add start k)) (trace (Nat.succ (Nat.add start k)))) := { exact (step (Nat.add start k)) };
+            have lo : (Nat.le (trace start) (trace (Nat.add start (Nat.succ k)))) := {
+                exact (Proofs.vproof.receive_step.monotone trace size auth step start (Nat.succ k))
+            };
+            rw [exhausted] at lo;
+            cases tr { intro both rest => cases both { intro forward bounded =>
+                exact (Nat.le_antisymm (trace (Nat.succ (Nat.add start k))) 18446744073709551615 bounded lo)
+            } }
+        }
+    }
+}
+
+theorem vproof.send_step.no_reuse :
+    (forall trace : (forall i : Nat, Nat),
+     forall sealed : (forall i : Nat, Bool),
+     forall step : (forall i : Nat, (Specs.vproof.send_step.post (trace i) (sealed i) (trace (Nat.succ i)))),
+     forall start : Nat,
+     forall room : (Nat.lt (trace start) 18446744073709551615),
+     forall ok : ((sealed start) = Bool.true),
+     forall distance : Nat,
+     (Nat.lt (trace start) (trace (Nat.add (Nat.succ start) distance)))) := {
+    intro trace sealed step start room ok distance;
+    have allowed : (((Nat.lt (trace start) 18446744073709551615) && (Nat.le 16 16)) && ((sealed start) = Bool.true)) := {
+        split { split { exact room; exact (Nat.le_refl 16) }; exact ok }
+    };
+    exact (Proofs.vproof.receive_step.no_reuse trace (fun i : Nat => 16) sealed step start allowed distance)
+}
+
+theorem vproof.send_step.exhaustion :
+    (forall trace : (forall i : Nat, Nat),
+     forall sealed : (forall i : Nat, Bool),
+     forall step : (forall i : Nat, (Specs.vproof.send_step.post (trace i) (sealed i) (trace (Nat.succ i)))),
+     forall start : Nat,
+     forall exhausted : ((trace start) = 18446744073709551615),
+     forall distance : Nat,
+     ((trace (Nat.add start distance)) = 18446744073709551615)) := {
+    intro trace sealed step start exhausted distance;
+    exact (Proofs.vproof.receive_step.exhaustion trace (fun i : Nat => 16) sealed step start exhausted distance)
+}

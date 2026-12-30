@@ -1,0 +1,11 @@
+namespace vproof
+
+priv fn comp_pre(x: u64, d: u64) -> bool { x < 3329 && (d == 4 || d == 10 || d == 1) }
+priv fn comp_post(x: u64, d: u64, ret: u64) -> bool {
+    if d == 4 { ret == ((x * 16 + 1664) / 3329) % 16 }
+    else if d == 10 { ret == ((x * 1024 + 1664) / 3329) % 1024 }
+    else { ret == ((x * 2 + 1664) / 3329) % 2 }
+}
+@derive(Copy)
+@verify.Contract(target: compress, pre: comp_pre, post: comp_post, total: true)
+priv struct CompressSpec {}

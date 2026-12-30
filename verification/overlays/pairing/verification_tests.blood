@@ -1,0 +1,16 @@
+namespace pairing
+
+test "verification every pairing purpose octet" {
+    for i in 0..256u64 {
+        let v = try Purpose.from_u8(i.to_u8())
+        match i {
+            1 => { assert v is .Ok(.Pair) },
+            2 => { assert v is .Ok(.Unlock) },
+            3 => { assert v is .Ok(.Reshare) },
+            4 => { assert v is .Ok(.Share) },
+            5 => { assert v is .Ok(.Sync) },
+            6 => { assert v is .Ok(.Cosign) },
+            _ => { assert v is .Err(.Malformed) },
+        }
+    }
+}

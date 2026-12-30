@@ -1,0 +1,8 @@
+namespace vproof
+priv fn decomp_pre(y:u64, d:u64) -> bool { (d == 4 && y < 16) || (d == 10 && y < 1024) || (d == 1 && y < 2) }
+priv fn decomp_post(y:u64, d:u64, ret:u64) -> bool {
+    if d == 4 { ret == (3329 * y + 8) / 16 } else if d == 10 { ret == (3329 * y + 512) / 1024 } else { ret == (3329 * y + 1) / 2 }
+}
+@derive(Copy)
+@verify.Contract(target: decompress, pre: decomp_pre, post: decomp_post, total: true)
+priv struct DecompSpec {}

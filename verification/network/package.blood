@@ -1,0 +1,5 @@
+Package {
+    name: "vpnetwork"
+    caps: []
+    deps: [Dep { name: "verify" }]
+}

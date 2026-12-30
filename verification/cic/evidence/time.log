@@ -1,0 +1,37 @@
+K2 direct-lib [pCIC]: 5 target(s), 464 linked fn(s) (admit=5176ms select=12ms inspect=714ms link=161ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: BLOOD_SOURCE/tools/verify/kernel-lean/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 1 file(s) (2 goal(s), 0 lemma(s), 0 theorem(s), 0 loop(s))
+fn std.u64.checked_add (def=245, blocks=5, params=2, slots=4)
+  bb0 (b0): LoadPlace LoadPlace Binary StorePlace LoadPlace LoadPlace Binary -> br bb2/bb3
+  bb1 (b1): LoadPlace StorePlace -> jump bb4
+  bb2 (b2): MakeStruct MakeEnum -> ret
+  bb3 (b3): -> jump bb1
+  bb4 (b4): TakeSlot MakeEnum -> ret
+fn vproof.wireguard_after (def=32, blocks=1, params=2, slots=2)
+  bb0 (b0): LoadPlace LoadPlace Call(std.u64.saturating_add) -> ret
+fn vproof.later (def=900, blocks=4, params=2, slots=3)
+  bb0 (b0): LoadPlace LoadPlace Const Call(std.u64.saturating_add) Binary -> br bb1/bb2
+  bb1 (b1): StorePlace -> jump bb3
+  bb2 (b2): StorePlace -> jump bb3
+  bb3 (b3): TakeSlot -> ret
+fn vproof.after (def=897, blocks=1, params=1, slots=1)
+  bb0 (b0): LoadPlace LoadConstDef Call(std.u64.saturating_add) -> ret
+fn std.u64.saturating_add (def=33, blocks=6, params=2, slots=4)
+  bb0 (b0): LoadPlace LoadPlace Call(std.u64.checked_add) ExtractEnumTag -> switch
+  bb1 (b1): ExtractEnumField StorePlace -> jump bb5
+  bb2 (b2): ExtractEnumField StorePlace -> jump bb3
+  bb3 (b3): -> jump bb4
+  bb4 (b4): LoadConstDef StorePlace -> jump bb5
+  bb5 (b5): TakeSlot -> ret
+PROVED std.u64.checked_add [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=92640 taint=public time=1118651us
+PROVED vproof.wireguard_after [pCIC total]: goals=2/2 paths=1 traps=0 safety=0 steps=145 taint=public time=677us
+PROVED vproof.later [pCIC total]: goals=3/3 paths=2 traps=0 safety=0 steps=91552 taint=public time=697564us
+PROVED vproof.after [pCIC total]: goals=2/2 paths=1 traps=0 safety=0 steps=22555 taint=public time=177681us
+PROVED std.u64.saturating_add [pCIC total]: goals=3/3 paths=2 traps=0 safety=0 steps=20689 taint=public time=127229us
+MODULAR_CLOSURE ok (4 callee edge(s), all proved in this run)
+BOUNDARY ok=true headlines=17 spec_consts=15 contract_consts=17 axioms=[Classical.choice, Quot.sound, propext] time=8ms
+VC_LOCK root=0e931ba2aa5562bfea67019b1060edb7b510b51171377e84854aaf89b91a5bd7 receipts=12 theorems=0 prove_total=7202ms
+SPEC_LOCK root=4cac537d3625d0bcd8d09fadc5f493fdd20baacfdf4222c6ec22747984ff38f6 spec_consts=15
+  wrote spec lock -> time.spec.lock
+  wrote .bproof (1452942 B) -> time.bproof

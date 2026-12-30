@@ -23,6 +23,14 @@ pub fn of(name: str) -> Option<(Side, str)> {
 /// `own`, `group`: the two folders. A program that has no `own` (the extension, whose sandbox holds it out) finds nothing there and writes nothing. Without
 /// `group`, in a build with no app group, all lies in `own`, as in the Swift app (Storage.swift:244).
 pub layer Two(move own: str, move group: str): app.device.Disk needs { std.sys.Fs, std.os.Libc, ui_shell.times.Times } {
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> {
+        let (root, at) = place(own, group, name)?
+        provide { app.device.Folder(root) } { app.device.Disk.checked_read(at) }
+    }
+    fn checked_remove(name: str) -> Option<bool> {
+        let (root, at) = place(own, group, name)?
+        provide { app.device.Folder(root) } { app.device.Disk.checked_remove(at) }
+    }
     fn read(name: str) -> Option<Vec<u8>> { let (root, at) = place(own, group, name)?; provide { app.device.Folder(root) } { app.device.Disk.read(at) } }
     fn write(name: str, bytes: [u8]) -> bool {
         let .Some((root, at)) = place(own, group, name) else { return false }
@@ -54,6 +62,7 @@ pub layer Two(move own: str, move group: str): app.device.Disk needs { std.sys.F
     fn changed(name: str) -> u64 { let .Some((root, at)) = place(own, group, name) else { return 0 }; provide { app.device.Folder(root) } { app.device.Disk.changed(at) } }
     /// `codes-out.lock` beside `codes-out.json`, 0600, which stays; where it cannot be made it goes on without (SharedContainer.swift:422, 517).
     fn alone(name: str, f: || -> ()) {
+        if name == "slots" { app.device.with_slots(own, f); return }
         let held = lock_of(own, group, name)
         f()
         if move held is .Some(fd) { std.sys.Fs.close_quiet(move fd) }
@@ -196,6 +205,14 @@ fn Home.roots(h: Home, name: str) -> Option<(str, str)> needs { std.sys.Fs } {
 }
 
 pub layer Selected(move home: Home): app.device.Disk needs { std.sys.Fs, std.os.Libc, ui_shell.times.Times } {
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> {
+        let (a, g) = home.roots(name)?
+        provide { Two(a, g) } { app.device.Disk.checked_read(name) }
+    }
+    fn checked_remove(name: str) -> Option<bool> {
+        let (a, g) = home.roots(name)?
+        provide { Two(a, g) } { app.device.Disk.checked_remove(name) }
+    }
     fn read(name: str) -> Option<Vec<u8>> {
         let (a, g) = home.roots(name)?
         provide { Two(a, g) } { app.device.Disk.read(name) }
