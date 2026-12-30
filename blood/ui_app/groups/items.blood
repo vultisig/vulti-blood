@@ -32,8 +32,8 @@ namespace app.items
     ImportCodes
     /// The login a setup link's code belongs to (`AddCodeSheet`).
     AddCode
-    /// A card's or an ID's photos, one at a time.
-    Gallery { id: str, at: u64 }
+    /// A card's or an ID's photos, or just the image displayed on a desktop file page.
+    Gallery { id: str, at: u64, file: Option<(ui.ImageId, str)> = .None }
     /// A network's join code (`WifiQRSheet`).
     WifiCode { id: str }
     /// The camera, for a photo to keep (screens/desktop.blood).
@@ -401,6 +401,10 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
             if focus is .Some((previous, requested)) && s.items.folder == requested { app.focus_folder(s, previous, mut c) }
         },
         .Ask { sheet } => {
+            if sheet is .Gallery { id, at, file: .Some((image, key)) } {
+                if at == 0 { app.enlarge_file(mut s, id, image, key) }
+                return
+            }
             s.menu = 0
             s.close_form()
             if sheet is .Rename { path } { s.items.name.set(app.b.leaf(path)) }

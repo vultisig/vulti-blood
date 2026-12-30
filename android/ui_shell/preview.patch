@@ -7,7 +7,7 @@
 --- a/groups/items.blood
 +++ b/groups/items.blood
 @@ -36,2 +36,3 @@
-     Gallery { id: str, at: u64 }
+     Gallery { id: str, at: u64, file: Option<(ui.ImageId, str)> = .None }
 +    FilePreview
      /// A network's join code (`WifiQRSheet`).
 @@ -74,2 +75,4 @@

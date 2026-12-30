@@ -363,3 +363,46 @@ test "Windows asks for a PDF page inline and exports only on request" {
     app.export_file(mut s)
     assert s.items.busy && s.last_job == before + 2
 }
+
+test "a desktop file enlarges only its displayed image and releases it on lock" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        let g = Glass {}
+        w.s.words.os = .Linux
+        pixels(30, 40)
+        app.files_tests.lay("sample.png", [1, 2, 3])
+        w.send(.Items { msg: .PickFile })
+        w.settle()
+        w.send(.Items { msg: .Go })
+        g.turn(mut w)
+        assert asked() == "pixels 840;" && g.held.len() == 1
+        let .Some(i) = w.s.page_entry() else { assert false; return }
+        let id = w.s.open.contents.entries[i].id.clone()
+        let p = w.s.items.pictures.have[0].clone()
+        for os in [app.os.Os.Linux, .Windows] {
+            w.s.words.os = os
+            app.enlarge_file(mut w.s, "other", p.id, p.key)
+            app.enlarge_file(mut w.s, id, ui.ImageId.none(), p.key)
+            app.enlarge_file(mut w.s, id, p.id, "peek/other")
+            assert w.s.sheet == .None
+            assert w.press("Preview of sample") == ""
+            g.turn(mut w)
+            let t = seen(mut w)
+            assert t.contains("AXImage Photo") && t.contains("AXButton Done")
+            assert !t.contains("Next photo") && !t.contains("Previous photo")
+            w.send(.Items { msg: .Step { forth: true } })
+            assert w.s.gallery().is_empty() && w.s.displayed_file(id, p.id, p.key).is_some()
+            assert !w.s.items.looking && app.device.Disk.names("looks").is_empty()
+            assert asked() == "" && g.held.len() == 1
+            assert w.press("Done") == "" && w.s.sheet == .None
+        }
+        assert w.press("Preview of sample") == ""
+        w.s.close()
+        g.turn(mut w)
+        assert g.held.is_empty() && w.s.items.pictures.have.is_empty()
+        app.enlarge_file(mut w.s, id, p.id, p.key)
+        assert w.s.sheet == .None
+    }
+}
