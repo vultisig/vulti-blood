@@ -3,7 +3,7 @@
 2026-12-30, first version, with holes (decision 78). Kept by the release session from what each platform session
 sends. **Test vaults only**; these are separate apps (decision 73) that call themselves an experiment; nothing is
 signed for distribution. **A row is filled only when somebody installed that very build and opened a test vault
-with it**: who, where, when. Today three rows are filled in part, each by scripts and none by a person (the wasm app, Linux amd64, Wear's emulator twin); for the others: the commands below make the packages (those marked *built*
+with it**: who, where, when. Today six rows are filled in part, each by scripts and none by a person (the wasm app, Linux amd64, Windows, Android on an x86-64 emulator, Wear on an emulator, the extensions' try zip); for the others: the commands below make the packages (those marked *built*
 were made here, twice, with the same bytes), but nobody has installed one of them and opened a vault.
 
 Before any command, once (the names of the test builds; none is the released app's):
