@@ -23,6 +23,16 @@ Of the workspace's tests picked by name 169 of 172 pass, on the build before thi
 - **The network's identity** is an item of the keyring (the secrets review's design). One that lay in a file goes in, and the file goes once the keyring gives it back. No keyring, a refusal, or one that nobody unlocks: the file stays. Seen with a stand-in, and with GNOME's own keyring for the first case. A new identity made by the network and kept was not seen: the tests have no network.
 - **A missing header of the desktop** stops the build and is named: tried without Wayland's, wgpu's, D-Bus's, RandR's and HarfBuzz's. Before, the same build said "ok" and gave a program without a window.
 
+## arm64
+
+Built on this x86-64 machine (`linux/pkg/arm64.sh`): `.deb` 7,665,712 bytes, `.rpm` 7,680,673; the same files and the same dependencies as the x86-64 packages. The renderer's library is wgpu-native's own v29.0.1.1 for aarch64 (SHA-256 `015fcdf1…`, `release/pins`), the desktop's libraries are Ubuntu's from ports.ubuntu.com, whose lists apt checks by signature.
+
+Run under qemu's user mode, without a window: `blood/ui_app/walk.sh` 489 lines of 489, as on x86-64; a vault made on arm64 opens on x86-64 and the other way round (57 lines of 57 each); `vulti-mcp` starts and answers. **Not run on hardware: the window, the graphics, the keyring, the packages' installation, and every speed.**
+
+## Keys in a TPM
+
+Written, and OFF until its cryptography has been read: `reports/linux/tpm.md`.
+
 ## Beside the released app on one computer (decision 73)
 
 No file of the two packages has the same path. Folder, keyring attribute (`vulti-blood`, not `vulti`), polkit action, timer, icon and window class are the app's own.
@@ -63,8 +73,8 @@ Of the Linux workspace's tests picked by name, 120 of 122 pass. The two others f
 ## Owed
 
 - **Install and remove in a clean system were not run for this build** (0.3.1), nor for 0.3.2 and 0.3.3: the sandbox refused the command, for the removals in it. The build of this morning passed 14 of 14 and 10 of 10. Four new checks in `package-deb.sh` and `package-rpm.sh` have therefore never run.
-- TPM keys. The released app takes the TPM first; this one has the keyring alone.
-- arm64: the released app ships both packages for it; here only x86-64 is built.
+- TPM keys: written, off, not read by a cryptographer, no real TPM asked.
+- arm64 on a real machine.
 - Upgrade from a released version and back: nothing run on Linux.
 - PDF pages, breach check, opening attachments.
 - Firefox and Flatpak browsers: the files are written and tested as files, no such browser has run.
