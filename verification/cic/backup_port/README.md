@@ -28,12 +28,25 @@ records in VaultLog, before reconciliation into visible entries.
   `repeated` proves replay is idempotent and `order` compares Rust merging in
   one direction with Blood merging in the opposite direction.
 
-[Three induction results and corollaries](merge.proof) quantify over
+[Six history results](merge.proof) quantify over
 traces satisfying the respective step postconditions. From any equal
 starting observation and the same sequence of incoming states, Rust and
 Blood agree after every finite number of restores. Blood's state never
 decreases. A record once retired stays retired at all later observations
-in the bounded state space. Only the per-record membership classes are
+in the bounded state space.
+
+The `same_merge.reordered` theorem also compares **different sequences and
+different prefix lengths**. For every delivery on either side, a witness
+points to an equal proposal in the other prefix. The witness includes the
+remaining number of steps, so the matching delivery cannot be beyond the
+observed prefix. Reusing a witness is allowed. This covers permutations,
+retransmissions and duplicate elimination. `delivered` proves that a
+proposal remains bounded by every later state. `covered` uses this to
+prove one direction of the ordering by induction. Matching deliveries
+both ways and equal initial states imply equal final classes. The checker
+uses the definitionally equal Rust and Blood merge postconditions.
+
+Only the per-record membership classes are
 compared. This excludes malformed logs, misnamed records, concurrent
 changes, reactivation via corruption repair, reconciliation, crash
 recovery and interrupted writes.

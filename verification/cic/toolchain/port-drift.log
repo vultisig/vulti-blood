@@ -1,0 +1,4 @@
+OPEN vproof.blood_action [pCIC total]: goals=3/4 open=1 taint=public time=319963us
+SPEC_LOCK root=cdd9d83bd9ebcb76b75a9a837a042a5eaf1235734ab5221412f2a4489e393fb8 spec_consts=21
+OPEN vproof.blood_apply [pCIC total]: goals=4/5 open=1 taint=public time=484572us
+SPEC_LOCK root=439bc42c6afff29be3a1163f876f9f50b5bf1a93f923f032dd5ae05d60bc1a3b spec_consts=33

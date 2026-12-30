@@ -12,3 +12,6 @@ order.verified
 same_merge.history
 blood_merge.monotone
 blood_merge.retired
+blood_merge.delivered
+blood_merge.covered
+same_merge.reordered

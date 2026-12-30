@@ -35,6 +35,19 @@ def check_workflows(path):
     require([l for l in lines if l.startswith('Running ') or 'picked=' in l]==wanted,
             'Missing or incomplete end-to-end suite')
 check_workflows(here/'end-to-end.log')
+network=(here/'network/regression.log').read_text().splitlines()
+require(network[-1:]==['ok listed=0 picked=907 executed=907 passed=907 failed=0 skipped=0 refused=0'],
+        'Missing or incomplete network regression run')
+ui=(certs/'concurrent/ui25.log').read_text().splitlines()
+require(ui[-2:]==['ok listed=0 picked=104 executed=104 passed=104 failed=0 skipped=0 refused=0',
+                  '123 screens, 0 faults'],'Incomplete UI regression run')
+drift=(certs/'toolchain/port-drift.log').read_text().splitlines()
+require(len(drift)==4,'Incomplete port negative controls')
+for start,target,lock in [(0,'blood_action','iroh_port/evidence/iroh_port.spec.lock'),
+                          (2,'blood_apply','backup_port/evidence/backup_merge.spec.lock')]:
+    locked=(certs/lock).read_text().splitlines()[1].split()[1]
+    require(drift[start].startswith(f'OPEN vproof.{target} ') and
+            drift[start+1].startswith(f'SPEC_LOCK root={locked} '),'Negative control drift for '+target)
 bundles=set(certs.rglob('*.bproof'))
 require(bundles=={here.parent/p for p in manifest if p.endswith('.bproof')},'Certificate inventory changed')
 goals=0
@@ -66,7 +79,7 @@ for cert in sorted(bundles):
                       'decompose_zero','decompose_middle','decompose_wrap','hint','tls_wire',
                       'slot_fields','slot_history','slot_authority','slot_faults'):
         require('MODULAR_CLOSURE ok' in log and 'all proved in this run' in log,cert.name)
-require((len(bundles),len(names),goals,len(theorems))==(74,442,4935,83),'Unexpected theorem coverage')
+require((len(bundles),len(names),goals,len(theorems))==(74,442,4935,86),'Unexpected theorem coverage')
 require(report(check_readme=True)==(here/'COVERAGE.md').read_text(),'Coverage inventory changed')
 print(f'Sources and receipts match. {len(bundles)} bundles, {len(names)} contract checks, {goals} goals, {len(theorems)} derived theorems.')
 if len(sys.argv)==1:

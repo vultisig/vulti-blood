@@ -112,7 +112,7 @@ if group=='merge':
     forward == reverse''','ret','bool',valid)
     (pkg/'proofs').mkdir()
     shutil.copyfile(here/'merge.proof',pkg/'proofs/merge.proof')
-    names.extend(['same_merge.history','blood_merge.monotone','blood_merge.retired'])
+    names.extend(['same_merge.history','blood_merge.monotone','blood_merge.retired','blood_merge.delivered','blood_merge.covered','same_merge.reordered'])
 elif group=='validate':
     sequence(rust,'pub const BATCH_IDS: usize = 1024;', 'const IN_BATCH: &str = "b:";', 'pub fn apply(&mut self,', 'if *b != batch.id()', 'if !self.batches.contains_key(b)', 'batch.verify(vault)?', 'checked.insert(b.clone())', 'let b = value.strip_prefix(IN_BATCH).ok_or(Error::BadRetirement)?', '.get(b)', '.or_else(|| self.batches.get(b))', 'if !checked.contains(b) && !self.batches.contains_key(b)', 'if batch.ids.binary_search(id).is_err()', 'hex::decode(b).map_err(', '// Nothing fails from here on.', 'Some(held) if batch.ids.len() > BATCH_IDS && held.ids.len() <= BATCH_IDS', 'Some(held) => (held.ids.len(), now) < (batch.ids.len(), b.as_str())')
     sequence(port,'pub const BATCH_IDS: u64 = 1024','const IN_BATCH: str = "b:"','fn VaultLog.apply(', 'if batch_id(m) != b { fail .BadRetirement }','if !log.batches.contains(b) { batch.verify(m, vault)? }','if bad is .Some(e) { fail e }', 'match batch_of(r.value)', 'match delta.batches.get_view(b.to_owned())', '.Some(batch) => lists(batch.ids, id)', '.None => match log.batches.get_view(b.to_owned())', 'if !good { bad = .Some(.BadRetirement) }', 'if bad is .Some(e) { fail e }','let b = unhex(r)', 'else { fail MALFORMED }','// Nothing fails from here on.', 'let (mine, theirs) = (held.ids.len(), batch.ids.len())')

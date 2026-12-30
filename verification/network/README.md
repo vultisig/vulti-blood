@@ -2,7 +2,7 @@
 
 Run the parent [runner](../run.sh) from the workspace. The network suite is offline and uses synthetic values. [stage.py](stage.py) extracts the specified declarations from the selected checkout into a temporary package. It changes namespaces so private helpers can be called by the checks. Tailcat's admission prefix is instrumented with a marker and a minimal stand-in for its node. Review the extraction boundaries whenever upstream source changes.
 
-## Evidence for build43
+## Offline behavior checks
 
 Blood 0.0.22 and the matching `pkg/verify` passed nine checks. The first two rows use exhaustive state-graph exploration. The others enumerate the stated input domain or exercise boundary cases. Each graph requires `Proved` with the exact state and edge counts. All code paths ran in a test build, with no network or clock capabilities.
 
@@ -14,6 +14,15 @@ Blood 0.0.22 and the matching `pkg/verify` passed nine checks. The first two row
 | [Tailcat packet](../../blood/net/tailcat/node.blood) | Exact early returns in the server hello branch through the allowlist check, ending before peer lookup | 3,408 combinations of role, empty/matching/other allowlist, lengths 0–70, message types 0–3 and zero/nonzero final disco-key byte. Empty allowlist intentionally permits any sender through this prefix. The peer has not yet authenticated. |
 | [iroh relay](../../blood/net/iroh/relay/client.blood) | [Admission matrix](relay/admission_tests.blood) calls `take_message` with a synthetic client. Only login phases accept confirmation. Only Up emits nonempty packet events. | Nine phase, version and challenge-response combinations × three message codes × lengths 1–39 with zero-filled bodies. Assumes the WebSocket message has been assembled. |
 | [iroh queue](../../blood/net/iroh/relay/held.blood) | Capacity, ordered drain, expiration and second drain | 0–66 queued packets across five dial ages around the three-second expiration point. |
+
+[907 package tests](regression.log) passed with Blood 0.0.23 using
+[the offline runner](full.sh). The four shared-owner polling adapters in
+[admission.blood](../../blood/net/iroh/server/admission.blood) explicitly type
+the nested option returned by the mutex. This preserves the difference between
+lock contention and an empty poll before both yield an empty public result.
+The [server source check](../../checks/net/iroh/server/check-source.sh) also
+passed with the patched 0.0.25 compiler. Neither check establishes scheduling
+or liveness guarantees.
 
 ## Remaining obligations
 
