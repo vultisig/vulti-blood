@@ -1,7 +1,7 @@
-// node link.mjs [link.js]: the order in which web-demo/page/link.js turns linking on and off, with a stand-in for the module, the tab lock
+// node link.mjs [link.js]: the order in which wasm/page/link.js turns linking on and off, with a stand-in for the module, the tab lock
 // (given and let go 5 ms late) and WebSocket. Asked again before the last answer, the last word counts, and nobody is asked after a no.
 import { readFileSync } from 'node:fs'
-const file = process.argv[2] ?? new URL('../../../../web-demo/page/link.js', import.meta.url)
+const file = process.argv[2] ?? new URL('../../../../wasm/page/link.js', import.meta.url)
 const { link } = await import('data:text/javascript;base64,' + readFileSync(file).toString('base64'))
 const wait = ms => new Promise(r => setTimeout(r, ms))
 let bad = 0, holder = false, refuses = false, opened = 0

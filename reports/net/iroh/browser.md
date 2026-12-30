@@ -28,7 +28,7 @@ keys and X25519MLKEM768, about 3 ms for both sides, in Node 22; the relay client
 
 - `blood/net/iroh/page`: `node.blood`, this device on iroh for a program with one thread and no socket; `lane.blood`, sessions over it with the road's rules and times
   (codes, automatic sync), for `app.link.Link`. The relay client takes and gives whole messages for it (`Client.bare`). No key, format or primitive is new.
-- `web-demo/blood/web/far.blood`: `Ways`, the page's own devices by its bus as before, all others by the relay. `web-demo/page/link.js` opens the WebSockets.
+- `wasm/blood/web/far.blood`: `Ways`, the page's own devices by its bus as before, all others by the relay. `wasm/page/link.js` opens the WebSockets.
   `demo.all.laptop.link(urls)` turns it on, `link([])` off; `linked` says `on` or `up`.
 - The home relay is the first of the four to let the page in; iroh measures them, which a page could do only by asking hosts it has no other use for.
 - **The network key** is made when linking is turned on, inside the module, and is wiped there when it is turned off. It is kept nowhere: after a reload the page has another
@@ -59,7 +59,7 @@ Not possible: devices on the same network, direct paths. Not built: tailcat in t
 
 ## On the build for a host of our own
 
-`web-demo/out.py --host`, from the merged branch (module 10,109,440 bytes), as a visitor has it: loaded a second time, so that its service worker gives `worker.js` its policy; then the checkbox, which leads to `link.html`. Local relays, Chromium, Linux.
+`wasm/out.py --host`, from the merged branch (module 10,109,440 bytes), as a visitor has it: loaded a second time, so that its service worker gives `worker.js` its policy; then the checkbox, which leads to `link.html`. Local relays, Chromium, Linux.
 
 | Other device | Checks |
 |---|---|

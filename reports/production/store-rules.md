@@ -53,7 +53,7 @@ Found from: `blood/ui_app/workspace.sh:33-60`, `ios/ui_shell/workspace.sh:12`, `
 `ios/ext/build.sh`, `mac/ui-shell/bundle.sh`, `mac/ext/plugins.sh`, `watch/project.py`, `android/ui_shell/apk.sh:43-74`,
 `android/ui_shell/toolkit.sh:13`, `android/ui_shell/symbols.py`, `wear/app.sh`, `linux/ui_shell/workspace.sh:19-21`,
 `linux/pkg/build.sh`, `linux/pkg/notices.py`, `linux/ui_shell/symbols.py`, `windows/pkg/installer.sh`,
-`windows/pkg/installer.nsi`, `checks/windows/runner-build.sh`, `web-demo/build.sh`.
+`windows/pkg/installer.nsi`, `checks/windows/runner-build.sh`, `wasm/build.sh`.
 
 "Closed build" = may it ship in a store build without giving source: yes for every row (MIT, BSD, Apache-2.0,
 Unicode-3.0, HPND, zlib; MPL-2.0 for unchanged data with a pointer to its source). Nothing GPL or LGPL-only is linked;
@@ -61,7 +61,7 @@ JNA in the Wear repack is taken under Apache-2.0. "Named" = in `NOTICE` on main 
 
 | Piece | In | Licence | Text in our tree | Named: main / branch | A package ships the text |
 |---|---|---|---|---|---|
-| Blood runtime, `std`, packages `abi ui gpu color motion image objc cbor verify`; the toolkit's C, Objective-C, Java, JS, shaders | every app | MIT, © 2026 Anomaly | only `blood/net/tls/LICENSE`, `web-demo/page/LICENSES.txt` | no / yes | web demo yes; Linux a pointer only (`linux/pkg/files/copyright:3`); others no |
+| Blood runtime, `std`, packages `abi ui gpu color motion image objc cbor verify`; the toolkit's C, Objective-C, Java, JS, shaders | every app | MIT, © 2026 Anomaly | only `blood/net/tls/LICENSE`, `wasm/page/LICENSES.txt` | no / yes | web demo yes; Linux a pointer only (`linux/pkg/files/copyright:3`); others no |
 | Inside Blood: Unicode tables; deflate planner after Zstandard and libdeflate; FDLIBM coefficients; Żmij and Dragonbox; image-rs filters; musl maths (wasm only) | every app (which functions a build reaches: not traced) | Unicode-3.0, BSD, MIT, FDLIBM, Apache-2.0 WITH LLVM-exception | none | no / yes | no |
 | Wayland protocol stubs in the toolkit: xdg-shell, xdg-decoration, cursor-shape, xdg-activation, fractional-scale, viewporter (MIT); wlr-layer-shell, text-input-v3 (HPND) | Linux | as said | none (headers kept in the fork) | no / yes | no |
 | `blood/net/iroh`: bquic, biroh, iroh | no app yet (no app package depends on it); every app once decision 66 lands | MIT | yes, five files | no / yes | no |
@@ -94,7 +94,7 @@ Per platform, "shows the notices as the released app does" (released: Docs, "Ope
 | Web demo | part: `LICENSES.txt` has Blood's MIT; not Unicode, PSL, musl, the ports' originals | RED: `help.json` is the released one |
 
 Owed after the branch: carry `THIRD-PARTY-NOTICES.md` in each package (one line each in `linux/pkg/build.sh`,
-`installer.nsi`, `bundle.sh`, `ios/ui_shell/build.sh`, `apk.sh`, `web-demo/build.sh`); a page of the app's own that
+`installer.nsi`, `bundle.sh`, `ios/ui_shell/build.sh`, `apk.sh`, `wasm/build.sh`); a page of the app's own that
 shows it; NOTICE files of ZXing, PaddleOCR and gVisor; copyright lines read from JNA and JmDNS; NSIS's text. Settled since: the BIP-39 list is MIT
 (above); decision 74 gives the copyright holder and the export answer, written into `apple-store/*/keys.plist`. The fork's own notice file calls text-input-v3 MIT and omits fractional-scale and viewporter.
 
@@ -207,13 +207,13 @@ does not block; Microsoft's kit checks only the Store package; browser stores ch
 | Wear | UNKNOWN | The preview exports the tree; no TalkBack run | `watch/wear-preview/entry.blood:32` |
 | Windows | UNKNOWN | UI Automation is in the toolkit; Narrator, keyboard and high contrast never tried | `reports/windows/needs-windows.md:33-45,71` |
 | Linux | part | AT-SPI through the toolkit, `checks/linux/a11y.py` 25 of 25; no Orca run | `reports/linux/plan.md:14` |
-| Web demo | part | 13 faults mended, keyboard walk in Chromium; no screen reader, no Safari or Firefox | `reports/web/a11y.md:5-29` |
+| Web demo | part | 13 faults mended, keyboard walk in Chromium; no screen reader, no Safari or Firefox | `reports/wasm/a11y.md:5-29` |
 | Extension popup | UNKNOWN | Nobody looked | - |
 
 ## 4. No crash reports, no analytics (decision 63); every host name
 
 **What ran.** A search of everything compiled or packed into an app (`git ls-files` of `blood/ ios/ mac/ watch/ wear/
-android/ android/link/ linux/ windows/ desktop/ web-demo/`: 2,888 files; tests, 525 files, searched apart), of the
+android/ android/link/ linux/ windows/ desktop/ wasm/`: 2,888 files; tests, 525 files, searched apart), of the
 released extension's JavaScript at `3f6bfc16`, and of these programs: the Linux app and its two helpers, **built
 here** by `linux/ui_shell/build.sh` (9.5 min; fork compiler `f81cf33e`, toolkit `bb982646`, std of `f29d7ce1` because
 the pin's own std is refused, as `reports/review-2026-12-30/fork.md:10` records); the core library by
@@ -226,8 +226,8 @@ and address patterns with the public suffix table cut out, `readelf -d` and `--d
 | `vulti-mcp` | 147,376 | `cfdf5664e5697d842991e30a88ef2485fe7d1a981b861bad667ff9a4b0de4576` |
 | `vulti-native-host` | 125,072 | `69d53bb8bda2ffb3af1cfcb042325ae79671c70881d86f699c0bbbcebff77375` |
 | `libvulti_blood.a` | 17,473,254 | `260e631dcec2f9b13ec40d1dc3211576836e7933ba3808f7c3a977a48cce92ba` |
-| `web-demo/page/demo.wasm` | 8,803,086 | `83883bf12b6c89a64ecb0771f2ff5474021c8303822b6231563fa2e0464bd8b0` |
-| `web-demo/page/hide.wasm` | 466,084 | `3a75a3ce3f66250506c45aa2c79b8248417bd18e439a96b84178d394cab3bb32` |
+| `wasm/page/demo.wasm` | 8,803,086 | `83883bf12b6c89a64ecb0771f2ff5474021c8303822b6231563fa2e0464bd8b0` |
+| `wasm/page/hide.wasm` | 466,084 | `3a75a3ce3f66250506c45aa2c79b8248417bd18e439a96b84178d394cab3bb32` |
 
 **No reporter, no analytics.** 0 hits in shipped source and in the programs for: sentry (as a word), crashlytics,
 bugsnag, appcenter, mixpanel, segment, posthog, datadog, newrelic, firebase and analytics (outside the public suffix
@@ -237,7 +237,7 @@ table and help text), MetricKit, PLCrashReporter, KSCrash, `NSSetUncaughtExcepti
 (`blood/ui_scout/native_shell/drive.swift:11`). "telemetry", 39 times in the Linux program, is the path of
 `std/sys/telemetry.blood`: it reads the machine's CPU quota from `/proc` and cgroups for the scheduler and sends
 nothing. The Linux program needs `libc` and `libm` alone; no curl, no libsoup. The web demo's page has a policy of
-`connect-src 'self'`, loads only its own files (`web-demo/page/index.html:9-13`), and `demo.wasm` has no network import.
+`connect-src 'self'`, loads only its own files (`wasm/page/index.html:9-13`), and `demo.wasm` has no network import.
 
 **Every host name** in the built programs and shipped source:
 

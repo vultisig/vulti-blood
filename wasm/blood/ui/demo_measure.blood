@@ -1,4 +1,4 @@
-// DEMO (web-demo): put beside the toolkit's own files in the demo's copy of it. `Scene.step_with` is made for tests: each
+// DEMO (wasm): put beside the toolkit's own files in the demo's copy of it. `Scene.step_with` is made for tests: each
 // `View.measure_text` of the app gets a guess there (0.6 of the font's size for each character). A real window asks its host and
 // draws once more (`Scene.step_host_text_measured_with`). This is that loop, with the page's canvas as the host.
 namespace ui

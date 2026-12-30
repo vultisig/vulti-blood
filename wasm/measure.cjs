@@ -1,4 +1,4 @@
-// How big and how fast: node web-demo/measure.cjs [wasm]. Headless Chromium on this machine; the server is this machine too.
+// How big and how fast: node wasm/measure.cjs [wasm]. Headless Chromium on this machine; the server is this machine too.
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib'), { chromium } = require('playwright')
 const HERE = path.join(__dirname, 'page'), WASM = process.argv[2] || path.join(HERE, 'demo.wasm')
 const TYPES = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.html': 'text/html', '.css': 'text/css' }

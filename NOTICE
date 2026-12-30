@@ -29,8 +29,8 @@ In this repository, with a licence file of their own:
   Icons, Copyright Google LLC. Apache License 2.0.
 - linux/pkg/files/copyright: wgpu-native and the crates in it, each with
   its licence.
-- web-demo/page: the built demo holds parts of Blood. See
-  web-demo/page/LICENSES.txt.
+- wasm/page: the built demo holds parts of Blood. See
+  wasm/page/LICENSES.txt.
 
 Not in any app, for the checks alone:
 

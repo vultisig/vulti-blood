@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The table of reports/web/demo.md: the 221 features of reports/handoff/mac/baseline-features.md, each with what the demo has of it.
+"""The table of reports/wasm/demo.md: the 221 features of reports/handoff/mac/baseline-features.md, each with what the demo has of it.
 W works, and a walk went there; R works by the app's own code, and no walk went there; S a stand-in, walked; T a stand-in, not walked;
 N not possible in a page; X not in the app, as decided. After the letter: the walk's name in test.cjs, or why."""
 import re
@@ -237,7 +237,7 @@ SAY = {"W": "works", "R": "works, not walked", "S": "stand-in", "T": "stand-in, 
 n = Counter(k for k, _ in rows.values())
 out = ["| " + " | ".join(f"{SAY[k]}: **{n[k]}**" for k in "WRSTNX") + " |", "|" + "---|" * 6, "", "| | Feature | In the demo | The walk, or why |", "|---|---|---|---|"]
 out += [f"| {i} | {names[i]} | {SAY[rows[i][0]]} | {rows[i][1]} |" for i in sorted(rows)]
-p = ROOT / "reports/web/demo.md"; t = p.read_text(); a, z = "<!-- rows.py -->\n", "<!-- /rows.py -->"
+p = ROOT / "reports/wasm/demo.md"; t = p.read_text(); a, z = "<!-- rows.py -->\n", "<!-- /rows.py -->"
 assert a in t and z in t
 p.write_text(t[:t.index(a) + len(a)] + "\n".join(out) + "\n" + t[t.index(z):])
 print({SAY[k]: v for k, v in n.items()}, sum(n.values()))

@@ -66,7 +66,7 @@ A gate should look for `VULTI_HELPER_OPEN`.
 
 **Watch, Wear.** `watch/apple-preview` and `watch/wear-preview` draw fixtures and hold no vault: they are not to be shipped. The watch apps on the core were not read.
 
-**Web demo.** Stand-ins by design (`web-demo/blood/web/stand_ins.blood`): invented data, no vault.
+**Web demo.** Stand-ins by design (`wasm/blood/web/stand_ins.blood`): invented data, no vault.
 
 **Extensions.** `mac/ui-shell/extensions/fill/fill_stand.blood` reads `VULTI_STAND`; the build uses `fill_stock_mac.blood` in its place. Mark: `VULTI_STAND`.
 

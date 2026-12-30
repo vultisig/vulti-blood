@@ -177,7 +177,7 @@ Smaller on every target; whether faster or slower was not measured, and a new co
 - A second seed but for the two above, the clang back end beside the built-in one, the searches of memory and of freed blocks, speed against the Rust, the whole compiler suite: not run for the targets. Those are the library session's and the fork session's on `linux-x64`.
 - **`arm64_32` watches** (Series 6 to 8, SE 2, first Ultra): upstream still refuses the target, and ours was never written. Nothing to move.
 - **Android `armeabi-v7a`:** the owner's patch (`reports/fork/armv7/work-in-progress.patch` on `vulti-wip/targets`, 47 files) applies to `vulti/targets` as it is. To 0.0.27 it does not: `git apply --3way --check` stops in 15 places, most of them where upstream's `TargetSpec` replaced what the patch edits. No program was ever made for ARM with it, on either version. It is on no branch, so nothing was merged.
-- wasm: the web demo's own build (`web-demo/build.sh`) is the web session's on 0.0.27.
+- wasm: the web demo's own build (`wasm/build.sh`) is the web session's on 0.0.27.
 
 ## Tools fetched, with what was received
 

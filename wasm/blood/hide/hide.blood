@@ -1,4 +1,4 @@
-// DEMO (web-demo): a key hidden in a picture, by several workers of the page at once. The hiding is the port's own
+// DEMO (wasm): a key hidden in a picture, by several workers of the page at once. The hiding is the port's own
 // (blood/picture_key, not changed): only the walk over its tries is here, for `picture.hidden.hide_with` makes them one after
 // another on the one thread a browser gives. A module of its own, small and built for speed.
 //

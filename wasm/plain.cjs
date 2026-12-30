@@ -1,4 +1,4 @@
-// How often the page starts, in a browser that nothing drives: node web-demo/plain.cjs web-demo/page <firefox> <times>. The page reports to this server by itself.
+// How often the page starts, in a browser that nothing drives: node wasm/plain.cjs wasm/page <firefox> <times>. The page reports to this server by itself.
 const http=require('http'),fs=require('fs'),path=require('path'),{spawn}=require('child_process'),os=require('os')
 const [,,HERE,FF,N]=process.argv,T={'.js':'text/javascript','.wasm':'application/wasm','.html':'text/html','.css':'text/css'}
 const PROBE=`(async()=>{const n=+(new URLSearchParams(location.search).get('n')||0),t=performance.now();let ok=false;while(performance.now()-t<9000){if(window.demo?.ready){ok=true;break}await new Promise(r=>setTimeout(r,20))}

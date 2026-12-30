@@ -1,4 +1,4 @@
-// What the demo asks of the page (web-demo/page/demo.js).
+// What the demo asks of the page (wasm/page/demo.js).
 namespace page
 
 pub shareable extern service Page {

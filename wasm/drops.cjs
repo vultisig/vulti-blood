@@ -1,5 +1,5 @@
 // Dropping on the page as a person does it, many times each: real files held over the browser (CDP's drag events), the shelf, and a phone
-// taken in the hand. Counts what came of each.   PAGE=<folder> N=<times> node web-demo/drops.cjs [names, with commas]
+// taken in the hand. Counts what came of each.   PAGE=<folder> N=<times> node wasm/drops.cjs [names, with commas]
 const fs = require('fs'), os = require('os'), http = require('http'), path = require('path'), { chromium } = require('playwright')
 const HERE = process.env.PAGE || path.join(__dirname, 'page'), N = +(process.env.N || 30), ONLY = process.argv[2]?.split(',')
 const TYPES = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.html': 'text/html', '.css': 'text/css' }

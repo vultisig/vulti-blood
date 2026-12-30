@@ -1,6 +1,6 @@
 # The wasm app's network key: where it is in memory
 
-2026-12-30, `vulti-wip/iroh-web` 7a5a63a09, module built here with 0.0.25 (`web-demo/build.sh`), run in node without a page and without a network.
+2026-12-30, `vulti-wip/iroh-web` 7a5a63a09, module built here with 0.0.25 (`wasm/build.sh`), run in node without a page and without a network.
 
 `iroh-page/look.mjs` notes the random bytes that the module draws, the key among them, and looks for the key in all of the module's memory, stack included: as it is, in base64, and as the
 two halves that Ed25519 makes of it. It plays the relays itself.
@@ -20,5 +20,5 @@ JavaScript gets no copy: `getRandomValues` writes into the module's memory.
 
 Not looked at: a connection that was answered (its handshake signs with the key), the browser's own copies of the module's memory, and a trap while linking is on.
 
-To run it: a copy of `web-demo/page` with the built `demo.wasm`, `machine.js` as `machine.mjs`, the `?v=` taken out of the imports, a `package.json` with `"type": "module"`, then
+To run it: a copy of `wasm/page` with the built `demo.wasm`, `machine.js` as `machine.mjs`, the `?v=` taken out of the imports, a `package.json` with `"type": "module"`, then
 `node --import ./pre.mjs look.mjs ROUNDS`. The dialling needs one more export in `far.blood`, `vd_look_dial(world, device, address)`, which calls `Lane.dial`; without it that step is left out.

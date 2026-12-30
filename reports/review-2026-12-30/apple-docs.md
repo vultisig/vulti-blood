@@ -204,7 +204,7 @@ Spot checks were run in a clean clone with 0.0.22. Full detail per claim is in t
     `PHASES.md`, `PORTING.md`, `HANDOFF.md`, `RULES.md`, `child-rules.md`. They are in `blood/ui_app/CONTRIBUTING.md:129-144`
     and in docstrings. `slow.sh:3` says sixteen minutes, `CONTRIBUTING.md:144` seven. `reports/walks/README.md:19,25` cite two
     commits that are not in the repository.
-11. **A new engineer cannot find**: a README for `linux/`, `windows/`, `wear/`, `web-demo/`, `desktop/`, `android/link/`
+11. **A new engineer cannot find**: a README for `linux/`, `windows/`, `wear/`, `wasm/`, `desktop/`, `android/link/`
     (the steps are in script headers); how to install the pinned compiler; which fork branch each platform's toolkit is;
     how to build `BLOOD_STD_STORE`; one line "run this before a push".
 12. Smaller, true: `android/ui_shell` `tests/changes.sh`, `awake.sh`, `feedback.sh` pass with the counts its README gives;
@@ -392,7 +392,7 @@ Seven commits, each its own, as `vulti-admin`:
 
 **Under `reports/handoff`, for the tidy-up**: scripts read `mac/first-build-probe-3/scripts` (`blood/ui_app/walk.sh`, `pair.sh`,
 `devices.sh`, `checks/net/road/app-mac.sh`, `checks/windows/fill.sh`, `never.sh`), `mac/ui/reference/frames`
-(`blood/ui_app/frames.py`), `mac/baseline-features.md` (`checks/ledger/build.py`, `web-demo/rows.py`) and
+(`blood/ui_app/frames.py`), `mac/baseline-features.md` (`checks/ledger/build.py`, `wasm/rows.py`) and
 `ios/stage-2/4-app-own-name.patch` (`ios/ui_shell/workspace.sh`, `ios/ext/lib.sh`); the ledger's `checks/ledger/evidence.tsv` cites files there by
 path (`ios/sim-1.md` 178 times, `mac/ui/` 149, `mac/road-mac*.md` 26, `mac/baseline-mac.md` 9, `ios/watch-1.md` 6), so a move
 needs those rows moved with it or the cells are dropped. Everything else there (`cloud/`, `briefs/`, the rest of `mac/`,

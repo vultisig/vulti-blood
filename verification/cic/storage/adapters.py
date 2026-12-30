@@ -12,7 +12,7 @@ def source(path):
 adapters={
     'Lent': ('android/ui_shell/phone.blood','app.device.Folder(root.clone())'),
     'Files': ('mac/ui-shell/extensions/fill/fill_ext.blood','app.places.Selected(folder.clone())'),
-    'Disks': ('web-demo/blood/web/account.blood',''),
+    'Disks': ('wasm/blood/web/account.blood',''),
     'Bad': ('checks/walks/walker/world.blood','app.device.Memory(files)'),
 }
 for name,(path,provider) in adapters.items():

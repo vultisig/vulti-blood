@@ -13,7 +13,7 @@ Reviewed at main `c513f7a1`. Machine: Linux x86-64, 4 cores, Blood 0.0.22 `#22a8
 - These layers implement `Disk` and do not override `checked_read` or `checked_remove`:
   - `android/ui_shell/phone.blood:246` `Lent`, the Android app's disk (`android/ui_shell/entry.blood:55`, `:187`).
   - `mac/ui-shell/extensions/fill/fill_ext.blood:48` `Files`.
-  - `web-demo/blood/web/account.blood:34` `Disks`.
+  - `wasm/blood/web/account.blood:34` `Disks`.
   - `checks/walks/walker/world.blood:27` `Bad`, and the test layers `android/ui_shell/tests/worker_tests.blood:5`, `blood/ui_app/tests/d_drops_tests.blood:56`.
 - Consequence: through those layers every save and every `is_main` fails with `unwritten`. `Stored.remove` fails too, because `checked_remove` has the same default.
 - Not run: I did not build the Android app or the walks. This is from the source, where the default and the caller are unambiguous. Whoever reviews Android, Mac and the walks should run one save.

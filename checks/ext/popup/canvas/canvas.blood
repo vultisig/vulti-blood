@@ -1,5 +1,5 @@
 /// The other way of the trial: the popup's first page by the toolkit, for a canvas. As little as it can be: the site, Get, the search field and Add, their styles, one frame.
-/// The page would still have to draw that frame, and to carry a tree for screen readers. How a frame is made of the toolkit without a window is web-demo's.
+/// The page would still have to draw that frame, and to carry a tree for screen readers. How a frame is made of the toolkit without a window is wasm's.
 namespace canvas
 
 pub shareable extern service Page { fn advance(face: u32, scalar: u32) -> f32 = "pg_advance" }

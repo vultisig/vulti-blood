@@ -1,4 +1,4 @@
-// DEMO (web-demo): the devices of the page, each a whole app (`app.App`) with a window of the toolkit that is drawn by
+// DEMO (wasm): the devices of the page, each a whole app (`app.App`) with a window of the toolkit that is drawn by
 // the page. Laptop, phone and watch are in one wasm module; what they say to one another goes through `air`, sealed as on a network.
 namespace app.web
 
