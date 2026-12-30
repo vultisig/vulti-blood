@@ -168,3 +168,5 @@ pub fn SyncGuest.close(move g: SyncGuest) needs { std.sys.Clock } {
         let _ = session.close()
     }
 }
+
+fn SyncGuest.owns(g: SyncGuest, registry: u64) -> bool { g.registry == registry }

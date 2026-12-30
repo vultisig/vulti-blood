@@ -1,7 +1,9 @@
 /// Optional boolean send adapters for shared, already admitted owners.
 /// Omit the deadline for one nonblocking attempt on a UI or socket owner.
 /// Only an independent app worker may supply an absolute monotonic deadline.
-/// The owner must remain bound to the same registry for the entire call.
+/// Capture the local registry when the app channel is created. Recheck
+/// under the shared lock on every attempt, since a replacement can issue
+/// the same local session name and start from the same frame index.
 namespace iroh_server
 
 priv fn expired(stop: std.tasks.CancelSource, deadline_ns: Option<u64>) -> bool needs { std.sys.Clock } {
@@ -28,12 +30,30 @@ priv fn submit<T: ?Discard + std.Portable>(owner: view std.sync.Shared<std.sync.
     }
 }
 
-pub fn bounded_guest_send(owner: view std.sync.Shared<std.sync.Mutex<SyncGuest>>, sid: str, host: bool, n: u64, frame: [u8], stop: std.tasks.CancelSource, deadline_ns: Option<u64> = .None) -> bool needs { std.sys.Clock } {
+pub fn bounded_guest_send(owner: view std.sync.Shared<std.sync.Mutex<SyncGuest>>, registry: u64, sid: str, host: bool, n: u64, frame: [u8], stop: std.tasks.CancelSource, deadline_ns: Option<u64> = .None) -> bool needs { std.sys.Clock } {
     if frame.len > iroh_stream.MAX_FRAME { return false }
-    submit<SyncGuest>(owner, stop, deadline_ns, { mut g => g.try_send(sid, host, n, frame) })
+    submit<SyncGuest>(owner, stop, deadline_ns, { mut g =>
+        if g.owns(registry) { g.try_send(sid, host, n, frame) } else { .None }
+    })
 }
 
-pub fn bounded_table_send(owner: view std.sync.Shared<std.sync.Mutex<SyncSessions>>, sid: str, host: bool, n: u64, frame: [u8], stop: std.tasks.CancelSource, deadline_ns: Option<u64> = .None) -> bool needs { std.sys.Clock } {
+pub fn bounded_table_send(owner: view std.sync.Shared<std.sync.Mutex<SyncSessions>>, registry: u64, sid: str, host: bool, n: u64, frame: [u8], stop: std.tasks.CancelSource, deadline_ns: Option<u64> = .None) -> bool needs { std.sys.Clock } {
     if frame.len > iroh_stream.MAX_FRAME { return false }
-    submit<SyncSessions>(owner, stop, deadline_ns, { mut t => t.try_send(sid, host, n, frame) })
+    submit<SyncSessions>(owner, stop, deadline_ns, { mut t =>
+        if t.owns(registry) { t.try_send(sid, host, n, frame) } else { .None }
+    })
+}
+
+/// Poll once without taking data from a replacement owner.
+pub fn poll_guest_frame(owner: view std.sync.Shared<std.sync.Mutex<SyncGuest>>, registry: u64, sid: str, host: bool, n: u64) -> Option<Vec<u8>> {
+    owner.try_with_mutex({ mut state =>
+        if state.owns(registry) { state.next(sid, host, n) } else { Option<Vec<u8>>.None }
+    }) ?? .None
+}
+
+/// Poll once without taking data from a replacement owner.
+pub fn poll_table_frame(owner: view std.sync.Shared<std.sync.Mutex<SyncSessions>>, registry: u64, sid: str, host: bool, n: u64) -> Option<Vec<u8>> {
+    owner.try_with_mutex({ mut state =>
+        if state.owns(registry) { state.next(sid, host, n) } else { Option<Vec<u8>>.None }
+    }) ?? .None
 }

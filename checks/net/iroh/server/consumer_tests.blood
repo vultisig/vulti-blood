@@ -622,15 +622,15 @@ priv layer SendClock(waiting: std.sync.Shared<std.sync.WaitFlag>, resume: std.sy
     }
 }
 
-priv layer BudgetLink(owner: std.sync.Shared<std.sync.Mutex<SyncGuest>>, stop: std.tasks.CancelSource): app.link.Link needs { std.sys.Clock } {
+priv layer BudgetLink(owner: std.sync.Shared<std.sync.Mutex<SyncGuest>>, registry: u64, stop: std.tasks.CancelSource): app.link.Link needs { std.sys.Clock } {
     fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool {
-        bounded_guest_send(owner, sid, host, n, frame, stop, .Some(std.u64.MAX))
+        bounded_guest_send(owner, registry, sid, host, n, frame, stop, .Some(std.u64.MAX))
     }
     fn name() -> str { assert false; "" }
     fn way(_sid: str) -> str { assert false; "" }
     fn address() -> Option<str> { assert false; .None }
     fn dial(_sid: str, _address: str) { assert false }
-    fn next(_sid: str, _host: bool, _n: u64) -> Option<Vec<u8>> { assert false; .None }
+    fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> { poll_guest_frame(owner, registry, sid, host, n) }
     fn over(_sid: str) -> bool { assert false; false }
     fn auto(_host: bool, _guest: bool, _round: u64, _hurry: bool, _dial: [(u8, str)]) { assert false }
     fn met() -> Option<(str, bool, u8)> { assert false; .None }
@@ -680,17 +680,17 @@ test "open app errors wait only on an independent sender and respect cancellatio
                     } })
                 }
                 assert locked.wait_timeout(3_000_000_000)
-                assert !bounded_guest_send(guest, sid, false, 0, [1u8], live)
+                assert !bounded_guest_send(guest, b, sid, false, 0, [1u8], live)
                 unlock.notify_all()
                 assert std.tasks.Task.join_ok(move holder)
             }
-            assert !bounded_guest_send(guest, sid, false, 0, [1u8], live, .Some(0))
-            assert !bounded_table_send(table, sid, true, 0, [], live)
-            assert bounded_guest_send(guest, sid, false, 0, [1u8, 2], live)
+            assert !bounded_guest_send(guest, b, sid, false, 0, [1u8], live, .Some(0))
+            assert !bounded_table_send(table, b, sid, true, 0, [], live)
+            assert bounded_guest_send(guest, b, sid, false, 0, [1u8, 2], live)
             let .Send { batch: held } = p.next_work(5, 2_000_000_000) else { assert false; return }
             assert held.ticket() == a && held.data == [0u8, 0, 0, 2, 1]
-            assert bounded_guest_send(guest, sid, false, 1, [3u8], live)
-            assert !bounded_guest_send(guest, sid, false, 2, [4u8], live)
+            assert bounded_guest_send(guest, b, sid, false, 1, [3u8], live)
+            assert !bounded_guest_send(guest, b, sid, false, 2, [4u8], live)
             for turn in 0..3 {
                 let waiting = std.sync.Shared.new<std.sync.WaitFlag>(std.sync.WaitFlag.new())
                 defer waiting.release()
@@ -700,7 +700,7 @@ test "open app errors wait only on an independent sender and respect cancellatio
                 defer stop.close()
                 scope {
                     let task = fork {
-                        provide { SendClock(waiting, resume, turn == 0), BudgetLink(guest, stop) } {
+                        provide { SendClock(waiting, resume, turn == 0), BudgetLink(guest, b, stop) } {
                             let channel = app.link.Channel { sid: sid.clone(), sent: 2 }
                             let msg = app.link.message("error")
                             msg.text("reason", "after pressure")
@@ -711,7 +711,7 @@ test "open app errors wait only on an independent sender and respect cancellatio
                     assert waiting.with({ f => f.wait_timeout(3_000_000_000) })
                     // The worker cannot hold either owner while parked.
                     assert guest.try_with_mutex({ mut owner => owner.way(sid) }) == .Some("relay")
-                    assert bounded_table_send(table, other, true, turn, [7u8], live)
+                    assert bounded_table_send(table, b, other, true, turn, [7u8], live)
                     let .Send { batch } = p.next_work(5, 2_000_000_000) else { assert false; return }
                     assert batch.ticket() == c && batch.data == [0u8, 0, 0, 1, 7] && p.complete(batch, 5)
                     if turn == 1 { stop.cancel() }
@@ -740,11 +740,157 @@ test "open app errors wait only on an independent sender and respect cancellatio
             let parsed = app.link.read(wire[4..]) catch { _ => { assert false; return } }
             defer parsed.wipe()
             assert parsed.t() == "error" && parsed.maybe("reason") == .Some("after pressure")
-            assert !bounded_guest_send(guest, sid, false, 2, [4u8], live)
+            assert !bounded_guest_send(guest, b, sid, false, 2, [4u8], live)
             guest.with_mutex({ mut owner => owner.keep([]) })
-            assert !bounded_guest_send(guest, sid, false, 3, [], live)
+            assert !bounded_guest_send(guest, b, sid, false, 3, [], live)
             table.with_mutex({ mut owner => owner.keep([]) })
-            assert !bounded_table_send(table, other, true, 3, [], live)
+            assert !bounded_table_send(table, b, other, true, 3, [], live)
         }
     }
+}
+
+priv layer TableLink(owner: std.sync.Shared<std.sync.Mutex<SyncSessions>>, registry: u64, stop: std.tasks.CancelSource): app.link.Link needs { std.sys.Clock } {
+    fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool {
+        bounded_table_send(owner, registry, sid, host, n, frame, stop)
+    }
+    fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> { poll_table_frame(owner, registry, sid, host, n) }
+    fn name() -> str { assert false; "" }
+    fn way(_sid: str) -> str { assert false; "" }
+    fn address() -> Option<str> { assert false; .None }
+    fn dial(_sid: str, _address: str) { assert false }
+    fn over(_sid: str) -> bool { assert false; false }
+    fn auto(_host: bool, _guest: bool, _round: u64, _hurry: bool, _dial: [(u8, str)]) { assert false }
+    fn met() -> Option<(str, bool, u8)> { assert false; .None }
+    fn done(_sid: str, _again: Option<u64>) { assert false }
+    fn tried(_id: u8) -> str { assert false; "" }
+    fn map_wanted() -> Option<str> { assert false; .None }
+    fn map_read(_text: str) { assert false }
+    fn keep(_all: [(str, bool)]) { assert false }
+}
+
+priv fn open_error_for(sid: str, host: bool, reason: str) -> bool needs { app.link.Link } {
+    let c = app.link.Channel { sid: sid.clone(), host }
+    let out = app.link.message("error")
+    out.text("reason", reason)
+    c.send_open(move out) catch { _ => { assert c.sent == 0; return false } }
+    c.sent == 1
+}
+
+priv fn matches_reply(sid: str, host: bool, reason: str) -> bool needs { app.link.Link, std.sys.Clock } {
+    let until = std.sys.Clock.now().saturating_add(2_000_000_000)
+    while std.sys.Clock.now() < until {
+        let .Some(body) = app.link.Link.next(sid, host, 0) else { std.sys.Clock.sleep(std.time.nanos(100_000)); continue }
+        let m = app.link.read(body) catch { _ => return false }
+        defer m.wipe()
+        return m.t() == "error" && m.maybe("reason") == .Some(reason.clone()) &&
+            app.link.Link.next(sid, host, 0).is_none() && app.link.Link.next(sid, host, 1).is_none()
+    }
+    false
+}
+
+test "open app errors cannot cross a shared owner replacement during a delayed send" {
+    provide { std.sys.Host, std.sys.Threads.Live, std.tasks.PoolTasks } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 4, streams: 1, per_stream: 128, total: 128, peer_bytes: 16 }) else { assert false; return }
+        defer { assert hub.close() }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let old = iroh_node.app_open()
+            defer iroh_node.app_close(old)
+            let peer = iroh_node.app_open()
+            defer iroh_node.app_close(peer)
+            let fresh = iroh_node.app_open()
+            defer iroh_node.app_close(fresh)
+            let remote = iroh_node.app_open()
+            defer iroh_node.app_close(remote)
+            let pumps: Vec<iroh_node.Pump> = []
+            let ids: Vec<iroh_node.Ticket> = []
+            let conn = 0u64
+            for registry in [old, peer, fresh, remote] {
+                let node = iroh_node.start(1)
+                let h = iroh_node.app_attach(registry, node)
+                let .Some(p) = hub.pump(node) else { assert false; return }
+                let .Some(id) = node.reserve_incoming(.Sync) else { assert false; return }
+                assert p.register(id) && id.offer_incoming()
+                let handle = iroh_node.app_accept(registry, h, 1)
+                assert handle != 0 && (conn == 0 || conn == handle)
+                conn = handle
+                pumps.push(p)
+                ids.push(id)
+            }
+            let .Some(g) = SyncGuest.open(hub, old, 1, 1, 1, false, 0) else { assert false; return }
+            let guest = std.sync.Shared.new_mutex<SyncGuest>(move g)
+            defer { guest.release_mutex_with { move owner => owner.close() } }
+            let table = std.sync.Shared.new_mutex<SyncSessions>(SyncSessions.open(hub, peer, 1, 1))
+            defer { table.release_mutex_with { move owner => owner.close() } }
+            let stop = std.tasks.CancelSource.new()
+            defer stop.close()
+            let .Some(sid) = admit_pair(guest, table, conn) else { assert false; return }
+            provide { TableLink(table, peer, stop) } { assert open_error_for(sid, true, "late") }
+            let .Send { batch: late } = pumps[1].next_work(128, 2_000_000_000) else { assert false; return }
+            assert late.ticket() == ids[1]
+            let waiting = std.sync.Shared.new<std.sync.WaitFlag>(std.sync.WaitFlag.new())
+            defer waiting.release()
+            let resume = std.sync.Shared.new<std.sync.WaitFlag>(std.sync.WaitFlag.new())
+            defer resume.release()
+            let start = std.sync.WaitFlag.new()
+            scope {
+                let sender = fork {
+                    assert start.wait_timeout(3_000_000_000)
+                    provide { SendClock(waiting, resume, false), BudgetLink(guest, old, stop) } {
+                        open_error_for(sid, false, "stale")
+                    }
+                }
+                // Force the first attempt to see a busy owner. Swap both
+                // bindings while the sender is asleep outside its mutex.
+                let displaced = guest.with_mutex({ mut owner => {
+                    start.notify_all()
+                    assert waiting.with({ f => f.wait_timeout(3_000_000_000) })
+                    let .Some(new) = SyncGuest.open(hub, fresh, 1, 1, 1, false, 0) else { return Option<SyncGuest>.None }
+                    Option<SyncGuest>.Some(std.mem.replace(mut owner, move new))
+                } })
+                let .Some(prior) = move displaced else { assert false; return }
+                prior.close()
+                let previous = table.with_mutex({ mut owner =>
+                    std.mem.replace(mut owner, SyncSessions.open(hub, remote, 1, 1))
+                })
+                previous.close()
+                assert admit_pair(guest, table, conn) == .Some(sid.clone())
+                resume.with({ f => f.notify_all() })
+                assert !std.tasks.Task.join_ok(move sender)
+            }
+            assert !pumps[1].complete(late, late.data.len())
+            assert !pumps[3].complete(late, late.data.len())
+            assert pumps[2].receive(ids[0], late.data, 0) == .Closed
+            assert pumps[2].next_work(128, 0) is .Idle
+            provide { TableLink(table, peer, stop) } { assert !open_error_for(sid, true, "stale host") }
+            provide { BudgetLink(guest, fresh, stop) } { assert open_error_for(sid, false, "new request") }
+            let .Send { batch: request } = pumps[2].next_work(128, 2_000_000_000) else { assert false; return }
+            assert request.ticket() == ids[2] && pumps[3].receive(ids[3], request.data, 0) == .Accepted
+            assert pumps[2].complete(request, request.data.len())
+            provide { TableLink(table, peer, stop) } { assert app.link.Link.next(sid, true, 0).is_none() }
+            provide { TableLink(table, remote, stop) } {
+                assert matches_reply(sid, true, "new request")
+                assert open_error_for(sid, true, "new reply")
+            }
+            let .Send { batch: reply } = pumps[3].next_work(128, 2_000_000_000) else { assert false; return }
+            assert reply.ticket() == ids[3] && pumps[2].receive(ids[2], reply.data, 0) == .Accepted
+            assert pumps[3].complete(reply, reply.data.len())
+            provide { BudgetLink(guest, old, stop) } { assert app.link.Link.next(sid, false, 0).is_none() }
+            provide { BudgetLink(guest, fresh, stop) } { assert matches_reply(sid, false, "new reply") }
+        }
+    }
+}
+
+priv fn admit_pair(guest: std.sync.Shared<std.sync.Mutex<SyncGuest>>, table: std.sync.Shared<std.sync.Mutex<SyncSessions>>, conn: u64) -> Option<str> needs { std.sys.Clock, std.sys.Threads, iroh_node.Worker } {
+    let .Some((sid, role, _)) = guest.with_mutex({ mut g => {
+        assert g.update(1, [1u8], 0)
+        let .Some(attempt) = g.poll(0, false) else { return Option<(str, bool, u8)>.None }
+        assert g.admit(attempt, conn, 1)
+        g.met()
+    } }) else { return .None }
+    let .Some((other, host, _)) = table.with_mutex({ mut t => {
+        assert t.admit_at(conn, true, 0, 1)
+        t.met()
+    } }) else { return .None }
+    if role || !host || other != sid { return .None }
+    .Some(sid)
 }
