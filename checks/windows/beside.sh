@@ -24,11 +24,11 @@ done
 ours_on exe; echo "| | Released 26.9 | Blood |"; echo "|---|--:|--:|"
 echo "| Installer (EXE), bytes | $(stat -c %s "${old%.msi}.exe" 2>/dev/null || echo -) | $(stat -c %s "$p/release-setup.exe") |"; echo "| Installer (MSI), bytes | $(stat -c %s "$old") | $(stat -c %s "$p/release-setup.msi") |"
 echo "| Installed, MB | $(du -sb "$O" | awk '{printf "%.1f", $1 / 1048576}') | $(du -sb "$D" | awk '{printf "%.1f", $1 / 1048576}') |"
-for i in 1 2 3 4 5; do for w in old new; do if [ $w = old ]; then rm -rf "${L:?}/Vulti"; "$p/begin.exe" 125,90,27 "$(cygpath -w "$O/Vulti.exe")"; else rm -rf "${L:?}/$N"; "$p/begin.exe" red "$(cygpath -w "$D/vulti.exe")"; fi | tr -d '\r' >> "$t/$w"; done; done
+for i in 1 2 3 4 5; do for w in old new; do if [ $w = old ]; then rm -rf "${L:?}/Vulti"; "$p/begin.exe" 125,90,27 "$(cygpath -w "$O/Vulti.exe")"; else rm -rf "${L:?}/$N"; "$p/begin.exe" own "$(cygpath -w "$D/vulti.exe")"; fi | tr -d '\r' >> "$t/$w"; done; done
 python3 - "$(cygpath -m "$t/old")" "$(cygpath -m "$t/new")" <<'P'
 import statistics as st, sys
 a, b = [[[float(x) for x in l.split()] for l in open(f)] for f in sys.argv[1:]]
-for i, what in enumerate(["Until the first screen's button is painted, ms", "Processor time in the first 8 s, ms", "Processor time in 5 s at rest, ms", "Private memory, MB", "Private working set, MB", "Threads woken in 5 s at rest, locked"]):
+for i, what in enumerate(["Until the first screen is there, ms", "Processor time in the first 8 s, ms", "Processor time in 5 s at rest, ms", "Private memory, MB", "Private working set, MB", "Threads woken in 5 s at rest, locked"]):
     f = lambda r: f"{st.median(x[i] for x in r):.0f} ({min(x[i] for x in r):.0f} to {max(x[i] for x in r):.0f})"
     print(f"| {what} | {f(a)} | {f(b)} |")
 P

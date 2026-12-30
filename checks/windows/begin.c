@@ -1,10 +1,11 @@
-// begin.exe R,G,B|red APP.EXE      starts an app as Explorer would and says, on one line: ms until the first screen's button is painted (told by its colour: that one, or
-// this app's red), processor ms in the first 8 s, processor ms in 5 s at rest, private memory in MB, private working set in MB, how often its threads were woken in those 5 s. All of its processes, by a job; then ends them.
+// begin.exe R,G,B|own APP.EXE      starts an app as Explorer would and says, on one line: ms until its first screen is there (told by the colour of its button; `own`: this
+// app lets no program picture its window, and Windows keeps that window back, cloaked, until its first frame is drawn: when it is let go), processor ms in the first 8 s, processor ms in 5 s at rest, private memory in MB, private working set in MB, how often its threads were woken in those 5 s. All of its processes, by a job; then ends them.
 #include <windows.h>
 #include <psapi.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdbool.h>
 static double now(void) { LARGE_INTEGER t, f; QueryPerformanceCounter(&t); QueryPerformanceFrequency(&f); return 1000.0 * (double)t.QuadPart / (double)f.QuadPart; }
 static double busy(HANDLE job) { JOBOBJECT_BASIC_ACCOUNTING_INFORMATION a; if (!QueryInformationJobObject(job, JobObjectBasicAccountingInformation, &a, sizeof(a), NULL)) return -1; return (double)(a.TotalUserTime.QuadPart + a.TotalKernelTime.QuadPart) / 10000.0; }
 // How often the job's threads have begun to run: Windows counts it for each thread.
@@ -38,9 +39,12 @@ static BOOL CALLBACK window(HWND h, LPARAM job) {
     RECT r; GetWindowRect(h, &r); POINT m = { (r.left + r.right) / 2, (r.top + r.bottom) / 2 }; HWND over = GetAncestor(WindowFromPoint(m), GA_ROOT); char mine[64] = "", its[64] = ""; GetClassNameA(h, mine, 64); if (over) GetClassNameA(over, its, 64);
     fprintf(stderr, "window %s, %ld,%ld to %ld,%ld, cloaked %lu, %s\n", mine, r.left, r.top, r.right, r.bottom, cloaked, over == h ? "on top" : its); return TRUE;
 }
+static bool g_up;
+static BOOL CALLBACK up(HWND h, LPARAM job) { DWORD id = 0, cloaked = 1; BOOL in = FALSE; RECT r; if (!IsWindowVisible(h) || !GetWindowRect(h, &r) || r.right - r.left < 200 || r.bottom - r.top < 200) return TRUE; GetWindowThreadProcessId(h, &id); HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, id); if (p) { IsProcessInJob(p, (HANDLE)job, &in); CloseHandle(p); }
+    typedef HRESULT (WINAPI *Dwm)(HWND, DWORD, void *, DWORD); static Dwm dwm; if (!dwm) dwm = (Dwm)(void *)GetProcAddress(LoadLibraryW(L"dwmapi.dll"), "DwmGetWindowAttribute"); if (in && !dwm(h, 14, &cloaked, sizeof cloaked) && !cloaked) g_up = true; return TRUE; }
 int main(int n, char **a) {
     if (n != 3) return 2;
-    int r = -1, g = 0, b = 0; if (strcmp(a[1], "red")) sscanf(a[1], "%d,%d,%d", &r, &g, &b);
+    int r = -1, g = 0, b = 0; if (strcmp(a[1], "own")) sscanf(a[1], "%d,%d,%d", &r, &g, &b);
     SetProcessDPIAware(); HDC s = GetDC(NULL), m = CreateCompatibleDC(s); int w = GetSystemMetrics(SM_CXSCREEN), h = GetSystemMetrics(SM_CYSCREEN); void *bits = NULL;
     BITMAPINFO i = { .bmiHeader = { sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB } }; HBITMAP d = CreateDIBSection(s, &i, DIB_RGB_COLORS, &bits, NULL, 0); if (!d) return 3; SelectObject(m, d);
     // The window that this runs in goes down: it would lie over the app's.
@@ -51,14 +55,15 @@ int main(int n, char **a) {
     double c0 = -1;   // what the first 8 s cost, also where the button comes later
     while (now() - t0 < 60000) {
         if (c0 < 0 && now() - t0 >= 8000) c0 = busy(job);
+        if (r < 0) { EnumWindows(up, (LPARAM)job); if (g_up) { shown = now() - t0; break; } Sleep(2); continue; }
         BitBlt(m, 0, 0, w, h, s, 0, 0, SRCCOPY); GdiFlush(); double t = now(); int k = 0;
         for (int y = 0; y < h; y += 4) for (int x = 0; x < w; x += 4) { const unsigned char *q = (unsigned char *)bits + 4 * ((size_t)y * w + x); int R = q[2], G = q[1], B = q[0];
-            if (r < 0 ? R > 150 && G < 90 && B < 100 && R - G > 110 : abs(R - r) < 6 && abs(G - g) < 6 && abs(B - b) < 6) k++; }
+            if (abs(R - r) < 6 && abs(G - g) < 6 && abs(B - b) < 6) k++; }
         if (k > 100) { shown = t - t0; break; }
         Sleep(5);
     }
     EnumWindows(window, (LPARAM)job);
-    if (shown < 0) {   // what is on the screen instead: the colours that are seen most
+    if (shown < 0 && r >= 0) {   // what is on the screen instead: the colours that are seen most
         static struct { unsigned c; int n; } all[4096]; int m = 0; for (int y = 0; y < h; y += 4) for (int x = 0; x < w; x += 4) { unsigned c = ((unsigned *)bits)[(size_t)y * w + x] & 0xFFFFFF; int j = 0; while (j < m && all[j].c != c) j++; if (j == m) { if (m == 4096) continue; all[m++].c = c; } all[j].n++; }
         for (int k = 0; k < 14; k++) { int b = 0; for (int j = 1; j < m; j++) if (all[j].n > all[b].n) b = j; if (m) { fprintf(stderr, "%06x %d; ", all[b].c, all[b].n); all[b].n = 0; } } fprintf(stderr, "of %d colours\n", m);
     }
