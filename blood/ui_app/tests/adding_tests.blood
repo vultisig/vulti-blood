@@ -524,14 +524,18 @@ test "backup first: only join the matching vault and wait for approval before re
             c.turn(wire)
             c.w.send(.Setup { devices: 3 })
             assert c.w.press("Pair a device") == ""
+            c.turn(wire)
+            assert c.kind() == "showqr" && c.w.s.sharing.adding.sides[0].ch.host
+            assert app.layout.everywhere(mut c.w) == ""
             lock(mut b, wire)
             let before = slot(a)?
             a.w.send(.AddDevice)
             a.turn(wire)
             b.scan(a.w.s.shown_code(), wire)
             for _ in 0..3 { a.turn(wire); b.turn(wire) }
-            c.w.send(.Image { bytes: app.device.code_png(a.w.s.shown_code()) ?? [] })
-            c.turn(wire)
+            assert a.w.press("Scan backup QR") == "" && a.w.s.screen == .Scanning
+            a.w.send(.Image { bytes: app.device.code_png(c.w.s.shown_code()) ?? [] })
+            a.turn(wire)
             for _ in 0..14 { a.turn(wire); b.turn(wire); c.turn(wire) }
             if matches {
                 assert c.w.s.incoming.same && c.w.s.screen == .RestoreOffer && c.w.s.open.there()

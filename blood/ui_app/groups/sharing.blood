@@ -338,6 +338,7 @@ pub enum Job {
 
 /// What goes on once the person has said yes (`App.after_check`). SECRET.
 pub enum Then {
+    PairBackup
     /// Add vault, on `App.devices` devices.
     Create { name: str }
     /// The vault has closed already.
@@ -357,6 +358,7 @@ pub enum Then {
 pub fn drop_then(move t: Then) {
     match move t {
         .Create { name } | .AddDevice { name, .. } | .Rename { name } | .ShowCode { name } => { let n = move name; std.text.zeroize(mut n) }
+        .PairBackup => (),
         .AddWithKey { key } => app.call.end(key),
         .System { then } => app.system.drop_then(move then),
         .Shared { qr, route } => { let (q, r) = (move qr, move route); std.text.zeroize(mut q); std.text.zeroize(mut r) }

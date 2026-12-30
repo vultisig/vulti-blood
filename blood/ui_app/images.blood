@@ -84,7 +84,8 @@ fn code_seen(mut s: App, text: str) needs { app.device.Disk, app.device.Keys, ap
     if s.screen == .CheckScan { s.screen = .CheckKey { code: false } }
     let checking = s.screen is .CheckKey { .. }
     if s.screen == .Scanning { s.items.scans.read(s.now) }
-    if s.incoming.pairing && app.keys.is_code(text) { fail app.call.Fault { tag: app.call.OTHER, why: s.t("Scan the Add device code from the original vault.") } }
+    if s.incoming.pairing { return }
+    if s.sharing.adding.step == .ScanBackup { s.answer_code(text)?; return }
     if !app.keys.is_code(text) {
         if checking { s.check_error = s.t("That isn't this vault's key") } else { s.answer_code(text)? }
         return

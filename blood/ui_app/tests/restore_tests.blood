@@ -278,7 +278,11 @@ test "backup first: picker and drop reload setup, cancellation and a separate va
         t.turn(102)
         assert t.w.s.incoming.file == had.backup && t.w.s.items.drops.held.is_empty()
         t.w.send(.Setup { devices: 2 })
-        assert t.w.press("Pair a device") == "" && t.w.s.screen == .Scanning
+        assert t.w.press("Pair a device") == "" && t.w.s.screen != .Scanning
+        t.turn(103)
+        assert t.w.s.screen.kind() == "showqr" && t.w.s.shown_code().starts_with(app.adding.RESTORE_PREFIX)
+        t.w.send(.Scan)
+        assert t.w.s.screen.kind() == "showqr"
         t.w.send(.Done)
         assert t.w.s.incoming.file.is_empty() && !t.w.s.has_main
         t.end()

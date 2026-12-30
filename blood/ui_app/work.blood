@@ -383,6 +383,9 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
         .Settle { record, how } => for p in s.open.contents.pending { if p.record == record { s.change([], .Held { record: record.clone(), how: how.clone() }); break } }
         .Get => s.look_up(false),
         .AddDevice => s.add_device()?,
+        .PairBackup => if s.incoming.pairing && !s.has_main && !s.open.there() {
+            s.check_person(s.t("Pair this device"), "", .PairBackup)
+        },
         .ShowCode => s.show_code()?,
         .SavedElsewhere => s.key_is_kept()?,
         .Items { work } => app.items.work(mut s, move work)?,
@@ -445,7 +448,7 @@ fn App.key_is_kept(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { 
     s.open.stored.key_unchecked = .None
     s.open.stored.save()?
     s.stop()
-    s.screen = if s.wants_third && s.open.stored.roster.len() == 2 { .SecondDevice } else { .Unlocked }
+    s.screen = if s.incoming.same && !s.incoming.file.is_empty() { .RestoreOffer } else if s.wants_third && s.open.stored.roster.len() == 2 { .SecondDevice } else { .Unlocked }
     s.wants_third = false
 }
 

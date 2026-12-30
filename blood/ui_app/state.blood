@@ -271,6 +271,7 @@ pub enum Do {
     Settle { record: str, how: app.session.Settled }
     Get
     AddDevice
+    PairBackup
     ShowCode
     SavedElsewhere
     Items { work: app.items.Do }
@@ -1118,7 +1119,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             // A one-device vault opens with its key, the picture.
             s.screen = if s.main_one { .KeyOpen } else { .VaultName { create: false } }
         }
-        .Scan => { let keep = s.step; if keep != .None { return }; s.stop(); s.screen = .Scanning }
+        .Scan => { let keep = s.step; if s.incoming.pairing || keep != .None { return }; s.stop(); s.screen = .Scanning }
         .BackupAction { action } => s.backup_action(action),
         .Setup { devices } => if !s.incoming.reading {
             if !s.incoming.file.is_empty() && s.setup_choice() {

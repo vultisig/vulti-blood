@@ -263,3 +263,25 @@ test "backup first: a three-device choice offers the third after securing the se
         Two.end(move t)
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
+
+test "backup first: a keyed owner scans the importing device and the backup survives emergency key setup" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = two()?
+        let saved = provide { app.device.Memory(t.da) } { app.backup.make(t.a.open, false, T0 + 3)? }
+        t.b.incoming = app.IncomingBackup { file: saved.data.clone(), devices: 2 }
+        t.b.screen = .RestoreOffer
+        do(mut t.b, .BackupAction { action: .Pair })
+        do(mut t.a, .AddDevice)
+        t.both(2)
+        assert t.b.screen.kind() == "showqr" && t.a.sharing.adding.keyed
+        do(mut t.a, .BackupAction { action: .ScanInvite })
+        assert t.a.screen == .Scanning && t.a.shown_code().is_empty()
+        scan(mut t.a, t.b.shown_code())
+        t.both(14)
+        assert added(t.a) && added(t.b) && t.b.incoming.same
+        do(mut t.b, .SavedElsewhere)
+        t.both(2)
+        assert t.b.screen == .RestoreOffer && t.b.incoming.file == saved.data
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}

@@ -24,6 +24,8 @@ namespace app.adding
     Off
     // A host: the code for the other device, its answer, the code for the new one, its name.
     First, Ready, Second, Confirmed
+    // Backup import reverses the transport, never who authorizes an addition.
+    Invite, InviteName, ScanBackup, InviteFinish, InviteCheck
     /// The pieces go round.
     Making
     /// "SSH keys for two devices will stop working": the person is asked, here or on the other device.
@@ -168,6 +170,7 @@ pub fn Adding.join(a: Adding) -> app.joining.Join {
 
 /// The code on screen, "" when there is none. SECRET until it was answered.
 pub fn Adding.code(a: Adding) -> str {
+    if a.step == .Invite && !a.sides[0].qr.is_empty() { return "${RESTORE_PREFIX}${a.sides[0].qr}" }
     if a.sides.is_empty() || !(a.step == .First || a.step == .Second) { return "" }
     a.sides[a.sides.len() - 1].qr.clone()
 }
@@ -574,6 +577,45 @@ fn Adding.say_saved(mut a: Adding, now: u64) needs { app.link.Link, key_shares.V
 
 // -------------------------------------------------------------- the new device
 
+// A distinct envelope keeps older clients from treating this as an ordinary invitation.
+pub const RESTORE_PREFIX: str = "VULTI-RESTORE-1:"
+
+pub fn invite(key: [u8], called: str) -> Adding needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    if key.is_empty() { fail bad("backup") }
+    let a = Adding { role: .New, step: .Invite, expected_key: key.to_vec(), called: called.clone(), stored: app.stored.Stored.empty() }
+    errdefer a.end()
+    a.sides.push(app.pair.offer(app.pair.ADD, "restore")?)
+    a
+}
+
+// Only after the original members have approved Add device. Retire the
+// outgoing offer so there can never be two contenders for the same slot.
+pub fn Adding.scan_backup(mut a: Adding) {
+    if a.step != .Second { return }
+    a.sides[a.sides.len() - 1].end()
+    a.step = .ScanBackup
+}
+
+pub fn Adding.answer_backup(mut a: Adding, qr: str) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    if a.step != .ScanBackup || (a.role != .Host && a.role != .Keyed) { fail bad("restore") }
+    let i = a.sides.len() - 1
+    a.sides[i] = app.pair.dial(qr, app.pair.allowed(.None))?
+    a.step = .InviteFinish
+}
+
+fn Adding.named(mut a: Adding, m: app.link.In) needs { app.device.Disk, app.device.Keys, app.link.Link } fails { app.call.Fault } {
+    want(m, "restore_vault")?
+    let name = app.keys.normal(m.maybe("vault") ?? "") ?? { fail bad("vault name") }
+    defer std.text.zeroize(mut name)
+    if app.stored.has_main() { fail say(ALREADY) }
+    let f = app.stored.find(name)?
+    if move f.vault is .Some(v) { let had = v; had.end(); fail say(ALREADY) }
+    a.stored.name = name.clone()
+    a.stored.slot = f.slot
+    a.stored.decoy_slot = f.decoy_slot
+    a.confirm_name()?
+}
+
 /// Answers a scanned Add device code (`qr` bare). `stored`: the name and the two slots, or, with `exists`,
 /// what this device has under the name. It is the run's from here on.
 pub fn new(qr: str, pin: [u8], move stored: app.stored.Stored, exists: bool, called: str) -> Adding needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
@@ -593,6 +635,10 @@ pub fn new(qr: str, pin: [u8], move stored: app.stored.Stored, exists: bool, cal
 
 fn Adding.finished(mut a: Adding, m: app.link.In) needs { app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     a.sides[0].finish(m)?
+    a.confirm_name()?
+}
+
+fn Adding.confirm_name(mut a: Adding) needs { app.link.Link } fails { app.call.Fault } {
     let c = app.link.message("confirmed")
     if !a.called.is_empty() { c.text("name", a.called) }
     a.sides[0].ch.send(move c)?
@@ -755,6 +801,7 @@ pub fn Adding.take(mut a: Adding, now: u64) -> bool needs { app.device.Disk, app
     if a.step == .Done || a.step == .Off { return false }
     if a.step == .OtherSaves { return a.wait_for_other(now)? }
     for i in 0..a.sides.len() {
+        if a.step == .ScanBackup && i + 1 == a.sides.len() { continue }
         let guest = a.role != .Host && !a.keyed
         let came = a.sides[i].next(guest && (a.step == .Peer || a.step == .Pieces), guest && (a.step == .Assigned || a.step == .Roster || a.step == .Dealings))?
         let .Some(got) = move came else { continue }
@@ -764,6 +811,23 @@ pub fn Adding.take(mut a: Adding, now: u64) -> bool needs { app.device.Disk, app
         // The other device says nothing out of its turn.
         if !last && !(a.step == .Making || a.step == .Ready) { fail app.pair.unexpected(m) }
         match a.step {
+            .Invite => {
+                a.sides[i].hello(m, app.pair.allowed(.None))?
+                let check = app.link.message("restore_request")
+                check.bytes("vault", a.expected_key)
+                a.sides[i].ch.send(move check)?
+                a.step = .InviteName
+            }
+            .InviteFinish => { a.sides[i].finish(m)?; a.step = .InviteCheck }
+            .InviteCheck => {
+                want(m, "restore_request")?
+                if m.bytes("vault")? != app.keys.public_key(a.stored.share)? { fail say("This backup isn't from this vault") }
+                let answer = app.link.message("restore_vault")
+                answer.text("vault", a.stored.name)
+                a.sides[i].ch.send(move answer)?
+                a.step = .Confirmed
+            }
+            .InviteName => a.named(m)?,
             .First => a.first(m)?,
             .Ready => {
                 want(m, "add_ready")?

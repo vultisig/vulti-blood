@@ -7,11 +7,16 @@ namespace app
 pub fn draw_add_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let a = s.sharing.adding
     v.scroll("in", ui.Box { w: .Fill, h: .Fill }) { mut v => v.col("page", ui.Box { min_h: s.h, gap: 24.0, align: .Center, justify: .Center, pad: ui.Insets.all(24.0) }) { mut v =>
-        draw_steps(s, mut v, a.join(), c)
-        app.look.guide(mut v, s.t(if a.keyed { "Scan with the new device" } else if a.sides.len() < 2 { "Scan with your other device" } else { "Now scan with the new device" }), "", c)
+        if a.step == .Invite {
+            app.look.guide(mut v, s.t("Scan with your other device"), s.t("In the original vault, choose Add device, then Scan backup QR."), c)
+        } else {
+            draw_steps(s, mut v, a.join(), c)
+            app.look.guide(mut v, s.t(if a.keyed { "Scan with the new device" } else if a.sides.len() < 2 { "Scan with your other device" } else { "Now scan with the new device" }), "", c)
+        }
         let qr = a.code()
         defer std.text.zeroize(mut qr)
         code_or_wait(s, mut v, qr, c)
+        if a.step == .Second { say_button(s, mut v, "backup-scan", "Scan backup QR", .Secondary, true, c, .BackupAction { action: .ScanInvite }) }
         say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
     } }
 }
@@ -152,9 +157,6 @@ fn App.join_vault(mut s: App, qr: str, pin: [u8], name: str, move f: app.stored.
         e
     }
     let a = app.adding.new(qr, pin, move stored, there, app.link.Link.name())?
-    if s.incoming.pairing {
-        a.expected_key = app.backup.pairing_key(s.incoming.file) ?? { a.end(); fail app.call.Fault { tag: app.call.OTHER, why: app.backup.NOT_BACKUP } }
-    }
     s.sharing.adding = move a
     s.add_screen()
 }
@@ -173,7 +175,7 @@ fn App.asked(mut s: App, m: app.link.In) needs { app.link.Link } fails { app.cal
 
 fn App.add_screen(mut s: App) {
     let to: app.sharing.Screen = match s.sharing.adding.step {
-        .First | .Ready | .Second | .Confirmed => .AddCode
+        .First | .Ready | .Second | .Confirmed | .Invite => .AddCode
         .Ask => .RootAsk
         _ => .Adding
     }

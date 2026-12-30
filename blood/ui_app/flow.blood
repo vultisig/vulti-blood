@@ -276,17 +276,28 @@ pub fn App.show_link_code(mut s: App) needs { app.device.Keys, app.link.Link, ke
 /// Another device's code was scanned (`scanned`). Nothing for a text that is none.
 fn App.answer_code(mut s: App, text: str) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let bad = app.call.Fault { tag: app.call.OTHER, why: s.t("Not a Vulti code") }
-    if s.incoming.pairing && (try { offer_of(text)?.purpose } catch { _ => 0 }) == app.share.SHARE { fail bad }
+    if s.incoming.pairing { return }
+    let invite = text.starts_with(app.adding.RESTORE_PREFIX)
+    if invite && s.sharing.adding.step != .ScanBackup { fail app.call.Fault { tag: app.call.OTHER, why: s.t("In the original vault, choose Add device, then Scan backup QR.") } }
+    if !invite && s.sharing.adding.step == .ScanBackup { fail bad }
+    let body = if invite { text[app.adding.RESTORE_PREFIX.len()..].clone() } else { text.clone() }
+    defer std.text.zeroize(mut body)
     // A share code without its device's address is the offer alone.
     if (try { offer_of(text)?.purpose } catch { app.call.Fault { .. } => 0 }) == app.share.SHARE { s.ask_shared(text, ""); return }
-    let b = try { app.call.checked(4096, |mut out| mac.pairing.vb_mac_split_qr(text, mut out))? } catch { _ => { fail bad } }
+    let b = try { app.call.checked(4096, |mut out| mac.pairing.vb_mac_split_qr(body, mut out))? } catch { _ => { fail bad } }
     defer b.zeroize()
     let i = mac.wire.In.new(b.view_of()[1..])
     let (.Some(qr), .Some(name), .Some(route)) = (i.secret(), i.text(), i.secret()) else { fail bad }
     defer std.text.zeroize(mut qr)
     defer std.text.zeroize(mut route)
     let o = offer_of(qr)?
-    if s.incoming.pairing && o.purpose != app.pair.ADD { fail app.call.Fault { tag: app.call.OTHER, why: s.t("Scan the Add device code from the original vault.") } }
+    if invite {
+        if o.purpose != app.pair.ADD || name != "restore" { fail bad }
+        app.link.Link.dial(std.enc.hex_str(o.sid), route)
+        s.sharing.adding.answer_backup(qr)?
+        s.add_screen()
+        return
+    }
     if o.purpose == app.share.SHARE { s.ask_shared(qr, route); return }
     let ask = if o.purpose == app.pair.PAIR { "Add vault {0}?" } else if o.purpose == app.pair.ADD { "Add this device to {0}?" } else if o.purpose == app.pair.UNLOCK { "Unlock {0}?" } else { fail bad }
     let question = s.words.with(ask, [name.clone()])
@@ -339,7 +350,7 @@ pub fn App.after_check(mut s: App, yes: bool, move then: app.sharing.Then) needs
     // Over an open vault what fails is said on the page it began on.
     if s.open.there() { s.rest() }
     // The name that was typed stays for another try.
-    if !yes { if !(then is .Rename { .. }) { s.stop() }; s.rest(); app.sharing.drop_then(move then); return }
+    if !yes { if then is .PairBackup { s.clear_backup() }; if !(then is .Rename { .. }) { s.stop() }; s.rest(); app.sharing.drop_then(move then); return }
     let went: Result<(), app.call.Fault> = try s.run_after(move then)
     // What the run began with (`stop`) let go of the last one's check, not of this. A run that did not begin has no use for it.
     s.let_key = went is .Err(_)
@@ -349,6 +360,12 @@ pub fn App.after_check(mut s: App, yes: bool, move then: app.sharing.Then) needs
 fn App.run_after(mut s: App, move then: app.sharing.Then) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     match move then {
         .AddDevice { name, decoy } => { let n = move name; defer std.text.zeroize(mut n); s.add_go_on(n, move decoy)? }
+        .PairBackup => {
+            if !s.incoming.pairing || s.open.there() || app.stored.has_main() { fail app.call.Fault { tag: app.call.OTHER, why: app.adding.ALREADY } }
+            let key = app.backup.pairing_key(s.incoming.file) ?? { fail app.call.Fault { tag: app.call.OTHER, why: app.backup.NOT_BACKUP } }
+            s.sharing.adding = app.adding.invite(key, app.link.Link.name())?
+            s.add_screen()
+        }
         .AddWithKey { key } => s.add_with_key_go_on(key)?,
         .System { then } => app.system.go_on(mut s, move then)?,
         .Shared { qr, route } => { let (q, r) = (move qr, move route); defer std.text.zeroize(mut q); defer std.text.zeroize(mut r); app.joined.begin(mut s, q, r)? }
