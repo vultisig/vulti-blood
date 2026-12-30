@@ -1,7 +1,7 @@
 # The Android app (2026-12-30)
 
 Branch `vulti-wip/android-production`; what is said here holds there, on main only once the gate has taken it. Toolkit: `vulti/ui-android-0.0.27` and
-`vulti/ui-android-0.0.25` of vultisig/blood. The second list holds at cebfb36b1 of the branch, with toolkit d8f45f35. Run on Linux x86-64 and on an Android 14 emulator (x86-64, software keystore). **No phone was used.**
+`vulti/ui-android-0.0.25` of vultisig/blood. The second list and the walk hold at cb3dd28c3 of the branch, with toolkit `vulti/ui-0.0.27`. Run on Linux x86-64 and on an Android 14 emulator (x86-64, software keystore). **No phone was used.**
 
 ## Mended
 
@@ -32,8 +32,10 @@ Later the same day:
 | The page of the picture key began at the top, not in the middle | the same test; emulator |
 | Over a vault whose quick key is gone another one was made, and no name found the vault | `tests/keys.sh` 6 of 6 (a keystore made up on the JDK) |
 | An update that finds neither vault nor keys looked like a new phone | the app's own test (`own_keys_tests.blood`); emulator: an updated copy without a vault starts as before |
-| The search for other devices was asked ten times a second whether it had news | `tests/nearby.sh` on API 31 and 34; **wakings not counted yet** |
-| iroh was not in the Android app | it is, its key sealed as tailcat's (`tests/network.sh` 14 of 14); **no connection made by it yet** |
+| The search for other devices was asked ten times a second whether it had news | `tests/nearby.sh` on API 31 and 34; emulator: the road's thread woke 9.6 times a second at rest, now 0.11 |
+| With a code on the screen and no relay to ask, the road's thread came round every millisecond (every platform) | `checks/net/road/road.py`, part `idle`; emulator: 81.5 a second before, 0.21 after |
+| **A tap on Home's "Site, App or File" ended the app once a vault was there** | `tests/typing.sh`; emulator |
+| iroh was not in the Android app | it is, its key sealed as tailcat's (`tests/network.sh` 14 of 14); two Linux apps joined by it (below) |
 
 ## The packaging
 
@@ -46,15 +48,28 @@ The package for people was made once by `release/build.sh android` with the pinn
 ## Blood 0.0.27
 
 The one compiler, built here by the fork's recipe, has the announced hash (`eb60a19b…f538f`). The app is built with it for arm64 and x86-64, and the x86-64 one runs
-on the emulator. All scripts of `tests/` and Wear's: 54 runs, 54 green.
+on the emulator. All scripts of `tests/` and Wear's: 55 runs, 55 green.
+
+## A vault from its first screen on, on the emulator (30 December, 18:15 to 19:14 UTC)
+
+Our app, x86-64, Blood 0.0.27, and two of our Linux apps. Tailcat and the local network were off and iroh had one relay, the real iroh-relay 1.7.0 on this machine; that
+address was the only change to the program. Seen on the screens of both sides:
+
+1. The phone made a vault for three devices; both Linux apps scanned its code and joined.
+2. A login was added on the phone. Lock. Unlock: one Linux app scanned the code; "Linked to PC C (relay)"; the login arrived there.
+3. The app was ended and started. Get from Home, with the phone's PIN, showed the login.
+4. Unlocked once more, a login made on the Linux app arrived on the phone.
+5. Locked, AutoFill in another app's form: the row, the PIN, the login chosen, the warning that the site could not be reached to check the app, "Fill anyway": both
+   fields were filled.
+
+Not in it: a direct path of iroh (the emulator is in airplane mode), a public relay, a fingerprint, passkeys, a real browser.
 
 ## Not done, or not shown
 
-- **A new vault to its end on the emulator.** Hiding the key in a picture takes 74 s of processor time on this machine and most of an hour in the emulator, which
-  has no hardware help here. Lock, unlock, a login and AutoFill with a vault that the app itself made have not been seen. Two tries ended while it hid the key: the
-  second in the emulator's own Vulkan library, the first left no trace.
+- A vault with a picture key to its end. Hiding the key takes 74 s of processor time on this machine and more than an hour in the emulator, which has no hardware help
+  here. Two tries ended while it hid the key: the second in the emulator's own Vulkan library, the first left no trace.
 - Pairing, backup and emergency kit with the released app, both ways: begun. 26.9 was built from its tag (debug and `profile`) and runs beside ours on the
-  emulator with the network cut; no vault has moved yet. Two Blood devices joining on Android 14.
+  emulator with the network cut; no vault has moved yet. Two Blood devices joining over the local network on Android 14.
 - Typing by voice or a switch into a field (`SET_TEXT`), and TalkBack itself (the emulator has none).
 - Features: most rows of `reports/ledger.md` still say part.
 - The look beside the Mac app, by pictures.
