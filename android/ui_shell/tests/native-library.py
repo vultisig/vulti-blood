@@ -76,6 +76,10 @@ def run(lib, api, entry="JNI_OnLoad"):
     check(needed, "no system imports found")
     exported, required = symbols(lib, version_owners(lib))
     check(entry in exported, f"missing host entry {entry}")
+    if lib.name == "libwatch_preview.so":
+        # The reader is weakly linked in the generic host but required for TalkBack here.
+        callbacks = {"blood_android_" + name for name in ("open", "event", "reader", "snapshot", "close")}
+        check(callbacks <= exported, f"Missing Wear callbacks: {sorted(callbacks - exported)}")
     sysroot = (Path(os.environ["ANDROID_NDK_HOME"]) / "toolchains/llvm/prebuilt/linux-x86_64"
                / "sysroot/usr/lib/aarch64-linux-android" / str(api))
     available = set()

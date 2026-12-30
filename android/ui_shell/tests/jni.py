@@ -5,18 +5,19 @@ import sys
 from pathlib import Path
 
 
-def verify(classes, android):
+def verify(classes, android, *, wear=False):
     view = (android / "host/view_jni.inc").read_text()
     text = (android / "host/text_android.c").read_text()
-    phone = (android / "phone.c").read_text()
     found = set()
     registered = set()
     calls = set()
-    for source, name, count, lookups in [
+    hosts = [
         (view, "org/bloodlang/ui/BloodView", 8, 2),
         (view, "org/bloodlang/ui/BloodClipboard", 0, 3),
-        (phone, "com/vulti/blood/Phone", 1, 1),
-    ]:
+    ]
+    if not wear:
+        hosts.append(((android / "phone.c").read_text(), "com/vulti/blood/Phone", 1, 1))
+    for source, name, count, lookups in hosts:
         if f'FindClass(env, "{name}")' not in source:
             raise SystemExit(f"JNI class lookup missing for {name}")
         cls = name.replace("/", ".")

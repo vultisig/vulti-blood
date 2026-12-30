@@ -70,14 +70,8 @@ def fixture(tmp):
     return lib, words
 
 
-def check(tmp, tools, mode, library):
-    if mode == "--unsigned-fixture":
-        library = tmp / "libapp.so"
-    check_call([sys.executable, HERE / "tests/native-library.py", library])
-    phone = tmp / "phone"
-    files = {"classes.dex": phone / "classes.dex", "assets/words.pack": tmp / "assets/words.pack",
-             "assets/words/en.json": tmp / "assets/words/en.json", NATIVE: Path(library)}
-    resources = phone / "resources.ap_"
+def check_archive(tmp, tools, resources, files, native, minimum):
+    """Align and verify a single-ABI unsigned Android host and its exact inputs."""
     unaligned = tmp / "unaligned.zip"
     aligned = tmp / "unsigned.zip"
     copyfile(resources, unaligned)
@@ -85,7 +79,7 @@ def check(tmp, tools, mode, library):
         require(all(n in ("AndroidManifest.xml", "resources.arsc") or n.startswith("res/")
                     for n in z.namelist()), "Unexpected package entry")
         for name, path in files.items():
-            z.write(path, name, ZIP_STORED if name == NATIVE else ZIP_DEFLATED)
+            z.write(path, name, ZIP_STORED if name == native else ZIP_DEFLATED)
     align = os.environ.get("ZIPALIGN", tools / "zipalign")
     check_call([align, "-P", "16", "4", unaligned, aligned])
     check_call([align, "-c", "-P", "16", "4", aligned])
@@ -93,7 +87,7 @@ def check(tmp, tools, mode, library):
         names = src.namelist() + list(files)
         require(out.namelist() == names and len(set(names)) == len(names), "Missing or repeated files")
         require(out.testzip() is None, "Failed archive integrity check")
-        for name in ("resources.arsc", NATIVE):
+        for name in ("resources.arsc", native):
             require(out.getinfo(name).compress_type == ZIP_STORED, f"Compressed {name}")
         for name in src.namelist():
             require(out.read(name) == src.read(name), f"Changed resource {name}")
@@ -102,14 +96,26 @@ def check(tmp, tools, mode, library):
                 for block in iter(lambda: b.read(1024 * 1024), b""):
                     require(a.read(len(block)) == block, f"Changed {name}")
                 require(not a.read(1), f"Trailing bytes in {name}")
+    info = check_output([tools / "aapt2", "dump", "badging", aligned], text=True).splitlines()
+    require("application-debuggable" not in info and f"minSdkVersion:'{minimum}'" in info
+            and "targetSdkVersion:'36'" in info and "native-code: 'arm64-v8a'" in info,
+            "Unexpected linked Android manifest or ABI")
+    return names
+
+
+def check(tmp, tools, mode, library):
+    if mode == "--unsigned-fixture":
+        library = tmp / "libapp.so"
+    check_call([sys.executable, HERE / "tests/native-library.py", library])
+    phone = tmp / "phone"
+    files = {"classes.dex": phone / "classes.dex", "assets/words.pack": tmp / "assets/words.pack",
+             "assets/words/en.json": tmp / "assets/words/en.json", NATIVE: Path(library)}
+    resources = phone / "resources.ap_"
     manifest = xml.parse(tmp / "localized/AndroidManifest.xml").find("application")
     for flag in ("debuggable", "testOnly", "allowBackup", "extractNativeLibs"):
         default = "false" if flag in ("debuggable", "testOnly") else "true"
         require(manifest.get(ANDROID + flag, default) == "false", f"Unsafe manifest {flag}")
-    info = check_output([tools / "aapt2", "dump", "badging", aligned], text=True).splitlines()
-    require("application-debuggable" not in info and "minSdkVersion:'31'" in info
-            and "targetSdkVersion:'36'" in info and "native-code: 'arm64-v8a'" in info,
-            "Unexpected linked Android manifest or ABI")
+    names = check_archive(tmp, tools, resources, files, NATIVE, 31)
     print(f"Unsigned {'synthetic fixture' if mode == '--unsigned-fixture' else 'arm64 check'} passed, "
           f"{len(names)} entries, 16 KiB aligned. No output retained.")
 

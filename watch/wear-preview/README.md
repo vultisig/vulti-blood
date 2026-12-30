@@ -119,11 +119,33 @@ run the following from the repository root.
 python3 android/ui_shell/tests/native-library.py "$W/libwatch_preview.so"
 ```
 
-For the localized fixture host, SDK 36 produced 102,648 bytes of unsigned
-DEX and 931 bytes of linked resources and manifest at minimum API 28.
-The [earlier native checks](../../reports/android/linux-sdk.md) predate
-the localized adapter. These new component measurements exclude the
-native library. No package was signed or installed.
+## Unsigned SDK check
+
+Use the workspace and library built above with `ANDROID_HOME` set to
+an Android SDK containing platform 36 and Build Tools 36.0.0. Keep
+`ANDROID_NDK_HOME`, `BLOOD_SRC` and the toolkit selection unchanged.
+Run with a JDK that supports Java 17, Linux readelf, Python 3 and zipalign.
+
+```sh
+python3 -B watch/wear-preview/tests/package.py "$W"
+```
+
+This checks the assembled sources against the checkout, the API 28
+imports, the five native view callbacks and the JNI methods of the
+staged Wear toolkit. It compiles the Activity and DEX, links resources,
+and verifies a temporary arm64 ZIP. The preview now explicitly targets
+API 36 and loads its uncompressed library directly. The check requires
+16 KiB alignment in both the ELF and the ZIP. It rejects missing reader
+support, changed package contents and a linked manifest without the
+expected SDK levels. It never signs, installs or retains the package.
+
+The December 30 Linux run used the localized Blood sources at
+`0c2d6bf8`, toolkit `8b779f47`, patched 0.0.25 and the API 36 manifest.
+The ARM64 library measured 1,330,960 bytes. All 96 strong imports
+resolved against API 28. The unsigned preview ZIP measured 1,396,779
+bytes with four entries. This measures the standalone fixture only.
+Store delivery size and the paired app are outside this test.
+
 Actual surface recreation, hardware rotary input, ambient behavior, font
 metrics, TalkBack and timing remain device checks. Paired sessions are
 outside this fixture.
