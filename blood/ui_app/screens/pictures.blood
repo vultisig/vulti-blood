@@ -48,6 +48,9 @@ fn want_picture(mut s: App, k: View, f: vault.entry.FileRef) {
     for x in p.fresh { if x.key == key { return } }
     let pdf = match app.b.peek_of(f.name, f.mime) { .Image => false, .Pdf => true, _ => return }
     if pdf && k != .Peek { return }
+    // Linux has no in-memory PDF renderer. Show the existing Export hint
+    // without reading the file for a preview the host always declines.
+    if pdf && s.words.os == .Linux { no_picture(mut s, key); return }
     s.items.pictures.asked.push(key.clone())
     let g = f.clone()
     let _ = s.start(.Vault, .Items { job: .ReadPicture { key, file: move g, kind: k, pdf } })

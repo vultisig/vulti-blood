@@ -324,3 +324,23 @@ test "pictures: the middle of one, whatever its shape; what is no picture is not
         assert w == 0 && h == 0 && a.is_empty()
     }
 }
+
+test "Linux skips PDF preview reads without disabling Export or image previews" {
+    let s = app.App.new(app.words.Words.english())
+    s.words.os = .Linux
+    let e = app.items_tests.file("letter", "Letter", "")
+    let .Some(f) = e.file else { assert false; return }
+    s.open.contents.entries.push(e.clone())
+    s.path = [.Entry { id: "letter" }]
+    s.items.here = f.blob.clone()
+    let before = s.last_job
+    app.want_pictures(mut s)
+    app.want_pictures(mut s)
+    assert s.last_job == before && s.items.pictures.asked.is_empty()
+    assert s.items.pictures.none == [app.picture_key(.Peek, f.blob)]
+    app.export_file(mut s)
+    assert s.items.busy && s.last_job == before + 1
+    let photo = vault.entry.FileRef { name: "sample.png", mime: "image/png", blob: "photo", ..f.clone() }
+    app.want_picture(mut s, .Peek, photo)
+    assert s.last_job == before + 2 && s.items.pictures.asked == [app.picture_key(.Peek, "photo")]
+}
