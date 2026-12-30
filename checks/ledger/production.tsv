@@ -59,7 +59,7 @@ wear	I	unknown	reports/production/watch-wear.md	| Upgrade and back |	upgraded ov
 wear	S	unknown	reports/production/watch-wear.md	## Memory (	core memory search finds nothing, constant-time look nothing unexplained, 0.0.27 arm64; Kotlin's copies as released
 wear	T	unknown	reports/production/watch-wear.md	| No test door |	library exports exactly the app's 701 names, checked at each build
 wear	C	unknown	reports/production/watch-wear.md	## On 0.0.27	arm64: 503,836 cases 0 wrong; armeabi-v7a not built
-wear	P	red	reports/production/watch-wear.md	| Speed |	0.47 of the Rust's instructions in all, but 5 small calls over it; no time from a watch
+wear	P	red	reports/production/watch-wear.md	| Speed | 17 of the watch's 22 calls at or under the Rust	0.47 of the Rust's instructions in all, but 5 small calls over it; no time from a watch
 wear	E	unknown	reports/wear/release.md	# The Wear OS app built from source	one command, same bytes twice (0.0.25); 0.0.27 packages installed and started in an emulator; id, name, key are the owner's; no THIRD-PARTY-NOTICES yet
 wear	V	unknown	reports/production/watch-wear.md	## On 0.0.27	core, engine tests, memory, constant time, the C layer's wipes, emulator upgrade all redone on 0.0.27, arm64 only; armeabi-v7a not built
 watch	F	unknown	reports/production/watch-apple.md	| Features of 26.9 |	26.9 engine on Blood: 645 checks 0 wrong on Linux; released SwiftUI; 26.9 never built on a Mac
@@ -86,3 +86,4 @@ windows	I	unknown	reports/upgrade/report.md	| The released desktop app	part: des
 mac,ios	I	unknown	reports/upgrade/report.md	| Apple's names, app folder and app group	part at most: released homes laid out on Linux, 148 of 148; no Swift file, keychain or device
 all	G	green	reports/handoff/mac/QUEUE.md	**main is green 658cd59e	gate green, Linux only: fast 787/787, slow 14/14, onlooker 0 of 7,720, walk 489/0, release gate 0 of 40, at 658cd59e
 mac,ios,android,windows,linux	M	unknown	reports/handoff/mac/QUEUE.md	**main is green 658cd59e	gate green on Linux at 658cd59e (787/787, slow 14/14); later commits and other platforms not covered; walks, fuzzing, bad networks not re-reported together
+wear	P	green	reports/production/watch-wear.md	| Speed | 21 of the watch's 22 calls at or under the Rust	21 of 22 calls at or under the Rust, 0.467 over all (arm64, qemu, no watch); packSummary first call accepted by the coordinator; library 1.4 MB against 6.4
