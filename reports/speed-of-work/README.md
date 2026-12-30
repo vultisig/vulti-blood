@@ -91,7 +91,31 @@ each path has a store of its own with the path in its name, and no row here coun
 
 The one red test is main's own, in the unchanged script too: "a save that hangs at any of its files, and Lock over it" takes 27.4 s of
 its 30 s limit when it passes and runs out of time when four other compiles run beside the tests. Session A splits it into three.
-The "after" rows are of the first design, whose stores a workspace at another path could meet; they are measured again with the mended one.
+The two "after" rows above are of the first design, whose stores a workspace at another path could meet.
+
+**The mend as it is on `vulti-wip/speed-of-work` (`4fd118a3`)**: a store for each workspace path (`blood/ui_app/db.sh`), and in `push.sh` the
+Mac's part, AutoFill's library, the next compiler and the walks end before the fast tests begin:
+
+| | Wall s | CPU s | Fast tests |
+|---|--:|--:|---|
+| after, stores empty (objects cached) | 847 | 2,588 | 787 of 787 |
+| after, the same sources again | **447** | 1,584 | 787 of 787 |
+
+**Warm equal to cold**, each case through `checks/ci/fast.sh` (text checks, build, 787 fast tests, two and three devices, onlooker), the workspace
+made anew each time; cold is no store and an empty cache:
+
+| Planted | Warm | Cold |
+|---|---|---|
+| nothing, twice | green, program `9f22612a…` | the same |
+| a changed source (`state.blood`: DELETE in any case) | red on "settings: Delete vault only when DELETE is typed", `dc8e1c87…` | the same test, the same bytes |
+| a changed toolkit pin (the commit before) | 777 passed, 10 refused, exit 1, `47aa7f08…` | the same |
+| a deleted test file (3 tests) | 784 listed; its tests by name: refused | refused |
+| a deleted source file | the build refuses | the build refuses |
+
+The two deletions were run at `blood` itself: through `fast.sh` a text check stops both in half a second. Not shown: `slow.sh` whole after its
+change (its release build no longer runs on one core; its test program still compiles on one); the Mac's IR takes no store (its folder stays
+empty), so that part costs what it did; nothing ran on a Mac. Stores: the app's is 3 GB after two runs and 4.3 GB after seven; over 8 GB one
+begins again, and one that nothing used for 7 days goes.
 
 ## The fast tests, closer (0.0.25)
 
