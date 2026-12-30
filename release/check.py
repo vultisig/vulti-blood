@@ -204,6 +204,10 @@ def main(a):
     if not look.needles: print("check: no needles", file=sys.stderr); return 2
     for p in a[1:]: look.path(p)
     if not look.files: print("check: nothing to look at", file=sys.stderr); return 2
+    # A rehearsal says the lab's own team (VB_REHEARSAL=1 with VULTI_TEAM, release/lib.sh). It is told, not counted; without VB_REHEARSAL it is counted as ever.
+    if os.environ.get("VB_REHEARSAL") and not must and os.environ.get("VULTI_TEAM") in look.found:
+        team = os.environ["VULTI_TEAM"]; what, files = look.found.pop(team)
+        print(f"check: (the rehearsal's own team: not counted, and no release) '{team}' in {len(files)} file(s): " + "; ".join(files))
     for needle, (what, files) in sorted(look.found.items()):
         print(f"check: '{needle}' ({what}) in {len(files)} file(s): " + "; ".join(files[:3]) + (" ..." if len(files) > 3 else ""))
     for needle, (what, files) in sorted(look.named.items()):

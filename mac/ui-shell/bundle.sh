@@ -17,6 +17,7 @@
 #     --team TEAM          the prefix of the app and keychain groups: own_name.blood's TEAM; in a release build VULTI_TEAM
 #     --sign IDENTITY      a certificate's hash or name; "-" signs for this Mac only (the default)
 #     --profile FILE       a provisioning profile for ID. Only with it does the app get its keychain group and AutoFill
+#     --entitlements FILE  the whole entitlements, with what only a profile allows, for whoever signs the finished bundle later (release/mac.sh)
 #     --links              the app claims otpauth: links, as the released app does: **on the owner's word alone**
 #     --no-files           with --screens "Open With" and the Dock offer files to the app, as the released app's (the owner, decision 44): this leaves that out.
 #     --exports            the app takes what another exports: Passwords > Export to app (NSUserActivityTypes). It then stands in the person's list there,
@@ -32,7 +33,7 @@ die() { echo "bundle: $*" >&2; exit 1; }
 vb_root=$(cd "$(dirname "$0")/../.." && pwd); . "$vb_root/release/lib.sh"
 # The version and build number: release/version. The team: the lab's in a test build; in a release build VULTI_TEAM, and no other.
 name="Vulti Blood"; id=org.vulti.blood; version=$VB_VERSION; build=$VB_BUILD; team=$("$(dirname "$0")/own-name.sh" TEAM); sign=-; dosign=1; claim=0; exports=; files=; screens=0; driver=0
-exe= out= words= core= extension= icon= profile=
+entfile= exe= out= words= core= extension= icon= profile=
 lists=$(mktemp -d); trap 'rm -rf "$lists"' EXIT; : > "$lists/helpers"; : > "$lists/plugins"; : > "$lists/libraries"
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -43,13 +44,13 @@ while [ $# -gt 0 ]; do
         --no-files) files=0; shift; continue ;;
         --driver) driver=1; shift; continue ;;
         --screens) screens=1; name=$("$(dirname "$0")/own-name.sh" NAME); id=$("$(dirname "$0")/own-name.sh" ID); shift; continue ;;
-        --exe|--out|--name|--id|--version|--build|--helper|--words|--core|--extension|--icon|--plugin|--library|--team|--sign|--profile) [ $# -ge 2 ] || die "$1 needs a value" ;;
+        --exe|--out|--name|--id|--version|--build|--helper|--words|--core|--extension|--icon|--plugin|--library|--team|--sign|--profile|--entitlements) [ $# -ge 2 ] || die "$1 needs a value" ;;
         *) die "unknown option $1" ;;
     esac
     case "$1" in
         --exe) exe=$2 ;; --out) out=$2 ;; --name) name=$2 ;; --id) id=$2 ;; --version) version=$2 ;; --build) build=$2 ;;
         --words) words=$2 ;; --core) core=$2 ;; --extension) extension=$2 ;; --icon) icon=$2 ;; --team) team=$2 ;;
-        --sign) sign=$2 ;; --profile) profile=$2 ;;
+        --sign) sign=$2 ;; --profile) profile=$2 ;; --entitlements) entfile=$2 ;;
         --helper) echo "$2" >> "$lists/helpers" ;; --plugin) echo "$2" >> "$lists/plugins" ;; --library) echo "$2" >> "$lists/libraries" ;;
     esac
     shift 2
@@ -152,7 +153,7 @@ cat > "$c/Info.plist" <<P
     <key>NSHighResolutionCapable</key><true/>
     <key>NSLocalNetworkUsageDescription</key><string>Vulti Blood talks to your phones on this network.</string>
     <key>NSPrincipalClass</key><string>NSApplication</string>
-$(if [ -n "$profile" ]; then
+$(if [ -n "$profile" ] || vb_release; then     # a release build is finished here and signed with its profile later: Info.plist is not touched again
     echo "    <key>VultiAppGroup</key><string>$group</string>"
     echo "    <key>VultiSharedKeychainGroup</key><string>$group</string>"
 fi)
@@ -164,22 +165,24 @@ printf 'APPL????' > "$c/PkgInfo"
 # The entitlements. Without a profile macOS kills a program at its start for claiming the restricted ones (the keychain
 # group, AutoFill), so they are left out, and keys go to the login keychain, as in first-build-signed.md.
 ent="$out/$name.entitlements"
-{
+entitlements() { # PROFILE, or nothing
     echo '<?xml version="1.0" encoding="UTF-8"?>'
     echo '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">'
     echo '<plist version="1.0"><dict>'
     echo '    <key>com.apple.security.device.camera</key><true/>'
-    if [ -n "$profile" ]; then
+    if [ -n "$1" ]; then
         echo "    <key>com.apple.security.application-groups</key><array><string>$group</string></array>"
     fi
-    if [ -n "$profile" ]; then
+    if [ -n "$1" ]; then
         echo "    <key>com.apple.application-identifier</key><string>$team.$id</string>"
         echo "    <key>com.apple.developer.team-identifier</key><string>$team</string>"
         echo "    <key>keychain-access-groups</key><array><string>$team.$id</string><string>$group</string></array>"
         echo '    <key>com.apple.developer.authentication-services.autofill-credential-provider</key><true/>'
     fi
     echo '</dict></plist>'
-} > "$ent"
+}
+entitlements "$profile" > "$ent"
+[ -z "$entfile" ] || { entitlements whole > "$entfile"; [ "$(uname -s)" != Darwin ] || plutil -lint -s "$entfile"; }
 [ -z "$profile" ] || cp "$profile" "$c/embedded.provisionprofile"
 
 # Before anything is signed, and on any machine: a bundle that has the real app's host or extension in it does not stay.

@@ -6,13 +6,13 @@
 
 key.pub is the public half of a key made for this alone (2026-12-26). A browser makes the extension's id of it. The private half was
 never written down: it would only be needed to publish the extension, which is not meant to happen.
-The host is named in blood/ui_app/core/own_name.blood, and blood/ui_app/core/extension.blood takes the id from the manifest that is made here.
+The host is what ../own-name.sh says (blood/ui_app/core/own_name.blood, or in a release build the environment), and blood/ui_app/core/extension.blood takes the id from the manifest that is made here.
 """
-import base64, hashlib, json, re, shutil, sys
+import base64, hashlib, json, re, shutil, subprocess, sys
 from pathlib import Path
 
-OWN = Path(__file__).parents[3] / "blood/ui_app/core/own_name.blood"
-HOST, NAME = [re.search(rf'(?m)^pub const {n}: str = "([A-Za-z0-9. ]+)"$', OWN.read_text())[1] for n in ("HOST", "NAME")]
+# The tree's names, or in a release build the environment's.
+HOST, NAME = [subprocess.run([str(Path(__file__).resolve().parents[1] / "own-name.sh"), n], check=True, capture_output=True, text=True).stdout.strip() for n in ("HOST", "NAME")]
 KEY = (Path(__file__).parent / "key.pub").read_text().strip()
 # The real app's, at 3f6bfc16: BrowserService.swift 13 to 25, extension/manifest.json and background.js.
 REAL_HOST = "com.vulti.host"

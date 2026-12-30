@@ -54,12 +54,16 @@ vb_id() { # NAME LAB-VALUE [what it is]
     eval "v=\${$1:-}"
     if vb_release; then
         [ -n "$v" ] || vb_die "$1 is not set${3:+ ($3)}. A release build takes every name from the environment: release/README.md"
+        # A rehearsal is signed by nobody but this Mac, and may say the lab's own team; the check then names it (release/check.py).
+        if [ "$1" = VULTI_TEAM ] && [ -n "${VB_REHEARSAL:-}" ] && [ "$v" = 243DQ8379V ]; then printf '%s\n' "$v"; return; fi
         vb_lab "$v" && vb_die "$1=$v is a lab's name or the released app's; a release build has its own (decision 73), or says REPLACES_RELEASED=yes (decision 74)"
     else
         [ -n "$v" ] || v=$2
     fi
     printf '%s\n' "$v"
 }
+# For every C and Objective-C compiler that a packaging script starts: what is a lab's or a test's stands in `#ifndef VB_RELEASE`.
+vb_cflags() { ! vb_release || echo -DVB_RELEASE; }
 # The same commit, the same time in every file a package holds.
 vb_epoch() { git -C "$vb_root" log -1 --format=%ct "${VB_REV:-HEAD}"; }
 # A release build is of a commit, not of what lies in the folder.
