@@ -5,7 +5,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=${VULTI_ROOT:-"$here/../.."}
 : "${BLOOD_SRC:?Set BLOOD_SRC to a Blood clone with feat/formal-verify}"
 rev=fe71aaefeb53982af2dd4b32ceaf81782250203c
-vt_core
+vt_proof
 dir=$(mktemp -d)
 echo "Proof build $dir"
 git -C "$BLOOD_SRC" archive "$rev" > "$dir/source.tar"

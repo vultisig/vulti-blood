@@ -1,4 +1,13 @@
-# ML-DSA MakeHint agreement
+# ML-DSA MakeHint: the Blood function and a hand translation of libcrux, on five input regions
+
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** `make_hint`, cut from `blood/mldsa/field.blood` (six copies must be the same text; no hash pin). And `compute_one_hint`: libcrux-ml-dsa 0.0.12's decision translated by hand into early returns, with gamma2 fixed to 261,888; the stager checks that the Rust body is the expected five lines in a checksum-pinned crate.
+- **Shows:** On each of five regions of the low limb, both return the same stated constant, 0 or 1, without signed overflow in the Blood arithmetic.
+- **Assumes:** High limb 0 to 15 and the low limb in one of the five regions. That the hand translation says what the Rust does. That the patched lowering of signed OR, AND, XOR, shifts and comparisons (`signed.patch`, `signed-mask.patch`, `signed-compare.patch`) is right: those patches add facts to the statement being proved, and the checker cannot see an error in them.
+- **Does not show:** That the signer calls `make_hint` within these bounds; gamma2 = 95,232; anything about signing, timing or compiled code.
+<!-- scope:end -->
 
 The six pinned Blood copies have the same [branchless implementation](../../../blood/mldsa/field.blood#L244). The [stager](stage.py) copies that function and its parameters. It checks the exact portable libcrux-ml-dsa 0.0.12 `compute_one_hint` decision in the [locked Rust source](../../reference/mldsa.py), then translates the short-circuit tests to early returns. Each bundle proves the two results separately and proves that their difference is zero using both contracts.
 

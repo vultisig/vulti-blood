@@ -1,4 +1,13 @@
-# Slot storage against upstream Swift
+# Slot save decisions: hand projections of Swift and Blood
+
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** Flag projections written by hand in `stage.py` for both sides. From the sources: `may_run` (cut from `patient.blood`) and the newer-share comparison (from `Storage.swift` and `stored.blood`, with scalars substituted). Two Swift and seven Blood files are pinned by SHA-256; substrings must occur in order.
+- **Shows:** For four pairs the two projections return the same value on all flags. For ten pairs they differ exactly on the stated flags; the README lists those ten differences.
+- **Assumes:** That each projection says what its program does. The history theorem assumes that both sequences obey the same one-step rule (the two rules are the same text) on the same inputs from the same start, with the same vault; that is its conclusion for one step.
+- **Does not show:** That Swift and Blood saves give the same slot contents or epochs, that writers are kept apart, crash behaviour, or whether any listed difference can be reached.
+<!-- scope:end -->
 
 [Staging](stage.py) reads Vulti Swift Storage and VaultOps at
 `3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8`, checked against the vault and

@@ -1,4 +1,13 @@
-# ML-DSA Barrett reduction
+# Barrett reduction: the Blood formula and libcrux's, which are the same formula
+
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** `reduce32`, `caddq`, `freeze`, cut from `blood/mldsa/field.blood` (six copies the same text). The Rust side is the two right-hand sides of `barrett_reduce_element`, read by regular expression from the checksum-pinned libcrux-ml-dsa 0.0.12 and compiled as Blood.
+- **Shows:** For `a <= 2143289343` both give the same value in [-6283009, 6283008]; `caddq` and `freeze` land in [0, q) on that domain.
+- **Assumes:** `a <= 2143289343`: where neither overflows. The two sides are one expression under different names. The signed rules of the prover patches.
+- **Does not show:** That the result is congruent to the input modulo q, inputs above the bound, callers, or compiled code.
+<!-- scope:end -->
 
 For every signed 32-bit input at most 2,143,289,343, the [certificate](evidence/barrett_port.log) establishes the following results.
 

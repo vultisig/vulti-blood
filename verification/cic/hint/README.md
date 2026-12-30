@@ -1,4 +1,13 @@
-# ML-DSA UseHint against portable libcrux 0.0.12
+# ML-DSA UseHint: the step after Decompose, hint 0 or 1
+
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** The body of `use_hint` after its call of `decompose`, cut from `blood/mldsa/field.blood`, and the matching arm of libcrux `use_one_hint`, read from the checksum-pinned crate. Both take the two limbs as free parameters.
+- **Shows:** For a high limb 0 to 15, any low limb and hint 0 or 1, both return the same value in 0 to 15.
+- **Assumes:** `hint` is 0 or 1. For another value they differ (Rust adds the hint, Blood adds 1); the precondition leaves those out. That both receive the same limbs is taken from the decompose bundle by hand.
+- **Does not show:** `use_hint` as a whole, that callers pass only 0 or 1, gamma2 = 95,232.
+<!-- scope:end -->
 
 [Staging](stage.py) cuts each implementation immediately after decomposition. It requires the same continuation in six Blood copies and reads the guard and active parameter branch from the [checksum-locked Rust archive](../../reference/mldsa.py). The Rust projection retains the addition and subtraction of the hint. Blood adds or subtracts the literal one.
 

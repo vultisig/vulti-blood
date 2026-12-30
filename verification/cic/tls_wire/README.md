@@ -1,4 +1,13 @@
-# TLS handshake and record parsing
+# TLS helper functions: contracts written here for code identical to Blood 0.0.23
+
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** Thirteen functions cut from `blood/net/tls`, each required to be the same text as in upstream Blood `pkg/tls` at f3fc22cb, and three `std.bytes` loads. The contracts are written by hand in `wire_spec.blood`; they are not upstream's.
+- **Shows:** The functions meet those contracts: lengths, cursor movement and byte order of the header readers.
+- **Assumes:** Cursor inside its range and enough bytes present (`r.at <= r.end`, `src.len - i >= 2`); no caller is shown to respect them. The byte-swap rule of `swap.patch`.
+- **Does not show:** That the contracts are what RFC 8446 requires, certificate checks, the Finished MAC, record protection, or agreement with any TLS other than Blood's own.
+<!-- scope:end -->
 
 The [certificate](tls_wire.bproof) covers 114 obligations across 16 total contracts, including all 13 modular call edges. [Strict replay](tls_wire.recheck) checks each named result. The proof uses unmodified Vulti TLS declarations shared with [Blood v0.0.23](https://github.com/anomalyco/blood/tree/f3fc22cb0beab5bef698feaf274a7d472deb61af/pkg/tls) and the original three standard library loads.
 

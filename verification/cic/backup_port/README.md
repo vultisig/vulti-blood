@@ -1,4 +1,13 @@
-# Restoring a backup into an existing vault
+# Backup and sync decisions: hand projections of Rust, Swift and Blood
+
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** Mostly functions over state codes and flags written by hand in `stage.py`, for both sides. Cut from the shipped Blood: the two `promote` conditions, a saturating size expression, one step of the `lists` search and one walk increment (`blood/sync/log.blood`, `blood/ui_app/core/backup.blood`), with comparisons replaced by flags. The Rust and Swift sides are transcribed by hand. Nine files are pinned by SHA-256; substrings must occur in order.
+- **Shows:** Each projection meets its table, and each pair returns equal values on the inputs its precondition allows; `write` states the flags on which the two differ.
+- **Assumes:** The history theorems assume that every step obeys `next = max(current, proposal)`; the Rust and the Blood rule are the same text, so they compare one formula with itself. `admit` is the same text on both sides. `total`: `size <= 2^64-1 - bytes`, which leaves out the inputs where Blood saturates and Swift would overflow. Signature checks, batch matches and decoding are shared flags.
+- **Does not show:** That `VaultLog.apply` or `delta_for` in Blood equal Rust's; loops, maps, signatures, JSON, or that the search finds a present key (one step's index arithmetic is covered).
+<!-- scope:end -->
 
 The reference is Vulti at `3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8`
 from the merge and actlog harnesses. [Staging](stage.py) checks the

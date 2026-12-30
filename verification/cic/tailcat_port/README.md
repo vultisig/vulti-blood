@@ -1,4 +1,13 @@
-# Tailcat WireGuard receive replay window
+# WireGuard replay window: index expressions, and two hand-written decision models
+
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** `since` and four index expressions, cut from `blood/net/wireguard`. And `blood_take`, `go_take`, `advance`, `track` and others: models written by hand in `model.blood`, one after each implementation. Constants are read from Tailscale wireguard-go at a1800e9c5305; two Blood and three Go files are pinned by SHA-256.
+- **Shows:** The index expressions are division and remainder by 64 and 128 and a one-bit shift. The two models return the same decision. In the `track` model an accepted counter is not accepted again.
+- **Assumes:** Authentication and the tested bit are inputs shared by both models. The history theorems assume that the bit and the high-water mark follow the model's transitions: that an accepted bit stays set while live.
+- **Does not show:** That `Window.take`'s ring writes behave as the bit model, that Go's `ValidateCounter` is `go_take`, or anything about the AEAD, key selection or timers. The 524,288-decision run in `test.log` is a test, not part of the certificate.
+<!-- scope:end -->
 
 This compares Vulti's [replay window](../../../blood/net/wireguard/replay.blood) and [receive path](../../../blood/net/wireguard/tunnel.blood) with the [Tailscale wireguard-go filter](https://github.com/tailscale/wireguard-go/blob/a1800e9c5305c94f5e6b13a0d279bde30fe70bf8/replay/replay.go) and [receive path](https://github.com/tailscale/wireguard-go/blob/a1800e9c5305c94f5e6b13a0d279bde30fe70bf8/device/receive.go). The [source guard](stage.py) checks SHA-256 [pins](pins.json) for all five input files including Go's constants. It checks that both receive paths check successful decryption before replay admission and handle rejection before promoting a pending key.
 

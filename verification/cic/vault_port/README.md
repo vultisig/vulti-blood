@@ -1,4 +1,13 @@
-# Emergency passphrase and code checks
+# Emergency key rules: one copied predicate, extracted length arithmetic, hand projections
+
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** `is_white_space` (whole, from `blood/emergency/emergency.blood`); the count step and threshold of `long_enough`; three length guards. And `char_step`, `policy`, `ui_check`, `open_error`, `hidden_error`: written by hand. Constants and a 25-value table come from the Rust; six files are pinned by SHA-256.
+- **Shows:** `is_white_space` is true on exactly the 25 listed code points. The count step skips continuation bytes. The threshold is 8. The projections return the stated codes.
+- **Assumes:** `step.history`: both sequences obey the same step rule (the Rust side is a hand model of counting characters) on the same bytes. `spare_bytes`: one of the four valid shapes. Authentication, normalization and scalar validity are flags shared by both sides.
+- **Does not show:** That Blood `trim` equals Rust's (tested by `compare.py`, 3,336,192 cases, not proved), key derivation, the AEAD, or that the Swift and Blood screens agree on real text.
+<!-- scope:end -->
 
 These checks compare Vulti at `3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8`
 with the Blood core, Mac bridge and UI. [Staging](stage.py) validates

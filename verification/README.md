@@ -1,6 +1,6 @@
 # Vulti Blood verification results
 
-**Partial coverage, of small things.** The proofs here are of single functions, most of them one line long, and of models written for the purpose. None is of a whole algorithm, a key, a nonce, a MAC or an AEAD computation, and none shows that the port behaves as the Rust or Swift original does. The [workflow run](end-to-end.log) passed 23 tests, including 17 finite models with 1,524 transitions in total and the 210 Wycheproof verification cases of ML-DSA-65. These are separate from the [six earlier models](finite.log). No theorem establishes the security of the full application or all inputs to any complete cryptosystem.
+**Partial coverage, of small things.** The proofs here are of single functions or fragments of functions, many one line long, and of models written for the purpose. The largest are field reductions and rounding steps of ML-DSA and ML-KEM on stated ranges of input. None is of a whole algorithm, a key derivation, a MAC or an AEAD computation, and none shows that the port behaves as the Rust or Swift original does. The [workflow run](end-to-end.log) passed 23 tests, including 17 finite models with 1,524 transitions in total and the 210 Wycheproof verification cases of ML-DSA-65. These are separate from the [six earlier models](finite.log). No theorem establishes the security of the full application or all inputs to any complete cryptosystem.
 
 <!-- makeup:begin (written by makeup.py) -->
 **What the counts are.** 5,290 path obligations in 479 contract checks and 82 bundles, and 94 derived theorems. An obligation is one branch path of one function; the count grows with the number of branches, not with what is shown. The four largest contracts, `token_byte` (1,443), `host_byte` (228), `decode_packet_number` (165), `is_white_space` (78), are 1,914 of them (36%).
@@ -27,19 +27,19 @@ Start with the [comparison table](../README.md#port-verification) and [package i
 - [Vulti reference extraction](reference/) regenerates twelve postcondition strings from the Rust at 3f6bfc16. [ID admission](cic/ids/) covers addressing and modeled membership.
 - [TOTP arithmetic](cic/gf256/) shows that the scalar multiply and inverse, and the Rust text respelled as Blood, meet one arithmetic specification; the loop applied to share bytes is tested, not proved. [HChaCha20](cic/chacha_port/) shows that two generated word-level models agree; that the SIMD code computes its model is assumed and sampled. [Truncation](cic/truncation/) is of the shipped function; [ML-DSA rounding](cic/rounding/) is of an unsigned restatement, with an exhaustive run against libcrux beside it.
 - [Network handshakes](cic/handshake/), [pairing and unlock](cic/pair_port/) and [vault decisions](cic/vaultlife/) compare hand-written summaries of the port with hand-written summaries of the originals, with every cryptographic check as an input shared by both. They record which inputs and primitive results must correspond; they do not show that they do. The vault notes include known differences from Swift.
-- [Signed Power2Round](cic/signed/) and [Decompose](cic/decompose/) check both output components against expressions extracted from Rust. [Packed TOTP](cic/bulk_port/) checks the inner production loop. Separate Lean bit-vector checks use Lean.ofReduceBool and are excluded from the Blood totals.
-- [QUIC wire](cic/quic_wire/) checks cursor movement, reserved bits, decoder range and a scalar varint round trip. [Decoy comparisons](cic/decoy_port/) establish 13 agreements and three exact conditions for disagreement in the modeled decisions.
+- [Power2Round](cic/signed/) and [Decompose](cic/decompose/) show the Blood function equal to expressions read from libcrux for inputs in [0, q); for a negative input the two differ, and the precondition leaves those out. [Packed TOTP](cic/bulk_port/) shows the inner loop equal to its eight rounds written out. Separate Lean checks for it depend on Lean.ofReduceBool, that is on Lean's compiled evaluator, and are in no Blood certificate.
+- [QUIC wire](cic/quic_wire/) proves contracts for three helper functions and a one-word model of the varint mask; the encoder and decoder themselves are not targets. [Decoy comparisons](cic/decoy_port/) show 13 pairs of hand-written projections equal and three pairs unequal on stated inputs.
 
-- [UseHint](cic/hint/) compares the two continuations after decomposition for both bits and all signed low limbs. [Share interpolation](cic/share_port/) compares coefficient schedules and weighted point sums under common primitive operations.
-- [TLS framing](cic/tls_wire/) proves exact parsing decisions shared with Blood 0.0.23. [Slot storage](cic/slot_port/) compares save histories with Swift and lists ten conditional differences in projected decisions.
+- [UseHint](cic/hint/) compares the step after decomposition for a hint of 0 or 1 and all low limbs. [Share interpolation](cic/share_port/) shows two fold terms built by the stager equal when every scalar and point operation is the same abstract function on both sides.
+- [TLS framing](cic/tls_wire/) proves contracts written here for 13 helper functions whose text is that of Blood 0.0.23. [Slot storage](cic/slot_port/) compares hand projections of save decisions with Swift and lists ten differences between the projections.
 
-- [Barrett](cic/barrett_port/) and [Montgomery](cic/mont_port/) compare signed results against libcrux. The [producer patch](cic/toolchain/signed-trunc.patch) adds signed casts and narrow wrapping multiplication. The stock checker verifies all eight contracts.
-- [ML-KEM](cic/kem_port/) checks coefficient wire expressions, local admission and the signed correction before the final cast.
+- [Barrett](cic/barrett_port/) shows the Blood formula and the libcrux one, which are the same expression, equal where neither overflows. [Montgomery](cic/mont_port/) compares a staged variant of the Blood function with a hand transcription of libcrux. The [producer patch](cic/toolchain/signed-trunc.patch) adds signed casts and narrow wrapping multiplication. The unpatched checker accepts all eight contracts.
+- [ML-KEM](cic/kem_port/) compares five expression fragments (coefficient unpacking, the range test, 4-bit packing, the sign correction before the last cast) with right-hand sides read from libcrux.
 - [Tailcat](cic/tailcat_port/) checks WireGuard replay decisions and a per-key history model. Generation needs the Tailscale wireguard-go source at a1800e9c5305 in the Go cache or WIREGUARD_GO_SRC. Run `sh verification/cic/tailcat_port/test.sh .` for the original filters.
-- [Emergency keys](cic/vault_port/) compares passphrase rules, code requests and selected opening decisions. Run `python3 verification/cic/vault_port/compare.py .` for the Unicode boundary cases.
-- [MakeHint](cic/make_hint/) proves equality with the translated libcrux decision on five disjoint regions, including the negative boundary. The [signed mask patch](cic/toolchain/signed-mask.patch) adds OR bounds and checked restrictions for AND and XOR.
-- [iroh relay login](cic/iroh_port/) compares decoded actions with iroh-relay 1.7.0. The client previously answered a repeated challenge. It now rejects that message before signing again. The rechecked history theorem permits at most one answer per modeled connection.
-- [Emergency keys](cic/key_port/) covers frame admission and recovery decisions. [Backup restore](cic/backup_port/) compares per-record merge and selected file operations, including the difference between checking existence and checking readability.
+- [Emergency key rules](cic/vault_port/) proves the whitespace table and the byte-count step, and hand projections of the code-request and opening decisions. Run `python3 verification/cic/vault_port/compare.py .` for the Unicode boundary cases.
+- [MakeHint](cic/make_hint/) shows that the Blood function and a hand translation of the libcrux decision return the same constant on each of five regions of the low limb. The [signed mask patch](cic/toolchain/signed-mask.patch) adds OR bounds and checked restrictions for AND and XOR.
+- [iroh relay login](cic/iroh_port/) compares two generated decision tables with iroh-relay 1.7.0. The client answered a repeated challenge; it now refuses that message before signing again, as upstream does. A theorem about a hand-written step model allows an answer only as the first step; that the client follows the model is tested, not proved.
+- [Emergency keys](cic/key_port/) covers four frame guards cut from the source and four hand-written models of recovery decisions. [Backup restore](cic/backup_port/) compares hand projections of per-record merge and selected file operations, including the difference between checking existence and checking readability.
 
 ## Further proofs, and the changes to the code that came with them
 
@@ -51,6 +51,23 @@ Start with the [comparison table](../README.md#port-verification) and [package i
 - [Slot locking](cic/concurrent/README.md): the one-line gate `may_run` is proved. That two writers are kept apart is assumed in the model, not shown. A slot save is now refused when the lock cannot be taken; before, it went on without, as the Swift app does.
 - [Persistence](cic/storage/README.md): five extracted Boolean expressions and a hand-written epoch model whose monotonicity is assumed for a save that finds its own mark. A read failure let an older epoch overwrite a newer one. A failed unlink could be reported as successful. Ordinary slot operations now pass these failures on; [three of the six tests](red-before.sh) fail on the source before the change. Multi-file deletion can still partially complete. Decoy bulk removal remains outside this fix and takes no lock.
 - [DERP](cic/derp/stage.py) proves two byte classifiers, 1,671 of the obligations. The [producer patch](cic/toolchain/path-budget.patch) separates block visits from symbolic paths and bounds both. The checker is built before any patch is applied. The patched tool produces the statement that is checked; see [the patches](#the-prover-patches).
+
+## The prover patches
+
+The certificates were made by upstream's prover at fe71aaef with eight patches of ours applied in turn ([cic/toolchain](cic/toolchain/), order in [cic/run.sh](cic/run.sh)). The checker is built from the same revision before any patch. It checks that a proof proves the statement in the certificate. It does not check that the statement is what the function does: that translation is `compiler/proof/cic/lower.blood`, and six patches change it.
+
+| Patch | Changes | Statement or search |
+| --- | --- | --- |
+| path-budget | separate bounds for block visits and symbolic paths | statement: when lowering gives up; no path is dropped |
+| contradiction | a reflexivity witness for a negated self-equality | search only |
+| mask-bound | an upper bound for AND with a literal, from a prelude lemma; rewords the prover's refutation message | search only |
+| signed | signed arithmetic, shifts and masks as integers with no-overflow obligations | statement, and one step of search |
+| signed-trunc | signed narrowing and narrow wrapping multiplication, as hypotheses | statement |
+| signed-compare | signed comparisons, with facts added to each branch | statement |
+| signed-mask | bounds assumed for signed OR, AND, XOR | statement |
+| swap | the 16-bit byte swap | statement |
+
+A mistake in a patch that changes the statement could make a false claim about the code provable, and the checker would still accept it. Read by hand, the rules are right; they have not been reviewed by the authors of the prover.
 
 ## End-to-end checks
 
@@ -65,7 +82,7 @@ Each model exercises implementation code over a specified finite domain. Some ed
 | [Vault lifecycle](lifecycle/README.md) | 2 / 80 | Cache reads, eviction, corruption, real and decoy sessions with the same entry ID. Additional cross-session tests cover backup payloads, local data and cosigner proofs. |
 | [Mirroring and proposal resolution](mirror/README.md) | 2 / 32 | Change the decoy selection and reload the log. Resolve pending updates under both arrival orders and two clock settings. Replaying a completed proposal cannot resolve it again in these cases. |
 
-The parent vault intentionally opens the decoy and shares selected entries. The isolation checks enforce specific directional rules. They do not prove indistinguishability or exclude all information flows.
+The parent vault intentionally opens the decoy and shares selected entries. The decoy checks enforce specific directional rules. They do not prove indistinguishability or exclude all information flows.
 
 ## Function proofs
 

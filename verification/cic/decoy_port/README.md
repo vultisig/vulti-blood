@@ -1,4 +1,13 @@
-# Decoy storage and restoration against Vulti
+# Decoy decisions: hand projections of Swift and Blood
+
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** Flag and code functions written by hand in `stage.py` for both sides. In the predicates group four Rust and four Blood conditions are cut from source with named terms replaced by flags. Eleven files are pinned by SHA-256.
+- **Shows:** Thirteen pairs of projections return equal values. Three pairs differ on a stated combination of flags.
+- **Assumes:** Both sides are given the same flags for load results, equality tests, decoding, selection and the clock. The Swift side is read by hand.
+- **Does not show:** That either program computes those flags the same way, whether the three differing inputs can occur, or anything about what is stored.
+<!-- scope:end -->
 
 The reference is Vulti commit `3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8`
 from the vault and emergency harnesses. [Staging](stage.py) checks the

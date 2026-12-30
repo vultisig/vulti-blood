@@ -3,6 +3,8 @@
 #
 #   blood        on PATH: the core compiler. Its version is the one in ../BLOOD_VERSION,
 #                or VB_BLOOD=<version> to try another (as harness-*/build-blood.sh).
+#                cic/run.sh builds the proof tools with Blood 0.0.22 on PATH whatever that file
+#                says (VB_BLOOD_PROOF=<version> to try another).
 #   BLOOD_NET    the compiler for the network packages, version 0.0.23,
 #                or VB_BLOOD_NET=<version> to try another.
 #   BLOOD_SRC    a clone of github.com/anomalyco/blood that holds the pinned commits
@@ -30,6 +32,12 @@ vt_is() { # vt_is <compiler> <version>
 
 vt_core() { # the compiler of the core packages, on PATH
     vt_is blood "${VB_BLOOD:-$(sed -n 's/^blood \([0-9.]*\) .*/\1/p' "$vt_top/BLOOD_VERSION")}"
+}
+
+vt_proof() { # the compiler that builds the proof tools of fe71aaef, on PATH
+    # Its own pin, not ../BLOOD_VERSION: that source does not build with Blood 0.0.27
+    # (std/mem.blood:53, sealed_field_write), whatever the product is built with.
+    vt_is blood "${VB_BLOOD_PROOF:-0.0.22}"
 }
 
 vt_net() { # the compiler of the network packages, in BLOOD_NET

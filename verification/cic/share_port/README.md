@@ -1,4 +1,13 @@
-# Threshold interpolation and weighted point sums
+# Share interpolation: two fold terms built by the stager
+
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** Two terms over abstract scalar and point operations, both built by one stager function. Only the per-step operands are read from the sources, by regular expression (`group.rs` at 3f6bfc16 and `lagrange_*.blood`). 59 Blood declarations and three Rust files are pinned by SHA-256.
+- **Shows:** The two terms are equal for every length: skipping the own ID against filtering it out, with the extracted operands in the extracted order.
+- **Assumes:** The same `mul`, `sub`, `inverse`, `add`, `times`, the same IDs, points and iteration order on both sides, and that both loops have the shape the stager wrote. No ID check and no zero denominator fails.
+- **Does not show:** That the Blood and Rust field or curve arithmetic agree, that the error paths agree, or anything about `seal/pq_share.blood`.
+<!-- scope:end -->
 
 Blood proved agreement between two source-derived interpolation models for **every participant count and sequence of device IDs**. On admitted inputs with shared scalar and point operations, they produce the same coefficient, recover the same weighted point in unlock, and evaluate the same verification share at a new device ID. [The proof log](evidence/share_port.log) records 11 discharged goals across two total contracts and eight additional theorems.
 

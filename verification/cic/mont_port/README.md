@@ -1,4 +1,13 @@
-# ML-DSA Montgomery reduction
+# Montgomery reduction: a staged variant of the Blood function and a hand transcription of libcrux
+
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** `mont_reduce`, cut from `blood/mldsa/field.blood` and then changed by the stager to return a second value and wider types, so the proved text is not the shipped text. And `rust_reduce`, libcrux's `montgomery_reduce_element` transcribed by hand; eight Rust lines and one constant must occur in the checksum-pinned crate.
+- **Shows:** For inputs below 8,380,417 times 2^31 in size, both return r with a = r*2^32 + k*8,380,417 and |r| < 8,380,417, and the two r are equal.
+- **Assumes:** The input range. That widening and exposing `t` do not change the function, and that the transcription matches the Rust. The signed narrowing and wrapping-multiply rules of `signed-trunc.patch`.
+- **Does not show:** Anything outside the range, that callers stay in it, the NTT, or compiled code.
+<!-- scope:end -->
 
 Blood shifts a difference. Portable libcrux-ml-dsa 0.0.12 subtracts two high words. The [three contracts](evidence/mont_port.log) prove equal signed results for every integer input with absolute value below 17,996,808,470,921,216.
 
