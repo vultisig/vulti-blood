@@ -964,13 +964,21 @@ fn look_at_links(mut s: app.App) needs { app.link.Link, app.host.Host } {
         for l in s.sharing.links { all.push((l.peer, s.device_name(s.open.stored, l.peer), app.link.Link.way(l.ch.sid))) }
         std.slice.sort_by(mut all, |a, b| a.0.cmp(b.0))
     }
-    if all != s.sharing.linked { s.sharing.linked = all; s.version += 1 }
+    if all != s.sharing.linked {
+        s.sharing.linked = all
+        s.sync_pulse = false
+        s.version += 1
+    }
+    if !s.sharing.linked.is_empty() && s.synced_at > 0 && s.synced_at != s.sharing.linked_at {
+        s.sync_pulse = !s.still && s.screen == .Unlocked && s.path.is_empty() && s.sheet == .None
+        if s.sync_pulse { s.lesson = app.IntroClock {} }
+    }
     // To the minute, as it is said.
     if !s.sharing.linked.is_empty() && s.synced_at / 60 != s.sharing.linked_at / 60 {
-        s.sharing.linked_at = s.synced_at
         s.sharing.linked_said = app.host.Host.now(.Time { at: s.synced_at.to_i64() }).text()
         s.version += 1
     }
+    if !s.sharing.linked.is_empty() { s.sharing.linked_at = s.synced_at }
 }
 
 /// Asks once what the folder of automatic backup is called.
@@ -992,17 +1000,6 @@ pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink
 pub fn draw_screen(s: app.App, mut v: ui.View<app.Msg>, t: Screen, c: app.look.Ink) {
     v.key(.Escape, ui.Mods {}, .Done)
     match t { .SetupCode { slot } => app.draw_setup_code(s, mut v, slot, c), .Joining { title, hint } => app.draw_joining(s, mut v, title, hint, c), .AddCode => app.draw_add_code(s, mut v, c), .Adding => app.draw_adding(s, mut v, c), .RootAsk => app.draw_root_ask(s, mut v, c), .RefreshAsk { name } => app.draw_refresh_ask(s, mut v, name, c), .ShareCode => app.draw_share_code(s, mut v, c), .ShareAsk { name } => app.draw_share_ask(s, mut v, name, c), .Share => app.draw_sharing(s, mut v, c), .ShareEnd { title, good } => app.draw_share_end(s, mut v, title, good, c), .ShareFiles { done, total } => app.draw_share_files(s, mut v, done, total, c), .PictureMadeOn { by } => app.draw_made_on(s, mut v, by, c), .NoPicture { hint } => app.draw_no_picture(s, mut v, hint, c) }
-}
-
-/// Settings' first row, over every section.
-pub fn settings_first(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) { app.settings_remind(s, mut v, c) }
-
-/// The group's rows in Settings.
-pub fn settings(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
-    app.settings_share(s, mut v, c)
-    app.settings_decoy(s, mut v, c)
-    app.settings_devices(s, mut v, c)
-    app.settings_backup(s, mut v, c)
 }
 
 /// The lines over the list, and how high they are.
@@ -1114,7 +1111,11 @@ pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs
             app.host.wipe(move a)
         }
         // No key and no picture of one stays in the app for it.
-        .KeySaved => { s.picture_error = if a is .Failed { "Not saved" } else { "" }; app.host.wipe(move a) }
+        .KeySaved => {
+            s.picture_error = if a is .Failed { "Not saved" } else { "" }
+            if a is .CheckedSave { picture } { s.recovery_saved(picture) }
+            app.host.wipe(move a)
+        }
         .KeyCopy => s.key_copy(move a),
         .Exchanged => app.exchange.heard(mut s, move a)
         .KeyCame { n } => s.key_came(n, move a),

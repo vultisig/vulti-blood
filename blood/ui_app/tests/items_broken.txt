@@ -229,3 +229,7 @@ paste: a Mac has Paste~app/core/os.blood~s/^pub fn Os.desktop(o: Os) -> bool { .
 paste: a picture on the clipboard is not looked at~app/screens/desktop.blood~s/^        .Photo { bytes } => look_at(mut s, move bytes),$//~Paste on the Scan page
 photo: a code that is held up closes the camera~app/screens/camera.blood~s/^        .Nothing | .Shot => ()$/        .Nothing => ()\n        .Shot => eye_close(mut s)/~Take Photo:
 photo: a Mac takes one~app/screens/desktop.blood~s/ || !s.words.os.desktop() || / || /~Take Photo:
+rest: the rings of the locked home turn for ever~app/screens/motion.blood~s/^fn Orbit.turns(o: Orbit) -> bool { .* }$/fn Orbit.turns(_: Orbit) -> bool { true }/~every screen fits the smallest window at every zoom, part 1
+rest: the rings stand when the home is come back to~app/screens/motion.blood~/s.orbit.left = SETTLE/d~screen motion: orbit
+home: the wide gaps in the smallest window~app/screens/way_in.blood~s/{ 550.0f32 } else { 715.0 }/{ 550.0f32 } else { 0.0 }/~a lost key is said over every screen
+a window smaller than any page is tried in~app/main.blood~s/^const LEAST_W: f32 = 460.0/const LEAST_W: f32 = 320.0/~no window gets smaller

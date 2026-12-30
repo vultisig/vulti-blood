@@ -46,7 +46,7 @@ const WAYS: [(str, str, str); 39] = [
     ("113", "Files>Taxes>2025", "Back to Taxes")
     ("208", "Password health", "Weak, 1")
     ("210", "Password health>Weak", "Change password on site")
-    ("211 and 212", "Settings", "Check for breached passwords")
+    ("211 and 212", "Settings>Password health", "Check for breached passwords")
 ]
 /// The same on the locked home, whose + makes what waits in the inbox.
 const LOCKED: [(str, str, str); 5] = [("72", "Add>Login", "Generate password"), ("89", "Add>Card", "Scan card"), ("93", "Add>Wi-Fi", "Network name"), ("95", "Add>Secret key", "Private key"), ("99", "Add", "File")]

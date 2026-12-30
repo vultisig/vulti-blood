@@ -164,11 +164,15 @@ fn put_plain(mut s: App, w: ui.Window) needs { ui.WindowHost } {
     s.finish_plain(written)
 }
 
+/// The least window on a desktop: every page is tried at it (tests/fits_tests.blood). A phone is narrower by its screen, not by this.
+const LEAST_W: f32 = 460.0
+const LEAST_H: f32 = 600.0
+
 // The Win32 unified caption intercepts the top 36 points, including
 // Search and Lock. Give the system its own frame outside the client area.
 fn main_window_kind(os: app.os.Os) -> ui.app.WindowKind {
     let toolbar: ui.app.Toolbar = if os == .Windows { .None } else { .Unified {} }
-    .Standard { initial_size: ui.app.Size.new(640.0, 760.0), min: .Some(ui.app.Size.new(320.0, 600.0)), toolbar }
+    .Standard { initial_size: ui.app.Size.new(640.0, 760.0), min: .Some(ui.app.Size.new(LEAST_W, LEAST_H)), toolbar }
 }
 
 /// The main window and the menus. STAND-IN: images still come from `Panels` too.
@@ -197,6 +201,10 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
     s.load()
     s.route.enabled = route.enabled
     s.route.other = route.other
+    if route.transition.action != .Status {
+        s.arrive(route.transition)
+        route.transition = VaultTransition {}
+    }
     if route.failed { s.error = s.t("Could not switch vaults. Check the backup and try again."); route.failed = false }
     if !route.next.file.is_empty() {
         s.incoming = std.mem.replace(mut route.next, IncomingBackup {})
@@ -238,6 +246,7 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
         else { s.now = app.device.Now.seconds(); on(mut s, move m, mut c) } }) {
         if s.route.switch && !s.saving() && !s.halfway() && !s.unsaved {
             route.next = std.mem.replace(mut s.route.next, IncomingBackup {})
+            route.transition = s.route.transition.clone()
             route.switch = true
             break
         }

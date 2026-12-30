@@ -1,6 +1,6 @@
 # The ledger: how far each platform is
 
-Built by `checks/ledger/build.py` from main 1478e81a (2026-12-30T08:06:48+00:00); do not edit. Released app: vultisig/vulti `3f6bfc16`. Every cell with a value has its file and commit in `ledger.tsv` and in the source lists below.
+Built by `checks/ledger/build.py` from main daf01f99 (2026-12-30T09:14:01+00:00); do not edit. Released app: vultisig/vulti `3f6bfc16`. Every cell with a value has its file and commit in `ledger.tsv` and in the source lists below.
 
 **Reading it.** *yes* needs a cited line that is still in the repository; *part* is some of the feature; *no* is a cited failure or difference; *no evidence* is neither. A test is cited, not rerun by this script. An emulator is not a device; a run of the Swift app over the Blood core is not a run of the Blood app. *Fully evidenced* is yes in all five.
 
@@ -20,11 +20,11 @@ Built by `checks/ledger/build.py` from main 1478e81a (2026-12-30T08:06:48+00:00)
 | Safari extension | 30 | 0 (+1) | 0 (+1) | 0 | 0 | 0 | 0 |
 | AutoFill | 20 | 3 (+9) | 2 (+10) | 0 | 0 | 0 | 0 |
 | Chrome extension | 29 | 5 (+5) | 0 (+11) | 0 | 0 | 0 | 0 |
-| Web demo | 221 | 157 (+52) | 110 (+37) | 0 | 0 | 0 | 0 |
+| Wasm app | 221 | 157 (+52) | 110 (+37) | 0 | 0 | 0 | 0 |
 | Linux desktop | 203 | 10 (+183) | 9 (+172) | 11 (+14) | 0 | 0 | 0 |
 | Windows desktop | 204 | 2 (+193) | 0 (+15) | 0 (+37) | 0 | 0 (+6) | 0 |
 
-The web demo is held against the whole list (it is no released app).
+The wasm app is held against the whole list (it is no released app).
 
 ## The ten rows furthest from done
 
@@ -154,7 +154,7 @@ The web demo is held against the whole list (it is no released app).
 | 82 | Ask the vault's owner for a code (as a member) | no evidence | no evidence | no evidence | no evidence | no evidence |
 | 171 | "Saved. Joins the vault at next unlock." and the row that waits | no evidence | no evidence | no evidence | no evidence | no evidence |
 
-### Web demo
+### Wasm app
 
 12 rows are level at the bottom; the first ten by number.
 
@@ -974,7 +974,7 @@ Sources: [1] `ios/ext/sheet.blood` c10c1433; [2] `ios/ext/check/sheet_test.c` c1
 
 Sources: [1] `checks/ext/chrome/run.py` a7746fc5; [2] `blood/ui_app/tests/d_browser_tests.blood` 262b0d49; [3] `checks/ext/chrome/blood_app.mjs` a7746fc5
 
-## Web demo: every row
+## Wasm app: every row
 
 | # | Feature | built | linux | mac | looks | faster |
 |---|---|---|---|---|---|---|

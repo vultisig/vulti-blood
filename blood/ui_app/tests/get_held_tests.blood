@@ -100,7 +100,9 @@ test "Show QR of a network that Get found: its sheet, that closes, and goes with
         assert w.s.sheet == .None
         assert w.type_into("Site, App or File", "attic") == "" && w.press("Get") == ""
         w.settle()
-        assert has(seen(mut w), "AXButton Show QR") && w.press("Show QR") == ""
+        let preview = seen(mut w)
+        assert has(preview, "AXImage Vulti code") && has(preview, "AXButton Show QR") && !preview.contains("WIFI:") && !preview.contains("made up words")
+        assert w.press("Show QR") == ""
         let .Some(it) = w.s.wifi_of("") else { assert false; return }
         assert (app.wifi_text(it) ?? "") == "WIFI:T:WPA;S:Attic net;P:made up words;;"
         let t = seen(mut w)

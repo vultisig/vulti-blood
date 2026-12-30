@@ -793,3 +793,51 @@ on 30 December:
 Not changed by this, still the owner's own act each time: registering app identifiers, groups or profiles;
 signing for distribution, notarization, any upload or publication; a cryptographer; counsel's questions
 (export compliance); words to upstream; allowing network hosts when a session's prompt asks.
+
+## 72. Open questions from before the break (2026-12-30)
+
+The owner: "I'll go with your recommendations". So:
+
+- A member's save that the owner's device does not take is no longer dropped in silence in the Blood apps: it is
+  kept and shown to the vault's owner for review, and the member is not told it was taken until it is.
+- Mends for faults of the released core are prepared as patches with a test red before, and handed to the owner
+  privately; none is pushed to a public repository or written into this one.
+- Devices we lack (an arm64 Android phone, a Wear OS watch, a Windows 11 PC) stay listed with exact steps in each
+  platform's report until the owner has them.
+
+## 73. The Blood apps ship as separate apps (2026-12-30)
+
+The owner, asked whether the Blood apps ship as updates of the released apps or beside them: "Separate apps".
+Also: "get this thing production ready on 0.0.27, ready to ship to app/play stores and release binaries".
+
+What follows:
+
+- Each Blood app has identifiers of its own (bundle id, application id, groups, keychain groups, Windows upgrade
+  code, Linux package name, extension ids) and takes nothing from the released app on the same device. Which
+  identifiers, and registering them, is the owner's.
+- A person moves a vault across by what the released app already offers: pairing a new device, a backup, the
+  emergency kit. So these must work between a released app (26.6 to 26.9) and a Blood app, both ways, on the same
+  device and across devices; that replaces "upgrade in place" on the bar. The hard rule stays: whatever a released
+  version wrote (a backup, a share, a pairing message, a synced vault) the Blood app reads, and what the Blood app
+  writes to a released device the released app reads.
+- Both apps may be installed side by side: AutoFill, passkeys, the browser's native host, the URL schemes and
+  file associations must not fight (`otpauth:` is not claimed: decision 42).
+
+## 74. Store answers come from the released app; the Blood apps replace it later (2026-12-30)
+
+The owner, on the store questions still open: "look for vulti legacy for those answers, it will replace it when
+we are ready". So:
+
+- Store, licence and identity answers are taken from the released app's repository as it has them: copyright
+  "© 2026 The Vulti contributors" (its NOTICE, Apache 2.0), `ITSAppUsesNonExemptEncryption` false, and the same
+  for whatever else a store form asks. Where the released app itself left a point open (the word list's licence),
+  it stays an open point in `reports/production/release-steps.md`.
+- The Blood apps ship as separate apps (decision 73) until the owner says they are ready; then they take the
+  released app's place. So the move to the released app's identifiers is kept prepared and tested (same
+  identifiers and groups, the released store read in place), switched by the release environment, not built by
+  default. When, is the owner's word.
+
+## 75. It is the wasm app, not a "web demo" (2026-12-30)
+
+The owner: "don't call it web-demo, it's just wasm". The browser build is the wasm target of the same app: named
+`wasm` in folders, scripts, reports and the ledger from here on. Decision 52 stands: it is not published.

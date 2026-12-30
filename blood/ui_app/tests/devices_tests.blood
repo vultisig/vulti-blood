@@ -52,6 +52,7 @@ test "Settings: the devices, one lost, I still have it; and a vault of three lie
         let t = app.backup_tests.stage()?
         t.turn(100)
         t.w.send(.Settings)
+        assert t.w.press("Devices and activity") == ""
         let x = seen(mut t.w)
         assert has(x, "AXHeading This vault") && has(x, "AXStaticText Mac A, This device") && has(x, "AXStaticText Software") && has(x, "AXStaticText Adds a second device. Needs only the new one. Your code and key stop working.")
         assert !x.contains("Still have it?")
@@ -116,6 +117,7 @@ test "a new name, on one device: the vault opens by it alone, and nothing else o
         // Another vault has the name "taken".
         take(t, "taken")
         t.w.send(.Settings)
+        assert t.w.press("Devices and activity") == ""
         assert t.w.press("Edit") == ""
         let x = seen(mut t.w)
         assert has(x, "AXHeading Rename vault") && has(x, "AXButton Rename (disabled)") && x.contains("It is the only way in and cannot be recovered.") && !x.contains("Needs ")
