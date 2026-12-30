@@ -341,7 +341,7 @@ pub fn connected(s: app.App) -> Vec<(str, str)> needs { app.link.Link } {
     out
 }
 
-pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, app.host.Host, app.Worker, key_shares.Vc } {
+pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, app.host.Host, app.Worker, key_shares.Vc } {
     let had = s.sharing.auto.synced_at
     let now_open = opened(s)
     // A save given up at Lock can still be waiting to open the roster. Do not open it again on
@@ -495,7 +495,7 @@ fn offer(mut r: Run) needs { app.device.Keys, app.link.Link, key_shares.Vc } fai
     r.ch.send_open(move m)?
 }
 
-fn one(mut s: app.App, move given: Run) -> Run needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
+fn one(mut s: app.App, move given: Run) -> Run needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
     let r = move given
     let went: Result<(), app.call.Fault> = try {
         // Some frames in a round, so that a long log holds nothing up.
@@ -921,7 +921,7 @@ fn take_saves(mut s: app.App, mut r: Run, m: app.link.In, then: After) needs { a
 }
 
 /// The saves that came go into the vault, and what waits for them goes on. False: not yet.
-fn taken(mut s: app.App, mut r: Run) -> bool needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+fn taken(mut s: app.App, mut r: Run) -> bool needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if r.after == .Nothing { return true }
     // The vault did not take them: no answer, and the other side keeps them.
     if r.refused { fail app.stored.unwritten() }

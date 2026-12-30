@@ -121,7 +121,7 @@ fn App.saved(mut s: App, of: u64, read: bool, move contents: app.session.Content
         s.frames = x
     } else { s.open.behind = true; s.behind_at = s.now }
     match then {
-        .Held { .. } => if !both.is_empty() { if (try app.shares.kept_both(s.open, both, had, s.now)) is .Ok(.Some(e)) { let x = e; defer x.wipe(); s.change_one(x.twin(), .Nothing) } }
+        .Held { .. } => if !both.is_empty() { if (try app.shares.kept_both(s.open, app.shares.from(), both, had, s.now)) is .Ok(.Some(e)) { let x = e; defer x.wipe(); s.change_one(x.twin(), .Nothing) } }
         .Nothing | .First { .. } => ()
         .Form { turn, id, opens } => {
             let here = turn == s.items.scan_turn

@@ -77,6 +77,7 @@ fn read(b: [u8]) -> Option<Got> {
 fn kind(t: app.backup_tests.Stage) -> str { t.w.s.screen.kind() }
 fn state(t: app.backup_tests.Stage) -> mac.sharing.State { app.shares.state(t.w.s.open) }
 fn events(t: app.backup_tests.Stage, kind: str, name: str) -> u32 { let n: u32 = 0; for a in t.w.s.open.contents.activity { if a.kind == kind && a.name == name { n += std.num.max(a.count, 1) } }; n }
+fn from_of(t: app.backup_tests.Stage, record: str) -> app.shares.Sender { provide { app.device.Memory(t.f) } { app.shares.sender(state(t), app.shares.from(), record) } }
 fn mark(t: app.backup_tests.Stage) -> str { try { std.enc.hex_str(app.inbox.mark_of(app.stored.blob_of_vault(t.w.s.open.stored.vault)?)) } catch { app.call.Fault { .. } => "" } }
 
 /// The pages to the code: the share's own, from Settings.
@@ -192,7 +193,7 @@ test "a member again: no question, its saves join and are its own, one that woul
         assert kind(t) == "working" && t.w.s.open.contents.entries.len() == before + 1 && events(t, "saves_taken", "Eve's phone") == 1 && events(t, "saves_held", "Eve's phone") == 1
         let waits = t.w.s.open.contents.pending
         assert waits.len() == 1 && waits[0].host == "ant.example" && waits[0].matches == [app.share_tests.id_of(t, "ant.example")]
-        assert app.shares.sender(t.w.s.open.contents, waits[0].record) == .Some("Eve's phone")
+        assert from_of(t, waits[0].record) == .Member { id: "a1a1", name: "Eve's phone" }
         let id = app.share_tests.id_of(t, "new.example")
         assert state(t).ids == [id.clone()] && t.w.s.is_shared(id)
         let p = e.next(t.f)
@@ -225,7 +226,7 @@ test "a member again: no question, its saves join and are its own, one that woul
 fn again(mut t: app.backup_tests.Stage, mut e: Eve, at: u64, saves: Vec<Vec<u8>>) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
     let n = saves.len()
     if !meet(mut t, mut e, at, hello("Eve's phone", e.public, "a1a1", mark(t), "", 0, saves)) { return "not met" }
-    for _ in 0..n + 3 { t.turn(at + 1) }
+    for _ in 0..2 * n + 3 { t.turn(at + 1) }
     let g = e.open(e.next(t.f))
     let _ = e.send(app.link.message("share_done"), t.f)
     t.turn(at + 2)

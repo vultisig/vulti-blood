@@ -231,6 +231,37 @@ pub fn Open.reconcile(mut o: Open, now: u64) needs { std.tasks.Tasks, app.device
     if failed is .Some(e) { fail e }
 }
 
+/// Whether `save`, put into `log` (its bytes), would only wait there for the person: every entry stays as it is, and the save is among those that wait.
+/// Tried on a copy, twice read, since what a reading leaves over is found at the next. Some: the bytes of the log with it. None: the vault would take
+/// something of it by itself, or has nothing to ask.
+pub fn Open.only_waits(o: Open, log: [u8], save: [u8], now: u64) -> Option<Vec<u8>> needs { std.tasks.Tasks, key_shares.Vc } fails { app.call.Fault } {
+    let copy = app.call.made(|mut out| mac.log.vb_mac_vault_log_from_bytes(log, mut out))?
+    defer app.call.end(copy)
+    let (entries, waiting) = o.looked(copy, now)?
+    defer entries.zeroize()
+    add(copy, save)?
+    waiting.push(app.beside.record_id(save))
+    waiting.sort()
+    for _ in 0..2 {
+        let (after, waits) = o.looked(copy, now)?
+        defer after.zeroize()
+        if after.view_of() != entries.view_of() || waits != waiting { return .None }
+    }
+    .Some(app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(copy, mut out))?)
+}
+/// What a log says, for `only_waits`: the frame of its entries (SECRET), and the records that wait, sorted.
+fn Open.looked(o: Open, log: u64, now: u64) -> (std.bytes.Bytes, Vec<str>) needs { std.tasks.Tasks, key_shares.Vc } fails { app.call.Fault } {
+    let c = Contents {}
+    defer c.wipe()
+    let b = app.call.checked(65536, |mut out| mac.reconcile.vb_mac_unlocked_vault_reconcile(o.unlocked, o.stored.vault, log, now, mut out))?
+    defer b.zeroize()
+    if read_contents(b.view_of()[1..], mut c).is_none() { fail app.call.Fault { tag: app.call.BROKEN, why: "contents" } }
+    let waits: Vec<str> = []
+    for p in c.pending { waits.push(p.record.clone()) }
+    waits.sort()
+    (app.shares.entries_frame(c.entries), waits)
+}
+
 /// The same, and the decoy vault with it (`keep_decoy`): each is read and settled first, and then both are written in ONE round over the slots. What
 /// one of them could not do does not keep the other from the disk.
 pub fn Open.keep(mut o: Open, now: u64) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {

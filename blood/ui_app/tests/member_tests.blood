@@ -82,8 +82,8 @@ test "a member at an open device: its saves join, it gets a package at each chan
         assert come(mut t, mut e, "Mac A", "a1a1", mine)
         assert e.send(app.share_host_tests.hello("Eve's phone", e.public, "a1a1", mine, "", 0, [seal(t.a, "new.example", "eve"), seal(t.a, "elm.example", "x")]), t.wire)
         t.pass(6)
-        // The one that would change a login that is not shared is dropped.
-        assert app.auto_tests.there(t.a, "new.example") && state(t.a).ids == [id_of(t.a, "new.example")] && t.a.w.s.open.contents.pending.is_empty()
+        // The one that would change a login that is not shared waits for the owner (decision 72; the released app drops it).
+        assert app.auto_tests.there(t.a, "new.example") && state(t.a).ids == [id_of(t.a, "new.example")] && t.a.w.s.open.contents.pending.len() == 1
         let (names, p) = hears(mut e, t.wire)
         let g = e.open(p)
         assert names == "share_package " && g.all.len() == 1 && g.all[0].host == "new.example" && app.beside.number(p, "seq") == g.seq && app.beside.number(p, "version") == g.version && p.has("blobs")
@@ -157,8 +157,8 @@ test "a member at a locked device: its saves are carried, marked as its own, and
         // The same again is no second copy.
         assert come(mut t, mut e, "Phone B", "a1a1", mine) && e.send(app.share_host_tests.hello("Eve's phone", e.public, "a1a1", mine, "", 0, saves.clone()), t.wire)
         t.pass(12)
-        // The open one took them by its checks: one is there and shared, the other changes nothing. Then they are gone here.
-        assert app.auto_tests.there(t.a, "new.example") && state(t.a).ids == [id_of(t.a, "new.example")] && t.a.w.s.open.contents.pending.is_empty() && app.auto_tests.waiting(t.b) == 0
+        // The open one took them by its checks: one is there and shared, the other changes nothing and waits. Then they are gone here.
+        assert app.auto_tests.there(t.a, "new.example") && state(t.a).ids == [id_of(t.a, "new.example")] && t.a.w.s.open.contents.pending.len() == 1 && app.auto_tests.waiting(t.b) == 0
 
         // Another key, another id, or none: nothing is said, and nothing kept.
         for x in [("a1a1", true), ("b2b2", false), ("", false)] {
@@ -176,7 +176,7 @@ test "a member at a locked device: its saves are carried, marked as its own, and
         t.pass(2)
         assert app.auto_tests.waiting(t.b) == 2 && app.adding_tests.unlock(mut t.b, mut t.a, t.wire) == "unlocked unlocked"
         t.pass(4)
-        assert app.auto_tests.there(t.b, "late.example") && state(t.b).ids.contains(id_of(t.b, "late.example")) && t.b.w.s.open.contents.pending.is_empty() && app.auto_tests.waiting(t.b) == 0
+        assert app.auto_tests.there(t.b, "late.example") && state(t.b).ids.contains(id_of(t.b, "late.example")) && t.b.w.s.open.contents.pending.len() == 2 && app.auto_tests.waiting(t.b) == 0
         e.end()
         t.end()
     } catch { e => why(e) } }

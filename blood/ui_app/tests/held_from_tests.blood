@@ -1,0 +1,116 @@
+// A member's save that the vault may not take by itself (decision 72): only what waits is held, and who sent it is known by the record, not by a name.
+namespace app.held_from_tests
+
+const T0: u64 = 1700000000
+fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false }
+
+/// As a member's locked Edit of `of`, changed by `f`.
+fn edit(t: app.backup_tests.Stage, of: str, at: u64, f: |mut vault.entry.Entry| -> ()) -> Vec<u8> needs { key_shares.Vc, std.sys.Random } {
+    try {
+        let was = t.w.s.open.contents.entries[t.w.s.entry(of) ?? 0]
+        let e = app.core_tests.login(was.host, was.username, was.password, "", at)?
+        e.edit_of = .Some(was.username.clone())
+        f(mut e)
+        let b = app.shares.entries_frame([e])
+        app.call.bytes(8192, |mut out| mac.opening.vb_mac_vault_seal_entry(t.w.s.open.stored.vault, b.view_of()[4..], mut out))?
+    } catch { app.call.Fault { .. } => [] }
+}
+fn two(n: u64, t: app.backup_tests.Stage, ant: str) -> Vec<u8> needs { key_shares.Vc, std.sys.Random } { edit(t, ant, T0 + 50 + n, |mut x| { x.edit_of = .None; x.password = "Test-1!hers $n" }) }
+fn eve_joined(mut t: app.backup_tests.Stage, move k: app.device.Soft) -> app.share_host_tests.Eve needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let e = app.share_host_tests.eve(move k)
+    let m = app.share_tests.member("a1a1", "Eve's phone")
+    m.key = e.public.clone()
+    m.identity = std.sync.Shared.with_mutex<app.device.Soft, Vec<u8>>(e.k, |mut k: app.device.Soft| -> Vec<u8> { k.identity.clone() })
+    assert app.share_tests.stock(mut t)
+    assert app.share_tests.join(mut t, [m])
+    t.turn(100)
+    e
+}
+fn all_of(t: app.backup_tests.Stage) -> Vec<u8> { app.shares.entries_frame(t.w.s.open.contents.entries).view_of().to_vec() }
+
+test "an edit of a login that is not shared, which the vault would take at once or not ask about, changes nothing and is told of nowhere" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k5 = app.core_tests.soft_of(5)?
+        let t = app.backup_tests.stage()?
+        let e = eve_joined(mut t, move k5)
+        let ant = app.share_tests.id_of(t, "ant.example")
+        let before = all_of(t)
+        let label = edit(t, ant, T0 + 50, |mut x| { x.password = ""; x.keeps_password = true; x.label = "Hers" })
+        let both = edit(t, ant, T0 + 51, |mut x| { x.label = "Hers" })
+        let same = edit(t, ant, T0 + 52, |mut _x| { })
+        let empty = edit(t, ant, T0 + 53, |mut x| { x.password = ""; x.keeps_password = true })
+        let at: u64 = 110
+        for save in [label.clone(), both.clone(), same.clone(), empty.clone()] {
+            assert !save.is_empty()
+            assert app.share_host_tests.again(mut t, mut e, at, [save.clone()]) == ""
+            assert t.w.s.open.contents.pending.is_empty()
+            assert all_of(t) == before
+            at += 10
+        }
+        assert app.share_host_tests.events(t, "saves_held", "Eve's phone") == 0 && app.share_host_tests.events(t, "saves_taken", "Eve's phone") == 0
+        // One that does wait still does, beside one that does not; and once it is settled it is not told again.
+        let real = edit(t, ant, T0 + 60, |mut x| { x.password = "Test-1!hers" })
+        assert app.share_host_tests.again(mut t, mut e, 160, [label.clone(), real.clone(), empty.clone()]) == ""
+        assert t.w.s.open.contents.pending.len() == 1 && all_of(t) == before && app.share_host_tests.events(t, "saves_held", "Eve's phone") == 1
+        app.share_host_tests.settled(mut t, 170, .Reject)
+        assert app.share_host_tests.again(mut t, mut e, 180, [real]) == "" && t.w.s.open.contents.pending.is_empty() && app.share_host_tests.events(t, "saves_held", "Eve's phone") == 1
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+/// A login that another device of the vault made comes into the log: it is read with the next change.
+fn synced(mut t: app.backup_tests.Stage, site: str) needs { key_shares.Vc, std.sys.Random } {
+    let went: Result<(), app.call.Fault> = try { app.session.add(t.w.s.open.stored.log, app.session.sealed(t.w.s.open.unlocked, t.w.s.open.stored.vault, app.core_tests.login(site, "bob", "Test-1!mine alone", "", T0 + 90)?)?)? }
+    assert went is .Ok(_)
+}
+fn shared_ids(t: app.backup_tests.Stage) -> Vec<str> { app.shares.state(t.w.s.open).ids.clone() }
+
+test "Keep both shares the member's own new login and no other, though one comes from another device at that moment" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k5 = app.core_tests.soft_of(5)?
+        let t = app.backup_tests.stage()?
+        let e = eve_joined(mut t, move k5)
+        let ant = app.share_tests.id_of(t, "ant.example")
+        // Asked to retire: "Keep both" of that adds nothing, and what came by sync is not hers.
+        assert app.share_host_tests.again(mut t, mut e, 110, [edit(t, ant, T0 + 50, |mut x| { x.retired_at = T0 + 50 })]) == "" && t.w.s.open.contents.pending.len() == 1
+        synced(mut t, "secret.example")
+        app.share_host_tests.settled(mut t, 120, .AddAsNew)
+        assert !app.share_tests.id_of(t, "secret.example").is_empty()
+        assert shared_ids(t).is_empty()
+        // Hers and another at once: hers alone.
+        assert app.share_host_tests.again(mut t, mut e, 130, [edit(t, ant, T0 + 60, |mut x| { x.edit_of = .None; x.password = "Test-1!hers" })]) == "" && t.w.s.open.contents.pending.len() == 1
+        synced(mut t, "second.example")
+        app.share_host_tests.settled(mut t, 140, .AddAsNew)
+        assert app.share_host_tests.again(mut t, mut e, 150, []) == "ant.example Test-1!hers"
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "who sent a save that waits is known when the activity has forgotten it, and is never somebody of the same name" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k5 = app.core_tests.soft_of(5)?
+        let t = app.backup_tests.stage()?
+        let e = eve_joined(mut t, move k5)
+        let ant = app.share_tests.id_of(t, "ant.example")
+        assert app.share_host_tests.again(mut t, mut e, 110, [two(1, t, ant), two(2, t, ant)]) == "" && t.w.s.open.contents.pending.len() == 2
+        for n in 0..110u64 { let went: Result<(), app.call.Fault> = try { provide { app.device.Memory(t.f), app.device.Guarded(t.k) } { assert app.shares.note_with(mut t.w.s.open, [app.shares.Done { kind: "get", name: "", site: "x$n.example", count: 1 }], t.w.s.now + n); t.w.s.open.reconcile(t.w.s.now + n)? } }; assert went is .Ok(_) }
+        t.w.s.fill()
+        std.sys.Stdio.eprintln("${t.w.s.open.contents.activity.len()} events")
+        assert app.share_host_tests.events(t, "saves_held", "Eve's phone") == 0
+        app.share_host_tests.settled(mut t, 330, .AddAsNew)
+        assert shared_ids(t).len() == 1
+        // She is removed, and somebody else's device has the name she had.
+        let s = app.shares.state(t.w.s.open)
+        s.members = []
+        s.ids = []
+        let went: Result<(), app.call.Fault> = try { provide { app.device.Memory(t.f), app.device.Guarded(t.k) } { app.shares.change(mut t.w.s.open, s, T0 + 340)? } }
+        assert went is .Ok(_)
+        assert app.share_tests.join(mut t, [app.share_tests.member("b2b2", "Eve's phone")])
+        app.share_host_tests.settled(mut t, 350, .AddAsNew)
+        assert t.w.s.open.contents.pending.is_empty() && shared_ids(t).is_empty()
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}

@@ -158,7 +158,7 @@ fn arrived(all: [vault.entry.Entry]) needs { app.device.Disk, app.device.Keys } 
         let site = r.site ?? continue
         let there = false
         for e in all {
-            if e.deleted || e.item.is_some() || e.file.is_some() || e.username != r.username || (app.browse.site(e.host) ?? "") != (app.browse.site(site) ?? "") { continue }
+            if e.deleted || e.item.is_some() || e.file.is_some() || e.username != r.username || (app.browse.site(e.host) ?? e.host.lower()) != (app.browse.site(site) ?? site.lower()) { continue }
             let kept = try { app.quick.find_in(f, app.quick.query(site))? } catch { _ => [] }
             for k in kept { if k.username == e.username && k.password == e.password { there = true } }
             app.quick.wipe(mut kept)

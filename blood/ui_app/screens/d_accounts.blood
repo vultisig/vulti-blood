@@ -71,7 +71,7 @@ pub fn list_accounts(mut s: app.App) { s.system.accounts.list = true }
 fn begin_job(mut s: app.App, span: app.Span, move work: AccountJob) { s.system.accounts.busy = true; let _ = s.start(span, .System { job: .Accounts { work: move work } }) }
 
 /// Each round while nothing is being saved.
-fn accounts_turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
+fn accounts_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc } {
     if s.system.accounts.on.is_none() { s.system.accounts.on = .Some(app.accounts.me().is_some()) }
     if s.system.accounts.on != .Some(true) { return }
     let of = if s.open.there() { s.open.unlocked } else { 0u64 }
@@ -144,7 +144,7 @@ fn record_kept(mut s: app.App) {
 }
 
 /// The next save, or the end of an account's: they join the vault, shared with that account, and only then their files go (`takeInFolder`).
-fn take_one(mut s: app.App) needs { key_shares.Vc } {
+fn take_one(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } {
     let (t, paths) = move std.mem.replace(mut s.system.accounts.taking[0], (app.share.Taking {}, []))
     let went: Result<(), app.call.Fault> = try {
         if !t.step(s)? { s.system.accounts.taking[0] = (move t, move paths); return }
