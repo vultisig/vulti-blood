@@ -6,7 +6,7 @@ src=$here/../java/com/vulti/blood/Nearby.java
 d=$(mktemp -d "${1:-${TMPDIR:-/tmp}}/nearby.XXXXXXXX")
 trap 'rm -rf "$d"' EXIT
 cd "$d"
-sed -n '/^import java\./p; /^final class Nearby {/,/A descriptor that has a byte/ { /A descriptor that has a byte/!p; }' "$src" > Test.java
+sed -n '/^import java\./p; /^final class Nearby {/,/Android owns the pipe/ { /Android owns the pipe/!p; }' "$src" > Test.java
 cat >>Test.java <<'JAVA'
     static void drained() throws Exception { resolver.submit(() -> {}).get(10, TimeUnit.SECONDS); }
     static void stop() { resolver.shutdownNow(); }
