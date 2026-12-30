@@ -1263,6 +1263,12 @@ Test vaults only; a scratch copy of the released app under its own id, never the
 vault opens in place 24 of 24, across and back 27 of 27 for 26.6 to 26.9; none of it was run on a device. One
 report per entry.
 
+**131. Two small measurements (2026-12-30).** (a) With 127, on main: a second device appears at once in Nearby,
+automatic sync starts, and the wakings stay low (Linux: 0.2 a second at rest, 1.1 with a code); the same on the
+iPhone if it is at hand. (b) On the Pixel with the trial app, once the new APK is handed over: add a second large
+photo (2048x1536 or more) to an item: both show; `dumpsys gfxinfo` around adding and removing a photo: how many
+late frames per change (the cloud expects at most one).
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
