@@ -1,0 +1,55 @@
+# The iPhone's side of its watch, in Blood
+
+An iPhone with the released app asks its Apple Watch at an unlock and for a 2FA code, and adds it to the vault. The Blood app had none of
+this. The engine is `blood/watch_phone/`, for `blood/ui_app` (package `app`, beside `core/`). It is not in the app yet, and has not run on
+an iPhone or a watch.
+
+| File | What it is | Original (26.9) |
+| --- | --- | --- |
+| `wrist.blood` | The link's messages and streams, offers and sessions, unlock, codes, pieces, the nearby check's answers, adding | `CosignLink.swift`, `CosignPhone.swift`, `CosignOwner.swift` (`CosignAsk`, `CosignHost`), of `HostServer.swift` one offer's answer |
+| `helper.blood` | The vault's other device when a co-signer is added, and what is said to it; `added` for the records | `CosignLinkHelp`, `CosignSurvivor`, `CosignHost.linked`, `.scanned`, `CosignerBook.adding` |
+
+It has no thread, clock, radio, screen or file. The app tells it what happened and the time in ms, then takes its messages and its news.
+All it needs of the core is in the Mac library; nothing of key handling, formats or random numbers is changed.
+
+## What the app does with it
+
+1. One `Phone.new(name, 60000)`, with the service `app.wrist.Own` over `app.device.Keys` (public key, seed, signature).
+2. `home(mark, known, now)` when a vault comes to the front, or its live co-signers change. `known`: `app.cosigners.live` of the roster.
+3. After **every** call: while `next_message()` gives one, send it and say `delivered(ok, now)`; it gives none before that. Then every `next_news()`.
+4. `tick(now)` at `due()` (0: no need).
+5. Unlock: `can_unlock(epoch)` names whom to ask, or none; `unlock(..)`, then `Unlocked` or `NoUnlock` within 3 s, then the QR.
+6. Code: `code(entry, mine, now)`, `entry` by `piece_name(mine)` in the roster's `cosign_codes`. With the vault open and after each change: `give_pieces(..)`.
+7. `Left`: the record goes from the home one of its marks names; with no mark, from the only home it helps, else from none (`CosignPhone.left`).
+8. Adding: `add(..)` gives the id and seed. The second member is the emergency key in hand, else an open link, else a scan (`Asking`).
+   Once it is ready `offer_watch(other, now)`; at `Part` its part is asked for and given with `part(..)`; for a key in hand it is `sealed_part(..)`.
+   `Added`: keep it with `added(..)`, tell the other device (`Asking.done`), and call `home` again.
+9. The other device: `Helper.linked` on each open link of the real vault, or `Helper.scanned` after a scan whose first message is `cosign_request`.
+
+The system's side: WatchConnectivity's messages in and out, and `active(reachable and in front)`; `Advertise`: that token on Bluetooth for
+2.7 s; `Range`: a Nearby Interaction session with that token for 2.7 s, its own token back with `ranged`, or an empty one.
+
+## Tested on Linux
+
+`checks/watch/phone.sh <v26.9> <libvulti_ffi.a> [rounds]`: the engine with the released watch app's own Swift, unchanged but for two
+lines that note what it opens. The watch runs twice: on UniFFI's Swift and the Rust library, as released, and on the drop-in and
+Blood. The link and the radios are memory; the identities are software keys.
+
+| Check | Result (30 December) |
+| --- | --- |
+| With the watch on Rust | 12 rounds, 1,074 checks, 0 wrong |
+| With the watch on Blood | 12 rounds, 1,074 checks, 0 wrong |
+| Broken copies (`phone/broken.py`) | BROKEN |
+| Speed (`Wrist.. <n> --speed`; the released asking code and session on Rust, the same watch; medians of 100, 3 runs) | an unlock 0.56 to 0.57 of the time, a code 0.71 to 0.73, a session 0.76 to 0.91 (medians of 20) |
+
+A round: joining; unlocks by Bluetooth, by UWB, and where one side has no UWB; the second vault; too far, not in front, another vault's
+challenge, an old key; codes and pieces; the app away and back, the watch app away, a lost offer; two vaults with one watch; stopping at the
+watch. Cancel on either side, a refusal, a bad part, no answer, no id left, and 2,000 bad messages.
+
+Each message is compared with what the released functions make of the same vault (`phone/cut.py` takes them out of the app): `cosign_enroll`,
+`cosign_unlock`, `cosign_pieces`, `cosign_request`, `cosign_key` and `cosign_done` have the same members and values. `cosign_code` and
+`near_started` and `finish` are compared with copies of the literals. The order of members differs: the released app's
+is that of a Swift dictionary, another at each start. The other device's side was run against the released one both ways, and 1,000 messages
+in any order, wrong ones too, got the same answers.
+
+Not tested: a real WatchConnectivity, UWB or Bluetooth; Secure Enclave keys; the app around the engine; an emergency key as the second member.

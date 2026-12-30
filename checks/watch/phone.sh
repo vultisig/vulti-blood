@@ -34,10 +34,11 @@ PY
     for t in WristBlood WristRust; do
         for f in Async Connection Cosigner CosignLink CosignWatch Identity TotpWire Wire Words; do cp "$app/apple/Shared/Core/$f.swift" "$s/$t/"; done
         cp "$here"/linux/Sources/WatchTalk/Apple.swift "$here"/phone/Sources/Wrist/*.swift "$s/$t/"
-        python3 "$here/phone/cut.py" "$app/apple/Shared/Core/CosignOwner.swift" > "$s/$t/Cut.swift"
-        # The only change to a file of the app: each message the watch opens is noted.
+        python3 "$here/phone/cut.py" "$app/apple/Shared/Core/CosignOwner.swift" "$app/apple/Shared/Core/CosignPhone.swift" > "$s/$t/Cut.swift"
+        # The only changes to files of the app: each message the watch opens is noted, and the frame that opens a session.
         sed -i 's/^                        mailbox.push(inner)$/                        Heard.note(inner); mailbox.push(inner)/' "$s/$t/Connection.swift"
-        [ "$(grep -c 'Heard.note' "$s/$t/Connection.swift")" = 1 ] || { echo "phone: Connection.swift has changed" >&2; exit 1; }
+        sed -i 's/^            guard reply.t == "finish" else {/            Heard.note(reply); guard reply.t == "finish" else {/' "$s/$t/CosignLink.swift"
+        [ "$(cat "$s/$t/Connection.swift" "$s/$t/CosignLink.swift" | grep -c 'Heard.note')" = 2 ] || { echo "phone: Connection.swift or CosignLink.swift has changed" >&2; exit 1; }
     done
     [ -d "$b/swift-crypto" ] || git -c advice.detachedHead=false clone -q --depth 1 --branch 5.4.0 https://github.com/apple/swift-crypto "$b/swift-crypto"
     [ "$(git -C "$b/swift-crypto" rev-parse HEAD)" = df01f95c89b1e93435419ed15ffd51c9d98293db ] || { echo "phone: another swift-crypto" >&2; exit 1; }

@@ -82,9 +82,9 @@ final class Pair: @unchecked Sendable {
             ask: { room.ask($0); return room.name }, joined: { room.join($0.map { "\($0)" } ?? "") }, changed: {}, event: { room.event($0) }, foreground: { room.front }))
         line.phone = phone; line.watch = watchLink
         phone.send = { [line] in try line.toWatch($0) }
+        phone.air = { room.say($0) }
         radio = Task.detached { [weak self] in
             while !Task.isCancelled, let self {
-                if case .advertise(let t)? = self.phone.take({ if case .advertise = $0 { true } else { false } }) { self.room.say(t) }
                 if case .range(let ask, _)? = self.phone.take({ if case .range = $0 { true } else { false } }) {
                     let t = self.phoneRanges ? Wire.random(32) : Data()
                     if !t.isEmpty { self.room.say(t) }
@@ -125,7 +125,7 @@ final class Pair: @unchecked Sendable {
         return await news { switch $0 { case .unlocked, .noUnlock: true; default: false } }
     }
     func code(_ v: BloodVault, _ n: Int = 0) async -> News? {
-        phone.code(v, n)
+        phone.code(.init(v, n))
         return await news { switch $0 { case .code, .noCode: true; default: false } }
     }
 }
@@ -175,7 +175,8 @@ func whole(_ n: Int) async throws {
 
     // The key changes: the watch's share is of the old one.
     try v.newKeys()
-    got = await p.unlock(v, mark: "home"); check(got == .noUnlock, "after a key change its share is not asked")
+    let before = p.phone.sent
+    got = await p.unlock(v, mark: "home"); check(got == .noUnlock && p.phone.sent == before, "after a key change its share is not asked")
 
     // The app away and back.
     p.phone.active(false)
@@ -276,6 +277,12 @@ func refused(_ n: Int) async throws {
     await over("nobody answers")
     // Every id was used.
     check(p.phone.add(v, owners: owners, names: names, mark: "home", taken: Array(6...15)) == nil, "no id is left")
+    // A data message whose count is not the next: that stream is closed at once, whatever is in it.
+    let id = Wire.random(16); p.line.kinds = []
+    p.phone.heard(Data([3]) + id); p.phone.heard(Data([4]) + id + Data([0, 0, 0, 0, 9])); try await Task.sleep(nanoseconds: 20_000_000)
+    check(p.line.kinds.isEmpty, "a message in its order is taken")
+    p.phone.heard(Data([4]) + id + Data([0, 0, 0, 2, 9]))
+    check(await eventually { p.line.kinds == [5] }, "one out of order closes the stream: \(p.line.kinds)")
     // Anything at all from the other side: it is refused, and the engine goes on.
     var g = SystemRandomNumberGenerator()
     for i in 0..<2000 {
@@ -291,6 +298,7 @@ func refused(_ n: Int) async throws {
 
 let rounds = CommandLine.arguments.dropFirst().compactMap { Int($0) }.first ?? 10
 Log.enabled = CommandLine.arguments.contains("--log")
+if CommandLine.arguments.contains("--speed") { do { try await speed(rounds) } catch { print("speed stopped: \(error)"); exit(1) }; exit(0) }
 let from = Date()
 // Alone, since the watch's messages are looked at one by one.
 for n in 0..<max(1, rounds / 4) { do { try await messages(n); try await helping(n) } catch { check(false, "messages stopped: \(error)") } }

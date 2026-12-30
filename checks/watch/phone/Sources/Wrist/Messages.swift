@@ -35,6 +35,8 @@ func messages(_ n: Int) async throws {
     check(its.challenges.count == 2 && its.challenges.contains(real) && its.owners[1] == p.phone.pin, "cosign_enroll: the vault's challenge and its decoy's")
     p.phone.home("home", [k])
     guard await p.open(k.id) else { check(false, "messages: a session"); return }
+    if let m = Heard.last("finish") { same(m, ["t": "finish", "finish": m["finish"] ?? 0, Wire.rawKey: 1, Wire.packKey: 1, Wire.sketchKey: Wire.sketchFlag], "finish") } else { check(false, "finish") }
+    for me in UInt8(1)...3 { check(p.phone.pieceName(.init(v, 0, of: me)) == CosignPhone.pieceId(try s.unlocked.codePieces(entries: s.entries, me: me)[0].totp!), "a piece's name, of device \(me)") }
     _ = await p.unlock(v, mark: "home")
     if let m = Heard.last("cosign_unlock") {
         check(isUUID(m["id"]), "cosign_unlock: an id of its own")
@@ -121,9 +123,12 @@ func helping(_ n: Int) async throws {
     // Wrong messages: Blood and the released app say the same to each.
     _ = phone.helper(v, linked: true)
     let r2 = helper(); took = nil
-    var nb = Data(), nr = Data(), g = SystemRandomNumberGenerator(), same_ = 0, yes = 0
-    for _ in 0..<300 {
-        let run = ["a", "b"].randomElement(using: &g)!, at = Int.random(in: 0..<16, using: &g), t = ["cosign_request", "cosign_key", "cosign_key", "cosign_done", "cosign_end"].randomElement(using: &g)!
+    var nb = Data(), nr = Data(), then = "", in_ = "a", g = SystemRandomNumberGenerator(), same_ = 0, yes = 0
+    for _ in 0..<1000 {
+        // Mostly what may come next, and half of all have nothing wrong.
+        let next = ["cosign_ready": ["cosign_key"], "cosign_part": ["cosign_done", "cosign_done", "cosign_key"]][then] ?? ["cosign_request"], usual = Int.random(in: 0..<10, using: &g) < 7
+        let run = usual ? in_ : ["a", "b"].randomElement(using: &g)!, at = Bool.random(using: &g) ? 9 : [0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 14, 15].randomElement(using: &g)!
+        let t = (usual ? next : ["cosign_request", "cosign_key", "cosign_done", "cosign_end"]).randomElement(using: &g)!
         func make(_ nonce: Data) -> JSON {
             var m: JSON = ["t": t, "run": run]
             switch t {
@@ -141,11 +146,12 @@ func helping(_ n: Int) async throws {
         took = nil
         let b = phone.helped(bytes(make(nb))), bj = b.say.map(json), rj = r2.answer(make(nr))
         if bj?.t == "cosign_ready" { nb = try bj!.bytes("nonce") }; if rj?.t == "cosign_ready" { nr = try rj!.bytes("nonce") }
+        then = bj?.t ?? ""; if then == "cosign_ready" { in_ = run }
         if bj?.t == "cosign_part" { yes += 1; if !opens(try bj!.bytes("part")) { check(false, "help: its part") } }
         func mask(_ j: JSON?) -> String { text(j.map { $0.merging(["nonce": 1, "part": 1].filter { k, _ in j![k] != nil }) { $1 } }) }
         if mask(bj) == mask(rj) && (b.kept != nil) == (took != nil) { same_ += 1 } else { check(false, "help: \(text(make(nb)).prefix(200)): Blood \(mask(bj)), released \(mask(rj))") }
     }
-    check(same_ == 300, "help: 300 messages in any order, wrong ones too, answered as released; \(yes) parts given")
+    check(same_ == 1000, "help: 1,000 messages in any order, wrong ones too, answered as released; \(yes) parts given")
 
     // The roster's records.
     for _ in 0..<20 {
