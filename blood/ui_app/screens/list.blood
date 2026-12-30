@@ -32,7 +32,7 @@ struct ListTools {
 
 fn list_tool_sizes(os: app.os.Os, files: bool, filter: bool) -> ListTools {
     if os.phone() {
-        let side: f32 = if os == .Ios { 44.0 } else { 48.0 }
+        let side: f32 = os.target(48.0)
         return ListTools { sort: if files { 0.0 } else { side }, show: if files || !filter { 0.0 } else { side }, settings: side, end: 0.0, side }
     }
     ListTools {
@@ -268,7 +268,7 @@ fn search_field(s: App, mut v: ui.View<Msg>, wide: f32, c: app.look.Ink, native:
     let phone = s.words.os.phone()
     let center = s.center_search()
     let high: f32 = if center { 58.0 } else if s.iphone_list() { 48.0 } else { 36.0 }
-    let target: f32 = if s.words.os == .Ios { 44.0 } else { 48.0 }
+    let target: f32 = s.words.os.target(48.0)
     let round = v.style(ui.Style { pad: ui.Insets { left: if s.iphone_list() { 18.0 } else { 10.0 }, top: 0.0, right: if phone && (!empty || s.finding) { 0.0 } else { 10.0 }, bottom: 0.0 }, bg: .Some(if native { ui.Color.clear() } else if s.iphone_list() && !center { app.look.plain(s.dark, app.look.dock(c), 0.045) } else if s.finding && !s.dark { app.look.plain(false, c.raised, 0.016) } else { c.raised }), ..bar_style(c, native) })
     v.stack("find", ui.Box { style: search_motion(mut v, native), w: .Fixed { pt: wide }, h: .Fixed { pt: high } }) { mut v => v.row("in", ui.Box { style: round, w: .Fill, h: .Fill, align: .Center }) { mut v =>
         app.look.symbol(mut v, "sign", "magnifyingglass", if s.iphone_list() { 16.0 } else { app.look.BODY }, app.look.plain(s.dark, c.raised, if s.dark { 0.55 } else { 0.5 }))

@@ -1,0 +1,6 @@
+namespace app
+
+test "a finger's target is 44 points on an iPhone, 48 on Android, and the caller's own under a pointer" {
+    assert app.os.Os.Ios.target(16.0) == 44.0 && app.os.Os.Android.target(16.0) == 48.0
+    for o in [app.os.Os.Mac, app.os.Os.Linux, app.os.Os.Windows] { assert o.target(16.0) == 16.0 && o.target(36.0) == 36.0 }
+}

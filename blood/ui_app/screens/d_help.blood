@@ -194,7 +194,7 @@ pub fn heard_help(mut s: app.App, m: app.link.In) -> bool needs { app.device.Dis
     true
 }
 
-fn help_side(s: app.App) -> f32 { match s.words.os { .Android => 48.0, .Ios => 44.0, _ => 32.0 } }
+fn help_side(s: app.App) -> f32 { s.words.os.target(32.0) }
 
 /// The (?) that opens a sheet; nothing once its Got it was pressed.
 pub fn help_button(s: app.App, mut v: ui.View<app.Msg>, t: Topic, c: app.look.Ink, side: f32 = 0.0) {
@@ -340,7 +340,7 @@ fn draw_error(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
                 // larger type. The heading and explanation can scroll together.
                 let text = s.system.settings_text
                 let line = app.look.line_of(text.title)
-                let side = std.num.max(if s.words.os == .Android { 48.0f32 } else { 44.0f32 }, line)
+                let side = std.num.max(s.words.os.target(44.0), line)
                 let room = s.h - 2.0 * inset - gap - side - (if short { 4.0 } else { 24.0 })
                 v.scroll("why", ui.Box { h: .Hug, max_h: std.num.max(room, 1.0), gap }) { mut v =>
                     app.look.middle(mut v, "title", s.t("Error"), text.title, ui.FACE_SEMIBOLD, c.text)

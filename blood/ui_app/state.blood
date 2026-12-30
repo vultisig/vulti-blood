@@ -791,7 +791,7 @@ fn App.pills_high(s: App) -> f32 {
     s.pills_one() + s.decoy_line_high() + if s.pills_two() { second } else { 0.0 }
 }
 /// Keep the tray's hit target inside the status bar, including above phone Search.
-fn App.tray_side(s: App) -> f32 { if s.words.os == .Ios { 44.0 } else if s.words.os.phone() { 48.0 } else { 36.0 } }
+fn App.tray_side(s: App) -> f32 { s.words.os.target(36.0) }
 pub fn App.foot_high(s: App) -> f32 { std.num.max(s.tray_side(), FOOT) }
 
 /// Twenty under the bar, the pills, what is to be known, and Password health.

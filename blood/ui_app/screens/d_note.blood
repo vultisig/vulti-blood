@@ -532,7 +532,7 @@ fn note_columns(s: App, side: f32) -> u64 {
     1
 }
 
-fn note_target(s: App) -> f32 { if s.words.os == .Ios { 44.0 } else { 48.0 } }
+fn note_target(s: App) -> f32 { s.words.os.target(48.0) }
 
 fn note_bar_height(s: App) -> f32 {
     if !s.words.os.phone() { return 46.0 }

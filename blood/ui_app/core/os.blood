@@ -20,6 +20,10 @@ pub fn Os.menus(o: Os) -> bool { o == .Mac }
 /// own system camera for still photos.
 pub fn Os.desktop(o: Os) -> bool { o == .Linux || o == .Windows }
 
+/// The least side of what a finger presses: 44 points on an iPhone and 48 on Android, as each system's own guidance has it. `pointer`: what the
+/// caller draws where a pointer presses it. The screens ask this, and write neither number.
+pub fn Os.target(o: Os, pointer: f32) -> f32 { match o { .Ios => 44.0, .Android => 48.0, _ => pointer } }
+
 /// The Linux Camera portal provides a stream, without a settings page.
 pub fn Os.camera_settings(o: Os) -> bool { o != .Linux }
 

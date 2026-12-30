@@ -742,7 +742,7 @@ fn check_scan_action(s: App, mut v: ui.View<Msg>, on: bool, c: app.look.Ink, fit
 /// `ChoosePictureButton` (EmergencyViews.swift:429): a word with its sign, and the arrow of a menu. Here it opens the panel at once.
 fn choose_image(s: App, mut v: ui.View<Msg>, en: str, on: bool, c: app.look.Ink) {
     let words = v.measure_text(s.t(en), app.look.font(app.look.BODY, ui.FACE_REGULAR))
-    let height: f32 = if s.words.os == .Ios { 44.0 } else if s.words.os == .Android { 48.0 } else { 16.0 }
+    let height: f32 = s.words.os.target(16.0)
     v.stack("choose", ui.Box.fixed(words + 41.0, height)) { mut v =>
         if on { v.button_box("do", s.t(en), .Fill, .Fill, v.style(ui.Style { color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()) }), .Sharing { msg: .ChooseImage }) }
         v.row("face", ui.Box { style: if on { app.look.face_of(mut v) } else { v.style(ui.Style { opacity: 0.4 }) }, h: .Fill, align: .Center }) { mut v =>
@@ -771,7 +771,7 @@ fn upload_word(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         }
         return
     }
-    let height: f32 = if s.words.os == .Ios { 44.0 } else if s.words.os == .Android { 48.0 } else { 18.0 }
+    let height: f32 = s.words.os.target(18.0)
     v.col("upload", ui.Box { w: .Hug, pad: ui.Insets { left: 0.0, top: 2.0, right: 0.0, bottom: 0.0 } }) { mut v => v.stack("b", ui.Box.fixed(width, height)) { mut v =>
         v.button_box("do", s.t("Upload a picture"), .Fill, .Fill, v.style(ui.Style { color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()) }), .Menu { which: MENU_UPLOAD })
         v.row("face", ui.Box { style: app.look.face_of(mut v), h: .Fill, gap: 5.0, align: .Center }) { mut v =>

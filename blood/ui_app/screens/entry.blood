@@ -25,7 +25,7 @@ fn sheet_ink(s: App, c: app.look.Ink) -> ui.Color { if s.dark { bar_ink(s, c) } 
 /// Only the phone's transparent input and accessibility frame grows.
 fn bar_action(s: App, mut v: ui.View<Msg>, name: str, wide: f32, c: app.look.Ink, move msg: Msg, menu: bool, live: bool, native: bool) {
     if s.words.os.phone() {
-        let side: f32 = if s.words.os == .Ios { 44.0 } else { 48.0 }
+        let side: f32 = s.words.os.target(48.0)
         if !native {
             v.rect("ground", ui.Box { style: v.style(bar_style(c, false)), w: .Fill, h: .Fill })
             v.decorative()
@@ -114,7 +114,7 @@ const VALUE_ROW: f32 = if app.this_os.OS.phone() { PLAIN_ROW } else { 37.5 }
 
 /// Only the transparent touch area grows. The glyphs keep their desktop size.
 fn App.detail_touch(s: App) -> f32 {
-    match s.words.os { .Android => 48.0, .Ios => 44.0, _ => 0.0 }
+    s.words.os.target(0.0)
 }
 
 fn detail_label(mut v: ui.View<Msg>, key: str, label: str, touch: f32, c: app.look.Ink) {
@@ -462,7 +462,7 @@ fn settings_reserve(s: App, mut v: ui.View<Msg>) -> f32 {
 
 fn form_action(s: App, mut v: ui.View<Msg>, key: str, label: str, limit: f32, confirm: bool, on: bool, c: app.look.Ink, move msg: Msg) {
     let pt = s.form_action_pt()
-    let high = if s.words.os == .Android { 48.0 } else { 44.0 }
+    let high = s.words.os.target(44.0)
     let font = app.look.font_at(pt, if confirm { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, .Center)
     let label_w = v.measure_text(label, font) + 32.0
     let w = std.num.min(limit, if s.words.os == .Android { std.num.max(label_w, high) } else { label_w })
@@ -554,7 +554,7 @@ fn draw_asked(s: App, mut v: ui.View<Msg>, q: AskBox, c: app.look.Ink) {
             let (keep, does) = (s.t(q.keep().0), s.t(q.go))
             let no = q.keep().1
             if s.words.os.phone() {
-                let side: f32 = if s.words.os == .Ios { 44.0 } else { 48.0 }
+                let side: f32 = s.words.os.target(48.0)
                 app.look.phone_alert(mut v, width - 30.0, side, pt, keep, does, q.on, !q.harmless, c, move no, q.msg.clone())
                 return
             }
