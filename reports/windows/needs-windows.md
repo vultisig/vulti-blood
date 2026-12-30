@@ -23,6 +23,22 @@ By `.github/workflows/windows.yml` (decision 68), on GitHub's `windows-2025`, x6
 A check that was green and proved nothing: in the run before, the control of the dumps left none either. Git Bash hands down to its programs that faults are passed over.
 
 
+## Checks pending for the patched 0.0.25 build
+
+- Run the toolkit smoke on Windows x64 and ARM64 with the `b2ee320c` pin.
+  Its keyboard test sends repeated Shift+2, UTF-16 pairs and UTF-32 text.
+  Check that text arrives once per count, Alt+numpad release inserts once
+  and the Unicode support probe inserts nothing. Also hold a printable key
+  in Search and check that a held shortcut still acts only once.
+- In Files, open two synthetic multi-page PDFs with visibly numbered pages.
+  Check first, middle and last pages. Switch between documents during loading,
+  then reopen each one and check its own page. After an unavailable page,
+  the visible page should remain usable and the next request should work.
+
+The Linux checks used the extracted Windows input handlers, synthetic PDF
+replies and unsigned SDK smoke links for both architectures. Native keyboard,
+IME and Windows PDF rendering still need a Windows run.
+
 ## How it could be run: the owner decides
 
 | | What it needs | What it can show | What it cannot |
