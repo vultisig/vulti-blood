@@ -47,6 +47,8 @@ pub enum Msg {
     // Files from other apps.
     Over { on: bool }
     Dropped { paths: Vec<str> }
+    FolderHover { path: str, on: bool }
+    DropInto { paths: Vec<str>, target: app.FolderDrop }
     // The two sides of the list, and the folders.
     Files { on: bool }
     FileTurn { revision: u64, forward: bool }
@@ -134,7 +136,7 @@ pub enum Job {
     /// The new photos of a card or an ID.
     SealPhotos { turn: u64, photos: Vec<Vec<u8>>, now: u64 }
     /// Files that were dropped on the app or opened with it: which they are, and one on its own read. `hold`: they are to wait in memory.
-    Gather { paths: Vec<str>, hold: bool }
+    Gather { paths: Vec<str>, hold: bool, target: Option<app.FolderDrop> = .None }
     ReadImage { path: str }
     SealGiven { items: Vec<app.drops.Item>, here: str, skipped: u64 }
     SealHeld { held: Vec<app.drops.Held>, here: str }
@@ -162,7 +164,7 @@ pub enum Answer {
     /// A file opened, to be saved where the person says.
     FileOut { name: str, data: Vec<u8>, look: bool, of: str }
     NotOut { fault: app.call.Fault }
-    Gathered { items: Vec<app.drops.Item>, skipped: u64, held: Vec<app.drops.Held>, fault: Option<app.call.Fault> }
+    Gathered { items: Vec<app.drops.Item>, skipped: u64, held: Vec<app.drops.Held>, fault: Option<app.call.Fault>, target: Option<app.FolderDrop> = .None }
     ImageRead { data: Option<Vec<u8>> }
     GivenSealed { sealed: app.drops.Sealed }
     GivenKept { kept: Option<app.drops.Sealed> }
@@ -410,6 +412,8 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .Row { msg } => app.on_row(mut s, move msg),
         .Over { on } => s.items.drops.over = on,
         .Dropped { paths } => app.files_given(mut s, paths),
+        .FolderHover { path, on } => app.folder_hover(mut s, path, on),
+        .DropInto { paths, target } => app.drop_into(mut s, move paths, target),
         .Name { change } => if s.items.name.apply_change(change) is .Changed { s.items.taken = false },
         .Go => app.items_go(mut s),
         .MoveTo { id, folder, sheet_no } => {
@@ -540,12 +544,12 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
             app.wipe_photos(mut p)
             match move r { .Ok(files) => .ManySealed { files: move files, folder, fault: .None }, .Err(e) => .ManySealed { files: [], folder, fault: .Some(e) } }
         }
-        .Gather { paths, hold } => {
+        .Gather { paths, hold, target } => {
             let (all, skipped) = app.drops.expand(paths, app.drops.LIMIT)
-            if !hold && !(all.len() == 1 && all[0].folder.is_empty()) { return .Gathered { items: all, skipped, held: [], fault: .None } }
+            if !hold && !(all.len() == 1 && all[0].folder.is_empty()) { return .Gathered { items: all, skipped, held: [], fault: .None, target } }
             let (held, fault): (Vec<app.drops.Held>, Option<app.call.Fault>) = ([], .None)
             for x in all[0..std.num.min(all.len(), app.drops.HELD)] { try { held.push(app.drops.Held { name: app.filer.last(x.path), folder: x.folder.clone(), data: app.drops.read(x.path)? }) } catch { e => { if fault.is_none() { fault = .Some(e) } } } }
-            .Gathered { items: all, skipped, held: move held, fault }
+            .Gathered { items: all, skipped, held: move held, fault, target }
         }
         .ReadImage { path } => .ImageRead { data: try { .Some(app.drops.read(path)?) } catch { _ => .None } }
         .SealGiven { items, here, skipped } => .GivenSealed { sealed: app.drops.seal(items, here, skipped) }
@@ -601,7 +605,7 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
         .CodeJoined { theirs, share, got } => app.joined_code(mut s, move theirs, share, move got),
         .ManySealed { files, folder, fault } => app.photos_saved(mut s, move files, folder, fault)?,
         .NotePictureSealed { files, fault } => app.note_picture_sealed(mut s, move files, fault)?,
-        .Gathered { items, skipped, held, fault } => app.gathered(mut s, move items, skipped, move held, fault)?,
+        .Gathered { items, skipped, held, fault, target } => app.gathered(mut s, move items, skipped, move held, fault, target)?,
         .ImageRead { data } => app.image_read(mut s, move data),
         .GivenSealed { sealed } => app.given_sealed(mut s, move sealed)?,
         .GivenKept { kept } => app.given_kept(mut s, kept)?,
