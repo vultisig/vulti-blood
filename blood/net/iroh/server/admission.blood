@@ -1,0 +1,39 @@
+/// Optional boolean send adapters for shared, already admitted owners.
+/// Omit the deadline for one nonblocking attempt on a UI or socket owner.
+/// Only an independent app worker may supply an absolute monotonic deadline.
+/// The owner must remain bound to the same registry for the entire call.
+namespace iroh_server
+
+priv fn expired(stop: std.tasks.CancelSource, deadline_ns: Option<u64>) -> bool needs { std.sys.Clock } {
+    if stop.is_cancelled() || std.tasks.scope_cancelled() { return true }
+    if deadline_ns is .Some(end) { return std.sys.Clock.now() >= end }
+    false
+}
+
+/// Never sleep while holding the owner's mutex or reserve a second hidden
+/// queue. A successful enqueue wins a concurrent cancellation. Re-check the
+/// same session and index after every wake, including after lock contention.
+priv fn submit<T: ?Discard + std.Portable>(owner: view std.sync.Shared<std.sync.Mutex<T>>, stop: std.tasks.CancelSource, deadline_ns: Option<u64>, admit: |mut T| -> Option<iroh_stream.FrameAdmission>) -> bool needs { std.sys.Clock } {
+    loop {
+        if expired(stop, deadline_ns) { return false }
+        let result = owner.try_with_mutex(admit)
+        if result == .Some(.Some(.Queued)) { return true }
+        if result.is_some() && result != .Some(.Some(.Full)) { return false }
+        let .Some(end) = deadline_ns else { return false }
+        let now = std.sys.Clock.now()
+        let remaining = end.saturating_sub(now)
+        if remaining == 0 || stop.is_cancelled() || std.tasks.scope_cancelled() { return false }
+        std.sys.Clock.sleep(std.time.nanos(std.num.min(remaining, 1_000_000u64)))
+        if std.sys.Clock.now() <= now { return false }
+    }
+}
+
+pub fn bounded_guest_send(owner: view std.sync.Shared<std.sync.Mutex<SyncGuest>>, sid: str, host: bool, n: u64, frame: [u8], stop: std.tasks.CancelSource, deadline_ns: Option<u64> = .None) -> bool needs { std.sys.Clock } {
+    if frame.len > iroh_stream.MAX_FRAME { return false }
+    submit<SyncGuest>(owner, stop, deadline_ns, { mut g => g.try_send(sid, host, n, frame) })
+}
+
+pub fn bounded_table_send(owner: view std.sync.Shared<std.sync.Mutex<SyncSessions>>, sid: str, host: bool, n: u64, frame: [u8], stop: std.tasks.CancelSource, deadline_ns: Option<u64> = .None) -> bool needs { std.sys.Clock } {
+    if frame.len > iroh_stream.MAX_FRAME { return false }
+    submit<SyncSessions>(owner, stop, deadline_ns, { mut t => t.try_send(sid, host, n, frame) })
+}

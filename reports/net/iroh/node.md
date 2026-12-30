@@ -2679,3 +2679,36 @@ The admission-aware bindings are confined to the test. The real app
 Link interface and production transport selection are unchanged.
 Patched Linux Blood 0.0.25 passed all five selected `--consumer`
 cases in debug and release. Both traces showed no IP traffic.
+
+### Bounded sends from a shared offline owner
+
+`iroh_server.bounded_guest_send` and `bounded_table_send` accept an
+existing shared guest or sync table, the Link send arguments and a
+caller-owned CancelSource. The default performs one nonblocking mutex
+and queue attempt. Use that form on the UI and on any thread driving
+the transport. The owner must remain bound to the same registry.
+
+Only an independent app worker may supply the optional absolute
+monotonic deadline in nanoseconds. A busy mutex or Full admission
+allows a retry, with the lock released before sleeping. The wait uses
+saturating subtraction, is capped at one millisecond per turn and
+stops if the clock fails to advance. A past deadline, cancelled
+source or task scope, missing session, bad index, invalid size or
+closed writer returns false. A queued frame returns true even if
+cancellation races the successful enqueue. The caller retains its
+buffer until return and must serialize submissions for each stream.
+This API neither adds a backlog nor changes the existing Link contract.
+
+The test runs the original Channel.send_open in an independent worker
+against a full guest queue. A synthetic clock two nanoseconds below
+u64.MAX checks sleep clamping. A deadline and explicit cancellation
+each leave index 2 untouched. While the worker is parked the test owner
+acquires the guest mutex and sends another device's frames through
+the table. Once capacity returns the app reader observes exactly one
+new error frame. The test also holds the guest mutex on another task
+and requires a default poll to return before the holder releases it.
+
+Patched Linux Blood 0.0.25 passed all six selected consumer tests in
+debug and release. Both traces showed no IP traffic. The adapter
+lives under the offline server package. Only test code binds it to
+the original app methods. No shipped provider or UI thread uses it.
