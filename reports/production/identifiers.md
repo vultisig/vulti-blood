@@ -37,8 +37,10 @@ iPhone always has the release names, and `ios/ui_shell/check-device.sh` refuses 
 | browsers' host | `com.vulti.blood.host` | `com.vulti.blood.screens.host` |
 | Android package | `org.vulti.blood` (the Pixel's) | the manifest says `com.vulti.blood`; the script renames it at packaging. To Android another package is another app: its data folder and Keystore aliases (`vulti-identity`, `vulti-identity-pq`, `vulti-quick-tee`) belong to the package; also on it: the AutoFill and passkey services' component names, the reminder's action string, Play's listing and signing key (the owner's), the watch app's id |
 
-**Version: 26.46, build 46, as the owner set it** (main 9168d0fd; my 4421 was superseded):
-only the build number has to be above 4420. `release/version` on that branch says so.
+**Version: 26.46, build 46, as the owner set it** (`release/version` on main, 9168d0fd; my 4421 was superseded).
+Open, put to the coordinator: the app on the devices is called 26.45 (4420); if 4420 is its build number as the systems
+read it (CFBundleVersion, versionCode), a package with build 46 is LOWER, and Android refuses to install it over the
+other, as do TestFlight and the stores; an install from Xcode does not mind.
 
 ## Three sets of names, one function (decision 82, as the owner put it: "org.vulti.app for production and org.vulti.blood for this")
 
