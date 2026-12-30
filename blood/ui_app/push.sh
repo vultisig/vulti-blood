@@ -14,7 +14,7 @@ root=$(git -C "$here" rev-parse --show-toplevel)
 [ -z "$(git -C "$root" status --porcelain --untracked-files=no)" ] || { echo "push: commit or put aside what is changed first" >&2; exit 2; }
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 # No test, a Mac's above all, ever opens the installed app's folder or keychain: every workspace made here is held to the trial names.
-unset VB_OVER_INSTALLED VB_KIND VB_FOR REPLACES_RELEASED
+unset VB_OVER_INSTALLED VB_KIND VB_FOR REPLACES_RELEASED VB_TRIAL
 held() { python3 "$root/release/names.py" --check "$1" || { echo "push: $1 has not the names of a test build" >&2; exit 1; }; }
 export GIT_COMMITTER_NAME=vulti-admin GIT_COMMITTER_EMAIL=32980929+vulti-admin@users.noreply.github.com
 # The verdicts on what stays in memory hold for the machine code of this compiler and this LLVM: both are said.

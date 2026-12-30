@@ -2,7 +2,7 @@
   "actlog/activity.blood": "c5dddb073defe376db422bd0a422052d00ee524623bb079a16bf71eead0c8309",
   "actlog/backup.blood": "fa65ca290c9bf8676f9580a58db5f806d1acb9ffb166bb1d5d867144b656b9a1",
   "checkout/Cargo.lock": "863f003b7713c6944a3c9a24c2533cb82fe95c80a07d847f8f1548f7cbce7726",
-  "checkout/android/ui_shell/phone.blood": "1ec275fa78917964c022c0306d626fe730ad06519f9e5e2a5e5b825fc1c40155",
+  "checkout/android/ui_shell/phone.blood": "c98e4aaa6a1d383649f13161dc806db18d8f2a7e2c750acca541b30e8a87b6ff",
   "checkout/checks/walks/walker/world.blood": "f5d738c66fae244f375974cda8a0f17c4fe74b23748fec46de9332ce93675265",
   "checkout/harness-actlog/Cargo.toml": "0584da71143b4b7b3d314ab6fa5247c0cc3b4039c28d383936d70faf8a9a61d7",
   "checkout/harness-cosign/Cargo.toml": "be8fd2ad3032edd06339d84aad2606c6606b70e01e3e4e9567c402ffb511e707",
