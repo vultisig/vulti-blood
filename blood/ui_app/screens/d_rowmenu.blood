@@ -148,14 +148,29 @@ fn row_commands(mut v: ui.View<Msg>, os: app.os.Os, of: RowOf, x: f32, y: f32) {
 /// The right button, immediately after the row's container.
 @inline
 fn row_hears(mut v: ui.View<Msg>, of: RowOf, folder: Option<str>) {
-    v.on_input { move e =>
-        match move e.kind {
-            .Down { button: .Right, .. } => ui.Reply.Send(.Items { msg: .Row { msg: .Open { of: of.clone(), x: e.rect.x + e.x, y: e.rect.y + e.y } } })
-            .Wheel { dy, .. } => if folder.is_none() { ui.Reply.Send(.Wheel { dy }) } else { ui.Reply.Pass }
-            k => folder_hears(k, folder)
-        }
-    }
+    v.on_input { move e => row_event(move e, of, folder) }
     v.no_tab_stop()
+}
+
+fn row_event(move e: ui.InputEvent, of: RowOf, folder: Option<str>) -> ui.Reply<Msg> {
+    match move e.kind {
+        .Down { button: .Right, .. } => ui.Reply.Send(.Items { msg: .Row { msg: .Open { of: of.clone(), x: e.rect.x + e.x, y: e.rect.y + e.y } } })
+        .Wheel { dy, .. } => if folder.is_none() { ui.Reply.Send(.Wheel { dy }) } else { ui.Reply.Pass }
+        k => folder_hears(k, folder)
+    }
+}
+
+// Only the focused Files button emits a navigation message. Avoid six
+// extra key bindings per row when there are hundreds of rows.
+fn file_event(move e: ui.InputEvent, of: RowOf, revision: u64) -> ui.Reply<Msg> {
+    if e.kind is .Key { key, .. } {
+        if e.mods.cmd || e.mods.ctrl || e.mods.shift || e.mods.opt { return .Pass }
+        for (k, to) in KEYS {
+            if k == key { return .Send(.Items { msg: .FileHop { revision, of: of.clone(), to } }) }
+        }
+        return .Pass
+    }
+    row_event(move e, of, if of is .Folder { path } { .Some(path.clone()) } else { .None })
 }
 /// A carried file over a folder's row, or let go on it.
 fn folder_hears(k: ui.InputKind, folder: Option<str>) -> ui.Reply<Msg> {
@@ -176,6 +191,7 @@ fn menu_row(s: App, mut v: ui.View<Msg>, key: str, said: str, h: f32, c: app.loo
         let st = v.style(ui.Style { radius: 6.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(app.look.row_press(c)) })
         v.button_box("do", said, .Fill, .Fill, st, msg.clone())
         row_commands(mut v, s.words.os, of, s.w / 2.0, s.h / 3.0)
+        if s.words.os.desktop() { v.on_input { move e => file_event(move e, of, s.items.file_revision) } }
         if of is .Entry { id } {
             v.on_drag { e => match e.kind {
                 .Move => if pulled(e) { .Some(Msg.Items { msg: .Row { msg: .Carry { id: id.clone(), x: e.x, y: e.y } } }) } else { .None }

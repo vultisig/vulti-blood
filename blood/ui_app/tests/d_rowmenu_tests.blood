@@ -166,6 +166,33 @@ fn keyboard_add(mut w: app.walk.Walk, first: str) {
     w.draw()
 }
 
+fn keyboard_files(mut w: app.walk.Walk) {
+    let original = w.s.words.os
+    for os in [app.os.Os.Linux, .Windows] {
+        w.s.words.os = os
+        w.draw()
+        let folder = ui.Id.none()
+        for n in w.tree() { if n.text.starts_with("Taxes, ") { folder = ui.Id { bits: n.id } } }
+        assert !folder.is_none()
+        input(mut w, .Focus { id: folder })
+        input(mut w, .Key { key: .Down, mods: ui.Mods { shift: true } })
+        assert w.scene.focused() == folder
+        w.send(.Items { msg: .FileHop { revision: w.s.items.file_revision + 1, of: .Folder { path: "Taxes" }, to: .Down } })
+        assert w.scene.focused() == folder
+        input(mut w, .Key { key: .Down })
+        let next = w.scene.focused()
+        assert !next.is_none() && next != folder
+        input(mut w, .Key { key: .Up })
+        assert w.scene.focused() == folder
+        input(mut w, .Key { key: .End })
+        assert !w.scene.focused().is_none() && w.scene.focused() != folder
+        input(mut w, .Key { key: .Home })
+        assert w.scene.focused() == folder && w.s.items.folder.is_empty() && w.s.path.is_empty()
+    }
+    w.s.words.os = original
+    w.draw()
+}
+
 fn keyboard_menu(mut w: app.walk.Walk, name: str, want: app.RowOf) {
     let original = w.s.words.os
     for os in [app.os.Os.Linux, .Windows] {
@@ -257,6 +284,7 @@ test "a row's menu: Move to with the folder it is in shut, Share when others may
         assert w.press("Files") == ""
         w.settle()
         keyboard_add(mut w, "New Note")
+        keyboard_files(mut w)
         // A row has what the Swift's has: no signs of its own for the menu's things.
         let t = seen(mut w)
         for x in ["AXButton Rename…", "AXButton Move to", "AXButton Delete"] { assert !has(t, x) }

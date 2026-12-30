@@ -88,6 +88,57 @@ fn turn_files(mut s: App, revision: u64, forward: bool, mut c: ui.Cmds<Msg>) {
     }
 }
 
+// Arrow keys move between the actual buttons on the current page, including
+// across the folder/file boundary. Only the pager changes the visible page.
+fn file_hop(s: App, revision: u64, of: RowOf, to: Hop, mut c: ui.Cmds<Msg>) {
+    if !s.words.os.desktop() || revision != s.items.file_revision ||
+        s.big || s.in_flow() || !s.no_panel() ||
+        !s.window || !s.open.there() || !s.items.files || s.sharing.with_me_on || s.center_search() ||
+        !s.row_accessible() || !s.items.rows.carry.is_empty() { return }
+    let t = s.items.tree
+    let folders = t.folders.len()
+    let p = file_slice(folders, t.files.len(), s.items.file_batch)
+    let first = p.folder_start + p.file_start
+    let end = p.folder_end + p.file_end
+    // A short list may refresh in place. Find the source by path or ID.
+    let from = end
+    match of {
+        .Folder { path } => for n in p.folder_start..p.folder_end {
+            if t.folders[n].0 == path { from = n; break }
+        }
+        .Entry { id } => if s.entry(id) is .Some(i) {
+            for n in p.file_start..p.file_end {
+                if t.files[n] == i { from = folders + n; break }
+            }
+        }
+    }
+    if from == end { return }
+    let down = to == .Down || to == .PageDown || to == .Last
+    let page = std.num.max(s.list_height() - s.fixed_high() - ROW, ROW)
+    let gone: f32 = 0.0
+    let i = from
+    let target = from
+    loop {
+        if down { if i + 1 >= end { break }; i += 1 } else { if i == first { break }; i -= 1 }
+        if i >= folders {
+            let row = t.files[i - folders]
+            if row >= s.open.contents.entries.len() { continue }
+            let e = s.open.contents.entries[row]
+            if e.file.is_none() && e.item.is_none() { continue }
+        }
+        gone += (if i < folders { PLAIN_ROW } else { ROW }) + 1.0
+        if (to == .PageUp || to == .PageDown) && gone > page && target != from { break }
+        target = i
+        if to == .Up || to == .Down { break }
+    }
+    if target == from { return }
+    let name = if target < folders { "folder-${t.folders[target].0}" }
+        else { "file-${s.open.contents.entries[t.files[target - folders]].id}" }
+    let key = file_scroll_key(p.pages, revision)
+    let rows = s.base().child("list").child("mid").child("in").child(key).child("rows").child("rows")
+    c.focus(rows.child(name).child("open").child("do"))
+}
+
 fn turn_file_page(mut items: app.items.State, revision: u64, forward: bool) -> bool {
     if revision != items.file_revision { return false }
     let p = file_slice(items.tree.folders.len(), items.tree.files.len(), items.file_batch)
