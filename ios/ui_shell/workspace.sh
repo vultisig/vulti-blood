@@ -36,7 +36,7 @@ mkdir -p "$to"
 if [ "$look" = none ]; then set --; else sed 's#\([ab]\)/blood/ui_app/#\1/#' "$look" > "$to/look.patch"; set -- "$to/look.patch"; fi
 # What a phone needs of blood/ui_app and is not there yet: patches for the coordinating session, written against the repository's root, in their order, onto
 # the workspace's copy alone. Of stage-2 the first three are in blood/ui_app; the fourth, the id, is not. VB_APP_PATCHES=<a folder of N-app-*.patch> for others.
-if [ -n "${VB_APP_PATCHES:-}" ]; then patches=$VB_APP_PATCHES/[0-9]*-app-*.patch; else patches=$root/reports/handoff/ios/stage-2/4-app-own-name.patch; fi
+if [ -n "${VB_APP_PATCHES:-}" ]; then patches=$VB_APP_PATCHES/[0-9]*-app-*.patch; else patches=; fi     # the phone's names are in blood/ui_app/core/own_name.blood now
 for p in $patches; do
     [ -f "$p" ] || continue
     sed 's#\([ab]\)/blood/ui_app/#\1/#' "$p" > "$to/$(basename "$p")"; set -- "$@" "$to/$(basename "$p")"
@@ -136,4 +136,12 @@ cp "$here/this_os.blood" "$to/app/core/"     # whose words and steps the screens
 cp "$here/entry.blood" "$to/app/main.blood"; rm -f "$to/app/core/real_app.blood" "$to/app/core/by_words.blood" "$to/app/core/watched.blood"     # what only the window's loop calls
 rm -rf "$to/app/tests"     # they ask for the desktop's main.blood, and run with it
 cp "$here/hold.blood" "$here/pinch.blood" "$here/frame_clock.blood" "$here/save_stage.blood" "$here/picker.blood" "$here/picker_tickets.blood" "$here/selection.blood" "$here/media_queue.blood" "$here/idle.blood" "$here/format.blood" "$here/links.blood" "$here"/*_tests.blood "$here/phone_walk.blood" "$to/app/"
-if [ "${VB_ENCLAVE:-0}" = 1 ]; then python3 "$here/enclave.py" "$to"; fi
+# The keys: the phone's own (VB_ENCLAVE=1, and always in a release build) or the simulator's stand-ins. Two source files, one of them beside the entry.
+vb_root=$root; . "$root/release/lib.sh"
+if [ "${VB_ENCLAVE:-0}" = 1 ] || vb_release; then
+    cp "$here/entry_device.blood" "$to/app/entry_keys.blood"; cp "$here/vault_route.blood" "$to/app/"
+    # The walk drives the scripted phone, which a phone with its own keys is not; the tests of the simulator's entry go with it.
+    rm -f "$to/app/phone_walk.blood" "$to/app/entry_tests.blood"
+else
+    cp "$here/entry_sim.blood" "$to/app/entry_keys.blood"
+fi

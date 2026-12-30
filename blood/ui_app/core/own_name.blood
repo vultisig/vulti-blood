@@ -15,6 +15,15 @@ pub const SAFARI: str = "org.vulti.blood.screens.safari"
 pub const ACCOUNTS: str = "/Users/Shared/Vulti Blood Screens"
 pub const HOST: str = "com.vulti.blood.screens.host"
 
+/// **The iPhone app's** (ios/ui_shell), by the owner's decision of 27 December 2026: `org.vulti.blood`, and its groups beneath it. On a Mac that
+/// identifier is the first experiment app's, which is why the lines above stay as they are: an iPhone is another system, and nothing above is read
+/// there. `PHONE_GROUP` is the app group as iOS wants one named; the keychain's access group is `$TEAM.$PHONE_SHARED`.
+pub const PHONE_ID: str = "org.vulti.blood"
+pub const PHONE_GROUP: str = "group.org.vulti.blood.shared"
+pub const PHONE_SHARED: str = "org.vulti.blood.shared"
+/// The Apple team that signs the lab's builds. A release build has the owner's, from VULTI_TEAM (release/names.py), and no other.
+pub const TEAM: str = "243DQ8379V"
+
 /// Its folder in ~/Library/Application Support.
 pub fn folder(home: str) -> str { "$home/Library/Application Support/$NAME" }
 
