@@ -224,12 +224,23 @@ If it says "This browser could not start the demo", send the console's line.
 ## Build it
 
 For patched Blood 0.0.25, use the matching standard store and a local
-compiler fork containing `vulti/cloud-web-stroke` at `8f6e3b7b`. The
+compiler fork containing `vulti/cloud-web-stroke` at `d72370d7`. The
 web workspace chooses that pin for a fresh build. It avoids an LLVM 19
 WebAssembly instruction selection failure in `same_stroke` while retaining
 floating-point equality for the four ink channels. Use a fresh scratch
 directory and leave `UI_REV` and `KEEP` unset to select the default.
 An explicit `UI_REV` takes priority. The older 0.0.23 selection is unchanged.
+
+This pin also scrolls a focused row or menu command into view. On Linux,
+the two focused navigation tests passed with the app origin patch.
+Both cases passed in 20 runs of an isolated wasm32 module under Node
+without host imports. The test module does not include the full app.
+
+Run `python3 checks/desktop-toolkit/shared-ui.py` with `BLOOD_SRC` set to the
+fork to check the six UI pins. They share 151 identical files out of 157.
+The check allows the reviewed Apple navigation, mobile and WebAssembly
+differences. An older web pin fails the focus comparison. Substituting
+the Windows pin fails the comparison for the WebAssembly stroke fix.
 
 ```sh
 # Activate the compiler, then set BLOOD_SRC to the local fork and BLOOD_STD_STORE to its matching store.

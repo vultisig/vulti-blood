@@ -1,4 +1,4 @@
-"""Compare shared Blood sources at the five 0.0.25 pins in a local fork."""
+"""Compare shared Blood sources at the five native and one WebAssembly 0.0.25 pins in a local fork."""
 import os
 from pathlib import Path
 import re
@@ -7,6 +7,7 @@ import subprocess
 root = Path(__file__).resolve().parents[2]
 fork = Path(os.environ["BLOOD_SRC"]).resolve()
 hosts = {
+    "Web": "blood/ui_app/workspace.sh",
     "macOS": "blood/ui_app/workspace.sh",
     "Linux": "linux/ui_shell/workspace.sh",
     "Windows": "windows/ui_shell/workspace.sh",
@@ -38,10 +39,12 @@ field_tabs = {
 }
 
 
-def sources(script):
-    pins = re.findall(r"blood 0\.0\.25 .*?(?:UI_REV|PIN)=([0-9a-f]{40})", (root / script).read_text())
+def sources(host, script):
+    pattern = (r'= web \]; then PIN=([0-9a-f]{40})' if host == "Web"
+               else r"blood 0\.0\.25 .*?(?:UI_REV|PIN)=([0-9a-f]{40})")
+    pins = re.findall(pattern, (root / script).read_text())
     if len(pins) != 1:
-        raise SystemExit(f"Expected one 0.0.25 UI pin in {script}")
+        raise SystemExit(f"Expected one {host} 0.0.25 UI pin in {script}")
     tree = subprocess.check_output(
         ["git", "-C", fork, "ls-tree", "-r", pins[0] + ":pkg/ui"], text=True
     )
@@ -52,30 +55,38 @@ def sources(script):
             continue
         if name.endswith(".blood") and not name.endswith(("_tests.blood", "_test.blood", "/package.blood")) and name != "package.blood":
             files[name] = meta.split()[2]
-    if not (phone_extensions | {"ui.blood"}) <= files.keys():
+    if not (phone_extensions | {"ui.blood", "window/spins.blood"}) <= files.keys():
         raise SystemExit(f"Missing shared toolkit sources in {script}")
     return files
 
 
-trees = {host: sources(path) for host, path in hosts.items()}
+trees = {host: sources(host, path) for host, path in hosts.items()}
 names = set().union(*trees.values())
 common = 0
 for name in sorted(names):
     values = {host: files.get(name) for host, files in trees.items()}
     if None not in values.values():
-        if len(set(values.values())) == 1:
+        if name != "window/spins.blood" and len(set(values.values())) == 1:
             common += 1
             continue
+        # LLVM 19 needs the WebAssembly binary16 stroke comparison.
+        # Restrict the exception to this reviewed implementation pair.
+        if (name == "window/spins.blood"
+                and values["Web"] == "c073187926b0fca0ad04fa304918b09f89fb4197"
+                and all(blob == "27ecd3084ac483e0767106fd4d47a5273a9d5ca5"
+                        for host, blob in values.items() if host != "Web")):
+            print(f"WebAssembly stroke comparison variant of {name}")
+            continue
         apple = field_tabs.get(name, {})
-        if (apple.get(values["macOS"]) == values["Linux"] == values["Windows"]
+        if (apple.get(values["macOS"]) == values["Linux"] == values["Windows"] == values["Web"]
                 and apple.get(values["iOS"]) == values["Android"]
                 and ((values["macOS"] != values["iOS"]) == (name in phone_extensions))):
             print(f"Apple field navigation variant of {name}" +
                   (" with mobile extensions" if name in phone_extensions else ""))
             continue
         if (name in phone_extensions and values["iOS"] == values["Android"]
-                and values["macOS"] == values["Windows"] == values["Linux"]):
+                and values["macOS"] == values["Windows"] == values["Linux"] == values["Web"]):
             print(f"Mobile variant of {name}")
             continue
     raise SystemExit(f"Review divergence in {name}: {values}")
-print(f"{common} of {len(names)} shared Blood UI files identical across all five pins")
+print(f"{common} of {len(names)} shared Blood UI files identical across all six pins")

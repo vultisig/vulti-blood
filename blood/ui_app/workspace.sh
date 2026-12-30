@@ -17,7 +17,7 @@ if [ -z "${UI_REV:-}" ] && command -v blood >/dev/null 2>&1; then
         'blood 0.0.25 '*) PIN=f29d7ce10d9bfa9df351ee7762d5e2be4026b838
             # LLVM 19 cannot select scalar half comparisons for WebAssembly.
             # The web pin compares stroke ink using its binary16 representation.
-            if [ "${VB_FOR:-}" = web ]; then PIN=8f6e3b7b42c149ef158200a5f0d3faf3a1ad1b4c; fi
+            if [ "${VB_FOR:-}" = web ]; then PIN=d72370d7309c04b6323f345bdbed611d1b1b61e3; fi
             ;;
     esac
 fi
