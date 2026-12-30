@@ -255,9 +255,10 @@ fn App.backup_action(mut s: App, action: BackupAction) {
     }
     if action is .Pick { s.pick_backup([]); return }
     if action is .Switch {
-        if s.route.enabled && s.route.other && s.screen == .Locked && !s.open.there() && !s.saving() && s.sheet == .None {
+        if s.route.enabled && s.route.other && s.screen == .Locked && !s.open.there() && !s.saving() && s.sheet == .None && !app.system.asks_open(s) {
             s.clear_backup()
-            s.route.switch = true
+            // With helpers at the door it goes over to it once each has its answer, and not while AutoFill asks the person (`app.system.turn`).
+            if s.system.front == 0 { s.route.switch = true } else { s.system.switches = true }
         }
         return
     }

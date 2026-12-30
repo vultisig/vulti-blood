@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """The browser extension as the experiment's own, so that it never talks to the real app, nor the real one to the experiment.
 
-  own.py make EXTENSION TO     copies the extension of vultisig/vulti to TO (which must not be there) with our key, name and host
+  own.py make EXTENSION TO     copies the extension of vultisig/vulti at 3f6bfc16 to TO (which must not be there), brought to 26.9, with our key, name and host
   own.py check BUNDLE          fails unless BUNDLE's copy is that, and nothing of the real app's is anywhere in BUNDLE
 
 key.pub is the public half of a key made for this alone (2026-12-26). A browser makes the extension's id of it. The private half was
 never written down: it would only be needed to publish the extension, which is not meant to happen.
+26.9.patch is what the released versions 26.7 to 26.9 brought to it (two vaults on a device, cards, a form that is gone), merged onto 3f6bfc16's files, which are theirs otherwise.
 The host is named in blood/ui_app/core/own_name.blood, and blood/ui_app/core/extension.blood takes the id from the manifest that is made here.
 """
-import base64, hashlib, json, re, shutil, sys
+import base64, hashlib, json, re, shutil, subprocess, sys
 from pathlib import Path
 
 OWN = Path(__file__).parents[3] / "blood/ui_app/core/own_name.blood"
@@ -40,11 +41,17 @@ def make(src, to):
         die(f"{to} is there already")
     if any(p.is_symlink() for p in src.rglob("*")):
         die("there is a link in the extension")
-    m = json.loads((src / "manifest.json").read_text())
-    js = (src / "background.js").read_text()
+    if json.loads((src / "manifest.json").read_text()).get("version") != "26.6":
+        die("it is not the extension of 3f6bfc16, which 26.9.patch is for")
+    shutil.copytree(src, to, ignore=shutil.ignore_patterns(".DS_Store"))
+    patch = subprocess.run(["patch", "-s", "--no-backup-if-mismatch", "-F0", "-p1", "-d", str(to), "-i", str(Path(__file__).resolve().parent / "26.9.patch")], capture_output=True, text=True)
+    if patch.returncode != 0:
+        shutil.rmtree(to)
+        die(f"26.9.patch does not fit: {patch.stdout.strip()}")
+    m = json.loads((to / "manifest.json").read_text())
+    js = (to / "background.js").read_text()
     if js.count(REAL_LINE) != 1 or js.count(REAL_HOST) != 1:
         die("background.js does not name its host where this expects it: look at it, and mend this script")
-    shutil.copytree(src, to, ignore=shutil.ignore_patterns(".DS_Store"))
     m["key"], m["name"] = KEY, NAME
     m.setdefault("action", {})["default_title"] = NAME
     # The add-on's id for Firefox is put in by the app when it installs the copy.

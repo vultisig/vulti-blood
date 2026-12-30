@@ -1,10 +1,12 @@
 // The library of the AutoFill extension, called as AutoFill.m calls it, on Linux over fill_stand.blood: main thread and work thread, every end, and what
 // must be refused. Prints what went wrong; the last line counts.
 #include "vulti_fill.h"
+#include <dirent.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -51,6 +53,9 @@ static const char *part(uint64_t e, int k) {
 }
 static int64_t kind(uint64_t e) { return vulti_fill_part(e, 0, 0, 0); }
 static int says(uint64_t h, const char *t) { return strstr(panel(h), t) != 0; }
+
+/// How many files lie in a folder; -1: there is none.
+static int count(const char *p) { DIR *d = opendir(p); if (!d) return -1; int n = 0; for (struct dirent *e; (e = readdir(d));) n += e->d_name[0] != '.'; closedir(d); return n; }
 
 int main(void) {
     alarm(60); snprintf(at, sizeof at, "%s", getenv("VULTI_STAND") ? getenv("VULTI_STAND") : "/nowhere");
@@ -146,6 +151,14 @@ int main(void) {
     // The language.
     const char *lists[][2] = {{"", "en"}, {"de-CH\nen", "de"}, {"en-GB\nde", "en"}, {"pt-PT", "pt-BR"}, {"zh-Hant-TW\nja-JP", "ja"}, {"zh-TW", "en"}, {"zh-Hans-HK", "zh-Hans"}, {"zh-CN", "zh-Hans"}, {"zh", "zh-Hans"}, {"tlh\nsv\nfr_CA", "fr"}};
     for (size_t k = 0; k < sizeof lists / sizeof *lists; k++) { char l[16] = {0}; int64_t m = vulti_fill_language(S(lists[k][0]), (uint8_t *)l, 16); CHECK(m == (int64_t)strlen(l) && !strcmp(l, lists[k][1])); }
+
+    // A device with two vaults: while a panel is up, a file says so to the app; with it closed there is none. With one vault none is made.
+    char beside[400], holds[420]; snprintf(beside, sizeof beside, "%s/group/second-vault", at); snprintf(holds, sizeof holds, "%s/holds", beside);
+    h = open_as(1, "only.example", "", 0, 0); CHECK(count(beside) == -1); vulti_fill_close(h);
+    mkdir(beside, 0700); h = open_as(1, "only.example", "", 0, 0); CHECK(count(holds) == 1);
+    // And one of its own for as long as the person is asked.
+    vulti_fill_tell(h, 0, 0, S("")); vulti_fill_forget(vulti_fill_run(vulti_fill_work(h))); CHECK(count(holds) == 1);
+    vulti_fill_close(h); CHECK(count(holds) == 0);
 
     printf("%d of %d checks\n", checks - wrong, checks);
     return wrong != 0;

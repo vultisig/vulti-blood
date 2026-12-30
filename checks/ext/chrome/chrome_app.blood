@@ -5,6 +5,8 @@
 //
 // Each line of its input is an object; each is answered with one line on its output:
 //   {"do":"vault","logins":[{"host","username","password","secret","digits","recent","alone"}],"card":{..}|null,"locked":bool}   a new vault with these: "done"
+//                                                    with "second":[logins]: a device with two vaults, both locked, this one in front and gold, the other teal
+//   {"do":"front"}                                    the mark of the vault in front, and what it is called in this script: "first" or "second"
 //   {"do":"holds","host","username","password"}      whether the open vault has that login so: "yes" or "no"
 //   {"do":"alternate","host","username","site"}      whether that login has the site among its alternate ones
 //   {"do":"code","host","username","secret"}         whether that login has a code with this secret
@@ -55,6 +57,32 @@ fn parent_of(pid: i32) -> Option<i32> needs { std.sys.Fs } {
 
 fn text(v: key_shares.sjson.Val, key: str) -> str { let x = v.get(key) ?? { return "" }; x.own() ?? "" }
 fn yes(v: key_shares.sjson.Val, key: str) -> bool { let x = v.get(key) ?? { return false }; std.text.from_utf8_lossy(x.raw()) == "true" }
+
+/// The files that are there, and beside them the other vault of a device with two, as `app.places.Selected` has it on a real disk. `held`: AutoFill asks the person.
+struct Second { files: app.device.Files, there: bool = false, first: bool = true, held: bool = false }
+layer Both(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, other: std.sync.Shared<std.sync.Mutex<Second>>): app.device.Disk needs { app.device.Disk } {
+    fn vaults() -> Vec<app.device.Kept> {
+        let (there, first, theirs) = other.with_mutex { mut o => (o.there, o.first, o.files.get(app.stored.MAIN)) }
+        let mine = files.with_mutex { mut f => f.get(app.stored.MAIN) }
+        let (.Some(a), .Some(b)) = (mine, theirs) else { return [] }
+        if !there { return [] }
+        [app.device.Kept { home: if first { 0 } else { 1 }, colour: if first { "gold" } else { "teal" }, mark: app.auto.mark_of(a), active: true }, app.device.Kept { home: if first { 1 } else { 0 }, colour: if first { "teal" } else { "gold" }, mark: app.auto.mark_of(b), active: false }]
+    }
+    fn held(_now: u64) -> bool { other.with_mutex { mut o => o.held } }
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { app.device.Disk.checked_read(name) }
+    fn checked_remove(name: str) -> Option<bool> { app.device.Disk.checked_remove(name) }
+    fn read(name: str) -> Option<Vec<u8>> { app.device.Disk.read(name) }
+    fn write(name: str, bytes: [u8]) -> bool { app.device.Disk.write(name, bytes) }
+    fn remove(name: str) { app.device.Disk.remove(name) }
+    fn names(folder: str) -> Vec<str> { app.device.Disk.names(folder) }
+    fn changed(name: str) -> u64 { app.device.Disk.changed(name) }
+}
+/// The two change places: what `Home.other` does, and the window that opens over it.
+fn swap(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, other: std.sync.Shared<std.sync.Mutex<Second>>) {
+    let f = files.with_mutex { mut x => std.mem.replace(mut x, app.device.Files.new()) }
+    let g = other.with_mutex { mut o => o.first = !o.first; std.mem.replace(mut o.files, f) }
+    files.with_mutex { mut x => x = g }
+}
 
 /// A new vault with what `m` says, open, or locked with its quick store written.
 fn made(m: key_shares.sjson.Val, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>) -> app.App needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, picture.Libm, picture.Libmf } fails { app.call.Fault } {
@@ -206,7 +234,7 @@ fn two(m: key_shares.sjson.Val, d: std.sync.Shared<std.sync.Mutex<app.doors.Tabl
 }
 
 /// Serves until `over`.
-fn work(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, lines: std.sync.Shared<std.sync.Mutex<Vec<str>>>, over: std.sync.Shared<std.sync.Mutex<bool>>) needs { std.sys.Fs, std.os.Libc, std.sys.Clock, std.sys.Stdio, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+fn work(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, other: std.sync.Shared<std.sync.Mutex<Second>>, waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, lines: std.sync.Shared<std.sync.Mutex<Vec<str>>>, over: std.sync.Shared<std.sync.Mutex<bool>>) needs { std.sys.Fs, std.os.Libc, std.sys.Clock, std.sys.Stdio, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     let none = key_shares.sjson.Doc.parse_text(b"{}", key_shares.sjson.Limits {}) ?? { return }
     let s = made(none.root(), d)?
     say("ready")
@@ -228,13 +256,37 @@ fn work(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, waiting: std.s
                     // Jobs of the vault before are not this one's.
                     for j in move waiting.with_mutex({ mut w => std.mem.replace(mut w, []) }) { let (_, k) = move j; let x = move app.run(move k); app.drop_answer(move x) }
                     files.with_mutex { mut f => f = app.device.Files.new() }
-                    s = made(doc.root(), d)?
+                    other.with_mutex { mut o => o = Second { files: app.device.Files.new() } }
+                    if doc.root().get("second") is .Some(two) {
+                        // The second is made first, and goes aside.
+                        let more = key_shares.sjson.Doc.parse_text(std.bytes.of_str("{\"locked\":true,\"logins\":${std.text.from_utf8_lossy(two.raw())}}"), key_shares.sjson.Limits {}) ?? { say("not an object"); break }
+                        s = made(more.root(), d)?
+                        shut(mut s)
+                        swap(files, other)
+                        s = made(doc.root(), d)?
+                        other.with_mutex { mut o => o.there = true; o.first = true }
+                        s.route.enabled = true
+                        s.route.other = true
+                    } else { s = made(doc.root(), d)? }
                     say("done")
+                } else if what == "front" { say(other.with_mutex { mut o => if o.first { "first" } else { "second" } })
+                } else if what == "asking" { other.with_mutex { mut o => o.held = yes(doc.root(), "on") }; say("done")
                 } else { say(if holds(s, doc.root(), what) { "yes" } else { "no" }) }
                 break
             }
         }
         app.work(mut s)
+        // As the window's loop: it ends, and one opens over the other vault.
+        if s.route.switch && !s.saving() {
+            shut(mut s)
+            swap(files, other)
+            s = app.App.new(app.words.Words.english())
+            s.now = app.device.Now.seconds()
+            s.load()
+            if !app.system.open_front(mut s, d) { fail app.call.Fault { tag: app.call.BROKEN, why: "no room" } }
+            s.route.enabled = true
+            s.route.other = true
+        }
         if app.system.may_answer(s) {
             let c = ui.Cmds.new<app.Msg>()
             app.on(mut s, .System { msg: .Tick { what: .None } }, mut c)
@@ -256,11 +308,12 @@ pub fn main() -> u8 {
         let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
         let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
         let wire = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+        let other = std.sync.Shared.new_mutex<Second>(Second { files: app.device.Files.new() })
         let over = std.sync.Shared.new_mutex<bool>(false)
         let lines = std.sync.Shared.new_mutex<Vec<str>>([])
         let d = app.doors.desk()
         let well = false
-        provide { app.host.Quiet, app.device.Memory(files), app.device.Guarded(k), app.device.Scrap(paper), app.link.Wire(wire, "Mac"), app.device.Png, app.device.Tray("none"), app.device.Wall } { provide { app.Inline(waiting) } {
+        provide { app.host.Quiet, app.device.Memory(files), app.device.Guarded(k), app.device.Scrap(paper), app.link.Wire(wire, "Mac"), app.device.Png, app.device.Tray("none"), app.device.Wall } { provide { app.Inline(waiting), Both(files, other) } {
             let places = [
                 app.doors.Place { from: .Browser, path: "$folder/browser.sock", executable: "$folder/bin/vulti-native-host", identifier: "org.vulti.blood.native-host" }
                 app.doors.Place { from: .Agent, path: "$folder/agent.sock", executable: "$folder/bin/vulti-mcp", identifier: "org.vulti.blood.mcp" }
@@ -284,7 +337,7 @@ pub fn main() -> u8 {
                     }
                     over.with_mutex { mut o => o = true }
                 }
-                well = try { work(files, waiting, d, lines, over)?; true } catch { e => { std.sys.Stdio.eprintln("${e.tag} ${e.why}"); false } }
+                well = try { work(files, other, waiting, d, lines, over)?; true } catch { e => { std.sys.Stdio.eprintln("${e.tag} ${e.why}"); false } }
                 std.tasks.Task.join_ok(move input)
                 app.doors.stop(d)
                 well = std.tasks.Task.join_ok(move sockets) && well
@@ -297,6 +350,7 @@ pub fn main() -> u8 {
         std.sync.Shared.release_mutex<app.device.Paper>(move paper)
         std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
         std.sync.Shared.release_mutex<Vec<str>>(move lines)
+        std.sync.Shared.release_mutex<Second>(move other)
         std.sync.Shared.release_mutex<bool>(move over)
         if well { 0 } else { 1 }
     }

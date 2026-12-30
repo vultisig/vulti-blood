@@ -216,6 +216,61 @@ fn Home.live(h: Home) -> bool needs { std.sys.Fs } {
     a.is_empty() || (inode("$a$tail") == h.private_id && absent("$a/homes/removing") && absent("$a$tail/removing"))
 }
 
+/// `Homes.shownColour`: missing or unreadable, gold for the first and teal for the second; a name this version does not know, gold, or teal beside a gold one.
+fn shown_colour(stored: Option<str>, second: bool, other: Option<str>) -> str {
+    let .Some(c) = stored else { return if second { "teal" } else { "gold" } }
+    for known in ["gold", "teal", "blue", "violet", "magenta", "red", "green", "grey"] { if c == known { return c.clone() } }
+    if (other ?? "") == "gold" { "teal" } else { "gold" }
+}
+fn colour_at(root: str) -> Option<str> needs { std.sys.Fs } {
+    let b = app.device.given_whole("$root/home.json", 4096)?
+    let d = key_shares.sjson.Doc.parse_text(b, key_shares.sjson.Limits {})?
+    d.root().get("colour")?.own()
+}
+fn mark_at(root: str) -> Option<str> needs { std.sys.Fs } { .Some(app.auto.mark_of(app.device.given_whole("$root/vault.bin", 65536)?)) }
+
+/// Both vaults of this device, this one first. One of which there are no public bytes yet has no mark, and is not said (`browserHomes`).
+pub fn Home.vaults(h: Home) -> Vec<app.device.Kept> needs { std.sys.Fs } {
+    if !h.live() || !h.has_other() { return [] }
+    let (mine, theirs) = ("${h.group}${h.suffix}", "${h.group}${h.other_suffix()}")
+    let second = h.suffix == SECOND || h.suffix == "/homes/1"
+    let (a, b) = (colour_at(mine), colour_at(theirs))
+    let out: Vec<app.device.Kept> = []
+    if mark_at(mine) is .Some(mark) { out.push(app.device.Kept { home: if second { 1 } else { 0 }, colour: shown_colour(a, second, b), mark, active: true }) }
+    if mark_at(theirs) is .Some(mark) { out.push(app.device.Kept { home: if second { 0 } else { 1 }, colour: shown_colour(b, !second, a), mark, active: false }) }
+    if out.len() < 2 { [] } else { out }
+}
+
+// A person's check outside the app holds the vault in front while it is up (`FrontHolds`): an empty file for each, `homes/holds/<id>` in the group's folder, as the
+// released app and its extensions have them. One older than two minutes is of a process that died. A device whose second vault lies beside the first keeps them there.
+const HOLD_LIFE: i64 = 120
+fn Home.holds(h: Home) -> Option<str> needs { std.sys.Fs } {
+    if h.group.is_empty() { return .None }
+    for at in ["${h.group}/homes", "${h.group}$SECOND"] { if inode(at) != 0 { return .Some("$at/holds") } }
+    .None
+}
+/// "": none is kept, since this device never had two.
+pub fn Home.hold(h: Home, id: str) -> str needs { std.sys.Fs, std.os.Libc } {
+    let at = h.holds() ?? { return "" }
+    if id.is_empty() { return "" }
+    try { if absent(at) { std.sys.Fs.make_dir_all(at)? }; std.sys.Fs.write("$at/$id", [])?; "$at/$id" } catch { _ => "" }
+}
+pub fn let_go(hold: str) needs { std.sys.Fs } { if !hold.is_empty() { let _ = try std.sys.Fs.remove(hold) } }
+/// `now`: the clock's seconds, as the files' times are.
+pub fn Home.held(h: Home, now: i64) -> bool needs { std.sys.Fs } {
+    let at = h.holds() ?? { return false }
+    let any = false
+    let names: Vec<str> = []
+    try { for e in std.sys.Fs.list(at)? { names.push(e.name.clone()) } } catch { _ => () }
+    for name in names {
+        let p = "$at/$name"
+        let was = try { std.sys.Fs.lstat(p)?.modified.ns / 1000000000 } catch { _ => continue }
+        // One dated ahead of now is as stale as an old one: the clock was set back since.
+        if now - was < HOLD_LIFE && was - now < 5 { any = true } else { let _ = try std.sys.Fs.remove(p) }
+    }
+    any
+}
+
 /// Only vault-owned paths move. App preferences and device identity stay at the roots.
 fn Home.roots(h: Home, name: str) -> Option<(str, str)> needs { std.sys.Fs } {
     if !h.live() || name == "homes" || name.starts_with("homes/") || name == "front" || name == ACTIVE || name == "main/active-vault" || name == "second-vault" || name.starts_with("second-vault/") || name.starts_with("main/second-vault") { return .None }
@@ -267,6 +322,8 @@ pub layer Selected(move home: Home): app.device.Disk needs { std.sys.Fs, std.os.
         let (a, g) = home.roots(name) ?? return
         provide { Two(a, g) } { app.device.Disk.alone(name) { f() } }
     }
+    fn vaults() -> Vec<app.device.Kept> { home.vaults() }
+    fn held(now: u64) -> bool { home.held(now.to_i64()) }
     fn half_made(now: u64) -> Vec<str> {
         let (a, g) = home.roots("slots") ?? return []
         provide { Two(a, g) } { app.device.Disk.half_made(now) }

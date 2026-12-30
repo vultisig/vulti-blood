@@ -6,27 +6,27 @@ namespace app.fill_ext
 pub const TICKS: i64 = 16
 
 /// One sheet.
-struct Open { sheet: app.fill.Sheet, folder: app.places.Home }
+struct Open { sheet: app.fill.Sheet, folder: app.places.Home, hold: str }
 struct SheetWork { task: app.fill.SheetTask, words: app.words.Words, folder: app.places.Home }
 
-fn known(move s: app.fill.Sheet, ready: (bool, Option<app.places.Home>)) -> u64 {
+fn known(move s: app.fill.Sheet, ready: (bool, Option<app.places.Home>, str)) -> u64 {
     let x = move s
     // Without the key or the group's folder there is nothing to look in, and the sheet says that there is no vault.
-    let (key, selected) = ready
+    let (key, selected, hold) = ready
     if !key || selected.is_none() { x.begun = true }
-    match move std.hot.try_box_new_shared<Open>(Open { sheet: move x, folder: selected.clone() ?? app.places.Home { own: "", group: "" } }) { .Ok(h) => h, .Err(lost) => { let y = lost; y.sheet.wipe(); 0 } }
+    match move std.hot.try_box_new_shared<Open>(Open { sheet: move x, folder: selected.clone() ?? app.places.Home { own: "", group: "" }, hold: hold.clone() }) { .Ok(h) => h, .Err(lost) => { let y = lost; y.sheet.wipe(); 0 } }
 }
 /// The share sheet; `address`: what was shared, or nothing.
 @export("vulti_sheet_share")
 pub fn vulti_sheet_share(address: [u8], folder: [u8], language: [u8], words: [u8]) -> u64 {
-    known(app.fill.Sheet.share(text(address), app.words.Words.read(text(language), words) ?? app.words.Words.english()), provide { SYSTEM } { (!Mac.public().is_empty(), app.places.select_home("", text(folder))) })
+    known(app.fill.Sheet.share(text(address), app.words.Words.read(text(language), words) ?? app.words.Words.english()), provide { SYSTEM } { let h = app.places.select_home("", text(folder)); let mark = provide { key_shares.Os, key_shares.System } { held(h) }; (!Mac.public().is_empty(), h, mark) })
 }
 /// iOS asks to save this login. `whole` 1: `site` is a page's address, 0: an app's domain. SECRET.
 @export("vulti_sheet_save")
 pub fn vulti_sheet_save(site: [u8], whole: i32, username: [u8], password: [u8], folder: [u8], language: [u8], words: [u8]) -> u64 {
     let p = text(password)
     defer std.text.zeroize(mut p)
-    known(app.fill.Sheet.save(text(site), whole == 1, text(username), p, app.words.Words.read(text(language), words) ?? app.words.Words.english()), provide { SYSTEM } { (!Mac.public().is_empty(), app.places.select_home("", text(folder))) })
+    known(app.fill.Sheet.save(text(site), whole == 1, text(username), p, app.words.Words.read(text(language), words) ?? app.words.Words.english()), provide { SYSTEM } { let h = app.places.select_home("", text(folder)); let mark = provide { key_shares.Os, key_shares.System } { held(h) }; (!Mac.public().is_empty(), h, mark) })
 }
 
 fn sheet_back(h: u64, move p: Open) -> i64 {
@@ -81,6 +81,8 @@ pub fn vulti_sheet_run(work: u64) -> u64 {
     let check = std.sync.Shared.new_mutex<u64>(0)
     defer std.sync.Shared.release_mutex<u64>(move check)
     let got = provide { SYSTEM } {
+        let hold = provide { key_shares.Os, key_shares.System } { held(.Some(folder.clone())) }
+        defer app.places.let_go(hold)
         let got = provide { Files(folder), Quick(check), key_shares.Os, key_shares.System } { app.fill.run_sheet(move task, words, now) }
         let under = std.sync.Shared.with_mutex<u64, u64>(check, |mut c: u64| -> u64 { c })
         if under != 0 { Mac.done(under) }
@@ -124,5 +126,5 @@ pub fn vulti_sheet_forget(n: u64) -> i64 {
 }
 @export("vulti_sheet_close")
 pub fn vulti_sheet_close(h: u64) -> i64 {
-    if std.hot.try_box_into_inner<Open>(h) is .Some(p) { let x = p; x.sheet.wipe(); HERE } else { GONE }
+    if std.hot.try_box_into_inner<Open>(h) is .Some(p) { let x = p; x.sheet.wipe(); provide { SYSTEM } { app.places.let_go(x.hold) }; HERE } else { GONE }
 }

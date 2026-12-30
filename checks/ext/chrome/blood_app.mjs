@@ -71,6 +71,12 @@ export class FakeApp {
       this.synced = t;
     }));
   }
+  /** A device with two vaults, for two.mjs. */
+  async twins(first, second) {
+    const l = (x) => ({ secret: "", digits: "6", recent: false, alone: true, ...x });
+    this.reset(first); this.synced = "twins"; this.wanted = () => "twins"; this.synced = JSON.stringify("twins");
+    if (await this.app.ask({ do: "vault", locked: true, card: null, logins: first.map(l), second: second.map(l) }) !== "done") throw new Error("the Blood app did not make the two");
+  }
   async vaultHas(what, m) { return this.away || (this.locked ?? LOCKED) ? true : (await this.app.ask({ do: what, ...m })) === "yes"; }
 
   /** What an agent does: asks for access, which the person at the app gives, and then for a sign-in check. */

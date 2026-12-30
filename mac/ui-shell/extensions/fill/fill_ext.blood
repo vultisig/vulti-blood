@@ -38,7 +38,8 @@ const HERE: i64 = 8
 const GONE: i64 = -1
 
 /// `folder`: the group's, where the app keeps what it shares.
-struct Panel { flow: app.fill.Flow, folder: app.places.Home }
+/// `hold`: while it is up the app brings no other vault forward (`FrontHolds`).
+struct Panel { flow: app.fill.Flow, folder: app.places.Home, hold: str }
 struct Work { task: app.fill.Task, words: app.words.Words, folder: app.places.Home }
 struct Ended { end: app.fill.End, coded: Option<(str, str)> }
 
@@ -132,11 +133,13 @@ pub fn vulti_fill_open(kind: i32, site: [u8], rp_id: [u8], user_name: [u8], user
     }
     let table = app.words.Words.read(text(language), words) ?? app.words.Words.english()
     let f = app.fill.Flow.open(move ask, move table)
-    let (key, selected) = provide { SYSTEM } { (Mac.public(), app.places.select_home("", text(folder))) }
+    let (key, selected, hold) = provide { SYSTEM } { let h = app.places.select_home("", text(folder)); let mark = provide { key_shares.Os, key_shares.System } { held(h) }; (Mac.public(), h, mark) }
     // Without the key or the group's folder there is nothing to look in, and the panel says that there is no vault: as the Swift, whose `quick` is nil then.
     if key.is_empty() || selected.is_none() { f.begun = true }
-    match move std.hot.try_box_new_shared<Panel>(Panel { flow: move f, folder: selected ?? app.places.Home { own: "", group: "" } }) { .Ok(h) => h, .Err(_) => 0 }
+    match move std.hot.try_box_new_shared<Panel>(Panel { flow: move f, folder: selected ?? app.places.Home { own: "", group: "" }, hold }) { .Ok(h) => h, .Err(_) => 0 }
 }
+/// "": this device never had two vaults.
+fn held(h: Option<app.places.Home>) -> str needs { std.sys.Fs, std.os.Libc, key_shares.Vc } { if h is .Some(x) { x.hold(app.ssh.uuid()) } else { "" } }
 
 /// `what`: `app.fill.TYPE` (`text` is all that stands in the field), another message, or 0: a turn, right after `open` and every 400 ms while it WAITS.
 @export("vulti_fill_tell")
@@ -188,6 +191,9 @@ pub fn vulti_fill_run(work: u64) -> u64 {
     let check = std.sync.Shared.new_mutex<u64>(0)
     defer std.sync.Shared.release_mutex<u64>(move check)
     let got = provide { SYSTEM } {
+        // One of the check's own: the panel's may be older than a hold counts.
+        let hold = provide { key_shares.Os, key_shares.System } { held(.Some(folder.clone())) }
+        defer app.places.let_go(hold)
         let got = provide { Files(folder), Quick(check), key_shares.Os, key_shares.System } { app.fill.run(move task, words, now) }
         // The check ends with the lookup it was for.
         let under = std.sync.Shared.with_mutex<u64, u64>(check, |mut c: u64| -> u64 { c })
@@ -266,7 +272,7 @@ pub fn vulti_fill_forget(n: u64) -> i64 {
 
 @export("vulti_fill_close")
 pub fn vulti_fill_close(h: u64) -> i64 {
-    if std.hot.try_box_into_inner<Panel>(h) is .Some(p) { let x = p; x.flow.wipe(); HERE } else { GONE }
+    if std.hot.try_box_into_inner<Panel>(h) is .Some(p) { let x = p; x.flow.wipe(); provide { SYSTEM } { app.places.let_go(x.hold) }; HERE } else { GONE }
 }
 
 /// Which of the app's languages the person has: `preferred` is macOS's list, best first, a line for each (`Words.pick`, Words.swift:62). Into `out`,

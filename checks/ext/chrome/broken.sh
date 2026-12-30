@@ -1,12 +1,12 @@
 #!/bin/sh
-# Copies with one thing wrong, each of which run.py must not let pass.     broken.sh <clone of vulti> <folder made by build.sh; its app is made anew at the end>
+# Copies with one thing wrong, each of which run.py must not let pass.     broken.sh <clone of vulti at v26.9> <folder made by build.sh; its app is made anew at the end> <the extension>
 set -u
 # ONLY=text: the copies with that in their name alone.
-here=$(cd "$(dirname "$0")" && pwd); v=$1; b=$(cd "$2" && pwd); bad=0; w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
+here=$(cd "$(dirname "$0")" && pwd); v=$1; b=$(cd "$2" && pwd); x=$(cd "$3" && pwd); bad=0; w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 cp -R "$b/ws/app" "$w/app"; cp "$b/chrome-app" "$w/chrome-app"
 look() { # name, sites
     case $1 in *"${ONLY:-}"*) ;; *) return ;; esac
-    if python3 "$here/run.py" "$v" "$b" --jobs 3 $2 > "$w/said" 2>&1; then echo "$1: NOT CAUGHT"; bad=1; else echo "$1: caught ($(grep -c '^  FAIL' "$w/said") failures seen)"; fi
+    if python3 "$here/run.py" "$v" "$b" --extension "$x" --jobs 3 $2 > "$w/said" 2>&1; then echo "$1: NOT CAUGHT"; bad=1; else echo "$1: caught ($(grep -c '^  FAIL' "$w/said") failures seen)"; fi
 }
 broken() { # name, sites, file, sed
     case $1 in *"${ONLY:-}"*) ;; *) return ;; esac
@@ -26,5 +26,9 @@ broken "a save is told and another password kept" "s002" screens/d_work.blood 's
 broken "a card goes without its CVV" "s166" screens/d_browser.blood 's/cvv: own_of(it, "cvv")/cvv: ""/'
 broken "what the page says of an agent's fill is not heard" "s105" screens/d_work.blood 's/d.filled(std.bytes.of_str(rotation), move r, now)/let _ = move r; let _ = now/'
 broken "a declined code is told as still asked" "s099" screens/d_browser.blood 's/"declined"/"asking"/'
+broken "a row does not say which vault it is of" "--two" screens/d_browser.blood 's/^fn put_mark(.*$/fn put_mark(mut _o: Out, _mark: str) { }/'
+broken "what is asked of the other vault's row is done in this one" "--two" screens/d_work.blood 's/if s.system.switches || (row \&\& (!mark.is_empty() || s.route.other)) {/if s.system.switches {/'
+broken "the vaults change while AutoFill asks the person" "--two" screens/d_work.blood 's/ || app.device.Disk.held(s.now) { return fail_with("busy") }/ { return fail_with("busy") }/; s/s.route.switch = !app.device.Disk.held(s.now)/s.route.switch = true/'
+# That the window waits until the answer is out is a matter of turns: blood/ui_app/tests/two_vaults_tests.blood has it, not this.
 cp "$w/chrome-app" "$b/chrome-app"
 exit $bad

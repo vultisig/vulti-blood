@@ -1,0 +1,1215 @@
+--- ref/_locales/de/messages.json
++++ out/_locales/de/messages.json
+@@ -119,6 +119,9 @@
+  "m3f4d1f45": {
+   "message": "Ausgefüllt."
+  },
++ "m0ec14d5d": {
++  "message": "Schließe zuerst ab, was in Vulti geöffnet ist"
++ },
+  "m867a6ea6": {
+   "message": "Passwort erzeugen"
+  },
+@@ -140,6 +143,9 @@
+  "mcd577cde": {
+   "message": "Passwort ausblenden"
+  },
++ "m7cd5c40e": {
++  "message": "Sperre Vulti, um den Tresor zu wechseln"
++ },
+  "me689ee73": {
+   "message": "Logins"
+  },
+@@ -251,6 +257,9 @@
+  "mf15d4eaf": {
+   "message": "Sonderzeichen"
+  },
++ "m1280d3b3": {
++  "message": "Zu deinem anderen Tresor wechseln"
++ },
+  "m2fb418c2": {
+   "message": "Das ist kein Einrichtungsschlüssel."
+  },
+@@ -296,6 +305,9 @@
+  "mc55afb5b": {
+   "message": "Für welches Login ist dieser 2FA-Code?"
+  },
++ "m5e63a4b7": {
++  "message": "Du hast den Tresor gewechselt. Rufe es erneut ab."
++ },
+  "m2c29f04d": {
+   "message": "beliebig"
+  },
+--- ref/_locales/es/messages.json
++++ out/_locales/es/messages.json
+@@ -119,6 +119,9 @@
+  "m3f4d1f45": {
+   "message": "Rellenado."
+  },
++ "m0ec14d5d": {
++  "message": "Termina primero lo que está abierto en Vulti"
++ },
+  "m867a6ea6": {
+   "message": "Generar una contraseña"
+  },
+@@ -140,6 +143,9 @@
+  "mcd577cde": {
+   "message": "Ocultar contraseña"
+  },
++ "m7cd5c40e": {
++  "message": "Bloquea Vulti para cambiar de bóveda"
++ },
+  "me689ee73": {
+   "message": "Accesos"
+  },
+@@ -251,6 +257,9 @@
+  "mf15d4eaf": {
+   "message": "Carácter especial"
+  },
++ "m1280d3b3": {
++  "message": "Cambiar a tu otra bóveda"
++ },
+  "m2fb418c2": {
+   "message": "Eso no es una clave de configuración."
+  },
+@@ -296,6 +305,9 @@
+  "mc55afb5b": {
+   "message": "¿Para qué acceso es este código 2FA?"
+  },
++ "m5e63a4b7": {
++  "message": "Has cambiado de bóveda. Vuelve a pulsar Obtener."
++ },
+  "m2c29f04d": {
+   "message": "cualquiera"
+  },
+--- ref/_locales/fr/messages.json
++++ out/_locales/fr/messages.json
+@@ -119,6 +119,9 @@
+  "m3f4d1f45": {
+   "message": "Rempli."
+  },
++ "m0ec14d5d": {
++  "message": "Terminez d’abord ce qui est ouvert dans Vulti"
++ },
+  "m867a6ea6": {
+   "message": "Générer un mot de passe"
+  },
+@@ -140,6 +143,9 @@
+  "mcd577cde": {
+   "message": "Masquer le mot de passe"
+  },
++ "m7cd5c40e": {
++  "message": "Verrouillez Vulti pour changer de coffre"
++ },
+  "me689ee73": {
+   "message": "Identifiants"
+  },
+@@ -251,6 +257,9 @@
+  "mf15d4eaf": {
+   "message": "Caractère spécial"
+  },
++ "m1280d3b3": {
++  "message": "Passer à votre autre coffre"
++ },
+  "m2fb418c2": {
+   "message": "Ce n’est pas une clé de configuration."
+  },
+@@ -296,6 +305,9 @@
+  "mc55afb5b": {
+   "message": "Pour quel identifiant est ce code 2FA ?"
+  },
++ "m5e63a4b7": {
++  "message": "Vous avez changé de coffre. Touchez de nouveau Obtenir."
++ },
+  "m2c29f04d": {
+   "message": "indifférent"
+  },
+--- ref/_locales/it/messages.json
++++ out/_locales/it/messages.json
+@@ -119,6 +119,9 @@
+  "m3f4d1f45": {
+   "message": "Compilato."
+  },
++ "m0ec14d5d": {
++  "message": "Completa prima ciò che è aperto in Vulti"
++ },
+  "m867a6ea6": {
+   "message": "Genera una password"
+  },
+@@ -140,6 +143,9 @@
+  "mcd577cde": {
+   "message": "Nascondi password"
+  },
++ "m7cd5c40e": {
++  "message": "Blocca Vulti per cambiare cassaforte"
++ },
+  "me689ee73": {
+   "message": "Accessi"
+  },
+@@ -251,6 +257,9 @@
+  "mf15d4eaf": {
+   "message": "Carattere speciale"
+  },
++ "m1280d3b3": {
++  "message": "Passa all’altra cassaforte"
++ },
+  "m2fb418c2": {
+   "message": "Non è una chiave di configurazione."
+  },
+@@ -296,6 +305,9 @@
+  "mc55afb5b": {
+   "message": "Per quale accesso è questo codice 2FA?"
+  },
++ "m5e63a4b7": {
++  "message": "Hai cambiato cassaforte. Premi di nuovo Ottieni."
++ },
+  "m2c29f04d": {
+   "message": "qualsiasi"
+  },
+--- ref/_locales/ja/messages.json
++++ out/_locales/ja/messages.json
+@@ -119,6 +119,9 @@
+  "m3f4d1f45": {
+   "message": "入力しました。"
+  },
++ "m0ec14d5d": {
++  "message": "先にVultiで開いている操作を完了してください"
++ },
+  "m867a6ea6": {
+   "message": "パスワードを生成"
+  },
+@@ -140,6 +143,9 @@
+  "mcd577cde": {
+   "message": "パスワードを隠す"
+  },
++ "m7cd5c40e": {
++  "message": "保管庫を切り替えるにはVultiをロックしてください"
++ },
+  "me689ee73": {
+   "message": "ログイン情報"
+  },
+@@ -251,6 +257,9 @@
+  "mf15d4eaf": {
+   "message": "記号"
+  },
++ "m1280d3b3": {
++  "message": "もう一方の保管庫に切り替える"
++ },
+  "m2fb418c2": {
+   "message": "セットアップキーではありません。"
+  },
+@@ -296,6 +305,9 @@
+  "mc55afb5b": {
+   "message": "この2FAコードはどのログイン情報用ですか？"
+  },
++ "m5e63a4b7": {
++  "message": "保管庫を切り替えました。もう一度「取得」を押してください。"
++ },
+  "m2c29f04d": {
+   "message": "制限なし"
+  },
+--- ref/_locales/ko/messages.json
++++ out/_locales/ko/messages.json
+@@ -119,6 +119,9 @@
+  "m3f4d1f45": {
+   "message": "채웠습니다."
+  },
++ "m0ec14d5d": {
++  "message": "먼저 Vulti에서 열려 있는 작업을 마치세요"
++ },
+  "m867a6ea6": {
+   "message": "암호 생성"
+  },
+@@ -140,6 +143,9 @@
+  "mcd577cde": {
+   "message": "암호 가리기"
+  },
++ "m7cd5c40e": {
++  "message": "보관함을 전환하려면 Vulti를 잠그세요"
++ },
+  "me689ee73": {
+   "message": "로그인 정보"
+  },
+@@ -251,6 +257,9 @@
+  "mf15d4eaf": {
+   "message": "특수 문자"
+  },
++ "m1280d3b3": {
++  "message": "다른 보관함으로 전환"
++ },
+  "m2fb418c2": {
+   "message": "설정 키가 아닙니다."
+  },
+@@ -296,6 +305,9 @@
+  "mc55afb5b": {
+   "message": "이 2FA 코드는 어느 로그인 정보용인가요?"
+  },
++ "m5e63a4b7": {
++  "message": "보관함을 전환했습니다. 가져오기를 다시 누르세요."
++ },
+  "m2c29f04d": {
+   "message": "제한 없음"
+  },
+--- ref/_locales/nl/messages.json
++++ out/_locales/nl/messages.json
+@@ -119,6 +119,9 @@
+  "m3f4d1f45": {
+   "message": "Ingevuld."
+  },
++ "m0ec14d5d": {
++  "message": "Rond eerst af wat in Vulti openstaat"
++ },
+  "m867a6ea6": {
+   "message": "Genereer een wachtwoord"
+  },
+@@ -140,6 +143,9 @@
+  "mcd577cde": {
+   "message": "Verberg wachtwoord"
+  },
++ "m7cd5c40e": {
++  "message": "Vergrendel Vulti om van kluis te wisselen"
++ },
+  "me689ee73": {
+   "message": "Logins"
+  },
+@@ -251,6 +257,9 @@
+  "mf15d4eaf": {
+   "message": "Speciaal teken"
+  },
++ "m1280d3b3": {
++  "message": "Naar je andere kluis wisselen"
++ },
+  "m2fb418c2": {
+   "message": "Dat is geen instelsleutel."
+  },
+@@ -296,6 +305,9 @@
+  "mc55afb5b": {
+   "message": "Voor welke login is deze 2FA-code?"
+  },
++ "m5e63a4b7": {
++  "message": "Je bent van kluis gewisseld. Haal opnieuw op."
++ },
+  "m2c29f04d": {
+   "message": "geen limiet"
+  },
+--- ref/_locales/pl/messages.json
++++ out/_locales/pl/messages.json
+@@ -119,6 +119,9 @@
+  "m3f4d1f45": {
+   "message": "Wypełniono."
+  },
++ "m0ec14d5d": {
++  "message": "Najpierw dokończ to, co jest otwarte w Vulti"
++ },
+  "m867a6ea6": {
+   "message": "Wygeneruj hasło"
+  },
+@@ -140,6 +143,9 @@
+  "mcd577cde": {
+   "message": "Ukryj hasło"
+  },
++ "m7cd5c40e": {
++  "message": "Zablokuj Vulti, aby zmienić sejf"
++ },
+  "me689ee73": {
+   "message": "Konta"
+  },
+@@ -251,6 +257,9 @@
+  "mf15d4eaf": {
+   "message": "Znak specjalny"
+  },
++ "m1280d3b3": {
++  "message": "Przełącz na drugi sejf"
++ },
+  "m2fb418c2": {
+   "message": "To nie jest klucz konfiguracji."
+  },
+@@ -296,6 +305,9 @@
+  "mc55afb5b": {
+   "message": "Dla którego konta jest ten kod 2FA?"
+  },
++ "m5e63a4b7": {
++  "message": "Zmieniono sejf. Pobierz ponownie."
++ },
+  "m2c29f04d": {
+   "message": "dowolna"
+  },
+--- ref/_locales/pt_BR/messages.json
++++ out/_locales/pt_BR/messages.json
+@@ -119,6 +119,9 @@
+  "m3f4d1f45": {
+   "message": "Preenchido."
+  },
++ "m0ec14d5d": {
++  "message": "Conclua primeiro o que está aberto no Vulti"
++ },
+  "m867a6ea6": {
+   "message": "Gerar uma senha"
+  },
+@@ -140,6 +143,9 @@
+  "mcd577cde": {
+   "message": "Ocultar senha"
+  },
++ "m7cd5c40e": {
++  "message": "Bloqueie o Vulti para trocar de cofre"
++ },
+  "me689ee73": {
+   "message": "Logins"
+  },
+@@ -251,6 +257,9 @@
+  "mf15d4eaf": {
+   "message": "Caractere especial"
+  },
++ "m1280d3b3": {
++  "message": "Trocar para o seu outro cofre"
++ },
+  "m2fb418c2": {
+   "message": "Isso não é uma chave de configuração."
+  },
+@@ -296,6 +305,9 @@
+  "mc55afb5b": {
+   "message": "Para qual login é este código 2FA?"
+  },
++ "m5e63a4b7": {
++  "message": "Você trocou de cofre. Pressione Obter novamente."
++ },
+  "m2c29f04d": {
+   "message": "qualquer"
+  },
+--- ref/_locales/zh_CN/messages.json
++++ out/_locales/zh_CN/messages.json
+@@ -119,6 +119,9 @@
+  "m3f4d1f45": {
+   "message": "已填充。"
+  },
++ "m0ec14d5d": {
++  "message": "请先完成 Vulti 中打开的操作"
++ },
+  "m867a6ea6": {
+   "message": "生成密码"
+  },
+@@ -140,6 +143,9 @@
+  "mcd577cde": {
+   "message": "隐藏密码"
+  },
++ "m7cd5c40e": {
++  "message": "请先锁定 Vulti 再切换保险库"
++ },
+  "me689ee73": {
+   "message": "登录信息"
+  },
+@@ -251,6 +257,9 @@
+  "mf15d4eaf": {
+   "message": "特殊字符"
+  },
++ "m1280d3b3": {
++  "message": "切换到你的另一个保险库"
++ },
+  "m2fb418c2": {
+   "message": "这不是设置密钥。"
+  },
+@@ -296,6 +305,9 @@
+  "mc55afb5b": {
+   "message": "此两步验证码用于哪个登录信息？"
+  },
++ "m5e63a4b7": {
++  "message": "你已切换保险库。请重新点按“获取”。"
++ },
+  "m2c29f04d": {
+   "message": "不限"
+  },
+--- ref/background.js
++++ out/background.js
+@@ -33,7 +33,7 @@
+ // other. Brave and Chrome read an unpacked popup from disk on every open but
+ // keep this worker until the extension reloads; the popup reloads it when
+ // the numbers differ (popup.js API).
+-const API = 13;
++const API = 14;
+ const PENDING_TTL_MS = 5 * 60 * 1000; // a captured login waiting to be saved
+ const HELD_TTL_MS = 60 * 1000; // several logins: a minute from the last pick
+ // English text the popup translates and shows (popup.js: say; scripts/i18n.py finds it here).
+@@ -94,17 +94,16 @@
+   return knownSites.get(a) !== "" && knownSites.get(a) === knownSites.get(b);
+ }
+ 
+-// Sites that hand each customer a name of their own under one domain: two
+-// names there are two owners, whether or not the public suffix list has them.
+-const SHARED_SITES = /(^|\.)(github\.io|gitlab\.io|pages\.dev|workers\.dev|vercel\.app|netlify\.app|herokuapp\.com|web\.app|firebaseapp\.com|appspot\.com|blogspot\.com|wordpress\.com|cloudfront\.net|amazonaws\.com|azurewebsites\.net|windows\.net|glitch\.me|repl\.co|replit\.app|replit\.dev|ngrok\.io|ngrok-free\.app|onrender\.com|fly\.dev|myshopify\.com)\.?$/;
+-const sharedSite = (host) => SHARED_SITES.test(String(host || ""));
+-
+-// Those of `hosts` whose frames may get what is meant for a page on `host`:
+-// the same host, or another of its site.
+-async function ownHosts(host, hosts) {
+-  const near = [...new Set(hosts)].filter((h) => typeof h === "string" && h && (h === host || (mayShareSite(h, host) && !sharedSite(h))));
+-  if (near.some((h) => h !== host)) await askSites([host, ...near]);
+-  return near.filter((h) => oneSite(h, host) === true);
++// Domains whose every host is known to have one owner. Apple's sign-in is a
++// frame of idmsa.apple.com in account.apple.com.
++const ONE_OWNER = ["apple.com"];
++
++// Whether a fill for one host may go to the other: the exact same host, or
++// two hosts of one domain above. No other two hosts are taken for one site.
++// The page functions check the frame's host and https again as they fill.
++function fillsTogether(a, b) {
++  if (!a || !b) return false;
++  return a === b || ONE_OWNER.some((d) => [a, b].every((h) => h === d || h.endsWith("." + d)));
+ }
+ 
+ // The page a login was submitted on, without its query or fragment: sent
+@@ -129,6 +128,43 @@
+   });
+ }
+ 
++// A device may hold two vaults (docs/SPEC.md 6.37). The app answers the
++// extension from the one in front only, and every row it sends (a login,
++// a found login, a card) carries "mark": which vault served it. What is
++// then asked about a row (used, code-ask, edit, add-code) echoes that
++// mark; when another vault is in front by then the app answers "gone" and
++// does nothing, and what this tab held of the row is dropped. Nothing
++// else about the vaults is kept here: no vault is ever named in a save.
++const marked = (message, mark) => (typeof mark === "string" && mark ? { ...message, mark } : message);
++// The vaults for the popup's two logos, the one in front first, from the
++// app's status; none with one vault. [{ colour, mark, active }]
++const vaultsOf = (status) => (Array.isArray(status?.homes) ? status.homes : [])
++  .filter((h) => typeof h?.mark === "string" && h.mark)
++  .map((h) => ({ colour: String(h.colour || "").slice(0, 16), mark: h.mark, active: h.active === true }))
++  .slice(0, 2);
++// What this tab holds of a vault's rows: the login last filled, a code
++// asked for it, the list being picked from.
++async function dropRows(tabId) {
++  await chrome.storage.session.remove([lastKey(tabId), askKey(tabId)]);
++  const held = await getHeld();
++  if (held && held.tabId === tabId) await setHeld(null);
++}
++// A row this tab still holds, when the app says another vault is in front
++// now: it is dropped, and nothing of it is filled or shown. True: gone.
++async function rowGone(tab, mark, status = null) {
++  if (typeof mark !== "string" || !mark) return false;
++  const front = vaultsOf(status || (await native({ type: "status" }).catch(() => null))).find((v) => v.active)?.mark;
++  if (!front || front === mark) return false;
++  if (tab) await dropRows(tab.id);
++  return true;
++}
++// A request about a row, with its mark; "gone": this tab's rows go.
++async function aboutRow(tab, message, mark) {
++  const reply = await native(marked(message, mark));
++  if (reply?.error === "gone" && tab) await dropRows(tab.id);
++  return reply;
++}
++
+ async function activeTab() {
+   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+   return tab;
+@@ -197,9 +233,12 @@
+ // The "+" on the toolbar button: a captured login waits to be saved. The
+ // browser drops a tab's badge whenever the tab loads a page, so it is put
+ // back for each page of the site while the login waits.
+-function showPendingBadge(tabId) {
+-  chrome.action.setBadgeBackgroundColor({ color: "#7d581d" });
++// In the colour of the vault in front, whose save it will be (the popup's light accents).
++const BADGE = { gold: "#7d581d", teal: "#206967", blue: "#2a5fa5", violet: "#753ec9", magenta: "#a13183", red: "#a93830", green: "#246c33", grey: "#5c5f66" }; // colours: ok
++async function showPendingBadge(tabId) {
+   chrome.action.setBadgeText({ tabId, text: "+" }).catch(() => {});
++  const front = vaultsOf(await native({ type: "status" }).catch(() => null)).find((v) => v.active);
++  chrome.action.setBadgeBackgroundColor({ tabId, color: BADGE[front?.colour] || BADGE.gold })?.catch(() => {});
+ }
+ 
+ async function clearPending(tabId) {
+@@ -444,7 +483,9 @@
+ // self-contained. A payment-card form (SPEC.md 6.24): its fields told apart
+ // by autocomplete (cc-number, cc-exp, cc-exp-month, cc-exp-year, cc-csc,
+ // cc-name), else by an unmistakable name or id (android CardFill.kt's
+-// rules). `card` null: only says whether the frame has a card number field.
++// rules), else by its label or the text drawn around it. `card` null: only
++// says whether the frame has a card number field. (content.js isCvv knows a
++// CVV by the same signs: change both.)
+ // Otherwise fills them: number, expiry (whole, or month and year, text or a
+ // list), CVV and cardholder. Never submits.
+ // `providers`: the hosts among them that are a payment provider's: there a
+@@ -511,10 +552,30 @@
+     return out;
+   };
+   const fields = deep(document, "input, select")
+-    .filter((el) => visible(el) && shown(el) && !el.disabled && !el.readOnly && el.type !== "hidden" && el.type !== "password")
++    .filter((el) => visible(el) && shown(el) && !el.disabled && !el.readOnly && el.type !== "hidden")
+     .map((el) => ({ el, kind: kindOf(el) }))
+-    .filter((f) => f.kind);
++    // Many payment pages dot the CVV out: the only password box that is a card's.
++    .filter((f) => f.kind && (f.el.type !== "password" || f.kind === "cvv"));
+   const has = fields.some((f) => f.kind === "number");
++  // A CVV or cardholder box named by nothing of its own: by the text drawn
++  // around it, up to the element that holds another box too. Only in the
++  // card number's form.
++  if (has) {
++    const form = fields.find((f) => f.kind === "number").el.form;
++    const boxes = deep(form || document, "input, select, textarea").filter((el) => el.type !== "hidden");
++    const near = (el) => {
++      let at = el;
++      while (at.parentElement && at !== form && !boxes.some((b) => b !== el && at.parentElement.contains(b))) at = at.parentElement;
++      const said = at === el ? "" : at.textContent.trim().replace(/\s+/g, " ").toLowerCase();
++      return said.length <= 80 ? said : ""; // a box's name, not a sentence that mentions a CVV
++    };
++    for (const el of boxes) {
++      if (!/^(text|tel|number|password)$/.test(el.type) || !visible(el) || !shown(el) || el.disabled || el.readOnly || fields.some((f) => f.el === el)) continue;
++      const said = near(el);
++      const kind = /\b(cvv|cvc|cvn|csc|cvv2)\b|security code/.test(said) ? "cvv" : /card ?holder|name on (the )?card/.test(said) ? "holder" : null;
++      if (kind && !fields.some((f) => f.kind === kind) && (el.type !== "password" || kind === "cvv")) fields.push({ el, kind });
++    }
++  }
+   // Expiry as two lists that say nothing of themselves ("Expiry Date" over
+   // both): in the card number's form, the list of the twelve months and
+   // the list of years.
+@@ -528,17 +589,22 @@
+   }
+   if (!card) return { cardForm: has, host: location.hostname };
+   if (!has && !(provider && fields.length)) return { filled: [] };
++  // As a person's typing is seen: the box is entered, changed and left. Pages
++  // move a label off the box, and check it, on focus and blur.
++  const tell = (el, type, bubbles) => el.dispatchEvent(new FocusEvent(type, { bubbles, composed: true }));
+   const set = (el, value) => {
+     if (el.tagName === "SELECT") {
+       const opt = [...el.options].find((o) => value.match(o));
+       if (!opt) return false;
+       el.value = opt.value;
+     } else {
++      tell(el, "focus", false); tell(el, "focusin", true);
+       const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value")?.set;
+       setter ? setter.call(el, value.text) : (el.value = value.text);
+       el.dispatchEvent(new Event("input", { bubbles: true }));
+     }
+     el.dispatchEvent(new Event("change", { bubbles: true }));
++    if (el.tagName !== "SELECT") { tell(el, "blur", false); tell(el, "focusout", true); }
+     return true;
+   };
+   const text = (t) => ({ text: t, match: (o) => o.value.trim() === t || o.text.trim() === t });
+@@ -836,6 +902,8 @@
+   }
+   if (!base) return filledPage && frameId !== null ? frameGone() : drop();
+   if (filledPage && base.doc !== filledPage.doc) return other(base, filledPage.alerts);
++  // A form gone by now was sent, and the page may show its answer already: what is new is new since the fill.
++  const before = filledPage?.password && !base.password ? filledPage : base;
+   let gone = 0, missed = 0;
+   for (let i = 0; i < 80; i++) {
+     await sleep(700);
+@@ -852,7 +920,7 @@
+       // In a frame, the page around it may say it instead.
+       const out = frameId === null ? null : await around();
+       if (out && outside?.doc === out.doc && (out.marks > outside.marks || (out.alerts > 0 && out.alerts !== outside.alerts))) return went(out, outside);
+-      return went(p, base);
++      return went(p, before);
+     }
+     gone = 0;
+     if (p.error > base.error || (p.alerts > 0 && p.alerts !== base.alerts)) return say(false, true, false);
+@@ -862,7 +930,7 @@
+ 
+ // `doc`: the document that asked (the page as loaded; a frame's own).
+ // `frameId`: the one frame to fill, when it is on another host of the tab's
+-// site: `url` is then the frame's, and the tab must still be on that site.
++// owner (fillsTogether): `url` is then the frame's, and the tab must still be there.
+ async function agentCheck(tab, url, doc = "", frameId = null) {
+   const host = hostOf(url);
+   if (!host || Date.now() < agentQuietUntil) return;
+@@ -877,19 +945,19 @@
+   let filled = { username: false, current_password: false, new_password_fields: 0, code: false };
+   // Why nothing went in, for the report: the tab left the site; the form
+   // makes an account; no box to type in (perhaps in a frame of another
+-  // site); or a box that would not keep the value.
++  // host); or a box that would not keep the value.
+   let reason = "page_moved";
+-  const why = async (x) => (x.moved ? "page_moved" : x.signUp ? "sign_up_form" : x.found ? "box_refused"
+-    : (await ownHosts(host, x.frames || [])).length < new Set(x.frames || []).size ? "other_site_frame" : "no_fields");
++  const why = (x) => (x.moved ? "page_moved" : x.signUp ? "sign_up_form" : x.found ? "box_refused"
++    : (x.frames || []).some((h) => !fillsTogether(h, host)) ? "other_site_frame" : "no_fields");
+   const one = frameId !== null;
+   const inFrame = (func, args) => chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [frameId] }, func, args }).then(([r]) => r?.result || {}).catch(() => ({}));
+-  if (one ? (await ownHosts(hostOf(now.url), [host])).length > 0 : hostOf(now.url) === host) {
++  if (one ? fillsTogether(hostOf(now.url), host) : hostOf(now.url) === host) {
+     if (f.form === "login") {
+       // The top frame, else the site's own frames (fillFrames); never sent.
+       const again = !!doc && agentUsers.get(tab.id) === doc;
+       const args = [host, f.username || "", f.current || "", f.code || "", false, false, again, true];
+       const x = (one ? await inFrame(fillInPage, args) : await fillFrames(tab, args)) || {};
+-      reason = await why(x);
++      reason = why(x);
+       if (!x.moved && !x.signUp) filled = { ...filled, username: !!x.filledUser, current_password: !!x.filledPassword, code: !!x.filledCode };
+       if (x.filledUser && !x.filledPassword && doc) agentUsers.set(tab.id, doc);
+     } else {
+@@ -900,7 +968,7 @@
+         const inFrames = (await run({ tabId: tab.id, allFrames: true }).catch(() => [])).map((y) => y?.result).filter((y) => y && !y.moved);
+         x = inFrames.find((y) => y.newFields) || inFrames.find((y) => y.current) || x;
+       }
+-      reason = await why(x);
++      reason = why(x);
+       if (!x.moved) filled = { ...filled, current_password: !!x.current, new_password_fields: x.newFields || 0 };
+     }
+     agentTabs.set(tab.id, Date.now());
+@@ -997,7 +1065,10 @@
+   else stepWatch.delete(tab.id);
+   // The popup opens on this login's card while the tab stays on the site.
+   await chrome.storage.session.set({ [lastKey(tab.id)]: {
+-    host, username: credential.username, hasCode: !!credential.totp || credential.codeElsewhere === true || credential.ownerCode === true,
++    // The vault that served it: what is asked about this login later says so.
++    ...marked({}, credential.mark),
++    host, at: Date.now(), nothing: !(result.result?.filledUser || result.result?.filledPassword || result.result?.filledCode),
++    username: credential.username, hasCode: !!credential.totp || credential.codeElsewhere === true || credential.ownerCode === true,
+     ownerCode: credential.ownerCode === true,
+     // The code waits on another device: the popup says so when opened again, and gets it here if the vault unlocks.
+     elsewhere: !credential.totp && credential.codeElsewhere === true } });
+@@ -1007,7 +1078,7 @@
+   // send the code back and names the ask ("codeId"), and the code is
+   // filled into this page when it comes (docs/SPEC.md 6.23).
+   const elsewhere = !credential.totp && credential.codeElsewhere === true;
+-  const used = native({ type: "used", host, username: credential.username }).catch(() => null);
++  const used = aboutRow(tab, { type: "used", host, username: credential.username }, credential.mark).catch(() => null);
+   let codeAsked = false;
+   if (elsewhere) {
+     const reply = await used;
+@@ -1022,6 +1093,7 @@
+   return {
+     ok: true, filledUser: false, filledPassword: false, filledCode: false, ...result?.result,
+     username: credential.username, password: credential.password, totp: credential.totp || null,
++    ...marked({}, credential.mark),
+     codeElsewhere: elsewhere,
+     // Asked of the other devices: Send code there fills it here.
+     codeAsked,
+@@ -1031,8 +1103,8 @@
+ }
+ 
+ // fillInPage into the tab's top frame; when that found nothing to fill,
+-// into its frames (a sign-in form in a frame of the same site). Each frame
+-// checks its own host against the login's: a frame from another site (an
++// into its frames (a sign-in form in a frame of the same host). Each frame
++// checks its own host against the login's: a frame from another host (an
+ // SSO widget, an ad) is never filled with this site's login.
+ async function fillFrames(tab, args) {
+   const [top] = await chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [0] }, func: fillInPage, args });
+@@ -1043,14 +1115,13 @@
+     runs = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: fillInPage, args });
+   } catch {}
+   let done = runs.map((x) => x?.result).filter((x) => x && !x.moved && (x.filledUser || x.filledPassword || x.filledCode));
+-  // Still nothing: a frame the page shows from another host of its own site
++  // Still nothing: a frame the page shows from another host of the same owner
+   // (idmsa.apple.com in appstoreconnect.apple.com), filled as that host.
+-  // Not an agent's fill (it asks by the frame's own host), and never a
+-  // host where each name is another owner's (a.github.io, b.github.io).
++  // Not an agent's fill (it asks by the frame's own host).
+   if (!done.length && !args[7]) {
+     const host = args[0];
+     const shown = (await inFrames(tab, shownFrames, [[host]])).flat();
+-    const near = (await ownHosts(host, shown)).filter((h) => h !== host);
++    const near = [...new Set(shown.filter((h) => typeof h === "string" && h !== host && fillsTogether(h, host)))];
+     for (const h of near.slice(0, 3)) {
+       let more = [];
+       try {
+@@ -1142,16 +1213,16 @@
+ 
+ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+   (async () => {
+-    // From the content script: the page, or a frame of the tab's own site,
++    // From the content script: the page, or a frame of the tab's own host,
+     // shows sign-in fields.
+     if (msg.type === "agent-check" && sender.tab) {
+       const doc = sender.documentId || `${sender.frameId}:${sender.url}`;
+       const frame = hostOf(sender.url), top = tabHost(sender.tab);
+       if (ownFrame(sender)) await agentCheck(sender.tab, sender.frameId === 0 ? sender.url : sender.tab.url || sender.url, doc);
+-      // A frame on another host of the tab's site (idmsa.apple.com in
++      // A frame on another host of the tab's owner (idmsa.apple.com in
+       // account.apple.com): asked for by its own host, which the app checks
+       // against the login as it would a page's, and only that frame is filled.
+-      else if (frame && top && (await ownHosts(top, [frame])).length) await agentCheck(sender.tab, sender.url, doc, sender.frameId);
++      else if (fillsTogether(frame, top)) await agentCheck(sender.tab, sender.url, doc, sender.frameId);
+       return;
+     }
+     // From the content script: an identifier-first sign-in's first step was
+@@ -1216,8 +1287,10 @@
+       const pending = host ? await getPending(tab.id, host) : null;
+       // Offered in the popup now: kept long enough to press Save.
+       if (pending) await chrome.storage.session.set({ [pendingKey(tab.id)]: { ...pending, shown: Date.now() } });
+-      const last = host ? (await chrome.storage.session.get(lastKey(tab.id)))[lastKey(tab.id)] : null;
+       const status = await native({ type: "status" });
++      // The login last filled here was another vault's than the one in front now: not shown again.
++      const was = host ? (await chrome.storage.session.get(lastKey(tab.id)))[lastKey(tab.id)] : null;
++      const last = was && (await rowGone(tab, was.mark, status)) ? null : was;
+       const asked = (await chrome.storage.session.get(askKey(tab.id)))[askKey(tab.id)];
+       return {
+         // A code asked of another device for this tab, still open or just come: the popup follows it,
+@@ -1229,11 +1302,14 @@
+         // Why the app did not answer, as the browser or the helper put it: shown small under the notice.
+         ...(status.ok ? {} : { appError: String(status.error || "").slice(0, 200) }),
+         ...(typeof status.locked === "boolean" ? { locked: status.locked } : {}),
++        // Two vaults on this device, the one in front first: the popup's two logos.
++        ...(status.ok && vaultsOf(status).length === 2 ? { vaults: vaultsOf(status) } : {}),
+         pending: pending && { username: pending.username },
+         // The login last filled in this tab, while it is still on that site.
+         // hasCode: it has a 2FA code (Get 2FA code), or not (Save 2FA code there).
+         // ownerCode: a shared login whose code its owner keeps (Ask owner for code, docs/SPEC.md 6.30).
+-        last: last && (await sameSite(last.host, host)) === true ? { username: last.username, hasCode: last.hasCode === true, ownerCode: last.ownerCode === true, elsewhere: last.elsewhere === true } : null,
++        // nothing: the shortcut just found no box to fill: the popup it opens says so.
++        last: last && (await sameSite(last.host, host)) === true ? { username: last.username, hasCode: last.hasCode === true, ownerCode: last.ownerCode === true, elsewhere: last.elsewhere === true, nothing: last.nothing === true && Date.now() - (last.at || 0) < 5000, ...marked({}, last.mark) } : null,
+         // The page has a card form: the popup offers Fill card.
+         ...(await cardState(tab, host)),
+       };
+@@ -1277,7 +1353,20 @@
+     // The open popup asks each second or two: whether the vault is locked (the apps tell; an older one does not).
+     if (msg.type === "locked?") {
+       const status = await native({ type: "status" }).catch(() => null);
+-      return { ok: true, ...(typeof status?.locked === "boolean" ? { locked: status.locked } : {}) };
++      // `front`: the mark of the vault in front, with two; the popup starts again when it is another.
++      const front = vaultsOf(status).find((v) => v.active)?.mark;
++      return { ok: true, ...(typeof status?.locked === "boolean" ? { locked: status.locked } : {}), ...(front ? { front } : {}) };
++    }
++    // A press on the other vault's logo: the app brings that vault to the
++    // front, only while none is open ("open"). What this tab held was the
++    // other vault's.
++    if (msg.type === "front") {
++      const mark = String(msg.mark || "");
++      if (!mark) return { ok: false, error: "gone" };
++      // (Both names of the request's kind: the apps read either.)
++      const reply = await native({ type: "front", t: "front", mark });
++      if (reply?.ok || reply?.error === "gone") { if (tab) await dropRows(tab.id); }
++      return reply?.ok ? { ok: true, vaults: vaultsOf(reply) } : reply;
+     }
+     if (msg.type === "code-again") {
+       const found = await query(tab);
+@@ -1312,6 +1401,8 @@
+         await setHeld(null);
+         return { ok: false, error: shown("That took too long. Press Get again.") };
+       }
++      // Picked from a list another vault served, and that vault is no longer in front: nothing of it is filled.
++      if (await rowGone(tab, credential.mark)) return { ok: false, error: "gone" };
+       await setHeld({ ...mine, used: Date.now() });
+       // The code's seconds count from the lookup.
+       const left = credential.totp ? credential.totp.remaining - Math.floor((Date.now() - mine.at) / 1000) : 0;
+@@ -1332,7 +1423,7 @@
+       const host = tabHost(tab);
+       if (!host) return noHost(tab);
+       const username = String(msg.username || "");
+-      const reply = await native({ type: "code-ask", host, username });
++      const reply = await aboutRow(tab, { type: "code-ask", host, username }, msg.mark);
+       if (reply.ok) await chrome.storage.session.set({ [askKey(tab.id)]: { id: reply.id, host, username, at: Date.now(), filled: false } });
+       return reply;
+     }
+@@ -1349,6 +1440,9 @@
+         return { ok: true, state: "none" };
+       }
+       const reply = await native({ type: "code-ask-status", id: ask.id });
++      // "gone": the ask was the other vault's. Said once: the ask is dropped here, so the popup,
++      // which starts again on hearing it, is not told the same on every start.
++      if (reply.error === "gone") await chrome.storage.session.remove(askKey(tab.id));
+       if (!reply.ok) return reply;
+       // This device's own ask: the worker fills it (awaitOwnCode); the popup only shows where it stands.
+       if (ask.own) {
+@@ -1388,7 +1482,7 @@
+       // the new site in its answer; an older app leaves the site as it was.
+       const newSite = String(msg.newSite || "").trim();
+       if (newSite) request.new_host = newSite;
+-      const reply = await native(request);
++      const reply = await aboutRow(tab, request, msg.mark);
+       if (reply.ok && newSite) reply.siteChanged = typeof reply.site === "string" && reply.site !== "";
+       // What changed, onto the page too: a new password into a change-password
+       // or sign-up form, and a new username into the box that holds the old one.
+@@ -1410,13 +1504,15 @@
+       if (!host) return noHost(tab);
+       const username = String(msg.username || ""), password = String(msg.password || ""), site = String(msg.site || "");
+       if (!site || !password) return { ok: false, error: shown("Nothing to fill") };
++      // Another vault is in front since the search found it: it is not filled from here any more.
++      if (await rowGone(tab, msg.mark)) return { ok: false, error: "gone" };
+       // Filled and sent, as Get does: the press is the user's sign-in.
+       const result = { result: await fillFrames(tab, [host, username, password, "", false, true]) };
+       if (result?.result?.moved) return { ok: false, error: shown("The page changed; nothing was filled") };
+       if (result?.result?.filledPassword) await noteFilled(tab.id, host, password);
+       const filled = result?.result?.filledUser === true || result?.result?.filledPassword === true;
+       // Only a login that went into the page gains the site.
+-      const used = await native({ type: "used", host: site, username, ...(filled ? { on: host } : {}) }).catch(() => null);
++      const used = await aboutRow(tab, { type: "used", host: site, username, ...(filled ? { on: host } : {}) }, msg.mark).catch(() => null);
+       return { ok: true, filledUser: false, filledPassword: false, ...result?.result, host, added: used?.added === true };
+     }
+     // Fill, on the page of a login the popup just got: what the page shows
+@@ -1428,6 +1524,7 @@
+       const last = (await chrome.storage.session.get(lastKey(tab.id)))[lastKey(tab.id)];
+       const username = String(msg.username || ""), password = String(msg.password || "");
+       if (!last || last.host !== host || last.username !== username || !password) return { ok: false, error: shown("Press Get again.") };
++      if (await rowGone(tab, last.mark)) return { ok: false, error: "gone" };
+       stepWatch.delete(tab.id);
+       const r = await fillFrames(tab, [host, username, password, String(msg.code || ""), false, true, true]);
+       if (r?.moved) return { ok: false, error: shown("The page changed; nothing was filled") };
+@@ -1474,7 +1571,7 @@
+       if (!host) return noHost(tab);
+       const text = String(msg.text || "");
+       const images = text ? [] : await pageCodes(tab);
+-      const reply = await native({ type: "add-code", host, username: String(msg.username || ""), images, text });
++      const reply = await aboutRow(tab, { type: "add-code", host, username: String(msg.username || ""), images, text }, msg.mark);
+       // Saved in the open vault: the app gives its code now. Into the page's
+       // code box when its setup asks for one (this page's own login only);
+       // not sent: the user confirms the setup.
+@@ -1551,14 +1648,13 @@
+   return out;
+ }
+ 
+-// The hosts a card may go to in this tab: its own, those of its frames on
+-// the same site (payments.shop.com in a page of www.shop.com), and those
+-// of a known payment provider's frames that the site's own pages show.
+-// Never any other frame of another site.
++// The hosts a card may go to in this tab: its own, those of its frames that
++// fill with it (fillsTogether), and those of a known payment provider's
++// frames that the site's own pages show. Never any other host's frame.
+ // { hosts, providers: { host: name } }
+ async function cardHosts(tab, host) {
+   const all = await inFrames(tab, () => location.hostname, []);
+-  const own = await ownHosts(host, [host, ...all]);
++  const own = [...new Set([host, ...all.filter((h) => typeof h === "string" && fillsTogether(h, host))])];
+   const providers = {};
+   for (const h of (await inFrames(tab, shownFrames, [own])).flat()) {
+     if (typeof h === "string" && cardProvider(h) && !own.includes(h)) providers[h] = cardProvider(h);
+@@ -1644,7 +1740,9 @@
+   tab = tab || (await activeTab());
+   const found = await query(tab);
+   if (found.ok && found.credentials.length === 1) {
+-    await fill(tab, found.host, found.credentials[0]);
++    const r = await fill(tab, found.host, found.credentials[0]);
++    // Nothing went in: the popup opens and says so.
++    if (r.ok && !r.filledUser && !r.filledPassword && !r.filledCode) chrome.action.openPopup?.().catch(() => {});
+   } else {
+     // None, several, or an error: let the popup show it.
+     chrome.action.openPopup?.().catch(() => {});
+--- ref/content.js
++++ out/content.js
+@@ -28,8 +28,33 @@
+   const TEXTISH = 'input[type="text"], input[type="email"], input[type="tel"], input:not([type])';
+   let lastSent = "";
+ 
++  // A password box that is a card's CVV, typed or filled: never a login's
++  // password. The signs are those of background.js cardInPage (keep the two
++  // the same). A CVV's own names say it anywhere (a page that asks for a
++  // saved card's CVV alone); "security code" and the like, which a sign-in
++  // may also use, and the text around the box only beside a card number box.
++  const wordsOf = (el) => `${[...(el.labels || [])].map((l) => l.textContent).join(" ")} ${el.getAttribute("aria-label") || ""} ${el.placeholder || ""} ${el.title || ""}`.toLowerCase();
++  const nameOf = (el) => `${el.name || ""} ${el.id || ""}`.toLowerCase();
++  const tokens = (el) => (el.getAttribute("autocomplete") || "").toLowerCase().split(/\s+/);
++  const isCardNumber = (el) => tokens(el).includes("cc-number") || /card.?num|cc.?num|ccnumber|cardno/.test(nameOf(el)) ||
++    /(credit |debit )?card (number|no\b)/.test(wordsOf(el));
++  function isCvv(el) {
++    if (tokens(el).includes("cc-csc") || /(^|[^a-z])(cvv|cvc|cvn|cvv2)([^a-z]|$)/.test(nameOf(el)) || /\b(cvv|cvc|cvn|cvv2)\b/.test(wordsOf(el))) return true;
++    const number = deep(document, "input").find((i) => i !== el && i.type !== "hidden" && i.type !== "password" && isCardNumber(i));
++    if (!number) return false;
++    if (/(^|[^a-z])(csc|cid)([^a-z]|$)|card.?(security|verification)|card.?code|security.?code/.test(nameOf(el)) ||
++      /\bcsc\b|security code|verification (number|code|value)/.test(wordsOf(el))) return true;
++    const form = number.form;
++    const boxes = deep(form || document, "input, select, textarea").filter((i) => i.type !== "hidden");
++    if (!boxes.includes(el)) return false;
++    let at = el;
++    while (at.parentElement && at !== form && !boxes.some((i) => i !== el && at.parentElement.contains(i))) at = at.parentElement;
++    const said = at === el ? "" : at.textContent.trim().replace(/\s+/g, " ").toLowerCase();
++    return said.length <= 80 && /\b(cvv|cvc|cvn|csc|cvv2)\b|security code/.test(said);
++  }
++
+   function capture(scope) {
+-    const passwords = deep(scope, 'input[type="password"]').filter((p) => p.value);
++    const passwords = deep(scope, 'input[type="password"]').filter((p) => p.value && !isCvv(p));
+     if (passwords.length === 0) return null;
+     // Sign-up and change-password forms: prefer the new password.
+     const pw =
+@@ -47,6 +72,8 @@
+   let lastIdentifier = "";
+   function identifier(scope) {
+     if (deep(document, 'input[type="password"]').length) return;
++    // A card form is no sign-in: its number, in a "tel" box on many pages, is nobody's username.
++    if (deep(scope, "input").some((i) => i.type !== "hidden" && (isCardNumber(i) || isCvv(i)))) return;
+     const hint = (c) => `${c.name} ${c.id} ${c.placeholder} ${c.getAttribute("aria-label") || ""}`;
+     const user = deep(scope, TEXTISH).find((c) => c.value.trim() &&
+       (/username|email|tel/.test(c.autocomplete) || c.type === "email" || c.type === "tel" || /user|email|login|phone|mobile|account/i.test(hint(c))));
+--- ref/manifest.json
++++ out/manifest.json
+@@ -2,7 +2,7 @@
+   "manifest_version": 3,
+   "name": "Vulti",
+   "default_locale": "en",
+-  "version": "26.6",
++  "version": "26.9",
+   "description": "__MSG_description__",
+   "icons": {
+     "16": "icons/icon-16.png",
+--- ref/popup.html
++++ out/popup.html
+@@ -20,6 +20,48 @@
+           --error: #f97758;
+         }
+       }
++      /* The vault colours (docs/SPEC.md 6.37): a device with two vaults gives
++         each one of these eight, with the apps' own numbers (HomeTones in
++         Homes.kt; scripts/colours.py checks they match). Each has an accent and the
++         text on it, and on the body the paper, text, cards and lines tinted with it.
++         Any other name is gold. */
++      /* vault colours: scripts/colours.py write */
++      [data-vault] { --vault: #7d581d; --on-vault: #fff8f2; }
++      [data-vault="teal"] { --vault: #206967; --on-vault: #e9fdfd; }
++      body[data-vault="teal"] { --bg: #eafdfd; --fg: #253535; --muted: #4e6362; --card: #d2f5f4; --line: #c0e1e0; --field: #ffffff; }
++      [data-vault="blue"] { --vault: #2a5fa5; --on-vault: #f6faff; }
++      body[data-vault="blue"] { --bg: #f6faff; --fg: #2a3340; --muted: #55606f; --card: #e6effb; --line: #d1dbe9; --field: #ffffff; }
++      [data-vault="violet"] { --vault: #753ec9; --on-vault: #fbf8ff; }
++      body[data-vault="violet"] { --bg: #fbf8ff; --fg: #372e45; --muted: #655a75; --card: #f2ecfb; --line: #dfd7ea; --field: #ffffff; }
++      [data-vault="magenta"] { --vault: #a13183; --on-vault: #fef7fc; }
++      body[data-vault="magenta"] { --bg: #fef7fc; --fg: #402c3b; --muted: #705869; --card: #fae9f6; --line: #e9d5e4; --field: #ffffff; }
++      [data-vault="red"] { --vault: #a93830; --on-vault: #fff8f7; }
++      body[data-vault="red"] { --bg: #fff8f7; --fg: #422d2c; --muted: #715958; --card: #fbebe9; --line: #ead6d5; --field: #ffffff; }
++      [data-vault="green"] { --vault: #246c33; --on-vault: #eefdf1; }
++      body[data-vault="green"] { --bg: #eefdf1; --fg: #263629; --muted: #506454; --card: #d9f5df; --line: #c6e2cb; --field: #ffffff; }
++      [data-vault="grey"] { --vault: #5c5f66; --on-vault: #f9f9fa; }
++      body[data-vault="grey"] { --bg: #f9f9fa; --fg: #323234; --muted: #5e5f60; --card: #edeeef; --line: #dadadc; --field: #ffffff; }
++      @media (prefers-color-scheme: dark) {
++        [data-vault] { --vault: #e9c088; --on-vault: #563b0f; }
++        [data-vault="teal"] { --vault: #69d8d4; --on-vault: #124846; }
++        body[data-vault="teal"] { --bg: #080f0f; --fg: #c8edeb; --muted: #95b0b0; --card: #101b1b; --line: #182626; --field: #0c1515; }
++        [data-vault="blue"] { --vault: #adc9ee; --on-vault: #174075; }
++        body[data-vault="blue"] { --bg: #0a0e14; --fg: #dbe7f5; --muted: #a0acbc; --card: #131a23; --line: #1c242f; --field: #0e141b; }
++        [data-vault="violet"] { --vault: #d2bef0; --on-vault: #512297; }
++        body[data-vault="violet"] { --bg: #110c18; --fg: #eae2f6; --muted: #b1a7bf; --card: #1d1628; --line: #282034; --field: #171120; }
++        [data-vault="magenta"] { --vault: #ecb7de; --on-vault: #711d5b; }
++        body[data-vault="magenta"] { --bg: #150b12; --fg: #f4e0ef; --muted: #bca4b6; --card: #24141f; --line: #301e2b; --field: #1c0f18; }
++        [data-vault="red"] { --vault: #eebab7; --on-vault: #78211b; }
++        body[data-vault="red"] { --bg: #160b0a; --fg: #f5e1df; --muted: #bda6a4; --card: #241514; --line: #311f1e; --field: #1d100f; }
++        [data-vault="green"] { --vault: #80da92; --on-vault: #154a1f; }
++        body[data-vault="green"] { --bg: #08100a; --fg: #ceedd4; --muted: #98b19d; --card: #101c13; --line: #19271c; --field: #0c160e; }
++        [data-vault="grey"] { --vault: #c5c7cb; --on-vault: #3e4045; }
++        body[data-vault="grey"] { --bg: #0e0e0e; --fg: #e5e5e7; --muted: #aaabad; --card: #19191a; --line: #232324; --field: #131314; }
++      }
++      /* end of vault colours */
++      /* Two vaults: the whole popup wears the colour of the one in front where it was gold. */
++      body[data-vault] { --gold: var(--vault); --on-gold: var(--on-vault);
++        --tonal: color-mix(in srgb, var(--vault) 20%, var(--bg)); --on-tonal: var(--fg); }
+       * { box-sizing: border-box; }
+       body { margin: 0; width: 320px; background: var(--bg); color: var(--fg);
+              font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+@@ -29,6 +71,15 @@
+       header { display: flex; align-items: center; gap: 8px; padding: 14px 16px 10px; }
+       header img { width: 22px; height: 22px; }
+       header b { font-size: 15px; font-weight: 600; }
++      /* Two vaults: their logos in place of the icon, as on the apps' locked home. The one in front
++         large, in its colour; the other small beside it, a button that brings it to the front. */
++      #vaults { display: flex; align-items: flex-end; gap: 2px; }
++      #vaults svg { fill: var(--vault); stroke: none; }
++      #vaults > svg { width: 24px; height: 24px; }
++      #vaults button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 50%; background: none; }
++      #vaults button svg { width: 15px; height: 15px; }
++      #vaults button:not(:disabled):hover { background: var(--card); }
++      #vaults button:focus-visible { outline: 2px solid var(--vault); outline-offset: 1px; }
+       #host { margin-left: auto; max-width: 190px; padding: 3px 10px; border-radius: 999px;
+               background: var(--card); color: var(--muted); font-size: 12px;
+               overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@@ -161,7 +212,7 @@
+     </style>
+   </head>
+   <body>
+-    <header><img src="icons/icon-32.png" alt="" /><b>Vulti</b><span id="host" hidden></span></header>
++    <header><img id="mark" src="icons/icon-32.png" alt="" /><span id="vaults" hidden></span><b>Vulti</b><span id="host" hidden></span></header>
+ 
+     <main id="home">
+       <p class="status error" id="notice" hidden></p>
+--- ref/popup.js
++++ out/popup.js
+@@ -1,10 +1,66 @@
+ // The toolbar popup: Get (fill this page from Vulti) and Add (save a login
+ // for this site), the same words as the apps (APP-UI.md: Get, Add).
+ const $ = (id) => document.getElementById(id);
++// "gone": what was asked about belongs to a vault that is no longer the
++// one in front (docs/SPEC.md 6.37). Nothing was done. The popup drops
++// what it shows and starts again, on the vault in front now.
++const NOTE_KEY = "note";
++function startAgain(note = "") {
++  try { if (note) sessionStorage.setItem(NOTE_KEY, note); } catch (e) { /* no note then */ }
++  location.reload();
++  // Never answered: the page is going.
++  return new Promise(() => {});
++}
+ // Every message names the site this popup shows: a page that moves to another
+ // one meanwhile gets nothing meant for it (background.js, "on").
+ let shownHost = null;
+-const send = (msg) => chrome.runtime.sendMessage({ ...msg, on: shownHost });
++const send = async (msg) => {
++  const reply = await chrome.runtime.sendMessage({ ...msg, on: shownHost });
++  if (reply?.error === "gone") return startAgain(tr("You switched vaults. Press Get again."));
++  return reply;
++};
++
++// Two vaults on this device: their logos at the top, the one in front
++// large and in its colour, the other small beside it. A press on the
++// other brings it to the front, while Vulti is locked. The popup wears
++// the colour of the one in front. The colours' values are in popup.html;
++// a name this build does not know is drawn as gold.
++const VAULT_COLOURS = ["gold", "teal", "blue", "violet", "magenta", "red", "green", "grey"];
++const vaultColour = (name) => (VAULT_COLOURS.includes(name) ? name : "gold");
++// The mark of the vault the popup shows: what it asks about a row goes with the row's own, else with this.
++let shownMark = "";
++const markOf = (row) => (typeof row?.mark === "string" && row.mark ? row.mark : shownMark) || undefined;
++// The shield with its keyhole (the apps' mark), filled in the vault's colour.
++function vaultLogo(colour) {
++  const name = colour[0].toUpperCase() + colour.slice(1);
++  return `<svg data-vault="${colour}" viewBox="0 0 100 100" role="img" aria-label="${name} vault"><title>${name} vault</title>` +
++    '<path fill-rule="evenodd" d="M50 10L84 22V46C84 68 70 84 50 92C30 84 16 68 16 46V22ZM45.58 54.67A8 8 0 1 1 54.42 54.67L56.5 68H43.5Z"/></svg>';
++}
++function showVaults(vaults) {
++  const two = Array.isArray(vaults) && vaults.length === 2;
++  $("vaults").hidden = !two;
++  $("mark").hidden = two;
++  if (!two) { delete document.body.dataset.vault; shownMark = ""; return; }
++  const front = vaults.find((v) => v.active) || vaults[0];
++  const other = vaults.find((v) => v !== front);
++  shownMark = front.mark;
++  document.body.dataset.vault = vaultColour(front.colour);
++  const b = document.createElement("button");
++  b.id = "other-vault";
++  b.innerHTML = vaultLogo(vaultColour(other.colour));
++  b.title = tr("Switch to your other vault");
++  b.addEventListener("click", async () => {
++    b.disabled = true;
++    const reply = await send({ type: "front", mark: other.mark });
++    b.disabled = false;
++    if (reply?.ok) return startAgain();
++    // "busy": something of the vault in front is still up in the app (a check, a setup): nothing changed.
++    notice(reply?.error === "open" ? tr("Lock Vulti to switch vaults")
++      : reply?.error === "busy" ? tr("Finish what is open in Vulti first") : reply?.error || tr("Failed"));
++  });
++  $("vaults").innerHTML = vaultLogo(vaultColour(front.colour));
++  $("vaults").append(b);
++}
+ 
+ // The browser's language (i18n/README.md). The English text is the key: its
+ // hash names the message in _locales, and it shows when there is none.
+@@ -67,7 +123,7 @@
+ 
+ // background.js API: a worker started before the files changed answers with
+ // another number (or none), so the extension reloads and starts the new one.
+-const API = 13;
++const API = 14;
+ 
+ async function init() {
+   const state = await send({ type: "state" });
+@@ -95,6 +151,13 @@
+     $("actions").hidden = true;
+     return;
+   }
++  showVaults(state.vaults);
++  // Why the popup started again (the vault in front changed under it).
++  try {
++    const note = sessionStorage.getItem(NOTE_KEY);
++    sessionStorage.removeItem(NOTE_KEY);
++    if (note) show($("status"), note);
++  } catch (e) { /* none */ }
+   // The search field works on any page: it never fills one.
+   $("search-box").hidden = false;
+   if (!state.host) {
+@@ -117,6 +180,12 @@
+   if (state.last) {
+     fromList = false;
+     openAccountPage(state.last.username, -1, state.last.hasCode, state.last.ownerCode === true);
++    if (current && state.last.mark) current.mark = state.last.mark;
++    if (state.last.nothing) {
++      $("account-filled").textContent = tr("Nothing to fill on this page");
++      $("account-filled").classList.add("none");
++      $("account-filled").hidden = false;
++    }
+     // Its code waits on another device; already unlocked here by now: this device gives it.
+     if (state.last.elsewhere) { showCodeElsewhere(); codeButtons(); if (state.locked === false) unlocked(); }
+     // An ask still waiting (or just answered) for this tab: carry on with it.
+@@ -204,7 +273,7 @@
+   askOwn = false;
+   hideCode();
+   busy(true, $("ask-code"));
+-  const reply = await send({ type: "code-ask", username: current?.username || "" });
++  const reply = await send({ type: "code-ask", username: current?.username || "", mark: markOf(current) });
+   busy(false, $("ask-code"));
+   if (!reply.ok) { askStatus(say(reply.error), true); return; }
+   asking = true;
+@@ -223,6 +292,8 @@
+   if (typeof was !== "boolean") return;
+   lockTimer = setInterval(async () => {
+     const reply = await send({ type: "locked?" }).catch(() => null);
++    // Another vault came to the front in the app: everything here was the other one's.
++    if (shownMark && typeof reply?.front === "string" && reply.front !== shownMark) return startAgain();
+     if (typeof reply?.locked !== "boolean" || reply.locked === was) return;
+     was = reply.locked;
+     if (!was) unlocked();
+@@ -390,7 +461,7 @@
+   $("d-pass-copy").onclick = () => copy(reply.password, $("d-pass-copy"));
+   $("details").hidden = false;
+   $("account-edit").hidden = false;
+-  $("account-edit").onclick = () => openEdit(reply.username || "", reply.password);
++  $("account-edit").onclick = () => openEdit(reply.username || "", reply.password, "", reply.mark);
+   // The login is here now: the button under it fills the page again (the
+   // next step of a sign-in), with no new Get.
+   held = typeof reply.password === "string" && reply.password ? { username: reply.username || "", password: reply.password, totp: reply.totp || null, at: Date.now() } : null;
+@@ -407,6 +478,7 @@
+     askTimer = setTimeout(pollAsk, 1000);
+   }
+   if (current) {
++    if (reply.mark) current.mark = reply.mark;
+     current.hasCode = !!reply.totp || !!reply.codeElsewhere || !!reply.ownerCode;
+     current.ownerCode = !!reply.ownerCode;
+   }
+@@ -440,9 +512,10 @@
+ 
+ // `site`: a login the search found, edited under its own site, which may
+ // not be this page's; nothing of it is filled into the page.
+-function openEdit(username, password, site = "") {
++// `mark`: the vault that served the login; the Edit and its Save 2FA code go with it.
++function openEdit(username, password, site = "", mark = "") {
+   // `shown`: the login's site as the form opened; Site changed from it moves the login.
+-  editing = { username, password, site, shown: site || $("host").textContent };
++  editing = { username, password, site, mark: mark || current?.mark || "", shown: site || $("host").textContent };
+   $("edit-site").value = editing.shown;
+   $("edit-user").value = username;
+   $("edit-pass").value = password;
+@@ -576,7 +649,7 @@
+   $("f-pass-copy").onclick = () => copy(f.password, $("f-pass-copy"));
+   // Edit, as on a login Get filled; not a shared login (its owner's to change).
+   $("found-edit").hidden = f.shared === true;
+-  $("found-edit").onclick = () => openEdit(f.username || "", f.password, f.site);
++  $("found-edit").onclick = () => openEdit(f.username || "", f.password, f.site, f.mark);
+   // Fill on this site: a login saved for another site, filled into this
+   // page; this page's site then joins its alternate sites (docs/SPEC.md
+   // 6.32), so Get finds it here next time. Not a shared login.
+@@ -586,7 +659,7 @@
+   $("found-fill").querySelector(".label").textContent = tr("Fill on {0}", here);
+   $("found-fill").onclick = async () => {
+     busy(true, $("found-fill"));
+-    const reply = await send({ type: "fill-found", username: f.username || "", password: f.password, site: f.site });
++    const reply = await send({ type: "fill-found", username: f.username || "", password: f.password, site: f.site, mark: markOf(f) });
+     busy(false, $("found-fill"));
+     if (!reply.ok) return show($("found-status"), say(reply.error), true);
+     const filled = reply.filledUser || reply.filledPassword;
+@@ -662,6 +735,8 @@
+ let codeText = "";
+ // The site of the login the code is for, when the search found it; "" for this page's site.
+ let codeSite = "";
++// The login the code is for (the one being edited, else the one on its page): its vault's mark goes with it.
++let codeOf = null;
+ 
+ function codeSaved(reply) {
+   if (reply.locked) return tr("2FA code saved to {0}. Approve it at next unlock.", reply.username);
+@@ -675,7 +750,7 @@
+   // The button's spinner where it has one; a picked row is just disabled.
+   const spin = !!button?.querySelector(".spin");
+   if (spin) busy(true, button); else if (button) button.disabled = true;
+-  const reply = await send({ type: "add-code", text: codeText, username, site: codeSite });
++  const reply = await send({ type: "add-code", text: codeText, username, site: codeSite, mark: markOf(codeOf) });
+   if (spin) busy(false, button); else if (button) button.disabled = false;
+   if (reply.ok && codeSite) {
+     // A login the search found has no page of its own here.
+@@ -727,6 +802,7 @@
+   show($("edit-status"), "");
+   codeText = "";
+   codeSite = editing?.site || "";
++  codeOf = editing ?? current;
+   saveCode(editing?.username ?? current?.username ?? "", $("add-code"));
+ });
+ $("code-back").addEventListener("click", () => page("edit-page"));
+@@ -846,7 +922,7 @@
+   }
+   $("edit-save").disabled = true;
+   show($("edit-status"), tr("Approve in Vulti…"));
+-  const reply = await send({ type: "edit", username: editing.username, newUsername, password,
++  const reply = await send({ type: "edit", mark: markOf(editing), username: editing.username, newUsername, password,
+     current: editing.password, fillPage: password !== editing.password || newUsername !== editing.username, site: editing.site || "", newSite });
+   $("edit-save").disabled = false;
+   if (reply.ok) {
