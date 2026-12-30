@@ -13,4 +13,4 @@ cc "${flags[@]}" -std=c11 -Wall -Wextra -Werror -I. "$here/native.c" -L. -lframe
 stat -c '%n %s bytes' libframe_probe.so frame_probe.wasm
 readelf -d libframe_probe.so | grep NEEDED
 nm -D --undefined-only libframe_probe.so
-timeout 90s node "$here/check.mjs" "${2:-}"
+timeout 90s node "$here/check.mjs" "${2:-}" "${3:-}"

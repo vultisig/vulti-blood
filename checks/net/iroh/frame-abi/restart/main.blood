@@ -1,0 +1,165 @@
+/// Synthetic stdin/stdout peer only. The same registry and node own both
+/// generations. No endpoint, socket, lookup or app startup is available.
+namespace restart
+
+priv layer Bound(guest: std.sync.Shared<std.sync.Mutex<iroh_server.SyncGuest>>, table: std.sync.Shared<std.sync.Mutex<iroh_server.SyncSessions>>, b: u64, server: bool, stop: std.tasks.CancelSource): app.link.Link needs { std.sys.Clock } {
+    fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool {
+        if server { iroh_server.bounded_table_send(table, b, sid, host, n, frame, stop) }
+        else { iroh_server.bounded_guest_send(guest, b, sid, host, n, frame, stop) }
+    }
+    fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> {
+        if server { iroh_server.poll_table_frame(table, b, sid, host, n) }
+        else { iroh_server.poll_guest_frame(guest, b, sid, host, n) }
+    }
+    fn over(sid: str) -> bool {
+        if server { table.with_mutex({ mut t => t.over(sid) }) }
+        else { guest.with_mutex({ mut g => g.over(sid) }) }
+    }
+    fn met() -> Option<(str, bool, u8)> {
+        if server { table.with_mutex({ mut t => t.met() }) }
+        else { guest.with_mutex({ mut g => g.met() }) }
+    }
+    fn name() -> str { assert false; "" }
+    fn way(_sid: str) -> str { assert false; "" }
+    fn address() -> Option<str> { assert false; .None }
+    fn dial(_sid: str, _address: str) { assert false }
+    fn auto(_host: bool, _guest: bool, _round: u64, _hurry: bool, _dial: [(u8, str)]) { assert false }
+    fn done(_sid: str, _again: Option<u64>) { assert false }
+    fn tried(_id: u8) -> str { assert false; "" }
+    fn map_wanted() -> Option<str> { assert false; .None }
+    fn map_read(_text: str) { assert false }
+    fn keep(_all: [(str, bool)]) { assert false }
+}
+
+priv fn answer(sid: str, host: bool, reason: str) -> bool needs { app.link.Link } {
+    let c = app.link.Channel { sid: sid.clone(), host }
+    let m = app.link.message("error")
+    m.text("reason", reason)
+    c.send_open(move m) catch { _ => return false }
+    c.sent == 1
+}
+
+priv fn feed(p: iroh_node.Pump, id: iroh_node.Ticket, bytes: [u8]) -> bool needs { std.sys.Clock } {
+    let pos = 0u64
+    while pos < bytes.len {
+        let end = std.num.min(pos + 3, bytes.len)
+        if p.receive(id, bytes[pos..end], 1_000_000_000) != .Accepted { return false }
+        pos = end
+    }
+    p.eof(id)
+}
+
+priv fn exchange(hub: iroh_stream.Hub, b: u64, guest: std.sync.Shared<std.sync.Mutex<iroh_server.SyncGuest>>, table: std.sync.Shared<std.sync.Mutex<iroh_server.SyncSessions>>, host: bool, old: [u8], cut: u64, fresh: [u8]) -> u8 needs { app.link.Link, iroh_node.Worker, std.sys.Clock, std.sys.Threads, std.sys.Stdio } {
+    let node = iroh_node.start(1)
+    let h = iroh_node.app_attach(b, node)
+    if h == 0 { iroh_node.shut(node); return 10 }
+    let .Some(p) = hub.pump(node) else { return 11 }
+    let prior = ""
+    let stale: Option<iroh_node.Ticket> = .None
+    for i in 0..2 {
+        let .Some(id) = node.reserve_incoming(.Sync) else { return 12 }
+        if !p.register(id) || !id.offer_incoming() { return 13 }
+        let conn = iroh_node.app_accept(b, h, 1)
+        let now = i * 60_000
+        let admitted = if host {
+            table.with_mutex({ mut t => t.admit_at(conn, true, 0, now) })
+        } else {
+            guest.with_mutex({ mut g => {
+                if i == 0 && !g.update(1, [1u8], 0) { return false }
+                if i == 1 && g.poll(59_999, false).is_some() { return false }
+                let .Some(a) = g.poll(now, false) else { return false }
+                g.admit(a, conn, now)
+            } })
+        }
+        if !admitted { return 14 }
+        let .Some((sid, side, device)) = app.link.Link.met() else { return 15 }
+        if side != host || device != (if host { 0u8 } else { 1u8 }) || sid == prior { return 16 }
+        if i == 0 {
+            if !feed(p, id, old[..cut]) { return 17 }
+            let end = std.sys.Clock.now().saturating_add(2_000_000_000)
+            while !app.link.Link.over(sid) && std.sys.Clock.now() < end { std.sys.Clock.sleep(std.time.nanos(100_000)) }
+            if !app.link.Link.over(sid) || app.link.Link.next(sid, host, 0).is_some() || answer(sid, host, "stale") { return 18 }
+            if host {
+                let out = table.with_mutex({ mut t => { t.keep([]); t.depart() } })
+                let .Some(entry) = move out else { return 19 }
+                if entry.close() { return 20 }
+            } else {
+                guest.with_mutex({ mut g => { g.done(sid, .None); g.keep([]); g.tick(1) } })
+            }
+            if p.registered(id) || iroh_node.app_stream(b, conn).is_some() { return 21 }
+            prior = sid
+            stale = .Some(id)
+            continue
+        }
+        let .Some(late) = stale else { return 22 }
+        if late == id || p.receive(late, old[cut..], 0) != .Closed || p.eof(late) { return 23 }
+        if answer(prior, host, "late") || !feed(p, id, fresh) { return 24 }
+        let end = std.sys.Clock.now().saturating_add(2_000_000_000)
+        loop {
+            if std.sys.Clock.now() >= end { return 25 }
+            if app.link.Link.next(prior, host, 0).is_some() { return 26 }
+            let .Some(bytes) = app.link.Link.next(sid, host, 0) else { std.sys.Clock.sleep(std.time.nanos(100_000)); continue }
+            let m = app.link.read(bytes) catch { _ => return 27 }
+            defer m.wipe()
+            let .Some(reason) = m.maybe("reason") else { return 28 }
+            if m.t() != "error" || !answer(sid, host, "reply $reason") { return 29 }
+            break
+        }
+        if host { table.with_mutex({ mut t => t.keep([]) }) }
+        else { guest.with_mutex({ mut g => { g.keep([]); g.tick(now) } }) }
+        loop {
+            match p.next_work(5, 2_000_000_000) {
+                .Send { batch } => {
+                    if batch.ticket() != id || batch.data.is_empty() { return 30 }
+                    std.sys.Stdio.write_out(batch.data) catch { _ => return 31 }
+                    if !p.complete(batch, batch.data.len()) { return 32 }
+                },
+                .Finish { id: finished } => {
+                    if finished != id { return 33 }
+                    if host {
+                        let out = table.with_mutex({ mut t => t.depart() })
+                        let .Some(entry) = move out else { return 34 }
+                        let until = std.sys.Clock.now().saturating_add(2_000_000_000)
+                        while !entry.session.done() && std.sys.Clock.now() < until { std.sys.Clock.sleep(std.time.nanos(100_000)) }
+                        if !entry.close() { return 36 }
+                    } else if !guest.with_mutex({ mut g => g.flushed(id, now) }) { return 34 }
+                    break
+                },
+                _ => return 35,
+            }
+        }
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.sys.Threads.Live } {
+        let input = std.bytes.Bytes.new()
+        while input.len() < 8192 {
+            let n = std.sys.Stdio.read_in_max(mut input, 8192 - input.len()) catch { _ => return 1 }
+            if n == 0 { break }
+        }
+        let data = input.view_of()
+        if data.len < 10 || data.len >= 8192 || data[0] > 1 { return 2 }
+        let host = data[0] == 1
+        let size = std.bytes.load_u32_be(data, 1).to_u64()
+        let cut = std.bytes.load_u32_be(data, 5).to_u64()
+        if cut == 0 || cut >= size || size + 9 >= data.len { return 3 }
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 1, per_stream: 7, total: 7, peer_bytes: 16 }) else { return 4 }
+        defer { assert hub.close() }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let b = iroh_node.app_open()
+            defer iroh_node.app_close(b)
+            let .Some(g) = iroh_server.SyncGuest.open(hub, b, 1, 1, 1, false, 0) else { return 5 }
+            let guest = std.sync.Shared.new_mutex<iroh_server.SyncGuest>(move g)
+            defer { guest.release_mutex_with { move owner => owner.close() } }
+            let table = std.sync.Shared.new_mutex<iroh_server.SyncSessions>(iroh_server.SyncSessions.open(hub, b, 1, 1))
+            defer { table.release_mutex_with { move owner => owner.close() } }
+            let stop = std.tasks.CancelSource.new()
+            defer stop.close()
+            provide { Bound(guest, table, b, host, stop) } {
+                exchange(hub, b, guest, table, host, data[9..9 + size], cut, data[9 + size..])
+            }
+        }
+    }
+}

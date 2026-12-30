@@ -109,6 +109,35 @@ if (process.argv[2] === '--consumer') {
         check(read, 'error', escaped, 6, Buffer.from('λ\n☂'));
     }
 }
+if (process.argv[3]) {
+    assert.equal(process.argv[2], '--consumer');
+    const first = Buffer.from('stale λ response');
+    const [initialCount, initial] = wasm('send', first, 512);
+    assert(initialCount > 0);
+    let restarts = 0;
+    for (const host of [0, 1]) {
+        for (const cut of [2, 4, initial.indexOf(0xce) + 1, initial.length - 1]) {
+            assert(cut > 0 && cut < initial.length);
+            const fresh = Buffer.from('new ' + host + ' / ' + cut + ' λ\n"☂"\\');
+            const [n, frame] = wasm('send', fresh, 512);
+            assert(n > 0);
+            // This prefix is private test input metadata. The two app
+            // frames pass through unchanged, including their own lengths.
+            const meta = Buffer.alloc(9);
+            meta[0] = host;
+            meta.writeUInt32BE(initial.length, 1);
+            meta.writeUInt32BE(cut, 5);
+            const p = spawnSync(process.argv[3], [], {
+                input: Buffer.concat([meta, initial, frame]), timeout: 15000
+            });
+            assert.equal(p.status, 0, String(p.error ?? p.stderr));
+            const expected = Buffer.concat([Buffer.from('reply '), fresh]);
+            check(wasm, 'error', p.stdout, expected.length, expected);
+            restarts++;
+        }
+    }
+    console.log(restarts, 'native stream restarts passed with WebAssembly app frames');
+}
 e.blood_free(dst, size);
 e.blood_free(src, size);
 console.log(calls, 'frame calls passed, both directions, no WebAssembly imports');

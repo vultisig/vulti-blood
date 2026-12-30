@@ -45,8 +45,7 @@ priv fn SyncGuest.retire(mut g: SyncGuest, i: u64) needs { std.sys.Clock } {
     let drain = g.draining.swap_remove(i) ?? return
     let DrainingSync { out, .. } = move drain
     let _ = g.retries.retire(mut out, g.now)
-    let Departing { session, .. } = move out
-    let _ = session.close()
+    let _ = out.close()
 }
 
 /// Drive deadlines even on a turn with no incoming packets. An omitted
@@ -164,8 +163,7 @@ pub fn SyncGuest.close(move g: SyncGuest) needs { std.sys.Clock } {
     table.close()
     Vec.drain_with(move draining) { move drain =>
         let DrainingSync { out, .. } = move drain
-        let Departing { session, .. } = move out
-        let _ = session.close()
+        let _ = out.close()
     }
 }
 
