@@ -67,6 +67,13 @@ Confirmation and Back discard a synthetic question locally.
 
 ## Linux checks
 
+The reader fixture finds the localized button in the Blood accessibility
+tree and sends its node key as two signed words, as BloodView does. It
+checks that a press reaches the current question exactly once. Focus,
+a press before presentation, a press during resizing and a node from
+the previous question must all leave the question open. Confirm the
+TalkBack gesture separately on a watch.
+
 Use the matching Blood 0.0.25 compiler, std store and local toolkit clone.
 The source workspace defaults to toolkit commit `70cbb1b1`. These checks
 do not require an Android SDK, an APK, credentials or a device.

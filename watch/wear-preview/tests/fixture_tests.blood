@@ -336,3 +336,42 @@ test "the Wear crown reaches a wrapped question and never confirms by scrolling"
         }
     }
 }
+
+test "the Wear reader can press only the displayed question using its projected node" {
+    let scene = ui.Scene.open<watch_view.Action>(64, 240.0, 240.0)
+    let shell = ui.FakeShell {}
+    let previous = 0u64
+    for revision in [51u64, 52u64] {
+        let .Some(m) = move fixture(presentation(2, revision, "Helfen?", "Bestätigen")) else { assert false; return }
+        m.bounds = watch_view.Bounds { width: 240.0, height: 240.0, round: true }
+        scene.invalidate()
+        let _ = scene.step_with(m, mut shell, ui.OutlineText {}, watch_view.draw)
+        let nodes: Vec<ui.engine.A11yNode> = []
+        let removed: Vec<u64> = []
+        let bytes: Vec<u8> = []
+        let _ = scene.a11y.pack_full(mut nodes, mut removed, mut bytes)
+        let id = 0u64
+        for n in nodes {
+            let label = std.text.from_utf8_slice(bytes[n.label_at.to_u64()..(n.label_at + n.label_len).to_u64()]) ?? ""
+            if label == "Bestätigen" { assert id == 0; id = n.id }
+        }
+        assert id != 0 && id != previous
+        let shown = showing(m, Shown {}, 100)
+        // BloodView delivers the virtual node key in two signed 32-bit halves.
+        let press = ui.engine.HostEvent { kind: ui.engine.EV_A11Y_ACTION, mods: ui.engine.A11Y_ACT_PRESS,
+            a: (id & 0xFFFFFFFFu64).to_u32().to_i32(), b: (id >> 32).to_u32().to_i32(), t_ns: 110 }
+        if previous != 0 {
+            let old = ui.engine.HostEvent { a: (previous & 0xFFFFFFFFu64).to_u32().to_i32(), b: (previous >> 32).to_u32().to_i32(), ..press }
+            let _ = route_fixture(mut scene, mut m, shown, old)
+        }
+        let _ = route_fixture(mut scene, mut m, shown, ui.engine.HostEvent { t_ns: 99, ..press })
+        let _ = route_fixture(mut scene, mut m, Shown { resizing: true, ..shown }, press)
+        let _ = route_fixture(mut scene, mut m, shown, ui.engine.HostEvent { mods: ui.engine.A11Y_ACT_FOCUS, ..press })
+        assert m.pending.is_none()
+        let _ = route_fixture(mut scene, mut m, shown, press)
+        assert watch_view.take(mut m) == .Some(watch_view.Action { revision, choice: .Accept })
+        let _ = route_fixture(mut scene, mut m, shown, press)
+        assert watch_view.take(mut m).is_none()
+        previous = id
+    }
+}
