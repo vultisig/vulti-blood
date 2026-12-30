@@ -80,7 +80,7 @@ fn file_warning(mut v: ui.View<Msg>, phone: bool, text: str, c: app.look.Ink) {
 const PEEK_PT: f32 = 10.0
 const PEEK_LINE: f32 = 13.0
 
-/// `FilePeek`: an image, a PDF's first page, or a text's first lines, and "Click to open" under it. Nothing while it is
+/// `FilePeek`: an image, a PDF's first page, or a text's first lines, and its opening hint. Nothing while it is
 /// read, nor for a file that has none.
 fn file_peek(s: App, mut v: ui.View<Msg>, f: vault.entry.FileRef, c: app.look.Ink) {
     if app.b.peek_of(f.name, f.mime) == .Text {
@@ -112,19 +112,31 @@ fn file_peek(s: App, mut v: ui.View<Msg>, f: vault.entry.FileRef, c: app.look.In
     }
 }
 
+fn preview_hint(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let hint = if s.words.os.phone() {
+        let inset: f32 = if s.words.os == .Ios { 40.0 } else { 20.0 }
+        let room = std.num.max(1.0, s.column() - inset)
+        app.look.fit(mut v, s.t("Open"), app.look.font(10.0, ui.FACE_REGULAR), room)
+    } else { s.t("Click to open") }
+    app.look.say(mut v, "hint", hint, 10.0, ui.FACE_REGULAR, c.dim)
+}
+
 @inline
 fn peek_box(s: App, mut v: ui.View<Msg>, f: vault.entry.FileRef, tall: f32, c: app.look.Ink, body: |mut ui.View<Msg>| -> ()) {
     // On Linux and Windows the preview is inline only. A reader still hears its title, never the file contents.
     let opens = !s.words.os.desktop()
     let title = s.words.with("Preview of {0}", [if f.label.is_empty() { f.name.clone() } else { f.label.clone() }])
-    v.stack("peek", ui.Box { h: .Fixed { pt: if opens { tall + 6.0 + 14.0 } else { tall } } }) { mut v =>
+    // A panoramic image may be only a few points high. Keep its size
+    // while giving the whole preview the usual phone action height.
+    let height = if opens { std.num.max(s.detail_touch(), tall + 6.0 + 14.0) } else { tall }
+    v.stack("peek", ui.Box { h: .Fixed { pt: height } }) { mut v =>
         if opens {
             let st = v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
             v.button_box("do", title, .Fill, .Fill, st, .Items { msg: .OpenFile })
         }
         v.col("face", ui.Box { h: .Fill, gap: 6.0, align: .Center }) { mut v =>
             body(mut v)
-            if opens { app.look.say(mut v, "hint", s.t("Click to open"), 10.0, ui.FACE_REGULAR, c.dim) }
+            if opens { preview_hint(s, mut v, c) }
             v.decorative()
         }
     }

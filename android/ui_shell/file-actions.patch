@@ -29,21 +29,19 @@
 +            app.look.section(mut v, "end", "", c) { mut v => phone_file_action(s, mut v, c, "delete", "Delete", live, .AskDelete) }
 +        } else { delete_row(s, mut v, c) }
      }
-@@ -102,4 +112,6 @@
-     let title = s.words.with("Preview of {0}", [if f.label.is_empty() { f.name.clone() } else { f.label.clone() }])
--    v.stack("peek", ui.Box { h: .Fixed { pt: if opens { tall + 6.0 + 14.0 } else { tall } } }) { mut v =>
--        if opens {
+@@ -131,4 +141,5 @@
+     let height = if opens { std.num.max(s.detail_touch(), tall + 6.0 + 14.0) } else { tall }
 +    let live = !s.handset || phone_file_live(s)
-+    let height = if opens { tall + 6.0 + 14.0 } else { tall }
-+    v.stack("peek", ui.Box { h: .Fixed { pt: if s.handset { std.num.max(48.0, height) } else { height } } }) { mut v =>
+     v.stack("peek", ui.Box { h: .Fixed { pt: height } }) { mut v =>
+-        if opens {
 +        if opens && live {
              let st = v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
-@@ -109,3 +121,3 @@
+@@ -138,3 +149,3 @@
              body(mut v)
--            if opens { app.look.say(mut v, "hint", s.t("Click to open"), 10.0, ui.FACE_REGULAR, c.dim) }
-+            if opens && live { app.look.say(mut v, "hint", s.t("Click to open"), 10.0, ui.FACE_REGULAR, c.dim) }
+-            if opens { preview_hint(s, mut v, c) }
++            if opens && live { preview_hint(s, mut v, c) }
              v.decorative()
-@@ -114,2 +126,3 @@
+@@ -143,2 +154,3 @@
      if !opens { v.describe_role(.Label); v.describe_name(title) }
 +    else if !live { v.describe(ui.DISABLED, ""); v.describe_role(.Button); v.describe_name(title) }
  }
