@@ -58,6 +58,23 @@ fn keyboard_more(mut w: app.walk.Walk) {
         assert w.s.menu == app.MENU_MORE
         input(mut w, .Key { key: .Escape })
         assert w.s.menu == 0 && w.scene.focused() == source
+        for title in ["Sort", "Show"] {
+            input(mut w, .Key { key: .Enter })
+            if title == "Show" { input(mut w, .Key { key: .Down }) }
+            input(mut w, .Key { key: .Enter })
+            let stale = app.Msg.ListMenuReturn { turn: w.s.list_turn, back: source }
+            w.resize(980.0, 600.0)
+            input(mut w, .Key { key: .Escape })
+            let target = ui.Id.none()
+            for n in w.tree() { if n.text == title { target = ui.Id { bits: n.id } } }
+            assert !target.is_none() && w.s.menu == 0 && w.scene.focused() == target
+            input(mut w, .Key { key: .Space })
+            w.send(move stale)
+            assert w.s.menu != 0
+            w.resize(390.0, 600.0)
+            input(mut w, .Key { key: .Escape })
+            assert w.s.menu == 0 && w.scene.focused() == source
+        }
     }
     w.s.words.os = original
     w.s.shown.filter = filter
@@ -85,7 +102,7 @@ fn keyboard_tools(mut w: app.walk.Walk) {
             let found = false
             for n in w.tree() { if n.id == first.bits && n.text == all[1].name { found = true } }
             assert found
-            let pick = app.Msg.ListMenuPick { n: 1, key: all[1].key.clone(), turn: w.s.list_turn }
+            let pick = app.Msg.ListMenuPick { n: 1, key: all[1].key.clone(), turn: w.s.list_turn, back: source }
             input(mut w, .Key { key: .Down })
             assert !w.scene.focused().is_none() && w.scene.focused() != first
             w.s.error = "Fixture"
