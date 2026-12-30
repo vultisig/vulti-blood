@@ -23,6 +23,7 @@ for d in $dirs; do d=${d%/}
   name=${d#harness-}; name=${name#harness/}; [ "$d" = harness ] && name=usage
   log="$out/h-$name.log"; : >"$log"
   [ -f "$d/Cargo.toml" ] || { echo "$name NOCARGO" >>"$out/summary"; continue; }
+  case " ${SKIP:-} " in *" $name "*) echo "$name | skipped (too slow in debug) | -" >>"$out/summary"; continue;; esac
   if grep -q '^\[workspace\]' "$d/Cargo.toml"; then
     if [ -f "$d/build-blood.sh" ]; then ( timeout 1800 "$d/build-blood.sh" >>"$log" 2>&1; echo "build-blood rc=$?" >>"$log" ); fi
     ( cd "$d" && timeout 3600 cargo test --no-fail-fast --locked >>"$log" 2>&1; echo "cargo-test rc=$?" >>"$log" )

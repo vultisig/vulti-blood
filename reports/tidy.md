@@ -345,9 +345,10 @@ every reference (43 files).
   build itself, `release/wasm.sh`, the other browsers, the ledger's build (it reads main).
 - A branch made before it: the script with no argument does both steps on that branch; then merge.
 
-## Personal paths and pinned revisions (a proposal; nothing changed)
+## Personal paths and pinned revisions
 
-Asked by the coordinating session with the release session. Counted on main `3dfe4033`.
+Asked by the coordinating session with the release session. Counted on main `3dfe4033`. First written as a proposal; the
+coordinating session said yes, and it is done by a third script ("Done" below).
 
 **Paths on the owner's Mac in tracked files outside `reports/`: 127 lines.**
 
@@ -373,23 +374,46 @@ The two that are only in vulti-blood are named through vulti-blood's own address
 resolved here with `--locked`). By the owner's rule they stay there. They hold only as long as those branches do: a branch
 deleted takes its revision with it, so one of them should be kept under a name that says so.
 
-**One way for all, proposed:**
+### Branches that must not be deleted
 
-1. In the 13 manifests, `git = "https://github.com/vultisig/vulti"` in place of the `file://` address, the revisions as
-   they are. Cargo then rewrites 32 `source` lines of three lock files; no version and no commit changes. `3f6bfc16` is
-   today named through both addresses, which cargo takes for two sources and builds twice: that goes too.
+| Branch | Why |
+|---|---|
+| `vulti-wip/align-agent` | It holds `6d59c64a` and, below it, `7d46538e`: the sources `harness/agent-tools` and `harness/agent-blood` are built from, which exist in no other repository. Six more branches hold both today (`align-agent-delete-r4`, `-round3`, `-round4`, `merge-1`, `merge-2`, `merge-3`) and five more hold `7d46538e` alone; this one is enough. If it goes with the others, `cargo` can no longer fetch either revision and the root workspace no longer resolves. |
+
+### Done: `scripts/tidy-vulti-paths.py`
+
+1. The 13 manifests say `git = "https://github.com/vultisig/vulti"`, the revisions as they were. Cargo wrote three lock
+   files again; the script compares them and stops unless each holds the same packages at the same versions and commits
+   (root: 262, `checks/fuzz/help`: 168, the kept copy for `agent-net`: 215). The root lock file is 27 lines shorter:
+   `vulti-core` at `3f6bfc16` was named through two addresses, which cargo took for two sources and built twice.
 2. A session that has a local clone and no network says so outside the repository, once:
    `git config --global url."file:///<its clone>".insteadOf https://github.com/vultisig/vulti` with
-   `CARGO_NET_GIT_FETCH_WITH_CLI=true`. A `[patch]` to a path does not serve here: the manifests pin eight revisions of one
-   crate, and a path is one of them.
-3. In scripts, one variable for the released app's sources, `VULTI_REPO`, which `scripts/loc.sh`, `scripts/sizes.sh` and
-   two `build-refs.sh` have already, with the default `scripts/sizes.sh` uses (`<this repository>/../vulti`), never a
-   personal path; `VB_IOS` and the JNA jar default to places under it, or the script says what to set and stops.
-4. `verification/inputs.json` pins the root `Cargo.lock` and 11 manifests: `pin-inputs.py` after the change.
+   `CARGO_NET_GIT_FETCH_WITH_CLI=true`. (`checks/fuzz/help/build.sh` did the reverse for itself in one line; that line is gone.)
+3. 13 scripts and 4 Rust files that fell back on `/Users/dev/Dev/Vulti/vulti` fall back on `$VULTI_REPO`, else on the
+   folder `vulti` beside this repository, as `scripts/sizes.sh` always did. On the owner's Mac that is the same folder as
+   before. Their own variables (`VULTI_CLONE`, `VB_JNA`, …) still come first.
+4. `verification/inputs.json` follows by `pin-inputs.py`; `check-evidence.py` green.
 
-Risks: a lock file changed by hand instead of by cargo; a script's default that worked on the Mac by accident (the Mac
-agent's queue runs several). Proof wanted: `cargo metadata --locked` for every workspace, and the harness table of this
-report again. Here the `file://` address was served by a local mirror of cargo's own clone, made for these runs.
+Still naming the Mac, 14 lines, left on purpose: three lines of `PORTING.md`, `blood/usage/HARDENING.md` and a note that
+tell what was done there; `blood/genpass/tools/words.py` (a worktree of a finished hardening); `VB_IOS` in two scripts
+(another clone, `vulti-new`, which no session has); and six one-off tools in `harness/rules/tools/` that also name a
+past session's scratch folder: candidates for the dead-code list, the rules session's to decide.
+
+Proof: every workspace resolves with `--locked`; and the harness table once more, before and after, with the local mirror
+of the Mac path that the first runs needed taken away for the "after":
+
+| | Before (branch `1e0f7adf`) | After (`b94091ea`, no `/Users/dev` on the machine) |
+|---|---|---|
+| 54 harnesses, `cargo test` at 5% as above (`picture_gallery`, `picture_key` left out: too slow in debug) | 519 passed, 0 failed, 14 ignored | the same: every summary line and all 54 lists of tests identical |
+| Blood packages built by `scripts/build-blood.sh` | 38 of 54 | the same 38 |
+| `cargo fetch --locked` | with the local mirror | exit 0 without it |
+
+(`reports/tidy/paths-harnesses-before.txt`, `-after.txt`. On this base nothing is red: the sync test is mended and `keys`
+links here. `ct` exits 101 as always without a port.)
+
+To land it after the other two: `python3 scripts/tidy-vulti-paths.py` on main (it needs the network once, for cargo), commit.
+
+Not run: the 13 scripts themselves (they build the released apps' Kotlin and Swift); the Mac agent's queue runs several.
 
 ## Dead code: candidates only
 
@@ -461,6 +485,7 @@ the second commit is what the one-line recipe above looks for.
 
 - The proofs were not regenerated from the rewritten sources (`cic/run.sh --rebuild`).
 - No harness was run in full: 5% of the long differential runs, and each side script at its smallest size or for 15 minutes.
+- The harnesses were run in full on the first base and again for the path change; not after the re-run on `3dfe4033` (four of them were), nor after the rename to `wasm/`, which touches none.
 - Nothing on a Mac. The scripts under `reports/handoff/mac/` that name a harness were rewritten by the same rules and not run.
 - `reports/handoff/mac/QUEUE.md`, which only the coordinating session writes, has two lines rewritten by the script.
 - The second fixture, the stored proofs and the per-package copies, as above.
