@@ -24,7 +24,10 @@
 #     --files              the same for an app that is made without --screens; never for a probe
 #     --no-sign            leave it unsigned: all that a machine other than a Mac can do
 # It installs nothing, registers nothing with Launch Services, asks Apple for nothing, and refuses the real app's names.
+# VULTI_SECURE_TIMESTAMP=1 asks Apple's timestamp service when signing for Developer ID.
 set -eu
+timestamp=--timestamp=none
+if [ "${VULTI_SECURE_TIMESTAMP:-0}" = 1 ]; then timestamp=--timestamp; fi
 die() { echo "bundle: $*" >&2; exit 1; }
 name="Vulti Blood"; id=org.vulti.blood; version=26.6; build=1; team=243DQ8379V; sign=-; dosign=1; claim=0; exports=; files=; screens=0; driver=0
 exe= out= words= core= extension= icon= profile=
@@ -190,13 +193,13 @@ fi
 # Without the symbols of functions, which only a debugger reads: a trap still says where it was. The programs given stay as they are.
 for f in "$c/MacOS"/* "$c/Frameworks"/*; do [ ! -f "$f" ] || strip -x "$f"; done
 # From the inside out: the libraries first. macOS loads one only into a program of the same team, so with "-" for a certificate the app with one does not start.
-while read -r l; do codesign --force --options runtime --timestamp=none --sign "$sign" "$c/Frameworks/$(basename "$l")"; done < "$lists/libraries"
+while read -r l; do codesign --force --options runtime "$timestamp" --sign "$sign" "$c/Frameworks/$(basename "$l")"; done < "$lists/libraries"
 # The helpers' identifiers are what the app's socket check asks for; the extensions keep theirs.
 while read -r h; do
-    f=$(basename "$h"); codesign --force --options runtime --timestamp=none --sign "$sign" --identifier "org.vulti.blood.${f#vulti-}" "$c/MacOS/$f"
+    f=$(basename "$h"); codesign --force --options runtime "$timestamp" --sign "$sign" --identifier "org.vulti.blood.${f#vulti-}" "$c/MacOS/$f"
 done < "$lists/helpers"
 while read -r p; do codesign --verify --strict "$c/PlugIns/$(basename "$p")" || die "$(basename "$p") is not signed"; done < "$lists/plugins"
-codesign --force --options runtime --timestamp=none --sign "$sign" --entitlements "$ent" "$app"
+codesign --force --options runtime "$timestamp" --sign "$sign" --entitlements "$ent" "$app"
 
 yes() { if eval "$2" >/dev/null 2>&1; then echo "$1: yes"; else echo "$1: NO"; bad=1; fi; }
 bad=0

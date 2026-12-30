@@ -6,7 +6,10 @@
 # Makes VultiSafari.appex and, with a profile for ID (org.vulti.blood.probe.autofill), VultiAutoFill.appex, signed, for mac/ui-shell/bundle.sh --plugin;
 # and fill-stock, the probe bundle's program, which makes a vault of made-up logins for it. Safari's has no Swift; AutoFill's has the one file of CryptoKit
 # (../keys, decision 36). Elsewhere than on a Mac: checks and tests what can be, and stops there. Installs and registers nothing.
+# VULTI_SECURE_TIMESTAMP=1 asks Apple's timestamp service when signing for Developer ID.
 set -eu
+timestamp=--timestamp=none
+if [ "${VULTI_SECURE_TIMESTAMP:-0}" = 1 ]; then timestamp=--timestamp; fi
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../../.." && pwd)
 exports= sign= profile= words= fillid=org.vulti.blood.probe.autofill out=$root/target/ui-shell/extensions
 team=243DQ8379V; shared=$("$here/../own-name.sh" SHARED); group=$team.$shared
@@ -90,7 +93,7 @@ P
     } > "$src/$6.entitlements"
     if [ "$6" = safari ]; then cp "$here"/safari-page/* "$x/Contents/Resources/"; else cp -R "$words" "$x/Contents/Resources/words"; fi
     plutil -lint -s "$x/Contents/Info.plist" "$src/$6.entitlements"
-    codesign --force --options runtime --timestamp=none --sign "$sign" --entitlements "$src/$6.entitlements" "$x"
+    codesign --force --options runtime "$timestamp" --sign "$sign" --entitlements "$src/$6.entitlements" "$x"
     codesign --verify --strict "$x" && echo "made and signed: $x"
     if nm -a "$x/Contents/MacOS/$1" | grep -q "_OBJC_CLASS_\$_$5"; then echo "it has the class $5: yes"; else echo "it has the class $5: NO"; exit 1; fi
     if otool -L "$x/Contents/MacOS/$1" | grep -qi swift; then echo "it links Swift: YES"; else echo "it links Swift: no"; fi
