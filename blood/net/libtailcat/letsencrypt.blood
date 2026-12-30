@@ -19,7 +19,9 @@ const LETS_ENCRYPT: [(str, str); 4] = [
         "e57b7e6f150c419102e8d5c055729ff967b9d1a829bf00cec89ca604ebf4a86f"),
 ]
 
-/// Adds them.
+/// Adds them. One that is in Windows' "Disallowed" store, or that a Mac's user distrusts, stays refused: the store has a list of those. One that
+/// Windows distrusts by a property alone is on no such list, only left out by std, and so is trusted again here.
+/// Where the system's roots cannot be read at all, `store` is a new one without that list, and these are all that is trusted.
 pub fn with_lets_encrypt(mut store: tls.TrustStore) {
     for (text, _) in LETS_ENCRYPT {
         let der: buf<u8> = std.buf.new<u8>()

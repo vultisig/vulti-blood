@@ -262,6 +262,7 @@ fn start_phone(begun: [u8], previous: u64, wake: Option<ui_shell.bell.Bell>, res
                     app.phone_media.install(mut k.media, k.bell, mut k.threads)
                     if !k.scripted {
                         let o = way_out("iPhone", if k.bell is .Some(b) { b.raw() } else { -1 }, "")
+                        app.with_iroh(mut o, k.identity, app.host.stored(k.folder, .Flag { key: app.system.IROH_OFF }).yes())
                         provide { libtailcat.Trust.System } {
                             match move (try open_road(move o)) {
                                 .Ok(w) => k.way.push_linear(move w),
@@ -305,7 +306,7 @@ fn opened(begun: [u8], previous: u64 = 0, wake: Option<ui_shell.bell.Bell> = .No
         folder: folder.clone()
         way: Vec.new_linear<road.Road>()
         logged: std.sync.Shared.new_mutex<str>("")
-        identity: app.net_identity.Held { may_keep: false }
+        identity: app.net_identity.Held { may_keep: false, may_keep_iroh: false }
         scripted: scripted
         version: if line.len() >= 5 { line[4].clone() } else { "" }
         keys: move keys
