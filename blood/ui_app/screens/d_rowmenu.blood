@@ -147,15 +147,15 @@ fn row_commands(mut v: ui.View<Msg>, os: app.os.Os, of: RowOf, x: f32, y: f32) {
 
 /// The right button, immediately after the row's container.
 @inline
-fn row_hears(mut v: ui.View<Msg>, of: RowOf, folder: Option<str>) {
-    v.on_input { move e => row_event(move e, of, folder) }
+fn row_hears(mut v: ui.View<Msg>, of: RowOf, folder: Option<str>, list_wheel: bool) {
+    v.on_input { move e => row_event(move e, of, folder, list_wheel) }
     v.no_tab_stop()
 }
 
-fn row_event(move e: ui.InputEvent, of: RowOf, folder: Option<str>) -> ui.Reply<Msg> {
+fn row_event(move e: ui.InputEvent, of: RowOf, folder: Option<str>, list_wheel: bool) -> ui.Reply<Msg> {
     match move e.kind {
         .Down { button: .Right, .. } => ui.Reply.Send(.Items { msg: .Row { msg: .Open { of: of.clone(), x: e.rect.x + e.x, y: e.rect.y + e.y } } })
-        .Wheel { dy, .. } => if folder.is_none() { ui.Reply.Send(.Wheel { dy }) } else { ui.Reply.Pass }
+        .Wheel { dy, .. } => if list_wheel && folder.is_none() { ui.Reply.Send(.Wheel { dy }) } else { ui.Reply.Pass }
         k => folder_hears(k, folder)
     }
 }
@@ -170,7 +170,7 @@ fn file_event(move e: ui.InputEvent, of: RowOf, revision: u64) -> ui.Reply<Msg> 
         }
         return .Pass
     }
-    row_event(move e, of, if of is .Folder { path } { .Some(path.clone()) } else { .None })
+    row_event(move e, of, if of is .Folder { path } { .Some(path.clone()) } else { .None }, false)
 }
 /// A carried file over a folder's row, or let go on it.
 fn folder_hears(k: ui.InputKind, folder: Option<str>) -> ui.Reply<Msg> {
@@ -202,7 +202,7 @@ fn menu_row(s: App, mut v: ui.View<Msg>, key: str, said: str, h: f32, c: app.loo
         }
         v.row("face", ui.Box { h: .Fill, gap: 10.0, align: .Center }) { mut v => body(mut v) }
     }
-    row_hears(mut v, of, if of is .Folder { path } { .Some(path.clone()) } else { .None })
+    row_hears(mut v, of, if of is .Folder { path } { .Some(path.clone()) } else { .None }, !s.words.os.desktop())
 }
 
 /// What is carried, at the pointer: its sign and its name (853 to 857). It is in nobody's way: what lies under it is what it is over.
