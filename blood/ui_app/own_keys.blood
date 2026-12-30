@@ -128,7 +128,7 @@ const LOST_ALL: str = "Vulti was updated, and what it kept is not here"
 const LOST_ALL_SAID: str = "Neither its files nor its keys are where this version looks for them. Nothing was changed. If you had a vault on this device, put the version before back: it may still open it."
 const ANEW: str = "Start anew on this device"
 const ANEW_SAID: str = "This device then has no vault until you add one. The files of the old one stay on it, and Vulti doesn't read them again."
-const ANEW_REFUSED: str = "The old files could not be moved out of the way. Nothing was changed."
+const ANEW_REFUSED: str = "The old files could not all be moved out of the way. None was deleted. Try again."
 
 /// The only page there is, while a vault is here that nothing opens.
 fn draw_stopped(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {

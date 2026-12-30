@@ -8,6 +8,10 @@ const fs = require('fs'), http = require('http'), path = require('path'), playwr
 // PAGE: another folder than web-demo/page; BASE: the address of another web server than the test's own, with the files of PAGE.
 const HERE = process.env.PAGE || path.join(__dirname, 'page'), OUT = process.argv[2]
 const TYPES = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json' }
+/// PAGE_NAME=app.html: the app's own page, whose vaults stay in the browser, in place of the one with all the devices.
+const ENTRY = process.env.PAGE_NAME || 'index.html', APP = process.env.APP ? true : ENTRY === 'app.html'
+// A folder of out.py --host: its worker holds the page's files in a cache of its own, and asks for some by their plain names.
+const OWN = fs.existsSync(path.join(HERE, 'sw.js')), PLAIN = /\/(index\.html|sw\.js|LICENSES\.txt|NOTICE\.txt|THIRD-PARTY-NOTICES\.md|icon\.svg|icon-(192|512)\.png)$/
 let good = 0, bad = 0
 const check = (what, ok, more = '') => { ok ? good++ : bad++; console.log(ok ? 'ok  ' : 'FAIL', what, more) }
 const PRESSED = [7, 9, 12, 64, 65, 66, 69, 73]
@@ -16,18 +20,21 @@ async function visit(browser, base, name, options, walk) {
   const context = await browser.newContext(options), p = await context.newPage(), asked = [], wrong = []
   context.on('request', r => { if (!/^(blob|data):/.test(r.url())) asked.push(r.url()) })
   p.on('websocket', w => asked.push(w.url())); p.on('pageerror', e => wrong.push(e.message)); p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') wrong.push(m.text()) })
-  await p.goto(base + '/index.html')
+  await p.goto(base + '/' + ENTRY)
   // Playwright's driver for Mozilla's own Firefox now and then freezes a worker as it attaches to it (seen in 1 load of 14 to 30). Without the driver the same page
   // was ready 200 times of 200 (plain.cjs). So there, and only there, it is loaded again.
   for (let i = 0; process.env.CHANNEL && i < 4; i++) { if (await p.waitForFunction(() => window.demo?.ready, null, { timeout: 12000 }).then(() => true, () => false)) break; console.log('     loaded again: the driver froze it'); asked.length = 0; await p.reload() }
   await p.waitForFunction(() => window.demo?.ready, null, { timeout: 60000 })
   await p.waitForTimeout(300)
+  if (APP && name !== 'kept') await p.click('#phones')
   let loaded = asked.length
   // The worker processes messages in order. A read-only reply means that
   // pointer or keyboard events already sent have reached the Blood app.
   const settled = () => p.evaluate(() => demo.ask('info')).then(() => {})
   const t = {
     reloaded: () => { loaded = asked.length },
+    /// The page is loaded again, as after a day.
+    async again() { await p.reload(); await p.waitForFunction(() => window.demo?.ready && demo.all.laptop.said.screen, null, { timeout: 60000 }); await p.waitForTimeout(900); loaded = asked.length },
     p, settled, dev: (d, f) => p.evaluate(([d, f]) => { const x = demo.all[d]; return f === 'text' ? x.tree().screen + ' | ' + x.tree().nodes.map(n => n.text).filter(Boolean).join(' · ') : x[f] }, [d, f]),
     spot: (d, text) => p.evaluate(([d, text, PRESSED]) => {
       const x = demo.all[d], n = x.tree().nodes.filter(n => n.text && !(n.flags & 8) && (PRESSED.includes(n.role) || [0, 8, 72].includes(n.role)))
@@ -66,8 +73,9 @@ async function visit(browser, base, name, options, walk) {
   const over = await p.evaluate(() => [...document.querySelectorAll('.screen .note, .screen button:not(.camera button)')].map(e => `${e.closest('.device').id} ${e.closest('[class]')?.className}: ${e.textContent}`)); check('the page\'s own words and buttons are on no screen, but the camera\'s', !over.length, over.join(' / '))
   check('no request after it was loaded', asked.length === loaded, `${loaded} while loading; ${asked.slice(loaded).join(' ')}`)
   check('only its own folder was asked', asked.every(u => u.startsWith(base + '/')))
-  check('every file is asked for by its build', asked.filter(u => !u.endsWith('/index.html')).every(u => /\?v=[0-9a-f]{8}$/.test(u)))
-  check('nothing in the browser\'s storage', await p.evaluate(async () => localStorage.length + sessionStorage.length + document.cookie.length + ((await indexedDB.databases?.()) || []).length + (await caches.keys().catch(() => [])).length) === 0)
+  check('every file is asked for by its build', asked.filter(u => !u.endsWith('/' + ENTRY) && !(OWN && PLAIN.test(u))).every(u => /\?v=[0-9a-f]{8}$/.test(u)))
+if (APP) check('in the browser\'s storage: the app\'s own database alone', await p.evaluate(async own => localStorage.length + sessionStorage.length + document.cookie.length + (await caches.keys().catch(() => [])).filter(k => !own || !k.startsWith('vulti-blood ')).length === 0 && ((await indexedDB.databases?.()) || []).every(x => x.name === 'vulti-blood-wasm'), OWN))
+  else check('nothing in the browser\'s storage', await p.evaluate(async () => localStorage.length + sessionStorage.length + document.cookie.length + ((await indexedDB.databases?.()) || []).length + (await caches.keys().catch(() => [])).length) === 0)
   check('no error, no warning', !wrong.length, wrong.join(' / '))
   check('no call for a system\'s window', (await p.evaluate(() => demo.ask('info'))).reached.length === 0)
   const { missing } = await p.evaluate(() => demo.ask('info'))
@@ -228,7 +236,7 @@ async function byHand(t) {
   check('unlocked by the other device, both logins there', (await dev('laptop', 'text')).includes('bridge.example') && (await dev('phone', 'text')).includes('Linked'))
   await until('watch', 'Unlocked', 3000); check('the watch says Unlocked', true)
   await p.waitForTimeout(1500); await shot('open')
-  await p.click('#restart'); await p.waitForFunction(() => demo.ready && demo.all.phone.said.screen)
+  await p.click('#restart'); if (APP) { await p.click('#surely'); await p.waitForFunction(() => !demo.ready) } await p.waitForFunction(() => demo.ready && demo.all.phone.said.screen)
   check('Restart demo: no vault anywhere', !(await dev('laptop', 'vault')) && !(await dev('phone', 'vault')) && (await dev('laptop', 'text')).includes('Add vault'))
 }
 
@@ -355,11 +363,11 @@ async function three(t) {
   const { p, click, type, until, dev, shot } = t
   const requests = async () => (await p.evaluate(() => performance.getEntriesByType('resource').length))
   const before = await requests()
-  check('Add a phone stands at the top, in the row and under the watch', await p.evaluate(() => ['morephone', 'ghost', 'more'].every(id => { const r = document.getElementById(id).getBoundingClientRect(); return r.width > 40 && r.bottom < innerHeight })))
-  await p.click('#ghost'); await p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
+  if (!APP) check('Add a phone stands at the top, in the row and under the watch', await p.evaluate(() => ['morephone', 'ghost', 'more'].every(id => { const r = document.getElementById(id).getBoundingClientRect(); return r.width > 40 && r.bottom < innerHeight })))
+  await p.click(APP ? '#morephone' : '#ghost'); await p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
   check('Add a phone: a second one, with the app\'s first page', (await dev('phone2', 'text')).includes('Add vault') && await p.textContent('#more') === 'Remove Phone 2')
   await p.waitForTimeout(300); check('it is told', /Phone 2 is there/.test(await p.textContent('#news')), await p.textContent('#news'))
-  check('all are whole in the window\'s width', await p.evaluate(() => [...document.querySelectorAll('.device:not([hidden])')].every(d => { const r = d.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth })))
+  check('all are whole in the window\'s width', await p.evaluate(() => [...document.querySelectorAll('.device:not([hidden])')].filter(d => d.checkVisibility()).every(d => { const r = d.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth })))
   await click('laptop', 'Add vault'); await click('laptop', 'This computer and two phones'); await click('laptop', 'Continue')
   await click('laptop', 'Vault name'); await type('Trio'); await click('laptop', 'Vault name again'); await type('Trio'); await click('laptop', 'Create vault')
   await until('laptop', 'setup2 | '); await p.waitForFunction(() => demo.all.laptop.code); await p.waitForSelector('#phone2 .under button'); await holdUp(p, 'phone')
@@ -379,15 +387,15 @@ async function three(t) {
   await pair(t, 'laptop', 'phone', 'Trio'); await pair(t, 'laptop', 'phone2', 'Trio'); await pair(t, 'phone', 'phone2', 'Trio'); await pair(t, 'phone2', 'laptop', 'Trio')
   // The vault's third part is lost with the phone; the two others go on.
   const gone = p.waitForFunction(() => document.getElementById('news').textContent.includes('Phone 2 is gone'), null, { timeout: 8000 }).then(() => true, () => false)
-  await p.click('#more'); await p.waitForFunction(() => !demo.all.phone2)
+  await p.click('#morephone'); await p.waitForFunction(() => !demo.all.phone2)
   check('Remove: the phone is gone, and it is told', await gone && await p.evaluate(() => document.getElementById('phone2').hidden) && await p.textContent('#more') === 'Add a phone')
   await p.waitForFunction(() => !demo.all.laptop.said.nodes.some(n => /Linked to.*Phone 2/.test(n.text)), null, { timeout: 15000 }); check('the laptop no longer says it is linked to it', true)
   await click('laptop', 'Lock'); await until('laptop', 'locked | '); await p.waitForTimeout(1300)
   await click('laptop', 'Unlock'); if (!(await dev('laptop', 'code'))) { await click('laptop', 'Vault name'); await type('Trio'); await click('laptop', 'Unlock') }
   await p.waitForFunction(() => demo.all.laptop.code); await holdUp(p, 'phone'); await until('laptop', 'unlocked | '); check('the two that are left still open it', await dev('laptop', 'entries') === 2)
-  await p.click('#more'); await p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
+  await p.click('#morephone'); await p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
   check('Add again: a new phone, which knows nothing of the vault', !(await dev('phone2', 'vault')) && (await dev('phone2', 'text')).includes('Add vault'))
-  await p.click('#restart'); await p.waitForFunction(() => demo.ready && demo.all.phone.said.screen)
+  await p.click('#restart'); if (APP) { await p.click('#surely'); await p.waitForFunction(() => !demo.ready) } await p.waitForFunction(() => demo.ready && demo.all.phone.said.screen)
   check('Restart demo: one phone again', await p.evaluate(() => !demo.all.phone2 && document.getElementById('phone2').hidden))
   check('a phone more asks nothing of the network', await requests() === before, `${before} before and after`)
 }
@@ -413,7 +421,7 @@ async function later(t) {
   await until('phone2', 'Linked to', 20000); await save(t, 'phone', 'fjord.example'); await until('phone2', 'fjord.example', 20000); await until('laptop', 'fjord.example', 20000); check('a new login arrives on both others', true)
   await pair(t, 'laptop', 'phone', 'Duo'); await pair(t, 'laptop', 'phone2', 'Duo'); await pair(t, 'phone2', 'phone', 'Duo')
   // Phone 2 is lost, and a new one takes its place.
-  await p.click('#more'); await p.waitForFunction(() => !demo.all.phone2); await p.click('#more'); await p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
+  await p.click('#morephone'); await p.waitForFunction(() => !demo.all.phone2); await p.click('#morephone'); await p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
   await click('phone', 'Lock'); await until('phone', 'locked | '); await p.waitForTimeout(1300); await click('laptop', 'Unlock'); if (!(await dev('laptop', 'code'))) { await click('laptop', 'Vault name'); await type('Duo'); await click('laptop', 'Unlock') }
   await p.waitForFunction(() => demo.all.laptop.code); await holdUp(p, 'phone'); await until('laptop', 'unlocked | ')
   await click('laptop', 'Settings'); await click('laptop', 'Devices and activity'); await until('laptop', 'Replaces a lost device'); await click('laptop', 'Add device'); await p.waitForTimeout(800); console.log('     replace:', (await dev('laptop', 'text')).slice(0, 400))
@@ -485,7 +493,7 @@ async function guided(t) {
   if (t.phone) check('one device at a time', await p.evaluate(() => [...document.querySelectorAll('.device')].filter(d => d.offsetWidth).length) === 1)
 }
 
-const make = require('./vaults.cjs')({ check, save, holdUp }), round = require('./around.cjs')({ check, save, holdUp })
+const make = require('./vaults.cjs')({ check, save, holdUp }), round = require('./around.cjs')({ check, save, holdUp, APP })
 
 ;(async () => {
   const server = http.createServer((q, r) => { const f = process.env.WASM && q.url.startsWith('/demo.wasm') ? process.env.WASM : path.join(HERE, path.normalize(q.url.split('?')[0])); if ((!f.startsWith(HERE) && f !== process.env.WASM) || !fs.existsSync(f)) { r.statusCode = 404; return r.end() }; r.setHeader('content-type', TYPES[path.extname(f)] || 'text/plain'); r.end(fs.readFileSync(f)) })
@@ -507,7 +515,7 @@ const make = require('./vaults.cjs')({ check, save, holdUp }), round = require('
     () => visit(browser, base, 'three', { ...wide, colorScheme: 'light', reducedMotion: 'reduce' }, three),
     () => visit(browser, base, 'later', { ...wide, colorScheme: 'dark', reducedMotion: 'reduce' }, later),
     ...['laptop', 'phone'].flatMap(d => [['code', make.withCode], ['two', make.two], ['three', make.three]].map(([n, w]) => Object.assign(() => visit(browser, base, `${n}-${d}`, plain, w(d)), { called: `${n}-${d}` }))),
-    ...Object.entries(round).map(([n, w]) => Object.assign(() => visit(browser, base, n, { ...wide, deviceScaleFactor: 1, reducedMotion: 'reduce' }, w), { called: n })),
+    ...Object.entries(round).filter(([n]) => n !== (APP ? 'again' : 'stays')).map(([n, w]) => Object.assign(() => visit(browser, base, n, { ...wide, deviceScaleFactor: 1, reducedMotion: 'reduce' }, w), { called: n })),
     ...NAME === 'firefox' ? [] : [() => visit(browser, base, 'guide-phone', touch, t => guided({ ...t, phone: true })),
     () => visit(browser, base, 'finger', touch, byFinger)],
   ]
@@ -527,6 +535,7 @@ const make = require('./vaults.cjs')({ check, save, holdUp }), round = require('
   ])
   // A key in a picture is most of a minute of computing, and a vault on one device needs two of them: KEYS=1, or KEYS=only.
   const keys = ['laptop', 'phone'].flatMap(d => [['alone', make.alone], ['picture', make.withPicture]].map(([n, w]) => Object.assign(() => visit(browser, base, `${n}-${d}`, plain, w(d)), { called: `${n}-${d}` })))
+  if (APP) keys.splice(0, keys.length, Object.assign(() => visit(browser, base, 'kept', { ...plain, acceptDownloads: true }, make.kept), { called: 'kept' }))
   if (process.env.KEYS) await run(process.env.WAYS ? keys.filter(x => process.env.WAYS.split(',').includes(x.called)) : keys, 2)
   await browser.close(); server.close()
   console.log(`${good} good, ${bad} bad`)

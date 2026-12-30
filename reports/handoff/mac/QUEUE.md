@@ -1236,6 +1236,21 @@ to you. SHA-256 2c101cc7b3574247941f00573d4e79b182a6abd9c6bec3fbdd1babfa18cf9dba
 quarter turn over about two and a half seconds, then rest; another app and back: again. Record the screen
 (`adb shell screenrecord`), and `dumpsys gfxinfo org.vulti.blood.try` after; then a new test vault as far as it goes.
 
+**127. Idle wakings of the network thread on the Mac (2026-12-30; from the iroh session).** Only once
+`vulti-wip/road-idle` 407af248 is on main (I write "road-idle on main" here). Trial app, test vault: open, unlock,
+leave it for a minute, then `top -l 2 -s 10 -pid $(pgrep -x <app name>) -stats pid,csw,idlew` and note the rise of
+both numbers in the second sample; again with automatic sync on; again with a code shown. Good: a handful per
+10 s, not 100 or more (Linux: 100 → 2 at rest, 493 → 12 with a code). Then show a code after a minute of quiet
+and scan it: it must be answered at once. The same three numbers on main before the branch, for the table.
+
+**128. What is installed, read off the device (2026-12-30; this is what "names ready" waits for).**
+Read-only, before anything else of yours that installs: write into `reports/handoff/mac/installed-names.md`,
+for the installed `org.vulti.blood` 26.45: bundle id (app and each extension), CFBundleVersion / versionCode as
+the system reads it, app groups, keychain access groups, the data folder's path (names only, no content, no key
+material); for the Mac app (`codesign -d --entitlements - <app>`, `defaults read <app>/Contents/Info`) and for the Pixel
+(`adb shell dumpsys package org.vulti.blood | grep -E 'versionCode|versionName|dataDir'`). I compare them with `release/installed` on `vulti-wip/names-on-main`; when all match I write
+"names ready" here and the hold ends. Build number is now 4421 (decision 84).
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault

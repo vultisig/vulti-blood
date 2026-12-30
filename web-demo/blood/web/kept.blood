@@ -1,0 +1,106 @@
+// The app in a page: what a device has on its disk and its keys, as one run of bytes that the page keeps in the browser and gives back when it is
+// opened again (page/keep.js). A Mac has a disk and a Secure Enclave for them. The files are the app's own, sealed as on a disk; the keys are not:
+// STAND-IN, whoever can use this browser has them.
+namespace app.web
+
+const MARK: str = "VWK1"
+
+fn put32(mut b: std.bytes.Bytes, n: u64) { let x: [u8; 4] = [0; 4]; for i in 0u64..4u64 { x[i] = ((n >> (8u64 * i)) & 0xFF).to_u8() }; b.push_bytes(x) }
+fn put_run(mut b: std.bytes.Bytes, x: [u8]) { put32(mut b, x.len()); b.push_bytes(x) }
+
+struct Reader { at: u64 = 0, bad: bool = false }
+fn Reader.n(mut r: Reader, b: [u8]) -> u64 {
+    if r.bad || r.at + 4 > b.len() { r.bad = true; return 0 }
+    let n: u64 = 0
+    for i in 0u64..4u64 { n |= b[r.at + i].to_u64() << (8u64 * i) }
+    r.at += 4
+    n
+}
+fn Reader.run(mut r: Reader, b: [u8]) -> Vec<u8> {
+    let n = r.n(b)
+    if r.bad || r.at + n > b.len() { r.bad = true; return [] }
+    let x = b[r.at..r.at + n].to_vec()
+    r.at += n
+    x
+}
+
+/// How often what is kept has changed: writes, a switch of the vault, a key for ssh made or dropped.
+fn Kit.version(k: Kit) -> u64 {
+    let ssh = k.keys.with_mutex { mut s => s.ssh_made * 64 + s.ssh.len() }
+    let h = k.homes.with_mutex { mut h => h.version }
+    h * 4096 + ssh + 1
+}
+
+fn Kit.bytes(k: Kit) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.new()
+    b.push_str(MARK)
+    put_run(mut b, k.raw)
+    let ssh = k.keys.with_mutex { mut s =>
+        let x = std.bytes.Bytes.new()
+        put32(mut x, s.ssh_made)
+        put32(mut x, s.ssh.len())
+        for p in s.ssh { put_run(mut x, p.0); put_run(mut x, p.1) }
+        x
+    }
+    b.push_bytes(ssh.view_of())
+    ssh.zeroize()
+    let names: Vec<str> = k.homes.with_mutex { mut h =>
+        put32(mut b, if h.second { 1 } else { 0 })
+        put32(mut b, if h.pending { 1 } else { 0 })
+        put32(mut b, h.colours[0].to_u64())
+        put32(mut b, h.colours[1].to_u64())
+        h.names.clone()
+    }
+    k.files.with_mutex { mut f =>
+        for n in names { if f.get(n) is .Some(x) { put_run(mut b, std.bytes.of_str(n)); put_run(mut b, x) } }
+    }
+    b
+}
+
+/// Into `out`, and its length; 0: nothing has changed since; more than `out` has room for: nothing is written, ask again.
+@export("vd_keep")
+pub fn vd_keep(w: u64, dev: u32, mut out: [u8]) -> u32 {
+    on_world(w, 0u32) { mut x =>
+        let i = dev.to_u64()
+        if i >= x.kits.len() { return 0 }
+        let v = x.kits[i].version()
+        if v == x.kits[i].kept { return 0 }
+        let b = x.kits[i].bytes()
+        let n = b.len()
+        if n <= out.len() { let _ = std.slice.copy_bytes(mut out, b.view_of()); x.kits[i].kept = v }
+        b.zeroize()
+        n.to_u32()
+    }
+}
+
+/// What `vd_keep` gave is there again, and the app reads its disk as at a start. 0: it is not that, and nothing was changed.
+@export("vd_kept")
+pub fn vd_kept(w: u64, dev: u32, data: [u8]) -> u32 {
+    on_world(w, 0u32) { mut x =>
+        let i = dev.to_u64()
+        if i >= x.kits.len() || data.len() < 4 || std.text.from_utf8_lossy(data[0..4]) != MARK { return 0 }
+        let r = Reader { at: 4 }
+        let raw = r.run(data)
+        if raw.len() != 96 { return 0 }
+        let soft = try { keys_of(raw)? } catch { _ => return 0 }
+        soft.ssh_made = r.n(data)
+        let many = r.n(data)
+        for _k in 0..std.num.min(many, 4096) { let blob = r.run(data); let key = r.run(data); soft.ssh.push((move blob, move key)) }
+        let second = r.n(data) != 0
+        let pending = r.n(data) != 0
+        let a = r.n(data)
+        let b = r.n(data)
+        let all: Vec<(str, Vec<u8>)> = []
+        while !r.bad && r.at < data.len() { let n = std.text.from_utf8_lossy(r.run(data)); let bytes = r.run(data); all.push((n, move bytes)) }
+        if r.bad || a > 8 || b > 8 { return 0 }
+        soft.strict = true
+        x.kits[i].keys.with_mutex { mut s => s.key.wipe(); s = move soft }
+        x.kits[i].raw = move raw
+        let names: Vec<str> = []
+        x.kits[i].files.with_mutex { mut f => for p in all { f.set(p.0, p.1); names.push(p.0.clone()) } }
+        x.kits[i].homes.with_mutex { mut h => h.second = second; h.pending = pending; h.colours = [a.to_u8(), b.to_u8()]; h.names = names.clone() }
+        provide { app.device.Memory(x.kits[i].files) } { provide { Disks(x.common, x.kits[i].account, x.kits[i].homes) } { x.devs[i].s.load() } }
+        x.kits[i].kept = x.kits[i].version()
+        1
+    }
+}

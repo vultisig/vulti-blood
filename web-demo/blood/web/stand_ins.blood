@@ -99,7 +99,7 @@ pub layer Desktop(table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, panel:
             .Time { at } => .Text { text: spoken(2, at, 0) }
             .Size { bytes } => .Text { text: spoken(4, bytes.to_i64(), 0) }
             .Number { n, .. } => .Text { text: spoken(5, n, 0) }
-            .Version => .Text { text: "demo" }
+            .Version => .Text { text: "wasm" }
             .Device => .Text { text: "This device" }
             .Person => .Text { text: "Demo" }
             .Flag { key } => if kept(files, "set/$key") == "1" { .Yes } else { .No }

@@ -24,6 +24,8 @@ sed -i 's/^pub fn enclosing_app(/fn bundle_around(/; s/\benclosing_app(/bundle_a
 grep -q '^fn bundle_around(' "$src/relay/app.blood" || { echo "helpers: app.blood is not as expected" >&2; exit 1; }
 cd "$src"; blood check; blood test
 [ -z "${HELPERS_CHECK:-}" ] || exit 0
+vb_root=$root; . "$root/release/lib.sh"
+if vb_release; then cat "$root/blood/ui_app/in_release/no_switches.c" >> "$src/relay/no_dumps_linux.c"; fi
 # Small rather than fast: they pass messages on.
 blood build mcp.main --release --opt z -o "$out/vulti-mcp"
 blood build native_host.main --release --opt z -o "$out/vulti-native-host"

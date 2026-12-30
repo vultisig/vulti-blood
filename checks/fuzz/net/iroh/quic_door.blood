@@ -83,6 +83,9 @@ priv fn forged(mut c: Connection, s: u64, payload: [u8], mut batch: Batch, to: s
     ok
 }
 
+/// The same for the door into iroh's node (engine_door.blood), once the keys are there.
+pub fn fuzz_say(mut c: Connection, payload: [u8], mut batch: Batch, to: std.sys.SocketAddr, gap: u64) -> bool { forged(mut c, 2, payload, mut batch, to, gap) }
+
 const HERE: u16 = 5003
 const THERE: u16 = 4433
 const PATTERN: u64 = 251
