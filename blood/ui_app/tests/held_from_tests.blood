@@ -159,3 +159,55 @@ fn ended(mut t: app.backup_tests.Stage, mut x: app.share.Taking) -> bool needs {
     let went: Result<(), app.call.Fault> = try { provide { app.device.Memory(t.f), app.device.Guarded(t.k) } { let _ = x.finish(mut t.w.s)?; t.w.s.open.reconcile(t.w.s.now)? } }
     went is .Ok(_)
 }
+
+test "two notes of who sent what, with no reading of the vault between them: both are known; and an own save beside a member's at one unlock" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k5 = app.core_tests.soft_of(5)?
+        let t = app.backup_tests.stage()?
+        let e = eve_joined(mut t, move k5)
+        let (ant, zebra) = (app.share_tests.id_of(t, "ant.example"), app.share_tests.id_of(t, "zebra.example"))
+        // As two members' runs whose saves have not landed yet.
+        let (one, other) = (two(1, t, ant), two(2, t, zebra))
+        for x in [(one.clone(), "a1a1"), (other.clone(), app.shares.OWN.clone())] {
+            assert added(t, x.0)
+            app.shares.note_from(mut t.w.s.open, [app.shares.From { record: app.beside.record_id(x.0), member: x.1.clone() }])
+        }
+        assert read_again(mut t) && t.w.s.open.contents.pending.len() == 2
+        assert app.share_host_tests.from_of(t, app.beside.record_id(one)) == .Member { id: "a1a1", name: "Eve's phone" } && app.share_host_tests.from_of(t, app.beside.record_id(other)) == .Own
+        // Those that are settled go, some readings later.
+        for _ in 0..2 { app.share_host_tests.settled(mut t, 120, .Reject) }
+        for _ in 0..4 { assert read_again(mut t) }
+        app.shares.note_from(mut t.w.s.open, [app.shares.From { record: std.text.repeat("ab", 32), member: "a1a1" }])
+        assert app.shares.from(t.w.s.open).len() == 1
+        // Very many of its own push none of a member's out.
+        let many: Vec<app.shares.From> = []
+        for i in 0..250u64 { many.push(app.shares.From { record: app.beside.record_id(std.bytes.of_str("$i")), member: app.shares.OWN.clone() }) }
+        many.push(app.shares.From { record: std.text.repeat("cd", 32), member: "a1a1" })
+        app.shares.note_from(mut t.w.s.open, many)
+        let members: u64 = 0
+        for f in app.shares.from(t.w.s.open) { if f.member == "a1a1" { members += 1 } }
+        assert members == 2 && app.shares.from(t.w.s.open).len() == 200
+
+        // Both kinds lie here when the vault is told to take them.
+        t.w.s.open.stored.others = []
+        assert laid(t, "ant.example", "bob", "Test-1!own", "main") && laid(t, "zebra.example", "ada", "Test-1!hers", "member")
+        t.w.s.todo.push(.Sharing { work: .Take })
+        for _ in 0..4 { t.turn(130) }
+        let (own, hers) = (0u64, 0u64)
+        for p in t.w.s.open.contents.pending { match app.share_host_tests.from_of(t, p.record) { .Own => own += 1, .Unknown => (), .Member { .. } => hers += 1 } }
+        std.sys.Stdio.eprintln("${t.w.s.open.contents.pending.len()} wait, $own own, $hers hers, ${app.shares.from(t.w.s.open).len()} noted")
+        assert t.w.s.open.contents.pending.len() == 2 && own == 1 && app.shares.from(t.w.s.open).len() == 2
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+fn added(t: app.backup_tests.Stage, b: Vec<u8>) -> bool { let went: Result<(), app.call.Fault> = try { app.session.add(t.w.s.open.stored.log, b)? }; went is .Ok(_) }
+fn read_again(mut t: app.backup_tests.Stage) -> bool needs { key_shares.Vc, std.tasks.Tasks } { let went: Result<(), app.call.Fault> = try { provide { app.device.Memory(t.f), app.device.Guarded(t.k) } { t.w.s.open.reconcile(t.w.s.now)? } }; went is .Ok(_) }
+/// A save that a locked device made, in this one's inbox; `who`: "member" for one that a member's device sent it.
+fn laid(t: app.backup_tests.Stage, site: str, user: str, password: str, who: str) -> bool needs { key_shares.Vc, std.sys.Random } {
+    let went: Result<(), app.call.Fault> = try { provide { app.device.Memory(t.f), app.device.Guarded(t.k) } {
+        let n = app.inbox.add_at("main", app.core_tests.login(site, user, password, "", T0 + 60)?, app.device.Keys.public(), T0 + 60)?
+        if who == "member" { let _ = app.device.Disk.write("${n.1}.meta", std.bytes.of_str("{\"carried\":true,\"member\":\"a1a1\"}")) }
+    } }
+    went is .Ok(_)
+}

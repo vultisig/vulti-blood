@@ -96,11 +96,25 @@ pub fn from(o: app.session.Open) -> Vec<From> {
     out
 }
 fn is_record(s: str) -> bool { if s.len() != 64 { return false }; for b in std.bytes.of_str(s) { if !(b >= 48 && b <= 57 || b >= 97 && b <= 102) { return false } }; true }
-/// `new`, and those that wait still. It is on the disk with the vault's next save, which puts the records there too.
+/// How many readings may land before one that has a record just noted: those that were on their way already.
+const NOTED_FOR: u64 = 3
+/// `new`, those that wait still, and those noted so lately that no reading can be trusted to have seen them. It is on the disk with the vault's next save,
+/// which puts the records there too. A member's come first: what is cut are the vault's own.
 pub fn note_from(mut o: app.session.Open, new: [From]) {
     if new.is_empty() { return }
-    let all = new.to_vec()
-    for f in from(o) { let waits = false; for p in o.contents.pending { if p.record == f.record { waits = true } }; for n in new { if n.record == f.record { waits = false } }; if waits { all.push(f.clone()) } }
+    let now = o.version
+    o.noted.retain { x => now < x.1 + NOTED_FOR }
+    let was: Vec<From> = []
+    for f in from(o) {
+        let keeps = false
+        for p in o.contents.pending { if p.record == f.record { keeps = true } }
+        for x in o.noted { if x.0 == f.record { keeps = true } }
+        for n in new { if n.record == f.record { keeps = false } }
+        if keeps { was.push(f.clone()) }
+    }
+    for n in new { o.noted.push((n.record.clone(), now)) }
+    let all: Vec<From> = []
+    for own in [false, true] { for f in new { if (f.member == OWN) == own { all.push(f.clone()) } }; for f in was { if (f.member == OWN) == own { all.push(f.clone()) } } }
     let b = std.bytes.Bytes.new()
     b.push_byte('{')
     for i in 0..std.num.min(all.len(), FROM_MOST) { if i > 0 { b.push_byte(',') }; b.push_str("\"${all[i].record}\":\"${all[i].member}\"") }
