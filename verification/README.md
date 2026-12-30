@@ -1,15 +1,18 @@
 # Vulti Blood verification results
 
-**Partial coverage.** Blood discharged **2,333 verification conditions across 96 contract checks** in 27 proof bundles. Counts include two standard library contracts, projections and a repeated proof of the cosigner predicate required by a caller. The [workflow run](end-to-end.log) passed 21 tests, including 17 finite models with 1,524 transitions in total. These are separate from the [six earlier models](finite.log). No theorem establishes the security of the full application or all inputs to any complete cryptosystem.
+**Partial coverage.** Blood discharged **2,365 verification conditions across 103 contract checks** in 30 proof bundles. The checker also accepted 24 derived theorems. Counts include two standard library contracts, projections and a repeated proof of the cosigner predicate required by a caller. The [workflow run](end-to-end.log) passed 21 tests, including 17 finite models with 1,524 transitions in total. These are separate from the [six earlier models](finite.log). No theorem establishes the security of the full application or all inputs to any complete cryptosystem.
 
 [Package fingerprints](regressions.json) and [source hashes](inputs.json) identify the checked inputs. The original suites were developed in the build43 working tree. Historical logs refer to that checkout. Test data comes from public vectors and synthetic fixtures.
 
 ## Additional proofs and fixes
 
+- [Threshold recovery](cic/threshold/README.md) covers the projected admission gates for arbitrary prefix lengths across the three unlock implementations.
+- [Decoy isolation](cic/isolation/README.md) proves preservation across arbitrary histories of seven projected guards. The [contradiction tactic patch](cic/toolchain/contradiction.patch) constructs a reflexivity witness for negated self-equality.
+- [P-384 and shares JSON](cic/hexcodec/README.md) cover every 64-bit input to sign_mask and every nibble in both supported hex cases.
 - [ML-KEM compression](cic/universal_crypto/README.md) covers every canonical coefficient at the three supported widths.
-- [Pairing counters](cic/history/README.md) cover arbitrary sequential histories under the projected transition rules. Sending now rejects exhaustion before encryption.
+- [Pairing counters](cic/history/README.md) cover arbitrary sequential histories, exact acceptance counts and cross-peer ordering under an explicit authenticated-origin assumption. Sending now rejects exhaustion before encryption.
 - [Slot locking](cic/concurrent/README.md) covers an admission predicate and a conditional mutual exclusion invariant. Disk callbacks previously ran after lock failure.
-- [Persistence](cic/storage/README.md) covers single-slot decisions. A simulated read failure let an older epoch overwrite a newer one. A failed unlink could be reported as successful. Ordinary slot operations now propagate these failures. Multi-file deletion can still partially complete. Decoy bulk removal remains outside this fix.
+- [Persistence](cic/storage/README.md) covers single-slot decisions, conditional epoch monotonicity and failure propagation through arbitrary sequences of represented writes. A simulated read failure let an older epoch overwrite a newer one. A failed unlink could be reported as successful. Ordinary slot operations now propagate these failures. Multi-file deletion can still partially complete. Decoy bulk removal remains outside this fix.
 - [DERP](cic/derp/stage.py) covers both byte classifiers. The [producer patch](cic/toolchain/path-budget.patch) separates block visits from symbolic paths and bounds both. The independent checker builds before the patch is applied.
 
 ## End-to-end checks
@@ -84,11 +87,15 @@ python3 -B verification/check-evidence.py --replay-log replay.log
 ./verification/cic/run.sh > rebuild.log
 python3 -B verification/check-evidence.py --rebuild-log rebuild.log
 ./verification/run.sh
+./verification/cic/history/test.sh .
+./verification/cic/storage/test.sh .
 ./verification/end-to-end.sh > workflows.log
 python3 -B verification/check-evidence.py --workflow-log workflows.log
 PATH="$HOME/Dev/Vulti/blood-out/upstream-0.0.23:$PATH" ./verification/network/full.sh
 PATH="$HOME/.cargo/bin:$PATH" ./verification/build-seam.sh
 ```
+
+The [UI suite](cic/concurrent/README.md) uses the matching toolkit compiler and standard library store. Run `./verification/ui.sh` with that environment. The [tactic regression](cic/toolchain/test-contradiction.sh) takes the full proof build directory as its argument. It checks both the valid decoy theorem and the rejection of an invalid ordinary-session variant.
 
 The workflow command also requires Blood 0.0.23 (#219fa5d2) for the network packages, configurable with `BLOOD_NET`. The XChaCha model reads a digest-pinned RustCrypto test file from Cargo's cache or `XCHACHA_VECTORS`. The ACVP script fetches missing pinned public vectors. Supply a populated `ACVP_DIR` to run offline. The combined runner disables verdict caching and checks each suite's exact pass count.
 

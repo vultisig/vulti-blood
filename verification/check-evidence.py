@@ -37,6 +37,7 @@ check_workflows(here/'end-to-end.log')
 bundles=set(certs.rglob('*.bproof'))
 require(bundles=={here.parent/p for p in manifest if p.endswith('.bproof')},'Certificate inventory changed')
 goals=0
+theorems=set()
 names=set()
 for cert in sorted(bundles):
     for suffix in ('.log','.spec.lock','.recheck'):
@@ -55,10 +56,15 @@ for cert in sorted(bundles):
         require(key not in names and a==b and int(a)>0 and int(paths)>0,name)
         goals+=int(a)
         names.add(key)
+    derived=re.findall(r'^THEOREM (\S+): steps=',log,re.M)
+    require(len(set(derived))==len(derived),'Duplicate theorem in '+cert.name)
+    theorems.update((cert,n) for n in derived)
+    receipts=sum(int(a) for _,a,_,_ in rows)+len(derived)+len(re.findall(r"^LEMMA ",log,re.M))
+    require(f' receipts={receipts} theorems={len(derived)} ' in log,'Wrong VC count for '+cert.name)
     if cert.stem in ('time','wide','mirror','concurrent','storage'):
         require('MODULAR_CLOSURE ok' in log and 'all proved in this run' in log,cert.name)
-require((len(bundles),len(names),goals)==(27,96,2333),'Unexpected theorem coverage')
-print(f'Sources and receipts match. {len(bundles)} bundles, {len(names)} contract checks, {goals} goals.')
+require((len(bundles),len(names),goals,len(theorems))==(30,103,2365,24),'Unexpected theorem coverage')
+print(f'Sources and receipts match. {len(bundles)} bundles, {len(names)} contract checks, {goals} goals, {len(theorems)} derived theorems.')
 if len(sys.argv)==1:
     print('Use cic/run.sh --replay for kernel replay.')
 elif len(sys.argv)==3 and sys.argv[1]=='--workflow-log':

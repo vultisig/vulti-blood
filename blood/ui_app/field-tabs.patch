@@ -1,0 +1,128 @@
+diff --git a/pkg/ui/routing/reveal.blood b/pkg/ui/routing/reveal.blood
+index 256ee7731..12f75a45e 100644
+--- a/pkg/ui/routing/reveal.blood
++++ b/pkg/ui/routing/reveal.blood
+@@ -187,7 +187,7 @@ fn owned_slot<Msg>(w: Scene<Msg>, owner: ui.Id, act: u16, key: Option<ui.KeyIn>)
+ /// The next control in declaration order after the focus that a `Scroll` hides, when it comes
+ /// before `visible`, the next one in sight. Without this Tab would pass over it.
+ @budget(max_heap_allocs: 0)
+-fn hidden_tab_stop<Msg>(w: Scene<Msg>, visible: ui.Id, reverse: bool) -> Option<ui.authority.Target> {
++fn hidden_tab_stop<Msg>(w: Scene<Msg>, visible: ui.Id, reverse: bool, fields: bool) -> Option<ui.authority.Target> {
+     let n = w.slab.v.decl.len()
+     if n == 0u64 || w.slab.shown.exiting_from.to_u64() != n { return .None }
+     let from: u64 = if w.eph.focus.is_none() { n } else if w.slab.v.decl.find(w.eph.focus) is .Some(at) { at.to_u64() } else { n }
+@@ -198,6 +198,7 @@ fn hidden_tab_stop<Msg>(w: Scene<Msg>, visible: ui.Id, reverse: bool) -> Option<
+         if cur == n { continue }
+         let id = w.slab.v.decl.id[cur]
+         if id == visible || id == w.eph.focus { return .None }
++        if fields && !tab_editor(w, id) { continue }
+         if w.control(id) is .Some(_) || !scrolled_out(w, cur) || ui.engine.is_no_tab_stop(w.slab.v.decl, id) { continue }
+         let .Some(r) = w.authority.right(id.bits) else { continue }
+         if !r.enabled || r.target.window != w.routing.window { continue }
+diff --git a/pkg/ui/step.blood b/pkg/ui/step.blood
+index 7318061e5..c8504101f 100644
+--- a/pkg/ui/step.blood
++++ b/pkg/ui/step.blood
+@@ -192,6 +192,8 @@ pub struct Scene<Msg> {
+     key_repeats: bool = false
+     /// Hosts that map system Back to Escape can dismiss without switching to keyboard focus.
+     pub escape_keeps_pointer_focus: bool = false
++    /// Apple keyboard navigation with Full Keyboard Access off.
++    pub field_tabs: bool = false
+     /// Set when an effect asked to enter or leave full screen; the next step hands it to the shell.
+     fullscreen: bool
+     /// Field clipboard last written by Cmd+C/Cmd+X and read by Cmd+V.
+@@ -3976,9 +3978,16 @@ pub fn Scene.edit_field<A: App<Msg>, Msg: std.Clone>(mut w: Scene<Msg>, mut app:
+     drv.edited()
+ }
+-
++
++/// Native editors and application-defined text inputs share one field order.
++@budget(max_heap_allocs: 0)
++fn tab_editor<Msg>(w: Scene<Msg>, id: ui.Id) -> bool {
++    if ui.engine.current_field(w, id) is .Some(f) { return !f.read_only }
++    ui.engine.has_editor_role(w.slab.v.decl, id)
++}
++
+ /// Cycle confirmed, still-admitted controls, wrapping in either direction.
+ @budget(max_heap_allocs: 0)
+-fn tab_focus<Msg>(w: Scene<Msg>, reverse: bool) -> ui.Id {
++fn tab_focus<Msg>(w: Scene<Msg>, reverse: bool, fields: bool) -> ui.Id {
+     let table = w.latch.routes()
+     let n = w.routing.displayed.tabs.len()
+     let first = ui.Id.none()
+@@ -3990,6 +3999,10 @@ fn tab_focus<Msg>(w: Scene<Msg>, reverse: bool) -> ui.Id {
+         if ui.authority.admit(w.authority, p) is .None { continue }
+         let id = ui.Id { bits: target.owner.key }
+         if id != w.eph.focus && ui.engine.is_no_tab_stop(w.slab.v.decl, id) { continue }
++        if fields && !tab_editor(w, id) {
++            if id == w.eph.focus { seen = true }
++            continue
++        }
+         if first.is_none() { first = id }
+         if seen { return id }
+         if id == w.eph.focus { seen = true }
+@@ -4237,8 +4250,15 @@ priv fn own_key<Msg: std.Clone>(mut w: ui.Scene<Msg>, key: ui.KeyIn, mods: ui.Mo
+     match key {
+         ui.KeyIn.Tab => {
+             clear_pending_focus(mut w)
+-            let target = tab_focus(w, mods.shift)
+-            if hidden_tab_stop(w, target, mods.shift) is .Some(stop) {
++            let fields = w.field_tabs
++            let target = tab_focus(w, mods.shift, fields)
++            let hidden = hidden_tab_stop(w, target, mods.shift, fields)
++            // With no next editor keep buttons reachable, including single-field forms.
++            if fields && hidden.is_none() && (target.is_none() || target == w.eph.focus) {
++                target = tab_focus(w, mods.shift, false)
++                hidden = hidden_tab_stop(w, target, mods.shift, false)
++            }
++            if hidden is .Some(stop) {
+                 // It takes the focus once the scroll has brought its route into the frame.
+                 if reveal_node(mut w, ui.Id { bits: stop.owner.key }) {
+                     let _ = focus_button(mut w.eph, ui.Id.none())
+diff --git a/pkg/ui/view.blood b/pkg/ui/view.blood
+index c52f6ff8c..31f89655f 100644
+--- a/pkg/ui/view.blood
++++ b/pkg/ui/view.blood
+@@ -2008,6 +2008,18 @@ fn is_input_handler_node(d: ui.engine.Decl, node: u64) -> bool {
+     has_node_mark(d, node, .InputHandler)
+ }
+-
++
++@budget(max_heap_allocs: 0)
++fn has_editor_role(d: ui.engine.Decl, id: ui.Id) -> bool {
++    let .Some(node) = d.find(id) else { return false }
++    let at = mark_lower_bound(d, node)
++    while at < d.marks.len() && d.marks[at].node == node {
++        let m = d.marks[at]
++        if m.extra == ui.engine.MARK_ROLE && (m.aux0 == ui.engine.Role.TextField.raw().to_u32() || m.aux0 == ui.engine.Role.SecureField.raw().to_u32()) { return true }
++        at += 1u64
++    }
++    false
++}
++
+ /// Whether `View.no_tab_stop` was said of `id`.
+ @budget(max_heap_allocs: 0)
+ fn is_no_tab_stop(d: ui.engine.Decl, id: ui.Id) -> bool {
+diff --git a/pkg/ui/window/core.blood b/pkg/ui/window/core.blood
+index 422050089..a4faef7f5 100644
+--- a/pkg/ui/window/core.blood
++++ b/pkg/ui/window/core.blood
+@@ -806,6 +806,7 @@ priv fn begin_host_dispatch<Msg: std.Clone>(
+         let (drv, pump) = InputDriver.begin_mods(mut w, mac_mods(ev.mods), time_ns)
+         return (true, move drv, move pump)
+     }
++    if ev.kind == EV_KEY && ev.a == HOST_KEY_TAB { w.field_tabs = (ev.mods & 32u32) != 0u32 }
+     let .Some(input) = decoded else { return (false, InputDriver {}, .Done) }
+     let meta = input_meta_from_host(ev, w.now_ns)
+     let (drv, pump) = InputDriver.begin_input_with_meta(mut w, input, 0u64, meta)
+
+--- a/pkg/ui/mac/shell_mac.m
++++ b/pkg/ui/mac/shell_mac.m
+@@ -3650,5 +3650,6 @@
+                         uint32_t mods = translate_mods(e.modifierFlags);
+                         uint32_t key_mods = mods | (e.isARepeat ? UI_MOD_REPEAT : 0u);
+                         int32_t named = named_key_code(e.keyCode);
++                        if (named == UI_KEY_TAB && ![NSApp isFullKeyboardAccessEnabled]) key_mods |= 32u;
+                         int32_t hw_kc = (int32_t)e.keyCode;
+                         // A Cmd chord the menu bar owns (Quit, Enter Full Screen, Minimize, Close) runs there

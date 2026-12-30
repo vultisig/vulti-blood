@@ -1,0 +1,10 @@
+namespace vproof
+priv fn policy(decoy: bool, op: u8, slot: u64, prior: u64, proposed: u64, ret: u64) -> bool {
+    if decoy { ret == prior }
+    else if op < 5 { ret == proposed }
+    else if op < 7 { if slot == 0 { ret == prior } else { ret == proposed } }
+    else { ret == prior }
+}
+@derive(Copy)
+@verify.Contract(target: protected_step, post: policy, total: true)
+priv struct Isolation {}

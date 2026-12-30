@@ -1,0 +1,11 @@
+K2 direct-lib [pCIC]: 2 target(s), 461 linked fn(s) (admit=9718ms select=11ms inspect=1972ms link=427ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: BLOOD_SOURCE/tools/verify/kernel-lean/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 2 file(s) (2 goal(s), 0 lemma(s), 0 theorem(s), 0 loop(s))
+PROVED vproof.digit [pCIC total]: goals=1/1 paths=1 traps=0 safety=0 steps=245871 taint=public time=7398599us
+PROVED vproof.sign_mask [pCIC total]: goals=1/1 paths=1 traps=0 safety=0 steps=39772 taint=public time=1294069us
+BOUNDARY ok=true headlines=4 spec_consts=6 contract_consts=4 axioms=[Classical.choice, Quot.sound, propext] time=44ms
+VC_LOCK root=a57203cd91e841e499b3f6473452b4542f8c88dd72a90e5a56535b0cd9b1ec4d receipts=2 theorems=0 prove_total=30602ms
+SPEC_LOCK root=9ba925db68f75c3703bb0417dd9e3c7f3b4859e72d07d0394b827c78f65896fa spec_consts=6
+  wrote spec lock -> hexcodec.spec.lock
+  wrote .bproof (1468342 B) -> hexcodec.bproof

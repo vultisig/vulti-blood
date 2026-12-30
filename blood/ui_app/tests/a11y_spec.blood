@@ -129,13 +129,14 @@ pub const SPEC: [Want; 150] = [
     Want { screen: "an agent asks for access", role: BUTTON, name: "Cancel", at: "AgentViews 93" },
     Want { screen: "Password health", role: HEADING, name: "Password health", at: "HealthViews 249" },
     // The screens of a11y_more.blood
+    // The Blood form explicitly replaces a key (bb7ece5f). Preserve the disabled-state check.
     Want { screen: "Export emergency key", role: HEADING, name: "Export emergency key", at: "EmergencyViews 76" },
     Want { screen: "Export emergency key", role: 12, name: "Picture", state: ui.SELECTED, at: "EmergencyViews 84" },
     Want { screen: "Export emergency key", role: 12, name: "QR code", at: "EmergencyViews 84" },
-    Want { screen: "Export emergency key", role: BUTTON, name: "Export", at: "EmergencyViews 105" },
+    Want { screen: "Export emergency key", role: BUTTON, name: "Replace key", at: "EmergencyViews 105" },
     Want { screen: "Export emergency key, a code", role: SECURE, name: "Passphrase", at: "EmergencyViews 94" },
     Want { screen: "Export emergency key, a code", role: SECURE, name: "Repeat passphrase", at: "EmergencyViews 96" },
-    Want { screen: "Export emergency key, a code", role: BUTTON, name: "Export", state: ui.DISABLED, at: "EmergencyViews 105" },
+    Want { screen: "Export emergency key, a code", role: BUTTON, name: "Replace key", state: ui.DISABLED, at: "EmergencyViews 105" },
     Want { screen: "Export emergency key, typed", role: TEXT, name: "The two are not the same", at: "EmergencyViews 98" },
     Want { screen: "a new key's code", role: TEXT, name: "Step {} of {}, {}", at: "RootView 634" },
     Want { screen: "making a new key", role: HEADING, name: "Making an emergency key", at: "EmergencyModel" },

@@ -97,3 +97,142 @@ theorem vproof.send_step.exhaustion :
     intro trace sealed step start exhausted distance;
     exact (Proofs.vproof.receive_step.exhaustion trace (fun i : Nat => 16) sealed step start exhausted distance)
 }
+
+theorem vproof.receive_step.exact_count :
+    (forall trace : (forall i : Nat, Nat),
+     forall size : (forall i : Nat, Nat),
+     forall auth : (forall i : Nat, Bool),
+     forall step : (forall i : Nat, (Specs.vproof.receive_step.post (trace i) (size i) (auth i) (trace (Nat.succ i)))),
+     forall count : (forall i : Nat, Nat),
+     forall initial : ((count 0) = 0),
+     forall accept : (forall i : Nat, (((Nat.lt (trace i) 18446744073709551615) && (Nat.le 16 (size i))) && ((auth i) = Bool.true)) ->
+         ((count (Nat.succ i)) = (Nat.succ (count i)))),
+     forall reject : (forall i : Nat, (Not (((Nat.lt (trace i) 18446744073709551615) && (Nat.le 16 (size i))) && ((auth i) = Bool.true))) ->
+         ((count (Nat.succ i)) = (count i))),
+     forall n : Nat, ((trace n) = (Nat.add (trace 0) (count n)))) := {
+    intro trace size auth step count initial accept reject n;
+    induction n {
+        zero => { rw [initial]; rfl },
+        succ k ih => {
+            have tr : (Specs.vproof.receive_step.post (trace k) (size k) (auth k) (trace (Nat.succ k))) := { exact (step k) };
+            cases tr { intro bounds result => cases result {
+                inl yes => cases yes { intro allowed increment => {
+                    have next : ((count (Nat.succ k)) = (Nat.succ (count k))) := { exact (accept k allowed) };
+                    rw [increment, next, ih]; rfl
+                } },
+                inr no => cases no { intro forbidden same => {
+                    have stay : ((count (Nat.succ k)) = (count k)) := { exact (reject k forbidden) };
+                    rw [same, stay]; exact ih
+                } }
+            } }
+        }
+    }
+}
+
+theorem vproof.send_step.exact_count :
+    (forall trace : (forall i : Nat, Nat),
+     forall sealed : (forall i : Nat, Bool),
+     forall step : (forall i : Nat, (Specs.vproof.send_step.post (trace i) (sealed i) (trace (Nat.succ i)))),
+     forall count : (forall i : Nat, Nat),
+     forall initial : ((count 0) = 0),
+     forall accept : (forall i : Nat, ((Nat.lt (trace i) 18446744073709551615) && ((sealed i) = Bool.true)) ->
+         ((count (Nat.succ i)) = (Nat.succ (count i)))),
+     forall reject : (forall i : Nat, (Not ((Nat.lt (trace i) 18446744073709551615) && ((sealed i) = Bool.true))) ->
+         ((count (Nat.succ i)) = (count i))),
+     forall n : Nat, ((trace n) = (Nat.add (trace 0) (count n)))) := {
+    intro trace sealed step count initial accept reject n;
+    have inc : (forall i : Nat, (((Nat.lt (trace i) 18446744073709551615) && (Nat.le 16 16)) && ((sealed i) = Bool.true)) ->
+         ((count (Nat.succ i)) = (Nat.succ (count i)))) := {
+        intro i yes;
+        cases yes { intro both ok => cases both { intro room tag => {
+            have allowed : ((Nat.lt (trace i) 18446744073709551615) && ((sealed i) = Bool.true)) := { split { exact room; exact ok } };
+            exact (accept i allowed)
+        } } }
+    };
+    have stay : (forall i : Nat, (Not (((Nat.lt (trace i) 18446744073709551615) && (Nat.le 16 16)) && ((sealed i) = Bool.true))) ->
+         ((count (Nat.succ i)) = (count i))) := {
+        intro i no;
+        have denied : (Not ((Nat.lt (trace i) 18446744073709551615) && ((sealed i) = Bool.true))) := {
+            intro possible;
+            cases possible { intro room ok => {
+                have allowed : (((Nat.lt (trace i) 18446744073709551615) && (Nat.le 16 16)) && ((sealed i) = Bool.true)) := {
+                    split { split { exact room; exact (Nat.le_refl 16) }; exact ok }
+                };
+                exact (no allowed)
+            } }
+        };
+        exact (reject i denied)
+    };
+    exact (Proofs.vproof.receive_step.exact_count trace (fun i : Nat => 16) sealed step count initial inc stay n)
+}
+
+theorem vproof.receive_step.causality :
+    (forall recv : (forall i : Nat, Nat),
+     forall size : (forall i : Nat, Nat),
+     forall auth : (forall i : Nat, Bool),
+     forall receive : (forall i : Nat, (Specs.vproof.receive_step.post (recv i) (size i) (auth i) (recv (Nat.succ i)))),
+     forall sent : (forall i : Nat, Nat),
+     forall sealed : (forall i : Nat, Bool),
+     forall send : (forall i : Nat, (Specs.vproof.send_step.post (sent i) (sealed i) (sent (Nat.succ i)))),
+     forall initial : (Nat.le (recv 0) (sent 0)),
+     forall origin : (forall i : Nat, Nat),
+     forall age : (forall i : Nat, Nat),
+     forall source : (forall i : Nat, (((Nat.lt (recv i) 18446744073709551615) && (Nat.le 16 (size i))) && ((auth i) = Bool.true)) ->
+        ((((sent (origin i)) = (recv i)) && ((sealed (origin i)) = Bool.true)) && ((Nat.add (Nat.succ (origin i)) (age i)) = i))),
+     forall n : Nat, (Nat.le (recv n) (sent n))) := {
+    intro recv size auth receive sent sealed send initial origin age source n;
+    induction n {
+        zero => exact initial,
+        succ k ih => {
+            have r : (Specs.vproof.receive_step.post (recv k) (size k) (auth k) (recv (Nat.succ k))) := { exact (receive k) };
+            have s : (Specs.vproof.send_step.post (sent k) (sealed k) (sent (Nat.succ k))) := { exact (send k) };
+            cases s { intro sbounds sout => cases sbounds { intro forward cap => {
+                have ready : (Nat.le (recv (Nat.succ k)) (sent k)) := {
+                    cases r { intro bounds result => cases result {
+                        inl yes => cases yes { intro allowed increment => {
+                            have src : ((((sent (origin k)) = (recv k)) && ((sealed (origin k)) = Bool.true)) && ((Nat.add (Nat.succ (origin k)) (age k)) = k)) := { exact (source k allowed) };
+                            cases src { intro packet earlier => cases packet { intro id emitted => cases allowed { intro checks ok => cases checks { intro room tag => {
+                                have space : (Nat.lt (sent (origin k)) 18446744073709551615) := { rw [id]; exact room };
+                                have ahead : (Nat.lt (sent (origin k)) (sent (Nat.add (Nat.succ (origin k)) (age k)))) := {
+                                    exact (Proofs.vproof.send_step.no_reuse sent sealed send (origin k) space emitted (age k))
+                                };
+                                rw [earlier, id] at ahead;
+                                rw [increment]; exact ahead
+                            } } } } }
+                        } },
+                        inr no => cases no { intro forbidden same => { rw [same]; exact ih } }
+                    } }
+                };
+                exact (Nat.le_trans (recv (Nat.succ k)) (sent k) (sent (Nat.succ k)) ready forward)
+            } } }
+        }
+    }
+}
+
+theorem vproof.receive_step.ordered :
+    (forall recv : (forall i : Nat, Nat),
+     forall size : (forall i : Nat, Nat),
+     forall auth : (forall i : Nat, Bool),
+     forall receive : (forall i : Nat, (Specs.vproof.receive_step.post (recv i) (size i) (auth i) (recv (Nat.succ i)))),
+     forall sent : (forall i : Nat, Nat),
+     forall sealed : (forall i : Nat, Bool),
+     forall send : (forall i : Nat, (Specs.vproof.send_step.post (sent i) (sealed i) (sent (Nat.succ i)))),
+     forall i : Nat,
+     forall gap : Nat,
+     forall j : Nat, forall later : ((Nat.add (Nat.succ i) gap) = j),
+     forall first : (((Nat.lt (recv i) 18446744073709551615) && (Nat.le 16 (size i))) && ((auth i) = Bool.true)),
+     forall p : Nat, forall q : Nat,
+     forall src1 : ((sent p) = (recv i)),
+     forall src2 : ((sent q) = (recv j)),
+     forall reverse : Nat, (Not ((Nat.add q reverse) = p))) := {
+    intro recv size auth receive sent sealed send i gap j later first p q src1 src2 reverse back;
+    have advance : (Nat.lt (recv i) (recv (Nat.add (Nat.succ i) gap))) := {
+        exact (Proofs.vproof.receive_step.no_reuse recv size auth receive i first gap)
+    };
+    have bound : (Nat.le (sent q) (sent (Nat.add q reverse))) := {
+        exact (Proofs.vproof.receive_step.monotone sent (fun i : Nat => 16) sealed send q reverse)
+    };
+    rw [later] at advance;
+    rw [back, src1, src2] at bound;
+    exact (Nat.not_le_of_lt (recv i) (recv j) advance bound)
+}

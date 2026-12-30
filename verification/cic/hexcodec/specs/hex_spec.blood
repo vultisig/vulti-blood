@@ -1,0 +1,15 @@
+namespace vproof
+priv fn digit_pre(n: u8, step: u8) -> bool { (n <= 9 || (n >= 10 && n <= 15)) && (step == 7 || step == 39) }
+priv fn digit_post(n: u8, step: u8, ret: u8) -> bool {
+    (n <= 9 && ret == n + 48) || (n >= 10 && ((step == 7 && ret == n + 55) || (step == 39 && ret == n + 87)))
+}
+@derive(Copy)
+@verify.Contract(target: digit, pre: digit_pre, post: digit_post, total: true)
+priv struct DigitSpec {}
+priv fn sign_pre(x: u64) -> bool { x < 9223372036854775808 || x >= 9223372036854775808 }
+priv fn sign_post(x: u64, ret: u64) -> bool {
+    (x >= 9223372036854775808 && ret == 18446744073709551615) || (x < 9223372036854775808 && ret == 0)
+}
+@derive(Copy)
+@verify.Contract(target: sign_mask, pre: sign_pre, post: sign_post, total: true)
+priv struct SignSpec {}

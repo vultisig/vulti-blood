@@ -1,0 +1,106 @@
+theorem vproof.epoch_step.monotone :
+    (forall disk : (forall i : Nat, Nat),
+     forall local : (forall i : Nat, Nat),
+     forall held : (forall i : Nat, Bool),
+     forall readable : (forall i : Nat, Bool),
+     forall marked : (forall i : Nat, Bool),
+     forall survives : (forall i : Nat, Bool),
+     forall sound : (forall i : Nat, (((marked i) = Bool.false) || (Nat.le (disk i) (local i)))),
+     forall step : (forall i : Nat,
+         (Specs.vproof.epoch_step.pre (disk i) (local i) (held i) (readable i) (marked i) (survives i)) ->
+         (Specs.vproof.epoch_step.post (disk i) (local i) (held i) (readable i) (marked i) (survives i) (disk (Nat.succ i)))),
+     forall start : Nat, forall distance : Nat,
+     (Nat.le (disk start) (disk (Nat.add start distance)))) := {
+    intro disk local held readable marked survives sound step start distance;
+    induction distance {
+        zero => exact (Nat.le_refl (disk start)),
+        succ k ih => {
+            have tr : (Specs.vproof.epoch_step.post (disk (Nat.add start k)) (local (Nat.add start k)) (held (Nat.add start k)) (readable (Nat.add start k)) (marked (Nat.add start k)) (survives (Nat.add start k)) (disk (Nat.succ (Nat.add start k)))) := {
+                exact (step (Nat.add start k) (sound (Nat.add start k)))
+            };
+            cases tr { intro bound rest =>
+                exact (Nat.le_trans (disk start) (disk (Nat.add start k)) (disk (Nat.succ (Nat.add start k))) ih bound)
+            }
+        }
+    }
+}
+
+theorem vproof.epoch_step.published :
+    (forall disk : (forall i : Nat, Nat),
+     forall local : (forall i : Nat, Nat),
+     forall held : (forall i : Nat, Bool),
+     forall readable : (forall i : Nat, Bool),
+     forall marked : (forall i : Nat, Bool),
+     forall survives : (forall i : Nat, Bool),
+     forall sound : (forall i : Nat, (((marked i) = Bool.false) || (Nat.le (disk i) (local i)))),
+     forall step : (forall i : Nat,
+         (Specs.vproof.epoch_step.pre (disk i) (local i) (held i) (readable i) (marked i) (survives i)) ->
+         (Specs.vproof.epoch_step.post (disk i) (local i) (held i) (readable i) (marked i) (survives i) (disk (Nat.succ i)))),
+     forall start : Nat,
+     forall ok : ((((held start) = Bool.true) && ((readable start) = Bool.true)) && ((survives start) = Bool.true)),
+     forall distance : Nat,
+     (Nat.le (local start) (disk (Nat.add (Nat.succ start) distance)))) := {
+    intro disk local held readable marked survives sound step start ok distance;
+    have tr : (Specs.vproof.epoch_step.post (disk start) (local start) (held start) (readable start) (marked start) (survives start) (disk (Nat.succ start))) := {
+        exact (step start (sound start))
+    };
+    cases tr { intro before rest => cases rest {
+        inl yes => cases yes { intro good chosen => cases chosen { intro lower image =>
+            exact (Nat.le_trans (local start) (disk (Nat.succ start)) (disk (Nat.add (Nat.succ start) distance)) lower
+                (Proofs.vproof.epoch_step.monotone disk local held readable marked survives sound step (Nat.succ start) distance))
+        } },
+        inr no => cases no { intro skipped same => contradiction }
+    } }
+}
+
+theorem vproof.fold_slot.backward :
+    (forall good : (forall i : Nat, Bool),
+     forall accepted : (forall i : Nat, Bool),
+     forall step : (forall i : Nat, (Specs.vproof.fold_slot.post (good i) (accepted i) (good (Nat.succ i)))),
+     forall start : Nat, forall distance : Nat,
+     (((good (Nat.add start distance)) = Bool.true) -> ((good start) = Bool.true))) := {
+    intro good accepted step start distance;
+    induction distance {
+        zero => { intro yes; exact yes },
+        succ k ih => {
+            intro yes;
+            have tr : (Specs.vproof.fold_slot.post (good (Nat.add start k)) (accepted (Nat.add start k)) (good (Nat.succ (Nat.add start k)))) := {
+                exact (step (Nat.add start k))
+            };
+            cases tr { intro mp mpr =>
+                have both : (((good (Nat.add start k)) = Bool.true) && ((accepted (Nat.add start k)) = Bool.true)) := { exact (mp yes) };
+                cases both { intro prior latest => exact (ih prior) }
+            }
+        }
+    }
+}
+
+theorem vproof.ack.all_changed :
+    (forall good : (forall i : Nat, Bool),
+     forall accepted : (forall i : Nat, Bool),
+     forall step : (forall i : Nat, (Specs.vproof.fold_slot.post (good i) (accepted i) (good (Nat.succ i)))),
+     forall index : Nat, forall distance : Nat,
+     forall last : Bool, forall flush : Bool, forall acknowledged : Bool, forall yes : (acknowledged = Bool.true),
+     forall ack : (Specs.vproof.ack.post (good (Nat.add (Nat.succ index) distance)) last flush acknowledged),
+     ((((accepted index) = Bool.true) && (last = Bool.true)) && (flush = Bool.true))) := {
+    intro good accepted step index distance last flush acknowledged yes ack;
+    cases ack { intro mp mpr =>
+        have result : (((flush = Bool.true) && (last = Bool.true)) && ((good (Nat.add (Nat.succ index) distance)) = Bool.true)) := {
+            exact (mp yes)
+        };
+        cases result { intro final prefix =>
+            have past : ((good (Nat.succ index)) = Bool.true) := {
+                exact (Proofs.vproof.fold_slot.backward good accepted step (Nat.succ index) distance prefix)
+            };
+            have tr : (Specs.vproof.fold_slot.post (good index) (accepted index) (good (Nat.succ index))) := { exact (step index) };
+            cases tr { intro forward reverse =>
+                have pair : (((good index) = Bool.true) && ((accepted index) = Bool.true)) := { exact (forward past) };
+                cases pair { intro earlier wrote =>
+                    cases final { intro settled installed =>
+                        split { split { exact wrote; exact installed }; exact settled }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -21,3 +21,41 @@ theorem vproof.occupancy.exclusive :
         }
     }
 }
+
+theorem vproof.occupancy.held :
+    (forall active : (forall i : Nat, Nat),
+     forall grant : (forall i : Nat, Bool),
+     forall initial : ((active 0) = 1),
+     forall mutex : (forall i : Nat, (((grant i) = Bool.false) || ((active i) = 0))),
+     forall step : (forall i : Nat,
+         (Specs.vproof.occupancy.pre (active i) (grant i) Bool.false) ->
+         (Specs.vproof.occupancy.post (active i) (grant i) Bool.false (active (Nat.succ i)))),
+     forall n : Nat, (((active n) = 1) && ((grant n) = Bool.false))) := {
+    intro active grant initial mutex step n;
+    induction n {
+        zero => {
+            have m : (((grant 0) = Bool.false) || ((active 0) = 0)) := { exact (mutex 0) };
+            split { exact initial; cases m { inl denied => exact denied, inr free => omega } }
+        },
+        succ k ih => {
+            cases ih { intro occupied denied => {
+                have ok : (Specs.vproof.occupancy.pre (active k) (grant k) Bool.false) := {
+                    unfold [Specs.vproof.occupancy.pre];
+                    split { omega; exact (mutex k) }
+                };
+                have tr : (Specs.vproof.occupancy.post (active k) (grant k) Bool.false (active (Nat.succ k))) := { exact (step k ok) };
+                have still : ((active (Nat.succ k)) = 1) := {
+                    cases tr { intro bound result => cases result {
+                        inl exit => cases exit { intro yes empty => contradiction },
+                        inr stay => cases stay { intro no action => cases action {
+                            inl new => cases new { intro yes one => exact one },
+                            inr same => cases same { intro refused unchanged => { rw [unchanged]; exact occupied } }
+                        } }
+                    } }
+                };
+                have m : (((grant (Nat.succ k)) = Bool.false) || ((active (Nat.succ k)) = 0)) := { exact (mutex (Nat.succ k)) };
+                split { exact still; cases m { inl refused => exact refused, inr free => omega } }
+            } }
+        }
+    }
+}

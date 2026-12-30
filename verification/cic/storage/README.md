@@ -8,9 +8,9 @@ verification/cic/storage/run.sh "$PROVER_ROOT" . --replay
 verification/cic/storage/test.sh .
 ```
 
-The first command proves against the saved spec lock and rechecks all seven named headlines. Replay checks the bundled evidence alone. Only use `--record` for a reviewed change to the proof or contract. The separate test runner uses a temporary source workspace and a synthetic in-memory Disk. It never opens vault storage.
+The first command proves against the saved spec lock and rechecks all eight total contracts and four named theorems. Replay checks the bundled evidence alone. Only use `--record` for a reviewed change to the proof or contract. The separate test runner uses a temporary source workspace and a synthetic in-memory Disk. It never opens vault storage.
 
-## What the 25 pCIC goals establish
+## What the 34 pCIC goals establish
 
 `stage.py` takes decisions from `blood/ui_app/core/{device,stored}.blood` and substitutes typed inputs for effects. Five total contracts cover the following source projections.
 
@@ -21,6 +21,17 @@ The first command proves against the saved spec lock and rechecks all seven name
 * `ack` adds successful settlement to that conjunction.
 
 Two further contracts describe an explicit model. `recover` assumes an atomic replacement, with no competing change to the same slot. A rejected replacement leaves the old image. A successful unsettled replacement may survive or revert. Successful settlement makes an accepted replacement durable. Under those assumptions, `ack_implies_recovery` proves that acknowledgement implies recovery of the fresh image for arbitrary old and fresh 64-bit image labels, previous accumulator, write result, settlement and survival choice.
+
+The eighth contract, `epoch_step`, models a save of an **existing slot belonging to the same vault**. The stager pins the bodies of `Stored.saved_with`, `newer_in_slot`, `Stored.sealed` and `Stored.sealed_in`. It projects control flow onto the selected key epoch and calls the proved `prefer_disk` comparison. A skipped lock callback or failed checked read leaves the old epoch. A cache hit selects local keys. Otherwise the newer epoch wins. The Boolean `survives` says that the selected whole image is the one recovered. All other modeled outcomes leave the old image. A successful read and lock with a surviving image therefore recovers the larger of the two epochs, including ties.
+
+## Unbounded histories
+
+[Four pCIC theorems](epochs.proof) quantify over natural-number indices and arbitrary traces satisfying the relevant one-step contracts. No history length or round size is fixed.
+
+* `epoch_step.monotone` uses induction on distance to show that an existing slot’s recovered epoch never decreases. `epoch_step.published` shows that if a save acquired the lock, read the slot and installed a surviving image, its proposed epoch is a lower bound at every later observation.
+* `fold_slot.backward` shows a true accumulator implies every earlier accumulator was true. `ack.all_changed` uses that lemma to show an acknowledged round required success at any designated earlier changed-slot index, at the final write and at directory settlement. The one-step `ack` contract covers the single-write case. This is a property of the write attempts represented in the fold. It cannot detect omitted files or require success of ignored writes.
+
+The epoch precondition is explicit at **every step**. A cached mark may match only if the slot epoch is at most the local epoch. The proof does not show this for the actual mark function or the lifetimes of cached objects. With no cache hits the condition holds automatically. Histories assume stable vault identity, serialized saves and whole-image recovery. They exclude deletion and recreation, external replacement, backup restoration, and independent writes that bypass `saved_with`. A surviving image is an input to this model. Neither acknowledgement nor later recovery is inferred from an OS error.
 
 These results apply to the extracted expressions and model. There is no mechanized refinement from the complete program to the model. In particular a false write result after a partial commit need not imply the old image in a real backend. The proof does not cover filesystem or compiler behavior, calling order, loop traversal, lock exclusion, duplicate destinations, storage errors during reads, marker persistence, companion logs, backup recovery or atomicity across slots. Acknowledgement concerns the checked changed-slot writes and slot directory settlement only. The deployed code intentionally discards several other write results.
 
@@ -34,6 +45,6 @@ The old source under these assumptions allowed a single unavailable read to repl
 
 * An uncached epoch 7 in memory leaves a newer epoch 9 in place on both successful and unavailable reads. In the latter case the save fails before any slot write. A confirmed absent file still permits creation. Skipping the slot-lock callback rejects the save.
 * Deletion fails without mutation on a skipped lock callback or failed main metadata read. It propagates errors removing either slot, MAIN or ROSTER, and a failed final settlement. Both present and absent decoy-slot controls succeed. The Boolean returned on success identifies whether the vault was main. The ordinary `DeleteVault` wrapper in `work.blood` handles explicit failures and refreshes main status.
-* Production `Disk.checked_read` and `checked_remove` default to failure. The folder backend distinguishes the filesystem's missing-file result from other errors. Forwarders carry the result through the worker and disk layers. These methods are simulated in the fixtures. Neither their OS behavior nor the worker protocol is covered by the seven pCIC proofs.
+* Production `Disk.checked_read` and `checked_remove` default to failure. The folder backend distinguishes the filesystem's missing-file result from other errors. Forwarders carry the result through the worker and disk layers. These methods are simulated in the fixtures. Neither their OS behavior nor the worker protocol is covered by the pCIC proofs.
 
 Removal can make partial progress before a later error. Nothing here proves rollback, secure erasure, crash durability of main metadata, success of auxiliary cleanup or the absence of concurrent re-creation. The separate decoy `remove_all` path still uses best-effort listing and post-checks and is outside these tests. The save guard covers the read in `newer_in_slot` only. Other writes, mark reuse, lifetime of stale objects and recovery from stale backups are outside this result.

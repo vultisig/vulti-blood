@@ -1,0 +1,19 @@
+theorem vproof.protected_step.preserved :
+    (forall state : (forall i : Nat, Nat),
+     forall op : (forall i : Nat, Nat),
+     forall slot : (forall i : Nat, Nat),
+     forall proposed : (forall i : Nat, Nat),
+     forall step : (forall i : Nat, (Specs.vproof.protected_step.post Bool.true (op i) (slot i) (state i) (proposed i) (state (Nat.succ i)))),
+     forall n : Nat, ((state n) = (state 0))) := {
+    intro state op slot proposed step n;
+    induction n {
+        zero => rfl,
+        succ k ih => {
+            have tr : (Specs.vproof.protected_step.post Bool.true (op k) (slot k) (state k) (proposed k) (state (Nat.succ k))) := { exact (step k) };
+            cases tr {
+                inl yes => cases yes { intro ok same => { rw [same]; exact ih } },
+                inr no => cases no { intro impossible other => contradiction }
+            }
+        }
+    }
+}

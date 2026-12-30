@@ -1,0 +1,56 @@
+theorem vproof.advance.backward :
+    (forall good : (forall i : Nat, Bool),
+     forall accepted : (forall i : Nat, Bool),
+     forall step : (forall i : Nat, (Specs.vproof.advance.post (good i) (accepted i) (good (Nat.succ i)))),
+     forall start : Nat, forall distance : Nat,
+     (((good (Nat.add start distance)) = Bool.true) -> ((good start) = Bool.true))) := {
+    intro good accepted step start distance;
+    induction distance {
+        zero => { intro yes; exact yes },
+        succ k ih => {
+            intro yes;
+            have tr : (Specs.vproof.advance.post (good (Nat.add start k)) (accepted (Nat.add start k)) (good (Nat.succ (Nat.add start k)))) := {
+                exact (step (Nat.add start k))
+            };
+            cases tr { intro mp mpr =>
+                have both : (((good (Nat.add start k)) = Bool.true) && ((accepted (Nat.add start k)) = Bool.true)) := { exact (mp yes) };
+                cases both { intro prior latest => exact (ih prior) }
+            }
+        }
+    }
+}
+
+theorem vproof.advance.required :
+    (forall good : (forall i : Nat, Bool),
+     forall accepted : (forall i : Nat, Bool),
+     forall step : (forall i : Nat, (Specs.vproof.advance.post (good i) (accepted i) (good (Nat.succ i)))),
+     forall i : Nat, forall remaining : Nat,
+     forall yes : ((good (Nat.add (Nat.succ i) remaining)) = Bool.true),
+     forall epoch : Nat, forall current : Nat, forall member : Bool, forall ok1 : Bool, forall ok2 : Bool,
+     forall check : (Specs.vproof.valid_partial.post epoch current member ok1 ok2 (accepted i)),
+     ((((epoch = current) && (member = Bool.true)) && (ok1 = Bool.true)) && (ok2 = Bool.true))) := {
+    intro good accepted step i remaining yes epoch current member ok1 ok2 check;
+    have past : ((good (Nat.succ i)) = Bool.true) := {
+        exact (Proofs.vproof.advance.backward good accepted step (Nat.succ i) remaining yes)
+    };
+    have tr : (Specs.vproof.advance.post (good i) (accepted i) (good (Nat.succ i))) := { exact (step i) };
+    cases tr { intro mp mpr =>
+        have both : (((good i) = Bool.true) && ((accepted i) = Bool.true)) := { exact (mp past) };
+        cases both { intro prior latest => cases check { intro forward reverse => exact (forward latest) } }
+    }
+}
+
+theorem vproof.advance.quorum :
+    (forall good : (forall i : Nat, Bool),
+     forall accepted : (forall i : Nat, Bool),
+     forall step : (forall i : Nat, (Specs.vproof.advance.post (good i) (accepted i) (good (Nat.succ i)))),
+     forall haveCount : Nat, forall need : Nat, forall ids : Bool,
+     forall initial : (Specs.vproof.sufficient.post haveCount need ids (good 0)),
+     forall yes : ((good (Nat.add 0 need)) = Bool.true),
+     ((Nat.le need haveCount) && (ids = Bool.true))) := {
+    intro good accepted step haveCount need ids initial yes;
+    have started : ((good 0) = Bool.true) := {
+        exact (Proofs.vproof.advance.backward good accepted step 0 need yes)
+    };
+    cases initial { intro forward reverse => exact (forward started) }
+}

@@ -1,0 +1,21 @@
+--- a/compiler/proof/cic/tactic.blood
++++ b/compiler/proof/cic/tactic.blood
+@@ -834,6 +834,18 @@
+                 let .Ok(wn) = (try env.whnf_in(mut tc, mut b, hn.ty)) else { continue }
+                 let .Ok(.Pi { ty: dom, body, .. }) = (try env.node(wn)) else { continue }
+                 if match_const_app(env, body) is .Some((bn, _, _)) && bn == false_n {
++                    // A negated reflexive equality supplies its own contradiction.
++                    // Construct the missing witness without assuming an extra hypothesis.
++                    if match_eq(env, dom) is .Some((u, alpha, lhs, rhs)) {
++                        if (env.is_def_eq_in(mut tc, mut b, lhs, rhs) ?? false) {
++                            let res = try {
++                                let witness = mk_eq_refl(mut env, u, alpha, lhs)?
++                                let bot = env.mk_app(hn.expr, witness)?
++                                mk_false_elim(mut env, tl, g.target, bot)?
++                            }
++                            if res is .Ok(pf) { return .Solved { term: pf } }
++                        }
++                    }
+                     for hp in g.ctx {
+                         if (env.is_def_eq_in(mut tc, mut b, hp.ty, dom) ?? false) {
+                             let res = try {

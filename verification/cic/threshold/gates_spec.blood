@@ -1,0 +1,19 @@
+namespace vproof
+priv fn enough(have: u64, need: u8, ids: bool, ret: bool) -> bool {
+    ret == (have >= need.to_u64() && ids)
+}
+@derive(Copy)
+@verify.Contract(target: sufficient, post: enough, total: true)
+priv struct Enough {}
+priv fn checks(epoch: u32, current: u32, member: bool, ok1: bool, ok2: bool, ret: bool) -> bool {
+    ret == (epoch == current && member && ok1 && ok2)
+}
+@derive(Copy)
+@verify.Contract(target: valid_partial, post: checks, total: true)
+priv struct Checks {}
+priv fn combined(prefix: bool, accepted: bool, ret: bool) -> bool {
+    ret == (prefix && accepted)
+}
+@derive(Copy)
+@verify.Contract(target: advance, post: combined, total: true)
+priv struct Combined {}
