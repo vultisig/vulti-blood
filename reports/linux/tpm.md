@@ -21,8 +21,8 @@ The same as the released app. Nothing of its own was chosen.
 
 ## What to look at
 
-1. **The TPM does not know who asks.** The keys have no password. The person's check is polkit's, in the app's code: another program of the same account that can open `/dev/tpmrm0` and read the keyring can use the keys, though not copy them. The released app says the same of itself.
-2. **The agreed number crosses the kernel in the clear** (no encrypted session), as in the released app. Every buffer of this app that had it is overwritten; those of the kernel are not ours.
+1. **The TPM does not know who asks.** The keys have no password. The person's check is polkit's, in the app's code: another program of the same account that can open `/dev/tpmrm0` and read the keyring can use the keys, though not copy them, and polkit's question does not stop it. The released app's `docs/SPEC.md` says so of its own (the table for Windows and Linux, "What this means for 10.1").
+2. **The agreed number crosses the kernel in the clear** (no encrypted session). Every buffer of this app that had it is overwritten; those of the kernel are not ours.
 3. **Which keys a device has is written down** (`keys.kind`). One that says `tpm`, with no TPM to answer, is an error and never a reason for new keys. A device that has keys in the keyring keeps them when a TPM turns up.
 4. A device that holds a vault and has lost its identity is told so, and nothing is made.
 
