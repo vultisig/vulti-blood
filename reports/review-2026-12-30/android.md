@@ -4,6 +4,8 @@
 
 Mends, not on main: branch `vulti-wip/review-android` (b4151754, d212c2f6). Each has a test that is red without it.
 
+**Since then:** main has the mends of 1 and 2 (1ab135e0), and disks that lack a function are refused now (cb07527c). **It has not the mend of 3** (d212c2f6: one line and its test), and the Android pin is the branch's tip now, which still lacks the two functions of 4. Nothing below was run again on the newer main.
+
 ## Findings, the worst first
 
 | | | Where | How it was seen |
@@ -13,7 +15,7 @@ Mends, not on main: branch `vulti-wip/review-android` (b4151754, d212c2f6). Each
 | 3 | **The app ended itself after each AutoFill on Android 14.** Its window asked to be finished twice; the answer can be sent once. The login was filled all the same | `FillActivity.java:144` | 4 of 4 cold fills. Mine, of 27 December, and missed then. **Mended** (`tests/once.sh`): 2 of 2 without |
 | 4 | **Neither the README's recipe nor the branch's own tests build.** The toolkit calls `std.crypto.reserve_wiping` and `wipe_spare`; its own std has neither, nor has `vulti/all-0.0.25` | `vulti/cloud-android-0.0.25`; also cloud-ios, cloud-linux, cloud-windows, ios-paste, apple-ios | `blood build` and `blood test pkg/ui/android` refuse. With the std of `apple-ui-0.0.25` (cf3bd4f7) both build. Only that branch and `cloud-ui-0.0.25` have the two |
 | 5 | **The secure session's review of 27 December is mostly unanswered**, and must be before a real vault | toolkit, `BloodView.java:832-912`, `text_atlas_android.c:101` | By reading. Done: the frame's text is wiped after shaping (25c7c26b). Not done: characters of a secret run stay in the atlas and its keys; a late piece of typing can reach the next field; the keyboard is restarted by kind, not by field; composition in a secret field is taken; a delete without end is not capped |
-| 6 | **Six of 42 checks are red on main** | `tests/{back,focus,sheet-scale,file-actions,nearby,workspace}.sh` | Four since fcccac0e (18:08 UTC, 29 December), `nearby` since 94efe4e6: nobody ran them after. They cut functions out of the sources by a line's text, and what they looked for was moved. With its cut put right `nearby` passes. `workspace` is another matter: the shared tests use `field_tabs`, which the pinned Android toolkit lacks, so the app's own tests do not check on Android |
+| 6 | **Six of 43 checks are red on main** | `tests/{back,focus,sheet-scale,file-actions,nearby,workspace}.sh` | Four since fcccac0e (18:08 UTC, 29 December), `nearby` since 94efe4e6: nobody ran them after. They cut functions out of the sources by a line's text, and what they looked for was moved. With its cut put right `nearby` passes. `workspace` is another matter: the shared tests use `field_tabs`, which the pinned Android toolkit lacks, so the app's own tests do not check on Android |
 | 7 | A press beside the text line of a secret field takes the keys away and closes the keyboard: about 21 of its 52 points answer | `blood/ui_app/screens/fields.blood:38-64` | Seen. The outer row passes the press on to nobody |
 | 8 | Fourteen symbols or more have no drawable and show as a dot: three on the home screen, "Login" in the menu of +, the label "Work" | `android/ui_shell/symbols.py` | Seen, and counted by a search of the sources: `arrow.left.arrow.right`, `creditcard.fill`, `lock.shield`, `minus.circle`, `number.square`, `person.badge.key`, `photo.on.rectangle`, `play.rectangle`, `plus.circle`, `square.and.arrow.down`, `square.grid.2x2`, `tag.slash`, the filled filter sign, and the briefcase. No check counts them |
 | 9 | Words of a Mac on a phone: "drop an image here" on the scanner | `core/os.blood` has no row for it | Seen |
@@ -33,7 +35,7 @@ Mends, not on main: branch `vulti-wip/review-android` (b4151754, d212c2f6). Each
 | Share sheet, Get | yes | yes | yes |
 | Two apps join one vault | yes, Android 12 | **not shown** | the code is made and read; the second app then waits. Two apps on one Android 14 is no fair test, since the one behind may be stopped. Neither shown to work nor to be broken |
 
-Android's checks on Linux: `test.sh` 10 and 45, `broken.sh` 16 of 16 seen: as before. The new ones: 36 of 42 pass. The toolkit's Android tests, with the borrowed std: 54 of 56 (`android_tests.blood:154` and `:2603` expect older sizes); the renderer's three pass with `clang-23`.
+Android's checks on Linux: `test.sh` 10 and 45, `broken.sh` 16 of 16 seen: as before. Of all 43, 37 pass. The toolkit's Android tests, with the borrowed std: 54 of 56 (`android_tests.blood:154` and `:2603` expect older sizes); the renderer's three pass with `clang-23`.
 
 ## Keys and cryptography
 
