@@ -116,7 +116,10 @@ P
 # name in one workspace are refused.
 net="tls secure relaymap tcaddr nacl disco derp wireguard tcp6 tailcat libtailcat bonjour nearby nearby_apple here road"
 rm -rf "$to/blood"
-git -C "$root" archive "$rev" blood/xchacha blood/mlkem blood/pkg_zxing $(for n in $net; do echo "blood/net/$n"; done) | tar -xf - -C "$to"
+git -C "$root" archive "$rev" blood/xchacha blood/mlkem blood/pkg_zxing $(for n in $net; do echo "blood/net/$n"; done) $(for n in relay link node stream quic app; do echo "blood/net/iroh/$n"; done) | tar -xf - -C "$to"
+# The tests of its QUIC want a package that is not here, and blood/net/iroh has them run.
+find "$to/blood/net/iroh" -name '*_tests.blood' -exec rm {} +
+sed -i.was '/test_caps/d; /test_deps/d' "$to/blood/net/iroh/quic/package.blood"; rm "$to/blood/net/iroh/quic/package.blood.was"
 # Their calls for C and for the harnesses are not wanted here: with the toolkit in the program each would be a root of it, and ask for C.
 find "$to/blood" -name '*.blood' -exec sed -i.was '/^@export(/d' {} + ; find "$to/blood" -name '*.was' -exec rm {} +
 cmp "$to/app/xchacha/xchacha.blood" "$to/blood/xchacha/xchacha.blood"
@@ -133,4 +136,4 @@ rm "$to/app/agent/sjson.blood"; sed -i.was -e 's/agent\.sjson/sjson/g' -e 's/\([
 for p in "$@"; do patch -s -d "$to/app" -p1 < "$p"; done
 # One small sort in the place of std's, which is made anew for each of the app's 125 calls: half a megabyte.
 python3 "$here/tidy.py" "$to/app"
-echo 'Workspace { members: ['"${ui_deps}"'"pkg/abi", "pkg/verify", "pkg/image", "pkg/ui", "pkg/ui/app", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens", "pkg/objc", "pkg/cbor", "shell/ui_shell", "shell/ui_keys", "blood/xchacha", "blood/mlkem", "blood/pkg_zxing", "blood/net/*", "app"] }' > "$to/workspace.blood"
+echo 'Workspace { members: ['"${ui_deps}"'"pkg/abi", "pkg/verify", "pkg/image", "pkg/ui", "pkg/ui/app", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens", "pkg/objc", "pkg/cbor", "shell/ui_shell", "shell/ui_keys", "blood/xchacha", "blood/mlkem", "blood/pkg_zxing", "blood/net/*", "blood/net/iroh/*", "app"] }' > "$to/workspace.blood"

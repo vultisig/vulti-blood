@@ -468,6 +468,7 @@ fn Engine.take_events(mut e: Engine, i: u64, events: Vec<iroh_relay.Event>) need
         match x {
             .Up { .. } => {
                 e.relays[i].stay.up(now())
+                e.way_is_back(.Some(e.relays[i].serial))
                 for p in e.relays[i].held.take() { let _ = e.relays[i].link[0].send(p.to, p.bytes.view_of(), p.ecn) }
                 if e.relays[i].home { e.tell(i) }
             }
@@ -624,7 +625,21 @@ fn Engine.look_again(mut e: Engine) needs { std.sys.Clock } {
     for i in 0..e.relays.len_linear() {
         if e.relays[i].stay.check(t) is .Some(data) { e.relays[i].link[0].ping(data) } else { e.relays[i].stay.hurry(t) }
     }
+    e.way_is_back(.None)
     e.choose_at = t.ns
+}
+
+/// Has the connections by this relay, or all, ask at once whether the other side is there. After some seconds without a way the next
+/// question would be seconds off. For all of them iroh does so when the network changes; that it is done too when a lost relay is back
+/// is ours: there it is chance how long it takes.
+fn Engine.way_is_back(mut e: Engine, relay: Option<u64>) needs { std.sys.Clock } {
+    let t = now()
+    for i in 0..e.dials.len_linear() {
+        if (relay ?? e.peers[e.dials[i].peer].relay) == e.peers[e.dials[i].peer].relay { e.dials[i].conn.way_changed(t) }
+    }
+    for i in 0..e.guests.len_linear() {
+        if (relay ?? e.peers[e.guests[i].peer].relay) == e.peers[e.guests[i].peer].relay { let _ = e.endpoint.with(e.guests[i].id) { mut c => c.way_changed(t) } }
+    }
 }
 
 // ---- QUIC
