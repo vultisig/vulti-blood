@@ -1,6 +1,6 @@
 #!/bin/sh
 # release/build.sh PLATFORM OUT      ONE release build of a platform, from a clean checkout, and the check that nothing of a test is in it.
-#   PLATFORM   linux-amd64 | linux-arm64          (the others as they are added: release/README.md)
+#   PLATFORM   linux-amd64 | linux-arm64 | extensions          (the others as they are added: release/README.md)
 #   OUT        a new folder outside the checkout: the packages, SHA256SUMS, and work/ (which is not for keeping)
 # The names come from the environment and have no default (release/README.md). Nothing is signed for distribution, notarized or uploaded here:
 # those are the owner's steps, reports/production/release-steps.md.
@@ -14,6 +14,12 @@ case $(realpath -m "$out")/ in "$(realpath "$vb_root")"/*) vb_die "OUT is inside
 vb_clean; vb_compiler
 case $platform in
     linux-amd64|linux-arm64) sh "$here/linux.sh" "${platform#linux-}" "$out"; kind=linux ;;
+    extensions)
+        . "$here/tools.sh"; src=$(vb_repo VULTI "$VB_PIN_VULTI_SRC"); mkdir -p "$out/work/src"
+        git -C "$src" archive "$VB_PIN_VULTI_SRC" extension | tar -xf - -C "$out/work/src"
+        VB_NAME=$(vb_id VULTI_APP_NAME "" "the name people see") VB_HOST=$(vb_id VULTI_HOST_NAME "" "the browsers' native messaging host") \
+            VB_GECKO=$(vb_id VULTI_FIREFOX_ID "" "the Firefox add-on's id") VB_EXT_VERSION=$VB_VERSION.$VB_BUILD SOURCE_DATE_EPOCH=$(vb_epoch) \
+            python3 -I "$here/extensions.py" "$out/work/src/extension" "$out"; kind=ext ;;
     *) vb_die "no release build for $platform yet" ;;
 esac
 out=$(cd "$out" && pwd)
