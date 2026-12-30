@@ -5,6 +5,8 @@ Branch **`vulti/targets-0.0.27`** of `vultisig/blood`, new, **head 0dda65b329878
 the fork's `vulti/all-0.0.27` at f26e8fb6, then one merge of `vulti/targets` (2e45687f, which already held `vulti/android-x64` f981fe0f): 7faf9196; one commit that changes a test, 837e89c1; then `vulti/all-0.0.27` merged again each time it moved: abfcd1d6 (registers cleared on return to C, 249d5dfa2; `android-arm64` at API 31, abfcd1d60) as f023ffaf, and **84a96f9c** (a wait inside an export frame, in std) as 0dda65b3. No branch was replaced; no pull request (the fork has none).
 **Every figure for 0.0.27 below is of 0dda65b3.** The same checks were run before on 837e89c1 and on f023ffaf, with the same answers each time.
 
+**This commit is the one compiler for every platform** (the coordinator's decision of 30 December, with the fork session): built by the recipe of `compiler.md` it is `eb60a19bae93625bf17239b2fc25478b135462f7334b263f800d99337d6f538f`, 51,366,048 bytes, `blood 0.0.27 (#aee9ed64)`; built here too, the fourth build with that hash. The branch is closed: nothing more goes into it. The watch's 32-bit targets are begun on `vulti/targets-watch` (the last section).
+
 **The compiler builds, the core's static library builds for every target the branch has, and where it could be run here it answers as the Rust does: 0 wrong.**
 **Not there, on 0.0.25 or now: `arm64_32` watches and Android `armeabi-v7a`.** Neither is on `vulti/targets` or `vulti/android-x64`; see the end.
 **Nothing was run on an Apple system, on Android, on Windows or on an arm64 processor.** What ran, ran on this machine: natively, under qemu or under Wine. Speed was not measured.
@@ -67,8 +69,8 @@ The tests of the wipes pass on this branch: `llvm_scrub` 7 of 7, `llvm_trap_wipe
 
 ## The compiler and its tests
 
-- Built by upstream's own 0.0.27 (`blood-0.0.27-linux-x86_64.tar.gz`, SHA-256 `cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a`, as its `SHA256SUMS.txt` says) with `--dev`, 3 minutes; then its own std store, 392 files.
-- From 0dda65b3: SHA-256 `8abd1f39f38e5783118c18713d2fc4f6000c416ad06a907f15a28f26c66bd99d`, `blood 0.0.27`. (From f023ffaf it was `0b244cdd…1a35`; from 837e89c1 `32fccc72…8ca1`, built twice with the same bytes and the same std store.)
+- The compiler my runs used was built by upstream's own 0.0.27 (`blood-0.0.27-linux-x86_64.tar.gz`, SHA-256 `cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a`, as its `SHA256SUMS.txt` says) with `--dev`, 3 minutes; then its own std store, 392 files.
+- From 0dda65b3, **this `--dev` build, not the pinned one** (see the next section): SHA-256 `8abd1f39f38e5783118c18713d2fc4f6000c416ad06a907f15a28f26c66bd99d`, `blood 0.0.27`. (From f023ffaf it was `0b244cdd…1a35`; from 837e89c1 `32fccc72…8ca1`, built twice with the same bytes and the same std store.)
 - The baseline is `vulti/targets` 2e45687f built by upstream's 0.0.23 (`22bc7b48…ec9a`) with `--dev`: SHA-256 begins `9d59324db6181ca0`, built twice with the same bytes.
 
 18 test files: the 10 that the targets change or touch, and 8 of the fork's that the targets lean on.
@@ -94,6 +96,26 @@ The tests of the wipes pass on this branch: `llvm_scrub` 7 of 7, `llvm_trap_wipe
 **The 13 failures in the last three files are upstream's own:** the same 13 tests fail on plain v0.0.27 with upstream's released compiler on this machine. They ask for clang 23, which is not here (clang 18 is); the fork session has clang 23 and says they pass with it.
 **837e89c1** changes one expectation of upstream's futex test: it wanted `host_cpu()` to store what the probe found. Ours answers with the constant and stores nothing, so the futex number is still found by upstream's probe alone; the test now says that, and that both name the same processor.
 The whole suite was not run on this branch. The fork session runs it on its own.
+
+## The pinned compiler and the one my counts were made with
+
+My counts below were made with a `--dev` build of 0dda65b3 (`8abd1f39…d99d`, 114,690,840 bytes), with no back end, clang or libLLVM named. The pinned compiler is the recipe's release build, `eb60a19b…f538f`. So the core was built once more for every target with the pinned one under the release settings (`BLOOD_RELEASE_CC=libllvm`, `BLOOD_LIBLLVM` the pinned 20.1.2 `4b93481b…bf8a`, `BLOOD_CC=/usr/bin/clang-18`), and what came out was compared with what the counts were made on:
+
+| Target | Pinned compiler, release settings | What the counts were made on | |
+|---|---|---|---|
+| `linux-x64` | `3c6dd0adde16db99` | `3c6dd0adde16db99` | the same bytes |
+| `linux-arm64` | `4f4b3a9cbc8b7ddd` | `4f4b3a9cbc8b7ddd` | the same bytes |
+| `windows-x64` | `815156cbeb28af68` | `815156cbeb28af68` | the same bytes |
+| `windows-arm64` | `5baf441ad3c6db79` | `5baf441ad3c6db79` | the same bytes |
+| `ios-arm64`, `ios-sim-arm64`, `watchos-arm64`, `watchos-sim-arm64` | 188 pieces each | 188 each | the same IR and the same objects, all four |
+| `wasm32-unknown`, `wasm32-wasi` | 183 pieces each | 183 each | the same IR and the same objects |
+| `android-x64` | `a12be14add310fd9` | `b334a87c206cd99e` | **other bytes, by the setting, not the compiler** |
+| `android-arm64` | `5c59711ecc09fe12` | `4c430d8e53ee0e55` | the same |
+
+**So every count below stands for the pinned compiler.** For Android the difference is `BLOOD_CC`: with `clang-18` named, Android's objects are made by clang 18; with it unset, by the NDK's own clang, and then the pinned compiler gives `b334a87c…` and `4c430d8e…`, my bytes exactly. Both were run: with clang 18, `android-x64` 24 parts, 1,780,818 cases, **0 wrong**; `android-arm64` 6 parts, 299,605 cases, **0 wrong**.
+**The pins must say which clang makes Android's objects.** I would name the NDK's (r29): the Android session links with it anyway, and one clang fewer is in play.
+
+**Which compiler each platform is built with: the same one, `vulti/targets-0.0.27` at 0dda65b3, `eb60a19b`.** It is `vulti/all-0.0.27` at 84a96f9c with 33 files more, and for the targets that `all-0.0.27` has it changes three things only: `std.os.host_cpu` and `host_arch_raw` answer from a constant (records and two system call numbers; not the futex number), folders on Apple's systems other than macOS are read with `getattrlistbulk`, and `is_x86_64_target` asks the processor. I did not compare the IR of the two compilers for those targets; the core proved on this one is the answer I have. `android-x64` exists on this one alone.
 
 ## The core, target by target
 
@@ -188,3 +210,51 @@ for f in $I/*.ll; do clang-18 --target=<the triple in the file> -c -O2 $f -o ${f
 ```
 
 Wine 9.0 of Ubuntu stops with "free(): invalid pointer" when `/run/user/<uid>` is missing: make it first.
+
+## The watch: `arm64_32` and `armeabi-v7a`
+
+Branch **`vulti/targets-watch`** of `vultisig/blood`, new, on 0dda65b3; **not** part of the pinned compiler. Head 847194a4a9a57d9d8c3d22dcb451e3e4673b22d9, one commit. It is for the next pin or for a watch compiler of its own; my proposal is below.
+
+### What 0dda65b3 does for them: nothing
+
+`arm64_32` is refused by name ("Apple app slices are arm64 LP64 only"), `armv7k` and `armv7` are no processor the compiler knows. Upstream 0.0.27 has nothing towards either: its only 32-bit targets are the two wasm32 ones, which is why pointer width is already a fact of a target and Blood's own code (layouts, strings, the allocator) is written for both widths.
+
+### `arm64_32`: the first step is done
+
+`watchos-arm64_32`, `arm64_32-apple-watchos10.4`, CPU `apple-s4`: the 20th machine profile. It keeps the A64 processor and differs by pointer width; a new C convention, `Aapcs64Ilp32`, makes lengths and sizes cross to C as 32 bits.
+
+- **The core's IR for it: 188 pieces, and clang 18 makes an `arm64_32` Mach-O object of all 188** (9,241,236 bytes; for `watchos-arm64` 9,284,816). Before the new C convention 72 of the 188 failed, all on one fault: an entry's length parameter was declared 64 bits wide and read as 32.
+- The 5 test files that count targets pass again (3, 7 and 14 tests; in the other two only upstream's clang-23 tests fail, as on 0dda65b3).
+- **Nothing was linked and nothing has run.** A watch of that kind is the only place it can run: the simulator is arm64.
+
+What is left, in the order I would do it. Days are of one session; "Mac" means it cannot be decided here.
+
+| | What | Size | Where |
+|---|---|---|---|
+| 1 | **The runtime's own C declarations.** Seven are still written for 64 bits: `mmap`, `munmap`, `dlsym`, `dlerror`, `pthread_setspecific` and the three `os_sync_*`. All their arguments travel in registers, so they are wrong on paper and most likely right in effect; a pointer that comes back in a 64-bit register is the one to check. The memory calls (`malloc`, `posix_memalign`, `memcmp`, `memchr`, `getentropy`, `write`) are already 32-bit, by the rule made for wasm | 1 day | here, read against clang's IR for the same C |
+| 2 | **The processor in the code.** The link flag says `apple-s4`; the functions' own attribute still says `apple-a12`, as for every Apple app target. No dot product or SHA-3 is in the core's IR for it, but the lists that choose them name the LP64 rows | half a day | here |
+| 3 | **The link on a Mac:** `libtool`, `lipo -info`, `otool -hv` (it must say `ARM64_32`), then into the watch app beside the arm64 slice | half a day | Mac |
+| 4 | **Records of std that the system fills:** `timespec` for `clock_gettime` (whether `time_t` is 32 or 64 bits there), `stat`, `dirent`, the thread types. The watch's library calls 15 C functions (the watch session's list); of those only the clock and the thread key carry a record | 1 to 2 days | Mac: `sizeof` and `offsetof` by clang with the SDK |
+| 5 | **The wait:** `os_sync_wait_on_address` is there from watchOS 10.4 as far as I know, which is why the floor is 10.4. To be read in the SDK | an hour | Mac |
+| 6 | **The trap path:** `_setjmp` and `_longjmp`, the buffer's size, and the wipe at a trap, whose two words of the thread block are found by offsets that assume nothing about pointers but were never used with 32-bit ones | 1 day | here to read, the watch to run |
+| 7 | **`@scrub` and the clearing of registers on return to C:** the registers are arm64's, so the arm64 lines serve as they are (the fork session says the same). The frame's wipe counts bytes by pointer width: to read | half a day | here |
+| 8 | **The crash trace:** stubbed for this target; its record layout is arm64's and wrong here | half a day to stub, 3 days to do | here, then the watch |
+| 9 | **A C record by value:** refused now. The watch's 28 entries pass none | 1 to 2 days, when wanted | here, against clang |
+| 10 | **Tasks and preemption:** they must compile (they do) and need not be right: no thread starts in a whole phone-and-watch talk | later | |
+| 11 | **The proof:** the watch session's cases on the owner's watch; Blood's 32-bit pointer code by itself can be tried before, by the core's cases on wasm32 (the watch session offered) | the watch session's | watch |
+
+**About a week of work here and two or three sittings at a Mac, then the watch.** The first Mac sitting (3, 4, 5) decides whether a week is right.
+
+### `armeabi-v7a` (Wear OS watches with a 32-bit processor): not begun
+
+A different case, and a larger one: another instruction set, not only another pointer width.
+
+- What exists is the owner's patch (`reports/fork/armv7/work-in-progress.patch` on `vulti-wip/targets`, 47 files), with nine faults listed in `../armv7.md`, five of them mended in the source. **It applies to `vulti/targets` on 0.0.25 and not to 0.0.27** (15 places, most where upstream's `TargetSpec` replaced what it edits). No program was ever made with it.
+- To bring it to 0.0.27: a new `TargetArch` (every list of processors in the compiler must state it: dozens of places), the target and its table rows as `android-x64` got them, ARM's rule for records, 64-bit numbers through `syscall()` (two registers each), 64-bit atomics, the float rule named to clang (`softfp`, VFPv3-D16), the wipes (`@scrub` and the clearing of registers have no ARM lines: r0 to r3, r12 and the vector registers, written by hand, as the fork session notes). It can run here under qemu from the first day, which `arm64_32` cannot.
+- **Two to three weeks, a guess.** Whether it is wanted depends on whether the watches meant run a 32-bit system; the Wear session knows its watch.
+
+### Proposal
+
+1. `arm64_32` first, on `vulti/targets-watch`, since the owner's watch needs it and a week is in sight. Its changes touch 19 files and add one row beside each LP64 one; for the other targets the compiler's output should not move, **which is to be shown by building the core for them with both compilers and comparing bytes** before it is merged anywhere.
+2. If that comparison holds, it goes into the next pin as one commit: one compiler stays one. If it does not, the watch gets a compiler of its own for the watch's library alone, pinned beside the first.
+3. `armeabi-v7a` after it, as a branch of its own over `vulti/targets-watch`, when the Wear session says its watch needs it.
