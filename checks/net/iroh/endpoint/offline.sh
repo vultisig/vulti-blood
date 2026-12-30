@@ -17,8 +17,10 @@ short=0
 rejoin=0
 reconnect=0
 outage=0
+replay=0
 loop=0
 if [ "${1:-}" = --consumer ]; then consumer=1; relay=1; app=1; shift
+elif [ "${1:-}" = --consumer-replay ]; then peers=1; app=1; consumer=1; rejoin=1; reconnect=1; outage=1; replay=1; shift
 elif [ "${1:-}" = --consumer-outage ]; then peers=1; app=1; consumer=1; rejoin=1; reconnect=1; outage=1; shift
 elif [ "${1:-}" = --consumer-reconnect ]; then peers=1; app=1; consumer=1; rejoin=1; reconnect=1; shift
 elif [ "${1:-}" = --consumer-rejoin ]; then peers=1; app=1; consumer=1; rejoin=1; shift
@@ -192,6 +194,12 @@ PEERS
         if [ "$outage" = 1 ]; then
             case_name="guest retries after the first localhost endpoint disappears without a reply"
             cp "$here/outage.blood" "$q/app_outage_tests.blood"
+            cp "$here/reply_probe.blood" "$q/app_reply_probe_tests.blood"
+            if [ "$replay" = 1 ]; then
+                case_name="a delayed reader gets one reply after a localhost QUIC retransmission"
+                sed -i 's/^priv const DELAY_READER: bool = false$/priv const DELAY_READER: bool = true/' "$q/app_reply_probe_tests.blood"
+                grep -qF 'priv const DELAY_READER: bool = true' "$q/app_reply_probe_tests.blood"
+            fi
             sed -e 's/^namespace iroh_/namespace bquic.iroh_/' -e 's/iroh_stream\./bquic.iroh_stream./g' "$root/blood/net/iroh/server/sync_guest.blood" >"$q/app_sync_guest_tests.blood"
         fi
         sed -i -e '/^            let client = role/,$d' -e "s/^test .*/test \"$case_name\" {/" "$q/app_peer_tests.blood"

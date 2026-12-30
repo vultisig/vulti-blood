@@ -29,7 +29,7 @@ priv layer Scheduled(state: std.sync.Shared<std.sync.Mutex<bquic.iroh_server.Syn
 
 /// Accept the request before FIN. On the first turn dispose of the
 /// endpoint with no response at all. On the second, reply before FIN.
-priv fn outage_host(mut n: TestNet, fd: std.os.Fd, remote: std.sys.SocketAddr, hub: bquic.iroh_stream.Hub, node: iroh_node.Node, p: iroh_node.Pump, registry: u64, handle: u64, first: bool) -> bool needs { std.sys.Clock, std.sys.Net, std.sys.Threads, iroh_node.Worker } {
+priv fn outage_host(mut n: TestNet, fd: std.os.Fd, remote: std.sys.SocketAddr, hub: bquic.iroh_stream.Hub, node: iroh_node.Node, p: iroh_node.Pump, registry: u64, handle: u64, first: bool) -> bool needs { std.sys.Clock, std.sys.Net, std.sys.Threads, std.sys.Fs, iroh_node.Worker } {
     let rx = bquic.iroh_stream.EndpointRoutes.new(p, n.host.connected[0])
     defer rx.release()
     let begin = std.sys.Clock.now()
@@ -52,6 +52,7 @@ priv fn outage_host(mut n: TestNet, fd: std.os.Fd, remote: std.sys.SocketAddr, h
     defer { state.release_mutex_with { move side => { let _ = side.close() } } }
     provide { OpenFrames(state) } {
         let answered = false
+        let marked = false
         while std.sys.Clock.now() - begin < 4_000_000_000 {
             n.ms = base + (std.sys.Clock.now() - begin) / 1_000_000
             while n.server.event() is .Some((id, event)) { let _ = rx.event(mut n.server, id, event) }
@@ -70,7 +71,9 @@ priv fn outage_host(mut n: TestNet, fd: std.os.Fd, remote: std.sys.SocketAddr, h
                 if rx.output(mut n.server, p.next_work(32, 3_000_000_000)) != .Finished { return false }
                 answered = true
             }
-            if !flush_app_peer(mut n, false, fd, remote) || !get_app_packet(mut n, false, fd, remote) { return false }
+            if !flush_app_peer(mut n, false, fd, remote) { return false }
+            if DELAY_READER && answered && !marked { marked = mark_repeated(mut n) }
+            if !get_app_packet(mut n, false, fd, remote) { return false }
         }
     }
     false
@@ -102,6 +105,7 @@ priv fn restored_reply(mut n: TestNet, fd: std.os.Fd, remote: std.sys.SocketAddr
         let read = tx.input(mut n.guests[0].c, 32)
         if read == .Finished {
             if app.link.Link.next(old, false, 0).is_some() || !read_open_error(false, "D", sid) { return false }
+            if app.link.Link.next(sid, false, 1).is_some() { return false }
             app.link.Link.done(sid, .None)
             app.link.Link.keep([])
             if tx.output(mut n.guests[0].c, p.next_work(32, 3_000_000_000)) != .Finished { return false }
@@ -145,7 +149,10 @@ priv fn outage_attempt(client: bool, round: u64, fd: std.os.Fd, hub: bquic.iroh_
         if !flush_app_peer(mut n, true, fd, remote) { return .None }
         if round == 1 {
             if !wait_for_outage(state, sid) { return .None }
-        } else if !restored_reply(mut n, fd, remote, p, mut tx, state, old, sid, id) { return .None }
+        } else {
+            if DELAY_READER && !delayed_packets(mut n, fd, remote) { return .None }
+            if !restored_reply(mut n, fd, remote, p, mut tx, state, old, sid, id) { return .None }
+        }
         if p.registered(id) { return .None }
         .Some(sid)
     }
