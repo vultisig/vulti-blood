@@ -16,9 +16,11 @@ REF = sys.argv[sys.argv.index("--ref") + 1] if "--ref" in sys.argv else "origin/
 PLATFORMS = {"mac": "Mac", "ios": "iPhone", "watch": "Apple Watch", "android": "Android", "wear": "Wear", "windows": "Windows",
              "linux": "Linux", "safari": "Safari ext.", "chrome": "Chrome ext.", "edge": "Edge ext.", "firefox": "Firefox ext.",
              "web": "Web demo"}
-ITEMS = {"F": "Features of the releases to 26.9", "U": "Upgrade, going back, pairing with released", "S": "Secrets, Lock, decoy, no dumps",
+ITEMS = {"F": "Features of the releases to 26.9", "U": "Vault moves across and back, mixed devices sync, side by side nothing fights (decision 73)", "S": "Secrets, Lock, decoy, no dumps",
          "T": "No stand-in or test door", "C": "Core = Rust, building compiler", "P": "Speed and size", "L": "Look as the Mac app",
-         "M": "Massive testing", "H": "Real hardware", "R": "Store rules", "D": "Docs, clean build"}
+         "M": "Massive testing", "H": "Real hardware", "R": "Store rules", "D": "Docs, clean build",
+         "E": "Release build: one command, reproducible, no test door, one file of versions, owner's steps written",
+         "V": "Re-proved on Blood 0.0.27"}
 MARK = {"green": "🟢", "red": "🔴", "unknown": "❔"}
 RANK = {"red": 2, "green": 1, "unknown": 0}
 
@@ -71,7 +73,7 @@ main = git("log", "-1", "--format=%h (%cI)", REF, "--", ".", ":!reports/ledger.m
            ":!reports/production/ledger.md").strip()
 n = {k: sum(v == k for v in colour.values()) for k in MARK}
 md = ["# Towards production: the bar, platform by item", "",
-      f"Built by `checks/ledger/production.py` from main {main}; do not edit. The bar is point 4 of `BRIEF.md`. Nothing here says "
+      f"Built by `checks/ledger/production.py` from main {main}; do not edit. The bar is point 4 of `BRIEF.md`, plus the release-build (E) and 0.0.27 (V) columns. Nothing here says "
       "ready, secure, verified or equivalent.", "",
       "🟢 a report shows the whole item ran there, with counts. 🔴 a report shows it failing or missing. ❔ nobody has shown it. "
       "A red from the reviews of 30 December was seen at `c513f7a1`; main has moved since and nobody has reviewed or rerun it.", "",
