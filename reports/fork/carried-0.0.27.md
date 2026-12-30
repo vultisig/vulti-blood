@@ -29,6 +29,10 @@ On the targets' branch, for the session that merges it: our own search for the f
 
 No cryptographic primitive, format, nonce, parameter or random generation of ours was changed by the merge.
 
+## Faults of upstream's 0.0.27 that we meet
+
+- **`std.os.write_all` in a layer is refused for Windows** unless `Stdio` and `Tty` are held; 0.0.23 and our 0.0.25 accept it. Upstream's: its own compiler refuses the same program, and we change nothing in the parts that decide it. Not mended in the fork. In our code: `std.sys.Fs.write_all`, which needs `Fs` alone. Draft: `upstream-issues-0.0.23/19-windows-write-all-reach.md`.
+
 ## No wipe is lost
 
 Lines with each word in `compiler`, `std` and `pkg`, tests and pages left out:
