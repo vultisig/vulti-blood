@@ -71,6 +71,8 @@ public final class BloodPhone: @unchecked Sendable {
     private var skip: UInt64 = 0, news: [News] = [], pumping = false, last: BloodVault?
     /// Where its messages go: throws when the other app did not get one.
     public var send: (@Sendable (Data) async throws -> Void)?
+    /// The radio: this token goes on the air.
+    public var air: (@Sendable (Data) -> Void)?
     private var _sent = 0
     /// Messages that went.
     public var sent: Int { lock.withLock { _sent } }
@@ -90,12 +92,17 @@ public final class BloodPhone: @unchecked Sendable {
             return try read(&r)
         }
     }
+    /// Under freed.c: the same call on a stack of its own, which is searched after it, and the registers.
+    private static let apart = dlsym(nil, "wrist_apart").map { unsafeBitCast($0, to: (@convention(c) (UInt64, UInt64, UnsafePointer<UInt8>?, Int, UInt64, UnsafeMutablePointer<UInt8>?, Int) -> Int32).self) }
     private var now: UInt64 { UInt64(Date().timeIntervalSince1970 * 1000) + skip }
     @discardableResult private func op(_ n: UInt64, _ a: (VBFrame) throws -> Void = { _ in }) -> Data {
         let f = VBFrame()
         do {
             try a(f)
-            return try Self.call { out, room in vb_mac_test_wrist(h, n, f.bytes, f.count, now, out, room) } read: { try $0.bytes() }
+            return try Self.call { out, room in
+                if let apart = Self.apart { return apart(h, n, f.bytes, f.count, now, out, room) }
+                return vb_mac_test_wrist(h, n, f.bytes, f.count, now, out, room)
+            } read: { try $0.bytes() }
         } catch { fatalError("the engine's call \(n): \(error)") }
     }
     /// One thing done, then what came of it: its messages go, one at a time, and its news are kept.
@@ -117,7 +124,8 @@ public final class BloodPhone: @unchecked Sendable {
         while true {
             let d = op(15)
             if d.isEmpty { return }
-            news.append(try! d.withUnsafeBytes { var r = VBReader($0); return try read(&r) })
+            let n = try! d.withUnsafeBytes { var r = VBReader($0); return try read(&r) }
+            if case .advertise(let t) = n { air?(t) } else { news.append(n) }
         }
     }
     private func read(_ r: inout VBReader) throws -> News {
@@ -162,9 +170,11 @@ public final class BloodPhone: @unchecked Sendable {
         let e = VBFrame(), vaultKey = v.vaultKey; try! e.list(v.entries) { try $0.write(to: e) }
         try! BloodObject.held([v.unlocked.object]) { n in _ = act(7) { f in f.u64(n[0]); try f.bytes(e.data); try f.string(mark); try f.bytes(vaultKey) } }
     }
+    /// This device's piece of an entry's code.
+    public final class Mine: @unchecked Sendable { fileprivate let e: Entry; public var text: String { e.totp!.secret }; public init(_ v: BloodVault, _ n: Int = 0, of me: UInt8 = 1) { e = try! v.unlocked.codePieces(entries: v.entries, me: me)[n] } }
     /// The code of an entry, from this device's piece of it.
-    public func code(_ v: BloodVault, _ n: Int = 0) {
-        let mine = try! v.unlocked.codePieces(entries: v.entries, me: 1)[n]
+    public func code(_ m: Mine) {
+        let mine = m.e
         _ = act(8) { f in try f.string(mine.id); try mine.totp!.write(to: f) }
     }
     public func add(_ v: BloodVault, owners: [UInt8: Data], names: [UInt8: String], mark: String, taken: [UInt8] = [], decoy: Bool = true) -> (id: UInt8, seed: Data)? {
@@ -190,6 +200,7 @@ public final class BloodPhone: @unchecked Sendable {
     public func enginePart(_ v: BloodVault, _ id: UInt8, seed: Data, key: Data) -> Data {
         try! BloodObject.held([v.k[1].object]) { n in lock.withLock { op(18) { f in f.u64(n[0]); f.u8(2); f.u8(1); f.u8(id); try f.bytes(seed); try f.bytes(key) } } }
     }
+    public func pieceName(_ m: Mine) -> String { let d = lock.withLock { op(17) { try m.e.totp!.write(to: $0) } }; return try! d.withUnsafeBytes { var r = VBReader($0); return try r.string() } }
     // The other device's side and its asker (helper.blood), as messages.
     private func plain(_ n: UInt64, _ a: (VBFrame) throws -> Void = { _ in }) -> Data { lock.withLock { op(n, a) } }
     public func askRequest(_ v: BloodVault, linked: Bool, id: UInt8, host: UInt8, seed: Data) -> Data {

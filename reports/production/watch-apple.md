@@ -6,7 +6,7 @@
 
 - **The watch app wraps the Blood core as the owner asked, but in `watch/drop-in.sh`, not in the last two days' work.** The released app's SwiftUI and engine stay; the core below them is Blood. It is built and drawn by hand steps on a Mac, not by a gate.
 - **The bar moved: decision 67 makes 26.9 the bar, and all my earlier proof was of 3f6bfc16.** Four of the watch's nine engine files differ (two vaults on one phone; sessions ended on both sides). **Mended today:** the 26.9 watch app makes the same 23 calls, all there, and its engine runs on Blood (below).
-- **What keeps the row from green:** no real watch has run it; the older watches' target does not exist, and the store wants it; the Blood iPhone app has no phone half for it; the paired run was stopped before the first unlock.
+- **What keeps the row from green:** no real watch has run it; the older watches' target does not exist, and the store wants it; the Blood iPhone app has no phone half in it yet (its engine is there and tested, `../watch/phone.md`); the paired run was stopped before the first unlock.
 
 ## The new folders, by what they are
 
@@ -31,7 +31,7 @@
 | **26.9's own engine files on Blood, phone on 26.9's Rust** (`checks/watch/swift.sh`) | 15 rounds, 645 checks, 0 wrong |
 | of it, new: a phone in two vaults | unlocks, codes, pieces and stopping go to the vault they name; one's challenge under the other's mark is refused |
 | of it, new: **upgrade and back** | a share stored by the Rust core is read and helps; what Blood writes has every field the released app reads, the share byte for byte, and the Rust core answers with it |
-| Broken copies on today's main | running when this was written; 36 of 36 on 27 December |
+| Broken copies on today's main | 36 of 36 caught (30 December; the library cases see all of them, `talk` 19) |
 | `drop-in.sh`'s text steps on a 26.9 checkout (Apple's tools replaced by stand-ins) | pass; 49 texts kept in each language, 32,683 bytes |
 
 `drop-in.sh` now cuts the word lists too, as the owner asked on 27 December.
@@ -53,6 +53,7 @@
 | Paired run | joined, "Ready"; lock, unlock, code and stop not reached (`../handoff/ios/watch-5.md`) |
 | Real hardware | **none** |
 | Store | the released app's privacy manifest and permission texts are in the target. **Apple takes no watch app without `arm64_32` below watchOS 27** (`apple/project.yml` says so; not checked with Apple) |
+| The iPhone's side | engine 1,098 checks, 0 wrong, 37 of 37 broken copies caught; not in an app, never on a phone |
 | Gate | none: `checks/watch` runs by hand |
 
 ## Owed, by whom
@@ -62,7 +63,11 @@
 3. **Fork session:** 0.0.27; then `checks/watch/run.sh` and `swift.sh` again on it.
 4. **Owner:** pair the older watch with Xcode; the identifiers.
 
-5. **The iPhone session: the phone's half of the watch is not in the Blood iPhone app.** Found by the store-rules session and looked up on main: no `WatchConnectivity`, no `cosign_hello`, `cosign_unlock` or `near_start` anywhere in `ios/` or `blood/`; `blood/ui_app/screens/d_cosign.blood` says it adds and asks no watch, as on a Mac; `ios/lab/project.yml` has no watch target. So the watch app works with the released iPhone app under the experiment's name, and **with the Blood iPhone app not at all**. Wanted there: adding a watch, offers over the system's link, the ask at an unlock and for a code, the nearby check (UWB, Bluetooth), the parts after a key change, removing; and the watch app embedded. In the released app: `CosignPhone.swift`, `CosignOwner.swift`, `CosignHost` and `apple/PhoneWatch`. The phone test for it is `checks/watch/linux`'s watch, turned round.
+5. **The phone's half of the watch is not in the Blood iPhone app:** with it the watch app does nothing. The coordinator divided it on 30 December:
+   - its engine, in Blood: **written and tested on Linux** against 26.9's watch Swift, on Rust and on Blood (`../watch/phone.md`), by this session;
+   - the Mac's second agent, through the coordinator's queue: WatchConnectivity, Bluetooth, UWB, embedding the watch app. **Not begun**; the eight points are in `../watch/phone.md`;
+   - session A: the screens, and the other device's side of adding, which no Blood app has: a Blood Mac cannot help add a watch. It has the list.
+   After a key change the released 26.9 app leaves the watch out until it is added again, so there is nothing to port for that.
 
 **Floors:** the simulator 10.4, the arm64 slice 26.0, `arm64_32` 10.0 as released. `project.py` sets one figure, 10.4, for the target: right for the simulator; for a device build it has to be 10.0 with the arm64 slice marked 26.0, to be tried on the Mac.
 

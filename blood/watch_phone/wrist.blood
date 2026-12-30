@@ -48,8 +48,9 @@ pub enum News {
     Unlocked { unlocked: u64, id: u8, name: str, near: str }
     /// It did not answer in time, refused, or its answer opened nothing: the QR comes next.
     NoUnlock
-    /// SECRET: the whole code.
-    Code { totp: vault.entry.Totp, id: u8, name: str }
+    /// SECRET, the caller's to wipe: the whole code in the core's frame (`mac.wire.In.totp`). Not a `Totp`: a short text lies in its value, and one
+    /// that is taken out of a list stays behind in the list's block.
+    Code { frame: Vec<u8>, id: u8, name: str }
     NoCode
     /// Cancel on "Be a co-signer".
     Declined
@@ -79,7 +80,8 @@ struct Helping { stream: Vec<u8>, id: u8, pin: Vec<u8>, name: str, left: bool = 
 
 struct Unlocking { until: u64, share: u64, vault: u64, epoch: u32, mark: str, ask: str = "", id: u8 = 0, name: str = "", public: Vec<u8> = [], mine: Vec<u8> = [], challenge: Vec<u8> = [] }
 fn Unlocking.wipe(mut u: Unlocking) { u.mine.zeroize() }
-struct Coding { until: u64, ask: str, mine: vault.entry.Totp, id: u8, name: str }
+/// `mine`: this device's piece, framed too.
+struct Coding { until: u64, ask: str, mine: Vec<u8>, id: u8, name: str }
 
 /// What a new co-signer is told of the vault, and by whom it is made.
 pub struct Vault {
@@ -128,7 +130,7 @@ pub fn Phone.wipe(mut p: Phone) {
     for s in mut p.streams { s.wipe() }
     for o in p.offers { app.call.end(o.half) }
     if move taken(mut p.unlocking) is .Some(it) { let x = it; x.wipe() }
-    if move taken(mut p.coding) is .Some(it) { let x = it; wipe_totp(mut x.mine) }
+    if move taken(mut p.coding) is .Some(it) { let x = it; x.mine.zeroize() }
     if move taken(mut p.adding) is .Some(it) { let x = it; x.wipe() }
     while move taken(mut p.news) is .Some(n) { wipe_news(move n) }
     p = Phone.new(p.name.clone(), p.most)
@@ -138,7 +140,7 @@ fn wipe_totp(mut t: vault.entry.Totp) { std.text.zeroize(mut t.secret) }
 pub fn wipe_news(move n: News) {
     match move n {
         .Unlocked { unlocked, .. } => app.call.end(unlocked)
-        .Code { totp, .. } => { let t = move totp; wipe_totp(mut t) }
+        .Code { frame, .. } => { let x = move frame; x.zeroize() }
         .Part { seed, .. } => { let x = move seed; x.zeroize() }
         _ => ()
     }
@@ -422,7 +424,9 @@ fn unsealed(session: u64, raw: bool, frame: [u8]) -> app.link.In fails { app.cal
         let k = m.maybe("_att") ?? ""
         if k.is_empty() || k == "t" || m.has(k) { m.wipe(); fail no("attachment") }
         m.drop("_att")
-        let t = "\"${std.enc.base64_str(plain[4 + n..], .Standard)}\""
+        let e = std.enc.base64_str(plain[4 + n..], .Standard)
+        let t = "\"$e\""
+        std.text.zeroize(mut e)
         m.set(k, std.bytes.of_str(t))
         std.text.zeroize(mut t)
     }
@@ -643,7 +647,11 @@ fn Phone.partial(mut p: Phone, m: app.link.In) {
     let theirs = m.bytes("partial") ?? []
     defer theirs.zeroize()
     let vault = p.unlocking[0].vault
-    let both = app.call.list([p.unlocking[0].mine.clone(), theirs.clone()])
+    // Both partials as the core takes them, with no copy but this one.
+    let both = std.bytes.Bytes.with_capacity(12 + p.unlocking[0].mine.len() + theirs.len())
+    both.push_u32_le(2)
+    mac.wire.put_bytes(mut both, p.unlocking[0].mine)
+    mac.wire.put_bytes(mut both, theirs)
     defer both.zeroize()
     let public = p.unlocking[0].public.clone()
     let opened: Result<u64, app.call.Fault> = try { app.call.made(|mut out| mac.opening.vb_mac_vault_unlock(vault, public, both.view_of(), mut out))? }
@@ -706,7 +714,9 @@ fn pieces_json(unlocked: u64, entries: [u8], id: u8) -> Vec<u8> fails { app.call
         wipe_totp(mut t)
     }
     out.push_byte(']')
-    out.into_vec()
+    let v = out.view_of().to_vec()
+    out.zeroize()
+    v
 }
 
 /// A code's other piece, asked of the watch: `Code` or `NoCode` within 3 s. `entry`: the login's id, by `cosign_codes`. `mine`: this device's piece.
@@ -714,20 +724,20 @@ pub fn Phone.code(mut p: Phone, entry: str, mine: vault.entry.Totp, now: u64) ne
     if !p.coding.is_empty() { return }
     if p.helping.is_empty() { p.news.push(.NoCode); return }
     let ask = uuid()
-    p.coding.push(Coding { until: now + WAIT, ask: ask.clone(), mine: mine.clone(), id: p.helping[0].id, name: p.helping[0].name.clone() })
+    p.coding.push(Coding { until: now + WAIT, ask: ask.clone(), mine: framed_totp(mine), id: p.helping[0].id, name: p.helping[0].name.clone() })
     let o = app.link.message("cosign_code")
     o.text("id", ask)
     o.text("entry", entry)
     if !p.home.is_empty() { o.text("mark", p.home) }
     if !p.say(move o) { p.no_code() }
 }
-pub fn Phone.stop_code(mut p: Phone) { if move taken(mut p.coding) is .Some(it) { let x = it; wipe_totp(mut x.mine) } }
+pub fn Phone.stop_code(mut p: Phone) { if move taken(mut p.coding) is .Some(it) { let x = it; x.mine.zeroize() } }
 fn Phone.no_code(mut p: Phone) { if !p.coding.is_empty() { p.stop_code(); p.news.push(.NoCode) } }
 
 fn Phone.piece(mut p: Phone, m: app.link.In) {
     if p.coding.is_empty() { return }
     if m.maybe("id") != .Some(p.coding[0].ask.clone()) { return }
-    let whole: Option<vault.entry.Totp> = .None
+    let whole: Option<Vec<u8>> = .None
     if m.raw("totp") is .Some(r) {
         let json = r
         defer json.zeroize()
@@ -738,18 +748,21 @@ fn Phone.piece(mut p: Phone, m: app.link.In) {
         }
     }
     let (id, name) = (p.coding[0].id, p.coding[0].name.clone())
-    if move whole is .Some(t) { p.stop_code(); p.news.push(.Code { totp: move t, id, name }) } else { p.no_code() }
+    if move whole is .Some(t) { p.stop_code(); p.news.push(.Code { frame: move t, id, name }) } else { p.no_code() }
 }
-fn joined(a: vault.entry.Totp, b: vault.entry.Totp) -> Option<vault.entry.Totp> {
-    let (x, y) = (std.bytes.Bytes.with_capacity(app.pieces.room_of_totp(a)), std.bytes.Bytes.with_capacity(app.pieces.room_of_totp(b)))
-    defer x.zeroize()
-    defer y.zeroize()
-    mac.wire.put_totp(mut x, a)
-    mac.wire.put_totp(mut y, b)
-    let got = try { app.call.checked(4096, |mut out| mac.vb_mac_totp_join(x.view_of(), y.view_of(), mut out))? } catch { app.call.Fault { .. } => return .None }
+fn framed_totp(t: vault.entry.Totp) -> Vec<u8> {
+    let b = std.bytes.Bytes.with_capacity(app.pieces.room_of_totp(t))
+    mac.wire.put_totp(mut b, t)
+    let v = b.view_of().to_vec()
+    b.zeroize()
+    v
+}
+fn joined(mine: [u8], b: vault.entry.Totp) -> Option<Vec<u8>> {
+    let theirs = framed_totp(b)
+    defer theirs.zeroize()
+    let got = try { app.call.checked(4096, |mut out| mac.vb_mac_totp_join(mine, theirs, mut out))? } catch { app.call.Fault { .. } => return .None }
     defer got.zeroize()
-    let i = mac.wire.In.new(got.view_of()[1..])
-    i.totp()
+    .Some(got.view_of()[1..].to_vec())
 }
 
 // ------------------------------------------------------------------- adding
@@ -758,16 +771,21 @@ fn joined(a: vault.entry.Totp, b: vault.entry.Totp) -> Option<vault.entry.Totp> 
 /// Nothing is offered yet: that comes with `offer_watch`, when the second member is there.
 pub fn Phone.add(mut p: Phone, move of: Vault) -> Option<(u8, Vec<u8>)> needs { key_shares.Vc } {
     p.cancel()
-    let share = of.share
+    let v = move of
+    let .Some((id, seed)) = fresh(v.share, v.taken) else { v.entries.zeroize(); return .None }
+    let back = seed.clone()
+    p.adding.push(Adding { vault: move v, other: 0, id, seed })
+    .Some((id, back))
+}
+/// The lowest id that nobody ever had, and a new seed.
+fn fresh(share: u64, taken: [u8]) -> Option<(u8, Vec<u8>)> needs { key_shares.Vc } {
     let first = try { app.call.checked(256, |mut out| mac.cosign.vb_mac_next_cosigner_id(share, mut out))? } catch { app.call.Fault { .. } => return .None }
     if first.len() < 2 { return .None }
     let id = first.byte(1)
-    while of.taken.contains(id) && id < 255 { id += 1 }
+    while has(taken, id) && id < 255 { id += 1 }
     if !cosign.is_cosigner(id) { return .None }
     let seed = try { app.call.plain(256, |mut out| mac.cosign.vb_mac_new_enroll_seed(mut out))? } catch { app.call.Fault { .. } => return .None }
-    let back = seed.clone()
-    p.adding.push(Adding { vault: move of, other: 0, id, seed })
-    .Some((id, back))
+    .Some((id, seed))
 }
 /// The second member is ready: `other` is its id. The question goes to the watch, and again whenever its app comes to the front.
 pub fn Phone.offer_watch(mut p: Phone, other: u8, now: u64) needs { Own, key_shares.Vc } {

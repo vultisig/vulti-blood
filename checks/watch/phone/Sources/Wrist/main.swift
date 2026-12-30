@@ -82,9 +82,9 @@ final class Pair: @unchecked Sendable {
             ask: { room.ask($0); return room.name }, joined: { room.join($0.map { "\($0)" } ?? "") }, changed: {}, event: { room.event($0) }, foreground: { room.front }))
         line.phone = phone; line.watch = watchLink
         phone.send = { [line] in try line.toWatch($0) }
+        phone.air = { room.say($0) }
         radio = Task.detached { [weak self] in
             while !Task.isCancelled, let self {
-                if case .advertise(let t)? = self.phone.take({ if case .advertise = $0 { true } else { false } }) { self.room.say(t) }
                 if case .range(let ask, _)? = self.phone.take({ if case .range = $0 { true } else { false } }) {
                     let t = self.phoneRanges ? Wire.random(32) : Data()
                     if !t.isEmpty { self.room.say(t) }
@@ -106,6 +106,7 @@ final class Pair: @unchecked Sendable {
     func join(_ v: BloodVault, mark: String, taken: [UInt8] = []) async throws -> Known? {
         phone.active(true)
         guard let new = phone.add(v, owners: [1: phone.pin, 2: mac], names: [1: "Al's iPhone", 2: "Al's Mac"], mark: mark, taken: taken) else { check(false, "an id for the watch"); return nil }
+        secretBytes(new.seed, "the enrolment's seed")
         phone.offerWatch(other: 2)
         guard case .part(let id, let seed, let key, let pin, let name)? = await news({ if case .part = $0 { true } else { false } }) else { check(false, "the watch answers the offer"); return nil }
         check(id == new.id && seed == new.seed && pin == self.pin && name == "Al's watch" && key.count == 65, "the other member is asked: id, seed, the watch's key, who it is")
@@ -116,6 +117,7 @@ final class Pair: @unchecked Sendable {
         room.joined = []
         let kept = store.find(vaultKey: v.vaultKey)
         check(kept?.id == id && kept?.epoch == v.epoch && kept?.partPublic == key && kept?.owners.count == 2 && kept?.challenges.count == 2 && kept?.names[1] == "Al's iPhone", "the watch's store")
+        if let t = kept?.pieces["entry-0"] { secret(Data(t.secret.utf8), "the watch's piece") }
         check(kept?.marks == [mark] && kept?.pieces.count == 1 && kept?.pieces["entry-0"]?.piece == id, "with the mark, and its piece of the code")
         return Known(id: id, pin: pin, name: name, epoch: epoch)
     }
@@ -125,7 +127,8 @@ final class Pair: @unchecked Sendable {
         return await news { switch $0 { case .unlocked, .noUnlock: true; default: false } }
     }
     func code(_ v: BloodVault, _ n: Int = 0) async -> News? {
-        phone.code(v, n)
+        let mine = BloodPhone.Mine(v, n); secret(Data(mine.text.utf8), "the phone's piece")
+        phone.code(mine)
         return await news { switch $0 { case .code, .noCode: true; default: false } }
     }
 }
@@ -133,6 +136,7 @@ final class Pair: @unchecked Sendable {
 func whole(_ n: Int) async throws {
     let p = try Pair(most: n % 2 == 0 ? 1500 : 60_000), v = try BloodVault()
     defer { p.end() }
+    try secrets(v)
     p.phone.home("home", []); p.phone.active(true); p.watchLink.here()
     try await Task.sleep(nanoseconds: 20_000_000)
     check(p.phone.connected == nil && p.phone.sent == 0 && p.room.asked.isEmpty, "with no co-signer the phone says nothing")
@@ -162,20 +166,29 @@ func whole(_ n: Int) async throws {
 
     // A code.
     got = await p.code(v); check(got == .code(secret: BloodVault.secret, whole: true, id: k.id, name: "Al's watch"), "a code: \(got as Any)")
+    /// All that is on its way has gone.
+    func settled() async -> Int { var n = -1; while n != p.phone.sent { n = p.phone.sent; try? await Task.sleep(nanoseconds: 60_000_000) }; return n }
+    let had = await settled()
     p.phone.givePieces(v, mark: "home")
-    let had = p.phone.sent; try await Task.sleep(nanoseconds: 10_000_000)
-    let first2 = p.phone.sent; p.phone.givePieces(v, mark: "home"); try await Task.sleep(nanoseconds: 10_000_000)
-    check(p.phone.sent == first2 && first2 >= had, "the same pieces are not sent again")
+    let sent = await settled()
+    check(sent > had, "the pieces are sent"); p.phone.givePieces(v, mark: "home")
+    let again = await settled()
+    check(again == sent, "the same pieces are not sent again")
     let more = try BloodVault(codes: 3)
-    p.phone.givePieces(more, mark: "work"); try await Task.sleep(nanoseconds: 10_000_000)
-    check(p.phone.sent == first2, "nor those of a vault that is not in front")
+    p.phone.givePieces(more, mark: "work")
+    let other = await settled()
+    check(other == sent, "nor those of a vault that is not in front")
     check(await p.code(v) == .code(secret: BloodVault.secret, whole: true, id: k.id, name: "Al's watch"), "the code again, from the pieces sent since")
     p.room.near = false; got = await p.code(v); p.room.near = true
     check(got == .noCode, "too far: no code")
 
     // The key changes: the watch's share is of the old one.
     try v.newKeys()
-    got = await p.unlock(v, mark: "home"); check(got == .noUnlock, "after a key change its share is not asked")
+    let before = p.phone.sent
+    got = await p.unlock(v, mark: "home"); check(got == .noUnlock && p.phone.sent == before, "after a key change its share is not asked")
+    p.phone.home("home", [k, Known(id: k.id == 15 ? 6 : k.id + 1, pin: mac, name: "Another", epoch: v.epoch)])
+    got = await p.unlock(v, mark: "home"); check(got == .noUnlock && p.phone.sent == before, "nor when another co-signer has a new one, which is not here")
+    p.phone.home("home", [k])
 
     // The app away and back.
     p.phone.active(false)
@@ -276,6 +289,12 @@ func refused(_ n: Int) async throws {
     await over("nobody answers")
     // Every id was used.
     check(p.phone.add(v, owners: owners, names: names, mark: "home", taken: Array(6...15)) == nil, "no id is left")
+    // A data message whose count is not the next: that stream is closed at once, whatever is in it.
+    let id = Wire.random(16); p.line.kinds = []
+    p.phone.heard(Data([3]) + id); p.phone.heard(Data([4]) + id + Data([0, 0, 0, 0, 9])); try await Task.sleep(nanoseconds: 20_000_000)
+    check(p.line.kinds.isEmpty, "a message in its order is taken")
+    p.phone.heard(Data([4]) + id + Data([0, 0, 0, 2, 9]))
+    check(await eventually { p.line.kinds == [5] }, "one out of order closes the stream: \(p.line.kinds)")
     // Anything at all from the other side: it is refused, and the engine goes on.
     var g = SystemRandomNumberGenerator()
     for i in 0..<2000 {
@@ -291,6 +310,8 @@ func refused(_ n: Int) async throws {
 
 let rounds = CommandLine.arguments.dropFirst().compactMap { Int($0) }.first ?? 10
 Log.enabled = CommandLine.arguments.contains("--log")
+if CommandLine.arguments.contains("--speed") { do { try await speed(rounds) } catch { print("speed stopped: \(error)"); exit(1) }; exit(0) }
+secret(Data(BloodVault.secret.utf8), "the whole code")
 let from = Date()
 // Alone, since the watch's messages are looked at one by one.
 for n in 0..<max(1, rounds / 4) { do { try await messages(n); try await helping(n) } catch { check(false, "messages stopped: \(error)") } }
@@ -300,5 +321,6 @@ await withTaskGroup(of: Void.self) { g in
         g.addTask { do { try await whole(n); try await two(n); try await refused(n) } catch { check(false, "round \(n) stopped: \(error)") } }
     }
 }
+if looking { let (n, all) = found(); check(n == 0, "blocks freed by the library with a secret in them: \(n)"); print("freed: \(all) blocks looked at, \(n) with a secret; the stack after \(onStack().times) calls, \(onStack().deep) bytes deep in the mean: \(onStack().found). In registers after a call, which is said and not counted as wrong: \(onStack().registers)"); check(onStack().found == 0 && onStack().deep > 1000, "secrets on the stack") }
 print("phone: \(rounds) rounds, \(good + bad) checks, \(bad) wrong; \(String(format: "%.1f", Date().timeIntervalSince(from))) s")
 exit(bad == 0 ? 0 : 1)
