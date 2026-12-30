@@ -19,6 +19,7 @@ else
         UI_REV=027f9d954aa46ae1d4b598279e7c45c3db557631
         case "$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 blood --version)" in
             'blood 0.0.25 '*) UI_REV=bb982646c28e786eddab15b2a7151a4b93958813 ;;
+            'blood 0.0.27 '*) UI_REV=9ff78b25c6b906266f898e441a65d8e64d8f84fc ;;
         esac
     fi
     UI_REV=$(git -C "$BLOOD_SRC" rev-parse --verify "$UI_REV^{commit}")
@@ -45,7 +46,7 @@ rm -rf "$to/linux"; mkdir "$to/linux"; cp -R "$here/dbus" "$to/linux/dbus"; cp -
 sed -i 's#"app"\] }#"linux/dbus", "linux/linux_shell", "app"] }#' "$to/workspace.blood"
 cp "$here"/on_linux/*.blood "$to/app/core/"
 cp "$root"/desktop/ui_shell/*.blood "$to/app/core/"
-cp "$here/camera_linux.c" "$to/app/"
+cp "$here/camera_linux.c" "$here/no_dumps_linux.c" "$to/app/"
 # Older Linux toolkits label Wayland windows from their titles only.
 if ! grep -q '^uint64_t blood_linux_set_app_id(' "$to/pkg/ui/linux/wayland_linux.c"; then
     sed -i '/priv fn set_app_id(.*blood_linux_set_app_id/d; /Look.set_app_id(/d' "$to/app/core/watched.blood"
@@ -75,7 +76,7 @@ def put(a, b):
 put('caps: [.Random, .Clock, .Stdio, .Fs, .Env, .Scheduler, .Net]', 'caps: [.Random, .Clock, .Stdio, .Fs, .Env, .Scheduler, .Net, .Process]')
 put('        Dep { name: "ui_shell", allow_ffi: true }\n', '        Dep { name: "ui_shell", allow_ffi: true }\n        Dep { name: "dbus", caps: [.Net, .Clock, .Env, .Scheduler], allow_ffi: true }\n'
     '        Dep { name: "linux_shell", caps: [.Net, .Clock, .Env, .Fs, .Scheduler, .Process, .Stdio, .Random], allow_ffi: true }\n')
-put('symbols: ["vc_*", ', 'linux: Link { c_sources: ["camera_linux.c"] }, symbols: ["vc_*", "vulti_camera_*", "blood_linux_set_look", "blood_linux_set_app_id", "blood_linux_set_symbols", "blood_linux_open_with_desktop", "blood_linux_open_in_firefox", "blood_linux_clipboard_image", "blood_linux_clipboard_png", "blood_linux_started_again", "getsockopt", "getuid", "statx", "renameat2", ')
+put('symbols: ["vc_*", ', 'linux: Link { c_sources: ["camera_linux.c", "no_dumps_linux.c"] }, symbols: ["vc_*", "vulti_camera_*", "vulti_linux_no_journal", "blood_linux_set_look", "blood_linux_set_app_id", "blood_linux_set_symbols", "blood_linux_open_with_desktop", "blood_linux_open_in_firefox", "blood_linux_clipboard_image", "blood_linux_clipboard_png", "blood_linux_started_again", "getsockopt", "getuid", "statx", "renameat2", ')
 open(p, "w").write(t)
 # The desktop is asked over a socket: the two functions on the way from `main` to the window hand the network on.
 import re

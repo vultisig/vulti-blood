@@ -31,8 +31,8 @@ Built so on 30 December 2026 with Blood 0.0.25 (`f81cf33e`) and the toolkit `ddd
 
 | | |
 |---|---|
-| The vault, settings, the network's identity | `$XDG_DATA_HOME/vulti-blood`, for this account alone (0700) |
-| The device's keys | the system's keyring |
+| The vault, settings | `$XDG_DATA_HOME/vulti-blood`, for this account alone (0700) |
+| The device's keys, the network's identity | the system's keyring |
 | The helpers' sockets | `$XDG_RUNTIME_DIR/vulti-blood` |
 | Which helper a browser may start | one file in each browser's own folder, written at every start (`on_linux/browsers_linux.blood`) |
 | What accounts of one computer share | `/var/lib/vulti-blood/shared` |
