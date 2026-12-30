@@ -23,7 +23,11 @@ static void each(HANDLE job, const char *say) {
     if (!say) k = 0;
     for (char *q = room;; q += *(ULONG *)q) { ULONG_PTR id = *(ULONG_PTR *)(q + 80); for (DWORD p = 0; p < l->NumberOfProcessIdsInList; p++) if (l->ProcessIdList[p] == id) for (ULONG i = 0; i < *(ULONG *)(q + 4); i++) {
             char *h = q + 256 + 80 * i; ULONG_PTR tid = *(ULONG_PTR *)(h + 48); ULONG c = *(ULONG *)(h + 64); if (!say) { if (k < 512) { was[k].id = tid; was[k++].n = c; } continue; }
-            for (int j = 0; j < k; j++) if (was[j].id == tid && c != was[j].n) { PWSTR name = NULL; HANDLE t = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, (DWORD)tid); if (t) { GetThreadDescription(t, &name); CloseHandle(t); } fprintf(stderr, "%s%lu %ls; ", say, c - was[j].n, name && *name ? name : L"-"); if (name) LocalFree(name); } }
+            for (int j = 0; j < k; j++) if (was[j].id == tid && c != was[j].n) { PWSTR name = NULL; HANDLE t = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, (DWORD)tid); if (t) { GetThreadDescription(t, &name); CloseHandle(t); } wchar_t from[MAX_PATH] = L"-"; void *at = NULL;
+                // One with no name goes by the file whose code it began in, and where in it.
+                if (!name || !*name) { typedef LONG (NTAPI *Tell)(HANDLE, int, void *, ULONG, ULONG *); Tell tell = (Tell)(void *)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQueryInformationThread"); HANDLE th = OpenThread(THREAD_QUERY_INFORMATION, FALSE, (DWORD)tid), pr = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, FALSE, (DWORD)id); MEMORY_BASIC_INFORMATION mb;
+                    if (th && pr && !tell(th, 9, &at, sizeof at, NULL) && GetMappedFileNameW(pr, at, from, MAX_PATH) && VirtualQueryEx(pr, at, &mb, sizeof mb)) { wchar_t *b = wcsrchr(from, L'\\'); if (b) memmove(from, b + 1, (wcslen(b + 1) + 1) * 2); at = (void *)((char *)at - (char *)mb.AllocationBase); } if (th) CloseHandle(th); if (pr) CloseHandle(pr); }
+                fprintf(stderr, "%s%lu %ls", say, c - was[j].n, name && *name ? name : from); if (!name || !*name) fprintf(stderr, "+%llx", (unsigned long long)(ULONG_PTR)at); fprintf(stderr, "; "); if (name) LocalFree(name); } }
         if (!*(ULONG *)q) break; }
     if (say) fprintf(stderr, "\n");
 }
@@ -43,6 +47,10 @@ int main(int n, char **a) {
             if (r < 0 ? R > 150 && G < 90 && B < 100 && R - G > 110 : abs(R - r) < 6 && abs(G - g) < 6 && abs(B - b) < 6) k++; }
         if (k > 100) { shown = t - t0; break; }
         Sleep(5);
+    }
+    if (shown < 0) {   // what is on the screen instead: the colours that are seen most
+        static struct { unsigned c; int n; } all[4096]; int m = 0; for (int y = 0; y < h; y += 4) for (int x = 0; x < w; x += 4) { unsigned c = ((unsigned *)bits)[(size_t)y * w + x] & 0xFFFFFF; int j = 0; while (j < m && all[j].c != c) j++; if (j == m) { if (m == 4096) continue; all[m++].c = c; } all[j].n++; }
+        for (int k = 0; k < 14; k++) { int b = 0; for (int j = 1; j < m; j++) if (all[j].n > all[b].n) b = j; if (m) { fprintf(stderr, "%06x %d; ", all[b].c, all[b].n); all[b].n = 0; } } fprintf(stderr, "of %d colours\n", m);
     }
     if (now() - t0 < 8000) Sleep((DWORD)(8000 - (now() - t0)));
     if (c0 < 0) c0 = busy(job); double c1 = busy(job), k0 = woken(job); each(job, NULL); Sleep(5000); double wakes = woken(job) - k0, rest = busy(job) - c1, own = 0, set = 0; char room[4096]; JOBOBJECT_BASIC_PROCESS_ID_LIST *l = (void *)room;
