@@ -17,6 +17,9 @@ async function visit(browser, base, name, options, walk) {
   context.on('request', r => { if (!/^(blob|data):/.test(r.url())) asked.push(r.url()) })
   p.on('websocket', w => asked.push(w.url())); p.on('pageerror', e => wrong.push(e.message)); p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') wrong.push(m.text()) })
   await p.goto(base + '/index.html')
+  // Playwright's driver for Mozilla's own Firefox now and then freezes a worker as it attaches to it (seen in 1 load of 14 to 30). Without the driver the same page
+  // was ready 200 times of 200 (plain.cjs). So there, and only there, it is loaded again.
+  for (let i = 0; process.env.CHANNEL && i < 4; i++) { if (await p.waitForFunction(() => window.demo?.ready, null, { timeout: 12000 }).then(() => true, () => false)) break; console.log('     loaded again: the driver froze it'); asked.length = 0; await p.reload() }
   await p.waitForFunction(() => window.demo?.ready, null, { timeout: 60000 })
   await p.waitForTimeout(300)
   let loaded = asked.length

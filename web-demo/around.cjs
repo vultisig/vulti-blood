@@ -97,7 +97,7 @@ module.exports = ({ check, save, holdUp }) => {
         await p.keyboard.press('Escape')
         await p.waitForSelector('#laptop .rowmenu', { state: 'detached' })
         check('Escape returns to input in the same device', await p.evaluate(() => document.activeElement === demo.all.laptop.pen))
-        await p.keyboard.press('ContextMenu')
+        await p.keyboard.press(process.env.CHANNEL ? 'Shift+F10' : 'ContextMenu') // Playwright's driver for Firefox does not know the Menu key.
         await p.waitForSelector('#laptop .rowmenu', { timeout: 4000 })
         check('the Menu key returns to the same row', (await lines(p)).join() === 'Share,Add to decoy')
         await p.keyboard.press('Escape')
