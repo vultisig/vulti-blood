@@ -30,6 +30,8 @@ test "Show in decoy: on a page and in a row's menu, the decoy has it or not; a r
         provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
             let f = app.stored.find(NAME)?
             let a = app.keys.alone(NAME, f.slot, f.decoy_slot, T0)?
+            // With a code, as the released app makes one: its backup is not asked for first.
+            a.sealed_code = []
             let code = app.keys.open_code(a.seal_code(PHRASE)?, PHRASE)?
             defer app.call.end(code)
             let o = a.commit(T0)?

@@ -299,7 +299,7 @@ fn App.add_step(mut s: App) -> bool needs { app.device.Disk, app.device.Keys, ap
         if s.incoming.same { s.screen = .RestoreOffer; return true }
         s.screen = .Finished { title: s.t("Device added"), hint: s.t(match a.role {
             .Host => if a.stored.roster.len() == 3 && a.third { "The vault has three devices now. Any two open it; an emergency key is optional" } else { "Your lost device can no longer unlock the vault" }
-            .Keyed => if a.one { "Your vault is on two devices now, and your old code and key no longer open it" } else if a.stored.roster.len() == 2 { "Your vault has two devices again. Export a new emergency key with both of them" } else { "Add your third device the same way, then export a new emergency key" }
+            .Keyed => if a.one && !s.main_code { "Your vault is on two devices now, and your old picture no longer opens it. Delete the old backups." } else if a.one { "Your vault is on two devices now, and your old code and key no longer open it" } else if a.stored.roster.len() == 2 { "Your vault has two devices again. Export a new emergency key with both of them" } else { "Add your third device the same way, then export a new emergency key" }
             .Other => "Your lost device can no longer unlock the vault"
             .New => "Unlock with one of your devices to bring your passwords over"
         }) }

@@ -72,6 +72,8 @@ fn opened() -> app.App needs { std.tasks.Tasks, app.device.Disk, app.device.Keys
     s.now = T0 + 100
     let f = app.stored.find("blood test one")?
     s.alone = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
+    // With a code, as the released app makes one: its backup is not asked for first.
+    s.alone.sealed_code = []
     app.commit(mut s)?
     let all: Vec<vault.entry.Entry> = []
     all.push(app.core_tests.login("bank.com", "ada", SECRET, "note", T0 + 1)?)

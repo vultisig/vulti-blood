@@ -82,7 +82,7 @@ fn App.called(s: App, name: str) -> str { if name == app.setup.FALLBACK || name.
 pub fn App.key_waits(s: App) -> bool { s.on_shared_key() && s.sharing.pics.live.on && !s.sharing.pics.live.settled() }
 
 /// The key is on the check as a picture, not as a code.
-fn App.checks_picture(s: App) -> bool { if s.on_shared_key() { s.picture.is_some() || !s.sharing.pics.made_on.is_empty() } else { s.step == .CheckPicture } }
+fn App.checks_picture(s: App) -> bool { if s.on_shared_key() { s.picture.is_some() || !s.sharing.pics.made_on.is_empty() } else { s.step == .CheckPicture || s.step == .Copy } }
 
 /// "Choose another picture" (`chooseAnotherPicture`): the same key, in another one.
 fn App.can_change_picture(s: App) -> bool {
@@ -93,7 +93,7 @@ fn App.can_change_picture(s: App) -> bool {
 /// The picture for the window. Its number is new, so that the one before is not taken for it.
 fn App.show_picture(mut s: App, move p: app.keys.Pixels) {
     s.drop_picture()
-    s.picture_saved = false
+    s.pictures_kept = 0
     s.sharing.pics.seen += 1
     s.items.pictures.fresh.push(Fresh { key: s.key_shot(), w: p.width, h: p.height, rgba: p.rgba.clone() })
     s.picture = .Some(move p)

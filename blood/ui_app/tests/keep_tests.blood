@@ -10,6 +10,8 @@ fn shelf() -> std.sync.Shared<std.sync.Mutex<app.device.Files>> { std.sync.Share
 pub fn open(name: str) -> app.session.Open needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let f = app.stored.find(name)?
     let a = app.keys.alone(name, f.slot, f.decoy_slot, T0)?
+    // With a code, as the released app makes one: its backup is not asked for first.
+    a.sealed_code = []
     let o = a.commit(T0)?
     a.end()
     o.save_all([
@@ -175,6 +177,8 @@ test "the CSV: written, read back into another vault, and nothing twice" {
         provide { std.tasks.PoolTasks, app.device.Memory(others) } {
             let f = app.stored.find("second vault")?
             let a = app.keys.alone("second vault", f.slot, f.decoy_slot, T0)?
+            // With a code, as the released app makes one: its backup is not asked for first.
+            a.sealed_code = []
             let o = a.commit(T0)?
             a.end()
             // The second row twice, and one that is empty.

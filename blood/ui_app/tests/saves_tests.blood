@@ -12,6 +12,8 @@ fn row(s: app.App, host: str) -> Option<vault.entry.Entry> { for e in s.open.con
 pub fn vault() -> (app.walk.Walk, u64) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     let f = app.stored.find(NAME)?
     let a = app.keys.alone(NAME, f.slot, f.decoy_slot, T0)?
+    // With a code, as the released app makes one: its backup is not asked for first.
+    a.sealed_code = []
     let phrase = "test phrase nine lamps"
     let code = app.keys.open_code(a.seal_code(phrase)?, phrase)?
     let o = a.commit(T0)?

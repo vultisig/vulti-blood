@@ -74,7 +74,7 @@ test "an image without a key on the check: it is read, said, and the check goes 
     defer b.end()
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.filer.Clerk(b.files), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0) } {
         let w = at_picture()?
-        w.s.step = .CheckCode
+        w.s.step = .CheckPicture
         w.s.screen = .CheckKey { code: false }
         app.device.Disk.write("files/cat.png", app.device.png_of(grey(24)) ?? [])
         app.device.Disk.write("panel/image", std.bytes.of_str("cat.png"))
@@ -89,14 +89,22 @@ test "an image without a key on the check: it is read, said, and the check goes 
         assert w.s.screen == (app.Screen.CheckKey { code: false }) && w.s.check_error == "This picture doesn't open a vault"
         // Written, and the last pages.
         app.commit(mut w.s)?
-        assert w.s.screen == .SecondDevice && !w.s.backup_due()
-        w.s.screen = .KeepBackup
+        // The backup's page, for an empty vault too, and no way past it but Lock.
+        assert w.s.screen == .KeepBackup && w.s.came_from == .New && w.s.open.stored.owes_backup()
+        assert has(seen(mut w), "AXButton Lock") && !has(seen(mut w), "AXButton Not now")
+        w.send(.NotNow)
+        w.s.backup_step_done()
+        assert w.s.screen == .KeepBackup
+        // Closed: still owed.
+        app.device.Disk.write("panel/folder", std.bytes.of_str(""))
         app.device.Disk.write("panel/folder", std.bytes.of_str("kept"))
-        assert w.press("Save encrypted backup…") == ""
+        assert w.press("Save a backup…") == ""
         w.settle()
         let saved = 0u64
         for n in app.device.Disk.names("files") { if n.ends_with(".vultibackup") || n.contains("ackup") { saved += 1 } }
-        assert w.s.error.is_empty() && saved == 1 && w.s.screen == .SecondDevice
+        assert w.s.error.is_empty() && saved == 1 && w.s.screen == .SecondDevice && !w.s.open.stored.owes_backup()
+        w.s.open.stored.forget_backup()
+        w.s.came_from = .New
         w.s.screen = .KeepBackup
         assert w.press("Back up automatically…") == ""
         w.settle()

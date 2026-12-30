@@ -300,7 +300,7 @@ test "a key's check has the camera on a page of its own: Cancel and Escape go ba
         let s = app.App.new(app.words.Words.english())
         s.alone = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
         let code = s.alone.seal_code("amber lamp violet comb harbour")?
-        s.step = .CheckCode
+        s.step = .Setup
         s.screen = .CheckKey { code: false }
         let w = app.walk.Walk.new(move s, "")
         app.work(mut w.s)
@@ -323,7 +323,7 @@ test "a key's check has the camera on a page of its own: Cancel and Escape go ba
             for _ in 0..4 { app.work(mut w.s) }
             assert w.s.items.eye.camera.is_none() && w.s.items.eye.ending.is_empty() && told(table).contains("camera view out, camera stop")
             // Nothing of the run is lost: it is the same check.
-            assert w.s.step == .CheckCode && w.s.alone.stored.name == "blood test one"
+            assert w.s.step == .Setup && w.s.alone.stored.name == "blood test one"
             if how == "window" { assert w.s.screen == .CheckScan; w.s.window = true; w.send(.ScanCheck { on: false }); for _ in 0..3 { app.work(mut w.s) }; let _ = told(table) }
             assert w.s.screen == (app.Screen.CheckKey { code: how == "key" })
             assert (w.s.check_error == "That isn't this vault's key") == (how == "another" || how == "dropped")

@@ -308,7 +308,7 @@ fn t7() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.cal
 }
 
 /// A disk in memory that takes `left` more writes and refuses every one after them.
-layer Fills(d: std.sync.Shared<std.sync.Mutex<app.device.Files>>, left: std.sync.Shared<std.sync.Mutex<u64>>): app.device.Disk {
+pub layer Fills(d: std.sync.Shared<std.sync.Mutex<app.device.Files>>, left: std.sync.Shared<std.sync.Mutex<u64>>): app.device.Disk {
     fn write(name: str, bytes: [u8]) -> bool {
         let yes = std.sync.Shared.with_mutex<u64, bool>(left, |mut n: u64| -> bool { if n == 0 { false } else { n -= 1; true } })
         yes && provide { app.device.Memory(d) } { app.device.Disk.write(name, bytes) }
