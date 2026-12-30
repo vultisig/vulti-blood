@@ -14,6 +14,8 @@ mkdir -p "$W/watch/layout" "$W/watch/view"
 cp "$here"/../watch/layout/*.blood "$W/watch/layout/"
 cp "$here"/../watch/view/*.blood "$W/watch/view/"
 cp "$here"/blood/shell/*.blood "$W/shell/ui_shell/"
+# One file more in the workspace's copy of the toolkit: the app's own text measuring answered by the canvas.
+cp "$here"/blood/ui/*.blood "$W/pkg/ui/"
 python3 - "$W" <<'P'
 import sys
 from pathlib import Path

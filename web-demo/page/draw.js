@@ -33,7 +33,11 @@ const TAG = 'M3 4h9l9 9-8 8-10-10zM8 8h.1'
 const BADGE_KEY = 'M16 15a3 3 0 1 1 0 4 3 3 0 0 1 0-4M16.8 17H22v2M19.5 17v1.5'
 const USER = 'M6 7a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0M3 20v-1q0-6 6.5-6l1.5.15M3 20h6'
 const GROUP = 'M3.5 8a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0M1.5 19q0-5.5 5.5-5.5t5.5 5.5zM14 8a3 3 0 1 1 6 0 3 3 0 0 1-6 0M14 14q8-2 8 5h-7'
+// A letter cut out of a filled square or circle: the marks of the cards' networks.
+const LETTER = { v: 'M8 7.500l4 9 4-9', m: 'M7.500 16.500v-9l4.500 5 4.500-5v9', a: 'M8 16.500l4-9 4 9M9.500 13.500h5', d: 'M9 7.500v9h2.500a4.500 4.500 0 0 0 0-9z', u: 'M8 7.500v5a4 4 0 0 0 8 0v-5', j: 'M14.500 7.500v6a3 3 0 0 1-6 0' }
+const lettered = (l, round) => [round ? 'fM3 12a9 9 0 1 1 18 0 9 9 0 0 1-18 0' : 'fM5.500 3.500h13q2 0 2 2v13q0 2-2 2h-13q-2 0-2-2v-13q0-2 2-2z', 'w' + LETTER[l]]
 const SHAPES = {
+  ...Object.fromEntries(Object.keys(LETTER).map(l => [l + '.square.fill', lettered(l)])), 'd.circle.fill': lettered('d', true),
   'archivebox': 'M3 4h18v4H3zM5 8v12h14V8M10 12h4',
   'checkmark.square.fill': ['fM5 4h14q1 0 1 1v14q0 1-1 1H5q-1 0-1-1V5q0-1 1-1z', 'wM7 12l3.5 3.5L17 9'],
   'clock.badge.checkmark': ['M10 18a8 8 0 1 1 8-8M10 6v4l2 1', 'M13 17l3 3 6-7'],
@@ -67,6 +71,7 @@ const SHAPES = {
   'number': 'M10 4L7 20M17 4l-3 16M5 9h15M4 15h15',
   'faceid': ['M3 8V6q0-3 3-3h2M16 3h2q3 0 3 3v2M21 16v2q0 3-3 3h-2M8 21H6q-3 0-3-3v-2', 'M8 9v1M16 9v1M12 9v4h-1M8 15q4 4 8 0'],
   'creditcard.fill': ['fM5 5h14q2 0 2 2v10q0 2-2 2H5q-2 0-2-2V7q0-2 2-2z', 'wM3 10h18M6 15h4'],
+  'externaldrive.fill': ['fM4 7h16v10q0 1-1 1H5q-1 0-1-1z', 'wM7 14.500h6M16.500 14.500h.01'], 'photo.fill': ['fM4 5h16v14H4z', 'wM6.500 16.500l4-4.500 3 3 2-2 2.500 3.500zM15.500 9h.01'], 'printer.fill': ['fM7 4h10v4H7zM3 9h18v8H3z', 'wM7.500 14h9v5.500h-9zM17.500 11.500h.01'], 'viewfinder': 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4',
   'doc.fill': ['fM6 3h8l4 4v14H6z', 'wM13 4v4h4M9 12h6M9 16h4'],
   'chevron.right.2': 'M4 5l7 7-7 7M13 5l7 7-7 7',
   'wand.and.stars.inverse': 'M3 19L15 7l2 2L5 21zM12 10l2 2M9 3v4M7 5h4M19 12v6M16 15h6M19 2v4M17 4h4',

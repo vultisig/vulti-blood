@@ -1,39 +1,21 @@
 # The demo in the browser
 
-2026-12-27, decisions 49 and 58. A page with a laptop, a phone and a watch, and a second phone if the visitor presses **Add a phone**. The laptop and each phone run the Blood app's own code (`blood/ui_app`), built to WebAssembly; the watch is a sketch. **A demo, not the product. No cryptographer has reviewed it, and nothing is claimed for constant time or for wiping in a browser:** a browser compiles wasm as it likes and may copy its memory.
+2026-12-30, decisions 49 and 58. A page with a laptop, a phone and a watch, and a second phone if the visitor presses **Add a phone**. The laptop and each phone run the Blood app's own code (`blood/ui_app`), built to WebAssembly; the watch is a sketch. **A demo, not the product. No cryptographer has reviewed it, and nothing is claimed for constant time or for wiping in a browser:** a browser compiles wasm as it likes and may copy its memory.
 
 Open `web-demo/page/` from any web server (not as a file). **Is it the latest?** The last line of the page says it: "Build <hash of the page's files>, app <commit>, <time> UTC". Every file is asked for by that hash (`?v=`), so a browser cannot mix in an old one; `stamp.py` writes it, and the test fails when a file was changed without it. `index.html` itself has no such name: if the line is old, reload.
 
-Pictures: `start.png`, `hand-code.png`, `hand-code-asked.png`, `guide-dark-step-5.png`, `guide-phone-step-8.png`, `picture-hiding.png`, `three-second-code.png`, `three-login-on-all.png`, `files-carry.png`, `agent-filled.png`, `autofill-passkey.png`, `ssh-two.png`, `small-phone-2.png`, `shelf.png`, `shelf-small.png`.
+Pictures: `start.png`, `hand-code.png`, `hand-code-asked.png`, `guide-dark-step-5.png`, `guide-phone-step-8.png`, `picture-hiding.png`, `three-second-code.png`, `three-login-on-all.png`, `files-carry.png`, `agent-filled.png`, `autofill-passkey.png`, `ssh-two.png`, `small-phone-2.png`, `shelf.png`, `shelf-small.png`. `picture-hiding`, `small-phone-2`, `shelf` and `shelf-small` are of December 27 and show the app's older look.
 
-**Built from** main at `9585768a` (the app) and the toolkit at `93b6799b`. No patch of the app is in it. **All 221 features of the released Mac app are in the table at the end:** what works, what is a named stand-in, what a page cannot do.
+**Built from** main at `55191fde` (the app, with the new onboarding, Settings and cards) and the toolkit at `e83a66ea`, by Blood 0.0.23. No patch of the app is in it. **All 221 features of the released Mac app are in the table at the end:** what works, what is a named stand-in, what a page cannot do.
 
-## Local Chromium checks on December 30
+## What changed on December 30
 
-The module built from `abe04779` with patched Blood 0.0.25, UI
-`8f6e3b7b` and wasm-ld 19 measured 8,881,605 bytes. Its SHA-256 is
-`ec00026770f42c7de996367ecb3ead75bf9fd4ed1638a18b80ad56d9df387588`.
-The checks used the local module through the `WASM` override and synthetic
-data. The committed module is older. No publication was performed.
-
-| Page host | Chromium results with the same module |
-| --- | --- |
-| `abe04779` | 137 checks passed across the watch, watch keyboard, both guides, reader, Files and dates |
-| `a4b5300a` | 141 passed across reopen, AutoFill, watch keyboard, touch, extension simulation, Get and reader |
-| `a1a7dd50` | 178 passed across rows, Settings, forms, accounts, Files, notes, camera, Help, system, dates, language and reopen |
-
-Several flows recur across these runs. After each of three restarts
-the bottom of Unlock stayed at 601 and the footer began at 606 in
-a 620-point window. The simulated browser host does not establish
-native Apple glass, device interoperability or actual extension behavior.
-
-For the row menu, run `BROWSER_PATH=/path/to/chromium node web-demo/menu.cjs`
-with Playwright available. It exercises the real page adapter and styles
-with 30 synthetic destinations. Previously the first enabled folder took
-focus out of view. Shrinking the screen could also hide the last focused
-folder. Both cases passed with the corrected adapter, including keyboard
-wrap, Home, End, Left, Right and Escape. The updated host also passed the
-full Files (16) and rows (20) checks against the local module.
+- **Vaults can be made and saved again.** From `cd545c3b` to `61852d39` they could not: the stand-in for the disk had no `checked_read` and `checked_remove`. All ways to a vault are walked again below.
+- **Nothing of the page before stays under the next.** The app moves from page to page, and its first page moves as one arrives, by a message for each frame. The demo's loop never sent it, so the logo and "VULTI" stayed over what Get found. Mended (`Dev.step`); the test in `hand` is red without it.
+- **The app's own measuring of texts is answered by the canvas.** The toolkit's test loop, which the demo used, guesses 0.6 of the font's size for each letter. `blood/ui/demo_measure.blood`, a file more in the demo's copy of the toolkit, does what a real window does. So names are no longer cut too early, and buttons are as wide as their words. The test in `hand` is red without it ("Edit": 33 points for 25).
+- **The new onboarding and Settings are followed.** The setup comes before the vault's name, and Settings has pages of its own ("Devices and activity"): the guide's last step and the walks go that way. Eleven new signs are drawn, the marks of the cards' networks among them. An empty vault is not asked for a backup any more; the walk makes it in Settings.
+- **Not in the demo yet:** the second vault on one device (`Disk.vaults` answers "none" here, so its button is not shown).
+- Written by another session since December 27 and read again here, no fault found: the watch's signs, layout and keyboard, the row menu's keys, triangles, the canvas's size before the first picture, reopening after Quit.
 
 ## Can the compiler do it
 
@@ -62,7 +44,7 @@ Yes, unchanged: Blood 0.0.23 as released has `wasm32-wasip1` and `wasm32-unknown
 | A bot | STAND-IN: Phone 2 is marked as a bot, and its ask is laid where a session's message comes in: that message does not cross the bus |
 | Jobs | one at a time on the module's only thread, but for the key hidden in a picture |
 | Languages, help | the released app's own, from `vultisig/vulti` at `3f6bfc16` (public): `site/help.json` unchanged, and `i18n/words/*.json` packed by `blood/i18n/pack.py`, which the app reads itself. Dates, sizes and numbers by the browser's `Intl`. Help's pictures are not there |
-| Text | the visitor's system font. Where the app measures a text itself the toolkit guesses 7.8 points a letter, so some are cut too early ("amber.e…") |
+| Text | the visitor's system font, measured on the canvas |
 | Symbols | drawn by hand for the demo: Apple's may not be used here |
 | The watch | A SKETCH after the Swift watch app at `3f6bfc16`: help the phone unlock, Ready, Unlocked, Code sent. No key, no message, nothing waits for it. That app never shows a code, so the sketch does not |
 
@@ -153,11 +135,11 @@ It refused nothing else of what was asked for.
 
 ## Checked
 
-`web-demo/test.cjs`, Chromium 159, headless, on Linux: **626 checks in 42 walks, 0 bad** (each walk by `ONLY=<name>`, up to four at a time); with `KEYS=only` the four walks with picture keys, 72 more, 0 bad; with `LONG=only` 23 more, 0 bad. The features one after another are `web-demo/around.cjs`; which walk shows what is in the table at the end. The visits, beside those of "Every way to a vault":
+`web-demo/test.cjs`, Chromium 159, headless, on Linux, the committed module: **717 checks in 44 walks, 0 bad** (each by `ONLY=<name>`, two at a time); with `KEYS=only` 71 more, 0 bad; with `LONG=only` 23 more, 0 bad; `drops.cjs` 383 of 383; `signs.cjs`, `triangles.cjs`, `menu.cjs` and `fit.cjs` pass. The last run was not clean at first: `files` pressed Save again when it was saved already, and a sign had no drawing (an outside drive). Both are mended; `files`, `hand`, `signs` and the picture keys then ran again, not all 44. Two more walks were wrong earlier that day and are mended: `forms` pressed a login just as "Password health" came in above it and moved it down; `reader` gave a code 3 seconds to tick, which the stand-still below can take beside other work (6 of 6 since). `extension` ran out of time once, then passed 6 of 6. The features one after another are `web-demo/around.cjs`; which walk shows what is in the table at the end. The visits, beside those of "Every way to a vault":
 
 - **By mouse and keyboard** on the canvases: a vault on two devices, the phone dragged over the code, an emergency code made, saved and checked, two logins typed, there on the phone, search, lock, Get, the 2FA code joined from both halves (the same as RFC 6238 by the browser's own HMAC), the laptop unlocked by the phone, Restart demo.
 - **Made on three devices at once** ("This computer and two phones"): the first phone by its button, the second dragged; each linked to both others; a login of the laptop on both phones, one of Phone 2 on the others; then laptop and Phone, laptop and Phone 2, Phone and Phone 2, and Phone 2 and laptop open it, the third staying locked each time. Remove; the two left open it; added again, it knows nothing of the vault.
-- **A third device later**, through Settings, Add device, Phone 2 added with the keyboard: it gets the login that was there, a new one reaches both others, three pairs open the vault. Then Phone 2 is removed, and a new one takes the lost one's place with both logins.
+- **A third device later**, through Settings, Devices and activity, Add device, Phone 2 added with the keyboard: it gets the login that was there, a new one reaches both others, three pairs open the vault. Then Phone 2 is removed, and a new one takes the lost one's place with both logins.
 - **By "Show me"**, the nine steps and the optional one, wide and dark; and on a phone's screen (390 by 844, touch).
 - **By finger** (taps and a swipe sent to Chromium, no real phone): the vault made, the keyboard up for a field and not for a button, a page of the app moved.
 - **By what a screen reader has alone:** the page's real buttons and the keyboard, from Add vault to a login that arrives on the phone. The place is never lost, a field says its name and text, a secret holds dots, a switch says its state, what happens is told, Escape and Tab lead out.
@@ -172,16 +154,17 @@ xchacha and p256 alone, in node and Chromium: 74 checks each, 0 wrong.
 
 | | |
 |---|---|
-| `demo.wasm` | **8,803,086 bytes; 3,437,067 with gzip, 2,344,350 with brotli** (8,333,165 before decision 58) |
+| `demo.wasm` | **9,086,131 bytes; 3,642,838 with gzip, 2,525,642 with brotli** (8,803,086 on December 27) |
 | `hide.wasm` | 466,084; 172,260; 134,959 |
-| the eleven languages, one pack | 213,835, packed already |
-| the whole page | 9,757,315 bytes; 3.92 MB with gzip, 2.77 MB with brotli |
-| page start to first picture of all three | 153 to 177 ms, 5 visits (no network in it); 146 to 164 before |
-| all three made and drawn anew | median 2.1 ms, 95 % 2.7, worst 3.4 |
-| **with the second phone**, one vault on three | median 2.9 ms, 95 % 4.2, worst 1971.0: I take the slow ones for the stand-still below; not profiled |
-| that at each refresh, 3 s | 60 frames a second; with the second phone 60 too |
-| at rest | 0 frames; 2.64 % of one core, 3.39 with the second phone, from looking for the other device 5 times a second |
-| memory of the module | 71 MiB after five steps; **88 MiB with the second phone** after all ten; 241 MiB after a picture key |
+| the eleven languages, one pack | 219,898, packed already; 33 texts more that the released app lacks |
+| the whole page | 10,056,652 bytes; 4.11 MB with gzip, about 2.95 MB with brotli |
+| page start to first picture of all three | 217 to 325 ms, 5 visits (no network in it); 153 to 177 on December 27, not looked into |
+| all three made and drawn anew | median 3.3 ms, 95 % 4.8, worst 8.5 (2.1, 2.7, 3.4 on December 27) |
+| **with the second phone**, one vault on three | median 4.8 ms, 95 % 7.3, worst 942: I take the slow ones for the stand-still below; not profiled |
+| that at each refresh, 3 s | 59 frames a second; with the second phone 57 |
+| the first page at rest | 0 frames, 0 %: its planets turn for 2.4 seconds and then stand; with "reduce motion" they do not turn |
+| at rest, a vault open | 0 frames; 3.9 to 4.3 % of one core, 5.7 with the second phone, from looking for the other device 5 times a second |
+| memory of the module | 72 MiB after five steps; **88 MiB with the second phone** after all ten; 241 MiB after a picture key |
 
 `--opt 3` is 12.4 MB raw. From Create vault to the code: 45 to 48 ms at `z`, 34 to 37 at 3; from the scan to both devices ready: 299 to 306 against 281 to 285 (5 runs each). Nobody feels that, so `z` it is. The stand-stills below are about 15 % shorter at 3.
 
@@ -195,7 +178,13 @@ The app asks that a secret be taken off again after 60 seconds, and the page doe
 
 ## Faults of the app seen here
 
-None is open that is confirmed. Found here and mended by the app's owner in `9585768a`: with the vault open, the + menu had no "Secret key", so no key for ssh could be made (rows 95, 177 to 179).
+**Open, told to the app's owner:** where a phone gives a code to another device, **Done** stands left of the middle of its sheet: the column `rest` in `split_codes.blood` (`draw_code_ask`) is not centred, and the button is narrower than it.
+
+Seen, not decided: "Password health" comes in a moment after the first login and moves the list down 40 points, so a quick press can miss its row.
+
+Mended by the app's owner on December 30: a password revealed on Get's card had the M over the next letter; a notice on the locked home pushed Unlock out of sight in a small window.
+
+Found here and mended by the app's owner in `9585768a`: with the vault open, the + menu had no "Secret key", so no key for ssh could be made (rows 95, 177 to 179).
 
 Seen, not looked into: on the "shared" page the row of a member has no text for a screen reader.
 
@@ -249,14 +238,14 @@ node web-demo/test.cjs [folder for pictures]           # LONG=only: the picture 
 node web-demo/drops.cjs                                # 383 drops, two minutes
 ```
 
-`web-demo/blood/web` and `web-demo/blood/page` are put into the build's copy of the app; `blood/ui_app` is not touched.
+`web-demo/blood/web`, `blood/page`, `blood/shell` and `blood/ui` are put into the build's copies of the app, its shell and the toolkit; `blood/ui_app` and the toolkit are not touched.
 
 ## A public link
 
 NOT published yet. `web-demo/publish.sh` puts `web-demo/page` of main on the branch `gh-pages`, a commit more each time, never replaced; without `--push` it only shows what would change. Tried against a repository on this machine, and the page then opened from a folder of a plain web server, as Pages has it: three steps of the guide, no error.
 
 - Nothing in it needs `SharedArrayBuffer` or a header of its own. The content policy stands in the page and does not bind the workers; Pages cannot send it as a header.
-- Pages picks the compression itself; `.br` files of ours it would not serve as such. So a visitor loads between 2.8 MB (brotli) and 9.8 MB (none). Not measured: this machine may not reach `vultisig.github.io`.
+- Pages picks the compression itself; `.br` files of ours it would not serve as such. So a visitor loads between 3.0 MB (brotli) and 10.1 MB (none). Not measured: this machine may not reach `vultisig.github.io`.
 - Read again before publishing: the text files, and the texts in both modules, for paths, names, addresses and keys. Nothing but the licence's names, `vulti.org` and format words such as "BEGIN OPENSSH PRIVATE KEY", with no key after it.
 
 ## For the site, on the owner's word

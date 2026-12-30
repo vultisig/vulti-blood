@@ -4,7 +4,7 @@ module.exports = ({ check, save, holdUp }) => {
   /// A vault on laptop and phone, open on both.
   async function vault(t, name = 'Around') {
     const { p, click, type, until } = t
-    await click('laptop', 'Add vault'); await click('laptop', 'This computer, a phone'); await click('laptop', 'Vault name'); await type(name); await click('laptop', 'Vault name again'); await type(name); await click('laptop', 'Create vault')
+    await click('laptop', 'Add vault'); await click('laptop', 'This computer, a phone'); await click('laptop', 'Continue'); await click('laptop', 'Vault name'); await type(name); await click('laptop', 'Vault name again'); await type(name); await click('laptop', 'Create vault')
     await p.waitForFunction(() => demo.all.laptop.code); await holdUp(p, 'phone'); await until('phone', 'emergency key')
     for (const d of ['phone', 'laptop']) { await click(d, 'Saved on my other device'); await until(d, 'Nothing here yet') }
   }
@@ -51,13 +51,13 @@ module.exports = ({ check, save, holdUp }) => {
       await play(t, 'Close window'); await p.waitForSelector('#laptop .cover'); await shot('closed'); check('the window closes, and the vault with it', !(await dev('laptop', 'open'))); check('the phone, which nobody told anything, stays as it was', await dev('phone', 'open'))
       await p.click('#laptop .cover button'); await until('laptop', 'locked | '); check('opened again, it knows its vault', await dev('laptop', 'vault')); await unlock(t); check('with what was saved', await dev('laptop', 'entries') === 1)
       // A restart used to subtract another footer from the window each time.
-      const count = process.env.WASM ? 3 : 1
+      const count = 3
       for (let i = 1; i <= count; i++) {
         await play(t, 'Quit')
         await p.click('#laptop .cover button')
         await p.waitForSelector('#laptop .cover', { state: 'detached' })
         await until('laptop', 'locked | ')
-        if (process.env.WASM) {
+        {
           await until('laptop', 'Unlock')
           const bounds = await p.evaluate(() => {
             const d = demo.all.laptop, nodes = d.tree().nodes
@@ -75,7 +75,7 @@ module.exports = ({ check, save, holdUp }) => {
     async rows(t) {
       const { p, until, shot } = t, { go, put, sees } = more(t)
       await vault(t); await save(t, 'laptop', 'cedar.example'); await until('laptop', 'cedar.example'); await p.waitForTimeout(400)
-      if (process.env.WASM) {
+      {
         const row = await p.evaluate(async () => {
           const d = demo.all.laptop
           const control = d.tree().nodes.find(n => n.role === 7 && n.text.includes('cedar.example') && !(n.flags & 8))
@@ -127,7 +127,7 @@ module.exports = ({ check, save, holdUp }) => {
       }, [name, type])
       for (const [n, k] of [['note.txt', 'text/plain'], ['sky.jpg', 'image/jpeg']]) { await drop(n, k); await until('laptop', 'Add file'); 
         // The app dims Save for the moment in which the vault is being written: a press then does nothing, as on a Mac.
-        for (let i = 0; i < 5 && /Add file/.test(await dev('laptop', 'text')); i++) { await click('laptop', 'Save'); await p.waitForTimeout(1200) }
+        for (let i = 0; i < 5 && /Add file/.test(await dev('laptop', 'text')); i++) { if (await t.spot('laptop', 'Save')) await click('laptop', 'Save'); await p.waitForTimeout(1200) }
         await until('laptop', 'Export'); await click('laptop', 'Back'); await p.waitForTimeout(500)
       }
       await go('laptop', 'Files', 'Add', 'New Folder', 'Folder name'); await type('Papers'); await go('laptop', 'Create'); await until('laptop', 'Papers'); await p.waitForTimeout(500)
@@ -164,16 +164,16 @@ module.exports = ({ check, save, holdUp }) => {
     /// The key's picture pulled out of the window onto the page, and what it opens.
     async pulled(t) {
       const { p, until, shot, dev } = t, { go, put, sees } = more(t)
-      await go('laptop', 'Add vault', 'This computer, a phone'); await put('laptop', 'Vault name', 'Pull'); await put('laptop', 'Vault name again', 'Pull'); await go('laptop', 'Create vault'); await p.waitForFunction(() => demo.all.laptop.code); await holdUp(p, 'phone'); await until('laptop', 'emergency key')
+      await go('laptop', 'Add vault', 'This computer, a phone', 'Continue'); await put('laptop', 'Vault name', 'Pull'); await put('laptop', 'Vault name again', 'Pull'); await go('laptop', 'Create vault'); await p.waitForFunction(() => demo.all.laptop.code); await holdUp(p, 'phone'); await until('laptop', 'emergency key')
       await go('laptop', 'QR code'); await put('laptop', 'Passphrase', 'made up words'); await put('laptop', 'Repeat passphrase', 'made up words'); await go('laptop', 'Make code'); await until('laptop', 'Your emergency code'); await p.waitForTimeout(700)
       const n = await p.evaluate(() => { const l = demo.all.laptop, b = l.said.nodes.find(n => n.text === 'Vulti code'), r = l.screen.getBoundingClientRect(), z = r.width / l.width; return [r.x + (b.x + b.w / 2) * z, r.y + (b.y + b.h / 2) * z] })
       await p.mouse.move(n[0], n[1]); await p.mouse.down(); await p.mouse.move(n[0] + 30, n[1], { steps: 5 }); await p.waitForFunction(() => demo.all.laptop.has?.key); await p.mouse.move(1300, 860, { steps: 10 }); await p.mouse.up(); await p.waitForSelector('#shelf li', { timeout: 8000 }).catch(() => {}); check('the key pulled out of the window lies on the shelf', /Emergency code/.test(await p.textContent('#shelf ul')))
       await go('laptop', 'Check code'); await until('laptop', 'Choose image'); await p.click('#shelf li button:has-text("Give to laptop")'); await sees('and what was pulled out is the key', 'laptop', /Passphrase/)
     },
     async health(t) {
-      const { p, click, until, shot } = t, { go, put, sees, act } = more(t)
+      const { p, click, until, dev, shot } = t, { go, put, sees, act } = more(t)
       await vault(t); for (const [site, pw] of [['one.example', 'password'], ['two.example', 'password'], ['three.example', 'Quite-l0ng and made up!']]) { await go('laptop', 'Add', 'Login'); await put('laptop', 'Site', site); await put('laptop', 'Username', 'ada'); await put('laptop', 'Password', pw); await go('laptop', 'Save'); await until('laptop', site) }
-      await go('laptop', 'Password health'); await sees('reused and weak passwords', 'laptop', /Reused, 2 logins.*Weak, 2 logins/s); await shot('report'); await go('laptop', 'Back', 'Settings'); await act('laptop', 'Check for breached passwords'); await p.waitForTimeout(1200); await p.keyboard.press('Escape'); await p.waitForTimeout(500); await go('laptop', 'one.example'); await sees('one that is on the stand-in\'s list of breaches', 'laptop', /leaked password lists/)
+      await go('laptop', 'Password health'); await sees('reused and weak passwords', 'laptop', /Reused, 2 logins.*Weak, 2 logins/s); await shot('report'); await go('laptop', 'Back', 'Settings'); await act('laptop', 'Password health'); await p.waitForTimeout(500); await act('laptop', 'Check for breached passwords'); await p.waitForTimeout(1200); for (let i = 0; i < 3 && !/one\.example/.test(await dev('laptop', 'text')); i++) { await p.keyboard.press('Escape'); await p.waitForTimeout(500) } await go('laptop', 'one.example'); await sees('one that is on the stand-in\'s list of breaches', 'laptop', /leaked password lists/)
     },
     async notes(t) {
       const { p, click, type, until, shot } = t, { go, sees } = more(t)
@@ -239,7 +239,7 @@ module.exports = ({ check, save, holdUp }) => {
     /// ssh and git, and the server that checks what they bring.
     async sshes(t) {
       const { p, until, shot, dev } = t, { go, wait, tab, esc, act } = more(t), l = log(p)
-      await vault(t); await go('laptop', 'Settings'); await act('laptop', 'SSH agent'); await p.waitForFunction(() => demo.all.laptop.has?.agent); check('the agent is on', true); await esc()
+      await vault(t); await go('laptop', 'Settings'); await act('laptop', 'SSH agent'); await p.waitForTimeout(500); await act('laptop', 'SSH agent'); await p.waitForFunction(() => demo.all.laptop.has?.agent); check('the agent is on', true); await esc(); await esc()
       const key = async kind => { await go('laptop', 'Add', 'Secret key', 'SSH key', kind); await p.waitForTimeout(500); await go('laptop', 'Save'); await until('laptop', 'Copy public key'); await esc() }
       await key('New key on this Mac'); await tab('ssh'); await p.click('#programs button:text-is("ssh-add -l")'); await wait('ssh lists the key', l, /ecdsa-sha2-nistp256/); await p.click('#programs button:text-is("ssh ada@server.example")'); await wait('ssh signs in: the server checked the signature', l, /Welcome to server\.example/)
       await key('New key for two devices'); await p.click('#programs button:text-is("git push")'); await until('phone', 'Sign once'); await shot('two'); await go('phone', 'Sign once'); await wait('with a key of two devices, once the phone said yes', l, /Welcome to git\.example/)
@@ -271,13 +271,13 @@ module.exports = ({ check, save, holdUp }) => {
     async settings(t) {
       const { p, until, dev, shot } = t, { go, put, sees, act, talk, esc } = more(t)
       await vault(t); await save(t, 'laptop', 'amber.example'); await until('phone', 'amber.example'); await p.evaluate(() => demo.all.laptop.lock()); await until('laptop', 'locked | '); await unlock(t); await p.waitForTimeout(6500)
-      await go('laptop', 'Settings'); await act('laptop', 'Activity'); await sees('the last events', 'laptop', /Unlocked|unlocked/); await talk(); await go('laptop', 'Back'); await act('laptop', 'Edit'); await p.waitForTimeout(600); await sees('a new name for the vault', 'laptop', /Rename vault.*New name again/s); await act('laptop', 'Cancel'); await p.waitForTimeout(500); await act('laptop', 'Delete vault'); await p.waitForTimeout(500); await go('laptop', 'Type DELETE'); await p.keyboard.type('DELETE'); await act('laptop', 'Delete vault'); await until('laptop', 'locked | '); await p.waitForTimeout(700); check('deleted from this device alone', !(await dev('laptop', 'vault')) && await dev('phone', 'vault'))
+      await go('laptop', 'Settings'); await act('laptop', 'Devices and activity'); await p.waitForTimeout(500); await act('laptop', 'Activity'); await sees('the last events', 'laptop', /Unlocked|unlocked/); await talk(); await go('laptop', 'Back'); await act('laptop', 'Edit'); await p.waitForTimeout(600); await sees('a new name for the vault', 'laptop', /Rename vault.*New name again/s); await act('laptop', 'Cancel'); await p.waitForTimeout(500); await act('laptop', 'Delete vault'); await p.waitForTimeout(500); await go('laptop', 'Type DELETE'); await p.keyboard.type('DELETE'); await act('laptop', 'Delete vault'); await until('laptop', 'locked | '); await p.waitForTimeout(700); check('deleted from this device alone', !(await dev('laptop', 'vault')) && await dev('phone', 'vault'))
     },
     /// The rest of a login's form, its kinds and what an item can do.
     async forms(t) {
       const { p, until, dev, shot } = t, { go, put, sees, act, talk, esc } = more(t)
       await go('laptop', 'Help: How Vulti works'); await sees('How Vulti works, by its (?)', 'laptop', /Any 2 pieces together/); await go('laptop', 'Got it')
-      await go('laptop', 'Add vault', 'This computer, a phone'); await put('laptop', 'Vault name', 'Gone'); await put('laptop', 'Vault name again', 'Gone'); await go('laptop', 'Create vault'); await p.waitForFunction(() => demo.all.laptop.code); await act('laptop', 'Cancel'); await until('laptop', 'locked | '); check('a set-up cancelled half way', !(await dev('laptop', 'vault')))
+      await go('laptop', 'Add vault', 'This computer, a phone', 'Continue'); await put('laptop', 'Vault name', 'Gone'); await put('laptop', 'Vault name again', 'Gone'); await go('laptop', 'Create vault'); await p.waitForFunction(() => demo.all.laptop.code); await act('laptop', 'Cancel'); await until('laptop', 'locked | '); check('a set-up cancelled half way', !(await dev('laptop', 'vault')))
       await vault(t); await save(t, 'laptop', 'amber.example'); await go('laptop', 'amber.example'); await act('laptop', 'Edit'); await put('laptop', 'Notes', 'The blue one'); await put('laptop', 'Alternate sites', 'amber.test'); await act('laptop', 'Label'); await p.waitForTimeout(400); await talk(); await act('laptop', 'Finance'); await p.waitForTimeout(400); await act('laptop', 'Method'); await p.waitForTimeout(400); await talk(); await act('laptop', 'Text message'); await p.waitForTimeout(400); await act('laptop', 'Save'); await sees('notes, another address, a label and another two-factor way', 'laptop', /amber\.test|Finance/); await talk()
       await act('laptop', 'Edit', 'Enter setup key'); await put('laptop', 'Setup key', 'JBSWY3DPEHPK3PXP'); await go('laptop', 'Add'); await act('laptop', 'Save'); await sees('a code', 'laptop', /Copy code/); await act('laptop', 'Edit', 'Remove code', 'Save'); await sees('taken off again', 'laptop', /No one-time code|Text message/); await go('laptop', 'Back')
       await go('laptop', 'Add', 'Card'); await put('laptop', 'Number', '4111111111111111'); await put('laptop', 'Cardholder', 'Ada Example'); await act('laptop', 'Save'); await sees('a card and its network', 'laptop', /Visa/); await talk(); await act('laptop', 'Delete'); await p.waitForTimeout(300); await act('laptop', 'Delete'); await p.waitForTimeout(900); await sees('an item deleted', 'laptop', /Password health(?!.*Visa)/s)
@@ -309,8 +309,9 @@ module.exports = ({ check, save, holdUp }) => {
     /// Settings: the extension's steps, the reminder, a new emergency key, the vault's new name on both.
     async more(t) {
       const { p, until, dev } = t, { go, put, sees, act, talk, esc, tab, wait } = more(t)
-      await vault(t); await save(t, 'laptop', 'amber.example'); await until('phone', 'amber.example'); await go('laptop', 'Settings'); await act('laptop', 'Chrome'); await sees('the steps for a browser', 'laptop', /extension/i); await talk(); await esc(); if (!/Settings/.test(await dev('laptop', 'text'))) await go('laptop', 'Settings')
-      await act('laptop', 'Privacy'); await sees('Privacy, from the site\'s own file', 'laptop', /Privacy.{200}/s); await act('laptop', 'Back'); await act('laptop', 'Use retired logins as decoy'); await p.waitForTimeout(500); await act('laptop', 'Edit'); await until('laptop', 'Rename vault'); await put('laptop', 'New name', 'Other'); await put('laptop', 'New name again', 'Other'); await act('laptop', 'Rename'); await sees('the name is changed with the other device, which opens its Scan page by itself', 'phone', /^scanning/); await p.waitForFunction(() => demo.all.laptop.code); await p.waitForSelector('#phone .under button'); await holdUp(p, 'phone'); await sees('the vault has its new name on both', 'laptop', /Search · other/); await sees('here too', 'phone', /Search · other/)
+      await vault(t); await save(t, 'laptop', 'amber.example'); await until('phone', 'amber.example'); await go('laptop', 'Settings'); await act('laptop', 'AutoFill'); await p.waitForTimeout(500); await act('laptop', 'Chrome'); await sees('the steps for a browser', 'laptop', /extension/i); await talk(); await esc(); if (!/Settings/.test(await dev('laptop', 'text'))) await go('laptop', 'Settings')
+      if (!/Privacy/.test(await dev('laptop', 'text'))) { await act('laptop', 'Back'); await p.waitForTimeout(500) }
+      await act('laptop', 'Privacy'); await sees('Privacy, from the site\'s own file', 'laptop', /Privacy.{200}/s); await act('laptop', 'Back'); await p.waitForTimeout(500); await act('laptop', 'Decoy'); await p.waitForTimeout(500); await act('laptop', 'Use retired logins as decoy'); await p.waitForTimeout(500); await act('laptop', 'Back'); await p.waitForTimeout(500); await act('laptop', 'Devices and activity'); await p.waitForTimeout(500); await act('laptop', 'Edit'); await until('laptop', 'Rename vault'); await put('laptop', 'New name', 'Other'); await put('laptop', 'New name again', 'Other'); await act('laptop', 'Rename'); await sees('the name is changed with the other device, which opens its Scan page by itself', 'phone', /^scanning/); await p.waitForFunction(() => demo.all.laptop.code); await p.waitForSelector('#phone .under button'); await holdUp(p, 'phone'); await sees('the vault has its new name on both', 'laptop', /· other · shared/); await sees('here too', 'phone', /· other · shared/)
     },
     /// The app in each language, and the guide's own look for buttons in one.
     async tongues(t) {
