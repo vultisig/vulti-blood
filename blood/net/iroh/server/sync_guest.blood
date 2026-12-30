@@ -3,6 +3,8 @@
 /// No addresses, protocol selection, discovery or application startup.
 namespace iroh_server
 
+priv const DRAIN_MS: u64 = 15_000
+
 priv linear struct DrainingSync {
     out: Departing
     since: u64
@@ -59,10 +61,25 @@ pub fn SyncGuest.tick(mut g: SyncGuest, now_ms: u64) needs { std.sys.Clock } {
     }
     let i = 0u64
     while i < g.draining.len() {
-        if g.now - g.draining[i].since >= 15_000 || iroh_node.app_stream(g.registry, g.draining[i].out.conn).is_none() {
+        if g.now - g.draining[i].since >= DRAIN_MS || iroh_node.app_stream(g.registry, g.draining[i].out.conn).is_none() {
             g.retire(i)
         } else { i += 1 }
     }
+}
+
+/// Cap the next Client.step or Server.step wait. Use the same monotonic
+/// origin as poll, in nanoseconds here. An app update or a transport
+/// event must still wake the owner. Asking for the cap consumes no work.
+pub fn SyncGuest.wait_ns(g: SyncGuest, now_ns: u64, hurry: bool, ceiling_ns: u64) -> u64 {
+    let millis = now_ns / 1_000_000
+    let now = std.num.max(millis, g.now)
+    let wait = std.num.min(g.retries.device_wait_ms(now, g.limit, hurry), g.table.wait_ms(now))
+    for i in 0..g.draining.len() {
+        wait = std.num.min(wait, DRAIN_MS.saturating_sub(now.saturating_sub(g.draining[i].since)))
+    }
+    if wait == std.u64.MAX { return ceiling_ns }
+    let fraction = if millis < g.now { 0u64 } else { now_ns % 1_000_000 }
+    std.num.min(ceiling_ns, wait.saturating_mul(1_000_000).saturating_sub(fraction))
 }
 
 /// Report a FIN accepted by the transport, not merely the end of a

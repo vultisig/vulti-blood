@@ -2048,3 +2048,28 @@ and ACK. Both traces showed four distinct localhost UDP ports,
 matching send and receive totals and no external traffic. The test
 parent checked two successful child statuses in each mode. Debug's
 system call trace contained one child exit notification, release two.
+
+## Guest deadlines and FIN ownership in socket turns
+
+SyncGuest.wait_ns caps the caller's poll interval at the earliest
+eligible dial, retry, attempt timeout, first frame check or departure
+deadline. It accounts for the fraction of a millisecond already
+elapsed without rounding up. A full window still wakes for timeouts.
+A queued device without a free slot cannot force a busy loop.
+
+Client.step_guest and Server.step_guest run the same socket turns
+as step. They pass a FIN ticket to SyncGuest only for matching work
+accepted by that connection on a turn without a socket fault. The
+existing step API and turn types stay unchanged. The caller still
+handles unrouted work, dial requests, external wakeups and terminal
+errors. A local FIN does not prove the peer received the bytes.
+
+The isolated server harness uses a synthetic packet endpoint and
+localhost UDP. The additional cases exercise deadline arithmetic
+and idle turns, two pending device slots, one routed and another
+unrouted FIN, a successful send, and a synthetic over-limit datagram
+that the local kernel rejects. No production driver is activated.
+
+Patched Linux Blood 0.0.25 passed all 28 server cases in debug and
+release, including the three new cases. The separate server graph
+with the original QUIC source passed blood check --all-errors.
