@@ -25,10 +25,12 @@
   "Pair this device": "Emparejar este dispositivo",
   "Pairing replaces the original vault’s emergency key.": "El emparejamiento sustituye la llave de emergencia de la bóveda original.",
   "Pick a colour for this vault": "Elige un color para esta bóveda",
+  "Preparing to pair": "Preparando el emparejamiento",
   "Red": "Rojo",
   "Replace key": "Sustituir llave",
   "Restore backup": "Restaurar copia de seguridad",
   "Restore missing items or open a separate vault. Newer changes are kept.": "Restaura los elementos que faltan o abre una bóveda aparte. Los cambios más recientes se conservan.",
+  "Restoring files": "Restaurando archivos",
   "SSH agent is off. Check Login Items in System Settings to stop Vulti opening at login.": "El agente SSH está desactivado. Revisa los ítems de inicio en Ajustes del Sistema para que Vulti no se abra al iniciar sesión.",
   "SSH agent is on. To open Vulti at login, check Login Items in System Settings.": "El agente SSH está activado. Para abrir Vulti al iniciar sesión, revisa los ítems de inicio en Ajustes del Sistema.",
   "Scan backup QR": "Escanear QR de la copia",
@@ -37,6 +39,7 @@
   "Source": "Código fuente",
   "Switch to {0} vault": "Cambiar a la bóveda {0}",
   "Switch vault": "Cambiar de bóveda",
+  "Syncing…": "Sincronizando…",
   "Tap the other shield or swipe to switch": "Toca el otro escudo o desliza para cambiar",
   "Teal": "Verde azulado",
   "The SSH key was not deleted from this device.": "La clave SSH no se eliminó de este dispositivo.",
@@ -48,5 +51,6 @@
   "Use recovery keys": "Usar llaves de recuperación",
   "Vault unavailable. Check storage and try again.": "Bóveda no disponible. Comprueba el almacenamiento y vuelve a intentarlo.",
   "Violet": "Violeta",
-  "Waiting for this device's disk to finish saving…": "Esperando a que el disco de este dispositivo termine de guardar…"
+  "Waiting for this device's disk to finish saving…": "Esperando a que el disco de este dispositivo termine de guardar…",
+  "Waiting for your third device": "Esperando a tu tercer dispositivo"
 }

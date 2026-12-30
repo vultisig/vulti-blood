@@ -25,10 +25,12 @@
   "Pair this device": "이 기기 페어링",
   "Pairing replaces the original vault’s emergency key.": "페어링하면 원래 보관함의 비상 키가 교체됩니다.",
   "Pick a colour for this vault": "이 보관함의 색상을 선택하세요",
+  "Preparing to pair": "페어링 준비 중",
   "Red": "빨간색",
   "Replace key": "키 교체",
   "Restore backup": "백업 복원",
   "Restore missing items or open a separate vault. Newer changes are kept.": "빠진 항목을 복원하거나 별도의 보관함을 엽니다. 더 최근의 변경 사항은 유지됩니다.",
+  "Restoring files": "파일 복원 중",
   "SSH agent is off. Check Login Items in System Settings to stop Vulti opening at login.": "SSH 에이전트가 꺼져 있습니다. 로그인할 때 Vulti가 열리지 않게 하려면 시스템 설정의 로그인 항목을 확인하세요.",
   "SSH agent is on. To open Vulti at login, check Login Items in System Settings.": "SSH 에이전트가 켜져 있습니다. 로그인할 때 Vulti를 열려면 시스템 설정의 로그인 항목을 확인하세요.",
   "Scan backup QR": "백업 QR 스캔",
@@ -37,6 +39,7 @@
   "Source": "소스 코드",
   "Switch to {0} vault": "‘{0}’ 보관함으로 전환",
   "Switch vault": "보관함 전환",
+  "Syncing…": "동기화 중…",
   "Tap the other shield or swipe to switch": "다른 방패를 탭하거나 쓸어넘겨 전환하세요",
   "Teal": "청록색",
   "The SSH key was not deleted from this device.": "SSH 키가 이 기기에서 삭제되지 않았습니다.",
@@ -48,5 +51,6 @@
   "Use recovery keys": "복구 키 사용",
   "Vault unavailable. Check storage and try again.": "보관함을 사용할 수 없습니다. 저장 공간을 확인한 후 다시 시도하세요.",
   "Violet": "보라색",
-  "Waiting for this device's disk to finish saving…": "이 기기의 디스크가 저장을 마칠 때까지 기다리는 중…"
+  "Waiting for this device's disk to finish saving…": "이 기기의 디스크가 저장을 마칠 때까지 기다리는 중…",
+  "Waiting for your third device": "세 번째 기기를 기다리는 중"
 }

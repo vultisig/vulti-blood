@@ -25,10 +25,12 @@
   "Pair this device": "Sparuj to urządzenie",
   "Pairing replaces the original vault’s emergency key.": "Sparowanie zastępuje klucz awaryjny pierwotnego sejfu.",
   "Pick a colour for this vault": "Wybierz kolor tego sejfu",
+  "Preparing to pair": "Przygotowywanie do sparowania",
   "Red": "Czerwony",
   "Replace key": "Zastąp klucz",
   "Restore backup": "Przywróć kopię zapasową",
   "Restore missing items or open a separate vault. Newer changes are kept.": "Przywróć brakujące elementy lub otwórz osobny sejf. Nowsze zmiany zostają.",
+  "Restoring files": "Przywracanie plików",
   "SSH agent is off. Check Login Items in System Settings to stop Vulti opening at login.": "Agent SSH jest wyłączony. Sprawdź rzeczy otwierane podczas logowania w Ustawieniach systemowych, aby Vulti nie otwierało się przy logowaniu.",
   "SSH agent is on. To open Vulti at login, check Login Items in System Settings.": "Agent SSH jest włączony. Aby otwierać Vulti przy logowaniu, sprawdź rzeczy otwierane podczas logowania w Ustawieniach systemowych.",
   "Scan backup QR": "Skanuj kod QR kopii",
@@ -37,6 +39,7 @@
   "Source": "Kod źródłowy",
   "Switch to {0} vault": "Przełącz na sejf: {0}",
   "Switch vault": "Zmień sejf",
+  "Syncing…": "Synchronizowanie…",
   "Tap the other shield or swipe to switch": "Stuknij drugą tarczę lub przesuń, aby przełączyć",
   "Teal": "Morski",
   "The SSH key was not deleted from this device.": "Klucz SSH nie został usunięty z tego urządzenia.",
@@ -48,5 +51,6 @@
   "Use recovery keys": "Użyj kluczy odzyskiwania",
   "Vault unavailable. Check storage and try again.": "Sejf niedostępny. Sprawdź pamięć masową i spróbuj ponownie.",
   "Violet": "Fioletowy",
-  "Waiting for this device's disk to finish saving…": "Oczekiwanie, aż dysk tego urządzenia skończy zapisywać…"
+  "Waiting for this device's disk to finish saving…": "Oczekiwanie, aż dysk tego urządzenia skończy zapisywać…",
+  "Waiting for your third device": "Oczekiwanie na trzecie urządzenie"
 }

@@ -25,10 +25,12 @@
   "Pair this device": "Dieses Gerät koppeln",
   "Pairing replaces the original vault’s emergency key.": "Das Koppeln ersetzt den Notfallschlüssel des ursprünglichen Tresors.",
   "Pick a colour for this vault": "Wähle eine Farbe für diesen Tresor",
+  "Preparing to pair": "Kopplung wird vorbereitet",
   "Red": "Rot",
   "Replace key": "Schlüssel ersetzen",
   "Restore backup": "Backup wiederherstellen",
   "Restore missing items or open a separate vault. Newer changes are kept.": "Stelle fehlende Objekte wieder her oder öffne einen separaten Tresor. Neuere Änderungen bleiben erhalten.",
+  "Restoring files": "Dateien werden wiederhergestellt",
   "SSH agent is off. Check Login Items in System Settings to stop Vulti opening at login.": "Der SSH-Agent ist ausgeschaltet. Prüfe die Anmeldeobjekte in den Systemeinstellungen, damit Vulti nicht mehr bei der Anmeldung geöffnet wird.",
   "SSH agent is on. To open Vulti at login, check Login Items in System Settings.": "Der SSH-Agent ist eingeschaltet. Damit Vulti bei der Anmeldung geöffnet wird, prüfe die Anmeldeobjekte in den Systemeinstellungen.",
   "Scan backup QR": "Backup-QR scannen",
@@ -37,6 +39,7 @@
   "Source": "Quellcode",
   "Switch to {0} vault": "Zum Tresor „{0}“ wechseln",
   "Switch vault": "Tresor wechseln",
+  "Syncing…": "Wird synchronisiert …",
   "Tap the other shield or swipe to switch": "Tippe auf den anderen Schild oder wische, um zu wechseln",
   "Teal": "Blaugrün",
   "The SSH key was not deleted from this device.": "Der SSH-Schlüssel wurde nicht von diesem Gerät gelöscht.",
@@ -48,5 +51,6 @@
   "Use recovery keys": "Wiederherstellungsschlüssel verwenden",
   "Vault unavailable. Check storage and try again.": "Tresor nicht verfügbar. Prüfe den Speicher und versuche es erneut.",
   "Violet": "Violett",
-  "Waiting for this device's disk to finish saving…": "Warten, bis dieses Gerät fertig gesichert hat …"
+  "Waiting for this device's disk to finish saving…": "Warten, bis dieses Gerät fertig gesichert hat …",
+  "Waiting for your third device": "Warten auf dein drittes Gerät"
 }

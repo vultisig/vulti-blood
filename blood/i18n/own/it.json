@@ -25,10 +25,12 @@
   "Pair this device": "Abbina questo dispositivo",
   "Pairing replaces the original vault’s emergency key.": "L’abbinamento sostituisce la chiave di emergenza della cassaforte originale.",
   "Pick a colour for this vault": "Scegli un colore per questa cassaforte",
+  "Preparing to pair": "Preparazione dell’abbinamento",
   "Red": "Rosso",
   "Replace key": "Sostituisci chiave",
   "Restore backup": "Ripristina backup",
   "Restore missing items or open a separate vault. Newer changes are kept.": "Ripristina gli elementi mancanti o apri una cassaforte separata. Le modifiche più recenti restano.",
+  "Restoring files": "Ripristino dei file",
   "SSH agent is off. Check Login Items in System Settings to stop Vulti opening at login.": "L’agente SSH è disattivato. Controlla gli elementi login in Impostazioni di Sistema per non aprire più Vulti al login.",
   "SSH agent is on. To open Vulti at login, check Login Items in System Settings.": "L’agente SSH è attivo. Per aprire Vulti al login, controlla gli elementi login in Impostazioni di Sistema.",
   "Scan backup QR": "Scansiona QR del backup",
@@ -37,6 +39,7 @@
   "Source": "Codice sorgente",
   "Switch to {0} vault": "Passa alla cassaforte {0}",
   "Switch vault": "Cambia cassaforte",
+  "Syncing…": "Sincronizzazione…",
   "Tap the other shield or swipe to switch": "Tocca l’altro scudo o scorri per cambiare",
   "Teal": "Verde acqua",
   "The SSH key was not deleted from this device.": "La chiave SSH non è stata eliminata da questo dispositivo.",
@@ -48,5 +51,6 @@
   "Use recovery keys": "Usa le chiavi di recupero",
   "Vault unavailable. Check storage and try again.": "Cassaforte non disponibile. Controlla lo spazio di archiviazione e riprova.",
   "Violet": "Viola",
-  "Waiting for this device's disk to finish saving…": "In attesa che il disco di questo dispositivo finisca di salvare…"
+  "Waiting for this device's disk to finish saving…": "In attesa che il disco di questo dispositivo finisca di salvare…",
+  "Waiting for your third device": "In attesa del tuo terzo dispositivo"
 }

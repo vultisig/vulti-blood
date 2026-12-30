@@ -25,10 +25,12 @@
   "Pair this device": "Associer cet appareil",
   "Pairing replaces the original vault’s emergency key.": "L’association remplace la clé d’urgence du coffre d’origine.",
   "Pick a colour for this vault": "Choisissez une couleur pour ce coffre",
+  "Preparing to pair": "Préparation de l’association",
   "Red": "Rouge",
   "Replace key": "Remplacer la clé",
   "Restore backup": "Restaurer la sauvegarde",
   "Restore missing items or open a separate vault. Newer changes are kept.": "Restaurez les éléments manquants ou ouvrez un coffre séparé. Les modifications plus récentes sont conservées.",
+  "Restoring files": "Restauration des fichiers",
   "SSH agent is off. Check Login Items in System Settings to stop Vulti opening at login.": "L’agent SSH est désactivé. Vérifiez les éléments d’ouverture dans Réglages Système pour que Vulti ne s’ouvre plus à l’ouverture de session.",
   "SSH agent is on. To open Vulti at login, check Login Items in System Settings.": "L’agent SSH est activé. Pour ouvrir Vulti à l’ouverture de session, vérifiez les éléments d’ouverture dans Réglages Système.",
   "Scan backup QR": "Scanner le QR de sauvegarde",
@@ -37,6 +39,7 @@
   "Source": "Code source",
   "Switch to {0} vault": "Passer au coffre {0}",
   "Switch vault": "Changer de coffre",
+  "Syncing…": "Synchronisation…",
   "Tap the other shield or swipe to switch": "Touchez l’autre bouclier ou balayez pour changer",
   "Teal": "Sarcelle",
   "The SSH key was not deleted from this device.": "La clé SSH n’a pas été supprimée de cet appareil.",
@@ -48,5 +51,6 @@
   "Use recovery keys": "Utiliser les clés de récupération",
   "Vault unavailable. Check storage and try again.": "Coffre indisponible. Vérifiez le stockage et réessayez.",
   "Violet": "Violet",
-  "Waiting for this device's disk to finish saving…": "En attente de la fin de l’enregistrement sur le disque de cet appareil…"
+  "Waiting for this device's disk to finish saving…": "En attente de la fin de l’enregistrement sur le disque de cet appareil…",
+  "Waiting for your third device": "En attente de votre troisième appareil"
 }

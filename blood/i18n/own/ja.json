@@ -25,10 +25,12 @@
   "Pair this device": "このデバイスをペアリング",
   "Pairing replaces the original vault’s emergency key.": "ペアリングすると、元の保管庫の緊急キーは置き換えられます。",
   "Pick a colour for this vault": "この保管庫の色を選んでください",
+  "Preparing to pair": "ペアリングを準備中",
   "Red": "赤",
   "Replace key": "キーを置き換える",
   "Restore backup": "バックアップを復元",
   "Restore missing items or open a separate vault. Newer changes are kept.": "足りない項目を復元するか、別の保管庫を開きます。新しい変更は残ります。",
+  "Restoring files": "ファイルを復元中",
   "SSH agent is off. Check Login Items in System Settings to stop Vulti opening at login.": "SSHエージェントはオフです。ログイン時にVultiが開かないようにするには、システム設定のログイン項目を確認してください。",
   "SSH agent is on. To open Vulti at login, check Login Items in System Settings.": "SSHエージェントはオンです。ログイン時にVultiを開くには、システム設定のログイン項目を確認してください。",
   "Scan backup QR": "バックアップのQRをスキャン",
@@ -37,6 +39,7 @@
   "Source": "ソースコード",
   "Switch to {0} vault": "「{0}」の保管庫に切り替える",
   "Switch vault": "保管庫を切り替える",
+  "Syncing…": "同期中…",
   "Tap the other shield or swipe to switch": "もう一方の盾をタップするか、スワイプして切り替えます",
   "Teal": "青緑",
   "The SSH key was not deleted from this device.": "SSH鍵はこのデバイスから削除されませんでした。",
@@ -48,5 +51,6 @@
   "Use recovery keys": "復旧キーを使用",
   "Vault unavailable. Check storage and try again.": "保管庫を利用できません。ストレージを確認して、もう一度お試しください。",
   "Violet": "紫",
-  "Waiting for this device's disk to finish saving…": "このデバイスのディスクへの保存が終わるのを待っています…"
+  "Waiting for this device's disk to finish saving…": "このデバイスのディスクへの保存が終わるのを待っています…",
+  "Waiting for your third device": "3台目のデバイスを待っています"
 }

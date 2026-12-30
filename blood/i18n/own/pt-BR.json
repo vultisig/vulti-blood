@@ -25,10 +25,12 @@
   "Pair this device": "Parear este dispositivo",
   "Pairing replaces the original vault’s emergency key.": "O pareamento substitui a chave de emergência do cofre original.",
   "Pick a colour for this vault": "Escolha uma cor para este cofre",
+  "Preparing to pair": "Preparando o pareamento",
   "Red": "Vermelho",
   "Replace key": "Substituir chave",
   "Restore backup": "Restaurar backup",
   "Restore missing items or open a separate vault. Newer changes are kept.": "Restaure os itens que faltam ou abra um cofre separado. As alterações mais recentes são mantidas.",
+  "Restoring files": "Restaurando arquivos",
   "SSH agent is off. Check Login Items in System Settings to stop Vulti opening at login.": "O agente SSH está desativado. Verifique os itens de início nos Ajustes do Sistema para que o Vulti não abra ao iniciar a sessão.",
   "SSH agent is on. To open Vulti at login, check Login Items in System Settings.": "O agente SSH está ativado. Para abrir o Vulti ao iniciar a sessão, verifique os itens de início nos Ajustes do Sistema.",
   "Scan backup QR": "Escanear QR do backup",
@@ -37,6 +39,7 @@
   "Source": "Código-fonte",
   "Switch to {0} vault": "Mudar para o cofre {0}",
   "Switch vault": "Trocar de cofre",
+  "Syncing…": "Sincronizando…",
   "Tap the other shield or swipe to switch": "Toque no outro escudo ou deslize para trocar",
   "Teal": "Azul-petróleo",
   "The SSH key was not deleted from this device.": "A chave SSH não foi apagada deste dispositivo.",
@@ -48,5 +51,6 @@
   "Use recovery keys": "Usar chaves de recuperação",
   "Vault unavailable. Check storage and try again.": "Cofre indisponível. Verifique o armazenamento e tente de novo.",
   "Violet": "Violeta",
-  "Waiting for this device's disk to finish saving…": "Aguardando o disco deste dispositivo terminar de salvar…"
+  "Waiting for this device's disk to finish saving…": "Aguardando o disco deste dispositivo terminar de salvar…",
+  "Waiting for your third device": "Aguardando seu terceiro dispositivo"
 }

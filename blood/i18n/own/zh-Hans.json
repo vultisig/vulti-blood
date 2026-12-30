@@ -25,10 +25,12 @@
   "Pair this device": "配对此设备",
   "Pairing replaces the original vault’s emergency key.": "配对会替换原保险库的应急密钥。",
   "Pick a colour for this vault": "为此保险库选取颜色",
+  "Preparing to pair": "正在准备配对",
   "Red": "红色",
   "Replace key": "替换密钥",
   "Restore backup": "恢复备份",
   "Restore missing items or open a separate vault. Newer changes are kept.": "恢复缺失的项目，或打开单独的保险库。较新的更改会保留。",
+  "Restoring files": "正在恢复文件",
   "SSH agent is off. Check Login Items in System Settings to stop Vulti opening at login.": "SSH 代理已关闭。若不想在登录时打开 Vulti，请检查系统设置中的登录项。",
   "SSH agent is on. To open Vulti at login, check Login Items in System Settings.": "SSH 代理已打开。若要在登录时打开 Vulti，请检查系统设置中的登录项。",
   "Scan backup QR": "扫描备份二维码",
@@ -37,6 +39,7 @@
   "Source": "源代码",
   "Switch to {0} vault": "切换到“{0}”保险库",
   "Switch vault": "切换保险库",
+  "Syncing…": "正在同步…",
   "Tap the other shield or swipe to switch": "轻点另一个盾牌或轻扫以切换",
   "Teal": "蓝绿色",
   "The SSH key was not deleted from this device.": "SSH 密钥未从此设备删除。",
@@ -48,5 +51,6 @@
   "Use recovery keys": "使用恢复密钥",
   "Vault unavailable. Check storage and try again.": "保险库不可用。请检查存储空间后重试。",
   "Violet": "紫色",
-  "Waiting for this device's disk to finish saving…": "正在等待此设备的磁盘完成存储…"
+  "Waiting for this device's disk to finish saving…": "正在等待此设备的磁盘完成存储…",
+  "Waiting for your third device": "正在等待你的第三台设备"
 }

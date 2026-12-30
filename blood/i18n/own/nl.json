@@ -25,10 +25,12 @@
   "Pair this device": "Koppel dit apparaat",
   "Pairing replaces the original vault’s emergency key.": "Koppelen vervangt de noodsleutel van de oorspronkelijke kluis.",
   "Pick a colour for this vault": "Kies een kleur voor deze kluis",
+  "Preparing to pair": "Koppelen voorbereiden",
   "Red": "Rood",
   "Replace key": "Vervang sleutel",
   "Restore backup": "Zet reservekopie terug",
   "Restore missing items or open a separate vault. Newer changes are kept.": "Zet ontbrekende onderdelen terug of open een aparte kluis. Nieuwere wijzigingen blijven behouden.",
+  "Restoring files": "Bestanden terugzetten",
   "SSH agent is off. Check Login Items in System Settings to stop Vulti opening at login.": "De SSH-agent staat uit. Controleer de inlogonderdelen in Systeeminstellingen als Vulti niet meer bij het inloggen moet openen.",
   "SSH agent is on. To open Vulti at login, check Login Items in System Settings.": "De SSH-agent staat aan. Controleer de inlogonderdelen in Systeeminstellingen om Vulti bij het inloggen te openen.",
   "Scan backup QR": "Scan QR van reservekopie",
@@ -37,6 +39,7 @@
   "Source": "Broncode",
   "Switch to {0} vault": "Wissel naar kluis ‘{0}’",
   "Switch vault": "Wissel van kluis",
+  "Syncing…": "Synchroniseren…",
   "Tap the other shield or swipe to switch": "Tik op het andere schild of veeg om te wisselen",
   "Teal": "Blauwgroen",
   "The SSH key was not deleted from this device.": "De SSH-sleutel is niet van dit apparaat verwijderd.",
@@ -48,5 +51,6 @@
   "Use recovery keys": "Gebruik herstelsleutels",
   "Vault unavailable. Check storage and try again.": "Kluis niet beschikbaar. Controleer de opslag en probeer het opnieuw.",
   "Violet": "Violet",
-  "Waiting for this device's disk to finish saving…": "Wachten tot de schijf van dit apparaat klaar is met bewaren…"
+  "Waiting for this device's disk to finish saving…": "Wachten tot de schijf van dit apparaat klaar is met bewaren…",
+  "Waiting for your third device": "Wachten op je derde apparaat"
 }
