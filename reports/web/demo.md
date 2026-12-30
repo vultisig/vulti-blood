@@ -262,6 +262,8 @@ If it says "This browser could not start the demo", send the console's line.
 
 **December 30, on the pair that is proposed, not yet final, for every platform:** compiler `0dda65b32` of `vulti/targets-0.0.27`, built here by the recipe of `reports/fork/move-0.0.27/compiler.md`, SHA-256 `eb60a19bae93625bf17239b2fc25478b135462f7334b263f800d99337d6f538f`, as announced; toolkit `2579547b5`, and then `d8f45f359`, which differs in Android's files alone and gives the same archive, byte for byte (`UI_REV`; `workspace.sh` still names `63b83b6f`). No change of ours was needed.
 
+**The later candidates give the same archive and modules, byte for byte,** so the counts below hold for them: compiler `565f42c7b`, built here by the same recipe, SHA-256 `f77f9ca7f8b27d60757b2b9268a34e229b819e658cc873dbdb2f5792b49b712b`, with toolkit `83bd1933d`.
+
 **The module's code is made by LLVM 18.1, not by libLLVM 20.1,** whatever `BLOOD_RELEASE_CC` says (seen with `strace` over a whole release build): clang 18.1.3 compiles 1,429 files of LLVM's own language, `wasm-ld` 18.1.3 optimizes and links them; libLLVM 20.1 is opened for the std store only. No C goes into the module.
 
 - `release/build.sh wasm`, a rehearsal, commit `503f45c97`: **twice with empty caches the same bytes**, 4,504,432, SHA-256 `d9ec3773e61d0290cf5625809d443b0ffcd477c18708ace49ee6831b73847753`; `demo.wasm` 9,627,887 bytes, 5 % less than by 0.0.23, SHA-256 `747bacdb98941868802e17ec2a491d5dc7ba3d5681fc780570bdf8a551e36d99`.
