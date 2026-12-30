@@ -8,6 +8,9 @@ In a real Brave (159, the owner's Mac, 30 December) the Mac session's script fil
 extension in it (Mac: `mac/ui-shell/bundle.sh --extension blood/ext/browser`, or the Safari plugin; Windows: a test installer; Linux: the package). For a first start with no vault yet:
 branch `vulti-wip/ext-brave`, 50d77dc56, or later.
 
+The release build's zips (`sh release/build.sh extensions OUT`, from `vulti-wip/ext-messages` on): unpack and load `vulti-blood-try-….zip`, not the ones for Chrome and Edge, which work once a store has given
+them an id. The app beside it must have the release names (host `com.vulti.blood.host`).
+
 To make the folder by hand, for a build whose names it shares: `python3 mac/ui-shell/extension/own.py make NEW-FOLDER`.
 
 | | The folders are in |
