@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The browser extension as the experiment's own, so that it never talks to the real app, nor the real one to the experiment.
 
-  own.py make [EXTENSION] TO   copies the extension to TO (which must not be there) with our key, name and host. EXTENSION: blood/ext/browser, also when it is left out
+  own.py make [EXTENSION] TO   copies the extension to TO (which must not be there) with our key, name and host. EXTENSION: blood/ext/browser; any other is not taken, and that is
   own.py check BUNDLE          fails unless BUNDLE's copy is that, and nothing of the real app's is anywhere in BUNDLE
 
 key.pub is the public half of a key made for this alone (2026-12-26). A browser makes the extension's id of it. The private half was
@@ -46,9 +46,9 @@ def make(src, to):
         die(f"{to} is there already")
     if any(p.is_symlink() for p in src.rglob("*")):
         die("there is a link in the extension")
-    if json.loads((src / "manifest.json").read_text()).get("version") != json.loads((SOURCE / "manifest.json").read_text())["version"]:
-        # The scripts were given the released app's folder until its source was here: that one is older, and lacks what ours has.
-        print(f"extension: {src} is another version; taken from blood/ext/browser", file=sys.stderr)
+    if any(not (src / p.relative_to(SOURCE)).is_file() or p.read_bytes() != (src / p.relative_to(SOURCE)).read_bytes() for p in SOURCE.rglob("*") if p.is_file()):
+        # Scripts give the released app's folder, whose version can be the same as ours.
+        print(f"extension: {src} is not blood/ext/browser; taken from there", file=sys.stderr)
         src = SOURCE
     shutil.copytree(src, to, ignore=shutil.ignore_patterns(".DS_Store"))
     m = json.loads((to / "manifest.json").read_text())
@@ -85,6 +85,9 @@ def check(bundle):
             wrong.append("the extension's key is not the experiment's")
         elif id_of(KEY) in REAL_IDS:
             wrong.append("the experiment's key is the real app's")
+        api = r"^const API = \d+;$"
+        if re.findall(api, js, re.M) != re.findall(api, (SOURCE / "background.js").read_text(), re.M):
+            wrong.append("it is another version than blood/ext/browser")
         if re.findall(r"NATIVE_HOST\s*=\s*([^;\n]*)", js) != [f'"{HOST}"']:
             wrong.append(f"background.js does not ask for {HOST} alone")
     if wrong:
