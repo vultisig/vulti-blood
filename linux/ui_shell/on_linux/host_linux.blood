@@ -243,7 +243,7 @@ fn picked(at: linux_shell.ask.Buses, desk: std.sync.Shared<std.sync.Mutex<Desk>>
 // The portal filters by filename. Validate photos on this worker
 // without decoding pixels twice. Save still converts the original.
 fn picked_file(ask: ui_shell.panel.Ask, move path: str, move bytes: Vec<u8>) -> ui_shell.jobs.Answer {
-    if ask.kind == .Image && ask.check_image && image.probe(bytes, image.Caps.default()).is_none() {
+    if ask.kind == .Image && ask.check_image && image.probe(bytes, image.Caps { max_pixels: image.MAX_REDUCED_PIXELS }).is_none() {
         let bad = move bytes
         bad.zeroize()
         return .Failed
