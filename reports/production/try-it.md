@@ -1,0 +1,50 @@
+# Try it: a build of every app and extension, for test vaults
+
+2026-12-30, first version, with holes (decision 78). Kept by the release session from what each platform session
+sends. **Test vaults only**; these are separate apps (decision 73) that call themselves an experiment; nothing is
+signed for distribution. **A row is filled only when somebody installed that very build and opened a test vault
+with it**: who, where, when. Today no row is filled: the commands below make the packages (those marked *built*
+were made here, twice, with the same bytes), but nobody has installed one of them and opened a vault.
+
+Before any command, once (the names of the test builds; none is the released app's):
+
+    export VB_REHEARSAL=1 VULTI_APP_NAME="Vulti Blood" VULTI_BUNDLE_ID=org.vulti.blood VULTI_HOST_NAME=com.vulti.blood.host
+    export VULTI_ANDROID_ID=org.vulti.blood VULTI_CHROME_ID=- VULTI_EDGE_ID=- VULTI_TEAM=<the team the Mac signs test builds with>
+
+and a compiler with its toolkit as `release/README.md` says. The commands are on branch `vulti-wip/release-2`
+(not on main yet). Each ends with a check; today it ends red where a platform still keeps the network identity
+in a plain file, which does not stop a try with a test vault.
+
+| What | The command, and what comes out | Installed and a test vault opened? | Missing |
+|---|---|---|---|
+| Linux .deb, .rpm, amd64 | `sh release/build.sh linux-amd64 OUT` → `OUT/*.deb`, `OUT/*.rpm`. *Built.* | no | an install in a clean Ubuntu and Fedora and a walk with a test vault (the Linux session has the rig; its four package checks are listed, not run) |
+| Linux arm64 | none yet (app and helpers cross-build; no package) | no | the packaging (Linux session); an arm64 machine: **the owner's, or a rented one** |
+| Windows EXE, x64 and arm64 | `sh release/build.sh windows-x64 OUT`, `windows-arm64` → `OUT/*-setup.exe`. *Built.* | no | a run on Windows: the workflow's runners can install and walk (Windows session); TPM and Windows Hello need **a real PC, the owner's** |
+| Windows MSI | none yet | no | `windows/pkg/msi.sh` (Windows session) |
+| Android APK, arm64 | `sh release/build.sh android OUT` (in work) | no | the script (a worker is on it); an arm64 phone: **the owner's**; the emulator here is x86-64 |
+| Android APK, x86-64 | none | no | a Blood target for Android x86-64 (targets session) |
+| Wear OS | `sh release/build.sh wear OUT` → `watch-unsigned.apk` (Wear session's script; needs its branch) | no | a Wear watch or emulator run; **a watch is the owner's** |
+| Web (wasm) app | `sh release/build.sh web OUT` → one zip of the page; open `index.html` from any web server. *Built.* | no | someone to open it in a browser and open an example vault (the web session has the tests) |
+| Chrome, Edge, Firefox extensions | `sh release/build.sh extensions OUT` → two zips and an .xpi. *Built.* Load unpacked (Chrome, Edge) or as a temporary add-on (Firefox) | no | a desktop app built with the same host name beside it; the extensions session |
+| Safari extension | inside the Mac app | no | the Mac row |
+| Mac app (.app, .dmg) | on a Mac: `sh release/build.sh mac OUT` (asked of the Mac agent: queue 112) | no | the script and a run, on the Mac; a provisioning profile for AutoFill: **the owner's** |
+| iPhone app | on a Mac: `sh release/build.sh ios OUT` → an Xcode project to run on a phone (queue 13) | no | the script; **the owner's phone and a development profile** |
+| Apple Watch | none | no | the watch app in the iPhone project (shell session's branch); the arm64_32 slice; **a watch** |
+| AutoFill on Mac | with the Mac app | no | the profile above |
+| AutoFill on iPhone | with the iPhone app | no | the phone above |
+| AutoFill on Android | with the APK | no | a phone, or the emulator once an x86-64 build exists |
+
+## Half a page of steps, the same for every row
+
+1. Build with the command; take the file from `OUT` (not from `OUT/work`).
+2. Install it the system's way: `sudo apt install ./x.deb` / `sudo dnf install ./x.rpm`; run the `-setup.exe`;
+   `adb install x.apk`; open the `.dmg` and drag; in Xcode, Run on the phone.
+3. Start "Vulti Blood". Make a new vault with made-up logins.
+   Never a real vault: no cryptographer has reviewed this.
+4. Lock, unlock, add a login, close and open the app, find the login again.
+5. Write into this page's row: who, which machine, the date, the package's SHA-256 from `OUT/SHA256SUMS`.
+
+## Rows that cannot be filled without the owner
+
+A real arm64 Android phone; a Wear watch; an iPhone and an Apple Watch with a development profile; a Mac
+provisioning profile for the AutoFill extension; a Windows 11 PC with TPM and Hello; an arm64 Linux machine.

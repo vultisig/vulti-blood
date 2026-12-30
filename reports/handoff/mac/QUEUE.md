@@ -1080,6 +1080,15 @@ skip it by themselves; `v.describe_role_word`; wiped pictures; pictures of up to
 the compiler's whole suite is running, and main's pins have not moved. The other agent stopped at `1101dbe5`
 (decision 76); main is being mended forward and is NOT yet called green: wait for the line "main is green".
 
+**114. Try-it rows (decision 78; the owner: "all apps and extensions ready for testing").** When your build of entry 112
+exists: install that very build (Mac: the .app from the .dmg, in /Applications of a test account; iPhone: Run on the
+phone from the generated project; watch: once it is embedded), start it, make a NEW vault with made-up logins (never
+a real one), lock, unlock, add a login, quit and start again, find the login; on the Mac also switch AutoFill on if a
+profile allows and fill one login in Safari; on the iPhone the same in Safari. Then one line per row for
+`reports/production/try-it.md` in your answer file: who (which agent), which machine and system version, the date,
+the SHA-256 of the package or of the app's program, and what did not work. A row with nothing installed says what is
+missing (a profile, a device).
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault

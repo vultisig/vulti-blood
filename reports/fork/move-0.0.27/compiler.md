@@ -31,9 +31,10 @@ It is not in `__blood_export_leave`, since leaf entries never call that and a re
 - **Cleared:** arm64 `x0` to `x17`, `v0` to `v7`, `v16` to `v31`, the upper halves of `v8` to `v15`. x86-64: the general registers a call may destroy, `ymm0` to `ymm15`, and on a CPU with AVX-512 `zmm16` to `zmm31` and the eight masks. On Windows x64 the low halves of `xmm6` to `xmm15` are the caller's and stay.
 - **Red before, on x86-64 Linux:** a library with five kinds of entry (leaf, may trap, trapped, with a frame, `f64`), registers filled first: 17 to 22 not zero after each at AVX-512 width. **After: 0 in all**, at AVX-512, AVX and SSE width, with the built-in back end, with clang, and with clang and ThinLTO; every result right.
 - **arm64:** the function alone, built by clang 18 and run under qemu: 13 registers not zero without it, 0 with it. A whole library on an arm64 device was not run here; the Wear OS session's probe is to be repeated.
+- **Another session's probe:** the Apple Watch session built this commit itself and got the same bytes (SHA-256 above). A seed was in `ymm8` or `ymm3` after 456 of 12,032 calls before, after 0 of 7,597 and 0 of 7,589 now; x86-64 only (`watch.md`, on `vulti-wip/watch-phone`).
 - **Cost:** 51 instructions and the call on arm64. On x86-64 about 3 ns a call (leaf 2.2 to 5.2 ns, one that may trap 11.7 to 14.7), on a busy machine.
 - **Constant time:** the new code reads no register before it clears it, and branches only on which CPU it runs on.
-- **Not covered:** a closure handed to C as a callback, a `signal_safe` entry, calls out of the library to C while it works, SVE beyond `v0` to `v31`, 32-bit arm (not on this branch).
+- **Not covered:** Blood calling Blood, as inside the app, where there is no public entry between; a closure handed to C as a callback, a `signal_safe` entry, calls out of the library to C while it works, SVE beyond `v0` to `v31`, 32-bit arm (not on this branch).
 
 ### A fault of our own `@scrub` on Windows x64, mended in the same commit
 
