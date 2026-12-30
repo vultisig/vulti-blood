@@ -26,6 +26,7 @@ pub struct App {
     look_idle: bool = false
     now: u64 = 100000
     synced_at: u64 = 0
+    opened_at: u64 = 0
     locks: u64 = 0
     drops: u64 = 0
     stops: u64 = 0
