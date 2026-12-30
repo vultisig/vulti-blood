@@ -167,7 +167,7 @@ test "gallery arrows need both the displayed slot and its destination after a re
     assert gallery_target(0xFFFFFFFFFFFFFFFFu64, 4, true).is_none()
 }
 
-test "phone gallery arrows belong to the displayed sheet and slot" {
+test "phone and desktop gallery arrows belong to the displayed sheet and slot" {
     for os in [app.os.Os.Android, .Ios, .Linux, .Mac, .Windows] {
         let s = App.new(app.words.Words.english())
         s.words.os = os
@@ -175,7 +175,7 @@ test "phone gallery arrows belong to the displayed sheet and slot" {
         for forth in [true, false] {
             let .Items { msg: .Step { forth: next, origin } } = gallery_arrow(s, 2, forth) else { assert false; return }
             assert next == forth
-            if os.phone() { assert origin == .Some((17u64, 2u64)) } else { assert origin.is_none() }
+            if os.phone() || os.desktop() { assert origin == .Some((17u64, 2u64)) } else { assert origin.is_none() }
         }
     }
 }
