@@ -112,8 +112,10 @@ fn preview_navigation(s: App) -> (bool, bool) {
     (p.part > 0 && (ready || failed), ready && p.more)
 }
 
-fn preview_turn(mut s: App, key: str, forward: bool) {
-    if key != s.items.preview.key { return }
+fn preview_turn(mut s: App, key: str, forward: bool, arrow: bool = false) {
+    // A pinch can change the scale after the key was bound but before
+    // the next frame. Footer taps still turn a zoomed page.
+    if key != s.items.preview.key || (arrow && !preview_arrows(s)) { return }
     let (back, next) = preview_navigation(s)
     let part = s.items.preview.part
     if forward && next { request_preview(mut s, part + 1) }
@@ -220,12 +222,16 @@ fn preview_button_size(wide: f32, measured: f32, line: f32) -> (f32, f32) {
 
 // Like the photo gallery, while this PDF alone has the keyboard.
 // Text previews keep their selection and cursor keys.
+fn preview_arrows(s: App) -> bool {
+    s.items.preview.kind == .Pdf && s.items.preview.zoom.scale == 1.0 && s.window && s.screen == .Unlocked &&
+        !s.asked_over() && s.menu == 0 && s.items.rows.menu.is_none() && s.items.eye.sheet().is_none()
+}
+
 fn preview_keys(s: App, mut v: ui.View<Msg>, back: bool, next: bool) {
-    if s.items.preview.kind != .Pdf || s.items.preview.zoom.scale != 1.0 || !s.window || s.screen != .Unlocked ||
-        s.asked_over() || s.menu != 0 || s.items.rows.menu.is_some() || s.items.eye.sheet().is_some() { return }
+    if !preview_arrows(s) { return }
     let p = s.items.preview
-    if back { v.key(.Left, ui.Mods {}, .Items { msg: .PreviewTurn { key: p.key.clone(), forward: false } }) }
-    if next { v.key(.Right, ui.Mods {}, .Items { msg: .PreviewTurn { key: p.key.clone(), forward: true } }) }
+    if back { v.key(.Left, ui.Mods {}, .Items { msg: .PreviewTurn { key: p.key.clone(), forward: false, arrow: true } }) }
+    if next { v.key(.Right, ui.Mods {}, .Items { msg: .PreviewTurn { key: p.key.clone(), forward: true, arrow: true } }) }
 }
 
 // A missing texture can also mean an upload is pending. Retry only
@@ -264,10 +270,10 @@ fn draw_file_preview(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         if pages {
             preview_keys(s, mut v, back, next)
             if back {
-                app.look.icon_as(mut v, "earlier", s.t("Back"), "chevron.left", c.primary, .Button, .Items { msg: .PreviewTurn { key: p.key.clone(), forward: false } }, "", 48.0, 18.0, 1u8, 48.0)
+                app.look.icon_as(mut v, "earlier", s.t("Back"), "chevron.left", c.primary, .Button, .Items { msg: .PreviewTurn { key: p.key.clone(), forward: false, arrow: false } }, "", 48.0, 18.0, 1u8, 48.0)
             }
             if next {
-                app.look.icon_as(mut v, "later", s.t("Next"), "chevron.right", c.primary, .Button, .Items { msg: .PreviewTurn { key: p.key.clone(), forward: true } }, "", 48.0, 18.0, 1u8, 48.0)
+                app.look.icon_as(mut v, "later", s.t("Next"), "chevron.right", c.primary, .Button, .Items { msg: .PreviewTurn { key: p.key.clone(), forward: true, arrow: false } }, "", 48.0, 18.0, 1u8, 48.0)
             }
             app.look.icon_as(mut v, "done", s.t("Done"), "checkmark", c.primary, .Button, .Cancel, "", 48.0, 18.0, 1u8, 48.0)
         } else {

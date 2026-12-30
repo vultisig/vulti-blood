@@ -55,7 +55,7 @@
 -        .OpenFile => app.phone_file(mut s),
 +        .EditFile => if !s.handset || app.phone_file_live(s) { app.edit_file(mut s) },
 +        .OpenFile => if !s.handset || app.phone_file_live(s) { app.phone_file(mut s) },
-         .PreviewTurn { key, forward } => app.preview_turn(mut s, key, forward),
+         .PreviewTurn { key, forward, arrow } => app.preview_turn(mut s, key, forward, arrow),
          .PreviewRetry { key } => app.preview_retry(mut s, key),
 -        .Export => app.export_file(mut s),
 +        .Export => if !s.handset || app.phone_file_live(s) { app.export_file(mut s) },

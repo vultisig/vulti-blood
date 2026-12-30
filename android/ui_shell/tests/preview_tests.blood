@@ -226,7 +226,7 @@ test "a fresh two-finger gesture inside the image is required" {
 
 @derive(Copy, Eq) enum Presence { Visible, Away }
 enum Msg { Unused, Items { msg: ItemMsg } }
-enum ItemMsg { PreviewTurn { key: str, forward: bool } }
+enum ItemMsg { PreviewTurn { key: str, forward: bool, arrow: bool } }
 struct Rows { menu: Option<u64> = .None }
 struct Eye {}
 fn Eye.sheet(e: Eye) -> Option<u64> { .None }
@@ -493,9 +493,9 @@ fn preview_keyboard(s: App, mut v: ui.View<Msg>) {
 }
 
 fn preview_message(mut s: App, move message: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
-    if message is .Items { msg: .PreviewTurn { key, forward } } {
+    if message is .Items { msg: .PreviewTurn { key, forward, arrow } } {
         s.sent += 1
-        preview_turn(mut s, key, forward)
+        preview_turn(mut s, key, forward, arrow)
     }
     move c
 }
@@ -541,6 +541,41 @@ test "only exposed PDF pages take unmodified left and right" {
     ui.android.route_text_with(mut scene, mut s, left, [], preview_keyboard, preview_message)
     assert s.sent == 2 && s.items.preview.part == 0
     close_preview(mut s)
+}
+
+fn preview_pinch_arrow(f: Front, mut v: ui.View<Msg>) {
+    preview_scene(f, mut v)
+    let (back, next) = preview_navigation(f.s)
+    preview_keys(f.s, mut v, back, next)
+}
+
+fn preview_pinch_event(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    preview_message(mut f.s, move m, move c)
+}
+
+test "a retained PDF arrow does not turn a page between pinch and repaint" {
+    let f = Front { s: model("sample.pdf") }
+    phone_file(mut f.s)
+    let first = f.s.items.preview.key.clone()
+    preview_read(mut f.s, first.clone(), [1])
+    preview_pages(mut f.s, first, 3)
+    f.s.items.pictures.have = [Shown { key: first.clone(), id: 1 }]
+    let scene = ui.Scene.open<Msg>(128, 200.0, 120.0)
+    let host = ui.FakeShell {}
+    let _ = scene.step_with(f, mut host, ui.OutlineText {}, preview_pinch_arrow)
+    let begin = ui.engine.HostEvent { kind: ui.android.EV_PINCH, a: 1600, b: 800, mods: 0x3f800000u32, t_ns: 0 }
+    let event = ui.engine.HostEvent { mods: 0x40000000u32, ..begin }
+    let pan: [u8; 8] = [0u8; 8]
+    assert !preview_pinch(mut f, scene, begin, []) && f.s.items.preview.zoom.armed
+    assert preview_pinch(mut f, scene, event, pan)
+    scene.invalidate()
+    assert f.s.items.preview.zoom.scale == 2.0 && f.s.items.preview.part == 0
+    let right = ui.engine.HostEvent { kind: ui.engine.EV_KEY, mods: 0, a: 63235, b: 22, t_ns: 1 }
+    ui.android.route_text_with(mut scene, mut f, right, [], preview_pinch_arrow, preview_pinch_event)
+    assert f.s.items.preview.part == 0 && f.s.items.preview.key == first && f.s.items.preview.zoom.scale == 2.0
+    preview_turn(mut f.s, first, true, false)
+    assert f.s.items.preview.part == 1 && f.s.items.preview.zoom.scale == 1.0
+    close_preview(mut f.s)
 }
 
 fn preview_test_unit(mut data: Vec<u8>, little: bool, unit: u16) {

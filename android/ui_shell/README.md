@@ -174,8 +174,10 @@ with a fresh identifier. It is unavailable during a read, decode or upload.
 Turning a page releases the previous image and resets zoom.
 On a PDF at its original scale, Left and Right on a hardware keyboard
 follow Back and Next. They leave text previews and zoomed images alone.
-On device, check both ends of a multipage PDF and try the arrows again
-while the page loads, after zooming and with an alert open.
+A key already bound by the last frame also checks the current zoom before
+turning the page. On device, check both ends of a multipage PDF and try
+the arrows while the page loads, immediately after zooming and with an
+alert open. The visible Back and Next buttons still work while zoomed.
 A two-finger pinch zooms the existing image
 up to 6×. Drag with both fingers to pan and pinch back to fit. The
 image stays clipped to its original frame. Other formats still need
