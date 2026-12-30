@@ -32,6 +32,9 @@ if [ -n "${UI_TREE:-}" ]; then
 fi
 # Join, Paste, Take Photo and the desktop shortcuts now come from the shared workspace.
 cp "$here"/*.blood "$to/app/core/"
+# The build switch (release/lib.sh, blood/ui_app/workspace.sh): a release build has in_release's files in the place of this folder's of the same name.
+vb_root=$root; . "$root/release/lib.sh"
+if vb_release; then for f in "$here"/in_release/*.blood; do test -f "$to/app/core/$(basename "$f")" || vb_die "$f stands in no file's place"; cp "$f" "$to/app/core/"; done; fi
 cp "$root"/desktop/ui_shell/*.blood "$to/app/core/"
 # Three calls of POSIX in core/ that std has not on Windows (win.blood says what stands in; reports/windows/plan.md asks core/'s owner for a seam).
 sed -i 's/std\.os\.save_atomic(/app.win.save_atomic(/g; s/std\.os\.rmdir(/app.win.rmdir(/g; s/if mode != 384 { std\.os\.fchmod(fd\.borrow()\.raw_fd(), mode)? }; /let _ = mode; /' "$to"/app/core/*.blood
@@ -49,7 +52,7 @@ pub fn Running.numbered(n: u64) -> Option<Running> { let r = ui_shell.cf.at_addr
 pub fn Running.number(r: Running) -> u64 { r.box }
 E
 # The names of Windows that these files call.
-for p in "$to/app/package.blood" "$to/shell/ui_shell/package.blood"; do sed -i '0,/symbols: \[/s//symbols: ["vw_*", "vd_*", "vs_*", "vp_*", "vk_*", "CreateMutexA", "GetLastError", "ShowWindow", "SetForegroundWindow", "IsIconic", "CreateEventW", "SetEvent", "ResetEvent", "WaitForSingleObject", /' "$p"; done
+for p in "$to/app/package.blood" "$to/shell/ui_shell/package.blood"; do sed -i '0,/symbols: \[/s//symbols: ["vw_*", "vd_*", "vs_*", "vp_*", "vk_*", "GetLastError", "ShowWindow", "SetForegroundWindow", "IsIconic", "CreateEventW", "SetEvent", "ResetEvent", "WaitForSingleObject", /' "$p"; done
 # A bell is an event of the kernel's here, which Blood's code reaches by a service of its own; on the other systems it is a file of std.os.Libc's. So whoever
 # holds that one is given this one beside it.
 python3 - "$to" <<'P'

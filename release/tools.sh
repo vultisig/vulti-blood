@@ -6,7 +6,7 @@ vb_fetch() {
     eval "url=\${VB_PIN_$1_URL:-} sum=\${VB_PIN_$1_SHA256:-}"
     [ -n "$url" ] && [ -n "$sum" ] || vb_die "release/pins has no $1_URL and $1_SHA256"
     f=$vb_tools/dl/$sum-$(basename "$url")
-    if [ ! -f "$f" ]; then curl -fsSL --proto '=https' -o "$f.part" "$url" || vb_die "$url did not come"; mv "$f.part" "$f"; fi
+    if [ ! -f "$f" ]; then curl -fsSL --retry 4 --proto '=https' -o "$f.part" "$url" || vb_die "$url did not come"; mv "$f.part" "$f"; fi
     [ "$(sha256sum < "$f" | cut -c1-64)" = "$sum" ] || { rm -f "$f"; vb_die "$url is not the file release/pins names ($sum)"; }
     printf '%s\n' "$f"
 }

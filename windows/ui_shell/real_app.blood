@@ -1,14 +1,14 @@
 // The app as a person starts it on Windows, in the place of core/real_app.blood: one of it for each account, its files in %LOCALAPPDATA%, other devices by the
 // local network and tailcat. All of its names are core/own_name's.
 //
-// This device's keys are Windows' own (keys_win.blood), each use after Windows Hello. With VULTI_TEST_KEYS=1 they are a STAND-IN: software keys in a file of
-// that folder and nobody asked, for a machine without Hello, and FOR TEST VAULTS ALONE. The app never falls back to them by itself.
+// This device's keys are Windows' own (keys_win.blood), each use after Windows Hello. What a test build has in their place is kind_win.blood's
+// (`stand_in`), and a release build has none of it: there in_release/kind_win.blood stands, laid over by workspace.sh.
 namespace app
 
 const USAGE: str = "vulti walk FOLDER SCRIPT... | window FOLDER | plain FILE"
 
 pub shareable extern service One {
-    fn hold(security: u64, own: i32, name: std.ffi.CStr) -> u64 = "CreateMutexA"
+    fn hold(name: [u8]) -> u64 = "vw_hold"
     fn last_error() -> u32 = "GetLastError"
     fn main_window() -> u64 = "vw_main_window"
     fn show(window: u64, how: i32) -> i32 = "ShowWindow"
@@ -30,7 +30,7 @@ fn real_app() -> u8 needs { app.leave.C, std.sys.Stdio, std.sys.Env, std.sys.Fs,
     if local.is_empty() { return 3 }
     // Held until the program ends, and never closed: the installer looks for it too (windows/pkg/installer.nsi).
     let start = provide { One } {
-        let mutex = One.hold(0, 0, c"Local\\org.vulti.blood.screens")
+        let mutex = One.hold(std.bytes.of_str(mutex_name()))
         let error = One.last_error()
         let state = instance(mutex, error)
         if state is .Existing {
@@ -42,17 +42,7 @@ fn real_app() -> u8 needs { app.leave.C, std.sys.Stdio, std.sys.Env, std.sys.Fs,
     if start is .Failed { return 3 }
     if start is .Existing { return 0 }
     let folder = "$local\\${app.own_name.NAME}"
-    if (std.sys.Env.var("VULTI_TEST_KEYS") ?? "") == "1" {
-        let k = try { soft(folder)? } catch { _ => return 5 }
-        // As with real keys: what forgot to ask fails here too.
-        k.strict = true
-        let keys = std.sync.Shared.new_mutex<app.device.Soft>(move k)
-        defer std.sync.Shared.release_mutex<app.device.Soft>(move keys)
-        defer std.sync.Shared.with_mutex<app.device.Soft, ()>(keys, |mut s: app.device.Soft| s.key.wipe())
-        let all = std.sync.Shared.new_mutex<app.keys_win.All>(app.keys_win.All {})
-        defer std.sync.Shared.release_mutex<app.keys_win.All>(move all)
-        return provide { app.device.Guarded(keys), app.keys_win.Cng } { opened(folder, all, false) }
-    }
+    if stand_in(folder) is .Some(code) { return code }
     let all = std.sync.Shared.new_mutex<app.keys_win.All>(app.keys_win.All {})
     let drawn = std.sync.Shared.new_mutex<bool>(false)
     let code = provide { app.keys_win.Cng } { provide { app.device.Folder(folder.clone()), app.keys_win.Hello } { provide { app.keys_win.Real(names(folder), all, drawn) } { opened(folder, all, true) } } }
@@ -62,9 +52,12 @@ fn real_app() -> u8 needs { app.leave.C, std.sys.Stdio, std.sys.Env, std.sys.Fs,
     code
 }
 
+/// The mutex of the one running app of a session: the app's identifier, as the installer has it from the same place (windows/pkg/installer.sh).
+fn mutex_name() -> str { "Local\\${app.own_name.ID}" }
+
 fn names(folder: str) -> app.keys_win.Names { app.keys_win.Names.own(folder.replace("\\", "/")) }
 
-/// `real`: with this device's own keys, which are in `all`; else with the stand-in.
+/// `real`: with this device's own keys, which are in `all`; else with a test build's stand-in (kind_win.blood).
 fn opened(folder: str, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>, real: bool) -> u8 needs { app.leave.C, app.device.Keys, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe, app.keys_win.Cng } {
     let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
     defer std.sync.Shared.release_mutex<app.host.Table>(move table)
@@ -89,7 +82,7 @@ fn on_road(folder: str, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>, 
             let r = move way
             let logged = std.sync.Shared.new_mutex<str>("")
             defer std.sync.Shared.release_mutex<str>(move logged)
-            let code = provide { app.link.Real(r, held, store, logged) } { if real { on_threads(folder, bell, all) } else { beside(folder, bell) } }
+            let code = provide { app.link.Real(r, held, store, logged) } { if real { on_threads(folder, bell, all) } else { stand_in_road(folder, bell) } }
             r.close()
             code
         }
@@ -97,7 +90,7 @@ fn on_road(folder: str, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>, 
         .Err(_) => if real {
             provide { app.link.Offline(called) } { on_threads(folder, bell, all) }
         } else {
-            provide { app.link.Shelf("$folder\\link", called) } { beside(folder, bell) }
+            stand_in_alone(folder, called, bell)
         }
     }
 }

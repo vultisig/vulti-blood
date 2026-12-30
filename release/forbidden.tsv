@@ -47,3 +47,5 @@ all	walk FOLDER	the tests' driver, by its usage text (the secure session's mark)
 windows	drop.png	a file in the app's folder taken as dropped (the secure session's mark)	reports/production/doors.md on vulti-wip/review-secure
 all	Vulti Blood Lab	a lab's name	session A
 all	Lab  \xc2\xb7	the lab label	ios/ui_shell/main.m:359
+all	com.vulti.blood.screens	a lab's browser host	blood/ui_app/core/own_name.blood:15
+windows	Blood experiment	the helpers' word for themselves	blood/helpers/mcp/main.blood:14; blood/helpers/native_host/main.blood:14
