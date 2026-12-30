@@ -239,3 +239,8 @@ a restore goes on without a record part~app/core/adding.blood~s/e => { if a.stri
 extension: put in place by its step alone~app/screens/d_help.blood~/InstallExtension/d~an older copy of the extension is renewed
 rest: a slow phone never finishes its rings~app/screens/motion.blood~s/now - last >= 1000000000 { 0 }/now - last >= 150000000 { 0 }/~comes to rest also where a frame takes longer
 rest: coming back turns the rings behind any page~app/screens/motion.blood~s/if s.focus_scene() == .Home { s.orbit.left/if true { s.orbit.left/~turns the orbit again, on Home alone
+held: Update stands out for what a member sent~app/screens/held.blood~s/if p.retire { "" } else { "Keep both" }/if p.retire { "" } else { "Update" }/~the owner's page: who sent it
+held: an unknown sender is taken for one's own~app/screens/held.blood~s/ || app.shares.sender(shares, app.shares.from(s.open), p.record) == .Own/ || !(app.shares.sender(shares, app.shares.from(s.open), p.record) is .Member { .. })/~the owner's page: who sent it
+held: the tray counts what has gone~app/screens/inbox.blood~s/let n = s.sharing.unsynced + s.sharing.news$/let n = s.sharing.unsynced + s.sharing.news + s.sharing.sent/~the member's side: what went
+held: a refused Remove is not told~app/groups/sharing.blood~s/if !good { s.error = s.t(s.said(app.stored.unwritten())) }/if !good { }/~the member's side: what went
+held: Remove does not ask~app/screens/inbox.blood~s/if keep { s.todo.push(.Sharing { work: .Sent { name: name.clone(), keep } }) } else {.*/s.todo.push(.Sharing { work: .Sent { name: name.clone(), keep } })/~the member's side: what went

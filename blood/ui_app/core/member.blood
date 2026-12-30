@@ -143,10 +143,10 @@ pub fn sent() -> Vec<Sent> needs { app.device.Disk } {
 }
 /// After this long the person is asked whether it is still wanted.
 pub const SENT_FOR: u64 = 30 * 86400
-/// It is wanted still: asked again after as long.
-pub fn keep_sent(name: str, now: u64) needs { app.device.Disk } { if app.filer.last(name) == name && app.device.Disk.read("$DIR/inbox/$name.sent").is_some() { let _ = app.device.Disk.write("$DIR/inbox/$name.sent", std.bytes.of_str("$now")) } }
-/// The person does not want it any more.
-pub fn drop_sent(name: str) needs { app.device.Disk } { if app.filer.last(name) != name { return }; for end in ["sent", "mine", "note"] { app.device.Disk.remove("$DIR/inbox/$name.$end") } }
+/// It is wanted still: asked again after as long. False: the disk refused.
+pub fn keep_sent(name: str, now: u64) -> bool needs { app.device.Disk } { app.filer.last(name) != name || app.device.Disk.read("$DIR/inbox/$name.sent").is_none() || app.device.Disk.write("$DIR/inbox/$name.sent", std.bytes.of_str("$now")) }
+/// The person does not want it any more. False: something of it is there still. The login first, so that none is left of which nothing is said.
+pub fn drop_sent(name: str) -> bool needs { app.device.Disk } { if app.filer.last(name) != name { return true }; for end in ["mine", "sent", "note"] { if app.device.Disk.checked_remove("$DIR/inbox/$name.$end").is_none() { return false } }; true }
 
 /// Those, for the Inbox, after the user check: the newest first. One whose note does not open has no name.
 pub fn sent_rows(own: [u8]) -> Vec<app.inbox.Row> needs { app.device.Disk, app.device.Keys } {

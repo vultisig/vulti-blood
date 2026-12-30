@@ -29,13 +29,13 @@ pub fn inbox_msg(mut s: App, m: app.sharing.Msg, mut c: ui.Cmds<Msg>) -> bool {
         }
         .InboxDone => close_inbox(mut s)
         .InboxAll => if move std.mem.replace(mut s.sharing.inbox, .None) is .Some(i) { let x = move i; x.all = true; s.sharing.inbox = .Some(move x) }
-        .Sent { name, keep } => if move std.mem.replace(mut s.sharing.inbox, .None) is .Some(i) {
-            let x = move i
-            for r in mut x.rows { if r.kind == "sent" && r.name == name { if keep { r.at = s.now } else { r.wipe(); r.kind = "gone" } } }
-            x.rows.retain { r => r.kind != "gone" }
-            s.sharing.inbox = .Some(move x)
-            s.todo.push(.Sharing { work: .Sent { name: name.clone(), keep } })
+        .Sent { name, keep } => if s.sharing.inbox.is_some() {
+            if keep { s.todo.push(.Sharing { work: .Sent { name: name.clone(), keep } }) } else { s.sheet = .Sharing { sheet: .AskDropSent { name: name.clone() } } }
         }
+        .DropSent => if s.sheet is .Sharing { sheet } { if sheet is .AskDropSent { name } {
+            s.todo.push(.Sharing { work: .Sent { name: name.clone(), keep: false } })
+            s.sheet = if s.sharing.inbox.is_some() { .Sharing { sheet: .Inbox } } else { .None }
+        } }
         .InboxUnlock => if s.sharing.inbox.is_some() { close_inbox(mut s); turned(mut s, .AskUnlock, mut c) }
         .InboxScan => if s.sharing.inbox.is_some() && !s.open.there() { close_inbox(mut s); turned(mut s, .Scan, mut c) }
         .Remind { on } => s.todo.push(.Sharing { work: .Remind { on } })
@@ -263,6 +263,12 @@ fn inbox_pending(s: App, mut v: ui.View<Msg>, i: Inbox, c: app.look.Ink) {
             say_button(s, mut v, "scan", "Scan", .Word, true, c, .Sharing { msg: .InboxScan })
         }
     }
+}
+
+fn ask_drop_sent(s: App, name: str) -> AskBox {
+    let site = ""
+    if s.sharing.inbox is .Some(i) { for r in i.rows { if r.kind == "sent" && r.name == name { site = s.inbox_title(r) } } }
+    AskBox { title: s.words.with("Remove {0}?", [site]), text: s.t("It was sent, but the owner has not shown it since. Remove it, and this device no longer has it."), go: "Remove", on: true, msg: .Sharing { msg: .DropSent } }
 }
 
 /// It went, and the owner has not shown it since: nobody but the person knows whether it is wanted still.

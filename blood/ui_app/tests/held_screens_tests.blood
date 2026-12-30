@@ -52,6 +52,8 @@ test "the member's side: what went is in the Inbox as sent and not as saved, is 
         assert has(x, "AXHeading oak.example") && x.contains("Waiting for ")
         t.c.w.send(.Items { msg: .NoGet })
         t.rounds(1)
+        // The tray counts what has not gone yet, and this has.
+        assert has(app.backup_tests.seen(mut t.c.w), "AXButton Inbox")
         let x = inbox(mut t)
         assert x.contains("Sent, waiting for the owner") && x.contains("oak.example") && !x.contains("gets them at their next unlock") && !x.contains("30 days") && !x.contains("years ago")
         // Long after.
@@ -64,10 +66,37 @@ test "the member's side: what went is in the Inbox as sent and not as saved, is 
         t.c.w.send(.Sharing { msg: .InboxDone })
         aged(t)
         assert inbox(mut t).contains("30 days") && t.c.w.press("Remove") == ""
+        // Asked first: it may be the only copy there is. Cancel is back in the Inbox, with everything as it was.
+        let x = app.backup_tests.seen(mut t.c.w)
+        assert x.contains("Remove oak.example?") && x.contains("It was sent, but the owner has not shown it since.") && sent(t) == 1
+        assert t.c.w.press("Cancel") == ""
+        let x = app.backup_tests.seen(mut t.c.w)
+        assert x.contains("AXSheet Inbox") && x.contains("30 days") && sent(t) == 1
+        // A disk that refuses is told, and nothing looks done: neither that it goes, nor that it stays and is asked about later.
+        for word in ["Remove", "Keep it"] {
+            assert t.c.w.press(word) == "" && (word == "Keep it" || t.c.w.press("Remove") == "")
+            provide { app.device.Guarded(t.c.k), app.held_screens_tests.Refuses(t.c.f), app.host.Quiet } { app.sharing.sent(mut t.c.w.s, app.member.sent()[0].name, word == "Keep it") }
+            assert !t.c.w.s.error.is_empty() && sent(t) == 1
+            t.c.w.s.error = ""
+            t.c.w.s.todo = []
+            t.rounds(1)
+            assert app.backup_tests.seen(mut t.c.w).contains("30 days")
+        }
+        assert t.c.w.press("Remove") == "" && t.c.w.press("Remove") == ""
         t.rounds(1)
         assert !app.backup_tests.seen(mut t.c.w).contains("oak.example") && sent(t) == 0
         t.end()
     } catch { e => why(e) } }
+}
+/// Nothing is written and nothing goes.
+layer Refuses(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.device.Disk {
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { provide { app.device.Memory(files) } { app.device.Disk.checked_read(name) } }
+    fn checked_remove(_name: str) -> Option<bool> { .None }
+    fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Memory(files) } { app.device.Disk.read(name) } }
+    fn write(_name: str, _bytes: [u8]) -> bool { false }
+    fn remove(_name: str) { }
+    fn names(folder: str) -> Vec<str> { provide { app.device.Memory(files) } { app.device.Disk.names(folder) } }
+    fn changed(name: str) -> u64 { provide { app.device.Memory(files) } { app.device.Disk.changed(name) } }
 }
 fn sent(t: app.auto_tests.Three) -> u64 { provide { app.device.Memory(t.c.f) } { app.member.sent().len() } }
 fn inbox(mut t: app.auto_tests.Three) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
