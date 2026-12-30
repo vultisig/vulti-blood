@@ -342,9 +342,21 @@ fn App.wifi_of(s: App, id: str) -> Option<vault.entry.Item> {
 /// Paint one group of dark runs with a white, four-module quiet zone.
 /// Only the image label enters the accessibility tree. No credential goes
 /// into a node name, a memo key or a long-lived image cache.
-fn wifi_stamp(s: App, mut v: ui.View<Msg>, text: str, side: f32, c: app.look.Ink) {
-    let .Some(q) = app.qr.encode(text) else { return }
-    defer q.wipe()
+@inline(never)
+fn wifi_modules(it: vault.entry.Item) -> Option<app.qr.Code> {
+    let text = wifi_text(it)?
+    defer std.text.zeroize(mut text)
+    if text.is_empty() { .None } else { app.qr.encode(text) }
+}
+/// SECRET, `wipe` it. The stack that made it is written over: a style that is made there next would keep pieces of the password in the bytes of its parts
+/// that are not there, and those go along with each copy of the style until the vault locks.
+fn wifi_code(it: vault.entry.Item) -> Option<app.qr.Code> {
+    let q = wifi_modules(it)
+    unlock.cover_stack()
+    q
+}
+
+fn wifi_stamp(s: App, mut v: ui.View<Msg>, q: app.qr.Code, side: f32, c: app.look.Ink) {
     let u = side / (q.n + 8).to_f32()
     let style = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0xFFFFFF,1.0)), radius: 18.0, border_w: 1.0, border: .Some(c.primary.with_alpha(0.22)) })
     v.stack("stamp", ui.Box { w: .Fixed { pt: side }, h: .Fixed { pt: side }, style }) { mut v =>
@@ -367,12 +379,11 @@ fn wifi_stamp(s: App, mut v: ui.View<Msg>, text: str, side: f32, c: app.look.Ink
 /// whoever sees the screen. A reader is told the network's name alone.
 fn draw_wifi_code(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
     let .Some(it) = s.wifi_of(id) else { return }
-    let text = wifi_text(it) ?? ""
-    defer std.text.zeroize(mut text)
+    let code = wifi_code(it)
     let wide = s.sheet_wide()
     sheet(s, mut v, "", 0.0, c, { mut v => return_key(mut v, true, .Cancel); say_button(s, mut v, "go", "Done", .Filled, true, c, .Cancel) }) { mut v =>
         v.col("code", ui.Box { gap: 16.0, align: .Center, pad: ui.Insets.all(4.0) }) { mut v =>
-            if !text.is_empty() { wifi_stamp(s,mut v,text,std.num.min(wide-48.0,std.num.clamp(s.h-244.0,156.0,332.0)),c) }
+            if code is .Some(q) { wifi_stamp(s,mut v,q,std.num.min(wide-48.0,std.num.clamp(s.h-244.0,156.0,332.0)),c) }
             let name = it.fields.get_cloned("ssid") ?? ""
             let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), wide - 48.0)
             app.look.say(mut v, "name", short, app.look.BODY, ui.FACE_SEMIBOLD, c.word)
@@ -380,6 +391,7 @@ fn draw_wifi_code(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
             app.look.hint(mut v, "how", s.t("Scan with the camera to join"), c)
         }
     }
+    if move code is .Some(q) { let x = q; x.wipe() }
     wipe_item(move it)
 }
 

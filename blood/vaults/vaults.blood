@@ -281,9 +281,9 @@ pub fn unlink_qr(text: str) -> view str {
     let t = vaults.text.trim(text)
     for link in QR_LINKS {
         if t.len() > link.len() {
-            let same = true
-            for i in 0..link.len() { if std.text.ascii_lower(t.byte(i)) != link.byte(i) { same = false } }
-            if same { return t[link.len()..] }
+            let i: u64 = 0
+            while i < link.len() && std.text.ascii_lower(t.byte(i)) == link.byte(i) { i += 1 }
+            if i == link.len() { return t[link.len()..] }
         }
     }
     t

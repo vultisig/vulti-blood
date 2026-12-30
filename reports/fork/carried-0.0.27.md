@@ -13,18 +13,25 @@ The first merge differs from upstream's tag in 101 files, 4,324 lines more and 3
 | `@scrub`: frame and registers cleared on return | 250942c65 | **changed** | Upstream lacks it. The rule about continuations is gone, since upstream deleted them (41a54ca9). Wire version 34 (upstream: 33) |
 | Static libraries for Windows and Android, no `llvm-ar` needed | 71329e768 | **changed** | Upstream still refuses both. Our archive writer uses `Vec<u8>` now, since upstream deleted `ByteSink` (95ddd887). Upstream's new LTO archives for Apple are taken as they are |
 | The call of a helper that only wipes is kept | a262978ec | **dropped**, its test kept | Upstream has the same barrier: a8f4aa62 |
-| Masks and carries do not become branches in Release | 61e40d02d | **kept** | Upstream does not pass those two options to LLVM |
+| Masks and carries do not become branches in Release | 61e40d02d | **kept, with evidence** | Upstream does not pass those two options to LLVM. The Apple Watch session took `black_box` out of copies of two ports and watched them on x86-64: plain 0.0.27 branches on a secret in `p256.minv` (2 places, all four builds) and `frost.edwards.times_16` (6 places, two of four builds), ours in none. `move-0.0.27/watch.md`, on `vulti-wip/watch-phone` |
 | A chain of inline copies is followed to its end | da5933fc6 | **kept** | Upstream still stops at a fixed depth in both places |
 | A warning when `@scrub` code calls an unmarked function | c40d7392f | **kept** | It belongs to `@scrub` |
 | arm64: 32- and 64-lane masks from bytes | 5f5b3f091 | **kept** | Upstream lacks it |
 | `AesBlockKey`, one AES block with a public name | 4b2da821f | **kept** | Upstream lacks it |
 | std: `reserve_wiping`, `wipe_spare`, `trap_wipe_begin`, `trap_wipe_end` | cab85ffb9 | **kept, and moved here** | They were in the toolkit branches only, so a compiler branch could not build what needs them |
 | `std.mem.wiping`: every heap block freed while a closure runs is zeroed | 9862eec8, c4eab259 (merged in f26e8fb6) | **new, kept** | Upstream has only a debugging fill for the whole process. For codecs, whose own buffers a caller cannot reach. To offer upstream later as a feature issue |
+| Registers cleared when a call leaves a library | 249d5dfa | **new, kept** | Upstream has nothing like it. A secret left in a register reaches the stack through the next C function |
+| `@scrub` on Windows x64 keeps the caller's `xmm6` to `xmm15` | 249d5dfa | **mended** | A fault of our own `@scrub`, on every branch of ours that has it |
+| `android-arm64` for API 31 | abfcd1d6 | **new, kept** | Upstream: 28, where each thread-local is a call |
 | Our expectations in upstream's tests | 3b7956420, f81cf33ec | **changed** | Wire version, two golden hashes, sizes, 94 diagnostic codes |
 
 On the targets' branch, for the session that merges it: our own search for the futex number (in 314947e1e) is to be **dropped** for upstream's 501772e4.
 
 No cryptographic primitive, format, nonce, parameter or random generation of ours was changed by the merge.
+
+## Faults of upstream's 0.0.27 that we meet
+
+- **`std.os.write_all` in a layer is refused for Windows** unless `Stdio` and `Tty` are held; 0.0.23 and our 0.0.25 accept it. Upstream's: its own compiler refuses the same program, and we change nothing in the parts that decide it. Not mended in the fork. In our code: `std.sys.Fs.write_all`, which needs `Fs` alone. Draft: `upstream-issues-0.0.23/19-windows-write-all-reach.md`.
 
 ## No wipe is lost
 

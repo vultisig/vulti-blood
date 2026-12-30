@@ -862,3 +862,27 @@ The owner: "ok go with your recommended order, keep going". The order:
 
 Also the owner, the same morning: "port the chrome and safari extensions to blood too (if possible)": the extensions
 themselves, as Blood compiled to wasm behind a thin seam of JavaScript where the browsers' rules demand it.
+
+## 78. Firefox's host allowed; everything ready for testing (2026-12-30)
+
+The owner: "allow archive.mozilla.org, keep going, get this done, all apps and extensions ready for testing, CI
+optimised for faster builds, binary, speeds etc optimised".
+
+- `archive.mozilla.org` is in the environment's allowed hosts, for a pinned Firefox to test the extension in
+  (decision 59's rules: official source, pinned version, SHA-256 in the report).
+- "Ready for testing": for every app and every extension one build a person can install and try with test vaults,
+  with half a page of steps, listed on one page: `reports/production/try-it.md`. It is not "ready to ship": the
+  ledger still decides that.
+- The speed-of-work session's order stands; and after the pins move, one more pass on each platform for size,
+  start, memory and speed against the released app (decisions 13, 40, 56).
+
+## 79. The wasm app is published (2026-12-30)
+
+The owner: "publish wasm, make sure it can run a full app in the browser". This lifts "not published" of decisions
+52 and 75 for the wasm app alone.
+
+- What is published is the real app over the real Blood core in the browser, not a guided walk with stand-ins: a new
+  vault, logins, codes, notes, cards, files, search, Get, lock and unlock, Settings, a second vault, backup out and
+  in, and the vault still there after a reload. What a browser cannot do is named on the page and in the report.
+- It goes out as a page private to the owner; sharing it further is the owner's own click. No other host.
+- "An experiment, for test vaults only" stays on the page (the release rule, until the owner sets otherwise).
