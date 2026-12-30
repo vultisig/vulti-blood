@@ -761,3 +761,15 @@ in `blood/pairing/pairing.blood` before the encryption, where the Rust
 (`pairing.rs`) encrypts and then refuses. The answers were the same; the
 port does what the Rust does, so the Rust's order comes back. The
 difference is written up for the cryptographer, not made.
+
+## 70. The other agent has finished; the goal is production (2026-12-30)
+
+The owner: "finished codex, continue, keep going, you are in charge,
+spool up more agents to get this production ready". The other agent's
+last commit on main is `e1ff0590`; from there main moves only through the
+gate's push turn. The bar and the order are in
+`reports/production/BRIEF.md`. This replaces "nothing here ships" as the
+goal, not as a description: nothing is called ready until its row of the
+bar is green with evidence, and no cryptographer has reviewed it yet.
+Still the owner's alone: app identifiers, signing, notarization, any
+upload or publication, words to upstream, a cryptographer.
