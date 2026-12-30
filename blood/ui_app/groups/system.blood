@@ -169,6 +169,7 @@ pub fn Screen.kind(s: Screen) -> str { match s { .KeyCode => "showqr", .KeyMakin
 
 fn help_window_on(mut s: app.App, on: bool) {
     s.system.about.browser_failed = false
+    if s.words.os.desktop() && s.system.about.window != on { s.system.about.window_visit += 1 }
     s.system.about.window = on
     if on { s.todo.push(.System { work: .LoadHelp }) }
 }
@@ -207,6 +208,7 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .HelpLink { to, window } => follow(mut s, to, window)
         .HelpTech => s.system.about.tech = !s.system.about.tech
         .HelpBack => {
+            if s.words.os.desktop() { s.system.about.window_visit += 1 }
             s.system.about.browser_failed = false
             if (try s.system.about.over.pop()) is .Err(_) { s.system.about.window = false }
         }
