@@ -26,7 +26,7 @@ pub fn with_me_msg(mut s: App, m: app.sharing.Msg) -> bool {
             s.items.busy = true
             s.items.no_preview = false
             s.error = ""
-            let g = f.clone()
+            let g = f.twin()
             let _ = s.start(.Vault, .Sharing { job: .OpenShared { file: move g, look } })
         }
         .WithMe => if s.open.there() && s.sharing.ship.is_some() {
@@ -66,7 +66,7 @@ fn App.shared_file(s: App) -> Option<vault.entry.FileRef> {
     let n = s.found()?
     let .Some(all) = s.got else { return .None }
     if !all[n].shared { return .None }
-    if all[n].at is .Some(f) { .Some(f.clone()) } else { .None }
+    if all[n].at is .Some(f) { .Some(f.twin()) } else { .None }
 }
 
 /// Each round: whether it is on this device by now; and once its card is gone what was read of it goes, and Quick Look.

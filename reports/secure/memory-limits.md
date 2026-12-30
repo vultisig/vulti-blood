@@ -61,7 +61,13 @@ what lay on the stack when it was made. No wipe of a text reaches that.
 without the mend 80 of 80 runs give the piece back, all at that one place (`identities_`), and the open note's test does too. With it: none in the four tests. Blood's cache of blocks has to be on for that,
 as it is in the app; `freed.c` turned it off until now, and saw nothing.
 
-**The mend.** 0.0.27's `std.mem.wiping` zeroes what is given back. It is used for lists of entries alone, where they are wiped already: `mac.wire.wipe_all`, sync's two, and the app's own
+**Only in ordinary builds.** All of this is of builds without the optimiser. In an optimised one, which is what ships, `pieces.py --release` finds nothing even without any mend, in the app and in the core's library
+(`mac/blood-ffi/freed/pieces.sh`, 0.0.23 and 0.0.27). What is wrong is in the source, and the optimiser's choices hide it.
+
+**The mend at its source.** The core's reader of an entry (`mac/blood-ffi/wire.blood`) took two absent texts as `optional_text` gave them back, with what the stack had in their unused bytes: the password had just been read there.
+Now they are set only when they are there. That alone gives 0 places in `pieces.py`, needs nothing of the compiler, and so holds for 0.0.23, for wasm and for the library too.
+
+**Beside it, on 0.0.27.** `std.mem.wiping` zeroes what is given back. It is used for lists of entries alone, where they are wiped already: `mac.wire.wipe_all`, sync's two, and the app's own
 (`core/given_back.blood`). `on_27/lists.py` puts it into the workspace's copy of the core, so the core's own files are as they were. A first mend had it around every call of the core, and cost 40 ms at each unlock:
 that zeroed the log too, which is still encrypted then.
 
@@ -83,7 +89,7 @@ A test of its own now looks at the stack itself ("the title of an item leaves no
 `leftovers.py`: 0 after find, save, edit and code. After a query 2, on purpose: the half of the login's code is held for a minute with the name, in case the page uses it. 0 after that minute.
 
 **A file's name, in 4 of 96 runs after Lock.** Found by `leftovers.py` in the last run, and older than this branch: `App.hand_out` gave the list of jobs back with what the jobs taken out of it had left there. It goes back
-zeroed on 0.0.27: `freed.c` finds 0 places with that name in that walk (1 before), and 0 of 144 runs have it. On 0.0.23 it can still happen.
+zeroed on 0.0.27: `freed.c` finds 0 places with that name in that walk (1 before), and 0 of 144 runs have it. Since then a job's file has its texts in blocks of their own, which the job wipes: 0 of 96 runs on 0.0.23, and 0 of 96 on 0.0.27.
 
 **What it costs.** Medians of 9 runs, release builds, 10,000 logins, ms, one shared Linux machine, before that last change. "Settled": nothing left to do on any thread.
 
@@ -101,7 +107,6 @@ Lists of entries are zeroed at the cost of a few ms. Won back by asking for the 
 The released app was timed on a Mac (Apple M5 Max, `reports/handoff/mac/baseline-mac.md` and `baseline-mac-2.md`), from source 3f6bfc16, which is not exactly 26.9, with a real window; so was ours on 0.0.23, without one.
 At 10,000 logins, released app and ours: unlock 1 268 and 38 ms; unlock 1+2 5,414 and 338; search cleared 122 and 0.7; a save until idle 2,759 and 396; lock 90 (drawn) and 36 (settled). The mend has not been timed there.
 
-**Which builds have it.** All that begin with `blood/ui_app/workspace.sh`, by themselves: Mac with its extensions, Linux, Windows, Android, iPhone, and the wasm app, where `std.mem.wiping` does nothing, so there it is no mend.
-Not: the core as a library (`mac/blood-ffi/build.sh`, for the Swift app, the watches and `android/bindings`). It needs lines of its own on 0.0.27.
+**Which builds have it.** The mend at its source: all, the core's library too. The zeroed lists: all that begin with `blood/ui_app/workspace.sh`, on 0.0.27; on wasm `std.mem.wiping` does nothing.
 
-Not run: a Mac, Windows, a phone, wasm.
+Not run: a Mac, Windows, a phone.
