@@ -15,10 +15,18 @@ int main(int argc, char **argv) {
     assert(!ferror(stdin) && getchar() == EOF);
     size_t capacity = strtoul(argv[2], NULL, 10);
     assert(capacity <= LIMIT);
-    assert(!strcmp(argv[1], "encode") || !strcmp(argv[1], "decode"));
     memset(output, 0xa5, sizeof output);
     (void)blood_thread_enter();
-    int32_t result = iroh_frame(!strcmp(argv[1], "encode"), input, n, output, capacity);
+    int32_t result;
+#ifdef CHECK_CONSUMER
+    if (!strcmp(argv[1], "error")) {
+        result = iroh_error_reason(input, n, output, capacity);
+    } else
+#endif
+    {
+        assert(!strcmp(argv[1], "encode") || !strcmp(argv[1], "decode"));
+        result = iroh_frame(!strcmp(argv[1], "encode"), input, n, output, capacity);
+    }
     assert(!blood_last_trap_code());
     blood_thread_leave();
     size_t used = result > 0 ? (size_t)result : 0;

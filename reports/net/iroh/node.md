@@ -2524,3 +2524,32 @@ device executed the artifact. The C and JavaScript callers are test
 tools only. The sizes cover only this Blood framing adapter including
 its runtime. They exclude QUIC, relay, identity, discovery, app message
 processing and the rest of the app. Production activation is unchanged.
+
+### App reader across the two framing libraries
+
+Add `--consumer` to both commands above, using a fresh output path.
+The optional export `iroh_error_reason` first runs the same queue and
+frame decoder. It then calls the unchanged `app.link.read`, `In.t` and
+`In.maybe` methods from the existing open-message consumer slice.
+It returns the UTF-8 reason of a synthetic error or -4 for an invalid
+message. Framing and capacity errors keep their original codes.
+The slice uses `checks/net/iroh/server/consumer.sh --packages` with
+the repository root as its first argument. No Inbox or secure session
+is involved.
+
+On patched Blood 0.0.25 the release versions passed 76 calls in total,
+including the 40 framing checks and 36 additional operations across
+Linux x86-64 and WebAssembly in both directions. Each sender wrapped
+synthetic bytes with the actual frame writer. The other target decoded
+them and exercised the app reader for complete frames. Checks included
+missing and non-text reasons, a different message kind, non-object
+JSON, invalid JSON, a short output buffer and a truncated frame. An
+escaped Unicode response succeeded after the failures. The syscall
+trace showed no IP activity. The default libraries passed all 40
+original checks again with the updated callers.
+
+The reader builds measured 338,096 bytes on Linux (+24,576) and
+94,113 bytes on WebAssembly (+36,637). Linux required the same two
+system libraries, and WebAssembly still had no imports. These are
+isolated test adapters. The sender receives JSON bytes from test code.
+This run covers neither device deployment nor live protocol negotiation.

@@ -16,7 +16,9 @@ assert(src && dst);
 function wasm(encode, input, capacity) {
     new Uint8Array(e.memory.buffer, src, input.length).set(input);
     new Uint8Array(e.memory.buffer, dst, capacity + 1).fill(0xa5);
-    const n = e.iroh_frame(+encode, src, input.length, dst, capacity);
+    const n = encode === 'error'
+        ? e.iroh_error_reason(src, input.length, dst, capacity)
+        : e.iroh_frame(+encode, src, input.length, dst, capacity);
     assert(n <= capacity);
     const data = new Uint8Array(e.memory.buffer, dst, capacity + 1);
     const used = Math.max(0, n);
@@ -25,7 +27,7 @@ function wasm(encode, input, capacity) {
 }
 
 function native(encode, input, capacity) {
-    const args = [encode ? 'encode' : 'decode', String(capacity)];
+    const args = [encode === 'error' ? 'error' : encode ? 'encode' : 'decode', String(capacity)];
     const p = spawnSync('./native', args, { input, maxBuffer: 2 * max, timeout: 15000 });
     assert.equal(p.status, 0, String(p.error ?? p.stderr));
     const i = p.stdout.indexOf(10);
@@ -66,6 +68,28 @@ for (const [send, read] of [[native, wasm], [wasm, native]]) {
     check(read, false, Buffer.of(0, 0, 0, 1, 7), 0, -2);
     const final = check(send, true, Buffer.of(7), 5, Buffer.of(0, 0, 0, 1, 7));
     check(read, false, final, 1, Buffer.of(7));
+}
+if (process.argv[2] === '--consumer') {
+    assert.equal(typeof e.iroh_error_reason, 'function');
+    for (const [send, read] of [[native, wasm], [wasm, native]]) {
+        const message = (text) => {
+            const data = Buffer.from(text);
+            const wire = Buffer.alloc(data.length + 4);
+            wire.writeUInt32BE(data.length);
+            data.copy(wire, 4);
+            return check(send, true, data, wire.length, wire);
+        };
+        const sync = message('{"t":"error","reason":"reply sync"}');
+        check(read, 'error', sync, 10, Buffer.from('reply sync'));
+        check(read, 'error', sync, 9, -2);
+        check(read, 'error', sync.subarray(0, -1), 10, -1);
+        for (const text of ['{', '[]', '{}', '{"t":"error"}', '{"t":"error","reason":123}',
+                            '{"t":"other","reason":"x"}']) {
+            check(read, 'error', message(text), 16, -4);
+        }
+        const escaped = message('{"reason":"\\u03bb\\n☂","t":"error"}');
+        check(read, 'error', escaped, 6, Buffer.from('λ\n☂'));
+    }
 }
 e.blood_free(dst, size);
 e.blood_free(src, size);
