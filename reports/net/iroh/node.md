@@ -2590,3 +2590,40 @@ The ELF inspection does not establish Android execution. These sizes
 cover the isolated adapters only and say nothing about the complete
 transport. QUIC, peer discovery, pairing and live activation remain
 outside this check.
+
+### Backpressure on established app streams
+
+`Established.try_send` is an opt-in admission result for a serialized
+offline owner. None rejects an unknown session, wrong side or wrong
+frame index. A matching submission reports the existing FrameAdmission.
+Only Full permits retrying the same complete frame later. Queued consumes
+the index and transfers a complete copy to the writer, with no delivery
+guarantee. Never replay that frame on a later disconnect. TooLarge rejects
+the payload. Closed ends this writer. The boolean `Established.send`
+API still accepts only Queued. The app's Link contract is unchanged.
+
+The new `checks/net/iroh/stream/run.sh --consumer` case uses two real
+Established owners with paired, in-memory pumps. Each endpoint has one
+stream slot, a one-frame application queue and a seven-byte pump limit.
+The first generation ends after two bytes of a length prefix. The peer
+delivers no JSON, reports closure and rejects another write. The next
+generation rejects a completion held from the first ticket.
+
+Both senders withhold transport progress until admission reports Full.
+The test then forwards at most three bytes per turn and holds the app
+readers until both receivers have applied backpressure. It pauses the
+writer on a zero-byte completion and resumes with writable. The offline
+Link layer records the last admission under its mutex. After a failed
+Channel.send_open, only Full allows another attempt at the same index.
+The original writer and reader deliver 24 numbered synthetic errors
+per direction in order, with neither repeats nor partial frames, followed
+by FIN in both directions. No provider, live endpoint, negotiation or app
+startup path participates. Production callers still see a boolean and
+do not automatically retry a full queue.
+
+Patched Linux Blood 0.0.25 ran all four open-app consumer tests in
+debug and release. A second run in each staged workspace with
+BLOOD_NO_VERDICT_CACHE=1 and the additional `established app sessions`
+boolean API test passed five of five in each mode. The syscall traces
+showed no IP traffic. The stream test workspace supplies a synthetic
+QUIC package. This check exercises byte queues, not QUIC networking.
