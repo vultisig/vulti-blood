@@ -628,3 +628,10 @@ old app's vault is found, and all of the walk, times, memory, pacing and size: `
 NOT known: what the screen shows and whether the earlier vault and key are found again: asked of the owner, since
 I cannot see or touch a real phone's screen. Left on the phone by step 1: a key under the `.enclave` name and a
 "Vulti Blood Screens" folder, unused now. The walk, times, memory, pacing and size are still to come.
+
+**The version, by the owner (2026-12-30).** `release/version` said 27.0 build 1 (a748b343); the owner: "it's not 2027 yet",
+and set it: **26.46 build 46** (9168d0fd). In between I pushed 26.46 build 4421 (4b159e37), my own guess and wrong:
+nothing was built for a person or installed with it. On the owner's iPhone Air now, in place, by "Set it and
+reinstall": `org.vulti.blood 26.46 46`, built from main at 9168d0fd (`ios/lab`, compiler 0.0.25), entitlements and
+stored names the same as the build that was there before today, `test-update.py` passing; launched, alive 10 s
+later. The earlier 27.0 (1) install of today is replaced by it. Still not known: what the screen shows.
