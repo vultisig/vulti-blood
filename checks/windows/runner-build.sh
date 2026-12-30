@@ -36,6 +36,7 @@ for v in 0.0.1 0.0.2; do MSI=$out/setup-$v.msi HELPERS=$out/helpers "$root/windo
  sh "$root/release/windows.sh" "$ARCH" "$t/release" > "$t/release.log" 2>&1 || { tail -30 "$t/release.log"; exit 1; }
  python3 "$root/release/check.py" windows "$t/release"/*-setup.exe "$t/release"/*.msi || true)   # said here; release/build.sh is where it stops
 cp "$t/release"/*-setup.exe "$out/release-setup.exe"; cp "$t/release"/*.msi "$out/release-setup.msi"; rm -rf "$t/release"
+case " ${ONLY:-cases speed} " in *" cases "*|*" speed "*)
 # The core, its test, and what the speed table links: the library, the calls by name, the names of the C library that Windows' has not.
 ("$here/core.sh" build "$t/core" > "$t/core.log" 2>&1 || { tail -30 "$t/core.log"; exit 1; })
 cp "$t/core/test.exe" "$out/"; cp "$t/core/libvulti_blood.a" "$out/vulti_blood.lib"
@@ -43,7 +44,8 @@ cp "$t/core/test.exe" "$out/"; cp "$t/core/libvulti_blood.a" "$out/vulti_blood.l
 [ $ARCH = arm64 ] || (export BLOOD_CACHE_DIR=$BLOOD_CACHE_DIR-v3 BLOOD_CPU=x86-64-v3; "$here/core.sh" build "$t/core3" > "$t/core.log" 2>&1 || { tail -30 "$t/core.log"; exit 1; }; cp "$t/core3/libvulti_blood.a" "$out/vulti_blood_v3.lib")
 sed 's/^#include "vb_mac.h"/&\n#include <stddef.h>\nint32_t blood_thread_enter(void); int32_t vulti_blood_thread_enter(void) { return blood_thread_enter(); } int malloc_trim(size_t n) { (void)n; return 0; }/' "$root/mac/differential/speed/shim.c" > "$t/shim.c"
 c -I"$t/core" -c "$t/shim.c" -o "$t/shim.o"; c -c "$root/windows/ui_shell/c/posix.c" -o "$t/posix.o"
-"$W/mingw/bin/llvm-lib" "/out:$out/speed_shim.lib" "$t/shim.o" "$t/posix.o" "$t/core/hypotf.obj" "$W/$crt/bcryptprimitives.lib"
+"$W/mingw/bin/llvm-lib" "/out:$out/speed_shim.lib" "$t/shim.o" "$t/posix.o" "$t/core/hypotf.obj" "$W/$crt/bcryptprimitives.lib" ;;
+esac
 # The toolkit's own test, and the small programs.
 mkdir "$t/smoke"; for f in linux/wayland_stubs win/d3d12_win win/text_win win/shell_win win/uia_win win/smoke_shell_win; do
     (cd "$ui" && c -std=c23 -DWIN32_LEAN_AND_MEAN -DNOMINMAX -DUNICODE -D_UNICODE -DCOBJMACROS -I. -Iwin -Imac -c -o "$t/smoke/$(basename $f).o" $f.c); done
