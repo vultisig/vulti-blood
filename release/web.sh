@@ -9,6 +9,7 @@ mkdir -p "${1:?the folder for the archive}"; out=$(cd "$1" && pwd); w=$out/work;
 SOURCE_DATE_EPOCH=$(vb_epoch); export SOURCE_DATE_EPOCH
 git -C "$vb_root" archive HEAD web-demo/page | tar -xf - -C "$w"
 VB_PAGE=$w/web-demo/page; export VB_PAGE
+cp "$vb_root/NOTICE" "$vb_root/THIRD-PARTY-NOTICES.md" "$VB_PAGE/"
 sh "$vb_root/web-demo/build.sh" "$w/ws" > "$w/build.log" 2>&1 || { tail -20 "$w/build.log" >&2; exit 1; }
 python3 "$vb_root/web-demo/stamp.py" --check > /dev/null
 python3 "$here/zip.py" "$VB_PAGE" "$out/vulti-blood-web-demo-$VB_VERSION.$VB_BUILD.zip"

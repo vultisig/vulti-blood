@@ -36,12 +36,13 @@ def version():
 
 class Look:
     def __init__(self, platform):
-        self.platform, self.needles, self.found, self.named, self.files, self.bytes, self.faults = platform, needles(platform), {}, {}, 0, 0, []
+        self.noticed, self.tops = set(), []; self.platform, self.needles, self.found, self.named, self.files, self.bytes, self.faults = platform, needles(platform), {}, {}, 0, 0, []
 
     def data(self, name, b, depth=0):
         """Returns the needles in `b`. One that a package holds only because a file inside it does is told once, for that file."""
         self.files += 1; self.bytes += len(b)
         last = re.split(r"[/!]", name)[-1]
+        if last == "THIRD-PARTY-NOTICES.md" and len(b) > 1000: self.noticed.add(name.split("!")[0])
         here = {needle for needle, what, forms, only in self.needles if any(f in b for f in forms)}
         inside = self.open(name, b, depth) if depth <= 6 else set()
         for needle, what, forms, only in self.needles:
@@ -203,6 +204,11 @@ def main(a):
     look = Look(a[0])
     if not look.needles: print("check: no needles", file=sys.stderr); return 2
     for p in a[1:]: look.path(p)
+    # Every package carries the notices of what it is made from. A lone program or a folder of work is no package.
+    if not must and a[0] != "gate":
+        for p in a[1:]:
+            if Path(p).is_file() and Path(p).suffix in (".deb", ".rpm", ".exe", ".msi", ".apk", ".aab", ".zip", ".xpi", ".dmg") and str(p) not in look.noticed and Path(p).name not in ("vulti.exe", "vulti-mcp.exe", "vulti-native-host.exe"):
+                look.faults.append(f"{p}: has no THIRD-PARTY-NOTICES.md in it")
     if not look.files: print("check: nothing to look at", file=sys.stderr); return 2
     for needle, (what, files) in sorted(look.found.items()):
         print(f"check: '{needle}' ({what}) in {len(files)} file(s): " + "; ".join(files[:3]) + (" ..." if len(files) > 3 else ""))

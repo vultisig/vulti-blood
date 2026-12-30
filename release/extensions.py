@@ -12,6 +12,7 @@ import json, os, re, sys, zipfile
 from pathlib import Path
 
 src, out = Path(sys.argv[1]), Path(sys.argv[2])
+root = Path(__file__).resolve().parents[1]
 name, host, gecko = os.environ["VB_NAME"], os.environ["VB_HOST"], os.environ["VB_GECKO"]
 version, epoch = os.environ["VB_EXT_VERSION"], int(os.environ["SOURCE_DATE_EPOCH"])
 REAL_LINE, REAL_HOST = 'const NATIVE_HOST = "com.vulti.host";', "com.vulti.host"
@@ -27,6 +28,8 @@ m.pop("key"); m["name"] = name; m["version"] = version; m.setdefault("action", {
 
 def made(manifest):
     got = {f: (src / f).read_bytes() for f in files}
+    # What the package is made from, and under which licences (decision 71; checks/notices/check.sh keeps them true).
+    for n in ("LICENSE", "NOTICE", "THIRD-PARTY-NOTICES.md"): got[n] = (root / n).read_bytes()
     got["manifest.json"] = (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode()
     got["background.js"] = js.replace(REAL_LINE, f'const NATIVE_HOST = "{host}";').encode()
     return got

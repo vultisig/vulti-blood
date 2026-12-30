@@ -12,6 +12,8 @@ platform=${1:?the platform}; out=${2:?the folder to make}
 case $(realpath -m "$out")/ in "$(realpath "$vb_root")"/*) vb_die "OUT is inside the checkout" ;; esac
 [ ! -e "$out" ] || [ -z "$(ls -A "$out")" ] || vb_die "$out is not empty"
 vb_clean; named=
+# The notices name what is in the tree and what the apps are made from; every package carries them (release/check.py looks).
+sh "$vb_root/checks/notices/check.sh" > /dev/null || vb_die "checks/notices/check.sh fails: the notices are not true to the tree"
 case $platform in
     linux-amd64|linux-arm64) vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; sh "$here/linux.sh" "${platform#linux-}" "$out"; kind=linux ;;
     windows-x64|windows-arm64) vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; sh "$here/windows.sh" "${platform#windows-}" "$out"; kind=windows ;;
