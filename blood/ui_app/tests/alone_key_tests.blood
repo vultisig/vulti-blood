@@ -669,3 +669,22 @@ fn t14() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.ca
         v.end()
     }
 }
+
+test "a decoy whose slot is made anew has the box from the first, before any opening mends it" { provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { went(try { t15()? }) } }
+fn t15() needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let k = app.core_tests.soft_of(1)?
+    let d = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move d)
+    provide { app.device.Memory(d), app.device.Software(k) } {
+        let l = lost(NAME, false)?
+        defer l.end()
+        let o = opened(NAME, l.picture, T0 + 30)?
+        defer o.end()
+        app.device.Disk.remove("slots/${std.text.from_utf8_slice(app.call.plain(256, |mut out| mac.slots.vb_mac_vault_slot_tag(o.stored.decoy_slot, mut out))?) ?? ""}")
+        let v = app.stored.vault_from(app.stored.blob_of_vault(o.stored.vault)?)?
+        defer app.call.end(v)
+        let x = app.stored.decoy_of(o.stored, v)?
+        defer x.end_keeping_vault()
+        assert x.decoy && x.picture_only() && x.boxes()? == o.stored.boxes()?
+    }
+}
