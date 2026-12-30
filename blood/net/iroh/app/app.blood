@@ -1,0 +1,193 @@
+/// The road's 15 calls. All that lasts is behind the number that `open` gives; a call holds nothing while it waits.
+/// `engine.blood` is the thread of a node, `helpers.blood` what may block.
+namespace iroh_app
+
+/// iroh 1.7.0's own relays (`defaults.rs`, `prod`), which vulti-net uses: free, limited, meant for trying things out.
+pub const RELAYS: [str; 4] = [
+    "https://use1-1.relay.n0.iroh.link./", "https://usw1-1.relay.n0.iroh.link./",
+    "https://euc1-1.relay.n0.iroh.link./", "https://aps1-1.relay.n0.iroh.link./",
+]
+
+/// For tests: relays of one's own, and a file with the only roots their certificates may come from.
+pub struct Options { pub relays: Vec<str>, pub roots: str = "" }
+
+/// What a node's thread tells the calls.
+struct Told { address: str = "" }
+
+linear struct Known { h: u64, node: iroh_node.Node, told: std.sync.Shared<std.sync.Mutex<Told>> }
+
+linear struct App {
+    registry: u64
+    hub: iroh_stream.Hub
+    o: Options
+    nodes: Vec<Known>
+    threads: Vec<std.sys.Thread<()>>
+}
+const APP: std.hot.BoxKey<App> = std.hot.box_key<App>()
+
+const LIMITS: iroh_stream.Limits = iroh_stream.Limits { nodes: 4, streams: 64, per_stream: 262_144, total: 4_194_304, peer_bytes: 1024 }
+
+pub fn open(o: Options) -> u64 needs { std.sys.Clock } {
+    let registry = iroh_node.app_open()
+    let .Some(hub) = iroh_stream.Hub.open(LIMITS) else { return 0 }
+    match move std.hot.try_box_new_shared<App>(App { registry, hub, o: o.clone(), nodes: Vec.new_linear<Known>(), threads: Vec.new_linear<std.sys.Thread<()>>() }) {
+        .Ok(b) => b,
+        .Err(back) => {
+            let App { nodes, threads, .. } = move back
+            nodes.drain_with { move k => let Known { told, .. } = move k; told.release_mutex() }
+            threads.drain_with { move t => std.sys.Thread.join(move t) }
+            let _ = hub.close()
+            0
+        },
+    }
+}
+
+fn claim(b: u64) -> Option<(std.hot.BoxLease<App>, App)> needs { std.sys.Clock } {
+    while b != 0 {
+        match std.hot.try_box_lease<App>(b, APP) {
+            .Claimed { value } => return .Some(move value),
+            .Invalid => break,
+            .Busy => std.sys.Clock.sleep(std.time.nanos(20_000)),
+        }
+    }
+    .None
+}
+
+/// The registry and the hub, which outlive every call but `close`. 0: there is no such app any more.
+fn parts(b: u64) -> Option<(u64, iroh_stream.Hub)> needs { std.sys.Clock } {
+    let .Some((lease, a)) = claim(b) else { return .None }
+    let both = (a.registry, a.hub)
+    std.hot.box_restore(move lease, move a)
+    .Some(both)
+}
+
+/// Ends everything, and waits for the threads.
+pub fn close(b: u64) needs { std.sys.Clock } {
+    let .Some((lease, a)) = claim(b) else { return }
+    std.hot.box_retire(move lease)
+    let App { registry, hub, nodes, threads, .. } = move a
+    provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } { iroh_node.app_close(registry) }
+    threads.drain_with { move t => std.sys.Thread.join(move t) }
+    nodes.drain_with { move k => let Known { told, .. } = move k; told.release_mutex() }
+    let _ = hub.close()
+}
+
+/// SECRET: `key`, 32 bytes, whose copy the caller wipes. A slice, because an array given to a call leaves a copy on the caller's stack.
+pub fn start(b: u64, key: [u8]) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
+    // What `new_key` gives when the system has no random bytes.
+    if key.len() != 32 || std.crypto.ct_eq(key, [0u8; 32]) { return 0 }
+    let .Some((lease, a)) = claim(b) else { return 0 }
+    let (registry, hub, o) = (a.registry, a.hub, a.o.clone())
+    std.hot.box_restore(move lease, move a)
+    let node = provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } { iroh_node.start(LIMITS.streams) }
+    let h = iroh_node.app_attach(registry, node)
+    if h == 0 { return 0 }
+    let told = std.sync.Shared.new_mutex<Told>(Told {})
+    // Moved out and wiped: what `Secret.new` is given stays behind on the stack.
+    let copy: [u8; 32] = [0; 32]
+    let _ = std.slice.copy_bytes(mut copy, key)
+    let secret = std.crypto.Secret.from_mut<[u8; 32]>(mut copy)
+    match move std.sys.Thread.spawn((hub, node, move secret, o, told.share()), std.sys.Thread.Options { name: .Some("iroh") }, { move x =>
+        let (its_hub, n, k, options, to) = move x
+        run(its_hub, n, move k, options, to)
+        to.release_mutex()
+    }) {
+        .Ok(t) => {
+            let .Some((again, app)) = claim(b) else {
+                // Closed meanwhile, and the node with it.
+                std.sys.Thread.join(move t)
+                told.release_mutex()
+                return 0
+            }
+            app.threads.push_linear(move t)
+            app.nodes.push_linear(Known { h, node, told: move told })
+            std.hot.box_restore(move again, move app)
+            h
+        },
+        .Err(bad) => {
+            let std.sys.Thread.SpawnError { arg, .. } = move bad
+            let (_, _, k, _, to) = move arg
+            k.wipe()
+            to.release_mutex()
+            told.release_mutex()
+            end(b, h)
+            0
+        },
+    }
+}
+
+/// `vn`, the node's public key in hex, a comma, and the URL of the relay it can be reached by; "" while there is none.
+pub fn address(b: u64, h: u64) -> str needs { std.sys.Clock } {
+    let .Some((lease, a)) = claim(b) else { return "" }
+    let to: Vec<std.sync.Shared<std.sync.Mutex<Told>>> = Vec.new_linear()
+    for k in a.nodes { if k.h == h && k.node.live() { to.push_linear(k.told.share()) } }
+    std.hot.box_restore(move lease, move a)
+    let text = ""
+    to.drain_with { move t =>
+        text = t.with_mutex({ mut x => x.address.clone() })
+        t.release_mutex()
+    }
+    text
+}
+
+pub fn changed(b: u64, h: u64) needs { std.sys.Clock } {
+    let .Some((r, hub)) = parts(b) else { return }
+    provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } { iroh_node.app_changed(r, h) }
+}
+
+pub fn dial(b: u64, h: u64, to: str, kind: u8, limit: u64, stop: u64) -> u64 needs { std.sys.Clock } {
+    let .Some((r, hub)) = parts(b) else { return 0 }
+    if parse(to) is .None { return 0 }
+    provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } { iroh_node.app_dial(r, h, to, kind, limit, stop) }
+}
+
+pub fn accept(b: u64, h: u64, kind: u8) -> u64 needs { std.sys.Clock } {
+    let .Some((r, hub)) = parts(b) else { return 0 }
+    provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } { iroh_node.app_accept(r, h, kind) }
+}
+
+pub fn read(b: u64, conn: u64, mut into: [u8]) -> i64 needs { std.sys.Clock } {
+    let .Some((r, hub)) = parts(b) else { return -1 }
+    provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } { iroh_node.app_read(r, conn, mut into) }
+}
+
+pub fn write(b: u64, conn: u64, data: [u8]) -> bool needs { std.sys.Clock } {
+    let .Some((r, hub)) = parts(b) else { return false }
+    provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } { iroh_node.app_write(r, conn, data) }
+}
+
+pub fn finish(b: u64, conn: u64) needs { std.sys.Clock } {
+    let .Some((r, hub)) = parts(b) else { return }
+    provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } { iroh_node.app_finish(r, conn) }
+}
+
+pub fn is_direct(b: u64, conn: u64) -> bool needs { std.sys.Clock } {
+    let .Some((r, hub)) = parts(b) else { return false }
+    provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } { iroh_node.app_is_direct(r, conn) }
+}
+
+pub fn stopper(b: u64) -> u64 needs { std.sys.Clock } { if parts(b) is .Some((r, _)) { iroh_node.app_stopper(r) } else { 0 } }
+
+pub fn cancel(b: u64, stop: u64) needs { std.sys.Clock } {
+    let .Some((r, hub)) = parts(b) else { return }
+    provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } { iroh_node.app_cancel(r, stop) }
+}
+
+/// Of a node its connections too. Its thread says goodbye to the others and ends by itself; `close` waits for it.
+pub fn end(b: u64, h: u64) needs { std.sys.Clock } {
+    let .Some((r, hub)) = parts(b) else { return }
+    provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } { iroh_node.app_end(r, h) }
+}
+
+/// A device's address (vulti-net, `parse_address`): its public key and its relay.
+pub fn parse(address: str) -> Option<([u8; 32], iroh_relay.RelayUrl)> {
+    if !address.starts_with("vn") { return .None }
+    let .Ok(comma) = (try address.find(",")) else { return .None }
+    if comma != 66 { return .None }
+    let raw = std.enc.hex_decode_vec(address[2..66]) ?? return .None
+    let url = iroh_relay.RelayUrl.parse(address[67..]) catch { _ => return .None }
+    if raw.len() != 32 || (!url.tls && !url.is_local()) { return .None }
+    let id: [u8; 32] = [0; 32]
+    let _ = std.slice.copy_bytes(mut id, raw)
+    .Some((id, url))
+}

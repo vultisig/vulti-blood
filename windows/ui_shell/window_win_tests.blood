@@ -7,7 +7,7 @@ test "Win32 uses its own caption outside the main window's controls" {
         assert initial_size == ui.app.Size.new(640.0, 760.0)
         for hidden in [false, true] {
             let mode = kind.surface_mode(hidden)
-            assert mode.min_size_pt() == (320.0, 600.0)
+            assert mode.min_size_pt() == (460.0, 600.0)
             let bits = mode.open_bits()
             assert (bits & ui.WINDOW_UNIFIED_TOOLBAR != 0) == (os != .Windows)
             assert (bits & ui.WINDOW_START_HIDDEN != 0) == hidden

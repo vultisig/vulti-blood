@@ -14,11 +14,15 @@ Every package comes from one command, on a clean checkout of the release commit,
 1. **Decide the names**: `identifiers.md` (one page; proposals in its right column) and the version in
    `release/version` (now 27.0, build 1; raise BUILD by one for every package you hand out).
 2. **Register them** (step 1 of each platform below).
-3. **A cryptographer's sign-off**, on `for-the-cryptographer.md` (the coordinator prepares it). Without it the
-   packages still say nothing about being reviewed.
+3. **A cryptographer's sign-off**, on `for-the-cryptographer.md` (the coordinator prepares it). Until you set
+   `VULTI_REVIEWED=yes` in the release environment, every package's texts keep "an experiment, for test vaults".
+   Set it only after the sign-off; nobody else sets it.
 4. **Export compliance** (Apple's question, and US rules for a download): the apps carry their own ChaCha20,
-   P-256/384, ML-KEM, ML-DSA, TLS 1.3, WireGuard. Whether "exempt" holds is counsel's answer; the released app
-   declares `ITSAppUsesNonExemptEncryption = false`. Have the answer before the first upload.
+   P-256/384, ML-KEM, ML-DSA, TLS 1.3, WireGuard. By decision 74 the answer is the released app's:
+   `ITSAppUsesNonExemptEncryption = false` (the file is on `vulti-wip/review-store`, wired into no build yet).
+   Open, yours or counsel's: whether "exempt" still holds for cryptography written in the app's own code.
+   Also from the released app: copyright "© 2026 The Vulti contributors", Apache 2.0. Closed: the BIP-39 word
+   list is MIT (`store-rules.md`).
 5. Put the names in a file of your own, outside the repository, and read it before each build:
 
        export VULTI_APP_NAME="Vulti Blood" VULTI_BUNDLE_ID=org.vulti.blood VULTI_HOST_NAME=com.vulti.blood.host
@@ -26,6 +30,12 @@ Every package comes from one command, on a clean checkout of the release commit,
        export VULTI_CHROME_ID=<from step B2, or - > VULTI_EDGE_ID=<from step B2, or - > VULTI_WINDOWS_UPGRADE_CODE=<a GUID, made once: uuidgen>
 
 No key, password or profile is ever given to a build; signing takes the finished, unsigned package.
+The day the Blood apps take the released app's place: `as-update.md`, and `REPLACES_RELEASED=yes` with the released
+names in the lines above; never before you say so.
+
+For every store's network and data form: the hosts are in `store-rules.md` section 4; iroh's four relays
+(`use1-1`, `usw1-1`, `euc1-1`, `aps1-1` `.relay.n0.iroh.link`, HTTPS 443, run by n0) see addresses, the devices'
+public iroh keys and traffic sizes, never contents; iroh is off in every Blood app today.
 
 ## B. Browser extensions (first: the apps need the ids)
 
@@ -112,5 +122,6 @@ registered: the app id (AutoFill Credential Provider, App Groups, Keychain Shari
 ## Not prepared by anyone yet
 
 Linux arm64; a Windows MSI (the released app has MSI and EXE); Android x86-64; Wear; the watch's arm64_32 slice;
-the Safari extension outside the lab's probe; the privacy manifest in the Apple builds; the notices in every
-package (`vulti-wip/review-store`).
+the Safari extension outside the lab's probe; the privacy manifest and usage texts in the Apple builds, and
+`THIRD-PARTY-NOTICES.md` with `NOTICE` in every package (both are files on `vulti-wip/review-store`, not on main:
+the release builds carry them once it lands, and `checks/notices/check.sh` joins the release check then).

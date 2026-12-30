@@ -1,6 +1,15 @@
-# Threshold interpolation and weighted point sums
+# Share interpolation: two fold terms built by the stager
 
-Blood proved agreement between two source-derived interpolation models for **every participant count and sequence of device IDs**. On admitted inputs with shared scalar and point operations, they produce the same coefficient, recover the same weighted point in unlock, and evaluate the same verification share at a new device ID. [The proof log](evidence/share_port.log) records 11 discharged goals across two total contracts and eight additional theorems.
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** Two terms over abstract scalar and point operations, both built by one stager function. Only the per-step operands are read from the sources, by regular expression (`group.rs` at 3f6bfc16 and `lagrange_*.blood`). 59 Blood declarations and three Rust files are pinned by SHA-256.
+- **Shows:** The two terms are equal for every length: skipping the own ID against filtering it out, with the extracted operands in the extracted order.
+- **Assumes:** The same `mul`, `sub`, `inverse`, `add`, `times`, the same IDs, points and iteration order on both sides, and that both loops have the shape the stager wrote. No ID check and no zero denominator fails.
+- **Does not show:** That the Blood and Rust field or curve arithmetic agree, that the error paths agree, or anything about `seal/pq_share.blood`.
+<!-- scope:end -->
+
+The certificate shows that two fold terms written by the stager, whose per-step operands are read from the Rust and Blood sources by regular expression, are equal for every length when all scalar and point operations are the same abstract functions on both sides. On admitted inputs with shared scalar and point operations, they produce the same coefficient, recover the same weighted point in unlock, and evaluate the same verification share at a new device ID. [The proof log](evidence/share_port.log) records 11 discharged goals across two total contracts and eight additional theorems.
 
 ## Corpus
 
@@ -24,11 +33,11 @@ For the full arithmetic model, staging extracts each factor from the original Ru
 
 In a disposable copy, reversing the subtraction in the zero-point denominator left `zero_den`, `zero_coefficient` and `combine` open. No certificate was emitted.
 
-These are conditional port-fidelity proofs. The source translation is trusted. The operations for scalar conversion, subtraction, multiplication, inversion, point scaling, addition and public conversion must agree between implementations. The accepted prefix, ID order and associated points must be the same. Successful input validation, proof admission, nonzero denominators, map ordering and indexing are outside these claims. See [ID admission](../ids/README.md) and [unlock control](../pair_port/README.md) for separate models. There is no claim here about the independent batch inversion in `seal/pq_share.blood`, compiler behavior, timing or secret erasure.
+These are equalities between two terms built by the stager; that the terms follow the sources rests on the regular expressions, the hash pins and reading. The source translation is trusted. The operations for scalar conversion, subtraction, multiplication, inversion, point scaling, addition and public conversion must agree between implementations. The accepted prefix, ID order and associated points must be the same. Successful input validation, proof admission, nonzero denominators, map ordering and indexing are outside these claims. See [ID admission](../ids/README.md) and [unlock control](../pair_port/README.md) for separate models. There is no claim here about the independent batch inversion in `seal/pq_share.blood`, compiler behavior, timing or secret erasure.
 
 ## Reproduction
 
-From the Blood checkout, use the [proof toolchain](../run.sh). Set `VULTI_RUST` if the upstream clone is elsewhere than `$HOME/Dev/Vulti/vulti`.
+From the Blood checkout, use the [proof toolchain](../run.sh). Set `VULTI_RUST` to the upstream clone.
 
 ```sh
 verification/cic/share_port/run.sh "$BLOOD_BUILD_ROOT" .

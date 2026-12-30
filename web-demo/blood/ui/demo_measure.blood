@@ -1,0 +1,43 @@
+// DEMO (web-demo): put beside the toolkit's own files in the demo's copy of it. `Scene.step_with` is made for tests: each
+// `View.measure_text` of the app gets a guess there (0.6 of the font's size for each character). A real window asks its host and
+// draws once more (`Scene.step_host_text_measured_with`). This is that loop, with the page's canvas as the host.
+namespace ui
+
+pub service CanvasWidths { fn width(text: [u8], size_pt: f32, face: u8) -> f32 }
+
+layer CanvasMeasure: ui.engine.MeasureTextHost needs { CanvasWidths } {
+    fn measure(_handle: u64, text: [u8], size_pt: f32, face: u32) -> f32 { CanvasWidths.width(text, size_pt, (face & 0xFFu32).to_u8()) }
+    // The page draws a line as wide as its characters together: a caret stands after those before it.
+    fn secret_stops(_handle: u64, text: [u8], size_pt: f32, face: u32, bytes: [u64], mut out: [f32]) -> bool {
+        for i in 0u64..bytes.len { out[i] = if bytes[i] == 0u64 { 0.0 } else { CanvasWidths.width(text[0u64..bytes[i]], size_pt, (face & 0xFFu32).to_u8()) } }
+        true
+    }
+}
+
+pub fn Scene.step_on_canvas<A, Msg: std.Storable, S: ui.engine.Backend, T: ui.engine.TextSystem>(
+    mut w: ui.Scene<Msg>, app: A, mut shell: S, text: T, draw: |A, mut ui.View<Msg>| -> () from { draw },
+) -> ui.engine.FrameKind needs { CanvasWidths } {
+    provide { CanvasMeasure } { step_canvas(mut w, app, mut shell, text, draw) }
+}
+
+fn step_canvas<A, Msg: std.Storable, S: ui.engine.Backend, T: ui.engine.TextSystem>(
+    mut w: ui.Scene<Msg>, app: A, mut shell: S, text: T, draw: |A, mut ui.View<Msg>| -> () from { draw },
+) -> ui.engine.FrameKind needs { ui.engine.MeasureTextHost } {
+    prepare_host_measure(mut w, ui.engine.HostText { handle: 1u64, fallback_adv: 7.8, fontset_rev: 0u64 })
+    let ctx = step_begin(mut w, mut shell)
+    if (ctx.flags & STEP_FLAG_NEED_DRAW) != 0u8 {
+        let drawn = false
+        let pass: u8 = 0u8
+        swap_draw_target(mut w)
+        defer { if !drawn { step_abort_draw(mut w, ctx.kind) } }
+        loop {
+            draw(app, mut w.draft)
+            if !finish_or_retry_measure_draw(mut w.draft, pass) { break }
+            pass = pass + 1u8
+        }
+        swap_draw_target(mut w)
+        drawn = true
+        step_end_draw(mut w, ctx.kind)
+    }
+    step_finish(mut w, mut shell, text, ctx)
+}

@@ -7,6 +7,10 @@ def put(t, b):
     os.makedirs(f"{out}/{t}", exist_ok=True); n[t] = n.get(t, 0) + 1; open(f"{out}/{t}/hand-{n[t]:03}", "wb").write(b)
 def both(t, b):
     if t in ("png", "gif"): put("rows", struct.pack("<HH", n.get(t, 0) * 5, n.get(t, 0) * 3) + b)
+    if t == "jpeg":
+        for i in range(4): put("cut", struct.pack("<BHH", i, len(b) * (3 + i) // 8, len(b) - 9 - 40 * i) + b)
+        i = b.find(b"\xff\xda") + 2
+        while (i := b.find(b"\xff\xda", i) + 3) > 2: put("cut", struct.pack("<BHH", 3, i - 2, i) + b); put("cut", struct.pack("<BHH", 3, i, i + 9) + b)
     put(t, b); put("photo", struct.pack("<H", 40 + 90 * (n[t] % 7)) + b)
     if len(b) < 3000: put("image", b)
 def saved(im, kind, **k):

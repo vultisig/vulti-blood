@@ -1,11 +1,12 @@
 // The page, by a mouse and a keyboard in Chromium: each press is a point on a canvas, each letter a key.
 //   BROWSER=webkit or firefox for another one; without Chromium there is no swipe and no clipboard check, and Firefox has no phone.
 //   NODE_PATH=<where playwright is> node web-demo/test.cjs [folder for pictures]; ONLY=three,later for some visits
-// ONLY=watch WASM=/path/to/new/demo.wasm runs the current watch flow against a local rebuild.
+// WASM=/path/to/demo.wasm: another module than the page's own.
 // BROWSER_PATH selects a locally installed executable for the chosen browser.
 // Counts every request the page makes, and says how long things take. Exit 1 if anything is not as it should be.
 const fs = require('fs'), http = require('http'), path = require('path'), playwright = require('playwright')
-const HERE = path.join(__dirname, 'page'), OUT = process.argv[2]
+// PAGE: another folder than web-demo/page; BASE: the address of another web server than the test's own, with the files of PAGE.
+const HERE = process.env.PAGE || path.join(__dirname, 'page'), OUT = process.argv[2]
 const TYPES = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json' }
 let good = 0, bad = 0
 const check = (what, ok, more = '') => { ok ? good++ : bad++; console.log(ok ? 'ok  ' : 'FAIL', what, more) }
@@ -16,20 +17,24 @@ async function visit(browser, base, name, options, walk) {
   context.on('request', r => { if (!/^(blob|data):/.test(r.url())) asked.push(r.url()) })
   p.on('websocket', w => asked.push(w.url())); p.on('pageerror', e => wrong.push(e.message)); p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') wrong.push(m.text()) })
   await p.goto(base + '/index.html')
+  // Playwright's driver for Mozilla's own Firefox now and then freezes a worker as it attaches to it (seen in 1 load of 14 to 30). Without the driver the same page
+  // was ready 200 times of 200 (plain.cjs). So there, and only there, it is loaded again.
+  for (let i = 0; process.env.CHANNEL && i < 4; i++) { if (await p.waitForFunction(() => window.demo?.ready, null, { timeout: 12000 }).then(() => true, () => false)) break; console.log('     loaded again: the driver froze it'); asked.length = 0; await p.reload() }
   await p.waitForFunction(() => window.demo?.ready, null, { timeout: 60000 })
   await p.waitForTimeout(300)
-  const loaded = asked.length
+  let loaded = asked.length
   // The worker processes messages in order. A read-only reply means that
   // pointer or keyboard events already sent have reached the Blood app.
   const settled = () => p.evaluate(() => demo.ask('info')).then(() => {})
   const t = {
+    reloaded: () => { loaded = asked.length },
     p, settled, dev: (d, f) => p.evaluate(([d, f]) => { const x = demo.all[d]; return f === 'text' ? x.tree().screen + ' | ' + x.tree().nodes.map(n => n.text).filter(Boolean).join(' · ') : x[f] }, [d, f]),
     spot: (d, text) => p.evaluate(([d, text, PRESSED]) => {
       const x = demo.all[d], n = x.tree().nodes.filter(n => n.text && !(n.flags & 8) && (PRESSED.includes(n.role) || [0, 8, 72].includes(n.role)))
       const m = n.find(q => q.text === text) || n.find(q => q.text.startsWith(text))
       if (!m) return null
       const r = x.screen.getBoundingClientRect(), z = r.width / x.width
-      return [r.x + (m.x + m.w / 2) * z, r.y + (m.y + m.h / 2) * z, m.y + m.h / 2 > x.height ? m.y + m.h / 2 - x.height / 2 : 0]
+      return [r.x + (m.x + m.w / 2) * z, r.y + (m.y + m.h / 2) * z, m.y + m.h / 2 > x.height - (x.tree().nodes.some(q => /^software key$/.test(q.text) && q.y > x.height - 30) ? 20 : 0) ? m.y + m.h / 2 - x.height / 2 : 0]
     }, [d, text, PRESSED]),
     async click(d, text) {
       const end = Date.now() + 15000
@@ -50,6 +55,8 @@ async function visit(browser, base, name, options, walk) {
       }
       throw Error(`no "${text}" on the ${d}: ${await t.dev(d, 'text')}`)
     },
+    /// On a narrow screen Settings is in the menu More.
+    async settings(d) { for (const end = Date.now() + 15000; Date.now() < end && !await t.spot(d, 'Settings') && !await t.spot(d, 'More');) await p.waitForTimeout(80); if (!await t.spot(d, 'Settings')) await t.click(d, 'More'); await t.click(d, 'Settings') },
     async type(text) { await p.keyboard.type(text); await settled() },
     async until(d, text, most = 15000) { const end = Date.now() + most; const there = s => text.endsWith(' | ') ? s.startsWith(text) : s.includes(text); while (!there(await t.dev(d, 'text'))) { if (Date.now() > end) throw Error(`never "${text}" on the ${d}: ${await t.dev(d, 'text')}`); await p.waitForTimeout(60) } },
     shot: n => OUT && p.screenshot({ path: path.join(OUT, `${name}-${n}.png`) }),
@@ -155,7 +162,7 @@ async function byWatchKeys({ p, until }) {
 async function byHand(t) {
   const { p, click, type, until, dev, shot } = t
   await shot('start')
-  await click('laptop', 'Add vault'); await click('laptop', 'This computer, a phone')
+  await click('laptop', 'Add vault'); await click('laptop', 'This computer, a phone'); await click('laptop', 'Continue')
   await click('laptop', 'Vault name'); await type('Demo One'); await click('laptop', 'Vault name again'); await type('Demo One')
   await click('laptop', 'Create vault'); await p.waitForFunction(() => demo.all.laptop.code)
   check('the laptop shows a code', await dev('laptop', 'code'))
@@ -194,12 +201,30 @@ async function byHand(t) {
     return String(n).padStart(6, '0').replace(/(...)(...)/, '$1 $2')
   })
   check('the 2FA code, joined of two halves, on both, is the browser\'s own', a === want && b === want, `${a} ${b} ${want}`)
-  await p.waitForTimeout(300); await shot('code-asked')
+  // Get's way from one page to the next has ended, and nothing of the page before is left under the card.
+  await p.waitForTimeout(1200)
+  const left = await p.evaluate(() => {
+    const i = document.querySelector('#laptop canvas'), c = new OffscreenCanvas(i.width, i.height).getContext('2d'); c.drawImage(i, 0, 0)
+    const w = Math.floor(i.width * 0.7), h = Math.floor(i.height * 0.25), d = c.getImageData(Math.floor(i.width * 0.15), Math.floor(i.height * 0.65), w, h).data
+    let n = d.some(x => x) ? 0 : 1e6; for (let y = 0; y < h; y++) for (let x = 1; x < w; x++) { const o = (y * w + x) * 4; if (Math.abs(d[o + 1] - d[o - 3]) > 6) n++ }
+    return n
+  })
+  check('the page before is gone: a plain ground under the card', left === 0, `${left} edges`)
+  // The app sizes this button by `measure_text`: the canvas has to be what answers.
+  const edit = await p.evaluate(ui => {
+    const c = new OffscreenCanvas(9, 9).getContext('2d'); c.font = `600 13px ${ui}`; c.fontKerning = 'none'
+    return [demo.all.laptop.tree().nodes.find(n => n.text === 'Edit'), Math.ceil(c.measureText('Edit').width) + 1]
+  }, fs.readFileSync(path.join(HERE, 'draw.js'), 'utf8').match(/UI = (['"`])(.*?)\1/)[2])
+  check('a button the app measures is as wide as the canvas writes it', Math.abs(edit[0].w - edit[1]) <= 1, `${edit[0].w} ${edit[1]}`)
+  await shot('code-asked')
   // The laptop opens by the phone.
   await click('phone', 'Done'); await click('phone', 'Lock'); await until('phone', 'locked | ')
   await click('laptop', 'Site, App or File'); await p.keyboard.press('Control+a'); await p.keyboard.press('Backspace')
+  // The empty field keeps the page of Get: Cancel leads home.
+  if (!await t.spot('laptop', 'Unlock')) await click('laptop', 'Cancel')
   await click('laptop', 'Unlock'); await click('laptop', 'Vault name'); await type('Demo One'); await click('laptop', 'Unlock'); await p.waitForFunction(() => demo.all.laptop.code)
   await p.click('#phone .under button'); await until('laptop', 'unlocked | '); await until('phone', 'unlocked | ')
+  await until('laptop', 'bridge.example'); await until('phone', 'Linked')
   check('unlocked by the other device, both logins there', (await dev('laptop', 'text')).includes('bridge.example') && (await dev('phone', 'text')).includes('Linked'))
   await until('watch', 'Unlocked', 3000); check('the watch says Unlocked', true)
   await p.waitForTimeout(1500); await shot('open')
@@ -213,17 +238,16 @@ async function byFinger(t) {
   const to = d => p.tap(`#tabs [data-to=${d}]`)
   const focused = () => p.evaluate(() => document.activeElement?.tagName === 'INPUT')
   await click('laptop', 'Add vault'); check('no keyboard for a button', !await focused())
-  await click('laptop', 'This computer, a phone'); await click('laptop', 'Vault name'); check('the keyboard for a field', await focused())
+  await click('laptop', 'This computer, a phone'); await click('laptop', 'Continue'); await click('laptop', 'Vault name'); check('the keyboard for a field', await focused())
   await type('Tap'); await click('laptop', 'Vault name again'); await type('Tap'); await click('laptop', 'Create vault')
   await p.waitForFunction(() => demo.all.laptop.code); await to('phone'); await p.tap('#phone .under button'); await until('phone', 'emergency key')
   check('the button under the phone holds it up to the code', true)
   await click('phone', 'Saved on my other device'); await until('phone', 'Nothing here yet'); await to('laptop'); await click('laptop', 'Saved on my other device'); await until('laptop', 'Nothing here yet')
   await to('phone')
-  if (!await t.spot('phone', 'Settings')) await click('phone', 'More')
-  await click('phone', 'Settings'); await until('phone', 'SSH agent'); await until('phone', 'AutoFill')
+  await t.settings('phone'); await until('phone', 'SSH agent'); await until('phone', 'AutoFill'); await click('phone', 'Privacy'); await p.waitForTimeout(800) // a page longer than the phone
   await p.evaluate(() => scrollTo(0, 1e5))
   if ((process.env.BROWSER || 'chromium') !== 'chromium') return
-  const s = await p.locator('#phone .screen').boundingBox(), c = await p.context().newCDPSession(p), y = Math.min(s.y + s.height, 844) - 130, top = () => p.evaluate(() => demo.all.phone.said.nodes.find(n => n.text.startsWith('AutoFill')).y)
+  const s = await p.locator('#phone .screen').boundingBox(), c = await p.context().newCDPSession(p), y = Math.min(s.y + s.height, 844) - 130, last = await p.evaluate(() => demo.all.phone.said.nodes.filter(n => n.text.length > 60).at(-1).text), top = () => p.evaluate(l => demo.all.phone.said.nodes.find(n => n.text === l)?.y ?? -1e4, last)
   const was = await top()
   await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: s.x + 100, y }] })
   for (let i = 1; i <= 10; i++) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: s.x + 100, y: y - 20 * i }] }); await p.waitForTimeout(16) }
@@ -252,7 +276,7 @@ async function byReader(t) {
     await p.waitForFunction(id => !demo.all[id].pressed, d, { timeout: 60000 })
     if ((await where()).body) lost.push(text)
   }
-  await press('laptop', 'Add vault'); await press('laptop', 'This computer, a phone')
+  await press('laptop', 'Add vault'); await press('laptop', 'This computer, a phone'); await press('laptop', 'Continue')
   await press('laptop', 'Vault name'); let at = await where()
   check('the box has the field\'s name', at.tag === 'INPUT' && at.name === 'Vault name, laptop', at.name); check('and is one for a secret', at.type === 'password')
   await p.keyboard.type('Read'); await p.waitForTimeout(400); at = await where(); check('which holds dots alone', /^•*$/.test(at.value), at.value)
@@ -299,7 +323,7 @@ async function byReader(t) {
   const now8 = await p.textContent('#news')
   check('Tab in the app says where it came to', now8 !== was8 && /, (button|field|switch|menu button|secret field)/.test(now8), now8)
   await press('laptop', 'Enter setup key'); await press('laptop', 'Setup key'); await p.keyboard.type('JBSWY3DPEHPK3PXP'); await press('laptop', /^Add$/); await press('laptop', /^Save$/); await until('phone', 'code.example'); await press('laptop', 'code.example')
-  await p.waitForTimeout(800); const text0 = await p.textContent('#laptop .reader'); await p.evaluate(() => { window.kept = [...document.querySelectorAll('#laptop .reader > *')] }); await p.waitForTimeout(3000)
+  await p.waitForTimeout(800); const text0 = await p.textContent('#laptop .reader'); await p.evaluate(() => { window.kept = [...document.querySelectorAll('#laptop .reader > *')] }); await p.waitForFunction(was => document.querySelector('#laptop .reader').textContent !== was, text0, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(1200) // The one thread may stand still after the first login (reports/web/demo.md).
   check('a code that ticks leaves every part where it was', await p.evaluate(() => { const n = document.querySelectorAll('#laptop .reader > *'); return kept.length === n.length && kept.every((e, i) => e === n[i]) }) && await p.textContent('#laptop .reader') !== text0)
   await press('laptop', 'Back')
   check('the place was never lost', !lost.length, lost.join(', '))
@@ -322,6 +346,8 @@ async function pair(t, a, b, name) {
 async function save(t, d, site) {
   const { click, type } = t
   await click(d, 'Add'); await click(d, 'Login'); await click(d, 'Site'); await type(site); await click(d, 'Username'); await type('ada'); await click(d, 'Password'); await type('Made-up 1!'); await click(d, 'Save')
+  // "Password health" comes in above the logins when its job is done, and moves them down: a press aimed before that would miss its row.
+  for (const end = Date.now() + 4000; Date.now() < end && !(await t.dev(d, 'text')).includes('Password health');) await t.p.waitForTimeout(60)
 }
 
 /// A vault made on three devices at once: laptop, Phone, and a phone that was added on the page.
@@ -334,7 +360,7 @@ async function three(t) {
   check('Add a phone: a second one, with the app\'s first page', (await dev('phone2', 'text')).includes('Add vault') && await p.textContent('#more') === 'Remove Phone 2')
   await p.waitForTimeout(300); check('it is told', /Phone 2 is there/.test(await p.textContent('#news')), await p.textContent('#news'))
   check('all are whole in the window\'s width', await p.evaluate(() => [...document.querySelectorAll('.device:not([hidden])')].every(d => { const r = d.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth })))
-  await click('laptop', 'Add vault'); await click('laptop', 'This computer and two phones')
+  await click('laptop', 'Add vault'); await click('laptop', 'This computer and two phones'); await click('laptop', 'Continue')
   await click('laptop', 'Vault name'); await type('Trio'); await click('laptop', 'Vault name again'); await type('Trio'); await click('laptop', 'Create vault')
   await until('laptop', 'setup2 | '); await p.waitForFunction(() => demo.all.laptop.code); await p.waitForSelector('#phone2 .under button'); await holdUp(p, 'phone')
   await until('laptop', 'setup3 | '); await p.waitForFunction(() => demo.all.laptop.code); await p.waitForTimeout(400)
@@ -369,7 +395,7 @@ async function three(t) {
 /// A vault on two devices gets its third, by Settings, from who has the buttons and the keyboard alone.
 async function later(t) {
   const { p, click, type, until, dev, shot } = t
-  await click('laptop', 'Add vault'); await click('laptop', 'This computer, a phone'); await click('laptop', 'Vault name'); await type('Duo'); await click('laptop', 'Vault name again'); await type('Duo'); await click('laptop', 'Create vault')
+  await click('laptop', 'Add vault'); await click('laptop', 'This computer, a phone'); await click('laptop', 'Continue'); await click('laptop', 'Vault name'); await type('Duo'); await click('laptop', 'Vault name again'); await type('Duo'); await click('laptop', 'Create vault')
   await p.waitForFunction(() => demo.all.laptop.code); await holdUp(p, 'phone'); await until('phone', 'emergency key')
   for (const d of ['phone', 'laptop']) { await click(d, 'Saved on my other device'); await until(d, 'Nothing here yet') }
   await save(t, 'laptop', 'ember.example'); await until('phone', 'ember.example')
@@ -378,7 +404,7 @@ async function later(t) {
   await p.waitForTimeout(400)
   const names = await p.evaluate(() => [document.getElementById('phone2').getAttribute('aria-label'), document.querySelector('#phone2 .reader').getAttribute('aria-label'), document.querySelector('#phone2 input').getAttribute('aria-label')])
   check('its names, for a screen reader', names.join() === 'Phone 2,phone 2 screen,Keys for Phone 2' || /^Phone 2,phone 2 screen,.*phone 2$/.test(names.join()), names.join(' / '))
-  await click('laptop', 'Settings'); await click('laptop', 'Add device'); await until('laptop', 'Scan with your other device'); await p.waitForFunction(() => demo.all.laptop.code); await p.waitForTimeout(500)
+  await click('laptop', 'Settings'); await click('laptop', 'Devices and activity'); await click('laptop', 'Add device'); await until('laptop', 'Scan with your other device'); await p.waitForFunction(() => demo.all.laptop.code); await p.waitForTimeout(500)
   check('the phone of the vault is asked, not the new one', await p.evaluate(() => /old up to/.test(document.querySelector('#phone .under button')?.textContent) && !document.querySelector('#phone2 .under button')))
   await holdUp(p, 'phone'); await until('laptop', 'Now scan with the new device'); await p.waitForFunction(() => demo.all.laptop.code); await p.waitForTimeout(500)
   check('then the new one', await p.evaluate(() => !document.querySelector('#phone .under button') && !!document.querySelector('#phone2 .under button'))); await shot('new-device')
@@ -390,7 +416,7 @@ async function later(t) {
   await p.click('#more'); await p.waitForFunction(() => !demo.all.phone2); await p.click('#more'); await p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
   await click('phone', 'Lock'); await until('phone', 'locked | '); await p.waitForTimeout(1300); await click('laptop', 'Unlock'); if (!(await dev('laptop', 'code'))) { await click('laptop', 'Vault name'); await type('Duo'); await click('laptop', 'Unlock') }
   await p.waitForFunction(() => demo.all.laptop.code); await holdUp(p, 'phone'); await until('laptop', 'unlocked | ')
-  await click('laptop', 'Settings'); await until('laptop', 'Replaces a lost device'); await click('laptop', 'Add device'); await p.waitForTimeout(800); console.log('     replace:', (await dev('laptop', 'text')).slice(0, 400))
+  await click('laptop', 'Settings'); await click('laptop', 'Devices and activity'); await until('laptop', 'Replaces a lost device'); await click('laptop', 'Add device'); await p.waitForTimeout(800); console.log('     replace:', (await dev('laptop', 'text')).slice(0, 400))
   if (!(await dev('laptop', 'code'))) await click('laptop', 'Phone 2')
   await p.waitForFunction(() => demo.all.laptop.code); await p.waitForSelector('#phone .under button'); await p.waitForTimeout(500); await holdUp(p, 'phone')
   await until('laptop', 'Now scan with the new device'); await p.waitForFunction(() => demo.all.laptop.code); await p.waitForSelector('#phone2 .under button'); await p.waitForTimeout(500); await holdUp(p, 'phone2')
@@ -401,7 +427,7 @@ async function later(t) {
 /// The long one: a key hidden in a picture. The page and the app go on meanwhile.
 async function picture(t) {
   const { p, click, until, dev, shot } = t
-  await click('laptop', 'Add vault'); await click('laptop', 'This computer, a phone'); await click('laptop', 'Vault name'); await t.type('Pic'); await click('laptop', 'Vault name again'); await t.type('Pic'); await click('laptop', 'Create vault')
+  await click('laptop', 'Add vault'); await click('laptop', 'This computer, a phone'); await click('laptop', 'Continue'); await click('laptop', 'Vault name'); await t.type('Pic'); await click('laptop', 'Vault name again'); await t.type('Pic'); await click('laptop', 'Create vault')
   await p.waitForFunction(() => demo.all.laptop.code); await p.click('#phone .under button'); await until('laptop', 'emergency key'); await click('laptop', 'Make key'); await click('laptop', 'Coast picture 2')
   await p.evaluate(() => { window.gap = 0; let l = performance.now(); setInterval(() => { const n = performance.now(); gap = Math.max(gap, n - l); l = n }, 10) })
   await p.waitForFunction(() => demo.all.laptop.hiding); await p.waitForTimeout(3000)
@@ -464,7 +490,7 @@ const make = require('./vaults.cjs')({ check, save, holdUp }), round = require('
 ;(async () => {
   const server = http.createServer((q, r) => { const f = process.env.WASM && q.url.startsWith('/demo.wasm') ? process.env.WASM : path.join(HERE, path.normalize(q.url.split('?')[0])); if ((!f.startsWith(HERE) && f !== process.env.WASM) || !fs.existsSync(f)) { r.statusCode = 404; return r.end() }; r.setHeader('content-type', TYPES[path.extname(f)] || 'text/plain'); r.end(fs.readFileSync(f)) })
   await new Promise(r => server.listen(0, '127.0.0.1', r))
-  const base = 'http://127.0.0.1:' + server.address().port, NAME = process.env.BROWSER || 'chromium', browser = await playwright[NAME].launch({ executablePath: process.env.BROWSER_PATH || undefined })
+  const base = process.env.BASE || 'http://127.0.0.1:' + server.address().port, NAME = process.env.BROWSER || 'chromium', browser = await playwright[NAME].launch({ executablePath: process.env.BROWSER_PATH || undefined, channel: process.env.CHANNEL || undefined })
   console.log(NAME, browser.version())
   const s = require('child_process').spawnSync('python3', [path.join(__dirname, 'stamp.py'), '--check'], { encoding: 'utf8' }); check('the page says which build it is', s.status === 0, s.stdout.trim())
   const wide = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }
@@ -473,9 +499,8 @@ const make = require('./vaults.cjs')({ check, save, holdUp }), round = require('
   const plain = { ...wide, deviceScaleFactor: 1, reducedMotion: 'reduce' }
   if (process.env.SAME) for (const x of process.env.SAME.split(',')) { const [g, s] = x.split(':').map(Number), c = await browser.newContext(), p = await c.newPage(); await p.goto(base + '/index.html'); await p.waitForFunction(() => window.demo?.ready); try { await same(g, s)({ p }) } catch (e) { check('the same', false, e.message) } await c.close() }
   const all = [
-    // The checked-in demo predates the single centered confirmation.
-    ...process.env.WASM ? [() => visit(browser, base, 'watch', { ...wide, reducedMotion: 'reduce' }, byWatch)] : [],
-    ...process.env.WASM ? [() => visit(browser, base, 'watch-keys', { ...wide, reducedMotion: 'reduce' }, byWatchKeys)] : [],
+    () => visit(browser, base, 'watch', { ...wide, reducedMotion: 'reduce' }, byWatch),
+    () => visit(browser, base, 'watch-keys', { ...wide, reducedMotion: 'reduce' }, byWatchKeys),
     () => visit(browser, base, 'hand', { ...wide, colorScheme: 'light' }, byHand),
     () => visit(browser, base, 'guide-dark', { ...wide, colorScheme: 'dark', reducedMotion: 'reduce' }, guided),
     () => visit(browser, base, 'reader', { ...wide, reducedMotion: 'reduce' }, byReader),

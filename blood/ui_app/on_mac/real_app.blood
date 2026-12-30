@@ -20,17 +20,13 @@ fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
         if ui_shell.app.another_runs(app.own_name.ID) { say("it runs already: that one is in front now"); return 0 }
         let r = ui.app.Runner.open<Win, Msg>()
         defer r.close()
-        let settings = ui_shell.settings.Settings {}
-        let first = !(settings.yes("AccessWelcome3") ?? false)
-        if first && !welcome(mut r, false) { return 0 }
         let (own, group) = app.keys_mac.folders(home)
         let selected = ready_home(own, group)
         while selected.is_none() {
-            if !welcome(mut r, true) { return 0 }
+            if !unavailable(mut r, own) { return 0 }
             selected = ready_home(own, group)
         }
         let mount = app.places.Mount { active: selected ?? return 3 }
-        if first { let _ = settings.set_yes("AccessWelcome3", true) }
         // Keep each worker pool bound to exactly one disk. Join it, close
         // the old links and release the old key contexts before switching.
         let bell = ui_shell.bell.Bell.new()
@@ -86,7 +82,7 @@ fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
 }
 
 /// `beside`, with this device's keys: each thread has the person's checks of its own.
-fn on_threads(mut r: ui.app.Runner<Win, Msg>, own: str, bell: Option<ui_shell.bell.Bell>, all: std.sync.Shared<std.sync.Mutex<app.device_keys.All>>, mut route: VaultRoute) -> u8 needs { app.leave.C, std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, app.device_keys.Check, ui_keys.Keys, ui_shell.keychain.Items, ui_shell.app.Mac, ui_shell.cf.Sys } {
+fn on_threads(mut r: ui.app.Runner<Win, Msg>, own: str, bell: Option<ui_shell.bell.Bell>, all: std.sync.Shared<std.sync.Mutex<app.device_keys.All>>, mut route: VaultRoute) -> u8 needs { std.sys.Threads, app.leave.C, std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, app.device_keys.Check, ui_keys.Keys, ui_shell.keychain.Items, ui_shell.app.Mac, ui_shell.cf.Sys } {
     let jobs = std.sync.Channel.new<(u64, Job)>(0)
     let answers = std.sync.Channel.new<(u64, Answer)>(0)
     let late = app.patient.late()
@@ -98,7 +94,7 @@ fn on_threads(mut r: ui.app.Runner<Win, Msg>, own: str, bell: Option<ui_shell.be
         let one = fork { provide { app.host.Quiet, app.device_keys.Real(all, first, ui_shell.keychain.Store { service: mine.service.clone(), group: mine.group.clone() }, ui_shell.keychain.Store { service: both.service.clone(), group: both.group.clone() }) } { serve_with(jobs, answers, bell, late) } }
         let two = fork { provide { app.host.Quiet, app.device_keys.Real(all, second, ui_shell.keychain.Store { service: mine.service.clone(), group: mine.group.clone() }, ui_shell.keychain.Store { service: both.service.clone(), group: both.group.clone() }) } { serve_with(jobs, answers, bell, late) } }
         code = provide { app.device_keys.Real(all, drawn, ui_shell.keychain.Store { service: mine.service.clone(), group: mine.group.clone() }, ui_shell.keychain.Store { service: both.service.clone(), group: both.group.clone() }), app.Bounded(jobs, answers, late) } { watched_in(mut r, bell, own, mut route) }
-        end_now(late, code)
+        end_now(late, code, own)
         std.sync.Channel.close(jobs)
         std.tasks.Task.join_ok(move one)
         std.tasks.Task.join_ok(move two)
@@ -112,88 +108,45 @@ fn on_threads(mut r: ui.app.Runner<Win, Msg>, own: str, bell: Option<ui_shell.be
     code
 }
 
-// Render the first page in the same window as the vault. No device, host,
-// network or worker providers exist until the person chooses Continue.
 fn ready_home(own: str, group: str) -> Option<app.places.Home> needs { objc.Runtime, ui_shell.app.Mac, std.sys.Fs } {
-    if app.own_name.ID == "org.vulti.blood.lab" && (group.is_empty() || !ui_shell.app.prepare_group()) { return .None }
     if group.is_empty() { return .Some(app.places.Home { own: own.clone(), group: "" }) }
     app.places.select_home(own, group)
 }
 
-struct WelcomePage { orbit: Orbit = Orbit {}, still: bool = false, front: bool = true, refresh: bool = true, failed: bool = false, status: i32 = 0, asked: bool = false, request: bool = false, dark: bool, accepted: bool = false, quit: bool = false, version: str }
-fn welcome(mut r: ui.app.Runner<Win, Msg>, failed: bool) -> bool needs { objc.Runtime, ui.WindowHost, ui_shell.app.Mac, ui_shell.cf.Sys } {
-    let version = ui_shell.app.info("CFBundleShortVersionString") ?? ""
-    let build = ui_shell.app.info("CFBundleVersion") ?? ""
-    let s = WelcomePage { failed, dark: false, version: "$version ($build)" }
-    if ui.system_appearance() is .Some(look) { s.dark = look.dark; s.still = look.reduce_motion }
+struct Unavailable { words: app.words.Words, dark: bool = false, again: bool = false, quit: bool = false }
+
+/// The folder with the vault cannot be told or reached (`select_home` refuses when it cannot read which one it is): that is said, in the window that the
+/// vault would have, before a key, a device or the network is touched. False: the person left.
+fn unavailable(mut r: ui.app.Runner<Win, Msg>, own: str) -> bool needs { objc.Runtime, ui.WindowHost, ui_shell.app.Mac, ui_shell.cf.Sys, std.sys.Fs, std.sys.Env, std.Unsafe, std.os.Libc } {
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    let s = Unavailable { words: provide { app.host.Desk(own.clone(), table) } { words() } }
+    if ui.system_appearance() is .Some(look) { s.dark = look.dark }
     r.set_quit_policy(.Explicit)
     while r.next(mut s, { s, mut sh =>
         sh.window_with(Win.Main, "Vulti", ui.app.WindowSpec {
-            kind: .Standard { initial_size: ui.app.Size.new(640.0, 760.0), min: .Some(ui.app.Size.new(LEAST_W, LEAST_H)), toolbar: .Unified {} }
-            theme: app.look.theme(s.dark), motion: if s.still { .Reduced } else { .Full }, capacity: 4096, screen_share_private: app.own_name.private_window()
+            kind: main_window_kind(s.words.os), theme: app.look.theme(s.dark), capacity: 4096, screen_share_private: app.own_name.private_window()
         })
         sh.remember_frame("main")
         sh.on_system { ev => .Sys { ev: ev.clone() } }
-        sh.on_change { info => .Size { info } }
-        if s.front && !s.still && s.orbit.turns() { sh.each_frame(.OrbitFrame) }
-        sh.every("autofill", std.time.Duration { ns: 500000000 }, .Tick)
         sh.on_close(.MainClosed)
         sh.on_quit(.Quit)
-    }, { _id, s, mut v => draw_welcome(s, mut v) }, { mut s, move m, mut c =>
+    }, { _id, s, mut v =>
+        let c = app.look.ink(s.dark)
+        v.col("mid", ui.Box { w: .Fill, h: .Fill, gap: 20.0, align: .Center, justify: .Center, pad: ui.Insets.all(32.0), style: v.style(ui.Style { bg: .Some(c.raised) }) }) { mut v =>
+            app.look.middle(mut v, "why", s.words.t("Vault unavailable. Check storage and try again."), app.look.BODY, ui.FACE_REGULAR, c.text)
+            app.look.button(mut v, "again", s.words.t("Try again"), .Primary, true, c, .Submit)
+        }
+    }, { mut s, move m, mut c =>
         match move m {
-            .OrbitFrame => s.orbit.step(c.now_ns())
-            .Tick => s.refresh = true
-            .Size { info } => s.front = info.focused
-            .Sys { ev: .Appearance { look } } => { s.dark = look.dark; s.still = look.reduce_motion }
-            .Done => s.request = true
-            .Submit => s.accepted = true
+            .Sys { ev: .Appearance { look } } => s.dark = look.dark
+            .Submit => s.again = true
             .MainClosed | .Quit => { s.quit = true; c.quit() }
             _ => ()
         }
     }) {
         if s.quit || r.has_open_error(.Main) { return false }
-        if s.request { s.request = false; s.asked = true; ui_shell.app.enable_autofill() }
-        if s.refresh { s.status = ui_shell.app.autofill_status(); s.refresh = false }
-        if s.accepted {
-            r.wake_now(); return true
-        }
+        if s.again { r.wake_now(); return true }
     }
     false
-}
-
-fn draw_welcome(s: WelcomePage, mut v: ui.View<Msg>) {
-    let c = app.look.ink(s.dark)
-    let w = v.vp().w
-    let h = v.vp().h
-    let wide = std.num.min(if h < 660.0 { 230.0 } else { 320.0 }, std.num.max(160.0, w - 44.0))
-    v.stack("welcome", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(c.raised) }) }) { mut v =>
-        v.scroll("page", ui.Box.fill()) { mut v =>
-            v.col("mid", ui.Box { min_h: h, align: .Center, pad: ui.Insets { top: 44.0, bottom: 26.0, left: 12.0, right: 12.0 } }) { mut v =>
-                v.spacer("top", .Fixed { pt: 1.0 }, .Fill)
-                let mark = app.sketch.Sketch.new(c, s.dark)
-                mark.welcome(c, s.orbit.seconds)
-                app.sketch.show(mut v, "hero", mark, 320.0, 270.0, wide)
-                v.decorative()
-                v.spacer("gap", .Fixed { pt: 1.0 }, .Fixed { pt: 12.0 })
-                app.look.say(mut v, "title", "Welcome to Vulti", if w < 400.0 { 27.0 } else { 36.0 }, ui.FACE_BOLD, c.text)
-                v.describe_heading()
-                v.spacer("gap2", .Fixed { pt: 1.0 }, .Fixed { pt: 10.0 })
-                app.look.say(mut v, "line1", "Your passwords, passkeys and codes.", if w < 360.0 { 14.0 } else { 17.0 }, ui.FACE_REGULAR, c.soft)
-                app.look.say(mut v, "line2", "Protected across your devices.", if w < 360.0 { 14.0 } else { 17.0 }, ui.FACE_REGULAR, c.soft)
-                v.spacer("under", .Fixed { pt: 1.0 }, .Fill)
-                v.col("actions", ui.Box { gap: 12.0, align: .Center, pad: ui.Insets.xy(0.0, 12.0) }) { mut v =>
-                    if s.status == 2 { app.look.button(mut v, "enable", if s.asked { "Open AutoFill Settings" } else { "Enable AutoFill" }, .Word, true, c, .Done, "key.fill") }
-                    else {
-                        v.row("state", ui.Box { w: .Hug, gap: 6.0, align: .Center, h: .Fixed { pt: 44.0 } }) { mut v =>
-                            if s.status == 1 { app.look.symbol(mut v, "check", "checkmark.circle.fill", 15.0, c.soft); v.decorative() }
-                            app.look.say(mut v, "status", if s.status == 1 { "AutoFill is on" } else if s.status == 0 { "Checking AutoFill…" } else { "AutoFill unavailable" }, 15.0, ui.FACE_MEDIUM, c.soft)
-                        }
-                    }
-                    if s.failed { app.look.wrap(mut v, "failed", "Vault unavailable. Check storage and try again.", 14.0, c.error) }
-                    app.look.button(mut v, "continue", if s.failed { "Try Again" } else { "Continue" }, .Primary, true, c, .Submit)
-                }
-                app.look.say(mut v, "version", "Lab  ·  ${s.version}", 12.0, ui.FACE_REGULAR, c.dim)
-            }
-        }
-    }
 }

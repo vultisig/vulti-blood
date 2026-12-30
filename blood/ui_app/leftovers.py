@@ -41,7 +41,12 @@ def places(pid):
             for k, v in FIND.items():
                 w = v.encode("latin-1" if k == "its bytes" else "utf-8"); at = d.find(w)
                 while at >= 0:
-                    out[k].append((m[4] or "mapped", a + at)); at = d.find(w, at + 1)
+                    # A folder that was listed, in the buffer the system filled: the name of a plain file (8) after its record's length. The walk lists the
+                    # folder that its file is chosen from; the app's window has the system's panel for that.
+                    size = int.from_bytes(d[max(at - 3, 0):at - 1], "little") if at >= 3 else 0
+                    listed = k == "file name" and d[at - 1] == 8 and size % 8 == 0 and len(w) + 20 <= size <= len(w) + 28
+                    if not listed: out[k].append((m[4] or "mapped", a + at))
+                    at = d.find(w, at + 1)
     return out
 
 def run(name, script):
@@ -86,7 +91,7 @@ missed = [k for k in FIND if not any(f[k] for f in once) and k != "its bytes"]  
 if missed: sys.exit("the search does not find what is there: " + ", ".join(missed))
 bad = 0
 # The note is written in again, and stands under a sheet when it locks.
-NOTE = "press\tFiles\npress\tslow heron\nsleep\t1\nread\npress\tLink\nsleep\t1\nread\n"
+NOTE = "press\tFiles\npress\tslow heron\nsleep\t1\nread\npress\tBold\nsleep\t1\nread\npress\tMore\npress\tMove to\nsleep\t1\ntree\n"
 for name, what in [("locked, only opened", ""), ("locked, a note under a sheet", NOTE), ("locked, page, Reveal, form", LOOK % ""), ("locked, and copied", LOOK % COPY), ("locked, a login saved again", SAVED + "sleep\t1\nopenentry\tamber.example\nnav\tback\n"), ("locked right after Save", SAVED),
                    ("locked, after what the browser asked", ask("query", "find", "code", "save", "edit"))] + [(f"locked, then the browser's {n}", (n,)) for n in ASKS]:
     after, what = (ask(*what), "") if isinstance(what, tuple) else ("", what)
@@ -95,10 +100,11 @@ for name, what in [("locked, only opened", ""), ("locked, a note under a sheet",
         for where, at in v: print(f"    {k}: {where} {at:x}")
     # A user name and a file's name are short, and Blood keeps a text of up to 23 bytes in its struct: each move of an entry
     # leaves one, on a stack or in a list that grew, which nobody can wipe. The core gives a password a block of its own for
-    # that (`In.secret`), and no name. A few are such; the toolkit's frames, before `forget_drawn`, were 16 to 19.
+    # that (`In.secret`), and no name. The six in everyday use lie in the unused parts of the styles of longer frames (mended in the toolkit for 0.0.27);
+    # those after a browser's request in the emptied places of the lists of jobs. The toolkit's frames, before `forget_drawn`, were 16 to 19.
     # What the browser asks of a locked app ends there: no later work covers it, and as many as 20 were counted.
-    left = [k for k in f if len(f[k]) > ((24 if after else 6) if k in ("username", "file name") else 0)]
-    known = [f"{k} {len(f[k])}" for k in ("username", "file name") if f[k] and k not in left]
+    left = [k for k in f if len(f[k]) > ((24 if after else 6) if k == "username" else 0)]
+    known = [f"{k} {len(f[k])}" for k in ("username",) if f[k] and k not in left]
     if known: print("  KNOWN, open: " + ", ".join(known) + " (short texts, the core's to mend)")
     if left: bad = 1; print("  STILL THERE: " + ", ".join(left))
 sys.exit(bad)

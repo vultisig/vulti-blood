@@ -110,17 +110,16 @@ test "Windows WebP imports preserve alpha on white and orient before display" {
     let n = (file.len() - 8).to_u32()
     std.bytes.store_u32_le_slice(mut file, 4, n)
     assert !webp_file(file[0..11]) && webp_file(file)
-    provide { Codecs, Wic } {
-        assert ui_shell.picture.Images.longest(file) == .Some(2)
-        assert win_pixels(file, 0).is_none() && win_pixels(file, 16385).is_none()
-        let .Some(p) = move ui_shell.picture.Images.pixels(file, 2) else { assert false; return }
-        defer p.wipe()
-        assert p.width == 1 && p.height == 2
-        assert std.bytes.eq(p.rgba, [255,255,255,255, 40,80,120,255])
-        let .Some(small) = move win_pixels(file, 1) else { assert false; return }
-        defer small.wipe()
-        assert small.width == 1 && small.height == 1
-    }
+    // Blood's own reader, which `win_pixels` asks first. Windows' codecs, asked where it cannot read a file, link on Windows alone.
+    assert image.probe(file, image.Caps.default()) is .Some(_)
+    assert app.picture_desktop.decoded(file, 0).is_none()
+    let .Some(p) = move app.picture_desktop.decoded(file, 2) else { assert false; return }
+    defer p.wipe()
+    assert p.width == 1 && p.height == 2
+    assert std.bytes.eq(p.rgba, [255,255,255,255, 40,80,120,255])
+    let .Some(small) = move app.picture_desktop.decoded(file, 1) else { assert false; return }
+    defer small.wipe()
+    assert small.width == 1 && small.height == 1
 }
 
 test "Windows registered bitmaps keep existing offsets and refuse linked profiles" {

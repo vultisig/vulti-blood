@@ -108,6 +108,9 @@ pub fn Helper.linked(share: u64, unlocked: u64, me: u8, host: u8, members: [u8],
     .Some(Helper { share, unlocked, me, host })
 }
 pub fn Helper.scanned(share: u64, me: u8, host: u8) -> Helper { Helper { share, me, host } }
+/// Whether it helps this host; and with this open vault.
+pub fn Helper.is_for(h: Helper, host: u8) -> bool { h.host == host }
+pub fn Helper.is_of(h: Helper, host: u8, unlocked: u64, share: u64) -> bool { h.host == host && h.unlocked == unlocked && h.share == share }
 pub fn Helper.wipe(mut h: Helper) { h.forget() }
 fn Helper.forget(mut h: Helper) { h.seed.zeroize(); h.run = ""; h.id = 0; h.seed = []; h.nonce = []; h.key = []; h.pin = [] }
 

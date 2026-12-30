@@ -20,7 +20,7 @@ const LETS_ENCRYPT: [(str, str); 4] = [
 ]
 
 /// Adds them.
-fn with_lets_encrypt(mut store: tls.TrustStore) {
+pub fn with_lets_encrypt(mut store: tls.TrustStore) {
     for (text, _) in LETS_ENCRYPT {
         let der: buf<u8> = std.buf.new<u8>()
         try {

@@ -15,6 +15,7 @@ part() { awk -v from="$2" 'index($0, from) == 1 { on = 1 } on { print } on && (/
 { cat "$root/blood/net/libtailcat/proxy.blood"; part blood/net/libtailcat/text.blood "fn digit("; } | as proxy; as wire < "$root/linux/ui_shell/dbus/wire.blood"; as sjson < "$root/blood/sjson/sjson.blood"
 { echo "namespace x"; echo "const MAX_FRAME: u64 = 1 << 20"; part blood/net/road/pipe.blood "struct Tcp {"; part blood/net/road/pipe.blood "fn frames("; } | as frames
 { echo "namespace x"; echo "pub struct Bad {}"; echo "fn bad(_s: str) -> Bad { Bad {} }"; L=blood/ui_app/core/link.blood; part $L "pub struct In"; part $L "pub fn read("; part $L "pub fn In.whole"; } | sed 's/app.call.Fault/Bad/' | as hello
+{ echo "namespace x"; part blood/net/iroh/app/app.blood "pub fn parse("; } | as irohaddress
 # iroh's packages lie a folder deeper: beside the others, without their tests, and QUIC with a door for the fuzzer.
 for q in relay:iroh_relay quic:bquic; do cp -r "$root/blood/net/iroh/${q%:*}" "$stage/blood/net/${q#*:}"; done
 Q=$stage/blood/net/bquic; T=blood/net/iroh/quic/connection_random_tests.blood

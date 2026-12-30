@@ -302,3 +302,41 @@ test "linked attachment transport carries a large summary within Road frames" {
         c.end()
     } catch { e => { std.sys.Stdio.eprintln(e.why); assert false } } }
 }
+
+test "to a device that has not said that it reads pieces a message goes whole or not at all" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+        app.adding_tests.vault_of(mut a, mut b, mut c, 2, wire)
+        for _ in 0..1 { app.adding_tests.lock(mut a, wire); app.adding_tests.lock(mut b, wire) }
+        assert app.adding_tests.unlock(mut a, mut b, wire) == "unlocked unlocked"
+        for _ in 0..3 { a.turn(wire); b.turn(wire) }
+        // Two of ours have told each other.
+        assert a.w.s.flow.ch.pieces && b.w.s.flow.ch.pieces
+        // As a released device is: it never said so.
+        a.w.s.flow.ch.pieces = false
+        let side = if a.w.s.flow.ch.host { "host" } else { "guest" }
+        // Just under a frame's most, and 50 KB over what went in pieces to anybody.
+        for n in [525100u64, 562500, 589700] {
+            let payload = Vec.filled<u8>(n, 42)
+            let summary = app.link.message("summary")
+            summary.bytes("summary", payload)
+            let first = a.w.s.flow.ch.sent
+            provide { app.link.Wire(wire, "Mac A") } { a.w.s.flow.ch.send(move summary)? }
+            assert a.w.s.flow.ch.sent == first + 1
+            assert read(wire, "${a.w.s.flow.ch.sid}.$side.$first").len() <= 1 << 20
+            let got = provide { app.link.Wire(wire, "Phone B") } { b.w.s.flow.ch.next()? }
+            let .Some(m) = move got else { assert false; return }
+            assert m.t() == "summary" && m.bytes("summary")? == payload
+        }
+        let large = app.link.message("summary")
+        large.bytes("summary", Vec.filled<u8>(967371, 42))
+        let first = a.w.s.flow.ch.sent
+        assert provide { app.link.Wire(wire, "Mac A") } { try { a.w.s.flow.ch.send(move large)?; "" } catch { e => e.why.clone() } } == "Malformed message: message too large"
+        assert a.w.s.flow.ch.sent == first
+        a.end()
+        b.end()
+        c.end()
+    } catch { e => { std.sys.Stdio.eprintln(e.why); assert false } } }
+}

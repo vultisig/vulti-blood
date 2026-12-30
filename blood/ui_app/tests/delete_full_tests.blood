@@ -24,3 +24,46 @@ test "Delete vault on a full disk: what the person deleted cannot be opened, and
         assert key == main
     }
 }
+
+struct Lock { held: bool = false, refuses: bool = false, bare: u64 = 0, changed: u64 = 0 }
+/// Counts what is written or taken away among the slots, and what of it outside their lock.
+layer Watched(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, l: std.sync.Shared<std.sync.Mutex<Lock>>): app.device.Disk {
+    fn checked_read(name: str) -> Option<Option<Vec<u8>>> { provide { app.device.Memory(files) } { app.device.Disk.checked_read(name) } }
+    fn checked_remove(name: str) -> Option<bool> { touched(l, name); provide { app.device.Memory(files) } { app.device.Disk.checked_remove(name) } }
+    fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Memory(files) } { app.device.Disk.read(name) } }
+    fn write(name: str, bytes: [u8]) -> bool { touched(l, name); provide { app.device.Memory(files) } { app.device.Disk.write(name, bytes) } }
+    fn remove(name: str) { touched(l, name); provide { app.device.Memory(files) } { app.device.Disk.remove(name) } }
+    fn names(folder: str) -> Vec<str> { provide { app.device.Memory(files) } { app.device.Disk.names(folder) } }
+    fn changed(name: str) -> u64 { provide { app.device.Memory(files) } { app.device.Disk.changed(name) } }
+    fn alone(name: str, f: || -> ()) {
+        if name != "slots" { f(); return }
+        let refuses = l.with_mutex { mut x => x.refuses }
+        if refuses { return }
+        l.with_mutex { mut x => x.held = true }
+        f()
+        l.with_mutex { mut x => x.held = false }
+    }
+}
+fn touched(l: std.sync.Shared<std.sync.Mutex<Lock>>, name: str) { if name.starts_with("slots/") { l.with_mutex { mut x => { x.changed += 1; if !x.held { x.bare += 1 } } } } }
+
+test "Delete vault in the decoy: every slot goes while no other program can write one, and a lock that is refused is told" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let l = std.sync.Shared.new_mutex<Lock>(Lock {})
+    defer std.sync.Shared.release_mutex<Lock>(move l)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, Watched(b.files, l), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100), app.Inline(b.waiting) } {
+        let (w, code) = app.saves_tests.vault()?
+        app.call.end(code)
+        w.s.close()
+        let before = app.device.Disk.names("slots")
+        l.with_mutex { mut x => { x.refuses = true; x.bare = 0; x.changed = 0 } }
+        let refused = try { app.stored.remove_all()?; false } catch { _ => true }
+        assert refused && app.device.Disk.names("slots") == before && app.device.Disk.read(app.stored.MAIN).is_some()
+        l.with_mutex { mut x => x.refuses = false }
+        app.stored.remove_all()?
+        let now = app.device.Disk.names("slots")
+        for n in before { assert !now.contains(n) }
+        assert now.len() >= 5 && app.device.Disk.read(app.stored.MAIN).is_none()
+        assert l.with_mutex { mut x => x.changed } >= before.len() + now.len() && l.with_mutex { mut x => x.bare } == 0
+    }
+}

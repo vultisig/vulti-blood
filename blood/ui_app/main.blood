@@ -35,8 +35,8 @@ fn soft(folder: str) -> app.device.Soft needs { std.sys.Fs, key_shares.Vc } fail
 fn words() -> app.words.Words needs { std.sys.Fs, std.sys.Env, app.host.Host } {
     let t = app.host.Host.now(.Tongue).text()
     let end = t.find("\n") ?? t.len()
-    let folder = std.sys.Env.var("VULTI_WORDS") ?? if end == 0 { "words" } else { "${t[0..end]}/words" }
-    let language = std.sys.Env.var("VULTI_LANGUAGE") ?? app.words.pick(if end < t.len() { t[end + 1..].clone() } else { "" })
+    let folder = app.build_kind.words() ?? if end == 0 { "words" } else { "${t[0..end]}/words" }
+    let language = app.build_kind.language() ?? app.words.pick(if end < t.len() { t[end + 1..].clone() } else { "" })
     // The bundle holds words.pack and, for English's few plurals, en.json (bundle.sh): a language's own file is taken first.
     let json = try { std.sys.Fs.read("$folder/$language.json")? } catch { _ => try { std.sys.Fs.read("$folder.pack")? } catch { _ => return app.words.Words.english() } }
     app.words.Words.read(language, json) ?? app.words.Words.english()
@@ -103,7 +103,7 @@ fn App.ticks(s: App) -> bool {
 }
 
 /// The window on this thread, and the jobs on others until it closes.
-fn beside(folder: str, bell: Option<ui_shell.bell.Bell>) -> u8 needs { app.leave.C, std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+fn beside(folder: str, bell: Option<ui_shell.bell.Bell>) -> u8 needs { std.sys.Threads, app.leave.C, std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let jobs = std.sync.Channel.new<(u64, Job)>(0)
     let answers = std.sync.Channel.new<(u64, Answer)>(0)
     let late = app.patient.late()
@@ -115,7 +115,7 @@ fn beside(folder: str, bell: Option<ui_shell.bell.Bell>) -> u8 needs { app.leave
         let one = fork { provide { app.host.Quiet } { serve_with(jobs, answers, bell, late) } }
         let two = fork { provide { app.host.Quiet } { serve_with(jobs, answers, bell, late) } }
         code = provide { app.Bounded(jobs, answers, late) } { watched(bell, folder) }
-        end_now(late, code)
+        end_now(late, code, folder)
         std.sync.Channel.close(jobs)
         std.tasks.Task.join_ok(move one)
         std.tasks.Task.join_ok(move two)
@@ -188,7 +188,7 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
     s.words.book = app.dates.open()
     defer app.dates.close(s.words.book)
     if ui.system_appearance() is .Some(look) { s.dark = look.dark; s.still = look.reduce_motion }
-    if std.sys.Env.var("VULTI_DARK").is_some() { s.dark = true }
+    if app.build_kind.dark() { s.dark = true }
     // It ends by Quit, or when the window closes and the SSH agent is off (`Msg.MainClosed`).
     r.set_quit_policy(.Explicit)
     s.belled = bell.is_some()
@@ -332,6 +332,8 @@ fn driven(a: [str]) -> u8 needs { app.leave.C, std.sys.Stdio, std.sys.Env, std.s
             let way: Option<road.Road> = if ways is .Some(w) {
                 let o = way_out(called, if bell is .Some(b) { b.raw() } else { -1 }, held.text)
                 app.by_proxy(mut o)
+                // A walk is asked by its letter, a window's folder has the switch.
+                app.with_iroh(mut o, held, !w.contains("i") || app.host.Host.now(.Flag { key: app.system.IROH_OFF }).yes())
                 o.local = w.contains("l")
                 o.tailcat = w.contains("t")
                 o.relay_only = w.contains("r")
@@ -352,7 +354,7 @@ fn driven(a: [str]) -> u8 needs { app.leave.C, std.sys.Stdio, std.sys.Env, std.s
     }
 }
 
-fn go(walks: bool, folder: str, scripts: [str], given: u64, bell: Option<ui_shell.bell.Bell>) -> u8 needs { app.leave.C, std.Unsafe, std.sys.Poll, app.device.Board, app.device.Disk, app.device.Keys, app.device.Now, app.device.Panels, app.device.Pictures, app.host.Host, app.link.Link, key_shares.Vc, picture.Libm, picture.Libmf, std.os.Libc, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Random, std.sys.Stdio, std.tasks.Tasks, ui.WindowHost } {
+fn go(walks: bool, folder: str, scripts: [str], given: u64, bell: Option<ui_shell.bell.Bell>) -> u8 needs { std.sys.Threads, app.leave.C, std.Unsafe, std.sys.Poll, app.device.Board, app.device.Disk, app.device.Keys, app.device.Now, app.device.Panels, app.device.Pictures, app.host.Host, app.link.Link, key_shares.Vc, picture.Libm, picture.Libmf, std.os.Libc, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Random, std.sys.Stdio, std.tasks.Tasks, ui.WindowHost } {
     if walks && std.sys.Env.var("VULTI_THREADS").is_some() {
         // As `beside`, without the window: for compare.sh, whose times are to be those of the app.
         let jobs = std.sync.Channel.new<(u64, Job)>(0)
@@ -363,7 +365,7 @@ fn go(walks: bool, folder: str, scripts: [str], given: u64, bell: Option<ui_shel
             let one = fork { provide { app.host.Quiet } { serve_with(jobs, answers, .None, late) } }
             let two = fork { provide { app.host.Quiet } { serve_with(jobs, answers, .None, late) } }
             code = provide { app.Bounded(jobs, answers, late) } { walk(folder, scripts, true) }
-            end_now(late, code)
+            end_now(late, code, folder)
             std.sync.Channel.close(jobs)
             std.tasks.Task.join_ok(move one)
             std.tasks.Task.join_ok(move two)

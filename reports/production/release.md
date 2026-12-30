@@ -1,6 +1,7 @@
 # Release builds: what there is and what ran
 
-2026-12-30, release session; branch `vulti-wip/release` (not on main until session A lands it). Linux x86-64, this
+2026-12-30, release session; branch `vulti-wip/release-2` (a748b343, one commit on main efc0f2f7, waiting for session A's
+gate) and `vulti-wip/release-apple` (8a4197db, the Apple files, for after a Mac agent has run them). Linux x86-64, this
 machine: 4 processors, no Mac, no Windows, no phone. **Every build below is a rehearsal**: main does not build on
 the pinned Blood 0.0.27 toolkit yet, so the compiler was 0.0.23 and the packages are named `REHEARSAL-…`; they are
 for nobody. Nothing was signed for distribution, notarized, uploaded or published; no identifier was registered.
@@ -26,6 +27,10 @@ Nothing here says ready.
 | Linux app, release build | **1** left: `org.vulti.blood.test`, the network identity kept in a plain file (`linux/ui_shell/on_linux/real_app.blood:33`); two helper programs hold a test variable's *name* and read no variable (allowed by name, with the reason, in `forbidden.tsv`). The program is 1.3 MB smaller: no driver |
 | `release/build.sh linux-amd64` | .deb 8.3 MB and .rpm 8.3 MB, version 27.0-1 from the one file; **ends red**, as it must, on the line above |
 | …twice, in two separate clean checkouts and folders | **the same bytes**: .deb `84242eb1…`, .rpm `1b24b895…`; program, helpers, font, words each the same |
+| `release/build.sh windows-x64`, `windows-arm64` | NSIS installer 6.5 MB / 6.0 MB, version 27.0.1.0 in program and installer; app and helpers with `--release`; **ends red** on the same line (`org.vulti.blood.test`). Test build 26 marks, release 1. `VULTI_TEST_KEYS`, `VULTI_TEST_CAMERA`, the driver, the lab's names: 0. The release app is 4.7 MB smaller (x64 21.8 → 17.0 MB). **Nothing ran on Windows** |
+| …twice, two folders, fresh caches | **the same bytes**, both processors: installer, program, both helpers (x64 installer `a2f91e87…`, arm64 `8be5be92…`) |
+| `release/build.sh web` | the demo's page as one archive, 14 MB; check **0**; twice: the same bytes (`9981f468…`), `demo.wasm` and `hide.wasm` too |
+| `release/build.sh android` (branch `vulti-wip/release-android-2`) | unsigned APK 14.6 MB and bundle 8.2 MB, arm64-v8a, versionCode 1 / 27.0, id and label from the environment, not debuggable; compiler 0.0.25. Check: test build 5 marks and 4 faults, release **1** mark (the same plain-file identity). Twice from two clones with empty caches: **the same bytes**. Installed on nothing. Detail: `android.md` |
 | `release/build.sh extensions` | Chrome, Edge, Firefox packages, version 27.0.1; check **0**; twice: the same bytes |
 | `release/gate.sh` | test program: 21 needles (must be ≥ 10); the Mac app compiled in release kind to IR (291 MB, 311 files): **0**. 3.5 minutes |
 | iPhone entry | `enclave.py` deleted; `entry.blood` (67 items) + `entry_sim.blood` (12) or `entry_device.blood` (15). The item sets equal the old entry's and enclave.py's output, compared as text. **Not compiled** (no iOS SDK on Linux) |
@@ -56,6 +61,45 @@ named constant that a release build empties), and a release Mac build did not co
 6. A store's copy of the extension cannot reach the app: the app's host file allows the id of its bundled copy only.
 7. What a platform still holds in a release build is that platform's to mend; the check names it each time:
    the plain-file network identity (Linux, Windows, Android), and what the Mac and iPhone agents report.
+
+## Since the first version of this page
+
+- Pins: compiler `f26e8fb6`, toolkit `c17aed84` (the coordinator's, not final); `vulti/targets-0.0.27` is not pushed.
+- Decision 74: `REPLACES_RELEASED=yes` lets the released app's names into a release build; without it they are
+  refused. What an update must carry: `as-update.md`.
+- "An experiment, for test vaults" stays in a release build's package texts until the owner sets `VULTI_REVIEWED=yes`.
+- The app's browser host allows the extension's store ids (`own_name.STORE_IDS`; test 1/1, `-k extension` 6/6).
+- Linux arm64: the app (15.5 MB, with its window host) and a helper cross-build on this machine (`--target
+  linux-arm64`, clang 23 for aarch64, Ubuntu's arm64 -dev packages unpacked into a folder, wgpu's aarch64 archive).
+  Not packaged, not started (no arm64 machine or emulator here).
+- Windows: merged from a worker's branch; `check.py` opens NSIS installers. A release installer carries **no browser
+  extension** yet (the bundled copy has the lab's key and names). An MSI is not built: `wixl` made a per-user x64 one
+  from the staged files in seconds, but refuses arm64 and stamps a random product code and the clock.
+- After rebasing on main: the extension tests 6/6, the gate 0 of 40 marks in 296 MB. The platform builds were not
+  repeated on the rebased head.
+- The Linux session has taken the plain-file identity out (a keyring item, `vulti-wip/linux-0.0.27`), makes a missing
+  header a build error, and takes arm64 packaging and `linux/pkg/build.sh` from here.
+- Wear: `release/build.sh wear` calls the Wear session's `wear/release.sh` (on `vulti-wip/wear-production`); not run.
+- The iPhone entry split was redone on the entry as the other agent left it at 09:47; `entry_device.blood` still
+  names the lab's team and keychain services, as `enclave.py` wrote them: a release check will find them.
+
+## What makes the machine code (found 12:00 to 12:30 UTC)
+
+Blood takes the newest libLLVM a machine has as its back end and calls clang for its C and ThinLTO libraries; another
+of either gives other machine code from the same source (here: the 0.0.27 compiler at 907a2307 was `8f7c8837…` in the
+morning and `54320c6f…` after libllvm23 was installed for the Linux toolkit's C; the fork session found the cause).
+So: every same-bytes result on this page holds **under one unchanged setup on this machine**, and all but the first
+Linux pair were built with libllvm23 present; none is comparable with another machine's yet. The mechanism is in
+(`vulti-wip/release-android-2`): `release/pins` names libLLVM (path, package, SHA-256), the C compiler and lld;
+`release/lib.sh` sets `BLOOD_RELEASE_CC`, `BLOOD_LIBLLVM`, `BLOOD_CC` in every release build and refuses a machine
+where the pinned files are missing or differ; each build writes `OUT/BUILT-WITH`, which `release/check.py` holds
+against the pins. **Which** LLVM (20.1, as the compiler's recipe and the proofs so far, or 23.1.8) is open again:
+the owner asked for a measurement first. No platform has been rebuilt under the pinned set.
+
+One Linux release build was made under the named set (libLLVM 20.1, the toolkit's C by clang 23.1.8, lld 23.1.8;
+compiler 0.0.23; commit 2b87cc4): it builds (the app in 2m49s from an empty cache), `BUILT-WITH` is written and
+checked, and on today's main the check finds **0 of 41 marks** in the Linux packages: the app no longer keeps the
+network identity in a file. Its two faults are the notices, which the Linux packages do not carry yet. Built once.
 
 ## Did not do
 

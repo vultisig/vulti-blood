@@ -42,3 +42,29 @@ priv fn beat_due(c: Connection) -> Option<std.time.Instant> {
     if !c.is_iroh || !c.connected { return .None }
     .Some(later(c.beat_from, std.time.Duration { ns: BEAT_NS }))
 }
+
+/// The way to the peer may be another, or is there again after it was gone: asks for an answer at once, with the oldest data, and lets go of
+/// the long times between probes that grew meanwhile, so that a lost packet is said again soon. What is known of the way stays. After
+/// `Connection::handle_network_change`, for paths that it keeps. As there we go on with the peer's next connection ID.
+pub fn Connection.way_changed(mut c: Connection, now: std.time.Instant) {
+    if !c.is_iroh || !(c.phase is .Open) { return }
+    advance_clock(mut c, now)
+    c.recovery.pto_count = 0
+    if c.confirmed { use_next_id(mut c.peer_ids) }
+    for space in SPACES {
+        let s = space_index(space)
+        if c.keys[s] is .None { continue }
+        if c.recovery.spaces[s].eliciting > 0 || (space is .Application && c.confirmed) {
+            probe_space(mut c, space)
+            c.probing = true
+        }
+    }
+    arm_timer(mut c.recovery, c.clock)
+}
+
+/// Retires the ID in use if there is another. bquic's own peers give none.
+priv fn use_next_id(mut p: PeerIds) {
+    if p.active.len() < 2 || p.retiring.len() == MAX_RETIRING { return }
+    let old = p.active.try_remove(0) ?? return
+    p.retiring.push(RetiringId { sequence: old.sequence })
+}

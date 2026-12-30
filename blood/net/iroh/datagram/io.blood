@@ -11,20 +11,23 @@ pub linear struct Port {
     priv outbound: bquic.Batch
 }
 
-/// count is the prefix already transferred, even on blockage or failure.
-/// Wait for readiness after WouldBlock. Stop using the port after Failed
-/// or ShortWrite. Never resend a prefix that has already been reported.
+/// count is the prefix that is done with, also on blockage. Wait for readiness after WouldBlock. Never resend a prefix that has
+/// already been reported.
+///
+/// A datagram that the system refuses counts as done: it is lost, as it could have been on the way, and QUIC notices. The network may
+/// be gone for a moment, one peer out of reach, or a probe for a larger packet too large. So does iroh (noq-udp, `unix.rs`). `lost`
+/// says how many, `why` the last reason, for a log.
 pub struct Transfer {
     pub count: u64
     pub status: Status
+    pub lost: u64 = 0
+    pub why: Option<std.sys.IoError> = .None
 }
 
 pub enum Status {
     Idle
     More
     WouldBlock
-    Failed { error: std.sys.IoError }
-    ShortWrite
 }
 
 pub fn Port.bind(address: std.sys.SocketAddr) -> Port needs { std.sys.Net } fails { std.sys.IoError } {
@@ -53,7 +56,8 @@ priv fn read_batch(mut p: Port) -> Transfer needs { std.sys.Net } {
         let at = p.inbound.bytes.len()
         let got = std.sys.Net.recv_from(p.fd, mut p.inbound.bytes, 65_535) catch {
             std.sys.IoError { kind: .WouldBlock, .. } => return Transfer { count, status: .WouldBlock },
-            error => return Transfer { count, status: .Failed { error } },
+            // Nothing is lost by it but what the peer sends again.
+            error => return Transfer { count, status: .More, lost: 1, why: .Some(error) },
         }
         p.inbound.items.push(bquic.Datagram { at, len: got.len, peer: got.addr })
     }
@@ -64,16 +68,20 @@ priv fn read_batch(mut p: Port) -> Transfer needs { std.sys.Net } {
 /// remove it, including stale packets invalidated by receive or expiry.
 priv fn write_batch(p: Port, budget: u64) -> Transfer needs { std.sys.Net } {
     let n = std.num.min<u64>(p.outbound.items.len(), std.num.min<u64>(budget, TURN))
+    let (lost, why): (u64, Option<std.sys.IoError>) = (0, .None)
     for count in 0..n {
         let d = p.outbound.items[count]
         let bytes = p.outbound.bytes.view_of()[d.at..d.at + d.len]
-        let sent = std.sys.Net.send_to(p.fd, d.peer, bytes) catch {
-            std.sys.IoError { kind: .WouldBlock, .. } => return Transfer { count, status: .WouldBlock },
-            error => return Transfer { count, status: .Failed { error } },
+        let _ = std.sys.Net.send_to(p.fd, d.peer, bytes) catch {
+            std.sys.IoError { kind: .WouldBlock, .. } => return Transfer { count, status: .WouldBlock, lost, why },
+            error => {
+                lost += 1
+                why = .Some(error)
+                0u64
+            }
         }
-        if sent != d.len { return Transfer { count, status: .ShortWrite } }
     }
-    Transfer { count: n, status: .More }
+    Transfer { count: n, status: .More, lost, why }
 }
 
 pub fn Port.receive_client(mut p: Port, mut c: bquic.Connection) -> Transfer needs { std.sys.Net, std.sys.Clock } {

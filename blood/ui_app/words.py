@@ -27,6 +27,8 @@ for f in [*here.glob("*.blood"), *here.glob("core/*.blood"), *here.glob("screens
         m = re.search(r'say_button\(s, mut v, "[^"]*", (.*?), \.(?:Primary|Quiet|Word|Link|Danger|Secondary)', line)
         if m: found += re.findall(STR, m[1])
         for t in found: used.setdefault(t, f"{f.relative_to(here)}:{n}")
+# The colours of a vault, looked up by their number.
+for t in re.findall(STR, re.search(r"fn vault_name\(.*?\n\}", (here / "screens/orbit_art.blood").read_text(), re.S)[0]): used.setdefault(t, "screens/orbit_art.blood")
 # What another system says instead (core/os.blood).
 seam = here / "core/os.blood"
 for n, line in enumerate(seam.read_text().splitlines(), 1):

@@ -5,10 +5,18 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#define ALL(X) X(dns) X(bonjour) X(derp) X(node) X(disco) X(wireguard) X(tcp) X(tcaddr) X(relaymap) X(fetch) X(cert) X(tls) X(frames) X(hello) X(proxy) X(dbus) X(relayurl) X(irohrelay) X(quicframes) X(quicpackets) X(quic)
+#define ALL(X) X(dns) X(bonjour) X(derp) X(node) X(disco) X(wireguard) X(tcp) X(tcaddr) X(relaymap) X(fetch) X(cert) X(tls) X(frames) X(hello) X(proxy) X(dbus) X(relayurl) X(irohaddress) X(irohrelay) X(quicframes) X(quicpackets) X(quic)
 #ifdef APP
 #undef ALL
-#define ALL(X) X(browser) X(places) X(slottext) X(message) X(backupid) X(scanned) X(notetext)
+#define ALL(X) X(browser) X(places) X(slottext) X(message) X(backupid) X(scanned) X(notetext) X(wrist) X(helper) X(pieces)
+#endif
+#ifdef APP
+/* The vault they share is made once, for its keys take their time. */
+int32_t fz_wrist_made(uint8_t *, size_t); int32_t fz_wrist_run(const uint8_t *, size_t, const uint8_t *, size_t); int32_t fz_helper_run(const uint8_t *, size_t, const uint8_t *, size_t);
+static uint8_t made[48 + 2 * 2017]; static int is_made;
+static void make(void) { if (!is_made) { if (fz_wrist_made(made, sizeof made) != 1) { fprintf(stderr, "no vault: %.100s\n", (char *)made); exit(2); } is_made = 1; } }
+int32_t fz_wrist(const uint8_t *d, size_t n) { make(); return fz_wrist_run(d, n, made, sizeof made); }
+int32_t fz_helper(const uint8_t *d, size_t n) { make(); return fz_helper_run(d, n, made, sizeof made); }
 #endif
 #define DECLARE(n) int32_t fz_##n(const uint8_t *, size_t);
 ALL(DECLARE)

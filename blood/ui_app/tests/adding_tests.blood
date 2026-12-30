@@ -554,3 +554,39 @@ test "backup first: only join the matching vault and wait for approval before re
         }
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
+
+test "a record part that does not go in: an ordinary Add device leaves it out, one that restores a backup stops" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for strict in [false, true] {
+            let wire = files()
+            defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+            let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+            vault_of(mut a, mut b, mut c, 2, wire)
+            save(mut a, "amber.example", T0 + 5)?
+            lock(mut b, wire)
+            a.w.send(.Settings)
+            assert a.w.press("Devices and activity") == "" && a.w.press("Add device") == ""
+            a.turn(wire)
+            b.scan(a.w.s.shown_code(), wire)
+            for _ in 0..3 { a.turn(wire); b.turn(wire) }
+            // As a host that restores: what it tells the new device is all that this is about.
+            a.w.s.sharing.adding.recovering = strict
+            c.scan(a.w.s.shown_code(), wire)
+            let spoilt = false
+            for _ in 0..16 {
+                a.turn(wire)
+                b.turn(wire)
+                // All records are here, and what follows them is not: one more, which is none.
+                let n = c.w.s.sharing.adding.parts.len()
+                if !spoilt && n > 0 && c.w.s.sharing.adding.received == .Some((n, n)) { c.w.s.sharing.adding.parts.push([1, 2, 3]); spoilt = true }
+                c.turn(wire)
+            }
+            assert spoilt
+            if strict { assert c.kind() == "failed" && !c.w.s.has_main }
+            else { assert c.kind() == "unlocked" && c.w.s.open.contents.entries.len() == 1 }
+            a.end()
+            b.end()
+            c.end()
+        }
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}

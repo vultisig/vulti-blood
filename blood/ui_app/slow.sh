@@ -44,7 +44,7 @@ end=$?
 [ $end -le 1 ] || exit $end
 # On a release program with its symbols. Whether the disk tells a session of the vault from one of its decoy, with one device and with two (some five
 # minutes); the walks; and whether a secret stays in memory after any of their steps, on the stack too (ui_secure/app/steps.py, two
-# minutes); and a disk that never comes back (never.py, one).
+# minutes); a disk that never comes back (never.py, one); and whether a file of the vault or of its decoy says which it is (files_tell.py).
 rm -rf "$ws.eye" "$ws.eye.devices" "$ws.eye.walk"
 look() { # what it is called, then the command: its last line, or all of it when it fails
     said=$1; shift
@@ -52,7 +52,9 @@ look() { # what it is called, then the command: its last line, or all of it when
 }
 if look "the program" blood build app.main --release --symbols -o "$ws.eye"; then
     if look "devices.sh" "$here/devices.sh" "$ws.eye" "$ws.eye.devices"; then look "onlooker.py" python3 "$here/../ui_secure/app/onlooker.py" "$ws.eye" "$ws.eye.devices" || :; fi
-    if look "walk.sh" "$here/walk.sh" "$ws.eye" "$ws.eye.walk"; then look "steps.py" python3 "$here/../ui_secure/app/steps.py" "$ws.eye" "$ws.eye.walk" || :; look "never.py" python3 "$here/never.py" "$ws.eye" "$ws.eye.walk" || :; fi
+    # Nothing of a test in a release build of the same app, and the check that says so can still fail (release/gate.sh; some four minutes).
+    look "release gate" sh "$here/../../release/gate.sh" "$ws.eye" "$ws.eye.release" || :
+    if look "walk.sh" "$here/walk.sh" "$ws.eye" "$ws.eye.walk"; then look "steps.py" python3 "$here/../ui_secure/app/steps.py" "$ws.eye" "$ws.eye.walk" || :; look "never.py" python3 "$here/never.py" "$ws.eye" "$ws.eye.walk" || :; look "files_tell.py" python3 "$here/../ui_secure/app/files_tell.py" "$ws.eye" "$ws.eye.walk" || :; fi
 fi
 rm -rf "$ws.eye" "$ws.eye.devices" "$ws.eye.walk"
 exit $end
