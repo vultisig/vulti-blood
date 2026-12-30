@@ -362,7 +362,7 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
             // Merely tabbing through an empty field must not remove the
             // following controls. A click, Cmd-F or typing starts the task.
             let clicked = c.tap_origin().is_some()
-            if at == .Some(app.SEARCH) {
+            if at == .Some(app.PLAIN + app.SEARCH) {
                 s.items.typing = .None
                 if clicked { s.finding = true }
             } else if at == .Some(app.PLAIN + app.GET) && !clicked {

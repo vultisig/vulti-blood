@@ -18,7 +18,10 @@ The Edge numbers and the locked Chromium ones are of the branch before its last 
 
 - **Edge and Firefox had not run before.** Edge: `packages.microsoft.com`, 159.0.4402.72, SHA-256 of the .deb `1cb6ff43d6bb9cb388353a1bc905a04c758bcb22a82aae6e7f1cef5ed8e159ea`. Firefox: `archive.mozilla.org`,
   `firefox-162.0.2.tar.xz`, SHA-256 `3d49013a713e8b3d17782bfc691fc1990f8a29b95c6548b6916b9c7a15106a31`. In Firefox the frames of a page shared one process, for the test's sake; for a person they do not.
-- **Open:** in Firefox a login typed by hand was twice not offered to be saved, on a busy machine (`s019`, once `s001`). The cause is not known.
+- **`s019` explained:** the login typed by hand was kept each time; the check looked at the popup a tenth of a second after it opened, before Firefox had drawn the offer. With a second: 48 of 48,
+  where 5 of 48 had missed it.
+- **Brave on a Mac** (the Mac session's run): `s050`, `s053`, `s062`, `s075` signed in and were counted as failed by a rule of the check that is mended since. The 16 sites of agents and sign-ups were not
+  judged at all in the mode that was used, and counted as failed: the same mode fails the same 16 on Linux, and with the messages 29 of 29 pass there. `s167` failed once, at a load of 122, and passed in the other run.
 - **Found and mended:** no browser was told of the app until somebody pressed a button in Settings (since `fcccac0e`); on Linux none was told at all, and the extension was not installed;
   a panel that died could keep the two vaults from ever changing places.
 - **New, as 26.9 has it:** which vault a row is of, and the other one brought forward from the popup; AutoFill holds the vault in front, wears its colour and has 26.9's words;

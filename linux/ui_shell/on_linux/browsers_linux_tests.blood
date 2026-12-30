@@ -36,6 +36,12 @@ test "each browser that is here learns which helper may answer, and none that is
             std.sys.Fs.make_dir_all("$config/$dir")?
             assert has(which, home, config)
         }
+        // A link to a browser's folder is none.
+        std.sys.Fs.remove_tree("$config/chromium")?
+        std.sys.Fs.symlink("$config/google-chrome", "$config/chromium")?
+        assert !has("org.chromium.Chromium", home, config) && register(from, helper, home, config) == 3
+        std.sys.Fs.remove("$config/chromium")?
+        std.sys.Fs.make_dir_all("$config/chromium")?
         assert has("com.google.Chrome", home, config) && !has("com.vivaldi.Vivaldi", home, config) && !has("", home, config)
         assert register(from, helper, home, config) == 4
     }

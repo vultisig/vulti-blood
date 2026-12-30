@@ -374,6 +374,7 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
         .DecoyRetired { on } => if s.open.there() { if s.open.decoy_retired(on, s.now)? is .Some(e) { s.change_one(move e, .Decoy) } }
         .Delete { id } => { let key = app.system.ssh_here(s, id); delete_entry(mut s, id, .Gone { key }) }
         .DeleteVault => {
+            let mark = app.brought.mark()
             // Both slots' files go and filler takes their places (`VaultStore.delete`).
             let all = s.open.stored.decoy
             if !all { for b in s.open.contents.blobs { app.blobs.remove(b) } }
@@ -392,7 +393,7 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             }
             let main = went is .Ok(true)
             s.close()
-            if main { app.quick.erase(); s.ask(.App, .ListClear, .System { wanted: .Nothing }) }
+            if main { app.quick.erase(); app.system.forget_list(s, mark); s.ask(.App, .ListClear, .System { wanted: .Nothing }) }
             s.has_main = app.stored.has_main()
             s.main_one = app.stored.main_one_device()
             s.rest()

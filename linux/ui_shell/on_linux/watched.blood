@@ -102,7 +102,7 @@ fn watched(bell: Option<ui_shell.bell.Bell>, folder: str, live_web: bool = false
         let ended = std.sync.Shared.new_mutex<bool>(true)
         if try { std.sys.Fs.exists("$programs/vulti-native-host")? } catch { _ => false } {
             std.sync.Shared.with_mutex<bool, ()>(ended, |mut e: bool| { e = false })
-            match move std.sys.Thread.spawn(app.doors_linux.Post { browsers: app.doors_linux.Browsers { from: "${at.res}/extension", helper: "$programs/vulti-native-host", home: at.home.clone(), config: app.browsers_linux.config_home(at.home) }, d: d.share(), places: app.doors_linux.places(sockets, programs), ended: ended.share() }, std.sys.Thread.Options { name: .Some("vulti-doors") }, { move p => app.doors_linux.run(move p) }) {
+            match move std.sys.Thread.spawn(app.doors_linux.Post { d: d.share(), places: app.doors_linux.places(sockets, programs), ended: ended.share() }, std.sys.Thread.Options { name: .Some("vulti-doors") }, { move p => app.doors_linux.run(move p) }) {
                 .Ok(t) => app.host_linux.on_its_own(move t)
                 .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; let app.doors_linux.Post { d, ended, .. } = move arg; std.sync.Shared.with_mutex<bool, ()>(ended, |mut e: bool| { e = true }); app.doors_linux.let_go(move d, move ended) }
             }

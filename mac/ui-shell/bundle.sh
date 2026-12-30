@@ -10,7 +10,7 @@
 #     --version V --build N   26.6 and 1
 #     --helper FILE        a program for Contents/MacOS (vulti-mcp, vulti-native-host); may be given again
 #     --words FOLDER       i18n/words, packed into Resources/words.pack (blood/i18n/pack.py), with en.json as it is; --core FILE is taken and not copied: nothing reads it
-#     --extension FOLDER   the browser extension of vultisig/vulti: the copy gets the experiment's own key, name and host
+#     --extension FOLDER   the browser extension, blood/ext/browser: the copy gets the experiment's own key, name and host
 #     --icon FILE.icns
 #     --library FILE       a library of the bundle's own, for Contents/Frameworks: the app and AutoFill in one (mac/ext/one); again
 #     --plugin X.appex     a finished extension for Contents/PlugIns, signed already with its own entitlements; again
@@ -143,7 +143,7 @@ cat > "$c/Info.plist" <<P
     <key>CFBundleVersion</key><string>$build</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
     <key>LSMinimumSystemVersion</key><string>15.0</string>
-    <key>NSBonjourServices</key><array><string>_vultiblood._tcp</string><string>_vbuitest._tcp</string></array>
+    <key>NSBonjourServices</key><array><string>_vulti._tcp</string><string>_vbuitest._tcp</string></array>
     <key>NSCameraUsageDescription</key><string>Scan a pairing code or take a photo to add to Files.</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSLocalNetworkUsageDescription</key><string>Vulti Blood talks to your phones on this network.</string>

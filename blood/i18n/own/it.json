@@ -52,5 +52,7 @@
   "Vault unavailable. Check storage and try again.": "Cassaforte non disponibile. Controlla lo spazio di archiviazione e riprova.",
   "Violet": "Viola",
   "Waiting for this device's disk to finish saving…": "In attesa che il disco di questo dispositivo finisca di salvare…",
-  "Waiting for your third device": "In attesa del tuo terzo dispositivo"
+  "Waiting for your third device": "In attesa del tuo terzo dispositivo",
+  "You sign in to {0} with Face ID, no password.": "Accedi a {0} con Face ID, senza password.",
+  "You sign in to {0} with Touch ID, no password.": "Accedi a {0} con Touch ID, senza password."
 }

@@ -1,0 +1,19 @@
+namespace app.get_back_tests
+
+test "Android's Back empties what is typed in Get, and a computer's Esc leaves it" {
+    for os in [app.os.Os.Android, .Mac, .Linux] {
+        let s = app.App.new(app.words.Words.english())
+        s.words.os = os
+        s.screen = .Locked
+        s.has_main = true
+        s.main_one = true
+        s.fields[app.GET].set("amber.example")
+        s.items.typing = .Some(app.PLAIN + app.GET)
+        let w = app.walk.Walk.new(move s, "")
+        w.resize(400.0, 800.0)
+        w.scene.input_with(mut w.s, .Key { key: .Escape }, app.draw, app.walk.on)
+        w.draw()
+        assert w.s.fields[app.GET].value.is_empty() == (os == .Android)
+        assert w.s.using_get() == (os != .Android)
+    }
+}

@@ -3,3 +3,7 @@ target/
 .blood/
 # crypto-seam/build.sh, off macOS
 blood/*/crypto/*.so
+
+# Python
+__pycache__/
+*.pyc

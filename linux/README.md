@@ -21,8 +21,9 @@ export BLOOD_STD_STORE=<std>
 sh linux/ui_shell/build.sh <out>
 # 3. The symbols' font (fonttools 4.61.1, skia-pathops 0.9.0), beside words/ and version in a folder RES.
 python3 linux/ui_shell/symbols.py android/ui_shell/res/drawable RES/symbols.otf
-# 4. The packages. EXTENSION: the folder extension/ of the released app; it goes in under the experiment's own name and id.
-EXTENSION=<extension> sh linux/pkg/build.sh <out>/vulti-blood <out>/helpers RES /usr/local/lib/libwgpu_native.so <packages>
+# 4. The browser extension under this app's own name and id, beside the rest in RES; then the packages.
+python3 mac/ui-shell/extension/own.py make RES/extension
+sh linux/pkg/build.sh <out>/vulti-blood <out>/helpers RES /usr/local/lib/libwgpu_native.so <packages>
 ```
 
 The version is `release/version`'s. For arm64, from this machine (`arm64.sh` names what it needs; the library is the one of its archive, `release/pins`):
@@ -30,7 +31,7 @@ The version is `release/version`'s. For arm64, from this machine (`arm64.sh` nam
 ```
 sh linux/pkg/arm64.sh <a64> <wgpu-native for aarch64, unpacked>
 BLOOD_CC=<a64>/cc ARCH=arm64 sh linux/ui_shell/build.sh <out>
-SYSROOT=<a64>/sys ARCH=arm64 EXTENSION=<extension> sh linux/pkg/build.sh <out>/vulti-blood <out>/helpers RES <wgpu>/lib/libwgpu_native.so <packages>
+SYSROOT=<a64>/sys ARCH=arm64 sh linux/pkg/build.sh <out>/vulti-blood <out>/helpers RES <wgpu>/lib/libwgpu_native.so <packages>
 ```
 
 Built so on 30 December 2026 with Blood 0.0.25 (`f81cf33e`) and the toolkit `dddb5f9b` (`vulti/review-linux-0.0.25`). `workspace.sh` picks an older toolkit when `UI_REV` is not set.

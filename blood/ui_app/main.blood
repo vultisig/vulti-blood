@@ -205,6 +205,7 @@ fn window_in(mut r: ui.app.Runner<Win, Msg>, bell: Option<ui_shell.bell.Bell>, f
         s.arrive(route.transition)
         route.transition = VaultTransition {}
     }
+    s.route.came = std.mem.replace(mut route.came, false)
     if route.failed { s.error = s.t("Could not switch vaults. Check the backup and try again."); route.failed = false }
     if !route.next.file.is_empty() {
         s.incoming = std.mem.replace(mut route.next, IncomingBackup {})

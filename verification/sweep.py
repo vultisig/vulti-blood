@@ -28,11 +28,13 @@ def run():
             stub=folder/'crypto/libvulti_crypto.tbd'
             if stub.exists():
                 lib=P(os.environ.get('VULTI_CRYPTO_DIR',src.parent/'target/crypto')).resolve()
-                if not (lib/'libvulti_crypto.dylib').exists():
-                    print(json.dumps({p:dict(sha256=fingerprint(src/p),check=[None,'missing crypto library'],test=[1,'not run'])}),flush=True)
-                    results[p]={'check':[1]}
-                    continue
-                stub.write_text(stub.read_text().replace('@loader_path/../crypto',str(lib)))
+                # Off macOS crypto-seam/build.sh puts the library itself beside the stub.
+                if not (folder/'crypto/libvulti_crypto.so').exists():
+                    if not (lib/'libvulti_crypto.dylib').exists():
+                        print(json.dumps({p:dict(sha256=fingerprint(src/p),check=[None,'missing crypto library'],test=[1,'not run'])}),flush=True)
+                        results[p]={'check':[1]}
+                        continue
+                    stub.write_text(stub.read_text().replace('@loader_path/../crypto',str(lib)))
             check=command(['blood','check'],folder)
             tests=command(['blood','test','--timeout','120'],folder) if check[0]==0 else [None,'check failed']
             results[p]=dict(sha256=fingerprint(src/p),check=check,test=tests)

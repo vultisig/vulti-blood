@@ -13,7 +13,7 @@ const CHROMIUM: [(str, str, str); 4] = [
 const FIREFOX: str = "org.mozilla.firefox"
 
 /// A folder itself: not a link to one.
-fn is_dir(path: str) -> bool needs { std.sys.Fs } { try { std.sys.Fs.stat(path)?.kind == .Dir } catch { _ => false } }
+fn is_dir(path: str) -> bool needs { std.sys.Fs } { try { std.sys.Fs.lstat(path)?.kind == .Dir } catch { _ => false } }
 
 /// Firefox reads ~/.mozilla alone, wherever its profiles are. Where that folder is missing it is not made: Firefox would take it for its old place, and start
 /// with a new, empty profile.
@@ -61,7 +61,7 @@ pub fn register(from: str, helper: str, home: str, config: str) -> u64 needs { s
             if is_dir("$config/$dir") && put("$config/$dir/NativeMessagingHosts", file, app.extension.host_file(helper, id, false), 0o644) { n += 1 }
             let theirs = "$home/.var/app/$flatpak"
             if !is_dir("$theirs/config/$dir") { continue }
-            let (folder, name) = ("$theirs/data/vulti-blood", "vulti-native-host")
+            let (folder, name) = ("$theirs/data/${app.host_linux.ENTRY}", "vulti-native-host")
             if put(folder, name, std.bytes.of_str(wrapper(helper)), 0o700) && put("$theirs/config/$dir/NativeMessagingHosts", file, app.extension.host_file("$folder/$name", id, false), 0o644) { n += 1 }
         }
     }

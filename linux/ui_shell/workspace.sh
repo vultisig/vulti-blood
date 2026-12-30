@@ -95,6 +95,7 @@ open(p, "w").write(t)
 P
 # The opt-in HTTP client comes from the same fork revision as the toolkit.
 if [ "${VB_LINUX_TPM:-0}" = 1 ]; then
+    [ "${VB_KIND:-test}" != release ] || { echo "VB_LINUX_TPM=1 is for a test build: nobody has read those keys yet (reports/linux/tpm.md)" >&2; exit 1; }
     grep -q '^pub const TPM: bool = false$' "$to/app/core/keys_linux.blood" || { echo "keys_linux.blood is not as expected" >&2; exit 1; }
     sed -i 's/^pub const TPM: bool = false$/pub const TPM: bool = true/' "$to/app/core/keys_linux.blood"
 fi

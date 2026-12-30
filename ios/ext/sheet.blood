@@ -276,7 +276,6 @@ pub fn sheet_panel(s: Sheet, now: u64) -> Vec<Part> {
                 out.push(Part { shape: .Text, text: w.t("Tap the site to change it."), tone: .Soft, size: .Caption })
                 out.push(Part { shape: .Button, text: w.t("Get"), sign: "key", what: GET, off })
                 out.push(Part { shape: .Button, text: w.t("New login"), sign: "plus", what: ADD, off })
-                out.push(Part { shape: .Text, text: w.t("Get finds the login saved for this site. New login saves one for it; it joins the vault at its next unlock."), tone: .Soft, size: .Caption })
             }
             out.push(Part { shape: .Foot, text: w.t("Cancel"), what: CANCEL })
         }

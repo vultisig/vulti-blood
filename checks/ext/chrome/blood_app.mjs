@@ -12,7 +12,7 @@ import { CARD, TOTP_SECRET } from "../sites/catalog.mjs";
 
 const BUILT = process.env.VB_BUILT, HOST = process.env.VB_HOST, ID = process.env.VB_ID;
 const LOCKED = process.env.VB_LOCKED === "1";
-const folders = new Map();
+const folders = new Map(), apps = new Map();
 
 /** In place of what sites.mjs changes in background.js: the browser's own word of which program answers. */
 export function installHost(profile, port) {
@@ -24,6 +24,16 @@ export function installHost(profile, port) {
   const breaks = process.env.VB_BREAK || "";
   if (breaks === "helper") { fs.cpSync(`${folder}/bin`, `${folder}/other`, { recursive: true }); fs.writeFileSync(run, fs.readFileSync(run, "utf8").replaceAll("/bin/vulti-native-host", "/other/vulti-native-host")); }
   fs.writeFileSync(path.join(dir, `${HOST}.json`), JSON.stringify({ name: HOST, description: "Vulti", path: run, type: "stdio", allowed_origins: [`chrome-extension://${breaks === "origin" ? ID.replace(/^./, "p") : ID}/`] }));
+}
+
+/** The same for Firefox: the app itself makes the add-on and the host's file, and this puts that file where Firefox looks. The add-on's folder. */
+export async function firefoxAddon(ext, dir, port) {
+  const folder = folders.get(port), run = path.join(folder, "host.sh"), to = path.join(dir, "made"), hosts = path.join(dir, "home/.mozilla/native-messaging-hosts");
+  fs.writeFileSync(run, `#!/bin/sh\nVULTI_BROWSER_SOCKET='${folder}/browser.sock' exec '${BUILT}/recorder' '${folder}/rec.sock' '${folder}/bin/vulti-native-host' "$@"\n`, { mode: 0o755 });
+  if (await apps.get(port).app.ask({ do: "addon", from: ext, to, helper: run }) !== "done") throw new Error("the Blood app did not make the add-on");
+  fs.mkdirSync(hosts, { recursive: true });
+  fs.copyFileSync(path.join(to, `${HOST}.json`), path.join(hosts, `${HOST}.json`));
+  return path.join(to, "Vulti Extension (Firefox)");
 }
 
 /** A program that answers each line with one. */
@@ -70,6 +80,12 @@ export class FakeApp {
       if (await this.app.ask(w) !== "done") throw new Error("the Blood app did not make the vault");
       this.synced = t;
     }));
+  }
+  /** A device with two vaults, for two.mjs. */
+  async twins(first, second) {
+    const l = (x) => ({ secret: "", digits: "6", recent: false, alone: true, ...x });
+    this.reset(first); this.synced = "twins"; this.wanted = () => "twins"; this.synced = JSON.stringify("twins");
+    if (await this.app.ask({ do: "vault", locked: true, card: null, logins: first.map(l), second: second.map(l) }) !== "done") throw new Error("the Blood app did not make the two");
   }
   async vaultHas(what, m) { return this.away || (this.locked ?? LOCKED) ? true : (await this.app.ask({ do: what, ...m })) === "yes"; }
 
@@ -173,7 +189,7 @@ export class FakeApp {
     });
     await new Promise((r) => this.server.listen(`${this.folder}/rec.sock`, r));
     const port = folders.size + 1;
-    folders.set(port, this.folder);
+    folders.set(port, this.folder); apps.set(port, this);
     return port;
   }
   close() {

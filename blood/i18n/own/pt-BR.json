@@ -52,5 +52,7 @@
   "Vault unavailable. Check storage and try again.": "Cofre indisponível. Verifique o armazenamento e tente de novo.",
   "Violet": "Violeta",
   "Waiting for this device's disk to finish saving…": "Aguardando o disco deste dispositivo terminar de salvar…",
-  "Waiting for your third device": "Aguardando seu terceiro dispositivo"
+  "Waiting for your third device": "Aguardando seu terceiro dispositivo",
+  "You sign in to {0} with Face ID, no password.": "Você entra em {0} com o Face ID, sem senha.",
+  "You sign in to {0} with Touch ID, no password.": "Você entra em {0} com o Touch ID, sem senha."
 }

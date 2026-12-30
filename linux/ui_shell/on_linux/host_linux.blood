@@ -92,7 +92,14 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.S
             .LookCopy { .. } => .No
             // Without the extension in the package there is nothing to add to a browser.
             .Has { app: which } => yes(has_extension(at.res) && app.browsers_linux.has(which, at.home, app.browsers_linux.config_home(at.home)))
-            .InstallExtension => yes(app.extension.install("${at.res}/extension", at.own) == .Some(true))
+            // At every start: the extension where a browser can load it, and to each browser that is here who may answer it. An app that is not installed (no
+            // helper beside it) tells no browser of itself. Yes: an older copy was replaced.
+            .InstallExtension => {
+                let helper = "${std.path.parent(try { std.os.self_path()? } catch { _ => "" }) ?? ""}/vulti-native-host"
+                if !has_extension(at.res) || !(try { std.sys.Fs.exists(helper)? } catch { _ => false }) { return .No }
+                let _ = app.browsers_linux.register("${at.res}/extension", helper, at.home, app.browsers_linux.config_home(at.home))
+                yes(app.extension.install("${at.res}/extension", at.own) == .Some(true))
+            }
             // Firefox opens its page by its address. The others take no such address from outside, and the steps name it (app.system `steps`).
             .SiteIn { url, app: which } => yes(which == app.browsers_linux.FIREFOX && Opener.firefox(std.bytes.of_str(url)) == 1)
             .Exchange | .CameraSettings | .SafariSettings { .. } | .Phone { .. } | .PhonePhoto | .OpenAtLogin { .. } | .CameraView { .. } => .No

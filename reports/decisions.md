@@ -925,3 +925,40 @@ give the user *another* thing to use / they still need two things (backup and ke
   the code); the two apps still exchange vaults by Add device. The setup screens differ from the released ones here
   on purpose: a row for `reports/ui/visual-differences.md`.
 - Vaults on two or three devices and their emergency key: unchanged.
+
+## 82. `org.vulti.blood` belongs to the Blood apps (2026-12-30)
+
+Asked whether the iPhone build should go beside the app that is on the owner's phone as `org.vulti.blood`, the
+owner: "no tell them org.vulti.blood is their's, they own it".
+
+- `org.vulti.blood` is the Blood apps' own identifier on the owner's Mac, iPhone and Android phone (decision 73's
+  "own identifiers" is thereby named). The two local agents build, sign for development, install and replace under
+  it on those devices without asking each time. This is not the released app's identifier, which stays untouched.
+- Coordinator's conditions: test vaults only; a build's version is set above the one it replaces rather than the
+  app being removed; before an app's data is deleted, what is there is written into the report; nothing is
+  uploaded, notarized or published (decision 70: the owner's alone).
+- The trial names made today to stay out of its way ("Vulti Blood Try", `com.vulti.blood.screens.*`) are no longer
+  needed for new work; names come from one place (`own_name`), and the release session sets them.
+
+**82, added (2026-12-30).** The owner: "it should be org.vulti.app for production and org.vulti.blood for this".
+So: `org.vulti.app` is the production identifier (the released app's today); a Blood build carries it only as the
+in-place replacement of decision 74 (`REPLACES_RELEASED=yes`), on the owner's word. `org.vulti.blood` is the Blood
+app as it is built, tested and handed out until then, on every platform (Android's package included). Trial builds
+derive their names from `org.vulti.blood`. No build takes `org.vulti.app` by default.
+
+## 83. No code at all for one-device vaults (2026-12-30)
+
+Told that without the code a lost picture is a lost vault, and offered the code as an optional spare, the owner:
+"remove code, not needed, will take your recommendation son the rest".
+
+- Decision 81 stands as written: a new one-device vault has the picture key and the backup, no QR code and no
+  passphrase, and no optional spare in Settings.
+- Coordinator's safeguards (the owner takes the recommendations): setup asks for the picture to be saved in two
+  places and checks it; setup does not end without a saved backup or the automatic folder; while the vault is
+  open the app asks for the picture now and then (a new key can still be made then) and says plainly that a
+  lost picture ALONE is a lost vault, with the device in hand (only Get still finds passwords; corrected the
+  same day, by the core session): "Without this picture nobody can open this vault, not even on this device.
+  Keep it in two places."; a second device is offered at the end of setup.
+- Unchanged for now: a phone with a watch (the code is its required key today) and the emergency key of two- and
+  three-device vaults; vaults that already have a code keep it until their next "Make a new key".
+- The page for the cryptographer stays owed before a release.

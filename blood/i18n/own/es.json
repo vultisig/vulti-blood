@@ -52,5 +52,7 @@
   "Vault unavailable. Check storage and try again.": "Bóveda no disponible. Comprueba el almacenamiento y vuelve a intentarlo.",
   "Violet": "Violeta",
   "Waiting for this device's disk to finish saving…": "Esperando a que el disco de este dispositivo termine de guardar…",
-  "Waiting for your third device": "Esperando a tu tercer dispositivo"
+  "Waiting for your third device": "Esperando a tu tercer dispositivo",
+  "You sign in to {0} with Face ID, no password.": "Inicias sesión en {0} con Face ID, sin contraseña.",
+  "You sign in to {0} with Touch ID, no password.": "Inicias sesión en {0} con Touch ID, sin contraseña."
 }

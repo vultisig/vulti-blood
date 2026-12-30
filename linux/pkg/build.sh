@@ -1,9 +1,8 @@
 #!/bin/sh
 # The Linux app as a .deb and a .rpm: the same tree in both.
 #   build.sh APP HELPERS RESOURCES WGPU OUT
-# APP: the program (linux/ui_shell). HELPERS: the folder of vulti-mcp and vulti-native-host (linux/ui_shell/helpers.sh). RESOURCES: words/, optional words.pack, symbols.otf, version.
+# APP: the program (linux/ui_shell). HELPERS: the folder of vulti-mcp and vulti-native-host (linux/ui_shell/helpers.sh). RESOURCES: words/, optional words.pack, symbols.otf, version, extension/ (mac/ui-shell/extension/own.py; its comments may be out: mac/ext/browser/slim.mjs).
 # WGPU: libwgpu_native.so, stripped here. Needs dpkg-dev, rpm, patchelf, fakeroot. An experiment for test vaults: names of its own, beside the released app.
-# EXTENSION, in the environment: the folder extension/ of the released app, which goes in as the experiment's own.
 # The staged font check needs fontTools, as does font generation.
 # Version and build number: release/version. The words "an experiment, for test vaults" stay until the owner says VULTI_REVIEWED=yes in a release build
 # (release/lib.sh). Every file in both packages has the commit's time, so that the same inputs give the same bytes. ARCH: amd64 (default: this machine's) or arm64, which
@@ -42,7 +41,10 @@ if [ -e "$res/words.pack" ] || [ -L "$res/words.pack" ]; then
     install -m 0644 "$res/words.pack" "$o/share/$name/words.pack"
 fi
 python3 -B "$here/../../blood/i18n/pack.py" --check "$o/share/$name"
-sh "$here/../../windows/pkg/extension.sh" "${EXTENSION:?the folder extension/ of the released app}" "$o/share/$name/extension"
+# The browser extension, which the app puts where the browsers can load it (../ui_shell/on_linux/browsers_linux.blood): what mac/ui-shell/extension/own.py made, and no other.
+test -f "$res/extension/manifest.json" || { echo "missing extension folder: python3 mac/ui-shell/extension/own.py make $res/extension" >&2; exit 1; }
+mkdir "$t/of"; cp -RL "$res/extension" "$t/of/BrowserExtension"; python3 -B "$here/../../mac/ui-shell/extension/own.py" check "$t/of"
+cp -R "$t/of/BrowserExtension" "$o/share/$name/extension"
 f=$here/files
 install -D -m 0644 "$f/$entry.desktop" "$r/usr/share/applications/$entry.desktop"
 if vb_reviewed; then
