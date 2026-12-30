@@ -36,6 +36,8 @@ if [ -n "${UI_TREE:-}" ]; then
         patch -s -d "$to/pkg/ui" -p1 < "$root/blood/ui_app/origin.patch"
     fi
 fi
+# A release has none of the switches of the toolkit's tests and measurements; build.sh looks for them in the program.
+if [ "${VB_KIND:-test}" = release ]; then sh "$to/pkg/ui/release.sh" set "$to/pkg/ui"; fi
 # What the shared files still lack, sent to those who own them; one that is there already is left out.
 apply() { # PATCH FOLDER STRIP
     if patch -s -f --dry-run -d "$2" "-p$3" < "$1" > /dev/null 2>&1; then patch -s -d "$2" "-p$3" < "$1"
