@@ -44,7 +44,8 @@ printf 'x com.vulti.host' > "$w/vulti-native-host"
 if bundle worse "$src" "$w/vulti-native-host" > "$w/said" 2>&1; then echo "a helper with the real host: NOT CAUGHT"; bad=1; else ok "a helper with the real host ends it, and no bundle is left" '[ ! -e "$w/worse/Vulti Blood.app" ]'; fi
 # An extension that names its host elsewhere is not copied half changed.
 cp -R "$src" "$w/moved"; sed 's/const NATIVE_HOST/let NATIVE_HOST/' "$src/background.js" > "$w/moved/background.js"
-if bundle moved-out "$w/moved" > "$w/said" 2>&1; then echo "an extension that changed: NOT CAUGHT"; bad=1; else echo "an extension that changed: caught"; fi
+bundle moved-out "$w/moved" > "$w/said" 2>&1; ok "of an extension that changed, ours is taken" 'diff -r "$app" "$w/moved-out/Vulti Blood.app"'
+if python3 -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import own; from pathlib import Path; own.SOURCE = Path(sys.argv[2]); own.make(sys.argv[2], sys.argv[3])' "$here" "$w/moved" "$w/o3" > "$w/said" 2>&1; then echo "ours, changed: NOT CAUGHT"; bad=1; else ok "ours, changed: caught" 'grep -q "does not name its host" "$w/said"'; fi
 # The released app's older folder, which scripts were given before: what comes out is ours all the same.
 cp -R "$src" "$w/old"; sed 's/"version": "[^"]*"/"version": "26.6"/' "$src/manifest.json" > "$w/old/manifest.json"; echo "// older" >> "$w/old/popup.js"
 bundle older "$w/old" > "$w/said" 2>&1; ok "another version is not taken" 'diff -r "$app" "$w/older/Vulti Blood.app"'
