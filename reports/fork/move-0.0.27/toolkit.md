@@ -4,7 +4,7 @@ Branch `vulti/ui-0.0.27` in vultisig/blood: the joined 0.0.25 toolkit (`vulti/ui
 `vulti/ui-ios-mac`, the Android reader's mend (48fbf072) and the Windows wipe mend (55f6d229) taken in, then upstream's tag
 v0.0.27 merged by way of the fork's `vulti/all-0.0.27`, 907a23072, then f26e8fb64 and abfcd1d60. No branch was replaced.
 
-**Head 2579547b5,** on the fork's abfcd1d60 (registers cleared on leaving a library, `std.mem.wiping`), with the secure session's codecs for a secret picture (`pkg/image/secret.blood`) and the Linux session's `image.decode_reduced` for pictures of up to 268 million points. The merge of upstream is 943b88c10; on it stand the Linux session's mend (any number of links at once, less motion
+**Head d8f45f359,** on the fork's abfcd1d60 (registers cleared on leaving a library, `std.mem.wiping`), with the secure session's codecs for a secret picture (`pkg/image/secret.blood`) and the Linux session's `image.decode_reduced` for pictures of up to 268 million points. The merge of upstream is 943b88c10; on it stand the Linux session's mend (any number of links at once, less motion
 where the processor draws), the Windows session's test of the drops, three more of Android's own role names, and the secrets session's change: the phone hosts log a trap's number, not its text,
 and Android's View host exits without a crash record; and the phones forget what was drawn, Android a secret as soon as it is hidden. The suite is green on Linux, frames are faster than on e83a66ea, no wipe is lost.
 It has not run on a Mac, on Windows or on a screen.
@@ -189,6 +189,29 @@ Checked: `pkg/ui/release_tests.blood` reads all hosts' sources and compiles the 
 the named file keeps its contents). Five hosts broken one at a time each turn it red. `ui-frames` built whole with `set` passes `check`;
 built without, it is refused. Linux's window host compiles both ways with the real headers, no warning. Mac and Windows: sources and
 stand-in headers only, no program built.
+
+## Android's images (30cb4254a): the other platforms are untouched
+
+All images of an Android window share 64 MiB (was 16), in one copy for both frame slots, and a released picture is wiped. The commit
+changes three files of `pkg/ui/android/host`. Everything outside `pkg/ui/android/` has the same `git ls-tree` hash before and after
+(8108c3ee755d5486a6f22f2808920c5661a204100586d3d5029b3bd65fc137f3), and no C of another host includes a file of Android's.
+
+`ui-frames`, `--release`, `BLOOD_CPU=generic`, each time with an empty cache at the same path. Without an SDK there is no program for
+Windows, Apple or wasm here, so for these it is the compiler's whole IR (SHA-256 over the SHA-256 of its files). Every line is the
+same at 2579547b5 and at d8f45f359:
+
+| Target | SHA-256 at both |
+|---|---|
+| linux-x64, the program | 97b39b09fb6e82111ef67751fb78f1f34c93c8722840c7d7067caa413f015868 |
+| linux-arm64, IR | d7aae2c45e293cd2af133db25b92c785baa97bded4d6ea870b82c1f769ad406d |
+| windows-x64, IR | a8209df0cf7068757512e79292bc1be8ebc7b3d3c7c944f18c2cee477ae74773 |
+| windows-arm64, IR | 3d53870290d18246c2bdf6c9c65f9842215c575246295f2c741bd603e99e0d16 |
+| macos-arm64, IR | 101b20eeca26943d9b671a96a7b2981f551fe81018c06d073770b891c4ccded9 |
+| ios-arm64, IR (an empty stand-in for the SDK) | 7aa99687b7288fa23bf2d94a7da917a8db17d6031ad9c8c3151aa986ea332b10 |
+| wasm32, IR | 22adea1668401b87ab10ccab9e154f04c1f75e3561ada6d411809e13dd2462a5 |
+
+Not measured: the frame after an image is added or released waits for the frame before it and copies all images again.
+`pkg/ui/android/README.md` still says 16 MiB; that waits for the next change of the branch.
 
 ## Not checked here
 
