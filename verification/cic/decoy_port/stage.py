@@ -88,19 +88,19 @@ if group=='selection':
         'if decoy == 0 && previous != opened { ret == 1 } else { ret == 0 }')
 elif group=='restore':
     sequence('EmergencyKey','enum RestoreOnNewDevice','static func prepare(', 'try restoreUnlock(', 'try r.unlocked.openBackup(', 'try log.apply(', 'try OneDeviceKeys.reshare(', 'try r.unlocked.reconcile(', 'if let d = contents.decoy, let v = try? Vault.fromBytes(bytes: d.vault)', 'decoy = v','decoy = try r.unlocked.createDecoy(', 'log.add(sealed:', 'deviceId: 1,','roster: [1:', 'static func commit(', 'try store.saveSetup(p.stored, decoy: p.decoy)')
-    sequence('renew','fn from_backup(', 'v.stored.device = 1', 'v.stored.roster = [(1,', 'vb_mac_restore_unlock(', 'let made = reshare(', 'let held = app.backup.log_of(', 'app.backup.merge(', 'vb_mac_unlocked_vault_reconcile(', 'if c.decoy is .Some(d)', 'vb_mac_vault_from_bytes(d.vault, mut out))?', 'else {','vb_mac_unlocked_vault_create_decoy(', 'app.session.decoy_record(', 'app.session.add(')
-    # 1 = create and record, 2 = decode existing record, 3 = abort
+    sequence('renew','fn from_backup(', 'v.stored.device = 1', 'v.stored.roster = [(1,', 'vb_mac_restore_unlock(', 'let made = reshare(', 'let held = app.backup.log_of(', 'app.backup.merge(', 'vb_mac_unlocked_vault_reconcile(', 'if c.decoy is .Some(d)', 'v.decoy = try { app.call.made(|mut out| mac.opening.vb_mac_vault_from_bytes(d.vault, mut out))? } catch { app.call.Fault { .. } => 0 }', 'if v.decoy == 0 {','vb_mac_unlocked_vault_create_decoy(', 'app.session.decoy_record(', 'app.session.add(')
+    # 1 = create and record, 2 = decode existing record. A record that does not decode counts as
+    # none on both sides since the picture-alone change: Blood no longer stops there (it did, code 3).
     pair('prepare','present valid',
         '''if present != 0 && valid != 0 { return 2 }
     1''',
         '''if present != 0 {
-        if valid == 0 { return 3 }
-        return 2
+        if valid != 0 { return 2 }
     }
     1''',
         'if present != 0 && valid != 0 { ret == 2 } else { ret == 1 }',
-        'if present == 0 { ret == 1 } else if valid == 0 { ret == 3 } else { ret == 2 }',
-        'if present != 0 && valid == 0 { !ret } else { ret }')
+        'if present != 0 && valid != 0 { ret == 2 } else { ret == 1 }',
+        'ret')
     sequence('Storage','func newDecoy(', 'log: VaultLog()', 'isDecoy: true', 'func saveSetup(', 'try save(v)', 'let d = newDecoy(of: v, vault: decoy)', 'try save(d)')
     sequence('keys','fn Alone.commit(', 'let d = app.stored.decoy_of(a.stored, a.decoy)?', 'a.stored.saved_with(.Some(d.sealed()?))?', 'a.stored.set_main()?')
     sequence('stored','fn decoy_of(', 'let held = load(real.decoy_slot, real.name)?','if move held is .Some(h)', 'if blob_of_vault(d.vault)? == blob_of_vault(v)?','d.decoy = true','return d','let d = Stored.empty()', 'd.slot = real.decoy_slot','vb_mac_vault_log_new(', 'd.decoy = true')

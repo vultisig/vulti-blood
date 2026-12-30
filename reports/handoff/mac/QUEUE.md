@@ -1331,6 +1331,13 @@ trial app "Vulti Blood Try" takes its names from `VB_TRIAL=try python3 release/n
 (`mac/ui-shell/own-name.sh` does, with `VB_TRIAL=try` set), not from a literal; `names.py --check WORKSPACE` after
 assembling. The names are the same three as in chrome-try.md, so nothing installed changes.
 
+**137. main is green: d8705d51 (2026-12-30 21:21 UTC), with the picture alone.** On Linux x86-64: fast 838/838,
+slow 17/17, onlooker 0 of 8,172, release gate 0 of 40, walk 520/0, steps 114/0. New in it (decisions 80, 81, 83): a
+new vault on one device has a backup and a picture key, NO code and NO passphrase; the page says "Without this
+picture nobody can open this vault, not even on this device. Keep it in two places." Vaults with a code from
+before still open. Mac compiled to IR only, never linked or run: your build of d8705d51 and a walk of "new vault,
+picture saved, backup, new device from backup + picture" is the first on Apple. Say what you see.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault

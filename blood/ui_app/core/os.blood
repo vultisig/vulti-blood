@@ -46,7 +46,7 @@ pub const ROWS: [(str, [str; 4]); 43] = [
     ("SSH agent is on. To open Vulti at login, check Login Items in System Settings.", [NONE, NONE, NONE, NONE])
     ("SSH agent is off. Check Login Items in System Settings to stop Vulti opening at login.", [NONE, NONE, NONE, NONE])
     // Phone setup choices and the picture picker.
-    ("This computer, a picture key and a QR code", ["This device, a picture key and a QR code", "This device, a picture key and a QR code", SAME, SAME])
+    ("This computer and a picture key", ["This device and a picture key", "This device and a picture key", SAME, SAME])
     ("This computer, a phone and an emergency key", ["Two devices and an emergency key", "Two devices and an emergency key", SAME, SAME])
     ("This computer and two phones", ["This phone, a computer and another phone", "This phone, a computer and another phone", SAME, SAME])
     ("Choose the picture key you saved, or drop it here", ["Choose the picture key you saved", "Choose the picture key you saved", SAME, SAME])

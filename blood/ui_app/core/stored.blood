@@ -24,6 +24,8 @@ pub struct Stored {
     key_unchecked: Option<u32> = .None
     spare_unchecked: Option<u32> = .None
     recent: std.Map<str, u64>
+    /// Found when it was opened: it has no code, and what its backups need is gone from the slot (core/alone_key.blood).
+    boxes_lost: bool = false
     /// Fields of the slot this app does not read: name and JSON.
     others: Vec<(str, str)> = []
     /// What the slot's file is, as this object read or wrote it last. None: not known, or it has a later key change's share.
@@ -267,7 +269,7 @@ fn load_from(slot: u64, blob: [u8], name: str, log: bool) -> Stored fails { app.
         let it = r.members()
         while it.next(r) is .Some(m) { if m.name.own() is .Some(id) { if m.value.as_u64() is .Some(at) { s.recent.insert(id, at) } } }
     }
-    for k in ["addrs", "tcs", "tcs_at", "backup", "prev"] {
+    for k in ["addrs", "tcs", "tcs_at", "backup", "alone", "prev"] {
         if d.root().get(k) is .Some(v) { s.others.push((k.clone(), std.text.from_utf8_slice(v.raw()) ?? "null")) }
     }
     s.slot = slot
@@ -513,7 +515,7 @@ pub fn main_one_device() -> bool needs { app.device.Disk } {
 }
 
 pub fn Stored.set_main(s: Stored) needs { app.device.Disk } fails { app.call.Fault } {
-    // Before anything asks which of the two was opened.
+    // Before anything asks which of the two was opened. In a decoy too: the file still there after an unlock would tell it.
     if app.device.Disk.read(app.places.UNOPENED).is_some() { app.device.Disk.remove(app.places.UNOPENED) }
     if s.decoy { return }
     let blob = blob_of_vault(s.vault)?
@@ -556,6 +558,7 @@ pub fn decoy_of(real: Stored, v: u64) -> Stored needs { app.device.Disk } fails 
     defer share.zeroize()
     d.share = app.call.made(|mut out| mac.key.vb_mac_key_share_from_bytes(share, mut out))?
     d.log = app.call.made(|mut out| mac.log.vb_mac_vault_log_new(mut out))?
+    d.put_other(ALONE, other_field(real.others, ALONE))
     d.decoy = true
     d
 }
