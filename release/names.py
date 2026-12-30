@@ -39,7 +39,7 @@ want = {"TEAM": team, "NAME": name, "ID": ident, "SHARED": f"{ident}.shared", "S
 p = app / "core/own_name.blood"; t = p.read_text()
 for k, v in want.items():
     t, n = re.subn(rf'(?m)^pub const {k}: str = ".*"$', f'pub const {k}: str = "{v}"', t)
-    if n != 1 and not k.startswith("PHONE_"): sys.exit(f"release: own_name.blood has {n} lines for {k}")
+    if n != 1 and not (n == 0 and (k.startswith("PHONE_") or k == "TEAM")): sys.exit(f"release: own_name.blood has {n} lines for {k}")
 left = [l for l in re.findall(r'(?m)^pub const \w+: str = ".*"$', t) if not any(l.startswith(f"pub const {k}:") for k in want)]
 if left: sys.exit(f"release: own_name.blood has a name this script does not set: {left[0]}")
 p.write_text(t)
