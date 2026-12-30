@@ -136,7 +136,7 @@ The library with these changes and decision 69 (b5f57927): 24 parts, two seeds, 
 
 `checks/std-crypto/run.py`: Wycheproof at one pinned commit, and OpenSSL through Python. ChaCha20-Poly1305, AES-GCM, HMAC, HKDF, PBKDF2, X25519, Ed25519 verification, SHA-1, SHA-2, SHA-3, SHAKE: **10,042 cases, 0 wrong**. Not in it: SipHash, BLAKE2s, X25519 and Ed25519 public keys.
 
-`checks/primitives.sh <folder>` runs it and the nine harnesses and keeps the counts with the compiler's and the sources' commits. All ten pass on 0.0.22 (`core-0.0.22/primitives/`); on Linux `keys` with `reports/crypto/linux-keys-harness.patch` on a copy, as that patch still waits for the owner. To be run again on the compiler that builds the apps.
+`checks/primitives.sh <folder>` runs it and the nine harnesses and keeps the counts with the compiler's and the sources' commits. All ten pass on 0.0.22 (`core-0.0.22/primitives/`); `keys` links on Linux since `reports/crypto/linux-keys-harness.patch` was applied (decision 71). To be run again on the compiler that builds the apps.
 
 ## The second random source
 
