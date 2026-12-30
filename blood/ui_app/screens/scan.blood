@@ -14,16 +14,31 @@ fn App.scans(s: App, what: Scan) -> bool {
     false
 }
 
-/// The panel, with the Swift's own words.
+// Linux currently reads licence barcodes but has no text reader. Keep
+// attaching card photos independent of the optional OCR capability.
+fn App.photo_only(s: App, what: Scan) -> bool { what == .Card && s.words.os == .Linux }
+
+fn App.scan_busy(s: App, what: Scan) -> bool {
+    s.items.scanning || (s.photo_only(what) && (s.items.busy || s.photo_count() >= PHOTOS_MOST))
+}
+
+/// The panel, with the Swift's own words where supported.
 fn scan(mut s: App, what: Scan) {
-    if !s.scans(what) || s.items.scanning { return }
+    if !s.scans(what) || s.scan_busy(what) { return }
     s.items.scanning = true
     s.items.scan_note = ""
     s.error = ""
     let ask = ui_shell.panel.Ask { kind: .Image }
     match what {
-        .Card => { ask.message = s.t("Choose a photo of the front of the card"); ask.button = s.t("Scan") }
-        .Id => { ask.message = s.t("Choose a photo of the ID: the back of a licence, or a passport's photo page"); ask.button = s.t("Scan") }
+        .Card => if s.photo_only(what) {
+            ask.message = s.t("Choose image")
+            ask.button = s.t("Add")
+            ask.check_image = true
+        } else { ask.message = s.t("Choose a photo of the front of the card"); ask.button = s.t("Scan") }
+        .Id => {
+            ask.message = if s.words.os == .Linux { s.t("Scan ID") } else { s.t("Choose a photo of the ID: the back of a licence, or a passport's photo page") }
+            ask.button = s.t("Scan")
+        }
         _ => ()
     }
     s.ask(.Vault, .Open { ask, most: PICTURE_MOST }, .Items { wanted: .Picture { what, turn: s.items.scan_turn } })
@@ -35,14 +50,59 @@ const PICTURE_MOST: u64 = 67108864
 /// Whether the form that asked is still open.
 fn App.scan_wanted(s: App, what: Scan, turn: u64) -> bool { turn == s.items.scan_turn && s.scans(what) }
 
+/// The system camera returns one confirmed still. A tap queued before a
+/// form was dismissed must not open the camera on the next form.
+fn App.still_form(s: App, what: Scan) -> bool {
+    s.words.os == .Ios && (what == .Card || what == .Id) && s.open.there() &&
+        s.screen == .Unlocked && !s.items.picking && !s.items.busy && !s.keeping() && !s.saving() &&
+        s.scans(what) && s.photo_count() < PHOTOS_MOST
+}
+
+fn App.offers_still(s: App, what: Scan) -> bool {
+    !s.items.scanning && s.menu == 0 && !s.asked_over() && s.still_form(what)
+}
+
+fn scan_still(mut s: App, what: Scan, turn: u64) {
+    if turn != s.items.scan_turn || !s.offers_still(what) { return }
+    s.items.scanning = true
+    s.items.scan_note = ""
+    s.error = ""
+    s.ask(.Vault, .Photos { most: 1, camera: true }, .Items { wanted: .Picture { what, turn } })
+}
+
+fn scan_image(mut s: App, what: Scan, turn: u64, move bytes: Vec<u8>) {
+    if s.photo_only(what) {
+        let photo = move bytes
+        defer photo.zeroize()
+        if !s.items.scanning { return }
+        s.items.scanning = false
+        if photo.is_empty() || photo.len() > PICTURE_MOST { s.unread(what); return }
+        if !s.items.busy { keep_photo(mut s, what, photo) }
+        return
+    }
+    keep_photo(mut s, what, bytes)
+    let job = if what == .Card || what == .Id { ui_shell.jobs.Job.Read { image: move bytes, barcodes: what == .Id } } else { ui_shell.jobs.Job.Code { image: move bytes } }
+    s.ask(.Vault, move job, .Items { wanted: .Scanned { what, turn } })
+}
+
 /// The picture: what is in it is asked of the system.
 fn picture_chosen(mut s: App, what: Scan, turn: u64, move a: ui_shell.jobs.Answer) needs { app.host.Host } {
     if !s.scan_wanted(what, turn) { if turn == s.items.scan_turn { s.items.scanning = false }; app.host.wipe(move a); return }
     match move a {
-        .File { bytes, .. } => {
-            keep_photo(mut s, what, bytes)
-            let job = if what == .Card || what == .Id { ui_shell.jobs.Job.Read { image: move bytes, barcodes: what == .Id } } else { ui_shell.jobs.Job.Code { image: move bytes } }
-            s.ask(.Vault, move job, .Items { wanted: .Scanned { what, turn } })
+        .File { bytes, .. } => scan_image(mut s, what, turn, move bytes),
+        .Photos { photos } => {
+            let p = move photos
+            if !s.still_form(what) || !s.items.scanning {
+                wipe_photos(mut p.files)
+                s.items.scanning = false
+                return
+            }
+            if p.missed == 0 && p.files.len() == 1 && !p.files[0].is_empty() && p.files[0].len() <= PICTURE_MOST {
+                if move (try p.files.remove(0)) is .Ok(image) { scan_image(mut s, what, turn, move image); return }
+            }
+            wipe_photos(mut p.files)
+            s.items.scanning = false
+            s.unread(what)
         }
         .Cancelled => s.items.scanning = false,
         x => { app.host.wipe(move x); s.items.scanning = false; s.unread(what) }
@@ -52,7 +112,7 @@ fn picture_chosen(mut s: App, what: Scan, turn: u64, move a: ui_shell.jobs.Answe
 /// Nothing could be read in it.
 fn App.unread(mut s: App, what: Scan) {
     s.items.scan_note = match what {
-        .Card => s.t("Couldn't read the card. Type it in instead.")
+        .Card => if s.photo_only(what) { s.t("The photo could not be opened") } else { s.t("Couldn't read the card. Type it in instead.") }
         .Id => s.t("Couldn't read the ID. Type it in instead.")
         .Transfer => s.t("No code in that picture.")
         _ => s.t("No code in that image")
@@ -268,10 +328,13 @@ fn scan_line(s: App, mut v: ui.View<Msg>, what: Scan, c: app.look.Ink) {
         .Setup => ("qrcode.viewfinder", s.t("Scan QR code"))
         .Transfer => ("qrcode.viewfinder", s.t("Scan codes"))
         .Wifi => ("qrcode.viewfinder", s.t("Scan"))
-        .Card => ("camera", s.t("Scan card"))
+        .Card => if s.photo_only(what) { ("photo", s.t("Choose image")) } else { ("camera", s.t("Scan card")) }
         .Id => ("camera", s.t("Scan ID"))
     }
-    if s.items.scanning { v.row("busy", ui.Box { h: .Fixed { pt: LINE }, align: .Center }) { mut v => app.look.button(mut v, "b", name, .Link, false, c, .Items { msg: .Scan { what } }) } }
+    if s.scan_busy(what) { v.row("busy", ui.Box { h: .Fixed { pt: LINE }, align: .Center }) { mut v => app.look.button(mut v, "b", name, .Link, false, c, .Items { msg: .Scan { what } }) } }
     else if what is .Setup { row_button(s, mut v, "b", "Scan QR code", .Link, true, c, .Items { msg: .Scan { what } }, sign) }
     else { do_row(s, mut v, "b", sign, name, app.look.BODY, c, .Items { msg: .Scan { what } }) }
+    if s.offers_still(what) {
+        do_row(s, mut v, "take", "camera", s.t("Take Photo"), app.look.BODY, c, .Items { msg: .ScanStill { what, turn: s.items.scan_turn } })
+    }
 }

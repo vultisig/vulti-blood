@@ -1,4 +1,4 @@
-"""Pin and call the two original private Rust operations, then compare both limbs."""
+"""Pin and call the three original private Rust operations, then compare both limbs."""
 import hashlib, os, shutil, subprocess, tempfile, tomllib
 from pathlib import Path
 
@@ -20,10 +20,10 @@ with tempfile.TemporaryDirectory() as tmp:
     with src.open('a') as f:
         f.write("""
 /// Test bridge with returned limbs reordered to the Blood convention.
-pub fn original(a:i32) -> [i32;4] {
+pub fn original(a:i32) -> [i32;6] {
     let (l1,h1) = power2round_element(a);
     let (l2,h2) = decompose_element(GAMMA2_V261_888,a);
-    [h1,l1,h2,l2]
+    [h1,l1,h2,l2,use_one_hint(GAMMA2_V261_888,a,0),use_one_hint(GAMMA2_V261_888,a,1)]
 }
 """)
     for mod,path in [('simd/portable.rs','arithmetic'),('lib.rs','simd::portable')]:
@@ -47,7 +47,7 @@ fn main() {
     out=package/'limbs.bin'
     with out.open('wb') as f:
         subprocess.run([shutil.which('cargo') or cargo/'bin/cargo','run','--offline','--quiet','--release'],cwd=w,stdout=f,check=True)
-    if out.stat().st_size!=16*8380417: raise ValueError('Missing limbs')
+    if out.stat().st_size!=24*8380417: raise ValueError('Missing limbs')
     print('Rust limbs',hashlib.sha256(out.read_bytes()).hexdigest(),flush=True)
     (package/'workspace.blood').write_text('Workspace { members: ["."] }\n')
     (package/'oracle_tests.blood').write_text(f'''namespace mldsa
@@ -56,11 +56,13 @@ test "portable libcrux rounding" {{
         let raw = std.sys.Fs.read("{out}")?
         let bad: u64 = 0
         for a in 0..8380417i32 {{
-            let i = a.to_u64() * 16
+            let i = a.to_u64() * 24
             let (h,l) = power2round(a)
             let (hi,lo) = decompose(a)
             if h != std.bytes.load_u32_le(raw, i).to_i32() || l != std.bytes.load_u32_le(raw, i+4).to_i32() ||
-               hi != std.bytes.load_u32_le(raw, i+8).to_i32() || lo != std.bytes.load_u32_le(raw, i+12).to_i32() {{ bad += 1 }}
+               hi != std.bytes.load_u32_le(raw, i+8).to_i32() || lo != std.bytes.load_u32_le(raw, i+12).to_i32() ||
+               use_hint(a,0) != std.bytes.load_u32_le(raw, i+16).to_i32() ||
+               use_hint(a,1) != std.bytes.load_u32_le(raw, i+20).to_i32() {{ bad += 1 }}
         }}
         assert bad == 0
     }}
@@ -72,3 +74,4 @@ test "portable libcrux rounding" {{
     proc.check_returncode()
     if 'executed=1 passed=1 failed=0' not in proc.stdout: raise ValueError('Test not run')
     print('Both output limbs agree for power2round and decompose on 8380417 residues each')
+    print('UseHint agrees on 16760834 input and hint pairs')

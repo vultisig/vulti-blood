@@ -1,6 +1,7 @@
 // The page, by a mouse and a keyboard in Chromium: each press is a point on a canvas, each letter a key.
 //   BROWSER=webkit or firefox for another one; without Chromium there is no swipe and no clipboard check, and Firefox has no phone.
 //   NODE_PATH=<where playwright is> node web-demo/test.cjs [folder for pictures]; ONLY=three,later for some visits
+// ONLY=watch WASM=/path/to/new/demo.wasm runs the current watch flow against a local rebuild.
 // BROWSER_PATH selects a locally installed executable for the chosen browser.
 // Counts every request the page makes, and says how long things take. Exit 1 if anything is not as it should be.
 const fs = require('fs'), http = require('http'), path = require('path'), playwright = require('playwright')
@@ -18,8 +19,11 @@ async function visit(browser, base, name, options, walk) {
   await p.waitForFunction(() => window.demo?.ready, null, { timeout: 60000 })
   await p.waitForTimeout(300)
   const loaded = asked.length
+  // The worker processes messages in order. A read-only reply means that
+  // pointer or keyboard events already sent have reached the Blood app.
+  const settled = () => p.evaluate(() => demo.ask('info')).then(() => {})
   const t = {
-    p, dev: (d, f) => p.evaluate(([d, f]) => { const x = demo.all[d]; return f === 'text' ? x.tree().screen + ' | ' + x.tree().nodes.map(n => n.text).filter(Boolean).join(' · ') : x[f] }, [d, f]),
+    p, settled, dev: (d, f) => p.evaluate(([d, f]) => { const x = demo.all[d]; return f === 'text' ? x.tree().screen + ' | ' + x.tree().nodes.map(n => n.text).filter(Boolean).join(' · ') : x[f] }, [d, f]),
     spot: (d, text) => p.evaluate(([d, text, PRESSED]) => {
       const x = demo.all[d], n = x.tree().nodes.filter(n => n.text && !(n.flags & 8) && (PRESSED.includes(n.role) || [0, 8, 72].includes(n.role)))
       const m = n.find(q => q.text === text) || n.find(q => q.text.startsWith(text))
@@ -40,13 +44,13 @@ async function visit(browser, base, name, options, walk) {
           await p.evaluate(y => { if (y > innerHeight - 20 || y < 20) scrollBy(0, y - innerHeight / 2) }, (await t.spot(d, text))?.[1] ?? 100)
           await p.waitForTimeout(350)
           const s = await t.spot(d, text)
-          if (s) { options.hasTouch ? await p.touchscreen.tap(s[0], s[1]) : await p.mouse.click(s[0], s[1]); await p.waitForTimeout(100); return }
+          if (s) { options.hasTouch ? await p.touchscreen.tap(s[0], s[1]) : await p.mouse.click(s[0], s[1]); await settled(); await p.waitForTimeout(100); return }
         }
         await p.waitForTimeout(80)
       }
       throw Error(`no "${text}" on the ${d}: ${await t.dev(d, 'text')}`)
     },
-    type: text => p.keyboard.type(text),
+    async type(text) { await p.keyboard.type(text); await settled() },
     async until(d, text, most = 15000) { const end = Date.now() + most; const there = s => text.endsWith(' | ') ? s.startsWith(text) : s.includes(text); while (!there(await t.dev(d, 'text'))) { if (Date.now() > end) throw Error(`never "${text}" on the ${d}: ${await t.dev(d, 'text')}`); await p.waitForTimeout(60) } },
     shot: n => OUT && p.screenshot({ path: path.join(OUT, `${name}-${n}.png`) }),
   }
@@ -62,6 +66,90 @@ async function visit(browser, base, name, options, walk) {
   const { missing } = await p.evaluate(() => demo.ask('info'))
   check('every sign asked for has a drawing', !missing.length, missing.join(' '))
   await context.close()
+}
+
+async function byWatch(t) {
+  const { p, dev, click, until } = t
+  const tell = n => p.evaluate(n => demo.all.watch.told(n), n)
+  const face = p.locator('#watch .screen')
+  const capture = async name => {
+    if (OUT) await face.screenshot({ path: path.join(OUT, 'watch-' + name + '.png') })
+  }
+  await tell(1)
+  await until('watch', 'Be a co-signer')
+  await capture('ask')
+  const buttons = await p.evaluate(roles => demo.all.watch.tree().nodes.filter(n => roles.includes(n.role) && !(n.flags & 8)), PRESSED)
+  const yes = buttons.find(n => n.text === 'Be a co-signer')
+  check('the watch asks with just one button', buttons.length === 1 && !!yes, buttons.map(n => n.text).join(', '))
+  const center = yes && yes.w === 56 && yes.h === 56 && Math.abs(yes.x + yes.w / 2 - 99) <= 1
+  check('the confirmation is centered', center, yes && [yes.x, yes.y, yes.w, yes.h].join(', '))
+  if (center) {
+    const b = await face.boundingBox()
+    for (const x of [61, 137]) {
+      await p.mouse.click(b.x + x * b.width / 198, b.y + (yes.y + 28) * b.height / 242)
+      await p.waitForTimeout(250)
+      check('a tap at ' + x + ' leaves the watch waiting', (await dev('watch', 'text')).includes('Be a co-signer'))
+    }
+  }
+  await click('watch', 'Be a co-signer')
+  await until('watch', 'Ready')
+  await capture('ready')
+  await tell(2)
+  await until('watch', 'Unlocked')
+  await capture('unlocked')
+  await tell(3)
+  await until('watch', 'Code sent')
+  await capture('code-sent')
+  await click('watch', 'Stop being a co-signer')
+  await until('watch', 'Cancel')
+  await capture('stop')
+  await click('watch', 'Cancel')
+  await until('watch', 'Stop being a co-signer')
+  await click('watch', 'Stop being a co-signer')
+  await until('watch', 'Cancel')
+  await click('watch', 'Stop')
+  await until('watch', 'Add on your phone')
+  check('confirmation, both results, cancel and explicit stop', true)
+}
+
+async function byWatchKeys({ p, until }) {
+  const group = p.locator('#watch .reader')
+  const tab = async (name, key = 'Tab') => {
+    await p.keyboard.press(key)
+    const focused = await group.evaluate(box => box.contains(document.activeElement) && document.activeElement.textContent)
+    check(key + ' reaches ' + name, focused === name, String(focused))
+    if (focused !== name) throw Error('Watch control unreachable by keyboard')
+    const outlined = await p.evaluate(() => {
+      const screen = document.querySelector('#watch .screen')
+      const ring = getComputedStyle(screen, '::after')
+      const node = demo.all.watch.tree().nodes.find(n => 'watch' + n.id === document.activeElement.dataset.node)
+      const z = screen.clientWidth / 198
+      return node && ring.content !== 'none' && parseFloat(ring.outlineWidth) >= 2 &&
+        [['left', node.x], ['top', node.y], ['width', node.w], ['height', node.h]].every(
+          ([field, value]) => Math.abs(parseFloat(ring[field]) - value * z) < 1)
+    })
+    check('focus follows the Blood control ' + name, !!outlined)
+  }
+  const press = async (key, next) => {
+    await p.keyboard.press(key)
+    await until('watch', next)
+    await p.waitForFunction(text => document.querySelector('#watch .reader').textContent.includes(text), next)
+  }
+  await p.evaluate(() => demo.all.watch.told(1))
+  await until('watch', 'Be a co-signer')
+  await group.getByRole('button', { name: 'Be a co-signer' }).waitFor({ state: 'attached' })
+  await group.focus()
+  await tab('Be a co-signer')
+  await press('Enter', 'Ready')
+  await tab('Stop being a co-signer')
+  await press('Space', 'Cancel')
+  await tab('Cancel')
+  await tab('Stop')
+  await tab('Cancel', 'Shift+Tab')
+  await press('Enter', 'Stop being a co-signer')
+  await tab('Stop being a co-signer')
+  await p.keyboard.press('Tab')
+  check('Tab leaves the watch', await group.evaluate(box => !box.contains(document.activeElement)))
 }
 
 async function byHand(t) {
@@ -130,7 +218,9 @@ async function byFinger(t) {
   await p.waitForFunction(() => demo.all.laptop.code); await to('phone'); await p.tap('#phone .under button'); await until('phone', 'emergency key')
   check('the button under the phone holds it up to the code', true)
   await click('phone', 'Saved on my other device'); await until('phone', 'Nothing here yet'); await to('laptop'); await click('laptop', 'Saved on my other device'); await until('laptop', 'Nothing here yet')
-  await to('phone'); await click('phone', 'Settings'); await until('phone', 'SSH agent')
+  await to('phone')
+  if (!await t.spot('phone', 'Settings')) await click('phone', 'More')
+  await click('phone', 'Settings'); await until('phone', 'SSH agent'); await until('phone', 'AutoFill')
   await p.evaluate(() => scrollTo(0, 1e5))
   if ((process.env.BROWSER || 'chromium') !== 'chromium') return
   const s = await p.locator('#phone .screen').boundingBox(), c = await p.context().newCDPSession(p), y = Math.min(s.y + s.height, 844) - 130, top = () => p.evaluate(() => demo.all.phone.said.nodes.find(n => n.text.startsWith('AutoFill')).y)
@@ -138,6 +228,7 @@ async function byFinger(t) {
   await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: s.x + 100, y }] })
   for (let i = 1; i <= 10; i++) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: s.x + 100, y: y - 20 * i }] }); await p.waitForTimeout(16) }
   await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await t.settled()
   await p.waitForTimeout(500)
   check('a swipe moves the page on the phone', await top() < was - 100, `${was} to ${await top()}`)
   await shot('settings')
@@ -154,7 +245,13 @@ async function byReader(t) {
     return n && { name: n.name.value, value: n.value?.value, description: n.description?.value, ...Object.fromEntries((n.properties || []).map(x => [x.name, x.value.value])) }
   }
   const lost = [], find = (d, text) => p.locator(`#${d} .reader`).locator('button:not([disabled])', { hasText: text }).first()
-  const press = async (d, text) => { const b = find(d, text); await b.waitFor({ state: 'attached', timeout: 15000 }); await b.focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(500); if ((await where()).body) lost.push(text) }
+  const press = async (d, text) => {
+    // A worker redraw can outlast the key event. Wait for the reader's
+    // activation and focus handoff before typing or looking for the next control.
+    await find(d, text).press('Enter', { timeout: 15000 })
+    await p.waitForFunction(id => !demo.all[id].pressed, d, { timeout: 60000 })
+    if ((await where()).body) lost.push(text)
+  }
   await press('laptop', 'Add vault'); await press('laptop', 'This computer, a phone')
   await press('laptop', 'Vault name'); let at = await where()
   check('the box has the field\'s name', at.tag === 'INPUT' && at.name === 'Vault name, laptop', at.name); check('and is one for a secret', at.type === 'password')
@@ -186,7 +283,20 @@ async function byReader(t) {
   await press('laptop', /^Add$/); await press('laptop', 'Login'); at = await where(); check('a form begins at its first part, not at a heading further down', !/One-time code/.test(at.name), at.name)
   await press('laptop', 'Site'); await p.keyboard.type('code.example'); await press('laptop', 'Username'); await p.keyboard.type('ada'); await press('laptop', 'Password'); await p.keyboard.type('Read-1!'); await p.waitForTimeout(400)
   check('of a secret field nothing is said but that', await find('laptop', /^Password$/).getAttribute('aria-description') === 'secret field')
-  const news = async () => { await p.waitForTimeout(500); return p.textContent('#news') }, was8 = await news(); await p.keyboard.press('Tab'); const now8 = await news()
+  // The worker updates focus before the live region publishes its batched
+  // announcement. An unrelated arrival on the phone cannot satisfy Tab.
+  await p.waitForFunction(() => {
+    const d = demo.all.laptop
+    return document.activeElement === d.pen && d.pen.type === 'password' && d.focus && d.on === d.focus.id && !d.pressed
+  }, null, { timeout: 15000 })
+  const was8 = await p.textContent('#news')
+  const prior = await p.evaluate(() => demo.all.laptop.focus.id.toString())
+  await p.keyboard.press('Tab')
+  await p.waitForFunction(([before, previous]) => {
+    const d = demo.all.laptop, text = document.querySelector('#news').textContent
+    return d.focus && d.on === d.focus.id && String(d.on) !== previous && text !== before && /, (button|field|switch|menu button|secret field)/.test(text)
+  }, [was8, prior], { timeout: 15000 })
+  const now8 = await p.textContent('#news')
   check('Tab in the app says where it came to', now8 !== was8 && /, (button|field|switch|menu button|secret field)/.test(now8), now8)
   await press('laptop', 'Enter setup key'); await press('laptop', 'Setup key'); await p.keyboard.type('JBSWY3DPEHPK3PXP'); await press('laptop', /^Add$/); await press('laptop', /^Save$/); await until('phone', 'code.example'); await press('laptop', 'code.example')
   await p.waitForTimeout(800); const text0 = await p.textContent('#laptop .reader'); await p.evaluate(() => { window.kept = [...document.querySelectorAll('#laptop .reader > *')] }); await p.waitForTimeout(3000)
@@ -363,6 +473,9 @@ const make = require('./vaults.cjs')({ check, save, holdUp }), round = require('
   const plain = { ...wide, deviceScaleFactor: 1, reducedMotion: 'reduce' }
   if (process.env.SAME) for (const x of process.env.SAME.split(',')) { const [g, s] = x.split(':').map(Number), c = await browser.newContext(), p = await c.newPage(); await p.goto(base + '/index.html'); await p.waitForFunction(() => window.demo?.ready); try { await same(g, s)({ p }) } catch (e) { check('the same', false, e.message) } await c.close() }
   const all = [
+    // The checked-in demo predates the single centered confirmation.
+    ...process.env.WASM ? [() => visit(browser, base, 'watch', { ...wide, reducedMotion: 'reduce' }, byWatch)] : [],
+    ...process.env.WASM ? [() => visit(browser, base, 'watch-keys', { ...wide, reducedMotion: 'reduce' }, byWatchKeys)] : [],
     () => visit(browser, base, 'hand', { ...wide, colorScheme: 'light' }, byHand),
     () => visit(browser, base, 'guide-dark', { ...wide, colorScheme: 'dark', reducedMotion: 'reduce' }, guided),
     () => visit(browser, base, 'reader', { ...wide, reducedMotion: 'reduce' }, byReader),

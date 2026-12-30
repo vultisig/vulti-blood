@@ -1,0 +1,54 @@
+goal vproof.decode_packet_number.overflow_add_bb23_i16_50 {
+    intros;
+    cases pre { intro bounds near => cases bounds { intro lengths fits => {
+        have nice : (Nat.lt (Nat.shiftLeft 1 (Nat.mul 8 local1)) 18446744073709551616) := { omega };
+        rw [(Blood.Arith.nat_mod_eq_of_lt (Nat.shiftLeft 1 (Nat.mul 8 local1)) 18446744073709551616 nice)];
+        auto
+    } } }
+}
+goal vproof.decode_packet_number.overflow_add_bb23_i16_62 {
+    intros;
+    cases pre { intro bounds near => cases bounds { intro lengths fits => {
+        have nice : (Nat.lt (Nat.shiftLeft 1 (Nat.mul 8 local1)) 18446744073709551616) := { omega };
+        rw [(Blood.Arith.nat_mod_eq_of_lt (Nat.shiftLeft 1 (Nat.mul 8 local1)) 18446744073709551616 nice)];
+        auto
+    } } }
+}
+
+goal vproof.roundtrip.returns {
+    intro x; intros;
+    have scale : ((Nat.pow 2 6) = 64) := { rfl };
+    have mask : ((Nat.land x 63) = (Nat.mod x 64)) := { exact (Blood.Arith.nat_land_mask x 6) };
+    unfold [Specs.vproof.roundtrip.post];
+    rw [mask]; omega
+}
+
+goal vproof.roundtrip.returns_1 {
+    intro x; intros;
+    have scale : ((Nat.pow 2 14) = 16384) := { rfl };
+    have bound : (Nat.lt x (Nat.pow 2 14)) := { rw [scale]; omega };
+    have high : ((Nat.lor 16384 x) = (Nat.add 16384 x)) := { exact (Blood.Arith.nat_lor_add_of_lt 1 x 14 bound) };
+    have mask : ((Nat.land (Nat.add 16384 x) 16383) = (Nat.mod (Nat.add 16384 x) 16384)) := { exact (Blood.Arith.nat_land_mask (Nat.add 16384 x) 14) };
+    unfold [Specs.vproof.roundtrip.post];
+    rw [high, mask]; omega
+}
+
+goal vproof.roundtrip.returns_2 {
+    intro x; intros;
+    have scale : ((Nat.pow 2 30) = 1073741824) := { rfl };
+    have bound : (Nat.lt x (Nat.pow 2 30)) := { rw [scale]; omega };
+    have high : ((Nat.lor 2147483648 x) = (Nat.add 2147483648 x)) := { exact (Blood.Arith.nat_lor_add_of_lt 2 x 30 bound) };
+    have mask : ((Nat.land (Nat.add 2147483648 x) 1073741823) = (Nat.mod (Nat.add 2147483648 x) 1073741824)) := { exact (Blood.Arith.nat_land_mask (Nat.add 2147483648 x) 30) };
+    unfold [Specs.vproof.roundtrip.post];
+    rw [high, mask]; omega
+}
+
+goal vproof.roundtrip.returns_3 {
+    intro x; intros;
+    have scale : ((Nat.pow 2 62) = 4611686018427387904) := { rfl };
+    have bound : (Nat.lt x (Nat.pow 2 62)) := { rw [scale]; omega };
+    have high : ((Nat.lor 13835058055282163712 x) = (Nat.add 13835058055282163712 x)) := { exact (Blood.Arith.nat_lor_add_of_lt 3 x 62 bound) };
+    have mask : ((Nat.land (Nat.add 13835058055282163712 x) 4611686018427387903) = (Nat.mod (Nat.add 13835058055282163712 x) 4611686018427387904)) := { exact (Blood.Arith.nat_land_mask (Nat.add 13835058055282163712 x) 62) };
+    unfold [Specs.vproof.roundtrip.post];
+    rw [high, mask]; omega
+}

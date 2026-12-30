@@ -1,0 +1,14 @@
+namespace app.host
+pub enum Now { Day { at: i64 }, DayAndTime { at: i64 }, Ago { at: i64, now: i64 } }
+pub enum Said { Text { text: str } }
+pub fn Said.text(s: Said) -> str { match s { .Text { text } => text.clone() } }
+pub service Host { fn now(ask: Now) -> Said }
+pub layer Local(zone: str): Host {
+    fn now(ask: Now) -> Said {
+        match ask {
+            .Day { at } => .Text { text: "$zone day $at" }
+            .DayAndTime { at } => .Text { text: "$zone time $at" }
+            .Ago { at, now } => .Text { text: "$zone ago ${now - at}" }
+        }
+    }
+}

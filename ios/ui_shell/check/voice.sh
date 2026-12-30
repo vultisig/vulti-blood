@@ -29,3 +29,11 @@ for selector in 'initWithName:target:selector:' 'showMenu:' 'setAccessibilityCus
     grep -aFq "$selector" "$d/host.o"
 done
 echo 'Unsigned iOS arm64 host includes the VoiceOver menu action'
+# The pre-Paste toolkit has no edit menu. On newer hosts check the
+# selectors on the same object as the VoiceOver action.
+if grep -Fq 'UIEditMenuInteraction' "$ui/ios/BloodView.m"; then
+    for selector in 'addInteraction:' 'configurationWithIdentifier:sourcePoint:' 'presentEditMenuWithConfiguration:' 'dismissMenu'; do
+        grep -aFq "$selector" "$d/host.o" || { echo "Missing edit menu selector $selector" >&2; exit 1; }
+    done
+    echo 'Unsigned iOS arm64 host includes edit menu presentation and dismissal'
+fi

@@ -1,0 +1,61 @@
+namespace app
+
+fn draw_get_targets(s: App, mut v: ui.View<Msg>) {
+    get_field(s, mut v, app.look.ink(false))
+}
+
+test "Phone Get keeps Help, Clear and Cancel reachable beside the field" {
+    for os in [app.os.Os.Android, .Ios, .Mac] {
+        for width in [220.0f32, 260.0, 320.0, 390.0] {
+            if !os.phone() && width < 320.0 { continue }
+            for mode in 0..3 {
+                let s = App.new(app.words.Words.english())
+                s.words.os = os
+                s.w = width
+                if mode == 1 { s.items.typing = .Some(PLAIN + GET) }
+                if mode == 2 { s.fields[GET].set("sample") }
+                let room = width - 32.0
+                let scene = ui.Scene.open<Msg>(128, room, 360.0)
+                let sh = ui.FakeShell {}
+                let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_get_targets)
+                let row = ui.key("get")
+                let field = row.child("field")
+                let input = scene.rect_of(field.child("site")) ?? ui.Rect.zero()
+                let button = scene.rect_of(row.child("do")) ?? ui.Rect.zero()
+                assert input.w >= 96.0 && input.h == 60.0 && input.x >= 0.0
+                assert button.w >= 96.0 && button.x >= 0.0 && button.x + button.w <= room
+                if width == 220.0 { assert input.y + input.h <= button.y }
+                else { assert input.x + input.w <= button.x }
+                let below = mode == 0 && width <= 260.0
+                let parent = if below { row.child("do") } else { row }
+                let id = (if mode == 0 { parent.child("help").child("help") } else { field.child("icons").child("clear") }).child("do")
+                let hit = scene.rect_of(id) ?? ui.Rect.zero()
+                let side: f32 = if os == .Android { 48.0 } else if !os.phone() && mode == 0 { 32.0 } else { 44.0 }
+                assert hit.w == side && hit.h == side && hit.y >= 0.0
+                if below {
+                    assert hit.y >= button.y + 130.0 && hit.y + hit.h <= 360.0
+                    assert hit.x >= button.x && hit.x + hit.w <= button.x + button.w
+                } else {
+                    assert hit.y + hit.h <= 60.0
+                    if mode == 0 { assert hit.x >= button.x + button.w && hit.x + hit.w <= room }
+                    else { assert hit.x >= input.x + 43.0 && hit.x + hit.w <= input.x + input.w }
+                }
+                let control = scene.control(id) ?? { assert false; return }
+                assert scene.pick(.Control, hit.x + 1.0, hit.y + 1.0) == .Some(control)
+                assert scene.pick(.Control, hit.x + hit.w - 1.0, hit.y + hit.h - 1.0) == .Some(control)
+                let nodes: Vec<ui.engine.A11yNode> = []
+                let removed: Vec<u64> = []
+                let bytes: Vec<u8> = []
+                let _ = scene.a11y.pack_full(mut nodes, mut removed, mut bytes)
+                let label = if mode == 0 { "Help: While locked" } else if mode == 1 { "Cancel" } else { "Clear" }
+                let named = false
+                for n in nodes {
+                    if n.id != id.bits { continue }
+                    let full = std.text.from_utf8_slice(bytes[n.label_at.to_u64()..(n.label_at + n.label_len).to_u64()]) ?? ""
+                    named = full == label
+                }
+                assert named
+            }
+        }
+    }
+}

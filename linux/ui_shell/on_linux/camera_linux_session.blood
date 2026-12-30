@@ -42,6 +42,8 @@ struct Session { mapped: u64 = 0, slots: [u64; 4] = [0; 4], requested: bool = fa
 /// Return the number of bytes through the final pixel, including any inter-row padding.
 fn span(f: Format) -> Option<u64> {
     if !valid_size(f.w, f.h) { return .None }
+    let rgb = f.order == .Rgb24 || f.order == .Bgr24
+    if rgb != (f.range == .Srgb) { return .None }
     // A JPEG has variable length and no line stride. The shortest
     // possible envelope is SOI followed by EOI.
     if f.order == .Mjpeg { return .Some(4) }
@@ -49,7 +51,7 @@ fn span(f: Format) -> Option<u64> {
     let semi = f.order == .Nv12 || f.order == .Nv21
     if semi && f.h % 2 != 0 { return .None }
     let rows = if semi { f.h + f.h / 2 } else { f.h }
-    let row = if semi { f.w } else { f.w * 2 }
+    let row = if semi { f.w } else if rgb { f.w * 3 } else { f.w * 2 }
     if f.stride < row || f.stride > MAX_BYTES / rows { return .None }
     .Some((rows - 1) * f.stride + row)
 }

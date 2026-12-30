@@ -181,9 +181,15 @@ pub enum Msg {
     Menu { which: u8 }
     MenuClosed
     RowShortcut { of: RowOf, source: ui.Id, x: f32, y: f32 }
-    RowPicked { of: RowOf, n: u64, name: str }
+    RowPicked { of: RowOf, n: u64, name: str, origin: Option<ui.Id> = .None }
+    ListShortcut { source: ui.Id, files: bool, which: u8, turn: u64 }
+    PickerShortcut { source: ui.Id, which: u8, at: u64, owner: ui.Id, turn: u64 }
+    ListMenuFocus { n: u64, key: str, to: app.Hop, turn: u64 }
+    ListMenuPick { n: u64, key: str, turn: u64, back: ui.Id }
+    ListMenuReturn { turn: u64, back: ui.Id }
+    RowMenuFocus { of: RowOf, n: u64, name: str, to: app.Hop, origin: Option<(ui.Id, ui.Id)> = .None }
     /// The pointer came to a button that opens a menu: where that would be; of a field with choices, that of field `at`.
-    MenuAt { x: f32, y: f32, which: u8, at: u64 = 0 }
+    MenuAt { x: f32, y: f32, which: u8, at: u64 = 0, pressed: bool = false }
     // Forms.
     Add
     AddItem { kind: str }
@@ -222,6 +228,7 @@ pub enum Msg {
     AskDelete
     Delete
     OpenSite
+    DesktopSite { id: str, opening: u64, changed: u64 }
     AskVault
     DeleteVault
     Lock
@@ -263,7 +270,7 @@ pub enum Do {
     CopyPlain { text: str }
     Generate
     AddKey
-    OpenSite { id: str }
+    OpenSite { id: str, opening: u64 = 0, changed: u64 = 0 }
     /// Recent is written when the vault locks.
     Lock
     Health
@@ -408,6 +415,9 @@ pub struct App {
     version: u64 = 0
     path: Vec<Page> = []
     menu: u8 = 0
+    list_turn: u64 = 0
+    list_back: ui.Id = ui.Id.none()
+    list_picker: ui.Id = ui.Id.none()
     touch_x: f32 = 0.0
     touch_y: f32 = 0.0
     /// The field whose choices the menu shows.
@@ -1022,7 +1032,12 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     let dismiss = orbit_dismiss(msg)
     if msg is .Lock && s.open.there() { s.wave.lock_requested = true }
     if msg is .Lock || msg is .Sharing { msg: .Inbox } { s.wave.pending = .Some(s.wave.point(c.tap_origin(), s.w, s.tall)) }
+    let was_menu = s.menu
     turned(mut s, move msg, mut c)
+    // A queued key or selection belongs to one opening, even if the
+    // same menu has already reopened with exactly the same choices.
+    if s.menu != was_menu { s.list_turn += 1 }
+    if s.menu == 0 { s.list_back = ui.Id.none(); s.list_picker = ui.Id.none() }
     s.fit_list()
     s.count_openings()
     s.focus_changed(before, action, dismiss, c.tap_origin())
@@ -1125,12 +1140,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             if s.incoming.file.is_empty() { s.devices = devices }
             else if s.setup_choice() && !s.has_main && !s.open.there() && !s.sharing.busy && !s.saving() && devices >= 1 && devices <= 3 {
                 s.incoming.devices = devices
-                if devices == 1 { s.screen = .KeyOpen }
-                else {
-                    s.incoming.pairing = true
-                    s.screen = .Working { title: "" }
-                    s.todo.push(.PairBackup)
-                }
+                s.screen = .KeyOpen
             }
         },
         .Submit => submit(mut s, mut c),
@@ -1202,14 +1212,14 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             s.fill()
         }
         .Site { name } => { s.path.push(.Site { name }) }
-        .Settings => { s.menu = 0; s.path = [.Settings] }
+        .Settings => { if !s.exit_detail() { return }; s.menu = 0; s.path = [.Settings] }
         .Health => { s.path = [.Health]; s.todo.push(.Health) }
         .NewKey => s.todo.push(.NewKey)
         .Held => if !s.open.contents.pending.is_empty() { s.path = [.Held] }
         .Settle { record, how } => s.todo.push(.Settle { record: move record, how: move how })
         .Up => { s.up() }
         .PageDone => { while !s.path.is_empty() { s.up() } }
-        .Find => { s.path = []; s.finding = true; c.focus(s.search_id()) }
+        .Find => { if !s.exit_detail() { return }; s.path = []; s.finding = true; c.focus(s.search_id()) }
         .Escape => {
             if s.menu != 0 || s.items.rows.menu.is_some() { s.dismiss_menu(mut c) }
             else if s.sheet != .None { cancel(mut s) }
@@ -1219,8 +1229,50 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         }
 
         .Menu { which } => {
+            s.list_back = ui.Id.none()
             s.menu = if s.menu == which { 0 } else { which }
             if s.menu == MENU_KIND && s.open.there() { s.ways = try { app.listing.ways(s.open.index)? } catch { app.call.Fault { .. } => [] } }
+        }
+        .ListShortcut { source, files, which, turn } => {
+            if turn != s.list_turn || source.is_none() || s.menu != 0 || files != s.items.files { return }
+            if which == MENU_WAYS || !s.list_menu_ready(which) { return }
+            if which == MENU_NOTE && source != s.note_more_id() { return }
+            turned(mut s, .Menu { which }, mut c)
+            s.list_back = source
+            s.focus_list_choice(mut c)
+        }
+        .PickerShortcut { source, which, at, owner, turn } => {
+            if turn != s.list_turn || source.is_none() || owner.is_none() || s.menu != 0 || owner != s.picker_owner(which, at) { return }
+            if which == MENU_CHOICE { turned(mut s, .Choose { at }, mut c) }
+            else { turned(mut s, .Menu { which }, mut c) }
+            s.list_picker = owner
+            s.list_back = source
+            s.focus_list_choice(mut c)
+        }
+        .ListMenuFocus { n, key, to, turn } => {
+            if turn != s.list_turn || s.list_back.is_none() || !s.list_menu_ready(s.menu) { return }
+            let all = menu_choices(s)
+            if n >= all.len() || all[n].key != key || !all[n].on || all[n].msg.is_none() { return }
+            c.focus(s.list_choice_id(all[row_choice_after(all, n, to)]))
+        }
+        .ListMenuPick { n, key, turn, back } => {
+            if turn != s.list_turn || s.list_back.is_none() || !s.list_menu_ready(s.menu) { return }
+            let all = menu_choices(s)
+            if n >= all.len() || all[n].key != key || !all[n].on { return }
+            let .Some(m) = all[n].msg else { return }
+            let origin = s.list_back
+            let which = s.menu
+            turned(mut s, m.clone(), mut c)
+            if (which == MENU_MORE && (s.menu == MENU_SORT || s.menu == MENU_KIND)) ||
+                (which == MENU_KIND && s.menu == MENU_WAYS) {
+                s.list_back = origin
+                s.focus_list_choice(mut c)
+            } else if which != MENU_ADD && s.menu == 0 && !back.is_none() && s.list_menu_ready(which) { c.focus(back) }
+        }
+        .ListMenuReturn { turn, back } => {
+            if turn != s.list_turn || s.list_back.is_none() { return }
+            s.list_back = back
+            s.dismiss_menu(mut c)
         }
         .MenuClosed => s.dismiss_menu(mut c),
         .RowShortcut { of, source, x, y } => {
@@ -1231,20 +1283,41 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             let all = row_flat(s)
             for i in 0..all.len() {
                 if all[i].on && all[i].msg.is_some() {
-                    c.focus(s.base().child("menu").child("place").child("items").child("all").child("h$i"))
+                    c.focus(s.row_choice_id(i, all[i].msg))
                     break
                 }
             }
         }
-        .RowPicked { of, n, name } => {
+        .RowMenuFocus { of, n, name, to, origin } => {
+            if !s.row_keys() || s.items.rows.menu != .Some(of) || s.row_menu_blocked() { return }
+            let all = row_flat(s)
+            if !row_enabled(all, n, name) { return }
+            let .Some((back, source)) = origin else { return }
+            if back != s.items.rows.back || source != s.row_choice_id(n, all[n].msg) { return }
+            let next = row_choice_after(all, n, to)
+            c.focus(s.row_choice_id(next, all[next].msg))
+        }
+        .RowPicked { of, n, name, origin } => {
             if s.items.rows.menu != .Some(of) { return }
             s.items.rows.back = ui.Id.none()
-            if s.words.os.desktop() && s.row_menu_blocked() { s.items.rows.menu = .None; return }
+            if (s.words.os.desktop() || s.words.os.phone()) && s.row_menu_blocked() { s.items.rows.menu = .None; return }
             let all = row_flat(s)
             s.items.rows.menu = .None
-            if row_enabled(all, n, name) { if all[n].msg is .Some(m) { turned(mut s, m.clone(), mut c) } }
+            if !row_enabled(all, n, name) { return }
+            // A translated root label can match a real folder at the same index.
+            let folder = all[n].msg is .Some(.Items { msg: .MoveFolder { .. } })
+            if (s.words.os.desktop() || (s.words.os.phone() && (folder || origin.is_some()))) &&
+                origin != .Some(s.row_choice_id(n, all[n].msg)) { return }
+            if all[n].msg is .Some(m) { turned(mut s, m.clone(), mut c) }
         }
-        .MenuAt { x, y, which, at } => s.menu_at = app.MenuPlace { x, y, which, at },
+        .MenuAt { x, y, which, at, pressed } => {
+            if pressed {
+                if !s.real || s.words.os != .Mac || !s.window || !s.row_accessible() { return }
+                if which != MENU_SORT && which != MENU_KIND && which != MENU_MORE { return }
+                turned(mut s, .Menu { which }, mut c)
+            }
+            s.menu_at = app.MenuPlace { x, y, which, at }
+        }
         .UploadPhoto => { s.menu = 0; if s.screen == .EmergencyPicture && s.picture.is_none() && !s.hiding && s.asks.is_empty() { s.ask(.Run, .Photos { most: 1 }, .Way { wanted: .Photo }) } }
 
         .Add => { s.menu = 0; if s.open.there() { s.close_form(); s.sheet = .Login { id: "" } } else { add_locked(mut s) } }
@@ -1314,7 +1387,10 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Retire { on } => { if s.page_entry() is .Some(i) { s.todo.push(.Retire { id: s.open.contents.entries[i].id.clone(), on }); if on { s.up() } } }
         .AskDelete => { if s.page_entry() is .Some(i) { s.sheet = .AskDelete { id: s.open.contents.entries[i].id.clone() } } }
         .Delete => { if s.sheet is .AskDelete { id } { let i = id.clone(); s.todo.push(.Delete { id: i }); s.sheet = .None; s.up() } }
-        .OpenSite => { if s.page_entry() is .Some(i) { s.todo.push(.OpenSite { id: s.open.contents.entries[i].id.clone() }) } }
+        .OpenSite => if !s.words.os.desktop() && s.page_entry() is .Some(i) { s.todo.push(.OpenSite { id: s.open.contents.entries[i].id.clone() }) },
+        .DesktopSite { id, opening, changed } => if s.desktop_site_ready(id, opening, changed) {
+            s.todo.push(.OpenSite { id, opening, changed })
+        },
         .AskVault => { s.fields[WORD] = ui.TextField {}; s.sheet = .AskVault }
         .DeleteVault => if s.sheet == .AskVault && s.can_save() { s.todo.push(.DeleteVault) },
         .Lock => if s.open.there() { s.todo.push(.Lock) },
@@ -1347,6 +1423,9 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         }
         .Look { dark } => { s.dark = dark; s.version += 1 }
         .Size { info } => {
+            // A deactivated window can return after a time zone or locale
+            // change. Ordinary resizes must keep the cached labels.
+            if info.focused && !s.frontmost && s.words.book != 0 && s.words.os.desktop() { s.refresh_dates() }
             s.frontmost = info.focused
             if info.w < 1.0 || info.h < 1.0 { return }
             let below = s.bottom_search()
@@ -1375,7 +1454,9 @@ fn App.base(s: App) -> ui.Id { if s.has_edge() { s.view_root.child("foot").child
 /// The + over the list.
 pub fn App.plus_id(s: App) -> ui.Id { s.base().child("list").child("mid").child("adding").child("add").child("do") }
 pub fn App.get_id(s: App) -> ui.Id { s.base().child("page").child("mid").child("block").child("get").child("field").child("site") }
-pub fn App.search_id(s: App) -> ui.Id { s.base().child("list").child(if s.bottom_search() { "bottom" } else { "top" }).child("find").child("in").child("q") }
+fn App.search_inner(s: App) -> ui.Id { s.base().child("list").child(if s.bottom_search() { "bottom" } else { "top" }).child("find").child("in") }
+pub fn App.search_id(s: App) -> ui.Id { s.search_inner().child("q") }
+fn App.search_clear_id(s: App) -> ui.Id { s.search_inner().child("clear").child("do") }
 
 /// Whether a field took what was typed or pasted, for the form's line of what went wrong.
 fn App.took(mut s: App, whole: bool) {
@@ -1404,6 +1485,16 @@ fn App.in_flow(s: App) -> bool { (s.flow.on() && s.flow.turn != .Linked) || s.sh
 
 /// Nothing is revealed any more.
 pub fn App.hide(mut s: App) { leave_file(mut s); s.reveal = ""; s.unfit = ""; if s.seen is .Some(cell) { cell.clear() } }
+
+// Search and Settings replace the stack directly, bypassing Back.
+// Retire the desktop file preview before a late read can refill it.
+fn App.exit_detail(mut s: App) -> bool {
+    if !s.words.os.desktop() { return true }
+    // A key queued before the modal appeared must not strand it.
+    if s.sheet is .Items { sheet: .Gallery { .. } } { return false }
+    if !s.path.is_empty() && s.path[s.path.len() - 1] is .Entry { .. } { leave_file(mut s) }
+    true
+}
 
 fn App.up(mut s: App) {
     if !s.path.is_empty() { s.path.truncate(s.path.len() - 1) }

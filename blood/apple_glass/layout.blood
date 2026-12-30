@@ -27,3 +27,29 @@ pub fn page(left: f32, top: f32, width: f32, height: f32, back: f32, first: f32,
         tools_x: first_x, tools_w: first, search_x: last_x, search_w: last
     })
 }
+
+/// At narrow widths Search has its own row. While editing, the top row
+/// contains only Lock on both platforms. Zero widths remove old materials.
+pub fn bottom(left: f32, top: f32, width: f32, height: f32, leading: f32, lock: f32, tools: f32, phone: bool, finding: bool) -> Bar {
+    Bar { left, top, width, height, lock_x: if phone { 20.0 } else { leading }, lock_w: lock,
+        tools_x: width - (if phone { 20.0 } else { 8.0 }) - tools, tools_w: if finding { 0.0 } else { tools },
+        search_x: 0.0, search_w: 0.0, phone_list: phone }
+}
+
+/// The phone's Search strip occupies the bottom of the usable list
+/// above any software-key banner and outside the home indicator inset.
+@derive(Copy)
+pub struct Dock {
+    pub top: f32
+    pub height: f32
+    pub side: f32
+    pub dark: bool
+    pub rgb: (f32, f32, f32)
+}
+
+fn search_frame(b: Bar, row_y: f32) -> (f32, f32, f32, f32) {
+    if b.dock is .Some(d) {
+        return (b.left + d.side, d.top, b.width - 2.0 * d.side, d.height)
+    }
+    (b.left + b.search_x, row_y, b.search_w, 36.0)
+}

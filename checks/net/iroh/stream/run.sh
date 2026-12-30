@@ -14,7 +14,7 @@ cp "$here/fixture.blood" quic/
 # Exercise the exact local QUIC stream identifiers, send buffers and
 # reassembly without instantiating any endpoint, handshake or packet layer.
 cp "$root"/blood/net/iroh/quic/{stream,byte_range,send_buffer,reassembly}.blood quic/
-for method in read write writable finish; do
+for method in open read write writable finish; do
     grep -F "pub fn Connection.$method(" "$root/blood/net/iroh/quic/connection_streams.blood" > api
     grep -F "pub fn Connection.$method(" quic/fixture.blood > fake
     cmp api fake
@@ -42,6 +42,12 @@ printf 'Workspace { toolchain: "0.0.25", members: ["node", "quic", "stream"] }\n
 target=iroh_stream
 # Include node and stream regressions in the same compiler invocation.
 combined=0
+consumer=0
+if [ "${1:-}" = --consumer ]; then
+    consumer=1
+    shift
+    set -- --server -k "open app errors" "$@"
+fi
 if [ "${1:-}" = --workers ]; then
     combined=1
     shift
@@ -73,7 +79,7 @@ fi
 if [ "$target" = iroh_server ]; then
     mkdir server
     cp "$root"/blood/net/iroh/server/*.blood server/
-    cp "$here"/../server/server_tests.blood server/
+    cp "$here"/../server/{server,qr}_tests.blood server/
     # Compare actual app bytes to the current Road frame parser in
     # isolation. The test uses only its buffer, never its TCP backend.
     {
@@ -91,14 +97,19 @@ if [ "$target" = iroh_server ]; then
         for method in "$@"; do
             grep -F "    fn $method(" link | sed 's/^    //;s/;$//' >api
             grep -F "pub fn $owner.$method(" "server/$file.blood" |
-                sed -E "s/^pub fn $owner[.]([a-z]+)[(](mut )?[str]: $owner(, )?/fn \1(/;s/ needs \{.*$//;s/ \{$//" >adapter
+                sed -E "s/^pub fn $owner[.]([a-z]+)[(](mut )?[strg]: $owner(, )?/fn \1(/;s/ needs \{.*$//;s/ \{$//" >adapter
             cmp api adapter
         done
     }
     check_methods Established established send next over way
     check_methods SyncSessions sync_sessions send next over way met done keep
     check_methods SyncRetries retry tried
+    check_methods SyncGuest sync_guest send next over way met done keep tried
+    check_methods QrSessions qr_tests send next over way keep
     sed -i 's/"datagram"/"datagram", "server"/' workspace.blood
+fi
+if [ "$consumer" = 1 ]; then
+    bash "$here/../server/consumer.sh" "$root"
 fi
 export BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 BLOOD_JOBS=1
 blood test "$target" "$@" </dev/null

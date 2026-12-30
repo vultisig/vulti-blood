@@ -5,6 +5,7 @@ pub fn sample(id: u64) -> Stream { Stream { id } }
 pub struct StreamStopped { pub code: u64 }
 pub struct StreamReset { pub code: u64 }
 pub struct Closed {}
+pub struct StreamLimit {}
 pub struct Read { pub len: u64, pub fin: bool }
 pub linear struct Connection {
     pub peer: Option<std.sys.SocketAddr> = .None
@@ -18,6 +19,8 @@ pub linear struct Connection {
     pub finishes: u64 = 0
     pub reads: u64 = 0
     pub broken: bool = false
+    pub opened: u64 = 0
+    pub credit: u64 = 1
     events: std.VecDeque<Event> = std.VecDeque.new()
 }
 
@@ -169,4 +172,12 @@ pub fn Endpoint.replace_id(mut e: Endpoint, id: ConnId) { e.id = id }
 pub fn Endpoint.event(mut e: Endpoint) -> Option<(ConnId, Event)> {
     let .Some(event) = e.connection.event() else { return .None }
     .Some((e.id, event))
+}
+
+pub fn Connection.open(mut c: Connection, dir: Dir) -> Stream fails { StreamLimit, Closed } {
+    if c.broken { fail Closed {} }
+    if dir != .Bidi || c.opened >= c.credit { fail StreamLimit {} }
+    let stream = sample(c.opened * 4)
+    c.opened += 1
+    stream
 }

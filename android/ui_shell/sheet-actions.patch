@@ -1,0 +1,23 @@
+--- a/screens/entry.blood
++++ b/screens/entry.blood
+@@ -486,4 +486,8 @@
+ fn sheet_buttons(s: App, mut v: ui.View<Msg>, go: str, on: bool, c: app.look.Ink, move msg: Msg) {
+     if on { v.key(.Enter, ui.Mods {}, msg.clone()) }
++    if s.handset {
++        phone_sheet_pair(s, mut v, c, "cancel", go, on, move msg)
++        return
++    }
+     if s.phone_form() {
+         let limit = (s.sheet_wide() - 52.0) / 2.0
+--- a/screens/way_in.blood
++++ b/screens/way_in.blood
+@@ -24,2 +24,9 @@
+ fn say_button(s: App, mut v: ui.View<Msg>, key: str, en: str, face: app.look.Face, on: bool, c: app.look.Ink, move msg: Msg) {
++    if s.handset && (face == .Pale || face == .Filled) {
++        let name = s.t(en)
++        let font = app.look.font_at(s.phone_action_pt, ui.FACE_SEMIBOLD, .Center)
++        let (w, h) = preview_button_size(s.sheet_wide(), v.measure_text(name, font), app.look.line_of(s.phone_action_pt))
++        phone_sheet_button(s, mut v, c, key, name, w, h, face == .Pale, on, move msg)
++        return
++    }
+     if s.words.os == .Ios && (face == .Pale || face == .Filled) {

@@ -1,0 +1,44 @@
+namespace bquic
+
+fn check_one(value: u64) needs { std.test.Asserts } fails { VarintTooLarge } {
+    let out = std.bytes.Bytes.new()
+    out.push_byte(0x5a)
+    encode_varint(value, mut out)?
+    let width = varint_len(value)?
+    assert out.len() == width + 1
+    for cut in 0..width {
+        let at: u64 = 1
+        assert take_varint(out.view_of()[..cut + 1], mut at) is .None
+        assert at == 1
+    }
+    out.push_byte(0xab)
+    let at: u64 = 1
+    assert take_varint(out, mut at) == .Some(value)
+    assert at == width + 1
+    assert take_chunk(out, mut at, 2) is .None
+    assert at == width + 1
+    assert take_chunk(out, mut at, 1) == .Some(Chunk { at: width + 1, len: 1 })
+    assert at == out.len()
+}
+
+test "varint cursor round trips every small value, longer boundaries and truncations" {
+    for i in 0..16384u64 { check_one(i)? }
+    for n in [16384u64, 1073741823, 1073741824, MAX_VARINT] { check_one(n)? }
+}
+
+test "packet length, emitted bytes and reconstruction across wrap boundaries" {
+    for base in [1u64, 255, 65535, 16777215, 4294967295, MAX_VARINT - 2147483648] {
+        for gap in [1u64, 127, 128, 32767, 32768, 8388607, 8388608, 2147483647] {
+            let number = base + gap
+            let width = packet_number_len(number, .Some(base)) ?? 0
+            assert width >= 1 && width <= 4
+            let out = std.bytes.Bytes.new()
+            push_packet_number(mut out, number, width)
+            assert out.len() == width
+            let truncated: u64 = 0
+            for b in out.view_of() { truncated = (truncated << 8) | b.to_u64() }
+            assert decode_packet_number(truncated, width, .Some(base)) == .Some(number)
+            assert decode_packet_number(truncated, width, .Some(number - 1)) == .Some(number)
+        }
+    }
+}

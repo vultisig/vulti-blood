@@ -1,26 +1,17 @@
 --- a/screens/files.blood
 +++ b/screens/files.blood
-@@ -13,3 +13,9 @@
-     // FileViews.swift:53
--    sheet_at(s, mut v, "", 365.0, false, c, { mut v => sheet_buttons(s, mut v, "Save", s.items_ready(), c, .Items { msg: .Go }) }) { mut v =>
-+    sheet_at(s, mut v, "", 365.0, false, c, { mut v =>
-+        if s.handset {
-+            let on = s.items_ready()
-+            return_key(mut v, on, .Items { msg: .Go })
-+            phone_sheet_pair(s, mut v, c, "cancel", "Save", on, .Items { msg: .Go })
-+        } else { sheet_buttons(s, mut v, "Save", s.items_ready(), c, .Items { msg: .Go }) }
-+    }) { mut v =>
-         app.look.section(mut v, "label", "", c) { mut v => name_field(s, mut v, s.t("Label"), c) }
-@@ -30,3 +36,7 @@
+@@ -30,4 +30,8 @@
      let here = s.items.here == f.blob
--    over(s, mut v, f.label, c, { mut v => bar_button(s, mut v, "edit", s.t("Edit"), "", c.primary, c, .Items { msg: .EditFile }) }) { mut v =>
+-    let trailing = if s.words.os.phone() { edit_width(s, mut v) } else { 0.0 }
+-    over(s, mut v, f.label, c, { mut v => bar_button(s, mut v, "edit", s.t("Edit"), "", c.primary, c, .Items { msg: .EditFile }) }, trailing) { mut v =>
++    let trailing = if s.handset { phone_edit_width(s, mut v) } else if s.words.os.phone() { edit_width(s, mut v) } else { 0.0 }
 +    let live = phone_file_live(s)
 +    over(s, mut v, f.label, c, { mut v =>
 +        if s.handset { phone_file_action(s, mut v, c, "edit", "Edit", live, .Items { msg: .EditFile }) }
 +        else { bar_button(s, mut v, "edit", s.t("Edit"), "", c.primary, c, .Items { msg: .EditFile }) }
-+    }) { mut v =>
++    }, trailing) { mut v =>
          app.look.section(mut v, "head", "", c) { mut v =>
-@@ -50,3 +60,7 @@
+@@ -50,3 +54,7 @@
          app.look.section(mut v, "do", "", c) { mut v =>
 -            if !s.words.os.desktop() {
 +            if s.handset {
@@ -28,45 +19,44 @@
 +                row_rule(mut v, "x", c)
 +                phone_file_action(s, mut v, c, "export", "Export", here && live, .Items { msg: .Export })
 +            } else if !s.words.os.desktop() {
-                 v.row("open", ui.Box { h: .Fixed { pt: PLAIN_ROW }, align: .Center }) { mut v => say_button(s, mut v, "b", "Open", .Link, here && !s.items.busy, c, .Items { msg: .OpenFile }) }
-@@ -54,6 +68,8 @@
+                 file_link_action(s, mut v, "open", "Open", here && !s.items.busy, c, .Items { msg: .OpenFile })
+@@ -54,6 +62,8 @@
              }
--            v.row("export", ui.Box { h: .Fixed { pt: PLAIN_ROW }, align: .Center }) { mut v => say_button(s, mut v, "b", "Export", .Link, here && !s.items.busy, c, .Items { msg: .Export }) }
-+            if !s.handset { v.row("export", ui.Box { h: .Fixed { pt: PLAIN_ROW }, align: .Center }) { mut v => say_button(s, mut v, "b", "Export", .Link, here && !s.items.busy, c, .Items { msg: .Export }) } }
-             if s.items.no_preview || (here && s.words.os.desktop() && (app.b.peek_of(f.name, f.mime) == .None || s.items.pictures.none.contains(picture_key(.Peek, f.blob)))) { plain_row(mut v, "none", s.t("No preview. Use Export"), "", c) }
+-            file_link_action(s, mut v, "export", "Export", here && !s.items.busy, c, .Items { msg: .Export })
++            if !s.handset { file_link_action(s, mut v, "export", "Export", here && !s.items.busy, c, .Items { msg: .Export }) }
+             if s.items.no_preview || (here && s.words.os.desktop() && (app.b.peek_of(f.name, f.mime) == .None || s.items.pictures.none.contains(picture_key(.Peek, f.blob)))) { file_warning(mut v, s.words.os.phone(), s.t("No preview. Use Export"), c) }
          }
 -        delete_row(s, mut v, c)
 +        if s.handset {
 +            app.look.section(mut v, "end", "", c) { mut v => phone_file_action(s, mut v, c, "delete", "Delete", live, .AskDelete) }
 +        } else { delete_row(s, mut v, c) }
      }
-@@ -102,4 +118,6 @@
-     let title = s.words.with("Preview of {0}", [if f.label.is_empty() { f.name.clone() } else { f.label.clone() }])
--    v.stack("peek", ui.Box { h: .Fixed { pt: if opens { tall + 6.0 + 14.0 } else { tall } } }) { mut v =>
--        if opens {
+@@ -131,4 +141,5 @@
+     let height = if opens { std.num.max(s.detail_touch(), tall + 6.0 + 14.0) } else { tall }
 +    let live = !s.handset || phone_file_live(s)
-+    let height = if opens { tall + 6.0 + 14.0 } else { tall }
-+    v.stack("peek", ui.Box { h: .Fixed { pt: if s.handset { std.num.max(48.0, height) } else { height } } }) { mut v =>
+     v.stack("peek", ui.Box { h: .Fixed { pt: height } }) { mut v =>
+-        if opens {
 +        if opens && live {
              let st = v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
-@@ -109,3 +127,3 @@
+@@ -138,3 +149,3 @@
              body(mut v)
--            if opens { app.look.say(mut v, "hint", s.t("Click to open"), 10.0, ui.FACE_REGULAR, c.dim) }
-+            if opens && live { app.look.say(mut v, "hint", s.t("Click to open"), 10.0, ui.FACE_REGULAR, c.dim) }
+-            if opens { preview_hint(s, mut v, c) }
++            if opens && live { preview_hint(s, mut v, c) }
              v.decorative()
-@@ -114,2 +132,3 @@
+@@ -143,2 +154,3 @@
      if !opens { v.describe_role(.Label); v.describe_name(title) }
 +    else if !live { v.describe(ui.DISABLED, ""); v.describe_role(.Button); v.describe_name(title) }
  }
 --- a/groups/items.blood
 +++ b/groups/items.blood
-@@ -396,6 +396,6 @@
+@@ -413,7 +413,7 @@
          .PickFile => { s.menu = 0; app.pick_file(mut s) }
 -        .EditFile => app.edit_file(mut s),
 -        .OpenFile => app.phone_file(mut s),
 +        .EditFile => if !s.handset || app.phone_file_live(s) { app.edit_file(mut s) },
 +        .OpenFile => if !s.handset || app.phone_file_live(s) { app.phone_file(mut s) },
-         .PreviewTurn { key, forward } => app.preview_turn(mut s, key, forward),
+         .PreviewTurn { key, forward, arrow, edge } => app.preview_turn(mut s, key, forward, arrow, edge),
+         .PreviewRetry { key } => app.preview_retry(mut s, key),
 -        .Export => app.export_file(mut s),
 +        .Export => if !s.handset || app.phone_file_live(s) { app.export_file(mut s) },
          .LinkTo { id } => if s.sheet == (app.Sheet.Items { sheet: .AddCode }) { s.todo.push(.Items { work: .LinkTo { id } }) },

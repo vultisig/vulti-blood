@@ -1,0 +1,117 @@
+namespace app
+@derive(Copy, Eq) enum Os { Ios, Mac, Android }
+@derive(Copy, Eq) enum Screen { Locked, Unlocked }
+struct Words { os: Os = .Ios }
+struct Open { unlocked: bool = true }
+fn Open.there(o: Open) -> bool { o.unlocked }
+struct Items {
+    scanning: bool = false, picking: bool = false, busy: bool = false
+    scan_turn: u64 = 7, scan_note: str = ""
+}
+struct App {
+    words: Words = Words {}, open: Open = Open {}, items: Items = Items {}
+    screen: Screen = .Unlocked, menu: u64 = 0, error: str = "", form: Scan = .Card
+    count: u64 = 0, requests: u64 = 0, reads: u64 = 0, saving_now: bool = false
+}
+fn App.scans(s: App, what: Scan) -> bool { s.form == what }
+fn App.photo_count(s: App) -> u64 { s.count }
+fn App.saving(s: App) -> bool { s.saving_now }
+fn App.keeping(_s: App) -> bool { false }
+fn App.asked_over(s: App) -> bool { !s.error.is_empty() }
+fn App.unread(mut s: App, _what: Scan) { s.items.scan_note = "unread" }
+fn keep_photo(mut s: App, what: Scan, image: [u8]) {
+    assert what == s.form && image.len() == 2 && image[0] == 3
+    s.count += 1
+}
+struct Batch { files: Vec<Vec<u8>>, missed: u64 = 0 }
+enum Answer { File { path: str, bytes: Vec<u8> }, Photos { photos: Batch }, Cancelled, Failed }
+enum Job { Read { image: Vec<u8>, barcodes: bool }, Code { image: Vec<u8> }, Photos { most: u64, camera: bool } }
+enum Want { Picture { what: Scan, turn: u64 }, Scanned { what: Scan, turn: u64 } }
+enum Wanted { Items { wanted: Want } }
+enum Span { Vault }
+service Host { fn discarded(); }
+layer Recording: Host { fn discarded() {} }
+fn wipe(move a: Answer) needs { Host } {
+    Host.discarded()
+    match move a {
+        .Photos { photos } => { let p = move photos; wipe_photos(mut p.files) }
+        .File { bytes, .. } => bytes.zeroize(),
+        _ => ()
+    }
+}
+fn App.ask(mut s: App, _span: Span, move job: Job, move w: Wanted) {
+    match move job {
+        .Photos { most, camera } => {
+            assert camera && most == 1 && s.items.scanning
+            assert w is .Items { wanted: .Picture { what, turn } } && what == s.form && turn == s.items.scan_turn
+            s.requests += 1
+        }
+        .Read { image, barcodes } => {
+            assert w is .Items { wanted: .Scanned { what, turn } } && what == s.form && turn == s.items.scan_turn
+            assert image.len() == 2 && image[1] == 4 && barcodes == (s.form == .Id)
+            s.reads += 1
+            image.zeroize()
+        }
+        .Code { .. } => assert false
+    }
+}
+fn one() -> Answer { .Photos { photos: Batch { files: [[3, 4]] } } }
+
+test "one iOS still reaches the current form and only IDs ask for barcodes" {
+    provide { Recording } {
+        for what in [Scan.Card, Scan.Id] {
+            let s = App { form: what }
+            scan_still(mut s, what, 7)
+            scan_still(mut s, what, 7)
+            assert s.requests == 1
+            picture_chosen(mut s, what, 7, one())
+            assert s.items.scanning && s.count == 1 && s.reads == 1
+        }
+    }
+}
+
+test "no queued camera tap on a new form, a full form or another platform" {
+    let s = App {}
+    scan_still(mut s, .Card, 6)
+    scan_still(mut s, .Id, 7)
+    s.form = .Wifi
+    scan_still(mut s, .Wifi, 7)
+    s.form = .Card
+    s.words.os = .Mac
+    scan_still(mut s, .Card, 7)
+    s.words.os = .Android
+    scan_still(mut s, .Card, 7)
+    s.words.os = .Ios
+    s.count = 4
+    scan_still(mut s, .Card, 7)
+    s.count = 0
+    s.screen = .Locked
+    scan_still(mut s, .Card, 7)
+    assert !s.items.scanning && s.requests == 0
+}
+
+test "late picker answers never replace another request or a saving form" {
+    provide { Recording } {
+        let s = App {}
+        scan_still(mut s, .Card, 7)
+        picture_chosen(mut s, .Card, 6, one())
+        assert s.items.scanning && s.reads == 0 && s.count == 0
+        s.saving_now = true
+        picture_chosen(mut s, .Card, 7, one())
+        assert !s.items.scanning && s.reads == 0 && s.count == 0
+    }
+}
+
+test "cancel is quiet and malformed or missed stills never reach the reader" {
+    provide { Recording } {
+        let s = App {}
+        scan_still(mut s, .Card, 7)
+        picture_chosen(mut s, .Card, 7, .Cancelled)
+        assert !s.items.scanning && s.items.scan_note.is_empty()
+        for p in [Batch { files: [] }, Batch { files: [[]] }, Batch { files: [[3, 4]], missed: 1 }, Batch { files: [[3, 4], [3, 4]] }] {
+            scan_still(mut s, .Card, 7)
+            picture_chosen(mut s, .Card, 7, .Photos { photos: Batch { files: p.files.clone(), missed: p.missed } })
+            assert !s.items.scanning && s.items.scan_note == "unread" && s.reads == 0 && s.count == 0
+        }
+    }
+}

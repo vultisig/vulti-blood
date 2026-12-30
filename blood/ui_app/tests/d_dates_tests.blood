@@ -104,3 +104,56 @@ test "a turn of the window's work asks for what the last frame wanted, and then 
         app.dates.close(book)
     }
 }
+
+test "returning to a phone refreshes formatted labels and cancels outstanding date requests" {
+    let asked = std.sync.Shared.new_mutex<Vec<str>>([])
+    defer std.sync.Shared.release_mutex<Vec<str>>(move asked)
+    provide { Says(asked, false) } {
+        for os in [app.os.Os.Ios, app.os.Os.Android] {
+            let s = app.App.new(app.words.Words.english())
+            s.words.os = os
+            let book = app.dates.open()
+            s.words.book = book
+            assert app.dates.said(book, 7000, .DayTime, 0).is_none()
+            assert app.dates.tell(book, 7090) && s.moment(7000) == "Tag und Zeit 7000"
+            assert app.dates.said(book, 6000, .Day, 0).is_none() && app.dates.wants(book)
+            s.used_said = .Some(("entry", "old label"))
+            let version = s.version
+            s.refresh_phone_dates()
+            assert s.version == version + 1 && s.used_said.is_none()
+            assert !app.dates.wants(book) && !app.dates.tell(book, 7091)
+            assert s.moment(7000) != "Tag und Zeit 7000" && app.dates.wants(book)
+            assert app.dates.tell(book, 7091) && s.moment(7000) == "Tag und Zeit 7000"
+            assert !app.dates.wants(book)
+            s.close_phone_dates()
+            assert s.words.book == 0
+            s.close_phone_dates()
+            assert s.words.book == 0
+        }
+    }
+}
+
+test "a desktop without relative text never shows tomorrow as the last sync" {
+    for os in [app.os.Os.Linux, .Windows] {
+        let w = app.words.Words.english()
+        w.os = os
+        assert app.devices.ago(w, 86400, 86399) == "now"
+        w.language = "de"
+        assert app.devices.ago(w, 86400, 86399) == "1970-01-01"
+        assert app.devices.ago(w, std.u64.MAX, 0) == "1970-01-01"
+        assert app.devices.ago(w, 86399, 86400) == "1970-01-01"
+        let asked = std.sync.Shared.new_mutex<Vec<str>>([])
+        defer std.sync.Shared.release_mutex<Vec<str>>(move asked)
+        w.book = app.dates.open()
+        defer app.dates.close(w.book)
+        provide { Says(asked, true) } {
+            assert app.devices.ago(w, 172800, 86398) == "1970-01-01" && app.dates.tell(w.book, 86398)
+            assert app.devices.ago(w, 172800, 86399) == "1970-01-01" && !app.dates.wants(w.book)
+            assert app.devices.ago(w, 172800, 86400) == "1970-01-02" && app.dates.tell(w.book, 86400)
+        }
+        provide { Says(asked, false) } {
+            assert app.devices.ago(w, 6000, 6060) == "1970-01-01" && app.dates.tell(w.book, 6060)
+            assert app.devices.ago(w, 6000, 6060) == "vor 60 s"
+        }
+    }
+}

@@ -40,6 +40,8 @@ namespace app.adding
 /// SECRET. `end` it.
 pub struct Adding {
     expected_key: Vec<u8> = []
+    /// This keyed host was recovered in memory and has no slot on disk yet.
+    recovering: bool = false
     role: Role = .Host
     step: Step = .Off
     /// The vault as this device has it; a new device: its name and slots until it comes.
@@ -406,6 +408,10 @@ fn Adding.hand_over(mut a: Adding) needs { app.device.Disk, app.device.Keys, app
 /// A keyed host's vault is open while it runs: what changed meanwhile is in its slot.
 fn Adding.reload(mut a: Adding) needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
     if !a.keyed { return }
+    if a.recovering {
+        if !a.one || !(app.device.Disk.checked_read(app.stored.MAIN) is .Some(.None)) || app.stored.in_slot(a.stored)? { fail say(ALREADY) }
+        return
+    }
     let f = app.stored.find(a.stored.name)?
     let .Some(v) = move f.vault else { app.call.end(f.slot); app.call.end(f.decoy_slot); fail say("no vault") }
     let fresh = v
@@ -421,10 +427,26 @@ fn Adding.new_saved(mut a: Adding, m: app.link.In, now: u64) needs { app.device.
     a.reload()?
     // The share from before stays until the other device says it saved: if it never does, this one opens the vault with it still.
     let waiting: Vec<u8> = if a.keyed { [] } else { [a.other] }
-    a.stored.new_keys(std.mem.replace(mut a.share, 0), a.roster, waiting, a.one)?
-    a.committed = true
-    a.stored.call_it(a.new, a.heard(a.new))
-    a.stored.save()?
+    if a.recovering {
+        // The phone has saved. Commit the recovered log and both slots together,
+        // without persisting a temporary one-device vault or its keys.
+        app.call.end(a.stored.share)
+        a.stored.share = std.mem.replace(mut a.share, 0)
+        a.stored.roster = a.roster.clone()
+        a.stored.key_unchecked = .Some(a.stored.epoch()?)
+        a.stored.call_it(a.new, a.heard(a.new))
+        let cover = app.stored.vault_from(a.decoy)?
+        defer app.call.end(cover)
+        let d = app.stored.decoy_of(a.stored, cover)?
+        defer d.end_keeping_vault()
+        let _ = a.stored.saved_with(.Some(d.sealed()?))?
+        a.committed = true
+    } else {
+        a.stored.new_keys(std.mem.replace(mut a.share, 0), a.roster, waiting, a.one)?
+        a.committed = true
+        a.stored.call_it(a.new, a.heard(a.new))
+        a.stored.save()?
+    }
     a.stored.set_main()?
     // AddDevice.swift 197 and 314: on the two devices that were there. Rejoined or new: not on the new one.
     let _ = app.lockbox.record(actlog.activity.DEVICE_ADDED, "", "", [], now)

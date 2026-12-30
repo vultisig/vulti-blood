@@ -224,3 +224,48 @@ test "without a vault they wait in memory for one; where a code is read, the fir
         w.s.close()
     }
 }
+
+test "desktop external files dropped on a visible folder reach it once" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        w.s.words.os = .Linux
+        assert w.press("Files") == ""
+        w.settle()
+        lay("/d/one.txt", "a")
+        lay("/d/two.txt", "bb")
+        let (x, y) = app.d_rowmenu_tests.middle(mut w, "Taxes, ")
+        assert x >= 0.0 && y >= 0.0
+        app.d_rowmenu_tests.input(mut w, .Files { phase: .Over, x, y })
+        assert w.s.items.rows.over == .Some("Taxes") && !w.s.items.drops.over
+        app.d_rowmenu_tests.input(mut w, .Files { phase: .Dropped, x, y, paths: ["/d/one.txt"] })
+        assert w.s.items.rows.over.is_none() && w.s.items.drops.paths.is_empty()
+        w.settle()
+        assert w.s.items.folder == "Taxes" && w.s.items.name.value == "one"
+        assert w.s.sheet == (app.Sheet.Items { sheet: .File { id: "" } }) && w.s.items.drops.held.is_empty()
+        w.send(.Cancel)
+        w.send(.Items { msg: .Folder { path: "" } })
+        w.settle()
+        w.s.words.os = .Windows
+        let before = w.s.open.contents.entries.len()
+        // The user went into another folder and came back before a
+        // pending read finished. A path match alone must not retarget it.
+        let to = app.FolderDrop { path: "Taxes", revision: w.s.items.file_revision, opening: w.s.opened_n }
+        w.send(.Items { msg: .Folder { path: "Taxes" } })
+        w.send(.Items { msg: .Folder { path: "" } })
+        w.settle()
+        app.gathered(mut w.s, [app.drops.Item { path: "/d/one.txt", folder: "" }], 0,
+            [app.drops.Held { name: "one.txt", folder: "", data: [1] }], .None, .Some(to))?
+        assert w.s.items.folder == "" && w.s.sheet == .None && w.s.items.drops.held.is_empty()
+        let (fx, fy) = app.d_rowmenu_tests.middle(mut w, "Taxes, ")
+        assert fx >= 0.0 && fy >= 0.0
+        app.d_rowmenu_tests.input(mut w, .Files { phase: .Dropped, x: fx, y: fy, paths: ["/d/one.txt", "/d/two.txt"] })
+        assert w.s.items.drops.paths.is_empty()
+        w.settle()
+        let result = kept(w.s.open.contents.entries)
+        assert result.contains("Taxes|one|one.txt|text/plain|1") && result.contains("Taxes|two|two.txt|text/plain|2")
+        assert w.s.open.contents.entries.len() == before + 2
+        w.s.close()
+    }
+}

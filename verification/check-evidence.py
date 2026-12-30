@@ -62,9 +62,11 @@ for cert in sorted(bundles):
     theorems.update((cert,n) for n in derived)
     receipts=sum(int(a) for _,a,_,_ in rows)+len(derived)+len(re.findall(r"^LEMMA ",log,re.M))
     require(f' receipts={receipts} theorems={len(derived)} ' in log,'Wrong VC count for '+cert.name)
-    if cert.stem in ('time','wide','mirror','concurrent','storage','der','projected','gf256','records','rounding'):
+    if cert.stem in ('time','wide','mirror','concurrent','storage','der','projected','gf256','records','rounding','signed','decoy_selection','decoy_restore','decoy_predicates','decoy_mirror',
+                      'decompose_zero','decompose_middle','decompose_wrap','hint','tls_wire',
+                      'slot_fields','slot_history','slot_authority','slot_faults'):
         require('MODULAR_CLOSURE ok' in log and 'all proved in this run' in log,cert.name)
-require((len(bundles),len(names),goals,len(theorems))==(45,234,3320,66),'Unexpected theorem coverage')
+require((len(bundles),len(names),goals,len(theorems))==(62,368,4344,77),'Unexpected theorem coverage')
 require(report(check_readme=True)==(here/'COVERAGE.md').read_text(),'Coverage inventory changed')
 print(f'Sources and receipts match. {len(bundles)} bundles, {len(names)} contract checks, {goals} goals, {len(theorems)} derived theorems.')
 if len(sys.argv)==1:

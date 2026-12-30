@@ -13,10 +13,10 @@ struct Front { s: App, said: bool = false, sized: bool = false, woken: u64 = 0, 
 /// What had the keys as the finger came down, and what the keyboard was open for. A press takes the keys at once; one that turns into a scroll gives them back.
 @derive(Copy) struct Had { focus: ui.Id, typing: u32 }
 /// A finger that is down and has not moved: where, and since when.
-@derive(Copy) struct Finger { a: i32, b: i32, since: u64 }
+@derive(Copy) struct Finger { a: i32, b: i32, since: u64, owner: Option<(u64, u64)> = .None }
 /// `ViewConfiguration.getLongPressTimeout`
 const HOLD_MS: u64 = 400
-struct Droid { front: Front, view: ui.android.Surface<Msg>, kept: u64 }
+struct Droid { front: Front, view: ui.android.Surface<Msg>, kept: u64, layout_pending: bool = false }
 /// What the layers hold from one event to the next.
 struct Kept {
     folder: str
@@ -152,6 +152,7 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
             way: move way, changes: move changes, held: move held, logged: std.sync.Shared.new_mutex<str>("")
         }) { .Ok(at) => at, .Err(back) => { ended(move back); return 0 } }
         let s = App.new(words_)
+        s.words.book = app.dates.open()
         s.handset = true
         s.view_root = ui.key("phone").child("root")
         s.dark = line[2] == "dark"
@@ -192,12 +193,65 @@ fn hear(mut k: Kept, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) -
 /// What the keyboard is for: the toolkit's own fields say it themselves; those that `fields.blood` makes out of what is typed are plain ones.
 fn typing_now(d: Droid) -> u32 { let own = d.view.typing(); if own != ui.android.TYPING_NONE { own } else if d.front.s.items.typing.is_some() { ui.android.TYPING_TEXT } else { own } }
 
-/// A finger was held on something: what a mouse's right button does. Where that opened a menu, the finger's own press is given up, and the phone ticks.
+// Remember the original control. A fresh row can occupy the same point
+// after an asynchronous list update, even under a stationary finger.
+fn finger_at(d: Droid, a: i32, b: i32, since: u64) -> Finger {
+    let owner: Option<(u64, u64)> = if d.view.inner.window.pick(.Control, a.to_f32() / 16.0, b.to_f32() / 16.0) is .Some(hit) {
+        .Some((hit.target.owner.key, hit.target.owner.gen))
+    } else { .None }
+    Finger { a, b, since, owner }
+}
+
+fn row_action(key: u64, now: u64) -> ui.engine.HostEvent {
+    ui.engine.HostEvent {
+        kind: ui.engine.EV_A11Y_ACTION, mods: ui.engine.A11Y_ACT_SHOW_MENU
+        a: key.to_u32().to_i32(), b: (key >> 32u64).to_u32().to_i32(), t_ns: now
+    }
+}
+
+// Resolve the keyboard target before paste_event can dismiss a foreground offer.
+// The same control action as a long press leaves ordinary focused buttons alone.
+fn phone_menu_event(f: Front, typing: u32, focus: ui.Id, waiting: bool, ev: ui.engine.HostEvent) -> Option<ui.engine.HostEvent> {
+    if ev.kind == ui.engine.EV_A11Y_ACTION && ev.mods == ui.engine.A11Y_ACT_SHOW_MENU { return .Some(ev) }
+    if ev.kind != ui.engine.EV_KEY || ev.a != ui.engine.HOST_KEY_F10 || ev.mods != 2u32 { return .None }
+    if waiting || focus.is_none() || !phone_shortcut_ready(f, typing) || !f.s.phone_hold() { return .None }
+    .Some(row_action(focus.bits, ev.t_ns))
+}
+
+// Keep explicit reader actions on their existing list path.
+fn phone_menu_target(s: App, keyboard: bool) -> bool {
+    if keyboard { s.phone_hold() } else { s.row_accessible() }
+}
+
+// Only a keyboard-opened row menu moves focus. A folder may have no
+// destinations and some choices are headings or disabled.
+fn phone_menu_heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>, source: ui.Id) -> ui.Cmds<Msg> {
+    let opening = !source.is_none() && f.s.items.rows.menu.is_none() && m is .Items { msg: .Row { msg: .Open { .. } } }
+    let reply = heard(mut f, move m, move c)
+    if opening && f.s.items.rows.menu.is_some() {
+        f.s.items.rows.back = source
+        let all = row_flat(f.s)
+        for i in 0..all.len() {
+            if all[i].on && all[i].msg.is_some() {
+                reply.focus(f.s.row_choice_id(i, all[i].msg))
+                break
+            }
+        }
+    }
+    move reply
+}
+
 fn held(mut d: Droid, at: Finger, now: u64) needs { app.phone.Java, ui.WindowHost } {
-    if d.front.s.items.rows.menu.is_some() { return }
+    if d.front.presence != .Visible || d.front.paste.is_some() || d.front.s.items.rows.menu.is_some() { return }
+    let .Some((key, generation)) = at.owner else { return }
+    let .Some(hit) = d.view.inner.window.pick(.Control, at.a.to_f32() / 16.0, at.b.to_f32() / 16.0) else { return }
+    if hit.target.owner.key != key || hit.target.owner.gen != generation { return }
     if offer_paste(mut d, at) { app.phone.tick_felt(); return }
-    let right = 1u32 << ui.engine.BUTTON_SHIFT
-    for kind in [ui.engine.EV_DOWN, ui.engine.EV_UP] { ui.android.route_text_with(mut d.view.inner.window, mut d.front, ui.engine.HostEvent { kind, mods: right, a: at.a, b: at.b, t_ns: now }, [], picture_of, heard) }
+    if !d.front.s.phone_hold() { return }
+    // Invoke only a row with a menu action. An ordinary control gets
+    // no extra pointer events while waiting for the original release.
+    let e = row_action(key, now)
+    ui.android.route_text_with(mut d.view.inner.window, mut d.front, e, [], picture_of, heard)
     if d.front.s.items.rows.menu.is_none() { return }
     ui.android.route_text_with(mut d.view.inner.window, mut d.front, ui.engine.HostEvent { kind: ui.engine.EV_BLUR, mods: ui.engine.BLUR_POINTER, a: 0, b: 0, t_ns: now }, [], picture_of, heard)
     app.phone.tick_felt()
@@ -236,6 +290,21 @@ fn phone_edges<M>(mut scene: ui.Scene<M>, mut edge: ui.android.Insets, data: [u8
     true
 }
 
+// A new tap can arrive between cancelling the old press and drawing the
+// changed bounds. Keep focus, keyboard and Back events moving as usual.
+fn phone_layout_blocks(visible: bool, waiting: bool, ev: ui.engine.HostEvent) -> bool {
+    if visible && !waiting { return false }
+    ev.kind == ui.engine.EV_DOWN || ev.kind == ui.engine.EV_UP ||
+        (ev.kind == ui.engine.EV_A11Y_ACTION &&
+            (ev.mods == ui.engine.A11Y_ACT_PRESS || ev.mods == ui.engine.A11Y_ACT_SHOW_MENU))
+}
+
+// A cancelled press can still receive Up before redraw. Release its
+// cached keyboard mode unless a scroll has queued focus restoration.
+fn phone_release_focus(mut f: Front, kind: u32) {
+    if kind == ui.engine.EV_UP && f.back.is_none() { f.had = .None }
+}
+
 // BloodView sends BLUR with no UP on a cancelled press. It can also
 // send BLUR just before a scroll starts. Give the previous field back
 // once in either case, unless newer input already chose a different one.
@@ -254,7 +323,7 @@ fn phone_touch_focus(mut f: Front, kind: u32, focus: ui.Id) {
 
 fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) -> u32 needs { app.phone.Java, ui.WindowHost, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     d.front.s.now = app.device.Now.seconds()
-    if ev.kind == END { d.front.s.end_app(); return 0 }
+    if ev.kind == END { app.system.phone_shots(mut d.front.s, h, true); d.front.s.end_app(); d.front.s.close_phone_dates(); return 0 }
     let previous = phone_feedback(d.front.s, d.front.presence)
     let closing_paste = d.front.paste.is_some()
     // The Scan button must request a read during this event.
@@ -271,10 +340,20 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
                 dismiss_paste(mut d.front)
                 phone_photo_hidden(mut d.front.s)
                 item_camera_hidden(mut d.front.s)
+                d.layout_pending = true
                 d.front.visible(false)
             }
-            app.phone.SHOWN => { d.front.lit = false; d.front.visible(true) }
+            app.phone.SHOWN => {
+                d.front.lit = false
+                d.front.visible(true)
+                d.front.s.refresh_phone_dates()
+            }
             app.phone.HANDS => hand_in(mut d.front.s)
+            app.phone.FIND => if phone_find(d.front, typing_now(d)) {
+                d.front.had = .None
+                d.front.back = .None
+                say_to(mut d, .Find)
+            }
             app.phone.CARDS => tell_cards(d.front.s, text)
             _ => ()
         }
@@ -286,12 +365,19 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
     } else if ev.kind == ui.android.EV_TEXT_SCALE {
         let action = phone_text_size(text, d.front.s.phone_action_pt, 15.0)
         let body = phone_text_size(text, d.front.s.preview_body_pt, app.look.BODY)
-        if action != d.front.s.phone_action_pt || body != d.front.s.preview_body_pt {
+        let settings = app.system.SettingsText {
+            title: body
+            detail: phone_text_size(text, d.front.s.system.settings_text.detail, app.look.SMALL)
+            callout: phone_text_size(text, d.front.s.system.settings_text.callout, app.look.CALLOUT)
+        }
+        if action != d.front.s.phone_action_pt || body != d.front.s.preview_body_pt || settings != d.front.s.system.settings_text {
             if action != d.front.s.phone_action_pt { dismiss_paste(mut d.front) }
             d.front.s.phone_action_pt = action
             d.front.s.preview_body_pt = body
+            d.front.s.system.settings_text = settings
             // Never activate a button after its bounds changed under a finger.
-            if phone_text_reflows(d.front.s) {
+            if phone_text_reflows(d.front.s) || app.system.settings_text_active(d.front.s) {
+                d.layout_pending = true
                 d.front.finger = .None
                 stop_pinch(mut d.front.s)
                 ui.android.cancel(mut d.view.inner.window)
@@ -300,6 +386,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
         }
     } else if ev.kind == ui.android.EV_EDGES {
         if phone_edges(mut d.view.inner.window, mut d.front.edge, text) {
+            d.layout_pending = true
             stop_pinch(mut d.front.s)
             d.front.finger = .None
             dismiss_paste(mut d.front)
@@ -310,14 +397,19 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
             let w = ev.a.to_f32() / 16.0
             let hgt = ev.b.to_f32() / 16.0
             // Do not synthesize a long press over a different row after reflow.
-            if w != d.front.w || hgt != d.front.h { d.front.finger = .None; stop_pinch(mut d.front.s) }
+            if w != d.front.w || hgt != d.front.h {
+                d.layout_pending = true
+                d.front.finger = .None
+                stop_pinch(mut d.front.s)
+            }
             d.front.w = w
             d.front.h = hgt
             d.front.sized = true
         }
         if ev.kind == ui.engine.EV_BLUR || ev.kind == ui.engine.EV_DOWN { stop_pinch(mut d.front.s) }
         if person_input(d.front.presence, ev) { d.front.touched = app.phone.since_start_ms() }
-        if !paste_event(mut d, ev) {
+        let menu = phone_menu_event(d.front, typing_now(d), d.view.inner.window.eph.focus, d.layout_pending || d.front.sized || d.front.back.is_some(), ev)
+        if !phone_layout_blocks(d.front.presence == .Visible, d.layout_pending, ev) && !paste_event(mut d, ev) {
             let start = d.front.finger
             phone_touch_focus(mut d.front, ev.kind, d.view.inner.window.eph.focus)
             // What a finger does. The view says SCROLL or MOVE only once it has gone further than a tap may.
@@ -325,25 +417,28 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
                 // An open menu stays where it opened.
                 if d.front.s.menu == 0 && d.front.s.items.rows.menu.is_none() { d.front.s.position_menu(ev.a.to_f32() / 16.0 - d.front.edge.left, ev.b.to_f32() / 16.0 - d.front.edge.top) }
                 d.front.had = .Some(Had { focus: d.view.inner.window.eph.focus, typing: typing_now(d) })
-                d.front.finger = .Some(Finger { a: ev.a, b: ev.b, since: app.phone.since_start_ms() })
+                d.front.finger = .Some(finger_at(d, ev.a, ev.b, app.phone.since_start_ms()))
             } else if ev.kind == ui.engine.EV_UP || ev.kind == ui.engine.EV_MOVE || ev.kind == ui.engine.EV_SCROLL || ev.kind == ui.engine.EV_BLUR || ev.kind == ui.android.EV_PINCH { d.front.finger = .None }
             if ev.kind == ui.android.EV_PINCH && (d.front.s.sheet is .Items { sheet: .Gallery { .. } } || !d.front.s.items.preview.key.is_empty()) {
                 if preview_pinch(mut d.front, d.view.inner.window, ev, text) { d.view.inner.window.invalidate() }
-            } else if ev.kind == ui.engine.EV_A11Y_ACTION && ev.mods == ui.engine.A11Y_ACT_SHOW_MENU {
+            } else if menu is .Some(show) {
                 // A menu action has a control id and no touch coordinates.
-                // Only a control in the foreground list can open a menu.
+                // Recheck the presented screen after handling a pending paste.
                 d.front.finger = .None
-                if d.front.presence == .Visible && d.front.paste.is_none() && d.front.s.row_accessible() {
-                    if d.view.inner.window.rect_of(ui.engine.a11y_event_id(ev)) is .Some(r) {
+                if d.front.presence == .Visible && d.front.paste.is_none() && phone_menu_target(d.front.s, ev.kind == ui.engine.EV_KEY) {
+                    if d.view.inner.window.rect_of(ui.engine.a11y_event_id(show)) is .Some(r) {
                         d.front.s.position_menu(r.x + r.w / 2.0 - d.front.edge.left, r.y + r.h / 2.0 - d.front.edge.top)
-                        ui.android.route_text_with(mut d.view.inner.window, mut d.front, ev, text, picture_of, heard)
+                        let source = if ev.kind == ui.engine.EV_KEY { ui.engine.a11y_event_id(show) } else { ui.Id.none() }
+                        ui.android.route_text_with(mut d.view.inner.window, mut d.front, show, text, picture_of, {
+                            mut f, move m, move c => phone_menu_heard(mut f, move m, move c, source)
+                        })
                     }
                 }
             } else { ui.android.route_text_with(mut d.view.inner.window, mut d.front, ev, text, picture_of, heard) }
             if repeat_field_tap(d, start, ev) { app.phone.reopen_keyboard() }
-            if ev.kind == ui.engine.EV_UP && d.front.back.is_none() { d.front.had = .None }
             if ev.kind == ui.engine.EV_TICK && d.front.finger is .Some(at) { if app.phone.since_start_ms() - at.since >= HOLD_MS { d.front.finger = .None; held(mut d, at, ev.t_ns) } }
         }
+        phone_release_focus(mut d.front, ev.kind)
         paste_chosen(mut d, h, ev.t_ns)
         if move scan_clipboard(mut d.front, h, ev) is .Some(reply) {
             if (try paste_reply(mut d.front.s, move reply)) is .Err(fault) { d.front.s.trouble(fault) }
@@ -362,9 +457,14 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
             let at = d.front.s.now
             say_to(mut d, .Now { at })
         }
+        if d.front.presence == .Visible && d.front.s.window && d.front.s.motion_active() {
+            d.front.s.advance_motion(ev.t_ns)
+            d.view.inner.window.invalidate()
+        }
         put_plain(mut d.front.s, h)
         pictures(mut d.front.s, h)
         d.view.frame_with(d.front, h, picture_of)
+        if d.front.presence == .Visible { d.layout_pending = false }
     }
     let r = d.view.requests(if d.front.had is .Some(x) { x.typing } else { typing_now(d) }, false)
     d.view.copied(h)
@@ -373,13 +473,15 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
         let slot = d.view.inner.window.surface(app.host.CAMERA_SLOT)
         app.phone.place(mut d.front.eye, camera, slot)
     }
-    if d.front.presence == .Visible && (d.front.finger.is_some() || d.front.back.is_some() || d.front.said || d.front.sized || !d.front.s.todo.is_empty() || d.front.s.rang) { r = r | ui.android.REQ_WANTS_FRAME }
+    if d.front.presence == .Visible && (d.front.finger.is_some() || d.front.back.is_some() || d.front.said || d.front.sized || !d.front.s.todo.is_empty() || d.front.s.rang || app.dates.wants(d.front.s.words.book)) { r = r | ui.android.REQ_WANTS_FRAME }
     // Answers ring. What does not is looked at now and then, and nothing else wakes a phone on which nothing moves.
     else {
         let ms: u64 = if d.front.s.polls() { 100 } else if d.front.s.ticks() || d.front.s.looks() { 1000 } else if d.front.s.open.there() { app.autolock.LOOK * 1000 } else { 0 }
         let now_ms = app.phone.since_start_ms()
         app.phone.wake(mut d.front.woken, now_ms, ms)
     }
+    // Keep scheduled work and idle timers independent of the display clock.
+    if d.front.presence == .Visible && d.front.s.window && d.front.s.motion_active() { r = r | ui.android.REQ_WANTS_FRAME }
     let cue = phone_cue(previous, phone_feedback(d.front.s, d.front.presence), ev.kind == ui.engine.EV_UP)
     if cue != 0 { app.phone.tick_felt(cue) }
     phone_light(mut d.front)
@@ -449,7 +551,10 @@ fn person_input(presence: Presence, ev: ui.engine.HostEvent) -> bool {
 }
 
 fn Front.visible(mut f: Front, shown: bool) {
+    f.s.system.about.site_hidden = !shown
     if shown { f.presence = .Visible; return }
+    f.s.system.browsers.settings_ask = 0
+    f.s.system.about.site_visit += 1
     // A system prompt may hide us before a pointer up. Never reopen a
     // row menu or restore a previous field on the first frame back.
     f.finger = .None
@@ -473,6 +578,8 @@ fn Front.finish_hiding(mut f: Front) -> bool {
 /// A worker answer can finish the last exception. In that case process
 /// Lock in this same event, even if the app will not receive another tick.
 fn Front.advance(mut f: Front) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    // Input queued across pause may arrive after visible(false).
+    if f.presence != .Visible { f.s.system.browsers.settings_ask = 0 }
     let _ = f.finish_hiding()
     work(mut f.s)
     if f.finish_hiding() { work(mut f.s) }
@@ -542,6 +649,7 @@ fn put_plain(mut s: App, h: u64) needs { ui.WindowHost } {
 
 /// The pictures that the next frame shows, from their bytes: `app.items.window` of the desktop's loop.
 fn pictures(mut s: App, h: u64) needs { ui.WindowHost } {
+    app.system.phone_shots(mut s, h)
     for id in app.pictures_gone(mut s) { let _ = ui.WindowHost.release_image(h, id.raw.to_u64()) }
     loop {
         let .Some(f) = move app.next_picture(mut s) else { break }
@@ -554,7 +662,8 @@ fn pictures(mut s: App, h: u64) needs { ui.WindowHost } {
 }
 
 fn phone_text_reflows(s: App) -> bool {
-    phone_file_area(s) || s.sheet is .Items { sheet: .FilePreview } ||
+    s.menu != 0 || s.items.rows.menu.is_some() ||
+    !s.error.is_empty() || s.system.help.open.is_some() || phone_file_area(s) || s.sheet != .None ||
         s.screen == .Scanning || s.screen == .CheckScan || s.screen == (Screen.CheckKey { code: false }) ||
         s.screen == .KeyOpen || s.screen == .EmergencyPicture || s.items.eye.to != .Nothing
 }
@@ -567,14 +676,26 @@ fn sized(mut d: Droid) {
 
 // Android gives the keyboard first refusal. A delivered Back is Escape.
 // Leave the focused dialog, scanner or page in charge of that Escape.
-@derive(Copy, Eq) enum PhoneBack { System, Layer, Search }
+@derive(Copy, Eq) enum PhoneBack { System, Layer, Search, Folder }
 
 fn App.phone_back(s: App) -> PhoneBack {
     if s.menu != 0 || s.items.rows.menu.is_some() || s.asked_over() || s.items.eye.sheet().is_some() || s.sheet != .None { return .Layer }
-    if s.screen == .Locked { return .System }
+    if s.screen == .Locked { return if s.using_get() { .Layer } else { .System } }
     if s.screen != .Unlocked || !s.path.is_empty() { return .Layer }
     if s.finding || !s.fields[SEARCH].value.is_empty() { return .Search }
+    if s.phone_folder_back() { return .Folder }
     .System
+}
+
+// Preserve an editor's selection or composition and leave a pending
+// pointer gesture alone. Find belongs only to the list.
+fn phone_shortcut_ready(f: Front, typing: u32) -> bool {
+    f.presence == .Visible && typing == ui.android.TYPING_NONE && f.paste.is_none() && f.finger.is_none()
+}
+
+fn phone_find(f: Front, typing: u32) -> bool {
+    phone_shortcut_ready(f, typing) && f.s.window && f.s.screen == .Unlocked && f.s.open.there() &&
+        !f.s.big && !f.s.in_flow() && f.s.phone_back() != .Layer
 }
 
 fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
@@ -582,6 +703,24 @@ fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
     if m is .PhonePaste {
         if f.paste is .Some(p) { f.paste = .Some(PasteOffer { chosen: true, ..p }) }
         return move c
+    }
+    if (m is .RowMenuFocus { .. } || m is .Items { msg: .FileHop { .. } } ||
+        m is .Items { msg: .PreviewTurn { arrow: true, .. } }) &&
+        (f.presence != .Visible || f.paste.is_some() || f.finger.is_some() || f.s.items.typing.is_some()) { return move c }
+    // A tile or gallery slot can remain current under another layer or
+    // while the activity is away. Check before dismissing Paste.
+    if (m is .Items { msg: .Gallery { .. } } || m is .Items { msg: .Step { .. } } ||
+        m is .Items { msg: .PreviewTurn { .. } } || m is .Items { msg: .PreviewRetry { .. } }) &&
+        (f.presence != .Visible || f.paste.is_some() ||
+        !f.s.window || f.s.screen != .Unlocked || f.s.asked_over() || f.s.menu != 0 ||
+        f.s.items.rows.menu.is_some() || f.s.items.eye.sheet().is_some()) { return move c }
+    if m is .Escape && f.s.phone_back() == .Folder {
+        if f.paste.is_some() { dismiss_paste(mut f); return move c }
+        if f.presence != .Visible || f.finger.is_some() { return move c }
+        let path = app.b.parent(f.s.items.folder)
+        let k = move c
+        on(mut f.s, .Items { msg: .Folder { path } }, mut k)
+        return move k
     }
     dismiss_paste(mut f)
     if f.presence != .Visible && (m is .Items { msg: .TakePhoto } || m is .Items { msg: .Shutter } ||
@@ -666,14 +805,13 @@ fn preview_pinch(mut f: Front, scene: ui.Scene<Msg>, ev: ui.engine.HostEvent, pa
         let (dx, dy) = if pan.is_empty() { (0.0f32, 0.0f32) } else { (pan_delta(pan, 0), pan_delta(pan, 4)) }
         return gallery_pinch(mut f.s, scene, pan.is_empty(), std.f32.from_bits(ev.mods), ev.a.to_f32() / 16.0, ev.b.to_f32() / 16.0, dx, dy)
     }
-    if f.presence != .Visible || f.s.asked_over() || f.s.items.eye.sheet().is_some() ||
-        f.s.menu != 0 || f.s.items.rows.menu.is_some() || !preview_current(f.s, f.s.items.preview.key) {
+    if f.presence != .Visible || f.paste.is_some() || !preview_zoom_live(f.s) {
         f.s.items.preview.zoom.armed = false
         return false
     }
     let rows = f.s.base().child("sheet").child("in").child("mid").child("panel").child(f.s.rows_key())
     let .Some(view) = scene.rect_of(rows) else { f.s.items.preview.zoom.armed = false; return false }
-    let .Some(frame) = scene.rect_of(rows.child("zoom")) else { f.s.items.preview.zoom.armed = false; return false }
+    let .Some(frame) = scene.rect_of(rows.child(preview_zoom_key(f.s.items.preview.key))) else { f.s.items.preview.zoom.armed = false; return false }
     let x = ev.a.to_f32() / 16.0
     let y = ev.b.to_f32() / 16.0
     if pan.is_empty() && !view.contains(x, y) { f.s.items.preview.zoom.armed = false; return false }

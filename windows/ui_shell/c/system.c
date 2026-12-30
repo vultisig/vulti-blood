@@ -51,10 +51,21 @@ static bool moment(int64_t at, SYSTEMTIME *local) {
     return FileTimeToSystemTime(&f, &utc) && SystemTimeToTzSpecificLocalTime(NULL, &utc, local);
 }
 
-enum { OPEN = 1, REVEAL, DAY, DAY_TIME, TIME, DAY_NUMBER, BYTES, NUMBER, DEVICE, PERSON, TONGUE, BOOT, TRASH };
+enum { OPEN = 1, REVEAL, DAY, DAY_TIME, TIME, DAY_NUMBER, BYTES, NUMBER, DEVICE, PERSON, TONGUE, BOOT, TRASH, EXE_VERSION };
 
 // One question and its answer in UTF-8: how long it is, or -1. `a`: a number of the question's.
 int64_t vw_say(uint32_t what, const uint8_t *text, uint64_t n, int64_t a, uint8_t *out, uint64_t cap) {
+    // The running image's version resource is binary. The module owns its memory.
+    if (what == EXE_VERSION) {
+        HRSRC id = FindResourceW(NULL, MAKEINTRESOURCEW(1), RT_VERSION);
+        DWORD size = id ? SizeofResource(NULL, id) : 0;
+        if (!size || size > cap || !out) return -1;
+        HGLOBAL resource = LoadResource(NULL, id);
+        const void *data = resource ? LockResource(resource) : NULL;
+        if (!data) return -1;
+        memcpy(out, data, size);
+        return size;
+    }
     wchar_t *t = wide(text, n), b[600]; int64_t r = -1; SYSTEMTIME s;
     if (!t) return -1;
     switch (what) {
@@ -210,7 +221,7 @@ static DWORD WINAPI show(LPVOID arg) {
     HRESULT com = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
     if (SUCCEEDED(com) && SUCCEEDED(CoCreateInstance(p->kind == SAVE ? &CLSID_FileSaveDialog : &CLSID_FileOpenDialog, NULL, CLSCTX_INPROC_SERVER, &IID_IFileDialog, (void **)&d)) && d) {
         bool ready = panel_options(d, p->kind);
-        static const COMDLG_FILTERSPEC pictures[] = { { L"PNG, JPEG, GIF, BMP, WebP, HEIC", L"*.png;*.jpg;*.jpeg;*.gif;*.bmp;*.webp;*.heic;*.tif;*.tiff" } }, tables[] = { { L"CSV", L"*.csv;*.txt" }, { L"*.*", L"*.*" } };
+        static const COMDLG_FILTERSPEC pictures[] = { { L"PNG, JPEG, GIF, BMP, WebP, HEIC, HEIF, TIFF", L"*.png;*.jpg;*.jpeg;*.jpe;*.jfif;*.gif;*.bmp;*.webp;*.heic;*.heif;*.tif;*.tiff" } }, tables[] = { { L"CSV", L"*.csv;*.txt" }, { L"*.*", L"*.*" } };
         if (p->kind == IMAGE || p->kind == PHOTOS) IFileDialog_SetFileTypes(d, 1, pictures);
         if (p->kind == CSV) IFileDialog_SetFileTypes(d, 2, tables);
         if (p->title && *p->title) IFileDialog_SetTitle(d, p->title);

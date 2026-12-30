@@ -1,0 +1,17 @@
+namespace app.drops
+
+test "Explorer keeps verbatim disk paths while only the file name becomes a label" {
+    let root = "\\\\?\\C:\\Synthetic\\Parent"
+    let unc = "\\\\?\\UNC\\Server\\Share\\Sample.png"
+    assert app.filer.last("C:/Folder/Photo.jpg") == "Photo.jpg"
+    if std.os.target_os() == 2u8 {
+        let path = disk_path(root, "Child/Résumé.txt")
+        assert path == "$root\\Child\\Résumé.txt"
+        assert app.filer.last(path) == "Résumé.txt"
+        assert app.filer.last(unc) == "Sample.png"
+    } else {
+        assert app.filer.last(unc) == unc
+        assert app.filer.last("/tmp/a\\b.txt") == "a\\b.txt"
+        assert disk_path(root, "Child/a\\b") == "$root/Child/a\\b"
+    }
+}

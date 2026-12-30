@@ -48,6 +48,11 @@ figcaption em { font-style: normal; border: 1px solid var(--line); border-radius
 .lift .shell { cursor: grab; touch-action: none; }
 .held { z-index: 5; cursor: grabbing; }
 .case { background: #17130f; padding: 9px; border-radius: 34px; }
+#watch:has(.reader button:focus-visible) .screen::after {
+  content: ""; position: absolute; pointer-events: none;
+  left: var(--watch-x); top: var(--watch-y); width: var(--watch-w); height: var(--watch-h);
+  border-radius: 999px; outline: 2px solid var(--gold); outline-offset: 2px;
+}
 .case .screen { border-radius: 26px; background: #000; }
 .strap { height: 46px; margin: 0 16%; background: #3b3026; }
 .strap:first-child { border-radius: 14px 14px 0 0; } .strap:nth-of-type(3) { border-radius: 0 0 14px 14px; }

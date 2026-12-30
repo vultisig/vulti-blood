@@ -1,0 +1,15 @@
+namespace vproof
+priv fn zero_rust(xi: u8, xj: u8, ret: Factors) -> bool {
+    if xj == xi { ret.num == 257 && ret.den == 257 }
+    else { ret.num == 256u16 + xj.to_u16() && ret.den == 256u16 + xj.to_u16() - xi.to_u16() }
+}
+@derive(Copy)
+@verify.Contract(target: zero_factors, post: zero_rust, total: true)
+priv struct ZeroSpec {}
+priv fn at_rust(xi: u8, xj: u8, x: u8, ret: Factors) -> bool {
+    if xj == xi { ret.num == 257 && ret.den == 257 }
+    else { ret.num == 256u16 + x.to_u16() - xj.to_u16() && ret.den == 256u16 + xi.to_u16() - xj.to_u16() }
+}
+@derive(Copy)
+@verify.Contract(target: at_factors, post: at_rust, total: true)
+priv struct AtSpec {}

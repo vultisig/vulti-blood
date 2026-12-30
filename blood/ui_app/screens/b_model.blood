@@ -382,9 +382,9 @@ fn extension(name: str) -> str {
 
 /// What a file's name says it is, "" for one not known here. STAND-IN for the system's own
 /// table (`UTType.preferredMIMEType`, AppModel.swift:2488): the kinds a vault is likely to hold.
-const MIMES: [(str, str); 30] = [
+const MIMES: [(str, str); 32] = [
     ("pdf", "application/pdf"), ("txt", "text/plain"), ("md", "text/markdown"), ("csv", "text/csv"), ("json", "application/json"), ("xml", "application/xml")
-    ("html", "text/html"), ("rtf", "text/rtf"), ("jpg", "image/jpeg"), ("jpeg", "image/jpeg"), ("png", "image/png"), ("gif", "image/gif"), ("heic", "image/heic")
+    ("html", "text/html"), ("rtf", "text/rtf"), ("jpg", "image/jpeg"), ("jpeg", "image/jpeg"), ("jpe", "image/jpeg"), ("jfif", "image/jpeg"), ("png", "image/png"), ("gif", "image/gif"), ("heic", "image/heic")
     ("heif", "image/heif"), ("webp", "image/webp"), ("tif", "image/tiff"), ("tiff", "image/tiff"), ("bmp", "image/bmp"), ("svg", "image/svg+xml"), ("zip", "application/zip")
     ("doc", "application/msword"), ("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"), ("xls", "application/vnd.ms-excel")
     ("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"), ("ppt", "application/vnd.ms-powerpoint")
@@ -440,7 +440,7 @@ fn cut(move rows: Vec<str>, w: u64) -> Vec<str> {
 pub fn is_image(name: str, mime: str) -> bool {
     if mime.lower().starts_with("image/") { return true }
     let x = extension(name)
-    for k in ["jpg", "jpeg", "png", "gif", "heic", "heif", "webp", "tif", "tiff", "bmp"] { if x == k { return true } }
+    for k in ["jpg", "jpeg", "jpe", "jfif", "png", "gif", "heic", "heif", "webp", "tif", "tiff", "bmp"] { if x == k { return true } }
     false
 }
 
@@ -459,10 +459,64 @@ pub const PEEK_LINES: u64 = 12
 
 fn without_return(t: str) -> str { if t.ends_with("\r") { t[0..t.len() - 1].clone() } else { t.clone() } }
 
+/// The first content byte and, for a marked UTF-16 file, its byte
+/// order (true for little endian). Never guess from unmarked text.
+pub fn preview_encoding(data: [u8]) -> (u64, Option<bool>) {
+    if data.len() >= 2 {
+        let mark = std.bytes.load_u16_be(data, 0)
+        if mark == 0xfeff { return (2, .Some(false)) }
+        // The UTF-32LE signature shares the first two bytes.
+        if mark == 0xfffe && !(data.len() >= 4 && data[2] == 0 && data[3] == 0) { return (2, .Some(true)) }
+    }
+    if data.len() >= 3 && std.bytes.eq(data[0..3], b"\xef\xbb\xbf") { return (3, .None) }
+    (0, .None)
+}
+
+pub fn preview_unit(data: [u8], at: u64, little: bool) -> u16 {
+    if little { std.bytes.load_u16_le(data, at) } else { std.bytes.load_u16_be(data, at) }
+}
+
+/// Start at the first unit of this slice, after the original mark.
+/// Reserve once so growth leaves no copies. The caller wipes the result.
+pub fn preview_utf16(data: [u8], limit: u64, little: bool) -> str {
+    let end = std.num.min(data.len(), limit)
+    let out = std.text.with_capacity(3 * ((end + 1) / 2))
+    let i = 0u64
+    while i + 2 <= end {
+        let u = preview_unit(data, i, little)
+        i += 2
+        if std.utf16.is_high_surrogate(u) && i + 2 <= data.len() {
+            let low = preview_unit(data, i, little)
+            if std.utf16.is_low_surrogate(low) {
+                if i + 2 > end { return out }
+                std.text.push_scalar(mut out, std.utf16.surrogate_scalar(u, low))
+                i += 2
+                continue
+            }
+        }
+        // push_scalar replaces isolated surrogates with U+FFFD.
+        std.text.push_scalar(mut out, u.to_u32())
+    }
+    if i < end { out.push("�") }
+    out
+}
+
+fn preview_text(data: [u8]) -> str {
+    let end = std.num.min(data.len(), PEEK_BYTES)
+    let (from, order) = preview_encoding(data)
+    if order is .Some(little) { return preview_utf16(data[from..], end - from, little) }
+    if end < data.len() {
+        // Omit only a valid character split by the preview limit. Preserve
+        // lossy decoding for malformed bytes, including an incomplete file.
+        let start = std.bytes.utf8_safe_prefix_len(data, end)
+        if start < end && (try std.bytes.utf8_step(data, start)) is .Ok(_) { end = start }
+    }
+    std.text.from_utf8_lossy(data[from..end])
+}
+
 /// `FilePeek.make` of a text: its first twelve lines, and an ellipsis when there is more. "" for none.
 pub fn head_of(data: [u8]) -> str {
-    let part = data[0..std.num.min(data.len(), PEEK_BYTES)]
-    let t = std.text.from_utf8_lossy(part)
+    let t = preview_text(data)
     let lines = t.split("\n")
     // Room for all, and what it is made of wiped: it is a file of the vault.
     let shown = std.text.with_capacity(t.len() + 8)

@@ -1,0 +1,15 @@
+namespace vproof
+@derive(Copy)
+struct Factors { num: u16, den: u16 }
+fn zero_factors(xi: u8, xj: u8) -> Factors {
+    if xj != xi {
+        return Factors { num: 256u16 + xj.to_u16(), den: 256u16 + xj.to_u16() - xi.to_u16() }
+    }
+    Factors { num: 257, den: 257 }
+}
+fn at_factors(xi: u8, xj: u8, x: u8) -> Factors {
+    if xj != xi {
+        return Factors { num: 256u16 + x.to_u16() - xj.to_u16(), den: 256u16 + xi.to_u16() - xj.to_u16() }
+    }
+    Factors { num: 257, den: 257 }
+}

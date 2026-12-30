@@ -24,20 +24,26 @@ pub fn expand(paths: [str], limit: u64) -> (Vec<Item>, u64) needs { app.device.D
         for f in all {
             if out.len() >= limit { skipped += 1; continue }
             let at = f.rfind("/") ?? 0
-            out.push(Item { path: "$path/$f", folder: if at == 0 { name.clone() } else { "$name/${f[0..at]}" } })
+            out.push(Item { path: disk_path(path, f), folder: if at == 0 { name.clone() } else { "$name/${f[0..at]}" } })
         }
     }
     (out, skipped)
 }
 
+// Keep folder labels slash-separated. Only the disk path needs literal Windows separators.
+fn disk_path(root: str, relative: str) -> str {
+    if std.os.target_os() == 2u8 && root.starts_with("\\\\?\\") { return std.path.join_in(.Windows, root, relative.replace("/", "\\")) }
+    "$root/$relative"
+}
+
 /// The regular files under `root`/`at`, by their paths from `root`: hidden ones, links and the insides of packages are left out.
 fn inside(root: str, at: str, depth: u64, mut out: Vec<str>) needs { app.device.Disk } {
     if depth > 64 { return }
-    let .Folder { entries } = app.device.Disk.given(if at.is_empty() { root.clone() } else { "$root/$at" }) else { return }
+    let .Folder { entries } = app.device.Disk.given(if at.is_empty() { root.clone() } else { disk_path(root, at) }) else { return }
     for e in entries {
         if e.hidden || e.name.starts_with(".") { continue }
         let here = if at.is_empty() { e.name.clone() } else { "$at/${e.name}" }
-        match e.kind { .File => out.push(here), .Folder => if !shut("$root/$here", e.name) { inside(root, here, depth + 1, mut out) }, .Other => () }
+        match e.kind { .File => out.push(here), .Folder => if !shut(disk_path(root, here), e.name) { inside(root, here, depth + 1, mut out) }, .Other => () }
     }
 }
 

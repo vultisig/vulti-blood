@@ -53,6 +53,14 @@ fn show_preview(mut p: CameraImage, mut w: ui.Window, ticket: u64, move answer: 
     }
 }
 
+// Only a frame offered to this live camera and window can fail to upload.
+// An older ticket must not retire a replacement stream.
+fn Eye.rejected_preview(e: Eye, host: u64, ticket: u64) -> bool {
+    if host == 0 || ticket == 0 || e.to == .Nothing { return false }
+    let .Some(camera) = e.camera else { return false }
+    camera.number() == ticket && !e.preview.current(host, ticket)
+}
+
 // Called in the main window turn, including turns after the sheet has closed.
 fn camera_preview(mut s: App, mut w: ui.Window) -> bool needs { app.host.Host, ui.WindowHost } {
     let ticket: u64 = 0
@@ -61,8 +69,19 @@ fn camera_preview(mut s: App, mut w: ui.Window) -> bool needs { app.host.Host, u
         ticket = camera.number()
         answer = app.host.Host.now(.CameraPreview { camera })
     }
+    let offered = answer is .Preview { .. }
     let lost = answer is .Failed
     let changed = show_preview(mut s.items.eye.preview, mut w, ticket, move answer)
+    if offered && s.items.eye.rejected_preview(w.host_handle(), ticket) {
+        // The capture worker is still running. Retire it exactly as for
+        // a disconnected camera, keeping this sheet open for the error.
+        let target = s.items.eye.to
+        eye_close(mut s)
+        s.items.eye.to = target
+        s.items.eye.no = .NotFound
+        s.version += 1
+        return true
+    }
     if lost {
         s.items.eye.camera = .None
         s.items.eye.no = .NotFound

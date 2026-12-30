@@ -14,38 +14,51 @@ pub struct PhonePreview {
 }
 
 // Keep the preview out of the ordinary text and accessibility caches.
-// Truncated UTF-8 ends at a character boundary, with a visible ellipsis.
+// Bound both the bytes read for a page and its UTF-8 rendering before
+// adding the ellipsis. One UTF-16 unit needs at most three UTF-8 bytes.
 const PREVIEW_BYTES: u64 = 32768
+const PREVIEW_UNITS: u64 = PREVIEW_BYTES / 3
 
-fn preview_end(data: [u8]) -> u64 {
+fn preview_end(data: [u8], order: Option<bool>) -> u64 {
+    if order is .Some(little) {
+        let end = PREVIEW_UNITS * 2
+        if data.len() <= end { return data.len() }
+        if end + 2 <= data.len() {
+            let left = app.b.preview_unit(data, end - 2, little)
+            let right = app.b.preview_unit(data, end, little)
+            if (std.utf16.is_high_surrogate(left) && std.utf16.is_low_surrogate(right)) ||
+                (left == 13 && right == 10) { return end - 2 }
+        }
+        return end
+    }
     if data.len() <= PREVIEW_BYTES { return data.len() }
     let end = PREVIEW_BYTES
+    if data[end - 1] == 13 && data[end] == 10 { return end - 1 }
     while end > PREVIEW_BYTES - 3 && (data[end] & 192) == 128 { end -= 1 }
     end
 }
 
-// Each page starts exactly where the previous one ended, even if the
-// nominal boundary landed inside a four-byte character. Keep no plaintext
-// or offset table between worker reads.
+// Offsets are bytes in the original file, never in a converted copy.
+// Only the first mark counts. Keep no plaintext or offset table between
+// worker reads.
 fn preview_start(data: [u8], part: u64) -> u64 {
-    let start: u64 = 0
+    let (start, order) = app.b.preview_encoding(data)
     for _ in 0..part {
         if start == data.len() { break }
-        start += preview_end(data[start..])
+        start += preview_end(data[start..], order)
     }
     start
 }
 
-fn preview_text(data: [u8]) -> Option<(ui.Secrets, ui.SecretText)> {
+fn preview_cell(data: [u8], more: bool) -> Option<(ui.Secrets, ui.SecretText)> {
     let book = ui.Secrets.new()
     let cell = book.text()
     let shown = try {
-        if data.len() <= PREVIEW_BYTES { cell.set(data)? }
+        if !more { cell.set(data)? }
         else {
-            let end = preview_end(data)
-            let prefix = std.Vec.with_capacity_u8(end + 4)
+            let prefix = std.Vec.with_capacity_u8(data.len() + 4)
             defer prefix.zeroize()
-            prefix.push_bytes(data[0..end])
+            prefix.push_bytes(data)
             prefix.push_bytes(std.bytes.of_str("\n…"))
             cell.set(prefix)?
         }
@@ -53,6 +66,18 @@ fn preview_text(data: [u8]) -> Option<(ui.Secrets, ui.SecretText)> {
     } catch { _ => false }
     if !shown { book.close(); return .None }
     .Some((book, cell))
+}
+
+fn preview_text(data: [u8], order: Option<bool> = .None) -> Option<(ui.Secrets, ui.SecretText)> {
+    let end = preview_end(data, order)
+    if order is .Some(little) {
+        let text = app.b.preview_utf16(data, end, little)
+        defer std.text.zeroize(mut text)
+        let utf8 = std.bytes.of_str(text)
+        defer utf8.zeroize()
+        return preview_cell(utf8, end < data.len())
+    }
+    preview_cell(data[..end], end < data.len())
 }
 
 fn phone_file(mut s: App) {
@@ -87,10 +112,20 @@ fn preview_navigation(s: App) -> (bool, bool) {
     (p.part > 0 && (ready || failed), ready && p.more)
 }
 
-fn preview_turn(mut s: App, key: str, forward: bool) {
-    if key != s.items.preview.key { return }
+fn preview_turn(mut s: App, key: str, forward: bool, arrow: bool = false, edge: bool = false) {
+    // A pinch can change the scale after the key was bound but before
+    // the next frame. Footer taps still turn a zoomed page.
+    if key != s.items.preview.key || (arrow && !preview_arrows(s)) { return }
     let (back, next) = preview_navigation(s)
     let part = s.items.preview.part
+    if edge {
+        // A failed later page may allow Back without a trusted page count.
+        let pages = s.items.preview.pages
+        if !arrow || pages == 0 || part >= pages || !preview_ready(s) { return }
+        if forward && next && part + 1 < pages { request_preview(mut s, pages - 1) }
+        else if !forward && back { request_preview(mut s, 0) }
+        return
+    }
     if forward && next { request_preview(mut s, part + 1) }
     else if !forward && back { request_preview(mut s, part - 1) }
 }
@@ -132,10 +167,11 @@ fn preview_read(mut s: App, move key: str, move data: Vec<u8>) {
     if s.items.preview.kind == .Text {
         defer d.zeroize()
         let start = preview_start(d, s.items.preview.part)
-        if start == d.len() { no_picture(mut s, key); return }
-        s.items.preview.text = preview_text(d[start..])
+        if start == d.len() && s.items.preview.part != 0 { no_picture(mut s, key); return }
+        let (_, order) = app.b.preview_encoding(d)
+        s.items.preview.text = preview_text(d[start..], order)
         if s.items.preview.text.is_none() { no_picture(mut s, key); return }
-        s.items.preview.more = d.len() - start > PREVIEW_BYTES
+        s.items.preview.more = preview_end(d[start..], order) < d.len() - start
         s.items.pictures.asked.retain { k => k != key }
         return
     }
@@ -174,14 +210,63 @@ fn PreviewZoom.update(mut z: PreviewZoom, ratio: f32, pan: [u8], x: f32, y: f32,
     z.gesture(false, ratio, x, y, pan_delta(pan, 0), pan_delta(pan, 4), w, h)
 }
 
-fn preview_image(mut v: ui.View<Msg>, size: ui.Size, image: ui.ImageId, z: PreviewZoom, title: str) {
-    zoom_image(mut v, "zoom", size, image, z, title)
+// The sheet can be reused before its next frame. Only a displayed
+// upload from the same preview request can own the pinch.
+fn preview_zoom_key(key: str) -> str { "zoom-$key" }
+
+fn preview_zoom_live(s: App) -> bool {
+    let p = s.items.preview
+    if !s.window || s.screen != .Unlocked || s.items.busy || s.asked_over() || s.items.eye.sheet().is_some() ||
+        s.menu != 0 || s.items.rows.menu.is_some() || (p.kind != .Image && p.kind != .Pdf) || !preview_current(s, p.key) { return false }
+    for image in s.items.pictures.have { if image.key == p.key { return true } }
+    false
 }
 
 // The shared footer is 64 dp high with 20 dp padding on both sides.
 fn preview_button_size(wide: f32, measured: f32, line: f32) -> (f32, f32) {
     let room = std.num.max(0.0, wide - 40.0)
     (std.num.min(room, std.num.max(66.0, measured + 28.0)), std.num.clamp(line + 16.0, 48.0, 60.0))
+}
+
+// Like the photo gallery, while this PDF alone has the keyboard.
+// Text previews keep their selection and cursor keys.
+fn preview_arrows(s: App) -> bool {
+    s.items.typing.is_none() && s.items.preview.kind == .Pdf && s.items.preview.zoom.scale == 1.0 && s.window && s.screen == .Unlocked &&
+        !s.asked_over() && s.menu == 0 && s.items.rows.menu.is_none() && s.items.eye.sheet().is_none()
+}
+
+fn preview_keys(s: App, mut v: ui.View<Msg>, back: bool, next: bool) {
+    if !preview_arrows(s) { return }
+    let p = s.items.preview
+    for forward in [false, true] {
+        if (forward && !next) || (!forward && !back) { continue }
+        let turn = Msg.Items { msg: .PreviewTurn { key: p.key.clone(), forward, arrow: true } }
+        v.key(if forward { .Right } else { .Left }, ui.Mods {}, turn.clone())
+        v.key(if forward { .PageDown } else { .PageUp }, ui.Mods {}, move turn)
+        if p.pages > 0 && preview_ready(s) {
+            v.key(if forward { .End } else { .Home }, ui.Mods {}, .Items { msg: .PreviewTurn { key: p.key.clone(), forward, arrow: true, edge: true } })
+        }
+    }
+}
+
+// A missing texture can also mean an upload is pending. Retry only
+// a terminal image/page failure, on the sheet where it happened.
+fn preview_retryable(s: App, key: str) -> bool {
+    if !preview_current(s, key) || s.items.busy || !s.window || s.screen != .Unlocked ||
+        s.asked_over() || s.menu != 0 || s.items.rows.menu.is_some() || s.items.eye.sheet().is_some() { return false }
+    let kind = s.items.preview.kind
+    if kind != .Pdf && kind != .Image { return false }
+    let pictures = s.items.pictures
+    if !pictures.none.contains(key) || pictures.asked.contains(key) { return false }
+    for x in pictures.fresh { if x.key == key { return false } }
+    for x in pictures.have { if x.key == key { return false } }
+    true
+}
+
+fn preview_retry(mut s: App, key: str) {
+    if !preview_retryable(s, key) { return }
+    let part = s.items.preview.part
+    request_preview(mut s, part)
 }
 
 fn draw_file_preview(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
@@ -198,11 +283,12 @@ fn draw_file_preview(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     }
     sheet(s, mut v, title, s.h, c, { mut v =>
         if pages {
+            preview_keys(s, mut v, back, next)
             if back {
-                app.look.icon_as(mut v, "earlier", s.t("Back"), "chevron.left", c.primary, .Button, .Items { msg: .PreviewTurn { key: p.key.clone(), forward: false } }, "", 48.0, 18.0, 1u8, 48.0)
+                app.look.icon_as(mut v, "earlier", s.t("Back"), "chevron.left", c.primary, .Button, .Items { msg: .PreviewTurn { key: p.key.clone(), forward: false, arrow: false } }, "", 48.0, 18.0, 1u8, 48.0)
             }
             if next {
-                app.look.icon_as(mut v, "later", s.t("Next"), "chevron.right", c.primary, .Button, .Items { msg: .PreviewTurn { key: p.key.clone(), forward: true } }, "", 48.0, 18.0, 1u8, 48.0)
+                app.look.icon_as(mut v, "later", s.t("Next"), "chevron.right", c.primary, .Button, .Items { msg: .PreviewTurn { key: p.key.clone(), forward: true, arrow: false } }, "", 48.0, 18.0, 1u8, 48.0)
             }
             app.look.icon_as(mut v, "done", s.t("Done"), "checkmark", c.primary, .Button, .Cancel, "", 48.0, 18.0, 1u8, 48.0)
         } else {
@@ -224,10 +310,13 @@ fn draw_file_preview(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         for image in s.items.pictures.have {
             if image.key != key { continue }
             let size = fitted(image, room, 4096.0)
-            preview_image(mut v, size, image.id, p.zoom, title)
+            zoom_image(mut v, preview_zoom_key(p.key), size, image.id, p.zoom, title)
             return
         }
         app.look.wrap(mut v, "status", s.t(if s.items.pictures.asked.contains(key) { "Working…" } else { "No preview. Use Export" }), s.preview_body_pt, c.dim)
+        if preview_retryable(s, key) {
+            phone_file_action(s, mut v, c, "retry", "Try again", true, .Items { msg: .PreviewRetry { key: key.clone() } })
+        }
     }
 }
 

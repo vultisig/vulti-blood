@@ -81,6 +81,59 @@ test "a text's first twelve lines" {
     assert app.b.head_of(long).len() == 4096 + 4
 }
 
+test "file previews end before a split UTF-8 character, including all four-byte cuts" {
+    for unit in ["é", "界", "🐳"] {
+        for used in 1..unit.len() {
+            let prefix = std.text.repeat("x", app.b.PEEK_BYTES - used)
+            assert app.b.head_of(std.bytes.of_str("$prefix$unit!")) == "$prefix\n…"
+        }
+        let prefix = std.text.repeat("x", app.b.PEEK_BYTES - unit.len())
+        assert app.b.head_of(std.bytes.of_str("$prefix$unit!")) == "$prefix$unit\n…"
+        assert app.b.head_of(std.bytes.of_str("$prefix$unit")) == "$prefix$unit"
+    }
+}
+
+test "malformed UTF-8 at a preview boundary still uses replacement characters" {
+    let data: Vec<u8> = Vec.filled(app.b.PEEK_BYTES - 1, 'x')
+    data.push(0xf0)
+    assert app.b.head_of(data).ends_with("x�")
+    data.push('!')
+    assert app.b.head_of(data).ends_with("x�\n…")
+    data[app.b.PEEK_BYTES - 1] = 0x80
+    assert app.b.head_of(data).ends_with("x�\n…")
+}
+
+test "text previews respect explicit Unicode byte order marks without guessing unmarked encodings" {
+    assert app.b.head_of([0xff,0xfe, 65,0, 13,0, 10,0, 0x3d,0xd8, 0x33,0xdc]) == "A\n🐳"
+    assert app.b.head_of([0xfe,0xff, 0,65, 0,13, 0,10, 0xd8,0x3d, 0xdc,0x33]) == "A\n🐳"
+    assert app.b.head_of([0xef,0xbb,0xbf, 65]) == "A"
+    assert app.b.head_of([0xff,0xfe]) == "" && app.b.head_of([0xfe,0xff]) == ""
+    assert app.b.head_of([65,0,66]) == "A\0B"
+    assert app.b.head_of([0xff,0xfe, 65,0, 66]) == "A�"
+    assert app.b.head_of([0xfe,0xff, 0xdc,0, 0xd8,0, 0,65]) == "��A"
+    assert app.b.head_of([0xff,0xfe,0,0, 65,0,0,0]) == "��\0\0A\0\0\0"
+}
+
+test "UTF-16 file previews count the mark and stop before a split surrogate pair" {
+    let data: Vec<u8> = [0xff,0xfe]
+    for _ in 0..2046 { data.push(65); data.push(0) }
+    data.push_bytes([0x3d,0xd8])
+    assert data.len() == app.b.PEEK_BYTES
+    assert app.b.head_of(data).ends_with("A�")
+    data.push(0x33)
+    assert app.b.head_of(data).ends_with("A�\n…")
+    data.push(0xdc)
+    let prefix = std.text.repeat("A", 2046)
+    assert app.b.head_of(data) == "$prefix\n…"
+    data[4095] = 0
+    assert app.b.head_of(data) == "$prefix=\n…"
+    data[4092] = 0x3d
+    data[4093] = 0xd8
+    data[4094] = 0x33
+    data[4095] = 0xdc
+    assert app.b.head_of(data).ends_with("A🐳\n…")
+}
+
 test "a JPEG keeps its pixels and its colour profile, and no metadata" {
     let j: Vec<u8> = [0xFF, 0xD8, 0xFF, 0xE0, 0, 4, 1, 2, 0xFF, 0xE1, 0, 6, 69, 120, 105, 102, 0xFF, 0xFE, 0, 3, 9, 0xFF, 0xDB, 0, 3, 7, 0xFF, 0xDA, 0, 2, 5, 5, 0xFF, 0xD9]
     assert (app.b.strip(j) ?? []) == [0xFF, 0xD8, 0xFF, 0xE0, 0, 4, 1, 2, 0xFF, 0xDB, 0, 3, 7, 0xFF, 0xDA, 0, 2, 5, 5, 0xFF, 0xD9]
@@ -117,4 +170,16 @@ test "the core's lines in another language: their values, their plurals, one ins
     assert app.b.ready(g, "In the decoy vault: Decoy now shows 4 logins") == "In der Tarnung: Tarnung zeigt 4 Logins"
     assert app.b.ready(g, "Ada's saves taken in (3)") == "3 von Ada" && app.b.ready(g, "Used 23 times · mostly on iPhone") == "23-mal, meist iPhone"
     assert app.b.ready(g, "Takes 12 years to guess.") == "Raten: 12 Jahre" && app.b.ready(g, "Nothing of ours") == "Nothing of ours" && app.b.ready(w(), "Unlocked") == "Unlocked"
+}
+
+test "JPEG file aliases use the standard image type and preview older files without metadata" {
+    for name in ["a.jpg", "a.JPEG", "a.JpE", "photo.JFIF", "a.b.jfif"] {
+        assert app.b.mime_of(name) == "image/jpeg"
+        assert app.b.peek_of(name, "") == .Image && app.b.peek_of(name, "application/octet-stream") == .Image
+        assert app.b.peek_of(name, "application/pdf") == .Pdf
+    }
+    for name in [".jfif", ".jpe", "a.jpe2", "photo.jfif.bin"] {
+        assert app.b.mime_of(name).is_empty() && app.b.peek_of(name, "") == .None
+    }
+    assert app.b.peek_of("a.jfif.txt", "") == .Text
 }

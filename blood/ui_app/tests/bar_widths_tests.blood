@@ -67,6 +67,29 @@ test "toolbar placement reserves Mac window buttons only on desktop" {
     }
 }
 
+// The archived Swift pictures use amber. Match the red Swift palette
+// and keep the iPhone's dark grouped rows distinct from the Mac's.
+test "toolbar uses the red palette and the target system's dark row colors" {
+    let light = app.look.ink(false)
+    let dark = app.look.ink(true)
+    let day = app.look.encoded_rgb(light.surface)
+    let night = app.look.encoded_rgb(dark.surface)
+    assert std.f32.abs(day.0 * 255.0 - 254.0) < 0.5
+    assert std.f32.abs(day.1 * 255.0 - 245.0) < 0.5
+    assert std.f32.abs(day.2 * 255.0 - 246.0) < 0.5
+    assert std.f32.abs(night.0 * 255.0 - 18.0) < 0.5
+    assert std.f32.abs(night.1 * 255.0 - 8.0) < 0.5
+    assert std.f32.abs(night.2 * 255.0 - 9.0) < 0.5
+    assert light.primary == ui.Color.from_rgb(0xB3122A, 1.0)
+    assert dark.primary == ui.Color.from_rgb(0xFF4A55, 1.0)
+    assert light.error == ui.Color.from_rgb(0x8B1D8F, 1.0)
+    assert light.decoy == ui.Color.from_rgb(0x4A5F8C, 1.0)
+    let phone = app.this_os.OS == .Ios
+    assert dark.box == ui.Color.from_rgb(if phone { 0x281D1F } else { 0x190F10 }, 1.0)
+    assert dark.rule == ui.Color.from_rgb(if phone { 0x433839 } else { 0x241B1C }, 1.0)
+    assert dark.word == ui.Color.from_rgb(if phone { 0xFAF7F7 } else { 0xDBD9DA }, 1.0)
+}
+
 test "toolbar leaves exactly one material under native controls" {
     for dark in [true, false] {
         let c = app.look.ink(dark)
@@ -105,5 +128,82 @@ test "phone sheets hide the floating Add without changing the desktop list" {
     for os in [app.os.Os.Mac, .Linux, .Windows] {
         assert show_list_add(os, true, false, false)
         assert show_list_add(os, false, true, true)
+    }
+}
+
+test "desktop Search keeps Clear under the pointer until release" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        app.screens_tests.with_vault(0) { mut w =>
+            for os in [app.os.Os.Linux, .Windows, .Mac] {
+                w.s.words.os = os
+                w.resize(640.0, 760.0)
+                w.send(.Find)
+                w.draw()
+                assert w.type_into("Search", "amber") == ""
+                w.draw()
+                let id = w.s.search_clear_id()
+                let r = w.scene.rect_of(id) ?? ui.Rect.zero()
+                assert r.w > 0.0 && r.h > 0.0
+                let (x, y) = (r.x + r.w * 0.5, r.y + r.h * 0.5)
+                w.scene.input_with(mut w.s, .Down { x, y }, app.draw, app.walk.on)
+                w.draw()
+                assert w.s.finding && w.s.fields[SEARCH].value == "amber"
+                w.scene.input_with(mut w.s, .Cancel, app.draw, app.walk.on)
+                w.draw()
+                assert w.s.fields[SEARCH].value == "amber"
+                app.d_note_tests.click(mut w, x, y)
+                assert !w.s.finding && w.s.fields[SEARCH].value.is_empty()
+            }
+        }
+    }
+}
+
+fn draw_docked_search(s: App, mut v: ui.View<Msg>) {
+    draw_bar(s, mut v, true)
+}
+
+test "iPhone Search keeps the material opening aligned above the keyboard and the software banner" {
+    let s = App.new(app.words.Words.english())
+    s.words.os = .Ios
+    s.screen = .Unlocked
+    for width in [320.0f32, 390.0, 440.0] {
+        for height in [252.0f32, 720.0] {
+            for banner in [false, true] {
+                s.own.software = banner
+                s.w = width
+                s.tall = height
+                s.fit_height()
+                assert s.dock_glass()
+                let scene = ui.Scene.open<Msg>(2048, width, height)
+                scene.prefer(.Instant)
+                let sh = ui.FakeShell {}
+                let _ = scene.step_with(s, mut sh, ui.OutlineText {}, draw_docked_search)
+                let backing = ui.key("root").child("backing")
+                let lower = scene.rect_of(backing.child("search-material")) ?? ui.Rect.zero()
+                let search = scene.rect_of(s.base().child("list").child("bottom").child("find")) ?? ui.Rect.zero()
+                assert lower.h == 48.0 && lower.y + lower.h == height - s.software_high()
+                assert search.x == 28.0 && search.w == width - 56.0
+                assert search.y == lower.y && search.h == lower.h
+            }
+        }
+    }
+    s.finding = true
+    assert !s.dock_glass()
+    s.finding = false
+    s.path = [.Settings]
+    assert !s.dock_glass()
+    s.path = []
+    s.w = 441.0
+    assert !s.dock_glass()
+    s.w = 320.0
+    s.h = 120.0
+    assert !s.dock_glass()
+    s.h = 500.0
+    for os in [app.os.Os.Mac, .Android, .Linux, .Windows] {
+        s.words.os = os
+        assert !s.dock_glass()
     }
 }

@@ -1,0 +1,41 @@
+--- a/compiler/proof/cic/lower.blood
++++ b/compiler/proof/cic/lower.blood
+@@ -1038,6 +1038,24 @@
+                     let sv = get_reg(fn_name, regs.view_of(), src)?
+                     match op {
+                         .BoolNot => regs[dst.to_u64()] = .Some(mk_bool_not(mut env, sv)?)
++                        .SwapBytes => {
++                            let uw: Option<u8> = match m.types[ty.to_u64()] { .Scalar { scalar } => uint_bits(scalar), _ => .None }
++                            if !(uw is .Some(16u8)) { fail .Unsupported { fn_name, detail: "SwapBytes requires u16" } }
++                            let nat = req_const(mut env, "Nat", [])?
++                            let radix = env.mk_nat_u64(256) catch { e => fail lk(e) }
++                            let bound = env.mk_nat_u64(65536) catch { e => fail lk(e) }
++                            let ok = mk_nat_bin(mut env, "Nat.lt", sv, bound)?
++                            emit_ob(mut env, tc, mut obs, "swap_range_$seq", "swap input fits u16", binders.view_of(), ok, def, orig)?
++                            let lo = add_var(mut env, mut tc, mut binders, "swap_lo_$seq", nat)?
++                            let hi = add_var(mut env, mut tc, mut binders, "swap_hi_$seq", nat)?
++                            add_hyp(mut env, mut tc, mut binders, "low_byte_$seq", mk_nat_bin(mut env, "Nat.lt", lo, radix)?)?
++                            add_hyp(mut env, mut tc, mut binders, "high_byte_$seq", mk_nat_bin(mut env, "Nat.lt", hi, radix)?)?
++                            let src_value = mk_nat_bin(mut env, "Nat.add", mk_nat_bin(mut env, "Nat.mul", hi, radix)?, lo)?
++                            let eq = mk_eq(mut env, proof.LEVEL_ONE, nat, sv, src_value) catch { e => fail lk(e) }
++                            add_hyp(mut env, mut tc, mut binders, "bytes_$seq", eq)?
++                            regs[dst.to_u64()] = .Some(mk_nat_bin(mut env, "Nat.add", mk_nat_bin(mut env, "Nat.mul", lo, radix)?, hi)?)
++                            seq += 1; safety_obs += 1
++                        }
+                         .BitNot => {
+                             let uw: Option<u8> = match m.types[ty.to_u64()] { .Scalar { scalar } => uint_bits(scalar), _ => .None }
+                             let .Some(w) = uw else { fail .Unsupported { fn_name, detail: "BitNot on non-uint" } }
+@@ -1221,7 +1239,12 @@
+                             seq += 1; safety_obs += 1; mk_nat_bin(mut env, "Nat.mod", a, b)?
+                         }
+                         .BitAnd => mk_nat_bin(mut env, "Nat.land", a, b)?
+-                        .BitOr => mk_nat_bin(mut env, "Nat.lor", a, b)?
++                        // Canonicalize unsigned OR with a shifted right operand.
++                        .BitOr => {
++                            if w == 16 && match_const_app(env, b) is .Some((nm, _, args)) && env.format_name(nm) == "Nat.mod" && args.len() == 2 && match_const_app(env, args[0]) is .Some((fnm, _, _)) && env.format_name(fnm) == "Nat.shiftLeft" {
++                                mk_nat_bin(mut env, "Nat.lor", b, a)?
++                            } else { mk_nat_bin(mut env, "Nat.lor", a, b)? }
++                        }
+                         .BitXor => mk_nat_bin(mut env, "Nat.xor", a, b)?
+                         .ShlChecked | .ShlInRange => {
+                             let we = env.mk_nat_u64(w.to_u64()) catch { e => fail lk(e) }

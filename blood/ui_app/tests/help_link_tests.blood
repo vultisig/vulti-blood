@@ -1,0 +1,217 @@
+namespace app.system
+
+struct LinkSample { room: f32, pt: f32, layout: HelpLayout = .Android, window: bool = false, routes: Vec<str> = [] }
+
+const LONG_LINK: str = "So funktioniert die Hilfe auf einem anderen Gerät"
+const SINGLE_LINK: str = "DatenschutzerklärungfürweitereGeräte"
+
+fn draw_link_sample(s: LinkSample, mut v: ui.View<app.Msg>) {
+    let c = app.look.ink(false)
+    v.col("card", ui.Box { w: .Fill, gap: 8.0, pad: ui.Insets.all(12.0) }) { mut v =>
+        draw_words(mut v, "short", "[A](privacy)[B](terms)", s.pt, false, c.word, s.room, false, c, s.layout)
+        if s.layout != .Inline {
+            draw_words(mut v, "intro", "Zur **Info**: [$LONG_LINK](#test).", s.pt, false, c.word, s.room, false, c, s.layout)
+            draw_words(mut v, "plain", "[$SINGLE_LINK](#other)", s.pt, false, c.word, s.room, false, c, s.layout)
+        }
+    }
+}
+
+fn heard_link_sample(mut s: LinkSample, move msg: app.Msg, move cmds: ui.Cmds<app.Msg>) -> ui.Cmds<app.Msg> {
+    if msg is .System { msg: .HelpLink { to, window } } { assert window == s.window; s.routes.push(to.clone()) }
+    move cmds
+}
+
+test "Android Docs keeps a single full name and distinct targets inside narrow table cards" {
+    check_phone_links(.Android, 48.0)
+}
+
+test "iOS Docs keeps a single full name and distinct targets inside narrow table cards" {
+    check_phone_links(.Ios, 44.0)
+}
+
+fn check_phone_links(layout: HelpLayout, side: f32) {
+    for room in [87.0f32, 88.0, 96.0, 102.0, 196.0, 276.0] {
+        for pt in [12.0f32, 15.0, 24.0] {
+            let s = LinkSample { room, pt, layout }
+            let scene = ui.Scene.open<app.Msg>(160, room + 24.0, 2200.0)
+            let shell = ui.FakeShell {}
+            let _ = scene.step_with(s, mut shell, ui.OutlineText {}, draw_link_sample)
+            let nodes: Vec<ui.engine.A11yNode> = []
+            let removed: Vec<u64> = []
+            let bytes: Vec<u8> = []
+            let _ = scene.a11y.pack_full(mut nodes, mut removed, mut bytes)
+            let names = ["A", "B", LONG_LINK, SINGLE_LINK]
+            let targets = ["privacy", "terms", "#test", "#other"]
+            let found: Vec<ui.Rect> = []
+            for n in nodes {
+                if n.role != ui.engine.Role.Link.raw() { continue }
+                let key = ui.Id { bits: n.id }
+                let name = std.text.from_utf8_slice(bytes[n.label_at.to_u64()..(n.label_at + n.label_len).to_u64()]) ?? ""
+                let i = found.len()
+                assert i < 4 && name == names[i]
+                let hit = scene.rect_of(key) ?? ui.Rect.zero()
+                assert hit.w >= side && hit.h >= side
+                assert hit.x >= 12.0 && hit.x + hit.w <= room + 12.01
+                assert hit.y >= 12.0 && hit.y + hit.h <= 2188.0
+                if i >= 2 && room == 88.0 { assert hit.h > side }
+                for old in found {
+                    assert hit.x >= old.x + old.w || old.x >= hit.x + hit.w || hit.y >= old.y + old.h || old.y >= hit.y + hit.h
+                }
+                found.push(hit)
+                let target = scene.control(key) ?? { assert false; return }
+                assert scene.pick(.Control, hit.x + 1.0, hit.y + 1.0) == .Some(target)
+                let (x, y) = (hit.x + hit.w - 1.0, hit.y + hit.h - 1.0)
+                assert scene.pick(.Control, x, y) == .Some(target)
+                scene.input_with(mut s, .Down { x, y }, draw_link_sample, heard_link_sample)
+                scene.input_with(mut s, .Up { x, y }, draw_link_sample, heard_link_sample)
+                assert s.routes.len() == i + 1 && s.routes[i] == targets[i]
+            }
+            assert found.len() == 4
+            if room < 2.0 * side { assert found[1].y >= found[0].y + found[0].h }
+            else { assert found[1].y == found[0].y }
+        }
+    }
+}
+
+fn draw_desktop_links(s: LinkSample, mut v: ui.View<app.Msg>) {
+    let c = app.look.ink(false)
+    v.col("card", ui.Box { w: .Fill, gap: 8.0 }) { mut v =>
+        draw_words(mut v, "short", "[A](privacy)[B](terms)", s.pt, false, c.word, s.room, s.window, c, .Desktop)
+        draw_words(mut v, "intro", "Zur **Info**: [$LONG_LINK](#test).", s.pt, false, c.word, s.room, s.window, c, .Desktop)
+        draw_words(mut v, "plain", "[$SINGLE_LINK](#other)", s.pt, false, c.word, s.room, s.window, c, .Desktop)
+        draw_words(mut v, "word", SINGLE_LINK, s.pt, false, c.word, s.room, s.window, c, .Desktop)
+    }
+}
+
+test "desktop Help wraps a single named keyboard target and contains long words" {
+    for room in [88.0f32, 196.0, 460.0] {
+        for window in [true, false] {
+            let s = LinkSample { room, pt: 14.0, layout: .Desktop, window }
+            let scene = ui.Scene.open<app.Msg>(160, room, 1600.0)
+            let shell = ui.FakeShell {}
+            let _ = scene.step_with(s, mut shell, ui.OutlineText {}, draw_desktop_links)
+            let nodes: Vec<ui.engine.A11yNode> = []
+            let removed: Vec<u64> = []
+            let bytes: Vec<u8> = []
+            let _ = scene.a11y.pack_full(mut nodes, mut removed, mut bytes)
+            let names = ["A", "B", LONG_LINK, SINGLE_LINK]
+            let targets = ["privacy", "terms", "#test", "#other"]
+            let count = 0u64
+            for n in nodes {
+                if n.role != ui.engine.Role.Link.raw() { continue }
+                let name = std.text.from_utf8_slice(bytes[n.label_at.to_u64()..(n.label_at + n.label_len).to_u64()]) ?? ""
+                assert count < 4 && name == names[count]
+                let id = ui.Id { bits: n.id }
+                let hit = scene.rect_of(id) ?? ui.Rect.zero()
+                assert hit.w > 0.0 && hit.h > 0.0 && hit.x >= 0.0 && hit.x + hit.w <= room + 0.01
+                if count < 2 { assert hit.w < 48.0 && hit.h < 48.0 }
+                else if room == 88.0 { assert hit.h > s.pt * 1.4 }
+                let target = scene.control(id) ?? { assert false; return }
+                assert scene.pick(.Control, hit.x + hit.w - 1.0, hit.y + hit.h - 1.0) == .Some(target)
+                scene.input_with(mut s, .Focus { id }, draw_desktop_links, heard_link_sample)
+                assert scene.focused() == id
+                scene.input_with(mut s, .Key { key: .Enter }, draw_desktop_links, heard_link_sample)
+                assert s.routes.len() == count + 1 && s.routes[count] == targets[count]
+                count += 1
+            }
+            assert count == 4
+            let word = scene.rect_of(ui.key("card").child("word").index(0).child("t0")) ?? ui.Rect.zero()
+            assert word.w > 0.0 && word.w <= room + 0.01
+            if room == 88.0 { assert word.h > s.pt * 1.4 }
+        }
+    }
+}
+
+test "Mac retains small inline Docs controls" {
+    let s = LinkSample { room: 196.0, pt: 12.0, layout: .Inline }
+    let scene = ui.Scene.open<app.Msg>(64, 220.0, 160.0)
+    let shell = ui.FakeShell {}
+    let _ = scene.step_with(s, mut shell, ui.OutlineText {}, draw_link_sample)
+    let nodes: Vec<ui.engine.A11yNode> = []
+    let removed: Vec<u64> = []
+    let bytes: Vec<u8> = []
+    let _ = scene.a11y.pack_full(mut nodes, mut removed, mut bytes)
+    let count = 0u64
+    for n in nodes {
+        if n.role == ui.engine.Role.Button.raw() { assert n.h < 48.0; count += 1 }
+    }
+    assert count == 2
+}
+
+fn draw_link_table(s: LinkSample, mut v: ui.View<app.Msg>) {
+    let blocks: Vec<app.help.Block> = [.Table { head: ["", "Hinweise für Geräte"], rows: [["FAQ", "[A](privacy)[B](terms)"]] }]
+    draw_blocks(mut v, "body", blocks, s.room, false, app.look.ink(false))
+}
+
+test "Android Docs table leaves space for a link even at minimum column width" {
+    if app.this_os.OS != .Android { return }
+    check_table_links(48.0)
+}
+
+test "iOS Docs table leaves space for a link even at minimum column width" {
+    if app.this_os.OS != .Ios { return }
+    check_table_links(44.0)
+}
+
+fn check_table_links(side: f32) {
+    for room in [80.0f32, 102.0, 111.0, 112.0, 119.0, 120.0, 280.0] {
+        let s = LinkSample { room, pt: 12.0 }
+        let scene = ui.Scene.open<app.Msg>(120, room, 640.0)
+        let shell = ui.FakeShell {}
+        let _ = scene.step_with(s, mut shell, ui.OutlineText {}, draw_link_table)
+        let nodes: Vec<ui.engine.A11yNode> = []
+        let removed: Vec<u64> = []
+        let bytes: Vec<u8> = []
+        let _ = scene.a11y.pack_full(mut nodes, mut removed, mut bytes)
+        let found: Vec<ui.Rect> = []
+        for n in nodes {
+            if n.role != ui.engine.Role.Link.raw() { continue }
+            let hit = scene.rect_of(ui.Id { bits: n.id }) ?? ui.Rect.zero()
+            assert hit.w >= side && hit.h >= side
+            assert hit.x >= 12.0 && hit.x + hit.w <= room - 11.99
+            assert hit.y >= 12.0 && hit.y + hit.h <= 628.0
+            found.push(hit)
+        }
+        assert found.len() == 2
+        if room <= 120.0 { assert found[1].y >= found[0].y + found[0].h }
+        else { assert found[1].x >= found[0].x + found[0].w }
+    }
+}
+
+struct PaperSample { room: f32, size: SettingsText, lead: f32 }
+
+fn draw_scaled_paper(s: PaperSample, mut v: ui.View<app.Msg>) {
+    let leaf = app.help.Leaf {
+        title: "FAQ", intro: ["Intro"], updated: "Gestern", note: "Tipp"
+        body: [.Heading { text: "FAQ" }, .Para { text: SINGLE_LINK }, .Para { text: "[A](#other)" }]
+    }
+    v.col("paper", ui.Box { w: .Fill, gap: 5.0 }) { mut v =>
+        draw_leaf(mut v, leaf, s.room, false, app.look.ink(false), s.size, s.lead)
+    }
+}
+
+test "Android Docs independently sizes intro, update, note and body without overflowing prose" {
+    if app.this_os.OS != .Android { return }
+    for room in [88.0f32, 196.0, 280.0] {
+        let normal: Vec<f32> = []
+        for large in [false, true] {
+            let size = if large { SettingsText { title: 26.0, callout: 23.0, detail: 18.0 } } else { SettingsText {} }
+            let s = PaperSample { room, size, lead: if large { 28.0 } else { 15.0 } }
+            let scene = ui.Scene.open<app.Msg>(128, room, 1700.0)
+            let shell = ui.FakeShell {}
+            let _ = scene.step_with(s, mut shell, ui.OutlineText {}, draw_scaled_paper)
+            let root = ui.key("paper")
+            let keys = [root.child("intro0"), root.child("updated"), root.child("note").child("t"), root.child("body").index(0).child("h"), root.child("body").index(1).child("p").index(0).child("t0")]
+            let bottom = 0.0f32
+            for i in 0..keys.len() {
+                let r = scene.rect_of(keys[i]) ?? ui.Rect.zero()
+                assert r.x >= 0.0 && r.w > 0.0 && r.x + r.w <= room + 0.01
+                assert r.y >= bottom && r.h > 0.0
+                if large { assert r.h > normal[i] } else { normal.push(r.h) }
+                bottom = r.y + r.h
+            }
+            let link = scene.rect_of(root.child("body").index(2).child("p").index(0).child("t0")) ?? ui.Rect.zero()
+            assert link.y >= bottom && link.h >= 48.0 && link.w >= 48.0
+        }
+    }
+}

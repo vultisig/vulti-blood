@@ -8,6 +8,33 @@ Pictures: `start.png`, `hand-code.png`, `hand-code-asked.png`, `guide-dark-step-
 
 **Built from** main at `9585768a` (the app) and the toolkit at `93b6799b`. No patch of the app is in it. **All 221 features of the released Mac app are in the table at the end:** what works, what is a named stand-in, what a page cannot do.
 
+## Local Chromium checks on December 30
+
+The module built from `abe04779` with patched Blood 0.0.25, UI
+`8f6e3b7b` and wasm-ld 19 measured 8,881,605 bytes. Its SHA-256 is
+`ec00026770f42c7de996367ecb3ead75bf9fd4ed1638a18b80ad56d9df387588`.
+The checks used the local module through the `WASM` override and synthetic
+data. The committed module is older. No publication was performed.
+
+| Page host | Chromium results with the same module |
+| --- | --- |
+| `abe04779` | 137 checks passed across the watch, watch keyboard, both guides, reader, Files and dates |
+| `a4b5300a` | 141 passed across reopen, AutoFill, watch keyboard, touch, extension simulation, Get and reader |
+| `a1a7dd50` | 178 passed across rows, Settings, forms, accounts, Files, notes, camera, Help, system, dates, language and reopen |
+
+Several flows recur across these runs. After each of three restarts
+the bottom of Unlock stayed at 601 and the footer began at 606 in
+a 620-point window. The simulated browser host does not establish
+native Apple glass, device interoperability or actual extension behavior.
+
+For the row menu, run `BROWSER_PATH=/path/to/chromium node web-demo/menu.cjs`
+with Playwright available. It exercises the real page adapter and styles
+with 30 synthetic destinations. Previously the first enabled folder took
+focus out of view. Shrinking the screen could also hide the last focused
+folder. Both cases passed with the corrected adapter, including keyboard
+wrap, Home, End, Left, Right and Escape. The updated host also passed the
+full Files (16) and rows (20) checks against the local module.
+
 ## Can the compiler do it
 
 Yes, unchanged: Blood 0.0.23 as released has `wasm32-wasip1` and `wasm32-unknown-unknown`. One thread; no clock, random numbers or files of its own, which the page gives. clang 18 and wasm-ld of this machine were enough. Only the compiler was downloaded (checksum compared).
@@ -196,8 +223,27 @@ If it says "This browser could not start the demo", send the console's line.
 
 ## Build it
 
+For patched Blood 0.0.25, use the matching standard store and a local
+compiler fork containing `vulti/cloud-web-stroke` at `d72370d7`. The
+web workspace chooses that pin for a fresh build. It avoids an LLVM 19
+WebAssembly instruction selection failure in `same_stroke` while retaining
+floating-point equality for the four ink channels. Use a fresh scratch
+directory and leave `UI_REV` and `KEEP` unset to select the default.
+An explicit `UI_REV` takes priority. The older 0.0.23 selection is unchanged.
+
+This pin also scrolls a focused row or menu command into view. On Linux,
+the two focused navigation tests passed with the app origin patch.
+Both cases passed in 20 runs of an isolated wasm32 module under Node
+without host imports. The test module does not include the full app.
+
+Run `python3 checks/desktop-toolkit/shared-ui.py` with `BLOOD_SRC` set to the
+fork to check the six UI pins. They share 151 identical files out of 157.
+The check allows the reviewed Apple navigation, mobile and WebAssembly
+differences. An older web pin fails the focus comparison. Substituting
+the Windows pin fails the comparison for the WebAssembly stroke fix.
+
 ```sh
-. <env of Blood 0.0.23>; export BLOOD_SRC=<vultisig/blood at the PIN> BLOOD_STD_STORE=<its std>
+# Activate the compiler, then set BLOOD_SRC to the local fork and BLOOD_STD_STORE to its matching store.
 web-demo/build.sh <a folder for the workspace>        # writes web-demo/page/demo.wasm
 node web-demo/test.cjs [folder for pictures]           # LONG=only: the picture key and the clipboard, two minutes; KEYS=only: picture keys, about five; SAME=1:1: the helpers' picture against the port's
 node web-demo/drops.cjs                                # 383 drops, two minutes

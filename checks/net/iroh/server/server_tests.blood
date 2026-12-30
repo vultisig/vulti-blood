@@ -438,7 +438,14 @@ test "a bounded app frame port reports backpressure and preserves the reply afte
             assert port.next().is_none()
             assert port.send([6u8, 5, 4]) == .Queued && port.send([]) == .Queued
             assert port.send([3u8]) == .Full
+            let large = Vec.filled<u8>(iroh_stream.MAX_FRAME, 42)
+            let before = std.perf.heap_allocs()
+            for _ in 0..32 { assert port.send(large) == .Full }
+            assert std.perf.heap_allocs() == before
             port.finish()
+            let stopped = std.perf.heap_allocs()
+            for _ in 0..32 { assert port.send(large) == .Closed }
+            assert std.perf.heap_allocs() == stopped && large[0] == 42
             assert port.send([7u8]) == .Closed
             let wrote = writer.run()
             assert p.receive(id, [0u8, 0, 0, 2, 8, 9], 0) == .Accepted && p.eof(id)
@@ -745,7 +752,9 @@ test "automatic sync keeps separate established sessions and retires their exact
             table.keep([(one.clone(), false)])
             let .Some((two, side, remote)) = table.met() else { assert false; return }
             assert side && remote == 0 && one != two && table.met().is_none()
+            assert table.try_send(one, true, 0, [8u8]).is_none()
             assert !table.send(one, true, 0, [8u8]) && table.send(one, false, 0, [8u8])
+            assert table.try_send(one, false, 0, [8u8]).is_none()
             assert p.receive(c, [0u8, 0, 0, 1, 5], 1_000_000_000) == .Accepted && p.eof(c)
             let end = std.sys.Clock.now().saturating_add(3_000_000_000)
             let got: Option<Vec<u8>> = .None
@@ -758,6 +767,7 @@ test "automatic sync keeps separate established sessions and retires their exact
             assert table.over(two) && !table.over(one)
             table.done(one, .Some(42))
             table.keep([(two.clone(), false)])
+            assert table.try_send(one, false, 1, [3u8]).is_none()
             assert !table.send(one, false, 1, [3u8]) && table.way(one) == ""
             let .Some(leaving) = table.depart() else { assert false; return }
             let Departing { session, device: peer, reported, again, .. } = move leaving
@@ -770,6 +780,7 @@ test "automatic sync keeps separate established sessions and retires their exact
             let .Some((three, _, dialled)) = table.met() else { assert false; return }
             assert three != one && three != two && dialled == 7
             table.done(one, .Some(90))
+            assert table.try_send(one, false, 0, [2u8]).is_none()
             assert !table.send(one, false, 0, [2u8]) && table.next(one, false, 0).is_none()
             table.keep([(two.clone(), false)])
             let .Some(last) = table.depart() else { assert false; return }
@@ -1033,6 +1044,602 @@ test "a parked previous session cannot strand a returned host or a new sync roun
             }
             let .Some(fresh) = r.poll(104, false) else { assert false; return }
             assert fresh.target == targets[0] && r.poll(104, false).is_none()
+        }
+        assert hub.close()
+    }
+}
+
+test "guest bounds in-flight work and discards only unclaimed stale sync handles" {
+    provide { std.sys.Host, std.sys.Threads.Live } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 1, per_stream: 16, total: 16, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let node = iroh_node.start(1)
+            let b = iroh_node.app_open()
+            defer iroh_node.app_close(b)
+            let h = iroh_node.app_attach(b, node)
+            let .Some(p) = hub.pump(node) else { assert false; return }
+            let .Some(g) = SyncGuest.open(hub, b, 1, 2, 1, false, 0) else { assert false; return }
+            defer g.close()
+            assert g.update(1, [1u8, 2], 0)
+            assert !g.update(2, [1u8, 1], 0) && !g.update(2, [0u8], 0)
+            let .Some(first) = g.poll(0, false) else { assert false; return }
+            assert g.current(first) && g.tried(1) == "trying" && g.poll(9999, false).is_none()
+            let .Some(second) = g.poll(10_000, false) else { assert false; return }
+            assert !g.current(first) && g.tried(1) == "no answer" && g.tried(2) == "trying"
+            let .Some(late) = node.reserve_incoming(.Sync) else { assert false; return }
+            assert p.register(late) && late.offer_incoming()
+            let old = iroh_node.app_accept(b, h, 1)
+            let foreign = SyncRetries.open(if b == 1 { 2 } else { 1 }, 1, false, 0)
+            assert foreign.update(1, false, [.Device { id: 1 }], 0)
+            let .Some(other) = foreign.poll(0, false) else { assert false; return }
+            assert old != 0 && !g.admit(other, old, 10_000) && p.registered(late)
+            assert !g.admit(first, old, 10_000)
+            assert !p.registered(late) && iroh_node.app_stream(b, old).is_none()
+            let .Some(id) = node.reserve_incoming(.Sync) else { assert false; return }
+            assert p.register(id) && id.offer_incoming() && p.path(id, true)
+            let conn = iroh_node.app_accept(b, h, 1)
+            assert g.admit(second, conn, 10_001) && !g.admit(second, conn, 10_002)
+            let .Some((sid, host, device)) = g.met() else { assert false; return }
+            assert !host && device == 2 && g.met().is_none() && g.way(sid) == "direct"
+            assert g.send(sid, false, 0, [1u8])
+            g.done(sid, .None)
+            g.keep([])
+            assert g.poll(10_003, true).is_none() && !g.flushed(late, 10_003)
+            let .Send { batch } = p.next_work(16, 1_000_000_000) else { assert false; return }
+            assert batch.data.len() == 5 && p.complete(batch, 5)
+            let .Finish { id: ended } = p.next_work(16, 1_000_000_000) else { assert false; return }
+            assert ended == id && g.flushed(ended, 10_004) && !g.flushed(ended, 10_004)
+            assert !p.registered(id) && g.way(sid) == ""
+            let .Some(next) = g.poll(10_004, true) else { assert false; return }
+            assert g.update(2, [1u8], 10_005) && !g.failed(next, 10_005)
+            assert !g.current(next) && g.poll(10_005, false).is_some()
+        }
+        assert hub.close()
+    }
+}
+
+priv fn guest_shutdown(hub: iroh_stream.Hub, node: iroh_node.Node, b: u64, h: u64, p: iroh_node.Pump, mut ids: Vec<iroh_node.Ticket>, stall: bool) -> bool needs { std.sys.Clock, std.sys.Threads, iroh_node.Worker } {
+    let .Some(g) = SyncGuest.open(hub, b, 2, 2, 1, true, 0) else { return false }
+    defer g.close()
+    if !(g.update(1, [1u8, 2], 0) && g.poll(999, false).is_none()) { return false }
+    for i in 0..2 {
+        let .Some(attempt) = g.poll(1000, false) else { return false }
+        let .Some(id) = node.reserve_incoming(.Sync) else { return false }
+        ids.push(id)
+        if !(p.register(id) && id.offer_incoming()) { return false }
+        let conn = iroh_node.app_accept(b, h, 1)
+        if !g.admit(attempt, conn, 1000) { return false }
+        if g.met().is_none() { return false }
+        if i == 0 { g.keep([]) }
+    }
+    g.tick(1000)
+    if stall {
+        g.tick(15_999)
+        if !p.registered(ids[0]) { return false }
+        g.tick(16_000)
+        if p.registered(ids[0]) { return false }
+    }
+    true
+}
+
+test "guest bounds a stalled FIN and joins active and draining sessions on shutdown" {
+    provide { std.sys.Host, std.sys.Threads.Live } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 2, per_stream: 16, total: 32, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            for turn in 0..2 {
+                let node = iroh_node.start(2)
+                let b = iroh_node.app_open()
+                defer iroh_node.app_close(b)
+                let h = iroh_node.app_attach(b, node)
+                let .Some(p) = hub.pump(node) else { assert false; return }
+                let ids: Vec<iroh_node.Ticket> = []
+                assert guest_shutdown(hub, node, b, h, p, mut ids, turn == 0)
+                assert !p.registered(ids[0]) && !p.registered(ids[1]) && node.live()
+            }
+        }
+        assert hub.close()
+    }
+}
+
+test "guest wait caps socket turns without advancing the dial schedule" {
+    provide { std.sys.Host } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 1, per_stream: 16, total: 16, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let b = iroh_node.app_open()
+            defer iroh_node.app_close(b)
+            let .Some(g) = SyncGuest.open(hub, b, 1, 2, 1, true, 0) else { assert false; return }
+            defer g.close()
+            let max = std.u64.MAX
+            assert g.wait_ns(999, false, max) == max
+            assert g.update(1, [1u8, 2], 0)
+            assert g.wait_ns(0, false, 777) == 777 && g.wait_ns(999_999_999, false, max) == 1
+            assert g.wait_ns(0, true, max) == 0 && g.poll(999, false).is_none()
+            let .Some(first) = g.poll(1000, false) else { assert false; return }
+            // Device two is queued but cannot use the busy slot.
+            assert g.wait_ns(1_000_000_000, true, max) == 10_000_000_000
+            assert g.wait_ns(11_000_000_000, false, max) == 0 && g.current(first)
+            let .Some(next) = g.poll(11_000, false) else { assert false; return }
+            assert !g.current(first) && g.failed(next, 11_000)
+            assert g.wait_ns(11_000_000_000, false, max) == 50_000_000_000
+            let .Some(urgent) = g.poll(11_000, true) else { assert false; return }
+            assert g.failed(urgent, 11_000)
+            assert g.wait_ns(11_000_000_000, false, max) == 0
+            let .Some(queued) = g.poll(11_000, false) else { assert false; return }
+            assert g.failed(queued, 11_000)
+            assert g.wait_ns(11_000_000_001, true, max) == 4_999_999_999
+            assert g.wait_ns(0, true, max) == 5_000_000_000
+            assert g.update(1, [], 11_001) && g.wait_ns(11_001_000_000, true, max) == max
+        }
+        assert hub.close()
+    }
+}
+
+test "client guest step retires exactly one routed FIN and preserves unrouted work" {
+    provide { std.sys.Host, std.sys.Threads.Live } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 2, per_stream: 16, total: 32, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let node = iroh_node.start(2)
+            let .Some(s) = Client.bind(hub, node, std.sys.SocketAddr.localhost(0), 16)? else { assert false; return }
+            defer s.close()
+            let b = iroh_node.app_open()
+            defer iroh_node.app_close(b)
+            let h = iroh_node.app_attach(b, node)
+            let .Some(p) = hub.pump(node) else { assert false; return }
+            let c = bquic.synthetic(move [], 16, false)
+            defer c.release()
+            c.input_closed = false
+            let now = std.sys.Clock.now() / 1_000_000
+            let .Some(g) = SyncGuest.open(hub, b, 2, 2, 1, false, now) else { assert false; return }
+            defer g.close()
+            let .Io { output, .. } = s.step_guest(mut c, mut g, false, 0)? else { assert false; return }
+            assert output.is_none() && g.update(1, [1u8, 2], now)
+            let .Some(one) = g.poll(now, false) else { assert false; return }
+            let .Some(two) = g.poll(now, false) else { assert false; return }
+            let .Some(id) = s.admit(.Opened { stream: bquic.sample(1) }, .Sync, true) else { assert false; return }
+            assert g.admit(one, iroh_node.app_accept(b, h, 1), now)
+            let .Some((a, _, _)) = g.met() else { assert false; return }
+            let .Some(other) = node.reserve_incoming(.Sync) else { assert false; return }
+            assert p.register(other) && other.offer_incoming()
+            assert g.admit(two, iroh_node.app_accept(b, h, 1), now)
+            let .Some((keep, _, _)) = g.met() else { assert false; return }
+            assert g.wait_ns(now * 1_000_000, false, std.u64.MAX) == 10_000_000_000
+            g.keep([(keep.clone(), false)])
+            assert g.wait_ns(now * 1_000_000, false, std.u64.MAX) == 0
+            let until = std.sys.Clock.now().saturating_add(2_000_000_000)
+            while p.registered(id) && std.sys.Clock.now() < until {
+                let _ = s.step_guest(mut c, mut g, false, 10_000_000)?
+            }
+            assert c.finishes == 1 && !p.registered(id) && p.registered(other) && g.way(a) == ""
+            assert s.sweep().len() == 1
+            g.keep([])
+            let returned = false
+            while !returned && std.sys.Clock.now() < until {
+                let turn = s.step_guest(mut c, mut g, false, 10_000_000)?
+                if turn is .Unrouted { work, .. } {
+                    let .Finish { id: pending } = work else { assert false; return }
+                    assert pending == other
+                    returned = true
+                }
+            }
+            assert returned && p.registered(other)
+            let left = g.wait_ns(std.sys.Clock.now(), false, std.u64.MAX)
+            assert left > 0 && left <= 15_000_000_000
+            g.tick(std.sys.Clock.now() / 1_000_000 + 15_000)
+            assert !p.registered(other)
+        }
+        assert hub.close()
+    }
+}
+
+test "server guest step distinguishes an accepted FIN from a failed datagram" {
+    provide { std.sys.Host, std.sys.Threads.Live } {
+        for turn in 0..3 {
+            let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 1, per_stream: 16, total: 16, peer_bytes: 16 }) else { assert false; return }
+            provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+                let node = iroh_node.start(1)
+                let local = std.sys.SocketAddr.localhost(0)
+                let receiver = iroh_datagram.Driver.bind(local)?
+                defer receiver.close()
+                let .Some(s) = Server.bind(hub, node, local, 16)? else { assert false; return }
+                defer s.close()
+                let b = iroh_node.app_open()
+                defer iroh_node.app_close(b)
+                let h = iroh_node.app_attach(b, node)
+                let peer = bquic.conn_id(7)
+                let e = bquic.server(peer, bquic.synthetic(move [], 16, false))
+                defer e.release()
+                e.connection.input_closed = false
+                e.connection.peer = .Some(std.sys.SocketAddr.localhost(receiver.local_port()?))
+                let now = std.sys.Clock.now() / 1_000_000
+                let .Some(g) = SyncGuest.open(hub, b, 1, 2, 1, false, now) else { assert false; return }
+                defer g.close()
+                assert g.update(1, [1u8], now)
+                let .Some(attempt) = g.poll(now, false) else { assert false; return }
+                let .Some(id) = s.admit(mut e, peer, .Opened { stream: bquic.sample(0) }, .Sync, true) else { assert false; return }
+                assert g.admit(attempt, iroh_node.app_accept(b, h, 1), now)
+                assert g.met().is_some()
+                // The synthetic packet fixture only transmits after FIN.
+                // Both failure turns exceed the local UDP size limit.
+                // The last turn checks that even the internal result has
+                // no FIN ticket when the socket rejects the datagram.
+                let size = if turn == 0 { 1u64 } else { 65_536u64 }
+                for _ in 0..size { e.connection.sent.push(7) }
+                g.keep([])
+                let until = std.sys.Clock.now().saturating_add(2_000_000_000)
+                let finished = false
+                while !finished && std.sys.Clock.now() < until {
+                    let accepted: Option<iroh_node.Ticket> = .None
+                    let step = if turn == 2 {
+                        s.step_ticket(mut e, 10_000_000, mut accepted)?
+                    } else { s.step_guest(mut e, mut g, false, 10_000_000)? }
+                    if step is .Io { result, output, .. } && output == .Some(.Finished) {
+                        finished = true
+                        if turn == 0 {
+                            assert result.sent == 1 && result.fault.is_none() && !g.flushed(id, now)
+                            assert g.poll(std.sys.Clock.now() / 1_000_000, true).is_some()
+                        } else {
+                            assert result.sent == 0 && result.fault is .Some(.Failed { .. })
+                            assert !node.live() && accepted.is_none()
+                            let stopped = s.step_guest(mut e, mut g, false, 0)?
+                            assert stopped is .Stopped
+                        }
+                    }
+                }
+                assert finished
+            }
+            assert hub.close()
+        }
+    }
+}
+
+test "crossed guest turns cannot retire the same handle number in another registry" {
+    provide { std.sys.Host, std.sys.Threads.Live } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 2, streams: 1, per_stream: 16, total: 16, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let a = iroh_node.start(1)
+            let b = iroh_node.start(1)
+            let local = std.sys.SocketAddr.localhost(0)
+            let .Some(client) = Client.bind(hub, a, local, 16)? else { assert false; return }
+            defer client.close()
+            let .Some(server) = Server.bind(hub, b, local, 16)? else { assert false; return }
+            defer server.close()
+            let left = iroh_node.app_open()
+            defer iroh_node.app_close(left)
+            let right = iroh_node.app_open()
+            defer iroh_node.app_close(right)
+            assert left != 0 && right != 0 && left != right
+            let ah = iroh_node.app_attach(left, a)
+            let bh = iroh_node.app_attach(right, b)
+            assert ah == bh && ah != 0
+            let .Some(ap) = hub.pump(a) else { assert false; return }
+            let .Some(bp) = hub.pump(b) else { assert false; return }
+            let c = bquic.synthetic(move [], 16, false)
+            defer c.release()
+            c.input_closed = false
+            let peer = bquic.conn_id(8)
+            let e = bquic.server(peer, bquic.synthetic(move [], 16, false))
+            defer e.release()
+            e.connection.input_closed = false
+            let now = std.sys.Clock.now() / 1_000_000
+            let .Some(x) = SyncGuest.open(hub, left, 1, 2, 1, false, now) else { assert false; return }
+            defer x.close()
+            let .Some(y) = SyncGuest.open(hub, right, 1, 2, 1, false, now) else { assert false; return }
+            defer y.close()
+            assert x.update(1, [1u8], now) && y.update(1, [1u8], now)
+            let .Some(first) = x.poll(now, false) else { assert false; return }
+            let .Some(second) = y.poll(now, false) else { assert false; return }
+            let .Some(one) = client.admit(.Opened { stream: bquic.sample(1) }, .Sync, true) else { assert false; return }
+            let .Some(two) = server.admit(mut e, peer, .Opened { stream: bquic.sample(0) }, .Sync, true) else { assert false; return }
+            assert one != two && one.node() == a && two.node() == b
+            let ac = iroh_node.app_accept(left, ah, 1)
+            let bc = iroh_node.app_accept(right, bh, 1)
+            assert ac != 0 && ac == bc
+            assert x.admit(first, ac, now) && y.admit(second, bc, now)
+            let .Some((as_id, _, _)) = x.met() else { assert false; return }
+            let .Some((bs_id, _, _)) = y.met() else { assert false; return }
+            assert as_id == bs_id
+            x.keep([])
+            y.keep([])
+            let until = std.sys.Clock.now().saturating_add(2_000_000_000)
+            // Both transport write halves finish. Neither guest owns
+            // the ticket just returned by the opposite driver's turn.
+            while c.finishes == 0 && std.sys.Clock.now() < until {
+                let _ = client.step_guest(mut c, mut y, false, 10_000_000)?
+            }
+            while e.connection.finishes == 0 && std.sys.Clock.now() < until {
+                let _ = server.step_guest(mut e, mut x, false, 10_000_000)?
+            }
+            assert c.finishes == 1 && e.connection.finishes == 1
+            assert ap.registered(one) && bp.registered(two)
+            assert !x.flushed(two, now) && !y.flushed(one, now)
+            // A mismatched call cannot notify the right owner. Deliver
+            // each observed FIN to its actual guest before the deadline.
+            assert x.flushed(one, now) && !ap.registered(one) && bp.registered(two)
+            assert y.flushed(two, now) && !bp.registered(two)
+            assert !x.flushed(one, now) && !y.flushed(two, now)
+        }
+        assert hub.close()
+    }
+}
+
+test "a lost route after peer EOF frees the guest slot before the drain deadline" {
+    provide { std.sys.Host, std.sys.Threads.Live } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 1, per_stream: 16, total: 16, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let node = iroh_node.start(1)
+            let .Some(s) = Server.bind(hub, node, std.sys.SocketAddr.localhost(0), 16)? else { assert false; return }
+            defer s.close()
+            let b = iroh_node.app_open()
+            defer iroh_node.app_close(b)
+            let h = iroh_node.app_attach(b, node)
+            let .Some(p) = hub.pump(node) else { assert false; return }
+            let now = std.sys.Clock.now() / 1_000_000
+            let .Some(g) = SyncGuest.open(hub, b, 1, 2, 1, false, now) else { assert false; return }
+            defer g.close()
+            assert g.update(1, [1u8], now)
+            let .Some(attempt) = g.poll(now, false) else { assert false; return }
+            let peer = bquic.conn_id(9)
+            let e = bquic.server(peer, bquic.synthetic(move [], 16, false))
+            defer e.release()
+            let .Some(id) = s.admit(mut e, peer, .Opened { stream: bquic.sample(0) }, .Sync, true) else { assert false; return }
+            let conn = iroh_node.app_accept(b, h, 1)
+            assert g.admit(attempt, conn, now)
+            let .Some((old, _, _)) = g.met() else { assert false; return }
+            assert p.eof(id)
+            let until = std.sys.Clock.now().saturating_add(2_000_000_000)
+            while !g.over(old) && std.sys.Clock.now() < until { std.sys.Clock.sleep(std.time.nanos(100_000)) }
+            assert g.over(old)
+            g.done(old, .None)
+            g.keep([])
+            let .Finish { id: pending } = p.next_work(16, 1_000_000_000) else { assert false; return }
+            // Both workers are done, but FIN has not reached the owner.
+            assert pending == id && g.poll(now, true).is_none()
+            assert p.registered(id) && iroh_node.app_stream(b, conn) == .Some(id)
+            e.connection.post(.Closed { cause: .Test })
+            let turn = s.step_guest(mut e, mut g, false, 0)?
+            assert turn is .Event { event: .Closed { .. }, .. }
+            assert !p.registered(id) && !id.ready() && node.live()
+            assert iroh_node.app_stream(b, conn).is_none()
+            let again = std.sys.Clock.now() / 1_000_000
+            assert again - now < 15_000
+            let .Some(retry) = g.poll(again, true) else { assert false; return }
+            let next = bquic.conn_id(10)
+            let fresh = bquic.server(next, bquic.synthetic(move [], 16, false))
+            defer fresh.release()
+            let .Some(other) = s.admit(mut fresh, next, .Opened { stream: bquic.sample(0) }, .Sync, true) else { assert false; return }
+            assert other != id && g.admit(retry, iroh_node.app_accept(b, h, 1), again)
+            let .Some((sid, _, _)) = g.met() else { assert false; return }
+            assert sid != old && !g.flushed(pending, again) && g.way(sid) == "direct"
+            assert p.receive(other, [0u8, 0, 0, 1, 8], 0) == .Accepted
+            let end = std.sys.Clock.now().saturating_add(2_000_000_000)
+            let received = false
+            while !received && std.sys.Clock.now() < end {
+                assert g.next(old, false, 0).is_none()
+                if g.next(sid, false, 0) is .Some(frame) {
+                    assert frame == [8u8]
+                    received = true
+                } else { std.sys.Clock.sleep(std.time.nanos(100_000)) }
+            }
+            assert received
+        }
+        assert hub.close()
+    }
+}
+
+test "persistent hurry cannot starve queued devices after a dial times out" {
+    provide { std.sys.Host } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 1, per_stream: 16, total: 16, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let b = iroh_node.app_open()
+            defer iroh_node.app_close(b)
+            let .Some(g) = SyncGuest.open(hub, b, 1, 2, 1, false, 0) else { assert false; return }
+            assert g.update(1, [1u8, 2, 3], 0)
+            for i in 0..9 {
+                let now = i * 10_000
+                let .Some(attempt) = g.poll(now, true) else { assert false; break }
+                assert attempt.target == .Device { id: (i % 3 + 1).to_u8() }
+                assert g.current(attempt) && g.poll(now + 9999, true).is_none()
+                assert g.wait_ns((now + 9999) * 1_000_000, true, 2_000_000) == 1_000_000
+                g.tick(now + 10_000)
+                assert !g.current(attempt) && !g.failed(attempt, now + 10_000)
+            }
+            g.close()
+        }
+        assert hub.close()
+    }
+}
+
+test "a verified client dial requires a live pending ticket on its own driver" {
+    provide { std.sys.Host } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 2, streams: 2, per_stream: 8, total: 16, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let node = iroh_node.start(2)
+            let other = iroh_node.start(2)
+            let .Some(tx) = Client.bind(hub, node, std.sys.SocketAddr.localhost(0), 8)? else { assert false; return }
+            defer tx.close()
+            let .Some(rx) = Client.bind(hub, other, std.sys.SocketAddr.localhost(0), 8)? else { assert false; return }
+            defer rx.close()
+            let c = bquic.synthetic(move [], 8, false)
+            defer c.release()
+            let peer = "loop.invalid"
+            let .Some(id) = iroh_node.begin(node, peer, .Sync) else { assert false; return }
+            let .Some(foreign) = iroh_node.begin(other, peer, .Sync) else { assert false; return }
+            let .Control { command } = tx.step(mut c, 0)? else { assert false; return }
+            assert rx.open_dial(mut c, command, peer, .Sync, true) is .Ignored
+            assert tx.open_dial(mut c, command, "other.invalid", .Sync, true) is .Ignored
+            assert tx.open_dial(mut c, command, peer, .Qr, true) is .Ignored
+            assert tx.open_dial(mut c, .Idle, peer, .Sync, true) is .Ignored
+            assert !foreign.ready() && !id.ready() && c.opened == 0
+            c.credit = 0
+            assert tx.open_dial(mut c, command, peer, .Sync, true) is .Blocked
+            assert !id.ready() && c.opened == 0
+            c.credit = 1
+            let .Bound { stream } = tx.open_dial(mut c, command, peer, .Sync, true) else { assert false; return }
+            assert stream.id() == 0 && id.ready() && iroh_node.direct(id)
+            assert tx.open_dial(mut c, command, peer, .Sync, false) is .Ignored
+            assert iroh_node.direct(id) && !foreign.ready() && c.opened == 1
+            iroh_node.disconnect(id)
+            assert tx.sweep() == [stream]
+            let .Some(fresh) = iroh_node.begin(node, peer, .Qr) else { assert false; return }
+            assert tx.open_dial(mut c, command, peer, .Sync, true) is .Ignored
+            assert !fresh.ready() && c.opened == 1
+            let pending = iroh_stream.Command.Dial { id: fresh, peer: peer.clone() }
+            c.broken = true
+            assert tx.open_dial(mut c, pending, peer, .Qr, false) is .Closed
+            iroh_node.disconnect(fresh)
+            assert tx.open_dial(mut c, pending, peer, .Qr, false) is .Ignored
+            assert tx.sweep().is_empty()
+        }
+        assert hub.close()
+    }
+}
+
+test "a client returns an unbound stream without retiring another ticket" {
+    provide { std.sys.Host } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 2, per_stream: 8, total: 16, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let node = iroh_node.start(2)
+            let .Some(tx) = Client.bind(hub, node, std.sys.SocketAddr.localhost(0), 8)? else { assert false; return }
+            defer tx.close()
+            let c = bquic.synthetic(move [], 8, false)
+            defer c.release()
+            let .Some(a) = iroh_node.begin(node, "loop.invalid", .Sync) else { assert false; return }
+            let .Some(b) = iroh_node.begin(node, "loop.invalid", .Sync) else { assert false; return }
+            // Preinstall a conflicting identifier to force refusal after open.
+            assert tx.associate(a, bquic.sample(0), true)
+            let request = iroh_stream.Command.Dial { id: b, peer: "loop.invalid" }
+            let .Unbound { stream } = tx.open_dial(mut c, request, "loop.invalid", .Sync, false) else { assert false; return }
+            assert stream.id() == 0 && c.opened == 1 && !b.ready()
+            iroh_node.disconnect(b)
+            assert a.ready() && iroh_node.direct(a) && tx.sweep().is_empty()
+            iroh_node.disconnect(a)
+            assert tx.sweep() == [stream]
+        }
+        assert hub.close()
+    }
+}
+
+test "guest bounds retryable pressure to one sync generation while another drains" {
+    provide { std.sys.Host, std.sys.Threads.Live } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 2, per_stream: 5, total: 10, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let node = iroh_node.start(2)
+            let b = iroh_node.app_open()
+            defer iroh_node.app_close(b)
+            let h = iroh_node.app_attach(b, node)
+            let .Some(p) = hub.pump(node) else { assert false; return }
+            let .Some(g) = SyncGuest.open(hub, b, 2, 1, 1, false, 0) else { assert false; return }
+            defer g.close()
+            assert g.update(1, [1u8, 2], 0)
+            let names: Vec<str> = []
+            let ids: Vec<iroh_node.Ticket> = []
+            for _ in 0..2 {
+                let .Some(attempt) = g.poll(0, false) else { assert false; return }
+                let .Some(id) = node.reserve_incoming(.Sync) else { assert false; return }
+                assert p.register(id) && id.offer_incoming()
+                assert g.admit(attempt, iroh_node.app_accept(b, h, 1), 0)
+                let .Some((sid, host, _)) = g.met() else { assert false; return }
+                assert !host
+                names.push(sid)
+                ids.push(id)
+            }
+            // Hold the first five bytes of a six-byte frame. The writer
+            // cannot take a second frame until it sends the remaining byte.
+            assert g.try_send(names[0], false, 0, [1u8, 2]) == .Some(.Queued)
+            let .Send { batch: held } = p.next_work(5, 2_000_000_000) else { assert false; return }
+            assert held.ticket() == ids[0] && held.data == [0u8, 0, 0, 2, 1]
+            assert g.try_send(names[0], false, 1, [3u8]) == .Some(.Queued)
+            assert g.try_send(names[0], false, 2, [4u8]) == .Some(.Full)
+            assert !g.send(names[0], false, 2, [4u8])
+            assert g.try_send(names[0], false, 3, [5u8]).is_none()
+            // The other stream must still send and retire independently.
+            assert g.send(names[1], false, 0, [7u8])
+            g.done(names[1], .None)
+            g.keep([(names[0].clone(), false)])
+            assert g.try_send(names[1], false, 1, [8u8]).is_none()
+            g.tick(1)
+            let .Send { batch } = p.next_work(5, 2_000_000_000) else { assert false; return }
+            assert batch.ticket() == ids[1] && batch.data == [0u8, 0, 0, 1, 7] && p.complete(batch, 5)
+            let .Finish { id } = p.next_work(5, 2_000_000_000) else { assert false; return }
+            assert id == ids[1] && g.flushed(id, 2)
+            assert g.try_send(names[1], false, 1, [8u8]).is_none()
+            assert g.try_send(names[0], false, 2, [4u8]) == .Some(.Full)
+            assert p.complete(held, 5)
+            let tail: Vec<u8> = []
+            while tail.len() < 6 {
+                let .Send { batch: part } = p.next_work(5, 2_000_000_000) else { assert false; return }
+                assert part.ticket() == ids[0] && !part.data.is_empty()
+                tail.push_bytes(part.data)
+                assert p.complete(part, part.data.len())
+            }
+            assert tail == [2u8, 0, 0, 0, 1, 3]
+            assert g.try_send(names[0], false, 2, [4u8]) == .Some(.Queued)
+            assert g.try_send(names[0], false, 2, [4u8]).is_none()
+            g.done(names[0], .None)
+            g.keep([])
+            g.tick(3)
+            let .Send { batch: last } = p.next_work(5, 2_000_000_000) else { assert false; return }
+            assert last.ticket() == ids[0] && last.data == [0u8, 0, 0, 1, 4] && p.complete(last, 5)
+            let .Finish { id: final_id } = p.next_work(5, 2_000_000_000) else { assert false; return }
+            assert final_id == ids[0] && g.flushed(final_id, 4)
+            assert p.next_work(5, 0) is .Idle
+        }
+        assert hub.close()
+    }
+}
+
+test "frame port races retain complete frames while a worker drains or closes" {
+    provide { std.sys.Host, std.sys.Threads.Live } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 1, streams: 1, per_stream: 16, total: 16, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let node = iroh_node.start(1)
+            let b = iroh_node.app_open()
+            defer iroh_node.app_close(b)
+            let h = iroh_node.app_attach(b, node)
+            let .Some(p) = hub.pump(node) else { assert false; return }
+            for i in 0..24 {
+                let .Some(id) = node.reserve_incoming(.Sync) else { assert false; return }
+                assert p.register(id) && id.offer_incoming()
+                let conn = iroh_node.app_accept(b, h, 1)
+                let .Some((port, reader, writer)) = iroh_stream.FramePort.open(b, conn, 1) else { assert false; return }
+                defer port.close()
+                reader.release()
+                let drain = i % 2 == 0
+                if drain { assert port.send([1u8, 1, 1]) == .Queued }
+                // The app retains sole ownership of the port. Only the
+                // independent writer may make space or close the queue.
+                let thread = match move std.sys.Thread.spawn((hub, move writer, drain), std.sys.Thread.Options {}, { move args =>
+                    let (owner, w, run) = move args
+                    if run {
+                        run_writer((owner, move w))
+                    } else { w.release(); true }
+                }) {
+                    .Ok(t) => move t,
+                    .Err(error) => {
+                        let std.sys.Thread.SpawnError { arg, .. } = move error
+                        let (_, w, _) = move arg
+                        w.release()
+                        assert false
+                        return
+                    },
+                }
+                let second = port.send([2u8, 2, 2])
+                if drain { port.finish() }
+                assert std.sys.Thread.join(move thread)
+                assert port.send([]) == .Closed
+                if drain {
+                    assert second == .Queued || second == .Full
+                    let .Send { batch } = p.next_work(16, 0) else { assert false; return }
+                    assert batch.ticket() == id
+                    if second == .Queued {
+                        assert batch.data == [0u8, 0, 0, 3, 1, 1, 1, 0, 0, 0, 3, 2, 2, 2]
+                    } else { assert batch.data == [0u8, 0, 0, 3, 1, 1, 1] }
+                    assert p.complete(batch, batch.data.len())
+                    let .Finish { id: ended } = p.next_work(16, 0) else { assert false; return }
+                    assert ended == id
+                } else { assert second == .Queued || second == .Closed }
+                assert p.next_work(16, 0) is .Idle
+            }
         }
         assert hub.close()
     }

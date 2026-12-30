@@ -1,0 +1,116 @@
+namespace app
+
+test "folder and file pages cover the complete listing without gaps or duplicates" {
+    for folders in [0u64, 1, 499, 500, 501, 1501] {
+        for files in [0u64, 1, 499, 500, 501, 1079] {
+            let pages = file_slice(folders, files, 0).pages
+            assert (pages == 1) == (folders <= FILES_MOST && files <= FILES_MOST)
+            let dirs = 0u64
+            let docs = 0u64
+            for page in 0..pages {
+                let window = file_slice(folders, files, page)
+                assert window.folder_start == dirs && window.file_start == docs
+                assert window.folder_end - dirs <= FILES_MOST && window.file_end - docs <= FILES_MOST
+                if window.file_end > 0 { assert window.folder_end == folders }
+                dirs = window.folder_end
+                docs = window.file_end
+            }
+            assert dirs == folders && docs == files
+            assert file_slice(folders, files, pages + 10).page == pages - 1
+        }
+    }
+}
+
+fn current_file_turn(mut items: app.items.State, forward: bool) -> bool {
+    let revision = items.file_revision
+    turn_file_page(mut items, revision, forward)
+}
+
+test "Files goes forward and back, preserves the page on redraw and resets when results change" {
+    let items = app.items.State {}
+    let files: Vec<u64> = []
+    for i in 0..1001 { files.push(i) }
+    refresh_files(mut items, app.items.Tree { files: files.clone() })
+    assert !current_file_turn(mut items, false)
+    let start = items.file_revision
+    assert current_file_turn(mut items, true) && current_file_turn(mut items, true)
+    assert items.file_batch == 2 && !current_file_turn(mut items, true)
+    let end = items.file_revision
+    assert end > start && !turn_file_page(mut items, start, false)
+    refresh_files(mut items, app.items.Tree { files: files.clone() })
+    assert items.file_batch == 2 && items.file_revision == end
+    assert current_file_turn(mut items, false) && current_file_turn(mut items, false)
+    assert items.file_batch == 0 && !current_file_turn(mut items, false)
+    assert current_file_turn(mut items, true)
+    refresh_files(mut items, app.items.Tree { files: files.clone(), found: true })
+    assert items.file_batch == 0 && current_file_turn(mut items, true)
+    files[0] = 1001
+    refresh_files(mut items, app.items.Tree { files: files.clone(), found: true })
+    assert items.file_batch == 0 && current_file_turn(mut items, true)
+    refresh_files(mut items, app.items.Tree { folders: [("Other", 2u64)] })
+    assert items.file_batch == 0 && !current_file_turn(mut items, true)
+}
+
+test "the Files keyboard target follows the new top pager and reverses only at each end" {
+    let items = app.items.State {}
+    for i in 0..1001 { items.tree.files.push(i) }
+    let base = ui.key("root").child("foot").child("over")
+    let mid = base.child("list").child("mid").child("in")
+    for (forward, name) in [(true, "next"), (true, "back"), (false, "back"), (false, "next")] {
+        assert current_file_turn(mut items, forward)
+        let expected = mid.child("files-${items.file_revision}").child("before").child(name).child("do")
+        assert file_pager_id(base, items, forward) == expected
+    }
+    let stale = items.file_revision
+    first_files(mut items)
+    assert !turn_file_page(mut items, stale, true) && items.file_batch == 0
+    assert file_scroll_key(1, items.file_revision) == "files"
+}
+
+test "a Files action queued before Find cannot page the hidden list or take its focus" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        app.screens_tests.with_vault(0) { mut w =>
+            w.s.words.os = .Linux
+            w.send(.Items { msg: .Files { on: true } })
+            for i in 0..501 { w.s.items.tree.folders.push(("Folder-$i", 0u64)) }
+            let revision = w.s.items.file_revision
+            w.send(.Find)
+            w.draw()
+            assert w.s.center_search() && w.scene.focused() == w.s.search_id()
+            w.send(.Items { msg: .FileTurn { revision, forward: true } })
+            w.draw()
+            assert w.s.items.file_batch == 0 && w.s.items.file_revision == revision
+            assert w.scene.focused() == w.s.search_id()
+        }
+    }
+}
+
+test "Files pager uses the activating event, even after holding the pointer" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        app.screens_tests.with_vault(0) { mut w =>
+            w.s.words.os = .Linux
+            w.send(.Items { msg: .Files { on: true } })
+            for i in 0..501 { w.s.items.tree.folders.push(("Folder-$i", 0u64)) }
+            w.draw()
+            let next = file_pager_id(w.s.base(), w.s.items, true)
+            let r = w.scene.rect_of(next) ?? ui.Rect.zero()
+            assert r.w > 0.0 && r.h > 0.0
+            let (x, y) = (r.x + r.w * 0.5, r.y + r.h * 0.5)
+            w.scene.input_with(mut w.s, .Down { x, y }, app.draw, app.walk.on)
+            w.scene.input_with(mut w.s, .Tick { now_ns: 1700000000 }, app.draw, app.walk.on)
+            w.scene.input_with(mut w.s, .Up { x, y }, app.draw, app.walk.on)
+            w.draw()
+            let back = file_pager_id(w.s.base(), w.s.items, true)
+            assert w.s.items.file_batch == 1 && w.scene.focused() != back
+            w.scene.input_with(mut w.s, .Activate { id: back }, app.draw, app.walk.on)
+            w.draw()
+            assert w.s.items.file_batch == 0 && w.scene.focused() == file_pager_id(w.s.base(), w.s.items, false)
+        }
+    }
+}

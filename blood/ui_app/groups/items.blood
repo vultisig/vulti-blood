@@ -32,8 +32,8 @@ namespace app.items
     ImportCodes
     /// The login a setup link's code belongs to (`AddCodeSheet`).
     AddCode
-    /// A card's or an ID's photos, one at a time.
-    Gallery { id: str, at: u64 }
+    /// A card's or an ID's photos, or just the image displayed on a desktop file page.
+    Gallery { id: str, at: u64, file: Option<(ui.ImageId, str)> = .None }
     /// A network's join code (`WifiQRSheet`).
     WifiCode { id: str }
     /// The camera, for a photo to keep (screens/desktop.blood).
@@ -47,14 +47,19 @@ pub enum Msg {
     // Files from other apps.
     Over { on: bool }
     Dropped { paths: Vec<str> }
+    FolderHover { path: str, on: bool }
+    DropInto { paths: Vec<str>, target: app.FolderDrop }
     // The two sides of the list, and the folders.
+    MoveFolder { request: app.FolderMove }
     Files { on: bool }
+    FileTurn { revision: u64, forward: bool }
+    FileHop { revision: u64, of: app.RowOf, to: app.Hop }
     Folder { path: str }
     Ask { sheet: Sheet }
     Name { change: ui.FieldChange }
     /// The sheet's button.
     Go
-    MoveTo { id: str, folder: str }
+    MoveTo { id: str, folder: str, sheet_no: u64 = 0 }
     // Health.
     Page { page: Page }
     Retire { id: str }
@@ -73,6 +78,7 @@ pub enum Msg {
     EditFile
     OpenFile
     Export
+    ScanStill { what: app.Scan, turn: u64 }
     // Codes from a file.
     LinkTo { id: str }
     LinkNew
@@ -102,7 +108,7 @@ pub enum Msg {
     CloseMember
     AskOwner
     Gallery { at: u64 }
-    Step { forth: bool }
+    Step { forth: bool, origin: Option<(u64, u64)> = .None }
     PickPhotos
     TakePhoto
     Shutter
@@ -131,7 +137,7 @@ pub enum Job {
     /// The new photos of a card or an ID.
     SealPhotos { turn: u64, photos: Vec<Vec<u8>>, now: u64 }
     /// Files that were dropped on the app or opened with it: which they are, and one on its own read. `hold`: they are to wait in memory.
-    Gather { paths: Vec<str>, hold: bool }
+    Gather { paths: Vec<str>, hold: bool, target: Option<app.FolderDrop> = .None }
     ReadImage { path: str }
     SealGiven { items: Vec<app.drops.Item>, here: str, skipped: u64 }
     SealHeld { held: Vec<app.drops.Held>, here: str }
@@ -159,7 +165,7 @@ pub enum Answer {
     /// A file opened, to be saved where the person says.
     FileOut { name: str, data: Vec<u8>, look: bool, of: str }
     NotOut { fault: app.call.Fault }
-    Gathered { items: Vec<app.drops.Item>, skipped: u64, held: Vec<app.drops.Held>, fault: Option<app.call.Fault> }
+    Gathered { items: Vec<app.drops.Item>, skipped: u64, held: Vec<app.drops.Held>, fault: Option<app.call.Fault>, target: Option<app.FolderDrop> = .None }
     ImageRead { data: Option<Vec<u8>> }
     GivenSealed { sealed: app.drops.Sealed }
     GivenKept { kept: Option<app.drops.Sealed> }
@@ -180,6 +186,7 @@ pub enum Do {
     /// Files came in this turn.
     Given
     Move { from: str, to: str }
+    MoveFolder { request: app.FolderMove }
     Place { id: str, folder: str }
     Retire { id: str }
     Delete { id: str }
@@ -195,7 +202,7 @@ pub enum Do {
     CloseCode
     CodePicked
     CameraSettings { turn: u64 }
-    Shutter
+    Shutter { turn: u64 }
     PasteCode
     GetDecoy
     /// The camera is to be ended, or its next code looked for.
@@ -229,6 +236,8 @@ pub struct State {
     /// that no folder's name is written outside the vault (`AppModel.emptyFolders`).
     empty: Vec<str> = []
     tree: Tree = Tree {}
+    file_batch: u64 = 0
+    file_revision: u64 = 0
     name: ui.TextField = ui.TextField {}
     taken: bool = false
     /// The logins that share a password, by id.
@@ -308,6 +317,10 @@ pub struct State {
     picked_size: u64 = 0
     /// A file picker is open or an imported photo is being converted.
     picking: bool = false
+    /// Files chooser and draft destinations. The user may navigate before a reply.
+    picking_to: Option<(u64, str)> = .None
+    picked_to: Option<(u64, str)> = .None
+    pick_visit: u64 = 0
     /// A file is being sealed, or opened to be saved.
     busy: bool = false
     /// The blob of the file whose page is on, when this device holds it.
@@ -316,6 +329,8 @@ pub struct State {
     peek: str = ""
     peek_of: str = ""
     no_preview: bool = false
+    /// A Quick Look failure still belongs to this attachment.
+    look_current: bool = false
     /// Quick Look is open; and a decrypted copy may lie in our temporary folder: at first one of an earlier run.
     looking: bool = false
     look_left: bool = true
@@ -354,7 +369,13 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
                 s.items.typing = .None
             } else {
                 s.items.typing = at
-                if at.is_none() { s.finding = false }
+                if at.is_none() {
+                    // A desktop Clear press blurs Search before the release.
+                    // Keep its toolbar in place until the click or drag-off.
+                    if s.words.os.computer() && s.finding && s.row_accessible() && c.pressed_control == s.search_clear_id() {
+                        c.focus(s.search_id())
+                    } else { s.finding = false }
+                }
             }
             return
         }
@@ -364,7 +385,7 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .GetUp { on } => { if std.mem.replace(mut s.items.pressing, false) && on { app.get_pressed(mut s, false); app.back_to_get(mut s, mut c) }; return }
         .GetHeld { n } => { if n == s.items.press && std.mem.replace(mut s.items.pressing, false) { app.get_pressed(mut s, true); app.back_to_get(mut s, mut c) }; return }
         .Join { id } => { app.join_wifi(mut s, id); return }
-        .PasteCode => { if s.screen == .Scanning && !s.is_reading() { s.todo.push(.Items { work: .PasteCode }) }; return }
+        .PasteCode => { if s.can_paste_code() { s.todo.push(.Items { work: .PasteCode }) }; return }
         .ShowFound => { if !s.open.there() && s.sheet == .None && s.found_wifi() { s.sheet = .Items { sheet: .WifiCode { id: "" } } }; return }
         _ => ()
     }
@@ -377,9 +398,24 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
     if !s.open.there() && !(s.form_locked() && ((msg is .Tab { .. }) || (msg is .Date { .. }) || (msg is .Turn { .. }) || (msg is .NoDate { .. }) || (msg is .Scan { .. }) || (msg is .ScanPicture { .. }) || (msg is .CameraSettings { .. }) || (msg is .DropPhoto { .. }) || (msg is .Name { .. }) || msg is .Go)) && !(msg is .PickFile) && !(msg is .Over { .. } || msg is .Dropped { .. }) { return }
     match move msg {
         // Switching sides also exits the centered search and releases its keyboard.
-        .Files { on } => { s.items.files = on; s.end_search(mut c) }
-        .Folder { path } => if path.is_empty() || s.items.tree.all.contains(path) { s.items.folder = path; s.fill() },
+        .Files { on } => { app.first_files(mut s.items); s.items.files = on; s.end_search(mut c) }
+        .MoveFolder { request } => if s.folder_move_ready(request) {
+            s.todo.push(.Items { work: .MoveFolder { request } })
+        },
+        .FileHop { revision, of, to } => app.file_hop(s, revision, of, to, mut c),
+        .FileTurn { revision, forward } => app.turn_files(mut s, revision, forward, mut c),
+        .Folder { path } => if path.is_empty() || s.items.tree.all.contains(path) {
+            let focus: Option<(str, str)> = if c.key_activation && s.file_keyboard() { .Some((s.items.folder.clone(), path.clone())) } else { .None }
+            app.first_files(mut s.items)
+            s.items.folder = path
+            s.fill()
+            if focus is .Some((previous, requested)) && s.items.folder == requested { app.focus_folder(s, previous, mut c) }
+        },
         .Ask { sheet } => {
+            if sheet is .Gallery { id, at, file: .Some((image, key)) } {
+                if at == 0 { app.enlarge_file(mut s, id, image, key) }
+                return
+            }
             s.menu = 0
             s.close_form()
             if sheet is .Rename { path } { s.items.name.set(app.b.leaf(path)) }
@@ -389,9 +425,15 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .Row { msg } => app.on_row(mut s, move msg),
         .Over { on } => s.items.drops.over = on,
         .Dropped { paths } => app.files_given(mut s, paths),
+        .FolderHover { path, on } => app.folder_hover(mut s, path, on),
+        .DropInto { paths, target } => app.drop_into(mut s, move paths, target),
         .Name { change } => if s.items.name.apply_change(change) is .Changed { s.items.taken = false },
         .Go => app.items_go(mut s),
-        .MoveTo { id, folder } => { s.close_form(); s.todo.push(.Items { work: .Place { id, folder } }) }
+        .MoveTo { id, folder, sheet_no } => {
+            if sheet_no != 0 && !app.phone_move_allowed(s, id, folder, sheet_no) { return }
+            s.close_form()
+            s.todo.push(.Items { work: .Place { id, folder } })
+        }
         .Page { page } => {
             s.hide()
             s.path.push(.Items { page })
@@ -414,13 +456,14 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .CameraSettings { turn } => app.request_camera_settings(mut s, turn),
         .DropPhoto { at } => app.drop_photo(mut s, at),
         .Gallery { at } => app.open_gallery(mut s, at),
-        .Step { forth } => app.step_gallery(mut s, forth),
+        .Step { forth, origin } => app.step_gallery(mut s, forth, origin),
         .PickPhotos => { s.menu = 0; app.pick_photos(mut s) }
         .TakePhoto => app.take_photo(mut s),
-        .Shutter => if s.items.eye.to == .Shot { s.todo.push(.Items { work: .Shutter }) },
+        .Shutter => if s.shutter_ready(s.items.eye.turn) { s.todo.push(.Items { work: .Shutter { turn: s.items.eye.turn } }) },
         .PickCodes => app.pick_codes(mut s),
         .OpenPlace { at } => s.items.codes.open = if s.items.codes.open == .Some(at) { .None } else { .Some(at) },
         .PlaceCode { at, id } => app.choose_place(mut s, at, id),
+        .ScanStill { what, turn } => app.scan_still(mut s, what, turn),
         .ToEdit { at } => s.items.covered.retain { x => x != at },
         .ShowCode { .. } | .CloseCode | .CopyCode | .ShareMember | .CloseMember | .AskOwner | .GetDown | .GetUp { .. } | .GetHeld { .. } | .ShowFound | .Join { .. } | .PasteCode | .NoSearch | .Typing { .. } | .NoGet => ()
     }
@@ -430,6 +473,11 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
 pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     match move d {
         .Move { from, to } => app.move_folder(mut s, from, to)?,
+        .MoveFolder { request } => if s.folder_move_ready(request) {
+            // Use the same naming rules as Rename, never merge folders.
+            let .Some(to) = app.named(request.parent, app.b.leaf(request.path), s.items.tree.all, .None) else { return }
+            if to == app.b.under(request.parent, app.b.leaf(request.path)) { app.move_folder(mut s, request.path, to)? }
+        },
         .Place { id, folder } => app.place(mut s, id, folder)?,
         .Retire { id } => app.retire(mut s, id)?,
         .Delete { id } => app.delete_entry(mut s, id, .Nothing),
@@ -453,8 +501,8 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .SayTimes => app.say_times(mut s),
         .CodePicked => app.code_picked(mut s),
         .GetDecoy => s.look_up(true),
-        .CameraSettings { turn } => if s.camera_settings_live(turn) { let _ = app.host.Host.now(.CameraSettings) }
-        .Shutter => app.shutter(mut s)?,
+        .CameraSettings { turn } => app.open_camera_settings(mut s, turn),
+        .Shutter { turn } => app.shutter(mut s, turn)?,
         .PasteCode => app.paste_code(mut s)?,
         // `App.hear` of this turn does it.
         .Eye => (),
@@ -514,12 +562,12 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
             app.wipe_photos(mut p)
             match move r { .Ok(files) => .ManySealed { files: move files, folder, fault: .None }, .Err(e) => .ManySealed { files: [], folder, fault: .Some(e) } }
         }
-        .Gather { paths, hold } => {
+        .Gather { paths, hold, target } => {
             let (all, skipped) = app.drops.expand(paths, app.drops.LIMIT)
-            if !hold && !(all.len() == 1 && all[0].folder.is_empty()) { return .Gathered { items: all, skipped, held: [], fault: .None } }
+            if !hold && !(all.len() == 1 && all[0].folder.is_empty()) { return .Gathered { items: all, skipped, held: [], fault: .None, target } }
             let (held, fault): (Vec<app.drops.Held>, Option<app.call.Fault>) = ([], .None)
             for x in all[0..std.num.min(all.len(), app.drops.HELD)] { try { held.push(app.drops.Held { name: app.filer.last(x.path), folder: x.folder.clone(), data: app.drops.read(x.path)? }) } catch { e => { if fault.is_none() { fault = .Some(e) } } } }
-            .Gathered { items: all, skipped, held: move held, fault }
+            .Gathered { items: all, skipped, held: move held, fault, target }
         }
         .ReadImage { path } => .ImageRead { data: try { .Some(app.drops.read(path)?) } catch { _ => .None } }
         .SealGiven { items, here, skipped } => .GivenSealed { sealed: app.drops.seal(items, here, skipped) }
@@ -575,7 +623,7 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
         .CodeJoined { theirs, share, got } => app.joined_code(mut s, move theirs, share, move got),
         .ManySealed { files, folder, fault } => app.photos_saved(mut s, move files, folder, fault)?,
         .NotePictureSealed { files, fault } => app.note_picture_sealed(mut s, move files, fault)?,
-        .Gathered { items, skipped, held, fault } => app.gathered(mut s, move items, skipped, move held, fault)?,
+        .Gathered { items, skipped, held, fault, target } => app.gathered(mut s, move items, skipped, move held, fault, target)?,
         .ImageRead { data } => app.image_read(mut s, move data),
         .GivenSealed { sealed } => app.given_sealed(mut s, move sealed)?,
         .GivenKept { kept } => app.given_kept(mut s, kept)?,
@@ -646,6 +694,7 @@ pub fn filled(mut s: app.App) {
 
 /// A file of this device's came from another one: its page, if it is on, says so and looks at it.
 pub fn blob_came(mut s: app.App, blob: str) {
+    app.picture_arrived(mut s, blob)
     let .Some(i) = s.file_page() else { return }
     if s.open.contents.entries[i].file is .Some(f) { if f.blob == blob { s.todo.push(.Items { work: .LookAtFile }) } }
 }
@@ -692,6 +741,7 @@ pub fn close_form(mut s: app.App) {
     std.text.zeroize(mut s.items.picked)
     s.items.picked = ""
     s.items.picked_size = 0
+    app.forget_pick(mut s.items.picked_to)
 }
 
 /// Lock, Delete vault, the end of the app.
@@ -700,6 +750,8 @@ pub fn close(mut s: app.App) {
     s.items.draft.zeroize()
     s.items.codes.wipe()
     app.wipe_photos(mut s.items.photos)
+    app.forget_pick(mut s.items.picking_to)
+    app.forget_pick(mut s.items.picked_to)
     app.wipe_photos(mut s.items.raw)
     app.wipe_photos(mut s.items.clean)
     app.wipe_photos(mut s.items.plain)
@@ -726,10 +778,11 @@ pub fn close(mut s: app.App) {
     let wifi = move std.mem.replace(mut s.items.wifi, app.WifiJoin {})
     // Whatever is still asked is of a vault that is gone.
     let turn = s.items.scan_turn + 1
+    let file_revision = s.items.file_revision + 1
     // What waits for a vault still does.
     let drops = move std.mem.replace(mut s.items.drops, app.Drops {})
     let day = s.items.day_size
-    s.items = State { drops: move drops, day_size: day, photos_made: made, split: move split, scans: move scans, asked: move asked, asks: move asks, member, aside, pictures: app.Pictures { gone: move gone }, scan_turn: turn, eye: move eye, phone, wifi: move wifi }
+    s.items = State { file_revision, drops: move drops, day_size: day, photos_made: made, split: move split, scans: move scans, asked: move asked, asks: move asks, member, aside, pictures: app.Pictures { gone: move gone }, scan_turn: turn, eye: move eye, phone, wifi: move wifi }
 }
 
 pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) {

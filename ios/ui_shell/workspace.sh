@@ -5,11 +5,11 @@
 set -eu
 # vulti/ui-ios.
 PIN=1137f818ee1494694910052c954876118d981875
-# The patched compiler uses the rebased vulti/ios-paste-0.0.25 toolkit.
+# The patched compiler uses the rebased vulti/cloud-ios-0.0.25 toolkit.
 # Explicit workspace selections retain precedence, including fixture builds.
 if [ -z "${UI_REV:-}" ] && [ -z "${UI_TREE:-}" ] && command -v blood >/dev/null 2>&1; then
     case "$(BLOOD_OFFLINE=1 BLOOD_TOOLCHAIN_AUTO=0 blood --version)" in
-        'blood 0.0.25 '*) PIN=60c5c2d23714df7f98293ea74d875aa7addb0ab0 ;;
+        'blood 0.0.25 '*) PIN=b403ece40dcfcee0b938836bec3e6ff00eafc53d ;;
     esac
 fi
 here=$(cd "$(dirname "$0")" && pwd) to=${1:?the folder to make}; root=$here/../..

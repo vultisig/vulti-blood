@@ -126,11 +126,11 @@ pub fn look(own: str, buses: linux_shell.ask.Buses, shown: std.sync.Shared<std.s
     }
 }
 
-/// `vulti-blood --remind`. A running app looks for itself. It stays until the notice is closed or clicked, an hour at most; a click starts the app.
-pub fn once(own: str, sockets: str, buses: linux_shell.ask.Buses) needs { std.sys.Fs, std.sys.Clock, std.os.Libc, std.sys.Net, std.sys.Process } {
-    match move try ui_shell.account_door.open("$sockets/app.sock") { .Ok(d) => d.close(), .Err(e) => if e.code == std.os.EADDRINUSE { return } }
+/// `vulti-blood --remind`. A running app looks for itself. It stays until the notice is closed or clicked, an hour at most; true means open the app here.
+pub fn once(own: str, sockets: str, buses: linux_shell.ask.Buses) -> bool needs { std.sys.Fs, std.sys.Clock, std.os.Libc, std.sys.Net } {
+    match move try ui_shell.account_door.open("$sockets/app.sock") { .Ok(d) => d.close(), .Err(e) => if e.code == std.os.EADDRINUSE { return false } }
     let now = std.sys.Clock.wall().ns / 1000000000
-    let .Some((b, n)) = move announce(own, buses, now) else { return }
+    let .Some((b, n)) = move announce(own, buses, now) else { return false }
     let began = std.sys.Clock.now()
     let clicked = false
     while std.sys.Clock.now() - began < STAY_NS.to_u64() {
@@ -143,7 +143,7 @@ pub fn once(own: str, sockets: str, buses: linux_shell.ask.Buses) needs { std.sy
     }
     if clicked { let _ = linux_shell.notice.dismiss(mut b, n) }
     b.close()
-    if clicked { start_app() }
+    clicked
 }
 /// Release the turn before waiting for a click.
 fn announce(own: str, buses: linux_shell.ask.Buses, now: i64) -> Option<(dbus.bus.Bus, linux_shell.notice.Posted)> needs { std.sys.Fs, std.sys.Clock, std.os.Libc, std.sys.Net } {
@@ -156,11 +156,6 @@ fn announce(own: str, buses: linux_shell.ask.Buses, now: i64) -> Option<(dbus.bu
     if n.id == 0 { b.close(); return .None }
     fired(own, now)
     .Some((move b, move n))
-}
-fn start_app() needs { std.sys.Process, std.os.Libc } {
-    let me = std.os.self_path() catch { _ => return }
-    let child = std.sys.spawn_io(std.sys.command(me), std.sys.SpawnOptions { stdin: .Null, stdout: .Null, stderr: .Null, own_group: false, reset_sigpipe: true, detached: true }) catch { _ => return }
-    if move child.detach() is .Err(bad) { let std.sys.IoDetachError { child, .. } = move bad; child.abort() }
 }
 
 test "once a day, at ten or after it, for what waited twelve hours at ten" {

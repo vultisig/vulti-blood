@@ -151,6 +151,12 @@ fn request_camera_settings(mut s: App, turn: u64) {
     if s.camera_settings_live(turn) { s.todo.push(.Items { work: .CameraSettings { turn } }) }
 }
 
+fn open_camera_settings(mut s: App, turn: u64) needs { app.host.Host } {
+    if !s.camera_settings_live(turn) { return }
+    let opened = app.host.Host.now(.CameraSettings) is .Yes
+    if !opened { s.error = "${s.t("Open Camera Settings")} — ${s.t("Failed")}" }
+}
+
 /// "Scan QR code", "Scan codes" and Scan on a form: the camera's sheet over it.
 fn scan_open(mut s: App, what: Scan) {
     if !s.scans(what) || s.items.scanning || s.items.eye.scans(what) { return }

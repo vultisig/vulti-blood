@@ -6,8 +6,6 @@ it has none. A name that is missing here is drawn as the toolkit's letter or dot
 import re, sys
 from pathlib import Path
 
-kt = Path(sys.argv[1]).read_text(); out = Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True)
-HAS = {m[1]: re.findall(r'"(M[^"]*)"', m[2]) for m in re.finditer(r'val (\w+) = icon\("\w+",\s*((?:"[^"]*",?\s*)+)\)', kt)}
 SAME = {
     "Watch": "applewatch", "QrCode": "qrcode", "QrScan": "qrcode.viewfinder", "Add": "plus", "Back": "chevron.left", "Close": "xmark", "Search": "magnifyingglass",
     "Copy": "doc.on.doc square.on.square", "Visibility": "eye", "VisibilityOff": "eye.slash", "Inbox": "tray tray.full", "Sort": "arrow.up.arrow.down list.bullet line.3.horizontal.decrease.circle",
@@ -67,25 +65,104 @@ OWN |= {
         "M20,1L20.8,3.2L23,4L20.8,4.8L20,7L19.2,4.8L17,4L19.2,3.2Z"
     ),
 }
-# The marks that the screens of 29 December name.
+# Original paths for the Login, Import and Photos menu items and the opening illustration.
 OWN |= {
-    "minus.circle": "M12,2a10,10 0 1,0 0,20a10,10 0 1,0 0,-20zM12,4a8,8 0 1,0 0,16a8,8 0 1,0 0,-16zM7,11h10v2H7z",
-    "plus.circle": "M12,2a10,10 0 1,0 0,20a10,10 0 1,0 0,-20zM12,4a8,8 0 1,0 0,16a8,8 0 1,0 0,-16zM11,7h2v4h4v2h-4v4h-2v-4H7v-2h4z",
-    "line.3.horizontal.decrease.circle.fill": "M12,2a10,10 0 1,0 0,20a10,10 0 1,0 0,-20zM6,8h12v2H6zM8,11.5h8v2H8zM10,15h4v2h-4z",
-    "number.square": "M3,3h18v18H3zM5,5h14v14H5zM13,17h-2V9H9V7h4z",
-    "creditcard.fill": "M20,4H4c-1.11,0 -1.99,0.89 -1.99,2L2,18c0,1.11 0.89,2 2,2h16c1.11,0 2,-0.89 2,-2V6c0,-1.11 -0.89,-2 -2,-2zM2,8h20v3H2z",
-    "tag.slash": "M17.63,5.84C17.27,5.33 16.67,5 16,5L5,5.01C3.9,5.01 3,5.9 3,7v10c0,1.1 0.9,1.99 2,1.99L16,19c0.67,0 1.27,-0.33 1.63,-0.84L22,12l-4.37,-6.16zM3.4,3.6L4.8,2.2L21.4,18.8L20,20.2z",
+    "person.badge.key": (
+        "M8,3a4,4 0 1,0 0,8a4,4 0 1,0 0,-8z"
+        "M1,20v-2a6,6 0 0,1 6,-6h2q1.5,0 2.6,0.6A6,6 0 0,0 11.5,20Z"
+        "M19.45,15H23v4h-2v-2h-1.55A4,4 0 1,1 19.45,15Z"
+        "M15.6,14.4a1.6,1.6 0 1,0 0,3.2a1.6,1.6 0 1,0 0,-3.2z"
+    ),
+    "square.and.arrow.down": "M11,2H13V12L17,8L18.5,9.5L12,16L5.5,9.5L7,8L11,12Z"
+        "M3,11H5V19H19V11H21V19Q21,21 19,21H5Q3,21 3,19Z",
+    "photo.on.rectangle": (
+        "M2,7H4V19H18V21H4Q2,21 2,19Z"
+        "M8,3H20Q22,3 22,5V15Q22,17 20,17H8Q6,17 6,15V5Q6,3 8,3Z"
+        "M8,5H20V13L16,9L12,13L10.5,11.5L8,14Z"
+        "M11,6.5a1.5,1.5 0 1,0 0,3a1.5,1.5 0 1,0 0,-3z"
+    ),
+    "number": (
+        "M9,3H11.3L10.3,8H15L16,3H18.3L17.3,8H22V10.2H16.86L16.14,13.8H21V16H15.7L14.7,21H12.4L13.4,16H8.7L7.7,21H5.4L6.4,16H2V13.8H6.84L7.56,10.2H3V8H8Z"
+        "M9.86,10.2L9.14,13.8H13.84L14.56,10.2Z"
+    ),
+    "faceid": (
+        "M2,9V6Q2,2 6,2H9V4H6Q4,4 4,6V9ZM15,2H18Q22,2 22,6V9H20V6Q20,4 18,4H15Z"
+        "M22,15V18Q22,22 18,22H15V20H18Q20,20 20,18V15ZM9,22H6Q2,22 2,18V15H4V18Q4,20 6,20H9Z"
+        "M7,8H9V11H7ZM15,8H17V11H15ZM11,9H13V14H10V12.5H11Z"
+        "M7,15L8.4,13.8Q12,17.8 15.6,13.8L17,15Q12,21 7,15Z"
+    ),
+}
+# Filled and outlined menu states.
+OWN |= {
+    "creditcard.fill": (
+        "M2,6Q2,4 4,4H20Q22,4 22,6V8H2Z"
+        "M2,10H22V18Q22,20 20,20H4Q2,20 2,18ZM5,14H11V16H5Z"
+    ),
+    "line.3.horizontal.decrease.circle.fill": (
+        "M12,1A11,11 0 1,0 12,23A11,11 0 1,0 12,1Z"
+        "M5,7H19V9H5ZM7,11H17V13H7ZM10,15H14V17H10Z"
+    ),
+    "minus.circle": "M12,1A11,11 0 1,0 12,23A11,11 0 1,0 12,1ZM12,3.2A8.8,8.8 0 1,0 12,20.8A8.8,8.8 0 1,0 12,3.2ZM6,11H18V13H6Z",
+    "plus.circle": "M12,1A11,11 0 1,0 12,23A11,11 0 1,0 12,1ZM12,3.2A8.8,8.8 0 1,0 12,20.8A8.8,8.8 0 1,0 12,3.2Z"
+        "M11,6H13V11H18V13H13V18H11V13H6V11H11Z",
+    "number.square": (
+        "M2,5Q2,2 5,2H19Q22,2 22,5V19Q22,22 19,22H5Q2,22 2,19ZM4,5V19Q4,20 5,20H19Q20,20 20,19V5Q20,4 19,4H5Q4,4 4,5Z"
+        "M10,6H12L11.5,9H14L14.5,6H16.5L16,9H18V11H15.65L15.35,13H17.5V15H15L14.5,18H12.5L13,15H10.5L10,18H8L8.5,15H6V13H8.85L9.15,11H6.5V9H9.5Z"
+        "M11.15,11L10.85,13H13.35L13.65,11Z"
+    ),
+    "tag.slash": (
+        "M2,3.5L3.5,2L22,20.5L20.5,22Z"
+        "M6.5,2H13L22,11L17.8,15.2L16.3,13.7L19,11L12,4H8.5Z"
+        "M2,6.5L4,8.5V12L11,19L13.7,16.3L15.2,17.8L11,22L2,13Z"
+    ),
+}
+# Menu choices returned by the factor, label, sort and kind helpers.
+OWN |= {
+    "message": "M12,2C5,2 1,6 1,11Q1,16 6,18L4,23L12,20C19,20 23,16 23,11S19,2 12,2Z"
+        "M12,4C18,4 21,7 21,11S18,18 12,18H11L8,19L9,17Q3,15 3,11C3,7 6,4 12,4Z",
+    "envelope": "M3,4H21Q23,4 23,6V18Q23,20 21,20H3Q1,20 1,18V6Q1,4 3,4Z"
+        "M4,6H20L12,12ZM3,8L12,14.7L21,8V18H3Z",
+    "phone": "M3,2H8L10,8L7,10Q9,15 14,17L16,14L22,16V21Q22,23 19,22C10,21 3,14 2,5Q1,2 3,2Z",
+    "airplane": "M11,4Q12,-1 13,4L13.5,9L23,14V16L13.5,13L13,19L16,21V23L12,22L8,23V21L11,19L10.5,13L1,16V14L10.5,9Z",
+    "bag": "M7,7C7,0 17,0 17,7H21L22,22H2L3,7ZM9,7C9,2.5 15,2.5 15,7ZM5,9H7V12H9V9H15V12H17V9H19L19.8,20H4.2Z",
+    "banknote": "M1,5H23V19H1ZM3,7H21V17H3ZM12,8A4,4 0 1,0 12,16A4,4 0 1,0 12,8ZM5,11H7V13H5ZM17,11H19V13H17Z",
+    "briefcase": "M2,6H8V2H16V6H22Q23,6 23,7V20Q23,21 22,21H2Q1,21 1,20V7Q1,6 2,6Z"
+        "M10,4H14V6H10ZM3,8H21V11H3ZM3,13H10V15H14V13H21V19H3Z",
+    "building.columns": "M1,7L12,1L23,7V9H1ZM4,10H7V18H4ZM10.5,10H13.5V18H10.5ZM17,10H20V18H17ZM2,19H22V22H2Z",
+    "graduationcap": "M0.5,8L12,3L23.5,8L12,13ZM5,12L12,15L19,12V18Q12,23 5,18ZM21,11L23,10V18H21Z",
+    "heart": "M12,6C7,-1 0,4 1.5,10C2,14 8,19 12,22C16,19 22,14 22.5,10C24,4 17,-1 12,6Z",
+    "house": "M1,11L12,1L23,11L21.5,12.5L20,11V22H14V15H10V22H4V11L2.5,12.5ZM6,9V20H8V13H16V20H18V9L12,4Z",
+    "play.rectangle": "M4,4H20Q23,4 23,7V17Q23,20 20,20H4Q1,20 1,17V7Q1,4 4,4ZM3,6H21V18H3ZM10,8L16,12L10,16Z",
+    "abc": "M1,9H7V17H1V12H5V11H1ZM3,14H5V15H3ZM9,5H11V9H15V17H9ZM11,11H13V15H11ZM17,9H23V11H19V15H23V17H17Z",
+    "calendar": "M2,4H6V1H8V4H16V1H18V4H22V22H2ZM4,9H20V20H4ZM6,11H9V14H6ZM11,11H14V14H11ZM6,16H9V18H6Z",
+    "person": "M12,2A4.5,4.5 0 1,0 12,11A4.5,4.5 0 1,0 12,2ZM3,21C3,10 21,10 21,21Q21,22 20,22H4Q3,22 3,21Z",
+    "lock.shield": "M12,1L21,4V11Q21,19 12,23Q3,19 3,11V4ZM12,3L5,5.5V11Q5,18 12,21Q19,18 19,11V5.5Z"
+        "M8,10H9V9C9,5 15,5 15,9V10H16V16H8ZM11,10H13V9C13,7.5 11,7.5 11,9Z",
+    "square.grid.2x2": "M2,2H11V11H2ZM4,4H9V9H4ZM13,2H22V11H13ZM15,4H20V9H15Z"
+        "M2,13H11V22H2ZM4,15H9V20H4ZM13,13H22V22H13ZM15,15H20V20H15Z",
 }
 # Vulti's mark, on a grid of 100: VultiMark of the app's Screens.kt, its keyhole cut out.
 MARK = "M50,10L84,22L84,46C84,68 70,84 50,92C30,84 16,68 16,46L16,22zM50,40a8,8 0 0,0 -4.6,14.55L43.5,68L56.5,68L54.6,54.55A8,8 0 0,0 50,40z"
 
-def put(name, size, paths):
+def catalog():
+    """Each Blood symbol and the local icon or paths supplying it."""
+    for icon, names in SAME.items():
+        for name in names.split():
+            yield name, 24, icon
+    for name, path in OWN.items():
+        yield name, 24, [path]
+    yield "lock.shield.fill", 100, [MARK]
+
+
+def put(out, name, size, paths):
     body = "\n".join(f'    <path android:fillColor="#FF000000" android:fillType="evenOdd" android:pathData="{p}"/>' for p in paths)
     (out / f"symbol_{name.replace('.', '_')}.xml").write_text(f'<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp"\n'
         f'    android:viewportWidth="{size}" android:viewportHeight="{size}">\n{body}\n</vector>\n')
 
-for icon, names in SAME.items():
-    for name in names.split(): put(name, 24, HAS[icon])
-for name, path in OWN.items(): put(name, 24, [path])
-put("lock.shield.fill", 100, [MARK])
-print(len(list(out.glob("symbol_*.xml"))), "symbols")
+
+if __name__ == "__main__":
+    kt = Path(sys.argv[1]).read_text(); out = Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True)
+    HAS = {m[1]: re.findall(r'"(M[^"]*)"', m[2]) for m in re.finditer(r'val (\w+) = icon\("\w+",\s*((?:"[^"]*",?\s*)+)\)', kt)}
+    for name, size, source in catalog():
+        put(out, name, size, HAS[source] if isinstance(source, str) else source)
+    print(len(list(out.glob("symbol_*.xml"))), "symbols")

@@ -518,3 +518,38 @@ test "a save that is refused says so in the form, which keeps what was typed; a 
         assert n == 1 && w.s.sheet == .None
     }
 }
+
+test "desktop Open site stays on the visible detail and its current revision" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        with_vault(0) { mut w =>
+            let id = ""
+            for e in w.s.open.contents.entries { if e.username == "ada@mail.example" { id = e.id.clone() } }
+            for os in [app.os.Os.Linux, .Windows] {
+                w.s.words.os = os
+                w.send(.Open { id: id.clone() })
+                assert w.press("Open site") == "" && w.s.todo.len() == 1
+                let .OpenSite { id: original, opening, changed } = w.s.todo.pop() ?? { assert false; return } else { assert false; return }
+                assert original == id && w.s.desktop_site_ready(id, opening, changed)
+                assert !w.s.desktop_site_ready("other", opening, changed)
+                assert !w.s.desktop_site_ready(id, opening, changed + 1)
+                let request = app.Msg.DesktopSite { id: id.clone(), opening, changed }
+                w.s.window = false
+                w.send(request.clone())
+                w.s.window = true
+                w.send(.OpenSite)
+                assert w.s.todo.is_empty()
+                w.send(.Up)
+                assert !w.s.desktop_site_ready(id, opening, changed)
+                w.send(.Open { id: id.clone() })
+                w.send(move request)
+                assert w.s.todo.is_empty()
+                assert w.press("Open site") == "" && w.s.todo.len() == 1
+                w.s.todo = []
+                w.send(.Up)
+            }
+        }
+    }
+}

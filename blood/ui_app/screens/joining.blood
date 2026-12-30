@@ -62,12 +62,25 @@ fn code_or_wait(s: App, mut v: ui.View<Msg>, qr: str, c: app.look.Ink) {
 
 /// `.setupQR` and `.showQR` of a setup: `slot` 0 on two devices.
 pub fn draw_setup_code(s: App, mut v: ui.View<Msg>, slot: u8, c: app.look.Ink) {
+    let qr = s.shown_code()
+    defer std.text.zeroize(mut qr)
+    draw_pairing_code(s, mut v, s.setup_join(), setup_title(slot), qr, c)
+}
+
+fn setup_title(slot: u8) -> str {
+    if slot == 0 { "Scan with your other device" } else if slot == 2 { "Scan with your second device" } else { "Scan with your third device" }
+}
+
+fn draw_pairing_code(s: App, mut v: ui.View<Msg>, steps: app.joining.Join, title: str, qr: str, c: app.look.Ink) {
     v.scroll("in", ui.Box { w: .Fill, h: .Fill }) { mut v => v.col("page", ui.Box { min_h: s.h, gap: 24.0, align: .Center, justify: .Center, pad: ui.Insets.all(24.0) }) { mut v =>
-        draw_steps(s, mut v, s.setup_join(), c)
-        app.look.guide(mut v, s.t(if slot == 0 { "Scan with your other device" } else if slot == 2 { "Scan with your second device" } else { "Scan with your third device" }), "", c)
-        let qr = s.shown_code()
-        defer std.text.zeroize(mut qr)
+        draw_steps(s, mut v, steps, c)
+        app.look.guide(mut v, s.t(title), "", c)
         code_or_wait(s, mut v, qr, c)
+        if s.sharing.adding.step == .Invite {
+            app.look.hint(mut v, "impact", s.t("Pairing replaces the original vault’s emergency key."), c)
+            say_button(s, mut v, "keys", "Use recovery keys", .Quiet, true, c, .BackupAction { action: .Keys })
+        }
+        if s.sharing.adding.step == .Second && !s.sharing.adding.recovering { say_button(s, mut v, "backup-scan", "Scan backup QR", .Secondary, true, c, .BackupAction { action: .ScanInvite }) }
         say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
     } }
 }

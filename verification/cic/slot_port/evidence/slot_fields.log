@@ -1,0 +1,18 @@
+K2 direct-lib [pCIC]: 9 target(s), 468 linked fn(s) (admit=2541ms select=10ms inspect=486ms link=122ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+PROVED vproof.blood_backup_marker [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=12317 taint=public time=63435us
+PROVED vproof.blood_flag [pCIC total]: goals=3/3 paths=3 traps=0 safety=0 steps=39578 taint=public time=243294us
+PROVED vproof.blood_prior_field [pCIC total]: goals=2/2 paths=2 traps=0 safety=0 steps=16264 taint=public time=68444us
+PROVED vproof.same_backup_marker [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=17805 taint=public time=81139us
+PROVED vproof.same_flag [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=43173 taint=public time=751623us
+PROVED vproof.same_prior_field [pCIC total]: goals=3/3 paths=1 traps=0 safety=0 steps=29636 taint=public time=313206us
+PROVED vproof.swift_backup_marker [pCIC total]: goals=1/1 paths=1 traps=0 safety=0 steps=49 taint=public time=195us
+PROVED vproof.swift_flag [pCIC total]: goals=5/5 paths=5 traps=0 safety=0 steps=74013 taint=public time=526234us
+PROVED vproof.swift_prior_field [pCIC total]: goals=7/7 paths=7 traps=0 safety=0 steps=66540 taint=public time=439401us
+MODULAR_CLOSURE ok (6 callee edge(s), all proved in this run)
+BOUNDARY ok=true headlines=38 spec_consts=27 contract_consts=38 axioms=[Classical.choice, Quot.sound, propext] time=8ms
+VC_LOCK root=4defff35dd6467aa7af6e747983b7de4f53cd1c2b1066f519faea111040f2a8f receipts=29 theorems=0 prove_total=6706ms
+SPEC_LOCK root=bccba5499d49c7f018dbb5b6bdb23f62142b7b953eedfda2540b8c218f1e36b2 spec_consts=27
+  wrote spec lock -> slot_fields.spec.lock
+  wrote .bproof (1479673 B) -> slot_fields.bproof

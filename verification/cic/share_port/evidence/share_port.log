@@ -1,0 +1,20 @@
+K2 direct-lib [pCIC]: 2 target(s), 461 linked fn(s) (admit=2586ms select=9ms inspect=580ms link=121ms)
+  tier: L2-BIR (interim M2 VCG, llvm-unverified)
+  prelude: SCRATCH/reflect.bproof (1023 defs, 1214 thms, 3 axioms)
+  proofs: 2 file(s) (0 goal(s), 1 lemma(s), 8 theorem(s), 0 loop(s))
+LEMMA vproof.fold: steps=377 axioms=0
+PROVED vproof.at_factors [pCIC total]: goals=6/6 paths=2 traps=0 safety=4 steps=59399 taint=public time=249552us
+PROVED vproof.zero_factors [pCIC total]: goals=5/5 paths=2 traps=0 safety=3 steps=36764 taint=public time=181926us
+THEOREM vproof.zero_num: steps=619 axioms=0
+THEOREM vproof.zero_den: steps=643 axioms=0
+THEOREM vproof.zero_coefficient: steps=505 axioms=0
+THEOREM vproof.at_num: steps=640 axioms=0
+THEOREM vproof.at_den: steps=639 axioms=0
+THEOREM vproof.at_coefficient: steps=522 axioms=0
+THEOREM vproof.combine: steps=1063 axioms=0
+THEOREM vproof.verification_share_at: steps=1088 axioms=0
+BOUNDARY ok=true headlines=21 spec_consts=6 contract_consts=21 axioms=[Classical.choice, Quot.sound, propext] time=8ms
+VC_LOCK root=f3aa3efb7279ee745d572872b5c06b9f1021ef3a03189304247622680f4fc340 receipts=20 theorems=8 prove_total=4359ms
+SPEC_LOCK root=9fe097d13ba32fff6bda825980abf5a82295fc9c53fed6be20840e9034e595c5 spec_consts=6
+  wrote spec lock -> share_port.spec.lock
+  wrote .bproof (1458463 B) -> share_port.bproof

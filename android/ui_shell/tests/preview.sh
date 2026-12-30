@@ -23,7 +23,7 @@ cp "$root/blood/ui_app/screens/photo_zoom.blood" .
 sed -n '/^fn stop_pinch(/,/^}/p; /^fn preview_pinch(/,/^}/p' "$here/../entry.blood" >> preview.blood
 {
     echo 'namespace app.b'
-    sed -n '/^fn last(/p; /^fn extension(/,/^}/p; /^@derive(Copy, Eq) pub enum Peek /p; /^pub fn is_image(/,/^}/p; /^pub fn peek_of(/,/^}/p' "$root/blood/ui_app/screens/b_model.blood"
+    sed -n '/^pub fn preview_encoding(/,/^}/p; /^pub fn preview_unit(/,/^}/p; /^pub fn preview_utf16(/,/^}/p; /^fn last(/p; /^fn extension(/,/^}/p; /^@derive(Copy, Eq) pub enum Peek /p; /^pub fn is_image(/,/^}/p; /^pub fn peek_of(/,/^}/p' "$root/blood/ui_app/screens/b_model.blood"
 } > kind.blood
 cat > jobs.blood <<'BLOOD'
 namespace ui_shell.jobs

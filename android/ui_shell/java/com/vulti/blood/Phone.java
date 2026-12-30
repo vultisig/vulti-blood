@@ -66,7 +66,7 @@ final class Phone {
     static final byte NO = 2, FAILED = 4, CAMERA_IS = 13, BYTES = 10;
     private static final byte YES = 1, CANCELLED = 3, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, PHOTOS_ARE = 12, ARGB = 14, PAGE_ARGB = 15;
     /** Events for the view (`EV_EXTERNAL`). phone.blood has them too. */
-    static final int RANG = 1, WOKE = 2, HIDDEN = 3, SHOWN = 4, HANDS = 5, DONE = 6, CARDS = 7, NIGHT = 8, DAY = 9;
+    static final int RANG = 1, WOKE = 2, HIDDEN = 3, SHOWN = 4, HANDS = 5, DONE = 6, CARDS = 7, NIGHT = 8, DAY = 9, FIND = 10;
 
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static final ExecutorService beside = Executors.newCachedThreadPool();
@@ -76,6 +76,15 @@ final class Phone {
 
     /** Before the view is made: Blood asks for its words as it begins. */
     static void begin(Main a) { app = a.getApplicationContext(); front = a; }
+    // Android 14 can limit accessibility data to declared tools. Protect
+    // the surface and editor too. This does not enable virtual vault rows.
+    static void protectReader(BloodView v) {
+        if (Build.VERSION.SDK_INT < 34) return;
+        v.setAccessibilityDataSensitive(BloodView.ACCESSIBILITY_DATA_SENSITIVE_YES);
+        for (int i = 0; i < v.getChildCount(); i++)
+            v.getChildAt(i).setAccessibilityDataSensitive(BloodView.ACCESSIBILITY_DATA_SENSITIVE_YES);
+    }
+
     static void appearance(BloodView v, boolean dark) {
         if (v == null) return;
         v.setDarkStatusBarIcons(!dark);

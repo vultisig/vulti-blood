@@ -10,6 +10,10 @@ root = xml.parse(sys.argv[1]).getroot()
 android = "{http://schemas.android.com/apk/res/android}"
 activity = root.find("application/activity")
 assert activity.get(android + "exported") == "false"
+assert activity.get(android + "enableOnBackInvokedCallback") == "true"
+assert root.find("uses-sdk").get(android + "minSdkVersion") == "28"
+assert root.find("uses-sdk").get(android + "targetSdkVersion") == "36"
+assert root.find("application").get(android + "extractNativeLibs") == "false"
 assert root.find("application").get(android + "allowBackup") == "false"
 assert activity.find("intent-filter") is None
 assert all(not node.tag.startswith("uses-permission") for node in root)

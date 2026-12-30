@@ -1,18 +1,12 @@
 #!/usr/bin/env python3
 """symbols.py ANDROID_DRAWABLES OUT.otf      the screens' symbols as a font, for the toolkit's Linux host.
+   symbols.py ANDROID_DRAWABLES FONT.otf --check linux|windows   verify a staged font using only fontTools.
 
 The screens name Apple's symbols. The shapes are those that android/ui_shell/symbols.py made from today's app's own icons. Each glyph is NAMED as its symbol
 ("lock.fill"), and that is how the host finds it; its code, from U+E000 on, means nothing. Needs fonttools 4.61.1 and skia-pathops 0.9.0."""
 import re, sys
 from pathlib import Path
 import xml.etree.ElementTree as ET
-from fontTools.fontBuilder import FontBuilder
-from fontTools.misc.transform import Transform
-from fontTools.pens.boundsPen import BoundsPen
-from fontTools.pens.t2CharStringPen import T2CharStringPen
-from fontTools.pens.transformPen import TransformPen
-from fontTools.svgLib.path import parse_path
-import pathops
 
 A = "{http://schemas.android.com/apk/res/android}"
 # Where a name with dots cannot be told from its file (symbol_lock_fill): the names that the screens use say it.
@@ -37,13 +31,54 @@ MORE = {
     "touchid": "M12,1L3,5v6c0,5.55 3.84,10.74 9,12 5.16,-1.26 9,-6.45 9,-12V5l-9,-4zM10,17l-4,-4 1.41,-1.41L10,14.17l6.59,-6.59L18,9l-8,8z",
     "1.circle": ring(12, 12, 10) + ring(12, 12, 8.2) + ONE, "2.circle": ring(12, 12, 10) + ring(12, 12, 8.2) + TWO,
 }
+
+
+def symbol_name(path):
+    return path.stem.removeprefix("symbol_").replace("_", ".")
+
+
+if len(sys.argv) == 5 and sys.argv[3] == "--check":
+    try:
+        from symbol_check import check
+    except ModuleNotFoundError as error:
+        sys.exit(f"symbol check needs fontTools and symbol_check.py: {error}")
+
+    required = {symbol_name(f) for f in src.glob("symbol_*.xml")}
+    if not required:
+        sys.exit("missing Android symbol catalog")
+    try:
+        check(out, sys.argv[4], required | MORE.keys())
+    except Exception as error:
+        sys.exit(f"invalid {sys.argv[4]} symbols.otf: {error or type(error).__name__}")
+    sys.exit(0)
+
+
+from fontTools.fontBuilder import FontBuilder
+from fontTools.misc.transform import Transform
+from fontTools.pens.boundsPen import BoundsPen
+from fontTools.pens.t2CharStringPen import T2CharStringPen
+from fontTools.pens.transformPen import TransformPen
+from fontTools.svgLib.path import parse_path
+import pathops
+
 glyphs, advance, names = {}, {}, [".notdef"]
 def empty(): return T2CharStringPen(EM, None).getCharString()
 glyphs[".notdef"] = empty(); advance[".notdef"] = (EM, 0)
 theirs = {}
 for f in sorted(src.glob("symbol_*.xml")):
-    root = ET.parse(f).getroot(); theirs[f.stem.removeprefix("symbol_").replace("_", ".")] = (float(root.get(A + "viewportWidth")), [p.get(A + "pathData") for p in root.iter("path")])
-for name, (side, paths) in sorted((theirs | {n: (24.0, [p]) for n, p in MORE.items()}).items()):
+    root = ET.parse(f).getroot(); theirs[symbol_name(f)] = (float(root.get(A + "viewportWidth")), [p.get(A + "pathData") for p in root.iter("path")])
+# The hosts look up names. Append new glyphs after the original sorted set
+# to keep the private code points of existing symbols unchanged.
+added = (
+    "creditcard.fill", "faceid", "line.3.horizontal.decrease.circle.fill", "minus.circle", "number", "number.square",
+    "person.badge.key", "photo.on.rectangle", "plus.circle", "square.and.arrow.down", "tag.slash",
+    "abc", "airplane", "bag", "banknote", "briefcase", "building.columns",
+    "calendar", "envelope", "graduationcap", "heart", "house", "lock.shield",
+    "message", "person", "phone", "play.rectangle", "square.grid.2x2",
+)
+all_paths = theirs | {n: (24.0, [p]) for n, p in MORE.items()}
+for name in sorted(all_paths.keys() - set(added)) + [n for n in added if n in all_paths]:
+    side, paths = all_paths[name]
     # Map the full Android viewport into the host's one-em icon box.
     # Enlarging the paths beyond the glyph advance clips shields and circles.
     k = EM / side
@@ -68,6 +103,17 @@ fb.setupPost(); fb.setupHead(unitsPerEm=EM, created=0, modified=0); fb.font.reca
 screens = src.parents[3] / "blood/ui_app" if len(sys.argv) < 4 else Path(sys.argv[3])
 said = "\n".join(f.read_text() for f in screens.rglob("*.blood") if "tests" not in f.parts and "on_mac" not in f.parts)
 asked = set(re.findall(r'app\.look\.symbol\(mut v, "[^"]*", "([^"]+)"', said)) | set(re.findall(r'(?:do_row|told_row|told_press)\((?:s, )?mut v, (?:"[^"]*", )?"([a-z0-9.]+)", ', said)) | {w for w in re.findall(r'"([a-z0-9]+(?:\.[a-z0-9]+)+)"', said) if w.split(".")[-1] in ("circle", "fill", "square", "raised", "viewfinder", "number", "extension", "size", "slash", "stars")}
+# Menu rows and illustration paths can pass the name indirectly. Only require
+# a measured symbol if a screen actually uses its name outside the table.
+metrics = screens / "screens/signs.blood"
+if metrics.is_file():
+    measured = set(re.findall(r'\("([a-z0-9.]+)", \[', metrics.read_text()))
+    for screen in metrics.parent.glob("*.blood"):
+        if screen != metrics:
+            asked.update(measured.intersection(re.findall(r'"([a-z0-9.]+)"', screen.read_text())))
+# Choice helpers select icons in match arms rather than naming them at the call site.
+for body in re.findall(r"(?ms)^fn \w+_symbol\([^\n]*?-> str \{(.*?)^\}", said):
+    asked.update(re.findall(r'=> "([a-z0-9.]+)"', body))
 lacks = sorted(asked - set(names) - {"b", "end", "on", "tech"})   # keys of rows, not symbols
 if lacks: sys.exit(f"the screens name symbols that are not here: {lacks}")
 fb.save(out)

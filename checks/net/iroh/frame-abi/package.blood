@@ -1,0 +1,9 @@
+Package {
+    name: "frame_probe"
+    caps: [.Clock]
+    ffi: Ffi { symbols: ["iroh_frame"] }
+    deps: [
+        Dep { name: "iroh_node", source: .Path { path: "../node" }, caps: [.Clock] }
+        Dep { name: "iroh_stream", source: .Path { path: "../stream" }, caps: [.Clock] }
+    ]
+}

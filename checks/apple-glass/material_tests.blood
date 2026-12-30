@@ -43,12 +43,33 @@ test "rounded material layers only opt in to supported continuous corners" {
 }
 
 test "UIKit native capsule avoids clipping the glass rim" {
-    provide { Fake(0) } { assert phone_shape(Object { raw: 1 }) }
+    provide { Fake(0) } { assert phone_shape(Object { raw: 1 }, 36.0) }
 }
 
 test "older UIKit or unavailable capsule uses the rounded backing" {
     for mode in [1u64, 2, 3, 7] {
-        provide { Fake(mode) } { assert phone_shape(Object { raw: 2 }) }
+        provide { Fake(mode) } { assert phone_shape(Object { raw: 2 }, 36.0) }
     }
-    provide { Fake(4) } { assert !phone_shape(Object { raw: 2 }) }
+    provide { Fake(4) } { assert !phone_shape(Object { raw: 2 }, 36.0) }
+}
+
+test "iPhone list buttons use the full 44-point capsule and a 22-point fallback radius" {
+    provide { Fake(0) } { assert phone_shape(Object { raw: 1 }, 44.0) }
+    provide { Fake(8) } { assert phone_shape(Object { raw: 2 }, 44.0) }
+    provide { Fake(4) } { assert !phone_shape(Object { raw: 2 }, 44.0) }
+}
+
+test "reused iPhone controls update corners when switching between list and page" {
+    let v = Object { raw: 2 }
+    let page = Frame { size: Size { height: 36.0 } }
+    let list = Frame { size: Size { height: 44.0 } }
+    provide { Fake(4) } { assert !fit_again(v, true, false, page.clone()) }
+    provide { Fake(1) } { assert fit_again(v, true, false, page.clone()) }
+    provide { Fake(8) } { assert fit_again(v, true, false, list) }
+    provide { Fake(0) } { assert fit_again(Object { raw: 1 }, true, false, page.clone()) }
+    provide { Fake(9) } {
+        assert fit_again(v, true, false, page.clone())
+        assert fit_again(Object { raw: 5 }, true, true, Frame { size: Size { height: 52.0 } })
+        assert fit_again(Object { raw: 5 }, false, false, page.clone())
+    }
 }

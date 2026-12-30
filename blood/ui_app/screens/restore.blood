@@ -23,7 +23,7 @@ fn App.offer_restore(mut s: App, move name: str, key: u64, picture: bool) {
 
 /// `RestoreOnNewDevice.describe`
 fn App.restore_said(s: App, e: app.call.Fault) -> str {
-    if e.why.lower().contains("keys weren't made together") { return s.t("Use the QR and picture saved together during single-device setup. Paired vaults need a device.") }
+    if e.why.lower().contains("keys weren't made together") { return s.t("These keys don’t match. For a paired vault, use an original device.") }
     if e.tag == app.call.OTHER && e.why.starts_with("this backup is from another vault") { return s.t("This backup isn't from this vault") }
     if e.tag == app.call.MALFORMED || e.why == app.backup.NOT_BACKUP { return s.t("This file is not a Vulti backup") }
     if e.tag == app.call.OTHER && !e.why.is_empty() {
@@ -84,6 +84,25 @@ fn App.restore_with(mut s: App, key: u64, picture: bool) fails { app.call.Fault 
     let _ = s.start(.Run, .Sharing { job: .Renew { reason, restoring: move mine, other: given, now: s.now } })
 }
 
+/// The recovery keys have unlocked the backup. Keep the recovered vault in
+/// memory for ordinary Add device. Only the final paired keys go on disk.
+fn App.pair_recovered(mut s: App, move alone: app.keys.Alone, move file: Vec<u8>) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let x = move alone
+    defer x.end()
+    s.stop()
+    s.keep_check()
+    if s.open.there() || s.has_main || file.is_empty() || !(app.device.Disk.checked_read(app.stored.MAIN) is .Some(.None)) { fail app.call.Fault { tag: app.call.OTHER, why: app.adding.ALREADY } }
+    let decoy = app.stored.blob_of_vault(x.decoy)?
+    let stored = std.mem.replace(mut x.stored, app.stored.Stored.empty())
+    let key = std.mem.replace(mut x.code, 0)
+    let a = app.adding.host_with_key(move stored, key, decoy, app.link.Link.name())?
+    a.recovering = true
+    s.incoming.file = move file
+    s.wants_third = s.incoming.devices == 3
+    s.sharing.adding = move a
+    s.add_screen()
+}
+
 /// The vault is open in memory, with a new code and key: a first vault's key screens follow.
 fn App.renewed(mut s: App, move alone: app.keys.Alone, move file: Vec<u8>) {
     s.stop()
@@ -99,8 +118,8 @@ fn App.renewed(mut s: App, move alone: app.keys.Alone, move file: Vec<u8>) {
 fn App.after_restore(mut s: App) {
     if s.sharing.after.is_empty() { return }
     let file = std.mem.replace(mut s.sharing.after, [])
-    s.wants_third = s.incoming.devices == 3
-    s.screen = if s.incoming.devices > 1 { .SecondDevice } else { .Unlocked }
+    // The paired flow is already showing its final emergency key.
+    if s.open.stored.one_device() { s.screen = .Unlocked }
     s.clear_backup()
     s.sharing.busy = s.restore_from(move file)
     s.version += 1
@@ -151,7 +170,7 @@ pub struct IncomingBackup {
     pairing: bool = false
 }
 
-pub enum BackupAction { Pick, Keys, ScanInvite, Unlock, Restore, Switch, Separate }
+pub enum BackupAction { Pick, Owner, Keys, ScanInvite, Unlock, Restore, Switch, Separate }
 
 pub struct VaultRoute {
     enabled: bool = false
@@ -211,6 +230,14 @@ fn App.receive_backup(mut s: App, move a: ui_shell.jobs.Answer) needs { app.devi
 }
 
 fn App.backup_action(mut s: App, action: BackupAction) {
+    if action is .Owner {
+        if s.screen == .KeyOpen && !s.is_reading() && !s.incoming.file.is_empty() && s.incoming.devices > 1 && !s.has_main && !s.open.there() {
+            s.incoming.pairing = true
+            s.screen = .Working { title: "" }
+            s.todo.push(.PairBackup)
+        }
+        return
+    }
     if action is .Keys {
         // A single-device backup can still be recovered into a multi-device setup.
         // Retire the unanswered invitation before asking for the recovery picture.
@@ -222,7 +249,7 @@ fn App.backup_action(mut s: App, action: BackupAction) {
         return
     }
     if action is .ScanInvite {
-        if s.sharing.adding.step == .Second && (s.screen is .Sharing { screen: .AddCode }) {
+        if s.sharing.adding.step == .Second && !s.sharing.adding.recovering && (s.screen is .Sharing { screen: .AddCode }) {
             s.sharing.adding.scan_backup()
             s.screen = .Scanning
         }
@@ -253,7 +280,7 @@ fn App.backup_action(mut s: App, action: BackupAction) {
             s.route.next = std.mem.replace(mut s.incoming, IncomingBackup {})
             s.route.switch = true
         },
-        .Switch | .Pick | .Keys | .ScanInvite => (),
+        .Switch | .Pick | .Owner | .Keys | .ScanInvite => (),
     }
 }
 

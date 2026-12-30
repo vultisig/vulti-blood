@@ -41,6 +41,13 @@ relative time, counts and file sizes. The local calendar determines Today
 and Yesterday. Headless walks keep their deterministic values. Verify an
 overnight date change and the preferred number format on a test phone.
 
+Run `sh checks/phone-dates/test.sh` from the repository root with Blood
+0.0.25. It checks both phone entry points with a stand-in formatter. On a
+test phone, open a generated entry and a backup with timestamps near local
+midnight. Background the app, change the time zone and return. Check the
+day, last use and backup time against the system calendar. The original
+timestamps must stay unchanged.
+
 When backgrounding interrupts a pairing or sharing flow, the scene records
 a deferred lock. A worker tick that finishes the flow while hidden delivers
 the normal screen lock before drawing again. Returning during the flow
@@ -287,13 +294,36 @@ opens it. After 400 ms on the same control, the iOS router asks the row for
 its menu. The finger's release is consumed only if the menu opened. A real
 phone can request one UIKit impact at that point. The scripted host and
 the headless driver skip feedback.
+A resize or safe-area change cancels a pending hold. Until the next frame
+updates the row positions, the router ignores touch presses and releases.
+Keyboard and VoiceOver actions stay available.
 
 On the patched 0.0.25 iOS toolkit, VoiceOver exposes Show menu as a custom
 action on enabled rows that advertise it. The anchor comes from the row
 frame, so it also works without a prior tap. Blood handles the selection.
 
+Cmd+F on a hardware keyboard focuses Search on an unlocked, unobscured
+list. UIKit keeps its usual text editing commands. Blood checks the list
+again on delivery so a shortcut cannot return from a detail or replace a
+sheet. Run `check/find.sh ASSEMBLY/pkg/ui` for the UIKit declaration check
+and synthetic Blood tests. On a device verify both compact and wide lists,
+a focused editor, a presented picker, the app switcher and lock on return.
+Also verify VoiceOver Escape and a leading-edge swipe dismiss the Help or
+error overlay on the unlocked list, then clear a filter after Search blurs.
+In Files, check both gestures from a nested folder. A menu or sheet
+should dismiss first. Each subsequent gesture should open just the
+parent folder. An unfiltered root list should leave both gestures to the system.
+
+With a hardware keyboard, try Left and Right in a synthetic photo gallery.
+Only an unmodified arrow with an adjacent photo should advance the current
+rendered slot. A pending image, active pinch, zoomed view, text editor or
+covering sheet should leave the key to UIKit. Test both ends, switch apps
+and return, then close and reopen the gallery while a frame is pending.
+
 * Run `check/hold.sh ASSEMBLY` with a disposable iOS workspace. It uses
-  the toolkit's headless iOS surface and a synthetic button.
+  the toolkit's headless iOS surface and a synthetic button. Replacing
+  the entry in the same list slot cancels a hold. Redrawing the same
+  entry leaves its hold intact.
 * Run `check/voice.sh TOOLKIT/pkg/ui` with Clang 19. This checks the
   localized resources and compiles the unsigned host against test headers.
 * On device, use synthetic entries and folders. Compare taps, long presses,
@@ -337,3 +367,21 @@ Check that the title, arrows and Done remain fixed and respond to taps.
 Repeat after moving to a different photo, dismissing and reopening the
 gallery, and suspending during a gesture. Verify that swiping Back and
 scrolling outside the image still work. This requires a UIKit runtime.
+
+### Card and ID capture
+
+An open Card or ID form on iOS offers **Take Photo** while it has room
+for another picture. The Files choice stays available. The system camera
+returns one confirmed still to the same Blood form and image reader.
+Only IDs ask the reader for barcodes. The camera does not save the form.
+
+Run `sh ios/ui_shell/check/item-still.sh` from the checkout to test the
+Blood handlers with a recording host and synthetic bytes. It checks
+the capture request, cancellation, invalid replies and a form change
+while the system picker is up, in both debug and release.
+
+On a test phone, use only synthetic images. Check denied camera access,
+cancel, retake and confirm. Verify a single tile after confirmation, no
+tile after cancellation, and no fifth photo action on a full form.
+Switch away during capture and verify that closing or locking the form
+discards a late result. Verify that the original file chooser still works.

@@ -10,7 +10,9 @@ fn Flow.on(f: Flow) -> bool { f.turn != .None }
 struct Sharing { setup: Flow = Flow {}, adding: Flow = Flow {}, renaming: Flow = Flow {}, share: Flow = Flow {}, joining: Flow = Flow {} }
 struct Ssh { shown: Option<u64> = .None }
 struct Bots { shown: Vec<u64> = [] }
-struct System { asking: Option<u64> = .None, ssh: Ssh = Ssh {}, bots: Bots = Bots {}, export: Flow = Flow {} }
+struct Browsers { settings_ask: u64 = 0 }
+struct About { site_hidden: bool = false, site_visit: u64 = 0 }
+struct System { about: About = About {}, browsers: Browsers = Browsers {}, asking: Option<u64> = .None, ssh: Ssh = Ssh {}, bots: Bots = Bots {}, export: Flow = Flow {} }
 
 pub struct App {
     open: Open = Open {}
@@ -55,9 +57,13 @@ fn work(mut s: App) {
 
 test "background locks once and only once across duplicate notices" {
     let f = Front {}
+    f.s.system.browsers.settings_ask = 7
     f.visible(false)
+    assert f.s.system.browsers.settings_ask == 0
+    f.s.system.browsers.settings_ask = 8
     f.advance()
     assert f.s.locks == 1 && f.s.turns == 1
+    assert f.s.system.browsers.settings_ask == 0
     f.visible(false)
     f.advance()
     assert f.s.locks == 1 && f.s.drops == 0
@@ -152,4 +158,14 @@ test "a prompt interrupts the long press and pending focus restore even if Lock 
     assert f.presence == .Deferred && f.s.locks == 0
     f.visible(true)
     assert f.finger.is_none() && f.had.is_none() && f.back.is_none()
+}
+
+test "a Help browser request cannot outlive switching away and returning" {
+    let f = Front {}
+    let first = f.s.system.about.site_visit
+    assert !f.s.system.about.site_hidden
+    f.visible(false)
+    assert f.s.system.about.site_hidden
+    f.visible(true)
+    assert !f.s.system.about.site_hidden && f.s.system.about.site_visit != first
 }

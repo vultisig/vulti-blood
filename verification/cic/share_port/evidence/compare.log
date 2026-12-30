@@ -1,0 +1,10 @@
+3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8 crates/vulti-core/src/group.rs 860f1be9d22074127746ba1fd09029c445f1ff02b3196ab51232ab60e5139a4b
+3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8 crates/vulti-core/src/sharing.rs a4aa0fd0c69bbbc482138bbad2b3c54aebeba933fcaba5976d0b5d5401337197
+3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8 crates/vulti-core/src/unlock.rs e0f62d5e86c0e03a0ef4db3298b2a4297940bf91571f9ab6497cbe8e6dfa54f4
+lagrange 27 08a66012a1810f65c081f319ce9e27a3f2db0a4142ad629743f85f45aef80967
+sharing 27 402535d21df989af963eb77429b2428293ae052b115ec47da65c00cafc59140f
+unlock 5 969c64ffe4f905b528c3b77840d9bd11c3e1079013ef80121fb8aed2213230ab
+Rust outputs sha256=4308c1a54ec7f9a269dbead4a4f7a21399603e236e2687b4a1eef5aa315d76bb
+blood 0.0.22 (#609f4152, store vintage #97d9c993)
+ok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0
+Matched 174 original Rust results including 21 rejections

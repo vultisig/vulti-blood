@@ -89,6 +89,15 @@ pub fn theme(dark: bool) -> ui.tokens.Theme { if dark { .Dark } else { .Light } 
 /// One surface under sync status, Search and the home indicator.
 pub fn dock(c: Ink) -> ui.Color { mixed(c.box, c.bar, 0.56) }
 
+// UIKit's colorWithRed:green:blue:alpha: takes encoded sRGB.
+pub fn dock_srgb(c: Ink) -> (f32, f32, f32) {
+    encoded_rgb(dock(c))
+}
+
+pub fn encoded_rgb(d: ui.Color) -> (f32, f32, f32) {
+    (coded(d.r), coded(d.g), coded(d.b))
+}
+
 pub const BODY: f32 = 13.0
 pub const CALLOUT: f32 = 12.0
 /// `.subheadline`.
@@ -305,6 +314,40 @@ pub fn mark<Msg>(mut v: ui.View<Msg>, key: str, text: str, said: str, pt: f32, f
     v.row(key, ui.Box { style: v.style(ui.Style { corners: .Capsule, bg: .Some(bg), pad }), w: .Hug, h: .Hug }) { mut v => say(mut v, "t", text, pt, face, fg); if !said.is_empty() { v.describe_name(said) } }
 }
 
+/// A translated phone alert can need more than one line. Keep the
+/// whole capsule as one accessible control, including when disabled.
+fn alert_action<M>(mut v: ui.View<M>, key: str, label: str, side: f32, pt: f32, deletes: bool, on: bool, c: Ink, move msg: M) {
+    let (bg, fg) = if deletes { (ui.Color.over_srgb(c.raised, c.error, 0.16), c.error) } else { (ui.Color.over_srgb(c.raised, c.text, 0.1), c.text) }
+    let st = v.style(ui.Style {
+        corners: .Capsule, bg: .Some(if on { bg } else { mixed(c.surface, bg, 0.4) })
+        pressed_bg: if on { .Some(ui.Color.over_srgb(bg, fg, 0.16)) } else { .None }
+    })
+    let word = v.style(ui.Style { font: font_at(pt, ui.FACE_REGULAR, .Center), color: .Some(if on { fg } else { mixed(c.surface, fg, 0.4) }) })
+    v.col(key, ui.Box { w: .Fill, min_h: side, style: st, justify: .Center, pad: ui.Insets.xy(12.0, 8.0) }) { mut v =>
+        v.text_box("label", label, .Fill, .Hug, word)
+        v.decorative()
+    }
+    if on { v.on_click(move msg) } else { v.describe(ui.DISABLED, "") }
+    v.describe_role(.Button)
+    v.describe_name(label)
+}
+
+pub fn phone_alert<M>(mut v: ui.View<M>, width: f32, side: f32, pt: f32, keep: str, does: str, on: bool, deletes: bool, c: Ink, move cancel: M, move confirm: M) {
+    let f = font(pt, ui.FACE_REGULAR)
+    let half = (width - 6.0) / 2.0
+    if half < side || std.num.max(v.measure_text(keep, f), v.measure_text(does, f)) + 24.0 > half {
+        v.col("buttons", ui.Box { gap: 6.0 }) { mut v =>
+            alert_action(mut v, "go", does, side, pt, deletes, on, c, move confirm)
+            alert_action(mut v, "cancel", keep, side, pt, false, true, c, move cancel)
+        }
+    } else {
+        v.row("buttons", ui.Box { gap: 6.0 }) { mut v =>
+            alert_action(mut v, "cancel", keep, side, pt, false, true, c, move cancel)
+            alert_action(mut v, "go", does, side, pt, deletes, on, c, move confirm)
+        }
+    }
+}
+
 /// A button of an alert: 30 high, as wide as its share. One that deletes has red words on a red ground.
 pub fn capsule<Msg>(mut v: ui.View<Msg>, key: str, label: str, deletes: bool, on: bool, c: Ink, move msg: Msg) {
     let (bg, fg) = if deletes { (ui.Color.over_srgb(c.raised, c.error, 0.16), c.error) } else { (ui.Color.over_srgb(c.raised, c.text, 0.1), c.text) }
@@ -330,11 +373,18 @@ pub fn copy<Msg>(mut v: ui.View<Msg>, name: str, done: bool, c: Ink, move msg: M
 pub fn menu_icon<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: ui.Color, move msg: Msg) { icon_as(mut v, key, name, sign, color, .PopUpButton, move msg) }
 
 /// `wide`: how wide it is, 0 for as wide as the symbol. It answers the finger as `.press` does, and shows no ground.
-pub fn icon_as<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: ui.Color, role: ui.engine.Role, move msg: Msg, help: str = "", wide: f32 = 28.0, pt: f32 = BODY, weight: u8 = 0u8, high: f32 = 28.0) {
+pub fn icon_as<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: ui.Color, role: ui.engine.Role, move msg: Msg, help: str = "", wide: f32 = 28.0, pt: f32 = BODY, weight: u8 = 0u8, high: f32 = 28.0, move keys: Vec<(ui.KeyIn, Msg)> = []) {
+    icon_input(mut v, key, name, sign, color, role, move msg, help, wide, pt, weight, high, move keys) { mut _v => () }
+}
+
+/// Attach control-specific input to the button under the decorative symbol.
+pub fn icon_input<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: ui.Color, role: ui.engine.Role, move msg: Msg, help: str, wide: f32, pt: f32, weight: u8, high: f32, move keys: Vec<(ui.KeyIn, Msg)>, input: |mut ui.View<Msg>| -> ()) {
     let (sign_w, _) = sign_box(sign, pt, weight)
     v.stack(key, ui.Box.fixed(if wide > 0.0 { wide } else { sign_w }, high)) { mut v =>
         let st = v.style(ui.Style { radius: 6.0, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()) })
         v.button_box("do", name, .Fill, .Fill, st, move msg)
+        input(mut v)
+        for (k, m) in move keys { v.on_key(k, ui.Mods {}, move m) }
         if !(role is .Button) { v.describe_role(role) }
         if !help.is_empty() { v.describe_help(help) }
         v.row("face", ui.Box { style: face_of(mut v), h: .Fill, align: .Center, justify: .Center }) { mut v =>
