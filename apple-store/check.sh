@@ -12,7 +12,10 @@ row() { # category, pattern, called by std or the toolkit too (yes/no)
     echo "apple-store: $os $1 called=$is${f:+ ($f)} declared=$declared"
     [ "$is" = "$declared" ] || { echo "apple-store: $os $1: called=$is but declared=$declared" >&2; bad=$((bad + 1)); }
 }
-# The iPhone app compiles ios/ and TestGroup.h; blood/ui_shell/settings.blood (CFPreferences) is for macOS alone.
+# The iPhone app compiles ios/ and TestGroup.h. blood/ui_shell/settings.blood (CFPreferences) is not counted for it: its
+# `@target(os: "macos")` is true on iOS as well and proves nothing, but the iPhone library built from
+# vulti-wip/watch-phone-ios has no CFPreferences and no NSUserDefaults symbol (the shell session's search, not rerun here).
+# A source search cannot see what a build drops: on a Mac, `nm` on the built app is the answer.
 for os in ios mac; do
     m=$here/$os/PrivacyInfo.xcprivacy
     python3 -c 'import plistlib,sys; plistlib.load(open(sys.argv[1],"rb"))' "$m" || { echo "apple-store: $os: the manifest is not a property list" >&2; exit 1; }
