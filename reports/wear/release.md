@@ -6,25 +6,24 @@
 
 ```sh
 mac/blood-ffi/build.sh --with android/core --target android-arm64 -o CORE            # the fork's compiler, android NDK 29.0.14206865
-wear/release.sh --app VULTI_AT_v26.9 --pin VULTI_AT_3f6bfc16 --core arm64-v8a=CORE --id ID --version NAME --code N -o OUT
+wear/release.sh --app VULTI_AT_v26.9 --pin VULTI_AT_3f6bfc16 --core arm64-v8a=CORE --id ID --label NAME --version NAME --code N -o OUT
 ```
 
-It leaves `watch-unsigned.apk`, `watch-unsigned.aab`, R8's `mapping.txt` and `built.txt` with sizes and SHA-256. It signs nothing, reads no key, uploads nothing. It looks into what came out and stops when: the id, version or ABIs are others; it asks for a permission more than Bluetooth's two; it is debuggable or signed; the library is not the one just made or exports a name that the app's Kotlin does not have; a network library or a test part is in it. It refuses the released app's id, a checkout with changes, and any other commit.
+It leaves `watch-unsigned.apk`, `watch-unsigned.aab`, R8's `mapping.txt` and `built.txt` with sizes and SHA-256. It signs nothing, reads no key, uploads nothing. It looks into what came out and stops when: the id, version or ABIs are others; it asks for a permission more than Bluetooth's two; it is debuggable or signed; the library is not the one just made or exports a name that the app's Kotlin does not have; a network library or a test part is in it. It refuses a checkout with changes and any other commit. The released app's id it takes only with `REPLACES_RELEASED=yes` in the environment (decision 74) and a version code above the released 26.9's.
 
-**Tried** with the core on 0.0.25 and a made-up id: APK 4,206,932 bytes, bundle 4,779,037. **Two builds in two folders gave the same bytes**, both files. Not tried: another machine; installing this one; Gradle without its cache.
+**Tried** with the core on 0.0.27 and a made-up id: APK 4,121,108 bytes, bundle 4,670,882; the same under the released id for decision 74: 4,121,092 and 4,670,834. The three refusals (released id unasked, code 9, a name with a quote) were seen. On 0.0.25 **two builds in two folders gave the same bytes**, both files. Not tried: another machine; installing these; Gradle without its cache.
 
 ## For the owner
 
 - **The application id.** Google Play lets a watch app share a listing with the phone app only under one id, as the released two do: so it is the id of the Blood phone app. The watch's version code is a billion over the number given, also as released.
-- **The name.** Both would be called "Vulti" on a watch that has both.
+- **The name.** `--label`: a store takes no second app named Vulti. The app's own sentences still say "Open Vulti on …" for the phone app.
 - **The key**, the listing, Play's forms.
 - **32-bit watches** get nothing until armeabi-v7a is built.
 
 ## Beside the released app on one watch
 
-The Bluetooth service is the released one's, without the app's id. A watch app offers it only while it is in front, so of two watch apps the one on the screen answers, to either phone app. Nothing else is shared: files and Keystore belong to the id. By reading, not run.
+The Bluetooth service is the released one's, without the app's id. A watch app offers it only while it is in front, so of two watch apps the one on the screen answers, to either phone app. Nothing else is shared: files and Keystore belong to the id. The two apps taking turns with one phone are run in `checks/wear/moves`, over pipes and not Bluetooth.
 
 ## Still owed
 
 - `THIRD-PARTY-NOTICES.md` is not on main yet: without it the script says "NOT FOR PEOPLE". The app carries what there is in its assets; it has no page that shows it.
-- The core on 0.0.27.

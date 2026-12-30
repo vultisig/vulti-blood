@@ -1,29 +1,36 @@
 #!/bin/sh
 # The Wear OS app from source, on the Blood core, under an application id of its own (decision 73).
 #
-#   wear/release.sh --app DIR --pin DIR --core ABI=DIR [--core ABI=DIR] --id ID --version NAME --code N -o DIR
+#   wear/release.sh --app DIR --pin DIR --core ABI=DIR [--core ABI=DIR] --id ID --label TEXT --version NAME --code N -o DIR
 #
 #   --app      a checkout of vultisig/vulti at v26.9 (fd40ba83), clean, read only: its Kotlin, words and resources are the app
 #   --pin      a checkout at 3f6bfc16, which android/bindings is written for (wear/stubs.py compares the two)
 #   --core     arm64-v8a, armeabi-v7a: a folder of mac/blood-ffi/build.sh for that target. An ABI that is not given is not in the app
 #   --id       the application id. The owner's to choose, so there is no default. The same as the Blood phone app's, as with the released two:
 #              one Play listing holds both, and versions are counted together
+#   --label    the name people see. No default: a store takes no second app named Vulti. Letters, digits, spaces, at most 30
 #   --code     1 to 999999999, not used before for this id
 # Leaves in the folder: watch-unsigned.apk, watch-unsigned.aab (Play takes this), mapping.txt (R8's, to read a stack trace), built.txt.
 # Signs nothing, uploads nothing, reads no key. Needs ANDROID_HOME (platform 36), ANDROID_NDK_HOME (29.0.14206865), Java 17, python3.
 set -eu
-here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/.." && pwd); app= pin= cores= id= version= code= out=
+here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/.." && pwd); app= pin= cores= id= label= version= code= out=
 while [ $# -gt 0 ]; do case $1 in
-    --app) app=$(cd "$2" && pwd) ;; --pin) pin=$(cd "$2" && pwd) ;; --core) cores="$cores $2" ;; --id) id=$2 ;; --version) version=$2 ;; --code) code=$2 ;;
+    --app) app=$(cd "$2" && pwd) ;; --pin) pin=$(cd "$2" && pwd) ;; --core) cores="$cores $2" ;; --id) id=$2 ;; --label) label=$2 ;; --version) version=$2 ;; --code) code=$2 ;;
     -o) mkdir -p "$2"; out=$(cd "$2" && pwd) ;; *) echo "release: what is $1?" >&2; exit 2 ;; esac; shift 2; done
 no() { echo "release: $*" >&2; exit 1; }
-for x in app pin cores id version code out; do eval "[ -n \"\$$x\" ]" || no "--$x is missing"; done
+for x in app pin cores id label version code out; do eval "[ -n \"\$$x\" ]" || no "--$x is missing"; done
 [ "$(git -C "$app" rev-parse HEAD)" = fd40ba83ed9e228facafff53b1f6b2c90b1c0f21 ] || no "--app is not at v26.9"
 [ "$(git -C "$pin" rev-parse HEAD)" = 3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8 ] || no "--pin is not at 3f6bfc16"
 git -C "$app" diff --quiet HEAD || no "--app has changes"
 echo "$id" | grep -qE '^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$' || no "$id is no application id"
-[ "$id" != org.vulti.app ] || no "$id is the released app's: the Blood apps are apps of their own (decision 73)"
+echo "$label" | grep -qE '^[A-Za-z0-9][A-Za-z0-9 ]{0,29}$' || no "--label: letters, digits and spaces, at most 30"
 echo "$code" | grep -qE '^[1-9][0-9]{0,8}$' || no "--code: 1 to 999999999"
+# The released app's own id only when the release environment says that this build is to take its place (decision 74), and then as an update of it.
+if [ "$id" = org.vulti.app ]; then
+    [ "${REPLACES_RELEASED:-}" = yes ] || no "$id is the released app's: the Blood apps are apps of their own (decision 73) unless REPLACES_RELEASED=yes"
+    was=$(sed -n 's/^ *versionCode = 1_000_000_000 + \([0-9]*\).*/\1/p' "$app/android/watch/build.gradle.kts"); [ -n "$was" ] || no "the released watch app's version code is not where it was"
+    [ "$code" -gt "$was" ] || no "--code: the released 26.9 has $was, an update needs more"
+fi
 w=$out/work; [ ! -e "$w" ] || no "$w is there already: another folder, or remove it"
 mkdir -p "$w/notices"; git clone -q --no-hardlinks "$app" "$w/app"; git -C "$w/app" checkout -q fd40ba83ed9e228facafff53b1f6b2c90b1c0f21
 abis=
@@ -34,7 +41,10 @@ for c in $cores; do
 done
 # The notices the app carries, in its assets.
 for f in LICENSE NOTICE THIRD-PARTY-NOTICES.md; do if [ -f "$root/$f" ]; then cp "$root/$f" "$w/notices/"; else echo "release: NOT FOR PEOPLE: $f is not in this repository, so the app does not carry it" >&2; fi; done
-export WEAR_ID="$id" WEAR_VERSION="$version" WEAR_CODE="$code" WEAR_ABIS="${abis# }" WEAR_NOTICES="$w/notices"
+cat > "$w/label.xml" <<X
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools"><application android:label="$label" tools:replace="android:label" /></manifest>
+X
+export WEAR_LABEL="$w/label.xml" WEAR_ID="$id" WEAR_VERSION="$version" WEAR_CODE="$code" WEAR_ABIS="${abis# }" WEAR_NOTICES="$w/notices"
 unset VULTI_UPLOAD_STORE_FILE VULTI_UPLOAD_STORE_PASSWORD VULTI_UPLOAD_KEY_ALIAS VULTI_UPLOAD_KEY_PASSWORD || true      # nothing here signs
 (cd "$w/app/android" && ./gradlew ${GRADLE_FLAGS:-} --console=plain --init-script "$here/release.gradle" :watch:packageRelease :watch:bundleRelease) > "$w/gradle.log" 2>&1 \
     || { sed -n '/went wrong/,/Try:/p' "$w/gradle.log" | head -20; no "Gradle: $w/gradle.log"; }
@@ -43,14 +53,15 @@ cp "$b/apk/release/watch-release-unsigned.apk" "$out/watch-unsigned.apk"; cp "$b
 [ -z "$(git -C "$w/app" status --porcelain --untracked-files=no)" ] || no "the build changed a source file"
 # ---- what came out, looked at and not believed
 bt=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)
-python3 - "$out" "$bt" "$id" "$version" "$code" "$w" $abis <<'P'
+python3 - "$out" "$bt" "$id" "$version" "$code" "$w" "$label" $abis <<'P'
 import hashlib, re, subprocess, sys, zipfile
 from pathlib import Path
-out, bt, id, version, code, w, *abis = sys.argv[1:]
+out, bt, id, version, code, w, label, *abis = sys.argv[1:]
 die = lambda s: sys.exit(f"release: {s}")
 z = zipfile.ZipFile(f"{out}/watch-unsigned.apk"); names = z.namelist()
 said = subprocess.run([f"{bt}/aapt2", "dump", "badging", f"{out}/watch-unsigned.apk"], capture_output=True, text=True).stdout
 if f"package: name='{id}' versionCode='{1000000000 + int(code)}' versionName='{version}'" not in said: die("another id or version: " + said[:200])
+if f"application-label:'{label}'" not in said: die("another name: " + str(re.findall("application-label:.*", said)))
 if "application-debuggable" in said: die("debuggable")
 allowed = {"android.permission.BLUETOOTH_CONNECT", "android.permission.BLUETOOTH_SCAN", f"{id}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"}
 asked = set(re.findall(r"uses-permission: name='([^']+)'", said))
@@ -68,6 +79,6 @@ if any(n.startswith("META-INF/") and n.endswith((".RSA", ".EC", ".DSA")) for n i
 if any(re.search(r"libtailcat|libvulti_net|ondevice|preview", n) for n in names): die("something that is not the watch's")
 text = lambda f: hashlib.sha256(Path(f"{out}/{f}").read_bytes()).hexdigest()
 lines = [f"{f}  {Path(f'{out}/{f}').stat().st_size:,} bytes  sha256 {text(f)}" for f in ("watch-unsigned.apk", "watch-unsigned.aab")]
-lines += [f"notices: {', '.join(n[7:] for n in names if n.startswith('assets/') and n[7:] in ('LICENSE', 'NOTICE', 'THIRD-PARTY-NOTICES.md')) or 'NONE'}", f"id {id}, version {version} ({code}), {' '.join(abis)}"]
+lines += [f"notices: {', '.join(n[7:] for n in names if n.startswith('assets/') and n[7:] in ('LICENSE', 'NOTICE', 'THIRD-PARTY-NOTICES.md')) or 'NONE'}", f"{label}, id {id}, version {version} ({code}), {' '.join(abis)}"]
 Path(f"{out}/built.txt").write_text("\n".join(lines) + "\n"); print("\n".join(lines))
 P

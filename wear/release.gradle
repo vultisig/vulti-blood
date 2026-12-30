@@ -13,6 +13,7 @@ allprojects { p ->
             android.defaultConfig.ndk.abiFilters.clear()
             android.defaultConfig.ndk.abiFilters.addAll(abis)
             android.sourceSets.getByName("main").assets.srcDir(notices)
+            android.sourceSets.getByName("release").manifest.srcFile(System.getenv("WEAR_LABEL"))
         }
     }
     // The released check asks for the Rust library of both ABIs; release.sh has put Blood's there and checks them itself.
