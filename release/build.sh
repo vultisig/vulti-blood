@@ -1,6 +1,6 @@
 #!/bin/sh
 # release/build.sh PLATFORM OUT      ONE release build of a platform, from a clean checkout, and the check that nothing of a test is in it.
-#   PLATFORM   linux-amd64 | linux-arm64 | extensions          (the others as they are added: release/README.md)
+#   PLATFORM   linux-amd64 | linux-arm64 | extensions | web          (the others as they are added: release/README.md)
 #   OUT        a new folder outside the checkout: the packages, SHA256SUMS, and work/ (which is not for keeping)
 # The names come from the environment and have no default (release/README.md). Nothing is signed for distribution, notarized or uploaded here:
 # those are the owner's steps, reports/production/release-steps.md.
@@ -20,6 +20,7 @@ case $platform in
         VB_NAME=$(vb_id VULTI_APP_NAME "" "the name people see") VB_HOST=$(vb_id VULTI_HOST_NAME "" "the browsers' native messaging host") \
             VB_GECKO=$(sed -n 's/^pub const FIREFOX_ID: str = "\(.*\)"$/\1/p' "$vb_root/blood/ui_app/core/extension.blood") VB_EXT_VERSION=$VB_VERSION.$VB_BUILD SOURCE_DATE_EPOCH=$(vb_epoch) \
             python3 -I "$here/extensions.py" "$out/work/src/extension" "$out"; kind=ext ;;
+    web) vb_compiler; named=${VB_REHEARSAL:+REHEARSAL-}; sh "$here/web.sh" "$out"; kind=web ;;
     *) vb_die "no release build for $platform yet" ;;
 esac
 out=$(cd "$out" && pwd)

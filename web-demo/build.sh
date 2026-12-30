@@ -45,4 +45,5 @@ rm -rf "$W/hiding"; mkdir -p "$W/hiding/hide"; cp "$here"/blood/hide/*.blood "$W
 echo 'Workspace { members: ["hide"] }' > "$W/hiding/workspace.blood"
 (cd "$W/hiding" && blood build hide --target wasm32-unknown-unknown --emit cdylib --release --opt 3 -o "$W/hide.wasm")
 ls -l "$W/demo.wasm" "$W/hide.wasm"
-[ "$how" = --dev ] || { cp "$W/demo.wasm" "$W/hide.wasm" "$here/page/"; python3 "$here/stamp.py" "$(cat "$W/app-commit")"; }
+# VB_PAGE: the page to put them in and stamp, in the place of this checkout's (release/web.sh).
+[ "$how" = --dev ] || { cp "$W/demo.wasm" "$W/hide.wasm" "${VB_PAGE:-$here/page}/"; python3 "$here/stamp.py" "$(cat "$W/app-commit")"; }
