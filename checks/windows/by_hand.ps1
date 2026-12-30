@@ -9,7 +9,7 @@ Add-Type 'using System; using System.Runtime.InteropServices; public class U { [
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, string l); [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h); [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr h);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, System.Text.StringBuilder s, int n); delegate bool Each(IntPtr h, IntPtr l); [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, Each f, IntPtr l);
     static string Kind(IntPtr h) { var s = new System.Text.StringBuilder(64); GetClassNameW(h, s, 64); return s.ToString(); }
-    // The field for a name in Windows' window for a file is the one Edit that lies in a ComboBox and is seen; 1 is the button that goes on.
+    // The field for a name in the window for a file is the one Edit that lies in a ComboBox and is seen; 1 is the button that goes on.
     public static bool Name(IntPtr d, string path) { IntPtr f = IntPtr.Zero; EnumChildWindows(d, (h, l) => { if (f == IntPtr.Zero && Kind(h) == "Edit" && IsWindowVisible(h) && Kind(GetParent(h)) == "ComboBox") f = h; return true; }, IntPtr.Zero); if (f == IntPtr.Zero) return false; SendMessageW(f, 0x0C, IntPtr.Zero, path); return true; }
     public static void Go(IntPtr d) { PostMessageW(d, 0x111, (IntPtr)1, IntPtr.Zero); } }'
 $A = [System.Windows.Automation.AutomationElement]; $T = [System.Windows.Automation.ControlType]; $all = [System.Windows.Automation.Condition]::TrueCondition; $below = [System.Windows.Automation.TreeScope]::Descendants
