@@ -27,8 +27,9 @@ done
 "$here/lib.sh" "$w/lib" "$kind"; lib=$w/lib
 own() { sed -n "s/^pub const $1: str = \"\(.*\)\"$/\1/p" "$lib/ws/app/core/own_name.blood"; }
 name=$(own NAME) id=$(own PHONE_ID); [ -n "$id" ] || id=$(own ID)
-shared=$(own SHARED) team=243DQ8379V
-case "$id" in org.vulti.blood|org.vulti.blood.*) ;; *) die "the id $id is not the experiment's" ;; esac
+vb_root=$root; . "$root/release/lib.sh"
+shared=$(own SHARED) team=$(own TEAM)
+vb_release || case "$id" in org.vulti.blood|org.vulti.blood.*) ;; *) die "the id $id is not the experiment's" ;; esac
 cc() { xcrun -sdk $sdk clang -target $target -std=c23 -fobjc-arc -fapplication-extension -Oz -Wall -Wextra -Wno-unused-parameter "$@"; }
 head='<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -36,7 +37,7 @@ head='<?xml version="1.0" encoding="UTF-8"?>
 common() { # program, id, kind of bundle
     echo "$head"
     echo "<key>CFBundleIdentifier</key><string>$2</string><key>CFBundleName</key><string>$1</string><key>CFBundleExecutable</key><string>$1</string><key>CFBundlePackageType</key><string>$3</string>"
-    echo "<key>CFBundleInfoDictionaryVersion</key><string>6.0</string><key>CFBundleShortVersionString</key><string>26.6</string><key>CFBundleVersion</key><string>1</string>"
+    echo "<key>CFBundleInfoDictionaryVersion</key><string>6.0</string><key>CFBundleShortVersionString</key><string>$VB_VERSION</string><key>CFBundleVersion</key><string>$VB_BUILD</string>"
     echo "<key>CFBundleSupportedPlatforms</key><array><string>$platform</string></array><key>MinimumOSVersion</key><string>17.4</string><key>UIDeviceFamily</key><array><integer>1</integer></array>"
 }
 

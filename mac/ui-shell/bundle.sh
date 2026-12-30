@@ -7,14 +7,14 @@
 #     --id ID              org.vulti.blood
 #     --screens            **for the app of blood/ui_app, always**: its own name and id (blood/ui_app/core/own_name.blood); it starts in no other bundle
 #     --driver             with --screens PROGRAM has to be the one that ships (app.sh): one with the tests' driver in it is refused. This takes that one too, for a test
-#     --version V --build N   26.6 and 1
+#     --version V --build N   release/version's
 #     --helper FILE        a program for Contents/MacOS (vulti-mcp, vulti-native-host); may be given again
 #     --words FOLDER       i18n/words, packed into Resources/words.pack (blood/i18n/pack.py), with en.json as it is; --core FILE is taken and not copied: nothing reads it
 #     --extension FOLDER   the browser extension of vultisig/vulti: the copy gets the experiment's own key, name and host
 #     --icon FILE.icns
 #     --library FILE       a library of the bundle's own, for Contents/Frameworks: the app and AutoFill in one (mac/ext/one); again
 #     --plugin X.appex     a finished extension for Contents/PlugIns, signed already with its own entitlements; again
-#     --team TEAM          243DQ8379V: the prefix of the app and keychain groups
+#     --team TEAM          the prefix of the app and keychain groups: own_name.blood's TEAM; in a release build VULTI_TEAM
 #     --sign IDENTITY      a certificate's hash or name; "-" signs for this Mac only (the default)
 #     --profile FILE       a provisioning profile for ID. Only with it does the app get its keychain group and AutoFill
 #     --links              the app claims otpauth: links, as the released app does: **on the owner's word alone**
@@ -29,7 +29,9 @@ set -eu
 timestamp=--timestamp=none
 if [ "${VULTI_SECURE_TIMESTAMP:-0}" = 1 ]; then timestamp=--timestamp; fi
 die() { echo "bundle: $*" >&2; exit 1; }
-name="Vulti Blood"; id=org.vulti.blood; version=26.6; build=1; team=243DQ8379V; sign=-; dosign=1; claim=0; exports=; files=; screens=0; driver=0
+vb_root=$(cd "$(dirname "$0")/../.." && pwd); . "$vb_root/release/lib.sh"
+# The version and build number: release/version. The team: the lab's in a test build; in a release build VULTI_TEAM, and no other.
+name="Vulti Blood"; id=org.vulti.blood; version=$VB_VERSION; build=$VB_BUILD; team=$("$(dirname "$0")/own-name.sh" TEAM); sign=-; dosign=1; claim=0; exports=; files=; screens=0; driver=0
 exe= out= words= core= extension= icon= profile=
 lists=$(mktemp -d); trap 'rm -rf "$lists"' EXIT; : > "$lists/helpers"; : > "$lists/plugins"; : > "$lists/libraries"
 while [ $# -gt 0 ]; do
@@ -62,10 +64,12 @@ X
 fi
 [ -n "$out" ] || die "--out is needed"
 # The experiment's identity only (reports/handoff/mac/APP-IDENTITY.md).
-case "$id" in org.vulti.blood|org.vulti.blood.*) ;; *) die "id $id is not the experiment's" ;; esac
-case "$name" in "Vulti Blood"|"Vulti Blood "*) ;; *) die "the name must begin with Vulti Blood" ;; esac
+# In a release build the names are the environment's, and release/lib.sh has refused a lab's and the released app's.
+vb_release || case "$id" in org.vulti.blood|org.vulti.blood.*) ;; *) die "id $id is not the experiment's" ;; esac
+vb_release || case "$name" in "Vulti Blood"|"Vulti Blood "*) ;; *) die "the name must begin with Vulti Blood" ;; esac
+if vb_release; then [ $screens = 1 ] && [ $driver = 0 ] || die "a release build is of the app of the screens, without the driver"; fi
 case "$name$version$build$team" in *[!A-Za-z0-9.\ ]*) die "a name, version or team has a character that is not allowed" ;; esac
-[ "$team" != 5BP27CHH4Y ] || die "that is the real app's team"
+vb_release || [ "$team" != 5BP27CHH4Y ] || die "that is the real app's team"
 elsewhere() { case "$1/" in /Applications/*|"${HOME:-/nowhere}/Applications/"*) die "not in an Applications folder" ;; esac; }
 elsewhere "$out"; mkdir -p "$out"; out=$(cd "$out" && pwd -P); elsewhere "$out"
 [ $dosign = 0 ] || [ "$(uname -s)" = Darwin ] || die "signing needs a Mac: use --no-sign"
@@ -143,7 +147,7 @@ cat > "$c/Info.plist" <<P
     <key>CFBundleVersion</key><string>$build</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
     <key>LSMinimumSystemVersion</key><string>15.0</string>
-    <key>NSBonjourServices</key><array><string>_vultiblood._tcp</string><string>_vbuitest._tcp</string></array>
+    <key>NSBonjourServices</key><array><string>_vultiblood._tcp</string>$(vb_release || echo "<string>_vbuitest._tcp</string>")</array>
     <key>NSCameraUsageDescription</key><string>Scan a pairing code or take a photo to add to Files.</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSLocalNetworkUsageDescription</key><string>Vulti Blood talks to your phones on this network.</string>

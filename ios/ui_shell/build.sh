@@ -16,11 +16,13 @@ esac
 case "$out" in /Applications*) die "not there" ;; esac
 mkdir -p "$out"; out=$(cd "$out" && pwd); w=$out/work; o=$out/objects-$kind
 mkdir -p "$w" "$o"; "$here/workspace.sh" "$w"; ui=$w/pkg/ui
-# The names, from the workspace's copy of own_name.blood: with reports/handoff/ios/stage-2/4-app-own-name.patch on it the iPhone app has an
-# identifier of its own (PHONE_ID, the owner's org.vulti.blood); without, the Mac's (ID).
+# The names, from the workspace's copy of own_name.blood (in a release build release/names.py has set them from the environment): the iPhone app has an
+# identifier of its own (PHONE_ID). The version and build number: release/version.
+vb_root=$root; . "$root/release/lib.sh"
 own() { sed -n "s/^pub const $1: str = \"\(.*\)\"$/\1/p" "$w/app/core/own_name.blood"; }
 name=$(own NAME) id=$(own PHONE_ID); [ -n "$id" ] || id=$(own ID)
-case "$id" in org.vulti.blood|org.vulti.blood.*) ;; *) die "the id $id is not the experiment's" ;; esac
+vb_release || case "$id" in org.vulti.blood|org.vulti.blood.*) ;; *) die "the id $id is not the experiment's" ;; esac
+if vb_release; then [ "$kind" = device ] || die "a release build is for a phone, not the simulator"; extra="$extra -DVB_RELEASE"; fi
 grep -q "Name = @\"$name\"" "$here/main.m" || die "main.m has another name than own_name.blood"
 app="$out/$name.app"
 if [ "$sdk" = iphoneos ]; then sh "$here/check-device.sh" "$w"; fi
@@ -39,7 +41,7 @@ if [ "$kind" = sim ] && [ -n "${VB_SIM_EXT:-}" ]; then
     test "$id" = org.vulti.blood || die "unexpected simulator identifier"
     cp -R "$VB_SIM_EXT/PlugIns" "$VB_SIM_EXT/Frameworks" "$app/"
     for ext in "$app"/PlugIns/*.appex; do
-        plutil -replace CFBundleVersion -string 41 "$ext/Info.plist"
+        plutil -replace CFBundleVersion -string "$VB_BUILD" "$ext/Info.plist"
         codesign --force --sign - "$ext"
     done
     python3 - "$VB_SIM_EXT/work/VultiAutoFill.entitlements" "$o/sim.plist" <<'PYENT'
@@ -90,8 +92,8 @@ cat > "$app/Info.plist" <<P
 <key>CFBundleExecutable</key><string>vulti-blood</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-<key>CFBundleShortVersionString</key><string>26.6</string>
-<key>CFBundleVersion</key><string>41</string>
+<key>CFBundleShortVersionString</key><string>$VB_VERSION</string>
+<key>CFBundleVersion</key><string>$VB_BUILD</string>
 <key>NSLocalNetworkUsageDescription</key><string>Find other Vulti Blood devices on this Wi-Fi network for pairing and vault sync.</string>
 <key>NSBonjourServices</key><array><string>_vultiblood._tcp</string></array>
 <key>CFBundleSupportedPlatforms</key><array><string>$platform</string></array>

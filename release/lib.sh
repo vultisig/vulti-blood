@@ -35,7 +35,7 @@ vb_release() { [ "$VB_KIND" = release ]; }
 # Names a release build may not carry: the labs' and the released app's.
 vb_lab() { # VALUE: true if it is a lab's or the released app's
     case $1 in
-        *[Ss]creens*|*.lab|*.lab.*|*[Pp]review*|*.probe*|*.test|*.test.*|*ondevice*|*restoremac*|*243DQ8379V*|*5BP27CHH4Y*) return 0 ;;
+        *[Ss]creens*|*.lab|*.lab.*|*[Pp]review*|*.probe*|*.test|*.test.*|*ondevice*|*restoremac*|*243DQ8379V*) return 0 ;;
         org.vulti.app|org.vulti.app.*|org.vulti.mac|org.vulti.mac.*|group.org.vulti.app.*|*.org.vulti.shared|com.vulti.app|com.vulti.host|vulti@vulti.app|vulti|Vulti|org.vulti.desktop*) return 0 ;;
         lpoabbcehnneneflmhfkmfahdhieedgm|cdjidhmjomifpbpcpkfaafcplpjeffge|6[fF]3[bB]1[dD]2[eE]-*) return 0 ;;
     esac

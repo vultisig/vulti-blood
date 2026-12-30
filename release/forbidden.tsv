@@ -37,7 +37,6 @@ all	org.vulti.blood.restoremac	a lab's identifier that allows screenshots	blood/
 all	org.vulti.blood.probe	the probe extension and its page	mac/ui-shell/extensions/build.sh:14
 all	com.vulti.blood.preview	a lab's identifier	android/ui_shell/apk.sh:18
 all	243DQ8379V	a personal team	mac/ui-shell/bundle.sh:32
-all	5BP27CHH4Y	the released app's team (decision 73: separate apps)	mac/ui-shell/bundle.sh:68
 all	an experiment	the lab's word for itself	windows/ui_shell/host_win.blood:167; linux/pkg/build.sh:42
 all	test vault	the lab's word for what it opens	ios/ui_shell/build.sh:88; linux/pkg/build.sh:60
 ios	Lab \xc2\xb7	the lab label on the phone	ios/ui_shell/main.m:359

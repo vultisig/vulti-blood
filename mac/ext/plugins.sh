@@ -21,7 +21,9 @@ done
 [ -n "$out" ] && [ -n "$browser" ] && [ ! -e "$out" ] || { echo "plugins: --browser EXTENSION, and a new folder" >&2; exit 1; }
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 case "$(blood --version)" in "blood 0.0.23 "*) ;; *) echo "plugins: needs blood 0.0.23" >&2; exit 1 ;; esac
-team=243DQ8379V; id=$("$shell/own-name.sh" ID); name=$("$shell/own-name.sh" NAME); group=$team.$("$shell/own-name.sh" SHARED)
+vb_root=$root; . "$root/release/lib.sh"
+timestamp=--timestamp=none; if [ "${VULTI_SECURE_TIMESTAMP:-0}" = 1 ]; then timestamp=--timestamp; fi
+team=$("$shell/own-name.sh" TEAM); id=$("$shell/own-name.sh" ID); name=$("$shell/own-name.sh" NAME); group=$team.$("$shell/own-name.sh" SHARED)
 mkdir -p "$out"; out=$(cd "$out" && pwd); src=$(mktemp -d "$out/src.XXXXXX"); trap 'rm -rf "$src"' EXIT
 
 mkdir "$src/ext" "$src/helpers"; cp -R "$root/blood/ext/safari" "$src/ext/"; cp -R "$root/blood/helpers/relay" "$src/helpers/"
@@ -50,8 +52,8 @@ $plist
     <key>CFBundleLocalizations</key><array><string>en</string><string>de</string><string>es</string><string>fr</string><string>it</string><string>ja</string><string>ko</string><string>nl</string><string>pl</string><string>pt-BR</string><string>zh-Hans</string></array>
     <key>CFBundleName</key><string>$1</string>
     <key>CFBundlePackageType</key><string>XPC!</string>
-    <key>CFBundleShortVersionString</key><string>26.6</string>
-    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleShortVersionString</key><string>$VB_VERSION</string>
+    <key>CFBundleVersion</key><string>$VB_BUILD</string>
     <key>LSMinimumSystemVersion</key><string>15.0</string>
     <key>NSExtension</key><dict><key>NSExtensionPointIdentifier</key><string>$3</string><key>NSExtensionPrincipalClass</key><string>$4</string>$5</dict>
     <key>VultiAppGroup</key><string>$group</string>
@@ -67,7 +69,7 @@ finish() { # program, class, more entitlements
     # The class before its name goes: Apple's NSExtensionMain looks it up by that.
     nm -a "$x/Contents/MacOS/$1" | grep -q "_OBJC_CLASS_\$_$2" || { echo "plugins: $1 has no class $2" >&2; exit 1; }
     strip -x "$x/Contents/MacOS/$1"
-    codesign --force --options runtime --timestamp=none --sign "$sign" --entitlements "$src/$1.entitlements" "$x"
+    codesign --force --options runtime "$timestamp" --sign "$sign" --entitlements "$src/$1.entitlements" "$x"
     codesign --verify --strict "$x"
     if grep -raqE "org\.vulti\.(app|mac|shared)|5BP27CHH4Y|com\.vulti\.host" "$x"; then echo "plugins: a name of the real app is in $1" >&2; exit 1; fi
     echo "made and signed: $x, $(find "$x" -type f -exec stat -f %z {} + | awk '{s+=$1}END{print s}') bytes, its program $(stat -f %z "$x/Contents/MacOS/$1")"
