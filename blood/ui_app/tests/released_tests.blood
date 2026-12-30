@@ -1,0 +1,97 @@
+/// The released apps' store for Android, Windows and Linux, by its own names (core/released.blood). The same on stores that the released desktop app's own code wrote,
+/// with the whole app: checks/upgrade/app.py, `desk`.
+namespace app.released_tests
+
+test "every name of the app is the released app's, no two are one, and the id of a save that waits is letters and digits" {
+    for (name, want) in [("slots/0a", "slots/0a"), ("blobs/77", "blobs/77"), ("no-vault", "no-vault"), ("unopened", "unopened"), ("quick.bin", "quick.bin"), ("quick-memo.bin", "quick-memo.bin"), ("quick-decoy.bin", "quick-decoy.bin"),
+        ("main/vault.bin", "main.vault"), ("main/roster.json", "main.roster"), ("main/main.log", "main.log"), ("main/inbox.log", "inbox.log"), ("main/done.json", "inbox-done.txt"), ("main/activity.bin", "activity.bin"), ("main/activity-peers.json", "activity-peers.json"),
+        ("main/uses.bin", "uses.bin"), ("main/peers.json", "peers.json"), ("main/device.bin", "device.bin"), ("main/inbox", "inbox"), ("main/inbox/A1-B2.bin", "inbox/A1B2"), ("main/inbox/A1-B2.note", "inbox/A1B2.note"), ("main/inbox/A1-B2.meta", "inbox/A1B2.meta"),
+        ("main/member", "member"), ("main/member/membership.json", "member.json"), ("main/member/vault.bin", "member/main.vault"), ("main/member/quick.bin", "member/quick.bin"), ("main/member/package.bin", "member/package.bin"), ("main/member/pending.bin", "member/waiting.bin"),
+        ("main/locked-bots.bin", "locked-bots.bin")] { assert app.released.of(name) == .Some(want.clone()) }
+    for bad in ["", "../x", "homes/0/slots/a", "homes/number", "main/slots", "main/quick.bin", "main.vault", "main.roster", "vault.bin/../main.vault"] { assert app.released.of(bad).is_none() }
+}
+
+/// `body` over a new folder.
+@inline
+fn root(body: |str| -> ()) needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
+    let dir = std.r#test.TempDir.with_prefix("released")?
+    defer dir.close_quiet()
+    body(dir.path())
+}
+fn put(at: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } { std.sys.Fs.make_dir_all(std.path.parent(at) ?? "")?; std.sys.Fs.write(at, std.bytes.of_str(text))? }
+
+test "which home: the root before the move, the one in front after it, none where the storage cannot be told" {
+    provide { std.sys.Host, std.os.Libc } {
+        root() { d =>
+            assert app.released.find(d) == .Some("")
+            put("$d/slots/a", "x")?
+            assert app.released.find(d) == .Some("")
+            // The move, not ended: slots on both sides.
+            put("$d/homes/0/slots/b", "y")?
+            assert app.released.find(d).is_none()
+            put("$d/homes/moved", "")?
+            assert app.released.find(d).is_none()
+            std.os.unlink_quiet("$d/slots/a")
+            assert app.released.find(d) == .Some("homes/0")
+            put("$d/homes/1/slots/c", "z")?
+            assert app.released.find(d) == .Some("homes/0")
+            put("$d/front", "1")?
+            assert app.released.find(d) == .Some("homes/1")
+            // Begun and not saved, and one that is going.
+            put("$d/homes/1/new", "")?
+            assert app.released.find(d) == .Some("homes/0")
+            put("$d/homes/1/main.vault", "v")?
+            assert app.released.find(d) == .Some("homes/1")
+            put("$d/homes/removing", "1 ab")?
+            put("$d/homes/1/removing", "ab")?
+            assert app.released.find(d) == .Some("homes/0")
+        }?
+    }
+}
+
+test "a store in a home: written under the released names, slots with a slot's rights, the list of taken saves as text, and what is the device's at the root" {
+    provide { std.sys.Host, std.os.Libc } {
+        root() { d =>
+            put("$d/homes/0/slots/a", "x")?
+            put("$d/homes/0/inbox/f1e3", "save")?
+            put("$d/homes/0/inbox/f1e3.meta", "m")?
+            put("$d/homes/moved", "")?
+            provide { app.released.Store(d.clone(), "homes/0") } {
+                assert app.device.Disk.names(app.inbox.FOLDER) == ["f1e3.bin", "f1e3.meta"] && app.device.Disk.read("main/inbox/f1e3.bin") == .Some(b"save".to_vec())
+                assert app.device.Disk.checked_read("main/vault.bin") is .Some(.None)
+                assert app.device.Disk.write("main/vault.bin", b"v") && std.sys.Fs.read_text("$d/homes/0/main.vault")? == "v"
+                assert app.device.again("slots/b", b"new") && std.sys.Fs.stat("$d/homes/0/slots/b")?.mode & 0o777 == 0o600
+                let h = "0123456789abcdef0123456789abcdef"
+                put("$d/homes/0/inbox-done.txt", "$h\nnot a hash")?
+                assert app.inbox.done_list() == [h.clone()]
+                app.inbox.done(["ffffffffffffffffffffffffffffffff"])
+                assert std.sys.Fs.read_text("$d/homes/0/inbox-done.txt")? == "$h\nffffffffffffffffffffffffffffffff"
+                assert app.device.Disk.write("main/device-name", b"PC") && std.sys.Fs.read_text("$d/device-name")? == "PC"
+                app.device.Disk.remove("main/inbox/f1e3.bin")
+                assert app.device.Disk.names(app.inbox.FOLDER) == ["f1e3.meta"]
+                // The kept roster has no `device`: one device all the same.
+                put("$d/homes/0/main.roster", "{\"v\":1,\"roster\":{\"1\":\"YQ==\"},\"seq\":0}")?
+                assert app.stored.main_one_device()
+                put("$d/homes/0/main.roster", "{\"v\":1,\"roster\":{\"1\":\"YQ==\",\"2\":\"Yg==\"},\"seq\":0}")?
+                assert !app.stored.main_one_device()
+            }
+            assert !app.places.absent("$d/homes/0/slots/a") && app.places.absent("$d/main")
+        }?
+    }
+}
+
+test "storage that could not be told: it is said, no vault is offered or taken in, and nothing is written" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.places.Shut, app.Inline(b.waiting), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700000) } {
+        let s = app.App.new(app.words.Words.english())
+        defer s.end_app()
+        s.load()
+        assert s.unread && s.error == app.places.UNREAD_SAID && !s.has_main
+        let before = s.screen.clone()
+        let c = ui.Cmds.new<app.Msg>()
+        app.on(mut s, .AskCreate, mut c)
+        app.on(mut s, .Scan, mut c)
+        assert s.screen == before && !app.device.Disk.write("slots/a", [1])
+    }
+}

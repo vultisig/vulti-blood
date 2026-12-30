@@ -164,6 +164,8 @@ pub fn Side.hello(mut s: Side, m: app.link.In, who: [u8]) needs { app.device.Key
     let (session, finish) = let_answer(mut s.ch, s.half, m.bytes("response")?, who)?
     let o = app.link.message("finish")
     o.bytes("finish", finish)
+    o.num("sketch", 1)
+    s.ch.heard(m)
     // The session is this side's before anything can fail.
     let sent: Result<(), app.call.Fault> = try s.ch.send_open(move o)
     s.ch.session = session
@@ -182,6 +184,7 @@ pub fn dial(qr: str, who: [u8]) -> Side needs { app.device.Keys, app.link.Link, 
     let m = app.link.message("hello")
     m.text("sid", s.ch.sid)
     m.bytes("response", response)
+    m.num("sketch", 1)
     s.ch.send_open(move m)?
     s
 }
@@ -189,6 +192,7 @@ pub fn dial(qr: str, who: [u8]) -> Side needs { app.device.Keys, app.link.Link, 
 /// The host's `finish`: the session is open, with the device whose code it was.
 pub fn Side.finish(mut s: Side, m: app.link.In) needs { app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if m.t() != "finish" { fail no("finish") }
+    s.ch.heard(m)
     s.ch.session = complete(s.half, m.bytes("finish")?)?
     let pin = s.ch.peer()?
     if !same(pin, s.pin) { fail no("host identity") }

@@ -106,6 +106,7 @@ pub fn note_seen(s: app.stored.Stored, now: u64) needs { app.device.Disk } {
 /// The files of a main vault that is not it any more (`clearSyncFiles`).
 pub fn clear() needs { app.device.Disk } {
     for f in ["main/help-done.json", ROSTER, LOG, INBOX_LOG, PACKAGE, PACKAGE_OF, NEWS, app.inbox.PEERS, app.relay.FILE, app.relay.TOLD, app.relay.OWN_USES, app.boxes.FILE, app.lockbox.BOX] { app.device.Disk.remove(f) }
+    for f in app.places.LATER { app.device.Disk.remove(f) }
 }
 
 /// A vault that is new here holds nothing yet: said so, the other devices send it what it lacks (`keepEmptyLogCopy`).

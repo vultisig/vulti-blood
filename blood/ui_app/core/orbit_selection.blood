@@ -13,7 +13,8 @@ pub fn Home.plan_switch(h: Home) -> Option<Switch> needs { std.sys.Fs, std.sys.C
 /// The same whether or not something holds it: that the other vault is there at all.
 fn Home.across(h: Home) -> Option<Switch> needs { std.sys.Fs } {
     if h.own.is_empty() || h.group.is_empty() || !h.live() { return .None }
-    let number = match h.suffix { "" | "/homes/0" => "1", "/second-vault" | "/homes/1" => "0", _ => return .None }
+    // The one after it: a second vault may lie beside homes since the released app moved the flat one into its first.
+    let number = match h.other_suffix() { "" | "/homes/0" => "0", "/homes/1" => "1", _ => if clear(h.group) && clear(h.own) { "1" } else { SECOND.clone() } }
     let current = select_home(h.own,h.group)?
     if !same_home(h,current) { return .None }
     let next = choose_home(h.own,h.group,number)?
@@ -31,11 +32,19 @@ pub fn Switch.commit_locked(move change: Switch) -> Option<Home> needs { std.sys
     defer std.sys.Fs.Lock.release(move lock)
     let checked = change.before.plan_switch()?
     if !same_home(checked.after,change.after) { return .None }
-    let value = if checked.after.second() { "1" } else { "0" }
-    try { std.os.save_atomic("$group/$marker",std.bytes.of_str(value))? } catch { _ => return .None }
+    if !point(checked.after) { return .None }
     let now = select_home(change.before.own,group)?
     if !same_home(now,checked.after) { return .None }
     .Some(now)
+}
+
+/// This vault is the one in front from here on. In front of homes, `active-vault` says only whether it is the one beside them.
+fn point(h: Home) -> bool needs { std.sys.Fs, std.os.Libc } {
+    try {
+        if h.suffix.starts_with("/homes/") { std.os.save_atomic("${h.group}/front", std.bytes.of_str(h.suffix[7..].clone()))? }
+        if !h.suffix.starts_with("/homes/") || !absent("${h.group}/$ACTIVE") { std.os.save_atomic("${h.group}/$ACTIVE", std.bytes.of_str(if h.suffix == SECOND { "1" } else { "0" }))? }
+        true
+    } catch { _ => false }
 }
 
 fn Home.second(h: Home) -> bool { h.suffix == SECOND || h.suffix == "/homes/1" }
@@ -180,6 +189,7 @@ pub layer Mounted(routes: std.sync.Shared<std.sync.Mutex<Mount>>): app.device.Di
         let (a, g) = snapshot(routes).roots(name) ?? return
         provide { Two(a, g) } { app.device.Disk.alone(name) { f() } }
     }
+    fn moved() { let h = snapshot(routes); if h.suffix.is_empty() { drop_moved(h.own, h.group) } }
     fn half_made(now: u64) -> Vec<str> {
         let (a, g) = snapshot(routes).roots("slots") ?? return []
         provide { Two(a, g) } { app.device.Disk.half_made(now) }
