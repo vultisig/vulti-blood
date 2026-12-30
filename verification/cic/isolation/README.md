@@ -9,6 +9,8 @@
 - **Does not show:** Isolation of the decoy from the real vault: not indistinguishability, not absence of other writes or reads, not information flow.
 <!-- scope:end -->
 
+**Stale since 484cc674 (30 December).** `Stored.set_main` no longer begins with the guard: it first removes the marker file `unopened` if it is there, for a decoy session as for any other, and then returns for a decoy. The stager, which requires the guard to be the first statement of all seven functions, stops there, as it should. The stored certificate is therefore of the source before that commit. Whether the marker's removal belongs before the guard is a decision about the product, not about this proof; until it is taken, this bundle shows six of the seven guards.
+
 [Staging](stage.py) extracts the first branch of seven operations. It rejects a statement before the guard, changes to the expected early return, or divergence within a guard group.
 
 | Model operation | Protected continuation |
