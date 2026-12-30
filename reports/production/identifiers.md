@@ -34,7 +34,8 @@ team either (a) remove `org.vulti.blood*` from the personal team and register th
 | Windows | MSI upgrade code [`VULTI_WINDOWS_UPGRADE_CODE`] | `6f3b1d2e-…` | none (NSIS only) | a new GUID, made once by the owner, kept for good |
 | Windows | folders, publisher | `%LOCALAPPDATA%\Programs\Vulti`, `%LOCALAPPDATA%\Vulti`, "Vulti" | `…\Vulti Blood Screens`, "The Vulti contributors" | `…\<name>`; publisher = the certificate's subject |
 | Windows | CNG key names | (none: software) | "Vulti Blood device key v1", "… identity key v1" | as today |
-| Linux | package, `/opt` folder, program, desktop file, icon, units [`VULTI_LINUX_NAME`] | `vulti`, `/opt/vulti`, `vulti.desktop` | `vulti-blood` everywhere | `vulti-blood` |
+| Linux | package, `/opt` folder, program, units | `vulti`, `/opt/vulti` | `vulti-blood` | `vulti-blood` (constants in the tree; no variable yet) |
+| Linux | desktop id: desktop file, icon, window class | `vulti.desktop` | `vultiblood` on `vulti-wip/linux-2` (was `vulti-blood`) | `vultiblood`, **for the owner to confirm**: `vulti-blood.desktop` sorts before `vulti.desktop` and took the released app's `otpauth:` links |
 | Linux | polkit action; shared folder; keyring attribute | `org.vulti.desktop.verify`; `/var/lib/vulti/shared` | `org.vulti.blood.desktop.verify`; `/var/lib/vulti-blood/shared` | as today |
 | Browsers | native messaging host [`VULTI_HOST_NAME`] | `com.vulti.host` | `com.vulti.blood.screens.host` | `com.vulti.blood.host` |
 | Chrome, Edge | extension id [`VULTI_CHROME_ID`, `VULTI_EDGE_ID`] | two store ids | `giombcne…` from a key whose private half was never kept | **given by each store at the first upload**; the app's host file must then name them, so: upload a draft, read the id, build the app |

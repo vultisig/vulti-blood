@@ -17,8 +17,8 @@ in a plain file, which does not stop a try with a test vault.
 
 | What | The command, and what comes out | Installed and a test vault opened? | Missing |
 |---|---|---|---|
-| Linux .deb, .rpm, amd64 | `sh release/build.sh linux-amd64 OUT` → `OUT/*.deb`, `OUT/*.rpm`. *Built.* | no | an install in a clean Ubuntu and Fedora and a walk with a test vault (the Linux session has the rig; its four package checks are listed, not run) |
-| Linux arm64 | none yet (app and helpers cross-build; no package) | no | the packaging (Linux session); an arm64 machine: **the owner's, or a rented one** |
+| Linux .deb, .rpm, amd64 | `sh release/build.sh linux-amd64 OUT` → `OUT/*.deb`, `OUT/*.rpm`. *Built.* | no | an install in a clean Ubuntu and Fedora and a walk with a test vault: installing in a clean system was refused to the Linux session's sandbox and **waits for the owner's leave**; its four package checks are written, not run |
+| Linux arm64 | on `vulti-wip/linux-2`: `linux/pkg/arm64.sh`, then `ARCH=arm64` builds (`linux/README.md`); not yet behind `release/build.sh linux-arm64` | no | an arm64 machine: **the owner's, or a rented one**; nothing arm64 has been started anywhere |
 | Windows EXE, x64 and arm64 | `sh release/build.sh windows-x64 OUT`, `windows-arm64` → `OUT/*-setup.exe`. *Built.* | no | a run on Windows: the workflow's runners can install and walk (Windows session); TPM and Windows Hello need **a real PC, the owner's** |
 | Windows MSI, x64 and arm64 | the same command makes it beside the EXE, with `VULTI_WINDOWS_UPGRADE_CODE=<a GUID>` (branch `vulti-wip/windows-release`, 6a6fb8bf; the Windows session: same bytes twice, per user, EXE and MSI refuse beside each other) | no | the Windows session's check that installs EXE then MSI on the workflow's runners and makes, locks and opens a test vault: written, not run yet; an update of the MSI could not be shown under Wine |
 | Android APK, arm64 | `sh release/build.sh android OUT` → `OUT/*.apk` (unsigned: sign with a test key, `apksigner sign --ks …`, then `adb install`). *Built* (branch `vulti-wip/release-android-2`) | no | an arm64 phone: **the owner's**; the emulator here is x86-64 |
