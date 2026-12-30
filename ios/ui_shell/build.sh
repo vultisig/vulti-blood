@@ -4,6 +4,8 @@
 #   WORDS             i18n/words of vultisig/vulti at 3f6bfc16; without it the app speaks English
 #   VB_DEBUG=1        not stripped, with every name in it
 #   VB_METALLIB       1: the build fails if the shaders cannot be compiled here. 0: they are left for the app's first start. Unset: compiled where this Mac can.
+#   VB_WATCH_APP      a built watch app (watch/drop-in.sh, then xcodebuild) to put in, as <the iPhone app's id>.watch (watch/embed.py).
+#                     Without VB_WATCH_APP there is none in it, and it still talks with one that a watch has.
 #   sim: signed for this Mac alone, with drive.m in it. device: NOT signed; it cannot be installed like that.
 set -eu
 die() { echo "build: $*" >&2; exit 1; }
@@ -26,7 +28,7 @@ app="$out/$name.app"
 if [ "$sdk" = iphoneos ]; then sh "$here/check-device.sh" "$w"; fi
 (cd "$w" && blood build app --target "$blood" --emit staticlib --emit-header "$o/BloodApp.h" -o "$o/libapp.a")
 cc() { xcrun -sdk "$sdk" clang -target "$target" "$@"; }
-for f in "$ui/ios/BloodView.m" "$ui/mac/metal_mac.m" "$here/main.m" $more; do
+for f in "$ui/ios/BloodView.m" "$ui/mac/metal_mac.m" "$here/main.m" "$here/WatchSeam.m" $more; do
     cc -std=c23 -fobjc-arc -O2 -Wall -Wextra $extra -I"$o" -I"$ui/ios" -I"$ui/mac" -I"$ui" -c "$f" -o "$o/$(basename "$f" .m).o"
 done
 rm -rf "$app"; mkdir -p "$app"
@@ -57,7 +59,7 @@ objects=$(cd "$o" && ls ./*.o)
 # VB_DEBUG=1 leaves both that and `strip` out, for a build that a debugger and a crash report can read.
 small="-Wl,-x -Wl,-deduplicate -Wl,-no_function_starts"; [ -z "${VB_DEBUG:-}" ] || small=
 (cd "$o" && cc -fobjc-arc -Wl,-dead_strip $small $objects libapp.a $swiftflags -framework UIKit -framework Foundation -framework Metal -framework QuartzCore -framework CoreText -framework CoreGraphics \
-    -framework QuickLook -framework PhotosUI -framework AuthenticationServices -framework PDFKit -framework Vision -framework UserNotifications -framework AVFoundation -framework CoreMedia -framework ImageIO -framework UniformTypeIdentifiers -framework CoreVideo -framework IOSurface -o "$app/vulti-blood")
+    -framework QuickLook -framework PhotosUI -framework AuthenticationServices -framework PDFKit -framework Vision -framework UserNotifications -framework AVFoundation -framework CoreMedia -framework ImageIO -framework UniformTypeIdentifiers -framework CoreVideo -framework IOSurface -framework WatchConnectivity -framework CoreBluetooth -framework NearbyInteraction -o "$app/vulti-blood")
 if [ -n "${WORDS:-}" ]; then
     python3 "$root/blood/i18n/pack.py" "$WORDS" "$app/words.pack"
     if [ -f "$WORDS/en.json" ]; then
@@ -66,6 +68,13 @@ if [ -n "${WORDS:-}" ]; then
     fi
 fi
 cp -R "$here"/voice/*.lproj "$app/"
+# Why it asks for the two radios, in the released app's words (watch/usage.py), after the other usage texts where the store's are there (apple-store/ios).
+for f in "$here"/watch/usage/*.strings; do
+    l=$(basename "$f" .strings); more=$root/apple-store/ios/$l.lproj/InfoPlist.strings; mkdir -p "$app/$l.lproj"
+    { [ ! -f "$more" ] || cat "$more"; cat "$f"; } | sort -u > "$app/$l.lproj/InfoPlist.strings"
+    plutil -lint "$app/$l.lproj/InfoPlist.strings" >/dev/null || die "the usage texts in $l"
+done
+usage() { sed -n "s/^$1 = \"\(.*\)\";$/\1/p" "$here/watch/usage/en.strings"; }
 # The shaders, compiled here and not at the first start after an install, which they made some 0.6 s longer (reports/handoff/ios/opt-2.md). From the same
 # text the host has in it, by the toolkit's script; the host finds the file by that text's hash, and compiles the text itself without it.
 why=
@@ -87,6 +96,8 @@ cat > "$app/Info.plist" <<P
 <key>CFBundleURLTypes</key><array><dict><key>CFBundleTypeRole</key><string>Editor</string><key>CFBundleURLName</key><string>$id.otpauth</string><key>CFBundleURLSchemes</key><array><string>otpauth</string></array></dict></array>
 <key>NSFaceIDUsageDescription</key><string>Confirm your identity to unlock your test vault and approve protected actions.</string>
 <key>NSCameraUsageDescription</key><string>Scan QR codes and take photos to add to Files.</string>
+<key>NSNearbyInteractionUsageDescription</key><string>$(usage NSNearbyInteractionUsageDescription)</string>
+<key>NSBluetoothAlwaysUsageDescription</key><string>$(usage NSBluetoothAlwaysUsageDescription)</string>
 <key>CFBundleExecutable</key><string>vulti-blood</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
@@ -114,5 +125,9 @@ plutil -lint "$app/Info.plist" >/dev/null
 xcrun nm -u "$app/vulti-blood" | grep -E '_(SecCode|SecStaticCode|SecRequirement|IOPM|IOService|IORegister|IODeregister|IOAllow|proc_pid|NSApplication|NSWorkspace)' && die "that is macOS's"
 xcrun nm -u "$app/vulti-blood" | grep -q getdirentries && echo "build: __getdirentries64 is in it (reports/ios/ui-plan.md)"
 [ -n "${VB_DEBUG:-}" ] || xcrun strip "$app/vulti-blood"
+if [ -n "${VB_WATCH_APP:-}" ]; then
+    python3 "$here/watch/embed.py" "$VB_WATCH_APP" "$app" || exit 1
+    [ "$kind" = device ] || for a in "$app"/Watch/*.app; do codesign --force --sign - "$a"; done
+fi
 [ "$kind" = device ] || codesign --force --sign - "$app"
 echo "made: $app ($id)"; ls -l "$app/vulti-blood" | awk -v how="${VB_DEBUG:+not }stripped" '{ print $5 " bytes, " how }'

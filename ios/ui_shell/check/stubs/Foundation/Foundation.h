@@ -52,6 +52,8 @@ __attribute__((objc_root_class))
 @end
 typedef struct { unsigned long state; id __unsafe_unretained *itemsPtr; unsigned long *mutationsPtr; unsigned long extra[5]; } NSFastEnumerationState;
 @protocol NSCopying @end
+@protocol NSCoding @end
+@protocol NSSecureCoding <NSCoding> @end
 typedef NS_ENUM(NSUInteger, NSStringEncoding) { NSUTF8StringEncoding = 4 };
 typedef NS_ENUM(NSInteger, NSComparisonResult) { NSOrderedAscending = -1L, NSOrderedSame, NSOrderedDescending };
 @interface NSString : NSObject <NSCopying>
@@ -85,11 +87,13 @@ typedef NSString *NSAttributedStringKey;
 @property(readonly) NSUInteger length;
 + (instancetype)dataWithBytes:(const void *)b length:(NSUInteger)n;
 @end
+@interface NSData (Empty) + (instancetype)data; @end
 @interface NSMutableData : NSData
+- (void)appendData:(NSData *)d;
 @property(readonly) void *mutableBytes;
 @end
 @interface NSNumber : NSObject <NSCopying>
-@property(readonly) double doubleValue;
+@property(readonly) double doubleValue; @property(readonly) int intValue;
 + (NSNumber *)numberWithUnsignedLongLong:(unsigned long long)v; + (NSNumber *)numberWithUnsignedLong:(unsigned long)v; + (NSNumber *)numberWithBool:(BOOL)v; + (NSNumber *)numberWithInt:(int)v;
 @end
 @interface NSArray<__covariant T> : NSObject <NSCopying>
@@ -103,6 +107,8 @@ typedef NSString *NSAttributedStringKey;
 @interface NSMutableArray<T> : NSArray<T>
 + (instancetype)arrayWithCapacity:(NSUInteger)n;
 - (void)addObject:(T)o;
+- (void)removeObjectAtIndex:(NSUInteger)i;
+- (void)removeAllObjects;
 @end
 @interface NSDictionary<__covariant K, __covariant V> : NSObject <NSCopying>
 - (V)objectForKeyedSubscript:(K)k;
@@ -149,4 +155,8 @@ typedef uint64_t dispatch_time_t;
 #define DISPATCH_TIME_NOW 0ull
 #define NSEC_PER_SEC 1000000000ull
 dispatch_time_t dispatch_time(dispatch_time_t t, int64_t d);
+void dispatch_async(dispatch_queue_t q, void (^b)(void));
 void dispatch_after(dispatch_time_t t, dispatch_queue_t q, void (^b)(void));
+@interface NSError : NSObject @property(readonly) NSInteger code; @end
+@interface NSKeyedArchiver : NSObject + (NSData *)archivedDataWithRootObject:(id)o requiringSecureCoding:(BOOL)y error:(NSError **)e; @end
+@interface NSKeyedUnarchiver : NSObject + (id)unarchivedObjectOfClass:(Class)c fromData:(NSData *)d error:(NSError **)e; @end

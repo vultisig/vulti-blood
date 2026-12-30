@@ -1,6 +1,7 @@
 // The iPhone app's frame: one scene, one BloodView, what covers it in the app switcher, and what wakes it. Everything a person sees is
 // Blood's (entry.blood). EXPERIMENT, for test vaults alone.
 #import "BloodView.h"
+#import "WatchSeam.h"
 #import <AuthenticationServices/AuthenticationServices.h>
 #import "../../mac/ui-shell/keys/TestGroup.h"
 #import "BloodApp.h"
@@ -10,7 +11,7 @@ void ui_metal_begin_early(void);     // pkg/ui/mac/ui_abi.h
 void vb_drive(BloodView *view);     // drive.m: works the app by a script, in the simulator's builds alone
 #endif
 
-// entry.blood's numbers for BloodView.post.
+// entry.blood's numbers for BloodView.post; the watch's, from 20, are WatchSeam.m's.
 enum { Dark = 1, Light = 2, Foreground = 5, CameraLeft = 6, CameraRight = 7, SetupLink = 8, PinchBegin = 9, PinchMove = 10, PinchEnd = 11, Transparency = 12, FindList = 13, PhotoLeft = 14, PhotoRight = 15 };
 
 static NSString *const Name = @"Vulti Blood Screens";     // blood/ui_app/core/own_name.blood; build.sh refuses another
@@ -403,9 +404,9 @@ static NSString *VBReadyFolder(NSString *home) {
     UIPinchGestureRecognizer *pinch = [[UIPinchGestureRecognizer alloc] initWithTarget:self action:@selector(pinch:)];
     pinch.delegate = self;
     [view addGestureRecognizer:pinch];
-    view.failed = ^(NSString *why) { NSLog(@"Vulti Blood: %@", why); };
+    view.failed = ^(NSString *why) { NSLog(@"Vulti Blood: %@", why); vb_watch_end(); };
     __weak Page *page = self;
-    view.opened = ^(uint64_t handle) { [page listen:vulti_ios_bell(handle)]; dispatch_async(dispatch_get_main_queue(), ^{ [page deliverSetup]; }); };
+    view.opened = ^(uint64_t handle) { [page listen:vulti_ios_bell(handle)]; dispatch_async(dispatch_get_main_queue(), ^{ [page deliverSetup]; if (page.blood) vb_watch_begin(page.blood); }); };
     [self registerForTraitChanges:@[ UITraitUserInterfaceStyle.class ] withHandler:^(id<UITraitEnvironment> now, UITraitCollection *was) {
         (void)was;
         [page.blood post:now.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark ? Dark : Light bytes:nil];

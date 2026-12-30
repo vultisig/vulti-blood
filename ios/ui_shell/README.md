@@ -8,6 +8,7 @@ EXPERIMENT, for test vaults alone: nothing ships, no cryptographer has read any 
 | `main.m` | the scene, the cover in the app switcher, what wakes the app |
 | `workspace.sh`, `package.blood` | `blood/ui_app`'s workspace, made one iOS library. The toolkit is branch `vulti/ui-ios` of `vultisig/blood` at `PIN` |
 | `build.sh` | the app without an Xcode project: the simulator's, or an unsigned one for a phone |
+| `watch_host.blood`, `WatchSeam.m`, `watch/` | the phone's side of its Apple Watch over `blood/watch_phone`: the link, the two radios, the watch app in the iPhone app. `reports/ios/watch-phone.md` |
 | `run.sh`, `drive.m`, `scripts/` | works it in a simulator by a script, with pictures |
 | `phone_walk.blood`, `entry_tests.blood` | the same scripts on any computer, without a screen |
 | `check/` | reads the Objective-C on a computer without Xcode, against headers that are NOT Apple's |

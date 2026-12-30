@@ -194,3 +194,4 @@ typedef NS_ENUM(NSInteger, UISceneActivationState) { UISceneActivationStateForeg
 @end
 @protocol UIWindowSceneDelegate <UISceneDelegate> @optional @property(nonatomic, strong) UIWindow *window; @end
 int UIApplicationMain(int c, char **v, NSString *p, NSString *d);
+@interface UIDevice : NSObject @property(class, readonly) UIDevice *currentDevice; @property(readonly) NSString *name; @end
