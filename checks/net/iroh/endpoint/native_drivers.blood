@@ -36,6 +36,69 @@ priv fn driver_request(round: u64, index: u64) -> str {
     if round == 1 { if index == 0 { "A" } else { "C" } } else { if index == 0 { "E" } else { "G" } }
 }
 
+/// The app responder owns no socket or endpoint. It shares the table
+/// only for individual Link calls, never across a wait or a join.
+priv linear struct Responder {
+    incoming: std.sync.Shared<std.sync.Mutex<GuestSync>>
+    previous: str
+    round: u64
+    index: u64
+    until: u64
+}
+
+priv fn release_incoming(move incoming: std.sync.Shared<std.sync.Mutex<GuestSync>>) needs { std.sys.Clock } {
+    incoming.release_mutex_with { move a => { let GuestSync { table, .. } = move a; table.close() } }
+}
+
+priv fn answer(move job: Responder) -> Option<str> needs { std.sys.Clock } {
+    let Responder { incoming, previous, round, index, until } = move job
+    defer release_incoming(move incoming)
+    let request = driver_request(round, index)
+    let response = if round == 1 { if index == 0 { "B" } else { "D" } } else { if index == 0 { "F" } else { "H" } }
+    provide { GuestRequests(incoming) } {
+        let .Some((sid, host, device)) = app.link.Link.met() else { return .None }
+        if !host || device != 0 || sid == previous || app.link.Link.met().is_some() { return .None }
+        if !previous.is_empty() {
+            if app.link.Link.way(previous) != "" || app.link.Link.next(previous, true, 0).is_some() { return .None }
+            if app.link.Link.send(previous, true, 0, [0u8]) { return .None }
+        }
+        app.link.Link.keep([(sid.clone(), true)])
+        if app.link.Link.way(sid) != "direct" { return .None }
+        while std.sys.Clock.now() < until {
+            if native_message(sid, true, request) is .Some(valid) {
+                if !valid || (index != 2 && !send_open_error(true, response, sid)) { return .None }
+                return .Some(sid)
+            }
+            if app.link.Link.over(sid) { return .None }
+            std.sys.Clock.sleep(std.time.nanos(100_000))
+        }
+    }
+    .None
+}
+
+priv fn drive_responder(move job: Responder, mut rx: bquic.iroh_server.Server, mut endpoint: Endpoint) -> Option<str> needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Threads } {
+    let task = match move std.sys.Thread.spawn(move job, std.sys.Thread.Options { name: .Some("iroh-app") }, { move arg => answer(move arg) }) {
+        .Ok(t) => move t,
+        .Err(error) => {
+            let std.sys.Thread.SpawnError { arg, .. } = move error
+            let Responder { incoming, .. } = move arg
+            release_incoming(move incoming)
+            return .None
+        },
+    }
+    let failed = false
+    while !task.is_finished() {
+        let turn = rx.step(mut endpoint, 5_000_000) catch { _ => { failed = true; break } }
+        if turn is .Io { result, output, .. } {
+            if result.socket_error || result.fault.is_some() || output == .Some(.Finished) { failed = true; break }
+        } else if turn is .Event { event, .. } {
+            if event is .Closed { .. } | .Opened { .. } { failed = true; break }
+        } else { failed = true; break }
+    }
+    let result = std.sys.Thread.join(move task)
+    if failed { .None } else { result }
+}
+
 priv fn one_host_stream(incoming: std.sync.Shared<std.sync.Mutex<GuestSync>>, mut previous: str, round: u64, index: u64, mut connected: Option<ConnId>, mut rx: bquic.iroh_server.Server, mut endpoint: Endpoint, remote: std.sys.SocketAddr, registry: u64, handle: u64) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Threads, iroh_node.Worker } fails { std.sys.IoError } {
     let until = std.sys.Clock.now().saturating_add(5_000_000_000)
     let opened = false
@@ -60,41 +123,23 @@ priv fn one_host_stream(incoming: std.sync.Shared<std.sync.Mutex<GuestSync>>, mu
     if !opened { return false }
     let conn = iroh_node.app_accept(registry, handle, 1)
     if !incoming.with_mutex({ mut a => a.table.admit(conn, true, 0) }) { return false }
-    let request = driver_request(round, index)
-    let response = if round == 1 { if index == 0 { "B" } else { "D" } } else { if index == 0 { "F" } else { "H" } }
+    let job = Responder { incoming: incoming.share(), previous: previous.clone(), round, index, until }
+    let .Some(sid) = drive_responder(move job, mut rx, mut endpoint) else { return false }
     provide { GuestRequests(incoming) } {
-        let .Some((sid, host, device)) = app.link.Link.met() else { return false }
-        if !host || device != 0 || sid == previous || app.link.Link.met().is_some() { return false }
-        if !previous.is_empty() {
-            if app.link.Link.way(previous) != "" || app.link.Link.next(previous, true, 0).is_some() { return false }
-            if app.link.Link.send(previous, true, 0, [0u8]) { return false }
-        }
-        app.link.Link.keep([(sid.clone(), true)])
-        if app.link.Link.way(sid) != "direct" { return false }
-        while std.sys.Clock.now() < until {
-            let turn = rx.step(mut endpoint, 5_000_000)?
-            if turn is .Io { result, output, .. } {
-                if result.socket_error || result.fault.is_some() || output == .Some(.Finished) { return false }
-            } else if turn is .Event { event, .. } {
-                if event is .Closed { .. } | .Opened { .. } { return false }
-            } else { return false }
-            let .Some(valid) = native_message(sid, true, request) else { continue }
-            if !valid || (index != 2 && !send_open_error(true, response, sid)) { return false }
-            app.link.Link.done(sid, .None)
-            app.link.Link.keep([])
-            if app.link.Link.way(sid) != "" || app.link.Link.send(sid, true, 1, [0u8]) { return false }
-            let .Some(out) = incoming.with_mutex({ mut a => a.table.depart() }) else { return false }
-            let matched = out.reported && out.again.is_none() && out.device == 0 && out.registry == registry && out.conn == conn
-            let side = bquic.iroh_server.take_departing_session(move out)
-            defer { let _ = side.close() }
-            if !matched { return false }
-            previous = sid.clone()
-            // Stop before the driver can send an answer or FIN on stream 8.
-            if index == 2 { return true }
-            return finish_host(mut side, sid, mut rx, mut endpoint, until)?
-        }
+        if app.link.Link.met().is_some() || app.link.Link.way(sid) != "direct" { return false }
+        app.link.Link.done(sid, .None)
+        app.link.Link.keep([])
+        if app.link.Link.way(sid) != "" || app.link.Link.send(sid, true, 1, [0u8]) { return false }
+        let .Some(out) = incoming.with_mutex({ mut a => a.table.depart() }) else { return false }
+        let matched = out.reported && out.again.is_none() && out.device == 0 && out.registry == registry && out.conn == conn
+        let side = bquic.iroh_server.take_departing_session(move out)
+        defer { let _ = side.close() }
+        if !matched { return false }
+        previous = sid.clone()
+        // Stop before the driver can send an answer or FIN on stream 8.
+        if index == 2 { return true }
+        return finish_host(mut side, sid, mut rx, mut endpoint, until)?
     }
-    false
 }
 
 /// App removal already requested FIN. Drain the exact departing
@@ -165,16 +210,23 @@ priv fn native_dial(index: u64, mut tx: bquic.iroh_server.Client, mut c: Connect
 
 priv struct DriverRetry {
     old: str = ""
+    inbox: app.tries.Tries = app.tries.Tries {}
+    resume_at: u64 = 0
     pending: Option<bquic.iroh_server.SyncAttempt> = .None
 }
 
 /// Advance only the app clock. The native QUIC drivers have no synthetic
 /// timers or packet hooks. This fixture marker is never an app event.
-priv fn silent_retry(state: std.sync.Shared<std.sync.Mutex<bquic.iroh_server.SyncGuest>>, sid: str, admitted: u64, first: u64) -> Option<bquic.iroh_server.SyncAttempt> needs { app.link.Link, std.sys.Clock } {
+priv fn silent_retry(state: std.sync.Shared<std.sync.Mutex<bquic.iroh_server.SyncGuest>>, sid: str, admitted: u64, first: u64, mut inbox: app.tries.Tries) -> Option<bquic.iroh_server.SyncAttempt> needs { app.link.Link, std.sys.Clock } {
     state.with_mutex({ mut g => g.tick(admitted + 9999) })
     if app.link.Link.over(sid) || app.link.Link.way(sid) != "direct" { return .None }
     state.with_mutex({ mut g => g.tick(admitted + 10_000) })
     if !app.link.Link.over(sid) || app.link.Link.next(sid, false, 0).is_some() { return .None }
+    // The dial connected. A silent app session is a failed attempt,
+    // not an unanswered dial. Use only a synthetic local device tag.
+    if !inbox.note(1, [1u8], .Failed, admitted + 10_000) { return .None }
+    if inbox.note(1, [1u8], .Failed, admitted + 10_001) { return .None }
+    if inbox.all.len() != 1 || inbox.all[0].at != admitted + 10_000 || inbox.all[0].what != .Failed { return .None }
     app.link.Link.done(sid, .None)
     app.link.Link.keep([])
     let early = first + 59_999
@@ -197,21 +249,24 @@ priv fn guest_driven(round: u64, state: std.sync.Shared<std.sync.Mutex<bquic.iro
     if !c.stats().confirmed { return false }
     provide { Scheduled(state) } {
         if round == 1 { app.link.Link.auto(false, true, 1, false, [(1u8, "loop.invalid")]) }
-        let first = std.sys.Clock.now() / 1_000_000
+        let first = std.num.max(retry.resume_at, std.sys.Clock.now() / 1_000_000)
         let count = if round == 1 { 3u64 } else { 2u64 }
         for index in 0u64..count {
-            let now = if index == 0 { first } else { std.sys.Clock.now() / 1_000_000 + (if index == 2 { 5000u64 } else { 0u64 }) }
+            let now = if index == 0 { first } else { std.num.max(first, std.sys.Clock.now() / 1_000_000) + (if index == 2 { 5000u64 } else { 0u64 }) }
             if index > 0 && state.with_mutex({ mut g => g.poll(now, false).is_some() }) { return false }
             let selected = if round == 2 && index == 0 {
                 std.mem.replace(mut retry.pending, .None)
             } else { state.with_mutex({ mut g => g.poll(now, index > 0) }) }
             let .Some(attempt) = selected else { return false }
             if !state.with_mutex({ mut g => g.current(attempt) }) { return false }
+            if app.link.Link.tried(1) != "trying" || !note_attempt(mut retry.inbox, now) { return false }
+            if retry.inbox.all.len() != 1 || retry.inbox.all[0].at != now || retry.inbox.all[0].what != .Trying { return false }
             let conn = native_dial(index, mut tx, mut c, registry, handle, hub)
             let .Some(id) = iroh_node.app_stream(registry, conn) else { return false }
             let admitted = std.num.max(now, std.sys.Clock.now() / 1_000_000)
             if !state.with_mutex({ mut g => g.admit(attempt, conn, admitted) }) { return false }
             let .Some((sid, host, device)) = app.link.Link.met() else { return false }
+            if app.link.Link.tried(1) != "" { return false }
             if host || device != 1 || sid == retry.old || app.link.Link.met().is_some() { return false }
             if !retry.old.is_empty() && (app.link.Link.way(retry.old) != "" || app.link.Link.send(retry.old, false, 0, [0u8])) { return false }
             let request = driver_request(round, index)
@@ -240,10 +295,11 @@ priv fn guest_driven(round: u64, state: std.sync.Shared<std.sync.Mutex<bquic.iro
                 if index == 2 {
                     if app.link.Link.next(sid, false, 0).is_some() || app.link.Link.over(sid) { return false }
                     if (std.sys.Fs.read("server.silent") ?? []) != [1u8] { continue }
-                    let .Some(next) = silent_retry(state, sid, admitted, first) else { return false }
+                    let .Some(next) = silent_retry(state, sid, admitted, first, mut retry.inbox) else { return false }
                     if next == attempt || id.ready() || iroh_node.app_stream(registry, conn).is_some() { return false }
                     let gone = tx.sweep()
                     if gone.len() != 1 || gone[0].id() != 8 || !tx.sweep().is_empty() { return false }
+                    retry.resume_at = first + 60_000
                     retry.pending = .Some(next)
                     retry.old = sid.clone()
                     std.sys.Fs.write("client.retry", [1u8])?
@@ -260,7 +316,7 @@ priv fn guest_driven(round: u64, state: std.sync.Shared<std.sync.Mutex<bquic.iro
                     closing = true
                 }
             }
-            if !finished { return false }
+            if !finished || !retry.inbox.keep([]) || retry.inbox.keep([]) { return false }
             retry.old = sid.clone()
             if index + 1 < count {
                 while (std.sys.Fs.read("server-$round-$index.retired") ?? []) != [1u8] {
@@ -295,7 +351,7 @@ priv fn run_drivers(client: bool, hub: bquic.iroh_stream.Hub) -> bool needs { st
             table: bquic.iroh_server.SyncSessions.open(hub, registry, 1, 4)
             retries: bquic.iroh_server.SyncRetries.open(registry, 1, false, opened_at)
         })
-        defer { incoming.release_mutex_with { move a => { let GuestSync { table, .. } = move a; table.close() } } }
+        defer release_incoming(move incoming)
         let retry = DriverRetry {}
         if !driver_round(incoming, client, 1, registry, state, mut retry, hub)? { return false }
         if client {

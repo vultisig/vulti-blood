@@ -2340,3 +2340,36 @@ was 2,734 bytes sent and 1,656 received, then 2,648 and 1,588.
 Release recorded 2,707 and 1,619, then 2,707 and 1,620. Each trace
 confirmed equal server totals in reverse, the same two children
 across both generations, localhost only and no reservation traffic.
+
+## App responder handoff and the guest's Inbox
+
+Each native host stream now gets its own app responder thread in
+the test. The socket owner admits the stream and lends the responder
+a shared handle to the session table. The responder uses Link.met,
+checks the previous name, calls Link.keep and reads the open request
+through the original parser. It either queues the open reply or,
+on stream 8 of the first connection, deliberately stays silent.
+It owns no socket, endpoint or route. A bounded wait and an explicit
+join return the app sid to the driver before done, keep and departure.
+The driver holds no table mutex across a socket wait or thread join.
+
+On the guest, the original Inbox Tries.note and keep methods process
+synthetic device 1. Trying comes from Link.tried before admission.
+The test supplies Failed for a connected but silent app session and
+checks that the next scheduled dial replaces it with Trying. Repeated
+notes must preserve the original timestamp. After reconnect, the test
+keeps the advanced app clock so an Inbox event cannot go backwards.
+The completed exchange removes the synthetic attempt exactly once.
+
+The assertion uses the actual Tries storage and methods. The full
+Inbox view stays outside the test. The fixture supplies the failure classification in place
+of running a vault-dependent app flow. Real identities, credentials,
+production activation and the secure-session layer stay outside it.
+
+Patched Linux Blood 0.0.25 passed the native case once in each mode.
+Both traces recorded 15 native host thread starts, consistent with
+five reader, writer and responder groups. Only the client and server
+socket owners performed UDP I/O, all on localhost. The debug client
+sent and received 2,707 and 1,620 bytes, then 2,648 and 1,621.
+Release totals were 2,707 and 1,621, then 2,648 and 1,615. Each
+server's corresponding counters matched exactly.
