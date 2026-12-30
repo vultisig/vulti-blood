@@ -183,7 +183,7 @@ pub fn fz_notetext(d: [u8]) -> i32 {
         let e = edits[i]
         if e.at + e.len > n { return 100 + i.to_i32() }
         let u = e.on(t)
-        if u.len() != n - e.len + e.with.len() || (i < 5 && e.sel + e.sel_len > u.len()) { return 200 + i.to_i32() }
+        if u.len() != n - e.len + e.with.len() || e.sel + e.sel_len > u.len() { return 200 + i.to_i32() }
     }
     let _ = app.note_text.paste_link(d[3..], std.num.min(p, d.len() - 3), std.num.min(p + len, d.len() - 3), "https://a.example")
     1
