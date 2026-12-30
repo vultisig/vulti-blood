@@ -89,6 +89,10 @@ fn without(raw: str, gone: [u8]) -> str {
 /// `unchecked`: there is a new emergency key that nobody has read back. What is known of
 /// a device whose key changed goes. Nothing for a decoy vault.
 pub fn Stored.new_keys(mut s: Stored, share: u64, roster: [(u8, Vec<u8>)], pending: [u8], unchecked: bool) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    s.new_keys_boxed(share, roster, pending, unchecked, [], 0)?
+}
+/// The same with a new picture key for a vault on one device: `boxed` is share 4 sealed under it. The last backup has the old one, and so is none.
+pub fn Stored.new_keys_boxed(mut s: Stored, share: u64, roster: [(u8, Vec<u8>)], pending: [u8], unchecked: bool, boxed: [u8], now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     if s.decoy { app.call.end(share); return }
     let waiting: Vec<u8> = []
     for id in pending { if id != s.device { waiting.push(id) } }
@@ -97,6 +101,7 @@ pub fn Stored.new_keys(mut s: Stored, share: u64, roster: [(u8, Vec<u8>)], pendi
     if share_epoch(share)? <= s.epoch()? { waiting = [] }
     let held = if s.decoy_slot != 0 { load(s.decoy_slot, s.name)? } else { Option<Stored>.None }
     s.change(share, roster, before, waiting)
+    s.boxed_anew(boxed, now)
     s.key_unchecked = if unchecked { .Some(s.epoch()?) } else { .None }
     // The vault first and the decoy after it, not in one round: on a full disk the decoy alone could have the new share, being the smaller file.
     let saved: Result<(), app.call.Fault> = try s.save()
@@ -109,6 +114,7 @@ pub fn Stored.new_keys(mut s: Stored, share: u64, roster: [(u8, Vec<u8>)], pendi
         defer d.end_keeping_slot()
         d.decoy = true
         d.change(copy_share(share)?, roster, before, waiting)
+        d.boxed_anew(boxed, now)
         d.save()?
     }
 }
@@ -121,6 +127,8 @@ fn Stored.change(mut s: Stored, share: u64, roster: [(u8, Vec<u8>)], before: [u8
     s.roster = roster.to_vec()
     s.names.retain { n => !gone.contains(n.0) }
     for k in ["addrs", "tcs", "tcs_at"] { if other_field(s.others, k) is .Some(x) { s.put_other(k, .Some(without(x, gone))) } }
+    // Sealed for the picture of the key before.
+    s.put_other(ALONE, .None)
     s.put_prev(before, waiting)
     s.key_unchecked = .None
     s.spare_unchecked = .None

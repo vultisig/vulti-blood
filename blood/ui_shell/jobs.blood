@@ -82,7 +82,7 @@ pub enum Answer {
     TooLarge { path: str }
     Saved { path: str }
     /// A recovery export whose destination matched the exact bytes written.
-    CheckedSave { picture: bool }
+    CheckedSave { path: str, picture: bool }
     File { path: str, bytes: Vec<u8> }
     Folder { path: str, bookmark: Vec<u8> }
     Text { text: str }
@@ -97,14 +97,14 @@ pub enum Answer {
 }
 
 /// Verify only the two recovery exports, on the file worker. A provider may
-/// allow writing without reading. A plain Saved leaves the manual check in place.
+/// allow writing without reading: a plain Saved. One that was read and is other than what was written is no copy: Failed.
 pub fn recovery_file(name: str) -> bool { name == "Emergency code.png" || name == "Picture.png" }
 pub fn saved(name: str, path: str, bytes: [u8]) -> Answer needs { std.sys.Fs } {
     if !recovery_file(name) || bytes.is_empty() || bytes.len() > 32 * 1024 * 1024 { return .Saved { path: path.clone() } }
     let copy = try { std.sys.Fs.read_regular_bounded(path,bytes.len())? } catch { _ => return .Saved { path: path.clone() } }
     defer copy.zeroize()
-    if !std.bytes.eq(copy.view_of(),bytes) { return .Saved { path: path.clone() } }
-    .CheckedSave { picture: name == "Picture.png" }
+    if !std.bytes.eq(copy.view_of(),bytes) { return .Failed }
+    .CheckedSave { path: path.clone(), picture: name == "Picture.png" }
 }
 
 /// What is asked of a person by macOS itself, besides the panels.

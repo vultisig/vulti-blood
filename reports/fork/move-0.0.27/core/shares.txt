@@ -1,0 +1,96 @@
+harness-shares on the Blood 0.0.27 fork: stored results
+date: 2026-12-30 UTC
+compiler: fork commit 907a23072 (vultisig/blood, branch vulti/all-0.0.27); blood 0.0.27 (#df019716, store vintage #b6a0044a)
+  as the build script printed it: blood: /home/user/w/tc/blood, blood 0.0.27 (#df019716, store vintage #b6a0044a)
+machine: Linux x86-64 (4 cores, 15 GB, shared with another job; no timings kept)
+
+commands (each after '. /home/user/w/env.sh'; CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2 set, which changes no result):
+  sh harness-shares/build-blood.sh      # its sync-copies.sh --check passed
+  (cd harness-shares && cargo test --release --locked -- --nocapture)   # reference: vultisig/vulti at 3f6bfc16; whole, not in run-full.sh's slices
+  (cd blood/shares && blood test && blood test --release)
+
+build: build rc=0
+built libraries (sha256 first 16 hex, bytes, path):
+  e3baa862b8c7b62d 3001656 target/m-shares/blood/libvsh_shares.a
+
+Rust tests, cargo test --release --locked -- --nocapture (cargo rc=0):
+  tests/group.rs: test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/rng.rs: test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/sharing.rs: test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  (4 more binaries with 0 tests: ok)
+counts printed:
+  check-ids: seed 0x5653482d32353600, cases 0..200000
+  comparisons 200000, refused by both 32451, mismatches 0
+  hash-to-scalar-256: seed 0x5653482d32353600, cases 0..100000
+  comparisons 100000, refused by both 0, mismatches 0
+  hash-to-scalar-25519: seed 0x5653482d32353600, cases 0..100000
+  comparisons 100000, refused by both 0, mismatches 0
+  hash-to-scalar-384: seed 0x5653482d32353600, cases 0..100000
+  comparisons 100000, refused by both 0, mismatches 0
+  json-values-25519: seed 0x5653482d32353600, cases 0..100000
+  comparisons 400000, refused by both 134595, mismatches 0
+  json-values-256: seed 0x5653482d32353600, cases 0..100000
+  comparisons 400000, refused by both 118701, mismatches 0
+  lagrange-25519: seed 0x5653482d32353600, cases 0..100000
+  comparisons 168596, refused by both 29855, mismatches 0
+  lagrange-256: seed 0x5653482d32353600, cases 0..100000
+  comparisons 168596, refused by both 29704, mismatches 0
+  lagrange-384: seed 0x5653482d32353600, cases 0..100000
+  comparisons 168596, refused by both 29865, mismatches 0
+  points-25519: seed 0x5653482d32353600, cases 0..100000
+  comparisons 150044, refused by both 77217, mismatches 0
+  points-256: seed 0x5653482d32353600, cases 0..100000
+  comparisons 149822, refused by both 61904, mismatches 0
+  json-values-384: seed 0x5653482d32353600, cases 0..100000
+  comparisons 400000, refused by both 118346, mismatches 0
+  points-384: seed 0x5653482d32353600, cases 0..100000
+  comparisons 149632, refused by both 61755, mismatches 0
+  random-scalar-25519: seed 0x5653482d32353600, cases 0..100000
+  comparisons 100000, refused by both 3207, mismatches 0
+  random-scalar-256: seed 0x5653482d32353600, cases 0..100000
+  comparisons 100000, refused by both 11303, mismatches 0
+  rng: seed 0x5653482d32353600, cases 0..200000
+  comparisons 200000, refused by both 12467, mismatches 0
+  random-scalar-384: seed 0x5653482d32353600, cases 0..100000
+  comparisons 100000, refused by both 11459, mismatches 0
+  dkg-25519: seed 0x5653482d32353600, cases 0..21000
+  comparisons 81545, refused by both 78, mismatches 0
+  dkg-256: seed 0x5653482d32353600, cases 0..21000
+  comparisons 81387, refused by both 41, mismatches 0
+  json-depth: seed 0x5653482d32353600, cases 0..1
+  comparisons 417, refused by both 30, mismatches 0
+  json-25519: seed 0x5653482d32353600, cases 0..100000
+  comparisons 212566, refused by both 73253, mismatches 0
+  json-256: seed 0x5653482d32353600, cases 0..100000
+  comparisons 212562, refused by both 73493, mismatches 0
+  json-384: seed 0x5653482d32353600, cases 0..100000
+  comparisons 212226, refused by both 73352, mismatches 0
+  reshare-25519: seed 0x5653482d32353600, cases 0..50000
+  comparisons 162696, refused by both 28, mismatches 0
+  dkg-384: seed 0x5653482d32353600, cases 0..21000
+  comparisons 81396, refused by both 30, mismatches 0
+  reshare-256: seed 0x5653482d32353600, cases 0..50000
+  comparisons 162858, refused by both 26, mismatches 0
+  tampered-25519: seed 0x5653482d32353600, cases 0..100000
+  comparisons 110186, refused by both 78172, mismatches 0
+  tampered-256: seed 0x5653482d32353600, cases 0..100000
+  comparisons 109849, refused by both 77285, mismatches 0
+  reshare-384: seed 0x5653482d32353600, cases 0..50000
+  comparisons 163123, refused by both 23, mismatches 0
+  tampered-384: seed 0x5653482d32353600, cases 0..100000
+  comparisons 109954, refused by both 77454, mismatches 0
+
+Blood tests (blood/shares):
+  blood test:           ok listed=0 picked=10 executed=10 passed=10 failed=0 skipped=0 refused=0 (btdev rc=0)
+  blood test --release: ok listed=0 picked=10 executed=10 passed=10 failed=0 skipped=0 refused=0 (btrel rc=0)
+
+Sum: seed 0x5653482d32353600, group 13 tests + rng 5 tests + sharing 15 tests = 33 of 33; 4,856,051 comparisons in
+  all (group 2,655,286; rng 500,000; sharing 1,700,765), 0 mismatches.
+0.0.22 (reports/crypto/sharing.md, group.md, rng.md; harness-shares/results/differential-full-linux-x86_64.txt):
+  first seed 4,856,051 comparisons, refused by both 1,186,094, 0 mismatches; Blood tests 10 of 10 dev and release.
+  Here: every test's "comparisons N, refused by both M, mismatches 0" line equals the stored file's (27 lines, 0
+  differ) and the sum is the same 4,856,051. Same.
+  Not run here: the report's second seed.
+  The library's SHA-256 is of this compiler's output and is not expected to equal 0.0.22's.
+
+raw logs: /home/user/w/out/harness/shares/ (not in the repository)

@@ -1,0 +1,48 @@
+harness-ct/check.sh <port> <work>: valgrind with the secrets marked undefined, four builds (default, x86-64, clang, clang-x86-64), against harness-ct/accepted/<port>.txt
+2026-12-30 UTC, Linux x86-64; compiler vulti/all-0.0.27 907a23072, blood 0.0.27 (#df019716, store vintage #b6a0044a); vulti-blood 9c4ad59d
+
+keys: ok: 3 functions, 12 places in four builds, all accepted
+mlkem: ok: 3 functions, 93 places in four builds, all accepted
+mldsa: FAILED
+frost: ok: 2 functions, 8 places in four builds, all accepted
+p256: ok: 7 functions, 72 places in four builds, all accepted
+p384: ok: 8 functions, 76 places in four builds, all accepted
+
+mldsa, every line that differs from the accepted list:
+NOT ACCEPTED: address mldsa.next_entries, default build: 0 places, 8 accepted
+NOT ACCEPTED: address mldsa.next_entries, x86-64 build: 0 places, 8 accepted
+NOT ACCEPTED: address mldsa.next_entries, clang build: 0 places, 8 accepted
+NOT ACCEPTED: address mldsa.next_entries, clang-x86-64 build: 0 places, 8 accepted
+NOT ACCEPTED: address mldsa.sample_uniform4, default build: 8 places, 0 accepted
+NOT ACCEPTED: address mldsa.sample_uniform4, x86-64 build: 8 places, 0 accepted
+NOT ACCEPTED: address mldsa.sample_uniform4, clang build: 8 places, 0 accepted
+NOT ACCEPTED: address mldsa.sample_uniform4, clang-x86-64 build: 8 places, 0 accepted
+NOT ACCEPTED: branch mldsa.next_entries, default build: 0 places, 2 accepted
+NOT ACCEPTED: branch mldsa.next_entries, x86-64 build: 0 places, 5 accepted
+NOT ACCEPTED: branch mldsa.next_entries, clang build: 0 places, 5 accepted
+NOT ACCEPTED: branch mldsa.next_entries, clang-x86-64 build: 0 places, 5 accepted
+NOT ACCEPTED: branch mldsa.pack_hint, default build: 24 places, 0 accepted
+NOT ACCEPTED: branch mldsa.pack_hint, x86-64 build: 12 places, 0 accepted
+NOT ACCEPTED: branch mldsa.pack_hint, clang build: 24 places, 0 accepted
+NOT ACCEPTED: branch mldsa.pack_hint, clang-x86-64 build: 12 places, 0 accepted
+NOT ACCEPTED: branch mldsa.sample_uniform4, default build: 2 places, 0 accepted
+NOT ACCEPTED: branch mldsa.sample_uniform4, x86-64 build: 5 places, 0 accepted
+NOT ACCEPTED: branch mldsa.sample_uniform4, clang build: 5 places, 0 accepted
+NOT ACCEPTED: branch mldsa.sample_uniform4, clang-x86-64 build: 5 places, 0 accepted
+NOT ACCEPTED: branch mldsa.sign_mu, default build: 2 places, 26 accepted
+NOT ACCEPTED: branch mldsa.sign_mu, x86-64 build: 2 places, 14 accepted
+NOT ACCEPTED: branch mldsa.sign_mu, clang build: 2 places, 26 accepted
+NOT ACCEPTED: branch mldsa.sign_mu, clang-x86-64 build: 2 places, 14 accepted
+
+mldsa, places by function in the four builds (as accepted.py counts them):
+address mldsa.eta_block 21 19 19 19
+address mldsa.sample_in_ball 1 1 1 1
+address mldsa.sample_uniform4 8 8 8 8
+branch mldsa.eta_block 10 6 6 6
+branch mldsa.expand_s 14 14 20 20
+branch mldsa.pack_hint 24 12 24 12
+branch mldsa.sample_in_ball 1 1 1 1
+branch mldsa.sample_uniform4 2 5 5 5
+branch mldsa.sign_mu 2 2 2 2
+sum [83, 68, 86, 74]
+accepted (0.0.22) sum: 83 68 86 74

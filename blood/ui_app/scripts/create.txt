@@ -5,25 +5,14 @@ press	Add vault
 wait	nametrue	3
 sleep	0.4
 shot	02-setup
-press	This computer, a picture key
+press	This computer and a picture key
 press	Continue
 sleep	0.4
 type	Vault name	blood test one
 type	Vault name again	blood test one
 shot	03-name
 press	Create vault
-wait	emergencyformtrue	20
-sleep	0.4
-type	Passphrase	test phrase nine lamps
-type	Repeat passphrase	test phrase nine lamps
-shot	04-code
-press	Make code
-wait	emergencykey	20
-sleep	0.4
-savekey	/x/code.png
-shot	05-code
-press	Next
-wait	emergencypicture	10
+wait	emergencypicture	20
 sleep	1.5
 shot	06-gallery
 tree
@@ -32,19 +21,21 @@ waitpicture	30
 sleep	0.4
 savekey	/x/picture.png
 shot	07-picture
-press	Check both
+press	Save to Files
+sleep	1
+press	Save a second copy
+sleep	1
+press	Next
 wait	checkkey	5
 sleep	0.4
 tree
-drop	/x/code.png
-sleep	0.6
-type	Passphrase	test phrase nine lamps
-press	Check
-sleep	1
-state
-shot	08-checkpicture
 drop	/x/picture.png
-wait	seconddevice	20
+wait	keepbackup	60
+state
+shot	08-first-backup
+tree
+press	Save a backup…
+wait	seconddevice	60
 shot	09-second-device
 press	Not now
 wait	unlocked	3

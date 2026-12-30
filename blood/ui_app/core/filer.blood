@@ -48,8 +48,11 @@ pub fn choose(root: str, kind: str, most: u64) -> Chosen needs { std.sys.Fs } {
 }
 
 pub fn save_as(root: str, name: str, bytes: [u8]) -> Saved needs { std.sys.Fs, std.os.Libc } {
-    try { std.sys.Fs.make_dir_all("$root/saved")?; std.os.save_atomic("$root/saved/$name", bytes)? } catch { _ => return .Failed }
-    .File { name: name.clone(), path: "$root/saved/$name" }
+    // A second copy of a key's picture goes to another place, as its page asks.
+    let first = "$root/saved/$name"
+    let at = if name.ends_with(".png") && (std.sys.Fs.exists(first) ?? false) { "$root/saved elsewhere" } else { "$root/saved" }
+    try { std.sys.Fs.make_dir_all(at)?; std.os.save_atomic("$at/$name", bytes)? } catch { _ => return .Failed }
+    .File { name: name.clone(), path: "$at/$name" }
 }
 
 pub fn trash(root: str, path: str) -> bool needs { std.sys.Fs, std.os.Libc } {

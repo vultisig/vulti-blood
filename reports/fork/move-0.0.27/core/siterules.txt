@@ -1,0 +1,53 @@
+harness-siterules on the Blood 0.0.27 fork: stored results
+date: 2026-12-30 UTC
+compiler: fork commit 907a23072 (vultisig/blood, branch vulti/all-0.0.27); blood 0.0.27 (#df019716, store vintage #b6a0044a)
+  as the build script printed it: blood: /home/user/w/tc/blood, blood 0.0.27 (#df019716, store vintage #b6a0044a)
+machine: Linux x86-64 (4 cores, 15 GB, shared with another job; no timings kept)
+
+commands (each after '. /home/user/w/env.sh'; CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2 set, which changes no result):
+  sh harness-siterules/build-blood.sh   # blood/sites/sync.sh --check passed; the package is blood/sites
+  (cd harness-siterules && cargo test --release --locked -- --nocapture)   # reference: vultisig/vulti at 3f6bfc16
+  (cd blood/sites && blood test && blood test --release)
+  (cd harness-siterules && VS_CASES=2000000 cargo test --release --locked --test differential -- --nocapture)   # the report's count of random texts
+
+build: build rc=0
+built libraries (sha256 first 16 hex, bytes, path):
+  e0d8782204930955 947890 target/m-siterules/blood/libvs_sites.a
+
+Rust tests, cargo test --release --locked -- --nocapture (cargo rc=0):
+  tests/differential.rs: test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  tests/wipes.rs: test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  (2 more binaries with 0 tests: ok)
+counts printed:
+  by hand: compared=1386 mismatches=0
+  random: compared=5400000 mismatches=0
+  characters: compared=17565696 mismatches=0
+  clean: pieces of eight bytes on the stack 0, elsewhere 0
+  typed_host: pieces of eight bytes on the stack 0, elsewhere 0
+  lookup: pieces of eight bytes on the stack 0, elsewhere 0
+  to_store: pieces of eight bytes on the stack 0, elsewhere 0
+  query: pieces of eight bytes on the stack 0, elsewhere 0
+  from_text: pieces of eight bytes on the stack 0, elsewhere 0
+
+extra run VS_CASES=2000000:
+  tests/differential.rs: test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+  by hand: compared=1386 mismatches=0
+  characters: compared=17565696 mismatches=0
+  random: compared=36000000 mismatches=0
+
+Blood tests (blood/sites):
+  blood test:           ok listed=0 picked=3 executed=3 passed=3 failed=0 skipped=0 refused=0 (btdev rc=0)
+  blood test --release: ok listed=0 picked=3 executed=3 passed=3 failed=0 skipped=0 refused=0 (btrel rc=0)
+
+Sum: default run (seed 1, 300,000 random texts): by hand 1,386 + random 5,400,000 + characters 17,565,696 =
+  22,967,082 comparisons, 0 mismatches; 3 of 3 tests. With VS_CASES=2000000 as in the report: 1,386 + 36,000,000
+  + 17,565,696 = 53,567,082 comparisons, 0 mismatches.
+  tests/wipes.rs 1 of 1: clean, typed_host, lookup, to_store, query, from_text each "pieces of eight bytes on the
+  stack 0, elsewhere 0".
+0.0.22 (reports/crypto/sites.md, linux-all-modules.md): 2,000,000 random texts of seed 1: 36,000,000 comparisons;
+  characters 17,565,696; by hand 1,386; 53,567,082 in all, 0 mismatches; no piece of eight bytes left after the six
+  calls; Blood tests 3. Here: same in every figure.
+  Not run here: the report's second seed (20261225) and the clang build.
+  The library's SHA-256 is of this compiler's output and is not expected to equal 0.0.22's.
+
+raw logs: /home/user/w/out/harness/siterules/ (not in the repository)

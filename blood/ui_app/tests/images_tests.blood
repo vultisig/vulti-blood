@@ -61,10 +61,10 @@ test "the key's file is made by the system or by ourselves, and its name tells n
         let p = app.device.Pictures.pixels(file) ?? { assert false; return }
         assert p.width == 24 && p.rgba == grey(24).rgba && w.s.picture_error.is_empty()
         // A disk that refuses is told.
-        assert app.device.Disk.write("panel/broken", [])
-        assert w.press("Save to Files") == ""
+        assert w.s.pictures_kept == 1 && app.device.Disk.write("panel/broken", [])
+        assert w.press("Save a second copy") == ""
         w.settle()
-        assert w.s.picture_error == "Not saved" && has(seen(mut w), "AXStaticText Not saved")
+        assert w.s.pictures_kept == 1 && w.s.picture_error == "Not saved" && has(seen(mut w), "AXStaticText Not saved")
         w.s.end_app()
     }
 }
@@ -95,6 +95,14 @@ test "on Android the key goes into the gallery as well, under the released app's
         let at = w.frame("Hiding the key in your picture") ?? { assert false; return }
         assert (at.y + at.h / 2.0 - w.s.h / 2.0).abs() < 60.0
         w.s.hiding = false
+        // The gallery is one place of the two that are asked for, however often; a file is the other.
+        assert w.s.pictures_kept == 1
+        assert w.press("Save image") == ""
+        w.settle()
+        assert w.s.pictures_kept == 1 && w.s.picture_error == "The first copy is there already. Save the second one in another place."
+        assert w.press("Save to Files") == ""
+        w.settle()
+        assert w.s.pictures_kept == 2 && w.s.picture_error.is_empty()
         // A gallery that refuses is told.
         assert app.device.Disk.write("panel/broken", [])
         assert w.press("Save image") == ""
@@ -109,7 +117,7 @@ test "an image without a key on the check: it is read, said, and the check goes 
     defer b.end()
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.filer.Clerk(b.files), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0) } {
         let w = at_picture()?
-        w.s.step = .CheckCode
+        w.s.step = .CheckPicture
         w.s.screen = .CheckKey { code: false }
         app.device.Disk.write("files/cat.png", app.device.png_of(grey(24)) ?? [])
         app.device.Disk.write("panel/image", std.bytes.of_str("cat.png"))
@@ -124,14 +132,22 @@ test "an image without a key on the check: it is read, said, and the check goes 
         assert w.s.screen == (app.Screen.CheckKey { code: false }) && w.s.check_error == "This picture doesn't open a vault"
         // Written, and the last pages.
         app.commit(mut w.s)?
-        assert w.s.screen == .SecondDevice && !w.s.backup_due()
-        w.s.screen = .KeepBackup
+        // The backup's page, for an empty vault too, and no way past it but Lock.
+        assert w.s.screen == .KeepBackup && w.s.came_from == .New && w.s.open.stored.owes_backup()
+        assert has(seen(mut w), "AXButton Lock") && !has(seen(mut w), "AXButton Not now")
+        w.send(.NotNow)
+        w.s.backup_step_done()
+        assert w.s.screen == .KeepBackup
+        // Closed: still owed.
+        app.device.Disk.write("panel/folder", std.bytes.of_str(""))
         app.device.Disk.write("panel/folder", std.bytes.of_str("kept"))
-        assert w.press("Save encrypted backup…") == ""
+        assert w.press("Save a backup…") == ""
         w.settle()
         let saved = 0u64
         for n in app.device.Disk.names("files") { if n.ends_with(".vultibackup") || n.contains("ackup") { saved += 1 } }
-        assert w.s.error.is_empty() && saved == 1 && w.s.screen == .SecondDevice
+        assert w.s.error.is_empty() && saved == 1 && w.s.screen == .SecondDevice && !w.s.open.stored.owes_backup()
+        w.s.open.stored.forget_backup()
+        w.s.came_from = .New
         w.s.screen = .KeepBackup
         assert w.press("Back up automatically…") == ""
         w.settle()

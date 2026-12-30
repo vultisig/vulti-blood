@@ -4,9 +4,9 @@
 **What this is a proof of.**
 
 - **Of:** Flag and code functions written by hand in `stage.py` for both sides. In the predicates group four Rust and four Blood conditions are cut from source with named terms replaced by flags. Eleven files are pinned by SHA-256.
-- **Shows:** Thirteen pairs of projections return equal values. Three pairs differ on a stated combination of flags.
+- **Shows:** Fourteen pairs of projections return equal values. Two pairs differ on a stated combination of flags.
 - **Assumes:** Both sides are given the same flags for load results, equality tests, decoding, selection and the clock. The Swift side is read by hand.
-- **Does not show:** That either program computes those flags the same way, whether the three differing inputs can occur, or anything about what is stored.
+- **Does not show:** That either program computes those flags the same way, whether the two differing inputs can occur, or anything about what is stored.
 <!-- scope:end -->
 
 The reference is Vulti commit `3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8`
@@ -38,7 +38,7 @@ It does not establish that the inputs arise in a native session.
 * **restore** compares EmergencyModel, EmergencyKey and Storage against
   renew.restore, renew.from_backup, Alone.commit and stored.decoy_of.
   Given reconciled contents, `prepare` distinguishes creating and recording
-  a new companion, using a decoded one and aborting. `reuse` concerns the
+  a new companion from using a decoded one. `reuse` concerns the
   initial choice of log during commit. `publish` compares successful
   adoptFirstVault followed by enterUnlocked with setting main at commit.
   Ordinary mirroring uses a different Swift path, loadDecoy or newDecoy.
@@ -58,11 +58,13 @@ It does not establish that the inputs arise in a native session.
   receive deletion markers. The latter assumes set membership corresponds
   to Rust's existence check on wanted non-file, nondeleted IDs.
 
-## Three conditional differences
+## Two conditional differences, and one that is gone
 
-1. When a reconciled companion record exists but its vault bytes do not
-   decode, Swift prepare falls back to creating a companion. Blood propagates
-   the decode error. A missing record and a valid record agree.
+1. Gone since the picture-alone change: when a reconciled companion record
+   exists but its vault bytes do not decode, Swift prepare falls back to
+   creating a companion, and so does Blood now (it stopped with the decode
+   error before). The two `prepare` projections are equal on all inputs and
+   the bundle was regenerated with that statement.
 2. Swift saveSetup starts with an empty companion log. Blood decoy_of can
    reuse a matching companion found at commit. The initial restore gate
    excluded such a slot, so the distinction requires a changed observation
