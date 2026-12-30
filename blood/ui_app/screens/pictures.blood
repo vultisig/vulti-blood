@@ -201,32 +201,53 @@ fn fitted(p: Shown, w: f32, h: f32) -> ui.Size {
 
 fn draw_gallery(s: App, mut v: ui.View<Msg>, at: u64) {
     let all = s.gallery()
-    if at >= all.len() { return }
+    gallery_panel(s, mut v, at, all.len()) { mut v, w, h =>
+        let .Some(f) = s.open.contents.entries[all[at]].file else { gallery_unavailable(s, mut v); return }
+        let name = if f.label.is_empty() { s.t("Photo") } else { f.label.clone() }
+        if s.picture(.Gallery, f.blob) is .Some(p) {
+            if s.words.os.phone() {
+                zoom_image(mut v, gallery_zoom_key(s, at, p.id), fitted(p, w, h), p.id, gallery_zoom(s.items.pictures.zoom, p.id), name)
+            } else {
+                v.image("image", fitted(p, w, h), p.id)
+                v.describe_image(name)
+            }
+        } else if s.items.pictures.none.contains(picture_key(.Gallery, f.blob)) || s.items.pictures.none.contains(picture_key(.Tile, f.blob)) {
+            gallery_unavailable(s, mut v)
+        } else {
+            ui.kit.spinner(mut v, "wait", 24.0, ui.Color.from_rgb(0xFFFFFF, 1.0))
+        }
+    }
+}
+
+fn gallery_unavailable(s: App, mut v: ui.View<Msg>) {
+    let st = v.style(ui.Style { font: app.look.font_at(app.look.BODY, ui.FACE_REGULAR, .Center), color: .Some(ui.Color.from_rgb(0xFFFFFF, 0.6)) })
+    app.look.lines(mut v, "none", s.t("The photo could not be opened"), .Fill, st)
+}
+
+fn gallery_position(s: App, at: u64, count: u64) -> str {
+    if count == 0 { return s.t("Photo") }
+    s.words.with("{0} of {1}", ["${at + 1}", "${count}"])
+}
+
+// A refresh can remove the current slot. Keep the modal and Done
+// available without drawing another photo or binding its arrows.
+@inline
+fn gallery_panel(s: App, mut v: ui.View<Msg>, at: u64, available: u64, body: |mut ui.View<Msg>, f32, f32| -> ()) {
+    let count = if at < available { available } else { 0 }
     let (white, black) = (ui.Color.from_rgb(0xFFFFFF, 1.0), ui.Color.from_rgb(0, 1.0))
     let back = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)), color: .Some(white) })
     // A sheet of 720 by 560 (PhotoViews.swift:488), or as much of a smaller window as leaves an edge.
     let (wide, high) = (std.num.min(s.w - 24.0, 720.0), std.num.min(s.h - 24.0, 560.0))
-    let .Some(f) = s.open.contents.entries[all[at]].file else { return }
     v.col("gallery", ui.Box { style: back, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => v.col("sheet", ui.Box { style: v.style(ui.Style { overlay: true, bg: .Some(black), color: .Some(white) }), w: .Fixed { pt: wide }, h: .Fixed { pt: high } }) { mut v =>
         v.describe_dialog()
-        v.describe_name(s.words.with("{0} of {1}", ["${at + 1}", "${all.len()}"]))
+        v.describe_name(gallery_position(s, at, count))
         v.key(.Escape, ui.Mods {}, .Cancel)
-        v.key(.Left, ui.Mods {}, .Items { msg: .Step { forth: false } })
-        v.key(.Right, ui.Mods {}, .Items { msg: .Step { forth: true } })
-        gallery_frame(s, mut v, wide, high, at, all.len()) { mut v, w, h =>
-            let name = if f.label.is_empty() { s.t("Photo") } else { f.label.clone() }
-            if s.picture(.Gallery, f.blob) is .Some(p) {
-                if s.words.os.phone() {
-                    zoom_image(mut v, gallery_zoom_key(s, at), fitted(p, w, h), p.id, s.items.pictures.zoom, name)
-                } else {
-                    v.image("image", fitted(p, w, h), p.id)
-                    v.describe_image(name)
-                }
-            } else if s.items.pictures.none.contains(picture_key(.Gallery, f.blob)) || s.items.pictures.none.contains(picture_key(.Tile, f.blob)) {
-                app.look.say(mut v, "none", s.t("The photo could not be opened"), app.look.BODY, ui.FACE_REGULAR, white.with_alpha(0.6))
-            } else {
-                ui.kit.spinner(mut v, "wait", 24.0, white)
-            }
+        if count > 0 {
+            v.key(.Left, ui.Mods {}, .Items { msg: .Step { forth: false } })
+            v.key(.Right, ui.Mods {}, .Items { msg: .Step { forth: true } })
+        }
+        gallery_frame(s, mut v, wide, high, if count > 0 { at } else { 0 }, count) { mut v, w, h =>
+            if count == 0 { gallery_unavailable(s, mut v) } else { body(mut v, w, h) }
         }
     } }
 }
@@ -256,16 +277,16 @@ fn gallery_frame(s: App, mut v: ui.View<Msg>, wide: f32, high: f32, at: u64, cou
     let touch = s.detail_touch()
     let top = std.num.max(touch, 44.0)
     let below = touch > 0.0 && count > 1 && high >= wide && high >= 2.0 * top + 64.0
-    let sides = touch == 0.0 || (count > 1 && !below)
+    let sides = (touch == 0.0 && count > 0) || (count > 1 && !below)
     if touch > 0.0 {
-        let number = s.words.with("{0} of {1}", ["${at + 1}", "${count}"])
+        let number = gallery_position(s, at, count)
         let side = if at == 0 { s.t("Front") } else { s.t("Back||of a card") }
         phone_gallery_title(mut v, wide, top, s.t("Done"), if count == 2 { "$side · $number" } else { number.clone() }, number, white)
     } else {
         // PhotoViews.swift:471-482
         v.stack("top", ui.Box { h: .Fixed { pt: 44.0 } }) { mut v =>
             v.row("what", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
-                let n = s.words.with("{0} of {1}", ["${at + 1}", "${count}"])
+                let n = gallery_position(s, at, count)
                 let side = if at == 0 { s.t("Front") } else { s.t("Back||of a card") }
                 app.look.say(mut v, "n", if count == 2 { "$side · $n" } else { n }, 11.0, ui.FACE_TABULAR_MONO, white)
             }
