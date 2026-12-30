@@ -8,7 +8,7 @@
 
 ## Findings, most severe first
 
-1. **The apps ship by 0.0.25; nothing here was tested on it.** `mac/blood-ffi/build.sh:35` takes 0.0.22 and 0.0.23 and refuses 0.0.25 unless `VB_BLOOD` is set, its comment (`:33`) and the README's badge still say 0.0.22, and `verification/` pins 0.0.22. `blood/ui_app/workspace.sh:17` builds by 0.0.25. This session has no access to vultisig/blood, so every figure below is 0.0.22's. Not new in these two days, but it is the largest gap. Someone with the compiler should run the 25 parts, `residue.sh` and `threads.sh` on it.
+1. **The apps ship by 0.0.25; nothing here was tested on it.** `mac/blood-ffi/build.sh:35` takes 0.0.22 and 0.0.23 and refuses 0.0.25 unless `VB_BLOOD` is set, its comment (`:33`) and the README's badge still say 0.0.22, and `verification/` pins 0.0.22. `blood/ui_app/workspace.sh:17` builds by 0.0.25. This session has no access to vultisig/blood, so every figure below is 0.0.22's. Not new in these two days, but it is the largest gap. Someone with the compiler should run the 24 parts, `residue.sh` and `threads.sh` on it.
 2. **Nonce handling was touched** (`blood/pairing/pairing.blood:953`, cd545c3b). `Session.seal` refuses at counter 2^64-1 before it encrypts; the Rust (`pairing.rs:725`) encrypts, then refuses. Before, Blood did as the Rust. Error, counter and later calls are the same, and the ciphertext never left in either.
    It is harmless and arguably better, but it is a change in a frozen port that the owner's rule wants named and allowed. `verification/cic/pair_port/README.md:17` says so openly; the commit's title ("guard pairing exhaustion") reads as if a fault had been mended.
 3. **`siteLabels` is about 9 % slower** (3176bdf2): 0.98 of the Rust's time, was 0.90, three runs each, no overlap; `normalizeHost` and `siteLabels` take 6 to 7 % more instructions. A name is looked for among about five by length, not by one look in an index. A letter opened (a view and `siteLabels` of 634 rows) 0.55, was 0.50. Still under the Rust, and it buys 57 KB. The commit gives the size and not this cost.
@@ -20,7 +20,7 @@
 
 | What | Result |
 |---|---|
-| The library against the Rust, all 25 parts, two seeds, both back ends | **7,120,312 cases, 0 wrong**, 0 traps |
+| The library against the Rust, all 24 parts (the 25th list, `threads`, has no cases), two seeds, both back ends | **7,120,312 cases, 0 wrong**, 0 traps |
 | The new suffix table against the old one: every rule, each with labels before it, letters cut, added and changed, capitals, and 200,000 made-up texts, through `normalizeHost`, `siteOfLogin`, `siteLabels` | **693,298 names, three calls each, the same bytes** |
 | `table.py` over `list.blood`, which did not change | `table.blood` byte for byte |
 | `harness-pairing`, with the counters set near their end (20,000 cases) | 10 tests, all pass |
@@ -70,3 +70,82 @@ The two commits' own figure, 66,048 bytes each off the Mac program, was **not re
 ## Not checked
 
 0.0.23 and 0.0.25; macOS, arm64; the app built from these ports, its size and its tests; `threads.sh`; the other broken copies of `mac/blood-ffi/broken` (584 in all, 5 run here); memory at 10,000 logins; the sync, vault and other harnesses, whose ports did not change.
+
+# Added later the same day
+
+On `vulti-wip/review-core`, compiler 0.0.22, Linux x86-64. Finding 2 is settled by decision 69; the stored results of all above are in `core-0.0.22/`.
+
+## For the cryptographer: the last number of a pairing session
+
+`Session.seal` numbers its messages from 0; the number is the ChaCha20-Poly1305 nonce, and no message is ever sent under 2^64-1.
+
+| | at 2^64-1 |
+|---|---|
+| The Rust (`pairing.rs:672-685`), and Blood again since 1eccce94 | encrypts, then refuses, drops the ciphertext, does not count on |
+| Blood from cd545c3b to 1eccce94 | refuses, then nothing |
+
+The caller sees the same in both: `Malformed`, the counter where it was, the same again on each later call. No ciphertext under that number ever leaves. **The earlier refusal is the safer order:** in the other, each further call encrypts another plaintext under the one nonce, and only the drop of the result keeps the two apart. It needs 2^64 messages in one session. The port does what the Rust does, by the owner's word; to change it, change both.
+
+`blood/pairing/pairing.blood` is byte for byte that of 7ce496e4; `harness-pairing` 10 of 10, counters at their end among them. What stated the other order, for the verification session to reword: `README.md:42`, `verification/README.md:37`, `verification/cic/history` (`README.md:23,37`, `stage.py`), `verification/cic/pair_port` (`README.md:17`, `blood.json`, `projections.blood`), the hashes in `inputs.json`. `exhaustion_tests.blood` passes in both orders.
+
+## Would a test miss a deleted check?
+
+`checks/deleted/run.py` takes out each refusing check of five ports, one condition at a time, and runs the port's harness against the Rust at 5 to 10 % of its counts. 150 deletions.
+
+| | deleted | noticed at first | noticed now |
+|---|--:|--:|--:|
+| ML-DSA | 21 | 17 | 18 |
+| ML-KEM | 22 | 15 | 15 |
+| P-256 | 44 | 33 | 33 |
+| P-384 | 39 | 30 | 30 |
+| FROST | 24 | 14 | 20 |
+
+**The z bound of ML-DSA's verify** (`mldsa.blood:332`), which 402 NIST cases do not miss: our harness does. It compares which check refused, not only that one did.
+
+**Gaps found and closed**, each now with a case that fails without the check:
+
+- ML-DSA, a hint count above omega (`poly.blood:737`). Without the check the port reads past the end of the signature, or **accepts** Wycheproof's tcId 160. It is there in the shipped port. Now: 1,200 such hints, and Wycheproof's 210 cases through both sides.
+- FROST: a signer twice, a share of l or more, a signer without a known verifying share, and three checks of the moved keys.
+
+**Left, and why no test can or need tell** (34):
+
+- Made twice, the other one refuses: lengths in ML-KEM (`:54`, `:83`, `:120`), DER lengths (`ecdsa.blood:232,256`; P-384 `:235,259`), `h2c.blood:49`, FROST `:191` and `:434` (a share not found).
+- Cannot happen: the identity after a multiplication by a scalar that is not 0, the result of a function that wipes and gives 0, FROST's identity commitment, a nonce that gives r = 0, 814 refused attempts at signing. In `verify`, the identity's x reads as 0, which r is not.
+- No caller: an empty digest (P-256, P-384: every caller hashes first; the harness's Rust side refuses it by a line of ours), ML-DSA's `sign_internal` with a wrong length.
+
+## Do the callers stay in the domain of the proofs?
+
+The proofs of `power2round`, `decompose`, `use_hint` and `check_ek` leave out inputs where libcrux may answer otherwise. **No input at a public entry takes them there, and no difference was found.**
+
+| Function | Domain | By the code | By running |
+|---|---|---|---|
+| `power2round` | 0 to q-1 | one caller, on `freeze`'s result | all 8,380,417 residues right |
+| `decompose` | 0 to q-1 | two callers and `use_hint`, each after `caddq` of a transform's result in (-q, q) | the same |
+| `use_hint` | hint 0 or 1 | the only writer of the hint sets 1, or clears | the same, both hints |
+| `check_ek` | all | compares each coefficient with q; libcrux decodes, reduces and encodes again: the same for all 4,096 values | every value at every one of 768 places, 3,148,032 keys, both of libcrux's back ends |
+
+Against the Rust, 0 differences: 100,000 verifications with keys and signatures of any bytes (3,322 accepted, 16,605 malformed hints, 6,340 beyond the z bound, 73,733 mismatches), 20,000 signatures by signing keys of any bytes (s1, s2 outside eta, any t0: the same bytes), ML-KEM as before with 100,000 malformed encapsulation keys, 100,000 damaged ciphertexts and 10,000 random decapsulation keys. `harness-mldsa/guards.sh` runs all of ML-DSA's tests on a copy that stops when one of the three is called outside its domain: 16 of 16 pass; four copies that do leave it are caught.
+
+## Swallowed errors
+
+Eleven calls of PBKDF2 and HKDF had `catch { _ => {} }`: two in `blood/emergency`, one in `xchacha.blood` and its eight copies. The Rust has `expect` for HKDF, and its PBKDF2 has no error. **None can fail:** 32 bytes is within both limits, and the count is 1 to 2^24. Had one failed, the key would have been zeros. All stop now. `mac/blood-ffi/keys_stop.sh` puts a failing call in each place: before, 11 of 11 went on; now 11 of 11 stop. `mac/blood-ffi/parts_c384.blood:8` has the same form for a public point that is always valid; left.
+
+The library with these changes and decision 69 (b5f57927): 24 parts, two seeds, both back ends, **7,120,312 cases, 0 wrong**; `residue.sh` clean; `harness-xchacha` 6 of 6, `harness-emergency` 9 of 9; 6,205,240 bytes, as before. Speed not measured again.
+
+## std.crypto by itself
+
+`checks/std-crypto/run.py`: Wycheproof at one pinned commit, and OpenSSL through Python. ChaCha20-Poly1305, AES-GCM, HMAC, HKDF, PBKDF2, X25519, Ed25519 verification, SHA-1, SHA-2, SHA-3, SHAKE: **10,042 cases, 0 wrong**. Not in it: SipHash, BLAKE2s, X25519 and Ed25519 public keys.
+
+`checks/primitives.sh <folder>` runs it and the nine harnesses and keeps the counts with the compiler's and the sources' commits. To be run again on the compiler that builds the apps.
+
+## The second random source
+
+The ports draw by `getentropy`; file keys and nonces, the ids of imported logins and generated passwords draw by `std.sys.Random` (`mac/blood-ffi/files.blood:60`). Read in std 0.0.22, not in the fork's:
+
+| | `getentropy` (ours) | `std.sys.Random` |
+|---|---|---|
+| Android | bionic's, the kernel's `getrandom`; there since Android 9, we need 12 | the same call, 256 bytes at a time |
+| Windows | `windows/ui_shell/c/posix.c:8`: `ProcessPrng`, as the Rust | `BCryptGenRandom` with the system's preferred generator |
+| macOS, iOS, Linux | the system's | the same call |
+
+Both end at the system's generator, and an error is passed on: no key is made from a buffer that was not filled. On Windows the two calls differ from one another, and the Rust uses only the first: **for the cryptographer to see**. bionic and Windows were not read or run here.

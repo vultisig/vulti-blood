@@ -58,7 +58,7 @@ Each is a port of the named file of `vulti-core`. Code paths are under `blood/`.
 | blind slots, blobs, device sealing | `vaults/`, `blob/`, `share/`, `device/` | All cryptography through the Rust seam | Pinned to older Rust revisions (`11be3688`, `336499a3`) |
 | quick store | `quick/` | ECDH with a hash-to-curve point per name, HKDF, XChaCha over padded JSON | The app library draws all nonces and decoy bytes of a rebuild into one buffer first (`mac/blood-ffi/quick_calls.blood:882-925`); the Rust draws on demand |
 | shares, unlock, cosign | `shares/`, `unlock/`, `cosign/` | Feldman dealings, DKG and reshare over three groups; threshold ECDH with proofs | Key shares stay on the stack after use; the modules assume an authenticated channel that is outside them |
-| emergency keys | `emergency/emergency.blood` | PBKDF2 key, ChaCha20-Poly1305 with a random 12-byte nonce and 16-byte salt | `emergency.blood:178` and `:550` ignore an error from std's PBKDF2 and HKDF, which would leave an all-zero key in use; when those calls can fail could not be established without std's source |
+| emergency keys | `emergency/emergency.blood` | PBKDF2 key, ChaCha20-Poly1305 with a random 12-byte nonce and 16-byte salt | An error from std's PBKDF2 or HKDF was ignored here and in the XChaCha copies, which would have left an all-zero key in use. Since `b5f57927` the port stops there, as the Rust does (`mac/blood-ffi/keys_stop.sh` shows it red before). When those calls can fail is not known without std's source. |
 | pairing | `pairing/pairing.blood` from `pairing.rs` | QR offer, P-384 and ML-KEM-768, both sides sign with ECDSA P-256 and ML-DSA-65; session AEAD with a counter nonce | See section 6 |
 | passkeys | `passkey/passkey.blood` | P-256, RFC 6979, counter always 0 | No WebAuthn vectors |
 | SSH signing root | `sshroot/` | FROST with two parties, tweaked keys | Nonces are a linear type: a reuse does not compile. The 64 random bytes are the caller's. |
@@ -120,6 +120,7 @@ Changes made on 28 to 30 December by another agent, the least reviewed part:
 | `c00ddcc0` | The iroh relay client refuses a second login challenge before signing (`blood/net/iroh/relay/client.blood:163-166`) | Kept. In line with iroh-relay 1.7.0 as read by the author; a test exists (`relay_tests.blood:233`), no recorded run on the older source. On a signing path. |
 | `cd545c3b`, `61852d39`, `c66496ca` | Slot storage: a read failure no longer counts as absent, a failed unlink is reported, a save is refused without the lock, fillers are topped up after an interrupted first save, the disk worker's accounting | No primitive or format. They change when key-share files are written and removed. Three of them have tests shown red before (`verification/red-before.sh`). |
 | `83943d23` | A comment and a test bound for `reduce32` in ML-DSA | No code changed |
+| `b5f57927` | Ten sources (`emergency.blood` and the XChaCha copies): a key derivation that fails now stops the program where it was ignored | In line with the Rust. The proofs that read those files stage the same text as before; their pins were updated, no certificate changed. |
 
 No commit after 28 December touches xchacha, mlkem, p256, p384, frost, seal, seal3, shares, unlock, emergency, totp, keys, sshroot, passkey, cosign, quick, or the network's TLS, QUIC, WireGuard or NaCl code.
 
@@ -149,7 +150,7 @@ Blood has no way to share a file between packages, so each dependent package car
 2. The standard library's symmetric primitives and hashes: nothing here vouches for them.
 3. The constant-time position of section 5: source that the compiler may undo, held in place by `black_box`, checked per build.
 4. The zero-nonce constructions and the single-use of their keys, given where the randomness comes from (section 4).
-5. The differences of section 6, most of all the narrower input domains in ML-DSA and the ignored errors at `emergency.blood:178` and `:550`.
+5. The differences of section 6, most of all the narrower input domains in ML-DSA (`harness-mldsa/guards.sh` and `tests/domain.rs` now test that no public input leaves them; counts in `reports/review-2026-12-30/core.md`).
 6. What evidence you would want rerun on the compiler that builds the app before you read further.
 
 ## Where to read
