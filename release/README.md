@@ -6,6 +6,7 @@ for distribution, notarizes, uploads or publishes: those steps are the owner's, 
 
     sh release/build.sh linux-amd64 /somewhere/new
     sh release/build.sh windows-x64 /somewhere/new        # and windows-arm64
+    sh release/build.sh mac /somewhere/new                # on a Mac
 
 | File | What it is |
 |---|---|
@@ -16,7 +17,8 @@ for distribution, notarizes, uploads or publishes: those steps are the owner's, 
 | `build.sh` | the one command; ends with the check |
 | `check.py`, `forbidden.tsv` | searches what was built, packages inside packages too, for everything of a test or a lab |
 | `names.py` | writes the version and, in a release build, the app's names into a workspace |
-| `linux.sh`, `windows.sh` | a platform's steps, called by `build.sh` |
+| `owner/mac-sign.sh` | the owner's signing step for the Mac: no build and no agent runs it |
+| `linux.sh`, `windows.sh`, `mac.sh` | a platform's steps, called by `build.sh` |
 
 ## The switch
 
@@ -74,7 +76,20 @@ account, UNSIGNED, with the app, its two helpers, the font, the words and the li
 - **Not here**: an MSI (the released app ships one; `wixl` makes one for x64 from the staged folder, not for arm64, and not the same bytes twice);
   signing. Nothing was run on a Windows: the workflow `windows` runs the test build's programs there.
 
+## Mac
+
+`build.sh mac OUT` (`mac.sh`) makes `OUT/<name>.app`, `OUT/…-mac-arm64-local.dmg` and `OUT/sign/`, on a Mac with Xcode, node, and `blood` on the path with
+`BLOOD_SRC` and `BLOOD_STD_STORE`; `VULTI_SRC` may name a clone that has the pinned commit of the released app's repository, and then nothing is fetched.
+
+- **The form**: the app and AutoFill's rules are one library in `Contents/Frameworks` (`mac/ext/one`), so the core is in the bundle once.
+- **Signed for that Mac only, and it does not start so**: the library loads only into a program of the same team. Info.plist is final (the keys' group is in
+  it); the owner's step (`owner/mac-sign.sh OUT IDENTITY NOTARY APP-PROFILE AUTOFILL-PROFILE`) adds two profiles and the signatures of `OUT/sign/ORDER`, no more.
+- **The switch**: `lib.sh`'s `vb_cflags` gives `-DVB_RELEASE` to every clang these scripts start (`Awake.m`, `mac/ext/one/main.c`, `AutoFill.m`, `Safari.m`);
+  the toolkit's C is compiled by Blood, which passes no flag on, so `blood/ui_app/workspace.sh` takes its two test doors out of the copy.
+- **The check** puts the disk image together itself (it mounts nothing), wants every file of the .app in it byte for byte, and searches the rest.
+- **Not pinned**: Xcode, node (it makes the browser files smaller), LLVM's library (`BLOOD_LIBLLVM`). On a Mac the compiler is known by its version alone.
+
 ## Rehearsal
 
 `VB_REHEARSAL=1` lets `build.sh` run with a compiler that is not the pinned one, to try the scripts while main is
-still on an older compiler. The packages are then named `REHEARSAL-…` and are for nobody.
+still on an older compiler. The packages are then named `REHEARSAL-…` and are for nobody. It alone may say the lab's Apple team, which the check then names without counting it.
