@@ -2143,6 +2143,38 @@ NOT recorded yet: the phone is locked and dozing; the Mac session does not unloc
 **Why /Applications/Vulti Blood.app stopped between 16:24 and 16:53: not found** (no line in `log show` for the
 process, its pid or its id; no crash report of today after its install at 13:44).
 
+**115, Brave** (Mac, 30 Dec; `chrome-try.md`): a trial app of its own, "Vulti Blood Try" (`org.vulti.blood.try`, host
+`com.vulti.blood.try.host`, extension id `giombcnemgpojlaibciioemelcgpcjmm`, team 243DQ8379V, no AutoFill or Safari
+inside), built from `vulti-wip/ext-hosts-at-start` `541e879c` plus the six trial names, extension from vulti
+`3f6bfc16`; it lies in `target/try/` of the Mac's checkout. Built first from main `c83b41f7` to compare. Cold about
+2 min 11 s. Tools (119): blood 0.0.23 (#a6b7e1c4); `BLOOD_LIBLLVM` = Homebrew's `llvm@22` `libLLVM-22.dylib` sha256
+`3254f266...3f60f977` (known from the variable only; `DYLD_PRINT_LIBRARIES` did not show it loading); Apple clang
+21.0.0 (clang-2100.4.1.1); ld-27106.1; Xcode 27.2 (27B52); `BLOOD_CC`, `BLOOD_RELEASE_CC` unset.
+- **What the app writes at a start:** main: nothing, with or without a vault. **The branch with NO vault: nothing
+  either: the mend does not cover a first start.** The branch with a locked made-up vault: both extension folders
+  and the host file for Brave AND for Chrome.
+- **Brave 159.1.101.63 reads host files only from Chrome's folder** (`.../Google/Chrome/NativeMessagingHosts`): with
+  the file in Brave's own folder alone the helper was never started. The owner's yes covers Brave's folder: the file
+  was placed there by hand and nothing in Chrome's; the owner is asked about Chrome's folder.
+- The released app's two host files: unchanged in both folders (`com.vulti.host.json` sha256 `7d6f4f1e...291b695e`,
+  `com.vulti.host.dev.json` `41deea85...64721d6f`; SHA-1 equal before and after).
+- **In a Brave with a profile of its own, the signed bundle of main's driver build, vault locked:** two login pages
+  filled and signed in, Shields on and off; a save was offered but the check that it was kept said `"ok":false`;
+  **the one-time code was NOT filled ("Nothing to fill on this page"; cause not found).** On the branch build every
+  fill was refused, "Too many tries. Wait a minute.": the runs had used up the limit on locked lookups.
+- **The site list in Brave** (the tests' own app, main's code): all but agent and sign-up, Shields on 139 of 143 at
+  once, 2 on a rerun, failed s050 s062; Shields off 137, 1, failed s050 s053 s062 s075 s167; locked, Shields on 118
+  of 122, 1, failed s050 s053 s075; locked, Shields off 118, 0, failed s050 s053 s062 s075; agent fill and sign-up
+  13 of 29, Shields on and off, the same 16 failing (mostly `"reports":[]`; not traced).
+- `app.sh` exits 1 on both commits (`NOT THE SAME no_driver.o +[VBAwake vbPairingDisplay:]`; mended on
+  `vulti-wip/release-apple`, not here).
+- Not done: real Touch ID; the shipping app with a vault in it (no made-up vault is left: the shipping app cannot
+  open one made by the driver build). Slip: the agent's first four test Braves ran with the real home folder (their
+  own profile and a mock keychain; the owner's Brave profile was not opened).
+- Left on the Mac: `target/try`, the folder `Vulti Blood Try` in Application Support (extension folders, no vault),
+  the host file in Brave's folder, `/Users/Shared/Vulti Blood Try`, a preferences file and keychain items
+  `org.vulti.blood.try` and `org.vulti.blood.try.shared`; how to take each away is in `chrome-try.md`.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
