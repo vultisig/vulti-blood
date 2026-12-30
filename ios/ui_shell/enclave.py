@@ -80,7 +80,7 @@ for f in [*entry.parent.glob('*_tests.blood'),entry.parent/'phone_walk.blood']:
     f.unlink()
 entry.write_text(s+'''
 fn phone_store() -> ui_shell.keychain.Store {
-    ui_shell.keychain.Store { service: "org.vulti.blood.enclave" }
+    ui_shell.keychain.Store { service: "org.vulti.blood" }
 }
 
 layer PhoneTouch: app.device_keys.Check needs { ui_shell.auth.La, ui_shell.auth.Ends, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime } {

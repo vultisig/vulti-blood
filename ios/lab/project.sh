@@ -3,6 +3,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
+vb_root=$root; . "$root/release/lib.sh"
 out=${1:?pass a new build directory}
 : "${VULTI:?set VULTI to the reference checkout with i18n/words}"
 words=${VULTI_WORDS:-$VULTI/i18n/words}
@@ -11,14 +12,13 @@ command -v xcodegen >/dev/null || { echo "XcodeGen is not on the PATH." >&2; exi
 mkdir "$out"
 out=$(cd "$out" && pwd)
 export VB_ENCLAVE=1 BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
-# The version, the identifier and the team that project.yml asks the environment for: release/version; the lab's names, or in a release build the
-# owner's (VULTI_BUNDLE_ID, VULTI_TEAM), with no default.
-vb_root=$root; . "$root/release/lib.sh"
-VB_APP_ID=$(vb_id VULTI_BUNDLE_ID org.vulti.blood "the app's identifier"); VB_TEAM=$(vb_id VULTI_TEAM 243DQ8379V "the Apple team"); export VB_APP_ID VB_TEAM
 # VULTI_WATCH: a checkout of vultisig/vulti at v26.9 that watch/drop-in.sh has made the Blood watch app's, with the device's library in it. Without it the
 # project has no watch app. VB_WATCH_ARCHS, VB_WATCH_FLOOR: what that library has; arm64_32 as well needs "arm64 arm64_32" and 10.0.
 VB_WATCH=NO; [ -z "${VULTI_WATCH:-}" ] || VB_WATCH=YES
 : "${VB_WATCH_ARCHS:=arm64}" "${VB_WATCH_FLOOR:=26.0}"; export VB_WATCH VB_WATCH_ARCHS VB_WATCH_FLOOR
+# The watch app's id and team follow the iPhone app's, as project.yml has them.
+of_app() { sed -n "s/^        $1: *//p" "$here/project.yml" | head -1; }
+: "${VB_APP_ID:=$(of_app PRODUCT_BUNDLE_IDENTIFIER)}" "${VB_TEAM:=$(of_app DEVELOPMENT_TEAM)}"; export VB_APP_ID VB_TEAM
 if [ "$VB_WATCH" = YES ]; then
     VULTI_WATCH=$(cd "$VULTI_WATCH" && pwd)
     for f in apple/Watch/VultiWatchApp.swift bindings/blood/vulti_ffi.swift bindings/blood/words/en.json bindings/blood/VultiBloodWatch.xcframework/Info.plist; do
@@ -49,4 +49,5 @@ cp "$words/en.json" "$out/xcode/words/"
 for f in "$root"/ios/ui_shell/watch/usage/*.strings; do
     l=$out/xcode/usage/$(basename "$f" .strings).lproj; mkdir -p "$l"; cp "$f" "$l/InfoPlist.strings"
 done
+[ -n "${VB_PROJECT_ONLY:-}" ] || python3 "$here/check-package.py" "$out"
 (cd "$out/xcode" && xcodegen generate)

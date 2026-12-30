@@ -5,12 +5,17 @@ registered. The Blood apps take nothing from the released app. Every name below 
 register**; the right column is a proposal. A release build takes each from the environment (variable in
 brackets) and stops when one is missing, is a lab's, or is the released app's (`release/lib.sh`).
 
-## One question first
+## Decided (decision 82, 2026-12-30)
 
-The tree's names are `org.vulti.blood…`, registered so far under the personal team `243DQ8379V` (profiles for
-`.autofill` and `.share` exist there). An Apple bundle id belongs to one team. For a store release under another
-team either (a) remove `org.vulti.blood*` from the personal team and register them under the release team, or
-(b) take new ones, e.g. `org.vulti.blood.app…`. The proposals below assume (a).
+The owner: "tell them org.vulti.blood is their's, they own it". **`org.vulti.blood` is the Blood apps' identifier on
+Mac, iPhone and Android.** What follows from it, in the rows below: the extensions `org.vulti.blood.autofill`,
+`.share`, `.safari`, the watch `.watch`; the groups `group.org.vulti.blood.shared` (iPhone, watch) and
+`<team>.org.vulti.blood.shared` (Mac, keychain); Android's application id `org.vulti.blood`, the Wear app's the same.
+The lab's other names go: "Vulti Blood Screens", `org.vulti.blood.screens`, `com.vulti.blood.preview`, `.lab`.
+An Apple bundle id belongs to one team: the release team must be the one that holds `org.vulti.blood`, or it is
+moved there first. **Still proposals, the coordinator's to confirm:** the name people see ("Vulti Blood"), the
+browsers' host `com.vulti.blood.host`, Windows' id `org.vulti.blood` and a new upgrade code, Linux's `vulti-blood`
+and desktop id `vultiblood`, the Firefox id `vulti-blood@vulti.app`.
 
 ## What a separate app needs
 

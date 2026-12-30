@@ -6,12 +6,12 @@
 	<true/>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.$(VB_APP_ID).shared</string>
+		<string>group.org.vulti.blood.shared</string>
 	</array>
 	<key>keychain-access-groups</key>
 	<array>
-		<string>$(DEVELOPMENT_TEAM).$(VB_APP_ID)</string>
-		<string>$(DEVELOPMENT_TEAM).$(VB_APP_ID).shared</string>
+		<string>243DQ8379V.org.vulti.blood</string>
+		<string>243DQ8379V.org.vulti.blood.shared</string>
 	</array>
 </dict>
 </plist>

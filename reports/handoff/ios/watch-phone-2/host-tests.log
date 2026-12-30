@@ -1,0 +1,5 @@
+gathered 168 files, 239 copies left out
+331 functions of the core, called as Blood; 172 wait for an object in use
+122 sorts by tidy.by
+ok listed=0 picked=4 executed=4 passed=4 failed=0 skipped=0 refused=0
+nice -n 15 ios/ui_shell/check/watch.sh $S/vws25 $S/vwt25  23.12s user 2.30s system 357% cpu 7.114 total

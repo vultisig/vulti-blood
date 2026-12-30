@@ -1156,6 +1156,43 @@ login page of a test site click the button (not Command-Shift-L if the released 
 it). Report: does the app ask for Touch ID and fill; "app isn't reachable" (then quit and open the app, restart
 Brave, say whether that cured it); the lines of `chrome-try.md` as in 115. Test vault only.
 
+**120. `org.vulti.blood` is yours (2026-12-30; decision 82; the owner: "tell them org.vulti.blood is their's, they
+own it").** Build, development-sign, install and replace under `org.vulti.blood` on the owner's Mac, iPhone and
+Android phone without asking each time. Test vaults only. Set the build's version above the one it replaces (the
+iPhone has 26.45 (4420)) rather than removing the app; before any app data is deleted, write what was there into
+your report. Never the released app's identifier or files. No upload, notarization or publication.
+
+**121. The shared library the same twice (2026-12-30; from the release session, after your 112).** Low priority,
+after 115, 117, 118. Apple's ld writes a random LC_UUID and, in a dylib, times and paths. Try in this order and
+compare `shasum` of two builds from two folders: (i) `ZERO_AR_DATE=1` in the environment of every link and
+`ar`/`libtool` call; (ii) `-Wl,-reproducible` on the link line (the new linker of Xcode 15+); (iii)
+`-Wl,-oso_prefix,<build folder>/` and `-fdebug-prefix-map=<build folder>=.` so no folder name is in the file; (iv)
+`-Wl,-install_name,@rpath/<name>` fixed, and `-Wl,-current_version` / `-compatibility_version` from
+`release/version`; then `otool -l` of both and `cmp -l | head` to see which load command still differs.
+Assets.car: `actool` is not deterministic: compile the icon once, keep the .car's SHA-256 in the report, and compare
+the two builds' .car by `assetutil --info` instead of bytes. Do not land release-apple yourself: the release session
+has merged it as `vulti-wip/release-all` and tightened VB_REHEARSAL (it stops together with REPLACES_RELEASED or
+VULTI_REVIEWED); work on from that branch once it is pushed.
+
+**122. HOLD on replacing `org.vulti.blood` where it may hold a vault (2026-12-30, after 120).** The app that is on
+the owner's iPhone (26.45 (4420)), and maybe the ones on the Mac and the Android phone, were updated in place by
+the earlier agent and may hold a vault that is paired with the owner's other devices: not a test vault. Until the
+owner has said what those vaults are: install NOTHING over `org.vulti.blood` on a device, delete no data of it,
+change no keys, start no new vault in it. Allowed meanwhile, read only: compare the two builds' data folders, app
+groups and keychain groups (names only, no contents), and say for each device whether main's build would find the
+installed app's vault. Work that needs an app on the device goes under the trial name beside it.
+
+**123. The hold stands, and why (2026-12-30).** A build of main (26.6 (42)) installed over 26.45 (4420) on the
+iPhone did NOT open its vault and made a new device key: same app id, team and groups, but other names inside
+(data folder "Vulti Blood Screens" against "Vulti Blood"; key store `org.vulti.blood.enclave` against none of that
+name; Safari `org.vulti.blood.screens.safari` against `org.vulti.blood.safari`). Until main uses the installed
+builds' names or moves the old data, with a test that a build of main opens a vault 4420 made: replace NOTHING
+under `org.vulti.blood` on any device, and remove nothing (the old key and files are probably still there under the
+old names). Wanted from you, read only, into your report: every name the 4420 build uses on your device (data
+folder, app group, keychain service and access group names, extension ids, host file names, defaults domain;
+names only, no contents), and the same list for a build of main; and the names the earlier agent's packaging
+patch sets (its diff of names only: no keys, no profiles). Putting 4420 back on a device is the owner's word to you.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
@@ -2059,6 +2096,52 @@ the three agents go on where they stopped, then the queue in order.
   with it, and the bundles the owner's old test app ran from. Those three start anew when ordered.
 - **112** is being started now by the relay's word (branch `vulti-wip/release-apple` `8a4197db`), although this file's
   order puts it after 110: cold build, time to be given.
+
+**112, a rehearsal** (Mac, 30 Dec; branch `vulti-wip/release-apple`, seven commits over `8a4197db`, tip `67961c11`,
+PUSHED): `release-1.md`. Blood 0.0.23 and toolkit `e83a66ea` (**nothing with 0.0.27: compiler `f26e8fb6`, toolkit
+`c17aed84` and `63b83b6f` are not in the Mac's clone**). No built app was started; nothing registered, signed with a
+certificate, notarized, installed.
+SIZES, bytes: release .app **18,734,908** (37 files; the test build in the same form 18,622,639; the test build as
+one program 16,525,060); its program `vulti-blood` **51,952**, because the app is a library there (15,988,816) that
+AutoFill loads too (`mac/ext/one`); as ONE release program 13,926,848, about 2.1 MB less in all: the form is to be
+confirmed. Helpers 185,808 and 169,200; Safari 366,777; AutoFill 112,317; .dmg 11,767,091.
+COLD: release 123 s (app 96, helpers 10, extensions 5, bundle 4, image 6; load 29 to 54) and 102 s; test with the
+driver 84 s; the standard library 7 s.
+(a) broke, mended: `app.sh --driver` exit 1 (`NOT THE SAME no_driver.o +[VBAwake vbPairingDisplay:] 1 bodies, 0 in the
+one with the driver`: named as never walked; 18,110 others match); `screens-test.sh` `KeyError: 'VultiAppGroup'`; the
+library form lacked `VBAwake` (the display could sleep while two devices pair).
+(b) `release/mac.sh OUT` and `release/build.sh mac OUT`: .app, `REHEARSAL-...-local.dmg`, `sign/` (3 entitlements
+files and `ORDER`). Also needed: `VULTI_CHROME_ID=-`, `VULTI_EDGE_ID=-`. Mended: `own.py` gave the extension the lab's
+host in a release build; `realpath -m` is not on a Mac; AutoFill dropped without a profile; the library's identifier.
+(c) `check.py`: 0 of 47 needles, exit 0; `--must-find 10`: 27 and 11 found, exit 0. **Two toolkit test doors were
+open in the release build** (`BLOOD_UI_TEST_PASTEBOARD`, `BLOOD_UI_HEADLESS_SCRIPT`): `workspace.sh` takes both out of a
+release copy now. `forbidden.tsv`: 7 needles more. `-DVB_RELEASE` reaches `Awake.m`, `main.c`, `AutoFill.m`,
+`Safari.m` through `vb_cflags` in `lib.sh`; the toolkit's C gets none. **To look at before it lands: with
+`VB_REHEARSAL=1` `lib.sh` takes team `243DQ8379V` and `check.py` names it without counting it; without, the check
+ends 1.** The shared `lib.sh`, `build.sh`, `check.py`, `workspace.sh` have not run on Linux since.
+(d) two clean checkouts: program before signing, both helpers, Safari's and AutoFill's programs THE SAME; 4 of 37
+files differ: the library (Apple's linker: the same link 8 times gave 4 outputs; two outside functions with two equal
+slots each), `Assets.car` (`actool`'s random names), `CodeResources` and the signed program after them. As one program
+the release is the same in both.
+(e) `sh release/owner/mac-sign.sh OUT "Developer ID Application: ..." vulti-notary APP.provisionprofile
+AUTOFILL.provisionprofile`: written, run by nobody. **114 cannot use this build as it lies:** the library loads only
+into a program of the same team, so it needs a team signature and two profiles.
+Not run: walks, `blood test app`, `slow.sh`, `release/gate.sh`. Open: pins for Xcode, node, LLVM's library; on a Mac
+the compiler is checked by version only.
+**Seen on the way: `/Applications/Vulti Blood.app` ran at 16:24 (pid 32932) and was no longer running at about 16:53**;
+no crash report of today found; the Mac session's agents say they sent it no signal. Cause not known.
+
+**120, the owner's own word to the Mac session (30 Dec, about 17:40 +04), asked "do the Vulti Blood apps on your Mac,
+iPhone and Android phone hold only test vaults, or is there a real one in any of them?": "Only test vaults".** So
+the Mac session goes by 120 from now: `org.vulti.blood` may be built, development-signed, installed and replaced on
+the Mac and the Android phone, version above the one replaced, what was there written down before any data goes.
+**117, first part, read only** (nothing installed): Pixel 10a, Android 17 (sdk 37), arm64-v8a, patch 2026-12-05,
+1080x2424, 120 Hz. `org.vulti.blood` 26.45 (4420), minSdk 31, targetSdk 36, first installed 30 Dec 11:45:59, updated
+13:45:11 +04, sideloaded. Animator, transition and window animation scales 1.0; `low_power` 0; no accessibility
+display setting on: **the phone's settings do not stop the orbit.** The released `org.vulti.app` is on it: untouched.
+NOT recorded yet: the phone is locked and dozing; the Mac session does not unlock it; the owner is asked.
+**Why /Applications/Vulti Blood.app stopped between 16:24 and 16:53: not found** (no line in `log show` for the
+process, its pid or its id; no crash report of today after its install at 13:44).
 
 ## Needs the owner
 

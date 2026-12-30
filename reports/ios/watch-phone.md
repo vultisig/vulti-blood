@@ -1,6 +1,6 @@
 # The iPhone app's side of its Apple Watch: the system part
 
-2026-12-30, branch `vulti-wip/watch-phone-ios`, on `vulti-wip/watch-phone` (b04080d8), main (e3ebae58) and `vulti-wip/ios-first-page`. The engine there (`blood/watch_phone`) decides and speaks; this is what is around it on iOS. Original: `apple/PhoneWatch`, `CosignPhone.swift`, `CosignerModel.swift` of release 26.9. No cryptographer has reviewed the core. **Nothing here has been compiled by Apple's compiler or run on a Mac, a simulator, an iPhone or a watch.**
+2026-12-30, branch `vulti-wip/watch-phone-ios`, on main 4bccc3d4, with `vulti-wip/ios-idle` and `vulti-wip/ios-port` in it. The engine there (`blood/watch_phone`) decides and speaks; this is what is around it on iOS. Original: `apple/PhoneWatch`, `CosignPhone.swift`, `CosignerModel.swift` of release 26.9. No cryptographer has reviewed the core. **Nothing here has been compiled by Apple's compiler or run on a Mac, a simulator, an iPhone or a watch.**
 
 ## What is there
 
@@ -40,7 +40,7 @@ The first round of broken copies caught 17 of 18, and the one missed was a real 
 
 ## A build for a real iPhone and watch, once the owner says yes
 
-`ios/lab/project.sh` takes `VULTI_WATCH`, a v26.9 checkout that `watch/drop-in.sh` made the Blood watch app's for a real watch. The project then has the target `VultiWatch`: the released watch app's own files over the Blood core, id `<the iPhone app's>.watch`, that app as its companion, the version of `release/version`. Xcode builds it first, signs it and puts it into the app. Without `VULTI_WATCH` the project is as before. Ids and team come from `release/lib.sh`: the lab's in a test build, the owner's variables in a release build.
+`ios/lab/project.sh` takes `VULTI_WATCH`, a v26.9 checkout that `watch/drop-in.sh` made the Blood watch app's for a real watch. The project then has the target `VultiWatch`: the released watch app's own files over the Blood core, id `<the iPhone app's>.watch`, that app as its companion, the version of `release/version`. Xcode builds it first, signs it and puts it into the app. Without `VULTI_WATCH` the project is as before. The watch app's id and team follow the iPhone app's in `ios/lab/project.yml`, or `VB_APP_ID` and `VB_TEAM`, which `vulti-wip/release` sets from the owner's variables.
 
 `ios/lab/check.sh VULTI` makes the project on any computer with XcodeGen, with the watch, without it, and under another id and team, and reads what came out: 0 faults; 6 of 6 broken copies caught. Run on Linux with XcodeGen 2.49.0 (`yonaskolb/XcodeGen` 45ad520d, built with Swift 6.4.2, SHA-256 in `reports/watch/linux.md`). **It says that the project is what was meant, not that it builds.**
 

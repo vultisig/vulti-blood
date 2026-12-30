@@ -12,7 +12,9 @@ void vb_drive(BloodView *view);     // drive.m: works the app by a script, in th
 // entry.blood's numbers for BloodView.post; the watch's, from 20, are WatchSeam.m's.
 enum { Dark = 1, Light = 2, Foreground = 5, CameraLeft = 6, CameraRight = 7, SetupLink = 8, PinchBegin = 9, PinchMove = 10, PinchEnd = 11, Transparency = 12, FindList = 13, PhotoLeft = 14, PhotoRight = 15 };
 
-static NSString *const Name = @"Vulti Blood Screens";     // blood/ui_app/core/own_name.blood; build.sh refuses another
+#if !TARGET_OS_SIMULATOR
+static NSString *const Name = @"Vulti Blood";
+#endif
 
 // The preview is above Metal. Place the two scanner controls above it too,
 // and keep their actions in Blood so every scan flow uses the same cleanup.
@@ -111,11 +113,11 @@ static NSString *VBReadyFolder(NSString *home) {
 // vault to open, or to make: iOS says so in its own way, and each return to the app looks again (sceneDidBecomeActive).
 - (void)loadView {
 #if TARGET_OS_SIMULATOR
-    NSString *storage = @"test";
+    NSString *home = [NSHomeDirectory() stringByAppendingString:@"/Library/Application Support/Vulti Blood Screens/test"];
 #else
-    NSString *storage = @"enclave";
+    // This folder predates the multi-vault layout. Changing it hides existing device slots.
+    NSString *home = [NSString stringWithFormat:@"%@/Library/Application Support/%@", NSHomeDirectory(), Name];
 #endif
-    NSString *home = [NSString stringWithFormat:@"%@/Library/Application Support/%@/%@", NSHomeDirectory(), Name, storage];
     NSString *mode = @"";
 #if !TARGET_OS_SIMULATOR
     NSString *dest = VBReadyFolder(home);

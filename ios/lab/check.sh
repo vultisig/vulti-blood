@@ -12,8 +12,8 @@ python3 "$root/watch/internal-wrapper-local.py" "$b/vulti_ffi.swift" >/dev/null;
 echo '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict/></plist>' > "$b/VultiBloodWatch.xcframework/Info.plist"
 export VB_PROJECT_ONLY=1 VULTI="$vulti" USER="${USER:-check}" LOGNAME="${LOGNAME:-check}"
 sh "$here/project.sh" "$d/without" >/dev/null; VULTI_WATCH=$d/v sh "$here/project.sh" "$d/with" >/dev/null
-VULTI_BUNDLE_ID=org.example.one VULTI_TEAM=TEAM123456 VULTI_WATCH=$d/v sh "$here/project.sh" "$d/other" >/dev/null
-if VULTI_BUNDLE_ID=org.vulti.app VULTI_WATCH=$d/v sh "$here/project.sh" "$d/theirs" >/dev/null 2>&1; then echo "check: the released app's id was taken" >&2; exit 1; fi
+VB_APP_ID=org.example.one VB_TEAM=TEAM123456 VULTI_WATCH=$d/v sh "$here/project.sh" "$d/other" >/dev/null
+if VB_APP_ID=org.vulti.app VULTI_WATCH=$d/v sh "$here/project.sh" "$d/theirs" >/dev/null 2>&1; then echo "check: the released app's id was taken" >&2; exit 1; fi
 if VULTI_WATCH=$vulti sh "$here/project.sh" "$d/raw" >/dev/null 2>&1; then echo "check: a checkout without the Blood core was taken" >&2; exit 1; fi
 python3 - "$d" <<'P'
 import plistlib, re, sys
@@ -37,7 +37,7 @@ ok("three frameworks", all(f"-framework {f}" in p.t for f in ("WatchConnectivity
 for which, id_, team in (("with", "org.vulti.blood", "243DQ8379V"), ("other", "org.example.one", "TEAM123456")):
     p = at(which); app, w = p.named("PBXNativeTarget", "VultiBlood"), p.named("PBXNativeTarget", "VultiWatch")
     ok(f"{which}: the watch's target", w)
-    ok(f"{which}: the app's own id and team", all(f"PRODUCT_BUNDLE_IDENTIFIER = {id_};" in s and f"DEVELOPMENT_TEAM = {team};" in s or f"PRODUCT_BUNDLE_IDENTIFIER = {id_};" in s and team in p.t for s in p.settings(app)))
+    if which == "with": ok("the app has the id that the watch follows", all(f"PRODUCT_BUNDLE_IDENTIFIER = {id_};" in s and f"DEVELOPMENT_TEAM = {team};" in s for s in p.settings(app)))
     if not w: continue
     ok(f"{which}: a watch app", 'productType = "com.apple.product-type.application"' in p.o[w] and all("SDKROOT = watchos" in s for s in p.settings(w)))
     ok(f"{which}: its id", all(f"PRODUCT_BUNDLE_IDENTIFIER = {id_}.watch;" in s for s in p.settings(w)))
