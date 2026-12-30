@@ -70,7 +70,12 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     for d in move std.mem.replace(mut s.todo, []) { waits.push(move d) }
     s.todo = move waits
     if !s.locks_next() { s.catch_up() }
-    if s.own.wait && s.own.again_at != 0 && s.now >= s.own.again_at { s.look_for_keys(false) }
+    if s.own.wait && s.own.again_at != 0 {
+        // Something was pressed since, which waits for the keys as well.
+        let more = s.todo.len() > s.own.waiting
+        if more { app.device.Keys.wanted() }
+        if more || s.now >= s.own.again_at { s.look_for_keys(false) }
+    }
     if !s.saving() && !s.own.wait && !s.locks_next() { s.poll() }
     if !s.saving() && !s.own.wait && !s.locks_next() { app.system.turn(mut s); app.system.trial_turn(mut s); app.system.cosign_turn(mut s); app.system.accounts_turn(mut s) }
     // Before a job may ask for the next one.
@@ -122,16 +127,20 @@ fn App.trouble(mut s: App, e: app.call.Fault) {
     else { s.fail(why) }
 }
 
+/// Whether there is something to do now. What waits for this device's keys is not: a keyring's question may stand open for minutes. What was pressed
+/// since the keys did not answer is, so that they are asked for again.
+pub fn App.has_todo(s: App) -> bool { !s.todo.is_empty() && (!s.own.wait || (s.own.again_at != 0 && s.todo.len() > s.own.waiting)) }
+
 /// Whether something may come that rings no bell, or the next turn has work: the loop looks often then. Jobs ring (`serve`).
 /// While hiding or preparing a drag, also check for a completed job if its wake-up was missed.
-pub fn App.polls(s: App) -> bool { s.vault_due() || (s.hiding && s.is_running("hide")) || (s.sharing.key_drag.held && s.is_running("sharing")) || s.late_since != 0 || (s.own.wait && s.own.again_at != 0) || !s.todo.is_empty() || s.heeding || s.items.report_due || s.quick_due() || s.uses_due() || s.old_waits() || s.flow.on() || !s.left.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
+pub fn App.polls(s: App) -> bool { s.vault_due() || (s.hiding && s.is_running("hide")) || (s.sharing.key_drag.held && s.is_running("sharing")) || s.late_since != 0 || s.has_todo() || s.heeding || s.items.report_due || s.quick_due() || s.uses_due() || s.old_waits() || s.flow.on() || !s.left.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
 
 /// Whether a tick is a turn of `work`: something may come, or the locked device's activity is to be read some seconds after an
 /// unlock (`app.system.box_waits`, whose timer ticks once a second until it is), or the pictures to choose a key from are to be drawn.
 pub fn App.looks(s: App) -> bool { s.waits() || thumbs_due(s) || app.system.box_waits(s) || app.dates.wants(s.words.book) }
 
 /// Whether something may come without a key pressed.
-pub fn App.waits(s: App) -> bool { s.vault_due() || s.late_since != 0 || (s.own.wait && s.own.again_at != 0) || !s.todo.is_empty() || s.heeding || s.items.report_due || s.quick_due() || s.uses_due() || s.old_waits() || s.flow.on() || !s.left.is_empty() || !s.running.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
+pub fn App.waits(s: App) -> bool { s.vault_due() || s.late_since != 0 || (s.own.wait && s.own.again_at != 0) || s.has_todo() || s.heeding || s.items.report_due || s.quick_due() || s.uses_due() || s.old_waits() || s.flow.on() || !s.left.is_empty() || !s.running.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
 
 fn App.uses_due(s: App) -> bool { s.open.there() && !s.saving() && (s.own_uses.of != s.open.unlocked || s.own_uses.seen != s.open.version) }
 

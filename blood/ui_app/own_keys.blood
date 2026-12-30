@@ -10,6 +10,8 @@ pub struct OwnKeys {
     wait: bool = false
     /// When a keychain that did not answer is asked again. 0: it is being asked, or nothing is to be.
     again_at: u64 = 0
+    /// How much was on `todo` when it did not answer: more by now is something that the person did.
+    waiting: u64 = 0
     /// What is wrong, in English. "": nothing.
     trouble: str = ""
     /// They are gone, and a new one may be made.
@@ -52,7 +54,7 @@ pub fn compare(own: [u8], pinned: [u8]) -> Known {
 
 fn App.keys_found(mut s: App, make: bool, found: app.device.Loaded, known: Known, software: bool) {
     match found {
-        .Unavailable { .. } => if make { s.own.trouble = KEY_UNWRITTEN.clone() } else if s.own.wait { s.own.again_at = s.now + 2; return }
+        .Unavailable { .. } => if make { s.own.trouble = KEY_UNWRITTEN.clone() } else if s.own.wait { s.own.again_at = s.now + 2; s.own.waiting = s.todo.len(); return }
         .Lost { .. } => { s.own.lost = true; s.own.trouble = KEY_LOST.clone() }
         .Ready => {
             s.own.lost = false
