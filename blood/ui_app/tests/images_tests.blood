@@ -89,6 +89,7 @@ test "an image without a key on the check: it is read, said, and the check goes 
         assert w.s.screen == (app.Screen.CheckKey { code: false }) && w.s.check_error == "This picture doesn't open a vault"
         // Written, and the last pages.
         app.commit(mut w.s)?
+        assert w.s.screen == .SecondDevice && !w.s.backup_due()
         w.s.screen = .KeepBackup
         app.device.Disk.write("panel/folder", std.bytes.of_str("kept"))
         assert w.press("Save encrypted backup…") == ""

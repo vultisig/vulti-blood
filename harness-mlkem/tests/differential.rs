@@ -258,6 +258,27 @@ fn malformed_encapsulation_keys_are_refused_by_both() {
     t.finish("malformed_encapsulation_keys_are_refused_by_both", n);
 }
 
+/// Every 12-bit value at every place of the key: `check_ek` compares each
+/// coefficient with q, libcrux decodes, reduces, encodes again and compares.
+/// 3,145,728 keys (a part of the values when MLKEM_N is small).
+#[test]
+fn every_coefficient_value_at_every_place() {
+    let step = if count(100_000) < 100_000 { 61 } else { 1 };
+    let mut rng = Rng::new(0x6d6c_6b65_6d5f_0008);
+    let base = reference::keygen(Flavor::Multiplexed, &rng.bytes()).0;
+    let mut t = Tally::default();
+    for at in 0..768 {
+        let mut ek = base;
+        for v in (at as u16 % step as u16..4096).step_by(step).chain([Q - 1, Q, 4095]) {
+            set_coefficient(&mut ek, at, v);
+            let b = blood::check_ek(&ek);
+            t.is(at, "verdict", b == (v < Q) && b == reference::check_ek(Flavor::Multiplexed, &ek));
+            t.is(at, "verdict (portable)", b == reference::check_ek(Flavor::Portable, &ek));
+        }
+    }
+    t.finish("every_coefficient_value_at_every_place", 768);
+}
+
 /// The decapsulation key's hash check: the same verdict as libcrux's
 /// `validate_private_key`, and Blood's checked decapsulation refuses.
 #[test]

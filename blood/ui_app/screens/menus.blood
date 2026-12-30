@@ -15,7 +15,7 @@ fn App.menu_place(s: App) -> (f32, f32) {
     }
 }
 
-fn line_of_menu(key: str, name: str, move msg: Msg, sign: str = "", ticked: bool = false, apart: bool = false) -> Choice { Choice { key: key.clone(), name: name.clone(), msg: .Some(move msg), sign: sign.clone(), ticked, apart } }
+fn line_of_menu(key: str, name: str, move msg: Msg, sign: str, ticked: bool = false, apart: bool = false) -> Choice { Choice { key: key.clone(), name: name.clone(), msg: .Some(move msg), sign: sign.clone(), ticked, apart } }
 
 /// The kinds of item one can add, with their signs (`ItemAddButtons`).
 fn add_kinds(s: App, mut out: Vec<Choice>, only: [str], but: [str]) {
@@ -109,6 +109,23 @@ fn label_choices(s: App) -> Vec<Choice> {
     out
 }
 
+// A stable monogram for each network, shared by native menus, pickers and saved cards.
+// The stored English identifier is independent of the translated display name.
+fn choice_symbol(field: str, value: str) -> str {
+    if value.is_empty() { return "minus.circle" }
+    if field != "network" { return "checklist" }
+    match value {
+        "Visa" => "v.square.fill"
+        "Mastercard" => "m.square.fill"
+        "Amex" => "a.square.fill"
+        "Discover" => "d.square.fill"
+        "UnionPay" => "u.square.fill"
+        "JCB" => "j.square.fill"
+        "Diners Club" => "d.circle.fill"
+        _ => "creditcard"
+    }
+}
+
 /// The label of the login on the page, or of the form that is open.
 fn App.label_now(s: App) -> str { if s.sheet is .Login { .. } { return s.label.clone() }; if s.page_entry() is .Some(i) { s.open.contents.entries[i].label.clone() } else { s.label.clone() } }
 
@@ -151,11 +168,12 @@ pub fn menu_choices(s: App) -> Vec<Choice> {
         }
         MENU_CHOICE => {
             let now = if s.typed[s.choosing].is_empty() { "" } else { s.typed[s.choosing].text() }
-            out.push(line_of_menu("none", "—", .Chosen { value: "" }, "", now.is_empty()))
+            out.push(line_of_menu("none", "—", .Chosen { value: "" }, "minus.circle", now.is_empty()))
             if s.sheet is .Item { kind, .. } {
                 let kinds = item.KINDS
                 if item.kind(kinds, kind) is .Some(k) && s.choosing >= ITEM && s.choosing - ITEM < k.fields.len() {
-                    for x in k.fields[s.choosing - ITEM].choices { out.push(line_of_menu(x, s.t(x), .Chosen { value: x.clone() }, "", x == now)) }
+                    let field = k.fields[s.choosing - ITEM]
+                    for x in field.choices { out.push(line_of_menu(x, s.t(x), .Chosen { value: x.clone() }, choice_symbol(field.key, x), x == now)) }
                 }
             }
         }
@@ -244,18 +262,16 @@ fn note_choices(s: App, mut out: Vec<Choice>) {
     let i = s.page_entry() ?? { return }
     let id = s.open.contents.entries[i].id.clone()
     if s.real && folder_of(s.open.contents.entries[i]) is .Some(here) {
-        let to: Vec<Choice> = [Choice { name: s.t("Files"), on: !here.is_empty(), msg: .Some(.Items { msg: .MoveTo { id: id.clone(), folder: "" } }) }]
-        for p in s.items.tree.all { to.push(Choice { name: p.clone(), on: p != here, msg: .Some(.Items { msg: .MoveTo { id: id.clone(), folder: p.clone() } }) }) }
-        out.push(Choice { key: "move", name: s.t("Move to"), more: to })
-    } else { out.push(line_of_menu("move", s.t("Move to"), .Items { msg: .Ask { sheet: .Move { id: id.clone() } } })) }
+        out.push(move_choices(s, id, here))
+    } else { out.push(line_of_menu("move", s.t("Move to"), .Items { msg: .Ask { sheet: .Move { id: id.clone() } } }, "folder")) }
     let shown = s.is_decoy(id)
-    out.push(line_of_menu("decoy", s.t("Show in decoy"), .Decoy { id: id.clone(), on: !shown }, "", shown))
+    out.push(line_of_menu("decoy", s.t("Show in decoy"), .Decoy { id: id.clone(), on: !shown }, "theatermasks", shown))
     if s.sharing.given is .Some(g) { if g.kinds.lookup(id) is .Some(kind) {
         let state = app.shares.state(s.open)
         // On, and not to be changed here, while Notes is on in Settings.
         let whole = app.shares.is_on(state, kind)
         let on = whole || state.ids.contains(id)
-        out.push(Choice { on: !whole, ..line_of_menu("shared", s.t("Shared"), .Sharing { msg: .Give { member: "", give: .Entry { id: id.clone(), on: !on } } }, "", on) })
+        out.push(Choice { on: !whole, ..line_of_menu("shared", s.t("Shared"), .Sharing { msg: .Give { member: "", give: .Entry { id: id.clone(), on: !on } } }, "person.2", on) })
     } }
     out.push(line_of_menu("delete", s.t("Delete"), .Items { msg: .Note { msg: .Delete } }, "trash", false, true))
 }

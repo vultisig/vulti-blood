@@ -17,6 +17,8 @@ pub linear struct Connection {
     pub alarm: Option<std.time.Instant> = .None
     pub expiries: u64 = 0
     pub finishes: u64 = 0
+    /// Whether the other side is said to have everything.
+    pub arrived: bool = false
     pub reads: u64 = 0
     pub broken: bool = false
     pub opened: u64 = 0
@@ -51,6 +53,10 @@ pub fn Connection.read(mut c: Connection, s: Stream, mut out: std.bytes.Bytes, m
 
 pub fn Connection.finish(mut c: Connection, s: Stream) {
     if s.id() <= 1 { c.finishes += 1 }
+}
+
+pub fn Connection.has_arrived(c: Connection, s: Stream) -> bool {
+    c.arrived
 }
 
 pub fn Connection.release(move c: Connection) { let Connection { .. } = move c }

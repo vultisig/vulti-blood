@@ -1,0 +1,18 @@
+namespace kat
+
+/// One published case. A rejected one must fail to verify; one that is rejected for the size of z
+/// must be refused by that check or by the hint's (both come before the hash is compared), so that
+/// a verifier without the check does not pass by refusing for another reason.
+fn wy(pk: str, msg: str, ctx: str, sig: str, valid: bool, norm: bool) -> bool {
+    match (try mldsa.verify(decoded(pk), decoded(msg), decoded(ctx), decoded(sig))) {
+        .Ok(_) => valid,
+        .Err(e) => !valid && (!norm || e == .ZBound || e == .MalformedHint),
+    }
+}
+
+test "Wycheproof ML-DSA-65: every published verdict, and why the oversized z is refused" {
+    // The first case that goes wrong, by its published number; 0 when none does.
+    let first_wrong: u64 = 0
+    for i in 0..WY_CASES { if first_wrong == 0 && !wy_case(i) { first_wrong = wy_id(i) } }
+    assert first_wrong == 0
+}

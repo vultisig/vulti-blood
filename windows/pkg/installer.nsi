@@ -1,10 +1,11 @@
 ; The installer: one program for one account, no administrator, as the released app's (jpackage: perUserInstall, a Start-menu entry, a shortcut).
-; Built on Linux by installer.sh. UNSIGNED: signing is the owner's. The names are the experiment's own (blood/ui_app/core/own_name.blood), so that it
-; stands beside the released app and touches nothing of it.
+; Built on Linux by installer.sh. UNSIGNED: signing is the owner's. No name is written here: installer.sh hands over NAME, ID and HOST (in a test build
+; the experiment's own, from blood/ui_app/core/own_name.blood, so that it stands beside the released app and touches nothing of it; in a release build
+; the environment's), ABOUT (what a file's properties say of it) and VERSION.
 Unicode true
-!define NAME "Vulti Blood Screens"
-!define ID "org.vulti.blood.screens"
-!define HOST "com.vulti.blood.screens.host"
+!ifndef NAME | ID | HOST | ABOUT | VERSION
+    !error "installer.sh hands over NAME, ID, HOST, ABOUT and VERSION"
+!endif
 !define KEEP "Software\Microsoft\Windows\CurrentVersion\Uninstall\${ID}"
 Name "${NAME}"
 OutFile "${OUT}"
@@ -16,7 +17,7 @@ Icon "${ICON}"
 UninstallIcon "${ICON}"
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey "ProductName" "${NAME}"
-VIAddVersionKey "FileDescription" "${NAME}: an experiment, for test vaults alone"
+VIAddVersionKey "FileDescription" "${ABOUT}"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "LegalCopyright" "The Vulti contributors"
@@ -29,7 +30,7 @@ UninstPage uninstConfirm
 UninstPage instfiles
 
 ; A program that runs is neither replaced nor removed: the person is asked to close it. In silence (/S) nothing is touched. The app holds a mutex while
-; it runs (windows/ui_shell/real_app.blood).
+; it runs, of the same name (windows/ui_shell/real_app.blood: mutex_name).
 !macro CLOSED un
 Function ${un}Closed
     again:
@@ -121,8 +122,14 @@ Section
     File "${FROM}/vulti-native-host.exe"
     File "${FROM}/vulti-mcp.exe"
     RMDir /r "$INSTDIR\extension"
+!ifdef EXTENSION
+    ; The experiment's own copy of the browser extension. A release build has none: its extension comes from the browsers' stores (release/extensions.py).
     File /r "${FROM}/extension"
+!endif
     File "${FROM}/LICENSE.txt"
+!ifdef NOTICES
+    File "${FROM}/THIRD-PARTY-NOTICES.md"
+!endif
     File "${ICON}"
     WriteUninstaller "$INSTDIR\uninstall.exe"
     CreateShortcut "$SMPROGRAMS\${NAME}.lnk" "$INSTDIR\vulti.exe" "" "$INSTDIR\vulti.ico"
@@ -157,6 +164,7 @@ Section "Uninstall"
     DeleteRegKey HKCU "Software\Chromium\NativeMessagingHosts\${HOST}"
     DeleteRegKey HKCU "Software\Mozilla\NativeMessagingHosts\${HOST}"
     Delete "$INSTDIR\LICENSE.txt"
+    Delete "$INSTDIR\THIRD-PARTY-NOTICES.md"
     Delete "$INSTDIR\vulti.ico"
     Delete "$INSTDIR\uninstall.exe"
     RMDir "$INSTDIR"

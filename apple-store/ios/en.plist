@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Vulti scans the code on your other device, reads a card or an ID you add from a photo, and takes photos you add to the vault.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Vulti checks it is you before unlocking or showing a login.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Vulti talks to your other devices on this network.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Vulti saves your emergency key picture to Photos when you choose Save Image.</string>
+</dict>
+</plist>

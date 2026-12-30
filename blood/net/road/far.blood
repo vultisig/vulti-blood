@@ -1,0 +1,156 @@
+// Iroh beside tailcat (docs/APP-PROTOCOL.md "Over iroh"; Tailcat.swift 392-560 and 740-830, Iroh.swift): this device's node and its address, and
+// the race of the two ways. What carries it is `second.Second`.
+namespace road
+
+/// Iroh.swift 55, 58: in ms.
+const EXTRA_WAIT: u64 = 1500
+const RACE_GRACE: u64 = 4000
+
+/// `there`: the build has it. `on`: that, and the switch. `b`: `Second.open`'s. SECRET: `key`, in base64, and `vn`, this device's iroh address.
+struct Far {
+    there: bool = false, on: bool = false, b: u64 = 0, want: bool = false, failed: bool = false, node: u64 = 0,
+    key: str = "", fresh: bool = false,
+    vn: str = "", looked: u64 = 0,
+    tailcat: road.second.Counts = road.second.Counts {}, iroh: road.second.Counts = road.second.Counts {},
+}
+
+/// It may still give an address.
+fn Far.waits(f: Far) -> bool { f.on && !f.failed && f.vn.is_empty() }
+
+/// A connection somebody else made. `far`: iroh's `b`, 0 for tailcat.
+@derive(Copy)
+struct Call { far: u64, conn: u64 }
+fn Call.pipe(c: Call, net: libtailcat.Net) -> road.pipe.Pipe needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } { road.pipe.Pipe.over_tailcat(if c.far != 0 { road.way.Way.far_answer(net, c.far, c.conn) } else { road.way.Way.answer(net, c.conn) }) }
+fn Call.end(c: Call, net: libtailcat.Net) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } { if c.far != 0 { road.second.Second.end(c.far, c.conn) } else { net.end(c.conn) } }
+
+/// One dial. `both`: it goes both ways, so it counts. `won`: 1 tailcat connected first, 2 iroh. `fell`: one of them has failed.
+@derive(Copy)
+struct Race { both: bool = false, won: u8 = 0, fell: bool = false }
+fn Race.beaten(r: Race, far: bool) -> bool { r.won != 0 && (r.won == 2) != far }
+
+/// The way that lost: it has this long to connect too, only to be counted. Nothing is sent on it.
+linear struct Grace { pipe: road.pipe.Pipe, far: bool, until: u64 }
+
+/// This way is the first to connect.
+fn begun_first(mut s: State, r: Race, far: bool, _now: u64) -> Race {
+    let n = r
+    n.won = if far { 2 } else { 1 }
+    if r.both {
+        if far { s.far.iroh.first = s.far.iroh.first + 1 } else { s.far.tailcat.first = s.far.tailcat.first + 1 }
+        if r.fell { if far { s.far.tailcat.failed = s.far.tailcat.failed + 1 } else { s.far.iroh.failed = s.far.iroh.failed + 1 } }
+        s.news = true
+    }
+    n
+}
+
+fn grace(mut s: State, move t: Try, far: bool, now: u64) {
+    let Try { pipe, .. } = move t
+    s.graces.push_linear(Grace { pipe, far, until: now + RACE_GRACE })
+}
+
+/// `cut`: the road ends, and nothing more is counted.
+fn end_graces(mut s: State, now: u64, cut: bool) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
+    let old = std.mem.replace(mut s.graces, Vec.new_linear<Grace>())
+    Vec.drain_with(move old) { move one =>
+        let g = move one
+        let none = std.VecDeque.new<Vec<u8>>()
+        g.pipe.step(mut none, 1)
+        if !cut && !g.pipe.open && !g.pipe.over && now < g.until { s.graces.push_linear(move g) } else {
+            let Grace { pipe, far, .. } = move g
+            if !cut {
+                let c = if far { s.far.iroh } else { s.far.tailcat }
+                if pipe.open { c.also = c.also + 1 } else if pipe.over { c.failed = c.failed + 1 } else { c.late = c.late + 1 }
+                if far { s.far.iroh = c } else { s.far.tailcat = c }
+                s.news = true
+            }
+            leave(mut s, move pipe, now, true)
+        }
+    }
+}
+
+/// What this device gives out: the two in one, or the one there is.
+fn outward(s: State) -> str {
+    if s.address.is_empty() { s.far.vn.clone() } else if s.far.vn.is_empty() { s.address.clone() } else { tcaddr.join(s.address, s.far.vn) }
+}
+
+/// Its address, which changes with its relay.
+fn look_far(mut s: State, now: u64) needs { road.second.Second } {
+    if s.far.node == 0 || now < s.far.looked + if s.far.vn.is_empty() { 50 } else { 1000 } { return }
+    s.far.looked = now
+    let a = road.second.Second.address(s.far.b, s.far.node)
+    if a.starts_with("vn") && a.len() >= 3 && a.len() <= 400 && a != s.far.vn {
+        std.text.zeroize(mut s.far.vn)
+        s.far.vn = a
+        s.news = true
+    }
+}
+
+/// Starts the node on a thread of its own, which then takes its connections.
+fn begin_far(all: std.sync.Shared<std.sync.Mutex<State>>, mut threads: Vec<std.sys.Thread<()>>) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
+    match move std.sys.Thread.spawn(all.share(), std.sys.Thread.Options { name: .Some("road-iroh") }, { move s => serve_far(move s) }) {
+        .Ok(t) => threads.push_linear(t),
+        .Err(bad) => {
+            let std.sys.Thread.SpawnError { arg, .. } = move bad
+            arg.with_mutex({ mut s => s.far.failed = true })
+            let_go_of(move arg)
+        },
+    }
+}
+
+fn serve_far(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
+    let (text, alone, b) = all.with_mutex({ mut s => (s.far.key.clone(), s.o.relay_only, s.far.b) })
+    let (key, made) = match key_of(text) { .Some(k) => (k, false), .None => (road.second.Second.key(), true) }
+    std.text.zeroize(mut text)
+    let node = road.second.Second.start(b, key, alone)
+    let closing = all.with_mutex({ mut s =>
+        if node != 0 && made {
+            std.text.zeroize(mut s.far.key)
+            s.far.key = std.enc.base64_str(key, .Standard)
+            s.far.fresh = true
+        }
+        if !s.closing { s.far.node = node }
+        s.far.failed = node == 0
+        s.news = true
+        s.closing
+    })
+    std.mem.volatile_zero_slice(mut key)
+    if node == 0 { let_go_of(move all); return }
+    if closing { road.second.Second.end(b, node); let_go_of(move all); return }
+    let other = Vec.new_linear<std.sys.Thread<()>>()
+    match move std.sys.Thread.spawn((b, node, all.share()), std.sys.Thread.Options { name: .Some("road-iroh-sync") }, { move x =>
+        let (b, n, to) = move x
+        take_far(b, n, road.second.SYNC, to)
+        let_go_of(move to)
+    }) {
+        .Ok(t) => other.push_linear(t),
+        .Err(bad) => {
+            let std.sys.Thread.SpawnError { arg, .. } = move bad
+            let (_, _, to) = move arg
+            let_go_of(move to)
+        },
+    }
+    take_far(b, node, road.second.QR, all)
+    Vec.drain_with(move other) { move t => std.sys.Thread.join(move t) }
+    let_go_of(move all)
+}
+
+/// Until the node ends.
+fn take_far(b: u64, node: u64, kind: u8, all: std.sync.Shared<std.sync.Mutex<State>>) needs { road.second.Second } {
+    loop {
+        let conn = road.second.Second.accept(b, node, kind)
+        if conn == 0 { return }
+        let late = all.with_mutex({ mut s => if s.closing { true } else { if kind == road.second.QR { s.calls.push(Call { far: b, conn }) } else { s.sync_calls.push(Call { far: b, conn }) }; false } })
+        if late { road.second.Second.end(b, conn); return }
+    }
+}
+
+fn key_of(text: str) -> Option<[u8; 32]> {
+    // `of_str` would be a copy.
+    let t: [u8] = text
+    let b = try { std.enc.base64_decode_vec(t, .Standard)? } catch { _ => return .None }
+    defer b.zeroize()
+    if b.len() != 32 { return .None }
+    let k: [u8; 32] = [0; 32]
+    let _ = std.slice.copy_bytes(mut k, b)
+    .Some(k)
+}

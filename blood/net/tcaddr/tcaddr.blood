@@ -300,3 +300,65 @@ fn put_text(mut e: cbor.Encoder, key: str, s: str) {
     e.text(key)
     e.text(s)
 }
+
+// ---- both addresses in one (docs/APP-PROTOCOL.md "Over iroh"; Iroh.kt, Iroh.swift)
+
+/// The pair Vulti adds: the text key `vn`.
+const KEY: [u8; 3] = [0x62, 0x76, 0x6E]
+const MAX_VN: u64 = 400
+
+/// How a text of `n` bytes starts in CBOR.
+fn header(n: u64) -> Vec<u8> {
+    if n < 24 { return [0x60 + n.to_u8()] }
+    if n < 256 { return [0x78, n.to_u8()] }
+    [0x79, (n >> 8).to_u8(), (n & 0xFF).to_u8()]
+}
+
+/// What a device gives out: its tailcat address with its iroh one inside,
+/// one more pair at the map's end. The tailcat one as it is when the two do
+/// not go together.
+pub fn join(tailcat: str, iroh: str) -> str {
+    let vn: [u8] = iroh
+    if vn.len() < 3 || vn.len() > MAX_VN || !iroh.starts_with("vn") { return tailcat.clone() }
+    let plain = split(tailcat).tailcat ?? { return tailcat.clone() }
+    let bytes = try { to_bytes(plain)? } catch { _ => return tailcat.clone() }
+    defer std.Vec.zeroize(mut bytes)
+    if bytes.len() == 0 || bytes[0] < 0xA0 || bytes[0] > 0xB6 { return tailcat.clone() }
+    bytes[0] = bytes[0] + 1
+    bytes.push_bytes(KEY)
+    bytes.push_bytes(header(vn.len()))
+    bytes.push_bytes(vn)
+    let out = to_text(bytes)
+    if out.len() <= MAX_TEXT { out } else { tailcat.clone() }
+}
+
+pub struct Parts { pub tailcat: Option<str>, pub iroh: Option<str> }
+
+/// The two addresses in one, as the apps take them apart: the pair is the
+/// last, so its text runs to the end.
+pub fn split(address: str) -> Parts {
+    if address.starts_with("vn") { return Parts { tailcat: .None, iroh: .Some(address.clone()) } }
+    if !address.starts_with("tc") { return Parts { tailcat: .None, iroh: .None } }
+    let bytes = try { to_bytes(address)? } catch { _ => return alone(address) }
+    defer std.Vec.zeroize(mut bytes)
+    if bytes.len() == 0 || bytes[0] < 0xA1 || bytes[0] > 0xB7 { return alone(address) }
+    for n in 3..std.num.min(MAX_VN, bytes.len()) + 1 {
+        let start = bytes.len() - n
+        let mark = KEY.to_vec()
+        mark.push_bytes(header(n))
+        if start <= mark.len() { break }
+        let at = start - mark.len()
+        if !std.bytes.eq(bytes.view_range(at, start), mark) { continue }
+        let vn = try { bytes.to_str_range(start, bytes.len())? } catch { std.Malformed { .. } => continue }
+        if !vn.starts_with("vn") { continue }
+        let plain = bytes.view_range(0, at).to_vec()
+        plain[0] = plain[0] - 1
+        let text = to_text(plain)
+        std.Vec.zeroize(mut plain)
+        return Parts { tailcat: .Some(text), iroh: .Some(vn) }
+    }
+    alone(address)
+}
+
+/// Made only where it is given back: a copy that is not would be left in freed memory.
+fn alone(address: str) -> Parts { Parts { tailcat: .Some(address.clone()), iroh: .None } }

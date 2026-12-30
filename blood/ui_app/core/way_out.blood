@@ -23,6 +23,13 @@ pub fn by_proxy(mut o: road.Options) needs { std.sys.Env } {
     o.no_proxy = past
 }
 
+/// Iroh beside tailcat, on trial, as in the released app: on unless this device's switch says otherwise. What the switch says counts from the next
+/// start on. `off`: what `net.iroh.off` (screens/d_trial.blood) was when the app started. A build without iroh takes no notice.
+pub fn with_iroh(mut o: road.Options, held: app.net_identity.Held, off: bool) {
+    o.iroh = !off
+    if o.iroh { o.iroh_key = vault.text.own(held.iroh) }
+}
+
 /// Both ways, by the local network and by tailcat, directly or by a relay. `identity`: SECRET, "" for a new one.
 pub fn way_out(called: str, bell: i32, identity: str) -> road.Options {
     road.Options {

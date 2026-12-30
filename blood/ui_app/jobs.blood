@@ -307,7 +307,7 @@ fn App.gather(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.B
 fn App.land(mut s: App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     match move a {
         .Hidden { picture } => s.hidden(move picture),
-        .Sealed { text } => { s.code = text; s.typed[PHRASE].wipe(); s.typed[PHRASE_AGAIN].wipe(); s.screen = .EmergencyKey }
+        .Sealed { text } => { s.code_saved = false; s.code = text; s.typed[PHRASE].wipe(); s.typed[PHRASE_AGAIN].wipe(); s.screen = .EmergencyKey }
         .Key { key, picture } => key_read(mut s, key, picture)?,
         .File { name, bytes } => s.ask(.Run, .Save { name, bytes: move bytes }, .Sharing { wanted: .KeySaved }),
         .Entered { open, came, then } => entered(mut s, move open, move came, then)?,
@@ -539,5 +539,26 @@ pub fn serve_with(jobs: std.sync.Channel<(u64, Job)>, answers: std.sync.Channel<
 }
 
 /// After `end_app`, before the threads are waited for: one whose disk does not answer never ends. Nothing of a vault is left by then (`give_up_save`), and
-/// the next start says that the last change was not saved (`App.load`).
-pub fn end_now(late: std.sync.Shared<std.sync.Mutex<app.patient.Late>>, code: u8) needs { app.leave.C } { if app.patient.is_out(late) { app.leave.now(code) } }
+/// the next start says that the last change was not saved (`App.load`): by what a save leaves half made, or, where it waits before it has written anything, by
+/// an empty file of that kind. `folder`: the app's.
+pub fn end_now(late: std.sync.Shared<std.sync.Mutex<app.patient.Late>>, code: u8, folder: str) needs { app.leave.C, std.sys.Threads, std.sys.Fs, std.os.Libc, std.sys.Clock } {
+    if !app.patient.is_out(late) { return }
+    // On a thread of its own, since this disk may not answer that either: then the program ends without it.
+    let done = std.sync.Shared.new_mutex<bool>(false)
+    match move std.sys.Thread.spawn(Trace { folder: folder.clone(), done: done.share() }, std.sys.Thread.Options { name: .Some("vulti-trace") }, { move t => leave_trace(move t) }) {
+        .Ok(t) => {
+            for _ in 0..50 { if (done.with_mutex { mut d => d }) { break }; std.sys.Clock.sleep(std.time.Duration { ns: 10000000 }) }
+            app.leave.now(code)
+            std.sys.Thread.join(move t)
+        }
+        .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; let Trace { done: d, .. } = move arg; std.sync.Shared.release_mutex<bool>(move d); app.leave.now(code) }
+    }
+    std.sync.Shared.release_mutex<bool>(move done)
+}
+struct Trace { folder: str, done: std.sync.Shared<std.sync.Mutex<bool>> }
+fn leave_trace(move t: Trace) needs { std.sys.Fs, std.os.Libc } {
+    let Trace { folder, done } = move t
+    app.device.leave_half("$folder/main", "main.log")
+    done.with_mutex { mut d => d = true }
+    std.sync.Shared.release_mutex<bool>(move done)
+}

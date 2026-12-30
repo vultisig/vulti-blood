@@ -5,7 +5,7 @@ test "phone setup buttons and pictures describe the phone first" {
         let choices = setups(os)
         assert choices.len() == 3
         for c in choices { assert c.1[0] == "iphone" }
-        assert choices[1].1[1] == "iphone" && choices[2].1[1] == "laptopcomputer"
+        assert choices[1].1[1] == "laptopcomputer" && choices[2].1[1] == "laptopcomputer" && choices[2].1[2] == "iphone"
         assert os.says(choices[0].2) == "This device, a picture key and a QR code"
         assert os.says(choices[1].2) == "Two devices and an emergency key"
         assert os.says(choices[2].2) == "This phone, a computer and another phone"

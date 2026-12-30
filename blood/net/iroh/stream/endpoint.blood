@@ -27,14 +27,15 @@ pub fn EndpointRoutes.incoming(mut r: EndpointRoutes, mut endpoint: bquic.Endpoi
 /// unrelated peer or a control event requiring owner handling.
 pub fn EndpointRoutes.event(mut r: EndpointRoutes, mut endpoint: bquic.Endpoint, id: bquic.ConnId, event: bquic.Event) -> bool needs { std.sys.Clock } {
     if r.id != id { return false }
-    if event is .Closed { .. } { r.routes.retire(); return true }
     let handled = endpoint.with(id) { mut c => r.routes.event(mut c, event) }
-    let .Some(ok) = handled else { r.routes.retire(); return false }
+    let .Some(ok) = handled else { r.routes.retire(); return event is .Closed { .. } }
     ok
 }
 
 pub fn EndpointRoutes.input(mut r: EndpointRoutes, mut endpoint: bquic.Endpoint, quantum: u64) -> Step needs { std.sys.Clock } {
     let id = r.id
+    // The endpoint forgets a closed connection before the app has read everything.
+    if r.routes.is_closed() { r.routes.drain(); return .Blocked }
     let read = endpoint.with(id) { mut c => r.routes.input(mut c, quantum) }
     let .Some(step) = read else { r.routes.retire(); return .Stale }
     step

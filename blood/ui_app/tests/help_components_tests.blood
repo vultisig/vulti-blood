@@ -1,0 +1,36 @@
+/// Docs' "Open-source components" is this program's own page, whatever the site's help says of the released app.
+namespace app.help_components_tests
+
+const THEIRS: str = r#" {"id":"components","group":"Every day","title":"Open-source components","desc":"The released app's.","use":[{"p":"The Rust core, UniFFI and JNA."}],"tech":[]},"#
+
+fn said(x: app.help.Subject) -> str {
+    let o = ""
+    for b in x.use_ {
+        match b {
+            .Heading { text } => { o.push(text); o.push("\n") }
+            .Para { text } => { o.push(text); o.push("\n") }
+            .List { items, .. } => { for i in items { o.push(i); o.push("\n") } }
+            .Table { head, rows } => { for c in head { o.push(c); o.push("\n") }; for r in rows { for c in r { o.push(c); o.push("\n") } } }
+        }
+    }
+    o
+}
+
+test "the components page is this program's own: in the site's place when the site has one, last when it has none" {
+    let plain = app.d_settings_tests.HELP
+    let with_theirs = plain.replace(" {\"id\":\"name\",", "$THEIRS {\"id\":\"name\",")
+    assert with_theirs != plain
+    for (json, at, group) in [(plain, 3u64, "Every day"), (with_theirs, 1u64, "Every day")] {
+        let d = app.help.read(std.bytes.of_str(json)) ?? { assert false; return }
+        assert d.subjects.len() == 4
+        let n = 0u64
+        for x in d.subjects { if x.id == app.components.ID { n += 1 } }
+        assert n == 1
+        let x = d.subjects[at]
+        assert x.id == app.components.ID && x.group == group && x.title == app.components.TITLE
+        let t = said(x)
+        assert !t.contains("UniFFI") && !t.contains("The released app's.")
+        for must in ["Copyright (c) 2026 Anomaly", "Unicode, Inc.", "Public Suffix List", "Permission is hereby granted, free of charge", "Redistribution and use in source and binary forms", "https://www.mozilla.org/MPL/2.0/"] { assert t.contains(must) }
+        assert app.help.target(d, "#components") is .Subject { .. }
+    }
+}

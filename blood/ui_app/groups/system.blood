@@ -65,6 +65,8 @@ pub struct State {
     box_at: u64 = 0
     /// The check against known breaches (screens/d_breach.blood).
     breach: Breach = Breach {}
+    /// Iroh beside tailcat (screens/d_trial.blood).
+    trial: Trial = Trial {}
     /// Bots that ask for logins (screens/d_bots.blood).
     bots: Bots = Bots {}
     /// The vault's co-signers (screens/d_cosign.blood).
@@ -77,7 +79,7 @@ pub struct State {
     accounts: Accounts = Accounts {}
 }
 
-@derive(Eq) pub enum Page { Help { paper: Paper }, BotAlways { member: str }, BotGrant { id: str }, KeyForm { removing: u8 } }
+@derive(Eq) pub enum Page { Preferences { section: app.Preference }, Help { paper: Paper }, BotAlways { member: str }, BotGrant { id: str }, KeyForm { removing: u8 } }
 @derive(Eq) pub enum Sheet { AgentAccess, AgentSite, BotAsk, Steps { browser: u64 }, AskCosigner { id: u8 } }
 /// A screen in place of the home or the list. `kind` is the name the Swift app gives it.
 @derive(Eq) pub enum Screen { KeyCode, KeyMaking }
@@ -95,8 +97,11 @@ pub enum BotMsg {
     Page { page: Page }
 }
 pub enum Msg {
+    Preferences { section: app.Preference }
     /// Settings, "Check for breached passwords".
     Breach { on: bool }
+    /// Settings, "Use iroh as well as tailcat".
+    Iroh { on: bool }
     Bot { msg: BotMsg }
     Tick { what: Tick }
     Filter { change: ui.FieldChange }
@@ -120,6 +125,7 @@ pub enum Msg {
     HelpClose { got: bool }
     /// The help's pages, in Settings or in their window.
     HelpTo { paper: Paper, window: bool }
+    Source
     HelpLink { to: str, window: bool }
     HelpTech
     HelpBack
@@ -150,7 +156,7 @@ pub enum Msg {
     CopyPrompt
 }
 /// What needs the device or the core, right after the turn. Short: see `Job`.
-pub enum Do { ShareAccount { id: u32 }, Allow, AllowSite { yes: bool }, EndAgent, SshAgent { on: bool }, SshNew { two: bool }, SshAnswer { how: How }, HelpDone { topic: Topic }, LoadHelp, Site { url: str, window: bool, source: Option<HelpSource> = .None }, Steps { browser: u64 }, StepDo { browser: u64, folder: bool }, Breach { on: bool }, BotDecline, BotAsk { member: str, first: bool }, BotAlways { member: str, id: str, on: bool }, BotEnd { id: str }, RemoveCosigner { id: u8 }, ExportKey, NewKeys { removing: u8 } }
+pub enum Do { ShareAccount { id: u32 }, Allow, AllowSite { yes: bool }, EndAgent, SshAgent { on: bool }, SshNew { two: bool }, SshAnswer { how: How }, HelpDone { topic: Topic }, LoadHelp, Site { url: str, window: bool, source: Option<HelpSource> = .None }, Steps { browser: u64 }, StepDo { browser: u64, folder: bool }, Breach { on: bool }, Iroh { on: bool }, BotDecline, BotAsk { member: str, first: bool }, BotAlways { member: str, id: str, on: bool }, BotEnd { id: str }, RemoveCosigner { id: u8 }, ExportKey, NewKeys { removing: u8 } }
 /// Work beside the window. It has all it needs in itself, and never the app's state.
 pub enum Job {
     /// The person's yes to a helper's ask, and what the locked store has for it.
@@ -201,12 +207,13 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .HelpClose { got } => if std.mem.replace(mut s.system.help.open, .None) is .Some(t) {
             s.system.help.play = Playback {}
             if got && has_help(s, t) {
-                if s.system.help.main_help && !s.open.stored.decoy { s.system.help.paired.push(t) }
+                if s.system.help.main_help { s.system.help.paired.push(t) }
                 else { s.system.help.done.push(t) }
                 s.todo.push(.System { work: .HelpDone { topic: t } })
             }
         }
         .HelpTo { paper, window } => { s.todo.push(.System { work: .LoadHelp }); to_paper(mut s, paper, window) }
+        .Source => request_help_site(mut s, "https://github.com/vultisig/vulti", false, true)
         .HelpLink { to, window } => follow(mut s, to, window)
         .HelpTech => s.system.about.tech = !s.system.about.tech
         .HelpBack => {
@@ -223,6 +230,7 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .HelpWindow { on } => help_window_on(mut s, on),
         .HelpSize { w } => if std.f32.is_finite(w) { s.system.about.wide = std.num.clamp(w, 200.0, 10000.0) }
         .ErrorSeen => s.error = ""
+        .Preferences { section } => s.path.push(.System { page: .Preferences { section } })
         .AutofillSettings => ask_autofill_settings(mut s)
         .Steps { browser } => s.todo.push(.System { work: .Steps { browser } })
         .StepDo { browser, folder } => if step_live(s, browser) { s.todo.push(.System { work: .StepDo { browser, folder } }) }
@@ -230,6 +238,7 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .AskCosigner { id } => ask_cosigner(mut s, id)
         .RemoveCosigner { id } => if s.sheet == (app.Sheet.System { sheet: .AskCosigner { id } }) { s.sheet = .None; remove_cosigner(mut s, id, mut c) }
         .Breach { on } => s.todo.push(.System { work: .Breach { on } })
+        .Iroh { on } => s.todo.push(.System { work: .Iroh { on } })
         .KeyForm => key_form(mut s, 0, mut c)
         .ShowCopy { picture } => if s.step == .Made && s.sharing.pics.live.on && !s.code.is_empty() && !s.hiding && !s.big && (s.screen == .EmergencyKey || s.screen == .EmergencyPicture) {
             s.picture_error = ""
@@ -268,6 +277,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .SshAnswer { how } => answer_ssh(mut s, how)
         .BotDecline => decline_bot(mut s)
         .Breach { on } => switch_breach(mut s, on)
+        .Iroh { on } => switch_iroh(mut s, on)
         .BotAsk { member, first } => set_ask(mut s, member, first)?
         .BotAlways { member, id, on } => set_always(mut s, member, id, on)?
         .BotEnd { id } => end_bot(mut s, id)?
@@ -281,7 +291,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .Steps { browser } => open_steps(mut s, browser)
         .StepDo { browser, folder } => step_does(mut s, browser, folder)
         .HelpDone { topic } => {
-            if s.system.help.main_help && !s.open.stored.decoy { keep_help(mut s) }
+            if s.system.help.main_help { keep_help(mut s) }
             else { let _ = app.host.Host.now(.SetFlag { key: done_key(topic), on: true }) }
         }
     }
@@ -315,7 +325,7 @@ pub fn filled(mut _s: app.App) { }
 /// The doors stay open, and so do the asks that wait at them.
 pub fn close(mut s: app.App) { s.system.homes = []; s.system.lapsed = true; s.system.filter = ui.TextField {}; end_all_allowed(mut s); close_bots(mut s); forget_ranges(mut s) }
 
-pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) { match p { .Help { paper } => draw_help_page(s, mut v, paper, c), .BotAlways { member } => draw_bot_always(s, mut v, member, c), .KeyForm { removing } => draw_key_form(s, mut v, removing, c), .BotGrant { id } => draw_bot_grant(s, mut v, id, c) } }
+pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) { match p { .Preferences { section } => app.draw_preference(s, mut v, section, c), .Help { paper } => draw_help_page(s, mut v, paper, c), .BotAlways { member } => draw_bot_always(s, mut v, member, c), .KeyForm { removing } => draw_key_form(s, mut v, removing, c), .BotGrant { id } => draw_bot_grant(s, mut v, id, c) } }
 pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink) { match t { .AgentAccess => { draw_access(s, mut v, c); if s.system.picking { draw_minutes(s, mut v, c) } }, .AgentSite => draw_site(s, mut v, c), .Steps { browser } => draw_steps(s, mut v, browser, c), .BotAsk => draw_bot_ask(s, mut v, c), .AskCosigner { id } => app.draw_asked_now(s, mut v, c) } }
 pub fn draw_screen(s: app.App, mut v: ui.View<app.Msg>, t: Screen, c: app.look.Ink) {
     v.key(.Escape, ui.Mods {}, .Done)

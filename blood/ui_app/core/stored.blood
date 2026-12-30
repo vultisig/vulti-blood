@@ -492,6 +492,8 @@ pub fn has_no_vault() -> bool needs { app.device.Disk } { app.device.Disk.read(N
 
 pub fn has_main() -> bool needs { app.device.Disk } { app.device.Disk.read(MAIN).is_some() }
 pub fn main_one_device() -> bool needs { app.device.Disk } {
+    // Read whether it counts or not: a session of the vault reads it too, and when it was last read is on the disk.
+    let count = app.device.Disk.read(ROSTER)
     // Apple records the device list in roster.json. Prefer it over a stale count.
     if app.device.Disk.read(app.beside.ROSTER) is .Some(raw) {
         return try {
@@ -501,7 +503,7 @@ pub fn main_one_device() -> bool needs { app.device.Disk } {
             m.num("v")? == 1 && id >= 1 && id <= 3 && members.len() == 1 && members[0].0.to_u64() == id
         } catch { app.call.Fault { .. } => false }
     }
-    match app.device.Disk.read(ROSTER) { .Some(b) => b.len() == 1 && b[0] == '1', .None => false }
+    match count { .Some(b) => b.len() == 1 && b[0] == '1', .None => false }
 }
 
 pub fn Stored.set_main(s: Stored) needs { app.device.Disk } fails { app.call.Fault } {
@@ -568,7 +570,14 @@ pub fn Stored.is_main(s: Stored) -> bool needs { app.device.Disk } fails { app.c
 /// without its name, so EVERY slot goes, whichever vault's, with the main vault's files, what waits for it, what Get finds and
 /// all files. New fillers are made, as on a device that never had a vault. The device's keys stay. It fails when a vault is still
 /// there afterwards, so that nobody is told it is gone.
+/// In the slots' lock: a round of another program's (AutoFill's save) that has read them already would put one back.
 pub fn remove_all() needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let done: Result<(), app.call.Fault> = .Err(unwritten())
+    app.device.Disk.alone(WRITING) { done = try all_held() }
+    if move done is .Err(e) { fail move e }
+}
+
+fn all_held() needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let before = app.device.Disk.names("slots")
     // What needs no name and shows a vault first: a disk that fails half way has less of it left.
     for n in before { app.device.Disk.remove("slots/$n") }

@@ -1,0 +1,143 @@
+namespace app.auto_tests
+
+@timeout(ms: 120000)
+test "linked attachment sync repairs missing files on both phones from real log entries" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.made()?
+        let ids: Vec<str> = []
+        provide { app.device.Memory(t.a.f) } {
+            for i in 0..15 {
+                let data = Vec.filled<u8>(if i == 1 { 900001 } else { 16384 + i }, i.to_u8())
+                let file = app.blobs.seal(data, "note$i.bin", "application/octet-stream")?
+                ids.push(file.blob.clone())
+                let e = login("", "")?
+                e.password = ""
+                e.file = .Some(move file)
+                t.a.w.s.open.save(e, T0 + i)?
+            }
+        }
+        t.a.w.s.fill()
+        assert t.a.w.s.open.contents.blobs.len() == 15
+        let unrelated = std.enc.hex_str(std.crypto.sha256(b"unrelated"))
+        put(t.a, "blobs/$unrelated", b"unrelated")
+        t.meet("Mac A", "Phone B")
+        t.pass(5)
+        t.meet("Mac A", "Phone C")
+        t.pass(60)
+        assert t.b.w.s.open.contents.blobs.len() == 15 && t.c.w.s.open.contents.blobs.len() == 15
+        assert t.a.w.s.linked_to(2) && t.a.w.s.linked_to(3)
+        for id in ids {
+            let file = "blobs/$id"
+            assert read(t.a, file) == read(t.b, file) && read(t.a, file) == read(t.c, file)
+        }
+        assert !has_blob(t.b, unrelated) && !has_blob(t.c, unrelated)
+        // The logs now agree. Losing the cached file alone must trigger repair.
+        let large = ids[1].clone()
+        provide { app.device.Memory(t.b.f) } { app.blobs.remove(large) }
+        assert !has_blob(t.b, large)
+        t.pass(14)
+        assert read(t.b, "blobs/$large") == read(t.a, "blobs/$large")
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln(e.why); assert false } } }
+}
+
+test "linked attachment sync rejects a corrupt source and retries after repair" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.made()?
+        let file = provide { app.device.Memory(t.a.f) } { app.blobs.seal(b"whole", "test.bin", "application/octet-stream")? }
+        let id = file.blob.clone()
+        let data = read(t.a, "blobs/$id")
+        provide { app.device.Memory(t.a.f) } {
+            let e = login("", "")?
+            e.password = ""
+            e.file = .Some(move file)
+            t.a.w.s.open.save(e, T0 + 1)?
+        }
+        t.a.w.s.fill()
+        put(t.a, "blobs/$id", b"wrong")
+        t.meet("Mac A", "Phone B")
+        t.pass(12)
+        assert t.a.w.s.linked_to(2) && !has_blob(t.b, id)
+        put(t.a, "blobs/$id", data)
+        t.pass(12)
+        assert read(t.b, "blobs/$id") == data
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln(e.why); assert false } } }
+}
+
+@timeout(ms: 120000)
+test "linked attachment repair via Inbox with one or both vaults locked" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.made()?
+        let data = Vec.filled<u8>(1400000, 42)
+        let id = provide { app.device.Memory(t.a.f) } {
+            let file = app.blobs.seal(data, "locked.bin", "application/octet-stream")?
+            let id = file.blob.clone()
+            let e = login("", "")?
+            e.password = ""
+            e.file = .Some(move file)
+            t.a.w.s.open.save(e, T0 + 1)?
+            id
+        }
+        t.a.w.s.fill()
+        let unrelated = std.enc.hex_str(std.crypto.sha256(b"unrelated"))
+        put(t.a, "blobs/$unrelated", b"unrelated")
+        app.adding_tests.lock(mut t.b, t.wire)
+        app.adding_tests.lock(mut t.c, t.wire)
+        t.pass(3)
+        t.meet("Mac A", "Phone B")
+        let saw = false
+        for _ in 0..26 {
+            t.pass(1)
+            if t.b.w.s.file_progress().is_some() {
+                assert t.b.w.s.pairing_display()
+                saw = true
+            }
+        }
+        assert saw
+        assert has_blob(t.b, id) && !has_blob(t.b, unrelated)
+        assert read(t.a, "blobs/$id") == read(t.b, "blobs/$id")
+        assert !t.b.w.s.open.there() && t.b.w.s.file_progress().is_none()
+        // Which files the vault has is told by nothing on the disk: it would tell a decoy.
+        for o in ["main/file-ids"] { assert provide { app.device.Memory(t.a.f) } { app.device.Disk.read(o) }.is_none() && provide { app.device.Memory(t.b.f) } { app.device.Disk.read(o) }.is_none() }
+        app.adding_tests.lock(mut t.a, t.wire)
+        t.pass(2)
+        t.meet("Mac A", "Phone C")
+        t.pass(30)
+        assert !t.c.w.s.open.there() && !t.a.w.s.open.there()
+        assert has_blob(t.c, id) && !has_blob(t.c, unrelated)
+        assert read(t.c, "blobs/$id") == read(t.a, "blobs/$id")
+        assert !t.c.w.s.pairing_display() && !t.a.w.s.pairing_display()
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln(e.why); assert false } } }
+}
+
+@timeout(ms: 120000)
+test "an open decoy says nothing of the files that the vault's devices send one another" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.made()?
+        provide { app.device.Memory(t.a.f) } {
+            for i in 0..2 {
+                let e = login("", "")?
+                e.password = ""
+                e.file = .Some(app.blobs.seal(Vec.filled<u8>(1400000, 42 + i.to_u8()), "f$i.bin", "application/octet-stream")?)
+                t.a.w.s.open.save(e, T0 + 1 + i)?
+            }
+        }
+        t.a.w.s.fill()
+        app.adding_tests.lock(mut t.b, t.wire)
+        app.adding_tests.lock(mut t.c, t.wire)
+        assert app.refresh_tests.unlock_as("some other name", mut t.b, mut t.c, true, t.wire) == "unlocked unlocked"
+        assert t.b.w.s.open.stored.decoy
+        t.meet("Mac A", "Phone B")
+        let moved = false
+        for _ in 0..30 {
+            t.pass(1)
+            moved = moved || t.b.w.s.sharing.auto.runs.any({ r => !r.files.settled() || !r.going.is_empty() })
+            assert t.b.w.s.file_progress().is_none() && !app.auto.moving_files(t.b.w.s)
+        }
+        // They came all the same: else the test shows nothing.
+        assert moved
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln(e.why); assert false } } }
+}

@@ -1,0 +1,90 @@
+// Pictures from outside, as Linux and Windows read them: the toolkit's decoders, then the app's own steps (desktop/ui_shell/decode_desktop.blood and
+// turn_desktop.blood, windows/ui_shell/pictures_win.blood, blood/ui_shell/picture.blood; build.sh takes them). 1, or the number of a promise that does not hold.
+namespace img_fuzz
+
+/// Smaller than the app's 32 million, for speed; `bombs.py` goes to the app's own.
+const CAPS: image.Caps = image.Caps { max_pixels: 1 << 20, max_chunks: 4096 }
+
+/// Any picture: what the probe says is what comes; an exact copy as PNG reads the same.
+@export("fz_image")
+pub fn fz_image(d: [u8], mut out: [u8]) -> i32 {
+    let head = image.probe(d, CAPS)
+    if head is .Some(h) { if h.w.to_u64() * h.h.to_u64() > CAPS.max_pixels { return 10 } }
+    let one = try image.decode(d, CAPS)
+    let .Ok(p) = move one else { return 1 }
+    let .Some(h) = head else { return 2 }
+    if h.w != p.w || h.h != p.h || p.w == 0 || p.h == 0 { return 3 }
+    let n = p.w.to_u64() * p.h.to_u64()
+    if n > CAPS.max_pixels || p.pixels.len() != 4 * n { return 4 }
+    // For compare.py: the size, then the pixels.
+    if out.len() >= 8 + 4 * n {
+        std.bytes.store_u32_le_slice(mut out, 0, p.w)
+        std.bytes.store_u32_le_slice(mut out, 4, p.h)
+        let _ = std.slice.copy_bytes(mut out[8..], p.pixels)
+    }
+    if n <= 4096 {
+        let b = try { image.png_encode(image.Image { w: p.w, h: p.h, pixels: p.pixels.clone() })? } catch { _ => return 5 }
+        let q = try { image.decode(b, CAPS)? } catch { _ => return 6 }
+        if q.w != p.w || q.h != p.h || !std.bytes.eq(q.pixels, p.pixels) { return 7 }
+        let j = try { image.jpeg_encode(image.Image { w: p.w, h: p.h, pixels: p.pixels.clone() }, 1 + d[d.len() - 1].to_u32() % 100)? } catch { _ => return 1 }
+        let q = try { image.decode(j, CAPS)? } catch { _ => return 8 }
+        if q.w != p.w || q.h != p.h { return 9 }
+    }
+    1
+}
+
+/// The app's way: the longest side at most `side`, upright, on white, opaque.
+@export("fz_photo")
+pub fn fz_photo(d: [u8]) -> i32 {
+    if d.len() < 2 { return 1 }
+    let side = 1 + std.bytes.load_u16_le(d, 0).to_u64() % 700
+    let b = d[2..]
+    // Of any bytes: the app asks it only of what the decoder took.
+    let turn = img_fuzz.desktop.image_turn(b)
+    if turn < 1 || turn > 8 { return 10 }
+    if move img_fuzz.desktop.decoded(b, side) is .Some(p) {
+        if p.width == 0 || p.height == 0 || std.num.max(p.width, p.height) > side || p.rgba.len() != 4 * p.width * p.height { return 2 }
+        for i in 0..p.width * p.height { if p.rgba[4 * i + 3] != 255 { return 3 } }
+    }
+    // Without what it says of its maker; and that again changes nothing.
+    if move img_fuzz.strip.plain_jpeg(b) is .Some(j) {
+        if j.len() > b.len() { return 4 }
+        let .Some(k) = move img_fuzz.strip.plain_jpeg(j) else { return 5 }
+        if !std.bytes.eq(k, j) { return 6 }
+    }
+    if move img_fuzz.strip.plain_png(b) is .Some(j) {
+        if j.len() > b.len() { return 7 }
+        if j.len() > 8 { let .Some(k) = move img_fuzz.strip.plain_png(j) else { return 8 }; if !std.bytes.eq(k, j) { return 9 } }
+    }
+    1
+}
+
+/// What lies on Windows' clipboard, before Windows' own decoder gets it.
+@export("fz_board")
+pub fn fz_board(d: [u8]) -> i32 {
+    if d.is_empty() { return 1 }
+    let b = d[1..].to_vec()
+    let whole = d[0] & 1 == 1
+    if d[0] & 2 == 0 && b.len() >= 2 { b[0] = 66; b[1] = 77 }
+    if img_fuzz.board.board_bitmap(mut b, whole) {
+        let at = std.bytes.load_u32_le(b, 10).to_u64()
+        if at < 54 || at >= b.len() { return 2 }
+        if !whole && std.bytes.load_u32_le(b, 2).to_u64() != b.len() { return 3 }
+    }
+    let _ = img_fuzz.board.board_tiff(b)
+    if move img_fuzz.board.word_lines(d[1..]) is .Some(all) {
+        let n: u64 = 0
+        for l in all { if l.is_empty() { return 4 }; n += 4 + l.len() }
+        if n != d.len() - 1 || all.len() > 256 { return 5 }
+    }
+    1
+}
+
+/// A JPEG that breaks off (cut_door.blood). CUT.
+@export("fz_cut")
+pub fn fz_cut(d: [u8]) -> i32 {
+    image.fuzz_cut(d)
+}
+/// Made smaller while it is read (reduce_door.blood), of any bytes and of a PNG whose checksums are right. LARGE.
+@export("fz_rows")
+pub fn fz_rows(d: [u8]) -> i32 { let r = image.fuzz_reduced(d); if r != 1 { r } else { image.fuzz_large(d) } }

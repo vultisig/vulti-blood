@@ -1,0 +1,65 @@
+refused app.a background flow finishing without another lifecycle event locks once: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.an iOS row hold fires once then consumes only its own release: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.an unavailable menu never swallows a new tap: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.drops.Explorer keeps verbatim disk paths while only the file name becomes a label: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.edge_tests.iOS changed insets cancel a tap already down on the old layout: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.entry_tests.Reduce Motion snaps geometry and restores the iOS scene preference: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.entry_tests.a folder that cannot be is refused, and a window that is gone answers nothing: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.entry_tests.a fresh install, and a vault's name typed as the keyboard does: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.entry_tests.backgrounding defers the lock during pairing but not once linked: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.entry_tests.iOS idle frames process a network bell without a touch: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.entry_tests.iOS locks on the same hidden tick that observes pairing finished: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.entry_tests.iOS scanner owns the full display on the first tap and can cancel before the camera opens: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.entry_tests.iOS setup links wait for unlock and do not add a login silently: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.entry_tests.in the background a job goes on and the vault's lock is asked for once: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.headless phone links defer to the recording host: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.iOS countdown pauses offscreen and repaints on return: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.iOS display timeout changes once per visible code and restores only its own setting: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.iOS idle countdown sends one update per displayed second: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.iOS idle scanner checks for codes without a host ticket or UI input: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.iOS mail links cannot request another scheme or contain raw controls: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.iOS pending selections expire on hide or failed replacement: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.iOS pinch samples convert cumulative scale and moving center into one relative step: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.iOS scanner stops checking while covered and resets across sessions: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.iOS scripted Files selection accepts a single component: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.iOS selected image is consumed only once on the next visible frame: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.iOS stays awake only for transfer screens: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.iOS web links accept only web addresses: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.incomplete, invalid or stale iOS gestures never continue a prior pinch: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.link.Offline host cannot send, consume a frame or report a local route: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.link.Offline host never schedules discovery or acknowledges an automatic connection: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.phone dates and quantities reach the right formatter: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.phone day labels use the local midnight boundary: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.phone_media.Files save is pending until the user chooses a destination: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.phone_media.Files selection keeps its limit and ticket until the provider finishes: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.phone_media.Quick Look cannot finish early or close another sheet: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.phone_media.backgrounding closes the active picker and delivers one cancellation: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.phone_media.iOS activity distinguishes user dismissal, completed activity and platform error: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.phone_media.iOS activity reserves presentation until completion or background: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.phone_media.iOS media worker delivers from its thread and drains on close: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.phone_media.iOS opt-in health requests use cancellable download tickets: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.phone_media.iOS photo picker distinguishes cancellation and partial import: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.phone_media.iOS photo picker isolates media tickets and closes only its own request: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.phone_media.iOS photo picker refuses unsupported counts and failed presentation: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.phone_media.iOS public help downloads coexist with a picker and cancel independently: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.phone_media.iOS reminder authorization waits for one OS answer and reports errors: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.phone_media.iOS scanner cancellation returns once and prevents concurrent presentation: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.phone_media.iOS scanner permission denial consumes the worker handle exactly once: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.phone_media.iOS settings dispatch answers cannot displace a photo or survive leave: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.phone_media.iOS still capture accepts one image and cancels independently of the library: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.phone_media.installing the decoder twice keeps the same running queue: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.phone_media.late or failed staging cannot open Files or satisfy a newer save: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.phone_media.media cancellation before work during work and after delivery: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.phone_media.media queue saturation and shutdown leave no orphaned requests: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.phone_media.media tickets have a separate range and each reply is taken once: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.phone_media.only the single backup folder request may receive the bookmark: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.phone_media.orbit onboarding exported code PNG is readable without Vision: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.phone_media.serial worker stages a private file without reporting a save: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.phone_media.single-library choices never implicitly invoke the camera: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.phone_media.the headless iPhone provider cannot start a network request: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.phone_media.worker returning after cancellation removes the source before the next write: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.returning after the last flow finished still requires the lock: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.returning during pairing only cancels the pending deferral: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.save_stage.Files staging has one private source and never touches the chosen destination: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+refused app.taps, scrolling, a covered row or a clock reset cancel the pending hold: [lower] rejected emit: link exit 1: Undefined symbols for architecture arm64:
+listed=0 picked=64 executed=0 passed=0 failed=0 skipped=0 refused=64

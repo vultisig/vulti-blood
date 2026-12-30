@@ -35,7 +35,10 @@ test "Join is on a network's page where the system can, and nowhere else" {
             if !there { w.send(.Items { msg: .Join { id: "0c05" } }); assert waits(w.s) == "" && !w.s.items.wifi.under_way }
             w.s.path = []
             w.send(.Open { id: "0c07" })
-            assert !has(seen(mut w), "AXButton Join")
+            assert !has(seen(mut w), "AXButton Join") && !has(seen(mut w), "AXImage Vulti code")
+            w.s.path = []
+            w.send(.Open { id: "0c06" })
+            assert has(seen(mut w), "AXButton Show QR") && !has(seen(mut w), "AXImage Vulti code") && w.s.sheet == .None
             w.s.close()
         }
     }

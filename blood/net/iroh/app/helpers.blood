@@ -1,0 +1,104 @@
+/// What can block, each on a thread of its own: a name's lookup and the TCP connection, and the system's word on a certificate (iOS).
+namespace iroh_app
+
+/// As iroh gives each address (`DIAL_ENDPOINT_TIMEOUT`).
+const CONNECT: std.os.Timespec = std.os.Timespec { sec: 1, nsec: 500_000_000 }
+
+/// An answer for the asker `mark`.
+linear struct Answer { mark: u64, fd: Vec<std.os.Fd>, trusted: bool }
+
+linear struct Desk {
+    answers: std.sync.Channel<Answer>
+    /// Held, because the channel closes with its last sink.
+    to: std.sync.Sink<Answer>
+    wake: std.sys.Waker
+    threads: Vec<std.sys.Thread<()>>
+}
+
+fn Desk.new(move wake: std.sys.Waker) -> Desk {
+    let answers = std.sync.Channel.new<Answer>(0)
+    let to = answers.sink()
+    Desk { answers, to, wake, threads: Vec.new_linear<std.sys.Thread<()>>() }
+}
+
+fn say(to: std.sync.Sink<Answer>, wake: std.sys.Waker, move a: Answer) needs { std.sys.Net } {
+    match move to.send(move a) {
+        .Ok(_) => wake.wake(),
+        .Err(reason) => match move reason { .Closed { item } => drop(move item), .Full { item } => drop(move item) },
+    }
+}
+
+fn drop(move a: Answer) needs { std.sys.Net } {
+    let Answer { fd, .. } = move a
+    fd.drain_with { move f => std.sys.Net.close_quiet(move f) }
+}
+
+fn Desk.begin(mut d: Desk, move t: std.sys.Thread<()>) {
+    let old = std.mem.replace(mut d.threads, Vec.new_linear<std.sys.Thread<()>>())
+    old.drain_with { move x => if x.is_finished() { std.sys.Thread.join(move x) } else { d.threads.push_linear(move x) } }
+    d.threads.push_linear(move t)
+}
+
+/// A connection to the host. The answer has none if there is none.
+fn Desk.connect(mut d: Desk, mark: u64, host: str, port: u16) -> bool needs { std.sys.Net, std.sys.Dns, std.sys.Threads } {
+    match move std.sys.Thread.spawn((mark, host.clone(), port, d.answers.sink(), d.wake.share()), std.sys.Thread.Options { name: .Some("iroh-dial") }, { move x =>
+        let (m, name, p, to, w) = move x
+        let fd: Vec<std.os.Fd> = Vec.new_linear()
+        for a in looked_up(name, p) {
+            if !fd.is_empty_linear() { break }
+            match move try std.sys.Net.connect(a, .Some(CONNECT)) { .Ok(f) => fd.push_linear(move f), .Err(_) => {} }
+        }
+        say(to, w, Answer { mark: m, fd: move fd, trusted: false })
+        to.release()
+        w.release()
+    }) {
+        .Ok(t) => { d.begin(move t); true },
+        .Err(bad) => {
+            let std.sys.Thread.SpawnError { arg, .. } = move bad
+            let (_, _, _, to, w) = move arg
+            to.release()
+            w.release()
+            false
+        },
+    }
+}
+
+/// IPv4 first, as iroh does until it knows better.
+fn looked_up(host: str, port: u16) -> Vec<std.sys.SocketAddr> needs { std.sys.Dns } {
+    if (try std.sys.IpAddr.parse(host)) is .Ok(_) { return try { std.sys.SocketAddr.from_dns([host.clone()], port)? } catch { std.Malformed { .. } => [] } }
+    let texts: Vec<str> = try { std.sys.Dns.resolve(host)? } catch { _ => [] }
+    let all = try { std.sys.SocketAddr.from_dns(texts, port)? } catch { std.Malformed { .. } => [] }
+    let sorted: Vec<std.sys.SocketAddr> = []
+    for a in all { if a.ip() is .V4(_) { sorted.push(a) } }
+    for a in all { if !(a.ip() is .V4(_)) { sorted.push(a) } }
+    sorted
+}
+
+/// Whether the system trusts these certificates for the host.
+fn Desk.judge(mut d: Desk, mark: u64, chain: Vec<Vec<u8>>, host: str) -> bool needs { std.sys.Net, std.sys.Threads, libtailcat.Trust } {
+    match move std.sys.Thread.spawn((mark, chain.clone(), host.clone(), d.answers.sink(), d.wake.share()), std.sys.Thread.Options { name: .Some("iroh-judge") }, { move x =>
+        let (m, certs, name, to, w) = move x
+        let yes = libtailcat.Trust.trusts(certs, name)
+        say(to, w, Answer { mark: m, fd: Vec.new_linear(), trusted: yes })
+        to.release()
+        w.release()
+    }) {
+        .Ok(t) => { d.begin(move t); true },
+        .Err(bad) => {
+            let std.sys.Thread.SpawnError { arg, .. } = move bad
+            let (_, _, _, to, w) = move arg
+            to.release()
+            w.release()
+            false
+        },
+    }
+}
+
+/// Waits for whoever is still busy: a lookup can take some seconds.
+fn Desk.close(move d: Desk) needs { std.sys.Net } {
+    let Desk { answers, to, wake, threads } = move d
+    to.release()
+    answers.close_drain { move a => drop(move a) }
+    threads.drain_with { move t => std.sys.Thread.join(move t) }
+    wake.release()
+}

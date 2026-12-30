@@ -28,7 +28,7 @@ pub fn Sheet.open(move ask: app.fill.Ask, move words: app.words.Words, dark: boo
 }
 
 /// One event, the work it left, and the frame. A lookup is made in the turn after the frame that says "busy".
-pub fn step_fill(move s: Sheet, canvas: Canvas, now_ns: u64, kind: u32, mods: u32, a: i32, b: i32) -> Sheet needs { Given } {
+pub fn step_fill(move s: Sheet, canvas: Canvas, now_ns: u64, kind: u32, mods: u32, a: i32, b: i32) -> Sheet needs { Given, page.Page } {
     let Sheet { f, win, shell, text, at_ns, shown, heard } = move s
     let t = Told { f: move f, heard: move heard }
     let t_ns = std.num.max(now_ns, at_ns)
@@ -39,7 +39,7 @@ pub fn step_fill(move s: Sheet, canvas: Canvas, now_ns: u64, kind: u32, mods: u3
     app.fill.turn(mut t.f, now)
     if shown { if std.mem.replace(mut t.f.task, .None) is .Some(job) { let got = app.fill.run(move job, t.f.words, now); app.fill.land(mut t.f, move got, now) } }
     ui.dispatch_with(mut win, mut t, .PickKey { i: NONE }, draw_fill, told_fill)
-    let _ = win.step_with(t, mut shell, canvas, draw_fill)
+    provide { PageWidths } { let _ = win.step_on_canvas(t, mut shell, canvas, draw_fill) }
     text = if shell.core.fb.text.is_empty() { win.slab.v.decl.bytes.clone() } else { shell.core.fb.text.clone() }
     let Told { f: g, .. } = move t
     Sheet { shown: g.task.is_some(), f: move g, win: move win, shell: move shell, text: move text, at_ns: t_ns }

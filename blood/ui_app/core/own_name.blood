@@ -29,6 +29,13 @@ pub fn group(named: Option<str>) -> str {
 /// above: in another app's bundle it would change that app's.
 pub fn may_start(id: Option<str>) -> bool { if id is .Some(i) { i == ID } else { false } }
 
+/// The ids that the Chrome Web Store and Edge Add-ons gave the extension, with a blank between: they may talk to the browsers' host beside the copy
+/// in the bundle (core/extension.blood). None here: the experiment is in no store. A release build has VULTI_CHROME_ID and VULTI_EDGE_ID.
+pub const STORE_IDS: str = ""
+
+/// The one identity whose windows may be pictured: the isolated Mac restore rehearsal's. A release build has none (release/names.py).
+pub const PICTURED: str = "org.vulti.blood.restoremac"
+
 /// Only the isolated Mac restore rehearsal allows screenshots and screen sharing.
 /// Both welcome and main use the same compiled identity checked by may_start.
-pub fn private_window() -> bool { ID != "org.vulti.blood.restoremac" }
+pub fn private_window() -> bool { PICTURED.is_empty() || ID != PICTURED }

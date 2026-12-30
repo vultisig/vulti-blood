@@ -1,9 +1,12 @@
 #!/bin/sh
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
+. "$here/../../env.sh"
 root=$(cd "$1" && pwd)
-repo=${BLOOD_SRC:-"$HOME/Dev/Vulti/blood-fork"}
-b=${BLOOD_NET:-"$HOME/Dev/Vulti/blood-out/upstream-0.0.23/blood"}
+vt_src
+repo=$BLOOD_SRC
+vt_net
+b=$BLOOD_NET
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 cd "$out"

@@ -1,37 +1,22 @@
-# Vulti Blood download previews
+# Download packages: superseded
 
-Use test vaults. Keep signing material and artifacts outside the public repository. A preview has its own identity. It cannot update production Vulti.
+2026-12-30, release session. This page was a how-to written by another agent on 28 to 30 December, with no decision
+behind it. It is replaced by:
 
-## Mac
+- `reports/production/release-steps.md`: what only the owner does, per platform, with the commands;
+- `release/README.md`: the one release command, the switch, the names;
+- `reports/production/release.md`: what was built and what was not.
 
-Build the native macOS application and its extensions for the same team and provisioned groups. Check the embedded versions, entitlements, AutoFill registration and signing requirements before packaging. The development image is only for provisioned Macs.
+Why it was taken out rather than kept beside them:
 
-```sh
-sh mac/ui-shell/dmg.sh --local "$SIGNED_APP" "$OUT/Vulti-Blood-$VERSION-$BUILD-arm64-local.dmg"
-```
+1. It told the reader to sign with Developer ID, notarize (`dmg.sh --notarize` submits to Apple) and hand out a
+   sideloaded Android package. Those are the owner's acts alone (decisions 70 and 71), and nothing may be handed
+   out before the ledger's rows are green.
+2. It named identities nobody decided: `com.vulti.blood.preview`, "Vulti Blood Preview", a preview signing key to
+   keep. Decision 73: separate apps with identifiers the owner chooses (`reports/production/identifiers.md`).
+3. Its version and build numbers were arguments typed by hand; there is one file now (`release/version`).
+4. Its Android command builds arm64 only and no bundle; its Mac path names no extension step that can be notarized
+   (`mac/ext/plugins.sh` signed with `--timestamp=none`).
 
-For a direct download, sign nested code and the host with Developer ID Application, hardened runtime, secure timestamps and appropriate distribution profiles. Set `VULTI_SECURE_TIMESTAMP=1` for the extension and app bundlers. The following command submits the signed disk image to Apple, waits for notarization, staples the ticket and verifies the result. Use only for a release authorized for submission.
-
-```sh
-sh mac/ui-shell/dmg.sh --notarize "$DEVELOPER_ID" "$NOTARY_PROFILE" "$SIGNED_APP" "$OUT/Vulti-$VERSION-$BUILD.dmg"
-```
-
-Check Gatekeeper on a clean Mac after downloading the image. Verify every advertised architecture and rehearse a populated upgrade with the existing app identifier, designated requirement, Keychain groups and app group. Keep preview identities separate.
-
-A Mac App Store build needs App Sandbox and a separate App Store distribution upload. Test the container migration, file permissions, networking, AutoFill and helpers under sandbox restrictions before submission. Use the existing macOS version in App Store Connect or add macOS to the existing app if eligible. See [Apple packaging](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution), [App Sandbox](https://developer.apple.com/documentation/security/app-sandbox) and [adding platforms](https://developer.apple.com/help/app-store-connect/create-an-app-record/add-platforms/).
-
-## Android
-
-Use the [Android workspace instructions](../android/ui_shell/README.md) to produce an arm64 device library with the same toolkit as the Java host. Set `WORDS`, `VULTI_KEYSTORE`, `VULTI_ALIAS` and `VULTI_STORE_PASS_FILE`. The latter points to a private one-line password file. Set `VULTI_KEY_PASS_FILE` if the key uses another password.
-
-```sh
-sh android/ui_shell/apk.sh --sideload "$VERSION" "$BUILD" "$W/libapp.so" "$OUT/Vulti-Blood-Preview-$VERSION-$BUILD-arm64.apk"
-```
-
-This produces a non-debuggable package named `com.vulti.blood.preview`. Keep the preview key safe for updates and increase the build number on every release. Verify the certificate fingerprint against the previous build before publishing. Test a clean install and an update on physical hardware. Production updates require the production application ID and compatible signing lineage. See [Android app signing](https://developer.android.com/studio/publish/app-signing).
-
-Create a checksum file in the clean release folder after signing and stapling.
-
-```sh
-(cd "$OUT" && shasum -a 256 ./*.dmg ./*.apk > SHA256SUMS && shasum -a 256 -c SHA256SUMS)
-```
+What was right in it is kept in the pages above: test vaults only; keys and packages outside the repository;
+check the certificate before an update; a checksum file after signing.

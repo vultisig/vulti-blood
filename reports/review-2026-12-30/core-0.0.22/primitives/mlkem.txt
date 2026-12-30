@@ -1,0 +1,57 @@
+mlkem
+compiler  blood 0.0.22 (#22a8a91f, store vintage #97d9c993), sha256 00ef5d447d5caaf6ee633e00cf645aeb4904c7fd9f0e381145721d99067bfc88
+sources   4d8d31ec1677906e7e489b86d40847b47dc4a223
+machine   Linux x86_64
+rust      libcrux-ml-kem 0.0.12
+ML-KEM-keyGen-FIPS203 tg  2 key generation: Blood: 25/25 cases, 50 comparisons
+ML-KEM-keyGen-FIPS203 tg  2 key generation: libcrux: 25/25 cases, 50 comparisons
+ML-KEM-keyGen-FIPS203 tg  2 key generation: libcrux portable: 25/25 cases, 50 comparisons
+ML-KEM-encapDecap-FIPS203 tg  2 encapsulation: Blood: 25/25 cases, 50 comparisons
+ML-KEM-encapDecap-FIPS203 tg  2 encapsulation: libcrux: 25/25 cases, 50 comparisons
+ML-KEM-encapDecap-FIPS203 tg  2 encapsulation: libcrux portable: 25/25 cases, 50 comparisons
+ML-KEM-encapDecap-FIPS203 tg  5 decapsulation: Blood: 10/10 cases, 20 comparisons
+ML-KEM-encapDecap-FIPS203 tg  5 decapsulation: libcrux: 10/10 cases, 10 comparisons
+ML-KEM-encapDecap-FIPS203 tg  5 decapsulation: libcrux portable: 10/10 cases, 10 comparisons
+ML-KEM-encapDecap-FIPS203 tg  9 decapsulationKeyCheck: Blood: 10/10 cases, 10 comparisons
+ML-KEM-encapDecap-FIPS203 tg  9 decapsulationKeyCheck: libcrux: 10/10 cases, 10 comparisons
+ML-KEM-encapDecap-FIPS203 tg 10 encapsulationKeyCheck: Blood: 10/10 cases, 10 comparisons
+ML-KEM-encapDecap-FIPS203 tg 10 encapsulationKeyCheck: libcrux: 10/10 cases, 10 comparisons
+ML-KEM-encapDecap-FIPS203 tg 10 encapsulationKeyCheck: libcrux portable: 10/10 cases, 10 comparisons
+ML-KEM-encapDecap-FIPS203-tr1 tg  3 decapsulation, key from its seed: Blood: 15/15 cases, 30 comparisons
+ML-KEM-encapDecap-FIPS203-tr1 tg  3 decapsulation, key from its seed: libcrux: 15/15 cases, 15 comparisons
+ML-KEM-encapDecap-FIPS203-tr1 tg  3 decapsulation, key from its seed: libcrux portable: 15/15 cases, 15 comparisons
+ML-KEM-encapDecap-FIPS203-tr1 tg  4 decapsulation: Blood: 27/27 cases, 54 comparisons
+ML-KEM-encapDecap-FIPS203-tr1 tg  4 decapsulation: libcrux: 27/27 cases, 27 comparisons
+ML-KEM-encapDecap-FIPS203-tr1 tg  4 decapsulation: libcrux portable: 27/27 cases, 27 comparisons
+ML-KEM-encapDecap-FIPS203-tr1 tg  8 encapsulation: Blood: 25/25 cases, 50 comparisons
+ML-KEM-encapDecap-FIPS203-tr1 tg  8 encapsulation: libcrux: 25/25 cases, 50 comparisons
+ML-KEM-encapDecap-FIPS203-tr1 tg  8 encapsulation: libcrux portable: 25/25 cases, 50 comparisons
+ML-KEM-encapDecap-FIPS203-tr1 tg 11 encapsulationKeyCheck: Blood: 10/10 cases, 10 comparisons
+ML-KEM-encapDecap-FIPS203-tr1 tg 11 encapsulationKeyCheck: libcrux: 10/10 cases, 10 comparisons
+ML-KEM-encapDecap-FIPS203-tr1 tg 11 encapsulationKeyCheck: libcrux portable: 10/10 cases, 10 comparisons
+ML-KEM-encapDecap-FIPS203-tr1 tg 14 decapsulationKeyCheck: Blood: 10/10 cases, 10 comparisons
+ML-KEM-encapDecap-FIPS203-tr1 tg 14 decapsulationKeyCheck: libcrux: 10/10 cases, 10 comparisons
+TOTAL Blood: 167/167 cases, 294 comparisons
+TOTAL libcrux: 167/167 cases, 242 comparisons
+TOTAL libcrux portable: 147/147 cases, 222 comparisons
+TOTAL not run: 0 cases
+test nist_acvp ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test built_for_ml_kem_768 ... ok
+decapsulation keys: refused=4000 accepted=6000
+decapsulation_key_check_agrees: iterations=10000 comparisons=36000 mismatches=0
+test decapsulation_key_check_agrees ... ok
+encapsulation keys: refused=75000 accepted=25000
+malformed_encapsulation_keys_are_refused_by_both: iterations=100000 comparisons=437500 mismatches=0
+test malformed_encapsulation_keys_are_refused_by_both ... ok
+unchecked_decapsulation_agrees_on_arbitrary_keys: iterations=10000 comparisons=20000 mismatches=0
+test unchecked_decapsulation_agrees_on_arbitrary_keys ... ok
+test wrong_lengths_are_refused ... ok
+damaged_ciphertexts_give_the_same_rejection_secret: iterations=100000 comparisons=400000 mismatches=0
+test damaged_ciphertexts_give_the_same_rejection_secret ... ok
+every_coefficient_value_at_every_place: iterations=768 comparisons=6296064 mismatches=0
+test every_coefficient_value_at_every_place ... ok
+random_seeds_agree: iterations=100000 comparisons=962500 mismatches=0
+test random_seeds_agree ... ok
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.33s
+pass

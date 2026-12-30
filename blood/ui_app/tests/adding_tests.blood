@@ -80,6 +80,7 @@ test "a vault on two devices gets its third: who scans when, every size, and all
         let before = slot(a)?
         let old = copy_of(a)?
         a.w.send(.Settings)
+        assert a.w.press("Devices and activity") == ""
         assert a.seen().contains("Adds a third device.") && a.w.press("Add device") == ""
         a.turn(wire)
         // It locked first: its open copy has the share from before.
@@ -409,7 +410,7 @@ test "Replace device with the emergency key: read on the check, another vault's 
         a.turn(wire)
         // Settings asks for a device that has not synced for a month, with both answers under it.
         a.w.s.open.contents.devices = [app.session.Seen { id: 2, name: "Phone B", synced_at: a.w.s.now - 31 * 86400, watermark: 0 }]
-        assert a.w.press("Settings") == "" && has(a.seen(), "AXStaticText Phone B hasn't synced in a month. Still have it?")
+        assert a.w.press("Settings") == "" && a.w.press("Devices and activity") == "" && has(a.seen(), "AXStaticText Phone B hasn't synced in a month. Still have it?")
         assert a.w.press("I still have it") == ""
         a.turn(wire)
         assert a.w.s.sharing.lost_kept.len() == 1 && !a.seen().contains("Still have it?") && a.w.s.sheet == .None
@@ -547,6 +548,42 @@ test "backup first: only join the matching vault and wait for approval before re
                 assert !c.w.s.has_main && c.w.s.incoming.file.is_empty()
                 assert slot(a)?.epoch == before.epoch && slot(b)?.epoch == before.epoch
             }
+            a.end()
+            b.end()
+            c.end()
+        }
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "a record part that does not go in: an ordinary Add device leaves it out, one that restores a backup stops" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for strict in [false, true] {
+            let wire = files()
+            defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+            let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+            vault_of(mut a, mut b, mut c, 2, wire)
+            save(mut a, "amber.example", T0 + 5)?
+            lock(mut b, wire)
+            a.w.send(.Settings)
+            assert a.w.press("Devices and activity") == "" && a.w.press("Add device") == ""
+            a.turn(wire)
+            b.scan(a.w.s.shown_code(), wire)
+            for _ in 0..3 { a.turn(wire); b.turn(wire) }
+            // As a host that restores: what it tells the new device is all that this is about.
+            a.w.s.sharing.adding.recovering = strict
+            c.scan(a.w.s.shown_code(), wire)
+            let spoilt = false
+            for _ in 0..16 {
+                a.turn(wire)
+                b.turn(wire)
+                // All records are here, and what follows them is not: one more, which is none.
+                let n = c.w.s.sharing.adding.parts.len()
+                if !spoilt && n > 0 && c.w.s.sharing.adding.received == .Some((n, n)) { c.w.s.sharing.adding.parts.push([1, 2, 3]); spoilt = true }
+                c.turn(wire)
+            }
+            assert spoilt
+            if strict { assert c.kind() == "failed" && !c.w.s.has_main }
+            else { assert c.kind() == "unlocked" && c.w.s.open.contents.entries.len() == 1 }
             a.end()
             b.end()
             c.end()

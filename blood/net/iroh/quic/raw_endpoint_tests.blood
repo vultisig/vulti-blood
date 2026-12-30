@@ -130,3 +130,53 @@ test "a quiet connection says something every 5 seconds, and lives" {
     assert times.len() >= 19 && times.len() <= 60
     for i in 1..times.len() { assert times[i] - times[i - 1] <= 5_100 }
 }
+
+test "after 14 seconds without a way both go on at once when they are told that it is there again" {
+    let e = raw_endpoint()?
+    defer e.wipe()
+    e.add_random(Vec.filled(4096, 9u8).view_of())
+    let c = raw_connection(1)?
+    defer c.wipe()
+    talk(mut c, mut e, 5001, 0)
+    talk(mut c, mut e, 5001, 100)
+    let id = e.open_connections()[0]
+    let stream = c.open(.Bidi)?
+    let data = Vec.filled<u8>(9000, 7)
+    assert c.write(stream, data.view_of())? == 9000
+    // All that either says is lost.
+    let ms: u64 = 100
+    let out = Batch.new()
+    while ms < 14_000 {
+        while c.transmit(mut out, at_ms(ms)) { c.sent(mut out, out.items.len(), at_ms(ms)) }
+        while e.transmit(mut out, at_ms(ms)) { e.sent(mut out, out.items.len(), at_ms(ms)) }
+        let next = std.num.min<std.time.Instant>(c.deadline() ?? at_ms(14_000), e.deadline() ?? at_ms(14_000))
+        ms = std.num.max<u64>(ms + 1, (next.ns.saturating_sub(at_ms(0).ns) + 999_999) / 1_000_000)
+        if ms < 14_000 { c.expire(at_ms(ms)); e.expire(at_ms(ms)) }
+    }
+    // Left alone the next word is seconds away.
+    ms = 14_000
+    assert c.recovery.pto_count > 5 && backed_off(c.recovery, .Application).ns > 5_000_000_000
+    c.way_changed(at_ms(ms))
+    let _ = e.with(id) { mut x => x.way_changed(at_ms(ms)) }
+    let got = std.bytes.Bytes.new()
+    while ms < 14_500 && got.len() < 9000 {
+        talk(mut c, mut e, 5001, ms)
+        let _ = e.with(id) { mut x => { let _ = x.read(stream, mut got, 9000) catch { _ => Read { len: 0, fin: true } } } }
+        ms += 10
+        c.expire(at_ms(ms))
+        e.expire(at_ms(ms))
+    }
+    assert got.len() == 9000 && ms < 14_300
+}
+
+test "the next of the peer's IDs is taken once, and the old one is retired" {
+    let (one, two) = (bquic.tls.ConnectionId.from_bytes([1u8; 8])?, bquic.tls.ConnectionId.from_bytes([2u8; 8])?)
+    let p = PeerIds { active: [PeerId { sequence: 0, id: one }] }
+    use_next_id(mut p)
+    assert p.active.len() == 1 && !has_id_to_retire(p)
+    p.active.push(PeerId { sequence: 1, id: two, reset_token: .Some([3; 16]) })
+    use_next_id(mut p)
+    assert current_id(p) == two && p.active.len() == 1 && take_id_to_retire(mut p) == .Some(0) && !has_id_to_retire(p)
+    use_next_id(mut p)
+    assert current_id(p) == two
+}

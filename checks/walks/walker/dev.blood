@@ -633,7 +633,7 @@ fn page_name(p: app.Page) -> str {
         .Entry { .. } => "entry", .Site { .. } => "site", .Settings => "settings", .Health => "health", .Held => "held"
         .Items { page } => match page { .Same => "same", .Weak => "weak", .With { .. } => "with", .Activity => "activity", .NewNote => "newnote" }
         .Sharing { page } => match page { .Backup => "backup", .Rename => "rename", .Share => "share", .ShareKind { .. } => "sharekind", .Member { .. } => "member" }
-        .System { page } => match page { .Help { .. } => "help", .BotAlways { .. } => "botalways", .BotGrant { .. } => "botgrant", .KeyForm { .. } => "keyform" }
+        .System { page } => match page { .Help { .. } => "help", .BotAlways { .. } => "botalways", .BotGrant { .. } => "botgrant", .KeyForm { .. } => "keyform", .Preferences { .. } => "preferences" }
     }
 }
 fn sheet_name(p: app.Sheet) -> str {

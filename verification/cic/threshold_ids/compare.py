@@ -1,10 +1,11 @@
 """Exercise the original Rust and Blood check_ids on the same complete slices."""
+import sys
 from pathlib import Path
 import hashlib, os, shutil, subprocess, tempfile
 
 here=Path(__file__).resolve().parent
 root=here.parents[2]
-rust=Path(os.environ.get('VULTI_RUST',Path.home()/'Dev/Vulti/vulti'))
+rust=Path(os.environ.get("VULTI_RUST") or sys.exit("Set VULTI_RUST to a clone of github.com/vultisig/vulti that holds 3f6bfc16"))
 rev='3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8'
 raw=subprocess.check_output(['git','-C',rust,'show',rev+':crates/vulti-core/src/group.rs'])
 if hashlib.sha256(raw).hexdigest()!='860f1be9d22074127746ba1fd09029c445f1ff02b3196ab51232ab60e5139a4b':

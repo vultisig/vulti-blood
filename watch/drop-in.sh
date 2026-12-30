@@ -1,5 +1,5 @@
 #!/bin/sh
-# ON A MAC: the watch app of a checkout of vultisig/vulti (3f6bfc16, for this alone) with the Blood core in the
+# ON A MAC: the watch app of a checkout of vultisig/vulti (v26.9, the bar by decision 67, or 3f6bfc16; for this alone) with the Blood core in the
 # place of the Rust one. Its SwiftUI and its engine stay as they are; the iPhone app beside it keeps the Rust core.
 #
 #   watch/drop-in.sh <checkout> [target ...]
@@ -34,6 +34,8 @@ rm -rf "${to:?}/bindings/blood"; mkdir -p "$to/bindings/blood"
 cp "$swift/DropIn/vulti_ffi.swift" "$to/bindings/blood/"
 # Without its `public`, or the linker keeps all 331 functions: 3.1 MB in the place of 9.9 (reports/handoff/ios/watch-2.md).
 python3 "$here/internal-wrapper-local.py" "$to/bindings/blood/vulti_ffi.swift"
+# The word lists with only the text the watch can show (the owner, 27 December; reports/handoff/ios/watch-4.md).
+python3 "$here/words-watch-local.py" "$to" --apply
 # shellcheck disable=SC2086
 xcodebuild -create-xcframework $libraries -output "$to/bindings/blood/VultiBloodWatch.xcframework"
 echo "drop-in: done. The Rust core for the iPhone app: scripts/build-ios.sh in the checkout."

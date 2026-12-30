@@ -14,6 +14,8 @@ mkdir -p "$W/watch/layout" "$W/watch/view"
 cp "$here"/../watch/layout/*.blood "$W/watch/layout/"
 cp "$here"/../watch/view/*.blood "$W/watch/view/"
 cp "$here"/blood/shell/*.blood "$W/shell/ui_shell/"
+# One file more in the workspace's copy of the toolkit: the app's own text measuring answered by the canvas.
+cp "$here"/blood/ui/*.blood "$W/pkg/ui/"
 python3 - "$W" <<'P'
 import sys
 from pathlib import Path
@@ -45,4 +47,5 @@ rm -rf "$W/hiding"; mkdir -p "$W/hiding/hide"; cp "$here"/blood/hide/*.blood "$W
 echo 'Workspace { members: ["hide"] }' > "$W/hiding/workspace.blood"
 (cd "$W/hiding" && blood build hide --target wasm32-unknown-unknown --emit cdylib --release --opt 3 -o "$W/hide.wasm")
 ls -l "$W/demo.wasm" "$W/hide.wasm"
-[ "$how" = --dev ] || { cp "$W/demo.wasm" "$W/hide.wasm" "$here/page/"; python3 "$here/stamp.py" "$(cat "$W/app-commit")"; }
+# VB_PAGE: the page to put them in and stamp, in the place of this checkout's (release/wasm.sh).
+[ "$how" = --dev ] || { cp "$W/demo.wasm" "$W/hide.wasm" "${VB_PAGE:-$here/page}/"; python3 "$here/stamp.py" "$(cat "$W/app-commit")"; }

@@ -1,4 +1,13 @@
-# Handshake port fidelity
+# Handshake decisions: the port against upstream code and three hand-written summaries
+
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** Three kinds. (1) First-byte tables and the server dispatch, cut from `blood/net/iroh/quic/tls/{client,server}.blood` and compared with stored excerpts of upstream bquic (`originals/sources.json`, pinned by SHA-256; `origins.py` re-derives them from the five trees and is not part of the run). (2) `iroh_pin`/`rust_pin`, `tls_peer`/`old_tls_peer`, `tailcat_hello`/`go_hello`: both sides written by hand in `stage.py`; `tls_peer` and `old_tls_peer` are the same text. (3) Seven further summaries written by hand, with history theorems over them.
+- **Shows:** For (1): the port's dispatch equals upstream's on the four phases they share. For (2) and (3): the hand-written summaries have the stated outputs, and two summaries with the same postcondition agree.
+- **Assumes:** For (2) and (3), that each summary says what the real code does. Every signature, certificate and key check is a Boolean input shared by both sides. `rust_pin` equates Rust's "DNS name decodes" with Blood's "expected key present".
+- **Does not show:** That the Blood handshake accepts the same peers as iroh, Blood TLS or Go's tailcat. No differential run exists for this bundle.
+<!-- scope:end -->
 
 [Blood contracts](handshake_spec.blood) discharged 134 conditions over 18 targets. [Eight additional theorems](handshake.proof) cover three cross-implementation comparisons and five history properties. The strongest direct comparison is the bquic server’s message-type decision. It runs the original and ported match expressions on the same symbolic byte for every shared phase. The other equivalences compare projections onto acceptance decisions.
 
@@ -7,11 +16,11 @@
 | Upstream | Comparison and scope |
 | --- | --- |
 | [bquic fe89e484](https://github.com/deepso7/bquic/tree/fe89e48440800beaf375b17074bf560dd1ab2761/pkg/bquic) | `server_dispatch_parity` proves agreement for ClientHello, Finished, Complete and Failed. The port adds ClientKey and ClientProof. Their expected bytes are 11 and 15, both at Handshake level. The original client `expects` and `reading_level` functions match byte for byte and are proved against explicit message and level tables. Staging erases unused payloads and fields. These are first-byte decisions, assuming a new message at the appropriate level. |
-| [Blood v0.0.23](https://github.com/anomalyco/blood/tree/f3fc22cb0beab5bef698feaf274a7d472deb61af/pkg/tls) | `tls_peer.parity` proves equal acceptance if the certificate signature scheme is present, the supplied Finished comparison succeeds and no trailing bytes remain. The stager checks `hs_check_finished` is identical and `hs_on_finished_inner` differs only by retaining the certificate chain. The proof abstracts the comparison result and does not establish equivalence of the returned objects. |
+| [Blood v0.0.23](https://github.com/anomalyco/blood/tree/f3fc22cb0beab5bef698feaf274a7d472deb61af/pkg/tls) | `tls_peer.parity` shows that the two summaries, which are the same text, accept alike if the certificate signature scheme is present, the supplied Finished comparison succeeds and no trailing bytes remain. The stager checks `hs_check_finished` is identical and `hs_on_finished_inner` differs only by retaining the certificate chain. The proof abstracts the comparison result and does not establish equivalence of the returned objects. |
 | [iroh 1.7.0](https://github.com/n0-computer/iroh/blob/21eba9a79aacee3542db5ca2e820c8414e36f26f/iroh/src/tls/verifier.rs) | `iroh_pin.parity` compares the Rust server-certificate decision with the Blood client’s raw-key check. The two use different decision orders. Both require one entry, a 44-byte Ed25519 SPKI with the expected prefix, an available expected identity and matching key bytes. The model equates Rust DNS-name decoding success with availability of the expected key. It assumes a parsed end entity and represents whole-SPKI equality by length, prefix and key equality. Parsing, identity lookup, signature verification and error codes remain outside. |
 | [Go Tailcat v0.8.0](https://github.com/tailscale/tailcat/tree/b9491c13c63925af4119aca70bd21b1691ff3d5b) | `tailcat_hello.parity` compares the first admission decision for a server receiving an identified meow ping. Both require at least 4 + 1 + 32 + 32 bytes, a nonzero disco key and permission. The relay supplies the source identity. The Go callback must implement the same list policy, with an empty list allowing everyone. The calculation uses the two raw widths from [Tailscale 6a92f86a](https://github.com/tailscale/tailscale/tree/6a92f86aceb2/types/key). |
 
-Go returns early for an existing client and can suppress concurrent pending callbacks. Blood checks its static list before looking up the peer. Those cases, peer eviction and actual tunnel establishment are outside the Go equivalence. The separate `tailcat_welcome` contract checks the Blood resource policy for known peers and for adding a tunnel below or at the 256-peer cap.
+Go returns early for an existing client and can suppress concurrent pending callbacks. Blood checks its static list before looking up the peer. Those cases, peer eviction and actual tunnel establishment are outside the Go comparison. The separate `tailcat_welcome` contract checks the Blood resource policy for known peers and for adding a tunnel below or at the 256-peer cap.
 
 ## Additional implementation properties
 

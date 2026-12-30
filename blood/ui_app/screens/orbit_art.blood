@@ -1,0 +1,97 @@
+// One orbit clock for both shields. Only the two medallions trade places.
+namespace app.sketch
+
+pub fn vault_name(index: u8) -> str {
+    match index-1 { 0 => "Red", 1 => "Teal", 2 => "Blue", 3 => "Violet", 4 => "Magenta", 5 => "Gold", 6 => "Green", _ => "Grey" }
+}
+
+pub fn vault_colour(index: u8, dark: bool) -> ui.Color {
+    let (light, night) = match index-1 {
+        0 => (0xB3122Au32, 0xFF4A55u32)
+        1 => (0x206967u32, 0x69D8D4u32)
+        2 => (0x2A5FA5u32, 0xADC9EEu32)
+        3 => (0x753EC9u32, 0xD2BEF0u32)
+        4 => (0xA13183u32, 0xECB7DEu32)
+        5 => (0x7D581Du32, 0xE9C088u32)
+        6 => (0x246C33u32, 0x80DA92u32)
+        _ => (0x5C5F66u32, 0xC5C7CBu32)
+    }
+    ui.Color.from_rgb(if dark { night } else { light },1.0)
+}
+
+fn Sketch.track(mut a: Sketch, x: f32, y: f32, r: f32, color: ui.Color, width: f32 = 1.0) {
+    a.card(box(x-r,y-r,2.0*r,2.0*r),r,ui.Color.clear(),color,width)
+}
+fn Sketch.vault_mark(mut a: Sketch, c: app.look.Ink, x: f32, y: f32, scale: f32) {
+    if scale <= 0.01 { return }
+    a.gold = c.primary
+    a.emblem(c,x,y,scale)
+}
+pub fn Sketch.vault_orbit(mut a: Sketch, c: app.look.Ink, dark: bool, seconds: f32, other: u8, progress: f32, gap: f32, unread: u64) {
+    let t = progress*progress*(3.0-2.0*progress)
+    let pulse = std.f32.sin(t*3.14159265)
+    let front = 0.5-0.5*std.f32.cos(t*3.14159265)
+    let (x,y) = (160.0+gap,135.0f32)
+    let swell = 1.0+0.095*pulse
+    for (r,alpha) in [(82.0f32,0.19f32),(100.0,0.085),(117.0,0.14)] {
+        a.track(x,y,r*swell,c.primary.with_alpha(alpha))
+    }
+    for (name,radius,r,angle) in planets(seconds) {
+        let phase = angle+0.19*pulse
+        let k = 1.0-0.22*pulse
+        a.badge(c,name,x+radius*swell*std.f32.cos(phase),y+radius*swell*std.f32.sin(phase),r*k,15.5*k)
+    }
+    let dx = 106.0+gap
+    a.vault_mark(c,x+dx*(1.0-front),y+56.0*pulse,0.53+0.47*front)
+    let b = c
+    if other == 0 {
+        b.primary = c.soft
+        a.badge(b,"plus",x+dx,y,25.0,22.0)
+        a.track(x+dx,y,25.0,c.soft.with_alpha(0.33),1.5)
+        return
+    }
+    b.primary = vault_colour(other,dark)
+    let (cx,cy) = (x+dx*front,y-56.0*pulse)
+    let k = 1.0-0.47*front
+    a.vault_mark(b,cx,cy,k)
+    a.track(cx,cy,56.0*k,b.primary.with_alpha(0.32),1.5)
+    if unread > 0 && front > 0.8 {
+        let (left,top) = (cx-22.0,cy-22.0)
+        a.disc(left,top,14.0,b.primary)
+        a.text(if unread > 99 { "99+" } else { "$unread" },left,top,13.0,b.on_primary,true,false)
+    }
+}
+pub fn Sketch.another(mut a: Sketch, c: app.look.Ink, dark: bool, seconds: f32, progress: f32) {
+    let wave = 3.0*std.f32.sin(seconds*1.57079633)
+    for i in 0..3 { a.track(140.0,116.0,73.0+i.to_f32()*16.0,c.primary.with_alpha(0.13)) }
+    a.vault_mark(c,134.0,116.0+wave,1.0)
+    let b = c
+    b.primary = vault_colour(2,dark)
+    let t = progress*progress*(3.0-2.0*progress)
+    a.vault_mark(b,175.0+42.0*t,100.0-wave,0.59*t)
+}
+pub fn Sketch.palette_orbit(mut a: Sketch, c: app.look.Ink, dark: bool, pick: u8, progress: f32) {
+    let t = progress*progress*(3.0-2.0*progress)
+    for r in [82.0f32,113.0,139.0] { a.track(160.0,164.0,r,c.primary.with_alpha(0.15)) }
+    a.vault_mark(c,160.0,164.0,1.0)
+    for i in 0..8 {
+        let n = i.to_u8()+1
+        let angle = -1.57079633+i.to_f32()*0.78539816+0.5*(t-1.0)
+        let scale = 0.55+0.45*t
+        let (x,y) = (160.0+scale*113.0*std.f32.cos(angle),164.0+scale*113.0*std.f32.sin(angle))
+        let tint = vault_colour(n,dark)
+        let r = if n == pick { 21.0*scale } else { 18.0*scale }
+        a.disc(x,y,r+3.0,c.raised)
+        if n == 1 {
+            a.disc(x,y,r,app.look.mixed(c.raised,tint,0.28))
+            a.symbol("lock.fill",box(x-7.0,y-7.0,14.0,14.0),c.text)
+            a.text("In use",x,y-32.0,12.0,c.soft,true,false)
+        } else {
+            a.disc(x,y,r,tint)
+            if n == pick {
+                a.track(x,y,r+4.5,tint,2.0)
+                a.symbol("checkmark",box(x-8.0,y-8.0,16.0,16.0),c.on_primary)
+            }
+        }
+    }
+}
