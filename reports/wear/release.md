@@ -11,7 +11,7 @@ wear/release.sh --app VULTI_AT_v26.9 --pin VULTI_AT_3f6bfc16 --core arm64-v8a=CO
 
 It leaves `watch-unsigned.apk`, `watch-unsigned.aab`, R8's `mapping.txt` and `built.txt` with sizes and SHA-256. It signs nothing, reads no key, uploads nothing. It looks into what came out and stops when: the id, version or ABIs are others; it asks for a permission more than Bluetooth's two; it is debuggable or signed; the library is not the one just made or exports a name that the app's Kotlin does not have; a network library or a test part is in it. It refuses a checkout with changes and any other commit. The released app's id it takes only with `REPLACES_RELEASED=yes` in the environment (decision 74) and a version code above the released 26.9's.
 
-**Tried** with the core on 0.0.27 and a made-up id: APK 4,121,108 bytes, bundle 4,670,882; the same under the released id for decision 74: 4,121,092 and 4,670,834. The three refusals (released id unasked, code 9, a name with a quote) were seen. On 0.0.25 **two builds in two folders gave the same bytes**, both files. Not tried: another machine; installing these; Gradle without its cache.
+**Tried** with the core on 0.0.27 and a made-up id: APK 4,121,108 bytes, bundle 4,670,882; the same under the released id for decision 74: 4,121,092 and 4,670,834. The three refusals (released id unasked, code 9, a name with a quote) were seen. On 0.0.25 **two builds in two folders gave the same bytes**, both files. Both were signed with a test key, installed and started in an emulator (`../production/watch-wear.md`, "Upgrade and back"). Not tried: another machine; Gradle without its cache.
 
 ## For the owner
 
