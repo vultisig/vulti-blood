@@ -13,4 +13,4 @@ By what a person could lose or leak first, then by what keeps a platform from sh
 | 7 | No stand-in: Android, Linux, Windows (🔴) | The network identity is a plain file | Each platform's key store |
 | 8 | Real hardware: iPhone (🔴), Mac (❔) | Nothing of the newest toolkit or compiler has run on either | The review's Mac list, counts written down |
 | 9 | Features: Android, Linux, Windows, extensions (🔴) | Most rows are only part, or owed | `reports/ledger.md` rows to yes |
-| 10 | Store rules: Mac, iPhone, watch (🔴) | No privacy manifest; iPhone names a private function | The manifests tracked; the toolkit without `__getdirentries64` |
+| 10 | Store rules: every app (🔴) | No privacy manifest (Mac, iPhone), no licence notices, Android unreadable by screen reader, iPhone names a private function | `vulti-wip/review-store` in; manifests tracked; packages carry and show the notices |

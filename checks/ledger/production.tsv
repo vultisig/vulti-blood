@@ -37,7 +37,6 @@ wear	H	red	reports/wear/linux.md	# The watch's core calls on arm64-v8a, on Linux
 windows	H	red	reports/decisions.md	and Windows Hello still need a real PC.	TPM and Windows Hello need a real PC
 linux	H	red	reports/linux/plan.md	a real polkit question, real logind, a real portal dialog, a real graphics card	stand-ins for polkit, logind, portal, graphics card
 chrome,edge,firefox	H	unknown	reports/windows/plan.md	real Chrome, Edge and Firefox each loaded the extension	browsers on a Windows runner reached a test app, not the window; no Mac or Linux browser
-mac,ios,watch	R	red	absent	PrivacyInfo.xcprivacy	no privacy manifest is tracked
 linux	R	red	reports/review-2026-12-30/fork.md	`THIRD-PARTY-NOTICES.md` does not name them	notices do not name two Wayland protocols
 ios	R	red	reports/review-2026-12-30/fork.md	**An iOS app with these toolkits still names the private `__getdirentries64`	names a private function; App Review refuses it
 all	D	red	reports/review-2026-12-30/apple-docs.md	**`README.md` "Running it" does not run.**	README build steps fail; compiler named three ways; no document says how to build 0.0.25
@@ -49,3 +48,12 @@ linux	D	red	reports/review-2026-12-30/linux.md	### 2. The symbol font no longer 
 linux	M	red	reports/review-2026-12-30/linux.md	### 4. The toolkit's own Linux tests are red	the toolkit's own Linux tests are red
 windows	S	red	reports/review-2026-12-30/windows.md	**4. The new picture encoders leave the picture in memory.**	picture encoders leave the picture in memory
 windows	M	red	reports/review-2026-12-30/windows.md	**2. The 0.0.25 toolkit that main pins falls on a real Windows, and would at Lock.**	the pinned 0.0.25 toolkit falls at Lock on a real Windows; mend not taken
+mac	R	red	reports/production/store-rules.md	| Mac | no | part | part | no |	no privacy manifest; no licence notices; accessibility part (no VoiceOver heard)
+ios	R	red	reports/production/store-rules.md	| iPhone + extensions | no | part | no evidence | no |	no manifest, no notices, a permission text missing; no VoiceOver run
+watch	R	red	reports/production/store-rules.md	| Apple Watch | yes (released target) | yes (released) | no evidence | no |	manifest and texts as released; no notices
+android	R	red	reports/production/store-rules.md	| Android | part (answers derivable; no AAB) | yes | **no** | no |	accessibility fails (no reader tree on phone); no notices
+wear	R	red	reports/production/store-rules.md	| Wear OS | part | yes (released) | no evidence | no |	no notices
+windows	R	red	reports/production/store-rules.md	| Windows | n/a | n/a | no evidence | no |	no third-party notices; Narrator never tried
+linux	R	red	reports/production/store-rules.md	| Linux | n/a | n/a | part | part |	notices part; no screen reader heard (AT-SPI 25/25 scripted)
+safari,chrome,edge,firefox	R	unknown	reports/production/store-rules.md	| Extensions | part (released answers) | part (justifications not here) | no evidence | yes (none inside) |	licences fine; data form and texts part; popup never tried with a reader
+web	R	red	reports/production/store-rules.md	| Web demo | n/a | n/a | part | part |	licence file has one licence only
