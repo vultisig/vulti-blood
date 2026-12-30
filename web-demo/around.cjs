@@ -283,6 +283,15 @@ module.exports = ({ check, save, holdUp }) => {
       await lock(); await p.waitForTimeout(1500); await both(d => click(d, 'Switch to')); await p.waitForTimeout(1500)
       await open('Second'); check('and back: the second, with its own', /birch\.example/.test(await dev('laptop', 'text')) && !/amber/.test(await dev('laptop', 'text')) && !/amber/.test(await dev('phone', 'text'))); await shot('second')
     },
+    /// What somebody does who tries the app (reports/production/try-it.md): a vault, a login, lock, unlock, find it; and the page loaded again.
+    async again(t) {
+      const { p, until, dev } = t, { go, put, sees } = more(t)
+      await vault(t, 'Try'); await save(t, 'laptop', 'amber.example'); await until('phone', 'amber.example'); await go('laptop', 'Lock'); await until('laptop', 'locked | '); await unlock(t, 'Try')
+      await put('laptop', 'Search', 'amber'); await sees('locked, unlocked, the login is found', 'laptop', /amber\.example/)
+      const before = await p.evaluate(() => performance.timeOrigin); await p.reload(); await p.waitForFunction(() => window.demo?.ready && demo.all.laptop.said.screen, null, { timeout: 60000 }); await p.waitForTimeout(800); t.reloaded()
+      check('loaded again, nothing is left: the app in a page keeps nothing', await p.evaluate(b => performance.timeOrigin > b, before) && !(await dev('laptop', 'vault')) && !(await dev('phone', 'vault')) && /Add vault/.test(await dev('laptop', 'text')))
+      await vault(t, 'Anew'); check('and a new vault is made', await dev('laptop', 'open') && await dev('phone', 'open'))
+    },
     /// The vault's own files: a backup, saved and given back; everything as CSV.
     async backup(t) {
       const { p, until, dev, shot } = t, { go, put, sees, act, talk, esc } = more(t)

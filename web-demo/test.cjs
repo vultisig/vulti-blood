@@ -5,7 +5,8 @@
 // BROWSER_PATH selects a locally installed executable for the chosen browser.
 // Counts every request the page makes, and says how long things take. Exit 1 if anything is not as it should be.
 const fs = require('fs'), http = require('http'), path = require('path'), playwright = require('playwright')
-const HERE = path.join(__dirname, 'page'), OUT = process.argv[2]
+// PAGE: another folder than web-demo/page; BASE: the address of another web server than the test's own, with the files of PAGE.
+const HERE = process.env.PAGE || path.join(__dirname, 'page'), OUT = process.argv[2]
 const TYPES = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json' }
 let good = 0, bad = 0
 const check = (what, ok, more = '') => { ok ? good++ : bad++; console.log(ok ? 'ok  ' : 'FAIL', what, more) }
@@ -18,11 +19,12 @@ async function visit(browser, base, name, options, walk) {
   await p.goto(base + '/index.html')
   await p.waitForFunction(() => window.demo?.ready, null, { timeout: 60000 })
   await p.waitForTimeout(300)
-  const loaded = asked.length
+  let loaded = asked.length
   // The worker processes messages in order. A read-only reply means that
   // pointer or keyboard events already sent have reached the Blood app.
   const settled = () => p.evaluate(() => demo.ask('info')).then(() => {})
   const t = {
+    reloaded: () => { loaded = asked.length },
     p, settled, dev: (d, f) => p.evaluate(([d, f]) => { const x = demo.all[d]; return f === 'text' ? x.tree().screen + ' | ' + x.tree().nodes.map(n => n.text).filter(Boolean).join(' · ') : x[f] }, [d, f]),
     spot: (d, text) => p.evaluate(([d, text, PRESSED]) => {
       const x = demo.all[d], n = x.tree().nodes.filter(n => n.text && !(n.flags & 8) && (PRESSED.includes(n.role) || [0, 8, 72].includes(n.role)))
@@ -198,12 +200,12 @@ async function byHand(t) {
   check('the 2FA code, joined of two halves, on both, is the browser\'s own', a === want && b === want, `${a} ${b} ${want}`)
   // Get's way from one page to the next has ended, and nothing of the page before is left under the card.
   await p.waitForTimeout(1200)
-  const left = await p.evaluate(async png => {
-    const i = await createImageBitmap(new Blob([Uint8Array.from(atob(png), x => x.charCodeAt(0))], { type: 'image/png' })), c = new OffscreenCanvas(i.width, i.height).getContext('2d'); c.drawImage(i, 0, 0)
+  const left = await p.evaluate(() => {
+    const i = document.querySelector('#laptop canvas'), c = new OffscreenCanvas(i.width, i.height).getContext('2d'); c.drawImage(i, 0, 0)
     const w = Math.floor(i.width * 0.7), h = Math.floor(i.height * 0.25), d = c.getImageData(Math.floor(i.width * 0.15), Math.floor(i.height * 0.65), w, h).data
-    let n = 0; for (let y = 0; y < h; y++) for (let x = 1; x < w; x++) { const o = (y * w + x) * 4; if (Math.abs(d[o + 1] - d[o - 3]) > 6) n++ }
+    let n = d.some(x => x) ? 0 : 1e6; for (let y = 0; y < h; y++) for (let x = 1; x < w; x++) { const o = (y * w + x) * 4; if (Math.abs(d[o + 1] - d[o - 3]) > 6) n++ }
     return n
-  }, (await p.locator('#laptop canvas').first().screenshot()).toString('base64'))
+  })
   check('the page before is gone: a plain ground under the card', left === 0, `${left} edges`)
   // The app sizes this button by `measure_text`: the canvas has to be what answers.
   const edit = await p.evaluate(ui => {
@@ -485,7 +487,7 @@ const make = require('./vaults.cjs')({ check, save, holdUp }), round = require('
 ;(async () => {
   const server = http.createServer((q, r) => { const f = process.env.WASM && q.url.startsWith('/demo.wasm') ? process.env.WASM : path.join(HERE, path.normalize(q.url.split('?')[0])); if ((!f.startsWith(HERE) && f !== process.env.WASM) || !fs.existsSync(f)) { r.statusCode = 404; return r.end() }; r.setHeader('content-type', TYPES[path.extname(f)] || 'text/plain'); r.end(fs.readFileSync(f)) })
   await new Promise(r => server.listen(0, '127.0.0.1', r))
-  const base = 'http://127.0.0.1:' + server.address().port, NAME = process.env.BROWSER || 'chromium', browser = await playwright[NAME].launch({ executablePath: process.env.BROWSER_PATH || undefined })
+  const base = process.env.BASE || 'http://127.0.0.1:' + server.address().port, NAME = process.env.BROWSER || 'chromium', browser = await playwright[NAME].launch({ executablePath: process.env.BROWSER_PATH || undefined, channel: process.env.CHANNEL || undefined })
   console.log(NAME, browser.version())
   const s = require('child_process').spawnSync('python3', [path.join(__dirname, 'stamp.py'), '--check'], { encoding: 'utf8' }); check('the page says which build it is', s.status === 0, s.stdout.trim())
   const wide = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }
