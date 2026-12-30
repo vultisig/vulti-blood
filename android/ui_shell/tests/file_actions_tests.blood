@@ -25,7 +25,10 @@ struct Items { here: str = "local", looking: bool = false, eye: Eye = Eye {}, tr
 @derive(Eq) enum Placement { Place { id: str, folder: str } }
 @derive(Eq) enum Task { Items { work: Placement } }
 fn App.close_form(mut s: App) { s.sheet = .None }
+struct Help { open: Option<u64> = .None }
+struct System { help: Help = Help {} }
 struct App {
+    system: System = System {}
     error: str = ""
     screen: Screen = .List
     todo: Vec<Task> = []
@@ -179,6 +182,9 @@ test "Text changes cancel gestures on errors, camera surfaces and file previews"
     s.error = "synthetic"
     assert phone_text_reflows(s)
     s.error = ""
+    s.system.help.open = .Some(1)
+    assert phone_text_reflows(s)
+    s.system.help.open = .None
     for target in [For.Way, .Form { what: 1 }, .Shot] {
         s.items.eye.to = target
         assert phone_text_reflows(s)

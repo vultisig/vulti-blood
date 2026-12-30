@@ -617,7 +617,7 @@ fn pictures(mut s: App, h: u64) needs { ui.WindowHost } {
 }
 
 fn phone_text_reflows(s: App) -> bool {
-    !s.error.is_empty() || phone_file_area(s) || s.sheet != .None ||
+    !s.error.is_empty() || s.system.help.open.is_some() || phone_file_area(s) || s.sheet != .None ||
         s.screen == .Scanning || s.screen == .CheckScan || s.screen == (Screen.CheckKey { code: false }) ||
         s.screen == .KeyOpen || s.screen == .EmergencyPicture || s.items.eye.to != .Nothing
 }

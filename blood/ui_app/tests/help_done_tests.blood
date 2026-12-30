@@ -1,0 +1,45 @@
+namespace app
+
+struct HelpTouch { s: App, got: Vec<bool> = [] }
+
+fn help_touch_draw(t: HelpTouch, mut v: ui.View<Msg>) {
+    app.system.draw_help(t.s, mut v, app.look.ink(false))
+}
+
+fn help_touch_heard(mut t: HelpTouch, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match m {
+        .System { msg: .HelpClose { got } } => t.got.push(got)
+        _ => { assert false }
+    }
+    move c
+}
+
+test "Phone Help keeps Got it inside the panel and preserves Escape above the keyboard" {
+    for os in [app.os.Os.Android, .Ios] {
+        for size in [(220.0f32, 120.0f32), (260.0, 176.0), (390.0, 640.0)] {
+            let t = HelpTouch { s: App.new(app.words.Words.english()) }
+            t.s.words.os = os
+            t.s.w = size.0
+            t.s.h = size.1
+            t.s.system.help.open = .Some(.WhileLocked)
+            if os == .Android { t.s.system.settings_text.title = 26.0 }
+            let scene = ui.Scene.open<Msg>(512, size.0, size.1)
+            let sh = ui.FakeShell {}
+            let _ = scene.step_with(t, mut sh, ui.OutlineText {}, help_touch_draw)
+            let panel = ui.key("help").child("panel")
+            let box = scene.rect_of(panel) ?? ui.Rect.zero()
+            let body = scene.rect_of(panel.child("in")) ?? ui.Rect.zero()
+            let r = scene.rect_of(panel.child("foot").child("got")) ?? ui.Rect.zero()
+            assert body.h >= 48.0 && body.y + body.h <= r.y
+            assert r.w >= 48.0 && r.h >= 48.0 && r.x >= box.x + 12.0
+            assert r.x + r.w <= box.x + box.w - 12.0 && r.y + r.h <= box.y + box.h
+            if size.0 == 390.0 { assert r.w == 240.0 && r.h == 56.0 }
+            let (x, y) = (r.x + r.w - 1.0, r.y + r.h - 1.0)
+            scene.input_with(mut t, .Down { x, y }, help_touch_draw, help_touch_heard)
+            scene.input_with(mut t, .Up { x, y }, help_touch_draw, help_touch_heard)
+            scene.input_with(mut t, .Key { key: .Escape }, help_touch_draw, help_touch_heard)
+            scene.input_with(mut t, .Key { key: .Enter }, help_touch_draw, help_touch_heard)
+            assert t.got == [true, false, true]
+        }
+    }
+}
