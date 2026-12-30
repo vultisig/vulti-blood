@@ -1294,6 +1294,11 @@ the screen and tailcat off, not begun or failed, the network thread wakes about 
 The mend is with the gate (`vulti-wip/road-spin-2`). Until I write that it landed: measure "at rest" and "locked"
 as asked, but mark any "with a code" number as taken before the mend, or wait for it.
 
+**133. Which C compiler builds what (2026-12-30; a few minutes; for the pins table).** Report into your next
+report: `xcrun clang --version`, `xcodebuild -version`, and which compiler builds the toolkit's Objective-C and
+the core's C in `mac/ext/one/build.sh` and `mac/ui-shell/bundle.sh` (`BLOOD_CC`, `BLOOD_RELEASE_CC`, `BLOOD_LIBLLVM` as set there), with the path and
+SHA-256 of each compiler file really used.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
