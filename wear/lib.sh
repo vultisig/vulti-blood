@@ -5,7 +5,7 @@
 #   CORE: a folder of mac/blood-ffi/build.sh for the same target.
 #   ABI: arm64-v8a, armeabi-v7a, or host (Linux x86-64, for the engine's own tests).  CALLS: wear/calls.txt; without it, every call.
 # The layer in C is android/bindings, unchanged; this adds the 32-bit target. With CALLS it leaves out what the watch does not reach (stubs.py)
-# and remembers two constants (same.c).
+# and remembers answers that never change (same.c).
 # EXPERIMENT. Nothing ships; no cryptographer has read any of it.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); bind=$here/../android/bindings
@@ -27,7 +27,9 @@ if [ -n "$cc" ]; then B=$(ls -d "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/b
 else CC=clang NM=nm STRIP=strip more="-lm -ldl -lpthread"; fi
 absent= extra=
 if [ -n "$calls" ]; then python3 "$here/stubs.py" "$kt" "$appkt" "$calls" "$w"; absent="-include $w/absent.h" extra="$w/absent.c $here/same.c"
-    for n in cosigner_first_id cosigner_last_id; do echo "#define uniffi_vulti_ffi_fn_func_$n vw_real_func_$n"; done >> "$w/absent.h"
+    for n in func_cosigner_first_id func_cosigner_last_id constructor_keyshare_from_bytes func_enroll_cosigner method_keyshare_device_id method_keyshare_epoch; do
+        echo "#define uniffi_vulti_ffi_fn_$n vw_real_$n"
+    done >> "$w/absent.h"
 fi
 grep -oE 'external fun \w+' "$appkt" | awk '{print $3}' | sort -u > "$w/wanted"
 { echo '{ global:'; sed 's/$/;/' "$w/wanted"; echo 'local: *; };'; } > "$w/map"
