@@ -1125,12 +1125,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             if s.incoming.file.is_empty() { s.devices = devices }
             else if s.setup_choice() && !s.has_main && !s.open.there() && !s.sharing.busy && !s.saving() && devices >= 1 && devices <= 3 {
                 s.incoming.devices = devices
-                if devices == 1 { s.screen = .KeyOpen }
-                else {
-                    s.incoming.pairing = true
-                    s.screen = .Working { title: "" }
-                    s.todo.push(.PairBackup)
-                }
+                s.screen = .KeyOpen
             }
         },
         .Submit => submit(mut s, mut c),

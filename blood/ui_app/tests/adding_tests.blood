@@ -523,6 +523,7 @@ test "backup first: only join the matching vault and wait for approval before re
             c.w.send(.Items { msg: .Dropped { paths: ["/test.vultibackup"] } })
             c.turn(wire)
             c.w.send(.Setup { devices: 3 })
+            assert c.w.s.screen == .KeyOpen && c.w.press("Use an original device") == ""
             assert c.w.s.incoming.pairing && (c.w.s.screen is .Working { .. })
             c.turn(wire)
             assert c.kind() == "showqr" && c.w.s.sharing.adding.sides[0].ch.host

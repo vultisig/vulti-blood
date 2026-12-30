@@ -769,10 +769,14 @@ fn key_open_actions(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         }
     } else { choose_image(s, mut v, image, !s.is_reading(), c) }
     let width = std.num.min(room, app.look.WIDE)
+    if !s.incoming.file.is_empty() && s.incoming.devices > 1 {
+        say_button(s, mut v, "owner", "Use an original device", .Quiet, !s.is_reading(), c, .BackupAction { action: .Owner })
+    }
     let lost = "Lost your key? Use your code"
     if phone && (scaled || width < app.look.WIDE || v.measure_text(s.t("Cancel"), app.look.font(15.0, ui.FACE_MEDIUM)) > width) {
         v.col("back", ui.Box { w: .Fixed { pt: width } }) { mut v => scan_action(s, mut v, c, "cancel", "Cancel", true, .Done) }
     } else { say_button(s, mut v, "cancel", "Cancel", .Secondary, true, c, .Done) }
+    if !s.incoming.file.is_empty() { return }
     if phone && (s.words.os == .Android || scaled || width < app.look.WIDE || v.measure_text(s.t(lost), app.look.font(app.look.BODY, ui.FACE_MEDIUM)) > width) {
         v.col("recovery", ui.Box { w: .Fixed { pt: width } }) { mut v => scan_action(s, mut v, c, "lost", lost, true, .Scan) }
     } else { say_button(s, mut v, "lost", lost, .Quiet, true, c, .Scan) }

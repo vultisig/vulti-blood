@@ -6,23 +6,22 @@ namespace app
 
 pub fn draw_add_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let a = s.sharing.adding
-    v.scroll("in", ui.Box { w: .Fill, h: .Fill }) { mut v => v.col("page", ui.Box { min_h: s.h, gap: 24.0, align: .Center, justify: .Center, pad: ui.Insets.all(24.0) }) { mut v =>
-        if a.step == .Invite {
-            app.look.guide(mut v, s.t("Scan with your other device"), s.t("In the original vault, choose Add device, then Scan backup QR."), c)
-        } else {
-            draw_steps(s, mut v, a.join(), c)
-            app.look.guide(mut v, s.t(if a.keyed { "Scan with the new device" } else if a.sides.len() < 2 { "Scan with your other device" } else { "Now scan with the new device" }), "", c)
-        }
-        let qr = a.code()
-        defer std.text.zeroize(mut qr)
-        code_or_wait(s, mut v, qr, c)
-        if a.step == .Invite {
-            app.look.hint(mut v, "impact", s.t("Pairing replaces the original vault’s emergency key."), c)
-            say_button(s, mut v, "keys", "Use recovery keys", .Quiet, true, c, .BackupAction { action: .Keys })
-        }
-        if a.step == .Second { say_button(s, mut v, "backup-scan", "Scan backup QR", .Secondary, true, c, .BackupAction { action: .ScanInvite }) }
-        say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
-    } }
+    let qr = a.code()
+    defer std.text.zeroize(mut qr)
+    if a.recovering {
+        let two = s.incoming.devices == 2
+        let steps = app.joining.Join { joined: a.joined.clone(), order: if two { [1, 2] } else { [1, 2, 3] } }
+        draw_pairing_code(s, mut v, steps, setup_title(if two { 0 } else { 2 }), qr, c)
+        return
+    }
+    if a.step == .Invite {
+        let two = s.incoming.devices == 2
+        let steps = app.joining.Join { joined: [(1, a.called.clone())], order: if two { [1, 2] } else { [1, 2, 3] } }
+        draw_pairing_code(s, mut v, steps, "Scan from Add device on the original device", qr, c)
+        return
+    }
+    let title = if a.keyed { "Scan with the new device" } else if a.sides.len() < 2 { "Scan with your other device" } else { "Now scan with the new device" }
+    draw_pairing_code(s, mut v, a.join(), title, qr, c)
 }
 
 pub fn draw_adding(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
@@ -250,6 +249,10 @@ fn App.add_step(mut s: App) -> bool needs { app.device.Disk, app.device.Keys, ap
         return true
     }
     let key = std.mem.replace(mut a.made, 0)
+    if a.recovering {
+        if a.unlocked == 0 { s.incoming.same = true }
+        else { s.sharing.after = std.mem.replace(mut s.incoming.file, []) }
+    }
     if s.incoming.pairing { s.incoming.pairing = false; s.incoming.same = true }
     if a.unlocked == 0 {
         // Left locked. A new key that has nowhere to be shown with the vault: the vault says it is not saved.
