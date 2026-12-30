@@ -106,6 +106,7 @@ final class Pair: @unchecked Sendable {
     func join(_ v: BloodVault, mark: String, taken: [UInt8] = []) async throws -> Known? {
         phone.active(true)
         guard let new = phone.add(v, owners: [1: phone.pin, 2: mac], names: [1: "Al's iPhone", 2: "Al's Mac"], mark: mark, taken: taken) else { check(false, "an id for the watch"); return nil }
+        secretBytes(new.seed, "the enrolment's seed")
         phone.offerWatch(other: 2)
         guard case .part(let id, let seed, let key, let pin, let name)? = await news({ if case .part = $0 { true } else { false } }) else { check(false, "the watch answers the offer"); return nil }
         check(id == new.id && seed == new.seed && pin == self.pin && name == "Al's watch" && key.count == 65, "the other member is asked: id, seed, the watch's key, who it is")
@@ -116,6 +117,7 @@ final class Pair: @unchecked Sendable {
         room.joined = []
         let kept = store.find(vaultKey: v.vaultKey)
         check(kept?.id == id && kept?.epoch == v.epoch && kept?.partPublic == key && kept?.owners.count == 2 && kept?.challenges.count == 2 && kept?.names[1] == "Al's iPhone", "the watch's store")
+        if let t = kept?.pieces["entry-0"] { secret(Data(t.secret.utf8), "the watch's piece") }
         check(kept?.marks == [mark] && kept?.pieces.count == 1 && kept?.pieces["entry-0"]?.piece == id, "with the mark, and its piece of the code")
         return Known(id: id, pin: pin, name: name, epoch: epoch)
     }
@@ -125,7 +127,8 @@ final class Pair: @unchecked Sendable {
         return await news { switch $0 { case .unlocked, .noUnlock: true; default: false } }
     }
     func code(_ v: BloodVault, _ n: Int = 0) async -> News? {
-        phone.code(.init(v, n))
+        let mine = BloodPhone.Mine(v, n); secret(Data(mine.text.utf8), "the phone's piece")
+        phone.code(mine)
         return await news { switch $0 { case .code, .noCode: true; default: false } }
     }
 }
@@ -177,6 +180,9 @@ func whole(_ n: Int) async throws {
     try v.newKeys()
     let before = p.phone.sent
     got = await p.unlock(v, mark: "home"); check(got == .noUnlock && p.phone.sent == before, "after a key change its share is not asked")
+    p.phone.home("home", [k, Known(id: k.id == 15 ? 6 : k.id + 1, pin: mac, name: "Another", epoch: v.epoch)])
+    got = await p.unlock(v, mark: "home"); check(got == .noUnlock && p.phone.sent == before, "nor when another co-signer has a new one, which is not here")
+    p.phone.home("home", [k])
 
     // The app away and back.
     p.phone.active(false)
@@ -299,6 +305,7 @@ func refused(_ n: Int) async throws {
 let rounds = CommandLine.arguments.dropFirst().compactMap { Int($0) }.first ?? 10
 Log.enabled = CommandLine.arguments.contains("--log")
 if CommandLine.arguments.contains("--speed") { do { try await speed(rounds) } catch { print("speed stopped: \(error)"); exit(1) }; exit(0) }
+secret(Data(BloodVault.secret.utf8), "the whole code")
 let from = Date()
 // Alone, since the watch's messages are looked at one by one.
 for n in 0..<max(1, rounds / 4) { do { try await messages(n); try await helping(n) } catch { check(false, "messages stopped: \(error)") } }
@@ -308,5 +315,6 @@ await withTaskGroup(of: Void.self) { g in
         g.addTask { do { try await whole(n); try await two(n); try await refused(n) } catch { check(false, "round \(n) stopped: \(error)") } }
     }
 }
+if looking { let (n, all) = found(); check(n == 0, "blocks freed by the library with a secret in them: \(n)"); print("freed: \(all) blocks looked at, \(n) with a secret") }
 print("phone: \(rounds) rounds, \(good + bad) checks, \(bad) wrong; \(String(format: "%.1f", Date().timeIntervalSince(from))) s")
 exit(bad == 0 ? 0 : 1)

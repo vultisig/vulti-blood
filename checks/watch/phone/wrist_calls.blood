@@ -4,6 +4,8 @@ namespace mac.wrist_calls
 
 struct Held { phone: app.wrist.Phone, asking: Vec<app.wrist.Asking> = [], helper: Vec<app.wrist.Helper> = [], secret: Vec<u8>, point: Vec<u8>, seed: Vec<u8> }
 
+fn Held.end(mut h: Held) { h.phone.wipe(); for a in mut h.asking { a.wipe() }; for x in mut h.helper { x.wipe() } }
+
 layer Soft(secret: Vec<u8>, point: Vec<u8>, seed: Vec<u8>): app.wrist.Own {
     fn identity_key() -> Vec<u8> { point.clone() }
     fn seed() -> Vec<u8> { seed.clone() }
@@ -29,11 +31,11 @@ layer Soft(secret: Vec<u8>, point: Vec<u8>, seed: Vec<u8>): app.wrist.Own {
 @export("vb_mac_test_wrist_new")
 pub fn vb_mac_test_wrist_new(name: [u8], secret: [u8], point: [u8], seed: [u8], most: u64, mut out: [u8]) -> i32 {
     let h = Held { phone: app.wrist.Phone.new(std.text.from_utf8_lossy(name), most), secret: secret.to_vec(), point: point.to_vec(), seed: seed.to_vec() }
-    mac.held.hold<Held>(move h, |move x| { let y = x; y.phone.wipe() }, mut out)
+    mac.held.hold<Held>(move h, |move x| { let y = x; y.end() }, mut out)
 }
 @export("vb_mac_test_wrist_end")
 pub fn vb_mac_test_wrist_end(h: u64, mut out: [u8]) -> i32 {
-    out[0] = if mac.held.end<Held>(h, |move x| { let y = x; y.phone.wipe() }) { 1 } else { 0 }
+    out[0] = if mac.held.end<Held>(h, |move x| { let y = x; y.end() }) { 1 } else { 0 }
     1
 }
 
@@ -72,8 +74,8 @@ fn run(mut p: app.wrist.Phone, op: u64, a: [u8], now: u64, mut b: std.bytes.Byte
             p.home(mark, move known, now)
         },
         6 => { let (share, vault, epoch) = (i.u64() ?? 0, i.u64() ?? 0, i.u32() ?? 0); p.unlock(share, vault, epoch, i.text() ?? "", now) }
-        7 => { let unlocked = i.u64() ?? 0; let entries = i.bytes() ?? []; let home = i.text() ?? ""; p.give_pieces(unlocked, entries, home, i.bytes() ?? []) }
-        8 => { let entry = i.text() ?? ""; if i.totp() is .Some(t) { p.code(entry, t, now) } }
+        7 => { let unlocked = i.u64() ?? 0; let entries = i.bytes() ?? []; defer entries.zeroize(); let home = i.text() ?? ""; p.give_pieces(unlocked, entries, home, i.bytes() ?? []) }
+        8 => { let entry = i.text() ?? ""; if i.totp() is .Some(t) { let x = t; p.code(entry, x, now); std.text.zeroize(mut x.secret) } }
         9 => {
             let (share, vault, unlocked, me, epoch) = (i.u64() ?? 0, i.u64() ?? 0, i.u64() ?? 0, i.byte() ?? 0, i.u32() ?? 0)
             let owners = ids(mut i)
@@ -82,7 +84,7 @@ fn run(mut p: app.wrist.Phone, op: u64, a: [u8], now: u64, mut b: std.bytes.Byte
             let (vault_key, decoy) = (i.bytes() ?? [], i.bytes() ?? [])
             let mark = i.text() ?? ""
             let (taken, entries) = (i.bytes() ?? [], i.bytes() ?? [])
-            if p.add(app.wrist.Vault { share, vault, unlocked, me, epoch, owners, names, vault_key, decoy, mark, taken, entries }) is .Some((id, seed)) { b.push_byte(id); mac.wire.put_bytes(mut b, seed) }
+            if p.add(app.wrist.Vault { share, vault, unlocked, me, epoch, owners, names, vault_key, decoy, mark, taken, entries }) is .Some((id, seed)) { let x = seed; b.push_byte(id); mac.wire.put_bytes(mut b, x); x.zeroize() }
         },
         10 => p.offer_watch(i.byte() ?? 0, now)
         11 => p.part(a, now)
@@ -91,11 +93,12 @@ fn run(mut p: app.wrist.Phone, op: u64, a: [u8], now: u64, mut b: std.bytes.Byte
         14 => { if p.next_message() is .Some(m) { b.push_bytes(m) } }
         15 => { if move p.next_news() is .Some(n) { put(mut b, move n) } }
         16 => { b.push_byte(p.connected() ?? 0); b.push_u64_le(p.due()) }
-        17 => { if i.totp() is .Some(t) { mac.wire.put_text(mut b, app.wrist.piece_name(t)) } }
+        17 => { if i.totp() is .Some(t) { let x = t; mac.wire.put_text(mut b, app.wrist.piece_name(x)); std.text.zeroize(mut x.secret) } }
         18 => {
             let share = i.u64() ?? 0
             let (me, other, id) = (i.byte() ?? 0, i.byte() ?? 0, i.byte() ?? 0)
             let (seed, key) = (i.bytes() ?? [], i.bytes() ?? [])
+            defer seed.zeroize()
             let s = try { app.wrist.sealed_part(share, me, other, id, seed, key)? } catch { app.call.Fault { .. } => [] }
             b.push_bytes(s)
         },
@@ -111,17 +114,18 @@ fn put(mut b: std.bytes.Bytes, move n: app.wrist.News) {
         .Left { id, pin, marks } => { b.push_byte(4); b.push_byte(id); mac.wire.put_bytes(mut b, pin); mac.wire.put_texts(mut b, marks) }
         .Unlocked { unlocked, id, name, near } => { b.push_byte(5); b.push_u64_le(unlocked); b.push_byte(id); mac.wire.put_text(mut b, name); mac.wire.put_text(mut b, near) }
         .NoUnlock => b.push_byte(6)
-        .Code { totp, id, name } => { b.push_byte(7); mac.wire.put_totp(mut b, totp); b.push_byte(id); mac.wire.put_text(mut b, name) }
+        .Code { frame, id, name } => { let x = frame; b.push_byte(7); b.push_bytes(x); x.zeroize(); b.push_byte(id); mac.wire.put_text(mut b, name) }
         .NoCode => b.push_byte(8)
         .Declined => b.push_byte(9)
-        .Part { id, seed, key, pin, name } => { b.push_byte(10); b.push_byte(id); mac.wire.put_bytes(mut b, seed); mac.wire.put_bytes(mut b, key); mac.wire.put_bytes(mut b, pin); mac.wire.put_text(mut b, name) }
+        .Part { id, seed, key, pin, name } => { let x = seed; b.push_byte(10); b.push_byte(id); mac.wire.put_bytes(mut b, x); x.zeroize(); mac.wire.put_bytes(mut b, key); mac.wire.put_bytes(mut b, pin); mac.wire.put_text(mut b, name) }
         .Added { id, pin, key, name, epoch } => { b.push_byte(11); b.push_byte(id); mac.wire.put_bytes(mut b, pin); mac.wire.put_bytes(mut b, key); mac.wire.put_text(mut b, name); b.push_u32_le(epoch) }
         .NotAdded { why } => { b.push_byte(12); mac.wire.put_text(mut b, why) }
     }
 }
 
+/// The caller wipes it: a `cosign_request` has the seed.
 fn message(b: [u8]) -> app.link.In { try { app.link.read(b)? } catch { _ => app.link.In {} } }
-fn say(mut b: std.bytes.Bytes, move o: Result<app.link.Out, app.call.Fault>) { if move o is .Ok(m) { b.push_bytes(app.pieces.whole(move m)) } }
+fn say(mut b: std.bytes.Bytes, move o: Result<app.link.Out, app.call.Fault>) { if move o is .Ok(m) { let v = app.pieces.whole(move m); b.push_bytes(v); v.zeroize() } }
 
 /// The other device's side and its asker (helper.blood).
 fn help(mut asking: Vec<app.wrist.Asking>, mut helper: Vec<app.wrist.Helper>, op: u64, a: [u8], mut b: std.bytes.Bytes) needs { key_shares.Vc } {
@@ -129,15 +133,17 @@ fn help(mut asking: Vec<app.wrist.Asking>, mut helper: Vec<app.wrist.Helper>, op
     match op {
         19 => {
             let (linked, id, host, seed, open) = (i.byte() ?? 0, i.byte() ?? 0, i.byte() ?? 0, i.bytes() ?? [], i.u64() ?? 0)
+            defer seed.zeroize()
+            if !asking.is_empty() { asking[0].wipe() }
             asking = [if linked == 1 { app.wrist.Asking.linked(id, host, seed) } else { app.wrist.Asking.scanned(id, host, seed) }]
             say(mut b, try { asking[0].request(open)? })
         },
-        20 => match asking[0].heard(message(a)) {
+        20 => { let m = message(a); defer m.wipe(); match asking[0].heard(m) {
             .Nothing => b.push_byte(0)
             .Ready => b.push_byte(1)
             .Part { sealed } => { b.push_byte(2); b.push_bytes(sealed) }
             .No => b.push_byte(3)
-        },
+        } },
         21 => { let (open, key, pin) = (i.u64() ?? 0, i.bytes() ?? [], i.bytes() ?? []); let name = i.text() ?? ""; say(mut b, try { asking[0].key(open, key, pin, name)? }) }
         22 => if app.cosigners.one(std.text.from_utf8_lossy(a)) is .Some(e) { say(mut b, .Ok(asking[0].done(e))) }
         23 => { say(mut b, .Ok(asking[0].end())); asking[0].wipe() }
@@ -150,7 +156,9 @@ fn help(mut asking: Vec<app.wrist.Asking>, mut helper: Vec<app.wrist.Helper>, op
             b.push_byte(helper.len().to_u8())
         },
         25 => {
-            let got = helper[0].answer(message(a))
+            let m = message(a)
+            defer m.wipe()
+            let got = helper[0].answer(m)
             b.push_byte(if got.over { 1 } else { 0 })
             let (text, record): (Vec<u8>, Vec<u8>) = ([], [])
             if move got.say is .Some(o) { text = app.pieces.whole(move o) }

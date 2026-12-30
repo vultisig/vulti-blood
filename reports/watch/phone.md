@@ -19,7 +19,7 @@ All it needs of the core is in the Mac library; nothing of key handling, formats
 3. After **every** call: while `next_message()` gives one, send it and say `delivered(ok, now)`; it gives none before that. Then every `next_news()`.
 4. `tick(now)` at `due()` (0: no need).
 5. Unlock: `can_unlock(epoch)` names whom to ask, or none; `unlock(..)`, then `Unlocked` or `NoUnlock` within 3 s, then the QR.
-6. Code: `code(entry, mine, now)`, `entry` by `piece_name(mine)` in the roster's `cosign_codes`. With the vault open and after each change: `give_pieces(..)`.
+6. Code: `code(entry, mine, now)`, then `Code` (a frame: read it, wipe it) or `NoCode`, `entry` by `piece_name(mine)` in the roster's `cosign_codes`. With the vault open and after each change: `give_pieces(..)`.
 7. `Left`: the record goes from the home one of its marks names; with no mark, from the only home it helps, else from none (`CosignPhone.left`).
 8. Adding: `add(..)` gives the id and seed. The second member is the emergency key in hand, else an open link, else a scan (`Asking`).
    Once it is ready `offer_watch(other, now)`; at `Part` its part is asked for and given with `part(..)`; for a key in hand it is `sealed_part(..)`.
@@ -37,9 +37,10 @@ Blood. The link and the radios are memory; the identities are software keys.
 
 | Check | Result (30 December) |
 | --- | --- |
-| With the watch on Rust | 12 rounds, 1,074 checks, 0 wrong |
-| With the watch on Blood | 12 rounds, 1,074 checks, 0 wrong |
+| With the watch on Rust | 12 rounds, 1,086 checks, 0 wrong |
+| With the watch on Blood | 12 rounds, 1,086 checks, 0 wrong |
 | Broken copies (`phone/broken.py`) | BROKEN |
+| Every block the library frees, searched (`phone/freed.c`) | 3 runs of 4 rounds, about 176,000 blocks each, 0 with a secret |
 | Speed (`Wrist.. <n> --speed`; the released asking code and session on Rust, the same watch; medians of 100, 3 runs) | an unlock 0.56 to 0.57 of the time, a code 0.71 to 0.73, a session 0.76 to 0.91 (medians of 20) |
 
 A round: joining; unlocks by Bluetooth, by UWB, and where one side has no UWB; the second vault; too far, not in front, another vault's
@@ -51,5 +52,9 @@ Each message is compared with what the released functions make of the same vault
 `near_started` and `finish` are compared with copies of the literals. The order of members differs: the released app's
 is that of a Swift dictionary, another at each start. The other device's side was run against the released one both ways, and 1,000 messages
 in any order, wrong ones too, got the same answers.
+
+The search looks for the whole code, the phone's and the watch's piece of it, and the enrolment's seed, as text or bytes and as base64. It was blind
+at first, since Blood keeps small blocks for itself; seeing, it found two places in the engine, both mended: a code taken out of a list stayed in the
+list's block (a short text lies in its value), and the entries when no id was left. Partials, shares and the stack are not searched for.
 
 Not tested: a real WatchConnectivity, UWB or Bluetooth; Secure Enclave keys; the app around the engine; an emergency key as the second member.

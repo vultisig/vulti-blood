@@ -58,6 +58,7 @@ private func bytes(_ j: JSON) -> Data { try! Wire.json(j) }
 /// The vault's other device: the released app's asker with Blood's helper, and Blood's asker with the released helper; over a link and after a scan.
 func helping(_ n: Int) async throws {
     let v = try BloodVault(), s = try Same(v, codes: 0), phone = try BloodPhone(name: "a", most: 1500), seed = newEnrollSeed(), id = UInt8(6 + n % 10)
+    secretBytes(seed, "the helper's seed")
     let part = P256.KeyAgreement.PrivateKey(), key = part.publicKey.x963Representation, pin = Wire.random(phone.pin.count)
     let record = CosignerEntry(id: id, pin: pin, key: key, name: "Al's \"watch\" é", at: 1_800_000_000 + Int64(n), epoch: 0)
     let want = try enrollPart(share: s.other.share, participants: Data([1, 2]), newId: id, seed: seed)

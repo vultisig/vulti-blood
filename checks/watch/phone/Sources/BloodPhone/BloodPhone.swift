@@ -166,7 +166,7 @@ public final class BloodPhone: @unchecked Sendable {
         try! BloodObject.held([v.unlocked.object]) { n in _ = act(7) { f in f.u64(n[0]); try f.bytes(e.data); try f.string(mark); try f.bytes(vaultKey) } }
     }
     /// This device's piece of an entry's code.
-    public final class Mine: @unchecked Sendable { fileprivate let e: Entry; public init(_ v: BloodVault, _ n: Int = 0, of me: UInt8 = 1) { e = try! v.unlocked.codePieces(entries: v.entries, me: me)[n] } }
+    public final class Mine: @unchecked Sendable { fileprivate let e: Entry; public var text: String { e.totp!.secret }; public init(_ v: BloodVault, _ n: Int = 0, of me: UInt8 = 1) { e = try! v.unlocked.codePieces(entries: v.entries, me: me)[n] } }
     /// The code of an entry, from this device's piece of it.
     public func code(_ m: Mine) {
         let mine = m.e

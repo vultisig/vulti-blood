@@ -50,5 +50,8 @@ fi
 if [ "$step" = all ] || [ "$step" = run ]; then
     bad=0
     for c in Rust Blood; do echo "the watch on $c:"; LD_LIBRARY_PATH="$b/lib/so" timeout "${LIMIT:-300}" "$b/.build/release/Wrist$c" "$rounds" || bad=1; done
+    # Again with every block that the library frees looked into.
+    cc -O2 -U_FORTIFY_SOURCE -shared -fPIC -o "$b/freed.so" "$here/phone/freed.c" -ldl
+    echo "freed blocks:"; LD_PRELOAD="$b/freed.so" LD_LIBRARY_PATH="$b/lib/so" timeout "${LIMIT:-300}" "$b/.build/release/WristRust" 2 || bad=1
     exit $bad
 fi

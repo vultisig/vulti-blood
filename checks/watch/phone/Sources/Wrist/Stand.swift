@@ -40,3 +40,14 @@ enum Heard {
     static func last(_ t: String) -> JSON? { lock.withLock { all.last { $0.t == t } } }
 }
 func text(_ j: Any?) -> String { j.flatMap { try? JSONSerialization.data(withJSONObject: $0, options: [.sortedKeys, .fragmentsAllowed]) }.map { String(decoding: $0, as: UTF8.self) } ?? "none" }
+
+/// Under freed.c: a secret whose copies the library must not free.
+private let lookFor = dlsym(nil, "wrist_look_for").map { unsafeBitCast($0, to: (@convention(c) (UnsafePointer<UInt8>, Int, UnsafePointer<CChar>) -> Void).self) }
+let looking = lookFor != nil
+func secret(_ d: Data, _ what: String) { if let lookFor, !d.isEmpty { d.withUnsafeBytes { lookFor($0.bindMemory(to: UInt8.self).baseAddress!, d.count, what) } } }
+/// In memory it is there as text, as base64 and as bytes.
+func secretBytes(_ d: Data, _ what: String) { secret(d, what); secret(Data(d.base64EncodedString().utf8.prefix(40)), what + ", base64") }
+func found() -> (Int, Int) {
+    guard let f = dlsym(nil, "wrist_found") else { return (0, 0) }
+    var all = 0; let n = unsafeBitCast(f, to: (@convention(c) (UnsafeMutablePointer<Int>) -> Int).self)(&all); return (n, all)
+}

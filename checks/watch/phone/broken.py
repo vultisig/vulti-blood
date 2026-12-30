@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """broken.py [first] [last]: the phone's engine broken in one place at a time; phone.sh's test has to see each.
 
-After phone.sh. Each copy is a library of its own, which the built programs load in place of the right one. JOBS (2) at a time."""
+After phone.sh. Each copy is a library of its own, which the built programs load in place of the right one, with freed.c. JOBS (2) at a time."""
 import os, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-here = Path(__file__).resolve().parent; root = here.parents[2]; base = root / "target/watch-phone"; W, H = "wrist_wrist.blood", "wrist_helper.blood"
+here = Path(__file__).resolve().parent; root = here.parents[2]; base = Path(os.environ.get("OUT", root / "target/watch-phone")); W, H = "wrist_wrist.blood", "wrist_helper.blood"
 ALL = [
     (W, "b.push_u32_be(p.streams[i].sent)", "b.push_u32_be(p.streams[i].sent + 1)", "a data message's count"),
     (W, "if n != p.streams[i].taken ||", "if", "a count out of order is taken"),
@@ -18,7 +18,7 @@ ALL = [
     (W, "if home != p.home { return }", "", "another vault's pieces"),
     (W, "p.connect_at = now + AGAIN\n        } else", "\n        } else", "a lost offer is not made again"),
     (W, "mac.wire.put_flag(mut who, true)", "mac.wire.put_flag(mut who, false)", "anyone may answer the pinned code"),
-    (W, "while of.taken.contains(id) && id < 255 { id += 1 }", "", "an id that was used before"),
+    (W, "while has(taken, id) && id < 255 { id += 1 }", "", "an id that was used before"),
     (W, "o.map(\"owners\", v.owners)", "o.map(\"owners\", [])", "no owners in the enrolment"),
     (W, "if !v.mark.is_empty() { o.text(\"mark\", v.mark) }", "", "no mark in the enrolment"),
     (W, "if !v.decoy.is_empty() {", "if false {", "no second challenge"),
@@ -35,6 +35,13 @@ ALL = [
     (H, "if h.id == 0 || h.run != run { fail no(t) }", "if h.id == 0 { fail no(t) }", "another run's message"),
     (H, "if a.run.is_empty() { o.bytes(\"challenge\"", "if false { o.bytes(\"challenge\"", "no challenge after a scan"),
     (H, "std.bytes.eq(e.pin[0..65], new.pin[0..65])", "std.bytes.eq(e.pin, new.pin)", "the same device in the records"),
+    # Seen by freed.c alone.
+    (W, "{ let x = it; x.mine.zeroize() } }\nfn Phone.no_code", "{ let x = it; let _ = x.id } }\nfn Phone.no_code", "a code's piece is not wiped"),
+    (W, "    let v = out.view_of().to_vec()\n    out.zeroize()\n", "    let v = out.view_of().to_vec()\n", "the pieces' text is not wiped"),
+    (W, "{ a.seed.zeroize(); a.vault.entries.zeroize() }", "{ a.vault.entries.zeroize() }", "the seed is not wiped"),
+    (W, "{ a.seed.zeroize(); a.vault.entries.zeroize() }", "{ a.seed.zeroize() }", "the entries are not wiped"),
+    (W, "else { v.entries.zeroize(); return .None }", "else { return .None }", "the entries are not wiped when no id is left"),
+    (H, "pub fn Asking.wipe(mut a: Asking) { a.seed.zeroize() }", "pub fn Asking.wipe(mut a: Asking) { a.ready = false }", "the asker's seed is not wiped"),
 ]
 def one(n):
     f, old, new, what = ALL[n]; d = root / f"target/watch-phone-broken/{n}"
@@ -46,7 +53,7 @@ def one(n):
     if r.returncode: return False, f"NOT MADE {what}: {(r.stdout + r.stderr)[-400:]}"
     subprocess.run(["sh", str(here / "shared.sh"), str(d / "lib")], check=True)
     try:
-        r = subprocess.run([str(base / ".build/release/WristRust"), "2"], capture_output=True, text=True, timeout=90, env=dict(os.environ, LD_LIBRARY_PATH=str(d / "lib/so")))
+        r = subprocess.run([str(base / ".build/release/WristRust"), "2"], capture_output=True, text=True, timeout=90, env=dict(os.environ, LD_LIBRARY_PATH=str(d / "lib/so"), LD_PRELOAD=str(base / "freed.so")))
         wrong, code = [l for l in r.stdout.splitlines() if l.startswith("WRONG")], r.returncode
     except subprocess.TimeoutExpired: wrong, code = ["it hung"], 1
     shutil.rmtree(d, ignore_errors=True)
