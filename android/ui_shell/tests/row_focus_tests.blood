@@ -1,0 +1,76 @@
+namespace app
+
+// Use public stand-ins for the choices. The host's key conversion,
+// focus paths, menu selection and dismissal come from the app.
+enum RowMsg { Open { of: RowOf, x: f32, y: f32 } }
+enum ItemMsg { Row { msg: RowMsg }, MoveTo { id: str, folder: str } }
+enum Msg { Items { msg: ItemMsg }, RowPicked { of: RowOf, n: u64, name: str }, MenuClosed }
+struct Choice { name: str, on: bool = true, msg: Option<Msg> = .None, more: Vec<Choice> = [] }
+struct Rows { menu: Option<RowOf> = .None, back: ui.Id = ui.Id.none(), x: f32 = 0.0, y: f32 = 0.0 }
+struct Items { rows: Rows = Rows {} }
+struct Front { s: App = App {} }
+fn App.list_menu_ready(_s: App, _menu: u8) -> bool { false }
+fn App.row_menu_blocked(s: App) -> bool { s.menu != 0 }
+fn phone_find(f: Front, typing: u32) -> bool { typing == 0 && f.s.items.rows.menu.is_none() }
+fn row_choices(s: App) -> Vec<Choice> { s.choices.clone() }
+fn turned(mut _s: App, move m: Msg, mut c: ui.Cmds<Msg>) { c.sent.push(move m) }
+fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    let k = move c
+    route(mut f.s, move m, mut k)
+    move k
+}
+
+fn target(folder: str) -> Msg { .Items { msg: .MoveTo { id: "entry", folder: folder.clone() } } }
+fn open_row(mut f: Front, source: ui.Id) -> ui.Id {
+    let open = Msg.Items { msg: .Row { msg: .Open { of: .Entry { id: "entry" }, x: 0.0, y: 0.0 } } }
+    let c = phone_menu_heard(mut f, move open, ui.Cmds<Msg> {}, source)
+    c.at
+}
+
+test "Shift F10 focuses the first enabled destination and returns to its own row" {
+    for mode in 0..7 {
+        let f = Front {}
+        android(mut f.s)
+        f.s.open.contents.entries = [Entry { id: "entry" }]
+        f.s.lines = [.Entry { row: 0 }]
+        let row = f.s.row_id(0)
+        let key = ui.engine.HostEvent { kind: ui.engine.EV_KEY, mods: 2, a: ui.engine.HOST_KEY_F10, b: 140, t_ns: 432 }
+        let .Some(show) = phone_menu_event(f, 0, row, false, key) else { assert false; return }
+        let source = ui.engine.a11y_event_id(show)
+        assert source == row
+        f.s.choices = [Choice { name: "Move to", more: [
+            Choice { name: "Current", on: false, msg: .Some(target("current")) }
+            Choice { name: "Next", on: mode != 5, msg: .Some(target("next")) }
+        ] }]
+        if mode == 6 { f.s.choices = [] }
+        let at = open_row(mut f, if mode == 4 { ui.Id.none() } else { source })
+        if mode >= 4 {
+            assert at.is_none()
+            assert f.s.items.rows.back.is_none() == (mode != 5)
+            continue
+        }
+        assert at == f.s.base().child("menu").child("place").child("items").child("all").child("h2-to-5-entry-next")
+        assert at != f.s.row_choice_id(2, .Some(target("other")))
+        assert phone_menu_event(f, 0, row, false, key).is_none()
+        if mode == 0 {
+            let back = heard(mut f, .MenuClosed, ui.Cmds<Msg> {})
+            assert back.at == row && f.s.items.rows.menu.is_none() && f.s.items.rows.back.is_none()
+            f.s.open.contents.entries[0].id = "replacement"
+            assert back.at != f.s.row_id(0)
+            continue
+        }
+        if mode == 2 { f.s.items.rows.menu = .Some(.Entry { id: "replacement" }) }
+        if mode == 3 { f.s.choices[0].more[1].name = "changed" }
+        let picked = heard(mut f, .RowPicked { of: .Entry { id: "entry" }, n: 2, name: "Next" }, ui.Cmds<Msg> {})
+        assert picked.at.is_none() && picked.sent.len() == (if mode == 1 { 1u64 } else { 0u64 })
+        assert f.s.items.rows.menu.is_some() == (mode == 2)
+    }
+}
+
+test "desktop row shortcuts still use index keys" {
+    for os in [app.os.Os.Mac, .Linux, .Windows] {
+        let s = App {}
+        s.words.os = os
+        assert s.row_choice_id(2) == s.row_choice_id(2, .Some(target("next")))
+    }
+}

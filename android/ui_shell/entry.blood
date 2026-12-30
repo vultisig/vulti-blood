@@ -217,6 +217,24 @@ fn phone_menu_event(f: Front, typing: u32, focus: ui.Id, waiting: bool, ev: ui.e
     .Some(row_action(focus.bits, ev.t_ns))
 }
 
+// Only a keyboard-opened row menu moves focus. A folder may have no
+// destinations and some choices are headings or disabled.
+fn phone_menu_heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>, source: ui.Id) -> ui.Cmds<Msg> {
+    let opening = !source.is_none() && f.s.items.rows.menu.is_none() && m is .Items { msg: .Row { msg: .Open { .. } } }
+    let reply = heard(mut f, move m, move c)
+    if opening && f.s.items.rows.menu.is_some() {
+        f.s.items.rows.back = source
+        let all = row_flat(f.s)
+        for i in 0..all.len() {
+            if all[i].on && all[i].msg.is_some() {
+                reply.focus(f.s.row_choice_id(i, all[i].msg))
+                break
+            }
+        }
+    }
+    move reply
+}
+
 fn held(mut d: Droid, at: Finger, now: u64) needs { app.phone.Java, ui.WindowHost } {
     if d.front.presence != .Visible || d.front.paste.is_some() || d.front.s.items.rows.menu.is_some() { return }
     let .Some((key, generation)) = at.owner else { return }
@@ -380,7 +398,7 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
         }
         if ev.kind == ui.engine.EV_BLUR || ev.kind == ui.engine.EV_DOWN { stop_pinch(mut d.front.s) }
         if person_input(d.front.presence, ev) { d.front.touched = app.phone.since_start_ms() }
-        let menu = phone_menu_event(d.front, typing_now(d), d.view.inner.window.eph.focus, d.layout_pending || d.front.sized, ev)
+        let menu = phone_menu_event(d.front, typing_now(d), d.view.inner.window.eph.focus, d.layout_pending || d.front.sized || d.front.back.is_some(), ev)
         if !phone_layout_blocks(d.front.presence == .Visible, d.layout_pending, ev) && !paste_event(mut d, ev) {
             let start = d.front.finger
             phone_touch_focus(mut d.front, ev.kind, d.view.inner.window.eph.focus)
@@ -400,7 +418,10 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
                 if d.front.presence == .Visible && d.front.paste.is_none() && d.front.s.row_accessible() {
                     if d.view.inner.window.rect_of(ui.engine.a11y_event_id(show)) is .Some(r) {
                         d.front.s.position_menu(r.x + r.w / 2.0 - d.front.edge.left, r.y + r.h / 2.0 - d.front.edge.top)
-                        ui.android.route_text_with(mut d.view.inner.window, mut d.front, show, text, picture_of, heard)
+                        let source = if ev.kind == ui.engine.EV_KEY { ui.engine.a11y_event_id(show) } else { ui.Id.none() }
+                        ui.android.route_text_with(mut d.view.inner.window, mut d.front, show, text, picture_of, {
+                            mut f, move m, move c => phone_menu_heard(mut f, move m, move c, source)
+                        })
                     }
                 }
             } else { ui.android.route_text_with(mut d.view.inner.window, mut d.front, ev, text, picture_of, heard) }

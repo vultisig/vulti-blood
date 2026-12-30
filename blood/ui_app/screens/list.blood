@@ -703,8 +703,9 @@ fn row_choice_press(phone: bool, i: u64, action: Option<Msg>) -> str {
     "h$i"
 }
 
-fn App.row_choice_id(s: App, i: u64) -> ui.Id {
-    s.base().child("menu").child("place").child("items").child("all").child("h$i")
+fn App.row_choice_id(s: App, i: u64, action: Option<Msg> = .None) -> ui.Id {
+    let key = row_choice_press(s.words.os.phone(), i, action)
+    s.base().child("menu").child("place").child("items").child("all").child(key)
 }
 
 // Keyboard navigation stays inside the row menu. "Move to" is a heading
