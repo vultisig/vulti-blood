@@ -26,4 +26,6 @@ mkdir "$w/res/words"; cp "$w/words/i18n/words/en.json" "$w/res/words/"
 python3 -B "$vb_root/blood/i18n/pack.py" "$w/words/i18n/words" "$w/res/words.pack"
 "$(vb_python)" -B "$vb_root/linux/ui_shell/symbols.py" "$vb_root/android/ui_shell/res/drawable" "$w/res/symbols.otf"
 printf '%s (%s)\n' "$VB_VERSION" "$VB_BUILD" > "$w/res/version"
+# The browser extension under the app's own name and host; linux/pkg/build.sh stops without it.
+python3 -B "$vb_root/mac/ui-shell/extension/own.py" make "$w/res/extension"
 PATH=$(dirname "$(vb_python)"):$PATH ARCH=$arch sh "$vb_root/linux/pkg/build.sh" "$w/app/vulti-blood" "$w/app/helpers" "$w/res" "$w/wgpu/lib/libwgpu_native.so" "$out" > "$w/pkg.log" 2>&1 || { tail -20 "$w/pkg.log" >&2; exit 1; }

@@ -166,6 +166,8 @@ pub service Keys {
 
     /// At the start, before any key is asked for, on a thread that may wait: finds this device's keys, or makes them where it holds no vault.
     fn begin(_vault_here: bool) -> Loaded { .Ready }
+    /// After a `begin` that found none: the person did something that needs a key. Where the store asks them to open it, it may ask again (Linux).
+    fn wanted() { }
     /// The end of a job: its `person` is over, unless it was kept.
     fn done() { }
     /// The check that this thread's `person` gave is the open vault's from here on, for every thread, until `let_go`.

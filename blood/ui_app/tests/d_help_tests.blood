@@ -252,6 +252,8 @@ test "help playback runs each topic once, pauses across sleep and replays one ca
 
 test "help playback animates all 23 drawings and settles to the static illustration" {
     let w = app.words.Words.english()
+    // The steps and the words are a Mac's.
+    w.os = .Mac
     let c = app.look.ink(false)
     let seen: Vec<app.sketch.Picture> = []
     for t in app.system.TOPICS {

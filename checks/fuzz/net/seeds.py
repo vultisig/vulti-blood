@@ -88,5 +88,5 @@ put("irohnode", IN + nstep(2, *[1] * 90) + nstep(5, 0, *[1] * 80) + nstep(6, 0, 
     nstep(0, 3), nstep(0, 0) + nstep(1, 1), IN + nstep(13, 1, 1, 1) + nstep(2, 1, 1, 1) + nstep(14, *[1] * 100) * 3, *[IN + nstep(2, 1, 1, 1) + nstep(3, h) + nstep(5, 0, *[1] * 90) for h in range(5)], IN + nstep(3) + nstep(6, 0, 1, 1), nstep(10, 1, 2, 3) + nstep(10 + 128, 7, 7, 7), nstep(9, 6),
     *[IN + nstep(11, *f[:200]) + nstep(12, *f[:200]) for f in fs[:30]], OUT + nstep(128 + 11, *fs[2][:200]), IN + nstep(15, *[1] * 9) + nstep(2, 1, 1))
 FULL = nstep(0, 0) + nstep(1, 0) + nstep(2, *[1] * 100) + nstep(2, *[1] * 60) + nstep(3)
-for i, b in enumerate((FULL + nstep(3, 4) + nstep(4, 0) + nstep(5, 0, *[1] * 100) * 3, FULL + nstep(4, 0) + nstep(5, 0, *[1] * 100) + nstep(3, 4) + nstep(5, 0, *[1] * 50) * 4, IN + nstep(6, 0, *[1] * 80) * 5 + nstep(7, 0), OUT + nstep(6, 0, *[1] * 79) * 5)):
+for i, b in enumerate((FULL + nstep(3, 4) + nstep(4, 0) + nstep(5, 0, *[1] * 100) * 3, FULL + nstep(4, 0) + nstep(5, 0, *[1] * 100) + nstep(3, 4) + nstep(5, 0, *[1] * 50) * 4, IN + nstep(6, 0, *[1] * 80) * 5 + nstep(7, 0), OUT + nstep(6, 0, *[1] * 79) * 5, IN + nstep(3, 2) + nstep(6, 0, 1, 1) + nstep(2, 1, 1) + nstep(5, 0, *[1] * 50), OUT + nstep(6, 0, 1, 1) + nstep(128 + 3, 2) + nstep(6, 0, 1, 1) + nstep(128 + 2, 1, 1))):
     open(f"{out}/irohnode/full-{i}", "wb").write(b)

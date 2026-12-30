@@ -273,7 +273,7 @@ test "the Scan page has the camera while it is up: a passkey code is only told o
             assert told(table) == "camera, camera view" && w.s.items.eye.camera.is_some()
             held(table, "passkey")
             app.work(mut w.s)
-            assert seen(mut w).contains("That's a passkey sign-in code. Scan it with your iPhone's Camera app, then choose Vulti.") && w.s.screen == .Scanning && told(table) == ""
+            assert seen(mut w).contains(if w.s.words.os == .Linux || w.s.words.os == .Windows { "That's a passkey sign-in code. Scan it with your phone's Camera app, then choose Vulti." } else { "That's a passkey sign-in code. Scan it with your iPhone's Camera app, then choose Vulti." }) && w.s.screen == .Scanning && told(table) == ""
             for no in [app.NoEye.None, .NotAllowed, .NotFound] { for passkey in [false, true] {
                 w.s.items.eye.no = no
                 w.s.items.eye.passkey = passkey
