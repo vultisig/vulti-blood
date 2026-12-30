@@ -444,3 +444,164 @@ test "open app errors retry only whole frames across a sustained duplex reconnec
         }
     }
 }
+
+/// Two independent app registries can legitimately issue the very same
+/// session name. Select the owner by local binding, never by a remote ID.
+priv linear struct LocalPair {
+    guest: SyncGuest
+    host: SyncSessions
+    last: Option<iroh_stream.FrameAdmission> = .None
+}
+
+priv fn LocalPair.close(move pair: LocalPair) needs { std.sys.Clock } {
+    let LocalPair { guest, host, .. } = move pair
+    guest.close()
+    host.close()
+}
+
+priv layer LocalLink(state: std.sync.Shared<std.sync.Mutex<LocalPair>>, local_host: bool): app.link.Link {
+    fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool {
+        state.with_mutex({ mut pair => {
+            pair.last = if local_host {
+                pair.host.try_send(sid, host, n, frame)
+            } else {
+                pair.guest.try_send(sid, host, n, frame)
+            }
+            pair.last == .Some(.Queued)
+        } })
+    }
+    fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> {
+        state.with_mutex({ mut pair =>
+            if local_host { pair.host.next(sid, host, n) } else { pair.guest.next(sid, host, n) }
+        })
+    }
+    fn over(sid: str) -> bool {
+        state.with_mutex({ mut pair =>
+            if local_host { pair.host.over(sid) } else { pair.guest.over(sid) }
+        })
+    }
+    fn met() -> Option<(str, bool, u8)> {
+        state.with_mutex({ mut pair => if local_host { pair.host.met() } else { pair.guest.met() } })
+    }
+    fn name() -> str { assert false; "" }
+    fn way(_sid: str) -> str { assert false; "" }
+    fn address() -> Option<str> { assert false; .None }
+    fn dial(_sid: str, _address: str) { assert false }
+    fn auto(_host: bool, _guest: bool, _round: u64, _hurry: bool, _dial: [(u8, str)]) { assert false }
+    fn done(_sid: str, _again: Option<u64>) { assert false }
+    fn tried(_id: u8) -> str { assert false; "" }
+    fn map_wanted() -> Option<str> { assert false; .None }
+    fn map_read(_text: str) { assert false }
+    fn keep(_all: [(str, bool)]) { assert false }
+}
+
+priv fn local_offer(mut c: app.link.Channel, pair: std.sync.Shared<std.sync.Mutex<LocalPair>>) -> bool needs { app.link.Link } {
+    let tag = if c.host { "host" } else { "guest" }
+    let n = c.sent
+    let out = app.link.message("error")
+    out.text("reason", "$tag-$n")
+    let result: Result<(), app.call.Fault> = try c.send_open(move out)
+    let accepted = pair.with_mutex({ mut p => p.last })
+    if result is .Err(_) {
+        assert accepted == .Some(.Full) && c.sent == n
+        return false
+    }
+    assert accepted == .Some(.Queued) && c.sent == n + 1
+    true
+}
+
+test "open app errors keep identical local sync names isolated under pressure" {
+    provide { std.sys.Host, std.sys.Threads.Live } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 2, streams: 1, per_stream: 7, total: 7, peer_bytes: 16 }) else { assert false; return }
+        defer { assert hub.close() }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let a = iroh_node.start(1)
+            let b = iroh_node.start(1)
+            let x = iroh_node.app_open()
+            defer iroh_node.app_close(x)
+            let y = iroh_node.app_open()
+            defer iroh_node.app_close(y)
+            let ah = iroh_node.app_attach(x, a)
+            let bh = iroh_node.app_attach(y, b)
+            let .Some(ap) = hub.pump(a) else { assert false; return }
+            let .Some(bp) = hub.pump(b) else { assert false; return }
+            let .Some(ai) = a.reserve_incoming(.Sync) else { assert false; return }
+            let .Some(bi) = b.reserve_incoming(.Sync) else { assert false; return }
+            assert ap.register(ai) && ai.offer_incoming() && bp.register(bi) && bi.offer_incoming()
+            let ax = iroh_node.app_accept(x, ah, 1)
+            let by = iroh_node.app_accept(y, bh, 1)
+            assert x != y && ax != 0 && ax == by
+            let .Some(g) = SyncGuest.open(hub, x, 1, 1, 1, false, 0) else { assert false; return }
+            assert g.update(1, [1u8], 0)
+            let .Some(attempt) = g.poll(0, false) else { g.close(); assert false; return }
+            assert g.admit(attempt, ax, 1)
+            let t = SyncSessions.open(hub, y, 1, 1)
+            assert t.admit_at(by, true, 0, 1)
+            let pair = std.sync.Shared.new_mutex<LocalPair>(LocalPair { guest: move g, host: move t })
+            defer { pair.release_mutex_with { move p => p.close() } }
+            let guest = provide { LocalLink(pair, false) } { app.link.Link.met() }
+            let host = provide { LocalLink(pair, true) } { app.link.Link.met() }
+            let .Some((sid, side, device)) = guest else { assert false; return }
+            assert !side && device == 1
+            let .Some((same, other, peer)) = host else { assert false; return }
+            assert other && peer == 0 && same == sid
+            let tx = app.link.Channel { sid: sid.clone() }
+            let rx = app.link.Channel { sid: same.clone(), host: true }
+            provide { LocalLink(pair, false) } {
+                assert !app.link.Link.send(sid, true, 0, [9u8])
+                assert pair.with_mutex({ mut p => p.last.is_none() })
+                while local_offer(mut tx, pair) { assert tx.sent <= 2 }
+            }
+            provide { LocalLink(pair, true) } {
+                assert !app.link.Link.send(sid, false, 0, [8u8])
+                assert pair.with_mutex({ mut p => p.last.is_none() })
+                while local_offer(mut rx, pair) { assert rx.sent <= 2 }
+            }
+            let fwd = SegmentLane { src: ap, dst: bp, from_id: ai, to_id: bi }
+            let rev = SegmentLane { src: bp, dst: ap, from_id: bi, to_id: ai }
+            let until = std.sys.Clock.now() + 10_000_000_000
+            while std.sys.Clock.now() < until {
+                fwd.turn()
+                rev.turn()
+                provide { LocalLink(pair, false) } {
+                    if tx.sent < 4 { let _ = local_offer(mut tx, pair) }
+                    take_error(mut tx, "host")
+                }
+                provide { LocalLink(pair, true) } {
+                    if rx.sent < 4 { let _ = local_offer(mut rx, pair) }
+                    take_error(mut rx, "guest")
+                }
+                if tx.got == 4 && rx.got == 4 { break }
+                std.sys.Clock.sleep(std.time.nanos(100_000))
+            }
+            assert tx.got == 4 && rx.got == 4 && tx.sent == 4 && rx.sent == 4
+            // Retire just the guest. The identically named host still
+            // owns its write half, even after it consumes the guest FIN.
+            pair.with_mutex({ mut p => { p.guest.done(sid, .None); p.guest.keep([]); p.guest.tick(2) } })
+            provide { LocalLink(pair, false) } {
+                assert !app.link.Link.send(sid, false, 4, [9u8])
+                assert pair.with_mutex({ mut p => p.last.is_none() })
+            }
+            provide { LocalLink(pair, true) } {
+                while !app.link.Link.over(sid) && std.sys.Clock.now() < until {
+                    fwd.turn()
+                    std.sys.Clock.sleep(std.time.nanos(100_000))
+                }
+                assert fwd.ended && app.link.Link.over(sid)
+                assert local_offer(mut rx, pair) && rx.sent == 5
+            }
+            let reply: Vec<u8> = []
+            while reply.len() < 4 || reply.len() < 4 + std.bytes.load_u32_be(reply, 0).to_u64() {
+                let .Send { batch } = bp.next_work(7, 2_000_000_000) else { assert false; return }
+                assert batch.ticket() == bi && !batch.data.is_empty()
+                reply.push_bytes(batch.data)
+                assert bp.complete(batch, batch.data.len())
+            }
+            let m = app.link.read(reply[4..]) catch { _ => { assert false; return } }
+            defer m.wipe()
+            assert m.t() == "error" && m.maybe("reason") == .Some("host-4")
+            assert pair.with_mutex({ mut p => p.guest.flushed(ai, 3) })
+            assert !ap.registered(ai) && bp.registered(bi)
+        }
+    }
+}
