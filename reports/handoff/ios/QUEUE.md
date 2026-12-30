@@ -593,3 +593,21 @@ took it OVER the installed 26.45 (4420) without removing the app, though it is t
 reports `org.vulti.blood 26.6 42`. Launched once: the process is alive 8 s later. NOT known yet: what the screen
 shows (I have no way to see or touch a real phone's screen: the owner's eyes and hands are asked for), whether the
 old app's vault is found, and all of the walk, times, memory, pacing and size: `device.md` follows them.
+
+**17, the phone, corrected (2026-12-30).** What happened, in order, each install by the owner's "Install it" in my session:
+1. 26.6 (42) from main at a3e0b89e went on in place over 26.45 (4420). The owner then saw "device key changed". Cause:
+   the signatures were the same, but main's build named its data folder "Vulti Blood Screens" and its key service
+   `org.vulti.blood.enclave` where the installed build used "Vulti Blood" and `org.vulti.blood`. It found no key and
+   made one. My fault in part: I said the vault might not be found, and installed without knowing which source had
+   made the app on the phone.
+2. The owner mended main (4bccc3d4). I built `ios/lab` from it (compiler 0.0.25, std of cab85ffb9): `project.sh` exit
+   0 with `check-package.py` inside it; BUILD SUCCEEDED; `test-update.py`: "Verified device profile and rejected 9
+   incompatible updates". Against the previous build: signed entitlements the same for the app and both extensions;
+   the names in the program and in `VultiFill` the same ("Vulti Blood", `org.vulti.blood`, `org.vulti.blood.safari`,
+   `.shared`); only the version differs.
+3. That build, 27.0 build 1 (27,192,790 bytes), is now on the iPhone Air in place; the phone reports `org.vulti.blood
+   27.0 1`; launched, alive 10 s later. The build number 1 is below 4420 (`release/version`, not mine to raise): a
+   development install took it.
+NOT known: what the screen shows and whether the earlier vault and key are found again: asked of the owner, since
+I cannot see or touch a real phone's screen. Left on the phone by step 1: a key under the `.enclave` name and a
+"Vulti Blood Screens" folder, unused now. The walk, times, memory, pacing and size are still to come.
