@@ -2175,6 +2175,11 @@ inside), built from `vulti-wip/ext-hosts-at-start` `541e879c` plus the six trial
   the host file in Brave's folder, `/Users/Shared/Vulti Blood Try`, a preferences file and keychain items
   `org.vulti.blood.try` and `org.vulti.blood.try.shared`; how to take each away is in `chrome-try.md`.
 
+**115, added (30 Dec, about 18:15 +04):** the owner said yes to Chrome's folder ("Yes, allow it"). The trial's
+`com.vulti.blood.try.host.json` now lies in `.../Google/Chrome/NativeMessagingHosts/` too, copied by hand, the same
+bytes as the one in Brave's folder; the released app's two files there have the same sha256 before and after. The
+owner's five steps in `chrome-try.md` can be taken now; real Touch ID and the shipping app with a vault are theirs.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
