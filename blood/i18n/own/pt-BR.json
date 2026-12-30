@@ -86,6 +86,7 @@
   "This device's keys can't be written now. Try again.": "Não é possível gravar as chaves deste dispositivo agora. Tente de novo.",
   "This is the vault's only device. Only a backup and your picture bring it back.": "Este é o único dispositivo do cofre. Só um backup e a sua imagem o trazem de volta.",
   "This picture opens your vault. Save it in two places, away from this device.": "Esta imagem abre o seu cofre. Salve-a em dois lugares, fora deste dispositivo.",
+  "This vault was written by a newer version of Vulti. Update Vulti on this device.": "Este cofre foi gravado por uma versão mais recente do Vulti. Atualize o Vulti neste dispositivo.",
   "This vault's backups no longer open with your picture. An older version of Vulti changed the vault. Make a new key now, then a new backup.": "Os backups deste cofre não abrem mais com a sua imagem. Uma versão antiga do Vulti alterou o cofre. Crie agora uma nova chave e depois um novo backup.",
   "Type START": "Digite START",
   "Use an original device": "Usar um dispositivo original",

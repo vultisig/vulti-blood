@@ -86,6 +86,7 @@
   "This device's keys can't be written now. Try again.": "今はこのデバイスの鍵を書き込めません。もう一度お試しください。",
   "This is the vault's only device. Only a backup and your picture bring it back.": "これはこの保管庫の唯一のデバイスです。取り戻せるのは、バックアップと画像の両方があるときだけです。",
   "This picture opens your vault. Save it in two places, away from this device.": "この画像で保管庫が開きます。このデバイス以外の2か所に保存してください。",
+  "This vault was written by a newer version of Vulti. Update Vulti on this device.": "この保管庫は新しいバージョンのVultiで書き込まれています。このデバイスのVultiをアップデートしてください。",
   "This vault's backups no longer open with your picture. An older version of Vulti changed the vault. Make a new key now, then a new backup.": "この保管庫のバックアップは、あなたの画像では開けなくなりました。古いバージョンのVultiが保管庫を変更したためです。今すぐ新しいキーを作成し、その後で新しいバックアップを作成してください。",
   "Type START": "STARTと入力",
   "Use an original device": "元のデバイスを使用",
