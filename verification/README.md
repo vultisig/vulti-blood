@@ -140,7 +140,17 @@ The hash check detects changed inputs relative to this snapshot. It is not a sig
 
 ## Remaining security work
 
-1. **Vault and state.** Prove sync evidence validation through cache reload, multi-record convergence and proposal approval. Extend the four recovery fixtures to general thresholds and app-level recovery, setup interruption, revocation, rotation, device-backed slot persistence, decoy isolation and locked retrieval authorization. [State inventory](state/README.md)
-2. **Networking.** Establish peer identity binding through TLS verification, QUIC handshake and key changes, iroh and Tailcat transport selection, reconnect, cancellation and relay handling. Replay and framing are only parts of these protocols. [Network inventory](network/README.md)
-3. **Crypto.** Prove whole implementations against reviewed reference specifications, then verify all copies and callers. Separate the work on randomness, side channels, nonce lifetime and erasure. [Crypto inventory](crypto/README.md)
-4. **Integration.** Bind each result to the sources assembled into each release, including native services, UI, persistence and compiler versions. Keep independent security review. Do not describe the release as formally verified.
+The target is agreement between each production Blood port and its pinned reference for every supported input or history, including failures and observable state changes. The [inventory](COVERAGE.md) counts individual contracts. A package with a checked helper can still have most of its behavior outside the proof.
+
+| Area | What remains to prove |
+| --- | --- |
+| [Cryptographic implementations](crypto/) | Connect the word, lane and coefficient proofs to production loops, SIMD, buffers, serialization and error paths. Compare complete outputs against each pinned library across all supported inputs and copies. Randomness, nonce lifetime, erasure and side channels require separate evidence. |
+| [Threshold recovery](cic/threshold_ids/) | Connect the bitmap proof to mutable storage and iteration. Prove share validation, interpolation and reconstructed key equality for arbitrary valid thresholds and subsets, plus agreement on rejected inputs through app recovery. |
+| [TLS](cic/tls_state/) and [QUIC](cic/quic_port/) | Compose width selection, mask arithmetic and decoder rollover in one checked round trip. Establish receiver assumptions under reordering. Carry peer identity, transcript validation and key changes through successful handshakes and rejection paths. |
+| [iroh and Tailcat](network/) | Prove identity continuity and delivery rules through transport selection, relay fallback, cancellation, reconnect and replay across arbitrary histories. |
+| [Vault lifecycle](state/) | Compare create, merge, key and code changes, backup pairing and restoration, revocation and rotation through the actual callers. Include pending edits, evidence validation after cache reload, proposal approval and multi-record convergence. |
+| [Workers](cic/worker/) and [storage](cic/store_port/) | Cover jobs queued before a timeout, real scheduling and cross-process writes. Prove durable slot updates and recovery after interruption on device-backed storage. The two-worker invariant assumes serialized updates. |
+| [Decoy isolation](cic/decoy_state/) | Resolve whether the deleted-entry and private Recent differences are reachable. Prove authorization and freshness when a callback returns to the same screen and site after a session change. Include storage, errors and timing observations. |
+| [Verification boundary](cic/) | Check that source translations, projections and assumptions match deployed callers. Bind proofs to each release’s compiler, standard library, native services and platform adapters. Kernel replay alone checks the encoded statements. |
+
+Keep independent security review. No release-wide equivalence or security claim follows from the current checks.

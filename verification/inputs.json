@@ -1312,7 +1312,7 @@
   "verification/handshake/tailcat_tests.blood": "7060bf92602c0a1bbc9b35da4cdada0dd8479213c6855d070b9581880bc180a3",
   "verification/handshake/tls_tests.blood": "ff13bbf08a803193995731ebdab84162c069472b23195cd665b5c66a7494d6ce",
   "verification/handshake/wireguard_tests.blood": "f8424cea48c2acfff88520bd8e62738e313561adacbbce4c296ac732dbbd1875",
-  "verification/inventory.py": "f86c92a3ef11e00ad109339d5dbca136d700e27f00c1f8da8799d92a859d5821",
+  "verification/inventory.py": "aa7d346f062fca7567194ed5ff855c8c3063021272a6be807eb82066525db4dc",
   "verification/lifecycle/package.blood": "c66cf446086a4c653a0b153225e177b3edcbc3a44c99b84f130923e170fa8764",
   "verification/lifecycle/run.sh": "ff4315570a3c89ea6dba6ea328ac001ddd470406d5dfc0134e59279e6b86611d",
   "verification/lifecycle/session_tests.blood": "e15856d3370150bcb0037192ce0c0fda53d3670ac21c8ae502b3914263c91ac3",

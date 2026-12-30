@@ -29,6 +29,8 @@ cryptography is unaudited, in these ports and in Blood itself.
 
 **Partial coverage.** We want to know whether each Blood port returns the same results and errors as its original library. The strongest results below cover individual operations. No complete cryptographic library, authenticated handshake or vault lifecycle has an end-to-end equivalence proof.
 
+**[Remaining proof gaps](verification/README.md#remaining-security-work)** include full algorithm outputs and errors, reconstructed keys for arbitrary valid share sets, peer identity across reconnects, and vault behavior across concurrent writes, crashes and session changes. The [package inventory](verification/COVERAGE.md) lists the 64 packages without a direct function or projection check.
+
 | Port and reference | What the Blood checker establishes | Remaining gap |
 | --- | --- | --- |
 | [TOTP share arithmetic](verification/cic/gf256/) · Vulti Rust | The extracted multiplication and inversion loops agree with translations of the Rust loops for all byte inputs. | Translation to Blood is trusted. [Truncation](verification/cic/truncation/) covers a selected window. [Packed multiplication](verification/cic/bulk_port/) has a Blood loop proof and a separate Lean lane comparison. Buffer traversal and formatting have execution checks. |
