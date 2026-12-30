@@ -98,7 +98,7 @@ test "A failed browser launch is reported in the Help window that asked" {
         s.system.about.window = true
         s.system.about.failed = true
         let secondary = app.system.help_source(s, true)
-        let primary = if os.desktop() { app.system.help_source(s) } else { .None }
+        let primary: Option<app.system.HelpSource> = if os.desktop() { app.system.help_source(s) } else { .None }
         provide { app.host.Quiet } { app.system.open_help_site(mut s, "", true, secondary) }
         assert s.error.is_empty() && s.system.about.browser_failed == os.desktop()
         provide { app.host.Quiet } { app.system.open_help_site(mut s, "", false, primary) }
