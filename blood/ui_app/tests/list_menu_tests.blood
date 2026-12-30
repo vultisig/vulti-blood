@@ -138,7 +138,7 @@ test "vault symbols give narrow menu rows one touch target and a visible checkma
     }
 }
 
-test "phone move choices keep their press with the original source and destination" {
+test "in-app move choices keep their press with the original source and destination" {
     let root: Option<Msg> = .Some(.Items { msg: .MoveTo { id: "a", folder: "" } })
     let files: Option<Msg> = .Some(.Items { msg: .MoveTo { id: "a", folder: "Files" } })
     let other: Option<Msg> = .Some(.Items { msg: .MoveTo { id: "a", folder: "Other" } })
