@@ -83,14 +83,15 @@ fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         v.col("foot", ui.Box { gap: 12.0, align: .Center }) { mut v =>
             v.row("words", ui.Box { w: .Hug, gap: 12.0 }) { mut v =>
                 if s.has_main { app.look.button(mut v, "unlock", s.t("Unlock"), .Word, true, c, .AskUnlock, "lock.fill") }
-                app.look.button(mut v, "scan", s.t("Scan"), .Word, true, c, .Scan, "qrcode.viewfinder")
+                if !s.unread { app.look.button(mut v, "scan", s.t("Scan"), .Word, true, c, .Scan, "qrcode.viewfinder") }
                 // Get leads here, and Add vault is in Unlock's place (RootView.swift 1008).
                 if s.only_shared() { app.look.button(mut v, "addvault", s.t("Add vault"), .Word, true, c, .AskCreate, "plus") }
             }
             if s.route.enabled && s.route.other && (s.vaults.active == 0 || !s.has_main) {
                 app.look.button(mut v, "switch", s.t("Switch vault"), .Word, true, c, .BackupAction { action: .Switch }, "arrow.left.arrow.right")
             }
-            if !gets { app.look.button(mut v, "add", s.t("Add vault"), .Primary, true, c, .AskCreate, "plus") }
+            if s.unread { app.look.hint(mut v, "unread", s.t(app.places.UNREAD_SAID), c) }
+            if !gets && !s.unread { app.look.button(mut v, "add", s.t("Add vault"), .Primary, true, c, .AskCreate, "plus") }
             if app.system.has_help(s, .Unlocking) {
                 if gets && !s.only_shared() { app.system.hint_help(s, mut v, "needs", s.t(if s.main_one { "Needs your key" } else { "Needs one of your other devices" }), .Unlocking, c) }
                 else { app.system.help_button(s, mut v, .Unlocking, c) }

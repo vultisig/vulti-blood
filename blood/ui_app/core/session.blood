@@ -267,6 +267,7 @@ fn Open.write(mut o: Open, move decoy: Option<app.stored.Sealed>, now: u64) need
         fail e
     } }
     o.stored.on_disk = std.mem.replace(mut own.on_disk, .None)
+    app.device.Disk.moved()
     // The blobs of deleted files leave this device (VaultOps.swift:106).
     for g in o.contents.gone_blobs { app.blobs.remove(g) }
 }
