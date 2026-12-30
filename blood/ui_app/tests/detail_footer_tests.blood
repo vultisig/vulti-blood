@@ -1,0 +1,55 @@
+namespace app
+
+struct EndTap { room: f32, high: f32, retire: bool, first: str, last: str, taps: Vec<u64> = [] }
+
+fn end_tap_draw(t: EndTap, mut v: ui.View<Msg>) {
+    phone_detail_end(mut v, t.room, t.high, t.retire, t.first, t.last, app.look.ink(false))
+}
+
+fn end_tap_heard(mut t: EndTap, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match m {
+        .Retire { on: true } => t.taps.push(1)
+        .AskDelete => t.taps.push(2)
+        _ => { assert false }
+    }
+    move c
+}
+
+test "Phone detail footer keeps the gap inert and never adds a hidden action" {
+    for high in [48.0f32, 51.0] {
+        for room in [88.0f32, 160.0, 280.0] {
+            for retire in [false, true] {
+                for long in [false, true] {
+                    let first = if long { "In den Ruhestand versetzen" } else { "Retire" }
+                    let last = if long { "Aus der aktuellen Sammlung entfernen" } else { "Delete" }
+                    let t = EndTap { room, high, retire, first, last }
+                    let scene = ui.Scene.open<Msg>(64, room, 680.0)
+                    let sh = ui.FakeShell {}
+                    let _ = scene.step_with(t, mut sh, ui.OutlineText {}, end_tap_draw)
+                    let end = ui.key("end")
+                    let a = scene.rect_of(end.child("retire"))
+                    let b = scene.rect_of(end.child("delete")) ?? ui.Rect.zero()
+                    assert b.w >= high && b.h >= high && b.x >= 0.0 && b.x + b.w <= room
+                    assert a.is_some() == retire
+                    if a is .Some(r) {
+                        assert r.w >= high && r.h >= high && r.x >= 0.0 && r.x + r.w <= room
+                        if room == 88.0 || long {
+                            assert r.y + r.h + 8.0 <= b.y
+                            assert scene.pick(.Control, r.x + 1.0, b.y - 4.0).is_none()
+                        } else {
+                            assert r.x + r.w + 16.0 <= b.x && r.y == b.y
+                            assert scene.pick(.Control, b.x - 8.0, b.y + 3.0).is_none()
+                        }
+                        let (x, y) = (r.x + 1.0, r.y + r.h - 1.0)
+                        scene.input_with(mut t, .Down { x, y }, end_tap_draw, end_tap_heard)
+                        scene.input_with(mut t, .Up { x, y }, end_tap_draw, end_tap_heard)
+                    }
+                    let (x, y) = (b.x + b.w - 1.0, b.y + 1.0)
+                    scene.input_with(mut t, .Down { x, y }, end_tap_draw, end_tap_heard)
+                    scene.input_with(mut t, .Up { x, y }, end_tap_draw, end_tap_heard)
+                    if retire { assert t.taps == [1u64, 2] } else { assert t.taps == [2u64] }
+                }
+            }
+        }
+    }
+}

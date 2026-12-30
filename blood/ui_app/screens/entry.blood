@@ -224,10 +224,18 @@ fn draw_detail(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
         }
         shared_section(s, mut v, e.id, c)
         decoy_section(s, mut v, i, c)
-        app.look.section(mut v, "last", "", c) { mut v => v.row("end", ui.Box { h: .Fixed { pt: PLAIN_ROW }, gap: 16.0, align: .Center }) { mut v =>
-            if e.retired_at == 0 && e.passkey.is_none() { say_button(s, mut v, "retire", "Retire", .Link, true, c, .Retire { on: true }); v.spacer("gap", .Fill, .Fixed { pt: 1.0 }) }
-            say_button(s, mut v, "delete", "Delete", .Danger, true, c, .AskDelete)
-        } }
+        app.look.section(mut v, "last", "", c) { mut v =>
+            let retire = e.retired_at == 0 && e.passkey.is_none()
+            if s.words.os.phone() {
+                let room = s.column() - (if s.words.os == .Ios { 40.0 } else { 20.0 })
+                phone_detail_end(mut v, room, std.num.max(PLAIN_ROW, s.detail_touch()), retire, s.t("Retire"), s.t("Delete"), c)
+            } else {
+                v.row("end", ui.Box { h: .Fixed { pt: PLAIN_ROW }, gap: 16.0, align: .Center }) { mut v =>
+                    if retire { say_button(s, mut v, "retire", "Retire", .Link, true, c, .Retire { on: true }); v.spacer("gap", .Fill, .Fixed { pt: 1.0 }) }
+                    say_button(s, mut v, "delete", "Delete", .Danger, true, c, .AskDelete)
+                }
+            }
+        }
     }
 }
 
