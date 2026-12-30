@@ -52,5 +52,5 @@ line does, would keep both.
 | `steps.py`: 114 steps, 12 secrets | 0 freed as they are, 0 pages that leave more |
 | `leftovers.py` | after Lock no password, key, code, card number or note; **a username in 1 to 10 places and a file name in 1**, known and open (short texts) |
 | `onlooker.py`: 8,432 values on the disk | 0 tell the vault from its decoy; the new `main/file-ids` is among what it reads |
-| The app's fast tests | 773 of 773, before the last two mends of the table |
+| The app's fast tests | 773 of 773 |
 | `checks/linux/identity.py` | 6 of 6; the app before: 2 fail |
