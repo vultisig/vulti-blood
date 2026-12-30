@@ -34,6 +34,8 @@ namespace app.items
     AddCode
     /// A card's or an ID's photos, or just the image displayed on a desktop file page.
     Gallery { id: str, at: u64, file: Option<(ui.ImageId, str)> = .None }
+    /// A text file, whole (screens/file_text.blood).
+    Text { id: str }
     /// A network's join code (`WifiQRSheet`).
     WifiCode { id: str }
     /// The camera, for a photo to keep (screens/desktop.blood).
@@ -108,6 +110,9 @@ pub enum Msg {
     CloseMember
     AskOwner
     Gallery { at: u64 }
+    /// The text file that is open: up or down by points, and all of it copied.
+    ScrollText { by: f32 }
+    CopyText
     Step { forth: bool, origin: Option<(u64, u64)> = .None }
     PickPhotos
     TakePhoto
@@ -126,6 +131,7 @@ pub enum Job {
     /// A new file into the blob store.
     SealFile { data: Vec<u8>, name: str, label: str, notes: str, folder: str }
     PeekFile { file: vault.entry.FileRef }
+    ReadText { file: vault.entry.FileRef }
     /// A file to be shown as a picture.
     ReadPicture { key: str, file: vault.entry.FileRef, kind: app.View, pdf: bool }
     /// Several photos at once, each a file of its own.
@@ -155,6 +161,7 @@ pub enum Answer {
     /// Not sealed: the file goes back to its form.
     FileNot { data: Vec<u8>, fault: app.call.Fault }
     Peek { blob: str, text: str }
+    WholeText { blob: str, text: str }
     /// Opened; empty when it could not be.
     PictureRead { key: str, kind: app.View, pdf: bool, data: Vec<u8> }
     MemberCode { id: str, open: bool, got: app.MemberGot }
@@ -328,6 +335,8 @@ pub struct State {
     /// The first lines of a text file, and the blob they are of. SECRET.
     peek: str = ""
     peek_of: str = ""
+    /// The text file that is open, whole. SECRET.
+    text: app.FileText = app.FileText {}
     no_preview: bool = false
     /// A Quick Look failure still belongs to this attachment.
     look_current: bool = false
@@ -456,6 +465,8 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .CameraSettings { turn } => app.request_camera_settings(mut s, turn),
         .DropPhoto { at } => app.drop_photo(mut s, at),
         .Gallery { at } => app.open_gallery(mut s, at),
+        .ScrollText { by } => app.scroll_text(mut s, by),
+        .CopyText => if s.items.text.read { s.todo.push(.CopyPlain { text: s.items.text.text.clone() }) },
         .Step { forth, origin } => app.step_gallery(mut s, forth, origin),
         .PickPhotos => { s.menu = 0; app.pick_photos(mut s) }
         .TakePhoto => app.take_photo(mut s),
@@ -581,6 +592,13 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
             defer d.zeroize()
             .Peek { blob: f.blob.clone(), text: app.b.head_of(d) }
         }
+        .ReadText { file } => {
+            let f = move file
+            defer app.session.wipe_file(mut f)
+            let d = try { app.blobs.open(f)? } catch { _ => return .WholeText { blob: f.blob.clone(), text: "" } }
+            defer d.zeroize()
+            .WholeText { blob: f.blob.clone(), text: app.b.whole_text(d) }
+        }
         .ExportFile { file, look } => {
             let f = move file
             defer app.session.wipe_file(mut f)
@@ -631,6 +649,7 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
             let t = move text
             if s.items.peek_of == blob { std.text.zeroize(mut s.items.peek); s.items.peek = t } else { std.text.zeroize(mut t) }
         }
+        .WholeText { blob, text } => app.text_read(mut s, blob, move text),
         .FileOut { name, data, look, of } => if look { app.look_out(mut s, move name, move data, of)? } else { app.save_out(mut s, move name, move data) },
         .NotOut { fault } => { s.items.busy = false; fail fault }
         .CodesRead { turn, codes, skipped, plan, fault } => app.codes_read(mut s, turn, move codes, move skipped, move plan, fault)?,
@@ -676,7 +695,7 @@ pub fn drop_answer(move a: Answer) {
         .GivenSealed { sealed } => { let g = move sealed; for x in mut g.files { app.session.wipe_file(mut x) } }
         .GivenKept { .. } => ()
         .NotePictureSealed { files, .. } => { let f = move files; for x in mut f { app.session.wipe_file(mut x) } }
-        .Peek { text, .. } => { let t = move text; std.text.zeroize(mut t) }
+        .Peek { text, .. } | .WholeText { text, .. } => { let t = move text; std.text.zeroize(mut t) }
         .FileOut { data, .. } => { let d = move data; d.zeroize() }
     }
 }
@@ -713,6 +732,7 @@ pub fn close_form(mut s: app.App) {
     // A photo from an iPhone may have waited for it.
     if s.items.phone { s.todo.push(.Items { work: .Eye }) }
     app.eye_close(mut s)
+    s.items.text.wipe()
     s.items.pictures.zoom = app.PreviewZoom {}
     s.items.typing = .None
     app.empty(mut s.items.name)
@@ -806,6 +826,7 @@ pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink
         .AddCode => app.draw_link_code(s, mut v, c)
         .ImportCodes => app.draw_import_codes(s, mut v, c)
         .Gallery { at, .. } => app.draw_gallery(s, mut v, at)
+        .Text { id } => app.draw_text(s, mut v, id, c)
         .WifiCode { id } => app.draw_wifi_code(s, mut v, id, c)
         .TakePhoto => app.draw_take_photo(s, mut v, c)
     }

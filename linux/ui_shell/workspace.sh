@@ -50,7 +50,11 @@ rm -rf "$to/linux"; mkdir "$to/linux"; cp -R "$here/dbus" "$to/linux/dbus"; cp -
 sed -i 's#"app"\] }#"linux/dbus", "linux/linux_shell", "app"] }#' "$to/workspace.blood"
 cp "$here"/on_linux/*.blood "$to/app/core/"
 cp "$root"/desktop/ui_shell/*.blood "$to/app/core/"
-cp "$here/camera_linux.c" "$here/no_dumps_linux.c" "$to/app/"
+cp "$here/camera_linux.c" "$here/no_dumps_linux.c" "$here/pdf_linux.c" "$to/app/"
+# A PDF's pages one by one on the file's page: Windows' controls, as they are, for a desktop of either kind.
+patch -s -F0 -d "$to" -p1 < "$root/windows/ui_shell/patches/pdf.patch"
+sed 's/s\.words\.os != \.Windows/!s.words.os.desktop()/' "$root/windows/ui_shell/pdf_win.blood" > "$to/app/core/pdf_pages.blood"
+grep -q '!s.words.os.desktop()' "$to/app/core/pdf_pages.blood" || { echo "pdf_win.blood is not as expected" >&2; exit 1; }
 # Older Linux toolkits label Wayland windows from their titles only.
 if ! grep -q '^uint64_t blood_linux_set_app_id(' "$to/pkg/ui/linux/wayland_linux.c"; then
     sed -i '/priv fn set_app_id(.*blood_linux_set_app_id/d; /Look.set_app_id(/d' "$to/app/core/watched.blood"
@@ -80,7 +84,7 @@ def put(a, b):
 put('caps: [.Random, .Clock, .Stdio, .Fs, .Env, .Scheduler, .Net]', 'caps: [.Random, .Clock, .Stdio, .Fs, .Env, .Scheduler, .Net, .Process]')
 put('        Dep { name: "ui_shell", allow_ffi: true }\n', '        Dep { name: "ui_shell", allow_ffi: true }\n        Dep { name: "dbus", caps: [.Net, .Clock, .Env, .Scheduler], allow_ffi: true }\n'
     '        Dep { name: "linux_shell", caps: [.Net, .Clock, .Env, .Fs, .Scheduler, .Process, .Stdio, .Random], allow_ffi: true }\n')
-put('symbols: ["vc_*", ', 'linux: Link { c_sources: ["camera_linux.c", "no_dumps_linux.c"] }, symbols: ["vc_*", "vulti_camera_*", "vulti_linux_no_journal", "blood_linux_set_look", "blood_linux_set_app_id", "blood_linux_set_symbols", "blood_linux_open_with_desktop", "blood_linux_open_in_firefox", "blood_linux_clipboard_image", "blood_linux_clipboard_png", "blood_linux_started_again", "open", "read", "write", "close", "getsockopt", "getuid", "statx", "renameat2", ')
+put('symbols: ["vc_*", ', 'linux: Link { c_sources: ["camera_linux.c", "no_dumps_linux.c", "pdf_linux.c"] }, symbols: ["vc_*", "vulti_camera_*", "vulti_pdf_*", "vulti_linux_no_journal", "blood_linux_set_look", "blood_linux_set_app_id", "blood_linux_set_symbols", "blood_linux_open_with_desktop", "blood_linux_open_in_firefox", "blood_linux_clipboard_image", "blood_linux_clipboard_png", "blood_linux_started_again", "open", "read", "write", "close", "getsockopt", "getuid", "statx", "renameat2", ')
 open(p, "w").write(t)
 # The desktop is asked over a socket: the two functions on the way from `main` to the window hand the network on.
 import re
@@ -88,7 +92,7 @@ p = sys.argv[2]; t = open(p).read()
 for f in ("beside", "go"):
     t, n = re.subn(r"(?m)^(fn " + f + r"\(.*needs \{ )", r"\1std.sys.Net, std.sys.Dns, std.sys.TlsRoots, ", t); assert n == 1, f
 # The layer of this system's answers calls the toolkit's opener, a function in C, and the keys' the kernel's: Blood 0.0.27 wants such handed on from `main`, beside the other that is.
-C, O = "app.leave.C, ", "app.leave.C, app.host_linux.Opener, app.tpm_linux.Device, "
+C, O = "app.leave.C, ", "app.leave.C, app.host_linux.Opener, app.tpm_linux.Device, app.pdf_linux.Tool, "
 for q in (p, p.replace("main.blood", "core/by_words.blood"), p.replace("main.blood", "core/real_app.blood")):
     # A release build has no driver for the tests, and nothing to hand on there (blood/ui_app/in_release).
     if q.endswith("by_words.blood") and open(q.replace("app/core/by_words.blood", "kind")).read().strip() == "release": assert C not in open(q).read(); continue

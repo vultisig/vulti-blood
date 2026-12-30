@@ -219,7 +219,7 @@ fn deliver(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, move a: ui_shell
 }
 
 /// Until there will be no more.
-pub fn work(move h: Hand) needs { app.trash_linux.MoveFile, std.sys.Poll, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, app.camera_linux.V4l2, std.sys.Fs, std.os.Libc, std.sys.Net, std.sys.Clock } {
+pub fn work(move h: Hand) needs { app.trash_linux.MoveFile, app.pdf_linux.Tool, std.sys.Poll, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, app.camera_linux.V4l2, std.sys.Fs, std.os.Libc, std.sys.Net, std.sys.Clock } {
     let Hand { live_web, line, desk, bell, root, data, buses } = move h
     check_join(desk, buses, bell)
     loop {
@@ -261,7 +261,7 @@ fn picked_file(ask: ui_shell.panel.Ask, move path: str, move bytes: Vec<u8>) -> 
     .File { path, bytes: move bytes }
 }
 
-fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.Buses, desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, live_web: bool) -> ui_shell.jobs.Answer needs { app.trash_linux.MoveFile, std.sys.Poll, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.os.Libc, std.sys.Net, std.sys.Clock } {
+fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.Buses, desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64, live_web: bool) -> ui_shell.jobs.Answer needs { app.trash_linux.MoveFile, app.pdf_linux.Tool, std.sys.Poll, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.os.Libc, std.sys.Net, std.sys.Clock } {
     match move job {
         .Open { ask, most } => match move picked(at, desk, n, ask) {
             .Err(closed) => if closed { .Cancelled } else { .Failed }
@@ -297,7 +297,7 @@ fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.B
         .Read { image, barcodes } => app.picture_desktop.run(.Read { image: move image, barcodes })
         .Png { pixels } => app.picture_desktop.run(.Png { pixels: move pixels })
         .Jpeg { pixels } => app.picture_desktop.run(.Jpeg { pixels: move pixels })
-        .Page { pdf, side } => app.host.by_itself(root, .Page { pdf: move pdf, side })
+        .Page { pdf, side: _, page } => { let b = move pdf; defer b.zeroize(); match move app.pdf_linux.drawn(b, page) { .Some(pixels) => .Pixels { pixels: move pixels }, .None => .No } }
         .Write { bookmark, name, bytes } => app.folder_desktop.run(.Write { bookmark: move bookmark, name, bytes: move bytes })
         .CameraStop { .. } => .Yes
         // A window over a synthetic folder never reaches the web, even with the .25 experiment enabled.
