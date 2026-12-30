@@ -226,7 +226,11 @@ fn App.add_failed(mut s: App, e: app.call.Fault) needs { app.link.Link } {
             .Finish | .Confirmed | .Assigned => "Pairing interrupted during device confirmation"
             .Roster | .Peer => "Pairing interrupted during device verification"
             .Making | .Dealings | .Pieces => "Pairing interrupted during key exchange"
-            .Records => "Vault transfer interrupted"
+            .Records => {
+                let n = s.sharing.adding.sequence
+                if n == 0 { "Vault transfer interrupted at the first message" }
+                else { "Vault transfer interrupted after $n blocks" }
+            }
             .Last | .NewSaves | .OtherSaves => "Pairing confirmation interrupted. Check both devices"
             _ => "Pairing interrupted"
         }

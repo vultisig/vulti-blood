@@ -82,6 +82,14 @@ pub struct Adding {
     /// The new emergency key of a vault that was on one device.
     made: u64 = 0
     parts: Vec<Vec<u8>> = []
+    // Negotiated only on the authenticated link to a new device.
+    blocks: bool = false
+    part_at: u64 = 0
+    offset: u64 = 0
+    sequence: u64 = 0
+    partial: Vec<u8> = []
+    part_size: u64 = 0
+    total_bytes: u64 = 0
     /// The decoy vault, for the new device.
     decoy: Vec<u8> = []
     /// SECRET: the others' parts of an unlock.
@@ -282,6 +290,7 @@ fn Adding.first(mut a: Adding, m: app.link.In) needs { app.device.Keys, app.link
 /// The new device has named itself: its id, the roster to all, and the dealings begin.
 fn Adding.confirmed(mut a: Adding, m: app.link.In) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     want(m, "confirmed")?
+    a.blocks = m.yes("log_blocks_v1")
     let last = a.sides.len() - 1
     let pin = a.sides[last].pin.clone()
     if app.pair.same(pin, app.device.Keys.identity()) { fail say(NOT_NEW) }
@@ -392,12 +401,55 @@ fn Adding.hand_over(mut a: Adding) needs { app.device.Disk, app.device.Keys, app
     let none = app.call.bytes(1024, |mut out| mac.log.vb_mac_vault_log_summary(empty, mut out))?
     let parts = app.parts_for(a.stored.log, none)?
     let last = a.sides.len() - 1
+    if a.blocks && !parts.is_empty() {
+        a.parts = move parts
+        a.step = .NewSaves
+        a.send_blocks()?
+        return
+    }
     for p in parts {
         let l = app.link.message("log")
         l.bytes("delta", p)
         l.num("of", parts.len())
         a.sides[last].ch.send(move l)?
     }
+    a.send_vault()?
+}
+
+// A 16 KiB slice stays below 32 KiB even after both base64 envelopes.
+// Only one window of sealed messages may be outstanding. The final vault
+// waits for the receiver to acknowledge reassembly of the last part.
+const BLOCK: u64 = 16384
+const WINDOW: u64 = 4
+const MAX_TRANSFER: u64 = 1 << 30
+
+fn Adding.send_blocks(mut a: Adding) needs { app.link.Link } fails { app.call.Fault } {
+    let last = a.sides.len() - 1
+    for _ in 0..WINDOW {
+        if a.part_at == a.parts.len() { break }
+        let size = a.parts[a.part_at].len()
+        let stop = std.num.min(a.offset + BLOCK, size)
+        if stop <= a.offset || stop - a.offset > MAX_TRANSFER - a.total_bytes { fail say("Invalid record size") }
+        let l = app.link.message("log")
+        l.num("of", a.parts.len())
+        l.num("part", a.part_at)
+        l.num("offset", a.offset)
+        l.num("size", size)
+        l.bytes("delta", a.parts[a.part_at][a.offset..stop])
+        a.sides[last].ch.send(move l)?
+        a.sequence += 1
+        a.total_bytes += stop - a.offset
+        a.offset = stop
+        if stop == size {
+            a.parts[a.part_at] = []
+            a.part_at += 1
+            a.offset = 0
+        }
+    }
+}
+
+fn Adding.send_vault(mut a: Adding) needs { app.link.Link } fails { app.call.Fault } {
+    let last = a.sides.len() - 1
     let v = app.link.message("vault")
     v.bytes("vault", app.stored.blob_of_vault(a.stored.vault)?)
     if !a.decoy.is_empty() { v.bytes("decoy", a.decoy) }
@@ -422,6 +474,14 @@ fn Adding.reload(mut a: Adding) needs { app.device.Disk, app.device.Keys } fails
 
 /// The new device has saved. From here this one and it open the vault together, whatever comes.
 fn Adding.new_saved(mut a: Adding, m: app.link.In, now: u64) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    if a.blocks && !a.parts.is_empty() {
+        want(m, "log_more")?
+        if m.num("blocks")? != a.sequence { fail say("Incomplete vault transfer") }
+        if a.part_at < a.parts.len() { a.send_blocks()?; return }
+        a.parts = []
+        a.send_vault()?
+        return
+    }
     want(m, "saved")?
     a.keep_part(m)
     a.reload()?
@@ -662,6 +722,7 @@ fn Adding.finished(mut a: Adding, m: app.link.In) needs { app.link.Link, key_sha
 
 fn Adding.confirm_name(mut a: Adding) needs { app.link.Link } fails { app.call.Fault } {
     let c = app.link.message("confirmed")
+    c.yes("log_blocks_v1")
     if !a.called.is_empty() { c.text("name", a.called) }
     a.sides[0].ch.send(move c)?
     a.step = .Assigned
@@ -740,6 +801,8 @@ fn Adding.take_piece(mut a: Adding, m: app.link.In, from: u8) fails { app.call.F
 
 fn Adding.new_records(mut a: Adding, m: app.link.In, now: u64) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if m.t() == "log" {
+        if m.has("offset") { a.read_block(m)?; return }
+        if a.blocks { fail say("Incomplete vault transfer") }
         let of = if m.has("of") { m.num("of")? } else { 0 }
         // Older peers omit the total. A declared total must stay consistent.
         if a.received is .Some(n) {
@@ -750,6 +813,7 @@ fn Adding.new_records(mut a: Adding, m: app.link.In, now: u64) needs { app.devic
         return
     }
     want(m, "vault")?
+    if !a.partial.is_empty() { fail say("Incomplete vault transfer") }
     if a.received is .Some(n) { if n.0 != n.1 { fail say("Incomplete vault transfer") } }
     let v = app.stored.vault_from(m.bytes("vault")?)?
     let decoy: u64 = 0
@@ -757,6 +821,33 @@ fn Adding.new_records(mut a: Adding, m: app.link.In, now: u64) needs { app.devic
     if m.has("decoy") { decoy = try { app.stored.vault_from(m.bytes("decoy")?)? } catch { e => { app.call.end(v); fail e } } }
     if a.exists { a.again(v, decoy)? } else { a.keep_new(v, decoy)? }
     a.say_saved(now)?
+}
+
+// Keep wire order and the original delta boundaries. Never allocate from
+// peer-supplied lengths. The normal log validation still runs before saving.
+fn Adding.read_block(mut a: Adding, m: app.link.In) needs { app.link.Link } fails { app.call.Fault } {
+    let of = m.num("of")?
+    let size = m.num("size")?
+    let at = m.num("offset")?
+    if of == 0 || of > 1048576 || size == 0 || size > MAX_TRANSFER || at >= size ||
+        m.num("part")? != a.parts.len() || a.parts.len() >= of || at != a.partial.len() { fail say("Incomplete vault transfer") }
+    if a.received is .Some(n) { if !a.blocks || of != n.1 { fail say("Incomplete vault transfer") } }
+    if !a.blocks && !a.parts.is_empty() { fail say("Incomplete vault transfer") }
+    if at == 0 { a.part_size = size }
+    if size != a.part_size { fail say("Incomplete vault transfer") }
+    let bytes = m.bytes("delta")?
+    if bytes.len() != std.num.min(size - at, BLOCK) || bytes.len() > MAX_TRANSFER - a.total_bytes { fail say("Invalid record size") }
+    a.blocks = true
+    a.total_bytes += bytes.len()
+    a.partial.push_bytes(bytes)
+    a.sequence += 1
+    if a.partial.len() == size { a.parts.push(std.mem.replace(mut a.partial, [])) }
+    a.received = .Some((a.parts.len(), of))
+    if a.sequence % WINDOW == 0 || a.parts.len() == of {
+        let ack = app.link.message("log_more")
+        ack.num("blocks", a.sequence)
+        a.sides[0].ch.send(move ack)?
+    }
 }
 
 /// Rejoin: this device's vault and all in its slot stay; the share and the roster are replaced.
