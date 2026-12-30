@@ -52,7 +52,7 @@ Blood. The link and the radios are memory; the identities are software keys.
 | --- | --- |
 | With the watch on Rust | 12 rounds, 1,086 checks, 0 wrong |
 | With the watch on Blood | 12 rounds, 1,086 checks, 0 wrong |
-| Broken copies (`phone/broken.py`) | BROKEN |
+| Broken copies (`phone/broken.py`) | 34 of 34 caught, the watch on Rust; 6 of them by the search below alone |
 | Every block the library frees, searched (`phone/freed.c`) | 3 runs of 4 rounds, about 176,000 blocks each, 0 with a secret |
 | Speed (`Wrist.. <n> --speed`; the released asking code and session on Rust, the same watch; medians of 100, 3 runs) | an unlock 0.56 to 0.57 of the time, a code 0.71 to 0.73, a session 0.76 to 0.91 (medians of 20) |
 

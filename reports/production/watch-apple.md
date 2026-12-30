@@ -53,7 +53,7 @@
 | Paired run | joined, "Ready"; lock, unlock, code and stop not reached (`../handoff/ios/watch-5.md`) |
 | Real hardware | **none** |
 | Store | the released app's privacy manifest and permission texts are in the target. **Apple takes no watch app without `arm64_32` below watchOS 27** (`apple/project.yml` says so; not checked with Apple) |
-| The iPhone's side | engine 1,074 checks with each watch, 0 wrong; not in an app, never on a phone |
+| The iPhone's side | engine 1,086 checks with each watch, 0 wrong, 34 of 34 broken copies caught; not in an app, never on a phone |
 | Gate | none: `checks/watch` runs by hand |
 
 ## Owed, by whom
