@@ -46,11 +46,11 @@ test "Windows reads the installer's fixed file version and ignores malformed res
     std.bytes.store_u16_le_slice(mut b, 48, 345)
     std.bytes.store_u16_le_slice(mut b, 54, 65535)
     assert version_of_resource(b) == "12.345.65535"
-    for n in 0..b.len() { assert version_of_resource(b[0..n]) == VERSION }
+    for n in 0..b.len() { assert version_of_resource(b[0..n]) == own_version() }
     for i in [0u64, 2, 4, 6, 36, 40, 44] {
         let old = b[i]
         b[i] = 1
-        assert version_of_resource(b) == VERSION
+        assert version_of_resource(b) == own_version()
         b[i] = old
     }
 }

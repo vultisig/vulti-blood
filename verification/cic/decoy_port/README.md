@@ -1,4 +1,13 @@
-# Decoy storage and restoration against Vulti
+# Decoy decisions: hand projections of Swift and Blood
+
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** Flag and code functions written by hand in `stage.py` for both sides. In the predicates group four Rust and four Blood conditions are cut from source with named terms replaced by flags. Eleven files are pinned by SHA-256.
+- **Shows:** Thirteen pairs of projections return equal values. Three pairs differ on a stated combination of flags.
+- **Assumes:** Both sides are given the same flags for load results, equality tests, decoding, selection and the clock. The Swift side is read by hand.
+- **Does not show:** That either program computes those flags the same way, whether the three differing inputs can occur, or anything about what is stored.
+<!-- scope:end -->
 
 The reference is Vulti commit `3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8`
 from the vault and emergency harnesses. [Staging](stage.py) checks the
@@ -9,8 +18,7 @@ Rust and Blood retention and existing-device update predicates preserve the
 source connectives by substituting scalar atoms into the extracted expressions.
 
 Each comparison has three total pCIC contracts. The two implementations have
-separate outcome specifications. A third function calls both and proves either
-unconditional agreement or an exact condition for disagreement. Check the
+separate outcome specifications. A third function calls both projections and shows that they return equal values, or states the combination of flags on which they differ. Check the
 `same_*` postcondition before interpreting a headline. A verified difference
 means that the projections make different decisions given those inputs.
 It does not establish that the inputs arise in a native session.
@@ -80,7 +88,7 @@ native code equivalence is proved by these contracts.
 
 From the project root run
 `verification/cic/decoy_port/run.sh "$producer" . --check` with the same
-producer as the ids suite. Set VULTI_RUST if the Git repository containing
-the pinned revision is outside ~/Dev/Vulti/vulti. The `--record` mode
+producer as the ids suite. Set VULTI_RUST to the Git repository containing
+the pinned revision. The `--record` mode
 regenerates the four bundles, locks, names and logs. The `--replay` mode
 requires only the stock rechecker and saved evidence, bypassing source checks.

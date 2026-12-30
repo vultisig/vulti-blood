@@ -1,0 +1,477 @@
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -project Vulti.xcodeproj -target VultiWatch -configuration Release -sdk watchsimulator SYMROOT=/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym OBJROOT=/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj ARCHS=arm64 CODE_SIGN_IDENTITY=- build
+
+Build settings from command line:
+    ARCHS = arm64
+    CODE_SIGN_IDENTITY = -
+    OBJROOT = /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj
+    SDKROOT = watchsimulator27.2
+    SYMROOT = /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym
+
+note: Using codesigning identity override: -
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (1 target)
+    Target 'VultiWatch' in project 'Vulti' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator27.2.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/usr/bin/actool --print-asset-tag-combinations --output-format xml1 /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/Assets.xcassets
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/usr/bin/actool --version --output-format xml1
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+Build description signature: e9d728cb80a9fdde5783f2e321e0a1c6
+Build description path: /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/XCBuildData/e9d728cb80a9fdde5783f2e321e0a1c6.xcbuilddata
+CreateBuildDirectory /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/C/com.apple.DeveloperTools/27.2-27B52/Xcode/CompilationCache.noindex
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Vulti.xcodeproj
+    builtin-create-build-directory /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/C/com.apple.DeveloperTools/27.2-27B52/Xcode/CompilationCache.noindex
+
+CreateBuildDirectory /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Vulti.xcodeproj
+    builtin-create-build-directory /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym
+
+CreateBuildDirectory /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Vulti.xcodeproj
+    builtin-create-build-directory /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj
+
+ClangStatCache /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator27.2.sdk /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/C/com.apple.DeveloperTools/27.2-27B52/Xcode/SDKStatCaches.noindex/watchsimulator27.2-24S118-9aa026f88bf9ed31cff8761912ac5bd1b9fa32cfc2bdb801fba35bd912eef9f2.sdkstatcache
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Vulti.xcodeproj
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator27.2.sdk -o /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/C/com.apple.DeveloperTools/27.2-27B52/Xcode/SDKStatCaches.noindex/watchsimulator27.2-24S118-9aa026f88bf9ed31cff8761912ac5bd1b9fa32cfc2bdb801fba35bd912eef9f2.sdkstatcache
+
+CreateBuildDirectory /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Vulti.xcodeproj
+    builtin-create-build-directory /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules
+
+CreateBuildDirectory /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SharedPrecompiledHeaders
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Vulti.xcodeproj
+    builtin-create-build-directory /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SharedPrecompiledHeaders
+
+CreateBuildDirectory /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/ExplicitPrecompiledModules
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Vulti.xcodeproj
+    builtin-create-build-directory /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/ExplicitPrecompiledModules
+
+CreateBuildDirectory /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/EagerLinkingTBDs/Release-watchsimulator
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Vulti.xcodeproj
+    builtin-create-build-directory /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/EagerLinkingTBDs/Release-watchsimulator
+
+CreateBuildDirectory /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Vulti.xcodeproj
+    builtin-create-build-directory /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator
+
+WriteAuxiliaryFile /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/Vulti-6d1f3dd714446f571d7d1bd99e70b295-VFS-watchsimulator/all-product-headers.yaml
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Vulti.xcodeproj
+    write-file /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/Vulti-6d1f3dd714446f571d7d1bd99e70b295-VFS-watchsimulator/all-product-headers.yaml
+
+ProcessXCFramework /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/bindings/blood/VultiBloodWatch.xcframework /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/libvulti_blood.a watchos simulator
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Vulti.xcodeproj
+    builtin-process-xcframework --xcframework /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/bindings/blood/VultiBloodWatch.xcframework --platform watchos --environment simulator --library-identifier watchos-arm64-simulator --target-path /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator
+
+WriteAuxiliaryFile /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch.DependencyStaticMetadataFileList (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    write-file /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch.hmap (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    write-file /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch.hmap
+
+WriteAuxiliaryFile /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch-project-headers.hmap (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    write-file /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch-project-headers.hmap
+
+WriteAuxiliaryFile /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch.DependencyMetadataFileList (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    write-file /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch.DependencyMetadataFileList
+
+WriteAuxiliaryFile /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch-own-target-headers.hmap (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    write-file /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch-own-target-headers.hmap
+
+WriteAuxiliaryFile /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch-generated-files.hmap (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    write-file /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch-generated-files.hmap
+
+WriteAuxiliaryFile /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch-all-target-headers.hmap (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    write-file /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch-all-target-headers.hmap
+
+WriteAuxiliaryFile /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch-all-non-framework-target-headers.hmap (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    write-file /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch-all-non-framework-target-headers.hmap
+
+WriteAuxiliaryFile /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch.SwiftFileList (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    write-file /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch.SwiftFileList
+
+WriteAuxiliaryFile /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch.LinkFileList (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    write-file /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch.LinkFileList
+
+WriteAuxiliaryFile /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch_const_extract_protocols.json (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    write-file /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch_const_extract_protocols.json
+
+WriteAuxiliaryFile /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch-OutputFileMap.json (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    write-file /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch-OutputFileMap.json
+
+MkDir /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    /bin/mkdir -p /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app
+
+WriteAuxiliaryFile /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch.SwiftConstValuesFileList (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    write-file /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/DerivedSources/Entitlements-Simulated.plist (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    write-file /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/DerivedSources/Entitlements-Simulated.plist
+
+ProcessProductPackaging "" /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch.app-Simulated.xcent (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    
+    Entitlements:
+    
+    {
+    "application-identifier" = "5BP27CHH4Y.org.vulti.blood.watch";
+}
+    
+    builtin-productPackagingUtility -entitlements -format xml -o /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch.app-Simulated.xcent
+
+ProcessProductPackagingDER /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch.app-Simulated.xcent /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch.app-Simulated.xcent.der (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    /usr/bin/derq query -f xml -i /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch.app-Simulated.xcent -o /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch.app-Simulated.xcent.der --raw
+
+GenerateAssetSymbols /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/Assets.xcassets (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    /Applications/Xcode.app/Contents/Developer/usr/bin/actool /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/Assets.xcassets --compile /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app --output-format human-readable-text --notices --warnings --export-dependency-info /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/assetcatalog_dependencies --output-partial-info-plist /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/assetcatalog_generated_info.plist --app-icon AppIcon --compress-pngs --enable-on-demand-resources YES --development-region en --target-device watch --minimum-deployment-target 10.4 --platform watchsimulator --bundle-identifier org.vulti.blood.watch --generate-swift-asset-symbol-extensions NO --generate-swift-asset-symbols /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/DerivedSources/GeneratedAssetSymbols.swift --generate-objc-asset-symbols /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/DerivedSources/GeneratedAssetSymbols.h --generate-asset-symbol-index /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/DerivedSources/GeneratedAssetSymbols-Index.plist
+/* com.apple.actool.compilation-results */
+/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/DerivedSources/GeneratedAssetSymbols-Index.plist
+/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/DerivedSources/GeneratedAssetSymbols.h
+/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/DerivedSources/GeneratedAssetSymbols.swift
+
+
+CpResource /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/words /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/bindings/blood/words (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/bindings/blood/words /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app
+
+CpResource /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/core.json /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/i18n/core.json (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/i18n/core.json /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app
+
+CpResource /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/PrivacyInfo.xcprivacy /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Privacy/PrivacyInfo.xcprivacy (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Privacy/PrivacyInfo.xcprivacy /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app
+
+MkDir /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/assetcatalog_output/thinned (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    /bin/mkdir -p /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/assetcatalog_output/thinned
+
+MkDir /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/assetcatalog_output/unthinned (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    /bin/mkdir -p /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/assetcatalog_output/unthinned
+
+CopyStringsFile /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/zh-Hans.lproj/InfoPlist.strings /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/zh-Hans.lproj/InfoPlist.strings (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    builtin-copyStrings --validate --outputencoding binary --outfilename InfoPlist.strings --outdir /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/zh-Hans.lproj -- /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/zh-Hans.lproj/InfoPlist.strings
+/tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/zh-Hans.lproj/InfoPlist.strings:1:1: note: detected encoding of input file as Unicode (UTF-8) (in target 'VultiWatch' from project 'Vulti')
+
+CopyStringsFile /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/nl.lproj/InfoPlist.strings /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/nl.lproj/InfoPlist.strings (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    builtin-copyStrings --validate --outputencoding binary --outfilename InfoPlist.strings --outdir /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/nl.lproj -- /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/nl.lproj/InfoPlist.strings
+/tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/nl.lproj/InfoPlist.strings:1:1: note: detected encoding of input file as Unicode (UTF-8) (in target 'VultiWatch' from project 'Vulti')
+
+CopyStringsFile /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/pt-BR.lproj/InfoPlist.strings /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/pt-BR.lproj/InfoPlist.strings (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    builtin-copyStrings --validate --outputencoding binary --outfilename InfoPlist.strings --outdir /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/pt-BR.lproj -- /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/pt-BR.lproj/InfoPlist.strings
+/tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/pt-BR.lproj/InfoPlist.strings:1:1: note: detected encoding of input file as Unicode (UTF-8) (in target 'VultiWatch' from project 'Vulti')
+
+CopyStringsFile /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/pl.lproj/InfoPlist.strings /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/pl.lproj/InfoPlist.strings (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    builtin-copyStrings --validate --outputencoding binary --outfilename InfoPlist.strings --outdir /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/pl.lproj -- /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/pl.lproj/InfoPlist.strings
+/tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/pl.lproj/InfoPlist.strings:1:1: note: detected encoding of input file as Unicode (UTF-8) (in target 'VultiWatch' from project 'Vulti')
+
+CopyStringsFile /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/ko.lproj/InfoPlist.strings /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/ko.lproj/InfoPlist.strings (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    builtin-copyStrings --validate --outputencoding binary --outfilename InfoPlist.strings --outdir /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/ko.lproj -- /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/ko.lproj/InfoPlist.strings
+/tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/ko.lproj/InfoPlist.strings:1:1: note: detected encoding of input file as Unicode (UTF-8) (in target 'VultiWatch' from project 'Vulti')
+
+CopyStringsFile /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/ja.lproj/InfoPlist.strings /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/ja.lproj/InfoPlist.strings (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    builtin-copyStrings --validate --outputencoding binary --outfilename InfoPlist.strings --outdir /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/ja.lproj -- /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/ja.lproj/InfoPlist.strings
+/tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/ja.lproj/InfoPlist.strings:1:1: note: detected encoding of input file as Unicode (UTF-8) (in target 'VultiWatch' from project 'Vulti')
+
+CopyStringsFile /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/it.lproj/InfoPlist.strings /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/it.lproj/InfoPlist.strings (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    builtin-copyStrings --validate --outputencoding binary --outfilename InfoPlist.strings --outdir /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/it.lproj -- /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/it.lproj/InfoPlist.strings
+/tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/it.lproj/InfoPlist.strings:1:1: note: detected encoding of input file as Unicode (UTF-8) (in target 'VultiWatch' from project 'Vulti')
+
+CopyStringsFile /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/fr.lproj/InfoPlist.strings /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/fr.lproj/InfoPlist.strings (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    builtin-copyStrings --validate --outputencoding binary --outfilename InfoPlist.strings --outdir /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/fr.lproj -- /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/fr.lproj/InfoPlist.strings
+/tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/fr.lproj/InfoPlist.strings:1:1: note: detected encoding of input file as Unicode (UTF-8) (in target 'VultiWatch' from project 'Vulti')
+
+CopyStringsFile /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/es.lproj/InfoPlist.strings /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/es.lproj/InfoPlist.strings (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    builtin-copyStrings --validate --outputencoding binary --outfilename InfoPlist.strings --outdir /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/es.lproj -- /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/es.lproj/InfoPlist.strings
+/tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/es.lproj/InfoPlist.strings:1:1: note: detected encoding of input file as Unicode (UTF-8) (in target 'VultiWatch' from project 'Vulti')
+
+CopyStringsFile /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/de.lproj/InfoPlist.strings /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/de.lproj/InfoPlist.strings (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    builtin-copyStrings --validate --outputencoding binary --outfilename InfoPlist.strings --outdir /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/de.lproj -- /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/de.lproj/InfoPlist.strings
+/tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/de.lproj/InfoPlist.strings:1:1: note: detected encoding of input file as Unicode (UTF-8) (in target 'VultiWatch' from project 'Vulti')
+
+CompileAssetCatalogVariant thinned /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/Assets.xcassets (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    /Applications/Xcode.app/Contents/Developer/usr/bin/actool /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/Assets.xcassets --compile /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/assetcatalog_output/thinned --output-format human-readable-text --notices --warnings --export-dependency-info /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/assetcatalog_dependencies_thinned --output-partial-info-plist /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/assetcatalog_generated_info.plist_thinned --app-icon AppIcon --compress-pngs --enable-on-demand-resources YES --development-region en --target-device watch --minimum-deployment-target 10.4 --platform watchsimulator
+/* com.apple.actool.compilation-results */
+/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/assetcatalog_generated_info.plist_thinned
+/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/assetcatalog_output/thinned/Assets.car
+
+
+LinkAssetCatalog /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/Assets.xcassets (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    builtin-linkAssetCatalog --thinned /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/assetcatalog_output/thinned --thinned-dependencies /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/assetcatalog_dependencies_thinned --thinned-info-plist-content /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/assetcatalog_generated_info.plist_thinned --unthinned /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/assetcatalog_output/unthinned --unthinned-dependencies /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/assetcatalog_dependencies_unthinned --unthinned-info-plist-content /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/assetcatalog_generated_info.plist_unthinned --output /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app --plist-output /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/assetcatalog_generated_info.plist
+note: Emplaced /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/Assets.car (in target 'VultiWatch' from project 'Vulti')
+
+ProcessInfoPlistFile /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/Info.plist /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/Info.plist (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    builtin-infoPlistUtility /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/Info.plist -producttype com.apple.product-type.application -genpkginfo /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/PkgInfo -expandbuildsettings -format binary -platform watchsimulator -additionalcontentfile /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/assetcatalog_generated_info.plist -o /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/Info.plist
+
+SwiftDriver VultiWatch normal arm64 com.apple.xcode.tools.swift.compiler (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    builtin-SwiftDriver -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name VultiWatch -O -whole-module-optimization @/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch.SwiftFileList -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator27.2.sdk -target arm64-apple-watchos10.4-simulator -g -Xfrontend -serialize-debugging-options -swift-version 5 -I /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator -F /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator -F ../bindings/ios -c -num-threads 18 -Xcc -ivfsstatcache -Xcc /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/C/com.apple.DeveloperTools/27.2-27B52/Xcode/SDKStatCaches.noindex/watchsimulator27.2-24S118-9aa026f88bf9ed31cff8761912ac5bd1b9fa32cfc2bdb801fba35bd912eef9f2.sdkstatcache -output-file-map /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/C/org.llvm.clang/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -emit-const-values -const-gather-protocols-list /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch_const_extract_protocols.json -Xcc -iquote -Xcc /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch-generated-files.hmap -Xcc -I/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch-own-target-headers.hmap -Xcc -I/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch-all-target-headers.hmap -Xcc -iquote -Xcc /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch-project-headers.hmap -Xcc -I/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/include -Xcc -I/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/DerivedSources-normal/arm64 -Xcc -I/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/DerivedSources/arm64 -Xcc -I/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/DerivedSources -emit-objc-header -emit-objc-header-path /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch-Swift.h -working-directory /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple -no-emit-module-separately-wmo
+
+SwiftDriver\ Compilation VultiWatch normal arm64 com.apple.xcode.tools.swift.compiler (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    builtin-Swift-Compilation -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name VultiWatch -O -whole-module-optimization @/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch.SwiftFileList -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator27.2.sdk -target arm64-apple-watchos10.4-simulator -g -Xfrontend -serialize-debugging-options -swift-version 5 -I /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator -F /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator -F ../bindings/ios -c -num-threads 18 -Xcc -ivfsstatcache -Xcc /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/C/com.apple.DeveloperTools/27.2-27B52/Xcode/SDKStatCaches.noindex/watchsimulator27.2-24S118-9aa026f88bf9ed31cff8761912ac5bd1b9fa32cfc2bdb801fba35bd912eef9f2.sdkstatcache -output-file-map /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/C/org.llvm.clang/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -emit-const-values -const-gather-protocols-list /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch_const_extract_protocols.json -Xcc -iquote -Xcc /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch-generated-files.hmap -Xcc -I/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch-own-target-headers.hmap -Xcc -I/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch-all-target-headers.hmap -Xcc -iquote -Xcc /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch-project-headers.hmap -Xcc -I/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/include -Xcc -I/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/DerivedSources-normal/arm64 -Xcc -I/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/DerivedSources/arm64 -Xcc -I/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/DerivedSources -emit-objc-header -emit-objc-header-path /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch-Swift.h -working-directory /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple -no-emit-module-separately-wmo
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/DeveloperToolsSupport-2LJEURAK8FSPXX45K42O3XPJF.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_Builtin_stdbool-6U2YH95HTVJ5IXGFKHVS8I4KN.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/ptrauth-5Q0AJ16PNTUK5S839D8C4DVS7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_SwiftConcurrencyShims-3OFDCG09GMR65R7PG3S68PUI.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_Builtin_float-7E94MICV48LIQ8JRB7W5QCM0C.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_AvailabilityInternal-EFP6TZHDJM1FHI9MHJ18HKSI8.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_Builtin_stdarg-2UZE8UYLLK1GKT2Z5UJGU5GIZ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/SwiftShims-A3SKO5P0OJYNRYUEHTCAFRLW9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/ptrcheck-2FFC6COJWBLTTX0G19HORJA2U.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_Builtin_stddef-AKY3JSOE46FGBP1B5D4NY4P12.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_DarwinFoundation1-26Z2AEQNLCOT27Z2BDTLEB30F.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_DarwinFoundation2-E16IOXPNAB8DV6Z7LHKF2UFSS.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_Builtin_limits-BKXTRKDWO64LXF1MEQ1AMP1IF.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_Builtin_tgmath-EAWVWFJ6D91H2CKW5ON3FDEMM.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/string_h-9NPZGN6VNRXLSQXVAL8QHNG1B.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/sys_types-EU664C0744NIP49CPFHNOLTJW.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_Builtin_stdint-7T3T6GNYGE8895GDKYJ9NV265.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_Builtin_stdatomic-2B5XOADK2WN1Z9ZEUNZ27AVJ9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/vulti_ffiFFI-U30BGFCML68LGFSYLX5SNDL5.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_DarwinFoundation3-BHO3ASLMDG3JU8IG6XOJ1QDT1.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_Builtin_intrinsics-ANAODGOPUUYLKRW6AMKB49NYK.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_Builtin_inttypes-248GANWDNHGTEFMGY2JD27G3N.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/Darwin-7H5AOPZG4NDLEMF19MQBEV7WE.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/simd-9DINMCE3RZBKE887GKC6L2RCT.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/MachO-9G3LPQROXJWOG1RT1ESHRH9IJ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/ObjectiveC-EFWT5V3KV9MIO4BMXRHX9EF21.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/os_object-6G03N8DB4KQ21J1QVXUTGI79T.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/Spatial-31TUT61AQYGCQW7LP1UI8J40O.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/os_workgroup-4ES4NSCBG3BZJEEG8ZJL5UKCQ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/Dispatch-AJO7LRBWBEFI8M01ZJLROPYP1.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/CoreFoundation-9P2SHIMOL4UDIKHM3RAGOI7BI.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/dnssd-CKLOEB11XLIIXGSSI1SIBNEKB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/XPC-5CM20Y8T98KC4PB4E0CFUT6YH.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/os-99COD1D4Y008X6GTUB68UZTYM.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/CoreGraphics-ATL4A49GOZ75M5NQXH6ZNK9X4.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/CoreAudioTypes-ENMQ4EUJWSBXU4RAY2SXYBIO9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/Security-A7NEQLZNQU69UFXU3AU2MD2SW.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/CoreAudio-34RZ55S474Q93YH7F61K0V6U2.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/Foundation-6OV0QZOW1DEZD84FZHA59CA5D.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/CoreText-4RM8I8TGGAM0J2R8JHEMGYMWF.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/CoreVideo-5QFK7INTDMFUYA3Q6OQOG0DLY.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/CoreMedia-12VZWL2HCCD3AX5ZI5SZVD5JV.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/LocalAuthentication-5WN56HSC3QOW2XI4ZRL9S85I0.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/NearbyInteraction-E4PANHTP89QHXVH4FWI81LRYY.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/OSLog-A1XR7AEL6IOHX34SX6ZJ7ZBET.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/CoreData-C2G5YAPALYR133RSUI2RBRSY3.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/SceneKit-A7SOX5U84CLK9F9U7RQJC0IJO.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/Symbols-ZXIFQAHB23VIZTTPUTZJQO8B.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/QuartzCore-2Y04BHHN02PLOH6ZN80DVKSZL.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_LocationEssentials-CKXHR7OWG81ZGPW1PTJYU00LO.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/Network-4URIEEGGNQN45DMB7ORV7HYW6.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/UIUtilities-9Y0XHTAF9KR3ESLH5HQNEKQ1Z.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/Accessibility-EJHC6ZU7GNDZDLL776CKRYKWX.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/CoreTransferable-D4XIMPHPR1UZVZ3MYVK31ZLP2.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/WatchConnectivity-AYWAOQ9PT28RB2RSJRQJUIZFS.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/UniformTypeIdentifiers-AAULUDTMOLFZQ2JCGRIH9AUM7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/CoreBluetooth-4XISKNRFYFLKJG95ETF025SXN.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/DataDetection-AA8J5XVMUFFQ96JJDC9GFZRU3.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/UserNotifications-8X9IBZY2J52QLJQ5RTRFTMDJ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/CoreLocation-8IJY2OEF6CSK50WF7HIOIFHIY.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/SwiftUICore-DV9YHFYAWIAVB0A0MYH3H5DZQ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/CoreMotion-CUVWBVNDWE99FKVFKFRZGUCR4.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/UIKit-CEM2ISNYEVSCLGWJTJCCFORRN.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/HomeKit-3VQGQSLQ81VKTGIS4ULEOYOOT.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/MapKit-CU3ZDKWK4WZ8NM7XM0PQJM5W6.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/WatchKit-77KJF1NPHK05I24IQQSUUDG46.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/SwiftUI-D2V20OFXCUG0EPX88BABGO8MT.pcm
+
+SwiftCompile normal arm64 Compiling\ Async.swift,\ Connection.swift,\ CosignLink.swift,\ CosignWatch.swift,\ Cosigner.swift,\ DeviceRadio.swift,\ Identity.swift,\ SystemLink.swift,\ TotpWire.swift,\ VultiWatchApp.swift,\ WatchHome.swift,\ WatchModel.swift,\ Wire.swift,\ Words.swift,\ vulti_ffi.swift,\ GeneratedAssetSymbols.swift /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Shared/Core/Async.swift /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Shared/Core/Connection.swift /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Shared/Core/CosignLink.swift /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Shared/Core/CosignWatch.swift /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Shared/Core/Cosigner.swift /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/PhoneWatch/DeviceRadio.swift /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Shared/Core/Identity.swift /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/PhoneWatch/SystemLink.swift /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Shared/Core/TotpWire.swift /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/VultiWatchApp.swift /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/WatchHome.swift /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Watch/WatchModel.swift /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Shared/Core/Wire.swift /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Shared/Core/Words.swift /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/bindings/blood/vulti_ffi.swift /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/DerivedSources/GeneratedAssetSymbols.swift /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/_DarwinFoundation2.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/_DarwinFoundation1.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/Darwin.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/CoreGraphics.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/SwiftUI.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/CoreMedia.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/_Concurrency.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/Network.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/LocalAuthentication.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/CoreData.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/CryptoKit.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/CoreText.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/CoreFoundation.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/MapKit.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/Symbols.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/Dispatch.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/CoreMotion.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/System.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/os.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/SwiftUICore.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/DeveloperToolsSupport.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/UniformTypeIdentifiers.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/simd.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/CoreLocation.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/CoreVideo.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/WatchKit.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/XPC.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/_StringProcessing.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/_Builtin_float.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/Swift.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/DataDetection.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/Accessibility.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/SceneKit.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/Distributed.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/UIKit.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/CoreAudio.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/_WatchKit_SwiftUI.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/GeoToolbox.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/OSLog.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/HomeKit.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/Spatial.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/Foundation.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/_DarwinFoundation3.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/NearbyInteraction.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/Observation.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/CoreTransferable.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/Combine.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator/prebuilt-modules/27.2/ObjectiveC.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/Accessibility-EJHC6ZU7GNDZDLL776CKRYKWX.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/os_object-6G03N8DB4KQ21J1QVXUTGI79T.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_Builtin_stdint-7T3T6GNYGE8895GDKYJ9NV265.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_LocationEssentials-CKXHR7OWG81ZGPW1PTJYU00LO.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/vulti_ffiFFI-U30BGFCML68LGFSYLX5SNDL5.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/SceneKit-A7SOX5U84CLK9F9U7RQJC0IJO.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/UserNotifications-8X9IBZY2J52QLJQ5RTRFTMDJ.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/CoreTransferable-D4XIMPHPR1UZVZ3MYVK31ZLP2.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/CoreText-4RM8I8TGGAM0J2R8JHEMGYMWF.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/MapKit-CU3ZDKWK4WZ8NM7XM0PQJM5W6.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/LocalAuthentication-5WN56HSC3QOW2XI4ZRL9S85I0.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_Builtin_tgmath-EAWVWFJ6D91H2CKW5ON3FDEMM.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/DataDetection-AA8J5XVMUFFQ96JJDC9GFZRU3.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/CoreGraphics-ATL4A49GOZ75M5NQXH6ZNK9X4.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_Builtin_stdatomic-2B5XOADK2WN1Z9ZEUNZ27AVJ9.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/UIKit-CEM2ISNYEVSCLGWJTJCCFORRN.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/CoreMotion-CUVWBVNDWE99FKVFKFRZGUCR4.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/Darwin-7H5AOPZG4NDLEMF19MQBEV7WE.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/Symbols-ZXIFQAHB23VIZTTPUTZJQO8B.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/CoreLocation-8IJY2OEF6CSK50WF7HIOIFHIY.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/WatchConnectivity-AYWAOQ9PT28RB2RSJRQJUIZFS.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/NearbyInteraction-E4PANHTP89QHXVH4FWI81LRYY.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/UniformTypeIdentifiers-AAULUDTMOLFZQ2JCGRIH9AUM7.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/UIUtilities-9Y0XHTAF9KR3ESLH5HQNEKQ1Z.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_SwiftConcurrencyShims-3OFDCG09GMR65R7PG3S68PUI.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/simd-9DINMCE3RZBKE887GKC6L2RCT.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/Spatial-31TUT61AQYGCQW7LP1UI8J40O.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/CoreBluetooth-4XISKNRFYFLKJG95ETF025SXN.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/DeveloperToolsSupport-2LJEURAK8FSPXX45K42O3XPJF.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/QuartzCore-2Y04BHHN02PLOH6ZN80DVKSZL.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_Builtin_limits-BKXTRKDWO64LXF1MEQ1AMP1IF.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/os-99COD1D4Y008X6GTUB68UZTYM.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/ptrauth-5Q0AJ16PNTUK5S839D8C4DVS7.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_Builtin_float-7E94MICV48LIQ8JRB7W5QCM0C.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/CoreData-C2G5YAPALYR133RSUI2RBRSY3.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_DarwinFoundation3-BHO3ASLMDG3JU8IG6XOJ1QDT1.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/Dispatch-AJO7LRBWBEFI8M01ZJLROPYP1.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_Builtin_intrinsics-ANAODGOPUUYLKRW6AMKB49NYK.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/SwiftShims-A3SKO5P0OJYNRYUEHTCAFRLW9.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/Security-A7NEQLZNQU69UFXU3AU2MD2SW.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/os_workgroup-4ES4NSCBG3BZJEEG8ZJL5UKCQ.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_DarwinFoundation1-26Z2AEQNLCOT27Z2BDTLEB30F.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_DarwinFoundation2-E16IOXPNAB8DV6Z7LHKF2UFSS.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/string_h-9NPZGN6VNRXLSQXVAL8QHNG1B.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_Builtin_stdarg-2UZE8UYLLK1GKT2Z5UJGU5GIZ.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/SwiftUICore-DV9YHFYAWIAVB0A0MYH3H5DZQ.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/HomeKit-3VQGQSLQ81VKTGIS4ULEOYOOT.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/CoreVideo-5QFK7INTDMFUYA3Q6OQOG0DLY.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/MachO-9G3LPQROXJWOG1RT1ESHRH9IJ.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/CoreMedia-12VZWL2HCCD3AX5ZI5SZVD5JV.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/ptrcheck-2FFC6COJWBLTTX0G19HORJA2U.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/CoreAudioTypes-ENMQ4EUJWSBXU4RAY2SXYBIO9.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/CoreFoundation-9P2SHIMOL4UDIKHM3RAGOI7BI.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/Foundation-6OV0QZOW1DEZD84FZHA59CA5D.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/SwiftUI-D2V20OFXCUG0EPX88BABGO8MT.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/XPC-5CM20Y8T98KC4PB4E0CFUT6YH.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_AvailabilityInternal-EFP6TZHDJM1FHI9MHJ18HKSI8.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_Builtin_stddef-AKY3JSOE46FGBP1B5D4NY4P12.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/dnssd-CKLOEB11XLIIXGSSI1SIBNEKB.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/Network-4URIEEGGNQN45DMB7ORV7HYW6.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/ObjectiveC-EFWT5V3KV9MIO4BMXRHX9EF21.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/sys_types-EU664C0744NIP49CPFHNOLTJW.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/OSLog-A1XR7AEL6IOHX34SX6ZJ7ZBET.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/CoreAudio-34RZ55S474Q93YH7F61K0V6U2.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/WatchKit-77KJF1NPHK05I24IQQSUUDG46.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_Builtin_inttypes-248GANWDNHGTEFMGY2JD27G3N.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules/_Builtin_stdbool-6U2YH95HTVJ5IXGFKHVS8I4KN.pcm /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch-dependencies-1.json (in target 'VultiWatch' from project 'Vulti')
+
+SwiftCompile normal arm64 (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    
+
+SwiftDriverJobDiscovery normal arm64 Compiling Async.swift, Connection.swift, CosignLink.swift, CosignWatch.swift, Cosigner.swift, DeviceRadio.swift, Identity.swift, SystemLink.swift, TotpWire.swift, VultiWatchApp.swift, WatchHome.swift, WatchModel.swift, Wire.swift, Words.swift, vulti_ffi.swift, GeneratedAssetSymbols.swift (in target 'VultiWatch' from project 'Vulti')
+
+SwiftDriver\ Compilation\ Requirements VultiWatch normal arm64 com.apple.xcode.tools.swift.compiler (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name VultiWatch -O -whole-module-optimization @/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch.SwiftFileList -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator27.2.sdk -target arm64-apple-watchos10.4-simulator -g -Xfrontend -serialize-debugging-options -swift-version 5 -I /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator -F /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator -F ../bindings/ios -c -num-threads 18 -Xcc -ivfsstatcache -Xcc /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/C/com.apple.DeveloperTools/27.2-27B52/Xcode/SDKStatCaches.noindex/watchsimulator27.2-24S118-9aa026f88bf9ed31cff8761912ac5bd1b9fa32cfc2bdb801fba35bd912eef9f2.sdkstatcache -output-file-map /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/C/org.llvm.clang/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -emit-const-values -const-gather-protocols-list /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch_const_extract_protocols.json -Xcc -iquote -Xcc /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch-generated-files.hmap -Xcc -I/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch-own-target-headers.hmap -Xcc -I/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch-all-target-headers.hmap -Xcc -iquote -Xcc /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch-project-headers.hmap -Xcc -I/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/include -Xcc -I/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/DerivedSources-normal/arm64 -Xcc -I/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/DerivedSources/arm64 -Xcc -I/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/DerivedSources -emit-objc-header -emit-objc-header-path /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch-Swift.h -working-directory /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple -no-emit-module-separately-wmo
+
+SwiftMergeGeneratedHeaders /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/DerivedSources/VultiWatch-Swift.h /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch-Swift.h (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    builtin-swiftHeaderTool -arch arm64 /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch-Swift.h -o /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/DerivedSources/VultiWatch-Swift.h
+
+Copy /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch.swiftmodule (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch.swiftmodule /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.swiftmodule/arm64-apple-watchos-simulator.swiftmodule
+
+Copy /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.swiftmodule/arm64-apple-watchos-simulator.abi.json /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch.abi.json (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch.abi.json /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.swiftmodule/arm64-apple-watchos-simulator.abi.json
+
+Copy /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.swiftmodule/arm64-apple-watchos-simulator.swiftdoc /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch.swiftdoc (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch.swiftdoc /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.swiftmodule/arm64-apple-watchos-simulator.swiftdoc
+
+Copy /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.swiftmodule/Project/arm64-apple-watchos-simulator.swiftsourceinfo /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch.swiftsourceinfo (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch.swiftsourceinfo /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.swiftmodule/Project/arm64-apple-watchos-simulator.swiftsourceinfo
+
+Ld /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/VultiWatch normal (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-watchos10.4-simulator -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator27.2.sdk -Os -Xlinker -no_warn_duplicate_libraries -L/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/EagerLinkingTBDs/Release-watchsimulator -L/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator -F/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/EagerLinkingTBDs/Release-watchsimulator -F/private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator -F../bindings/ios -filelist /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch.LinkFileList -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch_lto.o -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch.swiftmodule -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch.app-Simulated.xcent -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __ents_der -Xlinker /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch.app-Simulated.xcent.der -lvulti_blood -Xlinker -no_adhoc_codesign -o /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/VultiWatch
+/tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple/Vulti.xcodeproj: VultiWatch: ld: warning: search path '../bindings/ios' not found
+
+CopySwiftLibs /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    builtin-swiftStdLibTool --copy --verbose --sign - --scan-executable /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/VultiWatch --scan-folder /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/Frameworks --scan-folder /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/PlugIns --scan-folder /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/SystemExtensions --scan-folder /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/Extensions --platform watchsimulator --toolchain /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v27.2.47.0.zcaWkb/Metal.xctoolchain --toolchain /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os --back-deploy-swift-span
+
+ExtractAppIntentsMetadata (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v27.2.47.0.zcaWkb/Metal.xctoolchain --module-name VultiWatch --sdk-root /Applications/Xcode.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator27.2.sdk --xcode-version 27B52 --platform-family watchOS --deployment-target 10.4 --bundle-identifier org.vulti.blood.watch --output /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app --target-triple arm64-apple-watchos10.4-simulator --binary-file /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/VultiWatch --dependency-file /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch_dependency_info.dat --stringsdata-file /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch.SwiftFileList --metadata-file-list /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch.DependencyMetadataFileList --static-metadata-file-list /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/VultiWatch.DependencyStaticMetadataFileList --swift-const-vals-list /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/VultiWatch.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --no-app-shortcuts-localization
+2026-12-30 16:48:45.528 appintentsmetadataprocessor[49284:4939188] Starting App Intents metadata extraction
+2026-12-30 16:48:45.530 appintentsmetadataprocessor[49284:4939188] warning: Metadata extraction skipped, no AppIntents.framework dependency found
+
+GenerateDSYMFile /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app.dSYM /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/VultiWatch (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    export PATH\=/Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/PlugIns/SWBUniversalPlatformPlugin.bundle/Contents/Frameworks/SWBUniversalPlatform.framework/Resources:/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v27.2.47.0.zcaWkb/Metal.xctoolchain/usr/bin:/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v27.2.47.0.zcaWkb/Metal.xctoolchain/usr/local/bin:/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v27.2.47.0.zcaWkb/Metal.xctoolchain/usr/libexec:/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin:/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/local/bin:/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/libexec:/Applications/Xcode.app/Contents/Developer/Platforms/WatchSimulator.platform/usr/bin:/Applications/Xcode.app/Contents/Developer/Platforms/WatchSimulator.platform/usr/local/bin:/Applications/Xcode.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/usr/bin:/Applications/Xcode.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/usr/local/bin:/Applications/Xcode.app/Contents/Developer/usr/bin:/Applications/Xcode.app/Contents/Developer/usr/local/bin:/Users/dev/.claude/rm-guard/0b34ca0d949feb1aa2f71a3d98b19bbf:/Users/dev/.blood/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/Users/dev/.local/bin:/Users/dev/.grok/bin:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/pkg/env/global/bin:/Library/Apple/usr/bin:/Users/dev/.cargo/bin
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/dsymutil /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app/VultiWatch -o /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app.dSYM
+
+CodeSign /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --timestamp\=none --generate-entitlement-der --strip-disallowed-xattrs /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app
+
+RegisterExecutionPolicyException /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    builtin-RegisterExecutionPolicyException /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app
+
+Validate /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    builtin-validationUtility /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app -shallow-bundle -infoplist-subpath Info.plist
+
+Touch /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app (in target 'VultiWatch' from project 'Vulti')
+    cd /tmp/claude-501/s/190793729218/scratchpad/e15b/vulti-269/apple
+    /usr/bin/touch -c /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/sym/Release-watchsimulator/VultiWatch.app
+
+PruneExplicitPrecompiledModules /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/ExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /private/tmp/claude-501/s/190793729218/scratchpad/e15b/vw/obj/SwiftExplicitPrecompiledModules
+
+** BUILD SUCCEEDED **
+
+nice -n 15 xcodebuild -project Vulti.xcodeproj -target VultiWatch  Release     14.67s user 2.55s system 52% cpu 32.670 total

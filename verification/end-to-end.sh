@@ -2,7 +2,9 @@
 # Exit on any compiler failure, incomplete test run or unexpected verdict.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
-export BLOOD_SRC=${BLOOD_SRC:-"$HOME/Dev/Vulti/blood-fork"}
+. "$here/env.sh"
+vt_src
+export BLOOD_SRC
 export BLOOD_NO_VERDICT_CACHE=1
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -17,5 +19,5 @@ run_suite lifecycle 4
 run_suite mirror 2
 run_suite recovery 2
 run_suite aead 2
-run_suite algorithms 3
+run_suite algorithms 5
 run_suite handshake 8

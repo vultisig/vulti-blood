@@ -5,9 +5,9 @@
 app.html becomes index.html. Its own content policy is left out: where the page is published the host sends one, and puts a script of its own into the
 page (for downloads) that ours would stop. The languages go as JSON (words.json, base64): the host gives a .pack to no visitor of a public link. Everything else is page/'s, byte for byte. test.cjs runs on that folder: PAGE=<folder> APP=1.
 With --host the policy stays, and there are a manifest, icons and a service worker besides, which holds exactly these files."""
-import base64, json, re, shutil, subprocess, sys, hashlib
+import base64, json, os, re, shutil, subprocess, sys, hashlib
 from pathlib import Path
-here = Path(__file__).resolve().parent; page = here / "page"; own = "--host" in sys.argv; out = Path([a for a in sys.argv[1:] if a != "--host"][0])
+here = Path(__file__).resolve().parent; page = Path(os.environ.get("VB_PAGE") or here / "page"); own = "--host" in sys.argv; out = Path([a for a in sys.argv[1:] if a != "--host"][0])
 subprocess.run([sys.executable, str(here / "stamp.py"), "--check"], check=True)
 if out.exists() and any(out.iterdir()): sys.exit(f"{out} is not empty")
 out.mkdir(parents=True, exist_ok=True)

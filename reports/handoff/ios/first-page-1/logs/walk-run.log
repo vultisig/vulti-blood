@@ -1,0 +1,42 @@
+== /Users/dev/Dev/Vulti/vulti-blood-ios/ios/ui_shell/scripts/first.txt
+7 Add another vault
+5 VULTI
+6 A private vault for passwords, files and 2FA codes
+7 Help: How Vulti works
+8 Site, App or File
+7 Get
+73 Add
+7 Help: While locked
+7 Unlock
+7 Scan
+6 Needs your key
+7 Help: Unlocking
+6 Version ? (?)
+7 Inbox
+6 software key
+== /Users/dev/Dev/Vulti/vulti-blood-ios/ios/ui_shell/scripts/again.txt
+7 Back
+5 amber.example
+7 Open site
+7 Edit
+6 Username
+6 lamp
+7 Copy username
+6 Password
+6 ••••••••••
+7 Reveal
+7 Copy password
+73 Label, No label
+7 Change password on site
+6 After changing it on the site, Edit this login to save the new password.
+5 Use
+6 Used once
+6 1 in the last 90 days
+6 Uses per month, last 12 months: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1
+6 Added 30 Dec 2026
+9 Show in decoy
+6 The decoy vault opens when any other vault name is typed.
+7 Retire
+7 Delete
+6 software key
+$S/walk $S/walk-folder $SC/first.txt $SC/again.txt  13.02s user 0.29s system 187% cpu 7.111 total

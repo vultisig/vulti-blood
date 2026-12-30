@@ -83,6 +83,24 @@ named constant that a release build empties), and a release Mac build did not co
 - The iPhone entry split was redone on the entry as the other agent left it at 09:47; `entry_device.blood` still
   names the lab's team and keychain services, as `enclave.py` wrote them: a release check will find them.
 
+## What makes the machine code (found 12:00 to 12:30 UTC)
+
+Blood takes the newest libLLVM a machine has as its back end and calls clang for its C and ThinLTO libraries; another
+of either gives other machine code from the same source (here: the 0.0.27 compiler at 907a2307 was `8f7c8837…` in the
+morning and `54320c6f…` after libllvm23 was installed for the Linux toolkit's C; the fork session found the cause).
+So: every same-bytes result on this page holds **under one unchanged setup on this machine**, and all but the first
+Linux pair were built with libllvm23 present; none is comparable with another machine's yet. The mechanism is in
+(`vulti-wip/release-android-2`): `release/pins` names libLLVM (path, package, SHA-256), the C compiler and lld;
+`release/lib.sh` sets `BLOOD_RELEASE_CC`, `BLOOD_LIBLLVM`, `BLOOD_CC` in every release build and refuses a machine
+where the pinned files are missing or differ; each build writes `OUT/BUILT-WITH`, which `release/check.py` holds
+against the pins. **Which** LLVM (20.1, as the compiler's recipe and the proofs so far, or 23.1.8) is open again:
+the owner asked for a measurement first. No platform has been rebuilt under the pinned set.
+
+One Linux release build was made under the named set (libLLVM 20.1, the toolkit's C by clang 23.1.8, lld 23.1.8;
+compiler 0.0.23; commit 2b87cc4): it builds (the app in 2m49s from an empty cache), `BUILT-WITH` is written and
+checked, and on today's main the check finds **0 of 41 marks** in the Linux packages: the app no longer keeps the
+network identity in a file. Its two faults are the notices, which the Linux packages do not carry yet. Built once.
+
 ## Did not do
 
 Linux arm64; MSI; the notices and privacy manifests of `vulti-wip/review-store` in the packages; a run of any

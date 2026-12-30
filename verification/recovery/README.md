@@ -1,6 +1,6 @@
 # Threshold unlock and backup recovery
 
-Run [run.sh](run.sh) with Blood 0.0.22 (#609f4152). Supply `BLOOD_SRC` as a local anomalyco/blood Git repository containing upstream commit `0d07ddcf89721ce27cff19f8a346029fc0f28937`. It defaults to `~/Dev/Vulti/blood-fork`. Pass the Vulti checkout as the first argument or set `VULTI_ROOT`. The default is the repository root. The [recorded result](run.log) used build43 at b992abfd. No user credentials, keychain data or network services are needed.
+Run [run.sh](run.sh) with Blood 0.0.22. Supply `BLOOD_SRC` as a local anomalyco/blood Git repository containing upstream commit `0d07ddcf89721ce27cff19f8a346029fc0f28937`. Pass the Vulti checkout as the first argument or set `VULTI_ROOT`. The default is the repository root. The [recorded result](run.log) used build43 at b992abfd. No user credentials, keychain data or network services are needed.
 
 ## Checked result
 

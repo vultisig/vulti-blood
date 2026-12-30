@@ -1,0 +1,5 @@
+Darwin IR and logs in /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/phone-bindings.a5OAQKEt
+[load] rejected unbound_name: app.device.Png is not bound; did you mean ui_shell.picture.png? (app/media_queue.blood) at app/media_queue.blood:148:26
+   --> app/media_queue.blood:148:26
+    |
+148 |     let text = provide { app.device.Png } { app.device.Pictures.code_in(image) } ?? return .None

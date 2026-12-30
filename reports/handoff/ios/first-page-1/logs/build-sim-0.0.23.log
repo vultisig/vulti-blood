@@ -1,0 +1,8 @@
+gathered 168 files, 239 copies left out
+331 functions of the core, called as Blood; 172 wait for an object in use
+122 sorts by tidy.by
+[load] rejected unbound_name: ui.engine.BLUR_POINTER (app/main.blood) at app/main.blood:446:71
+   --> app/main.blood:446:71
+    |
+446 |     let cancel = ui.engine.HostEvent { kind: ui.engine.EV_BLUR, mods: ui.engine.BLUR_POINTER, a: 0, b: 0, t_ns: now }
+nice -n 15 sh ios/ui_shell/build.sh sim $S/fp  6.39s user 1.04s system 114% cpu 6.515 total

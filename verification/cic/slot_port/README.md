@@ -1,4 +1,13 @@
-# Slot storage against upstream Swift
+# Slot save decisions: hand projections of Swift and Blood
+
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** Flag projections written by hand in `stage.py` for both sides. From the sources: `may_run` (cut from `patient.blood`) and the newer-share comparison (from `Storage.swift` and `stored.blood`, with scalars substituted). Two Swift and seven Blood files are pinned by SHA-256; substrings must occur in order.
+- **Shows:** For four pairs the two projections return the same value on all flags. For ten pairs they differ exactly on the stated flags; the README lists those ten differences.
+- **Assumes:** That each projection says what its program does. The history theorem assumes that both sequences obey the same one-step rule (the two rules are the same text) on the same inputs from the same start, with the same vault; that is its conclusion for one step.
+- **Does not show:** That Swift and Blood saves give the same slot contents or epochs, that writers are kept apart, crash behaviour, or whether any listed difference can be reached.
+<!-- scope:end -->
 
 [Staging](stage.py) reads Vulti Swift Storage and VaultOps at
 `3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8`, checked against the vault and
@@ -6,8 +15,7 @@ emergency harness pins. [Hashes](sources.sha256) cover the full reference
 and Blood source files. The worker's `may_run` function is copied verbatim.
 The two newer-share comparisons are extracted with scalar substitutions.
 Other control flow is manually projected after checking ordered source
-fragments. The kernel checks those projections, including agreement and
-disagreement. Connecting them to the complete programs is a review step.
+fragments. The kernel checks properties of the projections. Whether they match the programs is a matter of reading. Connecting them to the complete programs is a review step.
 
 ## Arbitrary-length serialized histories
 
@@ -70,6 +78,6 @@ recovery, authenticated decoding, or a native compiler proof.
 ## Reproduction
 
 Run `verification/cic/slot_port/run.sh "$producer" . --check` from the
-project root. VULTI_RUST defaults to ~/Dev/Vulti/vulti. Use `--record`
+project root. VULTI_RUST names the upstream clone. Use `--record`
 for fresh bundles, names, locks and logs, and `--replay` for the stock
 checker alone. Replay does not inspect source files.

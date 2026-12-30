@@ -1,0 +1,18 @@
+--- a/crates/vulti-core/src/backup.rs
++++ b/crates/vulti-core/src/backup.rs
+@@ -234,8 +234,14 @@
+             blobs: blobs.to_vec(),
+         };
+         let body = serde_json::to_string(&header).map_err(|_| Error::Malformed)?;
+-        let public = serde_json::to_vec(&BackupPublic::of(vault, group_public)?)
++        // SCRATCH: what a later version could add, by variant.
++        let variant = std::env::var("VARIANT").unwrap_or_default();
++        let extra = std::env::var("EXTRA").unwrap_or_default();
++        let mut public = serde_json::to_vec(&BackupPublic::of(vault, group_public)?)
+             .map_err(|_| Error::Malformed)?;
++        if variant == "public-field" { public.pop(); public.extend_from_slice(format!(",{extra}}}").as_bytes()); }
++        if variant == "public-tail" { public.extend_from_slice(extra.as_bytes()); }
++        let body = if variant == "sealed-field" { format!("{},{extra}}}", &body[..body.len() - 1]) } else { body };
+         let sealed = self.seal_authored(vault, body, &aad(VERSION, &public), rng)?;
+         let public_len = u32::try_from(public.len()).map_err(|_| Error::Malformed)?;
+         let head_len =

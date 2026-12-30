@@ -172,6 +172,51 @@ and pairing pages (the owner saw the orbit not moving on Android); start time, m
 the app's own counters), size on the phone. Answer in `reports/handoff/ios/device.md` and one try-it row. Then 15
 (b), 12 to 14 after the line "pins moved", 13, 16. Never a real vault.
 
+**18. Which tools made the code (2026-12-30).** Blood takes the newest libLLVM a machine has as its back end, and
+other ones give other machine code. For every build you report from now on, give: `blood --version`; the path and
+`shasum -a 256` of the libLLVM that Blood loaded (and how you know: `BLOOD_LIBLLVM` if set, else
+`DYLD_PRINT_LIBRARIES=1 blood --version 2>&1 | grep -i llvm`); `clang --version` and `ld -v` (Apple's);
+`xcodebuild -version`; the values of BLOOD_CC, BLOOD_RELEASE_CC, BLOOD_LIBLLVM. Keep them the same for every build
+of one release, write them into the report beside each hash, and make the constant-time reading of the "Needs a
+Mac" list on exactly those. If a newer LLVM gets installed on the Mac (Homebrew, an Xcode update), say so before the
+next build: results before and after are not comparable. (Which LLVM the release uses, 20.1 or 23, is being measured
+today; do not install or remove one for this: report what is there.)
+
+**19. Idle CPU and wakings on the iPhone (2026-12-30; a battery fault found on Android, the iPhone had it too).**
+With 17, on the same device build. main against `vulti-wip/ios-idle` (17a07617 or later), release build, test
+vault. App in front and locked 60 s; unlocked on the list 60 s; ten seconds after Home. iPhone:
+`xcrun xctrace record --template 'Time Profiler' --device <UDID> --attach <pid> --time-limit 60s --output idle.trace`,
+and the template 'System Trace' for wakings by thread. Simulator:
+`top -l 7 -s 10 -pid <pid> -stats pid,cpu,idlew,power,threads`. Report CPU % and wakings a second, for the app and
+each thread by name. vulti-job and vulti-disk: near 0 a second on the branch, about 50 each on main. Any other
+thread above 5 a second is a find: name and stack. `road` (the network's thread) is known: about 10 a second at rest, 50 with a code on the
+screen; the network session is mending it. More in `reports/ios/idle.md` once that branch has landed.
+
+**20. `org.vulti.blood` is yours (2026-12-30; decision 82; the owner: "tell them org.vulti.blood is their's, they
+own it").** Build, development-sign, install and replace under `org.vulti.blood` on the owner's Mac, iPhone and
+Android phone without asking each time. Test vaults only. Set the build's version above the one it replaces (the
+iPhone has 26.45 (4420)) rather than removing the app; before any app data is deleted, write what was there into
+your report. Never the released app's identifier or files. No upload, notarization or publication.
+
+**21. HOLD on replacing `org.vulti.blood` where it may hold a vault (2026-12-30, after 20).** The app that is on
+the owner's iPhone (26.45 (4420)), and maybe the ones on the Mac and the Android phone, were updated in place by
+the earlier agent and may hold a vault that is paired with the owner's other devices: not a test vault. Until the
+owner has said what those vaults are: install NOTHING over `org.vulti.blood` on a device, delete no data of it,
+change no keys, start no new vault in it. Allowed meanwhile, read only: compare the two builds' data folders, app
+groups and keychain groups (names only, no contents), and say for each device whether main's build would find the
+installed app's vault. Work that needs an app on the device goes under the trial name beside it.
+
+**22. The hold stands, and why (2026-12-30).** A build of main (26.6 (42)) installed over 26.45 (4420) on the
+iPhone did NOT open its vault and made a new device key: same app id, team and groups, but other names inside
+(data folder "Vulti Blood Screens" against "Vulti Blood"; key store `org.vulti.blood.enclave` against none of that
+name; Safari `org.vulti.blood.screens.safari` against `org.vulti.blood.safari`). Until main uses the installed
+builds' names or moves the old data, with a test that a build of main opens a vault 4420 made: replace NOTHING
+under `org.vulti.blood` on any device, and remove nothing (the old key and files are probably still there under the
+old names). Wanted from you, read only, into your report: every name the 4420 build uses on your device (data
+folder, app group, keychain service and access group names, extension ids, host file names, defaults domain;
+names only, no contents), and the same list for a build of main; and the names the earlier agent's packaging
+patch sets (its diff of names only: no keys, no profiles). Putting 4420 back on a device is the owner's word to you.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
@@ -467,3 +512,78 @@ A6 (compiler 0.0.25), entry 4 (card reader, a quiet Mac). On the id: the owner a
 **Handover (2026-12-28).** By the owner's word the iPhone and watch work on the Mac passes to another agent.
 `reports/handoff/ios/handover.md`, commit 18615dd8: the rules as given to me, what is where on the Mac, where the work
 stands and the order of what is next.
+
+**17, the look (2026-12-30).** The owner's iPhone, read only: iPhone Air (iPhone18,4), iOS 26.5.2 (23F84), paired,
+developer mode on. On it: `org.vulti.blood` "Vulti Blood" version 26.45 build 4420. Nothing installed or changed; the
+owner has not yet said yes to replacing it.
+
+**15 (b), part.** `reports/handoff/ios/watch-phone-1.md`, commit 36739866, on be1f9cec. The Mac had only compiler 0.0.23, which
+refuses the iPhone entry (on main and on both branches alike): with toolkit 1137f818 `[load] rejected unbound_name:
+ui.engine.BLUR_POINTER (app/main.blood) at app/main.blood:447:71`; with b403ece4 `[access] rejected block_expand ...
+(vulti_app:app.turn) at app/main.blood:670:9`. So no app, no whole link, no simulator run yet: an agent of mine is
+building the fork's 0.0.25 (f81cf33e) here now, and 15 (a), (c) and the rest of (b) follow it.
+- Apple's compiler on the Objective-C, the build's own flags: `WatchSeam.m` 0 errors 0 warnings, simulator and device;
+  `main.m`, `drive.m`, `BloodView.m`, `metal_mac.m` clean but for device `main.m:76:12: error: use of undeclared
+  identifier 'vulti_ios_storage_ready'`, which is the stand-in `check/BloodApp.h` lacking that export. A part link
+  leaves only Blood's own names open (11 simulator, 12 device).
+- `check/watch.sh`: 4 passed, 0 failed (with 0.0.23). It is mode 100644 and the entry's command runs it directly:
+  "Permission denied"; `check/first-page.sh` the same. Patch in the folder.
+- `os_sync_wait_on_address`: yes, from exactly iOS 17.4 and watchOS 10.4; the header is the same in both SDKs:
+  `__API_AVAILABLE(macos(14.4), ios(17.4), tvos(17.4), watchos(10.4))`, before the wait, its timeout and deadline
+  forms and both wakes.
+- For the merge: the branch's `main.m:148` logs the trap's text again (`NSLog(@"Vulti Blood: %@", why)`); main logs
+  only the code since e3221d05 (decision 63). Keep main's line and add `vb_watch_end();`.
+
+**The compiler on this Mac (2026-12-30).** Built here by an agent of mine: the fork's 0.0.25 at f81cf33e, `blood 0.0.25
+(#54359f13, store vintage #e480e909)`, SHA-256 `7e6a0847c1b0af91714bb6c63cad32ccf8036850c97209459308b38a587df89b`, seeded by
+the 0.0.23 already here; 56 of 56 of the five test files of `reports/fork/build-macos/build.sh` step 4; the whole suite
+NOT run. With f81cf33e's own std the app does NOT build: 23 `[load] rejected unbound_name` in `pkg/ui` at pin b403ece4
+(`std.crypto.reserve_wiping` 12, `wipe_spare` 7, `trap_wipe_begin` 2, `trap_wipe_end` 2). With a store from cab85ffb9's
+std it builds. All below used that.
+
+**15 (a) and (c).** `reports/handoff/ios/first-page-1.md`, commit dcea2030; built at a3e0b89e (tests at 8935479c).
+- (a) 3f25767a is in main. `check/first-page.sh`: `faults=0` (run through `sh`: it is mode 100644). Simulator build
+  13,569,536 bytes, device unsigned 13,634,360; 0 warnings from `main.m`, `drive.m`, `BloodView.m`, `metal_mac.m`. A
+  fresh install with no script: the first picture is Blood's "How Vulti works" with "Got it", light and dark; no "Lab",
+  "Welcome to Vulti" or "Continue". `first.txt` 42 steps and `again.txt` 23 steps to `drive: end`, light and dark. No
+  launch died. **The shared folder missing:** the simulator never asks (the code is under `#if !TARGET_OS_SIMULATOR`);
+  a scratch variant that reports it missing shows iOS's plain white or black page, bold "Vault unavailable. Unlock and
+  try again.", no button, not the red look, English only.
+- (c) `blood test app --release`: 64 picked, 64 passed. WITHOUT `--release`, as the README writes it: 64 refused at the
+  macOS link (six UIKit and QuickLook names undefined). `entry_tests` alone 9 of 9; `phone_walk` walks `first.txt` and
+  `again.txt`, exit 0. Of `check/`: 13 scripts pass (48 tests); 4 FAIL: `find.sh` (6 passed, 4 refused: `no 'picker'
+  field on app.App ... at find.blood:22:58`), `item-still.sh` (1 passed, 3 refused: `no method '.photo_only' on
+  'app.App' ... at app/picker.blood:21:8`), `sheets.sh` and `bindings.sh` (0 run: `app.device.Png is not bound ... at
+  app/media_queue.blood:148:26`); 3 not run (`lifecycle`, `phone-ir`, `toolkit`). Logs whole in the folder.
+- Lost on pin b403ece4: the shaders built with the app (`opt-2.md`); both builds say they compile at first start.
+
+**17, the build.** `reports/handoff/ios/device-build-1.md`, same commit. `ios/lab` built Release unsigned, then signed by
+hand with the team's development identity and the three profiles ALREADY on this Mac (`org.vulti.blood`, `.autofill`,
+`.share`; the owner's iPhone is in all three; nothing registered, no provisioning update). `codesign --verify --deep
+--strict` passes. Version 26.6 build 42; 27,167,009 bytes with both extensions. NOT installed: the owner's yes is
+asked now. Open before it replaces the app: it is LOWER than the installed 26.45 (4420); and whether main's build
+finds the installed app's vault folder is not known (main has no "26.45" or "4420" anywhere: which source made it?).
+
+**15 (b), the rest.** `reports/handoff/ios/watch-phone-2.md`, commit 000852dd, on be1f9cec with compiler 0.0.25 and the std of
+cab85ffb9. `build.sh sim` and `device` (unsigned): 0 errors, 0 warnings; 13,569,968 and 13,668,216 bytes; both link
+WatchConnectivity, CoreBluetooth and NearbyInteraction; the device program is minos 17.4 and leaves `WCSession`,
+`CBPeripheralManager`, `NISession` and the four `os_sync_*` to the system. The watch app (drop-in with
+`VB_BLOOD=0.0.25` on v26.9, watch simulator): BUILD SUCCEEDED, embedded as `org.vulti.blood.watch` for
+`org.vulti.blood`; both usage texts in the built app and in all 11 `InfoPlist.strings`. `check/watch.sh` 4 of 4;
+`blood test app --release` 68 of 68; WITHOUT `--release` 68 refused at the link (five `vulti_ios_watch_*` names of
+this branch and the six UIKit names main lacks too); `phone_walk` exit 0. One headless start: alive at 15 s, Blood's
+first page in red, no crash; the log has `watch: 20, 14 bytes, first 0` once.
+- **Look at before a paired run:** no second `watch: 20` follows though the system's session state arrives 0.74 s
+  later: either iOS does not call `activationDidComplete` on an unpaired simulator, or `give` had already called
+  `end` (`view.handle` 0) and every later `put` is dropped silently.
+- Size: main's build is 13,569,536, the branch 432 bytes more, but main is 177 commits past the branch: not a true
+  with and without. `WatchSeam.o` is 32,736 bytes.
+- The branch's report says "std of f29d7ce1", a toolkit commit; the std that works is the fork's cab85ffb9.
+- NOT done: the paired simulators (step 5), a device watch app, anything signed or on a device.
+
+**17, installed (2026-12-30).** The owner said "Install it" in my session. The build of `device-build-1.md` (26.6 build 42,
+`org.vulti.blood`, main at a3e0b89e, `ios/lab`, compiler 0.0.25) is on the owner's iPhone Air: `devicectl device install`
+took it OVER the installed 26.45 (4420) without removing the app, though it is the lower version. The phone now
+reports `org.vulti.blood 26.6 42`. Launched once: the process is alive 8 s later. NOT known yet: what the screen
+shows (I have no way to see or touch a real phone's screen: the owner's eyes and hands are asked for), whether the
+old app's vault is found, and all of the walk, times, memory, pacing and size: `device.md` follows them.
