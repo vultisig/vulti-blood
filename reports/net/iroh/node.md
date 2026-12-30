@@ -2073,3 +2073,21 @@ that the local kernel rejects. No production driver is activated.
 Patched Linux Blood 0.0.25 passed all 28 server cases in debug and
 release, including the three new cases. The separate server graph
 with the original QUIC source passed blood check --all-errors.
+
+## Equal handles in different registries
+
+A negative server test starts one client driver and one server
+driver. The two synthetic sync sessions have the same numeric handle
+and local app name in separate registries. Their underlying tickets
+belong to different nodes. Both sessions start draining. The test
+deliberately passes each step_guest the other registry's guest.
+Both write halves finish, and neither call retires the other stream.
+
+A mismatched call cannot notify the intended guest. The owner must
+route the completion to the correct guest or wait for the existing
+drain deadline. The test supplies each correct ticket explicitly
+and checks that each slot retires exactly once.
+
+The 29 server cases passed on patched Linux Blood 0.0.25 in both
+native modes. The server sources are unchanged from the checked
+driver revision. Only the regression test and this note changed.

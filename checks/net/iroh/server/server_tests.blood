@@ -1280,3 +1280,73 @@ test "server guest step distinguishes an accepted FIN from a failed datagram" {
         }
     }
 }
+
+test "crossed guest turns cannot retire the same handle number in another registry" {
+    provide { std.sys.Host, std.sys.Threads.Live } {
+        let .Some(hub) = iroh_stream.Hub.open(iroh_stream.Limits { nodes: 2, streams: 1, per_stream: 16, total: 16, peer_bytes: 16 }) else { assert false; return }
+        provide { iroh_stream.QueuedOwner(hub), iroh_stream.PumpWorker } {
+            let a = iroh_node.start(1)
+            let b = iroh_node.start(1)
+            let local = std.sys.SocketAddr.localhost(0)
+            let .Some(client) = Client.bind(hub, a, local, 16)? else { assert false; return }
+            defer client.close()
+            let .Some(server) = Server.bind(hub, b, local, 16)? else { assert false; return }
+            defer server.close()
+            let left = iroh_node.app_open()
+            defer iroh_node.app_close(left)
+            let right = iroh_node.app_open()
+            defer iroh_node.app_close(right)
+            assert left != 0 && right != 0 && left != right
+            let ah = iroh_node.app_attach(left, a)
+            let bh = iroh_node.app_attach(right, b)
+            assert ah == bh && ah != 0
+            let .Some(ap) = hub.pump(a) else { assert false; return }
+            let .Some(bp) = hub.pump(b) else { assert false; return }
+            let c = bquic.synthetic(move [], 16, false)
+            defer c.release()
+            c.input_closed = false
+            let peer = bquic.conn_id(8)
+            let e = bquic.server(peer, bquic.synthetic(move [], 16, false))
+            defer e.release()
+            e.connection.input_closed = false
+            let now = std.sys.Clock.now() / 1_000_000
+            let .Some(x) = SyncGuest.open(hub, left, 1, 2, 1, false, now) else { assert false; return }
+            defer x.close()
+            let .Some(y) = SyncGuest.open(hub, right, 1, 2, 1, false, now) else { assert false; return }
+            defer y.close()
+            assert x.update(1, [1u8], now) && y.update(1, [1u8], now)
+            let .Some(first) = x.poll(now, false) else { assert false; return }
+            let .Some(second) = y.poll(now, false) else { assert false; return }
+            let .Some(one) = client.admit(.Opened { stream: bquic.sample(1) }, .Sync, true) else { assert false; return }
+            let .Some(two) = server.admit(mut e, peer, .Opened { stream: bquic.sample(0) }, .Sync, true) else { assert false; return }
+            assert one != two && one.node() == a && two.node() == b
+            let ac = iroh_node.app_accept(left, ah, 1)
+            let bc = iroh_node.app_accept(right, bh, 1)
+            assert ac != 0 && ac == bc
+            assert x.admit(first, ac, now) && y.admit(second, bc, now)
+            let .Some((as_id, _, _)) = x.met() else { assert false; return }
+            let .Some((bs_id, _, _)) = y.met() else { assert false; return }
+            assert as_id == bs_id
+            x.keep([])
+            y.keep([])
+            let until = std.sys.Clock.now().saturating_add(2_000_000_000)
+            // Both transport write halves finish. Neither guest owns
+            // the ticket just returned by the opposite driver's turn.
+            while c.finishes == 0 && std.sys.Clock.now() < until {
+                let _ = client.step_guest(mut c, mut y, false, 10_000_000)?
+            }
+            while e.connection.finishes == 0 && std.sys.Clock.now() < until {
+                let _ = server.step_guest(mut e, mut x, false, 10_000_000)?
+            }
+            assert c.finishes == 1 && e.connection.finishes == 1
+            assert ap.registered(one) && bp.registered(two)
+            assert !x.flushed(two, now) && !y.flushed(one, now)
+            // A mismatched call cannot notify the right owner. Deliver
+            // each observed FIN to its actual guest before the deadline.
+            assert x.flushed(one, now) && !ap.registered(one) && bp.registered(two)
+            assert y.flushed(two, now) && !bp.registered(two)
+            assert !x.flushed(one, now) && !y.flushed(two, now)
+        }
+        assert hub.close()
+    }
+}
