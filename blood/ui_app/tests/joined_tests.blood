@@ -126,13 +126,18 @@ test "a member in automatic sync: what changes comes sealed, Get opens it, its s
         assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
         t.pass(3)
         assert app.auto_tests.there(t.a, "new.example")
+        app.auto_tests.change(mut t.a, "pine.example", T0 + 30)
+        assert kept(t.c, "pine.example", "x", "Test-1!mine")
         t.meet("Mac A", "Phone C")
-        t.pass(6)
+        t.pass(8)
         assert provide { app.device.Memory(t.c.f) } { app.member.queued().is_empty() } && app.auto_tests.steps(t.c) == "kept "
+        // One went and waits for the owner, one has not gone: both go with the membership, and it is said how many, once, and nothing of what they were.
+        assert provide { app.device.Memory(t.c.f) } { app.member.queued().is_empty() && app.member.sent().len() == 1 }
         let out = state(t.a); out.members = []
-        assert set(mut t.a, out)
+        assert set(mut t.a, out) && kept(t.c, "fir.example", "x", "Test-1!late")
         t.pass(4)
-        assert ship(t.c).is_none() && app.auto_tests.steps(t.c) == "" && t.c.w.s.notice == "No longer shared"
+        assert ship(t.c).is_none() && app.auto_tests.steps(t.c) == "" && t.c.w.s.notice == "No longer shared. What you saved for them, not taken and gone from here: 2"
+        assert provide { app.device.Memory(t.c.f) } { app.member.untaken() == 0 && app.device.Disk.names("main/member/inbox").is_empty() }
         t.end()
     } catch { e => why(e) } }
 }

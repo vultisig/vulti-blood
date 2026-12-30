@@ -1172,7 +1172,7 @@ fn owner_says(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Dis
         }
         "blob" | "blob_none" => if r.files.came(m) is .Some(f) { let _ = app.member.write_blob(f.0, f.1) }
         "blob_want" => { for id in m.texts("ids") { if r.going.len() < 4096 { r.going.push((id.clone(), 0, 0)) } } }
-        "share_removed" => { app.member.leave(); app.joined.left(mut s); over(mut r) }
+        "share_removed" => { app.joined.ended(mut s); over(mut r) }
         _ => ()
     }
 }

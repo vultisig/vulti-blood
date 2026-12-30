@@ -244,3 +244,6 @@ held: an unknown sender is taken for one's own~app/screens/held.blood~s/ || app.
 held: the tray counts what has gone~app/screens/inbox.blood~s/let n = s.sharing.unsynced + s.sharing.news$/let n = s.sharing.unsynced + s.sharing.news + s.sharing.sent/~the member's side: what went
 held: a refused Remove is not told~app/groups/sharing.blood~s/if !good { s.error = s.t(s.said(app.stored.unwritten())) }/if !good { }/~the member's side: what went
 held: Remove does not ask~app/screens/inbox.blood~s/if keep { s.todo.push(.Sharing { work: .Sent { name: name.clone(), keep } }) } else {.*/s.todo.push(.Sharing { work: .Sent { name: name.clone(), keep } })/~the member's side: what went
+ended: how many saves went is not said~app/core/joined.blood~s/if lost > 0 { s.notice = /if lost > 99999 { s.notice = /~a member in automatic sync
+ended: they are counted after they went~app/core/joined.blood~s/^    let lost = app.member.untaken()$/    app.member.leave(); let lost = app.member.untaken()/~a member in automatic sync
+ended: what was sent is not counted~app/core/member.blood~s/for end in \[".bin", ".sent"\]/for end in [".bin"]/~a member in automatic sync

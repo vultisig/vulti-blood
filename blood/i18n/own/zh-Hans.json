@@ -75,6 +75,7 @@
   "Vulti was updated, and what it kept is not here": "Vulti 已更新，但它保存的数据不在这里",
   "Waiting for this device's disk to finish saving…": "正在等待此设备的磁盘完成存储…",
   "Waiting for your third device": "正在等待你的第三台设备",
+  "What you saved for them, not taken and gone from here: {0}": "你为对方保存、未被接收且已从此处消失的项目：{0}",
   "You sign in to {0} with Face ID, no password.": "你使用面容 ID 登录 {0}，无需密码。",
   "You sign in to {0} with Touch ID, no password.": "你使用触控 ID 登录 {0}，无需密码。",
   "{0}'s saves waiting for review ({1})": "{0} 保存的内容，等待查看（{1}）"

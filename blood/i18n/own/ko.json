@@ -75,6 +75,7 @@
   "Vulti was updated, and what it kept is not here": "Vulti가 업데이트되었지만 보관하던 데이터가 여기에 없습니다",
   "Waiting for this device's disk to finish saving…": "이 기기의 디스크가 저장을 마칠 때까지 기다리는 중…",
   "Waiting for your third device": "세 번째 기기를 기다리는 중",
+  "What you saved for them, not taken and gone from here: {0}": "상대방을 위해 저장했으나 받아들여지지 않고 여기에서 사라진 항목: {0}",
   "You sign in to {0} with Face ID, no password.": "암호 없이 Face ID로 {0}에 로그인합니다.",
   "You sign in to {0} with Touch ID, no password.": "암호 없이 Touch ID로 {0}에 로그인합니다.",
   "{0}'s saves waiting for review ({1})": "{0}의 저장, 검토 대기 중({1})"
