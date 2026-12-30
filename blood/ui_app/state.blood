@@ -1399,7 +1399,9 @@ fn App.base(s: App) -> ui.Id { if s.has_edge() { s.view_root.child("foot").child
 /// The + over the list.
 pub fn App.plus_id(s: App) -> ui.Id { s.base().child("list").child("mid").child("adding").child("add").child("do") }
 pub fn App.get_id(s: App) -> ui.Id { s.base().child("page").child("mid").child("block").child("get").child("field").child("site") }
-pub fn App.search_id(s: App) -> ui.Id { s.base().child("list").child(if s.bottom_search() { "bottom" } else { "top" }).child("find").child("in").child("q") }
+fn App.search_inner(s: App) -> ui.Id { s.base().child("list").child(if s.bottom_search() { "bottom" } else { "top" }).child("find").child("in") }
+pub fn App.search_id(s: App) -> ui.Id { s.search_inner().child("q") }
+fn App.search_clear_id(s: App) -> ui.Id { s.search_inner().child("clear").child("do") }
 
 /// Whether a field took what was typed or pasted, for the form's line of what went wrong.
 fn App.took(mut s: App, whole: bool) {
