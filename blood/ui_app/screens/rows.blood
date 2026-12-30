@@ -102,9 +102,30 @@ fn do_row(s: App, mut v: ui.View<Msg>, key: str, sign: str, label: str, size: f3
     }
 }
 
+// The words and their padding form a single control. A long translation
+// increases the row height, while short labels retain the original font.
+fn phone_plain_action<M>(mut v: ui.View<M>, row: str, key: str, name: str, high: f32, on: bool, tint: ui.Color, move msg: M, menu: bool = false) {
+    let pt = app.look.BODY
+    let pad = (high - app.look.line_of(pt)) / 2.0
+    let st = ui.Style {
+        font: app.look.font(pt, ui.FACE_REGULAR), color: .Some(tint), bg: .Some(ui.Color.clear())
+        pad: ui.Insets.xy(0.0, pad), opacity: if on { 1.0 } else { 0.4 }
+        press: ui.Press { scale: 0.95, opacity: if menu { 0.7 } else { 0.55 } }
+    }
+    v.row(row, ui.Box { min_h: high, align: .Center }) { mut v =>
+        app.look.wrapped_action(mut v, key, name, on, st, move msg, menu)
+    }
+}
+
 /// Delete at the end of a page: a box of its own, the word at its left.
 fn delete_row(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    app.look.section(mut v, "end", "", c) { mut v => v.row("delete", ui.Box { h: .Fixed { pt: 36.0 }, align: .Center }) { mut v => say_button(s, mut v, "b", "Delete", .Danger, true, c, .AskDelete) } }
+    app.look.section(mut v, "end", "", c) { mut v =>
+        if s.words.os.phone() {
+            phone_plain_action(mut v, "delete", "b", s.t("Delete"), s.detail_touch(), true, c.error, .AskDelete)
+        } else {
+            v.row("delete", ui.Box { h: .Fixed { pt: 36.0 }, align: .Center }) { mut v => say_button(s, mut v, "b", "Delete", .Danger, true, c, .AskDelete) }
+        }
+    }
 }
 
 /// What the Delete question says goes and what stays (ItemViews.swift 827-830, FileViews.swift
