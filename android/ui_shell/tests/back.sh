@@ -73,6 +73,7 @@ struct App {
 }
 // The shared toolbar restores desktop focus only. Android row focus is separate.
 fn App.list_menu_ready(s: App, _menu: u8) -> bool { s.words.os.desktop() }
+fn App.row_owner(_s: App, _of: u64) -> bool { true }
 fn App.sheet_page(_s: App) -> Option<u64> { .None }
 fn App.asked_over(s: App) -> bool { s.alert }
 fn App.hide(mut s: App) {}
@@ -95,10 +96,10 @@ cat >>app/back.blood <<'BLOOD'
     }
 }
 BLOOD
-sed -n '/^fn App.row_menu_blocked(/,/^}/p; /^fn App.dismiss_menu(/,/^}/p' "$ws/app/screens/d_rowmenu.blood" >>app/back.blood
+sed -n '/^fn App.phone_hold(/,/^}/p; /^fn App.row_menu_blocked(/,/^}/p; /^fn App.dismiss_menu(/,/^}/p' "$ws/app/screens/d_rowmenu.blood" >>app/back.blood
 sed -n '/^fn App.using_get(/,/^}/p; /^fn App.end_get(/,/^}/p; /^fn App.end_search(/,/^}/p' "$ws/app/screens/motion.blood" >>app/back.blood
 sed -n '/^fn App.up(/,/^}/p' "$ws/app/state.blood" >>app/back.blood
-sed -n '/^fn phone_edges</,/^}/p; /^@derive(Copy, Eq) enum PhoneBack /p; /^fn App.phone_back(/,/^}/p; /^fn row_action(/,/^}/p; /^fn phone_menu_event(/,/^}/p; /^fn phone_find(/,/^}/p; /^fn heard(/,/^}/p' "$ws/app/main.blood" >>app/back.blood
+sed -n '/^fn phone_edges</,/^}/p; /^@derive(Copy, Eq) enum PhoneBack /p; /^fn App.phone_back(/,/^}/p; /^fn row_action(/,/^}/p; /^fn phone_menu_event(/,/^}/p; /^fn phone_shortcut_ready(/,/^}/p; /^fn phone_find(/,/^}/p; /^fn heard(/,/^}/p' "$ws/app/main.blood" >>app/back.blood
 cat >app/back_tests.blood <<'BLOOD'
 namespace app
 
@@ -225,8 +226,11 @@ test "Shift F10 targets only the current focus and preserves explicit menu actio
 }
 
 test "Find and row menus preserve editors, modal layers and pending gestures" {
-    for n in 0..17 {
+    for scene in 0..34 {
+        let site = scene >= 17
+        let n = scene % 17
         let f = Front {}
+        if site { f.s.path = [.Site { name: "example.invalid" }] }
         if n == 1 { f.presence = .Hidden }
         if n == 2 { f.presence = .Deferred }
         if n == 3 { f.s.window = false }
@@ -248,7 +252,7 @@ test "Find and row menus preserve editors, modal layers and pending gestures" {
         assert phone_menu_event(f, 0, id, false, key).is_some() == (n == 0 || n == 16)
         assert phone_menu_event(f, 1, id, false, key).is_none()
         assert phone_menu_event(f, 2, id, false, key).is_none()
-        assert phone_find(f, 0u32) == (n == 0 || n == 16)
+        assert phone_find(f, 0u32) == (!site && (n == 0 || n == 16))
         assert !phone_find(f, 1u32) && !phone_find(f, 2u32)
     }
 }

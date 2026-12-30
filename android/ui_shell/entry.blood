@@ -214,8 +214,13 @@ fn row_action(key: u64, now: u64) -> ui.engine.HostEvent {
 fn phone_menu_event(f: Front, typing: u32, focus: ui.Id, waiting: bool, ev: ui.engine.HostEvent) -> Option<ui.engine.HostEvent> {
     if ev.kind == ui.engine.EV_A11Y_ACTION && ev.mods == ui.engine.A11Y_ACT_SHOW_MENU { return .Some(ev) }
     if ev.kind != ui.engine.EV_KEY || ev.a != ui.engine.HOST_KEY_F10 || ev.mods != 2u32 { return .None }
-    if waiting || focus.is_none() || !phone_find(f, typing) { return .None }
+    if waiting || focus.is_none() || !phone_shortcut_ready(f, typing) || !f.s.phone_hold() { return .None }
     .Some(row_action(focus.bits, ev.t_ns))
+}
+
+// Keep explicit reader actions on their existing list path.
+fn phone_menu_target(s: App, keyboard: bool) -> bool {
+    if keyboard { s.phone_hold() } else { s.row_accessible() }
 }
 
 // Only a keyboard-opened row menu moves focus. A folder may have no
@@ -242,7 +247,7 @@ fn held(mut d: Droid, at: Finger, now: u64) needs { app.phone.Java, ui.WindowHos
     let .Some(hit) = d.view.inner.window.pick(.Control, at.a.to_f32() / 16.0, at.b.to_f32() / 16.0) else { return }
     if hit.target.owner.key != key || hit.target.owner.gen != generation { return }
     if offer_paste(mut d, at) { app.phone.tick_felt(); return }
-    if !d.front.s.row_accessible() { return }
+    if !d.front.s.phone_hold() { return }
     // Invoke only a row with a menu action. An ordinary control gets
     // no extra pointer events while waiting for the original release.
     let e = row_action(key, now)
@@ -418,9 +423,9 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
                 if preview_pinch(mut d.front, d.view.inner.window, ev, text) { d.view.inner.window.invalidate() }
             } else if menu is .Some(show) {
                 // A menu action has a control id and no touch coordinates.
-                // Only a control in the foreground list can open a menu.
+                // Recheck the presented screen after handling a pending paste.
                 d.front.finger = .None
-                if d.front.presence == .Visible && d.front.paste.is_none() && d.front.s.row_accessible() {
+                if d.front.presence == .Visible && d.front.paste.is_none() && phone_menu_target(d.front.s, ev.kind == ui.engine.EV_KEY) {
                     if d.view.inner.window.rect_of(ui.engine.a11y_event_id(show)) is .Some(r) {
                         d.front.s.position_menu(r.x + r.w / 2.0 - d.front.edge.left, r.y + r.h / 2.0 - d.front.edge.top)
                         let source = if ev.kind == ui.engine.EV_KEY { ui.engine.a11y_event_id(show) } else { ui.Id.none() }
@@ -680,12 +685,15 @@ fn App.phone_back(s: App) -> PhoneBack {
     .System
 }
 
-// Only the exposed list can accept a shortcut. Preserve an editor's
-// selection or composition and leave a pending pointer gesture alone.
+// Preserve an editor's selection or composition and leave a pending
+// pointer gesture alone. Find belongs only to the list.
+fn phone_shortcut_ready(f: Front, typing: u32) -> bool {
+    f.presence == .Visible && typing == ui.android.TYPING_NONE && f.paste.is_none() && f.finger.is_none()
+}
+
 fn phone_find(f: Front, typing: u32) -> bool {
-    f.presence == .Visible && f.s.window && f.s.screen == .Unlocked && f.s.open.there() &&
-        !f.s.big && !f.s.in_flow() && f.s.phone_back() != .Layer &&
-        typing == ui.android.TYPING_NONE && f.paste.is_none() && f.finger.is_none()
+    phone_shortcut_ready(f, typing) && f.s.window && f.s.screen == .Unlocked && f.s.open.there() &&
+        !f.s.big && !f.s.in_flow() && f.s.phone_back() != .Layer
 }
 
 fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {

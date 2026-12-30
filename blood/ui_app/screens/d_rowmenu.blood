@@ -3,7 +3,7 @@
 namespace app
 
 /// Whose menu it is.
-@derive(Eq) pub enum RowOf { Entry { id: str }, Folder { path: str } }
+@derive(Eq) pub enum RowOf { Entry { id: str, site: Option<ui.Id> = .None }, Folder { path: str } }
 
 pub struct Rows {
     /// The menu that is open, and where it was asked for.
@@ -39,6 +39,25 @@ const DRAG_FROM: f32 = 4.0
 fn pulled(e: ui.DragEvent) -> bool { std.f32.abs(e.dx) + std.f32.abs(e.dy) > DRAG_FROM }
 const CARRIED: str = "vulti-file:"
 
+// An entry can be on both the list and a site's Accounts page. Keep
+// that distinction on the event even when navigation precedes redraw.
+fn App.row_site(s: App) -> Option<ui.Id> {
+    if s.words.os.phone() && !s.path.is_empty() && s.path[s.path.len() - 1] is .Site { name } {
+        return .Some(ui.key("accounts").child(name))
+    }
+    .None
+}
+
+fn App.row_owner(s: App, of: RowOf) -> bool {
+    if !s.words.os.phone() { return true }
+    if of is .Entry { site, .. } { return site == s.row_site() }
+    s.path.is_empty()
+}
+
+fn App.phone_hold(s: App) -> bool {
+    s.items.rows.menu.is_none() && !s.row_menu_blocked()
+}
+
 // Dispatch can follow a redraw. A row behind a modal must not receive
 // the earlier keyboard, pointer or accessibility request.
 fn App.row_menu_blocked(s: App) -> bool {
@@ -46,6 +65,7 @@ fn App.row_menu_blocked(s: App) -> bool {
     // On phones only the list and the site's Accounts page own row menus.
     if s.words.os.phone() {
         if !s.open.there() { return true }
+        if s.items.rows.menu is .Some(of) && !s.row_owner(of) { return true }
         if !s.path.is_empty() && !(s.path[s.path.len() - 1] is .Site { .. }) { return true }
     }
     (s.words.os.desktop() || s.words.os.phone()) && (!s.window || s.big || s.in_flow() ||
@@ -66,7 +86,7 @@ fn App.dismiss_menu(mut s: App, mut c: ui.Cmds<Msg>) {
 fn on_row(mut s: App, move msg: RowMsg) {
     match move msg {
         .Open { of, x, y } => {
-            if s.row_menu_blocked() || (s.words.os.desktop() && s.items.rows.menu.is_some()) { return }
+            if s.row_menu_blocked() || !s.row_owner(of) || (s.words.os.desktop() && s.items.rows.menu.is_some()) { return }
             s.items.rows.back = ui.Id.none()
             s.items.rows.menu = .Some(of)
             s.items.rows.x = x
@@ -101,7 +121,7 @@ pub fn row_choices(s: App) -> Vec<Choice> {
             out.push(Choice { name: s.t("Rename…"), msg: .Some(.Items { msg: .Ask { sheet: .Rename { path: path.clone() } } }) })
             out.push(Choice { name: s.t("Delete"), msg: .Some(.Items { msg: .Ask { sheet: .AskFolder { path: path.clone() } } }) })
         }
-        .Entry { id } => {
+        .Entry { id, .. } => {
             let .Some(i) = s.entry(id) else { return out }
             // Neither while its kind is on in Settings, Sharing: it is shared anyway.
             if s.sharing.given is .Some(g) { if g.kinds.lookup(id) is .Some(kind) {
@@ -202,7 +222,7 @@ fn menu_row(s: App, mut v: ui.View<Msg>, key: str, said: str, h: f32, c: app.loo
             // Keep touch, scrolling and drag on their original mobile paths.
             v.on_input { move e => if e.kind is .Key { .. } { file_event(move e, of, s.items.file_revision) } else { .Pass } }
         }
-        if of is .Entry { id } {
+        if of is .Entry { id, .. } {
             v.on_drag { e => match e.kind {
                 .Move => if pulled(e) { .Some(Msg.Items { msg: .Row { msg: .Carry { id: id.clone(), x: e.x, y: e.y } } }) } else { .None }
                 .End => .Some(if s.items.rows.carry.is_empty() && !pulled(e) { msg.clone() } else { Msg.Items { msg: .Row { msg: .End } } })

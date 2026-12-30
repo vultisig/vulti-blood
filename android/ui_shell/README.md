@@ -96,6 +96,13 @@ Verify that a focused native editor retains the navigation keys
 and the system Home key still belongs to Android. The host check in
 `sh "$BLOOD_SRC/pkg/ui/android/tests/navigation.sh"` uses a JDK only.
 
+Open a site with two synthetic Accounts rows. Hold a row, then repeat
+with Shift+F10. Check that Back dismisses the menu before leaving the
+page, and that keyboard focus returns to that account. Start a hold and
+switch pages before it fires. The old menu and any queued choice must
+stay dismissed, even if the same entry is visible on both pages. Verify
+that Ctrl+F continues to work only on the main list.
+
 In Files, focus a folder and use Up and Down to move between folders and
 files. Page Up and Page Down move within the displayed page. Home and End
 focus its first and last available rows. Press Enter on a folder, then

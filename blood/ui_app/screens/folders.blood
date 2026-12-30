@@ -131,7 +131,7 @@ fn file_hop(s: App, revision: u64, of: RowOf, to: Hop, mut c: ui.Cmds<Msg>) {
         .Folder { path } => for n in p.folder_start..p.folder_end {
             if t.folders[n].0 == path { from = n; break }
         }
-        .Entry { id } => if s.entry(id) is .Some(i) {
+        .Entry { id, .. } => if s.entry(id) is .Some(i) {
             for n in p.file_start..p.file_end {
                 if t.files[n] == i { from = folders + n; break }
             }

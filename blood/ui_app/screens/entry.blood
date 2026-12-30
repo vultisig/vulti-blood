@@ -320,7 +320,7 @@ fn accounts(s: App, mut v: ui.View<Msg>, key: str, all: [(u64, u64)], from: u64,
                 if e.totp.is_some() { v.row("code", ui.Box { w: .Hug }) { mut v => app.look.symbol(mut v, "s", "clock.badge.checkmark", app.look.BODY, c.dim) } }
                 if s.is_shared(e.id) { tag(s, mut v, "shared", s.t("shared"), "", c.green); v.decorative() }
                 if s.is_decoy(e.id) { tag(s, mut v, "decoy", s.t("decoy"), "", c.decoy); v.decorative() }
-            }, .Some(.Entry { id: e.id.clone() }), Edge { boxed: true, first: i == from, last: i + 1 == to, side: 0.0 })
+            }, .Some(.Entry { id: e.id.clone(), site: s.row_site() }), Edge { boxed: true, first: i == from, last: i + 1 == to, side: 0.0 }, s.words.os)
         }
     }
 }

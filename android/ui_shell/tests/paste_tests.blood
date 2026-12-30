@@ -268,7 +268,7 @@ test "Paste in a short split view keeps the held field hittable until the explic
 // Synthetic foreground list with a single owner whose key spans both
 // halves of HostEvent. A successful hold cancels the outstanding press.
 const HOLD_KEY: u64 = 0x92400000FF011224
-fn App.row_accessible(s: App) -> bool { !s.covered && s.menu == 0 && s.items.rows.menu.is_none() }
+fn App.phone_hold(s: App) -> bool { !s.covered && s.menu == 0 && s.items.rows.menu.is_none() }
 fn hold_record(mut w: ui.Scene, mut f: Front, ev: ui.engine.HostEvent, text: [u8], draw: || -> (), on: || -> ()) {
     assert ev.t_ns == 432 && text.is_empty()
     if ev.kind == ui.engine.EV_BLUR {
