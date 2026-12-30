@@ -2315,3 +2315,28 @@ sent and received 2,708 and 1,654 bytes on the first connection and
 2,675 and 1,588 on the second. In release those totals were 2,737
 and 1,619 followed by 2,678 and 1,620. Both traces showed matching
 server totals, only localhost UDP and no reservation socket traffic.
+
+## Host admission on each native generation
+
+The same native driver case now keeps a single-slot host SyncSessions
+table across all five requests and the replacement node. The test no
+longer supplies a fixed app name to Established.open on the host. The
+existing GuestRequests test layer forwards the session methods to the
+table for either role. Its guest-only dial methods are unused on the
+host. Sync stream selection remains a supplied fixture input.
+
+Each accepted handle must produce exactly one Link.met event with
+host true and device zero. The app keeps the new name, verifies the
+direct path and receives the real open frame. A previous name must
+no longer expose a path, receive a frame or accept a send, even on
+the replacement connection. After Link.done and removal by Link.keep,
+the host checks the departure's registry, connection and retry report
+before driving the exact departing stream through FIN and peer EOF.
+On the silent stream it instead stops driving before any reply or FIN
+can reach the guest. No identity, negotiation or app startup changes.
+
+Both modes passed once on Linux Blood 0.0.25. Debug client traffic
+was 2,734 bytes sent and 1,656 received, then 2,648 and 1,588.
+Release recorded 2,707 and 1,619, then 2,707 and 1,620. Each trace
+confirmed equal server totals in reverse, the same two children
+across both generations, localhost only and no reservation traffic.

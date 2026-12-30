@@ -36,7 +36,7 @@ priv fn driver_request(round: u64, index: u64) -> str {
     if round == 1 { if index == 0 { "A" } else { "C" } } else { if index == 0 { "E" } else { "G" } }
 }
 
-priv fn one_host_stream(round: u64, index: u64, mut connected: Option<ConnId>, mut rx: bquic.iroh_server.Server, mut endpoint: Endpoint, remote: std.sys.SocketAddr, hub: bquic.iroh_stream.Hub, registry: u64, handle: u64) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Threads, iroh_node.Worker } fails { std.sys.IoError } {
+priv fn one_host_stream(incoming: std.sync.Shared<std.sync.Mutex<GuestSync>>, mut previous: str, round: u64, index: u64, mut connected: Option<ConnId>, mut rx: bquic.iroh_server.Server, mut endpoint: Endpoint, remote: std.sys.SocketAddr, registry: u64, handle: u64) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Threads, iroh_node.Worker } fails { std.sys.IoError } {
     let until = std.sys.Clock.now().saturating_add(5_000_000_000)
     let opened = false
     while !opened && std.sys.Clock.now() < until {
@@ -59,44 +59,68 @@ priv fn one_host_stream(round: u64, index: u64, mut connected: Option<ConnId>, m
     }
     if !opened { return false }
     let conn = iroh_node.app_accept(registry, handle, 1)
-    let .Some(owner) = bquic.iroh_server.Established.open(hub, registry, conn, "local-only", true, 4) else { return false }
+    if !incoming.with_mutex({ mut a => a.table.admit(conn, true, 0) }) { return false }
     let request = driver_request(round, index)
     let response = if round == 1 { if index == 0 { "B" } else { "D" } } else { if index == 0 { "F" } else { "H" } }
-    let state = std.sync.Shared.new_mutex<bquic.iroh_server.Established>(move owner)
-    defer { state.release_mutex_with { move side => { let _ = side.close() } } }
-    provide { OpenFrames(state) } {
-        let replied = false
-        let finished = false
+    provide { GuestRequests(incoming) } {
+        let .Some((sid, host, device)) = app.link.Link.met() else { return false }
+        if !host || device != 0 || sid == previous || app.link.Link.met().is_some() { return false }
+        if !previous.is_empty() {
+            if app.link.Link.way(previous) != "" || app.link.Link.next(previous, true, 0).is_some() { return false }
+            if app.link.Link.send(previous, true, 0, [0u8]) { return false }
+        }
+        app.link.Link.keep([(sid.clone(), true)])
+        if app.link.Link.way(sid) != "direct" { return false }
         while std.sys.Clock.now() < until {
             let turn = rx.step(mut endpoint, 5_000_000)?
             if turn is .Io { result, output, .. } {
-                if result.socket_error || result.fault.is_some() { return false }
-                if output == .Some(.Finished) { finished = true }
+                if result.socket_error || result.fault.is_some() || output == .Some(.Finished) { return false }
             } else if turn is .Event { event, .. } {
                 if event is .Closed { .. } | .Opened { .. } { return false }
             } else { return false }
-            if !replied && native_message("local-only", true, request) is .Some(valid) {
-                // Stop pumping without a response or a FIN on stream 8.
-                if index == 2 { return valid && !finished }
-                if !valid || !send_open_error(true, response) { return false }
-                state.with_mutex({ mut side => side.finish() })
-                replied = true
-            }
-            if finished && app.link.Link.over("local-only") {
-                return replied && app.link.Link.next("local-only", true, 1).is_none()
-            }
+            let .Some(valid) = native_message(sid, true, request) else { continue }
+            if !valid || (index != 2 && !send_open_error(true, response, sid)) { return false }
+            app.link.Link.done(sid, .None)
+            app.link.Link.keep([])
+            if app.link.Link.way(sid) != "" || app.link.Link.send(sid, true, 1, [0u8]) { return false }
+            let .Some(out) = incoming.with_mutex({ mut a => a.table.depart() }) else { return false }
+            let matched = out.reported && out.again.is_none() && out.device == 0 && out.registry == registry && out.conn == conn
+            let side = bquic.iroh_server.take_departing_session(move out)
+            defer { let _ = side.close() }
+            if !matched { return false }
+            previous = sid.clone()
+            // Stop before the driver can send an answer or FIN on stream 8.
+            if index == 2 { return true }
+            return finish_host(mut side, sid, mut rx, mut endpoint, until)?
         }
+    }
+    false
+}
+
+/// App removal already requested FIN. Drain the exact departing
+/// generation while the owner continues to pump the other half.
+priv fn finish_host(mut side: bquic.iroh_server.Established, sid: str, mut rx: bquic.iroh_server.Server, mut endpoint: Endpoint, until: u64) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError } {
+    let finished = false
+    while std.sys.Clock.now() < until {
+        let turn = rx.step(mut endpoint, 5_000_000)?
+        if turn is .Io { result, output, .. } {
+            if result.socket_error || result.fault.is_some() { return false }
+            if output == .Some(.Finished) { finished = true }
+        } else if turn is .Event { event, .. } {
+            if event is .Closed { .. } | .Opened { .. } { return false }
+        } else { return false }
+        if finished && side.over(sid) { return side.next(sid, true, 1).is_none() }
     }
     false
 }
 
 /// The first driver stops servicing requests after reading the third.
 /// Keep the port bound until the guest has closed its socket.
-priv fn host_driven(round: u64, mut rx: bquic.iroh_server.Server, mut endpoint: Endpoint, remote: std.sys.SocketAddr, hub: bquic.iroh_stream.Hub, registry: u64, handle: u64) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Fs, std.sys.Clock, std.sys.Threads, iroh_node.Worker } fails { std.sys.IoError } {
+priv fn host_driven(incoming: std.sync.Shared<std.sync.Mutex<GuestSync>>, mut previous: str, round: u64, mut rx: bquic.iroh_server.Server, mut endpoint: Endpoint, remote: std.sys.SocketAddr, registry: u64, handle: u64) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Fs, std.sys.Clock, std.sys.Threads, iroh_node.Worker } fails { std.sys.IoError } {
     let connected: Option<ConnId> = .None
     let count = if round == 1 { 3u64 } else { 2u64 }
     for index in 0u64..count {
-        if !one_host_stream(round, index, mut connected, mut rx, mut endpoint, remote, hub, registry, handle)? { return false }
+        if !one_host_stream(incoming, mut previous, round, index, mut connected, mut rx, mut endpoint, remote, registry, handle)? { return false }
         if index == 2 {
             std.sys.Fs.write("server.silent", [1u8])?
             return true
@@ -265,13 +289,20 @@ priv fn run_drivers(client: bool, hub: bquic.iroh_stream.Hub) -> bool needs { st
         let .Some(guest) = bquic.iroh_server.SyncGuest.open(hub, registry, 1, 4, 1, false, opened_at) else { return false }
         let state = std.sync.Shared.new_mutex<bquic.iroh_server.SyncGuest>(move guest)
         defer { state.release_mutex_with { move g => g.close() } }
+        // The test layer delegates met, done, keep and app frames to
+        // SyncSessions for both roles. Host admission never uses retries.
+        let incoming = std.sync.Shared.new_mutex<GuestSync>(GuestSync {
+            table: bquic.iroh_server.SyncSessions.open(hub, registry, 1, 4)
+            retries: bquic.iroh_server.SyncRetries.open(registry, 1, false, opened_at)
+        })
+        defer { incoming.release_mutex_with { move a => { let GuestSync { table, .. } = move a; table.close() } } }
         let retry = DriverRetry {}
-        if !driver_round(client, 1, registry, state, mut retry, hub)? { return false }
+        if !driver_round(incoming, client, 1, registry, state, mut retry, hub)? { return false }
         if client {
             if retry.old.is_empty() || retry.pending.is_none() { return false }
             std.sys.Fs.write("client.stopped", [1u8])?
         }
-        driver_round(client, 2, registry, state, mut retry, hub)?
+        driver_round(incoming, client, 2, registry, state, mut retry, hub)?
     }
 }
 
@@ -291,7 +322,7 @@ priv fn native_client(round: u64, hub: bquic.iroh_stream.Hub, node: iroh_node.No
 
 /// Keep the application and its scheduler. Replace both endpoints,
 /// nodes and ports. Only exchange port markers from this round.
-priv fn driver_round(client: bool, round: u64, registry: u64, state: std.sync.Shared<std.sync.Mutex<bquic.iroh_server.SyncGuest>>, mut retry: DriverRetry, hub: bquic.iroh_stream.Hub) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Fs, std.sys.Clock, std.sys.Threads, std.tasks.Tasks, iroh_node.Worker } fails { std.sys.IoError, bquic.tls.PlanFailed, BadClientConfig, BadServerConfig } {
+priv fn driver_round(incoming: std.sync.Shared<std.sync.Mutex<GuestSync>>, client: bool, round: u64, registry: u64, state: std.sync.Shared<std.sync.Mutex<bquic.iroh_server.SyncGuest>>, mut retry: DriverRetry, hub: bquic.iroh_stream.Hub) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Fs, std.sys.Clock, std.sys.Threads, std.tasks.Tasks, iroh_node.Worker } fails { std.sys.IoError, bquic.tls.PlanFailed, BadClientConfig, BadServerConfig } {
     let node = iroh_node.start(1)
     let handle = iroh_node.app_attach(registry, node)
     if handle == 0 { return false }
@@ -310,7 +341,7 @@ priv fn driver_round(client: bool, round: u64, registry: u64, state: std.sync.Sh
     let .Some(rx) = bquic.iroh_server.Server.bind(hub, node, server_address(), 32)? else { return false }
     defer rx.close()
     let .Some(remote) = owned_loopback(round, rx.local_port()?, false)? else { return false }
-    if !host_driven(round, mut rx, mut n.server, remote, hub, registry, handle)? { return false }
+    if !host_driven(incoming, mut retry.old, round, mut rx, mut n.server, remote, registry, handle)? { return false }
     // Hold the fixture port until the first client has closed its socket.
     if round == 1 {
         let deadline = std.sys.Clock.now().saturating_add(2_000_000_000)
