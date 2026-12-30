@@ -133,6 +133,13 @@ simulator build).
 Not to be done: any identifier, group or profile registered beyond what the lab has, distribution signing, upload to
 App Store Connect or TestFlight.
 
+**14. Blood 0.0.27: newer commits (2026-12-30, 10:45 UTC).** Replaces the commits of the entry before: compiler
+`vulti/all-0.0.27` f26e8fb64 (adds `std.mem.wiping`; Linux x86-64 build `blood 0.0.27 (#101b7abd)`), toolkit
+`vulti/ui-0.0.27` 63b83b6f (shaders first, as before; the origin patch is in the toolkit now, the workspace scripts
+skip it by themselves; `v.describe_role_word`; wiped pictures; pictures of up to 268 million points). Still not final:
+the compiler's whole suite is running, and main's pins have not moved. The other agent stopped at `1101dbe5`
+(decision 76); main is being mended forward and is NOT yet called green: wait for the line "main is green".
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
