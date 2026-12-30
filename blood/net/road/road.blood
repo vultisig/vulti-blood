@@ -827,14 +827,16 @@ fn rests(s: State, now: u64, mut fds: Vec<(i32, bool, bool)>) -> u64 needs { nea
     for x in s.sessions {
         if !x.host && !x.joined && !x.over { busy = true }
         // What is wrong at the relay is asked for; and a code's hosting ends by the clock.
-        if x.waits { t = std.num.min(t, s.heard + 1000) }
+        if x.waits && s.server != 0 { t = std.num.min(t, s.heard + 1000) }
         if x.auto && !x.over { if x.first_by != 0 { t = std.num.min(t, x.first_by) }; if !x.given { t = std.num.min(t, x.began + UNMET) } }
     }
     if s.waited != 0 && now < s.waited + LINGER { t = std.num.min(t, s.waited + LINGER) }
     if s.asked != 0 && !s.late { t = std.num.min(t, s.asked + HOST_WAIT) }
     if s.far.node != 0 { t = std.num.min(t, s.far.looked + far_every(s, now)) }
     for a in [s.announce_at, s.look_at, s.auto.again_at] { if a > now { t = std.num.min(t, a) } }
-    if s.auto.guest {
+    // `reach` does what is due here, and only then.
+    let shows = s.sessions.any({ x => x.waits })
+    if s.auto.can_dial(shows) {
         t = std.num.min(t, s.auto.next_round)
         if s.auto.hurry && s.auto.dials.len() > 0 { t = std.num.min(t, s.auto.hurried + HURRY) }
         for h in s.auto.seen { if h.busy { if h.next < h.at.len() { t = std.num.min(t, h.next_at) } else { busy = true } } else { t = std.num.min(t, h.due) } }
