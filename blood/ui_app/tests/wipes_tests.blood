@@ -15,10 +15,17 @@ const MARK: [u8; 5] = [35 + 3, 64 + 3, 113 + 3, 87 + 3, 55 + 3]
 /// for a block of that size next: nothing else here does, so what a wipe missed is still there when the search comes.
 /// It asks the system for something: of a call that needs nothing the compiler may keep a value of its own, and copy it.
 const LONG: u64 = 900
-/// Of the 60 marks in one block, as many as show that it was left. Fewer are what registers held of a copy on its way and a
-/// later call put on the stack, 32 bytes at a time: `cover_stack`'s matter too, and none of a wipe's.
-const BLOCK: u64 = 20
+/// How many marks a block has. No search allows for a few that are left: 20 were allowed once, and hid 18 pieces of a network's password (4b9c4879).
+/// A piece without a whole mark, of 14 bytes or fewer, is not seen.
+const FULL: u64 = 60
 fn secret(n: u8) -> str needs { std.sys.Random } {
+    let s = made(n)
+    // Or the struct that a test makes of it next has a piece of it in the bytes that it does not use, which no wipe of the app's could reach.
+    unlock.cover_stack()
+    s
+}
+@inline(never)
+fn made(n: u8) -> str needs { std.sys.Random } {
     let b = std.bytes.Bytes.with_capacity(LONG)
     let _ = try std.sys.Random.bytes(1)
     while b.len() < LONG {
@@ -230,8 +237,8 @@ test "a wipe leaves nothing of what it was given in this process's memory" {
             // After each: the next one's blocks would lie over what this one left.
             let n = left(CASES.len()) ?? { assert false; return }
             // The search finds what is there.
-            assert n[0] >= 60 && !kept.is_empty()
-            if n[k] >= BLOCK { left_.push("${CASES[k]}: ${n[k]}") }
+            assert n[0] >= FULL && !kept.is_empty()
+            if n[k] > 0 { left_.push("${CASES[k]}: ${n[k]}") }
         }
         for x in left_ { std.sys.Stdio.eprintln("left: $x") }
         assert left_.is_empty()
