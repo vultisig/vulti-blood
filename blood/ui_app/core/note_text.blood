@@ -51,7 +51,8 @@ pub const STEP: u32 = 21
 pub const BOX: u32 = 16
 
 pub fn units(s: str) -> Vec<u16> { std.utf16.utf8_to_utf16(s) }
-/// Whoever has made units of a note wipes them.
+/// Whoever has made units of a note wipes them, and writes over the stack (`unlock.cover_stack`): `std.utf16` makes them in a list of its own there, and what is
+/// built there next, a job for one, carries a piece of the note along in the bytes that it does not use.
 fn forget(mut t: Vec<u16>) { std.mem.volatile_zero_slice(mut t); t.clear() }
 pub fn text(u: [u16]) -> str { std.utf16.utf16_to_utf8_lossy(u) }
 
@@ -704,6 +705,12 @@ fn title_in(s: str) -> str {
 }
 /// The same of a text in UTF-8, reading no further than the line it is in.
 pub fn title_of(b: [u8]) -> str {
+    let x = title_read(b)
+    unlock.cover_stack()
+    x
+}
+@inline(never)
+fn title_read(b: [u8]) -> str {
     let at: u64 = 0
     while at < b.len {
         let end = at
@@ -728,7 +735,11 @@ fn first(s: str, n: u64) -> str {
 /// An older note kept its title apart from its text: the page shows it as the first line.
 pub fn opening(name: str, notes: str) -> str {
     let t = name.trim()
-    if t.is_empty() || title(notes) == t { return notes.clone() }
+    if t.is_empty() { return notes.clone() }
+    let first = title(notes)
+    let same = first == t
+    std.text.zeroize(mut first)
+    if same { return notes.clone() }
     under(t, notes)
 }
 /// The title, a line between, the text. Into all of its room at once: a text that is put together as it grows leaves blocks behind.
@@ -743,6 +754,12 @@ pub fn under(t: str, notes: str) -> str {
 
 /// The file entries of the pictures it shows, in their order.
 pub fn pictures(s: str) -> Vec<str> {
+    let all = pictures_read(s)
+    unlock.cover_stack()
+    all
+}
+@inline(never)
+fn pictures_read(s: str) -> Vec<str> {
     let t = units(s)
     defer forget(mut t)
     let out: Vec<str> = []

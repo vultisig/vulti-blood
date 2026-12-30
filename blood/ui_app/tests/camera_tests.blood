@@ -368,12 +368,12 @@ test "a Wi-Fi code held up to the camera, and its form given up: nothing of the 
         std.text.zeroize(mut code)
         for _ in 0..3 { app.work(mut w.s) }
         let in_form = app.wipe_copies_tests.marks(1)
-        assert w.s.items.eye.camera.is_none() && in_form >= 55 && in_form < 60 + app.wipes_tests.BLOCK
+        assert w.s.items.eye.camera.is_none() && in_form == app.wipes_tests.FULL
         w.send(.Cancel)
         w.settle()
         let after = app.wipe_copies_tests.marks(1)
-        if after >= app.wipes_tests.BLOCK { std.sys.Stdio.eprintln("given up: $after") }
-        assert w.s.sheet == .None && after < app.wipes_tests.BLOCK
+        if after > 0 { std.sys.Stdio.eprintln("given up: $after") }
+        assert w.s.sheet == .None && after == 0
         w.s.close()
     }
 }

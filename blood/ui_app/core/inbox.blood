@@ -86,12 +86,7 @@ fn site_of(address: str) -> Option<str> {
 }
 
 /// `Items.title`
-fn title_of(it: vault.entry.Item) -> str {
-    let b = std.bytes.Bytes.with_capacity(mac.wire.room_of_item(it))
-    defer b.zeroize()
-    mac.wire.put_item(mut b, it)
-    try { let v = app.call.plain(1024, |mut out| mac.items.vb_mac_item_title(b, mut out))?; std.text.from_utf8_slice(v)? } catch { _ => "" }
-}
+fn title_of(it: vault.entry.Item) -> str { app.listing.title_of(it) }
 
 pub fn sealed_note(to: [u8], note: [u8]) -> Vec<u8> needs { key_shares.Vc } fails { app.call.Fault } { app.call.bytes(512 + 2 * note.len(), |mut out| mac.pairing.vb_mac_seal_unsynced_note(to, note, mut out))? }
 

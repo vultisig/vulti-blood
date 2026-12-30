@@ -54,10 +54,7 @@ pub fn keys_in(entries: [vault.entry.Entry], me: u8) -> Vec<Listed> {
         let blob = blob_of(it.fields.get_cloned("public_key") ?? "") ?? continue
         let key_id = unhex(it.fields.get_cloned(sshroot.ssh.KEY_ID) ?? "") ?? []
         if two && key_id.len() != 16 { continue }
-        let b = std.bytes.Bytes.with_capacity(mac.wire.room_of_item(it))
-        mac.wire.put_item(mut b, it)
-        let name = try { std.text.from_utf8_slice(app.call.plain(1024, |mut out| mac.items.vb_mac_item_title(b, mut out))?)?.clone() } catch { _ => "" }
-        b.zeroize()
+        let name = app.listing.title_of(it)
         out.push(Listed { blob, name: if name.is_empty() { "SSH key" } else { name }, signer, key_id })
     }
     out
