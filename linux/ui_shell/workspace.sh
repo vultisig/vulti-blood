@@ -50,6 +50,10 @@ cp "$here/camera_linux.c" "$to/app/"
 if ! grep -q '^uint64_t blood_linux_set_app_id(' "$to/pkg/ui/linux/wayland_linux.c"; then
     sed -i '/priv fn set_app_id(.*blood_linux_set_app_id/d; /Look.set_app_id(/d' "$to/app/core/watched.blood"
 fi
+# Older ones can't start Firefox with a page of its own.
+if ! grep -q '^uint64_t blood_linux_open_in_firefox(' "$to/pkg/ui/linux/shell_linux.c"; then
+    sed -i '/priv fn firefox(.*blood_linux_open_in_firefox/d; s/ && Opener.firefox(std.bytes.of_str(url)) == 1/ \&\& false/' "$to/app/core/host_linux.blood"
+fi
 # Earlier Linux hosts support text alone. Keep their paste path without linking a missing function.
 if grep -q '^uint64_t blood_linux_clipboard_image(' "$to/pkg/ui/linux/shell_linux.c"; then
     cp "$here/clipboard_linux.blood" "$to/app/core/"
@@ -71,7 +75,7 @@ def put(a, b):
 put('caps: [.Random, .Clock, .Stdio, .Fs, .Env, .Scheduler, .Net]', 'caps: [.Random, .Clock, .Stdio, .Fs, .Env, .Scheduler, .Net, .Process]')
 put('        Dep { name: "ui_shell", allow_ffi: true }\n', '        Dep { name: "ui_shell", allow_ffi: true }\n        Dep { name: "dbus", caps: [.Net, .Clock, .Env, .Scheduler], allow_ffi: true }\n'
     '        Dep { name: "linux_shell", caps: [.Net, .Clock, .Env, .Fs, .Scheduler, .Process, .Stdio, .Random], allow_ffi: true }\n')
-put('symbols: ["vc_*", ', 'linux: Link { c_sources: ["camera_linux.c"] }, symbols: ["vc_*", "vulti_camera_*", "blood_linux_set_look", "blood_linux_set_app_id", "blood_linux_set_symbols", "blood_linux_open_with_desktop", "blood_linux_clipboard_image", "blood_linux_clipboard_png", "blood_linux_started_again", "getsockopt", "getuid", "statx", "renameat2", ')
+put('symbols: ["vc_*", ', 'linux: Link { c_sources: ["camera_linux.c"] }, symbols: ["vc_*", "vulti_camera_*", "blood_linux_set_look", "blood_linux_set_app_id", "blood_linux_set_symbols", "blood_linux_open_with_desktop", "blood_linux_open_in_firefox", "blood_linux_clipboard_image", "blood_linux_clipboard_png", "blood_linux_started_again", "getsockopt", "getuid", "statx", "renameat2", ')
 open(p, "w").write(t)
 # The desktop is asked over a socket: the two functions on the way from `main` to the window hand the network on.
 import re
