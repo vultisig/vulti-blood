@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
-<!-- Nothing but this folder's own files is ever asked for. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
+<!-- Nothing but this folder's own files is ever asked for, until the visitor turns on linking with devices elsewhere: then iroh's four relays, by link.js. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' wss://use1-1.relay.n0.iroh.link wss://usw1-1.relay.n0.iroh.link wss://euc1-1.relay.n0.iroh.link wss://aps1-1.relay.n0.iroh.link; style-src 'self'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
 <title>Vulti: a demo in your browser</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="demo.css?v=7f53da37">
-<script type="module" src="demo.js?v=7f53da37"></script>
+<link rel="stylesheet" href="demo.css?v=7a10f406">
+<script type="module" src="demo.js?v=7a10f406"></script>
 </head>
 <body>
 <header>
@@ -63,7 +63,7 @@
 <footer>
   <p id="wayout">What you type goes to the device you pressed. By keyboard: Escape, then Tab, leaves a device for the page. In the app, Escape also goes back or closes.</p>
   <p>The Vulti Mac app's own screens, an experiment, built to WebAssembly. A phone runs the same Mac screens in a phone's size. The devices talk only inside this page. The fingerprint check always says yes, and the watch is a picture of what one does. Not the product, and not reviewed: do not judge or trust its security by this page.</p>
-  <p id="build">Build 7f53da37, app 7d3c5bb1, 2026-12-30 11:22 UTC</p>
+  <p id="build">Build 7a10f406, app 56cac62ea, 2026-12-30 15:26 UTC</p>
 </footer>
 </body>
 </html>

@@ -1,6 +1,7 @@
 // The wasm module and its devices: events in, frames out. What the module asks of a system is given here, and nothing leaves
 // the page: random bytes are crypto.getRandomValues, the clock is Date, files and messages stay in the module's memory.
-import { advance, drawFrame, missing } from './draw.js?v=7f53da37'
+import { link } from './link.js?v=7a10f406'
+import { advance, drawFrame, missing } from './draw.js?v=7a10f406'
 
 const enc = new TextEncoder(), dec = new TextDecoder()
 const HELP = 200, FILL = 201
@@ -97,7 +98,7 @@ export async function start(module) {
   function device(id, canvas, width, height, dark) {
     const c = canvas.getContext('2d')
     const pictures = new Map()
-    const d = { id, width, height, scale: 1, flags: 0, due: 0, open: false, entries: 0, code: false, vault: false, focus: null, frames: 0, ms: 0, last: 0, onclip: null, onstep: null, ontouch: null, onaway: null, onout: null, away: false, wants: 0, ticket: 0, more: '', job: 0, onjob: null }
+    const d = { id, width, height, scale: 1, flags: 0, due: 0, open: false, entries: 0, code: false, vault: false, focus: null, frames: 0, ms: 0, last: 0, onclip: null, onstep: null, ontouch: null, onaway: null, onout: null, away: false, wants: 0, ticket: 0, more: '', job: 0, onjob: null, far: null, linked: '' }
     let alive = true, timer = 0, raf = 0, shown = ''
     const f = { back: dark ? '#120D08' : '#FFF8F4', text: null }
 
@@ -144,6 +145,7 @@ export async function start(module) {
       if (id < 100) d.more = tell()
       d.last = performance.now() - t0
       d.ms += d.last
+      d.far?.turn()
       d.onstep?.()
       plan()
     }
@@ -216,9 +218,18 @@ export async function start(module) {
       const now = performance.now(), at = Math.min(d.flags & 2 ? Math.max(0, d.due - now) : Infinity, d.flags & 4 ? 60 : Infinity, d.flags & 32 ? 200 : Infinity, d.flags & 8 ? 1000 - Date.now() % 1000 + 5 : Infinity, d.open ? 5000 : Infinity)
       if (at < Infinity) timer = setTimeout(step, at)
     }
+    /// Devices elsewhere (link.js). `urls`: iroh's relays; none: no more. True: it is as was asked.
+    async function reach(urls) {
+      d.far ||= link(e, world, id, block, () => step(), up => { d.linked = up ? 'up' : d.far?.on ? 'on' : ''; d.onstep?.() })
+      const ok = await d.far.to(urls)
+      d.linked = d.far.on ? 'on' : ''
+      step()
+      return ok
+    }
     return Object.assign(d, {
       planes: f,
       step,
+      link: reach,
       /// What the helpers made of the job; `h` 0: no picture can hold the key; `rgba` null as well: they failed, and it is done here after all.
       hidden(id, w, h, rgba) { const n = rgba ? rgba.byteLength : 0, p = block('pixels', n || 1); if (n) mem().set(new Uint8Array(rgba), p); d.away = false; e.vd_hidden(world, d.id, id, w, h, p, n); mem().fill(0, p, p + n); step() },
       told(what) { e.vd_watch(world, what); step() },
@@ -256,6 +267,15 @@ export async function start(module) {
       /// What another program asks, laid before the app's door; and its answer, once it is there.
       lay(from, program, bytes) { const b = typeof bytes === 'string' ? enc.encode(bytes) : new Uint8Array(bytes), p = block('file', b.length || 1), [q, m] = give('name', program); mem().set(b, p); const n = e.vd_lay(world, id, from, q, m, p, b.length); mem().fill(0, p, p + b.length); step(); return n },
       reply(n, text = true) { const most = 1 << 20, p = block('reply', most), k = e.vd_reply(world, id, n, p, most); if (!k) return null; const b = new Uint8Array(e.memory.buffer, p, k - 1), out = text ? dec.decode(b) : b.slice().buffer; b.fill(0); return out },
+      /// What the device has on its disk and its keys, if it is another than at the last asking; and that given back (keep.js).
+      keep() {
+        const n = e.vd_keep(world, id, block('keep', 1), 0)
+        if (!n) return null
+        const p = e.blood_alloc(n, 16) >>> 0
+        if (!p) throw Error('out of memory')
+        try { e.vd_keep(world, id, p, n); return new Uint8Array(e.memory.buffer, p, n).slice() } finally { mem().fill(0, p, p + n); e.blood_free(p, n) }
+      },
+      kept(bytes) { const n = bytes.byteLength, p = block('file', n); mem().set(bytes, p); const ok = e.vd_kept(world, id, p, n); mem().fill(0, p, p + n); bytes.fill(0); step(); return !!ok },
       lock() { e.vd_lock(world, id); step() },
       act(node, focus) { e.vd_act(world, id, node, 2); step(); e.vd_act(world, id, node, focus ? 1 : 0); step() },
       /// The screen's name, and what a screen reader is told of it.
@@ -267,7 +287,7 @@ export async function start(module) {
       },
       /// It is taken away: the caller has locked it and let it finish.
       remove() { d.stop(); if (!e.vd_remove(world, id)) throw Error('that device cannot be taken away') },
-      stop() { alive = false; clearTimeout(timer); cancelAnimationFrame(raf); pictures.clear(); c.clearRect(0, 0, canvas.width, canvas.height) },
+      stop() { d.far?.to([]); alive = false; clearTimeout(timer); cancelAnimationFrame(raf); pictures.clear(); c.clearRect(0, 0, canvas.width, canvas.height) },
     })
   }
 }

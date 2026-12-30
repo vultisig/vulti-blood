@@ -203,12 +203,37 @@ pub fn site_name(host: str) -> str {
     std.text.from_utf8_slice(v) ?? ""
 }
 
+/// What the core calls an item (`Item.display_title`): its title, or a name from its fields. This is asked for each row and each page that is drawn, so none of
+/// its secrets is given to the core for it: what a copy leaves on the stack, the styles that are made next carry along until the vault locks. Only a card
+/// without a title is named by its number, and then the stack is written over.
+pub fn title_of(it: vault.entry.Item) -> str {
+    let own = vault.text.trim(it.title)
+    if !own.is_empty() { return own.to_owned() }
+    let t = untitled(it)
+    if it.kind == item.CARD { unlock.cover_stack() }
+    t
+}
+
+@inline(never)
+fn untitled(it: vault.entry.Item) -> str {
+    let few = vault.entry.Item { kind: it.kind.clone(), title: "", fields: std.BTreeMap.new(), folder: "" }
+    let kinds = item.KINDS
+    if item.kind(kinds, it.kind) is .Some(k) {
+        for f in k.fields {
+            if f.secret && !(it.kind == item.CARD && f.key == "number") { continue }
+            if it.fields.get_view(f.key) is .Some(x) { let _ = few.fields.insert(f.key.clone(), vault.text.own(x)) }
+        }
+    }
+    let b = std.bytes.Bytes.with_capacity(mac.wire.room_of_item(few))
+    defer b.zeroize()
+    mac.wire.put_item(mut b, few)
+    app.wipe_item(move few)
+    try { let v = app.call.plain(1024, |mut out| mac.items.vb_mac_item_title(b, mut out))?; std.text.from_utf8_slice(v)? } catch { _ => "" }
+}
+
 /// An item's title and the name of its kind.
 pub fn item_title(it: vault.entry.Item, w: app.words.Words) -> (str, str) {
-    let b = std.bytes.Bytes.with_capacity(mac.wire.room_of_item(it))
-    defer b.zeroize()
-    mac.wire.put_item(mut b, it)
-    let t = try { let v = app.call.plain(1024, |mut out| mac.items.vb_mac_item_title(b, mut out))?; std.text.from_utf8_slice(v)? } catch { _ => "" }
+    let t = title_of(it)
     let kinds = item.KINDS
     let name = if item.kind(kinds, it.kind) is .Some(k) { w.t(k.name) } else { w.t("Item") }
     (if t.is_empty() { name.clone() } else { w.t(t) }, name)

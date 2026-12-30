@@ -130,8 +130,7 @@ fn aside_two(own: str, group: str, to: str) -> Option<str> needs { std.sys.Fs } 
     aside([(group.clone(), shared), (own.clone(), mine)], to)
 }
 
-/// What builds of ours call their folder, and what some had in it.
-const OURS: [str; 3] = ["Vulti Blood", "Vulti Blood Screens", "Vulti Blood Lab"]
+/// What some builds of ours had in their folder. What they call it: `app.build_kind.folders`.
 const UNDER: [str; 3] = ["", "/enclave", "/test"]
 
 /// A build that calls its folder by another name than the one before it finds nothing in its own. An iPhone's folders are this app's alone; on a Mac those beside
@@ -144,7 +143,7 @@ pub fn strays_in(own: str) -> Vec<str> needs { std.sys.Fs } {
 /// Those of our own names under `up` with a vault's slots and no note that it was deleted; but for `own`.
 pub fn strays_beside(up: str, own: str) -> Vec<str> needs { std.sys.Fs } {
     let out: Vec<str> = []
-    for n in OURS { for m in UNDER { if "$up/$n$m" != own && holds("$up/$n$m") { out.push("$n$m") } } }
+    for n in app.build_kind.folders() { for m in UNDER { if "$up/$n$m" != own && holds("$up/$n$m") { out.push("$n$m") } } }
     out
 }
 fn holds(at: str) -> bool needs { std.sys.Fs } {

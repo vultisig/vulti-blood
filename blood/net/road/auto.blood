@@ -63,6 +63,7 @@ pub fn Road.auto(r: Road, host: bool, guest: bool, round: u64, hurry: bool, dial
             for o in old { if o.id == d.0 { n.busy = o.busy; n.state = o.state; n.race = o.race } }
             s.auto.dials.push(n)
         }
+        if s.auto.changed || hurry || s.auto.dials.any({ d => !d.busy && !old.any({ o => o.id == d.id && o.address == d.address }) }) { s.rouse() }
         // One that is left out now has a session, or is no device any more.
         for o in mut old { std.text.zeroize(mut o.address) }
     })
@@ -92,6 +93,7 @@ pub fn Road.done(r: Road, sid: str, again: Option<u64>) {
             x.said = if again is .Some(_) { 2 } else { 1 }
             x.again = std.num.min(again ?? 0, 86_400) * 1000
         }
+        s.rouse()
     })
 }
 
@@ -148,7 +150,7 @@ fn sync(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
 /// Connections others made.
 fn take_in(mut s: State, now: u64, shows: bool) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
     let came = Vec.new_linear<road.pipe.Pipe>()
-    for c in std.mem.replace(mut s.sync_calls, []) { if s.auto.host { came.push_linear(c.pipe(s.net)) } else { c.end(s.net) } }
+    for c in std.mem.replace(mut s.sync_calls, []) { if s.auto.host { came.push_linear(c.pipe(s.net, s.wakes())) } else { c.end(s.net) } }
     for l in s.sync_tcp {
         for _ in 0..MOST_SYNC {
             match move try std.sys.Net.accept_nonblocking(l) {
@@ -258,7 +260,8 @@ fn reach(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Cloc
     }
     let hurry = s.auto.hurry && now >= s.auto.hurried + HURRY
     if now >= s.auto.next_round || hurry {
-        if hurry { s.auto.hurried = now }
+        // By its own clock, whether anything is dialled or not: a dial that ends after its 10 s then stays "no answer" until the next beat.
+        if hurry { s.auto.hurried = if now < s.auto.hurried + 2 * HURRY { s.auto.hurried + HURRY } else { now } }
         if now >= s.auto.next_round { s.auto.next_round = now + ROUND }
         for i in 0..s.auto.dials.len() {
             if s.auto.dials[i].busy || s.auto.dials[i].address.is_empty() { continue }
@@ -267,11 +270,11 @@ fn reach(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Cloc
             let ways: u8 = 0
             if s.o.tailcat && parts.tailcat is .Some(a) {
                 ways = ways + 1
-                s.knocks.push_linear(Knock { pipe: road.pipe.Pipe.over_tailcat(road.way.Way.call_within(s.net, a, SYNC_PORT, SYNC_DIAL)), instance: [], id, since: now, far: false })
+                s.knocks.push_linear(Knock { pipe: road.pipe.Pipe.over_tailcat(road.way.Way.call_within(s.net, a, SYNC_PORT, SYNC_DIAL, s.wakes())), instance: [], id, since: now, far: false })
             }
             if s.far.node != 0 && parts.iroh is .Some(a) {
                 ways = ways + 1
-                s.knocks.push_linear(Knock { pipe: road.pipe.Pipe.over_tailcat(road.way.Way.far(s.net, s.far.b, s.far.node, a, road.second.SYNC, SYNC_DIAL)), instance: [], id, since: now, far: true })
+                s.knocks.push_linear(Knock { pipe: road.pipe.Pipe.over_tailcat(road.way.Way.far(s.net, s.far.b, s.far.node, a, road.second.SYNC, SYNC_DIAL, s.wakes())), instance: [], id, since: now, far: true })
             }
             if move parts.tailcat is .Some(a) { std.text.zeroize(mut a) }
             if move parts.iroh is .Some(a) { std.text.zeroize(mut a) }
@@ -371,7 +374,7 @@ fn stop_auto(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.
 fn accept_sync(net: libtailcat.Net, listener: u64, all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, road.second.Second } {
     while true {
         let conn = net.accept(listener, 0) catch { _ => return }
-        let late = all.with_mutex({ mut s => if s.closing { true } else { s.sync_calls.push(Call { far: 0, conn }); false } })
+        let late = all.with_mutex({ mut s => if s.closing { true } else { s.sync_calls.push(Call { far: 0, conn }); s.rouse(); false } })
         if late { net.end(conn); return }
     }
 }

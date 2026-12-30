@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<!-- Nothing but this folder's own files is ever asked for. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
+<title>Vulti Blood (wasm)</title>
+<meta name="claude:search" content="A password manager that runs whole in the browser, built to WebAssembly: an experiment for test vaults only. A person makes a vault, adds logins, codes, notes, cards and files, searches, locks and unlocks it, and saves a backup. The vault stays in that one browser. It looks like a desktop app window that fills the page, with a red shield; other names: vault, password app, authenticator.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="demo.css?v=7a10f406">
+<script type="module" src="demo.js?v=7a10f406"></script>
+</head>
+<body data-mode="app" data-linking="no">
+<header>
+  <h1>Vulti Blood <small>wasm</small></h1>
+  <p id="plain"><b>An experiment, for test vaults only: do not put real passwords here.</b> <span id="kept" role="status"></span></p>
+  <label><span>Language of the app </span><select id="tongue"><option value="en">English</option><option value="de" lang="de">Deutsch</option><option value="es" lang="es">Español</option><option value="fr" lang="fr">Français</option><option value="it" lang="it">Italiano</option><option value="ja" lang="ja">日本語</option><option value="ko" lang="ko">한국어</option><option value="nl" lang="nl">Nederlands</option><option value="pl" lang="pl">Polski</option><option value="pt-BR" lang="pt-BR">Português (Brasil)</option><option value="zh-Hans" lang="zh-Hans">简体中文</option></select></label>
+  <button id="phones" type="button" class="quiet" aria-expanded="false">Show a phone</button>
+  <button id="morephone" type="button" hidden>Add a phone</button>
+  <button id="restart" type="button">Delete everything…</button>
+</header>
+<p id="news" class="heard" role="status"></p>
+<main>
+  <section id="guide" aria-label="Guide" hidden>
+    <div id="where"><span id="count"></span><ol id="dots"></ol></div>
+    <div id="step"><h2 id="title"></h2><p id="say"></p></div>
+    <div id="acts"><button id="show" type="button">Show me</button><button id="skip" type="button" class="quiet">Hide guide</button></div>
+  </section>
+  <nav id="tabs" aria-label="Device">
+    <button type="button" data-to="laptop">App</button><button type="button" data-to="phone">Phone</button><button type="button" data-to="phone2" hidden>Phone 2</button><button type="button" data-to="watch">Watch</button>
+  </nav>
+  <section id="stage" aria-label="Devices">
+    <p id="loading" role="status">Loading the app…</p>
+    <figure id="laptop" aria-label="Laptop" class="device" hidden><div class="lid"><div class="screen"><canvas></canvas><i class="lights" aria-hidden="true"></i></div></div><div class="base" aria-hidden="true"></div><div class="under"></div><figcaption>Laptop</figcaption></figure>
+    <figure id="phone" aria-label="Phone" class="device" hidden><div class="shell"><div class="screen"><canvas></canvas></div></div><div class="under"></div><figcaption>Phone</figcaption></figure>
+    <figure id="phone2" aria-label="Phone 2" class="device" hidden><div class="shell"><div class="screen"><canvas></canvas></div></div><div class="under"></div><figcaption>Phone 2</figcaption></figure>
+    <button id="ghost" type="button" tabindex="-1" aria-hidden="true" hidden><b>+</b>Phone 2: add</button>
+    <div id="side">
+    <figure id="watch" aria-label="Watch, a sketch" class="device" hidden><div class="strap" aria-hidden="true"></div><div class="case"><div class="screen"><canvas></canvas></div></div><div class="strap" aria-hidden="true"></div><div class="under"></div><figcaption>Watch <em>a sketch</em></figcaption></figure>
+    <button id="more" type="button" class="quiet" tabindex="-1" aria-hidden="true" hidden>Add a phone</button>
+    </div>
+  </section>
+  <figure id="help" aria-label="Vulti Help" class="device" hidden><div class="lid"><div class="screen"><canvas></canvas></div></div><div class="under"><button id="helpclose" type="button" class="quiet">Close help</button></div></figure>
+  <figure id="fill" aria-label="AutoFill" class="device" hidden><div class="screen"><canvas></canvas></div><div class="under"></div></figure>
+  <details id="around">
+    <summary>What a computer does around the app</summary>
+    <p>Stand-ins: a page has no system of its own that could tell the app these things. <label>On <select aria-label="Which device"></select></label></p>
+    <ul></ul>
+  </details>
+  <details id="programs">
+    <summary>Other programs on the laptop</summary>
+    <p>A website with the browser's extension, AutoFill, an AI agent and ssh. The websites and programs are this page's own; the answers are the app's.</p>
+    <nav aria-label="Program"></nav>
+    <div class="pane"></div>
+  </details>
+  <section id="linking" aria-labelledby="linkname">
+    <h2 id="linkname"><label><input id="link" type="checkbox" disabled> Link devices (on trial)</label></h2>
+    <p id="linked" role="status">Not on claude.ai: it stops a page from reaching other hosts. It works in the build for a host of our own.</p>
+    <p>Pairs this app with a real device elsewhere, and syncs with it, by relays alone. While it is on, the page reaches four hosts of iroh's and no other: <code>use1-1</code>, <code>usw1-1</code>, <code>euc1-1</code> and <code>aps1-1.relay.n0.iroh.link</code>. They see your network address, who talks with whom and how much, not what is said. The page must stay open. Once it is loaded again it has a new address, and the others reach it only after its next code. The released apps for Android, Windows and Linux can show it a code, but cannot scan its own. Turning it on or off loads the page again, and that locks the vault.</p>
+  </section>
+  <section id="shelf" aria-labelledby="shelfname" hidden>
+    <h2 id="shelfname">Saved by the app</h2>
+    <p>Files the app saved. Download each one you want to keep: they are gone from here when the page is loaded again.</p>
+    <ul></ul>
+  </section>
+</main>
+<dialog id="sure" aria-labelledby="suretitle">
+  <h2 id="suretitle">Delete everything here?</h2>
+  <p>The vaults, their files and this browser's keys are deleted from this browser. Without a backup and its key they cannot be had back.</p>
+  <p class="acts"><button id="surely" type="button">Delete everything</button> <button id="surenot" type="button" class="quiet">Cancel</button></p>
+</dialog>
+<footer>
+  <details id="cannot">
+    <summary>What this is, and what a browser cannot do</summary>
+    <p>The Vulti Mac app's own screens and its own core, built to WebAssembly. No cryptographer has reviewed it. Nothing is claimed here about constant time or about wiping memory: a browser does as it likes with both.</p>
+    <ul>
+      <li><b>Where the vault is.</b> In this browser alone. A browser does not protect this device's keys as a phone or a computer does: anyone who can use this browser, or copy its profile, has them. For test vaults only. There is no Secure Enclave and no Touch ID; the fingerprint check always says yes.</li>
+      <li><b>It can be lost.</b> Clearing the browser's data deletes the vault, and a browser may clear it by itself. To keep a vault, save a backup and its keys.</li>
+      <li><b>Other devices.</b> There is no Bluetooth, and no sync with a real phone or the released app unless linking, below the app, is there and on. "Show a phone" gives you a phone, and one more, inside this page. They are the same app and talk only here.</li>
+      <li><b>One device alone</b> works with <b>One device and two keys</b>: save both keys, for you need one each time you unlock.</li>
+      <li><b>Camera.</b> A code is read from a picture you choose, or off the other device on this page.</li>
+      <li><b>Breached passwords</b> are looked up in a list of 20 well-known ones, not on the internet. Text in a photo of a card or passport is not read.</li>
+      <li><b>Not here:</b> AutoFill, the browser extension, the SSH agent, AI agents, the menu bar, Quick Look, automatic updates. Settings shows some of them; they have nothing to work with.</li>
+      <li><b>Linking real devices, installing it, opening it without a network</b> do not work on claude.ai, which stops a page from reaching other hosts and from holding its files.</li>
+      <li><b>One tab at a time.</b> Files over 64 MB are refused.</li>
+    </ul>
+  </details>
+  <p id="wayout">By keyboard: Escape, then Tab, leaves the app for the page. In the app, Escape also goes back or closes.</p>
+  <p id="build">Build 7a10f406, app 56cac62ea, 2026-12-30 15:26 UTC</p>
+</footer>
+</body>
+</html>

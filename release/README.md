@@ -27,6 +27,9 @@ for distribution, notarizes, uploads or publishes: those steps are the owner's, 
   `in_release/by_words.blood` calls no driver, so the compiler leaves the driver out (walks, the window over a test
   folder with its key in a file, the tests' network names); `in_release/build_kind.blood` hears no test variable.
   A platform adds its own `in_release/` beside its workspace script.
+- **the switches of Blood's runtime and toolkit** (`BLOOD_RT_*`, `BLOOD_PROFILE_*`, most of `BLOOD_UI_*`): `blood/ui_app/in_release/no_switches.c`, in the
+  app and its helpers, takes them out of the environment before the runtime looks. Their names stay in the program, so `switches.py` runs what was
+  built and wants 0 bytes of a profile; `--must-write` on a test build is the check of that check.
 - **every packaging script**, through `lib.sh`: version from `version`; names from the environment; the commit's
   time on every file.
 
@@ -60,7 +63,7 @@ is in `reports/production/release.md`, with what is not reproducible and why.
 ## Windows
 
 `build.sh windows-x64` and `windows-arm64` (`windows.sh`) make `<name>-<version>.<build>-windows-<arch>-setup.exe`: the NSIS installer for one
-account, UNSIGNED, with the app, its two helpers, the font, the words and the licence. On Linux, with the tools of
+account, and the same files as `….msi` (`windows/pkg/msi.py`, by `wixl`, also for one account), both UNSIGNED, with the app, its two helpers, the font, the words and the licence. On Linux, with the tools of
 `windows/pkg/toolchain/get.sh` (each download in `pins`), `makensis`, and `blood` on the path with `BLOOD_SRC` and `BLOOD_STD_STORE`.
 
 - **Version**: `VERSION.BUILD` (26.46.46) in the installer, in Windows' list of programs and in the program's version resource (26.46.46.0); the
@@ -71,8 +74,8 @@ account, UNSIGNED, with the app, its two helpers, the font, the words and the li
   `-DVB_RELEASE` for the C (`cc.sh`; no `VULTI_TEST_CAMERA`); `--release` for the app and the helpers; no copy of the experiment's browser extension.
 - **The check** opens the installer (solid LZMA) and names each file in it. It is red on purpose on what is not done yet: the network identity in a
   plain file (`org.vulti.blood.test`), the experiment's Firefox add-on id in the core, and the helpers' "(Blood experiment)".
-- **Not here**: an MSI (the released app ships one; `wixl` makes one for x64 from the staged folder, not for arm64, and not the same bytes twice);
-  signing. Nothing was run on a Windows: the workflow `windows` runs the test build's programs there.
+- **Beside each other**: the EXE and the MSI use one folder, so each refuses where the other has put the app on.
+- **Not here**: signing. Nothing was run on a Windows: the workflow `windows` runs the test build's programs there.
 
 ## Rehearsal
 

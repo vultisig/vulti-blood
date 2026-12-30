@@ -26,6 +26,8 @@ pub service Link {
     /// relay). `round`: another number after a lock or an unlock: it is found under a new name from then on. `hurry`: a
     /// person waits: dial at once.
     fn auto(host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]);
+    /// The addresses of this vault's devices, all of them, each round: strangers do not keep them out (iroh).
+    fn known(_addresses: [str]) {}
     /// A connection of automatic sync that is there, once: the name to call it by (as a `sid`), whether this side is
     /// the host, and which device was dialled, 0 for one that was found.
     fn met() -> Option<(str, bool, u8)>;
@@ -86,6 +88,7 @@ pub layer Real(way: road.Road, held: app.net_identity.Held, store: ui_shell.keyc
     fn way(sid: str) -> str { way.way(sid) }
     // Port 47824 (Road.auto).
     fn auto(host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]) { way.auto(host, guest, round, hurry, dial) }
+    fn known(addresses: [str]) { way.known(addresses) }
     fn met() -> Option<(str, bool, u8)> { way.met() }
     fn done(sid: str, again: Option<u64>) { way.done(sid, again) }
     fn tried(id: u8) -> str { way.tried(id) }
@@ -118,6 +121,7 @@ pub layer Either(way: Option<road.Road>, held: app.net_identity.Held, store: ui_
     fn not_found(sid: str) -> bool { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.not_found(sid) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.not_found(sid) } } }
     fn way(sid: str) -> str { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.way(sid) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.way(sid) } } }
     fn auto(host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.auto(host, guest, round, hurry, dial) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.auto(host, guest, round, hurry, dial) } } }
+    fn known(addresses: [str]) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.known(addresses) } } }
     fn met() -> Option<(str, bool, u8)> { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.met() } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.met() } } }
     fn done(sid: str, again: Option<u64>) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.done(sid, again) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.done(sid, again) } } }
     fn tried(id: u8) -> str { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.tried(id) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.tried(id) } } }

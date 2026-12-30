@@ -147,6 +147,7 @@ export BLOOD_NET=/path/to/blood-0.0.23/blood        # the network packages' comp
 export BLOOD_SRC=/path/to/clone/of/anomalyco/blood  # holds 0d07ddcf, f3fc22cb and fe71aaef (feat/formal-verify)
 export VULTI_RUST=/path/to/clone/of/vultisig/vulti  # holds 3f6bfc16; regeneration only
 python3 -B verification/check-evidence.py
+python3 -B verification/stagers.py                  # every proof's stager against this tree; no prover; seconds
 ./verification/cic/run.sh --replay > replay.log
 python3 -B verification/check-evidence.py --replay-log replay.log
 ./verification/cic/run.sh > rebuild.log

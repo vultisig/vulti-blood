@@ -14,6 +14,9 @@ cc=$(command -v "$VB_PIN_CLANG") || vb_die "no $VB_PIN_CLANG (release/pins)"
 case $("$cc" --version | head -1) in *" $VB_PIN_CLANG_VERSION "*) ;; *) vb_die "$cc is not $VB_PIN_CLANG_VERSION (release/pins)" ;; esac
 printf '#!/bin/sh\nexec %s -I"%s" -Wno-unused-command-line-argument -L"%s" "$@"\n' "$cc" "$w/wgpu/include" "$w/wgpu/lib" > "$w/cc"; chmod +x "$w/cc"
 BLOOD_CC=$w/cc sh "$vb_root/linux/ui_shell/build.sh" "$w/app"
+# None of them hears the runtime's switches. The app ends by itself when it is told words it does not know, the helpers when nobody speaks to them.
+python3 "$here/switches.py" "$w/app/vulti-blood" no such words
+for h in vulti-mcp vulti-native-host; do python3 "$here/switches.py" "$w/app/helpers/$h"; done
 # The toolkit builds a program without a window when a header is missing, and says nothing: stop here, not at the package.
 sh "$vb_root/linux/pkg/window.sh" "$w/app/vulti-blood"
 # The words: the translators' tables of the released app, at the pinned commit.
@@ -23,4 +26,6 @@ mkdir "$w/res/words"; cp "$w/words/i18n/words/en.json" "$w/res/words/"
 python3 -B "$vb_root/blood/i18n/pack.py" "$w/words/i18n/words" "$w/res/words.pack"
 "$(vb_python)" -B "$vb_root/linux/ui_shell/symbols.py" "$vb_root/android/ui_shell/res/drawable" "$w/res/symbols.otf"
 printf '%s (%s)\n' "$VB_VERSION" "$VB_BUILD" > "$w/res/version"
+# The browser extension under the app's own name and host; linux/pkg/build.sh stops without it.
+python3 -B "$vb_root/mac/ui-shell/extension/own.py" make "$w/res/extension"
 PATH=$(dirname "$(vb_python)"):$PATH ARCH=$arch sh "$vb_root/linux/pkg/build.sh" "$w/app/vulti-blood" "$w/app/helpers" "$w/res" "$w/wgpu/lib/libwgpu_native.so" "$out" > "$w/pkg.log" 2>&1 || { tail -20 "$w/pkg.log" >&2; exit 1; }

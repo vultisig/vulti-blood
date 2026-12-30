@@ -15,7 +15,7 @@ const QUICK: u64 = 10_000
 pub enum Found { Missing, Unavailable, There { bytes: Vec<u8> } }
 
 /// `app`: the attribute that keeps this app's items apart from the released app's.
-pub linear struct Ring { priv bus: dbus.bus.Bus, priv session: str, priv app: str, priv under: bool, priv key: [u8; 16], priv person: u64 }
+pub linear struct Ring { priv bus: dbus.bus.Bus, priv session: str, priv app: str, priv under: bool, priv key: [u8; 16], priv person: u64, priv quiet: bool = false }
 
 pub fn open(at: linux_shell.ask.Buses, app: str) -> Option<Ring> needs { std.os.Libc, std.sys.Net, std.sys.Clock, std.sys.Random } {
     let b = linux_shell.ask.bus(at, .Session)?
@@ -43,8 +43,8 @@ pub fn Ring.close(move r: Ring) needs { std.os.Libc } {
     bus.close()
 }
 
-/// Waits no longer than `ms` for a person who has to open the keyring: for one who has no window yet.
-pub fn Ring.patience(mut r: Ring, ms: u64) { r.person = ms }
+/// From here on nobody is asked: what a locked keyring has cannot be read.
+pub fn Ring.quietly(mut r: Ring) { r.quiet = true }
 
 fn Ring.about(r: Ring, name: str) -> dbus.wire.Value { dbus.wire.words([("app", r.app.clone()), ("name", name.clone()), ("xdg:schema", "org.vulti.Desktop")]) }
 /// For a search the two of its own alone: a GNOME keyring that is locked finds NOTHING when it is asked for `xdg:schema` too, though the item is there
@@ -54,6 +54,7 @@ fn Ring.wanted(r: Ring, name: str) -> dbus.wire.Value { dbus.wire.words([("app",
 /// Waits for what the keyring asks of the person, if it asks anything. False: they closed it.
 fn Ring.prompted(mut r: Ring, prompt: str) -> bool needs { std.os.Libc, std.sys.Net, std.sys.Clock } fails { dbus.bus.Fault } {
     if prompt.is_empty() || prompt == "/" { return true }
+    if r.quiet { return false }
     r.bus.listen("type='signal',interface='org.freedesktop.Secret.Prompt',member='Completed',path='$prompt'")?
     let _ = r.bus.call(linux_shell.ask.to(NAME, prompt, "org.freedesktop.Secret.Prompt.Prompt", [dbus.wire.text("")]), QUICK)?
     let until = std.sys.Clock.now() + r.person * 1_000_000

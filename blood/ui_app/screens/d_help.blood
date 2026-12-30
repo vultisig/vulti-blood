@@ -102,8 +102,9 @@ pub fn Playback.running(p: Playback) -> bool { p.panel < p.count && p.elapsed < 
 
 pub fn Playback.advance(mut p: Playback, now: u64) {
     if !p.running() { return }
-    if p.last != 0 && now > p.last && now - p.last < 150000000 {
-        p.elapsed = std.num.min(STEP_NS, p.elapsed + now - p.last)
+    let took = app.frame_time(p.last, now)
+    if took > 0 {
+        p.elapsed = std.num.min(STEP_NS, p.elapsed + took)
         if p.elapsed == STEP_NS && !p.single && p.panel + 1 < p.count {
             p.panel += 1
             p.elapsed = 0
@@ -119,6 +120,9 @@ fn Help.show_topic(mut h: Help, t: Topic, w: app.words.Words) {
 
 fn done_key(t: Topic) -> str { "help.done.${t.name()}" }
 fn seen_key(t: Topic) -> str { "help.seen.${t.name()}" }
+
+/// Once at each start, with a vault here or none (`BrowserService.start`).
+pub fn at_start(mut s: app.App) needs { app.host.Host } { read_help(mut s) }
 
 fn read_help(mut s: app.App) needs { app.host.Host } {
     if s.system.help.known { return }

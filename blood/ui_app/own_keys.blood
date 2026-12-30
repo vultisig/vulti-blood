@@ -10,6 +10,8 @@ pub struct OwnKeys {
     wait: bool = false
     /// When a keychain that did not answer is asked again. 0: it is being asked, or nothing is to be.
     again_at: u64 = 0
+    /// How much was on `todo` when it did not answer: more by now is something that the person did.
+    waiting: u64 = 0
     /// What is wrong, in English. "": nothing.
     trouble: str = ""
     /// They are gone, and a new one may be made.
@@ -81,7 +83,7 @@ fn App.keys_found(mut s: App, make: bool, found: app.device.Loaded, known: Known
     if stop != .No { s.own.stop = stop.clone(); s.own.trouble = ""; s.own.lost = false; s.sheet = .None; s.version_up(); return }
     let anew = s.own.stop != .No
     match found {
-        .Unavailable { .. } => if anew { s.own.trouble = ANEW_REFUSED.clone() } else if make { s.own.trouble = KEY_UNWRITTEN.clone() } else if s.own.wait { s.own.again_at = s.now + 2; return }
+        .Unavailable { .. } => if anew { s.own.trouble = ANEW_REFUSED.clone() } else if make { s.own.trouble = KEY_UNWRITTEN.clone() } else if s.own.wait { s.own.again_at = s.now + 2; s.own.waiting = s.todo.len(); return }
         .Lost { .. } => { s.own.lost = true; s.own.trouble = KEY_LOST.clone() }
         .Ready => {
             s.own.lost = false
@@ -128,7 +130,7 @@ const LOST_ALL: str = "Vulti was updated, and what it kept is not here"
 const LOST_ALL_SAID: str = "Neither its files nor its keys are where this version looks for them. Nothing was changed. If you had a vault on this device, put the version before back: it may still open it."
 const ANEW: str = "Start anew on this device"
 const ANEW_SAID: str = "This device then has no vault until you add one. The files of the old one stay on it, and Vulti doesn't read them again."
-const ANEW_REFUSED: str = "The old files could not be moved out of the way. Nothing was changed."
+const ANEW_REFUSED: str = "The old files could not all be moved out of the way. None was deleted. Try again."
 
 /// The only page there is, while a vault is here that nothing opens.
 fn draw_stopped(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {

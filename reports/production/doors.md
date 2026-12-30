@@ -16,6 +16,13 @@ Linux walk program (0.0.23, `--symbols`), and the two Linux helpers. No app for 
 | The network's identity in a plain file | `core/net_identity.blood:53-67` | `org.vulti.blood.test` | with the driver, and the iPhone's before `enclave.py`; the real apps have a store each, below |
 | Test Bonjour service | `core/way_out.blood:10` | `_vbuitest._tcp` | with the driver alone |
 
+## In Blood's toolkit and runtime
+
+| What | Where | Mark | Reached |
+|---|---|---|---|
+| `--headless-render FILE`: the window is drawn without being shown and saved as a PNG, past the protection against screenshots; `--headless-daemon`, `--frames N` with it | `pkg/ui/linux/shell_linux.c`, `mac/shell_mac.m`, `win/shell_win.c` | the words (UTF-16 on Windows) | a release build: **no**, by reading: `in_release/by_words.blood` ends the program when words are said to it, and Linux lets one through, `--remind` or an `otpauth:` link. A test build: `window FOLDER --headless-render FILE`, not tried. To be compiled out of the toolkit's release build |
+| The runtime's and the toolkit's environment variables | `reports/secure/environment.md` | their names, once they are compiled out | test builds: yes. Release builds: taken away before the runtime looks (`blood/ui_app/in_release/no_switches.c`) |
+
 ## By platform
 
 **Mac.** The driver is a second program (`app.sh --driver`); one for people has neither `walk FOLDER` nor `vulti_app_driver`.

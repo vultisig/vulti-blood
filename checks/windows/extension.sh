@@ -7,7 +7,9 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 src="$tmp/input assets"
 mkdir "$src"
-printf '%s\n' '{"manifest_version":3,"name":"Test"}' >"$src/manifest.json"
+# Of the version that blood/ext/browser has: own.py takes another one's files from there.
+v=$(sed -n 's/^ *"version": "\(.*\)",$/\1/p' "$here/../../blood/ext/browser/manifest.json")
+printf '{"manifest_version":3,"name":"Test","version":"%s"}\n' "$v" >"$src/manifest.json"
 printf '%s\n' 'const NATIVE_HOST = "com.vulti.host";' >"$src/background.js"
 sh "$stage" "$src" "$tmp/output assets"
 test -s "$tmp/output assets/manifest.json"

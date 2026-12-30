@@ -16,7 +16,7 @@ if sys.argv[1:2] == ['--since']:
     import subprocess
     rev = sys.argv[2]; del sys.argv[1:3]
     names = subprocess.check_output(['git', '-C', str(top), 'diff', '--name-only', rev, '--', 'blood', 'mac', 'android', 'apple', 'ios'], text=True).split()
-    pins = [f for pat in ('*.sha256', '*.json') for f in (here/'cic').rglob(pat)]
+    pins = [f for pat in ('*.sha256', '*.json') for d in ('cic', 'reference') for f in (here/d).rglob(pat)]
     for name in names:
         new_file = top/name
         old = subprocess.run(['git', '-C', str(top), 'show', f'{rev}:{name}'], capture_output=True)
@@ -27,6 +27,8 @@ if sys.argv[1:2] == ['--since']:
             if a in text:
                 f.write_text(text.replace(a, b)); print('bundle pin', f.relative_to(top), '<-', name)
 for new in sys.argv[1:]:
+    if new.startswith('-') or not (top/new).is_file():
+        sys.exit(f'{new}: not a file from the repository\'s root. Usage: pin-inputs.py [--since <commit>] [new file ...]')
     manifest.setdefault(new if new.startswith('verification/') else 'checkout/' + new, '')
 def file_of(p):
     if p.startswith('verification/'): return top / p

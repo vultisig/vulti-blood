@@ -1,7 +1,8 @@
 #!/bin/sh
-# Builds the fuzzer of the app's own readers: checks/fuzz/app/build.sh -> target/fuzz/app. After ../build.sh, whose copy of the core it takes.
+# Builds the fuzzer of the app's own readers: checks/fuzz/app/build.sh [--asan] -> target/fuzz/app or app-asan. After ../build.sh, whose copy of the core it takes.
 set -eu
-here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../../.." && pwd); out=${FZ_OUT:-$root/target/fuzz}
+here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../../.." && pwd); out=${FZ_OUT:-$root/target/fuzz}; name=app san=
+[ "${1:-}" != --asan ] || { name=app-asan; san=address,; }
 export PATH="$PATH:$HOME/.blood/bin" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_CC="$here/../fzclang" BLOOD_CACHE_DIR=${BLOOD_CACHE_DIR:-$HOME/.cache/vb-fuzz-app}
 ui=$root/blood/ui_app p=$out/app-stage/vulti_mac; rm -rf "${out:?}/app-stage"; mkdir -p "$out/app-stage"
 cp -r "$root/target/fuzz/core-lib/src/vulti_mac" "$p"; rm -rf "$p/.blood"; mkdir "$p/app"
@@ -27,8 +28,16 @@ cp "$here/wrist.blood" "$p/app/"; for f in wrist helper; do cp "$root/blood/watc
 { echo "namespace app.pieces"; awk '/^pub fn whole\(move o/ { on = 1 } /^fn digits_of\(/ { on = 0 } on' "$ui/core/pieces.blood"; } > "$p/app/pieces.blood"
 { echo "namespace app.beside"; echo -n "pub "; grep '^fn number(m: app.link.In, k: str)' "$ui/core/beside.blood"; } > "$p/app/beside.blood"
 awk '/^\/\/ -+ the parts that wait/ { exit } { print }' "$ui/core/cosigners.blood" > "$p/app/cosigners.blood"
+# What a released device sends of files and addresses, and the lists beside the vault.
+cp "$here/given.blood" "$p/app/"
+{ echo; part core/device.blood "pub struct Kept"; } >> "$p/app/stand-ins.blood"
+A=core/auto.blood; { echo "namespace app.parts"; grep '^const BLOB_MOST' "$ui/$A"; part $A "pub struct Coming"; part $A "pub struct Pieces" | sed 's/{ asked/{ pub asked/; s/ awaited/ pub awaited/'; for f in new settled left came; do part $A "pub fn Pieces.$f("; done; } > "$p/app/parts.blood"
+D=core/addresses.blood; { sed -n '/^namespace/,/^\/\/ -* where they lie/p' "$ui/$D"; part $D "pub fn of_vault("; part $D "fn into_vault("; } | sed '/^pub fn say_own(/d; /^pub fn Book.say_all(/,/^}/d' > "$p/app/addresses.blood"
+H=core/ssh.blood; { echo "namespace app.sshlist"; part $H "pub struct Listed"; for f in "pub fn encode(" "pub fn decode(" "fn all_of(" "fn un64("; do part $H "$f"; done; } > "$p/app/sshlist.blood"
+F=core/fill.blood; { echo "namespace app.listed"; sed -n '/^@derive/,$p' "$root/blood/ui_shell/listed.blood" | awk '/^pub service/ { exit } { print }'; echo "pub enum Job { List { passkeys: Vec<Passkey>, logins: Vec<Code> } }"; for f in "fn list_put(" "pub fn list_text(" "fn list_raw(" "pub fn listed_before("; do part $F "$f"; done; } | sed 's/ui_shell\.\(listed\|jobs\)\.//g' > "$p/app/listed.blood"
+N=core/inbox.blood; { echo "namespace app.saves"; for f in "pub fn is_hash(" "pub fn hashes_in(" "fn texts_of("; do part $N "$f"; done; for f in "fn as_json(" "fn as_text("; do echo -n "pub "; part core/released.blood "$f" | sed 's/app\.inbox\.//g'; done; } > "$p/app/saves.blood"
 [ -z "${FZ_EDIT:-}" ] || { cp "$p/$FZ_FILE" "$out/before"; sed -i "$FZ_EDIT" "$p/$FZ_FILE"; ! cmp -s "$out/before" "$p/$FZ_FILE" || { echo "the edit changed nothing"; exit 1; }; }
 sed -i 's/symbols: \[/symbols: ["fz_*", /' "$p/package.blood"
-(cd "$p" && blood build vulti_mac --release --emit staticlib -o "$out/app.a") > "$out/app.log" 2>&1 || { head -80 "$out/app.log"; exit 1; }
-clang -O2 -g -DAPP -fsanitize=fuzzer "$here/../net/net.c" "$out/app.a" -o "$out/app" -lm -lpthread -ldl
-echo "built $out/app"
+(cd "$p" && blood build vulti_mac --release --emit staticlib ${san:+--asan} -o "$out/$name.a") > "$out/$name.log" 2>&1 || { head -80 "$out/$name.log"; exit 1; }
+clang -O2 -g -DAPP -fsanitize=${san}fuzzer "$here/../net/net.c" "$out/$name.a" -o "$out/$name" -lm -lpthread -ldl
+echo "built $out/$name"

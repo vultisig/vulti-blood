@@ -257,6 +257,77 @@ names in the simulator, and that 4bccc3d4's `test-update.py` and `check-package.
 set. A trial on a real phone needs an app id `org.vulti.blood.screens` with its extensions and group and a
 profile in the owner's team: the owner's yes; until then device test builds are simulator only.
 
+**24. Release builds and the toolkit's test switches (2026-12-30).** For a release build only: a release build passes `-DUI_RELEASE` to the toolkit's hosts (toolkit `vulti/ui-0.0.27` from 263af0cc; wired on
+`vulti-wip/release-all` 3dbfcd13; it compiles the test switches and the hosts' test command line out):
+in the iPhone's Xcode build add `-DUI_RELEASE` beside `-DVB_RELEASE`, then `strings` of the built app must hold none
+of `BLOOD_UI_FRAMES`, `BLOOD_UI_TEST_PASTEBOARD`, `--headless-render`. After the pins move.
+
+**25. The owner's answers (2026-12-30, decision 84).** (a) You may register `org.vulti.blood.screens` with its
+extensions and app group in the owner's team and make a development profile: iPhone TEST builds use it from
+`vulti-wip/names-on-main` on; they never meet the installed app's data. The hold on replacing `org.vulti.blood`
+itself stands until "names ready". (b) The build number is 4421 (26.46), never lower than what is installed.
+(c) The watch: the owner says "32bit". Read the exact model and architecture off the paired watch
+(`xcrun devicectl list devices`, the watch's row; `arm64_32` or `armv7k`, watchOS version) and write it into your
+report; you may register `org.vulti.blood.watch` (derived from `org.vulti.blood`, decision 82) for development.
+No upload. The watch build itself waits for the targets session's arm64_32 compiler word; say the model first.
+
+**26. What is installed, read off the device (2026-12-30; this is what "names ready" waits for).**
+Read-only, before anything else of yours that installs: write into `reports/handoff/ios/installed-names.md`,
+for the installed `org.vulti.blood` 26.45: bundle id (app and each extension), CFBundleVersion / versionCode as
+the system reads it, app groups, keychain access groups, the data folder's path (names only, no content, no key
+material); for the iPhone app as installed (`xcrun devicectl device info apps`, the
+entitlements of the 4420 build you have). I compare them with `release/installed` on `vulti-wip/names-on-main`; when all match I write
+"names ready" here and the hold ends. Build number is now 4421 (decision 84).
+
+**27. The names are on main (2026-12-30): 305a2356 or later.** Not "names ready" yet: that waits for your entry 26
+(the installed names read off the phone). Entry 23's work now runs from main, not from the branch: the
+simulator build with trial names, the plists and entitlements following the workspace, `test-update.py` and
+`check-package.py` with the switch set. 305a2356 mends the iPhone build that had been broken since the vault
+upgrade landed; yours is the first build of it on a Mac: say at once if it does not build. Build number 4421.
+
+**28. Old and new together, on real devices (2026-12-30; from the upgrade session, after everything above).**
+`reports/upgrade/for-devices.md` on main has the steps: U4 (as U1 and U2, simulator first), U6 (a watch that helps a vault on a released phone, both ways), U7 (the move
+into the app group).
+Test vaults only; a scratch copy of the released app under its own id, never the released app itself; nothing over
+`org.vulti.blood` (the hold stands); the section "Taking over the real ids" is NOT for now. Linux showed: a 4420
+vault opens in place 24 of 24, across and back 27 of 27 for 26.6 to 26.9; none of it was run on a device. One
+report per entry.
+
+**29. The 32-bit watch target, three sittings (2026-12-30; after 25, which reads the watch's model).**
+`reports/fork/move-0.0.27/targets.md`, last section, has them written as entries with commands and what to send
+back: (1) a C file clang turns into facts for arm64_32 (sizes, offsets, declarations, from which watchOS
+`os_sync_wait_on_address` exists): 15 minutes, no Blood; (2) build the fork's branch `vulti/targets-watch`, the
+core for `watchos-arm64_32`, `lipo`/`otool`/`nm` and a link; (3) the owner's watch, by the watch session's
+procedure, test vault only, development build, no upload. Do (1) first and commit its output; (2) and (3) when
+the targets session says the branch is ready for them.
+
+**29, the script for it (2026-12-30).** Branch `vulti-wip/watch-phone` has `watch/arm64-32-mac.sh`; page
+`reports/watch/arm64-32.md`. `watch/arm64-32-mac.sh <folder> sdk`: Xcode alone, about a minute, nothing built into
+an app: this IS sitting 1 (whether the wait call is there from watchOS 10.4, the sizes the runtime relies on).
+Then `core`, which needs the `vulti/targets-watch` compiler built on the Mac: sitting 2. Neither was ever tried on
+a Mac: a failure is a result, with its output.
+
+**30. The iPhone's two extensions, seen for the first time (from the extensions session).** They are in the builds of `ios/lab` already (`project.sh` calls `ios/ext/build.sh`), so also in the one on the owner's iPhone; nobody has reported them used. Test vault only.
+Simulator first, without the owner, a clean one with iOS 26.2 or later, trial names: the app with `ios/ext/build.sh sim OUT` copied in (PlugIns and Frameworks, then sign the app). (a) Does it build with 0 errors and no `the SDK has no ...`? Sizes that the script prints. (b) Does the app start? Make a test vault with two logins for one site, one with a 2FA code. (c) Settings, General, AutoFill & Passwords: is it listed, with an icon? Switch it on. (d) Safari, a made-up login page, the key over the keyboard: the panel opens, the site's logins are there, one fills both boxes; search; a code box. (e) A passkey made and used on a test page. (f) A page that asks for a new password: does iOS offer to save, does the form open, and does the app have it after its next unlock? (g) Share, from Safari: Get; New login with Generate; Copy, and after 70 seconds the clipboard is empty. (h) The simulator in German: is the panel in German? English means that the extension could not read the app's words. (i) If a simulator of iOS 17.4 can be had: does the app start, and does a login fill?
+Then on the iPhone, with the owner's yes and hands: c, d, g with Face ID, and once with Face ID cancelled: nothing may be filled.
+Known and not to be reported: a code that needs another device is not fetched by the panel; iOS suggests no passkeys or codes above the keyboard by itself yet.
+Send back: iOS's version, the commit, one line for each letter with what was SEEN (a picture of the panel from the simulator, made-up vault only), any crash log whole, `footprint` of VultiAutoFill with its panel up.
+(Written by the extensions session from the scripts; nothing in it was run. 2026-12-30.)
+
+**31. Which C compiler builds what (2026-12-30; a few minutes; for the pins table).** Report into your next
+report: `xcrun clang --version`, `xcodebuild -version`, and which compiler builds the toolkit's Objective-C and
+the core's C in `ios/ui_shell/build.sh` and `ios/ext/build.sh` (`BLOOD_CC`, `BLOOD_RELEASE_CC`, `BLOOD_LIBLLVM` as set there), with the path and
+SHA-256 of each compiler file really used.
+
+**32. iroh in the iPhone app (2026-12-30).** Branch `vulti-wip/iroh-apple` f8c731cd (never compiled for iOS:
+the first build is the result). Simulator build, trial names; a code from it scanned by the Mac's trial app with
+the simulator's local network left out, so that the link goes by iroh; Settings shows "On trial". Test vaults,
+public relays, one pairing, no repeats. Send back: build output's end, size beside main's, what was seen.
+
+**33. Main moved: 2743efe2 (2026-12-30 18:45 UTC).** As Mac 135: the wakes with a code shown mended, the
+extension's messages in, iroh's fixes, the 0.0.27 password mend. The iPhone's part was never built from it: your
+first build is a result. The slow gate is running; "main is green" follows. Picture alone is NOT on it.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

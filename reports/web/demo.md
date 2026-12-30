@@ -6,7 +6,52 @@ Open `web-demo/page/` from any web server (not as a file). **Is it the latest?**
 
 Pictures: `start.png`, `hand-code.png`, `hand-code-asked.png`, `guide-dark-step-5.png`, `guide-phone-step-8.png`, `picture-hiding.png`, `three-second-code.png`, `three-login-on-all.png`, `files-carry.png`, `agent-filled.png`, `autofill-passkey.png`, `ssh-two.png`, `small-phone-2.png`, `shelf.png`, `shelf-small.png`, `two-vaults.png`. `picture-hiding`, `small-phone-2`, `shelf` and `shelf-small` are of December 27 and show the app's older look.
 
-**Built from** main at `7d3c5bb1` (the app) and the toolkit at `e83a66ea`, by Blood 0.0.23. No patch of the app is in it. **All 221 features of the released Mac app are in the table at the end:** what works, what is a named stand-in, what a page cannot do.
+**Built from** main at `ad9ec761` (the app) and the toolkit at `e83a66ea`, by Blood 0.0.23. No patch of the app is in it. **All 221 features of the released Mac app are in the table at the end:** what works, what is a named stand-in, what a page cannot do.
+
+## The app's own page (decision 79)
+
+`web-demo/page/app.html`: the real app (`blood/ui_app` over the Blood core) fills the page as one device. A phone, and a second one, are put beside it only when somebody asks for them. The warning "An experiment, for test vaults only: do not put real passwords here" stands at the top all the time.
+
+**What is kept.** After each write the device's files and the bytes its keys are made of go into the browser's IndexedDB (`vd_keep`, `kept.blood`; `keep.js`), sealed with AES-GCM under a key the browser makes and gives to no script (`extractable: false`). **The browser stores that key unsealed beside it:** in Chromium its bytes can be read in the profile's files (seen by the secure session), so a copied profile gives the key, and with it these files and the device's keys. The vaults' files are sealed by the app inside that. When the page is loaded again the vault is there, locked, and opens with its key as before. What does not decrypt is not written over: the page says so. One tab at a time (`navigator.locks`). "Delete everything" empties it.
+**What that is not:** a Mac keeps the device's keys in its Secure Enclave; here whoever can use the browser, or copy its profile, has them, and a script of the same address could use them. No cryptographer has looked at this either. Clearing the browser's data deletes the vault.
+
+| What a browser cannot do | Here |
+|---|---|
+| Pair with real devices, Bluetooth, the network, sync | absent. The phones on the page are the same app and talk inside the page alone |
+| Touch ID, Secure Enclave | STAND-IN: the check always says yes; keys as above |
+| AutoFill, the browser extension, ssh agent, AI agents, menu bar, Quick Look | absent; Settings shows some of them and they have nothing to work with. The page with all the stand-ins (`index.html`) still has them |
+| Camera | a code is read from a picture, or off the other device on the page |
+| Breached passwords | STAND-IN: a list of 20. Text in photos: only the page's own examples |
+| Saving a file | the browser's download. Where the page lies inside another (an artifact) that one asks first, and takes known kinds of files only: the backup goes there in a ZIP (`zip.js`), and is taken back as it is or in the ZIP |
+
+**What is published:** `python3 web-demo/out.py <folder>`: `app.html` as `index.html`, without its own content policy (the host sends one and adds a script of its own), and the languages as JSON. Everything else is `page/`'s, byte for byte.
+
+**Checked, on the published files** (`PAGE=<folder> APP=1 node web-demo/test.cjs`, Chromium 159, headless, Linux; app `ad9ec761`, module 9,216,130 bytes, SHA-256 `ad823770d89c7b154b86e0d912f2805ef5d1af9f5b4075fe058955d6b1668203`): **515 checks in 33 walks, and 21 in the walk with one device (`KEYS=only`), 0 bad**, after mends of the walks alone.
+- `stays`: login, 2FA code, card, note and file made on two devices, the page loaded again, all there after an unlock; two vaults, loaded again; what lies in the browser is sealed, no word of it to be read; everything deleted; a second tab refused; resized while it starts.
+- `kept`: one device and its two keys, no phone at all: both keys saved, loaded again, opened by each as a file, a backup, everything deleted, had back from the backup (in its ZIP) and the keys, loaded again.
+- In the host's own viewer, run on this machine: starts, a vault with a login, a backup offered for download, loaded again, unlocked; no error. That viewer found a real fault that nothing else had: a frame resized while the page starts stopped the app. Mended.
+- Not tried: the page as the owner sees it on claude.ai, a person's hand, Safari, Firefox and phones with this page. 13 walks do not apply, since they press what this page does not have (AutoFill, extension, agents, ssh, the system's buttons, watch, guide).
+
+**For a host of our own** (`python3 web-demo/out.py --host <folder>`; decision 79: none is chosen). The same page and module, with a manifest, icons and a service worker (`web-demo/host/`): it installs as an app and opens without a network. The worker holds exactly the page's own files and asks for nothing else; it takes a build whole or not at all, and a newer one only when no page of the old one is open. An artifact's host refuses service workers, so there it does not install.
+`node web-demo/host.cjs <folder> <folder of a newer build>`: Chromium 159: 14 checks, Firefox 162.0.2: 13, 0 bad: opened once, the tab closed, the server stopped, opened again, the vault unlocked with its login, another language, a newer build taken with the vault as it was, no request but to its own host. Chromium names nothing that keeps it from installing; **nobody has installed it**. Not tried: Safari, a phone, https.
+The release archive (`sh release/build.sh wasm OUT`) is this build. On the unpacked archive, app `ebddf5951`, Blood 0.0.23 with libLLVM 20.1, module 9,241,109 bytes: the same two runs, `stays` (30) and `kept` (21): 0 bad; not the other walks. Built twice with empty caches: the same bytes.
+
+**Linking with devices elsewhere** ("Link devices (on trial)"), by iroh's relays alone: off at first, and only in the build for a host of our own. On claude.ai the setting is there, greyed, with the reason: that host lets a page reach no other. No artifact has it yet.
+- Off is `index.html`, whose policy names no other host; on is `link.html`, whose policy names four relays. **A page's policy in its own text does not bind its worker,** and the worker is what would call: so the service worker gives `worker.js` the policy as a header. **On the very first visit, before the service worker is at work, only our own code keeps it from calling, no policy of the browser.**
+- `host.cjs`, on app `56cac62ea`, module 10,109,440 bytes, SHA-256 `20574f6d2243bc0bbf2e63a185fdcee86985ffa1ae1a25e9db075aae58a4a7d2`: off, no relay is asked, not even when the page is told to; on, the four and no other, a host that the page does not name is not reached; off again, nobody is asked. Every ask ends at a proxy of the test, which refuses it. A build without the header fails two of these checks. Chromium: 22 checks, 0 bad, twice; Firefox 162.0.2: 21, 0 bad, 8 runs of 8.
+- The first versions of this test went through this machine's own proxy and logged in to a public relay three or four times, with keys made for the moment and nothing of a vault. They should not have.
+- Playwright's Firefox freezes the page's worker (3 of 47 loads: the page has its tab lock, the worker is silent); the test then loads the page again in the same tab, and fails for anything else. A Firefox that nothing drives started 89 times of 89, the setting turned on and off and the page loaded again in turn, with no vault in it.
+- **Pairing through this setting and the service worker** (the iroh session's run, Chromium, relays of this machine, `reports/net/iroh/browser.md`): our Linux app 47 checks with its vault and 51 with the page's, the released engine 34, 0 bad. It also found that linking turned on and off at once ended on; mended (`link.mjs`, red before). **Not run: a public relay, Firefox or Safari with a relay that answers, a phone.**
+- A host that gives out `index.html` without our service worker has to send the same `connect-src` as a header with `worker.js`.
+
+**Both pages on that module**, Chromium 159: `index.html` 736 checks in 45 walks, 71 with keys, 23 long, `drops.cjs` 383 of 383; the app's page (the artifact's form of it) 515 in 33 walks and 21 with one device; 0 bad.
+
+**The release archive with main of the afternoon merged in** (`release/build.sh wasm`, commit `2756ffc55`, Blood 0.0.23 with libLLVM 20.1, a rehearsal: 4,628,109 bytes, SHA-256 `7723fa1a66f89c073d0671e04de099eacf194aa78c46384a770d5d066c8caeb7`; module 10,140,576 bytes, `f2eff020712c9896021da26ae7e0255c6a90524bc2975016576d549eab73448d`): `host.cjs` 22 in Chromium and 21 in Firefox, the app's page 515 in 33 walks and 21 with one device, 0 bad. Built once. The module in `web-demo/page` is the one before that merge; `index.html` was not walked on the newer one.
+A release build takes the runtime's switches out of the environment by a C file (`in_release/no_switches.c`). wasm goes without it: no C library, and none of the module's 23 imports gives an environment. `web-demo/build.sh` fails if the module names a switch or asks for one.
+
+**A fault of the page, found by these runs and mended:** with a newer build waiting, a page that was loaded again no longer said so (`install.js` told only of one that came while it looked). It was taken all the same once every tab was closed. The new check was red before, in Chromium. **Seen once and not explained:** in one Firefox run of 21 with a newer build, the old build's store was still there right after the new one had opened. It did not come again; the check now waits up to 10 s for it and names what it finds.
+
+It is an artifact on claude.ai, private to its owner, who alone can share it. Not on GitHub Pages.
 
 ## What changed on December 30
 
@@ -136,9 +181,9 @@ It refused nothing else of what was asked for.
 
 ## Checked
 
-`web-demo/test.cjs`, Chromium 159, headless, on Linux, the committed module: **736 checks in 45 walks, 0 bad** (each by `ONLY=<name>`, two at a time, one pass); `KEYS=only` 71 more, `LONG=only` 23, `drops.cjs` 383 of 383, `signs.cjs`, `triangles.cjs`, `menu.cjs`, `fit.cjs`: 0 bad, all on this module. The walk `again` (a vault, a login, lock, unlock, find it, load the page again) came after it: 13, 0 bad.
+`web-demo/test.cjs`, Chromium 159, headless, on Linux, the committed module: the page with all devices (`index.html`), app `ad9ec761`: **736 checks in 45 walks, 0 bad** (each by `ONLY=<name>`, two at a time; `help` checked a moment too early once, mended and run again); `KEYS=only` 71 more, `LONG=only` 23, `drops.cjs` 383 of 383, `signs.cjs`, `triangles.cjs`, `menu.cjs`, `fit.cjs`: 0 bad. After that the page's script got one line more (a frame folded away), and `stays`, `logins`, `help`, `hand`, `fit` ran again.
 
-**In Mozilla's own Firefox 162.0.2** (`archive.mozilla.org`, linux-x86_64, SHA-256 `3d49013a713e8b3d17782bfc691fc1990f8a29b95c6548b6916b9c7a15106a31`, as in its `SHA256SUMS`), headless, the same module: **708 checks in 44 walks, 0 bad** (`BROWSER=firefox CHANNEL=moz-firefox BROWSER_PATH=<firefox>`); 8 of the walks only after the tests were mended for Playwright's driver, none after a change of the page. What that driver cannot do there: drop what it drags (on any page), press the Menu key, take pictures under the page's policy; so a drag from the shelf, `finger`, `guide-phone`, the picture keys and `drops.cjs` are **not tried in Firefox**. It also freezes the page's worker now and then as it attaches; a Firefox that nothing drives was ready 200 times of 200 (`plain.cjs`).
+**In Mozilla's own Firefox 162.0.2** (`archive.mozilla.org`, linux-x86_64, SHA-256 `3d49013a713e8b3d17782bfc691fc1990f8a29b95c6548b6916b9c7a15106a31`, as in its `SHA256SUMS`), headless, the module of app `7d3c5bb1`, before the app's own page was made: **708 checks in 44 walks, 0 bad** (`BROWSER=firefox CHANNEL=moz-firefox BROWSER_PATH=<firefox>`); 8 of the walks only after the tests were mended for Playwright's driver, none after a change of the page. What that driver cannot do there: drop what it drags (on any page), press the Menu key, take pictures under the page's policy; so a drag from the shelf, `finger`, `guide-phone`, the picture keys and `drops.cjs` are **not tried in Firefox**. It also freezes the page's worker now and then as it attaches; a Firefox that nothing drives was ready 200 times of 200 (`plain.cjs`).
 
 The features one after another are `web-demo/around.cjs`; which walk shows what is in the table at the end. The visits, beside those of "Every way to a vault":
 
@@ -149,7 +194,7 @@ The features one after another are `web-demo/around.cjs`; which walk shows what 
 - **By finger** (taps and a swipe sent to Chromium, no real phone): the vault made, the keyboard up for a field and not for a button, a page of the app moved.
 - **By what a screen reader has alone:** the page's real buttons and the keyboard, from Add vault to a login that arrives on the phone. The place is never lost, a field says its name and text, a secret holds dots, a switch says its state, what happens is told, Escape and Tab lead out.
 - **A key hidden in a picture**, and it is on the phone too. **Copy password:** on the clipboard for its minute, then gone.
-- In each: 24 requests while loading, more or fewer with the number of cores, all to its own folder, **none afterwards**; nothing in the browser's storage; no error; the page's own words and buttons on no screen. The page's content policy forbids other addresses to the page itself; a worker is bound by the server's headers only, so a site should send the same policy as a header.
+- In each: 24 requests while loading, more or fewer with the number of cores, all to its own folder, **none afterwards, until linking is turned on**; nothing in the browser's storage; no error; the page's own words and buttons on no screen. The page's content policy forbids other addresses to the page itself; a worker is bound by the server's headers only, so a site should send the same policy as a header.
 
 xchacha and p256 alone, in node and Chromium: 74 checks each, 0 wrong.
 
@@ -159,7 +204,7 @@ xchacha and p256 alone, in node and Chromium: 74 checks each, 0 wrong.
 
 | | |
 |---|---|
-| `demo.wasm` | **9,181,105 bytes; 3,678,971 with gzip, 2,552,182 with brotli** (8,803,086 on December 27) |
+| `demo.wasm` | **10,109,440 bytes with linking; 9,216,130 without, as in the artifact (the two before it: 9,181,105, or 2,552,182 with brotli)** (8,803,086 on December 27) |
 | `hide.wasm` | 466,084; 172,260; 134,959 |
 | the eleven languages, one pack | 219,898, packed already; 33 texts more that the released app lacks |
 | the whole page | 10,153,905 bytes; 4.15 MB with gzip, about 2.98 MB with brotli |

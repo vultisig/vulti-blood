@@ -9,6 +9,8 @@
 - **Does not show:** Isolation of the decoy from the real vault: not indistinguishability, not absence of other writes or reads, not information flow.
 <!-- scope:end -->
 
+**One statement stands before a guard, by a ruling of 30 December.** Since 484cc674 `Stored.set_main` first removes the home's marker file `unopened`, for a decoy session as for any other, and then returns for a decoy. It reads nothing of the session, so it does the same whichever vault was opened; if only a real session removed it, the file still being there after an unlock would say that the decoy was opened. The stager accepts that statement word for word, first in `Stored.set_main` and nowhere else, and refuses a source without it, with it behind the guard, or with any other statement before a guard (`../../stagers.py` tries two such copies). What is staged is the same text as before, so the certificate is unchanged.
+
 [Staging](stage.py) extracts the first branch of seven operations. It rejects a statement before the guard, changes to the expected early return, or divergence within a guard group.
 
 | Model operation | Protected continuation |
