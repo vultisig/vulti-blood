@@ -44,6 +44,8 @@ OWN |= {    # Material's own, of those that today's app has no use for
     "hand.raised": "M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM4,12c0,-4.42 3.58,-8 8,-8 1.85,0 3.55,0.63 4.9,1.69L5.69,16.9C4.63,15.55 4,13.85 4,12zM12,20c-1.85,0 -3.55,-0.63 -4.9,-1.69L18.31,7.1C19.37,8.45 20,10.15 20,12c0,4.42 -3.58,8 -8,8z",
     "puzzlepiece.extension": "M20.5,11H19V7c0,-1.1 -0.9,-2 -2,-2h-4V3.5C13,2.12 11.88,1 10.5,1S8,2.12 8,3.5V5H4c-1.1,0 -1.99,0.9 -1.99,2v3.8H3.5c1.49,0 2.7,1.21 2.7,2.7s-1.21,2.7 -2.7,2.7H2V20c0,1.1 0.9,2 2,2h3.8v-1.5c0,-1.49 1.21,-2.7 2.7,-2.7 1.49,0 2.7,1.21 2.7,2.7V22H17c1.1,0 2,-0.9 2,-2v-4h1.5c1.38,0 2.5,-1.12 2.5,-2.5S21.88,11 20.5,11z",
     "1.circle": OWN["number.circle"], "2.circle": "M12,2a10,10 0 1,0 0,20a10,10 0 1,0 0,-20zM15,9a2,2 0 0,0 -2,-2H9v2h4v2h-2a2,2 0 0,0 -2,2v4h6v-2h-4v-2h2a2,2 0 0,0 2,-2V9z"}
+# The help sheets draw it on every system but iOS: the shape that the desktops have for it.
+OWN |= {"touchid": OWN["checkmark.shield"]}
 # The information, checklist and time-code marks shared with the desktop.
 OWN |= {
     "info.circle": "M2,12a10,10 0 1,0 20,0a10,10 0 1,0 -20,0zM4,12a8,8 0 1,0 16,0a8,8 0 1,0 -16,0zM10.7,7.5a1.3,1.3 0 1,0 2.6,0a1.3,1.3 0 1,0 -2.6,0zM10.9,10.3h2.2v7.2h-2.2z",

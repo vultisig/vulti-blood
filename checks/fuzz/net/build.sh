@@ -9,7 +9,6 @@ export PATH="$PATH:$HOME/.blood/bin" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_CC="$here/../f
 case "$(blood --version)" in "blood 0.0.23"*) ;; *) echo "net/build: needs blood 0.0.23, not $(blood --version)" >&2; exit 1 ;; esac
 stage=$out/$name-stage; mkdir -p "$out"; "$root/checks/net/tailcat/stage.sh" "$stage"
 rm -rf "${stage:?}/net_fuzz"; mkdir "$stage/net_fuzz"; rm "$stage"/blood/net/bonjour/tool.blood "$stage"/blood/net/derp/tool.blood "$stage"/blood/net/tcp6/tool.blood; cp "$here/package.blood" "$here/net_fuzz.blood" "$stage/net_fuzz/"
-mkdir -p "$stage/blood/net/iroh/relay"; cp "$root"/blood/net/iroh/relay/*.blood "$stage/blood/net/iroh/relay/"; rm "$stage"/blood/net/iroh/relay/*_tests.blood
 # Files of packages that would bring sockets or a window with them: their own text, under another name.
 as() { sed -E "s/^namespace .*/namespace net_fuzz.$1/; s/dbus\.wire\./net_fuzz.wire./g; s/key_shares\.sjson\./net_fuzz.sjson./g; s/^sjson\./net_fuzz.sjson./" > "$stage/net_fuzz/$1.blood"; }
 part() { awk -v from="$2" 'index($0, from) == 1 { on = 1 } on { print } on && (/^}/ || /^[^ ].*}$/) { exit }' "$root/$1"; }
@@ -17,7 +16,13 @@ part() { awk -v from="$2" 'index($0, from) == 1 { on = 1 } on { print } on && (/
 { echo "namespace x"; echo "const MAX_FRAME: u64 = 1 << 20"; part blood/net/road/pipe.blood "struct Tcp {"; part blood/net/road/pipe.blood "fn frames("; } | as frames
 { echo "namespace x"; echo "pub struct Bad {}"; echo "fn bad(_s: str) -> Bad { Bad {} }"; L=blood/ui_app/core/link.blood; part $L "pub struct In"; part $L "pub fn read("; part $L "pub fn In.whole"; } | sed 's/app.call.Fault/Bad/' | as hello
 { echo "namespace x"; part blood/net/iroh/app/app.blood "pub fn parse("; } | as irohaddress
-echo 'Workspace { members: ["blood/xchacha", "blood/mlkem", "blood/net/*", "blood/net/iroh/relay", "net_fuzz"] }' > "$stage/workspace.blood"
+# iroh's packages lie a folder deeper: beside the others, without their tests, and QUIC with a door for the fuzzer.
+for q in relay:iroh_relay quic:bquic; do cp -r "$root/blood/net/iroh/${q%:*}" "$stage/blood/net/${q#*:}"; done
+Q=$stage/blood/net/bquic; T=blood/net/iroh/quic/connection_random_tests.blood
+{ cat "$here/iroh/quic_door.blood"; for f in most_unread check_streams check_sizes; do part $T "priv fn $f("; echo; done; } > "$Q/door.blood"
+rm -f "$Q"/*_tests.blood "$Q"/tls/*_tests.blood "$stage"/blood/net/iroh_relay/*_tests.blood
+sed -i 's#path: "../../tls"#path: "../tls"#; s#path: "../../../mlkem"#path: "../../mlkem"#; /test_caps/d; /test_deps/d' "$Q/package.blood"
+echo 'Workspace { members: ["blood/xchacha", "blood/mlkem", "blood/net/*", "net_fuzz"] }' > "$stage/workspace.blood"
 if [ -n "${FZ_EDIT:-}" ]; then cp "$stage/$FZ_FILE" "$stage/before"; sed -i "$FZ_EDIT" "$stage/$FZ_FILE"; ! cmp -s "$stage/before" "$stage/$FZ_FILE" || { echo "the edit changed nothing"; exit 1; }; fi
 cd "$stage/net_fuzz"; (cd "$stage" && blood pkg fetch > "$out/$name.log" 2>&1) || { cat "$out/$name.log"; exit 1; }
 blood build net_fuzz --release --emit staticlib ${san:+--asan} -o "$out/$name.a" >> "$out/$name.log" 2>&1 || { head -60 "$out/$name.log"; exit 1; }

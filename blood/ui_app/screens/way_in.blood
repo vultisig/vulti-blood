@@ -43,7 +43,8 @@ fn App.title_bar(s: App) -> f32 {
 /// Keep the action sizes on short phone screens. Give up empty space
 /// between sections first, then allow long translations to scroll.
 fn App.home_box(s: App) -> ui.Box {
-    let short = s.words.os.phone() && s.h < 550.0
+    // A desktop window of the smallest size, or one with a line over the home, has no room for the wide gaps: the last line stays in sight.
+    let short = s.h < (if s.words.os.phone() { 550.0f32 } else { 715.0 })
     ui.Box {
         min_h: s.h, gap: if short { 8.0 } else { 20.0 }, align: .Center
         pad: ui.Insets { left: 16.0, top: s.title_bar() + (if short { 16.0 } else { 44.0 }), right: 16.0, bottom: 6.0 }
@@ -123,11 +124,14 @@ fn get_layout(mut v: ui.View<Msg>, stack: bool, gap: f32, body: |mut ui.View<Msg
     }
 }
 
+/// The place at the end of the Get field in use that is its sign's (Clear, Cancel): no text goes there.
+fn App.get_clear(s: App) -> f32 { if s.words.os.phone() { s.detail_touch() } else { 44.0 } }
+
 fn get_field(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let empty = s.fields[GET].value.is_empty()
     let active = s.using_get()
     let phone = s.words.os.phone()
-    let clear = if phone { s.detail_touch() } else { 44.0 }
+    let clear = s.get_clear()
     let help = if phone { s.detail_touch() } else { 32.0 }
     let gap: f32 = if s.words.os == .Android { 6.0 } else { 10.0 }
     let guide = !active && app.system.has_help(s, .WhileLocked)
@@ -282,7 +286,7 @@ fn card_row(s: App, mut v: ui.View<Msg>, key: str, label: str, value: str, hidde
         let room = s.wide(480.0) - 36.0 - if hidden { 100.0 } else { 50.0 }
         v.col("words", ui.Box { w: .Fill, gap: 2.0 }) { mut v =>
             app.look.say(mut v, "label", label, 10.0, ui.FACE_REGULAR, c.soft)
-            if hidden && !masked { if s.seen is .Some(cell) { v.secret_lines("value", label, cell, ui.SecretEditorSpec { width: room, font: app.look.font(app.look.BODY, ui.FACE_REGULAR), style: v.style(ui.Style { color: .Some(c.text), bg: .Some(ui.Color.clear()), border_w: 0.0 }), min_rows: 1u64, hug: true }, true) } }
+            if hidden && !masked { if s.seen is .Some(cell) { v.secret_lines("value", label, cell, ui.SecretEditorSpec { width: room, font: ui.Font.sized(app.look.BODY, ui.FACE_MONO), style: v.style(ui.Style { color: .Some(c.text), bg: .Some(ui.Color.clear()), border_w: 0.0 }), min_rows: 1u64, hug: true }, true) } }
             else {
                 let text = if masked { mask.clone() } else { app.look.fit(mut v, value, app.look.font(app.look.BODY, ui.FACE_REGULAR), room) }
                 app.look.say(mut v, "value", text, app.look.BODY, if masked { ui.FACE_MONO } else { ui.FACE_REGULAR }, c.text)

@@ -1,0 +1,254 @@
+// A door for the fuzzer into the package of iroh's QUIC, whose readers are its own alone (checks/fuzz/net/build.sh puts it there, and nowhere else).
+// CHECKS: from connection_random_tests.blood, by build.sh: what must hold between the numbers of a connection whatever a peer sent.
+namespace bquic
+
+pub struct Watch { priv faults: Vec<str> = [] }
+priv fn blame(mut w: Watch, what: str) { if !w.faults.contains(what) { w.faults.push(what.clone()) } }
+
+priv fn moment(ms: u64) -> std.time.Instant { std.time.Instant { ns: 1_000_000_000 + ms * 1_000_000 } }
+
+/// Every frame of a payload, and each again as it is written: it reads as the same.
+pub fn fuzz_frames(d: [u8]) -> i32 {
+    if d.is_empty() { return 1 }
+    let kind: PacketKind = if d[0] & 3 == 0 { .Initial } else if d[0] & 3 == 1 { .Handshake } else { .OneRtt }
+    let p = d[1..]
+    let at: u64 = 0
+    while at < p.len() {
+        let before = at
+        let f = try { next_frame(p, mut at, kind)? } catch { _ => return 1 }
+        let .Some(f) = f else { return if at >= p.len() { 1 } else { 2 } }
+        if at <= before || at > p.len() { return 3 }
+        if f is .Stream { offset, data, .. } { if offset + data.len > MAX_VARINT || data.at + data.len > p.len() { return 11 } }
+        if f is .Crypto { offset, data } { if offset + data.len > MAX_VARINT || data.at + data.len > p.len() { return 12 } }
+        // Written anew; an ACK's ranges by their own writer, a run of padding as many bytes.
+        if f is .Ack { largest, ranges, .. } {
+            let r = ranges
+            let last = largest + 1
+            let count: u64 = 0
+            while next_ack_range(p, mut r) is .Some(x) {
+                if x.largest < x.smallest || x.largest >= last { return 4 }
+                last = x.smallest
+                count += 1
+                if count > p.len() { return 5 }
+            }
+            continue
+        }
+        let out = std.bytes.Bytes.new()
+        try { write_frame(mut out, f, p)? } catch { _ => return 6 }
+        let v = out.view_of()
+        let one: u64 = 0
+        let g = try { next_frame(v, mut one, kind)? } catch { _ => return 7 }
+        let .Some(g) = g else { return 8 }
+        let twice = std.bytes.Bytes.new()
+        try { write_frame(mut twice, g, v)? } catch { _ => return 9 }
+        if !std.bytes.eq(twice, v) || one != out.len() { return 10 }
+    }
+    1
+}
+
+/// The packets of a datagram before any key.
+pub fn fuzz_packets(d: [u8]) -> i32 {
+    if d.is_empty() { return 1 }
+    let b = d[1..]
+    let walk = PacketWalk { short_id_len: (d[0] % 21).to_u64() }
+    let n: u64 = 0
+    while next_packet(b, mut walk) is .Some(_) {
+        n += 1
+        if n > b.len() || walk.at > b.len() { return 2 }
+    }
+    let at: u64 = 0
+    while decode_varint(b[at..]) is .Some(v) {
+        if v.len == 0 || v.len > b.len() - at { return 3 }
+        let out = std.bytes.Bytes.new()
+        try { encode_varint(v.value, mut out)? } catch { _ => return 4 }
+        if out.len() > v.len || decode_varint(out) is .None { return 5 }
+        at += v.len
+    }
+    1
+}
+
+/// Whoever sits at the other end holds the keys, and says with them what it likes: `payload` as the next packet of `c`, to its peer.
+priv fn forged(mut c: Connection, s: u64, payload: [u8], mut batch: Batch, to: std.sys.SocketAddr, gap: u64) -> bool {
+    if payload.is_empty() || payload.len() > 1150 { return false }
+    let space: Space = if s == 0 { .Initial } else if s == 1 { .Handshake } else { .Application }
+    let h = PacketHeader { kind: sending_kind(space), dcid: current_id(c.peer_ids), scid: c.local_id, number: c.recovery.spaces[s].next_number, number_len: 4, key_phase: s == 2 && sealing_phase(c.updates) }
+    let .Some(keys) = c.keys[s] else { return false }
+    let w = PacketWriter {}
+    let ok = try {
+        seal_packet(mut w, mut batch, h, initial_token(c.token, s), keys.seal, payload, [], [], .Some(to))?
+        protect_packets(mut w, mut batch, h.kind, keys.seal_header)?
+        true
+    } catch { _ => false }
+    if ok { c.recovery.spaces[s].next_number += 1 + gap; c.sealed[s] += 1 }
+    ok
+}
+
+const HERE: u16 = 5003
+const THERE: u16 = 4433
+const PATTERN: u64 = 251
+
+pub linear struct Two { priv c: Connection, priv e: Endpoint, priv kept: Vec<(bool, Vec<u8>)>, priv ms: u64, priv honest: bool, priv sent: u64, priv got: u64, priv up: bool, priv begun: bool }
+
+pub fn Two.new() -> Two fails { BadClientConfig, BadServerConfig } {
+    let limits = Limits { stream_window: 20_000, connection_window: 50_000, bidi_streams: 8, uni_streams: 4, send_buffer: 20_000, max_window: 60_000, message_buffer: 5000 }
+    let e = Endpoint.new(ServerConfig { identities: [bquic.tls.raw_identity([0x51; 32])], alpn: ["echo"], raw_keys: true, limits, max_connections: 5, max_handshakes: 3 }, [5; 32])?
+    errdefer e.wipe()
+    e.add_random(Vec.filled(4096, 9u8).view_of())
+    let config = ClientConfig { server_name: .Ip4 { addr: 0 }, roots: tls.TrustStore.new(), alpn: ["echo"], limits }
+    let c = Connection.client(move config, std.sys.SocketAddr.localhost(THERE), [3; 32], moment(0), std.time.Timestamp { ns: 0 }, .None,
+        .Some(bquic.tls.RawClient.new([0x52u8; 32], std.crypto.ed25519_public([0x51u8; 32]), [3u8; 64])))?
+    Two { c, e, kept: [], ms: 0, honest: true, sent: 0, got: 0, up: false, begun: false }
+}
+
+pub fn Two.wipe(move t: Two) {
+    let Two { c, e, .. } = t
+    c.wipe()
+    e.wipe()
+}
+
+/// What the two have to say to one another, at most `rounds` times. False: it never ends.
+priv fn Two.talk(mut t: Two, rounds: u64) -> bool {
+    let (out, moved) = (Batch.new(), Batch.new())
+    let now = moment(t.ms)
+    for _ in 0..rounds {
+        let quiet = true
+        let turns: u64 = 0
+        while t.c.transmit(mut out, now) {
+            for i in 0..out.items.len() {
+                let b = datagram_bytes(out, i)
+                if t.kept.len() < 200 { t.kept.push((true, b.to_vec())) }
+                moved.push(b, std.sys.SocketAddr.localhost(HERE))
+            }
+            t.c.sent(mut out, out.items.len(), now)
+            t.e.receive(mut moved, now)
+            quiet = false
+            turns += 1
+            if turns > 2000 { return false }
+        }
+        turns = 0
+        while t.e.transmit(mut out, now) {
+            for i in 0..out.items.len() {
+                let d = out.items[i]
+                let b = datagram_bytes(out, i)
+                if t.kept.len() < 200 { t.kept.push((false, b.to_vec())) }
+                if d.peer == std.sys.SocketAddr.localhost(HERE) { moved.push(b, std.sys.SocketAddr.localhost(THERE)) }
+            }
+            t.e.sent(mut out, out.items.len(), now)
+            t.c.receive(mut moved, now)
+            quiet = false
+            turns += 1
+            if turns > 2000 { return false }
+        }
+        if quiet { return true }
+    }
+    true
+}
+
+/// One datagram that nobody asked for, to the server or the client.
+priv fn Two.thrown(mut t: Two, b: [u8], server: bool, port: u16) {
+    let one = Batch.new()
+    one.push(b, std.sys.SocketAddr.localhost(port))
+    if server { t.e.receive(mut one, moment(t.ms)) } else { t.c.receive(mut one, moment(t.ms)) }
+}
+
+/// Steps, as net_fuzz's: a kind, two bytes of length, and what it carries.
+pub fn Two.step(mut t: Two, kind: u8, b: [u8]) -> i32 {
+    let now = moment(t.ms)
+    let server = kind & 16 != 0
+    match kind & 15 {
+        0 => {}
+        // From anyone who can reach the port; where the client's own address is written on it too.
+        1 => t.thrown(b, true, if server { HERE } else { 6000 + (kind >> 5).to_u16() })
+        2 => t.thrown(b, false, if server { THERE } else { 6000 })
+        // A real one again, whole or hurt.
+        3 | 4 => if t.kept.len() > 0 && b.len() >= 1 {
+            let (to_server, d) = t.kept[(b[0].to_u64() * 256 + (if b.len() > 1 { b[1] } else { 0 }).to_u64()) % t.kept.len()].clone()
+            if b.len() >= 5 && d.len() > 0 { let i = std.bytes.load_u16_be(b, 2).to_u64() % d.len(); d[i] = d[i] ^ b[4] }
+            if b.len() >= 7 { d.truncate(std.num.min(d.len(), std.bytes.load_u16_be(b, 5).to_u64())) }
+            t.thrown(d, to_server, if to_server { HERE + (kind >> 5).to_u16() } else { THERE })
+        }
+        // Said with the keys: by the client, by the server.
+        5 | 6 | 7 => {
+            let s: u64 = if kind & 15 == 5 { 2 } else { (kind & 15).to_u64() - 6 }
+            let one = Batch.new()
+            t.honest = false
+            // With the highest bit, 150 of them with every other number left out.
+            let many: u64 = if kind & 128 != 0 { 150 } else { 1 }
+            if !server {
+                for _ in 0..many { if forged(mut t.c, s, b, mut one, std.sys.SocketAddr.localhost(HERE), many / 150) { t.e.receive(mut one, now) } }
+            } else {
+                let i: u64 = 0
+                if !t.e.slots.is_empty() && !t.e.slots[i].connection.is_empty() {
+                    for _ in 0..many { if t.e.slots[i].connection.is_empty() { break }; if forged(mut t.e.slots[i].connection[0], s, b, mut one, std.sys.SocketAddr.localhost(THERE), many / 150) { t.c.receive(mut one, now) } }
+                }
+            }
+        }
+        // What an app does.
+        8 | 9 => {
+            if t.c.connected && !t.begun { let s: Option<Stream> = try t.c.open(.Bidi); t.begun = s is .Some(_) }
+            let s: Option<Stream> = if t.begun { .Some(Stream { id: 0 }) } else { .None }
+            if s is .Some(s) { if t.c.connected {
+                let data = Vec.filled(std.num.min(b.len() * 40, 30_000), 0u8)
+                for i in 0..data.len() { data[i] = ((t.sent + i) % PATTERN).to_u8() }
+                t.sent += t.c.write(s, data) ?? 0
+            } }
+        }
+        10 => { let id: Option<ConnId> = first(t.e); if id is .Some(id) { let _ = t.e.with(id) { mut c => { let s: Option<Stream> = try c.open(if server { .Uni } else { .Bidi }); if s is .Some(s) { let _ = c.write(s, b) ?? 0; if b.len() % 2 == 0 { c.finish(s) } } } } } }
+        11 => { let _: Option<bool> = try t.c.send_message(b) }
+        12 => if server { t.c.update_keys() } else { t.c.ping() }
+        13 => { let s = Stream { id: if b.is_empty() { 1 } else { b[0].to_u64() % 12 } }; t.honest = false; if server { t.c.stop(s, 7) } else if b.len() > 3 { t.c.reset(s, 9) } else { t.c.finish(s) } }
+        14 => { t.ms += 1 + b.len() * 5 }
+        _ => { t.ms += 1000 * (1 + b.len()); if t.ms > 20_000 { t.honest = false } }
+    }
+    // Before the two talk on: what one packet made grow is still there.
+    let bad = t.sizes()
+    if bad != 1 { return bad }
+    let now = moment(t.ms)
+    // What was due is done.
+    if t.c.deadline() is .Some(at) && at <= now { t.c.expire(now); if t.c.deadline() is .Some(at) && at <= now { return 20 } }
+    if t.e.deadline() is .Some(at) && at <= now { t.e.expire(now); if t.e.deadline() is .Some(at) && at <= now { return 21 } }
+    if !t.talk(40) { return 22 }
+    t.look()
+}
+
+priv fn first(e: Endpoint) -> Option<ConnId> { let all = e.open_connections(); if all.is_empty() { .None } else { .Some(all[0]) } }
+
+priv fn Two.sizes(t: Two) -> i32 {
+    let w = Watch {}
+    check_sizes(mut w, t.c)
+    for i in 0..t.e.slots.len() { if !t.e.slots[i].connection.is_empty() { check_sizes(mut w, t.e.slots[i].connection[0]) } }
+    if t.e.connection_count() > 5 { return 27 }
+    if !w.faults.is_empty() { return 30 + fault_number(w.faults[0]) }
+    1
+}
+
+priv fn Two.look(mut t: Two) -> i32 {
+    let closed = false
+    let n: u64 = 0
+    while t.c.event() is .Some(e) { if e is .Closed(_) { closed = true }; n += 1; if n > 10_000 { return 23 } }
+    let buffer = std.bytes.Bytes.new()
+    while t.e.event() is .Some((_, e)) { if e is .Closed(_) { closed = true }; n += 1; if n > 10_000 { return 24 } }
+    if t.c.connected && !t.up { t.up = true }
+    // Data comes whole and in order while nobody with the keys lies; and then nobody else can end the connection.
+    if t.honest && t.up && closed { return 25 }
+    for id in t.e.open_connections() {
+        let wrong = false
+        for k in 0..12u64 {
+            buffer.clear()
+            let r: Option<Option<Read>> = try t.e.with(id) { mut c => c.read(Stream { id: k }, mut buffer, 40_000)? }
+            if k == 0 && t.honest && r is .Some(.Some(_)) {
+                for b in buffer.view_of() { if b.to_u64() != t.got % PATTERN { wrong = true }; t.got += 1 }
+            }
+        }
+        if wrong || (t.honest && t.got > t.sent) { return 26 }
+        let _ = t.e.with(id) { mut c => { buffer.clear(); let _ = c.read_message(mut buffer) } }
+    }
+    for k in 0..12u64 { buffer.clear(); let _: Option<Read> = try t.c.read(Stream { id: k }, mut buffer, 40_000) }
+    buffer.clear()
+    while t.c.read_message(mut buffer) is .Some(_) {}
+    t.sizes()
+}
+
+/// Which it was, for the line the fuzzer writes: the first two letters' sum is enough to find it in the list of the tests.
+priv fn fault_number(s: str) -> i32 { let n: i32 = 0; for b in std.bytes.of_str(s) { n += b.to_i32() }; n }
+

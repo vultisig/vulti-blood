@@ -492,6 +492,8 @@ pub fn has_no_vault() -> bool needs { app.device.Disk } { app.device.Disk.read(N
 
 pub fn has_main() -> bool needs { app.device.Disk } { app.device.Disk.read(MAIN).is_some() }
 pub fn main_one_device() -> bool needs { app.device.Disk } {
+    // Read whether it counts or not: a session of the vault reads it too, and when it was last read is on the disk.
+    let count = app.device.Disk.read(ROSTER)
     // Apple records the device list in roster.json. Prefer it over a stale count.
     if app.device.Disk.read(app.beside.ROSTER) is .Some(raw) {
         return try {
@@ -501,7 +503,7 @@ pub fn main_one_device() -> bool needs { app.device.Disk } {
             m.num("v")? == 1 && id >= 1 && id <= 3 && members.len() == 1 && members[0].0.to_u64() == id
         } catch { app.call.Fault { .. } => false }
     }
-    match app.device.Disk.read(ROSTER) { .Some(b) => b.len() == 1 && b[0] == '1', .None => false }
+    match count { .Some(b) => b.len() == 1 && b[0] == '1', .None => false }
 }
 
 pub fn Stored.set_main(s: Stored) needs { app.device.Disk } fails { app.call.Fault } {
@@ -597,14 +599,10 @@ pub fn Stored.remove(s: Stored) -> bool needs { app.device.Disk, key_shares.Vc }
     match move done { .Ok(main) => main, .Err(e) => fail move e }
 }
 
+/// Main first, as the released app does (`delete`, Storage.swift:612): whatever is refused after it, no vault is offered whose key is gone, and Get finds nothing
+/// in it. A filler that a full disk refuses holds nothing back. What could not be taken away is told at the end.
 fn Stored.remove_held(s: Stored) -> bool needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let main = s.is_main()?
-    for h in [s.slot, s.decoy_slot] {
-        if h == 0 { continue }
-        let .Some(removed) = app.device.Disk.checked_remove(file_of(h)?) else { fail unwritten() }
-        // No previous slot means no replacement filler.
-        if removed { filler()? }
-    }
     if main {
         for f in [MAIN, ROSTER] {
             if app.device.Disk.checked_remove(f).is_none() { fail unwritten() }
@@ -612,6 +610,16 @@ fn Stored.remove_held(s: Stored) -> bool needs { app.device.Disk, key_shares.Vc 
         app.beside.clear()
         let _ = app.device.Disk.write(NO_VAULT, [])
     }
-    if !round([]) { fail unwritten() }
+    let all = true
+    for h in [s.slot, s.decoy_slot] {
+        if h == 0 { continue }
+        match app.device.Disk.checked_remove(file_of(h)?) {
+            // None there: a filler for it would be one more than before.
+            .Some(there) => if there { let _ = try filler() }
+            .None => { all = false }
+        }
+    }
+    let _ = round([])
+    if !all { fail unwritten() }
     main
 }

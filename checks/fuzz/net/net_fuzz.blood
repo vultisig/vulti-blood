@@ -105,92 +105,7 @@ pub fn fz_derp(d: [u8]) -> i32 {
     1
 }
 
-// ------------------------------------------------------------- iroh's relay and its addresses
-
-const IROH_SEED: [u8; 32] = [5; 32]
-
-/// The relay's yes, with version `v` and whatever headers more.
-fn iroh_yes(mut to: std.bytes.Bytes, v: u8, more: [u8]) {
-    let both = std.hash.blake3_keyed(IROH_SEED, "nonce")
-    let key = std.enc.base64_str(both[..16], .Standard)
-    let accept = std.enc.base64_str(std.crypto.sha1(std.bytes.of_str("${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11")), .Standard)
-    to.push_str("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: $accept\r\nSec-WebSocket-Protocol: iroh-relay-v${v % 3 + 1}\r\n")
-    to.push_bytes(more)
-    to.push_str("\r\n")
-}
-
-/// A WebSocket frame that begins with `first`.
-fn iroh_frame(mut to: std.bytes.Bytes, first: u8, b: [u8]) {
-    to.push_byte(first)
-    if b.len() < 126 { to.push_byte(b.len().to_u8()) } else { to.push_byte(126); to.push_u16_be(b.len().to_u16()) }
-    to.push_bytes(b)
-}
-
-/// The events in a few numbers. `None`: packets with nothing in them.
-fn iroh_seen(events: Vec<iroh_relay.Event>) -> Option<Vec<u64>> {
-    let out: Vec<u64> = []
-    for e in events {
-        match e {
-            .Up { .. } => out.push(1),
-            .Packets { bytes, segment, .. } => { if bytes.is_empty() { return .None }; out.push(2); out.push(segment); out.push(bytes.len()) },
-            .Gone { .. } => out.push(3),
-            .Pong { data } => { out.push(4); out.push(data[0].to_u64()) },
-            .Unwell { text } => { out.push(5); out.push(text.len()) },
-            .Restarting { wait_ms, try_ms } => { out.push(6); out.push(wait_ms.to_u64()); out.push(try_ms.to_u64()) },
-            .Healthy => out.push(7),
-            .Replaced => out.push(8),
-            .TooFast => out.push(9),
-        }
-    }
-    .Some(out)
-}
-
-@export("fz_irohrelay")
-pub fn fz_irohrelay(d: [u8]) -> i32 {
-    let .Ok(url) = (try iroh_relay.RelayUrl.parse("https://relay.example./")) else { return 2 }
-    // The second gets each step in two pieces.
-    let a = iroh_relay.Client.new(url, [0x11; 32], IROH_SEED)
-    let c = iroh_relay.Client.new(url, [0x11; 32], IROH_SEED)
-    defer a.close()
-    defer c.close()
-    let (tx, tx2) = (std.bytes.Bytes.new(), std.bytes.Bytes.new())
-    let events: Vec<iroh_relay.Event> = []
-    let events2: Vec<iroh_relay.Event> = []
-    a.start(mut tx)
-    c.start(mut tx2)
-    let s = Steps { d, at: 0 }
-    while s.next() is .Some(x) {
-        let b = std.bytes.Bytes.new()
-        match x.kind & 7 {
-            0 => b.push_bytes(x.b),
-            1 => iroh_yes(mut b, x.kind >> 3, []),
-            2 => iroh_yes(mut b, x.kind >> 3, x.b),
-            // Let in.
-            3 => { iroh_yes(mut b, x.kind >> 3, []); iroh_frame(mut b, 0x82, [2]) },
-            4 => if x.b.len() > 0 { iroh_frame(mut b, x.b[0], x.b[1..]) },
-            _ => iroh_frame(mut b, 0x82, x.b),
-        }
-        let before = tx.len()
-        let half = b.len() * (x.kind >> 3).to_u64() / 32
-        let v = b.view_of()
-        let (up, seen) = (a.is_up(), events.len())
-        let (bad, bad2) = (false, false)
-        a.receive(v, mut tx, mut events) catch { _ => { bad = true } }
-        try { c.receive(v[..half], mut tx2, mut events2)?; c.receive(v[half..], mut tx2, mut events2)? } catch { _ => { bad2 = true } }
-        let (.Some(e), .Some(e2)) = (iroh_seen(events), iroh_seen(events2)) else { return 3 }
-        // However it was cut, the same is read and answered.
-        if bad != bad2 || e != e2 || !std.bytes.eq(tx.view_of(), tx2.view_of()) { return 4 }
-        // Nothing is told before the relay has let us in.
-        if !up && events.len() > seen && !(events[seen] is .Up { .. }) { return 5 }
-        // A login of 104 bytes for a challenge of 19 is the most for what came, some of it in steps before.
-        if tx.len() - before > 6 * (b.len() + 1_048_576) { return 6 }
-        if bad {
-            if a.is_up() { return 7 }
-            return 1
-        }
-    }
-    1
-}
+// ------------------------------------------------------------- iroh: a device's address (relayurl has a relay's alone)
 
 @export("fz_irohaddress")
 pub fn fz_irohaddress(d: [u8]) -> i32 {
@@ -214,7 +129,7 @@ pub fn fz_irohaddress(d: [u8]) -> i32 {
     let .Ok(again) = (try iroh_relay.RelayUrl.parse(u.text())) else { return 6 }
     if again != u || again.text() != u.text() || again.canonical() != u.canonical() { return 7 }
     // An address comes from another device: nothing of it may add a line to our requests.
-    let c = iroh_relay.Client.new(u, [0x11; 32], IROH_SEED)
+    let c = iroh_relay.Client.new(u, [0x11; 32], [5; 32])
     let tx = std.bytes.Bytes.new()
     c.start(mut tx)
     c.close()
@@ -712,6 +627,121 @@ pub fn fz_dbus(d: [u8]) -> i32 {
     let a = net_fuzz.wire.pack(m)
     let n = try { net_fuzz.wire.unpack(a)? } catch { _ => return 2 }
     if !std.bytes.eq(net_fuzz.wire.pack(n), a) { return 3 }
+    1
+}
+
+// ------------------------------------------------------------- iroh: a relay's address and its ping, a relay's words, QUIC (iroh/quic_door.blood)
+
+@export("fz_relayurl")
+pub fn fz_relayurl(d: [u8]) -> i32 {
+    let cut = std.bytes.find(d, 0, d.len(), "\n")
+    // An answer to the ping, whole and in pieces.
+    let rest = d[std.num.min(cut + 1, d.len())..]
+    let (one, two) = (iroh_relay.PingReply.new(), iroh_relay.PingReply.new())
+    let whole = one.receive(rest)
+    let pieces: Option<iroh_relay.ProbeResult> = .None
+    let at: u64 = 0
+    while at < rest.len() && pieces is .None { let n = std.num.min(1 + rest[at].to_u64() % 9, rest.len() - at); pieces = two.receive(rest[at..at + n]); at = at + n }
+    if whole != pieces { return 2 }
+    let u = try { iroh_relay.RelayUrl.parse(std.text.from_utf8_lossy(d[..cut]))? } catch { _ => return 1 }
+    // Both ends sign this spelling: read again it is the same.
+    let c = u.canonical()
+    let v = try { iroh_relay.RelayUrl.parse(c)? } catch { _ => return 3 }
+    if v.canonical() != c || v.port() != u.port() || v.tls != u.tls || v.name() != u.name() { return 4 }
+    let w = try { iroh_relay.RelayUrl.parse(u.text())? } catch { _ => return 5 }
+    if w != u { return 6 }
+    if u.ping_request() is .Some(q) {
+        // Nothing of the address begins a line of its own.
+        let lines: u64 = 0
+        for b in std.bytes.of_str(q) { if b == '\n' { lines = lines + 1 } }
+        if lines != 4 { return 7 }
+    }
+    1
+}
+
+/// A WebSocket's frame from the relay.
+fn part(mut to: std.bytes.Bytes, first: u8, b: [u8]) {
+    to.push_byte(first)
+    if b.len() < 126 { to.push_byte(b.len().to_u8()) } else { to.push_byte(126); to.push_u16_be(b.len().to_u16()) }
+    to.push_bytes(b)
+}
+
+/// The login of our own client, as its relay checks it: it is said once, and is right.
+@export("fz_irohrelay")
+pub fn fz_irohrelay(d: [u8]) -> i32 {
+    let url = try { iroh_relay.RelayUrl.parse("https://relay.example./")? } catch { _ => return 2 }
+    let (a, b) = (iroh_relay.Client.new(url, [0x11; 32], [3; 32]), iroh_relay.Client.new(url, [0x11; 32], [3; 32]))
+    defer a.close()
+    defer b.close()
+    let (ta, tb) = (std.bytes.Bytes.new(), std.bytes.Bytes.new())
+    let (ea, eb): (Vec<iroh_relay.Event>, Vec<iroh_relay.Event>) = ([], [])
+    a.start(mut ta)
+    b.start(mut tb)
+    let text = ta.to_str() ?? ""
+    let at = std.bytes.find(ta, 0, ta.len(), "Sec-WebSocket-Key: ")
+    let key = text[at + 19..at + 43]
+    let accept = std.enc.base64_str(std.crypto.sha1(std.bytes.of_str("${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11")), .Standard)
+    let s = Steps { d, at: 0 }
+    while s.next() is .Some(x) {
+        let m = std.bytes.Bytes.new()
+        match x.kind & 7 {
+            0 => m.push_bytes(x.b),
+            1 => { m.push_str("HTTP/1.1 101 Switching Protocols\r\nupgrade: websocket\r\nconnection: Upgrade\r\nsec-websocket-accept: $accept\r\nsec-websocket-protocol: iroh-relay-v${1 + (x.kind >> 3) % 3}\r\n\r\n") },
+            2 => part(mut m, 0x82, [0u8; 17]),
+            3 => part(mut m, 0x82, [2u8]),
+            4 | 5 => part(mut m, 0x82, x.b),
+            _ => part(mut m, x.kind & 0x80 | x.kind >> 3 & 15, x.b),
+        }
+        let (before, na, up) = (ta.len(), ea.len(), a.is_up())
+        // Whole, and cut in small pieces: the same must come of it.
+        let v = m.view_of()
+        let ra: Option<iroh_relay.Error> = .None
+        a.receive(v, mut ta, mut ea) catch { e => { ra = .Some(e) } }
+        let rb: Option<iroh_relay.Error> = .None
+        let i: u64 = 0
+        while i < v.len() && rb is .None { let n = std.num.min(1 + (v[i].to_u64() + i) % 50, v.len() - i); b.receive(v[i..i + n], mut tb, mut eb) catch { e => { rb = .Some(e) } }; i = i + n }
+        // Nothing is told before the relay has let us in, and nothing works after a fault.
+        if !up && ea.len() > na && !(ea[na] is .Up { .. }) { return 9 }
+        if ra is .Some(_) && a.is_up() { return 10 }
+        if ra is .Some(x) { return if rb is .Some(y) && x == y { 1 } else { 3 } }
+        if rb is .Some(_) { return 4 }
+        if a.is_up() != b.is_up() || ea.len() != eb.len() || !std.bytes.eq(ta, tb) { return 5 }
+        // Six bytes answer a ping of two.
+        if ta.len() - before > 3 * m.len() + 300 { return 6 }
+        for k in na..ea.len() {
+            if ea[k] is .Packets { from, segment, bytes, .. } {
+                if bytes.is_empty() || bytes.len() > m.len() + 70000 { return 7 }
+                if !(eb[k] is .Packets { from: f, segment: g, bytes: c, .. } && f == from && g == segment && std.bytes.eq(c, bytes)) { return 8 }
+            }
+        }
+        // Compared, and so gone: else a long input costs its square.
+        ta.clear()
+        tb.clear()
+        if a.is_up() && x.b.len() > 0 { let _ = a.send([5; 32], x.b, mut ta); let _ = b.send([5; 32], x.b, mut tb) }
+    }
+    1
+}
+
+@export("fz_quicframes")
+pub fn fz_quicframes(d: [u8]) -> i32 { bquic.fuzz_frames(d) }
+
+@export("fz_quicpackets")
+pub fn fz_quicpackets(d: [u8]) -> i32 { bquic.fuzz_packets(d) }
+
+/// Client and server meet honestly for as many steps as the first byte says, then the input speaks.
+@export("fz_quic")
+pub fn fz_quic(d: [u8]) -> i32 {
+    let t = try { bquic.Two.new()? } catch { _ => return 2 }
+    defer t.wipe()
+    if d.is_empty() { return 1 }
+    if d[0] & 1 == 0 { let r = t.step(0, []); if r != 1 { return r } }
+    let s = Steps { d, at: 1 }
+    let n: u64 = 0
+    while s.next() is .Some(x) && n < 100 {
+        n = n + 1
+        let r = t.step(x.kind, x.b)
+        if r != 1 { return r }
+    }
     1
 }
 

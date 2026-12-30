@@ -36,6 +36,7 @@ void CGContextRelease(CGContextRef c); void CGContextSaveGState(CGContextRef c);
 void CGContextSetAllowsAntialiasing(CGContextRef c, bool on); void CGContextSetShouldAntialias(CGContextRef c, bool on);
 void CGContextSetAllowsFontSmoothing(CGContextRef c, bool on); void CGContextSetShouldSmoothFonts(CGContextRef c, bool on);
 void CGContextSetShouldSubpixelPositionFonts(CGContextRef c, bool on); void CGContextSetAllowsFontSubpixelPositioning(CGContextRef c, bool on);
+void CGContextSetAllowsFontSubpixelQuantization(CGContextRef c, bool on); void CGContextSetShouldSubpixelQuantizeFonts(CGContextRef c, bool on);
 void CGContextSetTextMatrix(CGContextRef c, CGAffineTransform t);
 void CGContextSetGrayFillColor(CGContextRef c, CGFloat g, CGFloat a); void CGContextSetRGBFillColor(CGContextRef c, CGFloat r, CGFloat g, CGFloat b, CGFloat a);
 void CGContextTranslateCTM(CGContextRef c, CGFloat x, CGFloat y); void CGContextScaleCTM(CGContextRef c, CGFloat x, CGFloat y);
@@ -55,33 +56,39 @@ uint64_t clock_gettime_nsec_np(int c); int usleep(unsigned us);
 dispatch_queue_t dispatch_queue_create(const char *n, dispatch_queue_attr_t a); dispatch_queue_attr_t dispatch_queue_attr_make_with_qos_class(dispatch_queue_attr_t a, int q, int r);
 dispatch_time_t dispatch_time(dispatch_time_t t, int64_t d); void dispatch_after(dispatch_time_t t, dispatch_queue_t q, void (^b)(void));
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
+#define MIN(a, b) ((a) < (b) ? (a) : (b))
 @interface Tex : NSObject
 @property(nonatomic, readonly) unsigned long height;
 - (void)into:(const uint8_t *)p stride:(size_t)n;
 @end
 H
-  grep -E '^#define (GLYPH_|LARGE_GLYPH|COLOR_GLYPH|ATLAS_SIZE|COLOR_ATLAS_SIZE)' "$m"
+  grep -E '^#define (GLYPH_|LARGE_GLYPH|COLOR_GLYPH|ATLAS_|COLOR_ATLAS_)' "$m"
   part '// One persistent alpha-only context' '@end'
   awk '/^typedef struct/{b=""} {b=b $0 "\n"} /^} AtlasEntry;/{printf "%s", b; exit}' "$m"
-  awk '/^typedef struct/{b=""} {b=b $0 "\n"} /^} GlyphBlit;/{printf "%s", b; exit}' "$m"
+  for t in GlyphBlit AtlasStrip AtlasPacker AtlasSlot; do awk -v t="} $t;" '/^typedef struct/{b=""} {b=b $0 "\n"} index($0, t) == 1 {printf "%s", b; exit}' "$m"; done
   cat <<'H'
 typedef struct UiMetal {
-    AtlasEntry glyph_map[GLYPH_HASH_SIZE]; Tex *atlas_tex, *color_atlas_tex; float scale; uint8_t ink_weight; bool font_smoothing, atlas_overflowed, atlas_tight, color_atlas_tight;
-    bool glyph_budget_short, glyph_budget_active; uint32_t glyph_raster_n; uint64_t glyph_raster_ns, glyph_rasters, txb_raster_grows;
-    uint16_t shelf_x, shelf_y, shelf_h, color_shelf_x, color_shelf_y, color_shelf_h; uint32_t large_glyph_count; size_t large_glyph_bytes;
+    AtlasEntry glyph_map[GLYPH_HASH_SIZE]; Tex *atlas_tex, *color_atlas_tex; float scale; uint8_t ink_weight; bool font_smoothing, atlas_overflowed, glyph_map_has_entries; uint32_t atlas_size, color_atlas_size; AtlasPacker glyph_pack, color_pack;
+    bool glyph_budget_short, glyph_budget_active; uint32_t glyph_raster_n; uint64_t glyph_raster_ns, glyph_rasters, txb_raster_grows, glyph_frame_seq, raster_scratch_fail_frame, color_raster_scratch_fail_frame, dedicated_alloc_fail_frame, large_glyph_last_frame[LARGE_GLYPH_CAP]; uint8_t large_glyph_spill_kind[LARGE_GLYPH_CAP];
+    uint32_t test_raster_scratch_attempts, test_color_raster_scratch_attempts; bool test_fail_raster_scratch, test_fail_color_raster_scratch;
+    uint32_t large_glyph_count; size_t large_glyph_bytes;
     CGContextRef txb_color_raster_ctx; uint8_t *txb_color_raster_buf; uint32_t txb_color_raster_w, txb_color_raster_h; CGColorSpaceRef txb_srgb_space;
     UiCoverage coverage; UiGlyphAhead *ahead; UiAheadPlan ahead_plan; UiAheadSet *ahead_sets[UI_AHEAD_SETS]; uint32_t ahead_set_n; bool ahead_on;
 } UiMetal;
-const AtlasEntry *glyph_fallback(UiMetal *m); uint64_t now_ns(const UiMetal *m); bool ensure_color_glyph_atlas(UiMetal *m); CTFontRef font_for_id(UiMetal *m, uint32_t id);
+const AtlasEntry *glyph_fallback(UiMetal *m); uint64_t now_ns(const UiMetal *m); bool ensure_color_glyph_atlas(UiMetal *m); bool grow_glyph_atlas(UiMetal *m, bool is_color, uint32_t min_size); void note_atlas_overflow(UiMetal *m, uint8_t kind); CTFontRef font_for_id(UiMetal *m, uint32_t id);
 uint32_t glyph_raster_min_per_frame(const UiMetal *m); uint64_t glyph_raster_budget_ns(const UiMetal *m);
 H
   part '// Ensures the coverage context' '// Ensures the persistent sRGB'
   part 'static bool txb_ensure_color_raster_scratch' '}'
   part 'static inline bool glyph_row_has_ink' 'static const AtlasEntry *atlas_lookup_or_raster(' | sed '$d'
+  part 'static inline uint32_t atlas_align_up' '}'
+  part 'static bool atlas_rect_probe' '}'
+  part 'static bool atlas_packer_probe' '}'
+  part 'static uint32_t atlas_packer_min_size' '}'
   # The lookup down to where the atlas is written, which is Metal's.
   part 'static const AtlasEntry *atlas_lookup_or_raster(' '    size_t row_bytes = (size_t)gw * bpp;'
   cat <<'H'
-    bytes = row_bytes; (void)next_sx; (void)next_sy; (void)next_sh; (void)shelf_base_h; (void)ax; (void)ay; (void)texture;
+    bytes = row_bytes; (void)ax; (void)ay; (void)texture; (void)raster_dt;
     [m->atlas_tex into:src stride:scratch_stride];
 fallback:
     return glyph_fallback(m);

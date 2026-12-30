@@ -1030,6 +1030,16 @@ needed").** `reports/fork/move-0.0.27-BRIEF.md`. Nothing for you yet: when I wri
 here, build the Mac compiler from `vulti/all-0.0.27`, the app with `vulti/ui-0.0.27`, and repeat: same.py, the
 constant-time reading (new machine code), speed against Rust, first frame, memory, size, the two-device run.
 
+**110. Blood 0.0.27: the commits (2026-12-30).** vultisig/blood: compiler `vulti/all-0.0.27` 907a23072 (seed: upstream's
+official 0.0.27; `blood 0.0.27 (#df019716)`), toolkit `vulti/ui-0.0.27` 943b88c1 (all platforms in one branch; text
+parity, the colour texture's first clearing and the Windows wipe mend are in it); targets `vulti/targets-0.0.27` is
+not pushed yet. NOT final: one std addition (`std.mem.wiping`) is still to come into the compiler branch, and main's
+pins have not moved. But a first Mac build is wanted now, as a report under `reports/handoff/mac/move-0.0.27/`: build
+the compiler; FIRST rebuild the shaders (`sh pkg/ui/mac/build-metallib.sh`: the metallib in the branch is upstream's);
+note `ui.Alert` is now `ui.AppAlert`, EV_SYSTEM and EV_DROP are 64 and 65; build the app from main with these two;
+then the toolkit's own suite on the Mac, your usual run (first frame against 7.68 ms, memory, bundle size), and whether
+words are as thick as Swift's again. Say what does not compile, with its output.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault

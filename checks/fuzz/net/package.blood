@@ -14,7 +14,8 @@ Package {
         Dep { name: "tcaddr", source: .Path { path: "../blood/net/tcaddr" }, caps: [], allow_ffi: true }
         Dep { name: "relaymap", source: .Path { path: "../blood/net/relaymap" }, caps: [], allow_ffi: true }
         Dep { name: "tls", source: .Path { path: "../blood/net/tls" }, caps: [.Fs] }
-        Dep { name: "iroh_relay", source: .Path { path: "../blood/net/iroh/relay" }, caps: [] }
+        Dep { name: "iroh_relay", source: .Path { path: "../blood/net/iroh_relay" }, caps: [] }
+        Dep { name: "bquic", source: .Path { path: "../blood/net/bquic" }, caps: [.Fs], allow_ffi: true }
         Dep { name: "tailcat", source: .Path { path: "../blood/net/tailcat" }, caps: [.Random, .Net, .Env, .Fs, .Stdio, .Clock], allow_ffi: true }
     ]
 }
