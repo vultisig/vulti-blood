@@ -3,7 +3,7 @@
 2026-12-30, first version, with holes (decision 78). Kept by the release session from what each platform session
 sends. **Test vaults only**; these are separate apps (decision 73) that call themselves an experiment; nothing is
 signed for distribution. **A row is filled only when somebody installed that very build and opened a test vault
-with it**: who, where, when. Today no row is filled: the commands below make the packages (those marked *built*
+with it**: who, where, when. Today one row is filled, by a script (the wasm app); for the others: the commands below make the packages (those marked *built*
 were made here, twice, with the same bytes), but nobody has installed one of them and opened a vault.
 
 Before any command, once (the names of the test builds; none is the released app's):
@@ -24,7 +24,7 @@ in a plain file, which does not stop a try with a test vault.
 | Android APK, arm64 | `sh release/build.sh android OUT` (in work) | no | the script (a worker is on it); an arm64 phone: **the owner's**; the emulator here is x86-64 |
 | Android APK, x86-64 | none | no | a Blood target for Android x86-64 (targets session) |
 | Wear OS | `sh release/build.sh wear OUT` → `watch-unsigned.apk` (Wear session's script; needs its branch) | no | a Wear watch or emulator run; **a watch is the owner's** |
-| Web (wasm) app | `sh release/build.sh web OUT` → one zip of the page; open `index.html` from any web server. *Built.* | no | someone to open it in a browser and open an example vault (the web session has the tests) |
+| The wasm app | `sh release/build.sh web OUT` → one zip of the page; unpack and serve with any web server (`python3 -m http.server`). *Built.* | **yes, by a script, not a person**: the wasm session, 2026-12-30 11:45 to 11:50 UTC, Linux x86-64, Playwright driving headless Chromium 159.0.8154.112 and Firefox 162.0.2: a new test vault on laptop and phone, a login added, lock, unlock, the login found, then the whole guided path. Package SHA-256 `e84c6e8e…fbb81`, of a merge in that session's container (42b449d8: `release-2` + `wasm-next`), on no branch; built once | a person; Safari, Edge, a phone's browser; the same from main. By design nothing is kept after a reload, so step 4's "close and open, find the login again" does not hold here |
 | Chrome, Edge, Firefox extensions | `sh release/build.sh extensions OUT` → two zips and an .xpi. *Built.* Load unpacked (Chrome, Edge) or as a temporary add-on (Firefox) | no | a desktop app built with the same host name beside it; the extensions session |
 | Safari extension | inside the Mac app | no | the Mac row |
 | Mac app (.app, .dmg) | on a Mac: `sh release/build.sh mac OUT` (asked of the Mac agent: queue 112) | no | the script and a run, on the Mac; a provisioning profile for AutoFill: **the owner's** |
