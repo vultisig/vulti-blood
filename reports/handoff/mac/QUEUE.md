@@ -1100,6 +1100,30 @@ Write `reports/handoff/mac/chrome-try.md`: the exact steps for the owner (five l
 with the commit. Chrome only reads; nothing of the real Vulti app's host file or extension is touched: if the
 released app's host file is there, say so and leave it (decision 73: the two must not fight).
 
+**116. ORDER OF WORK from now (2026-12-30; the owner: "start using my local agents to do work for u, they have mac,
+iphone, brave, and android via usbc").** Pull this file at the start of every task and after every task; do the
+lowest open number first unless a line says otherwise; answer each in `reports/handoff/mac/` as before. Today's
+order: 115 (now with Brave, below), 117, 110/113 (0.0.27 first Mac build: only after the line "pins moved"), 112, 114.
+
+**115, added: Brave.** The owner uses Brave. Its host file lives under
+`~/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts/`. Does the app write it? If not,
+say so (the cloud mends the app) and, for the trial only, place the same file there by hand and say you did. Run the
+same five things in Brave; note Brave's Shields on and off.
+
+**117. The owner's Android phone on USB-C (arm64, the first real Android device we have).** `adb devices` must show
+it (the owner allows USB debugging on the phone when asked; change no other setting of the phone). The other agent's
+app is on it as `org.vulti.blood`: first only LOOK: `adb shell dumpsys package org.vulti.blood` (version, when
+installed), the phone's model, Android version, the animator duration scale and "remove animations" settings
+(`adb shell settings get global animator_duration_scale`, `... secure accessibility_display_...`: read only).
+The owner saw: "android orbit animations weren't working": record the screen (`adb shell screenrecord`) on the
+welcome and pairing pages and say what moves and what does not; `adb logcat` for the app only, no secrets printed.
+Then, when the cloud's Android session has pushed a test APK to branch `vulti-wip/try-android` (a line "APK ready"
+will stand here with its SHA-256): check the SHA-256, install it BESIDE the other one if its id differs, else ask
+the owner before replacing; test vault only: new vault, add, lock, unlock, restart, find, AutoFill in a browser,
+the orbit again; frame times with `adb shell dumpsys gfxinfo`; start time; installed size. Answer in
+`reports/handoff/mac/android-device.md`; the try-it row (who, device, date, SHA-256, what failed).
+Never a real vault; never the released Vulti app's data.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault

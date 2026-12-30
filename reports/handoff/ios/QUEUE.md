@@ -162,6 +162,16 @@ profile allows and fill one login in Safari; on the iPhone the same in Safari. T
 the SHA-256 of the package or of the app's program, and what did not work. A row with nothing installed says what is
 missing (a profile, a device).
 
+**17. ORDER OF WORK from now (2026-12-30; the owner: "start using my local agents to do work for u, they have mac,
+iphone, brave, and android via usbc").** Pull this file at the start of every task and after every task; lowest open
+number first. Today: 15 (a) and (c) now, on main as it is; then, on the owner's iPhone (the other agent's app is on
+it as `org.vulti.blood`: LOOK first: version and build, iOS version, model; replace it only with the owner's yes):
+build main for the device with the owner's development signing as the other agent did, test vault only: new vault,
+add, lock, unlock with Face ID, restart, find, AutoFill in Safari if the profile has it; what moves on the welcome
+and pairing pages (the owner saw the orbit not moving on Android); start time, memory, frame pacing (Instruments or
+the app's own counters), size on the phone. Answer in `reports/handoff/ios/device.md` and one try-it row. Then 15
+(b), 12 to 14 after the line "pins moved", 13, 16. Never a real vault.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
