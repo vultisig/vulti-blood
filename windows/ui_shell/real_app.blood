@@ -14,6 +14,7 @@ pub shareable extern service One {
     fn show(window: u64, how: i32) -> i32 = "ShowWindow"
     fn front(window: u64) -> i32 = "SetForegroundWindow"
     fn iconic(window: u64) -> i32 = "IsIconic"
+    fn quiet() = "vw_quiet"
 }
 const ALREADY_EXISTS: u32 = 183
 const RESTORE: i32 = 9
@@ -26,6 +27,7 @@ fn instance(mutex: u64, error: u32) -> Instance {
 }
 
 fn real_app() -> u8 needs { app.leave.C, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe } {
+    provide { One } { One.quiet() }
     let local = std.sys.Env.var("LOCALAPPDATA") ?? ""
     if local.is_empty() { return 3 }
     // Held until the program ends, and never closed: the installer looks for it too (windows/pkg/installer.nsi).

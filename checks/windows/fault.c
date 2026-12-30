@@ -13,4 +13,9 @@ int main(int n, char **a) {
         if (!CreateProcessA(NULL, c, NULL, NULL, FALSE, CREATE_DEFAULT_ERROR_MODE | CREATE_NO_WINDOW, NULL, NULL, &s, &p)) return 2;
         WaitForSingleObject(p.hProcess, 60000); GetExitCodeProcess(p.hProcess, &r); printf("%08lx\n", r); return 0;
     }
-    puts("start"); fflush(stdout); switch (a[1][0]) { case 'n': *(volatile int *)8 = 1; break; case 'u': __builtin_trap(); case 'a': abort(); case 'w': Sleep(INFINITE); } puts("end"); return 0; }
+    puts("start"); fflush(stdout); switch (a[1][0]) { case 'n': *(volatile int *)8 = 1; break; case 'u': __builtin_trap(); case 'a': abort(); case 'w': Sleep(INFINITE);
+    case 'q': {   // what the runtime does with its last words
+#ifdef WITH
+        vw_quiet();
+#endif
+        DWORD d; WriteFile(GetStdHandle(STD_ERROR_HANDLE), "values at hand", 14, &d, NULL); } } puts("end"); return 0; }

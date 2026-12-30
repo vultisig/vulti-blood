@@ -3,7 +3,7 @@
 # variable. Needs `blood`, BLOOD_CC and BLOOD_STD_STORE as the app does. IN_THE_APP=false: helpers for a test, which go where its variables say.
 set -eu; here=$(cd "$(dirname "$0")" && pwd) root=$(cd "$(dirname "$0")/../.." && pwd); mkdir -p "$1"; out=$(cd "$1" && pwd); s=$(mktemp -d); trap 'rm -r "$s"' EXIT
 cp -R "$root"/blood/helpers/{relay,mcp,native_host} "$s/"; echo 'Workspace { members: ["relay", "mcp", "native_host"] }' > "$s/workspace.blood"; rm "$s"/*/*_tests.blood "$s/mcp/probe.blood"
-sed "s/^const IN_THE_APP: bool = false\$/const IN_THE_APP: bool = ${IN_THE_APP:-true}/" "$here/helpers/place.blood" > "$s/relay/place.blood"; cp "$here/helpers/"{line.c,plain.blood} "$here/c/no_dumps.c" "$s/relay/"
+sed "s/^const IN_THE_APP: bool = false\$/const IN_THE_APP: bool = ${IN_THE_APP:-true}/" "$here/helpers/place.blood" > "$s/relay/place.blood"; cp "$here/helpers/"{line.c,plain.blood} "$s/relay/"; { echo "#define HELPER"; cat "$here/c/no_dumps.c"; } > "$s/relay/no_dumps.c"
 python3 - "$s" <<'P'
 import sys
 from pathlib import Path

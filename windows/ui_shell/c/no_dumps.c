@@ -14,3 +14,15 @@ __attribute__((constructor)) static void no_dumps(void) {
     HRESULT (WINAPI *flags)(DWORD) = (void *)GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "WerSetFlags");
     if (flags) flags(1);   // WER_FAULT_REPORTING_FLAG_NOHEAP
 }
+
+// The runtime says why it ended, with the values at hand, on standard error, and who starts a helper may keep that. A person at a console sees it, and nobody
+// keeps it. The app: when a person starts it (real_app.blood). The helpers: always (helpers.sh).
+void vw_quiet(void) {
+    HANDLE e = GetStdHandle(STD_ERROR_HANDLE); DWORD mode;
+    if (e == NULL || e == INVALID_HANDLE_VALUE || GetConsoleMode(e, &mode)) return;
+    HANDLE none = CreateFileW(L"NUL", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    SetStdHandle(STD_ERROR_HANDLE, none == INVALID_HANDLE_VALUE ? NULL : none);
+}
+#ifdef HELPER
+__attribute__((constructor)) static void quiet(void) { vw_quiet(); }
+#endif

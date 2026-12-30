@@ -28,6 +28,8 @@ fault) bad=0; D=$(cygpath -u "$LOCALAPPDATA")/CrashDumps Q=$(cygpath -u "$ALLUSE
     MSYS2_ARG_CONV_EXCL='*' reg add "$k" /v DumpType /t REG_DWORD /d 2 /f > /dev/null; there() { find "$D" "$Q" "$U" -iname "*$1.exe*" 2>/dev/null | wc -l; }
     for x in n u a; do for e in fault-control fault; do b=$(there $e); r=$("$p/$e.exe" "!$x" 2>&1 | tr -d "\r"); for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do [ "$(there $e)" = "$b" ] || break; sleep 1; done; n=$(($(there $e) - b)); say "fault $x, $e: exit $r, $n new files of Windows' error reporting"
         if [ $e = fault ]; then [ $n = 0 ] || bad=1; elif [ $n = 0 ]; then say "  the control left nothing: this fault proves nothing"; [ $x = a ] || bad=1; fi; done; done
+    # What a trap says does not reach whoever keeps standard error.
+    "$p/fault-control.exe" q 2> "$t/loud" > /dev/null; "$p/fault.exe" q 2> "$t/still" > /dev/null; say "last words: the control's $(wc -c < "$t/loud") bytes, ours $(wc -c < "$t/still")"; [ -s "$t/loud" ] && [ ! -s "$t/still" ] || bad=1
     # The programs that ship, struck from outside while they run.
     mkdir "$t/w"; printf 'hold\t60\nend\n' > "$t/w/s.txt"
     for e in fault-control vulti-mcp vulti-native-host vulti; do
