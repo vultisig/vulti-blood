@@ -5,6 +5,9 @@ const T0: u64 = 1766700000
 const NAME: str = "blood test three"
 
 fn files() -> std.sync.Shared<std.sync.Mutex<app.device.Files>> { std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new()) }
+fn addresses(wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>, names: [str]) { for n in names { std.sync.Shared.with_mutex<app.device.Files, ()>(wire, |mut f: app.device.Files| f.set("address.$n", std.bytes.of_str("tc-$n"))) } }
+/// The relay addresses of the others that an open vault has.
+fn known(o: app.setup_screens_tests.One) -> Vec<(u8, str)> { app.addresses.of_vault(o.w.s.open.stored).tcs.clone() }
 fn has(t: str, line: str) -> bool { for l in t.split("\n") { if l == line { return true } }; false }
 
 /// A vault on `n` devices, made by its setup; all are open, on their lists.
@@ -74,6 +77,7 @@ test "a vault on two devices gets its third: who scans when, every size, and all
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+        addresses(wire, ["Mac A", "Phone B", "Phone C"])
         vault_of(mut a, mut b, mut c, 2, wire)
         save(mut a, "amber.example", T0 + 5)?
         lock(mut b, wire)
@@ -104,6 +108,7 @@ test "a vault on two devices gets its third: who scans when, every size, and all
         assert p.epoch == before.epoch + 1 && q.epoch == p.epoch && r.epoch == p.epoch && p.roster.len() == 3 && p.roster == q.roster && q.roster == r.roster && r.device == 3
         for s in [p.clone(), q.clone(), r.clone()] { assert !s.prev && s.decoy == (s.epoch, 3, false) }
         assert p.names == [(2, "Phone B"), (3, "Phone C")] && q.names == [(1, "Mac A"), (3, "Phone C")] && r.names == [(1, "Mac A"), (2, "Phone B")]
+        assert known(a) == [(2, "tc-Phone B"), (3, "tc-Phone C")] && known(b) == [(1, "tc-Mac A"), (3, "tc-Phone C")] && known(c) == [(1, "tc-Mac A"), (2, "tc-Phone B")]
         // Any two open it.
         lock(mut a, wire)
         lock(mut b, wire)
@@ -138,6 +143,7 @@ test "a lost device's place: it opens nothing any more; one left behind comes ba
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b, c, d) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?, app.setup_screens_tests.one(4, "Phone D")?)
+        addresses(wire, ["Mac A", "Phone B", "Phone C", "Phone D"])
         vault_of(mut a, mut b, mut c, 3, wire)
         save(mut c, "copper.example", T0 + 5)?
         for _ in 0..1 { lock(mut a, wire); lock(mut b, wire); lock(mut c, wire) }
@@ -164,6 +170,8 @@ test "a lost device's place: it opens nothing any more; one left behind comes ba
         for _ in 0..14 { a.turn(wire); b.turn(wire); d.turn(wire) }
         for k in [a.kind(), b.kind(), d.kind()] { assert k == "unlocked" }
         assert slot(a)?.names == [(2, "Phone B"), (3, "Phone D")] && slot(d)?.device == 3
+        // Not the lost one's address any more.
+        assert known(a) == [(2, "tc-Phone B"), (3, "tc-Phone D")] && known(b) == [(1, "tc-Mac A"), (3, "tc-Phone D")] && known(d) == [(1, "tc-Mac A"), (2, "tc-Phone B")]
         for _ in 0..1 { lock(mut a, wire); lock(mut b, wire); lock(mut d, wire) }
         // The pins keep C out, and it finds nobody of its own.
         assert unlock(mut a, mut c, wire) == "failed failed" && a.seen().contains("AXHeading Not one of your devices")

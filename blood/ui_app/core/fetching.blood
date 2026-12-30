@@ -6,7 +6,16 @@ namespace app.fetching
 pub const SHOWN: u64 = 50
 
 /// `ids`: the changes still to come, retirements too, which come first. `total` 0: nothing is counted.
-pub struct Fetch { ids: Vec<str> = [], total: u64 = 0, have: u64 = 0 }
+/// `counted`: an answer to a sketch, whose first part said how many changes come (`countPart`); the ids are not known.
+pub struct Fetch { ids: Vec<str> = [], total: u64 = 0, have: u64 = 0, counted: bool = false }
+pub fn counted(n: u64) -> Fetch { if n < SHOWN { Fetch {} } else { Fetch { total: n, counted: true } } }
+/// A part of such an answer came.
+pub fn Fetch.part(mut f: Fetch, delta: [u8]) fails { app.call.Fault } {
+    f.have += changes(delta)?
+    if f.have >= f.total { f = Fetch {} }
+}
+/// The records and retirements in a delta.
+pub fn changes(delta: [u8]) -> u64 fails { app.call.Fault } { let b = app.call.answer(4, |mut out| mac.log.vb_mac_delta_changes(delta, mut out))?; std.bytes.load_u32_le(b.view_of(), 0).to_u64() }
 pub fn Fetch.on(f: Fetch) -> bool { f.total > 0 }
 
 fn summary_of(log: u64) -> Vec<u8> fails { app.call.Fault } { app.call.bytes(16384, |mut out| mac.log.vb_mac_vault_log_summary(log, mut out))? }
