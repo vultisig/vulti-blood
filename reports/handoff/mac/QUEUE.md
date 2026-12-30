@@ -1338,6 +1338,13 @@ picture nobody can open this vault, not even on this device. Keep it in two plac
 before still open. Mac compiled to IR only, never linked or run: your build of d8705d51 and a walk of "new vault,
 picture saved, backup, new device from backup + picture" is the first on Apple. Say what you see.
 
+**138. A pasted password after Lock (our toolkit's fault, being mended; test values only).** A short text that
+arrives in one piece (a paste) stayed in memory after Lock; typing letter by letter did not. Seen on Linux and in
+the wasm page; never run on a Mac. A test build by hand (`blood build app.main --symbols`), `blood/ui_secure/left.c`
+as its head says; copy `Quill-7? heron gate`, New login, Cmd-V in Password; `left` has to find it; Save, Lock, clear
+the clipboard, wait 3 s, `left` again: 0 wanted. Say the count on main's toolkit, and again once I say the mend
+is on main.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
