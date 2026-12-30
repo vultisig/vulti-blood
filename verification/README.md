@@ -1,16 +1,32 @@
 # Vulti Blood verification results
 
-**Partial coverage.** Blood discharged **5,290 verification conditions across 479 contract checks** in 82 proof bundles. The checker also accepted 94 derived theorems. Counts include five standard library checks, projections and a repeated proof of the cosigner predicate required by a caller. The [workflow run](end-to-end.log) passed 21 tests, including 17 finite models with 1,524 transitions in total. These are separate from the [six earlier models](finite.log). No theorem establishes the security of the full application or all inputs to any complete cryptosystem.
+**Partial coverage, of small things.** The proofs here are of single functions, most of them one line long, and of models written for the purpose. None is of a whole algorithm, a key, a nonce, a MAC or an AEAD computation, and none shows that the port behaves as the Rust or Swift original does. The [workflow run](end-to-end.log) passed 23 tests, including 17 finite models with 1,524 transitions in total and the 210 Wycheproof verification cases of ML-DSA-65. These are separate from the [six earlier models](finite.log). No theorem establishes the security of the full application or all inputs to any complete cryptosystem.
+
+<!-- makeup:begin (written by makeup.py) -->
+**What the counts are.** 5,290 path obligations in 479 contract checks and 82 bundles, and 94 derived theorems. An obligation is one branch path of one function; the count grows with the number of branches, not with what is shown. The four largest contracts, `token_byte` (1,443), `host_byte` (228), `decode_packet_number` (165), `is_white_space` (78), are 1,914 of them (36%).
+
+| The contract is about | Contracts | Obligations |
+| --- | ---: | ---: |
+| functions cut from the shipped source at staging time | 109 | 2,870 |
+| projections (a copy that keeps selected inputs or branches, written or assembled for the proof) | 209 | 1,410 |
+| reference targets (the original's behaviour, transcribed) | 83 | 641 |
+| models | 73 | 346 |
+| standard library functions | 5 | 23 |
+
+A contract is as strong as its precondition and postcondition: the prover does not check that a precondition can hold. Each bundle's README says what it assumes.
+<!-- makeup:end -->
+
+[What each bundle is a proof of](cic/README.md): one row for each, with what it assumes.
 
 [Package fingerprints](regressions.json) and [source hashes](inputs.json) identify the checked inputs. The original suites were developed in the build43 working tree. Historical logs refer to that checkout. Test data comes from public vectors and synthetic fixtures.
 
-## Port equivalence
+## Comparisons with the originals
 
-Start with the [comparison table](../README.md#port-verification) and [package inventory](COVERAGE.md). Contracts include extracted functions, simplified projections, reference targets, models and standard library helpers. Adding these counts does not measure the fraction of a library proved equivalent.
+Start with the [comparison table](../README.md#port-verification) and [package inventory](COVERAGE.md). Contracts include extracted functions, simplified projections, reference targets, models and standard library helpers. No bundle here proves that a shipped Blood function is equal to its Rust or Swift original. Where both sides of a comparison were written for the proof, the bundle shows that the two writings agree, and its README says so. The tests of the port against the Rust are the `harness-*` crates, not these.
 
-- [Vulti reference extraction](reference/) derives twelve contracts. [ID admission](cic/ids/) covers addressing and modeled membership.
-- [TOTP arithmetic](cic/gf256/) compares two production loops with translated Rust loops. [HChaCha20](cic/chacha_port/) compares RustCrypto and Blood at word level. [Truncation](cic/truncation/) and [ML-DSA rounding](cic/rounding/) use projections.
-- [Network handshakes](cic/handshake/), [pairing and unlock](cic/pair_port/) and [vault decisions](cic/vaultlife/) document which inputs and primitive results must correspond. The vault notes include known differences from Swift.
+- [Vulti reference extraction](reference/) regenerates twelve postcondition strings from the Rust at 3f6bfc16. [ID admission](cic/ids/) covers addressing and modeled membership.
+- [TOTP arithmetic](cic/gf256/) shows that the scalar multiply and inverse, and the Rust text respelled as Blood, meet one arithmetic specification; the loop applied to share bytes is tested, not proved. [HChaCha20](cic/chacha_port/) shows that two generated word-level models agree; that the SIMD code computes its model is assumed and sampled. [Truncation](cic/truncation/) is of the shipped function; [ML-DSA rounding](cic/rounding/) is of an unsigned restatement, with an exhaustive run against libcrux beside it.
+- [Network handshakes](cic/handshake/), [pairing and unlock](cic/pair_port/) and [vault decisions](cic/vaultlife/) compare hand-written summaries of the port with hand-written summaries of the originals, with every cryptographic check as an input shared by both. They record which inputs and primitive results must correspond; they do not show that they do. The vault notes include known differences from Swift.
 - [Signed Power2Round](cic/signed/) and [Decompose](cic/decompose/) check both output components against expressions extracted from Rust. [Packed TOTP](cic/bulk_port/) checks the inner production loop. Separate Lean bit-vector checks use Lean.ofReduceBool and are excluded from the Blood totals.
 - [QUIC wire](cic/quic_wire/) checks cursor movement, reserved bits, decoder range and a scalar varint round trip. [Decoy comparisons](cic/decoy_port/) establish 13 agreements and three exact conditions for disagreement in the modeled decisions.
 
@@ -25,16 +41,16 @@ Start with the [comparison table](../README.md#port-verification) and [package i
 - [iroh relay login](cic/iroh_port/) compares decoded actions with iroh-relay 1.7.0. The client previously answered a repeated challenge. It now rejects that message before signing again. The rechecked history theorem permits at most one answer per modeled connection.
 - [Emergency keys](cic/key_port/) covers frame admission and recovery decisions. [Backup restore](cic/backup_port/) compares per-record merge and selected file operations, including the difference between checking existence and checking readability.
 
-## Additional proofs and fixes
+## Further proofs, and the changes to the code that came with them
 
-- [Threshold recovery](cic/threshold/README.md) covers the projected admission gates for arbitrary prefix lengths across the three unlock implementations.
-- [Decoy isolation](cic/isolation/README.md) proves preservation across arbitrary histories of seven projected guards. The [contradiction tactic patch](cic/toolchain/contradiction.patch) constructs a reflexivity witness for negated self-equality.
+- [Threshold recovery](cic/threshold/README.md) is a three-function model of the early exits of `combine`; the stager checks that eight guard lines occur in order in the three unlock files.
+- [Decoy guards](cic/isolation/README.md): seven functions begin with an early return in a decoy session. The theorem over histories is about a model in which a decoy step is defined to change nothing. The [contradiction tactic patch](cic/toolchain/contradiction.patch) constructs a reflexivity witness for negated self-equality.
 - [P-384 and shares JSON](cic/hexcodec/README.md) cover every 64-bit input to sign_mask and every nibble in both supported hex cases.
 - [ML-KEM compression](cic/universal_crypto/README.md) covers every canonical coefficient at widths 1, 4 and 10. [Two more widths](cic/widecodec/codec_spec.blood) extend the scalar results to 5 and 11.
-- [Pairing counters](cic/history/README.md) cover arbitrary sequential histories, exact acceptance counts and cross-peer ordering under an explicit authenticated-origin assumption. Sending now rejects exhaustion before encryption.
-- [Slot locking](cic/concurrent/README.md) covers an admission predicate and a conditional mutual exclusion invariant. Disk callbacks previously ran after lock failure.
-- [Persistence](cic/storage/README.md) covers single-slot decisions, conditional epoch monotonicity and failure propagation through arbitrary sequences of represented writes. A simulated read failure let an older epoch overwrite a newer one. A failed unlink could be reported as successful. Ordinary slot operations now propagate these failures. Multi-file deletion can still partially complete. Decoy bulk removal remains outside this fix.
-- [DERP](cic/derp/stage.py) covers both byte classifiers. The [producer patch](cic/toolchain/path-budget.patch) separates block visits from symbolic paths and bounds both. The independent checker builds before the patch is applied.
+- [Pairing counters](cic/history/README.md): a projection of the counter updates in `seal` and `open`, pinned to both methods by digest, and arithmetic over any sequence of such steps. The two cross-peer results assume that each accepted message was sent. `seal` now refuses an exhausted counter before the AEAD call; the caller sees the same result as before, so this is checked by [reading the source](cic/history/order.py).
+- [Slot locking](cic/concurrent/README.md): the one-line gate `may_run` is proved. That two writers are kept apart is assumed in the model, not shown. A slot save is now refused when the lock cannot be taken; before, it went on without, as the Swift app does.
+- [Persistence](cic/storage/README.md): five extracted Boolean expressions and a hand-written epoch model whose monotonicity is assumed for a save that finds its own mark. A read failure let an older epoch overwrite a newer one. A failed unlink could be reported as successful. Ordinary slot operations now pass these failures on; [three of the six tests](red-before.sh) fail on the source before the change. Multi-file deletion can still partially complete. Decoy bulk removal remains outside this fix and takes no lock.
+- [DERP](cic/derp/stage.py) proves two byte classifiers, 1,671 of the obligations. The [producer patch](cic/toolchain/path-budget.patch) separates block visits from symbolic paths and bounds both. The checker is built before any patch is applied. The patched tool produces the statement that is checked; see [the patches](#the-prover-patches).
 
 ## End-to-end checks
 
@@ -42,7 +58,7 @@ Each model exercises implementation code over a specified finite domain. Some ed
 
 | Area | Models / edges | Evidence and scope |
 | --- | ---: | --- |
-| [ML-KEM, ML-DSA and TOTP](algorithms/README.md) | 2 / 834 | 402 applicable NIST known-answer cases and 432 independently computed time-based code cases, each code checked over nine ordered share pairs. Excludes unsupported pre-hash and external-mu operations. |
+| [ML-KEM, ML-DSA and TOTP](algorithms/README.md) | 2 / 834 | 402 applicable NIST known-answer cases and 432 independently computed time-based code cases, each code checked over nine ordered share pairs. Excludes unsupported pre-hash and external-mu operations. A further test runs the 210 Wycheproof verification cases of ML-DSA-65, which include 52 signatures whose z is too large; the NIST cases have none. |
 | [XChaCha20-Poly1305](aead/README.md) | 1 / 280 | 220 valid and 60 invalid Wycheproof cases, with 34,152 short-buffer checks and 30,906 modified inputs inside the transitions. |
 | [Authenticated channels](handshake/README.md) | 6 / 238 | Pairing and delivery, TLS trust, iroh QUIC TLS identity, WireGuard and Tailcat through an in-memory relay. Includes a negative control and a separate 36-case purpose matrix. |
 | [Threshold recovery](recovery/README.md) | 4 / 60 | Four two-share configurations. All 30 distinct ordered pairs recovered a sealed record through unlock and restore. All 13 duplicate pairs failed both paths. |
@@ -57,17 +73,17 @@ The parent vault intentionally opens the decoy and shares selected entries. The 
 
 | Functions | Proved contract | Scope |
 | --- | --- | --- |
-| [12 TLS DER helpers](cic/evidence/der.log) | Reader initialization, completion, peek, finish, over, enter, item shape and bounds, Boolean and NULL decoding, context tags and universal-tag policy | Vulti's unmodified [der.blood](../blood/net/tls/der.blood) in upstream's TLS package with [upstream contracts](https://github.com/anomalyco/blood/blob/fe71aaefeb53982af2dd4b32ceaf81782250203c/pkg/tls/specs/der_spec.blood). Preconditions include tag number at most 30 and input length fitting u32 for reader creation. Excludes the general reader step and certificate validation. |
+| [12 TLS DER helpers](cic/evidence/der.log) | Reader initialization, completion, peek, finish, over, enter, item shape and bounds, Boolean and NULL decoding, context tags and universal-tag policy | Upstream Blood's [der.blood], vendored unchanged,(../blood/net/tls/der.blood) in upstream's TLS package with [upstream contracts](https://github.com/anomalyco/blood/blob/fe71aaefeb53982af2dd4b32ceaf81782250203c/pkg/tls/specs/der_spec.blood). Preconditions include tag number at most 30 and input length fitting u32 for reader creation. Excludes the general reader step and certificate validation. |
 | [2 TLS record helpers](cic/evidence/tls.log) | Map content type octets 20–23 and reject other codes. Calculate ciphertext capacity under the [specified input limit](https://github.com/anomalyco/blood/blob/fe71aaefeb53982af2dd4b32ceaf81782250203c/pkg/tls/specs/record_spec.blood). | [Extracted Vulti declarations](cic/tls.py), including the local constants. |
 | [4 Vulti and transport helpers](cic/evidence/vulti.log) | Autolock after 900,000 ms or 1,500,000 ms with a prompt, suppressed during a flow. Recovery IDs 4 and 5. Nonnegative elapsed time for WireGuard. QUIC AES schedule length 176 or 240 for keys of 16 or 32 bytes. | [Contracts and extraction](cic/stage.py). The timer proof does not show that callers run the timer. The AES proof covers allocation size only. |
 | [2 device helpers](cic/evidence/extra.log) | Cosigner IDs 6–15. Given distinct device IDs from 1–3, select the remaining ID. | [Copied function bodies](cic/extra.py). Does not authenticate devices. |
 | [Vault slot sizing](cic/evidence/sealed_len.log) | For plaintext lengths up to u32 maximum, storage is 40 bytes plus the 4,096-byte rounding of payload and four-byte prefix. | Namespace qualifier on the overhead constant removed in the staged copy. Does not prove indistinguishability. |
 | [Backup JSON number guard](cic/evidence/no_room.log) | For all u64 accumulators and decimal digits, detect whether appending the digit would exceed u64. | Checks the guard in actlog/sjson. Parser callers must supply digits. |
-| [Standard library and clocks](cic/evidence/time.log) | Checked and saturating u64 addition, sync advancement, merge increments and WireGuard deadlines. | [Specs](cic/time/specs/) and [hand proof](cic/time/proofs/arith.proof). All four callee edges proved. The stager requires identical merge helpers in merge, sync and vault. |
+| [Standard library and clocks](cic/evidence/time.log) | Checked and saturating u64 addition, sync advancement, merge increments and WireGuard deadlines. | [Specs](cic/time/specs/) and [hand proof](cic/time/proofs/arith.proof). All four callee edges proved, against the standard library of the proof branch, not that of the compiler that builds the product. The stager requires identical merge helpers in merge, sync and vault. |
 | [Crypto and identity](cic/crypto/README.md) | Nine checks including pairing purpose conversion, SSH controls, passkey sizes, TOTP decoding and key migration choice. | Passkey credential ID length uses a projection. |
 | [ML-KEM decompression](cic/evidence/decode.log) | Rounding matches integer division for widths 1, 4 and 10 with input below 2 to the power of the width. | [Proof](cic/decode/stage.py) of the wrapping implementation. Excludes other polynomial operations. |
 | [Pairing whitespace](cic/evidence/pairtext.log) | Exact accepted code points for every u32, including both rejection paths that needed manual tactics. | [Classifier only](cic/pairtext/stage.py). |
-| [XChaCha framing](cic/evidence/framing.log) | Size and capacity checks, error selection and output length for seal and open. | [Preflight prefixes](cic/framing/stage.py) with slice lengths as parameters. Excludes cipher and tag computation. |
+| [XChaCha framing](cic/evidence/framing.log) | The size and capacity checks before key derivation, and the error they select. | [Preflight prefixes](cic/framing/stage.py) with slice lengths as parameters. Nothing after those checks is covered: not the returned length, the cipher, the tag or the wipe. |
 | [Transport](cic/network/README.md) | Twenty checks covering QUIC frame admission and ranges, TLS message caps, iroh dispatch, WireGuard and Tailcat. | Tailcat deadline selection assumes bounded timestamps and a projection of five fields. |
 | [QUIC packet numbers](cic/packet/README.md) | Encoding width or rejection for every number and optional acknowledgment. | Does not establish decoding or replay safety. |
 | [Vault state](cic/state/README.md) | Twelve checks covering backup sizes, device IDs, mark ordering, labels, key error tags, decoy exclusion and live entries. | Four field projections. Includes the repeated cosigner check. |
@@ -98,13 +114,13 @@ The proof boundary is Blood intermediate representation under the experimental t
 
 ## Reproduction
 
-These commands were checked on macOS. The current bootstrap checks require Blood 0.0.22 (#609f4152), which differs from the Linux release identifier. From the repository root, use that compiler and a local Blood Git clone with the pinned upstream revisions. Set `VULTI_ROOT` to select a different port checkout. The stored hash check will report drift.
+The scripts take the compiler and every path from the environment ([env.sh](env.sh)); none looks in a home folder or compares a build hash, which differs by platform. They were run on Linux x86-64 and written for macOS as well. From the repository root:
 
 ```sh
-export VULTI_RUST="$HOME/Dev/Vulti/vulti"
-export PATH="$HOME/.cargo/bin:$PATH"
-export BLOOD_SRC="$HOME/Dev/Vulti/blood-fork"
-export BLOOD_NET="$HOME/Dev/Vulti/blood-out/upstream-0.0.23/blood"
+# blood on PATH: the version in ../BLOOD_VERSION (VB_BLOOD=<version> to try another)
+export BLOOD_NET=/path/to/blood-0.0.23/blood        # the network packages' compiler (VB_BLOOD_NET to try another)
+export BLOOD_SRC=/path/to/clone/of/anomalyco/blood  # holds 0d07ddcf, f3fc22cb and fe71aaef (feat/formal-verify)
+export VULTI_RUST=/path/to/clone/of/vultisig/vulti  # holds 3f6bfc16; regeneration only
 python3 -B verification/check-evidence.py
 ./verification/cic/run.sh --replay > replay.log
 python3 -B verification/check-evidence.py --replay-log replay.log
@@ -115,8 +131,9 @@ python3 -B verification/check-evidence.py --rebuild-log rebuild.log
 ./verification/cic/storage/test.sh .
 ./verification/end-to-end.sh > workflows.log
 python3 -B verification/check-evidence.py --workflow-log workflows.log
-PATH="$HOME/Dev/Vulti/blood-out/upstream-0.0.23:$PATH" ./verification/network/full.sh
-PATH="$HOME/.cargo/bin:$PATH" ./verification/build-seam.sh
+./verification/red-before.sh
+PATH="$(dirname "$BLOOD_NET"):$PATH" ./verification/network/full.sh
+./verification/build-seam.sh   # macOS linkage
 ```
 
 The [transport audit](reference/transport/) compares certified declarations with upstream. Full generation reads the original TLS Git revision and cached bquic declaration hashes. Set `BQUIC_SRC` to a checkout at fe89e484 for a fresh bquic comparison. Set `UPSTREAM_TREES` to the [five original trees](cic/handshake/README.md#reproduce) to recompute the handshake manifest and supply bquic together. Run `./verification/reference/transport.sh` to repeat just this audit.
@@ -129,7 +146,7 @@ The signed producer regression runs with `./verification/cic/toolchain/test-sign
 
 The [UI suite](cic/concurrent/README.md) documents the exact Blood 0.0.25 compiler and UI standard library revisions for `./verification/ui.sh`. The [tactic regression](cic/toolchain/test-contradiction.sh) takes the full proof build directory as its argument. It checks both the valid decoy theorem and the rejection of an invalid ordinary-session variant.
 
-The workflow command also requires Blood 0.0.23 (#219fa5d2) for the network packages, configurable with `BLOOD_NET`. The XChaCha model reads a digest-pinned RustCrypto test file from Cargo's cache or `XCHACHA_VECTORS`. The ACVP script fetches missing pinned public vectors. Supply a populated `ACVP_DIR` to run offline. The combined runner disables verdict caching and checks each suite's exact pass count.
+The workflow command also needs Blood 0.0.23 in `BLOOD_NET` for the network packages. The XChaCha model reads a digest-pinned RustCrypto test file from Cargo's cache or `XCHACHA_VECTORS`. The ACVP and Wycheproof scripts fetch missing pinned public vectors. Supply populated `ACVP_DIR` and `WYCHEPROOF_DIR` to run offline. The combined runner disables verdict caching and checks each suite's exact pass count.
 
 The hash check detects changed inputs relative to this snapshot. It is not a signature or a proof replay. The replay command builds a fresh checker and reads saved bundles. The full CIC command patches the prover at fe71aaef, rebuilds it, generates fresh bundles against the saved locks and checks them. Its printed temporary directory retains the build and results. The log checks compare all standalone verdicts and, for a rebuild, all verification condition digests against the stored evidence. The model runner stages dependencies and test overlays separately. The seam script uses the repository's offline Cargo dependencies and macOS test linkage. [sweep.py](sweep.py) runs ordinary package tests, defaulting to the 48 core packages. Supply `VULTI_CRYPTO_DIR` with the test-mode library for the five Rust-backed packages or run the seam script for those five separately.
 

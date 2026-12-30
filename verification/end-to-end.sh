@@ -19,5 +19,5 @@ run_suite lifecycle 4
 run_suite mirror 2
 run_suite recovery 2
 run_suite aead 2
-run_suite algorithms 3
+run_suite algorithms 5
 run_suite handshake 8

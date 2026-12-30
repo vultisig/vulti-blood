@@ -70,6 +70,6 @@ recovery, authenticated decoding, or a native compiler proof.
 ## Reproduction
 
 Run `verification/cic/slot_port/run.sh "$producer" . --check` from the
-project root. VULTI_RUST defaults to ~/Dev/Vulti/vulti. Use `--record`
+project root. VULTI_RUST names the upstream clone. Use `--record`
 for fresh bundles, names, locks and logs, and `--replay` for the stock
 checker alone. Replay does not inspect source files.

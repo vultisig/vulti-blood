@@ -102,6 +102,6 @@ equivalence of a live changing filesystem.
 
 From the project root run `verification/cic/backup_port/run.sh "$producer" .`
 to stage and rebuild all four bundles against their spec locks, then
-strictly recheck every named result. VULTI_RUST defaults to
-~/Dev/Vulti/vulti. Add `--replay` to check just the saved evidence
+strictly recheck every named result. VULTI_RUST names the upstream
+clone. Add `--replay` to check just the saved evidence
 without source access. Add `--record` to regenerate after review.

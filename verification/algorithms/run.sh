@@ -34,9 +34,12 @@ mkdir "$work/kat"
 cp "$here/"*.blood "$work/kat/"
 python3 "$here/vectors.py" "$vectors" "$work/kat/fixture_tests.blood"
 python3 "$here/codes.py" "$work/kat/codes_tests.blood"
+wycheproof=${WYCHEPROOF_DIR:-"$work/wycheproof"}
+sh "$here/../../vectors/wycheproof/fetch.sh" "$wycheproof"
+python3 "$here/wycheproof.py" "$wycheproof" "$work/kat/wycheproof_rows_tests.blood"
 cd "$work"
 echo 'Workspace { members: ["pkg/verify", "kat", "mlkem", "mldsa", "totp"] }' > workspace.blood
 blood check kat
 blood test kat --timeout 180 >run.log 2>&1 || { cat run.log; exit 1; }
 cat run.log
-grep -q 'passed=3 failed=0 skipped=0 refused=0' run.log
+grep -q 'passed=5 failed=0 skipped=0 refused=0' run.log

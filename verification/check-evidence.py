@@ -28,7 +28,7 @@ results=[line for line in runs if line.startswith('ok listed=')]
 require(len(results)==18 and all(' failed=0 skipped=0 refused=0' in r for r in results),'Incomplete finite test run')
 def check_workflows(path):
     lines=path.read_text().splitlines()
-    suites=[('lifecycle',4),('mirror',2),('recovery',2),('aead',2),('algorithms',3),('handshake',8)]
+    suites=[('lifecycle',4),('mirror',2),('recovery',2),('aead',2),('algorithms',5),('handshake',8)]
     wanted=[]
     for suite,n in suites:
         wanted.extend([f'Running {suite}',f'ok listed=0 picked={n} executed={n} passed={n} failed=0 skipped=0 refused=0'])
@@ -81,12 +81,14 @@ for cert in sorted(bundles):
         require('MODULAR_CLOSURE ok' in log and 'all proved in this run' in log,cert.name)
 require((len(bundles),len(names),goals,len(theorems))==(82,479,5290,94),'Unexpected theorem coverage')
 require(report(check_readme=True)==(here/'COVERAGE.md').read_text(),'Coverage inventory changed')
+import makeup
+require(makeup.current(here/'README.md')==makeup.text(),'README.md: the make-up of the counts is stale. Run makeup.py --write')
 print(f'Sources and receipts match. {len(bundles)} bundles, {len(names)} contract checks, {goals} goals, {len(theorems)} derived theorems.')
 if len(sys.argv)==1:
     print('Use cic/run.sh --replay for kernel replay.')
 elif len(sys.argv)==3 and sys.argv[1]=='--workflow-log':
     check_workflows(Path(sys.argv[2]))
-    print('All 21 end-to-end tests passed.')
+    print('All 23 end-to-end tests passed.')
 elif len(sys.argv)==3 and sys.argv[1] in ('--replay-log','--rebuild-log'):
     actual=Path(sys.argv[2]).read_text().splitlines()
     expected=[c.with_suffix('.recheck').read_text().splitlines()[0] for c in bundles]

@@ -32,7 +32,7 @@ These contracts assume common observations for point operations, successful inve
 
 ## Reproduction
 
-Use the [parent toolchain](../run.sh) from the checkout. Rebuilding requires the upstream Git objects in `$VULTI_RUST`, defaulting to `$HOME/Dev/Vulti/vulti`.
+Use the [parent toolchain](../run.sh) from the checkout. Rebuilding requires the upstream Git objects in `$VULTI_RUST`.
 
 ```sh
 verification/cic/key_port/run.sh "$BLOOD_BUILD_ROOT" .

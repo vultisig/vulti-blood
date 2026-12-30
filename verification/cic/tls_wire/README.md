@@ -21,7 +21,7 @@ The [postconditions](wire_spec.blood) are logical predicates. Header references 
 
 ## Reproduce
 
-From this directory, set BLOOD_SRC to a Git clone containing the pinned revision. It defaults to ~/Dev/Vulti/blood-fork. BLOOD_NET can override the Blood v0.0.23 executable for the test. The full build checks source correspondence, regenerates the bundle against the saved lock and runs the stock checker. Replay reads the stored bundle only.
+From this directory, set BLOOD_SRC to a Git clone containing the pinned revision. BLOOD_NET can override the Blood v0.0.23 executable for the test. The full build checks source correspondence, regenerates the bundle against the saved lock and runs the stock checker. Replay reads the stored bundle only.
 
 ```sh
 ./run.sh "$PROVER_ROOT" ../../..

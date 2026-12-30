@@ -80,8 +80,7 @@ correctness and the manual control-flow translation are outside the proof.
 ## Reproduction
 
 Run from the repository root with the parent suite's mask-capable producer.
-The upstream Git checkout defaults to ~/Dev/Vulti/vulti and can be set
-with VULTI_RUST. Rust is located using RUSTC, PATH or ~/.cargo/bin/rustc.
+VULTI_RUST names the upstream Git checkout. Rust is located using RUSTC, PATH or ~/.cargo/bin/rustc.
 
 ```sh
 verification/cic/vault_port/run.sh "$producer" .

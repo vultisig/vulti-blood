@@ -1,4 +1,13 @@
-# Vault lifecycle port checks
+# Vault decisions: fragments of the port against hand-written readings of Rust and Swift
+
+<!-- scope:begin -->
+**What this is a proof of.**
+
+- **Of:** Small functions assembled from text cut between markers in twelve shipped Blood files, with hand-written scaffolding and with each cryptographic or collection step replaced by a Boolean parameter. The postconditions are written by hand in `reference.py` from the cited Rust and Swift lines; only numeric constants are read from the originals. Twelve Blood and eleven Rust and Swift files are pinned whole by SHA-256.
+- **Shows:** Each fragment has the outputs its hand-written postcondition states.
+- **Assumes:** That each postcondition says what the Rust or Swift does. Formation: `deals == 3`, `two || (!duplicate && !named)`, `!two && !duplicate`; these leave out the inputs where the port refuses a share and the Swift app does not. Admission: target and postcondition are generated from the positions of the same list of strings in the two sources, so it shows that those strings occur in the same order.
+- **Does not show:** That the port and the originals take the same decisions on all inputs. No differential run belongs to these bundles.
+<!-- scope:end -->
 
 [The seven bundles](evidence/) contain 61 Blood total contracts with 501 discharged goals and four further induction theorems. The standalone checker checks all 65 named results. **These are proofs about selected decisions and state transitions.** They do not establish equivalence of complete compiled programs.
 
@@ -20,7 +29,7 @@ The Rust projections account for 315 goals, the Swift projections for 164, and t
 Use the Blood source tree with the experimental producer and stock standalone rechecker built by the parent suite. From the repository root run
 
 ```sh
-export VULTI_RUST="$HOME/Dev/Vulti/vulti"
+export VULTI_RUST=/path/to/clone/of/vultisig/vulti
 verification/cic/vaultlife/run.sh "$PROVER_ROOT" .
 verification/cic/vaultlife/run.sh "$PROVER_ROOT" . --replay
 ```
@@ -35,7 +44,7 @@ The first command checks all four Rust harness revisions and reads pinned git ob
 
 ## Scope by bundle
 
-- **Formation.** Setup.swift and the port agree on guest assignment from the initial single-use state, other participant selection, the host's sender and destination guards after the three dealings, guest share guards, and public-key agreement for one-device creation and guest emergency keys. Messages are already decoded. On the three-device path Swift checks a host sender of 1 and expects a single peer response. Blood additionally rejects a host share addressed elsewhere or already seen and rejects a duplicate peer share. Those common-domain conditions are explicit preconditions. Neither scheduler equivalence nor all malformed traffic is covered.
+- **Formation.** On the inputs the preconditions leave in, the port's fragments meet a hand-written reading of Setup.swift for guest assignment from the initial single-use state, other participant selection, the host's sender and destination guards after the three dealings, guest share guards, and public-key agreement for one-device creation and guest emergency keys. Messages are already decoded. On the three-device path Swift checks a host sender of 1 and expects a single peer response. Blood additionally rejects a host share addressed elsewhere or already seen and rejects a duplicate peer share. Those common-domain conditions are explicit preconditions. Neither scheduler equivalence nor all malformed traffic is covered.
 - **Combining.** Both Blood copies of the selected merge methods must agree after namespace substitution. The contracts cover filtering deleted and unrelated revisions, taking the oldest nonzero creation time, field timestamps, Rust's last-on-equality maximum, the merge/no-merge decision, compacted stamp reads and TOTP algorithm ordering. Field equality, value order and password history equality are shared input facts. [Induction](combining.proof) shows the winning timestamp never decreases and dominates every earlier candidate for arbitrary fold lengths. No proof establishes the order or equality of secret values, full tie resolution over reordered collections, or full merge convergence.
 - **Restore.** Rust backup.rs and vault.rs supply framing, key identity, per-blob validation, cursor advance, rejection of overflow or truncation, and exact end of input. The cursor projection leaves the current offset on failure and `blob_accepted` proves the success bit separately. Assumptions include 64-bit offsets, decoded integers, shared equality and digest outcomes, and a previously validated header length for partitioning. Swift's last-backup comparison and reminder expression agree on whole seconds when adding seven days fits. Blood avoids the addition overflow. No proof covers filesystem I/O, JSON decoding or file contents.
 - **Credentials.** The emergency.rs comparisons cover code share ID and spare format, decoded sizes for legacy and current QR versions, cost bounds, picture formats, decoded body sizes, emergency share selection and signing-root admission, and the order tried during two-key restoration. Version selection and length admission are separate steps. Point matches and validity of cryptographic results are inputs. Swift's passphrase decision agrees for a common trimmed length and normalized-name comparison. Swift counts grapheme clusters and the Blood port counts UTF-8 leading bytes. This can differ for combining sequences. No text-level equivalence is claimed.

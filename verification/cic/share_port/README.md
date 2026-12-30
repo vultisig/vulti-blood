@@ -28,7 +28,7 @@ These are conditional port-fidelity proofs. The source translation is trusted. T
 
 ## Reproduction
 
-From the Blood checkout, use the [proof toolchain](../run.sh). Set `VULTI_RUST` if the upstream clone is elsewhere than `$HOME/Dev/Vulti/vulti`.
+From the Blood checkout, use the [proof toolchain](../run.sh). Set `VULTI_RUST` to the upstream clone.
 
 ```sh
 verification/cic/share_port/run.sh "$BLOOD_BUILD_ROOT" .

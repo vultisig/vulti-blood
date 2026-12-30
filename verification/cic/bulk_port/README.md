@@ -22,7 +22,7 @@ These results leave the outer slice traversal, arbitrary buffer lengths, partial
 
 ## Run
 
-Use the [parent proof tools](../run.sh) with the mask-bound producer and unmodified checker. The pinned Git object must exist under `VULTI_RUST` (default `$HOME/Dev/Vulti/vulti`) for rebuild and the separate Lean check.
+Use the [parent proof tools](../run.sh) with the mask-bound producer and unmodified checker. The pinned Git object must exist under `VULTI_RUST` for rebuild and the separate Lean check.
 
 ```sh
 verification/cic/bulk_port/run.sh "$BLOOD_BUILD_ROOT" .

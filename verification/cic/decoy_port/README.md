@@ -80,7 +80,7 @@ native code equivalence is proved by these contracts.
 
 From the project root run
 `verification/cic/decoy_port/run.sh "$producer" . --check` with the same
-producer as the ids suite. Set VULTI_RUST if the Git repository containing
-the pinned revision is outside ~/Dev/Vulti/vulti. The `--record` mode
+producer as the ids suite. Set VULTI_RUST to the Git repository containing
+the pinned revision. The `--record` mode
 regenerates the four bundles, locks, names and logs. The `--replay` mode
 requires only the stock rechecker and saved evidence, bypassing source checks.

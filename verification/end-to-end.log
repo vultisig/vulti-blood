@@ -8,16 +8,16 @@ Running recovery
 ok: check
 ok listed=0 picked=2 executed=2 passed=2 failed=0 skipped=0 refused=0
 Running aead
-blood 0.0.22 (#609f4152, store vintage #97d9c993)
-Vulti 22aba54eb05ce29899d958b21bf637d3685350de plus working tree
+blood 0.0.22 (#22a8a91f, store vintage #97d9c993)
+Vulti 57379f32775a1b13d67be1e5f1238b2c4a4527a7 plus working tree
 Wycheproof 280 cases (220 valid, 60 invalid), four altered-answer controls
 Short seal and open buffers: 34152
 Modified opening inputs: 30906
 ok: check
 ok listed=0 picked=2 executed=2 passed=2 failed=0 skipped=0 refused=0
 Running algorithms
-blood 0.0.22 (#609f4152, store vintage #97d9c993)
-Vulti 22aba54eb05ce29899d958b21bf637d3685350de plus working tree
+blood 0.0.22 (#22a8a91f, store vintage #97d9c993)
+Vulti 57379f32775a1b13d67be1e5f1238b2c4a4527a7 plus working tree
 ML-DSA-keyGen-FIPS204/prompt.json: OK
 ML-DSA-sigGen-FIPS204-tr1/prompt.json: OK
 ML-DSA-sigGen-FIPS204/prompt.json: OK
@@ -34,9 +34,11 @@ ML-KEM-encapDecap-FIPS203/expectedResults.json: OK
 ML-KEM-keyGen-FIPS203/expectedResults.json: OK
 Selected {'dsa_keys': 25, 'signature': 180, 'verdict': 30, 'encap': 50, 'decap': 52, 'dk_check': 20, 'ek_check': 20, 'kem_keys': 25} Unsupported {'preHash': 105, 'externalMu': 105}
 TOTP cases: 432 settings and times, each with 9 ordered participant pairs
+mldsa_65_verify_test.json: OK
+Wycheproof ML-DSA-65 verification: 210 cases (79 valid, 131 invalid, 52 of them for the size of z)
 ok: check
-ok listed=0 picked=3 executed=3 passed=3 failed=0 skipped=0 refused=0
+ok listed=0 picked=5 executed=5 passed=5 failed=0 skipped=0 refused=0
 Running handshake
-blood 0.0.23 (#219fa5d2, store vintage #ce5d0f30)
+blood 0.0.23 (#304e45c1, store vintage #ce5d0f30)
 ok: check
 ok listed=0 picked=8 executed=8 passed=8 failed=0 skipped=0 refused=0
