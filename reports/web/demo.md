@@ -8,6 +8,33 @@ Pictures: `start.png`, `hand-code.png`, `hand-code-asked.png`, `guide-dark-step-
 
 **Built from** main at `9585768a` (the app) and the toolkit at `93b6799b`. No patch of the app is in it. **All 221 features of the released Mac app are in the table at the end:** what works, what is a named stand-in, what a page cannot do.
 
+## Local Chromium checks on December 30
+
+The module built from `abe04779` with patched Blood 0.0.25, UI
+`8f6e3b7b` and wasm-ld 19 measured 8,881,605 bytes. Its SHA-256 is
+`ec00026770f42c7de996367ecb3ead75bf9fd4ed1638a18b80ad56d9df387588`.
+The checks used the local module through the `WASM` override and synthetic
+data. The committed module is older. No publication was performed.
+
+| Page host | Chromium results with the same module |
+| --- | --- |
+| `abe04779` | 137 checks passed across the watch, watch keyboard, both guides, reader, Files and dates |
+| `a4b5300a` | 141 passed across reopen, AutoFill, watch keyboard, touch, extension simulation, Get and reader |
+| `a1a7dd50` | 178 passed across rows, Settings, forms, accounts, Files, notes, camera, Help, system, dates, language and reopen |
+
+Several flows recur across these runs. After each of three restarts
+the bottom of Unlock stayed at 601 and the footer began at 606 in
+a 620-point window. The simulated browser host does not establish
+native Apple glass, device interoperability or actual extension behavior.
+
+For the row menu, run `BROWSER_PATH=/path/to/chromium node web-demo/menu.cjs`
+with Playwright available. It exercises the real page adapter and styles
+with 30 synthetic destinations. Previously the first enabled folder took
+focus out of view. Shrinking the screen could also hide the last focused
+folder. Both cases passed with the corrected adapter, including keyboard
+wrap, Home, End, Left, Right and Escape. The updated host also passed the
+full Files (16) and rows (20) checks against the local module.
+
 ## Can the compiler do it
 
 Yes, unchanged: Blood 0.0.23 as released has `wasm32-wasip1` and `wasm32-unknown-unknown`. One thread; no clock, random numbers or files of its own, which the page gives. clang 18 and wasm-ld of this machine were enough. Only the compiler was downloaded (checksum compared).
